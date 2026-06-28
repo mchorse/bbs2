@@ -356,8 +356,7 @@ public final class ModelPhysicsDebug
         Vector3f force = new Vector3f();
         List<Vector3f> tips = new ArrayList<>(pts.size());
 
-        BufferBuilder lines = Tessellator.getInstance().getBuffer();
-        lines.begin(VertexFormat.DrawMode.DEBUG_LINES, VertexFormats.POSITION_COLOR);
+        BufferBuilder lines = Tessellator.getInstance().begin(VertexFormat.DrawMode.DEBUG_LINES, VertexFormats.POSITION_COLOR);
 
         for (int i = 1; i < pts.size(); i++)
         {
@@ -375,17 +374,26 @@ public final class ModelPhysicsDebug
             tips.add(end);
         }
 
-        BufferRenderer.drawWithGlobalProgram(lines.end());
+        BuiltBuffer builtLines = lines.endNullable();
 
-        BufferBuilder dots = Tessellator.getInstance().getBuffer();
-        dots.begin(VertexFormat.DrawMode.TRIANGLES, VertexFormats.POSITION_COLOR);
+        if (builtLines != null)
+        {
+            BufferRenderer.drawWithGlobalProgram(builtLines);
+        }
+
+        BufferBuilder dots = Tessellator.getInstance().begin(VertexFormat.DrawMode.TRIANGLES, VertexFormats.POSITION_COLOR);
 
         for (Vector3f end : tips)
         {
             orb(dots, stack, end, unit * 0.05F, WIND, a);
         }
 
-        BufferRenderer.drawWithGlobalProgram(dots.end());
+        BuiltBuffer builtDots = dots.endNullable();
+
+        if (builtDots != null)
+        {
+            BufferRenderer.drawWithGlobalProgram(builtDots);
+        }
     }
 
     /**
