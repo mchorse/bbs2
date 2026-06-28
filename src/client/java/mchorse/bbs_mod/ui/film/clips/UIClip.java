@@ -197,11 +197,21 @@ public abstract class UIClip <T extends Clip> extends UIElement
         this.panels.add(UI.row(this.title, this.enabled.label(IKey.EMPTY).w(26)));
 
         this.addEnvelopes();
+        this.addMetrics();
     }
 
     protected void addEnvelopes()
     {
         this.panels.add(this.section(UIKeys.CAMERA_PANELS_ENVELOPES_TITLE, this.envelope));
+    }
+
+    protected void addMetrics()
+    {
+        UISection section = this.section(UIKeys.CAMERA_PANELS_METRICS, UI.row(this.layer, this.tick), this.duration);
+
+        section.setExpanded(false);
+
+        this.panels.add(section);
     }
 
     /**
