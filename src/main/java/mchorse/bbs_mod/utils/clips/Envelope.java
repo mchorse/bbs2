@@ -17,7 +17,8 @@ import mchorse.bbs_mod.utils.keyframes.factories.KeyframeFactories;
 public class Envelope extends ValueGroup
 {
     public final ValueBoolean enabled = new ValueBoolean("enabled");
-    public final ValueInt mode = new ValueInt("mode", 0, 0, 2);
+    /** 0 = normal, 1 = fade in, 2 = fade out, 3 = keyframes */
+    public final ValueInt mode = new ValueInt("mode", 0, 0, 3);
 
     public final ValueFloat fadeIn = new ValueFloat("fadeIn", 10F);
     public final ValueFloat fadeOut = new ValueFloat("fadeOut", 10F);
@@ -25,7 +26,6 @@ public class Envelope extends ValueGroup
     public final Interpolation pre = new Interpolation("pre", Interpolations.MAP);
     public final Interpolation post = new Interpolation("post", Interpolations.MAP);
 
-    public final ValueBoolean keyframes = new ValueBoolean("keyframes");
     public final KeyframeChannel<Double> channel = new KeyframeChannel<>("channel", KeyframeFactories.DOUBLE);
 
     public Envelope(String id)
@@ -38,7 +38,6 @@ public class Envelope extends ValueGroup
         this.add(this.fadeOut);
         this.add(this.pre);
         this.add(this.post);
-        this.add(this.keyframes);
         this.add(this.channel);
 
         this.channel.insert(0, 0D);
@@ -85,7 +84,7 @@ public class Envelope extends ValueGroup
     {
         float envelope = 0;
 
-        if (this.keyframes.get())
+        if (this.mode.get() == 3)
         {
             if (!this.channel.isEmpty())
             {
@@ -126,6 +125,12 @@ public class Envelope extends ValueGroup
 
                 this.pre.fromData(interpolation);
                 this.post.fromData(interpolation);
+            }
+
+            /* Migrate the old separate "keyframes" flag into the mode (3 = keyframes) */
+            if (map.getBool("keyframes"))
+            {
+                this.mode.set(3);
             }
         }
     }

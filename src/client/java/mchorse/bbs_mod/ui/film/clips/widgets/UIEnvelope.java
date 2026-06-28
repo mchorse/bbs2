@@ -2,20 +2,20 @@ package mchorse.bbs_mod.ui.film.clips.widgets;
 
 import mchorse.bbs_mod.camera.utils.TimeUtils;
 import mchorse.bbs_mod.ui.UIKeys;
-import mchorse.bbs_mod.ui.film.clips.UIClip;
 import mchorse.bbs_mod.ui.film.UIClipsPanel;
+import mchorse.bbs_mod.ui.film.clips.UIClip;
 import mchorse.bbs_mod.ui.film.replays.UIReplaysEditor;
 import mchorse.bbs_mod.ui.film.utils.keyframes.UIFilmKeyframes;
 import mchorse.bbs_mod.ui.framework.elements.UIElement;
 import mchorse.bbs_mod.ui.framework.elements.buttons.UIButton;
-import mchorse.bbs_mod.ui.framework.elements.buttons.UICirculate;
-import mchorse.bbs_mod.ui.framework.elements.buttons.UIToggle;
+import mchorse.bbs_mod.ui.framework.elements.buttons.UIIcon;
+import mchorse.bbs_mod.ui.framework.elements.buttons.UIIcons;
 import mchorse.bbs_mod.ui.framework.elements.context.UIInterpolationContextMenu;
 import mchorse.bbs_mod.ui.framework.elements.input.UITrackpad;
 import mchorse.bbs_mod.ui.framework.elements.input.keyframes.UIKeyframeEditor;
-import mchorse.bbs_mod.ui.framework.tooltips.InterpolationTooltip;
 import mchorse.bbs_mod.ui.utils.UI;
-import mchorse.bbs_mod.utils.Direction;
+import mchorse.bbs_mod.ui.utils.UIConstants;
+import mchorse.bbs_mod.ui.utils.icons.Icons;
 import mchorse.bbs_mod.utils.TimeUtilsClient;
 import mchorse.bbs_mod.utils.clips.Clip;
 import mchorse.bbs_mod.utils.clips.Clips;
@@ -24,16 +24,22 @@ import mchorse.bbs_mod.utils.colors.Colors;
 
 public class UIEnvelope extends UIElement
 {
+    /**
+     * Maps an envelope mode's slot (0 = fade in, 1 = normal, 2 = fade out, 3 = keyframes) to the
+     * stored {@link Envelope#mode} value (0 = normal, 1 = fade in, 2 = fade out, 3 = keyframes),
+     * and back (it's symmetric). In the {@link #mode} picker these sit at index {@code slot + 1},
+     * since index 0 is the "no envelope" (disabled) option.
+     */
+    private static final int[] MODES = {1, 0, 2, 3};
+
     public UIClip<? extends Clip> panel;
 
-    public UIToggle enabled;
-    public UICirculate mode;
-    public UIButton pre;
-    public UIButton post;
+    public UIIcons mode;
+    public UIIcon pre;
+    public UIIcon post;
     public UITrackpad fadeIn;
     public UITrackpad fadeOut;
 
-    public UIToggle keyframes;
     public UIButton editKeyframes;
     public UIKeyframeEditor channel;
 
@@ -43,47 +49,46 @@ public class UIEnvelope extends UIElement
 
         this.panel = panel;
 
-        InterpolationTooltip preTooltip = new InterpolationTooltip(0F, 0.5F, () -> this.get().pre);
-        InterpolationTooltip postTooltip = new InterpolationTooltip(0F, 0.5F, () -> this.get().post);
+        this.mode = new UIIcons((b) ->
+        {
+            int index = b.getValue();
 
-        this.enabled = new UIToggle(UIKeys.CAMERA_PANELS_ENABLED, (b) ->
-        {
-            this.panel.editor.editMultiple(this.get().enabled, (value) -> value.set(b.getValue()));
+            this.panel.editor.editMultiple(this.get().enabled, (value) -> value.set(index != 0));
+
+            if (index != 0)
+            {
+                this.panel.editor.editMultiple(this.get().mode, (value) -> value.set(MODES[index - 1]));
+            }
+
+            this.rebuild();
         });
-        this.mode = new UICirculate((b) ->
-        {
-            this.panel.editor.editMultiple(this.get().mode, (value) -> value.set(b.getValue()));
-        });
-        this.mode.addLabel(UIKeys.CAMERA_PANELS_ENVELOPES_MODES_NORMAL);
-        this.mode.addLabel(UIKeys.CAMERA_PANELS_ENVELOPES_START_D);
-        this.mode.addLabel(UIKeys.CAMERA_PANELS_ENVELOPES_END_D);
-        this.pre = new UIButton(UIKeys.CAMERA_PANELS_ENVELOPES_PRE, (b) ->
+        this.mode.add(Icons.CLOSE, UIKeys.CAMERA_PANELS_ENVELOPES_DISABLED);
+        this.mode.add(Icons.LEFT_HANDLE, UIKeys.CAMERA_PANELS_ENVELOPES_START_D);
+        this.mode.add(Icons.MAIN_HANDLE, UIKeys.CAMERA_PANELS_ENVELOPES_MODES_NORMAL);
+        this.mode.add(Icons.RIGHT_HANDLE, UIKeys.CAMERA_PANELS_ENVELOPES_END_D);
+        this.mode.add(Icons.CURVES, UIKeys.CAMERA_PANELS_KEYFRAMES);
+        this.pre = new UIIcon(Icons.LEFT_HANDLE, (b) ->
         {
             this.getContext().replaceContextMenu(new UIInterpolationContextMenu(this.get().pre));
         });
-        this.pre.tooltip(preTooltip);
-        this.post = new UIButton(UIKeys.CAMERA_PANELS_ENVELOPES_POST, (b) ->
+        this.pre.wh(UIConstants.CONTROL_HEIGHT, UIConstants.CONTROL_HEIGHT).tooltip(UIKeys.CAMERA_PANELS_ENVELOPES_PRE);
+        this.post = new UIIcon(Icons.RIGHT_HANDLE, (b) ->
         {
             this.getContext().replaceContextMenu(new UIInterpolationContextMenu(this.get().post));
         });
-        this.post.tooltip(postTooltip);
+        this.post.wh(UIConstants.CONTROL_HEIGHT, UIConstants.CONTROL_HEIGHT).tooltip(UIKeys.CAMERA_PANELS_ENVELOPES_POST);
 
         this.fadeIn = new UITrackpad((v) ->
         {
             this.panel.editor.editMultiple(this.get().fadeIn, (value) -> value.set((float) TimeUtils.fromTime(v.floatValue())));
         });
-        this.fadeIn.tooltip(UIKeys.CAMERA_PANELS_ENVELOPES_START_D, Direction.TOP);
+        this.fadeIn.tooltip(UIKeys.CAMERA_PANELS_ENVELOPES_START_D);
         this.fadeOut = new UITrackpad((v) ->
         {
             this.panel.editor.editMultiple(this.get().fadeOut, (value) -> value.set((float) TimeUtils.fromTime(v.floatValue())));
         });
-        this.fadeOut.tooltip(UIKeys.CAMERA_PANELS_ENVELOPES_END_D, Direction.TOP);
+        this.fadeOut.tooltip(UIKeys.CAMERA_PANELS_ENVELOPES_END_D);
 
-        this.keyframes = new UIToggle(UIKeys.CAMERA_PANELS_KEYFRAMES, (b) ->
-        {
-            this.panel.editor.editMultiple(this.get().keyframes, (value) -> value.set(b.getValue()));
-            this.toggleKeyframes(b.getValue());
-        });
         this.editKeyframes = new UIButton(UIKeys.CAMERA_PANELS_EDIT_KEYFRAMES, (b) ->
         {
             this.panel.editor.embedView(this.channel);
@@ -101,28 +106,29 @@ public class UIEnvelope extends UIElement
         this.column().vertical().stretch();
     }
 
-    private void toggleKeyframes(boolean toggled)
+    private void rebuild()
     {
+        int index = this.mode.getValue();
+        boolean enabled = index != 0;
+        int mode = enabled ? MODES[index - 1] : -1;
+
         this.removeAll();
 
-        this.add(this.enabled, this.mode);
+        this.add(this.mode);
 
-        if (toggled)
+        if (enabled)
         {
-            this.add(this.editKeyframes);
+            if (mode == 0) this.add(UI.row(0, 0, UIConstants.CONTROL_HEIGHT, this.pre, this.fadeIn), UI.row(0, 0, UIConstants.CONTROL_HEIGHT, this.post, this.fadeOut));
+            else if (mode == 1) this.add(UI.row(0, 0, UIConstants.CONTROL_HEIGHT, this.pre, this.fadeIn));
+            else if (mode == 2) this.add(UI.row(0, 0, UIConstants.CONTROL_HEIGHT, this.post, this.fadeOut));
+            else this.add(this.editKeyframes);
         }
-        else
-        {
-            this.add(UI.row(this.pre, this.post), UI.row(this.fadeIn, this.fadeOut));
-        }
-
-        this.add(this.keyframes);
 
         if (this.hasParent())
         {
             this.panel.panels.resize();
 
-            if (toggled)
+            if (mode == 3)
             {
                 this.initiate();
             }
@@ -143,13 +149,11 @@ public class UIEnvelope extends UIElement
     {
         Envelope envelope = this.get();
 
-        this.enabled.setValue(envelope.enabled.get());
-        this.mode.setValue(envelope.mode.get());
+        this.mode.setValue(envelope.enabled.get() ? MODES[envelope.mode.get()] + 1 : 0);
         this.fillIntervals();
-        this.keyframes.setValue(envelope.keyframes.get());
         this.channel.setChannel(envelope.channel, Colors.ACTIVE);
 
-        this.toggleKeyframes(envelope.keyframes.get());
+        this.rebuild();
     }
 
     private void fillIntervals()

@@ -101,7 +101,7 @@ public class UIClipRenderer <T extends Clip> implements IUIClipRenderer<T>
 
         builder.begin(VertexFormat.DrawMode.TRIANGLES, VertexFormats.POSITION_COLOR);
 
-        if (envelope.keyframes.get())
+        if (envelope.mode.get() == 3)
         {
             if (!envelope.channel.isEmpty())
             {
