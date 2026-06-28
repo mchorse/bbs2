@@ -12,21 +12,35 @@ import mchorse.bbs_mod.utils.colors.Colors;
 import net.minecraft.client.util.math.MatrixStack;
 import net.minecraft.util.math.RotationAxis;
 
+import java.util.HashMap;
+import java.util.Map;
+
 /**
  * A collapsible section: a clickable header bar (a fold arrow and a title sitting
  * inside a tinted card) and a body of fields that toggles open and closed. Put any
- * parameters into {@link #fields} and stack sections inside a scroll view. State is
- * purely in-memory and resets when the panel is rebuilt.
+ * parameters into {@link #fields} and stack sections inside a scroll view.
+ *
+ * <p>Call {@link #rememberAs(String)} to make the section remember whether the user last
+ * left it expanded or collapsed, so it restores that choice even after the panel is rebuilt.
+ * That memory is static and session-only. Until then the state is per-instance and resets on
+ * rebuild.</p>
  */
 public class UISection extends UIElement
 {
     private static final int HEADER_HEIGHT = 10;
     private static final int ARROW_SIZE = 8;
 
+    /**
+     * Remembers, keyed by section id, whether a section was last left expanded or collapsed,
+     * so a rebuilt section can restore the user's choice. Session-only (in-memory).
+     */
+    private static final Map<String, Boolean> STATES = new HashMap<>();
+
     public UILabel title;
     public UIElement fields;
 
-    private boolean expanded = true;
+    private String id;
+    private boolean expanded;
 
     public UISection()
     {
@@ -35,7 +49,14 @@ public class UISection extends UIElement
 
     public UISection(IKey title)
     {
+        this(title, true);
+    }
+
+    public UISection(IKey title, boolean expanded)
+    {
         super();
+
+        this.expanded = expanded;
 
         this.title = new UILabel(title)
         {
@@ -51,7 +72,24 @@ public class UISection extends UIElement
         this.fields.column().stretch().vertical().height(20);
 
         this.column(UIConstants.MARGIN).stretch().vertical().padding(4);
-        this.add(this.title, this.fields);
+        this.add(this.title);
+
+        if (this.expanded)
+        {
+            this.add(this.fields);
+        }
+    }
+
+    /**
+     * Remember this section's open/closed state across rebuilds, keyed by {@code id}: seed the
+     * current state from what was stored last (falling back to the present default), and persist
+     * every later toggle under that id.
+     */
+    public void rememberAs(String id)
+    {
+        this.id = id;
+
+        this.setExpanded(STATES.getOrDefault(id, this.expanded));
     }
 
     public UISection title(IKey title)
@@ -79,6 +117,11 @@ public class UISection extends UIElement
         }
 
         this.expanded = expanded;
+
+        if (this.id != null)
+        {
+            STATES.put(this.id, expanded);
+        }
 
         if (expanded)
         {

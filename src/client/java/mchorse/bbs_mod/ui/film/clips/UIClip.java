@@ -185,6 +185,7 @@ public abstract class UIClip <T extends Clip> extends UIElement
 
         this.registerUI();
         this.registerPanels();
+        this.rememberSections();
 
         this.add(this.panels);
     }
@@ -207,24 +208,49 @@ public abstract class UIClip <T extends Clip> extends UIElement
 
     protected void addMetrics()
     {
-        UISection section = this.section(UIKeys.CAMERA_PANELS_METRICS, UI.row(this.layer, this.tick), this.duration);
-
-        section.setExpanded(false);
-
-        this.panels.add(section);
+        this.panels.add(this.section(UIKeys.CAMERA_PANELS_METRICS, false, UI.row(this.layer, this.tick), this.duration));
     }
 
     /**
-     * Wrap a group of fields into a collapsible section. The shared way clip panels group
-     * their parameters, so every clip type stays consistent.
+     * Wrap a group of fields into a collapsible section, expanded by default. The shared way
+     * clip panels group their parameters, so every clip type stays consistent.
      */
     protected UISection section(IKey title, UIElement... fields)
     {
-        UISection section = new UISection(title);
+        return this.section(title, true, fields);
+    }
+
+    /**
+     * Like {@link #section(IKey, UIElement...)}, but with an explicit default open/closed state
+     * (used until the user first toggles it). Persistence is wired up by {@link #rememberSections()}.
+     */
+    protected UISection section(IKey title, boolean expanded, UIElement... fields)
+    {
+        UISection section = new UISection(title, expanded);
 
         section.fields.add(fields);
 
         return section;
+    }
+
+    /**
+     * Give every section in this clip's panel a persistence id, so each remembers whether the
+     * user left it open or closed across rebuilds. Scoped to the clip type, mirroring how this
+     * panel already remembers scroll per clip type. Covers both sections built via
+     * {@link #section(IKey, UIElement...)} and ones built directly (the UIPointModule /
+     * UIAngleModule position & angle modules), since it walks the whole panel.
+     */
+    private void rememberSections()
+    {
+        for (UISection section : this.panels.getChildren(UISection.class))
+        {
+            section.rememberAs(this.sectionId(section.title.label));
+        }
+    }
+
+    protected String sectionId(IKey title)
+    {
+        return this.clip.getClass().getSimpleName() + ":" + title.get();
     }
 
     public void handleUndo(IUndo<ValueGroup> undo, boolean redo)
