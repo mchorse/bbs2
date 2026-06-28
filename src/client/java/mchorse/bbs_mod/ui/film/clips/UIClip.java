@@ -51,16 +51,15 @@ import mchorse.bbs_mod.ui.film.clips.widgets.UIEnvelope;
 import mchorse.bbs_mod.ui.framework.UIContext;
 import mchorse.bbs_mod.ui.framework.elements.UIElement;
 import mchorse.bbs_mod.ui.framework.elements.UIScrollView;
+import mchorse.bbs_mod.ui.framework.elements.UISection;
 import mchorse.bbs_mod.ui.framework.elements.buttons.UIToggle;
 import mchorse.bbs_mod.ui.framework.elements.input.UITrackpad;
 import mchorse.bbs_mod.ui.framework.elements.input.text.UITextbox;
-import mchorse.bbs_mod.ui.framework.elements.utils.UILabel;
 import mchorse.bbs_mod.ui.utils.ScrollDirection;
 import mchorse.bbs_mod.ui.utils.UIConstants;
 import mchorse.bbs_mod.ui.utils.UI;
 import mchorse.bbs_mod.utils.TimeUtilsClient;
 import mchorse.bbs_mod.utils.clips.Clip;
-import mchorse.bbs_mod.utils.colors.Colors;
 import mchorse.bbs_mod.utils.undo.IUndo;
 
 import java.util.HashMap;
@@ -146,11 +145,6 @@ public abstract class UIClip <T extends Clip> extends UIElement
         return factory == null ? null : factory.create(clip, delegate);
     }
 
-    public static UILabel label(IKey key)
-    {
-        return UI.label(key).background(() -> BBSSettings.primaryColor(Colors.A50));
-    }
-
     public UIClip(T clip, IUIClipsDelegate editor)
     {
         this.clip = clip;
@@ -191,6 +185,7 @@ public abstract class UIClip <T extends Clip> extends UIElement
 
         this.registerUI();
         this.registerPanels();
+        this.rememberSections();
 
         this.add(this.panels);
     }
@@ -200,16 +195,62 @@ public abstract class UIClip <T extends Clip> extends UIElement
 
     protected void registerPanels()
     {
-        this.panels.add(UIClip.label(UIKeys.CAMERA_PANELS_TITLE), this.title);
-        this.panels.add(this.enabled.marginBottom(UIConstants.SECTION_GAP));
-        this.panels.add(UI.column(UIClip.label(UIKeys.CAMERA_PANELS_METRICS), UI.row(this.layer, this.tick), this.duration));
+        this.panels.add(UI.row(this.title, this.enabled.label(IKey.EMPTY).w(26)));
 
         this.addEnvelopes();
+        this.addMetrics();
     }
 
     protected void addEnvelopes()
     {
-        this.panels.add(UI.column(UIClip.label(UIKeys.CAMERA_PANELS_ENVELOPES_TITLE), this.envelope).marginTop(UIConstants.SECTION_GAP));
+        this.panels.add(this.section(UIKeys.CAMERA_PANELS_ENVELOPES_TITLE, this.envelope));
+    }
+
+    protected void addMetrics()
+    {
+        this.panels.add(this.section(UIKeys.CAMERA_PANELS_METRICS, false, UI.row(this.layer, this.tick), this.duration));
+    }
+
+    /**
+     * Wrap a group of fields into a collapsible section, expanded by default. The shared way
+     * clip panels group their parameters, so every clip type stays consistent.
+     */
+    protected UISection section(IKey title, UIElement... fields)
+    {
+        return this.section(title, true, fields);
+    }
+
+    /**
+     * Like {@link #section(IKey, UIElement...)}, but with an explicit default open/closed state
+     * (used until the user first toggles it). Persistence is wired up by {@link #rememberSections()}.
+     */
+    protected UISection section(IKey title, boolean expanded, UIElement... fields)
+    {
+        UISection section = new UISection(title, expanded);
+
+        section.fields.add(fields);
+
+        return section;
+    }
+
+    /**
+     * Give every section in this clip's panel a persistence id, so each remembers whether the
+     * user left it open or closed across rebuilds. Scoped to the clip type, mirroring how this
+     * panel already remembers scroll per clip type. Covers both sections built via
+     * {@link #section(IKey, UIElement...)} and ones built directly (the UIPointModule /
+     * UIAngleModule position & angle modules), since it walks the whole panel.
+     */
+    private void rememberSections()
+    {
+        for (UISection section : this.panels.getChildren(UISection.class))
+        {
+            section.rememberAs(this.sectionId(section.title.label));
+        }
+    }
+
+    protected String sectionId(IKey title)
+    {
+        return this.clip.getClass().getSimpleName() + ":" + title.get();
     }
 
     public void handleUndo(IUndo<ValueGroup> undo, boolean redo)

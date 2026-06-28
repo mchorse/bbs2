@@ -1,0 +1,205 @@
+package mchorse.bbs_mod.ui.framework.elements;
+
+import mchorse.bbs_mod.BBSSettings;
+import mchorse.bbs_mod.l10n.keys.IKey;
+import mchorse.bbs_mod.ui.framework.UIContext;
+import mchorse.bbs_mod.ui.framework.elements.utils.FontRenderer;
+import mchorse.bbs_mod.ui.framework.elements.utils.UILabel;
+import mchorse.bbs_mod.ui.utils.Area;
+import mchorse.bbs_mod.ui.utils.UIConstants;
+import mchorse.bbs_mod.ui.utils.icons.Icons;
+import mchorse.bbs_mod.utils.colors.Colors;
+import net.minecraft.client.util.math.MatrixStack;
+import net.minecraft.util.math.RotationAxis;
+
+import java.util.HashMap;
+import java.util.Map;
+
+/**
+ * A collapsible section: a clickable header bar (a fold arrow and a title sitting
+ * inside a tinted card) and a body of fields that toggles open and closed. Put any
+ * parameters into {@link #fields} and stack sections inside a scroll view.
+ *
+ * <p>Call {@link #rememberAs(String)} to make the section remember whether the user last
+ * left it expanded or collapsed, so it restores that choice even after the panel is rebuilt.
+ * That memory is static and session-only. Until then the state is per-instance and resets on
+ * rebuild.</p>
+ */
+public class UISection extends UIElement
+{
+    private static final int HEADER_HEIGHT = 10;
+    private static final int ARROW_SIZE = 8;
+
+    /**
+     * Remembers, keyed by section id, whether a section was last left expanded or collapsed,
+     * so a rebuilt section can restore the user's choice. Session-only (in-memory).
+     */
+    private static final Map<String, Boolean> STATES = new HashMap<>();
+
+    public UILabel title;
+    public UIElement fields;
+
+    private String id;
+    private boolean expanded;
+
+    public UISection()
+    {
+        this(IKey.EMPTY);
+    }
+
+    public UISection(IKey title)
+    {
+        this(title, true);
+    }
+
+    public UISection(IKey title, boolean expanded)
+    {
+        super();
+
+        this.expanded = expanded;
+
+        this.title = new UILabel(title)
+        {
+            @Override
+            public void render(UIContext context)
+            {
+                UISection.this.renderHeader(context, this);
+            }
+        };
+        this.title.h(HEADER_HEIGHT);
+
+        this.fields = new UIElement();
+        this.fields.column().stretch().vertical().height(20);
+
+        this.column(UIConstants.MARGIN).stretch().vertical().padding(4);
+        this.add(this.title);
+
+        if (this.expanded)
+        {
+            this.add(this.fields);
+        }
+    }
+
+    /**
+     * Remember this section's open/closed state across rebuilds, keyed by {@code id}: seed the
+     * current state from what was stored last (falling back to the present default), and persist
+     * every later toggle under that id.
+     */
+    public void rememberAs(String id)
+    {
+        this.id = id;
+
+        this.setExpanded(STATES.getOrDefault(id, this.expanded));
+    }
+
+    public UISection title(IKey title)
+    {
+        this.title.label = title;
+
+        return this;
+    }
+
+    public boolean isExpanded()
+    {
+        return this.expanded;
+    }
+
+    public void toggle()
+    {
+        this.setExpanded(!this.expanded);
+    }
+
+    public void setExpanded(boolean expanded)
+    {
+        if (this.expanded == expanded)
+        {
+            return;
+        }
+
+        this.expanded = expanded;
+
+        if (this.id != null)
+        {
+            STATES.put(this.id, expanded);
+        }
+
+        if (expanded)
+        {
+            this.add(this.fields);
+        }
+        else
+        {
+            this.fields.removeFromParent();
+        }
+
+        this.resizeParent();
+    }
+
+    public void resizeParent()
+    {
+        if (this.getParent() != null)
+        {
+            this.getParent().resize();
+        }
+    }
+
+    @Override
+    public void render(UIContext context)
+    {
+        context.batcher.box(this.area.x, this.area.y, this.area.ex(), this.area.ey(), BBSSettings.raisedSurface());
+
+        /* The block is the raised (light) surface, so inputs inside it drop to the deep surface to
+         * stay readable - mirroring how the film editor scopes lightInputs for its dark panels. */
+        boolean lightInputs = BBSSettings.lightInputs;
+
+        BBSSettings.lightInputs = false;
+
+        try
+        {
+            super.render(context);
+        }
+        finally
+        {
+            BBSSettings.lightInputs = lightInputs;
+        }
+    }
+
+    private void renderHeader(UIContext context, UILabel title)
+    {
+        Area header = title.area;
+        FontRenderer font = context.batcher.getFont();
+
+        this.renderArrow(context, header.ex() - ARROW_SIZE / 2F, header.my());
+
+        String label = font.limitToWidth(title.label.get(), header.w - ARROW_SIZE - 2);
+
+        context.batcher.textShadow(label, header.x, header.my() - font.getHeight() / 2, title.color);
+    }
+
+    /**
+     * Draw {@link Icons#ARROW_SMALL} centred at {@code cx}/{@code cy}, rotated for the open state.
+     */
+    private void renderArrow(UIContext context, float cx, float cy)
+    {
+        MatrixStack matrices = context.batcher.getContext().getMatrices();
+
+        matrices.push();
+        matrices.translate(cx, cy, 0F);
+        matrices.multiply(RotationAxis.POSITIVE_Z.rotationDegrees(this.expanded ? 90F : 0F), 0F, 0F, 0F);
+        context.batcher.icon(Icons.ARROW_SMALL, Colors.WHITE, 0, 0, 0.5F, 0.5F);
+        matrices.pop();
+    }
+
+    @Override
+    public boolean subMouseClicked(UIContext context)
+    {
+        if (this.title.area.isInside(context))
+        {
+            this.toggle();
+
+            return true;
+        }
+
+        return super.subMouseClicked(context);
+    }
+}
