@@ -158,6 +158,8 @@ public class BBSSettings {
 
 	public static ValueBoolean shaderCurvesEnabled;
 
+	public static ValueBoolean particlesDepthSorting;
+
 	public static ValueBoolean audioWaveformVisibleInPreview;
 	public static ValueBoolean audioWaveformVisibleInKeyframes;
 	public static ValueInt audioWaveformDensity;
@@ -586,6 +588,9 @@ public class BBSSettings {
 
 		builder.category("shader_curves", Icons.CURVES);
 		shaderCurvesEnabled = builder.getBoolean("enabled", true);
+
+		builder.category("particles", Icons.PARTICLE);
+		particlesDepthSorting = builder.getBoolean("depth_sorting", false);
 
 		builder.category("audio", Icons.SOUND);
 		audioWaveformVisibleInPreview = builder.getBoolean("waveform_visible_preview", true);
