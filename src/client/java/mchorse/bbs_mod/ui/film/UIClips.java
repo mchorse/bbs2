@@ -37,6 +37,7 @@ import mchorse.bbs_mod.ui.utils.renderers.TimelineRulerRenderer;
 import mchorse.bbs_mod.utils.MathUtils;
 import mchorse.bbs_mod.utils.clips.Clip;
 import mchorse.bbs_mod.utils.clips.Clips;
+import mchorse.bbs_mod.utils.clips.Envelope;
 import mchorse.bbs_mod.utils.colors.Colors;
 import mchorse.bbs_mod.utils.factory.IFactory;
 import mchorse.bbs_mod.utils.keyframes.Keyframe;
@@ -63,6 +64,8 @@ public class UIClips extends UIElement
     private static final int MARGIN = 10;
     private static final int LAYER_HEIGHT_MIN = 12;
     private static final int LAYER_HEIGHT_MAX = 48;
+    /** Half-width (in pixels) of the hover zone around a clip's fade in/out point. */
+    private static final int FADE_HANDLE = 4;
 
     private static final Area CLIP_AREA = new Area();
 
@@ -1538,6 +1541,8 @@ public class UIClips extends UIElement
         if (this.grabMode == 0) this.moveClips(others, dx, dy);
         else if (this.grabMode == 1) this.dragLeftEdge(others, dx, dy);
         else if (this.grabMode == 2) this.dragRightEdge(others, dx, dy);
+        else if (this.grabMode == 3) this.dragFade(mouseX, true);
+        else if (this.grabMode == 4) this.dragFade(mouseX, false);
 
         this.delegate.fillData();
     }
@@ -1619,6 +1624,49 @@ public class UIClips extends UIElement
         }
 
         this.setClipData(clip, tick, data.y(), newDuration);
+    }
+
+    /**
+     * Drag a fade point along the clip from the mouse position, rounded to whole ticks. The marker
+     * tracks the ramp boundary. In normal mode fadeIn/fadeOut are set directly and kept from
+     * crossing. In fade in / fade out mode the value snaps to 0 at the far edge — the envelope's
+     * "stretch the ramp over the whole clip" sentinel — and otherwise stays at least 1 tick so a
+     * drag toward that edge can't collapse into the sentinel from the wrong side.
+     */
+    private void dragFade(int mouseX, boolean fadeIn)
+    {
+        Clip clip = this.grabbedClips.get(this.grabbedClips.size() - 1);
+        Envelope envelope = clip.envelope;
+        int mode = envelope.mode.get();
+        int duration = clip.duration.get();
+        int local = this.fromGraphX(mouseX) - clip.tick.get();
+
+        if (fadeIn)
+        {
+            if (mode == 1)
+            {
+                envelope.fadeIn.set(local >= duration ? 0F : (float) MathUtils.clamp(local, 1, Math.max(1, duration - 1)));
+            }
+            else
+            {
+                int max = duration - Math.round(envelope.fadeOut.get());
+
+                envelope.fadeIn.set((float) MathUtils.clamp(local, 0, Math.max(0, max)));
+            }
+        }
+        else
+        {
+            if (mode == 2)
+            {
+                envelope.fadeOut.set(local <= 0 ? 0F : (float) MathUtils.clamp(duration - local, 1, Math.max(1, duration - 1)));
+            }
+            else
+            {
+                int max = duration - Math.round(envelope.fadeIn.get());
+
+                envelope.fadeOut.set((float) MathUtils.clamp(duration - local, 0, Math.max(0, max)));
+            }
+        }
     }
 
     private Anchor findClosestAnchor(List<Vector3i> data)
@@ -1836,6 +1884,8 @@ public class UIClips extends UIElement
             {
                 context.batcher.icon(Icons.CLIP_HANLDE_RIGHT, color, clipArea.ex(), clipArea.y + 10, 1F, 0.5F);
             }
+
+            this.renderFadeHandles(context, clip, clipArea, clipHandle);
         }
 
         this.renderAddPreview(context, h);
@@ -1881,6 +1931,13 @@ public class UIClips extends UIElement
                 return 0;
             }
 
+            int fade = this.getFadeHandle(clip, clipArea, context.mouseX, context.mouseY);
+
+            if (fade != 0)
+            {
+                return fade;
+            }
+
             if (context.mouseX - clipArea.x < separation)
             {
                 return 1;
@@ -1894,6 +1951,112 @@ public class UIClips extends UIElement
         }
 
         return -1;
+    }
+
+    /**
+     * Detect whether the mouse hovers near one of the clip's fade points (fade-in at tick
+     * {@code fadeIn}, fade-out at {@code duration - fadeOut}). Returns 3 for fade-in, 4 for
+     * fade-out, 0 otherwise. Only the active mode's points are pickable (normal = both, fade in
+     * = start, fade out = end; keyframes mode has none).
+     */
+    private int getFadeHandle(Clip clip, Area clipArea, int mouseX, int mouseY)
+    {
+        Envelope envelope = clip.envelope;
+        int mode = envelope.mode.get();
+
+        /* Only the lower half is a fade hit zone, so the top half stays free for moving/resizing. */
+        if (clipArea.w <= 10 || !envelope.enabled.get() || mode == 3 || mouseY < clipArea.y + clipArea.h / 2)
+        {
+            return 0;
+        }
+
+        int tick = clip.tick.get();
+        int duration = clip.duration.get();
+
+        if (mode == 0 || mode == 1)
+        {
+            int x = this.fadeTickX(clipArea, tick + Math.round(envelope.getStartDuration(duration)));
+
+            if (Math.abs(mouseX - x) <= FADE_HANDLE)
+            {
+                return 3;
+            }
+        }
+
+        if (mode == 0 || mode == 2)
+        {
+            int x = this.fadeTickX(clipArea, tick + Math.round(envelope.getEndDuration(duration)));
+
+            if (Math.abs(mouseX - x) <= FADE_HANDLE)
+            {
+                return 4;
+            }
+        }
+
+        return 0;
+    }
+
+    /**
+     * Render the envelope's fade in/out points as tick markers in the clip's lower half, shown
+     * whenever they're editable so the user can see where to grab them. Same availability rules as
+     * {@link #getFadeHandle}.
+     */
+    private void renderFadeHandles(UIContext context, Clip clip, Area clipArea, int clipHandle)
+    {
+        Envelope envelope = clip.envelope;
+        int mode = envelope.mode.get();
+
+        if (clipArea.w <= 10 || !envelope.enabled.get() || mode == 3)
+        {
+            return;
+        }
+
+        int tick = clip.tick.get();
+        int duration = clip.duration.get();
+        boolean dragged = this.isFadeDragClip(clip);
+
+        if (mode == 0 || mode == 1)
+        {
+            boolean lit = clipHandle == 3 || (dragged && this.grabMode == 3);
+
+            this.renderFadeTick(context, clipArea, tick + Math.round(envelope.getStartDuration(duration)), lit);
+        }
+
+        if (mode == 0 || mode == 2)
+        {
+            boolean lit = clipHandle == 4 || (dragged && this.grabMode == 4);
+
+            this.renderFadeTick(context, clipArea, tick + Math.round(envelope.getEndDuration(duration)), lit);
+        }
+    }
+
+    /** Whether {@code clip} is the one whose fade point is currently being dragged. */
+    private boolean isFadeDragClip(Clip clip)
+    {
+        return (this.grabMode == 3 || this.grabMode == 4)
+            && !this.grabbedClips.isEmpty()
+            && this.grabbedClips.get(this.grabbedClips.size() - 1) == clip;
+    }
+
+    /**
+     * Render a single fade point as a thin vertical tick in the clip's lower half, inset a couple
+     * of pixels from the bottom. Lit ({@code active}) when hovered or dragged, dim otherwise.
+     */
+    private void renderFadeTick(UIContext context, Area clipArea, int tick, boolean active)
+    {
+        int x = this.fadeTickX(clipArea, tick);
+
+        context.batcher.box(x, clipArea.y + clipArea.h / 2, x + 1, clipArea.ey() - 2, active ? Colors.WHITE : Colors.A50);
+    }
+
+    /**
+     * On-screen X of a fade point, clamped to stay just inside the clip's borders so it remains
+     * visible (and grabbable) even when the value sits at or beyond the clip edges. Shared by the
+     * renderer and {@link #getFadeHandle} so the marker and its hit zone always line up.
+     */
+    private int fadeTickX(Area clipArea, int tick)
+    {
+        return MathUtils.clamp(this.toGraphX(tick), clipArea.x + 1, clipArea.ex() - 2);
     }
 
     private void renderAddPreview(UIContext context, int h)
