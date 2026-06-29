@@ -3081,11 +3081,6 @@ public class UIFilmPanel extends UIDataDashboardPanel<Film> implements IFlightSu
      */
     private void renderPanelBorders(UIContext context)
     {
-        if (!BBSSettings.interfaceShadows.get())
-        {
-            return;
-        }
-
         int fade = Colors.setA(Colors.A100, 0F);
 
         for (UIElement panel : this.panelById.values())

@@ -146,11 +146,6 @@ public class Batcher2D
 
         this.box(x1, y1, x2, y2, fill);
 
-        if (!BBSSettings.interfaceShadows.get())
-        {
-            return;
-        }
-
         int light = Colors.lerp(fill, Colors.WHITE, 0.35F);
 
         this.box(x1, y1, x2, y1 + 1, light);

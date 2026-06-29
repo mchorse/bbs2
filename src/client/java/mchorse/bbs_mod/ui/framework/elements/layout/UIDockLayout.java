@@ -1187,11 +1187,6 @@ public class UIDockLayout extends UIElement
 
     private void renderPanelBorders(UIContext context)
     {
-        if (!BBSSettings.interfaceShadows.get())
-        {
-            return;
-        }
-
         int fade = Colors.setA(Colors.A100, 0F);
 
         for (Map.Entry<String, UIElement> entry : this.panelById.entrySet())
