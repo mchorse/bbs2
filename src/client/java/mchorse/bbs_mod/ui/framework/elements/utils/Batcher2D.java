@@ -145,16 +145,6 @@ public class Batcher2D
         }
 
         this.box(x1, y1, x2, y2, fill);
-
-        int light = Colors.lerp(fill, Colors.WHITE, 0.35F);
-
-        this.box(x1, y1, x2, y1 + 1, light);
-        this.box(x1, y1, x1 + 1, y2, light);
-
-        if (shadow)
-        {
-            this.box(x1, y2 - 2, x2, y2, Colors.lerp(fill, Colors.A100, 0.4F));
-        }
     }
 
     public void dropShadow(int left, int top, int right, int bottom, int offset, int opaque, int shadow)

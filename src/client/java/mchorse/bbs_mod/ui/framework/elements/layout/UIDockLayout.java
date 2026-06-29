@@ -1185,26 +1185,10 @@ public class UIDockLayout extends UIElement
         }
     }
 
+    /* Interface shadows were removed, so panel borders draw nothing. The renderable is kept as the
+     * z-order anchor that splitter handles are inserted before (see addBefore(this.borders, ...)). */
     private void renderPanelBorders(UIContext context)
     {
-        int fade = Colors.setA(Colors.A100, 0F);
-
-        for (Map.Entry<String, UIElement> entry : this.panelById.entrySet())
-        {
-            UIElement panel = entry.getValue();
-
-            if (!panel.isVisible() || this.isFrameless(entry.getKey()))
-            {
-                continue;
-            }
-
-            Area a = panel.area;
-
-            context.batcher.gradientVBox(a.x, a.y, a.ex(), a.y + 4, Colors.A25, fade);
-            context.batcher.gradientVBox(a.x, a.ey() - 4, a.ex(), a.ey(), fade, Colors.A25);
-            context.batcher.gradientHBox(a.x, a.y, a.x + 4, a.ey(), Colors.A25, fade);
-            context.batcher.gradientHBox(a.ex() - 4, a.y, a.ex(), a.ey(), fade, Colors.A25);
-        }
     }
 
     private void renderDropZoneHighlight(UIContext context)
