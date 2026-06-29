@@ -1,5 +1,7 @@
 package mchorse.bbs_mod.particles;
 
+import com.mojang.blaze3d.systems.RenderSystem;
+
 public enum ParticleMaterial
 {
 	OPAQUE("particles_opaque"), ALPHA("particles_alpha"), BLEND("particles_blend");
@@ -22,5 +24,24 @@ public enum ParticleMaterial
 	private ParticleMaterial(String id)
 	{
 		this.id = id;
+	}
+
+	/**
+	 * Configure the blend state for this material right before the particles are drawn. Only
+	 * {@link #BLEND} composites the particle's alpha into the scene; {@link #OPAQUE} and
+	 * {@link #ALPHA} (alpha-tested cutout, handled by the particle shader's discard) draw
+	 * without blending.
+	 */
+	public void setup()
+	{
+		if (this == BLEND)
+		{
+			RenderSystem.enableBlend();
+			RenderSystem.defaultBlendFunc();
+		}
+		else
+		{
+			RenderSystem.disableBlend();
+		}
 	}
 }
