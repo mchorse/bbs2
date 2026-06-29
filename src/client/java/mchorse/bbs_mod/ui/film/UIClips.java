@@ -48,13 +48,10 @@ import org.lwjgl.glfw.GLFW;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.Collections;
-import java.util.Comparator;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
 import java.util.function.Supplier;
-import java.util.stream.IntStream;
-import java.util.stream.Stream;
 
 public class UIClips extends UIElement
 {
@@ -66,6 +63,8 @@ public class UIClips extends UIElement
     private static final int LAYER_HEIGHT_MAX = 48;
     /** Half-width (in pixels) of the hover zone around a clip's fade in/out point. */
     private static final int FADE_HANDLE = 4;
+    /** Pixel radius within which a dragged clip boundary snaps to a snapping point. */
+    private static final int SNAP_THRESHOLD = 10;
 
     private static final Area CLIP_AREA = new Area();
 
@@ -1549,16 +1548,7 @@ public class UIClips extends UIElement
 
     private void moveClips(List<Clip> others, int dx, int dy)
     {
-        Anchor anchor = this.findClosestAnchor(this.grabbedData);
-
-        if (anchor != null)
-        {
-            Vector3i ref = this.grabbedData.get(anchor.clipIndex());
-            int edgeTick = ref.x() + (anchor.isLeft() ? 0 : ref.z());
-            int snapped = this.snap(edgeTick + dx);
-
-            dx += snapped - (edgeTick + dx);
-        }
+        dx += this.snapMove(this.grabbedData, dx);
 
         int[] adjusted = this.resolveCollisions(others, this.grabbedData, dx, dy);
 
@@ -1669,24 +1659,56 @@ public class UIClips extends UIElement
         }
     }
 
-    private Anchor findClosestAnchor(List<Vector3i> data)
+    /**
+     * Compute the extra tick offset that snaps the dragged selection onto the nearest snapping
+     * point, NLE-style: the start and end of <em>every</em> moved clip is a snap candidate, and
+     * whichever boundary ends up closest (in pixels, within {@link #SNAP_THRESHOLD}) to a snapping
+     * point wins. The result is added on top of {@code dx} so the whole selection slides onto that
+     * point. Returns 0 when snapping is suppressed (Alt) or nothing is close enough.
+     */
+    private int snapMove(List<Vector3i> data, int dx)
     {
-        return IntStream.range(0, data.size())
-            .boxed()
-            .flatMap((i) ->
-            {
-                Vector3i v = data.get(i);
-                int left = this.toGraphX(v.x());
-                int right = this.toGraphX(v.x() + v.z());
+        if (Window.isAltPressed())
+        {
+            return 0;
+        }
 
-                return Stream.of(new Anchor(i, true, left), new Anchor(i, false, right));
-            })
-            .min(Comparator.comparingInt((a) -> Math.abs(a.graphX() - this.initialX)))
-            .orElse(null);
+        int offset = 0;
+        int closest = SNAP_THRESHOLD + 1;
+
+        for (Vector3i v : data)
+        {
+            for (int edge : new int[]{v.x() + dx, v.x() + dx + v.z()})
+            {
+                int edgeX = this.toGraphX(edge);
+
+                for (int point : this.snappingPoints)
+                {
+                    int distance = Math.abs(edgeX - this.toGraphX(point));
+
+                    if (distance < closest)
+                    {
+                        closest = distance;
+                        offset = point - edge;
+                    }
+                }
+            }
+        }
+
+        return offset;
     }
 
     private int[] resolveCollisions(List<Clip> others, List<Vector3i> data, int dx, int dy)
     {
+        /* If the clips already overlap something before the drag even starts (e.g. a film that
+         * was authored that way), there is no valid origin to walk back to — the loop below used
+         * to shrink (dx, dy) toward (0, 0), find that it still collides, and spin forever. Let
+         * the move through untouched so the clips can be dragged apart to untangle them. */
+        if (this.collisionExists(others, data, 0, 0))
+        {
+            return new int[]{dx, dy};
+        }
+
         int dir = 0;
 
         while (this.collisionExists(others, data, dx, dy))
@@ -1751,18 +1773,18 @@ public class UIClips extends UIElement
             return tick;
         }
 
-        int diff = 11;
+        int tickX = this.toGraphX(tick);
         int closest = tick;
+        int diff = SNAP_THRESHOLD + 1;
 
         for (int point : this.snappingPoints)
         {
-            int pointX = this.toGraphX(point);
-            int abs = Math.abs(this.toGraphX(tick) - pointX);
+            int distance = Math.abs(tickX - this.toGraphX(point));
 
-            if (abs <= 10 && abs < diff)
+            if (distance < diff)
             {
                 closest = point;
-                diff = abs;
+                diff = distance;
             }
         }
 
@@ -2131,9 +2153,6 @@ public class UIClips extends UIElement
             context.batcher.box(maxX - 1, y, maxX, this.area.ey(), color);
         }
     }
-
-    private record Anchor(int clipIndex, boolean isLeft, int graphX)
-    {}
 
     private interface ClipTransformStrategy
     {
