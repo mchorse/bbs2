@@ -61,6 +61,10 @@ public class UIClips extends UIElement
     private static final int MARGIN = 10;
     private static final int LAYER_HEIGHT_MIN = 12;
     private static final int LAYER_HEIGHT_MAX = 48;
+    /** Number of clip lanes the timeline always shows, even when empty. */
+    private static final int MIN_LAYERS = 20;
+    /** Empty lanes kept above the highest clip so a clip can always be dragged up into a fresh lane. */
+    private static final int LAYER_HEADROOM = 5;
     /** Half-width (in pixels) of the hover zone around a clip's fade in/out point. */
     private static final int FADE_HANDLE = 4;
     /** Pixel radius within which a dragged clip boundary snaps to a snapping point. */
@@ -1085,12 +1089,16 @@ public class UIClips extends UIElement
 
     public void updateLayers()
     {
-        this.layers = 20;
+        int top = 0;
 
         for (Clip clip : this.clips.get())
         {
-            this.layers = Math.max(this.layers, clip.layer.get() + 1);
+            top = Math.max(top, clip.layer.get() + 1);
         }
+
+        /* Keep a few empty lanes above the highest clip so there's always somewhere to drag a
+         * clip up into — the scroll area then extends past the default minimum as clips climb. */
+        this.layers = Math.max(MIN_LAYERS, top + LAYER_HEADROOM);
     }
 
     public int fromGraphX(int mouseX)
