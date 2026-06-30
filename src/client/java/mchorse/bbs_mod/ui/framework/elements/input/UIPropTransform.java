@@ -195,13 +195,6 @@ public class UIPropTransform extends UITransform
     private UIIcon spaceWorld;
     private boolean spacesBarBackground;
 
-    /* Right-hand toggles of the spaces bar, only on editors that support it (see
-     * {@link #supportsMirror()}): mirror edit reflects a pose change onto each
-     * bone's left/right counterpart; alternate-invert flips the rotation of every
-     * second selected bone. Both are shared, persisted settings. */
-    private UIIcon mirror;
-    private UIIcon invert;
-
     public UIPropTransform()
     {
         this.handler = new UITransformHandler(this);
@@ -216,18 +209,6 @@ public class UIPropTransform extends UITransform
         this.spacesBar = new UIElement();
         this.spacesBar.h(UIConstants.CONTROL_HEIGHT).row(0).resize();
         this.spacesBar.add(this.spaceParent, this.spaceLocal, this.spaceWorld);
-
-        if (this.supportsMirror())
-        {
-            this.mirror = new UIIcon(Icons.CONVERT, (b) -> this.toggleMirrorEdit());
-            this.mirror.tooltip(UIKeys.TRANSFORMS_MIRROR_EDIT);
-            this.invert = new UIIcon(Icons.REVERSE, (b) -> this.toggleAlternateInvert());
-            this.invert.tooltip(UIKeys.TRANSFORMS_ALTERNATE_INVERT);
-
-            /* An empty, width-less spacer eats the leftover row width so the
-             * toggles are pushed to the far (right) end of the bar. */
-            this.spacesBar.add(new UIElement(), this.mirror, this.invert);
-        }
 
         this.prepend(this.spacesBar);
         this.h(4 * UIConstants.CONTROL_HEIGHT);
@@ -296,12 +277,6 @@ public class UIPropTransform extends UITransform
     public boolean isAlternateInvert()
     {
         return BBSSettings.poseAlternateInvert.get();
-    }
-
-    private void toggleAlternateInvert()
-    {
-        BBSSettings.poseAlternateInvert.set(!BBSSettings.poseAlternateInvert.get());
-        UIUtils.playClick();
     }
 
     public boolean isLocal()
@@ -3078,16 +3053,6 @@ public class UIPropTransform extends UITransform
         }
 
         UIDashboardPanels.renderHighlight(context.batcher, this.activeSpaceIcon().area, Direction.BOTTOM);
-
-        if (this.mirror != null && BBSSettings.poseMirrorEdit.get())
-        {
-            UIDashboardPanels.renderHighlight(context.batcher, this.mirror.area, Direction.BOTTOM);
-        }
-
-        if (this.invert != null && BBSSettings.poseAlternateInvert.get())
-        {
-            UIDashboardPanels.renderHighlight(context.batcher, this.invert.area, Direction.BOTTOM);
-        }
 
         super.render(context);
 
