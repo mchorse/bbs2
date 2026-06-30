@@ -127,6 +127,9 @@ public class UIFilmPanel extends UIDataDashboardPanel<Film> implements IFlightSu
     public UIIcon openReplayEditor;
     public UIIcon loopToggle;
 
+    /* Layout control: click toggles the lock, right-click opens presets/bind/reset */
+    public UIIcon layoutLock;
+
     /** When true, docking is disabled; panel drag handles and their top offset are hidden. */
     private boolean layoutLocked = true;
 
@@ -183,12 +186,13 @@ public class UIFilmPanel extends UIDataDashboardPanel<Film> implements IFlightSu
     public static final int EDIT_PANEL_TOP_OFFSET_PX = 20;
     private static final int FILM_TOP_BAR_BUTTON_SIZE = UIDataTabs.TABS_HEIGHT_PX;
     private static final int FILM_TOP_BAR_SEPARATOR_WIDTH = 8;
-    private static final int FILM_TOP_BAR_ACTIONS_WIDTH = FILM_TOP_BAR_BUTTON_SIZE * 4 + FILM_TOP_BAR_SEPARATOR_WIDTH;
     private final List<UIDockStackTabs> dockStackTabs = new ArrayList<>();
     private final Map<String, DockStackInfo> dockStackByPanelId = new HashMap<>();
     private UIElement selectedMainEditorPanel;
     private UIElement topBarActions;
     private UIElement topBarSeparator;
+    /** Every icon shown in the top bar; the bar's width is derived from this rather than a fixed count. */
+    private final List<UIIcon> topBarIcons = new ArrayList<>();
 
     private String draggingPanelId;
     private String dropTargetPanelId;
@@ -414,16 +418,29 @@ public class UIFilmPanel extends UIDataDashboardPanel<Film> implements IFlightSu
             .supplier(this::getFilmLayoutPresetData)
             .consumer(this::applyFilmLayoutFromPreset);
 
+        this.layoutLock = new UIIcon(() -> this.layoutLocked ? Icons.LOCKED : Icons.UNLOCKED, (b) -> this.toggleLayoutLock());
+        this.layoutLock.context(this::fillLayoutContextMenu);
+
         this.openFilmMenu.wh(FILM_TOP_BAR_BUTTON_SIZE, FILM_TOP_BAR_BUTTON_SIZE).tooltip(UIKeys.FILM_OPTIONS, Direction.BOTTOM);
         this.openCameraEditor.wh(FILM_TOP_BAR_BUTTON_SIZE, FILM_TOP_BAR_BUTTON_SIZE).tooltip(UIKeys.FILM_OPEN_CAMERA_EDITOR, Direction.BOTTOM);
         this.openReplayEditor.wh(FILM_TOP_BAR_BUTTON_SIZE, FILM_TOP_BAR_BUTTON_SIZE).tooltip(UIKeys.FILM_OPEN_REPLAY_EDITOR, Direction.BOTTOM);
         this.loopToggle.wh(FILM_TOP_BAR_BUTTON_SIZE, FILM_TOP_BAR_BUTTON_SIZE).tooltip(UIKeys.CAMERA_EDITOR_KEYS_MODES_LOOPING, Direction.BOTTOM);
+        this.layoutLock.wh(FILM_TOP_BAR_BUTTON_SIZE, FILM_TOP_BAR_BUTTON_SIZE).tooltip(() -> (this.layoutLocked ? UIKeys.FILM_LAYOUT_UNLOCK : UIKeys.FILM_LAYOUT_LOCK).get(), Direction.BOTTOM);
 
-        this.topBarActions = new UIElement();
-        this.topBarActions.relative(this.tabBar).x(1F, -FILM_TOP_BAR_ACTIONS_WIDTH).w(FILM_TOP_BAR_ACTIONS_WIDTH).h(UIDataTabs.TABS_HEIGHT_PX).row(0).resize();
         this.topBarSeparator = new UIElement();
         this.topBarSeparator.wh(FILM_TOP_BAR_SEPARATOR_WIDTH, UIDataTabs.TABS_HEIGHT_PX);
-        this.topBarActions.add(new UIRenderable(this::renderTopBarActions), this.openCameraEditor, this.openReplayEditor, this.topBarSeparator, this.loopToggle, this.openFilmMenu);
+
+        this.topBarIcons.add(this.openCameraEditor);
+        this.topBarIcons.add(this.openReplayEditor);
+        this.topBarIcons.add(this.loopToggle);
+        this.topBarIcons.add(this.layoutLock);
+        this.topBarIcons.add(this.openFilmMenu);
+
+        int actionsWidth = this.getTopBarActionsWidth();
+
+        this.topBarActions = new UIElement();
+        this.topBarActions.relative(this.tabBar).x(1F, -actionsWidth).w(actionsWidth).h(UIDataTabs.TABS_HEIGHT_PX).row(0).resize();
+        this.topBarActions.add(new UIRenderable(this::renderTopBarActions), this.openCameraEditor, this.openReplayEditor, this.topBarSeparator, this.loopToggle, this.layoutLock, this.openFilmMenu);
         this.tabBar.add(this.topBarActions);
 
         /* Setup elements */
@@ -579,7 +596,13 @@ public class UIFilmPanel extends UIDataDashboardPanel<Film> implements IFlightSu
     @Override
     protected int getTabsRightInsetPx()
     {
-        return FILM_TOP_BAR_ACTIONS_WIDTH;
+        return this.getTopBarActionsWidth();
+    }
+
+    /** Width of the top-bar action strip: every icon plus the single divider, so it grows with the icons. */
+    private int getTopBarActionsWidth()
+    {
+        return this.topBarIcons.size() * FILM_TOP_BAR_BUTTON_SIZE + FILM_TOP_BAR_SEPARATOR_WIDTH;
     }
 
     @Override
@@ -1792,10 +1815,6 @@ public class UIFilmPanel extends UIDataDashboardPanel<Film> implements IFlightSu
         }
 
         menu.action(Icons.SAVED, UIKeys.GENERAL_SAVE, this::save);
-        menu.action(Icons.LAYOUT, UIKeys.FILM_LAYOUT_PRESETS, this::openLayoutPresetsMenu);
-        menu.action(Icons.LINK, UIKeys.FILM_LAYOUT_BIND_TO_EDITOR, this.isCurrentFilmLayoutBound(), this::toggleCurrentFilmLayoutBinding);
-        menu.action(Icons.REFRESH, UIKeys.FILM_LAYOUT_RESET, this::resetFilmLayout);
-        menu.action(this.layoutLocked ? Icons.UNLOCKED : Icons.LOCKED, this.layoutLocked ? UIKeys.FILM_LAYOUT_UNLOCK : UIKeys.FILM_LAYOUT_LOCK, this.layoutLocked, this::toggleLayoutLock);
 
         menu.action(Icons.LIST, UIKeys.FILM_OPEN_HISTORY, () ->
         {
@@ -1806,6 +1825,17 @@ public class UIFilmPanel extends UIDataDashboardPanel<Film> implements IFlightSu
     private void openFilmListOverlay()
     {
         UIOverlay.addOverlay(this.getContext(), this.overlay, 200, 0.9F);
+    }
+
+    /**
+     * The lock/unlock button's context menu: the remaining layout actions
+     * (presets, editor binding, reset) live here instead of as their own icons.
+     */
+    private void fillLayoutContextMenu(ContextMenuManager menu)
+    {
+        menu.action(Icons.LAYOUT, UIKeys.FILM_LAYOUT_PRESETS, this::openLayoutPresetsMenu);
+        menu.action(Icons.LINK, UIKeys.FILM_LAYOUT_BIND_TO_EDITOR, this.isCurrentFilmLayoutBound(), this::toggleCurrentFilmLayoutBinding);
+        menu.action(Icons.REFRESH, UIKeys.FILM_LAYOUT_RESET, this::resetFilmLayout);
     }
 
     private void openLayoutPresetsMenu()
@@ -2558,6 +2588,7 @@ public class UIFilmPanel extends UIDataDashboardPanel<Film> implements IFlightSu
         this.openCameraEditor.setEnabled(data != null);
         this.openReplayEditor.setEnabled(data != null);
         this.duplicateFilm.setEnabled(data != null);
+        this.layoutLock.setEnabled(data != null);
 
         this.actionEditor.setClips(null);
         this.runner.setWork(data == null ? null : data.camera);
@@ -2754,6 +2785,7 @@ public class UIFilmPanel extends UIDataDashboardPanel<Film> implements IFlightSu
         this.renderTopBarButton(context, this.openReplayEditor, this.replayEditor.isVisible());
         this.renderTopBarSeparator(context);
         this.renderTopBarButton(context, this.loopToggle, BBSSettings.editorLoop.get());
+        this.renderTopBarButton(context, this.layoutLock, false);
         this.renderTopBarButton(context, this.openFilmMenu, false);
     }
 
