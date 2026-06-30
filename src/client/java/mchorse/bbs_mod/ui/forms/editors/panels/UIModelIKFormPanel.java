@@ -10,6 +10,8 @@ import mchorse.bbs_mod.forms.renderers.ModelFormRenderer;
 import mchorse.bbs_mod.l10n.keys.IKey;
 import mchorse.bbs_mod.ui.UIKeys;
 import mchorse.bbs_mod.ui.forms.editors.forms.UIForm;
+import mchorse.bbs_mod.ui.framework.elements.IUITreeEventListener;
+import mchorse.bbs_mod.ui.framework.elements.UIElement;
 import mchorse.bbs_mod.ui.framework.elements.UISection;
 import mchorse.bbs_mod.ui.framework.elements.buttons.UIButton;
 import mchorse.bbs_mod.ui.framework.elements.buttons.UIToggle;
@@ -28,7 +30,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.function.Consumer;
 
-public class UIModelIKFormPanel extends UIFormPanel<ModelForm>
+public class UIModelIKFormPanel extends UIFormPanel<ModelForm> implements IUITreeEventListener
 {
     public UIStringList bones;
 
@@ -225,6 +227,36 @@ public class UIModelIKFormPanel extends UIFormPanel<ModelForm>
             this.bones,
             settings
         );
+    }
+
+    /* The IK overlay draws the full chain only while this panel is open; ModelIKDebug.editing tracks
+     * that. onAdd/onRemove handle switching between the form editor's tabs; the tree hooks handle the
+     * whole editor being opened or torn down (switching forms, closing the editor) — those detach an
+     * ancestor, so the panel's own onAdd/onRemove wouldn't fire. */
+    @Override
+    protected void onAdd(UIElement parent)
+    {
+        super.onAdd(parent);
+        ModelIKDebug.editing = true;
+    }
+
+    @Override
+    protected void onRemove(UIElement parent)
+    {
+        super.onRemove(parent);
+        ModelIKDebug.editing = false;
+    }
+
+    @Override
+    public void onAddedToTree(UIElement element)
+    {
+        ModelIKDebug.editing = true;
+    }
+
+    @Override
+    public void onRemovedFromTree(UIElement element)
+    {
+        ModelIKDebug.editing = false;
     }
 
     @Override

@@ -49,6 +49,14 @@ public final class ModelIKDebug
 
     public static boolean enabled;
 
+    /**
+     * True while the IK configuration panel ({@code UIModelIKFormPanel}) is open in the form
+     * editor. The full chain (wires, joints, effector) is drawn only then; everywhere else the
+     * overlay shows just the goal (controller) and pole handles, so the solved skeleton doesn't
+     * clutter the scene.
+     */
+    public static boolean editing;
+
     private ModelIKDebug()
     {
     }
@@ -81,9 +89,11 @@ public final class ModelIKDebug
             stack.multiply(RotationAxis.POSITIVE_Y.rotation(MathUtils.PI));
         }
 
+        boolean controllersOnly = !editing;
+
         for (ModelIKCache.CompiledChain chain : compiled.chains())
         {
-            drawChain(stack, frames, chain, selectedTip);
+            drawChain(stack, frames, chain, selectedTip, controllersOnly);
         }
 
         stack.pop();
@@ -197,7 +207,7 @@ public final class ModelIKDebug
         return span / Math.max(1, ids.size() - 1) * 0.2F;
     }
 
-    private static void drawChain(MatrixStack stack, Map<String, PivotFrame> frames, ModelIKCache.CompiledChain chain, String selectedTip)
+    private static void drawChain(MatrixStack stack, Map<String, PivotFrame> frames, ModelIKCache.CompiledChain chain, String selectedTip, boolean controllersOnly)
     {
         List<String> ids = chain.chainRootToEffector();
         int n = ids.size();
@@ -242,36 +252,46 @@ public final class ModelIKDebug
         boolean sel = selectedTip == null || selectedTip.isEmpty() || chain.tip().equals(selectedTip);
         float a = sel ? 1F : 0.4F;
 
-        Matrix4f matrix = stack.peek().getPositionMatrix();
-
-        /* Lines: the bone chain plus a faint bridge to the goal. */
-        BufferBuilder lines = Tessellator.getInstance().getBuffer();
-        lines.begin(VertexFormat.DrawMode.DEBUG_LINES, VertexFormats.POSITION_COLOR);
-
-        for (int i = 0; i < n - 1; i++)
+        /* Lines (chain wires + faint goal/pole bridges) and the joint/effector
+         * dots make up the skeleton — skipped in controllers-only mode, where
+         * only the goal and pole handles are wanted. */
+        if (!controllersOnly)
         {
-            addLine(lines, matrix, pts.get(i), pts.get(i + 1), WIRE, 0.9F * a);
+            Matrix4f matrix = stack.peek().getPositionMatrix();
+
+            BufferBuilder lines = Tessellator.getInstance().getBuffer();
+            lines.begin(VertexFormat.DrawMode.DEBUG_LINES, VertexFormats.POSITION_COLOR);
+
+            for (int i = 0; i < n - 1; i++)
+            {
+                addLine(lines, matrix, pts.get(i), pts.get(i + 1), WIRE, 0.9F * a);
+            }
+
+            addLine(lines, matrix, tip, target, GOAL, 0.4F * a);
+
+            if (pole != null)
+            {
+                addLine(lines, matrix, pts.get(1), pole, POLE, 0.4F * a);
+            }
+
+            BufferRenderer.drawWithGlobalProgram(lines.end());
         }
 
-        addLine(lines, matrix, tip, target, GOAL, 0.4F * a);
-
-        if (pole != null)
-        {
-            addLine(lines, matrix, pts.get(1), pole, POLE, 0.4F * a);
-        }
-
-        BufferRenderer.drawWithGlobalProgram(lines.end());
-
-        /* Solid spheres: joints, the accented effector, and the goal. */
+        /* Solid spheres: the goal (controller) and pole are always drawn; the
+         * chain joints and the accented effector only with the full skeleton. */
         BufferBuilder dots = Tessellator.getInstance().getBuffer();
         dots.begin(VertexFormat.DrawMode.TRIANGLES, VertexFormats.POSITION_COLOR);
 
-        for (int i = 0; i < n - 1; i++)
+        if (!controllersOnly)
         {
-            orb(dots, stack, pts.get(i), unit * 0.07F, WIRE, a);
+            for (int i = 0; i < n - 1; i++)
+            {
+                orb(dots, stack, pts.get(i), unit * 0.07F, WIRE, a);
+            }
+
+            orb(dots, stack, tip, unit * 0.1F, EFFECTOR, a);
         }
 
-        orb(dots, stack, tip, unit * 0.1F, EFFECTOR, a);
         orb(dots, stack, target, unit * 0.12F, GOAL, a);
 
         if (pole != null)
