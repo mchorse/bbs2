@@ -1179,9 +1179,6 @@ public class UIFilmPanel extends UIDataDashboardPanel<Film> implements IFlightSu
             }
         };
 
-        /* Disable the handle (no click, no resize cursor) while the layout is locked. */
-        handle.enabled(() -> !this.layoutLocked);
-
         handle.dragEnd(() ->
         {
             this.clearSplitterDragState();
@@ -1197,7 +1194,7 @@ public class UIFilmPanel extends UIDataDashboardPanel<Film> implements IFlightSu
 
     private void beginSplitterDrag(int index, int mouseX, int mouseY)
     {
-        if (this.layoutLocked || index < 0 || index >= this.splitterHandleInfos.size())
+        if (index < 0 || index >= this.splitterHandleInfos.size())
         {
             this.clearSplitterDragState();
             return;
@@ -1740,7 +1737,7 @@ public class UIFilmPanel extends UIDataDashboardPanel<Film> implements IFlightSu
         EditorLayoutNode.SplitterHandleInfo info = this.splitterHandleInfos.get(index);
         int lineColor = BBSSettings.primaryColor(Colors.A100);
 
-        if ((splitter.isDragging() || splitter.area.isInside(context)) && !this.layoutLocked)
+        if (splitter.isDragging() || splitter.area.isInside(context))
         {
             context.requestCursor(this.getSplitterCursor(index, context.mouseX, context.mouseY));
         }
