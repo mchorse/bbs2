@@ -128,15 +128,8 @@ public class BOBJModel implements IModel
             bone.transform.translate.add(transform.translate);
             bone.transform.scale.add(transform.scale).sub(1, 1, 1);
             bone.transform.rotate.add(transform.rotate);
-            bone.transform.rotate2.add(transform.rotate2);
-
-            /* Compose the pose rotation into the orientation quaternion (radians, rotate then rotate2). */
+            /* Compose the pose rotation into the orientation quaternion (radians). */
             Quaternionf delta = Matrices.toQuaternionZYXRadians(transform.rotate.x, transform.rotate.y, transform.rotate.z);
-
-            if (transform.rotate2.x != 0F || transform.rotate2.y != 0F || transform.rotate2.z != 0F)
-            {
-                delta.mul(Matrices.toQuaternionZYXRadians(transform.rotate2.x, transform.rotate2.y, transform.rotate2.z));
-            }
 
             bone.composeOrient(delta);
         }

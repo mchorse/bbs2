@@ -94,7 +94,7 @@ public class BOBJBone
 
         if (this.orient != null)
         {
-            /* orient is the full local rotation (it already folds rotate2), so the euler triples are skipped. */
+            /* orient is the full local rotation, so the euler triples are skipped. */
             this.mat.rotate(this.orient);
         }
         else
@@ -102,10 +102,6 @@ public class BOBJBone
             if (this.transform.rotate.z != 0F) this.mat.rotateZ(this.transform.rotate.z);
             if (this.transform.rotate.y != 0F) this.mat.rotateY(this.transform.rotate.y);
             if (this.transform.rotate.x != 0F) this.mat.rotateX(this.transform.rotate.x);
-
-            if (this.transform.rotate2.z != 0F) this.mat.rotateZ(this.transform.rotate2.z);
-            if (this.transform.rotate2.y != 0F) this.mat.rotateY(this.transform.rotate2.y);
-            if (this.transform.rotate2.x != 0F) this.mat.rotateX(this.transform.rotate2.x);
         }
 
         this.mat.scale(this.transform.scale);
@@ -114,7 +110,7 @@ public class BOBJBone
     /**
      * Composes one rotation layer into {@link #orient} (BOBJ rotations are radians). Mirrors
      * {@link mchorse.bbs_mod.cubic.data.model.ModelGroup#composeOrient}: the first layer seeds from the euler
-     * accumulated so far (rotate folded with rotate2) so a single layer is byte-identical; later layers
+     * accumulated so far so a single layer is byte-identical; later layers
      * multiply their delta. Call AFTER the layer's additive euler readback to {@code transform.rotate}.
      */
     public void composeOrient(Quaternionf delta)
@@ -122,11 +118,6 @@ public class BOBJBone
         if (this.orient == null)
         {
             this.orient = Matrices.toQuaternionZYXRadians(this.transform.rotate.x, this.transform.rotate.y, this.transform.rotate.z);
-
-            if (this.transform.rotate2.x != 0F || this.transform.rotate2.y != 0F || this.transform.rotate2.z != 0F)
-            {
-                this.orient.mul(Matrices.toQuaternionZYXRadians(this.transform.rotate2.x, this.transform.rotate2.y, this.transform.rotate2.z));
-            }
         }
         else
         {

@@ -32,7 +32,7 @@ public class ModelGroup implements IMapSerializable
     /* Transient full local orientation for this bone, applied raw in the render matrix IN PLACE OF the
      * euler rotate triple — so layered rotation (IK, plus animation/pose composition) owns the whole
      * orientation without round-tripping through euler and hitting the pole. Null when the bone has no
-     * overlay this frame, in which case the renderer falls back to the euler rotate/rotate2 triples. */
+     * overlay this frame, in which case the renderer falls back to the euler rotate triple. */
     public Quaternionf orient;
 
     public ModelGroup(String id)
@@ -60,11 +60,6 @@ public class ModelGroup implements IMapSerializable
         if (this.orient == null)
         {
             this.orient = Matrices.toQuaternionZYXDegrees(this.current.rotate.x, this.current.rotate.y, this.current.rotate.z);
-
-            if (this.current.rotate2.x != 0F || this.current.rotate2.y != 0F || this.current.rotate2.z != 0F)
-            {
-                this.orient.mul(Matrices.toQuaternionZYXDegrees(this.current.rotate2.x, this.current.rotate2.y, this.current.rotate2.z));
-            }
         }
         else
         {
