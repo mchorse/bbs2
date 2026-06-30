@@ -113,16 +113,22 @@ public abstract class EditorLayoutNode
         return defaultFilmLayout();
     }
 
-    /** Default: vertical 0.66 -> main | (horizontal 0.5 -> preview / editArea). */
+    /** Default: vertical 0.66 -> main | (horizontal 0.5 -> preview / editArea). The replay
+     * properties and film properties panels share the top-left cell as stacked tabs. */
     public static EditorLayoutNode defaultFilmLayout()
     {
+        List<String> props = new ArrayList<>();
+
+        props.add("replayProps");
+        props.add("filmProps");
+
         return new SplitterNode(
             false,
             0.1819149F,
             new SplitterNode(
                 true,
                 0.28659794F,
-                new PanelNode("replayProps"),
+                new StackNode(props, "replayProps"),
                 new PanelNode("replaysList")
             ),
             new SplitterNode(

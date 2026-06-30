@@ -7,7 +7,6 @@ import mchorse.bbs_mod.BBSModClient;
 import mchorse.bbs_mod.BBSSettings;
 import mchorse.bbs_mod.actions.ActionState;
 import mchorse.bbs_mod.camera.Camera;
-import mchorse.bbs_mod.camera.clips.modifiers.TranslateClip;
 import mchorse.bbs_mod.camera.clips.overwrite.IdleClip;
 import mchorse.bbs_mod.camera.controller.CameraController;
 import mchorse.bbs_mod.camera.controller.RunnerCameraController;
@@ -23,7 +22,6 @@ import mchorse.bbs_mod.forms.FormUtils;
 import mchorse.bbs_mod.forms.forms.Form;
 import mchorse.bbs_mod.graphics.texture.Texture;
 import mchorse.bbs_mod.graphics.window.Window;
-import mchorse.bbs_mod.l10n.L10n;
 import mchorse.bbs_mod.l10n.keys.IKey;
 import mchorse.bbs_mod.network.ClientNetwork;
 import mchorse.bbs_mod.settings.values.IValueListener;
@@ -51,7 +49,6 @@ import mchorse.bbs_mod.ui.framework.elements.IUIElement;
 import mchorse.bbs_mod.ui.framework.elements.UIElement;
 import mchorse.bbs_mod.ui.framework.elements.buttons.UIIcon;
 import mchorse.bbs_mod.ui.framework.elements.overlay.UIMessageOverlayPanel;
-import mchorse.bbs_mod.ui.framework.elements.overlay.UINumberOverlayPanel;
 import mchorse.bbs_mod.ui.framework.elements.overlay.UIOverlay;
 import mchorse.bbs_mod.ui.framework.elements.overlay.UIPromptOverlayPanel;
 import mchorse.bbs_mod.ui.framework.elements.utils.UIDraggable;
@@ -71,7 +68,6 @@ import mchorse.bbs_mod.utils.clips.Clip;
 import mchorse.bbs_mod.utils.clips.Clips;
 import mchorse.bbs_mod.utils.colors.Colors;
 import mchorse.bbs_mod.utils.joml.Vectors;
-import mchorse.bbs_mod.utils.keyframes.Keyframe;
 import mchorse.bbs_mod.utils.keyframes.KeyframeChannel;
 import mchorse.bbs_mod.utils.keyframes.KeyframeSegment;
 import mchorse.bbs_mod.utils.presets.PresetManager;
@@ -116,6 +112,7 @@ public class UIFilmPanel extends UIDataDashboardPanel<Film> implements IFlightSu
     private final List<EditorLayoutNode.SplitterHandleInfo> splitterHandleInfos = new ArrayList<>();
     public UIFilmRecorder recorder;
     public UIFilmPreview preview;
+    public UIFilmPropertiesPanel filmProperties;
 
     public UIIcon duplicateFilm;
 
@@ -181,6 +178,7 @@ public class UIFilmPanel extends UIDataDashboardPanel<Film> implements IFlightSu
     private static final String PANEL_EDIT_AREA_ID = "editArea";
     private static final String PANEL_REPLAYS_LIST_ID = "replaysList";
     private static final String PANEL_REPLAY_PROPS_ID = "replayProps";
+    private static final String PANEL_FILM_PROPS_ID = "filmProps";
     /** Top offset (px) for parameters panels when layout is unlocked (space for drag icon). Used for lock button size too. */
     public static final int EDIT_PANEL_TOP_OFFSET_PX = 20;
     private static final int FILM_TOP_BAR_BUTTON_SIZE = UIDataTabs.TABS_HEIGHT_PX;
@@ -395,6 +393,8 @@ public class UIFilmPanel extends UIDataDashboardPanel<Film> implements IFlightSu
 
         this.panelById.put(PANEL_REPLAYS_LIST_ID, this.replayEditor.replaysList);
         this.panelById.put(PANEL_REPLAY_PROPS_ID, this.replayEditor.replayProperties);
+        this.filmProperties = new UIFilmPropertiesPanel(this);
+        this.panelById.put(PANEL_FILM_PROPS_ID, this.filmProperties);
         this.selectedMainEditorPanel = this.cameraEditor;
 
         /* Film panel keeps common CRUD actions inside film settings menu instead of the sidebar. */
@@ -435,7 +435,7 @@ public class UIFilmPanel extends UIDataDashboardPanel<Film> implements IFlightSu
             this.dragHandlesById.put(id, handle);
             this.editor.add(handle);
         }
-        this.main.add(this.editArea, this.cameraEditor, this.replayEditor, this.preview, this.replayEditor.replaysList, this.replayEditor.replayProperties);
+        this.main.add(this.editArea, this.cameraEditor, this.replayEditor, this.preview, this.replayEditor.replaysList, this.replayEditor.replayProperties, this.filmProperties);
         this.add(this.controller);
         this.overlay.namesList.setFileIcon(Icons.FILM);
 
@@ -772,6 +772,7 @@ public class UIFilmPanel extends UIDataDashboardPanel<Film> implements IFlightSu
             case PANEL_EDIT_AREA_ID: return Icons.EDITOR;
             case PANEL_REPLAYS_LIST_ID: return Icons.LIST;
             case PANEL_REPLAY_PROPS_ID: return Icons.PROPERTIES;
+            case PANEL_FILM_PROPS_ID: return Icons.GEAR;
             case PANEL_MAIN_ID: return Icons.FILM;
             default: return Icons.FILE;
         }
@@ -782,6 +783,7 @@ public class UIFilmPanel extends UIDataDashboardPanel<Film> implements IFlightSu
         this.cameraEditor.refreshEditPanelOffset();
         this.actionEditor.refreshEditPanelOffset();
         this.replayEditor.refreshEditPanelOffset();
+        this.filmProperties.refreshEditPanelOffset();
     }
 
     private ValueEditorLayout.FilmEditor getCurrentFilmLayoutEditor()
@@ -1056,8 +1058,9 @@ public class UIFilmPanel extends UIDataDashboardPanel<Film> implements IFlightSu
 
         boolean hasList = ids.contains(PANEL_REPLAYS_LIST_ID);
         boolean hasProps = ids.contains(PANEL_REPLAY_PROPS_ID);
+        boolean hasFilmProps = ids.contains(PANEL_FILM_PROPS_ID);
 
-        if (hasList && hasProps)
+        if (hasList && hasProps && hasFilmProps)
         {
             return root;
         }
@@ -1072,6 +1075,13 @@ public class UIFilmPanel extends UIDataDashboardPanel<Film> implements IFlightSu
         if (!hasProps)
         {
             out = EditorLayoutNode.copyWithInsertSplitAt(out, PANEL_REPLAYS_LIST_ID, PANEL_REPLAY_PROPS_ID, EditorLayoutNode.EDGE_RIGHT);
+        }
+
+        /* Older layouts predate the film properties panel; dock it onto the replay
+         * properties panel as a stacked tab so both share the same cell. */
+        if (!hasFilmProps)
+        {
+            out = EditorLayoutNode.copyWithInsertStackAt(out, PANEL_REPLAY_PROPS_ID, PANEL_FILM_PROPS_ID);
         }
 
         return out;
@@ -1791,129 +1801,6 @@ public class UIFilmPanel extends UIDataDashboardPanel<Film> implements IFlightSu
         {
             UIOverlay.addOverlay(this.getContext(), new UIUndoHistoryOverlay(this), 200, 0.6F);
         });
-
-        menu.action(Icons.ARROW_RIGHT, UIKeys.FILM_MOVE_TITLE, () ->
-        {
-            UIFilmMoveOverlayPanel panel = new UIFilmMoveOverlayPanel((vector) ->
-            {
-                int topLayer = this.data.camera.getTopLayer() + 1;
-                int duration = this.data.camera.calculateDuration();
-                double dx = vector.x;
-                double dy = vector.y;
-                double dz = vector.z;
-
-                BaseValue.edit(this.data, (__) ->
-                {
-                    TranslateClip clip = new TranslateClip();
-
-                    clip.layer.set(topLayer);
-                    clip.duration.set(duration);
-                    clip.translate.get().set(dx, dy, dz);
-                    __.camera.addClip(clip);
-
-                    for (Replay replay : __.replays.getList())
-                    {
-                        for (Keyframe<Double> keyframe : replay.keyframes.x.getKeyframes()) keyframe.setValue(keyframe.getValue() + dx);
-                        for (Keyframe<Double> keyframe : replay.keyframes.y.getKeyframes()) keyframe.setValue(keyframe.getValue() + dy);
-                        for (Keyframe<Double> keyframe : replay.keyframes.z.getKeyframes()) keyframe.setValue(keyframe.getValue() + dz);
-
-                        replay.actions.shift(dx, dy, dz);
-                    }
-                });
-            });
-
-            panel.difference(this::getMoveToPlayerOffset);
-
-            UIOverlay.addOverlay(this.getContext(), panel, 240, 140);
-        });
-
-        menu.action(Icons.TIME, UIKeys.FILM_INSERT_SPACE_TITLE, () ->
-        {
-            UINumberOverlayPanel panel = new UINumberOverlayPanel(UIKeys.FILM_INSERT_SPACE_TITLE, UIKeys.FILM_INSERT_SPACE_DESCRIPTION, (d) ->
-            {
-                if (d.intValue() <= 0)
-                {
-                    return;
-                }
-
-                for (Replay replay : this.data.replays.getList())
-                {
-                    for (KeyframeChannel<?> channel : replay.keyframes.getChannels())
-                    {
-                        channel.insertSpace(this.getCursor(), d.intValue());
-                    }
-
-                    for (KeyframeChannel channel : replay.properties.properties.values())
-                    {
-                        channel.insertSpace(this.getCursor(), d.intValue());
-                    }
-                }
-            });
-
-            panel.value.limit(1).integer().setValue(1D);
-
-            UIOverlay.addOverlay(this.getContext(), panel);
-        });
-
-        menu.action(Icons.GEAR, UIKeys.FILM_PLAYER_SETTINGS, () ->
-        {
-            UIOverlay.addOverlay(this.getContext(), new UIFilmPlayerSettingsOverlayPanel(this.getData()), 280, 0.8F);
-        });
-
-        menu.action(Icons.HELP, L10n.lang("bbs.ui.film.details.button"), () ->
-        {
-            UIOverlay.addOverlay(this.getContext(), new UIFilmDetailsOverlayPanel(this.getData()), 300, 260);
-        });
-    }
-
-    /**
-     * Relative move that snaps the scene's first position keyframe onto the
-     * player's current position ({@code round} optionally snaps the player's
-     * position to whole coordinates) — offered through the move overlay's menu.
-     */
-    private Vector3d getMoveToPlayerOffset(boolean round)
-    {
-        ClientPlayerEntity player = MinecraftClient.getInstance().player;
-
-        if (player == null)
-        {
-            return new Vector3d();
-        }
-
-        Vector3d first = this.getFirstReplayPosition();
-        double px = round ? Math.round(player.getX()) : player.getX();
-        double py = round ? Math.round(player.getY()) : player.getY();
-        double pz = round ? Math.round(player.getZ()) : player.getZ();
-
-        return new Vector3d(px - first.x, py - first.y, pz - first.z);
-    }
-
-    private Vector3d getFirstReplayPosition()
-    {
-        Replay selected = this.replayEditor.getReplay();
-
-        if (selected != null && (!selected.keyframes.x.isEmpty() || !selected.keyframes.y.isEmpty() || !selected.keyframes.z.isEmpty()))
-        {
-            return new Vector3d(
-                selected.keyframes.x.isEmpty() ? 0 : selected.keyframes.x.get(0).getValue(),
-                selected.keyframes.y.isEmpty() ? 0 : selected.keyframes.y.get(0).getValue(),
-                selected.keyframes.z.isEmpty() ? 0 : selected.keyframes.z.get(0).getValue()
-            );
-        }
-
-        for (Replay replay : this.data.replays.getList())
-        {
-            if (!replay.keyframes.x.isEmpty() || !replay.keyframes.y.isEmpty() || !replay.keyframes.z.isEmpty())
-            {
-                return new Vector3d(
-                    replay.keyframes.x.isEmpty() ? 0 : replay.keyframes.x.get(0).getValue(),
-                    replay.keyframes.y.isEmpty() ? 0 : replay.keyframes.y.get(0).getValue(),
-                    replay.keyframes.z.isEmpty() ? 0 : replay.keyframes.z.get(0).getValue()
-                );
-            }
-        }
-
-        return new Vector3d();
     }
 
     private void openFilmListOverlay()
@@ -2676,6 +2563,7 @@ public class UIFilmPanel extends UIDataDashboardPanel<Film> implements IFlightSu
         this.runner.setWork(data == null ? null : data.camera);
         this.cameraEditor.setClips(data == null ? null : data.camera);
         this.replayEditor.setFilm(data);
+        this.filmProperties.setFilm(data);
         this.cameraEditor.pickClip(null);
 
         this.fillData();
