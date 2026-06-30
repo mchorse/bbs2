@@ -257,21 +257,9 @@ public class UIPropTransform extends UITransform
         return this;
     }
 
-    /** Whether this editor offers the mirror-edit toggle (pose multi-bone editors do). */
-    protected boolean supportsMirror()
-    {
-        return false;
-    }
-
     public boolean isMirrorEdit()
     {
         return BBSSettings.poseMirrorEdit.get();
-    }
-
-    private void toggleMirrorEdit()
-    {
-        BBSSettings.poseMirrorEdit.set(!BBSSettings.poseMirrorEdit.get());
-        UIUtils.playClick();
     }
 
     public boolean isAlternateInvert()
@@ -407,11 +395,6 @@ public class UIPropTransform extends UITransform
             this.toggleLocal();
             UIUtils.playClick();
         }).strict().active(enabled).category(category);
-
-        if (this.supportsMirror())
-        {
-            this.keys().register(Keys.TRANSFORMATIONS_MIRROR_EDIT, this::toggleMirrorEdit).active(enabled).category(category);
-        }
 
         return this;
     }

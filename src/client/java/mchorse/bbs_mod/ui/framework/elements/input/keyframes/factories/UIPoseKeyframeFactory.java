@@ -229,12 +229,6 @@ public class UIPoseKeyframeFactory extends UIKeyframeFactory<Pose>
         }
 
         @Override
-        protected boolean supportsMirror()
-        {
-            return true;
-        }
-
-        @Override
         protected void applyToSelection(Consumer<Transform> consumer)
         {
             Map<String, UIPoseEditor.BoneEdit> targets = this.editor.resolveBoneEdits(this.isMirrorEdit(), this.isAlternateInvert());

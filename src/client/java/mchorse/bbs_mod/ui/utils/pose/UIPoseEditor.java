@@ -307,12 +307,6 @@ public class UIPoseEditor extends UIElement
         }
 
         @Override
-        protected boolean supportsMirror()
-        {
-            return true;
-        }
-
-        @Override
         protected void applyToSelection(Consumer<Transform> consumer)
         {
             for (Map.Entry<String, BoneEdit> target : UIPoseEditor.this.resolveBoneEdits(this.isMirrorEdit(), this.isAlternateInvert()).entrySet())
