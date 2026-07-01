@@ -25,7 +25,6 @@
         "sodium.SodiumBufferBuilderAccessor",
         "sodium.ColorAttributeMixin",
         "iris.EntityVertexMixin",
-        "KeyboardInputMixin",
         "EntityRendererMixin",
         "ClientPlayerEntityAccessor",
         "iris.IrisRenderingPipelineAccessor",

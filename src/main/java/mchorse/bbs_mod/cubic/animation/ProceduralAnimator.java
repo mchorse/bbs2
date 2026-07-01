@@ -142,11 +142,6 @@ public class ProceduralAnimator implements IAnimator
 
         model.resetPose();
 
-        if (target.isSneaking())
-        {
-            model.applyPose(armature.getSneakingPose());
-        }
-
         /* For regular models */
         if (model instanceof Model)
         {
@@ -447,6 +442,17 @@ public class ProceduralAnimator implements IAnimator
                 bobjRightArm.transform.rotate.y -= MathUtils.toRad(rotate * 2F);
                 bobjRightArm.transform.rotate.z -= MathHelper.sin(handSwingProgress * MathUtils.PI) * -0.4F;
             }
+        }
+
+        /* Apply the sneaking pose AFTER the procedural rotations, not before.
+         * composeOrient() seeds each posed bone's orientation quaternion from the
+         * euler the loop just wrote (the head look and limb swing) and layers the
+         * crouch on top of it. Applying it first instead makes the renderer use the
+         * pose's orient quaternion and silently drop those later euler writes (see
+         * ICubicRenderer.rotateGroup / BOBJBone), freezing the model in the pose. */
+        if (target.isSneaking())
+        {
+            model.applyPose(armature.getSneakingPose());
         }
 
         if (this.basePost != null)

@@ -5,7 +5,6 @@ import mchorse.bbs_mod.film.Film;
 import mchorse.bbs_mod.film.FilmControllerContext;
 import mchorse.bbs_mod.film.replays.Replay;
 import mchorse.bbs_mod.forms.entities.IEntity;
-import mchorse.bbs_mod.forms.entities.MCEntity;
 import mchorse.bbs_mod.forms.entities.StubEntity;
 import mchorse.bbs_mod.forms.forms.Form;
 import mchorse.bbs_mod.settings.values.base.BaseValue;
@@ -61,9 +60,9 @@ public class FilmEditorController extends BaseFilmController
     protected void updateEntityAndForm(IEntity entity, int tick)
     {
         boolean isPlaying = this.controller.isPlaying();
-        boolean isActor = !(entity instanceof MCEntity);
+        boolean isControlled = entity == this.controller.getControlled();
 
-        if (isPlaying && isActor)
+        if (isPlaying && !isControlled)
         {
             super.updateEntityAndForm(entity, tick);
         }
@@ -74,7 +73,7 @@ public class FilmEditorController extends BaseFilmController
     {
         List<String> groups = this.controller.getRecordingGroups();
         boolean isPlaying = this.controller.isPlaying();
-        boolean isActor = !(entity instanceof MCEntity);
+        boolean isControlled = entity == this.controller.getControlled();
 
         if (entity != this.controller.getControlled() || (this.controller.isRecording() && this.controller.getRecordingCountdown() <= 0 && groups != null))
         {
@@ -90,7 +89,7 @@ public class FilmEditorController extends BaseFilmController
         ticks = this.getTick() + (this.controller.panel.getRunner().isRunning() ? 1 : 0);
 
         /* Special pausing logic */
-        if (!isPlaying && isActor)
+        if (!isPlaying && !isControlled)
         {
             entity.setPrevX(entity.getX());
             entity.setPrevY(entity.getY());

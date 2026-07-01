@@ -130,7 +130,26 @@ public interface IEntity
     public default void copy(IEntity entity)
     {
         this.setForm(entity.getForm());
+        this.copyMovement(entity);
 
+        float[] extraVariables = this.getExtraVariables();
+        float[] prevExtraVariables = this.getPrevExtraVariables();
+
+        for (int i = 0; i < extraVariables.length; i++)
+        {
+            extraVariables[i] = entity.getExtraVariables()[i];
+            prevExtraVariables[i] = entity.getPrevExtraVariables()[i];
+        }
+    }
+
+    /**
+     * Copy only the kinematic state (transform, previous transform, velocity and
+     * movement flags) from the given entity, leaving the form, equipment and
+     * extra variables untouched. Used to mirror a physics puppet onto the actor's
+     * stub entity while it is being controlled.
+     */
+    public default void copyMovement(IEntity entity)
+    {
         this.setSneaking(entity.isSneaking());
         this.setSprinting(entity.isSprinting());
         this.setOnGround(entity.isOnGround());
@@ -154,15 +173,6 @@ public interface IEntity
         this.setBodyYaw(entity.getBodyYaw());
 
         this.setVelocity((float) entity.getVelocity().x, (float) entity.getVelocity().y, (float) entity.getVelocity().z);
-
-        float[] extraVariables = this.getExtraVariables();
-        float[] prevExtraVariables = this.getPrevExtraVariables();
-
-        for (int i = 0; i < extraVariables.length; i++)
-        {
-            extraVariables[i] = entity.getExtraVariables()[i];
-            prevExtraVariables[i] = entity.getPrevExtraVariables()[i];
-        }
     }
 
     public LimbAnimator getLimbAnimator();

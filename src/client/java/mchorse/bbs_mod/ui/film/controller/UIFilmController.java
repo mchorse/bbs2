@@ -29,6 +29,7 @@ import mchorse.bbs_mod.camera.controller.RunnerCameraController;
 import mchorse.bbs_mod.client.BBSRendering;
 import mchorse.bbs_mod.client.BBSShaders;
 import mchorse.bbs_mod.data.types.BaseType;
+import mchorse.bbs_mod.entity.PuppetActorEntity;
 import mchorse.bbs_mod.film.BaseFilmController;
 import mchorse.bbs_mod.film.Film;
 import mchorse.bbs_mod.film.FilmControllerContext;
@@ -38,14 +39,11 @@ import mchorse.bbs_mod.film.replays.Replay;
 import mchorse.bbs_mod.film.replays.ReplayKeyframes;
 import mchorse.bbs_mod.forms.FormUtilsClient;
 import mchorse.bbs_mod.forms.entities.IEntity;
-import mchorse.bbs_mod.forms.entities.MCEntity;
 import mchorse.bbs_mod.forms.forms.Form;
 import mchorse.bbs_mod.graphics.Draw;
 import mchorse.bbs_mod.graphics.texture.Texture;
 import mchorse.bbs_mod.graphics.window.Window;
 import mchorse.bbs_mod.l10n.keys.IKey;
-import mchorse.bbs_mod.morphing.Morph;
-import mchorse.bbs_mod.network.ClientNetwork;
 import mchorse.bbs_mod.resources.Link;
 import mchorse.bbs_mod.settings.values.base.BaseValue;
 import mchorse.bbs_mod.settings.values.ui.ValueMotionPath;
@@ -81,7 +79,6 @@ import mchorse.bbs_mod.utils.CollectionUtils;
 import mchorse.bbs_mod.utils.MathUtils;
 import mchorse.bbs_mod.utils.MatrixStackUtils;
 import mchorse.bbs_mod.utils.Pair;
-import mchorse.bbs_mod.utils.PlayerUtils;
 import mchorse.bbs_mod.utils.RayTracing;
 import mchorse.bbs_mod.utils.colors.Colors;
 import mchorse.bbs_mod.utils.joml.Matrices;
@@ -114,13 +111,12 @@ public class UIFilmController extends UIElement implements GizmoViewport
 
     /* Character control */
     private IEntity controlled;
+    private PuppetActorEntity puppet;
     private final Vector2i lastMouse = new Vector2i();
     private int mouseMode;
     private final Vector2f mouseStick = new Vector2f();
 
     /* Recording state */
-    private IEntity previousEntity;
-    private Form playerForm;
     private int recordingTick;
     private boolean recording;
     private int recordingCountdown;
@@ -315,13 +311,6 @@ public class UIFilmController extends UIElement implements GizmoViewport
 
     private void setMouseMode(int mode)
     {
-        if (!ClientNetwork.isIsBBSModOnServer() && mode == 0)
-        {
-            mode = 1;
-
-            this.getContext().notifyError(UIKeys.FILM_CONTROLLER_SERVER_WARNING);
-        }
-
         this.mouseMode = mode;
 
         if (this.controlled != null)
@@ -397,37 +386,19 @@ public class UIFilmController extends UIElement implements GizmoViewport
             this.panel.replayEditor.pickPlayerCategory();
         }
 
-        boolean replacePlayer = ClientNetwork.isIsBBSModOnServer();
-        IntObjectMap<IEntity> entities = this.getEntities();
-
         if (this.controlled != null)
         {
-            if (replacePlayer && this.previousEntity != null)
-            {
-                this.controlled.setForm(this.playerForm);
-
-                entities.put(CollectionUtils.getKey(entities, this.controlled), this.previousEntity);
-                this.previousEntity = null;
-            }
-
+            this.disposePuppet();
             this.controlled = null;
         }
         else if (this.panel.replayEditor.replaysList.replays.isSelected())
         {
-            this.controlled = this.getCurrentEntity();
+            IEntity entity = this.getCurrentEntity();
 
-            if (replacePlayer && this.controlled != null)
+            if (entity != null)
             {
-                MCEntity player = Morph.getMorph(MinecraftClient.getInstance().player).entity;
-
-                this.playerForm = player.getForm();
-                this.previousEntity = this.controlled;
-
-                player.copy(this.controlled);
-                PlayerUtils.teleport(this.controlled.getX(), this.controlled.getY(), this.controlled.getZ(), this.controlled.getHeadYaw(), this.controlled.getBodyYaw(), this.controlled.getPitch());
-                entities.put(CollectionUtils.getKey(entities, this.controlled), player);
-
-                this.controlled = player;
+                this.controlled = entity;
+                this.createPuppet(entity);
             }
         }
 
@@ -437,6 +408,108 @@ public class UIFilmController extends UIElement implements GizmoViewport
         if (this.controlled == null && this.recording)
         {
             this.stopRecording();
+        }
+    }
+
+    /**
+     * Spawn a client side {@link PuppetActorEntity} at the actor's current
+     * transform. It is never added to the world nor sent to the server: the
+     * controller ticks it manually every client tick (see {@link #stepPuppet()})
+     * and mirrors its movement back onto the actor's stub entity. This is what
+     * lets the actor walk, jump and collide with the world using vanilla physics
+     * without moving the real player or needing the mod on the server.
+     */
+    private void createPuppet(IEntity actor)
+    {
+        World world = MinecraftClient.getInstance().world;
+
+        this.puppet = new PuppetActorEntity(world);
+        this.puppet.refreshPositionAndAngles(actor.getX(), actor.getY(), actor.getZ(), actor.getYaw(), actor.getPitch());
+        this.puppet.setHeadYaw(actor.getHeadYaw());
+        this.puppet.setBodyYaw(actor.getBodyYaw());
+        this.puppet.setVelocity(actor.getVelocity());
+        this.puppet.setOnGround(actor.isOnGround());
+
+        /* Prime the previous rotation so the first frame doesn't interpolate from zero */
+        this.puppet.prevYaw = this.puppet.getYaw();
+        this.puppet.prevPitch = this.puppet.getPitch();
+        this.puppet.prevHeadYaw = this.puppet.headYaw;
+        this.puppet.prevBodyYaw = this.puppet.bodyYaw;
+    }
+
+    private void disposePuppet()
+    {
+        if (this.puppet != null)
+        {
+            this.puppet.discard();
+            this.puppet = null;
+        }
+    }
+
+    /**
+     * Advance the physics puppet one tick from the current keyboard state and
+     * mirror the result onto the controlled actor's stub entity. Runs before the
+     * recording pass so the fresh transform is what gets keyframed.
+     */
+    private void stepPuppet()
+    {
+        if (this.puppet == null || this.controlled == null)
+        {
+            return;
+        }
+
+        boolean w = Window.isKeyPressed(GLFW.GLFW_KEY_W);
+        boolean s = Window.isKeyPressed(GLFW.GLFW_KEY_S);
+        boolean a = Window.isKeyPressed(GLFW.GLFW_KEY_A);
+        boolean d = Window.isKeyPressed(GLFW.GLFW_KEY_D);
+        boolean jump = Window.isKeyPressed(GLFW.GLFW_KEY_SPACE);
+        boolean sneak = Window.isKeyPressed(GLFW.GLFW_KEY_LEFT_SHIFT);
+        boolean sprintKey = Window.isKeyPressed(GLFW.GLFW_KEY_LEFT_CONTROL);
+
+        /* Sideways is positive to the left, matching vanilla's KeyboardInput */
+        float forward = w == s ? 0F : (w ? 1F : -1F);
+        float sideways = a == d ? 0F : (a ? 1F : -1F);
+        boolean sprinting = sprintKey && forward > 0F && !sneak;
+
+        if (sneak)
+        {
+            forward *= 0.3F;
+            sideways *= 0.3F;
+        }
+
+        this.puppet.setMovementInput(forward, sideways, jump, sneak, sprinting);
+
+        /* Snapshot the previous transform before ticking, exactly as
+         * ClientWorld.tickEntity() does. Calling tick() directly bypasses that,
+         * which would freeze prevX/Y/Z at spawn and make the actor jitter instead
+         * of translating (rotation is unaffected because it is mirrored live). */
+        this.puppet.resetPosition();
+        this.puppet.tick();
+
+        IEntity ghost = this.puppet.getEntity();
+        double dx = ghost.getX() - ghost.getPrevX();
+        double dz = ghost.getZ() - ghost.getPrevZ();
+
+        /* Head follows the look. Body yaw is turned toward the movement heading and
+         * clamped to within ~50 degrees of the look by vanilla LivingEntity.tick()
+         * (turnHead) — the same logic the real player used — so it must NOT be
+         * overwritten here, otherwise the head can never rotate relative to the body. */
+        this.puppet.setHeadYaw(this.puppet.getYaw());
+
+        /* The film controller skips its own update for the controlled entity, so
+         * mirror the puppet's kinematics and advance the actor's animation here */
+        this.controlled.copyMovement(ghost);
+
+        float speed = Math.min((float) Math.sqrt(dx * dx + dz * dz) * 4F, 1F);
+
+        this.controlled.getLimbAnimator().updateLimbs(speed, 0.4F);
+        this.controlled.setAge(this.controlled.getAge() + 1);
+
+        Form form = this.controlled.getForm();
+
+        if (form != null)
+        {
+            form.update(this.controlled);
         }
     }
 
@@ -631,7 +704,7 @@ public class UIFilmController extends UIElement implements GizmoViewport
             this.recordingOld = null;
         }
 
-        this.setMouseMode(ClientNetwork.isIsBBSModOnServer() ? 0 : 1);
+        this.setMouseMode(0);
     }
 
     /* Input handling */
@@ -775,11 +848,6 @@ public class UIFilmController extends UIElement implements GizmoViewport
 
     private boolean canControlWithKeyboard(InputUtil.Key utilKey)
     {
-        if (!ClientNetwork.isIsBBSModOnServer())
-        {
-            return false;
-        }
-
         GameOptions options = MinecraftClient.getInstance().options;
 
         return options.forwardKey.getDefaultKey() == utilKey
@@ -1063,6 +1131,11 @@ public class UIFilmController extends UIElement implements GizmoViewport
 
         this.handleRecording(runner);
 
+        if (this.canControl())
+        {
+            this.stepPuppet();
+        }
+
         if (this.editorController != null)
         {
             this.editorController.update();
@@ -1116,10 +1189,16 @@ public class UIFilmController extends UIElement implements GizmoViewport
     {
         IEntity controller = this.controlled;
 
+        /* Roll the previous extra variables so stick channels interpolate from
+         * last tick's value while controlling (the stub's own update is skipped) */
+        float[] extraVariables = controller.getExtraVariables();
+        float[] prevExtraVariables = controller.getPrevExtraVariables();
+
+        System.arraycopy(extraVariables, 0, prevExtraVariables, 0, extraVariables.length);
+
         if (!this.isMouseLookMode())
         {
             int index = this.getMouseMode() - 1;
-            float[] extraVariables = controller.getExtraVariables();
 
             extraVariables[index * 2] = this.mouseStick.y;
             extraVariables[index * 2 + 1] = this.mouseStick.x;
@@ -1401,12 +1480,19 @@ public class UIFilmController extends UIElement implements GizmoViewport
 
         if (this.canControl())
         {
-            if (this.isMouseLookMode() && ClientNetwork.isIsBBSModOnServer())
+            if (this.isMouseLookMode() && this.puppet != null)
             {
                 float cursorDeltaX = (x - this.lastMouse.x) / 2F;
                 float cursorDeltaY = (y - this.lastMouse.y) / 2F;
 
-                MinecraftClient.getInstance().player.changeLookDirection(cursorDeltaX, cursorDeltaY);
+                /* Drive the puppet's look and live-mirror it onto the actor so the
+                 * rotation stays smooth between ticks */
+                this.puppet.changeLookDirection(cursorDeltaX, cursorDeltaY);
+                this.puppet.setHeadYaw(this.puppet.getYaw());
+
+                this.controlled.setYaw(this.puppet.getYaw());
+                this.controlled.setHeadYaw(this.puppet.getYaw());
+                this.controlled.setPitch(this.puppet.getPitch());
             }
             else
             {
