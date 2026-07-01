@@ -93,6 +93,7 @@ public class BBSSettings {
 	public static ValueInt videoHeight;
 	public static ValueInt videoFrameRate;
 	public static ValueBoolean videoLimitFrameRate;
+	public static ValueBoolean videoWaitChunks;
 	public static ValueString videoExportPath;
 	public static ValueBoolean videoExportAudio;
 	public static ValueBoolean videoMuteAudioWhileRender;
@@ -520,6 +521,7 @@ public class BBSSettings {
 		videoHeight = builder.getInt("height", 720, 2, 8096);
 		videoFrameRate = builder.getInt("frame_rate", 60, 10, 1000);
 		videoLimitFrameRate = builder.getBoolean("limit_frame_rate", false);
+		videoWaitChunks = builder.getBoolean("wait_chunks", true);
 		videoExportPath = builder.getString("export_path", "");
 		videoExportAudio = builder.getBoolean("audio", false);
 		videoMuteAudioWhileRender = builder.getBoolean("mute_audio_while_render", false);

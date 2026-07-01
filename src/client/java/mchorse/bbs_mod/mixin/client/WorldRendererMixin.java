@@ -3,8 +3,12 @@ package mchorse.bbs_mod.mixin.client;
 import com.mojang.blaze3d.systems.RenderSystem;
 import mchorse.bbs_mod.BBSSettings;
 import mchorse.bbs_mod.client.BBSRendering;
+import mchorse.bbs_mod.utils.ChunkRecordingSync;
 import mchorse.bbs_mod.utils.colors.Color;
 import net.minecraft.client.gl.Framebuffer;
+import net.minecraft.client.render.Camera;
+import net.minecraft.client.render.GameRenderer;
+import net.minecraft.client.render.LightmapTextureManager;
 import net.minecraft.client.render.RenderLayer;
 import net.minecraft.client.render.WorldRenderer;
 import net.minecraft.client.util.math.MatrixStack;
@@ -57,6 +61,17 @@ public class WorldRendererMixin
         {
             BBSRendering.onRenderChunkLayer(stack);
         }
+    }
+
+    /**
+     * After the renderer has scheduled its chunk rebuilds for this frame and before it draws the
+     * terrain, block until the chunk builder has baked them all, so a recorded frame never shows
+     * terrain that is still streaming in.
+     */
+    @Inject(method = "render", at = @At(value = "INVOKE", target = "Lnet/minecraft/client/render/WorldRenderer;updateChunks(Lnet/minecraft/client/render/Camera;)V", shift = At.Shift.AFTER))
+    public void onUpdateChunks(MatrixStack matrices, float tickDelta, long limitTime, boolean renderBlockOutline, Camera camera, GameRenderer gameRenderer, LightmapTextureManager lightmapTextureManager, Matrix4f positionMatrix, CallbackInfo info)
+    {
+        ChunkRecordingSync.forceBakeVisibleChunks((WorldRenderer) (Object) this);
     }
 
     @Inject(at = @At("RETURN"), method = "loadEntityOutlinePostProcessor")

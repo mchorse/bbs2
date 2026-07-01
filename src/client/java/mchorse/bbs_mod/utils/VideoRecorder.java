@@ -45,6 +45,14 @@ public class VideoRecorder
     public int serverTicks;
     public int lastServerTicks;
 
+    /**
+     * How many ticks the integrated server has both simulated and force-loaded the surrounding
+     * chunks for. The render thread blocks until this catches up to {@link #serverTicks} so it
+     * never captures a frame before the server has the terrain ready. Volatile because it is
+     * written on the server thread and polled on the render thread.
+     */
+    public volatile int serverReadyTicks;
+
     public boolean isRecording()
     {
         return this.recording;
@@ -198,7 +206,7 @@ public class VideoRecorder
             e.printStackTrace();
         }
 
-        this.serverTicks = this.lastServerTicks = 0;
+        this.serverTicks = this.lastServerTicks = this.serverReadyTicks = 0;
     }
 
     /**
@@ -274,7 +282,7 @@ public class VideoRecorder
             MinecraftClient.getInstance().execute(() -> UIUtils.openFolder(folder));
         }
 
-        this.serverTicks = this.lastServerTicks = 0;
+        this.serverTicks = this.lastServerTicks = this.serverReadyTicks = 0;
     }
 
     /**

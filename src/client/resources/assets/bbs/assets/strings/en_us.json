@@ -257,6 +257,8 @@
 	"bbs.config.video.frame_rate-comment": "How many frames per second the exported video will have.",
 	"bbs.config.video.limit_frame_rate": "Limit frame rate",
 	"bbs.config.video.limit_frame_rate-comment": "When enabled, recording is throttled so it never renders faster than the frame rate above in real time. Use it on powerful machines where recording otherwise runs too fast (e.g. when capturing live or with audio).",
+	"bbs.config.video.wait_chunks": "Wait for chunks",
+	"bbs.config.video.wait_chunks-comment": "When enabled, recording waits each frame until the world around the player is fully generated on the server and baked by the client, so terrain never visibly streams in. Works while the camera moves the player (e.g. with \"Player follows camera\"); may slow recording down.",
 	"bbs.config.video.export_path": "Export path",
 	"bbs.config.video.export_path-comment": "Folder where exported videos will be saved. If empty, the default export folder is used.",
 	"bbs.config.video.audio": "Export audio",
