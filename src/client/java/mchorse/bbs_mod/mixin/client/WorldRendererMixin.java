@@ -1,5 +1,7 @@
 package mchorse.bbs_mod.mixin.client;
 
+import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
+import com.llamalad7.mixinextras.injector.wrapoperation.WrapOperation;
 import com.mojang.blaze3d.systems.RenderSystem;
 import mchorse.bbs_mod.BBSSettings;
 import mchorse.bbs_mod.client.BBSRendering;
@@ -11,6 +13,8 @@ import net.minecraft.client.render.GameRenderer;
 import net.minecraft.client.render.LightmapTextureManager;
 import net.minecraft.client.render.RenderLayer;
 import net.minecraft.client.render.WorldRenderer;
+import net.minecraft.client.render.chunk.ChunkBuilder;
+import net.minecraft.client.render.chunk.ChunkRendererRegionBuilder;
 import net.minecraft.client.util.math.MatrixStack;
 import org.joml.Matrix4f;
 import org.lwjgl.opengl.GL11;
@@ -64,14 +68,32 @@ public class WorldRendererMixin
     }
 
     /**
-     * After the renderer has scheduled its chunk rebuilds for this frame and before it draws the
-     * terrain, block until the chunk builder has baked them all, so a recorded frame never shows
-     * terrain that is still streaming in.
+     * While the recording chunk synchronization is active, bake sections immediately instead of
+     * handing them to the asynchronous chunk builder queue, so a recorded frame never races the
+     * builder's worker threads.
+     */
+    @WrapOperation(method = "updateChunks", at = @At(value = "INVOKE", target = "Lnet/minecraft/client/render/chunk/ChunkBuilder$BuiltChunk;scheduleRebuild(Lnet/minecraft/client/render/chunk/ChunkBuilder;Lnet/minecraft/client/render/chunk/ChunkRendererRegionBuilder;)V"))
+    public void onScheduleRebuild(ChunkBuilder.BuiltChunk chunk, ChunkBuilder chunkBuilder, ChunkRendererRegionBuilder regionBuilder, Operation<Void> original)
+    {
+        if (ChunkRecordingSync.isSynchronizing())
+        {
+            chunkBuilder.rebuild(chunk, regionBuilder);
+        }
+        else
+        {
+            original.call(chunk, chunkBuilder, regionBuilder);
+        }
+    }
+
+    /**
+     * After the renderer has run its own terrain setup and chunk update pass for this frame and
+     * before it draws the terrain, run the chunk pipeline to a fixpoint so a recorded frame never
+     * shows terrain that is still streaming in.
      */
     @Inject(method = "render", at = @At(value = "INVOKE", target = "Lnet/minecraft/client/render/WorldRenderer;updateChunks(Lnet/minecraft/client/render/Camera;)V", shift = At.Shift.AFTER))
     public void onUpdateChunks(MatrixStack matrices, float tickDelta, long limitTime, boolean renderBlockOutline, Camera camera, GameRenderer gameRenderer, LightmapTextureManager lightmapTextureManager, Matrix4f positionMatrix, CallbackInfo info)
     {
-        ChunkRecordingSync.forceBakeVisibleChunks((WorldRenderer) (Object) this);
+        ChunkRecordingSync.forceBakeVisibleChunks((WorldRenderer) (Object) this, camera);
     }
 
     @Inject(at = @At("RETURN"), method = "loadEntityOutlinePostProcessor")
