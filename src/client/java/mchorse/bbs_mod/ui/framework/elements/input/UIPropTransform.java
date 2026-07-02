@@ -157,6 +157,16 @@ public class UIPropTransform extends UITransform
     private boolean hotkeyMode;
     private Supplier<GizmoDrag> hotkeyDragSupplier;
 
+    /* Keybind-driven operations always start in WORLD space (Blender-like);
+     * repeating the active axis key cycles world → local → parent, and the
+     * space from before the operation is put back when it ends. Mouse handle
+     * drags never go through this — they follow the space buttons as-is. */
+    private TransformSpace spaceBeforeHotkeys;
+    /** Queued when a keybind operation switches the space: the gizmo shows the
+     *  new axes only with the upcoming frame's render, so the drag re-anchors
+     *  in {@link #render(UIContext)} right after that render happened. */
+    private boolean pendingSpaceReanchor;
+
     /* Blender-style numeric input captured while a hotkey-driven G/S/R operation
      * is live. {@link #numericInput} holds the typed digits and decimal point;
      * the sign lives in {@link #numericNegative} so '-' can flip it at any moment.
@@ -298,6 +308,56 @@ public class UIPropTransform extends UITransform
     private void toggleLocal()
     {
         this.setSpace(this.getSpace().next());
+    }
+
+    /**
+     * Remember the space from before the first keybind operation of a chain
+     * and switch to world space, where every keybind operation starts.
+     */
+    private void pushHotkeySpace()
+    {
+        if (this.spaceBeforeHotkeys == null)
+        {
+            this.spaceBeforeHotkeys = this.getSpace();
+        }
+
+        this.setHotkeySpace(TransformSpace.WORLD);
+    }
+
+    /** Put back the space from before the keybind operation (no-op for mouse drags). */
+    private void popHotkeySpace()
+    {
+        this.pendingSpaceReanchor = false;
+
+        if (this.spaceBeforeHotkeys != null)
+        {
+            this.setSpace(this.spaceBeforeHotkeys);
+            this.spaceBeforeHotkeys = null;
+        }
+    }
+
+    /**
+     * Switch the shared space for the live keybind operation. The gizmo picks
+     * the new axes up only with the upcoming frame's render, so instead of
+     * anchoring against the stale ones the drag re-anchors in
+     * {@link #render(UIContext)} once that render has happened.
+     */
+    private void setHotkeySpace(TransformSpace space)
+    {
+        if (this.getSpace() != space)
+        {
+            this.setSpace(space);
+            this.pendingSpaceReanchor = true;
+        }
+    }
+
+    /** The keybind space cycle (world → local → parent), stepped by repeating the axis key. */
+    private static TransformSpace nextHotkeySpace(TransformSpace space)
+    {
+        if (space == TransformSpace.WORLD) return TransformSpace.LOCAL;
+        if (space == TransformSpace.LOCAL) return TransformSpace.PARENT;
+
+        return TransformSpace.WORLD;
     }
 
     /**
@@ -539,6 +599,19 @@ public class UIPropTransform extends UITransform
 
     public void enableMode(int mode)
     {
+        /* A press on a different tool only switches the gizmo's displayed
+         * handles without starting an operation. */
+        if (Gizmo.INSTANCE.getMode() != Gizmo.Mode.COMBINED && Gizmo.INSTANCE.setMode(Gizmo.Mode.values()[mode]))
+        {
+            return;
+        }
+
+        /* Keybind operations always run in world space, whatever the space
+         * buttons say; the space from before is restored when the operation
+         * ends. This precedes the drag fetch so its live samplers already see
+         * the world space. */
+        this.pushHotkeySpace();
+
         GizmoDrag drag = this.getHotkeyDrag();
         boolean ray = BBSSettings.transformHotkeys3dRay.get() && drag != null;
 
@@ -563,6 +636,13 @@ public class UIPropTransform extends UITransform
         else
         {
             this.enableHotkeyAxis(mode, target.axis, drag);
+        }
+
+        /* The starter can bail (no context or transform yet) — don't leave
+         * the space switched with no operation to restore it. */
+        if (!this.editing)
+        {
+            this.popHotkeySpace();
         }
     }
 
@@ -618,17 +698,12 @@ public class UIPropTransform extends UITransform
     /**
      * Start (or switch to) a hotkey-driven operation along a specific axis.
      * Unlike the mouse path through {@link #enableMode(int, Axis, Axis, GizmoDrag)}
-     * this keeps the hotkey semantics (numeric input, accept/reject overlay,
-     * the display-mode switch on the first press); the axis comes from the
-     * configured hotkey order rather than a fixed cycle.
+     * this keeps the hotkey semantics (numeric input, accept/reject overlay);
+     * the axis comes from the configured hotkey order rather than a fixed
+     * cycle, and the tool switch on the first press lives in {@link #enableMode(int)}.
      */
     private void enableHotkeyAxis(int mode, Axis axis, GizmoDrag drag)
     {
-        if (Gizmo.INSTANCE.getMode() != Gizmo.Mode.COMBINED && Gizmo.INSTANCE.setMode(Gizmo.Mode.values()[mode]))
-        {
-            return;
-        }
-
         UIContext context = this.getContext();
         if (context == null || this.transform == null)
         {
@@ -748,11 +823,6 @@ public class UIPropTransform extends UITransform
 
     public void enableTrackball(GizmoDrag drag, boolean hotkeyMode)
     {
-        if (hotkeyMode && Gizmo.INSTANCE.getMode() != Gizmo.Mode.COMBINED && Gizmo.INSTANCE.setMode(Gizmo.Mode.ROTATE))
-        {
-            return;
-        }
-
         UIContext context = this.getContext();
         if (context == null || this.transform == null)
         {
@@ -799,11 +869,6 @@ public class UIPropTransform extends UITransform
 
     public void enableArcball(GizmoDrag drag, boolean hotkeyMode)
     {
-        if (hotkeyMode && Gizmo.INSTANCE.getMode() != Gizmo.Mode.COMBINED && Gizmo.INSTANCE.setMode(Gizmo.Mode.ROTATE))
-        {
-            return;
-        }
-
         UIContext context = this.getContext();
         if (context == null || this.transform == null)
         {
@@ -850,11 +915,6 @@ public class UIPropTransform extends UITransform
 
     public void enableViewRotate(GizmoDrag drag, boolean hotkeyMode)
     {
-        if (hotkeyMode && Gizmo.INSTANCE.getMode() != Gizmo.Mode.COMBINED && Gizmo.INSTANCE.setMode(Gizmo.Mode.ROTATE))
-        {
-            return;
-        }
-
         UIContext context = this.getContext();
         if (context == null || this.transform == null)
         {
@@ -899,16 +959,11 @@ public class UIPropTransform extends UITransform
      * Start a screen-space (view-plane) translate: the object moves along the
      * camera's right/up axes in the plane facing the camera. Grabbing the
      * centre cube with the mouse never switches the gizmo's display mode
-     * (like the other handle picks); as a hotkey walk step the first press
-     * switches it like the rest of the hotkey starters.
+     * (like the other handle picks); as a hotkey walk step the tool switch on
+     * the first press happens in {@link #enableMode(int)}.
      */
     public void enableScreenTranslate(GizmoDrag drag, boolean hotkeyMode)
     {
-        if (hotkeyMode && Gizmo.INSTANCE.getMode() != Gizmo.Mode.COMBINED && Gizmo.INSTANCE.setMode(Gizmo.Mode.TRANSLATE))
-        {
-            return;
-        }
-
         UIContext context = this.getContext();
         if (context == null || this.transform == null)
         {
@@ -964,32 +1019,46 @@ public class UIPropTransform extends UITransform
 
     private void setEditingAxis(Axis axis)
     {
-        this.rotateKind = RotateKind.AXIS;
-        this.translateScreen = false;
+        Axis newAxis = axis;
+        Axis newAxis2 = null;
 
         if (Window.isShiftPressed())
         {
             switch (axis)
             {
                 case X:
-                    this.axis = Axis.Y;
-                    this.axis2 = Axis.Z;
+                    newAxis = Axis.Y;
+                    newAxis2 = Axis.Z;
                     break;
                 case Y:
-                    this.axis = Axis.Z;
-                    this.axis2 = Axis.X;
+                    newAxis = Axis.Z;
+                    newAxis2 = Axis.X;
                     break;
                 case Z:
-                    this.axis = Axis.X;
-                    this.axis2 = Axis.Y;
+                    newAxis = Axis.X;
+                    newAxis2 = Axis.Y;
                     break;
             }
         }
-        else
+
+        if (this.editing && this.hotkeyMode)
         {
-            this.axis = axis;
-            this.axis2 = null;
+            /* Blender-style space cycling for keybind operations: repeating
+             * the key of the already constrained axis (or plane) steps the
+             * space through world → local → parent, while a different axis
+             * starts over in the world space every keybind operation begins
+             * in. Mouse drags skip this — for them the axis keys only ever
+             * pick the constraint, in the space the buttons chose. */
+            boolean sameAxis = this.rotateKind == RotateKind.AXIS && !this.translateScreen
+                && newAxis == this.axis && newAxis2 == this.axis2;
+
+            this.setHotkeySpace(sameAxis ? nextHotkeySpace(this.getSpace()) : TransformSpace.WORLD);
         }
+
+        this.rotateKind = RotateKind.AXIS;
+        this.translateScreen = false;
+        this.axis = newAxis;
+        this.axis2 = newAxis2;
 
         if (!this.editing)
         {
@@ -1313,7 +1382,7 @@ public class UIPropTransform extends UITransform
         float dual = Math.abs(dx - refX) + Math.abs(dy - refY) + Math.abs(dz - refZ);
         boolean useDual = dual < primary;
 
-        this.logRotateDrag(site, refX, refY, refZ, ax, ay, az, px, py, pz, primary, dx, dy, dz, dual, useDual);
+        /* TODO: this.logRotateDrag(site, refX, refY, refZ, ax, ay, az, px, py, pz, primary, dx, dy, dz, dual, useDual); */
 
         return useDual ? new Vector3f(dx, dy, dz) : new Vector3f(px, py, pz);
     }
@@ -2232,6 +2301,7 @@ public class UIPropTransform extends UITransform
         this.arcballAnchored = false;
         this.fineHasLast = false;
         this.clearNumericInput();
+        this.popHotkeySpace();
         Gizmo.INSTANCE.clearTrackedTransform(this);
 
         if (this.handler.hasParent())
@@ -2926,6 +2996,37 @@ public class UIPropTransform extends UITransform
     @Override
     public void render(UIContext context)
     {
+        /* A space switched by a keybind operation shows on the gizmo only with
+         * this frame's render, which by now has happened — re-fetch the drag
+         * and re-anchor the gesture on the freshly rendered axes (the anchor
+         * made at the key press itself was against the previous space's). */
+        if (this.editing && this.pendingSpaceReanchor)
+        {
+            this.pendingSpaceReanchor = false;
+
+            GizmoDrag fresh = this.getHotkeyDrag();
+
+            if (fresh != null)
+            {
+                this.drag = fresh;
+            }
+
+            if (this.numericActive)
+            {
+                this.restore(true);
+            }
+
+            if (this.useRayDrag())
+            {
+                this.beginRayDrag(context.mouseX, context.mouseY);
+            }
+
+            if (this.numericActive)
+            {
+                this.applyNumericInput();
+            }
+        }
+
         if (this.editing && !this.numericActive && this.checker.isTime())
         {
             /* UIContext.mouseX can't be used because when cursor is outside of window
