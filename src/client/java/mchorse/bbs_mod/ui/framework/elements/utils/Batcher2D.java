@@ -132,6 +132,37 @@ public class Batcher2D
         builder.vertex(matrix4f, x + w, y, 0).color(color2).next();
     }
 
+    /**
+     * Same as {@link #box(float, float, float, float, int, int, int, int)}, but the quad
+     * gets split into triangles along the top right to bottom left diagonal instead of the
+     * top left to bottom right one. With four different corner colors the split direction
+     * is visible, since color interpolation happens per triangle.
+     */
+    public void boxFlipped(float x, float y, float w, float h, int color1, int color2, int color3, int color4)
+    {
+        Matrix4f matrix4f = this.context.getMatrices().peek().getPositionMatrix();
+        BufferBuilder builder = Tessellator.getInstance().getBuffer();
+
+        builder.begin(VertexFormat.DrawMode.QUADS, VertexFormats.POSITION_COLOR);
+
+        this.fillRectFlipped(builder, matrix4f, x, y, w, h, color1, color2, color3, color4);
+
+        RenderSystem.enableBlend();
+        RenderSystem.setShader(GameRenderer::getPositionColorProgram);
+        BufferRenderer.drawWithGlobalProgram(builder.end());
+
+        this.context.draw();
+    }
+
+    public void fillRectFlipped(BufferBuilder builder, Matrix4f matrix4f, float x, float y, float w, float h, int color1, int color2, int color3, int color4)
+    {
+        /* Same winding as fillRect(), rotated to start at c2 so the diagonal flips */
+        builder.vertex(matrix4f, x + w, y, 0).color(color2).next();
+        builder.vertex(matrix4f, x, y, 0).color(color1).next();
+        builder.vertex(matrix4f, x, y + h, 0).color(color3).next();
+        builder.vertex(matrix4f, x + w, y + h, 0).color(color4).next();
+    }
+
     public void bevelBox(int x1, int y1, int x2, int y2, int fill, boolean shadow, boolean border)
     {
         if (border)

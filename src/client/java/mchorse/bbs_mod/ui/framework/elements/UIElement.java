@@ -69,6 +69,11 @@ public class UIElement implements IUIElement, IUndoElement
     private KeybindManager keybinds;
 
     /**
+     * Help entry key of the global help repository (see mchorse.bbs_mod.ui.help.UIHelp)
+     */
+    private String helpKey;
+
+    /**
      * Context menu supplier
      */
     private Supplier<UIContextMenu> contextSupplier;
@@ -479,6 +484,20 @@ public class UIElement implements IUIElement, IUndoElement
         this.culled = false;
 
         return this;
+    }
+
+    /* Help system */
+
+    public UIElement helpKey(String helpKey)
+    {
+        this.helpKey = helpKey;
+
+        return this;
+    }
+
+    public String getHelpKey()
+    {
+        return this.helpKey;
     }
 
     /* Keybind manager */

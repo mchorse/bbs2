@@ -7,12 +7,13 @@ import mchorse.bbs_mod.ui.forms.editors.UIFormEditor;
 import mchorse.bbs_mod.ui.framework.UIContext;
 import mchorse.bbs_mod.ui.framework.elements.UIElement;
 import mchorse.bbs_mod.ui.framework.elements.utils.EventPropagation;
+import mchorse.bbs_mod.ui.help.IUIHelpBlocker;
 import mchorse.bbs_mod.BBSSettings;
 import org.lwjgl.glfw.GLFW;
 
 import java.util.function.Consumer;
 
-public class UIFormPalette extends UIElement implements IUIFormList
+public class UIFormPalette extends UIElement implements IUIFormList, IUIHelpBlocker
 {
     public UIFormList list;
     public UIFormEditor editor;

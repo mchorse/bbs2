@@ -27,6 +27,7 @@ import mchorse.bbs_mod.ui.framework.elements.input.UIPropTransform;
 import mchorse.bbs_mod.ui.framework.elements.input.UITrackpad;
 import mchorse.bbs_mod.ui.framework.elements.input.text.UITextbox;
 import mchorse.bbs_mod.ui.framework.elements.utils.Batcher2D;
+import mchorse.bbs_mod.ui.help.UIHelp;
 import mchorse.bbs_mod.ui.utils.Area;
 import mchorse.bbs_mod.ui.utils.UIConstants;
 import mchorse.bbs_mod.ui.utils.UI;
@@ -64,6 +65,7 @@ public class UIModelBlockEditorMenu extends UIBaseMenu
     public UIIcon impact;
     public UIIcon zoom;
     public UIIcon commands;
+    public UIIcon help;
 
     public Map<UIElement, UIIcon> sections = new HashMap<>();
     public UIElement currentSection;
@@ -171,6 +173,11 @@ public class UIModelBlockEditorMenu extends UIBaseMenu
             (f) -> this.properties.setFormInventory(f)
         );
 
+        this.sectionDefault.helpKey("item_editor.default");
+        this.sectionTp.helpKey("item_editor.third_person");
+        this.sectionFp.helpKey("item_editor.first_person");
+        this.sectionInventory.helpKey("item_editor.inventory");
+
         GunProperties gun = this.gunProperties;
 
         if (gun != null)
@@ -198,6 +205,7 @@ public class UIModelBlockEditorMenu extends UIBaseMenu
                 UI.label(UIKeys.GUN_ITEM_SCATTER).background().marginTop(UIConstants.SECTION_GAP), UI.row(scatterY, scatterX),
                 UI.label(UIKeys.GUN_ITEM_PROJECTILES).background().marginTop(UIConstants.SECTION_GAP), projectiles
             );
+            this.sectionGun.helpKey("item_editor.gun");
             this.sectionGun.relative(this.viewport).x(1F).w(200).h(1F).anchorX(1F);
             this.gun = new UIIcon(Icons.GEAR, (b) -> this.setSection(this.sectionGun));
             this.gun.tooltip(UIKeys.GUN_ITEM_TITLE);
@@ -246,6 +254,7 @@ public class UIModelBlockEditorMenu extends UIBaseMenu
                 UI.label(UIKeys.GUN_PROJECTILE_ROTATIONS).background().marginTop(UIConstants.SECTION_GAP), UI.row(yaw, pitch),
                 UI.label(UIKeys.GUN_PROJECTILE_FADING).background().marginTop(UIConstants.SECTION_GAP), UI.row(fadeIn, fadeOut)
             );
+            this.sectionProjectile.helpKey("item_editor.projectile");
             this.sectionProjectile.relative(this.viewport).x(1F).w(200).h(1F).anchorX(1F);
             this.projectile = new UIIcon(Icons.BULLET, (b) -> this.setSection(this.sectionProjectile));
             this.projectile.tooltip(UIKeys.GUN_PROJECTILE_TITLE);
@@ -282,6 +291,7 @@ public class UIModelBlockEditorMenu extends UIBaseMenu
                 UI.label(UIKeys.GUN_IMPACT_KNOCKBACK).background().marginTop(UIConstants.SECTION_GAP), knockback,
                 UI.label(UIKeys.GUN_IMPACT_COLLISION).background().marginTop(UIConstants.SECTION_GAP), UI.row(collideBlocks, collideEntities)
             );
+            this.sectionImpact.helpKey("item_editor.impact");
             this.sectionImpact.relative(this.viewport).x(1F).w(200).h(1F).anchorX(1F);
             this.impact = new UIIcon(Icons.DOWNLOAD, (b) -> this.setSection(this.sectionImpact));
             this.impact.tooltip(UIKeys.GUN_IMPACT_TITLE);
@@ -318,6 +328,7 @@ public class UIModelBlockEditorMenu extends UIBaseMenu
                 UI.label(UIKeys.GUN_ZOOM_FOV_DURATION).background().marginTop(UIConstants.SECTION_GAP), UI.row(fovDuration, fovInterp),
                 UI.label(UIKeys.GUN_ZOOM_FOV_TARGET).background().marginTop(UIConstants.SECTION_GAP), fovTarget
             );
+            this.sectionZoom.helpKey("item_editor.zoom");
             this.sectionZoom.relative(this.viewport).x(1F).w(200).h(1F).anchorX(1F);
             this.zoom = new UIIcon(Icons.SEARCH, (b) -> this.setSection(this.sectionZoom));
             this.zoom.tooltip(UIKeys.GUN_ZOOM_TITLE);
@@ -343,6 +354,7 @@ public class UIModelBlockEditorMenu extends UIBaseMenu
                 UI.label(UIKeys.GUN_COMMANDS_TICKING).background(), cmdTicking,
                 ticking
             );
+            this.sectionCommands.helpKey("item_editor.commands");
             this.sectionCommands.relative(this.viewport).x(1F).w(200).h(1F).anchorX(1F);
             this.commands = new UIIcon(Icons.CONSOLE, (b) -> this.setSection(this.sectionCommands));
             this.commands.tooltip(UIKeys.GUN_COMMANDS_TITLE);
@@ -362,7 +374,9 @@ public class UIModelBlockEditorMenu extends UIBaseMenu
         this.sections.put(this.sectionFp, this.firstPerson);
         this.sections.put(this.sectionInventory, this.inventory);
 
-        this.iconBar = UI.row(0, this.def, this.thirdPerson, this.firstPerson, this.inventory, this.gun, this.projectile, this.impact, this.zoom, this.commands);
+        this.help = UIHelp.createButton(Direction.BOTTOM);
+
+        this.iconBar = UI.row(0, this.def, this.thirdPerson, this.firstPerson, this.inventory, this.gun, this.projectile, this.impact, this.zoom, this.commands, this.help);
         this.iconBar.row().resize();
         this.iconBar.relative(this.viewport).x(0.5F).h(20).anchor(0.5F, 0F);
 
@@ -386,6 +400,10 @@ public class UIModelBlockEditorMenu extends UIBaseMenu
         this.main.keys().register(Keys.FILM_CONTROLLER_CYCLE_EDITORS, () ->
         {
             List<UIIcon> children = this.iconBar.getChildren(UIIcon.class);
+
+            /* The help button doesn't have a section to cycle to */
+            children.remove(this.help);
+
             int i = children.indexOf(this.sections.get(this.currentSection));
             int newIndex = MathUtils.cycler(i + (Window.isShiftPressed() ? -1 : 1), children);
 

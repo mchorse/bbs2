@@ -29,6 +29,7 @@ import mchorse.bbs_mod.ui.framework.UIRenderingContext;
 import mchorse.bbs_mod.ui.framework.elements.buttons.UIIcon;
 import mchorse.bbs_mod.ui.framework.elements.overlay.UIMessageOverlayPanel;
 import mchorse.bbs_mod.ui.framework.elements.overlay.UIOverlay;
+import mchorse.bbs_mod.ui.help.UIHelp;
 import mchorse.bbs_mod.ui.model_blocks.UIModelBlockPanel;
 import mchorse.bbs_mod.ui.morphing.UIMorphingPanel;
 import mchorse.bbs_mod.ui.particles.UIParticleSchemePanel;
@@ -52,6 +53,7 @@ public class UIDashboard extends UIBaseMenu
 {
     private UIDashboardPanels panels;
 
+    public UIIcon help;
     public UIIcon settings;
 
     /* Camera data */
@@ -93,6 +95,7 @@ public class UIDashboard extends UIBaseMenu
 
         this.settingsPanel = new UISettingsOverlayPanel();
 
+        this.help = UIHelp.createButton(Direction.TOP);
         this.settings = new UIIcon(Icons.SETTINGS, (b) ->
         {
             UIOverlay.addOverlay(this.context, this.settingsPanel, 430, 380);
@@ -101,7 +104,7 @@ public class UIDashboard extends UIBaseMenu
         this.chalkboard = new UIChalkboard();
         this.chalkboard.full(this.getRoot());
 
-        this.panels.pinned.add(this.settings);
+        this.panels.pinned.add(this.help, this.settings);
         this.getRoot().prepend(this.orbitUI);
         this.getRoot().add(this.orbitKeysUI);
         this.getRoot().add(this.chalkboard);
@@ -244,12 +247,26 @@ public class UIDashboard extends UIBaseMenu
 
     protected void registerPanels()
     {
-        this.panels.registerPanel(new UIMorphingPanel(this), UIKeys.MORPHING_TITLE, Icons.MORPH);
-        this.panels.registerPanel(new UIFilmPanel(this), UIKeys.FILM_TITLE, Icons.FILM);
-        this.panels.registerPanel(new UIModelBlockPanel(this), UIKeys.MODEL_BLOCKS_TITLE, Icons.BLOCK);
-        this.panels.registerPanel(new UIParticleSchemePanel(this), UIKeys.PANELS_PARTICLES, Icons.PARTICLE);
-        this.panels.registerPanel(new UITextureManagerPanel(this), UIKeys.TEXTURES_TOOLTIP, Icons.MATERIAL);
-        this.panels.registerPanel(new UIAudioEditorPanel(this), UIKeys.AUDIO_TITLE, Icons.SOUND);
+        UIMorphingPanel morphing = new UIMorphingPanel(this);
+        UIFilmPanel film = new UIFilmPanel(this);
+        UIModelBlockPanel modelBlocks = new UIModelBlockPanel(this);
+        UIParticleSchemePanel particles = new UIParticleSchemePanel(this);
+        UITextureManagerPanel textures = new UITextureManagerPanel(this);
+        UIAudioEditorPanel audio = new UIAudioEditorPanel(this);
+
+        morphing.helpKey("dashboard.morphing");
+        film.helpKey("dashboard.film");
+        modelBlocks.helpKey("dashboard.model_blocks");
+        particles.helpKey("dashboard.particles");
+        textures.helpKey("dashboard.textures");
+        audio.helpKey("dashboard.audio");
+
+        this.panels.registerPanel(morphing, UIKeys.MORPHING_TITLE, Icons.MORPH);
+        this.panels.registerPanel(film, UIKeys.FILM_TITLE, Icons.FILM);
+        this.panels.registerPanel(modelBlocks, UIKeys.MODEL_BLOCKS_TITLE, Icons.BLOCK);
+        this.panels.registerPanel(particles, UIKeys.PANELS_PARTICLES, Icons.PARTICLE);
+        this.panels.registerPanel(textures, UIKeys.TEXTURES_TOOLTIP, Icons.MATERIAL);
+        this.panels.registerPanel(audio, UIKeys.AUDIO_TITLE, Icons.SOUND);
 
         this.setPanel(this.getPanel(UIFilmPanel.class));
     }
