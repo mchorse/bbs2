@@ -112,9 +112,9 @@ public abstract class UITransform extends UIElement
         this.iconS.tooltip(UIKeys.TRANSFORMS_UNIFORM_SCALE);
         this.iconR = new UIIcon(Icons.REFRESH, null);
 
-        this.iconT.wh(UIConstants.CONTROL_HEIGHT, UIConstants.CONTROL_HEIGHT);
-        this.iconS.wh(UIConstants.CONTROL_HEIGHT, UIConstants.CONTROL_HEIGHT);
-        this.iconR.wh(UIConstants.CONTROL_HEIGHT, UIConstants.CONTROL_HEIGHT);
+        this.iconT.h(UIConstants.CONTROL_HEIGHT).marginRight(-2);
+        this.iconS.h(UIConstants.CONTROL_HEIGHT).marginRight(-2);
+        this.iconR.h(UIConstants.CONTROL_HEIGHT).marginRight(-2);
 
         this.iconT.disabledColor = this.iconS.disabledColor = this.iconR.disabledColor = Colors.WHITE;
         this.iconT.hoverColor = this.iconS.hoverColor = this.iconR.hoverColor = Colors.WHITE;
