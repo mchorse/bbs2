@@ -58,7 +58,7 @@ public class UISettingsOverlayPanel extends UIOverlayPanel
             this.refresh();
         });
         this.search.placeholder(UIKeys.GENERAL_SEARCH);
-        this.search.relative(this.content).x(6).y(8).w(SIDE_WIDTH - 12).h(20);
+        this.search.relative(this.content).xy(6, 6).w(SIDE_WIDTH - 12).h(20);
 
         this.sections = new UIScrollView(ScrollDirection.VERTICAL);
         this.sections.relative(this.content).x(4).y(34).w(SIDE_WIDTH - 8).h(1F, -38);

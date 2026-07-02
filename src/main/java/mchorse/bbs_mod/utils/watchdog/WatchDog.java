@@ -2,6 +2,7 @@ package mchorse.bbs_mod.utils.watchdog;
 
 import java.io.File;
 import java.io.IOException;
+import java.nio.file.ClosedWatchServiceException;
 import java.nio.file.FileSystems;
 import java.nio.file.FileVisitResult;
 import java.nio.file.Files;
@@ -92,6 +93,18 @@ public class WatchDog implements Runnable
     public void stop()
     {
         this.stopThread = true;
+
+        try
+        {
+            if (this.service != null)
+            {
+                this.service.close();
+            }
+        }
+        catch (IOException e)
+        {
+            e.printStackTrace();
+        }
     }
 
     @Override
@@ -132,6 +145,10 @@ public class WatchDog implements Runnable
             key = this.service.poll(1, TimeUnit.SECONDS);
         }
         catch (InterruptedException x)
+        {
+            return false;
+        }
+        catch (ClosedWatchServiceException x)
         {
             return false;
         }
