@@ -734,6 +734,7 @@ public class UIKeys
     public static final IKey LANGUAGE_EDITOR_TITLE = L10n.lang("studio.ui.language.editor.title");
     public static final IKey LANGUAGE_PICK = L10n.lang("bbs.ui.language.pick");
     public static final IKey LANGUAGE_PICK_TITLE = L10n.lang("bbs.ui.language.pick.title");
+    public static final IKey MODEL_BLOCKS_CONTEXT_MOVE_CAMERA = L10n.lang("bbs.ui.model_blocks.context.move_camera");
     public static final IKey MODEL_BLOCKS_GLOBAL = L10n.lang("bbs.ui.model_blocks.global");
     public static final IKey MODEL_BLOCKS_KEYS_MOVE_TO = L10n.lang("bbs.ui.model_blocks.keys.move_to");
     public static final IKey MODEL_BLOCKS_KEYS_TELEPORT = L10n.lang("bbs.ui.model_blocks.keys.teleport");
