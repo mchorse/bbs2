@@ -85,6 +85,12 @@ dependencies {
 
 	modImplementation "org.anarres:jcpp:1.4.14"
 	modImplementation "io.github.douira:glsl-transformer:2.0.0-pre13"
+
+	// Used on Windows to natively watch the whole assets folder tree through a single
+	// recursive directory handle, instead of one WatchService handle per sub-folder
+	// (the latter is what makes Windows refuse to delete watched folders).
+	implementation "net.java.dev.jna:jna:${project.jna_version}"
+	include "net.java.dev.jna:jna:${project.jna_version}"
 }
 
 processResources {

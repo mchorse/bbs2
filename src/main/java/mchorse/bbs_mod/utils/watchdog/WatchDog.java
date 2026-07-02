@@ -2,21 +2,7 @@ package mchorse.bbs_mod.utils.watchdog;
 
 import java.io.File;
 import java.io.IOException;
-import java.nio.file.ClosedWatchServiceException;
-import java.nio.file.FileSystems;
-import java.nio.file.FileVisitResult;
-import java.nio.file.Files;
-import java.nio.file.LinkOption;
 import java.nio.file.Path;
-import java.nio.file.SimpleFileVisitor;
-import java.nio.file.StandardWatchEventKinds;
-import java.nio.file.WatchEvent;
-import java.nio.file.WatchKey;
-import java.nio.file.WatchService;
-import java.nio.file.attribute.BasicFileAttributes;
-import java.util.HashMap;
-import java.util.Map;
-import java.util.concurrent.TimeUnit;
 import java.util.function.Consumer;
 
 public class WatchDog implements Runnable
@@ -25,8 +11,7 @@ public class WatchDog implements Runnable
     private Consumer<Runnable> spawner;
     private WatchDogProxy proxy = new WatchDogProxy();
 
-    private WatchService service;
-    private Map<WatchKey, Path> keys = new HashMap<>();
+    private IWatchDogEngine engine;
     private Thread thread;
     private boolean stopThread;
 
@@ -44,45 +29,6 @@ public class WatchDog implements Runnable
         return this.proxy;
     }
 
-    public void registerFolder(Path path)
-    {
-        try
-        {
-            WatchKey key = path.register(this.service,
-                StandardWatchEventKinds.ENTRY_CREATE,
-                StandardWatchEventKinds.ENTRY_MODIFY,
-                StandardWatchEventKinds.ENTRY_DELETE
-            );
-
-            this.keys.put(key, path);
-        }
-        catch (Exception e)
-        {
-            e.printStackTrace();
-        }
-    }
-
-    private void registerFolderRecursive(final Path path) throws IOException
-    {
-        if (this.onlyTop)
-        {
-            this.registerFolder(path);
-        }
-        else
-        {
-            Files.walkFileTree(path, new SimpleFileVisitor<Path>()
-            {
-                @Override
-                public FileVisitResult preVisitDirectory(Path dir, BasicFileAttributes attrs) throws IOException
-                {
-                    WatchDog.this.registerFolder(dir);
-
-                    return FileVisitResult.CONTINUE;
-                }
-            });
-        }
-    }
-
     public void start()
     {
         this.thread = new Thread(this);
@@ -94,38 +40,25 @@ public class WatchDog implements Runnable
     {
         this.stopThread = true;
 
-        try
+        if (this.engine != null)
         {
-            if (this.service != null)
-            {
-                this.service.close();
-            }
-        }
-        catch (IOException e)
-        {
-            e.printStackTrace();
+            this.engine.close();
         }
     }
 
     @Override
     public void run()
     {
-        try
-        {
-            this.service = FileSystems.getDefault().newWatchService();
+        this.engine = this.openEngine();
 
-            this.registerFolderRecursive(this.folder);
-        }
-        catch (IOException e)
+        if (this.engine == null)
         {
-            System.err.println("Failed to start a watch dog thread!");
-
-            e.printStackTrace();
+            return;
         }
 
         while (!this.stopThread)
         {
-            if (!this.pollEvents())
+            if (!this.engine.poll((file, type) -> this.spawner.accept(() -> this.proxy.accept(file, type))))
             {
                 return;
             }
@@ -133,86 +66,46 @@ public class WatchDog implements Runnable
     }
 
     /**
-     * @return {@code true} if everything is fine, {@code false} if watch dog has to be
-     * stopped.
+     * Picks the native, single-handle recursive engine on Windows (java.nio.file.WatchService
+     * always registers one native handle per folder, which is what makes Windows refuse to
+     * delete a watched folder that contains other folders); falls back to the JDK engine
+     * everywhere else, and also if the native engine fails to initialize for any reason.
      */
-    private boolean pollEvents()
+    private IWatchDogEngine openEngine()
     {
-        WatchKey key;
+        if (WindowsChangeJournalEngine.isSupported())
+        {
+            IWatchDogEngine windows = new WindowsChangeJournalEngine();
+
+            try
+            {
+                windows.open(this.folder, this.onlyTop);
+
+                return windows;
+            }
+            catch (Throwable t)
+            {
+                System.err.println("Failed to start the native Windows watch dog engine, falling back to WatchService!");
+
+                t.printStackTrace();
+            }
+        }
+
+        IWatchDogEngine nio = new NioWatchDogEngine();
 
         try
         {
-            key = this.service.poll(1, TimeUnit.SECONDS);
+            nio.open(this.folder, this.onlyTop);
+
+            return nio;
         }
-        catch (InterruptedException x)
+        catch (IOException e)
         {
-            return false;
+            System.err.println("Failed to start a watch dog thread!");
+
+            e.printStackTrace();
+
+            return null;
         }
-        catch (ClosedWatchServiceException x)
-        {
-            return false;
-        }
-
-        if (key == null)
-        {
-            return true;
-        }
-
-        Path folder = this.keys.get(key);
-
-        for (WatchEvent<?> event : key.pollEvents())
-        {
-            WatchEvent.Kind<?> kind = event.kind();
-
-            if (kind == StandardWatchEventKinds.OVERFLOW)
-            {
-                return true;
-            }
-
-            WatchEvent<Path> e = (WatchEvent<Path>) event;
-            Path filename = e.context();
-            Path file = folder.resolve(filename);
-
-            if (Files.isRegularFile(file, LinkOption.NOFOLLOW_LINKS) && file.toFile().length() == 0)
-            {
-                continue;
-            }
-
-            if (kind == StandardWatchEventKinds.ENTRY_CREATE && Files.isDirectory(file, LinkOption.NOFOLLOW_LINKS) && !this.onlyTop)
-            {
-                try
-                {
-                    this.registerFolderRecursive(file);
-                }
-                catch (Exception x)
-                {
-                    x.printStackTrace();
-                }
-            }
-
-            WatchDogEvent type = WatchDogEvent.CREATED;
-
-            if (kind == StandardWatchEventKinds.ENTRY_MODIFY) type = WatchDogEvent.MODIFIED;
-            else if (kind == StandardWatchEventKinds.ENTRY_DELETE) type = WatchDogEvent.DELETED;
-
-            final WatchDogEvent finalType = type;
-
-            this.spawner.accept(() ->
-            {
-                this.proxy.accept(file, finalType);
-            });
-        }
-
-        if (!key.reset())
-        {
-            this.keys.remove(key);
-
-            if (this.keys.isEmpty())
-            {
-                return false;
-            }
-        }
-
-        return true;
     }
 }
