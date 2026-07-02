@@ -29,6 +29,7 @@ import mchorse.bbs_mod.ui.framework.elements.layout.ILayoutSource;
 import mchorse.bbs_mod.ui.framework.elements.layout.UIDockLayout;
 import mchorse.bbs_mod.ui.framework.elements.input.text.UITextEditor;
 import mchorse.bbs_mod.ui.framework.elements.utils.FontRenderer;
+import mchorse.bbs_mod.ui.framework.elements.utils.UIRenderable;
 import mchorse.bbs_mod.ui.particles.sections.UIParticleSchemeAppearanceSection;
 import mchorse.bbs_mod.ui.particles.sections.UIParticleSchemeCollisionSection;
 import mchorse.bbs_mod.ui.particles.sections.UIParticleSchemeCurvesSection;
@@ -47,13 +48,13 @@ import mchorse.bbs_mod.ui.particles.utils.MolangSyntaxHighlighter;
 import mchorse.bbs_mod.ui.utils.UI;
 import mchorse.bbs_mod.ui.utils.UIConstants;
 import mchorse.bbs_mod.ui.utils.UIUtils;
+import mchorse.bbs_mod.ui.utils.context.ContextMenuManager;
 import mchorse.bbs_mod.ui.utils.icons.Icon;
 import mchorse.bbs_mod.ui.utils.icons.Icons;
 import mchorse.bbs_mod.ui.utils.presets.UICopyPasteController;
 import mchorse.bbs_mod.utils.presets.PresetManager;
 import mchorse.bbs_mod.utils.Direction;
 import mchorse.bbs_mod.utils.IOUtils;
-import mchorse.bbs_mod.utils.colors.Colors;
 
 import java.io.InputStream;
 import java.util.ArrayList;
@@ -77,6 +78,13 @@ public class UIParticleSchemePanel extends UIDataDashboardPanel<ParticleScheme>
     public UISplashScreen splash;
 
     public List<UIParticleSchemeSection> sections = new ArrayList<>();
+
+    private UIElement topBarActions;
+    private UIElement topBarSeparator;
+    private UIIcon restart;
+    private UIIcon layoutLock;
+    private UIIcon openParticleMenu;
+    private final List<UIIcon> topBarIcons = new ArrayList<>();
 
     private UICopyPasteController layoutPresetsController;
     private String molangId;
@@ -118,35 +126,42 @@ public class UIParticleSchemePanel extends UIDataDashboardPanel<ParticleScheme>
 
         this.overlay.namesList.setFileIcon(Icons.PARTICLE);
 
-        UIIcon restart = new UIIcon(Icons.TRASH, (b) ->
-        {
-            this.renderer.setScheme(this.data);
-        });
-        restart.tooltip(UIKeys.SNOWSTORM_RESTART_EMITTER, Direction.LEFT);
-
-        this.iconBar.add(restart);
+        /* Particle panel keeps common CRUD actions inside particle settings menu instead of the sidebar. */
+        this.iconBar.remove(this.openOverlay);
+        this.iconBar.remove(this.saveIcon);
 
         this.layoutPresetsController = new UICopyPasteController(PresetManager.PARTICLE_LAYOUTS, "_CopyParticleLayout")
             .supplier(this::getLayoutPresetData)
             .consumer(this::applyLayoutFromPreset);
 
-        UIIcon presets = new UIIcon(Icons.LAYOUT, (b) ->
+        /* Top bar buttons (docked into the tab bar, like the film editor) */
+        this.openParticleMenu = new UIIcon(Icons.MORE, (b) ->
         {
-            UIContext context = this.getContext();
-
-            this.layoutPresetsController.openPresets(context, context.mouseX, context.mouseY);
+            this.getContext().replaceContextMenu(this::fillParticleContextMenu);
         });
-        presets.tooltip(UIKeys.FILM_LAYOUT_PRESETS, Direction.LEFT);
+        this.restart = new UIIcon(Icons.TRASH, (b) -> this.renderer.setScheme(this.data));
+        this.layoutLock = new UIIcon(() -> this.dock.isLocked() ? Icons.LOCKED : Icons.UNLOCKED, (b) -> this.dock.toggleLock());
+        this.layoutLock.context(this::fillLayoutContextMenu);
 
-        UIIcon lock = new UIIcon(() -> this.dock.isLocked() ? Icons.LOCKED : Icons.UNLOCKED, (b) -> this.dock.toggleLock());
-        lock.tooltip(() -> (this.dock.isLocked() ? UIKeys.FILM_LAYOUT_UNLOCK : UIKeys.FILM_LAYOUT_LOCK).get(), Direction.LEFT);
+        this.openParticleMenu.wh(TOP_BAR_BUTTON_SIZE, TOP_BAR_BUTTON_SIZE).tooltip(UIKeys.SNOWSTORM_OPTIONS, Direction.BOTTOM);
+        this.restart.wh(TOP_BAR_BUTTON_SIZE, TOP_BAR_BUTTON_SIZE).tooltip(UIKeys.SNOWSTORM_RESTART_EMITTER, Direction.BOTTOM);
+        this.layoutLock.wh(TOP_BAR_BUTTON_SIZE, TOP_BAR_BUTTON_SIZE).tooltip(() -> (this.dock.isLocked() ? UIKeys.FILM_LAYOUT_UNLOCK : UIKeys.FILM_LAYOUT_LOCK).get(), Direction.BOTTOM);
+        this.saveIcon.wh(TOP_BAR_BUTTON_SIZE, TOP_BAR_BUTTON_SIZE).tooltip(UIKeys.GENERAL_SAVE, Direction.BOTTOM);
 
-        UIIcon resetLayout = new UIIcon(Icons.REFRESH, (b) -> this.dock.resetLayout());
-        resetLayout.tooltip(UIKeys.FILM_LAYOUT_RESET, Direction.LEFT);
+        this.topBarSeparator = new UIElement();
+        this.topBarSeparator.wh(TOP_BAR_SEPARATOR_WIDTH, UIDataTabs.TABS_HEIGHT_PX);
 
-        this.iconBar.add(presets);
-        this.iconBar.add(lock);
-        this.iconBar.add(resetLayout);
+        this.topBarIcons.add(this.restart);
+        this.topBarIcons.add(this.layoutLock);
+        this.topBarIcons.add(this.saveIcon);
+        this.topBarIcons.add(this.openParticleMenu);
+
+        int actionsWidth = this.getTopBarActionsWidth();
+
+        this.topBarActions = new UIElement();
+        this.topBarActions.relative(this.tabBar).x(1F, -actionsWidth).w(actionsWidth).h(UIDataTabs.TABS_HEIGHT_PX).row(0).resize();
+        this.topBarActions.add(new UIRenderable(this::renderTopBarActions), this.restart, this.topBarSeparator, this.layoutLock, this.saveIcon, this.openParticleMenu);
+        this.tabBar.add(this.topBarActions);
 
         /* Ctrl+Tab / Ctrl+Shift+Tab cycle the tabs of the dock stack under the cursor (like the film editor). */
         this.keys().register(Keys.FILM_CONTROLLER_NEXT_DOCK_TAB, () ->
@@ -233,6 +248,60 @@ public class UIParticleSchemePanel extends UIDataDashboardPanel<ParticleScheme>
         {
             this.renderer.setScheme(this.data);
         }
+    }
+
+    private void fillParticleContextMenu(ContextMenuManager menu)
+    {
+        menu.action(Icons.PARTICLE, UIKeys.SNOWSTORM_TITLE, this::openListOverlay);
+    }
+
+    /**
+     * The lock/unlock button's context menu: the remaining layout actions
+     * (presets, reset) live here instead of as their own icons.
+     */
+    private void fillLayoutContextMenu(ContextMenuManager menu)
+    {
+        menu.action(Icons.LAYOUT, UIKeys.FILM_LAYOUT_PRESETS, this::openLayoutPresetsMenu);
+        menu.action(Icons.REFRESH, UIKeys.FILM_LAYOUT_RESET, () -> this.dock.resetLayout());
+    }
+
+    private void openLayoutPresetsMenu()
+    {
+        UIContext context = this.getContext();
+
+        this.layoutPresetsController.openPresets(context, context.mouseX, context.mouseY);
+    }
+
+    private void renderTopBarActions(UIContext context)
+    {
+        if (this.topBarActions == null || !this.topBarActions.isVisible())
+        {
+            return;
+        }
+
+        this.renderTopBarButton(context, this.restart, false);
+        this.renderTopBarSeparator(context, this.topBarSeparator);
+        this.renderTopBarButton(context, this.layoutLock, false);
+        this.renderTopBarButton(context, this.saveIcon, false);
+        this.renderTopBarButton(context, this.openParticleMenu, false);
+    }
+
+    @Override
+    protected int getSidebarWidthPx()
+    {
+        return 0;
+    }
+
+    @Override
+    protected int getTabsRightInsetPx()
+    {
+        return this.getTopBarActionsWidth();
+    }
+
+    /** Width of the top-bar action strip: every icon plus the single divider, so it grows with the icons. */
+    private int getTopBarActionsWidth()
+    {
+        return this.topBarIcons.size() * TOP_BAR_BUTTON_SIZE + TOP_BAR_SEPARATOR_WIDTH;
     }
 
     private MapType getLayoutPresetData()
@@ -335,6 +404,8 @@ public class UIParticleSchemePanel extends UIDataDashboardPanel<ParticleScheme>
         this.editMoLang(null, null, null);
 
         this.splash.setVisible(data == null);
+        this.restart.setEnabled(data != null);
+        this.layoutLock.setEnabled(data != null);
 
         if (this.data != null)
         {
@@ -413,18 +484,6 @@ public class UIParticleSchemePanel extends UIDataDashboardPanel<ParticleScheme>
         if (this.dock != null)
         {
             this.dock.setupFlex(true);
-        }
-    }
-
-    @Override
-    protected void renderBackground(UIContext context)
-    {
-        if (this.iconBar.isVisible())
-        {
-            int bg = this.splash != null && this.splash.isVisible() ? Colors.A100 : Colors.A50;
-
-            this.iconBar.area.render(context.batcher, bg);
-            context.batcher.gradientHBox(this.iconBar.area.x - 6, this.iconBar.area.y, this.iconBar.area.x, this.iconBar.area.ey(), 0, 0x29000000);
         }
     }
 

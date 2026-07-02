@@ -184,8 +184,6 @@ public class UIFilmPanel extends UIDataDashboardPanel<Film> implements IFlightSu
     private static final String PANEL_FILM_PROPS_ID = "filmProps";
     /** Top offset (px) for parameters panels when layout is unlocked (space for drag icon). Used for lock button size too. */
     public static final int EDIT_PANEL_TOP_OFFSET_PX = 20;
-    private static final int FILM_TOP_BAR_BUTTON_SIZE = UIDataTabs.TABS_HEIGHT_PX;
-    private static final int FILM_TOP_BAR_SEPARATOR_WIDTH = 8;
     private final List<UIDockStackTabs> dockStackTabs = new ArrayList<>();
     private final Map<String, DockStackInfo> dockStackByPanelId = new HashMap<>();
     private UIElement selectedMainEditorPanel;
@@ -429,26 +427,28 @@ public class UIFilmPanel extends UIDataDashboardPanel<Film> implements IFlightSu
         this.layoutLock = new UIIcon(() -> this.layoutLocked ? Icons.LOCKED : Icons.UNLOCKED, (b) -> this.toggleLayoutLock());
         this.layoutLock.context(this::fillLayoutContextMenu);
 
-        this.openFilmMenu.wh(FILM_TOP_BAR_BUTTON_SIZE, FILM_TOP_BAR_BUTTON_SIZE).tooltip(UIKeys.FILM_OPTIONS, Direction.BOTTOM);
-        this.openCameraEditor.wh(FILM_TOP_BAR_BUTTON_SIZE, FILM_TOP_BAR_BUTTON_SIZE).tooltip(UIKeys.FILM_OPEN_CAMERA_EDITOR, Direction.BOTTOM);
-        this.openReplayEditor.wh(FILM_TOP_BAR_BUTTON_SIZE, FILM_TOP_BAR_BUTTON_SIZE).tooltip(UIKeys.FILM_OPEN_REPLAY_EDITOR, Direction.BOTTOM);
-        this.loopToggle.wh(FILM_TOP_BAR_BUTTON_SIZE, FILM_TOP_BAR_BUTTON_SIZE).tooltip(UIKeys.CAMERA_EDITOR_KEYS_MODES_LOOPING, Direction.BOTTOM);
-        this.layoutLock.wh(FILM_TOP_BAR_BUTTON_SIZE, FILM_TOP_BAR_BUTTON_SIZE).tooltip(() -> (this.layoutLocked ? UIKeys.FILM_LAYOUT_UNLOCK : UIKeys.FILM_LAYOUT_LOCK).get(), Direction.BOTTOM);
+        this.openFilmMenu.wh(TOP_BAR_BUTTON_SIZE, TOP_BAR_BUTTON_SIZE).tooltip(UIKeys.FILM_OPTIONS, Direction.BOTTOM);
+        this.openCameraEditor.wh(TOP_BAR_BUTTON_SIZE, TOP_BAR_BUTTON_SIZE).tooltip(UIKeys.FILM_OPEN_CAMERA_EDITOR, Direction.BOTTOM);
+        this.openReplayEditor.wh(TOP_BAR_BUTTON_SIZE, TOP_BAR_BUTTON_SIZE).tooltip(UIKeys.FILM_OPEN_REPLAY_EDITOR, Direction.BOTTOM);
+        this.loopToggle.wh(TOP_BAR_BUTTON_SIZE, TOP_BAR_BUTTON_SIZE).tooltip(UIKeys.CAMERA_EDITOR_KEYS_MODES_LOOPING, Direction.BOTTOM);
+        this.layoutLock.wh(TOP_BAR_BUTTON_SIZE, TOP_BAR_BUTTON_SIZE).tooltip(() -> (this.layoutLocked ? UIKeys.FILM_LAYOUT_UNLOCK : UIKeys.FILM_LAYOUT_LOCK).get(), Direction.BOTTOM);
+        this.saveIcon.wh(TOP_BAR_BUTTON_SIZE, TOP_BAR_BUTTON_SIZE).tooltip(UIKeys.GENERAL_SAVE, Direction.BOTTOM);
 
         this.topBarSeparator = new UIElement();
-        this.topBarSeparator.wh(FILM_TOP_BAR_SEPARATOR_WIDTH, UIDataTabs.TABS_HEIGHT_PX);
+        this.topBarSeparator.wh(TOP_BAR_SEPARATOR_WIDTH, UIDataTabs.TABS_HEIGHT_PX);
 
         this.topBarIcons.add(this.openCameraEditor);
         this.topBarIcons.add(this.openReplayEditor);
         this.topBarIcons.add(this.loopToggle);
         this.topBarIcons.add(this.layoutLock);
+        this.topBarIcons.add(this.saveIcon);
         this.topBarIcons.add(this.openFilmMenu);
 
         int actionsWidth = this.getTopBarActionsWidth();
 
         this.topBarActions = new UIElement();
         this.topBarActions.relative(this.tabBar).x(1F, -actionsWidth).w(actionsWidth).h(UIDataTabs.TABS_HEIGHT_PX).row(0).resize();
-        this.topBarActions.add(new UIRenderable(this::renderTopBarActions), this.openCameraEditor, this.openReplayEditor, this.topBarSeparator, this.loopToggle, this.layoutLock, this.openFilmMenu);
+        this.topBarActions.add(new UIRenderable(this::renderTopBarActions), this.openCameraEditor, this.openReplayEditor, this.topBarSeparator, this.loopToggle, this.layoutLock, this.saveIcon, this.openFilmMenu);
         this.tabBar.add(this.topBarActions);
 
         /* Setup elements */
@@ -610,7 +610,7 @@ public class UIFilmPanel extends UIDataDashboardPanel<Film> implements IFlightSu
     /** Width of the top-bar action strip: every icon plus the single divider, so it grows with the icons. */
     private int getTopBarActionsWidth()
     {
-        return this.topBarIcons.size() * FILM_TOP_BAR_BUTTON_SIZE + FILM_TOP_BAR_SEPARATOR_WIDTH;
+        return this.topBarIcons.size() * TOP_BAR_BUTTON_SIZE + TOP_BAR_SEPARATOR_WIDTH;
     }
 
     @Override
@@ -1819,8 +1819,6 @@ public class UIFilmPanel extends UIDataDashboardPanel<Film> implements IFlightSu
             return;
         }
 
-        menu.action(Icons.SAVED, UIKeys.GENERAL_SAVE, this::save);
-
         menu.action(Icons.LIST, UIKeys.FILM_OPEN_HISTORY, () ->
         {
             UIOverlay.addOverlay(this.getContext(), new UIUndoHistoryOverlay(this), 200, 0.6F);
@@ -2725,43 +2723,11 @@ public class UIFilmPanel extends UIDataDashboardPanel<Film> implements IFlightSu
 
         this.renderTopBarButton(context, this.openCameraEditor, this.cameraEditor.isVisible());
         this.renderTopBarButton(context, this.openReplayEditor, this.replayEditor.isVisible());
-        this.renderTopBarSeparator(context);
+        this.renderTopBarSeparator(context, this.topBarSeparator);
         this.renderTopBarButton(context, this.loopToggle, BBSSettings.editorLoop.get());
         this.renderTopBarButton(context, this.layoutLock, false);
+        this.renderTopBarButton(context, this.saveIcon, false);
         this.renderTopBarButton(context, this.openFilmMenu, false);
-    }
-
-    private void renderTopBarButton(UIContext context, UIIcon button, boolean active)
-    {
-        if (button == null || !button.isVisible())
-        {
-            return;
-        }
-
-        Area area = button.area;
-        boolean hover = area.isInside(context.mouseX, context.mouseY);
-
-        if (active)
-        {
-            UIDashboardPanels.renderHighlight(context.batcher, area, Direction.BOTTOM);
-        }
-        else if (hover)
-        {
-            context.batcher.box(area.x, area.y, area.ex(), area.ey(), BBSSettings.color(BBSSettings.raisedSurface(), Colors.A25));
-        }
-    }
-
-    private void renderTopBarSeparator(UIContext context)
-    {
-        if (this.topBarSeparator == null || !this.topBarSeparator.isVisible())
-        {
-            return;
-        }
-
-        Area area = this.topBarSeparator.area;
-        int x = area.mx();
-
-        context.batcher.box(x, area.y + 3, x + 1, area.ey() - 3, BBSSettings.dividerColor());
     }
 
     /**

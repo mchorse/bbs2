@@ -14,10 +14,13 @@ import mchorse.bbs_mod.ui.dashboard.panels.tabs.UIDataTabs;
 import mchorse.bbs_mod.ui.framework.UIContext;
 import mchorse.bbs_mod.ui.framework.elements.UIElement;
 import mchorse.bbs_mod.ui.framework.elements.buttons.UIIcon;
+import mchorse.bbs_mod.ui.utils.Area;
 import mchorse.bbs_mod.ui.utils.UIDataUtils;
 import mchorse.bbs_mod.ui.utils.icons.Icon;
 import mchorse.bbs_mod.ui.utils.icons.Icons;
+import mchorse.bbs_mod.utils.Direction;
 import mchorse.bbs_mod.utils.Timer;
+import mchorse.bbs_mod.utils.colors.Colors;
 import mchorse.bbs_mod.utils.interps.Interpolations;
 import mchorse.bbs_mod.ui.utils.UIUtils;
 
@@ -28,6 +31,9 @@ import java.util.function.IntPredicate;
 
 public abstract class UIDataDashboardPanel <T extends ValueGroup> extends UICRUDDashboardPanel
 {
+    protected static final int TOP_BAR_BUTTON_SIZE = UIDataTabs.TABS_HEIGHT_PX;
+    protected static final int TOP_BAR_SEPARATOR_WIDTH = 8;
+
     public UIIcon saveIcon;
 
     public final List<DataTab> tabs = new ArrayList<>();
@@ -610,6 +616,42 @@ public abstract class UIDataDashboardPanel <T extends ValueGroup> extends UICRUD
         {
             this.overlay.namesList.setCurrentFile(value);
         }
+    }
+
+    /* Rendering helpers for panels that dock their action icons into a strip
+     * at the right end of the tab bar (film and particle editors). */
+
+    protected void renderTopBarButton(UIContext context, UIIcon button, boolean active)
+    {
+        if (button == null || !button.isVisible())
+        {
+            return;
+        }
+
+        Area area = button.area;
+        boolean hover = area.isInside(context.mouseX, context.mouseY);
+
+        if (active)
+        {
+            UIDashboardPanels.renderHighlight(context.batcher, area, Direction.BOTTOM);
+        }
+        else if (hover)
+        {
+            context.batcher.box(area.x, area.y, area.ex(), area.ey(), BBSSettings.color(BBSSettings.raisedSurface(), Colors.A25));
+        }
+    }
+
+    protected void renderTopBarSeparator(UIContext context, UIElement separator)
+    {
+        if (separator == null || !separator.isVisible())
+        {
+            return;
+        }
+
+        Area area = separator.area;
+        int x = area.mx();
+
+        context.batcher.box(x, area.y + 3, x + 1, area.ey() - 3, BBSSettings.dividerColor());
     }
 
     @Override
