@@ -25,6 +25,14 @@ public class IdleClip extends CameraClip
     }
 
     @Override
+    public void shift(double dx, double dy, double dz)
+    {
+        super.shift(dx, dy, dz);
+
+        this.position.get().point.add(dx, dy, dz);
+    }
+
+    @Override
     public void applyClip(ClipContext context, Position position)
     {
         position.copy(this.position.get());

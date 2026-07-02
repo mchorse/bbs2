@@ -168,7 +168,9 @@ public class Recorder extends WorldFilmController
         {
             Morph morph = Morph.getMorph(player);
 
-            this.keyframes.record(this.tick, morph.entity, null);
+            /* This recorder's keyframes are detached from the film, so the film's
+             * relative coordinates must be passed explicitly. */
+            this.keyframes.record(this.tick, morph.entity, null, this.film.relativeCoordinates.get());
             this.recordMobs();
         }
 
@@ -208,7 +210,7 @@ public class Recorder extends WorldFilmController
         {
             if (mob.entity.getMcEntity().isAlive())
             {
-                mob.keyframes.record(this.tick, mob.entity, null);
+                mob.keyframes.record(this.tick, mob.entity, null, this.film.relativeCoordinates.get());
             }
         }
     }

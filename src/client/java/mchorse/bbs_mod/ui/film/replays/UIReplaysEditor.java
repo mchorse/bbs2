@@ -7,6 +7,7 @@ import mchorse.bbs_mod.audio.Waveform;
 import mchorse.bbs_mod.camera.Camera;
 import mchorse.bbs_mod.camera.CameraUtils;
 import mchorse.bbs_mod.camera.clips.misc.AudioClip;
+import mchorse.bbs_mod.camera.data.Point;
 import mchorse.bbs_mod.camera.utils.TimeUtils;
 import mchorse.bbs_mod.cubic.ModelInstance;
 import mchorse.bbs_mod.cubic.ik.ModelIKRuntime;
@@ -558,15 +559,20 @@ public class UIReplaysEditor extends UIElement
         }
     }
 
+    /**
+     * Insert a position keyframe at the cursor from a world-space position (the
+     * film's relative coordinates get subtracted before storing).
+     */
     public void moveReplay(double x, double y, double z)
     {
         if (this.replay != null)
         {
             int cursor = this.filmPanel.getCursor();
+            Point relative = Film.getRelativeCoordinates(this.replay);
 
-            this.replay.keyframes.x.insert(cursor, x);
-            this.replay.keyframes.y.insert(cursor, y);
-            this.replay.keyframes.z.insert(cursor, z);
+            this.replay.keyframes.x.insert(cursor, x - relative.x);
+            this.replay.keyframes.y.insert(cursor, y - relative.y);
+            this.replay.keyframes.z.insert(cursor, z - relative.z);
         }
     }
 
@@ -1367,9 +1373,10 @@ public class UIReplaysEditor extends UIElement
         if (replay != null)
         {
             int tick = this.filmPanel.getCursor();
-            double x = replay.keyframes.x.interpolate(tick);
-            double y = replay.keyframes.y.interpolate(tick);
-            double z = replay.keyframes.z.interpolate(tick);
+            Point relative = this.filmPanel.getData().relativeCoordinates.get();
+            double x = replay.keyframes.x.interpolate(tick) + relative.x;
+            double y = replay.keyframes.y.interpolate(tick) + relative.y;
+            double z = replay.keyframes.z.interpolate(tick) + relative.z;
             float yaw = replay.keyframes.yaw.interpolate(tick).floatValue();
             float headYaw = replay.keyframes.headYaw.interpolate(tick).floatValue();
             float bodyYaw = replay.keyframes.bodyYaw.interpolate(tick).floatValue();

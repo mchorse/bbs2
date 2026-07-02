@@ -84,6 +84,17 @@ public class PathClip extends CameraClip
     }
 
     @Override
+    public void shift(double dx, double dy, double dz)
+    {
+        super.shift(dx, dy, dz);
+
+        for (int i = 0, c = this.points.size(); i < c; i++)
+        {
+            this.points.get(i).point.add(dx, dy, dz);
+        }
+    }
+
+    @Override
     public void applyClip(ClipContext context, Position position)
     {
         int duration = this.duration.get();

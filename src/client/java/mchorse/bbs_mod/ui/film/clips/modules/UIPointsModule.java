@@ -2,6 +2,7 @@ package mchorse.bbs_mod.ui.film.clips.modules;
 
 import mchorse.bbs_mod.camera.clips.overwrite.PathClip;
 import mchorse.bbs_mod.camera.data.Position;
+import mchorse.bbs_mod.film.Film;
 import mchorse.bbs_mod.graphics.window.Window;
 import mchorse.bbs_mod.ui.UIKeys;
 import mchorse.bbs_mod.ui.film.IUIClipsDelegate;
@@ -78,7 +79,17 @@ public class UIPointsModule extends UIAbstractModule
 
     public void addPoint()
     {
-        this.path.points.add(this.index + 1, new Position(this.editor.getCamera()));
+        Position position = new Position(this.editor.getCamera());
+        Film film = this.editor.getFilm();
+
+        /* The camera is world space; path points are stored relative to the
+         * film's relative coordinates */
+        if (film != null)
+        {
+            position.point.subtract(film.relativeCoordinates.get());
+        }
+
+        this.path.points.add(this.index + 1, position);
 
         this.index = MathUtils.clamp(this.index + 1, 0, this.path.points.size() - 1);
 

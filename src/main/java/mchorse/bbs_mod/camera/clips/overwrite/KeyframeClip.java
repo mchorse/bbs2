@@ -8,6 +8,7 @@ import mchorse.bbs_mod.utils.MathUtils;
 import mchorse.bbs_mod.utils.clips.Clip;
 import mchorse.bbs_mod.utils.clips.ClipContext;
 import mchorse.bbs_mod.utils.joml.Matrices;
+import mchorse.bbs_mod.utils.keyframes.Keyframe;
 import mchorse.bbs_mod.utils.keyframes.KeyframeChannel;
 import mchorse.bbs_mod.utils.keyframes.KeyframeSegment;
 import mchorse.bbs_mod.utils.keyframes.factories.KeyframeFactories;
@@ -59,6 +60,16 @@ public class KeyframeClip extends CameraClip
         this.pitch.insert(0, (double) pos.angle.pitch);
         this.roll.insert(0, (double) pos.angle.roll);
         this.fov.insert(0, (double) pos.angle.fov);
+    }
+
+    @Override
+    public void shift(double dx, double dy, double dz)
+    {
+        super.shift(dx, dy, dz);
+
+        for (Keyframe<Double> keyframe : this.x.getKeyframes()) keyframe.setValue(keyframe.getValue() + dx);
+        for (Keyframe<Double> keyframe : this.y.getKeyframes()) keyframe.setValue(keyframe.getValue() + dy);
+        for (Keyframe<Double> keyframe : this.z.getKeyframes()) keyframe.setValue(keyframe.getValue() + dz);
     }
 
     @Override

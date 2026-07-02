@@ -1,9 +1,12 @@
 package mchorse.bbs_mod.film;
 
 import mchorse.bbs_mod.BBSMod;
+import mchorse.bbs_mod.camera.data.Point;
+import mchorse.bbs_mod.camera.values.ValuePoint;
 import mchorse.bbs_mod.film.replays.Inventory;
 import mchorse.bbs_mod.film.replays.Replay;
 import mchorse.bbs_mod.film.replays.Replays;
+import mchorse.bbs_mod.settings.values.base.BaseValue;
 import mchorse.bbs_mod.settings.values.core.ValueGroup;
 import mchorse.bbs_mod.settings.values.core.ValueString;
 import mchorse.bbs_mod.settings.values.ui.ValueStringKeys;
@@ -41,6 +44,15 @@ public class Film extends ValueGroup
      */
     public final ValueFloat mobRecordingRadius = new ValueFloat("mob_recording_radius", 0F);
 
+    /**
+     * World origin of the film. All position data inside the film (replay position
+     * keyframes, recorded action coordinates and camera clip positions) is stored
+     * relative to this point: world = stored + relative. Changing it moves the whole
+     * film in the world. Legacy films default to (0, 0, 0) which keeps their stored
+     * data effectively absolute; new films are seeded with the player's rounded position.
+     */
+    public final ValuePoint relativeCoordinates = new ValuePoint("relative_coordinates", new Point(0, 0, 0));
+
     public final ValueString description = new ValueString("description", "");
     /** UTC instant as ISO-8601 ({@link Instant#toString()}), set when the film is first created. */
     public final ValueString createdAt = new ValueString("created_at", "");
@@ -61,6 +73,7 @@ public class Film extends ValueGroup
         this.add(this.xpLevel);
         this.add(this.xpProgress);
         this.add(this.mobRecordingRadius);
+        this.add(this.relativeCoordinates);
 
         this.add(this.description);
         this.add(this.createdAt);
@@ -70,6 +83,28 @@ public class Film extends ValueGroup
     public void stampCreationTimeNow()
     {
         this.createdAt.set(Instant.now().toString());
+    }
+
+    /**
+     * Find the film a value belongs to (a film is always the root of its value
+     * tree), or {@code null} for detached values (e.g. the scratch keyframes of
+     * an in-progress recorder).
+     */
+    public static Film getFilm(BaseValue value)
+    {
+        return value != null && value.getRoot() instanceof Film film ? film : null;
+    }
+
+    /**
+     * The {@link #relativeCoordinates} of the film the given value belongs to, or
+     * {@link Point#ZERO} when the value isn't attached to a film. Never null, and
+     * the returned point must not be mutated.
+     */
+    public static Point getRelativeCoordinates(BaseValue value)
+    {
+        Film film = getFilm(value);
+
+        return film == null ? Point.ZERO : film.relativeCoordinates.get();
     }
 
     /**

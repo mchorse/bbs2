@@ -438,8 +438,6 @@
     "bbs.ui.film.history-title": "Cofnij historię",
     "bbs.ui.film.insert_space-description": "Wprowadź liczbę ticków pustych do wstawienia:",
     "bbs.ui.film.insert_space-title": "Wstaw przerwę",
-    "bbs.ui.film.move-description": "Wprowadź względne współrzędne, aby przesunąć scenę:",
-    "bbs.ui.film.move-title": "Przenieś film",
     "bbs.ui.film.no_camera-description": "Wygląda na to, że kamera nie została skonfigurowana. Ta funkcja nie działa bez kamery. Skonfiguruj przynajmniej jeden klip z kamery w edytorze kamery!",
     "bbs.ui.film.no_camera-title": "Brak kamery...",
     "bbs.ui.film.open_action_editor": "Otwórz edytor akcji",

@@ -1,6 +1,8 @@
 package mchorse.bbs_mod.ui.film.clips.actions;
 
 import mchorse.bbs_mod.actions.types.ActionClip;
+import mchorse.bbs_mod.camera.data.Point;
+import mchorse.bbs_mod.film.Film;
 import mchorse.bbs_mod.graphics.window.Window;
 import mchorse.bbs_mod.ui.UIKeys;
 import mchorse.bbs_mod.ui.film.IUIClipsDelegate;
@@ -97,11 +99,15 @@ public abstract class UIActionClip <T extends ActionClip> extends UIClip<T>
 
             if (result instanceof BlockHitResult bhr && result.getType() == HitResult.Type.BLOCK)
             {
+                /* The crosshair block is world space; action coordinates are
+                 * stored relative to the film's relative coordinates */
                 BlockPos pos = bhr.getBlockPos();
+                Film film = this.editor.getFilm();
+                Point relative = film == null ? Point.ZERO : film.relativeCoordinates.get();
 
-                setX.accept(pos.getX());
-                setY.accept(pos.getY());
-                setZ.accept(pos.getZ());
+                setX.accept(pos.getX() - (int) Math.round(relative.x));
+                setY.accept(pos.getY() - (int) Math.round(relative.y));
+                setZ.accept(pos.getZ() - (int) Math.round(relative.z));
                 this.editor.fillData();
             }
         });

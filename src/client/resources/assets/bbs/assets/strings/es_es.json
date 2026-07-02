@@ -428,8 +428,6 @@
     "bbs.ui.film.history-title": "Deshacer historial",
     "bbs.ui.film.insert_space-description": "Ingresa la cantidad de ticks de vacío que deseas insertar:",
     "bbs.ui.film.insert_space-title": "Insertar espacio",
-    "bbs.ui.film.move-description": "Introduce coordenadas relativas para mover la escena:",
-    "bbs.ui.film.move-title": "Mover película",
     "bbs.ui.film.no_camera-description": "Parece que no configuraste la cámara. Esta función no funciona sin cámara. ¡Configura al menos un clip de cámara en el editor de cámara!",
     "bbs.ui.film.no_camera-title": "No hay cámara...",
     "bbs.ui.film.open_action_editor": "Abrir editor de acciones",

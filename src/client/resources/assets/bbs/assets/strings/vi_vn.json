@@ -450,8 +450,6 @@
     "bbs.ui.film.history-title": "Lịch sử hoàn tác",
     "bbs.ui.film.insert_space-description": "Nhập số lượng tick trống cần thêm:",
     "bbs.ui.film.insert_space-title": "Thêm khoảng trống",
-    "bbs.ui.film.move-description": "Nhập toạ độ để di chuyển cảnh:",
-    "bbs.ui.film.move-title": "Di chuyển film",
     "bbs.ui.film.no_camera-description": "Có vẻ như bạn chưa cài đặt camera. Tính năng này không hoạt động nếu không có camera. Vui lòng cài đặt ít nhất một clip camera trong trình chỉnh sửa camera!",
     "bbs.ui.film.no_camera-title": "Không có camera...",
     "bbs.ui.film.open_action_editor": "Mở trình chỉnh sửa hành động",

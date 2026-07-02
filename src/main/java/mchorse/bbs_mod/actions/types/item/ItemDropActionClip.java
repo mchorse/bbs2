@@ -1,6 +1,7 @@
 package mchorse.bbs_mod.actions.types.item;
 
 import mchorse.bbs_mod.actions.SuperFakePlayer;
+import mchorse.bbs_mod.camera.data.Point;
 import mchorse.bbs_mod.film.Film;
 import mchorse.bbs_mod.film.replays.Replay;
 import mchorse.bbs_mod.settings.values.numeric.ValueBoolean;
@@ -35,6 +36,12 @@ public class ItemDropActionClip extends ItemActionClip
 
     public void shift(double dx, double dy, double dz)
     {
+        /* Player-relative drops don't store world coordinates, so there is nothing to shift */
+        if (this.relative.get())
+        {
+            return;
+        }
+
         this.posX.set(this.posX.get() + dx);
         this.posY.set(this.posY.get() + dy);
         this.posZ.set(this.posZ.get() + dz);
@@ -43,11 +50,12 @@ public class ItemDropActionClip extends ItemActionClip
     @Override
     public void applyAction(LivingEntity actor, SuperFakePlayer player, Film film, Replay replay, int tick)
     {
-        this.applyPositionRotation(player, replay, tick);
+        this.applyPositionRotation(player, film, replay, tick);
 
-        double x = this.relative.get() ? this.posX.get() + player.getPos().x : this.posX.get();
-        double y = this.relative.get() ? this.posY.get() + player.getPos().y : this.posY.get();
-        double z = this.relative.get() ? this.posZ.get() + player.getPos().z : this.posZ.get();
+        Point offset = film == null ? Point.ZERO : film.relativeCoordinates.get();
+        double x = this.relative.get() ? this.posX.get() + player.getPos().x : this.posX.get() + offset.x;
+        double y = this.relative.get() ? this.posY.get() + player.getPos().y : this.posY.get() + offset.y;
+        double z = this.relative.get() ? this.posZ.get() + player.getPos().z : this.posZ.get() + offset.z;
         ItemEntity entity = new ItemEntity(
             player.getServerWorld(),
             x, y, z, this.itemStack.get().copy(),

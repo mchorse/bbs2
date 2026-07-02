@@ -3,8 +3,10 @@ package mchorse.bbs_mod.camera.clips.misc;
 import mchorse.bbs_mod.camera.clips.CameraClipContext;
 import mchorse.bbs_mod.camera.clips.modifiers.TrackerClip;
 import mchorse.bbs_mod.camera.data.Angle;
+import mchorse.bbs_mod.camera.data.Point;
 import mchorse.bbs_mod.camera.data.Position;
 import mchorse.bbs_mod.film.BaseFilmController;
+import mchorse.bbs_mod.film.Film;
 import mchorse.bbs_mod.forms.FormUtilsClient;
 import mchorse.bbs_mod.forms.entities.IEntity;
 import mchorse.bbs_mod.forms.forms.Form;
@@ -54,8 +56,16 @@ public class TrackerClientClip extends TrackerClip
             return;
         }
 
-        Matrix4f formTransform = BaseFilmController.getMatrixForRenderWithRotation(entity, position.point.x, position.point.y, position.point.z, context.transition);
-        Pair<Matrix4f, Float> totalMatrix = BaseFilmController.getTotalMatrix(((CameraClipContext) context).entities, form.anchor.get(), formTransform, position.point.x, position.point.y, position.point.z, context.transition, 0);
+        /* The pipeline position is in film space while the tracked entity is in world
+         * space, so the reference point gets the film's relative coordinates added —
+         * the resulting form offset (and thus the output) stays in film space. */
+        Point filmRelative = Film.getRelativeCoordinates(context.clips);
+        double refX = position.point.x + filmRelative.x;
+        double refY = position.point.y + filmRelative.y;
+        double refZ = position.point.z + filmRelative.z;
+
+        Matrix4f formTransform = BaseFilmController.getMatrixForRenderWithRotation(entity, refX, refY, refZ, context.transition);
+        Pair<Matrix4f, Float> totalMatrix = BaseFilmController.getTotalMatrix(((CameraClipContext) context).entities, form.anchor.get(), formTransform, refX, refY, refZ, context.transition, 0);
 
         if (totalMatrix.a != null)
         {

@@ -1,6 +1,7 @@
 package mchorse.bbs_mod.actions.types;
 
 import mchorse.bbs_mod.actions.SuperFakePlayer;
+import mchorse.bbs_mod.camera.data.Point;
 import mchorse.bbs_mod.film.Film;
 import mchorse.bbs_mod.film.replays.Replay;
 import mchorse.bbs_mod.film.replays.ReplayKeyframes;
@@ -77,11 +78,12 @@ public abstract class ActionClip extends Clip
     public void applyAction(LivingEntity actor, SuperFakePlayer player, Film film, Replay replay, int tick)
     {}
 
-    protected void applyPositionRotation(SuperFakePlayer player, Replay replay, int tick)
+    protected void applyPositionRotation(SuperFakePlayer player, Film film, Replay replay, int tick)
     {
         ReplayKeyframes keyframes = replay.keyframes;
+        Point relative = film == null ? Point.ZERO : film.relativeCoordinates.get();
 
-        player.setPosition(keyframes.x.interpolate(tick), keyframes.y.interpolate(tick), keyframes.z.interpolate(tick));
+        player.setPosition(keyframes.x.interpolate(tick) + relative.x, keyframes.y.interpolate(tick) + relative.y, keyframes.z.interpolate(tick) + relative.z);
         player.setYaw(keyframes.yaw.interpolate(tick).floatValue());
         player.setHeadYaw(keyframes.headYaw.interpolate(tick).floatValue());
         player.setBodyYaw(keyframes.bodyYaw.interpolate(tick).floatValue());

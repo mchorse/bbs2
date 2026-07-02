@@ -88,6 +88,23 @@ public abstract class BaseFilmController
 
     /* Rendering helpers */
 
+    /**
+     * World-space anchor of a camera-relative replay (its tick 0 position plus the
+     * replay's relative offset). Keyframes are stored relative to the film's
+     * relative coordinates, so those are added back to match entity positions.
+     */
+    private static Vector3d getCameraRelativeAnchor(Replay replay)
+    {
+        Vector3d anchor = new Vector3d(
+            replay.keyframes.x.interpolate(0F) + replay.relativeOffset.get().x,
+            replay.keyframes.y.interpolate(0F) + replay.relativeOffset.get().y,
+            replay.keyframes.z.interpolate(0F) + replay.relativeOffset.get().z
+        );
+        Point filmRelative = Film.getRelativeCoordinates(replay);
+
+        return anchor.add(filmRelative.x, filmRelative.y, filmRelative.z);
+    }
+
     public static void renderEntity(FilmControllerContext context)
     {
         IntObjectMap<IEntity> entities = context.entities;
@@ -117,9 +134,11 @@ public abstract class BaseFilmController
 
         if (relative)
         {
-            cx = context.replay.keyframes.x.interpolate(0F) + context.replay.relativeOffset.get().x;
-            cy = context.replay.keyframes.y.interpolate(0F) + context.replay.relativeOffset.get().y;
-            cz = context.replay.keyframes.z.interpolate(0F) + context.replay.relativeOffset.get().z;
+            Vector3d anchor = getCameraRelativeAnchor(context.replay);
+
+            cx = anchor.x;
+            cy = anchor.y;
+            cz = anchor.z;
         }
 
         Matrix4f target = null;
@@ -591,9 +610,11 @@ public abstract class BaseFilmController
 
         if (relative && replay != null)
         {
-            cx = replay.keyframes.x.interpolate(0F) + replay.relativeOffset.get().x;
-            cy = replay.keyframes.y.interpolate(0F) + replay.relativeOffset.get().y;
-            cz = replay.keyframes.z.interpolate(0F) + replay.relativeOffset.get().z;
+            Vector3d anchor = getCameraRelativeAnchor(replay);
+
+            cx = anchor.x;
+            cy = anchor.y;
+            cz = anchor.z;
         }
 
         Matrix4f defaultMatrix = getMatrixForRenderWithRotation(entity, cx, cy, cz, transition);
@@ -658,9 +679,11 @@ public abstract class BaseFilmController
 
         if (relative && replay != null)
         {
-            cx = replay.keyframes.x.interpolate(0F) + replay.relativeOffset.get().x;
-            cy = replay.keyframes.y.interpolate(0F) + replay.relativeOffset.get().y;
-            cz = replay.keyframes.z.interpolate(0F) + replay.relativeOffset.get().z;
+            Vector3d anchor = getCameraRelativeAnchor(replay);
+
+            cx = anchor.x;
+            cy = anchor.y;
+            cz = anchor.z;
         }
 
         Matrix4f defaultMatrix = getMatrixForRenderWithRotation(entity, cx, cy, cz, transition);
@@ -860,9 +883,10 @@ public abstract class BaseFilmController
 
                         if (anEntity instanceof PlayerEntity player)
                         {
-                            double x = replay.keyframes.x.interpolate(ticks);
-                            double y = replay.keyframes.y.interpolate(ticks);
-                            double z = replay.keyframes.z.interpolate(ticks);
+                            Point relative = this.film.relativeCoordinates.get();
+                            double x = replay.keyframes.x.interpolate(ticks) + relative.x;
+                            double y = replay.keyframes.y.interpolate(ticks) + relative.y;
+                            double z = replay.keyframes.z.interpolate(ticks) + relative.z;
                             boolean sneaking = replay.keyframes.sneaking.interpolate(ticks) > 0;
                             boolean grounded = replay.keyframes.grounded.interpolate(ticks) > 0;
 

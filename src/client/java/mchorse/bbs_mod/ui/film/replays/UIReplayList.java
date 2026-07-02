@@ -6,6 +6,7 @@ import mchorse.bbs_mod.blocks.entities.ModelProperties;
 import mchorse.bbs_mod.camera.Camera;
 import mchorse.bbs_mod.camera.clips.CameraClipContext;
 import mchorse.bbs_mod.camera.clips.modifiers.EntityClip;
+import mchorse.bbs_mod.camera.data.Point;
 import mchorse.bbs_mod.camera.data.Position;
 import mchorse.bbs_mod.client.BBSRendering;
 import mchorse.bbs_mod.data.types.BaseType;
@@ -2026,9 +2027,10 @@ public class UIReplayList extends UIList<ReplayListEntry>
         BlockPos blockPos = modelBlock.getPos();
         ModelProperties properties = modelBlock.getProperties();
         Transform transform = properties.getTransform().copy();
-        double x = blockPos.getX() + transform.translate.x + 0.5D;
-        double y = blockPos.getY() + transform.translate.y;
-        double z = blockPos.getZ() + transform.translate.z + 0.5D;
+        Point relative = film.relativeCoordinates.get();
+        double x = blockPos.getX() + transform.translate.x + 0.5D - relative.x;
+        double y = blockPos.getY() + transform.translate.y - relative.y;
+        double z = blockPos.getZ() + transform.translate.z + 0.5D - relative.z;
 
         transform.translate.set(0, 0, 0);
 
@@ -2080,12 +2082,13 @@ public class UIReplayList extends UIList<ReplayListEntry>
         }
 
         Replay replay = film.replays.addReplay();
+        Point relative = film.relativeCoordinates.get();
 
         replay.category.set("");
 
-        replay.keyframes.x.insert(0, position.x);
-        replay.keyframes.y.insert(0, position.y);
-        replay.keyframes.z.insert(0, position.z);
+        replay.keyframes.x.insert(0, position.x - relative.x);
+        replay.keyframes.y.insert(0, position.y - relative.y);
+        replay.keyframes.z.insert(0, position.z - relative.z);
 
         replay.keyframes.pitch.insert(0, (double) pitch);
         replay.keyframes.yaw.insert(0, (double) yaw);

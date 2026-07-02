@@ -10,6 +10,7 @@ import mchorse.bbs_mod.camera.Camera;
 import mchorse.bbs_mod.camera.clips.overwrite.IdleClip;
 import mchorse.bbs_mod.camera.controller.CameraController;
 import mchorse.bbs_mod.camera.controller.RunnerCameraController;
+import mchorse.bbs_mod.camera.data.Point;
 import mchorse.bbs_mod.camera.data.Position;
 import mchorse.bbs_mod.client.BBSRendering;
 import mchorse.bbs_mod.client.renderer.MorphRenderer;
@@ -2228,7 +2229,12 @@ public class UIFilmPanel extends UIDataDashboardPanel<Film> implements IFlightSu
         IdleClip idle = new IdleClip();
         int tick = this.getCursor();
 
+        /* Keep the source film's relative coordinates so the copied replay
+         * keyframes (stored relative to them) stay at the same world position */
+        data.relativeCoordinates.get().set(source.relativeCoordinates.get());
+
         position.set(this.getCamera());
+        position.point.subtract(data.relativeCoordinates.get());
         idle.duration.set(BBSSettings.getDefaultDuration());
         idle.position.set(position);
         data.camera.addClip(idle);
@@ -2494,11 +2500,26 @@ public class UIFilmPanel extends UIDataDashboardPanel<Film> implements IFlightSu
         Camera camera = new Camera();
         MinecraftClient mc = MinecraftClient.getInstance();
 
+        /* New films get their relative coordinates seeded with the player's rounded
+         * position, so all of the film's data is stored relative to where it was shot */
+        if (mc.player != null)
+        {
+            data.relativeCoordinates.get().set(
+                Math.round(mc.player.getX()),
+                Math.round(mc.player.getY()),
+                Math.round(mc.player.getZ())
+            );
+        }
+
         camera.set(mc.player, MathUtils.toRad(mc.options.getFov().getValue()));
 
         clip.layer.set(8);
         clip.duration.set(BBSSettings.getDefaultDuration());
         clip.fromCamera(camera);
+
+        Point relative = data.relativeCoordinates.get();
+
+        clip.shift(-relative.x, -relative.y, -relative.z);
         data.camera.addClip(clip);
 
         data.stampCreationTimeNow();

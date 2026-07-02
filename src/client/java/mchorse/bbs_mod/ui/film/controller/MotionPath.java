@@ -3,9 +3,11 @@ package mchorse.bbs_mod.ui.film.controller;
 import com.mojang.blaze3d.systems.RenderSystem;
 import io.netty.util.collection.IntObjectMap;
 import mchorse.bbs_mod.BBSSettings;
+import mchorse.bbs_mod.camera.data.Point;
 import mchorse.bbs_mod.cubic.animation.ActionConfig;
 import mchorse.bbs_mod.cubic.animation.ActionsConfig;
 import mchorse.bbs_mod.film.BaseFilmController;
+import mchorse.bbs_mod.film.Film;
 import mchorse.bbs_mod.film.replays.Replay;
 import mchorse.bbs_mod.forms.FormUtils;
 import mchorse.bbs_mod.forms.entities.IEntity;
@@ -338,18 +340,21 @@ public class MotionPath
         collectTicks(ticks, y);
         collectTicks(ticks, z);
 
-        return new RootTrajectory(replay, range[0], range[1], ticks);
+        /* Keyframes are stored relative to the film's relative coordinates; the
+         * trajectory is rebuilt every render, so the point can be resolved once
+         * here instead of on each of the thousands of worldAt() samples */
+        return new RootTrajectory(replay, range[0], range[1], ticks, Film.getRelativeCoordinates(replay));
     }
 
-    private record RootTrajectory(Replay replay, float first, float last, TreeSet<Float> keyframeTicks) implements Trajectory
+    private record RootTrajectory(Replay replay, float first, float last, TreeSet<Float> keyframeTicks, Point relative) implements Trajectory
     {
         @Override
         public void worldAt(float tick, Vector3d out)
         {
             out.set(
-                this.replay.keyframes.x.interpolate(tick),
-                this.replay.keyframes.y.interpolate(tick),
-                this.replay.keyframes.z.interpolate(tick)
+                this.replay.keyframes.x.interpolate(tick) + this.relative.x,
+                this.replay.keyframes.y.interpolate(tick) + this.relative.y,
+                this.replay.keyframes.z.interpolate(tick) + this.relative.z
             );
         }
     }
@@ -633,6 +638,12 @@ public class MotionPath
     private static String signature(Replay replay, String bonePath)
     {
         StringBuilder builder = new StringBuilder(replay.getId()).append('|').append(bonePath);
+
+        /* The cached bone path is in world space, so it must also rebuild when the
+         * film's relative coordinates change */
+        Point relative = Film.getRelativeCoordinates(replay);
+
+        builder.append('|').append(relative.x).append(',').append(relative.y).append(',').append(relative.z);
 
         signature(builder, replay.keyframes.x);
         signature(builder, replay.keyframes.y);

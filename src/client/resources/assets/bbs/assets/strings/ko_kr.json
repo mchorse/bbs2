@@ -406,8 +406,6 @@
     "bbs.ui.film.history-title": "실행 취소 기록",
     "bbs.ui.film.insert_space-title": "공간 삽입",
     "bbs.ui.film.insert_space-description": "삽입할 빈 공간의 틱 수를 입력하세요:",
-    "bbs.ui.film.move-title": "필름 이동",
-    "bbs.ui.film.move-description": "장면을 이동할 상대 좌표를 입력하세요:",
     "bbs.ui.film.no_camera-description": "카메라를 설정하지 않은 것 같습니다. 이 기능은 카메라 없이는 작동하지 않습니다. 카메라 편집기에서 최소한 하나의 카메라 클립을 설정하십시오!",
     "bbs.ui.film.no_camera-title": "카메라 없음...",
     "bbs.ui.film.open_action_editor": "액션 편집기 열기",

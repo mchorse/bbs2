@@ -425,8 +425,6 @@
     "bbs.ui.film.history-title": "Rückgängigmachungs Verlauf",
     "bbs.ui.film.insert_space-description": "Gebe ein wie viele Ticks der Leere eingefügt werden sollen",
     "bbs.ui.film.insert_space-title": "Leere einfügen",
-    "bbs.ui.film.move-description": "Gebe relative Koordinaten ein um die Szene zu bewegen",
-    "bbs.ui.film.move-title": "Film bewegen",
     "bbs.ui.film.no_camera-description": "Es scheint als hättest du die Kamera nicht eingerichtet. Dieses Feature funktioniert nur mit Kamera. Bitte richte mindestens einen Kamera Clip im Kamera-Editor ein.",
     "bbs.ui.film.no_camera-title": "Keine Kamera...",
     "bbs.ui.film.open_action_editor": "Öffne Aktions-Editor",

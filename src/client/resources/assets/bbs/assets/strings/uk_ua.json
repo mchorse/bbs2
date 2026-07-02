@@ -448,8 +448,6 @@
     "bbs.ui.film.history-title": "Історія змін",
     "bbs.ui.film.insert_space-description": "Введіть скільки тіків повинно додати:",
     "bbs.ui.film.insert_space-title": "Додати простір",
-    "bbs.ui.film.move-description": "Введіть відносні координати для переміщення сцени:",
-    "bbs.ui.film.move-title": "Перемістити фільм",
     "bbs.ui.film.no_camera-description": "Схоже, що ви не налаштували камеру. Ця функція не працює без камери. Будь ласка, налаштуйте принаймні один кліп камери в редакторі камери!",
     "bbs.ui.film.no_camera-title": "Нема камери...",
     "bbs.ui.film.open_action_editor": "Відкрити редактор дій",

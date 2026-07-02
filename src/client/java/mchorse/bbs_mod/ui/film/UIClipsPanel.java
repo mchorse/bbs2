@@ -80,6 +80,16 @@ public class UIClipsPanel extends UIElement implements IUIClipsDelegate
 
             newPosition.copy(position);
 
+            /* The incoming position is the world camera; clips (and the pipeline
+             * snapshots below) are in film space, relative to the film's relative
+             * coordinates */
+            Film film = this.getFilm();
+
+            if (film != null)
+            {
+                newPosition.point.subtract(film.relativeCoordinates.get());
+            }
+
             if (snapshot != null)
             {
                 Clip top = this.panel.clip;

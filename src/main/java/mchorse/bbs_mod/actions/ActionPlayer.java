@@ -1,6 +1,7 @@
 package mchorse.bbs_mod.actions;
 
 import mchorse.bbs_mod.BBSMod;
+import mchorse.bbs_mod.camera.data.Point;
 import mchorse.bbs_mod.data.types.BaseType;
 import mchorse.bbs_mod.entity.ActorEntity;
 import mchorse.bbs_mod.film.Film;
@@ -159,9 +160,10 @@ public class ActionPlayer
 
     public void apply(LivingEntity actor, Replay replay, float tick, boolean ticking)
     {
-        double x = replay.keyframes.x.interpolate(tick);
-        double y = replay.keyframes.y.interpolate(tick);
-        double z = replay.keyframes.z.interpolate(tick);
+        Point relative = this.film.relativeCoordinates.get();
+        double x = replay.keyframes.x.interpolate(tick) + relative.x;
+        double y = replay.keyframes.y.interpolate(tick) + relative.y;
+        double z = replay.keyframes.z.interpolate(tick) + relative.z;
         float yawHead = replay.keyframes.headYaw.interpolate(tick).floatValue();
         float yawBody = replay.keyframes.bodyYaw.interpolate(tick).floatValue();
         float pitch = replay.keyframes.pitch.interpolate(tick).floatValue();
@@ -203,9 +205,9 @@ public class ActionPlayer
             actor.equipStack(EquipmentSlot.MAINHAND, replay.keyframes.mainHand.interpolate(tick, ItemStack.EMPTY));
         }
 
-        double vx = x - replay.keyframes.x.interpolate(tick - 1);
-        double vy = y - replay.keyframes.y.interpolate(tick - 1);
-        double vz = z - replay.keyframes.z.interpolate(tick - 1);
+        double vx = x - (replay.keyframes.x.interpolate(tick - 1) + relative.x);
+        double vy = y - (replay.keyframes.y.interpolate(tick - 1) + relative.y);
+        double vz = z - (replay.keyframes.z.interpolate(tick - 1) + relative.z);
 
         if (vy == 0D)
         {

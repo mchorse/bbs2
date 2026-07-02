@@ -464,8 +464,6 @@
     "bbs.ui.film.history-title": "撤回历史",
     "bbs.ui.film.insert_space-description": "输入需要插入多少刻的空白帧：",
     "bbs.ui.film.insert_space-title": "插入空白帧",
-    "bbs.ui.film.move-description": "输入相对坐标以移动场景：",
-    "bbs.ui.film.move-title": "移动影片",
     "bbs.ui.film.no_camera-description": "您似乎没有设置摄像机。若没有摄像机，此功能将不可用。请在摄像机编辑器中设置至少一个摄像机剪辑！",
     "bbs.ui.film.no_camera-title": "无摄像机...",
     "bbs.ui.film.open_action_editor": "打开行为编辑器",

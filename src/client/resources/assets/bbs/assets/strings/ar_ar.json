@@ -409,8 +409,6 @@
     "bbs.ui.film.history-title": "سجل التراجع",
     "bbs.ui.film.insert_space-description": "أدخل عدد النقاط الزمنية للفراغ المطلوب إدخالها:",
     "bbs.ui.film.insert_space-title": "إدخال فراغ",
-    "bbs.ui.film.move-description": "أدخل الإحداثيات النسبية لنقل المشهد:",
-    "bbs.ui.film.move-title": "نقل الفيلم",
     "bbs.ui.film.no_camera-description": "يبدو أنك لم تقم بإعداد الكاميرا. هذه الميزة لا تعمل بدون كاميرا. يرجى إعداد مقطع كاميرا واحد على الأقل في محرر الكاميرا!",
     "bbs.ui.film.no_camera-title": "لا توجد كاميرا...",
     "bbs.ui.film.open_action_editor": "فتح محرر الإجراءات",

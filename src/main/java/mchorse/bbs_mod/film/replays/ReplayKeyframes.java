@@ -1,5 +1,7 @@
 package mchorse.bbs_mod.film.replays;
 
+import mchorse.bbs_mod.camera.data.Point;
+import mchorse.bbs_mod.film.Film;
 import mchorse.bbs_mod.forms.entities.IEntity;
 import mchorse.bbs_mod.settings.values.base.BaseValue;
 import mchorse.bbs_mod.settings.values.core.ValueGroup;
@@ -150,6 +152,19 @@ public class ReplayKeyframes extends ValueGroup
 
     public void record(int tick, IEntity entity, List<String> groups)
     {
+        this.record(tick, entity, groups, Film.getRelativeCoordinates(this));
+    }
+
+    /**
+     * Record a frame of the entity's state at the given tick. World positions are
+     * stored relative to the film's relative coordinates ({@code relative}); pass it
+     * explicitly when these keyframes aren't attached to a film (recorder scratch).
+     */
+    public void record(int tick, IEntity entity, List<String> groups, Point relative)
+    {
+        double ox = relative.x;
+        double oy = relative.y;
+        double oz = relative.z;
         boolean empty = groups == null || groups.isEmpty();
         boolean position = empty || groups.contains(GROUP_POSITION);
         boolean rotation = empty || groups.contains(GROUP_ROTATION);
@@ -162,9 +177,9 @@ public class ReplayKeyframes extends ValueGroup
         /* Position and rotation */
         if (position)
         {
-            this.x.insert(tick, entity.getX());
-            this.y.insert(tick, entity.getY());
-            this.z.insert(tick, entity.getZ());
+            this.x.insert(tick, entity.getX() - ox);
+            this.y.insert(tick, entity.getY() - oy);
+            this.z.insert(tick, entity.getZ() - oz);
 
             this.vX.insert(tick, entity.getVelocity().x);
             this.vY.insert(tick, entity.getVelocity().y);
@@ -235,11 +250,20 @@ public class ReplayKeyframes extends ValueGroup
         this.apply(tick, entity, null);
     }
 
-    /**
-     * Apply a frame at given tick on the given entity.
-     */
     public void apply(int tick, IEntity entity, List<String> groups)
     {
+        this.apply(tick, entity, groups, Film.getRelativeCoordinates(this));
+    }
+
+    /**
+     * Apply a frame at given tick on the given entity. Stored positions are relative
+     * to the film's relative coordinates ({@code relative}), which get added back here.
+     */
+    public void apply(int tick, IEntity entity, List<String> groups, Point relative)
+    {
+        double ox = relative.x;
+        double oy = relative.y;
+        double oz = relative.z;
         boolean empty = groups == null || groups.isEmpty();
         boolean position = empty || !groups.contains(GROUP_POSITION);
         boolean rotation = empty || !groups.contains(GROUP_ROTATION);
@@ -261,10 +285,10 @@ public class ReplayKeyframes extends ValueGroup
             KeyframeSegment<Double> z = this.z.findSegment(tick);
             Vector2d zz = this.getPrev(z, this.z.interpolate(tick - 1), tick);
 
-            entity.setPosition(xx.x, yy.x, zz.x);
-            entity.setPrevX(xx.y);
-            entity.setPrevY(yy.y);
-            entity.setPrevZ(zz.y);
+            entity.setPosition(xx.x + ox, yy.x + oy, zz.x + oz);
+            entity.setPrevX(xx.y + ox);
+            entity.setPrevY(yy.y + oy);
+            entity.setPrevZ(zz.y + oz);
         }
 
         if (rotation)

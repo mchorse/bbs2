@@ -5,6 +5,7 @@ import mchorse.bbs_mod.camera.clips.CameraClip;
 import mchorse.bbs_mod.camera.clips.ClipFactoryData;
 import mchorse.bbs_mod.camera.clips.converters.IClipConverter;
 import mchorse.bbs_mod.camera.clips.overwrite.KeyframeClip;
+import mchorse.bbs_mod.camera.data.Point;
 import mchorse.bbs_mod.camera.utils.TimeUtils;
 import mchorse.bbs_mod.data.types.BaseType;
 import mchorse.bbs_mod.data.types.ListType;
@@ -398,6 +399,17 @@ public class UIClips extends UIElement
         if (clip instanceof CameraClip)
         {
             ((CameraClip) clip).fromCamera(this.delegate.getCamera());
+
+            /* The camera is world space, while camera clips store positions
+             * relative to the film's relative coordinates */
+            Film film = this.delegate.getFilm();
+
+            if (film != null)
+            {
+                Point relative = film.relativeCoordinates.get();
+
+                clip.shift(-relative.x, -relative.y, -relative.z);
+            }
         }
 
         this.addClip(clip, tick, layer, duration);

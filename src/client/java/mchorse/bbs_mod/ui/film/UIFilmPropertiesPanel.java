@@ -1,7 +1,6 @@
 package mchorse.bbs_mod.ui.film;
 
 import mchorse.bbs_mod.BBSSettings;
-import mchorse.bbs_mod.camera.clips.modifiers.TranslateClip;
 import mchorse.bbs_mod.camera.utils.TimeUtils;
 import mchorse.bbs_mod.film.Film;
 import mchorse.bbs_mod.film.replays.Replay;
@@ -22,11 +21,9 @@ import mchorse.bbs_mod.ui.utils.UI;
 import mchorse.bbs_mod.ui.utils.UIConstants;
 import mchorse.bbs_mod.ui.utils.icons.Icons;
 import mchorse.bbs_mod.utils.colors.Colors;
-import mchorse.bbs_mod.utils.keyframes.Keyframe;
 import mchorse.bbs_mod.utils.keyframes.KeyframeChannel;
 import net.minecraft.client.MinecraftClient;
 import net.minecraft.client.network.ClientPlayerEntity;
-import org.joml.Vector3d;
 
 import java.util.function.Consumer;
 
@@ -34,9 +31,10 @@ import java.util.function.Consumer;
  * Film property editor — a docked panel that gathers the film-wide tools that
  * used to live in the film options ({@link UIFilmPanel#openFilmMenu}) context
  * menu, grouped into collapsible sections: configuring the recorded player's
- * stats, inserting empty time into every replay, moving the whole scene, and
- * viewing/editing the film's details. It shares a dock cell with the replay
- * properties panel, so the two sit side by side as tabs.
+ * stats, inserting empty time into every replay, the film's relative
+ * coordinates (its world origin), and viewing/editing the film's details. It
+ * shares a dock cell with the replay properties panel, so the two sit side by
+ * side as tabs.
  */
 public class UIFilmPropertiesPanel extends UIElement
 {
@@ -58,11 +56,10 @@ public class UIFilmPropertiesPanel extends UIElement
     public UITrackpad insertSpace;
     public UIButton insertSpaceButton;
 
-    /* Move film */
-    public UITrackpad moveX;
-    public UITrackpad moveY;
-    public UITrackpad moveZ;
-    public UIButton moveButton;
+    /* Relative coordinates */
+    public UITrackpad relativeX;
+    public UITrackpad relativeY;
+    public UITrackpad relativeZ;
 
     /* Details */
     public UILabel nameLabel;
@@ -81,7 +78,7 @@ public class UIFilmPropertiesPanel extends UIElement
         this.properties = UI.scrollView(UIConstants.MARGIN, UIConstants.SCROLL_PADDING,
             this.createPlayerSection(),
             this.createInsertSpaceSection(),
-            this.createMoveSection(),
+            this.createRelativeSection(),
             this.createDetailsSection()
         );
 
@@ -148,28 +145,27 @@ public class UIFilmPropertiesPanel extends UIElement
         return section;
     }
 
-    private UISection createMoveSection()
+    private UISection createRelativeSection()
     {
-        this.moveX = new UITrackpad();
-        this.moveY = new UITrackpad();
-        this.moveZ = new UITrackpad();
+        this.relativeX = new UITrackpad((v) -> this.edit((f) -> BaseValue.edit(f.relativeCoordinates, (value) -> value.get().x = v)));
+        this.relativeY = new UITrackpad((v) -> this.edit((f) -> BaseValue.edit(f.relativeCoordinates, (value) -> value.get().y = v)));
+        this.relativeZ = new UITrackpad((v) -> this.edit((f) -> BaseValue.edit(f.relativeCoordinates, (value) -> value.get().z = v)));
 
-        UIElement row = UI.row(this.moveX, this.moveY, this.moveZ);
+        this.relativeX.integer().tooltip(UIKeys.FILM_RELATIVE_DESCRIPTION);
+        this.relativeY.integer().tooltip(UIKeys.FILM_RELATIVE_DESCRIPTION);
+        this.relativeZ.integer().tooltip(UIKeys.FILM_RELATIVE_DESCRIPTION);
+
+        UIElement row = UI.row(this.relativeX, this.relativeY, this.relativeZ);
 
         row.context((menu) ->
         {
-            menu.action(Icons.DOWNLOAD, UIKeys.FILM_MOVE_CONTEXT_FILL, () -> this.fillMoveOffset(false));
-            menu.action(Icons.DOWNLOAD, UIKeys.FILM_MOVE_CONTEXT_FILL_ROUNDED, () -> this.fillMoveOffset(true));
+            menu.action(Icons.DOWNLOAD, UIKeys.FILM_RELATIVE_CONTEXT_FILL, this::fillRelativeToPlayer);
         });
 
-        this.moveButton = new UIButton(UIKeys.FILM_MOVE_TITLE, (b) -> this.applyMove());
-        this.moveButton.w(1F);
-        this.moveButton.tooltip(UIKeys.FILM_MOVE_DESCRIPTION);
+        UISection section = new UISection(UIKeys.FILM_RELATIVE_TITLE, false);
 
-        UISection section = new UISection(UIKeys.FILM_MOVE_TITLE, false);
-
-        section.fields.add(row, this.moveButton);
-        section.rememberAs("film_props_move");
+        section.fields.add(row);
+        section.rememberAs("film_props_relative");
 
         return section;
     }
@@ -235,6 +231,9 @@ public class UIFilmPropertiesPanel extends UIElement
             this.xpLevel.setValue(film.xpLevel.get());
             this.xpProgress.setValue(film.xpProgress.get());
             this.mobRecordingRadius.setValue(film.mobRecordingRadius.get());
+            this.relativeX.setValue(film.relativeCoordinates.get().x);
+            this.relativeY.setValue(film.relativeCoordinates.get().y);
+            this.relativeZ.setValue(film.relativeCoordinates.get().z);
             this.description.setText(film.description.get());
 
             this.updateDetails();
@@ -276,99 +275,29 @@ public class UIFilmPropertiesPanel extends UIElement
         }
     }
 
-    private void applyMove()
+    /**
+     * Set the film's relative coordinates to the player's rounded position, which
+     * relocates the whole film (all data is stored relative to these coordinates) —
+     * offered through the coordinates row's context menu.
+     */
+    private void fillRelativeToPlayer()
     {
-        if (this.film == null)
+        ClientPlayerEntity player = MinecraftClient.getInstance().player;
+
+        if (player == null || this.film == null)
         {
             return;
         }
 
-        int topLayer = this.film.camera.getTopLayer() + 1;
-        int duration = this.film.camera.calculateDuration();
-        double dx = this.moveX.getValue();
-        double dy = this.moveY.getValue();
-        double dz = this.moveZ.getValue();
+        long x = Math.round(player.getX());
+        long y = Math.round(player.getY());
+        long z = Math.round(player.getZ());
 
-        BaseValue.edit(this.film, (__) ->
-        {
-            TranslateClip clip = new TranslateClip();
+        this.edit((f) -> BaseValue.edit(f.relativeCoordinates, (value) -> value.get().set(x, y, z)));
 
-            clip.layer.set(topLayer);
-            clip.duration.set(duration);
-            clip.translate.get().set(dx, dy, dz);
-            __.camera.addClip(clip);
-
-            for (Replay replay : __.replays.getList())
-            {
-                for (Keyframe<Double> keyframe : replay.keyframes.x.getKeyframes()) keyframe.setValue(keyframe.getValue() + dx);
-                for (Keyframe<Double> keyframe : replay.keyframes.y.getKeyframes()) keyframe.setValue(keyframe.getValue() + dy);
-                for (Keyframe<Double> keyframe : replay.keyframes.z.getKeyframes()) keyframe.setValue(keyframe.getValue() + dz);
-
-                replay.actions.shift(dx, dy, dz);
-            }
-        });
-    }
-
-    private void fillMoveOffset(boolean round)
-    {
-        Vector3d offset = this.getMoveToPlayerOffset(round);
-
-        this.moveX.setValue(offset.x);
-        this.moveY.setValue(offset.y);
-        this.moveZ.setValue(offset.z);
-    }
-
-    /**
-     * Relative move that snaps the scene's first position keyframe onto the
-     * player's current position ({@code round} optionally snaps the player's
-     * position to whole coordinates) — offered through the move row's menu.
-     */
-    private Vector3d getMoveToPlayerOffset(boolean round)
-    {
-        ClientPlayerEntity player = MinecraftClient.getInstance().player;
-
-        if (player == null)
-        {
-            return new Vector3d();
-        }
-
-        Vector3d first = this.getFirstReplayPosition();
-        double px = round ? Math.round(player.getX()) : player.getX();
-        double py = round ? Math.round(player.getY()) : player.getY();
-        double pz = round ? Math.round(player.getZ()) : player.getZ();
-
-        return new Vector3d(px - first.x, py - first.y, pz - first.z);
-    }
-
-    private Vector3d getFirstReplayPosition()
-    {
-        Replay selected = this.filmPanel.replayEditor.getReplay();
-
-        if (selected != null && (!selected.keyframes.x.isEmpty() || !selected.keyframes.y.isEmpty() || !selected.keyframes.z.isEmpty()))
-        {
-            return new Vector3d(
-                selected.keyframes.x.isEmpty() ? 0 : selected.keyframes.x.get(0).getValue(),
-                selected.keyframes.y.isEmpty() ? 0 : selected.keyframes.y.get(0).getValue(),
-                selected.keyframes.z.isEmpty() ? 0 : selected.keyframes.z.get(0).getValue()
-            );
-        }
-
-        if (this.film != null)
-        {
-            for (Replay replay : this.film.replays.getList())
-            {
-                if (!replay.keyframes.x.isEmpty() || !replay.keyframes.y.isEmpty() || !replay.keyframes.z.isEmpty())
-                {
-                    return new Vector3d(
-                        replay.keyframes.x.isEmpty() ? 0 : replay.keyframes.x.get(0).getValue(),
-                        replay.keyframes.y.isEmpty() ? 0 : replay.keyframes.y.get(0).getValue(),
-                        replay.keyframes.z.isEmpty() ? 0 : replay.keyframes.z.get(0).getValue()
-                    );
-                }
-            }
-        }
-
-        return new Vector3d();
+        this.relativeX.setValue(x);
+        this.relativeY.setValue(y);
+        this.relativeZ.setValue(z);
     }
 
     private void updatePlayerButtons()

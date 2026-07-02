@@ -93,6 +93,7 @@ public class UIFilmUndoHandler extends UIFormUndoHandler
             path.endsWith("/properties") ||
             path.endsWith("/actor") ||
             path.endsWith("/enabled") ||
+            path.endsWith("/relative_coordinates") ||
             path.endsWith("/form")
         ) {
             return true;

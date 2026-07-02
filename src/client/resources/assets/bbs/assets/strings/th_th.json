@@ -452,8 +452,6 @@
     "bbs.ui.film.history-title": "ประวัติการย้อนกลับ",
     "bbs.ui.film.insert_space-description": "ป้อนจำนวนทิกที่ต้องการแทรกเป็นช่องว่าง:",
     "bbs.ui.film.insert_space-title": "แทรกช่องว่าง",
-    "bbs.ui.film.move-description": "กรอกค่าพิกัดสัมพัทธ์ เพื่อเลื่อนตำแหน่งของฉาก:",
-    "bbs.ui.film.move-title": "ย้ายคลิปวิดีโอ",
     "bbs.ui.film.no_camera-description": "ดูเหมือนว่าคุณยังไม่ได้ตั้งค่ากล้อง ฟีเจอร์นี้จะไม่ทำงานหากไม่มีการตั้งค่ากล้อง กรุณาตั้งค่าคลิปกล้องอย่างน้อยหนึ่งคลิปในตัวแก้ไขกล้อง!",
     "bbs.ui.film.no_camera-title": "ไม่มีกล้อง...",
     "bbs.ui.film.open_action_editor": "เปิดตัวแก้ไขการกระทำ",

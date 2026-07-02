@@ -464,8 +464,6 @@
     "bbs.ui.film.history-title": "撤回歷史",
     "bbs.ui.film.insert_space-description": "輸入需要插入多少刻的空白幀：",
     "bbs.ui.film.insert_space-title": "插入空白幀",
-    "bbs.ui.film.move-description": "輸入相對座標以移動場景：",
-    "bbs.ui.film.move-title": "移動影片",
     "bbs.ui.film.no_camera-description": "您似乎沒有設置攝像機。若沒有攝像機，此功能將不可用。請在攝像機編輯器中設置至少一個攝像機剪輯！",
     "bbs.ui.film.no_camera-title": "無攝像機...",
     "bbs.ui.film.open_action_editor": "打開行為編輯器",

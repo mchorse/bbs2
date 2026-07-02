@@ -2,6 +2,8 @@ package mchorse.bbs_mod.ui.film.clips;
 
 import mchorse.bbs_mod.camera.Camera;
 import mchorse.bbs_mod.camera.clips.modifiers.LookClip;
+import mchorse.bbs_mod.camera.data.Point;
+import mchorse.bbs_mod.film.Film;
 import mchorse.bbs_mod.settings.values.base.BaseValue;
 import mchorse.bbs_mod.ui.UIKeys;
 import mchorse.bbs_mod.ui.film.IUIClipsDelegate;
@@ -100,18 +102,23 @@ public class UILookClip extends UIClip<LookClip>
 
         HitResult result = RayTracing.rayTraceEntity(world, camera, 128);
 
+        /* The ray trace hits world coordinates, while the clip's target point is
+         * stored relative to the film's relative coordinates */
+        Film film = this.editor.getFilm();
+        Point relative = film == null ? Point.ZERO : film.relativeCoordinates.get();
+
         if (center && result instanceof BlockHitResult bhr && bhr.getType() != HitResult.Type.MISS)
         {
             BlockPos pos = bhr.getBlockPos();
 
-            BaseValue.edit(this.clip.block, (block) -> block.get().set(pos.getX() + 0.5, pos.getY() + 0.5, pos.getZ() + 0.5));
+            BaseValue.edit(this.clip.block, (block) -> block.get().set(pos.getX() + 0.5 - relative.x, pos.getY() + 0.5 - relative.y, pos.getZ() + 0.5 - relative.z));
             this.fillData();
         }
         else if (!center && result instanceof EntityHitResult ehr && ehr.getType() != HitResult.Type.MISS)
         {
             Vec3d vec = ehr.getPos();
 
-            BaseValue.edit(this.clip.block, (block) -> block.get().set(vec.x, vec.y, vec.z));
+            BaseValue.edit(this.clip.block, (block) -> block.get().set(vec.x - relative.x, vec.y - relative.y, vec.z - relative.z));
             this.fillData();
         }
     }

@@ -3,6 +3,7 @@ package mchorse.bbs_mod.camera.clips.modifiers;
 import mchorse.bbs_mod.camera.data.Angle;
 import mchorse.bbs_mod.camera.data.Point;
 import mchorse.bbs_mod.camera.data.Position;
+import mchorse.bbs_mod.film.Film;
 import mchorse.bbs_mod.forms.entities.IEntity;
 import mchorse.bbs_mod.settings.values.numeric.ValueBoolean;
 import mchorse.bbs_mod.settings.values.numeric.ValueFloat;
@@ -100,6 +101,13 @@ public class OrbitClip extends EntityClip
         double x = Lerps.lerp(entity.getPrevX(), entity.getX(), context.transition) + offset.x;
         double y = Lerps.lerp(entity.getPrevY(), entity.getY(), context.transition) + offset.y;
         double z = Lerps.lerp(entity.getPrevZ(), entity.getZ(), context.transition) + offset.z;
+
+        /* The entity is in world space while the pipeline position is in film space */
+        Point filmRelative = Film.getRelativeCoordinates(context.clips);
+
+        x -= filmRelative.x;
+        y -= filmRelative.y;
+        z -= filmRelative.z;
 
         vector.mul(distance);
 

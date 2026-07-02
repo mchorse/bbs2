@@ -6,6 +6,7 @@ import mchorse.bbs_mod.camera.data.Position;
 import mchorse.bbs_mod.camera.values.ValueAngle;
 import mchorse.bbs_mod.camera.values.ValuePoint;
 import mchorse.bbs_mod.camera.values.ValuePosition;
+import mchorse.bbs_mod.film.Film;
 import mchorse.bbs_mod.graphics.window.Window;
 import mchorse.bbs_mod.l10n.keys.IKey;
 import mchorse.bbs_mod.ui.UIKeys;
@@ -45,13 +46,30 @@ public class UICameraUtils
 
     /* Position UX context menu */
 
+    /**
+     * Camera positions are stored relative to the film's relative coordinates,
+     * while the full-position clipboard carries world coordinates (so pasting the
+     * viewport's "copy position" or copying across films lands at the same world
+     * spot) — convert on copy/paste. Only for whole positions: plain point
+     * copy/paste stays verbatim, since those points are usually relative vectors
+     * (tracker/look/orbit offsets, translate) rather than world positions.
+     */
+    private static Point getRelative(IUIClipsDelegate editor)
+    {
+        Film film = editor.getFilm();
+
+        return film == null ? Point.ZERO : film.relativeCoordinates.get();
+    }
+
     public static void positionContextMenu(ContextMenuManager menu, IUIClipsDelegate editor, ValuePosition value)
     {
         menu.action(Icons.COPY, UIKeys.CAMERA_PANELS_CONTEXT_COPY_POSITION, Colors.NEGATIVE, () ->
         {
             Map<String, Double> map = new LinkedHashMap<>();
+            Point point = value.getPoint().get().copy();
 
-            copyPoint(map, value.getPoint().get());
+            point.add(getRelative(editor));
+            copyPoint(map, point);
             copyAngle(map, value.getAngle().get());
 
             Window.setClipboard(mapToString(map));
@@ -66,6 +84,7 @@ public class UICameraUtils
 
             if (point != null && angle != null)
             {
+                point.subtract(getRelative(editor));
                 position.point.set(point);
                 position.angle.set(angle);
 

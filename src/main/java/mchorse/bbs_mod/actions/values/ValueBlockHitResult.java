@@ -1,5 +1,7 @@
 package mchorse.bbs_mod.actions.values;
 
+import mchorse.bbs_mod.camera.data.Point;
+import mchorse.bbs_mod.film.Film;
 import mchorse.bbs_mod.settings.values.numeric.ValueBoolean;
 import mchorse.bbs_mod.settings.values.numeric.ValueDouble;
 import mchorse.bbs_mod.settings.values.core.ValueGroup;
@@ -62,18 +64,27 @@ public class ValueBlockHitResult extends ValueGroup
 
     public void shift(double x, double y, double z)
     {
-        this.x.set((int) (this.x.get() + x));
-        this.y.set((int) (this.y.get() + y));
-        this.z.set((int) (this.z.get() + z));
+        this.x.set((int) Math.round(this.x.get() + x));
+        this.y.set((int) Math.round(this.y.get() + y));
+        this.z.set((int) Math.round(this.z.get() + z));
         this.hitX.set(this.hitX.get() + x);
         this.hitY.set(this.hitY.get() + y);
         this.hitZ.set(this.hitZ.get() + z);
     }
 
-    public BlockHitResult getHitResult()
+    /**
+     * The stored hit converted to world space by adding the film's relative coordinates.
+     */
+    public BlockHitResult getHitResult(Film film)
     {
-        BlockPos pos = new BlockPos(this.x.get(), this.y.get(), this.z.get());
-        Vec3d vec = new Vec3d(this.hitX.get(), this.hitY.get(), this.hitZ.get());
+        Point relative = film == null ? Point.ZERO : film.relativeCoordinates.get();
+
+        BlockPos pos = new BlockPos(
+            (int) Math.round(this.x.get() + relative.x),
+            (int) Math.round(this.y.get() + relative.y),
+            (int) Math.round(this.z.get() + relative.z)
+        );
+        Vec3d vec = new Vec3d(this.hitX.get() + relative.x, this.hitY.get() + relative.y, this.hitZ.get() + relative.z);
 
         return new BlockHitResult(vec, EnumUtils.getValue(this.direction.get(), Direction.values(), Direction.UP), pos, this.inside.get());
     }
