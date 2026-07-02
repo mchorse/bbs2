@@ -27,7 +27,10 @@ import mchorse.bbs_mod.ui.utils.icons.Icons;
 import mchorse.bbs_mod.utils.Direction;
 import mchorse.bbs_mod.utils.colors.Colors;
 
+import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.HashMap;
+import java.util.List;
 import java.util.Map;
 
 public class UISettingsOverlayPanel extends UIOverlayPanel
@@ -142,7 +145,7 @@ public class UISettingsOverlayPanel extends UIOverlayPanel
         this.sections.removeAll();
         this.category = null;
 
-        for (ValueGroup category : this.settings.categories.values())
+        for (ValueGroup category : this.sortedCategories())
         {
             if (!category.isVisible())
             {
@@ -187,7 +190,7 @@ public class UISettingsOverlayPanel extends UIOverlayPanel
         {
             boolean first = true;
 
-            for (ValueGroup category : this.settings.categories.values())
+            for (ValueGroup category : this.sortedCategories())
             {
                 if (!category.isVisible() || !this.hasMatch(category))
                 {
@@ -231,9 +234,27 @@ public class UISettingsOverlayPanel extends UIOverlayPanel
         this.refresh();
     }
 
+    private List<ValueGroup> sortedCategories()
+    {
+        List<ValueGroup> categories = new ArrayList<>(this.settings.categories.values());
+
+        categories.sort(Comparator.comparing(this::getCategoryLabel, String.CASE_INSENSITIVE_ORDER));
+
+        return categories;
+    }
+
+    private String getCategoryLabel(ValueGroup category)
+    {
+        return L10n.lang(UIValueFactory.getCategoryTitleKey(category)).get();
+    }
+
     private void appendValues(ValueGroup category, boolean filtered)
     {
-        for (BaseValue value : category.getAll())
+        List<BaseValue> values = category.getAll();
+
+        values.sort(Comparator.comparing(this::getValueLabel, String.CASE_INSENSITIVE_ORDER));
+
+        for (BaseValue value : values)
         {
             if (!this.isValueVisible(value) || (filtered && !this.matches(value)))
             {
@@ -262,6 +283,13 @@ public class UISettingsOverlayPanel extends UIOverlayPanel
 
     private boolean matches(BaseValue value)
     {
+        String label = this.getValueLabel(value).toLowerCase();
+
+        return label.contains(this.filter) || value.getId().toLowerCase().contains(this.filter);
+    }
+
+    private String getValueLabel(BaseValue value)
+    {
         IKey key = L10n.lang(UIValueFactory.getValueLabelKey(value));
 
         if (value instanceof ValueKeyCombo combo)
@@ -269,9 +297,7 @@ public class UISettingsOverlayPanel extends UIOverlayPanel
             key = combo.get().label;
         }
 
-        String label = key.get().toLowerCase();
-
-        return label.contains(this.filter) || value.getId().toLowerCase().contains(this.filter);
+        return key.get();
     }
 
     private boolean isValueVisible(BaseValue value)
