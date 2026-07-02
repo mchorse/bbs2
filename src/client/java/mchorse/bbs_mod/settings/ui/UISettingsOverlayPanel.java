@@ -1,6 +1,7 @@
 package mchorse.bbs_mod.settings.ui;
 
 import mchorse.bbs_mod.BBSMod;
+import mchorse.bbs_mod.BBSModClient;
 import mchorse.bbs_mod.BBSSettings;
 import mchorse.bbs_mod.l10n.L10n;
 import mchorse.bbs_mod.l10n.keys.IKey;
@@ -18,6 +19,7 @@ import mchorse.bbs_mod.ui.framework.elements.buttons.UIIcon;
 import mchorse.bbs_mod.ui.framework.elements.input.text.UITextbox;
 import mchorse.bbs_mod.ui.framework.elements.overlay.UIOverlayPanel;
 import mchorse.bbs_mod.ui.framework.elements.utils.FontRenderer;
+import mchorse.bbs_mod.ui.selectors.UISelectorsEditor;
 import mchorse.bbs_mod.ui.utils.ScrollDirection;
 import mchorse.bbs_mod.ui.utils.UI;
 import mchorse.bbs_mod.ui.utils.icons.Icon;
@@ -86,6 +88,10 @@ public class UISettingsOverlayPanel extends UIOverlayPanel
 
         this.selectConfig(defaultMod, defaultButton);
         this.markContainer();
+
+        /* Entity selectors are edited in the "Entity selectors" section, so
+         * they have to be persisted once the settings are closed */
+        this.onClose((e) -> BBSModClient.getSelectors().save());
     }
 
     public boolean isCurrent(ValueGroup category)
@@ -170,6 +176,11 @@ public class UISettingsOverlayPanel extends UIOverlayPanel
             {
                 this.options.add(new UISectionHeader(this, this.category));
                 this.appendValues(this.category, false);
+
+                if (this.category.getId().equals("entity_selectors"))
+                {
+                    this.options.add(new UISelectorsEditor().marginTop(8));
+                }
             }
         }
         else

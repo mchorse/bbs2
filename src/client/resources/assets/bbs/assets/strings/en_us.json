@@ -1153,7 +1153,6 @@
 	"bbs.ui.selectors.entity_id": "Entity ID",
 	"bbs.ui.selectors.name_tag": "Name tag",
 	"bbs.ui.selectors.nbt": "NBT",
-	"bbs.ui.selectors.title": "Entity selectors",
 	"bbs.ui.shape_keys.context.copy": "Copy shape keys",
 	"bbs.ui.shape_keys.context.name": "Name...",
 	"bbs.ui.shape_keys.context.paste": "Paste shape keys",

@@ -874,7 +874,6 @@ public class UIKeys
     public static final IKey SELECTORS_ENTITY_ID = L10n.lang("bbs.ui.selectors.entity_id");
     public static final IKey SELECTORS_NAME_TAG = L10n.lang("bbs.ui.selectors.name_tag");
     public static final IKey SELECTORS_NBT = L10n.lang("bbs.ui.selectors.nbt");
-    public static final IKey SELECTORS_TITLE = L10n.lang("bbs.ui.selectors.title");
     public static final IKey SHAPE_KEYS_CONTEXT_COPY = L10n.lang("bbs.ui.shape_keys.context.copy");
     public static final IKey SHAPE_KEYS_CONTEXT_NAME = L10n.lang("bbs.ui.shape_keys.context.name");
     public static final IKey SHAPE_KEYS_CONTEXT_PASTE = L10n.lang("bbs.ui.shape_keys.context.paste");

@@ -1,50 +1,55 @@
 package mchorse.bbs_mod.ui.selectors;
 
 import com.mojang.brigadier.StringReader;
-import mchorse.bbs_mod.BBSSettings;
 import mchorse.bbs_mod.BBSModClient;
 import mchorse.bbs_mod.forms.FormUtils;
+import mchorse.bbs_mod.l10n.keys.IKey;
 import mchorse.bbs_mod.selectors.EntitySelector;
 import mchorse.bbs_mod.ui.UIKeys;
 import mchorse.bbs_mod.ui.forms.UIFormPalette;
 import mchorse.bbs_mod.ui.forms.UINestedEdit;
-import mchorse.bbs_mod.ui.framework.UIContext;
+import mchorse.bbs_mod.ui.forms.editors.panels.UIMobFormPanel;
 import mchorse.bbs_mod.ui.framework.elements.UIElement;
+import mchorse.bbs_mod.ui.framework.elements.buttons.UIButton;
 import mchorse.bbs_mod.ui.framework.elements.buttons.UIToggle;
 import mchorse.bbs_mod.ui.framework.elements.input.text.UITextarea;
 import mchorse.bbs_mod.ui.framework.elements.input.text.UITextbox;
 import mchorse.bbs_mod.ui.framework.elements.input.text.utils.TextLine;
 import mchorse.bbs_mod.ui.framework.elements.overlay.UIOverlay;
-import mchorse.bbs_mod.ui.framework.elements.overlay.UIOverlayPanel;
+import mchorse.bbs_mod.ui.framework.elements.overlay.UIStringOverlayPanel;
 import mchorse.bbs_mod.ui.utils.UIConstants;
 import mchorse.bbs_mod.ui.utils.UI;
 import mchorse.bbs_mod.ui.utils.icons.Icons;
-import mchorse.bbs_mod.utils.colors.Colors;
 import net.minecraft.nbt.StringNbtReader;
 import net.minecraft.util.Identifier;
 
 import java.util.List;
 
-public class UISelectorsOverlayPanel extends UIOverlayPanel
+/**
+ * Embeddable entity selectors editor. It's a self-sizing column element
+ * (selector list on top, properties of the picked selector below) that is
+ * meant to be placed into a scroll view, like the settings overlay panel's
+ * options column.
+ */
+public class UISelectorsEditor extends UIElement
 {
     public UISelectorList selectors;
 
     public UIElement column;
     public UIToggle enabled;
     public UINestedEdit form;
-    public UITextbox entity;
+    public UIButton entity;
     public UITextbox name;
     public UITextarea<TextLine> nbt;
 
     private EntitySelector current;
 
-    public UISelectorsOverlayPanel()
+    public UISelectorsEditor()
     {
-        super(UIKeys.SELECTORS_TITLE);
-
         this.selectors = new UISelectorList((l) -> this.setSelector(l.get(0), false));
         this.selectors.setList(BBSModClient.getSelectors().selectors);
         this.selectors.update();
+        this.selectors.h(120);
 
         this.enabled = new UIToggle(UIKeys.CAMERA_PANELS_ENABLED, (b) ->
         {
@@ -62,20 +67,18 @@ public class UISelectorsOverlayPanel extends UIOverlayPanel
                 BBSModClient.getSelectors().update();
             });
         });
-        this.entity = new UITextbox(100, (t) ->
+        this.entity = new UIButton(UIKeys.GENERAL_PICK, (b) ->
         {
-            String id = t.trim();
-
-            try
+            UIStringOverlayPanel panel = new UIStringOverlayPanel(UIKeys.SELECTORS_ENTITY_ID, UIMobFormPanel.getMobIDs(), (id) ->
             {
                 this.current.entity = id.isEmpty() ? null : new Identifier(id);
-            }
-            catch (Exception e)
-            {
-                this.current.entity = null;
-            }
+                this.updateEntityLabel();
 
-            BBSModClient.getSelectors().update();
+                BBSModClient.getSelectors().update();
+            });
+
+            panel.set(this.current.entity == null ? "" : this.current.entity.toString());
+            UIOverlay.addOverlay(this.getContext(), panel);
         });
         this.name = new UITextbox(100, (t) ->
         {
@@ -130,7 +133,7 @@ public class UISelectorsOverlayPanel extends UIOverlayPanel
             }
         });
 
-        this.column = UI.column(UIConstants.MARGIN, UIConstants.SCROLL_PADDING,
+        this.column = UI.column(UIConstants.MARGIN, 0,
             this.enabled,
             this.form,
             UI.label(UIKeys.SELECTORS_ENTITY_ID).marginTop(UIConstants.SECTION_GAP),
@@ -141,11 +144,8 @@ public class UISelectorsOverlayPanel extends UIOverlayPanel
             this.nbt
         );
 
-        this.selectors.relative(this.content).w(1F).hTo(this.column.area);
-        this.column.relative(this.content).y(1F).w(1F).anchor(0F, 1F);
-
-        this.add(this.column, this.selectors);
-        this.onClose((e) -> BBSModClient.getSelectors().save());
+        this.column(UIConstants.MARGIN).vertical().stretch();
+        this.add(this.selectors, this.column);
 
         this.setSelector(this.selectors.getList().isEmpty() ? null : this.selectors.getList().get(0), true);
     }
@@ -154,13 +154,22 @@ public class UISelectorsOverlayPanel extends UIOverlayPanel
     {
         this.current = selector;
 
-        this.column.setVisible(selector != null);
-
-        if (selector != null)
+        /* The properties column is detached entirely when there is nothing to
+         * edit, since column layouts still reserve space for invisible children */
+        if (selector == null)
         {
+            this.column.removeFromParent();
+        }
+        else
+        {
+            if (!this.getChildren().contains(this.column))
+            {
+                this.add(this.column);
+            }
+
             this.enabled.setValue(selector.enabled);
             this.form.setForm(selector.form);
-            this.entity.setText(selector.entity == null ? "" : selector.entity.toString());
+            this.updateEntityLabel();
             this.name.setText(selector.name);
             this.nbt.setText(selector.nbt == null ? "" : selector.nbt.toString());
         }
@@ -169,13 +178,19 @@ public class UISelectorsOverlayPanel extends UIOverlayPanel
         {
             this.selectors.setCurrentScroll(selector);
         }
+
+        UIElement parent = this.getParent();
+
+        if (parent != null)
+        {
+            parent.resize();
+        }
     }
 
-    @Override
-    protected void renderBackground(UIContext context)
+    private void updateEntityLabel()
     {
-        super.renderBackground(context);
-
-        this.content.area.render(context.batcher, BBSSettings.baseSurface());
+        this.entity.label = this.current == null || this.current.entity == null
+            ? UIKeys.GENERAL_PICK
+            : IKey.constant(this.current.entity.toString());
     }
 }

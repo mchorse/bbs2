@@ -40,6 +40,11 @@ public class UIMobFormPanel extends UIFormPanel<MobForm>
         mobIDs.sort(Comparator.comparing((a) -> a));
     }
 
+    public static List<String> getMobIDs()
+    {
+        return mobIDs;
+    }
+
     public UIMobFormPanel(UIForm editor)
     {
         super(editor);

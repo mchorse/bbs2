@@ -15,6 +15,8 @@ public class UISelectorList extends UIList<EntitySelector>
     public UISelectorList(Consumer<List<EntitySelector>> callback)
     {
         super(callback);
+
+        this.background();
     }
 
     @Override
