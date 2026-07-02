@@ -10,7 +10,7 @@ import java.util.function.Consumer;
 
 public class FolderManagerRepository <T extends ValueGroup> implements IRepository<T>
 {
-    private FolderManager<T> manager;
+    protected FolderManager<T> manager;
 
     public FolderManagerRepository(FolderManager<T> manager)
     {

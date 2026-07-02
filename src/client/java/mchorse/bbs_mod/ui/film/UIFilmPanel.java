@@ -82,7 +82,6 @@ import org.lwjgl.glfw.GLFW;
 import org.slf4j.Logger;
 
 import java.util.ArrayList;
-import java.util.Collection;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.LinkedHashMap;
@@ -104,7 +103,7 @@ public class UIFilmPanel extends UIDataDashboardPanel<Film> implements IFlightSu
     private final Position position = new Position(0, 0, 0, 0, 0);
     private final Position lastPosition = new Position(0, 0, 0, 0, 0);
 
-    public UIFilmSelectionPanel selectionPanel;
+    public UIFilmSplashPanel splash;
 
     public UIElement main;
     public UIElement editArea;
@@ -495,7 +494,7 @@ public class UIFilmPanel extends UIDataDashboardPanel<Film> implements IFlightSu
             }
         }).active(active).category(editor);
 
-        this.selectionPanel = new UIFilmSelectionPanel(this);
+        this.splash = new UIFilmSplashPanel(this);
 
         this.fill(null);
 
@@ -546,8 +545,8 @@ public class UIFilmPanel extends UIDataDashboardPanel<Film> implements IFlightSu
         BBSSettings.editorPreviewCustomHeight.postCallback(refreshPreviewOnVideoResolution);
         BBSSettings.editorPreviewResolutionScale.postCallback(refreshPreviewOnVideoResolution);
 
-        this.selectionPanel.relative(this).y(UIDataTabs.TABS_HEIGHT_PX).wTo(this.iconBar.area).h(1F, -UIDataTabs.TABS_HEIGHT_PX);
-        this.add(this.selectionPanel);
+        this.splash.relative(this).y(UIDataTabs.TABS_HEIGHT_PX).wTo(this.iconBar.area).h(1F, -UIDataTabs.TABS_HEIGHT_PX);
+        this.add(this.splash);
     }
 
     private boolean isCursorOverTimeline(UIContext context)
@@ -726,7 +725,7 @@ public class UIFilmPanel extends UIDataDashboardPanel<Film> implements IFlightSu
             tabs.setVisible(hasFilm);
         }
 
-        this.selectionPanel.setVisible(!hasFilm);
+        this.splash.setVisible(!hasFilm);
     }
 
     private boolean hasFilmInCurrentTab()
@@ -1819,7 +1818,7 @@ public class UIFilmPanel extends UIDataDashboardPanel<Film> implements IFlightSu
         });
     }
 
-    private void openFilmListOverlay()
+    public void openFilmListOverlay()
     {
         UIOverlay.addOverlay(this.getContext(), this.overlay, 200, 0.9F);
     }
@@ -2222,51 +2221,6 @@ public class UIFilmPanel extends UIDataDashboardPanel<Film> implements IFlightSu
         }
     }
 
-    public void dupeCurrentFilmTo(String name)
-    {
-        this.dupeData(name);
-    }
-
-    public void dupeFilmTo(String sourceId, String name)
-    {
-        if (name == null || name.trim().isEmpty())
-        {
-            return;
-        }
-
-        Film current = this.getData();
-
-        if (current != null && (sourceId == null || sourceId.equals(current.getId())))
-        {
-            this.dupeData(name);
-
-            return;
-        }
-
-        if (sourceId == null || sourceId.trim().isEmpty() || this.overlay.namesList.hasInHierarchy(name))
-        {
-            return;
-        }
-
-        this.save();
-
-        this.getType().getRepository().load(sourceId, (loaded) ->
-        {
-            Film source = (Film) loaded;
-
-            if (source == null)
-            {
-                return;
-            }
-
-            Film duplicated = this.createDuplicateFilm(name, source);
-
-            this.fill(duplicated);
-            this.save();
-            this.requestNames();
-        });
-    }
-
     private Film createDuplicateFilm(String name, Film source)
     {
         Film data = new Film();
@@ -2618,17 +2572,6 @@ public class UIFilmPanel extends UIDataDashboardPanel<Film> implements IFlightSu
         }
 
         this.updateTabVisibility();
-    }
-
-    @Override
-    public void fillNames(Collection<String> names)
-    {
-        super.fillNames(names);
-
-        if (this.selectionPanel != null)
-        {
-            this.selectionPanel.fillNames(names);
-        }
     }
 
     public void undo()

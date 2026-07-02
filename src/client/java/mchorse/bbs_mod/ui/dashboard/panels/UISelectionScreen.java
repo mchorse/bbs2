@@ -1,12 +1,9 @@
 package mchorse.bbs_mod.ui.dashboard.panels;
 
-import mchorse.bbs_mod.BBSModClient;
 import mchorse.bbs_mod.BBSSettings;
 import mchorse.bbs_mod.data.types.MapType;
-import mchorse.bbs_mod.graphics.texture.Texture;
 import mchorse.bbs_mod.graphics.window.Window;
 import mchorse.bbs_mod.l10n.keys.IKey;
-import mchorse.bbs_mod.resources.Link;
 import mchorse.bbs_mod.settings.values.core.ValueGroup;
 import mchorse.bbs_mod.ui.Keys;
 import mchorse.bbs_mod.ui.UIKeys;
@@ -27,7 +24,6 @@ import mchorse.bbs_mod.ui.utils.icons.Icon;
 import mchorse.bbs_mod.ui.utils.icons.Icons;
 import mchorse.bbs_mod.ui.utils.keys.KeyCombo;
 import mchorse.bbs_mod.utils.DataPath;
-import mchorse.bbs_mod.utils.colors.Colors;
 import org.lwjgl.glfw.GLFW;
 
 import java.io.File;
@@ -37,7 +33,7 @@ import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
 
-public class UISelectionScreen<T extends ValueGroup> extends UIElement
+public class UISelectionScreen<T extends ValueGroup> extends UICardScreen
 {
     private static final int CARD_W = 420;
     private static final int CARD_H = 420;
@@ -49,8 +45,6 @@ public class UISelectionScreen<T extends ValueGroup> extends UIElement
     private static final int ICON_SIZE = 20;
 
     protected final UIDataDashboardPanel<T> panel;
-    protected final UIElement card;
-    protected final UIElement banner;
     protected final UIElement header;
     protected final UIElement listWrap;
     protected final UILabel title;
@@ -63,13 +57,9 @@ public class UISelectionScreen<T extends ValueGroup> extends UIElement
 
     public UISelectionScreen(UIDataDashboardPanel<T> panel)
     {
+        super(CARD_W, CARD_H, BANNER_H);
+
         this.panel = panel;
-
-        this.card = new UIElement();
-        this.card.relative(this).xy(0.5F, 0.5F).wh(CARD_W, CARD_H).anchor(0.5F);
-
-        this.banner = new UIElement();
-        this.banner.relative(this.card).xy(0, 0).w(1F).h(BANNER_H);
 
         this.title = UI.label(this.getHeaderTitle());
         this.title.labelAnchor(0, 0.5F);
@@ -149,9 +139,7 @@ public class UISelectionScreen<T extends ValueGroup> extends UIElement
         this.header.add(this.title, iconRow);
         this.listWrap.add(new UIRenderable((ctx) -> this.renderListBackground(ctx, this.listWrap.area)), this.names);
 
-        this.banner.add(new UIRenderable((ctx) -> this.renderBanner(ctx, this.banner.area)));
-        this.card.add(new UIRenderable((ctx) -> this.renderCard(ctx, this.card.area)), this.banner, this.header, this.listWrap);
-        this.add(new UIRenderable(this::renderBackdrop), this.card);
+        this.card.add(this.header, this.listWrap);
     }
 
     @Override
@@ -209,11 +197,6 @@ public class UISelectionScreen<T extends ValueGroup> extends UIElement
 
     protected void updateCustomActionButtons(List<DataPath> selected)
     {}
-
-    protected Link getBannerTexture()
-    {
-        return null;
-    }
 
     protected void onDuplicateData(T data)
     {}
@@ -694,35 +677,12 @@ public class UISelectionScreen<T extends ValueGroup> extends UIElement
         this.panel.requestNames();
     }
 
-    private void renderBackdrop(UIContext context)
+    @Override
+    protected void renderBackdrop(UIContext context)
     {
         this.updateActionButtons();
 
-        int base = BBSSettings.baseSurface();
-        int deep = BBSSettings.deepSurface();
-
-        context.batcher.box(this.area.x, this.area.y, this.area.ex(), this.area.ey(), base);
-        context.batcher.gradientVBox(this.area.x, this.area.ey() - this.area.h / 2, this.area.ex(), this.area.ey(), Colors.setA(deep, 0F), deep);
-    }
-
-    private void renderCard(UIContext context, Area area)
-    {
-        int bg = BBSSettings.raisedSurface();
-        int border = BBSSettings.color(BBSSettings.dividerColor(), Colors.A12);
-        int accent = BBSSettings.primaryColor.get();
-
-        context.batcher.dropShadow(area.x, area.y, area.ex(), area.ey(), 14, Colors.A50, 0);
-        context.batcher.box(area.x, area.y, area.ex(), area.ey(), bg);
-        context.batcher.outline(area.x, area.y, area.ex(), area.ey(), border);
-
-        int sepY = area.y + BANNER_H;
-        int mid = area.mx();
-
-        /* Bold accent seam — brightest at the center, fading toward the card edges */
-        context.batcher.gradientHBox(area.x, sepY, mid, sepY + 2, Colors.setA(accent, 0F), Colors.A100 | accent);
-        context.batcher.gradientHBox(mid, sepY, area.ex(), sepY + 2, Colors.A100 | accent, Colors.setA(accent, 0F));
-        context.batcher.gradientVBox(area.x, sepY + 2, area.ex(), sepY + 48, Colors.A25 | accent, 0);
-        context.batcher.gradientVBox(area.x, sepY + 2, area.ex(), sepY + 18, Colors.A50 | accent, 0);
+        super.renderBackdrop(context);
     }
 
     private void renderListBackground(UIContext context, Area area)
@@ -730,52 +690,5 @@ public class UISelectionScreen<T extends ValueGroup> extends UIElement
         int bg = BBSSettings.baseSurface();
 
         context.batcher.box(area.x, area.y, area.ex(), area.ey(), bg);
-    }
-
-    private void renderBanner(UIContext context, Area area)
-    {
-        Link bannerLink = this.getBannerTexture();
-
-        if (bannerLink != null)
-        {
-            Texture texture = BBSModClient.getTextures().getTexture(bannerLink);
-
-            if (texture != null)
-            {
-                float texW = texture.width;
-                float texH = texture.height;
-                float areaW = area.w;
-                float areaH = area.h;
-
-                float texAspect = texW / texH;
-                float areaAspect = areaW / areaH;
-
-                float u1;
-                float u2;
-                float v1;
-                float v2;
-
-                if (areaAspect > texAspect)
-                {
-                    float cropH = texW / areaAspect;
-
-                    u1 = 0;
-                    u2 = texW;
-                    v1 = (texH - cropH) * 0.5F;
-                    v2 = v1 + cropH;
-                }
-                else
-                {
-                    float cropW = texH * areaAspect;
-
-                    u1 = (texW - cropW) * 0.5F;
-                    u2 = u1 + cropW;
-                    v1 = 0;
-                    v2 = texH;
-                }
-
-                context.batcher.texturedBox(texture, Colors.WHITE, area.x, area.y, area.w, area.h, u1, v1, u2, v2, texture.width, texture.height);
-            }
-        }
     }
 }

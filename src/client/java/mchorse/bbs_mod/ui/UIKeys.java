@@ -369,6 +369,14 @@ public class UIKeys
     public static final IKey FILM_SCREENSHOT = L10n.lang("bbs.ui.film.screenshot");
     public static final IKey FILM_SCREENSHOT_DESCRIPTION = L10n.lang("bbs.ui.film.screenshot-description");
     public static final IKey FILM_SCREENSHOT_TITLE = L10n.lang("bbs.ui.film.screenshot-title");
+    public static final IKey FILM_SPLASH_LINKS = L10n.lang("bbs.ui.film.splash.links");
+    public static final IKey FILM_SPLASH_NO_RECENT = L10n.lang("bbs.ui.film.splash.no_recent");
+    public static final IKey FILM_SPLASH_OPEN_FILMS = L10n.lang("bbs.ui.film.splash.open_films");
+    public static final IKey FILM_SPLASH_PATREON = L10n.lang("bbs.ui.film.splash.patreon");
+    public static final IKey FILM_SPLASH_RECENT = L10n.lang("bbs.ui.film.splash.recent");
+    public static final IKey FILM_SPLASH_TUTORIAL = L10n.lang("bbs.ui.film.splash.tutorial");
+    public static final IKey FILM_SPLASH_WIKI = L10n.lang("bbs.ui.film.splash.wiki");
+    public static final IKey FILM_SPLASH_YOUTUBE = L10n.lang("bbs.ui.film.splash.youtube");
     public static final IKey FILM_TELEPORT_CONTEXT_PLAYER = L10n.lang("bbs.ui.film.teleport.context.player");
     public static final IKey FILM_TELEPORT_DESCRIPTION = L10n.lang("bbs.ui.film.teleport-description");
     public static final IKey FILM_TELEPORT_TITLE = L10n.lang("bbs.ui.film.teleport-title");

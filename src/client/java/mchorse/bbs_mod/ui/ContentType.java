@@ -4,6 +4,7 @@ import mchorse.bbs_mod.BBSMod;
 import mchorse.bbs_mod.BBSModClient;
 import mchorse.bbs_mod.film.Film;
 import mchorse.bbs_mod.film.FilmManager;
+import mchorse.bbs_mod.film.RecentFilms;
 import mchorse.bbs_mod.network.ClientNetwork;
 import mchorse.bbs_mod.particles.ParticleScheme;
 import mchorse.bbs_mod.settings.values.core.ValueGroup;
@@ -11,20 +12,23 @@ import mchorse.bbs_mod.ui.dashboard.UIDashboard;
 import mchorse.bbs_mod.ui.dashboard.panels.UIDataDashboardPanel;
 import mchorse.bbs_mod.ui.film.UIFilmPanel;
 import mchorse.bbs_mod.ui.particles.UIParticleSchemePanel;
+import mchorse.bbs_mod.utils.repos.FilmFolderRepository;
 import mchorse.bbs_mod.utils.repos.FilmRepository;
 import mchorse.bbs_mod.utils.repos.FolderManagerRepository;
 import mchorse.bbs_mod.utils.repos.IRepository;
 import net.minecraft.client.MinecraftClient;
 
 import java.io.File;
+import java.util.List;
 import java.util.function.Function;
 import java.util.function.Supplier;
 
 public class ContentType
 {
     private static final IRepository<ParticleScheme> PARTICLE_REPOSITORY = new FolderManagerRepository<>(BBSModClient.getParticles());
-    private static final IRepository<Film> FILMS_REPOSITORY = new FolderManagerRepository<>(BBSMod.getFilms());
-    private static final IRepository<Film> FILMS_LOCAL_REPOSITORY = new FolderManagerRepository<>(new FilmManager(() -> new File(BBSMod.getAssetsFolder().getParentFile(), "data/films")));
+    private static final RecentFilms LOCAL_RECENT_FILMS = new RecentFilms(() -> new File(BBSMod.getAssetsFolder().getParentFile(), "data/recent_films.json"));
+    private static final IRepository<Film> FILMS_REPOSITORY = new FilmFolderRepository(BBSMod.getFilms(), BBSMod.getRecentFilms());
+    private static final IRepository<Film> FILMS_LOCAL_REPOSITORY = new FilmFolderRepository(new FilmManager(() -> new File(BBSMod.getAssetsFolder().getParentFile(), "data/films")), LOCAL_RECENT_FILMS);
     private static final IRepository<Film> FILMS_REMOTE_REPOSITORY = new FilmRepository();
 
     public static final ContentType PARTICLES = new ContentType("particles", () -> PARTICLE_REPOSITORY, (dashboard) -> dashboard.getPanel(UIParticleSchemePanel.class));
@@ -38,6 +42,21 @@ public class ContentType
         }
 
         return ClientNetwork.isIsBBSModOnServer() ? FILMS_REMOTE_REPOSITORY : FILMS_LOCAL_REPOSITORY;
+    }
+
+    /**
+     * Recently opened films, resolved the same way as {@link #getFilmsRepository()}:
+     * in singleplayer the world's list is read in-process, on a BBS server it's
+     * the server synced list, and in serverless mode it's a client-local list.
+     */
+    public static List<String> getRecentFilms()
+    {
+        if (MinecraftClient.getInstance().isIntegratedServerRunning())
+        {
+            return BBSMod.getRecentFilms().getRecent();
+        }
+
+        return ClientNetwork.isIsBBSModOnServer() ? ClientNetwork.getRecentFilms() : LOCAL_RECENT_FILMS.getRecent();
     }
 
     private final String id;

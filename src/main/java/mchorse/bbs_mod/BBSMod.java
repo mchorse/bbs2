@@ -49,6 +49,7 @@ import mchorse.bbs_mod.events.EventBus;
 import mchorse.bbs_mod.events.register.RegisterSettingsEvent;
 import mchorse.bbs_mod.events.register.RegisterSourcePacksEvent;
 import mchorse.bbs_mod.film.FilmManager;
+import mchorse.bbs_mod.film.RecentFilms;
 import mchorse.bbs_mod.forms.FormArchitect;
 import mchorse.bbs_mod.forms.forms.AnchorForm;
 import mchorse.bbs_mod.forms.forms.BillboardForm;
@@ -94,6 +95,7 @@ import net.fabricmc.fabric.api.object.builder.v1.block.entity.FabricBlockEntityT
 import net.fabricmc.fabric.api.object.builder.v1.entity.FabricDefaultAttributeRegistry;
 import net.fabricmc.fabric.api.object.builder.v1.entity.FabricEntityTypeBuilder;
 import net.fabricmc.loader.api.FabricLoader;
+import net.fabricmc.loader.api.metadata.CustomValue;
 import net.minecraft.block.Block;
 import net.minecraft.block.entity.BlockEntityType;
 import net.minecraft.entity.EntityDimensions;
@@ -143,6 +145,7 @@ public class BBSMod implements ModInitializer
 
     /* Data */
     private static FilmManager films;
+    private static RecentFilms recentFilms;
 
     private static List<Runnable> runnables = new ArrayList<>();
 
@@ -359,6 +362,28 @@ public class BBSMod implements ModInitializer
         return films;
     }
 
+    public static RecentFilms getRecentFilms()
+    {
+        return recentFilms;
+    }
+
+    /* Mod version (from fabric.mod.json metadata) */
+
+    public static String getVersion()
+    {
+        return FabricLoader.getInstance().getModContainer(MOD_ID)
+            .map((container) -> container.getMetadata().getVersion().getFriendlyString())
+            .orElse("unknown");
+    }
+
+    public static String getGitCommit()
+    {
+        return FabricLoader.getInstance().getModContainer(MOD_ID)
+            .map((container) -> container.getMetadata().getCustomValue("bbs:git_commit"))
+            .map(CustomValue::getAsString)
+            .orElse("unknown");
+    }
+
     public static MapFactory<Clip, ClipFactoryData> getFactoryCameraClips()
     {
         return factoryCameraClips;
@@ -413,6 +438,7 @@ public class BBSMod implements ModInitializer
             .register(Link.bbs("framebuffer"), FramebufferForm.class, null);
 
         films = new FilmManager(() -> new File(worldFolder, "bbs/films"));
+        recentFilms = new RecentFilms(() -> new File(worldFolder, "bbs/recent_films.json"));
 
         /* Register camera clips */
         factoryCameraClips = new MapFactory<Clip, ClipFactoryData>()
@@ -511,7 +537,11 @@ public class BBSMod implements ModInitializer
         });
 
         ServerLifecycleEvents.SERVER_STARTED.register((event) -> worldFolder = event.getSavePath(WorldSavePath.ROOT).toFile());
-        ServerPlayConnectionEvents.JOIN.register((a, b, c) -> ServerNetwork.sendHandshake(c, b));
+        ServerPlayConnectionEvents.JOIN.register((handler, sender, server) ->
+        {
+            ServerNetwork.sendHandshake(server, sender);
+            ServerNetwork.sendRecentFilms(server, handler.player);
+        });
 
         ActionHandler.registerHandlers(actions);
 

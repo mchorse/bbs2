@@ -6,6 +6,25 @@ plugins {
 version = project.mod_version + "-" + minecraft_version
 group = project.maven_group
 
+/* Current git commit (short hash), embedded into fabric.mod.json for display in the UI */
+def getGitCommit() {
+	try {
+		def process = 'git rev-parse --short HEAD'.execute(null, rootDir)
+
+		process.waitFor()
+
+		if (process.exitValue() != 0) {
+			return 'unknown'
+		}
+
+		return process.text.trim()
+	} catch (Exception e) {
+		return 'unknown'
+	}
+}
+
+def gitCommit = getGitCommit()
+
 base {
 	archivesName = project.archives_base_name
 }
@@ -70,9 +89,10 @@ dependencies {
 
 processResources {
 	inputs.property "version", project.version
+	inputs.property "git_commit", gitCommit
 
 	filesMatching("fabric.mod.json") {
-		expand "version": project.version
+		expand "version": project.version, "git_commit": gitCommit
 	}
 }
 

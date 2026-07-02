@@ -72,6 +72,7 @@ public class ServerNetwork
     public static final Identifier CLIENT_ANIMATION_STATE_MODEL_BLOCK_TRIGGER = new Identifier(BBSMod.MOD_ID, "c16");
     public static final Identifier CLIENT_REFRESH_MODEL_BLOCKS = new Identifier(BBSMod.MOD_ID, "c17");
     public static final Identifier CLIENT_REQUEST_FILM_RESYNC = new Identifier(BBSMod.MOD_ID, "c18");
+    public static final Identifier CLIENT_RECENT_FILMS = new Identifier(BBSMod.MOD_ID, "c19");
 
     public static final Identifier SERVER_MODEL_BLOCK_FORM_PACKET = new Identifier(BBSMod.MOD_ID, "s1");
     public static final Identifier SERVER_MODEL_BLOCK_TRANSFORMS_PACKET = new Identifier(BBSMod.MOD_ID, "s2");
@@ -225,19 +226,45 @@ public class ServerNetwork
                 String id = data.getString("id");
                 Film film = films.load(id);
 
-                sendManagerData(player, callbackId, op, film.toData());
+                if (film != null)
+                {
+                    if (BBSMod.getRecentFilms().addRecent(id))
+                    {
+                        sendRecentFilmsToAll(server);
+                    }
+
+                    sendManagerData(player, callbackId, op, film.toData());
+                }
             }
             else if (op == RepositoryOperation.SAVE)
             {
-                films.save(data.getString("id"), data.getMap("data"));
+                String id = data.getString("id");
+
+                films.save(id, data.getMap("data"));
+
+                if (BBSMod.getRecentFilms().addRecent(id))
+                {
+                    sendRecentFilmsToAll(server);
+                }
             }
             else if (op == RepositoryOperation.RENAME)
             {
-                films.rename(data.getString("from"), data.getString("to"));
+                String from = data.getString("from");
+                String to = data.getString("to");
+
+                if (films.rename(from, to) && BBSMod.getRecentFilms().onRenamed(from, to))
+                {
+                    sendRecentFilmsToAll(server);
+                }
             }
             else if (op == RepositoryOperation.DELETE)
             {
-                films.delete(data.getString("id"));
+                String id = data.getString("id");
+
+                if (films.delete(id) && BBSMod.getRecentFilms().onDeleted(id))
+                {
+                    sendRecentFilmsToAll(server);
+                }
             }
             else if (op == RepositoryOperation.KEYS)
             {
@@ -251,7 +278,16 @@ public class ServerNetwork
             }
             else if (op == RepositoryOperation.RENAME_FOLDER)
             {
-                sendManagerData(player, callbackId, op, new ByteType(films.renameFolder(data.getString("from"), data.getString("to"))));
+                String from = data.getString("from");
+                String to = data.getString("to");
+                boolean renamed = films.renameFolder(from, to);
+
+                if (renamed && BBSMod.getRecentFilms().onFolderRenamed(from, to))
+                {
+                    sendRecentFilmsToAll(server);
+                }
+
+                sendManagerData(player, callbackId, op, new ByteType(renamed));
             }
             else if (op == RepositoryOperation.DELETE_FOLDER)
             {
@@ -712,6 +748,43 @@ public class ServerNetwork
         buf.writeString(id);
 
         return buf;
+    }
+
+    /**
+     * Send the list of recently opened films to given player (if they're
+     * allowed to use the editor panels).
+     */
+    public static void sendRecentFilms(MinecraftServer server, ServerPlayerEntity player)
+    {
+        if (!PermissionUtils.arePanelsAllowed(server, player))
+        {
+            return;
+        }
+
+        List<String> list = BBSMod.getRecentFilms().getRecent();
+        PacketByteBuf buf = PacketByteBufs.create();
+
+        buf.writeInt(list.size());
+
+        for (String id : list)
+        {
+            buf.writeString(id);
+        }
+
+        ServerPlayNetworking.send(player, CLIENT_RECENT_FILMS, buf);
+    }
+
+    public static void sendRecentFilmsToAll(MinecraftServer server)
+    {
+        /* Data packets are handled on the network thread, while the player
+         * list must be iterated on the server thread */
+        server.execute(() ->
+        {
+            for (ServerPlayerEntity player : PlayerLookup.all(server))
+            {
+                sendRecentFilms(server, player);
+            }
+        });
     }
 
     public static void sendCheatsPermission(ServerPlayerEntity player, boolean cheats)

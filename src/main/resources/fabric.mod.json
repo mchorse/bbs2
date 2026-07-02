@@ -33,6 +33,9 @@
     },
     "license": "MIT",
     "icon": "assets/bbs/icon.png",
+    "custom": {
+        "bbs:git_commit": "${git_commit}"
+    },
     "environment": "*",
     "entrypoints": {
         "main": [
