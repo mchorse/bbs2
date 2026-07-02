@@ -76,7 +76,11 @@ public class ModelFormSection extends SubFormSection
         File file = path.toFile();
         Link link = BBSMod.getProvider().getLink(file);
 
-        if (file.isDirectory())
+        /* only a freshly created folder needs a full rescan (e.g. a whole model folder moved
+         * in from elsewhere, which fires no events for its individual pre-existing children);
+         * a directory MODIFIED event fires on every change to any file inside it, and would
+         * otherwise re-trigger this rescan once per file during a bulk copy */
+        if (event == WatchDogEvent.CREATED && file.isDirectory())
         {
             this.initiate();
             this.parent.markDirty();

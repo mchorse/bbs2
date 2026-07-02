@@ -540,13 +540,16 @@ public class BBSModClient implements ClientModInitializer
             {
                 films.updateEndWorld();
             }
-
-            BBSResources.tick();
         });
 
         ClientTickEvents.END_CLIENT_TICK.register((client) ->
         {
             MinecraftClient mc = MinecraftClient.getInstance();
+
+            /* runs regardless of world/pause state, since the watch dog itself runs for the
+             * whole game session (not just while a world is loaded), and its event queue
+             * needs to keep draining even while a dashboard panel has the game paused */
+            BBSResources.tick();
 
             if (mc.currentScreen instanceof UIScreen screen)
             {
