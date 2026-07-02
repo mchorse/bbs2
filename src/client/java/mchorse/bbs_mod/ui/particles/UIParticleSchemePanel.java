@@ -180,13 +180,21 @@ public class UIParticleSchemePanel extends UIDataDashboardPanel<ParticleScheme>
         }).category(UIKeys.SNOWSTORM_TITLE);
 
         /* General tab */
+        UIParticleSchemeCurvesSection curvesSection = new UIParticleSchemeCurvesSection(this);
+
+        curvesSection.setExpanded(false);
+
         this.addSection(this.generalView, new UIParticleSchemeGeneralSection(this));
-        this.addSection(this.generalView, new UIParticleSchemeCurvesSection(this));
         this.addSection(this.generalView, new UIParticleSchemeSpaceSection(this));
         this.addSection(this.generalView, new UIParticleSchemeInitializationSection(this));
+        this.addSection(this.generalView, curvesSection);
         /* Emitter tab */
+        UIParticleSchemeLifetimeSection lifetimeSection = new UIParticleSchemeLifetimeSection(this);
+
+        lifetimeSection.setExpanded(false);
+
         this.addSection(this.emitterView, new UIParticleSchemeRateSection(this));
-        this.addSection(this.emitterView, new UIParticleSchemeLifetimeSection(this));
+        this.addSection(this.emitterView, lifetimeSection);
         this.addSection(this.emitterView, new UIParticleSchemeShapeSection(this));
         /* Particle tab */
         UIParticleSchemeMotionSection motionSection = new UIParticleSchemeMotionSection(this);
@@ -199,9 +207,13 @@ public class UIParticleSchemePanel extends UIDataDashboardPanel<ParticleScheme>
         this.addSection(this.particleView, rotationSection);
         this.addSection(this.particleView, new UIParticleSchemeExpirationSection(this));
         /* Appearance tab */
+        UIParticleSchemeCollisionSection collisionSection = new UIParticleSchemeCollisionSection(this);
+
+        collisionSection.setExpanded(false);
+
         this.addSection(this.appearanceView, new UIParticleSchemeAppearanceSection(this));
         this.addSection(this.appearanceView, new UIParticleSchemeLightingSection(this));
-        this.addSection(this.appearanceView, new UIParticleSchemeCollisionSection(this));
+        this.addSection(this.appearanceView, collisionSection);
 
         this.fill(null);
     }
