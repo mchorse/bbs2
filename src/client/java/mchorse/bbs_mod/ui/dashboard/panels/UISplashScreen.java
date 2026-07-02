@@ -1,13 +1,11 @@
-package mchorse.bbs_mod.ui.film;
+package mchorse.bbs_mod.ui.dashboard.panels;
 
 import mchorse.bbs_mod.BBSMod;
 import mchorse.bbs_mod.BBSModClient;
 import mchorse.bbs_mod.graphics.texture.Texture;
 import mchorse.bbs_mod.l10n.keys.IKey;
 import mchorse.bbs_mod.resources.Link;
-import mchorse.bbs_mod.ui.ContentType;
 import mchorse.bbs_mod.ui.UIKeys;
-import mchorse.bbs_mod.ui.dashboard.panels.UICardScreen;
 import mchorse.bbs_mod.ui.framework.UIContext;
 import mchorse.bbs_mod.ui.framework.elements.UIElement;
 import mchorse.bbs_mod.ui.framework.elements.buttons.UIClickable;
@@ -24,13 +22,14 @@ import mchorse.bbs_mod.utils.colors.Colors;
 import org.lwjgl.opengl.GL11;
 
 import java.util.List;
+import java.util.function.Supplier;
 
 /**
- * Blender-like splash screen of the film editor. It shows the mod's logo,
- * version, useful links, and films that were recently opened in this world
- * (see {@link ContentType#getRecentFilms()} for where they come from).
+ * Blender-like splash screen for data editor panels (film editor, particle
+ * editor). It shows the mod's logo, version, useful links, and data that was
+ * recently opened in the panel's editor.
  */
-public class UIFilmSplashPanel extends UICardScreen
+public class UISplashScreen extends UICardScreen
 {
     private static final Link BANNER = Link.assets("textures/banners/bg.png");
     private static final Link LOGO = Link.assets("textures/banners/logo.png");
@@ -51,15 +50,19 @@ public class UIFilmSplashPanel extends UICardScreen
     private static final int VERSION_GAP = 6;
     private static final int CARD_PADDING = 2;
 
-    private final UIFilmPanel panel;
+    private final UIDataDashboardPanel<?> panel;
+    private final Icon recentIcon;
+    private final Supplier<List<String>> recent;
     private final UIElement recentColumn;
     private final String version;
 
-    public UIFilmSplashPanel(UIFilmPanel panel)
+    public UISplashScreen(UIDataDashboardPanel<?> panel, Icon recentIcon, IKey openListLabel, IKey recentLabel, Supplier<List<String>> recent)
     {
         super(CARD_W, CARD_H, BANNER_H);
 
         this.panel = panel;
+        this.recentIcon = recentIcon;
+        this.recent = recent;
         this.version = "v" + BBSMod.getVersion() + " (" + BBSMod.getGitCommit() + ")";
 
         int columnW = (CARD_W - PADDING * 3) / 2;
@@ -67,18 +70,18 @@ public class UIFilmSplashPanel extends UICardScreen
         int rowsY = headerY + HEADER_H + 2;
 
         /* Left column: links */
-        UILabel linksHeader = UI.label(UIKeys.FILM_SPLASH_LINKS, HEADER_H, Colors.GRAY).labelAnchor(0, 0.5F);
+        UILabel linksHeader = UI.label(UIKeys.SPLASH_LINKS, HEADER_H, Colors.GRAY).labelAnchor(0, 0.5F);
         UIElement linksColumn = new UIElement();
 
         linksHeader.relative(this.card).xy(PADDING, headerY).w(columnW).h(HEADER_H);
         linksColumn.relative(this.card).xy(PADDING, rowsY).w(columnW).hTo(this.card.area, 1F, -PADDING);
 
         UISplashRow[] links = {
-            new UISplashRow(Icons.PLAY, UIKeys.FILM_SPLASH_TUTORIAL, () -> UIUtils.openWebLink(TUTORIAL_URL)),
-            new UISplashRow(Icons.HELP, UIKeys.FILM_SPLASH_WIKI, () -> UIUtils.openWebLink(WIKI_URL)),
-            new UISplashRow(Icons.YOUTUBE, UIKeys.FILM_SPLASH_YOUTUBE, () -> UIUtils.openWebLink(YOUTUBE_URL)),
-            new UISplashRow(Icons.HEART, UIKeys.FILM_SPLASH_PATREON, () -> UIUtils.openWebLink(PATREON_URL)),
-            new UISplashRow(Icons.LIST, UIKeys.FILM_SPLASH_OPEN_FILMS, () -> this.panel.openFilmListOverlay())
+            new UISplashRow(Icons.PLAY, UIKeys.SPLASH_TUTORIAL, () -> UIUtils.openWebLink(TUTORIAL_URL)),
+            new UISplashRow(Icons.HELP, UIKeys.SPLASH_WIKI, () -> UIUtils.openWebLink(WIKI_URL)),
+            new UISplashRow(Icons.YOUTUBE, UIKeys.SPLASH_YOUTUBE, () -> UIUtils.openWebLink(YOUTUBE_URL)),
+            new UISplashRow(Icons.HEART, UIKeys.SPLASH_PATREON, () -> UIUtils.openWebLink(PATREON_URL)),
+            new UISplashRow(Icons.LIST, openListLabel, () -> this.panel.openListOverlay())
         };
 
         for (int i = 0; i < links.length; i++)
@@ -87,8 +90,8 @@ public class UIFilmSplashPanel extends UICardScreen
             linksColumn.add(links[i]);
         }
 
-        /* Right column: recently opened films */
-        UILabel recentHeader = UI.label(UIKeys.FILM_SPLASH_RECENT, HEADER_H, Colors.GRAY).labelAnchor(0, 0.5F);
+        /* Right column: recently opened data */
+        UILabel recentHeader = UI.label(recentLabel, HEADER_H, Colors.GRAY).labelAnchor(0, 0.5F);
 
         this.recentColumn = new UIElement();
 
@@ -114,18 +117,17 @@ public class UIFilmSplashPanel extends UICardScreen
     }
 
     /**
-     * Rebuild the recent films rows from the mode appropriate source (see
-     * {@link ContentType#getRecentFilms()}).
+     * Rebuild the recent data rows from the panel's recents supplier.
      */
     public void refreshRecent()
     {
         this.recentColumn.removeAll();
 
-        List<String> recent = ContentType.getRecentFilms();
+        List<String> recent = this.recent.get();
 
         if (recent.isEmpty())
         {
-            UILabel label = UI.label(UIKeys.FILM_SPLASH_NO_RECENT, ROW_H, Colors.GRAY).labelAnchor(0, 0.5F);
+            UILabel label = UI.label(UIKeys.SPLASH_NO_RECENT, ROW_H, Colors.GRAY).labelAnchor(0, 0.5F);
 
             label.relative(this.recentColumn).w(1F).h(ROW_H);
             this.recentColumn.add(label);
@@ -137,7 +139,7 @@ public class UIFilmSplashPanel extends UICardScreen
             for (String id : recent)
             {
                 String name = new DataPath(id).getLast();
-                UISplashRow row = new UISplashRow(Icons.FILM, IKey.constant(name), () -> this.panel.pickData(id));
+                UISplashRow row = new UISplashRow(this.recentIcon, IKey.constant(name), () -> this.panel.pickData(id));
 
                 if (!name.equals(id))
                 {
@@ -191,7 +193,7 @@ public class UIFilmSplashPanel extends UICardScreen
     }
 
     /**
-     * A flat clickable row with an icon and a label (a link, or a recent film).
+     * A flat clickable row with an icon and a label (a link, or a recent entry).
      */
     private static class UISplashRow extends UIClickable<UISplashRow>
     {

@@ -35,6 +35,7 @@ import mchorse.bbs_mod.ui.dashboard.UIDashboard;
 import mchorse.bbs_mod.ui.dashboard.panels.IFlightSupported;
 import mchorse.bbs_mod.ui.dashboard.panels.UIDashboardPanels;
 import mchorse.bbs_mod.ui.dashboard.panels.UIDataDashboardPanel;
+import mchorse.bbs_mod.ui.dashboard.panels.UISplashScreen;
 import mchorse.bbs_mod.ui.dashboard.panels.overlay.UICRUDOverlayPanel;
 import mchorse.bbs_mod.ui.dashboard.panels.tabs.DataTab;
 import mchorse.bbs_mod.ui.dashboard.panels.tabs.UIDataTabs;
@@ -103,7 +104,7 @@ public class UIFilmPanel extends UIDataDashboardPanel<Film> implements IFlightSu
     private final Position position = new Position(0, 0, 0, 0, 0);
     private final Position lastPosition = new Position(0, 0, 0, 0, 0);
 
-    public UIFilmSplashPanel splash;
+    public UISplashScreen splash;
 
     public UIElement main;
     public UIElement editArea;
@@ -502,7 +503,7 @@ public class UIFilmPanel extends UIDataDashboardPanel<Film> implements IFlightSu
             }
         }).active(active).category(editor);
 
-        this.splash = new UIFilmSplashPanel(this);
+        this.splash = new UISplashScreen(this, Icons.FILM, UIKeys.SPLASH_OPEN_FILMS, UIKeys.SPLASH_RECENT_FILMS, ContentType::getRecentFilms);
 
         this.fill(null);
 
@@ -1811,7 +1812,7 @@ public class UIFilmPanel extends UIDataDashboardPanel<Film> implements IFlightSu
 
     private void fillFilmContextMenu(ContextMenuManager menu)
     {
-        menu.action(Icons.FILM, UIKeys.FILM_TITLE, this::openFilmListOverlay);
+        menu.action(Icons.FILM, UIKeys.FILM_TITLE, this::openListOverlay);
 
         if (this.data == null)
         {
@@ -1824,11 +1825,6 @@ public class UIFilmPanel extends UIDataDashboardPanel<Film> implements IFlightSu
         {
             UIOverlay.addOverlay(this.getContext(), new UIUndoHistoryOverlay(this), 200, 0.6F);
         });
-    }
-
-    public void openFilmListOverlay()
-    {
-        UIOverlay.addOverlay(this.getContext(), this.overlay, 200, 0.9F);
     }
 
     /**

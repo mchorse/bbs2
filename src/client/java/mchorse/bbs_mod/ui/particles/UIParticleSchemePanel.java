@@ -18,6 +18,7 @@ import mchorse.bbs_mod.ui.Keys;
 import mchorse.bbs_mod.ui.UIKeys;
 import mchorse.bbs_mod.ui.dashboard.UIDashboard;
 import mchorse.bbs_mod.ui.dashboard.panels.UIDataDashboardPanel;
+import mchorse.bbs_mod.ui.dashboard.panels.UISplashScreen;
 import mchorse.bbs_mod.ui.dashboard.panels.tabs.DataTab;
 import mchorse.bbs_mod.ui.dashboard.panels.tabs.UIDataTabs;
 import mchorse.bbs_mod.ui.framework.UIContext;
@@ -56,7 +57,6 @@ import mchorse.bbs_mod.utils.colors.Colors;
 
 import java.io.InputStream;
 import java.util.ArrayList;
-import java.util.Collection;
 import java.util.List;
 import java.util.function.Consumer;
 
@@ -74,7 +74,7 @@ public class UIParticleSchemePanel extends UIDataDashboardPanel<ParticleScheme>
     public UIScrollView particleView;
     public UIScrollView appearanceView;
     public UIDockLayout dock;
-    public UIParticleSelectionPanel selectionPanel;
+    public UISplashScreen splash;
 
     public List<UIParticleSchemeSection> sections = new ArrayList<>();
 
@@ -112,9 +112,9 @@ public class UIParticleSchemePanel extends UIDataDashboardPanel<ParticleScheme>
         this.dock.mount();
         this.editor.add(this.dock);
 
-        this.selectionPanel = new UIParticleSelectionPanel(this);
-        this.selectionPanel.relative(this).y(UIDataTabs.TABS_HEIGHT_PX).wTo(this.iconBar.area).h(1F, -UIDataTabs.TABS_HEIGHT_PX);
-        this.add(this.selectionPanel);
+        this.splash = new UISplashScreen(this, Icons.PARTICLE, UIKeys.SPLASH_OPEN_PARTICLES, UIKeys.SPLASH_RECENT_PARTICLES, ContentType::getRecentParticles);
+        this.splash.relative(this).y(UIDataTabs.TABS_HEIGHT_PX).wTo(this.iconBar.area).h(1F, -UIDataTabs.TABS_HEIGHT_PX);
+        this.add(this.splash);
 
         this.overlay.namesList.setFileIcon(Icons.PARTICLE);
 
@@ -334,7 +334,7 @@ public class UIParticleSchemePanel extends UIDataDashboardPanel<ParticleScheme>
     {
         this.editMoLang(null, null, null);
 
-        this.selectionPanel.setVisible(data == null);
+        this.splash.setVisible(data == null);
 
         if (this.data != null)
         {
@@ -357,17 +357,6 @@ public class UIParticleSchemePanel extends UIDataDashboardPanel<ParticleScheme>
 
         /* Dock gate shows/hides the preview + sections panels based on data presence. */
         this.dock.setupFlex(true);
-    }
-
-    @Override
-    public void fillNames(Collection<String> names)
-    {
-        super.fillNames(names);
-
-        if (this.selectionPanel != null)
-        {
-            this.selectionPanel.fillNames(names);
-        }
     }
 
     @Override
@@ -432,7 +421,7 @@ public class UIParticleSchemePanel extends UIDataDashboardPanel<ParticleScheme>
     {
         if (this.iconBar.isVisible())
         {
-            int bg = this.selectionPanel != null && this.selectionPanel.isVisible() ? Colors.A100 : Colors.A50;
+            int bg = this.splash != null && this.splash.isVisible() ? Colors.A100 : Colors.A50;
 
             this.iconBar.area.render(context.batcher, bg);
             context.batcher.gradientHBox(this.iconBar.area.x - 6, this.iconBar.area.y, this.iconBar.area.x, this.iconBar.area.ey(), 0, 0x29000000);

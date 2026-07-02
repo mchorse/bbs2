@@ -20,14 +20,16 @@ public abstract class UICRUDDashboardPanel extends UISidebarDashboardPanel
         super(dashboard);
 
         this.overlay = this.createOverlayPanel();
-        this.openOverlay = new UIIcon(Icons.MORE, (b) ->
-        {
-            UIOverlay.addOverlay(this.getContext(), this.overlay, 200, 0.9F);
-        });
+        this.openOverlay = new UIIcon(Icons.MORE, (b) -> this.openListOverlay());
 
         this.iconBar.prepend(this.openOverlay);
 
         this.keys().register(Keys.OPEN_DATA_MANAGER, this::openDataManager);
+    }
+
+    public void openListOverlay()
+    {
+        UIOverlay.addOverlay(this.getContext(), this.overlay, 200, 0.9F);
     }
 
     protected void openDataManager()

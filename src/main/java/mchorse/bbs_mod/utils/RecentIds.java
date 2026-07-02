@@ -1,4 +1,4 @@
-package mchorse.bbs_mod.film;
+package mchorse.bbs_mod.utils;
 
 import mchorse.bbs_mod.data.DataStorageUtils;
 import mchorse.bbs_mod.data.DataToString;
@@ -10,17 +10,17 @@ import java.util.List;
 import java.util.function.Supplier;
 
 /**
- * Server side list of films that were most recently opened (or edited) in
- * this world. It's persisted next to the films folder, and synced to players
- * so the film editor's splash screen can offer quick access to them.
+ * A most-recently-used list of data ids (films, particle schemes, etc.)
+ * persisted to a JSON file. It's stateless: every operation reads the file,
+ * modifies the list and writes it back, so multiple owners can share a file.
  */
-public class RecentFilms
+public class RecentIds
 {
     public static final int LIMIT = 5;
 
     private final Supplier<File> file;
 
-    public RecentFilms(Supplier<File> file)
+    public RecentIds(Supplier<File> file)
     {
         this.file = file;
     }
@@ -45,7 +45,7 @@ public class RecentFilms
     }
 
     /**
-     * Put given film at the top of the recent list.
+     * Put given id at the top of the recent list.
      *
      * @return whether the list has changed
      */
@@ -107,7 +107,7 @@ public class RecentFilms
     }
 
     /**
-     * Update film ids that were within a renamed folder. Both arguments are
+     * Update ids that were within a renamed folder. Both arguments are
      * full folder paths, mirroring {@link mchorse.bbs_mod.utils.manager.FolderManager#renameFolder(String, String)}.
      */
     public boolean onFolderRenamed(String from, String to)

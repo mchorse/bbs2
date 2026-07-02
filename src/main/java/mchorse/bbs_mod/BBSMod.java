@@ -49,7 +49,7 @@ import mchorse.bbs_mod.events.EventBus;
 import mchorse.bbs_mod.events.register.RegisterSettingsEvent;
 import mchorse.bbs_mod.events.register.RegisterSourcePacksEvent;
 import mchorse.bbs_mod.film.FilmManager;
-import mchorse.bbs_mod.film.RecentFilms;
+import mchorse.bbs_mod.utils.RecentIds;
 import mchorse.bbs_mod.forms.FormArchitect;
 import mchorse.bbs_mod.forms.forms.AnchorForm;
 import mchorse.bbs_mod.forms.forms.BillboardForm;
@@ -145,7 +145,7 @@ public class BBSMod implements ModInitializer
 
     /* Data */
     private static FilmManager films;
-    private static RecentFilms recentFilms;
+    private static RecentIds recentFilms;
 
     private static List<Runnable> runnables = new ArrayList<>();
 
@@ -362,7 +362,7 @@ public class BBSMod implements ModInitializer
         return films;
     }
 
-    public static RecentFilms getRecentFilms()
+    public static RecentIds getRecentFilms()
     {
         return recentFilms;
     }
@@ -438,7 +438,7 @@ public class BBSMod implements ModInitializer
             .register(Link.bbs("framebuffer"), FramebufferForm.class, null);
 
         films = new FilmManager(() -> new File(worldFolder, "bbs/films"));
-        recentFilms = new RecentFilms(() -> new File(worldFolder, "bbs/recent_films.json"));
+        recentFilms = new RecentIds(() -> new File(worldFolder, "bbs/recent_films.json"));
 
         /* Register camera clips */
         factoryCameraClips = new MapFactory<Clip, ClipFactoryData>()
