@@ -43,11 +43,13 @@ public class UIFilmSplashPanel extends UICardScreen
     private static final int CARD_W = 420;
     private static final int CARD_H = 290;
     private static final int BANNER_H = 150;
-    private static final int PADDING = 10;
+    private static final int PADDING = 20;
     private static final int HEADER_MARGIN = 8;
     private static final int HEADER_H = 16;
     private static final int ROW_H = 20;
-    private static final int LOGO_H = 48;
+    private static final int LOGO_H = 56;
+    private static final int VERSION_GAP = 6;
+    private static final int CARD_PADDING = 2;
 
     private final UIFilmPanel panel;
     private final UIElement recentColumn;
@@ -166,20 +168,26 @@ public class UIFilmSplashPanel extends UICardScreen
     {
         super.renderBanner(context, area);
 
-        /* BBS logo in the top left corner of the banner */
+        /* BBS logo on the left side of the banner, with the version label
+         * underneath it, both on top of translucent cards */
+        FontRenderer font = context.batcher.getFont();
         Texture logo = BBSModClient.getTextures().getTexture(LOGO, GL11.GL_LINEAR);
+        int versionX = area.x + PADDING;
+        int versionY = area.my(font.getHeight());
 
         if (logo != null)
         {
             int w = Math.max(1, (int) (LOGO_H * (logo.width / (float) logo.height)));
+            int x = area.x + PADDING;
+            int y = area.my() - (LOGO_H + VERSION_GAP + font.getHeight()) / 2;
 
-            context.batcher.texturedBox(logo, Colors.WHITE, area.x + PADDING, area.y + PADDING, w, LOGO_H, 0, 0, logo.width, logo.height, logo.width, logo.height);
+            context.batcher.texturedBox(logo, Colors.WHITE, x, y, w, LOGO_H, 0, 0, logo.width, logo.height, logo.width, logo.height);
+
+            versionX = x + (w - font.getWidth(this.version)) / 2;
+            versionY = y + LOGO_H + VERSION_GAP;
         }
 
-        /* Mod version and git commit in the top right corner */
-        FontRenderer font = context.batcher.getFont();
-
-        context.batcher.textShadow(this.version, area.ex() - PADDING - font.getWidth(this.version), area.y + PADDING);
+        context.batcher.textCard(this.version, versionX, versionY, Colors.WHITE, Colors.A50, CARD_PADDING);
     }
 
     /**

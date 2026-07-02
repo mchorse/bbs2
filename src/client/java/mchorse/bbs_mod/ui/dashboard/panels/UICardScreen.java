@@ -9,6 +9,7 @@ import mchorse.bbs_mod.ui.framework.elements.UIElement;
 import mchorse.bbs_mod.ui.framework.elements.utils.UIRenderable;
 import mchorse.bbs_mod.ui.utils.Area;
 import mchorse.bbs_mod.utils.colors.Colors;
+import org.lwjgl.opengl.GL11;
 
 /**
  * A screen that displays a centered card with a banner image on top of
@@ -53,20 +54,10 @@ public abstract class UICardScreen extends UIElement
     {
         int bg = BBSSettings.raisedSurface();
         int border = BBSSettings.color(BBSSettings.dividerColor(), Colors.A12);
-        int accent = BBSSettings.primaryColor.get();
 
         context.batcher.dropShadow(area.x, area.y, area.ex(), area.ey(), 14, Colors.A50, 0);
         context.batcher.box(area.x, area.y, area.ex(), area.ey(), bg);
         context.batcher.outline(area.x, area.y, area.ex(), area.ey(), border);
-
-        int sepY = area.y + this.bannerHeight;
-        int mid = area.mx();
-
-        /* Bold accent seam — brightest at the center, fading toward the card edges */
-        context.batcher.gradientHBox(area.x, sepY, mid, sepY + 2, Colors.setA(accent, 0F), Colors.A100 | accent);
-        context.batcher.gradientHBox(mid, sepY, area.ex(), sepY + 2, Colors.A100 | accent, Colors.setA(accent, 0F));
-        context.batcher.gradientVBox(area.x, sepY + 2, area.ex(), sepY + 48, Colors.A25 | accent, 0);
-        context.batcher.gradientVBox(area.x, sepY + 2, area.ex(), sepY + 18, Colors.A50 | accent, 0);
     }
 
     protected void renderBanner(UIContext context, Area area)
@@ -75,7 +66,7 @@ public abstract class UICardScreen extends UIElement
 
         if (bannerLink != null)
         {
-            Texture texture = BBSModClient.getTextures().getTexture(bannerLink);
+            Texture texture = BBSModClient.getTextures().getTexture(bannerLink, GL11.GL_LINEAR);
 
             if (texture != null)
             {
@@ -112,6 +103,11 @@ public abstract class UICardScreen extends UIElement
                 }
 
                 context.batcher.texturedBox(texture, Colors.WHITE, area.x, area.y, area.w, area.h, u1, v1, u2, v2, texture.width, texture.height);
+
+                /* Fade the banner's bottom edge into the card background */
+                int bg = BBSSettings.raisedSurface();
+
+                context.batcher.gradientVBox(area.x, area.ey() - 15, area.ex(), area.ey(), Colors.setA(bg, 0F), bg);
             }
         }
     }
