@@ -52,11 +52,11 @@ public class UIHelp
 
         /* Film editor panels */
         register("film.replays_list", Icons.LIST, UIKeys.FILM_REPLAY_TITLE, "");
-        register("film.replay_properties", Icons.PROPERTIES, L10n.lang("bbs.ui.help.film.replay_properties.title"), "");
+        register("film.replay_properties", Icons.PROPERTIES, L10n.lang("bbs.ui.help.fnnilm.replay_properties.title"), "");
         register("film.timeline.camera", Icons.FRUSTUM, L10n.lang("bbs.ui.help.film.timeline.camera.title"), "");
         register("film.timeline.keyframes", Icons.GRAPH, L10n.lang("bbs.ui.help.film.timeline.keyframes.title"), "");
         register("film.timeline.actions", Icons.CONVERT, L10n.lang("bbs.ui.help.film.timeline.actions.title"), "");
-        register("film.preview", Icons.VIDEO_CAMERA, L10n.lang("bbs.ui.help.film.preview.title"), "");
+        register("film.preview", Icons.LANDSCAPE, L10n.lang("bbs.ui.help.film.preview.title"), "");
         register("film.preview.onion_skin", Icons.ONION_SKIN, UIKeys.FILM_CONTROLLER_ONION_SKIN_TITLE, "");
         register("film.preview.control", Icons.POSE, UIKeys.FILM_CONTROLLER_KEYS_TOGGLE_CONTROL, "");
         register("film.preview.camera_modes", Icons.ORBIT, UIKeys.FILM_CONTROLLER_KEYS_CHANGE_CAMERA_MODE, "");

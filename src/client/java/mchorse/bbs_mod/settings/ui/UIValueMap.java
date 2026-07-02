@@ -2,6 +2,7 @@ package mchorse.bbs_mod.settings.ui;
 
 import mchorse.bbs_mod.BBSModClient;
 import mchorse.bbs_mod.BBSSettings;
+import mchorse.bbs_mod.l10n.L10n;
 import mchorse.bbs_mod.l10n.keys.IKey;
 import mchorse.bbs_mod.settings.value.ValueKeyCombo;
 import mchorse.bbs_mod.settings.values.base.BaseValue;
@@ -11,17 +12,17 @@ import mchorse.bbs_mod.settings.values.numeric.ValueBoolean;
 import mchorse.bbs_mod.settings.values.numeric.ValueDouble;
 import mchorse.bbs_mod.settings.values.numeric.ValueFloat;
 import mchorse.bbs_mod.settings.values.numeric.ValueInt;
+import mchorse.bbs_mod.settings.values.ui.ValueGizmoElements;
 import mchorse.bbs_mod.settings.values.ui.ValueLanguage;
-import mchorse.bbs_mod.settings.values.ui.ValueOrder;
 import mchorse.bbs_mod.ui.UIKeys;
 import mchorse.bbs_mod.ui.framework.elements.UIElement;
 import mchorse.bbs_mod.ui.framework.elements.buttons.UIButton;
 import mchorse.bbs_mod.ui.framework.elements.buttons.UICirculate;
 import mchorse.bbs_mod.ui.framework.elements.buttons.UIIcon;
 import mchorse.bbs_mod.ui.framework.elements.buttons.UIToggle;
+import mchorse.bbs_mod.ui.framework.elements.buttons.UIToggleIcons;
 import mchorse.bbs_mod.ui.framework.elements.input.UIColor;
 import mchorse.bbs_mod.ui.framework.elements.input.UIKeybind;
-import mchorse.bbs_mod.ui.framework.elements.input.UIOrder;
 import mchorse.bbs_mod.ui.framework.elements.input.UITexturePicker;
 import mchorse.bbs_mod.ui.framework.elements.input.UITrackpad;
 import mchorse.bbs_mod.ui.framework.elements.input.keyframes.shapes.IKeyframeShapeRenderer;
@@ -227,9 +228,19 @@ public class UIValueMap
             return Arrays.asList(UIValueFactory.column(textbox, value));
         });
 
-        register(ValueOrder.class, (value, ui) ->
+        register(ValueGizmoElements.class, (value, ui) ->
         {
-            return Arrays.asList(UIValueFactory.column(new UIOrder(value), value));
+            UIToggleIcons icons = new UIToggleIcons((b) -> value.set(b.getValue()));
+
+            icons.add(Icons.ALL_DIRECTIONS, L10n.lang("bbs.config.transformation.gizmo_elements.translate"), ValueGizmoElements.TRANSLATE);
+            icons.add(Icons.REFRESH, L10n.lang("bbs.config.transformation.gizmo_elements.rotate"), ValueGizmoElements.ROTATE);
+            icons.add(Icons.SCALE, L10n.lang("bbs.config.transformation.gizmo_elements.scale"), ValueGizmoElements.SCALE);
+            icons.add(Icons.SPHERE, L10n.lang("bbs.config.transformation.gizmo_elements.sphere"), ValueGizmoElements.SPHERE);
+            icons.add(Icons.CIRCLE, L10n.lang("bbs.config.transformation.gizmo_elements.circle"), ValueGizmoElements.CIRCLE);
+            icons.setValue(value.get());
+            icons.w(100);
+
+            return Arrays.asList(UIValueFactory.column(icons, value));
         });
 
         register(ValueKeyCombo.class, (value, ui) ->

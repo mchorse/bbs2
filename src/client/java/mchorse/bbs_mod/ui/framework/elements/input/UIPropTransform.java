@@ -4,7 +4,6 @@ import mchorse.bbs_mod.BBSSettings;
 import mchorse.bbs_mod.graphics.window.Window;
 import mchorse.bbs_mod.l10n.keys.IKey;
 import mchorse.bbs_mod.settings.values.IValueNotifier;
-import mchorse.bbs_mod.settings.values.ui.ValueOrder;
 import mchorse.bbs_mod.ui.Keys;
 import mchorse.bbs_mod.ui.UIKeys;
 import mchorse.bbs_mod.ui.dashboard.panels.UIDashboardPanels;
@@ -33,8 +32,6 @@ import org.joml.Vector3d;
 import org.joml.Vector3f;
 import org.lwjgl.glfw.GLFW;
 
-import java.util.ArrayList;
-import java.util.List;
 import java.util.Locale;
 import java.util.function.Supplier;
 
@@ -103,6 +100,9 @@ public class UIPropTransform extends UITransform
     private final Vector3f rotateParentAxis = new Vector3f();
     /** Signed projection of {@code (startHit - origin)} onto {@link #dragAxisDir}. Used for ratio-based scale. */
     private float dragStartScaleProj;
+    /** Cursor's pixel distance to the projected gizmo origin at the start of an
+     *  all-axes scale — the "1.0" lever of the uniform ratio. */
+    private float scaleAllStartDist;
     /** Original unit ring direction (perpendicular to rotation axis) captured at the very start of the drag. */
     private final Vector3f initialDragRingVec = new Vector3f();
     private float accumulatedRotateDeg;
@@ -154,6 +154,13 @@ public class UIPropTransform extends UITransform
      * or the user constrains to an axis with X/Y/Z.
      */
     private boolean translateScreen;
+    /**
+     * Uniform (all-axes) scale: what the scale keybind starts with. The gesture
+     * has no single axis — the cursor's on-screen distance to the projected
+     * gizmo origin is the lever — so it lives on its own flag; cleared as soon
+     * as the drag ends or the user constrains to an axis with X/Y/Z.
+     */
+    private boolean scaleAll;
     private boolean hotkeyMode;
     private Supplier<GizmoDrag> hotkeyDragSupplier;
 
@@ -446,7 +453,6 @@ public class UIPropTransform extends UITransform
         this.keys().register(Keys.TRANSFORMATIONS_TRANSLATE, () -> this.enableMode(0)).active(enabled).category(category);
         this.keys().register(Keys.TRANSFORMATIONS_SCALE, () -> this.enableMode(1)).active(enabled).category(category);
         this.keys().register(Keys.TRANSFORMATIONS_ROTATE, () -> this.enableMode(2)).active(enabled).category(category);
-        this.keys().register(Keys.TRANSFORMATIONS_COMBINED, () -> Gizmo.INSTANCE.toggleCombined()).strict().active(enabled).category(category);
         this.keys().register(Keys.TRANSFORMATIONS_X, () -> this.setEditingAxis(Axis.X)).active(active).category(category);
         this.keys().register(Keys.TRANSFORMATIONS_Y, () -> this.setEditingAxis(Axis.Y)).active(active).category(category);
         this.keys().register(Keys.TRANSFORMATIONS_Z, () -> this.setEditingAxis(Axis.Z)).active(active).category(category);
@@ -496,6 +502,12 @@ public class UIPropTransform extends UITransform
         return this.translateScreen;
     }
 
+    /** Whether the active scale is the uniform (all-axes) one. */
+    public boolean isAllAxesScale()
+    {
+        return this.scaleAll;
+    }
+
     /** Whether the active rotation is one of the sphere's kinds (trackball or arcball). */
     public boolean isSphereRotate()
     {
@@ -530,7 +542,7 @@ public class UIPropTransform extends UITransform
 
     public int getDebugLineStencilIndex()
     {
-        if (!this.editing || this.translateScreen)
+        if (!this.editing || this.translateScreen || this.scaleAll)
         {
             return -1;
         }
@@ -599,13 +611,6 @@ public class UIPropTransform extends UITransform
 
     public void enableMode(int mode)
     {
-        /* A press on a different tool only switches the gizmo's displayed
-         * handles without starting an operation. */
-        if (Gizmo.INSTANCE.getMode() != Gizmo.Mode.COMBINED && Gizmo.INSTANCE.setMode(Gizmo.Mode.values()[mode]))
-        {
-            return;
-        }
-
         /* Keybind operations always run in world space, whatever the space
          * buttons say; the space from before is restored when the operation
          * ends. This precedes the drag fetch so its live samplers already see
@@ -615,27 +620,32 @@ public class UIPropTransform extends UITransform
         GizmoDrag drag = this.getHotkeyDrag();
         boolean ray = BBSSettings.transformHotkeys3dRay.get() && drag != null;
 
-        /* G/S/R walk their handles in the user-configured order (the
-         * *_hotkey_order settings), wrapping past the end back to the first
-         * step. Steps whose handle is unavailable drop out: the ray-driven
-         * ones without a rendered gizmo, the sphere when it's turned off. */
-        HotkeyTarget target = this.nextHotkeyTarget(mode, ray);
-
-        if (target == HotkeyTarget.VIEW)
+        /* Fixed keybind targets (Blender-like): G grabs in the view plane,
+         * S scales all axes at once, R rotates in the view plane and cycles
+         * to the sphere on a repeated press; X/Y/Z then constrain to exact
+         * axes (Shift+axis excludes one). The gizmo elements setting never
+         * filters these — it only affects rendering and mouse picking. The
+         * view-driven targets need the 3D ray; without one the operation
+         * starts constrained to the X axis instead. */
+        if (mode == 1)
         {
-            this.enableViewRotate(drag, true);
+            this.enableScaleAll(drag, true);
         }
-        else if (target == HotkeyTarget.SPHERE)
+        else if (!ray)
         {
-            this.enableSphereRotate(drag, true);
+            this.enableHotkeyAxis(mode, Axis.X, drag);
         }
-        else if (target == HotkeyTarget.SCREEN)
+        else if (mode == 0)
         {
             this.enableScreenTranslate(drag, true);
         }
+        else if (this.editing && this.mode == 2 && this.rotateKind == RotateKind.VIEW)
+        {
+            this.enableSphereRotate(drag, true);
+        }
         else
         {
-            this.enableHotkeyAxis(mode, target.axis, drag);
+            this.enableViewRotate(drag, true);
         }
 
         /* The starter can bail (no context or transform yet) — don't leave
@@ -646,61 +656,10 @@ public class UIPropTransform extends UITransform
         }
     }
 
-    /** The walk step the active edit corresponds to ({@code null} when not editing this mode). */
-    private HotkeyTarget currentHotkeyTarget(int mode)
-    {
-        if (!this.editing || this.mode != mode)
-        {
-            return null;
-        }
-
-        if (this.rotateKind == RotateKind.VIEW) return HotkeyTarget.VIEW;
-        if (this.isSphereRotate()) return HotkeyTarget.SPHERE;
-        if (this.translateScreen) return HotkeyTarget.SCREEN;
-        if (this.axis == Axis.Y) return HotkeyTarget.Y;
-        if (this.axis == Axis.Z) return HotkeyTarget.Z;
-
-        return HotkeyTarget.X;
-    }
-
-    private HotkeyTarget nextHotkeyTarget(int mode, boolean ray)
-    {
-        ValueOrder order = mode == 0 ? BBSSettings.translateHotkeyOrder : (mode == 1 ? BBSSettings.scaleHotkeyOrder : BBSSettings.rotateHotkeyOrder);
-        List<HotkeyTarget> steps = new ArrayList<>();
-
-        for (String token : order.get())
-        {
-            HotkeyTarget target = HotkeyTarget.byToken(token);
-
-            if (target == null || (target.needsRay && !ray))
-            {
-                continue;
-            }
-
-            if (target == HotkeyTarget.SPHERE && !BBSSettings.rotate3dSphere.get())
-            {
-                continue;
-            }
-
-            steps.add(target);
-        }
-
-        if (steps.isEmpty())
-        {
-            return HotkeyTarget.X;
-        }
-
-        int index = steps.indexOf(this.currentHotkeyTarget(mode));
-
-        return steps.get((index + 1) % steps.size());
-    }
-
     /**
      * Start (or switch to) a hotkey-driven operation along a specific axis.
      * Unlike the mouse path through {@link #enableMode(int, Axis, Axis, GizmoDrag)}
-     * this keeps the hotkey semantics (numeric input, accept/reject overlay);
-     * the axis comes from the configured hotkey order rather than a fixed
-     * cycle, and the tool switch on the first press lives in {@link #enableMode(int)}.
+     * this keeps the hotkey semantics (numeric input, accept/reject overlay).
      */
     private void enableHotkeyAxis(int mode, Axis axis, GizmoDrag drag)
     {
@@ -721,6 +680,7 @@ public class UIPropTransform extends UITransform
         this.mode = mode;
         this.rotateKind = RotateKind.AXIS;
         this.translateScreen = false;
+        this.scaleAll = false;
         this.axis = axis;
         this.axis2 = null;
         this.hotkeyMode = true;
@@ -754,9 +714,8 @@ public class UIPropTransform extends UITransform
 
     /**
      * Start an operation from a mouse handle pick: the axes come straight
-     * from the picked handle, so this never cycles and never switches the
-     * gizmo's display mode. The keyboard path goes through
-     * {@link #enableMode(int)} and the configured hotkey orders instead.
+     * from the picked handle. The keyboard path goes through
+     * {@link #enableMode(int)} and its fixed targets instead.
      */
     public void enableMode(int mode, Axis axis, Axis axis2, GizmoDrag drag)
     {
@@ -779,6 +738,7 @@ public class UIPropTransform extends UITransform
         }
 
         this.translateScreen = false;
+        this.scaleAll = false;
         this.rotateKind = RotateKind.AXIS;
         this.axis = axis == null ? Axis.X : axis;
         this.axis2 = axis2;
@@ -840,6 +800,7 @@ public class UIPropTransform extends UITransform
         this.rotateKind = RotateKind.TRACKBALL;
         this.trackballAxis = Axis.X;
         this.translateScreen = false;
+        this.scaleAll = false;
         this.mode = 2; // ROTATE
         this.axis = null;
         this.axis2 = null;
@@ -886,6 +847,7 @@ public class UIPropTransform extends UITransform
         this.rotateKind = RotateKind.ARCBALL;
         this.trackballAxis = Axis.X;
         this.translateScreen = false;
+        this.scaleAll = false;
         this.mode = 2; // ROTATE
         this.axis = null;
         this.axis2 = null;
@@ -931,6 +893,7 @@ public class UIPropTransform extends UITransform
         this.editing = true;
         this.rotateKind = RotateKind.VIEW;
         this.translateScreen = false;
+        this.scaleAll = false;
         this.mode = 2; // ROTATE
         this.axis = null;
         this.axis2 = null;
@@ -957,10 +920,8 @@ public class UIPropTransform extends UITransform
 
     /**
      * Start a screen-space (view-plane) translate: the object moves along the
-     * camera's right/up axes in the plane facing the camera. Grabbing the
-     * centre cube with the mouse never switches the gizmo's display mode
-     * (like the other handle picks); as a hotkey walk step the tool switch on
-     * the first press happens in {@link #enableMode(int)}.
+     * camera's right/up axes in the plane facing the camera, driven by grabbing
+     * the always-present centre cube or reached as a hotkey walk step.
      */
     public void enableScreenTranslate(GizmoDrag drag, boolean hotkeyMode)
     {
@@ -981,8 +942,62 @@ public class UIPropTransform extends UITransform
         this.mode = 0;
         this.rotateKind = RotateKind.AXIS;
         this.translateScreen = true;
+        this.scaleAll = false;
         this.axis = Axis.X;
         this.axis2 = Axis.Y;
+        this.hotkeyMode = hotkeyMode;
+        this.drag = drag;
+        this.lastX = context.mouseX;
+        this.lastY = context.mouseY;
+
+        this.cache.copy(this.transform);
+        Gizmo.INSTANCE.trackTransform(this);
+
+        if (this.useRayDrag())
+        {
+            this.beginRayDrag(context.mouseX, context.mouseY);
+        }
+
+        if (!this.handler.hasParent())
+        {
+            context.menu.overlay.add(this.handler);
+        }
+    }
+
+    public void enableScaleAll(GizmoDrag drag)
+    {
+        this.enableScaleAll(drag, false);
+    }
+
+    /**
+     * Start a uniform scale: all three axes scale together (Blender-style) by
+     * the ratio of the cursor's on-screen distance to the projected gizmo
+     * origin, so the gesture works the same from any camera angle. X/Y/Z
+     * afterwards constrain to exact axes. Works without a ray too — the
+     * cursor-delta fallback adds to every axis at once.
+     */
+    public void enableScaleAll(GizmoDrag drag, boolean hotkeyMode)
+    {
+        UIContext context = this.getContext();
+        if (context == null || this.transform == null)
+        {
+            return;
+        }
+
+        this.clearNumericInput();
+
+        if (this.editing)
+        {
+            this.restore(true);
+        }
+
+        this.editing = true;
+        this.mode = 1;
+        this.rotateKind = RotateKind.AXIS;
+        this.translateScreen = false;
+        this.scaleAll = true;
+        this.axis = Axis.X;
+        this.axis2 = null;
         this.hotkeyMode = hotkeyMode;
         this.drag = drag;
         this.lastX = context.mouseX;
@@ -1049,7 +1064,7 @@ public class UIPropTransform extends UITransform
              * starts over in the world space every keybind operation begins
              * in. Mouse drags skip this — for them the axis keys only ever
              * pick the constraint, in the space the buttons chose. */
-            boolean sameAxis = this.rotateKind == RotateKind.AXIS && !this.translateScreen
+            boolean sameAxis = this.rotateKind == RotateKind.AXIS && !this.translateScreen && !this.scaleAll
                 && newAxis == this.axis && newAxis2 == this.axis2;
 
             this.setHotkeySpace(sameAxis ? nextHotkeySpace(this.getSpace()) : TransformSpace.WORLD);
@@ -1057,6 +1072,7 @@ public class UIPropTransform extends UITransform
 
         this.rotateKind = RotateKind.AXIS;
         this.translateScreen = false;
+        this.scaleAll = false;
         this.axis = newAxis;
         this.axis2 = newAxis2;
 
@@ -1102,6 +1118,14 @@ public class UIPropTransform extends UITransform
             else if (this.rotateKind == RotateKind.ARCBALL) this.applyRayRotateArcball(mouseX, mouseY);
             else if (this.rotateKind == RotateKind.VIEW) this.applyRayRotateView(mouseX, mouseY);
             else this.applyScreenRotate(mouseX, mouseY);
+
+            return;
+        }
+
+        /* The uniform scale is a screen-space gesture — no drag plane involved. */
+        if (this.mode == 1 && this.scaleAll)
+        {
+            this.applyRayScaleAll(mouseX, mouseY);
 
             return;
         }
@@ -1560,7 +1584,8 @@ public class UIPropTransform extends UITransform
                 this.beginRayTranslate(mouseX, mouseY);
                 break;
             case 1:
-                this.beginRayScale(mouseX, mouseY);
+                if (this.scaleAll) this.beginRayScaleAll(mouseX, mouseY);
+                else this.beginRayScale(mouseX, mouseY);
                 break;
             case 2:
                 if (this.rotateKind == RotateKind.TRACKBALL)
@@ -1688,6 +1713,64 @@ public class UIPropTransform extends UITransform
 
         this.dragStartTranslate.set(this.transform.translate);
         this.dragHasStart = this.drag.intersectPlane(mouseX, mouseY, this.dragPlaneNormal, this.dragStartHit);
+    }
+
+    /**
+     * Anchor a uniform (all-axes) scale: the lever is the cursor's on-screen
+     * distance to the projected gizmo origin, so the gesture reads the same
+     * from any camera angle. A cursor wrap re-invokes this, re-anchoring the
+     * lever at the current distance and the current scale, so the ratio
+     * continues seamlessly.
+     */
+    private void beginRayScaleAll(int mouseX, int mouseY)
+    {
+        if (!this.drag.projectToScreen(this.drag.gizmoOrigin, this.dragScreenCenter))
+        {
+            this.dragHasStart = false;
+
+            return;
+        }
+
+        float dx = mouseX - this.dragScreenCenter.x;
+        float dy = mouseY - this.dragScreenCenter.y;
+        float dist = (float) Math.sqrt(dx * dx + dy * dy);
+
+        /* Grabbing at the pivot itself leaves no lever to divide by. */
+        if (dist < 1F)
+        {
+            this.dragHasStart = false;
+
+            return;
+        }
+
+        this.scaleAllStartDist = dist;
+        this.dragStartScale.set(this.transform.scale);
+        this.dragHasStart = true;
+    }
+
+    /**
+     * Scale every axis by the ratio of the cursor's current distance to the
+     * projected gizmo origin over the distance at anchor time — pull away to
+     * grow, drag toward the pivot to shrink.
+     */
+    private void applyRayScaleAll(int mouseX, int mouseY)
+    {
+        float dx = mouseX - this.dragScreenCenter.x;
+        float dy = mouseY - this.dragScreenCenter.y;
+        float ratio = (float) Math.sqrt(dx * dx + dy * dy) / this.scaleAllStartDist;
+
+        Vector3f s = new Vector3f(this.dragStartScale).mul(ratio);
+
+        if (this.shouldSnap(1))
+        {
+            float step = BBSSettings.snapScale.get();
+
+            s.x = (float) snap(s.x, step);
+            s.y = (float) snap(s.y, step);
+            s.z = (float) snap(s.z, step);
+        }
+
+        this.setS(null, s.x, s.y, s.z);
     }
 
     /**
@@ -2296,6 +2379,7 @@ public class UIPropTransform extends UITransform
         this.hotkeyMode = false;
         this.rotateKind = RotateKind.AXIS;
         this.translateScreen = false;
+        this.scaleAll = false;
         this.drag = null;
         this.dragHasStart = false;
         this.arcballAnchored = false;
@@ -2673,7 +2757,7 @@ public class UIPropTransform extends UITransform
 
     private void applyNumericScale(double value)
     {
-        boolean all = Window.isCtrlPressed();
+        boolean all = this.scaleAll || Window.isCtrlPressed();
         Vector3f s = new Vector3f(this.cache.scale);
 
         if (all || this.axis == Axis.X || this.axis2 == Axis.X) s.x = (float) (this.cache.scale.x * value);
@@ -2895,7 +2979,7 @@ public class UIPropTransform extends UITransform
             if (this.rotateKind == RotateKind.VIEW) return UIKeys.TRANSFORMS_TARGET_VIEW.get();
         }
 
-        if (this.mode == 1 && Window.isCtrlPressed())
+        if (this.mode == 1 && (this.scaleAll || Window.isCtrlPressed()))
         {
             return "XYZ";
         }
@@ -2916,7 +3000,7 @@ public class UIPropTransform extends UITransform
         boolean singleAxis = !this.translateScreen
             && this.axis != null && this.axis2 == null
             && (this.mode != 2 || this.rotateKind == RotateKind.AXIS)
-            && !(this.mode == 1 && Window.isCtrlPressed());
+            && !(this.mode == 1 && (this.scaleAll || Window.isCtrlPressed()));
 
         if (!singleAxis)
         {
@@ -3079,7 +3163,7 @@ public class UIPropTransform extends UITransform
             {
                 int dx = context.mouseX - this.lastX;
                 Vector3f vector = this.getValue();
-                boolean all = this.mode == 1 && Window.isCtrlPressed();
+                boolean all = this.mode == 1 && (this.scaleAll || Window.isCtrlPressed());
                 UITrackpad reference = this.mode == 0 ? this.tx : (this.mode == 1 ? this.sx : this.rx);
                 float factor = (float) reference.getValueModifier() * (Window.isShiftPressed() ? FINE_DRAG_FACTOR : 1F);
 
@@ -3244,45 +3328,6 @@ public class UIPropTransform extends UITransform
     public enum RotateKind
     {
         AXIS, TRACKBALL, ARCBALL, VIEW;
-    }
-
-    /**
-     * A step of a transform hotkey's walk. Tokens match the entries of the
-     * translate/scale/rotate hotkey order settings.
-     */
-    public enum HotkeyTarget
-    {
-        VIEW("view", null, true),
-        SPHERE("sphere", null, true),
-        SCREEN("screen", null, true),
-        X("x", Axis.X, false),
-        Y("y", Axis.Y, false),
-        Z("z", Axis.Z, false);
-
-        public final String token;
-        public final Axis axis;
-        /** Whether the step is driven by the 3D ray and so needs a rendered gizmo. */
-        public final boolean needsRay;
-
-        HotkeyTarget(String token, Axis axis, boolean needsRay)
-        {
-            this.token = token;
-            this.axis = axis;
-            this.needsRay = needsRay;
-        }
-
-        public static HotkeyTarget byToken(String token)
-        {
-            for (HotkeyTarget target : values())
-            {
-                if (target.token.equals(token))
-                {
-                    return target;
-                }
-            }
-
-            return null;
-        }
     }
 
     public static class UITransformHandler extends UIElement

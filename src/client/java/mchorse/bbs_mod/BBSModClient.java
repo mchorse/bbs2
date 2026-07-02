@@ -433,33 +433,6 @@ public class BBSModClient implements ClientModInitializer
             UIKeys.ENGINE_ROTATE_3D_SPHERE_MODE_ARCBALL
         );
 
-        BBSSettings.translateHotkeyOrder
-            .labels(
-                UIKeys.TRANSFORMS_TARGET_SCREEN,
-                IKey.constant("X"),
-                IKey.constant("Y"),
-                IKey.constant("Z")
-            )
-            .colors(0, Colors.A100 | Colors.RED, Colors.A100 | Colors.GREEN, Colors.A100 | Colors.BLUE);
-
-        BBSSettings.scaleHotkeyOrder
-            .labels(
-                IKey.constant("X"),
-                IKey.constant("Y"),
-                IKey.constant("Z")
-            )
-            .colors(Colors.A100 | Colors.RED, Colors.A100 | Colors.GREEN, Colors.A100 | Colors.BLUE);
-
-        BBSSettings.rotateHotkeyOrder
-            .labels(
-                UIKeys.TRANSFORMS_TARGET_VIEW,
-                UIKeys.TRANSFORMS_TARGET_SPHERE,
-                IKey.constant("X"),
-                IKey.constant("Y"),
-                IKey.constant("Z")
-            )
-            .colors(0, 0, Colors.A100 | Colors.RED, Colors.A100 | Colors.GREEN, Colors.A100 | Colors.BLUE);
-
         UIKeys.C_KEYBIND_CATGORIES.load(KeyCombo.getCategoryKeys());
         UIKeys.C_KEYBIND_CATGORIES_TOOLTIP.load(KeyCombo.getCategoryKeys());
 

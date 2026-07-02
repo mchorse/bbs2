@@ -10,10 +10,10 @@ import mchorse.bbs_mod.settings.values.numeric.ValueFloat;
 import mchorse.bbs_mod.settings.values.numeric.ValueInt;
 import mchorse.bbs_mod.settings.values.ui.ValueColors;
 import mchorse.bbs_mod.settings.values.ui.ValueEditorLayout;
+import mchorse.bbs_mod.settings.values.ui.ValueGizmoElements;
 import mchorse.bbs_mod.settings.values.ui.ValueLanguage;
 import mchorse.bbs_mod.settings.values.ui.ValueMotionPath;
 import mchorse.bbs_mod.settings.values.ui.ValueOnionSkin;
-import mchorse.bbs_mod.settings.values.ui.ValueOrder;
 import mchorse.bbs_mod.settings.values.ui.ValueStringKeys;
 import mchorse.bbs_mod.ui.utils.icons.Icons;
 import mchorse.bbs_mod.utils.MathUtils;
@@ -44,9 +44,8 @@ public class BBSSettings {
 	public static ValueFloat axesScale;
 	public static ValueFloat axesThickness;
 	public static ValueBoolean axesKeepScreenSize;
-	public static ValueBoolean rotate3dSphere;
+	public static ValueGizmoElements gizmoElements;
 	public static ValueInt rotate3dSphereMode;
-	public static ValueBoolean rotateHideRings;
 	public static ValueBoolean hideInactiveHandles;
 	public static ValueFloat snapTranslate;
 	public static ValueFloat snapRotate;
@@ -59,9 +58,6 @@ public class BBSSettings {
 	public static ValueBoolean poseMirrorEdit;
 	public static ValueBoolean poseAlternateInvert;
 	public static ValueBoolean poseShowDisabledBones;
-	public static ValueOrder translateHotkeyOrder;
-	public static ValueOrder scaleHotkeyOrder;
-	public static ValueOrder rotateHotkeyOrder;
 	public static ValueFloat trackballSensitivity;
 
 	public static ValueBoolean enableCursorRendering;
@@ -463,9 +459,9 @@ public class BBSSettings {
 		axesScale = builder.getFloat("axes_scale", 3F, 0F, 10F);
 		axesThickness = builder.getFloat("axes_thickness", 0.5F, 0.25F, 3F);
 		axesKeepScreenSize = builder.getBoolean("axes_keep_screen_size", true);
-		rotate3dSphere = builder.getBoolean("rotate_3d_sphere", true);
+		gizmoElements = new ValueGizmoElements("gizmo_elements");
+		builder.register(gizmoElements);
 		rotate3dSphereMode = builder.getInt("rotate_3d_sphere_mode", 1);
-		rotateHideRings = builder.getBoolean("rotate_hide_rings", false);
 		hideInactiveHandles = builder.getBoolean("hide_inactive_handles", true);
 		snapTranslate = builder.getFloat("snap_translate", 1F, 0.001F, 100F);
 		snapRotate = builder.getFloat("snap_rotate", 5F, 0.001F, 90F);
@@ -478,12 +474,6 @@ public class BBSSettings {
 		poseAlternateInvert = builder.getBoolean("pose_alternate_invert", false);
 		poseAlternateInvert.invisible();
 		poseShowDisabledBones = builder.getBoolean("pose_show_disabled_bones", false);
-		translateHotkeyOrder = new ValueOrder("translate_hotkey_order", "screen", "x", "y", "z");
-		builder.register(translateHotkeyOrder);
-		scaleHotkeyOrder = new ValueOrder("scale_hotkey_order", "x", "y", "z");
-		builder.register(scaleHotkeyOrder);
-		rotateHotkeyOrder = new ValueOrder("rotate_hotkey_order", "view", "sphere", "x", "y", "z");
-		builder.register(rotateHotkeyOrder);
 		trackballSensitivity = builder.getFloat("trackball_sensitivity", 1F, 0.05F, 2F);
 
 		builder.category("tutorials", Icons.HELP);
