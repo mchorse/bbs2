@@ -5,7 +5,6 @@ import mchorse.bbs_mod.ui.framework.UIContext;
 import mchorse.bbs_mod.ui.framework.elements.context.UIContextMenu;
 import mchorse.bbs_mod.ui.framework.elements.input.list.UIList;
 import mchorse.bbs_mod.ui.framework.elements.utils.FontRenderer;
-import mchorse.bbs_mod.ui.utils.icons.Icons;
 import mchorse.bbs_mod.utils.colors.Colors;
 
 import java.util.List;
@@ -113,7 +112,7 @@ public class UIHelpContextMenu extends UIContextMenu
                 context.batcher.box(x, y, x + this.area.w, y + h, Colors.A50 | BBSSettings.primaryColor.get());
             }
 
-            context.batcher.icon(Icons.HELP, x + 2, y + h / 2, 0, 0.5F);
+            context.batcher.icon(element.entry.icon, x + 2, y + h / 2, 0, 0.5F);
             context.batcher.text(element.entry.title.get(), x + 22, y + (h - font.getHeight()) / 2 + 1, Colors.WHITE, false);
         }
     }

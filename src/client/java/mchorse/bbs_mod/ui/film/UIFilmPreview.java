@@ -241,6 +241,13 @@ public class UIFilmPreview extends UIElement
             });
         });
 
+        /* Help entries (see UIHelp) */
+        this.onionSkin.helpKey("film.preview.onion_skin");
+        this.control.helpKey("film.preview.control");
+        this.perspective.helpKey("film.preview.camera_modes");
+        this.recordReplay.helpKey("film.preview.record_replay");
+        this.recordVideo.helpKey("film.preview.record_video");
+
         this.icons.add(this.onionSkin, this.motionPath, this.plause, this.teleport, this.flight, this.control, this.perspective, this.recordReplay, this.recordVideo);
         this.add(this.icons);
     }

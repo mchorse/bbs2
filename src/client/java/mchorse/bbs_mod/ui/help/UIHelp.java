@@ -9,6 +9,7 @@ import mchorse.bbs_mod.ui.framework.elements.UIElement;
 import mchorse.bbs_mod.ui.framework.elements.buttons.UIIcon;
 import mchorse.bbs_mod.ui.framework.elements.utils.Batcher2D;
 import mchorse.bbs_mod.ui.utils.Area;
+import mchorse.bbs_mod.ui.utils.icons.Icon;
 import mchorse.bbs_mod.ui.utils.icons.Icons;
 import mchorse.bbs_mod.utils.Direction;
 import mchorse.bbs_mod.utils.MathUtils;
@@ -32,42 +33,66 @@ import java.util.Map;
 public class UIHelp
 {
     /** How many pixels around the helped element remain fully visible */
-    public static final int HIGHLIGHT_PADDING = 5;
+    public static final int HIGHLIGHT_PADDING = 2;
 
     /** Width of the gradient ring softening the highlight's edge */
-    public static final int HIGHLIGHT_GRADIENT = 20;
+    public static final int HIGHLIGHT_GRADIENT = 5;
 
     private static final Map<String, UIHelpEntry> entries = new LinkedHashMap<>();
 
     static
     {
         /* Dashboard panels */
-        register("dashboard.morphing", UIKeys.MORPHING_TITLE, "");
-        register("dashboard.film", UIKeys.FILM_TITLE, "");
-        register("dashboard.model_blocks", UIKeys.MODEL_BLOCKS_TITLE, "");
-        register("dashboard.particles", UIKeys.PANELS_PARTICLES, "");
-        register("dashboard.textures", UIKeys.TEXTURES_TOOLTIP, "");
-        register("dashboard.audio", UIKeys.AUDIO_TITLE, "");
+        register("dashboard.morphing", Icons.MORPH, UIKeys.MORPHING_TITLE, "");
+        register("dashboard.film", Icons.FILM, UIKeys.FILM_TITLE, "");
+        register("dashboard.model_blocks", Icons.BLOCK, UIKeys.MODEL_BLOCKS_TITLE, "");
+        register("dashboard.particles", Icons.PARTICLE, UIKeys.PANELS_PARTICLES, "");
+        register("dashboard.textures", Icons.MATERIAL, UIKeys.TEXTURES_TOOLTIP, "");
+        register("dashboard.audio", Icons.SOUND, UIKeys.AUDIO_TITLE, "");
+
+        /* Film editor panels */
+        register("film.replays_list", Icons.LIST, UIKeys.FILM_REPLAY_TITLE, "");
+        register("film.replay_properties", Icons.PROPERTIES, L10n.lang("bbs.ui.help.film.replay_properties.title"), "");
+        register("film.timeline.camera", Icons.FRUSTUM, L10n.lang("bbs.ui.help.film.timeline.camera.title"), "");
+        register("film.timeline.keyframes", Icons.GRAPH, L10n.lang("bbs.ui.help.film.timeline.keyframes.title"), "");
+        register("film.timeline.actions", Icons.CONVERT, L10n.lang("bbs.ui.help.film.timeline.actions.title"), "");
+        register("film.preview", Icons.VIDEO_CAMERA, L10n.lang("bbs.ui.help.film.preview.title"), "");
+        register("film.preview.onion_skin", Icons.ONION_SKIN, UIKeys.FILM_CONTROLLER_ONION_SKIN_TITLE, "");
+        register("film.preview.control", Icons.POSE, UIKeys.FILM_CONTROLLER_KEYS_TOGGLE_CONTROL, "");
+        register("film.preview.camera_modes", Icons.ORBIT, UIKeys.FILM_CONTROLLER_KEYS_CHANGE_CAMERA_MODE, "");
+        register("film.preview.record_replay", Icons.SPHERE, UIKeys.FILM_REPLAY_RECORD, "");
+        register("film.preview.record_video", Icons.VIDEO_CAMERA, UIKeys.CAMERA_TOOLTIPS_RECORD, "");
+        register("film.properties", Icons.GEAR, L10n.lang("bbs.ui.help.film.properties.title"), "");
 
         /* Item (model block) editor menu sections */
-        register("item_editor.default", UIKeys.MODEL_BLOCKS_TRANSFORM_DEFAULT, "");
-        register("item_editor.third_person", UIKeys.MODEL_BLOCKS_TRANSFORM_THIRD_PERSON, "");
-        register("item_editor.first_person", UIKeys.MODEL_BLOCKS_TRANSFORM_FIRST_PERSON, "");
-        register("item_editor.inventory", UIKeys.MODEL_BLOCKS_TRANSFORM_INVENTORY, "");
-        register("item_editor.gun", UIKeys.GUN_ITEM_TITLE, "");
-        register("item_editor.projectile", UIKeys.GUN_PROJECTILE_TITLE, "");
-        register("item_editor.impact", UIKeys.GUN_IMPACT_TITLE, "");
-        register("item_editor.zoom", UIKeys.GUN_ZOOM_TITLE, "");
-        register("item_editor.commands", UIKeys.GUN_COMMANDS_TITLE, "");
+        register("item_editor.default", Icons.OUTLINE_SPHERE, UIKeys.MODEL_BLOCKS_TRANSFORM_DEFAULT, "");
+        register("item_editor.third_person", Icons.POSE, UIKeys.MODEL_BLOCKS_TRANSFORM_THIRD_PERSON, "");
+        register("item_editor.first_person", Icons.LIMB, UIKeys.MODEL_BLOCKS_TRANSFORM_FIRST_PERSON, "");
+        register("item_editor.inventory", Icons.SPHERE, UIKeys.MODEL_BLOCKS_TRANSFORM_INVENTORY, "");
+        register("item_editor.gun", Icons.GEAR, UIKeys.GUN_ITEM_TITLE, "");
+        register("item_editor.projectile", Icons.BULLET, UIKeys.GUN_PROJECTILE_TITLE, "");
+        register("item_editor.impact", Icons.DOWNLOAD, UIKeys.GUN_IMPACT_TITLE, "");
+        register("item_editor.zoom", Icons.SEARCH, UIKeys.GUN_ZOOM_TITLE, "");
+        register("item_editor.commands", Icons.CONSOLE, UIKeys.GUN_COMMANDS_TITLE, "");
     }
 
     /**
-     * Register a help entry. The description is looked up automatically from the
-     * lang key {@code bbs.ui.help.<key>}.
+     * Register a help entry with the default help icon. The description is looked
+     * up automatically from the lang key {@code bbs.ui.help.<key>}.
      */
     public static UIHelpEntry register(String key, IKey title, String url)
     {
-        UIHelpEntry entry = new UIHelpEntry(key, title, L10n.lang("bbs.ui.help." + key), url);
+        return register(key, Icons.HELP, title, url);
+    }
+
+    /**
+     * Register a help entry with a custom icon (shown in the help context menu).
+     * The description is looked up automatically from the lang key
+     * {@code bbs.ui.help.<key>}.
+     */
+    public static UIHelpEntry register(String key, Icon icon, IKey title, String url)
+    {
+        UIHelpEntry entry = new UIHelpEntry(key, icon, title, L10n.lang("bbs.ui.help." + key), url);
 
         entries.put(key, entry);
 

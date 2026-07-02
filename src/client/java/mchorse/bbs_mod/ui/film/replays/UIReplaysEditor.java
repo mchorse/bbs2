@@ -661,6 +661,8 @@ public class UIReplaysEditor extends UIElement
                 .editPanelTopOffset(this.filmPanel::getEditPanelTopOffsetPx);
             this.keyframeEditor.relative(this).x(CATEGORY_BAR_WIDTH).y(0).w(1F, -CATEGORY_BAR_WIDTH).h(1F);
             this.keyframeEditor.setUndoId("replay_keyframe_editor");
+            /* On the view, since in actions mode only the view gets hidden */
+            this.keyframeEditor.view.helpKey("film.timeline.keyframes");
 
             this.layoutBottomToggles();
 

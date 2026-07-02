@@ -400,6 +400,14 @@ public class UIFilmPanel extends UIDataDashboardPanel<Film> implements IFlightSu
         this.panelById.put(PANEL_FILM_PROPS_ID, this.filmProperties);
         this.selectedMainEditorPanel = this.cameraEditor;
 
+        /* Help entries (see UIHelp) */
+        this.cameraEditor.clips.helpKey("film.timeline.camera");
+        this.actionEditor.clips.helpKey("film.timeline.actions");
+        this.replayEditor.replaysList.helpKey("film.replays_list");
+        this.replayEditor.replayProperties.helpKey("film.replay_properties");
+        this.preview.helpKey("film.preview");
+        this.filmProperties.helpKey("film.properties");
+
         /* Film panel keeps common CRUD actions inside film settings menu instead of the sidebar. */
         this.iconBar.remove(this.openOverlay);
         this.iconBar.remove(this.saveIcon);
