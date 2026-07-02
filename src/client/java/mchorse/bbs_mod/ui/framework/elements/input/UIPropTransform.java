@@ -618,20 +618,19 @@ public class UIPropTransform extends UITransform
         this.pushHotkeySpace();
 
         GizmoDrag drag = this.getHotkeyDrag();
-        boolean ray = BBSSettings.transformHotkeys3dRay.get() && drag != null;
 
         /* Fixed keybind targets (Blender-like): G grabs in the view plane,
          * S scales all axes at once, R rotates in the view plane and cycles
          * to the sphere on a repeated press; X/Y/Z then constrain to exact
          * axes (Shift+axis excludes one). The gizmo elements setting never
          * filters these — it only affects rendering and mouse picking. The
-         * view-driven targets need the 3D ray; without one the operation
-         * starts constrained to the X axis instead. */
+         * view-driven targets need a rendered gizmo to cast rays against;
+         * without one the operation starts constrained to the X axis instead. */
         if (mode == 1)
         {
             this.enableScaleAll(drag, true);
         }
-        else if (!ray)
+        else if (drag == null)
         {
             this.enableHotkeyAxis(mode, Axis.X, drag);
         }
@@ -1024,11 +1023,6 @@ public class UIPropTransform extends UITransform
 
     private boolean useRayDrag()
     {
-        if (this.hotkeyMode && !BBSSettings.transformHotkeys3dRay.get())
-        {
-            return false;
-        }
-
         return this.drag != null && (this.mode != 2 || this.axis2 == null || this.rotateKind == RotateKind.TRACKBALL);
     }
 

@@ -104,7 +104,7 @@ public class UIDashboard extends UIBaseMenu
         this.chalkboard = new UIChalkboard();
         this.chalkboard.full(this.getRoot());
 
-        this.panels.pinned.add(this.help, this.settings);
+        this.panels.pinned.add(this.settings, this.help);
         this.getRoot().prepend(this.orbitUI);
         this.getRoot().add(this.orbitKeysUI);
         this.getRoot().add(this.chalkboard);

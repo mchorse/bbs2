@@ -52,7 +52,7 @@ public class UIHelp
 
         /* Film editor panels */
         register("film.replays_list", Icons.LIST, UIKeys.FILM_REPLAY_TITLE, "");
-        register("film.replay_properties", Icons.PROPERTIES, L10n.lang("bbs.ui.help.fnnilm.replay_properties.title"), "");
+        register("film.replay_properties", Icons.PROPERTIES, L10n.lang("bbs.ui.help.film.replay_properties.title"), "");
         register("film.timeline.camera", Icons.FRUSTUM, L10n.lang("bbs.ui.help.film.timeline.camera.title"), "");
         register("film.timeline.keyframes", Icons.GRAPH, L10n.lang("bbs.ui.help.film.timeline.keyframes.title"), "");
         register("film.timeline.actions", Icons.CONVERT, L10n.lang("bbs.ui.help.film.timeline.actions.title"), "");
