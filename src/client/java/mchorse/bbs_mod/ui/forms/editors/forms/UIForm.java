@@ -106,7 +106,7 @@ public abstract class UIForm <T extends Form> extends UIPanelBase<UIFormPanel<T>
     {
         UIGeneralFormPanel panel = new UIGeneralFormPanel(this);
 
-        this.registerPanel(panel, UIKeys.FORMS_EDITORS_GENERAL, Icons.GEAR);
+        this.registerPanel(panel, UIKeys.FORMS_EDITORS_GENERAL, Icons.GEAR).helpKey("form_editor.general");
 
         this.generalPanel = panel;
         this.general = panel.transform;

@@ -74,6 +74,23 @@ public class UIHelp
         register("item_editor.impact", Icons.DOWNLOAD, UIKeys.GUN_IMPACT_TITLE, "");
         register("item_editor.zoom", Icons.SEARCH, UIKeys.GUN_ZOOM_TITLE, "");
         register("item_editor.commands", Icons.CONSOLE, UIKeys.GUN_COMMANDS_TITLE, "");
+
+        /* Form editor panels (icons opening them, see UIForm subclasses) */
+        register("form_editor.general", Icons.GEAR, UIKeys.FORMS_EDITORS_GENERAL, "");
+        register("form_editor.model_pose", Icons.POSE, UIKeys.FORMS_EDITORS_MODEL_POSE, "");
+        register("form_editor.model_ik", Icons.LIMB, UIKeys.FORMS_EDITORS_MODEL_IK, "");
+        register("form_editor.model_physics", Icons.DROP, UIKeys.FORMS_EDITORS_MODEL_PHYSICS_TITLE, "");
+        register("form_editor.model_constraints", Icons.LOCKED, UIKeys.FORMS_EDITORS_MODEL_CONSTRAINTS_TITLE, "");
+        register("form_editor.actions", Icons.MORE, UIKeys.FORMS_EDITORS_ACTIONS_TITLE, "");
+        register("form_editor.billboard", Icons.MATERIAL, UIKeys.FORMS_EDITORS_BILLBOARD_TITLE, "");
+        register("form_editor.block", Icons.BLOCK, UIKeys.FORMS_EDITORS_BLOCK_TITLE, "");
+        register("form_editor.extruded", Icons.MATERIAL, UIKeys.FORMS_EDITORS_EXTRUDED_TITLE, "");
+        register("form_editor.item", Icons.LINE, UIKeys.FORMS_EDITORS_ITEM_TITLE, "");
+        register("form_editor.label", Icons.FONT, UIKeys.FORMS_EDITORS_LABEL_TITLE, "");
+        register("form_editor.mob", Icons.MORPH, UIKeys.FORMS_EDITORS_MOB_TITLE, "");
+        register("form_editor.trail", Icons.PLAY, UIKeys.FORMS_EDITORS_TRAIL_TITLE, "");
+        register("form_editor.vanilla_particle", Icons.PARTICLE, UIKeys.FORMS_EDITORS_VANILLA_PARTICLE_TITLE, "");
+        register("form_editor.framebuffer", Icons.CAMERA, UIKeys.FORMS_EDITORS_FRAMEBUFFER_TITLE, "");
     }
 
     /**
@@ -119,9 +136,7 @@ public class UIHelp
 
     public static void openContextMenu(UIContext context)
     {
-        List<UIHelpTarget> targets = new ArrayList<>();
-
-        collect(context.menu.getRoot(), targets);
+        List<UIHelpTarget> targets = collect(context.menu.getRoot()).targets;
 
         if (targets.isEmpty())
         {
@@ -134,15 +149,41 @@ public class UIHelp
     }
 
     /**
-     * Recursively collect visible elements with registered help keys. Elements
-     * implementing {@link IUIHelpBlocker} contribute their own key, but their
-     * children aren't traversed.
+     * Recursively collect visible elements with registered help keys, bottom-up (from
+     * leaves toward the root). A visible {@link IUIHelpBlocker} that actually contains
+     * help entries "claims" the scope: only its own subtree is returned and everything
+     * outside it (its ancestors and their other branches) is discarded. This is what
+     * makes the form editor's panels the only entries offered while the form palette
+     * covers the screen, yet still lets the palette fall through to its parent's help
+     * (e.g. the dashboard's "Morphing" entry) when it holds nothing itself &mdash; such
+     * as when the form list, not the editor, is shown. The innermost claiming blocker
+     * wins, so nested overlays scope correctly too.
      */
-    private static void collect(UIElement element, List<UIHelpTarget> targets)
+    private static Scan collect(UIElement element)
     {
         if (!element.isVisible())
         {
-            return;
+            return new Scan(new ArrayList<>(), false);
+        }
+
+        List<UIHelpTarget> targets = new ArrayList<>();
+
+        for (IUIElement child : element.getChildren())
+        {
+            if (!(child instanceof UIElement))
+            {
+                continue;
+            }
+
+            Scan scan = collect((UIElement) child);
+
+            /* A blocker below claimed the scope: it is the whole answer, drop the rest */
+            if (scan.claimed)
+            {
+                return scan;
+            }
+
+            targets.addAll(scan.targets);
         }
 
         String key = element.getHelpKey();
@@ -157,17 +198,19 @@ public class UIHelp
             }
         }
 
-        if (element instanceof IUIHelpBlocker)
-        {
-            return;
-        }
+        return new Scan(targets, element instanceof IUIHelpBlocker && !targets.isEmpty());
+    }
 
-        for (IUIElement child : element.getChildren())
+    /** Result of a subtree scan: the collected targets and whether a blocker claimed the scope. */
+    private static class Scan
+    {
+        private final List<UIHelpTarget> targets;
+        private final boolean claimed;
+
+        public Scan(List<UIHelpTarget> targets, boolean claimed)
         {
-            if (child instanceof UIElement)
-            {
-                collect((UIElement) child, targets);
-            }
+            this.targets = targets;
+            this.claimed = claimed;
         }
     }
 
