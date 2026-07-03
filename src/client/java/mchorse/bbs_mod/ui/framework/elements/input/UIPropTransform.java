@@ -27,8 +27,6 @@ import mchorse.bbs_mod.utils.colors.Colors;
 import mchorse.bbs_mod.utils.pose.Transform;
 import net.minecraft.client.MinecraftClient;
 import org.joml.Matrix3f;
-import org.joml.Quaternionf;
-import org.joml.Vector3d;
 import org.joml.Vector3f;
 import org.lwjgl.glfw.GLFW;
 
@@ -40,9 +38,6 @@ public class UIPropTransform extends UITransform implements GizmoContext
     private static final double[] CURSOR_X = new double[1];
     private static final double[] CURSOR_Y = new double[1];
 
-    /** Base degrees of view-axis (arcball) roll per mouse-wheel notch while
-     *  trackball-dragging; Alt divides it by 5 (fine), Ctrl multiplies by 5 (coarse). */
-    private static final float TRACKBALL_WHEEL_DEG = 5F;
     /** Cursor-speed multiplier for a ray gesture while Shift is held (precision drag). */
     private static final float FINE_DRAG_FACTOR = 0.1F;
 
@@ -68,52 +63,8 @@ public class UIPropTransform extends UITransform implements GizmoContext
     /** The scale gesture family (axis/plane scale, uniform all-axes scale). */
     private final ScaleGizmo scaleGizmo = new ScaleGizmo();
 
-    /** World-space direction of the active handle, captured at drag start. */
-    private final Vector3f dragAxisDir = new Vector3f();
-    /** Axis the rotation composes about, expressed in the bone's parent frame and
-     *  captured at drag start: the view axis for VIEW, the grabbed ring's axis for
-     *  LOCAL-space ring drags. */
-    private final Vector3f rotateParentAxis = new Vector3f();
-    /** Original unit ring direction (perpendicular to rotation axis) captured at the very start of the drag. */
-    private final Vector3f initialDragRingVec = new Vector3f();
-    private float accumulatedRotateDeg;
-    /** Previous cursor angle (radians) around the projected gizmo center, unwrapped each frame. */
-    private float dragLastScreenAngle;
-    /** Maps screen-space angular motion to a rotation about {@link #dragAxisDir} (+1 or -1). */
-    private float dragRotateSign = 1F;
-    /** Screen right/up axes in the bone's parent frame, captured at trackball-drag start. */
-    private final Vector3f trackballRightLocal = new Vector3f();
-    private final Vector3f trackballUpLocal = new Vector3f();
-    /** Previous cursor position, for the trackball's frame-to-frame mouse delta. */
-    private int trackballLastX;
-    private int trackballLastY;
-    /** Net cursor offset (pixels) since the trackball drag began, carried across
-     *  cursor wraps. The rotation is rebuilt from this absolute offset and the
-     *  cached start orientation every frame — never from the previous frame — so a
-     *  looping drag returns to the exact starting rotation instead of accumulating
-     *  roll (the classic incremental-trackball drift). */
-    private float trackballAccumX;
-    private float trackballAccumY;
-    /** View axis (toward the camera) in the bone's parent frame, captured at
-     *  trackball-drag start — the mouse wheel rolls about this for arcball motion. */
-    private final Vector3f trackballViewLocal = new Vector3f();
-    /** Accumulated wheel-driven view-axis roll (degrees) for the current trackball drag. */
-    private float trackballRollDeg;
-    /** World-space unit axis from the sphere centre toward the camera, captured at arcball start. */
-    private final Vector3f arcballViewWorld = new Vector3f();
-    /** World→parent-frame rotation captured at arcball start (constant for the drag). */
-    private final Matrix3f arcballParentInverse = new Matrix3f();
-    /** Grab direction on the ball (parent frame) at the current anchor. */
-    private final Vector3f arcballStartLocal = new Vector3f();
-    /** Cursor's current direction on the ball (parent frame). */
-    private final Vector3f arcballCurrentLocal = new Vector3f();
-    /** Arc segments folded in by re-anchors (cursor wraps), parent frame. Within
-     *  one anchor the rotation stays a pure function of the cursor position. */
-    private final Quaternionf arcballAccum = new Quaternionf();
-    /** World-space radius of the rendered sphere, captured at arcball start. */
-    private float arcballRadius;
-    /** Whether the arcball anchor state is valid (guards the re-anchor fold). */
-    private boolean arcballAnchored;
+    /** The rotation gesture family (axis ring, trackball, arcball, view); its per-flavour scratch lives inside it. */
+    private final RotateGizmo rotateGizmo = new RotateGizmo();
     private boolean dragHasStart;
     private RotateKind rotateKind = RotateKind.AXIS;
     /**
@@ -481,18 +432,18 @@ public class UIPropTransform extends UITransform implements GizmoContext
 
     public Vector3f getInitialDragRingVec()
     {
-        return this.initialDragRingVec;
+        return this.dragState.initialDragRingVec;
     }
 
     /** World-space axis of the active ring drag, as captured at its start. */
     public Vector3f getDragAxisDir()
     {
-        return this.dragAxisDir;
+        return this.dragState.dragAxisDir;
     }
 
     public float getAccumulatedRotateDeg()
     {
-        return this.accumulatedRotateDeg;
+        return this.dragState.accumulatedRotateDeg;
     }
 
     public GizmoDrag getDrag()
@@ -771,10 +722,8 @@ public class UIPropTransform extends UITransform implements GizmoContext
         this.cache.copy(this.transform);
         Gizmo.INSTANCE.trackTransform(this);
 
-        this.trackballAccumX = 0F;
-        this.trackballAccumY = 0F;
-        this.trackballRollDeg = 0F;
-        this.beginRayRotateTrackball(context.mouseX, context.mouseY);
+        this.rotateGizmo.resetSphere();
+        this.rotateGizmo.begin(this, context.mouseX, context.mouseY);
 
         if (!this.handler.hasParent())
         {
@@ -818,10 +767,8 @@ public class UIPropTransform extends UITransform implements GizmoContext
         this.cache.copy(this.transform);
         Gizmo.INSTANCE.trackTransform(this);
 
-        this.trackballRollDeg = 0F;
-        this.arcballAccum.identity();
-        this.arcballAnchored = false;
-        this.beginRayRotateArcball(context.mouseX, context.mouseY);
+        this.rotateGizmo.resetSphere();
+        this.rotateGizmo.begin(this, context.mouseX, context.mouseY);
 
         if (!this.handler.hasParent())
         {
@@ -864,7 +811,7 @@ public class UIPropTransform extends UITransform implements GizmoContext
         this.cache.copy(this.transform);
         Gizmo.INSTANCE.trackTransform(this);
 
-        this.beginRayRotateView(context.mouseX, context.mouseY);
+        this.rotateGizmo.begin(this, context.mouseX, context.mouseY);
 
         if (!this.handler.hasParent())
         {
@@ -1029,6 +976,16 @@ public class UIPropTransform extends UITransform implements GizmoContext
         return snap(value, BBSSettings.snapScale.get());
     }
 
+    public Transform getCache()
+    {
+        return this.cache;
+    }
+
+    public RotateKind getRotateKind()
+    {
+        return this.rotateKind;
+    }
+
     private boolean useRayDrag()
     {
         return this.drag != null && (this.mode != 2 || this.axis2 == null || this.rotateKind == RotateKind.TRACKBALL);
@@ -1116,10 +1073,7 @@ public class UIPropTransform extends UITransform implements GizmoContext
 
         if (this.mode == 2)
         {
-            if (this.rotateKind == RotateKind.TRACKBALL) this.applyRayRotateTrackball(mouseX, mouseY);
-            else if (this.rotateKind == RotateKind.ARCBALL) this.applyRayRotateArcball(mouseX, mouseY);
-            else if (this.rotateKind == RotateKind.VIEW) this.applyRayRotateView(mouseX, mouseY);
-            else this.applyScreenRotate(mouseX, mouseY);
+            this.rotateGizmo.apply(this, mouseX, mouseY);
 
             return;
         }
@@ -1147,85 +1101,7 @@ public class UIPropTransform extends UITransform implements GizmoContext
      * plane hit degenerates), and the per-frame deltas are unwrapped and
      * accumulated without limit so the user can wind several full turns in
      * either direction.
-     */
-    private void applyScreenRotate(int mouseX, int mouseY)
-    {
-        float current = this.screenAngle(mouseX, mouseY);
-        float delta = current - this.dragLastScreenAngle;
-
-        /* Unwrap across the ±180° seam so a small motion there registers as a
-         * small step instead of a near-full turn the other way. */
-        if (delta > MathUtils.PI) delta -= MathUtils.PI * 2F;
-        else if (delta < -MathUtils.PI) delta += MathUtils.PI * 2F;
-
-        this.dragLastScreenAngle = current;
-
-        float angleDeg = MathUtils.toDeg(delta) * this.dragRotateSign;
-
-        this.accumulatedRotateDeg += angleDeg;
-
-        /* Every space composes the whole accumulated sweep about the grabbed ring's parent-frame
-         * axis on top of the cached start orientation — including PARENT, which turns about the
-         * parent frame's fixed axes (the rings as drawn), not the bone's own like LOCAL. The snap
-         * lands on whole degrees of the sweep, since after the decomposition no single euler channel
-         * corresponds to it. */
-        this.applyAxisRotation(this.snapGizmoValue(this.accumulatedRotateDeg), this.rotateParentAxis);
-    }
-
-    /**
-     * Cursor angle (radians) around the projected gizmo center, in the viewport
-     * pixel convention (Y down) so it lines up with {@link GizmoDrag#projectToScreen}.
-     */
-    private float screenAngle(int mouseX, int mouseY)
-    {
-        return (float) Math.atan2(mouseY - this.dragState.dragScreenCenter.y, mouseX - this.dragState.dragScreenCenter.x);
-    }
-
-    /**
-     * World-space ring direction (perpendicular to the rotation axis) at the
-     * point where the drag started. Only feeds the rotation pie preview, so a
-     * perpendicular fallback is acceptable when the cursor ray runs parallel to
-     * the ring plane.
-     */
-    private Vector3f computeStartRingVec(int mouseX, int mouseY, Vector3f axisDir)
-    {
-        Vector3f ring = new Vector3f();
-        Vector3d hit = new Vector3d();
-
-        if (this.drag.intersectPlane(mouseX, mouseY, axisDir, hit))
-        {
-            ring.set(
-                (float) (hit.x - this.drag.gizmoOrigin.x),
-                (float) (hit.y - this.drag.gizmoOrigin.y),
-                (float) (hit.z - this.drag.gizmoOrigin.z)
-            );
-
-            float along = ring.dot(axisDir);
-
-            ring.sub(new Vector3f(axisDir).mul(along));
-        }
-
-        if (ring.lengthSquared() < 1.0E-8F)
-        {
-            Vector3f fallback = Math.abs(axisDir.y) < 0.9F ? new Vector3f(0F, 1F, 0F) : new Vector3f(1F, 0F, 0F);
-
-            axisDir.cross(fallback, ring);
-        }
-
-        return ring.normalize();
-    }
-
-    /**
-     * Convert the cursor's world-space delta into a contribution to
-     * {@code transform.translate} for the given handle.
-     *
-     * The math is the same for both LOCAL and GLOBAL modes: project the
-     * world delta onto the handle's world direction (with scale), then map
-     * it back into translate-space using the precomputed translate basis.
-     * This automatically handles cases where one unit of {@code translate}
-     * is not one block in world (cubic groups, scaled parents, etc.).
-     */
-    /**
+     */    /**
      * Capture the world-space anchor for ray-based translate. Recomputed when
      * the cursor wraps, so that the delta always restarts from zero relative
      * to the current pointer position.
@@ -1248,22 +1124,7 @@ public class UIPropTransform extends UITransform implements GizmoContext
                 this.scaleGizmo.begin(this, mouseX, mouseY);
                 break;
             case 2:
-                if (this.rotateKind == RotateKind.TRACKBALL)
-                {
-                    this.beginRayRotateTrackball(mouseX, mouseY);
-                }
-                else if (this.rotateKind == RotateKind.ARCBALL)
-                {
-                    this.beginRayRotateArcball(mouseX, mouseY);
-                }
-                else if (this.rotateKind == RotateKind.VIEW)
-                {
-                    this.beginRayRotateView(mouseX, mouseY);
-                }
-                else
-                {
-                    this.beginRayRotate(mouseX, mouseY);
-                }
+                this.rotateGizmo.begin(this, mouseX, mouseY);
                 break;
             default:
                 this.dragHasStart = false;
@@ -1271,530 +1132,10 @@ public class UIPropTransform extends UITransform implements GizmoContext
         }
     }
 
-    /**
-     * Anchor a trackball drag. The sphere is no longer projected onto &mdash;
-     * the turn is driven purely by cursor motion (Blender-style), so all we
-     * capture here is the screen's right/up axes mapped once into the bone's
-     * parent frame (constant for the drag) and the starting cursor position.
-     */
-    private void beginRayRotateTrackball(int mouseX, int mouseY)
-    {
-        /* Axes come from the cached start orientation, not the live one, so the
-         * screen right/up directions stay fixed for the whole drag. This also
-         * makes the call idempotent: a cursor wrap re-invokes it, and rebuilding
-         * from the unchanged cache yields the same axes (and never disturbs the
-         * accumulated offset). */
-        Matrix3f parentInverse = this.computeParentInverse(this.cache.rotate);
-
-        if (parentInverse == null)
-        {
-            this.dragHasStart = false;
-
-            return;
-        }
-
-        Matrix3f invView = this.drag.view.get3x3(new Matrix3f()).invert();
-
-        parentInverse.transform(invView.getColumn(0, new Vector3f()).normalize(), this.trackballRightLocal);
-        parentInverse.transform(invView.getColumn(1, new Vector3f()).normalize(), this.trackballUpLocal);
-        parentInverse.transform(invView.getColumn(2, new Vector3f()).normalize(), this.trackballViewLocal);
-
-        if (this.trackballRightLocal.lengthSquared() < 1.0E-8F || this.trackballUpLocal.lengthSquared() < 1.0E-8F)
-        {
-            this.dragHasStart = false;
-
-            return;
-        }
-
-        this.trackballRightLocal.normalize();
-        this.trackballUpLocal.normalize();
-        this.trackballViewLocal.normalize();
-        this.trackballLastX = mouseX;
-        this.trackballLastY = mouseY;
-        this.dragHasStart = true;
-    }
-
-    /**
-     * Roll the bone by the cursor's frame-to-frame motion: horizontal travel
-     * turns it about the screen's vertical axis, vertical travel about the
-     * screen's horizontal axis, like spinning a ball under the fingertip. The
-     * turns are rebuilt from the accumulated offset in
-     * {@link #updateTrackballRotation} (then read back as Euler), so the drag
-     * stays smooth through gimbal lock; roll comes only from the mouse wheel.
-     */
-    private void applyRayRotateTrackball(int mouseX, int mouseY)
-    {
-        int dx = mouseX - this.trackballLastX;
-        int dy = mouseY - this.trackballLastY;
-
-        this.trackballLastX = mouseX;
-        this.trackballLastY = mouseY;
-
-        if (dx == 0 && dy == 0)
-        {
-            return;
-        }
-
-        /* Track the net cursor offset since the drag began (telescoping the
-         * per-frame deltas keeps it correct across cursor wraps). */
-        this.trackballAccumX += dx;
-        this.trackballAccumY += dy;
-
-        this.updateTrackballRotation();
-    }
-
-    /**
-     * Rebuild the trackball rotation from the FIXED start orientation plus the
-     * absolute cursor offset (yaw/pitch) and the wheel-driven view-axis roll,
-     * rather than nudging the previous frame's result. Because the outcome is a
-     * pure function of those accumulated amounts — and addition commutes, unlike
-     * rotation composition — a back-and-forth drag returns to the exact starting
-     * rotation, eliminating the trackball roll drift. Shared by the cursor drag
-     * and the mouse-wheel arcball roll.
-     */
-    private void updateTrackballRotation()
-    {
-        Vector3f source = this.cache.rotate;
-
-        Matrix3f startRotation = new Matrix3f()
-            .rotationZ(source.z)
-            .rotateY(source.y)
-            .rotateX(source.x);
-
-        float sensitivity = BBSSettings.trackballSensitivity.get();
-        float yaw = MathUtils.toRad(this.trackballAccumX * sensitivity);
-        float pitch = MathUtils.toRad(this.trackballAccumY * sensitivity);
-        float roll = MathUtils.toRad(this.trackballRollDeg);
-
-        Matrix3f rotation = new Matrix3f()
-            .rotation(roll, this.trackballViewLocal)
-            .rotate(yaw, this.trackballUpLocal.x, this.trackballUpLocal.y, this.trackballUpLocal.z)
-            .rotate(pitch, this.trackballRightLocal.x, this.trackballRightLocal.y, this.trackballRightLocal.z)
-            .mul(startRotation);
-
-        Vector3f live = this.transform.rotate;
-        Vector3f euler = GizmoRotationMath.continuousEulerZYXDeg(rotation, live);
-
-        this.setR(null, euler.x, euler.y, euler.z);
-    }
-
-    /**
-     * Mouse-wheel roll while sphere-dragging: each notch rolls the object
-     * about the view axis (toward the camera), with Alt for fine (÷5) and
-     * Ctrl for coarse (×5) steps. Returns whether the wheel was consumed.
-     */
+    /** Mouse-wheel view-axis roll while sphere-dragging; see {@link RotateGizmo#scrollRoll}. */
     public boolean scrollTrackballRoll(UIContext context)
     {
-        if (!this.editing || !this.isSphereRotate() || !this.dragHasStart || this.transform == null)
-        {
-            return false;
-        }
-
-        float step = GizmoContext.applyStepModifiers((float) (context.mouseWheel * TRACKBALL_WHEEL_DEG));
-
-        this.trackballRollDeg += step;
-
-        if (this.rotateKind == RotateKind.ARCBALL) this.updateArcballRotation();
-        else this.updateTrackballRotation();
-
-        return true;
-    }
-
-    /**
-     * Anchor an arcball drag: capture the sphere's world placement, the
-     * world&rarr;parent map and the grab direction under the cursor. A cursor
-     * wrap re-invokes this; the arc swept so far is folded into
-     * {@link #arcballAccum} first, so the fresh anchor continues from the
-     * current orientation instead of jumping back to the start.
-     */
-    private void beginRayRotateArcball(int mouseX, int mouseY)
-    {
-        if (this.arcballAnchored)
-        {
-            this.arcballAccum.premul(new Quaternionf().rotationTo(this.arcballStartLocal, this.arcballCurrentLocal));
-            this.arcballAnchored = false;
-        }
-
-        Matrix3f parentInverse = this.computeParentInverse(this.cache.rotate);
-        float radius = Gizmo.INSTANCE.getSphereWorldRadius();
-
-        if (parentInverse == null || radius <= 0F)
-        {
-            this.dragHasStart = false;
-
-            return;
-        }
-
-        Vector3f view = new Vector3f(
-            (float) (this.drag.cameraOrigin.x - this.drag.gizmoOrigin.x),
-            (float) (this.drag.cameraOrigin.y - this.drag.gizmoOrigin.y),
-            (float) (this.drag.cameraOrigin.z - this.drag.gizmoOrigin.z)
-        );
-
-        if (view.lengthSquared() < 1.0E-8F)
-        {
-            this.dragHasStart = false;
-
-            return;
-        }
-
-        this.arcballViewWorld.set(view.normalize());
-        this.arcballRadius = radius;
-        this.arcballParentInverse.set(parentInverse);
-
-        /* Screen axes in the parent frame, for the typed-angle input and the
-         * wheel roll — captured exactly like the trackball's. */
-        Matrix3f invView = this.drag.view.get3x3(new Matrix3f()).invert();
-
-        parentInverse.transform(invView.getColumn(0, new Vector3f()).normalize(), this.trackballRightLocal);
-        parentInverse.transform(invView.getColumn(1, new Vector3f()).normalize(), this.trackballUpLocal);
-        parentInverse.transform(invView.getColumn(2, new Vector3f()).normalize(), this.trackballViewLocal);
-
-        if (this.trackballRightLocal.lengthSquared() < 1.0E-8F || this.trackballUpLocal.lengthSquared() < 1.0E-8F)
-        {
-            this.dragHasStart = false;
-
-            return;
-        }
-
-        this.trackballRightLocal.normalize();
-        this.trackballUpLocal.normalize();
-        this.trackballViewLocal.normalize();
-
-        Vector3f grab = this.mapArcball(mouseX, mouseY, new Vector3f());
-
-        if (grab == null)
-        {
-            this.dragHasStart = false;
-
-            return;
-        }
-
-        this.arcballParentInverse.transform(grab, this.arcballStartLocal).normalize();
-        this.arcballCurrentLocal.set(this.arcballStartLocal);
-        this.arcballAnchored = true;
-        this.dragHasStart = true;
-    }
-
-    /**
-     * Map the cursor to a unit direction from the sphere's centre, in world
-     * space. The cursor ray is dropped onto the camera-facing plane through
-     * the centre; inside the ball the offset lifts onto the sphere's surface,
-     * outside it follows Bell's hyperbola, so the turn degrades into a
-     * view-axis roll smoothly &mdash; no seam at the silhouette. Returns
-     * {@code null} when the ray misses the plane entirely.
-     */
-    private Vector3f mapArcball(int mouseX, int mouseY, Vector3f out)
-    {
-        Vector3d hit = new Vector3d();
-
-        if (!this.drag.intersectPlane(mouseX, mouseY, this.arcballViewWorld, hit))
-        {
-            return null;
-        }
-
-        float px = (float) (hit.x - this.drag.gizmoOrigin.x);
-        float py = (float) (hit.y - this.drag.gizmoOrigin.y);
-        float pz = (float) (hit.z - this.drag.gizmoOrigin.z);
-        float r = this.arcballRadius;
-        float dSq = px * px + py * py + pz * pz;
-        float z = dSq < r * r / 2F
-            ? (float) Math.sqrt(r * r - dSq)
-            : r * r / (2F * (float) Math.sqrt(dSq));
-
-        out.set(this.arcballViewWorld).mul(z).add(px, py, pz);
-
-        return out.normalize();
-    }
-
-    /**
-     * Turn the grabbed point to follow the cursor: the point picked on the
-     * ball at anchor time stays under the fingertip as it drags.
-     */
-    private void applyRayRotateArcball(int mouseX, int mouseY)
-    {
-        Vector3f current = this.mapArcball(mouseX, mouseY, new Vector3f());
-
-        if (current == null)
-        {
-            return;
-        }
-
-        this.arcballParentInverse.transform(current, this.arcballCurrentLocal).normalize();
-        this.updateArcballRotation();
-    }
-
-    /**
-     * Rebuild the arcball rotation from the cached start orientation plus the
-     * single shortest arc from the anchored grab direction to the cursor's
-     * current one (the folded {@link #arcballAccum} segments and the wheel
-     * roll on top). Within one anchor the result is a pure function of the
-     * cursor position, so backtracking the drag restores the exact starting
-     * rotation. Shared by the cursor drag and the mouse-wheel roll.
-     */
-    private void updateArcballRotation()
-    {
-        Vector3f source = this.cache.rotate;
-
-        Matrix3f startRotation = new Matrix3f()
-            .rotationZ(source.z)
-            .rotateY(source.y)
-            .rotateX(source.x);
-
-        Quaternionf arc = new Quaternionf()
-            .rotationTo(this.arcballStartLocal, this.arcballCurrentLocal)
-            .mul(this.arcballAccum);
-
-        Matrix3f rotation = new Matrix3f()
-            .rotation(MathUtils.toRad(this.trackballRollDeg), this.trackballViewLocal)
-            .rotate(arc)
-            .mul(startRotation);
-
-        Vector3f live = this.transform.rotate;
-        Vector3f euler = GizmoRotationMath.continuousEulerZYXDeg(rotation, live);
-
-        this.setR(null, euler.x, euler.y, euler.z);
-    }
-
-    /**
-     * Anchor a view-plane rotation: the axis is fixed to the gizmo-to-camera
-     * direction, and the angle comes from sweeping the cursor around the
-     * projected gizmo center, exactly like the per-axis ring. Unlike a single
-     * ring, the resulting world-space turn is spread across all three rotate
-     * components (see {@link #applyRayRotateView}), so it stays "common" to the
-     * three axes.
-     */
-    private void beginRayRotateView(int mouseX, int mouseY)
-    {
-        Vector3f viewAxis = new Vector3f(
-            (float) (this.drag.cameraOrigin.x - this.drag.gizmoOrigin.x),
-            (float) (this.drag.cameraOrigin.y - this.drag.gizmoOrigin.y),
-            (float) (this.drag.cameraOrigin.z - this.drag.gizmoOrigin.z)
-        );
-
-        if (viewAxis.lengthSquared() < 1.0E-8F || !this.drag.projectToScreen(this.drag.gizmoOrigin, this.dragState.dragScreenCenter))
-        {
-            this.dragHasStart = false;
-
-            return;
-        }
-
-        this.dragAxisDir.set(viewAxis.normalize());
-        this.dragLastScreenAngle = this.screenAngle(mouseX, mouseY);
-
-        /* The axis points at the camera (out of the screen), so an increasing
-         * screen angle (clockwise, Y down) is a negative turn about it &mdash;
-         * same convention {@link #beginRayRotate} derives for any axis. */
-        this.dragRotateSign = -1F;
-        this.accumulatedRotateDeg = 0;
-
-        /* Express the view axis once in the bone's parent frame; it stays
-         * constant for the whole drag, while applyRayRotateView premultiplies
-         * the live rotation by a turn about it. */
-        Matrix3f parentInverse = this.computeParentInverse(this.transform.rotate);
-
-        if (parentInverse == null)
-        {
-            this.dragHasStart = false;
-
-            return;
-        }
-
-        parentInverse.transform(this.dragAxisDir, this.rotateParentAxis);
-
-        if (this.rotateParentAxis.lengthSquared() < 1.0E-8F)
-        {
-            this.dragHasStart = false;
-
-            return;
-        }
-
-        this.rotateParentAxis.normalize();
-        this.dragHasStart = true;
-    }
-
-    /**
-     * World-direction &rarr; bone-parent-frame map captured at drag start:
-     * {@code parent^-1 = startEulerAxes * rotateAxes^-1}. {@code rotateAxes}
-     * already folds in the parent and any model flips, so this recovers the
-     * pure parent rotation; it is constant for the whole drag since the parent
-     * doesn't move. Returns {@code null} when {@code rotateAxes} is degenerate.
-     */
-    private Matrix3f computeParentInverse(Vector3f sourceRadians)
-    {
-        Matrix3f rotateAxesInverse = new Matrix3f(this.drag.rotateAxes);
-
-        if (Math.abs(rotateAxesInverse.determinant()) < 1.0E-4F)
-        {
-            return null;
-        }
-
-        return GizmoRotationMath.eulerAxes(sourceRadians).mul(rotateAxesInverse.invert());
-    }
-
-    /**
-     * Turn the edited rotation by the angle swept around the screen center,
-     * about the view axis. Rather than solving per-frame Euler deltas (which the
-     * matrix inverse makes unstable near gimbal lock &mdash; a full 360 sweep
-     * passes through it and twitches), it premultiplies the live rotation matrix
-     * by the spin and reads the Euler angles back out. The orientation stays
-     * continuous through gimbal; only its Euler representation jumps, which is
-     * invisible. The spin axis is the constant parent-frame {@link #rotateParentAxis}.
-     */
-    private void applyRayRotateView(int mouseX, int mouseY)
-    {
-        float current = this.screenAngle(mouseX, mouseY);
-        float delta = current - this.dragLastScreenAngle;
-
-        if (delta > MathUtils.PI) delta -= MathUtils.PI * 2F;
-        else if (delta < -MathUtils.PI) delta += MathUtils.PI * 2F;
-
-        this.dragLastScreenAngle = current;
-
-        float angle = delta * this.dragRotateSign;
-
-        if (angle == 0F)
-        {
-            return;
-        }
-
-        this.accumulatedRotateDeg += MathUtils.toDeg(angle);
-
-        Vector3f source = this.transform.rotate;
-
-        Matrix3f rotation = new Matrix3f()
-            .rotation(angle, this.rotateParentAxis)
-            .mul(new Matrix3f().rotationZ(source.z).rotateY(source.y).rotateX(source.x));
-
-        Vector3f euler = GizmoRotationMath.continuousEulerZYXDeg(rotation, source);
-
-        this.setR(null, euler.x, euler.y, euler.z);
-    }
-
-    private void beginRayRotate(int mouseX, int mouseY)
-    {
-        /* Every space composes the sweep about the ring the user actually grabbed, so the rendered
-         * gizmo axis is the right one by definition — whether the gizmo is drawn in the bone's own
-         * frame (LOCAL), the parent's (PARENT) or world-aligned (WORLD). */
-        Vector3f axisDir = this.drag.gizmoWorldAxes.getColumn(this.axis.ordinal(), new Vector3f());
-
-        if (axisDir.lengthSquared() < 1.0E-8F)
-        {
-            this.dragHasStart = false;
-
-            return;
-        }
-
-        axisDir.normalize();
-        this.dragAxisDir.set(axisDir);
-
-        /* Screen-space ring rotation pivots around the gizmo origin projected to
-         * the viewport. If the origin can't be projected (behind the camera)
-         * there's nothing sensible to orbit around, so bail. */
-        if (!this.drag.projectToScreen(this.drag.gizmoOrigin, this.dragState.dragScreenCenter))
-        {
-            this.dragHasStart = false;
-
-            return;
-        }
-
-        this.dragLastScreenAngle = this.screenAngle(mouseX, mouseY);
-
-        /* A positive rotation about +axis shows up as an increasing screen angle
-         * (atan2 with Y pointing down) when the axis points away from the camera
-         * (into the screen), and a decreasing one when it points back at it. */
-        Vector3f intoScreen = new Vector3f(
-            (float) (this.drag.gizmoOrigin.x - this.drag.cameraOrigin.x),
-            (float) (this.drag.gizmoOrigin.y - this.drag.cameraOrigin.y),
-            (float) (this.drag.gizmoOrigin.z - this.drag.cameraOrigin.z)
-        );
-
-        this.dragRotateSign = Math.signum(axisDir.dot(intoScreen));
-
-        if (this.dragRotateSign == 0F)
-        {
-            this.dragRotateSign = 1F;
-        }
-
-        this.initialDragRingVec.set(this.computeStartRingVec(mouseX, mouseY, axisDir));
-        this.accumulatedRotateDeg = 0;
-
-        Matrix3f parentInverse = this.computeParentInverse(this.transform.rotate);
-
-        if (parentInverse == null)
-        {
-            this.dragHasStart = false;
-
-            return;
-        }
-
-        parentInverse.transform(axisDir, this.rotateParentAxis);
-
-        if (this.rotateParentAxis.lengthSquared() < 1.0E-8F)
-        {
-            this.dragHasStart = false;
-
-            return;
-        }
-
-        this.rotateParentAxis.normalize();
-
-        /* PARENT space turns about the parent frame's own axes, which in that frame
-         * ARE the canonical basis vectors at any pose — so snap to the exact axis and
-         * drop the numeric rotateAxes round-trip, whose ~1-2° tilt explodes into X/Z
-         * runaway at the gimbal pole. The sign is kept from the rendered axis so a
-         * cubic model's Ry(180) flip doesn't invert the X/Z drag direction. */
-        if (this.getSpace() == TransformSpace.PARENT)
-        {
-            Vector3f canonical = new Vector3f(
-                this.axis == Axis.X ? 1F : 0F,
-                this.axis == Axis.Y ? 1F : 0F,
-                this.axis == Axis.Z ? 1F : 0F
-            );
-
-            if (this.rotateParentAxis.dot(canonical) < 0F)
-            {
-                canonical.negate();
-            }
-
-            this.rotateParentAxis.set(canonical);
-        }
-        else if (this.getSpace() == TransformSpace.LOCAL)
-        {
-            /* LOCAL turns about the bone's OWN axes: the canonical basis vector
-             * carried into the parent frame by the bone's start rotation
-             * (Rstart · e_axis, Rstart = the cached start euler the drag composes
-             * onto). At rest that's canonical; for a turned bone it follows the
-             * bone. Exact, unlike the numeric estimate whose tilt blows X/Z up at
-             * the pole. Sign kept from the rendered axis (cubic Ry(180) flip). */
-            Vector3f boneAxis = new Matrix3f()
-                .rotationZ(this.cache.rotate.z)
-                .rotateY(this.cache.rotate.y)
-                .rotateX(this.cache.rotate.x)
-                .transform(new Vector3f(
-                    this.axis == Axis.X ? 1F : 0F,
-                    this.axis == Axis.Y ? 1F : 0F,
-                    this.axis == Axis.Z ? 1F : 0F
-                ));
-
-            if (boneAxis.lengthSquared() > 1.0E-8F)
-            {
-                boneAxis.normalize();
-
-                if (this.rotateParentAxis.dot(boneAxis) < 0F)
-                {
-                    boneAxis.negate();
-                }
-
-                this.rotateParentAxis.set(boneAxis);
-            }
-        }
-
-        /* Freeze the ring at this orientation so it stays put while we drag,
-         * instead of writhing as the live rotation is recomposed each frame. */
-        Gizmo.INSTANCE.bakeRotation();
-
-        this.dragHasStart = true;
+        return this.rotateGizmo.scrollRoll(this, context);
     }
 
     private Vector3f getValue()
@@ -1833,7 +1174,7 @@ public class UIPropTransform extends UITransform implements GizmoContext
         this.scaleAll = false;
         this.drag = null;
         this.dragHasStart = false;
-        this.arcballAnchored = false;
+        this.rotateGizmo.resetSphere();
         this.fineHasLast = false;
         this.numeric.clear();
         this.popHotkeySpace();
@@ -2049,7 +1390,7 @@ public class UIPropTransform extends UITransform implements GizmoContext
          * WORLD included — the parent/world fixed axes, not the bone's own). */
         if (this.useRayDrag() && this.dragHasStart)
         {
-            this.applyAxisRotation(value, this.rotateParentAxis);
+            this.applyAxisRotation(value, this.dragState.rotateParentAxis);
 
             return;
         }
@@ -2079,12 +1420,12 @@ public class UIPropTransform extends UITransform implements GizmoContext
 
     private void applyNumericView(double value)
     {
-        this.applyAxisRotation(value, this.rotateParentAxis);
+        this.applyAxisRotation(value, this.dragState.rotateParentAxis);
     }
 
     private void applyNumericTrackball(double value)
     {
-        this.applyAxisRotation(value, this.trackballAxis == Axis.Y ? this.trackballRightLocal : this.trackballUpLocal);
+        this.applyAxisRotation(value, this.trackballAxis == Axis.Y ? this.dragState.trackballRightLocal : this.dragState.trackballUpLocal);
     }
 
     /**
@@ -2095,7 +1436,7 @@ public class UIPropTransform extends UITransform implements GizmoContext
      * captured at drag start and stays constant; unwrapping against the live
      * values keeps the channels continuous across decomposition seams.
      */
-    private void applyAxisRotation(double degrees, Vector3f parentAxis)
+    public void applyAxisRotation(double degrees, Vector3f parentAxis)
     {
         if (parentAxis.lengthSquared() < 1.0E-8F)
         {
@@ -2157,7 +1498,7 @@ public class UIPropTransform extends UITransform implements GizmoContext
         return step <= 0F ? value : Math.round(value / step) * (double) step;
     }
 
-    private double snapGizmoValue(double value)
+    public double snapGizmoValue(double value)
     {
         if (this.rotateKind != RotateKind.AXIS || !this.shouldSnap(2))
         {
@@ -2585,18 +1926,6 @@ public class UIPropTransform extends UITransform implements GizmoContext
                 context.batcher.textCard(numericLabel, nx, ny, Colors.WHITE, BBSColors.primaryColor(Colors.A50));
             }
         }
-    }
-
-    /**
-     * Which flavour of rotation a drag performs: around a single gizmo ring
-     * ({@link #AXIS}), freely by cursor motion ({@link #TRACKBALL}), by
-     * gripping a point on the ball ({@link #ARCBALL}), or in the screen plane
-     * about the view axis ({@link #VIEW}) &mdash; the ring shared by all three
-     * axes. The sphere starts trackball or arcball per the user's setting.
-     */
-    public enum RotateKind
-    {
-        AXIS, TRACKBALL, ARCBALL, VIEW;
     }
 
     public static class UITransformHandler extends UIElement

@@ -34,4 +34,22 @@ public class GizmoDragState
 
     /** Projected gizmo origin in viewport pixels, captured at drag start (all-axes scale, rotation rings). */
     public final Vector2f dragScreenCenter = new Vector2f();
+
+    /* Rotation scratch shared with the numeric-apply path and the gizmo renderer's drag feedback. */
+
+    /** World-space direction of the active rotation handle, captured at drag start. */
+    public final Vector3f dragAxisDir = new Vector3f();
+
+    /** Axis the rotation composes about, in the bone's parent frame, captured at drag start. */
+    public final Vector3f rotateParentAxis = new Vector3f();
+
+    /** Original unit ring direction (perpendicular to the rotation axis) at the very start of the drag. */
+    public final Vector3f initialDragRingVec = new Vector3f();
+
+    /** Total signed degrees swept so far this rotation drag (feeds the pie preview and the snap). */
+    public float accumulatedRotateDeg;
+
+    /** Screen right/up axes in the bone's parent frame, captured at sphere-drag start (shared with numeric input). */
+    public final Vector3f trackballRightLocal = new Vector3f();
+    public final Vector3f trackballUpLocal = new Vector3f();
 }

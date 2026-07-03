@@ -2,8 +2,10 @@ package mchorse.bbs_mod.ui.framework.elements.input;
 
 import mchorse.bbs_mod.graphics.window.Window;
 import mchorse.bbs_mod.ui.utils.GizmoDrag;
+import mchorse.bbs_mod.ui.utils.TransformSpace;
 import mchorse.bbs_mod.utils.Axis;
 import mchorse.bbs_mod.utils.pose.Transform;
+import org.joml.Vector3f;
 
 /**
  * The narrow surface a gizmo gesture ({@link GizmoGesture}) is allowed to touch on its host editor:
@@ -57,6 +59,26 @@ public interface GizmoContext
 
     /** Snap a scale factor onto the configured scale grid. */
     double snapScaleGrid(double value);
+
+    /** Which rotation flavour the active drag performs (axis ring / trackball / arcball / view). */
+    RotateKind getRotateKind();
+
+    /** Whether the active rotation is a sphere drag (trackball or arcball). */
+    boolean isSphereRotate();
+
+    /** The active editing space (world / parent / local). */
+    TransformSpace getSpace();
+
+    /** The cached start transform the drag composes onto. */
+    Transform getCache();
+
+    void setR(Axis axis, double x, double y, double z);
+
+    /** Compose a turn of {@code degrees} about a fixed parent-frame axis onto the cached start orientation. */
+    void applyAxisRotation(double degrees, Vector3f parentAxis);
+
+    /** Snap a rotation angle onto the configured grid when axis-ring snapping is active, else return it. */
+    double snapGizmoValue(double value);
 
     /** Alt makes a wheel/gizmo step fine (÷5), Ctrl makes it coarse (×5); both or neither leave it as-is. */
     static float applyStepModifiers(float step)
