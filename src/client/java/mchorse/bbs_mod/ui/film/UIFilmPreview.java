@@ -2,7 +2,6 @@ package mchorse.bbs_mod.ui.film;
 
 import com.mojang.blaze3d.systems.RenderSystem;
 import mchorse.bbs_mod.BBSModClient;
-import mchorse.bbs_mod.BBSColors;
 import mchorse.bbs_mod.BBSSettings;
 import mchorse.bbs_mod.audio.AudioRenderer;
 import mchorse.bbs_mod.camera.Camera;
@@ -452,7 +451,7 @@ public class UIFilmPreview extends UIElement
         Area a = this.icons.area;
 
         /* Render icon bar */
-        int barShade = BBSColors.isLightTheme() ? (Colors.A50 | 0xFFFFFF) : Colors.A50;
+        int barShade = Colors.A50;
         context.batcher.gradientVBox(a.x, a.y, a.ex(), a.ey(), 0, barShade);
 
         if (this.panel.isFlying()) UIDashboardPanels.renderHighlight(context.batcher, this.flight.area, Direction.BOTTOM);

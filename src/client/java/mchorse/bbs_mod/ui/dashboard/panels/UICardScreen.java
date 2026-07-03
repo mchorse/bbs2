@@ -48,7 +48,7 @@ public abstract class UICardScreen extends UIElement
         int deep = BBSColors.deepSurface();
 
         context.batcher.box(this.area.x, this.area.y, this.area.ex(), this.area.ey(), base);
-        context.batcher.gradientVBox(this.area.x, this.area.ey() - this.area.h / 2, this.area.ex(), this.area.ey(), Colors.setA(deep, 0F), deep);
+        context.batcher.gradientVBox(this.area.x, this.area.ey() - this.area.h / 2, this.area.ex(), this.area.ey(), Colors.setA(deep, 0F), Colors.lerpRGB(BBSColors.primaryColor(), deep, 0.75F));
     }
 
     protected void renderCard(UIContext context, Area area)

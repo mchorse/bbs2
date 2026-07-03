@@ -40,12 +40,12 @@ public class UISplashScreen extends UICardScreen
     private static final String PATREON_URL = "https://patreon.com/McHorse/";
 
     private static final int CARD_W = 420;
-    private static final int CARD_H = 290;
+    private static final int CARD_H = 280;
     private static final int BANNER_H = 150;
-    private static final int PADDING = 20;
+    private static final int PADDING = 12;
     private static final int HEADER_MARGIN = 8;
     private static final int HEADER_H = 16;
-    private static final int ROW_H = 20;
+    private static final int ROW_H = 18;
     private static final int LOGO_H = 56;
     private static final int VERSION_GAP = 6;
     private static final int CARD_PADDING = 2;

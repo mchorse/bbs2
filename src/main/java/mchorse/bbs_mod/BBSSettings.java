@@ -36,7 +36,6 @@ public class BBSSettings {
 	public static ValueBoolean enableTrackpadIncrements;
 	public static ValueBoolean enableTrackpadScrolling;
 	public static ValueInt userIntefaceScale;
-	public static ValueInt theme;
 	public static ValueFloat fov;
 	public static ValueBoolean hsvColorPicker;
 	public static ValueBoolean forceQwerty;
@@ -150,8 +149,6 @@ public class BBSSettings {
 
 	public static ValueBoolean damageControl;
 
-	public static ValueFloat backgroundBrightness;
-
 	public static ValueBoolean shaderCurvesEnabled;
 
 	public static ValueBoolean particlesDepthSorting;
@@ -222,7 +219,6 @@ public class BBSSettings {
 		boolean migrated = false;
 
 		migrated |= migrateLegacyValue(appearance, personalization, "primary_color");
-		migrated |= migrateLegacyValue(appearance, personalization, "tooltip_style", "theme");
 		migrated |= migrateLegacyValue(appearance, personalization, "track_width");
 		migrated |= migrateLegacyValue(appearance, personalization, "keyframe_default_shape");
 
@@ -297,11 +293,9 @@ public class BBSSettings {
 		editorClipAutoName = builder.getBoolean("clip_auto_name", true);
 
 		builder.category("personalization", Icons.COLOR);
-		backgroundBrightness = builder.getFloat("background_brightness", BBSColors.DEFAULT_BACKGROUND_BRIGHTNESS, BBSColors.MIN_BACKGROUND_BRIGHTNESS, BBSColors.MAX_BACKGROUND_BRIGHTNESS);
 		primaryColor = builder.getInt("primary_color", BBSColors.DEFAULT_PRIMARY_COLOR).color();
 		secondaryColor = builder.getInt("secondary_color", BBSColors.DEFAULT_SECONDARY_COLOR).color();
 		stencilHighlightColor = builder.getInt("stencil_highlight_color", 0x2EFFFFFF).colorAlpha();
-		theme = builder.getInt("theme", BBSColors.DEFAULT_THEME);
 		editorTrackWidth = builder.getInt("track_width", 2, 1, 10);
 		keyframeDefaultShape = builder.getInt("keyframe_default_shape", 0, 0, KeyframeShape.values().length - 1);
 
