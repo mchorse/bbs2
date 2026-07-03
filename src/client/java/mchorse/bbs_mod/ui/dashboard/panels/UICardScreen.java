@@ -18,6 +18,9 @@ import org.lwjgl.opengl.GL11;
  */
 public abstract class UICardScreen extends UIElement
 {
+    public static final int SHADOW_OFFSET = 5;
+    public static final int SHADOW_COLOR = 0x00111111;
+
     protected final UIElement card;
     protected final UIElement banner;
     protected final int bannerHeight;
@@ -56,7 +59,7 @@ public abstract class UICardScreen extends UIElement
         int bg = BBSColors.raisedSurface();
         int border = BBSColors.color(BBSColors.dividerColor(), Colors.A12);
 
-        context.batcher.dropShadow(area.x, area.y, area.ex(), area.ey(), 14, Colors.A50, 0);
+        context.batcher.dropShadow(area.x + SHADOW_OFFSET, area.y + SHADOW_OFFSET, area.ex() - SHADOW_OFFSET, area.ey() - SHADOW_OFFSET, 14, Colors.A50, SHADOW_COLOR);
         context.batcher.box(area.x, area.y, area.ex(), area.ey(), bg);
         context.batcher.outline(area.x, area.y, area.ex(), area.ey(), border);
     }
