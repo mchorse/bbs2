@@ -55,7 +55,7 @@ import mchorse.bbs_mod.ui.utils.icons.Icons;
 import mchorse.bbs_mod.ui.utils.presets.UICopyPasteController;
 import mchorse.bbs_mod.utils.presets.PresetManager;
 import mchorse.bbs_mod.utils.Direction;
-import mchorse.bbs_mod.utils.IOUtils;
+import mchorse.bbs_mod.utils.FIOUtils;
 
 import java.io.InputStream;
 import java.util.ArrayList;
@@ -443,7 +443,7 @@ public class UIParticleSchemePanel extends UIDataDashboardPanel<ParticleScheme>
 
         try (InputStream asset = BBSMod.getProvider().getAsset(PARTICLE_PLACEHOLDER))
         {
-            MapType map = DataToString.mapFromString(IOUtils.readText(asset));
+            MapType map = DataToString.mapFromString(FIOUtils.readText(asset));
 
             ParticleScheme.PARSER.fromData(data, map);
         }

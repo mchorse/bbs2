@@ -7,7 +7,7 @@ import mchorse.bbs_mod.audio.SoundLikeManager;
 import mchorse.bbs_mod.ui.framework.UIContext;
 import mchorse.bbs_mod.ui.framework.elements.buttons.UIIcon;
 import mchorse.bbs_mod.ui.utils.icons.Icons;
-import mchorse.bbs_mod.utils.IOUtils;
+import mchorse.bbs_mod.utils.FIOUtils;
 import mchorse.bbs_mod.utils.colors.Colors;
 import net.fabricmc.loader.api.FabricLoader;
 import net.minecraft.client.MinecraftClient;
@@ -223,7 +223,7 @@ public class UIVanillaSoundList extends UIStringList
             {
                 try (InputStream inputStream = resource.get().getInputStream())
                 {
-                    String jsonContent = IOUtils.readText(inputStream);
+                    String jsonContent = FIOUtils.readText(inputStream);
 
                     return JsonParser.parseString(jsonContent).getAsJsonObject();
                 }

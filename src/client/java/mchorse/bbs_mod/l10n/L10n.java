@@ -13,7 +13,7 @@ import mchorse.bbs_mod.resources.AssetProvider;
 import mchorse.bbs_mod.resources.Link;
 import mchorse.bbs_mod.ui.utility.UILanguageEditorOverlayPanel;
 import mchorse.bbs_mod.ui.utils.Label;
-import mchorse.bbs_mod.utils.IOUtils;
+import mchorse.bbs_mod.utils.FIOUtils;
 import mchorse.bbs_mod.utils.Pair;
 
 import java.io.File;
@@ -39,7 +39,7 @@ public class L10n
     {
         try
         {
-            String string = IOUtils.readText(BBSMod.getProvider().getAsset(link));
+            String string = FIOUtils.readText(BBSMod.getProvider().getAsset(link));
             MapType mapType = DataToString.mapFromString(string);
             List<Pair<String, String>> pairs = new ArrayList<>();
 
@@ -184,7 +184,7 @@ public class L10n
             {
                 try
                 {
-                    this.overwrite(DataToString.mapFromString(IOUtils.readText(file)));
+                    this.overwrite(DataToString.mapFromString(FIOUtils.readText(file)));
                 }
                 catch (Exception e)
                 {
@@ -196,7 +196,7 @@ public class L10n
 
     public void load(Link origin, InputStream stream)
     {
-        MapType map = DataToString.mapFromString(IOUtils.readText(stream));
+        MapType map = DataToString.mapFromString(FIOUtils.readText(stream));
 
         for (Map.Entry<String, BaseType> entry : map)
         {

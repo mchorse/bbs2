@@ -14,7 +14,7 @@ import mchorse.bbs_mod.ui.forms.UIFormList;
 import mchorse.bbs_mod.ui.framework.elements.overlay.UIMessageFolderOverlayPanel;
 import mchorse.bbs_mod.ui.framework.elements.overlay.UIOverlay;
 import mchorse.bbs_mod.ui.utils.icons.Icons;
-import mchorse.bbs_mod.utils.IOUtils;
+import mchorse.bbs_mod.utils.FIOUtils;
 
 import java.io.File;
 import java.io.IOException;
@@ -45,7 +45,7 @@ public class UIModelFormCategory extends UIFormCategory
                     {
                         File path = BBSMod.getAssetsPath(ModelManager.MODELS_PREFIX + modelForm.model.get() + "/exported._bbs.json");
 
-                        IOUtils.writeText(path, DataToString.toString(map, true));
+                        FIOUtils.writeText(path, DataToString.toString(map, true));
 
                         UIMessageFolderOverlayPanel overlayPanel = new UIMessageFolderOverlayPanel(
                             UIKeys.FORMS_CATEGORIES_CONTEXT_EXPORT_MODEL_TITLE,

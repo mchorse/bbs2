@@ -1,6 +1,6 @@
 package mchorse.bbs_mod.bobj;
 
-import mchorse.bbs_mod.utils.IOUtils;
+import mchorse.bbs_mod.utils.FIOUtils;
 import org.apache.commons.lang3.ArrayUtils;
 import org.joml.Matrix4f;
 import org.joml.Vector2d;
@@ -45,7 +45,7 @@ public class BOBJLoader
      */
     public static BOBJLoader.BOBJData readData(InputStream stream) throws Exception
     {
-        List<String> lines = IOUtils.readLines(stream);
+        List<String> lines = FIOUtils.readLines(stream);
 
         List<Vertex> vertices = new ArrayList<Vertex>();
         List<Vector2d> textures = new ArrayList<Vector2d>();

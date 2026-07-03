@@ -16,7 +16,7 @@ import mchorse.bbs_mod.data.types.MapType;
 import mchorse.bbs_mod.math.molang.MolangParser;
 import mchorse.bbs_mod.resources.AssetProvider;
 import mchorse.bbs_mod.resources.Link;
-import mchorse.bbs_mod.utils.IOUtils;
+import mchorse.bbs_mod.utils.FIOUtils;
 import mchorse.bbs_mod.utils.StringUtils;
 import mchorse.bbs_mod.utils.pose.PoseManager;
 import mchorse.bbs_mod.utils.pose.ShapeKeysManager;
@@ -145,7 +145,7 @@ public class ModelManager implements IWatchDogListener
     {
         try (InputStream asset = this.provider.getAsset(modelLink.combine("config.json")))
         {
-            String string = IOUtils.readText(asset);
+            String string = FIOUtils.readText(asset);
 
             return (MapType) DataToString.fromString(string);
         }

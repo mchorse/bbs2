@@ -6,7 +6,7 @@ import mchorse.bbs_mod.data.types.MapType;
 import mchorse.bbs_mod.settings.values.core.ValueGroup;
 import mchorse.bbs_mod.settings.values.base.BaseValue;
 import mchorse.bbs_mod.ui.utils.icons.Icon;
-import mchorse.bbs_mod.utils.IOUtils;
+import mchorse.bbs_mod.utils.FIOUtils;
 
 import java.io.File;
 import java.io.IOException;
@@ -79,7 +79,7 @@ public class Settings extends BaseValue
                     file.getParentFile().mkdirs();
                 }
 
-                IOUtils.writeText(file, this.toJson());
+                FIOUtils.writeText(file, this.toJson());
             }
 
             return true;

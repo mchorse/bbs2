@@ -20,7 +20,7 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Scanner;
 
-public class IOUtils
+public class FIOUtils
 {
     public static String readText(File file) throws FileNotFoundException
     {
@@ -34,7 +34,7 @@ public class IOUtils
     {
         try
         {
-            InputStream in = IOUtils.class.getResourceAsStream(path);
+            InputStream in = FIOUtils.class.getResourceAsStream(path);
 
             return readText(in);
         }
@@ -57,6 +57,22 @@ public class IOUtils
         return result;
     }
 
+    public static boolean writeTextSilently(File file, String string)
+    {
+        try
+        {
+            writeText(file, string);
+
+            return true;
+        }
+        catch (Exception e)
+        {
+            e.printStackTrace();
+        }
+
+        return false;
+    }
+
     public static void writeText(File file, String string) throws IOException
     {
         BufferedWriter writer = new BufferedWriter(new OutputStreamWriter(new FileOutputStream(file), StandardCharsets.UTF_8));
@@ -70,7 +86,7 @@ public class IOUtils
      */
     public static List<String> readLines(String fileName) throws Exception
     {
-        return readLines(IOUtils.class.getClass().getResourceAsStream(fileName));
+        return readLines(FIOUtils.class.getClass().getResourceAsStream(fileName));
     }
 
     /**
@@ -99,7 +115,7 @@ public class IOUtils
      */
     public static ByteBuffer readByteBuffer(InputStream stream, int bufferSize) throws IOException
     {
-        byte[] bytes = IOUtils.readBytes(stream, bufferSize);
+        byte[] bytes = FIOUtils.readBytes(stream, bufferSize);
         ByteBuffer buffer = MemoryUtil.memAlloc(bytes.length);
 
         buffer.put(bytes);

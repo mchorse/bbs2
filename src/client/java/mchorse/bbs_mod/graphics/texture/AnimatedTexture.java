@@ -5,7 +5,7 @@ import mchorse.bbs_mod.data.types.BaseType;
 import mchorse.bbs_mod.data.types.ListType;
 import mchorse.bbs_mod.data.types.MapType;
 import mchorse.bbs_mod.utils.CollectionUtils;
-import mchorse.bbs_mod.utils.IOUtils;
+import mchorse.bbs_mod.utils.FIOUtils;
 import mchorse.bbs_mod.utils.keyframes.KeyframeChannel;
 import mchorse.bbs_mod.utils.keyframes.KeyframeSegment;
 import mchorse.bbs_mod.utils.keyframes.factories.KeyframeFactories;
@@ -24,7 +24,7 @@ public class AnimatedTexture
 
     public static AnimatedTexture load(InputStream stream, Pixels pixels) throws Exception
     {
-        MapType data = DataToString.mapFromString(IOUtils.readText(stream));
+        MapType data = DataToString.mapFromString(FIOUtils.readText(stream));
         MapType animation = data.getMap("animation");
         ListType listFrames = animation.getList("frames");
 

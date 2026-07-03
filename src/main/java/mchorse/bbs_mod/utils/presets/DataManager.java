@@ -4,7 +4,7 @@ import mchorse.bbs_mod.BBSMod;
 import mchorse.bbs_mod.data.DataToString;
 import mchorse.bbs_mod.data.types.MapType;
 import mchorse.bbs_mod.resources.Link;
-import mchorse.bbs_mod.utils.IOUtils;
+import mchorse.bbs_mod.utils.FIOUtils;
 
 import java.io.File;
 import java.io.FileNotFoundException;
@@ -32,7 +32,7 @@ public abstract class DataManager
 
         try (InputStream stream = BBSMod.getProvider().getAsset(getFile(group)))
         {
-            newData = DataToString.mapFromString(IOUtils.readText(stream));
+            newData = DataToString.mapFromString(FIOUtils.readText(stream));
         }
         catch (FileNotFoundException e)
         {}

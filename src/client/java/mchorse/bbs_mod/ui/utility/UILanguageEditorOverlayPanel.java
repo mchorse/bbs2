@@ -28,7 +28,7 @@ import mchorse.bbs_mod.ui.utils.Label;
 import mchorse.bbs_mod.ui.utils.UI;
 import mchorse.bbs_mod.ui.utils.UIUtils;
 import mchorse.bbs_mod.ui.utils.icons.Icons;
-import mchorse.bbs_mod.utils.IOUtils;
+import mchorse.bbs_mod.utils.FIOUtils;
 import mchorse.bbs_mod.utils.colors.Colors;
 import org.lwjgl.glfw.GLFW;
 import org.lwjgl.system.MemoryUtil;
@@ -138,7 +138,7 @@ public class UILanguageEditorOverlayPanel extends UIOverlayPanel
     {
         try
         {
-            this.markedKeys = DataToString.mapFromString(IOUtils.readText(this.markedFile));
+            this.markedKeys = DataToString.mapFromString(FIOUtils.readText(this.markedFile));
         }
         catch (Exception e)
         {}
@@ -188,7 +188,7 @@ public class UILanguageEditorOverlayPanel extends UIOverlayPanel
 
             try (InputStream asset = BBSMod.getProvider().getAsset(link))
             {
-                String string = IOUtils.readText(asset);
+                String string = FIOUtils.readText(asset);
 
                 base.combine(DataToString.mapFromString(string));
             }

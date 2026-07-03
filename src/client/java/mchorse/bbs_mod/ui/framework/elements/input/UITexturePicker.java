@@ -4,7 +4,6 @@ import mchorse.bbs_mod.BBSMod;
 import mchorse.bbs_mod.BBSModClient;
 import mchorse.bbs_mod.BBSResources;
 import mchorse.bbs_mod.BBSSettings;
-import mchorse.bbs_mod.data.DataToString;
 import mchorse.bbs_mod.data.types.BaseType;
 import mchorse.bbs_mod.data.types.MapType;
 import mchorse.bbs_mod.graphics.texture.Texture;
@@ -36,6 +35,7 @@ import mchorse.bbs_mod.ui.utils.icons.Icons;
 import mchorse.bbs_mod.ui.utils.presets.UICopyPasteController;
 import mchorse.bbs_mod.ui.utils.presets.UIPresetContextMenu;
 import mchorse.bbs_mod.utils.Direction;
+import mchorse.bbs_mod.utils.FIOUtils;
 import mchorse.bbs_mod.utils.StringUtils;
 import mchorse.bbs_mod.utils.Timer;
 import mchorse.bbs_mod.utils.colors.Colors;
@@ -91,6 +91,15 @@ public class UITexturePicker extends UIElement implements IImportPathProvider, I
 
     public Consumer<Link> callback;
 
+    /* The picker edits one texture reference, held here as EITHER a single link or a multi-skin:
+     *
+     * - single texture: the chosen link lives in {@link #current} and {@link #multiLink} is null.
+     * - multi-skin: {@link #multiLink} holds the composite; its layers are FilteredLink children,
+     *   {@link #currentFiltered} is the layer being edited, and {@link #current} mirrors that
+     *   layer's link.
+     *
+     * Reflecting a link in the browser (showLink) is kept separate from committing the user's
+     * choice (selectLink); setValue loads a whole value and flips the single/multi-skin layout. */
     public MultiLink multiLink;
     public FilteredLink currentFiltered;
     public Link current;
@@ -174,7 +183,7 @@ public class UITexturePicker extends UIElement implements IImportPathProvider, I
             .canCopy(() -> this.current != null);
 
         this.right = new UIElement();
-        this.text = new UITextbox(1000, (str) -> this.selectCurrent(str.isEmpty() ? null : LinkUtils.create(str)));
+        this.text = new UITextbox(1000, (str) -> this.selectLink(str.isEmpty() ? null : LinkUtils.create(str)));
         this.text.delayedInput().context((menu) ->
         {
             menu.custom(new UIPresetContextMenu(this.copyPasteController)
@@ -191,10 +200,7 @@ public class UITexturePicker extends UIElement implements IImportPathProvider, I
             {
                 menu.action(Icons.ADD, UIKeys.TEXTURES_CREATE_MCMETA, () ->
                 {
-                    MapType data = DataToString.mapFromString("{\"animation\":{\"frametime\":2}}");
-                    String path = file.getAbsolutePath() + ".mcmeta";
-
-                    DataToString.writeSilently(new File(path), data, true);
+                    FIOUtils.writeTextSilently(new File(file.getAbsolutePath() + ".mcmeta"), "{\"animation\":{\"frametime\":2}}");
                 });
             }
 
@@ -204,7 +210,7 @@ public class UITexturePicker extends UIElement implements IImportPathProvider, I
         this.folder = new UIIcon(Icons.FOLDER, (b) -> this.openFolder());
         this.folder.tooltip(UIKeys.TEXTURE_OPEN_FOLDER, Direction.BOTTOM);
         this.pixelEdit = new UIIcon(Icons.EDIT, (b) -> this.togglePixelEditor());
-        this.picker = new UIFileLinkList(this::selectCurrent)
+        this.picker = new UIFileLinkList(this::selectLink)
         {
             @Override
             public void setPath(Link folder, boolean fastForward)
@@ -258,7 +264,7 @@ public class UITexturePicker extends UIElement implements IImportPathProvider, I
         this.options.relative(this).xy(1F, 1F).w(148).anchor(1F, 1F);
 
         this.multi = new UIButton(UIKeys.TEXTURE_MULTISKIN, (b) -> this.toggleMulti());
-        this.multiList = new UIFilteredLinkList((list) -> this.setFilteredLink(list.get(0)));
+        this.multiList = new UIFilteredLinkList((list) -> this.selectLayer(list.get(0)));
         this.multiList.sorting();
 
         this.editor = new UIMultiLinkEditor(this);
@@ -297,8 +303,8 @@ public class UITexturePicker extends UIElement implements IImportPathProvider, I
         {
             findAllTextures(this.getContext(), this.current, (s) ->
             {
-                this.selectCurrent(Link.create(s));
-                this.displayCurrent(Link.create(s), true);
+                this.selectLink(Link.create(s));
+                this.showLink(Link.create(s), true);
             });
         });
 
@@ -345,7 +351,7 @@ public class UITexturePicker extends UIElement implements IImportPathProvider, I
 
     private void pasteLink(Link location)
     {
-        this.setMulti(location, true);
+        this.setValue(location, true);
     }
 
     private void download(String inputUrl)
@@ -516,8 +522,8 @@ public class UITexturePicker extends UIElement implements IImportPathProvider, I
         {
             this.pixelEditor = new UITexturePainter((l) ->
             {
-                this.selectCurrent(l);
-                this.displayCurrent(l);
+                this.selectLink(l);
+                this.showLink(l);
             });
             this.pixelEditor.full(this);
 
@@ -551,9 +557,13 @@ public class UITexturePicker extends UIElement implements IImportPathProvider, I
         this.folder.setEnabled(target != null && target.isDirectory());
     }
 
+    /**
+     * Load an initial value (single texture or multi-skin) into the picker WITHOUT firing the
+     * callback. The public entry point used when the picker is opened.
+     */
     public void fill(Link link)
     {
-        this.setMulti(link, false, true);
+        this.setValue(link, false, true);
     }
 
     /**
@@ -565,7 +575,7 @@ public class UITexturePicker extends UIElement implements IImportPathProvider, I
 
         this.multiList.add(filtered);
         this.multiList.setIndex(this.multiList.getList().size() - 1);
-        this.setFilteredLink(this.multiList.getCurrent().get(0));
+        this.selectLayer(this.multiList.getCurrent().get(0));
     }
 
     /**
@@ -583,21 +593,20 @@ public class UITexturePicker extends UIElement implements IImportPathProvider, I
 
             if (this.multiList.getIndex() >= 0)
             {
-                this.setFilteredLink(this.multiList.getCurrent().get(0));
+                this.selectLayer(this.multiList.getCurrent().get(0));
             }
         }
     }
 
-    private void setFilteredLink(FilteredLink location)
+    /**
+     * Make `layer` the multi-skin layer currently being edited: remember it, show its texture in
+     * the browser, and load its filters into the layer editor.
+     */
+    private void selectLayer(FilteredLink layer)
     {
-        this.setFilteredLink(location, false);
-    }
-
-    private void setFilteredLink(FilteredLink location, boolean scroll)
-    {
-        this.currentFiltered = location;
-        this.displayCurrent(location.path);
-        this.editor.setLink(location);
+        this.currentFiltered = layer;
+        this.showLink(layer.path);
+        this.editor.setLink(layer);
     }
 
     private void toggleEditor()
@@ -616,16 +625,18 @@ public class UITexturePicker extends UIElement implements IImportPathProvider, I
         }
     }
 
-    protected void displayCurrent(Link link)
+    protected void showLink(Link link)
     {
-        this.displayCurrent(link, false);
+        this.showLink(link, false);
     }
 
     /**
-     * Display current resource location (it's just for visual, not 
-     * logic)
+     * Reflect a link in the browser widgets: fill the path box, open the link's folder in the file
+     * list and highlight it, and refresh the linear/mipmap options. Purely visual — it does NOT
+     * commit the choice (no callback, no write into a multi-skin layer). Use this to mirror the
+     * current value; use {@link #selectLink(Link)} when the user actually picks one.
      */
-    protected void displayCurrent(Link link, boolean scroll)
+    protected void showLink(Link link, boolean scroll)
     {
         this.current = link;
 
@@ -639,9 +650,12 @@ public class UITexturePicker extends UIElement implements IImportPathProvider, I
     }
 
     /**
-     * Select current resource location
+     * Commit a link as the user's choice: ignore it if it isn't a loadable texture, then either
+     * write it into the active multi-skin layer (when editing a multi-skin) or hand it to the
+     * callback (single texture), and mirror it in the browser. The counterpart to
+     * {@link #showLink(Link, boolean)}, which shows a link without committing it.
      */
-    protected void selectCurrent(Link link)
+    protected void selectLink(Link link)
     {
         if (link != null && !BBSModClient.getTextures().has(link))
         {
@@ -652,6 +666,7 @@ public class UITexturePicker extends UIElement implements IImportPathProvider, I
 
         if (this.multiLink != null)
         {
+            /* Clearing the last remaining layer collapses the multi-skin back to a single texture */
             if (link == null && this.multiLink.children.size() == 1)
             {
                 this.currentFiltered.path = null;
@@ -691,11 +706,11 @@ public class UITexturePicker extends UIElement implements IImportPathProvider, I
     {
         if (this.multiLink != null)
         {
-            this.setMulti(this.multiLink.children.get(0).path, true);
+            this.setValue(this.multiLink.children.get(0).path, true);
         }
         else if (this.current != null)
         {
-            this.setMulti(new MultiLink(this.current.toString()), true);
+            this.setValue(new MultiLink(this.current.toString()), true);
         }
         else
         {
@@ -703,29 +718,38 @@ public class UITexturePicker extends UIElement implements IImportPathProvider, I
 
             if (link != null)
             {
-                this.setMulti(link.link, true);
+                this.setValue(link.link, true);
             }
         }
     }
 
-    protected void setMulti(Link skin, boolean notify)
+    protected void setValue(Link value, boolean notify)
     {
-        this.setMulti(skin, notify, false);
+        this.setValue(value, notify, false);
     }
 
-    protected void setMulti(Link skin, boolean notify, boolean scroll)
+    /**
+     * Load a whole value into the picker and switch the layout between single-texture and
+     * multi-skin modes accordingly: a MultiLink shows the layer list (and its editor) on the left,
+     * anything else hides it. When `notify` is set the change is committed — a finished multi-skin
+     * goes straight to the callback, while a single texture is routed through
+     * {@link #selectLink(Link)}.
+     *
+     * @param scroll whether to scroll the file list to the shown texture
+     */
+    protected void setValue(Link value, boolean notify, boolean scroll)
     {
         if (this.editor.isVisible())
         {
             this.toggleEditor();
         }
 
-        boolean show = skin instanceof MultiLink;
+        boolean multi = value instanceof MultiLink;
 
-        if (show)
+        if (multi)
         {
-            this.multiLink = (MultiLink) ((MultiLink) skin).copy();
-            this.setFilteredLink(this.multiLink.children.get(0), scroll);
+            this.multiLink = (MultiLink) ((MultiLink) value).copy();
+            this.selectLayer(this.multiLink.children.get(0));
 
             this.multiList.setIndex(this.multiLink.children.isEmpty() ? -1 : 0);
             this.multiList.setList(this.multiLink.children);
@@ -742,24 +766,24 @@ public class UITexturePicker extends UIElement implements IImportPathProvider, I
             this.multiLink = null;
 
             this.right.x(0).w(1F);
-            this.displayCurrent(skin, scroll);
+            this.showLink(value, scroll);
         }
 
         if (notify)
         {
-            if (show && this.callback != null)
+            if (multi && this.callback != null)
             {
                 this.multiLink.recalculateId();
-                this.callback.accept(skin);
+                this.callback.accept(value);
             }
             else
             {
-                this.selectCurrent(skin);
+                this.selectLink(value);
             }
         }
 
-        this.multiList.setVisible(show);
-        this.buttons.setVisible(show);
+        this.multiList.setVisible(multi);
+        this.buttons.setVisible(multi);
 
         this.resize();
         this.updateFolderButton();
@@ -778,7 +802,7 @@ public class UITexturePicker extends UIElement implements IImportPathProvider, I
             }
             else if (link != null)
             {
-                this.selectCurrent(link.link);
+                this.selectLink(link.link);
             }
 
             this.typed = "";

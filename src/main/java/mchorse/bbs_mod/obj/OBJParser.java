@@ -1,7 +1,7 @@
 package mchorse.bbs_mod.obj;
 
 import mchorse.bbs_mod.resources.Link;
-import mchorse.bbs_mod.utils.IOUtils;
+import mchorse.bbs_mod.utils.FIOUtils;
 import org.joml.Vector2f;
 import org.joml.Vector3f;
 
@@ -135,7 +135,7 @@ public class OBJParser
             return;
         }
 
-        List<String> lines = IOUtils.readLines(this.mtlFile);
+        List<String> lines = FIOUtils.readLines(this.mtlFile);
         OBJMaterial material = null;
 
         for (String line : lines)
@@ -184,7 +184,7 @@ public class OBJParser
      */
     public void readOBJ() throws Exception
     {
-        List<String> lines = IOUtils.readLines(this.objFile);
+        List<String> lines = FIOUtils.readLines(this.objFile);
 
         OBJDataMesh mesh = null;
         OBJMaterial material = null;

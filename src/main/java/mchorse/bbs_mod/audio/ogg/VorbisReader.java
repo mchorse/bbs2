@@ -2,7 +2,7 @@ package mchorse.bbs_mod.audio.ogg;
 
 import mchorse.bbs_mod.audio.Wave;
 import mchorse.bbs_mod.resources.Link;
-import mchorse.bbs_mod.utils.IOUtils;
+import mchorse.bbs_mod.utils.FIOUtils;
 import org.lwjgl.stb.STBVorbis;
 import org.lwjgl.stb.STBVorbisInfo;
 import org.lwjgl.system.MemoryStack;
@@ -22,7 +22,7 @@ public class VorbisReader
             STBVorbisInfo info = STBVorbisInfo.malloc();
             MemoryStack stack = MemoryStack.stackPush()
         ) {
-            ByteBuffer buffer = IOUtils.readByteBuffer(stream, 8 * 1024);
+            ByteBuffer buffer = FIOUtils.readByteBuffer(stream, 8 * 1024);
 
             IntBuffer error = stack.mallocInt(1);
             long decoder = STBVorbis.stb_vorbis_open_memory(buffer, error, null);
