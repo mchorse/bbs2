@@ -9,6 +9,7 @@ import mchorse.bbs_mod.l10n.keys.IKey;
 import mchorse.bbs_mod.settings.Settings;
 import mchorse.bbs_mod.settings.value.ValueKeyCombo;
 import mchorse.bbs_mod.settings.values.base.BaseValue;
+import mchorse.bbs_mod.settings.values.base.BaseValueBasic;
 import mchorse.bbs_mod.settings.values.core.ValueGroup;
 import mchorse.bbs_mod.ui.UIKeys;
 import mchorse.bbs_mod.ui.dashboard.panels.UIDashboardPanels;
@@ -29,7 +30,6 @@ import mchorse.bbs_mod.utils.Direction;
 import mchorse.bbs_mod.utils.colors.Colors;
 
 import java.util.ArrayList;
-import java.util.Comparator;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -146,7 +146,7 @@ public class UISettingsOverlayPanel extends UIOverlayPanel
         this.sections.removeAll();
         this.category = null;
 
-        for (ValueGroup category : this.sortedCategories())
+        for (ValueGroup category : this.getCategories())
         {
             if (!category.isVisible())
             {
@@ -191,7 +191,7 @@ public class UISettingsOverlayPanel extends UIOverlayPanel
         {
             boolean first = true;
 
-            for (ValueGroup category : this.sortedCategories())
+            for (ValueGroup category : this.getCategories())
             {
                 if (!category.isVisible() || !this.hasMatch(category))
                 {
@@ -235,25 +235,14 @@ public class UISettingsOverlayPanel extends UIOverlayPanel
         this.refresh();
     }
 
-    private List<ValueGroup> sortedCategories()
+    private List<ValueGroup> getCategories()
     {
-        List<ValueGroup> categories = new ArrayList<>(this.settings.categories.values());
-
-        categories.sort(Comparator.comparing(this::getCategoryLabel, String.CASE_INSENSITIVE_ORDER));
-
-        return categories;
-    }
-
-    private String getCategoryLabel(ValueGroup category)
-    {
-        return L10n.lang(UIValueFactory.getCategoryTitleKey(category)).get();
+        return new ArrayList<>(this.settings.categories.values());
     }
 
     private void appendValues(ValueGroup category, boolean filtered)
     {
         List<BaseValue> values = category.getAll();
-
-        values.sort(Comparator.comparing(this::getValueLabel, String.CASE_INSENSITIVE_ORDER));
 
         for (BaseValue value : values)
         {
@@ -262,11 +251,41 @@ public class UISettingsOverlayPanel extends UIOverlayPanel
                 continue;
             }
 
-            for (UIElement element : UIValueMap.create(value, this))
+            List<UIElement> elements = UIValueMap.create(value, this);
+            boolean first = true;
+
+            for (UIElement element : elements)
             {
+                /* The first element is the setting's row (label + control); hang the
+                 * reset menu off it so right-clicking anywhere in the row restores the default */
+                if (first)
+                {
+                    this.addResetContext(element, value);
+                    first = false;
+                }
+
                 this.options.add(element);
             }
         }
+    }
+
+    /**
+     * Attach a right-click "Reset value" context menu to a setting's row. Only values backed by
+     * a simple stored value (i.e. {@link BaseValueBasic}) know their default, so composite values
+     * without one are left without the menu.
+     */
+    private void addResetContext(UIElement row, BaseValue value)
+    {
+        if (!(value instanceof BaseValueBasic<?> basic))
+        {
+            return;
+        }
+
+        row.context((menu) -> menu.action(Icons.REFRESH, UIKeys.CONFIG_RESET_VALUE, () ->
+        {
+            basic.reset();
+            this.refresh();
+        }));
     }
 
     private boolean hasMatch(ValueGroup category)

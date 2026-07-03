@@ -211,6 +211,7 @@ public class UIKeys
     public static final IKey COLOR_CONTEXT_FAVORITES_REMOVE = L10n.lang("bbs.ui.color.context.favorites.remove");
     public static final IKey COLOR_FAVORITE = L10n.lang("bbs.ui.color.favorite");
     public static final IKey COLOR_RECENT = L10n.lang("bbs.ui.color.recent");
+    public static final IKey CONFIG_RESET_VALUE = L10n.lang("bbs.ui.config.reset_value");
     public static final IKey CONFIG_TITLE = L10n.lang("bbs.ui.config.title");
     public static final IKey CONTEXT_MENU_KEY = L10n.lang("bbs.ui.context.key");
     public static final IKey CONTEXT_MENU_KEY_CATEGORY = L10n.lang("bbs.ui.context.key_category");

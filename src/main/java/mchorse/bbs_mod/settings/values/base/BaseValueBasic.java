@@ -9,11 +9,14 @@ public abstract class BaseValueBasic <T> extends BaseValue
     protected T value;
     protected T runtimeValue;
 
+    private final T defaultValue;
+
     public BaseValueBasic(String id, T value)
     {
         super(id);
 
         this.value = value;
+        this.defaultValue = value;
     }
 
     public T get()
@@ -29,6 +32,24 @@ public abstract class BaseValueBasic <T> extends BaseValue
     public T getOriginalValue()
     {
         return this.value;
+    }
+
+    /**
+     * The value this setting was constructed with, i.e. the value it holds before any
+     * configuration is loaded or the user changes it. {@link #reset()} restores it.
+     */
+    public T getDefaultValue()
+    {
+        return this.defaultValue;
+    }
+
+    /**
+     * Restore this value to its default, notifying listeners (so the change persists and
+     * any bound UI updates) just like a regular {@link #set(Object)}.
+     */
+    public void reset()
+    {
+        this.set(this.defaultValue);
     }
 
     public T getRuntimeValue()

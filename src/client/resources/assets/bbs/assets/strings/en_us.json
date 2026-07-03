@@ -515,6 +515,7 @@
 	"bbs.ui.color.context.favorites.remove": "Remove from favorites",
 	"bbs.ui.color.favorite": "Favorite colors",
 	"bbs.ui.color.recent": "Recent colors",
+	"bbs.ui.config.reset_value": "Reset value",
 	"bbs.ui.config.title": "Settings",
 	"bbs.ui.confirm": "Confirm",
 	"bbs.ui.context.key": "Option \"%s\"",
