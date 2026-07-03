@@ -3,12 +3,15 @@ package mchorse.bbs_mod.ui.framework.elements.input.list;
 import mchorse.bbs_mod.BBSMod;
 import mchorse.bbs_mod.resources.Link;
 import mchorse.bbs_mod.ui.framework.UIContext;
+import mchorse.bbs_mod.ui.framework.elements.utils.FontRenderer;
 import mchorse.bbs_mod.ui.utils.icons.Icons;
 import mchorse.bbs_mod.utils.NaturalOrderComparator;
 import mchorse.bbs_mod.utils.StringUtils;
 import mchorse.bbs_mod.utils.colors.Colors;
 
+import java.util.ArrayList;
 import java.util.Collection;
+import java.util.List;
 import java.util.function.Consumer;
 import java.util.function.Predicate;
 
@@ -17,6 +20,9 @@ public class UIFileLinkList extends UIList<UIFileLinkList.FileLink>
     public Consumer<Link> fileCallback;
     public Link path = new Link("", "");
     public Predicate<Link> filter;
+
+    /** When true the list shows a flat search result (recursive/global) rendered as "filename - path". */
+    public boolean flat;
 
     public UIFileLinkList(Consumer<Link> fileCallback)
     {
@@ -60,6 +66,8 @@ public class UIFileLinkList extends UIList<UIFileLinkList.FileLink>
      */
     public void setPath(Link link, boolean fastForward)
     {
+        this.flat = false;
+
         if (link == null || link.source.isEmpty())
         {
             this.clear();
@@ -129,6 +137,31 @@ public class UIFileLinkList extends UIList<UIFileLinkList.FileLink>
         this.scroll.setScroll(scroll);
     }
 
+    /**
+     * Show a flat list of result links (recursive or global search) instead of a folder listing.
+     * Entries carry no parent ".." and render as "filename - path"; used by the texture picker's
+     * Ctrl+E (recursive) and Ctrl+F (global) search modes.
+     */
+    public void setResults(Collection<Link> links)
+    {
+        this.flat = true;
+
+        this.clear();
+
+        List<FileLink> result = new ArrayList<>();
+
+        for (Link link : links)
+        {
+            if (this.filter == null || this.filter.test(link))
+            {
+                result.add(new FileLink(StringUtils.fileName(link.path).replaceAll("/", ""), link, false));
+            }
+        }
+
+        this.add(result);
+        this.sort();
+    }
+
     public void setCurrent(Link link)
     {
         this.setCurrent(link, false);
@@ -176,6 +209,22 @@ public class UIFileLinkList extends UIList<UIFileLinkList.FileLink>
     {
         context.batcher.icon(element.folder ? Icons.FOLDER : Icons.IMAGE, Colors.setA(Colors.WHITE, hover ? 0.75F : 0.6F), x + 2, y);
         context.batcher.textShadow(element.title, x + 20, y + 4, hover ? Colors.HIGHLIGHT : Colors.WHITE);
+
+        /* In flat search mode append the containing path after the filename, in a dimmer color */
+        if (this.flat && element.link != null)
+        {
+            FontRenderer font = context.batcher.getFont();
+            int nameW = font.getWidth(element.title);
+            String path = font.limitToWidth(" - " + element.link.path, this.area.w - 20 - nameW - 6);
+
+            context.batcher.textShadow(path, x + 20 + nameW, y + 4, Colors.setA(Colors.WHITE, 0.4F));
+        }
+    }
+
+    @Override
+    protected String elementToString(UIContext context, int i, FileLink element)
+    {
+        return this.flat && element.link != null ? element.link.toString() : element.title;
     }
 
     public static class FileLink

@@ -371,6 +371,52 @@ public abstract class UIList <T> extends UIElement
         }
     }
 
+    /**
+     * Move the selection by {@code factor} VISIBLE rows (respecting the active filter) and scroll it
+     * into view; {@code top} jumps to the first/last visible row instead. Wraps around the ends.
+     */
+    public boolean moveIndex(int factor, boolean top)
+    {
+        boolean filtering = this.isFiltering();
+        int size = filtering ? this.filtered.size() : this.list.size();
+
+        if (size == 0)
+        {
+            return true;
+        }
+
+        int next = this.visibleIndexOf(this.getIndex()) + factor;
+
+        if (next < 0) next = size - 1;
+        else if (next >= size) next = 0;
+
+        if (top) next = factor > 0 ? size - 1 : 0;
+
+        this.setIndex(filtering ? this.filtered.get(next).b : next);
+        this.scroll.scrollIntoView(next * this.scroll.scrollItemSize);
+
+        return true;
+    }
+
+    /** Visible row of the given backing index (identity when unfiltered), or -1 if it isn't shown. */
+    private int visibleIndexOf(int index)
+    {
+        if (index < 0 || !this.isFiltering())
+        {
+            return index;
+        }
+
+        for (int i = 0; i < this.filtered.size(); i++)
+        {
+            if (this.filtered.get(i).b == index)
+            {
+                return i;
+            }
+        }
+
+        return -1;
+    }
+
     public boolean pick(int index)
     {
         if (index < 0 || index >= this.list.size())
