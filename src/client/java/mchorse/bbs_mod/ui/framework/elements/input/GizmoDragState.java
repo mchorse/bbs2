@@ -1,6 +1,7 @@
 package mchorse.bbs_mod.ui.framework.elements.input;
 
 import org.joml.Matrix3f;
+import org.joml.Vector2f;
 import org.joml.Vector3d;
 import org.joml.Vector3f;
 
@@ -30,4 +31,7 @@ public class GizmoDragState
 
     /** World-space point where the drag began (cursor ray ∩ the drag plane). */
     public final Vector3d dragStartHit = new Vector3d();
+
+    /** Projected gizmo origin in viewport pixels, captured at drag start (all-axes scale, rotation rings). */
+    public final Vector2f dragScreenCenter = new Vector2f();
 }

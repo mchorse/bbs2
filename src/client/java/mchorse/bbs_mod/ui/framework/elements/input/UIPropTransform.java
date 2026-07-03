@@ -28,7 +28,6 @@ import mchorse.bbs_mod.utils.pose.Transform;
 import net.minecraft.client.MinecraftClient;
 import org.joml.Matrix3f;
 import org.joml.Quaternionf;
-import org.joml.Vector2f;
 import org.joml.Vector3d;
 import org.joml.Vector3f;
 import org.lwjgl.glfw.GLFW;
@@ -66,26 +65,19 @@ public class UIPropTransform extends UITransform implements GizmoContext
     private final GizmoDragState dragState = new GizmoDragState();
     /** The translate gesture family (axis/plane drag, screen-space grab, depth scroll). */
     private final TranslateGizmo translateGizmo = new TranslateGizmo();
+    /** The scale gesture family (axis/plane scale, uniform all-axes scale). */
+    private final ScaleGizmo scaleGizmo = new ScaleGizmo();
 
-    /** Scale's start snapshot (translate keeps its own inside {@link TranslateGizmo}). */
-    private final Vector3f dragStartScale = new Vector3f();
     /** World-space direction of the active handle, captured at drag start. */
     private final Vector3f dragAxisDir = new Vector3f();
     /** Axis the rotation composes about, expressed in the bone's parent frame and
      *  captured at drag start: the view axis for VIEW, the grabbed ring's axis for
      *  LOCAL-space ring drags. */
     private final Vector3f rotateParentAxis = new Vector3f();
-    /** Signed projection of {@code (startHit - origin)} onto {@link #dragAxisDir}. Used for ratio-based scale. */
-    private float dragStartScaleProj;
-    /** Cursor's pixel distance to the projected gizmo origin at the start of an
-     *  all-axes scale — the "1.0" lever of the uniform ratio. */
-    private float scaleAllStartDist;
     /** Original unit ring direction (perpendicular to rotation axis) captured at the very start of the drag. */
     private final Vector3f initialDragRingVec = new Vector3f();
     private float accumulatedRotateDeg;
-    /** Projected gizmo origin in viewport pixels, captured at ring-drag start. */
-    private final Vector2f dragScreenCenter = new Vector2f();
-    /** Previous cursor angle (radians) around {@link #dragScreenCenter}, unwrapped each frame. */
+    /** Previous cursor angle (radians) around the projected gizmo center, unwrapped each frame. */
     private float dragLastScreenAngle;
     /** Maps screen-space angular motion to a rotation about {@link #dragAxisDir} (+1 or -1). */
     private float dragRotateSign = 1F;
@@ -1027,6 +1019,16 @@ public class UIPropTransform extends UITransform implements GizmoContext
         return snap(value, BBSSettings.snapTranslate.get());
     }
 
+    public boolean isSnappingScale()
+    {
+        return this.shouldSnap(1);
+    }
+
+    public double snapScaleGrid(double value)
+    {
+        return snap(value, BBSSettings.snapScale.get());
+    }
+
     private boolean useRayDrag()
     {
         return this.drag != null && (this.mode != 2 || this.axis2 == null || this.rotateKind == RotateKind.TRACKBALL);
@@ -1122,105 +1124,20 @@ public class UIPropTransform extends UITransform implements GizmoContext
             return;
         }
 
-        /* The uniform scale is a screen-space gesture — no drag plane involved. */
-        if (this.mode == 1 && this.scaleAll)
-        {
-            this.applyRayScaleAll(mouseX, mouseY);
-
-            return;
-        }
-
         if (this.mode == 0)
         {
             this.translateGizmo.apply(this, mouseX, mouseY);
-
-            return;
         }
-
-        /* mode 1: axis scale — intersect the drag plane, then scale by the cursor's motion. */
-        Vector3d hit = new Vector3d();
-
-        if (!this.drag.intersectPlane(mouseX, mouseY, this.dragState.dragPlaneNormal, hit))
+        else if (this.mode == 1)
         {
-            return;
+            this.scaleGizmo.apply(this, mouseX, mouseY);
         }
-
-        this.applyRayScale(hit);
     }
 
     /** Mouse-wheel depth push during a screen-space grab; see {@link TranslateGizmo#scrollDepth}. */
     public boolean scrollDepth(UIContext context)
     {
         return this.translateGizmo.scrollDepth(this, context);
-    }
-
-    /**
-     * Scale by ratio of cursor-to-origin distances along the active axis. The
-     * "lever" picked at drag start defines 1.0; pulling further multiplies the
-     * scale, dragging closer shrinks it. Falls back to additive delta if the
-     * starting projection is too small to safely divide by.
-     */
-    private void applyRayScale(Vector3d hit)
-    {
-        boolean all = Window.isCtrlPressed();
-        Vector3f s = new Vector3f(this.dragStartScale);
-
-        this.applyRayScaleAxis(hit, this.axis, all, s);
-
-        if (this.axis2 != null)
-        {
-            this.applyRayScaleAxis(hit, this.axis2, all, s);
-        }
-
-        if (this.shouldSnap(1))
-        {
-            float step = BBSSettings.snapScale.get();
-
-            if (all || this.axis == Axis.X || this.axis2 == Axis.X) s.x = (float) snap(s.x, step);
-            if (all || this.axis == Axis.Y || this.axis2 == Axis.Y) s.y = (float) snap(s.y, step);
-            if (all || this.axis == Axis.Z || this.axis2 == Axis.Z) s.z = (float) snap(s.z, step);
-        }
-
-        this.setS(null, s.x, s.y, s.z);
-    }
-
-    private void applyRayScaleAxis(Vector3d hit, Axis currentAxis, boolean all, Vector3f s)
-    {
-        Vector3f axisDir = this.dragState.dragWorldBasis.getColumn(currentAxis.ordinal(), new Vector3f());
-        
-        if (axisDir.lengthSquared() < 1.0E-8F)
-        {
-            return;
-        }
-        
-        axisDir.normalize();
-
-        double rx = hit.x - this.drag.gizmoOrigin.x;
-        double ry = hit.y - this.drag.gizmoOrigin.y;
-        double rz = hit.z - this.drag.gizmoOrigin.z;
-        float currentProj = (float) (rx * axisDir.x + ry * axisDir.y + rz * axisDir.z);
-
-        double srx = this.dragState.dragStartHit.x - this.drag.gizmoOrigin.x;
-        double sry = this.dragState.dragStartHit.y - this.drag.gizmoOrigin.y;
-        double srz = this.dragState.dragStartHit.z - this.drag.gizmoOrigin.z;
-        float startProj = (float) (srx * axisDir.x + sry * axisDir.y + srz * axisDir.z);
-
-        float delta = currentProj - startProj;
-
-        if (Math.abs(startProj) < 1.0E-4F)
-        {
-            if (all || currentAxis == Axis.X) s.x += delta;
-            if (all || currentAxis == Axis.Y) s.y += delta;
-            if (all || currentAxis == Axis.Z) s.z += delta;
-        }
-        else
-        {
-            float ratio = currentProj / startProj;
-
-            if (all || currentAxis == Axis.X) s.x *= ratio;
-            if (all || currentAxis == Axis.Y) s.y *= ratio;
-            if (all || currentAxis == Axis.Z) s.z *= ratio;
-        }
     }
 
     /**
@@ -1261,7 +1178,7 @@ public class UIPropTransform extends UITransform implements GizmoContext
      */
     private float screenAngle(int mouseX, int mouseY)
     {
-        return (float) Math.atan2(mouseY - this.dragScreenCenter.y, mouseX - this.dragScreenCenter.x);
+        return (float) Math.atan2(mouseY - this.dragState.dragScreenCenter.y, mouseX - this.dragState.dragScreenCenter.x);
     }
 
     private static float unwrapDeg(float valueDeg, float referenceDeg)
@@ -1369,8 +1286,7 @@ public class UIPropTransform extends UITransform implements GizmoContext
                 this.translateGizmo.begin(this, mouseX, mouseY);
                 break;
             case 1:
-                if (this.scaleAll) this.beginRayScaleAll(mouseX, mouseY);
-                else this.beginRayScale(mouseX, mouseY);
+                this.scaleGizmo.begin(this, mouseX, mouseY);
                 break;
             case 2:
                 if (this.rotateKind == RotateKind.TRACKBALL)
@@ -1394,93 +1310,6 @@ public class UIPropTransform extends UITransform implements GizmoContext
                 this.dragHasStart = false;
                 break;
         }
-    }
-
-    /**
-     * Anchor a uniform (all-axes) scale: the lever is the cursor's on-screen
-     * distance to the projected gizmo origin, so the gesture reads the same
-     * from any camera angle. A cursor wrap re-invokes this, re-anchoring the
-     * lever at the current distance and the current scale, so the ratio
-     * continues seamlessly.
-     */
-    private void beginRayScaleAll(int mouseX, int mouseY)
-    {
-        if (!this.drag.projectToScreen(this.drag.gizmoOrigin, this.dragScreenCenter))
-        {
-            this.dragHasStart = false;
-
-            return;
-        }
-
-        float dx = mouseX - this.dragScreenCenter.x;
-        float dy = mouseY - this.dragScreenCenter.y;
-        float dist = (float) Math.sqrt(dx * dx + dy * dy);
-
-        /* Grabbing at the pivot itself leaves no lever to divide by. */
-        if (dist < 1F)
-        {
-            this.dragHasStart = false;
-
-            return;
-        }
-
-        this.scaleAllStartDist = dist;
-        this.dragStartScale.set(this.transform.scale);
-        this.dragHasStart = true;
-    }
-
-    /**
-     * Scale every axis by the ratio of the cursor's current distance to the
-     * projected gizmo origin over the distance at anchor time — pull away to
-     * grow, drag toward the pivot to shrink.
-     */
-    private void applyRayScaleAll(int mouseX, int mouseY)
-    {
-        float dx = mouseX - this.dragScreenCenter.x;
-        float dy = mouseY - this.dragScreenCenter.y;
-        float ratio = (float) Math.sqrt(dx * dx + dy * dy) / this.scaleAllStartDist;
-
-        Vector3f s = new Vector3f(this.dragStartScale).mul(ratio);
-
-        if (this.shouldSnap(1))
-        {
-            float step = BBSSettings.snapScale.get();
-
-            s.x = (float) snap(s.x, step);
-            s.y = (float) snap(s.y, step);
-            s.z = (float) snap(s.z, step);
-        }
-
-        this.setS(null, s.x, s.y, s.z);
-    }
-
-    /**
-     * Anchor a scale drag on a plane that contains the picked axis and faces
-     * the camera. The cursor's projection onto that axis at start defines the
-     * "1.0" lever for the ratio computed in {@link #applyRayScale}.
-     */
-    private void beginRayScale(int mouseX, int mouseY)
-    {
-        this.dragState.dragWorldBasis.set(this.drag.gizmoWorldAxes);
-
-        if (this.axis2 == null)
-        {
-            this.drag.planeNormalForAxis(mouseX, mouseY, this.dragState.dragWorldBasis, this.axis, this.dragState.dragPlaneNormal);
-        }
-        else
-        {
-            this.drag.planeNormalForPlane(this.dragState.dragWorldBasis, this.axis, this.axis2, this.dragState.dragPlaneNormal);
-        }
-
-        if (!this.drag.intersectPlane(mouseX, mouseY, this.dragState.dragPlaneNormal, this.dragState.dragStartHit))
-        {
-            this.dragHasStart = false;
-
-            return;
-        }
-
-        this.dragStartScale.set(this.transform.scale);
-        this.dragHasStart = true;
     }
 
     /**
@@ -1784,7 +1613,7 @@ public class UIPropTransform extends UITransform implements GizmoContext
             (float) (this.drag.cameraOrigin.z - this.drag.gizmoOrigin.z)
         );
 
-        if (viewAxis.lengthSquared() < 1.0E-8F || !this.drag.projectToScreen(this.drag.gizmoOrigin, this.dragScreenCenter))
+        if (viewAxis.lengthSquared() < 1.0E-8F || !this.drag.projectToScreen(this.drag.gizmoOrigin, this.dragState.dragScreenCenter))
         {
             this.dragHasStart = false;
 
@@ -1921,7 +1750,7 @@ public class UIPropTransform extends UITransform implements GizmoContext
         /* Screen-space ring rotation pivots around the gizmo origin projected to
          * the viewport. If the origin can't be projected (behind the camera)
          * there's nothing sensible to orbit around, so bail. */
-        if (!this.drag.projectToScreen(this.drag.gizmoOrigin, this.dragScreenCenter))
+        if (!this.drag.projectToScreen(this.drag.gizmoOrigin, this.dragState.dragScreenCenter))
         {
             this.dragHasStart = false;
 

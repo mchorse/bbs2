@@ -37,7 +37,12 @@ public interface GizmoContext
     /** Record whether the active drag anchored validly (drives the apply/dispatch guards). */
     void setDragHasStart(boolean value);
 
+    /** Whether the uniform (all-axes) scale gesture is active rather than an axis/plane scale. */
+    boolean isAllAxesScale();
+
     void setT(Axis axis, double x, double y, double z);
+
+    void setS(Axis axis, double x, double y, double z);
 
     void setTransform(Transform transform);
 
@@ -46,6 +51,12 @@ public interface GizmoContext
 
     /** Snap a distance in translate units onto the configured translate grid. */
     double snapTranslateGrid(double value);
+
+    /** Whether scale snapping is currently enabled (the snap toggle). */
+    boolean isSnappingScale();
+
+    /** Snap a scale factor onto the configured scale grid. */
+    double snapScaleGrid(double value);
 
     /** Alt makes a wheel/gizmo step fine (÷5), Ctrl makes it coarse (×5); both or neither leave it as-is. */
     static float applyStepModifiers(float step)
