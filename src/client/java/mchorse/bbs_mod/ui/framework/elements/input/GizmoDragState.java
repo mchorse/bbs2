@@ -1,0 +1,33 @@
+package mchorse.bbs_mod.ui.framework.elements.input;
+
+import org.joml.Matrix3f;
+import org.joml.Vector3d;
+import org.joml.Vector3f;
+
+/**
+ * Per-drag scratch shared across the gizmo gesture families (and read by the gizmo renderer): the
+ * basis and anchor a live drag captures at its start. A single instance lives on {@link UIPropTransform}
+ * and is handed to each {@link GizmoGesture} through the {@link GizmoContext}. Public mutable fields
+ * follow the same idiom the rest of the transform code already uses.
+ */
+public class GizmoDragState
+{
+    /**
+     * World-space direction (with scale) for one unit of drag along each gizmo handle. Columns
+     * correspond to the axis being dragged; used to project the cursor's world delta onto the handle.
+     */
+    public final Matrix3f dragWorldBasis = new Matrix3f();
+
+    /**
+     * The same handle directions expressed in {@code transform.translate} units (the world basis
+     * pushed through the inverse translate Jacobian). Together with {@link #dragWorldBasis} it maps
+     * world cursor motion onto the change of {@code transform.translate}, whatever units it is in.
+     */
+    public final Matrix3f dragTranslateBasis = new Matrix3f();
+
+    /** Normal of the plane the cursor ray intersects for the active drag. */
+    public final Vector3f dragPlaneNormal = new Vector3f();
+
+    /** World-space point where the drag began (cursor ray ∩ the drag plane). */
+    public final Vector3d dragStartHit = new Vector3d();
+}

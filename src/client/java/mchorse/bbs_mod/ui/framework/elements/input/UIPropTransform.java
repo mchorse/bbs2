@@ -36,19 +36,14 @@ import org.lwjgl.glfw.GLFW;
 import java.util.Locale;
 import java.util.function.Supplier;
 
-public class UIPropTransform extends UITransform
+public class UIPropTransform extends UITransform implements GizmoContext
 {
     private static final double[] CURSOR_X = new double[1];
     private static final double[] CURSOR_Y = new double[1];
 
-    /** Fraction of the camera-to-gizmo distance the object moves in depth per wheel notch
-     *  during a screen-space grab (Alt divides it by 5, Ctrl multiplies it by 5). */
-    private static final float DEPTH_WHEEL_FACTOR = 0.05F;
     /** Base degrees of view-axis (arcball) roll per mouse-wheel notch while
      *  trackball-dragging; Alt divides it by 5 (fine), Ctrl multiplies by 5 (coarse). */
     private static final float TRACKBALL_WHEEL_DEG = 5F;
-    /** Factor the modifier keys apply to a gizmo step: Ctrl coarsens, Alt refines. */
-    private static final float STEP_MODIFIER = 5F;
     /** Cursor-speed multiplier for a ray gesture while Shift is held (precision drag). */
     private static final float FINE_DRAG_FACTOR = 0.1F;
 
@@ -65,33 +60,14 @@ public class UIPropTransform extends UITransform
     private Transform cache = new Transform();
     private Timer checker = new Timer(30);
 
-    /* Ray-based drag state for translate mode */
+    /* Ray-based drag state */
     private GizmoDrag drag;
-    /**
-     * World-space direction (with scale) for one unit of drag along each
-     * gizmo handle. Columns correspond to the {@link Axis} the user is
-     * dragging. Used to project the cursor's world delta back onto the
-     * relevant handle.
-     */
-    private final Matrix3f dragWorldBasis = new Matrix3f();
-    /**
-     * Direction (in {@code transform.translate} units) for one unit of drag
-     * along each gizmo handle. Together with {@link #dragWorldBasis} this
-     * solves the mapping from world cursor motion to the change of
-     * {@code transform.translate} regardless of what units that translate is
-     * in (blocks, pixels, ...).
-     */
-    private final Matrix3f dragTranslateBasis = new Matrix3f();
-    /** World→translate map (inverse of the translate Jacobian) captured for the active
-     *  screen-space grab, so the mouse-wheel depth move can convert a world step into
-     *  {@code transform.translate} units. */
-    private final Matrix3f dragScreenInverseJacobian = new Matrix3f();
-    private final Vector3f dragPlaneNormal = new Vector3f();
-    private final Vector3d dragStartHit = new Vector3d();
-    private final Vector3f dragStartTranslate = new Vector3f();
+    /** Per-drag scratch shared across the gesture families (basis, plane, anchor); see {@link GizmoDragState}. */
+    private final GizmoDragState dragState = new GizmoDragState();
+    /** The translate gesture family (axis/plane drag, screen-space grab, depth scroll). */
+    private final TranslateGizmo translateGizmo = new TranslateGizmo();
 
-    /* Per-mode start state. Translate uses dragStartTranslate above; scale gets its own snapshot
-     * so each mode is self-contained. */
+    /** Scale's start snapshot (translate keeps its own inside {@link TranslateGizmo}). */
     private final Vector3f dragStartScale = new Vector3f();
     /** World-space direction of the active handle, captured at drag start. */
     private final Vector3f dragAxisDir = new Vector3f();
@@ -175,20 +151,11 @@ public class UIPropTransform extends UITransform
      *  in {@link #render(UIContext)} right after that render happened. */
     private boolean pendingSpaceReanchor;
 
-    /* Blender-style numeric input captured while a hotkey-driven G/S/R operation
-     * is live. {@link #numericInput} holds the typed digits and decimal point;
-     * the sign lives in {@link #numericNegative} so '-' can flip it at any moment.
-     * While {@link #numericActive} the cursor drives nothing — the transform is
-     * recomputed purely from {@link #cache} plus the typed amount (an offset for
-     * translate/rotate, a factor for scale). */
-    private final StringBuilder numericInput = new StringBuilder();
-    private boolean numericNegative;
-    private boolean numericActive;
-    /** Optional divisor typed after '/'. While {@link #numericDividing} the typing
-     *  feeds this buffer and the applied value is {@code numericInput / numericDivisor};
-     *  pressing '/' again drops it and editing returns to {@link #numericInput}. */
-    private final StringBuilder numericDivisor = new StringBuilder();
-    private boolean numericDividing;
+    /* Blender-style numeric input captured while a hotkey-driven G/S/R operation is live (the typed
+     * digits, sign and optional divisor). While it is active the cursor drives nothing — the transform
+     * is recomputed purely from {@link #cache} plus the typed amount (an offset for translate/rotate,
+     * a factor for scale). */
+    private final GizmoNumericInput numeric = new GizmoNumericInput();
     /** Trackball numeric target: {@link Axis#X} = horizontal (screen-up axis),
      *  {@link Axis#Y} = vertical (screen-right axis). */
     private Axis trackballAxis = Axis.X;
@@ -386,7 +353,7 @@ public class UIPropTransform extends UITransform
         {
             if (this.drag != null && this.dragHasStart && this.mode == 0)
             {
-                this.dragTranslateBasis.getColumn(axis.ordinal(), dir);
+                this.dragState.dragTranslateBasis.getColumn(axis.ordinal(), dir);
             }
 
             if (dir.lengthSquared() < 1.0E-12F)
@@ -669,7 +636,7 @@ public class UIPropTransform extends UITransform
             return;
         }
 
-        this.clearNumericInput();
+        this.numeric.clear();
 
         if (this.editing)
         {
@@ -730,7 +697,7 @@ public class UIPropTransform extends UITransform
             return;
         }
 
-        this.clearNumericInput();
+        this.numeric.clear();
 
         if (this.editing)
         {
@@ -789,7 +756,7 @@ public class UIPropTransform extends UITransform
             return;
         }
 
-        this.clearNumericInput();
+        this.numeric.clear();
 
         if (this.editing)
         {
@@ -836,7 +803,7 @@ public class UIPropTransform extends UITransform
             return;
         }
 
-        this.clearNumericInput();
+        this.numeric.clear();
 
         if (this.editing)
         {
@@ -883,7 +850,7 @@ public class UIPropTransform extends UITransform
             return;
         }
 
-        this.clearNumericInput();
+        this.numeric.clear();
 
         if (this.editing)
         {
@@ -931,7 +898,7 @@ public class UIPropTransform extends UITransform
             return;
         }
 
-        this.clearNumericInput();
+        this.numeric.clear();
 
         if (this.editing)
         {
@@ -984,7 +951,7 @@ public class UIPropTransform extends UITransform
             return;
         }
 
-        this.clearNumericInput();
+        this.numeric.clear();
 
         if (this.editing)
         {
@@ -1020,6 +987,44 @@ public class UIPropTransform extends UITransform
     private GizmoDrag getHotkeyDrag()
     {
         return this.hotkeyDragSupplier == null ? null : this.hotkeyDragSupplier.get();
+    }
+
+    public GizmoDragState dragState()
+    {
+        return this.dragState;
+    }
+
+    /** Re-acquire the drag from the freshly rendered gizmo (assigning it), or keep the current one. */
+    public GizmoDrag refreshDrag()
+    {
+        GizmoDrag fresh = this.getHotkeyDrag();
+
+        if (fresh != null)
+        {
+            this.drag = fresh;
+        }
+
+        return this.drag;
+    }
+
+    public boolean hasDragStart()
+    {
+        return this.dragHasStart;
+    }
+
+    public void setDragHasStart(boolean value)
+    {
+        this.dragHasStart = value;
+    }
+
+    public boolean isSnappingTranslate()
+    {
+        return this.shouldSnap(0);
+    }
+
+    public double snapTranslateGrid(double value)
+    {
+        return snap(value, BBSSettings.snapTranslate.get());
     }
 
     private boolean useRayDrag()
@@ -1089,7 +1094,7 @@ public class UIPropTransform extends UITransform
         }
 
         /* Re-route an in-progress typed amount onto the freshly picked axis. */
-        if (this.numericActive)
+        if (this.numeric.isActive())
         {
             this.applyNumericInput();
         }
@@ -1125,132 +1130,28 @@ public class UIPropTransform extends UITransform
             return;
         }
 
+        if (this.mode == 0)
+        {
+            this.translateGizmo.apply(this, mouseX, mouseY);
+
+            return;
+        }
+
+        /* mode 1: axis scale — intersect the drag plane, then scale by the cursor's motion. */
         Vector3d hit = new Vector3d();
 
-        if (!this.drag.intersectPlane(mouseX, mouseY, this.dragPlaneNormal, hit))
+        if (!this.drag.intersectPlane(mouseX, mouseY, this.dragState.dragPlaneNormal, hit))
         {
             return;
         }
 
-        switch (this.mode)
-        {
-            case 0:
-                this.applyRayTranslate(hit);
-                break;
-            case 1:
-                this.applyRayScale(hit);
-                break;
-        }
+        this.applyRayScale(hit);
     }
 
-    private void applyRayTranslate(Vector3d hit)
-    {
-        Vector3f delta = new Vector3f(
-            (float) (hit.x - this.dragStartHit.x),
-            (float) (hit.y - this.dragStartHit.y),
-            (float) (hit.z - this.dragStartHit.z)
-        );
-
-        Vector3f result = new Vector3f();
-
-        this.accumulateAlongAxis(delta, this.axis, result);
-
-        if (this.axis2 != null)
-        {
-            this.accumulateAlongAxis(delta, this.axis2, result);
-        }
-
-        this.setT(null,
-            this.dragStartTranslate.x + result.x,
-            this.dragStartTranslate.y + result.y,
-            this.dragStartTranslate.z + result.z
-        );
-    }
-
-    /**
-     * Push the object toward or away from the camera with the mouse wheel during a
-     * screen-space grab. One notch scales its distance from the camera by a fraction
-     * (Alt divides the step by 5 for fine control, Ctrl multiplies it by 5 for coarse).
-     *
-     * <p>The object moves along its own camera-to-object ray, so its on-screen position
-     * is preserved (only the depth/size changes) — moving along the camera forward axis
-     * instead would drift the object across the screen. The drag plane is slid with the
-     * object and re-anchored, so the in-plane drag keeps tracking the cursor at the new
-     * depth without the perspective mismatch that otherwise makes it overshoot/lag.
-     *
-     * @return {@code true} when the wheel was consumed as depth (i.e. a screen-space
-     *         grab is live), so callers can fall back to their default scroll handling.
-     */
-    /**
-     * Apply the shared modifier keys to a gizmo step amount: Alt makes it fine
-     * (÷5), Ctrl makes it coarse (×5), both/neither leave it as-is. Keeps the
-     * wheel-driven depth and arcball roll consistent.
-     */
-    private static float applyStepModifiers(float step)
-    {
-        if (Window.isAltPressed()) step /= STEP_MODIFIER;
-        if (Window.isCtrlPressed()) step *= STEP_MODIFIER;
-
-        return step;
-    }
-
+    /** Mouse-wheel depth push during a screen-space grab; see {@link TranslateGizmo#scrollDepth}. */
     public boolean scrollDepth(UIContext context)
     {
-        if (!this.editing || !this.translateScreen || !this.dragHasStart || this.transform == null)
-        {
-            return false;
-        }
-
-        /* Re-acquire the drag from the freshly rendered gizmo (as if the grab were just
-         * triggered): its origin is then the object's authoritative current world
-         * position, instead of a snapshot reconstruction that drifts. Rebuild the
-         * screen-drag basis/anchors on it so the depth ray and the in-plane plane stay
-         * aligned with where the object actually is. */
-        GizmoDrag fresh = this.getHotkeyDrag();
-
-        if (fresh != null)
-        {
-            this.drag = fresh;
-        }
-
-        if (this.drag == null)
-        {
-            return true;
-        }
-
-        this.beginRayTranslateScreen(context.mouseX, context.mouseY);
-
-        Vector3d ray = new Vector3d(this.drag.gizmoOrigin).sub(this.drag.cameraOrigin);
-        double distance = ray.length();
-
-        if (distance < 1.0E-4)
-        {
-            return true;
-        }
-
-        ray.div(distance);
-
-        float step = applyStepModifiers((float) (context.mouseWheel * distance * DEPTH_WHEEL_FACTOR));
-
-        /* Move along the camera->object ray (preserves screen position), in translate units. */
-        Vector3f translateStep = this.dragScreenInverseJacobian.transform(
-            new Vector3f((float) (ray.x * step), (float) (ray.y * step), (float) (ray.z * step))
-        );
-
-        this.setT(null,
-            this.transform.translate.x + translateStep.x,
-            this.transform.translate.y + translateStep.y,
-            this.transform.translate.z + translateStep.z
-        );
-
-        /* Slide the drag plane to the new depth and re-anchor so the in-plane drag continues. */
-        this.drag.gizmoOrigin.add(ray.x * step, ray.y * step, ray.z * step);
-        this.dragStartTranslate.set(this.transform.translate);
-        this.drag.intersectPlane(context.mouseX, context.mouseY, this.dragPlaneNormal, this.dragStartHit);
-
-        this.setTransform(this.transform);
-
-        return true;
+        return this.translateGizmo.scrollDepth(this, context);
     }
 
     /**
@@ -1285,7 +1186,7 @@ public class UIPropTransform extends UITransform
 
     private void applyRayScaleAxis(Vector3d hit, Axis currentAxis, boolean all, Vector3f s)
     {
-        Vector3f axisDir = this.dragWorldBasis.getColumn(currentAxis.ordinal(), new Vector3f());
+        Vector3f axisDir = this.dragState.dragWorldBasis.getColumn(currentAxis.ordinal(), new Vector3f());
         
         if (axisDir.lengthSquared() < 1.0E-8F)
         {
@@ -1299,9 +1200,9 @@ public class UIPropTransform extends UITransform
         double rz = hit.z - this.drag.gizmoOrigin.z;
         float currentProj = (float) (rx * axisDir.x + ry * axisDir.y + rz * axisDir.z);
 
-        double srx = this.dragStartHit.x - this.drag.gizmoOrigin.x;
-        double sry = this.dragStartHit.y - this.drag.gizmoOrigin.y;
-        double srz = this.dragStartHit.z - this.drag.gizmoOrigin.z;
+        double srx = this.dragState.dragStartHit.x - this.drag.gizmoOrigin.x;
+        double sry = this.dragState.dragStartHit.y - this.drag.gizmoOrigin.y;
+        double srz = this.dragState.dragStartHit.z - this.drag.gizmoOrigin.z;
         float startProj = (float) (srx * axisDir.x + sry * axisDir.y + srz * axisDir.z);
 
         float delta = currentProj - startProj;
@@ -1448,40 +1349,6 @@ public class UIPropTransform extends UITransform
      * This automatically handles cases where one unit of {@code translate}
      * is not one block in world (cubic groups, scaled parents, etc.).
      */
-    private void accumulateAlongAxis(Vector3f delta, Axis axis, Vector3f out)
-    {
-        Vector3f worldAxis = new Vector3f();
-
-        this.dragWorldBasis.getColumn(axis.ordinal(), worldAxis);
-
-        float lenSq = worldAxis.lengthSquared();
-
-        if (lenSq < 1.0E-12F)
-        {
-            return;
-        }
-
-        float t = worldAxis.dot(delta) / lenSq;
-
-        Vector3f translateAxis = new Vector3f();
-
-        this.dragTranslateBasis.getColumn(axis.ordinal(), translateAxis);
-
-        /* Snap the distance moved along the handle in translate units, so the
-         * step means the same thing whatever frame the handle works in. */
-        if (this.shouldSnap(0))
-        {
-            float length = translateAxis.length();
-
-            if (length > 1.0E-8F)
-            {
-                t = (float) (snap(t * length, BBSSettings.snapTranslate.get()) / length);
-            }
-        }
-
-        out.add(translateAxis.mul(t));
-    }
-
     /**
      * Capture the world-space anchor for ray-based translate. Recomputed when
      * the cursor wraps, so that the delta always restarts from zero relative
@@ -1499,7 +1366,7 @@ public class UIPropTransform extends UITransform
         switch (this.mode)
         {
             case 0:
-                this.beginRayTranslate(mouseX, mouseY);
+                this.translateGizmo.begin(this, mouseX, mouseY);
                 break;
             case 1:
                 if (this.scaleAll) this.beginRayScaleAll(mouseX, mouseY);
@@ -1527,110 +1394,6 @@ public class UIPropTransform extends UITransform
                 this.dragHasStart = false;
                 break;
         }
-    }
-
-    private void beginRayTranslate(int mouseX, int mouseY)
-    {
-        if (this.translateScreen)
-        {
-            this.beginRayTranslateScreen(mouseX, mouseY);
-
-            return;
-        }
-
-        /* The handles drag along the axes the gizmo is rendered with — the
-         * viewport orients those by the active space (parent frame in GLOBAL,
-         * the bone's own frame in LOCAL), so the math here is space-agnostic.
-         * Pushing them through the inverse Jacobian recovers the matching
-         * change in translate-space, whatever units translate is in. */
-        Matrix3f inverse = new Matrix3f(this.drag.translateJacobian);
-
-        if (Math.abs(inverse.determinant()) < 1.0E-8F)
-        {
-            inverse.identity();
-        }
-        else
-        {
-            inverse.invert();
-        }
-
-        this.dragTranslateBasis.set(inverse).mul(this.drag.gizmoWorldAxes);
-        this.dragWorldBasis.set(this.drag.gizmoWorldAxes);
-
-        if (this.axis2 == null)
-        {
-            this.drag.planeNormalForAxis(mouseX, mouseY, this.dragWorldBasis, this.axis, this.dragPlaneNormal);
-        }
-        else
-        {
-            this.drag.planeNormalForPlane(this.dragWorldBasis, this.axis, this.axis2, this.dragPlaneNormal);
-        }
-
-        this.dragStartTranslate.set(this.transform.translate);
-        this.dragHasStart = this.drag.intersectPlane(mouseX, mouseY, this.dragPlaneNormal, this.dragStartHit);
-    }
-
-    /**
-     * Anchor a screen-space translate. The drag plane is the one facing the camera
-     * (normal = camera forward), and the two move directions are the camera's world
-     * right/up axes recovered from the rotation-only view matrix. Pushed through the
-     * inverse translate Jacobian they map cursor motion in the view plane straight
-     * onto {@code transform.translate}, regardless of the local/global toggle (screen
-     * space is camera-relative by definition). Reuses {@link #applyRayTranslate} with
-     * {@code axis = X}, {@code axis2 = Y} addressing those two camera directions.
-     */
-    private void beginRayTranslateScreen(int mouseX, int mouseY)
-    {
-        Matrix3f invView = this.drag.view.get3x3(new Matrix3f());
-
-        if (Math.abs(invView.determinant()) < 1.0E-8F)
-        {
-            this.dragHasStart = false;
-
-            return;
-        }
-
-        invView.invert();
-
-        Vector3f right = invView.getColumn(0, new Vector3f());
-        Vector3f up = invView.getColumn(1, new Vector3f());
-        Vector3f forward = invView.getColumn(2, new Vector3f());
-
-        if (right.lengthSquared() < 1.0E-8F || up.lengthSquared() < 1.0E-8F || forward.lengthSquared() < 1.0E-8F)
-        {
-            this.dragHasStart = false;
-
-            return;
-        }
-
-        right.normalize();
-        up.normalize();
-        forward.normalize();
-
-        Matrix3f cameraBasis = new Matrix3f();
-
-        cameraBasis.setColumn(0, right);
-        cameraBasis.setColumn(1, up);
-        cameraBasis.setColumn(2, forward);
-
-        Matrix3f inverse = new Matrix3f(this.drag.translateJacobian);
-
-        if (Math.abs(inverse.determinant()) < 1.0E-8F)
-        {
-            inverse.identity();
-        }
-        else
-        {
-            inverse.invert();
-        }
-
-        this.dragTranslateBasis.set(inverse).mul(cameraBasis);
-        this.dragScreenInverseJacobian.set(inverse);
-        this.dragWorldBasis.set(cameraBasis);
-        this.dragPlaneNormal.set(forward);
-
-        this.dragStartTranslate.set(this.transform.translate);
-        this.dragHasStart = this.drag.intersectPlane(mouseX, mouseY, this.dragPlaneNormal, this.dragStartHit);
     }
 
     /**
@@ -1698,18 +1461,18 @@ public class UIPropTransform extends UITransform
      */
     private void beginRayScale(int mouseX, int mouseY)
     {
-        this.dragWorldBasis.set(this.drag.gizmoWorldAxes);
+        this.dragState.dragWorldBasis.set(this.drag.gizmoWorldAxes);
 
         if (this.axis2 == null)
         {
-            this.drag.planeNormalForAxis(mouseX, mouseY, this.dragWorldBasis, this.axis, this.dragPlaneNormal);
+            this.drag.planeNormalForAxis(mouseX, mouseY, this.dragState.dragWorldBasis, this.axis, this.dragState.dragPlaneNormal);
         }
         else
         {
-            this.drag.planeNormalForPlane(this.dragWorldBasis, this.axis, this.axis2, this.dragPlaneNormal);
+            this.drag.planeNormalForPlane(this.dragState.dragWorldBasis, this.axis, this.axis2, this.dragState.dragPlaneNormal);
         }
 
-        if (!this.drag.intersectPlane(mouseX, mouseY, this.dragPlaneNormal, this.dragStartHit))
+        if (!this.drag.intersectPlane(mouseX, mouseY, this.dragState.dragPlaneNormal, this.dragState.dragStartHit))
         {
             this.dragHasStart = false;
 
@@ -1839,7 +1602,7 @@ public class UIPropTransform extends UITransform
             return false;
         }
 
-        float step = applyStepModifiers((float) (context.mouseWheel * TRACKBALL_WHEEL_DEG));
+        float step = GizmoContext.applyStepModifiers((float) (context.mouseWheel * TRACKBALL_WHEEL_DEG));
 
         this.trackballRollDeg += step;
 
@@ -2302,7 +2065,7 @@ public class UIPropTransform extends UITransform
         this.dragHasStart = false;
         this.arcballAnchored = false;
         this.fineHasLast = false;
-        this.clearNumericInput();
+        this.numeric.clear();
         this.popHotkeySpace();
         Gizmo.INSTANCE.clearTrackedTransform(this);
 
@@ -2363,10 +2126,9 @@ public class UIPropTransform extends UITransform
     }
 
     /**
-     * Feed one key into the live numeric buffer: digits and the decimal point
-     * extend it, {@code -} flips the sign, backspace trims it (and hands control
-     * back to the cursor once everything is erased). Returns whether the key was
-     * consumed as numeric input.
+     * Feed one key to the live numeric buffer and react to the outcome: re-apply the typed value
+     * when it changed, cancel numeric mode when backspace empties it, or let the key fall through
+     * when it isn't numeric input. The buffer itself lives in {@link GizmoNumericInput}.
      */
     private boolean handleNumericInputKey(UIContext context)
     {
@@ -2389,7 +2151,7 @@ public class UIPropTransform extends UITransform
          * Without typed digits they must fall through to the axis keybinds
          * and constrain to a ring, the same as Z — otherwise they read as
          * dead keys. */
-        if (this.mode == 2 && this.isSphereRotate() && this.numericActive
+        if (this.mode == 2 && this.isSphereRotate() && this.numeric.isActive()
             && (key == GLFW.GLFW_KEY_X || key == GLFW.GLFW_KEY_Y))
         {
             this.trackballAxis = key == GLFW.GLFW_KEY_Y ? Axis.Y : Axis.X;
@@ -2398,195 +2160,21 @@ public class UIPropTransform extends UITransform
             return true;
         }
 
-        int digit = numericDigit(key);
-
-        if (digit >= 0)
+        switch (this.numeric.handleKey(key))
         {
-            this.activeNumericBuffer().append((char) ('0' + digit));
-            this.numericActive = true;
-            this.applyNumericInput();
-
-            return true;
-        }
-
-        if (key == GLFW.GLFW_KEY_PERIOD || key == GLFW.GLFW_KEY_KP_DECIMAL)
-        {
-            StringBuilder buffer = this.activeNumericBuffer();
-
-            if (buffer.indexOf(".") < 0)
-            {
-                if (buffer.length() == 0)
-                {
-                    buffer.append('0');
-                }
-
-                buffer.append('.');
-                this.numericActive = true;
-                this.applyNumericInput();
-            }
-
-            return true;
-        }
-
-        if (key == GLFW.GLFW_KEY_MINUS || key == GLFW.GLFW_KEY_KP_SUBTRACT)
-        {
-            this.numericNegative = !this.numericNegative;
-            this.numericActive = true;
-            this.applyNumericInput();
-
-            return true;
-        }
-
-        if (key == GLFW.GLFW_KEY_SLASH || key == GLFW.GLFW_KEY_KP_DIVIDE)
-        {
-            /* First '/' opens a divisor that subsequent typing feeds; a second
-             * '/' drops it and returns to editing the dividend as usual. */
-            if (this.numericDividing)
-            {
-                this.numericDivisor.setLength(0);
-                this.numericDividing = false;
-            }
-            else
-            {
-                this.numericDividing = true;
-            }
-
-            this.numericActive = true;
-            this.applyNumericInput();
-
-            return true;
-        }
-
-        if (key == GLFW.GLFW_KEY_BACKSPACE)
-        {
-            if (!this.numericActive)
-            {
-                return false;
-            }
-
-            if (this.numericDividing)
-            {
-                /* Editing the divisor: trim it, and once it is empty drop the
-                 * '/' so editing falls back to the dividend. */
-                if (this.numericDivisor.length() > 0)
-                {
-                    this.numericDivisor.deleteCharAt(this.numericDivisor.length() - 1);
-                }
-                else
-                {
-                    this.numericDividing = false;
-                }
-
+            case EDITED:
                 this.applyNumericInput();
 
                 return true;
-            }
-
-            if (this.numericInput.length() > 0)
-            {
-                this.numericInput.deleteCharAt(this.numericInput.length() - 1);
-            }
-            else
-            {
-                this.numericNegative = false;
-            }
-
-            if (this.numericInput.length() == 0 && !this.numericNegative)
-            {
+            case CLEARED:
                 this.stopNumericInput(context);
-            }
-            else
-            {
-                this.applyNumericInput();
-            }
 
-            return true;
+                return true;
+            case UNCHANGED:
+                return true;
+            default:
+                return false;
         }
-
-        return false;
-    }
-
-    /** The buffer keystrokes currently feed: the divisor while dividing, else the dividend. */
-    private StringBuilder activeNumericBuffer()
-    {
-        return this.numericDividing ? this.numericDivisor : this.numericInput;
-    }
-
-    private static int numericDigit(int key)
-    {
-        if (key >= GLFW.GLFW_KEY_0 && key <= GLFW.GLFW_KEY_9)
-        {
-            return key - GLFW.GLFW_KEY_0;
-        }
-
-        if (key >= GLFW.GLFW_KEY_KP_0 && key <= GLFW.GLFW_KEY_KP_9)
-        {
-            return key - GLFW.GLFW_KEY_KP_0;
-        }
-
-        return -1;
-    }
-
-    private double getNumericValue()
-    {
-        double value = parseNumeric(this.numericInput);
-
-        if (this.numericNegative)
-        {
-            value = -value;
-        }
-
-        /* A zero or empty divisor leaves the dividend untouched, so the value
-         * stays sensible until a non-zero divisor is typed. */
-        if (this.numericDividing)
-        {
-            double divisor = parseNumeric(this.numericDivisor);
-
-            if (divisor != 0D)
-            {
-                value /= divisor;
-            }
-        }
-
-        return value;
-    }
-
-    private static double parseNumeric(CharSequence buffer)
-    {
-        if (buffer.length() == 0)
-        {
-            return 0D;
-        }
-
-        try
-        {
-            return Double.parseDouble(buffer.toString());
-        }
-        catch (NumberFormatException e)
-        {
-            return 0D;
-        }
-    }
-
-    private String numericInputDisplay()
-    {
-        String display = (this.numericNegative ? "-" : "") + (this.numericInput.length() > 0 ? this.numericInput.toString() : "0");
-
-        if (this.numericDividing)
-        {
-            display += " / " + this.numericDivisor;
-        }
-
-        return display;
-    }
-
-    private void clearNumericInput()
-    {
-        this.numericInput.setLength(0);
-        this.numericDivisor.setLength(0);
-        this.numericNegative = false;
-        this.numericDividing = false;
-        this.numericActive = false;
     }
 
     /**
@@ -2596,7 +2184,7 @@ public class UIPropTransform extends UITransform
      */
     private void stopNumericInput(UIContext context)
     {
-        this.clearNumericInput();
+        this.numeric.clear();
         this.restore(true);
 
         this.lastX = context.mouseX;
@@ -2627,7 +2215,7 @@ public class UIPropTransform extends UITransform
             return;
         }
 
-        double value = this.getNumericValue();
+        double value = this.numeric.getValue();
 
         switch (this.mode)
         {
@@ -2798,7 +2386,7 @@ public class UIPropTransform extends UITransform
 
     private boolean shouldSnap(int mode)
     {
-        return this.editing && this.mode == mode && Window.isCtrlPressed() && !this.numericActive;
+        return this.editing && this.mode == mode && Window.isCtrlPressed() && !this.numeric.isActive();
     }
 
     private static double snap(double value, float step)
@@ -3013,7 +2601,7 @@ public class UIPropTransform extends UITransform
                 this.drag = fresh;
             }
 
-            if (this.numericActive)
+            if (this.numeric.isActive())
             {
                 this.restore(true);
             }
@@ -3023,13 +2611,13 @@ public class UIPropTransform extends UITransform
                 this.beginRayDrag(context.mouseX, context.mouseY);
             }
 
-            if (this.numericActive)
+            if (this.numeric.isActive())
             {
                 this.applyNumericInput();
             }
         }
 
-        if (this.editing && !this.numericActive && this.checker.isTime())
+        if (this.editing && !this.numeric.isActive() && this.checker.isTime())
         {
             /* UIContext.mouseX can't be used because when cursor is outside of window
              * its position stops being updated. That's why it has to be queried manually
@@ -3203,24 +2791,24 @@ public class UIPropTransform extends UITransform
 
                 /* While typing, lead with the raw input so the user sees exactly
                  * what they've entered, with the resulting value in parentheses. */
-                String cursorLabel = this.numericActive
-                    ? this.numericInputDisplay() + " (" + valueLabel + ")"
+                String cursorLabel = this.numeric.isActive()
+                    ? this.numeric.getDisplay() + " (" + valueLabel + ")"
                     : valueLabel;
 
-                if (this.numericActive)
+                if (this.numeric.isActive())
                 {
                     numericLabel = cursorLabel;
                 }
 
                 context.batcher.textCard(cursorLabel, context.mouseX + 12, context.mouseY + 12, Colors.WHITE, Colors.A50);
             }
-            else if (this.numericActive)
+            else if (this.numeric.isActive())
             {
                 /* The view ring and the sphere have no single axis component to
                  * echo, so show the typed angle, plus the aimed direction. */
                 String prefix = this.isSphereRotate() ? (this.trackballAxis == Axis.Y ? "X" : "Y") : "";
 
-                numericLabel = prefix + this.numericInputDisplay() + "°";
+                numericLabel = prefix + this.numeric.getDisplay() + "°";
 
                 context.batcher.textCard(numericLabel, context.mouseX + 12, context.mouseY + 12, Colors.WHITE, Colors.A50);
             }
