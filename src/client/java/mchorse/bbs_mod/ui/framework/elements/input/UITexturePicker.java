@@ -13,6 +13,7 @@ import mchorse.bbs_mod.resources.Link;
 import mchorse.bbs_mod.resources.packs.URLSourcePack;
 import mchorse.bbs_mod.ui.Keys;
 import mchorse.bbs_mod.ui.UIKeys;
+import mchorse.bbs_mod.ui.dashboard.panels.UIDashboardPanels;
 import mchorse.bbs_mod.ui.dashboard.textures.UITexturePainter;
 import mchorse.bbs_mod.ui.framework.UIContext;
 import mchorse.bbs_mod.ui.framework.elements.UIElement;
@@ -312,30 +313,32 @@ public class UITexturePicker extends UIElement implements IImportPathProvider, I
     {
         int columnsTop = PAD + BAR + GAP;
 
-        /* Top bar: path box spanning the width, with the pixel-edit/folder/close icons on the right */
-        UIElement topIcons = UI.row(0, this.pixelEdit, this.folder, this.close);
+        /* Top bar: path box spanning the width, with the close icon on the right */
+        UIElement topIcons = UI.row(0, this.close);
 
         topIcons.row().preferred(0);
-        topIcons.relative(this).x(1F, -PAD).y(PAD).w(60).h(BAR).anchorX(1F);
+        topIcons.relative(this).x(1F, -PAD).y(PAD).w(BAR).h(BAR).anchorX(1F);
         this.text.relative(this).x(PAD).y(PAD).wTo(topIcons.area).h(BAR);
         this.add(topIcons);
 
         /* Left preview column */
         this.preview.relative(this).x(PAD).y(columnsTop).w(COLUMN).h(1F, -columnsTop - PAD);
 
-        /* Icon bar sits flush under the preview box (no gap): multi-skin toggle on the left, the
-         * layer add/remove on the right */
+        /* Icon bar sits flush under the preview box (no gap): edit / open-folder / multi-skin on
+         * the left, the layer add/remove on the right */
         int barTop = PAD + PREVIEW;
-        int listTop = barTop + BAR + GAP;
+        int listTop = barTop + BAR;
 
+        UIElement leftIcons = UI.row(0, this.pixelEdit, this.folder, this.multiToggle);
         UIElement rightIcons = UI.row(0, this.add, this.remove);
 
+        leftIcons.row().preferred(0);
         rightIcons.row().preferred(0);
-        this.multiToggle.relative(this.preview).x(PAD).y(barTop).wh(BAR, BAR);
+        leftIcons.relative(this.preview).x(PAD).y(barTop).w(60).h(BAR);
         rightIcons.relative(this.preview).x(1F, -PAD).y(barTop).w(40).h(BAR).anchorX(1F);
         this.multiList.relative(this.preview).x(PAD).y(listTop).w(1F, -PAD * 2).h(1F, -listTop - PAD);
 
-        this.preview.add(this.multiToggle, rightIcons, this.multiList);
+        this.preview.add(leftIcons, rightIcons, this.multiList);
 
         /* Right file navigator */
         int navX = PAD + COLUMN + GAP;
@@ -347,12 +350,14 @@ public class UITexturePicker extends UIElement implements IImportPathProvider, I
         int searchTop = bcTop + 16 + GAP;
         int pickerTop = searchTop + BAR + GAP;
 
-        this.breadcrumb.relative(this.navigator).x(0).y(bcTop).w(1F).h(16);
+        /* +2 so the breadcrumb text lines up with the file list's icons below it */
+        this.breadcrumb.relative(this.navigator).x(4).y(bcTop).w(1F, -4).h(16);
         this.recursive.relative(this.navigator).x(1F).y(searchTop).wh(BAR, BAR).anchorX(1F);
         this.search.relative(this.navigator).x(0).y(searchTop).wTo(this.recursive.area).h(BAR);
         this.picker.relative(this.navigator).x(0).y(pickerTop).w(1F).h(1F, -pickerTop);
 
-        this.navigator.add(this.breadcrumb, this.search, this.recursive, this.picker);
+        /* recursive must be added before search: search.wTo(recursive.area) needs it resolved first */
+        this.navigator.add(this.breadcrumb, this.recursive, this.search, this.picker);
 
         /* The multi-skin layer editor opens over the navigator, with a back icon top-left */
         this.editor.relative(this.navigator).x(0).y(0).w(1F).h(1F);
@@ -767,19 +772,29 @@ public class UITexturePicker extends UIElement implements IImportPathProvider, I
             {
                 this.currentFiltered.path = null;
                 this.toggleMulti();
+
+                return;
             }
-            else
-            {
-                this.currentFiltered.path = link;
-            }
+
+            this.currentFiltered.path = link;
         }
         else if (this.callback != null)
         {
             this.callback.accept(link);
         }
 
-        this.picker.setCurrent(link);
-        this.text.setText(link == null ? "" : link.toString());
+        if (this.searchMode != SEARCH_NONE && link != null)
+        {
+            /* Picking a search result navigates to the texture's folder (leaving the search),
+             * so the breadcrumb and the regular listing reflect where it lives */
+            this.search.setText("");
+            this.showLink(link, true);
+        }
+        else
+        {
+            this.picker.setCurrent(link);
+            this.text.setText(link == null ? "" : link.toString());
+        }
     }
 
     /* Search modes: the search icon is highlighted while the list shows a flat result (recursive or
@@ -982,6 +997,12 @@ public class UITexturePicker extends UIElement implements IImportPathProvider, I
     {
         context.batcher.box(this.area.x, this.area.y, this.area.ex(), this.area.ey(), BBSColors.baseSurface());
 
+        /* Both columns are raised panels on the base backdrop, for contrast/structure */
+        if (this.navigator.isVisible())
+        {
+            context.batcher.box(this.navigator.area.x, this.navigator.area.y, this.navigator.area.ex(), this.navigator.area.ey(), BBSColors.raisedSurface());
+        }
+
         if (this.preview.isVisible())
         {
             context.batcher.box(this.preview.area.x, this.preview.area.y, this.preview.area.ex(), this.preview.area.ey(), BBSColors.raisedSurface());
@@ -996,14 +1017,14 @@ public class UITexturePicker extends UIElement implements IImportPathProvider, I
             /* Highlight the multi-skin toggle while a multi-skin is being edited */
             if (this.multiLink != null)
             {
-                this.multiToggle.area.render(context.batcher, BBSColors.primaryColor(Colors.A50));
+                UIDashboardPanels.renderHighlight(context.batcher, this.multiToggle.area, Direction.BOTTOM);
             }
         }
 
         /* Highlight the search icon while a recursive/global search is active */
         if (this.navigator.isVisible() && this.searchMode != SEARCH_NONE)
         {
-            this.recursive.area.render(context.batcher, BBSColors.primaryColor(Colors.A50));
+            UIDashboardPanels.renderHighlight(context.batcher, this.recursive.area, Direction.BOTTOM);
         }
 
         super.render(context);
@@ -1029,8 +1050,9 @@ public class UITexturePicker extends UIElement implements IImportPathProvider, I
         int innerX = boxX + 2;
         int innerY = boxY + 2;
 
+        /* Dimmed checker (white at 0.7) so bright textures don't blend into the backdrop */
         context.batcher.box(boxX, boxY, boxX + PREVIEW, boxY + PREVIEW, BBSColors.chromeSurface());
-        context.batcher.iconArea(Icons.CHECKBOARD, innerX, innerY, inner, inner);
+        context.batcher.iconArea(Icons.CHECKBOARD, Colors.setA(Colors.WHITE, 0.7F), innerX, innerY, inner, inner);
 
         Link link = this.multiLink != null ? this.multiLink : this.current;
 
@@ -1059,11 +1081,15 @@ public class UITexturePicker extends UIElement implements IImportPathProvider, I
 
         int tx = boxX + (PREVIEW - fw) / 2;
         int ty = boxY + (PREVIEW - fh) / 2;
+        int innerEX = innerX + inner;
+        int innerEY = innerY + inner;
 
-        /* Dim the whole checker, then restore a bright checker under the texture so the area
-         * outside the texture's bounds reads as darker */
-        context.batcher.box(innerX, innerY, innerX + inner, innerY + inner, Colors.A50);
-        context.batcher.iconArea(Icons.CHECKBOARD, tx, ty, fw, fh);
+        /* Dim only the checker outside the texture's bounds, so its footprint reads clearly */
+        if (ty > innerY) context.batcher.box(innerX, innerY, innerEX, ty, Colors.A50);
+        if (ty + fh < innerEY) context.batcher.box(innerX, ty + fh, innerEX, innerEY, Colors.A50);
+        if (tx > innerX) context.batcher.box(innerX, ty, tx, ty + fh, Colors.A50);
+        if (tx + fw < innerEX) context.batcher.box(tx + fw, ty, innerEX, ty + fh, Colors.A50);
+
         context.batcher.fullTexturedBox(texture, tx, ty, fw, fh);
     }
 }
