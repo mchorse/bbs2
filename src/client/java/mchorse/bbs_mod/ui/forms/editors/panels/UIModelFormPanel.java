@@ -8,11 +8,13 @@ import mchorse.bbs_mod.graphics.window.Window;
 import mchorse.bbs_mod.l10n.keys.IKey;
 import mchorse.bbs_mod.resources.Link;
 import mchorse.bbs_mod.ui.UIKeys;
+import mchorse.bbs_mod.ui.utils.UI;
+import mchorse.bbs_mod.ui.utils.UIConstants;
 import mchorse.bbs_mod.ui.utils.icons.Icons;
 import mchorse.bbs_mod.ui.forms.editors.forms.UIForm;
 import mchorse.bbs_mod.ui.forms.editors.panels.widgets.UIModelPoseEditor;
 import mchorse.bbs_mod.ui.framework.elements.UISection;
-import mchorse.bbs_mod.ui.framework.elements.buttons.UIButton;
+import mchorse.bbs_mod.ui.framework.elements.buttons.UIIcon;
 import mchorse.bbs_mod.ui.framework.elements.input.UIColor;
 import mchorse.bbs_mod.ui.framework.elements.input.UITexturePicker;
 import mchorse.bbs_mod.ui.framework.elements.overlay.UIListOverlayPanel;
@@ -33,14 +35,14 @@ public class UIModelFormPanel extends UIFormPanel<ModelForm>
     public UIShapeKeys shapeKeys;
     public UISection shapeKeysSection;
 
-    public UIButton pickModel;
-    public UIButton pick;
+    public UIIcon pickModel;
+    public UIIcon pick;
 
     public UIModelFormPanel(UIForm editor)
     {
         super(editor);
 
-        this.pickModel = new UIButton(UIKeys.FORMS_EDITOR_MODEL_PICK_MODEL, (b) ->
+        this.pickModel = new UIIcon(Icons.POSE, (b) ->
         {
             UIListOverlayPanel list = new UIListOverlayPanel(UIKeys.FORMS_EDITOR_MODEL_MODELS, (l) ->
             {
@@ -65,6 +67,8 @@ public class UIModelFormPanel extends UIFormPanel<ModelForm>
 
             UIOverlay.addOverlay(this.getContext(), list);
         });
+        this.pickModel.tooltip(UIKeys.FORMS_EDITOR_MODEL_PICK_MODEL);
+        this.pickModel.h(UIConstants.CONTROL_HEIGHT);
         this.color = new UIColor((c) -> this.form.color.set(new Color().set(c))).withAlpha();
         this.color.direction(Direction.LEFT);
         this.poseEditor = new UIModelPoseEditor();
@@ -74,7 +78,7 @@ public class UIModelFormPanel extends UIFormPanel<ModelForm>
         this.shapeKeysSection = new UISection(UIKeys.SHAPE_KEYS_TITLE);
         this.shapeKeysSection.fields.add(this.shapeKeys);
         this.shapeKeysSection.setExpanded(false);
-        this.pick = new UIButton(UIKeys.FORMS_EDITOR_MODEL_PICK_TEXTURE, (b) ->
+        this.pick = new UIIcon(Icons.MATERIAL, (b) ->
         {
             ModelInstance model = ModelFormRenderer.getModel(this.form);
             List<String> materials = model == null ? Collections.emptyList() : model.materials;
@@ -97,8 +101,10 @@ public class UIModelFormPanel extends UIFormPanel<ModelForm>
                 });
             }
         });
+        this.pick.tooltip(UIKeys.FORMS_EDITOR_MODEL_PICK_TEXTURE);
+        this.pick.h(UIConstants.CONTROL_HEIGHT);
 
-        this.options.add(this.pickModel, this.pick, this.color, this.poseEditor);
+        this.options.add(UI.row(this.pickModel, this.pick, this.color), this.poseEditor);
     }
 
     /**

@@ -236,7 +236,7 @@ public class UIValueMap
             icons.add(Icons.REFRESH, L10n.lang("bbs.config.transformation.gizmo_elements.rotate"), ValueGizmoElements.ROTATE);
             icons.add(Icons.SCALE, L10n.lang("bbs.config.transformation.gizmo_elements.scale"), ValueGizmoElements.SCALE);
             icons.add(Icons.SPHERE, L10n.lang("bbs.config.transformation.gizmo_elements.sphere"), ValueGizmoElements.SPHERE);
-            icons.add(Icons.CIRCLE, L10n.lang("bbs.config.transformation.gizmo_elements.circle"), ValueGizmoElements.CIRCLE);
+            icons.add(Icons.OUTLINE_SPHERE, L10n.lang("bbs.config.transformation.gizmo_elements.circle"), ValueGizmoElements.CIRCLE);
             icons.setValue(value.get());
             icons.w(100);
 
