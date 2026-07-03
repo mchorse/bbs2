@@ -1181,47 +1181,6 @@ public class UIPropTransform extends UITransform implements GizmoContext
         return (float) Math.atan2(mouseY - this.dragState.dragScreenCenter.y, mouseX - this.dragState.dragScreenCenter.x);
     }
 
-    private static float unwrapDeg(float valueDeg, float referenceDeg)
-    {
-        return valueDeg + Math.round((referenceDeg - valueDeg) / 360F) * 360F;
-    }
-
-    /**
-     * Decompose {@code matrix} into ZYX Euler degrees, returning whichever of the
-     * two equivalent Euler solutions sits nearest the reference angles. At the
-     * Y=&plusmn;90 gimbal pole {@link Matrix3f#getEulerAnglesZYX} pours the whole
-     * turn into X and Z (both near &plusmn;180); the dual solution
-     * {@code (x+180, 180-y, z+180)} keeps them near the reference instead. Both
-     * rebuild the identical rotation, so this never changes the orientation &mdash;
-     * it only keeps the Euler channels continuous frame to frame, which stops
-     * keyframes from landing on alternating branches and tearing on playback.
-     */
-    private Vector3f continuousEulerZYXDeg(Matrix3f matrix, Vector3f reference)
-    {
-        float refX = MathUtils.toDeg(reference.x);
-        float refY = MathUtils.toDeg(reference.y);
-        float refZ = MathUtils.toDeg(reference.z);
-
-        Vector3f euler = matrix.getEulerAnglesZYX(new Vector3f());
-        float ax = MathUtils.toDeg(euler.x);
-        float ay = MathUtils.toDeg(euler.y);
-        float az = MathUtils.toDeg(euler.z);
-
-        float px = unwrapDeg(ax, refX);
-        float py = unwrapDeg(ay, refY);
-        float pz = unwrapDeg(az, refZ);
-
-        float dx = unwrapDeg(ax + 180F, refX);
-        float dy = unwrapDeg(180F - ay, refY);
-        float dz = unwrapDeg(az + 180F, refZ);
-
-        float primary = Math.abs(px - refX) + Math.abs(py - refY) + Math.abs(pz - refZ);
-        float dual = Math.abs(dx - refX) + Math.abs(dy - refY) + Math.abs(dz - refZ);
-        boolean useDual = dual < primary;
-
-        return useDual ? new Vector3f(dx, dy, dz) : new Vector3f(px, py, pz);
-    }
-
     /**
      * World-space ring direction (perpendicular to the rotation axis) at the
      * point where the drag started. Only feeds the rotation pie preview, so a
@@ -1414,7 +1373,7 @@ public class UIPropTransform extends UITransform implements GizmoContext
             .mul(startRotation);
 
         Vector3f live = this.transform.rotate;
-        Vector3f euler = this.continuousEulerZYXDeg(rotation, live);
+        Vector3f euler = GizmoRotationMath.continuousEulerZYXDeg(rotation, live);
 
         this.setR(null, euler.x, euler.y, euler.z);
     }
@@ -1592,7 +1551,7 @@ public class UIPropTransform extends UITransform implements GizmoContext
             .mul(startRotation);
 
         Vector3f live = this.transform.rotate;
-        Vector3f euler = this.continuousEulerZYXDeg(rotation, live);
+        Vector3f euler = GizmoRotationMath.continuousEulerZYXDeg(rotation, live);
 
         this.setR(null, euler.x, euler.y, euler.z);
     }
@@ -1670,25 +1629,7 @@ public class UIPropTransform extends UITransform implements GizmoContext
             return null;
         }
 
-        return this.eulerAxes(sourceRadians).mul(rotateAxesInverse.invert());
-    }
-
-    /**
-     * Columns of the returned matrix are the (parent-frame) axes that
-     * {@code rotate.x}, {@code rotate.y} and {@code rotate.z} rotate around for
-     * the renderer's {@code Rz * Ry * Rx} order. They are orthonormal at rest
-     * but skew as the bone turns, which is exactly why the decomposition has to
-     * be re-evaluated against the live pose rather than a frozen snapshot.
-     */
-    private Matrix3f eulerAxes(Vector3f rotateRadians)
-    {
-        Matrix3f axes = new Matrix3f();
-
-        axes.setColumn(0, new Matrix3f().rotationZ(rotateRadians.z).rotateY(rotateRadians.y).transform(new Vector3f(1F, 0F, 0F)));
-        axes.setColumn(1, new Matrix3f().rotationZ(rotateRadians.z).transform(new Vector3f(0F, 1F, 0F)));
-        axes.setColumn(2, new Vector3f(0F, 0F, 1F));
-
-        return axes;
+        return GizmoRotationMath.eulerAxes(sourceRadians).mul(rotateAxesInverse.invert());
     }
 
     /**
@@ -1725,7 +1666,7 @@ public class UIPropTransform extends UITransform implements GizmoContext
             .rotation(angle, this.rotateParentAxis)
             .mul(new Matrix3f().rotationZ(source.z).rotateY(source.y).rotateX(source.x));
 
-        Vector3f euler = this.continuousEulerZYXDeg(rotation, source);
+        Vector3f euler = GizmoRotationMath.continuousEulerZYXDeg(rotation, source);
 
         this.setR(null, euler.x, euler.y, euler.z);
     }
@@ -2168,7 +2109,7 @@ public class UIPropTransform extends UITransform implements GizmoContext
             .rotation(MathUtils.toRad((float) degrees), parentAxis)
             .mul(new Matrix3f().rotationZ(source.z).rotateY(source.y).rotateX(source.x));
 
-        Vector3f euler = this.continuousEulerZYXDeg(rotation, live);
+        Vector3f euler = GizmoRotationMath.continuousEulerZYXDeg(rotation, live);
 
         this.setR(null, euler.x, euler.y, euler.z);
     }
@@ -2189,24 +2130,17 @@ public class UIPropTransform extends UITransform implements GizmoContext
             .rotateY(baseRotate.y)
             .rotateX(baseRotate.x);
 
-        rotateBodyAxis(rotation, rad, this.axis);
+        GizmoRotationMath.rotateBodyAxis(rotation, rad, this.axis);
 
         if (this.axis2 != null)
         {
-            rotateBodyAxis(rotation, rad, this.axis2);
+            GizmoRotationMath.rotateBodyAxis(rotation, rad, this.axis2);
         }
 
         Vector3f live = this.transform.rotate;
-        Vector3f euler = this.continuousEulerZYXDeg(rotation, live);
+        Vector3f euler = GizmoRotationMath.continuousEulerZYXDeg(rotation, live);
 
         this.setR(null, euler.x, euler.y, euler.z);
-    }
-
-    private static void rotateBodyAxis(Matrix3f rotation, float rad, Axis axis)
-    {
-        if (axis == Axis.X) rotation.rotateX(rad);
-        else if (axis == Axis.Y) rotation.rotateY(rad);
-        else rotation.rotateZ(rad);
     }
 
     /* Blender-style snapping: every gesture is free by default and snaps to the
