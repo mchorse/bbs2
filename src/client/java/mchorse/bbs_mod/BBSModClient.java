@@ -407,6 +407,13 @@ public class BBSModClient implements ClientModInitializer
         BBSMod.events.post(new RegisterClientSettingsEvent());
 
         BBSSettings.language.postCallback((v, f) -> reloadLanguage(getLanguageKey()));
+        BBSSettings.helpButton.postCallback((v, f) ->
+        {
+            if (dashboard != null)
+            {
+                dashboard.setHelpButtonEnabled(BBSSettings.helpButton.get());
+            }
+        });
         BBSSettings.editorSeconds.postCallback((v, f) ->
         {
             if (dashboard != null && dashboard.getPanels().panel instanceof UIFilmPanel panel)

@@ -104,7 +104,8 @@ public class UIDashboard extends UIBaseMenu
         this.chalkboard = new UIChalkboard();
         this.chalkboard.full(this.getRoot());
 
-        this.panels.pinned.add(this.settings, this.help);
+        this.panels.pinned.add(this.settings);
+        this.setHelpButtonEnabled(BBSSettings.helpButton.get());
         this.getRoot().prepend(this.orbitUI);
         this.getRoot().add(this.orbitKeysUI);
         this.getRoot().add(this.chalkboard);
@@ -186,6 +187,32 @@ public class UIDashboard extends UIBaseMenu
     public UIDashboardPanels getPanels()
     {
         return this.panels;
+    }
+
+    /**
+     * Add or remove the help button pinned to the task bar. Wired to {@link BBSSettings#helpButton}
+     * so toggling the setting reflects on the dashboard in real time.
+     */
+    public void setHelpButtonEnabled(boolean enabled)
+    {
+        boolean present = this.help.hasParent();
+
+        if (enabled == present)
+        {
+            return;
+        }
+
+        if (enabled)
+        {
+            this.panels.pinned.add(this.help);
+        }
+        else
+        {
+            this.help.removeFromParent();
+        }
+
+        /* Resize the whole panels tree so the panel buttons, positioned off the pinned row's edge, reflow */
+        this.panels.resize();
     }
 
     @Override

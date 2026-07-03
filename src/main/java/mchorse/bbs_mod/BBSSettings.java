@@ -59,6 +59,7 @@ public class BBSSettings {
 	public static ValueBoolean poseShowDisabledBones;
 	public static ValueFloat trackballSensitivity;
 
+	public static ValueBoolean helpButton;
 	public static ValueBoolean enableCursorRendering;
 	public static ValueBoolean enableMouseButtonRendering;
 	public static ValueBoolean enableKeystrokeRendering;
@@ -324,6 +325,7 @@ public class BBSSettings {
 		trackballSensitivity = builder.getFloat("trackball_sensitivity", 1F, 0.05F, 2F);
 
 		builder.category("tutorials", Icons.HELP);
+		helpButton = builder.getBoolean("help_button", true);
 		enableCursorRendering = builder.getBoolean("cursor", false);
 		enableMouseButtonRendering = builder.getBoolean("mouse_buttons", false);
 		enableKeystrokeRendering = builder.getBoolean("keystrokes", false);
