@@ -1,5 +1,6 @@
 package mchorse.bbs_mod.ui.utils.context;
 
+import mchorse.bbs_mod.BBSColors;
 import mchorse.bbs_mod.BBSSettings;
 import mchorse.bbs_mod.l10n.keys.IKey;
 import mchorse.bbs_mod.ui.UIKeys;
@@ -70,7 +71,7 @@ public class ContextMenuManager
 
     public ContextAction action(Icon icon, IKey label, boolean hightlight, Runnable runnable)
     {
-        return this.action(icon, label, hightlight ? BBSSettings.primaryColor(0) : 0, runnable);
+        return this.action(icon, label, hightlight ? BBSColors.primaryColor(0) : 0, runnable);
     }
 
     public ContextAction action(Icon icon, IKey label, int color, Runnable runnable)

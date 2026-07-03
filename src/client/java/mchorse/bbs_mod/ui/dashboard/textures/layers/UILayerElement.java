@@ -1,5 +1,6 @@
 package mchorse.bbs_mod.ui.dashboard.textures.layers;
 
+import mchorse.bbs_mod.BBSColors;
 import mchorse.bbs_mod.BBSSettings;
 import mchorse.bbs_mod.l10n.keys.IKey;
 import mchorse.bbs_mod.ui.UIKeys;
@@ -251,11 +252,11 @@ public class UILayerElement extends UIElement
     public void render(UIContext context)
     {
         boolean active = this.panel.currentEditor.getDocument().activeLayerIndex == this.index;
-        int color = active ? BBSSettings.primaryColor(Colors.A50) : Colors.A25;
+        int color = active ? BBSColors.primaryColor(Colors.A50) : Colors.A25;
         
         if (this.area.isInside(context))
         {
-            color = active ? BBSSettings.primaryColor(Colors.A75): Colors.A50;
+            color = active ? BBSColors.primaryColor(Colors.A75): Colors.A50;
         }
 
         context.batcher.box(this.area.x, this.area.y, this.area.ex(), this.area.ey(), color);

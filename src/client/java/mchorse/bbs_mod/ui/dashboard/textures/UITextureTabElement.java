@@ -1,5 +1,6 @@
 package mchorse.bbs_mod.ui.dashboard.textures;
 
+import mchorse.bbs_mod.BBSColors;
 import mchorse.bbs_mod.BBSSettings;
 import mchorse.bbs_mod.l10n.keys.IKey;
 import mchorse.bbs_mod.ui.UIKeys;
@@ -111,7 +112,7 @@ public class UITextureTabElement extends UIClickable<UITextureTabElement>
 
         if (active)
         {
-            int color = Colors.mulRGB(BBSSettings.primaryColor(Colors.A100), 0.2F);
+            int color = Colors.mulRGB(BBSColors.primaryColor(Colors.A100), 0.2F);
 
             context.batcher.box(this.area.x, this.area.y, ex, this.area.ey(), color);
         }

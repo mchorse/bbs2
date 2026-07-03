@@ -2,6 +2,7 @@ package mchorse.bbs_mod.settings.ui;
 
 import mchorse.bbs_mod.BBSMod;
 import mchorse.bbs_mod.BBSModClient;
+import mchorse.bbs_mod.BBSColors;
 import mchorse.bbs_mod.BBSSettings;
 import mchorse.bbs_mod.l10n.L10n;
 import mchorse.bbs_mod.l10n.keys.IKey;
@@ -328,12 +329,12 @@ public class UISettingsOverlayPanel extends UIOverlayPanel
         int y = this.content.area.y;
         int ey = this.content.area.ey();
 
-        context.batcher.box(x, y, x + SIDE_WIDTH, ey, BBSSettings.chromeSurface());
-        context.batcher.box(x + SIDE_WIDTH, y, x + SIDE_WIDTH + 1, ey, BBSSettings.dividerColor());
+        context.batcher.box(x, y, x + SIDE_WIDTH, ey, BBSColors.chromeSurface());
+        context.batcher.box(x + SIDE_WIDTH, y, x + SIDE_WIDTH + 1, ey, BBSColors.dividerColor());
 
         if (this.currentModule != null)
         {
-            this.currentModule.area.render(context.batcher, BBSSettings.primaryColor(Colors.A100));
+            this.currentModule.area.render(context.batcher, BBSColors.primaryColor(Colors.A100));
         }
     }
 
@@ -441,7 +442,7 @@ public class UISettingsOverlayPanel extends UIOverlayPanel
             }
 
             context.batcher.text(this.label.get(), x, this.area.my(font.getHeight()) - 1, Colors.WHITE, true);
-            context.batcher.box(this.area.x, this.area.ey() - 1, this.area.ex(), this.area.ey(), BBSSettings.dividerColor());
+            context.batcher.box(this.area.x, this.area.ey() - 1, this.area.ex(), this.area.ey(), BBSColors.dividerColor());
 
             super.render(context);
         }

@@ -1,6 +1,7 @@
 package mchorse.bbs_mod.ui.dashboard.panels;
 
 import mchorse.bbs_mod.BBSModClient;
+import mchorse.bbs_mod.BBSColors;
 import mchorse.bbs_mod.BBSSettings;
 import mchorse.bbs_mod.graphics.texture.Texture;
 import mchorse.bbs_mod.resources.Link;
@@ -43,8 +44,8 @@ public abstract class UICardScreen extends UIElement
 
     protected void renderBackdrop(UIContext context)
     {
-        int base = BBSSettings.baseSurface();
-        int deep = BBSSettings.deepSurface();
+        int base = BBSColors.baseSurface();
+        int deep = BBSColors.deepSurface();
 
         context.batcher.box(this.area.x, this.area.y, this.area.ex(), this.area.ey(), base);
         context.batcher.gradientVBox(this.area.x, this.area.ey() - this.area.h / 2, this.area.ex(), this.area.ey(), Colors.setA(deep, 0F), deep);
@@ -52,8 +53,8 @@ public abstract class UICardScreen extends UIElement
 
     protected void renderCard(UIContext context, Area area)
     {
-        int bg = BBSSettings.raisedSurface();
-        int border = BBSSettings.color(BBSSettings.dividerColor(), Colors.A12);
+        int bg = BBSColors.raisedSurface();
+        int border = BBSColors.color(BBSColors.dividerColor(), Colors.A12);
 
         context.batcher.dropShadow(area.x, area.y, area.ex(), area.ey(), 14, Colors.A50, 0);
         context.batcher.box(area.x, area.y, area.ex(), area.ey(), bg);
@@ -105,7 +106,7 @@ public abstract class UICardScreen extends UIElement
                 context.batcher.texturedBox(texture, Colors.WHITE, area.x, area.y, area.w, area.h, u1, v1, u2, v2, texture.width, texture.height);
 
                 /* Fade the banner's bottom edge into the card background */
-                int bg = BBSSettings.raisedSurface();
+                int bg = BBSColors.raisedSurface();
 
                 context.batcher.gradientVBox(area.x, area.ey() - 15, area.ex(), area.ey(), Colors.setA(bg, 0F), bg);
             }

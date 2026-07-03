@@ -1,5 +1,6 @@
 package mchorse.bbs_mod.ui.forms.editors.forms;
 
+import mchorse.bbs_mod.BBSColors;
 import mchorse.bbs_mod.BBSSettings;
 import mchorse.bbs_mod.data.types.MapType;
 import mchorse.bbs_mod.forms.FormUtils;
@@ -212,7 +213,7 @@ public abstract class UIForm <T extends Form> extends UIPanelBase<UIFormPanel<T>
     {
         if (this.view != null)
         {
-            this.view.options.area.render(context.batcher, BBSSettings.deepSurface());
+            this.view.options.area.render(context.batcher, BBSColors.deepSurface());
         }
 
         super.render(context);
@@ -221,7 +222,7 @@ public abstract class UIForm <T extends Form> extends UIPanelBase<UIFormPanel<T>
     @Override
     protected void renderBackground(UIContext context, int x, int y, int w, int h)
     {
-        context.batcher.box(x, y, x + w, y + h, BBSSettings.deepSurface());
+        context.batcher.box(x, y, x + w, y + h, BBSColors.deepSurface());
     }
 
     @Override

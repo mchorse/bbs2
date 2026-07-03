@@ -2,6 +2,7 @@ package mchorse.bbs_mod.ui.model_blocks;
 
 import com.mojang.blaze3d.systems.RenderSystem;
 import mchorse.bbs_mod.BBSModClient;
+import mchorse.bbs_mod.BBSColors;
 import mchorse.bbs_mod.BBSSettings;
 import mchorse.bbs_mod.blocks.entities.ModelBlockEntity;
 import mchorse.bbs_mod.blocks.entities.ModelProperties;
@@ -732,7 +733,7 @@ public class UIModelBlockPanel extends UIDashboardPanel implements IFlightSuppor
 
         if (this.sidebar.isVisible())
         {
-            this.sidebar.area.render(context.batcher, BBSSettings.baseSurface());
+            this.sidebar.area.render(context.batcher, BBSColors.baseSurface());
         }
 
         super.render(context);

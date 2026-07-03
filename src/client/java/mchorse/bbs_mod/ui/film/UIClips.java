@@ -1,5 +1,6 @@
 package mchorse.bbs_mod.ui.film;
 
+import mchorse.bbs_mod.BBSColors;
 import mchorse.bbs_mod.BBSSettings;
 import mchorse.bbs_mod.camera.clips.CameraClip;
 import mchorse.bbs_mod.camera.clips.ClipFactoryData;
@@ -1860,10 +1861,10 @@ public class UIClips extends UIElement
 
         if (leftEdge > this.area.x)
         {
-            batcher.box(this.area.x, this.area.y, Math.min(leftEdge, this.area.ex()), this.area.ey(), BBSSettings.chromeSurface());
+            batcher.box(this.area.x, this.area.y, Math.min(leftEdge, this.area.ex()), this.area.ey(), BBSColors.chromeSurface());
         }
 
-        area.render(batcher, BBSSettings.deepSurface());
+        area.render(batcher, BBSColors.deepSurface());
         batcher.clip(this.vertical.area.x, rulerBottom, this.vertical.area.ex(), this.vertical.area.ey(), context);
 
         for (int i = 0; i < this.layers; i++)
@@ -1872,7 +1873,7 @@ public class UIClips extends UIElement
 
             if (i % 2 != 0)
             {
-                batcher.box(leftEdge, ly, this.area.ex(), ly + h, BBSSettings.baseSurface());
+                batcher.box(leftEdge, ly, this.area.ex(), ly + h, BBSColors.baseSurface());
             }
         }
 
@@ -2140,7 +2141,7 @@ public class UIClips extends UIElement
     {
         if (this.selecting)
         {
-            context.batcher.normalizedBox(this.lastX, this.lastY, context.mouseX, context.mouseY, BBSSettings.accentOverlay(Colors.A25));
+            context.batcher.normalizedBox(this.lastX, this.lastY, context.mouseX, context.mouseY, BBSColors.accentOverlay(Colors.A25));
         }
     }
 

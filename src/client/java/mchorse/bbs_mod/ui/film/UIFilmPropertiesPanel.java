@@ -1,5 +1,6 @@
 package mchorse.bbs_mod.ui.film;
 
+import mchorse.bbs_mod.BBSColors;
 import mchorse.bbs_mod.BBSSettings;
 import mchorse.bbs_mod.camera.utils.TimeUtils;
 import mchorse.bbs_mod.film.Film;
@@ -339,7 +340,7 @@ public class UIFilmPropertiesPanel extends UIElement
 
     private static UILabel styleDetailRow(UILabel label)
     {
-        return label.background(BBSSettings.primaryColor(Colors.A12));
+        return label.background(BBSColors.primaryColor(Colors.A12));
     }
 
     @Override

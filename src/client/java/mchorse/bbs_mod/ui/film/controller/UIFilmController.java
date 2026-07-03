@@ -21,6 +21,7 @@ import com.mojang.blaze3d.systems.VertexSorter;
 import io.netty.util.collection.IntObjectHashMap;
 import io.netty.util.collection.IntObjectMap;
 import mchorse.bbs_mod.BBSModClient;
+import mchorse.bbs_mod.BBSColors;
 import mchorse.bbs_mod.BBSSettings;
 import mchorse.bbs_mod.actions.ActionState;
 import mchorse.bbs_mod.camera.Camera;
@@ -961,7 +962,7 @@ public class UIFilmController extends UIElement implements GizmoViewport
 
             for (Replay replay : this.panel.getData().replays.getList())
             {
-                int color = this.getReplay() == replay ? BBSSettings.primaryColor(0) : 0;
+                int color = this.getReplay() == replay ? BBSColors.primaryColor(0) : 0;
 
                 manager.action(new ReplayContextAction(replay, IKey.raw(replay.getName()), () ->
                 {
@@ -1241,7 +1242,7 @@ public class UIFilmController extends UIElement implements GizmoViewport
                     label = UIKeys.FILM_GROUPS_EXTRA_2.get();
                 }
 
-                context.batcher.textCard(label, area.x + 5, area.ey() - 5 - font.getHeight(), Colors.WHITE, BBSSettings.primaryColor(Colors.A100));
+                context.batcher.textCard(label, area.x + 5, area.ey() - 5 - font.getHeight(), Colors.WHITE, BBSColors.primaryColor(Colors.A100));
 
                 int ww = (int) (Math.min(area.w, area.h) * 0.75F);
                 int hh = ww;

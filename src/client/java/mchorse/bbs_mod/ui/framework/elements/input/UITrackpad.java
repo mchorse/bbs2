@@ -10,6 +10,7 @@ import java.util.stream.Collectors;
 
 import org.lwjgl.glfw.GLFW;
 
+import mchorse.bbs_mod.BBSColors;
 import mchorse.bbs_mod.BBSSettings;
 import mchorse.bbs_mod.graphics.window.Window;
 import mchorse.bbs_mod.l10n.keys.IKey;
@@ -680,7 +681,7 @@ public class UITrackpad extends UIBaseTextbox
         }
         else
         {
-            this.area.render(context.batcher, BBSSettings.inputSurface());
+            this.area.render(context.batcher, BBSColors.inputSurface());
 
             if (dragging)
             {

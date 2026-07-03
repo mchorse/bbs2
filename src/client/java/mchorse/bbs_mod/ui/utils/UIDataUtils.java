@@ -1,5 +1,6 @@
 package mchorse.bbs_mod.ui.utils;
 
+import mchorse.bbs_mod.BBSColors;
 import mchorse.bbs_mod.BBSSettings;
 import mchorse.bbs_mod.ui.ContentType;
 import mchorse.bbs_mod.ui.UIKeys;
@@ -39,7 +40,7 @@ public class UIDataUtils
 
         String label = UIKeys.GENERAL_RIGHT_CLICK.get();
         int w = (int) (area.w / 1.1F);
-        int background = BBSSettings.baseSurface();
+        int background = BBSColors.baseSurface();
         int color = Colors.lerp(background, 0x444444, 1 - (float) factor);
 
         color = Colors.setA(color, MathUtils.clamp(1 - (float) factor, 10F / 255F, 1F));

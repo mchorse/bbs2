@@ -1,5 +1,6 @@
 package mchorse.bbs_mod.ui.framework.elements.input.text.utils;
 
+import mchorse.bbs_mod.BBSColors;
 import mchorse.bbs_mod.BBSSettings;
 import mchorse.bbs_mod.graphics.window.Window;
 import mchorse.bbs_mod.l10n.keys.IKey;
@@ -706,7 +707,7 @@ public class Textbox
 
         if (this.background)
         {
-            this.area.render(context.batcher, BBSSettings.inputSurface());
+            this.area.render(context.batcher, BBSColors.inputSurface());
 
             if (this.border && this.focused)
             {
@@ -731,7 +732,7 @@ public class Textbox
             int sx = x + offset;
             int sw = this.font.getWidth(text.substring(min, max));
 
-            context.batcher.box(sx, y - 2, sx + sw, y + this.font.getHeight() + 2, BBSSettings.accentOverlay(Colors.A50));
+            context.batcher.box(sx, y - 2, sx + sw, y + this.font.getHeight() + 2, BBSColors.accentOverlay(Colors.A50));
         }
 
         context.batcher.textShadow(text, x, y, color);

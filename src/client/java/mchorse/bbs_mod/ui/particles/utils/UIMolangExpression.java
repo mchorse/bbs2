@@ -1,5 +1,6 @@
 package mchorse.bbs_mod.ui.particles.utils;
 
+import mchorse.bbs_mod.BBSColors;
 import mchorse.bbs_mod.BBSSettings;
 import mchorse.bbs_mod.math.molang.expressions.MolangExpression;
 import mchorse.bbs_mod.ui.framework.UIContext;
@@ -71,11 +72,11 @@ public class UIMolangExpression extends UIClickable<UIMolangExpression>
     @Override
     protected void renderSkin(UIContext context)
     {
-        this.area.render(context.batcher, this.hover ? BBSSettings.chromeSurface() : BBSSettings.deepSurface());
+        this.area.render(context.batcher, this.hover ? BBSColors.chromeSurface() : BBSColors.deepSurface());
 
         int gutter = this.area.h;
         int barX = this.area.x + gutter + 2;
-        int bar = this.barColor == 0 ? BBSSettings.primaryColor(Colors.A100) : this.barColor;
+        int bar = this.barColor == 0 ? BBSColors.primaryColor(Colors.A100) : this.barColor;
 
         /* Light icon cell, parted from the code preview by a full-height hairline. */
         context.batcher.box(this.area.x, this.area.y, this.area.ex(), this.area.ey(), Colors.setA(Colors.WHITE, 0.1F));

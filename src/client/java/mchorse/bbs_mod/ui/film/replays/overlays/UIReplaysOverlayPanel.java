@@ -1,5 +1,6 @@
 package mchorse.bbs_mod.ui.film.replays.overlays;
 
+import mchorse.bbs_mod.BBSColors;
 import mchorse.bbs_mod.BBSSettings;
 import mchorse.bbs_mod.film.replays.Replay;
 import mchorse.bbs_mod.settings.values.base.BaseValue;
@@ -204,7 +205,7 @@ public class UIReplaysOverlayPanel extends UIOverlayPanel
     {
         super.renderBackground(context);
 
-        this.content.area.render(context.batcher, BBSSettings.baseSurface());
+        this.content.area.render(context.batcher, BBSColors.baseSurface());
 
         if (this.replays.getList().size() < 3)
         {

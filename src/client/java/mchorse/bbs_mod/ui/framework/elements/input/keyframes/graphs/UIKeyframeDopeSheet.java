@@ -1,6 +1,7 @@
 package mchorse.bbs_mod.ui.framework.elements.input.keyframes.graphs;
 
 import com.mojang.blaze3d.systems.RenderSystem;
+import mchorse.bbs_mod.BBSColors;
 import mchorse.bbs_mod.BBSSettings;
 import mchorse.bbs_mod.camera.utils.TimeUtils;
 import mchorse.bbs_mod.data.types.MapType;
@@ -954,7 +955,7 @@ public class UIKeyframeDopeSheet implements IUIKeyframeGraph
         {
             int leftEx = Math.min(startX, area.ex());
 
-            context.batcher.box(area.x, contentY, leftEx, area.ey(), BBSSettings.chromeSurface());
+            context.batcher.box(area.x, contentY, leftEx, area.ey(), BBSColors.chromeSurface());
         }
 
         int endX = this.keyframes.toGraphX(this.keyframes.getDuration());
@@ -962,7 +963,7 @@ public class UIKeyframeDopeSheet implements IUIKeyframeGraph
         {
             int rightX = Math.max(endX, area.x);
 
-            context.batcher.box(rightX, contentY, area.ex(), area.ey(), BBSSettings.chromeSurface());
+            context.batcher.box(rightX, contentY, area.ex(), area.ey(), BBSColors.chromeSurface());
         }
     }
 
@@ -972,7 +973,7 @@ public class UIKeyframeDopeSheet implements IUIKeyframeGraph
         int w = this.keyframes.getLabelWidth();
 
         /* Render background */
-        context.batcher.box(area.x + w - 1, area.y, area.x + w, area.ey(), BBSSettings.dividerColor());
+        context.batcher.box(area.x + w - 1, area.y, area.x + w, area.ey(), BBSColors.dividerColor());
 
         context.batcher.clip(area.x, area.y, area.x + w, area.ey(), context);
 
@@ -1127,13 +1128,13 @@ public class UIKeyframeDopeSheet implements IUIKeyframeGraph
         int by = this.getTrackBodyY(y);
         int bh = this.getTrackBodyHeight();
         int row = Math.max(0, (y - TimelineRulerRenderer.getTimelineBottom(area)) / Math.max(1, (int) this.trackHeight));
-        int surface = row % 2 == 0 ? BBSSettings.deepSurface() : BBSSettings.baseSurface();
+        int surface = row % 2 == 0 ? BBSColors.deepSurface() : BBSColors.baseSurface();
 
         context.batcher.box(area.x, by, area.ex(), by + bh, surface);
 
         if (hover)
         {
-            context.batcher.box(area.x, by, area.ex(), by + bh, BBSSettings.color(BBSSettings.raisedSurface(), Colors.A25));
+            context.batcher.box(area.x, by, area.ex(), by + bh, BBSColors.color(BBSColors.raisedSurface(), Colors.A25));
         }
     }
 
@@ -1165,13 +1166,13 @@ public class UIKeyframeDopeSheet implements IUIKeyframeGraph
 
         int trackWidth = BBSSettings.editorTrackWidth.get();
 
-        int surface = row % 2 == 0 ? BBSSettings.deepSurface() : BBSSettings.baseSurface();
+        int surface = row % 2 == 0 ? BBSColors.deepSurface() : BBSColors.baseSurface();
 
         context.batcher.box(area.x, by, area.ex(), by + bh, surface);
 
         if (hover)
         {
-            context.batcher.box(area.x, by, area.ex(), by + bh, BBSSettings.color(BBSSettings.raisedSurface(), Colors.A25));
+            context.batcher.box(area.x, by, area.ex(), by + bh, BBSColors.color(BBSColors.raisedSurface(), Colors.A25));
         }
 
         builder.begin(VertexFormat.DrawMode.QUADS, VertexFormats.POSITION_COLOR);

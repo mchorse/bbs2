@@ -1,6 +1,7 @@
 package mchorse.bbs_mod.ui.film.replays;
 
 import mchorse.bbs_mod.BBSModClient;
+import mchorse.bbs_mod.BBSColors;
 import mchorse.bbs_mod.BBSSettings;
 import mchorse.bbs_mod.audio.SoundBuffer;
 import mchorse.bbs_mod.audio.Waveform;
@@ -383,7 +384,7 @@ public class UIReplaysEditor extends UIElement
         {
             Area area = this.iconBar.area;
 
-            context.batcher.box(area.x, area.y, area.ex(), area.ey(), BBSSettings.chromeSurface());
+            context.batcher.box(area.x, area.y, area.ex(), area.ey(), BBSColors.chromeSurface());
 
             /* Highlight the active category on the left edge (the actions toggle when in actions mode). */
             UIIcon activeIcon = this.actionsMode ? this.actionsToggle : (this.allMode ? this.allToggle : this.tabButtons.get(this.category));

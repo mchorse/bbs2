@@ -8,6 +8,7 @@ import mchorse.bbs_mod.ui.framework.UIContext;
 import mchorse.bbs_mod.ui.framework.elements.UIElement;
 import mchorse.bbs_mod.ui.framework.elements.utils.EventPropagation;
 import mchorse.bbs_mod.ui.help.IUIHelpBlocker;
+import mchorse.bbs_mod.BBSColors;
 import mchorse.bbs_mod.BBSSettings;
 import org.lwjgl.glfw.GLFW;
 
@@ -224,15 +225,15 @@ public class UIFormPalette extends UIElement implements IUIFormList, IUIHelpBloc
         {
             if (!this.immersive || this.list.isVisible())
             {
-                this.area.render(context.batcher, BBSSettings.baseSurface());
+                this.area.render(context.batcher, BBSColors.baseSurface());
             }
         }
 
         /* Panels are the deep surface, so inputs take the raised (lighter) surface to stand out -
          * same as the film editor. Sections flip this back to false for their own inner inputs. */
-        boolean lightInputs = BBSSettings.lightInputs;
+        boolean lightInputs = BBSColors.lightInputs;
 
-        BBSSettings.lightInputs = true;
+        BBSColors.lightInputs = true;
 
         try
         {
@@ -240,7 +241,7 @@ public class UIFormPalette extends UIElement implements IUIFormList, IUIHelpBloc
         }
         finally
         {
-            BBSSettings.lightInputs = lightInputs;
+            BBSColors.lightInputs = lightInputs;
         }
     }
 }

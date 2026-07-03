@@ -2,6 +2,7 @@ package mchorse.bbs_mod.ui.framework.elements.overlay;
 
 import mchorse.bbs_mod.BBSMod;
 import mchorse.bbs_mod.BBSModClient;
+import mchorse.bbs_mod.BBSColors;
 import mchorse.bbs_mod.BBSSettings;
 import mchorse.bbs_mod.audio.AudioCacheManager;
 import mchorse.bbs_mod.audio.AudioReader;
@@ -590,17 +591,17 @@ public class UISoundOverlayPanel extends UIStringOverlayPanel
 
         if (this.folderButton.isActive())
         {
-            this.folderButton.area.render(context.batcher, BBSSettings.primaryColor(Colors.A100));
+            this.folderButton.area.render(context.batcher, BBSColors.primaryColor(Colors.A100));
         }
 
         if (this.addButton.isActive())
         {
-            this.addButton.area.render(context.batcher, BBSSettings.primaryColor(Colors.A100));
+            this.addButton.area.render(context.batcher, BBSColors.primaryColor(Colors.A100));
         }
 
         if (this.likeButton.isActive())
         {
-            this.likeButton.area.render(context.batcher, BBSSettings.primaryColor(Colors.A100));
+            this.likeButton.area.render(context.batcher, BBSColors.primaryColor(Colors.A100));
         }
     }
 

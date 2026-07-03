@@ -1,5 +1,6 @@
 package mchorse.bbs_mod.ui.framework.elements;
 
+import mchorse.bbs_mod.BBSColors;
 import mchorse.bbs_mod.BBSSettings;
 import mchorse.bbs_mod.l10n.keys.IKey;
 import mchorse.bbs_mod.ui.framework.UIContext;
@@ -146,13 +147,13 @@ public class UISection extends UIElement
     @Override
     public void render(UIContext context)
     {
-        context.batcher.box(this.area.x, this.area.y, this.area.ex(), this.area.ey(), BBSSettings.raisedSurface());
+        context.batcher.box(this.area.x, this.area.y, this.area.ex(), this.area.ey(), BBSColors.raisedSurface());
 
         /* The block is the raised (light) surface, so inputs inside it drop to the deep surface to
          * stay readable - mirroring how the film editor scopes lightInputs for its dark panels. */
-        boolean lightInputs = BBSSettings.lightInputs;
+        boolean lightInputs = BBSColors.lightInputs;
 
-        BBSSettings.lightInputs = false;
+        BBSColors.lightInputs = false;
 
         try
         {
@@ -160,7 +161,7 @@ public class UISection extends UIElement
         }
         finally
         {
-            BBSSettings.lightInputs = lightInputs;
+            BBSColors.lightInputs = lightInputs;
         }
     }
 

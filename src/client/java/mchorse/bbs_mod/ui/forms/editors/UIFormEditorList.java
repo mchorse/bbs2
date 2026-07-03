@@ -4,6 +4,7 @@ import mchorse.bbs_mod.ui.forms.IUIFormList;
 import mchorse.bbs_mod.ui.forms.UIFormList;
 import mchorse.bbs_mod.ui.framework.UIContext;
 import mchorse.bbs_mod.ui.framework.elements.utils.EventPropagation;
+import mchorse.bbs_mod.BBSColors;
 import mchorse.bbs_mod.BBSSettings;
 import org.lwjgl.glfw.GLFW;
 
@@ -31,7 +32,7 @@ public class UIFormEditorList extends UIFormList
     @Override
     public void render(UIContext context)
     {
-        this.area.render(context.batcher, BBSSettings.deepSurface());
+        this.area.render(context.batcher, BBSColors.deepSurface());
 
         super.render(context);
     }

@@ -1,5 +1,6 @@
 package mchorse.bbs_mod.ui.framework.elements.input;
 
+import mchorse.bbs_mod.BBSColors;
 import mchorse.bbs_mod.BBSSettings;
 import mchorse.bbs_mod.graphics.window.Window;
 import mchorse.bbs_mod.l10n.keys.IKey;
@@ -3240,7 +3241,7 @@ public class UIPropTransform extends UITransform
             int x = this.area.mx(rowWidth) + 3;
             int y = this.area.my(font.getHeight());
 
-            context.batcher.textCard(op, x, y, Colors.WHITE, BBSSettings.primaryColor(Colors.A50));
+            context.batcher.textCard(op, x, y, Colors.WHITE, BBSColors.primaryColor(Colors.A50));
             x += font.getWidth(op) + 5 + gap;
             context.batcher.textCard(target, x, y, this.editingTargetColor(), Colors.A50);
 
@@ -3307,7 +3308,7 @@ public class UIPropTransform extends UITransform
                 int nx = this.area.mx(font.getWidth(numericLabel));
                 int ny = y + font.getHeight() + 8;
 
-                context.batcher.textCard(numericLabel, nx, ny, Colors.WHITE, BBSSettings.primaryColor(Colors.A50));
+                context.batcher.textCard(numericLabel, nx, ny, Colors.WHITE, BBSColors.primaryColor(Colors.A50));
             }
         }
     }

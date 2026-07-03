@@ -1,5 +1,6 @@
 package mchorse.bbs_mod.ui.forms.editors;
 
+import mchorse.bbs_mod.BBSColors;
 import mchorse.bbs_mod.BBSSettings;
 import mchorse.bbs_mod.data.types.MapType;
 import mchorse.bbs_mod.forms.FormUtils;
@@ -217,7 +218,7 @@ public class UIFormEditor extends UIElement implements IUIFormList, ICursor
             @Override
             public void render(UIContext context)
             {
-                this.area.render(context.batcher, BBSSettings.chromeSurface());
+                this.area.render(context.batcher, BBSColors.chromeSurface());
             }
         };
         listToolbarBg.relative(listSection).xy(0, 0).w(1F).h(20);
@@ -333,13 +334,13 @@ public class UIFormEditor extends UIElement implements IUIFormList, ICursor
         {
             if (this.forms.isVisible())
             {
-                this.forms.area.render(context.batcher, BBSSettings.deepSurface());
+                this.forms.area.render(context.batcher, BBSColors.deepSurface());
             }
         });
 
         UIRenderable backgroundStates = new UIRenderable((context) ->
         {
-            context.batcher.box(this.area.x, this.area.y, this.area.x + 20, this.area.ey(), BBSSettings.chromeSurface());
+            context.batcher.box(this.area.x, this.area.y, this.area.x + 20, this.area.ey(), BBSColors.chromeSurface());
         });
 
         UIDraggable draggable = new UIDraggable((context) ->

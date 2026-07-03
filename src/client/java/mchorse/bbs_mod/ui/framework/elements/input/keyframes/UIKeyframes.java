@@ -12,6 +12,7 @@ import java.util.function.Supplier;
 import org.joml.Vector3f;
 import org.lwjgl.glfw.GLFW;
 
+import mchorse.bbs_mod.BBSColors;
 import mchorse.bbs_mod.BBSSettings;
 import mchorse.bbs_mod.data.types.BaseType;
 import mchorse.bbs_mod.data.types.ListType;
@@ -1282,7 +1283,7 @@ public class UIKeyframes extends UIElement
 
         if (this.selecting)
         {
-            context.batcher.normalizedBox(this.originalX, this.originalY, context.mouseX, context.mouseY, BBSSettings.accentOverlay(Colors.A25));
+            context.batcher.normalizedBox(this.originalX, this.originalY, context.mouseX, context.mouseY, BBSColors.accentOverlay(Colors.A25));
         }
 
         this.currentGraph.postRender(context);
@@ -1370,8 +1371,8 @@ public class UIKeyframes extends UIElement
      */
     protected void renderBackground(UIContext context)
     {
-        this.area.render(context.batcher, BBSSettings.baseSurface());
-        this.graphArea.render(context.batcher, BBSSettings.deepSurface());
+        this.area.render(context.batcher, BBSColors.baseSurface());
+        this.graphArea.render(context.batcher, BBSColors.deepSurface());
 
         int duration = this.getDuration();
 
@@ -1383,7 +1384,7 @@ public class UIKeyframes extends UIElement
             {
                 int leftEx = Math.min(this.graphArea.ex(), leftBorder);
 
-                context.batcher.box(this.graphArea.x, this.graphArea.y, leftEx, this.graphArea.y + this.graphArea.h, BBSSettings.chromeSurface());
+                context.batcher.box(this.graphArea.x, this.graphArea.y, leftEx, this.graphArea.y + this.graphArea.h, BBSColors.chromeSurface());
             }
         }
 

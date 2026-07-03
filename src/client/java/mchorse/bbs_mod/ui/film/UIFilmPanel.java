@@ -4,6 +4,7 @@ import com.mojang.blaze3d.systems.RenderSystem;
 import com.mojang.logging.LogUtils;
 import mchorse.bbs_mod.BBSMod;
 import mchorse.bbs_mod.BBSModClient;
+import mchorse.bbs_mod.BBSColors;
 import mchorse.bbs_mod.BBSSettings;
 import mchorse.bbs_mod.actions.ActionState;
 import mchorse.bbs_mod.camera.Camera;
@@ -292,7 +293,7 @@ public class UIFilmPanel extends UIDataDashboardPanel<Film> implements IFlightSu
             int y = this.area.y;
             int ey = this.area.ey();
 
-            context.batcher.box(this.area.x, this.area.y, this.area.ex(), this.area.ey(), BBSSettings.chromeSurface());
+            context.batcher.box(this.area.x, this.area.y, this.area.ex(), this.area.ey(), BBSColors.chromeSurface());
 
             for (int i = 0; i < this.panelIds.size(); i++)
             {
@@ -1693,8 +1694,8 @@ public class UIFilmPanel extends UIDataDashboardPanel<Film> implements IFlightSu
             return;
         }
         Area a = target.area;
-        int border = BBSSettings.primaryColor(Colors.A50);
-        int fill = BBSSettings.primaryColor(Colors.A25);
+        int border = BBSColors.primaryColor(Colors.A50);
+        int fill = BBSColors.primaryColor(Colors.A25);
         if (this.dropTargetZone == DROP_ZONE_CENTER)
         {
             this.renderDropZoneRect(context, a, border, fill);
@@ -1744,7 +1745,7 @@ public class UIFilmPanel extends UIDataDashboardPanel<Film> implements IFlightSu
         }
         UIDraggable splitter = this.splitterHandles.get(index);
         EditorLayoutNode.SplitterHandleInfo info = this.splitterHandleInfos.get(index);
-        int lineColor = BBSSettings.primaryColor(Colors.A100);
+        int lineColor = BBSColors.primaryColor(Colors.A100);
 
         if (splitter.isDragging() || splitter.area.isInside(context))
         {
@@ -2806,7 +2807,7 @@ public class UIFilmPanel extends UIDataDashboardPanel<Film> implements IFlightSu
 
         this.updateLogic(context);
 
-        this.area.render(context.batcher, BBSSettings.baseSurface());
+        this.area.render(context.batcher, BBSColors.baseSurface());
 
         if (this.editor.isVisible())
         {
@@ -2818,7 +2819,7 @@ public class UIFilmPanel extends UIDataDashboardPanel<Film> implements IFlightSu
             this.openOverlay.area.copy(this.openFilmMenu.area);
         }
 
-        BBSSettings.lightInputs = true;
+        BBSColors.lightInputs = true;
 
         try
         {
@@ -2826,7 +2827,7 @@ public class UIFilmPanel extends UIDataDashboardPanel<Film> implements IFlightSu
         }
         finally
         {
-            BBSSettings.lightInputs = false;
+            BBSColors.lightInputs = false;
         }
 
         if (this.entered)
@@ -2913,13 +2914,13 @@ public class UIFilmPanel extends UIDataDashboardPanel<Film> implements IFlightSu
      */
     private void renderPanelSurfaces(UIContext context)
     {
-        this.editor.area.render(context.batcher, BBSSettings.baseSurface());
+        this.editor.area.render(context.batcher, BBSColors.baseSurface());
 
         for (UIElement panel : this.panelById.values())
         {
             if (panel.isVisible() && panel != this.preview)
             {
-                panel.area.render(context.batcher, BBSSettings.deepSurface());
+                panel.area.render(context.batcher, BBSColors.deepSurface());
             }
         }
     }

@@ -2,6 +2,7 @@ package mchorse.bbs_mod.ui.framework.elements.utils;
 
 import com.mojang.blaze3d.systems.RenderSystem;
 import mchorse.bbs_mod.BBSModClient;
+import mchorse.bbs_mod.BBSColors;
 import mchorse.bbs_mod.BBSSettings;
 import mchorse.bbs_mod.graphics.texture.Texture;
 import mchorse.bbs_mod.ui.framework.UIContext;
@@ -359,7 +360,7 @@ public class Batcher2D
             return;
         }
 
-        if (BBSSettings.isLightTheme())
+        if (BBSColors.isLightTheme())
         {
             color = darkenWhite(color);
         }
@@ -377,7 +378,7 @@ public class Batcher2D
 
     public void iconArea(Icon icon, int color, float x, float y, float w, float h)
     {
-        if (BBSSettings.isLightTheme())
+        if (BBSColors.isLightTheme())
         {
             color = darkenWhite(color);
         }
@@ -525,7 +526,7 @@ public class Batcher2D
 
     public void text(String label, float x, float y, int color, boolean shadow)
     {
-        if (BBSSettings.isLightTheme())
+        if (BBSColors.isLightTheme())
         {
             shadow = false;
             color = darkenWhite(color);
@@ -606,7 +607,7 @@ public class Batcher2D
 
         if (a != 0)
         {
-            if (BBSSettings.isLightTheme() && (background & 0xFFFFFF) == 0)
+            if (BBSColors.isLightTheme() && (background & 0xFFFFFF) == 0)
             {
                 background = (background & 0xFF000000) | 0xFFFFFF;
             }

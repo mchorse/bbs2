@@ -1,6 +1,7 @@
 package mchorse.bbs_mod.ui.dashboard.textures;
 
 import mchorse.bbs_mod.BBSModClient;
+import mchorse.bbs_mod.BBSColors;
 import mchorse.bbs_mod.BBSSettings;
 import mchorse.bbs_mod.forms.forms.ModelForm;
 import mchorse.bbs_mod.graphics.texture.Texture;
@@ -51,7 +52,7 @@ public class UIModelPreviewPanel extends UIElement
     @Override
     public void render(UIContext context)
     {
-        this.area.render(context.batcher, BBSSettings.chromeSurface());
+        this.area.render(context.batcher, BBSColors.chromeSurface());
 
         UITextureEditor editor = this.painter.getCurrentEditor();
         Texture temporary = editor != null ? editor.getTemporaryTexture() : null;

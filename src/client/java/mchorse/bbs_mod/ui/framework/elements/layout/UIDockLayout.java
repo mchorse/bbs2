@@ -1,5 +1,6 @@
 package mchorse.bbs_mod.ui.framework.elements.layout;
 
+import mchorse.bbs_mod.BBSColors;
 import mchorse.bbs_mod.BBSSettings;
 import mchorse.bbs_mod.settings.values.base.BaseValue;
 import mchorse.bbs_mod.settings.values.ui.EditorLayoutNode;
@@ -741,7 +742,7 @@ public class UIDockLayout extends UIElement
 
         UIDraggable splitter = this.splitterHandles.get(index);
         EditorLayoutNode.SplitterHandleInfo info = this.splitterHandleInfos.get(index);
-        int lineColor = BBSSettings.primaryColor(Colors.A100);
+        int lineColor = BBSColors.primaryColor(Colors.A100);
 
         if ((splitter.isDragging() || splitter.area.isInside(context)) && !this.isLocked())
         {
@@ -1172,7 +1173,7 @@ public class UIDockLayout extends UIElement
 
     private void renderPanelSurfaces(UIContext context)
     {
-        this.area.render(context.batcher, BBSSettings.baseSurface());
+        this.area.render(context.batcher, BBSColors.baseSurface());
 
         for (Map.Entry<String, UIElement> entry : this.panelById.entrySet())
         {
@@ -1180,7 +1181,7 @@ public class UIDockLayout extends UIElement
 
             if (panel.isVisible() && !this.isFrameless(entry.getKey()))
             {
-                panel.area.render(context.batcher, BBSSettings.deepSurface());
+                panel.area.render(context.batcher, BBSColors.deepSurface());
             }
         }
     }
@@ -1206,8 +1207,8 @@ public class UIDockLayout extends UIElement
         }
 
         Area a = target.area;
-        int border = BBSSettings.primaryColor(Colors.A50);
-        int fill = BBSSettings.primaryColor(Colors.A25);
+        int border = BBSColors.primaryColor(Colors.A50);
+        int fill = BBSColors.primaryColor(Colors.A25);
 
         if (this.dropTargetZone == DROP_ZONE_CENTER)
         {
@@ -1347,7 +1348,7 @@ public class UIDockLayout extends UIElement
             int y = this.area.y;
             int ey = this.area.ey();
 
-            context.batcher.box(this.area.x, this.area.y, this.area.ex(), this.area.ey(), BBSSettings.chromeSurface());
+            context.batcher.box(this.area.x, this.area.y, this.area.ex(), this.area.ey(), BBSColors.chromeSurface());
 
             for (int i = 0; i < this.panelIds.size(); i++)
             {

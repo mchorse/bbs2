@@ -1,5 +1,6 @@
 package mchorse.bbs_mod.ui.dashboard.panels;
 
+import mchorse.bbs_mod.BBSColors;
 import mchorse.bbs_mod.BBSSettings;
 import mchorse.bbs_mod.l10n.keys.IKey;
 import mchorse.bbs_mod.settings.values.core.ValueGroup;
@@ -637,7 +638,7 @@ public abstract class UIDataDashboardPanel <T extends ValueGroup> extends UICRUD
         }
         else if (hover)
         {
-            context.batcher.box(area.x, area.y, area.ex(), area.ey(), BBSSettings.color(BBSSettings.raisedSurface(), Colors.A25));
+            context.batcher.box(area.x, area.y, area.ex(), area.ey(), BBSColors.color(BBSColors.raisedSurface(), Colors.A25));
         }
     }
 
@@ -651,7 +652,7 @@ public abstract class UIDataDashboardPanel <T extends ValueGroup> extends UICRUD
         Area area = separator.area;
         int x = area.mx();
 
-        context.batcher.box(x, area.y + 3, x + 1, area.ey() - 3, BBSSettings.dividerColor());
+        context.batcher.box(x, area.y + 3, x + 1, area.ey() - 3, BBSColors.dividerColor());
     }
 
     @Override
