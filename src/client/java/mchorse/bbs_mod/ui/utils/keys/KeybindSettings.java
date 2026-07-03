@@ -18,6 +18,22 @@ public class KeybindSettings
     private static final List<Class> classes = new ArrayList<>();
     private static final Map<String, Icon> CATEGORY_ICONS = new HashMap<>();
 
+    /**
+     * Links every shared {@link KeyCombo} to the {@link ValueKeyCombo} that persists it, so UI that
+     * only has the runtime combo on hand (e.g. the keybinds overlay) can edit and save it. Keyed by
+     * identity, since a {@link ValueKeyCombo} wraps the very same combo instance it was built from.
+     */
+    private static final Map<KeyCombo, ValueKeyCombo> VALUES = new HashMap<>();
+
+    /**
+     * The {@link ValueKeyCombo} persisting the given combo, or null if the combo isn't a registered
+     * keybind (and therefore can't be rebound through the settings).
+     */
+    public static ValueKeyCombo getValue(KeyCombo combo)
+    {
+        return VALUES.get(combo);
+    }
+
     static
     {
         CATEGORY_ICONS.put("all", Icons.KEY_CAP);
@@ -43,6 +59,8 @@ public class KeybindSettings
 
     public static void register(SettingsBuilder builder)
     {
+        VALUES.clear();
+
         Map<String, List<KeyCombo>> combos = new HashMap<>();
 
         for (Class clazz : classes)
@@ -62,7 +80,10 @@ public class KeybindSettings
 
             for (KeyCombo combo : comboList)
             {
-                builder.register(new ValueKeyCombo(combo.id, combo));
+                ValueKeyCombo value = new ValueKeyCombo(combo.id, combo);
+
+                builder.register(value);
+                VALUES.put(combo, value);
             }
         }
     }

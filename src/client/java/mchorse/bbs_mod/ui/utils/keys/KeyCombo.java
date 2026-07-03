@@ -147,4 +147,37 @@ public class KeyCombo
         this.keys.clear();
         this.keys.addAll(combo.keys);
     }
+
+    /**
+     * Whether a key is a modifier (either side of ctrl/shift/alt/meta).
+     */
+    public static boolean isModifier(int key)
+    {
+        return key == GLFW.GLFW_KEY_LEFT_CONTROL || key == GLFW.GLFW_KEY_RIGHT_CONTROL
+            || key == GLFW.GLFW_KEY_LEFT_SHIFT || key == GLFW.GLFW_KEY_RIGHT_SHIFT
+            || key == GLFW.GLFW_KEY_LEFT_ALT || key == GLFW.GLFW_KEY_RIGHT_ALT
+            || key == GLFW.GLFW_KEY_LEFT_SUPER || key == GLFW.GLFW_KEY_RIGHT_SUPER;
+    }
+
+    /**
+     * Group the modifier keys ahead of the regular keys. The non-modifier trigger stays at index 0
+     * (which {@link #getMainKey()} and the keybind matching rely on), while every modifier is moved
+     * after it. Since {@link #getKeyCombo()} prepends the trailing keys, the combo then always reads
+     * as "Ctrl + Shift + X" no matter the order the keys were pressed in; order among modifiers is
+     * irrelevant.
+     */
+    public void sortModifiers()
+    {
+        List<Integer> modifiers = new ArrayList<>();
+        List<Integer> rest = new ArrayList<>();
+
+        for (int key : this.keys)
+        {
+            (isModifier(key) ? modifiers : rest).add(key);
+        }
+
+        this.keys.clear();
+        this.keys.addAll(rest);
+        this.keys.addAll(modifiers);
+    }
 }

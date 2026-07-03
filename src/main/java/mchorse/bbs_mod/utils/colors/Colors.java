@@ -78,6 +78,25 @@ public class Colors
         ).getARGBColor();
     }
 
+    /**
+     * Lerp only the RGB channels, keeping the alpha of the first color. Useful for tinting an
+     * opaque color towards another without dragging its alpha along.
+     */
+    public static int lerpRGB(int a, int b, float x)
+    {
+        x = MathUtils.clamp(x, 0F, 1F);
+
+        Color aColor = new Color().set(a);
+        Color bColor = new Color().set(b);
+
+        return COLOR.set(
+            Lerps.lerp(aColor.r, bColor.r, x),
+            Lerps.lerp(aColor.g, bColor.g, x),
+            Lerps.lerp(aColor.b, bColor.b, x),
+            aColor.a
+        ).getARGBColor();
+    }
+
     public static float getA(int color)
     {
         return ((color >> 24) & 0xff) / 255F;

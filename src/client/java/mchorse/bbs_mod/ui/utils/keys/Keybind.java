@@ -68,6 +68,11 @@ public class Keybind
         return this;
     }
 
+    public KeyCombo getCombo()
+    {
+        return this.combo;
+    }
+
     public int getScore()
     {
         return this.combo.keys.size();
