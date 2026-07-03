@@ -7,9 +7,25 @@ import mchorse.bbs_mod.ui.utils.keys.KeyCombo;
 
 public class ValueKeyCombo extends BaseValueBasic<KeyCombo>
 {
+    /**
+     * A standalone snapshot of the default combo. {@link #set} mutates the wrapped combo in place, and
+     * {@link BaseValueBasic}'s default is merely a reference to that same instance — so it would be
+     * clobbered by every edit. Keeping an independent copy lets {@link #reset()} restore the original.
+     */
+    private final KeyCombo defaultCombo;
+
     public ValueKeyCombo(String id, KeyCombo combo)
     {
         super(id, combo);
+
+        this.defaultCombo = new KeyCombo(combo.label);
+        this.defaultCombo.copy(combo);
+    }
+
+    @Override
+    public void reset()
+    {
+        this.set(this.defaultCombo);
     }
 
     @Override
