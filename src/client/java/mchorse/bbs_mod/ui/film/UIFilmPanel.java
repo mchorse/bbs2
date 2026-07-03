@@ -125,6 +125,7 @@ public class UIFilmPanel extends UIDataDashboardPanel<Film> implements IFlightSu
 
     /* Icon bar buttons */
     public UIIcon openFilmMenu;
+    public UIIcon openHistory;
     public UIIcon openCameraEditor;
     public UIIcon openReplayEditor;
     public UIIcon loopToggle;
@@ -414,9 +415,13 @@ public class UIFilmPanel extends UIDataDashboardPanel<Film> implements IFlightSu
         this.iconBar.remove(this.saveIcon);
 
         /* Icon bar buttons */
-        this.openFilmMenu = new UIIcon(Icons.MORE, (b) ->
+        this.openFilmMenu = new UIIcon(Icons.MORE, (b) -> this.openListOverlay());
+        this.openHistory = new UIIcon(Icons.LIST, (b) ->
         {
-            this.getContext().replaceContextMenu(this::fillFilmContextMenu);
+            if (this.data != null)
+            {
+                UIOverlay.addOverlay(this.getContext(), new UIUndoHistoryOverlay(this), 200, 0.6F);
+            }
         });
         this.openCameraEditor = new UIIcon(Icons.FRUSTUM, (b) -> this.showPanel(this.cameraEditor));
         this.openReplayEditor = new UIIcon(Icons.SCENE, (b) -> this.showPanel(this.replayEditor));
@@ -429,7 +434,8 @@ public class UIFilmPanel extends UIDataDashboardPanel<Film> implements IFlightSu
         this.layoutLock = new UIIcon(() -> this.layoutLocked ? Icons.LOCKED : Icons.UNLOCKED, (b) -> this.toggleLayoutLock());
         this.layoutLock.context(this::fillLayoutContextMenu);
 
-        this.openFilmMenu.wh(TOP_BAR_BUTTON_SIZE, TOP_BAR_BUTTON_SIZE).tooltip(UIKeys.FILM_OPTIONS, Direction.BOTTOM);
+        this.openFilmMenu.wh(TOP_BAR_BUTTON_SIZE, TOP_BAR_BUTTON_SIZE).tooltip(UIKeys.PANELS_KEYS_OPEN_DATA_MANAGER, Direction.BOTTOM);
+        this.openHistory.wh(TOP_BAR_BUTTON_SIZE, TOP_BAR_BUTTON_SIZE).tooltip(UIKeys.FILM_OPEN_HISTORY, Direction.BOTTOM);
         this.openCameraEditor.wh(TOP_BAR_BUTTON_SIZE, TOP_BAR_BUTTON_SIZE).tooltip(UIKeys.FILM_OPEN_CAMERA_EDITOR, Direction.BOTTOM);
         this.openReplayEditor.wh(TOP_BAR_BUTTON_SIZE, TOP_BAR_BUTTON_SIZE).tooltip(UIKeys.FILM_OPEN_REPLAY_EDITOR, Direction.BOTTOM);
         this.loopToggle.wh(TOP_BAR_BUTTON_SIZE, TOP_BAR_BUTTON_SIZE).tooltip(UIKeys.CAMERA_EDITOR_KEYS_MODES_LOOPING, Direction.BOTTOM);
@@ -441,6 +447,7 @@ public class UIFilmPanel extends UIDataDashboardPanel<Film> implements IFlightSu
 
         this.topBarIcons.add(this.openCameraEditor);
         this.topBarIcons.add(this.openReplayEditor);
+        this.topBarIcons.add(this.openHistory);
         this.topBarIcons.add(this.loopToggle);
         this.topBarIcons.add(this.layoutLock);
         this.topBarIcons.add(this.saveIcon);
@@ -450,7 +457,7 @@ public class UIFilmPanel extends UIDataDashboardPanel<Film> implements IFlightSu
 
         this.topBarActions = new UIElement();
         this.topBarActions.relative(this.tabBar).x(1F, -actionsWidth).w(actionsWidth).h(UIDataTabs.TABS_HEIGHT_PX).row(0).resize();
-        this.topBarActions.add(new UIRenderable(this::renderTopBarActions), this.openCameraEditor, this.openReplayEditor, this.topBarSeparator, this.loopToggle, this.layoutLock, this.saveIcon, this.openFilmMenu);
+        this.topBarActions.add(new UIRenderable(this::renderTopBarActions), this.openCameraEditor, this.openReplayEditor, this.topBarSeparator, this.openHistory, this.loopToggle, this.layoutLock, this.saveIcon, this.openFilmMenu);
         this.tabBar.add(this.topBarActions);
 
         /* Setup elements */
@@ -1805,21 +1812,6 @@ public class UIFilmPanel extends UIDataDashboardPanel<Film> implements IFlightSu
         return false;
     }
 
-    private void fillFilmContextMenu(ContextMenuManager menu)
-    {
-        menu.action(Icons.FILM, UIKeys.FILM_TITLE, this::openListOverlay);
-
-        if (this.data == null)
-        {
-            return;
-        }
-
-        menu.action(Icons.LIST, UIKeys.FILM_OPEN_HISTORY, () ->
-        {
-            UIOverlay.addOverlay(this.getContext(), new UIUndoHistoryOverlay(this), 200, 0.6F);
-        });
-    }
-
     /**
      * The lock/unlock button's context menu: the remaining layout actions
      * (presets, editor binding, reset) live here instead of as their own icons.
@@ -2739,6 +2731,7 @@ public class UIFilmPanel extends UIDataDashboardPanel<Film> implements IFlightSu
         this.renderTopBarButton(context, this.openCameraEditor, this.cameraEditor.isVisible());
         this.renderTopBarButton(context, this.openReplayEditor, this.replayEditor.isVisible());
         this.renderTopBarSeparator(context, this.topBarSeparator);
+        this.renderTopBarButton(context, this.openHistory, false);
         this.renderTopBarButton(context, this.loopToggle, BBSSettings.editorLoop.get());
         this.renderTopBarButton(context, this.layoutLock, false);
         this.renderTopBarButton(context, this.saveIcon, false);

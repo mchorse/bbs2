@@ -136,15 +136,12 @@ public class UIParticleSchemePanel extends UIDataDashboardPanel<ParticleScheme>
             .consumer(this::applyLayoutFromPreset);
 
         /* Top bar buttons (docked into the tab bar, like the film editor) */
-        this.openParticleMenu = new UIIcon(Icons.MORE, (b) ->
-        {
-            this.getContext().replaceContextMenu(this::fillParticleContextMenu);
-        });
+        this.openParticleMenu = new UIIcon(Icons.MORE, (b) -> this.openListOverlay());
         this.restart = new UIIcon(Icons.TRASH, (b) -> this.renderer.setScheme(this.data));
         this.layoutLock = new UIIcon(() -> this.dock.isLocked() ? Icons.LOCKED : Icons.UNLOCKED, (b) -> this.dock.toggleLock());
         this.layoutLock.context(this::fillLayoutContextMenu);
 
-        this.openParticleMenu.wh(TOP_BAR_BUTTON_SIZE, TOP_BAR_BUTTON_SIZE).tooltip(UIKeys.SNOWSTORM_OPTIONS, Direction.BOTTOM);
+        this.openParticleMenu.wh(TOP_BAR_BUTTON_SIZE, TOP_BAR_BUTTON_SIZE).tooltip(UIKeys.PANELS_KEYS_OPEN_DATA_MANAGER, Direction.BOTTOM);
         this.restart.wh(TOP_BAR_BUTTON_SIZE, TOP_BAR_BUTTON_SIZE).tooltip(UIKeys.SNOWSTORM_RESTART_EMITTER, Direction.BOTTOM);
         this.layoutLock.wh(TOP_BAR_BUTTON_SIZE, TOP_BAR_BUTTON_SIZE).tooltip(() -> (this.dock.isLocked() ? UIKeys.FILM_LAYOUT_UNLOCK : UIKeys.FILM_LAYOUT_LOCK).get(), Direction.BOTTOM);
         this.saveIcon.wh(TOP_BAR_BUTTON_SIZE, TOP_BAR_BUTTON_SIZE).tooltip(UIKeys.GENERAL_SAVE, Direction.BOTTOM);
@@ -254,11 +251,6 @@ public class UIParticleSchemePanel extends UIDataDashboardPanel<ParticleScheme>
         {
             this.renderer.setScheme(this.data);
         }
-    }
-
-    private void fillParticleContextMenu(ContextMenuManager menu)
-    {
-        menu.action(Icons.PARTICLE, UIKeys.SNOWSTORM_TITLE, this::openListOverlay);
     }
 
     /**
