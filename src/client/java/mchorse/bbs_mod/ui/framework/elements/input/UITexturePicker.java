@@ -2,6 +2,7 @@ package mchorse.bbs_mod.ui.framework.elements.input;
 
 import mchorse.bbs_mod.BBSMod;
 import mchorse.bbs_mod.BBSModClient;
+import mchorse.bbs_mod.BBSResources;
 import mchorse.bbs_mod.BBSSettings;
 import mchorse.bbs_mod.data.DataToString;
 import mchorse.bbs_mod.data.types.BaseType;
@@ -42,6 +43,9 @@ import mchorse.bbs_mod.utils.presets.PresetManager;
 import mchorse.bbs_mod.utils.resources.FilteredLink;
 import mchorse.bbs_mod.utils.resources.LinkUtils;
 import mchorse.bbs_mod.utils.resources.MultiLink;
+import mchorse.bbs_mod.utils.watchdog.IWatchDogListener;
+import mchorse.bbs_mod.utils.watchdog.WatchDog;
+import mchorse.bbs_mod.utils.watchdog.WatchDogEvent;
 import org.apache.commons.io.IOUtils;
 import org.lwjgl.glfw.GLFW;
 import org.lwjgl.opengl.GL11;
@@ -51,6 +55,7 @@ import java.io.File;
 import java.io.FileOutputStream;
 import java.io.InputStream;
 import java.io.OutputStream;
+import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.function.Consumer;
@@ -61,7 +66,7 @@ import java.util.function.Consumer;
  * This bad boy allows picking a texture from the file browser, and also 
  * it allows creating multi-skins. See {@link MultiLink} for more information.
  */
-public class UITexturePicker extends UIElement implements IImportPathProvider, IUIHelpBlocker
+public class UITexturePicker extends UIElement implements IImportPathProvider, IUIHelpBlocker, IWatchDogListener
 {
     public UIElement right;
     public UITextbox text;
@@ -93,7 +98,6 @@ public class UITexturePicker extends UIElement implements IImportPathProvider, I
     private String initialModelPreview;
 
     private Timer lastTyped = new Timer(1000);
-    private Timer lastChecked = new Timer(1000);
     private String typed = "";
     private boolean canBeClosed = true;
 
@@ -442,6 +446,55 @@ public class UITexturePicker extends UIElement implements IImportPathProvider, I
         this.updateFolderButton();
     }
 
+    @Override
+    protected void onAdd(UIElement parent)
+    {
+        super.onAdd(parent);
+
+        WatchDog watchDog = BBSResources.getWatchDog();
+
+        if (watchDog != null)
+        {
+            watchDog.getProxy().register(this);
+        }
+    }
+
+    @Override
+    protected void onRemove(UIElement parent)
+    {
+        super.onRemove(parent);
+
+        WatchDog watchDog = BBSResources.getWatchDog();
+
+        if (watchDog != null)
+        {
+            watchDog.getProxy().unregister(this);
+        }
+    }
+
+    /**
+     * Watch dog listener: reload the file list when a file or folder changes directly inside
+     * the folder currently shown by the picker (a child was created/removed/modified, or the
+     * folder itself was touched). This replaces the old per-second disk polling.
+     */
+    @Override
+    public void accept(Path path, WatchDogEvent event)
+    {
+        File folder = BBSMod.getProvider().getFile(this.picker.path);
+
+        if (folder == null)
+        {
+            return;
+        }
+
+        File changed = path.toFile();
+
+        if (folder.equals(changed) || folder.equals(changed.getParentFile()))
+        {
+            this.picker.reload();
+        }
+    }
+
     public void openFolder()
     {
         File target = BBSMod.getProvider().getFile(this.picker.path);
@@ -508,7 +561,7 @@ public class UITexturePicker extends UIElement implements IImportPathProvider, I
      */
     private void addMulti()
     {
-        FilteredLink filtered = this.currentFiltered.copyFiltered();
+        FilteredLink filtered = this.currentFiltered.copy();
 
         this.multiList.add(filtered);
         this.multiList.setIndex(this.multiList.getList().size() - 1);
@@ -814,27 +867,6 @@ public class UITexturePicker extends UIElement implements IImportPathProvider, I
     @Override
     public void render(UIContext context)
     {
-        /* Refresh the list */
-        if (this.lastChecked.checkRepeat())
-        {
-            File file = BBSMod.getProvider().getFile(this.picker.path);
-            int scroll = (int) this.picker.scroll.getScroll();
-
-            if (file != null)
-            {
-                UIFileLinkList.FileLink selected = this.picker.getCurrentFirst();
-
-                this.picker.setPath(this.picker.path, false);
-
-                if (selected != null)
-                {
-                    this.picker.setCurrent(selected.link);
-                }
-            }
-
-            this.picker.scroll.setScroll(scroll);
-        }
-
         /* Draw the background */
         context.batcher.gradientVBox(this.area.x, this.area.y, this.area.ex(), this.area.ey(), Colors.A50, Colors.A100);
 

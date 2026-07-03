@@ -110,6 +110,25 @@ public class UIFileLinkList extends UIList<UIFileLinkList.FileLink>
         }
     }
 
+    /**
+     * Re-read the current folder from disk, keeping the selected entry and scroll position.
+     * Used to reflect filesystem changes reported by the watch dog.
+     */
+    public void reload()
+    {
+        FileLink selected = this.getCurrentFirst();
+        double scroll = this.scroll.getScroll();
+
+        this.setPath(this.path, false);
+
+        if (selected != null)
+        {
+            this.setCurrent(selected.link);
+        }
+
+        this.scroll.setScroll(scroll);
+    }
+
     public void setCurrent(Link link)
     {
         this.setCurrent(link, false);

@@ -59,9 +59,15 @@ public class MultiLink extends Link implements IWritableLink
         super("multi", "texture");
     }
 
+    /**
+     * Snapshot this multi-link's identity from its current children. A multi-link is used
+     * as a texture cache key, so this must be called after its children change for the edit
+     * to take effect (a fresh texture then gets built for the new identity). The hash is
+     * derived purely from the children, staying consistent with {@link #equals(Object)}.
+     */
     public void recalculateId()
     {
-        this.hash = MultiLinkManager.getId(this);
+        this.hash = this.children.hashCode();
     }
 
     @Override
@@ -85,7 +91,7 @@ public class MultiLink extends Link implements IWritableLink
             this.recalculateId();
         }
 
-        return super.hashCode();
+        return this.hash;
     }
 
     @Override
@@ -129,7 +135,7 @@ public class MultiLink extends Link implements IWritableLink
 
         for (FilteredLink child : this.children)
         {
-            newMulti.children.add(child.copyFiltered());
+            newMulti.children.add(child.copy());
         }
 
         return newMulti;

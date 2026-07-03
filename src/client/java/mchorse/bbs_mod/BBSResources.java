@@ -38,6 +38,11 @@ public class BBSResources
         }
     }
 
+    public static WatchDog getWatchDog()
+    {
+        return watchDog;
+    }
+
     public static void tick()
     {
         if (watchDog != null)

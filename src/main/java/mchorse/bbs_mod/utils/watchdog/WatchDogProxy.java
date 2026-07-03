@@ -31,6 +31,11 @@ public class WatchDogProxy implements IWatchDogListener
         this.listeners.add(listener);
     }
 
+    public void unregister(IWatchDogListener listener)
+    {
+        this.listeners.remove(listener);
+    }
+
     public void tick()
     {
         if (this.queue.isEmpty())
