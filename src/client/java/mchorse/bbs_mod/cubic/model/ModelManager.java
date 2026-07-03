@@ -29,6 +29,7 @@ import java.util.ArrayList;
 import java.util.Collection;
 import java.util.HashMap;
 import java.util.HashSet;
+import java.util.Iterator;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
@@ -203,19 +204,54 @@ public class ModelManager implements IWatchDogListener
     {
         Link link = BBSMod.getProvider().getLink(path.toFile());
 
-        if (link == null)
+        if (link == null || !link.path.startsWith(MODELS_PREFIX))
         {
             return;
         }
 
         if (this.isRelodable(link))
         {
-            String key = StringUtils.parentPath(link.path.substring(MODELS_PREFIX.length()));
-            ModelInstance model = this.models.remove(key);
+            /* a model file changed -- drop just that model so it reloads on next use */
+            this.unload(StringUtils.parentPath(link.path.substring(MODELS_PREFIX.length())));
+        }
+        else if (event == WatchDogEvent.DELETED)
+        {
+            /* a folder was removed; the Windows watch dog reports only this single DELETE on the
+             * folder itself, never the model files inside it, so drop every model that lived
+             * under it (deleting models/cem takes cem/probe, cem/player, ... with it) */
+            this.unloadTree(link.path.substring(MODELS_PREFIX.length()));
+        }
+    }
 
-            if (model != null)
+    private void unload(String key)
+    {
+        ModelInstance model = this.models.remove(key);
+
+        if (model != null)
+        {
+            model.delete();
+        }
+    }
+
+    private void unloadTree(String folder)
+    {
+        Iterator<Map.Entry<String, ModelInstance>> it = this.models.entrySet().iterator();
+
+        while (it.hasNext())
+        {
+            Map.Entry<String, ModelInstance> entry = it.next();
+            String key = entry.getKey();
+
+            if (key.equals(folder) || key.startsWith(folder + "/"))
             {
-                model.delete();
+                ModelInstance model = entry.getValue();
+
+                if (model != null)
+                {
+                    model.delete();
+                }
+
+                it.remove();
             }
         }
     }
