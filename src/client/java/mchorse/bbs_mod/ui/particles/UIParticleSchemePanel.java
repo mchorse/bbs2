@@ -121,7 +121,8 @@ public class UIParticleSchemePanel extends UIDataDashboardPanel<ParticleScheme>
         this.dock.mount();
         this.editor.add(this.dock);
 
-        this.splash = new UISplashScreen(this, Icons.PARTICLE, UIKeys.SPLASH_OPEN_PARTICLES, UIKeys.SPLASH_RECENT_PARTICLES, ContentType::getRecentParticles);
+        this.splash = new UISplashScreen(this, Icons.PARTICLE, UIKeys.SPLASH_OPEN_PARTICLES, UIKeys.SPLASH_RECENT_PARTICLES, ContentType::getRecentParticles)
+            .banner(Link.assets("textures/banners/bg_particle.png"));
         this.splash.relative(this).y(UIDataTabs.TABS_HEIGHT_PX).wTo(this.iconBar.area).h(1F, -UIDataTabs.TABS_HEIGHT_PX);
         this.add(this.splash);
 

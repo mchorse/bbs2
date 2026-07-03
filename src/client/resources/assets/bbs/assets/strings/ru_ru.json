@@ -50,6 +50,8 @@
 	"bbs.config.personalization.theme-comment": "Выбор оформления подсказок интерфейса",
 	"bbs.config.personalization.primary_color": "Основной цвет",
 	"bbs.config.personalization.primary_color-comment": "Основной цвет используемый во всём интерфейсе",
+	"bbs.config.personalization.secondary_color": "Вторичный цвет",
+	"bbs.config.personalization.secondary_color-comment": "Базовый цвет фонов панелей и редакторов; более тёмные поверхности выводятся из него (только тёмная тема)",
 	"bbs.config.personalization.stencil_highlight_color": "Цвет выделения",
 	"bbs.config.personalization.stencil_highlight_color-comment": "Цвет, которым подсвечивается кость или реплей под курсором во вьюпорте. Альфа задаёт интенсивность.",
 	"bbs.config.personalization.background_brightness": "Яркость фона",

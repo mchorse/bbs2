@@ -20,20 +20,25 @@ public class BBSColors
 	public static final float DEFAULT_BACKGROUND_BRIGHTNESS = 1F;
 	public static final float MIN_BACKGROUND_BRIGHTNESS = 0.5F;
 	public static final float MAX_BACKGROUND_BRIGHTNESS = 1.5F;
-	public static final int DEFAULT_PRIMARY_COLOR = 0xff3242;
+	public static final int DEFAULT_PRIMARY_COLOR = 0x0088ff;
+	/** Default secondary color: the (dark theme) lightest surface. The darker surfaces derive from it. */
+	public static final int DEFAULT_SECONDARY_COLOR = 0x1d2127;
 
 	private static final float IDENTITY_BRIGHTNESS = 1F;
 	private static final float BRIGHTNESS_EPSILON = 0.001F;
+
+	/* Dark-theme surfaces derive from the secondary color by darkening it (raised = secondary itself). */
+	private static final float BASE_DARKEN = 0.79F;
+	private static final float CHROME_DARKEN = 0.575F;
+	private static final float DEEP_DARKEN = 0.5F;
+	/* The divider is the one accent above the surfaces: the secondary color lifted toward white. */
+	private static final float DIVIDER_LIGHTEN = 0.09F;
+
 	private static final int LIGHT_CHROME_SURFACE = 0xffe6e9ef;
-	private static final int DARK_CHROME_SURFACE = 0xff111316;
 	private static final int LIGHT_BASE_SURFACE = 0xfff1f4f8;
-	private static final int DARK_BASE_SURFACE = 0xff171a1f;
 	private static final int LIGHT_RAISED_SURFACE = 0xfff8fafd;
-	private static final int DARK_RAISED_SURFACE = 0xff1d2127;
 	private static final int LIGHT_DEEP_SURFACE = 0xffdee4ed;
-	private static final int DARK_DEEP_SURFACE = 0xff0f1217;
 	private static final int LIGHT_DIVIDER_COLOR = 0xffc2cbd8;
-	private static final int DARK_DIVIDER_COLOR = 0xff30353d;
 
 	/**
 	 * Render-scoped: the film editor sets this so its inputs stay light on its dark panels.
@@ -58,11 +63,6 @@ public class BBSColors
 	private static int withAlpha(int color, int alpha)
 	{
 		return (color & Colors.RGB) | alpha;
-	}
-
-	private static int getThemeColor(int lightColor, int darkColor)
-	{
-		return isLightTheme() ? lightColor : darkColor;
 	}
 
 	private static float getBackgroundBrightnessFactor()
@@ -106,34 +106,68 @@ public class BBSColors
 		return a | (r << 16) | (g << 8) | b;
 	}
 
-	private static int getThemeSurface(int lightColor, int darkColor)
+	private static int secondaryColor()
 	{
-		return applyBackgroundBrightness(getThemeColor(lightColor, darkColor));
+		return BBSSettings.secondaryColor == null ? DEFAULT_SECONDARY_COLOR : BBSSettings.secondaryColor.get();
+	}
+
+	/**
+	 * Resolve a background surface. In the light theme the fixed light color is used; in the dark
+	 * theme the surface is DERIVED from the customizable secondary color by darkening it ({@code darken}
+	 * = 1 is the secondary color itself, the lightest surface). Background brightness is applied on top.
+	 */
+	private static int getSurface(int lightColor, float darken)
+	{
+		int color;
+
+		if (isLightTheme())
+		{
+			color = lightColor;
+		}
+		else
+		{
+			int secondary = secondaryColor();
+
+			color = Colors.opaque(darken >= 1F ? secondary : Colors.mulRGB(secondary, darken));
+		}
+
+		return applyBackgroundBrightness(color);
 	}
 
 	public static int chromeSurface()
 	{
-		return getThemeSurface(LIGHT_CHROME_SURFACE, DARK_CHROME_SURFACE);
+		return getSurface(LIGHT_CHROME_SURFACE, CHROME_DARKEN);
 	}
 
 	public static int baseSurface()
 	{
-		return getThemeSurface(LIGHT_BASE_SURFACE, DARK_BASE_SURFACE);
+		return getSurface(LIGHT_BASE_SURFACE, BASE_DARKEN);
 	}
 
 	public static int raisedSurface()
 	{
-		return getThemeSurface(LIGHT_RAISED_SURFACE, DARK_RAISED_SURFACE);
+		return getSurface(LIGHT_RAISED_SURFACE, 1F);
 	}
 
 	public static int deepSurface()
 	{
-		return getThemeSurface(LIGHT_DEEP_SURFACE, DARK_DEEP_SURFACE);
+		return getSurface(LIGHT_DEEP_SURFACE, DEEP_DARKEN);
 	}
 
 	public static int dividerColor()
 	{
-		return getThemeColor(LIGHT_DIVIDER_COLOR, DARK_DIVIDER_COLOR);
+		int color;
+
+		if (isLightTheme())
+		{
+			color = LIGHT_DIVIDER_COLOR;
+		}
+		else
+		{
+			color = Colors.opaque(Colors.lerpRGB(secondaryColor(), Colors.WHITE, DIVIDER_LIGHTEN));
+		}
+
+		return applyBackgroundBrightness(color);
 	}
 
 	public static int color(int color, int alpha)

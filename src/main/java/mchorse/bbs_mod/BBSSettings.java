@@ -31,6 +31,7 @@ public class BBSSettings {
 	public static ValueStringKeys disabledMorphFormCategories;
 	public static ValueLanguage language;
 	public static ValueInt primaryColor;
+	public static ValueInt secondaryColor;
 	public static ValueInt stencilHighlightColor;
 	public static ValueBoolean enableTrackpadIncrements;
 	public static ValueBoolean enableTrackpadScrolling;
@@ -298,6 +299,7 @@ public class BBSSettings {
 		builder.category("personalization", Icons.COLOR);
 		backgroundBrightness = builder.getFloat("background_brightness", BBSColors.DEFAULT_BACKGROUND_BRIGHTNESS, BBSColors.MIN_BACKGROUND_BRIGHTNESS, BBSColors.MAX_BACKGROUND_BRIGHTNESS);
 		primaryColor = builder.getInt("primary_color", BBSColors.DEFAULT_PRIMARY_COLOR).color();
+		secondaryColor = builder.getInt("secondary_color", BBSColors.DEFAULT_SECONDARY_COLOR).color();
 		stencilHighlightColor = builder.getInt("stencil_highlight_color", 0x2EFFFFFF).colorAlpha();
 		theme = builder.getInt("theme", BBSColors.DEFAULT_THEME);
 		editorTrackWidth = builder.getInt("track_width", 2, 1, 10);

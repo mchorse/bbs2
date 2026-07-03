@@ -374,6 +374,7 @@ public class UITexturePicker extends UIElement implements IImportPathProvider, I
     {
         this.close.removeFromParent();
         this.eventPropagataion(EventPropagation.PASS);
+        this.text.wTo(this.area, 1F, -PAD);
 
         this.canBeClosed = false;
 
@@ -995,17 +996,17 @@ public class UITexturePicker extends UIElement implements IImportPathProvider, I
     @Override
     public void render(UIContext context)
     {
-        context.batcher.box(this.area.x, this.area.y, this.area.ex(), this.area.ey(), BBSColors.baseSurface());
+        context.batcher.box(this.area.x, this.area.y, this.area.ex(), this.area.ey(), BBSColors.raisedSurface());
 
         /* Both columns are raised panels on the base backdrop, for contrast/structure */
         if (this.navigator.isVisible())
         {
-            context.batcher.box(this.navigator.area.x, this.navigator.area.y, this.navigator.area.ex(), this.navigator.area.ey(), BBSColors.raisedSurface());
+            context.batcher.box(this.navigator.area.x, this.navigator.area.y, this.navigator.area.ex(), this.navigator.area.ey(), BBSColors.baseSurface());
         }
 
         if (this.preview.isVisible())
         {
-            context.batcher.box(this.preview.area.x, this.preview.area.y, this.preview.area.ex(), this.preview.area.ey(), BBSColors.raisedSurface());
+            context.batcher.box(this.preview.area.x, this.preview.area.y, this.preview.area.ex(), this.preview.area.ey(), BBSColors.baseSurface());
             this.renderPreview(context);
 
             /* Backdrop for the icon bar, matching UIPropTransform's spaces bar */

@@ -56,6 +56,8 @@ public class UISplashScreen extends UICardScreen
     private final UIElement recentColumn;
     private final String version;
 
+    private Link bannerTexture = BANNER;
+
     public UISplashScreen(UIDataDashboardPanel<?> panel, Icon recentIcon, IKey openListLabel, IKey recentLabel, Supplier<List<String>> recent)
     {
         super(CARD_W, CARD_H, BANNER_H);
@@ -159,10 +161,20 @@ public class UISplashScreen extends UICardScreen
         }
     }
 
+    /**
+     * Override the splash's banner image (defaults to the shared BBS banner).
+     */
+    public UISplashScreen banner(Link banner)
+    {
+        this.bannerTexture = banner;
+
+        return this;
+    }
+
     @Override
     protected Link getBannerTexture()
     {
-        return BANNER;
+        return this.bannerTexture;
     }
 
     @Override
