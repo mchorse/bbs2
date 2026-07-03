@@ -293,6 +293,12 @@ public class SoundManager implements IWatchDogListener
         }
 
         Link link = BBSMod.getProvider().getLink(path.toFile());
+
+        if (link == null)
+        {
+            return;
+        }
+
         String pathLower = link.path.toLowerCase();
 
         if (!(pathLower.endsWith(".ogg") || pathLower.endsWith(".wav")))

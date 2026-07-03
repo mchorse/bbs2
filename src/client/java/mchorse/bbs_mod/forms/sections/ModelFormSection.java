@@ -76,48 +76,23 @@ public class ModelFormSection extends SubFormSection
         File file = path.toFile();
         Link link = BBSMod.getProvider().getLink(file);
 
-        /* only a freshly created folder needs a full rescan (e.g. a whole model folder moved
-         * in from elsewhere, which fires no events for its individual pre-existing children);
-         * a directory MODIFIED event fires on every change to any file inside it, and would
-         * otherwise re-trigger this rescan once per file during a bulk copy */
-        if (event == WatchDogEvent.CREATED && file.isDirectory())
+        if (link == null || !link.path.startsWith(ModelManager.MODELS_PREFIX))
+        {
+            return;
+        }
+
+        /* a model is a folder under models/, so the list only changes when a folder appears or
+         * disappears -- not when the files inside an existing model are edited. The event type
+         * can't be trusted to tell those apart: pasting a folder collapses CREATED into MODIFIED,
+         * and deleting a model folder fires a single DELETE on the folder, never on the model file
+         * within it. So rather than track add/remove deltas from that stream, reconcile the whole
+         * list against the filesystem (initiate() clears and rebuilds it) whenever a folder-level
+         * change lands. A DELETED path is already gone, so it can't be stat-checked for
+         * isDirectory -- hence the separate test. */
+        if (file.isDirectory() || event == WatchDogEvent.DELETED)
         {
             this.initiate();
             this.parent.markDirty();
         }
-        else if (link.path.startsWith(ModelManager.MODELS_PREFIX))
-        {
-            String extension = this.getExtension(link);
-
-            if (extension == null)
-            {
-                return;
-            }
-
-            String key = link.path.substring(ModelManager.MODELS_PREFIX.length());
-
-            key = key.substring(0, key.length() - extension.length());
-
-            if (event == WatchDogEvent.DELETED)
-            {
-                this.remove(key);
-                this.parent.markDirty();
-            }
-            else if (event == WatchDogEvent.CREATED)
-            {
-                this.add(key);
-                this.parent.markDirty();
-            }
-        }
-    }
-
-    private String getExtension(Link link)
-    {
-        if (BBSModClient.getModels().isRelodable(link))
-        {
-            return link.path.substring(link.path.lastIndexOf('/') + 1);
-        }
-
-        return null;
     }
 }
