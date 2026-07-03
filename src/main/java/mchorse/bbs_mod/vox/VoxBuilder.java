@@ -6,11 +6,19 @@ import org.joml.Matrix3f;
 import org.joml.Vector2f;
 import org.joml.Vector3f;
 
+import java.util.Collections;
+
 public class VoxBuilder
 {
     public Vector3f translation;
     public Matrix3f transform;
     public Vector3f vector = new Vector3f();
+
+    /* MagicaVoxel mirror-instances parts (flipped copies get a reflection matrix,
+     * determinant -1), which reverses triangle winding and makes backface culling
+     * render those parts inside out — their triangles get emitted in reverse order */
+    private boolean flip;
+    private int count;
 
     private Vector3f right;
     private Vector3f left;
@@ -23,6 +31,7 @@ public class VoxBuilder
     {
         this.translation = translation;
         this.transform = transform;
+        this.flip = transform.determinant() < 0F;
 
         this.right = this.processNormal(new Vector3f(-1, 0, 0));
         this.left = this.processNormal(new Vector3f(1, 0, 0));
@@ -159,15 +168,28 @@ public class VoxBuilder
         mesh.baseData.vertices.add(new Vector3f(vertex));
         mesh.baseData.normals.add(normal);
         mesh.baseData.uvs.add(new Vector2f(u, v));
+
+        this.count += 1;
+
+        if (this.flip && this.count % 3 == 0)
+        {
+            int last = mesh.baseData.vertices.size() - 1;
+
+            Collections.swap(mesh.baseData.vertices, last - 1, last);
+            Collections.swap(mesh.baseData.uvs, last - 1, last);
+        }
     }
 
     private Vector3f process(int x, int y, int z, Vox vox)
     {
-        int w = (int) (vox.w / 2F);
+        /* Voxels are stored X mirrored, so the X pivot mirrors as well: w - floor(w / 2) */
+        int w = vox.w - (int) (vox.w / 2F);
         int h = (int) (vox.h / 2F);
         int d = (int) (vox.d / 2F);
 
-        this.vector.set(x - w, z - h, y - d);
+        /* Storage y spans the file's Z axis (extent h) and storage z spans the file's
+           Y axis (extent d), so each component gets centered by its own extent */
+        this.vector.set(x - w, z - d, y - h);
         this.transform.transform(this.vector);
         this.vector.set(this.vector.x, this.vector.z, this.vector.y);
         this.vector.add(this.translation.x, this.translation.z, this.translation.y);

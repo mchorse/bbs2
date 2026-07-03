@@ -36,6 +36,14 @@ public class VoxTransform extends VoxBaseNode
             if (dict.containsKey("_r"))
             {
                 rotation = reader.readRotation(Integer.parseInt(dict.get("_r")));
+
+                /* Voxels and translations get mirrored along X, so rotations must be
+                 * conjugated by that mirror (S * R * S, S = diag(-1, 1, 1)) — otherwise
+                 * rotated parts spin the opposite way in the mirrored space */
+                rotation.m01 = -rotation.m01;
+                rotation.m02 = -rotation.m02;
+                rotation.m10 = -rotation.m10;
+                rotation.m20 = -rotation.m20;
             }
 
             if (dict.containsKey("_t"))
