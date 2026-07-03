@@ -490,16 +490,9 @@ public class UIFilmPanel extends UIDataDashboardPanel<Film> implements IFlightSu
             this.showPanel(MathUtils.cycler(this.getPanelIndex() + (Window.isShiftPressed() ? -1 : 1), this.panels));
             UIUtils.playClick();
         }).category(editor);
-        this.keys().register(Keys.FILM_CONTROLLER_NEXT_DOCK_TAB, () ->
+        this.keys().register(Keys.FILM_CONTROLLER_CYCLE_TABS, () ->
         {
-            if (this.cycleDockStackTab(1))
-            {
-                UIUtils.playClick();
-            }
-        }).active(active).category(editor);
-        this.keys().register(Keys.FILM_CONTROLLER_PREV_DOCK_TAB, () ->
-        {
-            if (this.cycleDockStackTab(-1))
+            if (this.cycleDockStackTab(Window.isShiftPressed() ? -1 : 1))
             {
                 UIUtils.playClick();
             }
