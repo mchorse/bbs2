@@ -1576,7 +1576,7 @@ public class UIFilmController extends UIElement implements GizmoViewport
     /** Whether the selected keyframe is the form's anchor track, so its transform gets a gizmo. */
     public boolean isAnchorGizmo()
     {
-        /* The Form tab drives the gizmo while active, never through the anchor track */
+        /* The inline form editor drives the gizmo in replay mode, never the anchor track */
         if (this.panel.getActiveFormEditor() != null)
         {
             return false;

@@ -46,10 +46,10 @@ public class UIReplayPropertiesPanel extends UIElement
     public UIToggle axesPreview;
     public UIButton pickAxesPreviewBone;
     public UIReplayEntityProperties entityProperties;
+    public UIFilmFormEditor formEditor;
 
     private UIReplayList list;
     private Replay replay;
-    private int lastCursor = -1;
 
     public UIReplayPropertiesPanel(UIFilmPanel filmPanel)
     {
@@ -69,10 +69,11 @@ public class UIReplayPropertiesPanel extends UIElement
                 return;
             }
 
-            /* Editing happens inline on the Form tab; picking still opens the form library */
+            /* Editing happens inline below (the form editor's sections); picking still
+             * opens the form library */
             if (editing)
             {
-                filmPanel.parameters.focusFormTab();
+                filmPanel.parameters.focusReplayTab();
             }
             else
             {
@@ -154,6 +155,7 @@ public class UIReplayPropertiesPanel extends UIElement
         });
 
         this.entityProperties = new UIReplayEntityProperties(filmPanel);
+        this.formEditor = new UIFilmFormEditor(filmPanel);
 
         UISection shadowSection = new UISection(UIKeys.FILM_REPLAY_SHADOW);
 
@@ -177,7 +179,8 @@ public class UIReplayPropertiesPanel extends UIElement
             this.pickEdit, this.enabled, this.label, this.nameTag,
             this.entityProperties,
             shadowSection,
-            other
+            other,
+            this.formEditor
         );
         this.properties.full(this);
 
@@ -209,9 +212,9 @@ public class UIReplayPropertiesPanel extends UIElement
     public void setReplay(Replay replay)
     {
         this.replay = replay;
-        this.lastCursor = -1;
         this.properties.setVisible(replay != null);
         this.entityProperties.setReplay(replay);
+        this.formEditor.setReplay(replay);
 
         if (replay != null)
         {
@@ -278,10 +281,11 @@ public class UIReplayPropertiesPanel extends UIElement
     @Override
     public void render(UIContext context)
     {
-        /* Keep the animatable display fields in sync with the playhead */
-        if (this.replay != null && this.filmPanel.getCursor() != this.lastCursor)
+        /* Keep the animatable display fields in sync every frame — not only the
+         * playhead moves them, edits from other panels change them too (fields being
+         * interacted with are skipped) */
+        if (this.replay != null)
         {
-            this.lastCursor = this.filmPanel.getCursor();
             this.refreshDisplayFields();
         }
 

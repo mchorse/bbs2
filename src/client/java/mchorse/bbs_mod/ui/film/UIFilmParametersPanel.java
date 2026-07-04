@@ -18,9 +18,8 @@ import mchorse.bbs_mod.utils.Direction;
  *
  * <ul>
  *     <li><b>Film</b> — film-wide properties, always present.</li>
- *     <li><b>Replay</b> — the selected replay's properties (replay mode).</li>
- *     <li><b>Form</b> — the selected replay's form, edited inline against the film
- *     preview viewport (replay mode).</li>
+ *     <li><b>Replay</b> — the selected replay's properties, with the inline form
+ *     editor's category sections stacked below them (replay mode).</li>
  *     <li><b>Clip</b> — the picked clip's fields (camera clip in camera mode, action
  *     clip in replay mode).</li>
  * </ul>
@@ -37,7 +36,6 @@ public class UIFilmParametersPanel extends UIElement
 
     public UIFilmPropertiesPanel filmProperties;
     public UIReplayPropertiesPanel replayProperties;
-    public UIFilmFormEditor formEditor;
 
     private Replay replay;
     private boolean replayMode;
@@ -48,7 +46,6 @@ public class UIFilmParametersPanel extends UIElement
         this.filmPanel = filmPanel;
         this.filmProperties = filmProperties;
         this.replayProperties = replayProperties;
-        this.formEditor = new UIFilmFormEditor(filmPanel);
 
         this.tabs = new UIPanelBase<>(Direction.TOP)
         {
@@ -86,18 +83,11 @@ public class UIFilmParametersPanel extends UIElement
     public void setReplay(Replay replay)
     {
         boolean changed = this.replay != replay;
-        UIElement preferred = null;
-
-        /* A freshly picked replay brings its properties up, unless the user is already
-         * on a replay-scoped tab (Replay/Form) — those stay put and just re-target. */
-        if (changed && replay != null && this.tabs.view != this.formEditor)
-        {
-            preferred = this.replayProperties;
-        }
 
         this.replay = replay;
-        this.formEditor.setReplay(replay);
-        this.rebuildTabs(preferred);
+
+        /* A freshly picked replay brings its properties up */
+        this.rebuildTabs(changed && replay != null ? this.replayProperties : null);
     }
 
     /** Host the clip panel built by the clip timeline for the picked clip; null clears the Clip tab. */
@@ -120,11 +110,12 @@ public class UIFilmParametersPanel extends UIElement
     }
 
     /**
-     * Bring the Form tab up (the replay properties' edit-form button, the replay
-     * list's edit keybind): switches into replay mode when needed and surfaces this
-     * panel's dock cell in case it's tucked behind a stack tab.
+     * Bring the Replay tab (which hosts the inline form editor's sections) up — the
+     * replay properties' edit-form button and the replay list's edit keybind land
+     * here: switches into replay mode when needed and surfaces this panel's dock
+     * cell in case it's tucked behind a stack tab.
      */
-    public void focusFormTab()
+    public void focusReplayTab()
     {
         if (this.replay == null)
         {
@@ -136,25 +127,26 @@ public class UIFilmParametersPanel extends UIElement
             this.filmPanel.showPanel(this.filmPanel.replayEditor);
         }
 
-        if (this.hasFormTab())
+        if (this.hasReplayTab())
         {
             this.filmPanel.activatePropertiesPanel();
-            this.tabs.setPanel(this.formEditor);
+            this.tabs.setPanel(this.replayProperties);
             this.resize();
         }
     }
 
     /**
-     * The inline form editor when the Form tab is the active one (and this panel is
-     * actually on screen), null otherwise — the film viewport consults this to decide
-     * whether its gizmo and picking route to the Form tab.
+     * The inline form editor while replay mode is active, null otherwise — the film
+     * viewport consults this to decide whether its gizmo and picking route to the
+     * form editor. Its fields live on the Replay tab, but the gizmo works regardless
+     * of which tab (or dock cell) is on screen, like any viewport tool.
      */
     public UIFilmFormEditor getActiveFormEditor()
     {
-        return this.isVisible() && this.tabs.view == this.formEditor ? this.formEditor : null;
+        return this.replayMode && this.replay != null ? this.replayProperties.formEditor : null;
     }
 
-    private boolean hasFormTab()
+    private boolean hasReplayTab()
     {
         return this.replayMode && this.replay != null;
     }
@@ -171,10 +163,9 @@ public class UIFilmParametersPanel extends UIElement
 
         this.tabs.registerPanel(this.filmProperties, UIKeys.FILM_PROPERTIES_TAB_FILM, Icons.FILM);
 
-        if (this.hasFormTab())
+        if (this.hasReplayTab())
         {
             this.tabs.registerPanel(this.replayProperties, UIKeys.FILM_PROPERTIES_TAB_REPLAY, Icons.PROPERTIES);
-            this.tabs.registerPanel(this.formEditor, UIKeys.FILM_PROPERTIES_TAB_FORM, Icons.POSE);
         }
 
         if (this.clipPanel != null)

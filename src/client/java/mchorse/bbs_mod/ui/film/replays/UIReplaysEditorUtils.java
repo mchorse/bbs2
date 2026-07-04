@@ -907,8 +907,8 @@ public class UIReplaysEditorUtils
             return false;
         }
 
-        /* While the Form tab is active, the gizmo drags the inline form editor's
-         * transform (pose bone or the form's own) instead of the dope sheet selection. */
+        /* In replay mode the gizmo drags the inline form editor's transform (pose
+         * bone or the form's own) instead of the dope sheet selection. */
         UIFilmFormEditor formEditor = panel.getActiveFormEditor();
 
         if (formEditor != null)

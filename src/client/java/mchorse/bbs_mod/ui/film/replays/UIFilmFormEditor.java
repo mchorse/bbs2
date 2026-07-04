@@ -7,35 +7,41 @@ import mchorse.bbs_mod.film.replays.Replay;
 import mchorse.bbs_mod.forms.FormUtils;
 import mchorse.bbs_mod.forms.entities.IEntity;
 import mchorse.bbs_mod.forms.forms.Form;
+import mchorse.bbs_mod.l10n.keys.IKey;
 import mchorse.bbs_mod.ui.film.UIFilmPanel;
 import mchorse.bbs_mod.ui.forms.editors.IFormEditorHost;
 import mchorse.bbs_mod.ui.forms.editors.UIFormEditor;
 import mchorse.bbs_mod.ui.forms.editors.forms.UIForm;
+import mchorse.bbs_mod.ui.forms.editors.panels.UIFormPanel;
 import mchorse.bbs_mod.ui.framework.UIContext;
 import mchorse.bbs_mod.ui.framework.elements.UIElement;
+import mchorse.bbs_mod.ui.framework.elements.UIScrollView;
+import mchorse.bbs_mod.ui.framework.elements.UISection;
+import mchorse.bbs_mod.ui.framework.elements.buttons.UIIcon;
 import mchorse.bbs_mod.ui.framework.elements.input.UIPropTransform;
 import mchorse.bbs_mod.ui.utils.GizmoDrag;
 import mchorse.bbs_mod.ui.utils.TransformSpace;
+import mchorse.bbs_mod.ui.utils.UIConstants;
 import mchorse.bbs_mod.utils.Pair;
 import org.joml.Matrix4f;
 import org.joml.Vector3f;
 
+import java.util.LinkedHashMap;
+import java.util.Map;
 import java.util.function.Supplier;
 
 /**
- * Inline form editor of the film editor — the Form tab of the unified properties
- * panel. It hosts the same category panels ({@link UIFormEditor#createPanel(Form)})
- * as the standalone form editor, but edits the selected replay's live form instance
- * against the film's own preview viewport: the form renders in the scene, the film
- * viewport gizmo drags the form/bone, and viewport picking focuses bones here.
+ * Inline form editor of the film editor — a stack of collapsible sections (one per
+ * form category: pose, IK, physics, …) that sits below the replay's own fields in
+ * the replay properties list. It reuses the standalone editor's category panels
+ * ({@link UIFormEditor#createPanel(Form)}) but re-homes each panel's options column
+ * as a full-width section body, editing the selected replay's live form against the
+ * film's own preview viewport: the form renders in the scene, the film viewport
+ * gizmo drags the form/bone, and viewport picking focuses bones here.
  *
  * As the film-side {@link IFormEditorHost}, it supplies the replay's scene entity
  * and gizmo drags built from the film camera and the composite bone matrix (entity
  * placement × bone), mirroring {@code UIReplaysEditorUtils.buildFilmGizmoDrag}.
- *
- * The category editor is (re)built lazily on render, so replay switches cost
- * nothing while the tab is hidden, and form swaps or undo/redo replacing the
- * replay's form instance are picked up automatically.
  */
 public class UIFilmFormEditor extends UIElement implements IFormEditorHost
 {
@@ -44,15 +50,19 @@ public class UIFilmFormEditor extends UIElement implements IFormEditorHost
     public UIForm editor;
 
     private Replay replay;
+    private final Map<UIFormPanel, UISection> sections = new LinkedHashMap<>();
 
     public UIFilmFormEditor(UIFilmPanel filmPanel)
     {
         this.filmPanel = filmPanel;
+
+        this.column(UIConstants.MARGIN).stretch().vertical();
     }
 
     public void setReplay(Replay replay)
     {
         this.replay = replay;
+        this.syncEditor();
     }
 
     private Form getRootForm()
@@ -62,10 +72,12 @@ public class UIFilmFormEditor extends UIElement implements IFormEditorHost
 
     /**
      * The bone (matrix-cache key + transform space) the film viewport gizmo should
-     * target while this tab is active, or null when there's nothing to drag.
+     * target in replay mode, or null when there's nothing to drag.
      */
     public Pair<String, TransformSpace> getBone()
     {
+        this.syncEditor();
+
         if (this.editor == null)
         {
             return null;
@@ -84,13 +96,15 @@ public class UIFilmFormEditor extends UIElement implements IFormEditorHost
 
     public UIPropTransform getGizmoTransform()
     {
+        this.syncEditor();
+
         return this.editor == null ? null : this.editor.getGizmoTransform();
     }
 
     /**
-     * Focus a form/bone picked in the film viewport: switch the category editor to
-     * the picked (sub)form and route the bone into the tab that can select it,
-     * mirroring {@code UIFormEditor.pickFormBone}.
+     * Focus a form/bone picked in the film viewport: switch the category sections to
+     * the picked (sub)form, route the bone into the panel that can select it
+     * (mirroring {@code UIFormEditor.pickFormBone}), and unfold its section.
      */
     public void pickFormBone(Form form, String bone)
     {
@@ -111,41 +125,121 @@ public class UIFilmFormEditor extends UIElement implements IFormEditorHost
         if (this.editor != null && bone != null && !bone.isEmpty())
         {
             this.editor.pickBoneFromViewport(bone, activePanel);
+            this.expandSectionFor(this.editor.getActivePanelClass());
         }
     }
 
-    /** Build (or tear down) the category editor for the given (sub)form. */
+    /**
+     * Rebuild the category sections for the given (sub)form. The {@link UIForm} is
+     * used headless: it owns the panels, their lifecycle (startEdit/finishEdit) and
+     * the host wiring, while each panel's options column is re-homed into a section.
+     */
     private void switchEditor(Form form)
     {
-        Class<?> activePanel = this.editor == null ? null : this.editor.getActivePanelClass();
-
         if (this.editor != null)
         {
             this.editor.finishEdit();
-            this.editor.removeFromParent();
             this.editor = null;
         }
 
-        if (form == null)
+        this.removeAll();
+        this.sections.clear();
+
+        UIForm editor = form == null ? null : UIFormEditor.createPanel(form);
+
+        if (editor != null)
         {
-            return;
+            this.editor = editor;
+
+            /* The UIForm stays detached (only the harvested options attach), so it
+             * carries no undo id — the widgets participate through the sections */
+            editor.setEditor(this);
+            editor.startEdit(form);
+
+            for (Object object : editor.panels)
+            {
+                UIFormPanel panel = (UIFormPanel) object;
+
+                this.add(this.createSection(editor, panel));
+            }
         }
 
-        UIForm editor = UIFormEditor.createPanel(form);
+        this.resizeParentScroll();
+    }
 
-        if (editor == null)
+    /** One collapsible section per category panel, its options column as a full-width body. */
+    private UISection createSection(UIForm editor, UIFormPanel panel)
+    {
+        UIIcon button = editor.getButton(panel);
+        IKey title = button != null && button.tooltip != null ? button.tooltip.getLabel() : IKey.EMPTY;
+        UISection section = new UISection(title, panel == editor.defaultPanel);
+
+        /* The options column was laid out as the standalone editor's right sidebar
+         * (narrow, self-scrolling); re-flex it into a height-reporting full-width
+         * block — the replay properties scroll view does the scrolling */
+        UIScrollView options = panel.options;
+
+        options.removeFromParent();
+        options.resetFlex();
+        options.column(UIConstants.MARGIN).vertical().stretch();
+
+        section.fields.add(options);
+        section.rememberAs("film_form_" + panel.getClass().getSimpleName());
+        this.sections.put(panel, section);
+
+        return section;
+    }
+
+    private void expandSectionFor(Class<?> panelClass)
+    {
+        for (Map.Entry<UIFormPanel, UISection> entry : this.sections.entrySet())
         {
-            return;
+            if (entry.getKey().getClass() == panelClass)
+            {
+                entry.getValue().setExpanded(true);
+
+                break;
+            }
+        }
+    }
+
+    /**
+     * Rebuild the sections when the edited form no longer belongs to the current
+     * replay's form tree. Covers replay switches, form swaps through the picker, and
+     * undo/redo replacing the form instance.
+     */
+    private void syncEditor()
+    {
+        Form root = this.getRootForm();
+        Form editingRoot = this.editor == null ? null : FormUtils.getRoot(this.editor.form);
+
+        if (root != editingRoot)
+        {
+            this.switchEditor(root);
+        }
+    }
+
+    /**
+     * Section changes alter this element's height, so re-layout must start from the
+     * scroll view the replay properties stack in (see {@link UISection#resizeParent()}).
+     */
+    private void resizeParentScroll()
+    {
+        UIElement current = this.getParent();
+
+        while (current != null && !(current instanceof UIScrollView))
+        {
+            current = current.getParent();
         }
 
-        this.editor = editor;
-
-        editor.setUndoId("film_form_panel");
-        editor.setEditor(this);
-        editor.startEdit(form, activePanel);
-        editor.full(this);
-        this.add(editor);
-        this.resize();
+        if (current != null)
+        {
+            current.resize();
+        }
+        else
+        {
+            this.resize();
+        }
     }
 
     public GizmoDrag buildGizmoDrag(UIPropTransform transform, float transition)
@@ -222,27 +316,11 @@ public class UIFilmFormEditor extends UIElement implements IFormEditorHost
         return this.filmPanel.isRunning() && context != null ? context.getTransition() : 0F;
     }
 
-    /**
-     * Rebuild the category editor when the edited form no longer belongs to the current
-     * replay's form tree. Covers replay switches, form swaps through the picker, and
-     * undo/redo replacing the form instance — all while the tab was possibly hidden.
-     */
-    private void syncEditor()
-    {
-        Form root = this.getRootForm();
-        Form editingRoot = this.editor == null ? null : FormUtils.getRoot(this.editor.form);
-
-        if (root != editingRoot)
-        {
-            this.switchEditor(root);
-        }
-    }
-
     @Override
     public void applyAllUndoData(MapType data)
     {
-        /* Undo may have swapped the replay's form instance: sync the category editor
-         * eagerly so stale UI undo data is never applied to a mismatched editor
+        /* Undo may have swapped the replay's form instance: sync the sections eagerly
+         * so stale UI undo data is never applied to a mismatched editor
          * (mirrors UIFormEditor.applyAllUndoData). */
         this.syncEditor();
 

@@ -1015,8 +1015,8 @@ public class UIReplaysEditor extends UIElement
 
         UIReplaysEditorUtils.pickForm(this.keyframeEditor, this.filmPanel, form, bone, insert);
 
-        /* While the Form tab is active, the pick also focuses the picked (sub)form
-         * and bone in the inline form editor. */
+        /* The pick also focuses the picked (sub)form and bone in the inline form
+         * editor below the replay properties. */
         UIFilmFormEditor formEditor = this.filmPanel.getActiveFormEditor();
 
         if (formEditor != null)

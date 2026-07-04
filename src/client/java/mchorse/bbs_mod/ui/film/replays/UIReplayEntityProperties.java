@@ -35,7 +35,6 @@ public class UIReplayEntityProperties extends UIElement
     private final List<Runnable> refreshers = new ArrayList<>();
 
     private Replay replay;
-    private int lastCursor = -1;
 
     public UIReplayEntityProperties(UIFilmPanel filmPanel)
     {
@@ -49,7 +48,6 @@ public class UIReplayEntityProperties extends UIElement
     public void setReplay(Replay replay)
     {
         this.replay = replay;
-        this.lastCursor = -1;
 
         this.removeAll();
         this.refreshers.clear();
@@ -197,10 +195,11 @@ public class UIReplayEntityProperties extends UIElement
     @Override
     public void render(UIContext context)
     {
-        /* Keep the displayed values in sync with the playhead */
-        if (this.replay != null && this.filmPanel.getCursor() != this.lastCursor)
+        /* Keep the displayed values in sync every frame — not only the playhead moves
+         * them, gizmo/viewport drags edit the properties without touching the cursor
+         * (fields being interacted with are skipped by their refreshers) */
+        if (this.replay != null)
         {
-            this.lastCursor = this.filmPanel.getCursor();
             this.refresh();
         }
 

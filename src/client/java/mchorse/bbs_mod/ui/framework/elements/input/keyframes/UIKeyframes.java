@@ -25,6 +25,7 @@ import mchorse.bbs_mod.ui.Keys;
 import mchorse.bbs_mod.ui.UIKeys;
 import mchorse.bbs_mod.ui.framework.UIContext;
 import mchorse.bbs_mod.ui.framework.elements.UIElement;
+import mchorse.bbs_mod.ui.framework.elements.context.UIInterpolationContextMenu;
 import mchorse.bbs_mod.ui.framework.elements.input.keyframes.graphs.IUIKeyframeGraph;
 import mchorse.bbs_mod.ui.framework.elements.input.keyframes.graphs.KeyframeType;
 import mchorse.bbs_mod.ui.framework.elements.input.keyframes.graphs.UIKeyframeDopeSheet;
@@ -45,6 +46,7 @@ import mchorse.bbs_mod.utils.CollectionUtils;
 import mchorse.bbs_mod.utils.MathUtils;
 import mchorse.bbs_mod.utils.Pair;
 import mchorse.bbs_mod.utils.colors.Colors;
+import mchorse.bbs_mod.utils.interps.Interpolation;
 import mchorse.bbs_mod.utils.keyframes.Keyframe;
 import mchorse.bbs_mod.utils.keyframes.KeyframeChannel;
 import mchorse.bbs_mod.utils.keyframes.KeyframeSegment;
@@ -245,6 +247,28 @@ public class UIKeyframes extends UIElement
         this.keys().register(Keys.KEYFRAMES_SPREAD, this::spreadKeyframes).category(category);
         this.keys().register(Keys.KEYFRAMES_FLIP, this::flipKeyframes).category(category).active(canModify);
         this.keys().register(Keys.KEYFRAMES_ADJUST_VALUES, this::adjustValues).category(category);
+        this.keys().register(Keys.KEYFRAMES_INTERP, this::openInterpolationMenu).inside().category(category).active(canModify);
+    }
+
+    /**
+     * Change the interpolation of the selected keyframes: seed the picker with the
+     * last selected keyframe's interpolation and apply the choice to the whole
+     * selection. The keyframe value panels host the same picker on their graph icon;
+     * this makes it reachable straight from the timeline too.
+     */
+    private void openInterpolationMenu()
+    {
+        Keyframe keyframe = this.currentGraph.getSelected();
+
+        if (keyframe == null)
+        {
+            return;
+        }
+
+        Interpolation interp = keyframe.getInterpolation();
+        UIInterpolationContextMenu menu = new UIInterpolationContextMenu(interp);
+
+        this.getContext().replaceContextMenu(menu.callback(() -> this.currentGraph.setInterpolation(interp)));
     }
 
     public int getLabelWidth()

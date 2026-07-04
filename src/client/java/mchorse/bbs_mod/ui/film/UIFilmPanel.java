@@ -1075,8 +1075,8 @@ public class UIFilmPanel extends UIDataDashboardPanel<Film> implements IFlightSu
     }
 
     /**
-     * The inline Form tab's editor when it is the active properties tab — the film
-     * viewport's gizmo and picking route to it instead of the dope sheet selection.
+     * The inline form editor (the sections below the replay properties) while replay
+     * mode is active — the film viewport's gizmo and picking route to it.
      */
     public UIFilmFormEditor getActiveFormEditor()
     {
