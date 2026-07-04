@@ -94,6 +94,26 @@ public class BaseKeyframeFactoryValue <T> extends BaseValueBasic<T>
     }
 
     /**
+     * Silently restore the default value and detach the track. Owners whose
+     * serialized form omits default-valued properties call this before
+     * re-reading data into a live instance, so what the data leaves out resets
+     * instead of keeping stale values. No notifications — this runs inside
+     * fromData, whose callers already wrap the change.
+     */
+    public void resetToDefault()
+    {
+        if (this.track != null)
+        {
+            this.track.setParent(null);
+            this.track = null;
+        }
+
+        T defaultValue = this.getDefaultValue();
+
+        this.value = defaultValue == null ? null : this.factory.copy(defaultValue);
+    }
+
+    /**
      * Evaluate this property at a tick: the track's interpolated value when
      * animated, the regular value otherwise.
      */

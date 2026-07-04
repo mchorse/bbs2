@@ -1,6 +1,7 @@
 package mchorse.bbs_mod.film.replays;
 
 import mchorse.bbs_mod.camera.data.Point;
+import mchorse.bbs_mod.data.types.BaseType;
 import mchorse.bbs_mod.film.Film;
 import mchorse.bbs_mod.forms.entities.IEntity;
 import mchorse.bbs_mod.settings.values.base.BaseKeyframeFactoryValue;
@@ -386,6 +387,43 @@ public class ReplayProperties extends ValueGroup
         entity.setEquipmentStack(EquipmentSlot.CHEST, this.armorChest.evaluateAt(tick));
         entity.setEquipmentStack(EquipmentSlot.LEGS, this.armorLegs.evaluateAt(tick));
         entity.setEquipmentStack(EquipmentSlot.FEET, this.armorFeet.evaluateAt(tick));
+    }
+
+    /**
+     * Untracked properties still at their default value carry no information,
+     * so they are trimmed from the serialized form (see {@link #fromData}'s
+     * reset for the reading side of this contract).
+     */
+    @Override
+    protected boolean canPersist(BaseValue value)
+    {
+        if (value instanceof BaseKeyframeFactoryValue<?> property && !property.isAnimated())
+        {
+            return !this.isDefault(property);
+        }
+
+        return super.canPersist(value);
+    }
+
+    private <T> boolean isDefault(BaseKeyframeFactoryValue<T> property)
+    {
+        return property.getFactory().compare(property.getOriginalValue(), property.getDefaultValue());
+    }
+
+    /**
+     * Absent keys mean "default value, no track": reset every property first so
+     * re-reading data into a live instance (sync, undo) doesn't keep stale
+     * values for the leaves the serialized form trimmed out.
+     */
+    @Override
+    public void fromData(BaseType data)
+    {
+        for (BaseKeyframeFactoryValue<?> property : this.getProperties())
+        {
+            property.resetToDefault();
+        }
+
+        super.fromData(data);
     }
 
     /**

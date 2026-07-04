@@ -157,12 +157,20 @@ public class ClientNetwork
         {
             String filmId = packetByteBuf.readString();
             boolean withCamera = packetByteBuf.readBoolean();
-            Film film = new Film();
 
-            film.setId(filmId);
-            film.fromData(DataStorageUtils.readFromBytes(bytes));
+            try
+            {
+                Film film = new Film();
 
-            client.execute(() -> Films.playFilm(film, withCamera));
+                film.setId(filmId);
+                film.fromData(DataStorageUtils.readFromBytes(bytes));
+
+                client.execute(() -> Films.playFilm(film, withCamera));
+            }
+            catch (Exception e)
+            {
+                e.printStackTrace();
+            }
         });
     }
 

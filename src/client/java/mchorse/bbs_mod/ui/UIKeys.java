@@ -113,6 +113,8 @@ public class UIKeys
     public static final IKey FILM_PROPERTY_TRACK_ADD = L10n.lang("bbs.ui.film.property_track.add");
     public static final IKey FILM_PROPERTY_TRACK_EDIT = L10n.lang("bbs.ui.film.property_track.edit");
     public static final IKey FILM_PROPERTY_TRACK_REMOVE = L10n.lang("bbs.ui.film.property_track.remove");
+    public static final IKey FILM_FORMAT_LEGACY = L10n.lang("bbs.ui.film.format.legacy");
+    public static final IKey FILM_FORMAT_NEWER = L10n.lang("bbs.ui.film.format.newer");
     public static final IKey FILM_REPLAY_PROPS_POSITION = L10n.lang("bbs.ui.film.replay.props.position");
     public static final IKey FILM_REPLAY_PROPS_VELOCITY = L10n.lang("bbs.ui.film.replay.props.velocity");
     public static final IKey FILM_REPLAY_PROPS_ROTATION = L10n.lang("bbs.ui.film.replay.props.rotation");

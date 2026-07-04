@@ -465,7 +465,15 @@ public class ServerNetwork
 
             server.execute(() ->
             {
-                BBSMod.getActions().syncData(filmId, new DataPath(path), data);
+                try
+                {
+                    BBSMod.getActions().syncData(filmId, new DataPath(path), data);
+                }
+                catch (Exception e)
+                {
+                    /* Malformed or unsupported data must not take the server down */
+                    e.printStackTrace();
+                }
             });
         });
     }

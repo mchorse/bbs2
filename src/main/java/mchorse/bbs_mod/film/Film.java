@@ -2,6 +2,8 @@ package mchorse.bbs_mod.film;
 
 import mchorse.bbs_mod.BBSMod;
 import mchorse.bbs_mod.camera.data.Point;
+import mchorse.bbs_mod.data.types.BaseType;
+import mchorse.bbs_mod.data.types.MapType;
 import mchorse.bbs_mod.camera.values.ValuePoint;
 import mchorse.bbs_mod.film.replays.Inventory;
 import mchorse.bbs_mod.film.replays.Replay;
@@ -24,6 +26,15 @@ import java.util.Locale;
 
 public class Film extends ValueGroup
 {
+    /**
+     * Save format version. {@code 2} = the property-tracks format (static typed
+     * properties with optional embedded keyframe tracks); the pre-2 channel
+     * format ({@code replays[i].keyframes}/{@code properties}) has no stamp and
+     * no automatic migration.
+     */
+    public static final int FORMAT = 2;
+
+    public final ValueInt format = new ValueInt("bbs_format", FORMAT);
     public final Clips camera = new Clips("camera", BBSMod.getFactoryCameraClips());
     public final Replays replays = new Replays("replays");
     /**
@@ -63,6 +74,8 @@ public class Film extends ValueGroup
     {
         super("");
 
+        this.format.invisible();
+        this.add(this.format);
         this.add(this.camera);
         this.add(this.replays);
         this.add(this.replayCategoryNames);
@@ -83,6 +96,49 @@ public class Film extends ValueGroup
     public void stampCreationTimeNow()
     {
         this.createdAt.set(Instant.now().toString());
+    }
+
+    /**
+     * Reject film data this version can't represent — the loud alternative to
+     * silently loading a legacy film with all of its animation missing.
+     *
+     * <p>Pre-2 films carry no {@code bbs_format} stamp, so legacy data is
+     * recognized by its channel containers ({@code replays[i].keyframes} /
+     * {@code properties}). Stampless data without those markers (e.g. camera-only
+     * films or in-development saves) still loads and gets stamped on save.</p>
+     */
+    public static void validateFormat(String id, BaseType data) throws UnsupportedFilmFormatException
+    {
+        if (!(data instanceof MapType map))
+        {
+            return;
+        }
+
+        int format = map.getInt("bbs_format", 0);
+
+        if (format > FORMAT)
+        {
+            throw new UnsupportedFilmFormatException("Film \"" + id + "\" was saved by a newer version of BBS (format " + format + ", supported up to " + FORMAT + ")!", false);
+        }
+
+        if (format <= 0)
+        {
+            for (BaseType replay : map.getList("replays"))
+            {
+                if (replay.isMap() && (replay.asMap().has("keyframes") || replay.asMap().has("properties")))
+                {
+                    throw new UnsupportedFilmFormatException("Film \"" + id + "\" uses the legacy channel-based keyframe format (pre bbs_format " + FORMAT + "), which can't be migrated automatically!", true);
+                }
+            }
+        }
+    }
+
+    @Override
+    public void fromData(BaseType data)
+    {
+        validateFormat(this.getId(), data);
+
+        super.fromData(data);
     }
 
     /**
