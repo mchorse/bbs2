@@ -263,6 +263,13 @@ public class UIFilmParametersPanel extends UIElement
                 {
                     UIFormPanel<?> panel = (UIFormPanel<?>) object;
 
+                    /* Rigging/setup categories (IK, physics, constraints) are hidden from the
+                     * inline property tabs to reduce clutter; they stay in the form editor */
+                    if (panel.isAdvancedFormPanel())
+                    {
+                        continue;
+                    }
+
                     panel.options.removeFromParent();
                     this.tabs.registerPanel(panel.options, this.builtFormEditor.getPanelTooltip(panel), this.builtFormEditor.getPanelIcon(panel));
                     this.formTabs.put(panel.options, panel);

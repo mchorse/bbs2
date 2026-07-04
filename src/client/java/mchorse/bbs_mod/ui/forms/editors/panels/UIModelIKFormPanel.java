@@ -320,6 +320,12 @@ public class UIModelIKFormPanel extends UIFormPanel<ModelForm> implements IUITre
         return true;
     }
 
+    @Override
+    public boolean isAdvancedFormPanel()
+    {
+        return true;
+    }
+
     private void openBoneMenu(String current, Consumer<String> callback)
     {
         if (this.bones.getList().isEmpty())

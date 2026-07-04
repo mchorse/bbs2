@@ -150,6 +150,16 @@ public abstract class UIFormPanel <T extends Form> extends UIElement
         return false;
     }
 
+    /**
+     * Whether this is a rigging/setup category (IK, physics, constraints) that the film
+     * editor hides from its inline property tabs to reduce clutter. Such panels stay
+     * available in the standalone form editor. Returns false for regular panels.
+     */
+    public boolean isAdvancedFormPanel()
+    {
+        return false;
+    }
+
     /* Field decoration: track menu + accent (+ typed playhead display sync below).
      * All of it resolves the binding lazily and does nothing without one. */
 

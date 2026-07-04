@@ -195,6 +195,12 @@ public class UIModelConstraintsFormPanel extends UIFormPanel<ModelForm>
         return true;
     }
 
+    @Override
+    public boolean isAdvancedFormPanel()
+    {
+        return true;
+    }
+
     private void selectBone(String bone)
     {
         this.selectedBone = bone == null ? "" : bone;

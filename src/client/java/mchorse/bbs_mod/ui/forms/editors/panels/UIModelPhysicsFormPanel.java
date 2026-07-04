@@ -602,6 +602,12 @@ public class UIModelPhysicsFormPanel extends UIFormPanel<ModelForm>
         return true;
     }
 
+    @Override
+    public boolean isAdvancedFormPanel()
+    {
+        return true;
+    }
+
     private void updateFields()
     {
         boolean panelEnabled = this.bones.isEnabled();
