@@ -155,7 +155,7 @@ public class UIFilmController extends UIElement implements GizmoViewport
         {
             this.insertFrame();
             UIUtils.playClick();
-        }).active(hasActor).category(category);
+        }).active(() -> hasActor.get() && !this.isMouseOverProperties()).category(category);
         this.keys().register(Keys.FILM_CONTROLLER_TOGGLE_CONTROL, this::toggleControl).category(category);
         this.keys().register(Keys.FILM_CONTROLLER_TOGGLE_ORBIT_MODE, this::toggleOrbitMode).category(category);
         this.keys().register(Keys.FILM_CONTROLLER_TELEPORT_ORBIT, this::teleportOrbitPivotToReplay).strict().active(() -> this.getPovMode() == CAMERA_MODE_ORBIT).category(category);
@@ -1060,6 +1060,19 @@ public class UIFilmController extends UIElement implements GizmoViewport
 
         camera.position.set(position);
         camera.rotation.set(rotation.x * (back ? -1 : 1), rotation.y + (back ? 0 : MathUtils.PI), 0);
+    }
+
+    /**
+     * Whether the mouse is over the properties panel, where a bound field owns the
+     * insert key for attaching its keyframe track. Insert-frame steps aside there so
+     * the field's "I" (add track) can fire: the two live in sibling branches and the
+     * controller is walked first, so without this it would swallow the key.
+     */
+    private boolean isMouseOverProperties()
+    {
+        UIContext context = this.getContext();
+
+        return context != null && this.panel.parameters.isVisible() && this.panel.parameters.area.isInside(context);
     }
 
     public void insertFrame()

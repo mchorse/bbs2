@@ -2,6 +2,7 @@ package mchorse.bbs_mod.ui.film.utils;
 
 import mchorse.bbs_mod.settings.values.base.BaseKeyframeFactoryValue;
 import mchorse.bbs_mod.settings.values.base.BaseValue;
+import mchorse.bbs_mod.ui.Keys;
 import mchorse.bbs_mod.ui.UIKeys;
 import mchorse.bbs_mod.ui.film.ICursor;
 import mchorse.bbs_mod.ui.film.IUIClipsDelegate;
@@ -50,6 +51,7 @@ public class UIFieldBinding
     {
         field.context((menu) -> actions(menu, editor, property));
         accent(field, editor, property);
+        insertTrackKey(field, editor, () -> property, (p) -> addTrack(editor, p));
 
         return field;
     }
@@ -199,6 +201,7 @@ public class UIFieldBinding
     {
         field.context((menu) -> replayActions(menu, panel, property));
         accent(field, panel, property);
+        insertTrackKey(field, panel, () -> property, (p) -> replayAddTrack(panel, p));
 
         return field;
     }
@@ -220,6 +223,7 @@ public class UIFieldBinding
             }
         });
         accent(field, panel, property);
+        insertTrackKey(field, panel, property, (p) -> replayAddTrack(panel, p));
 
         return field;
     }
@@ -228,11 +232,7 @@ public class UIFieldBinding
     {
         if (!property.hasTrack())
         {
-            menu.action(Icons.CURVES, UIKeys.FILM_PROPERTY_TRACK_ADD, () ->
-            {
-                attachTrack(panel, property);
-                panel.getEditorState().markTracksChanged();
-            });
+            menu.action(Icons.CURVES, UIKeys.FILM_PROPERTY_TRACK_ADD, () -> replayAddTrack(panel, property));
         }
         else
         {
@@ -352,6 +352,51 @@ public class UIFieldBinding
         attachTrack(editor, property);
         markTracksChanged(editor);
         revealInDopesheet(editor, property);
+    }
+
+    /** The replay/form-level "Add keyframe track": attach + tell the dope sheet to rebuild. */
+    public static void replayAddTrack(UIFilmPanel panel, BaseKeyframeFactoryValue<?> property)
+    {
+        attachTrack(panel, property);
+        panel.getEditorState().markTracksChanged();
+    }
+
+    /**
+     * Register the insert-frame key on a bound field: pressing it while hovering
+     * the field attaches a keyframe track when the field has none (the keyboard
+     * equivalent of the right-click "Add keyframe track"), or inserts a keyframe at
+     * the playhead when a track already exists. Gated to the mouse being over the
+     * field; the timeline's insert-frame steps aside over the properties panel so
+     * this fires.
+     */
+    public static void insertTrackKey(UIElement field, ICursor cursor, Supplier<? extends BaseKeyframeFactoryValue<?>> property, Consumer<BaseKeyframeFactoryValue<?>> addTrack)
+    {
+        field.keys().register(Keys.FILM_CONTROLLER_INSERT_FRAME, () ->
+        {
+            BaseKeyframeFactoryValue<?> resolved = property.get();
+
+            if (resolved == null)
+            {
+                return;
+            }
+
+            if (resolved.hasTrack())
+            {
+                insertKeyframe(cursor, resolved);
+            }
+            else
+            {
+                addTrack.accept(resolved);
+            }
+        }).inside().active(() -> property.get() != null);
+    }
+
+    /** Insert (or reuse) a keyframe at the playhead on the property's existing track. */
+    private static void insertKeyframe(ICursor cursor, BaseKeyframeFactoryValue<?> property)
+    {
+        float tick = cursorTick(cursor, property);
+
+        BaseValue.edit(property, (p) -> AutoKey.ensureKeyframe(p.getTrack(), tick));
     }
 
     private static void editTrack(IUIClipsDelegate editor, BaseKeyframeFactoryValue<?> property)

@@ -404,16 +404,20 @@ public class UIKeyframes extends UIElement
         {
             UIContext context = this.getContext();
             UIKeyframeSheet sheet = this.getGraph().getSheet(context.mouseY);
-            KeyframeSegment segment = sheet.channel.find((float) this.fromGraphX(context.mouseX));
 
-            if (segment != null)
+            if (sheet != null)
             {
-                keyframe = direction < 0 ? segment.a : segment.b;
+                KeyframeSegment segment = sheet.channel.find((float) this.fromGraphX(context.mouseX));
 
-                graph.clearSelection();
-                graph.selectKeyframe(keyframe);
+                if (segment != null)
+                {
+                    keyframe = direction < 0 ? segment.a : segment.b;
 
-                return;
+                    graph.clearSelection();
+                    graph.selectKeyframe(keyframe);
+
+                    return;
+                }
             }
         }
 
@@ -439,8 +443,13 @@ public class UIKeyframes extends UIElement
         }
         else
         {
-            this.currentGraph.getSheet(mouseY).selection.after(tick, direction);
-            this.currentGraph.pickSelected();
+            UIKeyframeSheet sheet = this.currentGraph.getSheet(mouseY);
+
+            if (sheet != null)
+            {
+                sheet.selection.after(tick, direction);
+                this.currentGraph.pickSelected();
+            }
         }
     }
 

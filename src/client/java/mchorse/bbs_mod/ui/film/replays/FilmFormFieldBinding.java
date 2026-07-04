@@ -90,4 +90,10 @@ public class FilmFormFieldBinding implements IFormFieldBinding
     {
         UIFieldBinding.replayActions(menu, this.filmPanel, property);
     }
+
+    @Override
+    public void addTrack(BaseKeyframeFactoryValue<?> property)
+    {
+        UIFieldBinding.replayAddTrack(this.filmPanel, property);
+    }
 }

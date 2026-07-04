@@ -45,6 +45,9 @@ public interface IFormFieldBinding
     /** Fill the field's right-click menu with the property's track management actions. */
     void menu(ContextMenuManager menu, BaseKeyframeFactoryValue<?> property);
 
+    /** Attach a keyframe track to the property (the "Add keyframe track" action). */
+    void addTrack(BaseKeyframeFactoryValue<?> property);
+
     /**
      * Playhead proxy over a lazily-resolved binding — decorations attach at
      * construction time, before the host (and with it the binding) is wired in.
