@@ -32,6 +32,7 @@ import mchorse.bbs_mod.settings.values.base.BaseValueBasic;
 import mchorse.bbs_mod.settings.values.core.ValuePoseTransform;
 import mchorse.bbs_mod.settings.values.core.ValuePoseTree;
 import mchorse.bbs_mod.ui.UIKeys;
+import mchorse.bbs_mod.ui.film.FilmEditorContext;
 import mchorse.bbs_mod.ui.film.UIClipsPanel;
 import mchorse.bbs_mod.ui.film.UIFilmPanel;
 import mchorse.bbs_mod.ui.film.utils.UIFieldBinding;
@@ -100,11 +101,19 @@ public class UIReplaysEditor extends UIElement
     /* Clips */
     private UIFilmPanel filmPanel;
     private Film film;
-    private Replay replay;
     private boolean settingReplay;
     private Pair<Form, String> pendingPick;
+
+    /* Reconciliation key: what the dope sheet was last built for (see FilmEditorContext) */
+    private boolean builtReplayMode;
+    private Replay builtReplay;
+    private Clip builtClip;
+    private Form builtFormRoot;
+    private int builtTracksRevision = -1;
     /** Which flavor the dope sheet was last built with (clip tracks vs replay tracks). */
     private boolean builtClipSheets;
+    /** Track row to scroll to after the next reconcile (set by the focus-track actions). */
+    private BaseKeyframeFactoryValue<?> pendingReveal;
 
     /** Collapsible dope sheet sections replacing the old category tabs; sheets are grouped by what they animate. */
     public enum TimelineSection
@@ -410,7 +419,7 @@ public class UIReplaysEditor extends UIElement
 
     public Replay getReplay()
     {
-        return this.replay;
+        return this.filmPanel.getEditorState().getReplay();
     }
 
     public void setReplay(Replay replay)
@@ -433,7 +442,9 @@ public class UIReplaysEditor extends UIElement
 
         try
         {
-            this.replay = replay;
+            /* Everything downstream (replay properties, form editor, action timeline,
+             * dope sheet, parameters tabs) reconciles against the state on its own */
+            this.filmPanel.getEditorState().setReplay(replay);
 
             if (orbit == OrbitReaction.RESET)
             {
@@ -443,11 +454,6 @@ public class UIReplaysEditor extends UIElement
             {
                 this.filmPanel.getController().orbit.teleportPivotToReplay();
             }
-
-            this.replayProperties.setReplay(replay);
-            this.filmPanel.parameters.setReplay(replay);
-            this.filmPanel.actionEditor.setClips(replay == null ? null : replay.actions);
-            this.updateChannelsList();
 
             if (select && replay != null)
             {
@@ -467,39 +473,37 @@ public class UIReplaysEditor extends UIElement
      */
     public void moveReplay(double x, double y, double z)
     {
-        if (this.replay != null)
+        if (this.getReplay() != null)
         {
-            Point relative = Film.getRelativeCoordinates(this.replay);
+            Point relative = Film.getRelativeCoordinates(this.getReplay());
 
-            UIFieldBinding.set(this.filmPanel, this.replay.props.x, x - relative.x);
-            UIFieldBinding.set(this.filmPanel, this.replay.props.y, y - relative.y);
-            UIFieldBinding.set(this.filmPanel, this.replay.props.z, z - relative.z);
+            UIFieldBinding.set(this.filmPanel, this.getReplay().props.x, x - relative.x);
+            UIFieldBinding.set(this.filmPanel, this.getReplay().props.y, y - relative.y);
+            UIFieldBinding.set(this.filmPanel, this.getReplay().props.z, z - relative.z);
         }
     }
 
     /**
      * Bring the dope sheet to a replay property's keyframe track (used by the
      * property panels' "edit track keyframes" action): switches to replay mode
-     * and reveals the track's row (no curve editor opens).
+     * and reveals the track's row after the next reconcile (no curve editor opens).
      */
     public void focusTrack(BaseKeyframeFactoryValue<?> property)
     {
         this.filmPanel.showPanel(this);
         this.filmPanel.activateDopesheetPanel();
-        this.updateChannelsList();
-        this.revealTrack(property);
+        this.pendingReveal = property;
     }
 
     /**
      * Bring the dope sheet to a clip property's keyframe track: in camera mode the
-     * dope sheet lists the picked camera clip's tracks, so rebuilding it picks the
-     * new track up and the row gets revealed.
+     * dope sheet lists the picked camera clip's tracks, so the row gets revealed
+     * after the next reconcile.
      */
     public void focusClipTrack(BaseKeyframeFactoryValue<?> property)
     {
         this.filmPanel.activateDopesheetPanel();
-        this.updateChannelsList();
-        this.revealTrack(property);
+        this.pendingReveal = property;
     }
 
     /**
@@ -548,10 +552,48 @@ public class UIReplaysEditor extends UIElement
     }
 
     /**
+     * Reconcile the dope sheet against the editor state: rebuild when the mode, the
+     * selection, the form instance, or the track topology changed since the last
+     * build, then serve a pending reveal. Cheap compares when nothing changed —
+     * callable eagerly by code that operates on the dope sheet right after a state
+     * write (mode switches handing over the timeline viewport, viewport picking).
+     */
+    public void reconcile()
+    {
+        FilmEditorContext state = this.filmPanel.getEditorState();
+        boolean replayMode = state.isReplayMode();
+        Replay replay = state.getReplay();
+        Clip clip = replayMode ? null : state.getCameraClip();
+        Form formRoot = state.getForm();
+        int tracks = state.tracksRevision();
+
+        if (replayMode != this.builtReplayMode
+            || replay != this.builtReplay
+            || clip != this.builtClip
+            || formRoot != this.builtFormRoot
+            || tracks != this.builtTracksRevision)
+        {
+            this.builtReplayMode = replayMode;
+            this.builtReplay = replay;
+            this.builtClip = clip;
+            this.builtFormRoot = formRoot;
+            this.builtTracksRevision = tracks;
+
+            this.updateChannelsList();
+        }
+
+        if (this.pendingReveal != null)
+        {
+            this.revealTrack(this.pendingReveal);
+            this.pendingReveal = null;
+        }
+    }
+
+    /**
      * Rebuild the dope sheet for the current selection: the selected replay's tracks
      * in replay mode, the picked camera clip's property tracks in camera mode.
      */
-    public void updateChannelsList()
+    private void updateChannelsList()
     {
         boolean clipSheets = !this.filmPanel.isReplayMode();
 
@@ -639,7 +681,7 @@ public class UIReplaysEditor extends UIElement
     /** The selected replay's tracks, partitioned into the collapsible sections. */
     private void buildReplaySheets(UIKeyframes lastEditor)
     {
-        if (this.replay == null)
+        if (this.getReplay() == null)
         {
             return;
         }
@@ -706,7 +748,7 @@ public class UIReplaysEditor extends UIElement
                 /* Pinned above the keyframe editor's own actions (default order is -1) */
                 menu.action(Icons.ADD, UIKeys.FILM_PROPERTY_TRACK_ADD, this::openAddTrackOverlay).order(-2);
 
-                if (this.replay.form.get() instanceof ModelForm modelForm)
+                if (this.getReplay().form.get() instanceof ModelForm modelForm)
                 {
                     int mouseY = this.getContext().mouseY;
                     UIKeyframeSheet sheet = this.keyframeEditor.view.getGraph().getSheet(mouseY);
@@ -744,8 +786,8 @@ public class UIReplaysEditor extends UIElement
                     {
                         menu.action(Icons.CLOSE, UIKeys.FILM_REPLAY_CONTEXT_CLEAR_IK, () ->
                         {
-                            UIReplaysEditorUtils.clearIKTracks(this.replay, modelForm);
-                            this.updateChannelsList();
+                            UIReplaysEditorUtils.clearIKTracks(this.getReplay(), modelForm);
+                            this.filmPanel.getEditorState().markTracksChanged();
                         });
                     }
                 }
@@ -785,12 +827,12 @@ public class UIReplaysEditor extends UIElement
      */
     private void openAddTrackOverlay()
     {
-        if (this.replay == null)
+        if (this.getReplay() == null)
         {
             return;
         }
 
-        List<UIReplaysEditorUtils.TrackCandidate> candidates = UIReplaysEditorUtils.collectReplayTrackCandidates(this.replay);
+        List<UIReplaysEditorUtils.TrackCandidate> candidates = UIReplaysEditorUtils.collectReplayTrackCandidates(this.getReplay());
 
         candidates.removeIf(UIReplaysEditorUtils.TrackCandidate::hasTrack);
 
@@ -812,8 +854,11 @@ public class UIReplaysEditor extends UIElement
 
             if (candidate != null)
             {
-                UIFieldBinding.attachTrack(this.filmPanel, candidate.resolve.get(), candidate.seed);
-                this.updateChannelsList();
+                BaseKeyframeFactoryValue<?> property = candidate.resolve.get();
+
+                UIFieldBinding.attachTrack(this.filmPanel, property, candidate.seed);
+                this.filmPanel.getEditorState().markTracksChanged();
+                this.pendingReveal = property;
             }
         });
 
@@ -827,7 +872,7 @@ public class UIReplaysEditor extends UIElement
     {
         for (String key : ReplayProperties.CURATED_PROPERTIES)
         {
-            BaseValue value = this.replay.props.get(key);
+            BaseValue value = this.getReplay().props.get(key);
 
             if (value instanceof BaseKeyframeFactoryValue<?> property && property.hasTrack())
             {
@@ -839,7 +884,7 @@ public class UIReplaysEditor extends UIElement
     /** The replay-level display properties (name tag, shadow) that have tracks. */
     private void collectDisplaySheets(List<UIKeyframeSheet> sheets)
     {
-        for (BaseKeyframeFactoryValue<?> property : this.replay.getDisplayProperties())
+        for (BaseKeyframeFactoryValue<?> property : this.getReplay().getDisplayProperties())
         {
             if (property.hasTrack())
             {
@@ -852,7 +897,7 @@ public class UIReplaysEditor extends UIElement
 
     private void collectFormPropertySheets(List<UIKeyframeSheet> sheets)
     {
-        this.collectFormSheets(sheets, this.replay.form.get());
+        this.collectFormSheets(sheets, this.getReplay().form.get());
     }
 
     /** Collect a form's animated property sheets (leaves with tracks), then its model sub-tracks, then recurse into body parts. */
@@ -894,7 +939,7 @@ public class UIReplaysEditor extends UIElement
     /** IK tracks live in their own category; they are not form properties, so collect them by walking the form tree. */
     private void collectIKSheets(List<UIKeyframeSheet> sheets)
     {
-        this.collectIKSheets(sheets, this.replay.form.get());
+        this.collectIKSheets(sheets, this.getReplay().form.get());
     }
 
     private void collectIKSheets(List<UIKeyframeSheet> sheets, Form form)
@@ -920,7 +965,7 @@ public class UIReplaysEditor extends UIElement
     /** Physics tracks live in their own category; like IK they are not form properties, so collect them by walking the form tree. */
     private void collectPhysicsSheets(List<UIKeyframeSheet> sheets)
     {
-        this.collectPhysicsSheets(sheets, this.replay.form.get());
+        this.collectPhysicsSheets(sheets, this.getReplay().form.get());
     }
 
     private void collectPhysicsSheets(List<UIKeyframeSheet> sheets, Form form)
@@ -1006,12 +1051,22 @@ public class UIReplaysEditor extends UIElement
                 if (property == null || !property.hasTrack())
                 {
                     UIFieldBinding.attachTrack(this.filmPanel, modelForm.pose.getOrCreateBone(bone));
-                    this.updateChannelsList();
+                    this.filmPanel.getEditorState().markTracksChanged();
                 }
             }
 
-            this.revealBoneSheet(modelForm, bone);
+            /* Scroll to the bone's row (once the reconcile below rebuilt the sheet) */
+            ValuePoseTransform boneProperty = modelForm.pose.getBone(bone);
+
+            if (boneProperty != null)
+            {
+                this.pendingReveal = boneProperty;
+            }
         }
+
+        /* The pick below operates on the dope sheet directly, so it must be fresh
+         * (a track might have just been attached) */
+        this.reconcile();
 
         UIReplaysEditorUtils.pickForm(this.keyframeEditor, this.filmPanel, form, bone, insert);
 
@@ -1022,27 +1077,6 @@ public class UIReplaysEditor extends UIElement
         if (formEditor != null)
         {
             formEditor.pickFormBone(form, bone);
-        }
-    }
-
-    /** Expand the section holding the given bone's track so the pick has a visible row to land on. */
-    private void revealBoneSheet(ModelForm modelForm, String bone)
-    {
-        ValuePoseTransform property = modelForm.pose.getBone(bone);
-
-        if (property == null || this.keyframeEditor == null)
-        {
-            return;
-        }
-
-        for (UIKeyframeSheet sheet : this.keyframeEditor.view.getGraph().getSheets())
-        {
-            if (sheet.property == property)
-            {
-                this.keyframeEditor.view.getDopeSheet().reveal(sheet);
-
-                break;
-            }
         }
     }
 
@@ -1210,6 +1244,8 @@ public class UIReplaysEditor extends UIElement
     @Override
     public void render(UIContext context)
     {
+        this.reconcile();
+
         /* The dope sheet shows clip tracks in camera mode; the film hotkey drag only
          * applies to the replay tracks' keyframe transforms */
         if (this.filmPanel.isReplayMode())

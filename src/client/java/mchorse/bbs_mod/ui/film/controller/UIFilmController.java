@@ -710,7 +710,7 @@ public class UIFilmController extends UIElement implements GizmoViewport
                 replay.props.postNotify();
 
                 /* Recording creates tracks, so their rows must (re)appear */
-                this.panel.replayEditor.updateChannelsList();
+                this.panel.getEditorState().markTracksChanged();
             }
 
             this.recordingOld = null;
@@ -1121,7 +1121,7 @@ public class UIFilmController extends UIElement implements GizmoViewport
 
         if (replay.props.getTracks().size() != tracked)
         {
-            this.panel.replayEditor.updateChannelsList();
+            this.panel.getEditorState().markTracksChanged();
         }
     }
 

@@ -5,6 +5,7 @@ import mchorse.bbs_mod.film.replays.Replay;
 import mchorse.bbs_mod.forms.forms.Form;
 import mchorse.bbs_mod.settings.values.base.BaseValue;
 import mchorse.bbs_mod.ui.UIKeys;
+import mchorse.bbs_mod.ui.film.FilmEditorContext;
 import mchorse.bbs_mod.ui.film.UIFilmPanel;
 import mchorse.bbs_mod.ui.film.utils.UIFieldBinding;
 import mchorse.bbs_mod.ui.forms.UINestedEdit;
@@ -50,6 +51,9 @@ public class UIReplayPropertiesPanel extends UIElement
 
     private UIReplayList list;
     private Replay replay;
+    /* Reconciliation key parts alongside the replay itself */
+    private Form builtForm;
+    private int builtTracksRevision = -1;
 
     public UIReplayPropertiesPanel(UIFilmPanel filmPanel)
     {
@@ -185,7 +189,7 @@ public class UIReplayPropertiesPanel extends UIElement
         this.properties.full(this);
 
         this.add(this.properties);
-        this.setReplay(null);
+        this.fill(null);
     }
 
     public void attachReplayList(UIReplayList list)
@@ -209,12 +213,12 @@ public class UIReplayPropertiesPanel extends UIElement
         }
     }
 
-    public void setReplay(Replay replay)
+    /** Fill every field for the given replay (reconciliation rebuild, not a push API). */
+    private void fill(Replay replay)
     {
         this.replay = replay;
         this.properties.setVisible(replay != null);
         this.entityProperties.setReplay(replay);
-        this.formEditor.setReplay(replay);
 
         if (replay != null)
         {
@@ -281,6 +285,22 @@ public class UIReplayPropertiesPanel extends UIElement
     @Override
     public void render(UIContext context)
     {
+        /* Reconcile against the editor state (see FilmEditorContext). The form
+         * instance and the tracks revision are part of the key so undo/redo and
+         * recording (which swap the form / bump the revision) refill the fields
+         * for the SAME replay too. */
+        FilmEditorContext state = this.filmPanel.getEditorState();
+        Replay replay = state.getReplay();
+        Form form = state.getForm();
+        int tracks = state.tracksRevision();
+
+        if (replay != this.replay || form != this.builtForm || tracks != this.builtTracksRevision)
+        {
+            this.builtForm = form;
+            this.builtTracksRevision = tracks;
+            this.fill(replay);
+        }
+
         /* Keep the animatable display fields in sync every frame — not only the
          * playhead moves them, edits from other panels change them too (fields being
          * interacted with are skipped) */

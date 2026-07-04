@@ -2145,7 +2145,9 @@ public class UIReplayList extends UIList<ReplayListEntry>
     private void updateFilmEditor()
     {
         this.panel.getController().createEntities();
-        this.panel.replayEditor.updateChannelsList();
+
+        /* Form swaps/pastes can carry tracks — track consumers reconcile on their own */
+        this.panel.getEditorState().markTracksChanged();
     }
 
     public void dupeReplay()

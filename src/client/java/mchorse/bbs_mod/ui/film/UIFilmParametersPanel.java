@@ -11,6 +11,7 @@ import mchorse.bbs_mod.ui.framework.elements.UIElement;
 import mchorse.bbs_mod.ui.framework.elements.UIPanelBase;
 import mchorse.bbs_mod.ui.utils.icons.Icons;
 import mchorse.bbs_mod.utils.Direction;
+import mchorse.bbs_mod.utils.clips.Clip;
 
 /**
  * Unified parameters panel of the film editor — a single dockable cell hosting every
@@ -21,12 +22,15 @@ import mchorse.bbs_mod.utils.Direction;
  *     <li><b>Replay</b> — the selected replay's properties, with the inline form
  *     editor's category sections stacked below them (replay mode).</li>
  *     <li><b>Clip</b> — the picked clip's fields (camera clip in camera mode, action
- *     clip in replay mode).</li>
+ *     clip in replay mode). This panel owns building the clip's fields panel from the
+ *     state; the timelines only report picks.</li>
  * </ul>
  *
- * Rebuilding the tab set preserves the active tab when it's still present; otherwise
- * the rebuild's preferred tab (the reason the set changed — a freshly picked replay or
- * clip) gets activated, falling back to Film.
+ * Nothing pushes updates here: the panel reconciles against {@link FilmEditorContext}
+ * (mode, replay, active clip) once per frame — and on demand through
+ * {@link #getClipPanel()}, so e.g. flight editing keeps working while this dock cell
+ * is hidden. Rebuilding the tab set preserves the active tab when it's still present;
+ * otherwise the freshly picked selection's tab gets activated, falling back to Film.
  */
 public class UIFilmParametersPanel extends UIElement
 {
@@ -37,8 +41,10 @@ public class UIFilmParametersPanel extends UIElement
     public UIFilmPropertiesPanel filmProperties;
     public UIReplayPropertiesPanel replayProperties;
 
+    /* Reconciliation key: what the tab set was last built for */
     private Replay replay;
     private boolean replayMode;
+    private Clip clip;
     private UIClip clipPanel;
 
     public UIFilmParametersPanel(UIFilmPanel filmPanel, UIFilmPropertiesPanel filmProperties, UIReplayPropertiesPanel replayProperties)
@@ -70,42 +76,68 @@ public class UIFilmParametersPanel extends UIElement
         this.resize();
     }
 
-    /** Which sub-editor is active; drives the Replay and Form tabs' presence. */
-    public void setReplayMode(boolean replayMode)
+    /**
+     * Reconcile the tab set (and the Clip tab's fields panel) against the editor
+     * state. Cheap identity compares when nothing changed.
+     */
+    private void reconcile()
     {
-        if (this.replayMode != replayMode)
+        FilmEditorContext state = this.filmPanel.getEditorState();
+        boolean replayMode = state.isReplayMode();
+        Replay replay = state.getReplay();
+        Clip clip = state.getActiveClip();
+
+        if (replayMode == this.replayMode && replay == this.replay && clip == this.clip)
         {
-            this.replayMode = replayMode;
-            this.rebuildTabs(null);
+            return;
         }
-    }
 
-    public void setReplay(Replay replay)
-    {
-        boolean changed = this.replay != replay;
+        boolean replayPicked = replay != this.replay && replay != null;
+        boolean clipPicked = clip != this.clip && clip != null;
+        boolean clipChanged = clip != this.clip;
 
+        if (clipChanged)
+        {
+            UIClip.saveScroll(this.clipPanel);
+
+            this.clipPanel = null;
+
+            if (clip != null)
+            {
+                try
+                {
+                    this.clipPanel = UIClip.createPanel(clip, this.filmPanel.getActiveClipsPanel());
+                    this.clipPanel.setUndoId("clip_panel");
+                }
+                catch (Exception e)
+                {
+                    e.printStackTrace();
+                }
+            }
+        }
+
+        this.replayMode = replayMode;
         this.replay = replay;
+        this.clip = clip;
 
-        /* A freshly picked replay brings its properties up */
-        this.rebuildTabs(changed && replay != null ? this.replayProperties : null);
-    }
+        /* A fresh pick brings its tab up; otherwise the active tab is preserved */
+        this.rebuildTabs(clipPicked && this.clipPanel != null ? this.clipPanel : replayPicked ? this.replayProperties : null);
 
-    /** Host the clip panel built by the clip timeline for the picked clip; null clears the Clip tab. */
-    public void setClip(UIClip clipPanel)
-    {
-        boolean changed = this.clipPanel != clipPanel;
-
-        if (this.clipPanel != null && changed)
+        if (clipChanged && this.clipPanel != null)
         {
-            this.clipPanel.removeFromParent();
+            this.clipPanel.fillData();
+            this.clipPanel.restoreScroll();
         }
-
-        this.clipPanel = clipPanel;
-        this.rebuildTabs(changed && clipPanel != null ? clipPanel : null);
     }
 
+    /**
+     * The picked clip's fields panel (reconciled on demand, so it's current even
+     * while this dock cell is hidden — flight editing relies on that).
+     */
     public UIClip getClipPanel()
     {
+        this.reconcile();
+
         return this.clipPanel;
     }
 
@@ -117,22 +149,23 @@ public class UIFilmParametersPanel extends UIElement
      */
     public void focusReplayTab()
     {
-        if (this.replay == null)
+        FilmEditorContext state = this.filmPanel.getEditorState();
+
+        if (state.getReplay() == null)
         {
             return;
         }
 
-        if (!this.replayMode)
+        if (!state.isReplayMode())
         {
             this.filmPanel.showPanel(this.filmPanel.replayEditor);
         }
 
-        if (this.hasReplayTab())
-        {
-            this.filmPanel.activatePropertiesPanel();
-            this.tabs.setPanel(this.replayProperties);
-            this.resize();
-        }
+        /* The Replay tab must exist before it can be activated */
+        this.reconcile();
+        this.filmPanel.activatePropertiesPanel();
+        this.tabs.setPanel(this.replayProperties);
+        this.resize();
     }
 
     /**
@@ -143,12 +176,17 @@ public class UIFilmParametersPanel extends UIElement
      */
     public UIFilmFormEditor getActiveFormEditor()
     {
-        return this.replayMode && this.replay != null ? this.replayProperties.formEditor : null;
+        FilmEditorContext state = this.filmPanel.getEditorState();
+
+        return state.isReplayMode() && state.getReplay() != null ? this.replayProperties.formEditor : null;
     }
 
-    private boolean hasReplayTab()
+    @Override
+    public void render(UIContext context)
     {
-        return this.replayMode && this.replay != null;
+        this.reconcile();
+
+        super.render(context);
     }
 
     /**
@@ -163,7 +201,7 @@ public class UIFilmParametersPanel extends UIElement
 
         this.tabs.registerPanel(this.filmProperties, UIKeys.FILM_PROPERTIES_TAB_FILM, Icons.FILM);
 
-        if (this.hasReplayTab())
+        if (this.replayMode && this.replay != null)
         {
             this.tabs.registerPanel(this.replayProperties, UIKeys.FILM_PROPERTIES_TAB_REPLAY, Icons.PROPERTIES);
         }

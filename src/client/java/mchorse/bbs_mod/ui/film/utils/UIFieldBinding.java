@@ -147,7 +147,7 @@ public class UIFieldBinding
             menu.action(Icons.CURVES, UIKeys.FILM_PROPERTY_TRACK_ADD, () ->
             {
                 attachTrack(panel, property);
-                panel.replayEditor.updateChannelsList();
+                panel.getEditorState().markTracksChanged();
             });
         }
         else
@@ -156,7 +156,7 @@ public class UIFieldBinding
             menu.action(Icons.REMOVE, UIKeys.FILM_PROPERTY_TRACK_REMOVE, Colors.NEGATIVE, () ->
             {
                 BaseValue.edit(property, BaseKeyframeFactoryValue::removeTrack);
-                panel.replayEditor.updateChannelsList();
+                panel.getEditorState().markTracksChanged();
             });
         }
     }
@@ -266,6 +266,7 @@ public class UIFieldBinding
     private static <T> void addTrack(IUIClipsDelegate editor, BaseKeyframeFactoryValue<T> property)
     {
         attachTrack(editor, property);
+        updateDopesheet(editor);
         revealInDopesheet(editor, property);
     }
 
@@ -275,8 +276,8 @@ public class UIFieldBinding
     }
 
     /**
-     * Clip property tracks live on the dopesheet panel: rebuild it and scroll to the
-     * property's row (no curve editor opens).
+     * Clip property tracks live on the dopesheet panel: scroll to the property's row
+     * once the dopesheet reconciled (no curve editor opens).
      */
     private static void revealInDopesheet(IUIClipsDelegate editor, BaseKeyframeFactoryValue<?> property)
     {
@@ -286,12 +287,12 @@ public class UIFieldBinding
         }
     }
 
-    /** Rebuild the dopesheet so a removed clip track's row disappears. */
+    /** Track topology changed — track consumers reconcile on their own. */
     private static void updateDopesheet(IUIClipsDelegate editor)
     {
         if (editor instanceof UIClipsPanel panel)
         {
-            panel.filmPanel.replayEditor.updateChannelsList();
+            panel.filmPanel.getEditorState().markTracksChanged();
         }
     }
 

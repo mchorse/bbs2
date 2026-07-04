@@ -11,6 +11,7 @@ import mchorse.bbs_mod.settings.values.numeric.ValueInt;
 import mchorse.bbs_mod.ui.film.clips.UIClip;
 import mchorse.bbs_mod.ui.framework.UIContext;
 import mchorse.bbs_mod.ui.framework.elements.UIElement;
+import mchorse.bbs_mod.utils.CollectionUtils;
 import mchorse.bbs_mod.utils.DataPath;
 import mchorse.bbs_mod.utils.clips.Clip;
 import mchorse.bbs_mod.utils.clips.Clips;
@@ -19,14 +20,20 @@ import mchorse.bbs_mod.utils.factory.IFactory;
 import java.util.List;
 import java.util.Map;
 import java.util.function.Consumer;
+import java.util.function.Supplier;
 
 public class UIClipsPanel extends UIElement implements IUIClipsDelegate
 {
     public UIClips clips;
     public UIFilmPanel filmPanel;
 
-    private UIClip panel;
-    private boolean hasClips;
+    /* State wiring (see FilmEditorContext): where this timeline's clips come from and
+     * which state slot holds its picked clip. The timeline never notifies consumers of
+     * a pick — the Clip tab and the dopesheet reconcile against the state on their own. */
+    private Supplier<Clips> source;
+    private Supplier<Clip> getSlot;
+    private Consumer<Clip> setSlot;
+    private Clips currentSource;
 
     public UIClipsPanel(UIFilmPanel panel, IFactory<Clip, ClipFactoryData> factory)
     {
@@ -36,31 +43,50 @@ public class UIClipsPanel extends UIElement implements IUIClipsDelegate
         this.add(this.clips.full(this));
     }
 
-    public void setClips(Clips clips)
+    public void wire(Supplier<Clips> source, Supplier<Clip> getSlot, Consumer<Clip> setSlot)
     {
-        this.hasClips = clips != null;
+        this.source = source;
+        this.getSlot = getSlot;
+        this.setSlot = setSlot;
+    }
 
-        /* The previously picked clip belongs to the old clips source; without this the
-         * stale fields panel could resurface in the Clip tab on the next mode switch */
-        this.pickClip(null);
+    /**
+     * Re-derive the clips source from the editor state. Runs every frame (cheap
+     * identity compare) and eagerly where code operates on freshly loaded clips right
+     * after a state change. Stale pick slots are already cleared by the state's own
+     * setters (a new film/replay invalidates them).
+     */
+    public void reconcileSource()
+    {
+        Clips source = this.source == null ? null : this.source.get();
 
-        this.clips.setClips(clips);
-        this.clips.setVisible(this.hasClips);
+        if (this.currentSource == source)
+        {
+            return;
+        }
+
+        this.currentSource = source;
+        this.clips.setClips(source);
+        this.clips.setVisible(source != null);
     }
 
     /** The picked clip's fields panel, hosted by the unified properties panel's Clip tab. */
-    public UIClip getClipPanel()
+    private UIClip getActiveClipPanel()
     {
-        return this.panel;
+        UIClip panel = this.filmPanel.parameters.getClipPanel();
+
+        return panel != null && panel.editor == this ? panel : null;
     }
 
     public void editClip(Position position)
     {
-        if (this.panel != null)
+        UIClip panel = this.getActiveClipPanel();
+
+        if (panel != null)
         {
             Map<Clip, Position> snapshots = this.filmPanel.getRunner().getContext().getSnapshots();
             Position newPosition = new Position();
-            Position snapshot = snapshots.get(this.panel.clip);
+            Position snapshot = snapshots.get(panel.clip);
 
             newPosition.copy(position);
 
@@ -76,7 +102,7 @@ public class UIClipsPanel extends UIElement implements IUIClipsDelegate
 
             if (snapshot != null)
             {
-                Clip top = this.panel.clip;
+                Clip top = panel.clip;
 
                 for (Clip clip : snapshots.keySet())
                 {
@@ -101,7 +127,7 @@ public class UIClipsPanel extends UIElement implements IUIClipsDelegate
                 }
             }
 
-            this.panel.editClip(newPosition);
+            panel.editClip(newPosition);
         }
     }
 
@@ -120,7 +146,7 @@ public class UIClipsPanel extends UIElement implements IUIClipsDelegate
     @Override
     public Clip getClip()
     {
-        return this.panel == null ? null : this.panel.clip;
+        return this.getSlot == null ? null : this.getSlot.get();
     }
 
     @Override
@@ -129,60 +155,43 @@ public class UIClipsPanel extends UIElement implements IUIClipsDelegate
         return clip != null ? this.clips.getClipDisplayName(clip) : "";
     }
 
+    /**
+     * A pick just writes this timeline's state slot (plus its own side effects); the
+     * Clip tab and the dopesheet reconcile against the state on their own.
+     */
     @Override
     public void pickClip(Clip clip)
     {
-        UIClip.saveScroll(this.panel);
-
-        if (this.panel != null && this.panel.clip == clip)
-        {
-            this.panel.fillData();
-
-            /* The panel may have been detached from the Clip tab (e.g. an undo restored
-             * the other timeline's empty selection over it) — re-sync without the
-             * flight/side effects of a full pick */
-            this.filmPanel.refreshClipSelection(clip, this);
-
-            return;
-        }
-
-        this.panel = null;
-
         if (clip == null)
         {
             this.clips.clearSelection();
         }
         else
         {
-            try
+            this.clips.embedView(null);
+
+            /* Re-picking the same clip only refreshes its fields */
+            if (this.getClip() == clip)
             {
-                this.clips.embedView(null);
-
-                this.panel = UIClip.createPanel(clip, this);
-                this.panel.setUndoId("clip_panel");
-
-                if (this.filmPanel.isFlying())
-                {
-                    this.setCursor(clip.tick.get());
-                }
+                this.fillData();
             }
-            catch (Exception e)
+
+            if (this.filmPanel.isFlying())
             {
-                e.printStackTrace();
+                this.setCursor(clip.tick.get());
             }
         }
 
-        /* The film routes the built panel into the unified properties panel's Clip tab
-         * (which also detaches the previous clip's panel) and updates the dopesheet */
-        this.filmPanel.pickClip(clip, this);
-
-        if (this.panel != null)
+        if (this.setSlot != null)
         {
-            this.panel.fillData();
-            this.panel.restoreScroll();
+            this.setSlot.accept(clip);
         }
 
-        this.resize();
+        /* Only an actual camera clip pick leaves flight mode */
+        if (clip != null && this == this.filmPanel.cameraEditor)
+        {
+            this.setFlight(false);
+        }
     }
 
     @Override
@@ -230,10 +239,20 @@ public class UIClipsPanel extends UIElement implements IUIClipsDelegate
     @Override
     public void fillData()
     {
-        if (this.panel != null)
+        UIClip panel = this.getActiveClipPanel();
+
+        if (panel != null)
         {
-            this.panel.fillData();
+            panel.fillData();
         }
+    }
+
+    @Override
+    public void render(UIContext context)
+    {
+        this.reconcileSource();
+
+        super.render(context);
     }
 
     @Override
@@ -308,7 +327,13 @@ public class UIClipsPanel extends UIElement implements IUIClipsDelegate
         this.clips.vertical.updateTarget();
 
         this.clips.setSelection(selection);
-        this.pickClip(selection.isEmpty() ? null : this.clips.getClips().get(selection.get(selection.size() - 1)));
+
+        /* The restored indices may not fit the current clips source (undo across a
+         * replay switch restores this timeline before the replay selection) */
+        Clips list = this.clips.getClips();
+        Clip clip = selection.isEmpty() || list == null ? null : CollectionUtils.getSafe(list.get(), selection.get(selection.size() - 1));
+
+        this.pickClip(clip);
     }
 
     @Override

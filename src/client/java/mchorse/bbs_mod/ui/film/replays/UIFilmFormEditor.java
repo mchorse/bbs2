@@ -49,7 +49,6 @@ public class UIFilmFormEditor extends UIElement implements IFormEditorHost
 
     public UIForm editor;
 
-    private Replay replay;
     private final Map<UIFormPanel, UISection> sections = new LinkedHashMap<>();
 
     public UIFilmFormEditor(UIFilmPanel filmPanel)
@@ -59,15 +58,11 @@ public class UIFilmFormEditor extends UIElement implements IFormEditorHost
         this.column(UIConstants.MARGIN).stretch().vertical();
     }
 
-    public void setReplay(Replay replay)
-    {
-        this.replay = replay;
-        this.syncEditor();
-    }
-
     private Form getRootForm()
     {
-        return this.replay == null ? null : this.replay.form.get();
+        /* The selected replay comes straight from the editor state — syncEditor
+         * reconciles the category sections against it on demand */
+        return this.filmPanel.getEditorState().getForm();
     }
 
     /**
@@ -206,9 +201,11 @@ public class UIFilmFormEditor extends UIElement implements IFormEditorHost
     /**
      * Rebuild the sections when the edited form no longer belongs to the current
      * replay's form tree. Covers replay switches, form swaps through the picker, and
-     * undo/redo replacing the form instance.
+     * undo/redo replacing the form instance. Public so undo application can sync
+     * eagerly before stale UI undo data reaches the section widgets (see
+     * {@code UIFilmPanel.applyUndoData}).
      */
-    private void syncEditor()
+    public void syncEditor()
     {
         Form root = this.getRootForm();
         Form editingRoot = this.editor == null ? null : FormUtils.getRoot(this.editor.form);
@@ -252,7 +249,7 @@ public class UIFilmFormEditor extends UIElement implements IFormEditorHost
             return drag;
         }
 
-        Replay replay = this.replay;
+        Replay replay = this.filmPanel.getEditorState().getReplay();
         IEntity entity = this.getTargetEntity();
         String bonePath = this.editor == null ? null : this.editor.getGizmoBonePath();
 
@@ -314,17 +311,6 @@ public class UIFilmFormEditor extends UIElement implements IFormEditorHost
         UIContext context = this.getContext();
 
         return this.filmPanel.isRunning() && context != null ? context.getTransition() : 0F;
-    }
-
-    @Override
-    public void applyAllUndoData(MapType data)
-    {
-        /* Undo may have swapped the replay's form instance: sync the sections eagerly
-         * so stale UI undo data is never applied to a mismatched editor
-         * (mirrors UIFormEditor.applyAllUndoData). */
-        this.syncEditor();
-
-        super.applyAllUndoData(data);
     }
 
     @Override

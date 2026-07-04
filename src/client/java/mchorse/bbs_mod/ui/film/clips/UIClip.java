@@ -273,7 +273,10 @@ public abstract class UIClip <T extends Clip> extends UIElement
     {
         super.applyUndoData(data);
 
-        if (data.getString("embed").equals("envelope"))
+        /* The Clip tab rebuilds lazily, so during undo this panel may belong to the
+         * OUTGOING clip while the restored pick already points elsewhere — embedding
+         * this envelope would show the wrong clip's keyframes in the timeline */
+        if (data.getString("embed").equals("envelope") && this.editor.getClip() == this.clip)
         {
             this.editor.embedView(this.envelope.channel);
             this.envelope.channel.view.editSheet(this.envelope.channel.view.getGraph().getSheets().get(0));
