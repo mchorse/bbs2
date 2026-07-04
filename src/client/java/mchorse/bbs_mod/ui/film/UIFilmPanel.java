@@ -911,8 +911,6 @@ public class UIFilmPanel extends UIDataDashboardPanel<Film> implements IFlightSu
 
     public void showPanel(UIElement element)
     {
-        this.cameraEditor.clips.embedView(null);
-
         EditorLayoutNode previousRoot = this.getCurrentFilmLayoutRoot();
         int index = this.getPanelIndex();
 
@@ -1286,7 +1284,6 @@ public class UIFilmPanel extends UIDataDashboardPanel<Film> implements IFlightSu
 
         CameraController cameraController = this.getCameraController();
 
-        this.cameraEditor.embedView(null);
         this.setFlight(false);
         cameraController.remove(this.runner);
 

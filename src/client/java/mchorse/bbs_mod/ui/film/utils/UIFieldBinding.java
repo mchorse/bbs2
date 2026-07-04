@@ -101,7 +101,7 @@ public class UIFieldBinding
             menu.action(Icons.REMOVE, UIKeys.FILM_PROPERTY_TRACK_REMOVE, Colors.NEGATIVE, () ->
             {
                 BaseValue.edit(property, BaseKeyframeFactoryValue::removeTrack);
-                updateDopesheet(editor);
+                markTracksChanged(editor);
             });
         }
     }
@@ -266,7 +266,7 @@ public class UIFieldBinding
     private static <T> void addTrack(IUIClipsDelegate editor, BaseKeyframeFactoryValue<T> property)
     {
         attachTrack(editor, property);
-        updateDopesheet(editor);
+        markTracksChanged(editor);
         revealInDopesheet(editor, property);
     }
 
@@ -288,7 +288,7 @@ public class UIFieldBinding
     }
 
     /** Track topology changed — track consumers reconcile on their own. */
-    private static void updateDopesheet(IUIClipsDelegate editor)
+    public static void markTracksChanged(IUIClipsDelegate editor)
     {
         if (editor instanceof UIClipsPanel panel)
         {

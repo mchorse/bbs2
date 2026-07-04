@@ -168,8 +168,6 @@ public class UIClipsPanel extends UIElement implements IUIClipsDelegate
         }
         else
         {
-            this.clips.embedView(null);
-
             /* Re-picking the same clip only refreshes its fields */
             if (this.getClip() == clip)
             {
@@ -253,19 +251,6 @@ public class UIClipsPanel extends UIElement implements IUIClipsDelegate
         this.reconcileSource();
 
         super.render(context);
-    }
-
-    @Override
-    public void embedView(UIElement element)
-    {
-        UIContext context = this.getContext();
-
-        if (context != null)
-        {
-            context.closeContextMenu();
-        }
-
-        this.clips.embedView(element);
     }
 
     @Override
