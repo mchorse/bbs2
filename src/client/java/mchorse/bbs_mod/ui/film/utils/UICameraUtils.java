@@ -24,7 +24,7 @@ public class UICameraUtils
         {
             Point newPoint = new Point(0, 0, 0);
 
-            if (map.containsKey("x")) newPoint.x = map.get("x");
+            if (map.containsKey("x")) newPoint.x = map.ge("x");
             if (map.containsKey("y")) newPoint.y = map.get("y");
             if (map.containsKey("z")) newPoint.z = map.get("z");
 
