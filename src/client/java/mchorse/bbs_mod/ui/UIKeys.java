@@ -123,6 +123,7 @@ public class UIKeys
     public static final IKey CAMERA_PANELS_ENABLED = L10n.lang("bbs.ui.camera.panels.enabled");
     public static final IKey CAMERA_PANELS_ENVELOPES_DISABLED = L10n.lang("bbs.ui.camera.panels.envelopes.disabled");
     public static final IKey CAMERA_PANELS_ENVELOPES_END_D = L10n.lang("bbs.ui.camera.panels.envelopes.end_d");
+    public static final IKey CAMERA_PANELS_ENVELOPES_FACTOR = L10n.lang("bbs.ui.camera.panels.envelopes.factor");
     public static final IKey CAMERA_PANELS_ENVELOPES_MODES_NORMAL = L10n.lang("bbs.ui.camera.panels.envelopes.modes.normal");
     public static final IKey CAMERA_PANELS_ENVELOPES_POST = L10n.lang("bbs.ui.camera.panels.envelopes.post");
     public static final IKey CAMERA_PANELS_ENVELOPES_PRE = L10n.lang("bbs.ui.camera.panels.envelopes.pre");
@@ -154,6 +155,7 @@ public class UIKeys
     public static final IKey CAMERA_PANELS_RATE_TOOLTIP = L10n.lang("bbs.ui.camera.panels.rate_tooltip");
     public static final IKey CAMERA_PANELS_RELATIVE = L10n.lang("bbs.ui.camera.panels.relative");
     public static final IKey CAMERA_PANELS_RELATIVE_TOOLTIP = L10n.lang("bbs.ui.camera.panels.relative_tooltip");
+    public static final IKey CAMERA_PANELS_REMAPPER_FACTOR = L10n.lang("bbs.ui.camera.panels.remapper_factor");
     public static final IKey CAMERA_PANELS_ROLL = L10n.lang("bbs.ui.camera.panels.roll");
     public static final IKey CAMERA_PANELS_SHAKE = L10n.lang("bbs.ui.camera.panels.shake");
     public static final IKey CAMERA_PANELS_SHAKE_AMOUNT = L10n.lang("bbs.ui.camera.panels.shake_amount");

@@ -3,25 +3,19 @@ package mchorse.bbs_mod.ui.film.clips.widgets;
 import mchorse.bbs_mod.camera.utils.TimeUtils;
 import mchorse.bbs_mod.settings.values.base.BaseValue;
 import mchorse.bbs_mod.ui.UIKeys;
-import mchorse.bbs_mod.ui.film.UIClipsPanel;
 import mchorse.bbs_mod.ui.film.clips.UIClip;
-import mchorse.bbs_mod.ui.film.replays.UIReplaysEditor;
-import mchorse.bbs_mod.ui.film.utils.keyframes.UIFilmKeyframes;
+import mchorse.bbs_mod.ui.film.utils.UIFieldBinding;
 import mchorse.bbs_mod.ui.framework.elements.UIElement;
-import mchorse.bbs_mod.ui.framework.elements.buttons.UIButton;
 import mchorse.bbs_mod.ui.framework.elements.buttons.UIIcon;
 import mchorse.bbs_mod.ui.framework.elements.buttons.UIIcons;
 import mchorse.bbs_mod.ui.framework.elements.context.UIInterpolationContextMenu;
 import mchorse.bbs_mod.ui.framework.elements.input.UITrackpad;
-import mchorse.bbs_mod.ui.framework.elements.input.keyframes.UIKeyframeEditor;
 import mchorse.bbs_mod.ui.utils.UI;
 import mchorse.bbs_mod.ui.utils.UIConstants;
 import mchorse.bbs_mod.ui.utils.icons.Icons;
 import mchorse.bbs_mod.utils.TimeUtilsClient;
 import mchorse.bbs_mod.utils.clips.Clip;
-import mchorse.bbs_mod.utils.clips.Clips;
 import mchorse.bbs_mod.utils.clips.Envelope;
-import mchorse.bbs_mod.utils.colors.Colors;
 import mchorse.bbs_mod.utils.keyframes.KeyframeChannel;
 
 public class UIEnvelope extends UIElement
@@ -42,8 +36,7 @@ public class UIEnvelope extends UIElement
     public UITrackpad fadeIn;
     public UITrackpad fadeOut;
 
-    public UIButton editKeyframes;
-    public UIKeyframeEditor channel;
+    public UITrackpad factor;
 
     public UIEnvelope(UIClip<? extends Clip> panel)
     {
@@ -91,21 +84,9 @@ public class UIEnvelope extends UIElement
         });
         this.fadeOut.tooltip(UIKeys.CAMERA_PANELS_ENVELOPES_END_D);
 
-        this.editKeyframes = new UIButton(UIKeys.CAMERA_PANELS_EDIT_KEYFRAMES, (b) ->
-        {
-            this.ensureFactorTrack();
-
-            this.panel.editor.embedView(this.channel);
-            this.channel.view.resetView();
-            this.channel.view.editSheet(this.channel.view.getGraph().getSheets().get(0));
-            this.channel.view.getGraph().clearSelection();
-        });
-        this.channel = new UIKeyframeEditor((consumer) -> new UIFilmKeyframes(this.panel.editor, consumer));
-        this.channel.view.rulerRenderer((context) ->
-        {
-            UIReplaysEditor.renderRuler(context, this.channel.view, (UIClipsPanel) this.panel.editor, (Clips) this.panel.clip.getParent(), this.panel.clip.tick.get());
-        });
-        this.channel.view.single().duration(() -> this.panel.clip.duration.get());
+        this.factor = new UITrackpad((v) -> UIFieldBinding.set(this.panel.editor, this.get().factor, v.doubleValue()));
+        this.factor.limit(this.get().factor).tooltip(UIKeys.CAMERA_PANELS_ENVELOPES_FACTOR);
+        UIFieldBinding.menu(this.factor, this.panel.editor, this.get().factor);
 
         this.column().vertical().stretch();
     }
@@ -113,7 +94,8 @@ public class UIEnvelope extends UIElement
     /**
      * The keyframes mode drives the envelope with the factor property's
      * embedded track; make sure one exists, seeded with the classic 0→1 ramp
-     * the standalone envelope channel used to start with.
+     * the standalone envelope channel used to start with. The curve itself is
+     * edited through the shared dope sheet (right-click the field → edit track).
      */
     private void ensureFactorTrack()
     {
@@ -128,8 +110,6 @@ public class UIEnvelope extends UIElement
                 track.insert(0, 0D);
                 track.insert(this.panel.clip.duration.get(), 1D);
             });
-
-            this.channel.setChannel(envelope.factor.getTrack(), Colors.ACTIVE);
         }
     }
 
@@ -151,7 +131,8 @@ public class UIEnvelope extends UIElement
             else
             {
                 this.ensureFactorTrack();
-                this.add(this.editKeyframes);
+                this.factor.setValue(this.get().factor.get());
+                this.add(this.factor);
             }
         }
 
@@ -168,8 +149,6 @@ public class UIEnvelope extends UIElement
 
     public void initiate()
     {
-        this.channel.view.resetView();
-
         TimeUtilsClient.configure(this.fadeIn, 0);
         TimeUtilsClient.configure(this.fadeOut, 0);
 
@@ -182,11 +161,6 @@ public class UIEnvelope extends UIElement
 
         this.mode.setValue(envelope.enabled.get() ? MODES[envelope.mode.get()] + 1 : 0);
         this.fillIntervals();
-
-        if (envelope.factor.hasTrack())
-        {
-            this.channel.setChannel(envelope.factor.getTrack(), Colors.ACTIVE);
-        }
 
         this.rebuild();
     }
