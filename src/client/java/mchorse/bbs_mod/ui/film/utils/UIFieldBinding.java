@@ -7,6 +7,7 @@ import mchorse.bbs_mod.ui.UIKeys;
 import mchorse.bbs_mod.ui.film.ICursor;
 import mchorse.bbs_mod.ui.film.IUIClipsDelegate;
 import mchorse.bbs_mod.ui.film.UIClipsPanel;
+import mchorse.bbs_mod.ui.film.UIFilmPanel;
 import mchorse.bbs_mod.ui.film.replays.UIReplaysEditor;
 import mchorse.bbs_mod.ui.film.utils.keyframes.UIFilmKeyframes;
 import mchorse.bbs_mod.ui.framework.elements.UIElement;
@@ -24,6 +25,7 @@ import mchorse.bbs_mod.utils.keyframes.KeyframeChannel;
 
 import java.util.List;
 import java.util.function.Consumer;
+import java.util.function.Supplier;
 
 /**
  * Shared binding glue between plain UI fields and animatable properties
@@ -64,6 +66,39 @@ public class UIFieldBinding
             menu.action(Icons.REMOVE, UIKeys.FILM_PROPERTY_TRACK_REMOVE, Colors.NEGATIVE, () ->
             {
                 BaseValue.edit(property, BaseKeyframeFactoryValue::removeTrack);
+            });
+        }
+    }
+
+    /**
+     * Attach the track management context menu to a field bound to a
+     * replay-level property (a replay or form tree leaf): tracks live on the
+     * film's absolute timeline and show up as rows of the replays dope sheet.
+     */
+    public static <E extends UIElement> E replayMenu(E field, UIFilmPanel panel, BaseKeyframeFactoryValue<?> property)
+    {
+        field.context((menu) -> replayActions(menu, panel, property));
+
+        return field;
+    }
+
+    public static void replayActions(ContextMenuManager menu, UIFilmPanel panel, BaseKeyframeFactoryValue<?> property)
+    {
+        if (!property.hasTrack())
+        {
+            menu.action(Icons.CURVES, UIKeys.FILM_PROPERTY_TRACK_ADD, () ->
+            {
+                attachTrack(panel, property);
+                panel.replayEditor.updateChannelsList();
+            });
+        }
+        else
+        {
+            menu.action(Icons.EDIT, UIKeys.FILM_PROPERTY_TRACK_EDIT, () -> panel.replayEditor.focusTrack(property));
+            menu.action(Icons.REMOVE, UIKeys.FILM_PROPERTY_TRACK_REMOVE, Colors.NEGATIVE, () ->
+            {
+                BaseValue.edit(property, BaseKeyframeFactoryValue::removeTrack);
+                panel.replayEditor.updateChannelsList();
             });
         }
     }
@@ -139,22 +174,40 @@ public class UIFieldBinding
         return null;
     }
 
-    private static <T> void addTrack(IUIClipsDelegate editor, BaseKeyframeFactoryValue<T> property)
+    /**
+     * Attach a track to the property, seeded with the static value at the
+     * playhead so attaching doesn't visibly change anything.
+     */
+    public static <T> void attachTrack(ICursor cursor, BaseKeyframeFactoryValue<T> property)
     {
-        float tick = cursorTick(editor, property);
+        attachTrack(cursor, property, null);
+    }
+
+    /**
+     * Attach a track seeded from the given supplier (for properties whose
+     * static value is an empty container, like the IK/physics controls, so the
+     * first keyframe matches what's configured instead of drifting to defaults).
+     */
+    public static <T> void attachTrack(ICursor cursor, BaseKeyframeFactoryValue<T> property, Supplier<Object> seed)
+    {
+        float tick = cursorTick(cursor, property);
 
         BaseValue.edit(property, (p) ->
         {
             KeyframeChannel<T> track = p.createTrack();
 
-            /* Seed the track with the static value at the playhead, so
-             * attaching a track doesn't visibly change anything */
             if (track.isEmpty())
             {
-                track.insert(tick, p.getFactory().copy(p.getOriginalValue()));
+                Object value = seed == null ? null : seed.get();
+
+                track.insert(tick, p.getFactory().copy(value == null ? p.getOriginalValue() : (T) value));
             }
         });
+    }
 
+    private static <T> void addTrack(IUIClipsDelegate editor, BaseKeyframeFactoryValue<T> property)
+    {
+        attachTrack(editor, property);
         openClipTracks(editor, findClip(property), property);
     }
 

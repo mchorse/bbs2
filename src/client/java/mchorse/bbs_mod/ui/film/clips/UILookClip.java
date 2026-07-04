@@ -4,11 +4,11 @@ import mchorse.bbs_mod.camera.Camera;
 import mchorse.bbs_mod.camera.clips.modifiers.LookClip;
 import mchorse.bbs_mod.camera.data.Point;
 import mchorse.bbs_mod.film.Film;
-import mchorse.bbs_mod.settings.values.base.BaseValue;
 import mchorse.bbs_mod.ui.UIKeys;
 import mchorse.bbs_mod.ui.film.IUIClipsDelegate;
 import mchorse.bbs_mod.ui.film.UIFilmPanel;
 import mchorse.bbs_mod.ui.film.clips.modules.UIPointModule;
+import mchorse.bbs_mod.ui.film.utils.UIFieldBinding;
 import mchorse.bbs_mod.ui.framework.elements.UIElement;
 import mchorse.bbs_mod.ui.framework.elements.buttons.UIButton;
 import mchorse.bbs_mod.ui.framework.elements.buttons.UIToggle;
@@ -111,14 +111,15 @@ public class UILookClip extends UIClip<LookClip>
         {
             BlockPos pos = bhr.getBlockPos();
 
-            BaseValue.edit(this.clip.block, (block) -> block.get().set(pos.getX() + 0.5 - relative.x, pos.getY() + 0.5 - relative.y, pos.getZ() + 0.5 - relative.z));
+            /* Route through the auto-key choke point (keyframe at the playhead when the point is animated) */
+            UIFieldBinding.edit(this.editor, this.clip.block, (block) -> block.set(pos.getX() + 0.5 - relative.x, pos.getY() + 0.5 - relative.y, pos.getZ() + 0.5 - relative.z));
             this.fillData();
         }
         else if (!center && result instanceof EntityHitResult ehr && ehr.getType() != HitResult.Type.MISS)
         {
             Vec3d vec = ehr.getPos();
 
-            BaseValue.edit(this.clip.block, (block) -> block.get().set(vec.x - relative.x, vec.y - relative.y, vec.z - relative.z));
+            UIFieldBinding.edit(this.editor, this.clip.block, (block) -> block.set(vec.x - relative.x, vec.y - relative.y, vec.z - relative.z));
             this.fillData();
         }
     }

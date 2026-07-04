@@ -138,9 +138,28 @@ public class UISection extends UIElement
 
     public void resizeParent()
     {
-        if (this.getParent() != null)
+        /* Toggling changes this section's height, which changes the height of any
+         * auto-sized ancestor too — so the re-layout must start from the scroll
+         * view the sections stack in (however deeply this one is nested), not from
+         * the direct parent, or everything below keeps its stale position. */
+        UIElement target = this.getParent();
+        UIElement current = target;
+
+        while (current != null)
         {
-            this.getParent().resize();
+            if (current instanceof UIScrollView)
+            {
+                target = current;
+
+                break;
+            }
+
+            current = current.getParent();
+        }
+
+        if (target != null)
+        {
+            target.resize();
         }
     }
 

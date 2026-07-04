@@ -1273,6 +1273,9 @@ public class UIFilmPanel extends UIDataDashboardPanel<Film> implements IFlightSu
         }
 
         this.applyRecordedMobs(recorder, film);
+
+        /* Recording creates tracks, so their rows must (re)appear */
+        this.replayEditor.updateChannelsList();
     }
 
     /**

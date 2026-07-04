@@ -113,6 +113,15 @@ public class UIKeys
     public static final IKey FILM_PROPERTY_TRACK_ADD = L10n.lang("bbs.ui.film.property_track.add");
     public static final IKey FILM_PROPERTY_TRACK_EDIT = L10n.lang("bbs.ui.film.property_track.edit");
     public static final IKey FILM_PROPERTY_TRACK_REMOVE = L10n.lang("bbs.ui.film.property_track.remove");
+    public static final IKey FILM_REPLAY_PROPS_POSITION = L10n.lang("bbs.ui.film.replay.props.position");
+    public static final IKey FILM_REPLAY_PROPS_VELOCITY = L10n.lang("bbs.ui.film.replay.props.velocity");
+    public static final IKey FILM_REPLAY_PROPS_ROTATION = L10n.lang("bbs.ui.film.replay.props.rotation");
+    public static final IKey FILM_REPLAY_PROPS_STATE = L10n.lang("bbs.ui.film.replay.props.state");
+    public static final IKey FILM_REPLAY_PROPS_INPUT = L10n.lang("bbs.ui.film.replay.props.input");
+    public static final IKey FILM_REPLAY_PROPS_EQUIPMENT = L10n.lang("bbs.ui.film.replay.props.equipment");
+    public static final IKey FILM_REPLAY_PROPS_SNEAKING = L10n.lang("bbs.ui.film.replay.props.sneaking");
+    public static final IKey FILM_REPLAY_PROPS_SPRINTING = L10n.lang("bbs.ui.film.replay.props.sprinting");
+    public static final IKey FILM_REPLAY_PROPS_GROUNDED = L10n.lang("bbs.ui.film.replay.props.grounded");
     public static final IKey CAMERA_PANELS_ENABLED = L10n.lang("bbs.ui.camera.panels.enabled");
     public static final IKey CAMERA_PANELS_ENVELOPES_DISABLED = L10n.lang("bbs.ui.camera.panels.envelopes.disabled");
     public static final IKey CAMERA_PANELS_ENVELOPES_END_D = L10n.lang("bbs.ui.camera.panels.envelopes.end_d");

@@ -712,6 +712,9 @@ public class UIFilmController extends UIElement implements GizmoViewport
                 replay.props.preNotify();
                 replay.props.fromData(newData);
                 replay.props.postNotify();
+
+                /* Recording creates tracks, so their rows must (re)appear */
+                this.panel.replayEditor.updateChannelsList();
             }
 
             this.recordingOld = null;

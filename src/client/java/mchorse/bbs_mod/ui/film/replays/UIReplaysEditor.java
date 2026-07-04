@@ -32,6 +32,7 @@ import mchorse.bbs_mod.resources.Link;
 import mchorse.bbs_mod.settings.values.base.BaseKeyframeFactoryValue;
 import mchorse.bbs_mod.settings.values.base.BaseValue;
 import mchorse.bbs_mod.settings.values.base.BaseValueBasic;
+import mchorse.bbs_mod.settings.values.core.ValuePoseTransform;
 import mchorse.bbs_mod.settings.values.core.ValuePoseTree;
 import mchorse.bbs_mod.ui.Keys;
 import mchorse.bbs_mod.ui.UIKeys;
@@ -49,6 +50,7 @@ import mchorse.bbs_mod.ui.framework.elements.input.keyframes.UIKeyframeEditor;
 import mchorse.bbs_mod.ui.framework.elements.input.keyframes.UIKeyframeSheet;
 import mchorse.bbs_mod.ui.framework.elements.input.keyframes.UIKeyframes;
 import mchorse.bbs_mod.ui.framework.elements.input.keyframes.graphs.UIKeyframeDopeSheet;
+import mchorse.bbs_mod.ui.framework.elements.overlay.UIListOverlayPanel;
 import mchorse.bbs_mod.ui.framework.elements.overlay.UIOverlay;
 import mchorse.bbs_mod.ui.framework.elements.utils.UIRenderable;
 import mchorse.bbs_mod.ui.utils.Area;
@@ -581,6 +583,32 @@ public class UIReplaysEditor extends UIElement
         }
     }
 
+    /**
+     * Bring the timeline to a property's keyframe track (used by the property
+     * panels' "edit track keyframes" action): shows this panel with every
+     * category's tracks and opens the track's curve view.
+     */
+    public void focusTrack(BaseKeyframeFactoryValue<?> property)
+    {
+        this.filmPanel.showPanel(this);
+        this.setAllTracks();
+
+        if (this.keyframeEditor == null || !property.hasTrack())
+        {
+            return;
+        }
+
+        for (UIKeyframeSheet sheet : this.keyframeEditor.view.getGraph().getSheets())
+        {
+            if (sheet.channel == property.getTrack())
+            {
+                this.keyframeEditor.view.editSheet(sheet);
+
+                break;
+            }
+        }
+    }
+
     public void updateChannelsList()
     {
         UIKeyframes lastEditor = this.keyframeEditor != null ? this.keyframeEditor.view : null;
@@ -665,7 +693,8 @@ public class UIReplaysEditor extends UIElement
             lastForm = form;
         }
 
-        if (!sheets.isEmpty())
+        /* The editor exists even with no tracks: the timeline's context menu is
+         * where the first keyframe track gets added */
         {
             this.keyframeEditor = new UIKeyframeEditor((consumer) -> new UIFilmKeyframes(this.filmPanel.cameraEditor, consumer).absolute())
                 .target(this.filmPanel.editArea)
@@ -687,6 +716,8 @@ public class UIReplaysEditor extends UIElement
             this.keyframeEditor.view.duration(() -> this.film.camera.calculateDuration());
             this.keyframeEditor.view.context(menu ->
             {
+                menu.action(Icons.ADD, UIKeys.FILM_PROPERTY_TRACK_ADD, this::openAddTrackOverlay);
+
                 if (this.replay.form.get() instanceof ModelForm modelForm)
                 {
                     int mouseY = this.getContext().mouseY;
@@ -783,57 +814,102 @@ public class UIReplaysEditor extends UIElement
         }
     }
 
+    /**
+     * Offer every property the replay could animate but doesn't yet; picking
+     * one attaches a keyframe track (seeded at the playhead so nothing visibly
+     * changes) and its row appears on the timeline.
+     */
+    private void openAddTrackOverlay()
+    {
+        if (this.replay == null)
+        {
+            return;
+        }
+
+        List<UIReplaysEditorUtils.TrackCandidate> candidates = UIReplaysEditorUtils.collectReplayTrackCandidates(this.replay);
+
+        candidates.removeIf(UIReplaysEditorUtils.TrackCandidate::hasTrack);
+
+        if (candidates.isEmpty())
+        {
+            return;
+        }
+
+        Map<String, UIReplaysEditorUtils.TrackCandidate> byId = new HashMap<>();
+
+        for (UIReplaysEditorUtils.TrackCandidate candidate : candidates)
+        {
+            byId.put(candidate.id, candidate);
+        }
+
+        UIListOverlayPanel overlay = new UIListOverlayPanel(UIKeys.FILM_PROPERTY_TRACK_ADD, (id) ->
+        {
+            UIReplaysEditorUtils.TrackCandidate candidate = byId.get(id);
+
+            if (candidate != null)
+            {
+                UIFieldBinding.attachTrack(this.filmPanel, candidate.resolve.get(), candidate.seed);
+                this.updateChannelsList();
+            }
+        });
+
+        overlay.addValues(byId.keySet());
+        overlay.list.list.sort();
+
+        UIOverlay.addOverlay(this.getContext(), overlay);
+    }
+
     private void collectCuratedSheets(List<UIKeyframeSheet> sheets)
     {
         for (String key : ReplayProperties.CURATED_PROPERTIES)
         {
             BaseValue value = this.replay.props.get(key);
 
-            if (value instanceof BaseKeyframeFactoryValue<?> property)
+            if (value instanceof BaseKeyframeFactoryValue<?> property && property.hasTrack())
             {
-                /* Interim until the property cluster editor lands: curated
-                 * properties always get a track so the timeline stays fully
-                 * editable the way the fixed channels used to be */
-                sheets.add(new UIKeyframeSheet(key, IKey.constant(key), getColor(key), false, property.createTrack(), property).icon(ICONS.get(key)));
+                sheets.add(new UIKeyframeSheet(key, IKey.constant(key), getColor(key), false, property.getTrack(), property).icon(ICONS.get(key)));
             }
         }
     }
 
     private void collectFormPropertySheets(List<UIKeyframeSheet> sheets, Map<UIKeyframeSheet, List<UIKeyframeSheet>> poseTabs, Map<UIKeyframeSheet, Integer> poseTabDepths)
     {
-        Form lastForm = null;
-        List<UIKeyframeSheet> formSheets = new ArrayList<>();
+        this.collectFormSheets(sheets, this.replay.form.get(), poseTabs, poseTabDepths);
+    }
 
-        for (String key : FormUtils.collectPropertyPaths(this.replay.form.get()))
+    /** Collect a form's animated property sheets (leaves with tracks), then its model sub-tracks, then recurse into body parts. */
+    private void collectFormSheets(List<UIKeyframeSheet> sheets, Form form, Map<UIKeyframeSheet, List<UIKeyframeSheet>> poseTabs, Map<UIKeyframeSheet, Integer> poseTabDepths)
+    {
+        if (form == null)
         {
-            BaseValueBasic formProperty = FormUtils.getProperty(this.replay.form.get(), key);
+            return;
+        }
 
-            if (formProperty instanceof BaseKeyframeFactoryValue<?> property)
+        List<UIKeyframeSheet> formSheets = new ArrayList<>();
+        boolean nested = form.getParentForm() != null;
+
+        for (BaseValue value : form.getAll())
+        {
+            /* There is no need to animate body part anchor properties */
+            if (!value.isVisible() || (nested && value.getId().equals("anchor")))
             {
-                Form form = FormUtils.getForm(formProperty);
+                continue;
+            }
 
-                if (form != lastForm)
-                {
-                    if (lastForm != null)
-                    {
-                        this.flushForm(sheets, formSheets, lastForm, poseTabs, poseTabDepths);
-                    }
-
-                    lastForm = form;
-                }
-
-                /* Interim until the property cluster editor lands: form
-                 * properties always get a track so the timeline stays fully
-                 * editable the way the lazily created channels used to be */
-                UIKeyframeSheet sheet = new UIKeyframeSheet(key, IKey.constant(form == null ? key : form.getTrackName(key)), getColor(key), false, property.createTrack(), property);
+            if (value instanceof BaseKeyframeFactoryValue<?> property && property.hasTrack())
+            {
+                String key = FormUtils.getPropertyPath(property);
+                UIKeyframeSheet sheet = new UIKeyframeSheet(key, IKey.constant(form.getTrackName(key)), getColor(key), false, property.getTrack(), property);
 
                 formSheets.add(sheet.icon(getIcon(key)));
             }
         }
 
-        if (lastForm != null)
+        this.flushForm(sheets, formSheets, form, poseTabs, poseTabDepths);
+
+        for (BodyPart part : form.parts.getAllTyped())
         {
-            this.flushForm(sheets, formSheets, lastForm, poseTabs, poseTabDepths);
+            this.collectFormSheets(sheets, part.getForm(), poseTabs, poseTabDepths);
         }
     }
 
@@ -1179,7 +1255,7 @@ public class UIReplaysEditor extends UIElement
      */
     private void pickFormBone(Form form, String bone, boolean insert)
     {
-        if (form instanceof ModelForm && bone != null && !bone.isEmpty())
+        if (form instanceof ModelForm modelForm && bone != null && !bone.isEmpty())
         {
             if (this.allMode)
             {
@@ -1188,6 +1264,19 @@ public class UIReplaysEditor extends UIElement
             else if (this.category != ReplayCategory.POSE || this.actionsMode)
             {
                 this.setCategory(ReplayCategory.POSE);
+            }
+
+            /* Tracks are opt-in: a middle-click on a bone without one attaches
+             * it (seeded at the playhead), making the bone's row appear */
+            if (insert && modelForm.boneTracks.get())
+            {
+                ValuePoseTransform property = modelForm.pose.getBone(bone);
+
+                if (property == null || !property.hasTrack())
+                {
+                    UIFieldBinding.attachTrack(this.filmPanel, modelForm.pose.getOrCreateBone(bone));
+                    this.updateChannelsList();
+                }
             }
         }
 

@@ -25,7 +25,9 @@ import mchorse.bbs_mod.cubic.physics.PhysicsControl;
 import mchorse.bbs_mod.cubic.physics.PhysicsControls;
 import mchorse.bbs_mod.cubic.physics.WindControl;
 import mchorse.bbs_mod.film.replays.Replay;
+import mchorse.bbs_mod.film.replays.ReplayProperties;
 import mchorse.bbs_mod.forms.FormUtils;
+import mchorse.bbs_mod.forms.forms.BodyPart;
 import mchorse.bbs_mod.forms.states.StateProperties;
 import mchorse.bbs_mod.forms.values.ValueAnchor;
 import mchorse.bbs_mod.forms.entities.IEntity;
@@ -58,6 +60,7 @@ import mchorse.bbs_mod.utils.keyframes.AnimationEvaluator;
 import mchorse.bbs_mod.utils.keyframes.Keyframe;
 import mchorse.bbs_mod.utils.keyframes.KeyframeChannel;
 import mchorse.bbs_mod.utils.keyframes.KeyframeSegment;
+import mchorse.bbs_mod.utils.keyframes.factories.IKeyframeFactory;
 import mchorse.bbs_mod.utils.keyframes.factories.KeyframeFactories;
 import mchorse.bbs_mod.settings.values.base.BaseKeyframeFactoryValue;
 import mchorse.bbs_mod.settings.values.base.BaseValue;
@@ -249,17 +252,25 @@ public class UIReplaysEditorUtils
                 continue;
             }
 
+            /* Colors follow the full hierarchy so a bone keeps its hue no
+             * matter which subset of bones happens to be animated */
             String parent = iModel.getParentGroupKey(bone);
             int color = parentToColor.computeIfAbsent(parent, (p) ->
                 Colors.HSVtoRGB((hueIndex[0]++ % BONE_TRACK_HUE_COUNT) / (float) BONE_TRACK_HUE_COUNT, 0.7F, 0.7F).getRGBColor()
             );
 
+            ValuePoseTransform property = modelForm.pose.getBone(bone);
+
+            if (property == null || !property.hasTrack())
+            {
+                continue;
+            }
+
             String path = FormUtils.getPath(modelForm);
             String boneKey = boneSheetId(path, bone);
             String title = path.isEmpty() ? bone : path + "/" + bone;
-            ValuePoseTransform property = modelForm.pose.getOrCreateBone(bone);
 
-            out.add(new UIKeyframeSheet(boneKey, IKey.constant(title), color, false, property.createTrack(), property, true).form(modelForm));
+            out.add(new UIKeyframeSheet(boneKey, IKey.constant(title), color, false, property.getTrack(), property, true).form(modelForm));
 
             if (depthBySheetId != null)
             {
@@ -336,7 +347,7 @@ public class UIReplaysEditorUtils
 
             String title = path.isEmpty() ? "ik/" + controller : path + "/ik/" + controller;
 
-            addTargetSheet(out, modelForm, modelForm.ikTargets.getOrCreate(controller), title, Colors.CYAN, null);
+            addTargetSheet(out, modelForm, modelForm.ikTargets.getAnchor(controller), title, Colors.CYAN, null);
         }
     }
 
@@ -363,11 +374,16 @@ public class UIReplaysEditorUtils
             return;
         }
 
+        if (!modelForm.ikControls.hasTrack())
+        {
+            return;
+        }
+
         String path = FormUtils.getPath(modelForm);
         String id = FormUtils.getPropertyPath(modelForm.ikControls);
         String title = path.isEmpty() ? "ik" : path + "/ik";
 
-        out.add(new UIKeyframeSheet(id, IKey.constant(title), Colors.YELLOW, false, modelForm.ikControls.createTrack(), null)
+        out.add(new UIKeyframeSheet(id, IKey.constant(title), Colors.YELLOW, false, modelForm.ikControls.getTrack(), null)
             .icon(Icons.LIMB).form(modelForm).seed(() -> buildIKControls(modelForm)));
     }
 
@@ -425,7 +441,7 @@ public class UIReplaysEditorUtils
 
             String title = path.isEmpty() ? "pole/" + controller : path + "/pole/" + controller;
 
-            addTargetSheet(out, modelForm, modelForm.poleTargets.getOrCreate(controller), title, Colors.ORANGE, null);
+            addTargetSheet(out, modelForm, modelForm.poleTargets.getAnchor(controller), title, Colors.ORANGE, null);
         }
     }
 
@@ -450,11 +466,16 @@ public class UIReplaysEditorUtils
             return;
         }
 
+        if (!modelForm.physicsControls.hasTrack())
+        {
+            return;
+        }
+
         String path = FormUtils.getPath(modelForm);
         String id = FormUtils.getPropertyPath(modelForm.physicsControls);
         String title = path.isEmpty() ? "physics" : path + "/physics";
 
-        out.add(new UIKeyframeSheet(id, IKey.constant(title), Colors.GREEN, false, modelForm.physicsControls.createTrack(), null)
+        out.add(new UIKeyframeSheet(id, IKey.constant(title), Colors.GREEN, false, modelForm.physicsControls.getTrack(), null)
             .icon(Icons.DROP).form(modelForm).seed(() -> buildPhysicsControls(modelForm)));
     }
 
@@ -510,11 +531,16 @@ public class UIReplaysEditorUtils
             return;
         }
 
+        if (!modelForm.windControl.hasTrack())
+        {
+            return;
+        }
+
         String path = FormUtils.getPath(modelForm);
         String id = FormUtils.getPropertyPath(modelForm.windControl);
         String title = path.isEmpty() ? "wind" : path + "/wind";
 
-        out.add(new UIKeyframeSheet(id, IKey.constant(title), Colors.CYAN, false, modelForm.windControl.createTrack(), null)
+        out.add(new UIKeyframeSheet(id, IKey.constant(title), Colors.CYAN, false, modelForm.windControl.getTrack(), null)
             .icon(Icons.ARROW_RIGHT).form(modelForm).seed(() -> buildWindControl(modelForm)));
     }
 
@@ -572,7 +598,7 @@ public class UIReplaysEditorUtils
             String rootBone = entry.getKey();
             String title = path.isEmpty() ? "physics/" + rootBone : path + "/physics/" + rootBone;
 
-            addTargetSheet(out, modelForm, modelForm.physicsTargets.getOrCreate(rootBone), title, Colors.MAGENTA, Icons.TIME);
+            addTargetSheet(out, modelForm, modelForm.physicsTargets.getAnchor(rootBone), title, Colors.MAGENTA, Icons.TIME);
         }
     }
 
@@ -606,14 +632,20 @@ public class UIReplaysEditorUtils
                 continue;
             }
 
-            ValueLink property = modelForm.materialTextures.getOrCreate(material);
+            ValueLink property = modelForm.materialTextures.getTexture(material);
+
+            if (property == null || !property.hasTrack())
+            {
+                continue;
+            }
+
             String id = FormUtils.getPropertyPath(property);
             String title = path.isEmpty() ? "texture/" + material : path + "/texture/" + material;
 
             /* Seed a new keyframe with the material's current default texture (editor pick, else
              * folder/Kd, else the form/model default) so it starts there instead of null -
              * the texture picker then opens at that texture rather than the root. */
-            out.add(new UIKeyframeSheet(id, IKey.constant(title), Colors.BLUE, false, property.createTrack(), null)
+            out.add(new UIKeyframeSheet(id, IKey.constant(title), Colors.BLUE, false, property.getTrack(), null)
                 .icon(Icons.MATERIAL)
                 .form(modelForm)
                 .seed(() ->
@@ -625,41 +657,227 @@ public class UIReplaysEditorUtils
         }
     }
 
-    /** Collect every track a single form contributes to the timeline (its own properties plus model sub-tracks), used to populate the per-form track filter. */
-    public static List<UIKeyframeSheet> collectFormTrackSheets(Form form)
+    /**
+     * A property a form/replay could animate. Nothing is created by
+     * enumerating: {@link #peek} returns the existing leaf (or null),
+     * {@link #resolve} creates it on demand when a track actually gets added.
+     */
+    public static class TrackCandidate
     {
-        List<UIKeyframeSheet> sheets = new ArrayList<>();
+        public final String id;
+        public final String label;
+        public final int color;
+        public final boolean isBoneTrack;
+        public final IKeyframeFactory factory;
+        public final Supplier<BaseKeyframeFactoryValue<?>> peek;
+        public final Supplier<BaseKeyframeFactoryValue<?>> resolve;
+        public final Supplier<Object> seed;
 
+        public TrackCandidate(String id, String label, int color, boolean isBoneTrack, IKeyframeFactory factory, Supplier<BaseKeyframeFactoryValue<?>> peek, Supplier<BaseKeyframeFactoryValue<?>> resolve, Supplier<Object> seed)
+        {
+            this.id = id;
+            this.label = label;
+            this.color = color;
+            this.isBoneTrack = isBoneTrack;
+            this.factory = factory;
+            this.peek = peek;
+            this.resolve = resolve;
+            this.seed = seed;
+        }
+
+        public boolean hasTrack()
+        {
+            BaseKeyframeFactoryValue<?> leaf = this.peek.get();
+
+            return leaf != null && leaf.hasTrack();
+        }
+    }
+
+    /** Every property the replay could animate: its entity properties plus every form's candidates across the whole form tree. */
+    public static List<TrackCandidate> collectReplayTrackCandidates(Replay replay)
+    {
+        List<TrackCandidate> candidates = new ArrayList<>();
+
+        for (String key : ReplayProperties.CURATED_PROPERTIES)
+        {
+            if (replay.props.get(key) instanceof BaseKeyframeFactoryValue<?> property)
+            {
+                candidates.add(new TrackCandidate(key, key, UIReplaysEditor.getColor(key), false, property.getFactory(), () -> property, () -> property, null));
+            }
+        }
+
+        collectFormTrackCandidates(replay.form.get(), candidates, true);
+
+        return candidates;
+    }
+
+    /** The animatable properties a single form contributes (its own leaves plus model sub-tracks). */
+    public static void collectFormTrackCandidates(Form form, List<TrackCandidate> candidates, boolean recurse)
+    {
         if (form == null)
         {
-            return sheets;
+            return;
         }
+
+        boolean nested = form.getParentForm() != null;
 
         for (BaseValue property : form.getAll())
         {
-            if (!property.isVisible() || property.getId().equals("anchor"))
+            if (!property.isVisible() || (nested && property.getId().equals("anchor")))
             {
                 continue;
             }
 
-            if (property instanceof BaseKeyframeFactoryValue<?> keyframeFactoryValue)
+            if (property instanceof BaseKeyframeFactoryValue<?> leaf)
             {
-                String key = property.getId();
+                String key = FormUtils.getPropertyPath(leaf);
 
-                sheets.add(new UIKeyframeSheet(key, IKey.constant(form.getTrackName(key)), UIReplaysEditor.getColor(key), false, keyframeFactoryValue.createTrack(), keyframeFactoryValue).icon(UIReplaysEditor.getIcon(key)));
+                candidates.add(new TrackCandidate(key, form.getTrackName(key), UIReplaysEditor.getColor(key), false, leaf.getFactory(), () -> leaf, () -> leaf, null));
             }
         }
 
         if (form instanceof ModelForm modelForm)
         {
-            addMaterialTextureSheets(modelForm, sheets);
-            addPhysicsControlSheet(modelForm, sheets);
-            addWindControlSheet(modelForm, sheets);
-            addPhysicsTargetSheets(modelForm, sheets);
-            addBoneTrackSheets(modelForm, sheets);
-            addIKControlSheet(modelForm, sheets);
-            addIKTargetSheets(modelForm, sheets);
-            addPoleTargetSheets(modelForm, sheets);
+            collectModelTrackCandidates(modelForm, candidates);
+        }
+
+        if (recurse)
+        {
+            for (BodyPart part : form.parts.getAllTyped())
+            {
+                collectFormTrackCandidates(part.getForm(), candidates, true);
+            }
+        }
+    }
+
+    private static void collectModelTrackCandidates(ModelForm modelForm, List<TrackCandidate> candidates)
+    {
+        ModelInstance model = ModelFormRenderer.getModel(modelForm);
+        String path = FormUtils.getPath(modelForm);
+
+        if (model != null && modelForm.boneTracks.get())
+        {
+            IModel iModel = model.model;
+            Map<String, Integer> parentToColor = new HashMap<>();
+            int[] hueIndex = {0};
+
+            for (String bone : iModel.getGroupKeysInHierarchyOrder())
+            {
+                if (PoseBones.isHidden(model.disabledBones, bone))
+                {
+                    continue;
+                }
+
+                String parent = iModel.getParentGroupKey(bone);
+                int color = parentToColor.computeIfAbsent(parent, (p) ->
+                    Colors.HSVtoRGB((hueIndex[0]++ % BONE_TRACK_HUE_COUNT) / (float) BONE_TRACK_HUE_COUNT, 0.7F, 0.7F).getRGBColor()
+                );
+                String title = path.isEmpty() ? bone : path + "/" + bone;
+
+                candidates.add(new TrackCandidate(boneSheetId(path, bone), title, color, true, KeyframeFactories.POSE_TRANSFORM, () -> modelForm.pose.getBone(bone), () -> modelForm.pose.getOrCreateBone(bone), null));
+            }
+        }
+
+        if (model != null && model.materials.size() > 1)
+        {
+            for (String material : model.materials)
+            {
+                if (material == null || material.isEmpty())
+                {
+                    continue;
+                }
+
+                String id = (path.isEmpty() ? "" : path + FormUtils.PATH_SEPARATOR) + "material_textures" + FormUtils.PATH_SEPARATOR + material;
+                String title = path.isEmpty() ? "texture/" + material : path + "/texture/" + material;
+
+                candidates.add(new TrackCandidate(id, title, Colors.BLUE, false, KeyframeFactories.LINK, () -> modelForm.materialTextures.getTexture(material), () -> modelForm.materialTextures.getOrCreate(material), () ->
+                {
+                    Link materialDefault = modelForm.materialTextures.getLink(material);
+
+                    return materialDefault == null ? model.getMaterialTexture(material, model.texture) : materialDefault;
+                }));
+            }
+        }
+
+        if (model != null)
+        {
+            model.form = modelForm;
+
+            List<String> controllers = ModelIKRuntime.getControllers(model);
+
+            if (!controllers.isEmpty())
+            {
+                String id = (path.isEmpty() ? "" : path + FormUtils.PATH_SEPARATOR) + "ik_controls";
+
+                candidates.add(new TrackCandidate(id, path.isEmpty() ? "ik" : path + "/ik", Colors.YELLOW, false, KeyframeFactories.IK, () -> modelForm.ikControls, () -> modelForm.ikControls, () -> buildIKControls(modelForm)));
+            }
+
+            for (String controller : controllers)
+            {
+                if (controller == null || controller.isEmpty())
+                {
+                    continue;
+                }
+
+                String id = (path.isEmpty() ? "" : path + FormUtils.PATH_SEPARATOR) + "ik_targets" + FormUtils.PATH_SEPARATOR + controller;
+                String title = path.isEmpty() ? "ik/" + controller : path + "/ik/" + controller;
+
+                candidates.add(new TrackCandidate(id, title, Colors.CYAN, false, KeyframeFactories.ANCHOR, () -> modelForm.ikTargets.getAnchor(controller), () -> modelForm.ikTargets.getOrCreate(controller), null));
+            }
+
+            for (String controller : ModelIKRuntime.getPoleControllers(model))
+            {
+                if (controller == null || controller.isEmpty())
+                {
+                    continue;
+                }
+
+                String id = (path.isEmpty() ? "" : path + FormUtils.PATH_SEPARATOR) + "pole_targets" + FormUtils.PATH_SEPARATOR + controller;
+                String title = path.isEmpty() ? "pole/" + controller : path + "/pole/" + controller;
+
+                candidates.add(new TrackCandidate(id, title, Colors.ORANGE, false, KeyframeFactories.ANCHOR, () -> modelForm.poleTargets.getAnchor(controller), () -> modelForm.poleTargets.getOrCreate(controller), null));
+            }
+        }
+
+        ModelPhysicsConfig physics = null;
+
+        if (modelForm.physics.get() instanceof MapType map)
+        {
+            physics = ModelPhysicsIO.fromData(map);
+        }
+
+        if (physics != null && physics.bones() != null && !physics.bones().isEmpty())
+        {
+            String controlsId = (path.isEmpty() ? "" : path + FormUtils.PATH_SEPARATOR) + "physics_controls";
+            String windId = (path.isEmpty() ? "" : path + FormUtils.PATH_SEPARATOR) + "wind_control";
+
+            candidates.add(new TrackCandidate(controlsId, path.isEmpty() ? "physics" : path + "/physics", Colors.GREEN, false, KeyframeFactories.PHYSICS, () -> modelForm.physicsControls, () -> modelForm.physicsControls, () -> buildPhysicsControls(modelForm)));
+            candidates.add(new TrackCandidate(windId, path.isEmpty() ? "wind" : path + "/wind", Colors.CYAN, false, KeyframeFactories.WIND, () -> modelForm.windControl, () -> modelForm.windControl, () -> buildWindControl(modelForm)));
+
+            if (model != null)
+            {
+                for (String rootBone : physics.bones().keySet())
+                {
+                    String id = (path.isEmpty() ? "" : path + FormUtils.PATH_SEPARATOR) + "physics_targets" + FormUtils.PATH_SEPARATOR + rootBone;
+                    String title = path.isEmpty() ? "physics/" + rootBone : path + "/physics/" + rootBone;
+
+                    candidates.add(new TrackCandidate(id, title, Colors.MAGENTA, false, KeyframeFactories.ANCHOR, () -> modelForm.physicsTargets.getAnchor(rootBone), () -> modelForm.physicsTargets.getOrCreate(rootBone), null));
+                }
+            }
+        }
+    }
+
+    /** Collect every track a single form could contribute to the timeline, used to populate the per-form track filter (nothing is created — the sheets carry throwaway channels). */
+    public static List<UIKeyframeSheet> collectFormTrackSheets(Form form)
+    {
+        List<UIKeyframeSheet> sheets = new ArrayList<>();
+        List<TrackCandidate> candidates = new ArrayList<>();
+
+        collectFormTrackCandidates(form, candidates, false);
+
+        for (TrackCandidate candidate : candidates)
+        {
+            sheets.add(new UIKeyframeSheet(candidate.id, IKey.constant(candidate.label), candidate.color, false, new KeyframeChannel(candidate.id, candidate.factory), null, candidate.isBoneTrack));
         }
 
         return sheets;
@@ -667,9 +885,14 @@ public class UIReplaysEditorUtils
 
     private static void addTargetSheet(List<UIKeyframeSheet> out, ModelForm modelForm, ValueAnchor target, String title, int color, Icon icon)
     {
+        if (target == null || !target.hasTrack())
+        {
+            return;
+        }
+
         String id = FormUtils.getPropertyPath(target);
 
-        out.add(new UIKeyframeSheet(id, IKey.constant(title), color, false, target.createTrack(), null).icon(icon).form(modelForm));
+        out.add(new UIKeyframeSheet(id, IKey.constant(title), color, false, target.getTrack(), null).icon(icon).form(modelForm));
     }
 
     private static int getBoneDepth(IModel model, String bone)
