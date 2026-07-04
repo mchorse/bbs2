@@ -4,15 +4,18 @@ import mchorse.bbs_mod.film.BaseFilmController;
 import mchorse.bbs_mod.film.Film;
 import mchorse.bbs_mod.film.FilmControllerContext;
 import mchorse.bbs_mod.film.replays.Replay;
+import mchorse.bbs_mod.forms.FormUtils;
 import mchorse.bbs_mod.forms.entities.IEntity;
 import mchorse.bbs_mod.forms.entities.StubEntity;
 import mchorse.bbs_mod.forms.forms.Form;
-import mchorse.bbs_mod.settings.values.base.BaseValue;
+import mchorse.bbs_mod.settings.values.base.BaseKeyframeFactoryValue;
+import mchorse.bbs_mod.settings.values.core.ValuePoseTree;
 import mchorse.bbs_mod.settings.values.ui.ValueOnionSkin;
 import mchorse.bbs_mod.utils.CollectionUtils;
 import mchorse.bbs_mod.ui.utils.TransformSpace;
 import mchorse.bbs_mod.utils.Pair;
 import mchorse.bbs_mod.utils.colors.Colors;
+import mchorse.bbs_mod.utils.keyframes.AnimationEvaluator;
 import mchorse.bbs_mod.utils.keyframes.Keyframe;
 import mchorse.bbs_mod.utils.keyframes.KeyframeChannel;
 import mchorse.bbs_mod.utils.keyframes.KeyframeSegment;
@@ -38,6 +41,17 @@ public class FilmEditorController extends BaseFilmController
     public Map<String, Integer> getActors()
     {
         return this.controller.getActors();
+    }
+
+    /**
+     * The editor's entities share the replay's live form instance (instead of a
+     * copy) so edits to the form and its embedded animation tracks are
+     * immediately visible in the viewport.
+     */
+    @Override
+    protected Form getEntityForm(Replay replay)
+    {
+        return replay.form.get();
     }
 
     @Override
@@ -146,14 +160,9 @@ public class FilmEditorController extends BaseFilmController
         boolean isPlaying = this.controller.isPlaying();
         int ticks = replay.getTick(this.getTick());
         ValueOnionSkin onionSkin = this.controller.getOnionSkin();
-        BaseValue value = replay.properties.get(onionSkin.group.get());
+        KeyframeChannel<?> pose = this.findOnionTrack(replay, onionSkin.group.get());
 
-        if (value == null)
-        {
-            value = replay.properties.get("pose");
-        }
-
-        if (value instanceof KeyframeChannel<?> pose && entity instanceof StubEntity)
+        if (pose != null && entity instanceof StubEntity)
         {
             boolean canRender = onionSkin.enabled.get();
 
@@ -173,8 +182,7 @@ public class FilmEditorController extends BaseFilmController
 
                     replay.props.apply(ticks, entity);
                     float tick = ticks + this.getTransition(entity, context.tickDelta());
-                    Form form = entity.getForm();
-                    replay.properties.applyProperties(form, tick);
+                    AnimationEvaluator.evaluate(entity.getForm(), tick);
 
                     if (!isPlaying)
                     {
@@ -189,6 +197,36 @@ public class FilmEditorController extends BaseFilmController
                 }
             }
         }
+    }
+
+    /**
+     * The track the onion skin anchors its ghost frames to: the configured
+     * group is a property path within the replay's form; when it doesn't
+     * resolve to an animated property, the first animated pose bone is used.
+     */
+    private KeyframeChannel<?> findOnionTrack(Replay replay, String group)
+    {
+        Form form = replay.form.get();
+
+        if (form == null)
+        {
+            return null;
+        }
+
+        if (FormUtils.getValue(form, group) instanceof BaseKeyframeFactoryValue<?> leaf && leaf.isAnimated())
+        {
+            return leaf.getTrack();
+        }
+
+        for (BaseKeyframeFactoryValue<?> leaf : AnimationEvaluator.collectTracked(form))
+        {
+            if (leaf.isAnimated() && leaf.getParent() instanceof ValuePoseTree)
+            {
+                return leaf.getTrack();
+            }
+        }
+
+        return null;
     }
 
     private void renderOnion(Replay replay, int index, int direction, KeyframeChannel<?> pose, int color, int frames, WorldRenderContext context, boolean isPlaying, IEntity entity)
@@ -207,9 +245,7 @@ public class FilmEditorController extends BaseFilmController
 
             int tick1 = (int) keyframe.getTick();
             replay.props.apply(tick1, entity);
-            float tick = (int) keyframe.getTick();
-            Form form = entity.getForm();
-            replay.properties.applyProperties(form, tick);
+            AnimationEvaluator.evaluate(entity.getForm(), (int) keyframe.getTick());
 
             BaseFilmController.renderEntity(FilmControllerContext.instance
                 .setup(this.getEntities(), entity, replay, context)

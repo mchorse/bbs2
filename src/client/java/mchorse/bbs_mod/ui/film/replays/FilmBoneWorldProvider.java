@@ -9,6 +9,7 @@ import mchorse.bbs_mod.ui.framework.elements.input.keyframes.UIKeyframeEditor;
 import mchorse.bbs_mod.ui.utils.IWorldTransformProvider;
 import mchorse.bbs_mod.ui.utils.TransformSpace;
 import mchorse.bbs_mod.utils.Pair;
+import mchorse.bbs_mod.utils.keyframes.AnimationEvaluator;
 import org.joml.Matrix4f;
 
 /**
@@ -62,7 +63,7 @@ public class FilmBoneWorldProvider implements IWorldTransformProvider
         /* Push the (possibly perturbed) pose into the model so the matrix cache reflects it. */
         if (form != null)
         {
-            replay.properties.applyProperties(form, tick);
+            AnimationEvaluator.evaluate(form, tick);
         }
 
         Matrix4f matrix = BaseFilmController.getBoneCompositeMatrix(

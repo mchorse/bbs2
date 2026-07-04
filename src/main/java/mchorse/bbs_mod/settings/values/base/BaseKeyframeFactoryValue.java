@@ -143,7 +143,9 @@ public class BaseKeyframeFactoryValue <T> extends BaseValueBasic<T>
     @Override
     public BaseType toData()
     {
-        if (this.track != null)
+        /* An empty track doesn't drive anything, so it serializes compactly as
+         * if there were no track at all — keeping saves free of dead wrappers */
+        if (this.isAnimated())
         {
             MapType wrapper = new MapType();
             MapType anim = new MapType();

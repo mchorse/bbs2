@@ -1,7 +1,9 @@
 package mchorse.bbs_mod.ui.film.controller;
 
 import mchorse.bbs_mod.film.replays.Replay;
+import mchorse.bbs_mod.forms.FormUtils;
 import mchorse.bbs_mod.l10n.keys.IKey;
+import mchorse.bbs_mod.settings.values.base.BaseKeyframeFactoryValue;
 import mchorse.bbs_mod.settings.values.ui.ValueOnionSkin;
 import mchorse.bbs_mod.ui.UIKeys;
 import mchorse.bbs_mod.ui.dashboard.panels.UIDashboardPanels;
@@ -15,6 +17,7 @@ import mchorse.bbs_mod.ui.framework.elements.input.UITrackpad;
 import mchorse.bbs_mod.ui.utils.UI;
 import mchorse.bbs_mod.ui.utils.icons.Icons;
 import mchorse.bbs_mod.utils.Direction;
+import mchorse.bbs_mod.utils.keyframes.AnimationEvaluator;
 
 public class UIOnionSkinContextMenu extends UIContextMenu
 {
@@ -59,8 +62,15 @@ public class UIOnionSkinContextMenu extends UIContextMenu
                     return;
                 }
 
-                for (String property : replay.properties.properties.keySet())
+                if (replay.form.get() == null)
                 {
+                    return;
+                }
+
+                for (BaseKeyframeFactoryValue<?> tracked : AnimationEvaluator.collectTracked(replay.form.get()))
+                {
+                    String property = FormUtils.getPropertyPath(tracked);
+
                     menu.action(Icons.FOLDER, IKey.constant(property), this.onionSkin.group.get().equals(property), () ->
                     {
                         this.onionSkin.group.set(property);

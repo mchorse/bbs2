@@ -35,7 +35,6 @@ import mchorse.bbs_mod.film.BaseFilmController;
 import mchorse.bbs_mod.film.Film;
 import mchorse.bbs_mod.film.FilmControllerContext;
 import mchorse.bbs_mod.film.Recorder;
-import mchorse.bbs_mod.film.replays.PerLimbService;
 import mchorse.bbs_mod.film.replays.Replay;
 import mchorse.bbs_mod.film.replays.ReplayProperties;
 import mchorse.bbs_mod.forms.FormUtilsClient;
@@ -46,7 +45,9 @@ import mchorse.bbs_mod.graphics.texture.Texture;
 import mchorse.bbs_mod.graphics.window.Window;
 import mchorse.bbs_mod.l10n.keys.IKey;
 import mchorse.bbs_mod.resources.Link;
+import mchorse.bbs_mod.settings.values.base.BaseKeyframeFactoryValue;
 import mchorse.bbs_mod.settings.values.base.BaseValue;
+import mchorse.bbs_mod.settings.values.core.ValuePoseTree;
 import mchorse.bbs_mod.settings.values.ui.ValueMotionPath;
 import mchorse.bbs_mod.settings.values.ui.ValueOnionSkin;
 import mchorse.bbs_mod.ui.Keys;
@@ -83,6 +84,7 @@ import mchorse.bbs_mod.utils.Pair;
 import mchorse.bbs_mod.utils.RayTracing;
 import mchorse.bbs_mod.utils.colors.Colors;
 import mchorse.bbs_mod.utils.joml.Matrices;
+import mchorse.bbs_mod.utils.keyframes.AnimationEvaluator;
 import mchorse.bbs_mod.utils.keyframes.KeyframeChannel;
 import net.fabricmc.fabric.api.client.rendering.v1.WorldRenderContext;
 import net.minecraft.client.MinecraftClient;
@@ -585,7 +587,7 @@ public class UIFilmController extends UIElement implements GizmoViewport
         this.recordingGroups = groups;
         boolean transformRecording = groups != null && groups.contains(ReplayProperties.GROUP_TRANSFORM);
 
-        this.recordingOld = transformRecording ? this.getReplay().properties.toData() : this.getReplay().props.toData();
+        this.recordingOld = transformRecording ? this.getReplay().form.toData() : this.getReplay().props.toData();
 
         if (transformRecording)
         {
@@ -667,20 +669,30 @@ public class UIFilmController extends UIElement implements GizmoViewport
         {
             if (transformRecording)
             {
-                for (KeyframeChannel<?> channel : replay.properties.properties.values())
+                Form form = replay.form.get();
+
+                if (form != null)
                 {
-                    if (PerLimbService.isPoseBoneChannel(channel.getId()))
+                    for (BaseKeyframeFactoryValue<?> property : AnimationEvaluator.collectTracked(form))
                     {
-                        channel.simplify();
+                        if (property.getParent() instanceof ValuePoseTree)
+                        {
+                            property.getTrack().simplify();
+                        }
                     }
                 }
 
-                BaseType newData = replay.properties.toData();
+                /* The recorded keyframes landed straight in the form's embedded
+                 * tracks; replay the whole form change through notifications so
+                 * it's a single undoable step */
+                BaseType newData = replay.form.toData();
 
-                replay.properties.fromData(this.recordingOld);
-                replay.properties.preNotify();
-                replay.properties.fromData(newData);
-                replay.properties.postNotify();
+                replay.form.fromData(this.recordingOld);
+                replay.form.preNotify();
+                replay.form.fromData(newData);
+                replay.form.postNotify();
+
+                this.createEntities();
 
                 if (this.panel.replayEditor.getReplay() == replay)
                 {

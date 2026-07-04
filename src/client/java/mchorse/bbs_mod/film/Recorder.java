@@ -5,7 +5,6 @@ import mchorse.bbs_mod.BBSSettings;
 import mchorse.bbs_mod.camera.data.Position;
 import mchorse.bbs_mod.camera.utils.TimeUtils;
 import mchorse.bbs_mod.client.BBSRendering;
-import mchorse.bbs_mod.film.replays.FormProperties;
 import mchorse.bbs_mod.film.replays.Inventory;
 import mchorse.bbs_mod.film.replays.ReplayProperties;
 import mchorse.bbs_mod.forms.FormUtils;
@@ -43,7 +42,6 @@ import java.util.List;
 public class Recorder extends WorldFilmController
 {
     public ReplayProperties props = new ReplayProperties("props");
-    public FormProperties properties = new FormProperties("properties");
     public Inventory inventory = new Inventory("inventory");
 
     /**

@@ -24,11 +24,10 @@ import mchorse.bbs_mod.cubic.physics.ModelPhysicsIO;
 import mchorse.bbs_mod.cubic.physics.PhysicsControl;
 import mchorse.bbs_mod.cubic.physics.PhysicsControls;
 import mchorse.bbs_mod.cubic.physics.WindControl;
-import mchorse.bbs_mod.film.replays.FormProperties;
-import mchorse.bbs_mod.film.replays.FormControlKeys;
-import mchorse.bbs_mod.film.replays.PerLimbService;
 import mchorse.bbs_mod.film.replays.Replay;
 import mchorse.bbs_mod.forms.FormUtils;
+import mchorse.bbs_mod.forms.states.StateProperties;
+import mchorse.bbs_mod.forms.values.ValueAnchor;
 import mchorse.bbs_mod.forms.entities.IEntity;
 import mchorse.bbs_mod.forms.forms.Form;
 import mchorse.bbs_mod.forms.forms.ModelForm;
@@ -51,12 +50,16 @@ import mchorse.bbs_mod.ui.utils.icons.Icons;
 import mchorse.bbs_mod.utils.Pair;
 import mchorse.bbs_mod.resources.Link;
 import mchorse.bbs_mod.settings.values.core.ValueLink;
+import mchorse.bbs_mod.settings.values.core.ValuePoseTransform;
+import mchorse.bbs_mod.settings.values.core.ValuePoseTree;
 import mchorse.bbs_mod.settings.values.core.ValueTransform;
 import mchorse.bbs_mod.utils.colors.Colors;
+import mchorse.bbs_mod.utils.keyframes.AnimationEvaluator;
 import mchorse.bbs_mod.utils.keyframes.Keyframe;
 import mchorse.bbs_mod.utils.keyframes.KeyframeChannel;
 import mchorse.bbs_mod.utils.keyframes.KeyframeSegment;
 import mchorse.bbs_mod.utils.keyframes.factories.KeyframeFactories;
+import mchorse.bbs_mod.settings.values.base.BaseKeyframeFactoryValue;
 import mchorse.bbs_mod.settings.values.base.BaseValue;
 import mchorse.bbs_mod.settings.values.base.BaseValueBasic;
 import mchorse.bbs_mod.utils.pose.Pose;
@@ -80,21 +83,19 @@ public class UIReplaysEditorUtils
 
     public static void insertPoseKeyframesAtTick(Replay replay, float tick)
     {
-        if (replay == null)
+        if (replay == null || replay.form.get() == null)
         {
             return;
         }
 
-        BaseValue.edit(replay.properties, (props) ->
+        BaseValue.edit(replay.form, (form) ->
         {
-            for (KeyframeChannel<?> channel : props.properties.values())
+            for (BaseKeyframeFactoryValue<?> property : AnimationEvaluator.collectTracked(form.get()))
             {
-                if (!PerLimbService.isPoseBoneChannel(channel.getId()))
+                if (property.getParent() instanceof ValuePoseTree && property.isAnimated())
                 {
-                    continue;
+                    insertPoseTransformKeyframe((KeyframeChannel<PoseTransform>) property.getTrack(), tick, null);
                 }
-
-                insertPoseTransformKeyframe((KeyframeChannel<PoseTransform>) channel, tick, null);
             }
         });
     }
@@ -209,12 +210,20 @@ public class UIReplaysEditorUtils
         }
     }
 
-    public static void addBoneTrackSheets(ModelForm modelForm, FormProperties properties, List<UIKeyframeSheet> out)
+    /** The sheet id of a pose tree bone track: the bone leaf's property path. */
+    public static String boneSheetId(String formPath, String bone)
     {
-        addBoneTrackSheets(modelForm, properties, out, null);
+        String tail = "pose" + FormUtils.PATH_SEPARATOR + bone;
+
+        return formPath.isEmpty() ? tail : formPath + FormUtils.PATH_SEPARATOR + tail;
     }
 
-    public static void addBoneTrackSheets(ModelForm modelForm, FormProperties properties, List<UIKeyframeSheet> out, Map<String, Integer> depthBySheetId)
+    public static void addBoneTrackSheets(ModelForm modelForm, List<UIKeyframeSheet> out)
+    {
+        addBoneTrackSheets(modelForm, out, null);
+    }
+
+    public static void addBoneTrackSheets(ModelForm modelForm, List<UIKeyframeSheet> out, Map<String, Integer> depthBySheetId)
     {
         if (!modelForm.boneTracks.get())
         {
@@ -246,12 +255,11 @@ public class UIReplaysEditorUtils
             );
 
             String path = FormUtils.getPath(modelForm);
-            String boneKey = PerLimbService.toPoseBoneKey(path, bone);
+            String boneKey = boneSheetId(path, bone);
             String title = path.isEmpty() ? bone : path + "/" + bone;
-            KeyframeChannel channel = properties.registerChannel(boneKey, KeyframeFactories.POSE_TRANSFORM);
-            ValueTransform transform = new ValueTransform(boneKey, new PoseTransform());
+            ValuePoseTransform property = modelForm.pose.getOrCreateBone(bone);
 
-            out.add(new UIKeyframeSheet(boneKey, IKey.constant(title), color, false, channel, transform, true).form(modelForm));
+            out.add(new UIKeyframeSheet(boneKey, IKey.constant(title), color, false, property.createTrack(), property, true).form(modelForm));
 
             if (depthBySheetId != null)
             {
@@ -260,12 +268,53 @@ public class UIReplaysEditorUtils
         }
     }
 
-    public static void addIKTargetSheets(ModelForm modelForm, FormProperties properties, List<UIKeyframeSheet> out)
+    /**
+     * The animation state variant of the bone tracks: states keep path-keyed
+     * channels (several states can animate one bone at once), so the sheets
+     * bind to the state's own channels rather than embedded tracks.
+     */
+    public static void addBoneTrackSheets(ModelForm modelForm, StateProperties properties, List<UIKeyframeSheet> out)
     {
-        addIKTargetSheets(modelForm, properties, out, null);
+        if (!modelForm.boneTracks.get())
+        {
+            return;
+        }
+
+        ModelInstance model = ModelFormRenderer.getModel(modelForm);
+
+        if (model == null)
+        {
+            return;
+        }
+
+        IModel iModel = model.model;
+        List<String> bones = iModel.getGroupKeysInHierarchyOrder();
+        Map<String, Integer> parentToColor = new HashMap<>();
+        int[] hueIndex = {0};
+
+        for (String bone : bones)
+        {
+            if (PoseBones.isHidden(model.disabledBones, bone))
+            {
+                continue;
+            }
+
+            String parent = iModel.getParentGroupKey(bone);
+            int color = parentToColor.computeIfAbsent(parent, (p) ->
+                Colors.HSVtoRGB((hueIndex[0]++ % BONE_TRACK_HUE_COUNT) / (float) BONE_TRACK_HUE_COUNT, 0.7F, 0.7F).getRGBColor()
+            );
+
+            String path = FormUtils.getPath(modelForm);
+            String boneKey = StateProperties.toBoneKey(path, bone);
+            String title = path.isEmpty() ? bone : path + "/" + bone;
+            KeyframeChannel channel = properties.registerChannel(boneKey, KeyframeFactories.POSE_TRANSFORM);
+            ValueTransform transform = new ValueTransform(boneKey, new PoseTransform());
+
+            out.add(new UIKeyframeSheet(boneKey, IKey.constant(title), color, false, channel, transform, true).form(modelForm));
+        }
     }
 
-    public static void addIKTargetSheets(ModelForm modelForm, FormProperties properties, List<UIKeyframeSheet> out, Map<String, Integer> depthBySheetId)
+    public static void addIKTargetSheets(ModelForm modelForm, List<UIKeyframeSheet> out)
     {
         ModelInstance model = ModelFormRenderer.getModel(modelForm);
 
@@ -285,10 +334,9 @@ public class UIReplaysEditorUtils
                 continue;
             }
 
-            String id = PerLimbService.toIKTargetKey(path, controller);
             String title = path.isEmpty() ? "ik/" + controller : path + "/ik/" + controller;
 
-            addTargetSheet(out, properties, modelForm, id, title, Colors.CYAN, null);
+            addTargetSheet(out, modelForm, modelForm.ikTargets.getOrCreate(controller), title, Colors.CYAN, null);
         }
     }
 
@@ -299,7 +347,7 @@ public class UIReplaysEditorUtils
      * single pose track. It is not a form property, so it carries its owning form
      * for the editor to list chains.
      */
-    public static void addIKControlSheet(ModelForm modelForm, FormProperties properties, List<UIKeyframeSheet> out)
+    public static void addIKControlSheet(ModelForm modelForm, List<UIKeyframeSheet> out)
     {
         ModelInstance model = ModelFormRenderer.getModel(modelForm);
 
@@ -316,12 +364,10 @@ public class UIReplaysEditorUtils
         }
 
         String path = FormUtils.getPath(modelForm);
-        String id = FormControlKeys.toIKControlKey(path);
+        String id = FormUtils.getPropertyPath(modelForm.ikControls);
         String title = path.isEmpty() ? "ik" : path + "/ik";
 
-        KeyframeChannel channel = properties.registerChannel(id, KeyframeFactories.IK);
-
-        out.add(new UIKeyframeSheet(id, IKey.constant(title), Colors.YELLOW, false, channel, null)
+        out.add(new UIKeyframeSheet(id, IKey.constant(title), Colors.YELLOW, false, modelForm.ikControls.createTrack(), null)
             .icon(Icons.LIMB).form(modelForm).seed(() -> buildIKControls(modelForm)));
     }
 
@@ -357,7 +403,7 @@ public class UIReplaysEditorUtils
         return controls;
     }
 
-    public static void addPoleTargetSheets(ModelForm modelForm, FormProperties properties, List<UIKeyframeSheet> out)
+    public static void addPoleTargetSheets(ModelForm modelForm, List<UIKeyframeSheet> out)
     {
         ModelInstance model = ModelFormRenderer.getModel(modelForm);
 
@@ -377,10 +423,9 @@ public class UIReplaysEditorUtils
                 continue;
             }
 
-            String id = PerLimbService.toPoleTargetKey(path, controller);
             String title = path.isEmpty() ? "pole/" + controller : path + "/pole/" + controller;
 
-            addTargetSheet(out, properties, modelForm, id, title, Colors.ORANGE, null);
+            addTargetSheet(out, modelForm, modelForm.poleTargets.getOrCreate(controller), title, Colors.ORANGE, null);
         }
     }
 
@@ -391,7 +436,7 @@ public class UIReplaysEditorUtils
      * physics config at playback — mirrors {@link #addIKControlSheet}. It is not a
      * form property, so it carries its owning form for the editor to list chains.
      */
-    public static void addPhysicsControlSheet(ModelForm modelForm, FormProperties properties, List<UIKeyframeSheet> out)
+    public static void addPhysicsControlSheet(ModelForm modelForm, List<UIKeyframeSheet> out)
     {
         ModelPhysicsConfig physics = null;
 
@@ -406,12 +451,10 @@ public class UIReplaysEditorUtils
         }
 
         String path = FormUtils.getPath(modelForm);
-        String id = FormControlKeys.toPhysicsControlKey(path);
+        String id = FormUtils.getPropertyPath(modelForm.physicsControls);
         String title = path.isEmpty() ? "physics" : path + "/physics";
 
-        KeyframeChannel channel = properties.registerChannel(id, KeyframeFactories.PHYSICS);
-
-        out.add(new UIKeyframeSheet(id, IKey.constant(title), Colors.GREEN, false, channel, null)
+        out.add(new UIKeyframeSheet(id, IKey.constant(title), Colors.GREEN, false, modelForm.physicsControls.createTrack(), null)
             .icon(Icons.DROP).form(modelForm).seed(() -> buildPhysicsControls(modelForm)));
     }
 
@@ -453,7 +496,7 @@ public class UIReplaysEditorUtils
      * global wind scalars (strength, direction, turbulence), layered over the form's physics wind config
      * at playback. The wind is global, so — unlike the physics-controls track — it is not keyed by a chain.
      */
-    public static void addWindControlSheet(ModelForm modelForm, FormProperties properties, List<UIKeyframeSheet> out)
+    public static void addWindControlSheet(ModelForm modelForm, List<UIKeyframeSheet> out)
     {
         ModelPhysicsConfig physics = null;
 
@@ -468,12 +511,10 @@ public class UIReplaysEditorUtils
         }
 
         String path = FormUtils.getPath(modelForm);
-        String id = FormControlKeys.toWindControlKey(path);
+        String id = FormUtils.getPropertyPath(modelForm.windControl);
         String title = path.isEmpty() ? "wind" : path + "/wind";
 
-        KeyframeChannel channel = properties.registerChannel(id, KeyframeFactories.WIND);
-
-        out.add(new UIKeyframeSheet(id, IKey.constant(title), Colors.CYAN, false, channel, null)
+        out.add(new UIKeyframeSheet(id, IKey.constant(title), Colors.CYAN, false, modelForm.windControl.createTrack(), null)
             .icon(Icons.ARROW_RIGHT).form(modelForm).seed(() -> buildWindControl(modelForm)));
     }
 
@@ -503,7 +544,7 @@ public class UIReplaysEditorUtils
         return control;
     }
 
-    public static void addPhysicsTargetSheets(ModelForm modelForm, FormProperties properties, List<UIKeyframeSheet> out)
+    public static void addPhysicsTargetSheets(ModelForm modelForm, List<UIKeyframeSheet> out)
     {
         ModelInstance model = ModelFormRenderer.getModel(modelForm);
 
@@ -529,10 +570,9 @@ public class UIReplaysEditorUtils
         for (Map.Entry<String, ModelPhysicsConfig.Bone> entry : physics.bones().entrySet())
         {
             String rootBone = entry.getKey();
-            String id = PerLimbService.toPhysicsTargetKey(path, rootBone);
             String title = path.isEmpty() ? "physics/" + rootBone : path + "/physics/" + rootBone;
 
-            addTargetSheet(out, properties, modelForm, id, title, Colors.MAGENTA, Icons.TIME);
+            addTargetSheet(out, modelForm, modelForm.physicsTargets.getOrCreate(rootBone), title, Colors.MAGENTA, Icons.TIME);
         }
     }
 
@@ -541,7 +581,7 @@ public class UIReplaysEditorUtils
      * the loaded model. Each is a LINK channel layered over the material's static default at
      * playback - mirrors the bone tracks. Lives in the Model category beside the main texture track.
      */
-    public static void addMaterialTextureSheets(ModelForm modelForm, FormProperties properties, List<UIKeyframeSheet> out)
+    public static void addMaterialTextureSheets(ModelForm modelForm, List<UIKeyframeSheet> out)
     {
         ModelInstance model = ModelFormRenderer.getModel(modelForm);
 
@@ -566,23 +606,22 @@ public class UIReplaysEditorUtils
                 continue;
             }
 
-            String id = PerLimbService.toMaterialTextureKey(path, material);
+            ValueLink property = modelForm.materialTextures.getOrCreate(material);
+            String id = FormUtils.getPropertyPath(property);
             String title = path.isEmpty() ? "texture/" + material : path + "/texture/" + material;
-            KeyframeChannel channel = properties.registerChannel(id, KeyframeFactories.LINK);
 
-            /* Seed the sheet's value with the material's current default texture (editor pick, else
-             * folder/Kd, else the form/model default) so a new keyframe starts there instead of null -
+            /* Seed a new keyframe with the material's current default texture (editor pick, else
+             * folder/Kd, else the form/model default) so it starts there instead of null -
              * the texture picker then opens at that texture rather than the root. */
-            Link materialDefault = modelForm.materialTextures.getLink(material);
+            out.add(new UIKeyframeSheet(id, IKey.constant(title), Colors.BLUE, false, property.createTrack(), null)
+                .icon(Icons.MATERIAL)
+                .form(modelForm)
+                .seed(() ->
+                {
+                    Link materialDefault = modelForm.materialTextures.getLink(material);
 
-            if (materialDefault == null)
-            {
-                materialDefault = model.getMaterialTexture(material, model.texture);
-            }
-
-            ValueLink property = new ValueLink(id, materialDefault);
-
-            out.add(new UIKeyframeSheet(id, IKey.constant(title), Colors.BLUE, false, channel, property).icon(Icons.MATERIAL).form(modelForm));
+                    return materialDefault == null ? model.getMaterialTexture(material, model.texture) : materialDefault;
+                }));
         }
     }
 
@@ -596,8 +635,6 @@ public class UIReplaysEditorUtils
             return sheets;
         }
 
-        FormProperties properties = new FormProperties("");
-
         for (BaseValue property : form.getAll())
         {
             if (!property.isVisible() || property.getId().equals("anchor"))
@@ -605,39 +642,34 @@ public class UIReplaysEditorUtils
                 continue;
             }
 
-            String key = property.getId();
-            KeyframeChannel channel = properties.getOrCreate(form, key);
-
-            if (channel == null)
+            if (property instanceof BaseKeyframeFactoryValue<?> keyframeFactoryValue)
             {
-                continue;
+                String key = property.getId();
+
+                sheets.add(new UIKeyframeSheet(key, IKey.constant(form.getTrackName(key)), UIReplaysEditor.getColor(key), false, keyframeFactoryValue.createTrack(), keyframeFactoryValue).icon(UIReplaysEditor.getIcon(key)));
             }
-
-            BaseValueBasic formProperty = FormUtils.getProperty(form, key);
-
-            sheets.add(new UIKeyframeSheet(UIReplaysEditor.getColor(key), false, channel, formProperty).icon(UIReplaysEditor.getIcon(key)));
         }
 
         if (form instanceof ModelForm modelForm)
         {
-            addMaterialTextureSheets(modelForm, properties, sheets);
-            addPhysicsControlSheet(modelForm, properties, sheets);
-            addWindControlSheet(modelForm, properties, sheets);
-            addPhysicsTargetSheets(modelForm, properties, sheets);
-            addBoneTrackSheets(modelForm, properties, sheets);
-            addIKControlSheet(modelForm, properties, sheets);
-            addIKTargetSheets(modelForm, properties, sheets);
-            addPoleTargetSheets(modelForm, properties, sheets);
+            addMaterialTextureSheets(modelForm, sheets);
+            addPhysicsControlSheet(modelForm, sheets);
+            addWindControlSheet(modelForm, sheets);
+            addPhysicsTargetSheets(modelForm, sheets);
+            addBoneTrackSheets(modelForm, sheets);
+            addIKControlSheet(modelForm, sheets);
+            addIKTargetSheets(modelForm, sheets);
+            addPoleTargetSheets(modelForm, sheets);
         }
 
         return sheets;
     }
 
-    private static void addTargetSheet(List<UIKeyframeSheet> out, FormProperties properties, ModelForm modelForm, String id, String title, int color, Icon icon)
+    private static void addTargetSheet(List<UIKeyframeSheet> out, ModelForm modelForm, ValueAnchor target, String title, int color, Icon icon)
     {
-        KeyframeChannel channel = properties.registerChannel(id, KeyframeFactories.ANCHOR);
+        String id = FormUtils.getPropertyPath(target);
 
-        out.add(new UIKeyframeSheet(id, IKey.constant(title), color, false, channel, null).icon(icon).form(modelForm));
+        out.add(new UIKeyframeSheet(id, IKey.constant(title), color, false, target.createTrack(), null).icon(icon).form(modelForm));
     }
 
     private static int getBoneDepth(IModel model, String bone)
@@ -782,9 +814,9 @@ public class UIReplaysEditorUtils
 
             if (form != null)
             {
-                /* Force-apply the perturbed keyframe state to the entity's form 
+                /* Force-apply the perturbed keyframe state to the entity's form
                  * so that FormUtilsClient's matrix cache updates for this sample. */
-                replay.properties.applyProperties(form, tick);
+                AnimationEvaluator.evaluate(form, tick);
             }
 
             Matrix4f m = BaseFilmController.getGizmoBoneCompositeMatrix(
@@ -813,7 +845,7 @@ public class UIReplaysEditorUtils
         if (form != null)
         {
             float tick = panel.getCursor() + (panel.getRunner().isRunning() ? transition : 0F);
-            replay.properties.applyProperties(form, tick);
+            AnimationEvaluator.evaluate(form, tick);
         }
 
         return drag;
@@ -845,7 +877,7 @@ public class UIReplaysEditorUtils
             {
                 /* Push the perturbed keyframe state onto the form so the resolved
                  * anchor matrix reflects this sample. */
-                replay.properties.applyProperties(form, tick);
+                AnimationEvaluator.evaluate(form, tick);
             }
 
             Matrix4f m = BaseFilmController.getGizmoAnchorCompositeMatrix(
@@ -872,7 +904,7 @@ public class UIReplaysEditorUtils
         if (form != null)
         {
             float tick = panel.getCursor() + (panel.getRunner().isRunning() ? transition : 0F);
-            replay.properties.applyProperties(form, tick);
+            AnimationEvaluator.evaluate(form, tick);
         }
     }
 
@@ -891,14 +923,14 @@ public class UIReplaysEditorUtils
         }
 
         String path = FormUtils.getPath(form);
-        String boneKey = PerLimbService.toPoseBoneKey(path, bone);
+        String boneKey = boneSheetId(path, bone);
 
         if (!insert)
         {
             IUIKeyframeGraph graph = keyframeEditor.view.getGraph();
             Keyframe selected = graph.getSelected();
             UIKeyframeSheet currentSheet = selected != null ? graph.getSheet(selected) : null;
-            PerLimbService.PoseBonePath currentPath = currentSheet != null && currentSheet.id != null ? PerLimbService.parsePoseBonePath(currentSheet.id) : null;
+            StateProperties.ParsedPath currentPath = currentSheet != null && currentSheet.id != null ? StateProperties.parseBoneKey(currentSheet.id) : null;
             if (currentPath != null && !path.equals(currentPath.formPath()))
             {
                 return;
@@ -968,7 +1000,7 @@ public class UIReplaysEditorUtils
 
         if (sheet == null)
         {
-            /* Fallback: match by id ignoring case (stencil may return "head", sheet id may be "pose.bones.Head") */
+            /* Fallback: match by id ignoring case (stencil may return "head", sheet id may be "pose/Head") */
             for (UIKeyframeSheet s : graph.getSheets())
             {
                 if (s.id != null && s.id.equalsIgnoreCase(boneKey))
@@ -1061,8 +1093,8 @@ public class UIReplaysEditorUtils
 
         Keyframe closest = getClosestKeyframe(sheet, tick);
 
-        PerLimbService.PoseBonePath path = PerLimbService.parsePoseBonePath(sheet.id);
-        String boneForEditor = path != null ? path.bone() : bone;
+        StateProperties.ParsedPath path = StateProperties.parseBoneKey(sheet.id);
+        String boneForEditor = path != null ? path.name() : bone;
 
         if (closest != null)
         {
@@ -1138,9 +1170,9 @@ public class UIReplaysEditorUtils
 
         String prefix = formPath.isEmpty() ? "" : formPath + FormUtils.PATH_SEPARATOR;
 
-        /* The main pose track is matched exactly so per-limb bone tracks ("pose.bones.<bone>") are excluded,
-         * while every overlay track - the default "pose_overlay" and the numbered ones ("pose_overlay0",
-         * "pose_overlay1", ...) - is matched by prefix, consistent with FormUtils.isPoseProperty. */
+        /* The whole-pose track (animation states) is matched exactly so per-bone tracks ("pose/<bone>")
+         * are excluded, while every overlay track - the default "pose_overlay" and the numbered ones
+         * ("pose_overlay0", "pose_overlay1", ...) - is matched by prefix, consistent with FormUtils.isPoseProperty. */
         return sheet.id.equals(prefix + "pose") || sheet.id.startsWith(prefix + "pose_overlay");
     }
 
@@ -1161,6 +1193,71 @@ public class UIReplaysEditorUtils
     }
 
     /* Converting Blockbench model keyframes to pose keyframes */
+
+    /**
+     * Bake a model animation into the pose tree's per-bone tracks: every
+     * sampled tick inserts a keyframe on each visible bone's track.
+     */
+    public static void animationToBoneKeyframes(
+        UIKeyframeEditor keyframeEditor,
+        ModelForm modelForm, IEntity entity,
+        int tick, String animationKey, boolean onlyKeyframes, int length, int step
+    ) {
+        ModelInstance model = ModelFormRenderer.getModel(modelForm);
+        Animation animation = model.animations.get(animationKey);
+
+        if (animation == null)
+        {
+            return;
+        }
+
+        List<String> bones = new ArrayList<>(model.model.getGroupKeysInHierarchyOrder());
+
+        bones.removeIf((bone) -> PoseBones.isHidden(model.disabledBones, bone));
+        keyframeEditor.view.getDopeSheet().clearSelection();
+
+        List<Float> ticks;
+
+        if (onlyKeyframes)
+        {
+            ticks = getTicks(animation);
+        }
+        else
+        {
+            ticks = new ArrayList<>();
+
+            for (int i = 0; i < length; i += step)
+            {
+                ticks.add((float) i);
+            }
+        }
+
+        for (float i : ticks)
+        {
+            model.model.resetPose();
+            model.model.apply(entity, animation, i, 1F, 0F, false);
+
+            Pose pose = model.model.createPose();
+
+            for (String bone : bones)
+            {
+                KeyframeChannel<PoseTransform> track = (KeyframeChannel<PoseTransform>) (KeyframeChannel) modelForm.pose.getOrCreateBone(bone).createTrack();
+                int insert = track.insert(tick + i, (PoseTransform) pose.get(bone).copy());
+
+                for (UIKeyframeSheet sheet : keyframeEditor.view.getGraph().getSheets())
+                {
+                    if (sheet.channel == track)
+                    {
+                        sheet.selection.add(insert);
+
+                        break;
+                    }
+                }
+            }
+        }
+
+        keyframeEditor.view.getDopeSheet().pickSelected();
+    }
 
     public static void animationToPoseKeyframes(
         UIKeyframeEditor keyframeEditor, UIKeyframeSheet sheet,
@@ -1227,71 +1324,6 @@ public class UIReplaysEditorUtils
         sheet.selection.add(insert);
     }
 
-    @SuppressWarnings("unchecked")
-    public static void posesToLimbTracks(Replay replay, UIKeyframeSheet poseSheet, ModelForm modelForm)
-    {
-        if (replay == null || poseSheet == null || modelForm == null)
-        {
-            return;
-        }
-
-        String formPath = poseSheet.id.equals("pose") ? "" : poseSheet.id.substring(0, poseSheet.id.length() - (FormUtils.PATH_SEPARATOR + "pose").length());
-        Form form = formPath.isEmpty() ? replay.form.get() : FormUtils.getForm(replay.form.get(), formPath);
-
-        if (!(form instanceof ModelForm targetModelForm))
-        {
-            return;
-        }
-
-        ModelInstance model = ModelFormRenderer.getModel(targetModelForm);
-
-        if (model == null)
-        {
-            return;
-        }
-
-        List<String> bones = new ArrayList<>(model.model.getGroupKeysInHierarchyOrder());
-
-        bones.removeIf((bone) -> PoseBones.isHidden(model.disabledBones, bone));
-
-        List<Keyframe<Pose>> selectedKeyframes = (List<Keyframe<Pose>>) (List<?>) poseSheet.selection.getSelected();
-
-        if (selectedKeyframes.isEmpty())
-        {
-            return;
-        }
-
-        for (Keyframe<Pose> keyframe : selectedKeyframes)
-        {
-            Pose pose = keyframe.getValue();
-
-            if (pose == null)
-            {
-                continue;
-            }
-
-            float tick = keyframe.getTick();
-
-            for (String bone : bones)
-            {
-                String boneKey = PerLimbService.toPoseBoneKey(formPath, bone);
-                KeyframeChannel<PoseTransform> limbChannel = (KeyframeChannel<PoseTransform>) replay.properties.getOrCreate(form, boneKey);
-
-                if (limbChannel == null)
-                {
-                    continue;
-                }
-
-                PoseTransform transform = pose.get(bone);
-                PoseTransform copy = (PoseTransform) transform.copy();
-                int index = limbChannel.insert(tick, copy);
-                Keyframe<PoseTransform> limbKf = limbChannel.get(index);
-
-                limbKf.copyOverExtra(keyframe);
-            }
-        }
-    }
-
     public static void clearIKTracks(Replay replay, ModelForm modelForm)
     {
         if (replay == null || modelForm == null)
@@ -1299,39 +1331,18 @@ public class UIReplaysEditorUtils
             return;
         }
 
-        ModelInstance model = ModelFormRenderer.getModel(modelForm);
-
-        if (model == null)
+        BaseValue.edit(replay.form, (form) ->
         {
-            return;
-        }
-
-        List<String> controllers = ModelIKRuntime.getControllers(model);
-        List<String> poleControllers = ModelIKRuntime.getPoleControllers(model);
-        String path = FormUtils.getPath(modelForm);
-
-        BaseValue.edit(replay.properties, (props) ->
-        {
-            for (String controller : controllers)
+            for (ValueAnchor target : modelForm.ikTargets.getAnchors())
             {
-                removeChannel(props, PerLimbService.toIKTargetKey(path, controller));
+                target.removeTrack();
             }
 
-            for (String controller : poleControllers)
+            for (ValueAnchor target : modelForm.poleTargets.getAnchors())
             {
-                removeChannel(props, PerLimbService.toPoleTargetKey(path, controller));
+                target.removeTrack();
             }
         });
-    }
-
-    private static void removeChannel(FormProperties props, String id)
-    {
-        KeyframeChannel channel = props.properties.get(id);
-
-        if (channel != null)
-        {
-            channel.removeAll();
-        }
     }
 
     /* Offer bone hierarchy options */

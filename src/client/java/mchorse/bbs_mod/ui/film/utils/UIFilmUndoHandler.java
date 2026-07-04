@@ -44,14 +44,6 @@ public class UIFilmUndoHandler extends UIFormUndoHandler
 
         if (this.isReplayActions(value))
         {
-            /* TODO: Variant A for the lazy-channel desync — if 'value' is a keyframe
-             * inside a channel, promote it to its parent KeyframeChannel here so the
-             * sync sends the whole channel ('properties/<key>') instead of an indexed
-             * keyframe path ('properties/<key>/0'). A channel created client-side by
-             * FormProperties.getOrCreate during UI building (UIReplaysEditor
-             * .collectFormPropertySheets) is never synced, so the server lacks it and
-             * the indexed path can't be resolved. Currently handled reactively by the
-             * full-film resync request (ServerNetwork.requestFilmResync). */
             this.syncData.add(value);
             this.actionsTimer.mark();
         }
@@ -79,18 +71,9 @@ public class UIFilmUndoHandler extends UIFormUndoHandler
 
         if (
             path.endsWith("/replays") ||
-            path.endsWith("/keyframes") ||
-            path.contains("/keyframes/x") ||
-            path.contains("/keyframes/y") ||
-            path.contains("/keyframes/z") ||
-            path.contains("/keyframes/item_main_hand") ||
-            path.contains("/keyframes/item_off_hand") ||
-            path.contains("/keyframes/item_head") ||
-            path.contains("/keyframes/item_chest") ||
-            path.contains("/keyframes/item_legs") ||
-            path.contains("/keyframes/item_feet") ||
-            path.contains("/properties/") ||
-            path.endsWith("/properties") ||
+            path.contains("/props/") ||
+            path.endsWith("/props") ||
+            path.contains("/form/") ||
             path.endsWith("/actor") ||
             path.endsWith("/enabled") ||
             path.endsWith("/relative_coordinates") ||

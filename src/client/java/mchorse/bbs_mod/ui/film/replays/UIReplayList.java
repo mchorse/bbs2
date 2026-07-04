@@ -69,6 +69,7 @@ import mchorse.bbs_mod.utils.RayTracing;
 import mchorse.bbs_mod.utils.clips.Clip;
 import mchorse.bbs_mod.utils.clips.Clips;
 import mchorse.bbs_mod.utils.colors.Colors;
+import mchorse.bbs_mod.utils.keyframes.AnimationEvaluator;
 import mchorse.bbs_mod.utils.keyframes.Keyframe;
 import mchorse.bbs_mod.utils.keyframes.KeyframeChannel;
 import mchorse.bbs_mod.utils.keyframes.factories.KeyframeFactories;
@@ -905,13 +906,30 @@ public class UIReplayList extends UIList<ReplayListEntry>
 
         for (Replay replay : replays.getList())
         {
-            if (replay.properties.get("anchor") instanceof KeyframeChannel<?> channel && channel.getFactory() == KeyframeFactories.ANCHOR)
+            if (replay.form.get() == null)
             {
-                KeyframeChannel<Anchor> keyframeChannel = (KeyframeChannel<Anchor>) channel;
+                continue;
+            }
+
+            /* Remap the replay indices held by every animated anchor-typed
+             * property in the form tree (form anchors, IK/pole/physics targets) */
+            for (BaseKeyframeFactoryValue<?> property : AnimationEvaluator.collectTracked(replay.form.get()))
+            {
+                if (property.getFactory() != KeyframeFactories.ANCHOR)
+                {
+                    continue;
+                }
+
+                KeyframeChannel<Anchor> keyframeChannel = (KeyframeChannel<Anchor>) property.getTrack();
 
                 for (Keyframe<Anchor> keyframe : keyframeChannel.getKeyframes())
                 {
                     keyframe.getValue().replay = MathUtils.remapIndex(keyframe.getValue().replay, globalFrom, globalTo);
+                }
+
+                if (property.getOriginalValue() instanceof Anchor anchor)
+                {
+                    anchor.replay = MathUtils.remapIndex(anchor.replay, globalFrom, globalTo);
                 }
             }
         }
@@ -978,9 +996,16 @@ public class UIReplayList extends UIList<ReplayListEntry>
                         channel = property.createTrack();
                     }
 
+                    /* Otherwise the id is a form property path — attach a track
+                     * to the matching leaf in the replay's form tree */
+                    if (channel == null && FormUtils.getValue(replay.form.get(), id) instanceof BaseKeyframeFactoryValue<?> formProperty && formProperty.getFactory() == pastedKeyframes.factory)
+                    {
+                        channel = formProperty.createTrack();
+                    }
+
                     if (channel == null)
                     {
-                        channel = replay.properties.getOrCreate(replay.form.get(), id);
+                        continue;
                     }
 
                     float min = Integer.MAX_VALUE;
@@ -1904,7 +1929,11 @@ public class UIReplayList extends UIList<ReplayListEntry>
             target = this.getParentContainer();
         }
 
-        UIFormPalette palette = UIFormPalette.open(target, editing, form.get(), (f) ->
+        /* Edit a copy: the replay's live form instance is shared with the film
+         * viewport's entity, whose animated properties get runtime values
+         * written every frame — the editor must see only static values. The
+         * save callback below re-copies the edited form onto the replay anyway. */
+        UIFormPalette palette = UIFormPalette.open(target, editing, FormUtils.copy(form.get()), (f) ->
         {
             for (Replay replay : this.getSelectedReplays())
             {

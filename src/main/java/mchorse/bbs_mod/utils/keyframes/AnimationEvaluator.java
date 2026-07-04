@@ -4,6 +4,9 @@ import mchorse.bbs_mod.settings.values.base.BaseKeyframeFactoryValue;
 import mchorse.bbs_mod.settings.values.base.BaseValue;
 import mchorse.bbs_mod.settings.values.base.BaseValueGroup;
 
+import java.util.ArrayList;
+import java.util.List;
+
 /**
  * Drives animated properties of a value subtree. Walks the tree, and for every
  * factory leaf with a non-empty embedded track writes the track's interpolated
@@ -13,6 +16,37 @@ import mchorse.bbs_mod.settings.values.base.BaseValueGroup;
  */
 public class AnimationEvaluator
 {
+    /**
+     * Collect every property in a value subtree that has a keyframe track
+     * attached (keyframes within channels themselves don't count).
+     */
+    public static List<BaseKeyframeFactoryValue<?>> collectTracked(BaseValue root)
+    {
+        List<BaseKeyframeFactoryValue<?>> list = new ArrayList<>();
+
+        collectTracked(root, list);
+
+        return list;
+    }
+
+    private static void collectTracked(BaseValue root, List<BaseKeyframeFactoryValue<?>> out)
+    {
+        if (root instanceof BaseKeyframeFactoryValue<?> leaf)
+        {
+            if (leaf.hasTrack())
+            {
+                out.add(leaf);
+            }
+        }
+        else if (root instanceof BaseValueGroup group && !(root instanceof KeyframeChannel))
+        {
+            for (BaseValue child : group.getAll())
+            {
+                collectTracked(child, out);
+            }
+        }
+    }
+
     public static void evaluate(BaseValue root, float tick)
     {
         if (root instanceof BaseKeyframeFactoryValue<?> leaf)

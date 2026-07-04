@@ -17,8 +17,6 @@ import mchorse.bbs_mod.cubic.physics.ModelPhysicsIO;
 import mchorse.bbs_mod.data.DataStorageUtils;
 import mchorse.bbs_mod.data.types.MapType;
 import mchorse.bbs_mod.film.Film;
-import mchorse.bbs_mod.film.replays.FormControlKeys;
-import mchorse.bbs_mod.film.replays.PerLimbService;
 import mchorse.bbs_mod.film.replays.Replay;
 import mchorse.bbs_mod.film.replays.ReplayProperties;
 import mchorse.bbs_mod.forms.FormUtils;
@@ -34,6 +32,7 @@ import mchorse.bbs_mod.resources.Link;
 import mchorse.bbs_mod.settings.values.base.BaseKeyframeFactoryValue;
 import mchorse.bbs_mod.settings.values.base.BaseValue;
 import mchorse.bbs_mod.settings.values.base.BaseValueBasic;
+import mchorse.bbs_mod.settings.values.core.ValuePoseTree;
 import mchorse.bbs_mod.ui.Keys;
 import mchorse.bbs_mod.ui.UIKeys;
 import mchorse.bbs_mod.ui.dashboard.panels.UIDashboardPanels;
@@ -242,34 +241,37 @@ public class UIReplaysEditor extends UIElement
     /** Single home of the category rule: tabs only filter now, so collectors always gather and this decides where a sheet lands. */
     public static ReplayCategory categoryOf(UIKeyframeSheet sheet)
     {
-        String id = sheet.id;
+        String[] segments = sheet.id.split(FormUtils.PATH_SEPARATOR);
+        String last = segments[segments.length - 1];
+        String parent = segments.length >= 2 ? segments[segments.length - 2] : "";
 
-        if (FormControlKeys.isIKControlChannel(id) || PerLimbService.isIKTargetChannel(id) || PerLimbService.isPoleTargetChannel(id))
+        if (last.equals("ik_controls") || parent.equals("ik_targets") || parent.equals("pole_targets"))
         {
             return ReplayCategory.IK;
         }
 
-        if (FormControlKeys.isPhysicsControlChannel(id) || PerLimbService.isPhysicsTargetChannel(id) || FormControlKeys.isWindControlChannel(id))
+        if (last.equals("physics_controls") || last.equals("wind_control") || parent.equals("physics_targets"))
         {
             return ReplayCategory.PHYSICS;
         }
 
-        if (PerLimbService.isPoseBoneChannel(id))
+        if (parent.equals("pose"))
         {
             return ReplayCategory.POSE;
         }
 
-        if (PerLimbService.isMaterialTextureChannel(id))
+        if (parent.equals("material_textures"))
         {
             return ReplayCategory.MODEL;
         }
 
-        if (sheet.property == null && sheet.form == null)
+        /* Form-less sheets and the replay's own properties are entity tracks */
+        if (getSheetForm(sheet) == null)
         {
             return ReplayCategory.PLAYER;
         }
 
-        return FormUtils.isPoseProperty(StringUtils.fileName(id)) ? ReplayCategory.POSE : ReplayCategory.MODEL;
+        return FormUtils.isPoseProperty(last) ? ReplayCategory.POSE : ReplayCategory.MODEL;
     }
 
     public static void renderRuler(UIContext context, UIKeyframes keyframes, UIClipsPanel clipsPanel, Clips camera, int clipOffset)
@@ -690,11 +692,15 @@ public class UIReplaysEditor extends UIElement
                     int mouseY = this.getContext().mouseY;
                     UIKeyframeSheet sheet = this.keyframeEditor.view.getGraph().getSheet(mouseY);
 
-                    if (sheet != null && sheet.channel.getFactory() == KeyframeFactories.POSE && sheet.id.equals("pose"))
+                    /* Baking a model animation is offered on the pose tree's bone tracks */
+                    if (sheet != null && sheet.property != null && sheet.property.getParent() instanceof ValuePoseTree)
                     {
+                        Form sheetForm = FormUtils.getForm(sheet.property);
+                        ModelForm poseModelForm = sheetForm instanceof ModelForm m ? m : modelForm;
+
                         menu.action(Icons.POSE, UIKeys.FILM_REPLAY_CONTEXT_ANIMATION_TO_KEYFRAMES, () ->
                         {
-                            ModelInstance model = ModelFormRenderer.getModel(modelForm);
+                            ModelInstance model = ModelFormRenderer.getModel(poseModelForm);
 
                             if (model != null)
                             {
@@ -706,32 +712,11 @@ public class UIReplaysEditor extends UIElement
                                             int current = this.filmPanel.getCursor();
                                             IEntity entity = this.filmPanel.getController().getCurrentEntity();
 
-                                            UIReplaysEditorUtils.animationToPoseKeyframes(this.keyframeEditor, sheet, modelForm, entity, current, animationKey, onlyKeyframes, length, step);
+                                            UIReplaysEditorUtils.animationToBoneKeyframes(this.keyframeEditor, poseModelForm, entity, current, animationKey, onlyKeyframes, length, step);
                                         },
-                                    modelForm, sheet), 200, 197
+                                    poseModelForm, sheet), 200, 197
                                 );
                             }
-                        });
-                    }
-
-                    boolean isPoseTrack = sheet != null
-                        && sheet.channel.getFactory() == KeyframeFactories.POSE
-                        && (sheet.id.equals("pose")
-                        || sheet.id.endsWith(FormUtils.PATH_SEPARATOR + "pose"))
-                        && !sheet.id.contains("pose_overlay");
-
-                    Form sheetForm = sheet != null && sheet.property != null ? FormUtils.getForm(sheet.property) : null;
-                    boolean limbTracksOn = sheetForm instanceof ModelForm m && m.boneTracks.get();
-
-                    if (isPoseTrack && sheet.selection.hasAny() && limbTracksOn)
-                    {
-                        ModelForm poseModelForm = sheetForm instanceof ModelForm m ? m : modelForm;
-                        menu.action(Icons.LIMB, UIKeys.FILM_REPLAY_CONTEXT_POSES_TO_LIMBS, () ->
-                        {
-                            UIReplaysEditorUtils.posesToLimbTracks(this.replay, sheet, poseModelForm);
-
-                            sheet.selection.removeSelected();
-                            this.updateChannelsList();
                         });
                     }
 
@@ -821,12 +806,11 @@ public class UIReplaysEditor extends UIElement
 
         for (String key : FormUtils.collectPropertyPaths(this.replay.form.get()))
         {
-            KeyframeChannel property = this.replay.properties.getOrCreate(this.replay.form.get(), key);
+            BaseValueBasic formProperty = FormUtils.getProperty(this.replay.form.get(), key);
 
-            if (property != null)
+            if (formProperty instanceof BaseKeyframeFactoryValue<?> property)
             {
-                BaseValueBasic formProperty = FormUtils.getProperty(this.replay.form.get(), key);
-                Form form = formProperty.getParent() instanceof Form ? (Form) formProperty.getParent() : null;
+                Form form = FormUtils.getForm(formProperty);
 
                 if (form != lastForm)
                 {
@@ -838,7 +822,10 @@ public class UIReplaysEditor extends UIElement
                     lastForm = form;
                 }
 
-                UIKeyframeSheet sheet = new UIKeyframeSheet(getColor(key), false, property, formProperty);
+                /* Interim until the property cluster editor lands: form
+                 * properties always get a track so the timeline stays fully
+                 * editable the way the lazily created channels used to be */
+                UIKeyframeSheet sheet = new UIKeyframeSheet(key, IKey.constant(form == null ? key : form.getTrackName(key)), getColor(key), false, property.createTrack(), property);
 
                 formSheets.add(sheet.icon(getIcon(key)));
             }
@@ -865,9 +852,9 @@ public class UIReplaysEditor extends UIElement
 
         if (form instanceof ModelForm modelForm)
         {
-            UIReplaysEditorUtils.addIKControlSheet(modelForm, this.replay.properties, sheets);
-            UIReplaysEditorUtils.addIKTargetSheets(modelForm, this.replay.properties, sheets);
-            UIReplaysEditorUtils.addPoleTargetSheets(modelForm, this.replay.properties, sheets);
+            UIReplaysEditorUtils.addIKControlSheet(modelForm, sheets);
+            UIReplaysEditorUtils.addIKTargetSheets(modelForm, sheets);
+            UIReplaysEditorUtils.addPoleTargetSheets(modelForm, sheets);
         }
 
         for (BodyPart part : form.parts.getAllTyped())
@@ -891,9 +878,9 @@ public class UIReplaysEditor extends UIElement
 
         if (form instanceof ModelForm modelForm)
         {
-            UIReplaysEditorUtils.addPhysicsControlSheet(modelForm, this.replay.properties, sheets);
-            UIReplaysEditorUtils.addWindControlSheet(modelForm, this.replay.properties, sheets);
-            UIReplaysEditorUtils.addPhysicsTargetSheets(modelForm, this.replay.properties, sheets);
+            UIReplaysEditorUtils.addPhysicsControlSheet(modelForm, sheets);
+            UIReplaysEditorUtils.addWindControlSheet(modelForm, sheets);
+            UIReplaysEditorUtils.addPhysicsTargetSheets(modelForm, sheets);
         }
 
         for (BodyPart part : form.parts.getAllTyped())
@@ -1025,31 +1012,18 @@ public class UIReplaysEditor extends UIElement
 
     private void flushForm(List<UIKeyframeSheet> sheets, List<UIKeyframeSheet> formSheets, Form form, Map<UIKeyframeSheet, List<UIKeyframeSheet>> poseTabs, Map<UIKeyframeSheet, Integer> poseTabDepths)
     {
-        String path = FormUtils.getPath(form);
-        String poseId = path.isEmpty() ? "pose" : path + FormUtils.PATH_SEPARATOR + "pose";
-        UIKeyframeSheet poseSheet = null;
-
-        for (UIKeyframeSheet sheet : formSheets)
-        {
-            if (poseId.equals(sheet.id) && sheet.channel.getFactory() == KeyframeFactories.POSE)
-            {
-                poseSheet = sheet;
-                break;
-            }
-        }
-
         List<UIKeyframeSheet> orderedFormSheets = new ArrayList<>(formSheets);
         formSheets.clear();
 
         if (form instanceof ModelForm modelForm)
         {
             List<UIKeyframeSheet> materialSheets = new ArrayList<>();
-            UIReplaysEditorUtils.addMaterialTextureSheets(modelForm, this.replay.properties, materialSheets);
+            UIReplaysEditorUtils.addMaterialTextureSheets(modelForm, materialSheets);
             orderedFormSheets.addAll(materialSheets);
 
             List<UIKeyframeSheet> boneSheets = new ArrayList<>();
             Map<String, Integer> depthBySheetId = new HashMap<>();
-            UIReplaysEditorUtils.addBoneTrackSheets(modelForm, this.replay.properties, boneSheets, depthBySheetId);
+            UIReplaysEditorUtils.addBoneTrackSheets(modelForm, boneSheets, depthBySheetId);
 
             for (UIKeyframeSheet boneSheet : boneSheets)
             {
@@ -1057,25 +1031,7 @@ public class UIReplaysEditor extends UIElement
                 poseTabDepths.put(boneSheet, depth == null ? 0 : depth);
             }
 
-            if (poseSheet != null && !boneSheets.isEmpty())
-            {
-                poseTabs.put(poseSheet, boneSheets);
-
-                int poseIndex = orderedFormSheets.indexOf(poseSheet);
-
-                if (poseIndex >= 0)
-                {
-                    orderedFormSheets.addAll(poseIndex + 1, boneSheets);
-                }
-                else
-                {
-                    orderedFormSheets.addAll(boneSheets);
-                }
-            }
-            else
-            {
-                orderedFormSheets.addAll(boneSheets);
-            }
+            orderedFormSheets.addAll(boneSheets);
         }
 
         sheets.addAll(orderedFormSheets);

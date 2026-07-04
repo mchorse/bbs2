@@ -369,8 +369,9 @@ public class ModelFormRenderer extends FormRenderer<ModelForm> implements ITicka
                 return resolvedDefault;
             }
 
-            /* Resolution order: animated per-material track > editor-picked static per-material
-             * texture > the material's loaded default (folder/Kd) > the model base texture. */
+            /* Resolution order: animation state override > the per-material texture property
+             * (its animated track's value at the playhead, else the editor-picked static one)
+             * > the material's loaded default (folder/Kd) > the model base texture. */
             Link override = this.form.materialTextureOverrides.get(material);
 
             if (override != null)

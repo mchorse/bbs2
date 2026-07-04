@@ -9,9 +9,8 @@ import mchorse.bbs_mod.camera.data.Point;
 import mchorse.bbs_mod.client.renderer.ModelBlockEntityRenderer;
 import mchorse.bbs_mod.cubic.physics.ModelPhysicsRuntime;
 import mchorse.bbs_mod.entity.ActorEntity;
-import mchorse.bbs_mod.film.replays.FormControlKeys;
-import mchorse.bbs_mod.film.replays.PerLimbService;
 import mchorse.bbs_mod.film.replays.Replay;
+import mchorse.bbs_mod.forms.values.ValueAnchor;
 import mchorse.bbs_mod.forms.FormUtils;
 import mchorse.bbs_mod.forms.FormUtilsClient;
 import mchorse.bbs_mod.forms.renderers.FormRenderer;
@@ -46,8 +45,7 @@ import mchorse.bbs_mod.utils.StringUtils;
 import mchorse.bbs_mod.utils.interps.Lerps;
 import mchorse.bbs_mod.utils.joml.Matrices;
 import mchorse.bbs_mod.utils.joml.Vectors;
-import mchorse.bbs_mod.utils.keyframes.KeyframeChannel;
-import mchorse.bbs_mod.utils.keyframes.KeyframeSegment;
+import mchorse.bbs_mod.utils.keyframes.AnimationEvaluator;
 import net.fabricmc.fabric.api.client.rendering.v1.WorldRenderContext;
 import net.minecraft.client.MinecraftClient;
 import net.minecraft.client.font.TextRenderer;
@@ -282,7 +280,7 @@ public abstract class BaseFilmController
 
     private static void renderAxes(String bone, TransformSpace space, StencilMap stencilMap, Form form, IEntity entity, float transition, MatrixStack stack)
     {
-        String mapKey = bone != null && bone.contains(PerLimbService.POSE_BONES) ? bone.replace(PerLimbService.POSE_BONES, "") : bone;
+        String mapKey = bone;
         Form root = FormUtils.getRoot(form);
         MatrixCache map = FormUtilsClient.getRenderer(root).collectMatrices(entity, transition);
         Matrix4f matrix = space == TransformSpace.LOCAL ? map.get(mapKey).matrix() : map.get(mapKey).origin();
@@ -322,7 +320,7 @@ public abstract class BaseFilmController
      */
     private static void renderPreviewAxes(String bone, TransformSpace space, Form form, IEntity entity, float transition, MatrixStack stack)
     {
-        String mapKey = bone != null && bone.contains(PerLimbService.POSE_BONES) ? bone.replace(PerLimbService.POSE_BONES, "") : bone;
+        String mapKey = bone;
         Form root = FormUtils.getRoot(form);
         MatrixCache map = FormUtilsClient.getRenderer(root).collectMatrices(entity, transition);
         MatrixCacheEntry entry = map.get(mapKey);
@@ -558,7 +556,7 @@ public abstract class BaseFilmController
      * @param cameraX camera position X (same convention as {@link #renderEntity})
      * @param cameraY camera position Y
      * @param cameraZ camera position Z
-     * @param bonePath path key matching {@link #renderAxes} (see pose.bones. stripping)
+     * @param bonePath matrix-cache key of the bone ({@code [formPath/]<bone>})
      * @param useBoneMatrix if {@code true}, use the rotation-bearing bone matrix;
      *                      if {@code false}, use the origin-only matrix (matches
      *                      GLOBAL gizmo mode in {@link #renderAxes})
@@ -631,10 +629,7 @@ public abstract class BaseFilmController
             target = defaultMatrix;
         }
 
-        String mapKey = bonePath.contains(PerLimbService.POSE_BONES)
-            ? bonePath.replace(PerLimbService.POSE_BONES, "")
-            : bonePath;
-
+        String mapKey = bonePath;
         Form root = FormUtils.getRoot(form);
         MatrixCache map = FormUtilsClient.getRenderer(root).collectMatrices(entity, transition);
         MatrixCacheEntry entry = map.get(mapKey);
@@ -762,7 +757,7 @@ public abstract class BaseFilmController
                 IEntity entity = new StubEntity(world);
                 int ticks = replay.getTick(this.getTick());
 
-                entity.setForm(FormUtils.copy(replay.form.get()));
+                entity.setForm(this.getEntityForm(replay));
                 replay.props.apply(ticks, entity);
                 entity.setPrevX(entity.getX());
                 entity.setPrevY(entity.getY());
@@ -778,6 +773,17 @@ public abstract class BaseFilmController
 
             i += 1;
         }
+    }
+
+    /**
+     * The form an entity is created with. Playback controllers work on a copy
+     * so the replay's data stays untouched; the film editor overrides this to
+     * share the replay's live form, keeping edits to its embedded animation
+     * tracks immediately visible.
+     */
+    protected Form getEntityForm(Replay replay)
+    {
+        return FormUtils.copy(replay.form.get());
     }
 
     public abstract Map<String, Integer> getActors();
@@ -960,9 +966,9 @@ public abstract class BaseFilmController
             float delta = this.getTransition(entity, transition);
             int tick = replay.getTick(this.getTick());
 
-            /* Apply property */
+            /* Evaluate the form tree's embedded animation tracks */
             Form form1 = entity.getForm();
-            replay.properties.applyProperties(form1, tick + delta);
+            AnimationEvaluator.evaluate(form1, tick + delta);
             this.applyTargetOverrides(replay, form1, tick + delta, delta);
 
             Map<String, Integer> actors = this.getActors();
@@ -978,7 +984,7 @@ public abstract class BaseFilmController
                     if (anEntity instanceof ActorEntity actor)
                     {
                         Form form = actor.getForm();
-                        replay.properties.applyProperties(form, tick + delta);
+                        AnimationEvaluator.evaluate(form, tick + delta);
                         this.applyTargetOverrides(replay, form, tick + delta, delta);
                     }
                     else if (anEntity instanceof PlayerEntity player)
@@ -988,7 +994,7 @@ public abstract class BaseFilmController
                         if (morph != null)
                         {
                             Form form = morph.getForm();
-                            replay.properties.applyProperties(form, tick + delta);
+                            AnimationEvaluator.evaluate(form, tick + delta);
                             this.applyTargetOverrides(replay, form, tick + delta, delta);
                         }
 
@@ -1023,156 +1029,74 @@ public abstract class BaseFilmController
         }
 
         this.clearTargetOverrides(root);
-
-        if (replay.properties == null || replay.properties.properties == null || replay.properties.properties.isEmpty())
-        {
-            return;
-        }
-
-        for (KeyframeChannel<?> channel : replay.properties.properties.values())
-        {
-            if (channel == null)
-            {
-                continue;
-            }
-
-            String id = channel.getId();
-
-            if (id == null || id.isEmpty())
-            {
-                continue;
-            }
-
-            if (FormControlKeys.isIKControlChannel(id))
-            {
-                this.applyIKControls(root, FormControlKeys.parseIKControlFormPath(id), channel, tick);
-                continue;
-            }
-
-            if (FormControlKeys.isPhysicsControlChannel(id))
-            {
-                this.applyPhysicsControls(root, FormControlKeys.parsePhysicsControlFormPath(id), channel, tick);
-                continue;
-            }
-
-            if (FormControlKeys.isWindControlChannel(id))
-            {
-                this.applyWindControls(root, FormControlKeys.parseWindControlFormPath(id), channel, tick);
-                continue;
-            }
-
-            PerLimbService.IKTargetPath ikPath = PerLimbService.parseIKTargetPath(id);
-
-            if (ikPath != null)
-            {
-                this.applyOverride(root, ikPath.formPath(), ikPath.controller(), channel, tick, transition, TargetKind.IK);
-                continue;
-            }
-
-            PerLimbService.PoleTargetPath polePath = PerLimbService.parsePoleTargetPath(id);
-
-            if (polePath != null)
-            {
-                this.applyOverride(root, polePath.formPath(), polePath.controller(), channel, tick, transition, TargetKind.POLE);
-                continue;
-            }
-
-            PerLimbService.PhysicsTargetPath physicsPath = PerLimbService.parsePhysicsTargetPath(id);
-
-            if (physicsPath != null)
-            {
-                this.applyPhysicsTarget(root, physicsPath.formPath(), physicsPath.rootBone(), channel, tick, transition);
-            }
-        }
+        this.applyFormTargetOverrides(root, tick, transition);
     }
 
-    private void applyIKControls(Form root, String formPath, KeyframeChannel<?> channel, float tick)
+    /**
+     * Layer the animated IK/physics/wind control and target properties of every
+     * model form in the tree into the transient renderer override maps. These
+     * properties only have an effect while animated — a static value means "no
+     * override, use the form's ik/physics config".
+     */
+    private void applyFormTargetOverrides(Form form, float tick, float transition)
     {
-        Form form = formPath == null || formPath.isEmpty() ? root : FormUtils.getForm(root, formPath);
-
-        if (!(form instanceof ModelForm modelForm))
+        if (form instanceof ModelForm modelForm)
         {
-            return;
+            if (modelForm.ikControls.isAnimated())
+            {
+                IKControls controls = modelForm.ikControls.evaluateAt(tick);
+
+                for (Map.Entry<String, IKControl> entry : controls.controls.entrySet())
+                {
+                    modelForm.ikControlOverrides.computeIfAbsent(entry.getKey(), (k) -> new IKControl()).copy(entry.getValue());
+                }
+            }
+
+            if (modelForm.physicsControls.isAnimated())
+            {
+                PhysicsControls controls = modelForm.physicsControls.evaluateAt(tick);
+
+                for (Map.Entry<String, PhysicsControl> entry : controls.controls.entrySet())
+                {
+                    modelForm.physicsControlOverrides.computeIfAbsent(entry.getKey(), (k) -> new PhysicsControl()).copy(entry.getValue());
+                }
+            }
+
+            if (modelForm.windControl.isAnimated())
+            {
+                if (modelForm.windControlOverride == null)
+                {
+                    modelForm.windControlOverride = new WindControl();
+                }
+
+                modelForm.windControlOverride.copy(modelForm.windControl.evaluateAt(tick));
+            }
+
+            for (ValueAnchor target : modelForm.ikTargets.getAnchors())
+            {
+                this.applyOverride(modelForm, target, tick, transition, TargetKind.IK);
+            }
+
+            for (ValueAnchor target : modelForm.poleTargets.getAnchors())
+            {
+                this.applyOverride(modelForm, target, tick, transition, TargetKind.POLE);
+            }
+
+            for (ValueAnchor target : modelForm.physicsTargets.getAnchors())
+            {
+                this.applyPhysicsTarget(modelForm, target, tick, transition);
+            }
         }
 
-        KeyframeSegment<?> segment = channel.find(tick);
-
-        if (segment == null)
+        for (BodyPart part : form.parts.getAllTyped())
         {
-            return;
+            Form child = part.getForm();
+
+            if (child != null)
+            {
+                this.applyFormTargetOverrides(child, tick, transition);
+            }
         }
-
-        Object value = segment.createInterpolated();
-
-        if (!(value instanceof IKControls controls))
-        {
-            return;
-        }
-
-        for (Map.Entry<String, IKControl> entry : controls.controls.entrySet())
-        {
-            modelForm.ikControlOverrides.computeIfAbsent(entry.getKey(), (k) -> new IKControl()).copy(entry.getValue());
-        }
-    }
-
-    private void applyPhysicsControls(Form root, String formPath, KeyframeChannel<?> channel, float tick)
-    {
-        Form form = formPath == null || formPath.isEmpty() ? root : FormUtils.getForm(root, formPath);
-
-        if (!(form instanceof ModelForm modelForm))
-        {
-            return;
-        }
-
-        KeyframeSegment<?> segment = channel.find(tick);
-
-        if (segment == null)
-        {
-            return;
-        }
-
-        Object value = segment.createInterpolated();
-
-        if (!(value instanceof PhysicsControls controls))
-        {
-            return;
-        }
-
-        for (Map.Entry<String, PhysicsControl> entry : controls.controls.entrySet())
-        {
-            modelForm.physicsControlOverrides.computeIfAbsent(entry.getKey(), (k) -> new PhysicsControl()).copy(entry.getValue());
-        }
-    }
-
-    private void applyWindControls(Form root, String formPath, KeyframeChannel<?> channel, float tick)
-    {
-        Form form = formPath == null || formPath.isEmpty() ? root : FormUtils.getForm(root, formPath);
-
-        if (!(form instanceof ModelForm modelForm))
-        {
-            return;
-        }
-
-        KeyframeSegment<?> segment = channel.find(tick);
-
-        if (segment == null)
-        {
-            return;
-        }
-
-        Object value = segment.createInterpolated();
-
-        if (!(value instanceof WindControl control))
-        {
-            return;
-        }
-
-        if (modelForm.windControlOverride == null)
-        {
-            modelForm.windControlOverride = new WindControl();
-        }
-
-        modelForm.windControlOverride.copy(control);
     }
 
     private enum TargetKind
@@ -1180,22 +1104,21 @@ public abstract class BaseFilmController
         IK, POLE
     }
 
-    private void applyOverride(Form root, String formPath, String targetId, KeyframeChannel<?> channel, float tick, float transition, TargetKind kind)
+    private void applyOverride(ModelForm modelForm, ValueAnchor target, float tick, float transition, TargetKind kind)
     {
-        Form form = formPath.isEmpty() ? root : FormUtils.getForm(root, formPath);
-
-        if (!(form instanceof ModelForm modelForm))
+        if (!target.isAnimated())
         {
             return;
         }
 
-        KeyframeSegment<?> segment = channel.find(tick);
+        Anchor anchor = target.evaluateAt(tick);
 
-        if (segment == null || !(segment.createInterpolated() instanceof Anchor anchor))
+        if (anchor == null)
         {
             return;
         }
 
+        String targetId = target.getId();
         Map<String, Vector3f> overrides = switch (kind)
         {
             case IK -> modelForm.ikTargetOverrides;
@@ -1251,21 +1174,21 @@ public abstract class BaseFilmController
      * its full position and hand the physics solver a 0..1 weight so it can ease the chain in/out from its own
      * tip (see {@link ModelPhysicsRuntime}).
      */
-    private void applyPhysicsTarget(Form root, String formPath, String rootBone, KeyframeChannel<?> channel, float tick, float transition)
+    private void applyPhysicsTarget(ModelForm modelForm, ValueAnchor target, float tick, float transition)
     {
-        Form form = formPath.isEmpty() ? root : FormUtils.getForm(root, formPath);
-
-        if (!(form instanceof ModelForm modelForm))
+        if (!target.isAnimated())
         {
             return;
         }
 
-        KeyframeSegment<?> segment = channel.find(tick);
+        Anchor anchor = target.evaluateAt(tick);
 
-        if (segment == null || !(segment.createInterpolated() instanceof Anchor anchor))
+        if (anchor == null)
         {
             return;
         }
+
+        String rootBone = target.getId();
 
         /* Pick the bound side and how present it is. Fade in/out blends to/from "no target"; a straight switch
          * between two real targets keeps the anchor's own lerp at full weight. */

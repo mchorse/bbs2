@@ -1,8 +1,11 @@
 package mchorse.bbs_mod.ui.framework.elements.input.keyframes;
 
 import mchorse.bbs_mod.camera.clips.overwrite.KeyframeClip;
-import mchorse.bbs_mod.film.replays.PerLimbService;
 import mchorse.bbs_mod.data.DataStorageUtils;
+import mchorse.bbs_mod.forms.FormUtils;
+import mchorse.bbs_mod.forms.forms.Form;
+import mchorse.bbs_mod.forms.states.StateProperties;
+import mchorse.bbs_mod.settings.values.core.ValuePoseTree;
 import mchorse.bbs_mod.data.types.BaseType;
 import mchorse.bbs_mod.data.types.ListType;
 import mchorse.bbs_mod.data.types.MapType;
@@ -206,14 +209,9 @@ public class UIKeyframeEditor extends UIElement
 
                 if (id.startsWith("pose"))
                 {
-                    PerLimbService.PoseBonePath path = PerLimbService.parsePoseBonePath(sheet.id);
-                    if (path != null)
-                        bone = path.formPath().isEmpty() ? currentFirst : path.formPath() + "/" + currentFirst;
-                    else
-                    {
-                        int i = sheet.id.lastIndexOf('/');
-                        bone = i >= 0 ? sheet.id.substring(0, i + 1) + currentFirst : currentFirst;
-                    }
+                    int i = sheet.id.lastIndexOf('/');
+
+                    bone = i >= 0 ? sheet.id.substring(0, i + 1) + currentFirst : currentFirst;
                     space = pose.poseEditor.transform.getSpace();
                 }
             }
@@ -226,14 +224,7 @@ public class UIKeyframeEditor extends UIElement
             {
                 String id = StringUtils.fileName(sheet.id);
 
-                PerLimbService.PoseBonePath poseBonePath = PerLimbService.parsePoseBonePath(sheet.id);
-
-                if (poseBonePath != null)
-                {
-                    bone = poseBonePath.formPath().isEmpty() ? poseBonePath.bone() : poseBonePath.formPath() + "/" + poseBonePath.bone();
-                    space = transform.transform.getSpace();
-                }
-                else if (id.startsWith("transform"))
+                if (id.startsWith("transform"))
                 {
                     int i = sheet.id.lastIndexOf('/');
 
@@ -244,23 +235,49 @@ public class UIKeyframeEditor extends UIElement
         }
         else if (editor instanceof UIPoseTransformKeyframeFactory poseTransform)
         {
-            UIKeyframeSheet sheet = this.getSheet(editor.getKeyframe());
+            String boneKey = this.getPoseBoneKey(this.getSheet(editor.getKeyframe()));
 
-            if (sheet != null)
+            if (boneKey != null)
             {
-                PerLimbService.PoseBonePath poseBonePath = PerLimbService.parsePoseBonePath(sheet.id);
-
-                if (poseBonePath != null)
-                {
-                    bone = poseBonePath.formPath().isEmpty() ? poseBonePath.bone() : poseBonePath.formPath() + "/" + poseBonePath.bone();
-                    space = poseTransform.transform.getSpace();
-                }
+                bone = boneKey;
+                space = poseTransform.transform.getSpace();
             }
         }
 
         if (bone != null)
         {
             return new Pair<>(bone, space);
+        }
+
+        return null;
+    }
+
+    /**
+     * The matrix-cache key ({@code [formPath/]<bone>}) of a per-bone pose sheet.
+     * Resolved from the backing property when it's a pose tree bone, with a
+     * fallback on the sheet id's {@code [formPath/]pose/<bone>} shape for
+     * sheets that carry no property (the animation state editor's bone tracks).
+     */
+    private String getPoseBoneKey(UIKeyframeSheet sheet)
+    {
+        if (sheet == null)
+        {
+            return null;
+        }
+
+        if (sheet.property != null && sheet.property.getParent() instanceof ValuePoseTree)
+        {
+            Form form = FormUtils.getForm(sheet.property);
+            String path = form == null ? "" : FormUtils.getPath(form);
+
+            return path.isEmpty() ? sheet.property.getId() : path + "/" + sheet.property.getId();
+        }
+
+        StateProperties.ParsedPath path = StateProperties.parseBoneKey(sheet.id);
+
+        if (path != null)
+        {
+            return path.formPath().isEmpty() ? path.name() : path.formPath() + "/" + path.name();
         }
 
         return null;

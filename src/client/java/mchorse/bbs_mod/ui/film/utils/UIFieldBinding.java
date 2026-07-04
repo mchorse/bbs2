@@ -3,7 +3,6 @@ package mchorse.bbs_mod.ui.film.utils;
 import mchorse.bbs_mod.l10n.keys.IKey;
 import mchorse.bbs_mod.settings.values.base.BaseKeyframeFactoryValue;
 import mchorse.bbs_mod.settings.values.base.BaseValue;
-import mchorse.bbs_mod.settings.values.base.BaseValueGroup;
 import mchorse.bbs_mod.ui.UIKeys;
 import mchorse.bbs_mod.ui.film.ICursor;
 import mchorse.bbs_mod.ui.film.IUIClipsDelegate;
@@ -20,9 +19,9 @@ import mchorse.bbs_mod.utils.MathUtils;
 import mchorse.bbs_mod.utils.clips.Clip;
 import mchorse.bbs_mod.utils.clips.Clips;
 import mchorse.bbs_mod.utils.colors.Colors;
+import mchorse.bbs_mod.utils.keyframes.AnimationEvaluator;
 import mchorse.bbs_mod.utils.keyframes.KeyframeChannel;
 
-import java.util.ArrayList;
 import java.util.List;
 import java.util.function.Consumer;
 
@@ -170,29 +169,7 @@ public class UIFieldBinding
      */
     public static List<BaseKeyframeFactoryValue<?>> collectTracked(BaseValue root)
     {
-        List<BaseKeyframeFactoryValue<?>> list = new ArrayList<>();
-
-        collectTracked(root, list);
-
-        return list;
-    }
-
-    private static void collectTracked(BaseValue root, List<BaseKeyframeFactoryValue<?>> out)
-    {
-        if (root instanceof BaseKeyframeFactoryValue<?> leaf)
-        {
-            if (leaf.hasTrack())
-            {
-                out.add(leaf);
-            }
-        }
-        else if (root instanceof BaseValueGroup group && !(root instanceof KeyframeChannel))
-        {
-            for (BaseValue child : group.getAll())
-            {
-                collectTracked(child, out);
-            }
-        }
+        return AnimationEvaluator.collectTracked(root);
     }
 
     /**

@@ -71,6 +71,7 @@ import mchorse.bbs_mod.utils.clips.Clip;
 import mchorse.bbs_mod.utils.clips.Clips;
 import mchorse.bbs_mod.utils.colors.Colors;
 import mchorse.bbs_mod.utils.joml.Vectors;
+import mchorse.bbs_mod.utils.keyframes.AnimationEvaluator;
 import mchorse.bbs_mod.utils.keyframes.KeyframeChannel;
 import mchorse.bbs_mod.utils.keyframes.KeyframeSegment;
 import mchorse.bbs_mod.utils.presets.PresetManager;
@@ -1192,27 +1193,13 @@ public class UIFilmPanel extends UIDataDashboardPanel<Film> implements IFlightSu
                 this.freezeProperty((BaseKeyframeFactoryValue) copy.props.get(property.getId()), property, tick);
             }
 
-            for (Map.Entry<String, KeyframeChannel> entry : replay.properties.properties.entrySet())
+            /* Freeze the copied form's animated properties at the tick too */
+            if (copy.form.get() != null)
             {
-                KeyframeChannel channel = entry.getValue();
-
-                if (channel.isEmpty())
+                for (BaseKeyframeFactoryValue<?> property : AnimationEvaluator.collectTracked(copy.form.get()))
                 {
-                    continue;
-                }
-
-                KeyframeChannel newChannel = new KeyframeChannel(channel.getId(), channel.getFactory());
-                KeyframeSegment segment = channel.find(tick);
-
-                if (segment != null)
-                {
-                    newChannel.insert(0, segment.createInterpolated());
-                }
-
-                if (!newChannel.isEmpty())
-                {
-                    copy.properties.properties.put(newChannel.getId(), newChannel);
-                    copy.properties.add(newChannel);
+                    this.freezeProperty((BaseKeyframeFactoryValue) property, (BaseKeyframeFactoryValue) property, tick);
+                    property.removeTrack();
                 }
             }
 
@@ -1276,21 +1263,6 @@ public class UIFilmPanel extends UIDataDashboardPanel<Film> implements IFlightSu
             BaseValue.edit(film, (f) ->
             {
                 rp.props.copyOver(recorder.props, 0);
-
-                Form form = rp.form.get();
-
-                if (form != null)
-                {
-                    for (Map.Entry<String, KeyframeChannel> entry : recorder.properties.properties.entrySet())
-                    {
-                        KeyframeChannel channel = rp.properties.getOrCreate(form, entry.getKey());
-
-                        if (channel != null && entry.getValue() != null)
-                        {
-                            channel.copyOver(entry.getValue(), 0);
-                        }
-                    }
-                }
 
                 f.inventory.fromData(recorder.inventory.toData());
                 f.hp.set(recorder.hp);

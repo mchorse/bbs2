@@ -163,8 +163,8 @@ public class UIModelFormPanel extends UIFormPanel<ModelForm>
 
         ModelInstance model = ModelFormRenderer.getModel(this.form);
 
-        this.poseEditor.setValuePose(form.pose);
-        this.poseEditor.setPose(form.pose.get(), model == null ? this.form.model.get() : model.poseGroup);
+        this.poseEditor.setPoseTree(form.pose);
+        this.poseEditor.setPose(form.pose.buildStaticPose(), model == null ? this.form.model.get() : model.poseGroup);
         this.poseEditor.fillGroups(model == null ? null : model.model, model == null ? null : model.flippedParts, true, model == null ? null : model.disabledBones);
         this.color.setColor(form.color.get().getARGBColor());
 

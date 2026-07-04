@@ -8,6 +8,7 @@ import mchorse.bbs_mod.camera.values.ValuePoint;
 import mchorse.bbs_mod.film.Film;
 import mchorse.bbs_mod.forms.entities.IEntity;
 import mchorse.bbs_mod.forms.forms.Form;
+import mchorse.bbs_mod.settings.values.base.BaseKeyframeFactoryValue;
 import mchorse.bbs_mod.settings.values.core.ValueForm;
 import mchorse.bbs_mod.settings.values.core.ValueGroup;
 import mchorse.bbs_mod.settings.values.core.ValueString;
@@ -16,6 +17,8 @@ import mchorse.bbs_mod.settings.values.numeric.ValueFloat;
 import mchorse.bbs_mod.settings.values.numeric.ValueInt;
 import mchorse.bbs_mod.utils.clips.Clip;
 import mchorse.bbs_mod.utils.clips.Clips;
+import mchorse.bbs_mod.utils.keyframes.AnimationEvaluator;
+import mchorse.bbs_mod.utils.keyframes.Keyframe;
 import net.minecraft.entity.LivingEntity;
 
 import java.util.List;
@@ -24,7 +27,6 @@ public class Replay extends ValueGroup
 {
     public final ValueForm form = new ValueForm("form");
     public final ReplayProperties props = new ReplayProperties("props");
-    public final FormProperties properties = new FormProperties("properties");
     public final Clips actions = new Clips("actions", BBSMod.getFactoryActionClips());
 
     public final ValueBoolean enabled = new ValueBoolean("enabled", true);
@@ -56,7 +58,6 @@ public class Replay extends ValueGroup
 
         this.add(this.form);
         this.add(this.props);
-        this.add(this.properties);
         this.add(this.actions);
 
         this.add(this.enabled);
@@ -127,8 +128,19 @@ public class Replay extends ValueGroup
     public void shift(float tick)
     {
         this.props.shift(tick);
-        this.properties.shift(tick);
         this.actions.shift(tick);
+
+        /* Form animation lives in tracks embedded all over the form tree */
+        if (this.form.get() != null)
+        {
+            for (BaseKeyframeFactoryValue<?> property : AnimationEvaluator.collectTracked(this.form.get()))
+            {
+                for (Keyframe<?> keyframe : property.getTrack().getKeyframes())
+                {
+                    keyframe.setTick(keyframe.getTick() + tick);
+                }
+            }
+        }
     }
 
     public void applyActions(LivingEntity actor, SuperFakePlayer fakePlayer, Film film, int tick)

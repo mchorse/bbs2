@@ -9,7 +9,9 @@ import mchorse.bbs_mod.cubic.animation.ActionsConfig;
 import mchorse.bbs_mod.film.BaseFilmController;
 import mchorse.bbs_mod.film.Film;
 import mchorse.bbs_mod.film.replays.Replay;
+import mchorse.bbs_mod.settings.values.base.BaseKeyframeFactoryValue;
 import mchorse.bbs_mod.settings.values.base.BaseValue;
+import mchorse.bbs_mod.settings.values.core.ValuePoseTree;
 import mchorse.bbs_mod.forms.FormUtils;
 import mchorse.bbs_mod.forms.entities.IEntity;
 import mchorse.bbs_mod.forms.entities.StubEntity;
@@ -21,6 +23,7 @@ import mchorse.bbs_mod.settings.values.ui.ValueMotionPath;
 import mchorse.bbs_mod.ui.utils.TransformSpace;
 import mchorse.bbs_mod.utils.Pair;
 import mchorse.bbs_mod.utils.colors.Colors;
+import mchorse.bbs_mod.utils.keyframes.AnimationEvaluator;
 import mchorse.bbs_mod.utils.keyframes.Keyframe;
 import mchorse.bbs_mod.utils.keyframes.KeyframeChannel;
 import net.fabricmc.fabric.api.client.rendering.v1.WorldRenderContext;
@@ -455,13 +458,16 @@ public class MotionPath
         }
 
         TreeSet<Float> ticks = new TreeSet<>();
-        String boneName = bonePath.contains(".") ? bonePath.substring(bonePath.lastIndexOf('.') + 1) : bonePath;
+        String boneName = bonePath.contains("/") ? bonePath.substring(bonePath.lastIndexOf('/') + 1) : bonePath;
 
-        for (KeyframeChannel<?> channel : replay.properties.properties.values())
+        if (replay.form.get() != null)
         {
-            if (channel.getId() != null && channel.getId().contains(boneName))
+            for (BaseKeyframeFactoryValue<?> property : AnimationEvaluator.collectTracked(replay.form.get()))
             {
-                collectTicks(ticks, channel);
+                if (property.getParent() instanceof ValuePoseTree && property.getId().equals(boneName))
+                {
+                    collectTicks(ticks, property.getTrack());
+                }
             }
         }
 
@@ -476,7 +482,7 @@ public class MotionPath
         replay.props.apply(tick, entity);
         entity.update();
         entity.getForm().update(entity);
-        replay.properties.applyProperties(entity.getForm(), tick);
+        AnimationEvaluator.evaluate(entity.getForm(), tick);
 
         Matrix4f matrix = BaseFilmController.getBoneCompositeMatrix(entities, entity, replay, 0D, 0D, 0D, 0F, bonePath, false);
 
@@ -609,10 +615,13 @@ public class MotionPath
             last = Math.max(last, lastTick(channel));
         }
 
-        for (KeyframeChannel<?> channel : replay.properties.properties.values())
+        if (replay.form.get() != null)
         {
-            first = Math.min(first, firstTick(channel));
-            last = Math.max(last, lastTick(channel));
+            for (BaseKeyframeFactoryValue<?> property : AnimationEvaluator.collectTracked(replay.form.get()))
+            {
+                first = Math.min(first, firstTick(property.getTrack()));
+                last = Math.max(last, lastTick(property.getTrack()));
+            }
         }
 
         return last < first ? null : new float[] {first, last};
@@ -661,10 +670,13 @@ public class MotionPath
         signature(builder, replay.props.y);
         signature(builder, replay.props.z);
 
-        for (KeyframeChannel<?> channel : replay.properties.properties.values())
+        if (replay.form.get() != null)
         {
-            builder.append('#').append(channel.getId());
-            signature(builder, channel);
+            for (BaseKeyframeFactoryValue<?> property : AnimationEvaluator.collectTracked(replay.form.get()))
+            {
+                builder.append('#').append(FormUtils.getPropertyPath(property));
+                signature(builder, property);
+            }
         }
 
         return builder.toString();

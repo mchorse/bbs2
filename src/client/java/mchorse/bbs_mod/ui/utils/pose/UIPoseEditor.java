@@ -58,7 +58,7 @@ public class UIPoseEditor extends UIElement
         this.groups.list.h(UIStringList.DEFAULT_HEIGHT * 8 - 8);
         this.groups.list.context(() ->
         {
-            UIDataContextMenu menu = new UIDataContextMenu(PoseManager.INSTANCE, this.group, () -> this.pose.toData(), this::pastePose);
+            UIDataContextMenu menu = new UIDataContextMenu(PoseManager.INSTANCE, this.group, this::toPoseData, this::pastePose);
             UIIcon flip = new UIIcon(Icons.CONVERT, (b) -> this.flipPose());
 
             flip.tooltip(UIKeys.POSE_CONTEXT_FLIP_POSE);
@@ -180,9 +180,25 @@ public class UIPoseEditor extends UIElement
 
             for (String key : keys)
             {
-                consumer.accept(this.pose.get(key));
+                consumer.accept(this.getTransform(key));
             }
         }
+    }
+
+    /**
+     * The bone transform edits are written into. The plain pose editor works on
+     * a {@link Pose} aggregate; tree-backed subclasses resolve the bone's own
+     * property value instead.
+     */
+    protected PoseTransform getTransform(String bone)
+    {
+        return this.pose.get(bone);
+    }
+
+    /** Serialized aggregate pose for the preset manager's save action. */
+    protected MapType toPoseData()
+    {
+        return this.pose.toData();
     }
 
     public Pose getPose()
@@ -200,12 +216,24 @@ public class UIPoseEditor extends UIElement
 
     protected void pastePose(MapType data)
     {
-        this.restoreSelectionAfter(() -> this.pose.fromData(data));
+        this.restoreSelectionAfter(() -> this.applyPoseData(data));
     }
 
     protected void flipPose()
     {
-        this.restoreSelectionAfter(() -> this.pose.flip(this.flippedParts));
+        this.restoreSelectionAfter(this::performFlip);
+    }
+
+    /** Write a serialized aggregate pose into the edited pose (paste). */
+    protected void applyPoseData(MapType data)
+    {
+        this.pose.fromData(data);
+    }
+
+    /** Mirror the edited pose across the model's symmetry. */
+    protected void performFlip()
+    {
+        this.pose.flip(this.flippedParts);
     }
 
     private void restoreSelectionAfter(Runnable action)
@@ -311,7 +339,7 @@ public class UIPoseEditor extends UIElement
         {
             for (Map.Entry<String, BoneEdit> target : UIPoseEditor.this.resolveBoneEdits(this.isMirrorEdit(), this.isAlternateInvert()).entrySet())
             {
-                UIPoseEditor.this.applyToBone(target.getValue(), UIPoseEditor.this.pose.get(target.getKey()), consumer);
+                UIPoseEditor.this.applyToBone(target.getValue(), UIPoseEditor.this.getTransform(target.getKey()), consumer);
             }
         }
 
@@ -359,7 +387,7 @@ public class UIPoseEditor extends UIElement
 
         lastLimb = primary;
 
-        PoseTransform poseTransform = this.pose.get(primary);
+        PoseTransform poseTransform = this.getTransform(primary);
 
         this.fix.setValue(poseTransform.fix);
         this.color.setColor(poseTransform.color.getARGBColor());
@@ -371,7 +399,7 @@ public class UIPoseEditor extends UIElement
     {
         for (String bone : this.groups.list.getCurrent())
         {
-            consumer.accept(this.pose.get(bone));
+            consumer.accept(this.getTransform(bone));
         }
     }
 
