@@ -197,8 +197,6 @@
 	"bbs.config.recording.countdown-comment": "Отсчёт начала записи (в секундах)",
 	"bbs.config.recording.overlays": "Оверлеи",
 	"bbs.config.recording.overlays-comment": "Будут ли отображаться оверлеи записи (отсчёт, данный тик записи и предпросмотр границ камеры)",
-	"bbs.config.recording.pose_transform_overlays": "Доп. оверлеи",
-	"bbs.config.recording.pose_transform_overlays-comment": "Сколько доп. дорожек pose и transform формы будут иметь (перезайдите в мир чтобы новое число оверлеев отобразилось)",
 	"bbs.config.recording.swipe_damage": "Урон взмаха",
 	"bbs.config.recording.swipe_damage-comment": "Когда клип взмахнуть будет записан, также будет клип аттаки вставлен после него",
 	"bbs.config.recording.title": "Запись",

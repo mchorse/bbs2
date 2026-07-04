@@ -118,8 +118,6 @@
     "bbs.config.recording.countdown-comment": "Kayıt geri sayımı (saniye cinsinden)",
     "bbs.config.recording.overlays": "Ek göstergeler",
     "bbs.config.recording.overlays-comment": "Kayıt ek göstergelerinin görüntülenip görüntülenmeyeceğini belirler (sayaç, tick ve kamera önizlemesi gibi)",
-    "bbs.config.recording.pose_transform_overlays": "Ek hatlar",
-    "bbs.config.recording.pose_transform_overlays-comment": "Formların kaç tane daha fazladan poz ve dönüşüm hatlarına sahip olacağını belirler (ek hat sayısını yenilemek için dünyaya yeniden giriş yapın)",
     "bbs.config.recording.swipe_damage": "Kol sallama hasarı",
     "bbs.config.recording.swipe_damage-comment": "Kol sallama eylemi kaydedildiğinde otomatik bir saldırı eylemi de ekle",
     "bbs.config.recording.title": "Kayıt alma",

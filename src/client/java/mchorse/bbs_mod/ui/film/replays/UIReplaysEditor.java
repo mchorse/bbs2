@@ -158,12 +158,11 @@ public class UIReplaysEditor extends UIElement
         putColors(Colors.YELLOW, "yaw", "lighting");
         putColors(Colors.CYAN, "pitch");
         putColors(Colors.MAGENTA, "bodyYaw", "actions", "settings");
-        putColors(Colors.ORANGE, "pose_overlay", "item_main_hand", "item_off_hand", "item_head", "item_chest", "item_legs", "item_feet", "user2", "user6");
+        putColors(Colors.ORANGE, "item_main_hand", "item_off_hand", "item_head", "item_chest", "item_legs", "item_feet", "user2", "user6");
 
         COLORS.put("visible", Colors.WHITE & Colors.RGB);
         COLORS.put("pose", Colors.RED);
         COLORS.put("physics_targets", Colors.MAGENTA);
-        COLORS.put("transform_overlay", 0xaaff00);
         COLORS.put("color", Colors.INACTIVE);
         COLORS.put("shape_keys", Colors.PINK);
     }
@@ -214,8 +213,6 @@ public class UIReplaysEditor extends UIElement
     {
         String topLevel = StringUtils.fileName(key);
 
-        if (topLevel.startsWith("pose_overlay")) return COLORS.get("pose_overlay");
-        if (topLevel.startsWith("transform_overlay")) return COLORS.get("transform_overlay");
         if (COLORS.containsKey(topLevel)) return COLORS.get(topLevel);
 
         return Colors.BLUE;
@@ -250,7 +247,7 @@ public class UIReplaysEditor extends UIElement
         }
 
         /* Bone tracks and whole-pose tracks */
-        if (parent.equals("pose") || last.equals("pose") || last.startsWith("pose_overlay"))
+        if (parent.equals("pose") || last.equals("pose"))
         {
             return TimelineSection.POSE;
         }

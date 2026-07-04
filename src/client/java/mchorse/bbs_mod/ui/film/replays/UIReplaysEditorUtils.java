@@ -1356,10 +1356,8 @@ public class UIReplaysEditorUtils
 
         String prefix = formPath.isEmpty() ? "" : formPath + FormUtils.PATH_SEPARATOR;
 
-        /* The whole-pose track (animation states) is matched exactly so per-bone tracks ("pose/<bone>")
-         * are excluded, while every overlay track - the default "pose_overlay" and the numbered ones
-         * ("pose_overlay0", "pose_overlay1", ...) - is matched by prefix, consistent with FormUtils.isPoseProperty. */
-        return sheet.id.equals(prefix + "pose") || sheet.id.startsWith(prefix + "pose_overlay");
+        /* The whole-pose track is matched exactly so per-bone tracks ("pose/<bone>") are excluded */
+        return sheet.id.equals(prefix + "pose");
     }
 
     private static void forceSelectInSheet(IUIKeyframeGraph graph, UIKeyframeSheet sheet, Keyframe keyframe)

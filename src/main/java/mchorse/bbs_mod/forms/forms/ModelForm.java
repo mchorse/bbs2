@@ -1,6 +1,5 @@
 package mchorse.bbs_mod.forms.forms;
 
-import mchorse.bbs_mod.BBSSettings;
 import mchorse.bbs_mod.cubic.animation.ActionsConfig;
 import mchorse.bbs_mod.cubic.ik.IKControl;
 import mchorse.bbs_mod.cubic.ik.IKControls;
@@ -17,18 +16,14 @@ import mchorse.bbs_mod.settings.values.base.BaseKeyframeFactoryValue;
 import mchorse.bbs_mod.settings.values.core.ValueColor;
 import mchorse.bbs_mod.settings.values.core.ValueData;
 import mchorse.bbs_mod.settings.values.core.ValueLink;
-import mchorse.bbs_mod.settings.values.core.ValuePose;
 import mchorse.bbs_mod.settings.values.core.ValuePoseTree;
 import mchorse.bbs_mod.settings.values.core.ValueString;
 import mchorse.bbs_mod.settings.values.numeric.ValueBoolean;
 import mchorse.bbs_mod.utils.colors.Color;
 import mchorse.bbs_mod.utils.keyframes.factories.KeyframeFactories;
-import mchorse.bbs_mod.utils.pose.Pose;
 import org.joml.Vector3f;
 
-import java.util.ArrayList;
 import java.util.HashMap;
-import java.util.List;
 import java.util.Map;
 
 public class ModelForm extends Form
@@ -37,7 +32,6 @@ public class ModelForm extends Form
     public final ValueMaterialTextures materialTextures = new ValueMaterialTextures("material_textures");
     public final ValueString model = new ValueString("model", "");
     public final ValuePoseTree pose = new ValuePoseTree("pose");
-    public final ValuePose poseOverlay = new ValuePose("pose_overlay", new Pose());
     public final ValueActionsConfig actions = new ValueActionsConfig("actions", new ActionsConfig());
     public final ValueColor color = new ValueColor("color", Color.white());
     public final ValueShapeKeys shapeKeys = new ValueShapeKeys("shape_keys", new ShapeKeys());
@@ -55,8 +49,6 @@ public class ModelForm extends Form
     public final BaseKeyframeFactoryValue<IKControls> ikControls = new BaseKeyframeFactoryValue<>("ik_controls", KeyframeFactories.IK, new IKControls());
     public final BaseKeyframeFactoryValue<PhysicsControls> physicsControls = new BaseKeyframeFactoryValue<>("physics_controls", KeyframeFactories.PHYSICS, new PhysicsControls());
     public final BaseKeyframeFactoryValue<WindControl> windControl = new BaseKeyframeFactoryValue<>("wind_control", KeyframeFactories.WIND, new WindControl());
-
-    public final List<ValuePose> additionalOverlays = new ArrayList<>();
 
     public final transient Map<String, Vector3f> ikTargetOverrides = new HashMap<>();
     public final transient Map<String, Vector3f> poleTargetOverrides = new HashMap<>();
@@ -86,16 +78,6 @@ public class ModelForm extends Form
         this.add(this.materialTextures);
         this.add(this.model);
         this.add(this.pose);
-        this.add(this.poseOverlay);
-
-        for (int i = 0; i < BBSSettings.recordingPoseTransformOverlays.get(); i++)
-        {
-            ValuePose valuePose = new ValuePose("pose_overlay" + i, new Pose());
-
-            this.additionalOverlays.add(valuePose);
-            this.add(valuePose);
-        }
-
         this.add(this.actions);
         this.add(this.color);
         this.add(this.shapeKeys);

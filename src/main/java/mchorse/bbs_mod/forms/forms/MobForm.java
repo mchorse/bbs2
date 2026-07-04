@@ -15,7 +15,6 @@ public class MobForm extends Form
     public final ValueBoolean slim = new ValueBoolean("slim", false);
 
     public final ValuePose pose = new ValuePose("pose", new Pose());
-    public final ValuePose poseOverlay = new ValuePose("pose_overlay", new Pose());
 
     public MobForm()
     {
@@ -24,7 +23,6 @@ public class MobForm extends Form
         this.add(this.mobID);
         this.add(this.mobNBT);
         this.add(this.pose);
-        this.add(this.poseOverlay);
         this.add(this.texture);
         this.add(this.slim);
     }

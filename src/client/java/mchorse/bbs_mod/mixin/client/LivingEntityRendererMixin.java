@@ -23,31 +23,9 @@ public abstract class LivingEntityRendererMixin
     public void onSetAngles(LivingEntity livingEntity, float f, float g, MatrixStack matrixStack, VertexConsumerProvider vertexConsumerProvider, int i, CallbackInfo info)
     {
         Pose pose = MobFormRenderer.getCurrentPose();
-        Pose poseOverlay = MobFormRenderer.getCurrentPoseOverlay();
 
         if (pose != null)
         {
-            pose = pose.copy();
-
-            for (Map.Entry<String, PoseTransform> transformEntry : poseOverlay.transforms.entrySet())
-            {
-                PoseTransform poseTransform = pose.get(transformEntry.getKey());
-                PoseTransform value = transformEntry.getValue();
-
-                if (value.fix != 0)
-                {
-                    poseTransform.translate.lerp(value.translate, value.fix);
-                    poseTransform.scale.lerp(value.scale, value.fix);
-                    poseTransform.rotate.lerp(value.rotate, value.fix);
-                }
-                else
-                {
-                    poseTransform.translate.add(value.translate);
-                    poseTransform.scale.add(value.scale).sub(1, 1, 1);
-                    poseTransform.rotate.add(value.rotate);
-                }
-            }
-
             Map<String, ModelPart> parts = MobFormRenderer.getParts().get(livingEntity.getClass());
 
             if (parts != null)

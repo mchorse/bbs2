@@ -131,8 +131,6 @@
     "bbs.config.recording.countdown-comment": "Thời gian đếm ngược ghi hình (tính bằng giây)",
     "bbs.config.recording.overlays": "Overlay",
     "bbs.config.recording.overlays-comment": "Hiển thị các thông tin (đếm ngược, tick và camera) khi đang ghi hình",
-    "bbs.config.recording.pose_transform_overlays": "Overlay bổ sung",
-    "bbs.config.recording.pose_transform_overlays-comment": "Số lượng track pose và transform bổ sung cho form (login lại world để áp dụng)",
     "bbs.config.recording.swipe_damage": "Quét gây sát thương",
     "bbs.config.recording.swipe_damage-comment": "Khi hành động quét được quay lại, hãy tự động chèn thêm một clip hành động tấn công",
     "bbs.config.recording.title": "Ghi hình",

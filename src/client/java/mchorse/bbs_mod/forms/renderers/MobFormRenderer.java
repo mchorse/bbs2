@@ -53,7 +53,6 @@ public class MobFormRenderer extends FormRenderer<MobForm> implements ITickable
     private static final Map<Class, Map<String, ModelPart>> parts = new HashMap<>();
     private static final Map<ModelPart, Transform> cache = new HashMap<>();
     private static Pose currentPose;
-    private static Pose currentPoseOverlay;
 
     public static final GameProfile WIDE = new GameProfile(UUID.fromString("b99a2400-28a8-4288-92dc-924beafbf756"), "McHorseYT");
     public static final GameProfile SLIM = new GameProfile(UUID.fromString("5477bd28-e672-4f87-a209-c03cf75f3606"), "osmiq");
@@ -71,11 +70,6 @@ public class MobFormRenderer extends FormRenderer<MobForm> implements ITickable
     public static Pose getCurrentPose()
     {
         return currentPose;
-    }
-
-    public static Pose getCurrentPoseOverlay()
-    {
-        return currentPoseOverlay;
     }
 
     public static Map<Class, Map<String, ModelPart>> getParts()
@@ -332,11 +326,10 @@ public class MobFormRenderer extends FormRenderer<MobForm> implements ITickable
             }
 
             currentPose = this.form.pose.get();
-            currentPoseOverlay = this.form.poseOverlay.get();
 
             MinecraftClient.getInstance().getEntityRenderDispatcher().render(this.entity, 0D, 0D, 0D, 0F, context.getTransition(), context.stack, consumers, light);
 
-            currentPose = currentPoseOverlay = null;
+            currentPose = null;
 
             consumers.draw();
             CustomVertexConsumerProvider.clearRunnables();

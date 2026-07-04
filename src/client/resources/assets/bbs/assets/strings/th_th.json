@@ -131,8 +131,6 @@
     "bbs.config.recording.countdown-comment": "การนับถอยหลังก่อนการบันทึก (เป็นวินาที)",
     "bbs.config.recording.overlays": "ภาพซ้อนทับ",
     "bbs.config.recording.overlays-comment": "เลือกว่าจะแสดงการซ้อนทับระหว่างบันทึกหรือไม่ (ตัวนับ, เวลาปัจจุบัน, และตัวอย่างกล้องจะถูกแสดง)",
-    "bbs.config.recording.pose_transform_overlays": "การแสดงผลซ้อนเพิ่มเติม",
-    "bbs.config.recording.pose_transform_overlays-comment": "ตั้งจำนวนท่าทางและเส้นควบคุมการเคลื่อนไหวเพิ่มเติมที่ตัวแบบจะมี",
     "bbs.config.recording.swipe_damage": "ความเสียหายจากการฟาด",
     "bbs.config.recording.swipe_damage-comment": "เมื่อคลิปการฟาดถูกสร้างเสร็จ, ระบบจะเพิ่มคลิปการโจมตีอัตโนมัติทันที",
     "bbs.config.recording.title": "การบันทึก",

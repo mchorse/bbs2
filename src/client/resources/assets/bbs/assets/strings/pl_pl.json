@@ -127,8 +127,6 @@
     "bbs.config.recording.countdown-comment": "Odliczanie nagrywania (w sekundach)",
     "bbs.config.recording.overlays": "Nakładki",
     "bbs.config.recording.overlays-comment": "Czy będą wyświetlane nakładki nagrywania (licznik, bieżący tik i podgląd z kamery)",
-    "bbs.config.recording.pose_transform_overlays": "Dodatkowe nakładki",
-    "bbs.config.recording.pose_transform_overlays-comment": "Ile dodatkowych ścieżek pozycji i transformacji formy będą miały (zaloguj się ponownie do świata, aby odświeżyć liczbę nakładek)",
     "bbs.config.recording.swipe_damage": "Obrażenia od machnięcia",
     "bbs.config.recording.swipe_damage-comment": "Gdy klip akcji machnięcia jest nagrany, wstaw również automatycznie klip akcji ataku",
     "bbs.config.recording.title": "Nagrywanie",

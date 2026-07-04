@@ -129,8 +129,6 @@
     "bbs.config.recording.countdown-comment": "Відлік до початку запису (в секундах)",
     "bbs.config.recording.overlays": "Накладання",
     "bbs.config.recording.overlays-comment": "Чи будуть відображатися накладення запису (будуть відображатися лічильник, поточний тик і попередній перегляд камери)",
-    "bbs.config.recording.pose_transform_overlays": "Додаткове накладання",
-    "bbs.config.recording.pose_transform_overlays-comment": "Скільки додаткових поз і трансформацій буде (перезайдіть у світ, щоб оновити кількість накладок)",
     "bbs.config.recording.swipe_damage": "Пошкодження від змахування",
     "bbs.config.recording.swipe_damage-comment": "Коли буде записано кліп дії змахування, вставить також кліп дії автоматичної атаки",
     "bbs.config.recording.title": "Запис",

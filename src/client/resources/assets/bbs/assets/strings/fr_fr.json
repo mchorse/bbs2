@@ -122,8 +122,6 @@
     "bbs.config.recording.countdown": "Compte à rebours d'enregistrement",
     "bbs.config.recording.countdown-comment": "Compte à rebours d'enregistrement (en secondes)",
     "bbs.config.recording.overlays-comment": "Indique si les superpositions d'enregistrement seront affichées (compteur, tick actuel et aperçu de la caméra seront visibles).",
-    "bbs.config.recording.pose_transform_overlays": "Overlays additionnels",
-    "bbs.config.recording.pose_transform_overlays-comment": "Nombre de pistes supplémentaires de pose et de transformation que les formes auront (reconnectez-vous au monde ou rechargez la scène pour actualiser le nombre d'overlays)",
     "bbs.config.recording.swipe_damage-comment": "Quand l'action \"swipe\" s'enregistre, un clip d'action \"Attaque\" s'insère automatiquement.",
     "bbs.config.recording.title": "Enregistrement",
     "bbs.config.recording.tooltip": "Concerne le systeme d'enregistrement du joueur",

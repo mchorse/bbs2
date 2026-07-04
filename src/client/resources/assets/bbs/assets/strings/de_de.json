@@ -125,8 +125,6 @@
     "bbs.config.recording.countdown-comment": "Aufnahme Countdown (in Sekunden)",
     "bbs.config.recording.overlays": "Überlagen",
     "bbs.config.recording.overlays-comment": "Ob Aufzeichnungs-Überlagen angezeigt werden sollen (Zähler, aktueller Tick und Kamera-Vorschau werden angezeigt)",
-    "bbs.config.recording.pose_transform_overlays": "Zusätzliche Überlagerungen",
-    "bbs.config.recording.pose_transform_overlays-comment": "Wie viele zusätzliche Posen- und Transformations- Spuren Formen haben werden. (Logge dich erneut in die Welt ein um die Anzahl der Überlagerungen zu aktualisieren)",
     "bbs.config.recording.swipe_damage": "Schlag-Schaden",
     "bbs.config.recording.swipe_damage-comment": "Wenn ein Schlag-Clip aufgenommen wird, fügt es automatisch einen Attack-Aktions Clip ein",
     "bbs.config.recording.title": "Aufnahme",

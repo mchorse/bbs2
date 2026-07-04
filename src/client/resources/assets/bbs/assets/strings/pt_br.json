@@ -132,8 +132,6 @@
     "bbs.config.recording.countdown-comment": "Contagem de Gravação (em segundos)",
     "bbs.config.recording.overlays": "Sobreposições",
     "bbs.config.recording.overlays-comment": "Se as sobreposições de gravação serão exibidas (contador, tick atual e visualização da câmera serão exibidos)",
-    "bbs.config.recording.pose_transform_overlays": "Sobreposições adicionais",
-    "bbs.config.recording.pose_transform_overlays-comment": "Quantas faixas de pose e transform adicionais as formas terão (entra novamente no mundo para atualizar o número de sobreposições)",
     "bbs.config.recording.swipe_damage": "Dano de bater",
     "bbs.config.recording.swipe_damage-comment": "Quando o clipe da ação de bater for gravada, tambem insira um clipe de ação de ataque automatico",
     "bbs.config.recording.title": "Gravação",
