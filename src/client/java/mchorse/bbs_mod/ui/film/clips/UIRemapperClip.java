@@ -4,6 +4,7 @@ import mchorse.bbs_mod.camera.clips.modifiers.RemapperClip;
 import mchorse.bbs_mod.ui.UIKeys;
 import mchorse.bbs_mod.ui.film.IUIClipsDelegate;
 import mchorse.bbs_mod.ui.film.utils.UIFieldBinding;
+import mchorse.bbs_mod.ui.framework.UIContext;
 import mchorse.bbs_mod.ui.framework.elements.input.UITrackpad;
 
 public class UIRemapperClip extends UIClip<RemapperClip>
@@ -39,5 +40,18 @@ public class UIRemapperClip extends UIClip<RemapperClip>
         super.fillData();
 
         this.factor.setValue(this.clip.factor.get());
+    }
+
+    @Override
+    public void render(UIContext context)
+    {
+        /* The factor is always animated (seeded ramp), so keep the field showing
+         * its value at the playhead — fillData alone doesn't track the cursor */
+        if (!this.factor.isDragging() && !this.factor.textbox.isFocused())
+        {
+            this.factor.setValue(this.clip.factor.evaluateAt(UIFieldBinding.cursorTick(this.editor, this.clip.factor)));
+        }
+
+        super.render(context);
     }
 }

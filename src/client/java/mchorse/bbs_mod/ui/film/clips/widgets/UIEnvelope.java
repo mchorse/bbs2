@@ -5,6 +5,7 @@ import mchorse.bbs_mod.settings.values.base.BaseValue;
 import mchorse.bbs_mod.ui.UIKeys;
 import mchorse.bbs_mod.ui.film.clips.UIClip;
 import mchorse.bbs_mod.ui.film.utils.UIFieldBinding;
+import mchorse.bbs_mod.ui.framework.UIContext;
 import mchorse.bbs_mod.ui.framework.elements.UIElement;
 import mchorse.bbs_mod.ui.framework.elements.buttons.UIIcon;
 import mchorse.bbs_mod.ui.framework.elements.buttons.UIIcons;
@@ -171,6 +172,19 @@ public class UIEnvelope extends UIElement
 
         this.fadeIn.setValue(TimeUtils.toTime(envelope.fadeIn.get().intValue()));
         this.fadeOut.setValue(TimeUtils.toTime(envelope.fadeOut.get().intValue()));
+    }
+
+    @Override
+    public void render(UIContext context)
+    {
+        /* In keyframes mode the factor field is shown and animated, so keep it
+         * showing its value at the playhead (fillData alone doesn't track the cursor) */
+        if (this.factor.hasParent() && !this.factor.isDragging() && !this.factor.textbox.isFocused())
+        {
+            this.factor.setValue(this.get().factor.evaluateAt(UIFieldBinding.cursorTick(this.panel.editor, this.get().factor)));
+        }
+
+        super.render(context);
     }
 
     public Envelope get()
