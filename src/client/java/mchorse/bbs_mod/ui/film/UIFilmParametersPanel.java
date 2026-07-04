@@ -2,10 +2,12 @@ package mchorse.bbs_mod.ui.film;
 
 import mchorse.bbs_mod.BBSColors;
 import mchorse.bbs_mod.film.replays.Replay;
+import mchorse.bbs_mod.forms.forms.Form;
 import mchorse.bbs_mod.ui.UIKeys;
 import mchorse.bbs_mod.ui.film.clips.UIClip;
 import mchorse.bbs_mod.ui.film.replays.UIFilmFormEditor;
 import mchorse.bbs_mod.ui.film.replays.UIReplayPropertiesPanel;
+import mchorse.bbs_mod.ui.forms.editors.UIForms;
 import mchorse.bbs_mod.ui.forms.editors.forms.UIForm;
 import mchorse.bbs_mod.ui.forms.editors.panels.UIFormPanel;
 import mchorse.bbs_mod.ui.framework.UIContext;
@@ -51,6 +53,11 @@ public class UIFilmParametersPanel extends UIElement
     public UIReplayPropertiesPanel replayProperties;
     public UIFilmFormEditor formEditor;
 
+    /** Body-part hierarchy navigator (surfaces as a tab when the form has parts). */
+    private final UIForms partsList;
+    /** After a body-part switch through the navigator, jump to the new form's default category tab. */
+    private boolean pendingFormFocus;
+
     /* Reconciliation key: what the tab set was last built for */
     private Replay replay;
     private boolean replayMode;
@@ -67,6 +74,21 @@ public class UIFilmParametersPanel extends UIElement
         this.filmProperties = filmProperties;
         this.replayProperties = replayProperties;
         this.formEditor = new UIFilmFormEditor(filmPanel);
+        this.partsList = new UIForms((entries) ->
+        {
+            if (entries.isEmpty())
+            {
+                return;
+            }
+
+            Form form = entries.get(0).getForm();
+
+            if (form != null)
+            {
+                this.formEditor.editForm(form);
+                this.pendingFormFocus = true;
+            }
+        });
 
         this.tabs = new UIPanelBase<>(Direction.TOP)
         {
@@ -231,7 +253,36 @@ public class UIFilmParametersPanel extends UIElement
     {
         this.reconcile();
 
+        /* A body-part pick switched the edited form (reconcile above rebuilt its tabs);
+         * land the user on an editable category instead of leaving them on the navigator */
+        if (this.pendingFormFocus)
+        {
+            this.pendingFormFocus = false;
+            this.activateDefaultFormTab();
+        }
+
         super.render(context);
+    }
+
+    /** Bring the current form's default category tab up (after a body-part switch). */
+    private void activateDefaultFormTab()
+    {
+        if (this.builtFormEditor == null || this.builtFormEditor.defaultPanel == null)
+        {
+            return;
+        }
+
+        Class<?> defaultPanel = this.builtFormEditor.defaultPanel.getClass();
+
+        for (Map.Entry<UIElement, UIFormPanel<?>> entry : this.formTabs.entrySet())
+        {
+            if (entry.getValue().getClass() == defaultPanel)
+            {
+                this.tabs.setPanel(entry.getKey());
+
+                return;
+            }
+        }
     }
 
     /**
@@ -252,6 +303,17 @@ public class UIFilmParametersPanel extends UIElement
         if (this.replayMode && this.replay != null)
         {
             this.tabs.registerPanel(this.replayProperties, UIKeys.FILM_PROPERTIES_TAB_REPLAY, Icons.PROPERTIES);
+
+            /* Body-part navigator: the form hierarchy as a tab, so any sub-form can be
+             * dived into (viewport picking only reaches visible, pickable geometry) */
+            Form root = this.filmPanel.getEditorState().getForm();
+
+            if (root != null && !root.parts.getAllTyped().isEmpty())
+            {
+                this.partsList.setForm(root);
+                this.partsList.setCurrentForm(this.formEditor.editor == null ? null : this.formEditor.editor.form);
+                this.tabs.registerPanel(this.partsList, UIKeys.FILM_PROPERTIES_TAB_PARTS, Icons.LIMB);
+            }
 
             if (this.builtFormEditor != null)
             {

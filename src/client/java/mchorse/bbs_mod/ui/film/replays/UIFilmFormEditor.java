@@ -125,6 +125,28 @@ public class UIFilmFormEditor implements IFormEditorHost
     }
 
     /**
+     * Switch the inline editor to a (sub)form of the current replay's form tree —
+     * the body-part navigator's entry point. Only descends into a form that
+     * actually belongs to the edited replay, keeping the user's active category.
+     */
+    public void editForm(Form form)
+    {
+        this.syncEditor();
+
+        Form root = this.getRootForm();
+
+        if (root == null || form == null || FormUtils.getRoot(form) != root)
+        {
+            return;
+        }
+
+        if (this.editor == null || this.editor.form != form)
+        {
+            this.switchEditor(form, this.editor == null ? null : this.editor.getActivePanelClass());
+        }
+    }
+
+    /**
      * Rebuild the editor for the given (sub)form. The {@link UIForm} is used
      * headless: it owns the panels, their lifecycle (startEdit/finishEdit) and the
      * host wiring, while the parameters panel presents the panels as tabs.
