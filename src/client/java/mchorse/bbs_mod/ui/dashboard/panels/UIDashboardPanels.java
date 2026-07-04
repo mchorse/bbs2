@@ -187,7 +187,7 @@ public class UIDashboardPanels extends UIElement
         Area a = this.pinned.area;
 
         context.batcher.box(area.x, area.y, area.ex(), area.ey(), BBSColors.chromeSurface());
-        context.batcher.box(a.ex() + 2, a.y + 3, a.ex() + 3, a.ey() - 3, 0x44ffffff);
+        context.batcher.box(a.ex() + 2, a.y + 3, a.ex() + 3, a.ey() - 3, BBSColors.dividerColor());
     }
 
     public static class PanelEvent extends UIEvent<UIDashboardPanels>

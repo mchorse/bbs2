@@ -3,7 +3,9 @@ package mchorse.bbs_mod.ui.film.clips;
 import mchorse.bbs_mod.camera.clips.modifiers.DollyZoomClip;
 import mchorse.bbs_mod.ui.UIKeys;
 import mchorse.bbs_mod.ui.film.IUIClipsDelegate;
+import mchorse.bbs_mod.ui.film.utils.UIFieldBinding;
 import mchorse.bbs_mod.ui.framework.elements.input.UITrackpad;
+
 public class UIDollyZoomClip extends UIClip<DollyZoomClip>
 {
     public UITrackpad focus;
@@ -18,8 +20,10 @@ public class UIDollyZoomClip extends UIClip<DollyZoomClip>
     {
         super.registerUI();
 
-        this.focus = new UITrackpad((value) -> this.clip.focus.set(value.floatValue()));
+        this.focus = new UITrackpad((value) -> UIFieldBinding.set(this.editor, this.clip.focus, value.floatValue()));
         this.focus.tooltip(UIKeys.CAMERA_PANELS_FOCUS_DISTANCE);
+
+        UIFieldBinding.menu(this.focus, this.editor, this.clip.focus);
     }
 
     @Override

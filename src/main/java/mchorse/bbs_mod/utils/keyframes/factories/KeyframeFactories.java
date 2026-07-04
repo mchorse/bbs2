@@ -26,6 +26,8 @@ public class KeyframeFactories
     public static final Vector3fKeyframeFactory VECTOR3F = new Vector3fKeyframeFactory(new Vector3f());
     public static final Vector3fKeyframeFactory VECTOR3F_SCALE = new Vector3fKeyframeFactory(new Vector3f(1F, 1F, 1F));
     public static final Vector4fKeyframeFactory VECTOR4F = new Vector4fKeyframeFactory();
+    public static final PointKeyframeFactory POINT = new PointKeyframeFactory();
+    public static final AngleKeyframeFactory ANGLE = new AngleKeyframeFactory();
     public static final AnchorKeyframeFactory ANCHOR = new AnchorKeyframeFactory();
     public static final BlockStateKeyframeFactory BLOCK_STATE = new BlockStateKeyframeFactory();
     public static final ItemStackKeyframeFactory ITEM_STACK = new ItemStackKeyframeFactory();
@@ -61,6 +63,8 @@ public class KeyframeFactories
         FACTORIES.put("vector3f", VECTOR3F);
         FACTORIES.put("vector3f_scale", VECTOR3F_SCALE);
         FACTORIES.put("vector4f", VECTOR4F);
+        FACTORIES.put("point", POINT);
+        FACTORIES.put("angle", ANGLE);
         FACTORIES.put("anchor", ANCHOR);
         FACTORIES.put("block_state", BLOCK_STATE);
         FACTORIES.put("item_stack", ITEM_STACK);

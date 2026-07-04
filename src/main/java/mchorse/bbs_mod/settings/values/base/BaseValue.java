@@ -95,6 +95,16 @@ public abstract class BaseValue implements IDataSerializable<BaseType>, IValueNo
         return visible;
     }
 
+    /**
+     * Return a child value by its id. This is the generic hook path traversal goes
+     * through, so non-group values (like keyframe factory leaves that host an
+     * embedded track) can still expose addressable children.
+     */
+    public BaseValue getChild(String id)
+    {
+        return null;
+    }
+
     public BaseValue getRoot()
     {
         BaseValue value = this;

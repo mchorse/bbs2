@@ -88,6 +88,14 @@ public class UIKeyframeEditor extends UIElement
         {
             this.editor = UIKeyframeFactory.createPanel(keyframe, this.view);
 
+            /* Value types without a registered panel simply get no editor */
+            if (this.editor == null)
+            {
+                this.resize();
+
+                return;
+            }
+
             if (this.target != null)
             {
                 int top = this.getEditPanelTopOffsetPx();

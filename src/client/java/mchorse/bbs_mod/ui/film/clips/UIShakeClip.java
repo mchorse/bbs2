@@ -4,6 +4,7 @@ import mchorse.bbs_mod.camera.clips.modifiers.ShakeClip;
 import mchorse.bbs_mod.ui.UIKeys;
 import mchorse.bbs_mod.ui.film.IUIClipsDelegate;
 import mchorse.bbs_mod.ui.film.clips.widgets.UIBitToggle;
+import mchorse.bbs_mod.ui.film.utils.UIFieldBinding;
 import mchorse.bbs_mod.ui.framework.elements.input.UITrackpad;
 import mchorse.bbs_mod.ui.utils.UIConstants;
 import mchorse.bbs_mod.ui.utils.UI;
@@ -25,11 +26,14 @@ public class UIShakeClip extends UIClip<ShakeClip>
     {
         super.registerUI();
 
-        this.shake = new UITrackpad((value) -> this.clip.shake.set(value.floatValue()));
+        this.shake = new UITrackpad((value) -> UIFieldBinding.set(this.editor, this.clip.shake, value.floatValue()));
         this.shake.tooltip(UIKeys.CAMERA_PANELS_SHAKE, Direction.BOTTOM);
 
-        this.shakeAmount = new UITrackpad((value) -> this.clip.shakeAmount.set(value.floatValue()));
+        this.shakeAmount = new UITrackpad((value) -> UIFieldBinding.set(this.editor, this.clip.shakeAmount, value.floatValue()));
         this.shakeAmount.tooltip(UIKeys.CAMERA_PANELS_SHAKE_AMOUNT, Direction.BOTTOM);
+
+        UIFieldBinding.menu(this.shake, this.editor, this.clip.shake);
+        UIFieldBinding.menu(this.shakeAmount, this.editor, this.clip.shakeAmount);
 
         this.active = new UIBitToggle((value) -> this.clip.active.set(value)).all();
     }

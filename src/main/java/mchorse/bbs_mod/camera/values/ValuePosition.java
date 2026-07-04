@@ -1,7 +1,6 @@
 package mchorse.bbs_mod.camera.values;
 
 import mchorse.bbs_mod.camera.data.Position;
-import mchorse.bbs_mod.data.types.BaseType;
 import mchorse.bbs_mod.settings.values.core.ValueGroup;
 
 public class ValuePosition extends ValueGroup
@@ -49,15 +48,8 @@ public class ValuePosition extends ValueGroup
         this.postNotify();
     }
 
-    @Override
-    public BaseType toData()
-    {
-        return this.position.toData();
-    }
-
-    @Override
-    public void fromData(BaseType data)
-    {
-        this.position.fromData(data.asMap());
-    }
+    /* Serialization intentionally goes through the group children (point/angle
+     * delegates), so embedded keyframe tracks attached to them persist. The
+     * static data shape ({point: {...}, angle: {...}}) is identical to the old
+     * whole-Position serialization. */
 }

@@ -45,7 +45,8 @@ public class DollyClip extends IdleClip
     {
         super.applyClip(context, position);
 
-        Point point = this.position.get().point;
+        /* Read through the delegate so an animated point runtime value applies */
+        Point point = this.position.getPoint().get();
         double x = point.x;
         double y = point.y;
         double z = point.z;

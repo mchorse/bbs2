@@ -23,6 +23,7 @@ import mchorse.bbs_mod.utils.keyframes.Keyframe;
 import mchorse.bbs_mod.utils.keyframes.KeyframeChannel;
 import mchorse.bbs_mod.utils.keyframes.KeyframeSegment;
 import mchorse.bbs_mod.utils.keyframes.factories.IKeyframeFactory;
+import mchorse.bbs_mod.utils.keyframes.factories.KeyframeFactories;
 import net.minecraft.client.render.BufferBuilder;
 import net.minecraft.client.render.BufferRenderer;
 import net.minecraft.client.render.GameRenderer;
@@ -193,7 +194,13 @@ public class UIKeyframeGraph implements IUIKeyframeGraph
 
         if (sheet != null)
         {
-            this.addKeyframe(sheet, tick, sheet.channel.getFactory().yToValue(this.fromGraphY(mouseY)));
+            /* Only scalar factories can derive a value from the graph Y position;
+             * anything else gets seeded properly (interpolated/property/empty) */
+            Object value = KeyframeFactories.isNumeric(sheet.channel.getFactory())
+                ? sheet.channel.getFactory().yToValue(this.fromGraphY(mouseY))
+                : null;
+
+            this.addKeyframe(sheet, tick, value);
         }
 
         return sheet != null;

@@ -2,10 +2,10 @@ package mchorse.bbs_mod.ui.film.clips.modules;
 
 import mchorse.bbs_mod.camera.values.ValuePoint;
 import mchorse.bbs_mod.l10n.keys.IKey;
-import mchorse.bbs_mod.settings.values.base.BaseValue;
 import mchorse.bbs_mod.ui.UIKeys;
 import mchorse.bbs_mod.ui.film.IUIClipsDelegate;
 import mchorse.bbs_mod.ui.film.utils.UICameraUtils;
+import mchorse.bbs_mod.ui.film.utils.UIFieldBinding;
 import mchorse.bbs_mod.ui.framework.elements.UISection;
 import mchorse.bbs_mod.ui.framework.elements.input.UITrackpad;
 
@@ -30,14 +30,25 @@ public class UIPointModule extends UISection
 
         this.editor = editor;
 
-        this.x = new UITrackpad((value) -> BaseValue.edit(this.point, (point) -> point.get().x = value));
+        this.x = new UITrackpad((value) -> UIFieldBinding.edit(this.editor, this.point, (point) -> point.x = value));
         this.x.tooltip(UIKeys.GENERAL_X);
 
-        this.y = new UITrackpad((value) -> BaseValue.edit(this.point, (point) -> point.get().y = value));
+        this.y = new UITrackpad((value) -> UIFieldBinding.edit(this.editor, this.point, (point) -> point.y = value));
         this.y.tooltip(UIKeys.GENERAL_Y);
 
-        this.z = new UITrackpad((value) -> BaseValue.edit(this.point, (point) -> point.get().z = value));
+        this.z = new UITrackpad((value) -> UIFieldBinding.edit(this.editor, this.point, (point) -> point.z = value));
         this.z.tooltip(UIKeys.GENERAL_Z);
+
+        for (UITrackpad field : new UITrackpad[] {this.x, this.y, this.z})
+        {
+            field.context((menu) ->
+            {
+                if (this.point != null)
+                {
+                    UIFieldBinding.actions(menu, this.editor, this.point);
+                }
+            });
+        }
 
         this.x.values(0.1F);
         this.y.values(0.1F);

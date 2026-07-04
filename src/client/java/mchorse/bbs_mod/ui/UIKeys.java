@@ -110,6 +110,9 @@ public class UIKeys
     public static final IKey CAMERA_PANELS_DOLLY_YAW = L10n.lang("bbs.ui.camera.panels.dolly.yaw");
     public static final IKey CAMERA_PANELS_DURATION = L10n.lang("bbs.ui.camera.panels.duration");
     public static final IKey CAMERA_PANELS_EDIT_KEYFRAMES = L10n.lang("bbs.ui.camera.panels.edit_keyframes");
+    public static final IKey FILM_PROPERTY_TRACK_ADD = L10n.lang("bbs.ui.film.property_track.add");
+    public static final IKey FILM_PROPERTY_TRACK_EDIT = L10n.lang("bbs.ui.film.property_track.edit");
+    public static final IKey FILM_PROPERTY_TRACK_REMOVE = L10n.lang("bbs.ui.film.property_track.remove");
     public static final IKey CAMERA_PANELS_ENABLED = L10n.lang("bbs.ui.camera.panels.enabled");
     public static final IKey CAMERA_PANELS_ENVELOPES_DISABLED = L10n.lang("bbs.ui.camera.panels.envelopes.disabled");
     public static final IKey CAMERA_PANELS_ENVELOPES_END_D = L10n.lang("bbs.ui.camera.panels.envelopes.end_d");

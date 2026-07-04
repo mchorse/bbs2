@@ -6,6 +6,7 @@ import mchorse.bbs_mod.ui.film.IUIClipsDelegate;
 import mchorse.bbs_mod.ui.film.clips.modules.UIAngleModule;
 import mchorse.bbs_mod.ui.film.clips.modules.UIPointModule;
 import mchorse.bbs_mod.ui.film.utils.UICameraUtils;
+import mchorse.bbs_mod.ui.film.utils.UIFieldBinding;
 /**
  * Idle clip panel
  *
@@ -43,7 +44,11 @@ public class UIIdleClip extends UIClip<IdleClip>
     @Override
     public void editClip(Position position)
     {
-        this.clip.position.set(position);
+        /* Route camera drag editing through the auto-key choke point, so an
+         * animated position keyframes at the playhead instead of overwriting
+         * the static value underneath */
+        UIFieldBinding.edit(this.editor, this.clip.position.getPoint(), (point) -> point.set(position.point));
+        UIFieldBinding.edit(this.editor, this.clip.position.getAngle(), (angle) -> angle.set(position.angle));
 
         super.editClip(position);
     }

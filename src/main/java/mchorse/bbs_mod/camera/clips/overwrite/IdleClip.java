@@ -35,7 +35,9 @@ public class IdleClip extends CameraClip
     @Override
     public void applyClip(ClipContext context, Position position)
     {
-        position.copy(this.position.get());
+        /* Read through the delegates so animated point/angle runtime values apply */
+        position.point.set(this.position.getPoint().get());
+        position.angle.set(this.position.getAngle().get());
     }
 
     @Override

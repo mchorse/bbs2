@@ -2,13 +2,14 @@ package mchorse.bbs_mod.camera.values;
 
 import mchorse.bbs_mod.camera.data.Angle;
 import mchorse.bbs_mod.data.types.BaseType;
-import mchorse.bbs_mod.settings.values.base.BaseValueBasic;
+import mchorse.bbs_mod.settings.values.base.BaseKeyframeFactoryValue;
+import mchorse.bbs_mod.utils.keyframes.factories.KeyframeFactories;
 
-public class ValueAngle extends BaseValueBasic<Angle>
+public class ValueAngle extends BaseKeyframeFactoryValue<Angle>
 {
     public ValueAngle(String id, Angle angle)
     {
-        super(id, angle);
+        super(id, KeyframeFactories.ANGLE, angle);
     }
 
     @Override
@@ -20,14 +21,12 @@ public class ValueAngle extends BaseValueBasic<Angle>
     }
 
     @Override
-    public BaseType toData()
+    protected void readValueData(BaseType data)
     {
-        return this.value.toData();
-    }
-
-    @Override
-    public void fromData(BaseType data)
-    {
-        this.value.fromData(data.asMap());
+        /* Mutate in place so external references to the angle stay valid */
+        if (data.isMap())
+        {
+            this.value.fromData(data.asMap());
+        }
     }
 }

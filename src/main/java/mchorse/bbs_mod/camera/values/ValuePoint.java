@@ -2,13 +2,14 @@ package mchorse.bbs_mod.camera.values;
 
 import mchorse.bbs_mod.camera.data.Point;
 import mchorse.bbs_mod.data.types.BaseType;
-import mchorse.bbs_mod.settings.values.base.BaseValueBasic;
+import mchorse.bbs_mod.settings.values.base.BaseKeyframeFactoryValue;
+import mchorse.bbs_mod.utils.keyframes.factories.KeyframeFactories;
 
-public class ValuePoint extends BaseValueBasic<Point>
+public class ValuePoint extends BaseKeyframeFactoryValue<Point>
 {
     public ValuePoint(String id, Point point)
     {
-        super(id, point);
+        super(id, KeyframeFactories.POINT, point);
     }
 
     @Override
@@ -20,14 +21,12 @@ public class ValuePoint extends BaseValueBasic<Point>
     }
 
     @Override
-    public BaseType toData()
+    protected void readValueData(BaseType data)
     {
-        return this.value.toData();
-    }
-
-    @Override
-    public void fromData(BaseType data)
-    {
-        this.value.fromData(data.asMap());
+        /* Mutate in place so external references to the point stay valid */
+        if (data.isMap())
+        {
+            this.value.fromData(data.asMap());
+        }
     }
 }

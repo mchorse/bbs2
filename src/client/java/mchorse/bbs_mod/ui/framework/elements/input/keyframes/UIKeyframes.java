@@ -29,6 +29,8 @@ import mchorse.bbs_mod.ui.framework.elements.input.keyframes.graphs.IUIKeyframeG
 import mchorse.bbs_mod.ui.framework.elements.input.keyframes.graphs.KeyframeType;
 import mchorse.bbs_mod.ui.framework.elements.input.keyframes.graphs.UIKeyframeDopeSheet;
 import mchorse.bbs_mod.ui.framework.elements.input.keyframes.graphs.UIKeyframeGraph;
+import mchorse.bbs_mod.ui.framework.elements.input.keyframes.graphs.UIAngleKeyframeGraph;
+import mchorse.bbs_mod.ui.framework.elements.input.keyframes.graphs.UIPointKeyframeGraph;
 import mchorse.bbs_mod.ui.framework.elements.input.keyframes.graphs.UIVector3KeyframeGraph;
 import mchorse.bbs_mod.ui.framework.elements.utils.UIDraggable;
 import mchorse.bbs_mod.ui.utils.Area;
@@ -48,6 +50,8 @@ import mchorse.bbs_mod.utils.keyframes.KeyframeChannel;
 import mchorse.bbs_mod.utils.keyframes.KeyframeSegment;
 import mchorse.bbs_mod.utils.keyframes.factories.IKeyframeFactory;
 import mchorse.bbs_mod.utils.keyframes.factories.KeyframeFactories;
+import mchorse.bbs_mod.utils.keyframes.factories.AngleKeyframeFactory;
+import mchorse.bbs_mod.utils.keyframes.factories.PointKeyframeFactory;
 import mchorse.bbs_mod.utils.keyframes.factories.Vector3fKeyframeFactory;
 import mchorse.bbs_mod.utils.presets.PresetManager;
 
@@ -669,6 +673,14 @@ public class UIKeyframes extends UIElement
             if (sheet.channel.getFactory() instanceof Vector3fKeyframeFactory)
             {
                 this.currentGraph = new UIVector3KeyframeGraph(this, sheet);
+            }
+            else if (sheet.channel.getFactory() instanceof PointKeyframeFactory)
+            {
+                this.currentGraph = new UIPointKeyframeGraph(this, sheet);
+            }
+            else if (sheet.channel.getFactory() instanceof AngleKeyframeFactory)
+            {
+                this.currentGraph = new UIAngleKeyframeGraph(this, sheet);
             }
             else
             {

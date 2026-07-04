@@ -1,7 +1,5 @@
 package mchorse.bbs_mod.settings.values.numeric;
 
-import mchorse.bbs_mod.data.types.BaseType;
-import mchorse.bbs_mod.data.types.DoubleType;
 import mchorse.bbs_mod.settings.values.base.BaseValueNumber;
 import mchorse.bbs_mod.utils.MathUtils;
 import mchorse.bbs_mod.utils.keyframes.factories.KeyframeFactories;
@@ -22,21 +20,6 @@ public class ValueDouble extends BaseValueNumber<Double>
     protected Double clamp(Double value)
     {
         return MathUtils.clamp(value, this.min, this.max);
-    }
-
-    @Override
-    public BaseType toData()
-    {
-        return new DoubleType(this.value);
-    }
-
-    @Override
-    public void fromData(BaseType data)
-    {
-        if (data.isNumeric())
-        {
-            this.value = data.asNumeric().doubleValue();
-        }
     }
 
     @Override

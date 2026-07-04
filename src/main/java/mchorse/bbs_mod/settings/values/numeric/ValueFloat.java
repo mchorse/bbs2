@@ -1,7 +1,5 @@
 package mchorse.bbs_mod.settings.values.numeric;
 
-import mchorse.bbs_mod.data.types.BaseType;
-import mchorse.bbs_mod.data.types.FloatType;
 import mchorse.bbs_mod.settings.values.base.BaseValueNumber;
 import mchorse.bbs_mod.utils.MathUtils;
 import mchorse.bbs_mod.utils.keyframes.factories.KeyframeFactories;
@@ -22,21 +20,6 @@ public class ValueFloat extends BaseValueNumber<Float>
     protected Float clamp(Float value)
     {
         return MathUtils.clamp(value, this.min, this.max);
-    }
-
-    @Override
-    public BaseType toData()
-    {
-        return new FloatType(this.value);
-    }
-
-    @Override
-    public void fromData(BaseType data)
-    {
-        if (data.isNumeric())
-        {
-            this.value = data.asNumeric().floatValue();
-        }
     }
 
     @Override

@@ -8,6 +8,7 @@ import mchorse.bbs_mod.ui.film.IUIClipsDelegate;
 import mchorse.bbs_mod.ui.film.clips.modules.UIAngleModule;
 import mchorse.bbs_mod.ui.film.clips.modules.UIPointModule;
 import mchorse.bbs_mod.ui.film.utils.UICameraUtils;
+import mchorse.bbs_mod.ui.film.utils.UIFieldBinding;
 import mchorse.bbs_mod.ui.framework.elements.buttons.UIButton;
 import mchorse.bbs_mod.ui.framework.elements.buttons.UIIcon;
 import mchorse.bbs_mod.ui.framework.elements.context.UIInterpolationContextMenu;
@@ -39,14 +40,18 @@ public class UIDollyClip extends UIClip<DollyClip>
 
         this.point = new UIPointModule(editor);
         this.angle = new UIAngleModule(editor);
-        this.distance = new UITrackpad((value) -> this.clip.distance.set(value.floatValue()));
+        this.distance = new UITrackpad((value) -> UIFieldBinding.set(this.editor, this.clip.distance, value.floatValue()));
         this.distance.tooltip(UIKeys.CAMERA_PANELS_DOLLY_DISTANCE);
         this.reverse = new UIIcon(Icons.REVERSE, (b) -> this.reverse());
         this.reverse.tooltip(UIKeys.CAMERA_PANELS_DOLLY_REVERSE);
-        this.yaw = new UITrackpad((value) -> this.clip.yaw.set(value.floatValue()));
+        this.yaw = new UITrackpad((value) -> UIFieldBinding.set(this.editor, this.clip.yaw, value.floatValue()));
         this.yaw.tooltip(UIKeys.CAMERA_PANELS_DOLLY_YAW);
-        this.pitch = new UITrackpad((value) -> this.clip.pitch.set(value.floatValue()));
+        this.pitch = new UITrackpad((value) -> UIFieldBinding.set(this.editor, this.clip.pitch, value.floatValue()));
         this.pitch.tooltip(UIKeys.CAMERA_PANELS_DOLLY_PITCH);
+
+        UIFieldBinding.menu(this.distance, this.editor, this.clip.distance);
+        UIFieldBinding.menu(this.yaw, this.editor, this.clip.yaw);
+        UIFieldBinding.menu(this.pitch, this.editor, this.clip.pitch);
 
         this.interp = new UIButton(UIKeys.CAMERA_PANELS_INTERPOLATION, (b) ->
         {
@@ -79,9 +84,11 @@ public class UIDollyClip extends UIClip<DollyClip>
     @Override
     public void editClip(Position position)
     {
-        this.clip.position.set(position);
-        this.clip.yaw.set(position.angle.yaw);
-        this.clip.pitch.set(position.angle.pitch);
+        /* Route camera drag editing through the auto-key choke point */
+        UIFieldBinding.edit(this.editor, this.clip.position.getPoint(), (point) -> point.set(position.point));
+        UIFieldBinding.edit(this.editor, this.clip.position.getAngle(), (angle) -> angle.set(position.angle));
+        UIFieldBinding.set(this.editor, this.clip.yaw, position.angle.yaw);
+        UIFieldBinding.set(this.editor, this.clip.pitch, position.angle.pitch);
 
         super.editClip(position);
     }
