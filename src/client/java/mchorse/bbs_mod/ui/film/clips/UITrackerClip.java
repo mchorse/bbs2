@@ -1,22 +1,28 @@
 package mchorse.bbs_mod.ui.film.clips;
 
 import mchorse.bbs_mod.camera.clips.modifiers.TrackerClip;
+import mchorse.bbs_mod.camera.data.Point;
 import mchorse.bbs_mod.ui.UIKeys;
 import mchorse.bbs_mod.ui.film.IUIClipsDelegate;
 import mchorse.bbs_mod.ui.film.UIFilmPanel;
-import mchorse.bbs_mod.ui.film.clips.modules.UIPointModule;
+import mchorse.bbs_mod.ui.film.utils.UIFieldBinding;
 import mchorse.bbs_mod.ui.film.clips.widgets.UIBitToggle;
 import mchorse.bbs_mod.ui.framework.elements.buttons.UIButton;
 import mchorse.bbs_mod.ui.framework.elements.buttons.UIToggle;
 import mchorse.bbs_mod.ui.framework.elements.input.UITrackpad;
 import mchorse.bbs_mod.ui.framework.elements.input.keyframes.factories.UIAnchorKeyframeFactory;
+
 public class UITrackerClip extends UIClip<TrackerClip>
 {
     public UIButton selector;
     public UIButton group;
 
-    public UIPointModule point;
-    public UIPointModule angle;
+    public UITrackpad offsetX;
+    public UITrackpad offsetY;
+    public UITrackpad offsetZ;
+    public UITrackpad angleX;
+    public UITrackpad angleY;
+    public UITrackpad angleZ;
     public UITrackpad fov;
     public UIToggle lookAt;
     public UIToggle relative;
@@ -46,8 +52,30 @@ public class UITrackerClip extends UIClip<TrackerClip>
             UIAnchorKeyframeFactory.displayAttachments(this.getParent(UIFilmPanel.class), this.clip.selector.get(), this.clip.group.get(), (attachment) -> this.clip.group.set(attachment));
         });
 
-        this.point = new UIPointModule(this.editor, UIKeys.CAMERA_PANELS_OFFSET).contextMenu();
-        this.angle = new UIPointModule(this.editor, UIKeys.CAMERA_PANELS_ANGLE).contextMenu();
+        this.offsetX = new UITrackpad((v) -> UIFieldBinding.edit(this.editor, this.clip.offset, (p) -> p.x = v));
+        this.offsetX.tooltip(UIKeys.GENERAL_X);
+        this.offsetY = new UITrackpad((v) -> UIFieldBinding.edit(this.editor, this.clip.offset, (p) -> p.y = v));
+        this.offsetY.tooltip(UIKeys.GENERAL_Y);
+        this.offsetZ = new UITrackpad((v) -> UIFieldBinding.edit(this.editor, this.clip.offset, (p) -> p.z = v));
+        this.offsetZ.tooltip(UIKeys.GENERAL_Z);
+
+        this.angleX = new UITrackpad((v) -> UIFieldBinding.edit(this.editor, this.clip.angle, (p) -> p.x = v));
+        this.angleX.tooltip(UIKeys.GENERAL_X);
+        this.angleY = new UITrackpad((v) -> UIFieldBinding.edit(this.editor, this.clip.angle, (p) -> p.y = v));
+        this.angleY.tooltip(UIKeys.GENERAL_Y);
+        this.angleZ = new UITrackpad((v) -> UIFieldBinding.edit(this.editor, this.clip.angle, (p) -> p.z = v));
+        this.angleZ.tooltip(UIKeys.GENERAL_Z);
+
+        for (UITrackpad field : new UITrackpad[] {this.offsetX, this.offsetY, this.offsetZ})
+        {
+            field.context((menu) -> UIFieldBinding.actions(menu, this.editor, this.clip.offset));
+        }
+
+        for (UITrackpad field : new UITrackpad[] {this.angleX, this.angleY, this.angleZ})
+        {
+            field.context((menu) -> UIFieldBinding.actions(menu, this.editor, this.clip.angle));
+        }
+
         this.fov = new UITrackpad((v) -> this.clip.fov.set(v.floatValue()));
         this.fov.tooltip(UIKeys.CAMERA_PANELS_FOV);
         this.lookAt = new UIToggle(UIKeys.CAMERA_PANELS_LOOK_AT, b -> this.clip.lookAt.set(b.getValue()));
@@ -67,8 +95,8 @@ public class UITrackerClip extends UIClip<TrackerClip>
 
         this.panels.add(this.section(UIKeys.CAMERA_PANELS_TARGET, this.selector, this.group));
 
-        this.panels.add(this.point);
-        this.panels.add(this.angle);
+        this.panels.add(this.section(UIKeys.CAMERA_PANELS_OFFSET, this.offsetX, this.offsetY, this.offsetZ));
+        this.panels.add(this.section(UIKeys.CAMERA_PANELS_ANGLE, this.angleX, this.angleY, this.angleZ));
         this.panels.add(this.fov);
         this.panels.add(this.lookAt);
         this.panels.add(this.relative);
@@ -80,8 +108,18 @@ public class UITrackerClip extends UIClip<TrackerClip>
     {
         super.fillData();
 
-        this.point.fill(this.clip.offset);
-        this.angle.fill(this.clip.angle);
+        Point offset = this.clip.offset.get();
+
+        this.offsetX.setValue((float) offset.x);
+        this.offsetY.setValue((float) offset.y);
+        this.offsetZ.setValue((float) offset.z);
+
+        Point angle = this.clip.angle.get();
+
+        this.angleX.setValue((float) angle.x);
+        this.angleY.setValue((float) angle.y);
+        this.angleZ.setValue((float) angle.z);
+
         this.fov.setValue(this.clip.fov.get());
         this.lookAt.setValue(this.clip.lookAt.get());
         this.relative.setValue(this.clip.relative.get());

@@ -1150,7 +1150,7 @@ public class UIFilmPanel extends UIDataDashboardPanel<Film> implements IFlightSu
         position.set(this.getCamera());
         position.point.subtract(data.relativeCoordinates.get());
         idle.duration.set(BBSSettings.getDefaultDuration());
-        idle.position.set(position);
+        idle.set(position);
         data.camera.addClip(idle);
         data.setId(name);
         data.stampCreationTimeNow();

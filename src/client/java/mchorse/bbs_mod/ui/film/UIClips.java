@@ -5,11 +5,8 @@ import mchorse.bbs_mod.BBSSettings;
 import mchorse.bbs_mod.camera.clips.CameraClip;
 import mchorse.bbs_mod.camera.clips.ClipFactoryData;
 import mchorse.bbs_mod.camera.clips.overwrite.MovementClip;
-import mchorse.bbs_mod.camera.data.Angle;
 import mchorse.bbs_mod.camera.data.Point;
 import mchorse.bbs_mod.camera.utils.TimeUtils;
-import mchorse.bbs_mod.camera.values.ValueAngle;
-import mchorse.bbs_mod.camera.values.ValuePoint;
 import mchorse.bbs_mod.data.types.BaseType;
 import mchorse.bbs_mod.data.types.ListType;
 import mchorse.bbs_mod.data.types.MapType;
@@ -56,7 +53,6 @@ import java.util.Collections;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
-import java.util.TreeSet;
 import java.util.function.Supplier;
 
 public class UIClips extends UIElement
@@ -542,10 +538,14 @@ public class UIClips extends UIElement
                     MovementClip clip = new MovementClip();
 
                     /* Bake the replay's recorded motion into the camera clip's
-                     * position and angle tracks (yaw offset by 180 so the camera
-                     * faces the same way the recording did) */
-                    this.bakePoint(clip.position.getPoint(), replay.props.x, replay.props.y, replay.props.z);
-                    this.bakeAngle(clip.position.getAngle(), replay.props.yaw, replay.props.pitch);
+                     * channels (yaw offset by 180 so the camera faces the same
+                     * way the recording did) */
+                    this.bakeChannel(clip.x, replay.props.x, 0D);
+                    this.bakeChannel(clip.y, replay.props.y, 0D);
+                    this.bakeChannel(clip.z, replay.props.z, 0D);
+                    this.bakeChannel(clip.yaw, replay.props.yaw, 180D);
+                    this.bakeChannel(clip.pitch, replay.props.pitch, 0D);
+                    clip.fov.set(50D);
 
                     this.addClip(clip, this.fromGraphX(mouseX), this.fromLayerY(mouseY), this.replayMotionLength(replay));
                 });
@@ -554,73 +554,29 @@ public class UIClips extends UIElement
     }
 
     /**
-     * Bake three replay coordinate channels into a camera point track: a single
-     * static point when none is animated, otherwise a keyframe at every tick
-     * present across the source channels.
+     * Bake a replay coordinate channel into a movement clip channel (same value
+     * type, so the whole track copies verbatim), applying a constant offset.
      */
-    private void bakePoint(ValuePoint point, ValueDouble x, ValueDouble y, ValueDouble z)
+    private void bakeChannel(ValueDouble target, ValueDouble source, double offset)
     {
-        if (!x.isAnimated() && !y.isAnimated() && !z.isAnimated())
+        if (source.isAnimated())
         {
-            point.get().set(x.get(), y.get(), z.get());
+            KeyframeChannel<Double> track = target.createTrack();
 
-            return;
-        }
+            track.copyKeyframes(source.getTrack());
 
-        KeyframeChannel<Point> track = point.createTrack();
-
-        for (float tick : this.collectTicks(x, y, z))
-        {
-            track.insert(tick, new Point(x.evaluateAt(tick), y.evaluateAt(tick), z.evaluateAt(tick)));
-        }
-    }
-
-    /**
-     * Bake replay yaw/pitch channels into a camera angle track (roll stays 0,
-     * field of view defaults to 50). The yaw is flipped by 180 so the camera
-     * looks the same way the recorded entity did.
-     */
-    private void bakeAngle(ValueAngle angle, ValueDouble yaw, ValueDouble pitch)
-    {
-        if (!yaw.isAnimated() && !pitch.isAnimated())
-        {
-            angle.get().set(yaw.get().floatValue() + 180F, pitch.get().floatValue(), 0F, 50F);
-
-            return;
-        }
-
-        KeyframeChannel<Angle> track = angle.createTrack();
-
-        for (float tick : this.collectTicks(yaw, pitch))
-        {
-            track.insert(tick, new Angle(yaw.evaluateAt(tick).floatValue() + 180F, pitch.evaluateAt(tick).floatValue(), 0F, 50F));
-        }
-    }
-
-    /**
-     * The sorted union of keyframe ticks across the given animated properties.
-     */
-    private List<Float> collectTicks(ValueDouble... properties)
-    {
-        TreeSet<Float> ticks = new TreeSet<>();
-
-        for (ValueDouble property : properties)
-        {
-            if (property.isAnimated())
+            if (offset != 0D)
             {
-                for (Keyframe<Double> keyframe : property.getTrack().getKeyframes())
+                for (Keyframe<Double> keyframe : track.getKeyframes())
                 {
-                    ticks.add(keyframe.getTick());
+                    keyframe.setValue(keyframe.getValue() + offset);
                 }
             }
         }
-
-        if (ticks.isEmpty())
+        else
         {
-            ticks.add(0F);
+            target.set(source.get() + offset);
         }
-
-        return new ArrayList<>(ticks);
     }
 
     /**

@@ -225,9 +225,8 @@ public abstract class UIClip <T extends Clip> extends UIElement
     /**
      * Give every section in this clip's panel a persistence id, so each remembers whether the
      * user left it open or closed across rebuilds. Scoped to the clip type, mirroring how this
-     * panel already remembers scroll per clip type. Covers both sections built via
-     * {@link #section(IKey, UIElement...)} and ones built directly (the UIPointModule /
-     * UIAngleModule position & angle modules), since it walks the whole panel.
+     * panel already remembers scroll per clip type. Walks the whole panel, so it covers
+     * sections built via {@link #section(IKey, UIElement...)} as well as any added directly.
      */
     private void rememberSections()
     {

@@ -7,12 +7,13 @@ import mchorse.bbs_mod.film.Film;
 import mchorse.bbs_mod.ui.UIKeys;
 import mchorse.bbs_mod.ui.film.IUIClipsDelegate;
 import mchorse.bbs_mod.ui.film.UIFilmPanel;
-import mchorse.bbs_mod.ui.film.clips.modules.UIPointModule;
 import mchorse.bbs_mod.ui.film.utils.UIFieldBinding;
-import mchorse.bbs_mod.ui.framework.elements.UIElement;
+import mchorse.bbs_mod.ui.framework.elements.UISection;
 import mchorse.bbs_mod.ui.framework.elements.buttons.UIButton;
 import mchorse.bbs_mod.ui.framework.elements.buttons.UIToggle;
-import mchorse.bbs_mod.ui.framework.elements.input.keyframes.factories.UIAnchorKeyframeFactory;import mchorse.bbs_mod.ui.utils.icons.Icons;
+import mchorse.bbs_mod.ui.framework.elements.input.UITrackpad;
+import mchorse.bbs_mod.ui.framework.elements.input.keyframes.factories.UIAnchorKeyframeFactory;
+import mchorse.bbs_mod.ui.utils.icons.Icons;
 import mchorse.bbs_mod.utils.RayTracing;
 import net.minecraft.client.MinecraftClient;
 import net.minecraft.util.hit.BlockHitResult;
@@ -26,12 +27,14 @@ public class UILookClip extends UIClip<LookClip>
 {
     public UIButton selector;
     public UIToggle relative;
-    public UIPointModule offset;
+    public UITrackpad offsetX;
+    public UITrackpad offsetY;
+    public UITrackpad offsetZ;
     public UIToggle atBlock;
-    public UIPointModule block;
+    public UITrackpad blockX;
+    public UITrackpad blockY;
+    public UITrackpad blockZ;
     public UIToggle forward;
-
-    public UIElement row;
 
     public UILookClip(LookClip clip, IUIClipsDelegate editor)
     {
@@ -54,13 +57,29 @@ public class UILookClip extends UIClip<LookClip>
         });
         this.selector.tooltip(UIKeys.CAMERA_PANELS_TARGET_TOOLTIP);
 
-        this.block = new UIPointModule(editor, UIKeys.CAMERA_PANELS_BLOCK).contextMenu();
-        this.block.context((menu) ->
+        this.offsetX = new UITrackpad((v) -> UIFieldBinding.edit(this.editor, this.clip.offset, (p) -> p.x = v));
+        this.offsetX.tooltip(UIKeys.GENERAL_X);
+        this.offsetY = new UITrackpad((v) -> UIFieldBinding.edit(this.editor, this.clip.offset, (p) -> p.y = v));
+        this.offsetY.tooltip(UIKeys.GENERAL_Y);
+        this.offsetZ = new UITrackpad((v) -> UIFieldBinding.edit(this.editor, this.clip.offset, (p) -> p.z = v));
+        this.offsetZ.tooltip(UIKeys.GENERAL_Z);
+
+        this.blockX = new UITrackpad((v) -> UIFieldBinding.edit(this.editor, this.clip.block, (p) -> p.x = v));
+        this.blockX.tooltip(UIKeys.GENERAL_X);
+        this.blockY = new UITrackpad((v) -> UIFieldBinding.edit(this.editor, this.clip.block, (p) -> p.y = v));
+        this.blockY.tooltip(UIKeys.GENERAL_Y);
+        this.blockZ = new UITrackpad((v) -> UIFieldBinding.edit(this.editor, this.clip.block, (p) -> p.z = v));
+        this.blockZ.tooltip(UIKeys.GENERAL_Z);
+
+        for (UITrackpad field : new UITrackpad[] {this.offsetX, this.offsetY, this.offsetZ})
         {
-            menu.action(Icons.VISIBLE, UIKeys.CAMERA_PANELS_CONTEXT_LOOK_COORDS, () -> this.rayTrace(false));
-            menu.action(Icons.BLOCK, UIKeys.CAMERA_PANELS_CONTEXT_LOOK_BLOCK, () -> this.rayTrace(true));
-        });
-        this.offset = new UIPointModule(editor, UIKeys.CAMERA_PANELS_OFFSET).contextMenu();
+            field.context((menu) -> UIFieldBinding.actions(menu, this.editor, this.clip.offset));
+        }
+
+        for (UITrackpad field : new UITrackpad[] {this.blockX, this.blockY, this.blockZ})
+        {
+            field.context((menu) -> UIFieldBinding.actions(menu, this.editor, this.clip.block));
+        }
 
         this.relative = new UIToggle(UIKeys.CAMERA_PANELS_RELATIVE, false, (b) -> this.clip.relative.set(b.getValue()));
         this.relative.tooltip(UIKeys.CAMERA_PANELS_RELATIVE_TOOLTIP);
@@ -77,9 +96,18 @@ public class UILookClip extends UIClip<LookClip>
         super.registerPanels();
 
         this.panels.add(this.section(UIKeys.CAMERA_PANELS_TARGET, this.selector, this.relative));
-        this.panels.add(this.offset);
+        this.panels.add(this.section(UIKeys.CAMERA_PANELS_OFFSET, this.offsetX, this.offsetY, this.offsetZ));
         this.panels.add(this.atBlock);
-        this.panels.add(this.block);
+
+        UISection block = this.section(UIKeys.CAMERA_PANELS_BLOCK, this.blockX, this.blockY, this.blockZ);
+
+        block.context((menu) ->
+        {
+            menu.action(Icons.VISIBLE, UIKeys.CAMERA_PANELS_CONTEXT_LOOK_COORDS, () -> this.rayTrace(false));
+            menu.action(Icons.BLOCK, UIKeys.CAMERA_PANELS_CONTEXT_LOOK_BLOCK, () -> this.rayTrace(true));
+        });
+
+        this.panels.add(block);
         this.panels.add(this.forward);
     }
 
@@ -88,8 +116,18 @@ public class UILookClip extends UIClip<LookClip>
     {
         super.fillData();
 
-        this.block.fill(this.clip.block);
-        this.offset.fill(this.clip.offset);
+        Point offset = this.clip.offset.get();
+
+        this.offsetX.setValue((float) offset.x);
+        this.offsetY.setValue((float) offset.y);
+        this.offsetZ.setValue((float) offset.z);
+
+        Point block = this.clip.block.get();
+
+        this.blockX.setValue((float) block.x);
+        this.blockY.setValue((float) block.y);
+        this.blockZ.setValue((float) block.z);
+
         this.relative.setValue(this.clip.relative.get());
         this.atBlock.setValue(this.clip.atBlock.get());
         this.forward.setValue(this.clip.forward.get());
