@@ -429,8 +429,6 @@
     "bbs.ui.film.replay.context.add": "여기에 리플레이 추가",
     "bbs.ui.film.replay.context.animation_to_keyframes": "애니메이션을 포즈 키프레임으로...",
     "bbs.ui.film.replay.context.move_here": "리플레이를 여기로 이동",
-    "bbs.ui.film.replay.filter_sheets": "트랙 필터링...",
-    "bbs.ui.film.replay.filter_sheets-title": "키프레임 트랙",
     "bbs.ui.film.replay.label": "리플레이 표시 이름",
     "bbs.ui.film.replay.looping": "반복",
     "bbs.ui.film.replay.looping-tooltip": "0으로 설정하면 리플레이 반복이 비활성화됩니다. 양수 값으로 설정하면 리플레이가 반복됩니다. 반복은 필름 길이를 변경하지 않습니다.",

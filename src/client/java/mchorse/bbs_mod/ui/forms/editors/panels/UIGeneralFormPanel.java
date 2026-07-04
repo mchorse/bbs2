@@ -4,33 +4,21 @@ import mchorse.bbs_mod.forms.forms.Form;
 import mchorse.bbs_mod.forms.forms.ModelForm;
 import mchorse.bbs_mod.l10n.keys.IKey;
 import mchorse.bbs_mod.ui.UIKeys;
-import mchorse.bbs_mod.ui.film.replays.UIReplaysEditor;
-import mchorse.bbs_mod.ui.film.replays.UIReplaysEditorUtils;
-import mchorse.bbs_mod.ui.film.replays.overlays.UIKeyframeSheetFilterOverlayPanel;
 import mchorse.bbs_mod.ui.forms.editors.forms.UIForm;
 import mchorse.bbs_mod.ui.framework.elements.UISection;
-import mchorse.bbs_mod.ui.framework.elements.buttons.UIButton;
 import mchorse.bbs_mod.ui.framework.elements.buttons.UIToggle;
 import mchorse.bbs_mod.ui.framework.elements.input.UIKeybind;
 import mchorse.bbs_mod.ui.framework.elements.input.UIPropTransform;
 import mchorse.bbs_mod.ui.framework.elements.input.UITrackpad;
-import mchorse.bbs_mod.ui.framework.elements.input.keyframes.UIKeyframeSheet;
 import mchorse.bbs_mod.ui.framework.elements.input.text.UITextbox;
-import mchorse.bbs_mod.ui.framework.elements.overlay.UIOverlay;
 import mchorse.bbs_mod.ui.utils.UI;
 import mchorse.bbs_mod.ui.utils.keys.KeyCombo;
-
-import java.util.HashMap;
-import java.util.LinkedHashSet;
-import java.util.Map;
-import java.util.Set;
 
 public class UIGeneralFormPanel extends UIFormPanel
 {
     public UIKeybind hotkey;
 
     public UIToggle visible;
-    public UIButton filterTracks;
     public UIToggle boneTracks;
     
     public UITextbox trackName;
@@ -62,8 +50,6 @@ public class UIGeneralFormPanel extends UIFormPanel
         this.hotkey.single().tooltip(UIKeys.FORMS_EDITORS_GENERAL_HOTKEY);
 
         this.visible = new UIToggle(UIKeys.FORMS_EDITORS_GENERAL_VISIBLE, (b) -> this.form.visible.set(b.getValue()));
-        this.filterTracks = new UIButton(UIKeys.FORMS_EDITORS_GENERAL_FILTER_TRACKS, (b) -> this.openTrackFilter());
-        this.filterTracks.tooltip(UIKeys.FORMS_EDITORS_GENERAL_FILTER_TRACKS_TOOLTIP);
         this.boneTracks = new UIToggle(UIKeys.FORMS_EDITORS_GENERAL_BONE_TRACKS, (b) ->
         {
             if (this.form instanceof ModelForm m) m.boneTracks.set(b.getValue());
@@ -110,7 +96,7 @@ public class UIGeneralFormPanel extends UIFormPanel
 
         UISection tracks = new UISection(UIKeys.FORMS_EDITORS_GENERAL_SECTION_TRACKS);
 
-        tracks.fields.add(this.filterTracks, this.boneTracks, this.trackName);
+        tracks.fields.add(this.boneTracks, this.trackName);
 
         UISection transform = new UISection(UIKeys.FORMS_EDITORS_GENERAL_SECTION_TRANSFORM);
 
@@ -178,31 +164,5 @@ public class UIGeneralFormPanel extends UIFormPanel
         this.stepHeight.setValue(form.stepHeight.get());
 
         this.options.resize();
-    }
-
-    private void openTrackFilter()
-    {
-        if (this.form == null)
-        {
-            return;
-        }
-
-        Set<String> disabled = this.form.disabledTracks.get();
-        Set<String> keys = new LinkedHashSet<>();
-        Map<String, Integer> keyToColor = new HashMap<>();
-
-        for (UIKeyframeSheet sheet : UIReplaysEditorUtils.collectFormTrackSheets(this.form))
-        {
-            String key = UIReplaysEditor.getSheetFilterKey(sheet);
-
-            keys.add(key);
-            keyToColor.put(key, sheet.color);
-        }
-
-        UIKeyframeSheetFilterOverlayPanel panel = new UIKeyframeSheetFilterOverlayPanel(disabled, keys, keyToColor);
-
-        UIOverlay.addOverlay(this.getContext(), panel, 240, 0.9F);
-
-        panel.onClose(e -> this.form.disabledTracks.set(disabled));
     }
 }

@@ -430,8 +430,6 @@
     "bbs.ui.film.replay.context.add": "إضافة إعادة تشغيل هنا",
     "bbs.ui.film.replay.context.animation_to_keyframes": "تحويل الرسم المتحرك إلى إطارات رئيسية للأوضاع...",
     "bbs.ui.film.replay.context.move_here": "نقل إعادة التشغيل إلى هنا",
-    "bbs.ui.film.replay.filter_sheets": "تصفية المسارات...",
-    "bbs.ui.film.replay.filter_sheets-title": "مسارات الإطارات الرئيسية",
     "bbs.ui.film.replay.fp": "تشغيل بالمنظور الأول",
     "bbs.ui.film.replay.label": "اسم عرض إعادة التشغيل",
     "bbs.ui.film.replay.looping": "تكرار",

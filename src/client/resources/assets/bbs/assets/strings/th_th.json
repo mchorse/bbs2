@@ -474,8 +474,6 @@
     "bbs.ui.film.replay.context.add": "เพิ่มการเล่นซ้ำที่นี่",
     "bbs.ui.film.replay.context.animation_to_keyframes": "แอนิเมชันที่กำหนด ท่าทาง ด้วยคีย์เฟรม...",
     "bbs.ui.film.replay.context.move_here": "ย้ายรีเพลย์มาที่นี่",
-    "bbs.ui.film.replay.filter_sheets": "กรองแทร็ก...",
-    "bbs.ui.film.replay.filter_sheets-title": "แทร็กคีย์เฟรม",
     "bbs.ui.film.replay.fp": "การเล่นแบบบุคคลที่หนึ่ง",
     "bbs.ui.film.replay.label": "ชื่อการแสดงซ้ำ",
     "bbs.ui.film.replay.looping": "ลูปปิ้ง",

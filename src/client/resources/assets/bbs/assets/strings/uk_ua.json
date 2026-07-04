@@ -470,8 +470,6 @@
     "bbs.ui.film.replay.context.add": "Додати запис тут",
     "bbs.ui.film.replay.context.animation_to_keyframes": "Анімація пози до ключових кадрів",
     "bbs.ui.film.replay.context.move_here": "Перемістити запис сюди",
-    "bbs.ui.film.replay.filter_sheets": "Відфільтрувати треки...",
-    "bbs.ui.film.replay.filter_sheets-title": "Треки ключових кадрів",
     "bbs.ui.film.replay.fp": "Від першого лиця",
     "bbs.ui.film.replay.label": "Ім'я запису",
     "bbs.ui.film.replay.looping": "Зациклення",

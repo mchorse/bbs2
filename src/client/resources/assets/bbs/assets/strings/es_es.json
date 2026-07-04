@@ -449,8 +449,6 @@
     "bbs.ui.film.replay.context.add": "Añadir una reproducción aquí",
     "bbs.ui.film.replay.context.animation_to_keyframes": "Fotogramas clave de animación a poses...",
     "bbs.ui.film.replay.context.move_here": "Mover la reproducción aquí",
-    "bbs.ui.film.replay.filter_sheets": "Filtrar pistas...",
-    "bbs.ui.film.replay.filter_sheets-title": "Pistas de fotogramas clave",
     "bbs.ui.film.replay.fp": "Reprod. en primera persona",
     "bbs.ui.film.replay.label": "Nombre a mostrar en la reproducción",
     "bbs.ui.film.replay.looping": "Bucle",

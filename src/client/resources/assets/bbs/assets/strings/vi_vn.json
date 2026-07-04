@@ -472,8 +472,6 @@
     "bbs.ui.film.replay.context.add": "Thêm replay tại đây",
     "bbs.ui.film.replay.context.animation_to_keyframes": "Hoạt ảnh -> pose keyframes...",
     "bbs.ui.film.replay.context.move_here": "Di chuyển replay lại đây",
-    "bbs.ui.film.replay.filter_sheets": "Lọc các tracks...",
-    "bbs.ui.film.replay.filter_sheets-title": "Tracks keyframe",
     "bbs.ui.film.replay.fp": "Phát lại góc nhìn thứ nhất",
     "bbs.ui.film.replay.label": "Tên hiển thị replay",
     "bbs.ui.film.replay.looping": "Lặp lại",

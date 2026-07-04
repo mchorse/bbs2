@@ -384,11 +384,6 @@ public class UIFilmController extends UIElement implements GizmoViewport
     {
         this.getContext().unfocus();
 
-        if (this.panel.replayEditor.isVisible())
-        {
-            this.panel.replayEditor.pickPlayerCategory();
-        }
-
         if (this.controlled != null)
         {
             this.disposePuppet();
@@ -895,7 +890,7 @@ public class UIFilmController extends UIElement implements GizmoViewport
             UIKeys.FILM_CONTROLLER_RECORD_TITLE,
             UIKeys.FILM_CONTROLLER_RECORD_DESCRIPTION,
             this::startRecording,
-            this.panel.replayEditor.getCategory() == UIReplaysEditor.ReplayCategory.POSE
+            true
         );
         UIIcon icon = new UIIcon(Icons.UPLOAD, (b) -> panel.submit(Arrays.asList("outside")));
 
@@ -1079,20 +1074,6 @@ public class UIFilmController extends UIElement implements GizmoViewport
             return;
         }
 
-        UIReplaysEditor.ReplayCategory category = this.panel.replayEditor.getCategory();
-
-        if (category == UIReplaysEditor.ReplayCategory.MODEL)
-        {
-            return;
-        }
-
-        if (category == UIReplaysEditor.ReplayCategory.POSE)
-        {
-            UIReplaysEditorUtils.insertPoseKeyframesAtTick(replay, this.getTick());
-            return;
-        }
-
-        /* PLAYER */
         if (Window.isCtrlPressed())
         {
             this.toggleMousePointer(false);
@@ -1100,13 +1081,7 @@ public class UIFilmController extends UIElement implements GizmoViewport
             UIRecordOverlayPanel panel = new UIRecordOverlayPanel(
                 UIKeys.FILM_CONTROLLER_INSERT_FRAME_TITLE,
                 UIKeys.FILM_CONTROLLER_INSERT_FRAME_DESCRIPTION,
-                (groups) ->
-                {
-                    BaseValue.edit(replay.props, (keyframes) ->
-                    {
-                        keyframes.record(this.getTick(), this.getCurrentEntity(), groups);
-                    });
-                }
+                (groups) -> this.recordFrame(replay, groups)
             );
 
             panel.onClose((event) -> this.toggleMousePointer(this.controlled != null));
@@ -1123,12 +1098,29 @@ public class UIFilmController extends UIElement implements GizmoViewport
             else if (this.mouseMode == 4) chosenGroups = Collections.singletonList(ReplayProperties.GROUP_EXTRA1);
             else if (this.mouseMode == 5) chosenGroups = Collections.singletonList(ReplayProperties.GROUP_EXTRA2);
 
-            final List<String> groups = chosenGroups;
+            this.recordFrame(replay, chosenGroups);
+        }
+    }
 
-            BaseValue.edit(replay.props, (keyframes) ->
-            {
-                keyframes.record(this.getTick(), this.getCurrentEntity(), groups);
-            });
+    /**
+     * Record a frame of the entity's state into the replay's property tracks.
+     * Recording creates tracks as needed, and the dope sheet only lists
+     * existing tracks — so rebuild it when new ones appeared. Keyframes on
+     * already-listed tracks show up without a rebuild, which keeps the
+     * every-tick instant-keyframes path cheap.
+     */
+    private void recordFrame(Replay replay, List<String> groups)
+    {
+        int tracked = replay.props.getTracks().size();
+
+        BaseValue.edit(replay.props, (keyframes) ->
+        {
+            keyframes.record(this.getTick(), this.getCurrentEntity(), groups);
+        });
+
+        if (replay.props.getTracks().size() != tracked)
+        {
+            this.panel.replayEditor.updateChannelsList();
         }
     }
 

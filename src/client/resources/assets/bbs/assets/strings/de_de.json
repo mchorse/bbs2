@@ -447,8 +447,6 @@
     "bbs.ui.film.replay.context.add": "Füge hier eine Aufnahme hinzu",
     "bbs.ui.film.replay.context.animation_to_keyframes": "Animation zu Posen Keyframes...",
     "bbs.ui.film.replay.context.move_here": "Bewege Aufnahme hierher",
-    "bbs.ui.film.replay.filter_sheets": "Spuren filtern...",
-    "bbs.ui.film.replay.filter_sheets-title": "Keyframe Spuren",
     "bbs.ui.film.replay.fp": "Erste-Person Wiedergabe",
     "bbs.ui.film.replay.label": "Aufnahme-Anzeigename",
     "bbs.ui.film.replay.looping": "Wiederholen",

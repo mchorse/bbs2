@@ -27,6 +27,9 @@ public class UIKeyframeSheet extends UIKeyframeElement
     /** Set for sheets that have no backing form property (e.g. the IK controls track), so the editor can find the owning form. */
     public Form form;
 
+    /** Extra label indent depth (e.g. a bone's depth in the model hierarchy), on top of any group nesting. */
+    public int indent;
+
     /**
      * Initial value for a brand-new keyframe on a property-less track (IK / physics controls). Stands in for
      * the missing {@code property.get()} seed the pose track uses, so a fresh keyframe holds a fully populated
@@ -68,6 +71,13 @@ public class UIKeyframeSheet extends UIKeyframeElement
     public UIKeyframeSheet form(Form form)
     {
         this.form = form;
+
+        return this;
+    }
+
+    public UIKeyframeSheet indent(int indent)
+    {
+        this.indent = indent;
 
         return this;
     }

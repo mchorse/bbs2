@@ -486,8 +486,6 @@
     "bbs.ui.film.render_audio.success": "Os clipes de áudio foram renderizados com sucesso!",
     "bbs.ui.film.replay.actor": "Ator",
     "bbs.ui.film.replay.actor-tooltip": "Quando ativado, este replay vai ser visualizado como uma entidade (que significa que conseguirás o bater, ele consegue pegar itens, acionar placas de pressão, etc.)",
-    "bbs.ui.film.replay.filter_sheets": "Filtrar faixas...",
-    "bbs.ui.film.replay.filter_sheets-title": "Faixas de quadros-chave",
     "bbs.ui.film.replay.fp": "Reprodução em primeira pessoa",
     "bbs.ui.film.replay.label": "Nome de exibição da reprodução",
     "bbs.ui.film.replay.looping": "Looping",

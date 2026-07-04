@@ -436,8 +436,6 @@
     "bbs.ui.film.replay.context.add": "Buraya bir kayıt ekle",
     "bbs.ui.film.replay.context.animation_to_keyframes": "Animasyondan keyframe pozlarına...",
     "bbs.ui.film.replay.context.move_here": "Kaydı buraya getir",
-    "bbs.ui.film.replay.filter_sheets": "Hatları filtrele...",
-    "bbs.ui.film.replay.filter_sheets-title": "Keyframe hatları",
     "bbs.ui.film.replay.fp": "Birincil perspektiften oynatma",
     "bbs.ui.film.replay.label": "Kaydın liste ismi",
     "bbs.ui.film.replay.looping": "Döngüleme",

@@ -475,8 +475,6 @@
     "bbs.ui.film.replay.actor": "اداکار",
     "bbs.ui.film.replay.actor-tooltip": "فعال ہونے پر یہ ری پلے ایک اینٹیٹی کے طور پر دکھے گا (آپ اسے مار سکتے ہیں، یہ آئٹمز اٹھا سکتا ہے، پریشر پلیٹس ٹرگر کر سکتا ہے، وغیرہ)",
     "bbs.ui.film.replay.entity_keyframes": "ایسی چیز کے کلیدی فریم کو کھولیں",
-    "bbs.ui.film.replay.filter_sheets": "ٹرکس فلٹر کریں...",
-    "bbs.ui.film.replay.filter_sheets-title": "کی فریم ٹرکس",
     "bbs.ui.film.replay.form_keyframes": "شیپ کی فریم کو کھولیں",
     "bbs.ui.film.replay.fp": "فرسٹ پرسن پلے بیک",
     "bbs.ui.film.replay.label": "ری پلے کا دکھائی دینے والا نام",

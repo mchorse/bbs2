@@ -53,7 +53,6 @@ import mchorse.bbs_mod.utils.Pair;
 import mchorse.bbs_mod.resources.Link;
 import mchorse.bbs_mod.settings.values.core.ValueLink;
 import mchorse.bbs_mod.settings.values.core.ValuePoseTransform;
-import mchorse.bbs_mod.settings.values.core.ValuePoseTree;
 import mchorse.bbs_mod.settings.values.core.ValueTransform;
 import mchorse.bbs_mod.utils.colors.Colors;
 import mchorse.bbs_mod.utils.keyframes.AnimationEvaluator;
@@ -83,25 +82,6 @@ import java.util.function.Supplier;
 public class UIReplaysEditorUtils
 {
     private static final int BONE_TRACK_HUE_COUNT = 12;
-
-    public static void insertPoseKeyframesAtTick(Replay replay, float tick)
-    {
-        if (replay == null || replay.form.get() == null)
-        {
-            return;
-        }
-
-        BaseValue.edit(replay.form, (form) ->
-        {
-            for (BaseKeyframeFactoryValue<?> property : AnimationEvaluator.collectTracked(form.get()))
-            {
-                if (property.getParent() instanceof ValuePoseTree && property.isAnimated())
-                {
-                    insertPoseTransformKeyframe((KeyframeChannel<PoseTransform>) property.getTrack(), tick, null);
-                }
-            }
-        });
-    }
 
     public static <T> Keyframe<T> ensureKeyframe(UIKeyframeSheet sheet, float tick)
     {
@@ -193,23 +173,6 @@ public class UIReplaysEditorUtils
             {
                 consumer.accept(recorded);
             }
-        }
-    }
-
-    private static void insertPoseTransformKeyframe(KeyframeChannel<PoseTransform> channel, float tick, PoseTransform value)
-    {
-        KeyframeSegment<PoseTransform> segment = channel.find(tick);
-        PoseTransform poseTransform = value == null
-            ? segment != null ? segment.createInterpolated() : new PoseTransform()
-            : (PoseTransform) value.copy();
-
-        int index = channel.insert(tick, poseTransform);
-        Keyframe<PoseTransform> keyframe = channel.get(index);
-        Keyframe<PoseTransform> template = segment != null ? segment.a : null;
-
-        if (template != null && template != keyframe)
-        {
-            keyframe.copyOverExtra(template);
         }
     }
 

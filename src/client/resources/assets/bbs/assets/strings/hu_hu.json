@@ -466,8 +466,6 @@
     "bbs.ui.film.replay.context.add": "Visszajátszás hozzáadása ide ",
     "bbs.ui.film.replay.context.animation_to_keyframes": "Animáció póz kulcsképkockákká...",
     "bbs.ui.film.replay.context.move_here": "Visszajátszás áthelyezése ide",
-    "bbs.ui.film.replay.filter_sheets": "Sávok szűrése...",
-    "bbs.ui.film.replay.filter_sheets-title": "Képkocka sávok",
     "bbs.ui.film.replay.fp": "Belső nézetes lejátszás",
     "bbs.ui.film.replay.label": "Ismétlés megjelenített neve",
     "bbs.ui.film.replay.looping": "Ismétlés",

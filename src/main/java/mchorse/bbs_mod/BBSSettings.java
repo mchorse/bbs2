@@ -1,6 +1,5 @@
 package mchorse.bbs_mod;
 
-import java.util.HashSet;
 import mchorse.bbs_mod.data.types.MapType;
 import mchorse.bbs_mod.settings.SettingsBuilder;
 import mchorse.bbs_mod.settings.values.core.ValueLink;
@@ -27,7 +26,6 @@ public class BBSSettings {
 
 	public static ValueColors favoriteColors;
 	public static ValueColors recentColors;
-	public static ValueStringKeys disabledSheets;
 	public static ValueStringKeys disabledMorphFormCategories;
 	public static ValueLanguage language;
 	public static ValueInt primaryColor;
@@ -249,26 +247,6 @@ public class BBSSettings {
 
 	public static void register(SettingsBuilder builder)
 	{
-		HashSet<String> defaultFilters = new HashSet<>();
-
-		defaultFilters.add("item_off_hand");
-		defaultFilters.add("item_head");
-		defaultFilters.add("item_chest");
-		defaultFilters.add("item_legs");
-		defaultFilters.add("item_feet");
-		defaultFilters.add("vX");
-		defaultFilters.add("vY");
-		defaultFilters.add("vZ");
-		defaultFilters.add("grounded");
-		defaultFilters.add("stick_rx");
-		defaultFilters.add("stick_ry");
-		defaultFilters.add("trigger_l");
-		defaultFilters.add("trigger_r");
-		defaultFilters.add("extra1_x");
-		defaultFilters.add("extra1_y");
-		defaultFilters.add("extra2_x");
-		defaultFilters.add("extra2_y");
-
 		builder.category("appearance", Icons.LAYOUT);
 		builder.register(language = new ValueLanguage("language"));
 		enableTrackpadIncrements = builder.getBoolean("trackpad_increments", false);
@@ -283,11 +261,8 @@ public class BBSSettings {
 		clickSound = builder.getBoolean("click_sound", false);
 		favoriteColors = new ValueColors("favorite_colors");
 		recentColors = new ValueColors("recent_colors");
-		disabledSheets = new ValueStringKeys("disabled_sheets");
-		disabledSheets.set(defaultFilters);
 		builder.register(favoriteColors);
 		builder.register(recentColors);
-		builder.register(disabledSheets);
 		disabledMorphFormCategories = new ValueStringKeys("disabled_morph_form_categories");
 		builder.register(disabledMorphFormCategories);
 		editorClipAutoName = builder.getBoolean("clip_auto_name", true);

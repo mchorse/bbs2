@@ -16,7 +16,6 @@ import mchorse.bbs_mod.ui.UIKeys;
 import mchorse.bbs_mod.ui.film.replays.UIReplaysEditor;
 import mchorse.bbs_mod.ui.film.replays.UIReplaysEditorUtils;
 import mchorse.bbs_mod.ui.film.replays.overlays.UIAnimationToPoseOverlayPanel;
-import mchorse.bbs_mod.ui.film.replays.overlays.UIKeyframeSheetFilterOverlayPanel;
 import mchorse.bbs_mod.ui.forms.editors.UIFormEditor;
 import mchorse.bbs_mod.ui.framework.UIContext;
 import mchorse.bbs_mod.ui.framework.elements.UIElement;
@@ -24,7 +23,6 @@ import mchorse.bbs_mod.ui.framework.elements.input.UIPropTransform;
 import mchorse.bbs_mod.ui.framework.elements.input.keyframes.UIKeyframeEditor;
 import mchorse.bbs_mod.ui.framework.elements.input.keyframes.UIKeyframeSheet;
 import mchorse.bbs_mod.ui.framework.elements.input.keyframes.UIKeyframes;
-import mchorse.bbs_mod.ui.framework.elements.input.keyframes.graphs.UIKeyframeDopeSheet;
 import mchorse.bbs_mod.ui.framework.elements.overlay.UIOverlay;
 import mchorse.bbs_mod.ui.framework.elements.utils.UIDraggable;
 import mchorse.bbs_mod.ui.utils.Gizmo;
@@ -35,7 +33,6 @@ import mchorse.bbs_mod.l10n.keys.IKey;
 import mchorse.bbs_mod.ui.utils.icons.Icons;
 import mchorse.bbs_mod.utils.MatrixStackUtils;
 import mchorse.bbs_mod.utils.Pair;
-import mchorse.bbs_mod.utils.StringUtils;
 import mchorse.bbs_mod.utils.colors.Colors;
 import mchorse.bbs_mod.utils.joml.Matrices;
 import mchorse.bbs_mod.utils.keyframes.KeyframeChannel;
@@ -46,10 +43,8 @@ import org.lwjgl.glfw.GLFW;
 import org.joml.Vector3f;
 
 import java.util.ArrayList;
-import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Objects;
-import java.util.Set;
 
 public class UIAnimationStateEditor extends UIElement
 {
@@ -59,7 +54,6 @@ public class UIAnimationStateEditor extends UIElement
     public UIElement editArea;
 
     private AnimationState state;
-    private Set<String> keys = new LinkedHashSet<>();
 
     public UIAnimationStateEditor(UIFormEditor editor)
     {
@@ -167,41 +161,7 @@ public class UIAnimationStateEditor extends UIElement
             this.flushForm(sheets, formSheets, lastForm);
         }
 
-        this.keys.clear();
-
-        for (UIKeyframeSheet sheet : sheets)
-        {
-            this.keys.add(sheet.isBoneTrack ? sheet.title.get() : StringUtils.fileName(sheet.id));
-        }
-
-        sheets.removeIf((v) ->
-        {
-            if (v.id.equals("anchor"))
-            {
-                return true;
-            }
-
-            String filterKey = UIReplaysEditor.getSheetFilterKey(v);
-
-            for (String s : BBSSettings.disabledSheets.get())
-            {
-                if (filterKey.equals(s) || v.id.equals(s) || v.id.endsWith("/" + s))
-                {
-                    return true;
-                }
-            }
-
-            Form owner = UIReplaysEditor.getSheetForm(v);
-
-            if (owner != null)
-            {
-                Set<String> ownerDisabled = owner.disabledTracks.get();
-
-                return ownerDisabled.contains(Form.DISABLED_ALL) || ownerDisabled.contains(filterKey);
-            }
-
-            return false;
-        });
+        sheets.removeIf((v) -> v.id.equals("anchor"));
 
         lastForm = null;
 
@@ -255,22 +215,6 @@ public class UIAnimationStateEditor extends UIElement
                             }
                         });
                     }
-                }
-
-                if (this.keyframeEditor.view.getGraph() instanceof UIKeyframeDopeSheet)
-                {
-                    menu.action(Icons.FILTER, UIKeys.FILM_REPLAY_FILTER_SHEETS, () ->
-                    {
-                        UIKeyframeSheetFilterOverlayPanel panel = new UIKeyframeSheetFilterOverlayPanel(BBSSettings.disabledSheets.get(), this.keys);
-
-                        UIOverlay.addOverlay(this.getContext(), panel, 240, 0.9F);
-
-                        panel.onClose((e) ->
-                        {
-                            this.setState(this.state);
-                            BBSSettings.disabledSheets.set(BBSSettings.disabledSheets.get());
-                        });
-                    });
                 }
             });
 

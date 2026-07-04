@@ -12,8 +12,6 @@ import mchorse.bbs_mod.camera.data.Point;
 import mchorse.bbs_mod.camera.utils.TimeUtils;
 import mchorse.bbs_mod.cubic.ModelInstance;
 import mchorse.bbs_mod.cubic.ik.ModelIKRuntime;
-import mchorse.bbs_mod.cubic.physics.ModelPhysicsConfig;
-import mchorse.bbs_mod.cubic.physics.ModelPhysicsIO;
 import mchorse.bbs_mod.data.DataStorageUtils;
 import mchorse.bbs_mod.data.types.MapType;
 import mchorse.bbs_mod.film.Film;
@@ -34,19 +32,18 @@ import mchorse.bbs_mod.settings.values.base.BaseValue;
 import mchorse.bbs_mod.settings.values.base.BaseValueBasic;
 import mchorse.bbs_mod.settings.values.core.ValuePoseTransform;
 import mchorse.bbs_mod.settings.values.core.ValuePoseTree;
-import mchorse.bbs_mod.ui.Keys;
 import mchorse.bbs_mod.ui.UIKeys;
 import mchorse.bbs_mod.ui.dashboard.panels.UIDashboardPanels;
 import mchorse.bbs_mod.ui.film.UIClipsPanel;
 import mchorse.bbs_mod.ui.film.UIFilmPanel;
 import mchorse.bbs_mod.ui.film.utils.UIFieldBinding;
 import mchorse.bbs_mod.ui.film.replays.overlays.UIAnimationToPoseOverlayPanel;
-import mchorse.bbs_mod.ui.film.replays.overlays.UIKeyframeSheetFilterOverlayPanel;
 import mchorse.bbs_mod.ui.film.utils.keyframes.UIFilmKeyframes;
 import mchorse.bbs_mod.ui.framework.UIContext;
 import mchorse.bbs_mod.ui.framework.elements.UIElement;
 import mchorse.bbs_mod.ui.framework.elements.buttons.UIIcon;
 import mchorse.bbs_mod.ui.framework.elements.input.keyframes.UIKeyframeEditor;
+import mchorse.bbs_mod.ui.framework.elements.input.keyframes.UIKeyframeGroup;
 import mchorse.bbs_mod.ui.framework.elements.input.keyframes.UIKeyframeSheet;
 import mchorse.bbs_mod.ui.framework.elements.input.keyframes.UIKeyframes;
 import mchorse.bbs_mod.ui.framework.elements.input.keyframes.graphs.UIKeyframeDopeSheet;
@@ -79,10 +76,10 @@ import net.minecraft.world.World;
 import org.joml.Vector3d;
 
 import java.util.ArrayList;
-import java.util.Comparator;
-import java.util.Collections;
+import java.util.Arrays;
 import java.util.HashMap;
-import java.util.LinkedHashSet;
+import java.util.HashSet;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
@@ -98,22 +95,17 @@ public class UIReplaysEditor extends UIElement
     public UIReplaysListPanel replaysList;
     public UIReplayPropertiesPanel replayProperties;
 
-    private static final int CATEGORY_BAR_WIDTH = 20;
-
-    public UIElement iconBar;
-    public Map<ReplayCategory, UIIcon> tabButtons = new HashMap<>();
-    private ReplayCategory category = ReplayCategory.PLAYER;
+    /** Width of the left strip that pads the timeline and hosts the actions toggle. */
+    private static final int BAR_WIDTH = 20;
 
     /* Keyframes */
     public UIKeyframeEditor keyframeEditor;
 
-    /* Action clips share the timeline area; the toggle below the categories switches to them. */
+    /* Action clips share the timeline area; the bottom-left toggle switches to them. */
     private UIClipsPanel actionTimeline;
     private UIIcon actionsToggle;
+    private UIRenderable actionsBackdrop;
     private boolean actionsMode;
-    /* «All tracks» view: shows every category's tracks at once, bypassing the category filter. */
-    private UIIcon allToggle;
-    private boolean allMode;
 
     /* Clips */
     private UIFilmPanel filmPanel;
@@ -123,28 +115,34 @@ public class UIReplaysEditor extends UIElement
     private Pair<Form, String> pendingPick;
     private boolean timelineVisible = true;
     private boolean propertiesVisible = true;
-    private Set<String> keys = new LinkedHashSet<>();
-    private final Map<String, Set<String>> expandedPoseTabsByReplay = new HashMap<>();
 
-    public enum ReplayCategory
+    /** Collapsible dope sheet sections replacing the old category tabs; sheets are grouped by what they animate. */
+    public enum TimelineSection
     {
-        PLAYER(Icons.PLAYER, L10n.lang("bbs.ui.film.replays.category.player"), L10n.lang("bbs.ui.film.replays.category.player.tooltip")),
-        MODEL(Icons.BLOCK, L10n.lang("bbs.ui.film.replays.category.model"), L10n.lang("bbs.ui.film.replays.category.model.tooltip")),
-        POSE(Icons.POSE, L10n.lang("bbs.ui.film.replays.category.pose"), L10n.lang("bbs.ui.film.replays.category.pose.tooltip")),
-        IK(Icons.LIMB, L10n.lang("bbs.ui.film.replays.category.ik"), L10n.lang("bbs.ui.film.replays.category.ik.tooltip")),
-        PHYSICS(Icons.DROP, L10n.lang("bbs.ui.film.replays.category.physics"), L10n.lang("bbs.ui.film.replays.category.physics.tooltip"));
+        POSE("pose", L10n.lang("bbs.ui.film.replays.section.pose"), Colors.RED),
+        POSITION_ROTATION("position_rotation", L10n.lang("bbs.ui.film.replays.section.position_rotation"), Colors.BLUE),
+        STATES("states", L10n.lang("bbs.ui.film.replays.section.states"), Colors.YELLOW),
+        INPUT("input", L10n.lang("bbs.ui.film.replays.section.input"), Colors.GREEN),
+        EQUIPMENT("equipment", L10n.lang("bbs.ui.film.replays.section.equipment"), Colors.ORANGE),
+        FORM("form", L10n.lang("bbs.ui.film.replays.section.form"), Colors.CYAN),
+        IK("ik", L10n.lang("bbs.ui.film.replays.section.ik"), Colors.MAGENTA),
+        PHYSICS("physics", L10n.lang("bbs.ui.film.replays.section.physics"), Colors.PINK);
 
-        public final Icon icon;
+        public final String id;
         public final IKey label;
-        public final IKey tooltip;
+        public final int color;
 
-        private ReplayCategory(Icon icon, IKey label, IKey tooltip)
+        private TimelineSection(String id, IKey label, int color)
         {
-            this.icon = icon;
+            this.id = id;
             this.label = label;
-            this.tooltip = tooltip;
+            this.color = color;
         }
     }
+
+    private static final Set<String> POSITION_ROTATION_PROPERTIES = new HashSet<>(Arrays.asList("x", "y", "z", "vX", "vY", "vZ", "yaw", "pitch", "headYaw", "bodyYaw"));
+    private static final Set<String> INPUT_PROPERTIES = new HashSet<>(Arrays.asList("stick_lx", "stick_ly", "stick_rx", "stick_ry", "trigger_l", "trigger_r", "extra1_x", "extra1_y", "extra2_x", "extra2_y"));
+    private static final Set<String> EQUIPMENT_PROPERTIES = new HashSet<>(Arrays.asList("item_main_hand", "item_off_hand", "item_head", "item_chest", "item_legs", "item_feet", "selected_slot"));
 
     static
     {
@@ -223,12 +221,6 @@ public class UIReplaysEditor extends UIElement
         return Colors.BLUE;
     }
 
-    /** The key a sheet is identified by in track filters (global and per-form). */
-    public static String getSheetFilterKey(UIKeyframeSheet sheet)
-    {
-        return sheet.isBoneTrack ? sheet.title.get() : StringUtils.fileName(sheet.id);
-    }
-
     /** The form a sheet belongs to, whether it backs a form property or carries its owner directly (bones, materials, IK). */
     public static Form getSheetForm(UIKeyframeSheet sheet)
     {
@@ -240,8 +232,8 @@ public class UIReplaysEditor extends UIElement
         return sheet.property == null ? null : FormUtils.getForm(sheet.property);
     }
 
-    /** Single home of the category rule: tabs only filter now, so collectors always gather and this decides where a sheet lands. */
-    public static ReplayCategory categoryOf(UIKeyframeSheet sheet)
+    /** Single home of the section rule: collectors always gather everything and this decides which section a sheet lands in. */
+    public static TimelineSection sectionOf(UIKeyframeSheet sheet)
     {
         String[] segments = sheet.id.split(FormUtils.PATH_SEPARATOR);
         String last = segments[segments.length - 1];
@@ -249,31 +241,42 @@ public class UIReplaysEditor extends UIElement
 
         if (last.equals("ik_controls") || parent.equals("ik_targets") || parent.equals("pole_targets"))
         {
-            return ReplayCategory.IK;
+            return TimelineSection.IK;
         }
 
         if (last.equals("physics_controls") || last.equals("wind_control") || parent.equals("physics_targets"))
         {
-            return ReplayCategory.PHYSICS;
+            return TimelineSection.PHYSICS;
         }
 
-        if (parent.equals("pose"))
+        /* Bone tracks and whole-pose tracks */
+        if (parent.equals("pose") || last.equals("pose") || last.startsWith("pose_overlay"))
         {
-            return ReplayCategory.POSE;
+            return TimelineSection.POSE;
         }
 
-        if (parent.equals("material_textures"))
-        {
-            return ReplayCategory.MODEL;
-        }
-
-        /* Form-less sheets and the replay's own properties are entity tracks */
+        /* Form-less sheets are the replay's own entity tracks */
         if (getSheetForm(sheet) == null)
         {
-            return ReplayCategory.PLAYER;
+            if (POSITION_ROTATION_PROPERTIES.contains(last))
+            {
+                return TimelineSection.POSITION_ROTATION;
+            }
+
+            if (INPUT_PROPERTIES.contains(last))
+            {
+                return TimelineSection.INPUT;
+            }
+
+            if (EQUIPMENT_PROPERTIES.contains(last))
+            {
+                return TimelineSection.EQUIPMENT;
+            }
+
+            return TimelineSection.STATES;
         }
 
-        return FormUtils.isPoseProperty(last) ? ReplayCategory.POSE : ReplayCategory.MODEL;
+        return TimelineSection.FORM;
     }
 
     public static void renderRuler(UIContext context, UIKeyframes keyframes, UIClipsPanel clipsPanel, Clips camera, int clipOffset)
@@ -383,118 +386,33 @@ public class UIReplaysEditor extends UIElement
         this.replaysList = new UIReplaysListPanel(filmPanel, (l) -> this.setReplay(l.isEmpty() ? null : l.get(0), false, OrbitReaction.SWITCH), this.replayProperties.getFormConsumer());
         this.replayProperties.attachReplayList(this.replaysList.replays);
 
-        this.iconBar = new UIElement();
-        this.iconBar.relative(this).x(0).y(0).w(CATEGORY_BAR_WIDTH).h(1F).column(0).stretch();
-
-        this.iconBar.add(new UIRenderable((context) ->
-        {
-            Area area = this.iconBar.area;
-
-            context.batcher.box(area.x, area.y, area.ex(), area.ey(), BBSColors.chromeSurface());
-
-            /* Highlight the active category on the left edge (the actions toggle when in actions mode). */
-            UIIcon activeIcon = this.actionsMode ? this.actionsToggle : (this.allMode ? this.allToggle : this.tabButtons.get(this.category));
-
-            if (activeIcon != null && activeIcon.getParent() != null)
-            {
-                UIDashboardPanels.renderHighlight(context.batcher, activeIcon.area, Direction.LEFT);
-            }
-        }));
-
-        for (ReplayCategory category : ReplayCategory.values())
-        {
-            UIIcon button = new UIIcon(category.icon, b -> this.setCategory(category));
-
-            button.tooltip(category.tooltip, Direction.RIGHT);
-            this.iconBar.add(button);
-            this.tabButtons.put(category, button);
-        }
-
-        /* «All tracks» + actions toggles, pinned to the bottom of the category bar. */
-        this.allToggle = new UIIcon(Icons.LIST, b -> this.setAllTracks());
-        this.allToggle.tooltip(UIKeys.FILM_REPLAY_ALL_TRACKS, Direction.RIGHT);
-
+        /* Actions toggle, pinned to the bottom of the left strip that pads the timeline. */
         this.actionsToggle = new UIIcon(Icons.ACTION, b -> this.toggleActionsMode());
         this.actionsToggle.tooltip(UIKeys.FILM_REPLAY_ACTIONS_TIMELINE, Direction.RIGHT);
+        this.actionsBackdrop = new UIRenderable((context) ->
+        {
+            if (!this.actionsToggle.isVisible())
+            {
+                return;
+            }
+
+            Area area = this.area;
+
+            context.batcher.box(area.x, area.y, area.x + BAR_WIDTH, area.ey(), BBSColors.chromeSurface());
+
+            if (this.actionsMode)
+            {
+                UIDashboardPanels.renderHighlight(context.batcher, this.actionsToggle.area, Direction.LEFT);
+            }
+        });
         this.layoutBottomToggles();
 
-        this.setCategory(ReplayCategory.PLAYER);
-
-        this.keys().register(Keys.REPLAYS_TAB_1, () -> this.setCategoryByPosition(0))
-            .category(UIKeys.FILM_REPLAY_TITLE);
-        this.keys().register(Keys.REPLAYS_TAB_2, () -> this.setCategoryByPosition(1))
-            .category(UIKeys.FILM_REPLAY_TITLE);
-        this.keys().register(Keys.REPLAYS_TAB_3, () -> this.setCategoryByPosition(2))
-            .category(UIKeys.FILM_REPLAY_TITLE);
-        this.keys().register(Keys.REPLAYS_TAB_4, () -> this.setCategoryByPosition(3))
-            .category(UIKeys.FILM_REPLAY_TITLE);
-        this.keys().register(Keys.REPLAYS_TAB_5, () -> this.setCategoryByPosition(4))
-            .category(UIKeys.FILM_REPLAY_TITLE);
-
-        this.add(this.iconBar, this.allToggle, this.actionsToggle);
+        this.add(this.actionsBackdrop, this.actionsToggle);
         this.markContainer();
-    }
-
-    private void setCategory(ReplayCategory c)
-    {
-        this.actionsMode = false;
-        this.allMode = false;
-        this.category = c;
-        this.updateChannelsList();
-    }
-
-    /** Show every category's tracks at once, bypassing the category filter. */
-    private void setAllTracks()
-    {
-        this.actionsMode = false;
-        this.allMode = true;
-        this.updateChannelsList();
-    }
-
-    /**
-     * Select the category sitting at the given visual position in the tab bar. The IK and physics tabs are only
-     * present when the record has IK / physics, so a fixed key-to-category mapping would point past the gap; the
-     * number keys instead follow the tabs as the user sees them, top to bottom.
-     */
-    private void setCategoryByPosition(int index)
-    {
-        List<ReplayCategory> present = new ArrayList<>();
-
-        for (ReplayCategory category : ReplayCategory.values())
-        {
-            UIIcon button = this.tabButtons.get(category);
-
-            if (button != null && button.getParent() != null)
-            {
-                present.add(category);
-            }
-        }
-
-        present.sort(Comparator.comparingInt((c) -> this.tabButtons.get(c).area.y));
-
-        if (index >= 0 && index < present.size())
-        {
-            this.setCategory(present.get(index));
-        }
-    }
-
-    public ReplayCategory getCategory()
-    {
-        return this.category;
-    }
-
-    public void pickPlayerCategory()
-    {
-        if (this.category != ReplayCategory.PLAYER)
-        {
-            this.setCategory(ReplayCategory.PLAYER);
-        }
     }
 
     public void setFilm(Film film)
     {
-        this.savePoseTabState(this.replay);
-        this.expandedPoseTabsByReplay.clear();
         this.film = film;
         this.filmPanel.getController().orbit.reset();
 
@@ -538,8 +456,6 @@ public class UIReplaysEditor extends UIElement
 
         try
         {
-            this.savePoseTabState(this.replay);
-
             this.replay = replay;
 
             if (orbit == OrbitReaction.RESET)
@@ -585,13 +501,14 @@ public class UIReplaysEditor extends UIElement
 
     /**
      * Bring the timeline to a property's keyframe track (used by the property
-     * panels' "edit track keyframes" action): shows this panel with every
-     * category's tracks and opens the track's curve view.
+     * panels' "edit track keyframes" action): shows this panel and opens the
+     * track's curve view.
      */
     public void focusTrack(BaseKeyframeFactoryValue<?> property)
     {
         this.filmPanel.showPanel(this);
-        this.setAllTracks();
+        this.setActionsMode(false);
+        this.updateChannelsList();
 
         if (this.keyframeEditor == null || !property.hasTrack())
         {
@@ -602,6 +519,7 @@ public class UIReplaysEditor extends UIElement
         {
             if (sheet.channel == property.getTrack())
             {
+                this.keyframeEditor.view.getDopeSheet().reveal(sheet);
                 this.keyframeEditor.view.editSheet(sheet);
 
                 break;
@@ -624,73 +542,44 @@ public class UIReplaysEditor extends UIElement
             return;
         }
 
-        this.updateIKTab();
-        this.updatePhysicsTab();
-
         List<UIKeyframeSheet> sheets = new ArrayList<>();
-        Map<UIKeyframeSheet, List<UIKeyframeSheet>> poseTabs = new HashMap<>();
-        Map<UIKeyframeSheet, Integer> poseTabDepths = new HashMap<>();
 
         this.collectCuratedSheets(sheets);
-        this.collectFormPropertySheets(sheets, poseTabs, poseTabDepths);
+        this.collectFormPropertySheets(sheets);
         this.collectIKSheets(sheets);
         this.collectPhysicsSheets(sheets);
 
-        this.keys.clear();
+        /* Partition the gathered sheets into the collapsible sections, keeping enum order */
+        Map<TimelineSection, List<UIKeyframeSheet>> sections = new LinkedHashMap<>();
 
-        for (UIKeyframeSheet sheet : sheets)
+        for (TimelineSection section : TimelineSection.values())
         {
-            this.keys.add(getSheetFilterKey(sheet));
+            sections.put(section, new ArrayList<>());
         }
 
-        Set<String> disabled = BBSSettings.disabledSheets.get();
-
-        sheets.removeIf((v) ->
-        {
-            if (!this.allMode && categoryOf(v) != this.category)
-            {
-                return true;
-            }
-
-            String filterKey = getSheetFilterKey(v);
-
-            for (String s : disabled)
-            {
-                if (filterKey.equals(s) || v.id.equals(s) || v.id.endsWith("/" + s))
-                {
-                    return true;
-                }
-            }
-
-            Form owner = getSheetForm(v);
-
-            if (owner != null)
-            {
-                Set<String> ownerDisabled = owner.disabledTracks.get();
-
-                return ownerDisabled.contains(Form.DISABLED_ALL) || ownerDisabled.contains(filterKey);
-            }
-
-            return false;
-        });
-
-        /* Tabs only filter the gathered sheets, so drop pose-tab entries whose pose sheet the active tab filtered out. */
-        Set<UIKeyframeSheet> kept = new LinkedHashSet<>(sheets);
-        poseTabs.keySet().retainAll(kept);
-        poseTabDepths.keySet().retainAll(kept);
-
-        Form lastForm = null;
-
         for (UIKeyframeSheet sheet : sheets)
         {
-            Form form = sheet.property == null ? null : FormUtils.getForm(sheet.property);
+            sections.get(sectionOf(sheet)).add(sheet);
+        }
 
-            if (!Objects.equals(lastForm, form))
+        /* Separate different forms' runs of tracks within each section */
+        for (List<UIKeyframeSheet> sectionSheets : sections.values())
+        {
+            Form lastForm = null;
+            boolean first = true;
+
+            for (UIKeyframeSheet sheet : sectionSheets)
             {
-                sheet.separator = true;
-            }
+                Form form = sheet.property == null ? null : FormUtils.getForm(sheet.property);
 
-            lastForm = form;
+                if (!first && !Objects.equals(lastForm, form))
+                {
+                    sheet.separator = true;
+                }
+
+                lastForm = form;
+                first = false;
+            }
         }
 
         /* The editor exists even with no tracks: the timeline's context menu is
@@ -699,7 +588,7 @@ public class UIReplaysEditor extends UIElement
             this.keyframeEditor = new UIKeyframeEditor((consumer) -> new UIFilmKeyframes(this.filmPanel.cameraEditor, consumer).absolute())
                 .target(this.filmPanel.editArea)
                 .editPanelTopOffset(this.filmPanel::getEditPanelTopOffsetPx);
-            this.keyframeEditor.relative(this).x(CATEGORY_BAR_WIDTH).y(0).w(1F, -CATEGORY_BAR_WIDTH).h(1F);
+            this.keyframeEditor.relative(this).x(BAR_WIDTH).y(0).w(1F, -BAR_WIDTH).h(1F);
             this.keyframeEditor.setUndoId("replay_keyframe_editor");
             /* On the view, since in actions mode only the view gets hidden */
             this.keyframeEditor.view.helpKey("film.timeline.keyframes");
@@ -761,47 +650,33 @@ public class UIReplaysEditor extends UIElement
                         });
                     }
                 }
-
-                if (this.keyframeEditor.view.getGraph() instanceof UIKeyframeDopeSheet)
-                {
-                    menu.action(Icons.FILTER, UIKeys.FILM_REPLAY_FILTER_SHEETS, () ->
-                    {
-                        Set<String> disabledSet = BBSSettings.disabledSheets.get();
-                        Map<String, Integer> keyToColor = new HashMap<>();
-                        for (UIKeyframeSheet sheet : this.keyframeEditor.view.getGraph().getSheets())
-                        {
-                            keyToColor.put(getSheetFilterKey(sheet), sheet.color);
-                        }
-                        UIKeyframeSheetFilterOverlayPanel panel = new UIKeyframeSheetFilterOverlayPanel(
-                                disabledSet,
-                                this.keys,
-                                keyToColor
-                        );
-
-                        UIOverlay.addOverlay(this.getContext(), panel, 240, 0.9F);
-
-                        panel.onClose(e ->
-                        {
-                            BBSSettings.disabledSheets.set(disabledSet);
-                            this.updateChannelsList();
-                        });
-                    });
-                }
             });
 
-            for (UIKeyframeSheet sheet : sheets)
+            /* Every non-empty section becomes a collapsible group; the collapsed
+             * state is remembered (session-only) under the section's id */
+            for (Map.Entry<TimelineSection, List<UIKeyframeSheet>> entry : sections.entrySet())
             {
-                this.keyframeEditor.view.addSheet(sheet);
+                if (entry.getValue().isEmpty())
+                {
+                    continue;
+                }
+
+                TimelineSection section = entry.getKey();
+                UIKeyframeGroup group = new UIKeyframeGroup(section.label, section.color);
+
+                group.collapsed = false;
+                group.rememberAs("replay_timeline_" + section.id);
+
+                for (UIKeyframeSheet sheet : entry.getValue())
+                {
+                    group.add(sheet);
+                }
+
+                this.keyframeEditor.view.addElement(group);
             }
 
-            Set<String> expandedPoseIds = this.expandedPoseTabsByReplay.getOrDefault(
-                this.replay == null ? "" : this.replay.getId(),
-                Collections.emptySet()
-            );
-            this.keyframeEditor.view.getDopeSheet().configurePoseTabs(poseTabs, poseTabDepths, expandedPoseIds);
-
             this.add(this.keyframeEditor);
-            /* Category bar + actions toggle on top so they overlay the track names column. */
+            /* Actions toggle on top so it overlays the track names column. */
             this.bringBarToFront();
             this.updateTimelineModeVisibility();
         }
@@ -872,13 +747,13 @@ public class UIReplaysEditor extends UIElement
         }
     }
 
-    private void collectFormPropertySheets(List<UIKeyframeSheet> sheets, Map<UIKeyframeSheet, List<UIKeyframeSheet>> poseTabs, Map<UIKeyframeSheet, Integer> poseTabDepths)
+    private void collectFormPropertySheets(List<UIKeyframeSheet> sheets)
     {
-        this.collectFormSheets(sheets, this.replay.form.get(), poseTabs, poseTabDepths);
+        this.collectFormSheets(sheets, this.replay.form.get());
     }
 
     /** Collect a form's animated property sheets (leaves with tracks), then its model sub-tracks, then recurse into body parts. */
-    private void collectFormSheets(List<UIKeyframeSheet> sheets, Form form, Map<UIKeyframeSheet, List<UIKeyframeSheet>> poseTabs, Map<UIKeyframeSheet, Integer> poseTabDepths)
+    private void collectFormSheets(List<UIKeyframeSheet> sheets, Form form)
     {
         if (form == null)
         {
@@ -905,11 +780,11 @@ public class UIReplaysEditor extends UIElement
             }
         }
 
-        this.flushForm(sheets, formSheets, form, poseTabs, poseTabDepths);
+        this.flushForm(sheets, formSheets, form);
 
         for (BodyPart part : form.parts.getAllTyped())
         {
-            this.collectFormSheets(sheets, part.getForm(), poseTabs, poseTabDepths);
+            this.collectFormSheets(sheets, part.getForm());
         }
     }
 
@@ -965,128 +840,7 @@ public class UIReplaysEditor extends UIElement
         }
     }
 
-    /** Show the IK tab only when the record actually has IK; bounce an active IK category back to Model when it does not. */
-    private void updateIKTab()
-    {
-        UIIcon button = this.tabButtons.get(ReplayCategory.IK);
-
-        if (button == null)
-        {
-            return;
-        }
-
-        boolean hasIK = this.formHasIK(this.replay.form.get());
-        boolean present = button.getParent() != null;
-
-        if (hasIK && !present)
-        {
-            this.iconBar.add(button);
-            this.iconBar.resize();
-        }
-        else if (!hasIK && present)
-        {
-            button.removeFromParent();
-            this.iconBar.resize();
-        }
-
-        if (!hasIK && this.category == ReplayCategory.IK)
-        {
-            this.category = ReplayCategory.MODEL;
-        }
-    }
-
-    private boolean formHasIK(Form form)
-    {
-        if (form == null)
-        {
-            return false;
-        }
-
-        if (form instanceof ModelForm modelForm)
-        {
-            ModelInstance model = ModelFormRenderer.getModel(modelForm);
-
-            if (model != null)
-            {
-                model.form = modelForm;
-
-                if (!ModelIKRuntime.getControllers(model).isEmpty())
-                {
-                    return true;
-                }
-            }
-        }
-
-        for (BodyPart part : form.parts.getAllTyped())
-        {
-            if (this.formHasIK(part.getForm()))
-            {
-                return true;
-            }
-        }
-
-        return false;
-    }
-
-    /** Show the Physics tab only when the record actually has physics chains; bounce an active Physics category back to Model when it does not. */
-    private void updatePhysicsTab()
-    {
-        UIIcon button = this.tabButtons.get(ReplayCategory.PHYSICS);
-
-        if (button == null)
-        {
-            return;
-        }
-
-        boolean hasPhysics = this.formHasPhysics(this.replay.form.get());
-        boolean present = button.getParent() != null;
-
-        if (hasPhysics && !present)
-        {
-            this.iconBar.add(button);
-            this.iconBar.resize();
-        }
-        else if (!hasPhysics && present)
-        {
-            button.removeFromParent();
-            this.iconBar.resize();
-        }
-
-        if (!hasPhysics && this.category == ReplayCategory.PHYSICS)
-        {
-            this.category = ReplayCategory.MODEL;
-        }
-    }
-
-    private boolean formHasPhysics(Form form)
-    {
-        if (form == null)
-        {
-            return false;
-        }
-
-        if (form instanceof ModelForm modelForm && modelForm.physics.get() instanceof MapType map)
-        {
-            ModelPhysicsConfig config = ModelPhysicsIO.fromData(map);
-
-            if (config != null && config.bones() != null && !config.bones().isEmpty())
-            {
-                return true;
-            }
-        }
-
-        for (BodyPart part : form.parts.getAllTyped())
-        {
-            if (this.formHasPhysics(part.getForm()))
-            {
-                return true;
-            }
-        }
-
-        return false;
-    }
-
-    private void flushForm(List<UIKeyframeSheet> sheets, List<UIKeyframeSheet> formSheets, Form form, Map<UIKeyframeSheet, List<UIKeyframeSheet>> poseTabs, Map<UIKeyframeSheet, Integer> poseTabDepths)
+    private void flushForm(List<UIKeyframeSheet> sheets, List<UIKeyframeSheet> formSheets, Form form)
     {
         List<UIKeyframeSheet> orderedFormSheets = new ArrayList<>(formSheets);
         formSheets.clear();
@@ -1101,26 +855,18 @@ public class UIReplaysEditor extends UIElement
             Map<String, Integer> depthBySheetId = new HashMap<>();
             UIReplaysEditorUtils.addBoneTrackSheets(modelForm, boneSheets, depthBySheetId);
 
+            /* Bone rows keep their hierarchy depth as label indentation */
             for (UIKeyframeSheet boneSheet : boneSheets)
             {
                 Integer depth = depthBySheetId.get(boneSheet.id);
-                poseTabDepths.put(boneSheet, depth == null ? 0 : depth);
+
+                boneSheet.indent(depth == null ? 0 : depth);
             }
 
             orderedFormSheets.addAll(boneSheets);
         }
 
         sheets.addAll(orderedFormSheets);
-    }
-
-    private void savePoseTabState(Replay replay)
-    {
-        if (replay == null || this.keyframeEditor == null)
-        {
-            return;
-        }
-
-        this.expandedPoseTabsByReplay.put(replay.getId(), this.keyframeEditor.view.getDopeSheet().getExpandedPoseTabIds());
     }
 
     /**
@@ -1161,7 +907,7 @@ public class UIReplaysEditor extends UIElement
     public void attachActionTimeline(UIClipsPanel actionTimeline)
     {
         this.actionTimeline = actionTimeline;
-        actionTimeline.relative(this).x(CATEGORY_BAR_WIDTH).y(0).w(1F, -CATEGORY_BAR_WIDTH).h(1F);
+        actionTimeline.relative(this).x(BAR_WIDTH).y(0).w(1F, -BAR_WIDTH).h(1F);
         this.add(actionTimeline);
         this.bringBarToFront();
         this.updateTimelineModeVisibility();
@@ -1210,35 +956,23 @@ public class UIReplaysEditor extends UIElement
         }
     }
 
-    /** Keep the category bar and the actions toggle above the timelines. */
+    /** Keep the actions toggle above the timelines. */
     private void bringBarToFront()
     {
-        if (this.iconBar.getParent() != null)
-        {
-            this.iconBar.removeFromParent();
-        }
-
-        if (this.allToggle.getParent() != null)
-        {
-            this.allToggle.removeFromParent();
-        }
+        this.remove(this.actionsBackdrop);
 
         if (this.actionsToggle.getParent() != null)
         {
             this.actionsToggle.removeFromParent();
         }
 
-        this.add(this.iconBar, this.allToggle, this.actionsToggle);
+        this.add(this.actionsBackdrop, this.actionsToggle);
     }
 
-    /**
-     * Pin the actions toggle to the right edge of the track-names column. The iconBar
-     * shrink-wraps to its category icons, so anchor to the editor by label width instead.
-     */
+    /** Pin the actions toggle to the bottom of the left strip. */
     private void layoutBottomToggles()
     {
-        this.allToggle.relative(this).x(0).y(1F, -40).wh(CATEGORY_BAR_WIDTH, 20);
-        this.actionsToggle.relative(this).x(0).y(1F, -20).wh(CATEGORY_BAR_WIDTH, 20);
+        this.actionsToggle.relative(this).x(0).y(1F, -20).wh(BAR_WIDTH, 20);
     }
 
     public void pickForm(Form form, String bone)
@@ -1247,24 +981,14 @@ public class UIReplaysEditor extends UIElement
     }
 
     /**
-     * Picking a model bone in the viewport is a pose edit, but the pose/bone tracks
-     * only exist in the {@link ReplayCategory#POSE} category. So when another category
-     * is open, jump to Pose first (and out of actions mode) before delegating to the
-     * shared pick logic — otherwise the click finds no pose sheet in the current graph
-     * and silently does nothing, forcing a manual tab switch.
+     * Picking a model bone in the viewport is a pose edit; leave actions mode and
+     * unfold the Pose section so the picked bone's row is actually on screen.
      */
     private void pickFormBone(Form form, String bone, boolean insert)
     {
         if (form instanceof ModelForm modelForm && bone != null && !bone.isEmpty())
         {
-            if (this.allMode)
-            {
-                this.setActionsMode(false);
-            }
-            else if (this.category != ReplayCategory.POSE || this.actionsMode)
-            {
-                this.setCategory(ReplayCategory.POSE);
-            }
+            this.setActionsMode(false);
 
             /* Tracks are opt-in: a middle-click on a bone without one attaches
              * it (seeded at the playhead), making the bone's row appear */
@@ -1278,9 +1002,32 @@ public class UIReplaysEditor extends UIElement
                     this.updateChannelsList();
                 }
             }
+
+            this.revealBoneSheet(modelForm, bone);
         }
 
         UIReplaysEditorUtils.pickForm(this.keyframeEditor, this.filmPanel, form, bone, insert);
+    }
+
+    /** Expand the section holding the given bone's track so the pick has a visible row to land on. */
+    private void revealBoneSheet(ModelForm modelForm, String bone)
+    {
+        ValuePoseTransform property = modelForm.pose.getBone(bone);
+
+        if (property == null || this.keyframeEditor == null)
+        {
+            return;
+        }
+
+        for (UIKeyframeSheet sheet : this.keyframeEditor.view.getGraph().getSheets())
+        {
+            if (sheet.property == property)
+            {
+                this.keyframeEditor.view.getDopeSheet().reveal(sheet);
+
+                break;
+            }
+        }
     }
 
     public boolean clickViewport(UIContext context, Area area)
@@ -1447,10 +1194,9 @@ public class UIReplaysEditor extends UIElement
     @Override
     public void render(UIContext context)
     {
-        /* Hide category bar + actions toggle while the "edit track" overlay is open */
+        /* Hide the actions toggle while the "edit track" overlay is open */
         boolean notEditing = this.keyframeEditor == null || !this.keyframeEditor.view.isEditing();
 
-        this.iconBar.setVisible(this.timelineVisible && notEditing);
         this.actionsToggle.setVisible(this.timelineVisible && notEditing);
 
         UIReplaysEditorUtils.configureFilmHotkeyDrag(this.filmPanel, context);

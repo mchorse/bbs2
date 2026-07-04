@@ -487,8 +487,6 @@
     "bbs.ui.film.replay.context.animation_to_keyframes": "動畫轉為姿勢關鍵幀...",
     "bbs.ui.film.replay.context.move_here": "將回放移動到此處",
     "bbs.ui.film.replay.entity_keyframes": "打開實體關鍵幀",
-    "bbs.ui.film.replay.filter_sheets": "篩選軌道...",
-    "bbs.ui.film.replay.filter_sheets-title": "關鍵幀軌道",
     "bbs.ui.film.replay.form_keyframes": "打開形態關鍵幀",
     "bbs.ui.film.replay.fp": "第一人稱回放",
     "bbs.ui.film.replay.label": "回放顯示名稱",

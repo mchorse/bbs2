@@ -440,8 +440,6 @@
     "bbs.ui.film.replay.context.add": "Ajouter un replay ici",
     "bbs.ui.film.replay.context.animation_to_keyframes": "Animation pour poser les keyframes...",
     "bbs.ui.film.replay.context.move_here": "Bouger le replay ici",
-    "bbs.ui.film.replay.filter_sheets": "Filtrer les tracks...",
-    "bbs.ui.film.replay.filter_sheets-title": "Tracks de keyframes",
     "bbs.ui.film.replay.fp": "Lecture à la première personne",
     "bbs.ui.film.replay.label": "Nom d'affichage du replay",
     "bbs.ui.film.replay.looping": "Boucle",

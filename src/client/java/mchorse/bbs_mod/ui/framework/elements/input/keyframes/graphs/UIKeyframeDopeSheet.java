@@ -36,15 +36,12 @@ import org.joml.Matrix4f;
 
 import java.util.ArrayList;
 import java.util.HashMap;
-import java.util.HashSet;
 import java.util.List;
-import java.util.Set;
 import java.util.Map;
 
 public class UIKeyframeDopeSheet implements IUIKeyframeGraph
 {
-    private static final int POSE_TAB_BASE_INDENT = 4;
-    private static final int POSE_TAB_DEPTH_STEP = 4;
+    private static final int INDENT_DEPTH_STEP = 4;
     private static final float TRACK_BAR_ALPHA = 0.3F;
 
     /** Track-name column layout: left text indent, right padding, right-side icon slot, text/icon gap. */
@@ -59,10 +56,7 @@ public class UIKeyframeDopeSheet implements IUIKeyframeGraph
     private List<UIKeyframeSheet> sheets = new ArrayList<>();
     private Map<UIKeyframeSheet, Integer> sheetYCache = new HashMap<>();
     private UIKeyframeSheet lastSheet;
-    private Map<UIKeyframeSheet, UIKeyframeSheet> poseTabRoots = new HashMap<>();
-    private Map<UIKeyframeSheet, Integer> poseTabDepths = new HashMap<>();
-    private Set<UIKeyframeSheet> poseTabParents = new HashSet<>();
-    private Set<UIKeyframeSheet> expandedPoseTabs = new HashSet<>();
+    private Map<UIKeyframeElement, UIKeyframeGroup> parents = new HashMap<>();
 
     private Scroll dopeSheet;
     private double trackHeight;
@@ -156,32 +150,36 @@ public class UIKeyframeDopeSheet implements IUIKeyframeGraph
         return (int) this.trackHeight;
     }
 
+    /** A sheet is visible when no group above it is collapsed. */
     private boolean isVisible(UIKeyframeSheet sheet)
     {
-        UIKeyframeSheet root = this.poseTabRoots.get(sheet);
+        UIKeyframeGroup group = this.parents.get(sheet);
 
-        return root == null || this.expandedPoseTabs.contains(root);
+        while (group != null)
+        {
+            if (group.collapsed)
+            {
+                return false;
+            }
+
+            group = this.parents.get(group);
+        }
+
+        return true;
     }
 
     private int getSheetIndent(UIKeyframeSheet sheet)
     {
-        if (!this.poseTabRoots.containsKey(sheet))
+        if (sheet.indent <= 0)
         {
             return 0;
         }
 
-        int depth = Math.max(0, this.poseTabDepths.getOrDefault(sheet, 0));
         int labelWidth = Math.max(1, this.keyframes.getLabelWidth());
         float scale = MathUtils.clamp(labelWidth / 120F, 0.75F, 1.5F);
-        int baseIndent = Math.max(1, Math.round(POSE_TAB_BASE_INDENT * scale));
-        int depthStep = Math.max(1, Math.round(POSE_TAB_DEPTH_STEP * scale));
+        int depthStep = Math.max(1, Math.round(INDENT_DEPTH_STEP * scale));
 
-        return baseIndent + depth * depthStep;
-    }
-
-    private boolean isPoseTabParent(UIKeyframeSheet sheet)
-    {
-        return this.poseTabParents.contains(sheet);
+        return sheet.indent * depthStep;
     }
 
     private List<UIKeyframeSheet> getInteractiveSheets()
@@ -263,54 +261,25 @@ public class UIKeyframeDopeSheet implements IUIKeyframeGraph
         return this.sheets;
     }
 
-    public void configurePoseTabs(Map<UIKeyframeSheet, List<UIKeyframeSheet>> tabs, Map<UIKeyframeSheet, Integer> depths, Set<String> expandedPoseIds)
+    /** Expand every group above the given sheet so its row is on screen. */
+    public void reveal(UIKeyframeSheet sheet)
     {
-        this.poseTabRoots.clear();
-        this.poseTabDepths.clear();
-        this.poseTabParents.clear();
-        this.expandedPoseTabs.clear();
+        UIKeyframeGroup group = this.parents.get(sheet);
 
-        for (Map.Entry<UIKeyframeSheet, List<UIKeyframeSheet>> entry : tabs.entrySet())
+        while (group != null)
         {
-            UIKeyframeSheet parent = entry.getKey();
-
-            this.poseTabParents.add(parent);
-
-            if (expandedPoseIds.contains(parent.id))
-            {
-                this.expandedPoseTabs.add(parent);
-            }
-
-            for (UIKeyframeSheet child : entry.getValue())
-            {
-                this.poseTabRoots.put(child, parent);
-                this.poseTabDepths.put(child, Math.max(0, depths.getOrDefault(child, 0)));
-            }
+            group.setCollapsed(false);
+            group = this.parents.get(group);
         }
 
         this.updateScrollSize();
-    }
-
-    public Set<String> getExpandedPoseTabIds()
-    {
-        Set<String> expandedIds = new HashSet<>();
-
-        for (UIKeyframeSheet sheet : this.expandedPoseTabs)
-        {
-            expandedIds.add(sheet.id);
-        }
-
-        return expandedIds;
     }
 
     public void removeAllSheets()
     {
         this.elements.clear();
         this.sheets.clear();
-        this.poseTabRoots.clear();
-        this.poseTabDepths.clear();
-        this.poseTabParents.clear();
-        this.expandedPoseTabs.clear();
+        this.parents.clear();
         this.updateScrollSize();
     }
 
@@ -324,7 +293,7 @@ public class UIKeyframeDopeSheet implements IUIKeyframeGraph
     public void addElement(UIKeyframeElement element)
     {
         this.elements.add(element);
-        this.flatten(element);
+        this.flatten(element, null);
         this.updateScrollSize();
     }
 
@@ -380,7 +349,8 @@ public class UIKeyframeDopeSheet implements IUIKeyframeGraph
     @Override
     public UIKeyframeSheet getSheet(String id)
     {
-        for (UIKeyframeSheet sheet : this.getInteractiveSheets())
+        /* Lookup by id shouldn't depend on collapsed groups; callers reveal() when needed */
+        for (UIKeyframeSheet sheet : this.sheets)
         {
             if (sheet.id.equals(id))
             {
@@ -402,8 +372,13 @@ public class UIKeyframeDopeSheet implements IUIKeyframeGraph
         this.pickKeyframe(null);
     }
 
-    private void flatten(UIKeyframeElement element)
+    private void flatten(UIKeyframeElement element, UIKeyframeGroup parent)
     {
+        if (parent != null)
+        {
+            this.parents.put(element, parent);
+        }
+
         if (element instanceof UIKeyframeSheet sheet)
         {
             this.sheets.add(sheet);
@@ -412,7 +387,7 @@ public class UIKeyframeDopeSheet implements IUIKeyframeGraph
         {
             for (UIKeyframeElement child : group.children)
             {
-                this.flatten(child);
+                this.flatten(child, group);
             }
         }
     }
@@ -603,15 +578,19 @@ public class UIKeyframeDopeSheet implements IUIKeyframeGraph
 
     private boolean clickElements(UIContext context, List<UIKeyframeElement> elements, int offset, int y)
     {
-        int labelWidth = this.keyframes.getLabelWidth();
-
         for (UIKeyframeElement element : elements)
         {
             if (element instanceof UIKeyframeGroup group)
             {
                 if (context.mouseY >= y && context.mouseY < y + this.trackHeight)
                 {
-                    group.collapsed = !group.collapsed;
+                    group.toggle();
+
+                    if (group.collapsed)
+                    {
+                        this.clearHiddenSelections(group);
+                    }
+
                     this.updateScrollSize();
 
                     return true;
@@ -634,16 +613,8 @@ public class UIKeyframeDopeSheet implements IUIKeyframeGraph
 
                 if (context.mouseY >= y && context.mouseY < y + this.trackHeight)
                 {
-                    if (this.isPoseTabParent(sheet) && this.isPoseTabArrowHit(context, y, labelWidth))
-                    {
-                        this.togglePoseTab(sheet);
-                        this.updateScrollSize();
-
-                        return true;
-                    }
-
                     this.addKeyframe(sheet, this.keyframes.getTick(), null);
-                    
+
                     return true;
                 }
             }
@@ -976,7 +947,12 @@ public class UIKeyframeDopeSheet implements IUIKeyframeGraph
         context.batcher.box(area.x + w - 1, area.y, area.x + w, area.ey(), BBSColors.dividerColor());
 
         context.batcher.clip(area.x, area.y, area.x + w, area.ey(), context);
+        this.renderLabelElements(context, builder, matrix, area, elements, offset, y, w);
+        context.batcher.unclip(context);
+    }
 
+    private int renderLabelElements(UIContext context, BufferBuilder builder, Matrix4f matrix, Area area, List<UIKeyframeElement> elements, int offset, int y, int w)
+    {
         for (UIKeyframeElement element : elements)
         {
             if (element instanceof UIKeyframeSheet sheet)
@@ -991,17 +967,16 @@ public class UIKeyframeDopeSheet implements IUIKeyframeGraph
                 this.renderGroupLabel(context, builder, matrix, area, group, offset, y, w);
             }
 
-            y += this.getElementHeight(element);
+            /* The element's own row; an expanded group's children follow in the recursion */
+            y += (int) this.trackHeight;
 
             if (element instanceof UIKeyframeGroup group && !group.collapsed)
             {
-                this.renderLabels(context, builder, matrix, group.children, offset + 10, y);
-
-                y = this.getElementHeight(group) - (int) this.trackHeight + y;
+                y = this.renderLabelElements(context, builder, matrix, area, group.children, offset + 10, y, w);
             }
         }
 
-        context.batcher.unclip(context);
+        return y;
     }
 
     private void renderGroupLabel(UIContext context, BufferBuilder builder, Matrix4f matrix, Area area, UIKeyframeGroup group, int offset, int y, int w)
@@ -1052,10 +1027,7 @@ public class UIKeyframeDopeSheet implements IUIKeyframeGraph
 
         context.batcher.box(lx, y, lx + 2, y + (int) this.trackHeight, sheet.color | Colors.A100);
 
-        boolean poseTab = this.isPoseTabParent(sheet);
-        Icon icon = poseTab
-            ? (this.expandedPoseTabs.contains(sheet) ? Icons.ARROW_DOWN : Icons.ARROW_RIGHT)
-            : sheet.getIcon();
+        Icon icon = sheet.getIcon();
         boolean hasIcon = icon != null && this.trackHeight >= 12D;
 
         int iconX = lx + w - LABEL_RIGHT_PAD - LABEL_ICON_SIZE;
@@ -1089,7 +1061,8 @@ public class UIKeyframeDopeSheet implements IUIKeyframeGraph
                 this.renderGroup(context, builder, matrix, area, group, offset, y);
             }
 
-            y += this.getElementHeight(element);
+            /* The element's own row; an expanded group's children follow in the recursion */
+            y += (int) this.trackHeight;
 
             if (element instanceof UIKeyframeGroup group && !group.collapsed)
             {
@@ -1332,7 +1305,8 @@ public class UIKeyframeDopeSheet implements IUIKeyframeGraph
                 this.renderSheetKeyframeShapes(context, builder, matrix, area, sheet, y);
             }
 
-            y += this.getElementHeight(element);
+            /* The element's own row; an expanded group's children follow in the recursion */
+            y += (int) this.trackHeight;
 
             if (element instanceof UIKeyframeGroup group && !group.collapsed)
             {
@@ -1365,31 +1339,19 @@ public class UIKeyframeDopeSheet implements IUIKeyframeGraph
         context.batcher.unclip(context);
     }
 
-    private boolean isPoseTabArrowHit(UIContext context, int y, int labelWidth)
+    /** Drop selections on sheets a collapse just hid, so nothing stays selected off-screen. */
+    private void clearHiddenSelections(UIKeyframeGroup group)
     {
-        int x = this.keyframes.area.x + labelWidth - LABEL_RIGHT_PAD - LABEL_ICON_SIZE;
-        int minY = y + (int) this.trackHeight / 2 - 8;
-
-        return context.mouseX >= x && context.mouseX < x + LABEL_ICON_SIZE && context.mouseY >= minY && context.mouseY < minY + LABEL_ICON_SIZE;
-    }
-
-    private void togglePoseTab(UIKeyframeSheet parent)
-    {
-        if (this.expandedPoseTabs.contains(parent))
+        for (UIKeyframeElement child : group.children)
         {
-            this.expandedPoseTabs.remove(parent);
-
-            for (Map.Entry<UIKeyframeSheet, UIKeyframeSheet> entry : this.poseTabRoots.entrySet())
+            if (child instanceof UIKeyframeSheet sheet)
             {
-                if (entry.getValue() == parent)
-                {
-                    entry.getKey().selection.clear();
-                }
+                sheet.selection.clear();
             }
-        }
-        else
-        {
-            this.expandedPoseTabs.add(parent);
+            else if (child instanceof UIKeyframeGroup childGroup)
+            {
+                this.clearHiddenSelections(childGroup);
+            }
         }
     }
 

@@ -460,8 +460,6 @@
     "bbs.ui.film.replay.context.add": "Dodaj powtórkę tutaj",
     "bbs.ui.film.replay.context.animation_to_keyframes": "Animacja do pozowania klatek...",
     "bbs.ui.film.replay.context.move_here": "Przenieś powtórkę tutaj",
-    "bbs.ui.film.replay.filter_sheets": "Filter ścieżek...",
-    "bbs.ui.film.replay.filter_sheets-title": "Klatka ścieżek",
     "bbs.ui.film.replay.fp": "Odtwarzanie z pierwszej osoby",
     "bbs.ui.film.replay.label": "Wyświetlana nazwa powtórki",
     "bbs.ui.film.replay.looping": "Zapętlanie",

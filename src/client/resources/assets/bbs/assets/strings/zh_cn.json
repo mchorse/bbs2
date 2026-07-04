@@ -487,8 +487,6 @@
     "bbs.ui.film.replay.context.animation_to_keyframes": "动画转为姿势关键帧...",
     "bbs.ui.film.replay.context.move_here": "将回放移动到此处",
     "bbs.ui.film.replay.entity_keyframes": "打开实体关键帧",
-    "bbs.ui.film.replay.filter_sheets": "筛选轨道...",
-    "bbs.ui.film.replay.filter_sheets-title": "关键帧轨道",
     "bbs.ui.film.replay.form_keyframes": "打开形态关键帧",
     "bbs.ui.film.replay.fp": "第一人称回放",
     "bbs.ui.film.replay.label": "回放显示名称",
