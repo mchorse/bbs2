@@ -8,7 +8,7 @@ import mchorse.bbs_mod.BBSColors;
 import mchorse.bbs_mod.BBSSettings;
 import mchorse.bbs_mod.actions.ActionState;
 import mchorse.bbs_mod.camera.Camera;
-import mchorse.bbs_mod.camera.clips.overwrite.IdleClip;
+import mchorse.bbs_mod.camera.clips.overwrite.MovementClip;
 import mchorse.bbs_mod.camera.controller.CameraController;
 import mchorse.bbs_mod.camera.controller.RunnerCameraController;
 import mchorse.bbs_mod.camera.data.Point;
@@ -1140,7 +1140,7 @@ public class UIFilmPanel extends UIDataDashboardPanel<Film> implements IFlightSu
     {
         Film data = new Film();
         Position position = new Position();
-        IdleClip idle = new IdleClip();
+        MovementClip idle = new MovementClip();
         int tick = this.getCursor();
 
         /* Keep the source film's relative coordinates so the copied replay
@@ -1388,7 +1388,7 @@ public class UIFilmPanel extends UIDataDashboardPanel<Film> implements IFlightSu
     {
         super.fillDefaultData(data);
 
-        IdleClip clip = new IdleClip();
+        MovementClip clip = new MovementClip();
         Camera camera = new Camera();
         MinecraftClient mc = MinecraftClient.getInstance();
 

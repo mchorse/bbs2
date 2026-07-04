@@ -1,22 +1,24 @@
 package mchorse.bbs_mod.ui.film.clips;
 
-import mchorse.bbs_mod.camera.clips.overwrite.IdleClip;
+import mchorse.bbs_mod.camera.clips.overwrite.MovementClip;
 import mchorse.bbs_mod.camera.data.Position;
 import mchorse.bbs_mod.ui.UIKeys;
 import mchorse.bbs_mod.ui.film.IUIClipsDelegate;
 import mchorse.bbs_mod.ui.film.clips.modules.UIAngleModule;
 import mchorse.bbs_mod.ui.film.clips.modules.UIPointModule;
+import mchorse.bbs_mod.ui.film.clips.widgets.UIBitToggle;
 import mchorse.bbs_mod.ui.film.utils.UICameraUtils;
 import mchorse.bbs_mod.ui.film.utils.UIFieldBinding;
 import mchorse.bbs_mod.ui.framework.elements.input.UITrackpad;
 
 /**
- * Camera clip panel
+ * Movement clip panel
  *
- * Edits the single overwrite camera clip: point and angle modules for the
- * position, plus the two animatable movement offsets (distance and dolly).
+ * Point and angle modules for the camera position, the two animatable movement
+ * offsets (distance and dolly), and a bit toggle picking which components the
+ * clip overrides (active) versus adds on top of the accumulated camera.
  */
-public class UIIdleClip extends UIClip<IdleClip>
+public class UIMovementClip extends UIClip<MovementClip>
 {
     public UIPointModule point;
     public UIAngleModule angle;
@@ -24,7 +26,9 @@ public class UIIdleClip extends UIClip<IdleClip>
     public UITrackpad distance;
     public UITrackpad dolly;
 
-    public UIIdleClip(IdleClip clip, IUIClipsDelegate editor)
+    public UIBitToggle active;
+
+    public UIMovementClip(MovementClip clip, IUIClipsDelegate editor)
     {
         super(clip, editor);
     }
@@ -46,6 +50,10 @@ public class UIIdleClip extends UIClip<IdleClip>
 
         UIFieldBinding.menu(this.distance, this.editor, this.clip.distance);
         UIFieldBinding.menu(this.dolly, this.editor, this.clip.dolly);
+
+        /* Per-component override toggle: active components are set absolutely,
+         * inactive ones are added on top of the accumulated camera */
+        this.active = new UIBitToggle((value) -> this.clip.active.set(value)).all();
     }
 
     @Override
@@ -54,7 +62,7 @@ public class UIIdleClip extends UIClip<IdleClip>
         super.registerPanels();
 
         this.panels.add(this.section(UIKeys.CAMERA_PANELS_MOVEMENT, this.distance, this.dolly));
-        this.panels.add(this.point, this.angle);
+        this.panels.add(this.point, this.angle, this.active);
         this.panels.context((menu) -> UICameraUtils.positionContextMenu(menu, this.editor, this.clip.position));
     }
 
@@ -80,5 +88,6 @@ public class UIIdleClip extends UIClip<IdleClip>
 
         this.distance.setValue(this.clip.distance.get());
         this.dolly.setValue(this.clip.dolly.get());
+        this.active.setValue(this.clip.active.get());
     }
 }
