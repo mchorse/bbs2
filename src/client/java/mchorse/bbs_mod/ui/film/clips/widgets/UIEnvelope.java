@@ -1,6 +1,7 @@
 package mchorse.bbs_mod.ui.film.clips.widgets;
 
 import mchorse.bbs_mod.camera.utils.TimeUtils;
+import mchorse.bbs_mod.settings.values.base.BaseValue;
 import mchorse.bbs_mod.ui.UIKeys;
 import mchorse.bbs_mod.ui.film.UIClipsPanel;
 import mchorse.bbs_mod.ui.film.clips.UIClip;
@@ -21,6 +22,7 @@ import mchorse.bbs_mod.utils.clips.Clip;
 import mchorse.bbs_mod.utils.clips.Clips;
 import mchorse.bbs_mod.utils.clips.Envelope;
 import mchorse.bbs_mod.utils.colors.Colors;
+import mchorse.bbs_mod.utils.keyframes.KeyframeChannel;
 
 public class UIEnvelope extends UIElement
 {
@@ -91,6 +93,8 @@ public class UIEnvelope extends UIElement
 
         this.editKeyframes = new UIButton(UIKeys.CAMERA_PANELS_EDIT_KEYFRAMES, (b) ->
         {
+            this.ensureFactorTrack();
+
             this.panel.editor.embedView(this.channel);
             this.channel.view.resetView();
             this.channel.view.editSheet(this.channel.view.getGraph().getSheets().get(0));
@@ -104,6 +108,29 @@ public class UIEnvelope extends UIElement
         this.channel.view.single().duration(() -> this.panel.clip.duration.get());
 
         this.column().vertical().stretch();
+    }
+
+    /**
+     * The keyframes mode drives the envelope with the factor property's
+     * embedded track; make sure one exists, seeded with the classic 0→1 ramp
+     * the standalone envelope channel used to start with.
+     */
+    private void ensureFactorTrack()
+    {
+        Envelope envelope = this.get();
+
+        if (!envelope.factor.hasTrack())
+        {
+            BaseValue.edit(envelope.factor, (factor) ->
+            {
+                KeyframeChannel<Double> track = factor.createTrack();
+
+                track.insert(0, 0D);
+                track.insert(this.panel.clip.duration.get(), 1D);
+            });
+
+            this.channel.setChannel(envelope.factor.getTrack(), Colors.ACTIVE);
+        }
     }
 
     private void rebuild()
@@ -121,7 +148,11 @@ public class UIEnvelope extends UIElement
             if (mode == 0) this.add(UI.row(0, 0, UIConstants.CONTROL_HEIGHT, this.pre, this.fadeIn), UI.row(0, 0, UIConstants.CONTROL_HEIGHT, this.post, this.fadeOut));
             else if (mode == 1) this.add(UI.row(0, 0, UIConstants.CONTROL_HEIGHT, this.pre, this.fadeIn));
             else if (mode == 2) this.add(UI.row(0, 0, UIConstants.CONTROL_HEIGHT, this.post, this.fadeOut));
-            else this.add(this.editKeyframes);
+            else
+            {
+                this.ensureFactorTrack();
+                this.add(this.editKeyframes);
+            }
         }
 
         if (this.hasParent())
@@ -151,7 +182,11 @@ public class UIEnvelope extends UIElement
 
         this.mode.setValue(envelope.enabled.get() ? MODES[envelope.mode.get()] + 1 : 0);
         this.fillIntervals();
-        this.channel.setChannel(envelope.channel, Colors.ACTIVE);
+
+        if (envelope.factor.hasTrack())
+        {
+            this.channel.setChannel(envelope.factor.getTrack(), Colors.ACTIVE);
+        }
 
         this.rebuild();
     }

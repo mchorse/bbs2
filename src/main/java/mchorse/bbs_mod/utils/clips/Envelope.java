@@ -1,9 +1,10 @@
 package mchorse.bbs_mod.utils.clips;
 
-import mchorse.bbs_mod.BBSSettings;
 import mchorse.bbs_mod.data.types.BaseType;
 import mchorse.bbs_mod.data.types.MapType;
+import mchorse.bbs_mod.settings.values.base.BaseKeyframeFactoryValue;
 import mchorse.bbs_mod.settings.values.numeric.ValueBoolean;
+import mchorse.bbs_mod.settings.values.numeric.ValueDouble;
 import mchorse.bbs_mod.settings.values.numeric.ValueFloat;
 import mchorse.bbs_mod.settings.values.core.ValueGroup;
 import mchorse.bbs_mod.settings.values.numeric.ValueInt;
@@ -26,7 +27,12 @@ public class Envelope extends ValueGroup
     public final Interpolation pre = new Interpolation("pre", Interpolations.MAP);
     public final Interpolation post = new Interpolation("post", Interpolations.MAP);
 
-    public final KeyframeChannel<Double> channel = new KeyframeChannel<>("channel", KeyframeFactories.DOUBLE);
+    /**
+     * The keyframes mode's factor — a regular animatable property whose
+     * embedded track drives the envelope over the clip's relative time (the UI
+     * seeds a 0→1 ramp when the mode is first enabled).
+     */
+    public final ValueDouble factor = new ValueDouble("factor", 1D);
 
     public Envelope(String id)
     {
@@ -38,10 +44,7 @@ public class Envelope extends ValueGroup
         this.add(this.fadeOut);
         this.add(this.pre);
         this.add(this.post);
-        this.add(this.channel);
-
-        this.channel.insert(0, 0D);
-        this.channel.insert(BBSSettings.getDefaultDuration(), 1D);
+        this.add(this.factor);
     }
 
     public float getStartX(int duration)
@@ -86,10 +89,7 @@ public class Envelope extends ValueGroup
 
         if (this.mode.get() == 3)
         {
-            if (!this.channel.isEmpty())
-            {
-                envelope = this.channel.interpolate(tick).floatValue();
-            }
+            envelope = this.factor.evaluateAt(tick).floatValue();
         }
         else
         {
@@ -107,7 +107,10 @@ public class Envelope extends ValueGroup
         this.fadeIn.set(0F);
         original.envelope.fadeOut.set(0F);
 
-        this.channel.moveX(-offset);
+        if (this.factor.isAnimated())
+        {
+            this.factor.getTrack().moveX(-offset);
+        }
     }
 
     @Override
@@ -131,6 +134,19 @@ public class Envelope extends ValueGroup
             if (map.getBool("keyframes"))
             {
                 this.mode.set(3);
+            }
+
+            /* Migrate the old standalone keyframe channel into the factor's embedded track */
+            if (map.has("channel") && !this.factor.hasTrack())
+            {
+                KeyframeChannel<Double> track = new KeyframeChannel<>(BaseKeyframeFactoryValue.TRACK_ID, KeyframeFactories.DOUBLE);
+
+                track.fromData(map.get("channel"));
+
+                if (!track.isEmpty())
+                {
+                    this.factor.createTrack().copyKeyframes(track);
+                }
             }
         }
     }

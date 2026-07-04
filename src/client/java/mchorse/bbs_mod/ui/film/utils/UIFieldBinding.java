@@ -13,6 +13,8 @@ import mchorse.bbs_mod.ui.film.utils.keyframes.UIFilmKeyframes;
 import mchorse.bbs_mod.ui.framework.elements.UIElement;
 import mchorse.bbs_mod.ui.framework.elements.input.keyframes.UIKeyframeEditor;
 import mchorse.bbs_mod.ui.framework.elements.input.keyframes.UIKeyframeSheet;
+import mchorse.bbs_mod.ui.framework.elements.utils.UIRenderable;
+import mchorse.bbs_mod.ui.utils.Area;
 import mchorse.bbs_mod.ui.utils.context.ContextMenuManager;
 import mchorse.bbs_mod.ui.utils.icons.Icons;
 import mchorse.bbs_mod.utils.DataPath;
@@ -21,6 +23,7 @@ import mchorse.bbs_mod.utils.clips.Clip;
 import mchorse.bbs_mod.utils.clips.Clips;
 import mchorse.bbs_mod.utils.colors.Colors;
 import mchorse.bbs_mod.utils.keyframes.AnimationEvaluator;
+import mchorse.bbs_mod.utils.keyframes.Keyframe;
 import mchorse.bbs_mod.utils.keyframes.KeyframeChannel;
 
 import java.util.List;
@@ -50,8 +53,43 @@ public class UIFieldBinding
     public static <E extends UIElement> E menu(E field, IUIClipsDelegate editor, BaseKeyframeFactoryValue<?> property)
     {
         field.context((menu) -> actions(menu, editor, property));
+        accent(field, editor, property);
 
         return field;
+    }
+
+    /**
+     * Blender-style state marker in the field's top right corner: accent when
+     * the property is animated, yellow when a keyframe sits at the playhead.
+     */
+    private static void accent(UIElement field, ICursor cursor, BaseKeyframeFactoryValue<?> property)
+    {
+        field.add(new UIRenderable((context) ->
+        {
+            if (!property.isAnimated())
+            {
+                return;
+            }
+
+            int tick = (int) cursorTick(cursor, property);
+            int color = Colors.A100 | (hasKeyframeAt(property, tick) ? Colors.YELLOW : Colors.ACTIVE);
+            Area area = field.area;
+
+            context.batcher.box(area.ex() - 5, area.y + 1, area.ex() - 1, area.y + 5, color);
+        }));
+    }
+
+    private static boolean hasKeyframeAt(BaseKeyframeFactoryValue<?> property, int tick)
+    {
+        for (Keyframe<?> keyframe : property.getTrack().getKeyframes())
+        {
+            if ((int) keyframe.getTick() == tick)
+            {
+                return true;
+            }
+        }
+
+        return false;
     }
 
     public static void actions(ContextMenuManager menu, IUIClipsDelegate editor, BaseKeyframeFactoryValue<?> property)
@@ -78,6 +116,7 @@ public class UIFieldBinding
     public static <E extends UIElement> E replayMenu(E field, UIFilmPanel panel, BaseKeyframeFactoryValue<?> property)
     {
         field.context((menu) -> replayActions(menu, panel, property));
+        accent(field, panel, property);
 
         return field;
     }

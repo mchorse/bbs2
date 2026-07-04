@@ -414,6 +414,7 @@
 	"bbs.ui.film.property_track.add": "Add keyframe track",
 	"bbs.ui.film.property_track.edit": "Edit track keyframes",
 	"bbs.ui.film.property_track.remove": "Remove keyframe track",
+	"bbs.ui.camera.panels.keyframe_deprecated": "§7This clip type is deprecated: an Idle clip with keyframe tracks on its position and angle (right-click their fields) does the same with per-property curves. Existing keyframe clips keep working.§r",
 	"bbs.ui.film.format.legacy": "Film \"{0}\" was created by an older version of BBS that stored animation as always-on keyframe channels. This version uses static properties with optional keyframe tracks, and there is no automatic migration — open the film with the older version to keep working on it.",
 	"bbs.ui.film.format.newer": "Film \"{0}\" was saved by a newer version of BBS and can't be opened by this one. Update the mod to open this film.",
 	"bbs.ui.film.replay.props.position": "Position",

@@ -103,9 +103,9 @@ public class UIClipRenderer <T extends Clip> implements IUIClipRenderer<T>
 
         if (envelope.mode.get() == 3)
         {
-            if (!envelope.channel.isEmpty())
+            if (envelope.factor.isAnimated())
             {
-                this.renderEnvelopesKeyframes(builder, matrix, envelope.channel, duration, x1, y1, x2, y2);
+                this.renderEnvelopesKeyframes(builder, matrix, envelope.factor.getTrack(), duration, x1, y1, x2, y2);
             }
         }
         else
