@@ -46,7 +46,7 @@ public abstract class UIForm <T extends Form> extends UIPanelBase<UIFormPanel<T>
 
     public UIPropTransform getEditableTransform()
     {
-        this.setPanel(this.generalPanel);
+        this.setPanel((UIFormPanel<T>) (UIFormPanel<?>) this.generalPanel);
 
         return this.general;
     }
@@ -124,7 +124,8 @@ public abstract class UIForm <T extends Form> extends UIPanelBase<UIFormPanel<T>
     {
         UIGeneralFormPanel panel = new UIGeneralFormPanel(this);
 
-        this.registerPanel(panel, UIKeys.FORMS_EDITORS_GENERAL, Icons.GEAR).helpKey("form_editor.general");
+        /* The general panel edits base Form properties only, so it serves every form type */
+        this.registerPanel((UIFormPanel<T>) (UIFormPanel<?>) panel, UIKeys.FORMS_EDITORS_GENERAL, Icons.GEAR).helpKey("form_editor.general");
 
         this.generalPanel = panel;
         this.general = panel.transform;

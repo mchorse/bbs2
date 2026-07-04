@@ -20,7 +20,8 @@ public class UIFramebufferFormPanel extends UIFormPanel<FramebufferForm>
         this.width.limit(2, 4096, true).tooltip(UIKeys.VIDEO_SETTINGS_WIDTH);
         this.height = new UITrackpad((v) -> this.form.height.set(v.intValue()));
         this.height.limit(2, 4096, true).tooltip(UIKeys.VIDEO_SETTINGS_HEIGHT);
-        this.scale = new UITrackpad((v) -> this.form.scale.set(v.floatValue()));
+        this.scale = new UITrackpad((v) -> this.setValue(this.form.scale, v.floatValue()));
+        this.animate(this.scale, () -> this.form.scale);
 
         this.options.add(UI.label(UIKeys.VIDEO_SETTINGS_RESOLUTION), UI.row(this.width, this.height), UI.label(UIKeys.TRANSFORMS_SCALE), this.scale);
     }

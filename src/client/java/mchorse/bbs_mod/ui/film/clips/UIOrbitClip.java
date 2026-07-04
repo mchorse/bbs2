@@ -64,14 +64,21 @@ public class UIOrbitClip extends UIClip<OrbitClip>
 
         for (UITrackpad field : new UITrackpad[] {this.offsetX, this.offsetY, this.offsetZ})
         {
-            field.context((menu) -> UIFieldBinding.actions(menu, this.editor, this.clip.offset));
+            UIFieldBinding.menu(field, this.editor, this.clip.offset);
         }
+
+        UIFieldBinding.sync(this.offsetX, this.editor, () -> this.clip.offset, (p) -> p.x);
+        UIFieldBinding.sync(this.offsetY, this.editor, () -> this.clip.offset, (p) -> p.y);
+        UIFieldBinding.sync(this.offsetZ, this.editor, () -> this.clip.offset, (p) -> p.z);
 
         this.distance = new UITrackpad((value) -> UIFieldBinding.set(this.editor, this.clip.distance, value.floatValue()));
 
         UIFieldBinding.menu(this.yaw, this.editor, this.clip.yaw);
         UIFieldBinding.menu(this.pitch, this.editor, this.clip.pitch);
         UIFieldBinding.menu(this.distance, this.editor, this.clip.distance);
+        UIFieldBinding.sync(this.yaw, this.editor, this.clip.yaw);
+        UIFieldBinding.sync(this.pitch, this.editor, this.clip.pitch);
+        UIFieldBinding.sync(this.distance, this.editor, this.clip.distance);
     }
 
     @Override

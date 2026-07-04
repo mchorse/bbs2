@@ -34,6 +34,8 @@ public class UIShakeClip extends UIClip<ShakeClip>
 
         UIFieldBinding.menu(this.shake, this.editor, this.clip.shake);
         UIFieldBinding.menu(this.shakeAmount, this.editor, this.clip.shakeAmount);
+        UIFieldBinding.sync(this.shake, this.editor, this.clip.shake);
+        UIFieldBinding.sync(this.shakeAmount, this.editor, this.clip.shakeAmount);
 
         this.active = new UIBitToggle((value) -> this.clip.active.set(value)).all();
     }

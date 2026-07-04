@@ -86,6 +86,7 @@ public class UIAudioClip extends UIClip<AudioClip>
         this.volume = new UITrackpad((v) -> UIFieldBinding.set(this.editor, this.clip.volume, v.floatValue()));
         this.volume.limit(this.clip.volume).values(0.05F, 0.01F, 0.2F).increment(0.1F).tooltip(UIKeys.CAMERA_PANELS_AUDIO_VOLUME);
         UIFieldBinding.menu(this.volume, this.editor, this.clip.volume);
+        UIFieldBinding.sync(this.volume, this.editor, this.clip.volume);
     }
 
     @Override

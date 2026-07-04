@@ -57,9 +57,10 @@ public class UIMobFormPanel extends UIFormPanel<MobForm>
         });
         this.slim = new UIToggle(UIKeys.FORMS_EDITOR_SLIM, (b) ->
         {
-            this.form.slim.set(b.getValue());
+            this.setValue(this.form.slim, b.getValue());
         });
         this.slim.tooltip(UIKeys.FORMS_EDITOR_SLIM_TOOLTIP);
+        this.animate(this.slim, () -> this.form.slim);
 
         this.mobID = new UISearchList<>(new UIStringList((l) -> this.form.mobID.set(l.get(0))));
         this.mobID.list.background().add(mobIDs);

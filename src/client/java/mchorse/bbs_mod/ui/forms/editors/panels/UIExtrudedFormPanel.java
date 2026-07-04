@@ -24,10 +24,13 @@ public class UIExtrudedFormPanel extends UIFormPanel<ExtrudedForm>
         {
             UITexturePicker.open(this.getContext(), this.form.texture.get(), (l) -> this.form.texture.set(l));
         });
-        this.color = new UIColor((c) -> this.form.color.set(Color.rgba(c)));
+        this.color = new UIColor((c) -> this.setValue(this.form.color, Color.rgba(c)));
         this.color.withAlpha();
-        this.billboard = new UIToggle(UIKeys.FORMS_EDITORS_BILLBOARD_TITLE, false, (b) -> this.form.billboard.set(b.getValue()));
-        this.shading = new UIToggle(UIKeys.FORMS_EDITORS_BILLBOARD_SHADING, false, (b) -> this.form.shading.set(b.getValue()));
+        this.animate(this.color, () -> this.form.color);
+        this.billboard = new UIToggle(UIKeys.FORMS_EDITORS_BILLBOARD_TITLE, false, (b) -> this.setValue(this.form.billboard, b.getValue()));
+        this.animate(this.billboard, () -> this.form.billboard);
+        this.shading = new UIToggle(UIKeys.FORMS_EDITORS_BILLBOARD_SHADING, false, (b) -> this.setValue(this.form.shading, b.getValue()));
+        this.animate(this.shading, () -> this.form.shading);
 
         this.options.add(this.pick, this.color, this.billboard, this.shading);
     }

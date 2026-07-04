@@ -1930,9 +1930,9 @@ public class UIFilmPanel extends UIDataDashboardPanel<Film> implements IFlightSu
         super.applyUndoData(data);
 
         /* This panel is visited first (pre-order), so sync the inline form editor
-         * eagerly: undo may have swapped the replay's form instance and the section
-         * widgets receive their own undo data right after this */
-        this.replayEditor.replayProperties.formEditor.syncEditor();
+         * eagerly: undo may have swapped the replay's form instance and the category
+         * tab widgets receive their own undo data right after this */
+        this.parameters.formEditor.syncEditor();
 
         this.showPanel(data.getInt("panel"));
         this.setCursor(data.getInt("tick"));

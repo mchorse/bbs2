@@ -68,13 +68,20 @@ public class UITrackerClip extends UIClip<TrackerClip>
 
         for (UITrackpad field : new UITrackpad[] {this.offsetX, this.offsetY, this.offsetZ})
         {
-            field.context((menu) -> UIFieldBinding.actions(menu, this.editor, this.clip.offset));
+            UIFieldBinding.menu(field, this.editor, this.clip.offset);
         }
 
         for (UITrackpad field : new UITrackpad[] {this.angleX, this.angleY, this.angleZ})
         {
-            field.context((menu) -> UIFieldBinding.actions(menu, this.editor, this.clip.angle));
+            UIFieldBinding.menu(field, this.editor, this.clip.angle);
         }
+
+        UIFieldBinding.sync(this.offsetX, this.editor, () -> this.clip.offset, (p) -> p.x);
+        UIFieldBinding.sync(this.offsetY, this.editor, () -> this.clip.offset, (p) -> p.y);
+        UIFieldBinding.sync(this.offsetZ, this.editor, () -> this.clip.offset, (p) -> p.z);
+        UIFieldBinding.sync(this.angleX, this.editor, () -> this.clip.angle, (p) -> p.x);
+        UIFieldBinding.sync(this.angleY, this.editor, () -> this.clip.angle, (p) -> p.y);
+        UIFieldBinding.sync(this.angleZ, this.editor, () -> this.clip.angle, (p) -> p.z);
 
         this.fov = new UITrackpad((v) -> this.clip.fov.set(v.floatValue()));
         this.fov.tooltip(UIKeys.CAMERA_PANELS_FOV);

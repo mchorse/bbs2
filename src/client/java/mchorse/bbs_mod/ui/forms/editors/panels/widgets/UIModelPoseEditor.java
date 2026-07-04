@@ -2,25 +2,55 @@ package mchorse.bbs_mod.ui.forms.editors.panels.widgets;
 
 import mchorse.bbs_mod.data.types.MapType;
 import mchorse.bbs_mod.settings.values.IValueListener;
+import mchorse.bbs_mod.settings.values.core.ValuePoseTransform;
 import mchorse.bbs_mod.settings.values.core.ValuePoseTree;
+import mchorse.bbs_mod.ui.film.utils.UIFieldBinding;
+import mchorse.bbs_mod.ui.forms.editors.IFormFieldBinding;
 import mchorse.bbs_mod.ui.framework.elements.input.UIPropTransform;
 import mchorse.bbs_mod.ui.framework.elements.input.list.UIStringList;
+import mchorse.bbs_mod.ui.framework.elements.utils.UIRenderable;
 import mchorse.bbs_mod.ui.utils.pose.UIPoseEditor;
 import mchorse.bbs_mod.utils.pose.Pose;
 import mchorse.bbs_mod.utils.pose.PoseTransform;
 
+import java.util.function.Supplier;
+
 /**
- * The model form's static pose editor, backed by the form's pose value tree:
- * bone edits write straight into the per-bone properties' static values, while
- * whole-pose operations (paste, flip) go through the tree's aggregate helpers.
+ * The model form's pose editor, backed by the form's pose value tree. Without a
+ * field binding (the standalone editor) bone edits write straight into the
+ * per-bone properties' static values; with one (the film editor) edits land on
+ * the selected bone's keyframe at the playhead when it is animated, the fields
+ * follow the playhead, and the transform's right-click menu manages the selected
+ * bone's track. Whole-pose operations (paste, flip) go through the tree's
+ * aggregate helpers either way.
  */
 public class UIModelPoseEditor extends UIPoseEditor
 {
     private ValuePoseTree poseTree;
+    private final Supplier<IFormFieldBinding> binding;
 
-    public UIModelPoseEditor()
+    public UIModelPoseEditor(Supplier<IFormFieldBinding> binding)
     {
+        this.binding = binding;
+
         this.groups.list.h(UIStringList.DEFAULT_HEIGHT * 17);
+
+        /* Binding host decorations (idle without one): the transform carries the
+         * selected bone's track menu + accent, gesture starts re-target onto the
+         * bone's keyframe at the playhead, and the fields follow the playhead */
+        this.transform.editStart(this::retargetSelection);
+        this.transform.context((menu) ->
+        {
+            IFormFieldBinding resolved = binding.get();
+            ValuePoseTransform property = this.selectedProperty();
+
+            if (resolved != null && property != null)
+            {
+                resolved.menu(menu, property);
+            }
+        });
+        UIFieldBinding.accent(this.transform, IFormFieldBinding.cursorOf(binding), () -> binding.get() == null ? null : this.selectedProperty());
+        this.transform.add(new UIRenderable((context) -> this.refreshFromBinding()));
     }
 
     public void setPoseTree(ValuePoseTree poseTree)
@@ -34,10 +64,86 @@ public class UIModelPoseEditor extends UIPoseEditor
         return super.createTransformEditor().callbacks(() -> this.poseTree);
     }
 
+    /** The selected (primary) bone's property, or null without a selection. */
+    private ValuePoseTransform selectedProperty()
+    {
+        String bone = this.getGroup();
+
+        return this.poseTree == null || bone == null || bone.isEmpty() ? null : this.poseTree.getOrCreateBone(bone);
+    }
+
+    /**
+     * Point the transform editor at the keyframe value the starting gesture must
+     * write into, so its start cache and gizmo axis sampling see the right object.
+     */
+    private void retargetSelection()
+    {
+        IFormFieldBinding binding = this.binding.get();
+        ValuePoseTransform property = this.selectedProperty();
+
+        if (binding == null || property == null || !property.isAnimated())
+        {
+            return;
+        }
+
+        PoseTransform target = binding.editTarget(property);
+
+        if (this.transform.getTransform() != target)
+        {
+            this.transform.setTransform(target);
+        }
+    }
+
+    /**
+     * Follow the playhead: re-read every field of the selected bone from the
+     * binding's display target (fields being interacted with are skipped).
+     */
+    private void refreshFromBinding()
+    {
+        IFormFieldBinding binding = this.binding.get();
+        ValuePoseTransform property = this.selectedProperty();
+
+        if (binding == null || property == null)
+        {
+            return;
+        }
+
+        PoseTransform pose = binding.displayTarget(property);
+
+        if (!this.fix.isDragging() && !this.fix.textbox.isFocused())
+        {
+            this.fix.setValue(pose.fix);
+        }
+
+        if (!this.color.picker.hasParent())
+        {
+            this.color.setColor(pose.color.getARGBColor());
+        }
+
+        this.lighting.setValue(pose.lighting == 0F);
+
+        if (!this.transform.isEditing() && !this.transform.isInteracting())
+        {
+            this.transform.setTransform(pose);
+        }
+    }
+
     @Override
     protected PoseTransform getTransform(String bone)
     {
-        return this.poseTree.getOrCreateBone(bone).getOriginalValue();
+        ValuePoseTransform property = this.poseTree.getOrCreateBone(bone);
+        IFormFieldBinding binding = this.binding.get();
+
+        return binding == null ? property.getOriginalValue() : binding.editTarget(property);
+    }
+
+    @Override
+    protected PoseTransform getDisplayTransform(String bone)
+    {
+        ValuePoseTransform property = this.poseTree.getOrCreateBone(bone);
+        IFormFieldBinding binding = this.binding.get();
+
+        return binding == null ? property.getOriginalValue() : binding.displayTarget(property);
     }
 
     @Override

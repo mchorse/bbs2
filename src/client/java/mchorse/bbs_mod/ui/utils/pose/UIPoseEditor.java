@@ -195,6 +195,16 @@ public class UIPoseEditor extends UIElement
         return this.pose.get(bone);
     }
 
+    /**
+     * The bone transform a selection displays. Plain editors show the same
+     * object edits write into; binding-backed subclasses resolve the value at
+     * the playhead instead (without creating keyframes).
+     */
+    protected PoseTransform getDisplayTransform(String bone)
+    {
+        return this.getTransform(bone);
+    }
+
     /** Serialized aggregate pose for the preset manager's save action. */
     protected MapType toPoseData()
     {
@@ -387,7 +397,7 @@ public class UIPoseEditor extends UIElement
 
         lastLimb = primary;
 
-        PoseTransform poseTransform = this.getTransform(primary);
+        PoseTransform poseTransform = this.getDisplayTransform(primary);
 
         this.fix.setValue(poseTransform.fix);
         this.color.setColor(poseTransform.color.getARGBColor());

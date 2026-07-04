@@ -40,24 +40,32 @@ public class UIBillboardFormPanel extends UIFormPanel<BillboardForm>
         {
             UITexturePicker.open(this.getContext(), this.form.texture.get(), (l) -> this.form.texture.set(l));
         });
-        this.billboard = new UIToggle(UIKeys.FORMS_EDITORS_BILLBOARD_TITLE, false, (b) -> this.form.billboard.set(b.getValue()));
-        this.linear = new UIToggle(UIKeys.TEXTURES_LINEAR, false, (b) -> this.form.linear.set(b.getValue()));
-        this.mipmap = new UIToggle(UIKeys.TEXTURES_MIPMAP, false, (b) -> this.form.mipmap.set(b.getValue()));
+        this.billboard = new UIToggle(UIKeys.FORMS_EDITORS_BILLBOARD_TITLE, false, (b) -> this.setValue(this.form.billboard, b.getValue()));
+        this.animate(this.billboard, () -> this.form.billboard);
+        this.linear = new UIToggle(UIKeys.TEXTURES_LINEAR, false, (b) -> this.setValue(this.form.linear, b.getValue()));
+        this.animate(this.linear, () -> this.form.linear);
+        this.mipmap = new UIToggle(UIKeys.TEXTURES_MIPMAP, false, (b) -> this.setValue(this.form.mipmap, b.getValue()));
+        this.animate(this.mipmap, () -> this.form.mipmap);
         this.openCrop = new UIButton(UIKeys.FORMS_EDITORS_BILLBOARD_EDIT_CROP, (b) ->
         {
             UIOverlay.addOverlay(this.getContext(), new UICropOverlayPanel(this.form.texture.get(), this.form.crop.get()), 0.5F, 0.5F);
         });
         this.resizeCrop = new UIToggle(UIKeys.FORMS_EDITORS_BILLBOARD_RESIZE_CROP, false, (b) -> this.form.resizeCrop.set(b.getValue()));
-        this.color = new UIColor((value) -> this.form.color.set(Color.rgba(value))).direction(Direction.LEFT).withAlpha();
+        this.color = new UIColor((value) -> this.setValue(this.form.color, Color.rgba(value))).direction(Direction.LEFT).withAlpha();
+        this.animate(this.color, () -> this.form.color);
 
-        this.offsetX = new UITrackpad((value) -> this.form.offsetX.set(value.floatValue()));
+        this.offsetX = new UITrackpad((value) -> this.setValue(this.form.offsetX, value.floatValue()));
         this.offsetX.tooltip(UIKeys.FORMS_EDITORS_BILLBOARD_OFFSET_X);
-        this.offsetY = new UITrackpad((value) -> this.form.offsetY.set(value.floatValue()));
+        this.animate(this.offsetX, () -> this.form.offsetX);
+        this.offsetY = new UITrackpad((value) -> this.setValue(this.form.offsetY, value.floatValue()));
         this.offsetY.tooltip(UIKeys.FORMS_EDITORS_BILLBOARD_OFFSET_Y);
-        this.rotation = new UITrackpad((value) -> this.form.rotation.set(value.floatValue()));
+        this.animate(this.offsetY, () -> this.form.offsetY);
+        this.rotation = new UITrackpad((value) -> this.setValue(this.form.rotation, value.floatValue()));
         this.rotation.tooltip(UIKeys.FORMS_EDITORS_BILLBOARD_ROTATION);
+        this.animate(this.rotation, () -> this.form.rotation);
 
-        this.shading = new UIToggle(UIKeys.FORMS_EDITORS_BILLBOARD_SHADING, false, (b) -> this.form.shading.set(b.getValue()));
+        this.shading = new UIToggle(UIKeys.FORMS_EDITORS_BILLBOARD_SHADING, false, (b) -> this.setValue(this.form.shading, b.getValue()));
+        this.animate(this.shading, () -> this.form.shading);
 
         this.options.add(this.pick, this.color, this.billboard, this.linear, this.mipmap);
         this.options.add(UI.label(UIKeys.FORMS_EDITORS_BILLBOARD_CROP).marginTop(UIConstants.SECTION_GAP), this.openCrop, this.resizeCrop);

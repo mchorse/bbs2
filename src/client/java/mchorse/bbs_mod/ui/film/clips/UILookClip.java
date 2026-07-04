@@ -73,13 +73,20 @@ public class UILookClip extends UIClip<LookClip>
 
         for (UITrackpad field : new UITrackpad[] {this.offsetX, this.offsetY, this.offsetZ})
         {
-            field.context((menu) -> UIFieldBinding.actions(menu, this.editor, this.clip.offset));
+            UIFieldBinding.menu(field, this.editor, this.clip.offset);
         }
 
         for (UITrackpad field : new UITrackpad[] {this.blockX, this.blockY, this.blockZ})
         {
-            field.context((menu) -> UIFieldBinding.actions(menu, this.editor, this.clip.block));
+            UIFieldBinding.menu(field, this.editor, this.clip.block);
         }
+
+        UIFieldBinding.sync(this.offsetX, this.editor, () -> this.clip.offset, (p) -> p.x);
+        UIFieldBinding.sync(this.offsetY, this.editor, () -> this.clip.offset, (p) -> p.y);
+        UIFieldBinding.sync(this.offsetZ, this.editor, () -> this.clip.offset, (p) -> p.z);
+        UIFieldBinding.sync(this.blockX, this.editor, () -> this.clip.block, (p) -> p.x);
+        UIFieldBinding.sync(this.blockY, this.editor, () -> this.clip.block, (p) -> p.y);
+        UIFieldBinding.sync(this.blockZ, this.editor, () -> this.clip.block, (p) -> p.z);
 
         this.relative = new UIToggle(UIKeys.CAMERA_PANELS_RELATIVE, false, (b) -> this.clip.relative.set(b.getValue()));
         this.relative.tooltip(UIKeys.CAMERA_PANELS_RELATIVE_TOOLTIP);

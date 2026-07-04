@@ -24,6 +24,7 @@ public class UIDollyZoomClip extends UIClip<DollyZoomClip>
         this.focus.tooltip(UIKeys.CAMERA_PANELS_FOCUS_DISTANCE);
 
         UIFieldBinding.menu(this.focus, this.editor, this.clip.focus);
+        UIFieldBinding.sync(this.focus, this.editor, this.clip.focus);
     }
 
     @Override

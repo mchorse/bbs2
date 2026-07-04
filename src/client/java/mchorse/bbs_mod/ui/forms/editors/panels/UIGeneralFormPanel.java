@@ -13,7 +13,7 @@ import mchorse.bbs_mod.ui.framework.elements.input.text.UITextbox;
 import mchorse.bbs_mod.ui.utils.UI;
 import mchorse.bbs_mod.ui.utils.keys.KeyCombo;
 
-public class UIGeneralFormPanel extends UIFormPanel
+public class UIGeneralFormPanel extends UIFormPanel<Form>
 {
     public UIKeybind hotkey;
 
@@ -46,16 +46,22 @@ public class UIGeneralFormPanel extends UIFormPanel
         });
         this.hotkey.single().tooltip(UIKeys.FORMS_EDITORS_GENERAL_HOTKEY);
 
-        this.visible = new UIToggle(UIKeys.FORMS_EDITORS_GENERAL_VISIBLE, (b) -> this.form.visible.set(b.getValue()));
-        this.lighting = new UIToggle(UIKeys.FORMS_EDITORS_GENERAL_LIGHTING, (b) -> this.form.lighting.set(b.getValue() ? 1F : 0F));
+        this.visible = new UIToggle(UIKeys.FORMS_EDITORS_GENERAL_VISIBLE, (b) -> this.setValue(this.form.visible, b.getValue()));
+        this.animate(this.visible, () -> this.form.visible);
+        this.lighting = new UIToggle(UIKeys.FORMS_EDITORS_GENERAL_LIGHTING, (b) -> this.setValue(this.form.lighting, b.getValue() ? 1F : 0F));
         this.lighting.tooltip(UIKeys.FORMS_EDITORS_GENERAL_LIGHTING_TOOLTIP);
-        this.shaderShadow = new UIToggle(UIKeys.FORMS_EDITORS_GENERAL_SHADER_SHADOW, (b) -> this.form.shaderShadow.set(b.getValue()));
-        this.additiveColor = new UIToggle(UIKeys.FORMS_EDITORS_ADDITIVE_COLOR, (b) -> this.form.additiveColor.set(b.getValue()));
-        this.uiScale = new UITrackpad((v) -> this.form.uiScale.set(v.floatValue()));
+        this.animate(this.lighting, () -> this.form.lighting, () -> false, (value) -> this.lighting.setValue(value.floatValue() > 0F));
+        this.shaderShadow = new UIToggle(UIKeys.FORMS_EDITORS_GENERAL_SHADER_SHADOW, (b) -> this.setValue(this.form.shaderShadow, b.getValue()));
+        this.animate(this.shaderShadow, () -> this.form.shaderShadow);
+        this.additiveColor = new UIToggle(UIKeys.FORMS_EDITORS_ADDITIVE_COLOR, (b) -> this.setValue(this.form.additiveColor, b.getValue()));
+        this.animate(this.additiveColor, () -> this.form.additiveColor);
+        this.uiScale = new UITrackpad((v) -> this.setValue(this.form.uiScale, v.floatValue()));
         this.uiScale.limit(0.01D, 100D);
+        this.animate(this.uiScale, () -> this.form.uiScale);
         this.name = new UITextbox(120, (t) -> this.form.name.set(t));
 
-        this.transform = new UIPropTransform().callbacks(() -> this.form.transform).barBackground();
+        this.transform = new UIPropTransform().barBackground();
+        this.animate(this.transform, () -> this.form.transform);
         this.transform.enableHotkeys();
 
         this.hitbox = new UIToggle(UIKeys.CAMERA_PANELS_ENABLED, (b) -> this.form.hitbox.set(b.getValue()));

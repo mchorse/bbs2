@@ -8,12 +8,17 @@ import mchorse.bbs_mod.ui.film.IUIClipsDelegate;
 import mchorse.bbs_mod.ui.film.UIClipsPanel;
 import mchorse.bbs_mod.ui.film.UIFilmPanel;
 import mchorse.bbs_mod.ui.framework.elements.UIElement;
+import mchorse.bbs_mod.ui.framework.elements.buttons.UIToggle;
+import mchorse.bbs_mod.ui.framework.elements.input.UIColor;
+import mchorse.bbs_mod.ui.framework.elements.input.UITrackpad;
+import mchorse.bbs_mod.ui.framework.elements.input.text.UITextbox;
 import mchorse.bbs_mod.ui.framework.elements.utils.UIRenderable;
 import mchorse.bbs_mod.ui.utils.Area;
 import mchorse.bbs_mod.ui.utils.context.ContextMenuManager;
 import mchorse.bbs_mod.ui.utils.icons.Icons;
 import mchorse.bbs_mod.utils.MathUtils;
 import mchorse.bbs_mod.utils.clips.Clip;
+import mchorse.bbs_mod.utils.colors.Color;
 import mchorse.bbs_mod.utils.colors.Colors;
 import mchorse.bbs_mod.utils.keyframes.AnimationEvaluator;
 import mchorse.bbs_mod.utils.keyframes.Keyframe;
@@ -21,6 +26,7 @@ import mchorse.bbs_mod.utils.keyframes.KeyframeChannel;
 
 import java.util.List;
 import java.util.function.Consumer;
+import java.util.function.Function;
 import java.util.function.Supplier;
 
 /**
@@ -57,7 +63,7 @@ public class UIFieldBinding
         accent(field, cursor, () -> property);
     }
 
-    private static void accent(UIElement field, ICursor cursor, Supplier<BaseKeyframeFactoryValue<?>> property)
+    public static void accent(UIElement field, ICursor cursor, Supplier<? extends BaseKeyframeFactoryValue<?>> property)
     {
         field.add(new UIRenderable((context) ->
         {
@@ -73,6 +79,84 @@ public class UIFieldBinding
             Area area = field.area;
 
             context.batcher.box(area.ex() - 5, area.y + 1, area.ex() - 1, area.y + 5, color);
+        }));
+    }
+
+    /* Self-syncing display: the field re-reads its shown value from the property
+     * every frame (evaluated at the playhead when animated), unless the user is
+     * interacting with it. No owner lists or per-panel refresh plumbing — a field
+     * given sync keeps itself fresh through playhead scrubs, edits from other
+     * panels and undo/redo alike. */
+
+    public static UITrackpad sync(UITrackpad field, ICursor cursor, BaseKeyframeFactoryValue<? extends Number> property)
+    {
+        return sync(field, cursor, () -> property);
+    }
+
+    public static UITrackpad sync(UITrackpad field, ICursor cursor, Supplier<? extends BaseKeyframeFactoryValue<? extends Number>> property)
+    {
+        attachSync(field, () -> field.isDragging() || field.textbox.isFocused(), cursor, property, (value) -> field.setValue(value.doubleValue()));
+
+        return field;
+    }
+
+    /** Trackpad bound to one component of a compound value (a point's axis, etc). */
+    public static <T> UITrackpad sync(UITrackpad field, ICursor cursor, Supplier<? extends BaseKeyframeFactoryValue<T>> property, Function<T, Number> component)
+    {
+        attachSync(field, () -> field.isDragging() || field.textbox.isFocused(), cursor, property, (value) -> field.setValue(component.apply(value).doubleValue()));
+
+        return field;
+    }
+
+    public static UIToggle sync(UIToggle field, ICursor cursor, BaseKeyframeFactoryValue<Boolean> property)
+    {
+        return sync(field, cursor, () -> property);
+    }
+
+    public static UIToggle sync(UIToggle field, ICursor cursor, Supplier<? extends BaseKeyframeFactoryValue<Boolean>> property)
+    {
+        attachSync(field, () -> false, cursor, property, field::setValue);
+
+        return field;
+    }
+
+    public static UITextbox sync(UITextbox field, ICursor cursor, BaseKeyframeFactoryValue<String> property)
+    {
+        return sync(field, cursor, () -> property);
+    }
+
+    public static UITextbox sync(UITextbox field, ICursor cursor, Supplier<? extends BaseKeyframeFactoryValue<String>> property)
+    {
+        attachSync(field, () -> field.textbox.isFocused(), cursor, property, field::setText);
+
+        return field;
+    }
+
+    public static UIColor sync(UIColor field, ICursor cursor, Supplier<? extends BaseKeyframeFactoryValue<Color>> property)
+    {
+        attachSync(field, () -> field.picker.hasParent(), cursor, property, (value) -> field.setColor(value.getARGBColor()));
+
+        return field;
+    }
+
+    /** Escape hatch for widgets without a dedicated overload: an explicit busy predicate and display setter. */
+    public static <T, E extends UIElement> E sync(E field, ICursor cursor, Supplier<Boolean> busy, Supplier<? extends BaseKeyframeFactoryValue<? extends T>> property, Consumer<? super T> display)
+    {
+        attachSync(field, busy, cursor, property, display);
+
+        return field;
+    }
+
+    private static <T> void attachSync(UIElement field, Supplier<Boolean> busy, ICursor cursor, Supplier<? extends BaseKeyframeFactoryValue<? extends T>> property, Consumer<? super T> display)
+    {
+        field.add(new UIRenderable((context) ->
+        {
+            BaseKeyframeFactoryValue<? extends T> resolved = property.get();
+
+            if (resolved != null && !busy.get())
+            {
+                display.accept(resolved.evaluateAt(cursorTick(cursor, resolved)));
+            }
         }));
     }
 

@@ -13,7 +13,9 @@ import mchorse.bbs_mod.utils.Direction;
 import mchorse.bbs_mod.utils.colors.Colors;
 
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 
 /**
  * Panel base GUI
@@ -27,6 +29,11 @@ public class UIPanelBase <T extends UIElement> extends UIElement
     public UIScrollView buttons;
     public List<T> panels = new ArrayList<>();
     public Direction direction;
+
+    /* What each panel registered with, so other tab hosts can re-present the
+     * same panels under their exact labels and icons */
+    private final Map<T, IKey> panelTooltips = new HashMap<>();
+    private final Map<T, Icon> panelIcons = new HashMap<>();
 
     public UIPanelBase()
     {
@@ -141,6 +148,16 @@ public class UIPanelBase <T extends UIElement> extends UIElement
         return index < 0 ? null : (UIIcon) this.buttons.getChildren().get(index);
     }
 
+    public IKey getPanelTooltip(T panel)
+    {
+        return this.panelTooltips.get(panel);
+    }
+
+    public Icon getPanelIcon(T panel)
+    {
+        return this.panelIcons.get(panel);
+    }
+
     /**
      * Register a panel with given texture and tooltip
      */
@@ -156,6 +173,8 @@ public class UIPanelBase <T extends UIElement> extends UIElement
         panel.markContainer();
         this.panels.add(panel);
         this.buttons.add(button);
+        this.panelTooltips.put(panel, tooltip);
+        this.panelIcons.put(panel, icon);
 
         return button;
     }
@@ -174,6 +193,8 @@ public class UIPanelBase <T extends UIElement> extends UIElement
 
         this.panels.clear();
         this.buttons.removeAll();
+        this.panelTooltips.clear();
+        this.panelIcons.clear();
     }
 
     /**

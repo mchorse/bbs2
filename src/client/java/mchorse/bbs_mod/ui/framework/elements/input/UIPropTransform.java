@@ -44,6 +44,7 @@ public class UIPropTransform extends UITransform implements GizmoContext
     private Transform transform;
     private Runnable preCallback;
     private Runnable postCallback;
+    private Runnable editStartCallback;
 
     private boolean editing;
     private int mode;
@@ -175,6 +176,27 @@ public class UIPropTransform extends UITransform implements GizmoContext
         this.hotkeyDragSupplier = supplier;
 
         return this;
+    }
+
+    /**
+     * Hook invoked when an edit operation (mouse handle, keybind or gizmo drag)
+     * starts, before it captures its start state. Hosts that auto-key use it to
+     * re-target this editor at the keyframe value the operation should write into,
+     * so the gesture's cache and axis sampling already see the right object.
+     */
+    public UIPropTransform editStart(Runnable callback)
+    {
+        this.editStartCallback = callback;
+
+        return this;
+    }
+
+    private void prepareEditStart()
+    {
+        if (this.editStartCallback != null)
+        {
+            this.editStartCallback.run();
+        }
     }
 
     /** Give the spaces bar a backdrop — for hosts where the panel floats over the preview. */
@@ -598,6 +620,7 @@ public class UIPropTransform extends UITransform implements GizmoContext
         this.lastX = context.mouseX;
         this.lastY = context.mouseY;
 
+        this.prepareEditStart();
         this.cache.copy(this.transform);
         Gizmo.INSTANCE.trackTransform(this);
 
@@ -660,6 +683,7 @@ public class UIPropTransform extends UITransform implements GizmoContext
         this.mode = mode;
         this.hotkeyMode = axis == null;
 
+        this.prepareEditStart();
         this.cache.copy(this.transform);
         Gizmo.INSTANCE.trackTransform(this);
 
@@ -719,6 +743,7 @@ public class UIPropTransform extends UITransform implements GizmoContext
         this.lastX = context.mouseX;
         this.lastY = context.mouseY;
 
+        this.prepareEditStart();
         this.cache.copy(this.transform);
         Gizmo.INSTANCE.trackTransform(this);
 
@@ -764,6 +789,7 @@ public class UIPropTransform extends UITransform implements GizmoContext
         this.lastX = context.mouseX;
         this.lastY = context.mouseY;
 
+        this.prepareEditStart();
         this.cache.copy(this.transform);
         Gizmo.INSTANCE.trackTransform(this);
 
@@ -808,6 +834,7 @@ public class UIPropTransform extends UITransform implements GizmoContext
         this.lastX = context.mouseX;
         this.lastY = context.mouseY;
 
+        this.prepareEditStart();
         this.cache.copy(this.transform);
         Gizmo.INSTANCE.trackTransform(this);
 
@@ -856,6 +883,7 @@ public class UIPropTransform extends UITransform implements GizmoContext
         this.lastX = context.mouseX;
         this.lastY = context.mouseY;
 
+        this.prepareEditStart();
         this.cache.copy(this.transform);
         Gizmo.INSTANCE.trackTransform(this);
 
@@ -909,6 +937,7 @@ public class UIPropTransform extends UITransform implements GizmoContext
         this.lastX = context.mouseX;
         this.lastY = context.mouseY;
 
+        this.prepareEditStart();
         this.cache.copy(this.transform);
         Gizmo.INSTANCE.trackTransform(this);
 

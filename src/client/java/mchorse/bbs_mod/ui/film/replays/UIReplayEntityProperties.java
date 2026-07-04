@@ -10,7 +10,6 @@ import mchorse.bbs_mod.ui.UIKeys;
 import mchorse.bbs_mod.ui.film.UIFilmPanel;
 import mchorse.bbs_mod.ui.film.utils.UIFieldBinding;
 import mchorse.bbs_mod.ui.forms.editors.panels.widgets.UIItemStack;
-import mchorse.bbs_mod.ui.framework.UIContext;
 import mchorse.bbs_mod.ui.framework.elements.UIElement;
 import mchorse.bbs_mod.ui.framework.elements.UISection;
 import mchorse.bbs_mod.ui.framework.elements.buttons.UIToggle;
@@ -18,21 +17,18 @@ import mchorse.bbs_mod.ui.framework.elements.input.UITrackpad;
 import mchorse.bbs_mod.ui.utils.UI;
 import mchorse.bbs_mod.ui.utils.UIConstants;
 
-import java.util.ArrayList;
-import java.util.List;
-
 /**
  * The replay's entity property cluster: every property of
  * {@link ReplayProperties} as a plain static field, grouped into collapsible
- * sections. Fields display the evaluated value at the playhead; edits go
- * through the {@link UIFieldBinding} choke point (auto-key when the property
- * is animated, static set otherwise), and every field's right-click menu
- * attaches/removes the property's keyframe track.
+ * sections. Fields display the evaluated value at the playhead (they keep
+ * themselves fresh through {@link UIFieldBinding#sync}); edits go through the
+ * {@link UIFieldBinding} choke point (auto-key when the property is animated,
+ * static set otherwise), and every field's right-click menu attaches/removes
+ * the property's keyframe track.
  */
 public class UIReplayEntityProperties extends UIElement
 {
     private final UIFilmPanel filmPanel;
-    private final List<Runnable> refreshers = new ArrayList<>();
 
     private Replay replay;
 
@@ -50,7 +46,6 @@ public class UIReplayEntityProperties extends UIElement
         this.replay = replay;
 
         this.removeAll();
-        this.refreshers.clear();
 
         if (replay == null)
         {
@@ -106,8 +101,6 @@ public class UIReplayEntityProperties extends UIElement
             this.add(sections[i]);
         }
 
-        this.refresh();
-
         /* The replay properties panel lives as a tab of the unified properties panel,
          * so it may be detached (tab not registered/active) while the replay is set —
          * there's no container to resize then, the tab host lays it out on activation */
@@ -119,33 +112,13 @@ public class UIReplayEntityProperties extends UIElement
         }
     }
 
-    /**
-     * Re-read every field from its property (the evaluated value at the
-     * playhead for animated ones). Fields being interacted with are skipped so
-     * the refresh doesn't fight the user's input.
-     */
-    public void refresh()
-    {
-        for (Runnable refresher : this.refreshers)
-        {
-            refresher.run();
-        }
-    }
-
     private UITrackpad trackpad(ValueDouble property)
     {
         UITrackpad trackpad = new UITrackpad((v) -> UIFieldBinding.set(this.filmPanel, property, v));
 
         trackpad.tooltip(IKey.constant(property.getId()));
         UIFieldBinding.replayMenu(trackpad, this.filmPanel, property);
-
-        this.refreshers.add(() ->
-        {
-            if (!trackpad.isDragging() && !trackpad.textbox.isFocused())
-            {
-                trackpad.setValue(property.evaluateAt(this.filmPanel.getCursor()));
-            }
-        });
+        UIFieldBinding.sync(trackpad, this.filmPanel, property);
 
         return trackpad;
     }
@@ -155,8 +128,7 @@ public class UIReplayEntityProperties extends UIElement
         UIToggle toggle = new UIToggle(label, (b) -> UIFieldBinding.set(this.filmPanel, property, b.getValue() ? 1D : 0D));
 
         UIFieldBinding.replayMenu(toggle, this.filmPanel, property);
-
-        this.refreshers.add(() -> toggle.setValue(property.evaluateAt(this.filmPanel.getCursor()) != 0D));
+        UIFieldBinding.sync(toggle, this.filmPanel, () -> false, () -> property, (value) -> toggle.setValue(value != 0D));
 
         return toggle;
     }
@@ -168,14 +140,7 @@ public class UIReplayEntityProperties extends UIElement
         trackpad.integer().limit(0, 8);
         trackpad.tooltip(IKey.constant(property.getId()));
         UIFieldBinding.replayMenu(trackpad, this.filmPanel, property);
-
-        this.refreshers.add(() ->
-        {
-            if (!trackpad.isDragging() && !trackpad.textbox.isFocused())
-            {
-                trackpad.setValue(property.evaluateAt(this.filmPanel.getCursor()));
-            }
-        });
+        UIFieldBinding.sync(trackpad, this.filmPanel, property);
 
         return trackpad;
     }
@@ -186,23 +151,8 @@ public class UIReplayEntityProperties extends UIElement
 
         item.tooltip(IKey.constant(property.getId()));
         UIFieldBinding.replayMenu(item, this.filmPanel, property);
-
-        this.refreshers.add(() -> item.setStack(property.evaluateAt(this.filmPanel.getCursor())));
+        UIFieldBinding.sync(item, this.filmPanel, () -> false, () -> property, item::setStack);
 
         return item;
-    }
-
-    @Override
-    public void render(UIContext context)
-    {
-        /* Keep the displayed values in sync every frame — not only the playhead moves
-         * them, gizmo/viewport drags edit the properties without touching the cursor
-         * (fields being interacted with are skipped by their refreshers) */
-        if (this.replay != null)
-        {
-            this.refresh();
-        }
-
-        super.render(context);
     }
 }

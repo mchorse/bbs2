@@ -60,6 +60,8 @@ public class UIMovementClip extends UIClip<MovementClip>
 
         UIFieldBinding.menu(this.distance, this.editor, this.clip.distance);
         UIFieldBinding.menu(this.dolly, this.editor, this.clip.dolly);
+        UIFieldBinding.sync(this.distance, this.editor, this.clip.distance);
+        UIFieldBinding.sync(this.dolly, this.editor, this.clip.dolly);
 
         /* Per-component override toggle: active components are set absolutely,
          * inactive ones are added on top of the accumulated camera */
@@ -75,6 +77,7 @@ public class UIMovementClip extends UIClip<MovementClip>
 
         field.tooltip(label);
         UIFieldBinding.menu(field, this.editor, value);
+        UIFieldBinding.sync(field, this.editor, value);
 
         return field;
     }

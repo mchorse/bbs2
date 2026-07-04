@@ -233,6 +233,24 @@ public abstract class UITransform extends UIElement
         this.setR(null, x, y, z);
     }
 
+    /**
+     * Whether the user is interacting with any of the transform's fields —
+     * per-frame display refreshers skip the widget then, so they don't fight
+     * the input.
+     */
+    public boolean isInteracting()
+    {
+        for (UITrackpad trackpad : new UITrackpad[] {this.tx, this.ty, this.tz, this.sx, this.sy, this.sz, this.rx, this.ry, this.rz})
+        {
+            if (trackpad.isDragging() || trackpad.textbox.isFocused())
+            {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
     public void fillT(double x, double y, double z)
     {
         this.tx.setValue(x);

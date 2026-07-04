@@ -32,25 +32,37 @@ public class UILabelFormPanel extends UIFormPanel<LabelForm>
     {
         super(editor);
 
-        this.text = new UITextbox(10000, (t) -> this.form.text.set(t));
-        this.billboard = new UIToggle(UIKeys.FORMS_EDITORS_BILLBOARD_TITLE, (b) -> this.form.billboard.set(b.getValue()));
-        this.color = new UIColor((c) -> this.form.color.set(Color.rgba(c))).withAlpha();
-        this.max = new UITrackpad((value) -> this.form.max.set(value.intValue()));
+        this.text = new UITextbox(10000, (t) -> this.setValue(this.form.text, t));
+        this.animate(this.text, () -> this.form.text);
+        this.billboard = new UIToggle(UIKeys.FORMS_EDITORS_BILLBOARD_TITLE, (b) -> this.setValue(this.form.billboard, b.getValue()));
+        this.animate(this.billboard, () -> this.form.billboard);
+        this.color = new UIColor((c) -> this.setValue(this.form.color, Color.rgba(c))).withAlpha();
+        this.animate(this.color, () -> this.form.color);
+        this.max = new UITrackpad((value) -> this.setValue(this.form.max, value.intValue()));
         this.max.limit(-1, Integer.MAX_VALUE, true).increment(10);
-        this.anchorX = new UITrackpad((value) -> this.form.anchorX.set(value.floatValue()));
+        this.animate(this.max, () -> this.form.max);
+        this.anchorX = new UITrackpad((value) -> this.setValue(this.form.anchorX, value.floatValue()));
         this.anchorX.values(0.01F);
-        this.anchorY = new UITrackpad((value) -> this.form.anchorY.set(value.floatValue()));
+        this.animate(this.anchorX, () -> this.form.anchorX);
+        this.anchorY = new UITrackpad((value) -> this.setValue(this.form.anchorY, value.floatValue()));
         this.anchorY.values(0.01F);
-        this.anchorLines = new UIToggle(UIKeys.FORMS_EDITORS_LABEL_ANCHOR_LINES, (value) -> this.form.anchorLines.set(value.getValue()));
+        this.animate(this.anchorY, () -> this.form.anchorY);
+        this.anchorLines = new UIToggle(UIKeys.FORMS_EDITORS_LABEL_ANCHOR_LINES, (value) -> this.setValue(this.form.anchorLines, value.getValue()));
+        this.animate(this.anchorLines, () -> this.form.anchorLines);
 
-        this.shadowX = new UITrackpad((value) -> this.form.shadowX.set(value.floatValue()));
+        this.shadowX = new UITrackpad((value) -> this.setValue(this.form.shadowX, value.floatValue()));
         this.shadowX.limit(-100, 100).values(0.1F, 0.01F, 0.5F).increment(0.1F);
-        this.shadowY = new UITrackpad((value) -> this.form.shadowY.set(value.floatValue()));
+        this.animate(this.shadowX, () -> this.form.shadowX);
+        this.shadowY = new UITrackpad((value) -> this.setValue(this.form.shadowY, value.floatValue()));
         this.shadowY.limit(-100, 100).values(0.1F, 0.01F, 0.5F).increment(0.1F);
-        this.shadowColor = new UIColor((value) -> this.form.shadowColor.set(Color.rgba(value))).withAlpha();
+        this.animate(this.shadowY, () -> this.form.shadowY);
+        this.shadowColor = new UIColor((value) -> this.setValue(this.form.shadowColor, Color.rgba(value))).withAlpha();
+        this.animate(this.shadowColor, () -> this.form.shadowColor);
 
-        this.background = new UIColor((value) -> this.form.background.set(Color.rgba(value))).withAlpha();
-        this.offset = new UITrackpad((value) -> this.form.offset.set(value.floatValue()));
+        this.background = new UIColor((value) -> this.setValue(this.form.background, Color.rgba(value))).withAlpha();
+        this.animate(this.background, () -> this.form.background);
+        this.offset = new UITrackpad((value) -> this.setValue(this.form.offset, value.floatValue()));
+        this.animate(this.offset, () -> this.form.offset);
 
         this.options.add(UI.label(UIKeys.FORMS_EDITORS_LABEL_LABEL), this.text, this.billboard, this.color, this.max);
 

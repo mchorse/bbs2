@@ -35,4 +35,13 @@ public interface IFormEditorHost
      * the same pose the viewport shows.
      */
     float getSamplingTick();
+
+    /**
+     * Field binding for animatable form properties, or null when this host has no
+     * timeline (the standalone editor) — panels fall back to plain static writes then.
+     */
+    default IFormFieldBinding getFieldBinding()
+    {
+        return null;
+    }
 }

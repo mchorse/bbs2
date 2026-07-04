@@ -6,6 +6,8 @@ import mchorse.bbs_mod.ui.UIKeys;
 import mchorse.bbs_mod.ui.film.clips.UIClip;
 import mchorse.bbs_mod.ui.film.replays.UIFilmFormEditor;
 import mchorse.bbs_mod.ui.film.replays.UIReplayPropertiesPanel;
+import mchorse.bbs_mod.ui.forms.editors.forms.UIForm;
+import mchorse.bbs_mod.ui.forms.editors.panels.UIFormPanel;
 import mchorse.bbs_mod.ui.framework.UIContext;
 import mchorse.bbs_mod.ui.framework.elements.UIElement;
 import mchorse.bbs_mod.ui.framework.elements.UIPanelBase;
@@ -13,24 +15,31 @@ import mchorse.bbs_mod.ui.utils.icons.Icons;
 import mchorse.bbs_mod.utils.Direction;
 import mchorse.bbs_mod.utils.clips.Clip;
 
+import java.util.LinkedHashMap;
+import java.util.Map;
+
 /**
  * Unified parameters panel of the film editor — a single dockable cell hosting every
  * property editor as tabs. The tab set adapts to the editor mode and selection:
  *
  * <ul>
  *     <li><b>Film</b> — film-wide properties, always present.</li>
- *     <li><b>Replay</b> — the selected replay's properties, with the inline form
- *     editor's category sections stacked below them (replay mode).</li>
+ *     <li><b>Replay</b> — the selected replay's properties (replay mode).</li>
+ *     <li><b>Form categories</b> — one tab per category panel of the selected
+ *     replay's form (Pose · IK · Physics · Constraints · Actions · General — the
+ *     set depends on the form type), each presenting the panel's options column
+ *     under the standalone editor's exact label and icon (replay mode).</li>
  *     <li><b>Clip</b> — the picked clip's fields (camera clip in camera mode, action
  *     clip in replay mode). This panel owns building the clip's fields panel from the
  *     state; the timelines only report picks.</li>
  * </ul>
  *
  * Nothing pushes updates here: the panel reconciles against {@link FilmEditorContext}
- * (mode, replay, active clip) once per frame — and on demand through
- * {@link #getClipPanel()}, so e.g. flight editing keeps working while this dock cell
- * is hidden. Rebuilding the tab set preserves the active tab when it's still present;
- * otherwise the freshly picked selection's tab gets activated, falling back to Film.
+ * (mode, replay, active clip, the form editor's panel set) once per frame — and on
+ * demand through {@link #getClipPanel()}, so e.g. flight editing keeps working while
+ * this dock cell is hidden. Rebuilding the tab set preserves the active tab when it's
+ * still present (form tabs match by panel class across form switches); otherwise the
+ * freshly picked selection's tab gets activated, falling back to Film.
  */
 public class UIFilmParametersPanel extends UIElement
 {
@@ -40,18 +49,24 @@ public class UIFilmParametersPanel extends UIElement
 
     public UIFilmPropertiesPanel filmProperties;
     public UIReplayPropertiesPanel replayProperties;
+    public UIFilmFormEditor formEditor;
 
     /* Reconciliation key: what the tab set was last built for */
     private Replay replay;
     private boolean replayMode;
     private Clip clip;
     private UIClip clipPanel;
+    private UIForm builtFormEditor;
+
+    /* Tab page (a panel's options column) → the category panel it belongs to */
+    private final Map<UIElement, UIFormPanel<?>> formTabs = new LinkedHashMap<>();
 
     public UIFilmParametersPanel(UIFilmPanel filmPanel, UIFilmPropertiesPanel filmProperties, UIReplayPropertiesPanel replayProperties)
     {
         this.filmPanel = filmPanel;
         this.filmProperties = filmProperties;
         this.replayProperties = replayProperties;
+        this.formEditor = new UIFilmFormEditor(filmPanel);
 
         this.tabs = new UIPanelBase<>(Direction.TOP)
         {
@@ -64,7 +79,7 @@ public class UIFilmParametersPanel extends UIElement
 
         this.refreshEditPanelOffset();
         this.add(this.tabs);
-        this.rebuildTabs(null);
+        this.rebuildTabs(null, null);
     }
 
     /** Reposition the tab host, leaving room for the panel drag handle when the layout is unlocked. */
@@ -78,7 +93,9 @@ public class UIFilmParametersPanel extends UIElement
 
     /**
      * Reconcile the tab set (and the Clip tab's fields panel) against the editor
-     * state. Cheap identity compares when nothing changed.
+     * state. Cheap identity compares when nothing changed — the form editor's
+     * {@link UIForm} identity covers replay switches, form swaps and sub-form
+     * picks, all of which change the category tab set.
      */
     private void reconcile()
     {
@@ -86,8 +103,15 @@ public class UIFilmParametersPanel extends UIElement
         boolean replayMode = state.isReplayMode();
         Replay replay = state.getReplay();
         Clip clip = state.getActiveClip();
+        UIForm formEditorUI = null;
 
-        if (replayMode == this.replayMode && replay == this.replay && clip == this.clip)
+        if (replayMode && replay != null)
+        {
+            this.formEditor.syncEditor();
+            formEditorUI = this.formEditor.editor;
+        }
+
+        if (replayMode == this.replayMode && replay == this.replay && clip == this.clip && formEditorUI == this.builtFormEditor)
         {
             return;
         }
@@ -116,12 +140,18 @@ public class UIFilmParametersPanel extends UIElement
             }
         }
 
+        /* A form editor rebuild replaces the tab pages; carry the active category
+         * over by panel class (startEdit's preferred-panel idiom) */
+        UIFormPanel<?> activeFormPanel = this.formTabs.get(this.tabs.view);
+        Class<?> preferredFormPanel = activeFormPanel == null ? null : activeFormPanel.getClass();
+
         this.replayMode = replayMode;
         this.replay = replay;
         this.clip = clip;
+        this.builtFormEditor = formEditorUI;
 
         /* A fresh pick brings its tab up; otherwise the active tab is preserved */
-        this.rebuildTabs(clipPicked && this.clipPanel != null ? this.clipPanel : replayPicked ? this.replayProperties : null);
+        this.rebuildTabs(clipPicked && this.clipPanel != null ? this.clipPanel : replayPicked ? this.replayProperties : null, preferredFormPanel);
 
         if (clipChanged && this.clipPanel != null)
         {
@@ -142,12 +172,11 @@ public class UIFilmParametersPanel extends UIElement
     }
 
     /**
-     * Bring the Replay tab (which hosts the inline form editor's sections) up — the
-     * replay properties' edit-form button and the replay list's edit keybind land
-     * here: switches into replay mode when needed and surfaces this panel's dock
-     * cell in case it's tucked behind a stack tab.
+     * Bring a form category tab up — by its panel class, or the form's default
+     * category when null. Viewport bone picking and the edit-form button land here:
+     * switches into replay mode when needed and surfaces this panel's dock cell.
      */
-    public void focusReplayTab()
+    public void focusFormTab(Class<?> panelClass)
     {
         FilmEditorContext state = this.filmPanel.getEditorState();
 
@@ -161,24 +190,40 @@ public class UIFilmParametersPanel extends UIElement
             this.filmPanel.showPanel(this.filmPanel.replayEditor);
         }
 
-        /* The Replay tab must exist before it can be activated */
+        /* The category tabs must exist before one can be activated */
         this.reconcile();
         this.filmPanel.activatePropertiesPanel();
-        this.tabs.setPanel(this.replayProperties);
+
+        if (panelClass == null && this.builtFormEditor != null && this.builtFormEditor.defaultPanel != null)
+        {
+            panelClass = this.builtFormEditor.defaultPanel.getClass();
+        }
+
+        for (Map.Entry<UIElement, UIFormPanel<?>> entry : this.formTabs.entrySet())
+        {
+            if (entry.getValue().getClass() == panelClass)
+            {
+                this.tabs.setPanel(entry.getKey());
+
+                break;
+            }
+        }
+
         this.resize();
     }
 
     /**
      * The inline form editor while replay mode is active, null otherwise — the film
      * viewport consults this to decide whether its gizmo and picking route to the
-     * form editor. Its fields live on the Replay tab, but the gizmo works regardless
-     * of which tab (or dock cell) is on screen, like any viewport tool.
+     * form editor. Its category panels live on this panel's tabs, but the gizmo
+     * works regardless of which tab (or dock cell) is on screen, like any viewport
+     * tool.
      */
     public UIFilmFormEditor getActiveFormEditor()
     {
         FilmEditorContext state = this.filmPanel.getEditorState();
 
-        return state.isReplayMode() && state.getReplay() != null ? this.replayProperties.formEditor : null;
+        return state.isReplayMode() && state.getReplay() != null ? this.formEditor : null;
     }
 
     @Override
@@ -191,19 +236,38 @@ public class UIFilmParametersPanel extends UIElement
 
     /**
      * Recompute the tab set from the current mode and selection. The active tab stays
-     * active when still present; otherwise {@code preferred} (when present) or Film wins.
+     * active when still present; a rebuilt form editor's category tab matches by
+     * {@code preferredFormPanel} class; otherwise {@code preferred} (when present) or
+     * Film wins.
      */
-    private void rebuildTabs(UIElement preferred)
+    private void rebuildTabs(UIElement preferred, Class<?> preferredFormPanel)
     {
         UIElement active = this.tabs.view;
 
         this.tabs.clearPanels();
+        this.formTabs.clear();
 
         this.tabs.registerPanel(this.filmProperties, UIKeys.FILM_PROPERTIES_TAB_FILM, Icons.FILM);
 
         if (this.replayMode && this.replay != null)
         {
             this.tabs.registerPanel(this.replayProperties, UIKeys.FILM_PROPERTIES_TAB_REPLAY, Icons.PROPERTIES);
+
+            if (this.builtFormEditor != null)
+            {
+                /* One tab per category panel, under the standalone editor's exact
+                 * label and icon; the page is the panel's own options column
+                 * (full-size, scrolling on its own), detached from the headless
+                 * panel it was constructed in */
+                for (Object object : this.builtFormEditor.panels)
+                {
+                    UIFormPanel<?> panel = (UIFormPanel<?>) object;
+
+                    panel.options.removeFromParent();
+                    this.tabs.registerPanel(panel.options, this.builtFormEditor.getPanelTooltip(panel), this.builtFormEditor.getPanelIcon(panel));
+                    this.formTabs.put(panel.options, panel);
+                }
+            }
         }
 
         if (this.clipPanel != null)
@@ -216,6 +280,18 @@ public class UIFilmParametersPanel extends UIElement
         if (active != null && this.tabs.panels.contains(active))
         {
             panel = active;
+        }
+        else if (preferredFormPanel != null)
+        {
+            for (Map.Entry<UIElement, UIFormPanel<?>> entry : this.formTabs.entrySet())
+            {
+                if (entry.getValue().getClass() == preferredFormPanel)
+                {
+                    panel = entry.getKey();
+
+                    break;
+                }
+            }
         }
 
         if (preferred != null && this.tabs.panels.contains(preferred))

@@ -35,7 +35,6 @@ public class UICurveClip extends UIClip<CurveClip>
     public UIButton addCurve;
     public UIElement rows;
 
-    private final List<Runnable> refreshers = new ArrayList<>();
     private List<String> builtCurves = new ArrayList<>();
 
     public UICurveClip(CurveClip clip, IUIClipsDelegate editor)
@@ -174,10 +173,6 @@ public class UICurveClip extends UIClip<CurveClip>
         {
             this.rebuildRows();
         }
-        else
-        {
-            this.refresh();
-        }
     }
 
     private boolean curveSetChanged()
@@ -200,7 +195,6 @@ public class UICurveClip extends UIClip<CurveClip>
     private void rebuildRows()
     {
         this.rows.removeAll();
-        this.refreshers.clear();
 
         for (BaseKeyframeFactoryValue<?> curve : this.clip.curves.getAllCurves())
         {
@@ -209,7 +203,6 @@ public class UICurveClip extends UIClip<CurveClip>
 
         this.builtCurves = this.currentCurveIds();
 
-        this.refresh();
         this.panels.resize();
     }
 
@@ -225,14 +218,7 @@ public class UICurveClip extends UIClip<CurveClip>
             UIColor picker = new UIColor((argb) -> UIFieldBinding.set(this.editor, color, Color.rgba(argb))).withAlpha();
 
             UIFieldBinding.menu(picker, this.editor, color);
-
-            this.refreshers.add(() ->
-            {
-                if (!picker.picker.hasParent())
-                {
-                    picker.setColor(color.evaluateAt(UIFieldBinding.cursorTick(this.editor, color)).getARGBColor());
-                }
-            });
+            UIFieldBinding.sync(picker, this.editor, () -> color);
 
             field = picker;
         }
@@ -242,14 +228,7 @@ public class UICurveClip extends UIClip<CurveClip>
             UITrackpad trackpad = new UITrackpad((v) -> UIFieldBinding.set(this.editor, number, v));
 
             UIFieldBinding.menu(trackpad, this.editor, number);
-
-            this.refreshers.add(() ->
-            {
-                if (!trackpad.isDragging() && !trackpad.textbox.isFocused())
-                {
-                    trackpad.setValue(number.evaluateAt(UIFieldBinding.cursorTick(this.editor, number)));
-                }
-            });
+            UIFieldBinding.sync(trackpad, this.editor, number);
 
             field = trackpad;
         }
@@ -262,21 +241,5 @@ public class UICurveClip extends UIClip<CurveClip>
         row.add(UI.label(curveLabel(curve.getId())), UI.row(field, remove.w(20)));
 
         return row;
-    }
-
-    private void refresh()
-    {
-        for (Runnable refresher : this.refreshers)
-        {
-            refresher.run();
-        }
-    }
-
-    @Override
-    public void render(UIContext context)
-    {
-        this.refresh();
-
-        super.render(context);
     }
 }

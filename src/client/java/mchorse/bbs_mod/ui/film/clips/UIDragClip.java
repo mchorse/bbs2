@@ -34,6 +34,7 @@ public class UIDragClip extends UIClip<DragClip>
         this.factor = new UITrackpad((value) -> UIFieldBinding.set(this.editor, this.clip.factor, value.floatValue()));
         this.factor.limit(this.clip.factor).values(0.05F, 0.01F, 0.2F).increment(0.1F).tooltip(UIKeys.CAMERA_PANELS_FACTOR_TOOLTIP);
         UIFieldBinding.menu(this.factor, this.editor, this.clip.factor);
+        UIFieldBinding.sync(this.factor, this.editor, this.clip.factor);
 
         this.rate = new UITrackpad((value) -> this.clip.rate.set(value.intValue()));
         this.rate.limit(this.clip.rate).tooltip(UIKeys.CAMERA_PANELS_RATE_TOOLTIP);
