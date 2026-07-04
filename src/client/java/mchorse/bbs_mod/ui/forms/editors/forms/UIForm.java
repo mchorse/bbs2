@@ -8,6 +8,7 @@ import mchorse.bbs_mod.forms.FormUtilsClient;
 import mchorse.bbs_mod.forms.forms.Form;
 import mchorse.bbs_mod.forms.renderers.utils.MatrixCache;
 import mchorse.bbs_mod.graphics.window.Window;
+import mchorse.bbs_mod.settings.values.base.BaseKeyframeFactoryValue;
 import mchorse.bbs_mod.ui.Keys;
 import mchorse.bbs_mod.ui.UIKeys;
 import mchorse.bbs_mod.ui.forms.editors.IFormEditorHost;
@@ -65,6 +66,18 @@ public abstract class UIForm <T extends Form> extends UIPanelBase<UIFormPanel<T>
     public String getGizmoBonePath()
     {
         return FormUtils.getPath(this.form);
+    }
+
+    /**
+     * The animatable property backing {@link #getGizmoTransform()}, or null when the
+     * gizmo doesn't drive a single keyframable property. The film host points this
+     * property's runtime value at the object the gizmo perturbs, so its axis sampling
+     * (which renders the pose from the runtime values) sees the perturbation instead
+     * of collapsing to world axes on an animated bone.
+     */
+    public BaseKeyframeFactoryValue<?> getGizmoProperty()
+    {
+        return null;
     }
 
     private void cyclePanels()

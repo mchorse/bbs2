@@ -6,6 +6,7 @@ import mchorse.bbs_mod.film.replays.Replay;
 import mchorse.bbs_mod.forms.FormUtils;
 import mchorse.bbs_mod.forms.entities.IEntity;
 import mchorse.bbs_mod.forms.forms.Form;
+import mchorse.bbs_mod.settings.values.base.BaseKeyframeFactoryValue;
 import mchorse.bbs_mod.ui.film.UIFilmPanel;
 import mchorse.bbs_mod.ui.forms.editors.IFormEditorHost;
 import mchorse.bbs_mod.ui.forms.editors.IFormFieldBinding;
@@ -206,6 +207,19 @@ public class UIFilmFormEditor implements IFormEditorHost
             return m == null ? new Matrix4f() : m;
         };
 
+        /* collectMatrices renders the pose from the leaves' runtime values, so an
+         * animated bone's runtime (a stale interpolated copy) hides the perturbations
+         * the axis/Jacobian sampling applies to the transform — and the extracted axes
+         * collapse to world. Point the runtime at the very object being perturbed so the
+         * sampling sees it; the drag's own edits still auto-key through the transform's
+         * callbacks, and the evaluator restores the runtime next frame. */
+        BaseKeyframeFactoryValue<?> gizmoProperty = this.editor.getGizmoProperty();
+
+        if (gizmoProperty != null && gizmoProperty.isAnimated())
+        {
+            pointRuntimeAt(gizmoProperty, transform.getTransform());
+        }
+
         drag.setRotateAxes(GizmoDrag.computeRotateAxes(transform.getTransform(), matrixSampler));
         drag.setJacobian(GizmoDrag.computeTranslateJacobian(
             transform.getTransform(),
@@ -213,6 +227,12 @@ public class UIFilmFormEditor implements IFormEditorHost
         ));
 
         return drag;
+    }
+
+    @SuppressWarnings({"unchecked", "rawtypes"})
+    private static void pointRuntimeAt(BaseKeyframeFactoryValue property, Object value)
+    {
+        property.setRuntimeValue(value);
     }
 
     /* IFormEditorHost implementation */

@@ -7,6 +7,7 @@ import mchorse.bbs_mod.forms.renderers.ModelFormRenderer;
 import mchorse.bbs_mod.graphics.window.Window;
 import mchorse.bbs_mod.l10n.keys.IKey;
 import mchorse.bbs_mod.resources.Link;
+import mchorse.bbs_mod.settings.values.core.ValueLink;
 import mchorse.bbs_mod.ui.UIKeys;
 import mchorse.bbs_mod.ui.utils.UI;
 import mchorse.bbs_mod.ui.utils.UIConstants;
@@ -104,6 +105,8 @@ public class UIModelFormPanel extends UIFormPanel<ModelForm>
         });
         this.pick.tooltip(UIKeys.FORMS_EDITOR_MODEL_PICK_TEXTURE);
         this.pick.h(UIConstants.CONTROL_HEIGHT);
+        /* Right-click manages the default texture's keyframe track (film host only) */
+        this.decorateAnimatable(this.pick, () -> this.form.texture);
 
         this.options.add(UI.row(this.pickModel, this.pick, this.color), this.poseEditor);
     }
@@ -128,7 +131,9 @@ public class UIModelFormPanel extends UIFormPanel<ModelForm>
                 link = model.texture;
             }
 
-            callback = (l) -> this.form.texture.set(l);
+            /* Route through the binding so the pick auto-keys at the playhead when
+             * the texture is animated, and falls back to a plain static set otherwise */
+            callback = (l) -> this.setValue(this.form.texture, l);
         }
         else
         {
@@ -141,7 +146,21 @@ public class UIModelFormPanel extends UIFormPanel<ModelForm>
                 link = model.getMaterialTexture(material, fallback);
             }
 
-            callback = (l) -> this.form.materialTextures.setLink(material, l);
+            callback = (l) ->
+            {
+                ValueLink leaf = this.form.materialTextures.getTexture(material);
+
+                /* Auto-key the animated material texture; otherwise keep the static
+                 * set (which also prunes an emptied, trackless material leaf) */
+                if (leaf != null && leaf.isAnimated())
+                {
+                    this.setValue(leaf, l);
+                }
+                else
+                {
+                    this.form.materialTextures.setLink(material, l);
+                }
+            };
         }
 
         UITexturePicker picker = UITexturePicker.open(this.getContext(), link, callback);

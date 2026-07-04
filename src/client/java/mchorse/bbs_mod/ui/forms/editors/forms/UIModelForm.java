@@ -2,6 +2,7 @@ package mchorse.bbs_mod.ui.forms.editors.forms;
 
 import mchorse.bbs_mod.forms.FormUtils;
 import mchorse.bbs_mod.forms.forms.ModelForm;
+import mchorse.bbs_mod.settings.values.base.BaseKeyframeFactoryValue;
 import mchorse.bbs_mod.ui.Keys;
 import mchorse.bbs_mod.ui.UIKeys;
 import mchorse.bbs_mod.ui.forms.editors.panels.UIActionsFormPanel;
@@ -61,6 +62,12 @@ public class UIModelForm extends UIForm<ModelForm>
     public String getGizmoBonePath()
     {
         return this.bonePath();
+    }
+
+    @Override
+    public BaseKeyframeFactoryValue<?> getGizmoProperty()
+    {
+        return this.modelPanel.poseEditor.selectedProperty();
     }
 
     @Override

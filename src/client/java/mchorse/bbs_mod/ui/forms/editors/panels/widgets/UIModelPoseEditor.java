@@ -33,7 +33,7 @@ public class UIModelPoseEditor extends UIPoseEditor
     {
         this.binding = binding;
 
-        this.groups.list.h(UIStringList.DEFAULT_HEIGHT * 17);
+        this.groups.list.h(UIStringList.DEFAULT_HEIGHT * 8);
 
         /* Binding host decorations (idle without one): the transform carries the
          * selected bone's track menu + accent, gesture starts re-target onto the
@@ -65,7 +65,7 @@ public class UIModelPoseEditor extends UIPoseEditor
     }
 
     /** The selected (primary) bone's property, or null without a selection. */
-    private ValuePoseTransform selectedProperty()
+    public ValuePoseTransform selectedProperty()
     {
         String bone = this.getGroup();
 
