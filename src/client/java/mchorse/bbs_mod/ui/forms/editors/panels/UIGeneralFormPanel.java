@@ -1,7 +1,6 @@
 package mchorse.bbs_mod.ui.forms.editors.panels;
 
 import mchorse.bbs_mod.forms.forms.Form;
-import mchorse.bbs_mod.forms.forms.ModelForm;
 import mchorse.bbs_mod.l10n.keys.IKey;
 import mchorse.bbs_mod.ui.UIKeys;
 import mchorse.bbs_mod.ui.forms.editors.forms.UIForm;
@@ -19,8 +18,7 @@ public class UIGeneralFormPanel extends UIFormPanel
     public UIKeybind hotkey;
 
     public UIToggle visible;
-    public UIToggle boneTracks;
-    
+
     public UITextbox trackName;
     public UIToggle lighting;
     public UIToggle shaderShadow;
@@ -50,11 +48,6 @@ public class UIGeneralFormPanel extends UIFormPanel
         this.hotkey.single().tooltip(UIKeys.FORMS_EDITORS_GENERAL_HOTKEY);
 
         this.visible = new UIToggle(UIKeys.FORMS_EDITORS_GENERAL_VISIBLE, (b) -> this.form.visible.set(b.getValue()));
-        this.boneTracks = new UIToggle(UIKeys.FORMS_EDITORS_GENERAL_BONE_TRACKS, (b) ->
-        {
-            if (this.form instanceof ModelForm m) m.boneTracks.set(b.getValue());
-        });
-        this.boneTracks.tooltip(UIKeys.FORMS_EDITORS_GENERAL_BONE_TRACKS_TOOLTIP);
         this.trackName = new UITextbox(120, (t) -> this.form.trackName.set(t));
         this.trackName.tooltip(UIKeys.FORMS_EDITORS_GENERAL_TRACK_NAME_TOOLTIP);
         this.lighting = new UIToggle(UIKeys.FORMS_EDITORS_GENERAL_LIGHTING, (b) -> this.form.lighting.set(b.getValue() ? 1F : 0F));
@@ -96,7 +89,7 @@ public class UIGeneralFormPanel extends UIFormPanel
 
         UISection tracks = new UISection(UIKeys.FORMS_EDITORS_GENERAL_SECTION_TRACKS);
 
-        tracks.fields.add(this.boneTracks, this.trackName);
+        tracks.fields.add(this.trackName);
 
         UISection transform = new UISection(UIKeys.FORMS_EDITORS_GENERAL_SECTION_TRANSFORM);
 
@@ -136,15 +129,6 @@ public class UIGeneralFormPanel extends UIFormPanel
         this.hotkey.setKeyCombo(new KeyCombo(IKey.EMPTY, form.hotkey.get()));
 
         this.visible.setValue(form.visible.get());
-        if (form instanceof ModelForm m)
-        {
-            this.boneTracks.setValue(m.boneTracks.get());
-            this.boneTracks.setVisible(true);
-        }
-        else
-        {
-            this.boneTracks.setVisible(false);
-        }
         this.trackName.setText(form.trackName.get());
         this.lighting.setValue(form.lighting.get() > 0F);
         this.shaderShadow.setValue(form.shaderShadow.get());

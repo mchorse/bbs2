@@ -191,11 +191,6 @@ public class UIReplaysEditorUtils
 
     public static void addBoneTrackSheets(ModelForm modelForm, List<UIKeyframeSheet> out, Map<String, Integer> depthBySheetId)
     {
-        if (!modelForm.boneTracks.get())
-        {
-            return;
-        }
-
         ModelInstance model = ModelFormRenderer.getModel(modelForm);
 
         if (model == null)
@@ -249,11 +244,6 @@ public class UIReplaysEditorUtils
      */
     public static void addBoneTrackSheets(ModelForm modelForm, StateProperties properties, List<UIKeyframeSheet> out)
     {
-        if (!modelForm.boneTracks.get())
-        {
-            return;
-        }
-
         ModelInstance model = ModelFormRenderer.getModel(modelForm);
 
         if (model == null)
@@ -725,7 +715,7 @@ public class UIReplaysEditorUtils
         ModelInstance model = ModelFormRenderer.getModel(modelForm);
         String path = FormUtils.getPath(modelForm);
 
-        if (model != null && modelForm.boneTracks.get())
+        if (model != null)
         {
             IModel iModel = model.model;
             Map<String, Integer> parentToColor = new HashMap<>();

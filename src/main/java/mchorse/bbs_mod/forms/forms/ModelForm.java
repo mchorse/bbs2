@@ -18,7 +18,6 @@ import mchorse.bbs_mod.settings.values.core.ValueData;
 import mchorse.bbs_mod.settings.values.core.ValueLink;
 import mchorse.bbs_mod.settings.values.core.ValuePoseTree;
 import mchorse.bbs_mod.settings.values.core.ValueString;
-import mchorse.bbs_mod.settings.values.numeric.ValueBoolean;
 import mchorse.bbs_mod.utils.colors.Color;
 import mchorse.bbs_mod.utils.keyframes.factories.KeyframeFactories;
 import org.joml.Vector3f;
@@ -35,7 +34,6 @@ public class ModelForm extends Form
     public final ValueActionsConfig actions = new ValueActionsConfig("actions", new ActionsConfig());
     public final ValueColor color = new ValueColor("color", Color.white());
     public final ValueShapeKeys shapeKeys = new ValueShapeKeys("shape_keys", new ShapeKeys());
-    public final ValueBoolean boneTracks = new ValueBoolean("bone_tracks", true);
     public final ValueData ik = new ValueData("ik");
     public final ValueData physics = new ValueData("physics");
     public final ValueData constraints = new ValueData("constraints");
@@ -81,8 +79,6 @@ public class ModelForm extends Form
         this.add(this.actions);
         this.add(this.color);
         this.add(this.shapeKeys);
-        this.boneTracks.invisible();
-        this.add(this.boneTracks);
 
         this.ik.invisible();
         this.physics.invisible();

@@ -615,7 +615,8 @@ public class UIReplaysEditor extends UIElement
             this.keyframeEditor.view.duration(() -> this.film.camera.calculateDuration());
             this.keyframeEditor.view.context(menu ->
             {
-                menu.action(Icons.ADD, UIKeys.FILM_PROPERTY_TRACK_ADD, this::openAddTrackOverlay);
+                /* Pinned above the keyframe editor's own actions (default order is -1) */
+                menu.action(Icons.ADD, UIKeys.FILM_PROPERTY_TRACK_ADD, this::openAddTrackOverlay).order(-2);
 
                 if (this.replay.form.get() instanceof ModelForm modelForm)
                 {
@@ -1014,9 +1015,9 @@ public class UIReplaysEditor extends UIElement
         {
             this.setActionsMode(false);
 
-            /* Tracks are opt-in: a middle-click on a bone without one attaches
+            /* Tracks are opt-in: an insert-click on a bone without one attaches
              * it (seeded at the playhead), making the bone's row appear */
-            if (insert && modelForm.boneTracks.get())
+            if (insert)
             {
                 ValuePoseTransform property = modelForm.pose.getBone(bone);
 
