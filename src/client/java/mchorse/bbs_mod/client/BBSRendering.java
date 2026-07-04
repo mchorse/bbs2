@@ -21,6 +21,7 @@ import mchorse.bbs_mod.ui.framework.UIBaseMenu;
 import mchorse.bbs_mod.ui.framework.UIScreen;
 import mchorse.bbs_mod.ui.framework.elements.utils.Batcher2D;
 import mchorse.bbs_mod.ui.utils.icons.Icons;
+import mchorse.bbs_mod.utils.MathUtils;
 import mchorse.bbs_mod.utils.VideoRecorder;
 import mchorse.bbs_mod.utils.colors.Color;
 import mchorse.bbs_mod.utils.colors.Colors;
@@ -54,8 +55,6 @@ import java.util.function.Function;
 
 public class BBSRendering
 {
-    private static final Logger LOGGER = LogUtils.getLogger();
-
     /**
      * Cached rendered model blocks
      */
@@ -659,7 +658,9 @@ public class BBSRendering
 
             if (v != null)
             {
-                return v;
+                /* By default Minecraft uses 0..2, higher values
+                 * causes huge lag spikes, if not total game freeze */
+                return MathUtils.clamp(v, -2, 2);
             }
         }
 
