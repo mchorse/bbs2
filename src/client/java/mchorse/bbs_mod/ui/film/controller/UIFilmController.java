@@ -195,10 +195,6 @@ public class UIFilmController extends UIElement implements GizmoViewport
 
             UIUtils.playClick();
         }).category(category);
-        this.keys().register(Keys.FILM_CONTROLLER_OPEN_REPLAYS, () ->
-        {
-            this.panel.showPanel(this.panel.replayEditor);
-        }).category(category);
         this.keys().register(Keys.FILM_CONTROLLER_PREV_REPLAY, () -> this.switchReplay(-1)).active(hasTwoOrMoreReplays).category(category);
         this.keys().register(Keys.FILM_CONTROLLER_NEXT_REPLAY, () -> this.switchReplay(1)).active(hasTwoOrMoreReplays).category(category);
 

@@ -1,7 +1,7 @@
 package mchorse.bbs_mod.ui.framework.elements;
 
-import mchorse.bbs_mod.BBSSettings;
 import mchorse.bbs_mod.l10n.keys.IKey;
+import mchorse.bbs_mod.ui.dashboard.panels.UIDashboardPanels;
 import mchorse.bbs_mod.ui.framework.UIContext;
 import mchorse.bbs_mod.ui.framework.elements.buttons.UIIcon;
 import mchorse.bbs_mod.ui.framework.elements.utils.UIRenderable;
@@ -10,7 +10,6 @@ import mchorse.bbs_mod.ui.utils.ScrollDirection;
 import mchorse.bbs_mod.ui.utils.icons.Icon;
 import mchorse.bbs_mod.ui.utils.resizers.Flex;
 import mchorse.bbs_mod.utils.Direction;
-import mchorse.bbs_mod.utils.colors.Colors;
 
 import java.util.ArrayList;
 import java.util.HashMap;
@@ -56,7 +55,7 @@ public class UIPanelBase <T extends UIElement> extends UIElement
                 {
                     Area area = ((UIIcon) this.buttons.getChildren().get(i)).area;
 
-                    area.render(context.batcher, Colors.A75 | BBSSettings.primaryColor.get());
+                    UIDashboardPanels.renderHighlight(context.batcher, area, this.direction.opposite());
                 }
             }
         });

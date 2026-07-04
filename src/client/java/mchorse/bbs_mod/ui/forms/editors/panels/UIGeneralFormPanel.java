@@ -83,6 +83,7 @@ public class UIGeneralFormPanel extends UIFormPanel<Form>
 
         UISection display = new UISection(UIKeys.FORMS_EDITORS_GENERAL_SECTION_DISPLAY);
 
+        display.setExpanded(false);
         display.fields.add(
             UI.label(UIKeys.FORMS_EDITORS_GENERAL_DISPLAY), this.name,
             this.hotkey, this.visible,
@@ -96,6 +97,7 @@ public class UIGeneralFormPanel extends UIFormPanel<Form>
 
         UISection hitbox = new UISection(UIKeys.FORMS_EDITORS_GENERAL_HITBOX);
 
+        hitbox.setExpanded(false);
         hitbox.fields.add(
             this.hitbox,
             UI.row(this.hitboxWidth, this.hitboxHeight),
@@ -105,6 +107,7 @@ public class UIGeneralFormPanel extends UIFormPanel<Form>
 
         UISection movement = new UISection(UIKeys.FORMS_EDITORS_GENERAL_SECTION_MOVEMENT);
 
+        movement.setExpanded(false);
         movement.fields.add(
             UI.label(UIKeys.FORMS_EDITORS_GENERAL_HP), this.hp,
             UI.label(UIKeys.FORMS_EDITORS_GENERAL_MOVEMENT_SPEED), this.speed.tooltip(UIKeys.FORMS_EDITORS_GENERAL_MOVEMENT_SPEED_TOOLTIP),
