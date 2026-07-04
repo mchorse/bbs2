@@ -85,7 +85,7 @@ public class UIFilmPropertiesPanel extends UIElement
             this.createDetailsSection()
         );
 
-        this.refreshEditPanelOffset();
+        this.properties.full(this);
         this.add(this.properties);
         this.setFilm(null);
     }
@@ -208,18 +208,6 @@ public class UIFilmPropertiesPanel extends UIElement
         section.rememberAs("film_props_details");
 
         return section;
-    }
-
-    /**
-     * Reposition the scroll view, leaving room for the panel drag handle when the
-     * layout is unlocked — mirrors {@code UIReplayPropertiesPanel}.
-     */
-    public void refreshEditPanelOffset()
-    {
-        int top = this.filmPanel.getEditPanelTopOffsetPx();
-
-        this.properties.relative(this).x(0).y(0, top).w(1F).h(1F, -top);
-        this.resize();
     }
 
     public void setFilm(Film film)

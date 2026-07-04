@@ -1,7 +1,6 @@
 package mchorse.bbs_mod.ui.film.replays;
 
 import mchorse.bbs_mod.BBSModClient;
-import mchorse.bbs_mod.BBSColors;
 import mchorse.bbs_mod.BBSSettings;
 import mchorse.bbs_mod.audio.SoundBuffer;
 import mchorse.bbs_mod.audio.Waveform;
@@ -33,7 +32,6 @@ import mchorse.bbs_mod.settings.values.base.BaseValueBasic;
 import mchorse.bbs_mod.settings.values.core.ValuePoseTransform;
 import mchorse.bbs_mod.settings.values.core.ValuePoseTree;
 import mchorse.bbs_mod.ui.UIKeys;
-import mchorse.bbs_mod.ui.dashboard.panels.UIDashboardPanels;
 import mchorse.bbs_mod.ui.film.UIClipsPanel;
 import mchorse.bbs_mod.ui.film.UIFilmPanel;
 import mchorse.bbs_mod.ui.film.utils.UIFieldBinding;
@@ -41,7 +39,6 @@ import mchorse.bbs_mod.ui.film.replays.overlays.UIAnimationToPoseOverlayPanel;
 import mchorse.bbs_mod.ui.film.utils.keyframes.UIFilmKeyframes;
 import mchorse.bbs_mod.ui.framework.UIContext;
 import mchorse.bbs_mod.ui.framework.elements.UIElement;
-import mchorse.bbs_mod.ui.framework.elements.buttons.UIIcon;
 import mchorse.bbs_mod.ui.framework.elements.input.keyframes.UIKeyframeEditor;
 import mchorse.bbs_mod.ui.framework.elements.input.keyframes.UIKeyframeGroup;
 import mchorse.bbs_mod.ui.framework.elements.input.keyframes.UIKeyframeSheet;
@@ -49,7 +46,6 @@ import mchorse.bbs_mod.ui.framework.elements.input.keyframes.UIKeyframes;
 import mchorse.bbs_mod.ui.framework.elements.input.keyframes.graphs.UIKeyframeDopeSheet;
 import mchorse.bbs_mod.ui.framework.elements.overlay.UIListOverlayPanel;
 import mchorse.bbs_mod.ui.framework.elements.overlay.UIOverlay;
-import mchorse.bbs_mod.ui.framework.elements.utils.UIRenderable;
 import mchorse.bbs_mod.ui.utils.Area;
 import mchorse.bbs_mod.ui.utils.Scale;
 import mchorse.bbs_mod.ui.utils.StencilFormFramebuffer;
@@ -57,7 +53,7 @@ import mchorse.bbs_mod.ui.utils.icons.Icon;
 import mchorse.bbs_mod.ui.utils.icons.Icons;
 import mchorse.bbs_mod.ui.utils.renderers.TimelineRulerRenderer;
 import mchorse.bbs_mod.utils.CollectionUtils;
-import mchorse.bbs_mod.utils.Direction;
+import mchorse.bbs_mod.utils.DataPath;
 import mchorse.bbs_mod.utils.MathUtils;
 import mchorse.bbs_mod.utils.Pair;
 import mchorse.bbs_mod.utils.PlayerUtils;
@@ -95,17 +91,11 @@ public class UIReplaysEditor extends UIElement
     public UIReplaysListPanel replaysList;
     public UIReplayPropertiesPanel replayProperties;
 
-    /** Width of the left strip that pads the timeline and hosts the actions toggle. */
-    private static final int BAR_WIDTH = 20;
+    /** Colors cycled over a clip's property track rows on the dope sheet */
+    private static final int[] TRACK_COLORS = {Colors.ACTIVE, Colors.RED, Colors.GREEN, Colors.BLUE, Colors.YELLOW};
 
     /* Keyframes */
     public UIKeyframeEditor keyframeEditor;
-
-    /* Action clips share the timeline area; the bottom-left toggle switches to them. */
-    private UIClipsPanel actionTimeline;
-    private UIIcon actionsToggle;
-    private UIRenderable actionsBackdrop;
-    private boolean actionsMode;
 
     /* Clips */
     private UIFilmPanel filmPanel;
@@ -113,8 +103,8 @@ public class UIReplaysEditor extends UIElement
     private Replay replay;
     private boolean settingReplay;
     private Pair<Form, String> pendingPick;
-    private boolean timelineVisible = true;
-    private boolean propertiesVisible = true;
+    /** Which flavor the dope sheet was last built with (clip tracks vs replay tracks). */
+    private boolean builtClipSheets;
 
     /** Collapsible dope sheet sections replacing the old category tabs; sheets are grouped by what they animate. */
     public enum TimelineSection
@@ -395,28 +385,6 @@ public class UIReplaysEditor extends UIElement
         this.replaysList = new UIReplaysListPanel(filmPanel, (l) -> this.setReplay(l.isEmpty() ? null : l.get(0), false, OrbitReaction.SWITCH), this.replayProperties.getFormConsumer());
         this.replayProperties.attachReplayList(this.replaysList.replays);
 
-        /* Actions toggle, pinned to the bottom of the left strip that pads the timeline. */
-        this.actionsToggle = new UIIcon(Icons.ACTION, b -> this.toggleActionsMode());
-        this.actionsToggle.tooltip(UIKeys.FILM_REPLAY_ACTIONS_TIMELINE, Direction.RIGHT);
-        this.actionsBackdrop = new UIRenderable((context) ->
-        {
-            if (!this.actionsToggle.isVisible())
-            {
-                return;
-            }
-
-            Area area = this.area;
-
-            context.batcher.box(area.x, area.y, area.x + BAR_WIDTH, area.ey(), BBSColors.chromeSurface());
-
-            if (this.actionsMode)
-            {
-                UIDashboardPanels.renderHighlight(context.batcher, this.actionsToggle.area, Direction.LEFT);
-            }
-        });
-        this.layoutBottomToggles();
-
-        this.add(this.actionsBackdrop, this.actionsToggle);
         this.markContainer();
     }
 
@@ -477,6 +445,7 @@ public class UIReplaysEditor extends UIElement
             }
 
             this.replayProperties.setReplay(replay);
+            this.filmPanel.parameters.setReplay(replay);
             this.filmPanel.actionEditor.setClips(replay == null ? null : replay.actions);
             this.updateChannelsList();
 
@@ -509,16 +478,59 @@ public class UIReplaysEditor extends UIElement
     }
 
     /**
-     * Bring the timeline to a property's keyframe track (used by the property
-     * panels' "edit track keyframes" action): shows this panel and opens the
-     * track's curve view.
+     * Bring the dope sheet to a replay property's keyframe track (used by the
+     * property panels' "edit track keyframes" action): switches to replay mode
+     * and reveals the track's row (no curve editor opens).
      */
     public void focusTrack(BaseKeyframeFactoryValue<?> property)
     {
         this.filmPanel.showPanel(this);
-        this.setActionsMode(false);
+        this.filmPanel.activateDopesheetPanel();
         this.updateChannelsList();
+        this.revealTrack(property);
+    }
 
+    /**
+     * Bring the dope sheet to a clip property's keyframe track: in camera mode the
+     * dope sheet lists the picked camera clip's tracks, so rebuilding it picks the
+     * new track up and the row gets revealed.
+     */
+    public void focusClipTrack(BaseKeyframeFactoryValue<?> property)
+    {
+        this.filmPanel.activateDopesheetPanel();
+        this.updateChannelsList();
+        this.revealTrack(property);
+    }
+
+    /**
+     * Center the dope sheet's time axis on the playhead, converting to clip-relative
+     * time when the sheet holds the picked camera clip's tracks.
+     */
+    public void shiftDopesheetIntoMiddle(int cursor)
+    {
+        if (this.keyframeEditor == null)
+        {
+            return;
+        }
+
+        if (this.builtClipSheets)
+        {
+            Clip clip = this.filmPanel.cameraEditor.getClip();
+
+            if (clip == null)
+            {
+                return;
+            }
+
+            cursor -= clip.tick.get();
+        }
+
+        this.keyframeEditor.view.getXAxis().shiftIntoMiddle(cursor);
+    }
+
+    /** Scroll the dope sheet to the property's row. */
+    private void revealTrack(BaseKeyframeFactoryValue<?> property)
+    {
         if (this.keyframeEditor == null || !property.hasTrack())
         {
             return;
@@ -529,16 +541,24 @@ public class UIReplaysEditor extends UIElement
             if (sheet.channel == property.getTrack())
             {
                 this.keyframeEditor.view.getDopeSheet().reveal(sheet);
-                this.keyframeEditor.view.editSheet(sheet);
 
                 break;
             }
         }
     }
 
+    /**
+     * Rebuild the dope sheet for the current selection: the selected replay's tracks
+     * in replay mode, the picked camera clip's property tracks in camera mode.
+     */
     public void updateChannelsList()
     {
-        UIKeyframes lastEditor = this.keyframeEditor != null ? this.keyframeEditor.view : null;
+        boolean clipSheets = !this.filmPanel.isReplayMode();
+
+        /* Viewport continuity only makes sense between rebuilds of the same flavor —
+         * replay tracks live on the film's absolute timeline, clip tracks are
+         * clip-relative — so a flavor switch starts from a fresh view instead. */
+        UIKeyframes lastEditor = this.keyframeEditor != null && this.builtClipSheets == clipSheets ? this.keyframeEditor.view : null;
 
         if (this.keyframeEditor != null)
         {
@@ -546,6 +566,79 @@ public class UIReplaysEditor extends UIElement
             this.keyframeEditor = null;
         }
 
+        this.builtClipSheets = clipSheets;
+
+        if (clipSheets)
+        {
+            this.buildClipSheets(lastEditor);
+        }
+        else
+        {
+            this.buildReplaySheets(lastEditor);
+        }
+
+        this.resize();
+
+        if (this.keyframeEditor != null && lastEditor == null)
+        {
+            this.keyframeEditor.view.resetView();
+        }
+    }
+
+    /** The picked camera clip's property tracks as plain dope sheet rows. */
+    private void buildClipSheets(UIKeyframes lastEditor)
+    {
+        Clip clip = this.filmPanel.cameraEditor.getClip();
+
+        if (clip == null || this.film == null)
+        {
+            return;
+        }
+
+        this.keyframeEditor = new UIKeyframeEditor((consumer) -> new UIFilmKeyframes(this.filmPanel.cameraEditor, consumer)).noFactory();
+        this.keyframeEditor.full(this);
+        this.keyframeEditor.setUndoId("replay_keyframe_editor");
+        this.keyframeEditor.view.helpKey("film.timeline.keyframes");
+
+        if (lastEditor != null)
+        {
+            this.keyframeEditor.view.copyViewport(lastEditor);
+        }
+
+        this.keyframeEditor.view.rulerRenderer((context) -> renderRuler(context, this.keyframeEditor.view, this.filmPanel.cameraEditor, this.film.camera, clip.tick.get()));
+        this.keyframeEditor.view.duration(() -> clip.duration.get());
+
+        int i = 0;
+
+        for (BaseKeyframeFactoryValue<?> leaf : UIFieldBinding.collectTracked(clip))
+        {
+            String label = trackLabel(clip, leaf);
+            UIKeyframeSheet sheet = new UIKeyframeSheet(label, IKey.constant(label), TRACK_COLORS[i % TRACK_COLORS.length], false, leaf.getTrack(), leaf);
+
+            this.keyframeEditor.view.addSheet(sheet);
+
+            i += 1;
+        }
+
+        this.add(this.keyframeEditor);
+    }
+
+    /** Human readable track label: the property's path relative to the clip. */
+    private static String trackLabel(Clip clip, BaseKeyframeFactoryValue<?> leaf)
+    {
+        DataPath path = leaf.getRelativePath(clip);
+
+        if (path == null || path.strings.size() <= 1)
+        {
+            return leaf.getId();
+        }
+
+        return String.join("/", path.strings.subList(1, path.strings.size()));
+    }
+
+    /** The selected replay's tracks, partitioned into the collapsible sections. */
+    private void buildReplaySheets(UIKeyframes lastEditor)
+    {
         if (this.replay == null)
         {
             return;
@@ -595,15 +688,10 @@ public class UIReplaysEditor extends UIElement
         /* The editor exists even with no tracks: the timeline's context menu is
          * where the first keyframe track gets added */
         {
-            this.keyframeEditor = new UIKeyframeEditor((consumer) -> new UIFilmKeyframes(this.filmPanel.cameraEditor, consumer).absolute())
-                .target(this.filmPanel.editArea)
-                .editPanelTopOffset(this.filmPanel::getEditPanelTopOffsetPx);
-            this.keyframeEditor.relative(this).x(BAR_WIDTH).y(0).w(1F, -BAR_WIDTH).h(1F);
+            this.keyframeEditor = new UIKeyframeEditor((consumer) -> new UIFilmKeyframes(this.filmPanel.cameraEditor, consumer).absolute()).noFactory();
+            this.keyframeEditor.full(this);
             this.keyframeEditor.setUndoId("replay_keyframe_editor");
-            /* On the view, since in actions mode only the view gets hidden */
             this.keyframeEditor.view.helpKey("film.timeline.keyframes");
-
-            this.layoutBottomToggles();
 
             /* Reset */
             if (lastEditor != null)
@@ -687,16 +775,6 @@ public class UIReplaysEditor extends UIElement
             }
 
             this.add(this.keyframeEditor);
-            /* Actions toggle on top so it overlays the track names column. */
-            this.bringBarToFront();
-            this.updateTimelineModeVisibility();
-        }
-
-        this.resize();
-
-        if (this.keyframeEditor != null && lastEditor == null)
-        {
-            this.keyframeEditor.view.resetView();
         }
     }
 
@@ -900,104 +978,10 @@ public class UIReplaysEditor extends UIElement
      */
     public void refreshEditPanelOffset()
     {
-        if (this.keyframeEditor != null)
-        {
-            this.keyframeEditor.refreshEditPanelOffset();
-        }
-
         if (this.replaysList != null)
         {
             this.replaysList.refreshEditPanelOffset();
         }
-
-        if (this.replayProperties != null)
-        {
-            this.replayProperties.refreshEditPanelOffset();
-        }
-    }
-
-    public void setTimelineVisible(boolean visible)
-    {
-        this.timelineVisible = visible;
-        this.updateTimelineModeVisibility();
-    }
-
-    public void setPropertiesVisible(boolean visible)
-    {
-        this.propertiesVisible = visible;
-        this.updateTimelineModeVisibility();
-    }
-
-    /** The action-clips timeline shares this editor's timeline area; the actions toggle switches to it. */
-    public void attachActionTimeline(UIClipsPanel actionTimeline)
-    {
-        this.actionTimeline = actionTimeline;
-        actionTimeline.relative(this).x(BAR_WIDTH).y(0).w(1F, -BAR_WIDTH).h(1F);
-        this.add(actionTimeline);
-        this.bringBarToFront();
-        this.updateTimelineModeVisibility();
-    }
-
-    public boolean isActionsMode()
-    {
-        return this.actionsMode;
-    }
-
-    private void toggleActionsMode()
-    {
-        this.setActionsMode(!this.actionsMode);
-    }
-
-    public void setActionsMode(boolean actionsMode)
-    {
-        if (this.actionsMode == actionsMode)
-        {
-            return;
-        }
-
-        this.actionsMode = actionsMode;
-        this.updateTimelineModeVisibility();
-    }
-
-    /**
-     * Show either the keyframe timeline or the action-clips timeline in the same area;
-     * their parameters share editArea, so only the active mode's panel is shown.
-     */
-    private void updateTimelineModeVisibility()
-    {
-        boolean keyframes = !this.actionsMode;
-
-        if (this.keyframeEditor != null)
-        {
-            this.keyframeEditor.setTimelineVisible(this.timelineVisible && keyframes);
-            this.keyframeEditor.setPropertiesVisible(this.propertiesVisible && keyframes);
-        }
-
-        if (this.actionTimeline != null)
-        {
-            this.actionTimeline.setVisible((this.timelineVisible || this.propertiesVisible) && this.actionsMode);
-            this.actionTimeline.setTimelineVisible(this.timelineVisible && this.actionsMode);
-            this.actionTimeline.setPropertiesVisible(this.propertiesVisible && this.actionsMode);
-        }
-    }
-
-    /** Keep the actions toggle above the timelines. */
-    private void bringBarToFront()
-    {
-        this.remove(this.actionsBackdrop);
-
-        if (this.actionsToggle.getParent() != null)
-        {
-            this.actionsToggle.removeFromParent();
-        }
-
-        this.add(this.actionsBackdrop, this.actionsToggle);
-    }
-
-    /** Pin the actions toggle to the bottom of the left strip. */
-    private void layoutBottomToggles()
-    {
-        this.actionsToggle.relative(this).x(0).y(1F, -20).wh(BAR_WIDTH, 20);
     }
 
     public void pickForm(Form form, String bone)
@@ -1006,15 +990,13 @@ public class UIReplaysEditor extends UIElement
     }
 
     /**
-     * Picking a model bone in the viewport is a pose edit; leave actions mode and
-     * unfold the Pose section so the picked bone's row is actually on screen.
+     * Picking a model bone in the viewport is a pose edit; unfold the Pose
+     * section so the picked bone's row is actually on screen.
      */
     private void pickFormBone(Form form, String bone, boolean insert)
     {
         if (form instanceof ModelForm modelForm && bone != null && !bone.isEmpty())
         {
-            this.setActionsMode(false);
-
             /* Tracks are opt-in: an insert-click on a bone without one attaches
              * it (seeded at the playhead), making the bone's row appear */
             if (insert)
@@ -1032,6 +1014,15 @@ public class UIReplaysEditor extends UIElement
         }
 
         UIReplaysEditorUtils.pickForm(this.keyframeEditor, this.filmPanel, form, bone, insert);
+
+        /* While the Form tab is active, the pick also focuses the picked (sub)form
+         * and bone in the inline form editor. */
+        UIFilmFormEditor formEditor = this.filmPanel.getActiveFormEditor();
+
+        if (formEditor != null)
+        {
+            formEditor.pickFormBone(form, bone);
+        }
     }
 
     /** Expand the section holding the given bone's track so the pick has a visible row to land on. */
@@ -1104,7 +1095,7 @@ public class UIReplaysEditor extends UIElement
 
             if (pair != null && (context.mouseButton < 2 || (context.mouseButton == 2 && Window.isCtrlPressed())))
             {
-                if (!this.isVisible())
+                if (!this.filmPanel.isReplayMode())
                 {
                     this.filmPanel.showPanel(this);
                 }
@@ -1167,7 +1158,7 @@ public class UIReplaysEditor extends UIElement
             return;
         }
 
-        if (!this.isVisible())
+        if (!this.filmPanel.isReplayMode())
         {
             this.filmPanel.showPanel(this);
         }
@@ -1219,22 +1210,14 @@ public class UIReplaysEditor extends UIElement
     @Override
     public void render(UIContext context)
     {
-        /* Hide the actions toggle while the "edit track" overlay is open */
-        boolean notEditing = this.keyframeEditor == null || !this.keyframeEditor.view.isEditing();
-
-        this.actionsToggle.setVisible(this.timelineVisible && notEditing);
-
-        UIReplaysEditorUtils.configureFilmHotkeyDrag(this.filmPanel, context);
+        /* The dope sheet shows clip tracks in camera mode; the film hotkey drag only
+         * applies to the replay tracks' keyframe transforms */
+        if (this.filmPanel.isReplayMode())
+        {
+            UIReplaysEditorUtils.configureFilmHotkeyDrag(this.filmPanel, context);
+        }
 
         super.render(context);
-    }
-
-    @Override
-    public void resize()
-    {
-        super.resize();
-
-        this.layoutBottomToggles();
     }
 
     @Override

@@ -12,7 +12,6 @@ import mchorse.bbs_mod.actions.types.chat.CommandActionClip;
 import mchorse.bbs_mod.actions.types.item.ItemDropActionClip;
 import mchorse.bbs_mod.actions.types.item.UseBlockItemActionClip;
 import mchorse.bbs_mod.actions.types.item.UseItemActionClip;
-import mchorse.bbs_mod.camera.clips.CameraClip;
 import mchorse.bbs_mod.camera.clips.misc.AudioClientClip;
 import mchorse.bbs_mod.camera.clips.misc.CurveClientClip;
 import mchorse.bbs_mod.camera.clips.misc.SubtitleClip;
@@ -49,9 +48,7 @@ import mchorse.bbs_mod.ui.film.clips.actions.UISwipeActionClip;
 import mchorse.bbs_mod.ui.film.clips.actions.UIUseBlockItemActionClip;
 import mchorse.bbs_mod.ui.film.clips.actions.UIUseItemActionClip;
 import mchorse.bbs_mod.ui.film.clips.widgets.UIEnvelope;
-import mchorse.bbs_mod.ui.film.utils.UIFieldBinding;
 import mchorse.bbs_mod.ui.framework.elements.UIElement;
-import mchorse.bbs_mod.ui.framework.elements.buttons.UIButton;
 import mchorse.bbs_mod.ui.framework.elements.UIScrollView;
 import mchorse.bbs_mod.ui.framework.elements.UISection;
 import mchorse.bbs_mod.ui.framework.elements.buttons.UIToggle;
@@ -80,7 +77,6 @@ public abstract class UIClip <T extends Clip> extends UIElement
     public UITrackpad layer;
     public UITrackpad tick;
     public UITrackpad duration;
-    public UIButton editKeyframes;
 
     public UIEnvelope envelope;
 
@@ -169,10 +165,6 @@ public abstract class UIClip <T extends Clip> extends UIElement
             this.updateDuration((int) TimeUtils.fromTime(v));
         });
         this.duration.limit(1, Integer.MAX_VALUE, true).tooltip(UIKeys.CAMERA_PANELS_DURATION);
-        this.editKeyframes = new UIButton(UIKeys.CAMERA_PANELS_EDIT_KEYFRAMES, (b) ->
-        {
-            UIFieldBinding.openClipTracks(this.editor, this.clip, null);
-        });
         this.envelope = new UIEnvelope(this);
         this.envelope.channel.setUndoId("envelope_keyframes");
 
@@ -203,12 +195,6 @@ public abstract class UIClip <T extends Clip> extends UIElement
     protected void registerPanels()
     {
         this.panels.add(UI.row(this.title, this.enabled.label(IKey.EMPTY).w(26)));
-
-        /* Property tracks are only evaluated for camera clips */
-        if (this.clip instanceof CameraClip)
-        {
-            this.panels.add(this.editKeyframes);
-        }
 
         this.addEnvelopes();
         this.addMetrics();
@@ -285,7 +271,6 @@ public abstract class UIClip <T extends Clip> extends UIElement
         TimeUtilsClient.configure(this.duration, 1);
 
         this.enabled.setValue(this.clip.enabled.get());
-        this.editKeyframes.setEnabled(!UIFieldBinding.collectTracked(this.clip).isEmpty());
         this.title.setText(this.clip.title.get());
         this.title.placeholder(IKey.constant(this.editor.getClipDisplayName(this.clip)));
         this.layer.setValue(this.clip.layer.get());

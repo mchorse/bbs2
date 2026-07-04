@@ -320,6 +320,10 @@ public class UIKeys
     public static final IKey FILM_RENDER_QUEUE_FINISHED = L10n.lang("bbs.ui.film.render_queue.finished");
     public static final IKey FILM_RENDER_QUEUE_CANCELLED = L10n.lang("bbs.ui.film.render_queue.cancelled");
     public static final IKey FILM_RENDER_QUEUE_LOAD_TIMEOUT = L10n.lang("bbs.ui.film.render_queue.load_timeout");
+    public static final IKey FILM_PROPERTIES_TAB_FILM = L10n.lang("bbs.ui.film.properties.tab_film");
+    public static final IKey FILM_PROPERTIES_TAB_REPLAY = L10n.lang("bbs.ui.film.properties.tab_replay");
+    public static final IKey FILM_PROPERTIES_TAB_FORM = L10n.lang("bbs.ui.film.properties.tab_form");
+    public static final IKey FILM_PROPERTIES_TAB_CLIP = L10n.lang("bbs.ui.film.properties.tab_clip");
     public static final IKey FILM_PLAYER_SETTINGS = L10n.lang("bbs.ui.film.player_settings");
     public static final IKey FILM_PLAYER_SETTINGS_DESCRIPTION = L10n.lang("bbs.ui.film.player_settings-description");
     public static final IKey FILM_PLAYER_SETTINGS_HUNGER = L10n.lang("bbs.ui.film.player_settings.hunger");
@@ -368,7 +372,6 @@ public class UIKeys
     public static final IKey FILM_REPLAY_SHADOW_FOLLOW_TOOLTIP = L10n.lang("bbs.ui.film.replay.shadow_follow_tooltip");
     public static final IKey FILM_REPLAY_SHADOW_OFFSET = L10n.lang("bbs.ui.film.replay.shadow_offset");
     public static final IKey FILM_REPLAY_TITLE = L10n.lang("bbs.ui.film.replay.title");
-    public static final IKey FILM_REPLAY_ACTIONS_TIMELINE = L10n.lang("bbs.ui.film.replays.actions_timeline");
     public static final IKey FILM_RESET_REPLAYS = L10n.lang("bbs.ui.film.reset_replays");
     public static final IKey FILM_SCREENSHOT = L10n.lang("bbs.ui.film.screenshot");
     public static final IKey FILM_SCREENSHOT_DESCRIPTION = L10n.lang("bbs.ui.film.screenshot-description");

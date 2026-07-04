@@ -43,7 +43,9 @@ import mchorse.bbs_mod.ui.dashboard.panels.tabs.DataTab;
 import mchorse.bbs_mod.ui.dashboard.panels.tabs.UIDataTabs;
 import mchorse.bbs_mod.ui.dashboard.utils.IUIOrbitKeysHandler;
 import mchorse.bbs_mod.ui.film.audio.UIAudioRecorder;
+import mchorse.bbs_mod.ui.film.clips.UIClip;
 import mchorse.bbs_mod.ui.film.controller.UIFilmController;
+import mchorse.bbs_mod.ui.film.replays.UIFilmFormEditor;
 import mchorse.bbs_mod.ui.film.replays.UIReplaysEditor;
 import mchorse.bbs_mod.ui.film.utils.UIFilmUndoHandler;
 import mchorse.bbs_mod.ui.film.utils.undo.UIUndoHistoryOverlay;
@@ -104,11 +106,10 @@ public class UIFilmPanel extends UIDataDashboardPanel<Film> implements IFlightSu
 
     public UISplashScreen splash;
 
-    public UIElement main;
-    public UIElement editArea;
     public UIFilmRecorder recorder;
     public UIFilmPreview preview;
     public UIFilmPropertiesPanel filmProperties;
+    public UIFilmParametersPanel parameters;
 
     public UIIcon duplicateFilm;
 
@@ -160,15 +161,22 @@ public class UIFilmPanel extends UIDataDashboardPanel<Film> implements IFlightSu
      * splitters, drag-to-dock and tab stacks; this panel only wires in the film-specific bits
      * (two-layout binding, the swappable main editor, the frameless preview and preview sizing). */
     private UIDockLayout dock;
-    private static final String PANEL_MAIN_ID = "main";
     private static final String PANEL_PREVIEW_ID = "preview";
-    private static final String PANEL_EDIT_AREA_ID = "editArea";
+    private static final String PANEL_CLIP_EDITOR_ID = "clipEditor";
+    private static final String PANEL_DOPESHEET_ID = "dopesheet";
     private static final String PANEL_REPLAYS_LIST_ID = "replaysList";
-    private static final String PANEL_REPLAY_PROPS_ID = "replayProps";
-    private static final String PANEL_FILM_PROPS_ID = "filmProps";
+    private static final String PANEL_PROPERTIES_ID = "properties";
+    /* Legacy panel ids (pre unified properties panel and the dedicated clip
+     * editor/dopesheet cells), migrated in ensureFilmLayoutPanels() */
+    private static final String LEGACY_PANEL_MAIN_ID = "main";
+    private static final String LEGACY_PANEL_EDIT_AREA_ID = "editArea";
+    private static final String LEGACY_PANEL_REPLAY_PROPS_ID = "replayProps";
+    private static final String LEGACY_PANEL_FILM_PROPS_ID = "filmProps";
     /** Top offset (px) for parameters panels when layout is unlocked (space for drag icon). Used for lock button size too. */
     public static final int EDIT_PANEL_TOP_OFFSET_PX = 20;
-    /** Which sub-editor (camera or replay) currently occupies the main/editArea cells. */
+    /** Plain container cell hosting the mode-appropriate clip timeline (camera/action). */
+    private UIElement clipEditorCell;
+    /** Which sub-editor mode (camera or replay) the film editor is in. */
     private UIElement selectedMainEditorPanel;
     private UIElement topBarActions;
     private UIElement topBarSeparator;
@@ -192,13 +200,13 @@ public class UIFilmPanel extends UIDataDashboardPanel<Film> implements IFlightSu
 
         this.recorder = new UIFilmRecorder(this);
 
-        this.main = new UIElement();
-        this.editArea = new UIElement();
         this.preview = new UIFilmPreview(this);
 
-        /* Editors */
-        this.cameraEditor = new UIClipsPanel(this, BBSMod.getFactoryCameraClips()).target(this.editArea);
-        this.cameraEditor.full(this.main);
+        /* Editors. The clip editor cell hosts the mode-appropriate clip timeline:
+         * camera clips in camera mode, the replay's action clips in replay mode. */
+        this.clipEditorCell = new UIElement();
+        this.cameraEditor = new UIClipsPanel(this, BBSMod.getFactoryCameraClips());
+        this.cameraEditor.full(this.clipEditorCell);
 
         this.cameraEditor.clips.context((menu) ->
         {
@@ -206,12 +214,12 @@ public class UIFilmPanel extends UIDataDashboardPanel<Film> implements IFlightSu
         });
 
         this.replayEditor = new UIReplaysEditor(this);
-        this.replayEditor.full(this.main).setVisible(false);
-        this.actionEditor = new UIClipsPanel(this, BBSMod.getFactoryActionClips()).target(this.editArea);
-        this.actionEditor.setVisible(false);
-        this.replayEditor.attachActionTimeline(this.actionEditor);
+        this.actionEditor = new UIClipsPanel(this, BBSMod.getFactoryActionClips());
+        this.actionEditor.full(this.clipEditorCell).setVisible(false);
+        this.clipEditorCell.add(this.cameraEditor, this.actionEditor);
 
         this.filmProperties = new UIFilmPropertiesPanel(this);
+        this.parameters = new UIFilmParametersPanel(this, this.filmProperties, this.replayEditor.replayProperties);
         this.selectedMainEditorPanel = this.cameraEditor;
 
         /* Help entries (see UIHelp) */
@@ -285,19 +293,14 @@ public class UIFilmPanel extends UIDataDashboardPanel<Film> implements IFlightSu
             .ensure(this::ensureFilmLayoutPanels)
             .onChanged(this::onDockLayoutChanged)
             .onSplitterDragEnd(this::applyPreviewSizeToBBS);
-        this.dock.addPanel(PANEL_MAIN_ID, this.main, Icons.FILM);
         this.dock.addPanel(PANEL_PREVIEW_ID, this.preview, Icons.VIDEO_CAMERA);
-        this.dock.addPanel(PANEL_EDIT_AREA_ID, this.editArea, Icons.EDITOR);
+        this.dock.addPanel(PANEL_CLIP_EDITOR_ID, this.clipEditorCell, Icons.FILM);
+        this.dock.addPanel(PANEL_DOPESHEET_ID, this.replayEditor, Icons.CURVES);
         this.dock.addPanel(PANEL_REPLAYS_LIST_ID, this.replayEditor.replaysList, Icons.LIST);
-        this.dock.addPanel(PANEL_REPLAY_PROPS_ID, this.replayEditor.replayProperties, Icons.PROPERTIES);
-        this.dock.addPanel(PANEL_FILM_PROPS_ID, this.filmProperties, Icons.GEAR);
+        this.dock.addPanel(PANEL_PROPERTIES_ID, this.parameters, Icons.PROPERTIES);
         this.dock.mount();
         this.editor.add(this.dock);
 
-        /* The camera and replay sub-editors overlay the main (timeline) and editArea (parameters)
-         * cells; showPanel swaps between them. They live inside the main panel and position
-         * themselves relative to main/editArea, so the dock arranges them for free. */
-        this.main.add(this.cameraEditor, this.replayEditor);
         this.add(this.controller);
         this.overlay.namesList.setFileIcon(Icons.FILM);
 
@@ -454,17 +457,15 @@ public class UIFilmPanel extends UIDataDashboardPanel<Film> implements IFlightSu
     }
 
     /**
-     * Dock follow-up (runs after every layout rebuild): keep the main panel shown so its swappable
-     * camera/replay sub-editor can render, re-sync which sub-editor is visible, and toggle the splash
-     * screen on whether the current tab holds a film. The dock has already shown/hidden the
-     * individual panels per the active tab of each stack and per its data gate.
+     * Dock follow-up (runs after every layout rebuild): re-sync which clip timeline is
+     * visible in the clip editor cell and toggle the splash screen on whether the current
+     * tab holds a film. The dock has already shown/hidden the individual panels per the
+     * active tab of each stack and per its data gate.
      */
     private void onDockLayoutChanged()
     {
         boolean hasFilm = this.hasFilmInCurrentTab();
 
-        /* main hosts the swappable sub-editors, so keep its container shown whenever a film is open. */
-        this.dock.getPanel(PANEL_MAIN_ID).setVisible(hasFilm);
         this.updateMainEditorVisibility(hasFilm);
 
         /* Sub-panels computed their offset in their constructors, before the dock
@@ -486,23 +487,35 @@ public class UIFilmPanel extends UIDataDashboardPanel<Film> implements IFlightSu
 
     private void updateMainEditorVisibility(boolean hasFilm)
     {
-        UIElement selected = this.selectedMainEditorPanel == null ? this.cameraEditor : this.selectedMainEditorPanel;
-        boolean mainActive = this.dock.isPanelActive(PANEL_MAIN_ID);
-        boolean editAreaActive = this.dock.isPanelActive(PANEL_EDIT_AREA_ID);
-        boolean visible = hasFilm && (mainActive || editAreaActive);
-        boolean cameraVisible = visible && selected == this.cameraEditor;
-        boolean replayVisible = visible && selected == this.replayEditor;
+        boolean replayMode = this.isReplayMode();
+        boolean clipCellActive = this.dock.isPanelActive(PANEL_CLIP_EDITOR_ID);
 
-        this.cameraEditor.setVisible(cameraVisible);
-        this.replayEditor.setVisible(replayVisible);
+        this.cameraEditor.setVisible(hasFilm && clipCellActive && !replayMode);
+        this.actionEditor.setVisible(hasFilm && clipCellActive && replayMode);
+    }
 
-        this.cameraEditor.setTimelineVisible(mainActive && cameraVisible);
-        this.cameraEditor.setPropertiesVisible(editAreaActive && cameraVisible);
+    /** Whether the film editor is in replay mode (as opposed to camera mode). */
+    public boolean isReplayMode()
+    {
+        return this.selectedMainEditorPanel == this.replayEditor;
+    }
 
-        /* The recording editor toggles internally between its keyframe and action
-         * timelines; both share main (timeline) and editArea (parameters). */
-        this.replayEditor.setTimelineVisible(mainActive && replayVisible);
-        this.replayEditor.setPropertiesVisible(editAreaActive && replayVisible);
+    /** Bring the dopesheet dock panel forward when it's tucked behind a stack tab. */
+    public void activateDopesheetPanel()
+    {
+        this.dock.activatePanel(PANEL_DOPESHEET_ID);
+    }
+
+    /** Bring the properties dock panel forward when it's tucked behind a stack tab. */
+    public void activatePropertiesPanel()
+    {
+        this.dock.activatePanel(PANEL_PROPERTIES_ID);
+    }
+
+    /** The clip timeline the current mode edits: camera clips or the replay's action clips. */
+    private UIClipsPanel getActiveClipsPanel()
+    {
+        return this.isReplayMode() ? this.actionEditor : this.cameraEditor;
     }
 
     private void toggleLayoutLock()
@@ -513,10 +526,8 @@ public class UIFilmPanel extends UIDataDashboardPanel<Film> implements IFlightSu
 
     private void refreshEditPanelOffsets()
     {
-        this.cameraEditor.refreshEditPanelOffset();
-        this.actionEditor.refreshEditPanelOffset();
         this.replayEditor.refreshEditPanelOffset();
-        this.filmProperties.refreshEditPanelOffset();
+        this.parameters.refreshEditPanelOffset();
     }
 
     /**
@@ -643,35 +654,40 @@ public class UIFilmPanel extends UIDataDashboardPanel<Film> implements IFlightSu
 
     private EditorLayoutNode ensureFilmLayoutPanels(EditorLayoutNode root)
     {
+        boolean replayLayout = this.getCurrentFilmLayoutEditor() == ValueEditorLayout.FilmEditor.REPLAY;
+
+        /* Saved layouts from before the unified properties panel and the dedicated
+         * clip editor/dopesheet cells hold the legacy panel ids. Both properties
+         * panels collapse into the unified cell (the second rename merges). The main
+         * cell hosted the mode's timeline — camera clips in the camera layout, the
+         * dope sheet in the replay layout — so each tree maps it accordingly, and
+         * the editArea (parameters) cell takes the counterpart. */
+        EditorLayoutNode out = EditorLayoutNode.copyWithRenamedPanel(root, LEGACY_PANEL_REPLAY_PROPS_ID, PANEL_PROPERTIES_ID);
+        out = EditorLayoutNode.copyWithRenamedPanel(out, LEGACY_PANEL_FILM_PROPS_ID, PANEL_PROPERTIES_ID);
+        out = EditorLayoutNode.copyWithRenamedPanel(out, LEGACY_PANEL_MAIN_ID, replayLayout ? PANEL_DOPESHEET_ID : PANEL_CLIP_EDITOR_ID);
+        out = EditorLayoutNode.copyWithRenamedPanel(out, LEGACY_PANEL_EDIT_AREA_ID, replayLayout ? PANEL_CLIP_EDITOR_ID : PANEL_DOPESHEET_ID);
+
         HashSet<String> ids = new HashSet<>();
-        this.collectPanelIds(root, ids);
+        this.collectPanelIds(out, ids);
 
-        boolean hasList = ids.contains(PANEL_REPLAYS_LIST_ID);
-        boolean hasProps = ids.contains(PANEL_REPLAY_PROPS_ID);
-        boolean hasFilmProps = ids.contains(PANEL_FILM_PROPS_ID);
-
-        if (hasList && hasProps && hasFilmProps)
+        if (!ids.contains(PANEL_PROPERTIES_ID))
         {
-            return root;
+            out = EditorLayoutNode.copyWithInsertSplitAt(out, PANEL_PREVIEW_ID, PANEL_PROPERTIES_ID, EditorLayoutNode.EDGE_LEFT);
         }
 
-        EditorLayoutNode out = root;
-
-        if (!hasList)
+        if (!ids.contains(PANEL_REPLAYS_LIST_ID))
         {
-            out = EditorLayoutNode.copyWithInsertSplitAt(out, PANEL_EDIT_AREA_ID, PANEL_REPLAYS_LIST_ID, EditorLayoutNode.EDGE_BOTTOM);
+            out = EditorLayoutNode.copyWithInsertSplitAt(out, PANEL_PROPERTIES_ID, PANEL_REPLAYS_LIST_ID, EditorLayoutNode.EDGE_BOTTOM);
         }
 
-        if (!hasProps)
+        if (!ids.contains(PANEL_CLIP_EDITOR_ID))
         {
-            out = EditorLayoutNode.copyWithInsertSplitAt(out, PANEL_REPLAYS_LIST_ID, PANEL_REPLAY_PROPS_ID, EditorLayoutNode.EDGE_RIGHT);
+            out = EditorLayoutNode.copyWithInsertSplitAt(out, PANEL_PREVIEW_ID, PANEL_CLIP_EDITOR_ID, EditorLayoutNode.EDGE_BOTTOM);
         }
 
-        /* Older layouts predate the film properties panel; dock it onto the replay
-         * properties panel as a stacked tab so both share the same cell. */
-        if (!hasFilmProps)
+        if (!ids.contains(PANEL_DOPESHEET_ID))
         {
-            out = EditorLayoutNode.copyWithInsertStackAt(out, PANEL_REPLAY_PROPS_ID, PANEL_FILM_PROPS_ID);
+            out = EditorLayoutNode.copyWithInsertStackAt(out, PANEL_CLIP_EDITOR_ID, PANEL_DOPESHEET_ID);
         }
 
         return out;
@@ -877,25 +893,46 @@ public class UIFilmPanel extends UIDataDashboardPanel<Film> implements IFlightSu
         }
     }
 
+    /**
+     * A clip was picked (or deselected) in one of the clip timelines: its fields panel
+     * goes to the unified properties panel's Clip tab, and in camera mode the dopesheet
+     * follows the picked camera clip's property tracks.
+     */
     public void pickClip(Clip clip, UIClipsPanel panel)
     {
-        if (panel == this.cameraEditor)
+        /* Only an actual pick leaves flight mode — deselects route through here too
+         * (they didn't pre-refactor), and setFlight(false) persists the flight FOV */
+        if (clip != null && panel == this.cameraEditor)
         {
             this.setFlight(false);
+        }
+
+        this.refreshClipSelection(clip, panel);
+    }
+
+    /**
+     * Re-sync the Clip tab and camera-mode dopesheet with the given timeline's picked
+     * clip. Only the mode-active timeline drives them — undo/redo restores both
+     * timelines' selections and the inactive one must not clobber the Clip tab.
+     */
+    public void refreshClipSelection(Clip clip, UIClipsPanel panel)
+    {
+        if (panel != this.getActiveClipsPanel())
+        {
+            return;
+        }
+
+        this.parameters.setClip(clip == null ? null : panel.getClipPanel());
+
+        if (panel == this.cameraEditor && !this.isReplayMode())
+        {
+            this.replayEditor.updateChannelsList();
         }
     }
 
     public int getPanelIndex()
     {
-        for (int i = 0; i < this.panels.size(); i++)
-        {
-            if (this.panels.get(i).isVisible())
-            {
-                return i;
-            }
-        }
-
-        return -1;
+        return this.panels.indexOf(this.selectedMainEditorPanel);
     }
 
     public void showPanel(int index)
@@ -919,6 +956,7 @@ public class UIFilmPanel extends UIDataDashboardPanel<Film> implements IFlightSu
         }
 
         this.selectedMainEditorPanel = element;
+        this.parameters.setReplayMode(this.isReplayMode());
 
         if (previousRoot != this.getCurrentFilmLayoutRoot())
         {
@@ -928,6 +966,13 @@ public class UIFilmPanel extends UIDataDashboardPanel<Film> implements IFlightSu
         {
             this.updateMainEditorVisibility(this.hasFilmInCurrentTab());
         }
+
+        /* The dopesheet content and the Clip tab follow the mode's timeline */
+        this.replayEditor.updateChannelsList();
+
+        UIClip activeClipPanel = this.getActiveClipsPanel().getClipPanel();
+
+        this.parameters.setClip(activeClipPanel);
 
         this.applyTimelineViewport(element);
         this.applyPreviewSizeToBBS();
@@ -1027,6 +1072,15 @@ public class UIFilmPanel extends UIDataDashboardPanel<Film> implements IFlightSu
         public double camera;
         public double action;
         public double replay;
+    }
+
+    /**
+     * The inline Form tab's editor when it is the active properties tab — the film
+     * viewport's gizmo and picking route to it instead of the dope sheet selection.
+     */
+    public UIFilmFormEditor getActiveFormEditor()
+    {
+        return this.parameters.getActiveFormEditor();
     }
 
     public UIFilmController getController()
@@ -1581,8 +1635,8 @@ public class UIFilmPanel extends UIDataDashboardPanel<Film> implements IFlightSu
             return;
         }
 
-        this.renderTopBarButton(context, this.openCameraEditor, this.cameraEditor.isVisible());
-        this.renderTopBarButton(context, this.openReplayEditor, this.replayEditor.isVisible());
+        this.renderTopBarButton(context, this.openCameraEditor, !this.isReplayMode());
+        this.renderTopBarButton(context, this.openReplayEditor, this.isReplayMode());
         this.renderTopBarSeparator(context, this.topBarSeparator);
         this.renderTopBarButton(context, this.openHistory, false);
         this.renderTopBarButton(context, this.loopToggle, BBSSettings.editorLoop.get());
@@ -1831,11 +1885,7 @@ public class UIFilmPanel extends UIDataDashboardPanel<Film> implements IFlightSu
         if (this.runner.isRunning())
         {
             this.cameraEditor.clips.scale.shiftIntoMiddle(this.getCursor());
-
-            if (this.replayEditor.keyframeEditor != null)
-            {
-                this.replayEditor.keyframeEditor.view.getXAxis().shiftIntoMiddle(this.getCursor());
-            }
+            this.replayEditor.shiftDopesheetIntoMiddle(this.getCursor());
         }
     }
 

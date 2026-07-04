@@ -113,22 +113,17 @@ public abstract class EditorLayoutNode
         return defaultFilmLayout();
     }
 
-    /** Default: vertical 0.66 -> main | (horizontal 0.5 -> preview / editArea). The replay
-     * properties and film properties panels share the top-left cell as stacked tabs. */
+    /** Default film layout: the unified properties panel over the replays list on the left,
+     * the preview beside the dopesheet on the right, with the clip timeline across the bottom. */
     public static EditorLayoutNode defaultFilmLayout()
     {
-        List<String> props = new ArrayList<>();
-
-        props.add("replayProps");
-        props.add("filmProps");
-
         return new SplitterNode(
             false,
             0.1819149F,
             new SplitterNode(
                 true,
-                0.28659794F,
-                new StackNode(props, "replayProps"),
+                0.5F,
+                new PanelNode("properties"),
                 new PanelNode("replaysList")
             ),
             new SplitterNode(
@@ -138,9 +133,9 @@ public abstract class EditorLayoutNode
                     false,
                     0.793238F,
                     new PanelNode("preview"),
-                    new PanelNode("editArea")
+                    new PanelNode("dopesheet")
                 ),
-                new PanelNode("main")
+                new PanelNode("clipEditor")
             )
         );
     }
@@ -241,6 +236,30 @@ public abstract class EditorLayoutNode
         }
 
         return copyWithInsertedIntoStack(root2, targetPanelId, droppedPanelId);
+    }
+
+    /**
+     * Returns a new tree with every occurrence of oldId renamed to newId — used to migrate
+     * saved layouts across panel renames. When the tree already holds newId, the legacy
+     * leaf is dropped instead (two legacy panels merging into one new panel collapse into
+     * the surviving cell rather than duplicating it).
+     */
+    public static EditorLayoutNode copyWithRenamedPanel(EditorLayoutNode root, String oldId, String newId)
+    {
+        if (root == null || !containsPanel(root, oldId))
+        {
+            return root;
+        }
+
+        if (containsPanel(root, newId))
+        {
+            EditorLayoutNode removed = copyWithRemovedPanel(root, oldId);
+
+            return removed == null ? root : removed;
+        }
+
+        /* A swap with an id absent from the tree is a plain rename */
+        return root.copyWithSwappedIds(oldId, newId);
     }
 
     /** Returns a new tree with active tab changed in stack that contains panelId. */

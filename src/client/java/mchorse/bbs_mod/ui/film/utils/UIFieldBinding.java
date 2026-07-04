@@ -1,6 +1,5 @@
 package mchorse.bbs_mod.ui.film.utils;
 
-import mchorse.bbs_mod.l10n.keys.IKey;
 import mchorse.bbs_mod.settings.values.base.BaseKeyframeFactoryValue;
 import mchorse.bbs_mod.settings.values.base.BaseValue;
 import mchorse.bbs_mod.ui.UIKeys;
@@ -8,19 +7,13 @@ import mchorse.bbs_mod.ui.film.ICursor;
 import mchorse.bbs_mod.ui.film.IUIClipsDelegate;
 import mchorse.bbs_mod.ui.film.UIClipsPanel;
 import mchorse.bbs_mod.ui.film.UIFilmPanel;
-import mchorse.bbs_mod.ui.film.replays.UIReplaysEditor;
-import mchorse.bbs_mod.ui.film.utils.keyframes.UIFilmKeyframes;
 import mchorse.bbs_mod.ui.framework.elements.UIElement;
-import mchorse.bbs_mod.ui.framework.elements.input.keyframes.UIKeyframeEditor;
-import mchorse.bbs_mod.ui.framework.elements.input.keyframes.UIKeyframeSheet;
 import mchorse.bbs_mod.ui.framework.elements.utils.UIRenderable;
 import mchorse.bbs_mod.ui.utils.Area;
 import mchorse.bbs_mod.ui.utils.context.ContextMenuManager;
 import mchorse.bbs_mod.ui.utils.icons.Icons;
-import mchorse.bbs_mod.utils.DataPath;
 import mchorse.bbs_mod.utils.MathUtils;
 import mchorse.bbs_mod.utils.clips.Clip;
-import mchorse.bbs_mod.utils.clips.Clips;
 import mchorse.bbs_mod.utils.colors.Colors;
 import mchorse.bbs_mod.utils.keyframes.AnimationEvaluator;
 import mchorse.bbs_mod.utils.keyframes.Keyframe;
@@ -43,9 +36,6 @@ import java.util.function.Supplier;
  */
 public class UIFieldBinding
 {
-    /** Colors cycled over the clip's track list in the dope sheet */
-    private static final int[] TRACK_COLORS = {Colors.ACTIVE, Colors.RED, Colors.GREEN, Colors.BLUE, Colors.YELLOW};
-
     /**
      * Attach the track management context menu (add/edit/remove keyframe
      * track) to a field bound to the given property.
@@ -111,6 +101,7 @@ public class UIFieldBinding
             menu.action(Icons.REMOVE, UIKeys.FILM_PROPERTY_TRACK_REMOVE, Colors.NEGATIVE, () ->
             {
                 BaseValue.edit(property, BaseKeyframeFactoryValue::removeTrack);
+                updateDopesheet(editor);
             });
         }
     }
@@ -275,12 +266,33 @@ public class UIFieldBinding
     private static <T> void addTrack(IUIClipsDelegate editor, BaseKeyframeFactoryValue<T> property)
     {
         attachTrack(editor, property);
-        openClipTracks(editor, findClip(property), property);
+        revealInDopesheet(editor, property);
     }
 
     private static void editTrack(IUIClipsDelegate editor, BaseKeyframeFactoryValue<?> property)
     {
-        openClipTracks(editor, findClip(property), property);
+        revealInDopesheet(editor, property);
+    }
+
+    /**
+     * Clip property tracks live on the dopesheet panel: rebuild it and scroll to the
+     * property's row (no curve editor opens).
+     */
+    private static void revealInDopesheet(IUIClipsDelegate editor, BaseKeyframeFactoryValue<?> property)
+    {
+        if (editor instanceof UIClipsPanel panel)
+        {
+            panel.filmPanel.replayEditor.focusClipTrack(property);
+        }
+    }
+
+    /** Rebuild the dopesheet so a removed clip track's row disappears. */
+    private static void updateDopesheet(IUIClipsDelegate editor)
+    {
+        if (editor instanceof UIClipsPanel panel)
+        {
+            panel.filmPanel.replayEditor.updateChannelsList();
+        }
     }
 
     /**
@@ -292,78 +304,4 @@ public class UIFieldBinding
         return AnimationEvaluator.collectTracked(root);
     }
 
-    /**
-     * Embed a dope sheet listing all of the clip's property tracks into the
-     * timeline area. When a focus property is given, its curve view is opened
-     * right away; otherwise the dope sheet overview is shown.
-     */
-    public static void openClipTracks(IUIClipsDelegate editor, Clip clip, BaseKeyframeFactoryValue<?> focus)
-    {
-        if (clip == null)
-        {
-            return;
-        }
-
-        List<BaseKeyframeFactoryValue<?>> tracked = collectTracked(clip);
-
-        if (tracked.isEmpty())
-        {
-            return;
-        }
-
-        UIKeyframeEditor keyframeEditor = new UIKeyframeEditor((consumer) -> new UIFilmKeyframes(editor, consumer));
-
-        keyframeEditor.setUndoId("clip_property_tracks");
-        keyframeEditor.view.duration(() -> clip.duration.get());
-
-        if (editor instanceof UIClipsPanel panel && clip.getParent() instanceof Clips clips)
-        {
-            keyframeEditor.view.rulerRenderer((context) ->
-            {
-                UIReplaysEditor.renderRuler(context, keyframeEditor.view, panel, clips, clip.tick.get());
-            });
-        }
-
-        UIKeyframeSheet focusSheet = null;
-        int i = 0;
-
-        for (BaseKeyframeFactoryValue<?> leaf : tracked)
-        {
-            String label = trackLabel(clip, leaf);
-            UIKeyframeSheet sheet = new UIKeyframeSheet(label, IKey.constant(label), TRACK_COLORS[i % TRACK_COLORS.length], false, leaf.getTrack(), leaf);
-
-            keyframeEditor.view.addSheet(sheet);
-
-            if (leaf == focus)
-            {
-                focusSheet = sheet;
-            }
-
-            i += 1;
-        }
-
-        editor.embedView(keyframeEditor);
-        keyframeEditor.view.resetView();
-
-        if (focusSheet != null)
-        {
-            keyframeEditor.view.editSheet(focusSheet);
-            keyframeEditor.view.getGraph().clearSelection();
-        }
-    }
-
-    /**
-     * Human readable track label: the property's path relative to the clip.
-     */
-    private static String trackLabel(Clip clip, BaseKeyframeFactoryValue<?> leaf)
-    {
-        DataPath path = leaf.getRelativePath(clip);
-
-        if (path == null || path.strings.size() <= 1)
-        {
-            return leaf.getId();
-        }
-
-        return String.join("/", path.strings.subList(1, path.strings.size()));
-    }
 }

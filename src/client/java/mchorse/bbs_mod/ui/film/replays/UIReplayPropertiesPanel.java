@@ -64,9 +64,19 @@ public class UIReplayPropertiesPanel extends UIElement
 
             Replay r = this.list.getSelectedReplayFirst();
 
-            if (r != null)
+            if (r == null)
             {
-                this.list.openFormEditor(r.form, editing, this.pickEdit::setForm);
+                return;
+            }
+
+            /* Editing happens inline on the Form tab; picking still opens the form library */
+            if (editing)
+            {
+                filmPanel.parameters.focusFormTab();
+            }
+            else
+            {
+                this.list.openFormEditor(r.form, false, this.pickEdit::setForm);
             }
         });
         this.pickEdit.pick.tooltip(UIKeys.SCENE_REPLAYS_CONTEXT_PICK_FORM);
@@ -169,17 +179,10 @@ public class UIReplayPropertiesPanel extends UIElement
             shadowSection,
             other
         );
-        this.refreshEditPanelOffset();
+        this.properties.full(this);
 
         this.add(this.properties);
         this.setReplay(null);
-    }
-
-    public void refreshEditPanelOffset()
-    {
-        int top = this.filmPanel.getEditPanelTopOffsetPx();
-        this.properties.relative(this).x(0).y(0, top).w(1F).h(1F, -top);
-        this.resize();
     }
 
     public void attachReplayList(UIReplayList list)

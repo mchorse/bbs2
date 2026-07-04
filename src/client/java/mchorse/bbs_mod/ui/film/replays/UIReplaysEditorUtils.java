@@ -907,6 +907,24 @@ public class UIReplaysEditorUtils
             return false;
         }
 
+        /* While the Form tab is active, the gizmo drags the inline form editor's
+         * transform (pose bone or the form's own) instead of the dope sheet selection. */
+        UIFilmFormEditor formEditor = panel.getActiveFormEditor();
+
+        if (formEditor != null)
+        {
+            UIPropTransform formTransform = formEditor.getGizmoTransform();
+
+            if (formTransform == null)
+            {
+                return false;
+            }
+
+            GizmoDrag formDrag = formEditor.buildGizmoDrag(formTransform, gizmoTransition);
+
+            return Gizmo.INSTANCE.start(stencilIndex, context.mouseX, context.mouseY, formTransform, formDrag);
+        }
+
         UIPropTransform transform = getEditableTransform(panel.replayEditor.keyframeEditor);
         GizmoDrag drag = buildFilmGizmoDrag(
             panel,

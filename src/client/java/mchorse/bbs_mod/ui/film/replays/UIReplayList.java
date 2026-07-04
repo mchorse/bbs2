@@ -257,10 +257,10 @@ public class UIReplayList extends UIList<ReplayListEntry>
             .category(UIKeys.FILM_REPLAY_TITLE);
         this.keys().register(Keys.FORMS_EDIT, () ->
         {
-            Replay r = this.getSelectedReplayFirst();
-            if (r != null)
+            /* Form editing happens inline on the Form tab */
+            if (this.getSelectedReplayFirst() != null)
             {
-                this.openFormEditor(r.form, true, null);
+                this.panel.parameters.focusFormTab();
             }
         }).inside()
             .category(UIKeys.FILM_REPLAY_TITLE);

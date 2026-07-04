@@ -52,6 +52,18 @@ public class UIModelForm extends UIForm<ModelForm>
     }
 
     @Override
+    public UIPropTransform getGizmoTransform()
+    {
+        return this.modelPanel.poseEditor.transform;
+    }
+
+    @Override
+    public String getGizmoBonePath()
+    {
+        return this.bonePath();
+    }
+
+    @Override
     public Matrix4f getOrigin(float transition)
     {
         return this.getOrigin(transition, this.bonePath(), this.modelPanel.poseEditor.transform.getSpace());

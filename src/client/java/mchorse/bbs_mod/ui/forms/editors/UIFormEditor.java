@@ -4,6 +4,7 @@ import mchorse.bbs_mod.BBSColors;
 import mchorse.bbs_mod.BBSSettings;
 import mchorse.bbs_mod.data.types.MapType;
 import mchorse.bbs_mod.forms.FormUtils;
+import mchorse.bbs_mod.forms.entities.IEntity;
 import mchorse.bbs_mod.forms.forms.AnchorForm;
 import mchorse.bbs_mod.forms.forms.BillboardForm;
 import mchorse.bbs_mod.forms.forms.BlockForm;
@@ -80,7 +81,7 @@ import java.util.Map;
 import java.util.function.Consumer;
 import java.util.function.Supplier;
 
-public class UIFormEditor extends UIElement implements IUIFormList, ICursor
+public class UIFormEditor extends UIElement implements IUIFormList, ICursor, IFormEditorHost
 {
     private static Map<Class, Supplier<UIForm>> panels = new HashMap<>();
 
@@ -473,11 +474,18 @@ public class UIFormEditor extends UIElement implements IUIFormList, ICursor
         return drag;
     }
 
+    @Override
     public GizmoDrag buildHotkeyDrag(UIPropTransform transform)
     {
         UIContext context = this.getContext();
 
         return this.buildGizmoDrag(transform, context == null ? 0F : context.getTransition());
+    }
+
+    @Override
+    public IEntity getTargetEntity()
+    {
+        return this.renderer.getTargetEntity();
     }
 
     public void pickFormFromRenderer(Pair<Form, String> pair)
@@ -968,6 +976,7 @@ public class UIFormEditor extends UIElement implements IUIFormList, ICursor
     /**
      * Tick at which the previewed form is currently posed, matching {@link #preFormRender}.
      */
+    @Override
     public float getSamplingTick()
     {
         UIContext context = this.getContext();

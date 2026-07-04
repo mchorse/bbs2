@@ -41,6 +41,7 @@ public class UIKeyframeEditor extends UIElement
     private Supplier<Integer> editPanelTopOffsetPx;
     private boolean timelineVisible = true;
     private boolean propertiesVisible = true;
+    private boolean noFactory;
 
     public UIKeyframeEditor(Function<Consumer<Keyframe>, UIKeyframes> factory)
     {
@@ -59,6 +60,20 @@ public class UIKeyframeEditor extends UIElement
     public UIKeyframeEditor target(UIElement target)
     {
         this.target = target;
+
+        this.view.resetFlex().full(this).w(1F);
+
+        return this;
+    }
+
+    /**
+     * Don't open the keyframe value (factory) panel when a keyframe is picked — for
+     * hosts whose values are edited elsewhere (the film's dopesheet edits through the
+     * unified properties panel); the timeline then takes the full width.
+     */
+    public UIKeyframeEditor noFactory()
+    {
+        this.noFactory = true;
 
         this.view.resetFlex().full(this).w(1F);
 
@@ -87,7 +102,7 @@ public class UIKeyframeEditor extends UIElement
             this.editor = null;
         }
 
-        if (keyframe != null)
+        if (keyframe != null && !this.noFactory)
         {
             this.editor = UIKeyframeFactory.createPanel(keyframe, this.view);
 

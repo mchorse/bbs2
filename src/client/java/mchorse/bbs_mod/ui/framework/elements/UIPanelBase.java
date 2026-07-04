@@ -161,6 +161,22 @@ public class UIPanelBase <T extends UIElement> extends UIElement
     }
 
     /**
+     * Remove all registered panels (and their buttons) so the tab set can be
+     * recomputed from scratch with {@link #registerPanel(UIElement, IKey, Icon)}.
+     */
+    public void clearPanels()
+    {
+        if (this.view != null)
+        {
+            this.view.removeFromParent();
+            this.view = null;
+        }
+
+        this.panels.clear();
+        this.buttons.removeAll();
+    }
+
+    /**
      * Switch current panel to given one
      */
     public void setPanel(T panel)

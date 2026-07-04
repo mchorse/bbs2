@@ -53,6 +53,7 @@ import mchorse.bbs_mod.settings.values.ui.ValueOnionSkin;
 import mchorse.bbs_mod.ui.Keys;
 import mchorse.bbs_mod.ui.UIKeys;
 import mchorse.bbs_mod.ui.film.UIFilmPanel;
+import mchorse.bbs_mod.ui.film.replays.UIFilmFormEditor;
 import mchorse.bbs_mod.ui.film.replays.UIRecordOverlayPanel;
 import mchorse.bbs_mod.ui.film.replays.UIReplayList;
 import mchorse.bbs_mod.ui.film.replays.UIReplaysEditor;
@@ -792,7 +793,7 @@ public class UIFilmController extends UIElement implements GizmoViewport
     {
         this.panel.replayEditor.setReplay(this.panel.getData().replays.getList().get(index));
 
-        if (!this.panel.replayEditor.isVisible())
+        if (!this.panel.isReplayMode())
         {
             this.panel.showPanel(this.panel.replayEditor);
         }
@@ -1560,6 +1561,13 @@ public class UIFilmController extends UIElement implements GizmoViewport
 
     public Pair<String, TransformSpace> getBone()
     {
+        UIFilmFormEditor formEditor = this.panel.getActiveFormEditor();
+
+        if (formEditor != null)
+        {
+            return formEditor.getBone();
+        }
+
         UIKeyframeEditor keyframeEditor = this.panel.replayEditor.keyframeEditor;
 
         return keyframeEditor != null ? keyframeEditor.getBone() : null;
@@ -1568,6 +1576,12 @@ public class UIFilmController extends UIElement implements GizmoViewport
     /** Whether the selected keyframe is the form's anchor track, so its transform gets a gizmo. */
     public boolean isAnchorGizmo()
     {
+        /* The Form tab drives the gizmo while active, never through the anchor track */
+        if (this.panel.getActiveFormEditor() != null)
+        {
+            return false;
+        }
+
         UIKeyframeEditor keyframeEditor = this.panel.replayEditor.keyframeEditor;
 
         return keyframeEditor != null && keyframeEditor.isFormAnchorTrack();

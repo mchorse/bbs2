@@ -110,9 +110,14 @@ public class UIReplayEntityProperties extends UIElement
 
         this.refresh();
 
-        if (this.getParent() != null)
+        /* The replay properties panel lives as a tab of the unified properties panel,
+         * so it may be detached (tab not registered/active) while the replay is set —
+         * there's no container to resize then, the tab host lays it out on activation */
+        UIElement container = this.getParentContainer();
+
+        if (container != null)
         {
-            this.getParentContainer().resize();
+            container.resize();
         }
     }
 

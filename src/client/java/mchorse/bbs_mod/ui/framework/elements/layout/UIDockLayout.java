@@ -259,6 +259,12 @@ public class UIDockLayout extends UIElement
         }
     }
 
+    /** Make the panel the active tab of its dock stack (no-op when it isn't stacked or already active). */
+    public void activatePanel(String panelId)
+    {
+        this.activateDockStackTab(panelId, panelId);
+    }
+
     public boolean cycleDockStackTab(int offset)
     {
         if (offset == 0)

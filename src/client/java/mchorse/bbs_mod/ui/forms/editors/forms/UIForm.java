@@ -10,7 +10,7 @@ import mchorse.bbs_mod.forms.renderers.utils.MatrixCache;
 import mchorse.bbs_mod.graphics.window.Window;
 import mchorse.bbs_mod.ui.Keys;
 import mchorse.bbs_mod.ui.UIKeys;
-import mchorse.bbs_mod.ui.forms.editors.UIFormEditor;
+import mchorse.bbs_mod.ui.forms.editors.IFormEditorHost;
 import mchorse.bbs_mod.ui.forms.editors.panels.UIFormPanel;
 import mchorse.bbs_mod.ui.forms.editors.panels.UIGeneralFormPanel;
 import mchorse.bbs_mod.ui.framework.UIContext;
@@ -19,6 +19,7 @@ import mchorse.bbs_mod.ui.framework.elements.input.UIPropTransform;
 import mchorse.bbs_mod.ui.utils.TransformSpace;
 import mchorse.bbs_mod.ui.utils.UIUtils;
 import mchorse.bbs_mod.ui.utils.icons.Icons;
+import mchorse.bbs_mod.utils.CollectionUtils;
 import mchorse.bbs_mod.utils.Direction;
 import mchorse.bbs_mod.utils.MathUtils;
 import mchorse.bbs_mod.utils.colors.Colors;
@@ -28,7 +29,7 @@ import org.joml.Vector3f;
 
 public abstract class UIForm <T extends Form> extends UIPanelBase<UIFormPanel<T>>
 {
-    public UIFormEditor editor;
+    public IFormEditorHost editor;
 
     public T form;
     public UIFormPanel<T> defaultPanel;
@@ -48,6 +49,22 @@ public abstract class UIForm <T extends Form> extends UIPanelBase<UIFormPanel<T>
         this.setPanel(this.generalPanel);
 
         return this.general;
+    }
+
+    /**
+     * The transform the viewport gizmo drives for this editor — same transform as
+     * {@link #getEditableTransform()} but without bringing its panel up, so hosts
+     * that render a gizmo every frame can consult it freely.
+     */
+    public UIPropTransform getGizmoTransform()
+    {
+        return this.general;
+    }
+
+    /** Matrix-cache key ({@code formPath[/bone]}) the gizmo transform maps to. */
+    public String getGizmoBonePath()
+    {
+        return FormUtils.getPath(this.form);
     }
 
     private void cyclePanels()
@@ -92,7 +109,7 @@ public abstract class UIForm <T extends Form> extends UIPanelBase<UIFormPanel<T>
     protected Matrix4f getOrigin(float transition, String path, TransformSpace space)
     {
         Form root = FormUtils.getRoot(this.form);
-        MatrixCache map = FormUtilsClient.getRenderer(root).collectMatrices(this.editor.renderer.getTargetEntity(), transition);
+        MatrixCache map = FormUtilsClient.getRenderer(root).collectMatrices(this.editor.getTargetEntity(), transition);
         Matrix4f matrix = space == TransformSpace.LOCAL ? map.get(path).matrix() : map.get(path).origin();
 
         if (matrix == null)
@@ -114,7 +131,7 @@ public abstract class UIForm <T extends Form> extends UIPanelBase<UIFormPanel<T>
         this.general.hotkeyDrag(() -> this.editor == null ? null : this.editor.buildHotkeyDrag(this.general));
     }
 
-    public void setEditor(UIFormEditor editor)
+    public void setEditor(IFormEditorHost editor)
     {
         this.editor = editor;
     }
@@ -239,7 +256,14 @@ public abstract class UIForm <T extends Form> extends UIPanelBase<UIFormPanel<T>
     {
         super.applyUndoData(data);
 
-        this.setPanel(this.panels.get(data.getInt("panel")));
-        this.view.options.scroll.setScroll(data.getDouble("scroll"));
+        /* The saved index may come from an editor of a different form type (undo
+         * across a form swap) whose panel set was larger — keep the current tab then */
+        UIFormPanel<T> panel = CollectionUtils.getSafe(this.panels, data.getInt("panel"));
+
+        if (panel != null)
+        {
+            this.setPanel(panel);
+            this.view.options.scroll.setScroll(data.getDouble("scroll"));
+        }
     }
 }

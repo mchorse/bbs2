@@ -27,10 +27,6 @@ public class UIClipsPanel extends UIElement implements IUIClipsDelegate
 
     private UIClip panel;
     private boolean hasClips;
-    private boolean timelineVisible = true;
-    private boolean propertiesVisible = true;
-
-    private UIElement target;
 
     public UIClipsPanel(UIFilmPanel panel, IFactory<Clip, ClipFactoryData> factory)
     {
@@ -40,34 +36,22 @@ public class UIClipsPanel extends UIElement implements IUIClipsDelegate
         this.add(this.clips.full(this));
     }
 
-    public UIClipsPanel target(UIElement target)
-    {
-        this.target = target;
-
-        return this;
-    }
-
     public void setClips(Clips clips)
     {
         this.hasClips = clips != null;
+
+        /* The previously picked clip belongs to the old clips source; without this the
+         * stale fields panel could resurface in the Clip tab on the next mode switch */
+        this.pickClip(null);
+
         this.clips.setClips(clips);
-        this.clips.setVisible(this.hasClips && this.timelineVisible);
+        this.clips.setVisible(this.hasClips);
     }
 
-    public void setTimelineVisible(boolean visible)
+    /** The picked clip's fields panel, hosted by the unified properties panel's Clip tab. */
+    public UIClip getClipPanel()
     {
-        this.timelineVisible = visible;
-        this.clips.setVisible(this.hasClips && visible);
-    }
-
-    public void setPropertiesVisible(boolean visible)
-    {
-        this.propertiesVisible = visible;
-
-        if (this.panel != null)
-        {
-            this.panel.setVisible(visible);
-        }
+        return this.panel;
     }
 
     public void editClip(Position position)
@@ -150,79 +134,54 @@ public class UIClipsPanel extends UIElement implements IUIClipsDelegate
     {
         UIClip.saveScroll(this.panel);
 
-        if (this.panel != null)
+        if (this.panel != null && this.panel.clip == clip)
         {
-            if (this.panel.clip == clip)
-            {
-                this.panel.fillData();
+            this.panel.fillData();
 
-                return;
-            }
-            else
-            {
-                this.panel.removeFromParent();
-            }
+            /* The panel may have been detached from the Clip tab (e.g. an undo restored
+             * the other timeline's empty selection over it) — re-sync without the
+             * flight/side effects of a full pick */
+            this.filmPanel.refreshClipSelection(clip, this);
+
+            return;
         }
+
+        this.panel = null;
 
         if (clip == null)
         {
-            this.panel = null;
-
-            this.clips.w(1F, 0);
             this.clips.clearSelection();
-            this.resize();
-
-            return;
         }
-
-        try
+        else
         {
-            this.clips.embedView(null);
-
-            this.panel = UIClip.createPanel(clip, this);
-            this.panel.setUndoId("clip_panel");
-
-            if (this.target == null)
+            try
             {
-                this.panel.relative(this).x(1F, -160).w(160).h(1F);
+                this.clips.embedView(null);
+
+                this.panel = UIClip.createPanel(clip, this);
+                this.panel.setUndoId("clip_panel");
+
+                if (this.filmPanel.isFlying())
+                {
+                    this.setCursor(clip.tick.get());
+                }
             }
-            else
+            catch (Exception e)
             {
-                int top = this.filmPanel.getEditPanelTopOffsetPx();
-                this.panel.relative(this.target).x(0).y(0, top).w(1F).h(1F, -top);
-            }
-
-            this.add(this.panel);
-            this.resize();
-            this.panel.fillData();
-            this.panel.setVisible(this.propertiesVisible);
-            this.panel.restoreScroll();
-
-            if (this.filmPanel.isFlying())
-            {
-                this.setCursor(clip.tick.get());
+                e.printStackTrace();
             }
         }
-        catch (Exception e)
-        {
-            e.printStackTrace();
-        }
 
-        this.clips.w(1F, this.target == null ? -160 : 0);
-        this.resize();
-
+        /* The film routes the built panel into the unified properties panel's Clip tab
+         * (which also detaches the previous clip's panel) and updates the dopesheet */
         this.filmPanel.pickClip(clip, this);
-    }
 
-    /** Re-applies edit panel position (e.g. after layout lock toggle). */
-    public void refreshEditPanelOffset()
-    {
-        if (this.panel == null || this.target == null)
+        if (this.panel != null)
         {
-            return;
+            this.panel.fillData();
+            this.panel.restoreScroll();
         }
-        int top = this.filmPanel.getEditPanelTopOffsetPx();
-        this.panel.relative(this.target).x(0).y(0, top).w(1F).h(1F, -top);
+
         this.resize();
     }
 
