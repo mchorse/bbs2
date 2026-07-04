@@ -64,15 +64,22 @@ public class UIFieldBinding
      */
     private static void accent(UIElement field, ICursor cursor, BaseKeyframeFactoryValue<?> property)
     {
+        accent(field, cursor, () -> property);
+    }
+
+    private static void accent(UIElement field, ICursor cursor, Supplier<BaseKeyframeFactoryValue<?>> property)
+    {
         field.add(new UIRenderable((context) ->
         {
-            if (!property.isAnimated())
+            BaseKeyframeFactoryValue<?> resolved = property.get();
+
+            if (resolved == null || !resolved.isAnimated())
             {
                 return;
             }
 
-            int tick = (int) cursorTick(cursor, property);
-            int color = Colors.A100 | (hasKeyframeAt(property, tick) ? Colors.YELLOW : Colors.ACTIVE);
+            int tick = (int) cursorTick(cursor, resolved);
+            int color = Colors.A100 | (hasKeyframeAt(resolved, tick) ? Colors.YELLOW : Colors.ACTIVE);
             Area area = field.area;
 
             context.batcher.box(area.ex() - 5, area.y + 1, area.ex() - 1, area.y + 5, color);
@@ -116,6 +123,27 @@ public class UIFieldBinding
     public static <E extends UIElement> E replayMenu(E field, UIFilmPanel panel, BaseKeyframeFactoryValue<?> property)
     {
         field.context((menu) -> replayActions(menu, panel, property));
+        accent(field, panel, property);
+
+        return field;
+    }
+
+    /**
+     * Same as {@link #replayMenu(UIElement, UIFilmPanel, BaseKeyframeFactoryValue)},
+     * but resolving the property lazily — for fields that outlive replay
+     * switches (e.g. the replay properties panel's fixed fields).
+     */
+    public static <E extends UIElement> E replayMenu(E field, UIFilmPanel panel, Supplier<BaseKeyframeFactoryValue<?>> property)
+    {
+        field.context((menu) ->
+        {
+            BaseKeyframeFactoryValue<?> resolved = property.get();
+
+            if (resolved != null)
+            {
+                replayActions(menu, panel, resolved);
+            }
+        });
         accent(field, panel, property);
 
         return field;

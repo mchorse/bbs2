@@ -82,6 +82,19 @@ public class UIFilmUndoHandler extends UIFormUndoHandler
             return true;
         }
 
+        /* Replay-level display properties and their embedded tracks (scoped to
+         * replays so e.g. a subtitle clip's own "shadow" doesn't match) */
+        if (path.contains("/replays/"))
+        {
+            for (String segment : new String[]{"name_tag", "shadow", "shadow_size", "shadow_offset"})
+            {
+                if (path.endsWith("/" + segment) || path.contains("/" + segment + "/"))
+                {
+                    return true;
+                }
+            }
+        }
+
         /* Specifically for overwriting full replay like what's done when recording
          * data in the world! */
         if (value.getParent() != null && value.getParent().getId().equals("replays"))

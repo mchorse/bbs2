@@ -669,6 +669,13 @@ public class UIReplaysEditorUtils
             }
         }
 
+        for (BaseKeyframeFactoryValue<?> property : replay.getDisplayProperties())
+        {
+            String key = property.getId();
+
+            candidates.add(new TrackCandidate(key, key, UIReplaysEditor.getColor(key), false, property.getFactory(), () -> property, () -> property, null));
+        }
+
         collectFormTrackCandidates(replay.form.get(), candidates, true);
 
         return candidates;

@@ -10,6 +10,7 @@ import mchorse.bbs_mod.ui.Keys;
 import mchorse.bbs_mod.ui.UIKeys;
 import mchorse.bbs_mod.ui.film.UIFilmPanel;
 import mchorse.bbs_mod.ui.film.replays.UIReplayList;
+import mchorse.bbs_mod.ui.film.utils.UIFieldBinding;
 import mchorse.bbs_mod.ui.forms.UINestedEdit;
 import mchorse.bbs_mod.ui.framework.UIContext;
 import mchorse.bbs_mod.ui.framework.elements.UIElement;
@@ -88,10 +89,11 @@ public class UIReplaysOverlayPanel extends UIOverlayPanel
         });
         this.label = new UITextbox(1000, (s) -> this.edit((replay) -> replay.label.set(s)));
         this.label.textbox.setPlaceholder(UIKeys.FILM_REPLAY_LABEL);
-        this.nameTag = new UITextbox(1000, (s) -> this.edit((replay) -> replay.nameTag.set(s)));
+        /* These display properties can be animated; the binding auto-keys at the playhead then */
+        this.nameTag = new UITextbox(1000, (s) -> this.edit((replay) -> UIFieldBinding.set(filmPanel, replay.nameTag, s)));
         this.nameTag.textbox.setPlaceholder(UIKeys.FILM_REPLAY_NAME_TAG);
-        this.shadow = new UIToggle(UIKeys.FILM_REPLAY_SHADOW, (b) -> this.edit((replay) -> replay.shadow.set(b.getValue())));
-        this.shadowSize = new UITrackpad((v) -> this.edit((replay) -> replay.shadowSize.set(v.floatValue())));
+        this.shadow = new UIToggle(UIKeys.FILM_REPLAY_SHADOW, (b) -> this.edit((replay) -> UIFieldBinding.set(filmPanel, replay.shadow, b.getValue())));
+        this.shadowSize = new UITrackpad((v) -> this.edit((replay) -> UIFieldBinding.set(filmPanel, replay.shadowSize, v.floatValue())));
         this.shadowSize.tooltip(UIKeys.FILM_REPLAY_SHADOW_SIZE);
         this.looping = new UITrackpad((v) -> this.edit((replay) -> replay.looping.set(v.intValue())));
         this.looping.limit(0).integer().tooltip(UIKeys.FILM_REPLAY_LOOPING_TOOLTIP);

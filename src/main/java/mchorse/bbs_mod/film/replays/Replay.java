@@ -21,6 +21,7 @@ import mchorse.bbs_mod.utils.keyframes.AnimationEvaluator;
 import mchorse.bbs_mod.utils.keyframes.Keyframe;
 import net.minecraft.entity.LivingEntity;
 
+import java.util.Arrays;
 import java.util.List;
 
 public class Replay extends ValueGroup
@@ -80,6 +81,16 @@ public class Replay extends ValueGroup
     }
 
     /**
+     * The replay-level display properties that can carry keyframe tracks (name
+     * tag, shadow toggle/size/offset). The film controller evaluates them every
+     * render frame, so their tracks drive the runtime values consumers read.
+     */
+    public List<BaseKeyframeFactoryValue<?>> getDisplayProperties()
+    {
+        return Arrays.asList(this.nameTag, this.shadow, this.shadowSize, this.shadowOffset);
+    }
+
+    /**
      * Normalizes a user-supplied category: trim, single segment (no {@code /}), empty = root.
      */
     public static String normalizeCategory(String raw)
@@ -129,6 +140,17 @@ public class Replay extends ValueGroup
     {
         this.props.shift(tick);
         this.actions.shift(tick);
+
+        for (BaseKeyframeFactoryValue<?> property : this.getDisplayProperties())
+        {
+            if (property.hasTrack())
+            {
+                for (Keyframe<?> keyframe : property.getTrack().getKeyframes())
+                {
+                    keyframe.setTick(keyframe.getTick() + tick);
+                }
+            }
+        }
 
         /* Form animation lives in tracks embedded all over the form tree */
         if (this.form.get() != null)

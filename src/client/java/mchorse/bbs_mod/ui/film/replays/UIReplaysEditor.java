@@ -124,6 +124,7 @@ public class UIReplaysEditor extends UIElement
         STATES("states", L10n.lang("bbs.ui.film.replays.section.states"), Colors.YELLOW),
         INPUT("input", L10n.lang("bbs.ui.film.replays.section.input"), Colors.GREEN),
         EQUIPMENT("equipment", L10n.lang("bbs.ui.film.replays.section.equipment"), Colors.ORANGE),
+        DISPLAY("display", L10n.lang("bbs.ui.film.replays.section.display"), Colors.WHITE & Colors.RGB),
         FORM("form", L10n.lang("bbs.ui.film.replays.section.form"), Colors.CYAN),
         IK("ik", L10n.lang("bbs.ui.film.replays.section.ik"), Colors.MAGENTA),
         PHYSICS("physics", L10n.lang("bbs.ui.film.replays.section.physics"), Colors.PINK);
@@ -143,6 +144,7 @@ public class UIReplaysEditor extends UIElement
     private static final Set<String> POSITION_ROTATION_PROPERTIES = new HashSet<>(Arrays.asList("x", "y", "z", "vX", "vY", "vZ", "yaw", "pitch", "headYaw", "bodyYaw"));
     private static final Set<String> INPUT_PROPERTIES = new HashSet<>(Arrays.asList("stick_lx", "stick_ly", "stick_rx", "stick_ry", "trigger_l", "trigger_r", "extra1_x", "extra1_y", "extra2_x", "extra2_y"));
     private static final Set<String> EQUIPMENT_PROPERTIES = new HashSet<>(Arrays.asList("item_main_hand", "item_off_hand", "item_head", "item_chest", "item_legs", "item_feet", "selected_slot"));
+    private static final Set<String> DISPLAY_PROPERTIES = new HashSet<>(Arrays.asList("name_tag", "shadow", "shadow_size", "shadow_offset"));
 
     static
     {
@@ -161,6 +163,10 @@ public class UIReplaysEditor extends UIElement
         putColors(Colors.ORANGE, "item_main_hand", "item_off_hand", "item_head", "item_chest", "item_legs", "item_feet", "user2", "user6");
 
         COLORS.put("visible", Colors.WHITE & Colors.RGB);
+        COLORS.put("name_tag", Colors.WHITE & Colors.RGB);
+        COLORS.put("shadow", Colors.ORANGE);
+        COLORS.put("shadow_size", Colors.YELLOW);
+        COLORS.put("shadow_offset", Colors.GREEN);
         COLORS.put("pose", Colors.RED);
         COLORS.put("physics_targets", Colors.MAGENTA);
         COLORS.put("color", Colors.INACTIVE);
@@ -188,6 +194,7 @@ public class UIReplaysEditor extends UIElement
         ICONS.put("actions", Icons.CONVERT);
         ICONS.put("shape_keys", Icons.HEART_ALT);
         ICONS.put("text", Icons.FONT);
+        ICONS.put("name_tag", Icons.FONT);
         ICONS.put("stick_lx", Icons.LEFT_STICK);
         ICONS.put("stick_rx", Icons.RIGHT_STICK);
         ICONS.put("trigger_l", Icons.TRIGGER);
@@ -268,6 +275,11 @@ public class UIReplaysEditor extends UIElement
             if (EQUIPMENT_PROPERTIES.contains(last))
             {
                 return TimelineSection.EQUIPMENT;
+            }
+
+            if (DISPLAY_PROPERTIES.contains(last))
+            {
+                return TimelineSection.DISPLAY;
             }
 
             return TimelineSection.STATES;
@@ -542,6 +554,7 @@ public class UIReplaysEditor extends UIElement
         List<UIKeyframeSheet> sheets = new ArrayList<>();
 
         this.collectCuratedSheets(sheets);
+        this.collectDisplaySheets(sheets);
         this.collectFormPropertySheets(sheets);
         this.collectIKSheets(sheets);
         this.collectPhysicsSheets(sheets);
@@ -739,6 +752,20 @@ public class UIReplaysEditor extends UIElement
 
             if (value instanceof BaseKeyframeFactoryValue<?> property && property.hasTrack())
             {
+                sheets.add(new UIKeyframeSheet(key, IKey.constant(key), getColor(key), false, property.getTrack(), property).icon(ICONS.get(key)));
+            }
+        }
+    }
+
+    /** The replay-level display properties (name tag, shadow) that have tracks. */
+    private void collectDisplaySheets(List<UIKeyframeSheet> sheets)
+    {
+        for (BaseKeyframeFactoryValue<?> property : this.replay.getDisplayProperties())
+        {
+            if (property.hasTrack())
+            {
+                String key = property.getId();
+
                 sheets.add(new UIKeyframeSheet(key, IKey.constant(key), getColor(key), false, property.getTrack(), property).icon(ICONS.get(key)));
             }
         }

@@ -1,11 +1,14 @@
 package mchorse.bbs_mod.ui.film.replays;
 
+import mchorse.bbs_mod.camera.data.Point;
 import mchorse.bbs_mod.film.replays.Replay;
 import mchorse.bbs_mod.forms.forms.Form;
 import mchorse.bbs_mod.settings.values.base.BaseValue;
 import mchorse.bbs_mod.ui.UIKeys;
 import mchorse.bbs_mod.ui.film.UIFilmPanel;
+import mchorse.bbs_mod.ui.film.utils.UIFieldBinding;
 import mchorse.bbs_mod.ui.forms.UINestedEdit;
+import mchorse.bbs_mod.ui.framework.UIContext;
 import mchorse.bbs_mod.ui.framework.elements.UIElement;
 import mchorse.bbs_mod.ui.framework.elements.UISection;
 import mchorse.bbs_mod.ui.framework.elements.buttons.UIButton;
@@ -45,6 +48,8 @@ public class UIReplayPropertiesPanel extends UIElement
     public UIReplayEntityProperties entityProperties;
 
     private UIReplayList list;
+    private Replay replay;
+    private int lastCursor = -1;
 
     public UIReplayPropertiesPanel(UIFilmPanel filmPanel)
     {
@@ -73,19 +78,28 @@ public class UIReplayPropertiesPanel extends UIElement
         });
         this.label = new UITextbox(1000, (s) -> this.edit((replay) -> replay.label.set(s)));
         this.label.textbox.setPlaceholder(UIKeys.FILM_REPLAY_LABEL);
-        this.nameTag = new UITextbox(1000, (s) -> this.edit((replay) -> replay.nameTag.set(s)));
+        /* Animatable display properties: edits go through the UIFieldBinding
+         * choke point (auto-key at the playhead when the property is animated),
+         * and each field's right-click menu manages the property's track */
+        this.nameTag = new UITextbox(1000, (s) -> this.edit((replay) -> UIFieldBinding.set(filmPanel, replay.nameTag, s)));
         this.nameTag.textbox.setPlaceholder(UIKeys.FILM_REPLAY_NAME_TAG);
-        this.shadow = new UIToggle(UIKeys.CAMERA_PANELS_ENABLED, (b) -> this.edit((replay) -> replay.shadow.set(b.getValue())));
-        this.shadowSize = new UITrackpad((v) -> this.edit((replay) -> replay.shadowSize.set(v.floatValue())));
+        UIFieldBinding.replayMenu(this.nameTag, filmPanel, () -> this.replay == null ? null : this.replay.nameTag);
+        this.shadow = new UIToggle(UIKeys.CAMERA_PANELS_ENABLED, (b) -> this.edit((replay) -> UIFieldBinding.set(filmPanel, replay.shadow, b.getValue())));
+        UIFieldBinding.replayMenu(this.shadow, filmPanel, () -> this.replay == null ? null : this.replay.shadow);
+        this.shadowSize = new UITrackpad((v) -> this.edit((replay) -> UIFieldBinding.set(filmPanel, replay.shadowSize, v.floatValue())));
         this.shadowSize.tooltip(UIKeys.FILM_REPLAY_SHADOW_SIZE);
+        UIFieldBinding.replayMenu(this.shadowSize, filmPanel, () -> this.replay == null ? null : this.replay.shadowSize);
         this.shadowFollow = new UIToggle(UIKeys.FILM_REPLAY_SHADOW_FOLLOW, (b) -> this.edit((replay) -> replay.shadowFollow.set(b.getValue())));
         this.shadowFollow.tooltip(UIKeys.FILM_REPLAY_SHADOW_FOLLOW_TOOLTIP);
-        this.shadowOffsetX = new UITrackpad((v) -> this.edit((replay) -> BaseValue.edit(replay.shadowOffset, (value) -> value.get().x = v)));
+        this.shadowOffsetX = new UITrackpad((v) -> this.edit((replay) -> UIFieldBinding.edit(filmPanel, replay.shadowOffset, (value) -> value.x = v)));
         this.shadowOffsetX.tooltip(UIKeys.FILM_REPLAY_SHADOW_OFFSET);
-        this.shadowOffsetY = new UITrackpad((v) -> this.edit((replay) -> BaseValue.edit(replay.shadowOffset, (value) -> value.get().y = v)));
+        UIFieldBinding.replayMenu(this.shadowOffsetX, filmPanel, () -> this.replay == null ? null : this.replay.shadowOffset);
+        this.shadowOffsetY = new UITrackpad((v) -> this.edit((replay) -> UIFieldBinding.edit(filmPanel, replay.shadowOffset, (value) -> value.y = v)));
         this.shadowOffsetY.tooltip(UIKeys.FILM_REPLAY_SHADOW_OFFSET);
-        this.shadowOffsetZ = new UITrackpad((v) -> this.edit((replay) -> BaseValue.edit(replay.shadowOffset, (value) -> value.get().z = v)));
+        UIFieldBinding.replayMenu(this.shadowOffsetY, filmPanel, () -> this.replay == null ? null : this.replay.shadowOffset);
+        this.shadowOffsetZ = new UITrackpad((v) -> this.edit((replay) -> UIFieldBinding.edit(filmPanel, replay.shadowOffset, (value) -> value.z = v)));
         this.shadowOffsetZ.tooltip(UIKeys.FILM_REPLAY_SHADOW_OFFSET);
+        UIFieldBinding.replayMenu(this.shadowOffsetZ, filmPanel, () -> this.replay == null ? null : this.replay.shadowOffset);
         this.looping = new UITrackpad((v) -> this.edit((replay) -> replay.looping.set(v.intValue())));
         this.looping.limit(0).integer().tooltip(UIKeys.FILM_REPLAY_LOOPING_TOOLTIP);
         this.actor = new UIToggle(UIKeys.FILM_REPLAY_ACTOR, (b) -> this.edit((replay) -> replay.actor.set(b.getValue())));
@@ -191,6 +205,8 @@ public class UIReplayPropertiesPanel extends UIElement
 
     public void setReplay(Replay replay)
     {
+        this.replay = replay;
+        this.lastCursor = -1;
         this.properties.setVisible(replay != null);
         this.entityProperties.setReplay(replay);
 
@@ -215,5 +231,57 @@ public class UIReplayPropertiesPanel extends UIElement
             this.relativeOffsetZ.setValue(replay.relativeOffset.get().z);
             this.axesPreview.setValue(replay.axesPreview.get());
         }
+    }
+
+    /**
+     * Re-read the animatable display fields from their properties (the
+     * evaluated value at the playhead for animated ones). Fields being
+     * interacted with are skipped so the refresh doesn't fight the user.
+     */
+    private void refreshDisplayFields()
+    {
+        int cursor = this.filmPanel.getCursor();
+
+        if (!this.nameTag.textbox.isFocused())
+        {
+            this.nameTag.setText(this.replay.nameTag.evaluateAt(cursor));
+        }
+
+        this.shadow.setValue(this.replay.shadow.evaluateAt(cursor));
+
+        if (!this.shadowSize.isDragging() && !this.shadowSize.textbox.isFocused())
+        {
+            this.shadowSize.setValue(this.replay.shadowSize.evaluateAt(cursor));
+        }
+
+        Point offset = this.replay.shadowOffset.evaluateAt(cursor);
+
+        if (!this.shadowOffsetX.isDragging() && !this.shadowOffsetX.textbox.isFocused())
+        {
+            this.shadowOffsetX.setValue(offset.x);
+        }
+
+        if (!this.shadowOffsetY.isDragging() && !this.shadowOffsetY.textbox.isFocused())
+        {
+            this.shadowOffsetY.setValue(offset.y);
+        }
+
+        if (!this.shadowOffsetZ.isDragging() && !this.shadowOffsetZ.textbox.isFocused())
+        {
+            this.shadowOffsetZ.setValue(offset.z);
+        }
+    }
+
+    @Override
+    public void render(UIContext context)
+    {
+        /* Keep the animatable display fields in sync with the playhead */
+        if (this.replay != null && this.filmPanel.getCursor() != this.lastCursor)
+        {
+            this.lastCursor = this.filmPanel.getCursor();
+            this.refreshDisplayFields();
+        }
+
+        super.render(context);
     }
 }

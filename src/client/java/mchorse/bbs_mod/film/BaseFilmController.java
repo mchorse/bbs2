@@ -45,6 +45,7 @@ import mchorse.bbs_mod.utils.StringUtils;
 import mchorse.bbs_mod.utils.interps.Lerps;
 import mchorse.bbs_mod.utils.joml.Matrices;
 import mchorse.bbs_mod.utils.joml.Vectors;
+import mchorse.bbs_mod.settings.values.base.BaseKeyframeFactoryValue;
 import mchorse.bbs_mod.utils.keyframes.AnimationEvaluator;
 import net.fabricmc.fabric.api.client.rendering.v1.WorldRenderContext;
 import net.minecraft.client.MinecraftClient;
@@ -970,6 +971,12 @@ public abstract class BaseFilmController
             Form form1 = entity.getForm();
             AnimationEvaluator.evaluate(form1, tick + delta);
             this.applyTargetOverrides(replay, form1, tick + delta, delta);
+
+            /* Replay-level display properties (name tag, shadow) animate the same way */
+            for (BaseKeyframeFactoryValue<?> property : replay.getDisplayProperties())
+            {
+                AnimationEvaluator.evaluate(property, tick + delta);
+            }
 
             Map<String, Integer> actors = this.getActors();
 

@@ -271,6 +271,14 @@ public class UIFilmPropertiesPanel extends UIElement
                 channel.insertSpace(cursor, amount);
             }
 
+            for (BaseKeyframeFactoryValue<?> property : replay.getDisplayProperties())
+            {
+                if (property.hasTrack())
+                {
+                    property.getTrack().insertSpace(cursor, amount);
+                }
+            }
+
             if (replay.form.get() != null)
             {
                 for (BaseKeyframeFactoryValue<?> property : AnimationEvaluator.collectTracked(replay.form.get()))
