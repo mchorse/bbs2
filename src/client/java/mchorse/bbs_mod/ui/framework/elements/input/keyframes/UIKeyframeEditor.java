@@ -1,6 +1,5 @@
 package mchorse.bbs_mod.ui.framework.elements.input.keyframes;
 
-import mchorse.bbs_mod.camera.clips.overwrite.KeyframeClip;
 import mchorse.bbs_mod.data.DataStorageUtils;
 import mchorse.bbs_mod.forms.FormUtils;
 import mchorse.bbs_mod.forms.forms.Form;
@@ -171,20 +170,6 @@ public class UIKeyframeEditor extends UIElement
     {
         this.view.removeAllSheets();
         this.view.addSheet(new UIKeyframeSheet(color, false, channel, null));
-
-        this.pickKeyframe(null);
-    }
-
-    public void setClip(KeyframeClip clip)
-    {
-        this.view.removeAllSheets();
-
-        for (int i = 0; i < clip.channels.length; i++)
-        {
-            KeyframeChannel channel = clip.channels[i];
-
-            this.view.addSheet(new UIKeyframeSheet(COLORS[i], false, channel, null));
-        }
 
         this.pickKeyframe(null);
     }

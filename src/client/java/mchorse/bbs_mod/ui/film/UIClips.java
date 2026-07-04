@@ -4,10 +4,12 @@ import mchorse.bbs_mod.BBSColors;
 import mchorse.bbs_mod.BBSSettings;
 import mchorse.bbs_mod.camera.clips.CameraClip;
 import mchorse.bbs_mod.camera.clips.ClipFactoryData;
-import mchorse.bbs_mod.camera.clips.converters.IClipConverter;
-import mchorse.bbs_mod.camera.clips.overwrite.KeyframeClip;
+import mchorse.bbs_mod.camera.clips.overwrite.IdleClip;
+import mchorse.bbs_mod.camera.data.Angle;
 import mchorse.bbs_mod.camera.data.Point;
 import mchorse.bbs_mod.camera.utils.TimeUtils;
+import mchorse.bbs_mod.camera.values.ValueAngle;
+import mchorse.bbs_mod.camera.values.ValuePoint;
 import mchorse.bbs_mod.data.types.BaseType;
 import mchorse.bbs_mod.data.types.ListType;
 import mchorse.bbs_mod.data.types.MapType;
@@ -50,11 +52,11 @@ import org.joml.Vector3i;
 import org.lwjgl.glfw.GLFW;
 
 import java.util.ArrayList;
-import java.util.Collection;
 import java.util.Collections;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
+import java.util.TreeSet;
 import java.util.function.Supplier;
 
 public class UIClips extends UIElement
@@ -185,7 +187,6 @@ public class UIClips extends UIElement
 
             if (hasSelected)
             {
-                this.addConverters(menu, context);
                 menu.action(Icons.CUT, UIKeys.CAMERA_TIMELINE_CONTEXT_CUT, this::cut);
                 menu.action(Icons.MOVE_TO, UIKeys.CAMERA_TIMELINE_CONTEXT_SHIFT, this::shiftToCursor);
                 menu.action(Icons.SHIFT_TO, UIKeys.CAMERA_TIMELINE_CONTEXT_SHIFT_DURATION, this::shiftDurationToCursor);
@@ -289,7 +290,7 @@ public class UIClips extends UIElement
                 add.action(Icons.UPLOAD, UIKeys.CAMERA_TIMELINE_CONTEXT_ADD_ON_TOP, this::showAddsOnTop);
             }
 
-            if (this.factory.getKeys().contains(Link.bbs("keyframe")))
+            if (this.factory.getKeys().contains(Link.bbs("idle")))
             {
                 add.action(Icons.EDITOR, UIKeys.CAMERA_TIMELINE_CONTEXT_FROM_PLAYER_RECORDING, () -> this.fromReplay(mouseX, mouseY));
             }
@@ -526,86 +527,6 @@ public class UIClips extends UIElement
         this.addSelected(original);
     }
 
-    /**
-     * Add available converters to context menu.
-     */
-    private void addConverters(ContextMenuManager menu, UIContext context)
-    {
-        ClipFactoryData data = this.factory.getData(this.delegate.getClip());
-        Collection<Link> converters = data.converters.keySet();
-
-        if (converters.isEmpty())
-        {
-            return;
-        }
-
-        menu.action(Icons.REFRESH, UIKeys.CAMERA_TIMELINE_CONTEXT_CONVERT, () ->
-        {
-            context.replaceContextMenu((add) ->
-            {
-                for (Link type : converters)
-                {
-                    IKey label = UIKeys.CAMERA_TIMELINE_CONTEXT_CONVERT_TO.format(UIKeys.C_CLIP.get(type));
-
-                    add.action(Icons.REFRESH, label, this.factory.getData(type).color, () -> this.convertTo(type));
-                }
-            });
-        });
-    }
-
-    /**
-     * Convert currently editing camera clip into given type.
-     */
-    private void convertTo(Link type)
-    {
-        List<Clip> clipsFromSelection = this.getClipsFromSelection();
-
-        if (clipsFromSelection.isEmpty())
-        {
-            return;
-        }
-
-        for (Clip clip : clipsFromSelection)
-        {
-            if (clip.getClass() != clipsFromSelection.get(0).getClass())
-            {
-                return;
-            }
-        }
-
-        ClipFactoryData data = this.factory.getData(clipsFromSelection.get(clipsFromSelection.size() - 1));
-        IClipConverter converter = data.converters.get(type);
-        List<Clip> newClips = new ArrayList<>();
-
-        for (Clip clip : clipsFromSelection)
-        {
-            Clip converted = converter.convert(clip);
-
-            if (converted == null)
-            {
-                continue;
-            }
-
-            this.clips.remove(clip);
-            this.clips.addClip(converted);
-            newClips.add(converted);
-        }
-
-        if (newClips.isEmpty())
-        {
-            return;
-        }
-
-        this.clearSelection();
-
-        for (Clip newClip : newClips)
-        {
-            this.addSelected(newClip);
-        }
-
-        this.pickLastSelectedClip();
-    }
-
     private void fromReplay(int mouseX, int mouseY)
     {
         Film film = this.delegate.getFilm();
@@ -618,55 +539,110 @@ public class UIClips extends UIElement
 
                 menu.action(Icons.EDITOR, IKey.constant(form == null ? "-" : form.getFormIdOrName()), () ->
                 {
-                    KeyframeClip clip = new KeyframeClip();
+                    IdleClip clip = new IdleClip();
 
-                    clip.fov.insert(0, 50D);
+                    /* Bake the replay's recorded motion into the camera clip's
+                     * position and angle tracks (yaw offset by 180 so the camera
+                     * faces the same way the recording did) */
+                    this.bakePoint(clip.position.getPoint(), replay.props.x, replay.props.y, replay.props.z);
+                    this.bakeAngle(clip.position.getAngle(), replay.props.yaw, replay.props.pitch);
 
-                    this.copyProperty(clip.x, replay.props.x);
-                    this.copyProperty(clip.y, replay.props.y);
-                    this.copyProperty(clip.z, replay.props.z);
-
-                    this.copyProperty(clip.yaw, replay.props.yaw);
-                    this.copyProperty(clip.pitch, replay.props.pitch);
-
-                    for (Keyframe<Double> keyframe : clip.yaw.getKeyframes())
-                    {
-                        keyframe.setValue(180D + keyframe.getValue());
-                        // keyframe.setLy(180F + keyframe.getLy());
-                        // keyframe.setRy(180F + keyframe.getRy());
-                    }
-
-                    double size = Math.max(
-                        clip.x.getLength(),
-                        Math.max(
-                            clip.y.getLength(),
-                            Math.max(
-                                clip.z.getLength(),
-                                Math.max(clip.yaw.getLength(), clip.pitch.getLength())
-                            )
-                        )
-                    );
-
-                    this.addClip(clip, this.fromGraphX(mouseX), this.fromLayerY(mouseY), (int) size);
+                    this.addClip(clip, this.fromGraphX(mouseX), this.fromLayerY(mouseY), this.replayMotionLength(replay));
                 });
             }
         });
     }
 
     /**
-     * Copy a replay property's animation into a keyframe clip channel: the
-     * whole track when animated, a single keyframe of the static value otherwise.
+     * Bake three replay coordinate channels into a camera point track: a single
+     * static point when none is animated, otherwise a keyframe at every tick
+     * present across the source channels.
      */
-    private void copyProperty(KeyframeChannel<Double> channel, ValueDouble property)
+    private void bakePoint(ValuePoint point, ValueDouble x, ValueDouble y, ValueDouble z)
     {
-        if (property.isAnimated())
+        if (!x.isAnimated() && !y.isAnimated() && !z.isAnimated())
         {
-            channel.copyKeyframes(property.getTrack());
+            point.get().set(x.get(), y.get(), z.get());
+
+            return;
         }
-        else
+
+        KeyframeChannel<Point> track = point.createTrack();
+
+        for (float tick : this.collectTicks(x, y, z))
         {
-            channel.insert(0, property.get());
+            track.insert(tick, new Point(x.evaluateAt(tick), y.evaluateAt(tick), z.evaluateAt(tick)));
         }
+    }
+
+    /**
+     * Bake replay yaw/pitch channels into a camera angle track (roll stays 0,
+     * field of view defaults to 50). The yaw is flipped by 180 so the camera
+     * looks the same way the recorded entity did.
+     */
+    private void bakeAngle(ValueAngle angle, ValueDouble yaw, ValueDouble pitch)
+    {
+        if (!yaw.isAnimated() && !pitch.isAnimated())
+        {
+            angle.get().set(yaw.get().floatValue() + 180F, pitch.get().floatValue(), 0F, 50F);
+
+            return;
+        }
+
+        KeyframeChannel<Angle> track = angle.createTrack();
+
+        for (float tick : this.collectTicks(yaw, pitch))
+        {
+            track.insert(tick, new Angle(yaw.evaluateAt(tick).floatValue() + 180F, pitch.evaluateAt(tick).floatValue(), 0F, 50F));
+        }
+    }
+
+    /**
+     * The sorted union of keyframe ticks across the given animated properties.
+     */
+    private List<Float> collectTicks(ValueDouble... properties)
+    {
+        TreeSet<Float> ticks = new TreeSet<>();
+
+        for (ValueDouble property : properties)
+        {
+            if (property.isAnimated())
+            {
+                for (Keyframe<Double> keyframe : property.getTrack().getKeyframes())
+                {
+                    ticks.add(keyframe.getTick());
+                }
+            }
+        }
+
+        if (ticks.isEmpty())
+        {
+            ticks.add(0F);
+        }
+
+        return new ArrayList<>(ticks);
+    }
+
+    /**
+     * The length (in ticks) of a replay's recorded position/rotation, used as
+     * the created camera clip's duration.
+     */
+    private int replayMotionLength(Replay replay)
+    {
+        float length = 0F;
+
+        for (ValueDouble property : new ValueDouble[] {replay.props.x, replay.props.y, replay.props.z, replay.props.yaw, replay.props.pitch})
+        {
+            if (property.isAnimated())
+            {
+                for (Keyframe<Double> keyframe : property.getTrack().getKeyframes())
+                {
+                    length = Math.max(length, keyframe.getTick());
+                }
+            }
+        }
+
+        return length > 0F ? (int) length : BBSSettings.getDefaultDuration();
     }
 
     /**

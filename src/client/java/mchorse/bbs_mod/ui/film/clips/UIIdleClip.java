@@ -2,21 +2,27 @@ package mchorse.bbs_mod.ui.film.clips;
 
 import mchorse.bbs_mod.camera.clips.overwrite.IdleClip;
 import mchorse.bbs_mod.camera.data.Position;
+import mchorse.bbs_mod.ui.UIKeys;
 import mchorse.bbs_mod.ui.film.IUIClipsDelegate;
 import mchorse.bbs_mod.ui.film.clips.modules.UIAngleModule;
 import mchorse.bbs_mod.ui.film.clips.modules.UIPointModule;
 import mchorse.bbs_mod.ui.film.utils.UICameraUtils;
 import mchorse.bbs_mod.ui.film.utils.UIFieldBinding;
+import mchorse.bbs_mod.ui.framework.elements.input.UITrackpad;
+
 /**
- * Idle clip panel
+ * Camera clip panel
  *
- * This panel is responsible for editing an idle clip. This panel uses basic
- * point and angle modules for manipulating idle clip's position.
+ * Edits the single overwrite camera clip: point and angle modules for the
+ * position, plus the two animatable movement offsets (distance and dolly).
  */
 public class UIIdleClip extends UIClip<IdleClip>
 {
     public UIPointModule point;
     public UIAngleModule angle;
+
+    public UITrackpad distance;
+    public UITrackpad dolly;
 
     public UIIdleClip(IdleClip clip, IUIClipsDelegate editor)
     {
@@ -30,6 +36,16 @@ public class UIIdleClip extends UIClip<IdleClip>
 
         this.point = new UIPointModule(this.editor);
         this.angle = new UIAngleModule(this.editor);
+
+        /* Both offsets go through the auto-key choke point and expose a track
+         * menu, so they can be keyframed like any other property */
+        this.distance = new UITrackpad((value) -> UIFieldBinding.set(this.editor, this.clip.distance, value.floatValue()));
+        this.distance.tooltip(UIKeys.CAMERA_PANELS_DISTANCE);
+        this.dolly = new UITrackpad((value) -> UIFieldBinding.set(this.editor, this.clip.dolly, value.floatValue()));
+        this.dolly.tooltip(UIKeys.CAMERA_PANELS_DOLLY);
+
+        UIFieldBinding.menu(this.distance, this.editor, this.clip.distance);
+        UIFieldBinding.menu(this.dolly, this.editor, this.clip.dolly);
     }
 
     @Override
@@ -37,6 +53,7 @@ public class UIIdleClip extends UIClip<IdleClip>
     {
         super.registerPanels();
 
+        this.panels.add(this.section(UIKeys.CAMERA_PANELS_MOVEMENT, this.distance, this.dolly));
         this.panels.add(this.point, this.angle);
         this.panels.context((menu) -> UICameraUtils.positionContextMenu(menu, this.editor, this.clip.position));
     }
@@ -60,5 +77,8 @@ public class UIIdleClip extends UIClip<IdleClip>
 
         this.point.fill(clip.position.getPoint());
         this.angle.fill(clip.position.getAngle());
+
+        this.distance.setValue(this.clip.distance.get());
+        this.dolly.setValue(this.clip.dolly.get());
     }
 }

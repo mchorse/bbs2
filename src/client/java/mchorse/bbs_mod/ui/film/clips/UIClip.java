@@ -25,10 +25,7 @@ import mchorse.bbs_mod.camera.clips.modifiers.OrbitClip;
 import mchorse.bbs_mod.camera.clips.modifiers.RemapperClip;
 import mchorse.bbs_mod.camera.clips.modifiers.ShakeClip;
 import mchorse.bbs_mod.camera.clips.modifiers.TranslateClip;
-import mchorse.bbs_mod.camera.clips.overwrite.DollyClip;
 import mchorse.bbs_mod.camera.clips.overwrite.IdleClip;
-import mchorse.bbs_mod.camera.clips.overwrite.KeyframeClip;
-import mchorse.bbs_mod.camera.clips.overwrite.PathClip;
 import mchorse.bbs_mod.camera.data.Position;
 import mchorse.bbs_mod.camera.utils.TimeUtils;
 import mchorse.bbs_mod.data.types.MapType;
@@ -85,9 +82,6 @@ public abstract class UIClip <T extends Clip> extends UIElement
     static
     {
         register(IdleClip.class, UIIdleClip::new);
-        register(DollyClip.class, UIDollyClip::new);
-        register(PathClip.class, UIPathClip::new);
-        register(KeyframeClip.class, UIKeyframeClip::new);
         register(TranslateClip.class, UITranslateClip::new);
         register(AngleClip.class, UIAngleClip::new);
         register(DragClip.class, UIDragClip::new);

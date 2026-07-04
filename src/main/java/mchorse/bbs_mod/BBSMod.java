@@ -17,14 +17,6 @@ import mchorse.bbs_mod.blocks.ModelBlock;
 import mchorse.bbs_mod.blocks.entities.ModelBlockEntity;
 import mchorse.bbs_mod.blocks.entities.ModelProperties;
 import mchorse.bbs_mod.camera.clips.ClipFactoryData;
-import mchorse.bbs_mod.camera.clips.converters.DollyToKeyframeConverter;
-import mchorse.bbs_mod.camera.clips.converters.DollyToPathConverter;
-import mchorse.bbs_mod.camera.clips.converters.IdleConverter;
-import mchorse.bbs_mod.camera.clips.converters.IdleToDollyConverter;
-import mchorse.bbs_mod.camera.clips.converters.IdleToKeyframeConverter;
-import mchorse.bbs_mod.camera.clips.converters.IdleToPathConverter;
-import mchorse.bbs_mod.camera.clips.converters.PathToDollyConverter;
-import mchorse.bbs_mod.camera.clips.converters.PathToKeyframeConverter;
 import mchorse.bbs_mod.camera.clips.misc.AudioClip;
 import mchorse.bbs_mod.camera.clips.misc.CurveClip;
 import mchorse.bbs_mod.camera.clips.misc.SubtitleClip;
@@ -38,10 +30,7 @@ import mchorse.bbs_mod.camera.clips.modifiers.RemapperClip;
 import mchorse.bbs_mod.camera.clips.modifiers.ShakeClip;
 import mchorse.bbs_mod.camera.clips.modifiers.TrackerClip;
 import mchorse.bbs_mod.camera.clips.modifiers.TranslateClip;
-import mchorse.bbs_mod.camera.clips.overwrite.DollyClip;
 import mchorse.bbs_mod.camera.clips.overwrite.IdleClip;
-import mchorse.bbs_mod.camera.clips.overwrite.KeyframeClip;
-import mchorse.bbs_mod.camera.clips.overwrite.PathClip;
 import mchorse.bbs_mod.entity.ActorEntity;
 import mchorse.bbs_mod.entity.GunProjectileEntity;
 import mchorse.bbs_mod.events.BBSAddonMod;
@@ -442,20 +431,7 @@ public class BBSMod implements ModInitializer
 
         /* Register camera clips */
         factoryCameraClips = new MapFactory<Clip, ClipFactoryData>()
-            .register(Link.bbs("idle"), IdleClip.class, new ClipFactoryData(Icons.FRUSTUM, 0x159e64)
-                .withConverter(Link.bbs("dolly"), new IdleToDollyConverter())
-                .withConverter(Link.bbs("path"), new IdleToPathConverter())
-                .withConverter(Link.bbs("keyframe"), new IdleToKeyframeConverter()))
-            .register(Link.bbs("dolly"), DollyClip.class, new ClipFactoryData(Icons.CAMERA, 0xffa500)
-                .withConverter(Link.bbs("idle"), IdleConverter.CONVERTER)
-                .withConverter(Link.bbs("path"), new DollyToPathConverter())
-                .withConverter(Link.bbs("keyframe"), new DollyToKeyframeConverter()))
-            .register(Link.bbs("path"), PathClip.class, new ClipFactoryData(Icons.GALLERY, 0x6820ad)
-                .withConverter(Link.bbs("idle"), IdleConverter.CONVERTER)
-                .withConverter(Link.bbs("dolly"), new PathToDollyConverter())
-                .withConverter(Link.bbs("keyframe"), new PathToKeyframeConverter()))
-            .register(Link.bbs("keyframe"), KeyframeClip.class, new ClipFactoryData(Icons.CURVES, 0xde2e9f)
-                .withConverter(Link.bbs("idle"), IdleConverter.CONVERTER))
+            .register(Link.bbs("idle"), IdleClip.class, new ClipFactoryData(Icons.FRUSTUM, 0x159e64))
             .register(Link.bbs("translate"), TranslateClip.class, new ClipFactoryData(Icons.UPLOAD, 0x4ba03e))
             .register(Link.bbs("angle"), AngleClip.class, new ClipFactoryData(Icons.ARC, 0xd77a0a))
             .register(Link.bbs("drag"), DragClip.class, new ClipFactoryData(Icons.FADING, 0x4baff7))
