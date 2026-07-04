@@ -799,7 +799,7 @@ public class UIReplaysEditor extends UIElement
             if (value instanceof BaseKeyframeFactoryValue<?> property && property.hasTrack())
             {
                 String key = FormUtils.getPropertyPath(property);
-                UIKeyframeSheet sheet = new UIKeyframeSheet(key, IKey.constant(form.getTrackName(key)), getColor(key), false, property.getTrack(), property);
+                UIKeyframeSheet sheet = new UIKeyframeSheet(key, IKey.constant(key), getColor(key), false, property.getTrack(), property);
 
                 formSheets.add(sheet.icon(getIcon(key)));
             }

@@ -594,7 +594,6 @@
     "bbs.ui.forms.editors.general.movement_speed-tooltip": "Tuỳ chỉnh này không chỉnh tốc độ của replay. Mà chỉ cho người biến đổi!",
     "bbs.ui.forms.editors.general.shader_shadow": "Bóng hader",
     "bbs.ui.forms.editors.general.step_height": "bước cao",
-    "bbs.ui.forms.editors.general.track_name-tooltip": "Khi được chỉ định, một tiền tố đặc biệt sẽ được hiển thị trong các track keyframe và trình chọn đính kèm thay vì đường dẫn như \"0/1/2\"",
     "bbs.ui.forms.editors.general.ui_scale": "Quy mô giao diện",
     "bbs.ui.forms.editors.general.visible": "Hiển thị",
     "bbs.ui.forms.editors.item.title": "Vật phẩm",

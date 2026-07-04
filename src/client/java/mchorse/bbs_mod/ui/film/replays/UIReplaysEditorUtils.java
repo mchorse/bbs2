@@ -692,7 +692,7 @@ public class UIReplaysEditorUtils
             {
                 String key = FormUtils.getPropertyPath(leaf);
 
-                candidates.add(new TrackCandidate(key, form.getTrackName(key), UIReplaysEditor.getColor(key), false, leaf.getFactory(), () -> leaf, () -> leaf, null));
+                candidates.add(new TrackCandidate(key, key, UIReplaysEditor.getColor(key), false, leaf.getFactory(), () -> leaf, () -> leaf, null));
             }
         }
 

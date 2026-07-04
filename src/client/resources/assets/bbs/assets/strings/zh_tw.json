@@ -610,7 +610,6 @@
     "bbs.ui.forms.editors.general.movement_speed-tooltip": "該選項不會更改回放演員的移動速度，僅適用於偽裝的玩家！",
     "bbs.ui.forms.editors.general.shader_shadow": "著色器陰影",
     "bbs.ui.forms.editors.general.step_height": "上樓高度",
-    "bbs.ui.forms.editors.general.track_name-tooltip": "後，關鍵幀軌道和附件選擇器中將顯示特殊前綴，而非“0/1/2”這樣的路徑",
     "bbs.ui.forms.editors.general.ui_scale": "UI 縮放",
     "bbs.ui.forms.editors.general.visible": "可見性",
     "bbs.ui.forms.editors.item.title": "物品",

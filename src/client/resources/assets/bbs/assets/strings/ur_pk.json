@@ -598,7 +598,6 @@
     "bbs.ui.forms.editors.general.movement_speed-tooltip": "یہ اختیار ری پلے اداکار کی حرکت کی رفتار نہیں بدلتا؛ صرف مورفڈ پلیئر کے لیے!",
     "bbs.ui.forms.editors.general.shader_shadow": "شیڈر کا سایہ",
     "bbs.ui.forms.editors.general.step_height": "قدم کی اونچائی",
-    "bbs.ui.forms.editors.general.track_name-tooltip": "متعین ہونے پر کی فریم ٹریکس اور اٹیچمنٹ پِکر میں خصوصی پریفکس دکھایا جائے گا، \"0/1/2\" جیسی راہ کے بجائے",
     "bbs.ui.forms.editors.general.ui_scale": "UI سکیل",
     "bbs.ui.forms.editors.general.visible": "نمایاں",
     "bbs.ui.forms.editors.item.title": "آئٹم",

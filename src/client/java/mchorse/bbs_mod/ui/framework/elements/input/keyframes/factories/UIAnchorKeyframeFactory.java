@@ -2,7 +2,6 @@ package mchorse.bbs_mod.ui.framework.elements.input.keyframes.factories;
 
 import io.netty.util.collection.IntObjectMap;
 import mchorse.bbs_mod.film.replays.Replay;
-import mchorse.bbs_mod.forms.FormUtils;
 import mchorse.bbs_mod.forms.FormUtilsClient;
 import mchorse.bbs_mod.forms.entities.IEntity;
 import mchorse.bbs_mod.forms.forms.Form;
@@ -79,20 +78,6 @@ public class UIAnchorKeyframeFactory extends UIKeyframeFactory<Anchor>
 
         attachments.sort(String::compareToIgnoreCase);
 
-        /* Collect labels (substitute track names) */
-        List<String> labels = new ArrayList<>(attachments);
-
-        for (int i = 0; i < labels.size(); i++)
-        {
-            String label = labels.get(i);
-            Form path = FormUtils.getForm(form, label);
-
-            if (path != null)
-            {
-                labels.set(i, path.getTrackName(label));
-            }
-        }
-
         if (attachments.isEmpty())
         {
             return;
@@ -100,12 +85,9 @@ public class UIAnchorKeyframeFactory extends UIKeyframeFactory<Anchor>
 
         panel.getContext().replaceContextMenu((menu) ->
         {
-            for (int i = 0; i < attachments.size(); i++)
+            for (String attachment : attachments)
             {
-                String attachment = attachments.get(i);
-                String label = labels.get(i);
-
-                menu.action(Icons.LIMB, IKey.constant(label), attachment.equals(value), () -> consumer.accept(attachment));
+                menu.action(Icons.LIMB, IKey.constant(attachment), attachment.equals(value), () -> consumer.accept(attachment));
             }
         });
     }

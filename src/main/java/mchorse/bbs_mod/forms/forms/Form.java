@@ -18,7 +18,6 @@ import mchorse.bbs_mod.settings.values.core.ValueTransform;
 import mchorse.bbs_mod.settings.values.numeric.ValueBoolean;
 import mchorse.bbs_mod.settings.values.numeric.ValueFloat;
 import mchorse.bbs_mod.settings.values.numeric.ValueInt;
-import mchorse.bbs_mod.utils.StringUtils;
 import mchorse.bbs_mod.utils.pose.Transform;
 import net.minecraft.entity.LivingEntity;
 import net.minecraft.entity.attribute.EntityAttributes;
@@ -30,7 +29,6 @@ import java.util.List;
 public abstract class Form extends ValueGroup
 {
     public final ValueBoolean visible = new ValueBoolean("visible", true);
-    public final ValueString trackName = new ValueString("track_name", "");
     public final ValueFloat lighting = new ValueFloat("lighting", 1F);
     public final ValueString name = new ValueString("name", "");
     public final ValueTransform transform = new ValueTransform("transform", new Transform());
@@ -65,14 +63,12 @@ public abstract class Form extends ValueGroup
     {
         super("");
 
-        this.trackName.invisible();
         this.name.invisible();
         this.uiScale.invisible();
         this.shaderShadow.invisible();
         this.additiveColor.invisible();
 
         this.add(this.visible);
-        this.add(this.trackName);
         this.add(this.lighting);
         this.add(this.name);
         this.add(this.transform);
@@ -270,26 +266,6 @@ public abstract class Form extends ValueGroup
     protected String getDefaultDisplayName()
     {
         return this.getFormId();
-    }
-
-    public String getTrackName(String property)
-    {
-        String s = this.trackName.get();
-
-        if (!s.isEmpty())
-        {
-            if (property.isEmpty())
-            {
-                return s;
-            }
-
-            int slash = property.lastIndexOf('/');
-            String last = slash == -1 ? property : property.substring(slash + 1);
-
-            return s + (StringUtils.isInteger(last) ? "" : "/" + last);
-        }
-
-        return property;
     }
 
     /* Update */

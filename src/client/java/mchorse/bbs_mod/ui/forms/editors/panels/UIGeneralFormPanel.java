@@ -19,7 +19,6 @@ public class UIGeneralFormPanel extends UIFormPanel
 
     public UIToggle visible;
 
-    public UITextbox trackName;
     public UIToggle lighting;
     public UIToggle shaderShadow;
     public UIToggle additiveColor;
@@ -48,8 +47,6 @@ public class UIGeneralFormPanel extends UIFormPanel
         this.hotkey.single().tooltip(UIKeys.FORMS_EDITORS_GENERAL_HOTKEY);
 
         this.visible = new UIToggle(UIKeys.FORMS_EDITORS_GENERAL_VISIBLE, (b) -> this.form.visible.set(b.getValue()));
-        this.trackName = new UITextbox(120, (t) -> this.form.trackName.set(t));
-        this.trackName.tooltip(UIKeys.FORMS_EDITORS_GENERAL_TRACK_NAME_TOOLTIP);
         this.lighting = new UIToggle(UIKeys.FORMS_EDITORS_GENERAL_LIGHTING, (b) -> this.form.lighting.set(b.getValue() ? 1F : 0F));
         this.lighting.tooltip(UIKeys.FORMS_EDITORS_GENERAL_LIGHTING_TOOLTIP);
         this.shaderShadow = new UIToggle(UIKeys.FORMS_EDITORS_GENERAL_SHADER_SHADOW, (b) -> this.form.shaderShadow.set(b.getValue()));
@@ -87,10 +84,6 @@ public class UIGeneralFormPanel extends UIFormPanel
             UI.label(UIKeys.FORMS_EDITORS_GENERAL_UI_SCALE), this.uiScale
         );
 
-        UISection tracks = new UISection(UIKeys.FORMS_EDITORS_GENERAL_SECTION_TRACKS);
-
-        tracks.fields.add(this.trackName);
-
         UISection transform = new UISection(UIKeys.FORMS_EDITORS_GENERAL_SECTION_TRANSFORM);
 
         transform.fields.add(this.transform);
@@ -114,7 +107,6 @@ public class UIGeneralFormPanel extends UIFormPanel
 
         this.options.add(
             display,
-            tracks,
             transform,
             hitbox,
             movement
@@ -129,7 +121,6 @@ public class UIGeneralFormPanel extends UIFormPanel
         this.hotkey.setKeyCombo(new KeyCombo(IKey.EMPTY, form.hotkey.get()));
 
         this.visible.setValue(form.visible.get());
-        this.trackName.setText(form.trackName.get());
         this.lighting.setValue(form.lighting.get() > 0F);
         this.shaderShadow.setValue(form.shaderShadow.get());
         this.additiveColor.setValue(form.additiveColor.get());
