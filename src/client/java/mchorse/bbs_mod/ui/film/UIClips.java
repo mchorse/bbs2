@@ -1044,9 +1044,14 @@ public class UIClips extends UIElement
     {
         int top = 0;
 
-        for (Clip clip : this.clips.get())
+        /* No clips bound yet (e.g. the film editor opened without a replay) — keep the
+         * default lane count; updateScrollSize already treats a null clips as empty */
+        if (this.clips != null)
         {
-            top = Math.max(top, clip.layer.get() + 1);
+            for (Clip clip : this.clips.get())
+            {
+                top = Math.max(top, clip.layer.get() + 1);
+            }
         }
 
         /* Keep a few empty lanes above the highest clip so there's always somewhere to drag a
