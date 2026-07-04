@@ -96,9 +96,6 @@ public class UIFilmPanel extends UIDataDashboardPanel<Film> implements IFlightSu
 {
     private static final int PREVIEW_MODE_EXPORT = 0;
     private static final int PREVIEW_MODE_CUSTOM = 1;
-    private static final int PREVIEW_MODE_AUTO = 2;
-
-    private static final Logger LOGGER = LogUtils.getLogger();
 
     private RunnerCameraController runner;
     private boolean lastRunning;
@@ -416,11 +413,6 @@ public class UIFilmPanel extends UIDataDashboardPanel<Film> implements IFlightSu
             && this.replayEditor.keyframeEditor.view.area.isInside(context);
     }
 
-    public boolean isLayoutLocked()
-    {
-        return this.dock != null && this.dock.isLocked();
-    }
-
     /**
      * Top offset (px) for parameters panels; 0 when layout locked. Sub-panels ask
      * for this from their constructors, which run before the dock is created —
@@ -459,79 +451,6 @@ public class UIFilmPanel extends UIDataDashboardPanel<Film> implements IFlightSu
     public Icon getTabIcon(DataTab tab)
     {
         return tab != null && tab.dataId == null ? Icons.SEARCH : Icons.FILM;
-    }
-
-    public void renameFilmId(String from, String to)
-    {
-        if (from == null || to == null || from.equals(to))
-        {
-            return;
-        }
-
-        if (this.data != null && from.equals(this.data.getId()))
-        {
-            this.data.setId(to);
-        }
-
-        this.onDataRenamed(from, to);
-    }
-
-    public void renameFilmFolder(String fromPath, String name)
-    {
-        if (fromPath == null || name == null || name.trim().isEmpty())
-        {
-            return;
-        }
-
-        String oldPrefix = fromPath + "/";
-        int slash = fromPath.lastIndexOf('/');
-        String parentPath = slash >= 0 ? fromPath.substring(0, slash + 1) : "";
-        String newPrefix = parentPath + name + "/";
-
-        if (this.data != null)
-        {
-            String id = this.data.getId();
-
-            if (id != null && id.startsWith(oldPrefix))
-            {
-                this.data.setId(newPrefix + id.substring(oldPrefix.length()));
-            }
-        }
-
-        this.onDataFolderRenamed(fromPath, name);
-    }
-
-    public void deleteFilmIds(Set<String> ids)
-    {
-        if (ids == null || ids.isEmpty())
-        {
-            return;
-        }
-
-        for (String id : ids)
-        {
-            this.onDataRemoved(id);
-        }
-
-        this.dock.setupFlex(true);
-    }
-
-    public void deleteFilmFolders(Set<String> folderPaths)
-    {
-        if (folderPaths == null || folderPaths.isEmpty())
-        {
-            return;
-        }
-
-        for (String folder : folderPaths)
-        {
-            if (folder != null && !folder.isEmpty())
-            {
-                this.onDataFolderRemoved(folder);
-            }
-        }
-
-        this.dock.setupFlex(true);
     }
 
     /**
