@@ -27,6 +27,7 @@ import mchorse.bbs_mod.graphics.window.Window;
 import mchorse.bbs_mod.l10n.keys.IKey;
 import mchorse.bbs_mod.network.ClientNetwork;
 import mchorse.bbs_mod.settings.values.IValueListener;
+import mchorse.bbs_mod.settings.values.base.BaseKeyframeFactoryValue;
 import mchorse.bbs_mod.settings.values.base.BaseValue;
 import mchorse.bbs_mod.settings.values.ui.EditorLayoutNode;
 import mchorse.bbs_mod.settings.values.ui.ValueEditorLayout;
@@ -1186,14 +1187,9 @@ public class UIFilmPanel extends UIDataDashboardPanel<Film> implements IFlightSu
 
             copy.form.set(FormUtils.copy(replay.form.get()));
 
-            for (KeyframeChannel<?> channel : replay.keyframes.getChannels())
+            for (BaseKeyframeFactoryValue<?> property : replay.props.getProperties())
             {
-                if (!channel.isEmpty())
-                {
-                    KeyframeChannel newChannel = (KeyframeChannel) copy.keyframes.get(channel.getId());
-
-                    newChannel.insert(0, channel.interpolate(tick));
-                }
+                this.freezeProperty((BaseKeyframeFactoryValue) copy.props.get(property.getId()), property, tick);
             }
 
             for (Map.Entry<String, KeyframeChannel> entry : replay.properties.properties.entrySet())
@@ -1224,6 +1220,15 @@ public class UIFilmPanel extends UIDataDashboardPanel<Film> implements IFlightSu
         }
 
         return data;
+    }
+
+    /**
+     * Freeze a source replay property at given tick into the target property's
+     * static value (animated properties get sampled, static ones just copied).
+     */
+    private <T> void freezeProperty(BaseKeyframeFactoryValue<T> target, BaseKeyframeFactoryValue<T> source, float tick)
+    {
+        target.set(source.getFactory().copy(source.evaluateAt(tick)));
     }
 
     @Override
@@ -1270,7 +1275,7 @@ public class UIFilmPanel extends UIDataDashboardPanel<Film> implements IFlightSu
         {
             BaseValue.edit(film, (f) ->
             {
-                rp.keyframes.copyOver(recorder.keyframes, 0);
+                rp.props.copyOver(recorder.props, 0);
 
                 Form form = rp.form.get();
 
@@ -1317,7 +1322,7 @@ public class UIFilmPanel extends UIDataDashboardPanel<Film> implements IFlightSu
 
                 replay.category.set("");
                 replay.form.set(mob.form);
-                replay.keyframes.copyOver(mob.keyframes, 0);
+                replay.props.copyOver(mob.props, 0);
             }
         });
 

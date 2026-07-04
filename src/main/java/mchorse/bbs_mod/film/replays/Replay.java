@@ -23,7 +23,7 @@ import java.util.List;
 public class Replay extends ValueGroup
 {
     public final ValueForm form = new ValueForm("form");
-    public final ReplayKeyframes keyframes = new ReplayKeyframes("keyframes");
+    public final ReplayProperties props = new ReplayProperties("props");
     public final FormProperties properties = new FormProperties("properties");
     public final Clips actions = new Clips("actions", BBSMod.getFactoryActionClips());
 
@@ -55,7 +55,7 @@ public class Replay extends ValueGroup
         super(id);
 
         this.add(this.form);
-        this.add(this.keyframes);
+        this.add(this.props);
         this.add(this.properties);
         this.add(this.actions);
 
@@ -126,7 +126,7 @@ public class Replay extends ValueGroup
 
     public void shift(float tick)
     {
-        this.keyframes.shift(tick);
+        this.props.shift(tick);
         this.properties.shift(tick);
         this.actions.shift(tick);
     }

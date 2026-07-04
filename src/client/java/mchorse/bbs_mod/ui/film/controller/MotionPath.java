@@ -9,6 +9,7 @@ import mchorse.bbs_mod.cubic.animation.ActionsConfig;
 import mchorse.bbs_mod.film.BaseFilmController;
 import mchorse.bbs_mod.film.Film;
 import mchorse.bbs_mod.film.replays.Replay;
+import mchorse.bbs_mod.settings.values.base.BaseValue;
 import mchorse.bbs_mod.forms.FormUtils;
 import mchorse.bbs_mod.forms.entities.IEntity;
 import mchorse.bbs_mod.forms.entities.StubEntity;
@@ -323,9 +324,10 @@ public class MotionPath
 
     private static Trajectory rootTrajectory(Replay replay)
     {
-        KeyframeChannel<Double> x = replay.keyframes.x;
-        KeyframeChannel<Double> y = replay.keyframes.y;
-        KeyframeChannel<Double> z = replay.keyframes.z;
+        /* Static positions have no motion, hence no path (null tracks get skipped) */
+        KeyframeChannel<Double> x = replay.props.x.getTrack();
+        KeyframeChannel<Double> y = replay.props.y.getTrack();
+        KeyframeChannel<Double> z = replay.props.z.getTrack();
 
         float[] range = range(x, y, z);
 
@@ -352,9 +354,9 @@ public class MotionPath
         public void worldAt(float tick, Vector3d out)
         {
             out.set(
-                this.replay.keyframes.x.interpolate(tick) + this.relative.x,
-                this.replay.keyframes.y.interpolate(tick) + this.relative.y,
-                this.replay.keyframes.z.interpolate(tick) + this.relative.z
+                this.replay.props.x.evaluateAt(tick) + this.relative.x,
+                this.replay.props.y.evaluateAt(tick) + this.relative.y,
+                this.replay.props.z.evaluateAt(tick) + this.relative.z
             );
         }
     }
@@ -471,7 +473,7 @@ public class MotionPath
     {
         StubEntity entity = scratchEntity;
 
-        replay.keyframes.apply(tick, entity);
+        replay.props.apply(tick, entity);
         entity.update();
         entity.getForm().update(entity);
         replay.properties.applyProperties(entity.getForm(), tick);
@@ -596,8 +598,13 @@ public class MotionPath
         float first = Float.MAX_VALUE;
         float last = -Float.MAX_VALUE;
 
-        for (KeyframeChannel<?> channel : Arrays.asList(replay.keyframes.x, replay.keyframes.y, replay.keyframes.z))
+        for (KeyframeChannel<?> channel : Arrays.asList(replay.props.x.getTrack(), replay.props.y.getTrack(), replay.props.z.getTrack()))
         {
+            if (channel == null)
+            {
+                continue;
+            }
+
             first = Math.min(first, firstTick(channel));
             last = Math.max(last, lastTick(channel));
         }
@@ -618,6 +625,11 @@ public class MotionPath
 
         for (KeyframeChannel<?> channel : channels)
         {
+            if (channel == null)
+            {
+                continue;
+            }
+
             first = Math.min(first, firstTick(channel));
             last = Math.max(last, lastTick(channel));
         }
@@ -645,9 +657,9 @@ public class MotionPath
 
         builder.append('|').append(relative.x).append(',').append(relative.y).append(',').append(relative.z);
 
-        signature(builder, replay.keyframes.x);
-        signature(builder, replay.keyframes.y);
-        signature(builder, replay.keyframes.z);
+        signature(builder, replay.props.x);
+        signature(builder, replay.props.y);
+        signature(builder, replay.props.z);
 
         for (KeyframeChannel<?> channel : replay.properties.properties.values())
         {
@@ -658,16 +670,22 @@ public class MotionPath
         return builder.toString();
     }
 
-    private static void signature(StringBuilder builder, KeyframeChannel<?> channel)
+    private static void signature(StringBuilder builder, BaseValue value)
     {
-        /* Hash the channel's serialized data so the signature changes on value edits (re-posing a
+        /* Hash the value's serialized data so the signature changes on value edits (re-posing a
          * bone), not only on add/remove/move — the path follows a gizmo drag without a per-frame
-         * resample of the bone. */
-        builder.append(':').append(channel.toData().toString().hashCode());
+         * resample of the bone. For leaf properties this covers both the static value and the
+         * embedded track. */
+        builder.append(':').append(value.toData().toString().hashCode());
     }
 
     private static void collectTicks(TreeSet<Float> ticks, KeyframeChannel<?> channel)
     {
+        if (channel == null)
+        {
+            return;
+        }
+
         for (Keyframe<?> keyframe : channel.getKeyframes())
         {
             ticks.add(keyframe.getTick());

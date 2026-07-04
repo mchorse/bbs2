@@ -20,7 +20,7 @@ import mchorse.bbs_mod.film.Film;
 import mchorse.bbs_mod.film.replays.FormControlKeys;
 import mchorse.bbs_mod.film.replays.PerLimbService;
 import mchorse.bbs_mod.film.replays.Replay;
-import mchorse.bbs_mod.film.replays.ReplayKeyframes;
+import mchorse.bbs_mod.film.replays.ReplayProperties;
 import mchorse.bbs_mod.forms.FormUtils;
 import mchorse.bbs_mod.forms.entities.IEntity;
 import mchorse.bbs_mod.forms.forms.BodyPart;
@@ -31,6 +31,7 @@ import mchorse.bbs_mod.graphics.window.Window;
 import mchorse.bbs_mod.l10n.L10n;
 import mchorse.bbs_mod.l10n.keys.IKey;
 import mchorse.bbs_mod.resources.Link;
+import mchorse.bbs_mod.settings.values.base.BaseKeyframeFactoryValue;
 import mchorse.bbs_mod.settings.values.base.BaseValue;
 import mchorse.bbs_mod.settings.values.base.BaseValueBasic;
 import mchorse.bbs_mod.ui.Keys;
@@ -38,6 +39,7 @@ import mchorse.bbs_mod.ui.UIKeys;
 import mchorse.bbs_mod.ui.dashboard.panels.UIDashboardPanels;
 import mchorse.bbs_mod.ui.film.UIClipsPanel;
 import mchorse.bbs_mod.ui.film.UIFilmPanel;
+import mchorse.bbs_mod.ui.film.utils.UIFieldBinding;
 import mchorse.bbs_mod.ui.film.replays.overlays.UIAnimationToPoseOverlayPanel;
 import mchorse.bbs_mod.ui.film.replays.overlays.UIKeyframeSheetFilterOverlayPanel;
 import mchorse.bbs_mod.ui.film.utils.keyframes.UIFilmKeyframes;
@@ -561,19 +563,19 @@ public class UIReplaysEditor extends UIElement
     }
 
     /**
-     * Insert a position keyframe at the cursor from a world-space position (the
-     * film's relative coordinates get subtracted before storing).
+     * Move the replay to a world-space position (the film's relative
+     * coordinates get subtracted before storing): auto-keys at the cursor when
+     * the position is animated, sets the static position otherwise.
      */
     public void moveReplay(double x, double y, double z)
     {
         if (this.replay != null)
         {
-            int cursor = this.filmPanel.getCursor();
             Point relative = Film.getRelativeCoordinates(this.replay);
 
-            this.replay.keyframes.x.insert(cursor, x - relative.x);
-            this.replay.keyframes.y.insert(cursor, y - relative.y);
-            this.replay.keyframes.z.insert(cursor, z - relative.z);
+            UIFieldBinding.set(this.filmPanel, this.replay.props.x, x - relative.x);
+            UIFieldBinding.set(this.filmPanel, this.replay.props.y, y - relative.y);
+            UIFieldBinding.set(this.filmPanel, this.replay.props.z, z - relative.z);
         }
     }
 
@@ -798,12 +800,17 @@ public class UIReplaysEditor extends UIElement
 
     private void collectCuratedSheets(List<UIKeyframeSheet> sheets)
     {
-        for (String key : ReplayKeyframes.CURATED_CHANNELS)
+        for (String key : ReplayProperties.CURATED_PROPERTIES)
         {
-            BaseValue value = this.replay.keyframes.get(key);
-            KeyframeChannel channel = (KeyframeChannel) value;
+            BaseValue value = this.replay.props.get(key);
 
-            sheets.add(new UIKeyframeSheet(getColor(key), false, channel, null).icon(ICONS.get(key)));
+            if (value instanceof BaseKeyframeFactoryValue<?> property)
+            {
+                /* Interim until the property cluster editor lands: curated
+                 * properties always get a track so the timeline stays fully
+                 * editable the way the fixed channels used to be */
+                sheets.add(new UIKeyframeSheet(key, IKey.constant(key), getColor(key), false, property.createTrack(), property).icon(ICONS.get(key)));
+            }
         }
     }
 
@@ -1375,13 +1382,13 @@ public class UIReplaysEditor extends UIElement
         {
             int tick = this.filmPanel.getCursor();
             Point relative = this.filmPanel.getData().relativeCoordinates.get();
-            double x = replay.keyframes.x.interpolate(tick) + relative.x;
-            double y = replay.keyframes.y.interpolate(tick) + relative.y;
-            double z = replay.keyframes.z.interpolate(tick) + relative.z;
-            float yaw = replay.keyframes.yaw.interpolate(tick).floatValue();
-            float headYaw = replay.keyframes.headYaw.interpolate(tick).floatValue();
-            float bodyYaw = replay.keyframes.bodyYaw.interpolate(tick).floatValue();
-            float pitch = replay.keyframes.pitch.interpolate(tick).floatValue();
+            double x = replay.props.x.evaluateAt(tick) + relative.x;
+            double y = replay.props.y.evaluateAt(tick) + relative.y;
+            double z = replay.props.z.evaluateAt(tick) + relative.z;
+            float yaw = replay.props.yaw.evaluateAt(tick).floatValue();
+            float headYaw = replay.props.headYaw.evaluateAt(tick).floatValue();
+            float bodyYaw = replay.props.bodyYaw.evaluateAt(tick).floatValue();
+            float pitch = replay.props.pitch.evaluateAt(tick).floatValue();
             ClientPlayerEntity player = MinecraftClient.getInstance().player;
 
             PlayerUtils.teleport(x, y, z, headYaw, pitch);

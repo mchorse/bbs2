@@ -171,14 +171,14 @@ public class Films
 
         if (recorder != null)
         {
-            for (KeyframeChannel<?> channel : recorder.keyframes.getChannels())
+            for (KeyframeChannel<?> channel : recorder.props.getTracks())
             {
                 channel.simplify();
             }
 
             for (Recorder.RecordedMob mob : recorder.mobs)
             {
-                for (KeyframeChannel<?> channel : mob.keyframes.getChannels())
+                for (KeyframeChannel<?> channel : mob.props.getTracks())
                 {
                     channel.simplify();
                 }

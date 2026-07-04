@@ -37,7 +37,7 @@ import mchorse.bbs_mod.film.FilmControllerContext;
 import mchorse.bbs_mod.film.Recorder;
 import mchorse.bbs_mod.film.replays.PerLimbService;
 import mchorse.bbs_mod.film.replays.Replay;
-import mchorse.bbs_mod.film.replays.ReplayKeyframes;
+import mchorse.bbs_mod.film.replays.ReplayProperties;
 import mchorse.bbs_mod.forms.FormUtilsClient;
 import mchorse.bbs_mod.forms.entities.IEntity;
 import mchorse.bbs_mod.forms.forms.Form;
@@ -552,7 +552,7 @@ public class UIFilmController extends UIElement implements GizmoViewport
 
     private boolean hasTransformRecordingGroup()
     {
-        return this.recordingGroups != null && this.recordingGroups.contains(ReplayKeyframes.GROUP_TRANSFORM);
+        return this.recordingGroups != null && this.recordingGroups.contains(ReplayProperties.GROUP_TRANSFORM);
     }
 
     public boolean isTransformRecording()
@@ -583,9 +583,9 @@ public class UIFilmController extends UIElement implements GizmoViewport
         this.recording = true;
         this.recordingCountdown = Math.max(0, TimeUtils.toTick(BBSSettings.recordingCountdown.get()));
         this.recordingGroups = groups;
-        boolean transformRecording = groups != null && groups.contains(ReplayKeyframes.GROUP_TRANSFORM);
+        boolean transformRecording = groups != null && groups.contains(ReplayProperties.GROUP_TRANSFORM);
 
-        this.recordingOld = transformRecording ? this.getReplay().properties.toData() : this.getReplay().keyframes.toData();
+        this.recordingOld = transformRecording ? this.getReplay().properties.toData() : this.getReplay().props.toData();
 
         if (transformRecording)
         {
@@ -598,23 +598,23 @@ public class UIFilmController extends UIElement implements GizmoViewport
         }
         else if (groups != null)
         {
-            if (groups.contains(ReplayKeyframes.GROUP_LEFT_STICK))
+            if (groups.contains(ReplayProperties.GROUP_LEFT_STICK))
             {
                 this.setMouseMode(1);
             }
-            else if (groups.contains(ReplayKeyframes.GROUP_RIGHT_STICK))
+            else if (groups.contains(ReplayProperties.GROUP_RIGHT_STICK))
             {
                 this.setMouseMode(2);
             }
-            else if (groups.contains(ReplayKeyframes.GROUP_TRIGGERS))
+            else if (groups.contains(ReplayProperties.GROUP_TRIGGERS))
             {
                 this.setMouseMode(3);
             }
-            else if (groups.contains(ReplayKeyframes.GROUP_EXTRA1))
+            else if (groups.contains(ReplayProperties.GROUP_EXTRA1))
             {
                 this.setMouseMode(4);
             }
-            else if (groups.contains(ReplayKeyframes.GROUP_EXTRA2))
+            else if (groups.contains(ReplayProperties.GROUP_EXTRA2))
             {
                 this.setMouseMode(5);
             }
@@ -689,17 +689,17 @@ public class UIFilmController extends UIElement implements GizmoViewport
             }
             else
             {
-                for (KeyframeChannel<?> channel : replay.keyframes.getChannels())
+                for (KeyframeChannel<?> channel : replay.props.getTracks())
                 {
                     channel.simplify();
                 }
 
-                BaseType newData = replay.keyframes.toData();
+                BaseType newData = replay.props.toData();
 
-                replay.keyframes.fromData(this.recordingOld);
-                replay.keyframes.preNotify();
-                replay.keyframes.fromData(newData);
-                replay.keyframes.postNotify();
+                replay.props.fromData(this.recordingOld);
+                replay.props.preNotify();
+                replay.props.fromData(newData);
+                replay.props.postNotify();
             }
 
             this.recordingOld = null;
@@ -1087,7 +1087,7 @@ public class UIFilmController extends UIElement implements GizmoViewport
                 UIKeys.FILM_CONTROLLER_INSERT_FRAME_DESCRIPTION,
                 (groups) ->
                 {
-                    BaseValue.edit(replay.keyframes, (keyframes) ->
+                    BaseValue.edit(replay.props, (keyframes) ->
                     {
                         keyframes.record(this.getTick(), this.getCurrentEntity(), groups);
                     });
@@ -1100,17 +1100,17 @@ public class UIFilmController extends UIElement implements GizmoViewport
         }
         else
         {
-            List<String> chosenGroups = Arrays.asList(ReplayKeyframes.GROUP_POSITION, ReplayKeyframes.GROUP_ROTATION);
+            List<String> chosenGroups = Arrays.asList(ReplayProperties.GROUP_POSITION, ReplayProperties.GROUP_ROTATION);
 
-            if (this.mouseMode == 1) chosenGroups = Collections.singletonList(ReplayKeyframes.GROUP_LEFT_STICK);
-            else if (this.mouseMode == 2) chosenGroups = Collections.singletonList(ReplayKeyframes.GROUP_RIGHT_STICK);
-            else if (this.mouseMode == 3) chosenGroups = Collections.singletonList(ReplayKeyframes.GROUP_TRIGGERS);
-            else if (this.mouseMode == 4) chosenGroups = Collections.singletonList(ReplayKeyframes.GROUP_EXTRA1);
-            else if (this.mouseMode == 5) chosenGroups = Collections.singletonList(ReplayKeyframes.GROUP_EXTRA2);
+            if (this.mouseMode == 1) chosenGroups = Collections.singletonList(ReplayProperties.GROUP_LEFT_STICK);
+            else if (this.mouseMode == 2) chosenGroups = Collections.singletonList(ReplayProperties.GROUP_RIGHT_STICK);
+            else if (this.mouseMode == 3) chosenGroups = Collections.singletonList(ReplayProperties.GROUP_TRIGGERS);
+            else if (this.mouseMode == 4) chosenGroups = Collections.singletonList(ReplayProperties.GROUP_EXTRA1);
+            else if (this.mouseMode == 5) chosenGroups = Collections.singletonList(ReplayProperties.GROUP_EXTRA2);
 
             final List<String> groups = chosenGroups;
 
-            BaseValue.edit(replay.keyframes, (keyframes) ->
+            BaseValue.edit(replay.props, (keyframes) ->
             {
                 keyframes.record(this.getTick(), this.getCurrentEntity(), groups);
             });

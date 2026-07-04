@@ -5,6 +5,7 @@ import mchorse.bbs_mod.settings.values.base.BaseKeyframeFactoryValue;
 import mchorse.bbs_mod.settings.values.base.BaseValue;
 import mchorse.bbs_mod.settings.values.base.BaseValueGroup;
 import mchorse.bbs_mod.ui.UIKeys;
+import mchorse.bbs_mod.ui.film.ICursor;
 import mchorse.bbs_mod.ui.film.IUIClipsDelegate;
 import mchorse.bbs_mod.ui.film.UIClipsPanel;
 import mchorse.bbs_mod.ui.film.replays.UIReplaysEditor;
@@ -72,11 +73,11 @@ public class UIFieldBinding
      * Whole-value edit choke point: auto-key at the playhead when the property
      * is animated, plain static set otherwise.
      */
-    public static <T> void set(IUIClipsDelegate editor, BaseKeyframeFactoryValue<T> property, T value)
+    public static <T> void set(ICursor cursor, BaseKeyframeFactoryValue<T> property, T value)
     {
         if (property.isAnimated())
         {
-            float tick = cursorTick(editor, property);
+            float tick = cursorTick(cursor, property);
 
             BaseValue.edit(property, (p) -> AutoKey.ensureKeyframe(p.getTrack(), tick).setValue(value));
         }
@@ -91,11 +92,11 @@ public class UIFieldBinding
      * angles): the mutator receives the keyframe's value at the playhead when
      * animated, or the static value underneath otherwise.
      */
-    public static <T> void edit(IUIClipsDelegate editor, BaseKeyframeFactoryValue<T> property, Consumer<T> mutator)
+    public static <T> void edit(ICursor cursor, BaseKeyframeFactoryValue<T> property, Consumer<T> mutator)
     {
         if (property.isAnimated())
         {
-            float tick = cursorTick(editor, property);
+            float tick = cursorTick(cursor, property);
 
             BaseValue.edit(property, (p) -> mutator.accept(AutoKey.ensureKeyframe(p.getTrack(), tick).getValue()));
         }
@@ -106,19 +107,20 @@ public class UIFieldBinding
     }
 
     /**
-     * The playhead tick in the coordinate space of the property's track (i.e.
-     * relative to the owning clip, clamped to its duration).
+     * The playhead tick in the coordinate space of the property's track: film
+     * absolute for properties without an owning clip (replay properties),
+     * clip-relative (clamped to its duration) for clip properties.
      */
-    public static float cursorTick(IUIClipsDelegate editor, BaseKeyframeFactoryValue<?> property)
+    public static float cursorTick(ICursor cursor, BaseKeyframeFactoryValue<?> property)
     {
         Clip clip = findClip(property);
 
         if (clip == null)
         {
-            return editor.getCursor();
+            return cursor.getCursor();
         }
 
-        return MathUtils.clamp(editor.getCursor() - clip.tick.get(), 0, clip.duration.get());
+        return MathUtils.clamp(cursor.getCursor() - clip.tick.get(), 0, clip.duration.get());
     }
 
     public static Clip findClip(BaseValue property)

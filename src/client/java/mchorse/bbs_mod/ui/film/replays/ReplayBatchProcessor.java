@@ -1,6 +1,8 @@
 package mchorse.bbs_mod.ui.film.replays;
 
 import mchorse.bbs_mod.film.replays.Replay;
+import mchorse.bbs_mod.settings.values.base.BaseKeyframeFactoryValue;
+import mchorse.bbs_mod.settings.values.base.BaseValue;
 import mchorse.bbs_mod.math.IExpression;
 import mchorse.bbs_mod.math.MathBuilder;
 import mchorse.bbs_mod.utils.keyframes.Keyframe;
@@ -98,7 +100,7 @@ public class ReplayBatchProcessor
 
             for (String s : selectedProperties)
             {
-                KeyframeChannel channel = (KeyframeChannel) replay.replay.keyframes.get(s);
+                KeyframeChannel channel = track(replay.replay, s);
 
                 if (channel == null)
                 {
@@ -411,9 +413,9 @@ public class ReplayBatchProcessor
     {
         for (VisibleReplay replay : selected)
         {
-            KeyframeChannel xChannel = (KeyframeChannel) replay.replay.keyframes.get("x");
-            KeyframeChannel yChannel = (KeyframeChannel) replay.replay.keyframes.get("y");
-            KeyframeChannel zChannel = (KeyframeChannel) replay.replay.keyframes.get("z");
+            KeyframeChannel xChannel = track(replay.replay, "x");
+            KeyframeChannel yChannel = track(replay.replay, "y");
+            KeyframeChannel zChannel = track(replay.replay, "z");
 
             if (xChannel == null || yChannel == null || zChannel == null)
             {
@@ -436,9 +438,9 @@ public class ReplayBatchProcessor
 
     private static Error lookAt(List<VisibleReplay> selected, Replay target)
     {
-        KeyframeChannel targetX = (KeyframeChannel) target.keyframes.get("x");
-        KeyframeChannel targetY = (KeyframeChannel) target.keyframes.get("y");
-        KeyframeChannel targetZ = (KeyframeChannel) target.keyframes.get("z");
+        KeyframeChannel targetX = track(target, "x");
+        KeyframeChannel targetY = track(target, "y");
+        KeyframeChannel targetZ = track(target, "z");
 
         if (targetX == null || targetY == null || targetZ == null)
         {
@@ -452,17 +454,17 @@ public class ReplayBatchProcessor
                 continue;
             }
 
-            KeyframeChannel srcX = (KeyframeChannel) replay.replay.keyframes.get("x");
-            KeyframeChannel srcY = (KeyframeChannel) replay.replay.keyframes.get("y");
-            KeyframeChannel srcZ = (KeyframeChannel) replay.replay.keyframes.get("z");
+            KeyframeChannel srcX = track(replay.replay, "x");
+            KeyframeChannel srcY = track(replay.replay, "y");
+            KeyframeChannel srcZ = track(replay.replay, "z");
 
             if (srcX == null || srcY == null || srcZ == null)
             {
                 return Error.NEED_POSITION_CHANNELS;
             }
 
-            KeyframeChannel yaw = (KeyframeChannel) replay.replay.keyframes.get("yaw");
-            KeyframeChannel pitch = (KeyframeChannel) replay.replay.keyframes.get("pitch");
+            KeyframeChannel yaw = track(replay.replay, "yaw");
+            KeyframeChannel pitch = track(replay.replay, "pitch");
 
             if (yaw == null || pitch == null)
             {
@@ -472,13 +474,13 @@ public class ReplayBatchProcessor
             applyLookAtToChannel(yaw, srcX, srcY, srcZ, targetX, targetY, targetZ, true);
             applyLookAtToChannel(pitch, srcX, srcY, srcZ, targetX, targetY, targetZ, false);
 
-            KeyframeChannel headYaw = (KeyframeChannel) replay.replay.keyframes.get("headYaw");
+            KeyframeChannel headYaw = track(replay.replay, "headYaw");
             if (headYaw != null)
             {
                 applyLookAtToChannel(headYaw, srcX, srcY, srcZ, targetX, targetY, targetZ, true);
             }
 
-            KeyframeChannel bodyYaw = (KeyframeChannel) replay.replay.keyframes.get("bodyYaw");
+            KeyframeChannel bodyYaw = track(replay.replay, "bodyYaw");
             if (bodyYaw != null)
             {
                 applyLookAtToChannel(bodyYaw, srcX, srcY, srcZ, targetX, targetY, targetZ, true);
@@ -548,9 +550,33 @@ public class ReplayBatchProcessor
         return -Math.atan2(dy, h) * (180D / Math.PI);
     }
 
+    /**
+     * Resolve a replay property's keyframe track by id, attaching one (seeded
+     * with the static value at tick 0) when absent — batch operations are
+     * keyframe transforms, so they always need keyframes to work on.
+     */
+    private static KeyframeChannel track(Replay replay, String id)
+    {
+        BaseValue value = replay.props.get(id);
+
+        if (!(value instanceof BaseKeyframeFactoryValue<?> property))
+        {
+            return null;
+        }
+
+        KeyframeChannel track = property.createTrack();
+
+        if (track.isEmpty())
+        {
+            track.insert(0, ((BaseKeyframeFactoryValue) property).getFactory().copy(property.get()));
+        }
+
+        return track;
+    }
+
     private static void applyDelta(Replay replay, String id, double delta)
     {
-        KeyframeChannel channel = (KeyframeChannel) replay.keyframes.get(id);
+        KeyframeChannel channel = track(replay, id);
 
         if (channel == null || !KeyframeFactories.isNumeric(channel.getFactory()))
         {

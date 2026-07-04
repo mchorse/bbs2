@@ -96,9 +96,9 @@ public abstract class BaseFilmController
     private static Vector3d getCameraRelativeAnchor(Replay replay)
     {
         Vector3d anchor = new Vector3d(
-            replay.keyframes.x.interpolate(0F) + replay.relativeOffset.get().x,
-            replay.keyframes.y.interpolate(0F) + replay.relativeOffset.get().y,
-            replay.keyframes.z.interpolate(0F) + replay.relativeOffset.get().z
+            replay.props.x.evaluateAt(0F) + replay.relativeOffset.get().x,
+            replay.props.y.evaluateAt(0F) + replay.relativeOffset.get().y,
+            replay.props.z.evaluateAt(0F) + replay.relativeOffset.get().z
         );
         Point filmRelative = Film.getRelativeCoordinates(replay);
 
@@ -763,7 +763,7 @@ public abstract class BaseFilmController
                 int ticks = replay.getTick(this.getTick());
 
                 entity.setForm(FormUtils.copy(replay.form.get()));
-                replay.keyframes.apply(ticks, entity);
+                replay.props.apply(ticks, entity);
                 entity.setPrevX(entity.getX());
                 entity.setPrevY(entity.getY());
                 entity.setPrevZ(entity.getZ());
@@ -828,20 +828,20 @@ public abstract class BaseFilmController
                         if (anEntity instanceof ActorEntity actor)
                         {
                             /* Force synchronize entity angles */
-                            actor.setYaw(replay.keyframes.yaw.interpolate(ticks).floatValue());
-                            actor.setHeadYaw(replay.keyframes.headYaw.interpolate(ticks).floatValue());
-                            actor.setBodyYaw(replay.keyframes.bodyYaw.interpolate(ticks).floatValue());
-                            actor.setPitch(replay.keyframes.pitch.interpolate(ticks).floatValue());
+                            actor.setYaw(replay.props.yaw.evaluateAt(ticks).floatValue());
+                            actor.setHeadYaw(replay.props.headYaw.evaluateAt(ticks).floatValue());
+                            actor.setBodyYaw(replay.props.bodyYaw.evaluateAt(ticks).floatValue());
+                            actor.setPitch(replay.props.pitch.evaluateAt(ticks).floatValue());
                             replay.applyClientActions(ticks, new MCEntity(anEntity), this.film);
                         }
                         else if (anEntity instanceof PlayerEntity player)
                         {
-                            double x = replay.keyframes.x.interpolate(ticks);
-                            double y = replay.keyframes.y.interpolate(ticks);
-                            double z = replay.keyframes.z.interpolate(ticks);
-                            double prevX = replay.keyframes.x.interpolate(ticks - 1);
-                            double prevY = replay.keyframes.y.interpolate(ticks - 1);
-                            double prevZ = replay.keyframes.z.interpolate(ticks - 1);
+                            double x = replay.props.x.evaluateAt(ticks);
+                            double y = replay.props.y.evaluateAt(ticks);
+                            double z = replay.props.z.evaluateAt(ticks);
+                            double prevX = replay.props.x.evaluateAt(ticks - 1);
+                            double prevY = replay.props.y.evaluateAt(ticks - 1);
+                            double prevZ = replay.props.z.evaluateAt(ticks - 1);
 
                             player.setVelocity(x - prevX, y - prevY, z - prevZ);
                         }
@@ -884,11 +884,11 @@ public abstract class BaseFilmController
                         if (anEntity instanceof PlayerEntity player)
                         {
                             Point relative = this.film.relativeCoordinates.get();
-                            double x = replay.keyframes.x.interpolate(ticks) + relative.x;
-                            double y = replay.keyframes.y.interpolate(ticks) + relative.y;
-                            double z = replay.keyframes.z.interpolate(ticks) + relative.z;
-                            boolean sneaking = replay.keyframes.sneaking.interpolate(ticks) > 0;
-                            boolean grounded = replay.keyframes.grounded.interpolate(ticks) > 0;
+                            double x = replay.props.x.evaluateAt(ticks) + relative.x;
+                            double y = replay.props.y.evaluateAt(ticks) + relative.y;
+                            double z = replay.props.z.evaluateAt(ticks) + relative.z;
+                            boolean sneaking = replay.props.sneaking.evaluateAt(ticks) > 0;
+                            boolean grounded = replay.props.grounded.evaluateAt(ticks) > 0;
 
                             Vec3d pos = player.getPos();
 
@@ -920,7 +920,7 @@ public abstract class BaseFilmController
                                 playerEntity.input.sneaking = sneaking;
                             }
 
-                            player.fallDistance = replay.keyframes.fall.interpolate(ticks).floatValue();
+                            player.fallDistance = replay.props.fall.evaluateAt(ticks).floatValue();
                         }
                     }
                 }
@@ -940,7 +940,7 @@ public abstract class BaseFilmController
 
     protected void applyReplay(Replay replay, int ticks, IEntity entity)
     {
-        replay.keyframes.apply(ticks, entity);
+        replay.props.apply(ticks, entity);
         replay.applyClientActions(ticks, entity, this.film);
     }
 
@@ -992,9 +992,9 @@ public abstract class BaseFilmController
                             this.applyTargetOverrides(replay, form, tick + delta, delta);
                         }
 
-                        float yawHead = replay.keyframes.headYaw.interpolate(tick + delta).floatValue();
-                        float yawBody = replay.keyframes.bodyYaw.interpolate(tick + delta).floatValue();
-                        float pitch = replay.keyframes.pitch.interpolate(tick + delta).floatValue();
+                        float yawHead = replay.props.headYaw.evaluateAt(tick + delta).floatValue();
+                        float yawBody = replay.props.bodyYaw.evaluateAt(tick + delta).floatValue();
+                        float pitch = replay.props.pitch.evaluateAt(tick + delta).floatValue();
 
                         player.setYaw(yawHead);
                         player.setHeadYaw(yawHead);

@@ -264,7 +264,7 @@ public class UIFilmPropertiesPanel extends UIElement
 
         for (Replay replay : this.film.replays.getList())
         {
-            for (KeyframeChannel<?> channel : replay.keyframes.getChannels())
+            for (KeyframeChannel<?> channel : replay.props.getTracks())
             {
                 channel.insertSpace(cursor, amount);
             }

@@ -36,6 +36,7 @@ import mchorse.bbs_mod.ui.utils.icons.Icons;
 import mchorse.bbs_mod.ui.utils.presets.UICopyPasteController;
 import mchorse.bbs_mod.ui.utils.presets.UIPresetContextMenu;
 import mchorse.bbs_mod.ui.utils.renderers.TimelineRulerRenderer;
+import mchorse.bbs_mod.settings.values.numeric.ValueDouble;
 import mchorse.bbs_mod.utils.MathUtils;
 import mchorse.bbs_mod.utils.clips.Clip;
 import mchorse.bbs_mod.utils.clips.Clips;
@@ -43,6 +44,7 @@ import mchorse.bbs_mod.utils.clips.Envelope;
 import mchorse.bbs_mod.utils.colors.Colors;
 import mchorse.bbs_mod.utils.factory.IFactory;
 import mchorse.bbs_mod.utils.keyframes.Keyframe;
+import mchorse.bbs_mod.utils.keyframes.KeyframeChannel;
 import mchorse.bbs_mod.utils.presets.PresetManager;
 import org.joml.Vector3i;
 import org.lwjgl.glfw.GLFW;
@@ -620,12 +622,12 @@ public class UIClips extends UIElement
 
                     clip.fov.insert(0, 50D);
 
-                    clip.x.copyKeyframes(replay.keyframes.x);
-                    clip.y.copyKeyframes(replay.keyframes.y);
-                    clip.z.copyKeyframes(replay.keyframes.z);
+                    this.copyProperty(clip.x, replay.props.x);
+                    this.copyProperty(clip.y, replay.props.y);
+                    this.copyProperty(clip.z, replay.props.z);
 
-                    clip.yaw.copyKeyframes(replay.keyframes.yaw);
-                    clip.pitch.copyKeyframes(replay.keyframes.pitch);
+                    this.copyProperty(clip.yaw, replay.props.yaw);
+                    this.copyProperty(clip.pitch, replay.props.pitch);
 
                     for (Keyframe<Double> keyframe : clip.yaw.getKeyframes())
                     {
@@ -649,6 +651,22 @@ public class UIClips extends UIElement
                 });
             }
         });
+    }
+
+    /**
+     * Copy a replay property's animation into a keyframe clip channel: the
+     * whole track when animated, a single keyframe of the static value otherwise.
+     */
+    private void copyProperty(KeyframeChannel<Double> channel, ValueDouble property)
+    {
+        if (property.isAnimated())
+        {
+            channel.copyKeyframes(property.getTrack());
+        }
+        else
+        {
+            channel.insert(0, property.get());
+        }
     }
 
     /**

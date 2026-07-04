@@ -7,7 +7,7 @@ import mchorse.bbs_mod.camera.utils.TimeUtils;
 import mchorse.bbs_mod.client.BBSRendering;
 import mchorse.bbs_mod.film.replays.FormProperties;
 import mchorse.bbs_mod.film.replays.Inventory;
-import mchorse.bbs_mod.film.replays.ReplayKeyframes;
+import mchorse.bbs_mod.film.replays.ReplayProperties;
 import mchorse.bbs_mod.forms.FormUtils;
 import mchorse.bbs_mod.forms.entities.MCEntity;
 import mchorse.bbs_mod.forms.forms.Form;
@@ -42,7 +42,7 @@ import java.util.List;
 
 public class Recorder extends WorldFilmController
 {
-    public ReplayKeyframes keyframes = new ReplayKeyframes("keyframes");
+    public ReplayProperties props = new ReplayProperties("props");
     public FormProperties properties = new FormProperties("properties");
     public Inventory inventory = new Inventory("inventory");
 
@@ -170,7 +170,7 @@ public class Recorder extends WorldFilmController
 
             /* This recorder's keyframes are detached from the film, so the film's
              * relative coordinates must be passed explicitly. */
-            this.keyframes.record(this.tick, morph.entity, null, this.film.relativeCoordinates.get());
+            this.props.record(this.tick, morph.entity, null, this.film.relativeCoordinates.get());
             this.recordMobs();
         }
 
@@ -210,7 +210,7 @@ public class Recorder extends WorldFilmController
         {
             if (mob.entity.getMcEntity().isAlive())
             {
-                mob.keyframes.record(this.tick, mob.entity, null, this.film.relativeCoordinates.get());
+                mob.props.record(this.tick, mob.entity, null, this.film.relativeCoordinates.get());
             }
         }
     }
@@ -223,7 +223,7 @@ public class Recorder extends WorldFilmController
     {
         public final MobForm form;
         public final MCEntity entity;
-        public final ReplayKeyframes keyframes = new ReplayKeyframes("keyframes");
+        public final ReplayProperties props = new ReplayProperties("props");
 
         public RecordedMob(MobForm form, Entity mcEntity)
         {

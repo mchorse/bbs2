@@ -14,7 +14,7 @@ import mchorse.bbs_mod.data.types.ListType;
 import mchorse.bbs_mod.data.types.MapType;
 import mchorse.bbs_mod.film.Film;
 import mchorse.bbs_mod.film.replays.Replay;
-import mchorse.bbs_mod.film.replays.ReplayKeyframes;
+import mchorse.bbs_mod.film.replays.ReplayProperties;
 import mchorse.bbs_mod.film.replays.Replays;
 import mchorse.bbs_mod.forms.FormUtils;
 import mchorse.bbs_mod.forms.FormUtilsClient;
@@ -28,6 +28,7 @@ import mchorse.bbs_mod.math.IExpression;
 import mchorse.bbs_mod.math.MathBuilder;
 import mchorse.bbs_mod.resources.Link;
 import mchorse.bbs_mod.settings.values.IValueListener;
+import mchorse.bbs_mod.settings.values.base.BaseKeyframeFactoryValue;
 import mchorse.bbs_mod.settings.values.base.BaseValue;
 import mchorse.bbs_mod.settings.values.core.ValueForm;
 import mchorse.bbs_mod.settings.values.core.ValueLink;
@@ -970,9 +971,14 @@ public class UIReplayList extends UIList<ReplayListEntry>
                 {
                     String id = entry.getKey();
                     UIKeyframes.PastedKeyframes pastedKeyframes = entry.getValue();
-                    KeyframeChannel channel = (KeyframeChannel) replay.keyframes.get(id);
+                    KeyframeChannel channel = null;
 
-                    if (channel == null || channel.getFactory() != pastedKeyframes.factory)
+                    if (replay.props.get(id) instanceof BaseKeyframeFactoryValue<?> property && property.getFactory() == pastedKeyframes.factory)
+                    {
+                        channel = property.createTrack();
+                    }
+
+                    if (channel == null)
                     {
                         channel = replay.properties.getOrCreate(replay.form.get(), id);
                     }
@@ -1104,18 +1110,18 @@ public class UIReplayList extends UIList<ReplayListEntry>
         ArrayList<String> out = new ArrayList<>();
         HashSet<String> added = new HashSet<>();
 
-        for (String id : ReplayKeyframes.CURATED_CHANNELS)
+        for (String id : ReplayProperties.CURATED_PROPERTIES)
         {
-            BaseValue baseValue = replay.keyframes.get(id);
+            BaseValue baseValue = replay.props.get(id);
 
-            if (baseValue instanceof KeyframeChannel<?> channel && KeyframeFactories.isNumeric(channel.getFactory()))
+            if (baseValue instanceof BaseKeyframeFactoryValue<?> property && KeyframeFactories.isNumeric(property.getFactory()))
             {
                 out.add(id);
                 added.add(id);
             }
         }
 
-        for (KeyframeChannel<?> channel : replay.keyframes.getChannels())
+        for (KeyframeChannel<?> channel : replay.props.getTracks())
         {
             if (!KeyframeFactories.isNumeric(channel.getFactory()) || added.contains(channel.getId()))
             {
@@ -1964,13 +1970,13 @@ public class UIReplayList extends UIList<ReplayListEntry>
 
             float yaw = position.angle.yaw - 180;
 
-            replay.keyframes.x.insert(i, position.point.x);
-            replay.keyframes.y.insert(i, position.point.y);
-            replay.keyframes.z.insert(i, position.point.z);
-            replay.keyframes.yaw.insert(i, (double) yaw);
-            replay.keyframes.headYaw.insert(i, (double) yaw);
-            replay.keyframes.bodyYaw.insert(i, (double) yaw);
-            replay.keyframes.pitch.insert(i, (double) position.angle.pitch);
+            replay.props.x.createTrack().insert(i, position.point.x);
+            replay.props.y.createTrack().insert(i, position.point.y);
+            replay.props.z.createTrack().insert(i, position.point.z);
+            replay.props.yaw.createTrack().insert(i, (double) yaw);
+            replay.props.headYaw.createTrack().insert(i, (double) yaw);
+            replay.props.bodyYaw.createTrack().insert(i, (double) yaw);
+            replay.props.pitch.createTrack().insert(i, (double) position.angle.pitch);
         }
 
         this.refreshReplayList();
@@ -2036,9 +2042,11 @@ public class UIReplayList extends UIList<ReplayListEntry>
 
         replay.shadow.set(properties.isShadow());
         replay.form.set(FormUtils.copy(properties.getForm()));
-        replay.keyframes.x.insert(0, x);
-        replay.keyframes.y.insert(0, y);
-        replay.keyframes.z.insert(0, z);
+
+        /* Static properties — a model block position needs no keyframes */
+        replay.props.x.set(x);
+        replay.props.y.set(y);
+        replay.props.z.set(z);
 
         if (!transform.isDefault())
         {
@@ -2048,9 +2056,9 @@ public class UIReplayList extends UIList<ReplayListEntry>
             ) {
                 double yaw = -Math.toDegrees(transform.rotate.y);
 
-                replay.keyframes.yaw.insert(0, yaw);
-                replay.keyframes.headYaw.insert(0, yaw);
-                replay.keyframes.bodyYaw.insert(0, yaw);
+                replay.props.yaw.set(yaw);
+                replay.props.headYaw.set(yaw);
+                replay.props.bodyYaw.set(yaw);
             }
             else
             {
@@ -2086,14 +2094,15 @@ public class UIReplayList extends UIList<ReplayListEntry>
 
         replay.category.set("");
 
-        replay.keyframes.x.insert(0, position.x - relative.x);
-        replay.keyframes.y.insert(0, position.y - relative.y);
-        replay.keyframes.z.insert(0, position.z - relative.z);
+        /* Static properties — a freshly placed replay needs no keyframes */
+        replay.props.x.set(position.x - relative.x);
+        replay.props.y.set(position.y - relative.y);
+        replay.props.z.set(position.z - relative.z);
 
-        replay.keyframes.pitch.insert(0, (double) pitch);
-        replay.keyframes.yaw.insert(0, (double) yaw);
-        replay.keyframes.headYaw.insert(0, (double) yaw);
-        replay.keyframes.bodyYaw.insert(0, (double) yaw);
+        replay.props.pitch.set((double) pitch);
+        replay.props.yaw.set((double) yaw);
+        replay.props.headYaw.set((double) yaw);
+        replay.props.bodyYaw.set((double) yaw);
 
         this.refreshReplayList();
         this.update();

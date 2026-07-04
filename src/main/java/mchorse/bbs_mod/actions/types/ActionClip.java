@@ -4,7 +4,7 @@ import mchorse.bbs_mod.actions.SuperFakePlayer;
 import mchorse.bbs_mod.camera.data.Point;
 import mchorse.bbs_mod.film.Film;
 import mchorse.bbs_mod.film.replays.Replay;
-import mchorse.bbs_mod.film.replays.ReplayKeyframes;
+import mchorse.bbs_mod.film.replays.ReplayProperties;
 import mchorse.bbs_mod.forms.entities.IEntity;
 import mchorse.bbs_mod.settings.values.numeric.ValueInt;
 import mchorse.bbs_mod.utils.clips.Clip;
@@ -80,15 +80,15 @@ public abstract class ActionClip extends Clip
 
     protected void applyPositionRotation(SuperFakePlayer player, Film film, Replay replay, int tick)
     {
-        ReplayKeyframes keyframes = replay.keyframes;
+        ReplayProperties props = replay.props;
         Point relative = film == null ? Point.ZERO : film.relativeCoordinates.get();
 
-        player.setPosition(keyframes.x.interpolate(tick) + relative.x, keyframes.y.interpolate(tick) + relative.y, keyframes.z.interpolate(tick) + relative.z);
-        player.setYaw(keyframes.yaw.interpolate(tick).floatValue());
-        player.setHeadYaw(keyframes.headYaw.interpolate(tick).floatValue());
-        player.setBodyYaw(keyframes.bodyYaw.interpolate(tick).floatValue());
-        player.setPitch(keyframes.pitch.interpolate(tick).floatValue());
-        player.setStackInHand(Hand.MAIN_HAND, keyframes.mainHand.interpolate(tick, ItemStack.EMPTY).copy());
-        player.setStackInHand(Hand.OFF_HAND, keyframes.offHand.interpolate(tick, ItemStack.EMPTY).copy());
+        player.setPosition(props.x.evaluateAt(tick) + relative.x, props.y.evaluateAt(tick) + relative.y, props.z.evaluateAt(tick) + relative.z);
+        player.setYaw(props.yaw.evaluateAt(tick).floatValue());
+        player.setHeadYaw(props.headYaw.evaluateAt(tick).floatValue());
+        player.setBodyYaw(props.bodyYaw.evaluateAt(tick).floatValue());
+        player.setPitch(props.pitch.evaluateAt(tick).floatValue());
+        player.setStackInHand(Hand.MAIN_HAND, props.mainHand.evaluateAt(tick).copy());
+        player.setStackInHand(Hand.OFF_HAND, props.offHand.evaluateAt(tick).copy());
     }
 }
