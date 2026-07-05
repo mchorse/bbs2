@@ -66,44 +66,45 @@ public class UIReplayEntityProperties extends UIElement
 
         ReplayProperties props = replay.props;
 
-        UISection position = new UISection(UIKeys.FILM_REPLAY_PROPS_POSITION);
-        UISection velocity = new UISection(UIKeys.FILM_REPLAY_PROPS_VELOCITY);
-        UISection rotation = new UISection(UIKeys.FILM_REPLAY_PROPS_ROTATION);
-        UISection state = new UISection(UIKeys.FILM_REPLAY_PROPS_STATE);
-        UISection input = new UISection(UIKeys.FILM_REPLAY_PROPS_INPUT);
-        UISection equipment = new UISection(UIKeys.FILM_REPLAY_PROPS_EQUIPMENT);
+        UISection equipment = new UISection(UIKeys.FILM_REPLAY_PROPS_EQUIPMENT).tooltip(UIKeys.FILM_REPLAY_PROPS_EQUIPMENT_TOOLTIP);
+        UISection position = new UISection(UIKeys.FILM_REPLAY_PROPS_POSITION).tooltip(UIKeys.FILM_REPLAY_PROPS_POSITION_TOOLTIP);
+        UISection rotation = new UISection(UIKeys.FILM_REPLAY_PROPS_ROTATION).tooltip(UIKeys.FILM_REPLAY_PROPS_ROTATION_TOOLTIP);
+        UISection velocity = new UISection(UIKeys.FILM_REPLAY_PROPS_VELOCITY).tooltip(UIKeys.FILM_REPLAY_PROPS_VELOCITY_TOOLTIP);
+        UISection state = new UISection(UIKeys.FILM_REPLAY_PROPS_STATE).tooltip(UIKeys.FILM_REPLAY_PROPS_STATE_TOOLTIP);
+        UISection input = new UISection(UIKeys.FILM_REPLAY_PROPS_INPUT).tooltip(UIKeys.FILM_REPLAY_PROPS_INPUT_TOOLTIP);
 
-        position.fields.add(UI.row(this.trackpad(props.x), this.trackpad(props.y), this.trackpad(props.z)));
-        velocity.fields.add(
-            UI.row(this.trackpad(props.vX), this.trackpad(props.vY), this.trackpad(props.vZ)),
-            this.trackpad(props.fall)
+        equipment.fields.add(
+            UI.row(this.item(props.mainHand, UIKeys.FILM_REPLAY_PROPS_MAIN_HAND), this.item(props.offHand, UIKeys.FILM_REPLAY_PROPS_OFF_HAND)),
+            UI.row(this.item(props.armorHead, UIKeys.FILM_REPLAY_PROPS_ARMOR_HEAD), this.item(props.armorChest, UIKeys.FILM_REPLAY_PROPS_ARMOR_CHEST)),
+            UI.row(this.item(props.armorLegs, UIKeys.FILM_REPLAY_PROPS_ARMOR_LEGS), this.item(props.armorFeet, UIKeys.FILM_REPLAY_PROPS_ARMOR_FEET)),
+            this.slot(props.selectedSlot, UIKeys.FILM_REPLAY_PROPS_SELECTED_SLOT)
         );
+        position.fields.add(UI.row(this.trackpad(props.x, UIKeys.FILM_REPLAY_PROPS_POS_X), this.trackpad(props.y, UIKeys.FILM_REPLAY_PROPS_POS_Y), this.trackpad(props.z, UIKeys.FILM_REPLAY_PROPS_POS_Z)));
         rotation.fields.add(
-            UI.row(this.trackpad(props.yaw), this.trackpad(props.pitch)),
-            UI.row(this.trackpad(props.headYaw), this.trackpad(props.bodyYaw))
+            UI.row(this.trackpad(props.yaw, UIKeys.FILM_REPLAY_PROPS_YAW), this.trackpad(props.pitch, UIKeys.FILM_REPLAY_PROPS_PITCH)),
+            UI.row(this.trackpad(props.headYaw, UIKeys.FILM_REPLAY_PROPS_HEAD_YAW), this.trackpad(props.bodyYaw, UIKeys.FILM_REPLAY_PROPS_BODY_YAW))
+        );
+        velocity.fields.add(
+            UI.row(this.trackpad(props.vX, UIKeys.FILM_REPLAY_PROPS_VEL_X), this.trackpad(props.vY, UIKeys.FILM_REPLAY_PROPS_VEL_Y), this.trackpad(props.vZ, UIKeys.FILM_REPLAY_PROPS_VEL_Z)),
+            this.trackpad(props.fall, UIKeys.FILM_REPLAY_PROPS_FALL)
         );
         state.fields.add(
             this.toggle(UIKeys.FILM_REPLAY_PROPS_SNEAKING, props.sneaking),
             this.toggle(UIKeys.FILM_REPLAY_PROPS_SPRINTING, props.sprinting),
             this.toggle(UIKeys.FILM_REPLAY_PROPS_GROUNDED, props.grounded),
-            this.trackpad(props.damage)
+            this.trackpad(props.damage, UIKeys.FILM_REPLAY_PROPS_DAMAGE)
         );
         input.fields.add(
-            UI.row(this.trackpad(props.stickLeftX), this.trackpad(props.stickLeftY)),
-            UI.row(this.trackpad(props.stickRightX), this.trackpad(props.stickRightY)),
-            UI.row(this.trackpad(props.triggerLeft), this.trackpad(props.triggerRight)),
-            UI.row(this.trackpad(props.extra1X), this.trackpad(props.extra1Y)),
-            UI.row(this.trackpad(props.extra2X), this.trackpad(props.extra2Y))
-        );
-        equipment.fields.add(
-            UI.row(this.item(props.mainHand), this.item(props.offHand)),
-            UI.row(this.item(props.armorHead), this.item(props.armorChest)),
-            UI.row(this.item(props.armorLegs), this.item(props.armorFeet)),
-            this.slot(props.selectedSlot)
+            UI.row(this.trackpad(props.stickLeftX, UIKeys.FILM_REPLAY_PROPS_STICK_LEFT_X), this.trackpad(props.stickLeftY, UIKeys.FILM_REPLAY_PROPS_STICK_LEFT_Y)),
+            UI.row(this.trackpad(props.stickRightX, UIKeys.FILM_REPLAY_PROPS_STICK_RIGHT_X), this.trackpad(props.stickRightY, UIKeys.FILM_REPLAY_PROPS_STICK_RIGHT_Y)),
+            UI.row(this.trackpad(props.triggerLeft, UIKeys.FILM_REPLAY_PROPS_TRIGGER_LEFT), this.trackpad(props.triggerRight, UIKeys.FILM_REPLAY_PROPS_TRIGGER_RIGHT)),
+            UI.row(this.trackpad(props.extra1X, UIKeys.FILM_REPLAY_PROPS_EXTRA1_X), this.trackpad(props.extra1Y, UIKeys.FILM_REPLAY_PROPS_EXTRA1_Y)),
+            UI.row(this.trackpad(props.extra2X, UIKeys.FILM_REPLAY_PROPS_EXTRA2_X), this.trackpad(props.extra2Y, UIKeys.FILM_REPLAY_PROPS_EXTRA2_Y))
         );
 
-        UISection[] sections = {position, rotation, velocity, state, input, equipment};
-        String[] ids = {"position", "velocity", "rotation", "state", "input", "equipment"};
+        /* Equipment first (user-requested), then movement/rotation/velocity/state/input */
+        UISection[] sections = {equipment, position, rotation, velocity, state, input};
+        String[] ids = {"equipment", "position", "rotation", "velocity", "state", "input"};
 
         for (int i = 0; i < sections.length; i++)
         {
@@ -138,11 +139,11 @@ public class UIReplayEntityProperties extends UIElement
         super.render(context);
     }
 
-    private UITrackpad trackpad(ValueDouble property)
+    private UITrackpad trackpad(ValueDouble property, IKey label)
     {
         UITrackpad trackpad = new UITrackpad((v) -> UIFieldBinding.set(this.filmPanel, property, v));
 
-        trackpad.tooltip(IKey.constant(property.getId()));
+        trackpad.tooltip(label);
         UIFieldBinding.replayMenu(trackpad, this.filmPanel, property);
         UIFieldBinding.sync(trackpad, this.filmPanel, property);
 
@@ -159,23 +160,23 @@ public class UIReplayEntityProperties extends UIElement
         return toggle;
     }
 
-    private UITrackpad slot(ValueInt property)
+    private UITrackpad slot(ValueInt property, IKey label)
     {
         UITrackpad trackpad = new UITrackpad((v) -> UIFieldBinding.set(this.filmPanel, property, v.intValue()));
 
         trackpad.integer().limit(0, 8);
-        trackpad.tooltip(IKey.constant(property.getId()));
+        trackpad.tooltip(label);
         UIFieldBinding.replayMenu(trackpad, this.filmPanel, property);
         UIFieldBinding.sync(trackpad, this.filmPanel, property);
 
         return trackpad;
     }
 
-    private UIItemStack item(ValueItemStack property)
+    private UIItemStack item(ValueItemStack property, IKey label)
     {
         UIItemStack item = new UIItemStack((stack) -> UIFieldBinding.set(this.filmPanel, property, stack));
 
-        item.tooltip(IKey.constant(property.getId()));
+        item.tooltip(label);
         UIFieldBinding.replayMenu(item, this.filmPanel, property);
         UIFieldBinding.sync(item, this.filmPanel, () -> false, () -> property, item::setStack);
 

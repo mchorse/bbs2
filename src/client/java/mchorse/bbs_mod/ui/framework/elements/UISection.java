@@ -63,6 +63,13 @@ public class UISection extends UIElement
             public void render(UIContext context)
             {
                 UISection.this.renderHeader(context, this);
+
+                /* renderHeader stands in for the base render, which is what registers a
+                 * hovered element's tooltip — so do it here, or the header tooltip never shows */
+                if (this.tooltip != null && this.area.isInside(context))
+                {
+                    context.tooltip.set(context, this);
+                }
             }
         };
         this.title.h(HEADER_HEIGHT);
@@ -94,6 +101,17 @@ public class UISection extends UIElement
     public UISection title(IKey title)
     {
         this.title.label = title;
+
+        return this;
+    }
+
+    /**
+     * Attach an explanatory tooltip to the section's header row (only the header, so the
+     * fields below stay tooltip-free when the section is expanded).
+     */
+    public UISection tooltip(IKey tooltip)
+    {
+        this.title.tooltip(tooltip);
 
         return this;
     }

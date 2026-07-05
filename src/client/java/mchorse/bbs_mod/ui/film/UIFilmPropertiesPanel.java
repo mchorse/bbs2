@@ -79,10 +79,10 @@ public class UIFilmPropertiesPanel extends UIElement
         this.filmPanel = filmPanel;
 
         this.properties = UI.scrollView(UIConstants.MARGIN, UIConstants.SCROLL_PADDING,
-            this.createPlayerSection(),
-            this.createInsertSpaceSection(),
+            this.createDetailsSection(),
             this.createRelativeSection(),
-            this.createDetailsSection()
+            this.createPlayerSection(),
+            this.createInsertSpaceSection()
         );
 
         this.properties.full(this);
