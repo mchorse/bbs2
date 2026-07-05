@@ -214,19 +214,9 @@ public class UIModelEditorRenderer extends UIModelRenderer implements GizmoViewp
         stack.pop();
     }
 
-    /**
-     * The group's accumulated matrix at its rotation pivot, in the model's
-     * (pre Y-flip) space, with this frame's pose applied (bind pose plus
-     * whatever the pose preparer adds — e.g. the animation at the playhead),
-     * so the gizmo follows the posed bone.
-     */
-    private Matrix4f computeGroupMatrix(ModelGroup group)
+    /** Reset the model to the bind pose, layer this frame's previewed pose on top, and walk the matrices. */
+    private CubicMatrixRenderer walkGroupMatrices(Model model)
     {
-        if (group == null || group.index < 0 || !(this.model.getModel() instanceof Model model))
-        {
-            return null;
-        }
-
         model.resetPose();
 
         if (this.posePreparer != null)
@@ -238,7 +228,51 @@ public class UIModelEditorRenderer extends UIModelRenderer implements GizmoViewp
 
         CubicRenderer.processRenderModel(renderer, null, new MatrixStack(), model);
 
-        return new Matrix4f(renderer.origins.get(group.index));
+        return renderer;
+    }
+
+    /**
+     * The group's rotation PIVOT matrix (its on-screen position), in the model's
+     * pre Y-flip space, with this frame's pose applied. The walk captures the
+     * origin BEFORE the pivot move, and that pre-pivot origin does not shift with
+     * the group's own translate (translateGroup uses current − initial, which is
+     * invariant when the Jacobian perturbs initial). Adding the group's translate
+     * offset — exactly as CubicRenderer's attachment matrices do — moves it to
+     * the real pivot, which is both where the gizmo belongs and the point whose
+     * motion makes the translate Jacobian non-degenerate.
+     */
+    private Matrix4f computeGroupMatrix(ModelGroup group)
+    {
+        if (group == null || group.index < 0 || !(this.model.getModel() instanceof Model model))
+        {
+            return null;
+        }
+
+        Matrix4f pivot = new Matrix4f(this.walkGroupMatrices(model).origins.get(group.index));
+
+        pivot.translate(group.initial.translate.x / 16F, group.initial.translate.y / 16F, group.initial.translate.z / 16F);
+
+        return pivot;
+    }
+
+    /**
+     * The group's FULL matrix (its own rotation baked in) at the same pivot,
+     * used for the rotation axes. The pre-pivot origin carries only the parent's
+     * orientation, so sampling it collapses the rotate axes onto the world frame
+     * (rotation reads as flipped/wrong on any rotated bone).
+     */
+    private Matrix4f computeGroupPoseMatrix(ModelGroup group)
+    {
+        if (group == null || group.index < 0 || !(this.model.getModel() instanceof Model model))
+        {
+            return null;
+        }
+
+        Matrix4f pose = new Matrix4f(this.walkGroupMatrices(model).matrices.get(group.index));
+
+        pose.translate(group.initial.translate.x / 16F, group.initial.translate.y / 16F, group.initial.translate.z / 16F);
+
+        return pose;
     }
 
     @Override
@@ -520,7 +554,7 @@ public class UIModelEditorRenderer extends UIModelRenderer implements GizmoViewp
         ));
         drag.setRotateAxes(GizmoDrag.computeRotateAxes(
             group.initial,
-            () -> MatrixStackUtils.stripScale(this.sampleGroupOrigin(group))
+            () -> MatrixStackUtils.stripScale(this.sampleGroupPose(group))
         ));
 
         return drag;
@@ -528,12 +562,24 @@ public class UIModelEditorRenderer extends UIModelRenderer implements GizmoViewp
 
     /**
      * The group's pivot matrix in the viewport's world space (Y-flip
-     * included), recomputed from the model's current transforms.
+     * included), recomputed from the model's current transforms. Position only —
+     * feeds the translate Jacobian.
      */
     private Matrix4f sampleGroupOrigin(ModelGroup group)
     {
         Matrix4f origin = this.computeGroupMatrix(group);
 
         return origin == null ? new Matrix4f() : new Matrix4f().rotateY(MathUtils.PI).mul(origin);
+    }
+
+    /**
+     * The group's full matrix (rotation included) in the viewport's world space
+     * — feeds the rotation axes, which need the bone's own orientation.
+     */
+    private Matrix4f sampleGroupPose(ModelGroup group)
+    {
+        Matrix4f pose = this.computeGroupPoseMatrix(group);
+
+        return pose == null ? new Matrix4f() : new Matrix4f().rotateY(MathUtils.PI).mul(pose);
     }
 }
