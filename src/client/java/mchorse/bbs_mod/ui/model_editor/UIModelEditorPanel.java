@@ -46,7 +46,7 @@ public class UIModelEditorPanel extends UIDataDashboardPanel<ModelEditorData>
     private UIElement sidebar;
     private UIDraggable draggable;
     private UIModelConfigEditor configView;
-    private UIElement modelView;
+    private UIModelModeEditor modelView;
     private UIElement animationView;
 
     private UIElement topBarActions;
@@ -70,7 +70,7 @@ public class UIModelEditorPanel extends UIDataDashboardPanel<ModelEditorData>
 
         this.configView = new UIModelConfigEditor(this);
         this.configView.relative(this.sidebar).w(1F).h(1F);
-        this.modelView = new UIElement();
+        this.modelView = new UIModelModeEditor(this);
         this.modelView.relative(this.sidebar).w(1F).h(1F);
         this.animationView = new UIElement();
         this.animationView.relative(this.sidebar).w(1F).h(1F);
@@ -79,6 +79,12 @@ public class UIModelEditorPanel extends UIDataDashboardPanel<ModelEditorData>
         this.renderer = new UIModelEditorRenderer();
         this.renderer.relative(this.sidebar).x(1F).wTo(this.editor.area, 1F).h(1F);
         this.renderer.setPoseSupplier(this::getPreviewPose);
+        this.renderer.setupGizmo(
+            () -> this.data != null && this.mode == Mode.MODEL,
+            () -> this.mode == Mode.MODEL ? this.modelView.getSelectedGroup() : null,
+            () -> this.modelView.getGroupTransform(),
+            (bone) -> this.modelView.selectGroup(bone)
+        );
 
         this.draggable = new UIDraggable((context) ->
         {
@@ -141,6 +147,19 @@ public class UIModelEditorPanel extends UIDataDashboardPanel<ModelEditorData>
         {
             this.markDirty();
             this.data.getModelInstance().applyConfig(this.data.config);
+        }
+    }
+
+    /**
+     * The model's geometry changed: flag unsaved changes and re-bake the
+     * working copy's render buffers so the viewport shows the change.
+     */
+    public void geometryChanged()
+    {
+        if (this.data != null)
+        {
+            this.markDirty();
+            this.data.rebuildBuffers();
         }
     }
 
@@ -276,6 +295,7 @@ public class UIModelEditorPanel extends UIDataDashboardPanel<ModelEditorData>
         }
 
         this.configView.fill(data);
+        this.modelView.fill(data);
         this.setMode(Mode.CONFIGURATION);
     }
 

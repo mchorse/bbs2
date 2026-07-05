@@ -16,7 +16,8 @@ import java.util.List;
 
 public class ModelGroup implements IMapSerializable
 {
-    public final String id;
+    /** Group name; non-final so the model editor can rename groups (the model must be re-initialized after). */
+    public String id;
     public Model owner;
     public ModelGroup parent;
     public List<ModelGroup> children = new ArrayList<>();

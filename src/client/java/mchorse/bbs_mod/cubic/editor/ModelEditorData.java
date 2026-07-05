@@ -1,11 +1,23 @@
 package mchorse.bbs_mod.cubic.editor;
 
 import mchorse.bbs_mod.cubic.ModelInstance;
+import mchorse.bbs_mod.cubic.data.animation.Animation;
+import mchorse.bbs_mod.cubic.data.animation.AnimationPart;
+import mchorse.bbs_mod.cubic.data.model.Model;
+import mchorse.bbs_mod.cubic.data.model.ModelGroup;
+import mchorse.bbs_mod.cubic.model.ArmorSlot;
+import mchorse.bbs_mod.cubic.model.ArmorType;
+import mchorse.bbs_mod.cubic.model.View;
 import mchorse.bbs_mod.cubic.model.config.ValueModelConfig;
 import mchorse.bbs_mod.data.IMapSerializable;
 import mchorse.bbs_mod.data.types.BaseType;
 import mchorse.bbs_mod.data.types.MapType;
 import mchorse.bbs_mod.settings.values.core.ValueGroup;
+import mchorse.bbs_mod.utils.pose.Pose;
+import mchorse.bbs_mod.utils.pose.PoseTransform;
+
+import java.util.List;
+import java.util.Map;
 
 /**
  * The model editor's document: one model opened for editing. It pairs the
@@ -82,6 +94,116 @@ public class ModelEditorData extends ValueGroup
         {
             this.model.delete();
             this.model.setup();
+        }
+    }
+
+    /**
+     * Rename a group and fix everything in this document that referenced it
+     * by name: the animations' per-group parts, the config's bone lists and
+     * maps, attachment slots and the sneaking pose.
+     */
+    public void renameGroup(String from, String to)
+    {
+        if (this.model == null || !(this.model.getModel() instanceof Model model))
+        {
+            return;
+        }
+
+        ModelGroup group = model.getGroup(from);
+
+        if (group == null || model.getGroup(to) != null)
+        {
+            return;
+        }
+
+        group.id = to;
+        model.initialize();
+
+        /* animations */
+        for (Animation animation : this.model.getAnimations().getAll())
+        {
+            AnimationPart part = animation.parts.remove(from);
+
+            if (part != null)
+            {
+                animation.parts.put(to, part);
+            }
+        }
+
+        /* config references */
+        if (from.equals(this.config.anchor.get()))
+        {
+            this.config.anchor.set(to);
+        }
+
+        List<String> disabled = this.config.disabledBones.get();
+        int disabledIndex = disabled.indexOf(from);
+
+        if (disabledIndex >= 0)
+        {
+            disabled.set(disabledIndex, to);
+        }
+
+        this.renameInMap(this.config.flippedParts.get(), from, to);
+        this.renameInMap(this.config.pickingOverrides.get(), from, to);
+
+        for (ArmorSlot slot : this.config.itemsMain.getSlots())
+        {
+            this.renameInSlot(slot, from, to);
+        }
+
+        for (ArmorSlot slot : this.config.itemsOff.getSlots())
+        {
+            this.renameInSlot(slot, from, to);
+        }
+
+        for (ArmorType type : ArmorType.values())
+        {
+            this.renameInSlot(this.config.armorSlots.getSlot(type).get(), from, to);
+        }
+
+        this.renameInSlot(this.config.fpMain.get(), from, to);
+        this.renameInSlot(this.config.fpOffhand.get(), from, to);
+
+        View view = this.config.lookAt.get();
+
+        if (view != null && view.headBone.equals(from))
+        {
+            view.headBone = to;
+        }
+
+        Pose pose = this.config.sneakingPose.get();
+        PoseTransform transform = pose.transforms.remove(from);
+
+        if (transform != null)
+        {
+            pose.transforms.put(to, transform);
+        }
+    }
+
+    private void renameInMap(Map<String, String> map, String from, String to)
+    {
+        String value = map.remove(from);
+
+        if (value != null)
+        {
+            map.put(to, value.equals(from) ? to : value);
+        }
+
+        for (Map.Entry<String, String> entry : map.entrySet())
+        {
+            if (entry.getValue().equals(from))
+            {
+                entry.setValue(to);
+            }
+        }
+    }
+
+    private void renameInSlot(ArmorSlot slot, String from, String to)
+    {
+        if (slot != null && slot.group.equals(from))
+        {
+            slot.group = to;
         }
     }
 

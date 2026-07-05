@@ -1,15 +1,34 @@
 package mchorse.bbs_mod.ui.model_editor;
 
 import com.mojang.blaze3d.systems.RenderSystem;
+import com.mojang.blaze3d.systems.VertexSorter;
 import mchorse.bbs_mod.BBSModClient;
+import mchorse.bbs_mod.BBSSettings;
 import mchorse.bbs_mod.client.BBSShaders;
 import mchorse.bbs_mod.cubic.ModelInstance;
+import mchorse.bbs_mod.cubic.data.model.Model;
+import mchorse.bbs_mod.cubic.data.model.ModelGroup;
+import mchorse.bbs_mod.cubic.render.CubicMatrixRenderer;
+import mchorse.bbs_mod.cubic.render.CubicRenderer;
+import mchorse.bbs_mod.forms.forms.Form;
+import mchorse.bbs_mod.forms.forms.ModelForm;
+import mchorse.bbs_mod.graphics.texture.Texture;
 import mchorse.bbs_mod.obj.shapes.ShapeKeys;
 import mchorse.bbs_mod.resources.Link;
+import mchorse.bbs_mod.ui.framework.UIBaseMenu;
 import mchorse.bbs_mod.ui.framework.UIContext;
+import mchorse.bbs_mod.ui.framework.elements.input.UIPropTransform;
+import mchorse.bbs_mod.ui.framework.elements.utils.StencilMap;
 import mchorse.bbs_mod.ui.framework.elements.utils.UIModelRenderer;
+import mchorse.bbs_mod.ui.utils.Area;
+import mchorse.bbs_mod.ui.utils.Gizmo;
+import mchorse.bbs_mod.ui.utils.GizmoDrag;
+import mchorse.bbs_mod.ui.utils.GizmoInteraction;
+import mchorse.bbs_mod.ui.utils.GizmoViewport;
+import mchorse.bbs_mod.ui.utils.StencilFormFramebuffer;
 import mchorse.bbs_mod.utils.MathUtils;
 import mchorse.bbs_mod.utils.MatrixStackUtils;
+import mchorse.bbs_mod.utils.Pair;
 import mchorse.bbs_mod.utils.colors.Color;
 import mchorse.bbs_mod.utils.pose.Pose;
 import net.minecraft.client.MinecraftClient;
@@ -19,19 +38,38 @@ import net.minecraft.client.render.LightmapTextureManager;
 import net.minecraft.client.render.OverlayTexture;
 import net.minecraft.client.util.math.MatrixStack;
 import net.minecraft.util.math.RotationAxis;
+import org.joml.Matrix4f;
+import org.joml.Vector3f;
+import org.lwjgl.opengl.GL11;
 
+import java.util.function.Consumer;
 import java.util.function.Supplier;
 
 /**
  * The model editor's viewport: renders the working-copy model instance with
- * an orbit camera. The model is drawn in its bind pose; cubic models go
- * through the immediate (non-VAO) path since the working copy never builds
- * render buffers, which keeps edited geometry up to date for free.
+ * an orbit camera. In model mode it also hosts the transform gizmo and bone
+ * picking — the model and the gizmo handles render into a picking stencil
+ * every frame (the model block panel's UI-space stencil pattern), clicking a
+ * bone selects it and the gizmo handles/hotkeys drag the group's transform.
  */
-public class UIModelEditorRenderer extends UIModelRenderer
+public class UIModelEditorRenderer extends UIModelRenderer implements GizmoViewport
 {
     private ModelInstance model;
     private Supplier<Pose> poseSupplier;
+
+    /* Gizmo + picking wiring (set up by the panel) */
+    private Supplier<Boolean> interactive = () -> false;
+    private Supplier<ModelGroup> gizmoGroup = () -> null;
+    private Supplier<UIPropTransform> gizmoTransform = () -> null;
+    private Consumer<String> bonePicker = (bone) -> {};
+
+    private final StencilFormFramebuffer gizmoStencil = new StencilFormFramebuffer();
+    private final StencilMap gizmoStencilMap = new StencilMap();
+    private final GizmoInteraction gizmo = new GizmoInteraction(this);
+    private final Matrix4f gizmoProjection = new Matrix4f();
+
+    /** Marker form for the stencil map — picked pairs with this form are bones of the edited model. */
+    private final ModelForm pickingForm = new ModelForm();
 
     public void setModel(ModelInstance model)
     {
@@ -52,6 +90,21 @@ public class UIModelEditorRenderer extends UIModelRenderer
         this.poseSupplier = poseSupplier;
     }
 
+    /**
+     * Hook up model mode's interaction: whether picking/gizmo are active at
+     * all, which group the gizmo edits, the transform editor it drags, and
+     * what happens when a bone gets clicked.
+     */
+    public void setupGizmo(Supplier<Boolean> interactive, Supplier<ModelGroup> group, Supplier<UIPropTransform> transform, Consumer<String> bonePicker)
+    {
+        this.interactive = interactive;
+        this.gizmoGroup = group;
+        this.gizmoTransform = transform;
+        this.bonePicker = bonePicker;
+    }
+
+    /* Rendering */
+
     @Override
     protected void renderUserModel(UIContext context)
     {
@@ -63,14 +116,6 @@ public class UIModelEditorRenderer extends UIModelRenderer
         }
 
         MatrixStack stack = context.batcher.getContext().getMatrices();
-        Pose pose = this.poseSupplier == null ? null : this.poseSupplier.get();
-
-        model.getModel().resetPose();
-
-        if (pose != null)
-        {
-            model.getModel().applyPose(pose);
-        }
 
         RenderSystem.enableBlend();
         RenderSystem.defaultBlendFunc();
@@ -94,18 +139,8 @@ public class UIModelEditorRenderer extends UIModelRenderer
         stack.push();
         stack.multiply(RotationAxis.POSITIVE_Y.rotation(MathUtils.PI));
 
-        MatrixStack newStack = new MatrixStack();
-
-        MatrixStackUtils.multiply(newStack, stack.peek().getPositionMatrix());
-        newStack.peek().getNormalMatrix().set(stack.peek().getNormalMatrix());
-
-        final Link fallback = model.texture;
-        final boolean ignoreMaterials = model.materials.size() <= 1;
-
-        model.render(newStack, shader, Color.white(), LightmapTextureManager.pack(15, 15), OverlayTexture.DEFAULT_UV, null, new ShapeKeys(), (material) ->
-        {
-            return ignoreMaterials ? fallback : model.getMaterialTexture(material, fallback);
-        });
+        this.drawModel(stack, shader, null);
+        this.captureGizmo(stack);
 
         stack.pop();
 
@@ -117,5 +152,315 @@ public class UIModelEditorRenderer extends UIModelRenderer
         {
             RenderSystem.enableCull();
         }
+    }
+
+    /**
+     * The shared model draw: apply the previewed pose and render with the
+     * given shader (the visual one, or the index picker for the stencil
+     * pass). The stack must already be positioned (camera + Y-flip).
+     */
+    private void drawModel(MatrixStack stack, Supplier<ShaderProgram> shader, StencilMap stencilMap)
+    {
+        ModelInstance model = this.model;
+        Pose pose = this.poseSupplier == null ? null : this.poseSupplier.get();
+
+        model.getModel().resetPose();
+
+        if (pose != null)
+        {
+            model.getModel().applyPose(pose);
+        }
+
+        MatrixStack newStack = new MatrixStack();
+
+        MatrixStackUtils.multiply(newStack, stack.peek().getPositionMatrix());
+        newStack.peek().getNormalMatrix().set(stack.peek().getNormalMatrix());
+
+        final Link fallback = model.texture;
+        final boolean ignoreMaterials = model.materials.size() <= 1;
+
+        model.render(newStack, shader, Color.white(), LightmapTextureManager.pack(15, 15), OverlayTexture.DEFAULT_UV, stencilMap, new ShapeKeys(), (material) ->
+        {
+            return ignoreMaterials ? fallback : model.getMaterialTexture(material, fallback);
+        });
+    }
+
+    /**
+     * Snapshot this frame's camera and the gizmo's model-view at the selected
+     * group's pivot, so the UI-pass visual, stencil and drag math all share
+     * one coordinate frame. Must run inside the model's Y-flipped stack.
+     */
+    private void captureGizmo(MatrixStack stack)
+    {
+        if (!this.canShowGizmo())
+        {
+            return;
+        }
+
+        ModelGroup group = this.gizmoGroup.get();
+        Matrix4f origin = this.computeGroupMatrix(group);
+
+        if (origin == null)
+        {
+            return;
+        }
+
+        this.gizmoProjection.set(this.camera.projection);
+
+        stack.push();
+        MatrixStackUtils.multiply(stack, origin);
+        Gizmo.INSTANCE.captureVisual(stack);
+        stack.pop();
+    }
+
+    /**
+     * The group's accumulated matrix at its rotation pivot, in the model's
+     * (pre Y-flip) space, with the bind pose applied.
+     */
+    private Matrix4f computeGroupMatrix(ModelGroup group)
+    {
+        if (group == null || group.index < 0 || !(this.model.getModel() instanceof Model model))
+        {
+            return null;
+        }
+
+        model.resetPose();
+
+        CubicMatrixRenderer renderer = new CubicMatrixRenderer(model);
+
+        CubicRenderer.processRenderModel(renderer, null, new MatrixStack(), model);
+
+        return new Matrix4f(renderer.origins.get(group.index));
+    }
+
+    @Override
+    public void render(UIContext context)
+    {
+        super.render(context);
+
+        this.renderPickingStencil(context);
+
+        if (this.canShowGizmo())
+        {
+            this.gizmo.renderGizmo(context);
+            this.gizmo.update(context);
+            this.gizmo.renderSphereHighlight(context);
+        }
+    }
+
+    /**
+     * Render the model (as pickable bones) and the gizmo handles into the
+     * picking framebuffer, then read the pixel under the cursor. Runs every
+     * frame in the UI pass, mirroring the model block panel.
+     */
+    private void renderPickingStencil(UIContext context)
+    {
+        if (!this.interactive.get() || this.model == null || this.model.getModel() == null)
+        {
+            this.gizmoStencil.clearPicking();
+
+            return;
+        }
+
+        MinecraftClient mc = MinecraftClient.getInstance();
+
+        this.gizmoStencil.setup(Link.bbs("stencil_model_editor"));
+
+        int w = mc.getWindow().getWidth();
+        int h = mc.getWindow().getHeight();
+        Texture texture = this.gizmoStencil.getFramebuffer().getMainTexture();
+
+        if (texture.width != w || texture.height != h)
+        {
+            this.gizmoStencil.resize(w, h);
+        }
+
+        this.gizmoStencilMap.setup();
+        this.model.fillStencilMap(this.gizmoStencilMap, this.pickingForm);
+
+        context.batcher.flush();
+        this.gizmoStencil.apply();
+
+        this.renderStencilModel(context);
+
+        if (this.canShowGizmo())
+        {
+            Gizmo.INSTANCE.renderStencilInterface(context, this.gizmoProjection, this.area, this.gizmoStencilMap);
+        }
+
+        this.gizmoStencil.pick((int) mc.mouse.getX(), (int) (h - mc.mouse.getY()));
+        this.gizmoStencil.unbind(this.gizmoStencilMap);
+
+        mc.getFramebuffer().beginWrite(true);
+    }
+
+    /**
+     * Draw the model into the picking framebuffer with the index picker
+     * shader, using the same camera frame as the visual pass.
+     */
+    private void renderStencilModel(UIContext context)
+    {
+        RenderSystem.depthFunc(GL11.GL_LEQUAL);
+
+        this.setupPosition();
+        this.setupViewport(context);
+
+        MatrixStackUtils.cacheMatrices();
+        RenderSystem.setProjectionMatrix(this.camera.projection, VertexSorter.BY_Z);
+
+        MatrixStack stack = new MatrixStack();
+
+        MatrixStackUtils.multiply(stack, this.camera.view);
+        stack.translate(-this.camera.position.x, -this.camera.position.y, -this.camera.position.z);
+        stack.multiply(RotationAxis.POSITIVE_Y.rotation(MathUtils.PI));
+
+        this.drawModel(stack, BBSShaders::getPickerModelsProgram, this.gizmoStencilMap);
+
+        MinecraftClient mc = MinecraftClient.getInstance();
+
+        RenderSystem.viewport(0, 0, mc.getWindow().getFramebufferWidth(), mc.getWindow().getFramebufferHeight());
+        MatrixStackUtils.restoreMatrices();
+        RenderSystem.depthFunc(GL11.GL_ALWAYS);
+    }
+
+    private boolean canShowGizmo()
+    {
+        return this.interactive.get()
+            && this.gizmoGroup.get() != null
+            && BBSSettings.gizmos.get()
+            && !UIBaseMenu.isHideGizmoHeld();
+    }
+
+    /* Mouse interaction */
+
+    @Override
+    public boolean subMouseClicked(UIContext context)
+    {
+        if (this.area.isInside(context) && this.interactive.get())
+        {
+            if (this.canShowGizmo() && this.gizmo.mouseClickedHandle(context))
+            {
+                return true;
+            }
+
+            boolean sphereHovered = this.canShowGizmo() && this.gizmo.isSphereHovered();
+
+            /* clicking a bone selects it, but the drag still orbits the camera */
+            if (!sphereHovered && context.mouseButton == 0 && this.gizmoStencil.hasPicked())
+            {
+                Pair<Form, String> picked = this.gizmoStencil.getPicked();
+
+                if (picked != null && picked.a == this.pickingForm && picked.b != null && !picked.b.isEmpty())
+                {
+                    this.bonePicker.accept(picked.b);
+                }
+            }
+
+            if (this.canShowGizmo() && this.gizmo.mouseClickedSphere(context))
+            {
+                return true;
+            }
+        }
+
+        return super.subMouseClicked(context);
+    }
+
+    @Override
+    public boolean subMouseReleased(UIContext context)
+    {
+        boolean consumed = this.gizmo.mouseReleased(context);
+
+        this.gizmo.stop();
+
+        return super.subMouseReleased(context) || consumed;
+    }
+
+    /* GizmoViewport implementation */
+
+    @Override
+    public StencilFormFramebuffer getGizmoStencil()
+    {
+        return this.gizmoStencil;
+    }
+
+    @Override
+    public Matrix4f getGizmoProjection()
+    {
+        return this.gizmoProjection;
+    }
+
+    @Override
+    public Area getGizmoArea()
+    {
+        return this.area;
+    }
+
+    @Override
+    public boolean startGizmo(UIContext context, int stencilIndex)
+    {
+        UIPropTransform transform = this.gizmoTransform.get();
+        GizmoDrag drag = this.buildGizmoDrag();
+
+        if (transform == null || drag == null)
+        {
+            return false;
+        }
+
+        return Gizmo.INSTANCE.start(stencilIndex, context.mouseX, context.mouseY, transform, drag);
+    }
+
+    @Override
+    public void pickGizmoForm(UIContext context, Form form, String bone)
+    {
+        if (form == this.pickingForm && bone != null && !bone.isEmpty())
+        {
+            this.bonePicker.accept(bone);
+        }
+    }
+
+    /**
+     * Ray-drag context for the group gizmo. Group transforms live in model
+     * units (16 per block) inside the parent's space, so translation deltas
+     * are mapped through a numerically sampled Jacobian, and the rotation
+     * axes are recovered from the group's actual pivot matrix — both sampled
+     * by re-walking the model's matrices with the transform perturbed.
+     */
+    public GizmoDrag buildGizmoDrag()
+    {
+        ModelGroup group = this.gizmoGroup.get();
+
+        if (group == null || this.model == null || !(this.model.getModel() instanceof Model model))
+        {
+            return null;
+        }
+
+        GizmoDrag drag = GizmoDrag.fromRenderedGizmo(this.camera, this.area);
+
+        if (drag == null)
+        {
+            return null;
+        }
+
+        drag.setJacobian(GizmoDrag.computeTranslateJacobian(
+            group.initial,
+            () -> this.sampleGroupOrigin(group).getTranslation(new Vector3f())
+        ));
+        drag.setRotateAxes(GizmoDrag.computeRotateAxes(
+            group.initial,
+            () -> MatrixStackUtils.stripScale(this.sampleGroupOrigin(group))
+        ));
+
+        return drag;
+    }
+
+    /**
+     * The group's pivot matrix in the viewport's world space (Y-flip
+     * included), recomputed from the model's current transforms.
+     */
+    private Matrix4f sampleGroupOrigin(ModelGroup group)
+    {
+        Matrix4f origin = this.computeGroupMatrix(group);
+
+        return origin == null ? new Matrix4f() : new Matrix4f().rotateY(MathUtils.PI).mul(origin);
     }
 }
