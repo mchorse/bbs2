@@ -1026,16 +1026,20 @@ public class UIFilmController extends UIElement implements GizmoViewport
         }
         else
         {
-            List<String> chosenGroups = Arrays.asList(ReplayProperties.GROUP_POSITION, ReplayProperties.GROUP_ROTATION);
-
-            if (this.mouseMode == 1) chosenGroups = Collections.singletonList(ReplayProperties.GROUP_LEFT_STICK);
-            else if (this.mouseMode == 2) chosenGroups = Collections.singletonList(ReplayProperties.GROUP_RIGHT_STICK);
-            else if (this.mouseMode == 3) chosenGroups = Collections.singletonList(ReplayProperties.GROUP_TRIGGERS);
-            else if (this.mouseMode == 4) chosenGroups = Collections.singletonList(ReplayProperties.GROUP_EXTRA1);
-            else if (this.mouseMode == 5) chosenGroups = Collections.singletonList(ReplayProperties.GROUP_EXTRA2);
-
-            this.recordFrame(replay, chosenGroups);
+            this.recordFrame(replay, this.currentRecordingGroups());
         }
+    }
+
+    /** The property groups to record for the current control mode: position + rotation, or the active stick/trigger channel. */
+    private List<String> currentRecordingGroups()
+    {
+        if (this.mouseMode == 1) return Collections.singletonList(ReplayProperties.GROUP_LEFT_STICK);
+        else if (this.mouseMode == 2) return Collections.singletonList(ReplayProperties.GROUP_RIGHT_STICK);
+        else if (this.mouseMode == 3) return Collections.singletonList(ReplayProperties.GROUP_TRIGGERS);
+        else if (this.mouseMode == 4) return Collections.singletonList(ReplayProperties.GROUP_EXTRA1);
+        else if (this.mouseMode == 5) return Collections.singletonList(ReplayProperties.GROUP_EXTRA2);
+
+        return Arrays.asList(ReplayProperties.GROUP_POSITION, ReplayProperties.GROUP_ROTATION);
     }
 
     /**
@@ -1146,6 +1150,41 @@ public class UIFilmController extends UIElement implements GizmoViewport
 
             extraVariables[index * 2] = this.mouseStick.y;
             extraVariables[index * 2 + 1] = this.mouseStick.x;
+        }
+
+        this.recordControlFrame();
+    }
+
+    /**
+     * Overwrite the controlled actor's properties from its live movement each tick, so controlling
+     * an actor edits the replay without pressing "I". With auto-key off it sets the plain static
+     * values; with auto-key on it writes keyframes at the playhead (creating tracks, overriding the
+     * keyframe at the cursor / recording along the timeline as it plays). Skipped during a formal
+     * recording, which drives the tracks itself. Continuous per-tick edits merge into a single undo
+     * step through the film's undo handler, exactly like dragging a field.
+     */
+    private void recordControlFrame()
+    {
+        if (this.controlled == null || this.recording)
+        {
+            return;
+        }
+
+        Replay replay = this.getReplay();
+
+        if (replay == null)
+        {
+            return;
+        }
+
+        int tracked = replay.props.getTracks().size();
+
+        replay.props.record(this.getTick(), this.controlled, this.currentRecordingGroups(), !this.panel.isAutoKey());
+
+        /* Auto-key just created new tracks (dope sheet only lists existing ones) */
+        if (replay.props.getTracks().size() != tracked)
+        {
+            this.panel.getEditorState().markTracksChanged();
         }
     }
 

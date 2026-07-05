@@ -185,7 +185,35 @@ public class ReplayProperties extends ValueGroup
 
     public void record(int tick, IEntity entity, List<String> groups)
     {
-        this.record(tick, entity, groups, Film.getRelativeCoordinates(this));
+        this.record(tick, entity, groups, Film.getRelativeCoordinates(this), false);
+    }
+
+    public void record(int tick, IEntity entity, List<String> groups, boolean setStatic)
+    {
+        this.record(tick, entity, groups, Film.getRelativeCoordinates(this), setStatic);
+    }
+
+    public void record(int tick, IEntity entity, List<String> groups, Point relative)
+    {
+        this.record(tick, entity, groups, relative, false);
+    }
+
+    /**
+     * Write a numeric value into a property: as a keyframe at {@code tick} (creating the track when
+     * needed, overriding an existing keyframe there), or - when {@code setStatic} - as the property's
+     * plain static value. The static path lets control-mode edits overwrite a property without
+     * animating it; keyframes are for auto-key mode.
+     */
+    private static void put(ValueDouble value, int tick, double v, boolean setStatic)
+    {
+        if (setStatic)
+        {
+            value.set(v);
+        }
+        else
+        {
+            value.createTrack().insert(tick, v);
+        }
     }
 
     /**
@@ -193,8 +221,11 @@ public class ReplayProperties extends ValueGroup
      * tracks, creating them as needed. World positions are stored relative to
      * the film's relative coordinates ({@code relative}); pass it explicitly
      * when these properties aren't attached to a film (recorder scratch).
+     *
+     * <p>When {@code setStatic} is set, the numeric properties are written as plain static values
+     * instead of keyframes (control mode with auto-key off).</p>
      */
-    public void record(int tick, IEntity entity, List<String> groups, Point relative)
+    public void record(int tick, IEntity entity, List<String> groups, Point relative, boolean setStatic)
     {
         double ox = relative.x;
         double oy = relative.y;
@@ -211,60 +242,60 @@ public class ReplayProperties extends ValueGroup
         /* Position and rotation */
         if (position)
         {
-            this.x.createTrack().insert(tick, entity.getX() - ox);
-            this.y.createTrack().insert(tick, entity.getY() - oy);
-            this.z.createTrack().insert(tick, entity.getZ() - oz);
+            put(this.x, tick, entity.getX() - ox, setStatic);
+            put(this.y, tick, entity.getY() - oy, setStatic);
+            put(this.z, tick, entity.getZ() - oz, setStatic);
 
-            this.vX.createTrack().insert(tick, entity.getVelocity().x);
-            this.vY.createTrack().insert(tick, entity.getVelocity().y);
-            this.vZ.createTrack().insert(tick, entity.getVelocity().z);
+            put(this.vX, tick, entity.getVelocity().x, setStatic);
+            put(this.vY, tick, entity.getVelocity().y, setStatic);
+            put(this.vZ, tick, entity.getVelocity().z, setStatic);
 
-            this.fall.createTrack().insert(tick, (double) entity.getFallDistance());
+            put(this.fall, tick, (double) entity.getFallDistance(), setStatic);
         }
 
-        this.sneaking.createTrack().insert(tick, entity.isSneaking() ? 1D : 0D);
-        this.sprinting.createTrack().insert(tick, entity.isSprinting() ? 1D : 0D);
-        this.grounded.createTrack().insert(tick, entity.isOnGround() ? 1D : 0D);
-        this.damage.createTrack().insert(tick, (double) entity.getHurtTimer());
+        put(this.sneaking, tick, entity.isSneaking() ? 1D : 0D, setStatic);
+        put(this.sprinting, tick, entity.isSprinting() ? 1D : 0D, setStatic);
+        put(this.grounded, tick, entity.isOnGround() ? 1D : 0D, setStatic);
+        put(this.damage, tick, (double) entity.getHurtTimer(), setStatic);
 
         if (rotation)
         {
-            this.yaw.createTrack().insert(tick, (double) entity.getYaw());
-            this.pitch.createTrack().insert(tick, (double) entity.getPitch());
-            this.headYaw.createTrack().insert(tick, (double) entity.getHeadYaw());
-            this.bodyYaw.createTrack().insert(tick, (double) entity.getBodyYaw());
+            put(this.yaw, tick, (double) entity.getYaw(), setStatic);
+            put(this.pitch, tick, (double) entity.getPitch(), setStatic);
+            put(this.headYaw, tick, (double) entity.getHeadYaw(), setStatic);
+            put(this.bodyYaw, tick, (double) entity.getBodyYaw(), setStatic);
         }
 
         float[] sticks = entity.getExtraVariables();
 
         if (leftStick)
         {
-            this.stickLeftX.createTrack().insert(tick, (double) sticks[0]);
-            this.stickLeftY.createTrack().insert(tick, (double) sticks[1]);
+            put(this.stickLeftX, tick, (double) sticks[0], setStatic);
+            put(this.stickLeftY, tick, (double) sticks[1], setStatic);
         }
 
         if (rightStick)
         {
-            this.stickRightX.createTrack().insert(tick, (double) sticks[2]);
-            this.stickRightY.createTrack().insert(tick, (double) sticks[3]);
+            put(this.stickRightX, tick, (double) sticks[2], setStatic);
+            put(this.stickRightY, tick, (double) sticks[3], setStatic);
         }
 
         if (triggers)
         {
-            this.triggerLeft.createTrack().insert(tick, (double) sticks[4]);
-            this.triggerRight.createTrack().insert(tick, (double) sticks[5]);
+            put(this.triggerLeft, tick, (double) sticks[4], setStatic);
+            put(this.triggerRight, tick, (double) sticks[5], setStatic);
         }
 
         if (extra1)
         {
-            this.extra1X.createTrack().insert(tick, (double) sticks[6]);
-            this.extra1Y.createTrack().insert(tick, (double) sticks[7]);
+            put(this.extra1X, tick, (double) sticks[6], setStatic);
+            put(this.extra1Y, tick, (double) sticks[7], setStatic);
         }
 
         if (extra2)
         {
-            this.extra2X.createTrack().insert(tick, (double) sticks[8]);
-            this.extra2Y.createTrack().insert(tick, (double) sticks[9]);
+            put(this.extra2X, tick, (double) sticks[8], setStatic);
+            put(this.extra2Y, tick, (double) sticks[9], setStatic);
         }
 
         if (empty)
