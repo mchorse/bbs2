@@ -10,8 +10,6 @@ import mchorse.bbs_mod.ui.utils.Area;
 import mchorse.bbs_mod.ui.utils.UIConstants;
 import mchorse.bbs_mod.ui.utils.icons.Icons;
 import mchorse.bbs_mod.utils.colors.Colors;
-import net.minecraft.client.util.math.MatrixStack;
-import net.minecraft.util.math.RotationAxis;
 
 import java.util.HashMap;
 import java.util.Map;
@@ -197,17 +195,12 @@ public class UISection extends UIElement
     }
 
     /**
-     * Draw {@link Icons#ARROW_SMALL} centred at {@code cx}/{@code cy}, rotated for the open state.
+     * Draw the fold arrow centred at {@code cx}/{@code cy}: a down arrow when open, a right
+     * arrow when collapsed.
      */
     private void renderArrow(UIContext context, float cx, float cy)
     {
-        MatrixStack matrices = context.batcher.getContext().getMatrices();
-
-        matrices.push();
-        matrices.translate(cx, cy, 0F);
-        matrices.multiply(RotationAxis.POSITIVE_Z.rotationDegrees(this.expanded ? 90F : 0F), 0F, 0F, 0F);
-        context.batcher.icon(Icons.ARROW_SMALL, Colors.WHITE, 0, 0, 0.5F, 0.5F);
-        matrices.pop();
+        context.batcher.icon(this.expanded ? Icons.ARROW_SMALL_DOWN : Icons.ARROW_SMALL, Colors.WHITE, cx, cy, 0.5F, 0.5F);
     }
 
     @Override

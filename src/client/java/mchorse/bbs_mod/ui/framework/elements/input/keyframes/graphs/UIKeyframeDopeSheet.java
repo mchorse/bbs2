@@ -1005,7 +1005,7 @@ public class UIKeyframeDopeSheet implements IUIKeyframeGraph
         String label = font.limitToWidth(group.title.get(), Math.max(0, arrowX - LABEL_TEXT_ICON_GAP - textX));
 
         context.batcher.textShadow(label, textX, my - font.getHeight() / 2, textColor);
-        context.batcher.icon(group.collapsed ? Icons.ARROW_RIGHT : Icons.ARROW_DOWN, arrowX, my - 8);
+        context.batcher.icon(group.collapsed ? Icons.ARROW_SMALL : Icons.ARROW_SMALL_DOWN, arrowX, my - 8);
     }
 
     private void renderSheetLabel(UIContext context, BufferBuilder builder, Matrix4f matrix, Area area, UIKeyframeSheet sheet, int offset, int y, int w)
