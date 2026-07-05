@@ -18,7 +18,8 @@ public class UIBlockFormPanel extends UIFormPanel<BlockForm>
 
         this.color = new UIColor((c) -> this.setValue(this.form.color, Color.rgba(c))).withAlpha();
         this.animate(this.color, () -> this.form.color);
-        this.stateEditor = new UIBlockStateEditor((blockState) -> this.form.blockState.set(blockState));
+        this.stateEditor = new UIBlockStateEditor((blockState) -> this.setValue(this.form.blockState, blockState));
+        this.animate(this.stateEditor, () -> this.form.blockState, this.stateEditor::isOpened, this.stateEditor::setBlockState);
 
         this.options.add(this.color, this.stateEditor);
     }

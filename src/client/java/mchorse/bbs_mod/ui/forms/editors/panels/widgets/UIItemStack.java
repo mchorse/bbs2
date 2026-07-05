@@ -23,7 +23,8 @@ import java.util.function.Consumer;
 
 public class UIItemStack extends UIElement
 {
-    private static final int SLOT_FILL = -3750202;
+    /** Opaque light gray fill of the slot's interior (Minecraft's GUI slot background). */
+    private static final int SLOT_FILL = 0xFFC6C6C6;
 
     private Consumer<ItemStack> callback;
     private ItemStack stack;
