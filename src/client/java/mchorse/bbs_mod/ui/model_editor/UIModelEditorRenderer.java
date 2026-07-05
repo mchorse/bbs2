@@ -17,7 +17,7 @@ import mchorse.bbs_mod.obj.shapes.ShapeKeys;
 import mchorse.bbs_mod.resources.Link;
 import mchorse.bbs_mod.ui.framework.UIBaseMenu;
 import mchorse.bbs_mod.ui.framework.UIContext;
-import mchorse.bbs_mod.ui.framework.elements.input.UIPropTransform;
+import mchorse.bbs_mod.ui.framework.elements.input.UIGizmoTransformEditor;
 import mchorse.bbs_mod.ui.framework.elements.utils.StencilMap;
 import mchorse.bbs_mod.ui.framework.elements.utils.UIModelRenderer;
 import mchorse.bbs_mod.ui.utils.Area;
@@ -60,7 +60,7 @@ public class UIModelEditorRenderer extends UIModelRenderer implements GizmoViewp
     /* Gizmo + picking wiring (set up by the panel) */
     private Supplier<Boolean> interactive = () -> false;
     private Supplier<ModelGroup> gizmoGroup = () -> null;
-    private Supplier<UIPropTransform> gizmoTransform = () -> null;
+    private Supplier<UIGizmoTransformEditor> gizmoTransform = () -> null;
     private Consumer<String> bonePicker = (bone) -> {};
 
     private final StencilFormFramebuffer gizmoStencil = new StencilFormFramebuffer();
@@ -96,7 +96,7 @@ public class UIModelEditorRenderer extends UIModelRenderer implements GizmoViewp
      * all, which group the gizmo edits, the transform editor it drags, and
      * what happens when a bone gets clicked.
      */
-    public void setupGizmo(Supplier<Boolean> interactive, Supplier<ModelGroup> group, Supplier<UIPropTransform> transform, Consumer<String> bonePicker)
+    public void setupGizmo(Supplier<Boolean> interactive, Supplier<ModelGroup> group, Supplier<UIGizmoTransformEditor> transform, Consumer<String> bonePicker)
     {
         this.interactive = interactive;
         this.gizmoGroup = group;
@@ -424,7 +424,7 @@ public class UIModelEditorRenderer extends UIModelRenderer implements GizmoViewp
     @Override
     public boolean startGizmo(UIContext context, int stencilIndex)
     {
-        UIPropTransform transform = this.gizmoTransform.get();
+        UIGizmoTransformEditor transform = this.gizmoTransform.get();
         GizmoDrag drag = this.buildGizmoDrag();
 
         if (transform == null || drag == null)

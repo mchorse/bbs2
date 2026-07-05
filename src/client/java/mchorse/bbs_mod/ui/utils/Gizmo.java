@@ -13,7 +13,7 @@ import mchorse.bbs_mod.resources.Link;
 import mchorse.bbs_mod.settings.values.ui.ValueGizmoElements;
 import mchorse.bbs_mod.ui.framework.UIBaseMenu;
 import mchorse.bbs_mod.ui.framework.UIContext;
-import mchorse.bbs_mod.ui.framework.elements.input.UIPropTransform;
+import mchorse.bbs_mod.ui.framework.elements.input.UIGizmoTransformEditor;
 import mchorse.bbs_mod.ui.framework.elements.utils.StencilMap;
 import mchorse.bbs_mod.utils.Axis;
 import mchorse.bbs_mod.utils.MatrixStackUtils;
@@ -95,7 +95,7 @@ public class Gizmo
     private int mouseX;
     private int mouseY;
 
-    private UIPropTransform currentTransform;
+    private UIGizmoTransformEditor currentTransform;
 
     /* Snapshot of the matrix stack at the moment the gizmo is rendered.
      * Combined with a camera (whose view matrix matches the one applied to
@@ -421,12 +421,12 @@ public class Gizmo
         context.batcher.texturedBox(BBSShaders::getPickerPreviewProgram, texture.id, Colors.WHITE, area.x, area.y, area.w, area.h, 0, texture.height, texture.width, 0, texture.width, texture.height);
     }
 
-    public boolean start(int index, int mouseX, int mouseY, UIPropTransform transform)
+    public boolean start(int index, int mouseX, int mouseY, UIGizmoTransformEditor transform)
     {
         return this.start(index, mouseX, mouseY, transform, null);
     }
 
-    public boolean start(int index, int mouseX, int mouseY, UIPropTransform transform, GizmoDrag drag)
+    public boolean start(int index, int mouseX, int mouseY, UIGizmoTransformEditor transform, GizmoDrag drag)
     {
         if (!BBSSettings.gizmos.get())
         {
@@ -470,12 +470,12 @@ public class Gizmo
         return true;
     }
 
-    public void trackTransform(UIPropTransform transform)
+    public void trackTransform(UIGizmoTransformEditor transform)
     {
         this.currentTransform = transform;
     }
 
-    public void clearTrackedTransform(UIPropTransform transform)
+    public void clearTrackedTransform(UIGizmoTransformEditor transform)
     {
         if (this.currentTransform == transform)
         {
@@ -937,7 +937,7 @@ public class Gizmo
      */
     private Handle activeDragHandle()
     {
-        UIPropTransform transform = this.currentTransform;
+        UIGizmoTransformEditor transform = this.currentTransform;
 
         if (!BBSSettings.hideInactiveHandles.get() || transform == null || !transform.isEditing())
         {
@@ -1370,7 +1370,7 @@ public class Gizmo
 
     /**
      * Kind of transform a handle drives. {@link #modeOrdinal} matches the
-     * {@code mode} argument {@link UIPropTransform#enableMode(int, Axis, Axis, GizmoDrag)}
+     * {@code mode} argument {@link UIGizmoTransformEditor#enableMode(int, Axis, Axis, GizmoDrag)}
      * expects (0 translate, 1 scale, 2 rotate); VIEW and TRACKBALL are rotate
      * variants routed through their own enable* calls.
      */

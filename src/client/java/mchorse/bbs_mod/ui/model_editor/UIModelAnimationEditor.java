@@ -18,7 +18,7 @@ import mchorse.bbs_mod.ui.framework.elements.UIScrollView;
 import mchorse.bbs_mod.ui.framework.elements.buttons.UIButton;
 import mchorse.bbs_mod.ui.framework.elements.buttons.UIIcon;
 import mchorse.bbs_mod.ui.framework.elements.buttons.UIToggle;
-import mchorse.bbs_mod.ui.framework.elements.input.UIPropTransform;
+import mchorse.bbs_mod.ui.framework.elements.input.UIGizmoTransformEditor;
 import mchorse.bbs_mod.ui.framework.elements.input.UITrackpad;
 import mchorse.bbs_mod.ui.framework.elements.input.list.UIStringList;
 import mchorse.bbs_mod.ui.framework.elements.overlay.UIOverlay;
@@ -58,8 +58,11 @@ public class UIModelAnimationEditor extends UIScrollView
 
     /* The animated pose editor works on a proxy transform in channel space
      * (offsets from the bind pose, radians rotation); edits insert keyframes
-     * at the playhead for the components that changed vs the baseline. */
-    private UIPropTransform poseTransform;
+     * at the playhead for the components that changed vs the baseline. It is
+     * the bare gizmo controller (no trackpad widget) — the bone is posed only
+     * through the viewport gizmo, and keyframe values are edited in the dope
+     * sheet below. */
+    private UIGizmoTransformEditor poseTransform;
     private final Transform poseProxy = new Transform();
     private final float[] poseBaseline = new float[9];
 
@@ -122,7 +125,11 @@ public class UIModelAnimationEditor extends UIScrollView
         this.bone = UI.label(UIKeys.MODEL_EDITOR_ANIMATION_NO_BONE);
         this.addTracks = new UIButton(UIKeys.MODEL_EDITOR_ANIMATION_ADD_TRACKS, (b) -> this.addTracksForSelected());
 
-        this.poseTransform = new UIPropTransform();
+        /* No trackpad UI — the bone is posed through the viewport gizmo only.
+         * The controller still lives in the tree (invisible) so it ticks the
+         * drag, receives G/S/R + numeric keys and hosts the accept/reject
+         * overlay. */
+        this.poseTransform = new UIGizmoTransformEditor();
         this.poseTransform.enableHotkeys();
         this.poseTransform.callbacks(() -> {}, this::poseChanged);
         this.poseTransform.hotkeyDrag(() -> this.panel.renderer.buildGizmoDrag());
@@ -134,7 +141,7 @@ public class UIModelAnimationEditor extends UIScrollView
         this.add(this.bone, this.addTracks, this.poseTransform);
     }
 
-    public UIPropTransform getPoseTransform()
+    public UIGizmoTransformEditor getPoseTransform()
     {
         return this.poseTransform;
     }

@@ -1,5 +1,6 @@
 package mchorse.bbs_mod.ui.framework.elements.input;
 
+import mchorse.bbs_mod.BBSSettings;
 import mchorse.bbs_mod.data.types.ListType;
 import mchorse.bbs_mod.graphics.window.Window;
 import mchorse.bbs_mod.l10n.keys.IKey;
@@ -28,7 +29,7 @@ import java.util.function.Supplier;
 /**
  * Transformation editor GUI (compact layout: CONTROL_HEIGHT rows, MARGIN between).
  */
-public abstract class UITransform extends UIElement
+public abstract class UITransform extends UIGizmoTransformEditor
 {
     public UITrackpad tx;
     public UITrackpad ty;
@@ -345,11 +346,47 @@ public abstract class UITransform extends UIElement
         }
     }
 
-    public abstract void setT(Axis axis, double x, double y, double z);
+    /** Fill the trackpad rows from the live transform after the gizmo controller edits it. */
+    @Override
+    protected void refreshDisplay()
+    {
+        Transform transform = this.getTransform();
 
-    public abstract void setS(Axis axis, double x, double y, double z);
+        if (transform == null)
+        {
+            this.fillT(0, 0, 0);
+            this.fillS(1, 1, 1);
+            this.fillR(0, 0, 0);
 
-    public abstract void setR(Axis axis, double x, double y, double z);
+            return;
+        }
+
+        float minScale = Math.min(transform.scale.x, Math.min(transform.scale.y, transform.scale.z));
+        float maxScale = Math.max(transform.scale.x, Math.max(transform.scale.y, transform.scale.z));
+
+        if (BBSSettings.uniformScale.get())
+        {
+            if (
+                (minScale == maxScale && !this.isUniformScale()) ||
+                (minScale != maxScale && this.isUniformScale())
+            ) {
+                this.toggleUniformScale();
+            }
+        }
+
+        this.fillT(transform.translate.x, transform.translate.y, transform.translate.z);
+        this.fillS(transform.scale.x, transform.scale.y, transform.scale.z);
+        this.fillR(MathUtils.toDeg(transform.rotate.x), MathUtils.toDeg(transform.rotate.y), MathUtils.toDeg(transform.rotate.z));
+    }
+
+    /** The cursor-delta fallback reads its per-mode sensitivity off the matching trackpad. */
+    @Override
+    protected double valueModifier(int mode)
+    {
+        UITrackpad reference = mode == 0 ? this.tx : (mode == 1 ? this.sx : this.rx);
+
+        return reference.getValueModifier();
+    }
 
     private void copyTransformations()
     {
@@ -440,13 +477,6 @@ public abstract class UITransform extends UIElement
         {
             WorldTransformClipboard.set(world);
         }
-    }
-
-    /** The transform this editor mutates, exposed for the world-space solve. {@code null} when the
-     *  host doesn't back the editor with one — then world paste does nothing. */
-    protected Transform getEditedTransform()
-    {
-        return null;
     }
 
     /**
