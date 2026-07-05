@@ -3,6 +3,8 @@ package mchorse.bbs_mod.cubic.model;
 import mchorse.bbs_mod.data.IDataSerializable;
 import mchorse.bbs_mod.data.types.BaseType;
 import mchorse.bbs_mod.data.types.MapType;
+import mchorse.bbs_mod.data.types.StringType;
+import mchorse.bbs_mod.utils.MathUtils;
 import mchorse.bbs_mod.utils.pose.Transform;
 
 public class ArmorSlot implements IDataSerializable
@@ -13,8 +15,24 @@ public class ArmorSlot implements IDataSerializable
     @Override
     public BaseType toData()
     {
-        /* Unnecessary yet */
-        return new MapType();
+        /* fromData accepts a bare group name shorthand, so an untransformed slot writes back as one */
+        if (this.transform.isDefault())
+        {
+            return new StringType(this.group);
+        }
+
+        MapType map = new MapType();
+        Transform degrees = this.transform.copy();
+
+        /* the file stores rotation in degrees, fromData converts to radians */
+        degrees.rotate.x = MathUtils.toDeg(degrees.rotate.x);
+        degrees.rotate.y = MathUtils.toDeg(degrees.rotate.y);
+        degrees.rotate.z = MathUtils.toDeg(degrees.rotate.z);
+
+        map.putString("group", this.group);
+        map.put("transform", degrees.toData());
+
+        return map;
     }
 
     @Override

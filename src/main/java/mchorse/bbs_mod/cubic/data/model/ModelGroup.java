@@ -9,6 +9,7 @@ import mchorse.bbs_mod.utils.colors.Color;
 import mchorse.bbs_mod.utils.joml.Matrices;
 import mchorse.bbs_mod.utils.pose.Transform;
 import org.joml.Quaternionf;
+import org.joml.Vector3f;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -73,6 +74,7 @@ public class ModelGroup implements IMapSerializable
         /* Setup initial transformations */
         if (data.has("origin")) this.initial.translate.set(DataStorageUtils.vector3fFromData(data.getList("origin")));
         if (data.has("rotate")) this.initial.rotate.set(DataStorageUtils.vector3fFromData(data.getList("rotate")));
+        if (data.has("scale")) this.initial.scale.set(DataStorageUtils.vector3fFromData(data.getList("scale"), new Vector3f(1F)));
 
         /* Setup cubes and meshes */
         if (data.has("cubes"))
@@ -107,6 +109,11 @@ public class ModelGroup implements IMapSerializable
         data.put("origin", DataStorageUtils.vector3fToData(this.initial.translate));
         data.put("rotate", DataStorageUtils.vector3fToData(this.initial.rotate));
 
+        if (!this.initial.scale.equals(1F, 1F, 1F))
+        {
+            data.put("scale", DataStorageUtils.vector3fToData(this.initial.scale));
+        }
+
         if (!this.cubes.isEmpty())
         {
             ListType list = new ListType();
@@ -119,15 +126,20 @@ public class ModelGroup implements IMapSerializable
             data.put("cubes", list);
         }
 
-        if (!this.meshes.isEmpty())
-        {
-            ListType list = new ListType();
+        ListType list = new ListType();
 
-            for (ModelMesh mesh : this.meshes)
+        for (ModelMesh mesh : this.meshes)
+        {
+            /* meshes injected from external files (OBJ, VOX) are re-created by
+             * their loader on every load, so they must not bake into the file */
+            if (!mesh.external)
             {
                 list.add(mesh.toData());
             }
+        }
 
+        if (!list.isEmpty())
+        {
             data.put("meshes", list);
         }
     }

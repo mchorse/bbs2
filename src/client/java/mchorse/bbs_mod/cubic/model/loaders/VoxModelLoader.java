@@ -1,9 +1,11 @@
 package mchorse.bbs_mod.cubic.model.loaders;
 
+import mchorse.bbs_mod.cubic.CubicLoader;
 import mchorse.bbs_mod.cubic.ModelInstance;
 import mchorse.bbs_mod.cubic.data.animation.Animations;
 import mchorse.bbs_mod.cubic.data.model.Model;
 import mchorse.bbs_mod.cubic.data.model.ModelGroup;
+import mchorse.bbs_mod.cubic.data.model.ModelMesh;
 import mchorse.bbs_mod.cubic.model.ModelManager;
 import mchorse.bbs_mod.data.types.MapType;
 import mchorse.bbs_mod.resources.AssetProvider;
@@ -28,25 +30,42 @@ public class VoxModelLoader implements IModelLoader
     {
         Link modelVox = IModelLoader.getLink(model.combine("model.vox"), links, ".vox");
         Link palette = IModelLoader.getLink(model.combine("palette.png"), links, ".png");
-        Model newModel = new Model(models.parser);
+        Model newModel = this.loadAuthoredModel(models, model, links);
+        boolean authored = newModel != null;
+
+        if (newModel == null)
+        {
+            newModel = new Model(models.parser);
+        }
 
         try (InputStream asset = models.provider.getAsset(modelVox))
         {
             VoxReader reader = new VoxReader();
             VoxDocument document = reader.read(asset, modelVox);
 
-            newModel.textureWidth = document.palette.length;
-            newModel.textureHeight = 1;
-
             for (VoxDocument.LimbNode node : document.generate())
             {
-                ModelGroup group = new ModelGroup(node.name);
                 VoxBuilder builder = new VoxBuilder(node.translation, node.rotation);
+                ModelMesh mesh = builder.build(node.chunk);
+                ModelGroup group = authored ? newModel.getGroup(node.name) : null;
 
-                group.initial.translate.set(node.translation.x, node.translation.z, node.translation.y);
-                group.meshes.add(builder.build(node.chunk));
-                newModel.topGroups.add(group);
+                mesh.external = true;
+
+                if (group == null)
+                {
+                    group = new ModelGroup(node.name);
+
+                    group.initial.translate.set(node.translation.x, node.translation.z, node.translation.y);
+                    newModel.topGroups.add(group);
+                }
+
+                group.meshes.add(mesh);
             }
+
+            /* mesh UVs are mapped against the palette strip, so its dimensions
+             * override whatever an authored model.bbs.json declared */
+            newModel.textureWidth = document.palette.length;
+            newModel.textureHeight = 1;
 
             newModel.initialize();
             this.ensurePalette(models.provider, document, modelVox, palette);
@@ -61,6 +80,29 @@ public class VoxModelLoader implements IModelLoader
         {
             e.printStackTrace();
         }
+
+        return null;
+    }
+
+    /**
+     * Load the model editor's saved {@code model.bbs.json} (group hierarchy,
+     * pivots and rotations, but no meshes) to hang the voxel meshes onto.
+     * Returns null when the model has no such file, in which case groups are
+     * generated from the vox document alone.
+     */
+    private Model loadAuthoredModel(ModelManager models, Link model, Collection<Link> links)
+    {
+        Link modelBBS = IModelLoader.getLink(model.combine("model.bbs.json"), links, ".bbs.json");
+
+        try (InputStream stream = models.provider.getAsset(modelBBS))
+        {
+            CubicLoader loader = new CubicLoader();
+            CubicLoader.LoadingInfo info = loader.load(models.parser, stream, modelBBS.path);
+
+            return info.model;
+        }
+        catch (Exception e)
+        {}
 
         return null;
     }

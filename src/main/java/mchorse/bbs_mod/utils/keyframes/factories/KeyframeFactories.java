@@ -23,6 +23,7 @@ public class KeyframeFactories
     public static final IntegerKeyframeFactory INTEGER = new IntegerKeyframeFactory();
     public static final LongKeyframeFactory LONG = new LongKeyframeFactory();
     public static final LinkKeyframeFactory LINK = new LinkKeyframeFactory();
+    public static final MolangKeyframeFactory MOLANG = new MolangKeyframeFactory();
     public static final Vector3fKeyframeFactory VECTOR3F = new Vector3fKeyframeFactory(new Vector3f());
     public static final Vector3fKeyframeFactory VECTOR3F_SCALE = new Vector3fKeyframeFactory(new Vector3f(1F, 1F, 1F));
     public static final Vector4fKeyframeFactory VECTOR4F = new Vector4fKeyframeFactory();
@@ -60,6 +61,7 @@ public class KeyframeFactories
         FACTORIES.put("integer", INTEGER);
         FACTORIES.put("long", LONG);
         FACTORIES.put("link", LINK);
+        FACTORIES.put("molang", MOLANG);
         FACTORIES.put("vector3f", VECTOR3F);
         FACTORIES.put("vector3f_scale", VECTOR3F_SCALE);
         FACTORIES.put("vector4f", VECTOR4F);

@@ -18,6 +18,7 @@ import mchorse.bbs_mod.resources.AssetProvider;
 import mchorse.bbs_mod.resources.Link;
 import mchorse.bbs_mod.utils.FIOUtils;
 import mchorse.bbs_mod.utils.StringUtils;
+import mchorse.bbs_mod.utils.keyframes.factories.KeyframeFactories;
 import mchorse.bbs_mod.utils.pose.PoseManager;
 import mchorse.bbs_mod.utils.pose.ShapeKeysManager;
 import mchorse.bbs_mod.utils.watchdog.IWatchDogListener;
@@ -51,6 +52,10 @@ public class ModelManager implements IWatchDogListener
         this.parser = new MolangParser();
 
         MolangHelper.registerVars(this.parser);
+
+        /* the shared molang keyframe factory deserializes animation channels,
+         * which requires the parser whose variables the animators update */
+        KeyframeFactories.MOLANG.setParser(this.parser);
 
         this.setupLoaders();
     }
@@ -110,20 +115,7 @@ public class ModelManager implements IWatchDogListener
 
     public ModelInstance loadModel(String id)
     {
-        ModelInstance model = null;
-        Link modelLink = Link.assets(MODELS_PREFIX + id);
-        Collection<Link> links = this.provider.getLinksFromPath(modelLink, true);
-        MapType config = this.loadConfig(modelLink);
-
-        for (IModelLoader loader : this.loaders)
-        {
-            model = loader.load(id, this, modelLink, links, config);
-
-            if (model != null)
-            {
-                break;
-            }
-        }
+        ModelInstance model = this.createModel(id);
 
         if (model == null)
         {
@@ -141,7 +133,33 @@ public class ModelManager implements IWatchDogListener
         return model;
     }
 
-    private MapType loadConfig(Link modelLink)
+    /**
+     * Load a model from its asset files without caching it in this manager or
+     * setting up its render buffers. The model editor uses this to get a
+     * private working copy that is independent from the instance the rest of
+     * the game renders.
+     */
+    public ModelInstance createModel(String id)
+    {
+        ModelInstance model = null;
+        Link modelLink = Link.assets(MODELS_PREFIX + id);
+        Collection<Link> links = this.provider.getLinksFromPath(modelLink, true);
+        MapType config = this.loadConfig(modelLink);
+
+        for (IModelLoader loader : this.loaders)
+        {
+            model = loader.load(id, this, modelLink, links, config);
+
+            if (model != null)
+            {
+                break;
+            }
+        }
+
+        return model;
+    }
+
+    public MapType loadConfig(Link modelLink)
     {
         try (InputStream asset = this.provider.getAsset(modelLink.combine("config.json")))
         {

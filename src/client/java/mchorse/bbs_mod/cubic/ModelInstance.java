@@ -10,6 +10,7 @@ import mchorse.bbs_mod.cubic.model.ArmorSlot;
 import mchorse.bbs_mod.cubic.model.ArmorType;
 import mchorse.bbs_mod.cubic.model.View;
 import mchorse.bbs_mod.cubic.model.bobj.BOBJModel;
+import mchorse.bbs_mod.cubic.model.config.ValueModelConfig;
 import mchorse.bbs_mod.cubic.render.CubicCubeRenderer;
 import mchorse.bbs_mod.cubic.render.CubicMatrixRenderer;
 import mchorse.bbs_mod.cubic.render.CubicRenderer;
@@ -17,9 +18,6 @@ import mchorse.bbs_mod.cubic.render.CubicVAOBuilderRenderer;
 import mchorse.bbs_mod.cubic.render.CubicVAORenderer;
 import mchorse.bbs_mod.cubic.render.vao.BOBJModelVAO;
 import mchorse.bbs_mod.cubic.render.vao.ModelVAO;
-import mchorse.bbs_mod.data.DataStorageUtils;
-import mchorse.bbs_mod.data.types.BaseType;
-import mchorse.bbs_mod.data.types.ListType;
 import mchorse.bbs_mod.data.types.MapType;
 import mchorse.bbs_mod.forms.forms.Form;
 import mchorse.bbs_mod.forms.forms.ModelForm;
@@ -30,7 +28,6 @@ import mchorse.bbs_mod.ui.framework.elements.utils.StencilMap;
 import mchorse.bbs_mod.utils.MathUtils;
 import mchorse.bbs_mod.utils.colors.Color;
 import mchorse.bbs_mod.utils.pose.Pose;
-import mchorse.bbs_mod.utils.resources.LinkUtils;
 import net.minecraft.client.MinecraftClient;
 import net.minecraft.client.gl.ShaderProgram;
 import net.minecraft.client.render.BufferBuilder;
@@ -162,120 +159,71 @@ public class ModelInstance implements IModelInstance
             return;
         }
 
-        this.procedural = config.getBool("procedural", this.procedural);
-        this.culling = config.getBool("culling", this.culling);
-        this.onCpu = config.getBool("on_cpu", this.onCpu);
-        this.poseGroup = config.getString("pose_group", this.poseGroup);
+        ValueModelConfig data = new ValueModelConfig("config");
 
-        if (config.has("texture"))
+        data.fromData(config);
+        this.applyConfig(data);
+    }
+
+    /**
+     * Apply a typed model config onto this instance. Values whose config key
+     * was absent are at their defaults, which either match this instance's
+     * initial field values or are sentinels (empty pose group, null texture)
+     * that keep the per-model dynamic default in place.
+     */
+    public void applyConfig(ValueModelConfig config)
+    {
+        this.procedural = config.procedural.get();
+        this.culling = config.culling.get();
+        this.onCpu = config.onCpu.get();
+
+        if (!config.poseGroup.get().isEmpty())
         {
-            this.texture = LinkUtils.create(config.get("texture"));
+            this.poseGroup = config.poseGroup.get();
         }
-        if (config.has("items_main"))
+
+        if (config.texture.get() != null)
         {
-            ListType list = config.get("items_main").asList();
+            this.texture = config.texture.get();
+        }
 
-            for (BaseType type : list)
+        this.itemsMain.addAll(config.itemsMain.getSlots());
+        this.itemsOff.addAll(config.itemsOff.getSlots());
+        this.uiScale = config.uiScale.get();
+        this.scale = new Vector3f(config.scale.get());
+        this.sneakingPose = config.sneakingPose.get();
+        this.anchorGroup = config.anchor.get();
+        this.disabledBones.addAll(config.disabledBones.get());
+
+        for (Map.Entry<String, String> entry : config.flippedParts.get().entrySet())
+        {
+            if (!entry.getValue().trim().isEmpty())
             {
-                ArmorSlot slot = new ArmorSlot();
-
-                slot.fromData(type);
-                this.itemsMain.add(slot);
+                this.flippedParts.put(entry.getKey(), entry.getValue());
             }
         }
-        if (config.has("items_off"))
+
+        for (Map.Entry<String, String> entry : config.pickingOverrides.get().entrySet())
         {
-            ListType list = config.get("items_off").asList();
-
-            for (BaseType type : list)
+            if (!entry.getValue().trim().isEmpty())
             {
-                ArmorSlot slot = new ArmorSlot();
-
-                slot.fromData(type);
-                this.itemsOff.add(slot);
+                this.pickingOverrides.put(entry.getKey(), entry.getValue());
             }
         }
-        if (config.has("ui_scale")) this.uiScale = config.getFloat("ui_scale");
-        if (config.has("scale")) this.scale = DataStorageUtils.vector3fFromData(config.getList("scale"), new Vector3f(1F));
-        if (config.has("sneaking_pose", BaseType.TYPE_MAP))
-        {
-            this.sneakingPose = new Pose();
-            this.sneakingPose.fromData(config.getMap("sneaking_pose"));
-        }
-        if (config.has("anchor")) this.anchorGroup = config.getString("anchor");
-        if (config.has("disabledBones"))
-        {
-            ListType list = config.getList("disabledBones");
 
-            for (BaseType type : list)
+        for (ArmorType type : ArmorType.values())
+        {
+            ArmorSlot slot = config.armorSlots.getSlot(type).get();
+
+            if (slot != null)
             {
-                this.disabledBones.add(type.asString());
+                this.armorSlots.put(type, slot);
             }
         }
-        if (config.has("flipped_parts"))
-        {
-            MapType map = config.getMap("flipped_parts");
 
-            for (String key : map.keys())
-            {
-                String string = map.getString(key);
-
-                if (!string.trim().isEmpty())
-                {
-                    this.flippedParts.put(key, string);
-                }
-            }
-        }
-        if (config.has("picking_overrides"))
-        {
-            MapType map = config.getMap("picking_overrides");
-
-            for (String key : map.keys())
-            {
-                String string = map.getString(key);
-
-                if (!string.trim().isEmpty())
-                {
-                    this.pickingOverrides.put(key, string);
-                }
-            }
-        }
-        if (config.has("armor_slots"))
-        {
-            MapType map = config.getMap("armor_slots");
-
-            for (String key : map.keys())
-            {
-                try
-                {
-                    ArmorType type = ArmorType.valueOf(key.toUpperCase());
-                    ArmorSlot slot = new ArmorSlot();
-
-                    slot.fromData(map.getMap(key));
-                    this.armorSlots.put(type, slot);
-                }
-                catch (Exception e)
-                {}
-            }
-        }
-        if (config.has("fp_main"))
-        {
-            this.fpMain = new ArmorSlot();
-            this.fpMain.fromData(config.get("fp_main"));
-        }
-        if (config.has("fp_offhand"))
-        {
-            this.fpOffhand = new ArmorSlot();
-            this.fpOffhand.fromData(config.get("fp_offhand"));
-        }
-
-        /* Optional look-at configuration */
-        if (config.has("look_at", BaseType.TYPE_MAP))
-        {
-            this.view = new View();
-
-            this.view.fromData(config.getMap("look_at"));
-        }
+        this.fpMain = config.fpMain.get();
+        this.fpOffhand = config.fpOffhand.get();
+        this.view = config.lookAt.get();
     }
 
     public void setup()
