@@ -102,7 +102,7 @@ public class UIReplayEntityProperties extends UIElement
             this.slot(props.selectedSlot)
         );
 
-        UISection[] sections = {position, velocity, rotation, state, input, equipment};
+        UISection[] sections = {position, rotation, velocity, state, input, equipment};
         String[] ids = {"position", "velocity", "rotation", "state", "input", "equipment"};
 
         for (int i = 0; i < sections.length; i++)
@@ -113,6 +113,8 @@ public class UIReplayEntityProperties extends UIElement
             this.properties.add(sections[i]);
         }
 
+        position.setExpanded(true);
+        rotation.setExpanded(true);
         this.properties.resize();
     }
 

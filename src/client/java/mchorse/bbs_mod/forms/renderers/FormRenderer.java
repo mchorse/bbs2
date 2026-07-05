@@ -6,6 +6,7 @@ import mchorse.bbs_mod.forms.entities.IEntity;
 import mchorse.bbs_mod.forms.forms.BodyPart;
 import mchorse.bbs_mod.forms.forms.Form;
 import mchorse.bbs_mod.forms.renderers.utils.MatrixCache;
+import mchorse.bbs_mod.settings.values.base.BaseValueBasic;
 import mchorse.bbs_mod.ui.framework.UIContext;
 import mchorse.bbs_mod.ui.framework.elements.utils.FontRenderer;
 import mchorse.bbs_mod.ui.utils.keys.KeyCodes;
@@ -49,30 +50,46 @@ public abstract class FormRenderer <T extends Form>
 
     public final void renderUI(UIContext context, int x1, int y1, int x2, int y2)
     {
-        this.renderInUI(context, x1, y1, x2, y2);
+        boolean previous = BaseValueBasic.isIgnoringRuntimeValues();
 
-        FontRenderer font = context.batcher.getFont();
-        String name = this.form.name.get();
+        /* A thumbnail preview shows the form as authored: the film editor shares the
+         * live form instance with the scene, whose animation evaluator writes the
+         * current playhead's pose/transform/etc. as transient runtime values every
+         * frame. Suppressing those here keeps the preview in the form's static state
+         * instead of leaking whatever frame the scene last rendered. */
+        BaseValueBasic.setIgnoreRuntimeValues(true);
 
-        if (!name.isEmpty())
+        try
         {
-            name = font.limitToWidth(name, x2 - x1 - 3);
+            this.renderInUI(context, x1, y1, x2, y2);
 
-            int w = font.getWidth(name);
+            FontRenderer font = context.batcher.getFont();
+            String name = this.form.name.get();
 
-            context.batcher.textCard(name, (x2 + x1 - w) / 2, y1 + 6, Colors.WHITE, Colors.ACTIVE | Colors.A50);
+            if (!name.isEmpty())
+            {
+                name = font.limitToWidth(name, x2 - x1 - 3);
+
+                int w = font.getWidth(name);
+
+                context.batcher.textCard(name, (x2 + x1 - w) / 2, y1 + 6, Colors.WHITE, Colors.ACTIVE | Colors.A50);
+            }
+
+            int keybind = this.form.hotkey.get();
+
+            if (keybind > 0)
+            {
+                name = KeyCodes.getName(keybind);
+                name = font.limitToWidth(name, x2 - x1 - 3);
+
+                int w = font.getWidth(name);
+
+                context.batcher.textCard(name, (x2 + x1 - w) / 2, y2 - 6 - font.getHeight(), Colors.WHITE, Colors.A50);
+            }
         }
-
-        int keybind = this.form.hotkey.get();
-
-        if (keybind > 0)
+        finally
         {
-            name = KeyCodes.getName(keybind);
-            name = font.limitToWidth(name, x2 - x1 - 3);
-
-            int w = font.getWidth(name);
-
-            context.batcher.textCard(name, (x2 + x1 - w) / 2, y2 - 6 - font.getHeight(), Colors.WHITE, Colors.A50);
+            BaseValueBasic.setIgnoreRuntimeValues(previous);
         }
     }
 
