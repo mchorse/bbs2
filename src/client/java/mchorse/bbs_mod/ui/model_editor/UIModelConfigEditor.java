@@ -507,7 +507,7 @@ public class UIModelConfigEditor extends UIScrollView
         this.fillBones();
         this.fillAnimations();
 
-        this.poseEditor.setPose(config.sneakingPose.get(), this.data.getModelInstance().poseGroup);
+        this.poseEditor.setPose(config.sneakingPose.get(), this.data.getModelInstance().getPoseGroup());
         this.poseEditor.fillGroups(this.model(), config.flippedParts.get(), true);
 
         this.resize();

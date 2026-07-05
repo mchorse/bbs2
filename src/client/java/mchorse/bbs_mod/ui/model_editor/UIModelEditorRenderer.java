@@ -121,7 +121,7 @@ public class UIModelEditorRenderer extends UIModelRenderer implements GizmoViewp
         RenderSystem.enableBlend();
         RenderSystem.defaultBlendFunc();
 
-        if (!model.culling)
+        if (!model.config.culling.get())
         {
             RenderSystem.disableCull();
         }
@@ -131,7 +131,7 @@ public class UIModelEditorRenderer extends UIModelRenderer implements GizmoViewp
         gameRenderer.getLightmapTextureManager().enable();
         gameRenderer.getOverlayTexture().setupOverlayColor();
 
-        BBSModClient.getTextures().bindTexture(model.texture);
+        BBSModClient.getTextures().bindTexture(model.getTexture());
 
         Supplier<ShaderProgram> shader = model.isVAORendered()
             ? BBSShaders::getModel
@@ -149,7 +149,7 @@ public class UIModelEditorRenderer extends UIModelRenderer implements GizmoViewp
         gameRenderer.getOverlayTexture().teardownOverlayColor();
         RenderSystem.disableBlend();
 
-        if (!model.culling)
+        if (!model.config.culling.get())
         {
             RenderSystem.enableCull();
         }
@@ -176,7 +176,7 @@ public class UIModelEditorRenderer extends UIModelRenderer implements GizmoViewp
         MatrixStackUtils.multiply(newStack, stack.peek().getPositionMatrix());
         newStack.peek().getNormalMatrix().set(stack.peek().getNormalMatrix());
 
-        final Link fallback = model.texture;
+        final Link fallback = model.getTexture();
         final boolean ignoreMaterials = model.materials.size() <= 1;
 
         model.render(newStack, shader, Color.white(), LightmapTextureManager.pack(15, 15), OverlayTexture.DEFAULT_UV, stencilMap, new ShapeKeys(), (material) ->

@@ -134,7 +134,7 @@ public class UIReplaysEditorUtils
 
         for (String bone : bones)
         {
-            if (PoseBones.isHidden(model.disabledBones, bone))
+            if (PoseBones.isHidden(model.config.disabledBones.get(), bone))
             {
                 continue;
             }
@@ -187,7 +187,7 @@ public class UIReplaysEditorUtils
 
         for (String bone : bones)
         {
-            if (PoseBones.isHidden(model.disabledBones, bone))
+            if (PoseBones.isHidden(model.config.disabledBones.get(), bone))
             {
                 continue;
             }
@@ -534,7 +534,7 @@ public class UIReplaysEditorUtils
                 {
                     Link materialDefault = modelForm.materialTextures.getLink(material);
 
-                    return materialDefault == null ? model.getMaterialTexture(material, model.texture) : materialDefault;
+                    return materialDefault == null ? model.getMaterialTexture(material, model.getTexture()) : materialDefault;
                 }));
         }
     }
@@ -652,7 +652,7 @@ public class UIReplaysEditorUtils
 
             for (String bone : iModel.getGroupKeysInHierarchyOrder())
             {
-                if (PoseBones.isHidden(model.disabledBones, bone))
+                if (PoseBones.isHidden(model.config.disabledBones.get(), bone))
                 {
                     continue;
                 }
@@ -683,7 +683,7 @@ public class UIReplaysEditorUtils
                 {
                     Link materialDefault = modelForm.materialTextures.getLink(material);
 
-                    return materialDefault == null ? model.getMaterialTexture(material, model.texture) : materialDefault;
+                    return materialDefault == null ? model.getMaterialTexture(material, model.getTexture()) : materialDefault;
                 }));
             }
         }
@@ -1352,7 +1352,7 @@ public class UIReplaysEditorUtils
 
         List<String> bones = new ArrayList<>(model.model.getGroupKeysInHierarchyOrder());
 
-        bones.removeIf((bone) -> PoseBones.isHidden(model.disabledBones, bone));
+        bones.removeIf((bone) -> PoseBones.isHidden(model.config.disabledBones.get(), bone));
         keyframeEditor.view.getDopeSheet().clearSelection();
 
         List<Float> ticks;
@@ -1586,7 +1586,7 @@ public class UIReplaysEditorUtils
             {
                 for (String modelGroup : model.model.getAdjacentGroups(bone))
                 {
-                    if (PoseBones.isHidden(model.disabledBones, modelGroup))
+                    if (PoseBones.isHidden(model.config.disabledBones.get(), modelGroup))
                     {
                         continue;
                     }
@@ -1619,7 +1619,7 @@ public class UIReplaysEditorUtils
             {
                 for (String modelGroup : model.model.getHierarchyGroups(bone))
                 {
-                    if (PoseBones.isHidden(model.disabledBones, modelGroup))
+                    if (PoseBones.isHidden(model.config.disabledBones.get(), modelGroup))
                     {
                         continue;
                     }

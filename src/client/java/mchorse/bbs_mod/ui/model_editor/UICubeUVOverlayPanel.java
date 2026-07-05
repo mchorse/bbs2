@@ -298,7 +298,7 @@ public class UICubeUVOverlayPanel extends UIOverlayPanel
 
             float tw = editor.model.textureWidth * scale;
             float th = editor.model.textureHeight * scale;
-            Link link = editor.panel.getData() == null ? null : editor.panel.getData().getModelInstance().texture;
+            Link link = editor.panel.getData() == null ? null : editor.panel.getData().getModelInstance().getTexture();
             Texture texture = link == null ? null : BBSModClient.getTextures().getTexture(link);
 
             if (texture != null)

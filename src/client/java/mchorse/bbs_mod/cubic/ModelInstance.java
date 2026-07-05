@@ -52,7 +52,6 @@ public class ModelInstance implements IModelInstance
     public final String id;
     public IModel model;
     public Animations animations;
-    public Link texture;
 
     /**
      * Per-material default textures, loaded from the model's {@code textures/<material>/}
@@ -65,28 +64,15 @@ public class ModelInstance implements IModelInstance
     /** Ordered, distinct list of material names present on the model (for the editor and resolution). */
     public List<String> materials = new ArrayList<>();
 
-    /* Model's additional properties */
-    public String poseGroup;
-    public boolean procedural;
-    public boolean culling = true;
-    public boolean onCpu;
-    public String anchorGroup = "";
-
-    public View view;
-
-    public Vector3f scale = new Vector3f(1F);
-    public float uiScale = 1F;
-    public Pose sneakingPose = new Pose();
-
-    public List<ArmorSlot> itemsMain = new ArrayList<>();
-    public List<ArmorSlot> itemsOff = new ArrayList<>();
-    public List<String> disabledBones = new ArrayList<>();
-    public Map<String, String> flippedParts = new HashMap<>();
-    public Map<String, String> pickingOverrides = new HashMap<>();
-    public Map<ArmorType, ArmorSlot> armorSlots = new HashMap<>();
-
-    public ArmorSlot fpMain;
-    public ArmorSlot fpOffhand;
+    /**
+     * The model's configuration ({@code config.json}) as a typed value tree —
+     * the single source of truth for every configurable property. Runtime code
+     * reads it directly ({@code config.culling.get()} etc.), or through the
+     * derived getters below for the few properties with dynamic defaults or
+     * filtering. The model editor edits this same tree; loaded via
+     * {@link #applyConfig}.
+     */
+    public final ValueModelConfig config = new ValueModelConfig("config");
 
     /** Per group, the geometry split into one VAO per material name (empty key = default texture). */
     private Map<ModelGroup, Map<String, ModelVAO>> vaos = new HashMap<>();
@@ -95,16 +81,14 @@ public class ModelInstance implements IModelInstance
     public transient Form form;
 
     /** The texture the loader resolved before any config override was applied. */
-    private Link defaultTexture;
+    private final Link defaultTexture;
 
     public ModelInstance(String id, IModel model, Animations animations, Link texture)
     {
         this.id = id;
         this.model = model;
         this.animations = animations;
-        this.texture = texture;
-
-        this.poseGroup = id;
+        this.defaultTexture = texture;
     }
 
     @Override
@@ -116,7 +100,7 @@ public class ModelInstance implements IModelInstance
     @Override
     public Pose getSneakingPose()
     {
-        return this.sneakingPose;
+        return this.config.sneakingPose.get();
     }
 
     @Override
@@ -143,98 +127,108 @@ public class ModelInstance implements IModelInstance
         return link != null ? link : fallback;
     }
 
+    /**
+     * The model's base texture: the config override when set, otherwise the
+     * texture the loader resolved for this model.
+     */
+    public Link getTexture()
+    {
+        Link override = this.config.texture.get();
+
+        return override != null ? override : this.defaultTexture;
+    }
+
+    /**
+     * The bone group the model poses against — the configured group, or the
+     * model's own id when none was configured.
+     */
+    public String getPoseGroup()
+    {
+        String group = this.config.poseGroup.get();
+
+        return group.isEmpty() ? this.id : group;
+    }
+
+    public View getView()
+    {
+        return this.config.lookAt.get();
+    }
+
+    public Vector3f getScale()
+    {
+        return this.config.scale.get();
+    }
+
     public String getAnchor()
     {
         String anchor = this.model.getAnchor();
+        String group = this.config.anchor.get();
 
-        if (this.anchorGroup.isEmpty() && !anchor.isEmpty())
+        if (group.isEmpty() && !anchor.isEmpty())
         {
             return anchor;
         }
 
-        return this.anchorGroup;
-    }
-
-    public void applyConfig(MapType config)
-    {
-        if (config == null)
-        {
-            return;
-        }
-
-        ValueModelConfig data = new ValueModelConfig("config");
-
-        data.fromData(config);
-        this.applyConfig(data);
+        return group;
     }
 
     /**
-     * Apply a typed model config onto this instance. Values whose config key
-     * was absent are at their defaults, which either match this instance's
-     * initial field values or are sentinels (empty pose group, null texture)
-     * that keep the per-model dynamic default in place.
-     *
-     * <p>Idempotent: config-derived collections are rebuilt from scratch, so
-     * the model editor can re-apply an edited config for live preview.</p>
+     * The bone-flip map with blank targets dropped, so mirroring never tries
+     * to swap a bone with a non-existent empty-named one.
      */
-    public void applyConfig(ValueModelConfig config)
+    public Map<String, String> getFlippedParts()
     {
-        this.itemsMain.clear();
-        this.itemsOff.clear();
-        this.disabledBones.clear();
-        this.flippedParts.clear();
-        this.pickingOverrides.clear();
-        this.armorSlots.clear();
+        Map<String, String> flipped = new HashMap<>();
 
-        /* remember the loader-resolved texture, so clearing the override restores it */
-        if (this.defaultTexture == null)
-        {
-            this.defaultTexture = this.texture;
-        }
-
-        this.procedural = config.procedural.get();
-        this.culling = config.culling.get();
-        this.onCpu = config.onCpu.get();
-        this.poseGroup = config.poseGroup.get().isEmpty() ? this.id : config.poseGroup.get();
-        this.texture = config.texture.get() != null ? config.texture.get() : this.defaultTexture;
-
-        this.itemsMain.addAll(config.itemsMain.getSlots());
-        this.itemsOff.addAll(config.itemsOff.getSlots());
-        this.uiScale = config.uiScale.get();
-        this.scale = new Vector3f(config.scale.get());
-        this.sneakingPose = config.sneakingPose.get();
-        this.anchorGroup = config.anchor.get();
-        this.disabledBones.addAll(config.disabledBones.get());
-
-        for (Map.Entry<String, String> entry : config.flippedParts.get().entrySet())
+        for (Map.Entry<String, String> entry : this.config.flippedParts.get().entrySet())
         {
             if (!entry.getValue().trim().isEmpty())
             {
-                this.flippedParts.put(entry.getKey(), entry.getValue());
+                flipped.put(entry.getKey(), entry.getValue());
             }
         }
 
-        for (Map.Entry<String, String> entry : config.pickingOverrides.get().entrySet())
-        {
-            if (!entry.getValue().trim().isEmpty())
-            {
-                this.pickingOverrides.put(entry.getKey(), entry.getValue());
-            }
-        }
+        return flipped;
+    }
+
+    /** The configured armor attachment slots keyed by type; unset types are omitted. */
+    public Map<ArmorType, ArmorSlot> getArmorSlots()
+    {
+        Map<ArmorType, ArmorSlot> slots = new HashMap<>();
 
         for (ArmorType type : ArmorType.values())
         {
-            ArmorSlot slot = config.armorSlots.getSlot(type).get();
+            ArmorSlot slot = this.config.armorSlots.getSlot(type).get();
 
             if (slot != null)
             {
-                this.armorSlots.put(type, slot);
+                slots.put(type, slot);
             }
         }
 
-        this.fpMain = config.fpMain.get();
-        this.fpOffhand = config.fpOffhand.get();
-        this.view = config.lookAt.get();
+        return slots;
+    }
+
+    /**
+     * Load a model config from raw data (the loaders' path). Absent keys reset
+     * to their defaults, so the per-model dynamic defaults stay in effect.
+     */
+    public void applyConfig(MapType config)
+    {
+        if (config != null)
+        {
+            this.config.fromData(config);
+        }
+    }
+
+    /**
+     * Copy a typed model config onto this instance (the model editor's live
+     * preview path), through a serialization round trip so only explicitly-set
+     * values carry over and defaults reset.
+     */
+    public void applyConfig(ValueModelConfig config)
+    {
+        this.config.fromData(config.toData());
     }
 
     public void setup()
@@ -250,7 +244,7 @@ public class ModelInstance implements IModelInstance
             return;
         }
 
-        if (this.model instanceof Model model && !this.onCpu)
+        if (this.model instanceof Model model && !this.config.onCpu.get())
         {
             MinecraftClient.getInstance().execute(() ->
             {
@@ -304,7 +298,9 @@ public class ModelInstance implements IModelInstance
      */
     private String getPickingBone(String bone)
     {
-        return this.pickingOverrides.getOrDefault(bone, bone);
+        String override = this.config.pickingOverrides.get().get(bone);
+
+        return override == null || override.trim().isEmpty() ? bone : override;
     }
 
     public void captureMatrices(MatrixCache bones)
