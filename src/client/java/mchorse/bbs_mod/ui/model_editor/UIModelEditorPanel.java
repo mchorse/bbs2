@@ -1,10 +1,16 @@
 package mchorse.bbs_mod.ui.model_editor;
 
 import mchorse.bbs_mod.cubic.ModelInstance;
+import mchorse.bbs_mod.cubic.data.animation.Animation;
+import mchorse.bbs_mod.cubic.data.animation.AnimationPart;
+import mchorse.bbs_mod.cubic.data.model.Model;
+import mchorse.bbs_mod.cubic.data.model.ModelGroup;
 import mchorse.bbs_mod.cubic.editor.ModelEditorData;
 import mchorse.bbs_mod.cubic.editor.ModelFormat;
 import mchorse.bbs_mod.l10n.keys.IKey;
+import mchorse.bbs_mod.math.molang.expressions.MolangExpression;
 import mchorse.bbs_mod.ui.ContentType;
+import mchorse.bbs_mod.ui.Keys;
 import mchorse.bbs_mod.ui.UIKeys;
 import mchorse.bbs_mod.ui.dashboard.UIDashboard;
 import mchorse.bbs_mod.ui.dashboard.panels.UIDataDashboardPanel;
@@ -15,13 +21,18 @@ import mchorse.bbs_mod.ui.dashboard.panels.tabs.UIDataTabs;
 import mchorse.bbs_mod.ui.framework.UIContext;
 import mchorse.bbs_mod.ui.framework.elements.UIElement;
 import mchorse.bbs_mod.ui.framework.elements.buttons.UIIcon;
+import mchorse.bbs_mod.ui.framework.elements.input.keyframes.UIKeyframeEditor;
+import mchorse.bbs_mod.ui.framework.elements.input.keyframes.UIKeyframeGroup;
+import mchorse.bbs_mod.ui.framework.elements.input.keyframes.UIKeyframeSheet;
+import mchorse.bbs_mod.ui.framework.elements.input.keyframes.UIKeyframes;
 import mchorse.bbs_mod.ui.framework.elements.utils.UIDraggable;
 import mchorse.bbs_mod.ui.framework.elements.utils.UIRenderable;
 import mchorse.bbs_mod.ui.utils.icons.Icon;
 import mchorse.bbs_mod.ui.utils.icons.Icons;
 import mchorse.bbs_mod.utils.Direction;
 import mchorse.bbs_mod.utils.MathUtils;
-import mchorse.bbs_mod.utils.pose.Pose;
+import mchorse.bbs_mod.utils.colors.Colors;
+import mchorse.bbs_mod.utils.keyframes.KeyframeChannel;
 import org.lwjgl.glfw.GLFW;
 
 /**
@@ -40,14 +51,21 @@ public class UIModelEditorPanel extends UIDataDashboardPanel<ModelEditorData>
     /** Sidebar width as a fraction of the editor area, persists per-session. */
     private static float sidebarWidth = 0.25F;
 
+    /** Viewport height fraction while the dope sheet strip is shown below it. */
+    private static final float ANIMATION_VIEWPORT_HEIGHT = 0.65F;
+
+    /** Track colors for the dope sheet's x/y/z channel triplets. */
+    private static final int[] AXIS_COLORS = {0xFF5555, 0x55FF55, 0x5599FF};
+
     public UIModelEditorRenderer renderer;
     public UISplashScreen splash;
+    public UIKeyframeEditor keyframeEditor;
 
     private UIElement sidebar;
     private UIDraggable draggable;
     private UIModelConfigEditor configView;
     private UIModelModeEditor modelView;
-    private UIElement animationView;
+    private UIModelAnimationEditor animationView;
 
     private UIElement topBarActions;
     private UIElement topBarSeparator;
@@ -72,19 +90,29 @@ public class UIModelEditorPanel extends UIDataDashboardPanel<ModelEditorData>
         this.configView.relative(this.sidebar).w(1F).h(1F);
         this.modelView = new UIModelModeEditor(this);
         this.modelView.relative(this.sidebar).w(1F).h(1F);
-        this.animationView = new UIElement();
+        this.animationView = new UIModelAnimationEditor(this);
         this.animationView.relative(this.sidebar).w(1F).h(1F);
         this.sidebar.add(this.configView, this.modelView, this.animationView);
 
         this.renderer = new UIModelEditorRenderer();
         this.renderer.relative(this.sidebar).x(1F).wTo(this.editor.area, 1F).h(1F);
-        this.renderer.setPoseSupplier(this::getPreviewPose);
+        this.renderer.setPosePreparer(this::prepareModelPose);
         this.renderer.setupGizmo(
-            () -> this.data != null && this.mode == Mode.MODEL,
-            () -> this.mode == Mode.MODEL ? this.modelView.getSelectedGroup() : null,
-            () -> this.modelView.getGroupTransform(),
-            (bone) -> this.modelView.selectGroup(bone)
+            () -> this.data != null && (this.mode == Mode.MODEL || this.mode == Mode.ANIMATION),
+            this::getGizmoGroup,
+            () -> this.mode == Mode.ANIMATION ? this.animationView.getPoseTransform() : this.modelView.getGroupTransform(),
+            this::pickBone
         );
+
+        this.keyframeEditor = new UIKeyframeEditor((consumer) -> new UIModelEditorKeyframes(this.animationView, consumer));
+        this.keyframeEditor.relative(this.sidebar).x(1F).y(ANIMATION_VIEWPORT_HEIGHT).wTo(this.editor.area, 1F).h(1F - ANIMATION_VIEWPORT_HEIGHT);
+        this.keyframeEditor.view.duration(() ->
+        {
+            Animation animation = this.animationView.getSelectedAnimation();
+
+            return animation == null ? 0 : animation.getLengthInTicks();
+        });
+        this.keyframeEditor.setVisible(false);
 
         this.draggable = new UIDraggable((context) ->
         {
@@ -97,7 +125,7 @@ public class UIModelEditorPanel extends UIDataDashboardPanel<ModelEditorData>
         this.draggable.cursors(GLFW.GLFW_HRESIZE_CURSOR, GLFW.GLFW_HRESIZE_CURSOR);
         this.draggable.relative(this.sidebar).x(1F).y(0.5F).w(6).h(40).anchor(0.5F, 0.5F);
 
-        this.editor.add(this.sidebar, this.renderer, this.draggable);
+        this.editor.add(this.sidebar, this.renderer, this.keyframeEditor, this.draggable);
 
         this.splash = new UISplashScreen(this, Icons.POSE, UIKeys.SPLASH_OPEN_MODELS, UIKeys.SPLASH_RECENT_MODELS, ContentType::getRecentModels);
         this.splash.relative(this).y(UIDataTabs.TABS_HEIGHT_PX).wTo(this.iconBar.area).h(1F, -UIDataTabs.TABS_HEIGHT_PX);
@@ -128,6 +156,11 @@ public class UIModelEditorPanel extends UIDataDashboardPanel<ModelEditorData>
         this.topBarActions = new UIElement();
         this.topBarActions.relative(this.dashboard.getPanels().taskBar).x(1F).y(0.5F).anchor(1F, 0.5F).wh(actionsWidth, TOP_BAR_BUTTON_SIZE).row(0).resize();
         this.topBarActions.add(new UIRenderable(this::renderTopBarActions), this.configModeIcon, this.modelModeIcon, this.animationModeIcon, this.topBarSeparator, this.saveIcon, this.openModelMenu);
+
+        /* Space toggles animation playback, mirroring the film/audio editors */
+        this.keys().register(Keys.PLAUSE, () -> this.animationView.togglePlaying())
+            .active(() -> this.data != null && this.mode == Mode.ANIMATION && this.animationView.getSelectedAnimation() != null)
+            .category(UIKeys.MODEL_EDITOR_TITLE);
 
         this.fill(null);
     }
@@ -164,17 +197,109 @@ public class UIModelEditorPanel extends UIDataDashboardPanel<ModelEditorData>
     }
 
     /**
-     * The pose previewed in the viewport: the sneaking pose while its config
-     * section is being edited, the plain bind pose otherwise.
+     * Pose the viewport's model for this frame: the sneaking pose while its
+     * config section is edited, the playing animation in animation mode, the
+     * plain bind pose otherwise.
      */
-    private Pose getPreviewPose()
+    private void prepareModelPose(ModelInstance model)
     {
-        if (this.data != null && this.mode == Mode.CONFIGURATION && this.configView.isPoseSectionExpanded())
+        if (this.data == null)
         {
-            return this.data.config.sneakingPose.get();
+            return;
+        }
+
+        if (this.mode == Mode.CONFIGURATION && this.configView.isPoseSectionExpanded())
+        {
+            model.getModel().applyPose(this.data.config.sneakingPose.get());
+        }
+        else if (this.mode == Mode.ANIMATION)
+        {
+            this.animationView.applyPlayback(model);
+        }
+    }
+
+    /**
+     * A bone was clicked in the viewport: route the selection to whichever
+     * mode is active.
+     */
+    private void pickBone(String bone)
+    {
+        if (this.mode == Mode.MODEL)
+        {
+            this.modelView.selectGroup(bone);
+        }
+        else if (this.mode == Mode.ANIMATION)
+        {
+            this.animationView.selectGroup(bone);
+        }
+    }
+
+    /**
+     * The gizmo's target group: model mode's outliner selection, or the bone
+     * picked for posing in animation mode.
+     */
+    private ModelGroup getGizmoGroup()
+    {
+        if (this.mode == Mode.MODEL)
+        {
+            return this.modelView.getSelectedGroup();
+        }
+        else if (this.mode == Mode.ANIMATION)
+        {
+            return this.animationView.getSelectedGroup();
         }
 
         return null;
+    }
+
+    /**
+     * The selected animation changed (or its parts did) — rebuild the dope
+     * sheet: one collapsible group per animated bone with its nine channels.
+     */
+    public void animationPicked(Animation animation)
+    {
+        UIKeyframes view = this.keyframeEditor.view;
+
+        view.removeAllSheets();
+
+        if (animation != null && this.data != null && this.data.getModelInstance().getModel() instanceof Model model)
+        {
+            for (String key : model.getGroupKeysInHierarchyOrder())
+            {
+                AnimationPart part = animation.parts.get(key);
+
+                if (part == null)
+                {
+                    continue;
+                }
+
+                UIKeyframeGroup group = new UIKeyframeGroup(IKey.raw(key), Colors.WHITE);
+
+                group.rememberAs("model_editor_animation_" + key);
+
+                for (int i = 0; i < part.channels.size(); i++)
+                {
+                    KeyframeChannel<MolangExpression> channel = part.channels.get(i);
+
+                    group.add(new UIKeyframeSheet(key + "/" + channel.getId(), IKey.raw(channel.getId()), AXIS_COLORS[i % AXIS_COLORS.length], false, channel, null));
+                }
+
+                view.addElement(group);
+            }
+        }
+
+        view.resetView();
+    }
+
+    @Override
+    public void update()
+    {
+        super.update();
+
+        if (this.mode == Mode.ANIMATION)
+        {
+            this.animationView.updatePlayback();
+        }
     }
 
     public void setMode(Mode mode)
@@ -189,6 +314,16 @@ public class UIModelEditorPanel extends UIDataDashboardPanel<ModelEditorData>
         this.configView.setVisible(mode == Mode.CONFIGURATION);
         this.modelView.setVisible(mode == Mode.MODEL);
         this.animationView.setVisible(mode == Mode.ANIMATION);
+
+        /* in animation mode the dope sheet strip takes the viewport's bottom */
+        this.renderer.h(mode == Mode.ANIMATION ? ANIMATION_VIEWPORT_HEIGHT : 1F);
+        this.keyframeEditor.setVisible(mode == Mode.ANIMATION);
+        this.editor.resize();
+
+        if (mode != Mode.ANIMATION)
+        {
+            this.animationView.stop();
+        }
     }
 
     public boolean isModeAvailable(Mode mode)
@@ -296,6 +431,7 @@ public class UIModelEditorPanel extends UIDataDashboardPanel<ModelEditorData>
 
         this.configView.fill(data);
         this.modelView.fill(data);
+        this.animationView.fill(data);
         this.setMode(Mode.CONFIGURATION);
     }
 

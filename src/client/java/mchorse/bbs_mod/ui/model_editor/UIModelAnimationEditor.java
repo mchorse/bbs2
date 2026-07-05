@@ -1,0 +1,558 @@
+package mchorse.bbs_mod.ui.model_editor;
+
+import mchorse.bbs_mod.BBSModClient;
+import mchorse.bbs_mod.cubic.CubicModelAnimator;
+import mchorse.bbs_mod.cubic.ModelInstance;
+import mchorse.bbs_mod.cubic.data.animation.Animation;
+import mchorse.bbs_mod.cubic.data.animation.AnimationPart;
+import mchorse.bbs_mod.cubic.data.animation.Animations;
+import mchorse.bbs_mod.cubic.data.model.Model;
+import mchorse.bbs_mod.cubic.data.model.ModelGroup;
+import mchorse.bbs_mod.cubic.editor.ModelEditorData;
+import mchorse.bbs_mod.l10n.keys.IKey;
+import mchorse.bbs_mod.math.Constant;
+import mchorse.bbs_mod.math.molang.expressions.MolangExpression;
+import mchorse.bbs_mod.math.molang.expressions.MolangValue;
+import mchorse.bbs_mod.ui.UIKeys;
+import mchorse.bbs_mod.ui.framework.elements.UIScrollView;
+import mchorse.bbs_mod.ui.framework.elements.buttons.UIButton;
+import mchorse.bbs_mod.ui.framework.elements.buttons.UIIcon;
+import mchorse.bbs_mod.ui.framework.elements.buttons.UIToggle;
+import mchorse.bbs_mod.ui.framework.elements.input.UIPropTransform;
+import mchorse.bbs_mod.ui.framework.elements.input.UITrackpad;
+import mchorse.bbs_mod.ui.framework.elements.input.list.UIStringList;
+import mchorse.bbs_mod.ui.framework.elements.overlay.UIOverlay;
+import mchorse.bbs_mod.ui.framework.elements.overlay.UIPromptOverlayPanel;
+import mchorse.bbs_mod.ui.framework.elements.utils.UILabel;
+import mchorse.bbs_mod.ui.utils.UI;
+import mchorse.bbs_mod.ui.utils.UIConstants;
+import mchorse.bbs_mod.ui.utils.icons.Icons;
+import mchorse.bbs_mod.utils.MathUtils;
+import mchorse.bbs_mod.utils.keyframes.KeyframeChannel;
+import mchorse.bbs_mod.utils.pose.Transform;
+import net.minecraft.client.MinecraftClient;
+import org.joml.Vector3d;
+
+import java.util.ArrayList;
+import java.util.List;
+import java.util.function.Consumer;
+
+/**
+ * Animation mode's sidebar: the model's animation list with its management
+ * operations, the selected animation's duration and playback controls. The
+ * viewport samples the selected animation at the playhead each frame (see
+ * {@link #applyPlayback}); the dope sheet below the viewport edits its
+ * keyframes.
+ */
+public class UIModelAnimationEditor extends UIScrollView
+{
+    private final UIModelEditorPanel panel;
+
+    private UIStringList animations;
+    private UITrackpad duration;
+    private UIIcon play;
+    private UIToggle loop;
+    private UITrackpad playhead;
+    private UILabel bone;
+    private UIButton addTracks;
+
+    /* The animated pose editor works on a proxy transform in channel space
+     * (offsets from the bind pose, radians rotation); edits insert keyframes
+     * at the playhead for the components that changed vs the baseline. */
+    private UIPropTransform poseTransform;
+    private final Transform poseProxy = new Transform();
+    private final float[] poseBaseline = new float[9];
+
+    private ModelEditorData data;
+    private String selectedGroup = "";
+
+    private boolean playing;
+    private float tick;
+
+    public UIModelAnimationEditor(UIModelEditorPanel panel)
+    {
+        super();
+
+        this.panel = panel;
+
+        this.column(UIConstants.MARGIN).vertical().stretch().scroll().padding(UIConstants.SCROLL_PADDING);
+        this.scroll.cancelScrolling().opposite();
+
+        this.animations = new UIStringList((list) -> this.pickAnimation());
+        this.animations.background().h(UIStringList.DEFAULT_HEIGHT * 8);
+        this.animations.context((menu) ->
+        {
+            menu.action(Icons.ADD, UIKeys.MODEL_EDITOR_ANIMATION_ADD, () -> this.addAnimation());
+
+            Animation animation = this.getSelectedAnimation();
+
+            if (animation != null)
+            {
+                menu.action(Icons.EDIT, UIKeys.MODEL_EDITOR_ANIMATION_RENAME, () -> this.renameAnimation(animation));
+                menu.action(Icons.DUPE, UIKeys.MODEL_EDITOR_ANIMATION_DUPE, () -> this.dupeAnimation(animation));
+                menu.action(Icons.REMOVE, UIKeys.MODEL_EDITOR_ANIMATION_REMOVE, () ->
+                {
+                    this.animations().animations.remove(animation.id);
+                    this.panel.markDirty();
+                    this.fillAnimations();
+                });
+            }
+        });
+
+        this.duration = new UITrackpad((v) ->
+        {
+            Animation animation = this.getSelectedAnimation();
+
+            if (animation != null)
+            {
+                animation.setLength(v);
+                this.playhead.limit(0D, Math.max(animation.getLengthInTicks(), 1));
+                this.panel.markDirty();
+            }
+        });
+        this.duration.limit(0D).increment(0.05D);
+
+        this.play = new UIIcon(() -> this.playing ? Icons.PAUSE : Icons.PLAY, (b) -> this.togglePlaying());
+        this.loop = new UIToggle(UIKeys.MODEL_EDITOR_ANIMATION_LOOP, (b) -> {});
+        this.loop.setValue(true);
+
+        this.playhead = new UITrackpad((v) -> this.setTick(v.floatValue()));
+        this.playhead.limit(0D, 1D, true);
+
+        this.bone = UI.label(UIKeys.MODEL_EDITOR_ANIMATION_NO_BONE);
+        this.addTracks = new UIButton(UIKeys.MODEL_EDITOR_ANIMATION_ADD_TRACKS, (b) -> this.addTracksForSelected());
+
+        this.poseTransform = new UIPropTransform();
+        this.poseTransform.enableHotkeys();
+        this.poseTransform.callbacks(() -> {}, this::poseChanged);
+        this.poseTransform.hotkeyDrag(() -> this.panel.renderer.buildGizmoDrag());
+
+        this.add(UI.label(UIKeys.MODEL_EDITOR_ANIMATION_ANIMATIONS), this.animations);
+        this.add(UI.label(UIKeys.MODEL_EDITOR_ANIMATION_DURATION), this.duration);
+        this.add(UI.row(this.play, this.loop));
+        this.add(UI.label(UIKeys.MODEL_EDITOR_ANIMATION_PLAYHEAD), this.playhead);
+        this.add(this.bone, this.addTracks, this.poseTransform);
+    }
+
+    public UIPropTransform getPoseTransform()
+    {
+        return this.poseTransform;
+    }
+
+    /* Selection */
+
+    private Animations animations()
+    {
+        return this.data.getModelInstance().getAnimations();
+    }
+
+    public Animation getSelectedAnimation()
+    {
+        if (this.data == null)
+        {
+            return null;
+        }
+
+        String current = this.animations.getCurrentFirst();
+
+        return current == null ? null : this.animations().get(current);
+    }
+
+    /**
+     * The group the animation gizmo poses (picked by clicking a bone in the
+     * viewport, or by selecting its track in the dope sheet).
+     */
+    public ModelGroup getSelectedGroup()
+    {
+        ModelInstance instance = this.data == null ? null : this.data.getModelInstance();
+
+        if (instance != null && instance.getModel() instanceof Model model)
+        {
+            return model.getGroup(this.selectedGroup);
+        }
+
+        return null;
+    }
+
+    public void selectGroup(String id)
+    {
+        this.selectedGroup = id == null ? "" : id;
+        this.bone.label = this.selectedGroup.isEmpty() ? UIKeys.MODEL_EDITOR_ANIMATION_NO_BONE : IKey.raw(this.selectedGroup);
+
+        this.refreshPose();
+    }
+
+    /**
+     * A keyframe was edited in the dope sheet: flag unsaved changes and
+     * re-sample the pose editor (the viewport samples live anyway).
+     */
+    public void keyframesChanged()
+    {
+        this.panel.markDirty();
+        this.refreshPose();
+    }
+
+    /* Playback */
+
+    public boolean isPlaying()
+    {
+        return this.playing;
+    }
+
+    public void togglePlaying()
+    {
+        this.playing = !this.playing;
+    }
+
+    public void stop()
+    {
+        this.playing = false;
+    }
+
+    public float getTick()
+    {
+        return this.tick;
+    }
+
+    public void setTick(float tick)
+    {
+        this.tick = Math.max(0F, tick);
+        this.playhead.setValue(this.tick);
+
+        if (!this.playing)
+        {
+            this.refreshPose();
+        }
+    }
+
+    /**
+     * Advance the playhead once per game tick while playing (called from the
+     * panel's update).
+     */
+    public void updatePlayback()
+    {
+        Animation animation = this.getSelectedAnimation();
+
+        if (!this.playing || animation == null)
+        {
+            return;
+        }
+
+        int length = animation.getLengthInTicks();
+
+        this.tick += 1F;
+
+        if (this.tick > length)
+        {
+            if (this.loop.getValue() && length > 0)
+            {
+                this.tick = 0F;
+            }
+            else
+            {
+                this.tick = length;
+                this.playing = false;
+            }
+        }
+
+        this.playhead.setValue(this.tick);
+    }
+
+    /**
+     * Pose the working copy at the playhead (called by the viewport each
+     * frame, after the bind pose reset).
+     */
+    public void applyPlayback(ModelInstance instance)
+    {
+        Animation animation = this.getSelectedAnimation();
+
+        if (animation == null)
+        {
+            return;
+        }
+
+        float transition = this.playing ? MinecraftClient.getInstance().getTickDelta() : 0F;
+
+        instance.getModel().apply(this.panel.renderer.getEntity(), animation, this.tick + transition, 1F, transition, false);
+    }
+
+    /* Posing at the playhead */
+
+    /**
+     * Give the selected bone its animation tracks, so it shows in the dope
+     * sheet before any keyframe lands.
+     */
+    private void addTracksForSelected()
+    {
+        Animation animation = this.getSelectedAnimation();
+        ModelGroup group = this.getSelectedGroup();
+
+        if (animation != null && group != null && !animation.parts.containsKey(group.id))
+        {
+            animation.parts.put(group.id, new AnimationPart(animation.parser));
+            this.panel.markDirty();
+            this.panel.animationPicked(animation);
+            this.refreshPose();
+        }
+    }
+
+    /**
+     * Re-sample the animated pose at the playhead into the pose editor's
+     * proxy and remember it as the keyframing baseline. Skipped mid-edit so
+     * a gizmo drag isn't reset under the user's cursor.
+     */
+    private void refreshPose()
+    {
+        Animation animation = this.getSelectedAnimation();
+        ModelGroup group = this.getSelectedGroup();
+
+        this.addTracks.setEnabled(animation != null && group != null && !animation.parts.containsKey(group.id));
+
+        if (this.poseTransform.isEditing())
+        {
+            return;
+        }
+
+        if (animation == null || group == null)
+        {
+            this.poseTransform.setTransform(null);
+
+            return;
+        }
+
+        float[] values = this.sampleChannels(animation.parts.get(group.id));
+
+        System.arraycopy(values, 0, this.poseBaseline, 0, values.length);
+
+        this.poseProxy.translate.set(values[0], values[1], values[2]);
+        this.poseProxy.scale.set(values[3], values[4], values[5]);
+
+        /* x/y rotation channels apply negated (see CubicModelAnimator) */
+        this.poseProxy.rotate.set(
+            MathUtils.toRad(-values[6]),
+            MathUtils.toRad(-values[7]),
+            MathUtils.toRad(values[8])
+        );
+        this.poseTransform.setTransform(this.poseProxy);
+    }
+
+    /**
+     * The pose values in channel space at the playhead, in the channel list's
+     * order (x y z, sx sy sz, rx ry rz). A group without tracks sits at the
+     * channel defaults (zero offsets, scale one).
+     */
+    private float[] sampleChannels(AnimationPart part)
+    {
+        float[] values = {0F, 0F, 0F, 1F, 1F, 1F, 0F, 0F, 0F};
+
+        if (part != null)
+        {
+            Vector3d vector = new Vector3d();
+
+            CubicModelAnimator.interpolateList(vector, part.x, part.y, part.z, this.tick, 0D);
+            values[0] = (float) vector.x;
+            values[1] = (float) vector.y;
+            values[2] = (float) vector.z;
+
+            CubicModelAnimator.interpolateList(vector, part.sx, part.sy, part.sz, this.tick, 1D);
+            values[3] = (float) vector.x;
+            values[4] = (float) vector.y;
+            values[5] = (float) vector.z;
+
+            CubicModelAnimator.interpolateList(vector, part.rx, part.ry, part.rz, this.tick, 0D);
+            values[6] = (float) vector.x;
+            values[7] = (float) vector.y;
+            values[8] = (float) vector.z;
+        }
+
+        return values;
+    }
+
+    /**
+     * A pose edit came in (gizmo drag, hotkey op or numeric input): insert
+     * keyframes at the playhead for every channel that moved off the
+     * baseline, creating the group's animation part on first touch.
+     */
+    private void poseChanged()
+    {
+        Animation animation = this.getSelectedAnimation();
+        ModelGroup group = this.getSelectedGroup();
+
+        if (animation == null || group == null)
+        {
+            return;
+        }
+
+        AnimationPart part = animation.parts.get(group.id);
+
+        if (part == null)
+        {
+            part = new AnimationPart(animation.parser);
+            animation.parts.put(group.id, part);
+            this.panel.animationPicked(animation);
+            this.addTracks.setEnabled(false);
+        }
+
+        float[] values = new float[9];
+
+        values[0] = this.poseProxy.translate.x;
+        values[1] = this.poseProxy.translate.y;
+        values[2] = this.poseProxy.translate.z;
+        values[3] = this.poseProxy.scale.x;
+        values[4] = this.poseProxy.scale.y;
+        values[5] = this.poseProxy.scale.z;
+        values[6] = -MathUtils.toDeg(this.poseProxy.rotate.x);
+        values[7] = -MathUtils.toDeg(this.poseProxy.rotate.y);
+        values[8] = MathUtils.toDeg(this.poseProxy.rotate.z);
+
+        boolean changed = false;
+
+        for (int i = 0; i < values.length; i++)
+        {
+            if (Math.abs(values[i] - this.poseBaseline[i]) > 0.0001F)
+            {
+                KeyframeChannel<MolangExpression> channel = part.channels.get(i);
+
+                channel.insert(Math.round(this.tick), new MolangValue(animation.parser, new Constant(values[i])));
+                this.poseBaseline[i] = values[i];
+                changed = true;
+            }
+        }
+
+        if (changed)
+        {
+            this.panel.markDirty();
+        }
+    }
+
+    /* Animation management */
+
+    private void addAnimation()
+    {
+        this.prompt(UIKeys.MODEL_EDITOR_ANIMATION_ADD, (name) ->
+        {
+            Animation animation = new Animation(name, BBSModClient.getModels().parser);
+
+            animation.setLength(1D);
+            this.animations().add(animation);
+            this.panel.markDirty();
+            this.fillAnimations();
+            this.animations.setCurrentScroll(name);
+            this.pickAnimation();
+        });
+    }
+
+    private void renameAnimation(Animation animation)
+    {
+        this.prompt(UIKeys.MODEL_EDITOR_ANIMATION_RENAME, (name) ->
+        {
+            /* animation ids are final, so renaming re-wraps the same parts */
+            Animation renamed = new Animation(name, animation.parser);
+
+            renamed.parts = animation.parts;
+            renamed.setLength(animation.getLength());
+
+            this.animations().animations.remove(animation.id);
+            this.animations().add(renamed);
+            this.panel.markDirty();
+            this.fillAnimations();
+            this.animations.setCurrentScroll(name);
+            this.pickAnimation();
+        });
+    }
+
+    private void dupeAnimation(Animation animation)
+    {
+        this.prompt(UIKeys.MODEL_EDITOR_ANIMATION_DUPE, (name) ->
+        {
+            /* serialization round trip = deep copy */
+            Animation copy = new Animation(name, animation.parser);
+
+            copy.fromData(animation.toData());
+            this.animations().add(copy);
+            this.panel.markDirty();
+            this.fillAnimations();
+            this.animations.setCurrentScroll(name);
+            this.pickAnimation();
+        });
+    }
+
+    /**
+     * Ask for a NEW animation name; empty, whitespace-only and taken names
+     * are silently rejected.
+     */
+    private void prompt(IKey title, Consumer<String> callback)
+    {
+        UIPromptOverlayPanel panel = new UIPromptOverlayPanel(title, UIKeys.MODEL_EDITOR_MODEL_NAME_PROMPT, (name) ->
+        {
+            String trimmed = name.trim();
+
+            if (this.data != null && !trimmed.isEmpty() && this.animations().get(trimmed) == null)
+            {
+                callback.accept(trimmed);
+            }
+        });
+
+        UIOverlay.addOverlay(this.getContext(), panel);
+    }
+
+    /* Filling */
+
+    public void fill(ModelEditorData data)
+    {
+        this.data = data;
+        this.playing = false;
+        this.tick = 0F;
+
+        this.selectGroup("");
+        this.fillAnimations();
+    }
+
+    private void fillAnimations()
+    {
+        String selected = this.animations.getCurrentFirst();
+
+        this.animations.clear();
+
+        if (this.data != null)
+        {
+            List<String> names = new ArrayList<>();
+
+            for (Animation animation : this.animations().getAll())
+            {
+                names.add(animation.id);
+            }
+
+            names.sort(String.CASE_INSENSITIVE_ORDER);
+            this.animations.add(names);
+
+            if (selected != null && names.contains(selected))
+            {
+                this.animations.setCurrent(selected);
+            }
+        }
+
+        this.pickAnimation();
+    }
+
+    private void pickAnimation()
+    {
+        Animation animation = this.getSelectedAnimation();
+
+        this.playing = false;
+        this.tick = 0F;
+        this.playhead.setValue(0F);
+        this.duration.setEnabled(animation != null);
+        this.play.setEnabled(animation != null);
+        this.playhead.setEnabled(animation != null);
+
+        if (animation != null)
+        {
+            this.duration.setValue(animation.getLength());
+            this.playhead.limit(0D, Math.max(animation.getLengthInTicks(), 1));
+        }
+
+        this.refreshPose();
+        this.panel.animationPicked(animation);
+    }
+}

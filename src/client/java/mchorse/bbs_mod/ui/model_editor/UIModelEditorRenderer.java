@@ -30,8 +30,8 @@ import mchorse.bbs_mod.utils.MathUtils;
 import mchorse.bbs_mod.utils.MatrixStackUtils;
 import mchorse.bbs_mod.utils.Pair;
 import mchorse.bbs_mod.utils.colors.Color;
-import mchorse.bbs_mod.utils.pose.Pose;
 import net.minecraft.client.MinecraftClient;
+import net.minecraft.client.gl.GlUniform;
 import net.minecraft.client.gl.ShaderProgram;
 import net.minecraft.client.render.GameRenderer;
 import net.minecraft.client.render.LightmapTextureManager;
@@ -55,7 +55,7 @@ import java.util.function.Supplier;
 public class UIModelEditorRenderer extends UIModelRenderer implements GizmoViewport
 {
     private ModelInstance model;
-    private Supplier<Pose> poseSupplier;
+    private Consumer<ModelInstance> posePreparer;
 
     /* Gizmo + picking wiring (set up by the panel) */
     private Supplier<Boolean> interactive = () -> false;
@@ -82,12 +82,13 @@ public class UIModelEditorRenderer extends UIModelRenderer implements GizmoViewp
     }
 
     /**
-     * Supply a pose to preview on top of the bind pose (e.g. the sneaking
-     * pose while it's being edited); return null for the plain bind pose.
+     * Hook that poses the model for this frame after the bind pose reset —
+     * the sneaking pose preview in configuration mode, the playing animation
+     * in animation mode. Null (or a no-op) keeps the plain bind pose.
      */
-    public void setPoseSupplier(Supplier<Pose> poseSupplier)
+    public void setPosePreparer(Consumer<ModelInstance> posePreparer)
     {
-        this.poseSupplier = poseSupplier;
+        this.posePreparer = posePreparer;
     }
 
     /**
@@ -162,13 +163,12 @@ public class UIModelEditorRenderer extends UIModelRenderer implements GizmoViewp
     private void drawModel(MatrixStack stack, Supplier<ShaderProgram> shader, StencilMap stencilMap)
     {
         ModelInstance model = this.model;
-        Pose pose = this.poseSupplier == null ? null : this.poseSupplier.get();
 
         model.getModel().resetPose();
 
-        if (pose != null)
+        if (this.posePreparer != null)
         {
-            model.getModel().applyPose(pose);
+            this.posePreparer.accept(model);
         }
 
         MatrixStack newStack = new MatrixStack();
@@ -215,7 +215,9 @@ public class UIModelEditorRenderer extends UIModelRenderer implements GizmoViewp
 
     /**
      * The group's accumulated matrix at its rotation pivot, in the model's
-     * (pre Y-flip) space, with the bind pose applied.
+     * (pre Y-flip) space, with this frame's pose applied (bind pose plus
+     * whatever the pose preparer adds — e.g. the animation at the playhead),
+     * so the gizmo follows the posed bone.
      */
     private Matrix4f computeGroupMatrix(ModelGroup group)
     {
@@ -225,6 +227,11 @@ public class UIModelEditorRenderer extends UIModelRenderer implements GizmoViewp
         }
 
         model.resetPose();
+
+        if (this.posePreparer != null)
+        {
+            this.posePreparer.accept(this.model);
+        }
 
         CubicMatrixRenderer renderer = new CubicMatrixRenderer(model);
 
@@ -276,12 +283,19 @@ public class UIModelEditorRenderer extends UIModelRenderer implements GizmoViewp
         }
 
         this.gizmoStencilMap.setup();
+
+        /* The base id bones are numbered from — the picker shader adds each
+         * bone's group index to it, so the stencil render must colour with the
+         * same base (see renderStencilModel). Captured before fillStencilMap
+         * advances the map's running index. */
+        int pickingBase = this.gizmoStencilMap.objectIndex;
+
         this.model.fillStencilMap(this.gizmoStencilMap, this.pickingForm);
 
         context.batcher.flush();
         this.gizmoStencil.apply();
 
-        this.renderStencilModel(context);
+        this.renderStencilModel(context, pickingBase);
 
         if (this.canShowGizmo())
         {
@@ -296,9 +310,13 @@ public class UIModelEditorRenderer extends UIModelRenderer implements GizmoViewp
 
     /**
      * Draw the model into the picking framebuffer with the index picker
-     * shader, using the same camera frame as the visual pass.
+     * shader, using the same camera frame as the visual pass. The picker
+     * colours every bone with {@code Target + group.index}: {@code Target} is
+     * the base the pick map numbers bones from, so it must be set here or the
+     * ids won't match the map (it otherwise carries over from an unrelated
+     * pass and every bone resolves to the wrong entry — or none).
      */
-    private void renderStencilModel(UIContext context)
+    private void renderStencilModel(UIContext context, int pickingBase)
     {
         RenderSystem.depthFunc(GL11.GL_LEQUAL);
 
@@ -314,7 +332,15 @@ public class UIModelEditorRenderer extends UIModelRenderer implements GizmoViewp
         stack.translate(-this.camera.position.x, -this.camera.position.y, -this.camera.position.z);
         stack.multiply(RotationAxis.POSITIVE_Y.rotation(MathUtils.PI));
 
-        this.drawModel(stack, BBSShaders::getPickerModelsProgram, this.gizmoStencilMap);
+        ShaderProgram picker = BBSShaders.getPickerModelsProgram();
+        GlUniform target = picker.getUniform("Target");
+
+        if (target != null)
+        {
+            target.set(pickingBase);
+        }
+
+        this.drawModel(stack, () -> picker, this.gizmoStencilMap);
 
         MinecraftClient mc = MinecraftClient.getInstance();
 

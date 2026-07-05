@@ -742,6 +742,8 @@ public class UIKeys
     public static final IKey KEYFRAMES_KEYS_STACK_KEYFRAMES = L10n.lang("bbs.ui.keyframes.keys.stack_keyframes");
     public static final IKey KEYFRAMES_KEYS_TOGGLE_INTERP = L10n.lang("bbs.ui.keyframes.keys.toggle_interp");
     public static final IKey KEYFRAMES_LEFT_HANDLE = L10n.lang("bbs.ui.keyframes.left_handle");
+    public static final IKey KEYFRAMES_MOLANG_CONSTANT = L10n.lang("bbs.ui.keyframes.molang.constant");
+    public static final IKey KEYFRAMES_MOLANG_EXPRESSION = L10n.lang("bbs.ui.keyframes.molang.expression");
     public static final IKey KEYFRAMES_RESET_COLOR = L10n.lang("bbs.ui.keyframes.reset_color");
     public static final IKey KEYFRAMES_RIGHT_HANDLE = L10n.lang("bbs.ui.keyframes.right_handle");
     public static final IKey KEYFRAMES_SHAPES_CIRCLE = L10n.lang("bbs.ui.keyframes.shapes.circle");
@@ -784,6 +786,16 @@ public class UIKeys
     public static final IKey MODEL_BLOCKS_TRANSFORM_FIRST_PERSON = L10n.lang("bbs.ui.model_blocks.transform.first_person");
     public static final IKey MODEL_BLOCKS_TRANSFORM_INVENTORY = L10n.lang("bbs.ui.model_blocks.transform.inventory");
     public static final IKey MODEL_BLOCKS_TRANSFORM_THIRD_PERSON = L10n.lang("bbs.ui.model_blocks.transform.third_person");
+    public static final IKey MODEL_EDITOR_ANIMATION_ADD = L10n.lang("bbs.ui.model_editor.animation.add");
+    public static final IKey MODEL_EDITOR_ANIMATION_ADD_TRACKS = L10n.lang("bbs.ui.model_editor.animation.add_tracks");
+    public static final IKey MODEL_EDITOR_ANIMATION_ANIMATIONS = L10n.lang("bbs.ui.model_editor.animation.animations");
+    public static final IKey MODEL_EDITOR_ANIMATION_DUPE = L10n.lang("bbs.ui.model_editor.animation.dupe");
+    public static final IKey MODEL_EDITOR_ANIMATION_DURATION = L10n.lang("bbs.ui.model_editor.animation.duration");
+    public static final IKey MODEL_EDITOR_ANIMATION_LOOP = L10n.lang("bbs.ui.model_editor.animation.loop");
+    public static final IKey MODEL_EDITOR_ANIMATION_NO_BONE = L10n.lang("bbs.ui.model_editor.animation.no_bone");
+    public static final IKey MODEL_EDITOR_ANIMATION_PLAYHEAD = L10n.lang("bbs.ui.model_editor.animation.playhead");
+    public static final IKey MODEL_EDITOR_ANIMATION_REMOVE = L10n.lang("bbs.ui.model_editor.animation.remove");
+    public static final IKey MODEL_EDITOR_ANIMATION_RENAME = L10n.lang("bbs.ui.model_editor.animation.rename");
     public static final IKey MODEL_EDITOR_CONFIG_ANCHOR = L10n.lang("bbs.ui.model_editor.config.anchor");
     public static final IKey MODEL_EDITOR_CONFIG_ANIMATIONS = L10n.lang("bbs.ui.model_editor.config.animations");
     public static final IKey MODEL_EDITOR_CONFIG_ANIMATIONS_PROMPT = L10n.lang("bbs.ui.model_editor.config.animations_prompt");
