@@ -17,6 +17,7 @@ import mchorse.bbs_mod.ui.framework.elements.UISection;
 import mchorse.bbs_mod.ui.framework.elements.buttons.UIToggle;
 import mchorse.bbs_mod.ui.framework.elements.input.UIPropTransform;
 import mchorse.bbs_mod.ui.framework.elements.input.UITrackpad;
+import mchorse.bbs_mod.ui.utils.GizmoDrag;
 import mchorse.bbs_mod.ui.utils.UI;
 import mchorse.bbs_mod.ui.utils.UIConstants;
 import mchorse.bbs_mod.utils.MathUtils;
@@ -73,6 +74,11 @@ public class UIReplayEntityProperties extends UIElement
         this.gizmoTransform.setTransform(this.gizmoTransformData);
         this.gizmoTransform.callbacks(() -> {}, this::writeGizmoToProps);
         this.gizmoTransform.editStart(this::snapshotGizmoDragStart);
+        /* G/R/S keybinds, gated on the entity gizmo being active so they don't fire on any
+         * other tab (only this transform is in the tree while the Entity tab is up). Same
+         * world-aligned drag as the handle picks; R then Y constrains to a clean yaw turn. */
+        this.gizmoTransform.enableHotkeys(() -> this.filmPanel.getController().isEntityGizmo());
+        this.gizmoTransform.hotkeyDrag(() -> GizmoDrag.fromRenderedGizmo(this.filmPanel.getCamera(), this.filmPanel.preview.getViewport()));
         /* Parked off-screen: it must render (drag ticking) but never be seen or clicked. */
         this.gizmoTransform.relative(this).x(-10000).y(0).wh(100, 80);
 
