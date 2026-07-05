@@ -30,6 +30,7 @@ import mchorse.bbs_mod.utils.MathUtils;
 import mchorse.bbs_mod.utils.MatrixStackUtils;
 import mchorse.bbs_mod.utils.Pair;
 import mchorse.bbs_mod.utils.colors.Color;
+import mchorse.bbs_mod.utils.colors.Colors;
 import net.minecraft.client.MinecraftClient;
 import net.minecraft.client.gl.GlUniform;
 import net.minecraft.client.gl.ShaderProgram;
@@ -251,8 +252,54 @@ public class UIModelEditorRenderer extends UIModelRenderer implements GizmoViewp
         {
             this.gizmo.renderGizmo(context);
             this.gizmo.update(context);
+        }
+
+        this.renderGizmoHover(context);
+
+        if (this.canShowGizmo())
+        {
             this.gizmo.renderSphereHighlight(context);
         }
+    }
+
+    /**
+     * Highlight whatever the picking stencil resolved under the cursor — a
+     * hovered bone or gizmo handle — by repainting the picking framebuffer
+     * through the picker-preview shader, which recolours the pixels matching
+     * the picked index. The same overlay the film/form/model-block editors draw
+     * (it was missing here entirely). Not gated on the gizmo being shown, so a
+     * bone highlights on hover before it's ever selected.
+     */
+    private void renderGizmoHover(UIContext context)
+    {
+        if (!this.interactive.get() || !this.gizmoStencil.hasPicked())
+        {
+            return;
+        }
+
+        Texture texture = this.gizmoStencil.getFramebuffer().getMainTexture();
+        int w = texture.width;
+        int h = texture.height;
+
+        ShaderProgram previewProgram = BBSShaders.getPickerPreviewProgram();
+        GlUniform target = previewProgram.getUniform("Target");
+
+        if (target != null)
+        {
+            target.set(this.gizmoStencil.getIndex());
+        }
+
+        GlUniform highlight = previewProgram.getUniform("HighlightColor");
+
+        if (highlight != null)
+        {
+            int color = BBSSettings.stencilHighlightColor.get();
+
+            highlight.set(Colors.getR(color), Colors.getG(color), Colors.getB(color), Colors.getA(color));
+        }
+
+        RenderSystem.enableBlend();
+        context.batcher.texturedBox(BBSShaders::getPickerPreviewProgram, texture.id, Colors.WHITE, 0, 0, context.menu.width, context.menu.height, 0, h, w, 0, w, h);
     }
 
     /**

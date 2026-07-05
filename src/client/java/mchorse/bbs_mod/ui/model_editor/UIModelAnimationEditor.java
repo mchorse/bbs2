@@ -331,14 +331,25 @@ public class UIModelAnimationEditor extends UIScrollView
 
         System.arraycopy(values, 0, this.poseBaseline, 0, values.length);
 
-        this.poseProxy.translate.set(values[0], values[1], values[2]);
-        this.poseProxy.scale.set(values[3], values[4], values[5]);
+        /* The proxy holds the FULL applied pose (bind + channel), not the raw
+         * channel offset — so it lives in the same posed frame that
+         * buildGizmoDrag samples (perturbing group.initial with the animation
+         * re-applied). This is what keeps the translate Jacobian and rotation
+         * axes consistent, exactly as model mode's proxy tracks group.initial.
+         * Rotation x/y apply negated (see CubicModelAnimator), so the applied
+         * value is -channel + initial. poseChanged extracts the channel back. */
+        Transform initial = group.initial;
 
-        /* x/y rotation channels apply negated (see CubicModelAnimator) */
+        this.poseProxy.translate.set(
+            values[0] + initial.translate.x,
+            values[1] + initial.translate.y,
+            values[2] + initial.translate.z
+        );
+        this.poseProxy.scale.set(values[3], values[4], values[5]);
         this.poseProxy.rotate.set(
-            MathUtils.toRad(-values[6]),
-            MathUtils.toRad(-values[7]),
-            MathUtils.toRad(values[8])
+            MathUtils.toRad(-values[6] + initial.rotate.x),
+            MathUtils.toRad(-values[7] + initial.rotate.y),
+            MathUtils.toRad(values[8] + initial.rotate.z)
         );
         this.poseTransform.setTransform(this.poseProxy);
     }
@@ -400,17 +411,21 @@ public class UIModelAnimationEditor extends UIScrollView
             this.addTracks.setEnabled(false);
         }
 
+        /* The proxy carries the full applied pose; strip the bind pose back out
+         * to recover the channel offsets (mirror of refreshPose). */
+        Transform initial = group.initial;
+
         float[] values = new float[9];
 
-        values[0] = this.poseProxy.translate.x;
-        values[1] = this.poseProxy.translate.y;
-        values[2] = this.poseProxy.translate.z;
+        values[0] = this.poseProxy.translate.x - initial.translate.x;
+        values[1] = this.poseProxy.translate.y - initial.translate.y;
+        values[2] = this.poseProxy.translate.z - initial.translate.z;
         values[3] = this.poseProxy.scale.x;
         values[4] = this.poseProxy.scale.y;
         values[5] = this.poseProxy.scale.z;
-        values[6] = -MathUtils.toDeg(this.poseProxy.rotate.x);
-        values[7] = -MathUtils.toDeg(this.poseProxy.rotate.y);
-        values[8] = MathUtils.toDeg(this.poseProxy.rotate.z);
+        values[6] = initial.rotate.x - MathUtils.toDeg(this.poseProxy.rotate.x);
+        values[7] = initial.rotate.y - MathUtils.toDeg(this.poseProxy.rotate.y);
+        values[8] = MathUtils.toDeg(this.poseProxy.rotate.z) - initial.rotate.z;
 
         boolean changed = false;
 
