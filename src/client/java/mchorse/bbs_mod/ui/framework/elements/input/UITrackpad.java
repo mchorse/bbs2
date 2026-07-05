@@ -505,13 +505,15 @@ public class UITrackpad extends UIBaseTextbox
          * scrolls the view instead of tripping its value. */
         else if (area.isInside(context) && context.hasNotScrolledForMore(500) && context.hasNotMovedForMore(500) && BBSSettings.enableTrackpadScrolling.get())
         {
+            double step = this.getStepModifier();
+
             if (context.mouseWheel > 0)
             {
-                this.setValueAndNotify(this.value + this.getValueModifier());
+                this.setValueAndNotify(this.value + step);
             }
             else
             {
-                this.setValueAndNotify(this.value - this.getValueModifier());
+                this.setValueAndNotify(this.value - step);
             }
 
             return true;
@@ -527,13 +529,13 @@ public class UITrackpad extends UIBaseTextbox
         {
             if (context.isHeld(GLFW.GLFW_KEY_UP))
             {
-                this.setValueAndNotify(this.value + this.getValueModifier());
+                this.setValueAndNotify(this.value + this.getStepModifier());
 
                 return true;
             }
             else if (context.isHeld(GLFW.GLFW_KEY_DOWN))
             {
-                this.setValueAndNotify(this.value - this.getValueModifier());
+                this.setValueAndNotify(this.value - this.getStepModifier());
 
                 return true;
             }
@@ -794,6 +796,26 @@ public class UITrackpad extends UIBaseTextbox
         this.renderLockedArea(context);
 
         super.render(context);
+    }
+
+    /**
+     * The step for discrete adjustments (scroll wheel, arrow keys). Integer trackpads
+     * must move by whole units: a fractional modifier (the default {@link #normal} is
+     * 0.25) added to an already-truncated integer value gets floored straight back by
+     * {@link #setValueInternal}'s {@code (int)} cast, so scrolling in one direction never
+     * took effect unless Ctrl (the whole {@link #increment}) was held. Continuous dragging
+     * is unaffected — there the pixel delta accumulates past the truncation on its own.
+     */
+    private double getStepModifier()
+    {
+        double modifier = this.getValueModifier();
+
+        if (this.integer)
+        {
+            modifier = Math.max(1D, Math.round(modifier));
+        }
+
+        return modifier;
     }
 
     public double getValueModifier()
