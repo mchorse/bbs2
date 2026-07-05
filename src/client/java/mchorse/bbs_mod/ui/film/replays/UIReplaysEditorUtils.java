@@ -4,6 +4,8 @@ import mchorse.bbs_mod.camera.Camera;
 import mchorse.bbs_mod.cubic.IModel;
 import mchorse.bbs_mod.data.types.MapType;
 import mchorse.bbs_mod.film.BaseFilmController;
+import mchorse.bbs_mod.film.Film;
+import mchorse.bbs_mod.settings.values.base.BaseKeyframeFactoryValue;
 import mchorse.bbs_mod.ui.film.UIFilmPanel;
 import mchorse.bbs_mod.ui.utils.Area;
 import mchorse.bbs_mod.ui.utils.Gizmo;
@@ -1542,6 +1544,46 @@ public class UIReplaysEditorUtils
                 target.removeTrack();
             }
         });
+    }
+
+    /**
+     * Insert {@code amount} ticks of empty space at {@code where} across the whole film: every
+     * replay's property, display and form keyframe tracks shift forward, and the camera clips
+     * ripple too (clips after the point move, a clip spanning it stretches). A film-wide timeline
+     * edit, offered from the dopesheet's timeline context menu.
+     */
+    public static void insertSpace(Film film, int where, int amount)
+    {
+        if (film == null || amount <= 0)
+        {
+            return;
+        }
+
+        for (Replay replay : film.replays.getList())
+        {
+            for (KeyframeChannel<?> channel : replay.props.getTracks())
+            {
+                channel.insertSpace(where, amount);
+            }
+
+            for (BaseKeyframeFactoryValue<?> property : replay.getDisplayProperties())
+            {
+                if (property.hasTrack())
+                {
+                    property.getTrack().insertSpace(where, amount);
+                }
+            }
+
+            if (replay.form.get() != null)
+            {
+                for (BaseKeyframeFactoryValue<?> property : AnimationEvaluator.collectTracked(replay.form.get()))
+                {
+                    property.getTrack().insertSpace(where, amount);
+                }
+            }
+        }
+
+        film.camera.insertSpace(where, amount);
     }
 
     /* Offer bone hierarchy options */

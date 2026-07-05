@@ -4,11 +4,9 @@ import mchorse.bbs_mod.BBSColors;
 import mchorse.bbs_mod.BBSSettings;
 import mchorse.bbs_mod.camera.utils.TimeUtils;
 import mchorse.bbs_mod.film.Film;
-import mchorse.bbs_mod.film.replays.Replay;
 import mchorse.bbs_mod.l10n.L10n;
 import mchorse.bbs_mod.l10n.keys.IKey;
 import mchorse.bbs_mod.network.ClientNetwork;
-import mchorse.bbs_mod.settings.values.base.BaseKeyframeFactoryValue;
 import mchorse.bbs_mod.settings.values.base.BaseValue;
 import mchorse.bbs_mod.ui.UIKeys;
 import mchorse.bbs_mod.ui.framework.UIContext;
@@ -23,8 +21,6 @@ import mchorse.bbs_mod.ui.utils.UI;
 import mchorse.bbs_mod.ui.utils.UIConstants;
 import mchorse.bbs_mod.ui.utils.icons.Icons;
 import mchorse.bbs_mod.utils.colors.Colors;
-import mchorse.bbs_mod.utils.keyframes.AnimationEvaluator;
-import mchorse.bbs_mod.utils.keyframes.KeyframeChannel;
 import net.minecraft.client.MinecraftClient;
 import net.minecraft.client.network.ClientPlayerEntity;
 
@@ -34,8 +30,8 @@ import java.util.function.Consumer;
  * Film property editor — a docked panel that gathers the film-wide tools that
  * used to live in the film options ({@link UIFilmPanel#openFilmMenu}) context
  * menu, grouped into collapsible sections: configuring the recorded player's
- * stats, inserting empty time into every replay, the film's relative
- * coordinates (its world origin), and viewing/editing the film's details. It
+ * stats, the film's relative coordinates (its world origin), and viewing/editing
+ * the film's details. It
  * shares a dock cell with the replay properties panel, so the two sit side by
  * side as tabs.
  */
@@ -54,10 +50,6 @@ public class UIFilmPropertiesPanel extends UIElement
     public UITrackpad mobRecordingRadius;
     public UIButton replaceInventory;
     public UIButton applyToPlayer;
-
-    /* Insert space */
-    public UITrackpad insertSpace;
-    public UIButton insertSpaceButton;
 
     /* Relative coordinates */
     public UITrackpad relativeX;
@@ -81,8 +73,7 @@ public class UIFilmPropertiesPanel extends UIElement
         this.properties = UI.scrollView(UIConstants.MARGIN, UIConstants.SCROLL_PADDING,
             this.createDetailsSection(),
             this.createRelativeSection(),
-            this.createPlayerSection(),
-            this.createInsertSpaceSection()
+            this.createPlayerSection()
         );
 
         this.properties.full(this);
@@ -127,23 +118,6 @@ public class UIFilmPropertiesPanel extends UIElement
             this.replaceInventory, this.applyToPlayer
         );
         section.rememberAs("film_props_player");
-
-        return section;
-    }
-
-    private UISection createInsertSpaceSection()
-    {
-        this.insertSpace = new UITrackpad();
-        this.insertSpace.limit(1).integer().setValue(1D);
-        this.insertSpace.tooltip(UIKeys.FILM_INSERT_SPACE_DESCRIPTION);
-
-        this.insertSpaceButton = new UIButton(UIKeys.FILM_INSERT_SPACE_TITLE, (b) -> this.applyInsertSpace());
-        this.insertSpaceButton.w(1F);
-
-        UISection section = new UISection(UIKeys.FILM_INSERT_SPACE_TITLE, false);
-
-        section.fields.add(this.insertSpace, this.insertSpaceButton);
-        section.rememberAs("film_props_insert_space");
 
         return section;
     }
@@ -238,42 +212,6 @@ public class UIFilmPropertiesPanel extends UIElement
         if (this.film != null)
         {
             consumer.accept(this.film);
-        }
-    }
-
-    private void applyInsertSpace()
-    {
-        int amount = (int) this.insertSpace.getValue();
-
-        if (this.film == null || amount <= 0)
-        {
-            return;
-        }
-
-        int cursor = this.filmPanel.getCursor();
-
-        for (Replay replay : this.film.replays.getList())
-        {
-            for (KeyframeChannel<?> channel : replay.props.getTracks())
-            {
-                channel.insertSpace(cursor, amount);
-            }
-
-            for (BaseKeyframeFactoryValue<?> property : replay.getDisplayProperties())
-            {
-                if (property.hasTrack())
-                {
-                    property.getTrack().insertSpace(cursor, amount);
-                }
-            }
-
-            if (replay.form.get() != null)
-            {
-                for (BaseKeyframeFactoryValue<?> property : AnimationEvaluator.collectTracked(replay.form.get()))
-                {
-                    property.getTrack().insertSpace(cursor, amount);
-                }
-            }
         }
     }
 

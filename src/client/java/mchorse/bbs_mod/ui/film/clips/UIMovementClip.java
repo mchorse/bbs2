@@ -61,8 +61,9 @@ public class UIMovementClip extends UIClip<MovementClip>
         UIFieldBinding.sync(this.distance, this.editor, this.clip.distance);
         UIFieldBinding.sync(this.dolly, this.editor, this.clip.dolly);
 
-        /* Per-component override toggle: active components are set absolutely,
-         * inactive ones are added on top of the accumulated camera */
+        /* Per-component override toggle: an active component is set absolutely; a disabled one adds
+         * its value on top of the camera accumulated from lower clips (an offset modifier), or passes
+         * the underlying camera through unchanged when this is the base clip. See MovementClip. */
         this.active = UICameraUtils.createActiveMask((icons) -> this.clip.active.set(icons.getValue()));
     }
 

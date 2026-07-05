@@ -20,8 +20,10 @@ import org.joml.Vector3f;
  * they can be keyframed independently. Each component also carries an "active" bit
  * (see {@link ComponentClip}); the default is all-on, so every component overrides
  * the camera. Turning a bit off makes that component add on top of the camera
- * accumulated so far, which lets a Movement clip double as an offset modifier. On
- * top of that it offers two animatable scalar offsets: {@link #distance} pushes the
+ * accumulated from lower clips, which lets a Movement clip double as an offset
+ * modifier; as the base clip (nothing beneath it) a disabled component instead passes
+ * the underlying camera through unchanged. On top of that it offers two animatable
+ * scalar offsets: {@link #distance} pushes the
  * camera away from its point along the look axis (orbit-pivot style), and
  * {@link #dolly} travels a length along the angle's direction across the clip's
  * entire duration.
@@ -100,7 +102,8 @@ public class MovementClip extends ComponentClip
     @Override
     public void applyClip(ClipContext context, Position position)
     {
-        /* Active components overwrite the camera; inactive ones add on top of it */
+        /* Active components overwrite the camera; a disabled one adds on top of the camera
+         * accumulated from lower clips, or passes it through unchanged on the base clip */
         position.point.x = this.applyProperty(context.count, 0, position.point.x, this.x.get());
         position.point.y = this.applyProperty(context.count, 1, position.point.y, this.y.get());
         position.point.z = this.applyProperty(context.count, 2, position.point.z, this.z.get());
@@ -144,8 +147,11 @@ public class MovementClip extends ComponentClip
     }
 
     /**
-     * Active components use the stored value outright; inactive ones keep the
-     * accumulated camera on the first clip of a layer, else add the stored value.
+     * Active components use the stored value outright. A disabled component adds the stored value on
+     * top of the incoming camera, except on the very first camera clip applied ({@code count == 0})
+     * &mdash; the base, with nothing beneath it &mdash; where it keeps the incoming camera unchanged
+     * (which also avoids runaway drift in free-camera mode, where the base position persists between
+     * frames).
      */
     private double applyProperty(int count, int i, double absolute, double relative)
     {

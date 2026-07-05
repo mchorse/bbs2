@@ -46,6 +46,7 @@ import mchorse.bbs_mod.ui.framework.elements.input.keyframes.UIKeyframeSheet;
 import mchorse.bbs_mod.ui.framework.elements.input.keyframes.UIKeyframes;
 import mchorse.bbs_mod.ui.framework.elements.input.keyframes.graphs.UIKeyframeDopeSheet;
 import mchorse.bbs_mod.ui.framework.elements.overlay.UIListOverlayPanel;
+import mchorse.bbs_mod.ui.framework.elements.overlay.UINumberOverlayPanel;
 import mchorse.bbs_mod.ui.framework.elements.overlay.UIOverlay;
 import mchorse.bbs_mod.ui.utils.Area;
 import mchorse.bbs_mod.ui.utils.Scale;
@@ -747,6 +748,7 @@ public class UIReplaysEditor extends UIElement
             {
                 /* Pinned above the keyframe editor's own actions (default order is -1) */
                 menu.action(Icons.ADD, UIKeys.FILM_PROPERTY_TRACK_ADD, this::openAddTrackOverlay).order(-2);
+                menu.action(Icons.SHIFT_FORWARD, UIKeys.FILM_INSERT_SPACE_TITLE, this::openInsertSpaceOverlay).order(-2);
 
                 if (this.getReplay().form.get() instanceof ModelForm modelForm)
                 {
@@ -864,6 +866,28 @@ public class UIReplaysEditor extends UIElement
 
         overlay.addValues(byId.keySet());
         overlay.list.list.sort();
+
+        UIOverlay.addOverlay(this.getContext(), overlay);
+    }
+
+    /**
+     * Prompt for an amount and insert that many ticks of empty space at the playhead across the
+     * whole film — every replay's keyframe tracks and the camera clips ripple forward together.
+     */
+    private void openInsertSpaceOverlay()
+    {
+        if (this.film == null)
+        {
+            return;
+        }
+
+        UINumberOverlayPanel overlay = new UINumberOverlayPanel(UIKeys.FILM_INSERT_SPACE_TITLE, UIKeys.FILM_INSERT_SPACE_DESCRIPTION, (amount) ->
+        {
+            UIReplaysEditorUtils.insertSpace(this.film, this.filmPanel.getCursor(), amount.intValue());
+            this.filmPanel.getEditorState().markTracksChanged();
+        });
+
+        overlay.value.limit(1).integer().setValue(1D);
 
         UIOverlay.addOverlay(this.getContext(), overlay);
     }

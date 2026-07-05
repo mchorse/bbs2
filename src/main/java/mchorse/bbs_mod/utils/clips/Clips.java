@@ -4,6 +4,7 @@ import mchorse.bbs_mod.camera.clips.ClipFactoryData;
 import mchorse.bbs_mod.data.types.BaseType;
 import mchorse.bbs_mod.data.types.ListType;
 import mchorse.bbs_mod.data.types.MapType;
+import mchorse.bbs_mod.settings.values.base.BaseValue;
 import mchorse.bbs_mod.settings.values.core.ValueGroup;
 import mchorse.bbs_mod.utils.MathUtils;
 import mchorse.bbs_mod.utils.factory.IFactory;
@@ -293,6 +294,37 @@ public class Clips extends ValueGroup
         {
             clip.tick.set(Math.round(clip.tick.get() + tick));
         }
+    }
+
+    /**
+     * Insert {@code ticks} of empty space at {@code where}: clips starting at or after that
+     * point move forward by {@code ticks}, and a clip spanning it stretches to cover the gap.
+     * Clips entirely before the point are left untouched. Mirrors
+     * {@link mchorse.bbs_mod.utils.keyframes.KeyframeChannel#insertSpace(int, int)} for clip tracks.
+     */
+    public void insertSpace(int where, int ticks)
+    {
+        if (ticks <= 0)
+        {
+            return;
+        }
+
+        BaseValue.edit(this, (group) ->
+        {
+            for (Clip clip : this.clips)
+            {
+                int start = clip.tick.get();
+
+                if (start >= where)
+                {
+                    clip.tick.set(start + ticks);
+                }
+                else if (start + clip.duration.get() > where)
+                {
+                    clip.duration.set(clip.duration.get() + ticks);
+                }
+            }
+        });
     }
 
     public void shift(double dx, double dy, double dz)
