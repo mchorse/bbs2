@@ -42,7 +42,8 @@ public class UIItemFormPanel extends UIFormPanel<ItemForm>
             });
         });
 
-        this.itemStackEditor = new UIItemStack((itemStack) -> this.form.stack.set(itemStack.copy()));
+        this.itemStackEditor = new UIItemStack((itemStack) -> this.setValue(this.form.stack, itemStack.copy()));
+        this.animate(this.itemStackEditor, () -> this.form.stack, this.itemStackEditor::isOpened, this.itemStackEditor::setStack);
 
         this.options.add(this.color, UI.label(UIKeys.FORMS_EDITORS_ITEM_TRANSFORMS), this.modelTransform, this.itemStackEditor);
     }

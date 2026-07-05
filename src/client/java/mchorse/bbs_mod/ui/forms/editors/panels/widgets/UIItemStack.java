@@ -7,6 +7,7 @@ import mchorse.bbs_mod.ui.UIKeys;
 import mchorse.bbs_mod.ui.framework.UIContext;
 import mchorse.bbs_mod.ui.framework.elements.UIElement;
 import mchorse.bbs_mod.ui.framework.elements.overlay.UIOverlay;
+import mchorse.bbs_mod.ui.framework.elements.utils.KeyframeAccent;
 import mchorse.bbs_mod.ui.utils.UIConstants;
 import mchorse.bbs_mod.ui.utils.UIUtils;
 import mchorse.bbs_mod.ui.utils.icons.Icons;
@@ -22,6 +23,8 @@ import java.util.function.Consumer;
 
 public class UIItemStack extends UIElement
 {
+    private static final int SLOT_FILL = -3750202;
+
     private Consumer<ItemStack> callback;
     private ItemStack stack;
     private boolean opened;
@@ -57,6 +60,12 @@ public class UIItemStack extends UIElement
         this.stack = stack == null ? ItemStack.EMPTY : stack.copy();
     }
 
+    /** Whether the item picker overlay is currently open off this slot. */
+    public boolean isOpened()
+    {
+        return this.opened;
+    }
+
     protected boolean subMouseClicked(UIContext context)
     {
         if (this.area.isInside(context) && context.mouseButton == 0)
@@ -86,10 +95,11 @@ public class UIItemStack extends UIElement
 
     public void render(UIContext context)
     {
+        KeyframeAccent accent = this.getAccent();
         int border = this.opened ? Colors.A100 | BBSSettings.primaryColor.get() : Colors.WHITE;
 
         context.batcher.box((float)this.area.x, (float)this.area.y, (float)this.area.ex(), (float)this.area.ey(), border);
-        context.batcher.box((float)(this.area.x + 1), (float)(this.area.y + 1), (float)(this.area.ex() - 1), (float)(this.area.ey() - 1), -3750202);
+        context.batcher.box((float)(this.area.x + 1), (float)(this.area.y + 1), (float)(this.area.ex() - 1), (float)(this.area.ey() - 1), accent.wash(SLOT_FILL));
 
         if (this.stack != null && !this.stack.isEmpty())
         {
@@ -103,6 +113,9 @@ public class UIItemStack extends UIElement
             consumers.setUI(false);
             matrices.pop();
         }
+
+        /* Keyframe accent: outline the slot to pair with the fill wash (blue when animated, yellow on a keyframe). */
+        this.renderAccentBorder(context);
 
         super.render(context);
     }
