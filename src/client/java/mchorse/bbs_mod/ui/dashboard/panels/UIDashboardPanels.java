@@ -153,6 +153,15 @@ public class UIDashboardPanels extends UIElement
         {
             this.panel.disappear();
             this.panel.removeFromParent();
+
+            /* The action strip lives in the task bar, not in the panel, so it must be
+             * pulled out explicitly when the panel is switched away from. */
+            UIElement lastActions = this.panel.getTaskbarActions();
+
+            if (lastActions != null)
+            {
+                lastActions.removeFromParent();
+            }
         }
 
         this.panel = panel;
@@ -164,6 +173,16 @@ public class UIDashboardPanels extends UIElement
             this.setPanelPlacement(panel);
 
             this.prepend(this.panel);
+
+            /* Dock the new panel's action icons into the right end of the task bar. */
+            UIElement actions = this.panel.getTaskbarActions();
+
+            if (actions != null)
+            {
+                this.taskBar.add(actions);
+                this.taskBar.resize();
+            }
+
             this.panel.appear();
             this.panel.resize();
         }

@@ -142,10 +142,10 @@ public class UIParticleSchemePanel extends UIDataDashboardPanel<ParticleScheme>
         this.layoutLock = new UIIcon(() -> this.dock.isLocked() ? Icons.LOCKED : Icons.UNLOCKED, (b) -> this.dock.toggleLock());
         this.layoutLock.context(this::fillLayoutContextMenu);
 
-        this.openParticleMenu.wh(TOP_BAR_BUTTON_SIZE, TOP_BAR_BUTTON_SIZE).tooltip(UIKeys.PANELS_KEYS_OPEN_DATA_MANAGER, Direction.BOTTOM);
-        this.restart.wh(TOP_BAR_BUTTON_SIZE, TOP_BAR_BUTTON_SIZE).tooltip(UIKeys.SNOWSTORM_RESTART_EMITTER, Direction.BOTTOM);
-        this.layoutLock.wh(TOP_BAR_BUTTON_SIZE, TOP_BAR_BUTTON_SIZE).tooltip(() -> (this.dock.isLocked() ? UIKeys.FILM_LAYOUT_UNLOCK : UIKeys.FILM_LAYOUT_LOCK).get(), Direction.BOTTOM);
-        this.saveIcon.wh(TOP_BAR_BUTTON_SIZE, TOP_BAR_BUTTON_SIZE).tooltip(UIKeys.GENERAL_SAVE, Direction.BOTTOM);
+        this.openParticleMenu.wh(TOP_BAR_BUTTON_SIZE, TOP_BAR_BUTTON_SIZE).tooltip(UIKeys.PANELS_KEYS_OPEN_DATA_MANAGER, Direction.TOP);
+        this.restart.wh(TOP_BAR_BUTTON_SIZE, TOP_BAR_BUTTON_SIZE).tooltip(UIKeys.SNOWSTORM_RESTART_EMITTER, Direction.TOP);
+        this.layoutLock.wh(TOP_BAR_BUTTON_SIZE, TOP_BAR_BUTTON_SIZE).tooltip(() -> (this.dock.isLocked() ? UIKeys.FILM_LAYOUT_UNLOCK : UIKeys.FILM_LAYOUT_LOCK).get(), Direction.TOP);
+        this.saveIcon.wh(TOP_BAR_BUTTON_SIZE, TOP_BAR_BUTTON_SIZE).tooltip(UIKeys.GENERAL_SAVE, Direction.TOP);
 
         this.topBarSeparator = new UIElement();
         this.topBarSeparator.wh(TOP_BAR_SEPARATOR_WIDTH, UIDataTabs.TABS_HEIGHT_PX);
@@ -157,10 +157,12 @@ public class UIParticleSchemePanel extends UIDataDashboardPanel<ParticleScheme>
 
         int actionsWidth = this.getTopBarActionsWidth();
 
+        /* The action strip is docked into the dashboard's bottom task bar (right end), away from
+         * the window's close button. It's added to/removed from the task bar by UIDashboardPanels
+         * as this panel is shown/hidden (see getTaskbarActions), so it's only visible while active. */
         this.topBarActions = new UIElement();
-        this.topBarActions.relative(this.tabBar).x(1F, -actionsWidth).w(actionsWidth).h(UIDataTabs.TABS_HEIGHT_PX).row(0).resize();
+        this.topBarActions.relative(this.dashboard.getPanels().taskBar).x(1F).y(0.5F).anchor(1F, 0.5F).wh(actionsWidth, TOP_BAR_BUTTON_SIZE).row(0).resize();
         this.topBarActions.add(new UIRenderable(this::renderTopBarActions), this.restart, this.topBarSeparator, this.layoutLock, this.saveIcon, this.openParticleMenu);
-        this.tabBar.add(this.topBarActions);
 
         /* Ctrl+Tab cycles the tabs of the dock stack under the cursor, Shift reverses direction (like the film editor). */
         this.keys().register(Keys.FILM_CONTROLLER_CYCLE_TABS, () ->
@@ -292,12 +294,12 @@ public class UIParticleSchemePanel extends UIDataDashboardPanel<ParticleScheme>
     }
 
     @Override
-    protected int getTabsRightInsetPx()
+    public UIElement getTaskbarActions()
     {
-        return this.getTopBarActionsWidth();
+        return this.topBarActions;
     }
 
-    /** Width of the top-bar action strip: every icon plus the single divider, so it grows with the icons. */
+    /** Width of the task bar action strip: every icon plus the single divider, so it grows with the icons. */
     private int getTopBarActionsWidth()
     {
         return this.topBarIcons.size() * TOP_BAR_BUTTON_SIZE + TOP_BAR_SEPARATOR_WIDTH;

@@ -22,6 +22,16 @@ public class UIDashboardPanel extends UIElement
         return true;
     }
 
+    /**
+     * The action-icon strip this panel contributes to the dashboard's bottom task bar,
+     * shown only while this panel is active (see {@link UIDashboardPanels#setPanel}).
+     * Returns {@code null} when the panel has no task bar actions.
+     */
+    public UIElement getTaskbarActions()
+    {
+        return null;
+    }
+
     public boolean canToggleVisibility()
     {
         return true;
