@@ -114,8 +114,9 @@ public class UIIcon extends UIClickable<UIIcon>
     @Override
     protected void renderSkin(UIContext context)
     {
-        /* Keyframe accent: a translucent accent fill behind the icon (used by animatable pick buttons). */
+        /* Keyframe accent: a translucent accent fill behind the icon (used by animatable pick buttons) + outer border. */
         this.renderAccentOverlay(context);
+        this.renderAccentBorder(context);
 
         Icon icon = this.getIcon();
         int color;

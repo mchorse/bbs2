@@ -23,7 +23,7 @@ public enum KeyframeAccent
     KEYFRAME(Colors.YELLOW);
 
     /** How far a field's input surface is blended toward the accent color for the fill wash. */
-    private static final float WASH = 0.35F;
+    private static final float WASH = 0.175F;
     /** Alpha of the flat accent fill used where there's no washable surface (toggles, icons). */
     private static final float OVERLAY_ALPHA = 0.2F;
 
@@ -58,6 +58,6 @@ public enum KeyframeAccent
     /** An opaque accent color for an outline, for fields whose fill can't be washed (color swatches). */
     public int border()
     {
-        return this == NONE ? 0 : Colors.opaque(this.rgb);
+        return this == NONE ? 0 : Colors.setA(this.rgb, 0.5F);
     }
 }

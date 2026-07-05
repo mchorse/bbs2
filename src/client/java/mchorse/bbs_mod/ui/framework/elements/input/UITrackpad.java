@@ -785,6 +785,9 @@ public class UITrackpad extends UIBaseTextbox
             context.batcher.outlineCenter(this.initialX, this.initialY, 4, Colors.WHITE);
         }
 
+        /* Keyframe accent: outer border paired with the fill wash. */
+        this.renderAccentBorder(context);
+
         this.renderLockedArea(context);
 
         super.render(context);

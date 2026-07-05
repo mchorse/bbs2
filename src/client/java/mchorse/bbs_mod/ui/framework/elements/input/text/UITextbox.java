@@ -224,6 +224,9 @@ public class UITextbox extends UIBaseTextbox implements ITextColoring
         this.textbox.setSurface(this.getAccent().wash(BBSColors.inputSurface()));
         this.textbox.render(context);
 
+        /* Keyframe accent: outer border paired with the fill wash. */
+        this.renderAccentBorder(context);
+
         this.renderLockedArea(context);
 
         super.render(context);

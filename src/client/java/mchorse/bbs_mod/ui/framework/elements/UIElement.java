@@ -180,7 +180,7 @@ public class UIElement implements IUIElement, IUndoElement
         }
     }
 
-    /** Accent outline around this element's area, for fields whose fill can't be washed (color swatches). */
+    /** Accent outline hugging the outside of this element's area (1px out), paired with the fill wash/overlay. */
     protected void renderAccentBorder(UIContext context)
     {
         KeyframeAccent accent = this.getAccent();
