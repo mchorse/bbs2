@@ -60,9 +60,16 @@ public class UIDashboardPanels extends UIElement
     /** Same highlight, but tinted with an explicit RGB {@code color} instead of the primary color. */
     public static void renderHighlight(Batcher2D batcher, Area area, Direction direction, int color)
     {
-        int bar = Colors.A100 | color;
-        int near = Colors.A75 | color;
-        int far = color;
+        renderHighlight(batcher, area, direction, color, 1F);
+    }
+
+    /** Same highlight, faded by an overall {@code alpha} (0..1) — for transient flashes. */
+    public static void renderHighlight(Batcher2D batcher, Area area, Direction direction, int color, float alpha)
+    {
+        int rgb = color & 0xFFFFFF;
+        int bar = Colors.setA(rgb, alpha);
+        int near = Colors.setA(rgb, 0.75F * alpha);
+        int far = Colors.setA(rgb, 0F);
         int t = 2;
 
         switch (direction)

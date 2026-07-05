@@ -23,6 +23,7 @@ import mchorse.bbs_mod.utils.Direction;
 import mchorse.bbs_mod.utils.Timer;
 import mchorse.bbs_mod.utils.colors.Colors;
 import mchorse.bbs_mod.utils.interps.Interpolations;
+import mchorse.bbs_mod.utils.interps.Lerps;
 import mchorse.bbs_mod.ui.utils.UIUtils;
 
 import java.util.ArrayList;
@@ -35,6 +36,9 @@ public abstract class UIDataDashboardPanel <T extends ValueGroup> extends UICRUD
     protected static final int TOP_BAR_BUTTON_SIZE = UIDataTabs.TABS_HEIGHT_PX;
     protected static final int TOP_BAR_SEPARATOR_WIDTH = 8;
 
+    /** How long (ms) the "just saved" highlight flash behind the save icon lasts. */
+    private static final long SAVE_FLASH_MS = 500L;
+
     public UIIcon saveIcon;
 
     public final List<DataTab> tabs = new ArrayList<>();
@@ -46,13 +50,18 @@ public abstract class UIDataDashboardPanel <T extends ValueGroup> extends UICRUD
     private boolean openedBefore;
     private boolean tabsEnabled;
 
+    /** Whether there are unsaved changes: the save icon shows SAVE when set, SAVED when clean. */
+    private boolean dirty;
+    /** Timestamp (ms) of the last save, driving the flash behind the save icon; 0 = never. */
+    private long saveFlashStart;
+
     private Timer savingTimer = new Timer(0);
 
     public UIDataDashboardPanel(UIDashboard dashboard)
     {
         super(dashboard);
 
-        this.saveIcon = new UIIcon(Icons.SAVED, (b) -> this.save());
+        this.saveIcon = new UIIcon(() -> this.dirty ? Icons.SAVE : Icons.SAVED, (b) -> this.save());
 
         this.iconBar.add(this.saveIcon);
 
@@ -593,6 +602,10 @@ public abstract class UIDataDashboardPanel <T extends ValueGroup> extends UICRUD
             this.tabBar.sync();
         }
 
+        /* Freshly loaded (or cleared) data is clean — do this last, after fillData's
+         * field population (which may fire change callbacks, e.g. the particle sections). */
+        this.dirty = false;
+
         this.savingTimer.mark(BBSSettings.editorPeriodicSave.get() * 1000L);
     }
 
@@ -717,6 +730,49 @@ public abstract class UIDataDashboardPanel <T extends ValueGroup> extends UICRUD
     public void forceSave()
     {
         this.getType().getRepository().save(this.data.getId(), this.data.toData().asMap());
+
+        this.dirty = false;
+        this.saveFlashStart = System.currentTimeMillis();
+    }
+
+    /** Flag the data as having unsaved changes, so the save icon shows {@link Icons#SAVE}. */
+    public void markDirty()
+    {
+        this.dirty = true;
+    }
+
+    public boolean isDirty()
+    {
+        return this.dirty;
+    }
+
+    /**
+     * Draw the transient "just saved" highlight behind the save icon: a quick fade in
+     * then a slow fade out over {@link #SAVE_FLASH_MS}, via {@link Lerps#envelope}. Panels
+     * that dock the save icon call this from their behind-the-icons render pass.
+     */
+    protected void renderSaveFlash(UIContext context)
+    {
+        if (this.saveIcon == null || !this.saveIcon.isVisible() || this.saveFlashStart == 0L)
+        {
+            return;
+        }
+
+        long elapsed = System.currentTimeMillis() - this.saveFlashStart;
+
+        if (elapsed < 0L || elapsed >= SAVE_FLASH_MS)
+        {
+            return;
+        }
+
+        /* Normalized time; quick attack (first 15%), then a long release back to 0 */
+        float t = elapsed / (float) SAVE_FLASH_MS;
+        float alpha = Lerps.envelope(t, 0F, 0.15F, 0.15F, 1F);
+
+        if (alpha > 0F)
+        {
+            UIDashboardPanels.renderHighlight(context.batcher, this.saveIcon.area, Direction.BOTTOM, BBSSettings.primaryColor.get(), alpha);
+        }
     }
 
     @Override
@@ -780,7 +836,6 @@ public abstract class UIDataDashboardPanel <T extends ValueGroup> extends UICRUD
                 this.savingTimer.mark(seconds * 1000L);
 
                 this.save();
-                context.notifySuccess(UIKeys.PANELS_SAVED_NOTIFICATION.format(this.data.getId()));
             }
         }
     }

@@ -81,7 +81,7 @@ public class ReplayTrajectory
             for (int i = 0; i < replays.size(); i++)
             {
                 Replay replay = replays.get(i);
-                
+
                 /* Hue from the hash of "<index> <name>", so each replay gets a stable, spread-out color */
                 float hue = Math.floorMod((index + " " + replay.getName()).hashCode(), 360) / 360F;
 

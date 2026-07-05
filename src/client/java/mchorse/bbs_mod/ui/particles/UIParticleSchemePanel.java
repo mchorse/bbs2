@@ -241,6 +241,7 @@ public class UIParticleSchemePanel extends UIDataDashboardPanel<ParticleScheme>
     public void dirty()
     {
         this.renderer.emitter.setupVariables();
+        this.markDirty();
     }
 
     /**
@@ -283,6 +284,7 @@ public class UIParticleSchemePanel extends UIDataDashboardPanel<ParticleScheme>
         this.renderTopBarButton(context, this.restart, false);
         this.renderTopBarSeparator(context, this.topBarSeparator);
         this.renderTopBarButton(context, this.layoutLock, false);
+        this.renderSaveFlash(context);
         this.renderTopBarButton(context, this.saveIcon, false);
         this.renderTopBarButton(context, this.openParticleMenu, false);
     }

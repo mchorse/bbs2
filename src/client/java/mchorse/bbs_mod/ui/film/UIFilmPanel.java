@@ -1481,6 +1481,7 @@ public class UIFilmPanel extends UIDataDashboardPanel<Film> implements IFlightSu
         {
             /* Undo can attach/remove tracks or swap forms — let track consumers reconcile */
             this.state.markTracksChanged();
+            this.markDirty();
             UIUtils.playClick();
         }
     }
@@ -1490,6 +1491,7 @@ public class UIFilmPanel extends UIDataDashboardPanel<Film> implements IFlightSu
         if (this.data != null && this.undoHandler.getUndoManager().redo(this.data))
         {
             this.state.markTracksChanged();
+            this.markDirty();
             UIUtils.playClick();
         }
     }
@@ -1637,6 +1639,7 @@ public class UIFilmPanel extends UIDataDashboardPanel<Film> implements IFlightSu
         this.renderTopBarButton(context, this.openHistory, false);
         this.renderTopBarButton(context, this.loopToggle, BBSSettings.editorLoop.get());
         this.renderTopBarButton(context, this.layoutLock, false);
+        this.renderSaveFlash(context);
         this.renderTopBarButton(context, this.saveIcon, false);
         this.renderTopBarButton(context, this.openFilmMenu, false);
     }
