@@ -1953,6 +1953,11 @@ public class UIFilmPanel extends UIDataDashboardPanel<Film> implements IFlightSu
     {
         super.applyUndoData(data);
 
+        /* Re-read the film-wide property fields (player stats, relative coordinates,
+         * description): they aren't self-syncing like the keyframable clip/replay
+         * fields, so undo/redo would otherwise restore the data but leave them stale */
+        this.filmProperties.refresh();
+
         /* This panel is visited first (pre-order), so sync the inline form editor
          * eagerly: undo may have swapped the replay's form instance and the category
          * tab widgets receive their own undo data right after this */

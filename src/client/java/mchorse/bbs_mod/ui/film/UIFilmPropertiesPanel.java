@@ -188,18 +188,28 @@ public class UIFilmPropertiesPanel extends UIElement
     {
         this.film = film;
         this.properties.setVisible(film != null);
+        this.refresh();
+    }
 
-        if (film != null)
+    /**
+     * Re-read every field from the current film. Called on film switch and after
+     * undo/redo — these plain (non-keyframable) fields don't self-sync from their
+     * values each frame the way the keyframable clip/replay fields do, so without
+     * this an undo restores the data but leaves the widgets showing stale values.
+     */
+    public void refresh()
+    {
+        if (this.film != null)
         {
-            this.hp.setValue(film.hp.get());
-            this.hunger.setValue(film.hunger.get());
-            this.xpLevel.setValue(film.xpLevel.get());
-            this.xpProgress.setValue(film.xpProgress.get());
-            this.mobRecordingRadius.setValue(film.mobRecordingRadius.get());
-            this.relativeX.setValue(film.relativeCoordinates.get().x);
-            this.relativeY.setValue(film.relativeCoordinates.get().y);
-            this.relativeZ.setValue(film.relativeCoordinates.get().z);
-            this.description.setText(film.description.get());
+            this.hp.setValue(this.film.hp.get());
+            this.hunger.setValue(this.film.hunger.get());
+            this.xpLevel.setValue(this.film.xpLevel.get());
+            this.xpProgress.setValue(this.film.xpProgress.get());
+            this.mobRecordingRadius.setValue(this.film.mobRecordingRadius.get());
+            this.relativeX.setValue(this.film.relativeCoordinates.get().x);
+            this.relativeY.setValue(this.film.relativeCoordinates.get().y);
+            this.relativeZ.setValue(this.film.relativeCoordinates.get().z);
+            this.description.setText(this.film.description.get());
 
             this.updateDetails();
         }
