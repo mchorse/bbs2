@@ -88,6 +88,12 @@ public class UIPresetsOverlayPanel extends UIListOverlayPanel {
         this.icons.add(save, folder);
     }
 
+    @Override
+    public void applyDefaultSize()
+    {
+        this.w(240).h(0.5F);
+    }
+
     private void goUp()
     {
         if (this.cwd.isEmpty())

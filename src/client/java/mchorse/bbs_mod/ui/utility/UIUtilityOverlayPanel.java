@@ -43,6 +43,9 @@ public class UIUtilityOverlayPanel extends UIOverlayPanel
 
     private Window window;
 
+    /** Last content height the panel was fitted to, so {@link #resize()} only re-lays out on a change. */
+    private int lastScrollSize = -1;
+
     public UIUtilityOverlayPanel(IKey title, Runnable callback)
     {
         super(title);
@@ -215,7 +218,7 @@ public class UIUtilityOverlayPanel extends UIOverlayPanel
 
         this.close();
 
-        UIOverlay.addOverlay(context, new UILanguageEditorOverlayPanel(), 0.6F, 0.9F);
+        UIOverlay.addOverlay(context, new UILanguageEditorOverlayPanel());
     }
 
     private void openAudioEditor()
@@ -266,12 +269,32 @@ public class UIUtilityOverlayPanel extends UIOverlayPanel
     }
 
     @Override
+    public void applyDefaultSize()
+    {
+        /* Starting size; resize() then grows the height to fit the content without scrolling. */
+        this.w(240).h(160);
+    }
+
+    @Override
     public void resize()
     {
         super.resize();
 
         this.width.setValue(this.window.getWidth());
         this.height.setValue(this.window.getHeight());
+
+        /* Fit the panel to its content so it doesn't scroll: title bar (20px) plus the scroll
+         * view's full content height, whose own bottom padding (10px) becomes the margin below
+         * the last widget. Only re-lay out when the content height actually changed, so this
+         * doesn't loop even when the ideal height gets clamped by the screen. */
+        int scrollSize = this.view.scroll.scrollSize;
+
+        if (scrollSize > 0 && scrollSize != this.lastScrollSize)
+        {
+            this.lastScrollSize = scrollSize;
+            this.h(scrollSize + 20);
+            this.resize();
+        }
     }
 
     @Override

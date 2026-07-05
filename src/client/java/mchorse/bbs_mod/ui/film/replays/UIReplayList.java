@@ -1047,7 +1047,7 @@ public class UIReplayList extends UIList<ReplayListEntry>
             this.applyRandomTextures(folder, selected, this.getContext());
         }).confirmLabel(UIKeys.SCENE_REPLAYS_RANDOM_TEXTURES_APPLY);
 
-        UIOverlay.addOverlay(this.getContext(), panel, 320, 0.8F);
+        UIOverlay.addOverlay(this.getContext(), panel);
     }
 
     private void applyRandomTextures(Link folder, List<Replay> replays, UIContext context)
@@ -1127,7 +1127,7 @@ public class UIReplayList extends UIList<ReplayListEntry>
 
         UIProcessReplaysPanel panel = new UIProcessReplaysPanel(first);
 
-        UIOverlay.addOverlay(this.getContext(), panel, 320, 320);
+        UIOverlay.addOverlay(this.getContext(), panel);
     }
 
     private static List<String> collectProcessChannelIds(Replay replay)
@@ -1221,6 +1221,12 @@ public class UIReplayList extends UIList<ReplayListEntry>
             this.confirm.w(1F, -10);
             this.content.add(body);
             body.add(this.modes, this.properties);
+        }
+
+        @Override
+        public void applyDefaultSize()
+        {
+            this.w(320).h(320);
         }
 
         @Override

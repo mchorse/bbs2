@@ -85,7 +85,7 @@ public class UICurveClip extends UIClip<CurveClip>
 
         panel.strings.list.sort();
 
-        UIOverlay.addOverlay(context, panel, 0.9F, 0.5F);
+        UIOverlay.addOverlay(context, panel);
     }
 
     @Override

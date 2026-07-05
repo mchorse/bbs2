@@ -98,7 +98,7 @@ public class UIDashboard extends UIBaseMenu
         this.help = UIHelp.createButton(Direction.TOP);
         this.settings = new UIIcon(Icons.SETTINGS, (b) ->
         {
-            UIOverlay.addOverlay(this.context, this.settingsPanel, 430, 380);
+            UIOverlay.addOverlay(this.context, this.settingsPanel);
         });
         this.settings.tooltip(UIKeys.CONFIG_TITLE, Direction.TOP);
         this.chalkboard = new UIChalkboard();
@@ -141,7 +141,7 @@ public class UIDashboard extends UIBaseMenu
                 return;
             }
 
-            UIOverlay.addOverlay(this.context, new UIUtilityOverlayPanel(UIKeys.UTILITY_TITLE, null), 240, 160);
+            UIOverlay.addOverlay(this.context, new UIUtilityOverlayPanel(UIKeys.UTILITY_TITLE, null));
         });
 
         this.showAnnoyingPopups();

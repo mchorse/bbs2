@@ -282,7 +282,7 @@ public class UIFormEditor extends UIElement implements IUIFormList, ICursor, IFo
             UIAnimationStatesOverlayPanel panel = new UIAnimationStatesOverlayPanel(this.form.states, this.statesKeyframes.getState(), (state) -> this.pickState(state));
 
             panel.setUndoId("animation_states_overlay_panel");
-            UIOverlay.addOverlay(this.getContext(), panel, 280, 0.5F).eventPropagataion(EventPropagation.PASS);
+            UIOverlay.addOverlay(this.getContext(), panel).eventPropagataion(EventPropagation.PASS);
         });
         this.openStates.relative(this.statesEditor);
         this.openStates.tooltip(UIKeys.FORMS_EDITOR_STATES_OPEN, Direction.RIGHT);

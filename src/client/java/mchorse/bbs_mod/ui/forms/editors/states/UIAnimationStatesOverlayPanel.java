@@ -122,6 +122,12 @@ public class UIAnimationStatesOverlayPanel extends UIOverlayPanel
         this.pickItem(this.list.getCurrentFirst(), false);
     }
 
+    @Override
+    public void applyDefaultSize()
+    {
+        this.w(280).h(0.5F);
+    }
+
     protected void addState()
     {
         this.pickItem(this.states.addState(), true);

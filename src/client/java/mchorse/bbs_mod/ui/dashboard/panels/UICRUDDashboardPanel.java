@@ -29,7 +29,7 @@ public abstract class UICRUDDashboardPanel extends UISidebarDashboardPanel
 
     public void openListOverlay()
     {
-        UIOverlay.addOverlay(this.getContext(), this.overlay, 200, 0.9F);
+        UIOverlay.addOverlay(this.getContext(), this.overlay);
     }
 
     protected void openDataManager()

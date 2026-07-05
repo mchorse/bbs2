@@ -37,6 +37,12 @@ public class UIPromptOverlayPanel extends UIMessageBarOverlayPanel
     }
 
     @Override
+    public void applyDefaultSize()
+    {
+        this.w(260).h(100);
+    }
+
+    @Override
     public void confirm()
     {
         super.confirm();

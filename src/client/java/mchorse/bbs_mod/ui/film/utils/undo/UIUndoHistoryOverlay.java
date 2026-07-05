@@ -44,4 +44,10 @@ public class UIUndoHistoryOverlay extends UIOverlayPanel
 
         this.content.add(this.list);
     }
+
+    @Override
+    public void applyDefaultSize()
+    {
+        this.w(200).h(0.6F);
+    }
 }

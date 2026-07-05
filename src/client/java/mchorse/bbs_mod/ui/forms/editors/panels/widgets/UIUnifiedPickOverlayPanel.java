@@ -329,6 +329,12 @@ public class UIUnifiedPickOverlayPanel extends UIOverlayPanel
         this.refreshEntries();
     }
 
+    @Override
+    public void applyDefaultSize()
+    {
+        this.wh(0.5F, 0.75F);
+    }
+
     private void refreshEntries()
     {
         this.list.list.clear();

@@ -55,6 +55,12 @@ public class UIDataOverlayPanel <T extends ValueGroup> extends UICRUDOverlayPane
         });
     }
 
+    @Override
+    public void applyDefaultSize()
+    {
+        this.w(200).h(0.9F);
+    }
+
     private void copy()
     {
         Window.setClipboard(this.panel.getData().toData().asMap(), "_ContentType_" + this.panel.getType().getId());

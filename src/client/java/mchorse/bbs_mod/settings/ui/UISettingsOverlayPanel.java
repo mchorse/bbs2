@@ -103,6 +103,12 @@ public class UISettingsOverlayPanel extends UIOverlayPanel
         return this.filter.isEmpty() && this.category == category;
     }
 
+    @Override
+    public void applyDefaultSize()
+    {
+        this.w(430).h(380);
+    }
+
     public void selectConfig(String mod, UIIcon button)
     {
         this.settings = BBSMod.getSettings().modules.get(mod);

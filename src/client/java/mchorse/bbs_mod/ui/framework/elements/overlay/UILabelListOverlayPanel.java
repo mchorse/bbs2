@@ -31,6 +31,12 @@ public class UILabelListOverlayPanel extends UIOverlayPanel
         this.content.add(this.strings);
     }
 
+    @Override
+    public void applyDefaultSize()
+    {
+        this.wh(0.9F, 0.5F);
+    }
+
     public UILabelListOverlayPanel callback(Consumer<String> callback)
     {
         this.callback = callback;

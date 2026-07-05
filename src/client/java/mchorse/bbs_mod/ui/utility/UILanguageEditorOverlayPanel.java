@@ -113,6 +113,12 @@ public class UILanguageEditorOverlayPanel extends UIOverlayPanel
         this.keys().register(Keys.SAVE, this::save);
     }
 
+    @Override
+    public void applyDefaultSize()
+    {
+        this.wh(0.6F, 0.9F);
+    }
+
     public boolean hasMarked(String key)
     {
         return this.markedKeys.has(key);

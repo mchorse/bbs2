@@ -53,6 +53,19 @@ public class UIOverlayPanel extends UIElement implements IUIHelpBlocker
         this.mouseEventPropagataion(EventPropagation.BLOCK_INSIDE);
     }
 
+    /**
+     * Apply this panel's default on-screen size to its own flex. Called by
+     * {@link UIOverlay#addOverlay(UIContext, UIOverlayPanel)} when the overlay is opened
+     * without an explicit size, so a panel controls how large it opens by default. The base
+     * is half the screen; subclasses override with a size that fits their content (in pixels,
+     * screen fractions, or a mix). Callers that need a runtime-computed size keep using the
+     * {@code addOverlay(..., w, h)} overloads instead.
+     */
+    public void applyDefaultSize()
+    {
+        this.wh(0.5F, 0.5F);
+    }
+
     public void setInitialOffset(int x, int y)
     {
         this.initialOffsetX = x;
