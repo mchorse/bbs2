@@ -1050,7 +1050,10 @@ public class UIKeyframes extends UIElement
 
         if (Math.abs(max - min) > 0.01F)
         {
-            this.xAxis.viewOffset(min, max, this.area.w, 30);
+            /* Fit into the graph's own drawing width, not the whole element — the dope
+             * sheet's label sidebar eats into it, so using area.w over-zooms and pushes
+             * the rightmost keyframes past the right edge */
+            this.xAxis.viewOffset(min, max, this.graphArea.w, 30);
         }
         else
         {
