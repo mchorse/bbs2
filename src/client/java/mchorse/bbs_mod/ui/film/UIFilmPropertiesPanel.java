@@ -116,7 +116,7 @@ public class UIFilmPropertiesPanel extends UIElement
             this.edit((f) -> ClientNetwork.sendApplyFilmPlayerSettingsToPlayer(f)));
         this.applyToPlayer.w(1F);
 
-        UISection section = new UISection(UIKeys.FILM_PLAYER_SETTINGS_TITLE);
+        UISection section = new UISection(UIKeys.FILM_PLAYER_SETTINGS_TITLE, false);
 
         section.fields.add(
             UI.label(UIKeys.FILM_PLAYER_SETTINGS_HP), this.hp,
@@ -165,7 +165,7 @@ public class UIFilmPropertiesPanel extends UIElement
             menu.action(Icons.DOWNLOAD, UIKeys.FILM_RELATIVE_CONTEXT_FILL, this::fillRelativeToPlayer);
         });
 
-        UISection section = new UISection(UIKeys.FILM_RELATIVE_TITLE, false);
+        UISection section = new UISection(UIKeys.FILM_RELATIVE_TITLE, true);
 
         section.fields.add(row);
         section.rememberAs("film_props_relative");
@@ -194,7 +194,7 @@ public class UIFilmPropertiesPanel extends UIElement
         this.durationLabel = styleDetailRow(UI.label(IKey.EMPTY));
         this.timeLabel = styleDetailRow(UI.label(IKey.EMPTY));
 
-        UISection section = new UISection(L10n.lang("bbs.ui.film.details.button"), false);
+        UISection section = new UISection(L10n.lang("bbs.ui.film.details.button"), true);
 
         section.fields.add(
             this.nameLabel,
