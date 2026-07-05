@@ -3,13 +3,15 @@ package mchorse.bbs_mod.ui.film.clips;
 import mchorse.bbs_mod.camera.clips.modifiers.MathClip;
 import mchorse.bbs_mod.ui.UIKeys;
 import mchorse.bbs_mod.ui.film.IUIClipsDelegate;
-import mchorse.bbs_mod.ui.film.clips.widgets.UIBitToggle;
-import mchorse.bbs_mod.ui.film.utils.UITextboxHelp;import mchorse.bbs_mod.utils.colors.Colors;
+import mchorse.bbs_mod.ui.film.utils.UICameraUtils;
+import mchorse.bbs_mod.ui.film.utils.UITextboxHelp;
+import mchorse.bbs_mod.ui.framework.elements.buttons.UIToggleIcons;
+import mchorse.bbs_mod.utils.colors.Colors;
 
 public class UIMathClip extends UIClip<MathClip>
 {
     public UITextboxHelp expression;
-    public UIBitToggle active;
+    public UIToggleIcons active;
 
     public UIMathClip(MathClip clip, IUIClipsDelegate editor)
     {
@@ -28,7 +30,7 @@ public class UIMathClip extends UIClip<MathClip>
         });
         this.expression.link("https://github.com/mchorse/aperture/wiki/Math-Expressions").tooltip(UIKeys.CAMERA_PANELS_MATH);
 
-        this.active = new UIBitToggle((value) -> this.clip.active.set(value)).all();
+        this.active = UICameraUtils.createActiveMask((icons) -> this.clip.active.set(icons.getValue()));
     }
 
     @Override

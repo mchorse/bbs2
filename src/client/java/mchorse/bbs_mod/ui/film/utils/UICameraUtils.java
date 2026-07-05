@@ -2,13 +2,39 @@ package mchorse.bbs_mod.ui.film.utils;
 
 import mchorse.bbs_mod.camera.data.Angle;
 import mchorse.bbs_mod.camera.data.Point;
+import mchorse.bbs_mod.ui.UIKeys;
+import mchorse.bbs_mod.ui.framework.elements.buttons.UIToggleIcons;
+import mchorse.bbs_mod.ui.utils.icons.Icons;
+import mchorse.bbs_mod.utils.colors.Colors;
 
 import java.util.LinkedHashMap;
 import java.util.Map;
 import java.util.StringJoiner;
+import java.util.function.Consumer;
 
 public class UICameraUtils
 {
+    /**
+     * The camera clip's per-component "active" mask: an icon row toggling which of the
+     * position (X/Y/Z), angle (yaw/pitch/roll) and FOV channels the clip overrides
+     * absolutely. Bit {@code i} maps to the {@code i}-th icon, matching the stored mask.
+     * Axis/angle cells carry distinct colors; FOV has none, so it uses the primary color.
+     */
+    public static UIToggleIcons createActiveMask(Consumer<UIToggleIcons> callback)
+    {
+        UIToggleIcons icons = new UIToggleIcons(callback);
+
+        icons.add(Icons.X, UIKeys.GENERAL_X, 1 << 0, Colors.RED);
+        icons.add(Icons.Y, UIKeys.GENERAL_Y, 1 << 1, Colors.GREEN);
+        icons.add(Icons.Z, UIKeys.GENERAL_Z, 1 << 2, Colors.BLUE);
+        icons.add(Icons.HORIZONTAL, UIKeys.CAMERA_PANELS_YAW, 1 << 3, Colors.YELLOW);
+        icons.add(Icons.VERTICAL, UIKeys.CAMERA_PANELS_PITCH, 1 << 4, Colors.CYAN);
+        icons.add(Icons.REFRESH, UIKeys.CAMERA_PANELS_ROLL, 1 << 5, Colors.MAGENTA);
+        icons.add(Icons.FRUSTUM, UIKeys.CAMERA_PANELS_FOV, 1 << 6);
+
+        return icons;
+    }
+
     /* Point/angle clipboard helpers (shared with the viewport's copy position) */
 
     public static void copyPoint(Map<String, Double> map, Point point)

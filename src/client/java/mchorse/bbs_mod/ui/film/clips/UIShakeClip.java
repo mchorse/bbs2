@@ -3,8 +3,9 @@ package mchorse.bbs_mod.ui.film.clips;
 import mchorse.bbs_mod.camera.clips.modifiers.ShakeClip;
 import mchorse.bbs_mod.ui.UIKeys;
 import mchorse.bbs_mod.ui.film.IUIClipsDelegate;
-import mchorse.bbs_mod.ui.film.clips.widgets.UIBitToggle;
+import mchorse.bbs_mod.ui.film.utils.UICameraUtils;
 import mchorse.bbs_mod.ui.film.utils.UIFieldBinding;
+import mchorse.bbs_mod.ui.framework.elements.buttons.UIToggleIcons;
 import mchorse.bbs_mod.ui.framework.elements.input.UITrackpad;
 import mchorse.bbs_mod.ui.utils.UIConstants;
 import mchorse.bbs_mod.ui.utils.UI;
@@ -14,7 +15,7 @@ public class UIShakeClip extends UIClip<ShakeClip>
 {
     public UITrackpad shake;
     public UITrackpad shakeAmount;
-    public UIBitToggle active;
+    public UIToggleIcons active;
 
     public UIShakeClip(ShakeClip modifier, IUIClipsDelegate editor)
     {
@@ -37,7 +38,7 @@ public class UIShakeClip extends UIClip<ShakeClip>
         UIFieldBinding.sync(this.shake, this.editor, this.clip.shake);
         UIFieldBinding.sync(this.shakeAmount, this.editor, this.clip.shakeAmount);
 
-        this.active = new UIBitToggle((value) -> this.clip.active.set(value)).all();
+        this.active = UICameraUtils.createActiveMask((icons) -> this.clip.active.set(icons.getValue()));
     }
 
     @Override

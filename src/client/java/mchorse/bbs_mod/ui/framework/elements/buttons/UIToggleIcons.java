@@ -38,7 +38,15 @@ public class UIToggleIcons extends UIClickable<UIToggleIcons>
 
     public UIToggleIcons add(Icon icon, IKey tooltip, int flag)
     {
-        this.items.add(new Item(icon, tooltip, flag));
+        this.items.add(new Item(icon, tooltip, flag, 0, false));
+
+        return this;
+    }
+
+    /** Add an item whose active highlight is tinted with {@code color} (RGB) instead of the primary color. */
+    public UIToggleIcons add(Icon icon, IKey tooltip, int flag, int color)
+    {
+        this.items.add(new Item(icon, tooltip, flag, color, true));
 
         return this;
     }
@@ -122,7 +130,9 @@ public class UIToggleIcons extends UIClickable<UIToggleIcons>
             if (active)
             {
                 Area.SHARED.set(x1, this.area.y, x2 - x1, this.area.h);
-                UIDashboardPanels.renderHighlight(context.batcher, Area.SHARED, Direction.BOTTOM);
+                /* Tint the highlight with the item's own color, or the primary color when it has none */
+                int highlight = item.colored ? item.color : BBSSettings.primaryColor.get();
+                UIDashboardPanels.renderHighlight(context.batcher, Area.SHARED, Direction.BOTTOM, highlight);
             }
             else if (cellHover)
             {
@@ -147,12 +157,16 @@ public class UIToggleIcons extends UIClickable<UIToggleIcons>
         public final Icon icon;
         public final ITooltip tooltip;
         public final int flag;
+        public final int color;
+        public final boolean colored;
 
-        public Item(Icon icon, IKey tooltip, int flag)
+        public Item(Icon icon, IKey tooltip, int flag, int color, boolean colored)
         {
             this.icon = icon;
             this.tooltip = new LabelTooltip(tooltip, Direction.TOP);
             this.flag = flag;
+            this.color = color;
+            this.colored = colored;
         }
     }
 }

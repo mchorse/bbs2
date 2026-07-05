@@ -49,9 +49,21 @@ public class UIFieldBinding
      */
     public static <E extends UIElement> E menu(E field, IUIClipsDelegate editor, BaseKeyframeFactoryValue<?> property)
     {
+        decorate(field, editor, property);
+        insertTrackKey(field, editor, () -> property, (p) -> addTrack(editor, p));
+
+        return field;
+    }
+
+    /**
+     * Track management context menu + accent, but WITHOUT the insert-frame key &mdash; for a field
+     * whose insert key is owned by a surrounding group (a Position/Angle section that keys all of its
+     * components at once). See {@link #insertTracksKey(UIElement, IUIClipsDelegate, List)}.
+     */
+    public static <E extends UIElement> E decorate(E field, IUIClipsDelegate editor, BaseKeyframeFactoryValue<?> property)
+    {
         field.context((menu) -> actions(menu, editor, property));
         accent(field, editor, property);
-        insertTrackKey(field, editor, () -> property, (p) -> addTrack(editor, p));
 
         return field;
     }
@@ -419,6 +431,38 @@ public class UIFieldBinding
                 addTrack.accept(resolved);
             }
         }).inside().active(() -> property.get() != null);
+    }
+
+    /**
+     * Register the insert-frame key on a container so that pressing it anywhere inside inserts (or
+     * attaches) a track for EVERY given property at once &mdash; e.g. a Position section keys X/Y/Z
+     * together and an Angle section keys yaw/pitch/roll/fov together. The component fields carry the
+     * track menu + accent via {@link #decorate} but not their own insert key, so the group owns it.
+     * Each property is keyed independently, so this is a handful of undo steps, one per component.
+     */
+    public static void insertTracksKey(UIElement host, IUIClipsDelegate editor, List<? extends BaseKeyframeFactoryValue<?>> properties)
+    {
+        host.keys().register(Keys.FILM_CONTROLLER_INSERT_FRAME, () ->
+        {
+            for (BaseKeyframeFactoryValue<?> property : properties)
+            {
+                if (property == null)
+                {
+                    continue;
+                }
+
+                if (property.hasTrack())
+                {
+                    insertKeyframe(editor, property);
+                }
+                else
+                {
+                    attachTrack(editor, property);
+                }
+            }
+
+            markTracksChanged(editor);
+        }).inside();
     }
 
     /** Insert (or reuse) a keyframe at the playhead on the property's existing track. */

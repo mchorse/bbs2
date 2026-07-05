@@ -5,9 +5,10 @@ import mchorse.bbs_mod.camera.data.Point;
 import mchorse.bbs_mod.ui.UIKeys;
 import mchorse.bbs_mod.ui.film.IUIClipsDelegate;
 import mchorse.bbs_mod.ui.film.UIFilmPanel;
+import mchorse.bbs_mod.ui.film.utils.UICameraUtils;
 import mchorse.bbs_mod.ui.film.utils.UIFieldBinding;
-import mchorse.bbs_mod.ui.film.clips.widgets.UIBitToggle;
 import mchorse.bbs_mod.ui.framework.elements.buttons.UIButton;
+import mchorse.bbs_mod.ui.framework.elements.buttons.UIToggleIcons;
 import mchorse.bbs_mod.ui.framework.elements.buttons.UIToggle;
 import mchorse.bbs_mod.ui.framework.elements.input.UITrackpad;
 import mchorse.bbs_mod.ui.framework.elements.input.keyframes.factories.UIAnchorKeyframeFactory;
@@ -26,7 +27,7 @@ public class UITrackerClip extends UIClip<TrackerClip>
     public UITrackpad fov;
     public UIToggle lookAt;
     public UIToggle relative;
-    public UIBitToggle active;
+    public UIToggleIcons active;
 
     public UITrackerClip(TrackerClip clip, IUIClipsDelegate editor)
     {
@@ -87,7 +88,7 @@ public class UITrackerClip extends UIClip<TrackerClip>
         this.fov.tooltip(UIKeys.CAMERA_PANELS_FOV);
         this.lookAt = new UIToggle(UIKeys.CAMERA_PANELS_LOOK_AT, b -> this.clip.lookAt.set(b.getValue()));
         this.relative = new UIToggle(UIKeys.CAMERA_PANELS_RELATIVE, b -> this.clip.relative.set(b.getValue()));
-        this.active = new UIBitToggle((value) -> this.clip.active.set(value)).all();
+        this.active = UICameraUtils.createActiveMask((icons) -> this.clip.active.set(icons.getValue()));
     }
 
     private UIFilmPanel getPanel()

@@ -3,7 +3,8 @@ package mchorse.bbs_mod.ui.film.clips;
 import mchorse.bbs_mod.camera.clips.modifiers.DragClip;
 import mchorse.bbs_mod.ui.UIKeys;
 import mchorse.bbs_mod.ui.film.IUIClipsDelegate;
-import mchorse.bbs_mod.ui.film.clips.widgets.UIBitToggle;
+import mchorse.bbs_mod.ui.film.utils.UICameraUtils;
+import mchorse.bbs_mod.ui.framework.elements.buttons.UIToggleIcons;
 import mchorse.bbs_mod.ui.film.utils.UIFieldBinding;
 import mchorse.bbs_mod.ui.framework.elements.buttons.UIToggle;
 import mchorse.bbs_mod.ui.framework.elements.input.UITrackpad;
@@ -12,7 +13,7 @@ public class UIDragClip extends UIClip<DragClip>
     public UIToggle deterministic;
     public UITrackpad factor;
     public UITrackpad rate;
-    public UIBitToggle active;
+    public UIToggleIcons active;
 
     public UIDragClip(DragClip clip, IUIClipsDelegate editor)
     {
@@ -39,11 +40,11 @@ public class UIDragClip extends UIClip<DragClip>
         this.rate = new UITrackpad((value) -> this.clip.rate.set(value.intValue()));
         this.rate.limit(this.clip.rate).tooltip(UIKeys.CAMERA_PANELS_RATE_TOOLTIP);
 
-        this.active = new UIBitToggle((value) ->
+        this.active = UICameraUtils.createActiveMask((icons) ->
         {
-            this.clip.active.set(value);
+            this.clip.active.set(icons.getValue());
             this.clip.resetCache();
-        }).all();
+        });
     }
 
     @Override

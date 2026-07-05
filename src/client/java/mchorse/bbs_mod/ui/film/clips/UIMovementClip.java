@@ -6,8 +6,10 @@ import mchorse.bbs_mod.l10n.keys.IKey;
 import mchorse.bbs_mod.settings.values.numeric.ValueDouble;
 import mchorse.bbs_mod.ui.UIKeys;
 import mchorse.bbs_mod.ui.film.IUIClipsDelegate;
-import mchorse.bbs_mod.ui.film.clips.widgets.UIBitToggle;
+import mchorse.bbs_mod.ui.film.clips.widgets.UIValueGroup;
+import mchorse.bbs_mod.ui.film.utils.UICameraUtils;
 import mchorse.bbs_mod.ui.film.utils.UIFieldBinding;
+import mchorse.bbs_mod.ui.framework.elements.buttons.UIToggleIcons;
 import mchorse.bbs_mod.ui.framework.elements.input.UITrackpad;
 
 /**
@@ -16,22 +18,19 @@ import mchorse.bbs_mod.ui.framework.elements.input.UITrackpad;
  * Every position/angle component is a separate, independently animatable field
  * (each with its own track), alongside the two movement offsets (distance and
  * dolly) and a bit toggle picking which components the clip overrides (active)
- * versus adds on top of the accumulated camera.
+ * versus adds on top of the accumulated camera. The position and angle components
+ * are grouped into {@link UIValueGroup} sections, so the insert-frame key keys the
+ * whole group at once (X/Y/Z together, yaw/pitch/roll/fov together).
  */
 public class UIMovementClip extends UIClip<MovementClip>
 {
-    public UITrackpad x;
-    public UITrackpad y;
-    public UITrackpad z;
-    public UITrackpad yaw;
-    public UITrackpad pitch;
-    public UITrackpad roll;
-    public UITrackpad fov;
+    public UIValueGroup position;
+    public UIValueGroup angle;
 
     public UITrackpad distance;
     public UITrackpad dolly;
 
-    public UIBitToggle active;
+    public UIToggleIcons active;
 
     public UIMovementClip(MovementClip clip, IUIClipsDelegate editor)
     {
@@ -43,13 +42,12 @@ public class UIMovementClip extends UIClip<MovementClip>
     {
         super.registerUI();
 
-        this.x = this.field(this.clip.x, UIKeys.GENERAL_X);
-        this.y = this.field(this.clip.y, UIKeys.GENERAL_Y);
-        this.z = this.field(this.clip.z, UIKeys.GENERAL_Z);
-        this.yaw = this.field(this.clip.yaw, UIKeys.CAMERA_PANELS_YAW);
-        this.pitch = this.field(this.clip.pitch, UIKeys.CAMERA_PANELS_PITCH);
-        this.roll = this.field(this.clip.roll, UIKeys.CAMERA_PANELS_ROLL);
-        this.fov = this.field(this.clip.fov, UIKeys.CAMERA_PANELS_FOV);
+        this.position = new UIValueGroup(UIKeys.CAMERA_PANELS_POSITION, this.editor,
+            new ValueDouble[] {this.clip.x, this.clip.y, this.clip.z},
+            new IKey[] {UIKeys.GENERAL_X, UIKeys.GENERAL_Y, UIKeys.GENERAL_Z});
+        this.angle = new UIValueGroup(UIKeys.CAMERA_PANELS_ANGLE, this.editor,
+            new ValueDouble[] {this.clip.yaw, this.clip.pitch, this.clip.roll, this.clip.fov},
+            new IKey[] {UIKeys.CAMERA_PANELS_YAW, UIKeys.CAMERA_PANELS_PITCH, UIKeys.CAMERA_PANELS_ROLL, UIKeys.CAMERA_PANELS_FOV});
 
         /* Both offsets go through the auto-key choke point and expose a track
          * menu, so they can be keyframed like any other property */
@@ -65,21 +63,7 @@ public class UIMovementClip extends UIClip<MovementClip>
 
         /* Per-component override toggle: active components are set absolutely,
          * inactive ones are added on top of the accumulated camera */
-        this.active = new UIBitToggle((value) -> this.clip.active.set(value)).all();
-    }
-
-    /**
-     * An independently animatable trackpad bound to one position/angle component.
-     */
-    private UITrackpad field(ValueDouble value, IKey label)
-    {
-        UITrackpad field = new UITrackpad((v) -> UIFieldBinding.set(this.editor, value, v));
-
-        field.tooltip(label);
-        UIFieldBinding.menu(field, this.editor, value);
-        UIFieldBinding.sync(field, this.editor, value);
-
-        return field;
+        this.active = UICameraUtils.createActiveMask((icons) -> this.clip.active.set(icons.getValue()));
     }
 
     @Override
@@ -88,8 +72,8 @@ public class UIMovementClip extends UIClip<MovementClip>
         super.registerPanels();
 
         this.panels.add(this.section(UIKeys.CAMERA_PANELS_MOVEMENT, this.distance, this.dolly));
-        this.panels.add(this.section(UIKeys.CAMERA_PANELS_POSITION, this.x, this.y, this.z));
-        this.panels.add(this.section(UIKeys.CAMERA_PANELS_ANGLE, this.yaw, this.pitch, this.roll, this.fov));
+        this.panels.add(this.position);
+        this.panels.add(this.angle);
         this.panels.add(this.active);
     }
 
@@ -115,13 +99,8 @@ public class UIMovementClip extends UIClip<MovementClip>
     {
         super.fillData();
 
-        this.x.setValue(this.clip.x.get());
-        this.y.setValue(this.clip.y.get());
-        this.z.setValue(this.clip.z.get());
-        this.yaw.setValue(this.clip.yaw.get());
-        this.pitch.setValue(this.clip.pitch.get());
-        this.roll.setValue(this.clip.roll.get());
-        this.fov.setValue(this.clip.fov.get());
+        this.position.fillData();
+        this.angle.fillData();
 
         this.distance.setValue(this.clip.distance.get());
         this.dolly.setValue(this.clip.dolly.get());

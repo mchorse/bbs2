@@ -54,7 +54,12 @@ public class UIDashboardPanels extends UIElement
      */
     public static void renderHighlight(Batcher2D batcher, Area area, Direction direction)
     {
-        int color = BBSSettings.primaryColor.get();
+        renderHighlight(batcher, area, direction, BBSSettings.primaryColor.get());
+    }
+
+    /** Same highlight, but tinted with an explicit RGB {@code color} instead of the primary color. */
+    public static void renderHighlight(Batcher2D batcher, Area area, Direction direction, int color)
+    {
         int bar = Colors.A100 | color;
         int near = Colors.A75 | color;
         int far = color;
