@@ -1,6 +1,7 @@
 package mchorse.bbs_mod.client.renderer;
 
 import com.mojang.blaze3d.systems.RenderSystem;
+import mchorse.bbs_mod.client.BBSRendering;
 import mchorse.bbs_mod.forms.FormUtilsClient;
 import mchorse.bbs_mod.forms.forms.Form;
 import mchorse.bbs_mod.forms.forms.MobForm;
@@ -31,6 +32,15 @@ public class MorphRenderer
     {
         if (hidePlayer)
         {
+            /* In the film editor the operator's own player is out of frame (the free camera skips it,
+             * like a first-person view would), but Iris still draws it into the shadow map - so it casts
+             * a shader shadow with no visible caster. Drop it from the shadow pass while the editor is
+             * open; the scene actors are rendered elsewhere (BaseFilmController) and keep their shadows. */
+            if (BBSRendering.isIrisShadowPass())
+            {
+                return true;
+            }
+
             if (FormUtilsClient.getCurrentForm() instanceof MobForm form && !form.isPlayer())
             {
                 return true;
