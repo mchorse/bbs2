@@ -1530,7 +1530,7 @@
 	"bbs.ui.video_settings.presets.1440p": "1440p (2560x1440 - 60 FPS)",
 	"bbs.ui.video_settings.presets.4k": "4K (3840x2160 - 60 FPS)",
 	"bbs.ui.video_settings.presets.720p": "720p (1280x720 - 60 FPS)",
-	"bbs.ui.video_settings.presets.shorts_1080p": "1080p for shorts (1080x1920 - 60 FPS)",
+	"bbs.ui.video_settings.presets.1080p_square": "1080p square (1080x1080 - 60 FPS)",
 	"bbs.ui.video_settings.resolution": "Frame resolution",
 	"bbs.ui.video_settings.swap": "Swap width and height",
 	"bbs.ui.video_settings.width": "Width",

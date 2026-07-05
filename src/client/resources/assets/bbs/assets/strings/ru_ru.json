@@ -1530,7 +1530,7 @@
 	"bbs.ui.video_settings.presets.1440p": "1440p (2560x1440 - 60 FPS)",
 	"bbs.ui.video_settings.presets.4k": "4K (3840x2160 - 60 FPS)",
 	"bbs.ui.video_settings.presets.720p": "720p (1280x720 - 60 FPS)",
-	"bbs.ui.video_settings.presets.shorts_1080p": "1080p для Шортсов (1080x1920 - 60 FPS)",
+	"bbs.ui.video_settings.presets.1080p_square": "1080p квадрат (1080x1080 - 60 FPS)",
 	"bbs.ui.video_settings.resolution": "Разрешение кадра",
 	"bbs.ui.video_settings.swap": "Поменять ширину и высоту местами",
 	"bbs.ui.video_settings.width": "Ширина",
