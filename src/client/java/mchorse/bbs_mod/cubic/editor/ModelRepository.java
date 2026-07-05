@@ -17,10 +17,14 @@ import mchorse.bbs_mod.utils.repos.IRepository;
 import org.joml.Vector2f;
 
 import java.io.File;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.nio.file.StandardCopyOption;
 import java.util.Collection;
 import java.util.Set;
 import java.util.TreeSet;
 import java.util.function.Consumer;
+import java.util.stream.Stream;
 
 /**
  * Repository that exposes the {@code assets/models/} folder to the data
@@ -118,6 +122,7 @@ public class ModelRepository implements IRepository<ModelEditorData>
             MapType config = models.loadConfig(Link.assets(ModelManager.MODELS_PREFIX + id));
 
             document = new ModelEditorData(id, model);
+            document.setFormat(this.detectFormat(new File(this.getFolder(), id)));
 
             if (config != null)
             {
@@ -133,6 +138,75 @@ public class ModelRepository implements IRepository<ModelEditorData>
         if (callback != null)
         {
             callback.accept(document);
+        }
+    }
+
+    /**
+     * Detect a model folder's source format from its direct children. OBJ and
+     * VOX take priority over an accompanying {@code .bbs.json}, since that
+     * file only carries hierarchy for their externally provided meshes.
+     */
+    private ModelFormat detectFormat(File folder)
+    {
+        File[] files = folder.listFiles();
+
+        if (files != null)
+        {
+            boolean bbs = false;
+            boolean geo = false;
+
+            for (File file : files)
+            {
+                if (!file.isFile())
+                {
+                    continue;
+                }
+
+                String name = file.getName();
+
+                if (name.endsWith(".bobj")) return ModelFormat.BOBJ;
+                else if (name.endsWith(".obj")) return ModelFormat.OBJ;
+                else if (name.endsWith(".vox")) return ModelFormat.VOX;
+                else if (name.endsWith(".bbs.json")) bbs = true;
+                else if (name.endsWith(".geo.json")) geo = true;
+            }
+
+            if (geo && !bbs)
+            {
+                return ModelFormat.GEO;
+            }
+        }
+
+        return ModelFormat.BBS;
+    }
+
+    /**
+     * Copy a model's whole folder to a new id, so files the editor doesn't
+     * write (source meshes, textures, shapes) survive duplication.
+     */
+    public void duplicate(String from, String to)
+    {
+        File source = new File(this.getFolder(), from);
+        File destination = new File(this.getFolder(), to);
+
+        if (!source.isDirectory() || destination.exists())
+        {
+            return;
+        }
+
+        Path sourcePath = source.toPath();
+        Path destinationPath = destination.toPath();
+
+        try (Stream<Path> stream = Files.walk(sourcePath))
+        {
+            for (Path path : (Iterable<Path>) stream::iterator)
+            {
+                Files.copy(path, destinationPath.resolve(sourcePath.relativize(path)), StandardCopyOption.REPLACE_EXISTING);
+            }
+        }
+        catch (Exception e)
+        {
+            e.printStackTrace();
         }
     }
 

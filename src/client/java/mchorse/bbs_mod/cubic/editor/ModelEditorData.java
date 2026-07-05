@@ -24,6 +24,7 @@ public class ModelEditorData extends ValueGroup
     public final ValueModelConfig config = new ValueModelConfig("config");
 
     private ModelInstance model;
+    private ModelFormat format = ModelFormat.BBS;
 
     public ModelEditorData(String id, ModelInstance model)
     {
@@ -37,6 +38,16 @@ public class ModelEditorData extends ValueGroup
     public ModelInstance getModelInstance()
     {
         return this.model;
+    }
+
+    public ModelFormat getFormat()
+    {
+        return this.format;
+    }
+
+    public void setFormat(ModelFormat format)
+    {
+        this.format = format;
     }
 
     /**
@@ -57,6 +68,20 @@ public class ModelEditorData extends ValueGroup
         if (this.model != null)
         {
             this.model.delete();
+        }
+    }
+
+    /**
+     * Rebuild the working copy's render buffers. Must be called after any
+     * geometry change (groups, cubes, meshes) for it to show in the viewport,
+     * since the model renders through baked buffers like in the game.
+     */
+    public void rebuildBuffers()
+    {
+        if (this.model != null)
+        {
+            this.model.delete();
+            this.model.setup();
         }
     }
 

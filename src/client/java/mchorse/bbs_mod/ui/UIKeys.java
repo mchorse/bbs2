@@ -784,6 +784,10 @@ public class UIKeys
     public static final IKey MODEL_BLOCKS_TRANSFORM_FIRST_PERSON = L10n.lang("bbs.ui.model_blocks.transform.first_person");
     public static final IKey MODEL_BLOCKS_TRANSFORM_INVENTORY = L10n.lang("bbs.ui.model_blocks.transform.inventory");
     public static final IKey MODEL_BLOCKS_TRANSFORM_THIRD_PERSON = L10n.lang("bbs.ui.model_blocks.transform.third_person");
+    public static final IKey MODEL_EDITOR_MODES_ANIMATION = L10n.lang("bbs.ui.model_editor.modes.animation");
+    public static final IKey MODEL_EDITOR_MODES_CONFIGURATION = L10n.lang("bbs.ui.model_editor.modes.configuration");
+    public static final IKey MODEL_EDITOR_MODES_MODEL = L10n.lang("bbs.ui.model_editor.modes.model");
+    public static final IKey MODEL_EDITOR_TITLE = L10n.lang("bbs.ui.model_editor.title");
     public static final IKey MORPHING_DEMORPH = L10n.lang("bbs.ui.morphing.demorph");
     public static final IKey MORPHING_FROM_MOB = L10n.lang("bbs.ui.morphing.from_mob");
     public static final IKey MORPHING_FILTER_CATEGORIES = L10n.lang("bbs.ui.morphing.filter_categories");
@@ -1041,9 +1045,11 @@ public class UIKeys
     public static final IKey SPLASH_LINKS = L10n.lang("bbs.ui.splash.links");
     public static final IKey SPLASH_NO_RECENT = L10n.lang("bbs.ui.splash.no_recent");
     public static final IKey SPLASH_OPEN_FILMS = L10n.lang("bbs.ui.splash.open_films");
+    public static final IKey SPLASH_OPEN_MODELS = L10n.lang("bbs.ui.splash.open_models");
     public static final IKey SPLASH_OPEN_PARTICLES = L10n.lang("bbs.ui.splash.open_particles");
     public static final IKey SPLASH_PATREON = L10n.lang("bbs.ui.splash.patreon");
     public static final IKey SPLASH_RECENT_FILMS = L10n.lang("bbs.ui.splash.recent_films");
+    public static final IKey SPLASH_RECENT_MODELS = L10n.lang("bbs.ui.splash.recent_models");
     public static final IKey SPLASH_RECENT_PARTICLES = L10n.lang("bbs.ui.splash.recent_particles");
     public static final IKey SPLASH_TUTORIAL = L10n.lang("bbs.ui.splash.tutorial");
     public static final IKey SPLASH_WIKI = L10n.lang("bbs.ui.splash.wiki");

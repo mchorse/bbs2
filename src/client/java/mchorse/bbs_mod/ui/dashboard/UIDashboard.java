@@ -32,6 +32,7 @@ import mchorse.bbs_mod.ui.framework.elements.overlay.UIOverlay;
 import mchorse.bbs_mod.ui.help.UIHelp;
 import mchorse.bbs_mod.ui.model_blocks.UIModelBlockPanel;
 import mchorse.bbs_mod.ui.morphing.UIMorphingPanel;
+import mchorse.bbs_mod.ui.model_editor.UIModelEditorPanel;
 import mchorse.bbs_mod.ui.particles.UIParticleSchemePanel;
 import mchorse.bbs_mod.ui.utility.UIUtilityOverlayPanel;
 import mchorse.bbs_mod.ui.utility.audio.UIAudioEditorPanel;
@@ -278,6 +279,7 @@ public class UIDashboard extends UIBaseMenu
         UIFilmPanel film = new UIFilmPanel(this);
         UIModelBlockPanel modelBlocks = new UIModelBlockPanel(this);
         UIParticleSchemePanel particles = new UIParticleSchemePanel(this);
+        UIModelEditorPanel models = new UIModelEditorPanel(this);
         UITextureManagerPanel textures = new UITextureManagerPanel(this);
         UIAudioEditorPanel audio = new UIAudioEditorPanel(this);
 
@@ -285,6 +287,7 @@ public class UIDashboard extends UIBaseMenu
         film.helpKey("dashboard.film");
         modelBlocks.helpKey("dashboard.model_blocks");
         particles.helpKey("dashboard.particles");
+        models.helpKey("dashboard.model_editor");
         textures.helpKey("dashboard.textures");
         audio.helpKey("dashboard.audio");
 
@@ -292,6 +295,7 @@ public class UIDashboard extends UIBaseMenu
         this.panels.registerPanel(film, UIKeys.FILM_TITLE, Icons.FILM);
         this.panels.registerPanel(modelBlocks, UIKeys.MODEL_BLOCKS_TITLE, Icons.BLOCK);
         this.panels.registerPanel(particles, UIKeys.PANELS_PARTICLES, Icons.PARTICLE);
+        this.panels.registerPanel(models, UIKeys.MODEL_EDITOR_TITLE, Icons.POSE);
         this.panels.registerPanel(textures, UIKeys.TEXTURES_TOOLTIP, Icons.MATERIAL);
         this.panels.registerPanel(audio, UIKeys.AUDIO_TITLE, Icons.SOUND);
 
