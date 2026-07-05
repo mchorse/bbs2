@@ -1528,8 +1528,26 @@ public class UIFilmController extends UIElement implements GizmoViewport
         return context == null ? 0F : context.getTransition();
     }
 
+    /**
+     * Whether the film viewport gizmo edits the replay's own placement (position + yaw)
+     * rather than a form bone/anchor: the Entity properties tab is up, we're in replay
+     * mode, and a scene entity exists. It takes priority over the form gizmo.
+     */
+    public boolean isEntityGizmo()
+    {
+        return this.panel.parameters.isEntityTabActive()
+            && this.panel.isReplayMode()
+            && this.getCurrentEntity() != null;
+    }
+
     public Pair<String, TransformSpace> getBone()
     {
+        /* The entity gizmo owns no model bone — it drags the whole replay */
+        if (this.isEntityGizmo())
+        {
+            return null;
+        }
+
         UIFilmFormEditor formEditor = this.panel.getActiveFormEditor();
 
         if (formEditor != null)
@@ -1545,6 +1563,12 @@ public class UIFilmController extends UIElement implements GizmoViewport
     /** Whether the selected keyframe is the form's anchor track, so its transform gets a gizmo. */
     public boolean isAnchorGizmo()
     {
+        /* The entity gizmo is a distinct mode; it's not the anchor */
+        if (this.isEntityGizmo())
+        {
+            return false;
+        }
+
         /* In replay mode the inline form editor drives the gizmo: its anchor tab (when
          * active) uses the anchor path, every other tab a bone/form transform */
         UIFilmFormEditor formEditor = this.panel.getActiveFormEditor();
@@ -1582,7 +1606,7 @@ public class UIFilmController extends UIElement implements GizmoViewport
      */
     private boolean canShowGizmo()
     {
-        return UIBaseMenu.shouldRenderAxes() && !this.isRecording() && (this.getBone() != null || this.isAnchorGizmo());
+        return UIBaseMenu.shouldRenderAxes() && !this.isRecording() && (this.getBone() != null || this.isAnchorGizmo() || this.isEntityGizmo());
     }
 
     private void renderStencil(WorldRenderContext renderContext, UIContext context, boolean altPressed)
@@ -1643,7 +1667,8 @@ public class UIFilmController extends UIElement implements GizmoViewport
 
                     filmContext
                         .bone(bone == null ? null : bone.a, bone == null ? TransformSpace.PARENT : bone.b)
-                        .anchorGizmo(this.isAnchorGizmo(), this.getAnchorSpace());
+                        .anchorGizmo(this.isAnchorGizmo(), this.getAnchorSpace())
+                        .entityGizmo(this.isEntityGizmo());
                 }
                 else
                 {
@@ -1667,7 +1692,8 @@ public class UIFilmController extends UIElement implements GizmoViewport
                 .stencil(this.stencilMap)
                 .relative(replay.relative.get())
                 .bone(bone == null ? null : bone.a, bone == null ? TransformSpace.PARENT : bone.b)
-                .anchorGizmo(this.isAnchorGizmo(), this.getAnchorSpace()));
+                .anchorGizmo(this.isAnchorGizmo(), this.getAnchorSpace())
+                .entityGizmo(this.isEntityGizmo()));
         }
 
         int x = (int) ((context.mouseX - viewport.x) / (float) viewport.w * mainTexture.width);

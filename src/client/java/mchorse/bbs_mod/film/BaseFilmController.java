@@ -220,6 +220,11 @@ public abstract class BaseFilmController
             renderAnchorGizmo(entities, entity, target, defaultMatrix, cx, cy, cz, transition, context.anchorSpace, context.map, stack);
         }
 
+        if (UIBaseMenu.shouldRenderAxes() && context.entityGizmo)
+        {
+            renderEntityGizmo(defaultMatrix, context.map, stack);
+        }
+
         if (!relative && context.map == null && opacity > 0F && context.shadowRadius > 0F && form.visible.get())
         {
             /* Skip the shadow when the form is hidden (form.visible, animatable via keyframes): the form
@@ -399,6 +404,38 @@ public abstract class BaseFilmController
         {
             /* The visual is drawn later, in the panel's UI pass (see
              * Gizmo#renderInterface) — here we only snapshot its placement. */
+            Gizmo.INSTANCE.captureVisual(stack);
+        }
+        else
+        {
+            Gizmo.INSTANCE.renderStencil(stack, stencilMap);
+        }
+
+        RenderSystem.enableDepthTest();
+        stack.pop();
+    }
+
+    /**
+     * Draw the editing gizmo for the replay's own placement (position + yaw). Unlike the
+     * bone/anchor gizmos it is world-axis-aligned — its handles edit the replay's world-space
+     * {@code x/y/z} and its Y ring the replay's yaw, so the gizmo carries only the entity's
+     * translation, no orientation. That keeps the translate Jacobian and rotate axes identity
+     * (the drag needs no numeric sampler), matching the replay properties being world-space.
+     */
+    private static void renderEntityGizmo(Matrix4f defaultMatrix, StencilMap stencilMap, MatrixStack stack)
+    {
+        if (defaultMatrix == null)
+        {
+            return;
+        }
+
+        Matrix4f matrix = new Matrix4f().translation(defaultMatrix.getTranslation(new Vector3f()));
+
+        stack.push();
+        MatrixStackUtils.multiply(stack, matrix);
+
+        if (stencilMap == null)
+        {
             Gizmo.INSTANCE.captureVisual(stack);
         }
         else

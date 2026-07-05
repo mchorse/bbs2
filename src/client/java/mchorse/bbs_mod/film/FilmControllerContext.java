@@ -37,6 +37,9 @@ public class FilmControllerContext
     public boolean anchorGizmo;
     public TransformSpace anchorSpace = TransformSpace.PARENT;
 
+    /** Draw the editing gizmo at the entity's own placement (replay position + yaw). */
+    public boolean entityGizmo;
+
     public String nameTag = "";
     public boolean relative;
 
@@ -52,6 +55,7 @@ public class FilmControllerContext
         this.space = TransformSpace.PARENT;
         this.anchorGizmo = false;
         this.anchorSpace = TransformSpace.PARENT;
+        this.entityGizmo = false;
         this.nameTag = "";
         this.relative = false;
     }
@@ -141,6 +145,13 @@ public class FilmControllerContext
     {
         this.anchorGizmo = anchorGizmo;
         this.anchorSpace = space;
+
+        return this;
+    }
+
+    public FilmControllerContext entityGizmo(boolean entityGizmo)
+    {
+        this.entityGizmo = entityGizmo;
 
         return this;
     }

@@ -15,9 +15,12 @@ import mchorse.bbs_mod.ui.framework.UIContext;
 import mchorse.bbs_mod.ui.framework.elements.UIElement;
 import mchorse.bbs_mod.ui.framework.elements.UISection;
 import mchorse.bbs_mod.ui.framework.elements.buttons.UIToggle;
+import mchorse.bbs_mod.ui.framework.elements.input.UIPropTransform;
 import mchorse.bbs_mod.ui.framework.elements.input.UITrackpad;
 import mchorse.bbs_mod.ui.utils.UI;
 import mchorse.bbs_mod.ui.utils.UIConstants;
+import mchorse.bbs_mod.utils.MathUtils;
+import mchorse.bbs_mod.utils.pose.Transform;
 
 /**
  * The replay's entity property cluster, surfaced as its own tab of the unified
@@ -41,6 +44,24 @@ public class UIReplayEntityProperties extends UIElement
     private Replay replay;
     private int builtTracksRevision = -1;
 
+    /**
+     * Off-screen transform driving the viewport gizmo for the replay's own placement
+     * (position + yaw). It's world-aligned: its {@code translate} maps 1:1 to the replay's
+     * world {@code x/y/z} and its {@code rotate.y} to the replay yaw. It carries no visible
+     * UI — it only needs to render (so the drag ticks; {@code noCulling} keeps it live
+     * off-screen) and to route edits through {@link UIFieldBinding} so they auto-key like
+     * the numeric fields. Only present while the Entity tab is up, so the gizmo is too.
+     */
+    private final UIPropTransform gizmoTransform;
+    private final Transform gizmoTransformData = new Transform();
+
+    /* Snapshot at the start of a rotate drag: the three yaws turn together by the same
+     * delta, so they're captured here and offset from in the write-back. */
+    private double dragYaw;
+    private double dragHeadYaw;
+    private double dragBodyYaw;
+    private float dragRotateY;
+
     public UIReplayEntityProperties(UIFilmPanel filmPanel)
     {
         this.filmPanel = filmPanel;
@@ -48,7 +69,95 @@ public class UIReplayEntityProperties extends UIElement
         this.properties = UI.scrollView(UIConstants.MARGIN, UIConstants.SCROLL_PADDING);
         this.properties.full(this);
 
-        this.add(this.properties);
+        this.gizmoTransform = new UIPropTransform();
+        this.gizmoTransform.setTransform(this.gizmoTransformData);
+        this.gizmoTransform.callbacks(() -> {}, this::writeGizmoToProps);
+        this.gizmoTransform.editStart(this::snapshotGizmoDragStart);
+        /* Parked off-screen: it must render (drag ticking) but never be seen or clicked. */
+        this.gizmoTransform.relative(this).x(-10000).y(0).wh(100, 80);
+
+        this.add(this.properties, this.gizmoTransform);
+    }
+
+    /** The gizmo transform the film viewport drives while the Entity tab is active. */
+    public UIPropTransform getGizmoTransform()
+    {
+        return this.gizmoTransform;
+    }
+
+    /**
+     * Keep the gizmo transform's position in sync with the replay's evaluated
+     * position at the playhead while it isn't being dragged, so a drag starts from
+     * the current place and the translate write-back maps straight to {@code x/y/z}.
+     * The rotation is left alone (the yaw write-back uses a pure per-drag delta).
+     */
+    private void syncGizmoFromProps()
+    {
+        if (this.replay == null || this.gizmoTransform.isEditing())
+        {
+            return;
+        }
+
+        int tick = this.filmPanel.getCursor();
+        ReplayProperties props = this.replay.props;
+
+        this.gizmoTransformData.translate.set(
+            props.x.evaluateAt(tick).floatValue(),
+            props.y.evaluateAt(tick).floatValue(),
+            props.z.evaluateAt(tick).floatValue()
+        );
+    }
+
+    private void snapshotGizmoDragStart()
+    {
+        if (this.replay == null)
+        {
+            return;
+        }
+
+        int tick = this.filmPanel.getCursor();
+        ReplayProperties props = this.replay.props;
+
+        this.dragYaw = props.yaw.evaluateAt(tick);
+        this.dragHeadYaw = props.headYaw.evaluateAt(tick);
+        this.dragBodyYaw = props.bodyYaw.evaluateAt(tick);
+        this.dragRotateY = this.gizmoTransformData.rotate.y;
+    }
+
+    /**
+     * Push a gizmo edit back onto the replay properties, through {@link UIFieldBinding}
+     * so it auto-keys at the playhead exactly like the numeric fields (and merges into
+     * one undo step across the drag). Only the properties the active gizmo operation
+     * touches are written: a translate drag never keyframes rotation, and vice versa.
+     */
+    private void writeGizmoToProps()
+    {
+        if (this.replay == null)
+        {
+            return;
+        }
+
+        ReplayProperties props = this.replay.props;
+        Transform t = this.gizmoTransformData;
+
+        if (this.gizmoTransform.getMode() == 0)
+        {
+            /* Translate: world-aligned, so the transform's translate IS the world position */
+            UIFieldBinding.set(this.filmPanel, props.x, (double) t.translate.x);
+            UIFieldBinding.set(this.filmPanel, props.y, (double) t.translate.y);
+            UIFieldBinding.set(this.filmPanel, props.z, (double) t.translate.z);
+        }
+        else if (this.gizmoTransform.getMode() == 2)
+        {
+            /* Rotate: turn all three yaws by the ring's world-Y delta. The rendered model
+             * faces rotateY(-bodyYaw), so a +Y gizmo turn is a negative yaw delta (flip
+             * this sign if the model turns opposite to the ring). */
+            double deltaDeg = -MathUtils.toDeg(t.rotate.y - this.dragRotateY);
+
+            UIFieldBinding.set(this.filmPanel, props.yaw, this.dragYaw + deltaDeg);
+            UIFieldBinding.set(this.filmPanel, props.headYaw, this.dragHeadYaw + deltaDeg);
+            UIFieldBinding.set(this.filmPanel, props.bodyYaw, this.dragBodyYaw + deltaDeg);
+        }
     }
 
     /** Rebuild the section list for the given replay (reconciliation, not a push API). */
@@ -135,6 +244,8 @@ public class UIReplayEntityProperties extends UIElement
             this.builtTracksRevision = tracks;
             this.fill(replay);
         }
+
+        this.syncGizmoFromProps();
 
         super.render(context);
     }

@@ -261,6 +261,17 @@ public class UIFilmParametersPanel extends UIElement
         return state.isReplayMode() && state.getReplay() != null ? this.formEditor : null;
     }
 
+    /**
+     * Whether the Entity properties tab is the one currently up, so the film viewport
+     * gizmo drives the replay's own placement (position + yaw) instead of the form/bone
+     * transform. Unlike {@link #getActiveFormEditor} this IS gated on the visible tab —
+     * the entity gizmo replaces the form gizmo only while its tab is the active one.
+     */
+    public boolean isEntityTabActive()
+    {
+        return this.tabs.view == this.entityProperties;
+    }
+
     @Override
     public void render(UIContext context)
     {

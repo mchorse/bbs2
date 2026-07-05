@@ -283,11 +283,16 @@ public class FilmEditorController extends BaseFilmController
             && !this.controller.panel.recorder.isRecording()
             && this.controller.isAnchorGizmo();
 
+        boolean entityGizmo = this.isCurrent(entity)
+            && !this.controller.panel.recorder.isRecording()
+            && this.controller.isEntityGizmo();
+
         return super.getFilmControllerContext(context, replay, entity)
             .transition(this.getTransition(entity, context.tickDelta()))
             .bone(aBone, space)
             .bone2(aBone2, space2)
-            .anchorGizmo(anchorGizmo, this.controller.getAnchorSpace());
+            .anchorGizmo(anchorGizmo, this.controller.getAnchorSpace())
+            .entityGizmo(entityGizmo);
     }
 
     private boolean isCurrent(IEntity entity)

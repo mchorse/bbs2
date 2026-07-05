@@ -836,6 +836,17 @@ public class UIReplaysEditorUtils
             return false;
         }
 
+        /* The Entity properties tab takes over the gizmo to drag the replay's own
+         * placement (position + yaw). It's world-aligned, so the plain rendered-gizmo
+         * drag (identity Jacobian + world axes) is exactly right — no numeric sampler. */
+        if (panel.getController().isEntityGizmo())
+        {
+            UIPropTransform entityTransform = panel.parameters.entityProperties.getGizmoTransform();
+            GizmoDrag entityDrag = GizmoDrag.fromRenderedGizmo(panel.getCamera(), panel.preview.getViewport());
+
+            return Gizmo.INSTANCE.start(stencilIndex, context.mouseX, context.mouseY, entityTransform, entityDrag);
+        }
+
         /* In replay mode the gizmo drags the inline form editor's transform (pose
          * bone or the form's own) instead of the dope sheet selection. */
         UIFilmFormEditor formEditor = panel.getActiveFormEditor();
