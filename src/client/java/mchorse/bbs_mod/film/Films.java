@@ -200,6 +200,12 @@ public class Films
         this.controllers.add(controller);
     }
 
+    /** The film controllers currently playing back in the world. */
+    public List<BaseFilmController> getControllers()
+    {
+        return this.controllers;
+    }
+
     public boolean has(String filmId)
     {
         for (BaseFilmController controller : this.controllers)
