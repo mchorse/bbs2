@@ -161,13 +161,6 @@ public class UIFilmPreview extends UIElement
         });
         this.recordReplay = new UIIcon(Icons.SPHERE, (b) -> this.panel.getController().pickRecording());
         this.recordReplay.tooltip(UIKeys.FILM_REPLAY_RECORD);
-        this.recordReplay.context((menu) ->
-        {
-            menu.action(Icons.DOWNLOAD, UIKeys.FILM_CONTROLLER_KEYS_TOGGLE_INSTANT_KEYFRAMES, this.panel.getController().isInstantKeyframes(), () ->
-            {
-                this.panel.getController().toggleInstantKeyframes();
-            });
-        });
         this.autoKey = new UIIcon(Icons.DIAMOND, (b) -> this.panel.toggleAutoKey());
         this.autoKey.tooltip(UIKeys.FILM_CONTROLLER_AUTO_KEY);
         this.recordVideo = new UIIcon(Icons.VIDEO_CAMERA, (b) ->

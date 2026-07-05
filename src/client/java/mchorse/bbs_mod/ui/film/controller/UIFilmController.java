@@ -45,9 +45,7 @@ import mchorse.bbs_mod.graphics.texture.Texture;
 import mchorse.bbs_mod.graphics.window.Window;
 import mchorse.bbs_mod.l10n.keys.IKey;
 import mchorse.bbs_mod.resources.Link;
-import mchorse.bbs_mod.settings.values.base.BaseKeyframeFactoryValue;
 import mchorse.bbs_mod.settings.values.base.BaseValue;
-import mchorse.bbs_mod.settings.values.core.ValuePoseTree;
 import mchorse.bbs_mod.settings.values.ui.ValueMotionPath;
 import mchorse.bbs_mod.settings.values.ui.ValueOnionSkin;
 import mchorse.bbs_mod.ui.Keys;
@@ -85,7 +83,6 @@ import mchorse.bbs_mod.utils.Pair;
 import mchorse.bbs_mod.utils.RayTracing;
 import mchorse.bbs_mod.utils.colors.Colors;
 import mchorse.bbs_mod.utils.joml.Matrices;
-import mchorse.bbs_mod.utils.keyframes.AnimationEvaluator;
 import mchorse.bbs_mod.utils.keyframes.KeyframeChannel;
 import net.fabricmc.fabric.api.client.rendering.v1.WorldRenderContext;
 import net.minecraft.client.MinecraftClient;
@@ -126,7 +123,6 @@ public class UIFilmController extends UIElement implements GizmoViewport
     private int recordingCountdown;
     private List<String> recordingGroups;
     private BaseType recordingOld;
-    private boolean instantKeyframes;
 
     /* Replay and group picking */
     private int hoveredReplayIndex = -1;
@@ -211,16 +207,6 @@ public class UIFilmController extends UIElement implements GizmoViewport
 
         this.panel.replayEditor.setReplay(replay);
         UIUtils.playClick();
-    }
-
-    public boolean isInstantKeyframes()
-    {
-        return this.instantKeyframes;
-    }
-
-    public void toggleInstantKeyframes()
-    {
-        this.instantKeyframes = !this.instantKeyframes;
     }
 
     public boolean isPaused()
@@ -544,18 +530,6 @@ public class UIFilmController extends UIElement implements GizmoViewport
         return this.recordingGroups;
     }
 
-    private boolean hasTransformRecordingGroup()
-    {
-        return this.recordingGroups != null && this.recordingGroups.contains(ReplayProperties.GROUP_TRANSFORM);
-    }
-
-    public boolean isTransformRecording()
-    {
-        return this.recording
-            && this.recordingCountdown <= 0
-            && this.hasTransformRecordingGroup();
-    }
-
     public void startRecording(List<String> groups)
     {
         if (groups != null && groups.contains("outside"))
@@ -577,20 +551,10 @@ public class UIFilmController extends UIElement implements GizmoViewport
         this.recording = true;
         this.recordingCountdown = Math.max(0, TimeUtils.toTick(BBSSettings.recordingCountdown.get()));
         this.recordingGroups = groups;
-        boolean transformRecording = groups != null && groups.contains(ReplayProperties.GROUP_TRANSFORM);
 
-        this.recordingOld = transformRecording ? this.getReplay().form.toData() : this.getReplay().props.toData();
+        this.recordingOld = this.getReplay().props.toData();
 
-        if (transformRecording)
-        {
-            if (this.controlled != null)
-            {
-                this.toggleControl();
-            }
-
-            this.setMouseMode(0);
-        }
-        else if (groups != null)
+        if (groups != null)
         {
             if (groups.contains(ReplayProperties.GROUP_LEFT_STICK))
             {
@@ -618,12 +582,12 @@ public class UIFilmController extends UIElement implements GizmoViewport
             }
         }
 
-        if (!transformRecording && this.controlled == null)
+        if (this.controlled == null)
         {
             this.toggleControl();
         }
 
-        this.toggleMousePointer(!transformRecording && this.controlled != null);
+        this.toggleMousePointer(this.controlled != null);
     }
 
     public void stopRecording()
@@ -633,12 +597,10 @@ public class UIFilmController extends UIElement implements GizmoViewport
             return;
         }
 
-        boolean transformRecording = this.hasTransformRecordingGroup();
-
         this.recording = false;
         this.recordingGroups = null;
 
-        if (!transformRecording && this.controlled != null)
+        if (this.controlled != null)
         {
             this.toggleControl();
         }
@@ -659,55 +621,20 @@ public class UIFilmController extends UIElement implements GizmoViewport
 
         if (replay != null && this.recordingOld != null)
         {
-            if (transformRecording)
+            for (KeyframeChannel<?> channel : replay.props.getTracks())
             {
-                Form form = replay.form.get();
-
-                if (form != null)
-                {
-                    for (BaseKeyframeFactoryValue<?> property : AnimationEvaluator.collectTracked(form))
-                    {
-                        if (property.getParent() instanceof ValuePoseTree)
-                        {
-                            property.getTrack().simplify();
-                        }
-                    }
-                }
-
-                /* The recorded keyframes landed straight in the form's embedded
-                 * tracks; replay the whole form change through notifications so
-                 * it's a single undoable step */
-                BaseType newData = replay.form.toData();
-
-                replay.form.fromData(this.recordingOld);
-                replay.form.preNotify();
-                replay.form.fromData(newData);
-                replay.form.postNotify();
-
-                this.createEntities();
-
-                if (this.panel.replayEditor.getReplay() == replay)
-                {
-                    this.panel.replayEditor.setReplay(replay, false, UIReplaysEditor.OrbitReaction.SWITCH);
-                }
+                channel.simplify();
             }
-            else
-            {
-                for (KeyframeChannel<?> channel : replay.props.getTracks())
-                {
-                    channel.simplify();
-                }
 
-                BaseType newData = replay.props.toData();
+            BaseType newData = replay.props.toData();
 
-                replay.props.fromData(this.recordingOld);
-                replay.props.preNotify();
-                replay.props.fromData(newData);
-                replay.props.postNotify();
+            replay.props.fromData(this.recordingOld);
+            replay.props.preNotify();
+            replay.props.fromData(newData);
+            replay.props.postNotify();
 
-                /* Recording creates tracks, so their rows must (re)appear */
-                this.panel.getEditorState().markTracksChanged();
-            }
+            /* Recording creates tracks, so their rows must (re)appear */
+            this.panel.getEditorState().markTracksChanged();
 
             this.recordingOld = null;
         }
@@ -886,8 +813,7 @@ public class UIFilmController extends UIElement implements GizmoViewport
         UIRecordOverlayPanel panel = new UIRecordOverlayPanel(
             UIKeys.FILM_CONTROLLER_RECORD_TITLE,
             UIKeys.FILM_CONTROLLER_RECORD_DESCRIPTION,
-            this::startRecording,
-            true
+            this::startRecording
         );
         UIIcon icon = new UIIcon(Icons.UPLOAD, (b) -> panel.submit(Arrays.asList("outside")));
 
@@ -1220,11 +1146,6 @@ public class UIFilmController extends UIElement implements GizmoViewport
 
             extraVariables[index * 2] = this.mouseStick.y;
             extraVariables[index * 2 + 1] = this.mouseStick.x;
-        }
-
-        if (this.instantKeyframes)
-        {
-            this.insertFrame();
         }
     }
 

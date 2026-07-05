@@ -11,6 +11,7 @@ import mchorse.bbs_mod.ui.UIKeys;
 import mchorse.bbs_mod.ui.film.UIFilmPanel;
 import mchorse.bbs_mod.ui.film.replays.UIReplaysEditorUtils;
 import mchorse.bbs_mod.ui.framework.elements.UIElement;
+import mchorse.bbs_mod.ui.framework.elements.input.UIDeltaPropTransform;
 import mchorse.bbs_mod.ui.framework.elements.input.UIPropTransform;
 import mchorse.bbs_mod.ui.framework.elements.input.keyframes.UIKeyframeSheet;
 import mchorse.bbs_mod.ui.framework.elements.input.keyframes.UIKeyframes;
@@ -219,7 +220,7 @@ public class UIPoseKeyframeFactory extends UIKeyframeFactory<Pose>
         }
     }
 
-    public static class UIPoseTransforms extends UIKeyframePropTransform
+    public static class UIPoseTransforms extends UIDeltaPropTransform
     {
         private UIPoseFactoryEditor editor;
 
@@ -235,72 +236,6 @@ public class UIPoseKeyframeFactory extends UIKeyframeFactory<Pose>
 
             UIPoseFactoryEditor.applyBones(this.editor.editor, this.editor.keyframe, new ArrayList<>(targets.keySet()),
                 (bone, poseT) -> this.editor.applyToBone(targets.get(bone), poseT, consumer));
-        }
-
-        @Override
-        protected void applyDuringRecording(int tick, Consumer<Transform> consumer)
-        {
-            Map<String, UIPoseEditor.BoneEdit> targets = this.editor.resolveBoneEdits(this.isMirrorEdit(), this.isAlternateInvert());
-
-            applyRecordingBones(this.editor.editor, this.editor.keyframe, tick, new ArrayList<>(targets.keySet()),
-                (bone, poseT) -> this.editor.applyToBone(targets.get(bone), poseT, consumer));
-        }
-
-        @Override
-        protected Transform getRecordedTransform(int tick)
-        {
-            UIKeyframeSheet sheet = this.editor.editor.getGraph().getSheet(this.editor.keyframe);
-            Keyframe<Pose> recorded = UIReplaysEditorUtils.ensureKeyframe(sheet, tick);
-            String bone = this.editor.getGroup();
-
-            if (recorded == null || bone == null)
-            {
-                return null;
-            }
-
-            return recorded.getValue().get(bone);
-        }
-
-        public static void applyRecording(UIKeyframes editor, Keyframe keyframe, int tick, List<String> bones, Consumer<PoseTransform> consumer)
-        {
-            if (bones == null || bones.isEmpty())
-            {
-                return;
-            }
-
-            UIReplaysEditorUtils.forEachRecordedKeyframe(editor, keyframe, tick, (recorded) ->
-            {
-                Pose pose = (Pose) recorded.getValue();
-                recorded.preNotify();
-
-                for (String bone : bones)
-                {
-                    consumer.accept(pose.get(bone));
-                }
-
-                recorded.postNotify();
-            });
-        }
-
-        public static void applyRecordingBones(UIKeyframes editor, Keyframe keyframe, int tick, List<String> bones, BiConsumer<String, PoseTransform> consumer)
-        {
-            if (bones == null || bones.isEmpty())
-            {
-                return;
-            }
-
-            UIReplaysEditorUtils.forEachRecordedKeyframe(editor, keyframe, tick, (recorded) ->
-            {
-                Pose pose = (Pose) recorded.getValue();
-                recorded.preNotify();
-
-                for (String bone : bones)
-                {
-                    consumer.accept(bone, pose.get(bone));
-                }
-
-                recorded.postNotify();
-            });
         }
 
         @Override

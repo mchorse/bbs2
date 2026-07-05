@@ -178,9 +178,8 @@ public class UIAnchorFormPanel extends UIFormPanel<Form>
     }
 
     /**
-     * The owning film panel, resolved from the menu root like
-     * {@link mchorse.bbs_mod.ui.framework.elements.input.keyframes.factories.UIKeyframePropTransform}
-     * — this panel is headless in the film editor (only its options column is mounted as a tab).
+     * The owning film panel, resolved from the menu root rather than the parent chain — this panel
+     * is headless in the film editor (only its options column is mounted as a tab).
      */
     private UIFilmPanel getFilmPanel()
     {

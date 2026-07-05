@@ -5,10 +5,10 @@ import mchorse.bbs_mod.ui.Keys;
 import mchorse.bbs_mod.ui.UIKeys;
 import mchorse.bbs_mod.ui.framework.elements.buttons.UIToggle;
 import mchorse.bbs_mod.ui.framework.elements.input.UIColor;
+import mchorse.bbs_mod.ui.framework.elements.input.UIDeltaPropTransform;
 import mchorse.bbs_mod.ui.framework.elements.input.UIPropTransform;
 import mchorse.bbs_mod.ui.framework.elements.input.UITrackpad;
 import mchorse.bbs_mod.ui.utils.UIConstants;
-import mchorse.bbs_mod.ui.framework.elements.input.keyframes.UIKeyframeSheet;
 import mchorse.bbs_mod.ui.framework.elements.input.keyframes.UIKeyframes;
 import mchorse.bbs_mod.ui.utils.UI;
 import mchorse.bbs_mod.ui.utils.icons.Icons;
@@ -85,7 +85,7 @@ public class UIPoseTransformKeyframeFactory extends UIKeyframeFactory<PoseTransf
         UIPoseTransforms.apply(this.editor, this.keyframe, (poseT) -> poseT.fix = next);
     }
 
-    public static class UIPoseTransforms extends UIKeyframePropTransform
+    public static class UIPoseTransforms extends UIDeltaPropTransform
     {
         private UIPoseTransformKeyframeFactory editor;
 
@@ -98,33 +98,6 @@ public class UIPoseTransformKeyframeFactory extends UIKeyframeFactory<PoseTransf
         protected void applyToSelection(Consumer<Transform> consumer)
         {
             apply(this.editor.editor, this.editor.keyframe, (poseT) -> consumer.accept(poseT));
-        }
-
-        @Override
-        protected void applyDuringRecording(int tick, Consumer<Transform> consumer)
-        {
-            applyRecording(this.editor.editor, this.editor.keyframe, tick, (poseT) -> consumer.accept(poseT));
-        }
-
-        @Override
-        protected Transform getRecordedTransform(int tick)
-        {
-            UIKeyframeSheet sheet = this.editor.editor.getGraph().getSheet(this.editor.keyframe);
-            Keyframe<PoseTransform> recorded = UIReplaysEditorUtils.ensureKeyframe(sheet, tick);
-
-            return recorded == null ? null : recorded.getValue();
-        }
-
-        public static void applyRecording(UIKeyframes editor, Keyframe keyframe, int tick, Consumer<PoseTransform> consumer)
-        {
-            UIReplaysEditorUtils.forEachRecordedKeyframe(editor, keyframe, tick, (recorded) ->
-            {
-                PoseTransform transform = (PoseTransform) recorded.getValue();
-
-                recorded.preNotify();
-                consumer.accept(transform);
-                recorded.postNotify();
-            });
         }
 
         public static void apply(UIKeyframes editor, Keyframe keyframe, Consumer<PoseTransform> consumer)

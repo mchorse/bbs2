@@ -14,8 +14,8 @@ import mchorse.bbs_mod.ui.film.replays.UIReplaysEditorUtils;
 import mchorse.bbs_mod.ui.framework.UIContext;
 import mchorse.bbs_mod.ui.framework.elements.buttons.UIButton;
 import mchorse.bbs_mod.ui.framework.elements.buttons.UIToggle;
+import mchorse.bbs_mod.ui.framework.elements.input.UIDeltaPropTransform;
 import mchorse.bbs_mod.ui.framework.elements.input.UIPropTransform;
-import mchorse.bbs_mod.ui.framework.elements.input.keyframes.UIKeyframeSheet;
 import mchorse.bbs_mod.ui.framework.elements.input.keyframes.UIKeyframes;
 import mchorse.bbs_mod.ui.utils.icons.Icons;
 import mchorse.bbs_mod.utils.colors.Colors;
@@ -144,7 +144,7 @@ public class UIAnchorKeyframeFactory extends UIKeyframeFactory<Anchor>
         return this.getParent(UIFilmPanel.class);
     }
 
-    public static class UIAnchorTransforms extends UIKeyframePropTransform
+    public static class UIAnchorTransforms extends UIDeltaPropTransform
     {
         private final UIAnchorKeyframeFactory editor;
 
@@ -157,33 +157,6 @@ public class UIAnchorKeyframeFactory extends UIKeyframeFactory<Anchor>
         protected void applyToSelection(Consumer<Transform> consumer)
         {
             apply(this.editor.editor, this.editor.keyframe, consumer);
-        }
-
-        @Override
-        protected void applyDuringRecording(int tick, Consumer<Transform> consumer)
-        {
-            applyRecording(this.editor.editor, this.editor.keyframe, tick, consumer);
-        }
-
-        @Override
-        protected Transform getRecordedTransform(int tick)
-        {
-            UIKeyframeSheet sheet = this.editor.editor.getGraph().getSheet(this.editor.keyframe);
-            Keyframe<?> recorded = UIReplaysEditorUtils.ensureKeyframe(sheet, tick);
-
-            return recorded == null ? null : ((Anchor) recorded.getValue()).transform;
-        }
-
-        public static void applyRecording(UIKeyframes editor, Keyframe<?> keyframe, int tick, Consumer<Transform> consumer)
-        {
-            UIReplaysEditorUtils.forEachRecordedKeyframe(editor, keyframe, tick, (recorded) ->
-            {
-                Anchor anchor = (Anchor) recorded.getValue();
-
-                recorded.preNotify();
-                consumer.accept(anchor.transform);
-                recorded.postNotify();
-            });
         }
 
         public static void apply(UIKeyframes editor, Keyframe<?> keyframe, Consumer<Transform> consumer)
