@@ -186,6 +186,16 @@ public class UIFilmParametersPanel extends UIElement
     }
 
     /**
+     * The form category panel behind the active tab, or null when a non-form tab
+     * (Film / Replay / Entity / Body parts / Clip) is up. Lets the form editor route
+     * the viewport gizmo to the panel-specific transform (e.g. the anchor tab).
+     */
+    public UIFormPanel<?> getActiveFormPanel()
+    {
+        return this.formTabs.get(this.tabs.view);
+    }
+
+    /**
      * The picked clip's fields panel (reconciled on demand, so it's current even
      * while this dock cell is hidden — flight editing relies on that).
      */

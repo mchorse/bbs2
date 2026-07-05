@@ -1061,7 +1061,7 @@ public class UIReplaysEditorUtils
      * {@code anchor.transform} reveals how it moves the form in world space —
      * exactly mirroring the bone path in {@link #buildFilmGizmoDrag}.
      */
-    private static void buildAnchorGizmoDrag(
+    public static void buildAnchorGizmoDrag(
         UIFilmPanel panel,
         Camera camera,
         GizmoDrag drag,

@@ -359,6 +359,7 @@ public class UIKeys
     public static final IKey FILM_PROPERTIES_TAB_REPLAY = L10n.lang("bbs.ui.film.properties.tab_replay");
     public static final IKey FILM_PROPERTIES_TAB_ENTITY = L10n.lang("bbs.ui.film.properties.tab_entity");
     public static final IKey FILM_PROPERTIES_TAB_PARTS = L10n.lang("bbs.ui.film.properties.tab_parts");
+    public static final IKey FILM_PROPERTIES_TAB_ANCHOR = L10n.lang("bbs.ui.film.properties.tab_anchor");
     public static final IKey FILM_PROPERTIES_TAB_CLIP = L10n.lang("bbs.ui.film.properties.tab_clip");
     public static final IKey FILM_PLAYER_SETTINGS = L10n.lang("bbs.ui.film.player_settings");
     public static final IKey FILM_PLAYER_SETTINGS_DESCRIPTION = L10n.lang("bbs.ui.film.player_settings-description");
@@ -642,6 +643,7 @@ public class UIKeys
     public static final IKey GENERAL_X = IKey.constant("X");
     public static final IKey GENERAL_Y = IKey.constant("Y");
     public static final IKey GENERAL_Z = IKey.constant("Z");
+    public static final IKey GENERIC_KEYFRAMES_ANCHOR_TITLE = L10n.lang("bbs.ui.generic_keyframes.anchor.title");
     public static final IKey GENERIC_KEYFRAMES_ANCHOR_PICK_ACTOR = L10n.lang("bbs.ui.generic_keyframes.anchor.pick_actor");
     public static final IKey GENERIC_KEYFRAMES_ANCHOR_PICK_ATTACHMENT = L10n.lang("bbs.ui.generic_keyframes.anchor.pick_attachment");
     public static final IKey GENERIC_KEYFRAMES_BOOLEAN_TRUE = L10n.lang("bbs.ui.generic_keyframes.boolean.true");

@@ -12,8 +12,10 @@ import mchorse.bbs_mod.ui.forms.editors.IFormEditorHost;
 import mchorse.bbs_mod.ui.forms.editors.IFormFieldBinding;
 import mchorse.bbs_mod.ui.forms.editors.UIFormEditor;
 import mchorse.bbs_mod.ui.forms.editors.forms.UIForm;
+import mchorse.bbs_mod.ui.forms.editors.panels.UIAnchorFormPanel;
 import mchorse.bbs_mod.ui.framework.UIContext;
 import mchorse.bbs_mod.ui.framework.elements.input.UIPropTransform;
+import mchorse.bbs_mod.ui.forms.editors.panels.UIFormPanel;
 import mchorse.bbs_mod.ui.utils.GizmoDrag;
 import mchorse.bbs_mod.ui.utils.TransformSpace;
 import mchorse.bbs_mod.utils.Pair;
@@ -75,6 +77,13 @@ public class UIFilmFormEditor implements IFormEditorHost
             return null;
         }
 
+        /* The anchor tab has no model bone: its transform parents the whole form, so
+         * the gizmo goes through the anchor path instead (see isAnchorGizmoActive) */
+        if (this.isAnchorPanelActive())
+        {
+            return null;
+        }
+
         UIPropTransform transform = this.editor.getGizmoTransform();
         String path = this.editor.getGizmoBonePath();
 
@@ -90,7 +99,38 @@ public class UIFilmFormEditor implements IFormEditorHost
     {
         this.syncEditor();
 
-        return this.editor == null ? null : this.editor.getGizmoTransform();
+        if (this.editor == null)
+        {
+            return null;
+        }
+
+        if (this.isAnchorPanelActive())
+        {
+            return this.editor.anchorPanel.transform;
+        }
+
+        return this.editor.getGizmoTransform();
+    }
+
+    /** Whether the anchor editor tab is the active form tab, so the gizmo drives its offset transform. */
+    public boolean isAnchorPanelActive()
+    {
+        this.syncEditor();
+
+        if (this.editor == null || this.editor.anchorPanel == null)
+        {
+            return false;
+        }
+
+        UIFormPanel<?> active = this.filmPanel.parameters.getActiveFormPanel();
+
+        return active instanceof UIAnchorFormPanel;
+    }
+
+    /** The transform space the anchor gizmo should be oriented in (mirrors the anchor tab's toggle). */
+    public TransformSpace getAnchorSpace()
+    {
+        return this.isAnchorPanelActive() ? this.editor.anchorPanel.transform.getSpace() : TransformSpace.PARENT;
     }
 
     /**
@@ -169,6 +209,14 @@ public class UIFilmFormEditor implements IFormEditorHost
             /* The UIForm stays detached (only the panels' options attach as tabs),
              * so it carries no undo id — the widgets participate through the tabs */
             editor.setEditor(this);
+
+            /* Only the root form's anchor re-parents the entity in the scene, so the
+             * anchor editor tab is offered there and never on a sub-form (body part) */
+            if (FormUtils.getRoot(form) == form)
+            {
+                editor.registerFilmAnchorPanel();
+            }
+
             editor.startEdit(form, preferredPanel);
         }
     }
@@ -203,6 +251,18 @@ public class UIFilmFormEditor implements IFormEditorHost
 
         Replay replay = this.filmPanel.getEditorState().getReplay();
         IEntity entity = this.getTargetEntity();
+
+        /* The anchor tab moves the whole form: point the transform at the playhead
+         * anchor keyframe and sample the form's resolved anchor matrix instead of a
+         * bone (mirrors the dope sheet anchor track's gizmo in UIReplaysEditorUtils). */
+        if (this.isAnchorPanelActive() && replay != null && entity != null)
+        {
+            this.editor.anchorPanel.prepareForGizmo();
+            UIReplaysEditorUtils.buildAnchorGizmoDrag(this.filmPanel, camera, drag, transform, replay, entity, transition);
+
+            return drag;
+        }
+
         String bonePath = this.editor == null ? null : this.editor.getGizmoBonePath();
 
         if (replay == null || entity == null || bonePath == null)
