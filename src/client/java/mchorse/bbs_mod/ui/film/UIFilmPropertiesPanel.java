@@ -1,8 +1,6 @@
 package mchorse.bbs_mod.ui.film;
 
 import mchorse.bbs_mod.BBSColors;
-import mchorse.bbs_mod.BBSSettings;
-import mchorse.bbs_mod.camera.utils.TimeUtils;
 import mchorse.bbs_mod.film.Film;
 import mchorse.bbs_mod.l10n.L10n;
 import mchorse.bbs_mod.l10n.keys.IKey;
@@ -57,12 +55,11 @@ public class UIFilmPropertiesPanel extends UIElement
     public UITrackpad relativeZ;
 
     /* Details */
-    public UILabel nameLabel;
-    public UILabel createdLabel;
+    private static final int DETAIL_MARGIN = 3;
+
     public UITextarea<TextLine> description;
-    public UILabel statsLabel;
-    public UILabel durationLabel;
-    public UILabel timeLabel;
+    public UILabel createdValue;
+    public UILabel timeValue;
 
     private long lastDetailsUpdate;
 
@@ -149,10 +146,8 @@ public class UIFilmPropertiesPanel extends UIElement
 
     private UISection createDetailsSection()
     {
-        this.nameLabel = styleDetailRow(UI.label(IKey.EMPTY));
-        this.createdLabel = styleDetailRow(UI.label(IKey.EMPTY));
-
-        UILabel descriptionHeading = UI.label(L10n.lang("bbs.ui.film.details.description")).color(Colors.LIGHTER_GRAY);
+        UILabel descriptionHeading = UI.label(L10n.lang("bbs.ui.film.details.description"));
+        descriptionHeading.marginTop(DETAIL_MARGIN);
 
         this.description = new UITextarea<>((t) ->
         {
@@ -164,24 +159,35 @@ public class UIFilmPropertiesPanel extends UIElement
         this.description.background().wrap(true).padding(8);
         this.description.h(88);
 
-        this.statsLabel = styleDetailRow(UI.label(IKey.EMPTY));
-        this.durationLabel = styleDetailRow(UI.label(IKey.EMPTY));
-        this.timeLabel = styleDetailRow(UI.label(IKey.EMPTY));
+        this.createdValue = UI.label(IKey.EMPTY);
+        this.timeValue = UI.label(IKey.EMPTY);
 
         UISection section = new UISection(L10n.lang("bbs.ui.film.details.button"), true);
 
         section.fields.add(
-            this.nameLabel,
-            this.createdLabel,
+            this.createDetailPair(L10n.lang("bbs.ui.film.details.time_spent"), this.timeValue),
+            this.createDetailPair(L10n.lang("bbs.ui.film.details.created"), this.createdValue),
             descriptionHeading,
-            this.description,
-            this.statsLabel,
-            this.durationLabel,
-            this.timeLabel
+            this.description
         );
         section.rememberAs("film_props_details");
 
         return section;
+    }
+
+    /**
+     * A read-only detail shown as a dim caption with its value on the line below,
+     * grouped tightly so the pair reads as one unit, with a top margin separating it
+     * from whatever sits above. Used for the film's creation date and the time spent
+     * editing it.
+     */
+    private UIElement createDetailPair(IKey caption, UILabel value)
+    {
+        UIElement pair = UI.column(2, UI.label(caption), value.color(BBSColors.primaryColor(Colors.A100), false));
+
+        pair.marginTop(DETAIL_MARGIN);
+
+        return pair;
     }
 
     public void setFilm(Film film)
@@ -265,16 +271,10 @@ public class UIFilmPropertiesPanel extends UIElement
             return;
         }
 
-        int replaysCount = this.film.replays.getList().size();
-        int clipsCount = this.film.camera.get().size();
-        int duration = this.film.camera.calculateDuration();
         String createdFormatted = Film.formatCreatedAtForDisplay(this.film.createdAt.get());
 
-        this.nameLabel.label = L10n.lang("bbs.ui.film.details.name").format(this.film.getId());
-        this.createdLabel.label = L10n.lang("bbs.ui.film.details.created").format(createdFormatted != null ? createdFormatted : "—");
-        this.statsLabel.label = L10n.lang("bbs.ui.film.details.stats").format(replaysCount, clipsCount);
-        this.durationLabel.label = L10n.lang("bbs.ui.film.details.duration").format(TimeUtils.formatTime(duration));
-        this.timeLabel.label = L10n.lang("bbs.ui.film.details.time_spent").format(this.formatTimeSpent(this.film.timeSpentActive.get()));
+        this.createdValue.label = IKey.constant(createdFormatted != null ? createdFormatted : "—");
+        this.timeValue.label = IKey.constant(this.formatTimeSpent(this.film.timeSpentActive.get()));
     }
 
     private String formatTimeSpent(long ticks)
@@ -285,11 +285,6 @@ public class UIFilmPropertiesPanel extends UIElement
         long secs = seconds % 60;
 
         return String.format("%02d:%02d:%02d", hours, minutes, secs);
-    }
-
-    private static UILabel styleDetailRow(UILabel label)
-    {
-        return label.background(BBSColors.primaryColor(Colors.A12));
     }
 
     @Override

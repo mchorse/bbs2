@@ -175,7 +175,7 @@ public class Film extends ValueGroup
 
         try
         {
-            return DateTimeFormatter.ofLocalizedDateTime(FormatStyle.MEDIUM)
+            return DateTimeFormatter.ofLocalizedDateTime(FormatStyle.MEDIUM, FormatStyle.SHORT)
                 .withLocale(Locale.getDefault())
                 .format(Instant.parse(isoUtc).atZone(ZoneId.systemDefault()));
         }
