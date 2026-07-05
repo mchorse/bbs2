@@ -59,7 +59,7 @@ public class UIDataTabs extends UIElement
 
     public void sync()
     {
-        if (!this.panel.areTabsEnabled())
+        if (!this.panel.isTabBarVisible())
         {
             this.setVisible(false);
             return;

@@ -88,6 +88,24 @@ public abstract class UIDataDashboardPanel <T extends ValueGroup> extends UICRUD
         this.tabBar.sync();
     }
 
+    /**
+     * Whether the content tab bar is currently shown: this panel supports tabs and the
+     * user hasn't hidden it via {@link BBSSettings#editorTabBar}.
+     */
+    public boolean isTabBarVisible()
+    {
+        return this.tabsEnabled && BBSSettings.editorTabBar.get();
+    }
+
+    /**
+     * Vertical offset (px) the tab bar pushes the panel's content (editor, splash) down by;
+     * 0 when the bar is hidden so the content reclaims that space.
+     */
+    public int getContentTopOffsetPx()
+    {
+        return this.isTabBarVisible() ? UIDataTabs.TABS_HEIGHT_PX : 0;
+    }
+
     private void setupTabsLayout()
     {
         if (!this.tabsEnabled)
@@ -95,7 +113,9 @@ public abstract class UIDataDashboardPanel <T extends ValueGroup> extends UICRUD
             return;
         }
 
-        int tabsHeight = UIDataTabs.TABS_HEIGHT_PX;
+        this.tabBar.setVisible(this.isTabBarVisible());
+
+        int tabsHeight = this.getContentTopOffsetPx();
         int sidebarWidth = Math.max(0, this.getSidebarWidthPx());
 
         this.tabBar.setRightInsetPx(this.getTabsRightInsetPx());
@@ -658,8 +678,13 @@ public abstract class UIDataDashboardPanel <T extends ValueGroup> extends UICRUD
     @Override
     public void resize()
     {
-        super.resize();
+        /* Apply the tab/editor constraints BEFORE the layout cascade, so a change to the
+         * content top offset (e.g. toggling the tab bar) takes effect this frame rather than
+         * lagging until the next resize. The editor binds its right edge to iconBar.area by
+         * reference, and the cascade lays iconBar out before editor, so the value is fresh. */
         this.setupTabsLayout();
+
+        super.resize();
 
         if (!this.openedBefore && this.getContext() != null && this.shouldAutoOpenListOnFirstResize())
         {

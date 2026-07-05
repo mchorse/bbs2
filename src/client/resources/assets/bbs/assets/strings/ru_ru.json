@@ -1,6 +1,8 @@
 {
 	"bbs.config.appearance.click_sound": "Звуки кликов",
 	"bbs.config.appearance.click_sound-comment": "Когда эта опция включена, нажатие по кнопкам будет проигрывать звуковой эффект из ББС Студии",
+	"bbs.config.appearance.tab_bar": "Панель вкладок",
+	"bbs.config.appearance.tab_bar-comment": "Когда включено, сверху редактора отображается панель вкладок для одновременного редактирования нескольких объектов (фильмов, частиц). Отключите, чтобы освободить это место.",
 	"bbs.config.appearance.force_qwerty": "Отображать QWERTY",
 	"bbs.config.appearance.force_qwerty-comment": "Использовать QWERTY (вместо AZERTY, QWERTZ или ЙЦУКЕ) вне зависимости от того какая раскладка клавиатуры у пользователя включена в данный момент для отображения нажатых клавиш и комбинаций в меню F9",
 	"bbs.config.appearance.fov": "Поле зрения",

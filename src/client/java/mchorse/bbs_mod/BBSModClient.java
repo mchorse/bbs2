@@ -46,6 +46,7 @@ import mchorse.bbs_mod.resources.packs.URLTextureErrorCallback;
 import mchorse.bbs_mod.selectors.EntitySelectors;
 import mchorse.bbs_mod.ui.UIKeys;
 import mchorse.bbs_mod.ui.dashboard.UIDashboard;
+import mchorse.bbs_mod.ui.dashboard.panels.UIDataDashboardPanel;
 import mchorse.bbs_mod.ui.film.UIFilmPanel;
 import mchorse.bbs_mod.ui.framework.UIBaseMenu;
 import mchorse.bbs_mod.ui.framework.UIScreen;
@@ -419,6 +420,13 @@ public class BBSModClient implements ClientModInitializer
             if (dashboard != null && dashboard.getPanels().panel instanceof UIFilmPanel panel)
             {
                 panel.fillData();
+            }
+        });
+        BBSSettings.editorTabBar.postCallback((v, f) ->
+        {
+            if (dashboard != null && dashboard.getPanels().panel instanceof UIDataDashboardPanel<?> panel)
+            {
+                panel.resize();
             }
         });
 

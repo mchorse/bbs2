@@ -761,6 +761,9 @@ public class UIFilmPanel extends UIDataDashboardPanel<Film> implements IFlightSu
     @Override
     public void resize()
     {
+        int top = this.getContentTopOffsetPx();
+        this.splash.y(top).h(1F, -top);
+
         super.resize();
 
         if (this.dock != null)

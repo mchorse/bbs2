@@ -50,6 +50,7 @@ public class BBSSettings
 	public static ValueFloat snapScale;
 	public static ValueBoolean uniformScale;
 	public static ValueBoolean clickSound;
+	public static ValueBoolean editorTabBar;
 	public static ValueBoolean gizmos;
 	public static ValueInt transformSpace;
 	public static ValueBoolean poseMirrorEdit;
@@ -258,6 +259,7 @@ public class BBSSettings
 		morphingFocusSearch = builder.getBoolean("morphing_focus_search", false);
 		uniformScale = builder.getBoolean("uniform_scale", false);
 		clickSound = builder.getBoolean("click_sound", false);
+		editorTabBar = builder.getBoolean("tab_bar", true);
 		favoriteColors = new ValueColors("favorite_colors");
 		recentColors = new ValueColors("recent_colors");
 		builder.register(favoriteColors);
