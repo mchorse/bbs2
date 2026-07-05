@@ -41,12 +41,33 @@ public abstract class UICanvasEditor extends UICanvas
         this.w = w;
         this.h = h;
 
+        this.resetView();
+    }
+
+    /**
+     * Fit the whole canvas into the viewport: recenter the pan and pick a single uniform zoom &mdash; the
+     * smaller of the two axes' fits, so neither dimension is cropped &mdash; that shows the entire w&times;h
+     * frame with a small margin. This is what "view all" does, and what a resize snaps back to.
+     */
+    public void resetView()
+    {
+        if (this.w <= 0 || this.h <= 0)
+        {
+            return;
+        }
+
         int x = -this.w / 2;
         int y = -this.h / 2;
+
+        /* Mouse-wheel zooming leaves each axis anchored to its edge (Scale.zoomAnchor resets the
+         * anchor to 0), so restore the centered anchor before fitting — otherwise the fitted canvas
+         * hugs the left/top edge instead of sitting in the middle. */
+        this.scaleX.anchor(0.5F);
+        this.scaleY.anchor(0.5F);
         this.scaleX.set(0, 2);
         this.scaleY.set(0, 2);
-        this.scaleX.viewOffset(x, x + w, 20);
-        this.scaleY.viewOffset(y, y + h, 20);
+        this.scaleX.viewOffset(x, x + this.w, 20);
+        this.scaleY.viewOffset(y, y + this.h, 20);
 
         double min = Math.min(this.scaleX.getZoom(), this.scaleY.getZoom());
 

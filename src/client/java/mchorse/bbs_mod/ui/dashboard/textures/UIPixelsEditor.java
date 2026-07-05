@@ -142,6 +142,7 @@ public class UIPixelsEditor extends UICanvasEditor
         this.keys().register(Keys.UNDO, this::undo).inside().active(editing).category(category);
         this.keys().register(Keys.REDO, this::redo).inside().active(editing).category(category);
         this.keys().register(Keys.PIXEL_DESELECT, this::clearSelection).inside().active(editing).category(category);
+        this.keys().register(Keys.PIXEL_VIEW_ALL, this::resetView).inside().label(UIKeys.TEXTURES_KEYS_VIEW_ALL).category(category);
 
         this.setEditing(false);
     }
