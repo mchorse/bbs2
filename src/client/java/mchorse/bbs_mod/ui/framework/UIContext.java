@@ -46,6 +46,8 @@ public class UIContext implements IViewportStack
     public double mouseWheelHorizontal;
     public long lastScroll;
     private boolean lastScrollUpdate;
+    /** When the cursor last moved, for dwell-gated interactions (see {@link #hasNotMovedForMore}). */
+    public long lastMouseMove;
 
     /* Keyboard states */
     private int keyCode;
@@ -97,6 +99,11 @@ public class UIContext implements IViewportStack
 
     public void setMouse(int mouseX, int mouseY)
     {
+        if (mouseX != this.mouseX || mouseY != this.mouseY)
+        {
+            this.lastMouseMove = System.currentTimeMillis();
+        }
+
         this.mouseX = mouseX;
         this.mouseY = mouseY;
         this.viewportStack.reset();
@@ -163,6 +170,15 @@ public class UIContext implements IViewportStack
         long l = System.currentTimeMillis() - this.lastScroll;
 
         return l > millis;
+    }
+
+    /**
+     * Whether the cursor has been stationary for at least {@code millis}. Used to gate wheel-to-adjust
+     * behind a dwell, so casually scrolling a panel (cursor still moving) doesn't trip a field's value.
+     */
+    public boolean hasNotMovedForMore(long millis)
+    {
+        return System.currentTimeMillis() - this.lastMouseMove > millis;
     }
 
     /* Keys */

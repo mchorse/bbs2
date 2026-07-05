@@ -500,7 +500,10 @@ public class UITrackpad extends UIBaseTextbox
 
             return true;
         }
-        else if (area.isInside(context) && context.hasNotScrolledForMore(500) && BBSSettings.enableTrackpadScrolling.get())
+        /* Wheel-to-adjust is gated behind a 500ms dwell: it only kicks in once the cursor has been
+         * held still (and the view isn't mid-scroll), so casually scrolling a panel over a field
+         * scrolls the view instead of tripping its value. */
+        else if (area.isInside(context) && context.hasNotScrolledForMore(500) && context.hasNotMovedForMore(500) && BBSSettings.enableTrackpadScrolling.get())
         {
             if (context.mouseWheel > 0)
             {
