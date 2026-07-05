@@ -45,7 +45,6 @@ public class UIReplayPropertiesPanel extends UIElement
     public UITrackpad relativeOffsetZ;
     public UIToggle axesPreview;
     public UIButton pickAxesPreviewBone;
-    public UIReplayEntityProperties entityProperties;
 
     private UIReplayList list;
     private Replay replay;
@@ -162,8 +161,6 @@ public class UIReplayPropertiesPanel extends UIElement
             }
         });
 
-        this.entityProperties = new UIReplayEntityProperties(filmPanel);
-
         UISection shadowSection = new UISection(UIKeys.FILM_REPLAY_SHADOW);
 
         shadowSection.fields.add(
@@ -184,7 +181,6 @@ public class UIReplayPropertiesPanel extends UIElement
 
         this.properties = UI.scrollView(UIConstants.MARGIN, UIConstants.SCROLL_PADDING,
             this.pickEdit, this.enabled, this.label, this.nameTag,
-            this.entityProperties,
             shadowSection,
             other
         );
@@ -220,7 +216,6 @@ public class UIReplayPropertiesPanel extends UIElement
     {
         this.replay = replay;
         this.properties.setVisible(replay != null);
-        this.entityProperties.setReplay(replay);
 
         if (replay != null)
         {

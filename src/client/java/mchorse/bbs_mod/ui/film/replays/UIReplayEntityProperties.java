@@ -7,9 +7,11 @@ import mchorse.bbs_mod.settings.values.mc.ValueItemStack;
 import mchorse.bbs_mod.settings.values.numeric.ValueDouble;
 import mchorse.bbs_mod.settings.values.numeric.ValueInt;
 import mchorse.bbs_mod.ui.UIKeys;
+import mchorse.bbs_mod.ui.film.FilmEditorContext;
 import mchorse.bbs_mod.ui.film.UIFilmPanel;
 import mchorse.bbs_mod.ui.film.utils.UIFieldBinding;
 import mchorse.bbs_mod.ui.forms.editors.panels.widgets.UIItemStack;
+import mchorse.bbs_mod.ui.framework.UIContext;
 import mchorse.bbs_mod.ui.framework.elements.UIElement;
 import mchorse.bbs_mod.ui.framework.elements.UISection;
 import mchorse.bbs_mod.ui.framework.elements.buttons.UIToggle;
@@ -18,34 +20,44 @@ import mchorse.bbs_mod.ui.utils.UI;
 import mchorse.bbs_mod.ui.utils.UIConstants;
 
 /**
- * The replay's entity property cluster: every property of
- * {@link ReplayProperties} as a plain static field, grouped into collapsible
- * sections. Fields display the evaluated value at the playhead (they keep
- * themselves fresh through {@link UIFieldBinding#sync}); edits go through the
- * {@link UIFieldBinding} choke point (auto-key when the property is animated,
- * static set otherwise), and every field's right-click menu attaches/removes
- * the property's keyframe track.
+ * The replay's entity property cluster, surfaced as its own tab of the unified
+ * parameters panel: every property of {@link ReplayProperties} as a plain static
+ * field, grouped into collapsible sections. Fields display the evaluated value at
+ * the playhead (they keep themselves fresh through {@link UIFieldBinding#sync});
+ * edits go through the {@link UIFieldBinding} choke point (auto-key when the
+ * property is animated, static set otherwise), and every field's right-click menu
+ * attaches/removes the property's keyframe track.
+ *
+ * <p>Standing on its own tab, it reconciles itself against {@link FilmEditorContext}
+ * (rebuilding on replay switch or track change), rather than being driven by the
+ * replay properties panel.</p>
  */
 public class UIReplayEntityProperties extends UIElement
 {
     private final UIFilmPanel filmPanel;
 
+    public UIElement properties;
+
     private Replay replay;
+    private int builtTracksRevision = -1;
 
     public UIReplayEntityProperties(UIFilmPanel filmPanel)
     {
         this.filmPanel = filmPanel;
 
-        /* vertical() makes the column report its summed height — without it the
-         * resizer yields 0 and the whole block collapses inside the scroll view */
-        this.column(UIConstants.MARGIN).vertical().stretch();
+        this.properties = UI.scrollView(UIConstants.MARGIN, UIConstants.SCROLL_PADDING);
+        this.properties.full(this);
+
+        this.add(this.properties);
     }
 
-    public void setReplay(Replay replay)
+    /** Rebuild the section list for the given replay (reconciliation, not a push API). */
+    private void fill(Replay replay)
     {
         this.replay = replay;
 
-        this.removeAll();
+        this.properties.removeAll();
+        this.properties.setVisible(replay != null);
 
         if (replay == null)
         {
@@ -98,18 +110,30 @@ public class UIReplayEntityProperties extends UIElement
             /* Collapsed by default, but the user's choice survives replay switches */
             sections[i].setExpanded(false);
             sections[i].rememberAs("replay_props_" + ids[i]);
-            this.add(sections[i]);
+            this.properties.add(sections[i]);
         }
 
-        /* The replay properties panel lives as a tab of the unified properties panel,
-         * so it may be detached (tab not registered/active) while the replay is set —
-         * there's no container to resize then, the tab host lays it out on activation */
-        UIElement container = this.getParentContainer();
+        this.properties.resize();
+    }
 
-        if (container != null)
+    @Override
+    public void render(UIContext context)
+    {
+        /* Reconcile against the editor state, like the replay properties panel: the
+         * replay instance and the tracks revision key the rebuild (recording/undo swap
+         * the form and bump the revision). Field values follow the playhead through
+         * UIFieldBinding.sync, so they need no refresh here. */
+        FilmEditorContext state = this.filmPanel.getEditorState();
+        Replay replay = state.getReplay();
+        int tracks = state.tracksRevision();
+
+        if (replay != this.replay || tracks != this.builtTracksRevision)
         {
-            container.resize();
+            this.builtTracksRevision = tracks;
+            this.fill(replay);
         }
+
+        super.render(context);
     }
 
     private UITrackpad trackpad(ValueDouble property)

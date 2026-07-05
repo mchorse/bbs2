@@ -190,9 +190,14 @@ public class UIModelFormPanel extends UIFormPanel<ModelForm>
 
         Set<String> modelShapeKeys = model == null ? Collections.emptySet() : model.model.getShapeKeys();
 
+        /* The section is only worth showing when the model actually exposes shape keys */
         this.shapeKeysSection.removeFromParent();
-        this.options.add(this.shapeKeysSection);
-        this.shapeKeys.setShapeKeys(model == null ? "" : model.poseGroup, modelShapeKeys, this.form.shapeKeys.get());
+
+        if (!modelShapeKeys.isEmpty())
+        {
+            this.options.add(this.shapeKeysSection);
+            this.shapeKeys.setShapeKeys(model.poseGroup, modelShapeKeys, this.form.shapeKeys.get());
+        }
 
         this.options.resize();
     }

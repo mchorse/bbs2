@@ -629,6 +629,7 @@
 	"bbs.ui.film.render_queue.load_timeout": "Queue export timed out waiting for a film to load.",
 	"bbs.ui.film.properties.tab_film": "Film properties",
 	"bbs.ui.film.properties.tab_replay": "Replay properties",
+	"bbs.ui.film.properties.tab_entity": "Entity properties",
 	"bbs.ui.film.properties.tab_parts": "Body parts",
 	"bbs.ui.film.properties.tab_clip": "Clip properties",
 	"bbs.ui.film.player_settings": "Configure player",

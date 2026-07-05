@@ -319,6 +319,7 @@ public class UIKeys
     public static final IKey FILM_RENDER_QUEUE_LOAD_TIMEOUT = L10n.lang("bbs.ui.film.render_queue.load_timeout");
     public static final IKey FILM_PROPERTIES_TAB_FILM = L10n.lang("bbs.ui.film.properties.tab_film");
     public static final IKey FILM_PROPERTIES_TAB_REPLAY = L10n.lang("bbs.ui.film.properties.tab_replay");
+    public static final IKey FILM_PROPERTIES_TAB_ENTITY = L10n.lang("bbs.ui.film.properties.tab_entity");
     public static final IKey FILM_PROPERTIES_TAB_PARTS = L10n.lang("bbs.ui.film.properties.tab_parts");
     public static final IKey FILM_PROPERTIES_TAB_CLIP = L10n.lang("bbs.ui.film.properties.tab_clip");
     public static final IKey FILM_PLAYER_SETTINGS = L10n.lang("bbs.ui.film.player_settings");
