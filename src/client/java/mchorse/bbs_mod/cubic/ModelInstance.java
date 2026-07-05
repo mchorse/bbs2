@@ -94,6 +94,9 @@ public class ModelInstance implements IModelInstance
     public transient Matrix4f lastBaseTransform;
     public transient Form form;
 
+    /** The texture the loader resolved before any config override was applied. */
+    private Link defaultTexture;
+
     public ModelInstance(String id, IModel model, Animations animations, Link texture)
     {
         this.id = id;
@@ -170,22 +173,30 @@ public class ModelInstance implements IModelInstance
      * was absent are at their defaults, which either match this instance's
      * initial field values or are sentinels (empty pose group, null texture)
      * that keep the per-model dynamic default in place.
+     *
+     * <p>Idempotent: config-derived collections are rebuilt from scratch, so
+     * the model editor can re-apply an edited config for live preview.</p>
      */
     public void applyConfig(ValueModelConfig config)
     {
+        this.itemsMain.clear();
+        this.itemsOff.clear();
+        this.disabledBones.clear();
+        this.flippedParts.clear();
+        this.pickingOverrides.clear();
+        this.armorSlots.clear();
+
+        /* remember the loader-resolved texture, so clearing the override restores it */
+        if (this.defaultTexture == null)
+        {
+            this.defaultTexture = this.texture;
+        }
+
         this.procedural = config.procedural.get();
         this.culling = config.culling.get();
         this.onCpu = config.onCpu.get();
-
-        if (!config.poseGroup.get().isEmpty())
-        {
-            this.poseGroup = config.poseGroup.get();
-        }
-
-        if (config.texture.get() != null)
-        {
-            this.texture = config.texture.get();
-        }
+        this.poseGroup = config.poseGroup.get().isEmpty() ? this.id : config.poseGroup.get();
+        this.texture = config.texture.get() != null ? config.texture.get() : this.defaultTexture;
 
         this.itemsMain.addAll(config.itemsMain.getSlots());
         this.itemsOff.addAll(config.itemsOff.getSlots());

@@ -11,6 +11,7 @@ import mchorse.bbs_mod.ui.framework.elements.utils.UIModelRenderer;
 import mchorse.bbs_mod.utils.MathUtils;
 import mchorse.bbs_mod.utils.MatrixStackUtils;
 import mchorse.bbs_mod.utils.colors.Color;
+import mchorse.bbs_mod.utils.pose.Pose;
 import net.minecraft.client.MinecraftClient;
 import net.minecraft.client.gl.ShaderProgram;
 import net.minecraft.client.render.GameRenderer;
@@ -30,6 +31,7 @@ import java.util.function.Supplier;
 public class UIModelEditorRenderer extends UIModelRenderer
 {
     private ModelInstance model;
+    private Supplier<Pose> poseSupplier;
 
     public void setModel(ModelInstance model)
     {
@@ -39,6 +41,15 @@ public class UIModelEditorRenderer extends UIModelRenderer
     public ModelInstance getModel()
     {
         return this.model;
+    }
+
+    /**
+     * Supply a pose to preview on top of the bind pose (e.g. the sneaking
+     * pose while it's being edited); return null for the plain bind pose.
+     */
+    public void setPoseSupplier(Supplier<Pose> poseSupplier)
+    {
+        this.poseSupplier = poseSupplier;
     }
 
     @Override
@@ -52,8 +63,14 @@ public class UIModelEditorRenderer extends UIModelRenderer
         }
 
         MatrixStack stack = context.batcher.getContext().getMatrices();
+        Pose pose = this.poseSupplier == null ? null : this.poseSupplier.get();
 
         model.getModel().resetPose();
+
+        if (pose != null)
+        {
+            model.getModel().applyPose(pose);
+        }
 
         RenderSystem.enableBlend();
         RenderSystem.defaultBlendFunc();

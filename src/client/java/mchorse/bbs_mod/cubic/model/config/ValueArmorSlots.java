@@ -2,6 +2,7 @@ package mchorse.bbs_mod.cubic.model.config;
 
 import mchorse.bbs_mod.cubic.model.ArmorSlot;
 import mchorse.bbs_mod.settings.values.core.ValueList;
+import mchorse.bbs_mod.utils.CollectionUtils;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -38,6 +39,25 @@ public class ValueArmorSlots extends ValueList<ValueArmorSlot>
     public void resetToDefault()
     {
         this.list.clear();
+    }
+
+    public void addSlot(ArmorSlot slot)
+    {
+        ValueArmorSlot value = new ValueArmorSlot(String.valueOf(this.list.size()));
+
+        value.set(slot);
+        this.add(value);
+    }
+
+    public void removeSlot(int index)
+    {
+        if (CollectionUtils.inRange(this.list, index))
+        {
+            this.preNotify();
+            this.list.remove(index);
+            this.sync();
+            this.postNotify();
+        }
     }
 
     @Override

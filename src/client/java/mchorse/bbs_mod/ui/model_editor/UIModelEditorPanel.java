@@ -21,6 +21,7 @@ import mchorse.bbs_mod.ui.utils.icons.Icon;
 import mchorse.bbs_mod.ui.utils.icons.Icons;
 import mchorse.bbs_mod.utils.Direction;
 import mchorse.bbs_mod.utils.MathUtils;
+import mchorse.bbs_mod.utils.pose.Pose;
 import org.lwjgl.glfw.GLFW;
 
 /**
@@ -44,7 +45,7 @@ public class UIModelEditorPanel extends UIDataDashboardPanel<ModelEditorData>
 
     private UIElement sidebar;
     private UIDraggable draggable;
-    private UIElement configView;
+    private UIModelConfigEditor configView;
     private UIElement modelView;
     private UIElement animationView;
 
@@ -67,7 +68,7 @@ public class UIModelEditorPanel extends UIDataDashboardPanel<ModelEditorData>
         this.sidebar = new UIElement();
         this.sidebar.relative(this.editor).w(sidebarWidth).minW(200).h(1F);
 
-        this.configView = new UIElement();
+        this.configView = new UIModelConfigEditor(this);
         this.configView.relative(this.sidebar).w(1F).h(1F);
         this.modelView = new UIElement();
         this.modelView.relative(this.sidebar).w(1F).h(1F);
@@ -77,6 +78,7 @@ public class UIModelEditorPanel extends UIDataDashboardPanel<ModelEditorData>
 
         this.renderer = new UIModelEditorRenderer();
         this.renderer.relative(this.sidebar).x(1F).wTo(this.editor.area, 1F).h(1F);
+        this.renderer.setPoseSupplier(this::getPreviewPose);
 
         this.draggable = new UIDraggable((context) ->
         {
@@ -127,6 +129,33 @@ public class UIModelEditorPanel extends UIDataDashboardPanel<ModelEditorData>
     public Mode getMode()
     {
         return this.mode;
+    }
+
+    /**
+     * A config value changed: flag unsaved changes and re-apply the config
+     * onto the working copy so the viewport previews it immediately.
+     */
+    public void configChanged()
+    {
+        if (this.data != null)
+        {
+            this.markDirty();
+            this.data.getModelInstance().applyConfig(this.data.config);
+        }
+    }
+
+    /**
+     * The pose previewed in the viewport: the sneaking pose while its config
+     * section is being edited, the plain bind pose otherwise.
+     */
+    private Pose getPreviewPose()
+    {
+        if (this.data != null && this.mode == Mode.CONFIGURATION && this.configView.isPoseSectionExpanded())
+        {
+            return this.data.config.sneakingPose.get();
+        }
+
+        return null;
     }
 
     public void setMode(Mode mode)
@@ -246,6 +275,7 @@ public class UIModelEditorPanel extends UIDataDashboardPanel<ModelEditorData>
             this.renderer.setModel(null);
         }
 
+        this.configView.fill(data);
         this.setMode(Mode.CONFIGURATION);
     }
 
