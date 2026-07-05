@@ -4,6 +4,7 @@ import mchorse.bbs_mod.data.types.MapType;
 import mchorse.bbs_mod.settings.values.IValueListener;
 import mchorse.bbs_mod.settings.values.core.ValuePoseTransform;
 import mchorse.bbs_mod.settings.values.core.ValuePoseTree;
+import mchorse.bbs_mod.ui.film.ICursor;
 import mchorse.bbs_mod.ui.film.utils.UIFieldBinding;
 import mchorse.bbs_mod.ui.forms.editors.IFormFieldBinding;
 import mchorse.bbs_mod.ui.framework.elements.input.UIPropTransform;
@@ -36,8 +37,12 @@ public class UIModelPoseEditor extends UIPoseEditor
         this.groups.list.h(UIStringList.DEFAULT_HEIGHT * 8);
 
         /* Binding host decorations (idle without one): the transform carries the
-         * selected bone's track menu + accent, gesture starts re-target onto the
-         * bone's keyframe at the playhead, and the fields follow the playhead */
+         * selected bone's track menu + accent + insert-frame key, gesture starts
+         * re-target onto the bone's keyframe at the playhead, and the fields follow
+         * the playhead */
+        ICursor cursor = IFormFieldBinding.cursorOf(binding);
+        Supplier<ValuePoseTransform> gatedProperty = () -> binding.get() == null ? null : this.selectedProperty();
+
         this.transform.editStart(this::retargetSelection);
         this.transform.context((menu) ->
         {
@@ -49,7 +54,19 @@ public class UIModelPoseEditor extends UIPoseEditor
                 resolved.menu(menu, property);
             }
         });
-        UIFieldBinding.accent(this.transform, IFormFieldBinding.cursorOf(binding), () -> binding.get() == null ? null : this.selectedProperty());
+        UIFieldBinding.accent(this.transform, cursor, gatedProperty);
+        /* Pressing insert-frame over the transform attaches the selected bone's keyframe
+         * track (or inserts a keyframe at the playhead when it already has one) — the
+         * keyboard equivalent of the right-click track menu, as on every other bound field */
+        UIFieldBinding.insertTrackKey(this.transform, cursor, gatedProperty, (p) ->
+        {
+            IFormFieldBinding resolved = binding.get();
+
+            if (resolved != null)
+            {
+                resolved.addTrack(p);
+            }
+        });
         this.transform.add(new UIRenderable((context) -> this.refreshFromBinding()));
     }
 
