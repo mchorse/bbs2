@@ -9,6 +9,7 @@ import mchorse.bbs_mod.ui.framework.elements.events.EventManager;
 import mchorse.bbs_mod.ui.framework.elements.events.UIAddedEvent;
 import mchorse.bbs_mod.ui.framework.elements.events.UIRemovedEvent;
 import mchorse.bbs_mod.ui.framework.elements.utils.EventPropagation;
+import mchorse.bbs_mod.ui.framework.elements.utils.KeyframeAccent;
 import mchorse.bbs_mod.ui.framework.tooltips.ITooltip;
 import mchorse.bbs_mod.ui.framework.tooltips.LabelTooltip;
 import mchorse.bbs_mod.ui.utils.UIConstants;
@@ -130,9 +131,64 @@ public class UIElement implements IUIElement, IUndoElement
      */
     private Map<String, Object> customData;
 
+    /**
+     * Keyframe accent state supplier: animatable fields tint themselves by their bound
+     * property's keyframe state. Re-read every frame because the state tracks the playhead.
+     * Null (the default) means the element is not bound, so it stays untinted.
+     */
+    protected Supplier<KeyframeAccent> accent;
+
     public EventManager getEvents()
     {
         return this.events;
+    }
+
+    /* Keyframe accent (see KeyframeAccent) */
+
+    /**
+     * Hand this element a live keyframe-state supplier so it tints itself (see
+     * {@link KeyframeAccent}). Elements that don't render an accent simply ignore it.
+     */
+    public UIElement accent(Supplier<KeyframeAccent> accent)
+    {
+        this.accent = accent;
+
+        return this;
+    }
+
+    /** This element's current accent state, {@link KeyframeAccent#NONE} when unbound. */
+    public KeyframeAccent getAccent()
+    {
+        if (this.accent == null)
+        {
+            return KeyframeAccent.NONE;
+        }
+
+        KeyframeAccent accent = this.accent.get();
+
+        return accent == null ? KeyframeAccent.NONE : accent;
+    }
+
+    /** Flat translucent accent fill over this element's area, for surfaces that can't be washed (toggles, icons). */
+    protected void renderAccentOverlay(UIContext context)
+    {
+        KeyframeAccent accent = this.getAccent();
+
+        if (accent.isActive())
+        {
+            this.area.render(context.batcher, accent.overlay());
+        }
+    }
+
+    /** Accent outline around this element's area, for fields whose fill can't be washed (color swatches). */
+    protected void renderAccentBorder(UIContext context)
+    {
+        KeyframeAccent accent = this.getAccent();
+
+        if (accent.isActive())
+        {
+            context.batcher.outline(this.area.x, this.area.y, this.area.ex(), this.area.ey(), accent.border());
+        }
     }
 
     /* Hierarchy management */

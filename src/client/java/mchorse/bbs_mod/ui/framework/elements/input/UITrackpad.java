@@ -674,6 +674,12 @@ public class UITrackpad extends UIBaseTextbox
             context.requestCursor(GLFW.GLFW_IBEAM_CURSOR);
         }
 
+        /* Keyframe accent: wash the input surface toward the bound property's state
+         * (blue when animated, yellow on a keyframe). NONE leaves the surface as-is. */
+        int surface = this.getAccent().wash(BBSColors.inputSurface());
+
+        this.textbox.setSurface(surface);
+
         if (this.textbox.isFocused())
         {
             this.textbox.render(context);
@@ -681,7 +687,7 @@ public class UITrackpad extends UIBaseTextbox
         }
         else
         {
-            this.area.render(context.batcher, BBSColors.inputSurface());
+            this.area.render(context.batcher, surface);
 
             if (dragging)
             {

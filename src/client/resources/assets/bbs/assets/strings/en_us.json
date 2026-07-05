@@ -564,6 +564,7 @@
 	"bbs.ui.film.controller.onion_skin.next": "Next frames and colors",
 	"bbs.ui.film.controller.onion_skin.prev": "Previous frames and colors",
 	"bbs.ui.film.controller.onion_skin.title": "Onion skin",
+	"bbs.ui.film.controller.auto_key": "Auto-key: editing a field inserts a keyframe at the playhead. Paste/flip/pose presets key every limb.",
 	"bbs.ui.film.controller.motion_path.title": "Motion path",
 	"bbs.ui.film.controller.motion_path.gradient": "Time gradient (past to future)",
 	"bbs.ui.film.controller.motion_path.around": "Only around the current frame",

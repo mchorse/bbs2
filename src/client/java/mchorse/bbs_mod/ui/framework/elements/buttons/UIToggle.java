@@ -90,6 +90,9 @@ public class UIToggle extends UIClickable<UIToggle> implements ITextColoring
     @Override
     protected void renderSkin(UIContext context)
     {
+        /* Keyframe accent: a translucent accent fill behind the toggle (no washable surface of its own). */
+        this.renderAccentOverlay(context);
+
         FontRenderer font = context.batcher.getFont();
         String label = font.limitToWidth(this.label.get(), this.area.w - TRACK_W - 6);
 

@@ -71,6 +71,7 @@ public class UIFilmPreview extends UIElement
     public UIIcon control;
     public UIIcon perspective;
     public UIIcon recordReplay;
+    public UIIcon autoKey;
     public UIIcon recordVideo;
 
     public UIFilmPreview(UIFilmPanel filmPanel)
@@ -167,6 +168,8 @@ public class UIFilmPreview extends UIElement
                 this.panel.getController().toggleInstantKeyframes();
             });
         });
+        this.autoKey = new UIIcon(Icons.DIAMOND, (b) -> this.panel.toggleAutoKey());
+        this.autoKey.tooltip(UIKeys.FILM_CONTROLLER_AUTO_KEY);
         this.recordVideo = new UIIcon(Icons.VIDEO_CAMERA, (b) ->
         {
             if (this.panel.checkShowNoCamera())
@@ -248,7 +251,7 @@ public class UIFilmPreview extends UIElement
         this.recordReplay.helpKey("film.preview.record_replay");
         this.recordVideo.helpKey("film.preview.record_video");
 
-        this.icons.add(this.onionSkin, this.motionPath, this.plause, this.teleport, this.flight, this.control, this.perspective, this.recordReplay, this.recordVideo);
+        this.icons.add(this.onionSkin, this.motionPath, this.plause, this.teleport, this.flight, this.control, this.perspective, this.recordReplay, this.autoKey, this.recordVideo);
         this.add(this.icons);
     }
 
@@ -458,6 +461,7 @@ public class UIFilmPreview extends UIElement
         if (this.panel.getController().isControlling()) UIDashboardPanels.renderHighlight(context.batcher, this.control.area, Direction.BOTTOM);
         if (this.panel.getController().isRecording()) UIDashboardPanels.renderHighlight(context.batcher, this.recordReplay.area, Direction.BOTTOM);
         if (this.panel.recorder.isRecording()) UIDashboardPanels.renderHighlight(context.batcher, this.recordVideo.area, Direction.BOTTOM);
+        if (this.panel.isAutoKey()) UIDashboardPanels.renderHighlight(context.batcher, this.autoKey.area, Direction.BOTTOM);
         if (this.panel.getController().getOnionSkin().enabled.get()) UIDashboardPanels.renderHighlight(context.batcher, this.onionSkin.area, Direction.BOTTOM);
         if (this.panel.getController().getMotionPath().enabled.get()) UIDashboardPanels.renderHighlight(context.batcher, this.motionPath.area, Direction.BOTTOM);
         if (this.panel.getController().isControlling())

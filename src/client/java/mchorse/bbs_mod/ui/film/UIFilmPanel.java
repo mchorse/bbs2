@@ -177,6 +177,8 @@ public class UIFilmPanel extends UIDataDashboardPanel<Film> implements IFlightSu
     private UIElement clipEditorCell;
     /** Single source of truth for the editing state; panels reconcile against it per frame. */
     private final FilmEditorContext state = new FilmEditorContext();
+    /** Auto-key mode (runtime, session-only, off by default): when on, editing any bound field keyframes it at the playhead. */
+    private boolean autoKey;
     private UIElement topBarActions;
     private UIElement topBarSeparator;
     /** Every icon shown in the top bar; the bar's width is derived from this rather than a fixed count. */
@@ -500,6 +502,28 @@ public class UIFilmPanel extends UIDataDashboardPanel<Film> implements IFlightSu
     public FilmEditorContext getEditorState()
     {
         return this.state;
+    }
+
+    @Override
+    public boolean isAutoKey()
+    {
+        return this.autoKey;
+    }
+
+    public void setAutoKey(boolean autoKey)
+    {
+        this.autoKey = autoKey;
+    }
+
+    public void toggleAutoKey()
+    {
+        this.autoKey = !this.autoKey;
+    }
+
+    @Override
+    public void markTracksChanged()
+    {
+        this.state.markTracksChanged();
     }
 
     /** Whether the film editor is in replay mode (as opposed to camera mode). */

@@ -217,6 +217,18 @@ public class UIClipsPanel extends UIElement implements IUIClipsDelegate
     }
 
     @Override
+    public boolean isAutoKey()
+    {
+        return this.filmPanel.isAutoKey();
+    }
+
+    @Override
+    public void markTracksChanged()
+    {
+        this.filmPanel.markTracksChanged();
+    }
+
+    @Override
     public boolean isRunning()
     {
         return this.filmPanel.isRunning();

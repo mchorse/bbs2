@@ -5,6 +5,7 @@ import mchorse.bbs_mod.settings.values.IValueListener;
 import mchorse.bbs_mod.settings.values.core.ValuePoseTransform;
 import mchorse.bbs_mod.settings.values.core.ValuePoseTree;
 import mchorse.bbs_mod.ui.film.ICursor;
+import mchorse.bbs_mod.ui.film.utils.AutoKey;
 import mchorse.bbs_mod.ui.film.utils.UIFieldBinding;
 import mchorse.bbs_mod.ui.forms.editors.IFormFieldBinding;
 import mchorse.bbs_mod.ui.framework.elements.input.UIPropTransform;
@@ -14,6 +15,8 @@ import mchorse.bbs_mod.ui.utils.pose.UIPoseEditor;
 import mchorse.bbs_mod.utils.pose.Pose;
 import mchorse.bbs_mod.utils.pose.PoseTransform;
 
+import java.util.List;
+import java.util.Map;
 import java.util.function.Supplier;
 
 /**
@@ -98,7 +101,10 @@ public class UIModelPoseEditor extends UIPoseEditor
         IFormFieldBinding binding = this.binding.get();
         ValuePoseTransform property = this.selectedProperty();
 
-        if (binding == null || property == null || !property.isAnimated())
+        /* Retarget the gesture onto the keyframe object when the bone is animated OR
+         * auto-key will make this edit create one, so the gizmo's start cache and axis
+         * sampling see the keyframe value rather than a soon-to-be-orphaned static copy */
+        if (binding == null || property == null || (!property.isAnimated() && !this.isAutoKeying()))
         {
             return;
         }
@@ -183,7 +189,15 @@ public class UIModelPoseEditor extends UIPoseEditor
         Pose pose = new Pose();
 
         pose.fromData(data);
-        this.poseTree.copyStatic(pose);
+
+        if (this.isAutoKeying())
+        {
+            this.keyWholePose(pose);
+        }
+        else
+        {
+            this.poseTree.copyStatic(pose);
+        }
     }
 
     @Override
@@ -200,7 +214,65 @@ public class UIModelPoseEditor extends UIPoseEditor
         Pose pose = this.poseTree.buildStaticPose();
 
         pose.flip(this.flippedParts);
-        this.poseTree.copyStatic(pose);
+
+        if (this.isAutoKeying())
+        {
+            this.keyWholePose(pose);
+        }
+        else
+        {
+            this.poseTree.copyStatic(pose);
+        }
+    }
+
+    /** Whether the film host is in auto-key mode (never for the standalone editor). */
+    private boolean isAutoKeying()
+    {
+        IFormFieldBinding binding = this.binding.get();
+
+        return binding != null && binding.getCursor() != null && binding.getCursor().isAutoKey();
+    }
+
+    /**
+     * Auto-key a whole-pose operation (paste, flip, preset): instead of writing static
+     * values, keyframe every affected limb at the playhead so the pose lands as a single
+     * animation frame across the body. Bones the target pose doesn't mention but that are
+     * currently posed get keyed back to identity, mirroring {@link ValuePoseTree#copyStatic}'s
+     * reset. Runs inside the caller's pose-tree notify wrapping, so it stays one undo step.
+     */
+    private void keyWholePose(Pose pose)
+    {
+        ICursor cursor = this.binding.get().getCursor();
+        float tick = cursor.getCursor();
+        List<ValuePoseTransform> existing = this.poseTree.getBones();
+
+        for (Map.Entry<String, PoseTransform> entry : pose.transforms.entrySet())
+        {
+            this.keyBone(this.poseTree.getOrCreateBone(entry.getKey()), tick, entry.getValue());
+        }
+
+        for (ValuePoseTransform bone : existing)
+        {
+            /* Reset a previously-posed bone the target omits back to identity — but only when
+             * it actually carried a pose/animation, so we don't stamp dead identity tracks
+             * onto bones that were already at rest */
+            if (!pose.transforms.containsKey(bone.getId()) && (bone.isAnimated() || !bone.getOriginalValue().isDefault()))
+            {
+                this.keyBone(bone, tick, new PoseTransform());
+            }
+        }
+
+        cursor.markTracksChanged();
+    }
+
+    private void keyBone(ValuePoseTransform bone, float tick, PoseTransform value)
+    {
+        if (!bone.hasTrack())
+        {
+            bone.createTrack();
+        }
+
+        AutoKey.ensureKeyframe(bone.getTrack(), tick).setValue(bone.getFactory().copy(value));
     }
 
     @Override

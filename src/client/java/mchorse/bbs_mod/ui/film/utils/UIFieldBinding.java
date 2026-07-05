@@ -13,8 +13,8 @@ import mchorse.bbs_mod.ui.framework.elements.buttons.UIToggle;
 import mchorse.bbs_mod.ui.framework.elements.input.UIColor;
 import mchorse.bbs_mod.ui.framework.elements.input.UITrackpad;
 import mchorse.bbs_mod.ui.framework.elements.input.text.UITextbox;
+import mchorse.bbs_mod.ui.framework.elements.utils.KeyframeAccent;
 import mchorse.bbs_mod.ui.framework.elements.utils.UIRenderable;
-import mchorse.bbs_mod.ui.utils.Area;
 import mchorse.bbs_mod.ui.utils.context.ContextMenuManager;
 import mchorse.bbs_mod.ui.utils.icons.Icons;
 import mchorse.bbs_mod.utils.MathUtils;
@@ -57,8 +57,10 @@ public class UIFieldBinding
     }
 
     /**
-     * Blender-style state marker in the field's top right corner: accent when
-     * the property is animated, yellow when a keyframe sits at the playhead.
+     * Blender-style state feedback: the field tints itself by its bound property's keyframe
+     * state (blue when animated, yellow when a keyframe sits at the playhead, none when static).
+     * The supplier is re-read every frame so the tint tracks the playhead; the element decides
+     * how to reflect it (see {@link KeyframeAccent} and {@link UIElement#accent}).
      */
     private static void accent(UIElement field, ICursor cursor, BaseKeyframeFactoryValue<?> property)
     {
@@ -67,21 +69,19 @@ public class UIFieldBinding
 
     public static void accent(UIElement field, ICursor cursor, Supplier<? extends BaseKeyframeFactoryValue<?>> property)
     {
-        field.add(new UIRenderable((context) ->
+        field.accent(() ->
         {
             BaseKeyframeFactoryValue<?> resolved = property.get();
 
             if (resolved == null || !resolved.isAnimated())
             {
-                return;
+                return KeyframeAccent.NONE;
             }
 
             int tick = (int) cursorTick(cursor, resolved);
-            int color = Colors.A100 | (hasKeyframeAt(resolved, tick) ? Colors.YELLOW : Colors.ACTIVE);
-            Area area = field.area;
 
-            context.batcher.box(area.ex() - 5, area.y + 1, area.ex() - 1, area.y + 5, color);
-        }));
+            return hasKeyframeAt(resolved, tick) ? KeyframeAccent.KEYFRAME : KeyframeAccent.KEYFRAMABLE;
+        });
     }
 
     /* Self-syncing display: the field re-reads its shown value from the property
@@ -247,15 +247,21 @@ public class UIFieldBinding
 
     /**
      * Whole-value edit choke point: auto-key at the playhead when the property
-     * is animated, plain static set otherwise.
+     * is animated (or auto-key mode is on), plain static set otherwise.
      */
     public static <T> void set(ICursor cursor, BaseKeyframeFactoryValue<T> property, T value)
     {
-        if (property.isAnimated())
+        if (property.isAnimated() || cursor.isAutoKey())
         {
             float tick = cursorTick(cursor, property);
+            boolean created = !property.hasTrack();
 
-            BaseValue.edit(property, (p) -> AutoKey.ensureKeyframe(p.getTrack(), tick).setValue(value));
+            BaseValue.edit(property, (p) -> ensureAutoKey(p, tick).setValue(value));
+
+            if (created)
+            {
+                cursor.markTracksChanged();
+            }
         }
         else
         {
@@ -266,20 +272,44 @@ public class UIFieldBinding
     /**
      * Component edit choke point for in-place mutable compound values (points,
      * angles): the mutator receives the keyframe's value at the playhead when
-     * animated, or the static value underneath otherwise.
+     * animated (or auto-key mode is on), or the static value underneath otherwise.
      */
     public static <T> void edit(ICursor cursor, BaseKeyframeFactoryValue<T> property, Consumer<T> mutator)
     {
-        if (property.isAnimated())
+        if (property.isAnimated() || cursor.isAutoKey())
         {
             float tick = cursorTick(cursor, property);
+            boolean created = !property.hasTrack();
 
-            BaseValue.edit(property, (p) -> mutator.accept(AutoKey.ensureKeyframe(p.getTrack(), tick).getValue()));
+            BaseValue.edit(property, (p) -> mutator.accept(ensureAutoKey(p, tick).getValue()));
+
+            if (created)
+            {
+                cursor.markTracksChanged();
+            }
         }
         else
         {
             BaseValue.edit(property, (p) -> mutator.accept(p.getOriginalValue()));
         }
+    }
+
+    /**
+     * Find or create the keyframe at {@code tick}. When auto-key mode makes an edit
+     * key a not-yet-animated property, a fresh track is created and seeded at the
+     * tick with the current static value, so the first keyframe preserves the state
+     * the property was in instead of dropping to factory defaults.
+     */
+    private static <V> Keyframe<V> ensureAutoKey(BaseKeyframeFactoryValue<V> property, float tick)
+    {
+        if (!property.hasTrack())
+        {
+            KeyframeChannel<V> track = property.createTrack();
+
+            track.insert(tick, property.getFactory().copy(property.getOriginalValue()));
+        }
+
+        return AutoKey.ensureKeyframe(property.getTrack(), tick);
     }
 
     /**

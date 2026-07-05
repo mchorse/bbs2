@@ -48,16 +48,33 @@ public class FilmFormFieldBinding implements IFormFieldBinding
     @Override
     public <V> V editTarget(BaseKeyframeFactoryValue<V> property)
     {
-        if (!property.isAnimated())
+        /* Static edit unless the property is already animated or auto-key mode is on */
+        if (!property.isAnimated() && !this.filmPanel.isAutoKey())
         {
             return property.getOriginalValue();
         }
 
         float tick = UIFieldBinding.cursorTick(this.filmPanel, property);
+        boolean created = !property.hasTrack();
 
         /* Creating the keyframe is its own undoable edit, so the value mutation
-         * that follows snapshots against a track that already has it */
-        BaseValue.edit(property, (p) -> AutoKey.ensureKeyframe(p.getTrack(), tick));
+         * that follows snapshots against a track that already has it. A fresh
+         * auto-key track is seeded from the static value so the first keyframe
+         * keeps the property's current state. */
+        BaseValue.edit(property, (p) ->
+        {
+            if (!p.hasTrack())
+            {
+                p.createTrack().insert(tick, p.getFactory().copy(p.getOriginalValue()));
+            }
+
+            AutoKey.ensureKeyframe(p.getTrack(), tick);
+        });
+
+        if (created)
+        {
+            this.filmPanel.getEditorState().markTracksChanged();
+        }
 
         return AutoKey.ensureKeyframe(property.getTrack(), tick).getValue();
     }

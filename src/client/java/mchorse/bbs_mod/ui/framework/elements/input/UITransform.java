@@ -8,6 +8,7 @@ import mchorse.bbs_mod.ui.UIKeys;
 import mchorse.bbs_mod.ui.framework.UIContext;
 import mchorse.bbs_mod.ui.framework.elements.UIElement;
 import mchorse.bbs_mod.ui.framework.elements.buttons.UIIcon;
+import mchorse.bbs_mod.ui.framework.elements.utils.KeyframeAccent;
 import mchorse.bbs_mod.ui.utils.IWorldTransformProvider;
 import mchorse.bbs_mod.ui.utils.UI;
 import mchorse.bbs_mod.ui.utils.UIConstants;
@@ -176,6 +177,21 @@ public abstract class UITransform extends UIElement
          * that don't support it (they just never capture/apply anything there). */
         this.keys().register(Keys.TRANSFORMATIONS_COPY_WORLD, this::copyWorldTransform).inside().label(UIKeys.TRANSFORMS_CONTEXT_COPY_WORLD);
         this.keys().register(Keys.TRANSFORMATIONS_PASTE_WORLD, this::pasteWorldTransform).inside().label(UIKeys.TRANSFORMS_CONTEXT_PASTE_WORLD);
+    }
+
+    /**
+     * The transform is one animatable unit (a single {@code Transform} track), so its keyframe
+     * accent forwards to every channel field — they all wash together with the shared state.
+     */
+    @Override
+    public UIElement accent(Supplier<KeyframeAccent> accent)
+    {
+        for (UITrackpad trackpad : new UITrackpad[] {this.tx, this.ty, this.tz, this.sx, this.sy, this.sz, this.rx, this.ry, this.rz})
+        {
+            trackpad.accent(accent);
+        }
+
+        return super.accent(accent);
     }
 
     protected void toggleUniformScale()

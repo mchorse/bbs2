@@ -36,6 +36,8 @@ public class Textbox
     private boolean background = true;
     private int color = Colors.WHITE;
     private boolean border;
+    /** Surface fill override (0 = the default input surface); animatable fields pass their washed accent here. */
+    private int surface;
 
     private boolean holding;
     private int lastX;
@@ -428,6 +430,12 @@ public class Textbox
         this.color = color;
     }
 
+    /** Override the surface fill (0 restores the default input surface). */
+    public void setSurface(int surface)
+    {
+        this.surface = surface;
+    }
+
     public boolean isVisible()
     {
         return this.visible;
@@ -707,7 +715,7 @@ public class Textbox
 
         if (this.background)
         {
-            this.area.render(context.batcher, BBSColors.inputSurface());
+            this.area.render(context.batcher, this.surface == 0 ? BBSColors.inputSurface() : this.surface);
 
             if (this.border && this.focused)
             {

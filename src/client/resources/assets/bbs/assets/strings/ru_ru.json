@@ -564,6 +564,7 @@
 	"bbs.ui.film.controller.onion_skin.next": "Последующие кадры и цвета",
 	"bbs.ui.film.controller.onion_skin.prev": "Предыдущие кадры и цвета",
 	"bbs.ui.film.controller.onion_skin.title": "Луковая кожа",
+	"bbs.ui.film.controller.auto_key": "Авто-ключ: изменение поля вставляет кадр на позиции курсора. Вставка/отражение/пресеты позы ключуют каждую конечность.",
 	"bbs.ui.film.controller.motion_path.title": "Траектория движения",
 	"bbs.ui.film.controller.motion_path.gradient": "Градиент во времени (прошлое → будущее)",
 	"bbs.ui.film.controller.motion_path.around": "Только вокруг текущего кадра",

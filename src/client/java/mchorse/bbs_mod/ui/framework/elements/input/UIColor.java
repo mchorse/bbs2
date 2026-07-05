@@ -121,6 +121,9 @@ public class UIColor extends UIElement
             context.batcher.textCard(label, this.area.mx(font.getWidth(label)), this.area.my(font.getHeight() - 1), Colors.WHITE, Colors.A25, 1);
         }
 
+        /* Keyframe accent: an outline (the swatch fill is the color itself, so it can't be washed). */
+        this.renderAccentBorder(context);
+
         this.renderLockedArea(context);
 
         super.render(context);
