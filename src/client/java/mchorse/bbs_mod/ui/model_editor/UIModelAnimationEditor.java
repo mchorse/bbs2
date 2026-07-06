@@ -29,6 +29,7 @@ import mchorse.bbs_mod.ui.utils.UI;
 import mchorse.bbs_mod.ui.utils.UIConstants;
 import mchorse.bbs_mod.ui.utils.icons.Icons;
 import mchorse.bbs_mod.utils.MathUtils;
+import mchorse.bbs_mod.utils.keyframes.Keyframe;
 import mchorse.bbs_mod.utils.keyframes.KeyframeChannel;
 import mchorse.bbs_mod.utils.pose.Transform;
 import net.minecraft.client.MinecraftClient;
@@ -65,6 +66,13 @@ public class UIModelAnimationEditor extends UIScrollView
     private UIGizmoTransformEditor poseTransform;
     private final Transform poseProxy = new Transform();
     private final float[] poseBaseline = new float[9];
+
+    /* Inline MoLang fields for the selected bone's three channels: they reflect
+     * the value sampled at the playhead and, on edit, key it there (mirroring
+     * the gizmo posing path). */
+    private UIMolangVectorEditor translateEditor;
+    private UIMolangVectorEditor scaleEditor;
+    private UIMolangVectorEditor rotateEditor;
 
     private ModelEditorData data;
     private String selectedGroup = "";
@@ -130,10 +138,17 @@ public class UIModelAnimationEditor extends UIScrollView
         this.poseTransform.callbacks(() -> {}, this::poseChanged);
         this.poseTransform.hotkeyDrag(() -> this.panel.renderer.buildGizmoDrag());
 
+        this.translateEditor = new UIMolangVectorEditor(false, (v) -> this.editVector(0, v));
+        this.scaleEditor = new UIMolangVectorEditor(false, (v) -> this.editVector(1, v));
+        this.rotateEditor = new UIMolangVectorEditor(true, (v) -> this.editVector(2, v));
+
         this.add(UI.label(UIKeys.MODEL_EDITOR_ANIMATION_ANIMATIONS), this.animations);
         this.add(UI.label(UIKeys.MODEL_EDITOR_ANIMATION_DURATION), this.duration);
         this.add(UI.row(this.play, this.loop));
         this.add(this.bone, this.addTracks, this.poseTransform);
+        this.add(UI.label(UIKeys.TRANSFORMS_TRANSLATE), this.translateEditor);
+        this.add(UI.label(UIKeys.TRANSFORMS_SCALE), this.scaleEditor);
+        this.add(UI.label(UIKeys.TRANSFORMS_ROTATE), this.rotateEditor);
     }
 
     public UIGizmoTransformEditor getPoseTransform()
@@ -315,6 +330,7 @@ public class UIModelAnimationEditor extends UIScrollView
         if (animation == null || group == null)
         {
             this.poseTransform.setTransform(null);
+            this.refreshFields();
 
             return;
         }
@@ -344,6 +360,101 @@ public class UIModelAnimationEditor extends UIScrollView
             MathUtils.toRad(values[8] + initial.rotate.z)
         );
         this.poseTransform.setTransform(this.poseProxy);
+        this.refreshFields();
+    }
+
+    /**
+     * Push the values sampled at the playhead into the three MoLang field
+     * editors: a keyframe sitting exactly at the playhead shows its own
+     * expressions, otherwise the interpolated constants are shown. Never keys
+     * anything (the fields only display here).
+     */
+    private void refreshFields()
+    {
+        Animation animation = this.getSelectedAnimation();
+        ModelGroup group = this.getSelectedGroup();
+        boolean has = animation != null && group != null;
+
+        this.translateEditor.setEnabled(has);
+        this.scaleEditor.setEnabled(has);
+        this.rotateEditor.setEnabled(has);
+
+        if (!has)
+        {
+            return;
+        }
+
+        AnimationPart part = animation.parts.get(group.id);
+        float[] values = this.sampleChannels(part);
+        MolangParser parser = animation.parser;
+        int tick = Math.round(this.tick);
+
+        this.displayField(this.translateEditor, part == null ? null : part.translate, values, 0, parser, tick);
+        this.displayField(this.scaleEditor, part == null ? null : part.scale, values, 3, parser, tick);
+        this.displayField(this.rotateEditor, part == null ? null : part.rotate, values, 6, parser, tick);
+    }
+
+    private void displayField(UIMolangVectorEditor editor, KeyframeChannel<MolangVector> channel, float[] values, int offset, MolangParser parser, int tick)
+    {
+        MolangVector atPlayhead = channel == null ? null : this.keyframeAt(channel, tick);
+
+        if (atPlayhead != null)
+        {
+            editor.display(atPlayhead);
+        }
+        else
+        {
+            editor.display(new MolangVector(
+                new MolangValue(parser, new Constant(values[offset])),
+                new MolangValue(parser, new Constant(values[offset + 1])),
+                new MolangValue(parser, new Constant(values[offset + 2]))
+            ));
+        }
+    }
+
+    private MolangVector keyframeAt(KeyframeChannel<MolangVector> channel, int tick)
+    {
+        for (Keyframe<MolangVector> keyframe : channel.getKeyframes())
+        {
+            if ((int) keyframe.getTick() == tick)
+            {
+                return keyframe.getValue();
+            }
+        }
+
+        return null;
+    }
+
+    /**
+     * A MoLang field was edited: key the whole transform vector at the playhead
+     * on the matching channel (0 translate, 1 scale, 2 rotate), creating the
+     * group's animation part on first touch. Mirrors {@link #poseChanged}.
+     */
+    private void editVector(int which, MolangVector vector)
+    {
+        Animation animation = this.getSelectedAnimation();
+        ModelGroup group = this.getSelectedGroup();
+
+        if (animation == null || group == null)
+        {
+            return;
+        }
+
+        AnimationPart part = animation.parts.get(group.id);
+
+        if (part == null)
+        {
+            part = new AnimationPart(animation.parser);
+            animation.parts.put(group.id, part);
+            this.panel.animationPicked(animation);
+            this.addTracks.setEnabled(false);
+        }
+
+        KeyframeChannel<MolangVector> channel = which == 0 ? part.translate : which == 1 ? part.scale : part.rotate;
+
+        channel.insert(Math.round(this.tick), vector);
+        this.panel.markDirty();
+        this.refreshPose();
     }
 
     /**
@@ -432,6 +543,8 @@ public class UIModelAnimationEditor extends UIScrollView
         {
             this.panel.markDirty();
         }
+
+        this.refreshFields();
     }
 
     /**

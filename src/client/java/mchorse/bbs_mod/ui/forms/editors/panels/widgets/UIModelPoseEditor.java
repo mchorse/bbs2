@@ -103,8 +103,10 @@ public class UIModelPoseEditor extends UIPoseEditor
 
         /* Retarget the gesture onto the keyframe object when the bone is animated OR
          * auto-key will make this edit create one, so the gizmo's start cache and axis
-         * sampling see the keyframe value rather than a soon-to-be-orphaned static copy */
-        if (binding == null || property == null || (!property.isAnimated() && !this.isAutoKeying()))
+         * sampling see the keyframe value rather than a soon-to-be-orphaned static copy.
+         * "Animated" is asked through the binding: the film reads the bone's own track,
+         * the state editor its state channel (always animatable). */
+        if (binding == null || property == null || (!binding.isAnimated(property) && !this.isAutoKeying()))
         {
             return;
         }

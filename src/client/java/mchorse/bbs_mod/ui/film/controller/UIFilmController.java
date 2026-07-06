@@ -1550,14 +1550,7 @@ public class UIFilmController extends UIElement implements GizmoViewport
 
         UIFilmFormEditor formEditor = this.panel.getActiveFormEditor();
 
-        if (formEditor != null)
-        {
-            return formEditor.getBone();
-        }
-
-        UIKeyframeEditor keyframeEditor = this.panel.replayEditor.keyframeEditor;
-
-        return keyframeEditor != null ? keyframeEditor.getBone() : null;
+        return formEditor != null ? formEditor.getBone() : null;
     }
 
     /** Whether the selected keyframe is the form's anchor track, so its transform gets a gizmo. */
@@ -1573,28 +1566,14 @@ public class UIFilmController extends UIElement implements GizmoViewport
          * active) uses the anchor path, every other tab a bone/form transform */
         UIFilmFormEditor formEditor = this.panel.getActiveFormEditor();
 
-        if (formEditor != null)
-        {
-            return formEditor.isAnchorPanelActive();
-        }
-
-        UIKeyframeEditor keyframeEditor = this.panel.replayEditor.keyframeEditor;
-
-        return keyframeEditor != null && keyframeEditor.isFormAnchorTrack();
+        return formEditor != null && formEditor.isAnchorPanelActive();
     }
 
     public TransformSpace getAnchorSpace()
     {
         UIFilmFormEditor formEditor = this.panel.getActiveFormEditor();
 
-        if (formEditor != null)
-        {
-            return formEditor.getAnchorSpace();
-        }
-
-        UIKeyframeEditor keyframeEditor = this.panel.replayEditor.keyframeEditor;
-
-        return keyframeEditor == null ? TransformSpace.PARENT : keyframeEditor.getAnchorSpace();
+        return formEditor != null ? formEditor.getAnchorSpace() : TransformSpace.PARENT;
     }
 
     /**

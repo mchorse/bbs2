@@ -12,7 +12,7 @@ import mchorse.bbs_mod.ui.framework.elements.UISection;
 import mchorse.bbs_mod.ui.framework.elements.buttons.UIButton;
 import mchorse.bbs_mod.ui.framework.elements.buttons.UIToggle;
 import mchorse.bbs_mod.ui.framework.elements.input.UIPropTransform;
-import mchorse.bbs_mod.ui.framework.elements.input.keyframes.factories.UIAnchorKeyframeFactory;
+import mchorse.bbs_mod.ui.utils.AnchorPickers;
 import mchorse.bbs_mod.ui.framework.elements.utils.UIRenderable;
 import mchorse.bbs_mod.ui.utils.UI;
 
@@ -21,10 +21,10 @@ import java.util.List;
 /**
  * Film-only, root-form-only editor for the form's {@code anchor} property (the
  * {@link mchorse.bbs_mod.forms.values.ValueAnchor} track that re-parents the whole
- * form to another replay's attachment point). It mirrors the fields of
- * {@link UIAnchorKeyframeFactory} — the actor/attachment pickers, the
- * translate/scale toggles and the offset transform — but instead of editing a
- * single selected keyframe it edits {@code form.anchor} at the playhead through
+ * form to another replay's attachment point). It offers the actor/attachment
+ * pickers (see {@link mchorse.bbs_mod.ui.utils.AnchorPickers}), the
+ * translate/scale toggles and the offset transform, editing {@code form.anchor}
+ * at the playhead through
  * the {@link IFormFieldBinding} auto-key choke point, so every field carries the
  * replay-level track menu, the keyframe accent and the insert-frame ("I") key.
  *
@@ -143,7 +143,7 @@ public class UIAnchorFormPanel extends UIFormPanel<Form>
 
         if (panel != null)
         {
-            UIAnchorKeyframeFactory.displayActors(this.getContext(), panel.getController().getEntities(), this.currentAnchor().replay, this::setActor);
+            AnchorPickers.displayActors(this.getContext(), panel.getController().getEntities(), this.currentAnchor().replay, this::setActor);
         }
     }
 
@@ -155,7 +155,7 @@ public class UIAnchorFormPanel extends UIFormPanel<Form>
         {
             Anchor anchor = this.currentAnchor();
 
-            UIAnchorKeyframeFactory.displayAttachments(panel, anchor.replay, anchor.attachment, this::setAttachment);
+            AnchorPickers.displayAttachments(panel, anchor.replay, anchor.attachment, this::setAttachment);
         }
     }
 

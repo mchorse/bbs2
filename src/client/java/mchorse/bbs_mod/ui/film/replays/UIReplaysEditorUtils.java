@@ -45,10 +45,6 @@ import mchorse.bbs_mod.ui.framework.elements.input.UIPropTransform;
 import mchorse.bbs_mod.ui.framework.elements.input.keyframes.UIKeyframeEditor;
 import mchorse.bbs_mod.ui.framework.elements.input.keyframes.UIKeyframeSheet;
 import mchorse.bbs_mod.ui.framework.elements.input.keyframes.UIKeyframes;
-import mchorse.bbs_mod.ui.framework.elements.input.keyframes.factories.UIAnchorKeyframeFactory;
-import mchorse.bbs_mod.ui.framework.elements.input.keyframes.factories.UIPoseKeyframeFactory;
-import mchorse.bbs_mod.ui.framework.elements.input.keyframes.factories.UIPoseTransformKeyframeFactory;
-import mchorse.bbs_mod.ui.framework.elements.input.keyframes.factories.UITransformKeyframeFactory;
 import mchorse.bbs_mod.ui.framework.elements.input.keyframes.graphs.IUIKeyframeGraph;
 import mchorse.bbs_mod.ui.utils.icons.Icons;
 import mchorse.bbs_mod.utils.Pair;
@@ -802,33 +798,6 @@ public class UIReplaysEditorUtils
         return Math.max(0, depth);
     }
 
-    public static UIPropTransform getEditableTransform(UIKeyframeEditor editor)
-    {
-        if (editor == null || editor.editor == null)
-        {
-            return null;
-        }
-
-        if (editor.editor instanceof UITransformKeyframeFactory transformKeyframeFactory)
-        {
-            return transformKeyframeFactory.transform;
-        }
-        else if (editor.editor instanceof UIAnchorKeyframeFactory keyframeFactory)
-        {
-            return keyframeFactory.transform;
-        }
-        else if (editor.editor instanceof UIPoseKeyframeFactory keyframeFactory)
-        {
-            return keyframeFactory.poseEditor.transform;
-        }
-        else if (editor.editor instanceof UIPoseTransformKeyframeFactory keyframeFactory)
-        {
-            return keyframeFactory.transform;
-        }
-
-        return null;
-    }
-
     public static boolean startFilmGizmo(UIFilmPanel panel, UIContext context, int stencilIndex, float gizmoTransition)
     {
         if (panel.isFlying())
@@ -865,139 +834,15 @@ public class UIReplaysEditorUtils
             return Gizmo.INSTANCE.start(stencilIndex, context.mouseX, context.mouseY, formTransform, formDrag);
         }
 
-        UIPropTransform transform = getEditableTransform(panel.replayEditor.keyframeEditor);
-        GizmoDrag drag = buildFilmGizmoDrag(
-            panel,
-            panel.getCamera(),
-            panel.preview.getViewport(),
-            transform,
-            gizmoTransition
-        );
-
-        return Gizmo.INSTANCE.start(stencilIndex, context.mouseX, context.mouseY, transform, drag);
-    }
-
-    public static void configureFilmHotkeyDrag(UIFilmPanel panel, UIContext context)
-    {
-        UIPropTransform transform = getEditableTransform(panel.replayEditor.keyframeEditor);
-
-        if (transform == null)
-        {
-            return;
-        }
-
-        transform.hotkeyDrag(() -> buildFilmGizmoDrag(
-            panel,
-            panel.getCamera(),
-            panel.preview.getViewport(),
-            transform,
-            panel.replayEditor.getContext() == null ? 0F : panel.replayEditor.getContext().getTransition()
-        ));
-
-        /* World-space copy/paste only makes sense for an actor's bone in the scene, so the world
-         * matrix provider is wired solely for the pose editor's transform (other tracks leave it off
-         * and the world context actions stay hidden there). */
-        boolean pose = panel.replayEditor.keyframeEditor.editor instanceof UIPoseKeyframeFactory;
-
-        transform.worldTransform(pose ? new FilmBoneWorldProvider(panel) : null);
-    }
-
-    /**
-     * Ray gizmo context for the film / replay viewport: same camera-origin and
-     * axes as {@link GizmoDrag#fromRenderedGizmo}, plus numeric
-     * {@link GizmoDrag#computeRotateAxes} / {@link GizmoDrag#computeTranslateJacobian}
-     * driven by the composite bone matrix {@code target.mul(bone)} so replay
-     * {@code bodyYaw}, anchor parents, and other film-only transforms match
-     * {@link BaseFilmController#renderEntity}.
-     */
-    public static GizmoDrag buildFilmGizmoDrag(
-        UIFilmPanel panel,
-        Camera camera,
-        Area viewport,
-        UIPropTransform transform,
-        float transition
-    )
-    {
-        GizmoDrag drag = GizmoDrag.fromRenderedGizmo(camera, viewport);
-
-        if (drag == null || transform == null || transform.getTransform() == null || panel == null)
-        {
-            return drag;
-        }
-
-        UIKeyframeEditor keyframeEditor = panel.replayEditor.keyframeEditor;
-
-        if (keyframeEditor == null)
-        {
-            return drag;
-        }
-
-        Pair<String, TransformSpace> bone = keyframeEditor.getBone();
-        Replay replay = panel.replayEditor.getReplay();
-        IEntity entity = panel.getController().getCurrentEntity();
-
-        if (bone == null || bone.a == null || replay == null || entity == null)
-        {
-            /* The anchor track has no model bone: its transform parents the whole
-             * form, so sample the form's resolved anchor matrix instead. */
-            if (keyframeEditor.isFormAnchorTrack() && replay != null && entity != null)
-            {
-                buildAnchorGizmoDrag(panel, camera, drag, transform, replay, entity, transition);
-            }
-
-            return drag;
-        }
-
-        Supplier<Matrix4f> matrixSampler = () ->
-        {
-            Form form = entity.getForm();
-            float tick = panel.getCursor() + (panel.getRunner().isRunning() ? transition : 0F);
-
-            if (form != null)
-            {
-                /* Force-apply the perturbed keyframe state to the entity's form
-                 * so that FormUtilsClient's matrix cache updates for this sample. */
-                AnimationEvaluator.evaluate(form, tick);
-            }
-
-            Matrix4f m = BaseFilmController.getGizmoBoneCompositeMatrix(
-                panel.getController().getEntities(),
-                entity,
-                replay,
-                camera.position.x,
-                camera.position.y,
-                camera.position.z,
-                transition,
-                bone.a,
-                true
-            );
-
-            return m == null ? new Matrix4f() : m;
-        };
-
-        drag.setRotateAxes(GizmoDrag.computeRotateAxes(transform.getTransform(), matrixSampler));
-        drag.setJacobian(GizmoDrag.computeTranslateJacobian(
-            transform.getTransform(),
-            () -> matrixSampler.get().getTranslation(new Vector3f())
-        ));
-
-        /* Restore the form to its unperturbed state */
-        Form form = entity.getForm();
-        if (form != null)
-        {
-            float tick = panel.getCursor() + (panel.getRunner().isRunning() ? transition : 0F);
-            AnimationEvaluator.evaluate(form, tick);
-        }
-
-        return drag;
+        /* No inline form editor (not editing a replay's form): nothing for the gizmo to drive. */
+        return false;
     }
 
     /**
      * Numeric Jacobian / rotate-axes for the anchor gizmo: the sampler returns
      * the form's resolved anchor matrix ({@link BaseFilmController#getGizmoAnchorCompositeMatrix},
      * the same {@code target} the form renders with), so perturbing the keyframe's
-     * {@code anchor.transform} reveals how it moves the form in world space —
-     * exactly mirroring the bone path in {@link #buildFilmGizmoDrag}.
+     * {@code anchor.transform} reveals how it moves the form in world space.
      */
     public static void buildAnchorGizmoDrag(
         UIFilmPanel panel,
@@ -1088,7 +933,7 @@ public class UIReplaysEditorUtils
                     }
                     cursor.setCursor((int) closest.getTick());
                 }
-                updatePoseEditorBoneSelection(keyframeEditor, bone);
+
                 return;
             }
         }
@@ -1234,21 +1079,14 @@ public class UIReplaysEditorUtils
 
         Keyframe closest = getClosestKeyframe(sheet, tick);
 
-        StateProperties.ParsedPath path = StateProperties.parseBoneKey(sheet.id);
-        String boneForEditor = path != null ? path.name() : bone;
-
         if (closest != null)
         {
             if (sheet.selection.getSelected().size() <= 1)
             {
                 forceSelectInSheet(graph, sheet, closest);
             }
-            updatePoseEditorBoneSelection(keyframeEditor, boneForEditor);
+
             filmPanel.setCursor((int) closest.getTick());
-        }
-        else
-        {
-            updatePoseEditorBoneSelection(keyframeEditor, boneForEditor);
         }
     }
 
@@ -1298,8 +1136,6 @@ public class UIReplaysEditorUtils
             Keyframe keyframe = graph.addKeyframe(poseSheet, tick, null);
             graph.selectKeyframe(keyframe);
         }
-
-        updatePoseEditorBoneSelection(keyframeEditor, bone);
     }
 
     private static boolean isPoseSheet(UIKeyframeSheet sheet, String formPath)
@@ -1321,14 +1157,6 @@ public class UIReplaysEditorUtils
         graph.clearSelection();
         sheet.selection.add(keyframe);
         graph.pickKeyframe(keyframe);
-    }
-
-    private static void updatePoseEditorBoneSelection(UIKeyframeEditor keyframeEditor, String bone)
-    {
-        if (keyframeEditor.editor instanceof UIPoseKeyframeFactory poseFactory)
-        {
-            poseFactory.poseEditor.selectBone(bone);
-        }
     }
 
     /* Converting Blockbench model keyframes to pose keyframes */

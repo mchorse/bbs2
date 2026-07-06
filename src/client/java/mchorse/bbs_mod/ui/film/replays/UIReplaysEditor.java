@@ -638,7 +638,7 @@ public class UIReplaysEditor extends UIElement
             return;
         }
 
-        this.keyframeEditor = new UIKeyframeEditor((consumer) -> new UIFilmKeyframes(this.filmPanel.cameraEditor, consumer)).noFactory();
+        this.keyframeEditor = new UIKeyframeEditor((consumer) -> new UIFilmKeyframes(this.filmPanel.cameraEditor, consumer));
         this.keyframeEditor.full(this);
         this.keyframeEditor.setUndoId("replay_keyframe_editor");
         this.keyframeEditor.view.helpKey("film.timeline.keyframes");
@@ -731,7 +731,7 @@ public class UIReplaysEditor extends UIElement
         /* The editor exists even with no tracks: the timeline's context menu is
          * where the first keyframe track gets added */
         {
-            this.keyframeEditor = new UIKeyframeEditor((consumer) -> new UIFilmKeyframes(this.filmPanel.cameraEditor, consumer).absolute()).noFactory();
+            this.keyframeEditor = new UIKeyframeEditor((consumer) -> new UIFilmKeyframes(this.filmPanel.cameraEditor, consumer).absolute());
             this.keyframeEditor.full(this);
             this.keyframeEditor.setUndoId("replay_keyframe_editor");
             this.keyframeEditor.view.helpKey("film.timeline.keyframes");
@@ -1269,14 +1269,6 @@ public class UIReplaysEditor extends UIElement
     public void render(UIContext context)
     {
         this.reconcile();
-
-        /* The dope sheet shows clip tracks in camera mode; the film hotkey drag only
-         * applies to the replay tracks' keyframe transforms */
-        if (this.filmPanel.isReplayMode())
-        {
-            UIReplaysEditorUtils.configureFilmHotkeyDrag(this.filmPanel, context);
-        }
-
         super.render(context);
     }
 

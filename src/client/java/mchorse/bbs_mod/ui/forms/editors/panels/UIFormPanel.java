@@ -261,7 +261,7 @@ public abstract class UIFormPanel <T extends Form> extends UIElement
     {
         IFormFieldBinding binding = this.getFieldBinding();
 
-        if (binding != null && resolved != null && resolved.isAnimated())
+        if (binding != null && resolved != null && binding.isAnimated(resolved))
         {
             Transform target = binding.editTarget(resolved);
 

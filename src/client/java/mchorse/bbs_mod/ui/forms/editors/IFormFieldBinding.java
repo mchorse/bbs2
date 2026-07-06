@@ -21,6 +21,18 @@ public interface IFormFieldBinding
     /** The playhead the bound properties are evaluated and keyed at. */
     ICursor getCursor();
 
+    /**
+     * Whether the property is animated in this host's store — its own embedded
+     * track for the film, the active state's channel for the state editor. This
+     * is what the panels gate on to decide whether a gesture retargets its edit
+     * onto a keyframe (rather than the static value); the state editor answers
+     * true for every animatable property, so its edits always key at the playhead.
+     */
+    default boolean isAnimated(BaseKeyframeFactoryValue<?> property)
+    {
+        return property.isAnimated();
+    }
+
     /** Whole-value edit: auto-key at the playhead when animated, static set otherwise. */
     <V> void set(BaseKeyframeFactoryValue<V> property, V value);
 
