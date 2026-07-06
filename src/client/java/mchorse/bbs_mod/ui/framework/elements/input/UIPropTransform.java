@@ -1,6 +1,7 @@
 package mchorse.bbs_mod.ui.framework.elements.input;
 
 import mchorse.bbs_mod.settings.values.IValueNotifier;
+import mchorse.bbs_mod.ui.Keys;
 import mchorse.bbs_mod.ui.UIKeys;
 import mchorse.bbs_mod.ui.dashboard.panels.UIDashboardPanels;
 import mchorse.bbs_mod.ui.framework.UIContext;
@@ -10,6 +11,7 @@ import mchorse.bbs_mod.ui.framework.elements.input.gizmo.UIGizmoTransformEditor;
 import mchorse.bbs_mod.ui.utils.GizmoDrag;
 import mchorse.bbs_mod.ui.utils.TransformSpace;
 import mchorse.bbs_mod.ui.utils.UIConstants;
+import mchorse.bbs_mod.ui.utils.UIUtils;
 import mchorse.bbs_mod.ui.utils.icons.Icons;
 import mchorse.bbs_mod.utils.Direction;
 import mchorse.bbs_mod.utils.colors.Colors;
@@ -104,6 +106,14 @@ public class UIPropTransform extends UITransform
     public UIPropTransform enableHotkeys(Supplier<Boolean> enabled)
     {
         super.enableHotkeys(enabled);
+
+        /* The cycle-space hotkey lives here rather than on the bare controller,
+         * next to the spaces bar that shows which space is active. */
+        this.keys().register(Keys.TRANSFORMATIONS_TOGGLE_SPACE, () ->
+        {
+            this.toggleSpace();
+            UIUtils.playClick();
+        }).strict().active(enabled).category(UIKeys.TRANSFORMS_KEYS_CATEGORY);
 
         return this;
     }

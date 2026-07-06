@@ -196,11 +196,27 @@ public class UIModelAnimationEditor extends UIScrollView
     }
 
     /**
-     * The dope sheet's keyframe selection changed: mirror the newly selected
-     * keyframe into the value fields.
+     * The dope sheet's keyframe selection changed: point the gizmo at the bone
+     * that keyframe belongs to (so it edits that bone, not whichever was last
+     * picked in the viewport), then mirror the keyframe into the value fields.
      */
     public void keyframeSelected()
     {
+        Keyframe<?> keyframe = this.getSelectedKeyframe();
+
+        if (keyframe != null && keyframe.getParent() instanceof KeyframeChannel)
+        {
+            String bone = this.boneOf((KeyframeChannel<?>) keyframe.getParent());
+
+            if (bone != null && !bone.equals(this.selectedGroup))
+            {
+                /* selectGroup refreshes the pose + value fields for us */
+                this.selectGroup(bone);
+
+                return;
+            }
+        }
+
         this.refreshValueEditor();
     }
 

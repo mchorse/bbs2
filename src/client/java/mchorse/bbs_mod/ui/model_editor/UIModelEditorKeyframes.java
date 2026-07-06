@@ -45,6 +45,18 @@ public class UIModelEditorKeyframes extends UIKeyframes
         this.animationEditor.keyframesChanged();
     }
 
+    /**
+     * Where a click adds a keyframe. The base uses the tick under the mouse,
+     * but clicking a track title (in the label column) should drop the keyframe
+     * at the playhead — the timeline cursor — not at whatever the label column's
+     * x maps to.
+     */
+    @Override
+    public float getTick()
+    {
+        return this.animationEditor.getTick();
+    }
+
     @Override
     public void pickKeyframe(Keyframe keyframe)
     {

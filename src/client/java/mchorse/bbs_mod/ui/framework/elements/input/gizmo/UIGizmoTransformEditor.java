@@ -26,7 +26,6 @@ import mchorse.bbs_mod.ui.framework.elements.utils.FontRenderer;
 import mchorse.bbs_mod.ui.utils.Gizmo;
 import mchorse.bbs_mod.ui.utils.GizmoDrag;
 import mchorse.bbs_mod.ui.utils.TransformSpace;
-import mchorse.bbs_mod.ui.utils.UIUtils;
 import mchorse.bbs_mod.ui.utils.keys.KeyAction;
 import mchorse.bbs_mod.utils.Axis;
 import mchorse.bbs_mod.utils.MathUtils;
@@ -208,7 +207,7 @@ public class UIGizmoTransformEditor extends UIElement implements GizmoContext
         BBSSettings.transformSpace.set(space.ordinal());
     }
 
-    private void toggleSpace()
+    protected void toggleSpace()
     {
         this.setSpace(this.getSpace().next());
     }
@@ -352,11 +351,9 @@ public class UIGizmoTransformEditor extends UIElement implements GizmoContext
         this.keys().register(Keys.TRANSFORMATIONS_X, () -> this.setEditingAxis(Axis.X)).active(active).category(category);
         this.keys().register(Keys.TRANSFORMATIONS_Y, () -> this.setEditingAxis(Axis.Y)).active(active).category(category);
         this.keys().register(Keys.TRANSFORMATIONS_Z, () -> this.setEditingAxis(Axis.Z)).active(active).category(category);
-        this.keys().register(Keys.TRANSFORMATIONS_TOGGLE_SPACE, () ->
-        {
-            this.toggleSpace();
-            UIUtils.playClick();
-        }).strict().active(enabled).category(category);
+
+        /* The cycle-space hotkey lives on UIPropTransform, next to the spaces bar
+         * that shows the active space — the bare controller has no such indicator. */
 
         return this;
     }
