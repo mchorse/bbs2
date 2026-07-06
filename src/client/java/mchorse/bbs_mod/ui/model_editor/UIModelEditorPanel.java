@@ -1,5 +1,6 @@
 package mchorse.bbs_mod.ui.model_editor;
 
+import mchorse.bbs_mod.BBSColors;
 import mchorse.bbs_mod.cubic.ModelInstance;
 import mchorse.bbs_mod.cubic.data.animation.Animation;
 import mchorse.bbs_mod.cubic.data.animation.AnimationPart;
@@ -451,6 +452,21 @@ public class UIModelEditorPanel extends UIDataDashboardPanel<ModelEditorData>
         this.renderSaveFlash(context);
         this.renderTopBarButton(context, this.saveIcon, false);
         this.renderTopBarButton(context, this.openModelMenu, false);
+    }
+
+    @Override
+    public void render(UIContext context)
+    {
+        /* Fill the editor region behind everything so the sidebar, viewport
+         * and dope sheet don't float over a transparent panel; the viewport
+         * gets a darker tint on top, mirroring the film editor's preview */
+        if (this.data != null)
+        {
+            this.editor.area.render(context.batcher, BBSColors.baseSurface());
+            this.renderer.area.render(context.batcher, Colors.A25);
+        }
+
+        super.render(context);
     }
 
     @Override
