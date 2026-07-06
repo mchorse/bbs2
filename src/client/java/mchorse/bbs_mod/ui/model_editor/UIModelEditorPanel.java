@@ -529,7 +529,7 @@ public class UIModelEditorPanel extends UIDataDashboardPanel<ModelEditorData>
          * gets a darker tint on top, mirroring the film editor's preview */
         if (this.data != null)
         {
-            this.editor.area.render(context.batcher, BBSColors.baseSurface());
+            this.editor.area.render(context.batcher, BBSColors.a75());
             this.renderer.area.render(context.batcher, Colors.A33);
         }
 

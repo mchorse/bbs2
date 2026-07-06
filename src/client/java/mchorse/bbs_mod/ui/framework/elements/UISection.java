@@ -1,7 +1,6 @@
 package mchorse.bbs_mod.ui.framework.elements;
 
 import mchorse.bbs_mod.BBSColors;
-import mchorse.bbs_mod.BBSSettings;
 import mchorse.bbs_mod.l10n.keys.IKey;
 import mchorse.bbs_mod.ui.framework.UIContext;
 import mchorse.bbs_mod.ui.framework.elements.utils.FontRenderer;
@@ -182,7 +181,7 @@ public class UISection extends UIElement
     @Override
     public void render(UIContext context)
     {
-        context.batcher.box(this.area.x, this.area.y, this.area.ex(), this.area.ey(), BBSColors.raisedSurface());
+        context.batcher.box(this.area.x, this.area.y, this.area.ex(), this.area.ey(), BBSColors.a100());
 
         /* The block is the raised (light) surface, so inputs inside it drop to the deep surface to
          * stay readable - mirroring how the film editor scopes lightInputs for its dark panels. */

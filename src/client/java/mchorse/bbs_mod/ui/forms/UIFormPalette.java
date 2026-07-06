@@ -9,7 +9,6 @@ import mchorse.bbs_mod.ui.framework.elements.UIElement;
 import mchorse.bbs_mod.ui.framework.elements.utils.EventPropagation;
 import mchorse.bbs_mod.ui.help.IUIHelpBlocker;
 import mchorse.bbs_mod.BBSColors;
-import mchorse.bbs_mod.BBSSettings;
 import org.lwjgl.glfw.GLFW;
 
 import java.util.function.Consumer;
@@ -225,7 +224,7 @@ public class UIFormPalette extends UIElement implements IUIFormList, IUIHelpBloc
         {
             if (!this.immersive || this.list.isVisible())
             {
-                this.area.render(context.batcher, BBSColors.baseSurface());
+                this.area.render(context.batcher, BBSColors.a75());
             }
         }
 

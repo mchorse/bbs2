@@ -3,7 +3,6 @@ package mchorse.bbs_mod.ui.dashboard.textures;
 import mchorse.bbs_mod.BBSMod;
 import mchorse.bbs_mod.BBSModClient;
 import mchorse.bbs_mod.BBSColors;
-import mchorse.bbs_mod.BBSSettings;
 import mchorse.bbs_mod.graphics.texture.Texture;
 import mchorse.bbs_mod.graphics.window.Window;
 import mchorse.bbs_mod.l10n.keys.IKey;
@@ -348,14 +347,14 @@ public class UITexturePainter extends UIElement
          * surface tints the tool/layer columns and the icon bar to group the editing
          * controls, matching the surfaces used across the dashboard (see UIFilmPanel). A
          * soft fade still spills off the icon bar onto the canvas, anchoring it visually. */
-        this.content.area.render(context.batcher, BBSColors.baseSurface());
+        this.content.area.render(context.batcher, BBSColors.a75());
 
         this.renderChromeSurface(context, this.optionsHost.area);
     }
 
     private void renderChromeSurface(UIContext context, Area area)
     {
-        area.render(context.batcher, BBSColors.chromeSurface());
+        area.render(context.batcher, BBSColors.a50());
     }
 
     private void renderActiveToolHighlight(UIContext context)

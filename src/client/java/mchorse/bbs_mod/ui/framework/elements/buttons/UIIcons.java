@@ -1,7 +1,6 @@
 package mchorse.bbs_mod.ui.framework.elements.buttons;
 
 import mchorse.bbs_mod.BBSColors;
-import mchorse.bbs_mod.BBSSettings;
 import mchorse.bbs_mod.l10n.keys.IKey;
 import mchorse.bbs_mod.ui.dashboard.panels.UIDashboardPanels;
 import mchorse.bbs_mod.ui.framework.UIContext;
@@ -115,7 +114,7 @@ public class UIIcons extends UIClickable<UIIcons>
         float cellW = this.area.w / (float) count;
         int hovered = this.hover ? this.indexAt(context.mouseX) : -1;
 
-        this.area.render(context.batcher, BBSColors.deepSurface());
+        this.area.render(context.batcher, BBSColors.a25());
 
         for (int i = 0; i < count; i++)
         {
@@ -131,7 +130,7 @@ public class UIIcons extends UIClickable<UIIcons>
             }
             else if (cellHover)
             {
-                context.batcher.box(x1, this.area.y, x2, this.area.ey(), BBSColors.chromeSurface());
+                context.batcher.box(x1, this.area.y, x2, this.area.ey(), BBSColors.a50());
             }
 
             int iconColor = active ? Colors.WHITE : (cellHover ? Colors.LIGHTEST_GRAY : Colors.setA(Colors.WHITE, 0.6F));

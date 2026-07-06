@@ -1,7 +1,6 @@
 package mchorse.bbs_mod.ui.particles.utils;
 
 import mchorse.bbs_mod.BBSColors;
-import mchorse.bbs_mod.BBSSettings;
 import mchorse.bbs_mod.math.molang.expressions.MolangExpression;
 import mchorse.bbs_mod.ui.framework.UIContext;
 import mchorse.bbs_mod.ui.framework.elements.buttons.UIClickable;
@@ -72,7 +71,7 @@ public class UIMolangExpression extends UIClickable<UIMolangExpression>
     @Override
     protected void renderSkin(UIContext context)
     {
-        this.area.render(context.batcher, this.hover ? BBSColors.chromeSurface() : BBSColors.deepSurface());
+        this.area.render(context.batcher, this.hover ? BBSColors.a50() : BBSColors.a25());
 
         int gutter = this.area.h;
         int barX = this.area.x + gutter + 2;

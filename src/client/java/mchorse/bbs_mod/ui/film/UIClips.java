@@ -29,7 +29,6 @@ import mchorse.bbs_mod.ui.utils.Scale;
 import mchorse.bbs_mod.ui.utils.Scroll;
 import mchorse.bbs_mod.ui.utils.ScrollDirection;
 import mchorse.bbs_mod.ui.utils.UIUtils;
-import mchorse.bbs_mod.ui.utils.context.ContextMenuManager;
 import mchorse.bbs_mod.ui.utils.icons.Icons;
 import mchorse.bbs_mod.ui.utils.presets.UICopyPasteController;
 import mchorse.bbs_mod.ui.utils.presets.UIPresetContextMenu;
@@ -1761,10 +1760,10 @@ public class UIClips extends UIElement
 
         if (leftEdge > this.area.x)
         {
-            batcher.box(this.area.x, this.area.y, Math.min(leftEdge, this.area.ex()), this.area.ey(), BBSColors.chromeSurface());
+            batcher.box(this.area.x, this.area.y, Math.min(leftEdge, this.area.ex()), this.area.ey(), BBSColors.a50());
         }
 
-        area.render(batcher, BBSColors.deepSurface());
+        area.render(batcher, BBSColors.a25());
         batcher.clip(this.vertical.area.x, rulerBottom, this.vertical.area.ex(), this.vertical.area.ey(), context);
 
         for (int i = 0; i < this.layers; i++)
@@ -1773,7 +1772,7 @@ public class UIClips extends UIElement
 
             if (i % 2 != 0)
             {
-                batcher.box(leftEdge, ly, this.area.ex(), ly + h, BBSColors.baseSurface());
+                batcher.box(leftEdge, ly, this.area.ex(), ly + h, BBSColors.a75());
             }
         }
 

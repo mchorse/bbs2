@@ -1,5 +1,6 @@
 package mchorse.bbs_mod;
 
+import mchorse.bbs_mod.utils.colors.Color;
 import mchorse.bbs_mod.utils.colors.Colors;
 
 /**
@@ -16,12 +17,16 @@ public class BBSColors
 	/** Default secondary color: the lightest surface. The darker surfaces derive from it. */
 	public static final int DEFAULT_SECONDARY_COLOR = 0x1d2127;
 
-	/* Surfaces derive from the secondary color by darkening it (raised = secondary itself). */
-	private static final float BASE_DARKEN = 0.79F;
-	private static final float CHROME_DARKEN = 0.575F;
-	private static final float DEEP_DARKEN = 0.5F;
-	/* The divider is the one accent above the surfaces: the secondary color lifted toward white. */
-	private static final float DIVIDER_LIGHTEN = 0.09F;
+	/* Surfaces derive from a100 (the secondary color) by scaling its brightness down in equal steps. */
+	private static final float A75_DARKEN = 0.8F;
+	private static final float A50_DARKEN = 0.65F;
+	private static final float A25_DARKEN = 0.5F;
+	/* As a surface darkens its shadow is pushed a touch cooler (hue) and richer (saturation) so the
+	 * deep panels read as tinted shade rather than flat, muddy grey. Both scale with how dark it is. */
+	private static final float SHADE_HUE_SHIFT = -36F / 360F;
+	private static final float SHADE_SATURATION = 0.25F;
+	/* a125 is the one accent above the surfaces: the secondary color lifted toward white. */
+	private static final float A125_LIGHTEN = 0.18F;
 
 	/**
 	 * Render-scoped: the film editor sets this so its inputs stay light on its dark panels.
@@ -49,39 +54,56 @@ public class BBSColors
 	}
 
 	/**
-	 * Resolve a background surface by DERIVING it from the customizable secondary color: {@code darken}
-	 * = 1 is the secondary color itself (the lightest surface), lower values darken it.
+	 * Resolve a background surface by DERIVING it from the customizable secondary color. {@code darken}
+	 * = 1 returns the secondary color itself (the reference surface, {@link #a100()}); lower values
+	 * darken it. Darkening isn't a flat multiply: the brightness (HSV value) scales by {@code darken},
+	 * while the hue drifts cooler and the saturation rises in proportion to how dark the surface is.
 	 */
 	private static int getSurface(float darken)
 	{
 		int secondary = secondaryColor();
 
-		return Colors.opaque(darken >= 1F ? secondary : Colors.mulRGB(secondary, darken));
+		if (darken >= 1F)
+		{
+			return Colors.opaque(secondary);
+		}
+
+		Color rgb = new Color().set(secondary);
+		Color hsv = Colors.RGBtoHSV(rgb.r, rgb.g, rgb.b);
+		float shade = 1F - darken;
+
+		float hue = hsv.r + SHADE_HUE_SHIFT * shade;
+		float saturation = Math.min(1F, hsv.g + SHADE_SATURATION * shade);
+		float value = hsv.b * darken;
+
+		hue -= (float) Math.floor(hue);
+
+		return Colors.opaque(Colors.HSVtoRGB(hue, saturation, value).getARGBColor());
 	}
 
-	public static int chromeSurface()
+	public static int a25()
 	{
-		return getSurface(CHROME_DARKEN);
+		return getSurface(A25_DARKEN);
 	}
 
-	public static int baseSurface()
+	public static int a50()
 	{
-		return getSurface(BASE_DARKEN);
+		return getSurface(A50_DARKEN);
 	}
 
-	public static int raisedSurface()
+	public static int a75()
+	{
+		return getSurface(A75_DARKEN);
+	}
+
+	public static int a100()
 	{
 		return getSurface(1F);
 	}
 
-	public static int deepSurface()
+	public static int a125()
 	{
-		return getSurface(DEEP_DARKEN);
-	}
-
-	public static int dividerColor()
-	{
-		return Colors.opaque(Colors.lerpRGB(secondaryColor(), Colors.WHITE, DIVIDER_LIGHTEN));
+		return Colors.opaque(Colors.lerpRGB(secondaryColor(), Colors.WHITE, A125_LIGHTEN));
 	}
 
 	public static int color(int color, int alpha)
@@ -96,7 +118,7 @@ public class BBSColors
 
 	public static int inputSurface()
 	{
-		return lightInputs ? raisedSurface() : deepSurface();
+		return lightInputs ? a100() : a25();
 	}
 
 	public static int panelShadowOpaqueColor()

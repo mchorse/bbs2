@@ -733,7 +733,7 @@ public class UIModelBlockPanel extends UIDashboardPanel implements IFlightSuppor
 
         if (this.sidebar.isVisible())
         {
-            this.sidebar.area.render(context.batcher, BBSColors.baseSurface());
+            this.sidebar.area.render(context.batcher, BBSColors.a75());
         }
 
         super.render(context);

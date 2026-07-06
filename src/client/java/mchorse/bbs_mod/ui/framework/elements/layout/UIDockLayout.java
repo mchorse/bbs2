@@ -1,7 +1,6 @@
 package mchorse.bbs_mod.ui.framework.elements.layout;
 
 import mchorse.bbs_mod.BBSColors;
-import mchorse.bbs_mod.BBSSettings;
 import mchorse.bbs_mod.settings.values.base.BaseValue;
 import mchorse.bbs_mod.settings.values.ui.EditorLayoutNode;
 import mchorse.bbs_mod.ui.dashboard.panels.UIDashboardPanels;
@@ -50,8 +49,6 @@ public class UIDockLayout extends UIElement
     private static final float DROP_EDGE_MARGIN = 0.2F;
     private static final int EDITOR_MIN_SIZE_FOR_PX_HANDLES = 10;
     private static final int DOCK_STACK_TABS_HEIGHT_PX = 20;
-    private static final int PANEL_GAP_PX = 4;
-    private static final float PANEL_EDGE_EPS = 0.001F;
 
     private final Map<String, UIElement> panelById = new LinkedHashMap<>();
     private final Map<String, Icon> iconById = new HashMap<>();
@@ -857,64 +854,9 @@ public class UIDockLayout extends UIElement
         }
     }
 
-    private float[] framelessStackRect(List<DockStackInfo> stackInfos)
-    {
-        if (this.framelessPanelId == null)
-        {
-            return null;
-        }
-
-        for (DockStackInfo info : stackInfos)
-        {
-            if (info.panelIds.contains(this.framelessPanelId))
-            {
-                return new float[] {info.x, info.y, info.w, info.h};
-            }
-        }
-
-        return null;
-    }
-
-    /**
-     * Per-edge gaps so seams between panels don't double up: a full gap where a side does not get
-     * a matching half from the other side (the outer edge or the frameless panel), and a half gap
-     * where a regular neighbour meets it. Returns left, top, right, bottom offsets in pixels.
-     */
-    private int[] panelGutter(DockStackInfo info, float[] frameless)
-    {
-        int half = PANEL_GAP_PX / 2;
-        float x = info.x, y = info.y, w = info.w, h = info.h;
-
-        boolean left = x <= PANEL_EDGE_EPS;
-        boolean top = y <= PANEL_EDGE_EPS;
-        boolean right = x + w >= 1F - PANEL_EDGE_EPS;
-        boolean bottom = y + h >= 1F - PANEL_EDGE_EPS;
-
-        if (frameless != null)
-        {
-            float vx = frameless[0], vy = frameless[1], vw = frameless[2], vh = frameless[3];
-            boolean spanY = y < vy + vh - PANEL_EDGE_EPS && y + h > vy + PANEL_EDGE_EPS;
-            boolean spanX = x < vx + vw - PANEL_EDGE_EPS && x + w > vx + PANEL_EDGE_EPS;
-
-            left |= spanY && Math.abs(x - (vx + vw)) <= PANEL_EDGE_EPS;
-            right |= spanY && Math.abs((x + w) - vx) <= PANEL_EDGE_EPS;
-            top |= spanX && Math.abs(y - (vy + vh)) <= PANEL_EDGE_EPS;
-            bottom |= spanX && Math.abs((y + h) - vy) <= PANEL_EDGE_EPS;
-        }
-
-        return new int[] {
-            left ? PANEL_GAP_PX : half,
-            top ? PANEL_GAP_PX : half,
-            right ? PANEL_GAP_PX : half,
-            bottom ? PANEL_GAP_PX : half
-        };
-    }
-
     private void applyPanelBoundsFromStacks(List<DockStackInfo> stackInfos)
     {
         this.dockStackByPanelId.clear();
-
-        float[] frameless = this.framelessStackRect(stackInfos);
 
         for (DockStackInfo info : stackInfos)
         {
@@ -929,13 +871,11 @@ public class UIDockLayout extends UIElement
                     continue;
                 }
 
-                int[] g = this.isFrameless(panelId) ? new int[4] : this.panelGutter(info, frameless);
-
                 panel.relative(this)
-                    .x(info.x, g[0])
-                    .y(info.y, topOffset + g[1])
-                    .w(info.w, -g[0] - g[2])
-                    .h(info.h, -topOffset - g[1] - g[3]);
+                    .x(info.x)
+                    .y(info.y, topOffset)
+                    .w(info.w)
+                    .h(info.h, -topOffset);
                 this.dockStackByPanelId.put(panelId, info);
             }
         }
@@ -950,8 +890,6 @@ public class UIDockLayout extends UIElement
 
         this.dockStackTabs.clear();
 
-        float[] frameless = this.framelessStackRect(stackInfos);
-
         for (DockStackInfo info : stackInfos)
         {
             if (!info.isStacked())
@@ -961,9 +899,8 @@ public class UIDockLayout extends UIElement
 
             UIDockStackTabs tabs = new UIDockStackTabs(this);
             tabs.configure(info);
-            int[] g = this.panelGutter(info, frameless);
 
-            tabs.relative(this).x(info.x, g[0]).y(info.y, g[1]).w(info.w, -g[0] - g[2]).h(DOCK_STACK_TABS_HEIGHT_PX);
+            tabs.relative(this).x(info.x).y(info.y).w(info.w).h(DOCK_STACK_TABS_HEIGHT_PX);
             this.dockStackTabs.add(tabs);
             this.add(tabs);
         }
@@ -994,17 +931,14 @@ public class UIDockLayout extends UIElement
             }
         }
 
-        float[] frameless = this.framelessStackRect(stackInfos);
-
         for (int i = 0; i < stackedInfos.size(); i++)
         {
             UIDockStackTabs tabs = this.dockStackTabs.get(i);
             DockStackInfo info = stackedInfos.get(i);
 
             tabs.configure(info);
-            int[] g = this.panelGutter(info, frameless);
 
-            tabs.relative(this).x(info.x, g[0]).y(info.y, g[1]).w(info.w, -g[0] - g[2]).h(DOCK_STACK_TABS_HEIGHT_PX);
+            tabs.relative(this).x(info.x).y(info.y).w(info.w).h(DOCK_STACK_TABS_HEIGHT_PX);
         }
 
         return true;
@@ -1018,7 +952,6 @@ public class UIDockLayout extends UIElement
         }
 
         int editorHeight = Math.max(1, this.area.h);
-        float[] frameless = this.framelessStackRect(stackInfos);
 
         for (DockStackInfo info : stackInfos)
         {
@@ -1030,12 +963,11 @@ public class UIDockLayout extends UIElement
             }
 
             float tabsOffset = info.isStacked() ? (float) DOCK_STACK_TABS_HEIGHT_PX / editorHeight : 0F;
-            int[] g = this.isFrameless(info.activePanelId) ? new int[4] : this.panelGutter(info, frameless);
 
             handle.relative(this)
-                .x(info.x, g[0])
-                .y(info.y + tabsOffset + DRAG_HANDLE_TOP_OFFSET_NORM, g[1])
-                .w(info.w, -g[0] - g[2])
+                .x(info.x)
+                .y(info.y + tabsOffset + DRAG_HANDLE_TOP_OFFSET_NORM)
+                .w(info.w)
                 .h(DRAG_HANDLE_HEIGHT_NORM);
             handle.setVisible(!this.layoutLocked);
         }
@@ -1176,7 +1108,7 @@ public class UIDockLayout extends UIElement
 
     private void renderPanelSurfaces(UIContext context)
     {
-        this.area.render(context.batcher, BBSColors.baseSurface());
+        this.area.render(context.batcher, BBSColors.a75());
 
         for (Map.Entry<String, UIElement> entry : this.panelById.entrySet())
         {
@@ -1184,7 +1116,7 @@ public class UIDockLayout extends UIElement
 
             if (panel.isVisible() && !this.isFrameless(entry.getKey()))
             {
-                panel.area.render(context.batcher, BBSColors.deepSurface());
+                panel.area.render(context.batcher, BBSColors.a25());
             }
         }
     }
@@ -1351,7 +1283,7 @@ public class UIDockLayout extends UIElement
             int y = this.area.y;
             int ey = this.area.ey();
 
-            context.batcher.box(this.area.x, this.area.y, this.area.ex(), this.area.ey(), BBSColors.chromeSurface());
+            context.batcher.box(this.area.x, this.area.y, this.area.ex(), this.area.ey(), BBSColors.a50());
 
             for (int i = 0; i < this.panelIds.size(); i++)
             {

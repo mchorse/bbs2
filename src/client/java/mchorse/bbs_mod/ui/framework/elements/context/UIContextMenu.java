@@ -1,11 +1,9 @@
 package mchorse.bbs_mod.ui.framework.elements.context;
 
 import mchorse.bbs_mod.BBSColors;
-import mchorse.bbs_mod.BBSSettings;
 import mchorse.bbs_mod.ui.framework.UIContext;
 import mchorse.bbs_mod.ui.framework.elements.UIElement;
 import mchorse.bbs_mod.ui.framework.elements.utils.EventPropagation;
-import mchorse.bbs_mod.utils.colors.Colors;
 import org.lwjgl.glfw.GLFW;
 
 public abstract class UIContextMenu extends UIElement
@@ -61,6 +59,6 @@ public abstract class UIContextMenu extends UIElement
     protected void renderBackground(UIContext context)
     {
         context.batcher.dropShadow(this.area.x, this.area.y, this.area.ex(), this.area.ey(), 10, BBSColors.panelShadowOpaqueColor(), BBSColors.panelShadowTransparentColor());
-        this.area.render(context.batcher, BBSColors.raisedSurface());
+        this.area.render(context.batcher, BBSColors.a100());
     }
 }

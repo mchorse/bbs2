@@ -926,7 +926,7 @@ public class UIKeyframeDopeSheet implements IUIKeyframeGraph
         {
             int leftEx = Math.min(startX, area.ex());
 
-            context.batcher.box(area.x, contentY, leftEx, area.ey(), BBSColors.chromeSurface());
+            context.batcher.box(area.x, contentY, leftEx, area.ey(), BBSColors.a50());
         }
 
         int endX = this.keyframes.toGraphX(this.keyframes.getDuration());
@@ -934,7 +934,7 @@ public class UIKeyframeDopeSheet implements IUIKeyframeGraph
         {
             int rightX = Math.max(endX, area.x);
 
-            context.batcher.box(rightX, contentY, area.ex(), area.ey(), BBSColors.chromeSurface());
+            context.batcher.box(rightX, contentY, area.ex(), area.ey(), BBSColors.a50());
         }
     }
 
@@ -944,7 +944,7 @@ public class UIKeyframeDopeSheet implements IUIKeyframeGraph
         int w = this.keyframes.getLabelWidth();
 
         /* Render background */
-        context.batcher.box(area.x + w - 1, area.y, area.x + w, area.ey(), BBSColors.dividerColor());
+        context.batcher.box(area.x + w - 1, area.y, area.x + w, area.ey(), BBSColors.a125());
 
         context.batcher.clip(area.x, area.y, area.x + w, area.ey(), context);
         this.renderLabelElements(context, builder, matrix, area, elements, offset, y, w);
@@ -1101,13 +1101,13 @@ public class UIKeyframeDopeSheet implements IUIKeyframeGraph
         int by = this.getTrackBodyY(y);
         int bh = this.getTrackBodyHeight();
         int row = Math.max(0, (y - TimelineRulerRenderer.getTimelineBottom(area)) / Math.max(1, (int) this.trackHeight));
-        int surface = row % 2 == 0 ? BBSColors.deepSurface() : BBSColors.baseSurface();
+        int surface = row % 2 == 0 ? BBSColors.a25() : BBSColors.a75();
 
         context.batcher.box(area.x, by, area.ex(), by + bh, surface);
 
         if (hover)
         {
-            context.batcher.box(area.x, by, area.ex(), by + bh, BBSColors.color(BBSColors.raisedSurface(), Colors.A25));
+            context.batcher.box(area.x, by, area.ex(), by + bh, BBSColors.color(BBSColors.a100(), Colors.A25));
         }
     }
 
@@ -1139,13 +1139,13 @@ public class UIKeyframeDopeSheet implements IUIKeyframeGraph
 
         int trackWidth = BBSSettings.editorTrackWidth.get();
 
-        int surface = row % 2 == 0 ? BBSColors.deepSurface() : BBSColors.baseSurface();
+        int surface = row % 2 == 0 ? BBSColors.a25() : BBSColors.a75();
 
         context.batcher.box(area.x, by, area.ex(), by + bh, surface);
 
         if (hover)
         {
-            context.batcher.box(area.x, by, area.ex(), by + bh, BBSColors.color(BBSColors.raisedSurface(), Colors.A25));
+            context.batcher.box(area.x, by, area.ex(), by + bh, BBSColors.color(BBSColors.a100(), Colors.A25));
         }
 
         builder.begin(VertexFormat.DrawMode.QUADS, VertexFormats.POSITION_COLOR);

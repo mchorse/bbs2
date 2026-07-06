@@ -996,17 +996,17 @@ public class UITexturePicker extends UIElement implements IImportPathProvider, I
     @Override
     public void render(UIContext context)
     {
-        context.batcher.box(this.area.x, this.area.y, this.area.ex(), this.area.ey(), BBSColors.raisedSurface());
+        context.batcher.box(this.area.x, this.area.y, this.area.ex(), this.area.ey(), BBSColors.a100());
 
         /* Both columns are raised panels on the base backdrop, for contrast/structure */
         if (this.navigator.isVisible())
         {
-            context.batcher.box(this.navigator.area.x, this.navigator.area.y, this.navigator.area.ex(), this.navigator.area.ey(), BBSColors.baseSurface());
+            context.batcher.box(this.navigator.area.x, this.navigator.area.y, this.navigator.area.ex(), this.navigator.area.ey(), BBSColors.a75());
         }
 
         if (this.preview.isVisible())
         {
-            context.batcher.box(this.preview.area.x, this.preview.area.y, this.preview.area.ex(), this.preview.area.ey(), BBSColors.baseSurface());
+            context.batcher.box(this.preview.area.x, this.preview.area.y, this.preview.area.ex(), this.preview.area.ey(), BBSColors.a75());
             this.renderPreview(context);
 
             /* Backdrop for the icon bar, matching UIPropTransform's spaces bar */
@@ -1052,7 +1052,7 @@ public class UITexturePicker extends UIElement implements IImportPathProvider, I
         int innerY = boxY + 2;
 
         /* Dimmed checker (white at 0.7) so bright textures don't blend into the backdrop */
-        context.batcher.box(boxX, boxY, boxX + PREVIEW, boxY + PREVIEW, BBSColors.chromeSurface());
+        context.batcher.box(boxX, boxY, boxX + PREVIEW, boxY + PREVIEW, BBSColors.a50());
         context.batcher.iconArea(Icons.CHECKBOARD, Colors.setA(Colors.WHITE, 0.7F), innerX, innerY, inner, inner);
 
         Link link = this.multiLink != null ? this.multiLink : this.current;

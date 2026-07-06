@@ -217,8 +217,8 @@ public class UIDashboardPanels extends UIElement
         Area area = this.taskBar.area;
         Area a = this.pinned.area;
 
-        context.batcher.box(area.x, area.y, area.ex(), area.ey(), BBSColors.chromeSurface());
-        context.batcher.box(a.ex() + 2, a.y + 3, a.ex() + 3, a.ey() - 3, BBSColors.dividerColor());
+        context.batcher.box(area.x, area.y, area.ex(), area.ey(), BBSColors.a50());
+        context.batcher.box(a.ex() + 2, a.y + 3, a.ex() + 3, a.ey() - 3, BBSColors.a125());
     }
 
     public static class PanelEvent extends UIEvent<UIDashboardPanels>

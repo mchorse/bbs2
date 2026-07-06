@@ -671,7 +671,7 @@ public abstract class UIDataDashboardPanel <T extends ValueGroup> extends UICRUD
         }
         else if (hover)
         {
-            context.batcher.box(area.x, area.y, area.ex(), area.ey(), BBSColors.color(BBSColors.raisedSurface(), Colors.A25));
+            context.batcher.box(area.x, area.y, area.ex(), area.ey(), BBSColors.color(BBSColors.a100(), Colors.A25));
         }
     }
 
@@ -685,7 +685,7 @@ public abstract class UIDataDashboardPanel <T extends ValueGroup> extends UICRUD
         Area area = separator.area;
         int x = area.mx();
 
-        context.batcher.box(x, area.y + 3, x + 1, area.ey() - 3, BBSColors.dividerColor());
+        context.batcher.box(x, area.y + 3, x + 1, area.ey() - 3, BBSColors.a125());
     }
 
     @Override

@@ -84,11 +84,11 @@ public class TimelineRulerRenderer
         int visibleEx = Math.min(area.ex(), timelineEndX);
 
         context.batcher.clip(area, context);
-        context.batcher.box(area.x, area.y, area.ex(), rulerBottom, BBSColors.chromeSurface());
+        context.batcher.box(area.x, area.y, area.ex(), rulerBottom, BBSColors.a50());
 
         if (visibleEx < area.ex())
         {
-            context.batcher.box(Math.max(area.x, visibleEx), area.y, area.ex(), rulerBottom, BBSColors.chromeSurface());
+            context.batcher.box(Math.max(area.x, visibleEx), area.y, area.ex(), rulerBottom, BBSColors.a50());
         }
 
         if (rulerDecorator != null)
@@ -100,10 +100,10 @@ public class TimelineRulerRenderer
 
         if (timelineBottom < rulerBottom)
         {
-            context.batcher.box(area.x, timelineBottom - 1, area.ex(), timelineBottom, BBSColors.color(BBSColors.dividerColor(), Colors.A50));
+            context.batcher.box(area.x, timelineBottom - 1, area.ex(), timelineBottom, BBSColors.color(BBSColors.a125(), Colors.A50));
         }
 
-        context.batcher.box(area.x, rulerBottom - 1, area.ex(), rulerBottom, BBSColors.color(BBSColors.dividerColor(), Colors.A75));
+        context.batcher.box(area.x, rulerBottom - 1, area.ex(), rulerBottom, BBSColors.color(BBSColors.a125(), Colors.A75));
         context.batcher.unclip(context);
     }
 
@@ -128,8 +128,8 @@ public class TimelineRulerRenderer
         int minor = minorStep(step, pxPerTick);
         int labelMargin = (int) Math.ceil(step * pxPerTick);
 
-        int majorColor = Colors.setA(BBSColors.dividerColor(), MAJOR_ALPHA);
-        int minorColor = Colors.setA(BBSColors.dividerColor(), MINOR_ALPHA);
+        int majorColor = Colors.setA(BBSColors.a125(), MAJOR_ALPHA);
+        int minorColor = Colors.setA(BBSColors.a125(), MINOR_ALPHA);
         int labelColor = Colors.setA(Colors.WHITE, LABEL_ALPHA);
 
         int lineBottom = timelineBottom - 1;
@@ -188,8 +188,8 @@ public class TimelineRulerRenderer
         int timelineEndX = durationTick > 0 ? toGraphX.applyAsInt(durationTick) : Integer.MAX_VALUE;
         int visibleEx = Math.min(area.ex(), timelineEndX);
 
-        int majorColor = Colors.setA(BBSColors.dividerColor(), GRID_MAJOR_ALPHA);
-        int minorColor = Colors.setA(BBSColors.dividerColor(), GRID_MINOR_ALPHA);
+        int majorColor = Colors.setA(BBSColors.a125(), GRID_MAJOR_ALPHA);
+        int minorColor = Colors.setA(BBSColors.a125(), GRID_MINOR_ALPHA);
 
         context.batcher.clip(area.x, top, area.ex(), area.ey(), context);
 

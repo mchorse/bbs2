@@ -1,7 +1,6 @@
 package mchorse.bbs_mod.ui.framework.elements.overlay;
 
 import mchorse.bbs_mod.BBSColors;
-import mchorse.bbs_mod.BBSSettings;
 import mchorse.bbs_mod.graphics.window.Window;
 import mchorse.bbs_mod.l10n.keys.IKey;
 import mchorse.bbs_mod.ui.Keys;
@@ -15,7 +14,6 @@ import mchorse.bbs_mod.ui.help.IUIHelpBlocker;
 import mchorse.bbs_mod.ui.utils.UI;
 import mchorse.bbs_mod.ui.utils.icons.Icons;
 import mchorse.bbs_mod.utils.colors.Colors;
-import org.lwjgl.glfw.GLFW;
 
 import java.util.function.Consumer;
 
@@ -175,8 +173,8 @@ public class UIOverlayPanel extends UIElement implements IUIHelpBlocker
     protected void renderBackground(UIContext context)
     {
         context.batcher.dropShadow(this.area.x, this.area.y, this.area.ex(), this.area.ey(), 10, BBSColors.panelShadowOpaqueColor(), BBSColors.panelShadowTransparentColor());
-        this.area.render(context.batcher, BBSColors.raisedSurface());
-        this.icons.area.render(context.batcher, BBSColors.chromeSurface());
+        this.area.render(context.batcher, BBSColors.a100());
+        this.icons.area.render(context.batcher, BBSColors.a50());
 
         if (this.close.area.isInside(context))
         {

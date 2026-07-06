@@ -354,7 +354,7 @@ public class UISettingsOverlayPanel extends UIOverlayPanel
         int y = this.content.area.y;
         int ey = this.content.area.ey();
 
-        context.batcher.box(x, y, x + SIDE_WIDTH, ey, BBSColors.chromeSurface());
+        context.batcher.box(x, y, x + SIDE_WIDTH, ey, BBSColors.a50());
 
         if (this.currentModule != null)
         {
@@ -466,7 +466,7 @@ public class UISettingsOverlayPanel extends UIOverlayPanel
             }
 
             context.batcher.text(this.label.get(), x, this.area.my(font.getHeight()) - 1, Colors.WHITE, true);
-            context.batcher.box(this.area.x, this.area.ey() - 1, this.area.ex(), this.area.ey(), BBSColors.dividerColor());
+            context.batcher.box(this.area.x, this.area.ey() - 1, this.area.ex(), this.area.ey(), BBSColors.a125());
 
             super.render(context);
         }
