@@ -158,7 +158,6 @@ public class UIModelModeEditor extends UIScrollView
         this.groupSection = new UISection(UIKeys.MODEL_EDITOR_MODEL_GROUP);
         this.groupSection.rememberAs("model_editor_model_group");
         this.groupSection.fields.add(this.groupTransform);
-        this.add(this.groupSection);
     }
 
     public UIPropTransform getGroupTransform()
@@ -227,7 +226,6 @@ public class UIModelModeEditor extends UIScrollView
         this.cubeSection.fields.add(UI.label(UIKeys.MODEL_EDITOR_MODEL_ROTATE), this.cubeRotate.row);
         this.cubeSection.fields.add(UI.label(UIKeys.MODEL_EDITOR_MODEL_INFLATE), this.cubeInflate);
         this.cubeSection.fields.add(editUVs);
-        this.add(this.cubeSection);
     }
 
     private void createMeshSection()
@@ -250,7 +248,6 @@ public class UIModelModeEditor extends UIScrollView
         this.meshSection.fields.add(UI.label(UIKeys.MODEL_EDITOR_MODEL_ORIGIN), this.meshOrigin.row);
         this.meshSection.fields.add(UI.label(UIKeys.MODEL_EDITOR_MODEL_ROTATE), this.meshRotate.row);
         this.meshSection.fields.add(UI.label(UIKeys.MODEL_EDITOR_MODEL_MATERIAL), this.meshMaterial);
-        this.add(this.meshSection);
     }
 
     /* Selection accessors */
@@ -654,9 +651,31 @@ public class UIModelModeEditor extends UIScrollView
         ModelMesh mesh = row == null ? null : row.mesh;
         boolean geometry = this.canEditGeometry();
 
-        this.groupSection.setVisible(group != null);
-        this.cubeSection.setVisible(geometry && cube != null);
-        this.meshSection.setVisible(geometry && mesh != null && !mesh.external);
+        /* Only the section matching the picked row lives in the sidebar — the
+         * others aren't hidden, they're absent, so no blank space is reserved */
+        UISection section = null;
+
+        if (group != null)
+        {
+            section = this.groupSection;
+        }
+        else if (geometry && cube != null)
+        {
+            section = this.cubeSection;
+        }
+        else if (geometry && mesh != null && !mesh.external)
+        {
+            section = this.meshSection;
+        }
+
+        this.remove(this.groupSection);
+        this.remove(this.cubeSection);
+        this.remove(this.meshSection);
+
+        if (section != null)
+        {
+            this.add(section);
+        }
 
         this.boundGroup = group;
 
