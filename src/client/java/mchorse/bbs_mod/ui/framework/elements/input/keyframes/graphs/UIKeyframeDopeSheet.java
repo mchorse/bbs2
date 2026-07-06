@@ -98,6 +98,9 @@ public class UIKeyframeDopeSheet implements IUIKeyframeGraph
     {
         this.sheetYCache.clear();
         this.dopeSheet.scrollSize = this.calculateLayout(this.elements, 0) + TOP_MARGIN;
+        /* Content just shrank/grew — keep the scroll within range (e.g. collapsing a group while
+         * scrolled to the bottom would otherwise leave the view stuck past the new end). */
+        this.dopeSheet.clamp();
     }
 
     private int calculateLayout(List<UIKeyframeElement> elements, int y)
