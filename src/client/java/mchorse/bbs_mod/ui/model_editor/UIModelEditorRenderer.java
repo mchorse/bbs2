@@ -17,6 +17,7 @@ import mchorse.bbs_mod.obj.shapes.ShapeKeys;
 import mchorse.bbs_mod.resources.Link;
 import mchorse.bbs_mod.ui.framework.UIBaseMenu;
 import mchorse.bbs_mod.ui.framework.UIContext;
+import mchorse.bbs_mod.ui.framework.elements.utils.FontRenderer;
 import mchorse.bbs_mod.ui.framework.elements.input.gizmo.UIGizmoTransformEditor;
 import mchorse.bbs_mod.ui.framework.elements.utils.StencilMap;
 import mchorse.bbs_mod.ui.framework.elements.utils.UIModelRenderer;
@@ -322,6 +323,49 @@ public class UIModelEditorRenderer extends UIModelRenderer implements GizmoViewp
         {
             this.gizmo.renderSphereHighlight(context);
         }
+
+        this.renderHoveredName(context);
+    }
+
+    /**
+     * The bone the picking stencil resolved under the cursor, or null when the
+     * cursor isn't over a bone of the edited model. Drives both the hover name
+     * label and (via the panel) any hover feedback in the sidebars.
+     */
+    public String getHoveredGroup()
+    {
+        if (!this.interactive.get() || !this.gizmoStencil.hasPicked())
+        {
+            return null;
+        }
+
+        Pair<Form, String> picked = this.gizmoStencil.getPicked();
+
+        return picked != null && picked.a == this.pickingForm && picked.b != null && !picked.b.isEmpty() ? picked.b : null;
+    }
+
+    /** Draw the hovered bone's name as a small label by the cursor (all modes). */
+    private void renderHoveredName(UIContext context)
+    {
+        if (!this.area.isInside(context))
+        {
+            return;
+        }
+
+        String bone = this.getHoveredGroup();
+
+        if (bone == null)
+        {
+            return;
+        }
+
+        FontRenderer font = context.batcher.getFont();
+        int tw = font.getWidth(bone);
+        int x = MathUtils.clamp(context.mouseX + 12, this.area.x, this.area.ex() - tw - 4);
+        int y = MathUtils.clamp(context.mouseY - 4, this.area.y, this.area.ey() - font.getHeight() - 2);
+
+        context.batcher.box(x - 3, y - 2, x + tw + 3, y + font.getHeight() + 1, Colors.A75);
+        context.batcher.text(bone, x, y, Colors.WHITE);
     }
 
     /**

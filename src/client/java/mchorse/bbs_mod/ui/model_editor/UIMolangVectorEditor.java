@@ -1,36 +1,21 @@
 package mchorse.bbs_mod.ui.model_editor;
 
 import mchorse.bbs_mod.cubic.data.animation.MolangVector;
-import mchorse.bbs_mod.data.types.DoubleType;
-import mchorse.bbs_mod.data.types.StringType;
-import mchorse.bbs_mod.math.molang.expressions.MolangExpression;
 import mchorse.bbs_mod.ui.framework.elements.UIElement;
-import mchorse.bbs_mod.ui.framework.elements.input.UITrackpad;
-import mchorse.bbs_mod.ui.framework.elements.input.text.UITextbox;
 import mchorse.bbs_mod.ui.utils.UIConstants;
 import mchorse.bbs_mod.utils.colors.Colors;
-import mchorse.bbs_mod.utils.keyframes.factories.KeyframeFactories;
 
 import java.util.function.Consumer;
 
 /**
  * Inline three-axis MoLang vector editor for the model animation editor's
- * sidebar. Each axis gets a trackpad for the common constant case and a text
- * field for full MoLang expressions, mirroring the old
- * {@code UIMolangVectorKeyframeFactory}. Both go through the MoLang data factory
- * so parsing uses the same parser the animation runtime evaluates with.
- *
- * Unlike the old value panel this doesn't own a keyframe: {@link #display} shows
- * the value sampled at the playhead, and editing a field fires the callback with
- * the whole vector so the host can key it at the playhead.
+ * sidebar: one {@link UIMolangTrackpad} per axis (x/y/z, colored R/G/B). Each
+ * axis shows the value sampled at the playhead and, on edit, the whole vector is
+ * pushed back to the host so it can key it there.
  */
 public class UIMolangVectorEditor extends UIElement
 {
-    private final UITrackpad[] constants = new UITrackpad[3];
-    private final UITextbox[] expressions = new UITextbox[3];
-
-    /** The current expression per axis; edits build the vector from these. */
-    private final MolangExpression[] current = new MolangExpression[3];
+    private final UIMolangTrackpad[] axes = new UIMolangTrackpad[3];
 
     private final Consumer<MolangVector> callback;
 
@@ -42,40 +27,12 @@ public class UIMolangVectorEditor extends UIElement
 
         for (int i = 0; i < 3; i++)
         {
-            final int axis = i;
+            UIMolangTrackpad axis = new UIMolangTrackpad(degrees, (expression) -> this.updateValue());
 
-            UITrackpad constant = new UITrackpad((v) ->
-            {
-                MolangExpression expression = KeyframeFactories.MOLANG.fromData(new DoubleType(v));
+            axis.textbox.setColor(colors[i]);
 
-                this.expressions[axis].setText(expression.toString());
-                this.current[axis] = expression;
-                this.updateValue();
-            });
-            constant.textbox.setColor(colors[i]);
-
-            if (degrees)
-            {
-                constant.degrees();
-            }
-
-            UITextbox expression = new UITextbox(10000, (text) ->
-            {
-                MolangExpression parsed = KeyframeFactories.MOLANG.fromData(new StringType(text));
-
-                if (MolangExpression.isExpressionConstant(parsed))
-                {
-                    this.constants[axis].setValue(parsed.get());
-                }
-
-                this.current[axis] = parsed;
-                this.updateValue();
-            });
-
-            this.constants[i] = constant;
-            this.expressions[i] = expression;
-
-            this.add(constant, expression);
+            this.axes[i] = axis;
+            this.add(axis);
         }
 
         this.column(UIConstants.MARGIN).vertical().stretch();
@@ -83,31 +40,21 @@ public class UIMolangVectorEditor extends UIElement
 
     private void updateValue()
     {
-        this.callback.accept(new MolangVector(this.current[0], this.current[1], this.current[2]));
+        this.callback.accept(new MolangVector(this.axes[0].getExpression(), this.axes[1].getExpression(), this.axes[2].getExpression()));
     }
 
     /**
      * Show the given vector's value (from the keyframe at the playhead, or a
-     * constant vector sampled between keyframes). Doesn't fire the callback.
+     * constant vector sampled between keyframes). Skips a field the user is
+     * actively editing so re-sampling doesn't fight the edit.
      */
     public void display(MolangVector value)
     {
         for (int i = 0; i < 3; i++)
         {
-            MolangExpression component = value.get(i);
-
-            this.current[i] = component;
-
-            /* Don't yank a field the user is actively editing (an edit re-samples
-             * the pose, which would otherwise reset the very field being typed in). */
-            if (!this.constants[i].isDragging() && !this.constants[i].textbox.isFocused() && MolangExpression.isExpressionConstant(component))
+            if (!this.axes[i].isDragging() && !this.axes[i].textbox.isFocused())
             {
-                this.constants[i].setValue(component.get());
-            }
-
-            if (!this.expressions[i].textbox.isFocused())
-            {
-                this.expressions[i].setText(component.toString());
+                this.axes[i].setExpression(value.get(i));
             }
         }
     }
@@ -117,10 +64,9 @@ public class UIMolangVectorEditor extends UIElement
     {
         super.setEnabled(enabled);
 
-        for (int i = 0; i < 3; i++)
+        for (UIMolangTrackpad axis : this.axes)
         {
-            this.constants[i].setEnabled(enabled);
-            this.expressions[i].setEnabled(enabled);
+            axis.setEnabled(enabled);
         }
     }
 }

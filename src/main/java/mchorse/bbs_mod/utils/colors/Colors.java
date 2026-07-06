@@ -13,6 +13,7 @@ public class Colors
     public static final int A90 = 0xee000000;
     public static final int A75 = 0xbb000000;
     public static final int A50 = 0x88000000;
+    public static final int A33 = 0x66000000;
     public static final int A25 = 0x44000000;
     public static final int A12 = 0x22000000;
     public static final int A6 = 0x11000000;

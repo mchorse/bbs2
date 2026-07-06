@@ -705,6 +705,10 @@ public class UITrackpad extends UIBaseTextbox
 
             FontRenderer font = context.batcher.getFont();
             String label = this.forcedLabel == null ? format(this.value) : this.forcedLabel.get();
+
+            /* Keep the value from spilling over the +/- increment zones on either side */
+            label = font.limitToWidth(label, this.area.w - this.plusOne.w * 2);
+
             int lx = this.area.mx(font.getWidth(label));
             int ly = this.area.my() - font.getHeight() / 2;
 

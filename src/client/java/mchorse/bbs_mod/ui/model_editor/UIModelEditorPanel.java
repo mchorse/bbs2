@@ -26,6 +26,7 @@ import mchorse.bbs_mod.ui.framework.elements.input.keyframes.UIKeyframeEditor;
 import mchorse.bbs_mod.ui.framework.elements.input.keyframes.UIKeyframeGroup;
 import mchorse.bbs_mod.ui.framework.elements.input.keyframes.UIKeyframeSheet;
 import mchorse.bbs_mod.ui.framework.elements.input.keyframes.UIKeyframes;
+import mchorse.bbs_mod.ui.framework.elements.input.keyframes.graphs.UIKeyframeDopeSheet;
 import mchorse.bbs_mod.ui.framework.elements.utils.UIDraggable;
 import mchorse.bbs_mod.ui.framework.elements.utils.UIRenderable;
 import mchorse.bbs_mod.ui.utils.icons.Icon;
@@ -33,7 +34,9 @@ import mchorse.bbs_mod.ui.utils.icons.Icons;
 import mchorse.bbs_mod.utils.Direction;
 import mchorse.bbs_mod.utils.MathUtils;
 import mchorse.bbs_mod.utils.colors.Colors;
+import mchorse.bbs_mod.utils.keyframes.Keyframe;
 import mchorse.bbs_mod.utils.keyframes.KeyframeChannel;
+import mchorse.bbs_mod.utils.keyframes.KeyframeSegment;
 import org.lwjgl.glfw.GLFW;
 
 /**
@@ -99,7 +102,9 @@ public class UIModelEditorPanel extends UIDataDashboardPanel<ModelEditorData>
         this.renderer.relative(this.sidebar).x(1F).wTo(this.editor.area, 1F).h(1F);
         this.renderer.setPosePreparer(this::prepareModelPose);
         this.renderer.setupGizmo(
-            () -> this.data != null && (this.mode == Mode.MODEL || this.mode == Mode.ANIMATION),
+            /* Picking (bone hover highlight + name) runs in every mode; the gizmo itself
+             * stays gated on there being a target group, so it only shows in model/animation */
+            () -> this.data != null,
             this::getGizmoGroup,
             () -> this.mode == Mode.ANIMATION ? this.animationView.getPoseTransform() : this.modelView.getGroupTransform(),
             this::pickBone,
@@ -233,7 +238,53 @@ public class UIModelEditorPanel extends UIDataDashboardPanel<ModelEditorData>
         else if (this.mode == Mode.ANIMATION)
         {
             this.animationView.selectGroup(bone);
+            this.selectBoneKeyframes(bone);
         }
+    }
+
+    /**
+     * Clicking a bone in the animation viewport also selects, in the dope sheet,
+     * the keyframe closest to the playhead on each of the bone's transform tracks
+     * (translate, scale, rotate).
+     */
+    private void selectBoneKeyframes(String bone)
+    {
+        if (bone == null || bone.isEmpty())
+        {
+            return;
+        }
+
+        UIKeyframeDopeSheet dope = this.keyframeEditor.view.getDopeSheet();
+        int tick = Math.round(this.animationView.getTick());
+
+        dope.clearSelection();
+
+        for (UIKeyframeSheet sheet : dope.getSheets())
+        {
+            if (sheet.id == null)
+            {
+                continue;
+            }
+
+            int slash = sheet.id.lastIndexOf('/');
+            String sheetBone = slash >= 0 ? sheet.id.substring(0, slash) : sheet.id;
+
+            if (!sheetBone.equals(bone))
+            {
+                continue;
+            }
+
+            KeyframeSegment segment = sheet.channel.find(tick);
+            Keyframe closest = segment == null ? null : segment.getClosest();
+
+            if (closest != null)
+            {
+                sheet.selection.add(closest);
+                dope.reveal(sheet);
+            }
+        }
+
+        dope.pickSelected();
     }
 
     /**
@@ -479,7 +530,7 @@ public class UIModelEditorPanel extends UIDataDashboardPanel<ModelEditorData>
         if (this.data != null)
         {
             this.editor.area.render(context.batcher, BBSColors.baseSurface());
-            this.renderer.area.render(context.batcher, Colors.A25);
+            this.renderer.area.render(context.batcher, Colors.A33);
         }
 
         super.render(context);
