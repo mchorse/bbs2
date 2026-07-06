@@ -31,6 +31,8 @@ public class BBSSettings
 	public static ValueInt primaryColor;
 	public static ValueInt secondaryColor;
 	public static ValueInt stencilHighlightColor;
+	public static ValueBoolean hideTooltips;
+	public static ValueBoolean hideShadows;
 	public static ValueBoolean enableTrackpadIncrements;
 	public static ValueBoolean enableTrackpadScrolling;
 	public static ValueInt userIntefaceScale;
@@ -274,6 +276,8 @@ public class BBSSettings
 		stencilHighlightColor = builder.getInt("stencil_highlight_color", 0x2EFFFFFF).colorAlpha();
 		editorTrackWidth = builder.getInt("track_width", 2, 1, 10);
 		keyframeDefaultShape = builder.getInt("keyframe_default_shape", 0, 0, KeyframeShape.values().length - 1);
+		hideTooltips = builder.getBoolean("hide_tooltips", false);
+		hideShadows = builder.getBoolean("hide_shadows", false);
 
 		builder.category("transformation", Icons.SCALE);
 		gizmos = builder.getBoolean("gizmos", true);
