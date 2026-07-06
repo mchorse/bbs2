@@ -38,7 +38,7 @@ import mchorse.bbs_mod.forms.forms.ModelForm;
 import mchorse.bbs_mod.forms.renderers.ModelFormRenderer;
 import mchorse.bbs_mod.graphics.window.Window;
 import mchorse.bbs_mod.l10n.keys.IKey;
-import mchorse.bbs_mod.math.molang.expressions.MolangExpression;
+import mchorse.bbs_mod.cubic.data.animation.MolangVector;
 import mchorse.bbs_mod.ui.film.ICursor;
 import mchorse.bbs_mod.ui.framework.UIContext;
 import mchorse.bbs_mod.ui.framework.elements.input.UIPropTransform;
@@ -1437,9 +1437,9 @@ public class UIReplaysEditorUtils
 
         for (AnimationPart value : animation.parts.values())
         {
-            for (KeyframeChannel<MolangExpression> channel : value.channels)
+            for (KeyframeChannel<MolangVector> channel : value.channels)
             {
-                for (Keyframe<MolangExpression> keyframe : channel.getKeyframes())
+                for (Keyframe<MolangVector> keyframe : channel.getKeyframes())
                 {
                     integers.add(keyframe.getTick());
                 }

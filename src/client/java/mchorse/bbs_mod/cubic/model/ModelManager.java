@@ -56,6 +56,8 @@ public class ModelManager implements IWatchDogListener
         /* the shared molang keyframe factory deserializes animation channels,
          * which requires the parser whose variables the animators update */
         KeyframeFactories.MOLANG.setParser(this.parser);
+        KeyframeFactories.MOLANG_VECTOR.setParser(this.parser);
+        KeyframeFactories.MOLANG_VECTOR_SCALE.setParser(this.parser);
 
         this.setupLoaders();
     }

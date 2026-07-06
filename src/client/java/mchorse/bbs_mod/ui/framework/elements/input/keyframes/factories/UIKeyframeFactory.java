@@ -55,6 +55,8 @@ public abstract class UIKeyframeFactory <T> extends UIElement
         register(KeyframeFactories.INTEGER, UIIntegerKeyframeFactory::new);
         register(KeyframeFactories.LINK, UILinkKeyframeFactory::new);
         register(KeyframeFactories.MOLANG, UIMolangKeyframeFactory::new);
+        register(KeyframeFactories.MOLANG_VECTOR, UIMolangVectorKeyframeFactory::new);
+        register(KeyframeFactories.MOLANG_VECTOR_SCALE, UIMolangVectorKeyframeFactory::new);
         register(KeyframeFactories.POSE, UIPoseKeyframeFactory::new);
         register(KeyframeFactories.IK, UIIKKeyframeFactory::new);
         register(KeyframeFactories.PHYSICS, UIPhysicsKeyframeFactory::new);

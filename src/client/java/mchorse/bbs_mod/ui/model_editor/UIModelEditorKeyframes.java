@@ -1,6 +1,7 @@
 package mchorse.bbs_mod.ui.model_editor;
 
 import mchorse.bbs_mod.cubic.data.animation.Animation;
+import mchorse.bbs_mod.graphics.window.Window;
 import mchorse.bbs_mod.ui.film.UIClips;
 import mchorse.bbs_mod.ui.framework.UIContext;
 import mchorse.bbs_mod.ui.framework.elements.input.keyframes.UIKeyframes;
@@ -11,7 +12,8 @@ import java.util.function.Consumer;
 /**
  * The model editor's dope sheet: a plain keyframes editor plus the
  * animation playhead — drawn as the film-style cursor and scrubbed by
- * clicking/dragging the ruler strip at the top.
+ * clicking/dragging the ruler strip at the top or any empty timeline space
+ * (see {@link #canScrub}).
  */
 public class UIModelEditorKeyframes extends UIKeyframes
 {
@@ -40,9 +42,7 @@ public class UIModelEditorKeyframes extends UIKeyframes
     @Override
     public boolean subMouseClicked(UIContext context)
     {
-        boolean insideRuler = this.graphArea.isInside(context) && context.mouseY <= this.area.y + RULER_HEIGHT;
-
-        if (context.mouseButton == 0 && insideRuler && this.animationEditor.getSelectedAnimation() != null)
+        if (context.mouseButton == 0 && this.animationEditor.getSelectedAnimation() != null && this.canScrub(context))
         {
             this.scrubbing = true;
             this.scrub(context);
@@ -51,6 +51,30 @@ public class UIModelEditorKeyframes extends UIKeyframes
         }
 
         return super.subMouseClicked(context);
+    }
+
+    /**
+     * Whether a left click here should scrub the playhead. That's the ruler
+     * strip at the top, plus any empty timeline space — a click with no
+     * keyframe under the cursor and no selection/edit modifier held, which
+     * the base editor would otherwise ignore. Keyframe dragging, marquee
+     * selection (shift) and the ctrl/alt column ops keep precedence.
+     */
+    private boolean canScrub(UIContext context)
+    {
+        if (!this.graphArea.isInside(context))
+        {
+            return false;
+        }
+
+        if (context.mouseY <= this.area.y + RULER_HEIGHT)
+        {
+            return true;
+        }
+
+        boolean modifier = Window.isCtrlPressed() || Window.isAltPressed() || Window.isShiftPressed();
+
+        return !modifier && this.getGraph().findKeyframe(context.mouseX, context.mouseY) == null;
     }
 
     @Override

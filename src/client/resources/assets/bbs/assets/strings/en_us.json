@@ -1101,7 +1101,6 @@
 	"bbs.ui.model_editor.animation.duration": "Duration (seconds)",
 	"bbs.ui.model_editor.animation.loop": "Loop",
 	"bbs.ui.model_editor.animation.no_bone": "Click a bone in the viewport to pose it...",
-	"bbs.ui.model_editor.animation.playhead": "Playhead (ticks)",
 	"bbs.ui.model_editor.animation.remove": "Remove animation",
 	"bbs.ui.model_editor.animation.rename": "Rename animation",
 	"bbs.ui.model_editor.config.anchor": "Anchor bone",

@@ -10,6 +10,7 @@ import mchorse.bbs_mod.cubic.ModelInstance;
 import mchorse.bbs_mod.cubic.data.animation.Animation;
 import mchorse.bbs_mod.cubic.data.animation.AnimationPart;
 import mchorse.bbs_mod.cubic.data.animation.Animations;
+import mchorse.bbs_mod.cubic.data.animation.MolangVector;
 import mchorse.bbs_mod.cubic.model.ModelManager;
 import mchorse.bbs_mod.cubic.model.bobj.BOBJModel;
 import mchorse.bbs_mod.data.types.MapType;
@@ -21,6 +22,7 @@ import mchorse.bbs_mod.resources.AssetProvider;
 import mchorse.bbs_mod.resources.Link;
 import mchorse.bbs_mod.utils.keyframes.Keyframe;
 import mchorse.bbs_mod.utils.keyframes.KeyframeChannel;
+import mchorse.bbs_mod.utils.keyframes.factories.KeyframeFactories;
 
 import java.io.InputStream;
 import java.util.ArrayList;
@@ -181,27 +183,28 @@ public class BOBJModelLoader implements IModelLoader
         {
             AnimationPart part = new AnimationPart(parser);
 
+            /* BOBJ stores each axis as an independent channel; collect them
+             * per transform, then merge into the vector channels the part
+             * actually stores */
+            KeyframeChannel<MolangExpression>[] location = this.axisChannels();
+            KeyframeChannel<MolangExpression>[] scale = this.axisChannels();
+            KeyframeChannel<MolangExpression>[] rotation = this.axisChannels();
+
             for (BOBJChannel channel : entry.getValue().channels)
             {
-                if (channel.path.equals("location"))
+                if (channel.index < 0 || channel.index > 2)
                 {
-                    if (channel.index == 0) this.copyKeyframes(parser, part.x, channel);
-                    else if (channel.index == 1) this.copyKeyframes(parser, part.y, channel);
-                    else if (channel.index == 2) this.copyKeyframes(parser, part.z, channel);
+                    continue;
                 }
-                else if (channel.path.equals("scale"))
-                {
-                    if (channel.index == 0) this.copyKeyframes(parser, part.sx, channel);
-                    else if (channel.index == 1) this.copyKeyframes(parser, part.sy, channel);
-                    else if (channel.index == 2) this.copyKeyframes(parser, part.sz, channel);
-                }
-                else
-                {
-                    if (channel.index == 0) this.copyKeyframes(parser, part.rx, channel);
-                    else if (channel.index == 1) this.copyKeyframes(parser, part.ry, channel);
-                    else if (channel.index == 2) this.copyKeyframes(parser, part.rz, channel);
-                }
+
+                if (channel.path.equals("location")) this.copyKeyframes(parser, location[channel.index], channel);
+                else if (channel.path.equals("scale")) this.copyKeyframes(parser, scale[channel.index], channel);
+                else this.copyKeyframes(parser, rotation[channel.index], channel);
             }
+
+            AnimationPart.fillVectorFromAxes(part.translate, location[0], location[1], location[2], MolangParser.ZERO);
+            AnimationPart.fillVectorFromAxes(part.scale, scale[0], scale[1], scale[2], MolangParser.ONE);
+            AnimationPart.fillVectorFromAxes(part.rotate, rotation[0], rotation[1], rotation[2], MolangParser.ZERO);
 
             animation.parts.put(entry.getKey(), part);
         }
@@ -217,12 +220,27 @@ public class BOBJModelLoader implements IModelLoader
 
             this.fillHeadVariables(parser, head);
         }
-        else if (head.rx.isEmpty())
+        else if (head.rotate.isEmpty())
         {
             this.fillHeadVariables(parser, head);
         }
 
         animation.setLength(value.getDuration() / 20F);
+    }
+
+    /**
+     * Three empty scalar Molang channels (x, y, z) used as a scratch buffer
+     * while converting a BOBJ transform into a single vector channel.
+     */
+    @SuppressWarnings("unchecked")
+    private KeyframeChannel<MolangExpression>[] axisChannels()
+    {
+        return new KeyframeChannel[]
+        {
+            new KeyframeChannel<MolangExpression>("x", KeyframeFactories.MOLANG),
+            new KeyframeChannel<MolangExpression>("y", KeyframeFactories.MOLANG),
+            new KeyframeChannel<MolangExpression>("z", KeyframeFactories.MOLANG)
+        };
     }
 
     private void copyKeyframes(MolangParser parser, KeyframeChannel<MolangExpression> keyframeChannel, BOBJChannel channel)
@@ -255,8 +273,10 @@ public class BOBJModelLoader implements IModelLoader
 
     private void fillHeadVariables(MolangParser parser, AnimationPart head)
     {
-        head.rx.insert(0F, parseExpression(parser, "query.head_pitch / 180 * " + Math.PI));
-        head.ry.insert(0F, parseExpression(parser, "-query.head_yaw / 180 * " + Math.PI));
+        MolangExpression pitch = parseExpression(parser, "query.head_pitch / 180 * " + Math.PI);
+        MolangExpression yaw = parseExpression(parser, "-query.head_yaw / 180 * " + Math.PI);
+
+        head.rotate.insert(0F, new MolangVector(pitch, yaw, MolangParser.ZERO));
     }
 
     private static MolangExpression parseExpression(MolangParser parser, String expression)

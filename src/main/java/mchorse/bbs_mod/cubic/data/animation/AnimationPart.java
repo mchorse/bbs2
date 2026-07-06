@@ -4,11 +4,8 @@ import mchorse.bbs_mod.data.IMapSerializable;
 import mchorse.bbs_mod.data.types.BaseType;
 import mchorse.bbs_mod.data.types.ListType;
 import mchorse.bbs_mod.data.types.MapType;
-import mchorse.bbs_mod.data.types.StringType;
-import mchorse.bbs_mod.math.Constant;
 import mchorse.bbs_mod.math.molang.MolangParser;
 import mchorse.bbs_mod.math.molang.expressions.MolangExpression;
-import mchorse.bbs_mod.math.molang.expressions.MolangValue;
 import mchorse.bbs_mod.utils.interps.IInterp;
 import mchorse.bbs_mod.utils.keyframes.Keyframe;
 import mchorse.bbs_mod.utils.keyframes.KeyframeChannel;
@@ -17,23 +14,23 @@ import mchorse.bbs_mod.utils.keyframes.factories.KeyframeFactories;
 import java.util.List;
 import java.util.TreeSet;
 
+/**
+ * A bone's animation channels. The three transforms — translate, scale and
+ * rotate — are each a single {@link KeyframeChannel} of {@link MolangVector}
+ * keyframes, one keyframe carrying all three axes at a shared time. That is
+ * congruent with the model data format, which stores each keyframe as a
+ * {@code [timeSeconds, interp, x, y, z]} entry, so serialization is a direct
+ * one-to-one mapping (no per-axis merging).
+ */
 public class AnimationPart implements IMapSerializable
 {
-    public final KeyframeChannel<MolangExpression> x = new KeyframeChannel<>("x", KeyframeFactories.MOLANG);
-    public final KeyframeChannel<MolangExpression> y = new KeyframeChannel<>("y", KeyframeFactories.MOLANG);
-    public final KeyframeChannel<MolangExpression> z = new KeyframeChannel<>("z", KeyframeFactories.MOLANG);
+    public final KeyframeChannel<MolangVector> translate = new KeyframeChannel<>("translate", KeyframeFactories.MOLANG_VECTOR);
+    public final KeyframeChannel<MolangVector> scale = new KeyframeChannel<>("scale", KeyframeFactories.MOLANG_VECTOR_SCALE);
+    public final KeyframeChannel<MolangVector> rotate = new KeyframeChannel<>("rotate", KeyframeFactories.MOLANG_VECTOR);
 
-    public final KeyframeChannel<MolangExpression> sx = new KeyframeChannel<>("sx", KeyframeFactories.MOLANG);
-    public final KeyframeChannel<MolangExpression> sy = new KeyframeChannel<>("sy", KeyframeFactories.MOLANG);
-    public final KeyframeChannel<MolangExpression> sz = new KeyframeChannel<>("sz", KeyframeFactories.MOLANG);
+    public final List<KeyframeChannel<MolangVector>> channels = List.of(this.translate, this.scale, this.rotate);
 
-    public final KeyframeChannel<MolangExpression> rx = new KeyframeChannel<>("rx", KeyframeFactories.MOLANG);
-    public final KeyframeChannel<MolangExpression> ry = new KeyframeChannel<>("ry", KeyframeFactories.MOLANG);
-    public final KeyframeChannel<MolangExpression> rz = new KeyframeChannel<>("rz", KeyframeFactories.MOLANG);
-
-    public final List<KeyframeChannel<MolangExpression>> channels = List.of(this.x, this.y, this.z, this.sx, this.sy, this.sz, this.rx, this.ry, this.rz);
-
-    private MolangParser parser;
+    private final MolangParser parser;
 
     public AnimationPart(MolangParser parser)
     {
@@ -43,118 +40,85 @@ public class AnimationPart implements IMapSerializable
     @Override
     public void fromData(MapType data)
     {
-        /* the native per-axis format written by toData */
-        if (data.has("channels"))
+        this.readChannel(this.translate, data.get("translate"));
+        this.readChannel(this.scale, data.get("scale"));
+        this.readChannel(this.rotate, data.get("rotate"));
+    }
+
+    /**
+     * Read a gecko style vector track ({@code [[timeSeconds, interp, x, y, z], ...]})
+     * into the given vector channel.
+     */
+    private void readChannel(KeyframeChannel<MolangVector> channel, BaseType data)
+    {
+        if (!BaseType.isList(data))
         {
-            MapType channels = data.getMap("channels");
-
-            for (KeyframeChannel<MolangExpression> channel : this.channels)
-            {
-                if (channels.has(channel.getId()))
-                {
-                    channel.fromData(channels.get(channel.getId()));
-                }
-            }
-
             return;
         }
 
-        /* legacy gecko-style vector keyframes ([time, interp, x, y, z] per entry) */
-        if (data.has("translate")) parseChannel(this.x, this.y, this.z, data.get("translate"), MolangParser.ZERO);
-        if (data.has("scale")) parseChannel(this.sx, this.sy, this.sz, data.get("scale"), MolangParser.ONE);
-        if (data.has("rotate")) parseChannel(this.rx, this.ry, this.rz, data.get("rotate"), MolangParser.ZERO);
-    }
-
-    private void parseChannel(KeyframeChannel<MolangExpression> x, KeyframeChannel<MolangExpression> y, KeyframeChannel<MolangExpression> z, BaseType data, MolangExpression defaultValue)
-    {
-        if (BaseType.isList(data))
+        for (BaseType element : (ListType) data)
         {
-            for (BaseType keyframe : (ListType) data)
+            if (!BaseType.isList(element))
             {
-                this.parseAnimationVector(x, y, z, keyframe, defaultValue);
+                continue;
             }
+
+            ListType entry = (ListType) element;
+
+            if (entry.size() < 5)
+            {
+                continue;
+            }
+
+            float tick = (float) (entry.getDouble(0) * 20D);
+            IInterp interp = AnimationInterpolation.byName(entry.getString(1));
+
+            ListType components = new ListType();
+
+            components.add(entry.get(2));
+            components.add(entry.get(3));
+            components.add(entry.get(4));
+
+            MolangVector value = channel.getFactory().fromData(components);
+            int index = channel.insert(tick, value);
+
+            channel.get(index).getInterpolation().setInterp(interp);
         }
 
-        x.sort();
-        y.sort();
-        z.sort();
-    }
-
-    private void parseAnimationVector(KeyframeChannel<MolangExpression> x, KeyframeChannel<MolangExpression> y, KeyframeChannel<MolangExpression> z, BaseType data, MolangExpression defaultValue)
-    {
-        ListType values = (ListType) data;
-
-        if (values.size() >= 5)
-        {
-            double time = values.getDouble(0) * 20F;
-            IInterp interp = AnimationInterpolation.byName(values.getString(1));
-
-            int xIndex = x.insert((float) time, this.parseValue(this.parser, values.get(2), defaultValue));
-            int yIndex = y.insert((float) time, this.parseValue(this.parser, values.get(3), defaultValue));
-            int zIndex = z.insert((float) time, this.parseValue(this.parser, values.get(4), defaultValue));
-
-            x.get(xIndex).getInterpolation().setInterp(interp);
-            y.get(yIndex).getInterpolation().setInterp(interp);
-            z.get(zIndex).getInterpolation().setInterp(interp);
-        }
-    }
-
-    private MolangExpression parseValue(MolangParser parser, BaseType element, MolangExpression defaultValue)
-    {
-        if (element.isNumeric())
-        {
-            return new MolangValue(parser, new Constant(element.asNumeric().doubleValue()));
-        }
-
-        try
-        {
-            return parser.parseExpression(((StringType) element).value);
-        }
-        catch (Exception e)
-        {
-            e.printStackTrace();
-        }
-
-        return defaultValue;
+        channel.sort();
     }
 
     @Override
     public void toData(MapType data)
     {
-        /* Gecko-style vector tracks ([timeSeconds, interp, x, y, z] per
-         * keyframe) — the format the loader and every shipped model use. The
-         * three axes keep independent keyframe times internally, so on write
-         * they are merged over the union of their times, sampling whichever
-         * axis lacks a keyframe at a shared time so the pose is preserved. */
-        this.writeVector(data, "translate", this.x, this.y, this.z, MolangParser.ZERO);
-        this.writeVector(data, "scale", this.sx, this.sy, this.sz, MolangParser.ONE);
-        this.writeVector(data, "rotate", this.rx, this.ry, this.rz, MolangParser.ZERO);
+        this.writeChannel(data, "translate", this.translate);
+        this.writeChannel(data, "scale", this.scale);
+        this.writeChannel(data, "rotate", this.rotate);
     }
 
-    private void writeVector(MapType data, String key, KeyframeChannel<MolangExpression> x, KeyframeChannel<MolangExpression> y, KeyframeChannel<MolangExpression> z, MolangExpression fallback)
+    /**
+     * Write a vector channel as a gecko style vector track. Bezier handles
+     * collapse to the keyframe's named easing — inherent to the format.
+     */
+    private void writeChannel(MapType data, String key, KeyframeChannel<MolangVector> channel)
     {
-        if (x.isEmpty() && y.isEmpty() && z.isEmpty())
+        if (channel.isEmpty())
         {
             return;
         }
 
-        TreeSet<Float> ticks = new TreeSet<>();
-
-        this.collectTicks(ticks, x);
-        this.collectTicks(ticks, y);
-        this.collectTicks(ticks, z);
-
         ListType list = new ListType();
 
-        for (float tick : ticks)
+        for (Keyframe<MolangVector> keyframe : channel.getKeyframes())
         {
+            MolangVector value = keyframe.getValue();
             ListType entry = new ListType();
 
-            entry.addDouble(tick / 20D);
-            entry.addString(this.interpName(x, y, z, tick));
-            entry.add(this.valueAt(x, tick, fallback));
-            entry.add(this.valueAt(y, tick, fallback));
-            entry.add(this.valueAt(z, tick, fallback));
+            entry.addDouble(keyframe.getTick() / 20D);
+            entry.addString(this.interpName(keyframe));
+            entry.add(value.x.toData());
+            entry.add(value.y.toData());
+            entry.add(value.z.toData());
 
             list.add(entry);
         }
@@ -162,7 +126,62 @@ public class AnimationPart implements IMapSerializable
         data.put(key, list);
     }
 
-    private void collectTicks(TreeSet<Float> ticks, KeyframeChannel<MolangExpression> channel)
+    /** The gecko easing name of this keyframe's interpolation, or linear. */
+    private String interpName(Keyframe<MolangVector> keyframe)
+    {
+        String name = AnimationInterpolation.toName(keyframe.getInterpolation().getInterp());
+
+        return name == null ? "linear" : name;
+    }
+
+    /**
+     * Merge three per-axis scalar Molang channels into a vector channel over
+     * the union of their keyframe times, sampling any axis that lacks a
+     * keyframe at a shared time. Used by importers that produce independent
+     * per-axis channels (e.g. the BOBJ loader).
+     */
+    public static void fillVectorFromAxes(KeyframeChannel<MolangVector> target, KeyframeChannel<MolangExpression> x, KeyframeChannel<MolangExpression> y, KeyframeChannel<MolangExpression> z, MolangExpression fallback)
+    {
+        TreeSet<Float> ticks = new TreeSet<>();
+
+        collectTicks(ticks, x);
+        collectTicks(ticks, y);
+        collectTicks(ticks, z);
+
+        for (float tick : ticks)
+        {
+            MolangVector value = new MolangVector(
+                sampleAxis(x, tick, fallback),
+                sampleAxis(y, tick, fallback),
+                sampleAxis(z, tick, fallback)
+            );
+
+            int index = target.insert(tick, value);
+            Keyframe<MolangVector> keyframe = target.get(index);
+
+            Keyframe<MolangExpression> kx = keyframeAt(x, tick);
+            Keyframe<MolangExpression> ky = keyframeAt(y, tick);
+            Keyframe<MolangExpression> kz = keyframeAt(z, tick);
+
+            /* one shared interpolation per vector keyframe: take the first axis
+             * that actually has a keyframe here */
+            Keyframe<MolangExpression> source = kx != null ? kx : (ky != null ? ky : kz);
+
+            if (source != null)
+            {
+                keyframe.getInterpolation().copy(source.getInterpolation());
+            }
+
+            /* per-axis bezier handles are preserved via the multi-handle arrays */
+            copyAxisHandles(keyframe, 0, kx);
+            copyAxisHandles(keyframe, 1, ky);
+            copyAxisHandles(keyframe, 2, kz);
+        }
+
+        target.sort();
+    }
+
+    private static void collectTicks(TreeSet<Float> ticks, KeyframeChannel<MolangExpression> channel)
     {
         for (Keyframe<MolangExpression> keyframe : channel.getKeyframes())
         {
@@ -170,43 +189,19 @@ public class AnimationPart implements IMapSerializable
         }
     }
 
-    /** The gecko easing name of the first axis with a keyframe at this time, or linear. */
-    private String interpName(KeyframeChannel<MolangExpression> x, KeyframeChannel<MolangExpression> y, KeyframeChannel<MolangExpression> z, float tick)
+    private static MolangExpression sampleAxis(KeyframeChannel<MolangExpression> channel, float tick, MolangExpression fallback)
     {
-        for (KeyframeChannel<MolangExpression> channel : List.of(x, y, z))
-        {
-            Keyframe<MolangExpression> keyframe = this.keyframeAt(channel, tick);
-
-            if (keyframe != null)
-            {
-                String name = AnimationInterpolation.toName(keyframe.getInterpolation().getInterp());
-
-                if (name != null)
-                {
-                    return name;
-                }
-            }
-        }
-
-        return "linear";
-    }
-
-    /** The axis value at this time: the exact keyframe if present, else the interpolated (or default) value. */
-    private BaseType valueAt(KeyframeChannel<MolangExpression> channel, float tick, MolangExpression fallback)
-    {
-        Keyframe<MolangExpression> keyframe = this.keyframeAt(channel, tick);
+        Keyframe<MolangExpression> keyframe = keyframeAt(channel, tick);
 
         if (keyframe != null)
         {
-            return keyframe.getValue().toData();
+            return keyframe.getValue();
         }
 
-        MolangExpression value = channel.isEmpty() ? fallback : channel.interpolate(tick, fallback);
-
-        return value.toData();
+        return channel.isEmpty() ? fallback : channel.interpolate(tick, fallback);
     }
 
-    private Keyframe<MolangExpression> keyframeAt(KeyframeChannel<MolangExpression> channel, float tick)
+    private static Keyframe<MolangExpression> keyframeAt(KeyframeChannel<MolangExpression> channel, float tick)
     {
         for (Keyframe<MolangExpression> keyframe : channel.getKeyframes())
         {
@@ -217,5 +212,18 @@ public class AnimationPart implements IMapSerializable
         }
 
         return null;
+    }
+
+    private static void copyAxisHandles(Keyframe<MolangVector> target, int axis, Keyframe<MolangExpression> source)
+    {
+        if (source == null)
+        {
+            return;
+        }
+
+        target.setLx(axis, source.lx);
+        target.setLy(axis, source.ly);
+        target.setRx(axis, source.rx);
+        target.setRy(axis, source.ry);
     }
 }

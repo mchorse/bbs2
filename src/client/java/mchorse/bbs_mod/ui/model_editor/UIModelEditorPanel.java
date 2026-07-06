@@ -4,12 +4,12 @@ import mchorse.bbs_mod.BBSColors;
 import mchorse.bbs_mod.cubic.ModelInstance;
 import mchorse.bbs_mod.cubic.data.animation.Animation;
 import mchorse.bbs_mod.cubic.data.animation.AnimationPart;
+import mchorse.bbs_mod.cubic.data.animation.MolangVector;
 import mchorse.bbs_mod.cubic.data.model.Model;
 import mchorse.bbs_mod.cubic.data.model.ModelGroup;
 import mchorse.bbs_mod.cubic.editor.ModelEditorData;
 import mchorse.bbs_mod.cubic.editor.ModelFormat;
 import mchorse.bbs_mod.l10n.keys.IKey;
-import mchorse.bbs_mod.math.molang.expressions.MolangExpression;
 import mchorse.bbs_mod.ui.ContentType;
 import mchorse.bbs_mod.ui.Keys;
 import mchorse.bbs_mod.ui.UIKeys;
@@ -55,8 +55,8 @@ public class UIModelEditorPanel extends UIDataDashboardPanel<ModelEditorData>
     /** Viewport height fraction while the dope sheet strip is shown below it. */
     private static final float ANIMATION_VIEWPORT_HEIGHT = 0.65F;
 
-    /** Track colors for the dope sheet's x/y/z channel triplets. */
-    private static final int[] AXIS_COLORS = {0xFF5555, 0x55FF55, 0x5599FF};
+    /** Track colors for the dope sheet's translate/scale/rotate channels. */
+    private static final int[] CHANNEL_COLORS = {0xFF5555, 0x55FF55, 0x5599FF};
 
     public UIModelEditorRenderer renderer;
     public UISplashScreen splash;
@@ -255,7 +255,8 @@ public class UIModelEditorPanel extends UIDataDashboardPanel<ModelEditorData>
 
     /**
      * The selected animation changed (or its parts did) — rebuild the dope
-     * sheet: one collapsible group per animated bone with its nine channels.
+     * sheet: one collapsible group per animated bone with its three transform
+     * channels (translate, scale, rotate).
      */
     public void animationPicked(Animation animation)
     {
@@ -280,9 +281,9 @@ public class UIModelEditorPanel extends UIDataDashboardPanel<ModelEditorData>
 
                 for (int i = 0; i < part.channels.size(); i++)
                 {
-                    KeyframeChannel<MolangExpression> channel = part.channels.get(i);
+                    KeyframeChannel<MolangVector> channel = part.channels.get(i);
 
-                    group.add(new UIKeyframeSheet(key + "/" + channel.getId(), IKey.raw(channel.getId()), AXIS_COLORS[i % AXIS_COLORS.length], false, channel, null));
+                    group.add(new UIKeyframeSheet(key + "/" + channel.getId(), this.channelLabel(channel.getId()), CHANNEL_COLORS[i % CHANNEL_COLORS.length], false, channel, null));
                 }
 
                 view.addElement(group);
@@ -290,6 +291,20 @@ public class UIModelEditorPanel extends UIDataDashboardPanel<ModelEditorData>
         }
 
         view.resetView();
+    }
+
+    /**
+     * A friendly label for a transform channel's dope sheet track.
+     */
+    private IKey channelLabel(String id)
+    {
+        return switch (id)
+        {
+            case "translate" -> UIKeys.TRANSFORMS_TRANSLATE;
+            case "scale" -> UIKeys.TRANSFORMS_SCALE;
+            case "rotate" -> UIKeys.TRANSFORMS_ROTATE;
+            default -> IKey.raw(id);
+        };
     }
 
     @Override

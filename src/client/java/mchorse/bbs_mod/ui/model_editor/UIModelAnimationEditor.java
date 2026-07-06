@@ -6,12 +6,13 @@ import mchorse.bbs_mod.cubic.ModelInstance;
 import mchorse.bbs_mod.cubic.data.animation.Animation;
 import mchorse.bbs_mod.cubic.data.animation.AnimationPart;
 import mchorse.bbs_mod.cubic.data.animation.Animations;
+import mchorse.bbs_mod.cubic.data.animation.MolangVector;
 import mchorse.bbs_mod.cubic.data.model.Model;
 import mchorse.bbs_mod.cubic.data.model.ModelGroup;
 import mchorse.bbs_mod.cubic.editor.ModelEditorData;
 import mchorse.bbs_mod.l10n.keys.IKey;
 import mchorse.bbs_mod.math.Constant;
-import mchorse.bbs_mod.math.molang.expressions.MolangExpression;
+import mchorse.bbs_mod.math.molang.MolangParser;
 import mchorse.bbs_mod.math.molang.expressions.MolangValue;
 import mchorse.bbs_mod.ui.UIKeys;
 import mchorse.bbs_mod.ui.framework.elements.UIScrollView;
@@ -52,7 +53,6 @@ public class UIModelAnimationEditor extends UIScrollView
     private UITrackpad duration;
     private UIIcon play;
     private UIToggle loop;
-    private UITrackpad playhead;
     private UILabel bone;
     private UIButton addTracks;
 
@@ -109,7 +109,6 @@ public class UIModelAnimationEditor extends UIScrollView
             if (animation != null)
             {
                 animation.setLength(v);
-                this.playhead.limit(0D, Math.max(animation.getLengthInTicks(), 1));
                 this.panel.markDirty();
             }
         });
@@ -118,9 +117,6 @@ public class UIModelAnimationEditor extends UIScrollView
         this.play = new UIIcon(() -> this.playing ? Icons.PAUSE : Icons.PLAY, (b) -> this.togglePlaying());
         this.loop = new UIToggle(UIKeys.MODEL_EDITOR_ANIMATION_LOOP, (b) -> {});
         this.loop.setValue(true);
-
-        this.playhead = new UITrackpad((v) -> this.setTick(v.floatValue()));
-        this.playhead.limit(0D, 1D, true);
 
         this.bone = UI.label(UIKeys.MODEL_EDITOR_ANIMATION_NO_BONE);
         this.addTracks = new UIButton(UIKeys.MODEL_EDITOR_ANIMATION_ADD_TRACKS, (b) -> this.addTracksForSelected());
@@ -137,7 +133,6 @@ public class UIModelAnimationEditor extends UIScrollView
         this.add(UI.label(UIKeys.MODEL_EDITOR_ANIMATION_ANIMATIONS), this.animations);
         this.add(UI.label(UIKeys.MODEL_EDITOR_ANIMATION_DURATION), this.duration);
         this.add(UI.row(this.play, this.loop));
-        this.add(UI.label(UIKeys.MODEL_EDITOR_ANIMATION_PLAYHEAD), this.playhead);
         this.add(this.bone, this.addTracks, this.poseTransform);
     }
 
@@ -224,7 +219,6 @@ public class UIModelAnimationEditor extends UIScrollView
     public void setTick(float tick)
     {
         this.tick = Math.max(0F, tick);
-        this.playhead.setValue(this.tick);
 
         if (!this.playing)
         {
@@ -261,8 +255,6 @@ public class UIModelAnimationEditor extends UIScrollView
                 this.playing = false;
             }
         }
-
-        this.playhead.setValue(this.tick);
     }
 
     /**
@@ -367,17 +359,17 @@ public class UIModelAnimationEditor extends UIScrollView
         {
             Vector3d vector = new Vector3d();
 
-            CubicModelAnimator.interpolateList(vector, part.x, part.y, part.z, this.tick, 0D);
+            CubicModelAnimator.interpolateVector(vector, part.translate, this.tick, 0D);
             values[0] = (float) vector.x;
             values[1] = (float) vector.y;
             values[2] = (float) vector.z;
 
-            CubicModelAnimator.interpolateList(vector, part.sx, part.sy, part.sz, this.tick, 1D);
+            CubicModelAnimator.interpolateVector(vector, part.scale, this.tick, 1D);
             values[3] = (float) vector.x;
             values[4] = (float) vector.y;
             values[5] = (float) vector.z;
 
-            CubicModelAnimator.interpolateList(vector, part.rx, part.ry, part.rz, this.tick, 0D);
+            CubicModelAnimator.interpolateVector(vector, part.rotate, this.tick, 0D);
             values[6] = (float) vector.x;
             values[7] = (float) vector.y;
             values[8] = (float) vector.z;
@@ -427,24 +419,57 @@ public class UIModelAnimationEditor extends UIScrollView
         values[7] = initial.rotate.y - MathUtils.toDeg(this.poseProxy.rotate.y);
         values[8] = MathUtils.toDeg(this.poseProxy.rotate.z) - initial.rotate.z;
 
+        /* One vector keyframe per transform, inserted only when any of its
+         * three axes moved off the baseline (the others keep their sampled
+         * value, so the pose is preserved) */
         boolean changed = false;
 
-        for (int i = 0; i < values.length; i++)
-        {
-            if (Math.abs(values[i] - this.poseBaseline[i]) > 0.0001F)
-            {
-                KeyframeChannel<MolangExpression> channel = part.channels.get(i);
-
-                channel.insert(Math.round(this.tick), new MolangValue(animation.parser, new Constant(values[i])));
-                this.poseBaseline[i] = values[i];
-                changed = true;
-            }
-        }
+        changed |= this.insertVector(part.translate, animation.parser, values, 0);
+        changed |= this.insertVector(part.scale, animation.parser, values, 3);
+        changed |= this.insertVector(part.rotate, animation.parser, values, 6);
 
         if (changed)
         {
             this.panel.markDirty();
         }
+    }
+
+    /**
+     * Insert a vector keyframe at the playhead for the transform whose three
+     * axes start at {@code offset} in the value array, if any of them changed
+     * off the baseline. Returns whether a keyframe was written.
+     */
+    private boolean insertVector(KeyframeChannel<MolangVector> channel, MolangParser parser, float[] values, int offset)
+    {
+        boolean changed = false;
+
+        for (int i = 0; i < 3; i++)
+        {
+            if (Math.abs(values[offset + i] - this.poseBaseline[offset + i]) > 0.0001F)
+            {
+                changed = true;
+            }
+        }
+
+        if (!changed)
+        {
+            return false;
+        }
+
+        MolangVector vector = new MolangVector(
+            new MolangValue(parser, new Constant(values[offset])),
+            new MolangValue(parser, new Constant(values[offset + 1])),
+            new MolangValue(parser, new Constant(values[offset + 2]))
+        );
+
+        channel.insert(Math.round(this.tick), vector);
+
+        for (int i = 0; i < 3; i++)
+        {
+            this.poseBaseline[offset + i] = values[offset + i];
+        }
+
+        return true;
     }
 
     /* Animation management */
@@ -563,15 +588,12 @@ public class UIModelAnimationEditor extends UIScrollView
 
         this.playing = false;
         this.tick = 0F;
-        this.playhead.setValue(0F);
         this.duration.setEnabled(animation != null);
         this.play.setEnabled(animation != null);
-        this.playhead.setEnabled(animation != null);
 
         if (animation != null)
         {
             this.duration.setValue(animation.getLength());
-            this.playhead.limit(0D, Math.max(animation.getLengthInTicks(), 1));
         }
 
         this.refreshPose();
