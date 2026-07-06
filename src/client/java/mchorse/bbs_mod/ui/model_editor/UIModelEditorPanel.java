@@ -58,7 +58,7 @@ public class UIModelEditorPanel extends UIDataDashboardPanel<ModelEditorData>
     /** Sidebar width as a fraction of the editor area, persists per-session. */
     private static float sidebarWidth = 0.25F;
 
-    /** Viewport height fraction while the dope sheet strip is shown below it. */
+    /** Height fraction of the sidebar + viewport while the full-width dope sheet sits below them. */
     private static final float ANIMATION_VIEWPORT_HEIGHT = 0.65F;
 
     /** Track colors for the dope sheet's translate/scale/rotate channels. */
@@ -114,9 +114,12 @@ public class UIModelEditorPanel extends UIDataDashboardPanel<ModelEditorData>
             this::pickBone,
             () -> this.mode == Mode.ANIMATION
         );
+        this.renderer.setupElementPicking(() -> this.mode == Mode.MODEL, this::pickElement);
 
+        /* The dope sheet spans the full editor width along the bottom; the
+         * sidebar and viewport shrink to sit above it (see setMode) */
         this.keyframeEditor = new UIKeyframeEditor((consumer) -> new UIModelEditorKeyframes(this.animationView, consumer));
-        this.keyframeEditor.relative(this.sidebar).x(1F).y(ANIMATION_VIEWPORT_HEIGHT).wTo(this.editor.area, 1F).h(1F - ANIMATION_VIEWPORT_HEIGHT);
+        this.keyframeEditor.relative(this.editor).x(0F).y(ANIMATION_VIEWPORT_HEIGHT).w(1F).h(1F - ANIMATION_VIEWPORT_HEIGHT);
         this.keyframeEditor.view.duration(() ->
         {
             Animation animation = this.animationView.getSelectedAnimation();
@@ -257,6 +260,16 @@ public class UIModelEditorPanel extends UIDataDashboardPanel<ModelEditorData>
             this.animationView.selectGroup(bone);
             this.selectBoneKeyframes(bone);
         }
+    }
+
+    /**
+     * A cube or mesh was clicked in the model viewport: select that individual
+     * element's row in the outliner (a plain click drills into elements, holding
+     * shift selects the group instead — see the renderer's picking).
+     */
+    private void pickElement(UIModelEditorRenderer.PickedElement pick)
+    {
+        this.modelView.selectElement(pick.cube(), pick.mesh());
     }
 
     /**
@@ -457,8 +470,9 @@ public class UIModelEditorPanel extends UIDataDashboardPanel<ModelEditorData>
         this.modelView.setVisible(mode == Mode.MODEL);
         this.animationView.setVisible(mode == Mode.ANIMATION);
 
-        /* in animation mode the dope sheet strip takes the viewport's bottom */
-        this.renderer.h(mode == Mode.ANIMATION ? ANIMATION_VIEWPORT_HEIGHT : 1F);
+        /* in animation mode the dope sheet takes the full-width bottom, so the
+         * sidebar (and the viewport that follows its height) shrink to sit above it */
+        this.sidebar.h(mode == Mode.ANIMATION ? ANIMATION_VIEWPORT_HEIGHT : 1F);
         this.keyframeEditor.setVisible(mode == Mode.ANIMATION);
         this.playIcon.setVisible(mode == Mode.ANIMATION);
         this.editor.resize();

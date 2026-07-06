@@ -1090,7 +1090,6 @@
 	"bbs.ui.model_editor.animation.animations": "Animations",
 	"bbs.ui.model_editor.animation.dupe": "Duplicate animation",
 	"bbs.ui.model_editor.animation.duration": "Duration (seconds)",
-	"bbs.ui.model_editor.animation.loop": "Loop",
 	"bbs.ui.model_editor.animation.no_bone": "Click a bone in the viewport to pose it...",
 	"bbs.ui.model_editor.animation.remove": "Remove animation",
 	"bbs.ui.model_editor.animation.rename": "Rename animation",

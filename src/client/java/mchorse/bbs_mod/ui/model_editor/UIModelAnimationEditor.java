@@ -18,7 +18,6 @@ import mchorse.bbs_mod.ui.UIKeys;
 import mchorse.bbs_mod.ui.framework.UIContext;
 import mchorse.bbs_mod.ui.framework.elements.UIScrollView;
 import mchorse.bbs_mod.ui.framework.elements.UISection;
-import mchorse.bbs_mod.ui.framework.elements.buttons.UIToggle;
 import mchorse.bbs_mod.ui.framework.elements.input.gizmo.UIGizmoTransformEditor;
 import mchorse.bbs_mod.ui.framework.elements.input.UITrackpad;
 import mchorse.bbs_mod.ui.framework.elements.input.list.UIStringList;
@@ -52,7 +51,6 @@ public class UIModelAnimationEditor extends UIScrollView
 
     private UIStringList animations;
     private UITrackpad duration;
-    private UIToggle loop;
 
     /* The inline value fields live in one collapsible section whose title
      * names what is being edited (see {@link #refreshValueEditor}). */
@@ -121,9 +119,6 @@ public class UIModelAnimationEditor extends UIScrollView
         });
         this.duration.limit(0D).increment(0.05D);
 
-        this.loop = new UIToggle(UIKeys.MODEL_EDITOR_ANIMATION_LOOP, (b) -> {});
-        this.loop.setValue(true);
-
         /* No trackpad UI — the bone is posed through the viewport gizmo only.
          * The controller still lives in the tree (invisible) so it ticks the
          * drag, receives G/S/R + numeric keys and hosts the accept/reject
@@ -142,8 +137,7 @@ public class UIModelAnimationEditor extends UIScrollView
         this.transformSection.fields.add(this.valueEditor);
 
         this.add(UI.label(UIKeys.MODEL_EDITOR_ANIMATION_ANIMATIONS), this.animations);
-        this.add(UI.label(UIKeys.MODEL_EDITOR_ANIMATION_DURATION), this.duration);
-        this.add(this.loop);
+        this.add(UI.label(UIKeys.MODEL_EDITOR_ANIMATION_DURATION).marginTop(UIConstants.MARGIN), this.duration);
         this.add(this.poseTransform, this.transformSection);
     }
 
@@ -257,9 +251,10 @@ public class UIModelAnimationEditor extends UIScrollView
     public void setTick(float tick)
     {
         Animation animation = this.getSelectedAnimation();
-        float max = animation == null ? 0F : animation.getLengthInTicks();
+        int length = animation == null ? 0 : animation.getLengthInTicks();
 
-        this.tick = MathUtils.clamp(tick, 0F, max);
+        /* a zero-length animation is the "infinite" case — no upper bound to clamp to */
+        this.tick = length > 0 ? MathUtils.clamp(tick, 0F, length) : Math.max(0F, tick);
 
         if (!this.playing)
         {
@@ -284,17 +279,12 @@ public class UIModelAnimationEditor extends UIScrollView
 
         this.tick += 1F;
 
-        if (this.tick > length)
+        /* Playback always loops. A positive length wraps back to the start; a
+         * zero length has no end to wrap at, so the playhead just runs on
+         * forever (infinite loop, for procedural/expression-driven animations). */
+        if (length > 0 && this.tick > length)
         {
-            if (this.loop.getValue() && length > 0)
-            {
-                this.tick = 0F;
-            }
-            else
-            {
-                this.tick = length;
-                this.playing = false;
-            }
+            this.tick = 0F;
         }
     }
 

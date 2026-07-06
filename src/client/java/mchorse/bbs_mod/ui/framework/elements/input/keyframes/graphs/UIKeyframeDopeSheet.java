@@ -940,12 +940,21 @@ public class UIKeyframeDopeSheet implements IUIKeyframeGraph
             context.batcher.box(area.x, contentY, leftEx, area.ey(), BBSColors.color(BBSColors.a25(), Colors.A75));
         }
 
-        int endX = this.keyframes.toGraphX(this.keyframes.getDuration());
-        if (endX < area.ex())
-        {
-            int rightX = Math.max(endX, area.x);
+        /* A zero (or negative) duration means "no fixed length" — an infinite
+         * timeline — so there is nothing past the end to shade. Mirrors the same
+         * guard the ruler (TimelineRulerRenderer) and renderBackground already use. */
+        int duration = this.keyframes.getDuration();
 
-            context.batcher.box(rightX, contentY, area.ex(), area.ey(), BBSColors.color(BBSColors.a25(), Colors.A75));
+        if (duration > 0)
+        {
+            int endX = this.keyframes.toGraphX(duration);
+
+            if (endX < area.ex())
+            {
+                int rightX = Math.max(endX, area.x);
+
+                context.batcher.box(rightX, contentY, area.ex(), area.ey(), BBSColors.color(BBSColors.a25(), Colors.A75));
+            }
         }
     }
 

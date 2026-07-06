@@ -1090,7 +1090,6 @@
 	"bbs.ui.model_editor.animation.animations": "Анимации",
 	"bbs.ui.model_editor.animation.dupe": "Дублировать анимацию",
 	"bbs.ui.model_editor.animation.duration": "Длительность (секунды)",
-	"bbs.ui.model_editor.animation.loop": "Зациклить",
 	"bbs.ui.model_editor.animation.no_bone": "Нажмите на кость во вьюпорте, чтобы позировать её...",
 	"bbs.ui.model_editor.animation.remove": "Удалить анимацию",
 	"bbs.ui.model_editor.animation.rename": "Переименовать анимацию",
