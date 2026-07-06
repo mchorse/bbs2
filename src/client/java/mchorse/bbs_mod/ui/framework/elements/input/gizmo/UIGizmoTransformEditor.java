@@ -208,7 +208,7 @@ public class UIGizmoTransformEditor extends UIElement implements GizmoContext
         BBSSettings.transformSpace.set(space.ordinal());
     }
 
-    private void toggleLocal()
+    private void toggleSpace()
     {
         this.setSpace(this.getSpace().next());
     }
@@ -352,9 +352,9 @@ public class UIGizmoTransformEditor extends UIElement implements GizmoContext
         this.keys().register(Keys.TRANSFORMATIONS_X, () -> this.setEditingAxis(Axis.X)).active(active).category(category);
         this.keys().register(Keys.TRANSFORMATIONS_Y, () -> this.setEditingAxis(Axis.Y)).active(active).category(category);
         this.keys().register(Keys.TRANSFORMATIONS_Z, () -> this.setEditingAxis(Axis.Z)).active(active).category(category);
-        this.keys().register(Keys.TRANSFORMATIONS_TOGGLE_LOCAL, () ->
+        this.keys().register(Keys.TRANSFORMATIONS_TOGGLE_SPACE, () ->
         {
-            this.toggleLocal();
+            this.toggleSpace();
             UIUtils.playClick();
         }).strict().active(enabled).category(category);
 
