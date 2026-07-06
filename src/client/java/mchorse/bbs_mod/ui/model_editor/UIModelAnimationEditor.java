@@ -35,6 +35,7 @@ import org.joml.Vector3d;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
 import java.util.function.Consumer;
 
 /**
@@ -52,8 +53,8 @@ public class UIModelAnimationEditor extends UIScrollView
     private UITrackpad duration;
     private UIToggle loop;
 
-    /* The three inline transform fields live in one collapsible section whose
-     * title is the currently selected bone (see {@link #selectGroup}). */
+    /* The inline value fields live in one collapsible section whose title
+     * names what is being edited (see {@link #refreshValueEditor}). */
     private UISection transformSection;
 
     /* The animated pose editor works on a proxy transform in channel space
@@ -66,12 +67,10 @@ public class UIModelAnimationEditor extends UIScrollView
     private final Transform poseProxy = new Transform();
     private final float[] poseBaseline = new float[9];
 
-    /* Inline MoLang fields for the selected bone's three channels: they reflect
-     * the value sampled at the playhead and, on edit, key it there (mirroring
-     * the gizmo posing path). */
-    private UIMolangVectorEditor translateEditor;
-    private UIMolangVectorEditor scaleEditor;
-    private UIMolangVectorEditor rotateEditor;
+    /* One set of three MoLang fields (x/y/z) that mirrors the keyframe currently
+     * selected in the dope sheet: it shows that keyframe's value and edits write
+     * straight back to it. It is disabled while nothing is selected. */
+    private UIMolangVectorEditor valueEditor;
 
     private ModelEditorData data;
     private String selectedGroup = "";
@@ -133,17 +132,13 @@ public class UIModelAnimationEditor extends UIScrollView
         this.poseTransform.callbacks(() -> {}, this::poseChanged);
         this.poseTransform.hotkeyDrag(() -> this.panel.renderer.buildGizmoDrag());
 
-        this.translateEditor = new UIMolangVectorEditor(false, (v) -> this.editVector(0, v));
-        this.scaleEditor = new UIMolangVectorEditor(false, (v) -> this.editVector(1, v));
-        this.rotateEditor = new UIMolangVectorEditor(true, (v) -> this.editVector(2, v));
+        this.valueEditor = new UIMolangVectorEditor(false, this::editSelectedKeyframe);
 
-        /* The three transform fields sit in a section titled with the selected
-         * bone; the invisible pose controller lives just above it in the tree. */
+        /* The value fields sit in a section titled with what is being edited;
+         * the invisible pose controller lives just above it in the tree. */
         this.transformSection = new UISection(UIKeys.MODEL_EDITOR_ANIMATION_NO_BONE);
         this.transformSection.rememberAs("model_editor_animation_transform");
-        this.transformSection.fields.add(UI.label(UIKeys.TRANSFORMS_TRANSLATE), this.translateEditor);
-        this.transformSection.fields.add(UI.label(UIKeys.TRANSFORMS_SCALE), this.scaleEditor);
-        this.transformSection.fields.add(UI.label(UIKeys.TRANSFORMS_ROTATE), this.rotateEditor);
+        this.transformSection.fields.add(this.valueEditor);
 
         this.add(UI.label(UIKeys.MODEL_EDITOR_ANIMATION_ANIMATIONS), this.animations);
         this.add(UI.label(UIKeys.MODEL_EDITOR_ANIMATION_DURATION), this.duration);
@@ -194,19 +189,30 @@ public class UIModelAnimationEditor extends UIScrollView
     public void selectGroup(String id)
     {
         this.selectedGroup = id == null ? "" : id;
-        this.transformSection.title(this.selectedGroup.isEmpty() ? UIKeys.MODEL_EDITOR_ANIMATION_NO_BONE : IKey.raw(this.selectedGroup));
 
         this.refreshPose();
+        this.refreshValueEditor();
     }
 
     /**
-     * A keyframe was edited in the dope sheet: flag unsaved changes and
-     * re-sample the pose editor (the viewport samples live anyway).
+     * The dope sheet's keyframe selection changed: mirror the newly selected
+     * keyframe into the value fields.
+     */
+    public void keyframeSelected()
+    {
+        this.refreshValueEditor();
+    }
+
+    /**
+     * A keyframe was edited in the dope sheet: flag unsaved changes, re-sample
+     * the pose editor (the viewport samples live anyway) and re-show the
+     * selected keyframe's value.
      */
     public void keyframesChanged()
     {
         this.panel.markDirty();
         this.refreshPose();
+        this.refreshValueEditor();
     }
 
     /* Playback */
@@ -310,7 +316,6 @@ public class UIModelAnimationEditor extends UIScrollView
         if (animation == null || group == null)
         {
             this.poseTransform.setTransform(null);
-            this.refreshFields();
 
             return;
         }
@@ -340,98 +345,107 @@ public class UIModelAnimationEditor extends UIScrollView
             MathUtils.toRad(values[8] + initial.rotate.z)
         );
         this.poseTransform.setTransform(this.poseProxy);
-        this.refreshFields();
     }
 
+    /* Editing the selected keyframe's value */
+
     /**
-     * Push the values sampled at the playhead into the three MoLang field
-     * editors: a keyframe sitting exactly at the playhead shows its own
-     * expressions, otherwise the interpolated constants are shown. Never keys
-     * anything (the fields only display here).
+     * Mirror the dope sheet's currently selected keyframe into the value fields:
+     * show its value, switch the fields to degrees for a rotation track, and
+     * title the section with the bone and channel being edited. With nothing
+     * selected the fields are disabled and the section falls back to the bone.
      */
-    private void refreshFields()
+    private void refreshValueEditor()
     {
-        Animation animation = this.getSelectedAnimation();
-        ModelGroup group = this.getSelectedGroup();
-        boolean has = animation != null && group != null;
+        Keyframe<?> keyframe = this.getSelectedKeyframe();
 
-        this.translateEditor.setEnabled(has);
-        this.scaleEditor.setEnabled(has);
-        this.rotateEditor.setEnabled(has);
-
-        if (!has)
+        if (keyframe == null || !(keyframe.getValue() instanceof MolangVector vector))
         {
+            this.valueEditor.setEnabled(false);
+            this.transformSection.title(this.selectedGroup.isEmpty() ? UIKeys.MODEL_EDITOR_ANIMATION_NO_BONE : IKey.raw(this.selectedGroup));
+
             return;
         }
 
-        AnimationPart part = animation.parts.get(group.id);
-        float[] values = this.sampleChannels(part);
-        MolangParser parser = animation.parser;
-        int tick = Math.round(this.tick);
+        KeyframeChannel<?> channel = (KeyframeChannel<?>) keyframe.getParent();
+        String id = channel == null ? "" : channel.getId();
 
-        this.displayField(this.translateEditor, part == null ? null : part.translate, values, 0, parser, tick);
-        this.displayField(this.scaleEditor, part == null ? null : part.scale, values, 3, parser, tick);
-        this.displayField(this.rotateEditor, part == null ? null : part.rotate, values, 6, parser, tick);
+        this.valueEditor.setEnabled(true);
+        this.valueEditor.setDegrees(id.equals("rotate"));
+        this.valueEditor.display(vector);
+        this.transformSection.title(this.selectionTitle(channel, id));
     }
 
-    private void displayField(UIMolangVectorEditor editor, KeyframeChannel<MolangVector> channel, float[] values, int offset, MolangParser parser, int tick)
+    /**
+     * The keyframe currently selected in the dope sheet, if any (a
+     * {@link MolangVector} keyframe on one of this model's animation tracks).
+     */
+    private Keyframe<?> getSelectedKeyframe()
     {
-        MolangVector atPlayhead = channel == null ? null : this.keyframeAt(channel, tick);
-
-        if (atPlayhead != null)
-        {
-            editor.display(atPlayhead);
-        }
-        else
-        {
-            editor.display(new MolangVector(
-                new MolangValue(parser, new Constant(values[offset])),
-                new MolangValue(parser, new Constant(values[offset + 1])),
-                new MolangValue(parser, new Constant(values[offset + 2]))
-            ));
-        }
+        return this.panel.getSelectedKeyframe();
     }
 
-    private MolangVector keyframeAt(KeyframeChannel<MolangVector> channel, int tick)
+    /**
+     * A section title naming what the value fields edit: the owning bone and
+     * the transform channel (e.g. {@code head · Rotate}).
+     */
+    private IKey selectionTitle(KeyframeChannel<?> channel, String id)
     {
-        for (Keyframe<MolangVector> keyframe : channel.getKeyframes())
+        String bone = this.boneOf(channel);
+        String name = this.channelName(id);
+
+        return IKey.raw(bone == null ? name : bone + " · " + name);
+    }
+
+    /** Which bone's animation part owns the given channel, or null. */
+    private String boneOf(KeyframeChannel<?> channel)
+    {
+        Animation animation = this.getSelectedAnimation();
+
+        if (animation != null)
         {
-            if ((int) keyframe.getTick() == tick)
+            for (Map.Entry<String, AnimationPart> entry : animation.parts.entrySet())
             {
-                return keyframe.getValue();
+                AnimationPart part = entry.getValue();
+
+                if (part.translate == channel || part.scale == channel || part.rotate == channel)
+                {
+                    return entry.getKey();
+                }
             }
         }
 
         return null;
     }
 
-    /**
-     * A MoLang field was edited: key the whole transform vector at the playhead
-     * on the matching channel (0 translate, 1 scale, 2 rotate), creating the
-     * group's animation part on first touch. Mirrors {@link #poseChanged}.
-     */
-    private void editVector(int which, MolangVector vector)
+    /** A friendly name for a transform channel. */
+    private String channelName(String id)
     {
-        Animation animation = this.getSelectedAnimation();
-        ModelGroup group = this.getSelectedGroup();
+        return switch (id)
+        {
+            case "translate" -> UIKeys.TRANSFORMS_TRANSLATE.get();
+            case "scale" -> UIKeys.TRANSFORMS_SCALE.get();
+            case "rotate" -> UIKeys.TRANSFORMS_ROTATE.get();
+            default -> id;
+        };
+    }
 
-        if (animation == null || group == null)
+    /**
+     * A value field was edited: write the whole vector straight back into the
+     * selected keyframe, flag unsaved changes and re-sample the pose so the
+     * gizmo follows.
+     */
+    @SuppressWarnings("unchecked")
+    private void editSelectedKeyframe(MolangVector vector)
+    {
+        Keyframe<?> keyframe = this.getSelectedKeyframe();
+
+        if (keyframe == null || !(keyframe.getValue() instanceof MolangVector))
         {
             return;
         }
 
-        AnimationPart part = animation.parts.get(group.id);
-
-        if (part == null)
-        {
-            part = new AnimationPart(animation.parser);
-            animation.parts.put(group.id, part);
-            this.panel.animationPicked(animation);
-        }
-
-        KeyframeChannel<MolangVector> channel = which == 0 ? part.translate : which == 1 ? part.scale : part.rotate;
-
-        channel.insert(Math.round(this.tick), vector);
+        ((Keyframe<MolangVector>) keyframe).setValue(vector);
         this.panel.markDirty();
         this.refreshPose();
     }
@@ -522,7 +536,7 @@ public class UIModelAnimationEditor extends UIScrollView
             this.panel.markDirty();
         }
 
-        this.refreshFields();
+        this.refreshValueEditor();
     }
 
     /**
@@ -712,5 +726,6 @@ public class UIModelAnimationEditor extends UIScrollView
 
         this.refreshPose();
         this.panel.animationPicked(animation);
+        this.refreshValueEditor();
     }
 }

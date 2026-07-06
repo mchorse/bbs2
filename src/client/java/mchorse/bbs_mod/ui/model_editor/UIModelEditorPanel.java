@@ -314,6 +314,15 @@ public class UIModelEditorPanel extends UIDataDashboardPanel<ModelEditorData>
     }
 
     /**
+     * The keyframe currently selected in the dope sheet, or null. The animation
+     * sidebar's value fields mirror it.
+     */
+    public Keyframe getSelectedKeyframe()
+    {
+        return this.keyframeEditor.view.getGraph().getSelected();
+    }
+
+    /**
      * The selected animation changed (or its parts did) — rebuild the dope
      * sheet: one collapsible group per animated bone with its three transform
      * channels (translate, scale, rotate).
@@ -550,6 +559,9 @@ public class UIModelEditorPanel extends UIDataDashboardPanel<ModelEditorData>
         if (this.data != null)
         {
             this.editor.area.render(context.batcher, BBSColors.a75());
+            /* the sidebar drops to a deeper surface so its a100 sections (and
+             * the a25 inputs inside them) read as raised rather than blending in */
+            this.sidebar.area.render(context.batcher, BBSColors.a50());
             this.renderer.area.render(context.batcher, Colors.A33);
         }
 

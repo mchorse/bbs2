@@ -46,6 +46,17 @@ public class UIModelEditorKeyframes extends UIKeyframes
     }
 
     @Override
+    public void pickKeyframe(Keyframe keyframe)
+    {
+        super.pickKeyframe(keyframe);
+
+        /* every dope sheet selection funnels through here (the graph delegates
+         * its own pickKeyframe to this) — mirror it into the sidebar's value
+         * fields */
+        this.animationEditor.keyframeSelected();
+    }
+
+    @Override
     public boolean subMouseClicked(UIContext context)
     {
         if (context.mouseButton == 0 && this.animationEditor.getSelectedAnimation() != null && this.canScrub(context))

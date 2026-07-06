@@ -40,12 +40,24 @@ public class UIMolangTrackpad extends UITrackpad
         this.callback = this::onConstantChanged;
         this.forcedLabel(this::label);
 
+        this.setDegrees(degrees);
+        this.setExpression(KeyframeFactories.MOLANG.fromData(new DoubleType(0)));
+    }
+
+    /**
+     * Switch the scrub presets between angle steps (for rotation channels) and
+     * the default linear steps, so one field can serve either kind of value.
+     */
+    public void setDegrees(boolean degrees)
+    {
         if (degrees)
         {
             this.degrees();
         }
-
-        this.setExpression(KeyframeFactories.MOLANG.fromData(new DoubleType(0)));
+        else
+        {
+            this.increment(1D).values(0.25D, 0.05D, 1D);
+        }
     }
 
     public MolangExpression getExpression()

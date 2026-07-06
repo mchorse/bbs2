@@ -9,9 +9,11 @@ import java.util.function.Consumer;
 
 /**
  * Inline three-axis MoLang vector editor for the model animation editor's
- * sidebar: one {@link UIMolangTrackpad} per axis (x/y/z, colored R/G/B). Each
- * axis shows the value sampled at the playhead and, on edit, the whole vector is
- * pushed back to the host so it can key it there.
+ * sidebar: one {@link UIMolangTrackpad} per axis (x/y/z, colored R/G/B). It
+ * shows the value of the keyframe currently selected in the dope sheet and, on
+ * edit, pushes the whole vector back to the host so it can write it. Call
+ * {@link #setDegrees(boolean)} to match the selected channel (rotation uses
+ * angle scrub steps).
  */
 public class UIMolangVectorEditor extends UIElement
 {
@@ -43,10 +45,18 @@ public class UIMolangVectorEditor extends UIElement
         this.callback.accept(new MolangVector(this.axes[0].getExpression(), this.axes[1].getExpression(), this.axes[2].getExpression()));
     }
 
+    /** Match the scrub steps to the kind of channel (rotation = angle steps). */
+    public void setDegrees(boolean degrees)
+    {
+        for (UIMolangTrackpad axis : this.axes)
+        {
+            axis.setDegrees(degrees);
+        }
+    }
+
     /**
-     * Show the given vector's value (from the keyframe at the playhead, or a
-     * constant vector sampled between keyframes). Skips a field the user is
-     * actively editing so re-sampling doesn't fight the edit.
+     * Show the given vector's value (the selected keyframe's). Skips a field the
+     * user is actively editing so re-sampling doesn't fight the edit.
      */
     public void display(MolangVector value)
     {
