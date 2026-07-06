@@ -1,6 +1,7 @@
 package mchorse.bbs_mod.ui.model_editor;
 
 import mchorse.bbs_mod.cubic.data.animation.MolangVector;
+import mchorse.bbs_mod.ui.framework.UIContext;
 import mchorse.bbs_mod.ui.framework.elements.UIElement;
 import mchorse.bbs_mod.ui.utils.UIConstants;
 import mchorse.bbs_mod.utils.colors.Colors;
@@ -43,6 +44,19 @@ public class UIMolangVectorEditor extends UIElement
     private void updateValue()
     {
         this.callback.accept(new MolangVector(this.axes[0].getExpression(), this.axes[1].getExpression(), this.axes[2].getExpression()));
+    }
+
+    /**
+     * Drop focus from any axis field without committing its pending edit. Used
+     * when the editor is re-pointed at a different keyframe (or none), so a
+     * half-typed value can't freeze the display or leak onto the wrong keyframe.
+     */
+    public void blur(UIContext context)
+    {
+        for (UIMolangTrackpad axis : this.axes)
+        {
+            axis.blur(context);
+        }
     }
 
     /** Match the scrub steps to the kind of channel (rotation = angle steps). */

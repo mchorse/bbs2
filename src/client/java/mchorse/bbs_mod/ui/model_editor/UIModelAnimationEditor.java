@@ -15,6 +15,7 @@ import mchorse.bbs_mod.math.Constant;
 import mchorse.bbs_mod.math.molang.MolangParser;
 import mchorse.bbs_mod.math.molang.expressions.MolangValue;
 import mchorse.bbs_mod.ui.UIKeys;
+import mchorse.bbs_mod.ui.framework.UIContext;
 import mchorse.bbs_mod.ui.framework.elements.UIScrollView;
 import mchorse.bbs_mod.ui.framework.elements.UISection;
 import mchorse.bbs_mod.ui.framework.elements.buttons.UIToggle;
@@ -239,7 +240,10 @@ public class UIModelAnimationEditor extends UIScrollView
 
     public void setTick(float tick)
     {
-        this.tick = Math.max(0F, tick);
+        Animation animation = this.getSelectedAnimation();
+        float max = animation == null ? 0F : animation.getLengthInTicks();
+
+        this.tick = MathUtils.clamp(tick, 0F, max);
 
         if (!this.playing)
         {
@@ -357,6 +361,17 @@ public class UIModelAnimationEditor extends UIScrollView
      */
     private void refreshValueEditor()
     {
+        /* The dope sheet consumes clicks that change the selection, so a focused
+         * value field never gets a click to unfocus it. Drop that focus here (on
+         * every re-point) or the field freezes and its stale value would later
+         * commit onto the wrong keyframe. Discards any half-typed edit. */
+        UIContext context = this.getContext();
+
+        if (context != null)
+        {
+            this.valueEditor.blur(context);
+        }
+
         Keyframe<?> keyframe = this.getSelectedKeyframe();
 
         if (keyframe == null || !(keyframe.getValue() instanceof MolangVector vector))
@@ -524,16 +539,19 @@ public class UIModelAnimationEditor extends UIScrollView
 
         /* One vector keyframe per transform, inserted only when any of its
          * three axes moved off the baseline (the others keep their sampled
-         * value, so the pose is preserved) */
-        boolean changed = false;
+         * value, so the pose is preserved). A gizmo gesture only ever touches
+         * one transform, so the last channel that changed is the one the user
+         * is editing — select its keyframe. */
+        String changedChannel = null;
 
-        changed |= this.insertVector(part.translate, animation.parser, values, 0);
-        changed |= this.insertVector(part.scale, animation.parser, values, 3);
-        changed |= this.insertVector(part.rotate, animation.parser, values, 6);
+        if (this.insertVector(part.translate, animation.parser, values, 0)) changedChannel = "translate";
+        if (this.insertVector(part.scale, animation.parser, values, 3)) changedChannel = "scale";
+        if (this.insertVector(part.rotate, animation.parser, values, 6)) changedChannel = "rotate";
 
-        if (changed)
+        if (changedChannel != null)
         {
             this.panel.markDirty();
+            this.panel.selectChannelKeyframe(group.id, changedChannel, Math.round(this.tick));
         }
 
         this.refreshValueEditor();

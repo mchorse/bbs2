@@ -1,6 +1,7 @@
 package mchorse.bbs_mod.ui.model_editor;
 
 import mchorse.bbs_mod.BBSColors;
+import mchorse.bbs_mod.BBSSettings;
 import mchorse.bbs_mod.cubic.ModelInstance;
 import mchorse.bbs_mod.cubic.data.animation.Animation;
 import mchorse.bbs_mod.cubic.data.animation.AnimationPart;
@@ -38,6 +39,8 @@ import mchorse.bbs_mod.utils.keyframes.Keyframe;
 import mchorse.bbs_mod.utils.keyframes.KeyframeChannel;
 import mchorse.bbs_mod.utils.keyframes.KeyframeSegment;
 import org.lwjgl.glfw.GLFW;
+
+import java.util.function.Supplier;
 
 /**
  * The model editor: edits the models loaded by the model manager. Depending
@@ -172,10 +175,16 @@ public class UIModelEditorPanel extends UIDataDashboardPanel<ModelEditorData>
         this.topBarActions.relative(this.dashboard.getPanels().taskBar).x(1F).y(0.5F).anchor(1F, 0.5F).wh(actionsWidth, TOP_BAR_BUTTON_SIZE).row(0).resize();
         this.topBarActions.add(new UIRenderable(this::renderTopBarActions), this.configModeIcon, this.modelModeIcon, this.animationModeIcon, this.topBarSeparator, this.saveIcon, this.openModelMenu);
 
-        /* Space toggles animation playback, mirroring the film/audio editors */
-        this.keys().register(Keys.PLAUSE, () -> this.animationView.togglePlaying())
-            .active(() -> this.data != null && this.mode == Mode.ANIMATION && this.animationView.getSelectedAnimation() != null)
-            .category(UIKeys.MODEL_EDITOR_TITLE);
+        /* Playhead keybinds, mirroring the film/audio editors: space toggles
+         * playback, the arrows step the playhead (±1 tick, or ±editorJump). */
+        Supplier<Boolean> animationActive = () -> this.data != null && this.mode == Mode.ANIMATION && this.animationView.getSelectedAnimation() != null;
+        IKey category = UIKeys.MODEL_EDITOR_TITLE;
+
+        this.keys().register(Keys.PLAUSE, () -> this.animationView.togglePlaying()).active(animationActive).category(category);
+        this.keys().register(Keys.NEXT, () -> this.animationView.setTick(this.animationView.getTick() + 1)).active(animationActive).category(category);
+        this.keys().register(Keys.PREV, () -> this.animationView.setTick(this.animationView.getTick() - 1)).active(animationActive).category(category);
+        this.keys().register(Keys.JUMP_FORWARD, () -> this.animationView.setTick(this.animationView.getTick() + BBSSettings.editorJump.get())).active(animationActive).category(category);
+        this.keys().register(Keys.JUMP_BACKWARD, () -> this.animationView.setTick(this.animationView.getTick() - BBSSettings.editorJump.get())).active(animationActive).category(category);
 
         this.fill(null);
     }
@@ -251,9 +260,9 @@ public class UIModelEditorPanel extends UIDataDashboardPanel<ModelEditorData>
     }
 
     /**
-     * Clicking a bone in the animation viewport also selects, in the dope sheet,
-     * the keyframe closest to the playhead on each of the bone's transform tracks
-     * (translate, scale, rotate).
+     * Clicking a bone in the animation viewport selects, in the dope sheet, the
+     * single keyframe nearest the playhead across all of the bone's transform
+     * tracks (translate, scale or rotate — whichever has the closest one).
      */
     private void selectBoneKeyframes(String bone)
     {
@@ -265,19 +274,13 @@ public class UIModelEditorPanel extends UIDataDashboardPanel<ModelEditorData>
         UIKeyframeDopeSheet dope = this.keyframeEditor.view.getDopeSheet();
         int tick = Math.round(this.animationView.getTick());
 
-        dope.clearSelection();
+        UIKeyframeSheet bestSheet = null;
+        Keyframe best = null;
+        float bestDistance = Float.MAX_VALUE;
 
         for (UIKeyframeSheet sheet : dope.getSheets())
         {
-            if (sheet.id == null)
-            {
-                continue;
-            }
-
-            int slash = sheet.id.lastIndexOf('/');
-            String sheetBone = slash >= 0 ? sheet.id.substring(0, slash) : sheet.id;
-
-            if (!sheetBone.equals(bone))
+            if (sheet.id == null || !this.sheetBone(sheet).equals(bone))
             {
                 continue;
             }
@@ -287,9 +290,58 @@ public class UIModelEditorPanel extends UIDataDashboardPanel<ModelEditorData>
 
             if (closest != null)
             {
-                sheet.selection.add(closest);
-                dope.reveal(sheet);
+                float distance = Math.abs(closest.getTick() - tick);
+
+                if (distance < bestDistance)
+                {
+                    bestDistance = distance;
+                    best = closest;
+                    bestSheet = sheet;
+                }
             }
+        }
+
+        this.selectSingleKeyframe(dope, bestSheet, best);
+    }
+
+    /**
+     * Posing a bone with the gizmo selects, in the dope sheet, the keyframe it
+     * just wrote on the matching channel ({@code translate}/{@code scale}/{@code
+     * rotate}), so the value fields track the transform being edited.
+     */
+    public void selectChannelKeyframe(String bone, String channelId, int tick)
+    {
+        UIKeyframeDopeSheet dope = this.keyframeEditor.view.getDopeSheet();
+        UIKeyframeSheet sheet = dope.getSheet(bone + "/" + channelId);
+        Keyframe keyframe = null;
+
+        if (sheet != null)
+        {
+            KeyframeSegment segment = sheet.channel.find(tick);
+
+            keyframe = segment == null ? null : segment.getClosest();
+        }
+
+        this.selectSingleKeyframe(dope, sheet, keyframe);
+    }
+
+    /** The bone id a dope sheet track belongs to (its id is {@code bone/channel}). */
+    private String sheetBone(UIKeyframeSheet sheet)
+    {
+        int slash = sheet.id.lastIndexOf('/');
+
+        return slash >= 0 ? sheet.id.substring(0, slash) : sheet.id;
+    }
+
+    /** Replace the dope sheet's selection with a single keyframe (or clear it if none). */
+    private void selectSingleKeyframe(UIKeyframeDopeSheet dope, UIKeyframeSheet sheet, Keyframe keyframe)
+    {
+        dope.clearSelection();
+
+        if (sheet != null && keyframe != null)
+        {
+            sheet.selection.add(keyframe);
+            dope.reveal(sheet);
         }
 
         dope.pickSelected();

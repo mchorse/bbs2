@@ -32,6 +32,9 @@ public class UIMolangTrackpad extends UITrackpad
     /** Guards the numeric callback while we drive the value internally (display sync, expression re-parse). */
     private boolean ignoreCallback;
 
+    /** Guards the commit while {@link #blur} drops focus so a pending edit is discarded, not written. */
+    private boolean discardOnUnfocus;
+
     public UIMolangTrackpad(boolean degrees, Consumer<MolangExpression> callback)
     {
         super();
@@ -140,12 +143,34 @@ public class UIMolangTrackpad extends UITrackpad
         super.unfocus(context);
         this.ignoreCallback = false;
 
+        /* blur() drops focus to re-point the field at a different keyframe: discard the
+         * pending text (the field is about to be re-displayed) instead of committing it */
+        if (this.discardOnUnfocus)
+        {
+            return;
+        }
+
         this.expression = this.parse(text);
         this.setExpression(this.expression);
 
         if (this.exprCallback != null)
         {
             this.exprCallback.accept(this.expression);
+        }
+    }
+
+    /**
+     * Drop keyboard focus <em>without</em> committing the pending text. Used when the
+     * field is re-pointed at a different keyframe (or none), so a half-typed value can't
+     * leak onto it — the field re-syncs to the new keyframe on the next {@link #setExpression}.
+     */
+    public void blur(UIContext context)
+    {
+        if (this.textbox.isFocused())
+        {
+            this.discardOnUnfocus = true;
+            context.unfocus();
+            this.discardOnUnfocus = false;
         }
     }
 
