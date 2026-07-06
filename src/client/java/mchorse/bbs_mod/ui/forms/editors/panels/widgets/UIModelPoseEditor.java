@@ -174,7 +174,7 @@ public class UIModelPoseEditor extends UIPoseEditor
     @Override
     protected MapType toPoseData()
     {
-        return this.poseTree.buildStaticPose().toData();
+        return this.buildDisplayPose().toData();
     }
 
     @Override
@@ -191,15 +191,7 @@ public class UIModelPoseEditor extends UIPoseEditor
         Pose pose = new Pose();
 
         pose.fromData(data);
-
-        if (this.isAutoKeying())
-        {
-            this.keyWholePose(pose);
-        }
-        else
-        {
-            this.poseTree.copyStatic(pose);
-        }
+        this.applyPose(pose);
     }
 
     @Override
@@ -213,18 +205,10 @@ public class UIModelPoseEditor extends UIPoseEditor
     @Override
     protected void performFlip()
     {
-        Pose pose = this.poseTree.buildStaticPose();
+        Pose pose = this.buildDisplayPose();
 
         pose.flip(this.flippedParts);
-
-        if (this.isAutoKeying())
-        {
-            this.keyWholePose(pose);
-        }
-        else
-        {
-            this.poseTree.copyStatic(pose);
-        }
+        this.applyPose(pose);
     }
 
     /** Whether the film host is in auto-key mode (never for the standalone editor). */
@@ -235,46 +219,83 @@ public class UIModelPoseEditor extends UIPoseEditor
         return binding != null && binding.getCursor() != null && binding.getCursor().isAutoKey();
     }
 
-    /**
-     * Auto-key a whole-pose operation (paste, flip, preset): instead of writing static
-     * values, keyframe every affected limb at the playhead so the pose lands as a single
-     * animation frame across the body. Bones the target pose doesn't mention but that are
-     * currently posed get keyed back to identity, mirroring {@link ValuePoseTree#copyStatic}'s
-     * reset. Runs inside the caller's pose-tree notify wrapping, so it stays one undo step.
-     */
-    private void keyWholePose(Pose pose)
+    /** The pose currently visible in the editor: each bone's value at the playhead. */
+    private Pose buildDisplayPose()
     {
-        ICursor cursor = this.binding.get().getCursor();
-        float tick = cursor.getCursor();
+        Pose pose = new Pose();
+
+        for (ValuePoseTransform bone : this.poseTree.getBones())
+        {
+            PoseTransform transform = this.getDisplayTransform(bone.getId());
+
+            if (transform != null && !transform.isDefault())
+            {
+                pose.transforms.put(bone.getId(), (PoseTransform) transform.copy());
+            }
+        }
+
+        return pose;
+    }
+
+    /**
+     * Apply a whole aggregate pose (paste, flip, preset) to the tree, routing each bone exactly the
+     * way single-field edits do (see {@link #getTransform}): a keyframe at the playhead when the bone
+     * is animated or auto-key is on, otherwise its static value. Bones the target pose omits are reset
+     * to identity through the same routing &mdash; but only when they actually carried a pose/animation,
+     * so resting bones aren't stamped with dead identity. Runs inside the caller's pose-tree notify
+     * wrapping, so it stays one undo step.
+     */
+    private void applyPose(Pose pose)
+    {
+        IFormFieldBinding binding = this.binding.get();
+        boolean autoKey = this.isAutoKeying();
+        ICursor cursor = binding == null ? null : binding.getCursor();
+        float tick = cursor == null ? 0F : cursor.getCursor();
+        boolean keyed = false;
+
         List<ValuePoseTransform> existing = this.poseTree.getBones();
 
         for (Map.Entry<String, PoseTransform> entry : pose.transforms.entrySet())
         {
-            this.keyBone(this.poseTree.getOrCreateBone(entry.getKey()), tick, entry.getValue());
+            keyed |= this.applyBone(this.poseTree.getOrCreateBone(entry.getKey()), binding, autoKey, tick, entry.getValue());
         }
 
         for (ValuePoseTransform bone : existing)
         {
-            /* Reset a previously-posed bone the target omits back to identity — but only when
-             * it actually carried a pose/animation, so we don't stamp dead identity tracks
-             * onto bones that were already at rest */
             if (!pose.transforms.containsKey(bone.getId()) && (bone.isAnimated() || !bone.getOriginalValue().isDefault()))
             {
-                this.keyBone(bone, tick, new PoseTransform());
+                keyed |= this.applyBone(bone, binding, autoKey, tick, new PoseTransform());
             }
         }
 
-        cursor.markTracksChanged();
+        if (keyed && cursor != null)
+        {
+            cursor.markTracksChanged();
+        }
     }
 
-    private void keyBone(ValuePoseTransform bone, float tick, PoseTransform value)
+    /**
+     * Write one bone's value where its edits belong (mirrors {@link #getTransform}): a keyframe at the
+     * playhead when the bone is animated or auto-key is on, otherwise the static value. Returns whether
+     * it wrote a keyframe, so the caller can flag the tracks changed.
+     */
+    private boolean applyBone(ValuePoseTransform bone, IFormFieldBinding binding, boolean autoKey, float tick, PoseTransform value)
     {
-        if (!bone.hasTrack())
+        if (binding != null && (autoKey || binding.isAnimated(bone)))
         {
-            bone.createTrack();
+            if (!bone.hasTrack())
+            {
+                bone.createTrack();
+            }
+
+            AutoKey.ensureKeyframe(bone.getTrack(), tick).setValue(bone.getFactory().copy(value));
+
+            return true;
         }
 
-        AutoKey.ensureKeyframe(bone.getTrack(), tick).setValue(bone.getFactory().copy(value));
+        bone.getOriginalValue().copy(value);
+
+        return false;
     }
 
     @Override
