@@ -63,6 +63,7 @@ public class UIModelEditorRenderer extends UIModelRenderer implements GizmoViewp
     private Supplier<ModelGroup> gizmoGroup = () -> null;
     private Supplier<UIGizmoTransformEditor> gizmoTransform = () -> null;
     private Consumer<String> bonePicker = (bone) -> {};
+    private Supplier<Boolean> gizmoChannelSpace = () -> false;
 
     private final StencilFormFramebuffer gizmoStencil = new StencilFormFramebuffer();
     private final StencilMap gizmoStencilMap = new StencilMap();
@@ -93,16 +94,20 @@ public class UIModelEditorRenderer extends UIModelRenderer implements GizmoViewp
     }
 
     /**
-     * Hook up model mode's interaction: whether picking/gizmo are active at
-     * all, which group the gizmo edits, the transform editor it drags, and
-     * what happens when a bone gets clicked.
+     * Hook up the interaction: whether picking/gizmo are active at all, which
+     * group the gizmo edits, the transform editor it drags, what happens when
+     * a bone gets clicked, and whether the gizmo edits an animation channel
+     * (as opposed to the bone's rest transform) — the latter flips the sign
+     * convention the translate Jacobian must use (see
+     * {@link #computeGroupJacobianMatrix}).
      */
-    public void setupGizmo(Supplier<Boolean> interactive, Supplier<ModelGroup> group, Supplier<UIGizmoTransformEditor> transform, Consumer<String> bonePicker)
+    public void setupGizmo(Supplier<Boolean> interactive, Supplier<ModelGroup> group, Supplier<UIGizmoTransformEditor> transform, Consumer<String> bonePicker, Supplier<Boolean> channelSpace)
     {
         this.interactive = interactive;
         this.gizmoGroup = group;
         this.gizmoTransform = transform;
         this.bonePicker = bonePicker;
+        this.gizmoChannelSpace = channelSpace;
     }
 
     /* Rendering */
@@ -243,6 +248,27 @@ public class UIModelEditorRenderer extends UIModelRenderer implements GizmoViewp
      */
     private Matrix4f computeGroupMatrix(ModelGroup group)
     {
+        return this.computeGroupPivotMatrix(group, false);
+    }
+
+    /**
+     * The same pivot matrix, but for the translate Jacobian. The pre-pivot
+     * origin is invariant when the Jacobian perturbs {@code group.initial}, so
+     * the pivot offset added here is what makes the Jacobian non-degenerate —
+     * which means it must move the way the EDITED translate actually moves the
+     * bone. When editing an animation channel the renderer applies it through
+     * {@code ICubicRenderer.translateGroup}, which negates local X (while
+     * {@code moveToGroupPivot}, used for the rest transform in model mode, does
+     * not). Matching that sign here is what keeps X drags — and the X part of
+     * screen-space translate — from coming out flipped.
+     */
+    private Matrix4f computeGroupJacobianMatrix(ModelGroup group)
+    {
+        return this.computeGroupPivotMatrix(group, this.gizmoChannelSpace.get());
+    }
+
+    private Matrix4f computeGroupPivotMatrix(ModelGroup group, boolean channelSpace)
+    {
         if (group == null || group.index < 0 || !(this.model.getModel() instanceof Model model))
         {
             return null;
@@ -250,7 +276,9 @@ public class UIModelEditorRenderer extends UIModelRenderer implements GizmoViewp
 
         Matrix4f pivot = new Matrix4f(this.walkGroupMatrices(model).origins.get(group.index));
 
-        pivot.translate(group.initial.translate.x / 16F, group.initial.translate.y / 16F, group.initial.translate.z / 16F);
+        float signX = channelSpace ? -1F : 1F;
+
+        pivot.translate(signX * group.initial.translate.x / 16F, group.initial.translate.y / 16F, group.initial.translate.z / 16F);
 
         return pivot;
     }
@@ -567,7 +595,7 @@ public class UIModelEditorRenderer extends UIModelRenderer implements GizmoViewp
      */
     private Matrix4f sampleGroupOrigin(ModelGroup group)
     {
-        Matrix4f origin = this.computeGroupMatrix(group);
+        Matrix4f origin = this.computeGroupJacobianMatrix(group);
 
         return origin == null ? new Matrix4f() : new Matrix4f().rotateY(MathUtils.PI).mul(origin);
     }

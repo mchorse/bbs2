@@ -102,7 +102,8 @@ public class UIModelEditorPanel extends UIDataDashboardPanel<ModelEditorData>
             () -> this.data != null && (this.mode == Mode.MODEL || this.mode == Mode.ANIMATION),
             this::getGizmoGroup,
             () -> this.mode == Mode.ANIMATION ? this.animationView.getPoseTransform() : this.modelView.getGroupTransform(),
-            this::pickBone
+            this::pickBone,
+            () -> this.mode == Mode.ANIMATION
         );
 
         this.keyframeEditor = new UIKeyframeEditor((consumer) -> new UIModelEditorKeyframes(this.animationView, consumer));
