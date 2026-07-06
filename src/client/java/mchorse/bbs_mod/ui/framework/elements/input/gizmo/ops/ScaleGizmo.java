@@ -1,6 +1,8 @@
-package mchorse.bbs_mod.ui.framework.elements.input;
+package mchorse.bbs_mod.ui.framework.elements.input.gizmo.ops;
 
 import mchorse.bbs_mod.graphics.window.Window;
+import mchorse.bbs_mod.ui.framework.elements.input.gizmo.data.GizmoContext;
+import mchorse.bbs_mod.ui.framework.elements.input.gizmo.data.GizmoDragState;
 import mchorse.bbs_mod.ui.utils.GizmoDrag;
 import mchorse.bbs_mod.utils.Axis;
 import org.joml.Vector3d;

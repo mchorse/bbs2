@@ -1,4 +1,7 @@
-package mchorse.bbs_mod.ui.framework.elements.input;
+package mchorse.bbs_mod.ui.framework.elements.input.gizmo.ops;
+
+import mchorse.bbs_mod.ui.framework.elements.input.gizmo.data.GizmoContext;
+import mchorse.bbs_mod.ui.framework.elements.input.gizmo.data.GizmoDragState;
 
 /**
  * One interactive transform gesture family (translate, scale, rotate) driven by cursor motion. A

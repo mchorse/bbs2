@@ -1,4 +1,4 @@
-package mchorse.bbs_mod.ui.framework.elements.input;
+package mchorse.bbs_mod.ui.framework.elements.input.gizmo;
 
 import mchorse.bbs_mod.BBSColors;
 import mchorse.bbs_mod.BBSSettings;
@@ -9,6 +9,19 @@ import mchorse.bbs_mod.ui.Keys;
 import mchorse.bbs_mod.ui.UIKeys;
 import mchorse.bbs_mod.ui.framework.UIContext;
 import mchorse.bbs_mod.ui.framework.elements.UIElement;
+import mchorse.bbs_mod.ui.framework.elements.input.UIPropTransform;
+import mchorse.bbs_mod.ui.framework.elements.input.UITrackpad;
+import mchorse.bbs_mod.ui.framework.elements.input.UITransform;
+import mchorse.bbs_mod.ui.framework.elements.input.gizmo.data.FineCursor;
+import mchorse.bbs_mod.ui.framework.elements.input.gizmo.data.GizmoContext;
+import mchorse.bbs_mod.ui.framework.elements.input.gizmo.data.GizmoDragState;
+import mchorse.bbs_mod.ui.framework.elements.input.gizmo.data.GizmoEditSession;
+import mchorse.bbs_mod.ui.framework.elements.input.gizmo.data.GizmoNumericInput;
+import mchorse.bbs_mod.ui.framework.elements.input.gizmo.ops.GizmoRotationMath;
+import mchorse.bbs_mod.ui.framework.elements.input.gizmo.ops.RotateGizmo;
+import mchorse.bbs_mod.ui.framework.elements.input.gizmo.ops.RotateKind;
+import mchorse.bbs_mod.ui.framework.elements.input.gizmo.ops.ScaleGizmo;
+import mchorse.bbs_mod.ui.framework.elements.input.gizmo.ops.TranslateGizmo;
 import mchorse.bbs_mod.ui.framework.elements.utils.FontRenderer;
 import mchorse.bbs_mod.ui.utils.Gizmo;
 import mchorse.bbs_mod.ui.utils.GizmoDrag;
@@ -47,51 +60,24 @@ public class UIGizmoTransformEditor extends UIElement implements GizmoContext
     private static final double[] CURSOR_X = new double[1];
     private static final double[] CURSOR_Y = new double[1];
 
-    /** Cursor-speed multiplier for a ray gesture while Shift is held (precision drag). */
-    private static final float FINE_DRAG_FACTOR = 0.1F;
-
     private Transform transform;
     private Runnable preCallback;
     private Runnable postCallback;
     private Runnable editStartCallback;
 
-    private boolean editing;
-    private int mode;
-    private Axis axis = Axis.X;
-    private Axis axis2;
-    private int lastX;
-    private int lastY;
-    private Transform cache = new Transform();
+    /** The live gesture state (mode/axis/flavour, the drag, the cursor anchor and the cached start). */
+    private final GizmoEditSession session = new GizmoEditSession();
     private Timer checker = new Timer(30);
 
-    /* Ray-based drag state */
-    private GizmoDrag drag;
     /** Per-drag scratch shared across the gesture families (basis, plane, anchor); see {@link GizmoDragState}. */
     private final GizmoDragState dragState = new GizmoDragState();
     /** The translate gesture family (axis/plane drag, screen-space grab, depth scroll). */
     private final TranslateGizmo translateGizmo = new TranslateGizmo();
     /** The scale gesture family (axis/plane scale, uniform all-axes scale). */
     private final ScaleGizmo scaleGizmo = new ScaleGizmo();
-
     /** The rotation gesture family (axis ring, trackball, arcball, view); its per-flavour scratch lives inside it. */
     private final RotateGizmo rotateGizmo = new RotateGizmo();
-    private boolean dragHasStart;
-    private RotateKind rotateKind = RotateKind.AXIS;
-    /**
-     * Screen-space (view-plane) translate: movement is camera-relative — along the
-     * camera's right/up axes, in the plane facing the camera — rather than along a
-     * gizmo axis. Lives only on the translate mode; cleared as soon as the drag ends
-     * or the user constrains to an axis with X/Y/Z.
-     */
-    private boolean translateScreen;
-    /**
-     * Uniform (all-axes) scale: what the scale keybind starts with. The gesture
-     * has no single axis — the cursor's on-screen distance to the projected
-     * gizmo origin is the lever — so it lives on its own flag; cleared as soon
-     * as the drag ends or the user constrains to an axis with X/Y/Z.
-     */
-    private boolean scaleAll;
-    private boolean hotkeyMode;
+
     private Supplier<GizmoDrag> hotkeyDragSupplier;
 
     /* Keybind-driven operations always start in WORLD space (Blender-like);
@@ -106,22 +92,12 @@ public class UIGizmoTransformEditor extends UIElement implements GizmoContext
 
     /* Blender-style numeric input captured while a hotkey-driven G/S/R operation is live (the typed
      * digits, sign and optional divisor). While it is active the cursor drives nothing — the transform
-     * is recomputed purely from {@link #cache} plus the typed amount (an offset for translate/rotate,
-     * a factor for scale). */
+     * is recomputed purely from the session's cache plus the typed amount (an offset for
+     * translate/rotate, a factor for scale). */
     private final GizmoNumericInput numeric = new GizmoNumericInput();
-    /** Trackball numeric target: {@link Axis#X} = horizontal (screen-up axis),
-     *  {@link Axis#Y} = vertical (screen-right axis). */
-    private Axis trackballAxis = Axis.X;
 
-    /* Fine-drag (Shift) precision: a virtual cursor that lags the real one,
-     * advancing at {@link #FINE_DRAG_FACTOR} speed while Shift is held, so every
-     * ray gesture slows uniformly without per-mode code. The lag is the
-     * accumulated offset between the two. */
-    private float fineOffsetX;
-    private float fineOffsetY;
-    private int fineLastX;
-    private int fineLastY;
-    private boolean fineHasLast;
+    /** Fine-drag (Shift) precision: a virtual cursor lagging the real one so ray gestures slow uniformly. */
+    private final FineCursor fineCursor = new FineCursor();
 
     private UITransformHandler handler;
 
@@ -303,7 +279,7 @@ public class UIGizmoTransformEditor extends UIElement implements GizmoContext
 
         if (space != TransformSpace.PARENT && this.transform != null)
         {
-            if (this.drag != null && this.dragHasStart && this.mode == 0)
+            if (this.session.drag != null && this.session.dragHasStart && this.session.mode == 0)
             {
                 this.dragState.dragTranslateBasis.getColumn(axis.ordinal(), dir);
             }
@@ -368,7 +344,7 @@ public class UIGizmoTransformEditor extends UIElement implements GizmoContext
     public UIGizmoTransformEditor enableHotkeys(Supplier<Boolean> enabled)
     {
         IKey category = UIKeys.TRANSFORMS_KEYS_CATEGORY;
-        Supplier<Boolean> active = () -> enabled.get() && this.editing;
+        Supplier<Boolean> active = () -> enabled.get() && this.session.editing;
 
         this.keys().register(Keys.TRANSFORMATIONS_TRANSLATE, () -> this.enableMode(0)).active(enabled).category(category);
         this.keys().register(Keys.TRANSFORMATIONS_SCALE, () -> this.enableMode(1)).active(enabled).category(category);
@@ -398,45 +374,45 @@ public class UIGizmoTransformEditor extends UIElement implements GizmoContext
 
     public boolean isEditing()
     {
-        return this.editing;
+        return this.session.editing;
     }
 
     public Axis getAxis()
     {
-        return this.axis;
+        return this.session.axis;
     }
 
     public Axis getAxis2()
     {
-        return this.axis2;
+        return this.session.axis2;
     }
 
     public int getMode()
     {
-        return this.mode;
+        return this.session.mode;
     }
 
     /** Whether the active translate is the screen-space (view-plane) grab. */
     public boolean isScreenTranslate()
     {
-        return this.translateScreen;
+        return this.session.translateScreen;
     }
 
     /** Whether the active scale is the uniform (all-axes) one. */
     public boolean isAllAxesScale()
     {
-        return this.scaleAll;
+        return this.session.scaleAll;
     }
 
     /** Whether the active rotation is one of the sphere's kinds (trackball or arcball). */
     public boolean isSphereRotate()
     {
-        return this.rotateKind == RotateKind.TRACKBALL || this.rotateKind == RotateKind.ARCBALL;
+        return this.session.isSphereRotate();
     }
 
     public boolean isViewRotate()
     {
-        return this.rotateKind == RotateKind.VIEW;
+        return this.session.isViewRotate();
     }
 
     public Vector3f getInitialDragRingVec()
@@ -457,37 +433,37 @@ public class UIGizmoTransformEditor extends UIElement implements GizmoContext
 
     public GizmoDrag getDrag()
     {
-        return this.drag;
+        return this.session.drag;
     }
 
     public int getDebugLineStencilIndex()
     {
-        if (!this.editing || this.translateScreen || this.scaleAll)
+        if (!this.session.editing || this.session.translateScreen || this.session.scaleAll)
         {
             return -1;
         }
 
-        if (this.axis2 != null)
+        if (this.session.axis2 != null)
         {
-            if ((this.axis == Axis.X && this.axis2 == Axis.Z) || (this.axis == Axis.Z && this.axis2 == Axis.X))
+            if ((this.session.axis == Axis.X && this.session.axis2 == Axis.Z) || (this.session.axis == Axis.Z && this.session.axis2 == Axis.X))
             {
                 return Gizmo.STENCIL_XZ;
             }
 
-            if ((this.axis == Axis.X && this.axis2 == Axis.Y) || (this.axis == Axis.Y && this.axis2 == Axis.X))
+            if ((this.session.axis == Axis.X && this.session.axis2 == Axis.Y) || (this.session.axis == Axis.Y && this.session.axis2 == Axis.X))
             {
                 return Gizmo.STENCIL_XY;
             }
 
-            if ((this.axis == Axis.Z && this.axis2 == Axis.Y) || (this.axis == Axis.Y && this.axis2 == Axis.Z))
+            if ((this.session.axis == Axis.Z && this.session.axis2 == Axis.Y) || (this.session.axis == Axis.Y && this.session.axis2 == Axis.Z))
             {
                 return Gizmo.STENCIL_ZY;
             }
         }
 
-        if (this.axis == Axis.X) return Gizmo.STENCIL_X;
-        if (this.axis == Axis.Y) return Gizmo.STENCIL_Y;
-        if (this.axis == Axis.Z) return Gizmo.STENCIL_Z;
+        if (this.session.axis == Axis.X) return Gizmo.STENCIL_X;
+        if (this.session.axis == Axis.Y) return Gizmo.STENCIL_Y;
+        if (this.session.axis == Axis.Z) return Gizmo.STENCIL_Z;
 
         return -1;
     }
@@ -538,7 +514,7 @@ public class UIGizmoTransformEditor extends UIElement implements GizmoContext
         {
             this.enableScreenTranslate(drag, true);
         }
-        else if (this.editing && this.mode == 2 && this.rotateKind == RotateKind.VIEW)
+        else if (this.session.editing && this.session.mode == 2 && this.session.rotateKind == RotateKind.VIEW)
         {
             this.enableSphereRotate(drag, true);
         }
@@ -549,9 +525,61 @@ public class UIGizmoTransformEditor extends UIElement implements GizmoContext
 
         /* The starter can bail (no context or transform yet) — don't leave
          * the space switched with no operation to restore it. */
-        if (!this.editing)
+        if (!this.session.editing)
         {
             this.popHotkeySpace();
+        }
+    }
+
+    /**
+     * Shared preamble for every {@code enable…} starter: resolve the context, clear any numeric
+     * buffer and unwind a live edit. Returns {@code null} (and starts nothing) when there is no
+     * context or transform yet.
+     */
+    private UIContext beginEdit()
+    {
+        UIContext context = this.getContext();
+
+        if (context == null || this.transform == null)
+        {
+            return null;
+        }
+
+        this.numeric.clear();
+
+        if (this.session.editing)
+        {
+            this.restore(true);
+        }
+
+        return context;
+    }
+
+    /**
+     * Shared tail for every {@code enable…} starter: snapshot the start state, track the gizmo,
+     * anchor the drag ({@code anchor} runs the ray or sphere begin) and mount the accept/reject
+     * overlay.
+     */
+    private void finishEdit(UIContext context, Runnable anchor)
+    {
+        this.prepareEditStart();
+        this.session.cache.copy(this.transform);
+        Gizmo.INSTANCE.trackTransform(this);
+
+        anchor.run();
+
+        if (!this.handler.hasParent())
+        {
+            context.menu.overlay.add(this.handler);
+        }
+    }
+
+    /** Anchor a ray-driven gesture (translate/scale/axis rotation) at the given cursor, if it uses one. */
+    private void anchorRayDrag(int mouseX, int mouseY)
+    {
+        if (this.session.useRayDrag())
+        {
+            this.beginRayDrag(mouseX, mouseY);
         }
     }
 
@@ -562,44 +590,15 @@ public class UIGizmoTransformEditor extends UIElement implements GizmoContext
      */
     private void enableHotkeyAxis(int mode, Axis axis, GizmoDrag drag)
     {
-        UIContext context = this.getContext();
-        if (context == null || this.transform == null)
+        UIContext context = this.beginEdit();
+
+        if (context == null)
         {
             return;
         }
 
-        this.numeric.clear();
-
-        if (this.editing)
-        {
-            this.restore(true);
-        }
-
-        this.editing = true;
-        this.mode = mode;
-        this.rotateKind = RotateKind.AXIS;
-        this.translateScreen = false;
-        this.scaleAll = false;
-        this.axis = axis;
-        this.axis2 = null;
-        this.hotkeyMode = true;
-        this.drag = drag;
-        this.lastX = context.mouseX;
-        this.lastY = context.mouseY;
-
-        this.prepareEditStart();
-        this.cache.copy(this.transform);
-        Gizmo.INSTANCE.trackTransform(this);
-
-        if (this.useRayDrag())
-        {
-            this.beginRayDrag(context.mouseX, context.mouseY);
-        }
-
-        if (!this.handler.hasParent())
-        {
-            context.menu.overlay.add(this.handler);
-        }
+        this.session.begin(mode, axis, null, RotateKind.AXIS, false, false, true, drag, context.mouseX, context.mouseY);
+        this.finishEdit(context, () -> this.anchorRayDrag(context.mouseX, context.mouseY));
     }
 
     public void enableMode(int mode, Axis axis)
@@ -619,50 +618,17 @@ public class UIGizmoTransformEditor extends UIElement implements GizmoContext
      */
     public void enableMode(int mode, Axis axis, Axis axis2, GizmoDrag drag)
     {
-        UIContext context = this.getContext();
+        UIContext context = this.beginEdit();
+
         if (context == null)
         {
             return;
         }
 
-        if (this.transform == null)
-        {
-            return;
-        }
+        Axis constrained = axis == null ? Axis.X : axis;
 
-        this.numeric.clear();
-
-        if (this.editing)
-        {
-            this.restore(true);
-        }
-
-        this.translateScreen = false;
-        this.scaleAll = false;
-        this.rotateKind = RotateKind.AXIS;
-        this.axis = axis == null ? Axis.X : axis;
-        this.axis2 = axis2;
-        this.drag = drag;
-        this.lastX = context.mouseX;
-        this.lastY = context.mouseY;
-
-        this.editing = true;
-        this.mode = mode;
-        this.hotkeyMode = axis == null;
-
-        this.prepareEditStart();
-        this.cache.copy(this.transform);
-        Gizmo.INSTANCE.trackTransform(this);
-
-        if (this.useRayDrag())
-        {
-            this.beginRayDrag(context.mouseX, context.mouseY);
-        }
-
-        if (!this.handler.hasParent())
-        {
-            context.menu.overlay.add(this.handler);
-        }
+        this.session.begin(mode, constrained, axis2, RotateKind.AXIS, false, false, axis == null, drag, context.mouseX, context.mouseY);
+        this.finishEdit(context, () -> this.anchorRayDrag(context.mouseX, context.mouseY));
     }
 
     public void enableSphereRotate(GizmoDrag drag)
@@ -684,43 +650,7 @@ public class UIGizmoTransformEditor extends UIElement implements GizmoContext
 
     public void enableTrackball(GizmoDrag drag, boolean hotkeyMode)
     {
-        UIContext context = this.getContext();
-        if (context == null || this.transform == null)
-        {
-            return;
-        }
-
-        this.numeric.clear();
-
-        if (this.editing)
-        {
-            this.restore(true);
-        }
-
-        this.editing = true;
-        this.rotateKind = RotateKind.TRACKBALL;
-        this.trackballAxis = Axis.X;
-        this.translateScreen = false;
-        this.scaleAll = false;
-        this.mode = 2; // ROTATE
-        this.axis = null;
-        this.axis2 = null;
-        this.hotkeyMode = hotkeyMode;
-        this.drag = drag;
-        this.lastX = context.mouseX;
-        this.lastY = context.mouseY;
-
-        this.prepareEditStart();
-        this.cache.copy(this.transform);
-        Gizmo.INSTANCE.trackTransform(this);
-
-        this.rotateGizmo.resetSphere();
-        this.rotateGizmo.begin(this, context.mouseX, context.mouseY);
-
-        if (!this.handler.hasParent())
-        {
-            context.menu.overlay.add(this.handler);
-        }
+        this.enableSphere(RotateKind.TRACKBALL, drag, hotkeyMode);
     }
 
     public void enableArcball(GizmoDrag drag)
@@ -730,43 +660,26 @@ public class UIGizmoTransformEditor extends UIElement implements GizmoContext
 
     public void enableArcball(GizmoDrag drag, boolean hotkeyMode)
     {
-        UIContext context = this.getContext();
-        if (context == null || this.transform == null)
+        this.enableSphere(RotateKind.ARCBALL, drag, hotkeyMode);
+    }
+
+    /** Start a free sphere rotation (trackball or arcball); both anchor identically via a reset sphere. */
+    private void enableSphere(RotateKind kind, GizmoDrag drag, boolean hotkeyMode)
+    {
+        UIContext context = this.beginEdit();
+
+        if (context == null)
         {
             return;
         }
 
-        this.numeric.clear();
-
-        if (this.editing)
+        this.session.begin(2, null, null, kind, false, false, hotkeyMode, drag, context.mouseX, context.mouseY);
+        this.session.trackballAxis = Axis.X;
+        this.finishEdit(context, () ->
         {
-            this.restore(true);
-        }
-
-        this.editing = true;
-        this.rotateKind = RotateKind.ARCBALL;
-        this.trackballAxis = Axis.X;
-        this.translateScreen = false;
-        this.scaleAll = false;
-        this.mode = 2; // ROTATE
-        this.axis = null;
-        this.axis2 = null;
-        this.hotkeyMode = hotkeyMode;
-        this.drag = drag;
-        this.lastX = context.mouseX;
-        this.lastY = context.mouseY;
-
-        this.prepareEditStart();
-        this.cache.copy(this.transform);
-        Gizmo.INSTANCE.trackTransform(this);
-
-        this.rotateGizmo.resetSphere();
-        this.rotateGizmo.begin(this, context.mouseX, context.mouseY);
-
-        if (!this.handler.hasParent())
-        {
-            context.menu.overlay.add(this.handler);
-        }
+            this.rotateGizmo.resetSphere();
+            this.rotateGizmo.begin(this, context.mouseX, context.mouseY);
+        });
     }
 
     public void enableViewRotate(GizmoDrag drag)
@@ -776,41 +689,15 @@ public class UIGizmoTransformEditor extends UIElement implements GizmoContext
 
     public void enableViewRotate(GizmoDrag drag, boolean hotkeyMode)
     {
-        UIContext context = this.getContext();
-        if (context == null || this.transform == null)
+        UIContext context = this.beginEdit();
+
+        if (context == null)
         {
             return;
         }
 
-        this.numeric.clear();
-
-        if (this.editing)
-        {
-            this.restore(true);
-        }
-
-        this.editing = true;
-        this.rotateKind = RotateKind.VIEW;
-        this.translateScreen = false;
-        this.scaleAll = false;
-        this.mode = 2; // ROTATE
-        this.axis = null;
-        this.axis2 = null;
-        this.hotkeyMode = hotkeyMode;
-        this.drag = drag;
-        this.lastX = context.mouseX;
-        this.lastY = context.mouseY;
-
-        this.prepareEditStart();
-        this.cache.copy(this.transform);
-        Gizmo.INSTANCE.trackTransform(this);
-
-        this.rotateGizmo.begin(this, context.mouseX, context.mouseY);
-
-        if (!this.handler.hasParent())
-        {
-            context.menu.overlay.add(this.handler);
-        }
+        this.session.begin(2, null, null, RotateKind.VIEW, false, false, hotkeyMode, drag, context.mouseX, context.mouseY);
+        this.finishEdit(context, () -> this.rotateGizmo.begin(this, context.mouseX, context.mouseY));
     }
 
     public void enableScreenTranslate(GizmoDrag drag)
@@ -825,44 +712,15 @@ public class UIGizmoTransformEditor extends UIElement implements GizmoContext
      */
     public void enableScreenTranslate(GizmoDrag drag, boolean hotkeyMode)
     {
-        UIContext context = this.getContext();
-        if (context == null || this.transform == null)
+        UIContext context = this.beginEdit();
+
+        if (context == null)
         {
             return;
         }
 
-        this.numeric.clear();
-
-        if (this.editing)
-        {
-            this.restore(true);
-        }
-
-        this.editing = true;
-        this.mode = 0;
-        this.rotateKind = RotateKind.AXIS;
-        this.translateScreen = true;
-        this.scaleAll = false;
-        this.axis = Axis.X;
-        this.axis2 = Axis.Y;
-        this.hotkeyMode = hotkeyMode;
-        this.drag = drag;
-        this.lastX = context.mouseX;
-        this.lastY = context.mouseY;
-
-        this.prepareEditStart();
-        this.cache.copy(this.transform);
-        Gizmo.INSTANCE.trackTransform(this);
-
-        if (this.useRayDrag())
-        {
-            this.beginRayDrag(context.mouseX, context.mouseY);
-        }
-
-        if (!this.handler.hasParent())
-        {
-            context.menu.overlay.add(this.handler);
-        }
+        this.session.begin(0, Axis.X, Axis.Y, RotateKind.AXIS, true, false, hotkeyMode, drag, context.mouseX, context.mouseY);
+        this.finishEdit(context, () -> this.anchorRayDrag(context.mouseX, context.mouseY));
     }
 
     public void enableScaleAll(GizmoDrag drag)
@@ -879,44 +737,15 @@ public class UIGizmoTransformEditor extends UIElement implements GizmoContext
      */
     public void enableScaleAll(GizmoDrag drag, boolean hotkeyMode)
     {
-        UIContext context = this.getContext();
-        if (context == null || this.transform == null)
+        UIContext context = this.beginEdit();
+
+        if (context == null)
         {
             return;
         }
 
-        this.numeric.clear();
-
-        if (this.editing)
-        {
-            this.restore(true);
-        }
-
-        this.editing = true;
-        this.mode = 1;
-        this.rotateKind = RotateKind.AXIS;
-        this.translateScreen = false;
-        this.scaleAll = true;
-        this.axis = Axis.X;
-        this.axis2 = null;
-        this.hotkeyMode = hotkeyMode;
-        this.drag = drag;
-        this.lastX = context.mouseX;
-        this.lastY = context.mouseY;
-
-        this.prepareEditStart();
-        this.cache.copy(this.transform);
-        Gizmo.INSTANCE.trackTransform(this);
-
-        if (this.useRayDrag())
-        {
-            this.beginRayDrag(context.mouseX, context.mouseY);
-        }
-
-        if (!this.handler.hasParent())
-        {
-            context.menu.overlay.add(this.handler);
-        }
+        this.session.begin(1, Axis.X, null, RotateKind.AXIS, false, true, hotkeyMode, drag, context.mouseX, context.mouseY);
+        this.finishEdit(context, () -> this.anchorRayDrag(context.mouseX, context.mouseY));
     }
 
     private GizmoDrag getHotkeyDrag()
@@ -936,20 +765,20 @@ public class UIGizmoTransformEditor extends UIElement implements GizmoContext
 
         if (fresh != null)
         {
-            this.drag = fresh;
+            this.session.drag = fresh;
         }
 
-        return this.drag;
+        return this.session.drag;
     }
 
     public boolean hasDragStart()
     {
-        return this.dragHasStart;
+        return this.session.dragHasStart;
     }
 
     public void setDragHasStart(boolean value)
     {
-        this.dragHasStart = value;
+        this.session.dragHasStart = value;
     }
 
     public boolean isSnappingTranslate()
@@ -974,17 +803,12 @@ public class UIGizmoTransformEditor extends UIElement implements GizmoContext
 
     public Transform getCache()
     {
-        return this.cache;
+        return this.session.cache;
     }
 
     public RotateKind getRotateKind()
     {
-        return this.rotateKind;
-    }
-
-    private boolean useRayDrag()
-    {
-        return this.drag != null && (this.mode != 2 || this.axis2 == null || this.rotateKind == RotateKind.TRACKBALL);
+        return this.session.rotateKind;
     }
 
     private void setEditingAxis(Axis axis)
@@ -1011,7 +835,7 @@ public class UIGizmoTransformEditor extends UIElement implements GizmoContext
             }
         }
 
-        if (this.editing && this.hotkeyMode)
+        if (this.session.editing && this.session.hotkeyMode)
         {
             /* Blender-style space cycling for keybind operations: repeating
              * the key of the already constrained axis (or plane) steps the
@@ -1019,26 +843,26 @@ public class UIGizmoTransformEditor extends UIElement implements GizmoContext
              * starts over in the world space every keybind operation begins
              * in. Mouse drags skip this — for them the axis keys only ever
              * pick the constraint, in the space the buttons chose. */
-            boolean sameAxis = this.rotateKind == RotateKind.AXIS && !this.translateScreen && !this.scaleAll
-                && newAxis == this.axis && newAxis2 == this.axis2;
+            boolean sameAxis = this.session.rotateKind == RotateKind.AXIS && !this.session.translateScreen && !this.session.scaleAll
+                && newAxis == this.session.axis && newAxis2 == this.session.axis2;
 
             this.setHotkeySpace(sameAxis ? nextHotkeySpace(this.getSpace()) : TransformSpace.WORLD);
         }
 
-        this.rotateKind = RotateKind.AXIS;
-        this.translateScreen = false;
-        this.scaleAll = false;
-        this.axis = newAxis;
-        this.axis2 = newAxis2;
+        this.session.rotateKind = RotateKind.AXIS;
+        this.session.translateScreen = false;
+        this.session.scaleAll = false;
+        this.session.axis = newAxis;
+        this.session.axis2 = newAxis2;
 
-        if (!this.editing)
+        if (!this.session.editing)
         {
             return;
         }
 
         this.restore(true);
 
-        if (this.useRayDrag())
+        if (this.session.useRayDrag())
         {
             UIContext context = this.getContext();
 
@@ -1062,23 +886,23 @@ public class UIGizmoTransformEditor extends UIElement implements GizmoContext
      */
     private void applyRayDrag(int mouseX, int mouseY)
     {
-        if (!this.dragHasStart || this.transform == null)
+        if (!this.session.dragHasStart || this.transform == null)
         {
             return;
         }
 
-        if (this.mode == 2)
+        if (this.session.mode == 2)
         {
             this.rotateGizmo.apply(this, mouseX, mouseY);
 
             return;
         }
 
-        if (this.mode == 0)
+        if (this.session.mode == 0)
         {
             this.translateGizmo.apply(this, mouseX, mouseY);
         }
-        else if (this.mode == 1)
+        else if (this.session.mode == 1)
         {
             this.scaleGizmo.apply(this, mouseX, mouseY);
         }
@@ -1104,14 +928,14 @@ public class UIGizmoTransformEditor extends UIElement implements GizmoContext
      */
     private void beginRayDrag(int mouseX, int mouseY)
     {
-        if (this.drag == null || this.transform == null)
+        if (this.session.drag == null || this.transform == null)
         {
-            this.dragHasStart = false;
+            this.session.dragHasStart = false;
 
             return;
         }
 
-        switch (this.mode)
+        switch (this.session.mode)
         {
             case 0:
                 this.translateGizmo.begin(this, mouseX, mouseY);
@@ -1123,7 +947,7 @@ public class UIGizmoTransformEditor extends UIElement implements GizmoContext
                 this.rotateGizmo.begin(this, mouseX, mouseY);
                 break;
             default:
-                this.dragHasStart = false;
+                this.session.dragHasStart = false;
                 break;
         }
     }
@@ -1141,11 +965,11 @@ public class UIGizmoTransformEditor extends UIElement implements GizmoContext
             return new Vector3f();
         }
 
-        if (this.mode == 1)
+        if (this.session.mode == 1)
         {
             return this.transform.scale;
         }
-        else if (this.mode == 2)
+        else if (this.session.mode == 2)
         {
             return this.transform.rotate;
         }
@@ -1155,23 +979,16 @@ public class UIGizmoTransformEditor extends UIElement implements GizmoContext
 
     private void restore(boolean fully)
     {
-        if (this.mode == 0 || fully) this.setT(null, this.cache.translate.x, this.cache.translate.y, this.cache.translate.z);
-        if (this.mode == 1 || fully) this.setS(null, this.cache.scale.x, this.cache.scale.y, this.cache.scale.z);
-        if (this.mode == 2 || fully) this.setR(null, MathUtils.toDeg(this.cache.rotate.x), MathUtils.toDeg(this.cache.rotate.y), MathUtils.toDeg(this.cache.rotate.z));
+        if (this.session.mode == 0 || fully) this.setT(null, this.session.cache.translate.x, this.session.cache.translate.y, this.session.cache.translate.z);
+        if (this.session.mode == 1 || fully) this.setS(null, this.session.cache.scale.x, this.session.cache.scale.y, this.session.cache.scale.z);
+        if (this.session.mode == 2 || fully) this.setR(null, MathUtils.toDeg(this.session.cache.rotate.x), MathUtils.toDeg(this.session.cache.rotate.y), MathUtils.toDeg(this.session.cache.rotate.z));
     }
 
     private void disable()
     {
-        this.editing = false;
-        this.axis2 = null;
-        this.hotkeyMode = false;
-        this.rotateKind = RotateKind.AXIS;
-        this.translateScreen = false;
-        this.scaleAll = false;
-        this.drag = null;
-        this.dragHasStart = false;
+        this.session.reset();
         this.rotateGizmo.resetSphere();
-        this.fineHasLast = false;
+        this.fineCursor.invalidate();
         this.numeric.clear();
         this.popHotkeySpace();
         Gizmo.INSTANCE.clearTrackedTransform(this);
@@ -1204,7 +1021,7 @@ public class UIGizmoTransformEditor extends UIElement implements GizmoContext
     /* Numeric (keyboard) input for hotkey-driven transforms */
 
     /**
-     * Numeric input only rides on the GSR keyboard operations ({@link #hotkeyMode}),
+     * Numeric input only rides on the GSR keyboard operations ({@link GizmoEditSession#hotkeyMode}),
      * never on a mouse handle drag. Axis rotation additionally needs a picked ring
      * to apply the typed angle to; the screen-space view (arcball) and trackball
      * turns take the angle directly. Translate and scale always run on an axis
@@ -1212,24 +1029,24 @@ public class UIGizmoTransformEditor extends UIElement implements GizmoContext
      */
     private boolean acceptsNumericInput()
     {
-        if (!this.editing || !this.hotkeyMode || this.transform == null)
+        if (!this.session.editing || !this.session.hotkeyMode || this.transform == null)
         {
             return false;
         }
 
         /* Screen-space grab spreads one drag across two camera axes, so a single typed
          * scalar is ambiguous — numeric input resumes once X/Y/Z constrains to an axis. */
-        if (this.translateScreen)
+        if (this.session.translateScreen)
         {
             return false;
         }
 
-        if (this.mode != 2)
+        if (this.session.mode != 2)
         {
             return true;
         }
 
-        return this.rotateKind != RotateKind.AXIS || this.axis != null;
+        return this.session.rotateKind != RotateKind.AXIS || this.session.axis != null;
     }
 
     /**
@@ -1258,10 +1075,10 @@ public class UIGizmoTransformEditor extends UIElement implements GizmoContext
          * Without typed digits they must fall through to the axis keybinds
          * and constrain to a ring, the same as Z — otherwise they read as
          * dead keys. */
-        if (this.mode == 2 && this.isSphereRotate() && this.numeric.isActive()
+        if (this.session.mode == 2 && this.isSphereRotate() && this.numeric.isActive()
             && (key == GLFW.GLFW_KEY_X || key == GLFW.GLFW_KEY_Y))
         {
-            this.trackballAxis = key == GLFW.GLFW_KEY_Y ? Axis.Y : Axis.X;
+            this.session.trackballAxis = key == GLFW.GLFW_KEY_Y ? Axis.Y : Axis.X;
             this.applyNumericInput();
 
             return true;
@@ -1294,14 +1111,14 @@ public class UIGizmoTransformEditor extends UIElement implements GizmoContext
         this.numeric.clear();
         this.restore(true);
 
-        this.lastX = context.mouseX;
-        this.lastY = context.mouseY;
+        this.session.lastX = context.mouseX;
+        this.session.lastY = context.mouseY;
 
         /* The cursor was free to roam while typing; re-anchor the precision
          * tracking here so the resumed drag doesn't inherit a stale lag. */
-        this.resetFineCursor(context.mouseX, context.mouseY);
+        this.fineCursor.reset(context.mouseX, context.mouseY);
 
-        if (this.useRayDrag())
+        if (this.session.useRayDrag())
         {
             this.beginRayDrag(context.mouseX, context.mouseY);
         }
@@ -1310,7 +1127,7 @@ public class UIGizmoTransformEditor extends UIElement implements GizmoContext
     }
 
     /**
-     * Recompute the transform from {@link #cache} plus the typed amount. The
+     * Recompute the transform from {@link GizmoEditSession#cache} plus the typed amount. The
      * amount is an offset for translate (units) and rotate (degrees) and a
      * factor for scale, applied to the active axis (and {@link #axis2}, or every
      * axis when Ctrl scales uniformly).
@@ -1324,7 +1141,7 @@ public class UIGizmoTransformEditor extends UIElement implements GizmoContext
 
         double value = this.numeric.getValue();
 
-        switch (this.mode)
+        switch (this.session.mode)
         {
             case 0:
                 this.applyNumericTranslate(value);
@@ -1333,7 +1150,7 @@ public class UIGizmoTransformEditor extends UIElement implements GizmoContext
                 this.applyNumericScale(value);
                 break;
             case 2:
-                switch (this.rotateKind)
+                switch (this.session.rotateKind)
                 {
                     case VIEW:
                         this.applyNumericView(value);
@@ -1354,28 +1171,28 @@ public class UIGizmoTransformEditor extends UIElement implements GizmoContext
 
     private void applyNumericTranslate(double value)
     {
-        Vector3f offset = this.spaceTranslateDir(this.axis).mul((float) value);
+        Vector3f offset = this.spaceTranslateDir(this.session.axis).mul((float) value);
 
-        if (this.axis2 != null)
+        if (this.session.axis2 != null)
         {
-            offset.add(this.spaceTranslateDir(this.axis2).mul((float) value));
+            offset.add(this.spaceTranslateDir(this.session.axis2).mul((float) value));
         }
 
         this.setT(null,
-            this.cache.translate.x + offset.x,
-            this.cache.translate.y + offset.y,
-            this.cache.translate.z + offset.z
+            this.session.cache.translate.x + offset.x,
+            this.session.cache.translate.y + offset.y,
+            this.session.cache.translate.z + offset.z
         );
     }
 
     private void applyNumericScale(double value)
     {
-        boolean all = this.scaleAll || Window.isCtrlPressed();
-        Vector3f s = new Vector3f(this.cache.scale);
+        boolean all = this.session.scaleAll || Window.isCtrlPressed();
+        Vector3f s = new Vector3f(this.session.cache.scale);
 
-        if (all || this.axis == Axis.X || this.axis2 == Axis.X) s.x = (float) (this.cache.scale.x * value);
-        if (all || this.axis == Axis.Y || this.axis2 == Axis.Y) s.y = (float) (this.cache.scale.y * value);
-        if (all || this.axis == Axis.Z || this.axis2 == Axis.Z) s.z = (float) (this.cache.scale.z * value);
+        if (all || this.session.axis == Axis.X || this.session.axis2 == Axis.X) s.x = (float) (this.session.cache.scale.x * value);
+        if (all || this.session.axis == Axis.Y || this.session.axis2 == Axis.Y) s.y = (float) (this.session.cache.scale.y * value);
+        if (all || this.session.axis == Axis.Z || this.session.axis2 == Axis.Z) s.z = (float) (this.session.cache.scale.z * value);
 
         this.setS(null, s.x, s.y, s.z);
     }
@@ -1384,7 +1201,7 @@ public class UIGizmoTransformEditor extends UIElement implements GizmoContext
     {
         /* With a live ray anchor every space composes about the grabbed ring's axis (PARENT and
          * WORLD included — the parent/world fixed axes, not the bone's own). */
-        if (this.useRayDrag() && this.dragHasStart)
+        if (this.session.useRayDrag() && this.session.dragHasStart)
         {
             this.applyAxisRotation(value, this.dragState.rotateParentAxis);
 
@@ -1393,7 +1210,7 @@ public class UIGizmoTransformEditor extends UIElement implements GizmoContext
 
         if (this.getSpace() == TransformSpace.LOCAL)
         {
-            this.applyLocalBodyRotation(value, this.cache.rotate);
+            this.applyLocalBodyRotation(value, this.session.cache.rotate);
 
             return;
         }
@@ -1401,15 +1218,15 @@ public class UIGizmoTransformEditor extends UIElement implements GizmoContext
         /* PARENT/WORLD without a ray anchor have no axis in reach; the channel add below stands
          * in — exact wherever parent == world. */
 
-        Vector3f source = this.cache.rotate;
+        Vector3f source = this.session.cache.rotate;
 
         float rx = MathUtils.toDeg(source.x);
         float ry = MathUtils.toDeg(source.y);
         float rz = MathUtils.toDeg(source.z);
 
-        if (this.axis == Axis.X || this.axis2 == Axis.X) rx += value;
-        if (this.axis == Axis.Y || this.axis2 == Axis.Y) ry += value;
-        if (this.axis == Axis.Z || this.axis2 == Axis.Z) rz += value;
+        if (this.session.axis == Axis.X || this.session.axis2 == Axis.X) rx += value;
+        if (this.session.axis == Axis.Y || this.session.axis2 == Axis.Y) ry += value;
+        if (this.session.axis == Axis.Z || this.session.axis2 == Axis.Z) rz += value;
 
         this.setR(null, rx, ry, rz);
     }
@@ -1421,11 +1238,11 @@ public class UIGizmoTransformEditor extends UIElement implements GizmoContext
 
     private void applyNumericTrackball(double value)
     {
-        this.applyAxisRotation(value, this.trackballAxis == Axis.Y ? this.dragState.trackballRightLocal : this.dragState.trackballUpLocal);
+        this.applyAxisRotation(value, this.session.trackballAxis == Axis.Y ? this.dragState.trackballRightLocal : this.dragState.trackballUpLocal);
     }
 
     /**
-     * Premultiply the start orientation ({@link #cache}) by a turn of the given
+     * Premultiply the start orientation ({@link GizmoEditSession#cache}) by a turn of the given
      * degrees about a fixed parent-frame axis, then read the Euler angles back —
      * the composition shared by the view ring, the sphere's typed angles and the
      * LOCAL-space ring (cursor-driven and typed alike). {@code parentAxis} is
@@ -1439,7 +1256,7 @@ public class UIGizmoTransformEditor extends UIElement implements GizmoContext
             return;
         }
 
-        Vector3f source = this.cache.rotate;
+        Vector3f source = this.session.cache.rotate;
         Vector3f live = this.transform.rotate;
 
         Matrix3f rotation = new Matrix3f()
@@ -1467,11 +1284,11 @@ public class UIGizmoTransformEditor extends UIElement implements GizmoContext
             .rotateY(baseRotate.y)
             .rotateX(baseRotate.x);
 
-        GizmoRotationMath.rotateBodyAxis(rotation, rad, this.axis);
+        GizmoRotationMath.rotateBodyAxis(rotation, rad, this.session.axis);
 
-        if (this.axis2 != null)
+        if (this.session.axis2 != null)
         {
-            GizmoRotationMath.rotateBodyAxis(rotation, rad, this.axis2);
+            GizmoRotationMath.rotateBodyAxis(rotation, rad, this.session.axis2);
         }
 
         Vector3f live = this.transform.rotate;
@@ -1486,7 +1303,7 @@ public class UIGizmoTransformEditor extends UIElement implements GizmoContext
 
     private boolean shouldSnap(int mode)
     {
-        return this.editing && this.mode == mode && Window.isCtrlPressed() && !this.numeric.isActive();
+        return this.session.editing && this.session.mode == mode && Window.isCtrlPressed() && !this.numeric.isActive();
     }
 
     private static double snap(double value, float step)
@@ -1496,7 +1313,7 @@ public class UIGizmoTransformEditor extends UIElement implements GizmoContext
 
     public double snapGizmoValue(double value)
     {
-        if (this.rotateKind != RotateKind.AXIS || !this.shouldSnap(2))
+        if (this.session.rotateKind != RotateKind.AXIS || !this.shouldSnap(2))
         {
             return value;
         }
@@ -1546,7 +1363,7 @@ public class UIGizmoTransformEditor extends UIElement implements GizmoContext
     @Override
     protected boolean subKeyPressed(UIContext context)
     {
-        if (this.editing)
+        if (this.session.editing)
         {
             if (context.isPressed(GLFW.GLFW_KEY_ENTER))
             {
@@ -1573,28 +1390,28 @@ public class UIGizmoTransformEditor extends UIElement implements GizmoContext
      *  plane, the view ring, or one of the sphere's rotations. */
     private String editingTargetLabel()
     {
-        if (this.translateScreen)
+        if (this.session.translateScreen)
         {
             return UIKeys.TRANSFORMS_TARGET_SCREEN.get();
         }
 
-        if (this.mode == 2)
+        if (this.session.mode == 2)
         {
-            if (this.rotateKind == RotateKind.TRACKBALL) return UIKeys.ENGINE_ROTATE_3D_SPHERE_MODE_TRACKBALL.get();
-            if (this.rotateKind == RotateKind.ARCBALL) return UIKeys.ENGINE_ROTATE_3D_SPHERE_MODE_ARCBALL.get();
-            if (this.rotateKind == RotateKind.VIEW) return UIKeys.TRANSFORMS_TARGET_VIEW.get();
+            if (this.session.rotateKind == RotateKind.TRACKBALL) return UIKeys.ENGINE_ROTATE_3D_SPHERE_MODE_TRACKBALL.get();
+            if (this.session.rotateKind == RotateKind.ARCBALL) return UIKeys.ENGINE_ROTATE_3D_SPHERE_MODE_ARCBALL.get();
+            if (this.session.rotateKind == RotateKind.VIEW) return UIKeys.TRANSFORMS_TARGET_VIEW.get();
         }
 
-        if (this.mode == 1 && (this.scaleAll || Window.isCtrlPressed()))
+        if (this.session.mode == 1 && (this.session.scaleAll || Window.isCtrlPressed()))
         {
             return "XYZ";
         }
 
-        String label = this.axis == null ? "" : this.axis.name();
+        String label = this.session.axis == null ? "" : this.session.axis.name();
 
-        if (this.axis2 != null)
+        if (this.session.axis2 != null)
         {
-            label += this.axis2.name();
+            label += this.session.axis2.name();
         }
 
         return label;
@@ -1603,18 +1420,18 @@ public class UIGizmoTransformEditor extends UIElement implements GizmoContext
     /** Axis letters tint to their gizmo colors; everything else stays white. */
     private int editingTargetColor()
     {
-        boolean singleAxis = !this.translateScreen
-            && this.axis != null && this.axis2 == null
-            && (this.mode != 2 || this.rotateKind == RotateKind.AXIS)
-            && !(this.mode == 1 && (this.scaleAll || Window.isCtrlPressed()));
+        boolean singleAxis = !this.session.translateScreen
+            && this.session.axis != null && this.session.axis2 == null
+            && (this.session.mode != 2 || this.session.rotateKind == RotateKind.AXIS)
+            && !(this.session.mode == 1 && (this.session.scaleAll || Window.isCtrlPressed()));
 
         if (!singleAxis)
         {
             return Colors.WHITE;
         }
 
-        if (this.axis == Axis.X) return Colors.A100 | Colors.RED;
-        if (this.axis == Axis.Y) return Colors.A100 | Colors.GREEN;
+        if (this.session.axis == Axis.X) return Colors.A100 | Colors.RED;
+        if (this.session.axis == Axis.Y) return Colors.A100 | Colors.GREEN;
 
         return Colors.A100 | Colors.BLUE;
     }
@@ -1623,7 +1440,7 @@ public class UIGizmoTransformEditor extends UIElement implements GizmoContext
      *  rotations are screen-driven, so neither gets one. */
     private String editingSpaceLabel()
     {
-        if (this.mode == 1 || (this.mode == 2 && this.rotateKind != RotateKind.AXIS))
+        if (this.session.mode == 1 || (this.session.mode == 2 && this.session.rotateKind != RotateKind.AXIS))
         {
             return null;
         }
@@ -1636,53 +1453,6 @@ public class UIGizmoTransformEditor extends UIElement implements GizmoContext
         return label.get();
     }
 
-    /**
-     * Maintain the virtual cursor for the current frame. While Shift is held it
-     * advances at {@link #FINE_DRAG_FACTOR} of the real cursor — the rest of the
-     * motion piles into the lag offset; released, it tracks the cursor 1:1 again
-     * with no jump. Ray gestures read {@link #fineX}/{@link #fineY} so they all
-     * slow uniformly without any per-mode code.
-     */
-    private void updateFineCursor(int mouseX, int mouseY)
-    {
-        if (!this.fineHasLast)
-        {
-            this.resetFineCursor(mouseX, mouseY);
-
-            return;
-        }
-
-        if (Window.isShiftPressed())
-        {
-            float keep = 1F - FINE_DRAG_FACTOR;
-
-            this.fineOffsetX += (mouseX - this.fineLastX) * keep;
-            this.fineOffsetY += (mouseY - this.fineLastY) * keep;
-        }
-
-        this.fineLastX = mouseX;
-        this.fineLastY = mouseY;
-    }
-
-    private void resetFineCursor(int mouseX, int mouseY)
-    {
-        this.fineOffsetX = 0F;
-        this.fineOffsetY = 0F;
-        this.fineLastX = mouseX;
-        this.fineLastY = mouseY;
-        this.fineHasLast = true;
-    }
-
-    private int fineX(int mouseX)
-    {
-        return Math.round(mouseX - this.fineOffsetX);
-    }
-
-    private int fineY(int mouseY)
-    {
-        return Math.round(mouseY - this.fineOffsetY);
-    }
-
     @Override
     public void render(UIContext context)
     {
@@ -1690,7 +1460,7 @@ public class UIGizmoTransformEditor extends UIElement implements GizmoContext
          * this frame's render, which by now has happened — re-fetch the drag
          * and re-anchor the gesture on the freshly rendered axes (the anchor
          * made at the key press itself was against the previous space's). */
-        if (this.editing && this.pendingSpaceReanchor)
+        if (this.session.editing && this.pendingSpaceReanchor)
         {
             this.pendingSpaceReanchor = false;
 
@@ -1698,7 +1468,7 @@ public class UIGizmoTransformEditor extends UIElement implements GizmoContext
 
             if (fresh != null)
             {
-                this.drag = fresh;
+                this.session.drag = fresh;
             }
 
             if (this.numeric.isActive())
@@ -1706,7 +1476,7 @@ public class UIGizmoTransformEditor extends UIElement implements GizmoContext
                 this.restore(true);
             }
 
-            if (this.useRayDrag())
+            if (this.session.useRayDrag())
             {
                 this.beginRayDrag(context.mouseX, context.mouseY);
             }
@@ -1717,7 +1487,7 @@ public class UIGizmoTransformEditor extends UIElement implements GizmoContext
             }
         }
 
-        if (this.editing && !this.numeric.isActive() && this.checker.isTime())
+        if (this.session.editing && !this.numeric.isActive() && this.checker.isTime())
         {
             /* UIContext.mouseX can't be used because when cursor is outside of window
              * its position stops being updated. That's why it has to be queried manually
@@ -1735,55 +1505,55 @@ public class UIGizmoTransformEditor extends UIElement implements GizmoContext
             int border = 5;
             int borderPadding = border + 1;
 
-            this.updateFineCursor(context.mouseX, context.mouseY);
+            this.fineCursor.update(context.mouseX, context.mouseY);
 
             if (rawX <= border)
             {
                 Window.moveCursor(w - borderPadding, (int) mc.mouse.getY());
 
-                this.lastX = context.menu.width - (int) (borderPadding / fx);
+                this.session.lastX = context.menu.width - (int) (borderPadding / fx);
                 this.checker.mark();
 
                 /* The wrap re-anchors the drag at the teleported position, so the
                  * virtual cursor resets there too — no lag carries across the seam. */
-                this.resetFineCursor(this.lastX, context.mouseY);
+                this.fineCursor.reset(this.session.lastX, context.mouseY);
 
-                if (this.useRayDrag()) this.beginRayDrag(this.lastX, context.mouseY);
+                if (this.session.useRayDrag()) this.beginRayDrag(this.session.lastX, context.mouseY);
             }
             else if (rawX >= w - border)
             {
                 Window.moveCursor(borderPadding, (int) mc.mouse.getY());
 
-                this.lastX = (int) (borderPadding / fx);
+                this.session.lastX = (int) (borderPadding / fx);
                 this.checker.mark();
 
-                this.resetFineCursor(this.lastX, context.mouseY);
+                this.fineCursor.reset(this.session.lastX, context.mouseY);
 
-                if (this.useRayDrag()) this.beginRayDrag(this.lastX, context.mouseY);
+                if (this.session.useRayDrag()) this.beginRayDrag(this.session.lastX, context.mouseY);
             }
-            else if (this.useRayDrag())
+            else if (this.session.useRayDrag())
             {
-                this.applyRayDrag(this.fineX(context.mouseX), this.fineY(context.mouseY));
+                this.applyRayDrag(this.fineCursor.x(context.mouseX), this.fineCursor.y(context.mouseY));
             }
             else
             {
-                int dx = context.mouseX - this.lastX;
+                int dx = context.mouseX - this.session.lastX;
                 Vector3f vector = this.getValue();
-                boolean all = this.mode == 1 && (this.scaleAll || Window.isCtrlPressed());
-                float factor = (float) this.valueModifier(this.mode) * (Window.isShiftPressed() ? FINE_DRAG_FACTOR : 1F);
+                boolean all = this.session.mode == 1 && (this.session.scaleAll || Window.isCtrlPressed());
+                float factor = (float) this.valueModifier(this.session.mode) * (Window.isShiftPressed() ? FineCursor.FACTOR : 1F);
 
-                if (this.mode == 0)
+                if (this.session.mode == 0)
                 {
-                    Vector3f offset = this.spaceTranslateDir(this.axis).mul(factor * dx);
+                    Vector3f offset = this.spaceTranslateDir(this.session.axis).mul(factor * dx);
 
-                    if (this.axis2 != null)
+                    if (this.session.axis2 != null)
                     {
-                        offset.add(this.spaceTranslateDir(this.axis2).mul(factor * dx));
+                        offset.add(this.spaceTranslateDir(this.session.axis2).mul(factor * dx));
                     }
 
                     this.setT(null, vector.x + offset.x, vector.y + offset.y, vector.z + offset.z);
                 }
-                else if (this.mode == 2 && this.getSpace() == TransformSpace.LOCAL)
+                else if (this.session.mode == 2 && this.getSpace() == TransformSpace.LOCAL)
                 {
                     this.applyLocalBodyRotation(factor * dx, this.transform.rotate);
                 }
@@ -1791,20 +1561,20 @@ public class UIGizmoTransformEditor extends UIElement implements GizmoContext
                 {
                     Vector3f vector3f = new Vector3f(vector);
 
-                    if (this.mode == 2)
+                    if (this.session.mode == 2)
                     {
                         vector3f.mul(180F / MathUtils.PI);
                     }
 
-                    if (this.axis == Axis.X || all) vector3f.x += factor * dx;
-                    if (this.axis == Axis.Y || all) vector3f.y += factor * dx;
-                    if (this.axis == Axis.Z || all) vector3f.z += factor * dx;
-                    if (!all && this.axis2 == Axis.X) vector3f.x += factor * dx;
-                    if (!all && this.axis2 == Axis.Y) vector3f.y += factor * dx;
-                    if (!all && this.axis2 == Axis.Z) vector3f.z += factor * dx;
+                    if (this.session.axis == Axis.X || all) vector3f.x += factor * dx;
+                    if (this.session.axis == Axis.Y || all) vector3f.y += factor * dx;
+                    if (this.session.axis == Axis.Z || all) vector3f.z += factor * dx;
+                    if (!all && this.session.axis2 == Axis.X) vector3f.x += factor * dx;
+                    if (!all && this.session.axis2 == Axis.Y) vector3f.y += factor * dx;
+                    if (!all && this.session.axis2 == Axis.Z) vector3f.z += factor * dx;
 
-                    if (this.mode == 1) this.setS(null, vector3f.x, vector3f.y, vector3f.z);
-                    if (this.mode == 2) this.setR(null, vector3f.x, vector3f.y, vector3f.z);
+                    if (this.session.mode == 1) this.setS(null, vector3f.x, vector3f.y, vector3f.z);
+                    if (this.session.mode == 2) this.setR(null, vector3f.x, vector3f.y, vector3f.z);
                 }
             }
 
@@ -1815,17 +1585,17 @@ public class UIGizmoTransformEditor extends UIElement implements GizmoContext
             else
             {
                 this.setTransform(this.transform);
-                this.lastX = context.mouseX;
-                this.lastY = context.mouseY;
+                this.session.lastX = context.mouseX;
+                this.session.lastY = context.mouseY;
             }
         }
 
         super.render(context);
 
-        if (this.editing)
+        if (this.session.editing)
         {
             FontRenderer font = context.batcher.getFont();
-            String op = (this.mode == 0 ? UIKeys.TRANSFORMS_TRANSLATE : this.mode == 1 ? UIKeys.TRANSFORMS_SCALE : UIKeys.TRANSFORMS_ROTATE).get();
+            String op = (this.session.mode == 0 ? UIKeys.TRANSFORMS_TRANSLATE : this.session.mode == 1 ? UIKeys.TRANSFORMS_SCALE : UIKeys.TRANSFORMS_ROTATE).get();
             String target = this.editingTargetLabel();
             String space = this.editingSpaceLabel();
 
@@ -1857,23 +1627,23 @@ public class UIGizmoTransformEditor extends UIElement implements GizmoContext
             /* Label echoed both at the cursor and (when typing) under the info row. */
             String numericLabel = null;
 
-            if (this.axis != null)
+            if (this.session.axis != null)
             {
                 Vector3f v = this.getValue();
-                float val = this.axis == Axis.X ? v.x : (this.axis == Axis.Y ? v.y : v.z);
+                float val = this.session.axis == Axis.X ? v.x : (this.session.axis == Axis.Y ? v.y : v.z);
 
-                if (this.mode == 2)
+                if (this.session.mode == 2)
                 {
                     val = MathUtils.toDeg(val);
                 }
 
                 String valueLabel = String.format(Locale.US, "%.2f", val);
 
-                if (this.axis2 != null)
+                if (this.session.axis2 != null)
                 {
-                    float val2 = this.axis2 == Axis.X ? v.x : (this.axis2 == Axis.Y ? v.y : v.z);
+                    float val2 = this.session.axis2 == Axis.X ? v.x : (this.session.axis2 == Axis.Y ? v.y : v.z);
 
-                    if (this.mode == 2)
+                    if (this.session.mode == 2)
                     {
                         val2 = MathUtils.toDeg(val2);
                     }
@@ -1898,7 +1668,7 @@ public class UIGizmoTransformEditor extends UIElement implements GizmoContext
             {
                 /* The view ring and the sphere have no single axis component to
                  * echo, so show the typed angle, plus the aimed direction. */
-                String prefix = this.isSphereRotate() ? (this.trackballAxis == Axis.Y ? "X" : "Y") : "";
+                String prefix = this.isSphereRotate() ? (this.session.trackballAxis == Axis.Y ? "X" : "Y") : "";
 
                 numericLabel = prefix + this.numeric.getDisplay() + "°";
 
@@ -1928,7 +1698,7 @@ public class UIGizmoTransformEditor extends UIElement implements GizmoContext
         @Override
         protected boolean subMouseClicked(UIContext context)
         {
-            if (this.transform.editing)
+            if (this.transform.isEditing())
             {
                 if (context.mouseButton == 0)
                 {

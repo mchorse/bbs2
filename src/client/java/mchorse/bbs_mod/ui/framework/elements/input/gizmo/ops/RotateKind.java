@@ -1,4 +1,4 @@
-package mchorse.bbs_mod.ui.framework.elements.input;
+package mchorse.bbs_mod.ui.framework.elements.input.gizmo.ops;
 
 /**
  * Which flavour of rotation a gizmo drag performs: around a single gizmo ring ({@link #AXIS}), freely

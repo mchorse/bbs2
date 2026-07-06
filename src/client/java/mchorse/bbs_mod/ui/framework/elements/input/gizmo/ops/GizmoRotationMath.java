@@ -1,5 +1,6 @@
-package mchorse.bbs_mod.ui.framework.elements.input;
+package mchorse.bbs_mod.ui.framework.elements.input.gizmo.ops;
 
+import mchorse.bbs_mod.ui.framework.elements.input.UIPropTransform;
 import mchorse.bbs_mod.utils.Axis;
 import mchorse.bbs_mod.utils.MathUtils;
 import org.joml.Matrix3f;

@@ -1,6 +1,9 @@
-package mchorse.bbs_mod.ui.framework.elements.input;
+package mchorse.bbs_mod.ui.framework.elements.input.gizmo.data;
 
 import mchorse.bbs_mod.graphics.window.Window;
+import mchorse.bbs_mod.ui.framework.elements.input.UIPropTransform;
+import mchorse.bbs_mod.ui.framework.elements.input.gizmo.ops.GizmoGesture;
+import mchorse.bbs_mod.ui.framework.elements.input.gizmo.ops.RotateKind;
 import mchorse.bbs_mod.ui.utils.GizmoDrag;
 import mchorse.bbs_mod.ui.utils.TransformSpace;
 import mchorse.bbs_mod.utils.Axis;

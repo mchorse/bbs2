@@ -1,5 +1,6 @@
-package mchorse.bbs_mod.ui.framework.elements.input;
+package mchorse.bbs_mod.ui.framework.elements.input.gizmo.data;
 
+import mchorse.bbs_mod.ui.framework.elements.input.UIPropTransform;
 import org.lwjgl.glfw.GLFW;
 
 /**
