@@ -11,18 +11,24 @@ import java.util.function.Consumer;
 
 /**
  * The model editor's dope sheet: a plain keyframes editor plus the
- * animation playhead — drawn as the film-style cursor and scrubbed by
- * clicking/dragging the ruler strip at the top or any empty timeline space
- * (see {@link #canScrub}).
+ * animation playhead — drawn as the film-style cursor. The playhead is
+ * scrubbed by clicking/dragging the ruler strip at the top, or by dragging
+ * empty timeline space; a plain click on empty space just deselects, exactly
+ * like the base editor (see {@link #subMouseClicked}).
  */
 public class UIModelEditorKeyframes extends UIKeyframes
 {
     /** Height of the scrub strip at the top of the graph area. */
     private static final int RULER_HEIGHT = 18;
 
+    /** How far the mouse must travel before an empty-body press becomes a scrub. */
+    private static final int DRAG_THRESHOLD = 3;
+
     private final UIModelAnimationEditor animationEditor;
 
     private boolean scrubbing;
+    private boolean pendingScrub;
+    private int pressX;
 
     public UIModelEditorKeyframes(UIModelAnimationEditor animationEditor, Consumer<Keyframe> callback)
     {
@@ -44,8 +50,23 @@ public class UIModelEditorKeyframes extends UIKeyframes
     {
         if (context.mouseButton == 0 && this.animationEditor.getSelectedAnimation() != null && this.canScrub(context))
         {
-            this.scrubbing = true;
-            this.scrub(context);
+            if (context.mouseY <= this.area.y + RULER_HEIGHT)
+            {
+                /* the ruler is a pure scrub strip: a click moves the playhead */
+                this.scrubbing = true;
+                this.scrub(context);
+            }
+            else
+            {
+                /* empty timeline body: deselect immediately, exactly like the
+                 * base editor does when no keyframe is under the cursor, then
+                 * only start scrubbing once the mouse actually drags */
+                this.getGraph().clearSelection();
+                this.pickKeyframe(null);
+
+                this.pendingScrub = true;
+                this.pressX = context.mouseX;
+            }
 
             return true;
         }
@@ -54,11 +75,11 @@ public class UIModelEditorKeyframes extends UIKeyframes
     }
 
     /**
-     * Whether a left click here should scrub the playhead. That's the ruler
-     * strip at the top, plus any empty timeline space — a click with no
-     * keyframe under the cursor and no selection/edit modifier held, which
-     * the base editor would otherwise ignore. Keyframe dragging, marquee
-     * selection (shift) and the ctrl/alt column ops keep precedence.
+     * Whether a left click here is the model editor's own gesture rather than
+     * the base editor's. That's the ruler strip at the top, plus any empty
+     * timeline space — a click with no keyframe under the cursor and no
+     * selection/edit modifier held. Keyframe dragging, marquee selection
+     * (shift) and the ctrl/alt column ops keep precedence.
      */
     private boolean canScrub(UIContext context)
     {
@@ -81,6 +102,7 @@ public class UIModelEditorKeyframes extends UIKeyframes
     public boolean subMouseReleased(UIContext context)
     {
         this.scrubbing = false;
+        this.pendingScrub = false;
 
         return super.subMouseReleased(context);
     }
@@ -97,6 +119,14 @@ public class UIModelEditorKeyframes extends UIKeyframes
 
         if (animation != null)
         {
+            /* an armed empty-body press becomes a scrub only once it drags, so
+             * a plain click just deselects */
+            if (this.pendingScrub && Math.abs(context.mouseX - this.pressX) > DRAG_THRESHOLD)
+            {
+                this.scrubbing = true;
+                this.pendingScrub = false;
+            }
+
             if (this.scrubbing)
             {
                 this.scrub(context);
