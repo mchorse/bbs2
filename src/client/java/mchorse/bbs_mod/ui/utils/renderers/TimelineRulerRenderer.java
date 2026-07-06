@@ -84,11 +84,11 @@ public class TimelineRulerRenderer
         int visibleEx = Math.min(area.ex(), timelineEndX);
 
         context.batcher.clip(area, context);
-        context.batcher.box(area.x, area.y, area.ex(), rulerBottom, BBSColors.a50());
+        context.batcher.box(area.x, area.y, area.ex(), rulerBottom, Colors.A50);
 
         if (visibleEx < area.ex())
         {
-            context.batcher.box(Math.max(area.x, visibleEx), area.y, area.ex(), rulerBottom, BBSColors.a50());
+            context.batcher.box(Math.max(area.x, visibleEx), area.y, area.ex(), rulerBottom, Colors.A50);
         }
 
         if (rulerDecorator != null)
@@ -103,7 +103,6 @@ public class TimelineRulerRenderer
             context.batcher.box(area.x, timelineBottom - 1, area.ex(), timelineBottom, BBSColors.color(BBSColors.a125(), Colors.A50));
         }
 
-        context.batcher.box(area.x, rulerBottom - 1, area.ex(), rulerBottom, BBSColors.color(BBSColors.a125(), Colors.A75));
         context.batcher.unclip(context);
     }
 

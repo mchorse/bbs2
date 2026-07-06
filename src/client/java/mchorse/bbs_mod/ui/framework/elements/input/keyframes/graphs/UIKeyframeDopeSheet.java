@@ -926,7 +926,7 @@ public class UIKeyframeDopeSheet implements IUIKeyframeGraph
         {
             int leftEx = Math.min(startX, area.ex());
 
-            context.batcher.box(area.x, contentY, leftEx, area.ey(), BBSColors.a50());
+            context.batcher.box(area.x, contentY, leftEx, area.ey(), BBSColors.color(BBSColors.a25(), Colors.A75));
         }
 
         int endX = this.keyframes.toGraphX(this.keyframes.getDuration());
@@ -934,7 +934,7 @@ public class UIKeyframeDopeSheet implements IUIKeyframeGraph
         {
             int rightX = Math.max(endX, area.x);
 
-            context.batcher.box(rightX, contentY, area.ex(), area.ey(), BBSColors.a50());
+            context.batcher.box(rightX, contentY, area.ex(), area.ey(), BBSColors.color(BBSColors.a25(), Colors.A75));
         }
     }
 
@@ -942,9 +942,6 @@ public class UIKeyframeDopeSheet implements IUIKeyframeGraph
     {
         Area area = this.keyframes.area;
         int w = this.keyframes.getLabelWidth();
-
-        /* Render background */
-        context.batcher.box(area.x + w - 1, area.y, area.x + w, area.ey(), BBSColors.a125());
 
         context.batcher.clip(area.x, area.y, area.x + w, area.ey(), context);
         this.renderLabelElements(context, builder, matrix, area, elements, offset, y, w);

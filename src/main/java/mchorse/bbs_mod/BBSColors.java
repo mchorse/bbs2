@@ -18,12 +18,12 @@ public class BBSColors
 	public static final int DEFAULT_SECONDARY_COLOR = 0x1d2127;
 
 	/* Surfaces derive from a100 (the secondary color) by scaling its brightness down in equal steps. */
-	private static final float A75_DARKEN = 0.8F;
-	private static final float A50_DARKEN = 0.65F;
-	private static final float A25_DARKEN = 0.5F;
+	private static final float A75_DARKEN = 0.9F;
+	private static final float A50_DARKEN = 0.8F;
+	private static final float A25_DARKEN = 0.6F;
 	/* As a surface darkens its shadow is pushed a touch cooler (hue) and richer (saturation) so the
 	 * deep panels read as tinted shade rather than flat, muddy grey. Both scale with how dark it is. */
-	private static final float SHADE_HUE_SHIFT = -36F / 360F;
+	private static final float SHADE_HUE_SHIFT = 24F / 360F;
 	private static final float SHADE_SATURATION = 0.25F;
 	/* a125 is the one accent above the surfaces: the secondary color lifted toward white. */
 	private static final float A125_LIGHTEN = 0.18F;

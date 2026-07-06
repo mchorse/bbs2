@@ -71,14 +71,13 @@ public class UIMolangExpression extends UIClickable<UIMolangExpression>
     @Override
     protected void renderSkin(UIContext context)
     {
-        this.area.render(context.batcher, this.hover ? BBSColors.a50() : BBSColors.a25());
+        this.area.render(context.batcher, BBSColors.inputSurface());
 
         int gutter = this.area.h;
         int barX = this.area.x + gutter + 2;
         int bar = this.barColor == 0 ? BBSColors.primaryColor(Colors.A100) : this.barColor;
 
         /* Light icon cell, parted from the code preview by a full-height hairline. */
-        context.batcher.box(this.area.x, this.area.y, this.area.ex(), this.area.ey(), Colors.setA(Colors.WHITE, 0.1F));
         context.batcher.box(barX, this.area.y + BAR_INSET_PX, barX + BAR_WIDTH_PX, this.area.ey() - BAR_INSET_PX, bar);
 
         context.batcher.icon(this.icon, this.hover ? Colors.LIGHTEST_GRAY : Colors.WHITE, this.area.x + gutter / 2, this.area.my(), 0.5F, 0.5F);
