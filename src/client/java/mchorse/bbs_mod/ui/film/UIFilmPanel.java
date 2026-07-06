@@ -220,6 +220,10 @@ public class UIFilmPanel extends UIDataDashboardPanel<Film> implements IFlightSu
         this.cameraEditor.wire(() -> this.state.getFilm() == null ? null : this.state.getFilm().camera, this.state::getCameraClip, this.state::setCameraClip);
         this.actionEditor.wire(() -> this.state.getReplay() == null ? null : this.state.getReplay().actions, this.state::getActionClip, this.state::setActionClip);
 
+        /* Action clips play within the film's span, so their timeline's ruler and out-of-range
+         * shading follow the camera-profile length rather than the actions' own duration. */
+        this.actionEditor.clips.duration(() -> this.state.getFilm() == null ? 0 : this.state.getFilm().camera.calculateDuration());
+
         /* Help entries (see UIHelp) */
         this.cameraEditor.clips.helpKey("film.timeline.camera");
         this.actionEditor.clips.helpKey("film.timeline.actions");

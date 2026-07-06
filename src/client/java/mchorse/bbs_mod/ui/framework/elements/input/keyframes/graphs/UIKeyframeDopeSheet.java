@@ -182,6 +182,14 @@ public class UIKeyframeDopeSheet implements IUIKeyframeGraph
         return sheet.indent * depthStep;
     }
 
+    /** Row index of a sheet among the laid-out rows, used to alternate its row shade. */
+    private int getSheetRow(UIKeyframeSheet sheet)
+    {
+        Integer sheetY = this.sheetYCache.get(sheet);
+
+        return sheetY == null ? 0 : sheetY / Math.max(1, (int) this.trackHeight);
+    }
+
     private List<UIKeyframeSheet> getInteractiveSheets()
     {
         List<UIKeyframeSheet> sheets = new ArrayList<>();
@@ -1017,6 +1025,10 @@ public class UIKeyframeDopeSheet implements IUIKeyframeGraph
         int my = y + (int) this.trackHeight / 2;
         int lx = area.x;
 
+        /* Alternating row shade so the stacked track headers read as a list; group titles keep their
+         * plain background so they stand out as section breaks. */
+        context.batcher.box(lx, y, lx + w, y + (int) this.trackHeight, this.getSheetRow(sheet) % 2 == 0 ? Colors.A25 : Colors.A12);
+
         if (hover)
         {
             context.batcher.gradientHBox(lx, y, lx + w, y + (int) this.trackHeight, Colors.setA(sheet.color, 0.2F), Colors.setA(sheet.color, 0.04F));
@@ -1126,14 +1138,7 @@ public class UIKeyframeDopeSheet implements IUIKeyframeGraph
         int my = y + (int) this.trackHeight / 2;
         int by = this.getTrackBodyY(y);
         int bh = this.getTrackBodyHeight();
-        int row = 0;
-        Integer sheetY = this.sheetYCache.get(sheet);
-
-        if (sheetY != null)
-        {
-            row = sheetY / Math.max(1, (int) this.trackHeight);
-        }
-
+        int row = this.getSheetRow(sheet);
         int trackWidth = BBSSettings.editorTrackWidth.get();
 
         int surface = row % 2 == 0 ? BBSColors.a25() : BBSColors.a75();

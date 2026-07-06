@@ -117,6 +117,13 @@ public class UIClips extends UIElement
     private int layerHeight = 20;
 
     /**
+     * The timeline's total duration used for the ruler and out-of-range shading. Defaults to the
+     * clips' own length; the action editor overrides it to the film's camera-profile length so its
+     * out-of-range darkening lines up with the film's actual span.
+     */
+    private Supplier<Integer> duration;
+
+    /**
      * Render cursor that displays the full duration of the camera work,
      * and also current tick within the camera work.
      */
@@ -251,6 +258,24 @@ public class UIClips extends UIElement
     public IFactory<Clip, ClipFactoryData> getFactory()
     {
         return this.factory;
+    }
+
+    public UIClips duration(Supplier<Integer> duration)
+    {
+        this.duration = duration;
+
+        return this;
+    }
+
+    /** Total duration of the timeline in ticks, driving the ruler and out-of-range shading. */
+    public int getDuration()
+    {
+        if (this.duration != null)
+        {
+            return this.duration.get();
+        }
+
+        return this.clips == null ? 0 : this.clips.calculateDuration();
     }
 
     public String getClipDisplayName(Clip clip)
@@ -990,7 +1015,7 @@ public class UIClips extends UIElement
 
         if (clips != null)
         {
-            int duration = clips.calculateDuration();
+            int duration = this.getDuration();
 
             if (duration > 0)
             {
@@ -1756,12 +1781,8 @@ public class UIClips extends UIElement
         Area area = this.area;
         int h = this.getLayerHeight();
         int leftEdge = this.toGraphX(0);
+        int rightEdge = this.toGraphX(this.getDuration());
         int rulerBottom = TimelineRulerRenderer.getRulerBottom(area);
-
-        if (leftEdge > this.area.x)
-        {
-            batcher.box(this.area.x, this.area.y, Math.min(leftEdge, this.area.ex()), this.area.ey(), Colors.A50);
-        }
 
         area.render(batcher, BBSColors.a25());
         batcher.clip(this.vertical.area.x, rulerBottom, this.vertical.area.ex(), this.vertical.area.ey(), context);
@@ -1772,8 +1793,20 @@ public class UIClips extends UIElement
 
             if (i % 2 != 0)
             {
-                batcher.box(leftEdge, ly, this.area.ex(), ly + h, BBSColors.a75());
+                batcher.box(this.area.x, ly, this.area.ex(), ly + h, BBSColors.a75());
             }
+        }
+
+        /* Dim the out-of-range lanes — before tick 0 and past the clips' total duration — on top of
+         * the striped background, mirroring the dope sheet's translucent shading. */
+        if (leftEdge > this.area.x)
+        {
+            batcher.box(this.area.x, rulerBottom, Math.min(leftEdge, this.area.ex()), this.area.ey(), BBSColors.color(BBSColors.a25(), Colors.A75));
+        }
+
+        if (rightEdge < this.area.ex())
+        {
+            batcher.box(Math.max(rightEdge, this.area.x), rulerBottom, this.area.ex(), this.area.ey(), BBSColors.color(BBSColors.a25(), Colors.A75));
         }
 
         batcher.unclip(context);
@@ -1791,7 +1824,7 @@ public class UIClips extends UIElement
                 area,
                 rulerBottom,
                 (int) this.scale.getMinValue(),
-                this.clips.calculateDuration(),
+                this.getDuration(),
                 this::toGraphX,
                 TimeUtils::formatTime
             );
@@ -1833,7 +1866,7 @@ public class UIClips extends UIElement
         batcher.unclip(context);
         batcher.clip(this.area, context);
 
-        String label = TimeUtils.formatTime(this.delegate.getCursor()) + "/" + TimeUtils.formatTime(this.clips.calculateDuration());
+        String label = TimeUtils.formatTime(this.delegate.getCursor()) + "/" + TimeUtils.formatTime(this.getDuration());
 
         renderCursor(context, label, area, this.toGraphX(this.delegate.getCursor()));
         this.renderSelection(context);
@@ -2018,7 +2051,7 @@ public class UIClips extends UIElement
     private void renderTickMarkers(UIContext context, int y, int h)
     {
         int start = (int) this.scale.getMinValue();
-        int duration = this.clips.calculateDuration();
+        int duration = this.getDuration();
 
         TimelineRulerRenderer.render(
             context,
