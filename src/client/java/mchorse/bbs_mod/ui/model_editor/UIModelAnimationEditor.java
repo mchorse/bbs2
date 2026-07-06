@@ -16,15 +16,13 @@ import mchorse.bbs_mod.math.molang.MolangParser;
 import mchorse.bbs_mod.math.molang.expressions.MolangValue;
 import mchorse.bbs_mod.ui.UIKeys;
 import mchorse.bbs_mod.ui.framework.elements.UIScrollView;
-import mchorse.bbs_mod.ui.framework.elements.buttons.UIButton;
-import mchorse.bbs_mod.ui.framework.elements.buttons.UIIcon;
+import mchorse.bbs_mod.ui.framework.elements.UISection;
 import mchorse.bbs_mod.ui.framework.elements.buttons.UIToggle;
 import mchorse.bbs_mod.ui.framework.elements.input.gizmo.UIGizmoTransformEditor;
 import mchorse.bbs_mod.ui.framework.elements.input.UITrackpad;
 import mchorse.bbs_mod.ui.framework.elements.input.list.UIStringList;
 import mchorse.bbs_mod.ui.framework.elements.overlay.UIOverlay;
 import mchorse.bbs_mod.ui.framework.elements.overlay.UIPromptOverlayPanel;
-import mchorse.bbs_mod.ui.framework.elements.utils.UILabel;
 import mchorse.bbs_mod.ui.utils.UI;
 import mchorse.bbs_mod.ui.utils.UIConstants;
 import mchorse.bbs_mod.ui.utils.icons.Icons;
@@ -52,10 +50,11 @@ public class UIModelAnimationEditor extends UIScrollView
 
     private UIStringList animations;
     private UITrackpad duration;
-    private UIIcon play;
     private UIToggle loop;
-    private UILabel bone;
-    private UIButton addTracks;
+
+    /* The three inline transform fields live in one collapsible section whose
+     * title is the currently selected bone (see {@link #selectGroup}). */
+    private UISection transformSection;
 
     /* The animated pose editor works on a proxy transform in channel space
      * (offsets from the bind pose, radians rotation); edits insert keyframes
@@ -122,12 +121,8 @@ public class UIModelAnimationEditor extends UIScrollView
         });
         this.duration.limit(0D).increment(0.05D);
 
-        this.play = new UIIcon(() -> this.playing ? Icons.PAUSE : Icons.PLAY, (b) -> this.togglePlaying());
         this.loop = new UIToggle(UIKeys.MODEL_EDITOR_ANIMATION_LOOP, (b) -> {});
         this.loop.setValue(true);
-
-        this.bone = UI.label(UIKeys.MODEL_EDITOR_ANIMATION_NO_BONE);
-        this.addTracks = new UIButton(UIKeys.MODEL_EDITOR_ANIMATION_ADD_TRACKS, (b) -> this.addTracksForSelected());
 
         /* No trackpad UI — the bone is posed through the viewport gizmo only.
          * The controller still lives in the tree (invisible) so it ticks the
@@ -142,13 +137,18 @@ public class UIModelAnimationEditor extends UIScrollView
         this.scaleEditor = new UIMolangVectorEditor(false, (v) -> this.editVector(1, v));
         this.rotateEditor = new UIMolangVectorEditor(true, (v) -> this.editVector(2, v));
 
+        /* The three transform fields sit in a section titled with the selected
+         * bone; the invisible pose controller lives just above it in the tree. */
+        this.transformSection = new UISection(UIKeys.MODEL_EDITOR_ANIMATION_NO_BONE);
+        this.transformSection.rememberAs("model_editor_animation_transform");
+        this.transformSection.fields.add(UI.label(UIKeys.TRANSFORMS_TRANSLATE), this.translateEditor);
+        this.transformSection.fields.add(UI.label(UIKeys.TRANSFORMS_SCALE), this.scaleEditor);
+        this.transformSection.fields.add(UI.label(UIKeys.TRANSFORMS_ROTATE), this.rotateEditor);
+
         this.add(UI.label(UIKeys.MODEL_EDITOR_ANIMATION_ANIMATIONS), this.animations);
         this.add(UI.label(UIKeys.MODEL_EDITOR_ANIMATION_DURATION), this.duration);
-        this.add(UI.row(this.play, this.loop));
-        this.add(this.bone, this.addTracks, this.poseTransform);
-        this.add(UI.label(UIKeys.TRANSFORMS_TRANSLATE), this.translateEditor);
-        this.add(UI.label(UIKeys.TRANSFORMS_SCALE), this.scaleEditor);
-        this.add(UI.label(UIKeys.TRANSFORMS_ROTATE), this.rotateEditor);
+        this.add(this.loop);
+        this.add(this.poseTransform, this.transformSection);
     }
 
     public UIGizmoTransformEditor getPoseTransform()
@@ -194,7 +194,7 @@ public class UIModelAnimationEditor extends UIScrollView
     public void selectGroup(String id)
     {
         this.selectedGroup = id == null ? "" : id;
-        this.bone.label = this.selectedGroup.isEmpty() ? UIKeys.MODEL_EDITOR_ANIMATION_NO_BONE : IKey.raw(this.selectedGroup);
+        this.transformSection.title(this.selectedGroup.isEmpty() ? UIKeys.MODEL_EDITOR_ANIMATION_NO_BONE : IKey.raw(this.selectedGroup));
 
         this.refreshPose();
     }
@@ -293,24 +293,6 @@ public class UIModelAnimationEditor extends UIScrollView
     /* Posing at the playhead */
 
     /**
-     * Give the selected bone its animation tracks, so it shows in the dope
-     * sheet before any keyframe lands.
-     */
-    private void addTracksForSelected()
-    {
-        Animation animation = this.getSelectedAnimation();
-        ModelGroup group = this.getSelectedGroup();
-
-        if (animation != null && group != null && !animation.parts.containsKey(group.id))
-        {
-            animation.parts.put(group.id, new AnimationPart(animation.parser));
-            this.panel.markDirty();
-            this.panel.animationPicked(animation);
-            this.refreshPose();
-        }
-    }
-
-    /**
      * Re-sample the animated pose at the playhead into the pose editor's
      * proxy and remember it as the keyframing baseline. Skipped mid-edit so
      * a gizmo drag isn't reset under the user's cursor.
@@ -319,8 +301,6 @@ public class UIModelAnimationEditor extends UIScrollView
     {
         Animation animation = this.getSelectedAnimation();
         ModelGroup group = this.getSelectedGroup();
-
-        this.addTracks.setEnabled(animation != null && group != null && !animation.parts.containsKey(group.id));
 
         if (this.poseTransform.isEditing())
         {
@@ -447,7 +427,6 @@ public class UIModelAnimationEditor extends UIScrollView
             part = new AnimationPart(animation.parser);
             animation.parts.put(group.id, part);
             this.panel.animationPicked(animation);
-            this.addTracks.setEnabled(false);
         }
 
         KeyframeChannel<MolangVector> channel = which == 0 ? part.translate : which == 1 ? part.scale : part.rotate;
@@ -511,7 +490,6 @@ public class UIModelAnimationEditor extends UIScrollView
             part = new AnimationPart(animation.parser);
             animation.parts.put(group.id, part);
             this.panel.animationPicked(animation);
-            this.addTracks.setEnabled(false);
         }
 
         /* The proxy carries the full applied pose; strip the bind pose back out
@@ -690,9 +668,33 @@ public class UIModelAnimationEditor extends UIScrollView
             {
                 this.animations.setCurrent(selected);
             }
+            else if (!names.isEmpty())
+            {
+                /* default the selection to "idle" (the conventional resting
+                 * animation), else the first one, so entering the tab lands
+                 * on something editable */
+                this.animations.setCurrent(this.defaultAnimation(names));
+            }
         }
 
         this.pickAnimation();
+    }
+
+    /**
+     * The animation to select when none was previously chosen: the one named
+     * "idle" (case-insensitive), otherwise the first in the list.
+     */
+    private String defaultAnimation(List<String> names)
+    {
+        for (String name : names)
+        {
+            if (name.equalsIgnoreCase("idle"))
+            {
+                return name;
+            }
+        }
+
+        return names.get(0);
     }
 
     private void pickAnimation()
@@ -702,7 +704,6 @@ public class UIModelAnimationEditor extends UIScrollView
         this.playing = false;
         this.tick = 0F;
         this.duration.setEnabled(animation != null);
-        this.play.setEnabled(animation != null);
 
         if (animation != null)
         {

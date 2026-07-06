@@ -1087,7 +1087,6 @@
 	"bbs.ui.model_blocks.transform.inventory": "Трансформация в инвентаре (GUI)",
 	"bbs.ui.model_blocks.transform.third_person": "Трансформация от третьего лица",
 	"bbs.ui.model_editor.animation.add": "Добавить анимацию",
-	"bbs.ui.model_editor.animation.add_tracks": "Добавить треки для кости",
 	"bbs.ui.model_editor.animation.animations": "Анимации",
 	"bbs.ui.model_editor.animation.dupe": "Дублировать анимацию",
 	"bbs.ui.model_editor.animation.duration": "Длительность (секунды)",

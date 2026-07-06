@@ -70,6 +70,13 @@ public class Animation implements IMapSerializable
 
         for (Map.Entry<String, AnimationPart> entry : this.parts.entrySet())
         {
+            /* the editor gives every bone a part for the dope sheet; skip the
+             * ones that never got a keyframe so the save stays clean */
+            if (entry.getValue().isEmpty())
+            {
+                continue;
+            }
+
             groups.put(entry.getKey(), entry.getValue().toData());
         }
 

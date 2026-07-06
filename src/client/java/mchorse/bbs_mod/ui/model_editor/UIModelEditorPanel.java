@@ -67,6 +67,7 @@ public class UIModelEditorPanel extends UIDataDashboardPanel<ModelEditorData>
 
     private UIElement sidebar;
     private UIDraggable draggable;
+    private UIIcon playIcon;
     private UIModelConfigEditor configView;
     private UIModelModeEditor modelView;
     private UIModelAnimationEditor animationView;
@@ -121,6 +122,13 @@ public class UIModelEditorPanel extends UIDataDashboardPanel<ModelEditorData>
         });
         this.keyframeEditor.setVisible(false);
 
+        /* Playback toggle anchored to the viewport's bottom-left corner (over
+         * the 3D preview, above the dope sheet), shown only in animation mode */
+        this.playIcon = new UIIcon(() -> this.animationView.isPlaying() ? Icons.PAUSE : Icons.PLAY, (b) -> this.animationView.togglePlaying());
+        this.playIcon.tooltip(UIKeys.CAMERA_EDITOR_KEYS_EDITOR_PLAUSE, Direction.RIGHT);
+        this.playIcon.relative(this.renderer).x(6).y(1F, -6).anchor(0F, 1F);
+        this.playIcon.setVisible(false);
+
         this.draggable = new UIDraggable((context) ->
         {
             float w = MathUtils.clamp((context.mouseX - this.editor.area.x) / (float) this.editor.area.w, 0.1F, 0.5F);
@@ -132,7 +140,7 @@ public class UIModelEditorPanel extends UIDataDashboardPanel<ModelEditorData>
         this.draggable.cursors(GLFW.GLFW_HRESIZE_CURSOR, GLFW.GLFW_HRESIZE_CURSOR);
         this.draggable.relative(this.sidebar).x(1F).y(0.5F).w(6).h(40).anchor(0.5F, 0.5F);
 
-        this.editor.add(this.sidebar, this.renderer, this.keyframeEditor, this.draggable);
+        this.editor.add(this.sidebar, this.renderer, this.keyframeEditor, this.playIcon, this.draggable);
 
         this.splash = new UISplashScreen(this, Icons.POSE, UIKeys.SPLASH_OPEN_MODELS, UIKeys.SPLASH_RECENT_MODELS, ContentType::getRecentModels);
         this.splash.relative(this).y(UIDataTabs.TABS_HEIGHT_PX).wTo(this.iconBar.area).h(1F, -UIDataTabs.TABS_HEIGHT_PX);
@@ -316,15 +324,20 @@ public class UIModelEditorPanel extends UIDataDashboardPanel<ModelEditorData>
 
         view.removeAllSheets();
 
+        this.playIcon.setEnabled(animation != null);
+
         if (animation != null && this.data != null && this.data.getModelInstance().getModel() instanceof Model model)
         {
             for (String key : model.getGroupKeysInHierarchyOrder())
             {
                 AnimationPart part = animation.parts.get(key);
 
+                /* every bone gets a track by default, so the whole rig shows in
+                 * the dope sheet; empty parts are skipped on save */
                 if (part == null)
                 {
-                    continue;
+                    part = new AnimationPart(animation.parser);
+                    animation.parts.put(key, part);
                 }
 
                 UIKeyframeGroup group = new UIKeyframeGroup(IKey.raw(key), Colors.WHITE);
@@ -386,9 +399,16 @@ public class UIModelEditorPanel extends UIDataDashboardPanel<ModelEditorData>
         /* in animation mode the dope sheet strip takes the viewport's bottom */
         this.renderer.h(mode == Mode.ANIMATION ? ANIMATION_VIEWPORT_HEIGHT : 1F);
         this.keyframeEditor.setVisible(mode == Mode.ANIMATION);
+        this.playIcon.setVisible(mode == Mode.ANIMATION);
         this.editor.resize();
 
-        if (mode != Mode.ANIMATION)
+        if (mode == Mode.ANIMATION)
+        {
+            /* rebuild the dope sheet so it matches the current bone hierarchy
+             * and names — the model may have changed in model mode meanwhile */
+            this.animationPicked(this.animationView.getSelectedAnimation());
+        }
+        else
         {
             this.animationView.stop();
         }

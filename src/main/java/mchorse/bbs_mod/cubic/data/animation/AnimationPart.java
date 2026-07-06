@@ -37,6 +37,16 @@ public class AnimationPart implements IMapSerializable
         this.parser = parser;
     }
 
+    /**
+     * Whether none of the three channels holds a keyframe. The editor gives
+     * every bone a part so it shows in the dope sheet, so empty parts are
+     * skipped on save (see {@link Animation#toData}) to keep the file clean.
+     */
+    public boolean isEmpty()
+    {
+        return this.translate.isEmpty() && this.scale.isEmpty() && this.rotate.isEmpty();
+    }
+
     @Override
     public void fromData(MapType data)
     {

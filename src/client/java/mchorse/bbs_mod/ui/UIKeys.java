@@ -775,7 +775,6 @@ public class UIKeys
     public static final IKey MODEL_BLOCKS_TRANSFORM_INVENTORY = L10n.lang("bbs.ui.model_blocks.transform.inventory");
     public static final IKey MODEL_BLOCKS_TRANSFORM_THIRD_PERSON = L10n.lang("bbs.ui.model_blocks.transform.third_person");
     public static final IKey MODEL_EDITOR_ANIMATION_ADD = L10n.lang("bbs.ui.model_editor.animation.add");
-    public static final IKey MODEL_EDITOR_ANIMATION_ADD_TRACKS = L10n.lang("bbs.ui.model_editor.animation.add_tracks");
     public static final IKey MODEL_EDITOR_ANIMATION_ANIMATIONS = L10n.lang("bbs.ui.model_editor.animation.animations");
     public static final IKey MODEL_EDITOR_ANIMATION_DUPE = L10n.lang("bbs.ui.model_editor.animation.dupe");
     public static final IKey MODEL_EDITOR_ANIMATION_DURATION = L10n.lang("bbs.ui.model_editor.animation.duration");
