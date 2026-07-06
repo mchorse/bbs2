@@ -517,6 +517,15 @@ public class UIModelEditorRenderer extends UIModelRenderer implements GizmoViewp
     {
         if (this.area.isInside(context) && this.interactive.get())
         {
+            /* Clicking the viewport blurs any focused sidebar field. Like the
+             * timeline (see UIModelEditorKeyframes), this viewport consumes the
+             * click before the sidebar scroll view is visited, so the sidebar's
+             * own click-outside blur never runs and its fields would stay focused. */
+            if (context.isFocused())
+            {
+                context.unfocus();
+            }
+
             if (this.canShowGizmo() && this.gizmo.mouseClickedHandle(context))
             {
                 return true;

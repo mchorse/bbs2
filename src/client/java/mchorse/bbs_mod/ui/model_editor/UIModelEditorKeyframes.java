@@ -59,6 +59,16 @@ public class UIModelEditorKeyframes extends UIKeyframes
     @Override
     public boolean subMouseClicked(UIContext context)
     {
+        /* The timeline holds no focusable fields of its own, yet it consumes the
+         * click before the sidebar scroll view is ever visited — so the sidebar's
+         * own click-outside blur never runs and its fields (value editor, duration,
+         * ...) stay focused. Blur here, up front, before any selection change, so a
+         * focused field commits to what it currently represents instead of sticking. */
+        if (context.isFocused())
+        {
+            context.unfocus();
+        }
+
         if (context.mouseButton == 0 && this.animationEditor.getSelectedAnimation() != null && this.canScrub(context))
         {
             if (context.mouseY <= this.area.y + RULER_HEIGHT)
