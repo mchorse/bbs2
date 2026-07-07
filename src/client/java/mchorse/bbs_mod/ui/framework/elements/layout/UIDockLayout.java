@@ -42,8 +42,9 @@ public class UIDockLayout extends UIElement
 {
     private static final float DRAG_HANDLE_HEIGHT_NORM = 0.02F;
     private static final float DRAG_HANDLE_TOP_OFFSET_NORM = 0.01F;
-    private static final int SPLITTER_HANDLE_PX = 14;
+    private static final int SPLITTER_HANDLE_PX = 4;
     private static final int SPLITTER_HANDLE_LINE_PX = 1;
+    private static final long SPLITTER_GRAB_DELAY_MS = 300L;
     private static final int SPLITTER_LINK_HITBOX_PADDING_PX = 8;
     private static final int DROP_ZONE_CENTER = -1;
     private static final float DROP_EDGE_MARGIN = 0.2F;
@@ -64,6 +65,7 @@ public class UIDockLayout extends UIElement
     private final UIRenderable dropHighlight = new UIRenderable(this::renderDropZoneHighlight);
 
     private boolean layoutLocked = true;
+    private long splitterGrabTime;
     private String draggingPanelId;
     private String dropTargetPanelId;
     private int dropTargetZone = DROP_ZONE_CENTER;
@@ -625,6 +627,7 @@ public class UIDockLayout extends UIElement
 
         this.draggedSplitterIndices.clear();
         this.draggedSplitterIndices.add(index);
+        this.splitterGrabTime = System.currentTimeMillis();
         boolean horizontal = this.splitterHandleInfos.get(index).horizontal;
 
         for (int i = 0; i < this.splitterHandles.size() && i < this.splitterHandleInfos.size(); i++)
@@ -658,9 +661,16 @@ public class UIDockLayout extends UIElement
         this.draggedSplitterIndices.clear();
     }
 
+    /* The grab arms only after a short hold, so a quick click meant for something near the splitter
+     * doesn't accidentally resize the panels. */
+    private boolean isSplitterGrabArmed()
+    {
+        return System.currentTimeMillis() - this.splitterGrabTime >= SPLITTER_GRAB_DELAY_MS;
+    }
+
     private void applySplitterDrag(int mouseX, int mouseY)
     {
-        if (this.draggedSplitterIndices.isEmpty())
+        if (this.draggedSplitterIndices.isEmpty() || !this.isSplitterGrabArmed())
         {
             return;
         }
@@ -749,7 +759,7 @@ public class UIDockLayout extends UIElement
             context.requestCursor(this.getSplitterCursor(index, context.mouseX, context.mouseY));
         }
 
-        if (!splitter.isDragging() && !this.draggedSplitterIndices.contains(index))
+        if ((!splitter.isDragging() && !this.draggedSplitterIndices.contains(index)) || !this.isSplitterGrabArmed())
         {
             return;
         }
