@@ -229,19 +229,19 @@ public class UIModelBlockPanel extends UIDashboardPanel implements IFlightSuppor
 
         /* Equipment the model block's entity holds and wears, laid out like the film
          * editor's replay equipment (see UIReplayEntityProperties). */
-        this.mainHand = this.item(UIKeys.MODEL_BLOCKS_EQUIPMENT_MAIN_HAND, ModelProperties::setMainHand);
-        this.offHand = this.item(UIKeys.MODEL_BLOCKS_EQUIPMENT_OFF_HAND, ModelProperties::setOffHand);
-        this.armorHead = this.item(UIKeys.MODEL_BLOCKS_EQUIPMENT_ARMOR_HEAD, ModelProperties::setArmorHead);
-        this.armorChest = this.item(UIKeys.MODEL_BLOCKS_EQUIPMENT_ARMOR_CHEST, ModelProperties::setArmorChest);
-        this.armorLegs = this.item(UIKeys.MODEL_BLOCKS_EQUIPMENT_ARMOR_LEGS, ModelProperties::setArmorLegs);
-        this.armorFeet = this.item(UIKeys.MODEL_BLOCKS_EQUIPMENT_ARMOR_FEET, ModelProperties::setArmorFeet);
+        this.mainHand = this.item(ModelProperties::setMainHand);
+        this.offHand = this.item(ModelProperties::setOffHand);
+        this.armorHead = this.item(ModelProperties::setArmorHead);
+        this.armorChest = this.item(ModelProperties::setArmorChest);
+        this.armorLegs = this.item(ModelProperties::setArmorLegs);
+        this.armorFeet = this.item(ModelProperties::setArmorFeet);
 
         this.equipment = new UISection(UIKeys.MODEL_BLOCKS_EQUIPMENT, false);
         this.equipment.rememberAs("model_block_equipment");
         this.equipment.fields.add(
-            UI.row(this.mainHand, this.offHand),
-            UI.row(this.armorHead, this.armorChest),
-            UI.row(this.armorLegs, this.armorFeet)
+            UI.row(this.labeled(UIKeys.MODEL_BLOCKS_EQUIPMENT_MAIN_HAND, this.mainHand), this.labeled(UIKeys.MODEL_BLOCKS_EQUIPMENT_OFF_HAND, this.offHand)),
+            UI.row(this.labeled(UIKeys.MODEL_BLOCKS_EQUIPMENT_ARMOR_HEAD, this.armorHead), this.labeled(UIKeys.MODEL_BLOCKS_EQUIPMENT_ARMOR_CHEST, this.armorChest)),
+            UI.row(this.labeled(UIKeys.MODEL_BLOCKS_EQUIPMENT_ARMOR_LEGS, this.armorLegs), this.labeled(UIKeys.MODEL_BLOCKS_EQUIPMENT_ARMOR_FEET, this.armorFeet))
         );
 
         /* The editor and equipment sections stack at the sidebar's bottom at their
@@ -706,19 +706,21 @@ public class UIModelBlockPanel extends UIDashboardPanel implements IFlightSuppor
      * (the block is already in {@link #toSave} from selection) and shows live because
      * {@link ModelProperties#update} pushes the items onto the render entity each tick.
      */
-    private UIItemStack item(IKey label, BiConsumer<ModelProperties, ItemStack> setter)
+    private UIItemStack item(BiConsumer<ModelProperties, ItemStack> setter)
     {
-        UIItemStack item = new UIItemStack((stack) ->
+        return new UIItemStack((stack) ->
         {
             if (this.modelBlock != null)
             {
                 setter.accept(this.modelBlock.getProperties(), stack);
             }
         });
+    }
 
-        item.tooltip(label);
-
-        return item;
+    /** A slot with its name labelled above it, so it's clear which equipment slot it is. */
+    private UIElement labeled(IKey label, UIItemStack item)
+    {
+        return UI.column(2, UI.label(label), item);
     }
 
     private void save(ModelBlockEntity modelBlock)

@@ -624,7 +624,7 @@ public class UIModelModeEditor extends UIScrollView
         this.selectRow((row) -> row.isGroup() && row.group.id.equals(id));
     }
 
-    private void selectElement(ModelCube cube, ModelMesh mesh)
+    public void selectElement(ModelCube cube, ModelMesh mesh)
     {
         this.selectRow((row) -> cube != null ? row.cube == cube : row.mesh == mesh);
     }
