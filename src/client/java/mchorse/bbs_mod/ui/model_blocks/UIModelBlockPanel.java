@@ -15,6 +15,7 @@ import mchorse.bbs_mod.client.BBSShaders;
 import mchorse.bbs_mod.forms.forms.Form;
 import mchorse.bbs_mod.graphics.Draw;
 import mchorse.bbs_mod.graphics.texture.Texture;
+import mchorse.bbs_mod.l10n.keys.IKey;
 import mchorse.bbs_mod.network.ClientNetwork;
 import mchorse.bbs_mod.resources.Link;
 import mchorse.bbs_mod.ui.Keys;
@@ -24,6 +25,7 @@ import mchorse.bbs_mod.ui.dashboard.panels.IFlightSupported;
 import mchorse.bbs_mod.ui.dashboard.panels.UIDashboardPanel;
 import mchorse.bbs_mod.ui.forms.UIFormPalette;
 import mchorse.bbs_mod.ui.forms.UINestedEdit;
+import mchorse.bbs_mod.ui.forms.editors.panels.widgets.UIItemStack;
 import mchorse.bbs_mod.ui.forms.UIToggleEditorEvent;
 import mchorse.bbs_mod.ui.framework.UIBaseMenu;
 import mchorse.bbs_mod.ui.framework.UIContext;
@@ -38,6 +40,7 @@ import mchorse.bbs_mod.ui.framework.elements.utils.StencilMap;
 import mchorse.bbs_mod.ui.framework.elements.utils.UIDraggable;
 import mchorse.bbs_mod.ui.model_blocks.camera.ImmersiveModelBlockCameraController;
 import mchorse.bbs_mod.ui.utils.Area;
+import mchorse.bbs_mod.ui.utils.UI;
 import mchorse.bbs_mod.ui.utils.Gizmo;
 import mchorse.bbs_mod.ui.utils.GizmoDrag;
 import mchorse.bbs_mod.ui.utils.GizmoInteraction;
@@ -59,6 +62,7 @@ import net.minecraft.client.gl.GlUniform;
 import net.minecraft.client.gl.ShaderProgram;
 import net.minecraft.client.render.Camera;
 import net.minecraft.client.util.math.MatrixStack;
+import net.minecraft.item.ItemStack;
 import net.minecraft.util.hit.BlockHitResult;
 import net.minecraft.util.hit.HitResult;
 import net.minecraft.util.math.BlockPos;
@@ -71,6 +75,7 @@ import org.lwjgl.glfw.GLFW;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
+import java.util.function.BiConsumer;
 
 public class UIModelBlockPanel extends UIDashboardPanel implements IFlightSupported, GizmoViewport
 {
@@ -91,6 +96,13 @@ public class UIModelBlockPanel extends UIDashboardPanel implements IFlightSuppor
     public UINestedEdit pickEdit;
     public UIToggleIcons toggles;
     public UIPropTransform transform;
+    public UISection equipment;
+    public UIItemStack mainHand;
+    public UIItemStack offHand;
+    public UIItemStack armorHead;
+    public UIItemStack armorChest;
+    public UIItemStack armorLegs;
+    public UIItemStack armorFeet;
     public UIDraggable draggable;
 
     private final StencilFormFramebuffer gizmoStencil = new StencilFormFramebuffer();
@@ -215,9 +227,27 @@ public class UIModelBlockPanel extends UIDashboardPanel implements IFlightSuppor
         this.editor.rememberAs("model_block_editor");
         this.editor.fields.add(this.pickEdit, this.toggles, this.transform);
 
-        /* The editor section sits at the sidebar's bottom at its natural height,
-         * which is only known after a first layout pass — so the sidebar lays
-         * itself out twice, stretching the list into the space that remains. */
+        /* Equipment the model block's entity holds and wears, laid out like the film
+         * editor's replay equipment (see UIReplayEntityProperties). */
+        this.mainHand = this.item(UIKeys.MODEL_BLOCKS_EQUIPMENT_MAIN_HAND, ModelProperties::setMainHand);
+        this.offHand = this.item(UIKeys.MODEL_BLOCKS_EQUIPMENT_OFF_HAND, ModelProperties::setOffHand);
+        this.armorHead = this.item(UIKeys.MODEL_BLOCKS_EQUIPMENT_ARMOR_HEAD, ModelProperties::setArmorHead);
+        this.armorChest = this.item(UIKeys.MODEL_BLOCKS_EQUIPMENT_ARMOR_CHEST, ModelProperties::setArmorChest);
+        this.armorLegs = this.item(UIKeys.MODEL_BLOCKS_EQUIPMENT_ARMOR_LEGS, ModelProperties::setArmorLegs);
+        this.armorFeet = this.item(UIKeys.MODEL_BLOCKS_EQUIPMENT_ARMOR_FEET, ModelProperties::setArmorFeet);
+
+        this.equipment = new UISection(UIKeys.MODEL_BLOCKS_EQUIPMENT, false);
+        this.equipment.rememberAs("model_block_equipment");
+        this.equipment.fields.add(
+            UI.row(this.mainHand, this.offHand),
+            UI.row(this.armorHead, this.armorChest),
+            UI.row(this.armorLegs, this.armorFeet)
+        );
+
+        /* The editor and equipment sections stack at the sidebar's bottom at their
+         * natural heights, which are only known after a first layout pass — so the
+         * sidebar lays itself out twice, stretching the list into the space that
+         * remains above both. */
         this.sidebar = new UIElement()
         {
             @Override
@@ -225,16 +255,21 @@ public class UIModelBlockPanel extends UIDashboardPanel implements IFlightSuppor
             {
                 super.resize();
 
-                UISection editor = UIModelBlockPanel.this.editor;
+                UIModelBlockPanel panel = UIModelBlockPanel.this;
+                int bottom = 0;
 
-                UIModelBlockPanel.this.searchList.h(1F, editor.isVisible() ? -editor.area.h : 0);
+                if (panel.editor.isVisible()) bottom += panel.editor.area.h;
+                if (panel.equipment.isVisible()) bottom += panel.equipment.area.h;
+
+                panel.searchList.h(1F, -bottom);
                 super.resize();
             }
         };
         this.sidebar.relative(this).x(0).y(0).w(sidebarWidth).minW(200).h(1F);
 
         this.searchList.relative(this.sidebar).x(0).y(0).w(1F).h(1F);
-        this.editor.relative(this.sidebar).x(0).y(1F).w(1F).anchorY(1F);
+        this.equipment.relative(this.sidebar).x(0).y(1F).w(1F).anchorY(1F);
+        this.editor.relative(this.equipment).x(0).y(0).w(1F).anchorY(1F);
 
         this.draggable = new UIDraggable((context) ->
         {
@@ -247,7 +282,7 @@ public class UIModelBlockPanel extends UIDashboardPanel implements IFlightSuppor
         this.draggable.cursors(GLFW.GLFW_HRESIZE_CURSOR, GLFW.GLFW_HRESIZE_CURSOR);
         this.draggable.relative(this.sidebar).x(1F).y(0.5F).w(6).h(40).anchor(0.5F, 0.5F);
 
-        this.sidebar.add(this.searchList, this.editor, this.draggable);
+        this.sidebar.add(this.searchList, this.equipment, this.editor, this.draggable);
 
         this.fill(null, false);
 
@@ -634,6 +669,7 @@ public class UIModelBlockPanel extends UIDashboardPanel implements IFlightSuppor
         if (this.editor.isVisible() != (modelBlock != null))
         {
             this.editor.setVisible(modelBlock != null);
+            this.equipment.setVisible(modelBlock != null);
             this.sidebar.resize();
         }
 
@@ -655,6 +691,34 @@ public class UIModelBlockPanel extends UIDashboardPanel implements IFlightSuppor
         this.pickEdit.setForm(properties.getForm());
         this.transform.setTransform(properties.getTransform());
         this.toggles.setValue(value);
+
+        this.mainHand.setStack(properties.getMainHand());
+        this.offHand.setStack(properties.getOffHand());
+        this.armorHead.setStack(properties.getArmorHead());
+        this.armorChest.setStack(properties.getArmorChest());
+        this.armorLegs.setStack(properties.getArmorLegs());
+        this.armorFeet.setStack(properties.getArmorFeet());
+    }
+
+    /**
+     * Build an item slot widget that writes the picked stack into the selected model
+     * block's properties through {@code setter}. The edit is persisted on panel close
+     * (the block is already in {@link #toSave} from selection) and shows live because
+     * {@link ModelProperties#update} pushes the items onto the render entity each tick.
+     */
+    private UIItemStack item(IKey label, BiConsumer<ModelProperties, ItemStack> setter)
+    {
+        UIItemStack item = new UIItemStack((stack) ->
+        {
+            if (this.modelBlock != null)
+            {
+                setter.accept(this.modelBlock.getProperties(), stack);
+            }
+        });
+
+        item.tooltip(label);
+
+        return item;
     }
 
     private void save(ModelBlockEntity modelBlock)

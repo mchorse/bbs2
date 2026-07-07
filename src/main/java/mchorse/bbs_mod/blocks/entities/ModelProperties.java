@@ -5,8 +5,11 @@ import mchorse.bbs_mod.data.types.MapType;
 import mchorse.bbs_mod.forms.FormUtils;
 import mchorse.bbs_mod.forms.entities.IEntity;
 import mchorse.bbs_mod.forms.forms.Form;
+import mchorse.bbs_mod.utils.keyframes.factories.KeyframeFactories;
 import mchorse.bbs_mod.utils.pose.Transform;
 import net.minecraft.client.render.model.json.ModelTransformationMode;
+import net.minecraft.entity.EquipmentSlot;
+import net.minecraft.item.ItemStack;
 
 public class ModelProperties implements IMapSerializable
 {
@@ -19,6 +22,15 @@ public class ModelProperties implements IMapSerializable
     private final Transform transformThirdPerson = new Transform();
     private final Transform transformInventory = new Transform();
     private final Transform transformFirstPerson = new Transform();
+
+    /* Equipment the rendered form's entity holds and wears (main/off hand + four armor slots),
+     * applied to the entity every tick so the model renders them. */
+    private ItemStack mainHand = ItemStack.EMPTY;
+    private ItemStack offHand = ItemStack.EMPTY;
+    private ItemStack armorHead = ItemStack.EMPTY;
+    private ItemStack armorChest = ItemStack.EMPTY;
+    private ItemStack armorLegs = ItemStack.EMPTY;
+    private ItemStack armorFeet = ItemStack.EMPTY;
 
     private boolean enabled = true;
     private boolean global;
@@ -93,6 +105,66 @@ public class ModelProperties implements IMapSerializable
     public Transform getTransformFirstPerson()
     {
         return this.transformFirstPerson;
+    }
+
+    public ItemStack getMainHand()
+    {
+        return this.mainHand;
+    }
+
+    public void setMainHand(ItemStack mainHand)
+    {
+        this.mainHand = mainHand == null ? ItemStack.EMPTY : mainHand;
+    }
+
+    public ItemStack getOffHand()
+    {
+        return this.offHand;
+    }
+
+    public void setOffHand(ItemStack offHand)
+    {
+        this.offHand = offHand == null ? ItemStack.EMPTY : offHand;
+    }
+
+    public ItemStack getArmorHead()
+    {
+        return this.armorHead;
+    }
+
+    public void setArmorHead(ItemStack armorHead)
+    {
+        this.armorHead = armorHead == null ? ItemStack.EMPTY : armorHead;
+    }
+
+    public ItemStack getArmorChest()
+    {
+        return this.armorChest;
+    }
+
+    public void setArmorChest(ItemStack armorChest)
+    {
+        this.armorChest = armorChest == null ? ItemStack.EMPTY : armorChest;
+    }
+
+    public ItemStack getArmorLegs()
+    {
+        return this.armorLegs;
+    }
+
+    public void setArmorLegs(ItemStack armorLegs)
+    {
+        this.armorLegs = armorLegs == null ? ItemStack.EMPTY : armorLegs;
+    }
+
+    public ItemStack getArmorFeet()
+    {
+        return this.armorFeet;
+    }
+
+    public void setArmorFeet(ItemStack armorFeet)
+    {
+        this.armorFeet = armorFeet == null ? ItemStack.EMPTY : armorFeet;
     }
 
     public boolean isEnabled()
@@ -188,6 +260,13 @@ public class ModelProperties implements IMapSerializable
         this.transformInventory.fromData(data.getMap("transformInventory"));
         this.transformFirstPerson.fromData(data.getMap("transformFirstPerson"));
 
+        this.mainHand = readItem(data, "item_main_hand");
+        this.offHand = readItem(data, "item_off_hand");
+        this.armorHead = readItem(data, "item_head");
+        this.armorChest = readItem(data, "item_chest");
+        this.armorLegs = readItem(data, "item_legs");
+        this.armorFeet = readItem(data, "item_feet");
+
         if (data.has("enabled")) this.enabled = data.getBool("enabled");
         this.shadow = data.getBool("shadow");
         this.global = data.getBool("global");
@@ -207,14 +286,42 @@ public class ModelProperties implements IMapSerializable
         data.put("transformInventory", this.transformInventory.toData());
         data.put("transformFirstPerson", this.transformFirstPerson.toData());
 
+        writeItem(data, "item_main_hand", this.mainHand);
+        writeItem(data, "item_off_hand", this.offHand);
+        writeItem(data, "item_head", this.armorHead);
+        writeItem(data, "item_chest", this.armorChest);
+        writeItem(data, "item_legs", this.armorLegs);
+        writeItem(data, "item_feet", this.armorFeet);
+
         data.putBool("enabled", this.enabled);
         data.putBool("shadow", this.shadow);
         data.putBool("global", this.global);
         data.putBool("look_at", this.lookAt);
     }
 
+    /* Only non-empty stacks are written; an absent key reads back as {@link ItemStack#EMPTY}. */
+    private static void writeItem(MapType data, String key, ItemStack stack)
+    {
+        if (stack != null && !stack.isEmpty())
+        {
+            data.put(key, KeyframeFactories.ITEM_STACK.toData(stack));
+        }
+    }
+
+    private static ItemStack readItem(MapType data, String key)
+    {
+        return data.has(key) ? KeyframeFactories.ITEM_STACK.fromData(data.getMap(key)) : ItemStack.EMPTY;
+    }
+
     public void update(IEntity entity)
     {
+        entity.setEquipmentStack(EquipmentSlot.MAINHAND, this.mainHand);
+        entity.setEquipmentStack(EquipmentSlot.OFFHAND, this.offHand);
+        entity.setEquipmentStack(EquipmentSlot.HEAD, this.armorHead);
+        entity.setEquipmentStack(EquipmentSlot.CHEST, this.armorChest);
+        entity.setEquipmentStack(EquipmentSlot.LEGS, this.armorLegs);
+        entity.setEquipmentStack(EquipmentSlot.FEET, this.armorFeet);
+
         if (this.form != null)
         {
             this.form.update(entity);

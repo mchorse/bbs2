@@ -764,6 +764,13 @@ public class UIKeys
     public static final IKey LANGUAGE_PICK = L10n.lang("bbs.ui.language.pick");
     public static final IKey LANGUAGE_PICK_TITLE = L10n.lang("bbs.ui.language.pick.title");
     public static final IKey MODEL_BLOCKS_CONTEXT_MOVE_CAMERA = L10n.lang("bbs.ui.model_blocks.context.move_camera");
+    public static final IKey MODEL_BLOCKS_EQUIPMENT = L10n.lang("bbs.ui.model_blocks.equipment");
+    public static final IKey MODEL_BLOCKS_EQUIPMENT_MAIN_HAND = L10n.lang("bbs.ui.model_blocks.equipment_main_hand");
+    public static final IKey MODEL_BLOCKS_EQUIPMENT_OFF_HAND = L10n.lang("bbs.ui.model_blocks.equipment_off_hand");
+    public static final IKey MODEL_BLOCKS_EQUIPMENT_ARMOR_HEAD = L10n.lang("bbs.ui.model_blocks.equipment_armor_head");
+    public static final IKey MODEL_BLOCKS_EQUIPMENT_ARMOR_CHEST = L10n.lang("bbs.ui.model_blocks.equipment_armor_chest");
+    public static final IKey MODEL_BLOCKS_EQUIPMENT_ARMOR_LEGS = L10n.lang("bbs.ui.model_blocks.equipment_armor_legs");
+    public static final IKey MODEL_BLOCKS_EQUIPMENT_ARMOR_FEET = L10n.lang("bbs.ui.model_blocks.equipment_armor_feet");
     public static final IKey MODEL_BLOCKS_GLOBAL = L10n.lang("bbs.ui.model_blocks.global");
     public static final IKey MODEL_BLOCKS_KEYS_MOVE_TO = L10n.lang("bbs.ui.model_blocks.keys.move_to");
     public static final IKey MODEL_BLOCKS_KEYS_TELEPORT = L10n.lang("bbs.ui.model_blocks.keys.teleport");
