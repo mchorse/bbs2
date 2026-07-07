@@ -7,12 +7,17 @@ import mchorse.bbs_mod.BBSSettings;
 import mchorse.bbs_mod.client.BBSShaders;
 import mchorse.bbs_mod.cubic.ModelInstance;
 import mchorse.bbs_mod.cubic.data.model.Model;
+import mchorse.bbs_mod.cubic.data.model.ModelCube;
 import mchorse.bbs_mod.cubic.data.model.ModelGroup;
+import mchorse.bbs_mod.cubic.data.model.ModelMesh;
 import mchorse.bbs_mod.cubic.render.CubicMatrixRenderer;
 import mchorse.bbs_mod.cubic.render.CubicRenderer;
+import mchorse.bbs_mod.cubic.render.ICubicRenderer;
+import mchorse.bbs_mod.cubic.render.vao.ModelVAORenderer;
 import mchorse.bbs_mod.forms.forms.Form;
 import mchorse.bbs_mod.forms.forms.ModelForm;
 import mchorse.bbs_mod.graphics.texture.Texture;
+import mchorse.bbs_mod.graphics.window.Window;
 import mchorse.bbs_mod.obj.shapes.ShapeKeys;
 import mchorse.bbs_mod.resources.Link;
 import mchorse.bbs_mod.ui.framework.UIBaseMenu;
@@ -39,11 +44,14 @@ import net.minecraft.client.render.GameRenderer;
 import net.minecraft.client.render.LightmapTextureManager;
 import net.minecraft.client.render.OverlayTexture;
 import net.minecraft.client.util.math.MatrixStack;
+import net.minecraft.client.render.BufferBuilder;
 import net.minecraft.util.math.RotationAxis;
 import org.joml.Matrix4f;
 import org.joml.Vector3f;
 import org.lwjgl.opengl.GL11;
 
+import java.util.HashMap;
+import java.util.Map;
 import java.util.function.Consumer;
 import java.util.function.Supplier;
 
@@ -66,6 +74,18 @@ public class UIModelEditorRenderer extends UIModelRenderer implements GizmoViewp
     private Consumer<String> bonePicker = (bone) -> {};
     private Supplier<Boolean> gizmoChannelSpace = () -> false;
 
+    /* Per-element picking (model mode): each cube/mesh renders into the picking
+     * stencil as its own VAO with its own index, so a plain click resolves the
+     * individual element under the cursor (holding shift selects its group). */
+    private Supplier<Boolean> elementPickable = () -> false;
+    private Consumer<PickedElement> elementPicker = (pick) -> {};
+
+    private final ModelEditorPickingVAOs pickingVAOs = new ModelEditorPickingVAOs();
+    private boolean pickingDirty = true;
+
+    /** Stencil index → element, filled by the per-element picking pass each frame. */
+    private final Map<Integer, ModelEditorPickingVAOs.Element> elementIndexMap = new HashMap<>();
+
     private final StencilFormFramebuffer gizmoStencil = new StencilFormFramebuffer();
     private final StencilMap gizmoStencilMap = new StencilMap();
     private final GizmoInteraction gizmo = new GizmoInteraction(this);
@@ -76,12 +96,29 @@ public class UIModelEditorRenderer extends UIModelRenderer implements GizmoViewp
 
     public void setModel(ModelInstance model)
     {
+        if (this.model != model)
+        {
+            this.pickingVAOs.delete();
+            this.pickingDirty = true;
+        }
+
         this.model = model;
     }
 
     public ModelInstance getModel()
     {
         return this.model;
+    }
+
+    /**
+     * Flag the per-element picking buffers for a rebuild — call after any
+     * geometry change (the same trigger as {@code ModelEditorData.rebuildBuffers}).
+     * The rebuild itself happens lazily in the next picking pass, on the render
+     * thread.
+     */
+    public void markPickingDirty()
+    {
+        this.pickingDirty = true;
     }
 
     /**
@@ -109,6 +146,18 @@ public class UIModelEditorRenderer extends UIModelRenderer implements GizmoViewp
         this.gizmoTransform = transform;
         this.bonePicker = bonePicker;
         this.gizmoChannelSpace = channelSpace;
+    }
+
+    /**
+     * Hook up per-element picking: when {@code pickable} is true, a plain
+     * viewport click resolves the individual cube or mesh under the cursor
+     * (holding shift falls back to selecting its group). Used by model mode;
+     * animation mode leaves this off and always selects the bone.
+     */
+    public void setupElementPicking(Supplier<Boolean> pickable, Consumer<PickedElement> picker)
+    {
+        this.elementPickable = pickable;
+        this.elementPicker = picker;
     }
 
     /* Rendering */
@@ -409,9 +458,11 @@ public class UIModelEditorRenderer extends UIModelRenderer implements GizmoViewp
     }
 
     /**
-     * Render the model (as pickable bones) and the gizmo handles into the
-     * picking framebuffer, then read the pixel under the cursor. Runs every
-     * frame in the UI pass, mirroring the model block panel.
+     * Render the model and the gizmo handles into the picking framebuffer, then
+     * read the pixel under the cursor. Runs every frame in the UI pass, mirroring
+     * the model block panel. In model mode each cube/mesh is drawn as its own VAO
+     * with its own index (per-element picking); otherwise the whole model is drawn
+     * per-bone (the bone posing/hover path shared with animation mode).
      */
     private void renderPickingStencil(UIContext context)
     {
@@ -423,6 +474,7 @@ public class UIModelEditorRenderer extends UIModelRenderer implements GizmoViewp
         }
 
         MinecraftClient mc = MinecraftClient.getInstance();
+        boolean elementMode = this.elementPickable.get() && this.model.getModel() instanceof Model;
 
         this.gizmoStencil.setup(Link.bbs("stencil_model_editor"));
 
@@ -435,20 +487,39 @@ public class UIModelEditorRenderer extends UIModelRenderer implements GizmoViewp
             this.gizmoStencil.resize(w, h);
         }
 
+        if (elementMode && this.pickingDirty)
+        {
+            this.pickingVAOs.build((Model) this.model.getModel());
+            this.pickingDirty = false;
+        }
+
         this.gizmoStencilMap.setup();
 
-        /* The base id bones are numbered from — the picker shader adds each
-         * bone's group index to it, so the stencil render must colour with the
-         * same base (see renderStencilModel). Captured before fillStencilMap
-         * advances the map's running index. */
+        /* The base id pickable objects are numbered from — the picker shader adds
+         * each object's index to it, so the stencil render must colour with the
+         * same base. Captured before the map's running index advances. */
         int pickingBase = this.gizmoStencilMap.objectIndex;
 
-        this.model.fillStencilMap(this.gizmoStencilMap, this.pickingForm);
+        this.elementIndexMap.clear();
+
+        /* Bone picking numbers the whole model up front; per-element picking fills
+         * the maps as it draws each element (see renderElementStencil). */
+        if (!elementMode)
+        {
+            this.model.fillStencilMap(this.gizmoStencilMap, this.pickingForm);
+        }
 
         context.batcher.flush();
         this.gizmoStencil.apply();
 
-        this.renderStencilModel(context, pickingBase);
+        if (elementMode)
+        {
+            this.renderElementStencil(context, pickingBase);
+        }
+        else
+        {
+            this.renderStencilModel(context, pickingBase);
+        }
 
         if (this.canShowGizmo())
         {
@@ -462,14 +533,10 @@ public class UIModelEditorRenderer extends UIModelRenderer implements GizmoViewp
     }
 
     /**
-     * Draw the model into the picking framebuffer with the index picker
-     * shader, using the same camera frame as the visual pass. The picker
-     * colours every bone with {@code Target + group.index}: {@code Target} is
-     * the base the pick map numbers bones from, so it must be set here or the
-     * ids won't match the map (it otherwise carries over from an unrelated
-     * pass and every bone resolves to the wrong entry — or none).
+     * Shared setup for a picking pass: depth test on, the camera projection/view
+     * and the model's Y-flip applied to a fresh stack. Pair with {@link #endStencilPass}.
      */
-    private void renderStencilModel(UIContext context, int pickingBase)
+    private MatrixStack beginStencilPass(UIContext context)
     {
         RenderSystem.depthFunc(GL11.GL_LEQUAL);
 
@@ -485,6 +552,29 @@ public class UIModelEditorRenderer extends UIModelRenderer implements GizmoViewp
         stack.translate(-this.camera.position.x, -this.camera.position.y, -this.camera.position.z);
         stack.multiply(RotationAxis.POSITIVE_Y.rotation(MathUtils.PI));
 
+        return stack;
+    }
+
+    private void endStencilPass()
+    {
+        MinecraftClient mc = MinecraftClient.getInstance();
+
+        RenderSystem.viewport(0, 0, mc.getWindow().getFramebufferWidth(), mc.getWindow().getFramebufferHeight());
+        MatrixStackUtils.restoreMatrices();
+        RenderSystem.depthFunc(GL11.GL_ALWAYS);
+    }
+
+    /**
+     * Draw the whole model into the picking framebuffer with the index picker
+     * shader, colouring every bone with {@code Target + group.index}: {@code Target}
+     * is the base the pick map numbers bones from, so it must be set here or the
+     * ids won't match the map (it otherwise carries over from an unrelated pass and
+     * every bone resolves to the wrong entry — or none).
+     */
+    private void renderStencilModel(UIContext context, int pickingBase)
+    {
+        MatrixStack stack = this.beginStencilPass(context);
+
         ShaderProgram picker = BBSShaders.getPickerModelsProgram();
         GlUniform target = picker.getUniform("Target");
 
@@ -495,11 +585,43 @@ public class UIModelEditorRenderer extends UIModelRenderer implements GizmoViewp
 
         this.drawModel(stack, () -> picker, this.gizmoStencilMap);
 
-        MinecraftClient mc = MinecraftClient.getInstance();
+        this.endStencilPass();
+    }
 
-        RenderSystem.viewport(0, 0, mc.getWindow().getFramebufferWidth(), mc.getWindow().getFramebufferHeight());
-        MatrixStackUtils.restoreMatrices();
-        RenderSystem.depthFunc(GL11.GL_ALWAYS);
+    /**
+     * The per-element picking pass (model mode): walk the model and draw each
+     * cube/mesh as its own VAO tagged with its own stencil index, filling both the
+     * stencil map (index → owning group, so hover names and shift/bone picking keep
+     * working) and {@link #elementIndexMap} (index → the specific element). This is
+     * what makes a plain click resolve to an individual cube or mesh.
+     */
+    private void renderElementStencil(UIContext context, int pickingBase)
+    {
+        if (!(this.model.getModel() instanceof Model model))
+        {
+            return;
+        }
+
+        MatrixStack stack = this.beginStencilPass(context);
+
+        ShaderProgram picker = BBSShaders.getPickerModelsProgram();
+        GlUniform target = picker.getUniform("Target");
+
+        if (target != null)
+        {
+            target.set(pickingBase);
+        }
+
+        model.resetPose();
+
+        if (this.posePreparer != null)
+        {
+            this.posePreparer.accept(this.model);
+        }
+
+        CubicRenderer.processRenderModel(new ElementStencilRenderer(picker, pickingBase), null, stack, model);
+
+        this.endStencilPass();
     }
 
     private boolean canShowGizmo()
@@ -540,7 +662,7 @@ public class UIModelEditorRenderer extends UIModelRenderer implements GizmoViewp
 
                 if (picked != null && picked.a == this.pickingForm && picked.b != null && !picked.b.isEmpty())
                 {
-                    this.bonePicker.accept(picked.b);
+                    this.selectPicked(picked.b);
                 }
             }
 
@@ -602,8 +724,31 @@ public class UIModelEditorRenderer extends UIModelRenderer implements GizmoViewp
     {
         if (form == this.pickingForm && bone != null && !bone.isEmpty())
         {
-            this.bonePicker.accept(bone);
+            this.selectPicked(bone);
         }
+    }
+
+    /**
+     * Route a viewport click that landed on the bone {@code bone}. In model mode
+     * a plain click drills into the individual cube/mesh the picking stencil
+     * resolved under the cursor ({@link #elementIndexMap}); holding shift — or any
+     * other mode — selects the bone/group itself.
+     */
+    private void selectPicked(String bone)
+    {
+        if (this.elementPickable.get() && !Window.isShiftPressed())
+        {
+            ModelEditorPickingVAOs.Element element = this.elementIndexMap.get(this.gizmoStencil.getIndex());
+
+            if (element != null)
+            {
+                this.elementPicker.accept(new PickedElement(element.group, element.cube, element.mesh));
+
+                return;
+            }
+        }
+
+        this.bonePicker.accept(bone);
     }
 
     /**
@@ -662,5 +807,64 @@ public class UIModelEditorRenderer extends UIModelRenderer implements GizmoViewp
         Matrix4f pose = this.computeGroupPoseMatrix(group);
 
         return pose == null ? new Matrix4f() : new Matrix4f().rotateY(MathUtils.PI).mul(pose);
+    }
+
+    /**
+     * A viewport element pick: the group whose geometry was hit and, within it,
+     * the specific cube or mesh (exactly one of the two is non-null).
+     */
+    public record PickedElement(ModelGroup group, ModelCube cube, ModelMesh mesh)
+    {
+    }
+
+    /**
+     * Draws the model's cubes and meshes into the picking stencil, each as its own
+     * VAO with its own index. The render walk applies the group transforms (the
+     * default {@code applyGroupTransformations}); the VAOs hold group-local
+     * geometry. Every element is registered in the stencil map as its owning group
+     * (so hover names and shift/bone picking keep working) and in
+     * {@link #elementIndexMap} as itself.
+     */
+    private class ElementStencilRenderer implements ICubicRenderer
+    {
+        private final ShaderProgram picker;
+        private final int pickingBase;
+
+        public ElementStencilRenderer(ShaderProgram picker, int pickingBase)
+        {
+            this.picker = picker;
+            this.pickingBase = pickingBase;
+        }
+
+        @Override
+        public boolean renderGroup(BufferBuilder builder, MatrixStack stack, ModelGroup group, Model model)
+        {
+            ModelInstance instance = UIModelEditorRenderer.this.model;
+            Link fallback = instance.getTexture();
+            boolean ignoreMaterials = instance.materials.size() <= 1;
+
+            for (ModelEditorPickingVAOs.Element element : UIModelEditorRenderer.this.pickingVAOs.get(group))
+            {
+                String material = element.mesh != null ? element.mesh.material : "";
+                Link link = ignoreMaterials ? fallback : instance.getMaterialTexture(material, fallback);
+
+                if (link != null)
+                {
+                    BBSModClient.getTextures().bindTexture(link);
+                }
+
+                /* addPicking assigns this element's index and advances the map's
+                 * running counter; the picker shader colours it Target + light, so
+                 * light is that index minus the shared base. */
+                int index = UIModelEditorRenderer.this.gizmoStencilMap.objectIndex;
+
+                UIModelEditorRenderer.this.gizmoStencilMap.addPicking(UIModelEditorRenderer.this.pickingForm, element.group.id);
+                UIModelEditorRenderer.this.elementIndexMap.put(index, element);
+
+                ModelVAORenderer.render(this.picker, element.vao, stack, 1F, 1F, 1F, 1F, index - this.pickingBase, OverlayTexture.DEFAULT_UV);
+            }
+
+            return false;
+        }
     }
 }

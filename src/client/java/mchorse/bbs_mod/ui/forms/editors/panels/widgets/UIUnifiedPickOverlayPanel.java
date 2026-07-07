@@ -1,5 +1,6 @@
 package mchorse.bbs_mod.ui.forms.editors.panels.widgets;
 
+import com.mojang.blaze3d.systems.RenderSystem;
 import com.mojang.brigadier.StringReader;
 import mchorse.bbs_mod.BBSSettings;
 import mchorse.bbs_mod.forms.CustomVertexConsumerProvider;
@@ -39,6 +40,7 @@ import net.minecraft.registry.RegistryKey;
 import net.minecraft.state.property.Property;
 import net.minecraft.text.Text;
 import net.minecraft.util.Identifier;
+import org.lwjgl.opengl.GL11;
 
 import java.util.ArrayList;
 import java.util.HashMap;
@@ -598,8 +600,9 @@ public class UIUnifiedPickOverlayPanel extends UIOverlayPanel
                     consumers.setUI(false);
                     matrices.pop();
                 }
-
             }
+
+            RenderSystem.depthFunc(GL11.GL_ALWAYS);
         }
     }
 
@@ -670,6 +673,7 @@ public class UIUnifiedPickOverlayPanel extends UIOverlayPanel
             int colorId = hover ? Colors.LIGHTER_GRAY : Colors.GRAY;
 
             int padY = (this.scroll.scrollItemSize - (lineH * 2 + 2)) / 2;
+
             if (padY < 2)
             {
                 padY = 2;
@@ -677,6 +681,8 @@ public class UIUnifiedPickOverlayPanel extends UIOverlayPanel
 
             context.batcher.textShadow(title, textX, y + padY, colorTitle);
             context.batcher.textShadow(idLine, textX, y + padY + lineH + 1, colorId);
+
+            RenderSystem.depthFunc(GL11.GL_ALWAYS);
         }
     }
 }

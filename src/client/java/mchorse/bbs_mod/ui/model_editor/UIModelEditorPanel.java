@@ -220,6 +220,7 @@ public class UIModelEditorPanel extends UIDataDashboardPanel<ModelEditorData>
         {
             this.markDirty();
             this.data.rebuildBuffers();
+            this.renderer.markPickingDirty();
         }
     }
 
