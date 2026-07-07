@@ -819,6 +819,7 @@ public class UIKeys
     public static final IKey MODEL_EDITOR_CONFIG_UI_SCALE = L10n.lang("bbs.ui.model_editor.config.ui_scale");
     public static final IKey MODEL_EDITOR_MODEL_ADD_CUBE = L10n.lang("bbs.ui.model_editor.model.add_cube");
     public static final IKey MODEL_EDITOR_MODEL_ADD_GROUP = L10n.lang("bbs.ui.model_editor.model.add_group");
+    public static final IKey MODEL_EDITOR_MODEL_CENTER_PIVOT = L10n.lang("bbs.ui.model_editor.model.center_pivot");
     public static final IKey MODEL_EDITOR_MODEL_CUBE = L10n.lang("bbs.ui.model_editor.model.cube");
     public static final IKey MODEL_EDITOR_MODEL_DUPE_CUBE = L10n.lang("bbs.ui.model_editor.model.dupe_cube");
     public static final IKey MODEL_EDITOR_MODEL_EXTERNAL = L10n.lang("bbs.ui.model_editor.model.external");

@@ -1127,6 +1127,7 @@
 	"bbs.ui.model_editor.config.ui_scale": "UI scale",
 	"bbs.ui.model_editor.model.add_cube": "Add cube",
 	"bbs.ui.model_editor.model.add_group": "Add group",
+	"bbs.ui.model_editor.model.center_pivot": "Move pivot to the cube's center",
 	"bbs.ui.model_editor.model.cube": "Cube",
 	"bbs.ui.model_editor.model.dupe_cube": "Duplicate cube",
 	"bbs.ui.model_editor.model.external": "(external)",

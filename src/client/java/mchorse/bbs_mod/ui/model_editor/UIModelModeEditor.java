@@ -12,6 +12,7 @@ import mchorse.bbs_mod.ui.framework.elements.UIElement;
 import mchorse.bbs_mod.ui.framework.elements.UIScrollView;
 import mchorse.bbs_mod.ui.framework.elements.UISection;
 import mchorse.bbs_mod.ui.framework.elements.buttons.UIButton;
+import mchorse.bbs_mod.ui.framework.elements.buttons.UIIcon;
 import mchorse.bbs_mod.ui.framework.elements.input.UIPropTransform;
 import mchorse.bbs_mod.ui.framework.elements.input.UITrackpad;
 import mchorse.bbs_mod.ui.framework.elements.input.gizmo.UIGizmoTransformEditor;
@@ -27,6 +28,7 @@ import mchorse.bbs_mod.ui.utils.icons.Icons;
 import mchorse.bbs_mod.utils.CollectionUtils;
 import mchorse.bbs_mod.utils.MathUtils;
 import mchorse.bbs_mod.utils.pose.Transform;
+import org.joml.Matrix3f;
 import org.joml.Vector2f;
 import org.joml.Vector3f;
 
@@ -282,6 +284,13 @@ public class UIModelModeEditor extends UIScrollView
                 UIOverlay.addOverlay(this.getContext(), new UICubeUVOverlayPanel(this.panel, model, cube));
             }
         });
+
+        /* Trailing button on the pivot row: drop the pivot onto the cube's centre */
+        UIIcon centerPivot = new UIIcon(Icons.MOVE_TO, (b) -> this.centerPivot());
+
+        centerPivot.tooltip(UIKeys.MODEL_EDITOR_MODEL_CENTER_PIVOT);
+        centerPivot.w(20);
+        this.cubePivot.row.add(centerPivot);
 
         /* Invisible gizmo controller for the selected cube — no trackpads of its
          * own (the numeric rows below show the values); it only ticks the drag,
@@ -636,6 +645,40 @@ public class UIModelModeEditor extends UIScrollView
              * discarding the field change (pivot/rotation are what the proxy holds) */
             this.syncCubeProxy(cube);
         }
+    }
+
+    /**
+     * Drop the selected cube's pivot onto its centre without moving the cube.
+     * The pivot is the rotation centre, so on a rotated cube simply setting it to
+     * {@code origin + size/2} would swing the geometry around the old pivot. So
+     * the pivot goes to the cube's RENDERED centre ({@code pivot + R·(centre −
+     * pivot)}) and the origin is shifted to keep the box exactly where it is —
+     * for an unrotated cube (R = identity) this reduces to the plain centre.
+     */
+    private void centerPivot()
+    {
+        ModelCube cube = this.getSelectedCube();
+
+        if (cube == null)
+        {
+            return;
+        }
+
+        Vector3f half = new Vector3f(cube.size).mul(0.5F);
+        Vector3f offset = new Vector3f(cube.origin).add(half).sub(cube.pivot);
+
+        new Matrix3f()
+            .rotateZ(MathUtils.toRad(cube.rotate.z))
+            .rotateY(MathUtils.toRad(cube.rotate.y))
+            .rotateX(MathUtils.toRad(cube.rotate.x))
+            .transform(offset);
+
+        cube.pivot.add(offset);
+        cube.origin.set(cube.pivot).sub(half);
+
+        this.cubeFrom.refresh();
+        this.cubePivot.refresh();
+        this.cubeChanged();
     }
 
     /** Refresh the gizmo proxy from the cube (translate = pivot, rotate = cube's euler). */

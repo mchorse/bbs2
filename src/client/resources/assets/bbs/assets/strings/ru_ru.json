@@ -1127,6 +1127,7 @@
 	"bbs.ui.model_editor.config.ui_scale": "Масштаб в интерфейсе",
 	"bbs.ui.model_editor.model.add_cube": "Добавить куб",
 	"bbs.ui.model_editor.model.add_group": "Добавить группу",
+	"bbs.ui.model_editor.model.center_pivot": "Переместить точку вращения в центр куба",
 	"bbs.ui.model_editor.model.cube": "Куб",
 	"bbs.ui.model_editor.model.dupe_cube": "Дублировать куб",
 	"bbs.ui.model_editor.model.external": "(внешний)",
