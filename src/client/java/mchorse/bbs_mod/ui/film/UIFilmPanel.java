@@ -152,7 +152,7 @@ public class UIFilmPanel extends UIDataDashboardPanel<Film> implements IFlightSu
 
     /* Dockable layout, shared with the particle editor (see UIDockLayout). It owns the panels,
      * splitters, drag-to-dock and tab stacks; this panel only wires in the film-specific bits
-     * (two-layout binding, the swappable main editor, the frameless preview and preview sizing). */
+     * (two-layout binding, the swappable main editor, the preview and preview sizing). */
     private UIDockLayout dock;
     private static final String PANEL_PREVIEW_ID = "preview";
     private static final String PANEL_CLIP_EDITOR_ID = "clipEditor";
@@ -287,12 +287,11 @@ public class UIFilmPanel extends UIDataDashboardPanel<Film> implements IFlightSu
         /* Setup elements */
 
         /* Dockable layout shared with the particle editor. The film supplies the two-layout source
-         * (camera/replay with binding), a frameless preview, the required-panel ensure for older
+         * (camera/replay with binding), the preview, the required-panel ensure for older
          * layouts, and follow-ups that re-sync sub-editor visibility and preview sizing. */
         this.dock = new UIDockLayout();
         this.dock.relative(this.editor).w(1F).h(1F);
         this.dock.source(this.createFilmLayoutSource())
-            .frameless(PANEL_PREVIEW_ID)
             .gate(this::hasFilmInCurrentTab)
             .ensure(this::ensureFilmLayoutPanels)
             .onChanged(this::onDockLayoutChanged)
@@ -1610,12 +1609,6 @@ public class UIFilmPanel extends UIDataDashboardPanel<Film> implements IFlightSu
         this.updateLogic(context);
     }
 
-    @Override
-    protected void renderBackground(UIContext context)
-    {
-        super.renderBackground(context);
-    }
-
     private void renderTopBarActions(UIContext context)
     {
         if (this.topBarActions == null || !this.topBarActions.isVisible())
@@ -1735,8 +1728,6 @@ public class UIFilmPanel extends UIDataDashboardPanel<Film> implements IFlightSu
      */
     private void updateLogic(UIContext context)
     {
-        Clip clip = this.cameraEditor.getClip();
-
         /* Loop fixture */
         if (BBSSettings.editorLoop.get() && this.isRunning())
         {

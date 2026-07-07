@@ -34,7 +34,7 @@ import java.util.function.UnaryOperator;
  * drag-to-dock with edge/center drop zones, tab/stack grouping, lock toggle and reset.
  *
  * <p>Panels are registered with {@link #addPanel} and become direct children of this element.
- * Film- or particle-specific behavior (which panels exist, default tree, frameless preview,
+ * Film- or particle-specific behavior (which panels exist, default tree,
  * data gating, follow-up visibility) is supplied as configuration so a single implementation
  * serves both editors.
  */
@@ -50,6 +50,7 @@ public class UIDockLayout extends UIElement
     private static final float DROP_EDGE_MARGIN = 0.2F;
     private static final int EDITOR_MIN_SIZE_FOR_PX_HANDLES = 10;
     private static final int DOCK_STACK_TABS_HEIGHT_PX = 20;
+    private static final int PANEL_PADDING_PX = 2;
 
     private final Map<String, UIElement> panelById = new LinkedHashMap<>();
     private final Map<String, Icon> iconById = new HashMap<>();
@@ -72,7 +73,6 @@ public class UIDockLayout extends UIElement
 
     /* Configuration */
     private ILayoutSource source;
-    private String framelessPanelId;
     private Supplier<Boolean> gate = () -> true;
     private Runnable onChanged = () -> {};
     private Runnable onSplitterDragEnd = () -> {};
@@ -89,14 +89,6 @@ public class UIDockLayout extends UIElement
     public UIDockLayout source(ILayoutSource source)
     {
         this.source = source;
-
-        return this;
-    }
-
-    /** Panel id whose surface/borders/gutter are skipped (e.g. a frameless 3D preview viewport). */
-    public UIDockLayout frameless(String panelId)
-    {
-        this.framelessPanelId = panelId;
 
         return this;
     }
@@ -881,11 +873,14 @@ public class UIDockLayout extends UIElement
                     continue;
                 }
 
+                /* Inset panels so their content keeps a small gutter to the cell edges (the dock surface shows through). */
+                int pad = PANEL_PADDING_PX;
+
                 panel.relative(this)
-                    .x(info.x)
-                    .y(info.y, topOffset)
-                    .w(info.w)
-                    .h(info.h, -topOffset);
+                    .x(info.x, pad)
+                    .y(info.y, topOffset + pad)
+                    .w(info.w, -pad * 2)
+                    .h(info.h, -topOffset - pad * 2);
                 this.dockStackByPanelId.put(panelId, info);
             }
         }
@@ -910,7 +905,8 @@ public class UIDockLayout extends UIElement
             UIDockStackTabs tabs = new UIDockStackTabs(this);
             tabs.configure(info);
 
-            tabs.relative(this).x(info.x).y(info.y).w(info.w).h(DOCK_STACK_TABS_HEIGHT_PX);
+            /* Inset the tab bar by the same gutter as the panels so tabs + content line up as one padded panel. */
+            tabs.relative(this).x(info.x, PANEL_PADDING_PX).y(info.y, PANEL_PADDING_PX).w(info.w, -PANEL_PADDING_PX * 2).h(DOCK_STACK_TABS_HEIGHT_PX);
             this.dockStackTabs.add(tabs);
             this.add(tabs);
         }
@@ -948,7 +944,8 @@ public class UIDockLayout extends UIElement
 
             tabs.configure(info);
 
-            tabs.relative(this).x(info.x).y(info.y).w(info.w).h(DOCK_STACK_TABS_HEIGHT_PX);
+            /* Inset the tab bar by the same gutter as the panels so tabs + content line up as one padded panel. */
+            tabs.relative(this).x(info.x, PANEL_PADDING_PX).y(info.y, PANEL_PADDING_PX).w(info.w, -PANEL_PADDING_PX * 2).h(DOCK_STACK_TABS_HEIGHT_PX);
         }
 
         return true;
@@ -1111,22 +1108,15 @@ public class UIDockLayout extends UIElement
 
     /* Rendering */
 
-    private boolean isFrameless(String panelId)
-    {
-        return this.framelessPanelId != null && this.framelessPanelId.equals(panelId);
-    }
-
     private void renderPanelSurfaces(UIContext context)
     {
         this.area.render(context.batcher, BBSColors.a50());
 
-        for (Map.Entry<String, UIElement> entry : this.panelById.entrySet())
+        for (UIElement panel : this.panelById.values())
         {
-            UIElement panel = entry.getValue();
-
-            if (panel.isVisible() && !this.isFrameless(entry.getKey()))
+            if (panel.isVisible())
             {
-                panel.area.render(context.batcher, BBSColors.a0());
+                panel.area.render(context.batcher, BBSColors.a25());
             }
         }
     }
@@ -1134,8 +1124,7 @@ public class UIDockLayout extends UIElement
     /* Interface shadows were removed, so panel borders draw nothing. The renderable is kept as the
      * z-order anchor that splitter handles are inserted before (see addBefore(this.borders, ...)). */
     private void renderPanelBorders(UIContext context)
-    {
-    }
+    {}
 
     private void renderDropZoneHighlight(UIContext context)
     {

@@ -184,7 +184,7 @@ public class UISection extends UIElement
     @Override
     public void render(UIContext context)
     {
-        context.batcher.box(this.area.x, this.area.y, this.area.ex(), this.area.ey(), BBSColors.a100());
+        context.batcher.box(this.area.x, this.area.y, this.area.ex(), this.area.ey(), BBSColors.a75());
 
         if (this.isHeaderHovered(context))
         {

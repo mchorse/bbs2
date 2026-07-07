@@ -98,7 +98,7 @@ public class UIFilmParametersPanel extends UIElement
             @Override
             protected void renderBackground(UIContext context, int x, int y, int w, int h)
             {
-                context.batcher.box(x, y, x + w, y + h, BBSColors.a25());
+                context.batcher.box(x, y, x + w, y + h, BBSColors.a75());
             }
         };
 

@@ -110,7 +110,6 @@ public class UIParticleSchemePanel extends UIDataDashboardPanel<ParticleScheme>
         this.dock = new UIDockLayout();
         this.dock.relative(this.editor).w(1F).h(1F);
         this.dock.source(this.createLayoutSource())
-            .frameless("preview")
             .gate(() -> this.data != null);
         this.dock.addPanel("general", this.wrapScroll(this.generalView), Icons.GEAR);
         this.dock.addPanel("emitter", this.wrapScroll(this.emitterView), Icons.BUBBLE);
