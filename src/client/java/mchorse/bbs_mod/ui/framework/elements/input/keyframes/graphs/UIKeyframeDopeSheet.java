@@ -1121,7 +1121,9 @@ public class UIKeyframeDopeSheet implements IUIKeyframeGraph
         boolean hover = area.isInside(context) && context.mouseY >= y && context.mouseY < y + this.trackHeight;
         int by = this.getTrackBodyY(y);
         int bh = this.getTrackBodyHeight();
-        int row = Math.max(0, (y - TimelineRulerRenderer.getTimelineBottom(area)) / Math.max(1, (int) this.trackHeight));
+        /* Zebra parity must be content-relative (matching getSheetRow for sheets), not screen-relative:
+         * with the old timeline-bottom origin, scrolling shifted y and flipped the group's shading. */
+        int row = Math.max(0, (y - this.getDopeSheetY()) / Math.max(1, (int) this.trackHeight));
         int surface = row % 2 == 0 ? BBSColors.a25() : BBSColors.a50();
 
         context.batcher.box(area.x, by, area.ex(), by + bh, surface);

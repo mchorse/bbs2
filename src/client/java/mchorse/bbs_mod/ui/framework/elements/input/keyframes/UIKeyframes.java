@@ -1415,7 +1415,7 @@ public class UIKeyframes extends UIElement
      */
     protected void renderBackground(UIContext context)
     {
-        this.area.render(context.batcher, BBSColors.a50());
+        this.area.render(context.batcher, BBSColors.a25());
         this.graphArea.render(context.batcher, BBSColors.a25());
 
         int duration = this.getDuration();

@@ -25,7 +25,7 @@ public class BBSColors
 	private static final float SHADE_HUE_SHIFT = 24F / 360F;
 	private static final float SHADE_RAMP_FLOOR = 0.2F;
 	private static final float SHADE_RAMP_CEIL = 0.4F;
-	private static final float SHADE_FLOOR = 0.075F;
+	private static final float SHADE_FLOOR = 0.025F;
 	private static final float SHADE_CEILING = 1F;
 
 	/**
