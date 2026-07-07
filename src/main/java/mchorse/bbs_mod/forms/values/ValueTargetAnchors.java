@@ -46,6 +46,28 @@ public class ValueTargetAnchors extends ValueGroup
         return anchor;
     }
 
+    /**
+     * Materialize the named target property without firing structural
+     * notifications. The film's IK/physics panels surface a rebindable target
+     * field per selected chain, so the leaf must exist before it is ever animated
+     * (for the field's track menu, keyframe accent and playhead display). An
+     * un-animated target anchor does not persist ({@link #canPersist}) and has no
+     * playback effect, so its silent creation needs no undo entry — the edit that
+     * actually animates it captures undo on its own.
+     */
+    public ValueAnchor getOrCreateQuiet(String name)
+    {
+        ValueAnchor anchor = this.getAnchor(name);
+
+        if (anchor == null)
+        {
+            anchor = new ValueAnchor(name, new Anchor());
+            this.add(anchor);
+        }
+
+        return anchor;
+    }
+
     public List<ValueAnchor> getAnchors()
     {
         List<ValueAnchor> anchors = new ArrayList<>();

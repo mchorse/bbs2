@@ -6,6 +6,7 @@ import mchorse.bbs_mod.film.replays.Replay;
 import mchorse.bbs_mod.forms.FormUtils;
 import mchorse.bbs_mod.forms.entities.IEntity;
 import mchorse.bbs_mod.forms.forms.Form;
+import mchorse.bbs_mod.forms.forms.ModelForm;
 import mchorse.bbs_mod.settings.values.base.BaseKeyframeFactoryValue;
 import mchorse.bbs_mod.ui.film.UIFilmPanel;
 import mchorse.bbs_mod.ui.forms.editors.IFormEditorHost;
@@ -215,6 +216,14 @@ public class UIFilmFormEditor implements IFormEditorHost
             if (FormUtils.getRoot(form) == form)
             {
                 editor.registerFilmAnchorPanel();
+            }
+
+            /* IK/physics apply to any model form (root or body part), so their film
+             * animation tabs are offered for every model form in the tree */
+            if (form instanceof ModelForm)
+            {
+                editor.registerFilmIKPanel();
+                editor.registerFilmPhysicsPanel();
             }
 
             editor.startEdit(form, preferredPanel);

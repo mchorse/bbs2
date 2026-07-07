@@ -14,6 +14,8 @@ import mchorse.bbs_mod.ui.forms.editors.IFormEditorHost;
 import mchorse.bbs_mod.ui.forms.editors.panels.UIAnchorFormPanel;
 import mchorse.bbs_mod.ui.forms.editors.panels.UIFormPanel;
 import mchorse.bbs_mod.ui.forms.editors.panels.UIGeneralFormPanel;
+import mchorse.bbs_mod.ui.forms.editors.panels.UIIKFormPanel;
+import mchorse.bbs_mod.ui.forms.editors.panels.UIPhysicsFormPanel;
 import mchorse.bbs_mod.ui.framework.UIContext;
 import mchorse.bbs_mod.ui.framework.elements.UIPanelBase;
 import mchorse.bbs_mod.ui.framework.elements.input.UIPropTransform;
@@ -37,6 +39,10 @@ public abstract class UIForm <T extends Form> extends UIPanelBase<UIFormPanel<T>
 
     /** Film-only anchor editor tab, registered by {@link #registerFilmAnchorPanel()} for the root form. */
     public UIAnchorFormPanel anchorPanel;
+
+    /** Film-only IK / physics animation tabs, registered by {@link #registerFilmIKPanel()}/{@link #registerFilmPhysicsPanel()} for model forms. */
+    public UIIKFormPanel ikPanel;
+    public UIPhysicsFormPanel physicsPanel;
 
     private UIPropTransform general;
 
@@ -160,6 +166,30 @@ public abstract class UIForm <T extends Form> extends UIPanelBase<UIFormPanel<T>
 
         this.registerPanel((UIFormPanel<T>) (UIFormPanel<?>) panel, UIKeys.FILM_PROPERTIES_TAB_ANCHOR, Icons.ANCHOR);
         this.anchorPanel = panel;
+    }
+
+    /**
+     * Register the film-only IK animation tab. It keyframes the model form's IK controls
+     * and rebinds its IK/pole targets at the playhead — a film/timeline concept — so, like
+     * {@link #registerFilmAnchorPanel()}, it is added only by the film's inline editor (for
+     * any model form, root or body part), never by the standalone editor. The chain
+     * structure stays in the standalone editor's config tab.
+     */
+    public void registerFilmIKPanel()
+    {
+        UIIKFormPanel panel = new UIIKFormPanel(this);
+
+        this.registerPanel((UIFormPanel<T>) (UIFormPanel<?>) panel, UIKeys.FILM_PROPERTIES_TAB_IK, Icons.LIMB);
+        this.ikPanel = panel;
+    }
+
+    /** Register the film-only physics animation tab (see {@link #registerFilmIKPanel()}). */
+    public void registerFilmPhysicsPanel()
+    {
+        UIPhysicsFormPanel panel = new UIPhysicsFormPanel(this);
+
+        this.registerPanel((UIFormPanel<T>) (UIFormPanel<?>) panel, UIKeys.FILM_PROPERTIES_TAB_PHYSICS, Icons.DROP);
+        this.physicsPanel = panel;
     }
 
     public void setEditor(IFormEditorHost editor)

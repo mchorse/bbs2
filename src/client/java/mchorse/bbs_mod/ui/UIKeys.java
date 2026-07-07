@@ -358,6 +358,13 @@ public class UIKeys
     public static final IKey FILM_PROPERTIES_TAB_ENTITY = L10n.lang("bbs.ui.film.properties.tab_entity");
     public static final IKey FILM_PROPERTIES_TAB_PARTS = L10n.lang("bbs.ui.film.properties.tab_parts");
     public static final IKey FILM_PROPERTIES_TAB_ANCHOR = L10n.lang("bbs.ui.film.properties.tab_anchor");
+    public static final IKey FILM_PROPERTIES_TAB_IK = L10n.lang("bbs.ui.film.properties.tab_ik");
+    public static final IKey FILM_PROPERTIES_TAB_PHYSICS = L10n.lang("bbs.ui.film.properties.tab_physics");
+    public static final IKey FILM_PROPERTIES_IK_TARGET = L10n.lang("bbs.ui.film.properties.ik_target");
+    public static final IKey FILM_PROPERTIES_POLE_TARGET = L10n.lang("bbs.ui.film.properties.pole_target");
+    public static final IKey FILM_PROPERTIES_PHYSICS_TARGET = L10n.lang("bbs.ui.film.properties.physics_target");
+    public static final IKey FILM_PROPERTIES_TARGET_ACTOR = L10n.lang("bbs.ui.film.properties.target_actor");
+    public static final IKey FILM_PROPERTIES_TARGET_ATTACHMENT = L10n.lang("bbs.ui.film.properties.target_attachment");
     public static final IKey FILM_PROPERTIES_TAB_CLIP = L10n.lang("bbs.ui.film.properties.tab_clip");
     public static final IKey FILM_PLAYER_SETTINGS = L10n.lang("bbs.ui.film.player_settings");
     public static final IKey FILM_PLAYER_SETTINGS_DESCRIPTION = L10n.lang("bbs.ui.film.player_settings-description");
