@@ -183,7 +183,7 @@ public class UIFilmPropertiesPanel extends UIElement
      */
     private UIElement createDetailPair(IKey caption, UILabel value)
     {
-        UIElement pair = UI.column(2, UI.label(caption), value.color(BBSColors.primaryColor(Colors.A100), false));
+        UIElement pair = UI.column(2, UI.label(caption), value.color(() -> BBSColors.primaryColor(Colors.A100), false));
 
         pair.marginTop(DETAIL_MARGIN);
 

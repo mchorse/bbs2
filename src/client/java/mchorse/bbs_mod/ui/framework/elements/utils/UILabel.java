@@ -11,6 +11,7 @@ public class UILabel extends UIElement implements ITextColoring
 {
     public IKey label;
     public int color;
+    public Supplier<Integer> colorSupplier;
     public boolean textShadow = true;
     public float anchorX;
     public float anchorY;
@@ -49,6 +50,24 @@ public class UILabel extends UIElement implements ITextColoring
         return this;
     }
 
+    /**
+     * Drive the text color from a supplier, re-evaluated every frame, so a theme-derived color
+     * (e.g. the primary color) tracks live changes instead of getting baked in at construction.
+     * Takes precedence over the static {@link #color} while set, mirroring {@link #backgroundColor}.
+     */
+    public UILabel color(Supplier<Integer> color)
+    {
+        return this.color(color, true);
+    }
+
+    public UILabel color(Supplier<Integer> color, boolean textShadow)
+    {
+        this.textShadow = textShadow;
+        this.colorSupplier = color;
+
+        return this;
+    }
+
     public UILabel background()
     {
         return this.background(Colors.A50);
@@ -83,9 +102,10 @@ public class UILabel extends UIElement implements ITextColoring
         String label = font.limitToWidth(this.label.get(), this.area.w - 4);
         int x = this.area.x(this.anchorX, font.getWidth(label));
         int y = this.area.y(this.anchorY, font.getHeight());
+        int color = this.colorSupplier == null ? this.color : this.colorSupplier.get();
         int background = this.backgroundColor == null ? this.background : this.backgroundColor.get();
 
-        context.batcher.textCard(label, x, y, this.color, background, 1, this.textShadow);
+        context.batcher.textCard(label, x, y, color, background, 1, this.textShadow);
 
         super.render(context);
     }
