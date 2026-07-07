@@ -15,6 +15,7 @@ import mchorse.bbs_mod.ui.ContentType;
 import mchorse.bbs_mod.ui.Keys;
 import mchorse.bbs_mod.ui.UIKeys;
 import mchorse.bbs_mod.ui.dashboard.UIDashboard;
+import mchorse.bbs_mod.ui.dashboard.panels.UIDashboardPanels;
 import mchorse.bbs_mod.ui.dashboard.panels.UIDataDashboardPanel;
 import mchorse.bbs_mod.ui.dashboard.panels.UISplashScreen;
 import mchorse.bbs_mod.ui.dashboard.panels.overlay.UICRUDOverlayPanel;
@@ -71,6 +72,8 @@ public class UIModelEditorPanel extends UIDataDashboardPanel<ModelEditorData>
     private UIElement sidebar;
     private UIDraggable draggable;
     private UIIcon playIcon;
+    private UIIcon translateToolIcon;
+    private UIIcon pivotToolIcon;
     private UIModelConfigEditor configView;
     private UIModelModeEditor modelView;
     private UIModelAnimationEditor animationView;
@@ -114,7 +117,7 @@ public class UIModelEditorPanel extends UIDataDashboardPanel<ModelEditorData>
             this::pickBone,
             () -> this.mode == Mode.ANIMATION
         );
-        this.renderer.setGizmoCube(() -> this.mode == Mode.MODEL ? this.modelView.getGizmoCube() : null);
+        this.renderer.setGizmoElement(() -> this.mode == Mode.MODEL && this.modelView.isPivotedElementSelected());
         this.renderer.setupElementPicking(() -> this.mode == Mode.MODEL, this::pickElement);
 
         /* The dope sheet spans the full editor width along the bottom; the
@@ -136,6 +139,17 @@ public class UIModelEditorPanel extends UIDataDashboardPanel<ModelEditorData>
         this.playIcon.relative(this.renderer).x(6).y(1F, -6).anchor(0F, 1F);
         this.playIcon.setVisible(false);
 
+        /* Gizmo tool switch in the viewport's top-left corner (model mode only):
+         * Translate moves the whole construction, Pivot moves only the pivot point */
+        this.translateToolIcon = new UIIcon(Icons.ALL_DIRECTIONS, (b) -> this.modelView.setTool(UIModelModeEditor.GizmoTool.TRANSLATE));
+        this.pivotToolIcon = new UIIcon(Icons.ANCHOR, (b) -> this.modelView.setTool(UIModelModeEditor.GizmoTool.PIVOT));
+        this.translateToolIcon.tooltip(UIKeys.MODEL_EDITOR_TOOL_TRANSLATE, Direction.RIGHT);
+        this.pivotToolIcon.tooltip(UIKeys.MODEL_EDITOR_TOOL_PIVOT, Direction.RIGHT);
+        this.translateToolIcon.wh(20, 20).relative(this.renderer).x(6).y(6);
+        this.pivotToolIcon.wh(20, 20).relative(this.renderer).x(26).y(6);
+        this.translateToolIcon.setVisible(false);
+        this.pivotToolIcon.setVisible(false);
+
         this.draggable = new UIDraggable((context) ->
         {
             float w = MathUtils.clamp((context.mouseX - this.editor.area.x) / (float) this.editor.area.w, 0.1F, 0.5F);
@@ -147,7 +161,7 @@ public class UIModelEditorPanel extends UIDataDashboardPanel<ModelEditorData>
         this.draggable.cursors(GLFW.GLFW_HRESIZE_CURSOR, GLFW.GLFW_HRESIZE_CURSOR);
         this.draggable.relative(this.sidebar).x(1F).y(0.5F).w(6).h(40).anchor(0.5F, 0.5F);
 
-        this.editor.add(this.sidebar, this.renderer, this.keyframeEditor, this.playIcon, this.draggable);
+        this.editor.add(this.sidebar, this.renderer, this.keyframeEditor, this.playIcon, new UIRenderable(this::renderViewportTools), this.translateToolIcon, this.pivotToolIcon, this.draggable);
 
         this.splash = new UISplashScreen(this, Icons.POSE, UIKeys.SPLASH_OPEN_MODELS, UIKeys.SPLASH_RECENT_MODELS, ContentType::getRecentModels);
         this.splash.relative(this).y(UIDataTabs.TABS_HEIGHT_PX).wTo(this.iconBar.area).h(1F, -UIDataTabs.TABS_HEIGHT_PX);
@@ -479,6 +493,8 @@ public class UIModelEditorPanel extends UIDataDashboardPanel<ModelEditorData>
         this.sidebar.h(mode == Mode.ANIMATION ? ANIMATION_VIEWPORT_HEIGHT : 1F);
         this.keyframeEditor.setVisible(mode == Mode.ANIMATION);
         this.playIcon.setVisible(mode == Mode.ANIMATION);
+        this.translateToolIcon.setVisible(mode == Mode.MODEL);
+        this.pivotToolIcon.setVisible(mode == Mode.MODEL);
         this.editor.resize();
 
         if (mode == Mode.ANIMATION)
@@ -618,6 +634,35 @@ public class UIModelEditorPanel extends UIDataDashboardPanel<ModelEditorData>
         this.renderSaveFlash(context);
         this.renderTopBarButton(context, this.saveIcon, false);
         this.renderTopBarButton(context, this.openModelMenu, false);
+    }
+
+    /**
+     * Paint the two viewport tool icons' backdrops (so they read over the 3D
+     * preview) and mark the active one — the accent bar mirrors the mode icons.
+     */
+    private void renderViewportTools(UIContext context)
+    {
+        if (this.data == null || this.mode != Mode.MODEL)
+        {
+            return;
+        }
+
+        UIModelModeEditor.GizmoTool tool = this.modelView.getTool();
+
+        this.renderToolButton(context, this.translateToolIcon, tool == UIModelModeEditor.GizmoTool.TRANSLATE);
+        this.renderToolButton(context, this.pivotToolIcon, tool == UIModelModeEditor.GizmoTool.PIVOT);
+    }
+
+    private void renderToolButton(UIContext context, UIIcon icon, boolean active)
+    {
+        icon.area.render(context.batcher, active ? BBSColors.a100() : Colors.A50);
+
+        if (active)
+        {
+            UIDashboardPanels.renderHighlight(context.batcher, icon.area, Direction.BOTTOM);
+        }
+
+        icon.active(active);
     }
 
     @Override

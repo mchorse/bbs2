@@ -2,6 +2,7 @@ package mchorse.bbs_mod.ui.model_editor;
 
 import mchorse.bbs_mod.cubic.data.model.Model;
 import mchorse.bbs_mod.cubic.data.model.ModelCube;
+import mchorse.bbs_mod.cubic.data.model.ModelData;
 import mchorse.bbs_mod.cubic.data.model.ModelGroup;
 import mchorse.bbs_mod.cubic.data.model.ModelMesh;
 import mchorse.bbs_mod.cubic.editor.ModelEditorData;
@@ -13,7 +14,6 @@ import mchorse.bbs_mod.ui.framework.elements.UIScrollView;
 import mchorse.bbs_mod.ui.framework.elements.UISection;
 import mchorse.bbs_mod.ui.framework.elements.buttons.UIButton;
 import mchorse.bbs_mod.ui.framework.elements.buttons.UIIcon;
-import mchorse.bbs_mod.ui.framework.elements.input.UIPropTransform;
 import mchorse.bbs_mod.ui.framework.elements.input.UITrackpad;
 import mchorse.bbs_mod.ui.framework.elements.input.gizmo.UIGizmoTransformEditor;
 import mchorse.bbs_mod.ui.framework.elements.input.list.UIStringList;
@@ -49,15 +49,37 @@ import java.util.function.Supplier;
  */
 public class UIModelModeEditor extends UIScrollView
 {
+    /**
+     * Which quantity the viewport gizmo (and the numeric rows) edit when they
+     * translate a group, cube or mesh: {@link #TRANSLATE} moves the whole
+     * construction, {@link #PIVOT} moves only its pivot / rotation centre.
+     */
+    public enum GizmoTool
+    {
+        TRANSLATE, PIVOT
+    }
+
     private final UIModelEditorPanel panel;
 
     private UIStringList tree;
 
-    /* Group properties: the transform editor works on a radians-domain proxy
-     * (group transforms store rotation in degrees), synced back on every edit */
+    /** The gizmo tool, shared by all selection kinds; the viewport tool icons switch it. */
+    private GizmoTool tool = GizmoTool.TRANSLATE;
+
+    /* Group properties: like the cube, the gizmo drives an invisible transform
+     * controller off a radians-domain proxy (group transforms store rotation in
+     * degrees) while the numeric rows below are its readout. The Position row and
+     * the Translate tool move the whole subtree; the Pivot row and the Pivot tool
+     * move only the rotation centre. */
     private UISection groupSection;
-    private UIPropTransform groupTransform;
+    private UIVector groupPosition;
+    private UIVector groupPivot;
+    private UIVector groupRotate;
+    private UIVector groupScale;
+    private UIGizmoTransformEditor groupTransform;
     private final Transform groupProxy = new Transform();
+    /** Scratch anchor the Position row edits (it moves the subtree by the delta from the pivot). */
+    private final Vector3f groupPositionValue = new Vector3f();
     private ModelGroup boundGroup;
 
     /* Cube properties. The gizmo drives an invisible transform controller (the
@@ -75,11 +97,18 @@ public class UIModelModeEditor extends UIScrollView
     /** The cube's inflate at the start of a gizmo gesture — scaling grows/shrinks it from here. */
     private float baseInflate;
 
-    /* Mesh properties */
+    /* Mesh properties. Meshes are structurally like cubes — their origin is the
+     * rotation pivot and their geometry lives in absolute space — so they get the
+     * same invisible gizmo controller driven by a proxy (translate = origin,
+     * rotate = the mesh's euler). Translate moves the whole mesh (origin + baked
+     * vertices), Pivot moves only the origin. */
     private UISection meshSection;
     private UIVector meshOrigin;
     private UIVector meshRotate;
     private UITextbox meshMaterial;
+    private UIGizmoTransformEditor meshTransform;
+    private final Transform meshProxy = new Transform();
+    private ModelMesh boundMesh;
 
     private ModelEditorData data;
 
@@ -158,26 +187,56 @@ public class UIModelModeEditor extends UIScrollView
         this.add(UI.label(UIKeys.MODEL_EDITOR_MODEL_GROUPS), this.tree);
     }
 
+    /** The gizmo tool the viewport icons switch between (translate whole vs pivot only). */
+    public GizmoTool getTool()
+    {
+        return this.tool;
+    }
+
+    public void setTool(GizmoTool tool)
+    {
+        this.tool = tool;
+    }
+
     private void createGroupSection()
     {
-        this.groupTransform = new UIPropTransform();
-        this.groupTransform.enableHotkeys();
+        this.groupPosition = new UIVector(this::groupPositionChanged);
+        this.groupPivot = new UIVector(this::groupPivotChanged);
+        this.groupRotate = new UIVector(this::groupRotateChanged);
+        this.groupScale = new UIVector(this::groupScaleChanged);
+        this.groupScale.increment(0.1D);
+
+        /* Trailing button on the pivot row: drop the pivot onto the average of the
+         * group's children's pivots (child groups, cubes and meshes) */
+        UIIcon centerPivot = new UIIcon(Icons.MOVE_TO, (b) -> this.centerGroupPivot());
+
+        centerPivot.tooltip(UIKeys.MODEL_EDITOR_MODEL_CENTER_PIVOT_CHILDREN);
+        centerPivot.w(20);
+        this.groupPivot.row.add(centerPivot);
+
+        /* Invisible gizmo controller for the selected group (mirrors the cube's):
+         * no trackpads of its own, the numeric rows are its readout. Gated on a
+         * group being selected so it never fights the cube/mesh gizmo. */
+        this.groupTransform = new UIGizmoTransformEditor();
+        this.groupTransform.enableHotkeys(() -> this.getSelectedGroup() != null);
         this.groupTransform.callbacks(() -> {}, this::groupTransformChanged);
         this.groupTransform.hotkeyDrag(() -> this.panel.renderer.buildGizmoDrag());
+        this.add(this.groupTransform);
 
         this.groupSection = new UISection(UIKeys.MODEL_EDITOR_MODEL_GROUP);
         this.groupSection.rememberAs("model_editor_model_group");
-        this.groupSection.fields.add(this.groupTransform);
-    }
-
-    public UIPropTransform getGroupTransform()
-    {
-        return this.groupTransform;
+        this.groupSection.fields.add(UI.label(UIKeys.MODEL_EDITOR_MODEL_POSITION), this.groupPosition.row);
+        this.groupSection.fields.add(UI.label(UIKeys.MODEL_EDITOR_MODEL_PIVOT), this.groupPivot.row);
+        this.groupSection.fields.add(UI.label(UIKeys.MODEL_EDITOR_MODEL_ROTATE), this.groupRotate.row);
+        this.groupSection.fields.add(UI.label(UIKeys.MODEL_EDITOR_CONFIG_SCALE), this.groupScale.row);
     }
 
     /**
-     * Sync a proxy edit (gizmo drag, hotkey op or numeric input) back onto the
-     * bound group's initial transform, converting rotation back to degrees.
+     * Sync a gizmo/hotkey edit back onto the bound group's initial transform.
+     * Rotation and scale apply directly (converted back to degrees); translation
+     * depends on the active tool — {@link GizmoTool#TRANSLATE} moves the whole
+     * subtree (baking the delta into every descendant's geometry), {@link
+     * GizmoTool#PIVOT} moves only the rotation centre.
      */
     private void groupTransformChanged()
     {
@@ -188,7 +247,6 @@ public class UIModelModeEditor extends UIScrollView
 
         Transform initial = this.boundGroup.initial;
 
-        initial.translate.set(this.groupProxy.translate);
         initial.scale.set(this.groupProxy.scale);
         initial.rotate.set(
             MathUtils.toDeg(this.groupProxy.rotate.x),
@@ -196,6 +254,214 @@ public class UIModelModeEditor extends UIScrollView
             MathUtils.toDeg(this.groupProxy.rotate.z)
         );
 
+        if (this.tool == GizmoTool.TRANSLATE)
+        {
+            Vector3f delta = new Vector3f(this.groupProxy.translate).sub(initial.translate);
+
+            this.translateSubtree(this.boundGroup, delta);
+            this.panel.geometryChanged();
+        }
+        else
+        {
+            initial.translate.set(this.groupProxy.translate);
+            this.panel.markDirty();
+        }
+
+        this.refreshGroupRows();
+    }
+
+    /** Numeric Position edit: move the whole subtree so the pivot reaches the typed value. */
+    private void groupPositionChanged()
+    {
+        if (this.boundGroup == null)
+        {
+            return;
+        }
+
+        Vector3f delta = new Vector3f(this.groupPositionValue).sub(this.boundGroup.initial.translate);
+
+        if (delta.x != 0F || delta.y != 0F || delta.z != 0F)
+        {
+            this.translateSubtree(this.boundGroup, delta);
+        }
+
+        this.groupPivot.refresh();
+        this.syncGroupProxy();
+        this.panel.geometryChanged();
+    }
+
+    /** Numeric Pivot edit: move only the rotation centre (the trackpad wrote it into initial.translate). */
+    private void groupPivotChanged()
+    {
+        if (this.boundGroup == null)
+        {
+            return;
+        }
+
+        this.groupPositionValue.set(this.boundGroup.initial.translate);
+        this.groupPosition.refresh();
+        this.syncGroupProxy();
+        this.panel.markDirty();
+    }
+
+    private void groupRotateChanged()
+    {
+        if (this.boundGroup == null)
+        {
+            return;
+        }
+
+        this.syncGroupProxy();
+        this.panel.markDirty();
+    }
+
+    private void groupScaleChanged()
+    {
+        if (this.boundGroup == null)
+        {
+            return;
+        }
+
+        this.syncGroupProxy();
+        this.panel.markDirty();
+    }
+
+    /** Refresh the group's numeric rows (and the Position anchor) from its transform. */
+    private void refreshGroupRows()
+    {
+        if (this.boundGroup == null)
+        {
+            return;
+        }
+
+        this.groupPositionValue.set(this.boundGroup.initial.translate);
+        this.groupPosition.refresh();
+        this.groupPivot.refresh();
+        this.groupRotate.refresh();
+        this.groupScale.refresh();
+    }
+
+    /** Refresh the gizmo proxy from the group (translate = pivot, rotate in radians). */
+    private void syncGroupProxy()
+    {
+        ModelGroup group = this.boundGroup;
+
+        if (group == null)
+        {
+            return;
+        }
+
+        this.groupProxy.translate.set(group.initial.translate);
+        this.groupProxy.scale.set(group.initial.scale);
+        this.groupProxy.rotate.set(
+            MathUtils.toRad(group.initial.rotate.x),
+            MathUtils.toRad(group.initial.rotate.y),
+            MathUtils.toRad(group.initial.rotate.z)
+        );
+    }
+
+    /**
+     * Move a group and everything under it by {@code delta} (in model units):
+     * shift the group's own pivot, bake the delta into each cube (origin + pivot,
+     * regenerating quads) and each non-external mesh (origin + vertices), then
+     * recurse into child groups. This is what makes the Translate tool / Position
+     * row move the whole construction rather than just the rotation centre.
+     */
+    private void translateSubtree(ModelGroup group, Vector3f delta)
+    {
+        Model model = this.model();
+
+        group.initial.translate.add(delta);
+
+        for (ModelCube cube : group.cubes)
+        {
+            cube.origin.add(delta);
+            cube.pivot.add(delta);
+
+            if (model != null)
+            {
+                cube.generateQuads(model.textureWidth, model.textureHeight);
+            }
+        }
+
+        for (ModelMesh mesh : group.meshes)
+        {
+            if (!mesh.external)
+            {
+                this.translateMesh(mesh, delta);
+            }
+        }
+
+        for (ModelGroup child : group.children)
+        {
+            this.translateSubtree(child, delta);
+        }
+    }
+
+    /** Shift a mesh's pivot and all of its baked vertices (base + shape keys) by {@code delta}. */
+    private void translateMesh(ModelMesh mesh, Vector3f delta)
+    {
+        mesh.origin.add(delta);
+
+        for (Vector3f vertex : mesh.baseData.vertices)
+        {
+            vertex.add(delta);
+        }
+
+        for (ModelData data : mesh.data.values())
+        {
+            for (Vector3f vertex : data.vertices)
+            {
+                vertex.add(delta);
+            }
+        }
+    }
+
+    /**
+     * Move the group's pivot (rotation centre) onto the average of its direct
+     * children's pivots — child groups' pivots, cube pivots and mesh origins. Like
+     * the cube's centre-pivot this only relocates the rotation centre; it doesn't
+     * move the geometry.
+     */
+    private void centerGroupPivot()
+    {
+        ModelGroup group = this.getSelectedGroup();
+
+        if (group == null)
+        {
+            return;
+        }
+
+        Vector3f sum = new Vector3f();
+        int count = 0;
+
+        for (ModelGroup child : group.children)
+        {
+            sum.add(child.initial.translate);
+            count++;
+        }
+
+        for (ModelCube cube : group.cubes)
+        {
+            sum.add(cube.pivot);
+            count++;
+        }
+
+        for (ModelMesh mesh : group.meshes)
+        {
+            sum.add(mesh.origin);
+            count++;
+        }
+
+        if (count == 0)
+        {
+            return;
+        }
+
+        group.initial.translate.set(sum.div(count));
+
+        this.refreshGroupRows();
+        this.syncGroupProxy();
         this.panel.markDirty();
     }
 
@@ -229,11 +495,16 @@ public class UIModelModeEditor extends UIScrollView
             return;
         }
 
-        cube.origin.add(
-            this.cubeProxy.translate.x - cube.pivot.x,
-            this.cubeProxy.translate.y - cube.pivot.y,
-            this.cubeProxy.translate.z - cube.pivot.z
-        );
+        if (this.tool == GizmoTool.TRANSLATE)
+        {
+            /* move the whole cube — the box (origin) follows the pivot */
+            cube.origin.add(
+                this.cubeProxy.translate.x - cube.pivot.x,
+                this.cubeProxy.translate.y - cube.pivot.y,
+                this.cubeProxy.translate.z - cube.pivot.z
+            );
+        }
+
         cube.pivot.set(this.cubeProxy.translate);
         cube.rotate.set(
             MathUtils.toDeg(this.cubeProxy.rotate.x),
@@ -328,6 +599,14 @@ public class UIModelModeEditor extends UIScrollView
             }
         });
 
+        /* Invisible gizmo controller for the selected mesh — the same setup as the
+         * cube's; gated on a non-external mesh being selected. */
+        this.meshTransform = new UIGizmoTransformEditor();
+        this.meshTransform.enableHotkeys(() -> this.getGizmoMesh() != null);
+        this.meshTransform.callbacks(() -> {}, this::meshTransformChanged);
+        this.meshTransform.hotkeyDrag(() -> this.panel.renderer.buildGizmoDrag());
+        this.add(this.meshTransform);
+
         this.meshSection = new UISection(UIKeys.MODEL_EDITOR_MODEL_MESH);
         this.meshSection.rememberAs("model_editor_model_mesh");
         this.meshSection.fields.add(UI.label(UIKeys.MODEL_EDITOR_MODEL_ORIGIN), this.meshOrigin.row);
@@ -367,26 +646,41 @@ public class UIModelModeEditor extends UIScrollView
 
     /**
      * The group the gizmo edits within: the selected group, or the owning group
-     * of a selected cube (so the cube gizmo can walk to its frame). Mesh rows
-     * have no gizmo, so they report none.
+     * of a selected cube or (non-external) mesh, so the element gizmo can walk to
+     * its frame. External mesh rows have no gizmo, so they report none.
      */
     public ModelGroup getGizmoOwnerGroup()
     {
         Row row = this.getSelectedRow();
 
-        return row == null || row.mesh != null ? null : row.group;
+        if (row == null || (row.mesh != null && row.mesh.external))
+        {
+            return null;
+        }
+
+        return row.group;
     }
 
-    /** The cube the gizmo edits, or null when a group (or nothing) is selected. */
-    public ModelCube getGizmoCube()
+    /** Whether a pivoted element (a cube or a non-external mesh) is selected. */
+    public boolean isPivotedElementSelected()
     {
-        return this.getSelectedCube();
+        return this.getSelectedCube() != null || this.getGizmoMesh() != null;
     }
 
     /** The transform controller the viewport gizmo should drive for the current selection. */
     public UIGizmoTransformEditor getActiveTransform()
     {
-        return this.getSelectedCube() != null ? this.cubeTransform : this.groupTransform;
+        if (this.getSelectedCube() != null)
+        {
+            return this.cubeTransform;
+        }
+
+        if (this.getGizmoMesh() != null)
+        {
+            return this.meshTransform;
+        }
+
+        return this.groupTransform;
     }
 
     public ModelCube getSelectedCube()
@@ -401,6 +695,14 @@ public class UIModelModeEditor extends UIScrollView
         Row row = this.getSelectedRow();
 
         return row == null ? null : row.mesh;
+    }
+
+    /** The selected mesh the gizmo edits, or null when it's external (or none is selected). */
+    private ModelMesh getGizmoMesh()
+    {
+        ModelMesh mesh = this.getSelectedMesh();
+
+        return mesh != null && !mesh.external ? mesh : null;
     }
 
     /* Structural operations */
@@ -699,7 +1001,60 @@ public class UIModelModeEditor extends UIScrollView
         if (mesh != null && !mesh.external)
         {
             this.panel.geometryChanged();
+
+            /* keep the gizmo proxy in step with numeric edits (same as the cube) */
+            this.syncMeshProxy(mesh);
         }
+    }
+
+    /**
+     * Sync a mesh gizmo/hotkey edit back onto the mesh. Rotation applies directly
+     * (converted to degrees); translation depends on the active tool — {@link
+     * GizmoTool#TRANSLATE} moves the whole mesh (origin + baked vertices), {@link
+     * GizmoTool#PIVOT} moves only its origin (the rotation centre).
+     */
+    private void meshTransformChanged()
+    {
+        ModelMesh mesh = this.boundMesh;
+
+        if (mesh == null || mesh.external)
+        {
+            return;
+        }
+
+        if (this.tool == GizmoTool.TRANSLATE)
+        {
+            Vector3f delta = new Vector3f(this.meshProxy.translate).sub(mesh.origin);
+
+            this.translateMesh(mesh, delta);
+        }
+        else
+        {
+            mesh.origin.set(this.meshProxy.translate);
+        }
+
+        mesh.rotate.set(
+            MathUtils.toDeg(this.meshProxy.rotate.x),
+            MathUtils.toDeg(this.meshProxy.rotate.y),
+            MathUtils.toDeg(this.meshProxy.rotate.z)
+        );
+
+        this.panel.geometryChanged();
+
+        /* keep the numeric rows in step with the drag */
+        this.meshOrigin.refresh();
+        this.meshRotate.refresh();
+    }
+
+    /** Refresh the gizmo proxy from the mesh (translate = origin, rotate in radians). */
+    private void syncMeshProxy(ModelMesh mesh)
+    {
+        this.meshProxy.translate.set(mesh.origin);
+        this.meshProxy.rotate.set(
+            MathUtils.toRad(mesh.rotate.x),
+            MathUtils.toRad(mesh.rotate.y),
+            MathUtils.toRad(mesh.rotate.z)
+        );
     }
 
     /* Filling */
@@ -840,13 +1195,16 @@ public class UIModelModeEditor extends UIScrollView
 
         if (group != null)
         {
-            this.groupProxy.translate.set(group.initial.translate);
-            this.groupProxy.scale.set(group.initial.scale);
-            this.groupProxy.rotate.set(
-                MathUtils.toRad(group.initial.rotate.x),
-                MathUtils.toRad(group.initial.rotate.y),
-                MathUtils.toRad(group.initial.rotate.z)
-            );
+            /* Position and Pivot both display the pivot (initial.translate); the
+             * Position row edits a scratch anchor and moves the subtree by the
+             * delta, the Pivot row edits the pivot directly */
+            this.groupPositionValue.set(group.initial.translate);
+            this.groupPosition.bind(() -> this.groupPositionValue);
+            this.groupPivot.bind(() -> group.initial.translate);
+            this.groupRotate.bind(() -> group.initial.rotate);
+            this.groupScale.bind(() -> group.initial.scale);
+
+            this.syncGroupProxy();
             this.groupTransform.setTransform(this.groupProxy);
         }
         else
@@ -875,11 +1233,23 @@ public class UIModelModeEditor extends UIScrollView
             this.cubeTransform.setTransform(null);
         }
 
-        if (mesh != null && !mesh.external)
+        this.boundMesh = mesh != null && !mesh.external ? mesh : null;
+
+        if (this.boundMesh != null)
         {
             this.meshOrigin.bind(() -> mesh.origin);
             this.meshRotate.bind(() -> mesh.rotate);
             this.meshMaterial.setText(mesh.material);
+
+            /* the gizmo proxy's translate is the origin (the pivot it moves), its
+             * rotate the mesh's own euler — scale is unused (meshes have no scale) */
+            this.syncMeshProxy(mesh);
+            this.meshProxy.scale.set(1F, 1F, 1F);
+            this.meshTransform.setTransform(this.meshProxy);
+        }
+        else
+        {
+            this.meshTransform.setTransform(null);
         }
 
         this.resize();
@@ -943,6 +1313,14 @@ public class UIModelModeEditor extends UIScrollView
             trackpad.increment(1D);
 
             return trackpad;
+        }
+
+        /** Set the drag/scroll increment on all three components. */
+        public void increment(double increment)
+        {
+            this.x.increment(increment);
+            this.y.increment(increment);
+            this.z.increment(increment);
         }
 
         private Vector3f get()

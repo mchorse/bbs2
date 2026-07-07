@@ -73,7 +73,7 @@ public class UIModelEditorRenderer extends UIModelRenderer implements GizmoViewp
     /* Gizmo + picking wiring (set up by the panel) */
     private Supplier<Boolean> interactive = () -> false;
     private Supplier<ModelGroup> gizmoGroup = () -> null;
-    private Supplier<ModelCube> gizmoCube = () -> null;
+    private Supplier<Boolean> gizmoElement = () -> false;
     private Supplier<UIGizmoTransformEditor> gizmoTransform = () -> null;
     private Consumer<String> bonePicker = (bone) -> {};
     private Supplier<Boolean> gizmoChannelSpace = () -> false;
@@ -165,13 +165,16 @@ public class UIModelEditorRenderer extends UIModelRenderer implements GizmoViewp
     }
 
     /**
-     * Supplies the cube the gizmo edits, or null to edit the group. When set the
-     * gizmo sits at the cube's pivot and its transform editor drives the cube's
-     * own move/rotate (the owning group still comes from {@code gizmoGroup}).
+     * Whether the gizmo edits a pivoted element (a cube or a mesh) rather than a
+     * group. When true the gizmo sits at the element's pivot and its transform
+     * editor drives the element's own move/rotate — read straight off the active
+     * transform's proxy (translate = pivot in model units, rotate = radians), so
+     * cubes and meshes share the same placement and drag math. The owning group
+     * still comes from {@code gizmoGroup}.
      */
-    public void setGizmoCube(Supplier<ModelCube> cube)
+    public void setGizmoElement(Supplier<Boolean> element)
     {
-        this.gizmoCube = cube;
+        this.gizmoElement = element;
     }
 
     /* Rendering */
@@ -268,8 +271,7 @@ public class UIModelEditorRenderer extends UIModelRenderer implements GizmoViewp
         }
 
         ModelGroup group = this.gizmoGroup.get();
-        ModelCube cube = this.gizmoCube.get();
-        Matrix4f origin = cube != null ? this.computeCubeMatrix(group, cube) : this.computeGroupMatrix(group);
+        Matrix4f origin = this.gizmoElement.get() ? this.computeElementMatrix(group) : this.computeGroupMatrix(group);
 
         if (origin == null)
         {
@@ -317,39 +319,44 @@ public class UIModelEditorRenderer extends UIModelRenderer implements GizmoViewp
     }
 
     /**
-     * A cube's pivot matrix (pre Y-flip): its owning group's full render matrix
-     * — where the cube is actually drawn — translated to the cube's pivot. In
-     * LOCAL space it's also turned by the cube's own rotation, so the gizmo's
-     * handles and rings sit on the cube's own axes (rotate the cube and the gizmo
-     * rotates with it); in PARENT/WORLD space the rotation is skipped so the
-     * handles stay on the owning group's (parent) axes. The translate Jacobian
-     * always maps to group space, so dragging a handle moves the cube along
-     * whichever axis the space picked. The rotation is applied about the pivot, so
-     * it doesn't shift the gizmo's origin (still the pivot the Jacobian samples).
+     * A pivoted element's (cube or mesh) pivot matrix (pre Y-flip): its owning
+     * group's full render matrix — where the element is actually drawn —
+     * translated to the element's pivot, read off the active transform's proxy
+     * (translate = pivot in model units, rotate = radians). In LOCAL space it's
+     * also turned by the element's own rotation, so the gizmo's handles and rings
+     * sit on the element's own axes (rotate it and the gizmo rotates with it); in
+     * PARENT/WORLD space the rotation is skipped so the handles stay on the owning
+     * group's (parent) axes. The translate Jacobian always maps to group space, so
+     * dragging a handle moves the element along whichever axis the space picked.
+     * The rotation is applied about the pivot, so it doesn't shift the gizmo's
+     * origin (still the pivot the Jacobian samples).
      */
-    private Matrix4f computeCubeMatrix(ModelGroup group, ModelCube cube)
+    private Matrix4f computeElementMatrix(ModelGroup group)
     {
-        if (group == null || group.index < 0 || !(this.model.getModel() instanceof Model model) || group.index >= this.walkGroupMatrices(model).matrices.size())
+        UIGizmoTransformEditor editor = this.gizmoTransform.get();
+        Transform transform = editor == null ? null : editor.getTransform();
+
+        if (transform == null || group == null || group.index < 0 || !(this.model.getModel() instanceof Model model) || group.index >= this.walkGroupMatrices(model).matrices.size())
         {
             return null;
         }
 
         Matrix4f pivot = new Matrix4f(this.walkGroupMatrices(model).matrices.get(group.index));
 
-        pivot.translate(cube.pivot.x / 16F, cube.pivot.y / 16F, cube.pivot.z / 16F);
+        pivot.translate(transform.translate.x / 16F, transform.translate.y / 16F, transform.translate.z / 16F);
 
         if (this.gizmoCubeLocalSpace())
         {
-            pivot.rotateZ(MathUtils.toRad(cube.rotate.z));
-            pivot.rotateY(MathUtils.toRad(cube.rotate.y));
-            pivot.rotateX(MathUtils.toRad(cube.rotate.x));
+            pivot.rotateZ(transform.rotate.z);
+            pivot.rotateY(transform.rotate.y);
+            pivot.rotateX(transform.rotate.x);
         }
 
         return pivot;
     }
 
     /**
-     * Whether the cube gizmo orients to the cube's OWN rotation. Only LOCAL space
+     * Whether the element gizmo orients to the element's OWN rotation. Only LOCAL space
      * does (the cube's rotated axes); PARENT keeps the owning group's axes and
      * WORLD the world axes — for this editor both of those are the group frame, so
      * neither applies the cube's own rotation. Matches {@link TransformSpace}: LOCAL
@@ -835,11 +842,9 @@ public class UIModelEditorRenderer extends UIModelRenderer implements GizmoViewp
             return null;
         }
 
-        ModelCube cube = this.gizmoCube.get();
-
-        if (cube != null)
+        if (this.gizmoElement.get())
         {
-            return this.buildCubeGizmoDrag(drag, model, group);
+            return this.buildElementGizmoDrag(drag, model, group);
         }
 
         drag.setJacobian(GizmoDrag.computeTranslateJacobian(
@@ -855,13 +860,13 @@ public class UIModelEditorRenderer extends UIModelRenderer implements GizmoViewp
     }
 
     /**
-     * Ray-drag context for the cube gizmo. The edited transform is the cube's
-     * proxy — its {@code translate} is the pivot (in model units, so /16 to reach
-     * the world) and its {@code rotate} the cube's own euler — both mapped through
-     * the owning group's render frame. Translate moves the whole cube; rotate
-     * spins it about its pivot.
+     * Ray-drag context for a pivoted element's (cube or mesh) gizmo. The edited
+     * transform is the element's proxy — its {@code translate} is the pivot (in
+     * model units, so /16 to reach the world) and its {@code rotate} the element's
+     * own euler — both mapped through the owning group's render frame. Translate
+     * moves the whole element; rotate spins it about its pivot.
      */
-    private GizmoDrag buildCubeGizmoDrag(GizmoDrag drag, Model model, ModelGroup group)
+    private GizmoDrag buildElementGizmoDrag(GizmoDrag drag, Model model, ModelGroup group)
     {
         UIGizmoTransformEditor editor = this.gizmoTransform.get();
         Transform transform = editor == null ? null : editor.getTransform();

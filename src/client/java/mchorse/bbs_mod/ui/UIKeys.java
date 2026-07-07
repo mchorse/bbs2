@@ -820,6 +820,7 @@ public class UIKeys
     public static final IKey MODEL_EDITOR_MODEL_ADD_CUBE = L10n.lang("bbs.ui.model_editor.model.add_cube");
     public static final IKey MODEL_EDITOR_MODEL_ADD_GROUP = L10n.lang("bbs.ui.model_editor.model.add_group");
     public static final IKey MODEL_EDITOR_MODEL_CENTER_PIVOT = L10n.lang("bbs.ui.model_editor.model.center_pivot");
+    public static final IKey MODEL_EDITOR_MODEL_CENTER_PIVOT_CHILDREN = L10n.lang("bbs.ui.model_editor.model.center_pivot_children");
     public static final IKey MODEL_EDITOR_MODEL_CUBE = L10n.lang("bbs.ui.model_editor.model.cube");
     public static final IKey MODEL_EDITOR_MODEL_DUPE_CUBE = L10n.lang("bbs.ui.model_editor.model.dupe_cube");
     public static final IKey MODEL_EDITOR_MODEL_EXTERNAL = L10n.lang("bbs.ui.model_editor.model.external");
@@ -834,6 +835,7 @@ public class UIKeys
     public static final IKey MODEL_EDITOR_MODEL_NAME_PROMPT = L10n.lang("bbs.ui.model_editor.model.name_prompt");
     public static final IKey MODEL_EDITOR_MODEL_ORIGIN = L10n.lang("bbs.ui.model_editor.model.origin");
     public static final IKey MODEL_EDITOR_MODEL_PIVOT = L10n.lang("bbs.ui.model_editor.model.pivot");
+    public static final IKey MODEL_EDITOR_MODEL_POSITION = L10n.lang("bbs.ui.model_editor.model.position");
     public static final IKey MODEL_EDITOR_MODEL_REMOVE_CUBE = L10n.lang("bbs.ui.model_editor.model.remove_cube");
     public static final IKey MODEL_EDITOR_MODEL_REMOVE_GROUP = L10n.lang("bbs.ui.model_editor.model.remove_group");
     public static final IKey MODEL_EDITOR_MODEL_REMOVE_MESH = L10n.lang("bbs.ui.model_editor.model.remove_mesh");
@@ -845,6 +847,8 @@ public class UIKeys
     public static final IKey MODEL_EDITOR_MODES_CONFIGURATION = L10n.lang("bbs.ui.model_editor.modes.configuration");
     public static final IKey MODEL_EDITOR_MODES_MODEL = L10n.lang("bbs.ui.model_editor.modes.model");
     public static final IKey MODEL_EDITOR_TITLE = L10n.lang("bbs.ui.model_editor.title");
+    public static final IKey MODEL_EDITOR_TOOL_PIVOT = L10n.lang("bbs.ui.model_editor.tool.pivot");
+    public static final IKey MODEL_EDITOR_TOOL_TRANSLATE = L10n.lang("bbs.ui.model_editor.tool.translate");
     public static final IKey MODEL_EDITOR_UV_BOX = L10n.lang("bbs.ui.model_editor.uv.box");
     public static final IKey MODEL_EDITOR_UV_EDIT = L10n.lang("bbs.ui.model_editor.uv.edit");
     public static final IKey MODEL_EDITOR_UV_FACE = L10n.lang("bbs.ui.model_editor.uv.face");
