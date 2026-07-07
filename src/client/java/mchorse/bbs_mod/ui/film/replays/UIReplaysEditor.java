@@ -120,12 +120,12 @@ public class UIReplaysEditor extends UIElement
     public enum TimelineSection
     {
         POSE("pose", L10n.lang("bbs.ui.film.replays.section.pose"), Colors.RED),
+        FORM("form", L10n.lang("bbs.ui.film.replays.section.form"), Colors.CYAN),
         POSITION_ROTATION("position_rotation", L10n.lang("bbs.ui.film.replays.section.position_rotation"), Colors.BLUE),
         STATES("states", L10n.lang("bbs.ui.film.replays.section.states"), Colors.YELLOW),
         INPUT("input", L10n.lang("bbs.ui.film.replays.section.input"), Colors.GREEN),
         EQUIPMENT("equipment", L10n.lang("bbs.ui.film.replays.section.equipment"), Colors.ORANGE),
         DISPLAY("display", L10n.lang("bbs.ui.film.replays.section.display"), Colors.WHITE & Colors.RGB),
-        FORM("form", L10n.lang("bbs.ui.film.replays.section.form"), Colors.CYAN),
         IK("ik", L10n.lang("bbs.ui.film.replays.section.ik"), Colors.MAGENTA),
         PHYSICS("physics", L10n.lang("bbs.ui.film.replays.section.physics"), Colors.PINK);
 

@@ -70,16 +70,9 @@ public class UIReplayPropertiesPanel extends UIElement
                 return;
             }
 
-            /* Editing happens in the form category tabs; picking still opens
-             * the form library */
-            if (editing)
-            {
-                filmPanel.parameters.focusFormTab(null);
-            }
-            else
-            {
-                this.list.openFormEditor(r.form, false, this.pickEdit::setForm);
-            }
+            /* Both open the form editor menu (UIFormPalette): Pick lands on the form library,
+             * Edit opens straight into editing the current form's properties. */
+            this.list.openFormEditor(r.form, editing, this.pickEdit::setForm);
         });
         this.pickEdit.pick.tooltip(UIKeys.SCENE_REPLAYS_CONTEXT_PICK_FORM);
         this.pickEdit.edit.tooltip(UIKeys.SCENE_REPLAYS_CONTEXT_EDIT_FORM);
