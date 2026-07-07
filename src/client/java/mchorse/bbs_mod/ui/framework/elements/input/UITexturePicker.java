@@ -229,6 +229,13 @@ public class UITexturePicker extends UIElement implements IImportPathProvider, I
 
         this.add(this.text, this.preview, this.navigator, this.editor, this.editorBack);
 
+        /* Rebindable shortcuts for the Edit texture / Open folder icons. ignoreFocus so they still
+         * fire while the search or path textbox is focused (both are Ctrl combos, so they don't
+         * clash with typing); the target methods self-guard when not applicable. */
+        this.keys().ignoreFocus();
+        this.keys().register(Keys.TEXTURE_PICKER_EDIT, this::togglePixelEditor);
+        this.keys().register(Keys.TEXTURE_PICKER_OPEN_FOLDER, this::openFolder);
+
         this.fill(null);
         this.markContainer().eventPropagataion(EventPropagation.BLOCK);
     }

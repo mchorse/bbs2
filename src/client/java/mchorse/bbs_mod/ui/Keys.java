@@ -170,4 +170,6 @@ public class Keys
 
     /* Texture picker */
     public static final KeyCombo TEXTURE_PICKER_FIND = new KeyCombo("find", UIKeys.TEXTURE_KEYS_FIND_ALL, GLFW.GLFW_KEY_F, GLFW.GLFW_KEY_LEFT_CONTROL).categoryKey("texture_picker");
+    public static final KeyCombo TEXTURE_PICKER_EDIT = new KeyCombo("edit", UIKeys.TEXTURE_KEYS_EDIT, GLFW.GLFW_KEY_O, GLFW.GLFW_KEY_LEFT_CONTROL).categoryKey("texture_picker");
+    public static final KeyCombo TEXTURE_PICKER_OPEN_FOLDER = new KeyCombo("open_folder", UIKeys.TEXTURE_KEYS_OPEN_FOLDER, GLFW.GLFW_KEY_O, GLFW.GLFW_KEY_LEFT_CONTROL, GLFW.GLFW_KEY_LEFT_SHIFT).categoryKey("texture_picker");
 }
