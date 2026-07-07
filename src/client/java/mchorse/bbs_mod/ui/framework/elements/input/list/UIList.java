@@ -21,8 +21,13 @@ import java.util.function.Consumer;
  */
 public abstract class UIList <T> extends UIElement
 {
+    /** Padding around the preview inside a grid cell. */
+    protected static final int GRID_CELL_PADDING = 4;
+    /** Room reserved under the preview for the label line in a grid cell. */
+    protected static final int GRID_LABEL_HEIGHT = 12;
+
     /**
-     * List of elements 
+     * List of elements
      */
     protected List<T> list = new ArrayList<>();
 
@@ -60,6 +65,16 @@ public abstract class UIList <T> extends UIElement
 
     private String filter = "";
     private List<Pair<T, Integer>> filtered = new ArrayList<>();
+
+    /**
+     * Grid view: 0 renders the normal vertical list; a value &gt; 0 renders an icon grid whose cells
+     * show a preview of this size (px) with a label underneath. Cell content is drawn by
+     * {@link #renderGridCellPart}, so subclasses opt in without reimplementing the grid mechanics.
+     */
+    protected int gridSize;
+    private int gridColumns = 1;
+    private int gridCellW = 1;
+    private int gridCellH = 1;
 
     protected int dragging = -1;
     protected long dragTime;
@@ -167,6 +182,150 @@ public abstract class UIList <T> extends UIElement
         }
 
         return this.exists(this.filtered, visibleIndex) ? this.filtered.get(visibleIndex).a : null;
+    }
+
+    /* Grid view */
+
+    public boolean isGrid()
+    {
+        return this.gridSize > 0;
+    }
+
+    public int getGridSize()
+    {
+        return this.gridSize;
+    }
+
+    /**
+     * Switch between the vertical list (0) and an icon grid (preview cell size in px). Recomputes the
+     * grid geometry, resizes the scroll to the new content height and keeps the selection in view.
+     */
+    public void setGridSize(int gridSize)
+    {
+        gridSize = Math.max(0, gridSize);
+
+        if (gridSize == this.gridSize)
+        {
+            return;
+        }
+
+        this.gridSize = gridSize;
+
+        if (this.isGrid())
+        {
+            this.recalculateGrid();
+        }
+
+        this.update();
+        this.scrollCurrentIntoView();
+    }
+
+    /** Recompute columns and cell dimensions from the current width (reserving the scrollbar gutter). */
+    private void recalculateGrid()
+    {
+        int available = Math.max(1, this.area.w - this.scroll.getScrollbarWidth());
+        int minCell = this.gridSize + GRID_CELL_PADDING * 2;
+
+        this.gridColumns = Math.max(1, available / minCell);
+        this.gridCellW = available / this.gridColumns;
+        this.gridCellH = this.gridSize + GRID_CELL_PADDING * 2 + GRID_LABEL_HEIGHT;
+    }
+
+    /** Visible index of the grid cell under the cursor (mirrors {@link Scroll#getIndex}), or -1. */
+    protected int getGridIndexAt(int mouseX, int mouseY)
+    {
+        if (!this.area.isInside(mouseX, mouseY))
+        {
+            return -1;
+        }
+
+        int col = (mouseX - this.area.x) / this.gridCellW;
+        int row = (mouseY - this.area.y + (int) this.scroll.getScroll()) / this.gridCellH;
+
+        if (col < 0 || col >= this.gridColumns || row < 0)
+        {
+            return -1;
+        }
+
+        int visible = row * this.gridColumns + col;
+        int count = this.isFiltering() ? this.filtered.size() : this.list.size();
+
+        return visible < count ? visible : -1;
+    }
+
+    /**
+     * Move the grid selection by ({@code dx}, {@code dy}) cells and scroll it into view. Horizontal
+     * steps wrap through the whole sequence; vertical steps wrap within the column (a short last row
+     * lacking the target column wraps to the column's top). Respects the active filter.
+     */
+    public boolean moveGrid(int dx, int dy)
+    {
+        boolean filtering = this.isFiltering();
+        int size = filtering ? this.filtered.size() : this.list.size();
+
+        if (size == 0)
+        {
+            return true;
+        }
+
+        int cols = Math.max(1, this.gridColumns);
+        int current = this.visibleIndexOf(this.getIndex());
+
+        if (current < 0)
+        {
+            current = 0;
+        }
+        else if (dx != 0)
+        {
+            current += dx;
+
+            if (current < 0) current = size - 1;
+            else if (current >= size) current = 0;
+        }
+        else if (dy != 0)
+        {
+            int lastRow = (size - 1) / cols;
+            int row = current / cols;
+            int col = current % cols;
+
+            row += dy;
+
+            if (row < 0) row = lastRow;
+            else if (row > lastRow) row = 0;
+
+            current = row * cols + col;
+
+            if (current >= size)
+            {
+                /* The (short) last row doesn't reach this column: wrap to the top of the column */
+                current = col;
+            }
+        }
+
+        this.setIndex(filtering ? this.filtered.get(current).b : current);
+        this.scroll.scrollIntoView((current / cols) * this.gridCellH, this.gridCellH);
+
+        return true;
+    }
+
+    /** Scroll the current selection into view, honoring list vs grid geometry. */
+    private void scrollCurrentIntoView()
+    {
+        int visible = this.visibleIndexOf(this.getIndex());
+
+        if (visible < 0)
+        {
+            return;
+        }
+
+        if (this.isGrid())
+        {
+            this.scroll.scrollIntoView((visible / Math.max(1, this.gridColumns)) * this.gridCellH, this.gridCellH);
+        }
+        else
+        {
+            this.scroll.scrollIntoView(visible * this.scroll.scrollItemSize);
+        }
     }
 
     /* Index and current value(s) methods */
@@ -535,7 +694,19 @@ public abstract class UIList <T> extends UIElement
 
     public void update()
     {
-        this.scroll.setSize(this.isFiltering() ? this.filtered.size() : this.list.size());
+        int count = this.isFiltering() ? this.filtered.size() : this.list.size();
+
+        if (this.isGrid())
+        {
+            int rows = (count + this.gridColumns - 1) / Math.max(1, this.gridColumns);
+
+            this.scroll.scrollSize = rows * this.gridCellH;
+        }
+        else
+        {
+            this.scroll.setSize(count);
+        }
+
         this.scroll.clamp();
     }
 
@@ -564,6 +735,12 @@ public abstract class UIList <T> extends UIElement
     {
         super.resize();
 
+        if (this.isGrid())
+        {
+            this.recalculateGrid();
+            this.update();
+        }
+
         this.scroll.clamp();
         this.scroll.updateTarget();
     }
@@ -578,7 +755,9 @@ public abstract class UIList <T> extends UIElement
 
         if (this.area.isInside(context) && context.mouseButton == 0)
         {
-            int index = this.scroll.getIndex(context.mouseX, context.mouseY);
+            int index = this.isGrid()
+                ? this.getGridIndexAt(context.mouseX, context.mouseY)
+                : this.scroll.getIndex(context.mouseX, context.mouseY);
             boolean filtering = this.isFiltering();
 
             if (filtering)
@@ -705,6 +884,13 @@ public abstract class UIList <T> extends UIElement
 
     public void renderList(UIContext context)
     {
+        if (this.isGrid())
+        {
+            this.renderGrid(context);
+
+            return;
+        }
+
         int i = 0;
 
         if (this.isFiltering())
@@ -798,6 +984,77 @@ public abstract class UIList <T> extends UIElement
     protected void renderElementPart(UIContext context, T element, int i, int x, int y, boolean hover, boolean selected)
     {
         context.batcher.textShadow(this.elementToString(context, i, element), x + 4, y + (this.scroll.scrollItemSize - context.batcher.getFont().getHeight()) / 2, hover ? Colors.HIGHLIGHT : Colors.WHITE);
+    }
+
+    /* Grid rendering */
+
+    private void renderGrid(UIContext context)
+    {
+        int count = this.isFiltering() ? this.filtered.size() : this.list.size();
+        int scroll = (int) this.scroll.getScroll();
+        int start = Math.max(0, scroll / this.gridCellH) * this.gridColumns;
+
+        for (int visible = start; visible < count; visible++)
+        {
+            int row = visible / this.gridColumns;
+            int col = visible % this.gridColumns;
+            int x = this.area.x + col * this.gridCellW;
+            int y = this.area.y + row * this.gridCellH - scroll;
+
+            if (y >= this.area.ey())
+            {
+                break;
+            }
+
+            T element;
+            int index;
+
+            if (this.isFiltering())
+            {
+                Pair<T, Integer> pair = this.filtered.get(visible);
+                element = pair.a;
+                index = pair.b;
+            }
+            else
+            {
+                element = this.list.get(visible);
+                index = visible;
+            }
+
+            boolean hover = this.area.isInside(context)
+                && context.mouseX >= x && context.mouseX < x + this.gridCellW
+                && context.mouseY >= y && context.mouseY < y + this.gridCellH;
+            boolean selected = this.current.contains(index);
+
+            this.renderGridCell(context, element, index, x, y, this.gridCellW, this.gridCellH, hover, selected);
+        }
+    }
+
+    /**
+     * Draw a grid cell with its selection highlight (covering the whole cell, like the list rows),
+     * then delegate the content to {@link #renderGridCellPart}.
+     */
+    public void renderGridCell(UIContext context, T element, int i, int x, int y, int w, int h, boolean hover, boolean selected)
+    {
+        if (selected)
+        {
+            context.batcher.box(x, y, x + w, y + h, Colors.A50 | BBSSettings.primaryColor.get());
+        }
+
+        this.renderGridCellPart(context, element, i, x, y, w, h, hover, selected);
+    }
+
+    /**
+     * Draw the content of a grid cell (without the selection highlight). Subclasses override this to
+     * render a preview; the default just centers the element's label.
+     */
+    protected void renderGridCellPart(UIContext context, T element, int i, int x, int y, int w, int h, boolean hover, boolean selected)
+    {
+        String label = context.batcher.getFont().limitToWidth(this.elementToString(context, i, element), w - 4);
+        int tx = x + (w - context.batcher.getFont().getWidth(label)) / 2;
+        int ty = y + (h - context.batcher.getFont().getHeight()) / 2;
+
+        context.batcher.textShadow(label, tx, ty, hover ? Colors.HIGHLIGHT : Colors.WHITE);
     }
 
     /**

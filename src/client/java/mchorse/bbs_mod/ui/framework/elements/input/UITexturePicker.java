@@ -933,6 +933,18 @@ public class UITexturePicker extends UIElement implements IImportPathProvider, I
 
             return true;
         }
+        else if (Window.isCtrlPressed() && (context.isPressed(GLFW.GLFW_KEY_EQUAL) || context.isPressed(GLFW.GLFW_KEY_KP_ADD)))
+        {
+            this.picker.cycleGridSize(1);
+
+            return true;
+        }
+        else if (Window.isCtrlPressed() && (context.isPressed(GLFW.GLFW_KEY_MINUS) || context.isPressed(GLFW.GLFW_KEY_KP_SUBTRACT)))
+        {
+            this.picker.cycleGridSize(-1);
+
+            return true;
+        }
         else if (context.isPressed(GLFW.GLFW_KEY_ENTER))
         {
             UIFileLinkList.FileLink link = this.picker.getCurrentFirst();
@@ -950,11 +962,19 @@ public class UITexturePicker extends UIElement implements IImportPathProvider, I
         }
         else if (context.isHeld(GLFW.GLFW_KEY_UP))
         {
-            return this.moveCurrent(-1, Window.isShiftPressed());
+            return this.moveCurrent(0, -1, Window.isShiftPressed());
         }
         else if (context.isHeld(GLFW.GLFW_KEY_DOWN))
         {
-            return this.moveCurrent(1, Window.isShiftPressed());
+            return this.moveCurrent(0, 1, Window.isShiftPressed());
+        }
+        else if (this.picker.isGrid() && context.isHeld(GLFW.GLFW_KEY_LEFT))
+        {
+            return this.moveCurrent(-1, 0, false);
+        }
+        else if (this.picker.isGrid() && context.isHeld(GLFW.GLFW_KEY_RIGHT))
+        {
+            return this.moveCurrent(1, 0, false);
         }
         else if (context.isPressed(GLFW.GLFW_KEY_ESCAPE))
         {
@@ -984,9 +1004,27 @@ public class UITexturePicker extends UIElement implements IImportPathProvider, I
         return super.subKeyPressed(context);
     }
 
-    protected boolean moveCurrent(int factor, boolean top)
+    /**
+     * Move the file-list selection by ({@code dx}, {@code dy}). In grid mode both axes navigate the
+     * grid (with cardinal cycling); in list mode only vertical movement applies ({@code top} jumps to
+     * the ends). Horizontal movement in list mode is a no-op.
+     */
+    protected boolean moveCurrent(int dx, int dy, boolean top)
     {
-        boolean moved = this.picker.moveIndex(factor, top);
+        boolean moved;
+
+        if (this.picker.isGrid())
+        {
+            moved = this.picker.moveGrid(dx, dy);
+        }
+        else if (dy != 0)
+        {
+            moved = this.picker.moveIndex(dy, top);
+        }
+        else
+        {
+            return false;
+        }
 
         /* Auto-pick the newly highlighted entry so arrow navigation commits the texture without
          * needing Enter. Folders are only highlighted (Enter steps into them); the pick is
