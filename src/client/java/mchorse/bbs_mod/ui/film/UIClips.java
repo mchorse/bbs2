@@ -1785,7 +1785,7 @@ public class UIClips extends UIElement
         int rulerBottom = TimelineRulerRenderer.getRulerBottom(area);
 
         area.render(batcher, BBSColors.a25());
-        batcher.clip(this.vertical.area.x, rulerBottom, this.vertical.area.ex(), this.vertical.area.ey(), context);
+        batcher.clip(this.vertical.area.x, rulerBottom, this.vertical.area.w, this.vertical.area.ey() - rulerBottom, context);
 
         for (int i = 0; i < this.layers; i++)
         {
@@ -1815,7 +1815,7 @@ public class UIClips extends UIElement
         this.renderTickMarkers(context, area.y, area.h);
 
         batcher.unclip(context);
-        batcher.clip(this.vertical.area.x, rulerBottom, this.vertical.area.ex(), this.vertical.area.ey(), context);
+        batcher.clip(this.vertical.area.x, rulerBottom, this.vertical.area.w, this.vertical.area.ey() - rulerBottom, context);
 
         if (BBSSettings.editorTimelineGrid.get())
         {

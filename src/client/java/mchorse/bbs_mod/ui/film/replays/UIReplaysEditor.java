@@ -299,7 +299,7 @@ public class UIReplaysEditor extends UIElement
             return;
         }
 
-        context.batcher.clip(area.x, area.y, area.ex(), rulerBottom, context);
+        context.batcher.clip(area.x, area.y, area.w, rulerBottom - area.y, context);
 
         renderRulerAudio(context, keyframes, camera, clipOffset, area, rulerBottom);
         renderRulerClipGradient(context, keyframes, clipsPanel, clipOffset, area, rulerBottom);

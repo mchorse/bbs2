@@ -916,7 +916,7 @@ public class UIKeyframeDopeSheet implements IUIKeyframeGraph
         BufferBuilder builder = Tessellator.getInstance().getBuffer();
         Matrix4f matrix = context.batcher.getContext().getMatrices().peek().getPositionMatrix();
 
-        context.batcher.clip(area.x, rulerBottom, area.ex(), area.ey(), context);
+        context.batcher.clip(area.x, rulerBottom, area.w, area.ey() - rulerBottom, context);
         this.renderElements(context, builder, matrix, area, this.elements, 0, this.getDopeSheetY());
         this.renderOutOfRangeShading(context, builder, matrix, area);
         context.batcher.unclip(context);
@@ -963,7 +963,7 @@ public class UIKeyframeDopeSheet implements IUIKeyframeGraph
         Area area = this.keyframes.area;
         int w = this.keyframes.getLabelWidth();
 
-        context.batcher.clip(area.x, area.y, area.x + w, area.ey(), context);
+        context.batcher.clip(area.x, area.y, w, area.h, context);
         this.renderLabelElements(context, builder, matrix, area, elements, offset, y, w);
         context.batcher.unclip(context);
     }
@@ -1344,7 +1344,7 @@ public class UIKeyframeDopeSheet implements IUIKeyframeGraph
         BufferBuilder builder = Tessellator.getInstance().getBuffer();
         Matrix4f matrix = context.batcher.getContext().getMatrices().peek().getPositionMatrix();
 
-        context.batcher.clip(area.x, rulerBottom, area.ex(), area.ey(), context);
+        context.batcher.clip(area.x, rulerBottom, area.w, area.ey() - rulerBottom, context);
         builder.begin(VertexFormat.DrawMode.QUADS, VertexFormats.POSITION_COLOR);
         this.renderElementsTopmostKeyframes(context, builder, matrix, area, this.elements, this.getDopeSheetY());
         RenderSystem.enableBlend();
