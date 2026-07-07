@@ -127,7 +127,6 @@ public class BBSSettings
 	public static ValueBoolean editorSnapToMarkers;
 	public static ValueBoolean editorClipPreview;
 	public static ValueBoolean editorRewind;
-	public static ValueBoolean editorHorizontalClipEditor;
 	public static ValueBoolean editorMinutesBackup;
 	public static ValueInt editorTrackWidth;
 	public static ValueInt keyframeDefaultShape;
@@ -359,7 +358,6 @@ public class BBSSettings
 		editorPlayerFollowsCamera = builder.getBoolean("player_follows_camera", false);
 		duration = builder.getInt("duration", 30, 1, 1000);
 		editorSeconds = builder.getBoolean("seconds", false);
-		editorHorizontalClipEditor = builder.getBoolean("horizontal_clip_editor", false);
 		editorSnapToMarkers = builder.getBoolean("snap_to_markers", false);
 		editorClipPreview = builder.getBoolean("clip_preview", true);
 

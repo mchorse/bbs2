@@ -1,6 +1,5 @@
 package mchorse.bbs_mod.ui.film.clips;
 
-import mchorse.bbs_mod.BBSSettings;
 import mchorse.bbs_mod.actions.types.AttackActionClip;
 import mchorse.bbs_mod.actions.types.DamageActionClip;
 import mchorse.bbs_mod.actions.types.SwipeActionClip;
@@ -156,19 +155,9 @@ public abstract class UIClip <T extends Clip> extends UIElement
         this.duration.limit(1, Integer.MAX_VALUE, true).tooltip(UIKeys.CAMERA_PANELS_DURATION);
         this.envelope = new UIEnvelope(this);
 
-        boolean horizontal = BBSSettings.editorHorizontalClipEditor.get();
-
-        this.panels = new UIScrollView(horizontal ? ScrollDirection.HORIZONTAL : ScrollDirection.VERTICAL);
+        this.panels = new UIScrollView(ScrollDirection.VERTICAL);
         this.panels.scroll.cancelScrolling();
-
-        if (horizontal)
-        {
-            this.panels.full(this).column(UIConstants.MARGIN).scroll().width(140).padding(UIConstants.SCROLL_PADDING);
-        }
-        else
-        {
-            this.panels.full(this).column(UIConstants.MARGIN).scroll().vertical().stretch().padding(UIConstants.SCROLL_PADDING);
-        }
+        this.panels.full(this).column(UIConstants.MARGIN).scroll().vertical().stretch().padding(UIConstants.SCROLL_PADDING);
 
         this.registerUI();
         this.registerPanels();
