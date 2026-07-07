@@ -82,6 +82,6 @@ public class FloatType extends NumericType
     @Override
     public String toString()
     {
-        return this.value + "f";
+        return stringify(this.value) + "f";
     }
 }

@@ -82,6 +82,6 @@ public class DoubleType extends NumericType
     @Override
     public String toString()
     {
-        return this.value + "d";
+        return stringify(this.value) + "d";
     }
 }
