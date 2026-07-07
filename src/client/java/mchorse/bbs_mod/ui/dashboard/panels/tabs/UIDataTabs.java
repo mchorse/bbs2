@@ -115,6 +115,6 @@ public class UIDataTabs extends UIElement
 
     private void renderBackground(UIContext context)
     {
-        context.batcher.box(this.area.x, this.area.y, this.area.ex(), this.area.ey(), BBSColors.a50());
+        context.batcher.box(this.area.x, this.area.y, this.area.ex(), this.area.ey(), BBSColors.a25());
     }
 }

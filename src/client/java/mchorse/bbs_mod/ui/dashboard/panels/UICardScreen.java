@@ -46,8 +46,8 @@ public abstract class UICardScreen extends UIElement
 
     protected void renderBackdrop(UIContext context)
     {
-        int base = BBSColors.a75();
-        int deep = BBSColors.a25();
+        int base = BBSColors.a25();
+        int deep = BBSColors.a0();
 
         context.batcher.box(this.area.x, this.area.y, this.area.ex(), this.area.ey(), base);
         context.batcher.gradientVBox(this.area.x, this.area.ey() - this.area.h / 2, this.area.ex(), this.area.ey(), Colors.setA(deep, 0F), Colors.lerpRGB(BBSColors.primaryColor(), deep, 0.75F));
@@ -55,8 +55,8 @@ public abstract class UICardScreen extends UIElement
 
     protected void renderCard(UIContext context, Area area)
     {
-        int bg = BBSColors.a100();
-        int border = BBSColors.color(BBSColors.a125(), Colors.A12);
+        int bg = BBSColors.a50();
+        int border = BBSColors.color(BBSColors.a100(), Colors.A12);
 
         context.batcher.dropShadow(area.x + SHADOW_OFFSET, area.y + SHADOW_OFFSET, area.ex() - SHADOW_OFFSET, area.ey() - SHADOW_OFFSET, 14, Colors.A50, SHADOW_COLOR);
         context.batcher.box(area.x, area.y, area.ex(), area.ey(), bg);
@@ -108,7 +108,7 @@ public abstract class UICardScreen extends UIElement
                 context.batcher.texturedBox(texture, Colors.WHITE, area.x, area.y, area.w, area.h, u1, v1, u2, v2, texture.width, texture.height);
 
                 /* Fade the banner's bottom edge into the card background */
-                int bg = BBSColors.a100();
+                int bg = BBSColors.a75();
 
                 context.batcher.gradientVBox(area.x, area.ey() - 15, area.ex(), area.ey(), Colors.setA(bg, 0F), bg);
             }

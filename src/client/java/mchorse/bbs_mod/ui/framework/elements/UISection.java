@@ -27,6 +27,8 @@ public class UISection extends UIElement
 {
     private static final int HEADER_HEIGHT = 10;
     private static final int ARROW_SIZE = 8;
+    private static final float HOVER_HIGHLIGHT_ALPHA = 0.15F;
+    private static final int FIELDS_TOP_MARGIN = 5;
 
     /**
      * Remembers, keyed by section id, whether a section was last left expanded or collapsed,
@@ -75,6 +77,7 @@ public class UISection extends UIElement
 
         this.fields = new UIElement();
         this.fields.column().stretch().vertical().height(20);
+        this.fields.marginTop(FIELDS_TOP_MARGIN);
 
         this.column(UIConstants.MARGIN).stretch().vertical().padding(4);
         this.add(this.title);
@@ -183,6 +186,11 @@ public class UISection extends UIElement
     {
         context.batcher.box(this.area.x, this.area.y, this.area.ex(), this.area.ey(), BBSColors.a100());
 
+        if (this.isHeaderHovered(context))
+        {
+            context.batcher.box(this.area.x, this.area.y, this.area.ex(), this.getHeaderBottom(), Colors.setA(Colors.WHITE, HOVER_HIGHLIGHT_ALPHA));
+        }
+
         /* The block is the raised (light) surface, so inputs inside it drop to the deep surface to
          * stay readable - mirroring how the film editor scopes lightInputs for its dark panels. */
         boolean lightInputs = BBSColors.lightInputs;
@@ -220,10 +228,31 @@ public class UISection extends UIElement
         context.batcher.icon(this.expanded ? Icons.ARROW_SMALL_DOWN : Icons.ARROW_SMALL, Colors.WHITE, cx, cy, 0.5F, 0.5F);
     }
 
+    /**
+     * The header's clickable/hover region: the full width of the section from its top down to
+     * {@link #getHeaderBottom()} — deliberately larger than the title label and aligned with where
+     * the hover highlight appears, so it is obvious and forgiving to click the toggle.
+     */
+    private boolean isHeaderHovered(UIContext context)
+    {
+        return context.mouseX >= this.area.x && context.mouseX < this.area.ex()
+            && context.mouseY >= this.area.y && context.mouseY < this.getHeaderBottom();
+    }
+
+    /**
+     * How far down the header's clickable band reaches: to the top of the fields when expanded (so it
+     * also covers the gap that {@link #FIELDS_TOP_MARGIN} opens below the title), or the whole section
+     * when collapsed (no fields, so the entire block toggles).
+     */
+    private int getHeaderBottom()
+    {
+        return this.title.area.ey() + UIConstants.MARGIN + 1;
+    }
+
     @Override
     public boolean subMouseClicked(UIContext context)
     {
-        if (this.title.area.isInside(context))
+        if (this.isHeaderHovered(context))
         {
             this.toggle();
 

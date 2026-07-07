@@ -59,6 +59,6 @@ public abstract class UIContextMenu extends UIElement
     protected void renderBackground(UIContext context)
     {
         context.batcher.dropShadow(this.area.x, this.area.y, this.area.ex(), this.area.ey(), 10, BBSColors.panelShadowOpaqueColor(), BBSColors.panelShadowTransparentColor());
-        this.area.render(context.batcher, BBSColors.a100());
+        this.area.render(context.batcher, BBSColors.a75());
     }
 }

@@ -261,8 +261,13 @@ public class UIModelBlockPanel extends UIDashboardPanel implements IFlightSuppor
                 UIModelBlockPanel panel = UIModelBlockPanel.this;
                 int bottom = 0;
 
-                if (panel.editor.isVisible()) bottom += panel.editor.area.h;
-                if (panel.equipment.isVisible()) bottom += panel.equipment.area.h;
+                /* The two sections toggle together (see fill()) and sit in the film properties panel's
+                 * spacing: padding above and below the stack plus a margin between the two, so that's
+                 * what the search list must leave room for above them. */
+                if (panel.editor.isVisible())
+                {
+                    bottom = UIConstants.SCROLL_PADDING * 2 + panel.editor.area.h + UIConstants.MARGIN + panel.equipment.area.h;
+                }
 
                 panel.searchList.h(1F, -bottom);
                 super.resize();
@@ -271,8 +276,8 @@ public class UIModelBlockPanel extends UIDashboardPanel implements IFlightSuppor
         this.sidebar.relative(this).x(0).y(0).w(sidebarWidth).minW(200).h(1F);
 
         this.searchList.relative(this.sidebar).x(0).y(0).w(1F).h(1F);
-        this.equipment.relative(this.sidebar).x(0).y(1F).w(1F).anchorY(1F);
-        this.editor.relative(this.equipment).x(0).y(0).w(1F).anchorY(1F);
+        this.equipment.relative(this.sidebar).x(UIConstants.SCROLL_PADDING).y(1F, -UIConstants.SCROLL_PADDING).w(1F, -UIConstants.SCROLL_PADDING * 2).anchorY(1F);
+        this.editor.relative(this.equipment).x(0).y(0, -UIConstants.MARGIN).w(1F).anchorY(1F);
 
         this.draggable = new UIDraggable((context) ->
         {
@@ -818,7 +823,7 @@ public class UIModelBlockPanel extends UIDashboardPanel implements IFlightSuppor
 
         if (this.sidebar.isVisible())
         {
-            this.sidebar.area.render(context.batcher, BBSColors.a75());
+            this.sidebar.area.render(context.batcher, BBSColors.a50());
         }
 
         super.render(context);

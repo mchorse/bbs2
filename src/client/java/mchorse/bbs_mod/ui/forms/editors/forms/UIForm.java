@@ -261,7 +261,7 @@ public abstract class UIForm <T extends Form> extends UIPanelBase<UIFormPanel<T>
     {
         if (this.view != null)
         {
-            this.view.options.area.render(context.batcher, BBSColors.a25());
+            this.view.options.area.render(context.batcher, BBSColors.a0());
         }
 
         super.render(context);
@@ -270,7 +270,7 @@ public abstract class UIForm <T extends Form> extends UIPanelBase<UIFormPanel<T>
     @Override
     protected void renderBackground(UIContext context, int x, int y, int w, int h)
     {
-        context.batcher.box(x, y, x + w, y + h, BBSColors.a25());
+        context.batcher.box(x, y, x + w, y + h, BBSColors.a0());
     }
 
     @Override

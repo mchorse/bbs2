@@ -347,14 +347,14 @@ public class UITexturePainter extends UIElement
          * surface tints the tool/layer columns and the icon bar to group the editing
          * controls, matching the surfaces used across the dashboard (see UIFilmPanel). A
          * soft fade still spills off the icon bar onto the canvas, anchoring it visually. */
-        this.content.area.render(context.batcher, BBSColors.a75());
+        this.content.area.render(context.batcher, BBSColors.a50());
 
         this.renderChromeSurface(context, this.optionsHost.area);
     }
 
     private void renderChromeSurface(UIContext context, Area area)
     {
-        area.render(context.batcher, BBSColors.a50());
+        area.render(context.batcher, BBSColors.a25());
     }
 
     private void renderActiveToolHighlight(UIContext context)

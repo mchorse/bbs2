@@ -114,7 +114,7 @@ public class UIIcons extends UIClickable<UIIcons>
         float cellW = this.area.w / (float) count;
         int hovered = this.hover ? this.indexAt(context.mouseX) : -1;
 
-        this.area.render(context.batcher, BBSColors.a25());
+        this.area.render(context.batcher, BBSColors.inputSurface());
 
         for (int i = 0; i < count; i++)
         {

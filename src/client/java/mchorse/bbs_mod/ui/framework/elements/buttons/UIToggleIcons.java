@@ -117,7 +117,7 @@ public class UIToggleIcons extends UIClickable<UIToggleIcons>
         float cellW = this.area.w / (float) count;
         int hovered = this.hover ? this.indexAt(context.mouseX) : -1;
 
-        this.area.render(context.batcher, BBSColors.a25());
+        this.area.render(context.batcher, BBSColors.inputSurface());
 
         for (int i = 0; i < count; i++)
         {
@@ -136,7 +136,7 @@ public class UIToggleIcons extends UIClickable<UIToggleIcons>
             }
             else if (cellHover)
             {
-                context.batcher.box(x1, this.area.y, x2, this.area.ey(), BBSColors.a50());
+                context.batcher.box(x1, this.area.y, x2, this.area.ey(), BBSColors.a25());
             }
 
             int iconColor = active ? Colors.WHITE : (cellHover ? Colors.LIGHTEST_GRAY : Colors.setA(Colors.WHITE, 0.6F));

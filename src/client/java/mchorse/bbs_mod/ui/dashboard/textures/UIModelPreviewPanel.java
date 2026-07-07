@@ -50,7 +50,7 @@ public class UIModelPreviewPanel extends UIElement
     @Override
     public void render(UIContext context)
     {
-        this.area.render(context.batcher, BBSColors.a50());
+        this.area.render(context.batcher, BBSColors.a25());
 
         UITextureEditor editor = this.painter.getCurrentEditor();
         Texture temporary = editor != null ? editor.getTemporaryTexture() : null;

@@ -1118,7 +1118,7 @@ public class UIDockLayout extends UIElement
 
     private void renderPanelSurfaces(UIContext context)
     {
-        this.area.render(context.batcher, BBSColors.a75());
+        this.area.render(context.batcher, BBSColors.a50());
 
         for (Map.Entry<String, UIElement> entry : this.panelById.entrySet())
         {
@@ -1126,7 +1126,7 @@ public class UIDockLayout extends UIElement
 
             if (panel.isVisible() && !this.isFrameless(entry.getKey()))
             {
-                panel.area.render(context.batcher, BBSColors.a25());
+                panel.area.render(context.batcher, BBSColors.a0());
             }
         }
     }
@@ -1293,7 +1293,7 @@ public class UIDockLayout extends UIElement
             int y = this.area.y;
             int ey = this.area.ey();
 
-            context.batcher.box(this.area.x, this.area.y, this.area.ex(), this.area.ey(), BBSColors.a50());
+            context.batcher.box(this.area.x, this.area.y, this.area.ex(), this.area.ey(), BBSColors.a25());
 
             for (int i = 0; i < this.panelIds.size(); i++)
             {

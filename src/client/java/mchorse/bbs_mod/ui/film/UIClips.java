@@ -1793,7 +1793,7 @@ public class UIClips extends UIElement
 
             if (i % 2 != 0)
             {
-                batcher.box(this.area.x, ly, this.area.ex(), ly + h, BBSColors.a75());
+                batcher.box(this.area.x, ly, this.area.ex(), ly + h, BBSColors.a50());
             }
         }
 

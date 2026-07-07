@@ -1415,7 +1415,7 @@ public class UIKeyframes extends UIElement
      */
     protected void renderBackground(UIContext context)
     {
-        this.area.render(context.batcher, BBSColors.a75());
+        this.area.render(context.batcher, BBSColors.a50());
         this.graphArea.render(context.batcher, BBSColors.a25());
 
         int duration = this.getDuration();
@@ -1428,7 +1428,7 @@ public class UIKeyframes extends UIElement
             {
                 int leftEx = Math.min(this.graphArea.ex(), leftBorder);
 
-                context.batcher.box(this.graphArea.x, this.graphArea.y, leftEx, this.graphArea.y + this.graphArea.h, BBSColors.a50());
+                context.batcher.box(this.graphArea.x, this.graphArea.y, leftEx, this.graphArea.y + this.graphArea.h, BBSColors.a0());
             }
         }
 

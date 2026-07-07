@@ -1689,7 +1689,7 @@ public class UIFilmPanel extends UIDataDashboardPanel<Film> implements IFlightSu
 
         this.updateLogic(context);
 
-        this.area.render(context.batcher, BBSColors.a75());
+        this.area.render(context.batcher, BBSColors.a50());
 
         if (this.editor.isVisible())
         {

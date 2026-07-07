@@ -655,7 +655,7 @@ public class UIModelEditorPanel extends UIDataDashboardPanel<ModelEditorData>
 
     private void renderToolButton(UIContext context, UIIcon icon, boolean active)
     {
-        icon.area.render(context.batcher, active ? BBSColors.a100() : Colors.A50);
+        icon.area.render(context.batcher, active ? BBSColors.a75() : Colors.A50);
 
         if (active)
         {
@@ -673,10 +673,10 @@ public class UIModelEditorPanel extends UIDataDashboardPanel<ModelEditorData>
          * gets a darker tint on top, mirroring the film editor's preview */
         if (this.data != null)
         {
-            this.editor.area.render(context.batcher, BBSColors.a75());
+            this.editor.area.render(context.batcher, BBSColors.a50());
             /* the sidebar drops to a deeper surface so its a100 sections (and
              * the a25 inputs inside them) read as raised rather than blending in */
-            this.sidebar.area.render(context.batcher, BBSColors.a50());
+            this.sidebar.area.render(context.batcher, BBSColors.a25());
             this.renderer.area.render(context.batcher, Colors.A33);
         }
 

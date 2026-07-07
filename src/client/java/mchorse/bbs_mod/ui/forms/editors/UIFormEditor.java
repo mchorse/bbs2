@@ -221,7 +221,7 @@ public class UIFormEditor extends UIElement implements IUIFormList, ICursor, IFo
             @Override
             public void render(UIContext context)
             {
-                this.area.render(context.batcher, BBSColors.a50());
+                this.area.render(context.batcher, BBSColors.a25());
             }
         };
         listToolbarBg.relative(listSection).xy(0, 0).w(1F).h(20);
@@ -338,14 +338,14 @@ public class UIFormEditor extends UIElement implements IUIFormList, ICursor, IFo
         {
             if (this.forms.isVisible())
             {
-                this.forms.area.render(context.batcher, BBSColors.a25());
+                this.forms.area.render(context.batcher, BBSColors.a0());
             }
         });
 
         UIRenderable backgroundStates = new UIRenderable((context) ->
         {
             /* Chrome rail for the state icons, beside the dope sheet strip */
-            context.batcher.box(this.statesKeyframes.area.x - 20, this.statesKeyframes.area.y, this.statesKeyframes.area.x, this.statesKeyframes.area.ey(), BBSColors.a50());
+            context.batcher.box(this.statesKeyframes.area.x - 20, this.statesKeyframes.area.y, this.statesKeyframes.area.x, this.statesKeyframes.area.ey(), BBSColors.a25());
         });
 
         UIDraggable draggable = new UIDraggable((context) ->

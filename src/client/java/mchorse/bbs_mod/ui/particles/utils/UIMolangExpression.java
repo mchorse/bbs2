@@ -79,7 +79,6 @@ public class UIMolangExpression extends UIClickable<UIMolangExpression>
 
         /* Light icon cell, parted from the code preview by a full-height hairline. */
         context.batcher.box(barX, this.area.y + BAR_INSET_PX, barX + BAR_WIDTH_PX, this.area.ey() - BAR_INSET_PX, bar);
-
         context.batcher.icon(this.icon, this.hover ? Colors.LIGHTEST_GRAY : Colors.WHITE, this.area.x + gutter / 2, this.area.my(), 0.5F, 0.5F);
 
         MolangExpression expression = this.expression == null ? null : this.expression.get();

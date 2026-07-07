@@ -173,8 +173,8 @@ public class UIOverlayPanel extends UIElement implements IUIHelpBlocker
     protected void renderBackground(UIContext context)
     {
         context.batcher.dropShadow(this.area.x, this.area.y, this.area.ex(), this.area.ey(), 10, BBSColors.panelShadowOpaqueColor(), BBSColors.panelShadowTransparentColor());
-        this.area.render(context.batcher, BBSColors.a100());
-        this.icons.area.render(context.batcher, BBSColors.a50());
+        this.area.render(context.batcher, BBSColors.a75());
+        this.icons.area.render(context.batcher, BBSColors.a25());
 
         if (this.close.area.isInside(context))
         {

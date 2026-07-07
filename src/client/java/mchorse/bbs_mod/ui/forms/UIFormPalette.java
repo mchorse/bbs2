@@ -224,7 +224,7 @@ public class UIFormPalette extends UIElement implements IUIFormList, IUIHelpBloc
         {
             if (!this.immersive || this.list.isVisible())
             {
-                this.area.render(context.batcher, BBSColors.a75());
+                this.area.render(context.batcher, BBSColors.a50());
             }
         }
 
