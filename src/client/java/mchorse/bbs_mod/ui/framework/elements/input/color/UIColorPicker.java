@@ -357,14 +357,18 @@ public class UIColorPicker extends UIElement
 
         this.favorite.set(contentX, this.area.y + layout.paletteY, layout.paletteWidth, layout.favoriteHeight);
 
+        /* Position recent from the layout values, not favorite.area: set() only writes favorite's flex, and
+         * its area isn't recomputed until favorite.resize() runs later in resize(). Reading favorite.area.ey()
+         * here yields a stale position, so the recent palette jumps to wherever favorite sat last cycle (near
+         * the screen top on first open), while the window still reserves its space at the bottom. */
+        int recentY = this.area.y + layout.paletteY;
+
         if (layout.favoriteHeight > 0 && layout.recentHeight > 0)
         {
-            this.recent.set(contentX, this.favorite.area.ey() + PALETTE_GAP, layout.paletteWidth, layout.recentHeight);
+            recentY += layout.favoriteHeight + PALETTE_GAP;
         }
-        else
-        {
-            this.recent.set(contentX, this.area.y + layout.paletteY, layout.paletteWidth, layout.recentHeight);
-        }
+
+        this.recent.set(contentX, recentY, layout.paletteWidth, layout.recentHeight);
     }
 
     private void layoutHsv(int x, int y)
