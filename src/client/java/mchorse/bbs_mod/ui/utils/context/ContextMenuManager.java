@@ -54,11 +54,6 @@ public class ContextMenuManager
         return this;
     }
 
-    public ContextAction action(IKey label, Runnable runnable)
-    {
-        return this.action(Icons.NONE, label, runnable);
-    }
-
     public ContextAction action(Icon icon, IKey label, Runnable runnable)
     {
         if (icon == null || label == null)

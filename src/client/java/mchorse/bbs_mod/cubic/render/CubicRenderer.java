@@ -70,13 +70,7 @@ public class CubicRenderer
     }
 
     public static record PivotFrame(Vector3f position, Quaternionf parentRotation, Quaternionf worldRotation)
-    {
-    }
-
-    public static void collectPivotFrames(Model model, Set<String> wanted, Map<String, PivotFrame> out)
-    {
-        collectPivotFrames(model, wanted, out, null);
-    }
+    {}
 
     public static void collectPivotFrames(Model model, Set<String> wanted, Map<String, PivotFrame> out, Matrix4f baseTransform)
     {

@@ -30,8 +30,6 @@ public class UIReplaysListPanel extends UIElement
 
     public final UIReplayList replays;
 
-    private final Area rightClickAnchorArea = new Area();
-
     public UIReplaysListPanel(UIFilmPanel panel, Consumer<List<Replay>> callback, Consumer<Form> formConsumer)
     {
         this.filmPanel = panel;

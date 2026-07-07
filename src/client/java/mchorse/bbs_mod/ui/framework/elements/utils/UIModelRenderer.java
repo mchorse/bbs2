@@ -88,11 +88,6 @@ public abstract class UIModelRenderer extends UIElement
         this.distance.setX(distanceX);
     }
 
-    public void setEntity(IEntity entity)
-    {
-        this.entity = entity;
-    }
-
     public IEntity getEntity()
     {
         return this.entity;

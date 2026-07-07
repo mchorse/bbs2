@@ -28,23 +28,6 @@ public class FIOUtils
     }
 
     /**
-     * Read a text file from current jar's resources
-     */
-    public static String readText(String path)
-    {
-        try
-        {
-            InputStream in = FIOUtils.class.getResourceAsStream(path);
-
-            return readText(in);
-        }
-        catch (Exception e)
-        {
-            throw new RuntimeException("Failed to read file: " + path);
-        }
-    }
-
-    /**
      * Read a text file from {@link InputStream} 
      */
     public static String readText(InputStream in)
@@ -84,14 +67,6 @@ public class FIOUtils
     /**
      * Read all lines from a file (needs a text file) 
      */
-    public static List<String> readLines(String fileName) throws Exception
-    {
-        return readLines(FIOUtils.class.getClass().getResourceAsStream(fileName));
-    }
-
-    /**
-     * Read all lines from a file (needs a text file) 
-     */
     public static List<String> readLines(InputStream stream) throws Exception
     {
         List<String> list = new ArrayList<>();
@@ -122,11 +97,6 @@ public class FIOUtils
         buffer.flip();
 
         return buffer;
-    }
-
-    public static byte[] readBytes(InputStream stream) throws IOException
-    {
-        return readBytes(stream, 4 * 1024);
     }
 
     public static byte[] readBytes(InputStream stream, int bufferSize) throws IOException

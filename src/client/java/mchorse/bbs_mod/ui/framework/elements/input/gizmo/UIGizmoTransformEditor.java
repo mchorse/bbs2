@@ -465,11 +465,6 @@ public class UIGizmoTransformEditor extends UIElement implements GizmoContext
         return -1;
     }
 
-    public void refillTransform()
-    {
-        this.setTransform(this.getTransform());
-    }
-
     public void setTransform(Transform transform)
     {
         this.transform = transform;
@@ -598,16 +593,6 @@ public class UIGizmoTransformEditor extends UIElement implements GizmoContext
         this.finishEdit(context, () -> this.anchorRayDrag(context.mouseX, context.mouseY));
     }
 
-    public void enableMode(int mode, Axis axis)
-    {
-        this.enableMode(mode, axis, null, null);
-    }
-
-    public void enableMode(int mode, Axis axis, Axis axis2)
-    {
-        this.enableMode(mode, axis, axis2, null);
-    }
-
     /**
      * Start an operation from a mouse handle pick: the axes come straight
      * from the picked handle. The keyboard path goes through
@@ -640,19 +625,9 @@ public class UIGizmoTransformEditor extends UIElement implements GizmoContext
         else this.enableTrackball(drag, hotkeyMode);
     }
 
-    public void enableTrackball(GizmoDrag drag)
-    {
-        this.enableTrackball(drag, false);
-    }
-
     public void enableTrackball(GizmoDrag drag, boolean hotkeyMode)
     {
         this.enableSphere(RotateKind.TRACKBALL, drag, hotkeyMode);
-    }
-
-    public void enableArcball(GizmoDrag drag)
-    {
-        this.enableArcball(drag, false);
     }
 
     public void enableArcball(GizmoDrag drag, boolean hotkeyMode)
@@ -718,11 +693,6 @@ public class UIGizmoTransformEditor extends UIElement implements GizmoContext
 
         this.session.begin(0, Axis.X, Axis.Y, RotateKind.AXIS, true, false, hotkeyMode, drag, context.mouseX, context.mouseY);
         this.finishEdit(context, () -> this.anchorRayDrag(context.mouseX, context.mouseY));
-    }
-
-    public void enableScaleAll(GizmoDrag drag)
-    {
-        this.enableScaleAll(drag, false);
     }
 
     /**

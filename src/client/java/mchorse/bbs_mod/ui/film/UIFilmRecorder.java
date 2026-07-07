@@ -7,7 +7,6 @@ import mchorse.bbs_mod.audio.AudioRenderer;
 import mchorse.bbs_mod.camera.clips.misc.AudioClip;
 import mchorse.bbs_mod.camera.utils.TimeUtils;
 import mchorse.bbs_mod.client.BBSRendering;
-import mchorse.bbs_mod.graphics.texture.Texture;
 import mchorse.bbs_mod.l10n.keys.IKey;
 import mchorse.bbs_mod.ui.UIKeys;
 import mchorse.bbs_mod.ui.framework.UIContext;
@@ -108,11 +107,6 @@ public class UIFilmRecorder extends UIElement
     public void openMovies()
     {
         UIUtils.openFolder(BBSRendering.getVideoFolder());
-    }
-
-    public void startRecording(int duration, Texture texture)
-    {
-        this.startRecording(duration, texture.id, texture.width, texture.height);
     }
 
     public void startRecording(int duration, int id, int w, int h)

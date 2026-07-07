@@ -80,38 +80,12 @@ public class UIReplaysEditorUtils
 {
     private static final int BONE_TRACK_HUE_COUNT = 12;
 
-    public static <T> void forEachSelectedKeyframe(UIKeyframes editor, Keyframe<?> keyframe, Consumer<Keyframe<T>> consumer)
-    {
-        if (editor == null || keyframe == null)
-        {
-            return;
-        }
-
-        for (UIKeyframeSheet sheet : editor.getGraph().getSheets())
-        {
-            if (sheet.channel.getFactory() != keyframe.getFactory())
-            {
-                continue;
-            }
-
-            for (Keyframe selected : sheet.selection.getSelected())
-            {
-                consumer.accept((Keyframe<T>) selected);
-            }
-        }
-    }
-
     /** The sheet id of a pose tree bone track: the bone leaf's property path. */
     public static String boneSheetId(String formPath, String bone)
     {
         String tail = "pose" + FormUtils.PATH_SEPARATOR + bone;
 
         return formPath.isEmpty() ? tail : formPath + FormUtils.PATH_SEPARATOR + tail;
-    }
-
-    public static void addBoneTrackSheets(ModelForm modelForm, List<UIKeyframeSheet> out)
-    {
-        addBoneTrackSheets(modelForm, out, null);
     }
 
     public static void addBoneTrackSheets(ModelForm modelForm, List<UIKeyframeSheet> out, Map<String, Integer> depthBySheetId)
@@ -752,22 +726,6 @@ public class UIReplaysEditorUtils
         }
     }
 
-    /** Collect every track a single form could contribute to the timeline, used to populate the per-form track filter (nothing is created — the sheets carry throwaway channels). */
-    public static List<UIKeyframeSheet> collectFormTrackSheets(Form form)
-    {
-        List<UIKeyframeSheet> sheets = new ArrayList<>();
-        List<TrackCandidate> candidates = new ArrayList<>();
-
-        collectFormTrackCandidates(form, candidates, false);
-
-        for (TrackCandidate candidate : candidates)
-        {
-            sheets.add(new UIKeyframeSheet(candidate.id, IKey.constant(candidate.label), candidate.color, false, new KeyframeChannel(candidate.id, candidate.factory), null, candidate.isBoneTrack));
-        }
-
-        return sheets;
-    }
-
     private static void addTargetSheet(List<UIKeyframeSheet> out, ModelForm modelForm, ValueAnchor target, String title, int color, Icon icon)
     {
         if (target == null || !target.hasTrack())
@@ -895,11 +853,6 @@ public class UIReplaysEditorUtils
     }
 
     /* Picking form and form properties */
-
-    public static void pickForm(UIKeyframeEditor keyframeEditor, ICursor cursor, Form form, String bone)
-    {
-        pickForm(keyframeEditor, cursor, form, bone, false);
-    }
 
     public static void pickForm(UIKeyframeEditor keyframeEditor, ICursor cursor, Form form, String bone, boolean insert)
     {
@@ -1053,16 +1006,6 @@ public class UIReplaysEditorUtils
         }
 
         return getPoseSheet(graph, formPath);
-    }
-
-    private static void pickProperty(UIKeyframeEditor keyframeEditor, ICursor cursor, String bone, String key, boolean insert)
-    {
-        UIKeyframeSheet sheet = keyframeEditor.view.getGraph().getSheet(key);
-
-        if (sheet != null)
-        {
-            pickProperty(keyframeEditor, cursor, bone, sheet, insert);
-        }
     }
 
     private static void pickProperty(UIKeyframeEditor keyframeEditor, ICursor filmPanel, String bone, UIKeyframeSheet sheet, boolean insert)

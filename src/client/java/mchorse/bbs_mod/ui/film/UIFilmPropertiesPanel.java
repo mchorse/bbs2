@@ -35,7 +35,6 @@ import java.util.function.Consumer;
  */
 public class UIFilmPropertiesPanel extends UIElement
 {
-    private final UIFilmPanel filmPanel;
     private Film film;
 
     public UIElement properties;
@@ -63,10 +62,8 @@ public class UIFilmPropertiesPanel extends UIElement
 
     private long lastDetailsUpdate;
 
-    public UIFilmPropertiesPanel(UIFilmPanel filmPanel)
+    public UIFilmPropertiesPanel()
     {
-        this.filmPanel = filmPanel;
-
         this.properties = UI.scrollView(UIConstants.MARGIN, UIConstants.SCROLL_PADDING,
             this.createDetailsSection(),
             this.createRelativeSection(),

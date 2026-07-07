@@ -65,28 +65,6 @@ public class UIPanelBase <T extends UIElement> extends UIElement
         this.add(new UIRenderable(this::renderOverlay), this.buttons);
     }
 
-    public void changeDirection(Direction direction)
-    {
-        this.direction = direction == null ? Direction.BOTTOM : direction;
-
-        this.setButtonsPlacement();
-
-        if (this.view != null)
-        {
-            this.setPanelPlacement(this.view);
-        }
-
-        for (UIElement element : this.buttons.getChildren(UIElement.class))
-        {
-            if (element.tooltip != null)
-            {
-                element.tooltip(element.tooltip.getLabel(), this.direction.opposite());
-            }
-        }
-
-        this.resize();
-    }
-
     private void setButtonsPlacement()
     {
         this.buttons.scroll.direction = this.direction.factorX == 0 ? ScrollDirection.HORIZONTAL : ScrollDirection.VERTICAL;
@@ -138,13 +116,6 @@ public class UIPanelBase <T extends UIElement> extends UIElement
         {
             panel.relative(this).w(1F).h(1F, -20);
         }
-    }
-
-    public UIIcon getButton(T panel)
-    {
-        int index = this.panels.indexOf(panel);
-
-        return index < 0 ? null : (UIIcon) this.buttons.getChildren().get(index);
     }
 
     public IKey getPanelTooltip(T panel)

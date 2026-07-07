@@ -75,21 +75,6 @@ public class FilmControllerContext
         return this;
     }
 
-    public FilmControllerContext setup(IntObjectMap<IEntity> entities, IEntity entity, Replay replay, Camera camera, MatrixStack stack, VertexConsumerProvider consumers, float transition)
-    {
-        this.reset();
-
-        this.entities = entities;
-        this.entity = entity;
-        this.replay = replay;
-        this.camera = camera;
-        this.stack = stack;
-        this.consumers = consumers;
-        this.transition = transition;
-
-        return this;
-    }
-
     public FilmControllerContext transition(float transition)
     {
         this.transition = transition;
@@ -107,13 +92,6 @@ public class FilmControllerContext
     public FilmControllerContext shadow(boolean shadow, float shadowRadius)
     {
         this.shadowRadius = shadow ? shadowRadius : 0F;
-
-        return this;
-    }
-
-    public FilmControllerContext shadow(float shadowRadius)
-    {
-        this.shadowRadius = shadowRadius;
 
         return this;
     }

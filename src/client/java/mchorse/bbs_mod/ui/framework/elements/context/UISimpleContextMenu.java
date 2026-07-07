@@ -58,17 +58,4 @@ public class UISimpleContextMenu extends UIContextMenu
 
         return super.subMouseReleased(context);
     }
-
-    public void pick(int index)
-    {
-        this.actions.setIndex(index);
-
-        ContextAction action = this.actions.getCurrentFirst();
-
-        if (action != null && action.runnable != null)
-        {
-            action.runnable.run();
-            this.removeFromParent();
-        }
-    }
 }

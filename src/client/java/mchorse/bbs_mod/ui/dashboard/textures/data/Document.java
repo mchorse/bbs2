@@ -83,9 +83,6 @@ public class Document implements IMapSerializable
         return document;
     }
 
-    public Document()
-    {}
-
     public Document(Link link)
     {
         this.link = link;

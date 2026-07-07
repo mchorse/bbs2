@@ -135,44 +135,6 @@ public class ValuePoseTree extends ValueGroup
         return pose;
     }
 
-    /**
-     * Replace the static bone values with the given aggregate pose (used by
-     * whole-pose operations like paste and flip). Bones missing from the pose
-     * are reset to identity; embedded tracks are left untouched.
-     */
-    public void copyStatic(Pose pose)
-    {
-        this.preNotify();
-
-        Set<String> remaining = new HashSet<>();
-
-        for (ValuePoseTransform bone : this.getBones())
-        {
-            remaining.add(bone.getId());
-        }
-
-        for (Map.Entry<String, PoseTransform> entry : pose.transforms.entrySet())
-        {
-            ValuePoseTransform bone = this.getBone(entry.getKey());
-
-            if (bone == null)
-            {
-                bone = new ValuePoseTransform(entry.getKey());
-                this.add(bone);
-            }
-
-            bone.getOriginalValue().copy(entry.getValue());
-            remaining.remove(entry.getKey());
-        }
-
-        for (String name : remaining)
-        {
-            this.getBone(name).getOriginalValue().identity();
-        }
-
-        this.postNotify();
-    }
-
     @Override
     protected boolean canPersist(BaseValue value)
     {

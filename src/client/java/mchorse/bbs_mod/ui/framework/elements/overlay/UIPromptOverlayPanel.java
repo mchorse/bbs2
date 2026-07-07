@@ -12,11 +12,6 @@ public class UIPromptOverlayPanel extends UIMessageBarOverlayPanel
 
     public Consumer<String> callback;
 
-    public UIPromptOverlayPanel(IKey title, IKey message)
-    {
-        this(title, message, null);
-    }
-
     public UIPromptOverlayPanel(IKey title, IKey message, Consumer<String> callback)
     {
         super(title, message);

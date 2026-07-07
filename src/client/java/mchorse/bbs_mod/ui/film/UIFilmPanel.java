@@ -213,7 +213,7 @@ public class UIFilmPanel extends UIDataDashboardPanel<Film> implements IFlightSu
         this.actionEditor.full(this.clipEditorCell).setVisible(false);
         this.clipEditorCell.add(this.cameraEditor, this.actionEditor);
 
-        this.filmProperties = new UIFilmPropertiesPanel(this);
+        this.filmProperties = new UIFilmPropertiesPanel();
         this.parameters = new UIFilmParametersPanel(this, this.filmProperties, this.replayEditor.replayProperties);
 
         /* Each timeline derives its clips source from the state and owns one pick slot */
@@ -510,11 +510,6 @@ public class UIFilmPanel extends UIDataDashboardPanel<Film> implements IFlightSu
         return this.autoKey;
     }
 
-    public void setAutoKey(boolean autoKey)
-    {
-        this.autoKey = autoKey;
-    }
-
     public void toggleAutoKey()
     {
         this.autoKey = !this.autoKey;
@@ -779,15 +774,6 @@ public class UIFilmPanel extends UIDataDashboardPanel<Film> implements IFlightSu
         {
             this.applyPreviewSizeToBBS();
         }
-    }
-
-    /**
-     * Returns the currently-active queue exporter, or {@code null} when no
-     * multi-film export is in progress.
-     */
-    public FilmQueueExporter getQueueExporter()
-    {
-        return this.queueExporter;
     }
 
     /**

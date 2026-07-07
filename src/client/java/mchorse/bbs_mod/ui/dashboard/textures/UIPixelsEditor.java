@@ -1069,11 +1069,6 @@ public class UIPixelsEditor extends UICanvasEditor
         return this.editing;
     }
 
-    public void toggleEditor()
-    {
-        this.setEditing(!this.editing);
-    }
-
     public void setEditing(boolean editing)
     {
         this.editing = editing;

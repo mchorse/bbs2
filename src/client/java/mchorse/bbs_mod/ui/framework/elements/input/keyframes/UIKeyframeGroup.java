@@ -21,11 +21,6 @@ public class UIKeyframeGroup extends UIKeyframeElement
 
     private String id;
 
-    public UIKeyframeGroup(IKey title)
-    {
-        super(title, 0);
-    }
-
     public UIKeyframeGroup(IKey title, int color)
     {
         super(title, color);

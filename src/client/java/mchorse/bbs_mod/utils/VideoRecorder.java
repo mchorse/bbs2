@@ -38,8 +38,6 @@ public class VideoRecorder
 
     private ByteBuffer buffer;
     private int textureId = -1;
-    private int textureWidth;
-    private int textureHeight;
     private int counter;
 
     public int serverTicks;
@@ -56,11 +54,6 @@ public class VideoRecorder
     public boolean isRecording()
     {
         return this.recording;
-    }
-
-    public int getTextureId()
-    {
-        return this.textureId;
     }
 
     public int getCounter()
@@ -83,8 +76,6 @@ public class VideoRecorder
 
         this.counter = 0;
         this.textureId = textureId;
-        this.textureWidth = width;
-        this.textureHeight = height;
 
         int size = width * height * 3;
 
@@ -366,22 +357,5 @@ public class VideoRecorder
         {
             e.printStackTrace();
         }
-    }
-
-    /**
-     * Toggle recording of the video
-     */
-    public void toggleRecording(int textureId, int textureWidth, int textureHeight)
-    {
-        if (this.recording)
-        {
-            this.stopRecording();
-        }
-        else
-        {
-            this.startRecording(null, textureId, textureWidth, textureHeight);
-        }
-
-        UIUtils.playClick();
     }
 }

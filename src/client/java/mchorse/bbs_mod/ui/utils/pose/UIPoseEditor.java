@@ -15,9 +15,9 @@ import mchorse.bbs_mod.ui.framework.elements.input.UITrackpad;
 import mchorse.bbs_mod.ui.framework.elements.input.list.UIStringList;
 import mchorse.bbs_mod.ui.utils.UI;
 import mchorse.bbs_mod.ui.utils.UIConstants;
-import mchorse.bbs_mod.ui.utils.resizers.AutomaticResizer;
 import mchorse.bbs_mod.ui.utils.icons.Icons;
 import mchorse.bbs_mod.ui.utils.presets.UIDataContextMenu;
+import mchorse.bbs_mod.ui.utils.resizers.AutomaticResizer;
 import mchorse.bbs_mod.utils.CollectionUtils;
 import mchorse.bbs_mod.utils.colors.Colors;
 import mchorse.bbs_mod.utils.pose.Pose;
@@ -261,14 +261,6 @@ public class UIPoseEditor extends UIElement
         this.group = group;
     }
 
-    public void fillGroups(Collection<String> groups, boolean reset)
-    {
-        this.model = null;
-        this.flippedParts = null;
-
-        this.fillInGroups(groups, reset, true);
-    }
-
     public void fillGroups(IModel model, Map<String, String> flippedParts, boolean reset)
     {
         this.fillGroups(model, flippedParts, reset, null);
@@ -367,17 +359,6 @@ public class UIPoseEditor extends UIElement
 
             this.syncTargetTransform();
         }
-    }
-
-    protected void pickBone(String bone)
-    {
-        if (bone == null || bone.isEmpty())
-        {
-            this.pickBones(Collections.emptyList());
-            return;
-        }
-
-        this.pickBones(Collections.singletonList(bone));
     }
 
     protected void pickBones(List<String> bones)

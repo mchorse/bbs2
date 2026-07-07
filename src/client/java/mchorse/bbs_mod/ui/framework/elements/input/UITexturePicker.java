@@ -506,12 +506,6 @@ public class UITexturePicker extends UIElement implements IImportPathProvider, I
         return target;
     }
 
-    public void refresh()
-    {
-        this.picker.update();
-        this.updateFolderButton();
-    }
-
     @Override
     protected void onAdd(UIElement parent)
     {

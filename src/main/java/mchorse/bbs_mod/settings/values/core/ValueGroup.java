@@ -54,21 +54,6 @@ public class ValueGroup extends BaseValueGroup
         return new ArrayList<>(this.children.values());
     }
 
-    public Map<String, BaseValueBasic> getAllMap()
-    {
-        Map<String, BaseValueBasic> map = new HashMap<>();
-
-        for (BaseValue value : this.children.values())
-        {
-            if (value instanceof BaseValueBasic<?> basic)
-            {
-                map.put(basic.getId(), basic);
-            }
-        }
-
-        return map;
-    }
-
     @Override
     public BaseValue get(String key)
     {

@@ -72,9 +72,4 @@ public class UITextureManagerPanel extends UIDashboardPanel
 
         this.add(this.picker);
     }
-
-    public Link getLink()
-    {
-        return this.picker.current;
-    }
 }

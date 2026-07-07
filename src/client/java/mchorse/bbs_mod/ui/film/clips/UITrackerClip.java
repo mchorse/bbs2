@@ -91,11 +91,6 @@ public class UITrackerClip extends UIClip<TrackerClip>
         this.active = UICameraUtils.createActiveMask((icons) -> this.clip.active.set(icons.getValue()));
     }
 
-    private UIFilmPanel getPanel()
-    {
-        return this.getContext().menu.getRoot().getChildren(UIFilmPanel.class).get(0);
-    }
-
     @Override
     protected void registerPanels()
     {
