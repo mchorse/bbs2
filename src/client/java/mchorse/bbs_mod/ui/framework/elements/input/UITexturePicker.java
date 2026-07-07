@@ -751,13 +751,22 @@ public class UITexturePicker extends UIElement implements IImportPathProvider, I
         this.picker.setCurrent(link, scroll);
     }
 
+    protected void selectLink(Link link)
+    {
+        this.selectLink(link, true);
+    }
+
     /**
      * Commit a link as the user's choice: ignore it if it isn't a loadable texture, then either
      * write it into the active multi-skin layer (when editing a multi-skin) or hand it to the
      * callback (single texture), and mirror it in the browser. The counterpart to
      * {@link #showLink(Link, boolean)}, which shows a link without committing it.
+     *
+     * <p>{@code navigate} lets a deliberate pick (Enter/click) leave a flat search result by
+     * jumping to the texture's real folder; arrow-key auto-pick passes {@code false} so browsing
+     * a flat search list isn't collapsed by every step.</p>
      */
-    protected void selectLink(Link link)
+    protected void selectLink(Link link, boolean navigate)
     {
         if (link != null && !BBSModClient.getTextures().has(link))
         {
@@ -784,7 +793,7 @@ public class UITexturePicker extends UIElement implements IImportPathProvider, I
             this.callback.accept(link);
         }
 
-        if (this.searchMode != SEARCH_NONE && link != null)
+        if (navigate && this.searchMode != SEARCH_NONE && link != null)
         {
             /* Picking a search result navigates to the texture's folder (leaving the search),
              * so the breadcrumb and the regular listing reflect where it lives */
@@ -976,7 +985,19 @@ public class UITexturePicker extends UIElement implements IImportPathProvider, I
 
     protected boolean moveCurrent(int factor, boolean top)
     {
-        return this.picker.moveIndex(factor, top);
+        boolean moved = this.picker.moveIndex(factor, top);
+
+        /* Auto-pick the newly highlighted entry so arrow navigation commits the texture without
+         * needing Enter. Folders are only highlighted (Enter steps into them); the pick is
+         * non-navigating so it doesn't collapse a flat search result mid-browse. */
+        UIFileLinkList.FileLink link = this.picker.getCurrentFirst();
+
+        if (link != null && !link.folder)
+        {
+            this.selectLink(link.link, false);
+        }
+
+        return moved;
     }
 
     @Override
