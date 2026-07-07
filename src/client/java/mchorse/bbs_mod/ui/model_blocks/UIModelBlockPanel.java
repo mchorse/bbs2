@@ -183,6 +183,9 @@ public class UIModelBlockPanel extends UIDashboardPanel implements IFlightSuppor
             });
             palette.getEvents().register(UIRemovedEvent.class, (e) ->
             {
+                /* Closing the immersive editor must also drop its camera controller, or it lingers
+                 * in the controller list and the immersive camera stays stuck. */
+                this.removeCameraController();
                 this.sidebar.setVisible(true);
             });
 
@@ -344,9 +347,13 @@ public class UIModelBlockPanel extends UIDashboardPanel implements IFlightSuppor
         this.getContext().menu.main.add(this.keyDude);
         this.dashboard.orbitKeysUI.setEnabled(() -> this.getChildren(UIFormPalette.class).isEmpty());
 
-        if (this.cameraController != null)
+        /* Re-establish the immersive camera only when a form is still being edited (its palette
+         * survived the tab switch as a nested child); otherwise the orbit camera stays in charge. */
+        UIFormPalette palette = this.getEditingPalette();
+
+        if (palette != null)
         {
-            BBSModClient.getCameraController().add(this.cameraController);
+            this.addCameraController(palette);
         }
     }
 
@@ -359,10 +366,10 @@ public class UIModelBlockPanel extends UIDashboardPanel implements IFlightSuppor
         this.dashboard.orbitKeysUI.setEnabled(null);
         this.gizmo.stop();
 
-        if (this.cameraController != null)
-        {
-            BBSModClient.getCameraController().remove(this.cameraController);
-        }
+        /* Fully drop the immersive camera controller so it can't linger in the controller list on
+         * another tab (which left the immersive camera stuck). It is re-established in appear() when
+         * the form is still being edited. */
+        this.removeCameraController();
     }
 
     public ModelBlockEntity getModelBlock()
@@ -593,6 +600,23 @@ public class UIModelBlockPanel extends UIDashboardPanel implements IFlightSuppor
 
             this.cameraController = null;
         }
+    }
+
+    /**
+     * The immersive form-editing palette currently open on this panel, or {@code null} when no form
+     * is being edited. Drives whether the immersive camera should be (re-)established.
+     */
+    private UIFormPalette getEditingPalette()
+    {
+        for (UIFormPalette palette : this.getChildren(UIFormPalette.class))
+        {
+            if (palette.editor.isEditing())
+            {
+                return palette;
+            }
+        }
+
+        return null;
     }
 
     @Override
