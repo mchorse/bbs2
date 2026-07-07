@@ -102,10 +102,12 @@ public class UIAnchorFormPanel extends UIFormPanel<Form>
         UISection target = new UISection(UIKeys.GENERIC_KEYFRAMES_ANCHOR_TITLE);
 
         target.fields.add(this.actor, this.attachment, this.translate, this.scale);
+        target.rememberAs("form_anchor_target");
 
         UISection transform = new UISection(UIKeys.FORMS_EDITORS_GENERAL_SECTION_TRANSFORM);
 
         transform.fields.add(this.transform);
+        transform.rememberAs("form_anchor_transform");
 
         this.options.add(target, transform);
     }

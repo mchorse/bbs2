@@ -80,6 +80,7 @@ public class UIModelFormPanel extends UIFormPanel<ModelForm>
         this.shapeKeysSection = new UISection(UIKeys.SHAPE_KEYS_TITLE);
         this.shapeKeysSection.fields.add(this.shapeKeys);
         this.shapeKeysSection.setExpanded(false);
+        this.shapeKeysSection.rememberAs("form_model_shape_keys");
         this.pick = new UIIcon(Icons.MATERIAL, (b) ->
         {
             ModelInstance model = ModelFormRenderer.getModel(this.form);

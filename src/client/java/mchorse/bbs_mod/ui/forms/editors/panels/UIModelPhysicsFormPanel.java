@@ -477,6 +477,7 @@ public class UIModelPhysicsFormPanel extends UIFormPanel<ModelForm>
             UI.label(UIKeys.FORMS_EDITORS_MODEL_PHYSICS_ITERATIONS),
             this.iterations
         );
+        settings.rememberAs("form_model_physics_settings");
 
         UISection collisionsSection = new UISection(UIKeys.FORMS_EDITORS_MODEL_PHYSICS_COLLISIONS);
 
@@ -485,6 +486,7 @@ public class UIModelPhysicsFormPanel extends UIFormPanel<ModelForm>
             UI.label(UIKeys.FORMS_EDITORS_MODEL_PHYSICS_RADIUS),
             this.radius
         );
+        collisionsSection.rememberAs("form_model_physics_collisions");
 
         /* Wind is one field for the whole model's physics, not bound to any bone, so the section is always
          * editable and does not depend on which bone is selected in the list. */
@@ -502,6 +504,7 @@ public class UIModelPhysicsFormPanel extends UIFormPanel<ModelForm>
             UI.label(UIKeys.FORMS_EDITORS_MODEL_PHYSICS_WIND_TURBULENCE_SCALE),
             this.windTurbulenceScale
         );
+        windSection.rememberAs("form_model_physics_wind");
 
         this.options.add(
             this.debug,

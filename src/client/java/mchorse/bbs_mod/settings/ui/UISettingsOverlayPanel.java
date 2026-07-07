@@ -75,6 +75,12 @@ public class UISettingsOverlayPanel extends UIOverlayPanel
 
         for (Settings settings : BBSMod.getSettings().modules.values())
         {
+            /* Skip internal modules (e.g. section open/closed memory) that opt out of the UI */
+            if (!settings.isVisible())
+            {
+                continue;
+            }
+
             UIIcon icon = new UIIcon(settings.icon, (b) -> this.selectConfig(settings.getId(), b));
 
             icon.tooltip(L10n.lang(UIValueFactory.getTitleKey(settings)), Direction.LEFT);

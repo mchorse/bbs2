@@ -178,6 +178,8 @@ public class UIReplayPropertiesPanel extends UIElement
 
         shadowSection.setExpanded(false);
         other.setExpanded(false);
+        shadowSection.rememberAs("replay_properties_shadow");
+        other.rememberAs("replay_properties_other");
 
         this.properties = UI.scrollView(UIConstants.MARGIN, UIConstants.SCROLL_PADDING,
             this.pickEdit, this.enabled, this.label, this.nameTag,

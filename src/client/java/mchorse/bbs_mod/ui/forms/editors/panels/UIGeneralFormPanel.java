@@ -90,10 +90,12 @@ public class UIGeneralFormPanel extends UIFormPanel<Form>
             this.lighting, this.shaderShadow, this.additiveColor,
             UI.label(UIKeys.FORMS_EDITORS_GENERAL_UI_SCALE), this.uiScale
         );
+        display.rememberAs("form_general_display");
 
         UISection transform = new UISection(UIKeys.FORMS_EDITORS_GENERAL_SECTION_TRANSFORM);
 
         transform.fields.add(this.transform);
+        transform.rememberAs("form_general_transform");
 
         UISection hitbox = new UISection(UIKeys.FORMS_EDITORS_GENERAL_HITBOX);
 
@@ -104,6 +106,7 @@ public class UIGeneralFormPanel extends UIFormPanel<Form>
             UI.label(UIKeys.FORMS_EDITORS_GENERAL_HITBOX_SNEAK_MULTIPLIER), this.hitboxSneakMultiplier,
             UI.label(UIKeys.FORMS_EDITORS_GENERAL_HITBOX_EYE_HEIGHT), this.hitboxEyeHeight
         );
+        hitbox.rememberAs("form_general_hitbox");
 
         UISection movement = new UISection(UIKeys.FORMS_EDITORS_GENERAL_SECTION_MOVEMENT);
 
@@ -113,6 +116,7 @@ public class UIGeneralFormPanel extends UIFormPanel<Form>
             UI.label(UIKeys.FORMS_EDITORS_GENERAL_MOVEMENT_SPEED), this.speed.tooltip(UIKeys.FORMS_EDITORS_GENERAL_MOVEMENT_SPEED_TOOLTIP),
             UI.label(UIKeys.FORMS_EDITORS_GENERAL_STEP_HEIGHT), this.stepHeight
         );
+        movement.rememberAs("form_general_movement");
 
         this.options.add(
             display,

@@ -456,6 +456,7 @@ public class BBSMod implements ModInitializer
             .register(Link.bbs("swipe"), SwipeActionClip.class, new ClipFactoryData(Icons.LIMB, Colors.ORANGE));
 
         setupConfig(Icons.SETTINGS, "bbs", new File(settingsFolder, "bbs.json"), BBSSettings::register);
+        setupConfig(Icons.LAYOUT, "sections", new File(settingsFolder, "sections.json"), BBSSettings::registerSections);
 
         events.post(new RegisterSettingsEvent());
 

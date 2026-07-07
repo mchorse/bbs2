@@ -211,21 +211,19 @@ public abstract class UIClip <T extends Clip> extends UIElement
 
     /**
      * Give every section in this clip's panel a persistence id, so each remembers whether the
-     * user left it open or closed across rebuilds. Scoped to the clip type, mirroring how this
-     * panel already remembers scroll per clip type. Walks the whole panel, so it covers
-     * sections built via {@link #section(IKey, UIElement...)} as well as any added directly.
+     * user left it open or closed across rebuilds and restarts. Scoped to the clip type and keyed
+     * by the section's position (not its localized title, which would break the memory whenever the
+     * language changes). Walks the whole panel, so it covers sections built via
+     * {@link #section(IKey, UIElement...)} as well as any added directly.
      */
     private void rememberSections()
     {
+        int index = 0;
+
         for (UISection section : this.panels.getChildren(UISection.class))
         {
-            section.rememberAs(this.sectionId(section.title.label));
+            section.rememberAs(this.clip.getClass().getSimpleName() + "/" + index++);
         }
-    }
-
-    protected String sectionId(IKey title)
-    {
-        return this.clip.getClass().getSimpleName() + ":" + title.get();
     }
 
     public void handleUndo(IUndo<ValueGroup> undo, boolean redo)

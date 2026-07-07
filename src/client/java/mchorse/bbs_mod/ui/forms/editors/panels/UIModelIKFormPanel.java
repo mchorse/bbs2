@@ -221,6 +221,7 @@ public class UIModelIKFormPanel extends UIFormPanel<ModelForm> implements IUITre
             this.weight,
             this.tipRotation
         );
+        settings.rememberAs("form_model_ik_settings");
 
         this.options.add(
             this.debug,

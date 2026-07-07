@@ -398,6 +398,10 @@ public class UIParticleSchemePanel extends UIDataDashboardPanel<ParticleScheme>
     {
         this.sections.add(section);
         view.add(section);
+
+        /* Remember each section's open/closed state, keyed by its type (stable and language-
+         * independent — every section is a distinct class). Runs after any setExpanded default. */
+        section.rememberAs("particle_" + section.getClass().getSimpleName());
     }
 
     @Override

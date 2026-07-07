@@ -112,6 +112,7 @@ public class UIModelConstraintsFormPanel extends UIFormPanel<ModelForm>
             UI.row(this.minZ, this.maxZ),
             this.applyToChildren.marginTop(UIConstants.SECTION_GAP)
         );
+        params.rememberAs("form_model_constraints_params");
 
         this.options.add(
             this.bones,

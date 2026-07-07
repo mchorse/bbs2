@@ -13,6 +13,7 @@ import mchorse.bbs_mod.settings.values.ui.ValueGizmoElements;
 import mchorse.bbs_mod.settings.values.ui.ValueLanguage;
 import mchorse.bbs_mod.settings.values.ui.ValueMotionPath;
 import mchorse.bbs_mod.settings.values.ui.ValueOnionSkin;
+import mchorse.bbs_mod.settings.values.ui.ValueSections;
 import mchorse.bbs_mod.settings.values.ui.ValueStringKeys;
 import mchorse.bbs_mod.ui.utils.icons.Icons;
 import mchorse.bbs_mod.utils.MathUtils;
@@ -27,6 +28,7 @@ public class BBSSettings
 	public static ValueColors favoriteColors;
 	public static ValueColors recentColors;
 	public static ValueStringKeys disabledMorphFormCategories;
+	public static ValueSections sectionStates;
 	public static ValueLanguage language;
 	public static ValueInt primaryColor;
 	public static ValueInt secondaryColor;
@@ -420,5 +422,20 @@ public class BBSSettings
 		builder.category("cdn", Icons.SERVER);
 		cdnUrl = builder.getString("url", "");
 		cdnToken = builder.getString("token", "");
+	}
+
+	/**
+	 * The open/closed memory for collapsible UISections lives in its own settings module
+	 * ({@code sections.json}) rather than the main config, so these churny internal-UI keys don't
+	 * clutter the user-facing settings. The whole module is marked invisible so it doesn't show up
+	 * as a tab in the settings overlay, while still riding the settings' off-thread saving.
+	 */
+	public static void registerSections(SettingsBuilder builder)
+	{
+		builder.getConfig().invisible();
+
+		builder.category("sections", Icons.LAYOUT);
+		sectionStates = new ValueSections("states");
+		builder.register(sectionStates);
 	}
 }

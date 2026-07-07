@@ -796,7 +796,7 @@ public class UIReplaysEditor extends UIElement
             });
 
             /* Every non-empty section becomes a collapsible group; the collapsed
-             * state is remembered (session-only) under the section's id */
+             * state is remembered (persisted globally) under the section's id */
             for (Map.Entry<TimelineSection, List<UIKeyframeSheet>> entry : sections.entrySet())
             {
                 if (entry.getValue().isEmpty())

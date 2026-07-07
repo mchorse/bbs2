@@ -1,21 +1,14 @@
 package mchorse.bbs_mod.ui.framework.elements.input.keyframes;
 
+import mchorse.bbs_mod.BBSSettings;
 import mchorse.bbs_mod.l10n.keys.IKey;
+import mchorse.bbs_mod.settings.values.ui.ValueSections;
 
 import java.util.ArrayList;
-import java.util.HashMap;
 import java.util.List;
-import java.util.Map;
 
 public class UIKeyframeGroup extends UIKeyframeElement
 {
-    /**
-     * Remembers, keyed by group id, whether a group was last left collapsed, so a rebuilt
-     * group can restore the user's choice. Session-only (in-memory), mirrors
-     * {@link mchorse.bbs_mod.ui.framework.elements.UISection}'s remembering.
-     */
-    private static final Map<String, Boolean> STATES = new HashMap<>();
-
     public List<UIKeyframeElement> children = new ArrayList<>();
     public boolean collapsed = true;
 
@@ -27,14 +20,17 @@ public class UIKeyframeGroup extends UIKeyframeElement
     }
 
     /**
-     * Remember this group's collapsed state across rebuilds, keyed by {@code id}: seed the
-     * current state from what was stored last (falling back to the present default), and
-     * persist every later toggle under that id.
+     * Remember this group's collapsed state across rebuilds and restarts, keyed by {@code id}: seed
+     * the current state from what was stored last (falling back to the present default), and persist
+     * every later toggle under that id. Shares the global {@link BBSSettings#sectionStates} store
+     * with {@link mchorse.bbs_mod.ui.framework.elements.UISection}.
      */
     public UIKeyframeGroup rememberAs(String id)
     {
         this.id = id;
-        this.collapsed = STATES.getOrDefault(id, this.collapsed);
+
+        ValueSections states = BBSSettings.sectionStates;
+        this.collapsed = states == null ? this.collapsed : states.get(id, this.collapsed);
 
         return this;
     }
@@ -48,9 +44,9 @@ public class UIKeyframeGroup extends UIKeyframeElement
     {
         this.collapsed = collapsed;
 
-        if (this.id != null)
+        if (this.id != null && BBSSettings.sectionStates != null)
         {
-            STATES.put(this.id, collapsed);
+            BBSSettings.sectionStates.set(this.id, collapsed);
         }
     }
 

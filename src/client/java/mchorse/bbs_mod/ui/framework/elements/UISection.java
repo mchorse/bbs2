@@ -1,7 +1,9 @@
 package mchorse.bbs_mod.ui.framework.elements;
 
 import mchorse.bbs_mod.BBSColors;
+import mchorse.bbs_mod.BBSSettings;
 import mchorse.bbs_mod.l10n.keys.IKey;
+import mchorse.bbs_mod.settings.values.ui.ValueSections;
 import mchorse.bbs_mod.ui.framework.UIContext;
 import mchorse.bbs_mod.ui.framework.elements.utils.FontRenderer;
 import mchorse.bbs_mod.ui.framework.elements.utils.UILabel;
@@ -10,18 +12,16 @@ import mchorse.bbs_mod.ui.utils.UIConstants;
 import mchorse.bbs_mod.ui.utils.icons.Icons;
 import mchorse.bbs_mod.utils.colors.Colors;
 
-import java.util.HashMap;
-import java.util.Map;
-
 /**
  * A collapsible section: a clickable header bar (a fold arrow and a title sitting
  * inside a tinted card) and a body of fields that toggles open and closed. Put any
  * parameters into {@link #fields} and stack sections inside a scroll view.
  *
  * <p>Call {@link #rememberAs(String)} to make the section remember whether the user last
- * left it expanded or collapsed, so it restores that choice even after the panel is rebuilt.
- * That memory is static and session-only. Until then the state is per-instance and resets on
- * rebuild.</p>
+ * left it expanded or collapsed, so it restores that choice even after the panel is rebuilt or
+ * the game is restarted. The memory is global and persistent — it's stored in
+ * {@link BBSSettings#sectionStates}, keyed by the given id. Until then the state is per-instance
+ * and resets on rebuild.</p>
  */
 public class UISection extends UIElement
 {
@@ -29,12 +29,6 @@ public class UISection extends UIElement
     private static final int ARROW_SIZE = 8;
     private static final float HOVER_HIGHLIGHT_ALPHA = 0.15F;
     private static final int FIELDS_TOP_MARGIN = 5;
-
-    /**
-     * Remembers, keyed by section id, whether a section was last left expanded or collapsed,
-     * so a rebuilt section can restore the user's choice. Session-only (in-memory).
-     */
-    private static final Map<String, Boolean> STATES = new HashMap<>();
 
     public UILabel title;
     public UIElement fields;
@@ -89,15 +83,17 @@ public class UISection extends UIElement
     }
 
     /**
-     * Remember this section's open/closed state across rebuilds, keyed by {@code id}: seed the
-     * current state from what was stored last (falling back to the present default), and persist
-     * every later toggle under that id.
+     * Remember this section's open/closed state across rebuilds and restarts, keyed by {@code id}:
+     * seed the current state from what was stored last (falling back to the present default), and
+     * persist every later toggle under that id.
      */
     public void rememberAs(String id)
     {
         this.id = id;
 
-        this.setExpanded(STATES.getOrDefault(id, this.expanded));
+        ValueSections states = BBSSettings.sectionStates;
+
+        this.setExpanded(states == null ? this.expanded : states.get(id, this.expanded));
     }
 
     public UISection title(IKey title)
@@ -137,9 +133,9 @@ public class UISection extends UIElement
 
         this.expanded = expanded;
 
-        if (this.id != null)
+        if (this.id != null && BBSSettings.sectionStates != null)
         {
-            STATES.put(this.id, expanded);
+            BBSSettings.sectionStates.set(this.id, expanded);
         }
 
         if (expanded)
