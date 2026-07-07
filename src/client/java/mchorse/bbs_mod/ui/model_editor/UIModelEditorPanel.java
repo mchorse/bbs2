@@ -110,10 +110,11 @@ public class UIModelEditorPanel extends UIDataDashboardPanel<ModelEditorData>
              * stays gated on there being a target group, so it only shows in model/animation */
             () -> this.data != null,
             this::getGizmoGroup,
-            () -> this.mode == Mode.ANIMATION ? this.animationView.getPoseTransform() : this.modelView.getGroupTransform(),
+            () -> this.mode == Mode.ANIMATION ? this.animationView.getPoseTransform() : this.modelView.getActiveTransform(),
             this::pickBone,
             () -> this.mode == Mode.ANIMATION
         );
+        this.renderer.setGizmoCube(() -> this.mode == Mode.MODEL ? this.modelView.getGizmoCube() : null);
         this.renderer.setupElementPicking(() -> this.mode == Mode.MODEL, this::pickElement);
 
         /* The dope sheet spans the full editor width along the bottom; the
@@ -369,7 +370,9 @@ public class UIModelEditorPanel extends UIDataDashboardPanel<ModelEditorData>
     {
         if (this.mode == Mode.MODEL)
         {
-            return this.modelView.getSelectedGroup();
+            /* the owning group of a selected cube (so the cube gizmo can walk to
+             * its frame), or the selected group itself */
+            return this.modelView.getGizmoOwnerGroup();
         }
         else if (this.mode == Mode.ANIMATION)
         {

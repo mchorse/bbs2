@@ -14,6 +14,7 @@ import mchorse.bbs_mod.ui.framework.elements.UISection;
 import mchorse.bbs_mod.ui.framework.elements.buttons.UIButton;
 import mchorse.bbs_mod.ui.framework.elements.input.UIPropTransform;
 import mchorse.bbs_mod.ui.framework.elements.input.UITrackpad;
+import mchorse.bbs_mod.ui.framework.elements.input.gizmo.UIGizmoTransformEditor;
 import mchorse.bbs_mod.ui.framework.elements.input.list.UIStringList;
 import mchorse.bbs_mod.ui.framework.elements.input.text.UITextbox;
 import mchorse.bbs_mod.ui.framework.elements.overlay.UILabelOverlayPanel;
@@ -57,13 +58,20 @@ public class UIModelModeEditor extends UIScrollView
     private final Transform groupProxy = new Transform();
     private ModelGroup boundGroup;
 
-    /* Cube properties */
+    /* Cube properties. The gizmo drives an invisible transform controller (the
+     * numeric fields double as its readout); translate moves the whole cube,
+     * rotate spins it about its pivot — both against a proxy synced to the cube. */
     private UISection cubeSection;
     private UIVector cubeFrom;
     private UIVector cubeSize;
     private UIVector cubePivot;
     private UIVector cubeRotate;
     private UITrackpad cubeInflate;
+    private UIGizmoTransformEditor cubeTransform;
+    private final Transform cubeProxy = new Transform();
+    private ModelCube boundCube;
+    /** The cube's inflate at the start of a gizmo gesture — scaling grows/shrinks it from here. */
+    private float baseInflate;
 
     /* Mesh properties */
     private UISection meshSection;
@@ -189,6 +197,63 @@ public class UIModelModeEditor extends UIScrollView
         this.panel.markDirty();
     }
 
+    /**
+     * Snapshot the cube's inflate when a gizmo gesture begins and reset the
+     * proxy scale to 1, so scaling grows/shrinks the cube from its current
+     * inflate (see {@link #cubeTransformChanged}).
+     */
+    private void cubeEditStart()
+    {
+        ModelCube cube = this.getSelectedCube();
+
+        this.baseInflate = cube == null ? 0F : cube.inflate;
+        this.cubeProxy.scale.set(1F, 1F, 1F);
+    }
+
+    /**
+     * Sync a cube gizmo edit back onto the cube. Translate moves the whole cube —
+     * the box (origin) follows the pivot so they stay put relative to each other;
+     * rotate becomes the cube's own euler (converted back to degrees); scale drives
+     * the inflate (cubes have no real scale, so scaling expands/contracts them
+     * uniformly, proportional to the cube's size so it feels like scaling).
+     */
+    private void cubeTransformChanged()
+    {
+        ModelCube cube = this.boundCube;
+        Model model = this.model();
+
+        if (cube == null || model == null)
+        {
+            return;
+        }
+
+        cube.origin.add(
+            this.cubeProxy.translate.x - cube.pivot.x,
+            this.cubeProxy.translate.y - cube.pivot.y,
+            this.cubeProxy.translate.z - cube.pivot.z
+        );
+        cube.pivot.set(this.cubeProxy.translate);
+        cube.rotate.set(
+            MathUtils.toDeg(this.cubeProxy.rotate.x),
+            MathUtils.toDeg(this.cubeProxy.rotate.y),
+            MathUtils.toDeg(this.cubeProxy.rotate.z)
+        );
+
+        float averageScale = (this.cubeProxy.scale.x + this.cubeProxy.scale.y + this.cubeProxy.scale.z) / 3F;
+        float averageSize = Math.max((cube.size.x + cube.size.y + cube.size.z) / 3F, 1F);
+
+        cube.inflate = this.baseInflate + (averageScale - 1F) * (averageSize * 0.5F);
+
+        cube.generateQuads(model.textureWidth, model.textureHeight);
+        this.panel.geometryChanged();
+
+        /* keep the numeric rows in step with the drag */
+        this.cubeFrom.refresh();
+        this.cubePivot.refresh();
+        this.cubeRotate.refresh();
+        this.cubeInflate.setValue(cube.inflate);
+    }
+
     private void createCubeSection()
     {
         this.cubeFrom = new UIVector(this::cubeChanged);
@@ -217,6 +282,17 @@ public class UIModelModeEditor extends UIScrollView
                 UIOverlay.addOverlay(this.getContext(), new UICubeUVOverlayPanel(this.panel, model, cube));
             }
         });
+
+        /* Invisible gizmo controller for the selected cube — no trackpads of its
+         * own (the numeric rows below show the values); it only ticks the drag,
+         * receives G/R + numeric keys and hosts the accept/reject overlay. Gated
+         * on a cube being selected so it never fights the group gizmo. */
+        this.cubeTransform = new UIGizmoTransformEditor();
+        this.cubeTransform.enableHotkeys(() -> this.getSelectedCube() != null);
+        this.cubeTransform.callbacks(() -> {}, this::cubeTransformChanged);
+        this.cubeTransform.editStart(this::cubeEditStart);
+        this.cubeTransform.hotkeyDrag(() -> this.panel.renderer.buildGizmoDrag());
+        this.add(this.cubeTransform);
 
         this.cubeSection = new UISection(UIKeys.MODEL_EDITOR_MODEL_CUBE);
         this.cubeSection.rememberAs("model_editor_model_cube");
@@ -280,7 +356,31 @@ public class UIModelModeEditor extends UIScrollView
         return row != null && row.isGroup() ? row.group : null;
     }
 
-    private ModelCube getSelectedCube()
+    /**
+     * The group the gizmo edits within: the selected group, or the owning group
+     * of a selected cube (so the cube gizmo can walk to its frame). Mesh rows
+     * have no gizmo, so they report none.
+     */
+    public ModelGroup getGizmoOwnerGroup()
+    {
+        Row row = this.getSelectedRow();
+
+        return row == null || row.mesh != null ? null : row.group;
+    }
+
+    /** The cube the gizmo edits, or null when a group (or nothing) is selected. */
+    public ModelCube getGizmoCube()
+    {
+        return this.getSelectedCube();
+    }
+
+    /** The transform controller the viewport gizmo should drive for the current selection. */
+    public UIGizmoTransformEditor getActiveTransform()
+    {
+        return this.getSelectedCube() != null ? this.cubeTransform : this.groupTransform;
+    }
+
+    public ModelCube getSelectedCube()
     {
         Row row = this.getSelectedRow();
 
@@ -530,7 +630,23 @@ public class UIModelModeEditor extends UIScrollView
         {
             cube.generateQuads(model.textureWidth, model.textureHeight);
             this.panel.geometryChanged();
+
+            /* keep the gizmo proxy in step with numeric edits — otherwise the
+             * next gizmo drag snapshots the stale proxy and snaps the cube back,
+             * discarding the field change (pivot/rotation are what the proxy holds) */
+            this.syncCubeProxy(cube);
         }
+    }
+
+    /** Refresh the gizmo proxy from the cube (translate = pivot, rotate = cube's euler). */
+    private void syncCubeProxy(ModelCube cube)
+    {
+        this.cubeProxy.translate.set(cube.pivot);
+        this.cubeProxy.rotate.set(
+            MathUtils.toRad(cube.rotate.x),
+            MathUtils.toRad(cube.rotate.y),
+            MathUtils.toRad(cube.rotate.z)
+        );
     }
 
     private void meshChanged()
@@ -695,6 +811,8 @@ public class UIModelModeEditor extends UIScrollView
             this.groupTransform.setTransform(null);
         }
 
+        this.boundCube = cube;
+
         if (cube != null)
         {
             this.cubeFrom.bind(() -> cube.origin);
@@ -702,6 +820,16 @@ public class UIModelModeEditor extends UIScrollView
             this.cubePivot.bind(() -> cube.pivot);
             this.cubeRotate.bind(() -> cube.rotate);
             this.cubeInflate.setValue(cube.inflate);
+
+            /* the gizmo proxy's translate is the pivot (the anchor it moves), its
+             * rotate the cube's own euler — scale is unused (cubes have no scale) */
+            this.syncCubeProxy(cube);
+            this.cubeProxy.scale.set(1F, 1F, 1F);
+            this.cubeTransform.setTransform(this.cubeProxy);
+        }
+        else
+        {
+            this.cubeTransform.setTransform(null);
         }
 
         if (mesh != null && !mesh.external)
@@ -783,7 +911,18 @@ public class UIModelModeEditor extends UIScrollView
         {
             this.target = target;
 
-            Vector3f vector = target.get();
+            this.refresh();
+        }
+
+        /** Re-read the bound vector into the trackpads (e.g. after a gizmo edit). */
+        public void refresh()
+        {
+            if (this.target == null)
+            {
+                return;
+            }
+
+            Vector3f vector = this.target.get();
 
             this.x.setValue(vector.x);
             this.y.setValue(vector.y);

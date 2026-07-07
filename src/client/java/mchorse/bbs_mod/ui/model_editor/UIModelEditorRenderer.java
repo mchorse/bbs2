@@ -35,6 +35,7 @@ import mchorse.bbs_mod.ui.utils.StencilFormFramebuffer;
 import mchorse.bbs_mod.utils.MathUtils;
 import mchorse.bbs_mod.utils.MatrixStackUtils;
 import mchorse.bbs_mod.utils.Pair;
+import mchorse.bbs_mod.utils.pose.Transform;
 import mchorse.bbs_mod.utils.colors.Color;
 import mchorse.bbs_mod.utils.colors.Colors;
 import net.minecraft.client.MinecraftClient;
@@ -70,6 +71,7 @@ public class UIModelEditorRenderer extends UIModelRenderer implements GizmoViewp
     /* Gizmo + picking wiring (set up by the panel) */
     private Supplier<Boolean> interactive = () -> false;
     private Supplier<ModelGroup> gizmoGroup = () -> null;
+    private Supplier<ModelCube> gizmoCube = () -> null;
     private Supplier<UIGizmoTransformEditor> gizmoTransform = () -> null;
     private Consumer<String> bonePicker = (bone) -> {};
     private Supplier<Boolean> gizmoChannelSpace = () -> false;
@@ -158,6 +160,16 @@ public class UIModelEditorRenderer extends UIModelRenderer implements GizmoViewp
     {
         this.elementPickable = pickable;
         this.elementPicker = picker;
+    }
+
+    /**
+     * Supplies the cube the gizmo edits, or null to edit the group. When set the
+     * gizmo sits at the cube's pivot and its transform editor drives the cube's
+     * own move/rotate (the owning group still comes from {@code gizmoGroup}).
+     */
+    public void setGizmoCube(Supplier<ModelCube> cube)
+    {
+        this.gizmoCube = cube;
     }
 
     /* Rendering */
@@ -254,7 +266,8 @@ public class UIModelEditorRenderer extends UIModelRenderer implements GizmoViewp
         }
 
         ModelGroup group = this.gizmoGroup.get();
-        Matrix4f origin = this.computeGroupMatrix(group);
+        ModelCube cube = this.gizmoCube.get();
+        Matrix4f origin = cube != null ? this.computeCubeMatrix(group, cube) : this.computeGroupMatrix(group);
 
         if (origin == null)
         {
@@ -299,6 +312,32 @@ public class UIModelEditorRenderer extends UIModelRenderer implements GizmoViewp
     private Matrix4f computeGroupMatrix(ModelGroup group)
     {
         return this.computeGroupPivotMatrix(group, false);
+    }
+
+    /**
+     * A cube's pivot matrix (pre Y-flip): its owning group's full render matrix
+     * — where the cube is actually drawn — translated to the cube's pivot and
+     * turned by the cube's own rotation, so the gizmo's handles and rings sit on
+     * the cube's LOCAL axes (rotate the cube and the gizmo rotates with it). The
+     * translate Jacobian still maps to group space, so dragging a handle moves
+     * the cube along that local axis. The rotation is applied about the pivot, so
+     * it doesn't shift the gizmo's origin (still the pivot the Jacobian samples).
+     */
+    private Matrix4f computeCubeMatrix(ModelGroup group, ModelCube cube)
+    {
+        if (group == null || group.index < 0 || !(this.model.getModel() instanceof Model model) || group.index >= this.walkGroupMatrices(model).matrices.size())
+        {
+            return null;
+        }
+
+        Matrix4f pivot = new Matrix4f(this.walkGroupMatrices(model).matrices.get(group.index));
+
+        pivot.translate(cube.pivot.x / 16F, cube.pivot.y / 16F, cube.pivot.z / 16F);
+        pivot.rotateZ(MathUtils.toRad(cube.rotate.z));
+        pivot.rotateY(MathUtils.toRad(cube.rotate.y));
+        pivot.rotateX(MathUtils.toRad(cube.rotate.x));
+
+        return pivot;
     }
 
     /**
@@ -774,6 +813,13 @@ public class UIModelEditorRenderer extends UIModelRenderer implements GizmoViewp
             return null;
         }
 
+        ModelCube cube = this.gizmoCube.get();
+
+        if (cube != null)
+        {
+            return this.buildCubeGizmoDrag(drag, model, group);
+        }
+
         drag.setJacobian(GizmoDrag.computeTranslateJacobian(
             group.initial,
             () -> this.sampleGroupOrigin(group).getTranslation(new Vector3f())
@@ -784,6 +830,46 @@ public class UIModelEditorRenderer extends UIModelRenderer implements GizmoViewp
         ));
 
         return drag;
+    }
+
+    /**
+     * Ray-drag context for the cube gizmo. The edited transform is the cube's
+     * proxy — its {@code translate} is the pivot (in model units, so /16 to reach
+     * the world) and its {@code rotate} the cube's own euler — both mapped through
+     * the owning group's render frame. Translate moves the whole cube; rotate
+     * spins it about its pivot.
+     */
+    private GizmoDrag buildCubeGizmoDrag(GizmoDrag drag, Model model, ModelGroup group)
+    {
+        UIGizmoTransformEditor editor = this.gizmoTransform.get();
+        Transform transform = editor == null ? null : editor.getTransform();
+
+        if (transform == null || group.index < 0 || group.index >= this.walkGroupMatrices(model).matrices.size())
+        {
+            return null;
+        }
+
+        Matrix4f world = new Matrix4f().rotateY(MathUtils.PI).mul(this.walkGroupMatrices(model).matrices.get(group.index));
+
+        drag.setJacobian(GizmoDrag.computeTranslateJacobian(
+            transform,
+            () -> world.transformPosition(new Vector3f(transform.translate).div(16F))
+        ));
+        drag.setRotateAxes(GizmoDrag.computeRotateAxes(
+            transform,
+            () -> MatrixStackUtils.stripScale(this.cubeWorldRotation(world, transform))
+        ));
+
+        return drag;
+    }
+
+    /** The cube's world orientation: its owning group's frame with the cube's own Z·Y·X euler (radians) on top. */
+    private Matrix4f cubeWorldRotation(Matrix4f world, Transform transform)
+    {
+        return new Matrix4f(world)
+            .rotateZ(transform.rotate.z)
+            .rotateY(transform.rotate.y)
+            .rotateX(transform.rotate.x);
     }
 
     /**
