@@ -32,6 +32,7 @@ import mchorse.bbs_mod.ui.utils.GizmoDrag;
 import mchorse.bbs_mod.ui.utils.GizmoInteraction;
 import mchorse.bbs_mod.ui.utils.GizmoViewport;
 import mchorse.bbs_mod.ui.utils.StencilFormFramebuffer;
+import mchorse.bbs_mod.ui.utils.TransformSpace;
 import mchorse.bbs_mod.utils.MathUtils;
 import mchorse.bbs_mod.utils.MatrixStackUtils;
 import mchorse.bbs_mod.utils.Pair;
@@ -47,6 +48,7 @@ import net.minecraft.client.render.OverlayTexture;
 import net.minecraft.client.util.math.MatrixStack;
 import net.minecraft.client.render.BufferBuilder;
 import net.minecraft.util.math.RotationAxis;
+import org.joml.Matrix3f;
 import org.joml.Matrix4f;
 import org.joml.Vector3f;
 import org.lwjgl.opengl.GL11;
@@ -316,11 +318,13 @@ public class UIModelEditorRenderer extends UIModelRenderer implements GizmoViewp
 
     /**
      * A cube's pivot matrix (pre Y-flip): its owning group's full render matrix
-     * — where the cube is actually drawn — translated to the cube's pivot and
-     * turned by the cube's own rotation, so the gizmo's handles and rings sit on
-     * the cube's LOCAL axes (rotate the cube and the gizmo rotates with it). The
-     * translate Jacobian still maps to group space, so dragging a handle moves
-     * the cube along that local axis. The rotation is applied about the pivot, so
+     * — where the cube is actually drawn — translated to the cube's pivot. In
+     * LOCAL space it's also turned by the cube's own rotation, so the gizmo's
+     * handles and rings sit on the cube's own axes (rotate the cube and the gizmo
+     * rotates with it); in PARENT/WORLD space the rotation is skipped so the
+     * handles stay on the owning group's (parent) axes. The translate Jacobian
+     * always maps to group space, so dragging a handle moves the cube along
+     * whichever axis the space picked. The rotation is applied about the pivot, so
      * it doesn't shift the gizmo's origin (still the pivot the Jacobian samples).
      */
     private Matrix4f computeCubeMatrix(ModelGroup group, ModelCube cube)
@@ -333,11 +337,29 @@ public class UIModelEditorRenderer extends UIModelRenderer implements GizmoViewp
         Matrix4f pivot = new Matrix4f(this.walkGroupMatrices(model).matrices.get(group.index));
 
         pivot.translate(cube.pivot.x / 16F, cube.pivot.y / 16F, cube.pivot.z / 16F);
-        pivot.rotateZ(MathUtils.toRad(cube.rotate.z));
-        pivot.rotateY(MathUtils.toRad(cube.rotate.y));
-        pivot.rotateX(MathUtils.toRad(cube.rotate.x));
+
+        if (this.gizmoCubeLocalSpace())
+        {
+            pivot.rotateZ(MathUtils.toRad(cube.rotate.z));
+            pivot.rotateY(MathUtils.toRad(cube.rotate.y));
+            pivot.rotateX(MathUtils.toRad(cube.rotate.x));
+        }
 
         return pivot;
+    }
+
+    /**
+     * Whether the cube gizmo orients to the cube's OWN rotation. Only LOCAL space
+     * does (the cube's rotated axes); PARENT keeps the owning group's axes and
+     * WORLD the world axes — for this editor both of those are the group frame, so
+     * neither applies the cube's own rotation. Matches {@link TransformSpace}: LOCAL
+     * = own axes, PARENT = parent axes, WORLD = world axes.
+     */
+    private boolean gizmoCubeLocalSpace()
+    {
+        UIGizmoTransformEditor editor = this.gizmoTransform.get();
+
+        return editor != null && editor.getSpace() == TransformSpace.LOCAL;
     }
 
     /**
@@ -851,6 +873,16 @@ public class UIModelEditorRenderer extends UIModelRenderer implements GizmoViewp
 
         Matrix4f world = new Matrix4f().rotateY(MathUtils.PI).mul(this.walkGroupMatrices(model).matrices.get(group.index));
 
+        /* Orient the handles from the CURRENT space here, not off the last-rendered
+         * gizmo: a hotkey op forces WORLD before the next frame draws, so the
+         * rendered placement still carries the previous space's rotation for a
+         * frame — reading it would drag along stale local axes while the space
+         * already reads WORLD. LOCAL follows the cube's own rotation; WORLD/PARENT
+         * stay on the owning group's axes. */
+        Matrix4f oriented = this.gizmoCubeLocalSpace() ? this.cubeWorldRotation(world, transform) : new Matrix4f(world);
+
+        this.setNormalizedAxes(drag.gizmoWorldAxes, oriented);
+
         drag.setJacobian(GizmoDrag.computeTranslateJacobian(
             transform,
             () -> world.transformPosition(new Vector3f(transform.translate).div(16F))
@@ -861,6 +893,25 @@ public class UIModelEditorRenderer extends UIModelRenderer implements GizmoViewp
         ));
 
         return drag;
+    }
+
+    /** Copy a matrix's 3x3 into {@code target} with unit-length columns (the gizmo's world axes convention). */
+    private void setNormalizedAxes(Matrix3f target, Matrix4f source)
+    {
+        Matrix3f axes = source.get3x3(new Matrix3f());
+        Vector3f column = new Vector3f();
+
+        for (int i = 0; i < 3; i++)
+        {
+            axes.getColumn(i, column);
+
+            if (column.lengthSquared() > 1.0E-8F)
+            {
+                axes.setColumn(i, column.normalize());
+            }
+        }
+
+        target.set(axes);
     }
 
     /** The cube's world orientation: its owning group's frame with the cube's own Z·Y·X euler (radians) on top. */
