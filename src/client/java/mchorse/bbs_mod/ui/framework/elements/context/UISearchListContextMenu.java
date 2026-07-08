@@ -34,7 +34,7 @@ public class UISearchListContextMenu <T> extends UIContextMenu
 
         this.labels = new UISearchList<>(new UILabelList<>((list) -> this.accept(list.get(0))));
         this.labels.label(title);
-        this.labels.full(this);
+        this.labels.relative(this).xy(5, 5).w(1F, -10).hTo(this.area, 1F, -5);
 
         for (Label<T> label : keys)
         {
@@ -96,16 +96,17 @@ public class UISearchListContextMenu <T> extends UIContextMenu
     @Override
     public void setMouse(UIContext context)
     {
-        int w = 120;
+        int w = 110;
 
         for (Label<T> label : this.labels.list.getList())
         {
-            w = Math.max(w, context.batcher.getFont().getWidth(label.title.get()) + 30);
+            w = Math.max(w, context.batcher.getFont().getWidth(label.title.get()) + 20);
         }
 
         int rows = Math.min(this.labels.list.getList().size(), MAX_ROWS);
-        int h = SEARCH_HEIGHT + rows * this.labels.list.scroll.scrollItemSize;
+        int content = SEARCH_HEIGHT + rows * this.labels.list.scroll.scrollItemSize;
 
-        this.set(context.mouseX(), context.mouseY(), Math.min(w, 260), h).bounds(context.menu.overlay, 5);
+        /* 5px padding on every side, exactly like UIDataContextMenu */
+        this.set(context.mouseX(), context.mouseY(), 10 + Math.min(w, 250), 10 + content).bounds(context.menu.overlay, 5);
     }
 }

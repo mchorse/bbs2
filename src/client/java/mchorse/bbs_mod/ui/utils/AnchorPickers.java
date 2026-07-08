@@ -9,8 +9,7 @@ import mchorse.bbs_mod.l10n.keys.IKey;
 import mchorse.bbs_mod.ui.UIKeys;
 import mchorse.bbs_mod.ui.film.UIFilmPanel;
 import mchorse.bbs_mod.ui.framework.UIContext;
-import mchorse.bbs_mod.ui.utils.icons.Icons;
-import mchorse.bbs_mod.utils.colors.Colors;
+import mchorse.bbs_mod.ui.framework.elements.context.UISearchListContextMenu;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -30,28 +29,30 @@ public class AnchorPickers
         UIFilmPanel panel = children.isEmpty() ? null : children.get(0);
         List<Replay> replays = panel != null ? panel.getData().replays.getList() : null;
 
-        context.replaceContextMenu((menu) ->
+        List<Label<Integer>> labels = new ArrayList<>();
+
+        labels.add(new Label<>(UIKeys.GENERAL_NONE, -1));
+
+        for (int i = 0; i < entities.size(); i++)
         {
-            menu.action(Icons.CLOSE, UIKeys.GENERAL_NONE, Colors.NEGATIVE, () -> callback.accept(-1));
+            IEntity entity = entities.get(i);
 
-            for (int i = 0; i < entities.size(); i++)
+            if (entity == null)
             {
-                final int actor = i;
-                IEntity entity = entities.get(i);
-
-                if (entity == null)
-                {
-                    continue;
-                }
-
-                Replay replay = replays == null ? null : replays.get(i);
-                Form form = entity.getForm();
-                String stringLabel = i + (replay != null ? " - " + replay.getName() : (form == null ? "" : " - " + form.getFormIdOrName()));
-                IKey label = IKey.constant(stringLabel);
-
-                menu.action(Icons.CLOSE, label, actor == value, () -> callback.accept(actor));
+                continue;
             }
-        });
+
+            Replay replay = replays == null ? null : replays.get(i);
+            Form form = entity.getForm();
+            String stringLabel = i + (replay != null ? " - " + replay.getName() : (form == null ? "" : " - " + form.getFormIdOrName()));
+
+            labels.add(new Label<>(IKey.constant(stringLabel), i));
+        }
+
+        UISearchListContextMenu<Integer> menu = new UISearchListContextMenu<>(UIKeys.GENERIC_KEYFRAMES_ANCHOR_PICK_ACTOR, labels, (label) -> callback.accept(label.value));
+
+        context.replaceContextMenu(menu);
+        menu.set(value);
     }
 
     public static void displayAttachments(UIFilmPanel panel, int index, String value, Consumer<String> consumer)
@@ -66,19 +67,21 @@ public class AnchorPickers
         Form form = entity.getForm();
         List<String> attachments = new ArrayList<>(FormUtilsClient.getRenderer(form).collectMatrices(entity, 0F).keySet());
 
-        attachments.sort(String::compareToIgnoreCase);
-
         if (attachments.isEmpty())
         {
             return;
         }
 
-        panel.getContext().replaceContextMenu((menu) ->
+        List<Label<String>> labels = new ArrayList<>();
+
+        for (String attachment : attachments)
         {
-            for (String attachment : attachments)
-            {
-                menu.action(Icons.LIMB, IKey.constant(attachment), attachment.equals(value), () -> consumer.accept(attachment));
-            }
-        });
+            labels.add(new Label<>(IKey.constant(attachment), attachment));
+        }
+
+        UISearchListContextMenu<String> menu = new UISearchListContextMenu<>(UIKeys.GENERIC_KEYFRAMES_ANCHOR_PICK_ATTACHMENT, labels, (label) -> consumer.accept(label.value));
+
+        panel.getContext().replaceContextMenu(menu);
+        menu.set(value);
     }
 }
