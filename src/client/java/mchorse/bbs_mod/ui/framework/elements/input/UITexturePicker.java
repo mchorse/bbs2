@@ -312,6 +312,20 @@ public class UITexturePicker extends UIElement implements IImportPathProvider, I
                 super.setPath(folder, fastForward);
                 UITexturePicker.this.onFolderChanged();
             }
+
+            @Override
+            protected void onSelectionMoved()
+            {
+                /* Auto-pick the newly highlighted entry so arrow navigation commits the texture
+                 * without needing Enter. Folders are only highlighted (Enter steps into them); the
+                 * pick is non-navigating so it doesn't collapse a flat search result mid-browse. */
+                UIFileLinkList.FileLink link = this.getCurrentFirst();
+
+                if (link != null && !link.folder)
+                {
+                    UITexturePicker.this.selectLink(link.link, false);
+                }
+            }
         };
         this.picker.filter((l) -> l.path.endsWith("/") || l.path.endsWith(".png")).cancelScrollEdge();
     }
@@ -960,21 +974,9 @@ public class UITexturePicker extends UIElement implements IImportPathProvider, I
 
             return true;
         }
-        else if (context.isHeld(GLFW.GLFW_KEY_UP))
+        else if (this.picker.navigateArrows(context))
         {
-            return this.moveCurrent(0, -1, Window.isShiftPressed());
-        }
-        else if (context.isHeld(GLFW.GLFW_KEY_DOWN))
-        {
-            return this.moveCurrent(0, 1, Window.isShiftPressed());
-        }
-        else if (this.picker.isGrid() && context.isHeld(GLFW.GLFW_KEY_LEFT))
-        {
-            return this.moveCurrent(-1, 0, false);
-        }
-        else if (this.picker.isGrid() && context.isHeld(GLFW.GLFW_KEY_RIGHT))
-        {
-            return this.moveCurrent(1, 0, false);
+            return true;
         }
         else if (context.isPressed(GLFW.GLFW_KEY_ESCAPE))
         {
@@ -1002,41 +1004,6 @@ public class UITexturePicker extends UIElement implements IImportPathProvider, I
         }
 
         return super.subKeyPressed(context);
-    }
-
-    /**
-     * Move the file-list selection by ({@code dx}, {@code dy}). In grid mode both axes navigate the
-     * grid (with cardinal cycling); in list mode only vertical movement applies ({@code top} jumps to
-     * the ends). Horizontal movement in list mode is a no-op.
-     */
-    protected boolean moveCurrent(int dx, int dy, boolean top)
-    {
-        boolean moved;
-
-        if (this.picker.isGrid())
-        {
-            moved = this.picker.moveGrid(dx, dy);
-        }
-        else if (dy != 0)
-        {
-            moved = this.picker.moveIndex(dy, top);
-        }
-        else
-        {
-            return false;
-        }
-
-        /* Auto-pick the newly highlighted entry so arrow navigation commits the texture without
-         * needing Enter. Folders are only highlighted (Enter steps into them); the pick is
-         * non-navigating so it doesn't collapse a flat search result mid-browse. */
-        UIFileLinkList.FileLink link = this.picker.getCurrentFirst();
-
-        if (link != null && !link.folder)
-        {
-            this.selectLink(link.link, false);
-        }
-
-        return moved;
     }
 
     @Override

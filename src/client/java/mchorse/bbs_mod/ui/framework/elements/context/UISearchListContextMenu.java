@@ -33,6 +33,7 @@ public class UISearchListContextMenu <T> extends UIContextMenu
         this.callback = callback;
 
         this.labels = new UISearchList<>(new UILabelList<>((list) -> this.accept(list.get(0))));
+        this.labels.list.keyNavigation();
         this.labels.label(title);
         this.labels.relative(this).xy(5, 5).w(1F, -10).hTo(this.area, 1F, -5);
 

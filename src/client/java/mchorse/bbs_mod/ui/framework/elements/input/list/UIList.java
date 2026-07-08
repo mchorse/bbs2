@@ -8,6 +8,7 @@ import mchorse.bbs_mod.ui.utils.Scroll;
 import mchorse.bbs_mod.ui.utils.keys.KeyCodes;
 import mchorse.bbs_mod.utils.Pair;
 import mchorse.bbs_mod.utils.colors.Colors;
+import org.lwjgl.glfw.GLFW;
 
 import java.util.ArrayList;
 import java.util.Collection;
@@ -61,6 +62,11 @@ public abstract class UIList <T> extends UIElement
      */
     public boolean sorting;
 
+    /**
+     * Whether up/down (and Enter) drive the selection via the keyboard; see {@link #navigateByKey}.
+     */
+    public boolean keyNavigation;
+
     public int background;
 
     private String filter = "";
@@ -111,6 +117,18 @@ public abstract class UIList <T> extends UIElement
     public UIList<T> sorting()
     {
         this.sorting = true;
+
+        return this;
+    }
+
+    /**
+     * Enable keyboard control of the selection: up/down move the highlight, Enter fires the
+     * selection callback (see {@link #navigateByKey}). Handy for list pickers, including ones
+     * paired with a search box — the list still receives these keys while the box is focused.
+     */
+    public UIList<T> keyNavigation()
+    {
+        this.keyNavigation = true;
 
         return this;
     }
@@ -787,6 +805,109 @@ public abstract class UIList <T> extends UIElement
         }
 
         return super.subMouseClicked(context);
+    }
+
+    @Override
+    public boolean subKeyPressed(UIContext context)
+    {
+        if (this.keyNavigation && this.navigateByKey(context))
+        {
+            return true;
+        }
+
+        return super.subKeyPressed(context);
+    }
+
+    /**
+     * Keyboard navigation for {@link #keyNavigation()} lists: {@link #navigateArrows} moves the
+     * selection and Enter commits it via {@link #keyNavigateEnter}. This lives on the list itself, so a
+     * list nested next to a focused search box still receives these keys during child dispatch — a
+     * plain textbox doesn't consume them.
+     */
+    protected boolean navigateByKey(UIContext context)
+    {
+        if (this.navigateArrows(context))
+        {
+            return true;
+        }
+
+        if (context.isPressed(GLFW.GLFW_KEY_ENTER))
+        {
+            return this.keyNavigateEnter();
+        }
+
+        return false;
+    }
+
+    /**
+     * Arrow-key movement: up/down (and grid left/right) move the selection via {@link #moveSelection},
+     * Shift jumping a plain list to its ends. Returns whether an arrow was handled. Public so a
+     * container that drives a list from its own {@code subKeyPressed} (e.g. the texture picker) can
+     * reuse this key mapping instead of duplicating it.
+     */
+    public boolean navigateArrows(UIContext context)
+    {
+        if (context.isHeld(GLFW.GLFW_KEY_UP))
+        {
+            return this.moveSelection(0, -1, Window.isShiftPressed());
+        }
+        else if (context.isHeld(GLFW.GLFW_KEY_DOWN))
+        {
+            return this.moveSelection(0, 1, Window.isShiftPressed());
+        }
+        else if (this.isGrid() && context.isHeld(GLFW.GLFW_KEY_LEFT))
+        {
+            return this.moveSelection(-1, 0, false);
+        }
+        else if (this.isGrid() && context.isHeld(GLFW.GLFW_KEY_RIGHT))
+        {
+            return this.moveSelection(1, 0, false);
+        }
+
+        return false;
+    }
+
+    /**
+     * Move the selection by ({@code dx}, {@code dy}): grid mode navigates both axes, a plain list only
+     * vertically ({@code top} jumps to the ends, horizontal is a no-op). Fires {@link #onSelectionMoved}
+     * after a move. Returns whether it counted as a move.
+     */
+    protected boolean moveSelection(int dx, int dy, boolean top)
+    {
+        boolean moved;
+
+        if (this.isGrid())
+        {
+            moved = this.moveGrid(dx, dy);
+        }
+        else if (dy != 0)
+        {
+            moved = this.moveIndex(dy, top);
+        }
+        else
+        {
+            return false;
+        }
+
+        this.onSelectionMoved();
+
+        return moved;
+    }
+
+    /**
+     * Hook fired after {@link #moveSelection} moves the highlight via the keyboard. Default does
+     * nothing; override to react (e.g. auto-preview the highlighted entry).
+     */
+    protected void onSelectionMoved()
+    {}
+
+    /**
+     * What Enter does during {@link #keyNavigation()}. Default fires the selection callback on the
+     * highlighted element; override for custom behaviour (e.g. stepping into a folder).
+     */
+    protected boolean keyNavigateEnter()
+    {
+        return this.pick(this.getIndex());
     }
 
     /**
