@@ -796,8 +796,6 @@ public class UIKeys
     public static final IKey MODEL_EDITOR_ANIMATION_REMOVE = L10n.lang("bbs.ui.model_editor.animation.remove");
     public static final IKey MODEL_EDITOR_ANIMATION_RENAME = L10n.lang("bbs.ui.model_editor.animation.rename");
     public static final IKey MODEL_EDITOR_CONFIG_ANCHOR = L10n.lang("bbs.ui.model_editor.config.anchor");
-    public static final IKey MODEL_EDITOR_CONFIG_ANIMATIONS = L10n.lang("bbs.ui.model_editor.config.animations");
-    public static final IKey MODEL_EDITOR_CONFIG_ANIMATIONS_PROMPT = L10n.lang("bbs.ui.model_editor.config.animations_prompt");
     public static final IKey MODEL_EDITOR_CONFIG_ARMOR = L10n.lang("bbs.ui.model_editor.config.armor");
     public static final IKey MODEL_EDITOR_CONFIG_BONES = L10n.lang("bbs.ui.model_editor.config.bones");
     public static final IKey MODEL_EDITOR_CONFIG_CULLING = L10n.lang("bbs.ui.model_editor.config.culling");

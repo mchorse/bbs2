@@ -14,11 +14,11 @@ import mchorse.bbs_mod.ui.framework.elements.UIScrollView;
 import mchorse.bbs_mod.ui.framework.elements.UISection;
 import mchorse.bbs_mod.ui.framework.elements.buttons.UIButton;
 import mchorse.bbs_mod.ui.framework.elements.buttons.UIIcon;
+import mchorse.bbs_mod.ui.framework.elements.context.UISearchListContextMenu;
 import mchorse.bbs_mod.ui.framework.elements.input.UITrackpad;
 import mchorse.bbs_mod.ui.framework.elements.input.gizmo.UIGizmoTransformEditor;
 import mchorse.bbs_mod.ui.framework.elements.input.list.UIStringList;
 import mchorse.bbs_mod.ui.framework.elements.input.text.UITextbox;
-import mchorse.bbs_mod.ui.framework.elements.overlay.UILabelOverlayPanel;
 import mchorse.bbs_mod.ui.framework.elements.overlay.UIOverlay;
 import mchorse.bbs_mod.ui.framework.elements.overlay.UIPromptOverlayPanel;
 import mchorse.bbs_mod.ui.utils.Label;
@@ -802,7 +802,7 @@ public class UIModelModeEditor extends UIScrollView
             }
         }
 
-        UILabelOverlayPanel<String> panel = new UILabelOverlayPanel<>(UIKeys.MODEL_EDITOR_MODEL_MOVE_GROUP, labels, (label) ->
+        UISearchListContextMenu<String> menu = new UISearchListContextMenu<>(UIKeys.MODEL_EDITOR_MODEL_MOVE_GROUP, labels, (label) ->
         {
             ModelGroup target = label.value.isEmpty() ? null : model.getGroup(label.value);
 
@@ -828,7 +828,7 @@ public class UIModelModeEditor extends UIScrollView
             this.selectGroup(group.id);
         });
 
-        UIOverlay.addOverlay(this.getContext(), panel);
+        this.getContext().replaceContextMenu(menu);
     }
 
     private void addCube(ModelGroup group)
@@ -890,7 +890,7 @@ public class UIModelModeEditor extends UIScrollView
             }
         }
 
-        UILabelOverlayPanel<String> panel = new UILabelOverlayPanel<>(UIKeys.MODEL_EDITOR_MODEL_MOVE_MESH, labels, (label) ->
+        UISearchListContextMenu<String> menu = new UISearchListContextMenu<>(UIKeys.MODEL_EDITOR_MODEL_MOVE_MESH, labels, (label) ->
         {
             ModelGroup target = model.getGroup(label.value);
 
@@ -903,7 +903,7 @@ public class UIModelModeEditor extends UIScrollView
             }
         });
 
-        UIOverlay.addOverlay(this.getContext(), panel);
+        this.getContext().replaceContextMenu(menu);
     }
 
     private void prompt(IKey title, Consumer<String> callback)

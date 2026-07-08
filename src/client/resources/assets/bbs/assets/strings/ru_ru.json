@@ -1104,8 +1104,6 @@
 	"bbs.ui.model_editor.animation.remove": "Удалить анимацию",
 	"bbs.ui.model_editor.animation.rename": "Переименовать анимацию",
 	"bbs.ui.model_editor.config.anchor": "Кость привязки",
-	"bbs.ui.model_editor.config.animations": "Внешние анимации",
-	"bbs.ui.model_editor.config.animations_prompt": "Введите ссылку на файл анимации (например assets:models/example/idle.json):",
 	"bbs.ui.model_editor.config.armor": "Броня",
 	"bbs.ui.model_editor.config.bones": "Кости",
 	"bbs.ui.model_editor.config.culling": "Отсечение задних граней",

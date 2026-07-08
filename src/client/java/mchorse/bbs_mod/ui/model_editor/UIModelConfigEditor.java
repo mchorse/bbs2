@@ -17,14 +17,12 @@ import mchorse.bbs_mod.ui.framework.elements.UISection;
 import mchorse.bbs_mod.ui.framework.elements.buttons.UIButton;
 import mchorse.bbs_mod.ui.framework.elements.buttons.UICirculate;
 import mchorse.bbs_mod.ui.framework.elements.buttons.UIToggle;
+import mchorse.bbs_mod.ui.framework.elements.context.UISearchListContextMenu;
 import mchorse.bbs_mod.ui.framework.elements.input.UIPropTransform;
 import mchorse.bbs_mod.ui.framework.elements.input.UITexturePicker;
 import mchorse.bbs_mod.ui.framework.elements.input.UITrackpad;
 import mchorse.bbs_mod.ui.framework.elements.input.list.UIStringList;
 import mchorse.bbs_mod.ui.framework.elements.input.text.UITextbox;
-import mchorse.bbs_mod.ui.framework.elements.overlay.UILabelOverlayPanel;
-import mchorse.bbs_mod.ui.framework.elements.overlay.UIOverlay;
-import mchorse.bbs_mod.ui.framework.elements.overlay.UIPromptOverlayPanel;
 import mchorse.bbs_mod.ui.framework.elements.UIScrollView;
 import mchorse.bbs_mod.ui.utils.Label;
 import mchorse.bbs_mod.ui.utils.UI;
@@ -91,9 +89,6 @@ public class UIModelConfigEditor extends UIScrollView
     private UISection poseSection;
     private UISneakingPoseEditor poseEditor;
 
-    /* External animations */
-    private UIStringList animations;
-
     private ModelEditorData data;
 
     public UIModelConfigEditor(UIModelEditorPanel panel)
@@ -112,7 +107,6 @@ public class UIModelConfigEditor extends UIScrollView
         this.createLookAt();
         this.createBones();
         this.createSneakingPose();
-        this.createAnimations();
     }
 
     /* Section construction */
@@ -371,47 +365,6 @@ public class UIModelConfigEditor extends UIScrollView
         this.poseSection.fields.add(this.poseEditor);
     }
 
-    private void createAnimations()
-    {
-        this.animations = new UIStringList(null);
-        this.animations.background().h(UIStringList.DEFAULT_HEIGHT * 4);
-        this.animations.context((menu) ->
-        {
-            menu.action(Icons.ADD, UIKeys.GENERAL_ADD, () ->
-            {
-                UIPromptOverlayPanel panel = new UIPromptOverlayPanel(
-                    UIKeys.MODEL_EDITOR_CONFIG_ANIMATIONS,
-                    UIKeys.MODEL_EDITOR_CONFIG_ANIMATIONS_PROMPT,
-                    (path) ->
-                    {
-                        if (!path.trim().isEmpty())
-                        {
-                            this.editConfig((config) -> config.animations.get().add(path.trim()));
-                            this.fillAnimations();
-                        }
-                    }
-                );
-
-                UIOverlay.addOverlay(this.getContext(), panel);
-            });
-
-            String current = this.animations.getCurrentFirst();
-
-            if (current != null)
-            {
-                menu.action(Icons.REMOVE, UIKeys.GENERAL_REMOVE, () ->
-                {
-                    this.editConfig((config) -> config.animations.get().remove(current));
-                    this.fillAnimations();
-                });
-            }
-        });
-
-        UISection section = this.section("animations", UIKeys.MODEL_EDITOR_CONFIG_ANIMATIONS);
-
-        section.fields.add(this.animations);
-    }
-
     private UISection section(String id, IKey title)
     {
         UISection section = new UISection(title);
@@ -464,10 +417,10 @@ public class UIModelConfigEditor extends UIScrollView
             labels.add(new Label<>(IKey.raw(key), key));
         }
 
-        UILabelOverlayPanel<String> panel = new UILabelOverlayPanel<>(UIKeys.MODEL_EDITOR_CONFIG_PICK_BONE, labels, (label) -> callback.accept(label.value));
+        UISearchListContextMenu<String> menu = new UISearchListContextMenu<>(UIKeys.MODEL_EDITOR_CONFIG_PICK_BONE, labels, (label) -> callback.accept(label.value));
 
-        panel.set(current);
-        UIOverlay.addOverlay(this.getContext(), panel);
+        this.getContext().replaceContextMenu(menu);
+        menu.set(current);
     }
 
     public boolean isPoseSectionExpanded()
@@ -505,7 +458,6 @@ public class UIModelConfigEditor extends UIScrollView
         this.fillFirstPerson();
         this.fillLookAt();
         this.fillBones();
-        this.fillAnimations();
 
         this.poseEditor.setPose(config.sneakingPose.get(), this.data.getModelInstance().getPoseGroup());
         this.poseEditor.fillGroups(this.model(), config.flippedParts.get(), true);
@@ -641,16 +593,6 @@ public class UIModelConfigEditor extends UIScrollView
         for (Map.Entry<String, String> entry : this.config().pickingOverrides.get().entrySet())
         {
             this.pickingOverrides.add(entry.getKey() + " → " + entry.getValue());
-        }
-    }
-
-    private void fillAnimations()
-    {
-        this.animations.clear();
-
-        if (this.data != null)
-        {
-            this.animations.add(this.config().animations.get());
         }
     }
 

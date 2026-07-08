@@ -1104,8 +1104,6 @@
 	"bbs.ui.model_editor.animation.remove": "Remove animation",
 	"bbs.ui.model_editor.animation.rename": "Rename animation",
 	"bbs.ui.model_editor.config.anchor": "Anchor bone",
-	"bbs.ui.model_editor.config.animations": "External animations",
-	"bbs.ui.model_editor.config.animations_prompt": "Enter an animation file's link (e.g. assets:models/example/idle.json):",
 	"bbs.ui.model_editor.config.armor": "Armor",
 	"bbs.ui.model_editor.config.bones": "Bones",
 	"bbs.ui.model_editor.config.culling": "Backface culling",
