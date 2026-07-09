@@ -19,6 +19,7 @@ import mchorse.bbs_mod.data.types.MapType;
 import mchorse.bbs_mod.film.Film;
 import mchorse.bbs_mod.film.Recorder;
 import mchorse.bbs_mod.film.replays.Replay;
+import mchorse.bbs_mod.film.replays.ReplayLayer;
 import mchorse.bbs_mod.forms.FormUtils;
 import mchorse.bbs_mod.graphics.texture.Texture;
 import mchorse.bbs_mod.graphics.window.Window;
@@ -71,6 +72,7 @@ import mchorse.bbs_mod.utils.clips.Clips;
 import mchorse.bbs_mod.utils.colors.Colors;
 import mchorse.bbs_mod.utils.joml.Vectors;
 import mchorse.bbs_mod.utils.keyframes.KeyframeChannel;
+import mchorse.bbs_mod.utils.keyframes.factories.IKeyframeFactory;
 import mchorse.bbs_mod.utils.presets.PresetManager;
 import net.fabricmc.fabric.api.client.rendering.v1.WorldRenderContext;
 import net.minecraft.client.MinecraftClient;
@@ -1141,6 +1143,23 @@ public class UIFilmPanel extends UIDataDashboardPanel<Film> implements IFlightSu
                         this.freezeChannel((BaseKeyframeFactoryValue) leaf, (KeyframeChannel) entry.getValue(), tick);
                     }
                 }
+
+                /* Fold each unmuted additive layer's offset on top of the frozen base pose */
+                for (ReplayLayer layer : replay.layers.getList())
+                {
+                    if (layer.isMuted())
+                    {
+                        continue;
+                    }
+
+                    for (Map.Entry<String, KeyframeChannel> entry : layer.keyframes.channels.entrySet())
+                    {
+                        if (FormUtils.getValue(copy.form.get(), entry.getKey()) instanceof BaseKeyframeFactoryValue<?> leaf)
+                        {
+                            this.freezeLayer((BaseKeyframeFactoryValue) leaf, (KeyframeChannel) entry.getValue(), tick, layer.getWeight());
+                        }
+                    }
+                }
             }
 
             data.replays.add(copy);
@@ -1159,6 +1178,21 @@ public class UIFilmPanel extends UIDataDashboardPanel<Film> implements IFlightSu
         {
             target.set(channel.getFactory().copy(channel.interpolate(tick, target.getOriginalValue())));
         }
+    }
+
+    /** Fold an additive layer channel's offset at {@code tick} onto the already-frozen static value. */
+    private <T> void freezeLayer(BaseKeyframeFactoryValue<T> target, KeyframeChannel<T> channel, float tick, float weight)
+    {
+        IKeyframeFactory<T> factory = target.getFactory();
+
+        if (channel.isEmpty() || !factory.additive())
+        {
+            return;
+        }
+
+        T delta = channel.interpolate(tick, factory.createEmpty());
+
+        target.set(factory.add(factory.copy(target.getOriginalValue()), delta, weight));
     }
 
     private <T> void freezeProperty(BaseKeyframeFactoryValue<T> target, BaseKeyframeFactoryValue<T> source, float tick)

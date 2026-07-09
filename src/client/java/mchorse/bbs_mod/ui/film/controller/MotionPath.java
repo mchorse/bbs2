@@ -9,6 +9,7 @@ import mchorse.bbs_mod.cubic.animation.ActionsConfig;
 import mchorse.bbs_mod.film.BaseFilmController;
 import mchorse.bbs_mod.film.Film;
 import mchorse.bbs_mod.film.replays.Replay;
+import mchorse.bbs_mod.film.replays.ReplayLayer;
 import mchorse.bbs_mod.settings.values.base.BaseValue;
 import mchorse.bbs_mod.forms.FormUtils;
 import mchorse.bbs_mod.forms.states.StateProperties;
@@ -469,6 +470,20 @@ public class MotionPath
             }
         }
 
+        /* Additive layers keyframe the same bones — their keys are trajectory points too */
+        for (ReplayLayer layer : replay.layers.getList())
+        {
+            for (Map.Entry<String, KeyframeChannel> entry : layer.keyframes.channels.entrySet())
+            {
+                StateProperties.ParsedPath parsed = StateProperties.parseBoneKey(entry.getKey());
+
+                if (parsed != null && parsed.name().equals(boneName))
+                {
+                    collectTicks(ticks, entry.getValue());
+                }
+            }
+        }
+
         return new BoneTrajectory(base, count, points, range[0], range[1], ticks);
     }
 
@@ -619,6 +634,15 @@ public class MotionPath
             last = Math.max(last, lastTick(channel));
         }
 
+        for (ReplayLayer layer : replay.layers.getList())
+        {
+            for (KeyframeChannel<?> channel : layer.keyframes.channels.values())
+            {
+                first = Math.min(first, firstTick(channel));
+                last = Math.max(last, lastTick(channel));
+            }
+        }
+
         return last < first ? null : new float[] {first, last};
     }
 
@@ -667,6 +691,7 @@ public class MotionPath
 
         builder.append('#');
         signature(builder, replay.animation);
+        signature(builder, replay.layers);
 
         Form form = replay.form.get();
 

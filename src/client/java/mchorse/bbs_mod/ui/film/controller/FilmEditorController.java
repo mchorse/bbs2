@@ -4,6 +4,7 @@ import mchorse.bbs_mod.film.BaseFilmController;
 import mchorse.bbs_mod.film.Film;
 import mchorse.bbs_mod.film.FilmControllerContext;
 import mchorse.bbs_mod.film.replays.Replay;
+import mchorse.bbs_mod.film.replays.ReplayLayer;
 import mchorse.bbs_mod.forms.FormUtils;
 import mchorse.bbs_mod.forms.states.StateProperties;
 import mchorse.bbs_mod.forms.entities.IEntity;
@@ -216,12 +217,23 @@ public class FilmEditorController extends BaseFilmController
             return channel;
         }
 
-        /* Fall back to the first animated pose bone in the cluster */
+        /* Fall back to the first animated pose bone in the base cluster, then the layers */
         for (Map.Entry<String, KeyframeChannel> entry : replay.animation.channels.entrySet())
         {
             if (!entry.getValue().isEmpty() && StateProperties.parseBoneKey(entry.getKey()) != null)
             {
                 return entry.getValue();
+            }
+        }
+
+        for (ReplayLayer layer : replay.layers.getList())
+        {
+            for (Map.Entry<String, KeyframeChannel> entry : layer.keyframes.channels.entrySet())
+            {
+                if (!entry.getValue().isEmpty() && StateProperties.parseBoneKey(entry.getKey()) != null)
+                {
+                    return entry.getValue();
+                }
             }
         }
 
