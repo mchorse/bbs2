@@ -15,7 +15,6 @@ import mchorse.bbs_mod.client.BBSShaders;
 import mchorse.bbs_mod.forms.forms.Form;
 import mchorse.bbs_mod.graphics.Draw;
 import mchorse.bbs_mod.graphics.texture.Texture;
-import mchorse.bbs_mod.l10n.keys.IKey;
 import mchorse.bbs_mod.network.ClientNetwork;
 import mchorse.bbs_mod.resources.Link;
 import mchorse.bbs_mod.ui.Keys;
@@ -242,9 +241,9 @@ public class UIModelBlockPanel extends UIDashboardPanel implements IFlightSuppor
         this.equipment = new UISection(UIKeys.MODEL_BLOCKS_EQUIPMENT, false);
         this.equipment.rememberAs("model_block_equipment");
         this.equipment.fields.add(
-            UI.row(this.labeled(UIKeys.MODEL_BLOCKS_EQUIPMENT_MAIN_HAND, this.mainHand), this.labeled(UIKeys.MODEL_BLOCKS_EQUIPMENT_OFF_HAND, this.offHand)),
-            UI.row(this.labeled(UIKeys.MODEL_BLOCKS_EQUIPMENT_ARMOR_HEAD, this.armorHead), this.labeled(UIKeys.MODEL_BLOCKS_EQUIPMENT_ARMOR_CHEST, this.armorChest)),
-            UI.row(this.labeled(UIKeys.MODEL_BLOCKS_EQUIPMENT_ARMOR_LEGS, this.armorLegs), this.labeled(UIKeys.MODEL_BLOCKS_EQUIPMENT_ARMOR_FEET, this.armorFeet))
+            UI.row(this.mainHand.tooltip(UIKeys.MODEL_BLOCKS_EQUIPMENT_MAIN_HAND), this.offHand.tooltip(UIKeys.MODEL_BLOCKS_EQUIPMENT_OFF_HAND)),
+            UI.row(this.armorHead.tooltip(UIKeys.MODEL_BLOCKS_EQUIPMENT_ARMOR_HEAD), this.armorChest.tooltip(UIKeys.MODEL_BLOCKS_EQUIPMENT_ARMOR_CHEST)),
+            UI.row(this.armorLegs.tooltip(UIKeys.MODEL_BLOCKS_EQUIPMENT_ARMOR_LEGS), this.armorFeet.tooltip(UIKeys.MODEL_BLOCKS_EQUIPMENT_ARMOR_FEET))
         );
 
         /* The editor and equipment sections stack at the sidebar's bottom at their
@@ -739,12 +738,6 @@ public class UIModelBlockPanel extends UIDashboardPanel implements IFlightSuppor
                 setter.accept(this.modelBlock.getProperties(), stack);
             }
         });
-    }
-
-    /** A slot with its name labelled above it, so it's clear which equipment slot it is. */
-    private UIElement labeled(IKey label, UIItemStack item)
-    {
-        return UI.column(2, UI.label(label), item);
     }
 
     private void save(ModelBlockEntity modelBlock)

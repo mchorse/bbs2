@@ -1,6 +1,7 @@
 package mchorse.bbs_mod.ui.forms.editors.panels.widgets;
 
 import com.mojang.blaze3d.systems.RenderSystem;
+import mchorse.bbs_mod.BBSColors;
 import mchorse.bbs_mod.BBSSettings;
 import mchorse.bbs_mod.forms.CustomVertexConsumerProvider;
 import mchorse.bbs_mod.forms.FormUtilsClient;
@@ -25,9 +26,6 @@ import java.util.function.Consumer;
 
 public class UIBlockStateEditor extends UIElement
 {
-    /** Opaque light gray fill of the slot's interior (Minecraft's GUI slot background). */
-    private static final int SLOT_FILL = 0xFFC6C6C6;
-
     private final Consumer<BlockState> callback;
     private BlockState blockState;
     private boolean opened;
@@ -97,10 +95,10 @@ public class UIBlockStateEditor extends UIElement
     public void render(UIContext context)
     {
         KeyframeAccent accent = this.getAccent();
-        int border = this.opened ? Colors.A100 | BBSSettings.primaryColor.get() : Colors.WHITE;
 
-        context.batcher.box(this.area.x, this.area.y, this.area.ex(), this.area.ey(), border);
-        context.batcher.box(this.area.x + 1, this.area.y + 1, this.area.ex() - 1, this.area.ey() - 1, accent.wash(SLOT_FILL));
+        /* Match the trackpad's input styling: a flat fill of the shared input surface tone
+         * (washed by the keyframe accent), instead of the old bright vanilla-slot gray. */
+        this.area.render(context.batcher, accent.wash(BBSColors.inputSurface()));
 
         ItemStack stack = new ItemStack(this.blockState.getBlock().asItem());
 
@@ -117,6 +115,17 @@ public class UIBlockStateEditor extends UIElement
             matrices.pop();
 
             RenderSystem.depthFunc(GL11.GL_ALWAYS);
+        }
+
+        /* Framing outline: a soft white edge by default, brightening while hovered, and the
+         * primary color while the block picker overlay is open. */
+        if (this.opened || this.area.isInside(context))
+        {
+            int outline = this.opened
+                ? Colors.opaque(BBSSettings.primaryColor.get())
+                : Colors.setA(Colors.WHITE, 0.2F);
+
+            context.batcher.outline(this.area.x, this.area.y, this.area.ex(), this.area.ey(), outline);
         }
 
         /* Keyframe accent: outline the slot to pair with the fill wash (blue when animated, yellow on a keyframe). */
