@@ -1,5 +1,6 @@
 package mchorse.bbs_mod.ui.film.replays;
 
+import mchorse.bbs_mod.BBSColors;
 import mchorse.bbs_mod.BBSModClient;
 import mchorse.bbs_mod.BBSSettings;
 import mchorse.bbs_mod.audio.SoundBuffer;
@@ -43,7 +44,7 @@ import mchorse.bbs_mod.ui.film.replays.overlays.UIAnimationToPoseOverlayPanel;
 import mchorse.bbs_mod.ui.film.utils.keyframes.UIFilmKeyframes;
 import mchorse.bbs_mod.ui.framework.UIContext;
 import mchorse.bbs_mod.ui.framework.elements.UIElement;
-import mchorse.bbs_mod.ui.framework.elements.buttons.UIButton;
+import mchorse.bbs_mod.ui.framework.elements.buttons.UIIcon;
 import mchorse.bbs_mod.ui.framework.elements.input.keyframes.UIKeyframeEditor;
 import mchorse.bbs_mod.ui.framework.elements.input.keyframes.UIKeyframeGroup;
 import mchorse.bbs_mod.ui.framework.elements.input.keyframes.UIKeyframeSheet;
@@ -105,10 +106,14 @@ public class UIReplaysEditor extends UIElement
     /* Keyframes */
     public UIKeyframeEditor keyframeEditor;
 
-    /** Toolbar height above the dope sheet hosting the animation-layer selector (replay mode only). */
-    private static final int LAYER_BAR_HEIGHT = 20;
-    /** Persistent active-layer button: labels the active layer and opens the layers menu. */
-    private UIButton layerButton;
+    /** Width of the vertical animation-layer sidebar on the left of the keyframe editor (replay mode only). */
+    private static final int LAYER_BAR_WIDTH = 20;
+    /** Vertical icon sidebar for animation layers. */
+    private UIElement layerBar;
+    /** Per-layer buttons, disabled unless a custom (additive) layer is active. */
+    private UIIcon layerRename;
+    private UIIcon layerMute;
+    private UIIcon layerWeight;
 
     /* Clips */
     private UIFilmPanel filmPanel;
@@ -406,8 +411,16 @@ public class UIReplaysEditor extends UIElement
         this.replaysList = new UIReplaysListPanel(filmPanel, (l) -> this.setReplay(l.isEmpty() ? null : l.get(0), false, OrbitReaction.SWITCH), this.replayProperties.getFormConsumer());
         this.replayProperties.attachReplayList(this.replaysList.replays);
 
-        this.layerButton = new UIButton(UIKeys.FILM_LAYERS_BASE, (b) -> this.getContext().replaceContextMenu(this::addLayersMenu));
-        this.add(this.layerButton);
+        this.layerBar = new UIElement();
+        this.layerBar.column(0).stretch();
+
+        UIIcon more = new UIIcon(Icons.MORE, (b) -> this.getContext().replaceContextMenu(this::addLayersMenu));
+        this.layerRename = new UIIcon(Icons.EDIT, (b) -> this.renameActiveLayer());
+        this.layerMute = new UIIcon(this::muteIcon, (b) -> this.toggleActiveLayerMute());
+        this.layerWeight = new UIIcon(Icons.MOVE_TO, (b) -> this.editActiveLayerWeight());
+
+        this.layerBar.add(more, this.layerRename, this.layerMute, this.layerWeight);
+        this.add(this.layerBar);
 
         this.markContainer();
     }
@@ -580,10 +593,9 @@ public class UIReplaysEditor extends UIElement
     }
 
     /**
-     * Animation-layer management for the dope sheet's context menu: switch the
-     * active layer (the base cluster, or an additive layer), add one, and edit
-     * the active layer's weight/mute/name or remove it. The dope sheet then lists
-     * the active layer's channels; other layers still compose at playback.
+     * The layer sidebar's "more" menu: add a layer, switch to the base cluster or
+     * any additive layer, and remove the current one. Weight/mute/rename live on
+     * their own sidebar buttons.
      */
     private void addLayersMenu(ContextMenuManager menu)
     {
@@ -603,50 +615,104 @@ public class UIReplaysEditor extends UIElement
             ReplayLayer layer = replay.layers.addLayer();
 
             state.setActiveLayer(replay.layers.getList().indexOf(layer));
-        }).order(-2);
+        });
 
-        menu.action(active < 0 ? Icons.CHECKMARK : Icons.POSE, UIKeys.FILM_LAYERS_BASE, () -> state.setActiveLayer(-1)).order(-2);
+        menu.action(active < 0 ? Icons.CHECKMARK : Icons.POSE, UIKeys.FILM_LAYERS_BASE, () -> state.setActiveLayer(-1));
 
         for (int i = 0; i < layers.size(); i++)
         {
             int index = i;
 
-            menu.action(active == i ? Icons.CHECKMARK : Icons.MORE, IKey.constant(layerName(layers.get(i), i)), () -> state.setActiveLayer(index)).order(-2);
+            menu.action(active == i ? Icons.CHECKMARK : Icons.MORE, IKey.constant(layerName(layers.get(i), i)), () -> state.setActiveLayer(index));
         }
 
         if (active >= 0 && active < layers.size())
         {
             ReplayLayer layer = layers.get(active);
 
-            menu.action(layer.isMuted() ? Icons.INVISIBLE : Icons.VISIBLE, layer.isMuted() ? UIKeys.FILM_LAYERS_UNMUTE : UIKeys.FILM_LAYERS_MUTE, () -> layer.mute.set(!layer.isMuted())).order(-2);
-
-            menu.action(Icons.MOVE_TO, UIKeys.FILM_LAYERS_WEIGHT_TITLE, () ->
-            {
-                UINumberOverlayPanel panel = new UINumberOverlayPanel(UIKeys.FILM_LAYERS_WEIGHT_TITLE, UIKeys.FILM_LAYERS_WEIGHT_DESCRIPTION, (n) -> layer.weight.set(n.floatValue()));
-
-                panel.value.limit(0, 1, false);
-                panel.value.setValue((double) layer.getWeight());
-                UIOverlay.addOverlay(this.getContext(), panel);
-            }).order(-2);
-
-            menu.action(Icons.EDIT, UIKeys.FILM_LAYERS_RENAME_TITLE, () ->
-            {
-                UIPromptOverlayPanel panel = new UIPromptOverlayPanel(UIKeys.FILM_LAYERS_RENAME_TITLE, UIKeys.FILM_LAYERS_RENAME_DESCRIPTION, (name) ->
-                {
-                    layer.name.set(name);
-                    state.markTracksChanged();
-                });
-
-                panel.text.setText(layer.name.get());
-                UIOverlay.addOverlay(this.getContext(), panel);
-            }).order(-2);
-
             menu.action(Icons.REMOVE, UIKeys.FILM_LAYERS_REMOVE, Colors.NEGATIVE, () ->
             {
                 replay.layers.remove(layer);
                 state.setActiveLayer(-1);
-            }).order(-2);
+            });
         }
+    }
+
+    /** The active additive layer, or null when the base cluster is selected. */
+    private ReplayLayer activeLayer()
+    {
+        Replay replay = this.getReplay();
+        int active = this.filmPanel.getEditorState().getActiveLayer();
+
+        if (replay != null && active >= 0 && active < replay.layers.getList().size())
+        {
+            return replay.layers.getList().get(active);
+        }
+
+        return null;
+    }
+
+    /** The mute button's icon: reflects whether the active layer is muted. */
+    private Icon muteIcon()
+    {
+        ReplayLayer layer = this.activeLayer();
+
+        return layer != null && layer.isMuted() ? Icons.INVISIBLE : Icons.VISIBLE;
+    }
+
+    private void renameActiveLayer()
+    {
+        ReplayLayer layer = this.activeLayer();
+
+        if (layer == null)
+        {
+            return;
+        }
+
+        UIPromptOverlayPanel panel = new UIPromptOverlayPanel(UIKeys.FILM_LAYERS_RENAME_TITLE, UIKeys.FILM_LAYERS_RENAME_DESCRIPTION, (name) ->
+        {
+            layer.name.set(name);
+            this.filmPanel.getEditorState().markTracksChanged();
+        });
+
+        panel.text.setText(layer.name.get());
+        UIOverlay.addOverlay(this.getContext(), panel);
+    }
+
+    private void toggleActiveLayerMute()
+    {
+        ReplayLayer layer = this.activeLayer();
+
+        if (layer != null)
+        {
+            layer.mute.set(!layer.isMuted());
+        }
+    }
+
+    private void editActiveLayerWeight()
+    {
+        ReplayLayer layer = this.activeLayer();
+
+        if (layer == null)
+        {
+            return;
+        }
+
+        UINumberOverlayPanel panel = new UINumberOverlayPanel(UIKeys.FILM_LAYERS_WEIGHT_TITLE, UIKeys.FILM_LAYERS_WEIGHT_DESCRIPTION, (n) -> layer.weight.set(n.floatValue()));
+
+        panel.value.limit(0, 1, false);
+        panel.value.setValue((double) layer.getWeight());
+        UIOverlay.addOverlay(this.getContext(), panel);
+    }
+
+    /** Keep the per-layer sidebar buttons disabled unless a custom layer is active. */
+    private void refreshLayerBar()
+    {
+        boolean custom = this.activeLayer() != null;
+
+        this.layerRename.setEnabled(custom);
+        this.layerMute.setEnabled(custom);
+        this.layerWeight.setEnabled(custom);
     }
 
     /** A layer's display name: its own name, or a default "Layer N". */
@@ -720,22 +786,6 @@ public class UIReplaysEditor extends UIElement
         return result;
     }
 
-    /** Point the toolbar button's label at the active layer, or the base animation. */
-    private void refreshLayerButton()
-    {
-        Replay replay = this.getReplay();
-        int active = this.filmPanel.getEditorState().getActiveLayer();
-
-        if (replay != null && active >= 0 && active < replay.layers.getList().size())
-        {
-            this.layerButton.label = IKey.constant(layerName(replay.layers.getList().get(active), active));
-        }
-        else
-        {
-            this.layerButton.label = UIKeys.FILM_LAYERS_BASE;
-        }
-    }
-
     /** The channel driving a property: its embedded track (replay/clip props) or the active cluster's channel (form leaves). */
     private KeyframeChannel<?> channelOf(BaseKeyframeFactoryValue<?> property)
     {
@@ -795,7 +845,7 @@ public class UIReplaysEditor extends UIElement
     {
         boolean clipSheets = !this.filmPanel.isReplayMode();
 
-        this.layerButton.setVisible(!clipSheets && this.getReplay() != null);
+        this.layerBar.setVisible(!clipSheets && this.getReplay() != null);
 
         /* Viewport continuity only makes sense between rebuilds of the same flavor —
          * replay tracks live on the film's absolute timeline, clip tracks are
@@ -932,11 +982,10 @@ public class UIReplaysEditor extends UIElement
          * where the first keyframe track gets added */
         {
             this.keyframeEditor = new UIKeyframeEditor((consumer) -> new UIFilmKeyframes(this.filmPanel.cameraEditor, consumer).absolute());
-            this.keyframeEditor.relative(this).x(0).y(LAYER_BAR_HEIGHT).w(1F).h(1F, -LAYER_BAR_HEIGHT);
+            this.keyframeEditor.relative(this).x(LAYER_BAR_WIDTH).y(0).w(1F, -LAYER_BAR_WIDTH).h(1F);
             this.keyframeEditor.setUndoId("replay_keyframe_editor");
 
-            this.layerButton.relative(this).x(4).y(2).w(140).h(LAYER_BAR_HEIGHT - 4);
-            this.refreshLayerButton();
+            this.layerBar.relative(this).xy(0, 0).w(LAYER_BAR_WIDTH).h(1F);
             this.keyframeEditor.view.helpKey("film.timeline.keyframes");
 
             /* Reset */
@@ -952,8 +1001,6 @@ public class UIReplaysEditor extends UIElement
                 /* Pinned above the keyframe editor's own actions (default order is -1) */
                 menu.action(Icons.ADD, UIKeys.FILM_PROPERTY_TRACK_ADD, this::openAddTrackOverlay).order(-2);
                 menu.action(Icons.SHIFT_FORWARD, UIKeys.FILM_INSERT_SPACE_TITLE, this::openInsertSpaceOverlay).order(-2);
-
-                this.addLayersMenu(menu);
 
                 if (this.getReplay().form.get() instanceof ModelForm modelForm)
                 {
@@ -1491,6 +1538,13 @@ public class UIReplaysEditor extends UIElement
     public void render(UIContext context)
     {
         this.reconcile();
+        this.refreshLayerBar();
+
+        if (this.layerBar.isVisible())
+        {
+            context.batcher.box(this.layerBar.area.x, this.layerBar.area.y, this.layerBar.area.ex(), this.layerBar.area.ey(), BBSColors.a25());
+        }
+
         super.render(context);
     }
 

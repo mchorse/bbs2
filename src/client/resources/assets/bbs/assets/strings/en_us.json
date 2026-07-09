@@ -408,8 +408,6 @@
 	"bbs.ui.film.property_track.remove": "Remove keyframe track",
 	"bbs.ui.film.layers.base": "Base animation",
 	"bbs.ui.film.layers.add": "Add animation layer",
-	"bbs.ui.film.layers.mute": "Mute layer",
-	"bbs.ui.film.layers.unmute": "Unmute layer",
 	"bbs.ui.film.layers.weight-title": "Layer weight",
 	"bbs.ui.film.layers.weight-description": "Set the layer's influence (0 - 1):",
 	"bbs.ui.film.layers.rename-title": "Rename layer",

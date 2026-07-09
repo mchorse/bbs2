@@ -408,8 +408,6 @@
 	"bbs.ui.film.property_track.remove": "Убрать трек ключевых кадров",
 	"bbs.ui.film.layers.base": "Базовая анимация",
 	"bbs.ui.film.layers.add": "Добавить слой анимации",
-	"bbs.ui.film.layers.mute": "Заглушить слой",
-	"bbs.ui.film.layers.unmute": "Включить слой",
 	"bbs.ui.film.layers.weight-title": "Вес слоя",
 	"bbs.ui.film.layers.weight-description": "Задайте влияние слоя (0 - 1):",
 	"bbs.ui.film.layers.rename-title": "Переименовать слой",
