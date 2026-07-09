@@ -1004,9 +1004,9 @@ public abstract class BaseFilmController
             float delta = this.getTransition(entity, transition);
             int tick = replay.getTick(this.getTick());
 
-            /* Apply the replay's form animation cluster onto the rendered form */
+            /* Apply the replay's form animation (base cluster plus additive layers) onto the rendered form */
             Form form1 = entity.getForm();
-            replay.animation.apply(form1, tick + delta);
+            replay.applyAnimation(form1, tick + delta);
             this.applyTargetOverrides(replay, form1, tick + delta, delta);
 
             /* Replay-level display properties (name tag, shadow) animate the same way */
@@ -1028,7 +1028,7 @@ public abstract class BaseFilmController
                     if (anEntity instanceof ActorEntity actor)
                     {
                         Form form = actor.getForm();
-                        replay.animation.apply(form, tick + delta);
+                        replay.applyAnimation(form, tick + delta);
                         this.applyTargetOverrides(replay, form, tick + delta, delta);
                     }
                     else if (anEntity instanceof PlayerEntity player)
@@ -1038,7 +1038,7 @@ public abstract class BaseFilmController
                         if (morph != null)
                         {
                             Form form = morph.getForm();
-                            replay.animation.apply(form, tick + delta);
+                            replay.applyAnimation(form, tick + delta);
                             this.applyTargetOverrides(replay, form, tick + delta, delta);
                         }
 
@@ -1065,7 +1065,7 @@ public abstract class BaseFilmController
         /* Target overrides read the properties' runtime values, so the animation
          * cluster must be applied first (startRenderFrame already does this before
          * its direct applyTargetOverrides calls). */
-        replay.animation.apply(root, tick);
+        replay.applyAnimation(root, tick);
         this.applyTargetOverrides(replay, root, tick, transition);
     }
 

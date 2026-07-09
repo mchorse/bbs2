@@ -63,6 +63,19 @@ public class Transform implements IMapSerializable
         this.rotate.add(transform.rotate);
     }
 
+    /**
+     * Fold an additive overlay (an offset transform) onto this one, scaled by
+     * weight: translation and rotation add, scale adds around its 1 identity.
+     * This is the film animation-layer / legacy pose-overlay blend, distinct from
+     * {@link #add(Transform)} which composes hierarchically (scale multiplies).
+     */
+    public void addOverlay(Transform overlay, float weight)
+    {
+        this.translate.add(overlay.translate.x * weight, overlay.translate.y * weight, overlay.translate.z * weight);
+        this.scale.add((overlay.scale.x - 1F) * weight, (overlay.scale.y - 1F) * weight, (overlay.scale.z - 1F) * weight);
+        this.rotate.add(overlay.rotate.x * weight, overlay.rotate.y * weight, overlay.rotate.z * weight);
+    }
+
     public void identity()
     {
         this.translate.set(0, 0, 0);

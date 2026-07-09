@@ -42,6 +42,20 @@ public class TransformKeyframeFactory implements IKeyframeFactory<Transform>
     }
 
     @Override
+    public boolean additive()
+    {
+        return true;
+    }
+
+    @Override
+    public Transform add(Transform base, Transform delta, float weight)
+    {
+        base.addOverlay(delta, weight);
+
+        return base;
+    }
+
+    @Override
     public Transform interpolate(Keyframe<Transform> preA, Keyframe<Transform> a, Keyframe<Transform> b, Keyframe<Transform> postB, IInterp interpolation, float x)
     {
         if (interpolation.has(Interpolations.AUTO) || interpolation.has(Interpolations.AUTO_CLAMPED))

@@ -36,6 +36,13 @@ public class Replay extends ValueGroup
      */
     public final ReplayKeyframes animation = new ReplayKeyframes("animation");
 
+    /**
+     * Additive animation layers folded on top of {@link #animation} — offset
+     * poses/transforms that sum onto the base, replacing the removed pose and
+     * transform overlays. See {@link ReplayLayers}.
+     */
+    public final ReplayLayers layers = new ReplayLayers("layers");
+
     public final ValueBoolean enabled = new ValueBoolean("enabled", true);
     /**
      * Single-level folder name for the replay list (empty = root). No {@code /} — see {@link #normalizeCategory(String)}.
@@ -67,6 +74,7 @@ public class Replay extends ValueGroup
         this.add(this.props);
         this.add(this.actions);
         this.add(this.animation);
+        this.add(this.layers);
 
         this.add(this.enabled);
         this.add(this.category);
@@ -161,6 +169,11 @@ public class Replay extends ValueGroup
 
         /* Form animation lives in the replay's own path-keyed cluster */
         this.animation.shift(tick);
+
+        for (ReplayLayer layer : this.layers.getList())
+        {
+            layer.keyframes.shift(tick);
+        }
     }
 
     /**
@@ -172,6 +185,7 @@ public class Replay extends ValueGroup
     public void applyAnimation(Form form, float tick)
     {
         this.animation.apply(form, tick);
+        this.layers.apply(form, tick, this.animation);
     }
 
     public void applyActions(LivingEntity actor, SuperFakePlayer fakePlayer, Film film, int tick)

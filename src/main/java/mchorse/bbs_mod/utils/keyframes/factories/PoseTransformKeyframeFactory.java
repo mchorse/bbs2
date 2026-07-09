@@ -42,6 +42,20 @@ public class PoseTransformKeyframeFactory implements IKeyframeFactory<PoseTransf
     }
 
     @Override
+    public boolean additive()
+    {
+        return true;
+    }
+
+    @Override
+    public PoseTransform add(PoseTransform base, PoseTransform delta, float weight)
+    {
+        base.addOverlay(delta, weight);
+
+        return base;
+    }
+
+    @Override
     public PoseTransform interpolate(Keyframe<PoseTransform> preA, Keyframe<PoseTransform> a, Keyframe<PoseTransform> b, Keyframe<PoseTransform> postB, IInterp interpolation, float x)
     {
         if (interpolation.has(Interpolations.AUTO) || interpolation.has(Interpolations.AUTO_CLAMPED))

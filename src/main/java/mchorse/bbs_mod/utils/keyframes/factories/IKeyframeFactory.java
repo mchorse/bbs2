@@ -21,6 +21,26 @@ public interface IKeyframeFactory <T>
 
     public T copy(T value);
 
+    /**
+     * Whether values of this type can be folded additively, i.e. serve as a film
+     * animation layer's offset. Non-additive types (links, anchors, items, ...)
+     * are left to the base layer. Additive-capable factories override this.
+     */
+    public default boolean additive()
+    {
+        return false;
+    }
+
+    /**
+     * Fold an additive {@code delta} (an offset value) onto {@code base}, scaled
+     * by {@code weight}. The default leaves the base untouched; additive-capable
+     * factories override it. May mutate and return {@code base}.
+     */
+    public default T add(T base, T delta, float weight)
+    {
+        return base;
+    }
+
     public default T interpolate(Keyframe<T> preA, Keyframe<T> a, Keyframe<T> b, Keyframe<T> postB, IInterp interpolation, float x)
     {
         return this.interpolate(preA.getValue(), a.getValue(), b.getValue(), postB.getValue(), interpolation, x);
