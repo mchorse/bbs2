@@ -78,7 +78,7 @@ public class UIDataOverlayPanel <T extends ValueGroup> extends UICRUDOverlayPane
     {
         if (name.trim().isEmpty())
         {
-            this.getContext().notifyError(UIKeys.PANELS_MODALS_EMPTY);
+            this.panel.getContext().notifyError(UIKeys.PANELS_MODALS_EMPTY);
 
             return;
         }

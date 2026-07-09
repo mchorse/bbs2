@@ -1112,7 +1112,9 @@ public class UIKeys
     public static final IKey SNOWSTORM_SPACE_TITLE = L10n.lang("bbs.ui.snowstorm.space.title");
     public static final IKey SNOWSTORM_SPACE_VELOCITY = L10n.lang("bbs.ui.snowstorm.space.velocity");
     public static final IKey SNOWSTORM_TITLE = L10n.lang("bbs.ui.snowstorm.title");
+    public static final IKey SPLASH_DISCORD = L10n.lang("bbs.ui.splash.discord");
     public static final IKey SPLASH_LINKS = L10n.lang("bbs.ui.splash.links");
+    public static final IKey SPLASH_NEW_DATA = L10n.lang("bbs.ui.splash.new_data");
     public static final IKey SPLASH_NO_RECENT = L10n.lang("bbs.ui.splash.no_recent");
     public static final IKey SPLASH_OPEN_FILMS = L10n.lang("bbs.ui.splash.open_films");
     public static final IKey SPLASH_OPEN_MODELS = L10n.lang("bbs.ui.splash.open_models");

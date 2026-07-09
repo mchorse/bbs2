@@ -192,6 +192,7 @@ public class Icons
     public static final Icon ARROW_SMALL_DOWN = register(new Icon(ATLAS, "arrow_small_down", 96, 160));
     public static final Icon LANDSCAPE = register(new Icon(ATLAS, "landscape", 112, 160));
     public static final Icon ANCHOR = register(new Icon(ATLAS, "anchor", 128, 160));
+    public static final Icon DISCORD = register(new Icon(ATLAS, "discord", 144, 160));
 
     public static final Icon INTERP_LINEAR = register(new Icon(ATLAS, "interp_linear", 0, 192));
     public static final Icon INTERP_CONST = register(new Icon(ATLAS, "interp_const", 16, 192));

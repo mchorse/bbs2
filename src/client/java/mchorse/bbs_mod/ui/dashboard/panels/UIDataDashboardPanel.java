@@ -654,7 +654,6 @@ public abstract class UIDataDashboardPanel <T extends ValueGroup> extends UICRUD
 
     /* Rendering helpers for panels that dock their action icons into a strip
      * at the right end of the tab bar (film and particle editors). */
-
     protected void renderTopBarButton(UIContext context, UIIcon button, boolean active)
     {
         if (button == null || !button.isVisible())
@@ -668,10 +667,6 @@ public abstract class UIDataDashboardPanel <T extends ValueGroup> extends UICRUD
         if (active)
         {
             UIDashboardPanels.renderHighlight(context.batcher, area, Direction.BOTTOM);
-        }
-        else if (hover)
-        {
-            context.batcher.box(area.x, area.y, area.ex(), area.ey(), BBSColors.color(BBSColors.a75(), Colors.A25));
         }
     }
 

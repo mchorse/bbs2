@@ -425,6 +425,10 @@ public class UISettingsOverlayPanel extends UIOverlayPanel
      */
     public static class UISectionHeader extends UIElement
     {
+        /* Atlas icons draw a 12x12 glyph centered in a 16x16 sprite, so there are 2px of transparent
+         * padding on each edge. We nudge icons by this much so their visible edge lands where intended. */
+        private static final int ICON_VISUAL_INSET = 3;
+
         private final ValueGroup category;
         private final IKey label;
 
@@ -445,7 +449,7 @@ public class UISettingsOverlayPanel extends UIOverlayPanel
                     menu.action(Icons.FILM, UIKeys.VIDEO_SETTINGS_PRESETS_1440P, () -> panel.applyVideoPreset(2560, 1440));
                     menu.action(Icons.FILM, UIKeys.VIDEO_SETTINGS_PRESETS_4K, () -> panel.applyVideoPreset(3840, 2160));
                 }));
-                UIIcon swap = new UIIcon(Icons.REFRESH, (b) -> panel.swapVideoResolution());
+                UIIcon swap = new UIIcon(Icons.EXCHANGE, (b) -> panel.swapVideoResolution());
 
                 swap.tooltip(UIKeys.VIDEO_SETTINGS_SWAP);
                 swap.wh(16, 16);
@@ -454,7 +458,9 @@ public class UISettingsOverlayPanel extends UIOverlayPanel
 
                 UIElement row = UI.row(swap, presets);
 
-                row.relative(this).x(1F, -4).y(0.5F, -1).wh(32, 16).anchor(1F, 0.5F);
+                /* Same 2px sprite-padding compensation as the title icon, nudging the visible glyphs
+                 * back out to their intended right margin */
+                row.relative(this).x(1F, ICON_VISUAL_INSET - 4).y(0.5F, -1).wh(32, 16).anchor(1F, 0.5F);
                 this.add(row);
             }
         }
@@ -467,6 +473,9 @@ public class UISettingsOverlayPanel extends UIOverlayPanel
 
             if (this.category.icon != null)
             {
+                /* Left-anchored, the glyph would render 2px in from area.x; nudge the icon and the
+                 * title left so the icon's visible left edge sits flush on the divider */
+                x -= ICON_VISUAL_INSET;
                 context.batcher.icon(this.category.icon, Colors.WHITE, x, this.area.my() - 1, 0F, 0.5F);
                 x += 20;
             }

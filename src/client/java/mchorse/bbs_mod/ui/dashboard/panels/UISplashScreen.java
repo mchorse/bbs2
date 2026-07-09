@@ -3,6 +3,7 @@ package mchorse.bbs_mod.ui.dashboard.panels;
 import mchorse.bbs_mod.BBSMod;
 import mchorse.bbs_mod.BBSModClient;
 import mchorse.bbs_mod.graphics.texture.Texture;
+import mchorse.bbs_mod.graphics.window.Window;
 import mchorse.bbs_mod.l10n.keys.IKey;
 import mchorse.bbs_mod.resources.Link;
 import mchorse.bbs_mod.ui.UIKeys;
@@ -38,9 +39,10 @@ public class UISplashScreen extends UICardScreen
     private static final String WIKI_URL = "https://github.com/mchorse/bbs-mod-wiki/wiki/";
     private static final String YOUTUBE_URL = "https://www.youtube.com/@McHorsesCreations";
     private static final String PATREON_URL = "https://patreon.com/McHorse/";
+    private static final String DISCORD_URL = "https://discord.gg/NpNvNtyrrH";
 
     private static final int CARD_W = 420;
-    private static final int CARD_H = 280;
+    private static final int CARD_H = 298;
     private static final int BANNER_H = 150;
     private static final int PADDING = 12;
     private static final int HEADER_MARGIN = 8;
@@ -55,6 +57,7 @@ public class UISplashScreen extends UICardScreen
     private final Supplier<List<String>> recent;
     private final UIElement recentColumn;
     private final String version;
+    private final int openListRowIndex;
 
     private Link bannerTexture = BANNER;
 
@@ -83,6 +86,7 @@ public class UISplashScreen extends UICardScreen
             new UISplashRow(Icons.HELP, UIKeys.SPLASH_WIKI, () -> UIUtils.openWebLink(WIKI_URL)),
             new UISplashRow(Icons.YOUTUBE, UIKeys.SPLASH_YOUTUBE, () -> UIUtils.openWebLink(YOUTUBE_URL)),
             new UISplashRow(Icons.HEART, UIKeys.SPLASH_PATREON, () -> UIUtils.openWebLink(PATREON_URL)),
+            new UISplashRow(Icons.DISCORD, UIKeys.SPLASH_DISCORD, () -> UIUtils.openWebLink(DISCORD_URL)),
             new UISplashRow(Icons.LIST, openListLabel, () -> this.panel.openListOverlay())
         };
 
@@ -91,6 +95,8 @@ public class UISplashScreen extends UICardScreen
             links[i].relative(linksColumn).y(i * ROW_H).w(1F).h(ROW_H);
             linksColumn.add(links[i]);
         }
+
+        this.openListRowIndex = links.length - 1;
 
         /* Right column: recently opened data */
         UILabel recentHeader = UI.label(recentLabel, HEADER_H, Colors.GRAY).labelAnchor(0, 0.5F);
@@ -126,18 +132,19 @@ public class UISplashScreen extends UICardScreen
         this.recentColumn.removeAll();
 
         List<String> recent = this.recent.get();
+        int i = 0;
 
         if (recent.isEmpty())
         {
             UILabel label = UI.label(UIKeys.SPLASH_NO_RECENT, ROW_H, Colors.GRAY).labelAnchor(0, 0.5F);
 
-            label.relative(this.recentColumn).w(1F).h(ROW_H);
+            label.relative(this.recentColumn).y(i * ROW_H).w(1F).h(ROW_H);
             this.recentColumn.add(label);
+
+            i += 1;
         }
         else
         {
-            int i = 0;
-
             for (String id : recent)
             {
                 String name = new DataPath(id).getLast();
@@ -154,6 +161,14 @@ public class UISplashScreen extends UICardScreen
                 i += 1;
             }
         }
+
+        /* Add-new-data row, the recent column's counterpart to the links column's "Open ... list"
+         * row: pin it to that same line (dropping lower only if the recents would otherwise overlap
+         * it). Shift-click auto-names it with a number, mirroring the data manager's add button. */
+        UISplashRow addRow = new UISplashRow(Icons.ADD, UIKeys.SPLASH_NEW_DATA, () -> this.panel.overlay.createNewData(this.getContext(), Window.isShiftPressed()));
+
+        addRow.relative(this.recentColumn).y(Math.max(i, this.openListRowIndex) * ROW_H).w(1F).h(ROW_H);
+        this.recentColumn.add(addRow);
 
         if (this.getContext() != null)
         {
