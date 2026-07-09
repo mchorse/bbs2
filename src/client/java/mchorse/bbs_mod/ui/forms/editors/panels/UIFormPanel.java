@@ -293,7 +293,7 @@ public abstract class UIFormPanel <T extends Form> extends UIElement
                 binding.menu(menu, resolved);
             }
         });
-        UIFieldBinding.accent(field, this.bindingCursor, this.whenBound(property));
+        IFormFieldBinding.accent(field, this::getFieldBinding, property);
         UIFieldBinding.insertTrackKey(field, this.bindingCursor, this.whenBound(property), (p) ->
         {
             IFormFieldBinding binding = this.getFieldBinding();

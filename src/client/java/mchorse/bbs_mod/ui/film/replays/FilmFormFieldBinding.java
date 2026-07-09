@@ -10,6 +10,7 @@ import mchorse.bbs_mod.ui.film.ICursor;
 import mchorse.bbs_mod.ui.film.UIFilmPanel;
 import mchorse.bbs_mod.ui.film.utils.AutoKey;
 import mchorse.bbs_mod.ui.forms.editors.IFormFieldBinding;
+import mchorse.bbs_mod.ui.framework.elements.utils.KeyframeAccent;
 import mchorse.bbs_mod.ui.utils.context.ContextMenuManager;
 import mchorse.bbs_mod.ui.utils.icons.Icons;
 import mchorse.bbs_mod.utils.colors.Colors;
@@ -125,6 +126,18 @@ public class FilmFormFieldBinding implements IFormFieldBinding
         Replay replay = this.replay();
 
         return replay != null && property != null && this.animation(property).isAnimated(FormUtils.getPropertyPath(property));
+    }
+
+    /**
+     * Read straight from the channel this property edits to — the active layer for
+     * additive props, the base cluster otherwise — so the field's tint reflects the
+     * cluster the animation lives in (and the layer the user is editing), not the
+     * property's own now-empty embedded track.
+     */
+    @Override
+    public KeyframeAccent accent(BaseKeyframeFactoryValue<?> property)
+    {
+        return IFormFieldBinding.accentOf(this.readChannel(property), this.filmPanel.getCursor());
     }
 
     @Override

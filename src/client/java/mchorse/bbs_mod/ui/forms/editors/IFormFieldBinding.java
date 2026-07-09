@@ -2,7 +2,11 @@ package mchorse.bbs_mod.ui.forms.editors;
 
 import mchorse.bbs_mod.settings.values.base.BaseKeyframeFactoryValue;
 import mchorse.bbs_mod.ui.film.ICursor;
+import mchorse.bbs_mod.ui.framework.elements.UIElement;
+import mchorse.bbs_mod.ui.framework.elements.utils.KeyframeAccent;
 import mchorse.bbs_mod.ui.utils.context.ContextMenuManager;
+import mchorse.bbs_mod.utils.keyframes.Keyframe;
+import mchorse.bbs_mod.utils.keyframes.KeyframeChannel;
 
 import java.util.function.Consumer;
 import java.util.function.Supplier;
@@ -31,6 +35,21 @@ public interface IFormFieldBinding
     default boolean isAnimated(BaseKeyframeFactoryValue<?> property)
     {
         return property.isAnimated();
+    }
+
+    /**
+     * The Blender-style keyframe accent of the property in this host's animation
+     * store, driving the bound field's self-tint: {@link KeyframeAccent#NONE} when
+     * it is static here, {@link KeyframeAccent#KEYFRAMABLE} when animated with no
+     * keyframe exactly at the playhead, {@link KeyframeAccent#KEYFRAME} when one
+     * sits there. Unlike a raw {@link BaseKeyframeFactoryValue#isAnimated()} read
+     * this consults the store the animation actually lives in — the film's replay
+     * cluster (its active layer), the state's channel — so the tint stays correct
+     * even though the property's own embedded track is gone.
+     */
+    default KeyframeAccent accent(BaseKeyframeFactoryValue<?> property)
+    {
+        return accentOf(property == null ? null : property.getTrack(), this.getCursor().getCursor());
     }
 
     /** Whole-value edit: auto-key at the playhead when animated, static set otherwise. */
@@ -80,5 +99,45 @@ public interface IFormFieldBinding
             public void setCursor(int tick)
             {}
         };
+    }
+
+    /**
+     * The accent a channel driving a property implies at the given tick: none when
+     * it is absent or empty, keyframe when one sits exactly at the tick, keyframable
+     * otherwise. Shared by the binding implementations so a field's tint and its
+     * dope sheet row read the same channel the same way.
+     */
+    static KeyframeAccent accentOf(KeyframeChannel<?> channel, int tick)
+    {
+        if (channel == null || channel.isEmpty())
+        {
+            return KeyframeAccent.NONE;
+        }
+
+        for (Keyframe<?> keyframe : channel.getKeyframes())
+        {
+            if ((int) keyframe.getTick() == tick)
+            {
+                return KeyframeAccent.KEYFRAME;
+            }
+        }
+
+        return KeyframeAccent.KEYFRAMABLE;
+    }
+
+    /**
+     * Wire a bound field's self-tint to its property's keyframe state in the host's
+     * store, re-read every frame so it tracks the playhead (and the active layer).
+     * Idle without a binding — the standalone editor's fields stay untinted.
+     */
+    static void accent(UIElement field, Supplier<IFormFieldBinding> binding, Supplier<? extends BaseKeyframeFactoryValue<?>> property)
+    {
+        field.accent(() ->
+        {
+            IFormFieldBinding resolved = binding.get();
+            BaseKeyframeFactoryValue<?> value = property.get();
+
+            return resolved == null || value == null ? KeyframeAccent.NONE : resolved.accent(value);
+        });
     }
 }
