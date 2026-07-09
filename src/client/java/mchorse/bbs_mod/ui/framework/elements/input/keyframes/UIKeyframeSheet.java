@@ -37,6 +37,13 @@ public class UIKeyframeSheet extends UIKeyframeElement
      */
     public Supplier<Object> seed;
 
+    /**
+     * Read-only keyframe channels from other animation layers, drawn dimmed on
+     * this row as an onion-skin reference. They are never picked or edited (only
+     * {@link #channel} is), so they stay out of selection and hit-testing.
+     */
+    public final List<KeyframeChannel> ghosts = new ArrayList<>();
+
     public UIKeyframeSheet(int color, boolean separator, KeyframeChannel channel, BaseValueBasic property)
     {
         this(channel.getId(), IKey.constant(channel.getId()), color, separator, channel, property, false);

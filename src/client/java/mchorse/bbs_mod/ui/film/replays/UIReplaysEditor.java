@@ -43,6 +43,7 @@ import mchorse.bbs_mod.ui.film.replays.overlays.UIAnimationToPoseOverlayPanel;
 import mchorse.bbs_mod.ui.film.utils.keyframes.UIFilmKeyframes;
 import mchorse.bbs_mod.ui.framework.UIContext;
 import mchorse.bbs_mod.ui.framework.elements.UIElement;
+import mchorse.bbs_mod.ui.framework.elements.buttons.UIButton;
 import mchorse.bbs_mod.ui.framework.elements.input.keyframes.UIKeyframeEditor;
 import mchorse.bbs_mod.ui.framework.elements.input.keyframes.UIKeyframeGroup;
 import mchorse.bbs_mod.ui.framework.elements.input.keyframes.UIKeyframeSheet;
@@ -103,6 +104,11 @@ public class UIReplaysEditor extends UIElement
 
     /* Keyframes */
     public UIKeyframeEditor keyframeEditor;
+
+    /** Toolbar height above the dope sheet hosting the animation-layer selector (replay mode only). */
+    private static final int LAYER_BAR_HEIGHT = 20;
+    /** Persistent active-layer button: labels the active layer and opens the layers menu. */
+    private UIButton layerButton;
 
     /* Clips */
     private UIFilmPanel filmPanel;
@@ -400,6 +406,9 @@ public class UIReplaysEditor extends UIElement
         this.replaysList = new UIReplaysListPanel(filmPanel, (l) -> this.setReplay(l.isEmpty() ? null : l.get(0), false, OrbitReaction.SWITCH), this.replayProperties.getFormConsumer());
         this.replayProperties.attachReplayList(this.replaysList.replays);
 
+        this.layerButton = new UIButton(UIKeys.FILM_LAYERS_BASE, (b) -> this.getContext().replaceContextMenu(this::addLayersMenu));
+        this.add(this.layerButton);
+
         this.markContainer();
     }
 
@@ -622,7 +631,11 @@ public class UIReplaysEditor extends UIElement
 
             menu.action(Icons.EDIT, UIKeys.FILM_LAYERS_RENAME_TITLE, () ->
             {
-                UIPromptOverlayPanel panel = new UIPromptOverlayPanel(UIKeys.FILM_LAYERS_RENAME_TITLE, UIKeys.FILM_LAYERS_RENAME_DESCRIPTION, (name) -> layer.name.set(name));
+                UIPromptOverlayPanel panel = new UIPromptOverlayPanel(UIKeys.FILM_LAYERS_RENAME_TITLE, UIKeys.FILM_LAYERS_RENAME_DESCRIPTION, (name) ->
+                {
+                    layer.name.set(name);
+                    state.markTracksChanged();
+                });
 
                 panel.text.setText(layer.name.get());
                 UIOverlay.addOverlay(this.getContext(), panel);
@@ -642,6 +655,85 @@ public class UIReplaysEditor extends UIElement
         String name = layer.name.get();
 
         return name == null || name.isEmpty() ? "Layer " + (index + 1) : name;
+    }
+
+    /**
+     * Attach other layers' channels as onion-skin ghosts on each additive-property
+     * sheet, so the dope sheet shows where the base and the other layers key the
+     * same bone/transform while you edit the active one. Only additive props (pose
+     * bones, the whole-form transform) can be layered, so only they get ghosts.
+     */
+    private void attachGhosts(List<UIKeyframeSheet> sheets)
+    {
+        List<ReplayKeyframes> others = this.otherClusters();
+
+        if (others.isEmpty())
+        {
+            return;
+        }
+
+        for (UIKeyframeSheet sheet : sheets)
+        {
+            if (sheet.property instanceof BaseKeyframeFactoryValue<?> property && property.getFactory().additive())
+            {
+                String path = FormUtils.getPropertyPath(property);
+
+                for (ReplayKeyframes cluster : others)
+                {
+                    KeyframeChannel channel = cluster.get(path);
+
+                    if (channel != null && !channel.isEmpty())
+                    {
+                        sheet.ghosts.add(channel);
+                    }
+                }
+            }
+        }
+    }
+
+    /** Every animation cluster (base + each additive layer) except the active one. */
+    private List<ReplayKeyframes> otherClusters()
+    {
+        Replay replay = this.getReplay();
+        List<ReplayKeyframes> result = new ArrayList<>();
+
+        if (replay == null)
+        {
+            return result;
+        }
+
+        ReplayKeyframes active = this.activeAnimation();
+
+        if (replay.animation != active)
+        {
+            result.add(replay.animation);
+        }
+
+        for (ReplayLayer layer : replay.layers.getList())
+        {
+            if (layer.keyframes != active)
+            {
+                result.add(layer.keyframes);
+            }
+        }
+
+        return result;
+    }
+
+    /** Point the toolbar button's label at the active layer, or the base animation. */
+    private void refreshLayerButton()
+    {
+        Replay replay = this.getReplay();
+        int active = this.filmPanel.getEditorState().getActiveLayer();
+
+        if (replay != null && active >= 0 && active < replay.layers.getList().size())
+        {
+            this.layerButton.label = IKey.constant(layerName(replay.layers.getList().get(active), active));
+        }
+        else
+        {
+            this.layerButton.label = UIKeys.FILM_LAYERS_BASE;
+        }
     }
 
     /** The channel driving a property: its embedded track (replay/clip props) or the active cluster's channel (form leaves). */
@@ -702,6 +794,8 @@ public class UIReplaysEditor extends UIElement
     private void updateChannelsList()
     {
         boolean clipSheets = !this.filmPanel.isReplayMode();
+
+        this.layerButton.setVisible(!clipSheets && this.getReplay() != null);
 
         /* Viewport continuity only makes sense between rebuilds of the same flavor —
          * replay tracks live on the film's absolute timeline, clip tracks are
@@ -799,6 +893,7 @@ public class UIReplaysEditor extends UIElement
         this.collectFormPropertySheets(sheets);
         this.collectIKSheets(sheets);
         this.collectPhysicsSheets(sheets);
+        this.attachGhosts(sheets);
 
         /* Partition the gathered sheets into the collapsible sections, keeping enum order */
         Map<TimelineSection, List<UIKeyframeSheet>> sections = new LinkedHashMap<>();
@@ -837,8 +932,11 @@ public class UIReplaysEditor extends UIElement
          * where the first keyframe track gets added */
         {
             this.keyframeEditor = new UIKeyframeEditor((consumer) -> new UIFilmKeyframes(this.filmPanel.cameraEditor, consumer).absolute());
-            this.keyframeEditor.full(this);
+            this.keyframeEditor.relative(this).x(0).y(LAYER_BAR_HEIGHT).w(1F).h(1F, -LAYER_BAR_HEIGHT);
             this.keyframeEditor.setUndoId("replay_keyframe_editor");
+
+            this.layerButton.relative(this).x(4).y(2).w(140).h(LAYER_BAR_HEIGHT - 4);
+            this.refreshLayerButton();
             this.keyframeEditor.view.helpKey("film.timeline.keyframes");
 
             /* Reset */

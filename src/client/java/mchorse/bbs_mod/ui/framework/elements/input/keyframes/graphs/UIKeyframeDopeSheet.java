@@ -24,6 +24,7 @@ import mchorse.bbs_mod.utils.CollectionUtils;
 import mchorse.bbs_mod.utils.MathUtils;
 import mchorse.bbs_mod.utils.Pair;
 import mchorse.bbs_mod.utils.colors.Colors;
+import mchorse.bbs_mod.utils.keyframes.KeyframeChannel;
 import mchorse.bbs_mod.utils.keyframes.Keyframe;
 import mchorse.bbs_mod.utils.keyframes.KeyframeShape;
 import net.minecraft.client.render.BufferBuilder;
@@ -1165,6 +1166,24 @@ public class UIKeyframeDopeSheet implements IUIKeyframeGraph
         }
 
         builder.begin(VertexFormat.DrawMode.QUADS, VertexFormats.POSITION_COLOR);
+
+        /* Ghost keyframes from other animation layers (onion skin): dimmed and
+         * drawn under the primary keyframes. They live only in sheet.ghosts, never
+         * in sheet.channel, so hit-testing and selection ignore them. */
+        if (!sheet.ghosts.isEmpty())
+        {
+            int ghostColor = Colors.setA(Colors.mulRGB(sheet.color, 0.5F), 0.4F);
+
+            for (KeyframeChannel ghost : sheet.ghosts)
+            {
+                for (Object o : ghost.getKeyframes())
+                {
+                    Keyframe frame = (Keyframe) o;
+
+                    renderShape(frame, context, builder, matrix, this.keyframes.toGraphX(frame.getTick()), my, 2, ghostColor);
+                }
+            }
+        }
 
         /* Render bars indicating same values */
         for (int j = 1; j < keyframes.size(); j++)
