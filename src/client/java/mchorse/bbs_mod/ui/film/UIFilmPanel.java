@@ -660,7 +660,8 @@ public class UIFilmPanel extends UIDataDashboardPanel<Film> implements IFlightSu
 
     private void resetFilmLayout()
     {
-        this.dock.resetLayout();
+        this.getFilmLayoutSettings().resetFilmLayoutToDefault();
+        this.dock.refresh();
     }
 
     private EditorLayoutNode ensureFilmLayoutPanels(EditorLayoutNode root)

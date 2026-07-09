@@ -6,6 +6,7 @@ import mchorse.bbs_mod.data.types.MapType;
 import mchorse.bbs_mod.utils.MathUtils;
 
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
@@ -113,30 +114,69 @@ public abstract class EditorLayoutNode
         return defaultFilmLayout();
     }
 
-    /** Default film layout: the unified properties panel over the replays list on the left,
-     * the preview beside the dopesheet on the right, with the clip timeline across the bottom. */
+    /** Default (shared) film layout: the properties/replays-list stack on the left, the preview over
+     * the dopesheet in the middle, and the clip editor on the right. This is the base both editors
+     * fall back to; {@link #defaultFilmCameraLayout()} and {@link #defaultFilmReplayLayout()} are the
+     * per-editor defaults used when the editors keep separate layouts. */
     public static EditorLayoutNode defaultFilmLayout()
     {
         return new SplitterNode(
             false,
-            0.1819149F,
+            0.190625F,
+            new StackNode(Arrays.asList("properties", "replaysList"), "properties"),
             new SplitterNode(
                 true,
-                0.5F,
-                new PanelNode("properties"),
-                new PanelNode("replaysList")
-            ),
-            new SplitterNode(
-                true,
-                0.6659794F,
+                0.6873662F,
                 new SplitterNode(
                     false,
-                    0.793238F,
+                    0.65667915F,
                     new PanelNode("preview"),
                     new PanelNode("dopesheet")
                 ),
                 new PanelNode("clipEditor")
             )
+        );
+    }
+
+    /** Default layout for the camera editor when the two editors keep separate layouts. */
+    public static EditorLayoutNode defaultFilmCameraLayout()
+    {
+        return new SplitterNode(
+            false,
+            0.79583335F,
+            new SplitterNode(
+                true,
+                0.5588865F,
+                new SplitterNode(
+                    false,
+                    0.39659685F,
+                    new StackNode(Arrays.asList("replaysList", "dopesheet"), "dopesheet"),
+                    new PanelNode("preview")
+                ),
+                new PanelNode("clipEditor")
+            ),
+            new PanelNode("properties")
+        );
+    }
+
+    /** Default layout for the replay editor when the two editors keep separate layouts. */
+    public static EditorLayoutNode defaultFilmReplayLayout()
+    {
+        return new SplitterNode(
+            false,
+            0.80833334F,
+            new SplitterNode(
+                true,
+                0.6124197F,
+                new SplitterNode(
+                    false,
+                    0.28010824F,
+                    new PanelNode("replaysList"),
+                    new PanelNode("preview")
+                ),
+                new StackNode(Arrays.asList("dopesheet", "clipEditor"), "dopesheet")
+            ),
+            new PanelNode("properties")
         );
     }
 

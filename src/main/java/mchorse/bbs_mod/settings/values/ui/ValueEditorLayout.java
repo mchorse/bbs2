@@ -473,6 +473,26 @@ public class ValueEditorLayout extends BaseValue
         this.separateFilmLayouts = false;
     }
 
+    /** Reset the film layout to the built-in default snapshot (the "Reset layout" action). */
+    public void resetFilmLayoutToDefault()
+    {
+        BaseValue.edit(this, (v) -> this.installDefaultFilmLayouts());
+    }
+
+    /**
+     * Install the default film-layout snapshot: separate camera and replay layouts (their own
+     * {@link EditorLayoutNode#defaultFilmCameraLayout()} / {@link EditorLayoutNode#defaultFilmReplayLayout()}),
+     * over the shared layout as the base.
+     */
+    private void installDefaultFilmLayouts()
+    {
+        this.filmLayout.setRoot(EditorLayoutNode.defaultFilmLayout());
+        this.filmEditorLayouts.clear();
+        this.filmEditorLayouts.put(FilmEditor.CAMERA, new LayoutState(EditorLayoutNode.defaultFilmCameraLayout(), EditorLayoutNode::defaultFilmLayout));
+        this.filmEditorLayouts.put(FilmEditor.REPLAY, new LayoutState(EditorLayoutNode.defaultFilmReplayLayout(), EditorLayoutNode::defaultFilmLayout));
+        this.separateFilmLayouts = true;
+    }
+
     private static EditorLayoutNode copyFilmLayoutRoot(EditorLayoutNode root)
     {
         EditorLayoutNode copy = EditorLayoutNode.fromData((root == null ? EditorLayoutNode.defaultFilmLayout() : root).toData());
