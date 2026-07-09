@@ -128,7 +128,7 @@ public class UIAnchorFormPanel extends UIFormPanel<Form>
     {
         IFormFieldBinding binding = this.getFieldBinding();
 
-        if (binding != null && this.form.anchor.isAnimated())
+        if (binding != null && binding.isAnimated(this.form.anchor))
         {
             Anchor anchor = binding.editTarget(this.form.anchor);
 

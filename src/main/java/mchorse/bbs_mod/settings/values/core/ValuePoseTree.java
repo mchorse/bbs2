@@ -70,6 +70,26 @@ public class ValuePoseTree extends ValueGroup
         return bone;
     }
 
+    /**
+     * Materialize a bone without firing structural notifications — the runtime
+     * binding path (mirrors {@link mchorse.bbs_mod.forms.values.ValueTargetAnchors#getOrCreateQuiet}):
+     * a replay's animation cluster drives bones by name, so a freshly switched or
+     * loaded form must have the leaf before playback reads it, and creating it must
+     * not dirty the film. An un-posed bone doesn't persist ({@link #canPersist}).
+     */
+    public ValuePoseTransform getOrCreateQuiet(String name)
+    {
+        ValuePoseTransform bone = this.getBone(name);
+
+        if (bone == null)
+        {
+            bone = new ValuePoseTransform(name);
+            this.add(bone);
+        }
+
+        return bone;
+    }
+
     public List<ValuePoseTransform> getBones()
     {
         List<ValuePoseTransform> bones = new ArrayList<>();

@@ -68,7 +68,6 @@ import mchorse.bbs_mod.utils.RayTracing;
 import mchorse.bbs_mod.utils.clips.Clip;
 import mchorse.bbs_mod.utils.clips.Clips;
 import mchorse.bbs_mod.utils.colors.Colors;
-import mchorse.bbs_mod.utils.keyframes.AnimationEvaluator;
 import mchorse.bbs_mod.utils.keyframes.Keyframe;
 import mchorse.bbs_mod.utils.keyframes.KeyframeChannel;
 import mchorse.bbs_mod.utils.keyframes.factories.KeyframeFactories;
@@ -895,22 +894,23 @@ public class UIReplayList extends UIList<ReplayListEntry>
             }
 
             /* Remap the replay indices held by every animated anchor-typed
-             * property in the form tree (form anchors, IK/pole/physics targets) */
-            for (BaseKeyframeFactoryValue<?> property : AnimationEvaluator.collectTracked(replay.form.get()))
+             * property (form anchors, IK/pole/physics targets): the cluster
+             * channel's keyframes plus the form leaf's own static value */
+            for (Map.Entry<String, KeyframeChannel> entry : replay.animation.channels.entrySet())
             {
-                if (property.getFactory() != KeyframeFactories.ANCHOR)
+                KeyframeChannel<Anchor> keyframeChannel = (KeyframeChannel<Anchor>) (KeyframeChannel) entry.getValue();
+
+                if (keyframeChannel.getFactory() != KeyframeFactories.ANCHOR)
                 {
                     continue;
                 }
-
-                KeyframeChannel<Anchor> keyframeChannel = (KeyframeChannel<Anchor>) property.getTrack();
 
                 for (Keyframe<Anchor> keyframe : keyframeChannel.getKeyframes())
                 {
                     keyframe.getValue().replay = MathUtils.remapIndex(keyframe.getValue().replay, globalFrom, globalTo);
                 }
 
-                if (property.getOriginalValue() instanceof Anchor anchor)
+                if (FormUtils.getValue(replay.form.get(), entry.getKey()) instanceof BaseKeyframeFactoryValue<?> leaf && leaf.getOriginalValue() instanceof Anchor anchor)
                 {
                     anchor.replay = MathUtils.remapIndex(anchor.replay, globalFrom, globalTo);
                 }
@@ -979,11 +979,11 @@ public class UIReplayList extends UIList<ReplayListEntry>
                         channel = property.createTrack();
                     }
 
-                    /* Otherwise the id is a form property path — attach a track
-                     * to the matching leaf in the replay's form tree */
+                    /* Otherwise the id is a form property path — the animation
+                     * lives in the replay's cluster, so target its channel there */
                     if (channel == null && FormUtils.getValue(replay.form.get(), id) instanceof BaseKeyframeFactoryValue<?> formProperty && formProperty.getFactory() == pastedKeyframes.factory)
                     {
-                        channel = formProperty.createTrack();
+                        channel = replay.animation.getOrCreate(replay.form.get(), id);
                     }
 
                     if (channel == null)

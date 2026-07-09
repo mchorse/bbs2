@@ -97,6 +97,14 @@ public abstract class UIFormPanel <T extends Form> extends UIElement
         return this.editor == null || this.editor.editor == null ? null : this.editor.editor.getFieldBinding();
     }
 
+    /** Whether the property is animated in the host's store (film cluster / state channel); false in the standalone editor. */
+    protected boolean isAnimated(BaseKeyframeFactoryValue<?> property)
+    {
+        IFormFieldBinding binding = this.getFieldBinding();
+
+        return binding != null && binding.isAnimated(property);
+    }
+
     /** Whole-value edit choke point: auto-key through the binding, static set without one. */
     protected <V> void setValue(BaseKeyframeFactoryValue<V> property, V value)
     {

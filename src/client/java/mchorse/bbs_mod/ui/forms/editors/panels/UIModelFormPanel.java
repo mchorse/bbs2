@@ -153,7 +153,7 @@ public class UIModelFormPanel extends UIFormPanel<ModelForm>
 
                 /* Auto-key the animated material texture; otherwise keep the static
                  * set (which also prunes an emptied, trackless material leaf) */
-                if (leaf != null && leaf.isAnimated())
+                if (leaf != null && this.isAnimated(leaf))
                 {
                     this.setValue(leaf, l);
                 }

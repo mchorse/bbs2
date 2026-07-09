@@ -1,22 +1,33 @@
 package mchorse.bbs_mod.ui.film.replays;
 
+import mchorse.bbs_mod.film.replays.Replay;
+import mchorse.bbs_mod.film.replays.ReplayKeyframes;
+import mchorse.bbs_mod.forms.FormUtils;
 import mchorse.bbs_mod.settings.values.base.BaseKeyframeFactoryValue;
 import mchorse.bbs_mod.settings.values.base.BaseValue;
+import mchorse.bbs_mod.ui.UIKeys;
 import mchorse.bbs_mod.ui.film.ICursor;
 import mchorse.bbs_mod.ui.film.UIFilmPanel;
 import mchorse.bbs_mod.ui.film.utils.AutoKey;
-import mchorse.bbs_mod.ui.film.utils.UIFieldBinding;
 import mchorse.bbs_mod.ui.forms.editors.IFormFieldBinding;
 import mchorse.bbs_mod.ui.utils.context.ContextMenuManager;
+import mchorse.bbs_mod.ui.utils.icons.Icons;
+import mchorse.bbs_mod.utils.colors.Colors;
 import mchorse.bbs_mod.utils.keyframes.Keyframe;
+import mchorse.bbs_mod.utils.keyframes.KeyframeChannel;
 
 import java.util.function.Consumer;
 
 /**
- * The film editor's form field binding: form tree properties live on the film's
- * absolute timeline (their tracks are rows of the replays dope sheet), so edits
- * go through the {@link UIFieldBinding} auto-key choke point at the film cursor
- * and the track menu is the replay-level one.
+ * The film editor's form field binding. Form animation lives on the selected
+ * replay's {@link ReplayKeyframes} cluster (keyed by form-property path), not
+ * inside the form, so this routes every panel edit into the cluster's channel
+ * at the film cursor instead of the property's own (now non-existent) track.
+ *
+ * Unlike the animation-state binding, the film keeps a static value underneath:
+ * an edit only keyframes when the property is already animated or auto-key mode
+ * is on; otherwise it writes the static value. New channels announce themselves
+ * so the replays dope sheet rebuilds.
  */
 public class FilmFormFieldBinding implements IFormFieldBinding
 {
@@ -27,48 +38,58 @@ public class FilmFormFieldBinding implements IFormFieldBinding
         this.filmPanel = filmPanel;
     }
 
-    @Override
-    public ICursor getCursor()
+    private Replay replay()
     {
-        return this.filmPanel;
+        return this.filmPanel.getEditorState().getReplay();
     }
 
-    @Override
-    public <V> void set(BaseKeyframeFactoryValue<V> property, V value)
+    /** The channel already driving the property, or null when it isn't animated (never creates). */
+    private <V> KeyframeChannel<V> readChannel(BaseKeyframeFactoryValue<V> property)
     {
-        UIFieldBinding.set(this.filmPanel, property, value);
-    }
+        Replay replay = this.replay();
 
-    @Override
-    public <V> void edit(BaseKeyframeFactoryValue<V> property, Consumer<V> mutator)
-    {
-        UIFieldBinding.edit(this.filmPanel, property, mutator);
-    }
-
-    @Override
-    public <V> V editTarget(BaseKeyframeFactoryValue<V> property)
-    {
-        /* Static edit unless the property is already animated or auto-key mode is on */
-        if (!property.isAnimated() && !this.filmPanel.isAutoKey())
+        if (replay == null || property == null)
         {
-            return property.getOriginalValue();
+            return null;
         }
 
-        float tick = UIFieldBinding.cursorTick(this.filmPanel, property);
-        boolean created = !property.hasTrack();
+        return replay.animation.get(FormUtils.getPropertyPath(property));
+    }
 
-        /* Creating the keyframe is its own undoable edit, so the value mutation
-         * that follows snapshots against a track that already has it. A fresh
-         * auto-key track is seeded from the static value so the first keyframe
-         * keeps the property's current state. */
-        BaseValue.edit(property, (p) ->
+    /**
+     * The channel for the property at the film cursor, created and seeded on
+     * demand. A fresh channel is seeded from the property's current value so its
+     * first keyframe keeps the current state, and creating one announces new
+     * tracks so the dope sheet rebuilds.
+     */
+    private <V> KeyframeChannel<V> keyChannel(BaseKeyframeFactoryValue<V> property)
+    {
+        Replay replay = this.replay();
+
+        if (replay == null || property == null)
         {
-            if (!p.hasTrack())
+            return null;
+        }
+
+        String path = FormUtils.getPropertyPath(property);
+        boolean created = !replay.animation.has(path);
+        KeyframeChannel<V> channel = replay.animation.getOrCreate(replay.form.get(), path);
+
+        if (channel == null)
+        {
+            return null;
+        }
+
+        float tick = this.filmPanel.getCursor();
+
+        BaseValue.edit(channel, (c) ->
+        {
+            if (c.isEmpty())
             {
-                p.createTrack().insert(tick, p.getFactory().copy(p.getOriginalValue()));
+                c.insert(tick, c.getFactory().copy(property.get()));
             }
 
-            AutoKey.ensureKeyframe(p.getTrack(), tick);
+            AutoKey.ensureKeyframe(c, tick);
         });
 
         if (created)
@@ -76,41 +97,152 @@ public class FilmFormFieldBinding implements IFormFieldBinding
             this.filmPanel.getEditorState().markTracksChanged();
         }
 
-        return AutoKey.ensureKeyframe(property.getTrack(), tick).getValue();
+        return channel;
+    }
+
+    /** Whether an edit should keyframe: the property is animated, or auto-key mode is on. */
+    private boolean shouldKey(BaseKeyframeFactoryValue<?> property)
+    {
+        return this.isAnimated(property) || this.filmPanel.isAutoKey();
+    }
+
+    @Override
+    public ICursor getCursor()
+    {
+        return this.filmPanel;
+    }
+
+    @Override
+    public boolean isAnimated(BaseKeyframeFactoryValue<?> property)
+    {
+        Replay replay = this.replay();
+
+        return replay != null && property != null && replay.animation.isAnimated(FormUtils.getPropertyPath(property));
+    }
+
+    @Override
+    public <V> void set(BaseKeyframeFactoryValue<V> property, V value)
+    {
+        if (!this.shouldKey(property))
+        {
+            property.set(value);
+
+            return;
+        }
+
+        KeyframeChannel<V> channel = this.keyChannel(property);
+
+        if (channel == null)
+        {
+            property.set(value);
+
+            return;
+        }
+
+        float tick = this.filmPanel.getCursor();
+
+        BaseValue.edit(channel, (c) -> AutoKey.ensureKeyframe(c, tick).setValue(c.getFactory().copy(value)));
+    }
+
+    @Override
+    public <V> void edit(BaseKeyframeFactoryValue<V> property, Consumer<V> mutator)
+    {
+        if (!this.shouldKey(property))
+        {
+            BaseValue.edit(property, (p) -> mutator.accept(p.getOriginalValue()));
+
+            return;
+        }
+
+        KeyframeChannel<V> channel = this.keyChannel(property);
+
+        if (channel == null)
+        {
+            BaseValue.edit(property, (p) -> mutator.accept(p.getOriginalValue()));
+
+            return;
+        }
+
+        float tick = this.filmPanel.getCursor();
+
+        BaseValue.edit(channel, (c) -> mutator.accept(AutoKey.ensureKeyframe(c, tick).getValue()));
+    }
+
+    @Override
+    public <V> V editTarget(BaseKeyframeFactoryValue<V> property)
+    {
+        /* Static edit unless the property is already animated or auto-key mode is on */
+        if (!this.shouldKey(property))
+        {
+            return property.getOriginalValue();
+        }
+
+        KeyframeChannel<V> channel = this.keyChannel(property);
+
+        if (channel == null)
+        {
+            return property.getOriginalValue();
+        }
+
+        return AutoKey.ensureKeyframe(channel, this.filmPanel.getCursor()).getValue();
     }
 
     @Override
     public <V> V displayTarget(BaseKeyframeFactoryValue<V> property)
     {
-        if (!property.isAnimated())
+        KeyframeChannel<V> channel = this.readChannel(property);
+
+        if (channel == null || channel.isEmpty())
         {
             return property.get();
         }
 
-        float tick = UIFieldBinding.cursorTick(this.filmPanel, property);
+        int tick = this.filmPanel.getCursor();
 
-        for (Keyframe<V> keyframe : property.getTrack().getKeyframes())
+        for (Keyframe<V> keyframe : channel.getKeyframes())
         {
-            if (keyframe.getTick() == tick)
+            if ((int) keyframe.getTick() == tick)
             {
                 return keyframe.getValue();
             }
         }
 
-        /* Factories may interpolate into a shared buffer that any other evaluation
-         * overwrites, and the caller holds this object across frames — copy it */
-        return property.getFactory().copy(property.evaluateAt(tick));
+        /* Factories may interpolate into a shared buffer the caller holds across
+         * frames — copy it */
+        return channel.getFactory().copy(channel.interpolate(tick, property.get()));
     }
 
     @Override
     public void menu(ContextMenuManager menu, BaseKeyframeFactoryValue<?> property)
     {
-        UIFieldBinding.replayActions(menu, this.filmPanel, property);
+        Replay replay = this.replay();
+
+        if (replay == null || property == null)
+        {
+            return;
+        }
+
+        KeyframeChannel<?> channel = this.readChannel(property);
+        String path = FormUtils.getPropertyPath(property);
+
+        if (channel == null || channel.isEmpty())
+        {
+            menu.action(Icons.CURVES, UIKeys.FILM_PROPERTY_TRACK_ADD, () -> this.addTrack(property));
+        }
+        else
+        {
+            menu.action(Icons.EDIT, UIKeys.FILM_PROPERTY_TRACK_EDIT, () -> this.filmPanel.replayEditor.focusTrack(property));
+            menu.action(Icons.REMOVE, UIKeys.FILM_PROPERTY_TRACK_REMOVE, Colors.NEGATIVE, () ->
+            {
+                BaseValue.edit(replay.animation, (a) -> a.removeChannel(replay.form.get(), path));
+                this.filmPanel.getEditorState().markTracksChanged();
+            });
+        }
     }
 
     @Override
     public void addTrack(BaseKeyframeFactoryValue<?> property)
     {
-        UIFieldBinding.replayAddTrack(this.filmPanel, property);
+        this.keyChannel(property);
     }
 }

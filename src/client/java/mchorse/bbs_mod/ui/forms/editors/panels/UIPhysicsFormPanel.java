@@ -371,7 +371,7 @@ public class UIPhysicsFormPanel extends UIModelAnimationFormPanel
             return;
         }
 
-        boolean seed = !this.form.windControl.isAnimated();
+        boolean seed = !this.isAnimated(this.form.windControl);
 
         this.editValue(this.form.windControl, (wind) ->
         {
@@ -387,7 +387,7 @@ public class UIPhysicsFormPanel extends UIModelAnimationFormPanel
     /** The wind to show: the evaluated track value when animated, otherwise the form's wind config (so fields don't jump to defaults before the first edit). */
     private WindControl displayWind(WindControl evaluated)
     {
-        if (this.form != null && this.form.windControl.isAnimated())
+        if (this.form != null && this.isAnimated(this.form.windControl))
         {
             return evaluated;
         }

@@ -1004,9 +1004,9 @@ public abstract class BaseFilmController
             float delta = this.getTransition(entity, transition);
             int tick = replay.getTick(this.getTick());
 
-            /* Evaluate the form tree's embedded animation tracks */
+            /* Apply the replay's form animation cluster onto the rendered form */
             Form form1 = entity.getForm();
-            AnimationEvaluator.evaluate(form1, tick + delta);
+            replay.animation.apply(form1, tick + delta);
             this.applyTargetOverrides(replay, form1, tick + delta, delta);
 
             /* Replay-level display properties (name tag, shadow) animate the same way */
@@ -1028,7 +1028,7 @@ public abstract class BaseFilmController
                     if (anEntity instanceof ActorEntity actor)
                     {
                         Form form = actor.getForm();
-                        AnimationEvaluator.evaluate(form, tick + delta);
+                        replay.animation.apply(form, tick + delta);
                         this.applyTargetOverrides(replay, form, tick + delta, delta);
                     }
                     else if (anEntity instanceof PlayerEntity player)
@@ -1038,7 +1038,7 @@ public abstract class BaseFilmController
                         if (morph != null)
                         {
                             Form form = morph.getForm();
-                            AnimationEvaluator.evaluate(form, tick + delta);
+                            replay.animation.apply(form, tick + delta);
                             this.applyTargetOverrides(replay, form, tick + delta, delta);
                         }
 
@@ -1062,6 +1062,10 @@ public abstract class BaseFilmController
 
     public void update(Replay replay, Form root, float tick, float transition)
     {
+        /* Target overrides read the properties' runtime values, so the animation
+         * cluster must be applied first (startRenderFrame already does this before
+         * its direct applyTargetOverrides calls). */
+        replay.animation.apply(root, tick);
         this.applyTargetOverrides(replay, root, tick, transition);
     }
 
@@ -1086,9 +1090,9 @@ public abstract class BaseFilmController
     {
         if (form instanceof ModelForm modelForm)
         {
-            if (modelForm.ikControls.isAnimated())
+            if (modelForm.ikControls.getRuntimeValue() != null)
             {
-                IKControls controls = modelForm.ikControls.evaluateAt(tick);
+                IKControls controls = modelForm.ikControls.get();
 
                 for (Map.Entry<String, IKControl> entry : controls.controls.entrySet())
                 {
@@ -1096,9 +1100,9 @@ public abstract class BaseFilmController
                 }
             }
 
-            if (modelForm.physicsControls.isAnimated())
+            if (modelForm.physicsControls.getRuntimeValue() != null)
             {
-                PhysicsControls controls = modelForm.physicsControls.evaluateAt(tick);
+                PhysicsControls controls = modelForm.physicsControls.get();
 
                 for (Map.Entry<String, PhysicsControl> entry : controls.controls.entrySet())
                 {
@@ -1106,14 +1110,14 @@ public abstract class BaseFilmController
                 }
             }
 
-            if (modelForm.windControl.isAnimated())
+            if (modelForm.windControl.getRuntimeValue() != null)
             {
                 if (modelForm.windControlOverride == null)
                 {
                     modelForm.windControlOverride = new WindControl();
                 }
 
-                modelForm.windControlOverride.copy(modelForm.windControl.evaluateAt(tick));
+                modelForm.windControlOverride.copy(modelForm.windControl.get());
             }
 
             for (ValueAnchor target : modelForm.ikTargets.getAnchors())
@@ -1150,12 +1154,12 @@ public abstract class BaseFilmController
 
     private void applyOverride(ModelForm modelForm, ValueAnchor target, float tick, float transition, TargetKind kind)
     {
-        if (!target.isAnimated())
+        if (target.getRuntimeValue() == null)
         {
             return;
         }
 
-        Anchor anchor = target.evaluateAt(tick);
+        Anchor anchor = target.get();
 
         if (anchor == null)
         {
@@ -1220,12 +1224,12 @@ public abstract class BaseFilmController
      */
     private void applyPhysicsTarget(ModelForm modelForm, ValueAnchor target, float tick, float transition)
     {
-        if (!target.isAnimated())
+        if (target.getRuntimeValue() == null)
         {
             return;
         }
 
-        Anchor anchor = target.evaluateAt(tick);
+        Anchor anchor = target.get();
 
         if (anchor == null)
         {

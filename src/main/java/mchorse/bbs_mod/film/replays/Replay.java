@@ -17,7 +17,6 @@ import mchorse.bbs_mod.settings.values.numeric.ValueFloat;
 import mchorse.bbs_mod.settings.values.numeric.ValueInt;
 import mchorse.bbs_mod.utils.clips.Clip;
 import mchorse.bbs_mod.utils.clips.Clips;
-import mchorse.bbs_mod.utils.keyframes.AnimationEvaluator;
 import mchorse.bbs_mod.utils.keyframes.Keyframe;
 import net.minecraft.entity.LivingEntity;
 
@@ -29,6 +28,13 @@ public class Replay extends ValueGroup
     public final ValueForm form = new ValueForm("form");
     public final ReplayProperties props = new ReplayProperties("props");
     public final Clips actions = new Clips("actions", BBSMod.getFactoryActionClips());
+
+    /**
+     * This replay's form animation, keyed by form-property path. Kept here on
+     * the replay (not embedded in the form) so switching forms preserves the
+     * keyframes — see {@link ReplayKeyframes}.
+     */
+    public final ReplayKeyframes animation = new ReplayKeyframes("animation");
 
     public final ValueBoolean enabled = new ValueBoolean("enabled", true);
     /**
@@ -60,6 +66,7 @@ public class Replay extends ValueGroup
         this.add(this.form);
         this.add(this.props);
         this.add(this.actions);
+        this.add(this.animation);
 
         this.add(this.enabled);
         this.add(this.category);
@@ -152,17 +159,19 @@ public class Replay extends ValueGroup
             }
         }
 
-        /* Form animation lives in tracks embedded all over the form tree */
-        if (this.form.get() != null)
-        {
-            for (BaseKeyframeFactoryValue<?> property : AnimationEvaluator.collectTracked(this.form.get()))
-            {
-                for (Keyframe<?> keyframe : property.getTrack().getKeyframes())
-                {
-                    keyframe.setTick(keyframe.getTick() + tick);
-                }
-            }
-        }
+        /* Form animation lives in the replay's own path-keyed cluster */
+        this.animation.shift(tick);
+    }
+
+    /**
+     * Apply this replay's form animation onto the given form at a tick (the
+     * live {@link #form} during playback, or a scratch copy the editor poses).
+     * Runtime values are self-healing, so this both sets and clears as the
+     * channels dictate.
+     */
+    public void applyAnimation(Form form, float tick)
+    {
+        this.animation.apply(form, tick);
     }
 
     public void applyActions(LivingEntity actor, SuperFakePlayer fakePlayer, Film film, int tick)

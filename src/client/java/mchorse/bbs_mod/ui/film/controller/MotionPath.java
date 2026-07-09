@@ -9,10 +9,9 @@ import mchorse.bbs_mod.cubic.animation.ActionsConfig;
 import mchorse.bbs_mod.film.BaseFilmController;
 import mchorse.bbs_mod.film.Film;
 import mchorse.bbs_mod.film.replays.Replay;
-import mchorse.bbs_mod.settings.values.base.BaseKeyframeFactoryValue;
 import mchorse.bbs_mod.settings.values.base.BaseValue;
-import mchorse.bbs_mod.settings.values.core.ValuePoseTree;
 import mchorse.bbs_mod.forms.FormUtils;
+import mchorse.bbs_mod.forms.states.StateProperties;
 import mchorse.bbs_mod.forms.entities.IEntity;
 import mchorse.bbs_mod.forms.entities.StubEntity;
 import mchorse.bbs_mod.forms.forms.BodyPart;
@@ -23,7 +22,6 @@ import mchorse.bbs_mod.settings.values.ui.ValueMotionPath;
 import mchorse.bbs_mod.ui.utils.TransformSpace;
 import mchorse.bbs_mod.utils.Pair;
 import mchorse.bbs_mod.utils.colors.Colors;
-import mchorse.bbs_mod.utils.keyframes.AnimationEvaluator;
 import mchorse.bbs_mod.utils.keyframes.Keyframe;
 import mchorse.bbs_mod.utils.keyframes.KeyframeChannel;
 import net.fabricmc.fabric.api.client.rendering.v1.WorldRenderContext;
@@ -42,6 +40,7 @@ import org.joml.Vector3d;
 import org.joml.Vector3f;
 
 import java.util.Arrays;
+import java.util.Map;
 import java.util.TreeSet;
 
 /**
@@ -460,14 +459,13 @@ public class MotionPath
         TreeSet<Float> ticks = new TreeSet<>();
         String boneName = bonePath.contains("/") ? bonePath.substring(bonePath.lastIndexOf('/') + 1) : bonePath;
 
-        if (replay.form.get() != null)
+        for (Map.Entry<String, KeyframeChannel> entry : replay.animation.channels.entrySet())
         {
-            for (BaseKeyframeFactoryValue<?> property : AnimationEvaluator.collectTracked(replay.form.get()))
+            StateProperties.ParsedPath parsed = StateProperties.parseBoneKey(entry.getKey());
+
+            if (parsed != null && parsed.name().equals(boneName))
             {
-                if (property.getParent() instanceof ValuePoseTree && property.getId().equals(boneName))
-                {
-                    collectTicks(ticks, property.getTrack());
-                }
+                collectTicks(ticks, entry.getValue());
             }
         }
 
@@ -482,7 +480,7 @@ public class MotionPath
         replay.props.apply(tick, entity);
         entity.update();
         entity.getForm().update(entity);
-        AnimationEvaluator.evaluate(entity.getForm(), tick);
+        replay.applyAnimation(entity.getForm(), tick);
 
         Matrix4f matrix = BaseFilmController.getBoneCompositeMatrix(entities, entity, replay, 0D, 0D, 0D, 0F, bonePath, false);
 
@@ -615,13 +613,10 @@ public class MotionPath
             last = Math.max(last, lastTick(channel));
         }
 
-        if (replay.form.get() != null)
+        for (KeyframeChannel<?> channel : replay.animation.channels.values())
         {
-            for (BaseKeyframeFactoryValue<?> property : AnimationEvaluator.collectTracked(replay.form.get()))
-            {
-                first = Math.min(first, firstTick(property.getTrack()));
-                last = Math.max(last, lastTick(property.getTrack()));
-            }
+            first = Math.min(first, firstTick(channel));
+            last = Math.max(last, lastTick(channel));
         }
 
         return last < first ? null : new float[] {first, last};
@@ -670,13 +665,15 @@ public class MotionPath
         signature(builder, replay.props.y);
         signature(builder, replay.props.z);
 
-        if (replay.form.get() != null)
+        builder.append('#');
+        signature(builder, replay.animation);
+
+        Form form = replay.form.get();
+
+        if (form != null)
         {
-            for (BaseKeyframeFactoryValue<?> property : AnimationEvaluator.collectTracked(replay.form.get()))
-            {
-                builder.append('#').append(FormUtils.getPropertyPath(property));
-                signature(builder, property);
-            }
+            /* The static form (poses, transforms) also drives bone world positions */
+            builder.append('#').append(FormUtils.toData(form).toString().hashCode());
         }
 
         return builder.toString();

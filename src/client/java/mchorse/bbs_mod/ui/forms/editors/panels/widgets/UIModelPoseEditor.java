@@ -5,7 +5,6 @@ import mchorse.bbs_mod.settings.values.IValueListener;
 import mchorse.bbs_mod.settings.values.core.ValuePoseTransform;
 import mchorse.bbs_mod.settings.values.core.ValuePoseTree;
 import mchorse.bbs_mod.ui.film.ICursor;
-import mchorse.bbs_mod.ui.film.utils.AutoKey;
 import mchorse.bbs_mod.ui.film.utils.UIFieldBinding;
 import mchorse.bbs_mod.ui.forms.editors.IFormFieldBinding;
 import mchorse.bbs_mod.ui.framework.elements.input.UIPropTransform;
@@ -250,21 +249,20 @@ public class UIModelPoseEditor extends UIPoseEditor
         IFormFieldBinding binding = this.binding.get();
         boolean autoKey = this.isAutoKeying();
         ICursor cursor = binding == null ? null : binding.getCursor();
-        float tick = cursor == null ? 0F : cursor.getCursor();
         boolean keyed = false;
 
         List<ValuePoseTransform> existing = this.poseTree.getBones();
 
         for (Map.Entry<String, PoseTransform> entry : pose.transforms.entrySet())
         {
-            keyed |= this.applyBone(this.poseTree.getOrCreateBone(entry.getKey()), binding, autoKey, tick, entry.getValue());
+            keyed |= this.applyBone(this.poseTree.getOrCreateBone(entry.getKey()), binding, autoKey, entry.getValue());
         }
 
         for (ValuePoseTransform bone : existing)
         {
-            if (!pose.transforms.containsKey(bone.getId()) && (bone.isAnimated() || !bone.getOriginalValue().isDefault()))
+            if (!pose.transforms.containsKey(bone.getId()) && ((binding != null && binding.isAnimated(bone)) || !bone.getOriginalValue().isDefault()))
             {
-                keyed |= this.applyBone(bone, binding, autoKey, tick, new PoseTransform());
+                keyed |= this.applyBone(bone, binding, autoKey, new PoseTransform());
             }
         }
 
@@ -279,16 +277,13 @@ public class UIModelPoseEditor extends UIPoseEditor
      * playhead when the bone is animated or auto-key is on, otherwise the static value. Returns whether
      * it wrote a keyframe, so the caller can flag the tracks changed.
      */
-    private boolean applyBone(ValuePoseTransform bone, IFormFieldBinding binding, boolean autoKey, float tick, PoseTransform value)
+    private boolean applyBone(ValuePoseTransform bone, IFormFieldBinding binding, boolean autoKey, PoseTransform value)
     {
         if (binding != null && (autoKey || binding.isAnimated(bone)))
         {
-            if (!bone.hasTrack())
-            {
-                bone.createTrack();
-            }
-
-            AutoKey.ensureKeyframe(bone.getTrack(), tick).setValue(bone.getFactory().copy(value));
+            /* Route through the binding so the keyframe lands in the film's replay
+             * cluster (or the state channel), not an embedded track on the bone */
+            binding.set(bone, value);
 
             return true;
         }

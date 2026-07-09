@@ -184,7 +184,7 @@ public abstract class UIModelAnimationFormPanel extends UIFormPanel<ModelForm>
             IFormFieldBinding binding = UIModelAnimationFormPanel.this.getFieldBinding();
             ValueAnchor resolved = this.anchor.get();
 
-            if (binding != null && resolved != null && resolved.isAnimated())
+            if (binding != null && resolved != null && binding.isAnimated(resolved))
             {
                 Anchor target = binding.editTarget(resolved);
 

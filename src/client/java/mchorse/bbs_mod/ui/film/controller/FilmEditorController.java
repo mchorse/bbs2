@@ -5,17 +5,15 @@ import mchorse.bbs_mod.film.Film;
 import mchorse.bbs_mod.film.FilmControllerContext;
 import mchorse.bbs_mod.film.replays.Replay;
 import mchorse.bbs_mod.forms.FormUtils;
+import mchorse.bbs_mod.forms.states.StateProperties;
 import mchorse.bbs_mod.forms.entities.IEntity;
 import mchorse.bbs_mod.forms.entities.StubEntity;
 import mchorse.bbs_mod.forms.forms.Form;
-import mchorse.bbs_mod.settings.values.base.BaseKeyframeFactoryValue;
-import mchorse.bbs_mod.settings.values.core.ValuePoseTree;
 import mchorse.bbs_mod.settings.values.ui.ValueOnionSkin;
 import mchorse.bbs_mod.utils.CollectionUtils;
 import mchorse.bbs_mod.ui.utils.TransformSpace;
 import mchorse.bbs_mod.utils.Pair;
 import mchorse.bbs_mod.utils.colors.Colors;
-import mchorse.bbs_mod.utils.keyframes.AnimationEvaluator;
 import mchorse.bbs_mod.utils.keyframes.Keyframe;
 import mchorse.bbs_mod.utils.keyframes.KeyframeChannel;
 import mchorse.bbs_mod.utils.keyframes.KeyframeSegment;
@@ -182,7 +180,7 @@ public class FilmEditorController extends BaseFilmController
 
                     replay.props.apply(ticks, entity);
                     float tick = ticks + this.getTransition(entity, context.tickDelta());
-                    AnimationEvaluator.evaluate(entity.getForm(), tick);
+                    replay.applyAnimation(entity.getForm(), tick);
 
                     if (!isPlaying)
                     {
@@ -206,23 +204,24 @@ public class FilmEditorController extends BaseFilmController
      */
     private KeyframeChannel<?> findOnionTrack(Replay replay, String group)
     {
-        Form form = replay.form.get();
-
-        if (form == null)
+        if (replay.form.get() == null)
         {
             return null;
         }
 
-        if (FormUtils.getValue(form, group) instanceof BaseKeyframeFactoryValue<?> leaf && leaf.isAnimated())
+        KeyframeChannel<?> channel = replay.animation.get(group);
+
+        if (channel != null && !channel.isEmpty())
         {
-            return leaf.getTrack();
+            return channel;
         }
 
-        for (BaseKeyframeFactoryValue<?> leaf : AnimationEvaluator.collectTracked(form))
+        /* Fall back to the first animated pose bone in the cluster */
+        for (Map.Entry<String, KeyframeChannel> entry : replay.animation.channels.entrySet())
         {
-            if (leaf.isAnimated() && leaf.getParent() instanceof ValuePoseTree)
+            if (!entry.getValue().isEmpty() && StateProperties.parseBoneKey(entry.getKey()) != null)
             {
-                return leaf.getTrack();
+                return entry.getValue();
             }
         }
 
@@ -245,7 +244,7 @@ public class FilmEditorController extends BaseFilmController
 
             int tick1 = (int) keyframe.getTick();
             replay.props.apply(tick1, entity);
-            AnimationEvaluator.evaluate(entity.getForm(), (int) keyframe.getTick());
+            replay.applyAnimation(entity.getForm(), (int) keyframe.getTick());
 
             BaseFilmController.renderEntity(FilmControllerContext.instance
                 .setup(this.getEntities(), entity, replay, context)

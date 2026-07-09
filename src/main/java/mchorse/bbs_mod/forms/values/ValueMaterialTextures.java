@@ -46,6 +46,26 @@ public class ValueMaterialTextures extends ValueGroup
     }
 
     /**
+     * Materialize a material's texture leaf without structural notifications — the
+     * runtime binding path (mirrors {@link ValueTargetAnchors#getOrCreateQuiet}): a
+     * replay's animation cluster drives materials by name, so a freshly switched or
+     * loaded form must have the leaf before playback reads it, and creating it must
+     * not dirty the film. An override-less leaf doesn't persist ({@link #canPersist}).
+     */
+    public ValueLink getOrCreateQuiet(String material)
+    {
+        ValueLink link = this.getTexture(material);
+
+        if (link == null)
+        {
+            link = new ValueLink(material, null);
+            this.add(link);
+        }
+
+        return link;
+    }
+
+    /**
      * The material's current texture ({@code null} = no override, use the
      * material's own default). Prefers the evaluated runtime value while the
      * material's texture is animated.

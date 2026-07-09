@@ -7,8 +7,11 @@ import mchorse.bbs_mod.data.types.MapType;
 import mchorse.bbs_mod.forms.forms.BodyPart;
 import mchorse.bbs_mod.forms.forms.Form;
 import mchorse.bbs_mod.forms.states.AnimationState;
+import mchorse.bbs_mod.forms.values.ValueMaterialTextures;
+import mchorse.bbs_mod.forms.values.ValueTargetAnchors;
 import mchorse.bbs_mod.settings.values.base.BaseValue;
 import mchorse.bbs_mod.settings.values.base.BaseValueBasic;
+import mchorse.bbs_mod.settings.values.core.ValuePoseTree;
 import mchorse.bbs_mod.utils.CollectionUtils;
 import mchorse.bbs_mod.utils.StringUtils;
 import mchorse.bbs_mod.utils.keyframes.KeyframeChannel;
@@ -256,6 +259,45 @@ public class FormUtils
     public static BaseValueBasic getProperty(Form form, String path)
     {
         return getValue(form, path) instanceof BaseValueBasic basic ? basic : null;
+    }
+
+    /**
+     * Resolve a value within a form tree, materializing a dynamic leaf (pose bone,
+     * material texture, target anchor) when it doesn't exist yet — WITHOUT firing
+     * structural notifications, so the runtime can call it every frame. A replay's
+     * animation cluster references leaves by path; a freshly switched or loaded form
+     * hasn't created these on-demand children, so the animation would lie dormant
+     * until the leaf is materialized (see {@code ReplayKeyframes.apply}).
+     */
+    public static BaseValue getOrCreateValue(Form root, String path)
+    {
+        BaseValue value = getValue(root, path);
+
+        if (value != null || path.isEmpty())
+        {
+            return value;
+        }
+
+        int slash = path.lastIndexOf(PATH_SEPARATOR);
+        String name = slash < 0 ? path : path.substring(slash + PATH_SEPARATOR.length());
+        BaseValue parent = slash < 0 ? root : getValue(root, path.substring(0, slash));
+
+        if (parent instanceof ValuePoseTree poseTree)
+        {
+            return poseTree.getOrCreateQuiet(name);
+        }
+
+        if (parent instanceof ValueMaterialTextures materials)
+        {
+            return materials.getOrCreateQuiet(name);
+        }
+
+        if (parent instanceof ValueTargetAnchors targets)
+        {
+            return targets.getOrCreateQuiet(name);
+        }
+
+        return null;
     }
 
     /**

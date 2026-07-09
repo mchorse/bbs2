@@ -70,7 +70,7 @@ import mchorse.bbs_mod.utils.clips.Clip;
 import mchorse.bbs_mod.utils.clips.Clips;
 import mchorse.bbs_mod.utils.colors.Colors;
 import mchorse.bbs_mod.utils.joml.Vectors;
-import mchorse.bbs_mod.utils.keyframes.AnimationEvaluator;
+import mchorse.bbs_mod.utils.keyframes.KeyframeChannel;
 import mchorse.bbs_mod.utils.presets.PresetManager;
 import net.fabricmc.fabric.api.client.rendering.v1.WorldRenderContext;
 import net.minecraft.client.MinecraftClient;
@@ -1139,13 +1139,16 @@ public class UIFilmPanel extends UIDataDashboardPanel<Film> implements IFlightSu
                 this.freezeProperty((BaseKeyframeFactoryValue) copy.props.get(property.getId()), property, tick);
             }
 
-            /* Freeze the copied form's animated properties at the tick too */
+            /* Freeze the source replay's form animation into the copy's static
+             * form (a still snapshot at the tick); the copy keeps no animation */
             if (copy.form.get() != null)
             {
-                for (BaseKeyframeFactoryValue<?> property : AnimationEvaluator.collectTracked(copy.form.get()))
+                for (Map.Entry<String, KeyframeChannel> entry : replay.animation.channels.entrySet())
                 {
-                    this.freezeProperty((BaseKeyframeFactoryValue) property, (BaseKeyframeFactoryValue) property, tick);
-                    property.removeTrack();
+                    if (FormUtils.getValue(copy.form.get(), entry.getKey()) instanceof BaseKeyframeFactoryValue<?> leaf)
+                    {
+                        this.freezeChannel((BaseKeyframeFactoryValue) leaf, (KeyframeChannel) entry.getValue(), tick);
+                    }
                 }
             }
 
@@ -1159,6 +1162,14 @@ public class UIFilmPanel extends UIDataDashboardPanel<Film> implements IFlightSu
      * Freeze a source replay property at given tick into the target property's
      * static value (animated properties get sampled, static ones just copied).
      */
+    private <T> void freezeChannel(BaseKeyframeFactoryValue<T> target, KeyframeChannel<T> channel, float tick)
+    {
+        if (!channel.isEmpty())
+        {
+            target.set(channel.getFactory().copy(channel.interpolate(tick, target.getOriginalValue())));
+        }
+    }
+
     private <T> void freezeProperty(BaseKeyframeFactoryValue<T> target, BaseKeyframeFactoryValue<T> source, float tick)
     {
         target.set(source.getFactory().copy(source.evaluateAt(tick)));

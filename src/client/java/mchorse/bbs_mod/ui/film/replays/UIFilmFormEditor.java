@@ -306,7 +306,7 @@ public class UIFilmFormEditor implements IFormEditorHost
          * callbacks, and the evaluator restores the runtime next frame. */
         BaseKeyframeFactoryValue<?> gizmoProperty = this.editor.getGizmoProperty();
 
-        if (gizmoProperty != null && gizmoProperty.isAnimated())
+        if (gizmoProperty != null && replay.animation.isAnimated(FormUtils.getPropertyPath(gizmoProperty)))
         {
             pointRuntimeAt(gizmoProperty, transform.getTransform());
         }
