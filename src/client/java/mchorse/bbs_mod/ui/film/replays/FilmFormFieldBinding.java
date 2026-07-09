@@ -43,6 +43,12 @@ public class FilmFormFieldBinding implements IFormFieldBinding
         return this.filmPanel.getEditorState().getReplay();
     }
 
+    /** The cluster this property edits to: the active additive layer (additive props), or the base animation. */
+    private ReplayKeyframes animation(BaseKeyframeFactoryValue<?> property)
+    {
+        return this.filmPanel.getEditorState().getActiveAnimation(property);
+    }
+
     /** The channel already driving the property, or null when it isn't animated (never creates). */
     private <V> KeyframeChannel<V> readChannel(BaseKeyframeFactoryValue<V> property)
     {
@@ -53,7 +59,7 @@ public class FilmFormFieldBinding implements IFormFieldBinding
             return null;
         }
 
-        return replay.animation.get(FormUtils.getPropertyPath(property));
+        return this.animation(property).get(FormUtils.getPropertyPath(property));
     }
 
     /**
@@ -71,9 +77,10 @@ public class FilmFormFieldBinding implements IFormFieldBinding
             return null;
         }
 
+        ReplayKeyframes animation = this.animation(property);
         String path = FormUtils.getPropertyPath(property);
-        boolean created = !replay.animation.has(path);
-        KeyframeChannel<V> channel = replay.animation.getOrCreate(replay.form.get(), path);
+        boolean created = !animation.has(path);
+        KeyframeChannel<V> channel = animation.getOrCreate(replay.form.get(), path);
 
         if (channel == null)
         {
@@ -117,7 +124,7 @@ public class FilmFormFieldBinding implements IFormFieldBinding
     {
         Replay replay = this.replay();
 
-        return replay != null && property != null && replay.animation.isAnimated(FormUtils.getPropertyPath(property));
+        return replay != null && property != null && this.animation(property).isAnimated(FormUtils.getPropertyPath(property));
     }
 
     @Override
@@ -234,7 +241,9 @@ public class FilmFormFieldBinding implements IFormFieldBinding
             menu.action(Icons.EDIT, UIKeys.FILM_PROPERTY_TRACK_EDIT, () -> this.filmPanel.replayEditor.focusTrack(property));
             menu.action(Icons.REMOVE, UIKeys.FILM_PROPERTY_TRACK_REMOVE, Colors.NEGATIVE, () ->
             {
-                BaseValue.edit(replay.animation, (a) -> a.removeChannel(replay.form.get(), path));
+                ReplayKeyframes animation = this.animation(property);
+
+                BaseValue.edit(animation, (a) -> a.removeChannel(replay.form.get(), path));
                 this.filmPanel.getEditorState().markTracksChanged();
             });
         }

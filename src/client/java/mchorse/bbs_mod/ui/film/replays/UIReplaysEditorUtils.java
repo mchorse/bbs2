@@ -28,6 +28,7 @@ import mchorse.bbs_mod.cubic.physics.PhysicsControls;
 import mchorse.bbs_mod.cubic.physics.WindControl;
 import mchorse.bbs_mod.film.replays.Replay;
 import mchorse.bbs_mod.film.replays.ReplayKeyframes;
+import mchorse.bbs_mod.film.replays.ReplayLayer;
 import mchorse.bbs_mod.film.replays.ReplayProperties;
 import mchorse.bbs_mod.forms.FormUtils;
 import mchorse.bbs_mod.forms.forms.BodyPart;
@@ -783,7 +784,8 @@ public class UIReplaysEditorUtils
             return;
         }
 
-        KeyframeChannel channel = replay.animation.getOrCreate(replay.form.get(), FormUtils.getPropertyPath(property));
+        ReplayKeyframes animation = panel.getEditorState().getActiveAnimation(property);
+        KeyframeChannel channel = animation.getOrCreate(replay.form.get(), FormUtils.getPropertyPath(property));
 
         if (channel == null)
         {
@@ -1360,6 +1362,14 @@ public class UIReplaysEditorUtils
             for (KeyframeChannel<?> channel : replay.animation.channels.values())
             {
                 channel.insertSpace(where, amount);
+            }
+
+            for (ReplayLayer layer : replay.layers.getList())
+            {
+                for (KeyframeChannel<?> channel : layer.keyframes.channels.values())
+                {
+                    channel.insertSpace(where, amount);
+                }
             }
         }
 

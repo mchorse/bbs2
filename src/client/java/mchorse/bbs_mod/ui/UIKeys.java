@@ -109,6 +109,15 @@ public class UIKeys
     public static final IKey FILM_PROPERTY_TRACK_ADD = L10n.lang("bbs.ui.film.property_track.add");
     public static final IKey FILM_PROPERTY_TRACK_EDIT = L10n.lang("bbs.ui.film.property_track.edit");
     public static final IKey FILM_PROPERTY_TRACK_REMOVE = L10n.lang("bbs.ui.film.property_track.remove");
+    public static final IKey FILM_LAYERS_BASE = L10n.lang("bbs.ui.film.layers.base");
+    public static final IKey FILM_LAYERS_ADD = L10n.lang("bbs.ui.film.layers.add");
+    public static final IKey FILM_LAYERS_MUTE = L10n.lang("bbs.ui.film.layers.mute");
+    public static final IKey FILM_LAYERS_UNMUTE = L10n.lang("bbs.ui.film.layers.unmute");
+    public static final IKey FILM_LAYERS_WEIGHT_TITLE = L10n.lang("bbs.ui.film.layers.weight-title");
+    public static final IKey FILM_LAYERS_WEIGHT_DESCRIPTION = L10n.lang("bbs.ui.film.layers.weight-description");
+    public static final IKey FILM_LAYERS_RENAME_TITLE = L10n.lang("bbs.ui.film.layers.rename-title");
+    public static final IKey FILM_LAYERS_RENAME_DESCRIPTION = L10n.lang("bbs.ui.film.layers.rename-description");
+    public static final IKey FILM_LAYERS_REMOVE = L10n.lang("bbs.ui.film.layers.remove");
     public static final IKey FILM_FORMAT_LEGACY = L10n.lang("bbs.ui.film.format.legacy");
     public static final IKey FILM_FORMAT_NEWER = L10n.lang("bbs.ui.film.format.newer");
     public static final IKey FILM_REPLAY_PROPS_POSITION = L10n.lang("bbs.ui.film.replay.props.position");

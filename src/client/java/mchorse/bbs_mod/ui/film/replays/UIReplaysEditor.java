@@ -15,6 +15,9 @@ import mchorse.bbs_mod.data.DataStorageUtils;
 import mchorse.bbs_mod.data.types.MapType;
 import mchorse.bbs_mod.film.Film;
 import mchorse.bbs_mod.film.replays.Replay;
+import mchorse.bbs_mod.film.replays.ReplayKeyframes;
+import mchorse.bbs_mod.film.replays.ReplayLayer;
+import mchorse.bbs_mod.film.replays.ReplayLayers;
 import mchorse.bbs_mod.film.replays.ReplayProperties;
 import mchorse.bbs_mod.forms.FormUtils;
 import mchorse.bbs_mod.forms.entities.IEntity;
@@ -48,6 +51,8 @@ import mchorse.bbs_mod.ui.framework.elements.input.keyframes.graphs.UIKeyframeDo
 import mchorse.bbs_mod.ui.framework.elements.overlay.UIListOverlayPanel;
 import mchorse.bbs_mod.ui.framework.elements.overlay.UINumberOverlayPanel;
 import mchorse.bbs_mod.ui.framework.elements.overlay.UIOverlay;
+import mchorse.bbs_mod.ui.framework.elements.overlay.UIPromptOverlayPanel;
+import mchorse.bbs_mod.ui.utils.context.ContextMenuManager;
 import mchorse.bbs_mod.ui.utils.Area;
 import mchorse.bbs_mod.ui.utils.Scale;
 import mchorse.bbs_mod.ui.utils.StencilFormFramebuffer;
@@ -559,7 +564,87 @@ public class UIReplaysEditor extends UIElement
         }
     }
 
-    /** The channel driving a property: its embedded track (replay/clip props) or the replay's form-animation cluster channel (form leaves). */
+    /** The active cluster the dope sheet lists and edits: the active additive layer, or the base animation. */
+    private ReplayKeyframes activeAnimation()
+    {
+        return this.filmPanel.getEditorState().getActiveAnimation();
+    }
+
+    /**
+     * Animation-layer management for the dope sheet's context menu: switch the
+     * active layer (the base cluster, or an additive layer), add one, and edit
+     * the active layer's weight/mute/name or remove it. The dope sheet then lists
+     * the active layer's channels; other layers still compose at playback.
+     */
+    private void addLayersMenu(ContextMenuManager menu)
+    {
+        Replay replay = this.getReplay();
+
+        if (replay == null)
+        {
+            return;
+        }
+
+        FilmEditorContext state = this.filmPanel.getEditorState();
+        List<ReplayLayer> layers = replay.layers.getList();
+        int active = state.getActiveLayer();
+
+        menu.action(Icons.ADD, UIKeys.FILM_LAYERS_ADD, () ->
+        {
+            ReplayLayer layer = replay.layers.addLayer();
+
+            state.setActiveLayer(replay.layers.getList().indexOf(layer));
+        }).order(-2);
+
+        menu.action(active < 0 ? Icons.CHECKMARK : Icons.POSE, UIKeys.FILM_LAYERS_BASE, () -> state.setActiveLayer(-1)).order(-2);
+
+        for (int i = 0; i < layers.size(); i++)
+        {
+            int index = i;
+
+            menu.action(active == i ? Icons.CHECKMARK : Icons.MORE, IKey.constant(layerName(layers.get(i), i)), () -> state.setActiveLayer(index)).order(-2);
+        }
+
+        if (active >= 0 && active < layers.size())
+        {
+            ReplayLayer layer = layers.get(active);
+
+            menu.action(layer.isMuted() ? Icons.INVISIBLE : Icons.VISIBLE, layer.isMuted() ? UIKeys.FILM_LAYERS_UNMUTE : UIKeys.FILM_LAYERS_MUTE, () -> layer.mute.set(!layer.isMuted())).order(-2);
+
+            menu.action(Icons.MOVE_TO, UIKeys.FILM_LAYERS_WEIGHT_TITLE, () ->
+            {
+                UINumberOverlayPanel panel = new UINumberOverlayPanel(UIKeys.FILM_LAYERS_WEIGHT_TITLE, UIKeys.FILM_LAYERS_WEIGHT_DESCRIPTION, (n) -> layer.weight.set(n.floatValue()));
+
+                panel.value.limit(0, 1, false);
+                panel.value.setValue((double) layer.getWeight());
+                UIOverlay.addOverlay(this.getContext(), panel);
+            }).order(-2);
+
+            menu.action(Icons.EDIT, UIKeys.FILM_LAYERS_RENAME_TITLE, () ->
+            {
+                UIPromptOverlayPanel panel = new UIPromptOverlayPanel(UIKeys.FILM_LAYERS_RENAME_TITLE, UIKeys.FILM_LAYERS_RENAME_DESCRIPTION, (name) -> layer.name.set(name));
+
+                panel.text.setText(layer.name.get());
+                UIOverlay.addOverlay(this.getContext(), panel);
+            }).order(-2);
+
+            menu.action(Icons.REMOVE, UIKeys.FILM_LAYERS_REMOVE, Colors.NEGATIVE, () ->
+            {
+                replay.layers.remove(layer);
+                state.setActiveLayer(-1);
+            }).order(-2);
+        }
+    }
+
+    /** A layer's display name: its own name, or a default "Layer N". */
+    private static String layerName(ReplayLayer layer, int index)
+    {
+        String name = layer.name.get();
+
+        return name == null || name.isEmpty() ? "Layer " + (index + 1) : name;
+    }
+
+    /** The channel driving a property: its embedded track (replay/clip props) or the active cluster's channel (form leaves). */
     private KeyframeChannel<?> channelOf(BaseKeyframeFactoryValue<?> property)
     {
         if (property.hasTrack())
@@ -569,7 +654,7 @@ public class UIReplaysEditor extends UIElement
 
         Replay replay = this.getReplay();
 
-        return replay == null ? null : replay.animation.get(FormUtils.getPropertyPath(property));
+        return replay == null ? null : this.activeAnimation().get(FormUtils.getPropertyPath(property));
     }
 
     /**
@@ -769,6 +854,8 @@ public class UIReplaysEditor extends UIElement
                 /* Pinned above the keyframe editor's own actions (default order is -1) */
                 menu.action(Icons.ADD, UIKeys.FILM_PROPERTY_TRACK_ADD, this::openAddTrackOverlay).order(-2);
                 menu.action(Icons.SHIFT_FORWARD, UIKeys.FILM_INSERT_SPACE_TITLE, this::openInsertSpaceOverlay).order(-2);
+
+                this.addLayersMenu(menu);
 
                 if (this.getReplay().form.get() instanceof ModelForm modelForm)
                 {
@@ -976,7 +1063,7 @@ public class UIReplaysEditor extends UIElement
             if (value instanceof BaseKeyframeFactoryValue<?> property)
             {
                 String key = FormUtils.getPropertyPath(property);
-                KeyframeChannel channel = this.getReplay().animation.get(key);
+                KeyframeChannel channel = this.activeAnimation().get(key);
 
                 if (channel != null)
                 {
@@ -1010,9 +1097,9 @@ public class UIReplaysEditor extends UIElement
 
         if (form instanceof ModelForm modelForm)
         {
-            UIReplaysEditorUtils.addIKControlSheet(modelForm, this.getReplay().animation, sheets);
-            UIReplaysEditorUtils.addIKTargetSheets(modelForm, this.getReplay().animation, sheets);
-            UIReplaysEditorUtils.addPoleTargetSheets(modelForm, this.getReplay().animation, sheets);
+            UIReplaysEditorUtils.addIKControlSheet(modelForm, this.activeAnimation(), sheets);
+            UIReplaysEditorUtils.addIKTargetSheets(modelForm, this.activeAnimation(), sheets);
+            UIReplaysEditorUtils.addPoleTargetSheets(modelForm, this.activeAnimation(), sheets);
         }
 
         for (BodyPart part : form.parts.getAllTyped())
@@ -1036,9 +1123,9 @@ public class UIReplaysEditor extends UIElement
 
         if (form instanceof ModelForm modelForm)
         {
-            UIReplaysEditorUtils.addPhysicsControlSheet(modelForm, this.getReplay().animation, sheets);
-            UIReplaysEditorUtils.addWindControlSheet(modelForm, this.getReplay().animation, sheets);
-            UIReplaysEditorUtils.addPhysicsTargetSheets(modelForm, this.getReplay().animation, sheets);
+            UIReplaysEditorUtils.addPhysicsControlSheet(modelForm, this.activeAnimation(), sheets);
+            UIReplaysEditorUtils.addWindControlSheet(modelForm, this.activeAnimation(), sheets);
+            UIReplaysEditorUtils.addPhysicsTargetSheets(modelForm, this.activeAnimation(), sheets);
         }
 
         for (BodyPart part : form.parts.getAllTyped())
@@ -1055,12 +1142,12 @@ public class UIReplaysEditor extends UIElement
         if (form instanceof ModelForm modelForm)
         {
             List<UIKeyframeSheet> materialSheets = new ArrayList<>();
-            UIReplaysEditorUtils.addMaterialTextureSheets(modelForm, this.getReplay().animation, materialSheets);
+            UIReplaysEditorUtils.addMaterialTextureSheets(modelForm, this.activeAnimation(), materialSheets);
             orderedFormSheets.addAll(materialSheets);
 
             List<UIKeyframeSheet> boneSheets = new ArrayList<>();
             Map<String, Integer> depthBySheetId = new HashMap<>();
-            UIReplaysEditorUtils.addBoneTrackSheets(modelForm, this.getReplay().animation, boneSheets, depthBySheetId);
+            UIReplaysEditorUtils.addBoneTrackSheets(modelForm, this.activeAnimation(), boneSheets, depthBySheetId);
 
             /* Bone rows keep their hierarchy depth as label indentation */
             for (UIKeyframeSheet boneSheet : boneSheets)
@@ -1109,7 +1196,7 @@ public class UIReplaysEditor extends UIElement
                 Replay replay = this.getReplay();
                 String key = FormUtils.getPropertyPath(property);
 
-                if (replay != null && !replay.animation.has(key))
+                if (replay != null && !this.activeAnimation().has(key))
                 {
                     UIReplaysEditorUtils.attachFormTrack(this.filmPanel, replay, property, null);
                     this.filmPanel.getEditorState().markTracksChanged();

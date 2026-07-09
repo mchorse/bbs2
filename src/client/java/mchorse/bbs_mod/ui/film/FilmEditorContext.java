@@ -2,8 +2,13 @@ package mchorse.bbs_mod.ui.film;
 
 import mchorse.bbs_mod.film.Film;
 import mchorse.bbs_mod.film.replays.Replay;
+import mchorse.bbs_mod.film.replays.ReplayKeyframes;
+import mchorse.bbs_mod.film.replays.ReplayLayer;
 import mchorse.bbs_mod.forms.forms.Form;
+import mchorse.bbs_mod.settings.values.base.BaseKeyframeFactoryValue;
 import mchorse.bbs_mod.utils.clips.Clip;
+
+import java.util.List;
 
 /**
  * Single source of truth for the film editor's editing state: the open film, the
@@ -39,6 +44,9 @@ public class FilmEditorContext
     private Replay replay;
     private Clip cameraClip;
     private Clip actionClip;
+
+    /** Which animation layer the dope sheet edits: -1 = the base cluster, else an index into the replay's additive layers. */
+    private int activeLayer = -1;
 
     private int revision;
     private int tracksRevision;
@@ -105,7 +113,65 @@ public class FilmEditorContext
 
         this.replay = replay;
         this.actionClip = null;
+        this.activeLayer = -1;
         this.revision += 1;
+    }
+
+    /** Which animation layer edits route to: -1 = base animation, else an index into {@code replay.layers}. */
+    public int getActiveLayer()
+    {
+        return this.activeLayer;
+    }
+
+    public void setActiveLayer(int activeLayer)
+    {
+        if (this.activeLayer == activeLayer)
+        {
+            return;
+        }
+
+        this.activeLayer = activeLayer;
+
+        /* The dope sheet lists the active layer's channels, so treat the switch
+         * like a topology change and let it rebuild on the next reconcile. */
+        this.tracksRevision += 1;
+        this.revision += 1;
+    }
+
+    /**
+     * The cluster edits and the dope sheet route to: the active additive layer's
+     * keyframes, or the base animation when no (valid) layer is active.
+     */
+    public ReplayKeyframes getActiveAnimation()
+    {
+        if (this.replay == null)
+        {
+            return null;
+        }
+
+        List<ReplayLayer> layers = this.replay.layers.getList();
+
+        if (this.activeLayer >= 0 && this.activeLayer < layers.size())
+        {
+            return layers.get(this.activeLayer).keyframes;
+        }
+
+        return this.replay.animation;
+    }
+
+    /**
+     * The cluster the given property edits to. Non-additive properties (color,
+     * material links, IK/physics, ...) can't be layered, so they always route to
+     * the base even when a layer is active; additive ones follow the active layer.
+     */
+    public ReplayKeyframes getActiveAnimation(BaseKeyframeFactoryValue<?> property)
+    {
+        if (this.activeLayer >= 0 && property != null && !property.getFactory().additive())
+        {
+            return this.replay == null ? null : this.replay.animation;
+        }
+
+        return this.getActiveAnimation();
     }
 
     public Clip getCameraClip()
