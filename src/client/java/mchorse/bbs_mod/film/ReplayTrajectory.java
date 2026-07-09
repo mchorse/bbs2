@@ -27,8 +27,7 @@ import java.util.List;
 /**
  * Blockbuster-style debug overlay: the full world-space path every playing replay
  * follows, one flat HSV-hued line per replay. Shown only while the vanilla F3 debug
- * screen is up and no BBS screen ({@link UIScreen}) is open — the film editor has its
- * own richer {@code MotionPath} for the selected replay.
+ * screen is up and no BBS screen ({@link UIScreen}) is open.
  *
  * <p>The point sampled per tick is the actor's <em>center</em>: its position raised by
  * half its hitbox height. Paths are drawn as plain 1px {@code GL_LINES}, the same 3D pass
@@ -45,7 +44,7 @@ public class ReplayTrajectory
     {
         MinecraftClient mc = MinecraftClient.getInstance();
 
-        /* Debug-only, and never over a BBS screen (the editor shows its own motion path there) */
+        /* Debug-only, and never over a BBS screen */
         if (mc.world == null || !mc.getDebugHud().shouldShowDebugHud() || mc.currentScreen instanceof UIScreen)
         {
             return;
@@ -87,7 +86,7 @@ public class ReplayTrajectory
 
                 index += 1;
 
-                /* Camera-relative replays store no world path — skip (as MotionPath does) */
+                /* Camera-relative replays store no world path — skip */
                 if (replay.relative.get())
                 {
                     continue;
