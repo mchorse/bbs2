@@ -7,7 +7,6 @@ import mchorse.bbs_mod.utils.MathUtils;
 
 import java.util.ArrayList;
 import java.util.EnumMap;
-import java.util.EnumSet;
 import java.util.List;
 import java.util.function.Supplier;
 
@@ -58,7 +57,7 @@ public class ValueEditorLayout extends BaseValue
 
     private final LayoutState filmLayout = new LayoutState(EditorLayoutNode.defaultFilmLayout(), EditorLayoutNode::defaultFilmLayout);
     private final EnumMap<FilmEditor, LayoutState> filmEditorLayouts = new EnumMap<>(FilmEditor.class);
-    private final EnumSet<FilmEditor> boundFilmEditors = EnumSet.noneOf(FilmEditor.class);
+    private boolean separateFilmLayouts;
     private final LayoutState particleLayout = new LayoutState(EditorLayoutNode.defaultParticleLayout(), EditorLayoutNode::defaultParticleLayout);
     private float stateEditorSizeH = 0.7F;
     private float stateEditorSizeV = 0.25F;
@@ -86,7 +85,7 @@ public class ValueEditorLayout extends BaseValue
 
     public void setFilmLayoutRoot(FilmEditor editor, EditorLayoutNode root)
     {
-        if (!this.isFilmLayoutBound(editor))
+        if (!this.separateFilmLayouts)
         {
             this.setFilmLayoutRoot(root);
 
@@ -111,29 +110,35 @@ public class ValueEditorLayout extends BaseValue
         return this.getFilmLayoutState(editor, true).getSplitters();
     }
 
-    public boolean isFilmLayoutBound(FilmEditor editor)
+    public boolean isFilmLayoutsSeparate()
     {
-        return editor != null && this.boundFilmEditors.contains(editor);
+        return this.separateFilmLayouts;
     }
 
-    public void setFilmLayoutBound(FilmEditor editor, boolean bound)
+    /**
+     * Toggle whether the camera and replay editors keep their own layouts. There are only two editors,
+     * so this is a single flag rather than a per-editor binding. When separation is turned off, the
+     * editor the user is currently looking at ({@code collapseTo}) becomes the shared layout, so the
+     * arrangement in front of them doesn't jump.
+     */
+    public void setFilmLayoutsSeparate(boolean separate, FilmEditor collapseTo)
     {
-        if (editor == null)
+        if (separate == this.separateFilmLayouts)
         {
             return;
         }
 
         BaseValue.edit(this, (v) ->
         {
-            if (bound)
+            if (!separate)
             {
-                this.boundFilmEditors.add(editor);
+                EditorLayoutNode current = copyFilmLayoutRoot(this.getFilmLayoutRoot(collapseTo));
+
+                this.filmLayout.setRoot(current);
+                this.filmEditorLayouts.clear();
             }
-            else
-            {
-                this.boundFilmEditors.remove(editor);
-                this.filmEditorLayouts.remove(editor);
-            }
+
+            this.separateFilmLayouts = separate;
         });
     }
 
@@ -288,11 +293,34 @@ public class ValueEditorLayout extends BaseValue
     public BaseType toData()
     {
         MapType data = new MapType();
+
+        this.putFilmLayoutData(data);
+        data.put("particle_layout", this.particleLayout.getRoot().toData());
+        data.putFloat("state_editor_size_h", this.stateEditorSizeH);
+        data.putFloat("state_editor_size_v", this.stateEditorSizeV);
+        data.putInt("keyframe_label_width", this.keyframeLabelWidth);
+        return data;
+    }
+
+    /**
+     * Serialize the whole film-layout state (shared layout, both per-editor layouts and the separation
+     * flag) into a fresh map. Shared by {@link #toData()} and the layout presets, so a preset is a full
+     * snapshot of both editors rather than just the currently active one.
+     */
+    public MapType toFilmLayoutData()
+    {
+        MapType data = new MapType();
+
+        this.putFilmLayoutData(data);
+
+        return data;
+    }
+
+    private void putFilmLayoutData(MapType data)
+    {
         MapType filmEditorLayouts = new MapType();
-        MapType filmEditorBindings = new MapType();
 
         data.put("film_layout", this.filmLayout.getRoot().toData());
-        data.put("particle_layout", this.particleLayout.getRoot().toData());
 
         for (FilmEditor editor : FilmEditor.values())
         {
@@ -302,11 +330,6 @@ public class ValueEditorLayout extends BaseValue
             {
                 filmEditorLayouts.put(editor.id, state.getRoot().toData());
             }
-
-                if (this.boundFilmEditors.contains(editor))
-            {
-                filmEditorBindings.putBool(editor.id, true);
-            }
         }
 
         if (!filmEditorLayouts.isEmpty())
@@ -314,15 +337,7 @@ public class ValueEditorLayout extends BaseValue
             data.put("film_editor_layouts", filmEditorLayouts);
         }
 
-        if (!filmEditorBindings.isEmpty())
-        {
-            data.put("film_editor_layout_bindings", filmEditorBindings);
-        }
-
-        data.putFloat("state_editor_size_h", this.stateEditorSizeH);
-        data.putFloat("state_editor_size_v", this.stateEditorSizeV);
-        data.putInt("keyframe_label_width", this.keyframeLabelWidth);
-        return data;
+        data.putBool("film_layouts_separate", this.separateFilmLayouts);
     }
 
     @Override
@@ -340,63 +355,7 @@ public class ValueEditorLayout extends BaseValue
                 this.particleLayout.setRoot(EditorLayoutNode.fromData(map.get("particle_layout")));
             }
 
-            if (map.has("film_layout"))
-            {
-                EditorLayoutNode filmLayoutRoot = EditorLayoutNode.fromData(map.get("film_layout"));
-
-                if (filmLayoutRoot == null)
-                {
-                    filmLayoutRoot = EditorLayoutNode.defaultFilmLayout();
-                }
-
-                this.filmLayout.setRoot(filmLayoutRoot);
-            }
-            else
-            {
-                float mainV = map.getFloat("main_size_v", 0.66F);
-                float editorV = map.getFloat("editor_size_v", 0.5F);
-                EditorLayoutNode filmLayoutRoot = EditorLayoutNode.defaultFilmLayout();
-
-                if (filmLayoutRoot instanceof EditorLayoutNode.SplitterNode)
-                {
-                    EditorLayoutNode.SplitterNode root = (EditorLayoutNode.SplitterNode) filmLayoutRoot;
-                    root.setRatio(MathUtils.clamp(mainV, 0.05F, 0.95F));
-                    EditorLayoutNode second = root.getSecond();
-                    if (second instanceof EditorLayoutNode.SplitterNode)
-                    {
-                        ((EditorLayoutNode.SplitterNode) second).setRatio(MathUtils.clamp(editorV, 0.05F, 0.95F));
-                    }
-                }
-
-                this.filmLayout.setRoot(filmLayoutRoot);
-            }
-
-            MapType filmEditorLayouts = map.getMap("film_editor_layouts");
-
-            for (FilmEditor editor : FilmEditor.values())
-            {
-                if (!filmEditorLayouts.has(editor.id))
-                {
-                    continue;
-                }
-
-                EditorLayoutNode root = EditorLayoutNode.fromData(filmEditorLayouts.get(editor.id));
-
-                if (root != null)
-                {
-                    this.filmEditorLayouts.put(editor, new LayoutState(root, EditorLayoutNode::defaultFilmLayout));
-                }
-            }
-
-            MapType filmEditorBindings = map.getMap("film_editor_layout_bindings");
-
-            for (FilmEditor editor : FilmEditor.values())
-            {
-                if (filmEditorBindings.getBool(editor.id))
-                {
-                    this.boundFilmEditors.add(editor);
-                }
-            }
+            this.readFilmLayoutData(map);
 
             this.stateEditorSizeH = map.getFloat("state_editor_size_h", 0.7F);
             this.stateEditorSizeV = map.getFloat("state_editor_size_v", 0.25F);
@@ -404,10 +363,94 @@ public class ValueEditorLayout extends BaseValue
         }
     }
 
+    /**
+     * Restore the whole film-layout state from a map (a full settings load or a layout preset).
+     * Doesn't notify listeners; use {@link #applyFilmLayoutData(MapType)} when applying a preset at
+     * runtime so the change is saved.
+     */
+    public void readFilmLayoutData(MapType map)
+    {
+        this.resetFilmLayouts();
+
+        if (map.has("film_layout"))
+        {
+            EditorLayoutNode filmLayoutRoot = EditorLayoutNode.fromData(map.get("film_layout"));
+
+            if (filmLayoutRoot == null)
+            {
+                filmLayoutRoot = EditorLayoutNode.defaultFilmLayout();
+            }
+
+            this.filmLayout.setRoot(filmLayoutRoot);
+        }
+        else
+        {
+            float mainV = map.getFloat("main_size_v", 0.66F);
+            float editorV = map.getFloat("editor_size_v", 0.5F);
+            EditorLayoutNode filmLayoutRoot = EditorLayoutNode.defaultFilmLayout();
+
+            if (filmLayoutRoot instanceof EditorLayoutNode.SplitterNode)
+            {
+                EditorLayoutNode.SplitterNode root = (EditorLayoutNode.SplitterNode) filmLayoutRoot;
+                root.setRatio(MathUtils.clamp(mainV, 0.05F, 0.95F));
+                EditorLayoutNode second = root.getSecond();
+                if (second instanceof EditorLayoutNode.SplitterNode)
+                {
+                    ((EditorLayoutNode.SplitterNode) second).setRatio(MathUtils.clamp(editorV, 0.05F, 0.95F));
+                }
+            }
+
+            this.filmLayout.setRoot(filmLayoutRoot);
+        }
+
+        MapType filmEditorLayouts = map.getMap("film_editor_layouts");
+
+        for (FilmEditor editor : FilmEditor.values())
+        {
+            if (!filmEditorLayouts.has(editor.id))
+            {
+                continue;
+            }
+
+            EditorLayoutNode root = EditorLayoutNode.fromData(filmEditorLayouts.get(editor.id));
+
+            if (root != null)
+            {
+                this.filmEditorLayouts.put(editor, new LayoutState(root, EditorLayoutNode::defaultFilmLayout));
+            }
+        }
+
+        if (map.has("film_layouts_separate"))
+        {
+            this.separateFilmLayouts = map.getBool("film_layouts_separate");
+        }
+        else
+        {
+            /* Migrate legacy saves that stored a per-editor binding map instead of the single flag. */
+            MapType legacyBindings = map.getMap("film_editor_layout_bindings");
+
+            for (FilmEditor editor : FilmEditor.values())
+            {
+                if (legacyBindings.getBool(editor.id))
+                {
+                    this.separateFilmLayouts = true;
+
+                    break;
+                }
+            }
+        }
+    }
+
+    /** Apply film-layout state from a preset, notifying listeners so the settings are persisted. */
+    public void applyFilmLayoutData(MapType map)
+    {
+        BaseValue.edit(this, (v) -> this.readFilmLayoutData(map));
+    }
+
     /* Bound editors reuse the shared layout until the first layout write creates a local copy. */
     private LayoutState getFilmLayoutState(FilmEditor editor, boolean forWrite)
     {
-        if (!this.isFilmLayoutBound(editor))
+        if (!this.separateFilmLayouts || editor == null)
         {
             return this.filmLayout;
         }
@@ -427,7 +470,7 @@ public class ValueEditorLayout extends BaseValue
     {
         this.filmLayout.setRoot(EditorLayoutNode.defaultFilmLayout());
         this.filmEditorLayouts.clear();
-        this.boundFilmEditors.clear();
+        this.separateFilmLayouts = false;
     }
 
     private static EditorLayoutNode copyFilmLayoutRoot(EditorLayoutNode root)

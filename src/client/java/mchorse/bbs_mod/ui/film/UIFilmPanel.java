@@ -634,38 +634,28 @@ public class UIFilmPanel extends UIDataDashboardPanel<Film> implements IFlightSu
         return this.getFilmLayoutSettings().getFilmSplittersForWrite(this.getCurrentFilmLayoutEditor());
     }
 
-    private boolean isCurrentFilmLayoutBound()
+    private boolean areFilmLayoutsSeparate()
     {
-        return this.getFilmLayoutSettings().isFilmLayoutBound(this.getCurrentFilmLayoutEditor());
+        return this.getFilmLayoutSettings().isFilmLayoutsSeparate();
     }
 
-    private void toggleCurrentFilmLayoutBinding()
+    private void toggleFilmLayoutsSeparate()
     {
         ValueEditorLayout layout = this.getFilmLayoutSettings();
-        ValueEditorLayout.FilmEditor editor = this.getCurrentFilmLayoutEditor();
-        boolean bound = layout.isFilmLayoutBound(editor);
 
-        layout.setFilmLayoutBound(editor, !bound);
+        layout.setFilmLayoutsSeparate(!layout.isFilmLayoutsSeparate(), this.getCurrentFilmLayoutEditor());
         this.dock.refresh();
     }
 
     private MapType getFilmLayoutPresetData()
     {
-        MapType data = new MapType();
-        data.put("film_layout", this.dock.getLayoutRoot().toData());
-        return data;
+        return this.getFilmLayoutSettings().toFilmLayoutData();
     }
 
     private void applyFilmLayoutFromPreset(MapType data, int mouseX, int mouseY)
     {
-        BaseType layoutData = data.get("film_layout");
-
-        if (layoutData == null)
-        {
-            return;
-        }
-
-        this.dock.applyLayoutRoot(EditorLayoutNode.fromData(layoutData));
+        this.getFilmLayoutSettings().applyFilmLayoutData(data);
+        this.dock.refresh();
     }
 
     private void resetFilmLayout()
@@ -739,7 +729,7 @@ public class UIFilmPanel extends UIDataDashboardPanel<Film> implements IFlightSu
     private void fillLayoutContextMenu(ContextMenuManager menu)
     {
         menu.action(Icons.LAYOUT, UIKeys.FILM_LAYOUT_PRESETS, this::openLayoutPresetsMenu);
-        menu.action(Icons.LINK, UIKeys.FILM_LAYOUT_BIND_TO_EDITOR, this.isCurrentFilmLayoutBound(), this::toggleCurrentFilmLayoutBinding);
+        menu.action(Icons.LINK, UIKeys.FILM_LAYOUT_SEPARATE, this.areFilmLayoutsSeparate(), this::toggleFilmLayoutsSeparate);
         menu.action(Icons.REFRESH, UIKeys.FILM_LAYOUT_RESET, this::resetFilmLayout);
     }
 
