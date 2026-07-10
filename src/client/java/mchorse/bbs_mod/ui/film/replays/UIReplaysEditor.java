@@ -35,6 +35,7 @@ import mchorse.bbs_mod.settings.values.base.BaseValue;
 import mchorse.bbs_mod.settings.values.base.BaseValueBasic;
 import mchorse.bbs_mod.settings.values.core.ValuePoseTransform;
 import mchorse.bbs_mod.settings.values.core.ValuePoseTree;
+import mchorse.bbs_mod.ui.Keys;
 import mchorse.bbs_mod.ui.UIKeys;
 import mchorse.bbs_mod.ui.film.FilmEditorContext;
 import mchorse.bbs_mod.ui.film.UIClipsPanel;
@@ -58,6 +59,7 @@ import mchorse.bbs_mod.ui.utils.context.ContextMenuManager;
 import mchorse.bbs_mod.ui.utils.Area;
 import mchorse.bbs_mod.ui.utils.Scale;
 import mchorse.bbs_mod.ui.utils.StencilFormFramebuffer;
+import mchorse.bbs_mod.ui.utils.UIUtils;
 import mchorse.bbs_mod.ui.utils.icons.Icon;
 import mchorse.bbs_mod.ui.utils.icons.Icons;
 import mchorse.bbs_mod.ui.utils.renderers.TimelineRulerRenderer;
@@ -89,6 +91,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
+import java.util.function.Supplier;
 
 public class UIReplaysEditor extends UIElement
 {
@@ -422,6 +425,8 @@ public class UIReplaysEditor extends UIElement
         this.layerBar.add(more, this.layerRename, this.layerMute, this.layerWeight);
         this.add(this.layerBar);
 
+        this.registerLayerKeys();
+
         this.markContainer();
     }
 
@@ -721,6 +726,48 @@ public class UIReplaysEditor extends UIElement
         String name = layer.name.get();
 
         return name == null || name.isEmpty() ? "Layer " + (index + 1) : name;
+    }
+
+    /**
+     * Register the number-row shortcuts that switch the active animation layer while the mouse is
+     * over the replays editor (and the layer bar is up): 1 selects the base cluster, 2-5 the first
+     * four additive layers. {@code .inside()} keeps them off the viewport (where the controller's
+     * 1-6 drive its mouse modes while puppeteering); {@code KeybindManager} already skips typing
+     * into a focused field.
+     */
+    private void registerLayerKeys()
+    {
+        Supplier<Boolean> active = () -> this.layerBar.isVisible();
+        IKey category = UIKeys.FILM_LAYERS_KEYS_CATEGORY;
+
+        this.keys().register(Keys.FILM_LAYER_BASE, () -> this.switchToLayer(-1)).inside().active(active).category(category);
+        this.keys().register(Keys.FILM_LAYER_1, () -> this.switchToLayer(0)).inside().active(active).category(category);
+        this.keys().register(Keys.FILM_LAYER_2, () -> this.switchToLayer(1)).inside().active(active).category(category);
+        this.keys().register(Keys.FILM_LAYER_3, () -> this.switchToLayer(2)).inside().active(active).category(category);
+        this.keys().register(Keys.FILM_LAYER_4, () -> this.switchToLayer(3)).inside().active(active).category(category);
+    }
+
+    /**
+     * Make the given layer active on the dope sheet: {@code -1} is the base cluster, {@code 0..N}
+     * an additive layer. Slots past the last layer are ignored so pressing 4 with only two layers
+     * is a no-op rather than an error.
+     */
+    private void switchToLayer(int index)
+    {
+        Replay replay = this.getReplay();
+
+        if (replay == null || index >= replay.layers.getList().size())
+        {
+            return;
+        }
+
+        FilmEditorContext state = this.filmPanel.getEditorState();
+
+        if (state.getActiveLayer() != index)
+        {
+            state.setActiveLayer(index);
+            UIUtils.playClick();
+        }
     }
 
     /**

@@ -108,7 +108,7 @@ public abstract class UICardScreen extends UIElement
                 context.batcher.texturedBox(texture, Colors.WHITE, area.x, area.y, area.w, area.h, u1, v1, u2, v2, texture.width, texture.height);
 
                 /* Fade the banner's bottom edge into the card background */
-                int bg = BBSColors.a75();
+                int bg = BBSColors.a50();
 
                 context.batcher.gradientVBox(area.x, area.ey() - 15, area.ex(), area.ey(), Colors.setA(bg, 0F), bg);
             }

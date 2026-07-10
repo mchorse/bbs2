@@ -150,6 +150,13 @@ public class Keys
     public static final KeyCombo REPLAYS_DUPE = new KeyCombo("replays_dupe", UIKeys.SCENE_REPLAYS_CONTEXT_DUPE, GLFW.GLFW_KEY_D, GLFW.GLFW_KEY_LEFT_CONTROL).categoryKey("replays_editor");
     public static final KeyCombo REPLAYS_SELECT_ALL = new KeyCombo("replays_select_all", UIKeys.KEYFRAMES_CONTEXT_SELECT_ALL, GLFW.GLFW_KEY_A, GLFW.GLFW_KEY_LEFT_CONTROL).categoryKey("replays_editor");
 
+    /* Animation layers (film replay dope sheet) */
+    public static final KeyCombo FILM_LAYER_BASE = new KeyCombo("film_layer_base", UIKeys.FILM_LAYERS_SELECT_BASE, GLFW.GLFW_KEY_1).categoryKey("animation_layers");
+    public static final KeyCombo FILM_LAYER_1 = new KeyCombo("film_layer_1", UIKeys.FILM_LAYERS_SELECT_1, GLFW.GLFW_KEY_2).categoryKey("animation_layers");
+    public static final KeyCombo FILM_LAYER_2 = new KeyCombo("film_layer_2", UIKeys.FILM_LAYERS_SELECT_2, GLFW.GLFW_KEY_3).categoryKey("animation_layers");
+    public static final KeyCombo FILM_LAYER_3 = new KeyCombo("film_layer_3", UIKeys.FILM_LAYERS_SELECT_3, GLFW.GLFW_KEY_4).categoryKey("animation_layers");
+    public static final KeyCombo FILM_LAYER_4 = new KeyCombo("film_layer_4", UIKeys.FILM_LAYERS_SELECT_4, GLFW.GLFW_KEY_5).categoryKey("animation_layers");
+
     /* Recording groups */
     public static final KeyCombo RECORDING_GROUP_ALL = new KeyCombo("all", UIKeys.FILM_GROUPS_ALL, GLFW.GLFW_KEY_1).categoryKey("recording_groups");
     public static final KeyCombo RECORDING_GROUP_LEFT_STICK = new KeyCombo("left_stick", UIKeys.FILM_GROUPS_LEFT_STICK, GLFW.GLFW_KEY_2).categoryKey("recording_groups");

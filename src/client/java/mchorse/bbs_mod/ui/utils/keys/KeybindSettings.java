@@ -48,6 +48,7 @@ public class KeybindSettings
         CATEGORY_ICONS.put("film_controller", Icons.FILM);
         CATEGORY_ICONS.put("replays_editor", Icons.PLAYER);
         CATEGORY_ICONS.put("recording_groups", Icons.STOPWATCH);
+        CATEGORY_ICONS.put("animation_layers", Icons.POSE);
         CATEGORY_ICONS.put("model_blocks", Icons.BLOCK);
         CATEGORY_ICONS.put("texture_picker", Icons.GALLERY);
     }
