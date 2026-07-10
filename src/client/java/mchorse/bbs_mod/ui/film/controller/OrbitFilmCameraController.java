@@ -9,6 +9,8 @@ import org.joml.Vector3d;
 import org.joml.Vector3f;
 import org.joml.Vector3i;
 
+import java.util.Map;
+
 import mchorse.bbs_mod.BBSSettings;
 import mchorse.bbs_mod.camera.Camera;
 import mchorse.bbs_mod.camera.controller.ICameraController;
@@ -32,7 +34,6 @@ import mchorse.bbs_mod.ui.utils.keys.KeyCombo;
 import mchorse.bbs_mod.utils.MathUtils;
 import mchorse.bbs_mod.utils.Pair;
 import mchorse.bbs_mod.utils.interps.Lerps;
-import mchorse.bbs_mod.utils.joml.Vectors;
 import net.minecraft.client.MinecraftClient;
 
 public class OrbitFilmCameraController implements ICameraController
@@ -523,6 +524,14 @@ public class OrbitFilmCameraController implements ICameraController
             return null;
         }
 
+        /* The renderer refreshes each form property's runtime value from the replay's animation
+         * cluster once per render frame; the teleport (C) and initial framing run during input
+         * handling, where form.anchor still holds its static value — so a keyframed ("track")
+         * anchor was ignored and the camera framed the un-shifted world position. Re-apply the
+         * replay's animation at the playhead first, exactly as the render does, so the
+         * form.anchor.get() below (and the pose that collectMatrices reads) reflect the track. */
+        this.applyReplayAnimationAtPlayhead(entity, transition);
+
         float renderYaw = MathUtils.toRad(-Lerps.lerp(entity.getPrevBodyYaw(), entity.getBodyYaw(), transition) + 180F);
         Form form = entity.getForm();
         double h = entity.getPickingHitbox().h / 2;
@@ -532,6 +541,23 @@ public class OrbitFilmCameraController implements ICameraController
 
         if (form != null)
         {
+            /* Compose the form's anchored world matrix the way the renderer/gizmo do
+             * (getTotalMatrix around the entity's world matrix), with the camera at the origin so
+             * the translation reads out directly as a world position. The film-anchor shift is
+             * applied UNCONDITIONALLY: the earlier version nested it inside the anchor-bone lookup,
+             * so a form whose model exposes no resolvable anchor bone framed its un-shifted world
+             * position instead of where the anchor (static or a track) moved it. */
+            Anchor v = form.anchor.get();
+            Matrix4f composite = BaseFilmController.getMatrixForRenderWithRotation(entity, 0D, 0D, 0D, transition);
+            Pair<Matrix4f, Float> totalMatrix = BaseFilmController.getTotalMatrix(this.controller.getEntities(), v, composite, 0D, 0D, 0D, transition, 0);
+
+            if (totalMatrix.a != null)
+            {
+                composite = totalMatrix.a;
+            }
+
+            /* Center on the model's own anchor bone when it resolves; otherwise fall back to the
+             * anchored base raised by half the hitbox (the form's rough vertical center). */
             MatrixCache map = FormUtilsClient.getRenderer(form).collectMatrices(entity, transition);
             String group = "anchor";
 
@@ -547,30 +573,57 @@ public class OrbitFilmCameraController implements ICameraController
                 }
             }
 
-            Matrix4f anchor = map.get(group).matrix();
+            Matrix4f bone = map.get(group) == null ? null : map.get(group).matrix();
+            Vector3f position = new Vector3f();
 
-            if (anchor != null)
+            if (bone != null)
             {
-                Anchor v = form.anchor.get();
-                Matrix4f defaultMatrix = BaseFilmController.getMatrixForRenderWithRotation(entity, x, y, z, transition);
-                Pair<Matrix4f, Float> totalMatrix = BaseFilmController.getTotalMatrix(this.controller.getEntities(), v, defaultMatrix, x, y, z, transition, 0);
-
-                if (totalMatrix.a != null)
-                {
-                    defaultMatrix = totalMatrix.a;
-                }
-
-                defaultMatrix.mul(anchor);
-
-                Vector3f translate = defaultMatrix.getTranslation(Vectors.TEMP_3F);
-
-                x += translate.x;
-                y += translate.y;
-                z += translate.z;
+                composite.mul(bone).getTranslation(position);
             }
+            else
+            {
+                composite.getTranslation(position);
+                position.y += (float) h;
+            }
+
+            x = position.x;
+            y = position.y;
+            z = position.z;
         }
 
         return new OrbitTarget(new Vector3d(x, y, z), renderYaw);
+    }
+
+    /**
+     * Apply the selected replay's form animation (base cluster plus additive layers) onto the
+     * entity's form at the current playhead, so its runtime values — the anchor in particular —
+     * match what the renderer last composed. Mirrors {@link BaseFilmController}'s per-frame
+     * animation pass; guarded so it only ever touches the form of the entity it belongs to.
+     */
+    private void applyReplayAnimationAtPlayhead(IEntity entity, float transition)
+    {
+        Film film = this.controller.panel.getData();
+        Form form = entity.getForm();
+
+        if (film == null || form == null)
+        {
+            return;
+        }
+
+        /* Resolve the replay by locating this exact entity in the controller's map, so the
+         * animation lands on the form we are about to read regardless of which replay is selected. */
+        for (Map.Entry<Integer, IEntity> entry : this.controller.getEntities().entrySet())
+        {
+            if (entry.getValue() == entity)
+            {
+                Replay replay = film.replays.getList().get(entry.getKey());
+                float delta = this.controller.isPlaying() ? transition : 0F;
+
+                replay.applyAnimation(form, replay.getTick(this.controller.panel.getCursor()) + delta);
+
+                return;
+            }
+        }
     }
 
     private boolean canStart(UIContext context)
