@@ -35,6 +35,9 @@ public class ReplayKeyframes extends ValueGroup
     /** Channels by root-relative form-property path ({@code color}, {@code 0/pose/head}, {@code material_textures/skin}). */
     public final Map<String, KeyframeChannel> channels = new HashMap<>();
 
+    /** Cached {@code path.split()} per channel path (the keys are immutable) so the per-frame {@link #apply} skips re-splitting. */
+    private final Map<String, String[]> segmentCache = new HashMap<>();
+
     public ReplayKeyframes(String id)
     {
         super(id);
@@ -129,21 +132,33 @@ public class ReplayKeyframes extends ValueGroup
     {
         for (Map.Entry<String, KeyframeChannel> entry : this.channels.entrySet())
         {
+            String path = entry.getKey();
             KeyframeChannel channel = entry.getValue();
 
-            /* A non-empty channel materializes its (possibly not-yet-created) leaf so a
-             * freshly switched or loaded form is driven right away — pose bones, material
-             * textures and target anchors are on-demand children that a new form hasn't
-             * created yet. An empty channel only clears an already-materialized leaf. */
-            BaseValue value = channel.isEmpty()
-                ? FormUtils.getValue(root, entry.getKey())
-                : FormUtils.getOrCreateValue(root, entry.getKey());
+            /* Resolve against the live tree every frame (the shared editor form can change
+             * structure underneath us) but reuse the cached path split. A non-empty channel
+             * then materializes its (possibly not-yet-created) leaf so a freshly switched or
+             * loaded form is driven right away — pose bones, material textures and target
+             * anchors are on-demand children a new form hasn't created yet. An empty channel
+             * only clears an already-materialized leaf. */
+            BaseValue value = FormUtils.getValue(root, this.segments(path));
+
+            if (value == null && !channel.isEmpty())
+            {
+                value = FormUtils.getOrCreateValue(root, path);
+            }
 
             if (value instanceof BaseKeyframeFactoryValue<?> leaf)
             {
                 this.applyLeaf(leaf, channel, tick);
             }
         }
+    }
+
+    /** The channel path pre-split into segments, cached (paths are immutable) to keep {@link #apply} allocation-free. */
+    private String[] segments(String path)
+    {
+        return this.segmentCache.computeIfAbsent(path, (p) -> p.split(FormUtils.PATH_SEPARATOR));
     }
 
     private <T> void applyLeaf(BaseKeyframeFactoryValue<T> leaf, KeyframeChannel<T> channel, float tick)
@@ -231,6 +246,7 @@ public class ReplayKeyframes extends ValueGroup
     {
         this.removeAll();
         this.channels.clear();
+        this.segmentCache.clear();
 
         if (!data.isMap())
         {

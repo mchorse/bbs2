@@ -313,7 +313,22 @@ public class FormUtils
             return null;
         }
 
-        String[] segments = path.split(PATH_SEPARATOR);
+        return getValue(form, path.split(PATH_SEPARATOR));
+    }
+
+    /**
+     * Resolve a value from pre-split path segments. The per-frame animation apply
+     * loops cache the split of their (immutable) channel paths and call this so
+     * they avoid re-splitting every frame — the tree is still walked live, so a
+     * changed form structure is picked up immediately.
+     */
+    public static BaseValue getValue(Form form, String[] segments)
+    {
+        if (form == null || segments.length == 0)
+        {
+            return null;
+        }
+
         BaseValue current = form;
 
         for (String segment : segments)

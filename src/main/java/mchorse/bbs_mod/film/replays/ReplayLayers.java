@@ -10,6 +10,7 @@ import mchorse.bbs_mod.utils.CollectionUtils;
 import mchorse.bbs_mod.utils.keyframes.KeyframeChannel;
 import mchorse.bbs_mod.utils.keyframes.factories.IKeyframeFactory;
 
+import java.util.HashMap;
 import java.util.HashSet;
 import java.util.Map;
 import java.util.Set;
@@ -30,6 +31,9 @@ public class ReplayLayers extends ValueList<ReplayLayer>
 {
     /** Paths driven last apply, so ones that drop out (mute/removal) can self-heal. */
     private transient Set<String> applied = new HashSet<>();
+
+    /** Cached {@code path.split()} per animated path (the strings are immutable) so the per-frame {@link #apply} skips re-splitting. */
+    private final transient Map<String, String[]> segmentCache = new HashMap<>();
 
     public ReplayLayers(String id)
     {
@@ -89,7 +93,16 @@ public class ReplayLayers extends ValueList<ReplayLayer>
 
         for (String path : current)
         {
-            if (FormUtils.getOrCreateValue(form, path) instanceof BaseKeyframeFactoryValue<?> leaf)
+            /* Reuse the cached path split; materialize the leaf on the first frame after a
+             * form switch/load (every path here is non-empty, so it always wants a leaf). */
+            BaseValue value = FormUtils.getValue(form, this.segments(path));
+
+            if (value == null)
+            {
+                value = FormUtils.getOrCreateValue(form, path);
+            }
+
+            if (value instanceof BaseKeyframeFactoryValue<?> leaf)
             {
                 this.foldPath(leaf, path, tick, base);
             }
@@ -97,6 +110,12 @@ public class ReplayLayers extends ValueList<ReplayLayer>
 
         this.clearDropped(form, base, current);
         this.applied = current;
+    }
+
+    /** The animated path pre-split into segments, cached (paths are immutable) to keep {@link #apply} allocation-free. */
+    private String[] segments(String path)
+    {
+        return this.segmentCache.computeIfAbsent(path, (p) -> p.split(FormUtils.PATH_SEPARATOR));
     }
 
     /** Union of the non-empty channel paths across every unmuted layer. */
