@@ -150,6 +150,39 @@ public class UIPanelBase <T extends UIElement> extends UIElement
     }
 
     /**
+     * Register a panel and its tab button positioned right before {@code reference}, instead of
+     * appended at the end (otherwise identical to {@link #registerPanel}). Falls back to a plain
+     * append when {@code reference} isn't a registered panel. The film's inline form editor uses
+     * this to slot its IK/physics animation tabs in ahead of the General tab.
+     */
+    public UIIcon registerPanelBefore(T panel, IKey tooltip, Icon icon, T reference)
+    {
+        int index = this.panels.indexOf(reference);
+
+        if (index < 0)
+        {
+            return this.registerPanel(panel, tooltip, icon);
+        }
+
+        UIIcon button = new UIIcon(icon, (b) -> this.setPanel(panel));
+
+        if (tooltip != null && !tooltip.get().isEmpty())
+        {
+            button.tooltip(tooltip, this.direction.opposite());
+        }
+
+        /* panels and buttons stay index-aligned, so insert the button before the one at the
+         * reference's index (which shifts the reference and everything after it down by one) */
+        panel.markContainer();
+        this.buttons.addBefore(this.buttons.getChildren().get(index), button);
+        this.panels.add(index, panel);
+        this.panelTooltips.put(panel, tooltip);
+        this.panelIcons.put(panel, icon);
+
+        return button;
+    }
+
+    /**
      * Remove all registered panels (and their buttons) so the tab set can be
      * recomputed from scratch with {@link #registerPanel(UIElement, IKey, Icon)}.
      */

@@ -210,22 +210,7 @@ public class UIFilmFormEditor implements IFormEditorHost
             /* The UIForm stays detached (only the panels' options attach as tabs),
              * so it carries no undo id — the widgets participate through the tabs */
             editor.setEditor(this);
-
-            /* Only the root form's anchor re-parents the entity in the scene, so the
-             * anchor editor tab is offered there and never on a sub-form (body part) */
-            if (FormUtils.getRoot(form) == form)
-            {
-                editor.registerFilmAnchorPanel();
-            }
-
-            /* IK/physics apply to any model form (root or body part), so their film
-             * animation tabs are offered for every model form in the tree */
-            if (form instanceof ModelForm)
-            {
-                editor.registerFilmIKPanel();
-                editor.registerFilmPhysicsPanel();
-            }
-
+            editor.registerFilmPanels(form);
             editor.startEdit(form, preferredPanel);
         }
     }
