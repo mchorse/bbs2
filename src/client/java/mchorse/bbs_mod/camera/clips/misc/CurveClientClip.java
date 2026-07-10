@@ -42,7 +42,8 @@ public class CurveClientClip extends CurveClip
     {
         channel.moveX(-offset);
 
-        var segment = channel.find(0);
+        /* findSegment already returns a fully set-up segment */
+        var segment = channel.findSegment(0);
 
         if (segment != null)
         {
@@ -56,7 +57,8 @@ public class CurveClientClip extends CurveClip
     /** On the source clip, drop keyframes after the split point. */
     private static void breakDownTrimOriginalTail(KeyframeChannel<?> channel, int offset)
     {
-        var segment = channel.find(offset);
+        /* findSegment already returns a fully set-up segment */
+        var segment = channel.findSegment(offset);
 
         if (segment == null)
         {

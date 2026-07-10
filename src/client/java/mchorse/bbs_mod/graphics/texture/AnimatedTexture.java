@@ -116,7 +116,8 @@ public class AnimatedTexture
             return null;
         }
 
-        KeyframeSegment<Integer> segment = this.index.find(tick % this.length);
+        /* findSegment already returns a fully set-up segment */
+        KeyframeSegment<Integer> segment = this.index.findSegment((float) (tick % this.length));
         int frame = segment == null ? 0 : segment.a.getValue();
         Texture texture = CollectionUtils.getSafe(this.textures, frame);
 

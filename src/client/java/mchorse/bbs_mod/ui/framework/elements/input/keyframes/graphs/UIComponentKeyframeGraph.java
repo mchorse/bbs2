@@ -200,7 +200,10 @@ public abstract class UIComponentKeyframeGraph extends UIKeyframeGraph
 
             if (prev != null)
             {
-                this.renderInterpolation(lineBuilder, segment, prev, frame, x, axis);
+                Keyframe preA = i > 1 ? keyframes.get(i - 2) : null;
+                Keyframe postB = i + 1 < keyframes.size() ? keyframes.get(i + 1) : null;
+
+                this.renderInterpolation(lineBuilder, segment, preA, prev, frame, postB, x, axis);
             }
 
             lineBuilder.add(x, y);
@@ -216,7 +219,7 @@ public abstract class UIComponentKeyframeGraph extends UIKeyframeGraph
         lineBuilder.render(context.batcher, SolidColorLineRenderer.get(Colors.COLOR.set(this.getAxisColor(axis) | Colors.A100)));
     }
 
-    private void renderInterpolation(LineBuilder lineBuilder, KeyframeSegment segment, Keyframe prev, Keyframe frame, int x, int axis)
+    private void renderInterpolation(LineBuilder lineBuilder, KeyframeSegment segment, Keyframe preA, Keyframe prev, Keyframe frame, Keyframe postB, int x, int axis)
     {
         IInterp interp = prev.getInterpolation().getInterp();
         int px = this.keyframes.toGraphX(prev.getTick());
@@ -229,13 +232,16 @@ public abstract class UIComponentKeyframeGraph extends UIKeyframeGraph
         }
         else if (interp != Interpolations.LINEAR)
         {
+            /* The segment's keyframes are constant across the sampled steps; only the tick moves */
+            segment.set(preA, prev, frame, postB);
+
             float steps = 50F;
 
             for (int j = 1; j <= steps; j++)
             {
                 float a = j / steps;
 
-                segment.setup(prev, frame, prev.getTick() + a * (frame.getTick() - prev.getTick()));
+                segment.setup(prev.getTick() + a * (frame.getTick() - prev.getTick()));
                 float interpolate = this.toGraphY(this.getComponent(segment.createInterpolated(), axis));
 
                 lineBuilder.add(Lerps.lerp(px, x, a), interpolate);
@@ -483,7 +489,8 @@ public abstract class UIComponentKeyframeGraph extends UIKeyframeGraph
         if (sheet != null)
         {
             float y = (float) this.fromGraphY(mouseY);
-            KeyframeSegment segment = sheet.channel.find(tick);
+            /* findSegment already returns a fully set-up segment */
+            KeyframeSegment segment = sheet.channel.findSegment(tick);
             Object v;
 
             if (segment != null)

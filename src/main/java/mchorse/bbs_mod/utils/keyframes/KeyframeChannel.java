@@ -61,20 +61,6 @@ public class KeyframeChannel <T> extends ValueList<Keyframe<T>>
         return this.has(index) ? this.list.get(index) : null;
     }
 
-    public KeyframeSegment<T> find(float ticks)
-    {
-        KeyframeSegment<T> segment = this.findSegment(ticks);
-
-        if (segment == null)
-        {
-            return null;
-        }
-
-        segment.setup(ticks);
-
-        return segment;
-    }
-
     public T interpolate(float ticks)
     {
         T orDefault = null;
@@ -95,8 +81,6 @@ public class KeyframeChannel <T> extends ValueList<Keyframe<T>>
             return orDefault;
         }
 
-        segment.setup(ticks);
-
         return segment.createInterpolated();
     }
 
@@ -111,20 +95,27 @@ public class KeyframeChannel <T> extends ValueList<Keyframe<T>>
             return null;
         }
 
-        /* Check whether given ticks are outside keyframe channel's range */
-        Keyframe<T> prev = this.list.get(0);
         int size = this.list.size();
+        Keyframe<T> first = this.list.get(0);
+        KeyframeSegment<T> segment = new KeyframeSegment<>();
 
-        if (size == 1 || ticks < prev.getTick())
+        /* Outside the channel's range: hold the first / single keyframe */
+        if (size == 1 || ticks < first.getTick())
         {
-            return new KeyframeSegment<>(prev, prev);
+            segment.set(first, first, first, first);
+            segment.setup(ticks);
+
+            return segment;
         }
 
         Keyframe<T> last = this.list.get(size - 1);
 
         if (ticks >= last.getTick())
         {
-            return new KeyframeSegment<>(last, last);
+            segment.set(last, last, last, last);
+            segment.setup(ticks);
+
+            return segment;
         }
 
         /* Use binary search to find the proper segment */
@@ -153,9 +144,14 @@ public class KeyframeChannel <T> extends ValueList<Keyframe<T>>
             b = this.list.get(low);
         }
 
+        /* a and b straddle the tick (a at low - 1, b at low); preA and postB are
+         * their outer neighbours. The binary search already pinned these indices,
+         * so read them straight from the list instead of scanning for a. */
         Keyframe<T> a = low - 1 >= 0 ? this.list.get(low - 1) : b;
-        KeyframeSegment<T> segment = new KeyframeSegment<>(a, b);
+        Keyframe<T> preA = low - 2 >= 0 ? this.list.get(low - 2) : null;
+        Keyframe<T> postB = low + 1 < size ? this.list.get(low + 1) : null;
 
+        segment.set(preA, a, b, postB);
         segment.setup(ticks);
 
         return segment;

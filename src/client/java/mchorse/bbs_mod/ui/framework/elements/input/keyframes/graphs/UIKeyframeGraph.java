@@ -570,13 +570,19 @@ public class UIKeyframeGraph implements IUIKeyframeGraph
                 }
                 else if (interp != Interpolations.LINEAR)
                 {
+                    /* The segment's keyframes are constant across the sampled steps; only the tick moves */
+                    Keyframe preA = i > 1 ? (Keyframe) keyframes.get(i - 2) : null;
+                    Keyframe postB = i + 1 < keyframes.size() ? (Keyframe) keyframes.get(i + 1) : null;
+
+                    segment.set(preA, prev, frame, postB);
+
                     float steps = 50F;
 
                     for (int j = 1; j <= steps; j++)
                     {
                         float a = j / steps;
 
-                        segment.setup(prev, frame, prev.getTick() + a * (frame.getTick() - prev.getTick()));
+                        segment.setup(prev.getTick() + a * (frame.getTick() - prev.getTick()));
 
                         float interpolate = this.toGraphY((float) frame.getFactory().getY(segment.createInterpolated()));
 

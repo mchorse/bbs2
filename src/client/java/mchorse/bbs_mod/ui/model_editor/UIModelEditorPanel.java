@@ -316,7 +316,8 @@ public class UIModelEditorPanel extends UIDataDashboardPanel<ModelEditorData>
                 continue;
             }
 
-            KeyframeSegment segment = sheet.channel.find(tick);
+            /* findSegment already returns a fully set-up segment */
+            KeyframeSegment segment = sheet.channel.findSegment(tick);
             Keyframe closest = segment == null ? null : segment.getClosest();
 
             if (closest != null)
@@ -348,7 +349,8 @@ public class UIModelEditorPanel extends UIDataDashboardPanel<ModelEditorData>
 
         if (sheet != null)
         {
-            KeyframeSegment segment = sheet.channel.find(tick);
+            /* findSegment already returns a fully set-up segment */
+            KeyframeSegment segment = sheet.channel.findSegment(tick);
 
             keyframe = segment == null ? null : segment.getClosest();
         }

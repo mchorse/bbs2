@@ -23,38 +23,20 @@ public class KeyframeSegment <T>
     public KeyframeSegment()
     {}
 
-    public KeyframeSegment(Keyframe<T> a, Keyframe<T> b)
-    {
-        this.fill(a, b);
-    }
-
-    public void setup(Keyframe<T> a, Keyframe<T> b, float ticks)
-    {
-        this.fill(a, b);
-        this.setup(ticks);
-    }
-
-    public void fill(Keyframe<T> a, Keyframe<T> b)
+    /**
+     * Point this segment at four consecutive keyframes: {@code a} and {@code b}
+     * are the pair being interpolated, {@code preA}/{@code postB} their outer
+     * neighbours (read by the cubic easings). A {@code null} neighbour clamps to
+     * the segment's own end, matching how interpolation degrades at the channel's
+     * boundaries. Callers already know the indices, so the neighbours are passed
+     * in directly rather than scanned for here.
+     */
+    public void set(Keyframe<T> preA, Keyframe<T> a, Keyframe<T> b, Keyframe<T> postB)
     {
         this.a = a;
         this.b = b;
-
-        KeyframeChannel<T> channel = (KeyframeChannel<T>) a.getParent();
-        int index = channel.getKeyframes().indexOf(a);
-
-        if (index >= 0)
-        {
-            Keyframe<T> preA = channel.get(index - 1);
-            Keyframe<T> postB = channel.get(index + 2);
-
-            this.preA = preA == null ? a : preA;
-            this.postB = postB == null ? b : postB;
-        }
-        else
-        {
-            this.preA = a;
-            this.postB = b;
-        }
+        this.preA = preA == null ? a : preA;
+        this.postB = postB == null ? b : postB;
     }
 
     public void setup(float ticks)

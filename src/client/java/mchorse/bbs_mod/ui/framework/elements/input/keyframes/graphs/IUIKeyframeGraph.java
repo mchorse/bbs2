@@ -116,7 +116,8 @@ public interface IUIKeyframeGraph
 
     public default Keyframe addKeyframe(UIKeyframeSheet sheet, float tick, Object value)
     {
-        KeyframeSegment segment = sheet.channel.find(tick);
+        /* findSegment already returns a fully set-up segment */
+        KeyframeSegment segment = sheet.channel.findSegment(tick);
         Keyframe extra = null;
         BaseValueBasic property = sheet.property;
 

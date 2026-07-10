@@ -403,7 +403,9 @@ public class UIKeyframes extends UIElement
 
             if (sheet != null)
             {
-                KeyframeSegment segment = sheet.channel.find((float) this.fromGraphX(context.mouseX));
+                float ticks = (float) this.fromGraphX(context.mouseX);
+                /* findSegment already returns a fully set-up segment */
+                KeyframeSegment segment = sheet.channel.findSegment(ticks);
 
                 if (segment != null)
                 {

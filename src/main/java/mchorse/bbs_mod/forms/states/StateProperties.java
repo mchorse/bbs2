@@ -221,7 +221,8 @@ public class StateProperties extends ValueGroup
 
             if (resolveForm(form, formPath) instanceof ModelForm modelForm)
             {
-                KeyframeSegment segment = value.find(tick);
+                /* findSegment already returns a fully set-up segment */
+                KeyframeSegment segment = value.findSegment(tick);
 
                 if (segment != null)
                 {
@@ -240,7 +241,8 @@ public class StateProperties extends ValueGroup
         {
             if (resolveForm(form, bonePath.formPath()) instanceof ModelForm modelForm)
             {
-                KeyframeSegment segment = value.find(tick);
+                /* findSegment already returns a fully set-up segment */
+                KeyframeSegment segment = value.findSegment(tick);
 
                 if (segment != null)
                 {
@@ -266,7 +268,8 @@ public class StateProperties extends ValueGroup
         {
             if (resolveForm(form, materialPath.formPath()) instanceof ModelForm modelForm)
             {
-                KeyframeSegment segment = value.find(tick);
+                /* findSegment already returns a fully set-up segment */
+                KeyframeSegment segment = value.findSegment(tick);
 
                 if (segment != null)
                 {
@@ -288,7 +291,8 @@ public class StateProperties extends ValueGroup
             return;
         }
 
-        KeyframeSegment segment = value.find(tick);
+        /* findSegment already returns a fully set-up segment */
+        KeyframeSegment segment = value.findSegment(tick);
 
         if (segment != null)
         {

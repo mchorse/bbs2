@@ -22,7 +22,8 @@ public class AutoKey
             }
         }
 
-        KeyframeSegment<T> segment = channel.find(tick);
+        /* findSegment already returns a fully set-up segment */
+        KeyframeSegment<T> segment = channel.findSegment(tick);
         Keyframe<T> template = null;
         T value;
 
