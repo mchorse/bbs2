@@ -83,12 +83,18 @@ public class UIModelPoseEditor extends UIPoseEditor
         return super.createTransformEditor().callbacks(() -> this.poseTree);
     }
 
-    /** The selected (primary) bone's property, or null without a selection. */
+    /**
+     * The selected (primary) bone's property, or null without a selection. Resolved
+     * quietly: merely selecting a bone &mdash; or reading it every frame to drive the
+     * accent, menus and playhead follow &mdash; must not create a <em>notifying</em>
+     * leaf, or just opening the editor (e.g. switching to replay mode) would dirty the
+     * film and log a spurious pose undo step. See {@link ValuePoseTree#getOrCreateQuiet}.
+     */
     public ValuePoseTransform selectedProperty()
     {
         String bone = this.getGroup();
 
-        return this.poseTree == null || bone == null || bone.isEmpty() ? null : this.poseTree.getOrCreateBone(bone);
+        return this.poseTree == null || bone == null || bone.isEmpty() ? null : this.poseTree.getOrCreateQuiet(bone);
     }
 
     /**
@@ -164,7 +170,10 @@ public class UIModelPoseEditor extends UIPoseEditor
     @Override
     protected PoseTransform getDisplayTransform(String bone)
     {
-        ValuePoseTransform property = this.poseTree.getOrCreateBone(bone);
+        /* Display-only read: resolve the bone quietly so selecting it or following the
+         * playhead never creates a notifying leaf (which would dirty the film and record
+         * a spurious pose undo step). Edits still go through getTransform's notifying path. */
+        ValuePoseTransform property = this.poseTree.getOrCreateQuiet(bone);
         IFormFieldBinding binding = this.binding.get();
 
         return binding == null ? property.getOriginalValue() : binding.displayTarget(property);
