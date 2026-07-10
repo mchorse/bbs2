@@ -86,6 +86,14 @@ public abstract class BaseFilmController
     private static final Matrix4f IDENTITY = new Matrix4f();
     private static final Vector3f TEMP_VECTOR = new Vector3f();
 
+    /**
+     * Reused across renderEntity calls to avoid a FormRenderingContext (+ its Camera) allocation
+     * per entity per frame. Safe as a singleton: renderEntity is synchronous and non-reentrant
+     * (form rendering never renders another entity), and {@code set(...)} re-initialises it each
+     * use. The context's own {@code world} MatrixStack is still fresh per call — see set().
+     */
+    private static final FormRenderingContext RENDER_CONTEXT = new FormRenderingContext();
+
     /* Rendering helpers */
 
     /**
@@ -187,7 +195,7 @@ public abstract class BaseFilmController
         int light = LightmapTextureManager.pack(torch, sky);
         int overlay = OverlayTexture.packUv(OverlayTexture.getU(0F), OverlayTexture.getV(entity.getHurtTimer() > 0));
 
-        FormRenderingContext formContext = new FormRenderingContext()
+        FormRenderingContext formContext = RENDER_CONTEXT
             .set(FormRenderType.ENTITY, entity, stack, light, overlay, transition)
             .camera(camera)
             .stencilMap(context.map)
