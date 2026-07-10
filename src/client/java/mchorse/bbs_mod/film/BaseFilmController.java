@@ -29,6 +29,7 @@ import mchorse.bbs_mod.forms.forms.utils.Anchor;
 import mchorse.bbs_mod.graphics.Draw;
 import mchorse.bbs_mod.forms.renderers.FormRenderType;
 import mchorse.bbs_mod.forms.renderers.FormRenderingContext;
+import mchorse.bbs_mod.forms.renderers.utils.FrameMatrixCache;
 import mchorse.bbs_mod.forms.renderers.utils.MatrixCache;
 import mchorse.bbs_mod.forms.renderers.utils.MatrixCacheEntry;
 import mchorse.bbs_mod.mixin.client.ClientPlayerEntityAccessor;
@@ -288,7 +289,7 @@ public abstract class BaseFilmController
     {
         String mapKey = bone;
         Form root = FormUtils.getRoot(form);
-        MatrixCache map = FormUtilsClient.getRenderer(root).collectMatrices(entity, transition);
+        MatrixCache map = FrameMatrixCache.collect(FormUtilsClient.getRenderer(root), entity, transition);
         Matrix4f matrix = space == TransformSpace.LOCAL ? map.get(mapKey).matrix() : map.get(mapKey).origin();
 
         if (matrix != null)
@@ -328,7 +329,7 @@ public abstract class BaseFilmController
     {
         String mapKey = bone;
         Form root = FormUtils.getRoot(form);
-        MatrixCache map = FormUtilsClient.getRenderer(root).collectMatrices(entity, transition);
+        MatrixCache map = FrameMatrixCache.collect(FormUtilsClient.getRenderer(root), entity, transition);
         MatrixCacheEntry entry = map.get(mapKey);
 
         if (entry == null)
@@ -529,7 +530,7 @@ public abstract class BaseFilmController
                     basic = totalMatrix.a;
                 }
 
-                MatrixCache map = FormUtilsClient.getRenderer(form).collectMatrices(entity, transition);
+                MatrixCache map = FrameMatrixCache.collect(FormUtilsClient.getRenderer(form), entity, transition);
                 Matrix4f matrix = map.get(anchor.attachment).matrix();
 
                 if (matrix != null)
@@ -1317,18 +1318,29 @@ public abstract class BaseFilmController
     {
         RenderSystem.enableDepthTest();
 
-        for (Map.Entry<Integer, IEntity> entry : this.entities.entrySet())
+        /* Cache each entity's collectMatrices for this pass — the pose is frozen now
+         * (startRenderFrame has run), so the anchor/gizmo resolutions share one solve. */
+        FrameMatrixCache.begin();
+
+        try
         {
-            int i = entry.getKey();
-            IEntity entity = entry.getValue();
-            Replay replay = this.film.replays.getList().get(i);
-
-            if (!this.canUpdate(i, replay, entity, UpdateMode.RENDER))
+            for (Map.Entry<Integer, IEntity> entry : this.entities.entrySet())
             {
-                continue;
-            }
+                int i = entry.getKey();
+                IEntity entity = entry.getValue();
+                Replay replay = this.film.replays.getList().get(i);
 
-            this.renderEntity(context, replay, entity);
+                if (!this.canUpdate(i, replay, entity, UpdateMode.RENDER))
+                {
+                    continue;
+                }
+
+                this.renderEntity(context, replay, entity);
+            }
+        }
+        finally
+        {
+            FrameMatrixCache.end();
         }
     }
 

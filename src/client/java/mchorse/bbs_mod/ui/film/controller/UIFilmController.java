@@ -40,6 +40,7 @@ import mchorse.bbs_mod.film.replays.ReplayProperties;
 import mchorse.bbs_mod.forms.FormUtilsClient;
 import mchorse.bbs_mod.forms.entities.IEntity;
 import mchorse.bbs_mod.forms.forms.Form;
+import mchorse.bbs_mod.forms.renderers.utils.FrameMatrixCache;
 import mchorse.bbs_mod.graphics.Draw;
 import mchorse.bbs_mod.graphics.texture.Texture;
 import mchorse.bbs_mod.graphics.window.Window;
@@ -1565,61 +1566,71 @@ public class UIFilmController extends UIElement implements GizmoViewport
         this.stencilMap.setup();
         this.stencil.apply();
 
-        if (altPressed)
+        /* Same per-pass matrix cache as the visual render (the pose is frozen here too) */
+        FrameMatrixCache.begin();
+
+        try
         {
-            List<Replay> replays = this.panel.getData().replays.getList();
-            int selectedReplayIndex = this.getCurrentReplayIndex();
-            Pair<String, TransformSpace> bone = this.getBone();
-
-            for (Map.Entry<Integer, IEntity> entry : this.getEntities().entrySet())
+            if (altPressed)
             {
-                Replay replay = CollectionUtils.getSafe(replays, entry.getKey());
+                List<Replay> replays = this.panel.getData().replays.getList();
+                int selectedReplayIndex = this.getCurrentReplayIndex();
+                Pair<String, TransformSpace> bone = this.getBone();
 
-                if (replay == null)
+                for (Map.Entry<Integer, IEntity> entry : this.getEntities().entrySet())
                 {
-                    continue;
-                }
+                    Replay replay = CollectionUtils.getSafe(replays, entry.getKey());
 
-                FilmControllerContext filmContext = FilmControllerContext.instance
-                    .setup(this.getEntities(), entry.getValue(), replay, renderContext)
+                    if (replay == null)
+                    {
+                        continue;
+                    }
+
+                    FilmControllerContext filmContext = FilmControllerContext.instance
+                        .setup(this.getEntities(), entry.getValue(), replay, renderContext)
+                        .transition(isPlaying ? renderContext.tickDelta() : 0)
+                        .stencil(this.stencilMap)
+                        .relative(replay.relative.get());
+
+                    if (entry.getKey() == selectedReplayIndex)
+                    {
+                        this.stencilMap.objectIndex = replays.size() + REPLAY_STENCIL_OFFSET;
+                        this.stencilMap.setIncrement(true);
+
+                        filmContext
+                            .bone(bone == null ? null : bone.a, bone == null ? TransformSpace.PARENT : bone.b)
+                            .anchorGizmo(this.isAnchorGizmo(), this.getAnchorSpace())
+                            .entityGizmo(this.isEntityGizmo());
+                    }
+                    else
+                    {
+                        this.stencilMap.objectIndex = entry.getKey() + REPLAY_STENCIL_OFFSET;
+                        this.stencilMap.setIncrement(false);
+                    }
+
+                    BaseFilmController.renderEntity(filmContext);
+                }
+            }
+            else
+            {
+                Replay replay = this.panel.replayEditor.getReplay();
+                Pair<String, TransformSpace> bone = this.getBone();
+
+                this.stencilMap.setIncrement(true);
+
+                BaseFilmController.renderEntity(FilmControllerContext.instance
+                    .setup(this.getEntities(), entity, replay, renderContext)
                     .transition(isPlaying ? renderContext.tickDelta() : 0)
                     .stencil(this.stencilMap)
-                    .relative(replay.relative.get());
-
-                if (entry.getKey() == selectedReplayIndex)
-                {
-                    this.stencilMap.objectIndex = replays.size() + REPLAY_STENCIL_OFFSET;
-                    this.stencilMap.setIncrement(true);
-
-                    filmContext
-                        .bone(bone == null ? null : bone.a, bone == null ? TransformSpace.PARENT : bone.b)
-                        .anchorGizmo(this.isAnchorGizmo(), this.getAnchorSpace())
-                        .entityGizmo(this.isEntityGizmo());
-                }
-                else
-                {
-                    this.stencilMap.objectIndex = entry.getKey() + REPLAY_STENCIL_OFFSET;
-                    this.stencilMap.setIncrement(false);
-                }
-
-                BaseFilmController.renderEntity(filmContext);
+                    .relative(replay.relative.get())
+                    .bone(bone == null ? null : bone.a, bone == null ? TransformSpace.PARENT : bone.b)
+                    .anchorGizmo(this.isAnchorGizmo(), this.getAnchorSpace())
+                    .entityGizmo(this.isEntityGizmo()));
             }
         }
-        else
+        finally
         {
-            Replay replay = this.panel.replayEditor.getReplay();
-            Pair<String, TransformSpace> bone = this.getBone();
-
-            this.stencilMap.setIncrement(true);
-
-            BaseFilmController.renderEntity(FilmControllerContext.instance
-                .setup(this.getEntities(), entity, replay, renderContext)
-                .transition(isPlaying ? renderContext.tickDelta() : 0)
-                .stencil(this.stencilMap)
-                .relative(replay.relative.get())
-                .bone(bone == null ? null : bone.a, bone == null ? TransformSpace.PARENT : bone.b)
-                .anchorGizmo(this.isAnchorGizmo(), this.getAnchorSpace())
-                .entityGizmo(this.isEntityGizmo()));
+            FrameMatrixCache.end();
         }
 
         int x = (int) ((context.mouseX - viewport.x) / (float) viewport.w * mainTexture.width);
