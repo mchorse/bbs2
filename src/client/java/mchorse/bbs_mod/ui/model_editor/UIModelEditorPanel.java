@@ -27,6 +27,7 @@ import mchorse.bbs_mod.ui.dashboard.panels.tabs.UIDataTabs;
 import mchorse.bbs_mod.ui.framework.UIContext;
 import mchorse.bbs_mod.ui.framework.elements.UIElement;
 import mchorse.bbs_mod.ui.framework.elements.buttons.UIIcon;
+import mchorse.bbs_mod.ui.framework.elements.input.gizmo.UIGizmoTransformEditor;
 import mchorse.bbs_mod.ui.framework.elements.input.keyframes.UIKeyframeEditor;
 import mchorse.bbs_mod.ui.framework.elements.input.keyframes.UIKeyframeGroup;
 import mchorse.bbs_mod.ui.framework.elements.input.keyframes.UIKeyframeSheet;
@@ -140,12 +141,16 @@ public class UIModelEditorPanel extends UIDataDashboardPanel<ModelEditorData>
         this.renderer.setPosePreparer(this::prepareModelPose);
         this.renderer.setupGizmo(
             /* Picking (bone hover highlight + name) runs in every mode; the gizmo itself
-             * stays gated on there being a target group, so it only shows in model/animation */
+             * stays gated on there being a target group, so it only shows once a bone or
+             * element is selected — model, animation, or the sneaking pose config tab */
             () -> this.data != null,
             this::getGizmoGroup,
-            () -> this.mode == Mode.ANIMATION ? this.animationView.getPoseTransform() : this.modelView.getActiveTransform(),
+            this::getGizmoTransform,
             this::pickBone,
-            () -> this.mode == Mode.ANIMATION
+            /* Model mode edits the rest transform (moveToGroupPivot, no sign flip);
+             * animation and the sneaking pose both edit an offset applied onto current
+             * via translateGroup, which negates X — so both run in channel space. */
+            () -> this.mode != Mode.MODEL
         );
         this.renderer.setGizmoElement(() -> this.mode == Mode.MODEL && this.modelView.isPivotedElementSelected());
         this.renderer.setupElementPicking(() -> this.mode == Mode.MODEL, this::pickElement);
@@ -537,6 +542,10 @@ public class UIModelEditorPanel extends UIDataDashboardPanel<ModelEditorData>
             this.animationView.selectGroup(bone);
             this.selectBoneKeyframes(bone);
         }
+        else if (this.mode == Mode.CONFIGURATION)
+        {
+            this.configView.selectPoseBone(bone);
+        }
     }
 
     /**
@@ -655,8 +664,28 @@ public class UIModelEditorPanel extends UIDataDashboardPanel<ModelEditorData>
         {
             return this.animationView.getSelectedGroup();
         }
+        else if (this.mode == Mode.CONFIGURATION)
+        {
+            /* the sneaking pose bone, when that tab is open (null otherwise) */
+            return this.configView.getPoseGizmoGroup();
+        }
 
         return null;
+    }
+
+    /**
+     * The transform editor the viewport gizmo drives, by mode: the posed bone in
+     * animation mode, the sneaking pose bone on the configuration tab, or the
+     * selected group/cube/mesh in model mode.
+     */
+    private UIGizmoTransformEditor getGizmoTransform()
+    {
+        return switch (this.mode)
+        {
+            case ANIMATION -> this.animationView.getPoseTransform();
+            case CONFIGURATION -> this.configView.getPoseGizmo();
+            default -> this.modelView.getActiveTransform();
+        };
     }
 
     /**
@@ -942,7 +971,6 @@ public class UIModelEditorPanel extends UIDataDashboardPanel<ModelEditorData>
             /* the sidebar drops to a deeper surface so its a100 sections (and
              * the a25 inputs inside them) read as raised rather than blending in */
             this.sidebar.area.render(context.batcher, BBSColors.a25());
-            this.renderer.area.render(context.batcher, Colors.A33);
         }
 
         super.render(context);
