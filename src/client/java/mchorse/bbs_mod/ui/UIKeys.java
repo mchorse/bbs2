@@ -116,6 +116,12 @@ public class UIKeys
     public static final IKey FILM_LAYERS_RENAME_TITLE = L10n.lang("bbs.ui.film.layers.rename-title");
     public static final IKey FILM_LAYERS_RENAME_DESCRIPTION = L10n.lang("bbs.ui.film.layers.rename-description");
     public static final IKey FILM_LAYERS_REMOVE = L10n.lang("bbs.ui.film.layers.remove");
+    public static final IKey FILM_LAYERS_MANAGE = L10n.lang("bbs.ui.film.layers.manage");
+    public static final IKey FILM_LAYERS_RENAME = L10n.lang("bbs.ui.film.layers.rename");
+    public static final IKey FILM_LAYERS_MUTE = L10n.lang("bbs.ui.film.layers.mute");
+    public static final IKey FILM_LAYERS_WEIGHT = L10n.lang("bbs.ui.film.layers.weight");
+    public static final IKey FILM_LAYERS_COLLAPSE_GROUPS = L10n.lang("bbs.ui.film.layers.collapse_groups");
+    public static final IKey FILM_LAYERS_EXPAND_GROUPS = L10n.lang("bbs.ui.film.layers.expand_groups");
     public static final IKey FILM_LAYERS_KEYS_CATEGORY = L10n.lang("keybinds.config.animation_layers.title");
     public static final IKey FILM_LAYERS_SELECT_BASE = L10n.lang("bbs.ui.film.layers.select_base");
     public static final IKey FILM_LAYERS_SELECT_1 = L10n.lang("bbs.ui.film.layers.select_1");

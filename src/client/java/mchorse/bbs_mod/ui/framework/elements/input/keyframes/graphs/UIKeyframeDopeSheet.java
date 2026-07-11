@@ -287,6 +287,41 @@ public class UIKeyframeDopeSheet implements IUIKeyframeGraph
         this.updateScrollSize();
     }
 
+    /**
+     * Collapse or expand every group in the dope sheet at once, persisting each group's state
+     * the same way a manual toggle does (see {@link UIKeyframeGroup#setCollapsed}). Collapsing
+     * also drops selections that become hidden, so nothing stays selected off-screen.
+     */
+    public void setAllCollapsed(boolean collapsed)
+    {
+        this.setGroupsCollapsed(this.elements, collapsed);
+
+        if (collapsed)
+        {
+            for (UIKeyframeSheet sheet : this.sheets)
+            {
+                if (!this.isVisible(sheet))
+                {
+                    sheet.selection.clear();
+                }
+            }
+        }
+
+        this.updateScrollSize();
+    }
+
+    private void setGroupsCollapsed(List<UIKeyframeElement> elements, boolean collapsed)
+    {
+        for (UIKeyframeElement element : elements)
+        {
+            if (element instanceof UIKeyframeGroup group)
+            {
+                group.setCollapsed(collapsed);
+                this.setGroupsCollapsed(group.children, collapsed);
+            }
+        }
+    }
+
     public void removeAllSheets()
     {
         this.elements.clear();

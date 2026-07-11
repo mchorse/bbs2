@@ -65,6 +65,7 @@ import mchorse.bbs_mod.ui.utils.icons.Icons;
 import mchorse.bbs_mod.ui.utils.renderers.TimelineRulerRenderer;
 import mchorse.bbs_mod.utils.CollectionUtils;
 import mchorse.bbs_mod.utils.DataPath;
+import mchorse.bbs_mod.utils.Direction;
 import mchorse.bbs_mod.utils.MathUtils;
 import mchorse.bbs_mod.utils.Pair;
 import mchorse.bbs_mod.utils.PlayerUtils;
@@ -111,12 +112,16 @@ public class UIReplaysEditor extends UIElement
 
     /** Width of the vertical animation-layer sidebar on the left of the keyframe editor (replay mode only). */
     private static final int LAYER_BAR_WIDTH = 20;
+    /** Height of the divider slot separating the per-layer buttons from the group collapse/expand buttons. */
+    private static final int LAYER_DIVIDER_HEIGHT = 9;
     /** Vertical icon sidebar for animation layers. */
     private UIElement layerBar;
     /** Per-layer buttons, disabled unless a custom (additive) layer is active. */
     private UIIcon layerRename;
     private UIIcon layerMute;
     private UIIcon layerWeight;
+    /** Collapses all dope-sheet groups; carries the top margin that opens the divider gap above it. */
+    private UIIcon collapseGroups;
 
     /* Clips */
     private UIFilmPanel filmPanel;
@@ -418,11 +423,23 @@ public class UIReplaysEditor extends UIElement
         this.layerBar.column(0).stretch();
 
         UIIcon more = new UIIcon(Icons.MORE, (b) -> this.getContext().replaceContextMenu(this::addLayersMenu));
+        more.tooltip(UIKeys.FILM_LAYERS_MANAGE, Direction.RIGHT);
         this.layerRename = new UIIcon(Icons.EDIT, (b) -> this.renameActiveLayer());
+        this.layerRename.tooltip(UIKeys.FILM_LAYERS_RENAME, Direction.RIGHT);
         this.layerMute = new UIIcon(this::muteIcon, (b) -> this.toggleActiveLayerMute());
+        this.layerMute.tooltip(UIKeys.FILM_LAYERS_MUTE, Direction.RIGHT);
         this.layerWeight = new UIIcon(Icons.MOVE_TO, (b) -> this.editActiveLayerWeight());
+        this.layerWeight.tooltip(UIKeys.FILM_LAYERS_WEIGHT, Direction.RIGHT);
 
-        this.layerBar.add(more, this.layerRename, this.layerMute, this.layerWeight);
+        this.collapseGroups = new UIIcon(Icons.COLLAPSE, (b) -> this.setGroupsCollapsed(true));
+        this.collapseGroups.tooltip(UIKeys.FILM_LAYERS_COLLAPSE_GROUPS, Direction.RIGHT);
+        /* The top margin opens the gap that the divider (drawn in render) sits in, setting these
+         * group buttons apart from the per-layer buttons above */
+        this.collapseGroups.marginTop(LAYER_DIVIDER_HEIGHT);
+        UIIcon expandGroups = new UIIcon(Icons.EXPAND, (b) -> this.setGroupsCollapsed(false));
+        expandGroups.tooltip(UIKeys.FILM_LAYERS_EXPAND_GROUPS, Direction.RIGHT);
+
+        this.layerBar.add(more, this.layerRename, this.layerMute, this.layerWeight, this.collapseGroups, expandGroups);
         this.add(this.layerBar);
 
         this.registerLayerKeys();
@@ -718,6 +735,15 @@ public class UIReplaysEditor extends UIElement
         this.layerRename.setEnabled(custom);
         this.layerMute.setEnabled(custom);
         this.layerWeight.setEnabled(custom);
+    }
+
+    /** Collapse or expand every keyframe group in the dope sheet at once (each group persists its state). */
+    private void setGroupsCollapsed(boolean collapsed)
+    {
+        if (this.keyframeEditor != null)
+        {
+            this.keyframeEditor.view.getDopeSheet().setAllCollapsed(collapsed);
+        }
     }
 
     /** A layer's display name: its own name, or a default "Layer N". */
@@ -1590,6 +1616,11 @@ public class UIReplaysEditor extends UIElement
         if (this.layerBar.isVisible())
         {
             context.batcher.box(this.layerBar.area.x, this.layerBar.area.y, this.layerBar.area.ex(), this.layerBar.area.ey(), BBSColors.a25());
+
+            /* The separator line sits in the margin gap above the collapse/expand buttons */
+            int dividerY = this.collapseGroups.area.y - 5;
+
+            context.batcher.box(this.layerBar.area.x + 4, dividerY, this.layerBar.area.ex() - 4, dividerY + 1, BBSColors.a100());
         }
 
         super.render(context);
