@@ -10,7 +10,9 @@ import mchorse.bbs_mod.camera.clips.misc.SubtitleClip;
 import mchorse.bbs_mod.camera.controller.CameraWorkCameraController;
 import mchorse.bbs_mod.camera.controller.PlayCameraController;
 import mchorse.bbs_mod.events.ModelBlockEntityUpdateCallback;
+import mchorse.bbs_mod.film.BaseFilmController;
 import mchorse.bbs_mod.film.ReplayTrajectory;
+import mchorse.bbs_mod.film.WorldFilmController;
 import mchorse.bbs_mod.forms.renderers.utils.RecolorVertexConsumer;
 import mchorse.bbs_mod.graphics.texture.Texture;
 import mchorse.bbs_mod.graphics.texture.TextureFormat;
@@ -605,7 +607,18 @@ public class BBSRendering
 
     /* Curves */
 
-    public static Long getTimeOfDay()
+    /**
+     * Find a curve channel value from whatever is currently applying camera clips.
+     *
+     * The camera work controller (film editor's runner or the play camera) is checked
+     * first, but during world playback there often is NO such controller — the play
+     * film hotkey plays without camera, and first person films never create one. In
+     * those cases the film controllers playing in the world still apply their curve
+     * clips every render frame (see {@link WorldFilmController#render}), so fall back
+     * to their contexts. Without this fallback, curve effects (sun rotation, brightness,
+     * weather, chroma sky) only worked in the dashboard.
+     */
+    private static Double getCurveValue(String key)
     {
         if (!MinecraftClient.getInstance().isOnThread())
         {
@@ -615,28 +628,7 @@ public class BBSRendering
         if (BBSModClient.getCameraController().getCurrent() instanceof CameraWorkCameraController controller)
         {
             Map<String, Double> values = CurveClip.getValues(controller.getContext());
-            Double v = values != null ? values.get(ShaderCurves.SUN_ROTATION) : null;
-
-            if (v != null)
-            {
-                return (long) (v * 1000L);
-            }
-        }
-
-        return null;
-    }
-
-    public static Double getBrightness()
-    {
-        if (!MinecraftClient.getInstance().isOnThread())
-        {
-            return null;
-        }
-
-        if (BBSModClient.getCameraController().getCurrent() instanceof CameraWorkCameraController controller)
-        {
-            Map<String, Double> values = CurveClip.getValues(controller.getContext());
-            Double v = values != null ? values.get(ShaderCurves.BRIGHTNESS) : null;
+            Double v = values != null ? values.get(key) : null;
 
             if (v != null)
             {
@@ -644,33 +636,29 @@ public class BBSRendering
             }
         }
 
-        return null;
-    }
-
-    public static Double getWeather()
-    {
-        if (!MinecraftClient.getInstance().isOnThread())
+        for (BaseFilmController controller : BBSModClient.getFilms().getControllers())
         {
-            return null;
-        }
-
-        if (BBSModClient.getCameraController().getCurrent() instanceof CameraWorkCameraController controller)
-        {
-            Map<String, Double> values = CurveClip.getValues(controller.getContext());
-            Double v = values != null ? values.get(ShaderCurves.WEATHER) : null;
-
-            if (v != null)
+            if (controller instanceof WorldFilmController worldFilm)
             {
-                /* By default Minecraft uses 0..2, higher values
-                 * causes huge lag spikes, if not total game freeze */
-                return MathUtils.clamp(v, -2, 2);
+                Map<String, Double> values = CurveClip.getValues(worldFilm.getContext());
+                Double v = values != null ? values.get(key) : null;
+
+                if (v != null)
+                {
+                    return v;
+                }
             }
         }
 
         return null;
     }
 
-    public static Integer getChromaSkyColorArgb()
+    /**
+     * Colour-channel counterpart of {@link #getCurveValue(String)} — chroma sky and any
+     * other ARGB curve live in a separate map ({@link CurveClip#getColorValues}), so they
+     * need their own lookup with the same camera-then-world fallback.
+     */
+    private static Integer getCurveColorValue(String key)
     {
         if (!MinecraftClient.getInstance().isOnThread())
         {
@@ -680,14 +668,60 @@ public class BBSRendering
         if (BBSModClient.getCameraController().getCurrent() instanceof CameraWorkCameraController controller)
         {
             Map<String, Integer> values = CurveClip.getColorValues(controller.getContext());
+            Integer v = values != null ? values.get(key) : null;
 
-            if (values != null)
+            if (v != null)
             {
-                return values.get(CurveClip.CHROMA_SKY_COLOR);
+                return v;
+            }
+        }
+
+        for (BaseFilmController controller : BBSModClient.getFilms().getControllers())
+        {
+            if (controller instanceof WorldFilmController worldFilm)
+            {
+                Map<String, Integer> values = CurveClip.getColorValues(worldFilm.getContext());
+                Integer v = values != null ? values.get(key) : null;
+
+                if (v != null)
+                {
+                    return v;
+                }
             }
         }
 
         return null;
+    }
+
+    public static Long getTimeOfDay()
+    {
+        Double v = getCurveValue(ShaderCurves.SUN_ROTATION);
+
+        return v == null ? null : (long) (v * 1000L);
+    }
+
+    public static Double getBrightness()
+    {
+        return getCurveValue(ShaderCurves.BRIGHTNESS);
+    }
+
+    public static Double getWeather()
+    {
+        Double v = getCurveValue(ShaderCurves.WEATHER);
+
+        if (v == null)
+        {
+            return null;
+        }
+
+        /* By default Minecraft uses 0..2, higher values
+         * causes huge lag spikes, if not total game freeze */
+        return MathUtils.clamp(v, -2, 2);
+    }
+
+    public static Integer getChromaSkyColorArgb()
+    {
+        return getCurveColorValue(CurveClip.CHROMA_SKY_COLOR);
     }
 
     public static Function<VertexConsumer, VertexConsumer> getColorConsumer(Color color)
