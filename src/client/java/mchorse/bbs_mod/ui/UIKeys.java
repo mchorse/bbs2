@@ -348,6 +348,11 @@ public class UIKeys
     public static final IKey FILM_LAYOUT_PRESETS = L10n.lang("bbs.ui.film.layout_presets");
     public static final IKey FILM_LAYOUT_UNLOCK = L10n.lang("bbs.ui.film.layout_unlock");
     public static final IKey FILM_LAYOUT_RESET = L10n.lang("bbs.ui.film.layout_reset");
+    public static final IKey FILM_PANEL_PREVIEW = L10n.lang("bbs.ui.film.panels.preview");
+    public static final IKey FILM_PANEL_CLIP_EDITOR = L10n.lang("bbs.ui.film.panels.clip_editor");
+    public static final IKey FILM_PANEL_DOPESHEET = L10n.lang("bbs.ui.film.panels.dopesheet");
+    public static final IKey FILM_PANEL_REPLAYS = L10n.lang("bbs.ui.film.panels.replays");
+    public static final IKey FILM_PANEL_PROPERTIES = L10n.lang("bbs.ui.film.panels.properties");
     public static final IKey FILM_OPEN_HISTORY = L10n.lang("bbs.ui.film.open_history");
     public static final IKey FILM_OPTIONS = L10n.lang("bbs.ui.film.options");
     public static final IKey FILM_TABS_NEW_TAB = L10n.lang("bbs.ui.film.tabs.new_tab");
@@ -1123,6 +1128,12 @@ public class UIKeys
     public static final IKey SNOWSTORM_SPACE_TITLE = L10n.lang("bbs.ui.snowstorm.space.title");
     public static final IKey SNOWSTORM_SPACE_VELOCITY = L10n.lang("bbs.ui.snowstorm.space.velocity");
     public static final IKey SNOWSTORM_TITLE = L10n.lang("bbs.ui.snowstorm.title");
+    public static final IKey SNOWSTORM_PANEL_GENERAL = L10n.lang("bbs.ui.snowstorm.panels.general");
+    public static final IKey SNOWSTORM_PANEL_EMITTER = L10n.lang("bbs.ui.snowstorm.panels.emitter");
+    public static final IKey SNOWSTORM_PANEL_PARTICLE = L10n.lang("bbs.ui.snowstorm.panels.particle");
+    public static final IKey SNOWSTORM_PANEL_APPEARANCE = L10n.lang("bbs.ui.snowstorm.panels.appearance");
+    public static final IKey SNOWSTORM_PANEL_MOLANG = L10n.lang("bbs.ui.snowstorm.panels.molang");
+    public static final IKey SNOWSTORM_PANEL_PREVIEW = L10n.lang("bbs.ui.snowstorm.panels.preview");
     public static final IKey SPLASH_DISCORD = L10n.lang("bbs.ui.splash.discord");
     public static final IKey SPLASH_LINKS = L10n.lang("bbs.ui.splash.links");
     public static final IKey SPLASH_NEW_DATA = L10n.lang("bbs.ui.splash.new_data");

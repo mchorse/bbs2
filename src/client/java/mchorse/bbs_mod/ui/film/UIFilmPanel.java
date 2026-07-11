@@ -298,11 +298,11 @@ public class UIFilmPanel extends UIDataDashboardPanel<Film> implements IFlightSu
             .ensure(this::ensureFilmLayoutPanels)
             .onChanged(this::onDockLayoutChanged)
             .onSplitterDragEnd(this::applyPreviewSizeToBBS);
-        this.dock.addPanel(PANEL_PREVIEW_ID, this.preview, Icons.VIDEO_CAMERA);
-        this.dock.addPanel(PANEL_CLIP_EDITOR_ID, this.clipEditorCell, Icons.FILM);
-        this.dock.addPanel(PANEL_DOPESHEET_ID, this.replayEditor, Icons.CURVES);
-        this.dock.addPanel(PANEL_REPLAYS_LIST_ID, this.replayEditor.replaysList, Icons.LIST);
-        this.dock.addPanel(PANEL_PROPERTIES_ID, this.parameters, Icons.PROPERTIES);
+        this.dock.addPanel(PANEL_PREVIEW_ID, this.preview, Icons.VIDEO_CAMERA, UIKeys.FILM_PANEL_PREVIEW);
+        this.dock.addPanel(PANEL_CLIP_EDITOR_ID, this.clipEditorCell, Icons.FILM, UIKeys.FILM_PANEL_CLIP_EDITOR);
+        this.dock.addPanel(PANEL_DOPESHEET_ID, this.replayEditor, Icons.CURVES, UIKeys.FILM_PANEL_DOPESHEET);
+        this.dock.addPanel(PANEL_REPLAYS_LIST_ID, this.replayEditor.replaysList, Icons.LIST, UIKeys.FILM_PANEL_REPLAYS);
+        this.dock.addPanel(PANEL_PROPERTIES_ID, this.parameters, Icons.PROPERTIES, UIKeys.FILM_PANEL_PROPERTIES);
         this.dock.mount();
         this.editor.add(this.dock);
 

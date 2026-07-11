@@ -111,12 +111,12 @@ public class UIParticleSchemePanel extends UIDataDashboardPanel<ParticleScheme>
         this.dock.relative(this.editor).w(1F).h(1F);
         this.dock.source(this.createLayoutSource())
             .gate(() -> this.data != null);
-        this.dock.addPanel("general", this.wrapScroll(this.generalView), Icons.GEAR);
-        this.dock.addPanel("emitter", this.wrapScroll(this.emitterView), Icons.BUBBLE);
-        this.dock.addPanel("particle", this.wrapScroll(this.particleView), Icons.PARTICLE);
-        this.dock.addPanel("appearance", this.wrapScroll(this.appearanceView), Icons.MATERIAL);
-        this.dock.addPanel("molang", this.textEditor, Icons.CODE);
-        this.dock.addPanel("preview", this.renderer, Icons.VIDEO_CAMERA);
+        this.dock.addPanel("general", this.wrapScroll(this.generalView), Icons.GEAR, UIKeys.SNOWSTORM_PANEL_GENERAL);
+        this.dock.addPanel("emitter", this.wrapScroll(this.emitterView), Icons.BUBBLE, UIKeys.SNOWSTORM_PANEL_EMITTER);
+        this.dock.addPanel("particle", this.wrapScroll(this.particleView), Icons.PARTICLE, UIKeys.SNOWSTORM_PANEL_PARTICLE);
+        this.dock.addPanel("appearance", this.wrapScroll(this.appearanceView), Icons.MATERIAL, UIKeys.SNOWSTORM_PANEL_APPEARANCE);
+        this.dock.addPanel("molang", this.textEditor, Icons.CODE, UIKeys.SNOWSTORM_PANEL_MOLANG);
+        this.dock.addPanel("preview", this.renderer, Icons.VIDEO_CAMERA, UIKeys.SNOWSTORM_PANEL_PREVIEW);
         this.dock.mount();
         this.editor.add(this.dock);
 

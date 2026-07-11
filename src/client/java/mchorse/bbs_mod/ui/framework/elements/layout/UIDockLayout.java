@@ -1,6 +1,7 @@
 package mchorse.bbs_mod.ui.framework.elements.layout;
 
 import mchorse.bbs_mod.BBSColors;
+import mchorse.bbs_mod.l10n.keys.IKey;
 import mchorse.bbs_mod.settings.values.base.BaseValue;
 import mchorse.bbs_mod.settings.values.ui.EditorLayoutNode;
 import mchorse.bbs_mod.ui.dashboard.panels.UIDashboardPanels;
@@ -8,7 +9,9 @@ import mchorse.bbs_mod.ui.framework.UIContext;
 import mchorse.bbs_mod.ui.framework.elements.UIElement;
 import mchorse.bbs_mod.ui.framework.elements.utils.UIDraggable;
 import mchorse.bbs_mod.ui.framework.elements.utils.UIRenderable;
+import mchorse.bbs_mod.ui.framework.tooltips.LabelTooltip;
 import mchorse.bbs_mod.ui.utils.Area;
+import mchorse.bbs_mod.ui.utils.UIUtils;
 import mchorse.bbs_mod.ui.utils.icons.Icon;
 import mchorse.bbs_mod.ui.utils.icons.Icons;
 import mchorse.bbs_mod.utils.Direction;
@@ -54,6 +57,7 @@ public class UIDockLayout extends UIElement
 
     private final Map<String, UIElement> panelById = new LinkedHashMap<>();
     private final Map<String, Icon> iconById = new HashMap<>();
+    private final Map<String, IKey> labelById = new HashMap<>();
     private final Map<String, UIDraggable> dragHandlesById = new LinkedHashMap<>();
     private final List<UIDraggable> splitterHandles = new ArrayList<>();
     private final List<EditorLayoutNode.SplitterHandleInfo> splitterHandleInfos = new ArrayList<>();
@@ -132,12 +136,14 @@ public class UIDockLayout extends UIElement
 
     /**
      * Register a panel. The panel becomes a direct child of this element and is arranged by the
-     * layout. Call {@link #mount()} once after registering all panels.
+     * layout. The label names the panel in the tooltip shown when hovering its tab while it is
+     * stacked with others. Call {@link #mount()} once after registering all panels.
      */
-    public UIDockLayout addPanel(String id, UIElement panel, Icon icon)
+    public UIDockLayout addPanel(String id, UIElement panel, Icon icon, IKey label)
     {
         this.panelById.put(id, panel);
         this.iconById.put(id, icon == null ? Icons.FILE : icon);
+        this.labelById.put(id, label == null ? IKey.raw(id) : label);
         this.dragHandlesById.put(id, this.createPanelDragHandle(id));
 
         return this;
@@ -188,6 +194,11 @@ public class UIDockLayout extends UIElement
         }
 
         return this.iconById.getOrDefault(panelId, Icons.FILE);
+    }
+
+    private IKey getDockPanelLabel(String panelId)
+    {
+        return this.labelById.getOrDefault(panelId, IKey.raw(panelId));
     }
 
     /* Layout settings access */
@@ -1226,6 +1237,9 @@ public class UIDockLayout extends UIElement
         private final List<String> panelIds = new ArrayList<>();
         private String activePanelId;
 
+        /* Reused across frames; its label is repointed to whichever tab the cursor is over. */
+        private final LabelTooltip tabTooltip = new LabelTooltip(IKey.raw(""), Direction.BOTTOM);
+
         public UIDockStackTabs(UIDockLayout layout)
         {
             this.layout = layout;
@@ -1257,6 +1271,7 @@ public class UIDockLayout extends UIElement
 
             if (index >= 0 && index < this.panelIds.size())
             {
+                UIUtils.playClick();
                 this.layout.activateDockStackTab(this.anchorPanelId, this.panelIds.get(index));
 
                 return true;
@@ -1273,9 +1288,23 @@ public class UIDockLayout extends UIElement
                 return;
             }
 
-            if (this.area.isInside(context))
+            boolean inside = this.area.isInside(context);
+            int hoveredIndex = inside ? this.getTabIndex(context.mouseX) : -1;
+
+            if (inside)
             {
                 context.requestCursor(GLFW.GLFW_HAND_CURSOR);
+            }
+
+            /* Point the tooltip at the hovered tab's panel name (or clear it between tabs). */
+            if (hoveredIndex >= 0)
+            {
+                this.tabTooltip.label = this.layout.getDockPanelLabel(this.panelIds.get(hoveredIndex));
+                this.tooltip = this.tabTooltip;
+            }
+            else
+            {
+                this.tooltip = null;
             }
 
             int tabSize = this.getTabSize();
@@ -1308,6 +1337,17 @@ public class UIDockLayout extends UIElement
             }
 
             super.render(context);
+
+            /* super.render anchored the tooltip to the whole bar; slide it under the hovered tab so
+             * the name pops up beneath the exact icon the cursor is on (globalX is a translation, so
+             * adding the local tab offset stays correct). */
+            if (hoveredIndex >= 0 && context.tooltip.element == this)
+            {
+                int tabX = hoveredIndex * tabSize;
+
+                context.tooltip.area.x += tabX;
+                context.tooltip.area.w = Math.min(this.area.w, tabX + tabSize) - tabX;
+            }
         }
 
         private int getTabSize()
