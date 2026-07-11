@@ -1,10 +1,13 @@
 package mchorse.bbs_mod.cubic.editor;
 
+import mchorse.bbs_mod.BBSModClient;
 import mchorse.bbs_mod.cubic.ModelInstance;
 import mchorse.bbs_mod.cubic.data.animation.Animation;
 import mchorse.bbs_mod.cubic.data.animation.AnimationPart;
+import mchorse.bbs_mod.cubic.data.animation.Animations;
 import mchorse.bbs_mod.cubic.data.model.Model;
 import mchorse.bbs_mod.cubic.data.model.ModelGroup;
+import mchorse.bbs_mod.cubic.data.model.ModelMesh;
 import mchorse.bbs_mod.cubic.model.ArmorSlot;
 import mchorse.bbs_mod.cubic.model.ArmorType;
 import mchorse.bbs_mod.cubic.model.View;
@@ -16,6 +19,8 @@ import mchorse.bbs_mod.settings.values.core.ValueGroup;
 import mchorse.bbs_mod.utils.pose.Pose;
 import mchorse.bbs_mod.utils.pose.PoseTransform;
 
+import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 
@@ -205,6 +210,116 @@ public class ModelEditorData extends ValueGroup
         {
             slot.group = to;
         }
+    }
+
+    /**
+     * The independently undoable slices of the document. Each is snapshotted
+     * and restored on its own so a config edit, a geometry edit and an
+     * animation edit undo separately (and cheaply — a config edit doesn't
+     * re-serialize the whole model).
+     */
+    public enum Scope
+    {
+        CONFIG, GEOMETRY, ANIMATION
+    }
+
+    /**
+     * Serialize one slice of the document for an undo snapshot. Geometry is
+     * only available when the model is serializable (a BOBJ model has no
+     * editable geometry, so nothing ever pushes a geometry snapshot for it).
+     */
+    public MapType snapshot(Scope scope)
+    {
+        switch (scope)
+        {
+            case CONFIG:
+                return (MapType) this.config.toData();
+            case GEOMETRY:
+                return this.model != null && this.model.getModel() instanceof IMapSerializable serializable
+                    ? serializable.toData()
+                    : null;
+            case ANIMATION:
+                return this.model == null ? null : this.model.getAnimations().toData();
+        }
+
+        return null;
+    }
+
+    /**
+     * Restore one slice of the document from a snapshot taken by
+     * {@link #snapshot(Scope)}. The panel refreshes the affected UI and (for
+     * geometry) rebuilds the render buffers afterwards.
+     */
+    public void restore(Scope scope, MapType data)
+    {
+        if (data == null || this.model == null)
+        {
+            return;
+        }
+
+        switch (scope)
+        {
+            case CONFIG:
+                this.config.fromData(data);
+                this.model.applyConfig(this.config);
+
+                break;
+            case GEOMETRY:
+                this.restoreGeometry(data);
+
+                break;
+            case ANIMATION:
+                Animations animations = this.model.getAnimations();
+
+                animations.animations.clear();
+                animations.fromData(data);
+
+                break;
+        }
+    }
+
+    /**
+     * Rebuild the working copy's authored geometry from a snapshot. Externally
+     * injected meshes (OBJ/VOX) aren't serialized and are never edited, so they
+     * are harvested off the live model and re-attached to the rebuilt groups by
+     * name — a plain rebuild would otherwise drop them.
+     */
+    private void restoreGeometry(MapType data)
+    {
+        if (!(this.model.getModel() instanceof Model current))
+        {
+            return;
+        }
+
+        Map<String, List<ModelMesh>> externals = new HashMap<>();
+
+        for (ModelGroup group : current.getAllGroups())
+        {
+            for (ModelMesh mesh : group.meshes)
+            {
+                if (mesh.external)
+                {
+                    externals.computeIfAbsent(group.id, (k) -> new ArrayList<>()).add(mesh);
+                }
+            }
+        }
+
+        Model rebuilt = new Model(BBSModClient.getModels().parser);
+
+        rebuilt.fromData(data);
+
+        for (ModelGroup group : rebuilt.getAllGroups())
+        {
+            List<ModelMesh> meshes = externals.get(group.id);
+
+            if (meshes != null)
+            {
+                group.meshes.addAll(meshes);
+            }
+        }
+
+        rebuilt.initialize();
+        this.model.setModel(rebuilt);
     }
 
     @Override

@@ -9,7 +9,9 @@ import mchorse.bbs_mod.cubic.data.animation.MolangVector;
 import mchorse.bbs_mod.cubic.data.model.Model;
 import mchorse.bbs_mod.cubic.data.model.ModelGroup;
 import mchorse.bbs_mod.cubic.editor.ModelEditorData;
+import mchorse.bbs_mod.cubic.editor.ModelEditorSnapshotUndo;
 import mchorse.bbs_mod.cubic.editor.ModelFormat;
+import mchorse.bbs_mod.data.types.MapType;
 import mchorse.bbs_mod.l10n.keys.IKey;
 import mchorse.bbs_mod.resources.Link;
 import mchorse.bbs_mod.ui.ContentType;
@@ -36,12 +38,21 @@ import mchorse.bbs_mod.ui.utils.icons.Icon;
 import mchorse.bbs_mod.ui.utils.icons.Icons;
 import mchorse.bbs_mod.utils.Direction;
 import mchorse.bbs_mod.utils.MathUtils;
+import mchorse.bbs_mod.utils.Timer;
 import mchorse.bbs_mod.utils.colors.Colors;
 import mchorse.bbs_mod.utils.keyframes.Keyframe;
 import mchorse.bbs_mod.utils.keyframes.KeyframeChannel;
 import mchorse.bbs_mod.utils.keyframes.KeyframeSegment;
+import mchorse.bbs_mod.utils.undo.CompoundUndo;
+import mchorse.bbs_mod.utils.undo.IUndo;
+import mchorse.bbs_mod.utils.undo.UndoManager;
 import org.lwjgl.glfw.GLFW;
 
+import java.util.ArrayList;
+import java.util.EnumMap;
+import java.util.EnumSet;
+import java.util.List;
+import java.util.Map;
 import java.util.function.Supplier;
 
 /**
@@ -87,6 +98,24 @@ public class UIModelEditorPanel extends UIDataDashboardPanel<ModelEditorData>
     private UIIcon openModelMenu;
 
     private Mode mode = Mode.CONFIGURATION;
+
+    /** How far apart (ms) two same-slice edits may be and still fold into one undo step. */
+    private static final long UNDO_MERGE_WINDOW = 250;
+    private static final int UNDO_HISTORY_LIMIT = 50;
+
+    /**
+     * Snapshot-based undo history: each edit chokepoint (config, geometry,
+     * animation) captures a before/after snapshot of just its own slice. The
+     * document is the undo context; the last committed snapshot per slice is
+     * the "before" of the next edit (see {@link #pushSnapshot}).
+     */
+    private UndoManager<ModelEditorData> undoManager;
+    private final Map<ModelEditorData.Scope, MapType> committed = new EnumMap<>(ModelEditorData.Scope.class);
+    private ModelEditorData.Scope lastEditScope;
+    private long lastEditTime;
+
+    /** Set while an undo/redo is applying, so the refresh it triggers can't push a new snapshot. */
+    private boolean applyingUndo;
 
     public UIModelEditorPanel(UIDashboard dashboard)
     {
@@ -206,6 +235,9 @@ public class UIModelEditorPanel extends UIDataDashboardPanel<ModelEditorData>
         this.keys().register(Keys.JUMP_FORWARD, () -> this.animationView.setTick(this.animationView.getTick() + BBSSettings.editorJump.get())).active(animationActive).category(category);
         this.keys().register(Keys.JUMP_BACKWARD, () -> this.animationView.setTick(this.animationView.getTick() - BBSSettings.editorJump.get())).active(animationActive).category(category);
 
+        /* Ctrl+Z / Ctrl+Y over everything, focus-independent (mirrors the film editor) */
+        this.add(new UIModelEditorUndoKeys(this).full(this));
+
         this.fill(null);
     }
 
@@ -224,6 +256,7 @@ public class UIModelEditorPanel extends UIDataDashboardPanel<ModelEditorData>
         {
             this.markDirty();
             this.data.getModelInstance().applyConfig(this.data.config);
+            this.pushSnapshot(ModelEditorData.Scope.CONFIG);
         }
     }
 
@@ -238,13 +271,239 @@ public class UIModelEditorPanel extends UIDataDashboardPanel<ModelEditorData>
             this.markDirty();
             this.data.rebuildBuffers();
             this.renderer.markPickingDirty();
+            this.pushSnapshot(ModelEditorData.Scope.GEOMETRY);
         }
     }
 
     /**
-     * Pose the viewport's model for this frame: the sneaking pose while its
-     * config section is edited, the playing animation in animation mode, the
-     * plain bind pose otherwise.
+     * An animation edit came in (a keyframe, a pose, the duration or the
+     * animation list): flag unsaved changes and capture an animation undo
+     * snapshot. The animation sidebar and dope sheet route their edits here.
+     */
+    public void animationChanged()
+    {
+        if (this.data != null)
+        {
+            this.markDirty();
+            this.pushSnapshot(ModelEditorData.Scope.ANIMATION);
+        }
+    }
+
+    /**
+     * A model edit that changes serialized geometry but needs no buffer rebuild
+     * — a group's pivot, rotation or scale (its transform, not its shape). Flags
+     * unsaved changes and captures a geometry undo snapshot.
+     */
+    public void modelChanged()
+    {
+        if (this.data != null)
+        {
+            this.markDirty();
+            this.pushSnapshot(ModelEditorData.Scope.GEOMETRY);
+        }
+    }
+
+    /**
+     * A structural edit that spans several slices at once — a group rename
+     * rewrites the group id (geometry), the config's bone references and the
+     * animation part keys. Captures one compound undo step covering all of
+     * them, so a single undo reverts the whole rename atomically.
+     */
+    public void documentChanged()
+    {
+        if (this.data == null)
+        {
+            return;
+        }
+
+        this.markDirty();
+
+        if (this.applyingUndo || this.undoManager == null)
+        {
+            return;
+        }
+
+        List<IUndo<ModelEditorData>> undos = new ArrayList<>();
+
+        for (ModelEditorData.Scope scope : ModelEditorData.Scope.values())
+        {
+            MapType after = this.data.snapshot(scope);
+
+            if (after != null)
+            {
+                undos.add(new ModelEditorSnapshotUndo(scope, this.committed.get(scope), after));
+                this.committed.put(scope, after);
+            }
+        }
+
+        if (!undos.isEmpty())
+        {
+            /* discrete op — don't let it merge with an adjacent gesture either way */
+            this.undoManager.markLastUndoNoMerging();
+            this.undoManager.pushUndo(new CompoundUndo<>(undos).noMerging());
+            this.lastEditScope = null;
+        }
+    }
+
+    /**
+     * Capture an undo step for one slice of the document: a snapshot of its
+     * current state paired against the last committed one. A rapid burst of
+     * same-slice edits (a gizmo drag, a value scrub) folds into a single step;
+     * a pause longer than {@link #UNDO_MERGE_WINDOW} or a switch to another
+     * slice starts a new one.
+     */
+    private void pushSnapshot(ModelEditorData.Scope scope)
+    {
+        if (this.data == null || this.applyingUndo || this.undoManager == null)
+        {
+            return;
+        }
+
+        MapType before = this.committed.get(scope);
+        MapType after = this.data.snapshot(scope);
+
+        if (after == null)
+        {
+            return;
+        }
+
+        long now = System.currentTimeMillis();
+
+        if (this.lastEditScope != scope || now - this.lastEditTime > UNDO_MERGE_WINDOW)
+        {
+            /* close off the previous gesture so this edit can't merge into it */
+            this.undoManager.markLastUndoNoMerging();
+        }
+
+        this.undoManager.pushUndo(new ModelEditorSnapshotUndo(scope, before, after));
+        this.committed.put(scope, after);
+        this.lastEditScope = scope;
+        this.lastEditTime = now;
+    }
+
+    public void undo()
+    {
+        if (this.data != null && this.undoManager != null && this.undoManager.undo(this.data))
+        {
+            /* the next edit must not merge into the entry we just stepped back onto */
+            this.undoManager.markLastUndoNoMerging();
+        }
+    }
+
+    public void redo()
+    {
+        if (this.data != null && this.undoManager != null && this.undoManager.redo(this.data))
+        {
+            this.undoManager.markLastUndoNoMerging();
+        }
+    }
+
+    /**
+     * Apply the UI side of an undo/redo: the manager has already restored the
+     * document slice, so sync the committed baseline and refresh whatever the
+     * restored slice drives (config fields, the outliner + buffers, or the
+     * animation list + dope sheet).
+     */
+    private void handleUndo(IUndo<ModelEditorData> undo, boolean redo)
+    {
+        if (this.data == null)
+        {
+            return;
+        }
+
+        /* the manager already restored the data slice(s); gather which ones so
+         * we refresh their UI and re-sync the committed baseline (a compound —
+         * e.g. a rename — restores several at once) */
+        EnumSet<ModelEditorData.Scope> scopes = EnumSet.noneOf(ModelEditorData.Scope.class);
+
+        this.collectUndoScopes(undo, redo, scopes);
+
+        if (scopes.isEmpty())
+        {
+            return;
+        }
+
+        this.lastEditScope = null;
+        this.applyingUndo = true;
+
+        try
+        {
+            /* geometry first (rebuilds the model the others read), then config,
+             * then animation (its dope sheet mirrors the restored hierarchy) */
+            if (scopes.contains(ModelEditorData.Scope.GEOMETRY))
+            {
+                this.data.rebuildBuffers();
+                this.renderer.markPickingDirty();
+                this.modelView.fill(this.data);
+            }
+
+            if (scopes.contains(ModelEditorData.Scope.CONFIG))
+            {
+                this.configView.fill(this.data);
+            }
+
+            if (scopes.contains(ModelEditorData.Scope.ANIMATION))
+            {
+                this.animationView.refreshAfterUndo();
+            }
+        }
+        finally
+        {
+            this.applyingUndo = false;
+        }
+
+        this.markDirty();
+    }
+
+    /** Walk an undo (possibly a compound), collecting the slices it restored and re-syncing their baselines. */
+    private void collectUndoScopes(IUndo<ModelEditorData> undo, boolean redo, EnumSet<ModelEditorData.Scope> scopes)
+    {
+        if (undo instanceof ModelEditorSnapshotUndo snapshot)
+        {
+            ModelEditorData.Scope scope = snapshot.getScope();
+
+            this.committed.put(scope, snapshot.getState(redo));
+            scopes.add(scope);
+        }
+        else if (undo instanceof CompoundUndo)
+        {
+            for (IUndo<ModelEditorData> child : ((CompoundUndo<ModelEditorData>) undo).getUndos())
+            {
+                this.collectUndoScopes(child, redo, scopes);
+            }
+        }
+    }
+
+    /**
+     * Reset the undo history for a freshly loaded (or cleared) document and
+     * capture the starting snapshot of each slice as the baseline the first
+     * edit diffs against.
+     */
+    private void resetUndo()
+    {
+        this.undoManager = new UndoManager<>(UNDO_HISTORY_LIMIT);
+        this.undoManager.setCallback(this::handleUndo);
+        this.committed.clear();
+        this.lastEditScope = null;
+
+        if (this.data != null)
+        {
+            for (ModelEditorData.Scope scope : ModelEditorData.Scope.values())
+            {
+                MapType snapshot = this.data.snapshot(scope);
+
+                if (snapshot != null)
+                {
+                    this.committed.put(scope, snapshot);
+                }
+            }
+        }
+    }
+
+    /**
+     * Pose the viewport's model for this frame: the sneaking pose while the
+     * sneaking pose config tab is open, the playing animation in animation mode,
+     * the plain bind pose otherwise.
      */
     private void prepareModelPose(ModelInstance model)
     {
@@ -253,7 +512,7 @@ public class UIModelEditorPanel extends UIDataDashboardPanel<ModelEditorData>
             return;
         }
 
-        if (this.mode == Mode.CONFIGURATION && this.configView.isPoseSectionExpanded())
+        if (this.mode == Mode.CONFIGURATION && this.configView.isSneakingPoseSelected())
         {
             model.getModel().applyPose(this.data.config.sneakingPose.get());
         }
@@ -620,6 +879,8 @@ public class UIModelEditorPanel extends UIDataDashboardPanel<ModelEditorData>
         this.modelView.fill(data);
         this.animationView.fill(data);
         this.setMode(Mode.CONFIGURATION);
+
+        this.resetUndo();
     }
 
     private void renderTopBarActions(UIContext context)

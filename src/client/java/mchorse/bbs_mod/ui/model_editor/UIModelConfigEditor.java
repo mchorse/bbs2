@@ -1,5 +1,6 @@
 package mchorse.bbs_mod.ui.model_editor;
 
+import mchorse.bbs_mod.BBSColors;
 import mchorse.bbs_mod.cubic.IModel;
 import mchorse.bbs_mod.cubic.editor.ModelEditorData;
 import mchorse.bbs_mod.cubic.model.ArmorSlot;
@@ -12,8 +13,9 @@ import mchorse.bbs_mod.data.types.MapType;
 import mchorse.bbs_mod.l10n.keys.IKey;
 import mchorse.bbs_mod.resources.Link;
 import mchorse.bbs_mod.ui.UIKeys;
+import mchorse.bbs_mod.ui.framework.UIContext;
 import mchorse.bbs_mod.ui.framework.elements.UIElement;
-import mchorse.bbs_mod.ui.framework.elements.UISection;
+import mchorse.bbs_mod.ui.framework.elements.UIPanelBase;
 import mchorse.bbs_mod.ui.framework.elements.buttons.UIButton;
 import mchorse.bbs_mod.ui.framework.elements.buttons.UICirculate;
 import mchorse.bbs_mod.ui.framework.elements.buttons.UIToggle;
@@ -27,9 +29,11 @@ import mchorse.bbs_mod.ui.framework.elements.UIScrollView;
 import mchorse.bbs_mod.ui.utils.Label;
 import mchorse.bbs_mod.ui.utils.UI;
 import mchorse.bbs_mod.ui.utils.UIConstants;
+import mchorse.bbs_mod.ui.utils.icons.Icon;
 import mchorse.bbs_mod.ui.utils.icons.Icons;
 import mchorse.bbs_mod.ui.utils.pose.UIPoseEditor;
 import mchorse.bbs_mod.utils.CollectionUtils;
+import mchorse.bbs_mod.utils.Direction;
 import mchorse.bbs_mod.utils.pose.PoseTransform;
 import org.joml.Vector3f;
 
@@ -45,7 +49,7 @@ import java.util.function.Supplier;
  * into the document's config values, marks the document dirty and re-applies
  * the config onto the working copy so the viewport previews it live.
  */
-public class UIModelConfigEditor extends UIScrollView
+public class UIModelConfigEditor extends UIPanelBase<UIScrollView>
 {
     private final UIModelEditorPanel panel;
 
@@ -86,19 +90,16 @@ public class UIModelConfigEditor extends UIScrollView
     private UIStringList pickingOverrides;
 
     /* Sneaking pose */
-    private UISection poseSection;
+    private UIScrollView poseView;
     private UISneakingPoseEditor poseEditor;
 
     private ModelEditorData data;
 
     public UIModelConfigEditor(UIModelEditorPanel panel)
     {
-        super();
+        super(Direction.TOP);
 
         this.panel = panel;
-
-        this.column(UIConstants.MARGIN).vertical().stretch().scroll().padding(UIConstants.SCROLL_PADDING);
-        this.scroll.cancelScrolling().opposite();
 
         this.createGeneral();
         this.createArmor();
@@ -107,9 +108,19 @@ public class UIModelConfigEditor extends UIScrollView
         this.createLookAt();
         this.createBones();
         this.createSneakingPose();
+
+        /* Open the general tab by default; fill() deliberately leaves the current
+         * selection alone, so switching models keeps you on the same tab */
+        this.setPanel(this.panels.get(0));
     }
 
-    /* Section construction */
+    @Override
+    protected void renderBackground(UIContext context, int x, int y, int w, int h)
+    {
+        context.batcher.box(x, y, x + w, y + h, BBSColors.a75());
+    }
+
+    /* Tab construction */
 
     private void createGeneral()
     {
@@ -140,14 +151,14 @@ public class UIModelConfigEditor extends UIScrollView
         this.uiScale = new UITrackpad((v) -> this.editConfig((config) -> config.uiScale.set(v.floatValue())));
         this.uiScale.limit(0D).increment(0.1D);
 
-        UISection section = this.section("general", UIKeys.MODEL_EDITOR_CONFIG_GENERAL);
+        UIScrollView view = this.tab(UIKeys.MODEL_EDITOR_CONFIG_GENERAL, Icons.GEAR);
 
-        section.fields.add(this.procedural, this.culling, this.onCpu);
-        section.fields.add(UI.label(UIKeys.MODEL_EDITOR_CONFIG_POSE_GROUP), this.poseGroup);
-        section.fields.add(UI.label(UIKeys.MODEL_EDITOR_CONFIG_ANCHOR), this.anchor);
-        section.fields.add(UI.label(UIKeys.MODEL_EDITOR_CONFIG_TEXTURE), this.texture);
-        section.fields.add(UI.label(UIKeys.MODEL_EDITOR_CONFIG_SCALE), UI.row(this.scaleX, this.scaleY, this.scaleZ));
-        section.fields.add(UI.label(UIKeys.MODEL_EDITOR_CONFIG_UI_SCALE), this.uiScale);
+        view.add(this.procedural, this.culling, this.onCpu);
+        view.add(UI.label(UIKeys.MODEL_EDITOR_CONFIG_POSE_GROUP), this.poseGroup);
+        view.add(UI.label(UIKeys.MODEL_EDITOR_CONFIG_ANCHOR), this.anchor);
+        view.add(UI.label(UIKeys.MODEL_EDITOR_CONFIG_TEXTURE), this.texture);
+        view.add(UI.label(UIKeys.MODEL_EDITOR_CONFIG_SCALE), UI.row(this.scaleX, this.scaleY, this.scaleZ));
+        view.add(UI.label(UIKeys.MODEL_EDITOR_CONFIG_UI_SCALE), this.uiScale);
     }
 
     private UITrackpad scaleTrackpad(Consumer<Double> callback)
@@ -171,9 +182,9 @@ public class UIModelConfigEditor extends UIScrollView
 
         this.armorSlot = new UISlotEditor(true);
 
-        UISection section = this.section("armor", UIKeys.MODEL_EDITOR_CONFIG_ARMOR);
+        UIScrollView view = this.tab(UIKeys.MODEL_EDITOR_CONFIG_ARMOR, Icons.USER);
 
-        section.fields.add(this.armorTypes, this.armorSlot);
+        view.add(this.armorTypes, this.armorSlot);
     }
 
     private void createItems()
@@ -206,9 +217,9 @@ public class UIModelConfigEditor extends UIScrollView
 
         this.itemSlot = new UISlotEditor(false);
 
-        UISection section = this.section("items", UIKeys.MODEL_EDITOR_CONFIG_ITEMS);
+        UIScrollView view = this.tab(UIKeys.MODEL_EDITOR_CONFIG_ITEMS, Icons.BLOCK);
 
-        section.fields.add(this.itemsHand, this.itemsList, this.itemSlot);
+        view.add(this.itemsHand, this.itemsList, this.itemSlot);
     }
 
     private void createFirstPerson()
@@ -219,9 +230,9 @@ public class UIModelConfigEditor extends UIScrollView
 
         this.fpSlot = new UISlotEditor(true);
 
-        UISection section = this.section("first_person", UIKeys.MODEL_EDITOR_CONFIG_FIRST_PERSON);
+        UIScrollView view = this.tab(UIKeys.MODEL_EDITOR_CONFIG_FIRST_PERSON, Icons.CAMERA);
 
-        section.fields.add(this.fpHand, this.fpSlot);
+        view.add(this.fpHand, this.fpSlot);
     }
 
     private void createLookAt()
@@ -264,12 +275,12 @@ public class UIModelConfigEditor extends UIScrollView
         });
         this.lookAtLimit.limit(0D, 180D);
 
-        UISection section = this.section("look_at", UIKeys.MODEL_EDITOR_CONFIG_LOOK_AT);
+        UIScrollView view = this.tab(UIKeys.MODEL_EDITOR_CONFIG_LOOK_AT, Icons.LOOKING);
 
-        section.fields.add(this.lookAtEnabled);
-        section.fields.add(UI.label(UIKeys.MODEL_EDITOR_CONFIG_LOOK_AT_BONE), this.lookAtBone);
-        section.fields.add(this.lookAtPitch);
-        section.fields.add(UI.label(UIKeys.MODEL_EDITOR_CONFIG_LOOK_AT_LIMIT), this.lookAtLimit);
+        view.add(this.lookAtEnabled);
+        view.add(UI.label(UIKeys.MODEL_EDITOR_CONFIG_LOOK_AT_BONE), this.lookAtBone);
+        view.add(this.lookAtPitch);
+        view.add(UI.label(UIKeys.MODEL_EDITOR_CONFIG_LOOK_AT_LIMIT), this.lookAtLimit);
     }
 
     private void createBones()
@@ -307,11 +318,11 @@ public class UIModelConfigEditor extends UIScrollView
         this.flippedParts = this.mapList(() -> this.config().flippedParts.get());
         this.pickingOverrides = this.mapList(() -> this.config().pickingOverrides.get());
 
-        UISection section = this.section("bones", UIKeys.MODEL_EDITOR_CONFIG_BONES);
+        UIScrollView view = this.tab(UIKeys.MODEL_EDITOR_CONFIG_BONES, Icons.LIMB);
 
-        section.fields.add(UI.label(UIKeys.MODEL_EDITOR_CONFIG_DISABLED_BONES), this.disabledBones);
-        section.fields.add(UI.label(UIKeys.MODEL_EDITOR_CONFIG_FLIPPED_PARTS), this.flippedParts);
-        section.fields.add(UI.label(UIKeys.MODEL_EDITOR_CONFIG_PICKING_OVERRIDES), this.pickingOverrides);
+        view.add(UI.label(UIKeys.MODEL_EDITOR_CONFIG_DISABLED_BONES), this.disabledBones);
+        view.add(UI.label(UIKeys.MODEL_EDITOR_CONFIG_FLIPPED_PARTS), this.flippedParts);
+        view.add(UI.label(UIKeys.MODEL_EDITOR_CONFIG_PICKING_OVERRIDES), this.pickingOverrides);
     }
 
     /**
@@ -360,19 +371,25 @@ public class UIModelConfigEditor extends UIScrollView
     {
         this.poseEditor = new UISneakingPoseEditor();
 
-        this.poseSection = this.section("sneaking_pose", UIKeys.MODEL_EDITOR_CONFIG_SNEAKING_POSE);
-        this.poseSection.setExpanded(false);
-        this.poseSection.fields.add(this.poseEditor);
+        this.poseView = this.tab(UIKeys.MODEL_EDITOR_CONFIG_SNEAKING_POSE, Icons.POSE);
+        this.poseView.add(this.poseEditor);
     }
 
-    private UISection section(String id, IKey title)
+    /**
+     * Build one configuration tab: a scroll view registered with {@link UIPanelBase}
+     * under the given icon (its title becomes the tab's tooltip). Only one tab is ever
+     * open, so the viewport can react to exactly which one is active — see
+     * {@link #isSneakingPoseSelected()}.
+     */
+    private UIScrollView tab(IKey title, Icon icon)
     {
-        UISection section = new UISection(title);
+        UIScrollView view = new UIScrollView();
 
-        section.rememberAs("model_editor_config_" + id);
-        this.add(section);
+        view.column(UIConstants.MARGIN).vertical().stretch().scroll().padding(UIConstants.SCROLL_PADDING);
+        view.scroll.cancelScrolling().opposite();
+        this.registerPanel(view, title, icon);
 
-        return section;
+        return view;
     }
 
     /* Editing plumbing */
@@ -423,9 +440,14 @@ public class UIModelConfigEditor extends UIScrollView
         menu.set(current);
     }
 
-    public boolean isPoseSectionExpanded()
+    /**
+     * Whether the sneaking pose tab is the open one. The viewport previews the
+     * sneaking pose only while it is — exactly one tab is ever open, so this is a
+     * plain identity check (the reason the config sidebar is a {@link UIPanelBase}).
+     */
+    public boolean isSneakingPoseSelected()
     {
-        return this.poseSection.isExpanded();
+        return this.view == this.poseView;
     }
 
     /* Filling */

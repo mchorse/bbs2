@@ -264,7 +264,7 @@ public class UIModelModeEditor extends UIScrollView
         else
         {
             initial.translate.set(this.groupProxy.translate);
-            this.panel.markDirty();
+            this.panel.modelChanged();
         }
 
         this.refreshGroupRows();
@@ -301,7 +301,7 @@ public class UIModelModeEditor extends UIScrollView
         this.groupPositionValue.set(this.boundGroup.initial.translate);
         this.groupPosition.refresh();
         this.syncGroupProxy();
-        this.panel.markDirty();
+        this.panel.modelChanged();
     }
 
     private void groupRotateChanged()
@@ -312,7 +312,7 @@ public class UIModelModeEditor extends UIScrollView
         }
 
         this.syncGroupProxy();
-        this.panel.markDirty();
+        this.panel.modelChanged();
     }
 
     private void groupScaleChanged()
@@ -323,7 +323,7 @@ public class UIModelModeEditor extends UIScrollView
         }
 
         this.syncGroupProxy();
-        this.panel.markDirty();
+        this.panel.modelChanged();
     }
 
     /** Refresh the group's numeric rows (and the Position anchor) from its transform. */
@@ -462,7 +462,7 @@ public class UIModelModeEditor extends UIScrollView
 
         this.refreshGroupRows();
         this.syncGroupProxy();
-        this.panel.markDirty();
+        this.panel.modelChanged();
     }
 
     /**
@@ -747,7 +747,7 @@ public class UIModelModeEditor extends UIScrollView
             }
 
             this.data.renameGroup(group.id, trimmed);
-            this.panel.markDirty();
+            this.panel.documentChanged();
             this.fillTree();
             this.selectGroup(trimmed);
         });

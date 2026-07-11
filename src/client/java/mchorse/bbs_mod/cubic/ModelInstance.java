@@ -97,6 +97,15 @@ public class ModelInstance implements IModelInstance
         return this.model;
     }
 
+    /**
+     * Swap the underlying model (the model editor's geometry undo/redo rebuilds
+     * it from a snapshot). The caller must rebuild the render buffers after.
+     */
+    public void setModel(IModel model)
+    {
+        this.model = model;
+    }
+
     @Override
     public Pose getSneakingPose()
     {

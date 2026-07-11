@@ -101,7 +101,7 @@ public class UIModelAnimationEditor extends UIScrollView
                 menu.action(Icons.REMOVE, UIKeys.MODEL_EDITOR_ANIMATION_REMOVE, () ->
                 {
                     this.animations().animations.remove(animation.id);
-                    this.panel.markDirty();
+                    this.panel.animationChanged();
                     this.fillAnimations();
                 });
             }
@@ -114,7 +114,7 @@ public class UIModelAnimationEditor extends UIScrollView
             if (animation != null)
             {
                 animation.setLength(v);
-                this.panel.markDirty();
+                this.panel.animationChanged();
             }
         });
         this.duration.limit(0D).increment(0.05D);
@@ -221,7 +221,26 @@ public class UIModelAnimationEditor extends UIScrollView
      */
     public void keyframesChanged()
     {
-        this.panel.markDirty();
+        this.panel.animationChanged();
+        this.refreshPose();
+        this.refreshValueEditor();
+    }
+
+    /**
+     * Rebuild the sidebar after an animation undo/redo restored the animation
+     * set: the list may have changed (add/remove/rename) and the keyframe
+     * objects are new, so re-fill from the restored data while keeping the
+     * playhead and playback state where they were.
+     */
+    public void refreshAfterUndo()
+    {
+        float tick = this.tick;
+        boolean playing = this.playing;
+
+        this.fillAnimations();
+
+        this.tick = tick;
+        this.playing = playing;
         this.refreshPose();
         this.refreshValueEditor();
     }
@@ -467,7 +486,7 @@ public class UIModelAnimationEditor extends UIScrollView
         }
 
         ((Keyframe<MolangVector>) keyframe).setValue(vector);
-        this.panel.markDirty();
+        this.panel.animationChanged();
         this.refreshPose();
     }
 
@@ -556,7 +575,7 @@ public class UIModelAnimationEditor extends UIScrollView
 
         if (changedChannel != null)
         {
-            this.panel.markDirty();
+            this.panel.animationChanged();
             this.panel.selectChannelKeyframe(group.id, changedChannel, Math.round(this.tick));
         }
 
@@ -611,7 +630,7 @@ public class UIModelAnimationEditor extends UIScrollView
 
             animation.setLength(1D);
             this.animations().add(animation);
-            this.panel.markDirty();
+            this.panel.animationChanged();
             this.fillAnimations();
             this.animations.setCurrentScroll(name);
             this.pickAnimation();
@@ -630,7 +649,7 @@ public class UIModelAnimationEditor extends UIScrollView
 
             this.animations().animations.remove(animation.id);
             this.animations().add(renamed);
-            this.panel.markDirty();
+            this.panel.animationChanged();
             this.fillAnimations();
             this.animations.setCurrentScroll(name);
             this.pickAnimation();
@@ -646,7 +665,7 @@ public class UIModelAnimationEditor extends UIScrollView
 
             copy.fromData(animation.toData());
             this.animations().add(copy);
-            this.panel.markDirty();
+            this.panel.animationChanged();
             this.fillAnimations();
             this.animations.setCurrentScroll(name);
             this.pickAnimation();
