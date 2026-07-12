@@ -5,7 +5,6 @@ import mchorse.bbs_mod.BBSModClient;
 import mchorse.bbs_mod.BBSSettings;
 import mchorse.bbs_mod.client.BBSRendering;
 import mchorse.bbs_mod.client.BBSShaders;
-import mchorse.bbs_mod.client.renderer.entity.ActorEntityRenderer;
 import mchorse.bbs_mod.cubic.ModelInstance;
 import mchorse.bbs_mod.cubic.animation.ActionsConfig;
 import mchorse.bbs_mod.cubic.animation.Animator;
@@ -19,9 +18,7 @@ import mchorse.bbs_mod.cubic.physics.ModelPhysicsDebug;
 import mchorse.bbs_mod.cubic.physics.ModelPhysicsRuntime;
 import mchorse.bbs_mod.cubic.model.ArmorSlot;
 import mchorse.bbs_mod.cubic.model.ArmorType;
-import mchorse.bbs_mod.cubic.model.bobj.BOBJModel;
 import mchorse.bbs_mod.data.types.MapType;
-import mchorse.bbs_mod.forms.CustomVertexConsumerProvider;
 import mchorse.bbs_mod.forms.FormUtilsClient;
 import mchorse.bbs_mod.forms.ITickable;
 import mchorse.bbs_mod.forms.entities.IEntity;
@@ -51,8 +48,6 @@ import net.minecraft.client.render.OverlayTexture;
 import net.minecraft.client.render.model.json.ModelTransformationMode;
 import net.minecraft.client.util.math.MatrixStack;
 import net.minecraft.entity.EquipmentSlot;
-import net.minecraft.item.ItemStack;
-import net.minecraft.item.Items;
 import net.minecraft.util.Hand;
 import net.minecraft.util.math.RotationAxis;
 import org.joml.Vector3f;
@@ -378,12 +373,12 @@ public class ModelFormRenderer extends FormRenderer<ModelForm> implements ITicka
 
         if (stencilMap == null)
         {
-            this.renderItems(target, model, stack, EquipmentSlot.MAINHAND, ModelTransformationMode.THIRD_PERSON_RIGHT_HAND, model.config.itemsMain.getSlots(), finalColor, overlay, light);
-            this.renderItems(target, model, stack, EquipmentSlot.OFFHAND, ModelTransformationMode.THIRD_PERSON_LEFT_HAND, model.config.itemsOff.getSlots(), finalColor, overlay, light);
+            ModelEquipmentRenderer.renderItems(this.bones, stack, target, model, EquipmentSlot.MAINHAND, ModelTransformationMode.THIRD_PERSON_RIGHT_HAND, model.config.itemsMain.getSlots(), finalColor, overlay, light);
+            ModelEquipmentRenderer.renderItems(this.bones, stack, target, model, EquipmentSlot.OFFHAND, ModelTransformationMode.THIRD_PERSON_LEFT_HAND, model.config.itemsOff.getSlots(), finalColor, overlay, light);
 
             for (Map.Entry<ArmorType, ArmorSlot> entry : model.getArmorSlots().entrySet())
             {
-                this.renderArmor(target, stack, entry.getKey(), entry.getValue(), finalColor, overlay, light);
+                ModelEquipmentRenderer.renderArmor(this.bones, stack, target, entry.getKey(), entry.getValue(), light);
             }
         }
     }
@@ -465,86 +460,6 @@ public class ModelFormRenderer extends FormRenderer<ModelForm> implements ITicka
 
         this.constraintsAppliedThisRender = true;
         ModelConstraintsRuntime.apply(model);
-    }
-
-    private void renderArmor(IEntity target, MatrixStack stack, ArmorType type, ArmorSlot armorSlot, Color color, int overlay, int light)
-    {
-        Matrix4f matrix = this.bones.get(armorSlot.group).matrix();
-
-        if (matrix != null)
-        {
-            CustomVertexConsumerProvider consumers = FormUtilsClient.getProvider();
-
-            stack.push();
-            MatrixStackUtils.multiply(stack, matrix);
-            MatrixStackUtils.applyTransform(stack, armorSlot.transform);
-            stack.multiply(RotationAxis.POSITIVE_X.rotationDegrees(180F));
-
-            CustomVertexConsumerProvider.hijackVertexFormat((l) -> RenderSystem.enableBlend());
-
-            ActorEntityRenderer.armorRenderer.renderArmorSlot(stack, consumers, target, type.slot, type, light);
-            consumers.draw();
-
-            CustomVertexConsumerProvider.clearRunnables();
-
-            stack.pop();
-
-            RenderSystem.enableBlend();
-            RenderSystem.enableDepthTest();
-        }
-    }
-
-    private void renderItems(IEntity target, ModelInstance model, MatrixStack stack, EquipmentSlot slot, ModelTransformationMode mode, List<ArmorSlot> items, Color color, int overlay, int light)
-    {
-        ItemStack itemStack = target.getEquipmentStack(slot);
-
-        if (itemStack != null && itemStack.isEmpty())
-        {
-            return;
-        }
-
-        for (ArmorSlot armorSlot : items)
-        {
-            Matrix4f matrix = this.bones.get(armorSlot.group).matrix();
-
-            if (matrix != null)
-            {
-                CustomVertexConsumerProvider consumers = FormUtilsClient.getProvider();
-
-                stack.push();
-                MatrixStackUtils.multiply(stack, matrix);
-                stack.multiply(RotationAxis.POSITIVE_X.rotationDegrees(90F));
-                stack.multiply(RotationAxis.POSITIVE_Y.rotationDegrees(180F));
-                stack.translate(0F, 0.125F, 0F);
-                MatrixStackUtils.applyTransform(stack, armorSlot.transform);
-
-                CustomVertexConsumerProvider.hijackVertexFormat((l) -> RenderSystem.enableBlend());
-
-                consumers.setSubstitute(BBSRendering.getColorConsumer(color));
-
-                /* For some reason, due to Sodium and my color consumer, in some cases items like Trident,
-                 * shield, etc. not get rendered, but if in another arm there is another item, it does render...
-                 * So, I render a 0 size oak button to circumvent that bug! */
-                if (model.model instanceof BOBJModel)
-                {
-                    stack.push();
-                    stack.scale(0F, 0F, 0F);
-                    MinecraftClient.getInstance().getItemRenderer().renderItem(null, new ItemStack(Items.OAK_BUTTON), mode, mode == ModelTransformationMode.THIRD_PERSON_LEFT_HAND, stack, consumers, target.getWorld(), light, overlay, 0);
-                    consumers.draw();
-                    stack.pop();
-                }
-
-                MinecraftClient.getInstance().getItemRenderer().renderItem(null, itemStack, mode, mode == ModelTransformationMode.THIRD_PERSON_LEFT_HAND, stack, consumers, target.getWorld(), light, overlay, 0);
-                consumers.draw();
-                consumers.setSubstitute(null);
-
-                CustomVertexConsumerProvider.clearRunnables();
-
-                stack.pop();
-
-                RenderSystem.enableDepthTest();
-            }
-        }
     }
 
     @Override

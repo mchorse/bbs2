@@ -10,12 +10,17 @@ import mchorse.bbs_mod.cubic.data.model.Model;
 import mchorse.bbs_mod.cubic.data.model.ModelCube;
 import mchorse.bbs_mod.cubic.data.model.ModelGroup;
 import mchorse.bbs_mod.cubic.data.model.ModelMesh;
+import mchorse.bbs_mod.cubic.model.ArmorSlot;
+import mchorse.bbs_mod.cubic.model.ArmorType;
 import mchorse.bbs_mod.cubic.render.CubicMatrixRenderer;
 import mchorse.bbs_mod.cubic.render.CubicRenderer;
 import mchorse.bbs_mod.cubic.render.ICubicRenderer;
 import mchorse.bbs_mod.cubic.render.vao.ModelVAORenderer;
+import mchorse.bbs_mod.forms.entities.StubEntity;
 import mchorse.bbs_mod.forms.forms.Form;
 import mchorse.bbs_mod.forms.forms.ModelForm;
+import mchorse.bbs_mod.forms.renderers.ModelEquipmentRenderer;
+import mchorse.bbs_mod.forms.renderers.utils.MatrixCache;
 import mchorse.bbs_mod.graphics.texture.Texture;
 import mchorse.bbs_mod.graphics.window.Window;
 import mchorse.bbs_mod.obj.shapes.ShapeKeys;
@@ -47,6 +52,10 @@ import net.minecraft.client.render.LightmapTextureManager;
 import net.minecraft.client.render.OverlayTexture;
 import net.minecraft.client.util.math.MatrixStack;
 import net.minecraft.client.render.BufferBuilder;
+import net.minecraft.client.render.model.json.ModelTransformationMode;
+import net.minecraft.entity.EquipmentSlot;
+import net.minecraft.item.ItemStack;
+import net.minecraft.item.Items;
 import net.minecraft.util.math.RotationAxis;
 import org.joml.Matrix3f;
 import org.joml.Matrix4f;
@@ -78,6 +87,15 @@ public class UIModelEditorRenderer extends UIModelRenderer implements GizmoViewp
     private Consumer<String> bonePicker = (bone) -> {};
     private Supplier<Boolean> gizmoChannelSpace = () -> false;
 
+    /* Armor / held-items preview (configuration mode): a sample-equipped entity
+     * (full diamond armor, diamond + gold swords) whose gear the config's slots
+     * render, shown while the armor / items tabs are open. Kept separate from the
+     * renderer's animation entity so previewing gear can't leak into playback. */
+    private final StubEntity equipmentEntity = new StubEntity();
+    private final MatrixCache equipmentBones = new MatrixCache();
+    private Supplier<Boolean> showArmor = () -> false;
+    private Supplier<Boolean> showItems = () -> false;
+
     /* Per-element picking (model mode): each cube/mesh renders into the picking
      * stencil as its own VAO with its own index, so a plain click resolves the
      * individual element under the cursor (holding shift selects its group). */
@@ -97,6 +115,29 @@ public class UIModelEditorRenderer extends UIModelRenderer implements GizmoViewp
 
     /** Marker form for the stencil map — picked pairs with this form are bones of the edited model. */
     private final ModelForm pickingForm = new ModelForm();
+
+    public UIModelEditorRenderer()
+    {
+        /* Sample gear for the armor / held-items previews: full diamond armor,
+         * a diamond sword in the main hand and a golden one in the off hand. */
+        this.equipmentEntity.setEquipmentStack(EquipmentSlot.HEAD, new ItemStack(Items.DIAMOND_HELMET));
+        this.equipmentEntity.setEquipmentStack(EquipmentSlot.CHEST, new ItemStack(Items.DIAMOND_CHESTPLATE));
+        this.equipmentEntity.setEquipmentStack(EquipmentSlot.LEGS, new ItemStack(Items.DIAMOND_LEGGINGS));
+        this.equipmentEntity.setEquipmentStack(EquipmentSlot.FEET, new ItemStack(Items.DIAMOND_BOOTS));
+        this.equipmentEntity.setEquipmentStack(EquipmentSlot.MAINHAND, new ItemStack(Items.DIAMOND_SWORD));
+        this.equipmentEntity.setEquipmentStack(EquipmentSlot.OFFHAND, new ItemStack(Items.GOLDEN_SWORD));
+    }
+
+    /**
+     * Hook up the armor / held-items preview: while {@code showArmor} /
+     * {@code showItems} report true (the panel toggles them per active config
+     * tab), the model's configured armor / item slots render the sample gear.
+     */
+    public void setupEquipmentPreview(Supplier<Boolean> showArmor, Supplier<Boolean> showItems)
+    {
+        this.showArmor = showArmor;
+        this.showItems = showItems;
+    }
 
     public void setModel(ModelInstance model)
     {
@@ -216,8 +257,6 @@ public class UIModelEditorRenderer extends UIModelRenderer implements GizmoViewp
         this.drawModel(stack, shader, null);
         this.captureGizmo(stack);
 
-        stack.pop();
-
         gameRenderer.getLightmapTextureManager().disable();
         gameRenderer.getOverlayTexture().teardownOverlayColor();
         RenderSystem.disableBlend();
@@ -226,6 +265,15 @@ public class UIModelEditorRenderer extends UIModelRenderer implements GizmoViewp
         {
             RenderSystem.enableCull();
         }
+
+        /* Equipment renders AFTER the model's lightmap/overlay/blend are torn down —
+         * exactly as ModelFormRenderer does. The vanilla armor cutout layer re-enables
+         * the lightmap in its own phase, which only rebinds the correct texture if the
+         * manager was disabled first (else the armor samples whatever the model shader
+         * left bound and comes out unlit/invisible). Still inside the Y-flipped stack. */
+        this.renderEquipmentPreview(stack);
+
+        stack.pop();
     }
 
     /**
@@ -256,6 +304,55 @@ public class UIModelEditorRenderer extends UIModelRenderer implements GizmoViewp
         {
             return ignoreMaterials ? fallback : model.getMaterialTexture(material, fallback);
         });
+    }
+
+    /**
+     * Render the sample gear onto the model's configured armor / item slots while
+     * the matching config tab is open. Mirrors {@code ModelFormRenderer}'s
+     * equipment pass — capture the bone matrices, then place each piece at its
+     * slot bone — and runs inside the same Y-flipped stack the model drew in.
+     * Needs a client world (the vanilla armor renderer reads its registry for
+     * trims, the item renderer wants one), so it no-ops without one.
+     */
+    private void renderEquipmentPreview(MatrixStack stack)
+    {
+        boolean armor = this.showArmor.get();
+        boolean items = this.showItems.get();
+        ModelInstance model = this.model;
+
+        if ((!armor && !items) || model == null || model.getModel() == null)
+        {
+            return;
+        }
+
+        MinecraftClient mc = MinecraftClient.getInstance();
+
+        if (mc.world == null)
+        {
+            return;
+        }
+
+        this.equipmentEntity.setWorld(mc.world);
+
+        int light = LightmapTextureManager.pack(15, 15);
+
+        model.captureMatrices(this.equipmentBones);
+
+        if (items)
+        {
+            ModelEquipmentRenderer.renderItems(this.equipmentBones, stack, this.equipmentEntity, model, EquipmentSlot.MAINHAND, ModelTransformationMode.THIRD_PERSON_RIGHT_HAND, model.config.itemsMain.getSlots(), Color.white(), OverlayTexture.DEFAULT_UV, light);
+            ModelEquipmentRenderer.renderItems(this.equipmentBones, stack, this.equipmentEntity, model, EquipmentSlot.OFFHAND, ModelTransformationMode.THIRD_PERSON_LEFT_HAND, model.config.itemsOff.getSlots(), Color.white(), OverlayTexture.DEFAULT_UV, light);
+        }
+
+        if (armor)
+        {
+            for (Map.Entry<ArmorType, ArmorSlot> entry : model.getArmorSlots().entrySet())
+            {
+                ModelEquipmentRenderer.renderArmor(this.equipmentBones, stack, this.equipmentEntity, entry.getKey(), entry.getValue(), light);
+            }
+        }
+
+        this.equipmentBones.clear();
     }
 
     /**

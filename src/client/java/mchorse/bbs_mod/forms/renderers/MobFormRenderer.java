@@ -342,11 +342,6 @@ public class MobFormRenderer extends FormRenderer<MobForm> implements ITickable
             }
 
             RenderSystem.enableDepthTest();
-
-            if (!context.ui)
-            {
-                RenderSystem.getModelViewMatrix().identity();
-            }
         }
     }
 

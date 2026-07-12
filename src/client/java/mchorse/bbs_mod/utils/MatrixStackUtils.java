@@ -32,10 +32,16 @@ public class MatrixStackUtils
 
         MatrixStack renderStack = RenderSystem.getModelViewStack();
 
+        /* Push identity and LEAVE it on the stack for the whole 3D pass (restoreMatrices pops
+         * it). Applying identity then popping straight back - as this used to - only neutralizes
+         * the applied uniform, not the stack top: a UI screen leaves a large Z shift on the
+         * model-view stack top, and any vanilla render phase that re-applies the stack mid-draw
+         * (e.g. an armor cutout layer's VIEW_OFFSET_Z_LAYERING) re-uploads that shift and flings
+         * the geometry out of view. Keeping identity on the top makes those re-applies harmless.
+         * BBS's own rendering reads the applied uniform, so it's unaffected either way. */
         renderStack.push();
         renderStack.loadIdentity();
         RenderSystem.applyModelViewMatrix();
-        renderStack.pop();
     }
 
     public static void restoreMatrices()
@@ -46,7 +52,8 @@ public class MatrixStackUtils
 
         MatrixStack renderStack = RenderSystem.getModelViewStack();
 
-        renderStack.push();
+        /* Restore the cached model view onto the identity cacheMatrices left on the stack, then
+         * pop it off - balancing that push and returning the stack to the UI's matrix. */
         renderStack.loadIdentity();
         MatrixStackUtils.multiply(renderStack, oldMV);
         RenderSystem.applyModelViewMatrix();

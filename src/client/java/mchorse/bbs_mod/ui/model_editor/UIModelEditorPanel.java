@@ -155,6 +155,12 @@ public class UIModelEditorPanel extends UIDataDashboardPanel<ModelEditorData>
         this.renderer.setGizmoElement(() -> this.mode == Mode.MODEL && this.modelView.isPivotedElementSelected());
         this.renderer.setupElementPicking(() -> this.mode == Mode.MODEL, this::pickElement);
 
+        /* Preview sample armor / held items on the model while their config tabs are open */
+        this.renderer.setupEquipmentPreview(
+            () -> this.mode == Mode.CONFIGURATION && this.configView.isArmorSelected(),
+            () -> this.mode == Mode.CONFIGURATION && this.configView.isItemsSelected()
+        );
+
         /* The dope sheet spans the full editor width along the bottom; the
          * sidebar and viewport shrink to sit above it (see setMode) */
         this.keyframeEditor = new UIKeyframeEditor((consumer) -> new UIModelEditorKeyframes(this.animationView, consumer));

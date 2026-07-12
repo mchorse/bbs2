@@ -71,10 +71,12 @@ public class UIModelConfigEditor extends UIPanelBase<UIScrollView>
     private UITrackpad uiScale;
 
     /* Armor */
+    private UIScrollView armorView;
     private UIStringList armorTypes;
     private UISlotEditor armorSlot;
 
     /* Held items */
+    private UIScrollView itemsView;
     private UICirculate itemsHand;
     private UIStringList itemsList;
     private UISlotEditor itemSlot;
@@ -207,9 +209,9 @@ public class UIModelConfigEditor extends UIPanelBase<UIScrollView>
 
         this.armorSlot = new UISlotEditor(true);
 
-        UIScrollView view = this.tab(UIKeys.MODEL_EDITOR_CONFIG_ARMOR, Icons.USER);
+        this.armorView = this.tab(UIKeys.MODEL_EDITOR_CONFIG_ARMOR, Icons.USER);
 
-        view.add(this.armorTypes, this.armorSlot);
+        this.armorView.add(this.armorTypes, this.armorSlot);
     }
 
     private void createItems()
@@ -242,9 +244,9 @@ public class UIModelConfigEditor extends UIPanelBase<UIScrollView>
 
         this.itemSlot = new UISlotEditor(false);
 
-        UIScrollView view = this.tab(UIKeys.MODEL_EDITOR_CONFIG_ITEMS, Icons.BLOCK);
+        this.itemsView = this.tab(UIKeys.MODEL_EDITOR_CONFIG_ITEMS, Icons.BLOCK);
 
-        view.add(this.itemsHand, this.itemsList, this.itemSlot);
+        this.itemsView.add(this.itemsHand, this.itemsList, this.itemSlot);
     }
 
     private void createFirstPerson()
@@ -495,6 +497,18 @@ public class UIModelConfigEditor extends UIPanelBase<UIScrollView>
     public void selectPoseBone(String bone)
     {
         this.poseEditor.selectBone(bone);
+    }
+
+    /** Whether the armor tab is open — the viewport previews sample armor on the configured slots while it is. */
+    public boolean isArmorSelected()
+    {
+        return this.view == this.armorView;
+    }
+
+    /** Whether the held items tab is open — the viewport previews sample held items on the configured slots while it is. */
+    public boolean isItemsSelected()
+    {
+        return this.view == this.itemsView;
     }
 
     /* Filling */
