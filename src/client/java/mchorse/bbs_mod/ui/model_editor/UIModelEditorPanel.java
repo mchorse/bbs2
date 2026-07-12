@@ -154,8 +154,12 @@ public class UIModelEditorPanel extends UIDataDashboardPanel<ModelEditorData>
         );
         this.renderer.setGizmoElement(() -> this.mode == Mode.MODEL && this.modelView.isPivotedElementSelected());
         /* Configuration mode's armor / held-items tabs drive the gizmo onto the selected
-         * slot's transform (positioned where the sample gear renders) */
-        this.renderer.setupArmorSlotGizmo(() -> this.mode == Mode.CONFIGURATION && this.configView.isSlotGizmoActive());
+         * slot's transform (positioned where the sample gear renders); the second flag
+         * marks a held-item slot so the gizmo picks up the item-specific placement frame */
+        this.renderer.setupArmorSlotGizmo(
+            () -> this.mode == Mode.CONFIGURATION && this.configView.isSlotGizmoActive(),
+            () -> this.mode == Mode.CONFIGURATION && this.configView.isItemsSelected()
+        );
         this.renderer.setupElementPicking(() -> this.mode == Mode.MODEL, this::pickElement);
 
         /* Preview sample armor / held items on the model while their config tabs are open */

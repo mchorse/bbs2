@@ -88,6 +88,7 @@ public class UIModelEditorRenderer extends UIModelRenderer implements GizmoViewp
     private Consumer<String> bonePicker = (bone) -> {};
     private Supplier<Boolean> gizmoChannelSpace = () -> false;
     private Supplier<Boolean> gizmoArmorSlot = () -> false;
+    private Supplier<Boolean> gizmoItemSlot = () -> false;
 
     /* Armor / held-items preview (configuration mode): a sample-equipped entity
      * (full diamond armor, diamond + gold swords) whose gear the config's slots
@@ -247,14 +248,20 @@ public class UIModelEditorRenderer extends UIModelRenderer implements GizmoViewp
 
     /**
      * Whether the gizmo edits a configured armor/item slot's transform (configuration
-     * mode's armor / held-items tabs). When true the gizmo sits where the gear renders
-     * — the slot's bone matrix plus the slot's own offset — and its transform editor
-     * drives the slot's {@link Transform} directly (translate in blocks, rotate in
-     * radians). The slot's bone comes from {@code gizmoGroup}.
+     * mode's armor / held-items tabs). When {@code slot} is true the gizmo sits where
+     * the gear renders — the slot's bone matrix plus the slot's own offset — and its
+     * transform editor drives the slot's {@link Transform} directly (translate in
+     * blocks, rotate in radians). The slot's bone comes from {@code gizmoGroup}.
+     *
+     * <p>{@code item} distinguishes a held-item slot from an armor one: held items are
+     * placed on their bone through an extra frame ({@code rotateX(90)·rotateY(180)·
+     * translate(0,0.125,0)}, see {@link ModelEquipmentRenderer#renderItems}) that armor
+     * does not have, so the gizmo must carry it too or its axes come out swapped.</p>
      */
-    public void setupArmorSlotGizmo(Supplier<Boolean> armorSlot)
+    public void setupArmorSlotGizmo(Supplier<Boolean> slot, Supplier<Boolean> item)
     {
-        this.gizmoArmorSlot = armorSlot;
+        this.gizmoArmorSlot = slot;
+        this.gizmoItemSlot = item;
     }
 
     /* Rendering */
@@ -733,11 +740,12 @@ public class UIModelEditorRenderer extends UIModelRenderer implements GizmoViewp
     /**
      * A configured armor/item slot's gizmo matrix (pre Y-flip): its bone's pose matrix,
      * turned by the equipment render's own Y flip (the gear renders on captureMatrices'
-     * bone matrix, which bakes a second rotateY(PI)), then offset by the slot's own
-     * transform. That transform is edited in the equipment renderer's units — translate
-     * in blocks (no /16), rotate in radians — so it maps 1:1 to how ModelEquipmentRenderer
-     * places the piece. LOCAL space also turns the gizmo by the slot's rotation so the
-     * handles ride the gear; PARENT/WORLD keep the bone's axes.
+     * bone matrix, which bakes a second rotateY(PI)), then — for a held item — the extra
+     * item frame, then offset by the slot's own transform. That transform is edited in
+     * the equipment renderer's units — translate in blocks (no /16), rotate in radians —
+     * so it maps 1:1 to how ModelEquipmentRenderer places the piece. LOCAL space also
+     * turns the gizmo by the slot's rotation so the handles ride the gear; PARENT/WORLD
+     * keep the bone's axes.
      */
     private Matrix4f computeArmorSlotMatrix(ModelGroup group)
     {
@@ -751,6 +759,12 @@ public class UIModelEditorRenderer extends UIModelRenderer implements GizmoViewp
         }
 
         pose.rotateY(MathUtils.PI);
+
+        if (this.gizmoItemSlot.get())
+        {
+            this.applyItemSlotFrame(pose);
+        }
+
         pose.translate(transform.translate.x, transform.translate.y, transform.translate.z);
 
         if (this.gizmoCubeLocalSpace())
@@ -761,6 +775,21 @@ public class UIModelEditorRenderer extends UIModelRenderer implements GizmoViewp
         }
 
         return pose;
+    }
+
+    /**
+     * The extra placement a held item gets on its bone before its slot transform, on top
+     * of the shared armor/bone frame — {@code rotateX(90)·rotateY(180)·translate(0,0.125,0)},
+     * lifted verbatim from {@link ModelEquipmentRenderer#renderItems}. Armor skips it (it
+     * only adds a post-transform {@code rotateX(180)} to the mesh, which the slot frame
+     * ignores). Without this the item gizmo runs in the armor frame, so its X reads
+     * inverted and Y/Z swap — the "swapped gizmo" symptom.
+     */
+    private void applyItemSlotFrame(Matrix4f matrix)
+    {
+        matrix.rotateX(MathUtils.toRad(90F));
+        matrix.rotateY(MathUtils.PI);
+        matrix.translate(0F, 0.125F, 0F);
     }
 
     @Override
@@ -1272,8 +1301,8 @@ public class UIModelEditorRenderer extends UIModelRenderer implements GizmoViewp
      * the slot's own {@link Transform}: {@code translate} is the slot offset in blocks (the
      * equipment renderer applies it with no /16) and {@code rotate} the slot's euler, both
      * mapped through the slot's bone frame — its pose matrix plus the equipment render's own
-     * Y flip (see {@link #computeArmorSlotMatrix}). Translate moves the gear, rotate spins it
-     * about the slot origin.
+     * Y flip, and for a held item the extra item frame (see {@link #computeArmorSlotMatrix}).
+     * Translate moves the gear, rotate spins it about the slot origin.
      */
     private GizmoDrag buildArmorSlotGizmoDrag(GizmoDrag drag, ModelGroup group)
     {
@@ -1289,6 +1318,14 @@ public class UIModelEditorRenderer extends UIModelRenderer implements GizmoViewp
         /* The slot frame in the viewport's world space: the renderer's Y flip, the bone's
          * pose matrix and the equipment render's own second Y flip. */
         Matrix4f world = new Matrix4f().rotateY(MathUtils.PI).mul(pose).rotateY(MathUtils.PI);
+
+        /* held items carry the same extra item frame the renderer applies, so the drag
+         * axes match how the item actually moves (otherwise X inverts and Y/Z swap) */
+        if (this.gizmoItemSlot.get())
+        {
+            this.applyItemSlotFrame(world);
+        }
+
         Matrix4f oriented = this.gizmoCubeLocalSpace() ? this.cubeWorldRotation(world, transform) : new Matrix4f(world);
 
         this.setNormalizedAxes(drag.gizmoWorldAxes, oriented);
