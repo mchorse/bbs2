@@ -164,6 +164,14 @@ public class UIModelEditorPanel extends UIDataDashboardPanel<ModelEditorData>
             () -> this.mode == Mode.CONFIGURATION && this.configView.isItemsSelected()
         );
 
+        /* The first-person tab replaces the orbit viewport with a first-person view of
+         * the configured arm for the hand currently selected in that tab */
+        this.renderer.setupFirstPersonPreview(
+            () -> this.mode == Mode.CONFIGURATION && this.configView.isFirstPersonSelected(),
+            () -> this.configView.getFirstPersonSlot(),
+            () -> this.configView.isFirstPersonMainHand()
+        );
+
         /* The dope sheet spans the full editor width along the bottom; the
          * sidebar and viewport shrink to sit above it (see setMode) */
         this.keyframeEditor = new UIKeyframeEditor((consumer) -> new UIModelEditorKeyframes(this.animationView, consumer));

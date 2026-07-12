@@ -82,6 +82,7 @@ public class UIModelConfigEditor extends UIPanelBase<UIScrollView>
     private UISlotEditor itemSlot;
 
     /* First person */
+    private UIScrollView fpView;
     private UICirculate fpHand;
     private UISlotEditor fpSlot;
 
@@ -257,9 +258,9 @@ public class UIModelConfigEditor extends UIPanelBase<UIScrollView>
 
         this.fpSlot = new UISlotEditor(true);
 
-        UIScrollView view = this.tab(UIKeys.MODEL_EDITOR_CONFIG_FIRST_PERSON, Icons.CAMERA);
+        this.fpView = this.tab(UIKeys.MODEL_EDITOR_CONFIG_FIRST_PERSON, Icons.CAMERA);
 
-        view.add(this.fpHand, this.fpSlot);
+        this.fpView.add(this.fpHand, this.fpSlot);
     }
 
     private void createLookAt()
@@ -509,6 +510,29 @@ public class UIModelConfigEditor extends UIPanelBase<UIScrollView>
     public boolean isItemsSelected()
     {
         return this.view == this.itemsView;
+    }
+
+    /** Whether the first-person tab is the open one — the viewport shows the first-person arm preview while it is. */
+    public boolean isFirstPersonSelected()
+    {
+        return this.view == this.fpView;
+    }
+
+    /** The attachment slot for the hand currently selected in the first-person tab (main or off), or null when none is set. */
+    public ArmorSlot getFirstPersonSlot()
+    {
+        if (this.data == null)
+        {
+            return null;
+        }
+
+        return (this.isFirstPersonMainHand() ? this.config().fpMain : this.config().fpOffhand).get();
+    }
+
+    /** Whether the first-person tab's hand switch is on the main hand (its arm is the right one, mirrored for the off hand). */
+    public boolean isFirstPersonMainHand()
+    {
+        return this.fpHand.getValue() == 0;
     }
 
     /**

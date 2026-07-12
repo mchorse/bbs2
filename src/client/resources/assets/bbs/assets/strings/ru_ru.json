@@ -1122,6 +1122,7 @@
 	"bbs.ui.model_editor.config.disabled_bones": "Отключённые кости",
 	"bbs.ui.model_editor.config.enabled": "Включено",
 	"bbs.ui.model_editor.config.first_person": "От первого лица",
+	"bbs.ui.model_editor.config.first_person_hint": "Включите эту руку и выберите её кость, чтобы увидеть предпросмотр здесь...",
 	"bbs.ui.model_editor.config.flipped_parts": "Зеркальные части",
 	"bbs.ui.model_editor.config.general": "Общие",
 	"bbs.ui.model_editor.config.items": "Предметы в руках",

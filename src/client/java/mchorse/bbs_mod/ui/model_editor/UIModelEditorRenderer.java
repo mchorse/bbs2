@@ -25,6 +25,7 @@ import mchorse.bbs_mod.graphics.texture.Texture;
 import mchorse.bbs_mod.graphics.window.Window;
 import mchorse.bbs_mod.obj.shapes.ShapeKeys;
 import mchorse.bbs_mod.resources.Link;
+import mchorse.bbs_mod.ui.UIKeys;
 import mchorse.bbs_mod.ui.framework.UIBaseMenu;
 import mchorse.bbs_mod.ui.framework.UIContext;
 import mchorse.bbs_mod.ui.framework.elements.utils.FontRenderer;
@@ -97,6 +98,16 @@ public class UIModelEditorRenderer extends UIModelRenderer implements GizmoViewp
     private Supplier<Boolean> showArmor = () -> false;
     private Supplier<Boolean> showItems = () -> false;
 
+    /* First-person preview (configuration mode's first-person tab): while active,
+     * the orbit viewport is replaced by a first-person view of the configured arm
+     * — the fixed 70° hand camera plus the vanilla rest-pose arm placement, then
+     * BBS's own renderArm recipe (a Y flip, the slot transform, only the slot's
+     * subtree visible). One hand at a time; picking, the gizmo and orbit input are
+     * all off while it's active. */
+    private Supplier<Boolean> firstPerson = () -> false;
+    private Supplier<ArmorSlot> firstPersonSlot = () -> null;
+    private Supplier<Boolean> firstPersonMainHand = () -> true;
+
     /* Per-element picking (model mode): each cube/mesh renders into the picking
      * stencil as its own VAO with its own index, so a plain click resolves the
      * individual element under the cursor (holding shift selects its group). */
@@ -138,6 +149,21 @@ public class UIModelEditorRenderer extends UIModelRenderer implements GizmoViewp
     {
         this.showArmor = showArmor;
         this.showItems = showItems;
+    }
+
+    /**
+     * Hook up the first-person preview: while {@code active} reports true (the
+     * first-person config tab is open), the orbit viewport is replaced by a
+     * first-person view of the configured arm — {@code slot} is the active hand's
+     * attachment slot and {@code mainHand} which arm it is (its rest placement is
+     * mirrored on X for the off hand). Picking, the gizmo and orbit input are all
+     * off while it's active.
+     */
+    public void setupFirstPersonPreview(Supplier<Boolean> active, Supplier<ArmorSlot> slot, Supplier<Boolean> mainHand)
+    {
+        this.firstPerson = active;
+        this.firstPersonSlot = slot;
+        this.firstPersonMainHand = mainHand;
     }
 
     public void setModel(ModelInstance model)
@@ -243,6 +269,13 @@ public class UIModelEditorRenderer extends UIModelRenderer implements GizmoViewp
             return;
         }
 
+        if (this.firstPerson.get())
+        {
+            this.renderFirstPersonArm(context, model);
+
+            return;
+        }
+
         MatrixStack stack = context.batcher.getContext().getMatrices();
 
         RenderSystem.enableBlend();
@@ -287,6 +320,159 @@ public class UIModelEditorRenderer extends UIModelRenderer implements GizmoViewp
         this.renderEquipmentPreview(stack);
 
         stack.pop();
+    }
+
+    @Override
+    protected void setupViewport(UIContext context)
+    {
+        super.setupViewport(context);
+
+        if (this.firstPerson.get())
+        {
+            /* The first-person arm renders in view space at the camera origin, like
+             * the game's hand pass (matrices.loadIdentity()). Override the orbit
+             * camera to identity here — after super set the fixed 70° perspective —
+             * without touching the persisted orbit rotation/distance, so the other
+             * tabs' orbit view is preserved when switching back. */
+            this.camera.view.identity();
+            this.camera.position.set(0, 0, 0);
+        }
+    }
+
+    /**
+     * Render the configured first-person arm the way the game does: the vanilla
+     * rest-pose hand placement ({@code HeldItemRenderer.renderArmHoldingItem} with
+     * no swing or equip offset), then BBS's own recipe from {@code
+     * ModelFormRenderer.renderArm} — a Y flip, the slot transform, and only the
+     * slot's bone subtree visible. The camera is the fixed 70° hand view (set up in
+     * {@link #setupViewport}), so the arm sits where it will in first person and the
+     * slot transform can be dialled in against a faithful preview.
+     */
+    private void renderFirstPersonArm(UIContext context, ModelInstance model)
+    {
+        ArmorSlot slot = this.firstPersonSlot.get();
+
+        if (slot == null || slot.group == null || slot.group.isEmpty())
+        {
+            return;
+        }
+
+        MatrixStack stack = context.batcher.getContext().getMatrices();
+
+        RenderSystem.enableBlend();
+        RenderSystem.defaultBlendFunc();
+
+        if (!model.config.culling.get())
+        {
+            RenderSystem.disableCull();
+        }
+
+        GameRenderer gameRenderer = MinecraftClient.getInstance().gameRenderer;
+
+        gameRenderer.getLightmapTextureManager().enable();
+        gameRenderer.getOverlayTexture().setupOverlayColor();
+
+        BBSModClient.getTextures().bindTexture(model.getTexture());
+
+        Supplier<ShaderProgram> shader = model.isVAORendered()
+            ? BBSShaders::getModel
+            : GameRenderer::getRenderTypeEntityTranslucentCullProgram;
+
+        /* only the slot's bone and its descendants render as the arm, exactly like renderArm */
+        this.setArmVisibility(model, slot.group);
+
+        stack.push();
+        this.applyFirstPersonArmPlacement(stack, this.firstPersonMainHand.get());
+        stack.multiply(RotationAxis.POSITIVE_Y.rotation(MathUtils.PI));
+        MatrixStackUtils.applyTransform(stack, slot.transform);
+
+        this.drawModel(stack, shader, null);
+
+        stack.pop();
+
+        this.restoreArmVisibility(model);
+
+        gameRenderer.getLightmapTextureManager().disable();
+        gameRenderer.getOverlayTexture().teardownOverlayColor();
+        RenderSystem.disableBlend();
+
+        if (!model.config.culling.get())
+        {
+            RenderSystem.enableCull();
+        }
+    }
+
+    /**
+     * The vanilla first-person arm placement at rest — {@code HeldItemRenderer.
+     * renderArmHoldingItem} with swing and equip progress zero (the empty-hand
+     * arm). {@code mainHand} picks the arm side; the terms are mirrored on X for
+     * the off hand. This is the transform the game has applied by the time it calls
+     * {@code PlayerEntityRenderer.renderArm} (which BBS hooks), so reproducing it
+     * makes the preview match first person.
+     */
+    private void applyFirstPersonArmPlacement(MatrixStack stack, boolean mainHand)
+    {
+        float f = mainHand ? 1F : -1F;
+
+        stack.translate(f * 0.64000005F, -0.6F, -0.72F);
+        stack.multiply(RotationAxis.POSITIVE_Y.rotationDegrees(f * 45F));
+        stack.translate(f * -1F, 3.6F, 3.5F);
+        stack.multiply(RotationAxis.POSITIVE_Z.rotationDegrees(f * 120F));
+        stack.multiply(RotationAxis.POSITIVE_X.rotationDegrees(200F));
+        stack.multiply(RotationAxis.POSITIVE_Y.rotationDegrees(f * -135F));
+        stack.translate(f * 5.6F, 0F, 0F);
+    }
+
+    /** Show only {@code armGroup} and its descendants (the first-person arm), hiding the rest of the model. */
+    private void setArmVisibility(ModelInstance model, String armGroup)
+    {
+        for (ModelGroup group : model.getModel().getAllGroups())
+        {
+            ModelGroup g = group;
+            boolean visible = false;
+
+            while (g != null)
+            {
+                if (g.id.equals(armGroup))
+                {
+                    visible = true;
+
+                    break;
+                }
+
+                g = g.parent;
+            }
+
+            group.visible = visible;
+        }
+    }
+
+    /** Restore every group to visible after the first-person arm pass. */
+    private void restoreArmVisibility(ModelInstance model)
+    {
+        for (ModelGroup group : model.getModel().getAllGroups())
+        {
+            group.visible = true;
+        }
+    }
+
+    /**
+     * When the first-person tab is open but the selected hand has no arm bone yet,
+     * draw a centred hint over the empty preview so the viewport isn't just blank.
+     */
+    private void renderFirstPersonHint(UIContext context)
+    {
+        ArmorSlot slot = this.firstPersonSlot.get();
+
+        if (slot != null && slot.group != null && !slot.group.isEmpty())
+        {
+            return;
+        }
+
+        FontRenderer font = context.batcher.getFont();
+        String hint = UIKeys.MODEL_EDITOR_CONFIG_FIRST_PERSON_HINT.get();
+
+        context.batcher.text(hint, this.area.mx() - font.getWidth(hint) / 2, this.area.my() - font.getHeight() / 2, Colors.setA(Colors.WHITE, 0.5F));
     }
 
     /**
@@ -580,7 +766,21 @@ public class UIModelEditorRenderer extends UIModelRenderer implements GizmoViewp
     @Override
     public void render(UIContext context)
     {
+        boolean firstPerson = this.firstPerson.get();
+
+        /* the first-person preview has no ground grid */
+        this.grid = !firstPerson;
+
         super.render(context);
+
+        if (firstPerson)
+        {
+            /* the preview is a fixed, non-interactive view — no picking, gizmo or hover */
+            this.gizmoStencil.clearPicking();
+            this.renderFirstPersonHint(context);
+
+            return;
+        }
 
         this.renderPickingStencil(context);
 
@@ -861,6 +1061,12 @@ public class UIModelEditorRenderer extends UIModelRenderer implements GizmoViewp
     @Override
     public boolean subMouseClicked(UIContext context)
     {
+        if (this.firstPerson.get())
+        {
+            /* the first-person preview is a fixed camera — no orbit, picking or gizmo */
+            return false;
+        }
+
         if (this.area.isInside(context) && this.interactive.get())
         {
             /* Clicking the viewport blurs any focused sidebar field. Like the

@@ -1122,6 +1122,7 @@
 	"bbs.ui.model_editor.config.disabled_bones": "Disabled bones",
 	"bbs.ui.model_editor.config.enabled": "Enabled",
 	"bbs.ui.model_editor.config.first_person": "First person",
+	"bbs.ui.model_editor.config.first_person_hint": "Enable this hand and pick its arm bone to preview it here...",
 	"bbs.ui.model_editor.config.flipped_parts": "Flipped parts",
 	"bbs.ui.model_editor.config.general": "General",
 	"bbs.ui.model_editor.config.items": "Held items",
