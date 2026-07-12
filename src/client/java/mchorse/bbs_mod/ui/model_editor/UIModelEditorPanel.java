@@ -153,6 +153,9 @@ public class UIModelEditorPanel extends UIDataDashboardPanel<ModelEditorData>
             () -> this.mode != Mode.MODEL
         );
         this.renderer.setGizmoElement(() -> this.mode == Mode.MODEL && this.modelView.isPivotedElementSelected());
+        /* Configuration mode's armor / held-items tabs drive the gizmo onto the selected
+         * slot's transform (positioned where the sample gear renders) */
+        this.renderer.setupArmorSlotGizmo(() -> this.mode == Mode.CONFIGURATION && this.configView.isSlotGizmoActive());
         this.renderer.setupElementPicking(() -> this.mode == Mode.MODEL, this::pickElement);
 
         /* Preview sample armor / held items on the model while their config tabs are open */
@@ -550,7 +553,16 @@ public class UIModelEditorPanel extends UIDataDashboardPanel<ModelEditorData>
         }
         else if (this.mode == Mode.CONFIGURATION)
         {
-            this.configView.selectPoseBone(bone);
+            /* on the armor/held-items tabs a bone click attaches the active slot to it
+             * (so the gizmo has somewhere to hang); elsewhere it picks the pose bone */
+            if (this.configView.isArmorSelected() || this.configView.isItemsSelected())
+            {
+                this.configView.selectSlotBone(bone);
+            }
+            else
+            {
+                this.configView.selectPoseBone(bone);
+            }
         }
     }
 
@@ -672,8 +684,11 @@ public class UIModelEditorPanel extends UIDataDashboardPanel<ModelEditorData>
         }
         else if (this.mode == Mode.CONFIGURATION)
         {
-            /* the sneaking pose bone, when that tab is open (null otherwise) */
-            return this.configView.getPoseGizmoGroup();
+            /* the armor/held-items slot's bone (its gizmo edits the slot transform),
+             * else the sneaking pose bone — whichever config tab is open */
+            ModelGroup slotGroup = this.configView.getSlotGizmoGroup();
+
+            return slotGroup != null ? slotGroup : this.configView.getPoseGizmoGroup();
         }
 
         return null;
@@ -689,7 +704,7 @@ public class UIModelEditorPanel extends UIDataDashboardPanel<ModelEditorData>
         return switch (this.mode)
         {
             case ANIMATION -> this.animationView.getPoseTransform();
-            case CONFIGURATION -> this.configView.getPoseGizmo();
+            case CONFIGURATION -> this.configView.isSlotGizmoActive() ? this.configView.getSlotGizmo() : this.configView.getPoseGizmo();
             default -> this.modelView.getActiveTransform();
         };
     }

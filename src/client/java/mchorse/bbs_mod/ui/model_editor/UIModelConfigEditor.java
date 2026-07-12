@@ -511,6 +511,78 @@ public class UIModelConfigEditor extends UIPanelBase<UIScrollView>
         return this.view == this.itemsView;
     }
 
+    /**
+     * The slot editor whose gizmo the viewport drives: the armor or held-items tab's
+     * (both preview sample gear the gizmo can drag), or null off those tabs.
+     */
+    private UISlotEditor getActiveSlotEditor()
+    {
+        if (this.isArmorSelected())
+        {
+            return this.armorSlot;
+        }
+
+        if (this.isItemsSelected())
+        {
+            return this.itemSlot;
+        }
+
+        return null;
+    }
+
+    /** The armor/item slot gizmo controller the viewport drives — meaningful only on those tabs with a bone-bound slot. */
+    public UIGizmoTransformEditor getSlotGizmo()
+    {
+        UISlotEditor editor = this.getActiveSlotEditor();
+
+        return editor == null ? null : editor.getGizmo();
+    }
+
+    /** The bone group the active slot gizmo edits (where the gear hangs), or null off those tabs / with no bone picked. */
+    public ModelGroup getSlotGizmoGroup()
+    {
+        UISlotEditor editor = this.getActiveSlotEditor();
+
+        if (editor == null)
+        {
+            return null;
+        }
+
+        ArmorSlot slot = editor.getSlot();
+
+        if (slot == null || slot.group.isEmpty())
+        {
+            return null;
+        }
+
+        return this.model() instanceof Model model ? model.getGroup(slot.group) : null;
+    }
+
+    /** Whether the viewport gizmo should edit an armor/item slot right now (its tab is open and its slot has a bone). */
+    public boolean isSlotGizmoActive()
+    {
+        return this.getSlotGizmoGroup() != null;
+    }
+
+    /** A viewport bone click on the armor/held-items tab attaches the active slot to that bone. */
+    public void selectSlotBone(String bone)
+    {
+        UISlotEditor editor = this.getActiveSlotEditor();
+
+        if (editor == null)
+        {
+            return;
+        }
+
+        ArmorSlot slot = editor.getSlot();
+
+        if (slot != null)
+        {
+            this.editConfig((config) -> slot.group = bone);
+            editor.fill();
+        }
+    }
+
     /* Filling */
 
     public void fill(ModelEditorData data)
@@ -688,6 +760,7 @@ public class UIModelConfigEditor extends UIPanelBase<UIScrollView>
         public UIToggle enabled;
         public UIButton bone;
         public UIPropTransform transform;
+        public UIGizmoTransformEditor gizmo;
 
         private Supplier<ArmorSlot> getter;
         private Consumer<ArmorSlot> setter;
@@ -718,6 +791,19 @@ public class UIModelConfigEditor extends UIPanelBase<UIScrollView>
             this.transform = new UIPropTransform();
             this.transform.callbacks(() -> {}, UIModelConfigEditor.this.panel::configChanged);
 
+            /* The slot's transform can be dragged in 3D through the viewport gizmo. Its
+             * proxy IS the slot transform (translate in blocks, rotate in radians —
+             * exactly what the equipment renderer applies), so a drag edits it in place.
+             * Gated on the slot having a bone so the gizmo has somewhere to sit; added
+             * after the trackpad so it wins G/S/R in the reverse-add key dispatch. */
+            this.gizmo = new UIGizmoTransformEditor();
+            /* Only the slot editor the viewport is actually driving (the open armor / held-items
+             * tab's) answers G/S/R — so the first-person tab's editor, which shares this class but
+             * has no viewport gizmo, doesn't grab the keys. */
+            this.gizmo.enableHotkeys(() -> UIModelConfigEditor.this.getActiveSlotEditor() == this && this.hasBoundBone());
+            this.gizmo.callbacks(() -> {}, this::gizmoChanged);
+            this.gizmo.hotkeyDrag(() -> UIModelConfigEditor.this.panel.renderer.buildGizmoDrag());
+
             this.column(UIConstants.MARGIN).vertical().stretch();
 
             if (toggleable)
@@ -725,12 +811,42 @@ public class UIModelConfigEditor extends UIPanelBase<UIScrollView>
                 this.add(this.enabled);
             }
 
-            this.add(this.bone, this.transform);
+            this.add(this.bone, this.transform, this.gizmo);
         }
 
         private ArmorSlot getSlot()
         {
             return this.getter == null ? null : this.getter.get();
+        }
+
+        public UIGizmoTransformEditor getGizmo()
+        {
+            return this.gizmo;
+        }
+
+        private boolean hasBoundBone()
+        {
+            ArmorSlot slot = this.getSlot();
+
+            return slot != null && !slot.group.isEmpty();
+        }
+
+        /**
+         * A gizmo drag modified the slot's transform in place: mark the document dirty
+         * (re-applies the config, so the previewed gear follows) and refresh the trackpad
+         * rows to match.
+         */
+        private void gizmoChanged()
+        {
+            ArmorSlot slot = this.getSlot();
+
+            if (slot == null)
+            {
+                return;
+            }
+
+            UIModelConfigEditor.this.panel.configChanged();
+            this.transform.setTransform(slot.transform);
         }
 
         public void setTarget(Supplier<ArmorSlot> getter, Consumer<ArmorSlot> setter)
@@ -750,6 +866,8 @@ public class UIModelConfigEditor extends UIPanelBase<UIScrollView>
             this.bone.setEnabled(slot != null);
             this.bone.label = slot == null || slot.group.isEmpty() ? UIKeys.MODEL_EDITOR_CONFIG_PICK_BONE : IKey.raw(slot.group);
             this.transform.setTransform(slot == null ? null : slot.transform);
+            /* the gizmo needs a bone to hang the gear off of, so it's live only once one is picked */
+            this.gizmo.setTransform(this.hasBoundBone() ? slot.transform : null);
         }
     }
 

@@ -86,6 +86,7 @@ public class UIModelEditorRenderer extends UIModelRenderer implements GizmoViewp
     private Supplier<UIGizmoTransformEditor> gizmoTransform = () -> null;
     private Consumer<String> bonePicker = (bone) -> {};
     private Supplier<Boolean> gizmoChannelSpace = () -> false;
+    private Supplier<Boolean> gizmoArmorSlot = () -> false;
 
     /* Armor / held-items preview (configuration mode): a sample-equipped entity
      * (full diamond armor, diamond + gold swords) whose gear the config's slots
@@ -216,6 +217,18 @@ public class UIModelEditorRenderer extends UIModelRenderer implements GizmoViewp
     public void setGizmoElement(Supplier<Boolean> element)
     {
         this.gizmoElement = element;
+    }
+
+    /**
+     * Whether the gizmo edits a configured armor/item slot's transform (configuration
+     * mode's armor / held-items tabs). When true the gizmo sits where the gear renders
+     * — the slot's bone matrix plus the slot's own offset — and its transform editor
+     * drives the slot's {@link Transform} directly (translate in blocks, rotate in
+     * radians). The slot's bone comes from {@code gizmoGroup}.
+     */
+    public void setupArmorSlotGizmo(Supplier<Boolean> armorSlot)
+    {
+        this.gizmoArmorSlot = armorSlot;
     }
 
     /* Rendering */
@@ -368,7 +381,20 @@ public class UIModelEditorRenderer extends UIModelRenderer implements GizmoViewp
         }
 
         ModelGroup group = this.gizmoGroup.get();
-        Matrix4f origin = this.gizmoElement.get() ? this.computeElementMatrix(group) : this.computeGroupMatrix(group);
+        Matrix4f origin;
+
+        if (this.gizmoArmorSlot.get())
+        {
+            origin = this.computeArmorSlotMatrix(group);
+        }
+        else if (this.gizmoElement.get())
+        {
+            origin = this.computeElementMatrix(group);
+        }
+        else
+        {
+            origin = this.computeGroupMatrix(group);
+        }
 
         if (origin == null)
         {
@@ -514,6 +540,39 @@ public class UIModelEditorRenderer extends UIModelRenderer implements GizmoViewp
         Matrix4f pose = new Matrix4f(this.walkGroupMatrices(model).matrices.get(group.index));
 
         pose.translate(group.initial.translate.x / 16F, group.initial.translate.y / 16F, group.initial.translate.z / 16F);
+
+        return pose;
+    }
+
+    /**
+     * A configured armor/item slot's gizmo matrix (pre Y-flip): its bone's pose matrix,
+     * turned by the equipment render's own Y flip (the gear renders on captureMatrices'
+     * bone matrix, which bakes a second rotateY(PI)), then offset by the slot's own
+     * transform. That transform is edited in the equipment renderer's units — translate
+     * in blocks (no /16), rotate in radians — so it maps 1:1 to how ModelEquipmentRenderer
+     * places the piece. LOCAL space also turns the gizmo by the slot's rotation so the
+     * handles ride the gear; PARENT/WORLD keep the bone's axes.
+     */
+    private Matrix4f computeArmorSlotMatrix(ModelGroup group)
+    {
+        UIGizmoTransformEditor editor = this.gizmoTransform.get();
+        Transform transform = editor == null ? null : editor.getTransform();
+        Matrix4f pose = this.computeGroupPoseMatrix(group);
+
+        if (transform == null || pose == null)
+        {
+            return null;
+        }
+
+        pose.rotateY(MathUtils.PI);
+        pose.translate(transform.translate.x, transform.translate.y, transform.translate.z);
+
+        if (this.gizmoCubeLocalSpace())
+        {
+            pose.rotateZ(transform.rotate.z);
+            pose.rotateY(transform.rotate.y);
+            pose.rotateX(transform.rotate.x);
+        }
 
         return pose;
     }
@@ -939,6 +998,11 @@ public class UIModelEditorRenderer extends UIModelRenderer implements GizmoViewp
             return null;
         }
 
+        if (this.gizmoArmorSlot.get())
+        {
+            return this.buildArmorSlotGizmoDrag(drag, group);
+        }
+
         if (this.gizmoElement.get())
         {
             return this.buildElementGizmoDrag(drag, model, group);
@@ -988,6 +1052,44 @@ public class UIModelEditorRenderer extends UIModelRenderer implements GizmoViewp
         drag.setJacobian(GizmoDrag.computeTranslateJacobian(
             transform,
             () -> world.transformPosition(new Vector3f(transform.translate).div(16F))
+        ));
+        drag.setRotateAxes(GizmoDrag.computeRotateAxes(
+            transform,
+            () -> MatrixStackUtils.stripScale(this.cubeWorldRotation(world, transform))
+        ));
+
+        return drag;
+    }
+
+    /**
+     * Ray-drag context for a configured armor/item slot's gizmo. The edited transform is
+     * the slot's own {@link Transform}: {@code translate} is the slot offset in blocks (the
+     * equipment renderer applies it with no /16) and {@code rotate} the slot's euler, both
+     * mapped through the slot's bone frame — its pose matrix plus the equipment render's own
+     * Y flip (see {@link #computeArmorSlotMatrix}). Translate moves the gear, rotate spins it
+     * about the slot origin.
+     */
+    private GizmoDrag buildArmorSlotGizmoDrag(GizmoDrag drag, ModelGroup group)
+    {
+        UIGizmoTransformEditor editor = this.gizmoTransform.get();
+        Transform transform = editor == null ? null : editor.getTransform();
+        Matrix4f pose = this.computeGroupPoseMatrix(group);
+
+        if (transform == null || pose == null)
+        {
+            return null;
+        }
+
+        /* The slot frame in the viewport's world space: the renderer's Y flip, the bone's
+         * pose matrix and the equipment render's own second Y flip. */
+        Matrix4f world = new Matrix4f().rotateY(MathUtils.PI).mul(pose).rotateY(MathUtils.PI);
+        Matrix4f oriented = this.gizmoCubeLocalSpace() ? this.cubeWorldRotation(world, transform) : new Matrix4f(world);
+
+        this.setNormalizedAxes(drag.gizmoWorldAxes, oriented);
+
+        drag.setJacobian(GizmoDrag.computeTranslateJacobian(
+            transform,
+            () -> world.transformPosition(new Vector3f(transform.translate))
         ));
         drag.setRotateAxes(GizmoDrag.computeRotateAxes(
             transform,
