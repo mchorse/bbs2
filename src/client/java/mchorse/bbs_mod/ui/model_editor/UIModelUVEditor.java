@@ -1,5 +1,6 @@
 package mchorse.bbs_mod.ui.model_editor;
 
+import mchorse.bbs_mod.BBSColors;
 import mchorse.bbs_mod.cubic.data.model.Model;
 import mchorse.bbs_mod.cubic.data.model.ModelCube;
 import mchorse.bbs_mod.cubic.data.model.ModelUV;
@@ -7,14 +8,19 @@ import mchorse.bbs_mod.cubic.editor.ModelEditorData;
 import mchorse.bbs_mod.graphics.texture.Texture;
 import mchorse.bbs_mod.resources.Link;
 import mchorse.bbs_mod.ui.UIKeys;
+import mchorse.bbs_mod.ui.dashboard.panels.UIDashboardPanels;
 import mchorse.bbs_mod.ui.framework.UIContext;
 import mchorse.bbs_mod.ui.framework.elements.UIElement;
 import mchorse.bbs_mod.ui.framework.elements.UISection;
-import mchorse.bbs_mod.ui.framework.elements.buttons.UIToggle;
+import mchorse.bbs_mod.ui.framework.elements.buttons.UIIcon;
 import mchorse.bbs_mod.ui.framework.elements.input.UITrackpad;
 import mchorse.bbs_mod.ui.framework.elements.utils.UICanvasEditor;
+import mchorse.bbs_mod.ui.framework.elements.utils.UILabel;
+import mchorse.bbs_mod.ui.framework.elements.utils.UIRenderable;
 import mchorse.bbs_mod.ui.utils.UI;
 import mchorse.bbs_mod.ui.utils.UIConstants;
+import mchorse.bbs_mod.ui.utils.icons.Icons;
+import mchorse.bbs_mod.utils.Direction;
 import mchorse.bbs_mod.utils.colors.Colors;
 import org.joml.Vector2f;
 
@@ -24,14 +30,15 @@ import java.util.function.BiConsumer;
  * The UV editor in Model mode's right sidebar. A pan/zoom texture map (a
  * {@link UICanvasEditor}, like the crop editor) draws the model's texture with the
  * six per-face UV rects on top — pick/move/resize a face, or slide the whole box
- * net — plus two field sections: <b>UV</b> (per-face U/V, Width/Height, Rotation)
- * and <b>Box UV</b> (the layout toggle, mirror and the net's U/V offset).
+ * net — plus a single <b>UV</b> field section (U/V, Width/Height, Rotation) and a
+ * header bar whose row of icons toggles the box net and its mirror.
  *
  * <p>The six per-face UVs are the canonical, always-rendered representation. The
- * Box UV Layout toggle does not switch to a different data mode — while on, the
- * editor lays the faces out as a box net (from the U/V offset and mirror) and keeps
- * them in sync as the cube resizes, writing into those same per-face UVs; the UV
- * section then goes read-only. Off, the faces stay put and edit face by face.</p>
+ * box UV toggle does not switch to a different data mode — while on, the editor lays
+ * the faces out as a box net (from the U/V offset and mirror) and keeps them in sync
+ * as the cube resizes, writing into those same per-face UVs. The U/V fields then
+ * drive the net's offset instead of a face origin, and Width/Height/Rotation go
+ * read-only. Off, the faces stay put and edit face by face.</p>
  */
 public class UIModelUVEditor extends UIElement
 {
@@ -40,6 +47,10 @@ public class UIModelUVEditor extends UIElement
 
     private static final int HANDLE_SIZE = 8;
     private static final int CANVAS_HEIGHT = 220;
+
+    /** Header bar height, and the title's left inset (matching UISection's title padding). */
+    private static final int HEADER_BAR_HEIGHT = 20;
+    private static final int TITLE_INSET = 4;
 
     private final UIModelEditorPanel panel;
     private Model model;
@@ -54,10 +65,9 @@ public class UIModelUVEditor extends UIElement
     private final UITrackpad height;
     private final UITrackpad rotation;
 
-    private final UIToggle boxToggle;
-    private final UIToggle boxMirror;
-    private final UITrackpad boxU;
-    private final UITrackpad boxV;
+    private final UIIcon boxIcon;
+    private final UIIcon mirrorIcon;
+    private final UIElement header;
 
     public UIModelUVEditor(UIModelEditorPanel panel)
     {
@@ -67,22 +77,40 @@ public class UIModelUVEditor extends UIElement
 
         this.canvas = new UICanvas();
         this.canvas.h(CANVAS_HEIGHT);
-        /* the base's corner controls panel is unused here — the fields live in the sections below */
+        /* the base's corner controls panel is unused here — the fields live in the UV section below */
         this.canvas.editor.setVisible(false);
 
-        this.u = this.faceTrackpad((face, value) -> face.origin.x = value);
-        this.v = this.faceTrackpad((face, value) -> face.origin.y = value);
+        this.u = this.uvTrackpad(true);
+        this.v = this.uvTrackpad(false);
         this.width = this.faceTrackpad((face, value) -> face.size.x = value);
         this.height = this.faceTrackpad((face, value) -> face.size.y = value);
         this.rotation = new UITrackpad(this::rotateFace);
         this.rotation.increment(90D);
 
-        this.boxToggle = new UIToggle(UIKeys.MODEL_EDITOR_UV_LAYOUT, (b) -> this.toggleBoxUV());
-        this.boxMirror = new UIToggle(UIKeys.MODEL_EDITOR_UV_MIRROR, (b) -> this.applyBoxLayout());
-        this.boxU = this.boxTrackpad(true);
-        this.boxV = this.boxTrackpad(false);
+        /* Header bar (a25) at the top: the title on the left, aligned like a UISection
+         * header, and the box UV toggle (Icons.SQUARE) and its mirror (Icons.EXCHANGE)
+         * as a row of 20x20 icons on the right, each highlighted while on. */
+        this.boxIcon = new UIIcon(Icons.SQUARE, (b) -> this.toggleBoxUV());
+        this.boxIcon.wh(20, 20).tooltip(UIKeys.MODEL_EDITOR_UV_LAYOUT, Direction.BOTTOM);
 
-        /* UV section: per-face U/V, Width/Height, Rotation (each row labelled on top) */
+        this.mirrorIcon = new UIIcon(Icons.EXCHANGE, (b) -> this.toggleMirror());
+        this.mirrorIcon.wh(20, 20).tooltip(UIKeys.MODEL_EDITOR_UV_MIRROR, Direction.BOTTOM);
+
+        this.header = new UIElement();
+        this.header.h(HEADER_BAR_HEIGHT);
+
+        UILabel title = UI.label(UIKeys.MODEL_EDITOR_UV_TITLE);
+        title.labelAnchor(0F, 0.5F);
+        title.relative(this.header).x(TITLE_INSET).y(0F).w(1F, -TITLE_INSET).h(1F);
+
+        UIElement icons = new UIElement();
+        icons.relative(this.header).x(1F, -2).y(0.5F).anchor(1F, 0.5F).row(2).resize();
+        icons.add(this.boxIcon, this.mirrorIcon);
+
+        this.header.add(new UIRenderable(this::renderHeaderBar), title, icons);
+
+        /* UV section: the selected face's U/V (or the box net's U/V offset while box
+         * UV is on), Width/Height, Rotation (each row labelled on top) */
         UISection uvSection = new UISection(UIKeys.MODEL_EDITOR_UV_UV);
         uvSection.rememberAs("model_editor_uv_faces");
         uvSection.fields.add(UI.row(UI.label(UIKeys.MODEL_EDITOR_UV_U), UI.label(UIKeys.MODEL_EDITOR_UV_V)));
@@ -92,15 +120,8 @@ public class UIModelUVEditor extends UIElement
         uvSection.fields.add(UI.label(UIKeys.MODEL_EDITOR_UV_ROTATION));
         uvSection.fields.add(this.rotation);
 
-        /* Box UV section: the maintained-net toggle, mirror and the net's U/V offset */
-        UISection boxSection = new UISection(UIKeys.MODEL_EDITOR_UV_BOX_UV);
-        boxSection.rememberAs("model_editor_uv_box");
-        boxSection.fields.add(this.boxToggle, this.boxMirror);
-        boxSection.fields.add(UI.row(UI.label(UIKeys.MODEL_EDITOR_UV_U), UI.label(UIKeys.MODEL_EDITOR_UV_V)));
-        boxSection.fields.add(UI.row(this.boxU, this.boxV));
-
         this.column(UIConstants.MARGIN).vertical().stretch();
-        this.add(UI.label(UIKeys.MODEL_EDITOR_UV_TITLE), this.canvas, uvSection, boxSection);
+        this.add(this.header, this.canvas, uvSection);
     }
 
     /** Point the editor at a cube (or null when a group/mesh is selected — everything then disables). */
@@ -141,7 +162,7 @@ public class UIModelUVEditor extends UIElement
             return;
         }
 
-        this.cube.boxUV = this.boxToggle.getValue();
+        this.cube.boxUV = !this.cube.boxUV;
 
         if (this.cube.boxUV)
         {
@@ -151,7 +172,6 @@ public class UIModelUVEditor extends UIElement
                 this.cube.boxUVOffset.set(this.detectBoxOffset(this.cube));
             }
 
-            this.cube.boxUVMirror = this.boxMirror.getValue();
             this.cube.setupBoxUV(this.cube.boxUVOffset, this.cube.boxUVMirror);
         }
 
@@ -168,11 +188,22 @@ public class UIModelUVEditor extends UIElement
             return;
         }
 
-        this.cube.boxUVMirror = this.boxMirror.getValue();
         this.cube.setupBoxUV(this.cube.boxUVOffset, this.cube.boxUVMirror);
 
         this.fillFields();
         this.uvChanged();
+    }
+
+    /** Flip the box net's mirror (box mode only) and re-lay it. */
+    private void toggleMirror()
+    {
+        if (this.cube == null || !this.cube.boxUV)
+        {
+            return;
+        }
+
+        this.cube.boxUVMirror = !this.cube.boxUVMirror;
+        this.applyBoxLayout();
     }
 
     /**
@@ -234,12 +265,20 @@ public class UIModelUVEditor extends UIElement
         return trackpad;
     }
 
-    /** A box-offset field: edits the net's U/V offset (box mode only). */
-    private UITrackpad boxTrackpad(boolean horizontal)
+    /**
+     * A U/V field: in per-face mode it edits the selected face's origin; while box
+     * UV is on it drives the whole net's U/V offset instead.
+     */
+    private UITrackpad uvTrackpad(boolean horizontal)
     {
         UITrackpad trackpad = new UITrackpad((value) ->
         {
-            if (this.cube != null && this.isBoxUV())
+            if (this.cube == null)
+            {
+                return;
+            }
+
+            if (this.isBoxUV())
             {
                 if (horizontal)
                 {
@@ -251,6 +290,24 @@ public class UIModelUVEditor extends UIElement
                 }
 
                 this.applyBoxLayout();
+
+                return;
+            }
+
+            ModelUV face = this.face();
+
+            if (face != null)
+            {
+                if (horizontal)
+                {
+                    face.origin.x = value.floatValue();
+                }
+                else
+                {
+                    face.origin.y = value.floatValue();
+                }
+
+                this.uvChanged();
             }
         });
 
@@ -288,46 +345,46 @@ public class UIModelUVEditor extends UIElement
         this.fillFields();
     }
 
-    /** Fill both sections' fields from the current face/cube. */
+    /** Refill the fields from the current face/cube (U/V follow the active mode). */
     private void fillFields()
     {
         ModelUV face = this.face();
 
         if (face != null)
         {
-            this.u.setValue(face.origin.x);
-            this.v.setValue(face.origin.y);
             this.width.setValue(face.size.x);
             this.height.setValue(face.size.y);
             this.rotation.setValue(face.rotation);
         }
 
-        if (this.cube != null)
+        /* U/V show the box net's offset in box mode, otherwise the selected face's origin */
+        if (this.isBoxUV())
         {
-            this.boxToggle.setValue(this.cube.boxUV);
-            this.boxMirror.setValue(this.cube.boxUVMirror);
-            this.boxU.setValue(this.cube.boxUVOffset.x);
-            this.boxV.setValue(this.cube.boxUVOffset.y);
+            this.u.setValue(this.cube.boxUVOffset.x);
+            this.v.setValue(this.cube.boxUVOffset.y);
+        }
+        else if (face != null)
+        {
+            this.u.setValue(face.origin.x);
+            this.v.setValue(face.origin.y);
         }
     }
 
-    /** Enable per-face fields only when a cube is selected and box UV is off; box fields only when it is on. */
+    /** U/V edit in both modes (face origin, or the net offset); the rest are per-face only. */
     private void updateEnabled()
     {
         boolean hasCube = this.cube != null;
         boolean box = this.isBoxUV();
         boolean perFace = hasCube && !box;
 
-        this.u.setEnabled(perFace);
-        this.v.setEnabled(perFace);
+        this.u.setEnabled(hasCube);
+        this.v.setEnabled(hasCube);
         this.width.setEnabled(perFace);
         this.height.setEnabled(perFace);
         this.rotation.setEnabled(perFace);
 
-        this.boxToggle.setEnabled(hasCube);
-        this.boxMirror.setEnabled(box);
-        this.boxU.setEnabled(box);
-        this.boxV.setEnabled(box);
+        this.boxIcon.setEnabled(hasCube);
+        this.mirrorIcon.setEnabled(box);
     }
 
     private void uvChanged()
@@ -337,6 +394,24 @@ public class UIModelUVEditor extends UIElement
             this.cube.generateQuads(this.model.textureWidth, this.model.textureHeight);
             this.panel.geometryChanged();
         }
+    }
+
+    /** Fill the header bar (a25) behind the title/icons, then highlight the active tool icons. */
+    private void renderHeaderBar(UIContext context)
+    {
+        this.header.area.render(context.batcher, BBSColors.a25());
+        this.renderBoxToolButton(context, this.boxIcon, this.isBoxUV());
+        this.renderBoxToolButton(context, this.mirrorIcon, this.isBoxUV() && this.cube.boxUVMirror);
+    }
+
+    private void renderBoxToolButton(UIContext context, UIIcon icon, boolean active)
+    {
+        if (active)
+        {
+            UIDashboardPanels.renderHighlight(context.batcher, icon.area, Direction.BOTTOM);
+        }
+
+        icon.active(active);
     }
 
     /**

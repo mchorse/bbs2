@@ -36,6 +36,7 @@ import mchorse.bbs_mod.ui.framework.elements.input.keyframes.UIKeyframes;
 import mchorse.bbs_mod.ui.framework.elements.input.keyframes.graphs.UIKeyframeDopeSheet;
 import mchorse.bbs_mod.ui.framework.elements.utils.UIDraggable;
 import mchorse.bbs_mod.ui.framework.elements.utils.UIRenderable;
+import mchorse.bbs_mod.ui.utils.UI;
 import mchorse.bbs_mod.ui.utils.UIConstants;
 import mchorse.bbs_mod.ui.utils.icons.Icon;
 import mchorse.bbs_mod.ui.utils.icons.Icons;
@@ -97,6 +98,7 @@ public class UIModelEditorPanel extends UIDataDashboardPanel<ModelEditorData>
     private UIIcon playIcon;
     private UIIcon translateToolIcon;
     private UIIcon pivotToolIcon;
+    private UIElement viewportTools;
     private UIModelConfigEditor configView;
     private UIModelModeEditor modelView;
     private UIModelAnimationEditor animationView;
@@ -210,10 +212,9 @@ public class UIModelEditorPanel extends UIDataDashboardPanel<ModelEditorData>
         this.pivotToolIcon = new UIIcon(Icons.ANCHOR, (b) -> this.modelView.setTool(UIModelModeEditor.GizmoTool.PIVOT));
         this.translateToolIcon.tooltip(UIKeys.MODEL_EDITOR_TOOL_TRANSLATE, Direction.RIGHT);
         this.pivotToolIcon.tooltip(UIKeys.MODEL_EDITOR_TOOL_PIVOT, Direction.RIGHT);
-        this.translateToolIcon.wh(20, 20).relative(this.renderer).x(6).y(6);
-        this.pivotToolIcon.wh(20, 20).relative(this.renderer).x(26).y(6);
-        this.translateToolIcon.setVisible(false);
-        this.pivotToolIcon.setVisible(false);
+        this.viewportTools = UI.column(this.translateToolIcon, this.pivotToolIcon);
+        this.viewportTools.relative(this.renderer).w(20);
+        this.viewportTools.setVisible(false);
 
         /* Right UV sidebar (model mode): holds the UV editor, shown only while a cube
          * is selected. Like the texture painter's preview host, the viewport's width is
@@ -255,7 +256,7 @@ public class UIModelEditorPanel extends UIDataDashboardPanel<ModelEditorData>
         this.draggable.cursors(GLFW.GLFW_HRESIZE_CURSOR, GLFW.GLFW_HRESIZE_CURSOR);
         this.draggable.relative(this.sidebar).x(1F).y(0.5F).w(6).h(40).anchor(0.5F, 0.5F);
 
-        this.editor.add(this.sidebar, this.uvSidebar, this.renderer, this.keyframeEditor, this.playIcon, new UIRenderable(this::renderViewportTools), this.translateToolIcon, this.pivotToolIcon, this.draggable, this.uvDraggable);
+        this.editor.add(this.sidebar, this.uvSidebar, this.renderer, this.keyframeEditor, this.playIcon, new UIRenderable(this::renderViewportTools), this.viewportTools, this.draggable, this.uvDraggable);
 
         this.splash = new UISplashScreen(this, Icons.POSE, UIKeys.SPLASH_OPEN_MODELS, UIKeys.SPLASH_RECENT_MODELS, ContentType::getRecentModels)
             .banner(Link.assets("textures/banners/bg_model_editor.png"));
@@ -855,8 +856,7 @@ public class UIModelEditorPanel extends UIDataDashboardPanel<ModelEditorData>
         this.sidebar.h(mode == Mode.ANIMATION ? ANIMATION_VIEWPORT_HEIGHT : 1F);
         this.keyframeEditor.setVisible(mode == Mode.ANIMATION);
         this.playIcon.setVisible(mode == Mode.ANIMATION);
-        this.translateToolIcon.setVisible(mode == Mode.MODEL);
-        this.pivotToolIcon.setVisible(mode == Mode.MODEL);
+        this.viewportTools.setVisible(mode == Mode.MODEL);
         this.editor.resize();
 
         if (mode == Mode.ANIMATION)
@@ -1055,8 +1055,8 @@ public class UIModelEditorPanel extends UIDataDashboardPanel<ModelEditorData>
     }
 
     /**
-     * Paint the two viewport tool icons' backdrops (so they read over the 3D
-     * preview) and mark the active one — the accent bar mirrors the mode icons.
+     * Highlight the active viewport tool icon with an accent bar (no backdrop, so the
+     * icons sit directly over the 3D preview) — the accent mirrors the mode icons.
      */
     private void renderViewportTools(UIContext context)
     {
@@ -1073,11 +1073,9 @@ public class UIModelEditorPanel extends UIDataDashboardPanel<ModelEditorData>
 
     private void renderToolButton(UIContext context, UIIcon icon, boolean active)
     {
-        icon.area.render(context.batcher, active ? BBSColors.a75() : Colors.A50);
-
         if (active)
         {
-            UIDashboardPanels.renderHighlight(context.batcher, icon.area, Direction.BOTTOM);
+            UIDashboardPanels.renderHighlight(context.batcher, icon.area, Direction.LEFT);
         }
 
         icon.active(active);

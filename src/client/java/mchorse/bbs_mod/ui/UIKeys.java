@@ -872,7 +872,6 @@ public class UIKeys
     public static final IKey MODEL_EDITOR_TOOL_TRANSLATE = L10n.lang("bbs.ui.model_editor.tool.translate");
     public static final IKey MODEL_EDITOR_UV_BOX = L10n.lang("bbs.ui.model_editor.uv.box");
     public static final IKey MODEL_EDITOR_UV_BOX_OFFSET = L10n.lang("bbs.ui.model_editor.uv.box_offset");
-    public static final IKey MODEL_EDITOR_UV_BOX_UV = L10n.lang("bbs.ui.model_editor.uv.box_uv");
     public static final IKey MODEL_EDITOR_UV_EDIT = L10n.lang("bbs.ui.model_editor.uv.edit");
     public static final IKey MODEL_EDITOR_UV_FACE = L10n.lang("bbs.ui.model_editor.uv.face");
     public static final IKey MODEL_EDITOR_UV_HEIGHT = L10n.lang("bbs.ui.model_editor.uv.height");
