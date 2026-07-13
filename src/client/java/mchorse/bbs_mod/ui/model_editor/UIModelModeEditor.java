@@ -12,7 +12,6 @@ import mchorse.bbs_mod.ui.UIKeys;
 import mchorse.bbs_mod.ui.framework.elements.UIElement;
 import mchorse.bbs_mod.ui.framework.elements.UIScrollView;
 import mchorse.bbs_mod.ui.framework.elements.UISection;
-import mchorse.bbs_mod.ui.framework.elements.buttons.UIButton;
 import mchorse.bbs_mod.ui.framework.elements.buttons.UIIcon;
 import mchorse.bbs_mod.ui.framework.elements.context.UISearchListContextMenu;
 import mchorse.bbs_mod.ui.framework.elements.input.UITrackpad;
@@ -29,7 +28,6 @@ import mchorse.bbs_mod.utils.CollectionUtils;
 import mchorse.bbs_mod.utils.MathUtils;
 import mchorse.bbs_mod.utils.pose.Transform;
 import org.joml.Matrix3f;
-import org.joml.Vector2f;
 import org.joml.Vector3f;
 
 import java.util.ArrayList;
@@ -94,8 +92,14 @@ public class UIModelModeEditor extends UIScrollView
     private UIGizmoTransformEditor cubeTransform;
     private final Transform cubeProxy = new Transform();
     private ModelCube boundCube;
-    /** The cube's inflate at the start of a gizmo gesture — scaling grows/shrinks it from here. */
-    private float baseInflate;
+    /* The cube's dimensions and anchor at the start of a gizmo gesture. The scale
+     * gizmo grows {@link #baseSize} per axis about {@link #baseCenter} — the same
+     * symmetric growth the old inflate scaling gave, but writing the actual size —
+     * while translation moves the box relative to {@link #basePivot}. Inflate is
+     * left untouched. */
+    private final Vector3f baseSize = new Vector3f();
+    private final Vector3f baseCenter = new Vector3f();
+    private final Vector3f basePivot = new Vector3f();
 
     /* Mesh properties. Meshes are structurally like cubes — their origin is the
      * rotation pivot and their geometry lives in absolute space — so they get the
@@ -134,7 +138,25 @@ public class UIModelModeEditor extends UIScrollView
 
     private void createTree()
     {
-        this.tree = new UIStringList((list) -> this.fillProperties());
+        this.tree = new UIStringList((list) -> this.fillProperties())
+        {
+            @Override
+            protected boolean sortElements()
+            {
+                /* the outliner is model-ordered — never alphabetize on a sort() */
+                return false;
+            }
+
+            @Override
+            protected void handleSwap(int from, int to)
+            {
+                /* a drop reparents in the model, not the flat display list (which
+                 * structureChanged rebuilds), so ignore the base list swap */
+                UIModelModeEditor.this.reparentRow(from, to);
+            }
+        };
+        /* enable drag-to-reorder — the overridden handleSwap turns a drop into a reparent */
+        this.tree.sorting();
         this.tree.background().h(UIStringList.DEFAULT_HEIGHT * 14);
         this.tree.context((menu) ->
         {
@@ -221,6 +243,7 @@ public class UIModelModeEditor extends UIScrollView
         this.groupTransform.enableHotkeys(() -> this.getSelectedGroup() != null);
         this.groupTransform.callbacks(() -> {}, this::groupTransformChanged);
         this.groupTransform.hotkeyDrag(() -> this.panel.renderer.buildGizmoDrag());
+        this.groupTransform.disableCtrlUniformScale();
         this.add(this.groupTransform);
 
         this.groupSection = new UISection(UIKeys.MODEL_EDITOR_MODEL_GROUP);
@@ -466,24 +489,30 @@ public class UIModelModeEditor extends UIScrollView
     }
 
     /**
-     * Snapshot the cube's inflate when a gizmo gesture begins and reset the
-     * proxy scale to 1, so scaling grows/shrinks the cube from its current
-     * inflate (see {@link #cubeTransformChanged}).
+     * Snapshot the cube's dimensions and anchor when a gizmo gesture begins and
+     * reset the proxy scale to 1, so scaling grows the size from its current
+     * dimensions about the box centre (see {@link #cubeTransformChanged}).
      */
     private void cubeEditStart()
     {
         ModelCube cube = this.getSelectedCube();
 
-        this.baseInflate = cube == null ? 0F : cube.inflate;
+        if (cube != null)
+        {
+            this.baseSize.set(cube.size);
+            this.baseCenter.set(cube.origin).add(cube.size.x * 0.5F, cube.size.y * 0.5F, cube.size.z * 0.5F);
+            this.basePivot.set(cube.pivot);
+        }
+
         this.cubeProxy.scale.set(1F, 1F, 1F);
     }
 
     /**
-     * Sync a cube gizmo edit back onto the cube. Translate moves the whole cube —
-     * the box (origin) follows the pivot so they stay put relative to each other;
-     * rotate becomes the cube's own euler (converted back to degrees); scale drives
-     * the inflate (cubes have no real scale, so scaling expands/contracts them
-     * uniformly, proportional to the cube's size so it feels like scaling).
+     * Sync a cube gizmo edit back onto the cube. Rotate becomes the cube's own euler
+     * (converted back to degrees). Scale drives the actual dimensions — the same size
+     * property the sidebar edits — per axis, symmetric about the box centre, leaving
+     * {@code inflate} untouched. Translate moves the whole cube (the box follows the
+     * pivot) in the Translate tool, or only the rotation centre in the Pivot tool.
      */
     private void cubeTransformChanged()
     {
@@ -495,36 +524,49 @@ public class UIModelModeEditor extends UIScrollView
             return;
         }
 
-        if (this.tool == GizmoTool.TRANSLATE)
-        {
-            /* move the whole cube — the box (origin) follows the pivot */
-            cube.origin.add(
-                this.cubeProxy.translate.x - cube.pivot.x,
-                this.cubeProxy.translate.y - cube.pivot.y,
-                this.cubeProxy.translate.z - cube.pivot.z
-            );
-        }
-
-        cube.pivot.set(this.cubeProxy.translate);
         cube.rotate.set(
             MathUtils.toDeg(this.cubeProxy.rotate.x),
             MathUtils.toDeg(this.cubeProxy.rotate.y),
             MathUtils.toDeg(this.cubeProxy.rotate.z)
         );
 
-        float averageScale = (this.cubeProxy.scale.x + this.cubeProxy.scale.y + this.cubeProxy.scale.z) / 3F;
-        float averageSize = Math.max((cube.size.x + cube.size.y + cube.size.z) / 3F, 1F);
+        /* scale → dimensions, per axis (never inflate) */
+        cube.size.set(
+            this.baseSize.x * this.cubeProxy.scale.x,
+            this.baseSize.y * this.cubeProxy.scale.y,
+            this.baseSize.z * this.cubeProxy.scale.z
+        );
 
-        cube.inflate = this.baseInflate + (averageScale - 1F) * (averageSize * 0.5F);
+        cube.pivot.set(this.cubeProxy.translate);
 
+        /* symmetric about the box centre; in the Translate tool the centre rides
+         * along with the pivot so the whole box moves, in the Pivot tool it stays */
+        Vector3f center = new Vector3f(this.baseCenter);
+
+        if (this.tool == GizmoTool.TRANSLATE)
+        {
+            center.add(
+                this.cubeProxy.translate.x - this.basePivot.x,
+                this.cubeProxy.translate.y - this.basePivot.y,
+                this.cubeProxy.translate.z - this.basePivot.z
+            );
+        }
+
+        cube.origin.set(
+            center.x - cube.size.x * 0.5F,
+            center.y - cube.size.y * 0.5F,
+            center.z - cube.size.z * 0.5F
+        );
+
+        this.maintainBoxUV(cube);
         cube.generateQuads(model.textureWidth, model.textureHeight);
         this.panel.geometryChanged();
 
         /* keep the numeric rows in step with the drag */
         this.cubeFrom.refresh();
+        this.cubeSize.refresh();
         this.cubePivot.refresh();
         this.cubeRotate.refresh();
-        this.cubeInflate.setValue(cube.inflate);
     }
 
     private void createCubeSection()
@@ -545,17 +587,6 @@ public class UIModelModeEditor extends UIScrollView
         });
         this.cubeInflate.increment(0.1D);
 
-        UIButton editUVs = new UIButton(UIKeys.MODEL_EDITOR_UV_EDIT, (b) ->
-        {
-            Model model = this.model();
-            ModelCube cube = this.getSelectedCube();
-
-            if (model != null && cube != null)
-            {
-                UIOverlay.addOverlay(this.getContext(), new UICubeUVOverlayPanel(this.panel, model, cube));
-            }
-        });
-
         /* Trailing button on the pivot row: drop the pivot onto the cube's centre */
         UIIcon centerPivot = new UIIcon(Icons.MOVE_TO, (b) -> this.centerPivot());
 
@@ -572,6 +603,7 @@ public class UIModelModeEditor extends UIScrollView
         this.cubeTransform.callbacks(() -> {}, this::cubeTransformChanged);
         this.cubeTransform.editStart(this::cubeEditStart);
         this.cubeTransform.hotkeyDrag(() -> this.panel.renderer.buildGizmoDrag());
+        this.cubeTransform.disableCtrlUniformScale();
         this.add(this.cubeTransform);
 
         this.cubeSection = new UISection(UIKeys.MODEL_EDITOR_MODEL_CUBE);
@@ -581,7 +613,10 @@ public class UIModelModeEditor extends UIScrollView
         this.cubeSection.fields.add(UI.label(UIKeys.MODEL_EDITOR_MODEL_PIVOT), this.cubePivot.row);
         this.cubeSection.fields.add(UI.label(UIKeys.MODEL_EDITOR_MODEL_ROTATE), this.cubeRotate.row);
         this.cubeSection.fields.add(UI.label(UIKeys.MODEL_EDITOR_MODEL_INFLATE), this.cubeInflate);
-        this.cubeSection.fields.add(editUVs);
+
+        /* The UV editor itself lives in the panel's dedicated right sidebar (shown
+         * when a cube is selected); the cube section here only carries the geometry
+         * fields. See UIModelEditorPanel.updateUVSidebar. */
     }
 
     private void createMeshSection()
@@ -605,6 +640,7 @@ public class UIModelModeEditor extends UIScrollView
         this.meshTransform.enableHotkeys(() -> this.getGizmoMesh() != null);
         this.meshTransform.callbacks(() -> {}, this::meshTransformChanged);
         this.meshTransform.hotkeyDrag(() -> this.panel.renderer.buildGizmoDrag());
+        this.meshTransform.disableCtrlUniformScale();
         this.add(this.meshTransform);
 
         this.meshSection = new UISection(UIKeys.MODEL_EDITOR_MODEL_MESH);
@@ -844,7 +880,10 @@ public class UIModelModeEditor extends UIScrollView
 
         cube.origin.set(-4F, 0F, -4F);
         cube.size.set(8F, 8F, 8F);
-        cube.setupBoxUV(new Vector2f(0F, 0F), false);
+        /* start new cubes with a maintained box UV net (offset 0,0), so their faces
+         * auto-lay-out and keep in sync as the cube is resized */
+        cube.boxUV = true;
+        cube.setupBoxUV(cube.boxUVOffset, cube.boxUVMirror);
         cube.generateQuads(model.textureWidth, model.textureHeight);
 
         group.cubes.add(cube);
@@ -913,6 +952,121 @@ public class UIModelModeEditor extends UIScrollView
         UIOverlay.addOverlay(this.getContext(), panel);
     }
 
+    /* Drag-and-drop reparenting (the outliner's drop handler routes here) */
+
+    /**
+     * Handle a drag-and-drop in the outliner: reparent the dragged row onto the drop
+     * target. A group becomes a child of the target's group (guarding cycles); a cube
+     * or non-external mesh moves into the target's group, slotted at the target
+     * element when dropped onto one of the same kind.
+     */
+    private void reparentRow(int from, int to)
+    {
+        Model model = this.model();
+        Row dragged = CollectionUtils.getSafe(this.rows, from);
+        Row target = CollectionUtils.getSafe(this.rows, to);
+
+        if (model == null || dragged == null || target == null || target.group == null)
+        {
+            return;
+        }
+
+        if (dragged.isGroup())
+        {
+            this.dropGroup(model, dragged.group, target.group);
+        }
+        else if (dragged.cube != null)
+        {
+            this.dropCube(dragged.group, dragged.cube, target);
+        }
+        else if (dragged.mesh != null && !dragged.mesh.external)
+        {
+            this.dropMesh(dragged.group, dragged.mesh, target);
+        }
+    }
+
+    /** Reparent a group under the target group (no-op on a cycle or when already its child). */
+    private void dropGroup(Model model, ModelGroup group, ModelGroup target)
+    {
+        if (target == group || group.parent == target)
+        {
+            return;
+        }
+
+        /* a group can't become a child of itself or of its own subtree */
+        if (model.getAllChildrenKeys(group.id).contains(target.id))
+        {
+            return;
+        }
+
+        if (group.parent != null)
+        {
+            group.parent.children.remove(group);
+        }
+        else
+        {
+            model.topGroups.remove(group);
+        }
+
+        target.children.add(group);
+        this.structureChanged();
+        this.selectGroup(group.id);
+    }
+
+    /** Move a cube into the target row's group, slotted at the target cube when dropped onto one. */
+    private void dropCube(ModelGroup from, ModelCube cube, Row target)
+    {
+        if (!this.canEditGeometry())
+        {
+            return;
+        }
+
+        ModelGroup group = target.group;
+
+        from.cubes.remove(cube);
+
+        int index = target.cube != null ? group.cubes.indexOf(target.cube) : -1;
+
+        if (index >= 0)
+        {
+            group.cubes.add(index, cube);
+        }
+        else
+        {
+            group.cubes.add(cube);
+        }
+
+        this.structureChanged();
+        this.selectElement(cube, null);
+    }
+
+    /** Move a non-external mesh into the target row's group, slotted at the target mesh when dropped onto one. */
+    private void dropMesh(ModelGroup from, ModelMesh mesh, Row target)
+    {
+        if (!this.canEditGeometry())
+        {
+            return;
+        }
+
+        ModelGroup group = target.group;
+
+        from.meshes.remove(mesh);
+
+        int index = target.mesh != null ? group.meshes.indexOf(target.mesh) : -1;
+
+        if (index >= 0)
+        {
+            group.meshes.add(index, mesh);
+        }
+        else
+        {
+            group.meshes.add(mesh);
+        }
+
+        this.structureChanged();
+        this.selectElement(null, mesh);
+    }
+
     /* Change plumbing */
 
     /**
@@ -939,6 +1093,7 @@ public class UIModelModeEditor extends UIScrollView
 
         if (model != null && cube != null)
         {
+            this.maintainBoxUV(cube);
             cube.generateQuads(model.textureWidth, model.textureHeight);
             this.panel.geometryChanged();
 
@@ -946,6 +1101,21 @@ public class UIModelModeEditor extends UIScrollView
              * next gizmo drag snapshots the stale proxy and snaps the cube back,
              * discarding the field change (pivot/rotation are what the proxy holds) */
             this.syncCubeProxy(cube);
+        }
+    }
+
+    /**
+     * If the cube maintains a box UV net, re-lay it out from its stored offset and
+     * mirror so its six per-face UVs stay a correct box arrangement as the cube's
+     * dimensions change. The per-face UVs remain the canonical, rendered data — this
+     * only keeps them in sync while the Box UV Layout toggle is on.
+     */
+    void maintainBoxUV(ModelCube cube)
+    {
+        if (cube != null && cube.boxUV)
+        {
+            cube.setupBoxUV(cube.boxUVOffset, cube.boxUVMirror);
+            this.panel.refreshUVEditor();
         }
     }
 
@@ -1105,8 +1275,10 @@ public class UIModelModeEditor extends UIScrollView
 
     private void fillGroup(ModelGroup group, int depth)
     {
-        String indent = "· ".repeat(depth);
-        String childIndent = "· ".repeat(depth + 1);
+        /* Plain two-space indent per hierarchy level — no branch glyphs or arrows,
+         * just alignment (the parallel {@link #rows} list carries the real structure). */
+        String indent = "  ".repeat(depth);
+        String childIndent = "  ".repeat(depth + 1);
 
         this.rows.add(new Row(group, null, null));
         this.tree.add(indent + group.id);
@@ -1223,7 +1395,7 @@ public class UIModelModeEditor extends UIScrollView
             this.cubeInflate.setValue(cube.inflate);
 
             /* the gizmo proxy's translate is the pivot (the anchor it moves), its
-             * rotate the cube's own euler — scale is unused (cubes have no scale) */
+             * rotate the cube's own euler — scale is 1 each gesture (it drives size) */
             this.syncCubeProxy(cube);
             this.cubeProxy.scale.set(1F, 1F, 1F);
             this.cubeTransform.setTransform(this.cubeProxy);
@@ -1253,6 +1425,9 @@ public class UIModelModeEditor extends UIScrollView
         }
 
         this.resize();
+
+        /* show/hide + bind the panel's right UV sidebar to the current cube selection */
+        this.panel.updateUVSidebar();
     }
 
     /**

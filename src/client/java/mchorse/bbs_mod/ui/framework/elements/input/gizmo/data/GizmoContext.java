@@ -45,6 +45,9 @@ public interface GizmoContext
     /** Whether the uniform (all-axes) scale gesture is active rather than an axis/plane scale. */
     boolean isAllAxesScale();
 
+    /** Whether holding Ctrl during a scale drag coerces it to all axes (off in the model editor). */
+    boolean ctrlScalesAllAxes();
+
     void setT(Axis axis, double x, double y, double z);
 
     void setS(Axis axis, double x, double y, double z);

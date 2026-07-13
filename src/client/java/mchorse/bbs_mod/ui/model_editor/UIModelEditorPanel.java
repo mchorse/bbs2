@@ -26,6 +26,7 @@ import mchorse.bbs_mod.ui.dashboard.panels.tabs.DataTab;
 import mchorse.bbs_mod.ui.dashboard.panels.tabs.UIDataTabs;
 import mchorse.bbs_mod.ui.framework.UIContext;
 import mchorse.bbs_mod.ui.framework.elements.UIElement;
+import mchorse.bbs_mod.ui.framework.elements.UIScrollView;
 import mchorse.bbs_mod.ui.framework.elements.buttons.UIIcon;
 import mchorse.bbs_mod.ui.framework.elements.input.gizmo.UIGizmoTransformEditor;
 import mchorse.bbs_mod.ui.framework.elements.input.keyframes.UIKeyframeEditor;
@@ -35,6 +36,7 @@ import mchorse.bbs_mod.ui.framework.elements.input.keyframes.UIKeyframes;
 import mchorse.bbs_mod.ui.framework.elements.input.keyframes.graphs.UIKeyframeDopeSheet;
 import mchorse.bbs_mod.ui.framework.elements.utils.UIDraggable;
 import mchorse.bbs_mod.ui.framework.elements.utils.UIRenderable;
+import mchorse.bbs_mod.ui.utils.UIConstants;
 import mchorse.bbs_mod.ui.utils.icons.Icon;
 import mchorse.bbs_mod.ui.utils.icons.Icons;
 import mchorse.bbs_mod.utils.Direction;
@@ -72,6 +74,9 @@ public class UIModelEditorPanel extends UIDataDashboardPanel<ModelEditorData>
     /** Sidebar width as a fraction of the editor area, persists per-session. */
     private static float sidebarWidth = 0.25F;
 
+    /** Right UV sidebar width as a fraction of the editor area (model mode), persists per-session. */
+    private static float uvSidebarWidth = 0.22F;
+
     /** Height fraction of the sidebar + viewport while the full-width dope sheet sits below them. */
     private static final float ANIMATION_VIEWPORT_HEIGHT = 0.65F;
 
@@ -84,6 +89,11 @@ public class UIModelEditorPanel extends UIDataDashboardPanel<ModelEditorData>
 
     private UIElement sidebar;
     private UIDraggable draggable;
+    private UIElement uvSidebar;
+    private UIModelUVEditor uvEditor;
+    private UIDraggable uvDraggable;
+    /** Whether the right UV sidebar is currently shown (so layout only re-flows on a change). */
+    private boolean uvSidebarShown;
     private UIIcon playIcon;
     private UIIcon translateToolIcon;
     private UIIcon pivotToolIcon;
@@ -206,6 +216,35 @@ public class UIModelEditorPanel extends UIDataDashboardPanel<ModelEditorData>
         this.translateToolIcon.setVisible(false);
         this.pivotToolIcon.setVisible(false);
 
+        /* Right UV sidebar (model mode): holds the UV editor, shown only while a cube
+         * is selected. Like the texture painter's preview host, the viewport's width is
+         * computed from this sidebar's left edge (see updateUVSidebar), so it must be
+         * added to the editor before the renderer for its area to resolve first. */
+        this.uvSidebar = new UIElement();
+        this.uvSidebar.relative(this.editor).x(1F).anchor(1F, 0F).w(uvSidebarWidth).minW(180).h(1F);
+        this.uvSidebar.setVisible(false);
+
+        this.uvEditor = new UIModelUVEditor(this);
+
+        UIScrollView uvContent = new UIScrollView();
+        uvContent.relative(this.uvSidebar).w(1F).h(1F);
+        uvContent.column(UIConstants.MARGIN).vertical().stretch().scroll().padding(UIConstants.SCROLL_PADDING);
+        uvContent.scroll.cancelScrolling().opposite();
+        uvContent.add(this.uvEditor);
+        this.uvSidebar.add(uvContent);
+
+        this.uvDraggable = new UIDraggable((context) ->
+        {
+            float w = MathUtils.clamp((this.editor.area.ex() - context.mouseX) / (float) this.editor.area.w, 0.15F, 0.5F);
+
+            uvSidebarWidth = w;
+            this.uvSidebar.w(w);
+            this.editor.resize();
+        });
+        this.uvDraggable.cursors(GLFW.GLFW_HRESIZE_CURSOR, GLFW.GLFW_HRESIZE_CURSOR);
+        this.uvDraggable.relative(this.uvSidebar).x(0F).y(0.5F).w(6).h(40).anchor(0.5F, 0.5F);
+        this.uvDraggable.setVisible(false);
+
         this.draggable = new UIDraggable((context) ->
         {
             float w = MathUtils.clamp((context.mouseX - this.editor.area.x) / (float) this.editor.area.w, 0.1F, 0.5F);
@@ -217,7 +256,7 @@ public class UIModelEditorPanel extends UIDataDashboardPanel<ModelEditorData>
         this.draggable.cursors(GLFW.GLFW_HRESIZE_CURSOR, GLFW.GLFW_HRESIZE_CURSOR);
         this.draggable.relative(this.sidebar).x(1F).y(0.5F).w(6).h(40).anchor(0.5F, 0.5F);
 
-        this.editor.add(this.sidebar, this.renderer, this.keyframeEditor, this.playIcon, new UIRenderable(this::renderViewportTools), this.translateToolIcon, this.pivotToolIcon, this.draggable);
+        this.editor.add(this.sidebar, this.uvSidebar, this.renderer, this.keyframeEditor, this.playIcon, new UIRenderable(this::renderViewportTools), this.translateToolIcon, this.pivotToolIcon, this.draggable, this.uvDraggable);
 
         this.splash = new UISplashScreen(this, Icons.POSE, UIKeys.SPLASH_OPEN_MODELS, UIKeys.SPLASH_RECENT_MODELS, ContentType::getRecentModels)
             .banner(Link.assets("textures/banners/bg_model_editor.png"));
@@ -832,6 +871,60 @@ public class UIModelEditorPanel extends UIDataDashboardPanel<ModelEditorData>
         {
             this.animationView.stop();
         }
+
+        /* the right UV sidebar only belongs to model mode */
+        this.updateUVSidebar();
+    }
+
+    /** Re-read the UV editor's fields — used after model-mode box UV relayouts. */
+    public void refreshUVEditor()
+    {
+        if (this.uvEditor != null)
+        {
+            this.uvEditor.refreshFaces();
+        }
+    }
+
+    /**
+     * The right UV sidebar is present throughout model mode and hidden in the other
+     * modes. It binds to the selected cube, or to null when a group/mesh is picked —
+     * in which case the editor disables itself rather than the sidebar disappearing.
+     * Showing/hiding shrinks the viewport (its width is computed from the sidebar's
+     * left edge), so only re-flow the layout when the shown state actually changes.
+     */
+    public void updateUVSidebar()
+    {
+        boolean show = this.mode == Mode.MODEL;
+
+        this.uvEditor.setCube(show ? this.modelView.getSelectedCube() : null);
+
+        if (show == this.uvSidebarShown)
+        {
+            return;
+        }
+
+        this.uvSidebarShown = show;
+        this.uvSidebar.setVisible(show);
+        this.uvDraggable.setVisible(show);
+
+        if (show)
+        {
+            this.uvSidebar.w(uvSidebarWidth);
+            this.renderer.wTo(this.uvSidebar.area, 0F, -UIConstants.MARGIN);
+        }
+        else
+        {
+            this.uvSidebar.w(0F);
+            this.renderer.wTo(this.editor.area, 1F);
+        }
+
+        this.editor.resize();
+
+        /* the map can only fit itself once its area is laid out (i.e. after this resize) */
+        if (show)
+        {
+            this.uvEditor.fitCanvas();
+        }
     }
 
     public boolean isModeAvailable(Mode mode)
@@ -1004,6 +1097,12 @@ public class UIModelEditorPanel extends UIDataDashboardPanel<ModelEditorData>
             /* the sidebar drops to a deeper surface so its a100 sections (and
              * the a25 inputs inside them) read as raised rather than blending in */
             this.sidebar.area.render(context.batcher, BBSColors.a25());
+
+            /* the right UV sidebar shares the same deeper surface when shown */
+            if (this.uvSidebarShown)
+            {
+                this.uvSidebar.area.render(context.batcher, BBSColors.a25());
+            }
         }
 
         super.render(context);

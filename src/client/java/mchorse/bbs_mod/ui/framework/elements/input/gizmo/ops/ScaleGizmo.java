@@ -133,7 +133,7 @@ public class ScaleGizmo implements GizmoGesture
     {
         Axis axis = ctx.getAxis();
         Axis axis2 = ctx.getAxis2();
-        boolean all = Window.isCtrlPressed();
+        boolean all = Window.isCtrlPressed() && ctx.ctrlScalesAllAxes();
         Vector3f s = new Vector3f(this.dragStartScale);
 
         this.applyScaleAxis(ctx, hit, axis, all, s);

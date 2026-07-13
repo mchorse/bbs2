@@ -755,7 +755,7 @@ public class UIGizmoTransformEditor extends UIElement implements GizmoContext
 
     public double snapTranslateGrid(double value)
     {
-        return snap(value, BBSSettings.snapTranslate.get());
+        return snap(value, snapStep(BBSSettings.snapTranslate.get()));
     }
 
     public boolean isSnappingScale()
@@ -765,7 +765,7 @@ public class UIGizmoTransformEditor extends UIElement implements GizmoContext
 
     public double snapScaleGrid(double value)
     {
-        return snap(value, BBSSettings.snapScale.get());
+        return snap(value, snapStep(BBSSettings.snapScale.get()));
     }
 
     public Transform getCache()
@@ -1154,7 +1154,7 @@ public class UIGizmoTransformEditor extends UIElement implements GizmoContext
 
     private void applyNumericScale(double value)
     {
-        boolean all = this.session.scaleAll || Window.isCtrlPressed();
+        boolean all = this.isUniformScale();
         Vector3f s = new Vector3f(this.session.cache.scale);
 
         if (all || this.session.axis == Axis.X || this.session.axis2 == Axis.X) s.x = (float) (this.session.cache.scale.x * value);
@@ -1264,18 +1264,64 @@ public class UIGizmoTransformEditor extends UIElement implements GizmoContext
         this.setR(null, euler.x, euler.y, euler.z);
     }
 
-    /* Blender-style snapping: every gesture is free by default and snaps to the
-     * configured step only while Ctrl is held. Typed numeric input is exact
-     * already, so it never snaps. */
+    /* Whether Ctrl coerces a scale drag to all three axes (uniform). Model mode turns
+     * this off so Ctrl there only snaps, leaving per-axis scaling intact. The S-key
+     * uniform scale (session.scaleAll) is unaffected either way. */
+    private boolean ctrlUniformScale = true;
+
+    /** Disable the Ctrl → all-axes scale coupling on this controller (Ctrl still snaps). */
+    public UIGizmoTransformEditor disableCtrlUniformScale()
+    {
+        this.ctrlUniformScale = false;
+
+        return this;
+    }
+
+    @Override
+    public boolean ctrlScalesAllAxes()
+    {
+        return this.ctrlUniformScale;
+    }
+
+    /** Whether the active scale is uniform: the S-key mode, or Ctrl while it still couples to all axes. */
+    private boolean isUniformScale()
+    {
+        return this.session.scaleAll || (this.ctrlUniformScale && Window.isCtrlPressed());
+    }
+
+    /* Blender-style snapping: every gesture is free by default and snaps while a
+     * modifier is held. Ctrl snaps to the configured grid (unchanged); Alt snaps to
+     * a fine {@link #FINE_SNAP} grid and wins when both are held. Alt is the fine
+     * modifier (not Shift) because Shift is already spoken for in this gizmo — it
+     * both picks a plane constraint on an axis key and slows the cursor for a
+     * precision drag — while Alt already denotes "fine" for wheel steps here. Typed
+     * numeric input is exact already, so it never snaps. */
+
+    /** Fine-snapping grid step, in the operation's own units (0.1 units, or 0.1°). */
+    public static final double FINE_SNAP = 0.1D;
 
     private boolean shouldSnap(int mode)
     {
-        return this.session.editing && this.session.mode == mode && Window.isCtrlPressed() && !this.numeric.isActive();
+        return this.session.editing && this.session.mode == mode && !this.numeric.isActive()
+            && (Window.isCtrlPressed() || Window.isAltPressed());
     }
 
-    private static double snap(double value, float step)
+    /** The active grid step for a gesture: Alt forces the fine grid, else the configured coarse one. */
+    private static double snapStep(float coarse)
     {
-        return step <= 0F ? value : Math.round(value / step) * (double) step;
+        return Window.isAltPressed() ? FINE_SNAP : coarse;
+    }
+
+    private static double snap(double value, double step)
+    {
+        if (step <= 0D)
+        {
+            return value;
+        }
+
+        /* round onto the grid, then strip binary round-off so a 0.1 grid lands on
+         * 0.3 rather than 0.30000000004 (the step widens to a double either way) */
+        return Math.round(Math.round(value / step) * step * 1_000_000D) / 1_000_000D;
     }
 
     public double snapGizmoValue(double value)
@@ -1285,7 +1331,7 @@ public class UIGizmoTransformEditor extends UIElement implements GizmoContext
             return value;
         }
 
-        return snap(value, BBSSettings.snapRotate.get());
+        return snap(value, snapStep(BBSSettings.snapRotate.get()));
     }
 
     @Override
@@ -1369,7 +1415,7 @@ public class UIGizmoTransformEditor extends UIElement implements GizmoContext
             if (this.session.rotateKind == RotateKind.VIEW) return UIKeys.TRANSFORMS_TARGET_VIEW.get();
         }
 
-        if (this.session.mode == 1 && (this.session.scaleAll || Window.isCtrlPressed()))
+        if (this.session.mode == 1 && this.isUniformScale())
         {
             return "XYZ";
         }
@@ -1390,7 +1436,7 @@ public class UIGizmoTransformEditor extends UIElement implements GizmoContext
         boolean singleAxis = !this.session.translateScreen
             && this.session.axis != null && this.session.axis2 == null
             && (this.session.mode != 2 || this.session.rotateKind == RotateKind.AXIS)
-            && !(this.session.mode == 1 && (this.session.scaleAll || Window.isCtrlPressed()));
+            && !(this.session.mode == 1 && this.isUniformScale());
 
         if (!singleAxis)
         {
@@ -1418,6 +1464,42 @@ public class UIGizmoTransformEditor extends UIElement implements GizmoContext
             : UIKeys.TRANSFORMS_SPACE_GLOBAL;
 
         return label.get();
+    }
+
+    /**
+     * How far the active gesture has moved the transform from where it started
+     * (the cached start state), shown at the cursor so any drag — translate,
+     * rotate or scale, on any axis, screen plane or sphere — reports its delta.
+     * Rotation reads out in degrees, scale as the change in factor.
+     */
+    private String editingDeltaLabel()
+    {
+        if (this.transform == null)
+        {
+            return null;
+        }
+
+        Transform cache = this.session.cache;
+
+        if (this.session.mode == 2)
+        {
+            float dx = MathUtils.toDeg(this.transform.rotate.x - cache.rotate.x);
+            float dy = MathUtils.toDeg(this.transform.rotate.y - cache.rotate.y);
+            float dz = MathUtils.toDeg(this.transform.rotate.z - cache.rotate.z);
+
+            return "Δ " + formatDelta(dx) + ", " + formatDelta(dy) + ", " + formatDelta(dz) + "°";
+        }
+
+        Vector3f from = this.session.mode == 1 ? cache.scale : cache.translate;
+        Vector3f to = this.session.mode == 1 ? this.transform.scale : this.transform.translate;
+
+        return "Δ " + formatDelta(to.x - from.x) + ", " + formatDelta(to.y - from.y) + ", " + formatDelta(to.z - from.z);
+    }
+
+    private static String formatDelta(float value)
+    {
+        /* fold -0.00 into 0.00 so a still axis doesn't read as a tiny negative */
+        return String.format(Locale.US, "%.2f", value == 0F ? 0F : value);
     }
 
     @Override
@@ -1506,7 +1588,7 @@ public class UIGizmoTransformEditor extends UIElement implements GizmoContext
             {
                 int dx = context.mouseX - this.session.lastX;
                 Vector3f vector = this.getValue();
-                boolean all = this.session.mode == 1 && (this.session.scaleAll || Window.isCtrlPressed());
+                boolean all = this.session.mode == 1 && this.isUniformScale();
                 float factor = (float) this.valueModifier(this.session.mode) * (Window.isShiftPressed() ? FineCursor.FACTOR : 1F);
 
                 if (this.session.mode == 0)
@@ -1649,6 +1731,18 @@ public class UIGizmoTransformEditor extends UIElement implements GizmoContext
                 int ny = y + font.getHeight() + 8;
 
                 context.batcher.textCard(numericLabel, nx, ny, Colors.WHITE, BBSColors.primaryColor(Colors.A50));
+            }
+
+            /* Delta card at the cursor: how much this drag has changed the value so
+             * far. Shown for every gesture (translate/rotate/scale, any constraint),
+             * a line under the value label when there is one. */
+            String delta = this.editingDeltaLabel();
+
+            if (delta != null)
+            {
+                int dy = this.session.axis != null || this.numeric.isActive() ? 24 : 12;
+
+                context.batcher.textCard(delta, context.mouseX + 12, context.mouseY + dy, Colors.WHITE, Colors.A50);
             }
         }
     }
