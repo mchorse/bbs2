@@ -114,7 +114,6 @@ public class UIFilmPanel extends UIDataDashboardPanel<Film> implements IFlightSu
     public UIClipsPanel actionEditor;
 
     /* Icon bar buttons */
-    public UIIcon openFilmMenu;
     public UIIcon openHistory;
     public UIIcon openCameraEditor;
     public UIIcon openReplayEditor;
@@ -239,7 +238,6 @@ public class UIFilmPanel extends UIDataDashboardPanel<Film> implements IFlightSu
         this.iconBar.remove(this.saveIcon);
 
         /* Icon bar buttons */
-        this.openFilmMenu = new UIIcon(Icons.MORE, (b) -> this.openListOverlay());
         this.openHistory = new UIIcon(Icons.LIST, (b) ->
         {
             if (this.data != null)
@@ -258,7 +256,7 @@ public class UIFilmPanel extends UIDataDashboardPanel<Film> implements IFlightSu
         this.layoutLock = new UIIcon(() -> this.dock.isLocked() ? Icons.LOCKED : Icons.UNLOCKED, (b) -> this.toggleLayoutLock());
         this.layoutLock.context(this::fillLayoutContextMenu);
 
-        this.openFilmMenu.wh(TOP_BAR_BUTTON_SIZE, TOP_BAR_BUTTON_SIZE).tooltip(UIKeys.PANELS_KEYS_OPEN_DATA_MANAGER, Direction.TOP);
+        this.openOverlay.wh(TOP_BAR_BUTTON_SIZE, TOP_BAR_BUTTON_SIZE).tooltip(UIKeys.PANELS_KEYS_OPEN_DATA_MANAGER, Direction.TOP);
         this.openHistory.wh(TOP_BAR_BUTTON_SIZE, TOP_BAR_BUTTON_SIZE).tooltip(UIKeys.FILM_OPEN_HISTORY, Direction.TOP);
         this.openCameraEditor.wh(TOP_BAR_BUTTON_SIZE, TOP_BAR_BUTTON_SIZE).tooltip(UIKeys.FILM_OPEN_CAMERA_EDITOR, Direction.TOP);
         this.openReplayEditor.wh(TOP_BAR_BUTTON_SIZE, TOP_BAR_BUTTON_SIZE).tooltip(UIKeys.FILM_OPEN_REPLAY_EDITOR, Direction.TOP);
@@ -275,7 +273,7 @@ public class UIFilmPanel extends UIDataDashboardPanel<Film> implements IFlightSu
         this.topBarIcons.add(this.loopToggle);
         this.topBarIcons.add(this.layoutLock);
         this.topBarIcons.add(this.saveIcon);
-        this.topBarIcons.add(this.openFilmMenu);
+        this.topBarIcons.add(this.openOverlay);
 
         int actionsWidth = this.getTopBarActionsWidth();
 
@@ -284,7 +282,7 @@ public class UIFilmPanel extends UIDataDashboardPanel<Film> implements IFlightSu
          * as this panel is shown/hidden (see getTaskbarActions), so it's only visible while active. */
         this.topBarActions = new UIElement();
         this.topBarActions.relative(this.dashboard.getPanels().taskBar).x(1F).y(0.5F).anchor(1F, 0.5F).wh(actionsWidth, TOP_BAR_BUTTON_SIZE).row(0).resize();
-        this.topBarActions.add(new UIRenderable(this::renderTopBarActions), this.openCameraEditor, this.openReplayEditor, this.topBarSeparator, this.openHistory, this.loopToggle, this.layoutLock, this.saveIcon, this.openFilmMenu);
+        this.topBarActions.add(new UIRenderable(this::renderTopBarActions), this.openCameraEditor, this.openReplayEditor, this.topBarSeparator, this.openHistory, this.loopToggle, this.layoutLock, this.saveIcon, this.openOverlay);
 
         /* Setup elements */
 
@@ -1456,7 +1454,7 @@ public class UIFilmPanel extends UIDataDashboardPanel<Film> implements IFlightSu
             this.undoHandler = null;
         }
 
-        this.openFilmMenu.setEnabled(true);
+        this.openOverlay.setEnabled(true);
         this.openHistory.setEnabled(data != null);
         this.openCameraEditor.setEnabled(data != null);
         this.openReplayEditor.setEnabled(data != null);
@@ -1660,7 +1658,7 @@ public class UIFilmPanel extends UIDataDashboardPanel<Film> implements IFlightSu
         this.renderTopBarButton(context, this.layoutLock, false);
         this.renderSaveFlash(context);
         this.renderTopBarButton(context, this.saveIcon, false);
-        this.renderTopBarButton(context, this.openFilmMenu, false);
+        this.renderTopBarButton(context, this.openOverlay, false);
     }
 
     /**
@@ -1723,11 +1721,6 @@ public class UIFilmPanel extends UIDataDashboardPanel<Film> implements IFlightSu
         if (this.editor.isVisible())
         {
             this.preview.area.render(context.batcher, Colors.A75);
-        }
-
-        if (this.getData() == null)
-        {
-            this.openOverlay.area.copy(this.openFilmMenu.area);
         }
 
         BBSColors.lightInputs = true;

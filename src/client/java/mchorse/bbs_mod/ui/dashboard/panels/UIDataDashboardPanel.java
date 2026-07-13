@@ -189,11 +189,6 @@ public abstract class UIDataDashboardPanel <T extends ValueGroup> extends UICRUD
         return -1;
     }
 
-    public boolean canAddNewTab()
-    {
-        return this.findNewTabIndex() < 0;
-    }
-
     public void addTab()
     {
         if (!this.tabsEnabled)

@@ -84,7 +84,6 @@ public class UIParticleSchemePanel extends UIDataDashboardPanel<ParticleScheme>
     private UIElement topBarSeparator;
     private UIIcon restart;
     private UIIcon layoutLock;
-    private UIIcon openParticleMenu;
     private final List<UIIcon> topBarIcons = new ArrayList<>();
 
     private UICopyPasteController layoutPresetsController;
@@ -136,12 +135,11 @@ public class UIParticleSchemePanel extends UIDataDashboardPanel<ParticleScheme>
             .consumer(this::applyLayoutFromPreset);
 
         /* Top bar buttons (docked into the tab bar, like the film editor) */
-        this.openParticleMenu = new UIIcon(Icons.MORE, (b) -> this.openListOverlay());
         this.restart = new UIIcon(Icons.TRASH, (b) -> this.renderer.setScheme(this.data));
         this.layoutLock = new UIIcon(() -> this.dock.isLocked() ? Icons.LOCKED : Icons.UNLOCKED, (b) -> this.dock.toggleLock());
         this.layoutLock.context(this::fillLayoutContextMenu);
 
-        this.openParticleMenu.wh(TOP_BAR_BUTTON_SIZE, TOP_BAR_BUTTON_SIZE).tooltip(UIKeys.PANELS_KEYS_OPEN_DATA_MANAGER, Direction.TOP);
+        this.openOverlay.wh(TOP_BAR_BUTTON_SIZE, TOP_BAR_BUTTON_SIZE).tooltip(UIKeys.PANELS_KEYS_OPEN_DATA_MANAGER, Direction.TOP);
         this.restart.wh(TOP_BAR_BUTTON_SIZE, TOP_BAR_BUTTON_SIZE).tooltip(UIKeys.SNOWSTORM_RESTART_EMITTER, Direction.TOP);
         this.layoutLock.wh(TOP_BAR_BUTTON_SIZE, TOP_BAR_BUTTON_SIZE).tooltip(() -> (this.dock.isLocked() ? UIKeys.FILM_LAYOUT_UNLOCK : UIKeys.FILM_LAYOUT_LOCK).get(), Direction.TOP);
         this.saveIcon.wh(TOP_BAR_BUTTON_SIZE, TOP_BAR_BUTTON_SIZE).tooltip(UIKeys.GENERAL_SAVE, Direction.TOP);
@@ -152,7 +150,7 @@ public class UIParticleSchemePanel extends UIDataDashboardPanel<ParticleScheme>
         this.topBarIcons.add(this.restart);
         this.topBarIcons.add(this.layoutLock);
         this.topBarIcons.add(this.saveIcon);
-        this.topBarIcons.add(this.openParticleMenu);
+        this.topBarIcons.add(this.openOverlay);
 
         int actionsWidth = this.getTopBarActionsWidth();
 
@@ -161,7 +159,7 @@ public class UIParticleSchemePanel extends UIDataDashboardPanel<ParticleScheme>
          * as this panel is shown/hidden (see getTaskbarActions), so it's only visible while active. */
         this.topBarActions = new UIElement();
         this.topBarActions.relative(this.dashboard.getPanels().taskBar).x(1F).y(0.5F).anchor(1F, 0.5F).wh(actionsWidth, TOP_BAR_BUTTON_SIZE).row(0).resize();
-        this.topBarActions.add(new UIRenderable(this::renderTopBarActions), this.restart, this.topBarSeparator, this.layoutLock, this.saveIcon, this.openParticleMenu);
+        this.topBarActions.add(new UIRenderable(this::renderTopBarActions), this.restart, this.topBarSeparator, this.layoutLock, this.saveIcon, this.openOverlay);
 
         /* Ctrl+Tab cycles the tabs of the dock stack under the cursor, Shift reverses direction (like the film editor). */
         this.keys().register(Keys.FILM_CONTROLLER_CYCLE_TABS, () ->
@@ -285,7 +283,7 @@ public class UIParticleSchemePanel extends UIDataDashboardPanel<ParticleScheme>
         this.renderTopBarButton(context, this.layoutLock, false);
         this.renderSaveFlash(context);
         this.renderTopBarButton(context, this.saveIcon, false);
-        this.renderTopBarButton(context, this.openParticleMenu, false);
+        this.renderTopBarButton(context, this.openOverlay, false);
     }
 
     @Override

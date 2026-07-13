@@ -106,7 +106,6 @@ public class UIModelEditorPanel extends UIDataDashboardPanel<ModelEditorData>
     private UIIcon configModeIcon;
     private UIIcon modelModeIcon;
     private UIIcon animationModeIcon;
-    private UIIcon openModelMenu;
 
     private Mode mode = Mode.CONFIGURATION;
 
@@ -272,12 +271,11 @@ public class UIModelEditorPanel extends UIDataDashboardPanel<ModelEditorData>
         this.configModeIcon = new UIIcon(Icons.GEAR, (b) -> this.setMode(Mode.CONFIGURATION));
         this.modelModeIcon = new UIIcon(Icons.LIMB, (b) -> this.setMode(Mode.MODEL));
         this.animationModeIcon = new UIIcon(Icons.CURVES, (b) -> this.setMode(Mode.ANIMATION));
-        this.openModelMenu = new UIIcon(Icons.MORE, (b) -> this.openListOverlay());
 
         this.configModeIcon.wh(TOP_BAR_BUTTON_SIZE, TOP_BAR_BUTTON_SIZE).tooltip(UIKeys.MODEL_EDITOR_MODES_CONFIGURATION, Direction.TOP);
         this.modelModeIcon.wh(TOP_BAR_BUTTON_SIZE, TOP_BAR_BUTTON_SIZE).tooltip(UIKeys.MODEL_EDITOR_MODES_MODEL, Direction.TOP);
         this.animationModeIcon.wh(TOP_BAR_BUTTON_SIZE, TOP_BAR_BUTTON_SIZE).tooltip(UIKeys.MODEL_EDITOR_MODES_ANIMATION, Direction.TOP);
-        this.openModelMenu.wh(TOP_BAR_BUTTON_SIZE, TOP_BAR_BUTTON_SIZE).tooltip(UIKeys.PANELS_KEYS_OPEN_DATA_MANAGER, Direction.TOP);
+        this.openOverlay.wh(TOP_BAR_BUTTON_SIZE, TOP_BAR_BUTTON_SIZE).tooltip(UIKeys.PANELS_KEYS_OPEN_DATA_MANAGER, Direction.TOP);
         this.saveIcon.wh(TOP_BAR_BUTTON_SIZE, TOP_BAR_BUTTON_SIZE).tooltip(UIKeys.GENERAL_SAVE, Direction.TOP);
 
         this.topBarSeparator = new UIElement();
@@ -287,7 +285,7 @@ public class UIModelEditorPanel extends UIDataDashboardPanel<ModelEditorData>
 
         this.topBarActions = new UIElement();
         this.topBarActions.relative(this.dashboard.getPanels().taskBar).x(1F).y(0.5F).anchor(1F, 0.5F).wh(actionsWidth, TOP_BAR_BUTTON_SIZE).row(0).resize();
-        this.topBarActions.add(new UIRenderable(this::renderTopBarActions), this.configModeIcon, this.modelModeIcon, this.animationModeIcon, this.topBarSeparator, this.saveIcon, this.openModelMenu);
+        this.topBarActions.add(new UIRenderable(this::renderTopBarActions), this.configModeIcon, this.modelModeIcon, this.animationModeIcon, this.topBarSeparator, this.saveIcon, this.openOverlay);
 
         /* Playhead keybinds, mirroring the film/audio editors: space toggles
          * playback, the arrows step the playhead (±1 tick, or ±editorJump). */
@@ -1053,7 +1051,7 @@ public class UIModelEditorPanel extends UIDataDashboardPanel<ModelEditorData>
         this.renderTopBarSeparator(context, this.topBarSeparator);
         this.renderSaveFlash(context);
         this.renderTopBarButton(context, this.saveIcon, false);
-        this.renderTopBarButton(context, this.openModelMenu, false);
+        this.renderTopBarButton(context, this.openOverlay, false);
     }
 
     /**

@@ -1,5 +1,6 @@
 package mchorse.bbs_mod.ui.framework.elements.utils;
 
+import mchorse.bbs_mod.BBSColors;
 import mchorse.bbs_mod.ui.framework.UIContext;
 import mchorse.bbs_mod.ui.framework.elements.UIElement;
 import mchorse.bbs_mod.ui.utils.Area;
@@ -123,7 +124,7 @@ public abstract class UICanvasEditor extends UICanvas
 
     protected void renderBackground(UIContext context)
     {
-        this.area.render(context.batcher, 0xff2f2f2f);
+        this.area.render(context.batcher, BBSColors.a75());
     }
 
     protected void renderForeground(UIContext context)

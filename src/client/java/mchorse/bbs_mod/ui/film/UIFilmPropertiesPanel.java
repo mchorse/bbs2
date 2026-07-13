@@ -26,7 +26,7 @@ import java.util.function.Consumer;
 
 /**
  * Film property editor — a docked panel that gathers the film-wide tools that
- * used to live in the film options ({@link UIFilmPanel#openFilmMenu}) context
+ * used to live in the film options ({@link UIFilmPanel#openOverlay}) context
  * menu, grouped into collapsible sections: configuring the recorded player's
  * stats, the film's relative coordinates (its world origin), and viewing/editing
  * the film's details. It
