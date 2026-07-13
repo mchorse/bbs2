@@ -1,11 +1,9 @@
 package mchorse.bbs_mod.ui.framework.elements;
 
 import mchorse.bbs_mod.l10n.keys.IKey;
-import mchorse.bbs_mod.ui.dashboard.panels.UIDashboardPanels;
 import mchorse.bbs_mod.ui.framework.UIContext;
 import mchorse.bbs_mod.ui.framework.elements.buttons.UIIcon;
 import mchorse.bbs_mod.ui.framework.elements.utils.UIRenderable;
-import mchorse.bbs_mod.ui.utils.Area;
 import mchorse.bbs_mod.ui.utils.ScrollDirection;
 import mchorse.bbs_mod.ui.utils.icons.Icon;
 import mchorse.bbs_mod.ui.utils.resizers.Flex;
@@ -47,18 +45,6 @@ public class UIPanelBase <T extends UIElement> extends UIElement
         this.buttons = new UIScrollView();
         this.buttons.scroll.cancelScrolling().noScrollbar();
         this.buttons.scroll.scrollSpeed = 5;
-        this.buttons.preRender((context) ->
-        {
-            for (int i = 0, c = this.panels.size(); i < c; i++)
-            {
-                if (this.view == this.panels.get(i))
-                {
-                    Area area = ((UIIcon) this.buttons.getChildren().get(i)).area;
-
-                    UIDashboardPanels.renderHighlight(context.batcher, area, this.direction.opposite());
-                }
-            }
-        });
 
         this.setButtonsPlacement();
 
@@ -135,6 +121,8 @@ public class UIPanelBase <T extends UIElement> extends UIElement
     {
         UIIcon button = new UIIcon(icon, (b) -> this.setPanel(panel));
 
+        button.highlight(() -> this.view == panel ? this.direction.opposite() : null);
+
         if (tooltip != null && !tooltip.get().isEmpty())
         {
             button.tooltip(tooltip, this.direction.opposite());
@@ -165,6 +153,8 @@ public class UIPanelBase <T extends UIElement> extends UIElement
         }
 
         UIIcon button = new UIIcon(icon, (b) -> this.setPanel(panel));
+
+        button.highlight(() -> this.view == panel ? this.direction.opposite() : null);
 
         if (tooltip != null && !tooltip.get().isEmpty())
         {

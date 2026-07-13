@@ -3,7 +3,6 @@ package mchorse.bbs_mod.ui.framework.elements.input;
 import mchorse.bbs_mod.settings.values.IValueNotifier;
 import mchorse.bbs_mod.ui.Keys;
 import mchorse.bbs_mod.ui.UIKeys;
-import mchorse.bbs_mod.ui.dashboard.panels.UIDashboardPanels;
 import mchorse.bbs_mod.ui.framework.UIContext;
 import mchorse.bbs_mod.ui.framework.elements.UIElement;
 import mchorse.bbs_mod.ui.framework.elements.buttons.UIIcon;
@@ -136,7 +135,7 @@ public class UIPropTransform extends UITransform
             this.spacesBar.area.render(context.batcher, Colors.A50);
         }
 
-        UIDashboardPanels.renderHighlight(context.batcher, this.activeSpaceIcon().area, Direction.BOTTOM);
+        UIIcon.renderHighlight(context.batcher, this.activeSpaceIcon().area, Direction.BOTTOM);
 
         super.render(context);
     }

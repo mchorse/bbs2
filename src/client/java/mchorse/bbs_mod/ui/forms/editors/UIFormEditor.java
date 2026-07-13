@@ -43,7 +43,6 @@ import mchorse.bbs_mod.ui.forms.editors.forms.UIParticleForm;
 import mchorse.bbs_mod.ui.forms.editors.forms.UITrailForm;
 import mchorse.bbs_mod.ui.forms.editors.forms.UIVanillaParticleForm;
 import mchorse.bbs_mod.ui.forms.editors.states.UIAnimationStatesOverlayPanel;
-import mchorse.bbs_mod.ui.dashboard.panels.UIDashboardPanels;
 import mchorse.bbs_mod.ui.forms.editors.states.keyframes.StateFormFieldBinding;
 import mchorse.bbs_mod.ui.forms.editors.states.keyframes.UIAnimationStateEditor;
 import mchorse.bbs_mod.ui.forms.editors.utils.UIPickableFormRenderer;
@@ -227,19 +226,8 @@ public class UIFormEditor extends UIElement implements IUIFormList, ICursor, IFo
         listToolbarBg.relative(listSection).xy(0, 0).w(1F).h(20);
         this.addFormList = new UIIcon(Icons.ADD, (b) -> this.addBodyPart(new BodyPart("")));
         this.addFormList.tooltip(UIKeys.FORMS_EDITOR_CONTEXT_ADD);
-        this.bodyPartGizmoIcon = new UIIcon(Icons.ALL_DIRECTIONS, (b) -> this.bodyPartGizmo = !this.bodyPartGizmo)
-        {
-            @Override
-            protected void renderSkin(UIContext context)
-            {
-                if (UIFormEditor.this.bodyPartGizmo)
-                {
-                    UIDashboardPanels.renderHighlight(context.batcher, this.area);
-                }
-
-                super.renderSkin(context);
-            }
-        };
+        this.bodyPartGizmoIcon = new UIIcon(Icons.ALL_DIRECTIONS, (b) -> this.bodyPartGizmo = !this.bodyPartGizmo);
+        this.bodyPartGizmoIcon.highlight(() -> this.bodyPartGizmo ? Direction.BOTTOM : null);
         this.bodyPartGizmoIcon.tooltip(UIKeys.FORMS_EDITOR_BODY_PART_GIZMO);
         this.bodyPartGizmoIcon.keys().register(Keys.FORMS_TOGGLE_BODY_PART_GIZMO, this.bodyPartGizmoIcon::clickItself);
         this.copyFormList = new UIIcon(Icons.COPY, (b) ->
@@ -317,19 +305,8 @@ public class UIFormEditor extends UIElement implements IUIFormList, ICursor, IFo
             TOGGLED = !TOGGLED;
         });
         this.toggleSidebar.tooltip(UIKeys.FORMS_EDITOR_TOGGLE_TREE, Direction.RIGHT);
-        this.openStateEditor = new UIIcon(Icons.GALLERY, (b) -> this.toggleStateEditor())
-        {
-            @Override
-            protected void renderSkin(UIContext context)
-            {
-                if (UIFormEditor.this.statesEditor.isVisible())
-                {
-                    UIDashboardPanels.renderHighlight(context.batcher, this.area, Direction.LEFT);
-                }
-
-                super.renderSkin(context);
-            }
-        };
+        this.openStateEditor = new UIIcon(Icons.GALLERY, (b) -> this.toggleStateEditor());
+        this.openStateEditor.highlight(() -> this.statesEditor.isVisible() ? Direction.LEFT : null);
         this.openStateEditor.tooltip(UIKeys.FORMS_EDITOR_STATES_TOGGLE, Direction.RIGHT);
         this.icons = UI.column(this.openStateEditor, this.toggleSidebar, this.finish);
         this.icons.relative(this).y(1F).w(20).anchorY(1F);

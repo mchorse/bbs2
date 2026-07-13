@@ -3,7 +3,6 @@ package mchorse.bbs_mod.ui.framework.elements.buttons;
 import mchorse.bbs_mod.BBSColors;
 import mchorse.bbs_mod.BBSSettings;
 import mchorse.bbs_mod.l10n.keys.IKey;
-import mchorse.bbs_mod.ui.dashboard.panels.UIDashboardPanels;
 import mchorse.bbs_mod.ui.framework.UIContext;
 import mchorse.bbs_mod.ui.framework.tooltips.ITooltip;
 import mchorse.bbs_mod.ui.framework.tooltips.LabelTooltip;
@@ -132,7 +131,7 @@ public class UIToggleIcons extends UIClickable<UIToggleIcons>
                 Area.SHARED.set(x1, this.area.y, x2 - x1, this.area.h);
                 /* Tint the highlight with the item's own color, or the primary color when it has none */
                 int highlight = item.colored ? item.color : BBSSettings.primaryColor.get();
-                UIDashboardPanels.renderHighlight(context.batcher, Area.SHARED, Direction.BOTTOM, highlight);
+                UIIcon.renderHighlight(context.batcher, Area.SHARED, Direction.BOTTOM, highlight);
             }
             else if (cellHover)
             {

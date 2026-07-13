@@ -19,7 +19,6 @@ import mchorse.bbs_mod.graphics.window.Window;
 import mchorse.bbs_mod.settings.ui.UISettingsOverlayPanel;
 import mchorse.bbs_mod.ui.Keys;
 import mchorse.bbs_mod.ui.UIKeys;
-import mchorse.bbs_mod.ui.dashboard.panels.UIDashboardPanels;
 import mchorse.bbs_mod.ui.film.controller.UIOnionSkinContextMenu;
 import mchorse.bbs_mod.ui.film.controller.UIFilmController;
 import mchorse.bbs_mod.ui.film.utils.UICameraUtils;
@@ -83,6 +82,7 @@ public class UIFilmPreview extends UIElement
         /* Preview buttons */
         this.onionSkin = new UIIcon(Icons.ONION_SKIN, (b) -> this.openOnionSkin());
         this.onionSkin.tooltip(UIKeys.FILM_CONTROLLER_ONION_SKIN_TITLE);
+        this.onionSkin.highlight(() -> this.panel.getController().getOnionSkin().enabled.get() ? Direction.BOTTOM : null);
         this.plause = new UIIcon(() -> this.panel.isRunning() ? Icons.PAUSE : Icons.PLAY, (b) -> this.panel.togglePlayback());
         this.plause.tooltip(UIKeys.CAMERA_EDITOR_KEYS_EDITOR_PLAUSE);
         this.plause.context((menu) ->
@@ -141,8 +141,10 @@ public class UIFilmPreview extends UIElement
         });
         this.flight = new UIIcon(Icons.PLANE, (b) -> this.panel.toggleFlight());
         this.flight.tooltip(UIKeys.CAMERA_EDITOR_KEYS_MODES_FLIGHT);
+        this.flight.highlight(() -> this.panel.isFlying() ? Direction.BOTTOM : null);
         this.control = new UIIcon(Icons.POSE, (b) -> this.panel.getController().toggleControl());
         this.control.tooltip(UIKeys.FILM_CONTROLLER_KEYS_TOGGLE_CONTROL);
+        this.control.highlight(() -> this.panel.getController().isControlling() ? Direction.BOTTOM : null);
         this.perspective = new UIIcon(this.panel.getController()::getOrbitModeIcon, (b) -> this.panel.getController().toggleOrbitMode());
         this.perspective.tooltip(UIKeys.FILM_CONTROLLER_KEYS_CHANGE_CAMERA_MODE);
         this.perspective.context((menu) ->
@@ -157,8 +159,10 @@ public class UIFilmPreview extends UIElement
         });
         this.recordReplay = new UIIcon(Icons.SPHERE, (b) -> this.panel.getController().pickRecording());
         this.recordReplay.tooltip(UIKeys.FILM_REPLAY_RECORD);
+        this.recordReplay.highlight(() -> this.panel.getController().isRecording() ? Direction.BOTTOM : null);
         this.autoKey = new UIIcon(Icons.DIAMOND, (b) -> this.panel.toggleAutoKey());
         this.autoKey.tooltip(UIKeys.FILM_CONTROLLER_AUTO_KEY);
+        this.autoKey.highlight(() -> this.panel.isAutoKey() ? Direction.BOTTOM : null);
         this.recordVideo = new UIIcon(Icons.VIDEO_CAMERA, (b) ->
         {
             if (this.panel.checkShowNoCamera())
@@ -187,6 +191,7 @@ public class UIFilmPreview extends UIElement
             });
         });
         this.recordVideo.tooltip(UIKeys.CAMERA_TOOLTIPS_RECORD);
+        this.recordVideo.highlight(() -> this.panel.recorder.isRecording() ? Direction.BOTTOM : null);
         this.recordVideo.context((menu) ->
         {
             menu.action(Icons.CAMERA, UIKeys.FILM_SCREENSHOT, () ->
@@ -441,12 +446,6 @@ public class UIFilmPreview extends UIElement
         int barShade = Colors.A50;
         context.batcher.gradientVBox(a.x, a.y, a.ex(), a.ey(), 0, barShade);
 
-        if (this.panel.isFlying()) UIDashboardPanels.renderHighlight(context.batcher, this.flight.area, Direction.BOTTOM);
-        if (this.panel.getController().isControlling()) UIDashboardPanels.renderHighlight(context.batcher, this.control.area, Direction.BOTTOM);
-        if (this.panel.getController().isRecording()) UIDashboardPanels.renderHighlight(context.batcher, this.recordReplay.area, Direction.BOTTOM);
-        if (this.panel.recorder.isRecording()) UIDashboardPanels.renderHighlight(context.batcher, this.recordVideo.area, Direction.BOTTOM);
-        if (this.panel.isAutoKey()) UIDashboardPanels.renderHighlight(context.batcher, this.autoKey.area, Direction.BOTTOM);
-        if (this.panel.getController().getOnionSkin().enabled.get()) UIDashboardPanels.renderHighlight(context.batcher, this.onionSkin.area, Direction.BOTTOM);
         if (this.panel.getController().isControlling())
         {
             String s = UIKeys.FILM_CONTROLLER_CONTROL_MODE_TOOLTIP.format(KeyCodes.getName(Keys.FILM_CONTROLLER_TOGGLE_CONTROL.getMainKey())).get();

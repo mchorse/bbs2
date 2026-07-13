@@ -9,7 +9,6 @@ import mchorse.bbs_mod.l10n.keys.IKey;
 import mchorse.bbs_mod.resources.Link;
 import mchorse.bbs_mod.ui.Keys;
 import mchorse.bbs_mod.ui.UIKeys;
-import mchorse.bbs_mod.ui.dashboard.panels.UIDashboardPanels;
 import mchorse.bbs_mod.ui.dashboard.textures.data.Document;
 import mchorse.bbs_mod.ui.dashboard.textures.layers.UILayersPanel;
 import mchorse.bbs_mod.ui.framework.UIContext;
@@ -63,7 +62,7 @@ import java.util.function.Consumer;
  * </pre>
  * The 20px icon strip on the right combines action icons (save/resize/extract) and
  * tool icons (brush/eraser/fill/eyedropper) separated by a small gap, styled via
- * {@link mchorse.bbs_mod.ui.dashboard.panels.UIDashboardPanels#renderHighlight} with {@link mchorse.bbs_mod.utils.Direction#RIGHT}.
+ * {@link mchorse.bbs_mod.ui.framework.elements.buttons.UIIcon#renderHighlight} with {@link mchorse.bbs_mod.utils.Direction#RIGHT}.
  * The left options column is a {@link UIScrollView} with a draggable splitter whose
  * width is persisted per panel class. Closing is handled by Escape in
  * {@link mchorse.bbs_mod.ui.framework.elements.input.UITexturePicker}.
@@ -363,7 +362,7 @@ public class UITexturePainter extends UIElement
 
         if (active != null)
         {
-            UIDashboardPanels.renderHighlight(context.batcher, active.area, Direction.RIGHT);
+            UIIcon.renderHighlight(context.batcher, active.area, Direction.RIGHT);
         }
     }
 

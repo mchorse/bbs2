@@ -18,7 +18,6 @@ import mchorse.bbs_mod.ui.ContentType;
 import mchorse.bbs_mod.ui.Keys;
 import mchorse.bbs_mod.ui.UIKeys;
 import mchorse.bbs_mod.ui.dashboard.UIDashboard;
-import mchorse.bbs_mod.ui.dashboard.panels.UIDashboardPanels;
 import mchorse.bbs_mod.ui.dashboard.panels.UIDataDashboardPanel;
 import mchorse.bbs_mod.ui.dashboard.panels.UISplashScreen;
 import mchorse.bbs_mod.ui.dashboard.panels.overlay.UICRUDOverlayPanel;
@@ -1075,7 +1074,7 @@ public class UIModelEditorPanel extends UIDataDashboardPanel<ModelEditorData>
     {
         if (active)
         {
-            UIDashboardPanels.renderHighlight(context.batcher, icon.area, Direction.LEFT);
+            UIIcon.renderHighlight(context.batcher, icon.area, Direction.LEFT);
         }
 
         icon.active(active);

@@ -13,7 +13,6 @@ import mchorse.bbs_mod.resources.Link;
 import mchorse.bbs_mod.resources.packs.URLSourcePack;
 import mchorse.bbs_mod.ui.Keys;
 import mchorse.bbs_mod.ui.UIKeys;
-import mchorse.bbs_mod.ui.dashboard.panels.UIDashboardPanels;
 import mchorse.bbs_mod.ui.dashboard.textures.UITexturePainter;
 import mchorse.bbs_mod.ui.framework.UIContext;
 import mchorse.bbs_mod.ui.framework.elements.UIElement;
@@ -278,6 +277,8 @@ public class UITexturePicker extends UIElement implements IImportPathProvider, I
 
         this.multiToggle = new UIIcon(Icons.MATERIAL, (b) -> this.toggleMulti());
         this.multiToggle.tooltip(UIKeys.TEXTURE_MULTISKIN, Direction.BOTTOM);
+        /* Highlight the multi-skin toggle while a multi-skin is being edited (only shown with the preview) */
+        this.multiToggle.highlight(() -> this.preview.isVisible() && this.multiLink != null ? Direction.BOTTOM : null);
 
         this.add = new UIIcon(Icons.ADD, (b) -> this.addLayer());
         this.add.tooltip(UIKeys.GENERAL_ADD, Direction.BOTTOM);
@@ -303,6 +304,8 @@ public class UITexturePicker extends UIElement implements IImportPathProvider, I
 
         this.recursive = new UIIcon(Icons.SEARCH, (b) -> this.toggleRecursive());
         this.recursive.tooltip(UIKeys.TEXTURE_FIND_TITLE, Direction.BOTTOM);
+        /* Highlight the search icon while a recursive/global search is active */
+        this.recursive.highlight(() -> this.navigator.isVisible() && this.searchMode != SEARCH_NONE ? Direction.BOTTOM : null);
 
         this.picker = new UIFileLinkList(this::selectLink)
         {
@@ -1041,18 +1044,6 @@ public class UITexturePicker extends UIElement implements IImportPathProvider, I
             int barY = this.preview.area.y + PAD + PREVIEW;
 
             context.batcher.box(barX, barY, barX + PREVIEW, barY + BAR, Colors.A50);
-
-            /* Highlight the multi-skin toggle while a multi-skin is being edited */
-            if (this.multiLink != null)
-            {
-                UIDashboardPanels.renderHighlight(context.batcher, this.multiToggle.area, Direction.BOTTOM);
-            }
-        }
-
-        /* Highlight the search icon while a recursive/global search is active */
-        if (this.navigator.isVisible() && this.searchMode != SEARCH_NONE)
-        {
-            UIDashboardPanels.renderHighlight(context.batcher, this.recursive.area, Direction.BOTTOM);
         }
 
         super.render(context);

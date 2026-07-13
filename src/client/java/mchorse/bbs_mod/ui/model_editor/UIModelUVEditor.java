@@ -8,7 +8,6 @@ import mchorse.bbs_mod.cubic.editor.ModelEditorData;
 import mchorse.bbs_mod.graphics.texture.Texture;
 import mchorse.bbs_mod.resources.Link;
 import mchorse.bbs_mod.ui.UIKeys;
-import mchorse.bbs_mod.ui.dashboard.panels.UIDashboardPanels;
 import mchorse.bbs_mod.ui.framework.UIContext;
 import mchorse.bbs_mod.ui.framework.elements.UIElement;
 import mchorse.bbs_mod.ui.framework.elements.UISection;
@@ -408,7 +407,7 @@ public class UIModelUVEditor extends UIElement
     {
         if (active)
         {
-            UIDashboardPanels.renderHighlight(context.batcher, icon.area, Direction.BOTTOM);
+            UIIcon.renderHighlight(context.batcher, icon.area, Direction.BOTTOM);
         }
 
         icon.active(active);

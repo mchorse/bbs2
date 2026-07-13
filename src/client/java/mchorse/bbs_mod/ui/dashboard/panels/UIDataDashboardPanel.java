@@ -661,7 +661,7 @@ public abstract class UIDataDashboardPanel <T extends ValueGroup> extends UICRUD
 
         if (active)
         {
-            UIDashboardPanels.renderHighlight(context.batcher, area, Direction.BOTTOM);
+            UIIcon.renderHighlight(context.batcher, area, Direction.BOTTOM);
         }
     }
 
@@ -761,7 +761,7 @@ public abstract class UIDataDashboardPanel <T extends ValueGroup> extends UICRUD
 
         if (alpha > 0F)
         {
-            UIDashboardPanels.renderHighlight(context.batcher, this.saveIcon.area, Direction.BOTTOM, BBSSettings.primaryColor.get(), alpha);
+            UIIcon.renderHighlight(context.batcher, this.saveIcon.area, Direction.BOTTOM, BBSSettings.primaryColor.get(), alpha);
         }
     }
 
