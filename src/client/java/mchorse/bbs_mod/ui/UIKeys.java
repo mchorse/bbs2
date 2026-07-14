@@ -828,6 +828,7 @@ public class UIKeys
     public static final IKey MODEL_EDITOR_CONFIG_MAIN_HAND = L10n.lang("bbs.ui.model_editor.config.main_hand");
     public static final IKey MODEL_EDITOR_CONFIG_OFF_HAND = L10n.lang("bbs.ui.model_editor.config.off_hand");
     public static final IKey MODEL_EDITOR_CONFIG_ON_CPU = L10n.lang("bbs.ui.model_editor.config.on_cpu");
+    public static final IKey MODEL_EDITOR_CONFIG_OPTIONS = L10n.lang("bbs.ui.model_editor.config.options");
     public static final IKey MODEL_EDITOR_CONFIG_PICK_BONE = L10n.lang("bbs.ui.model_editor.config.pick_bone");
     public static final IKey MODEL_EDITOR_CONFIG_PICK_TEXTURE = L10n.lang("bbs.ui.model_editor.config.pick_texture");
     public static final IKey MODEL_EDITOR_CONFIG_PICKING_OVERRIDES = L10n.lang("bbs.ui.model_editor.config.picking_overrides");
@@ -835,6 +836,7 @@ public class UIKeys
     public static final IKey MODEL_EDITOR_CONFIG_PROCEDURAL = L10n.lang("bbs.ui.model_editor.config.procedural");
     public static final IKey MODEL_EDITOR_CONFIG_RESET = L10n.lang("bbs.ui.model_editor.config.reset");
     public static final IKey MODEL_EDITOR_CONFIG_SCALE = L10n.lang("bbs.ui.model_editor.config.scale");
+    public static final IKey MODEL_EDITOR_CONFIG_SETUP = L10n.lang("bbs.ui.model_editor.config.setup");
     public static final IKey MODEL_EDITOR_CONFIG_SNEAKING_POSE = L10n.lang("bbs.ui.model_editor.config.sneaking_pose");
     public static final IKey MODEL_EDITOR_CONFIG_TEXTURE = L10n.lang("bbs.ui.model_editor.config.texture");
     public static final IKey MODEL_EDITOR_CONFIG_UI_SCALE = L10n.lang("bbs.ui.model_editor.config.ui_scale");

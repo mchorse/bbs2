@@ -18,6 +18,7 @@ import mchorse.bbs_mod.ui.UIKeys;
 import mchorse.bbs_mod.ui.framework.UIContext;
 import mchorse.bbs_mod.ui.framework.elements.UIPanelBase;
 import mchorse.bbs_mod.ui.framework.elements.UIScrollView;
+import mchorse.bbs_mod.ui.framework.elements.UISection;
 import mchorse.bbs_mod.ui.framework.elements.buttons.UIButton;
 import mchorse.bbs_mod.ui.framework.elements.buttons.UICirculate;
 import mchorse.bbs_mod.ui.framework.elements.buttons.UIToggle;
@@ -262,12 +263,25 @@ public class UIModelConfigEditor extends UIPanelBase<UIScrollView> implements IM
 
         UIScrollView view = this.tab(UIKeys.MODEL_EDITOR_CONFIG_GENERAL, Icons.GEAR);
 
-        view.add(this.procedural, this.culling, this.onCpu);
-        view.add(UI.label(UIKeys.MODEL_EDITOR_CONFIG_POSE_GROUP), this.poseGroup);
-        view.add(UI.label(UIKeys.MODEL_EDITOR_CONFIG_ANCHOR), this.anchor);
-        view.add(UI.label(UIKeys.MODEL_EDITOR_CONFIG_TEXTURE), this.texture);
-        view.add(UI.label(UIKeys.MODEL_EDITOR_CONFIG_SCALE), UI.row(this.scaleX, this.scaleY, this.scaleZ));
-        view.add(UI.label(UIKeys.MODEL_EDITOR_CONFIG_UI_SCALE), this.uiScale);
+        /* Group the general tab into three collapsible sections: the toggles, the
+         * setup fields (pose group, anchor bone, texture) and the scale pair. */
+        UISection options = new UISection(UIKeys.MODEL_EDITOR_CONFIG_OPTIONS);
+        options.rememberAs("model_editor_config_options");
+        options.fields.add(this.procedural, this.culling, this.onCpu);
+
+        UISection setup = new UISection(UIKeys.MODEL_EDITOR_CONFIG_SETUP);
+        setup.rememberAs("model_editor_config_setup");
+        setup.fields.add(UI.label(UIKeys.MODEL_EDITOR_CONFIG_POSE_GROUP), this.poseGroup);
+        setup.fields.add(UI.label(UIKeys.MODEL_EDITOR_CONFIG_ANCHOR), this.anchor);
+        setup.fields.add(UI.label(UIKeys.MODEL_EDITOR_CONFIG_TEXTURE), this.texture);
+
+        /* The "Scale" header already labels the XYZ row, so it needs no separate label */
+        UISection scale = new UISection(UIKeys.MODEL_EDITOR_CONFIG_SCALE);
+        scale.rememberAs("model_editor_config_scale");
+        scale.fields.add(UI.row(this.scaleX, this.scaleY, this.scaleZ));
+        scale.fields.add(UI.label(UIKeys.MODEL_EDITOR_CONFIG_UI_SCALE), this.uiScale);
+
+        view.add(options, setup, scale);
     }
 
     private UITrackpad scaleTrackpad(Consumer<Double> callback)
