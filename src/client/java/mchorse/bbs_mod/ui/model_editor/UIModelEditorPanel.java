@@ -143,7 +143,6 @@ public class UIModelEditorPanel extends UIDataDashboardPanel<ModelEditorData>
             this.renderer,
             this.animationView.getKeyframeEditor(),
             this.animationView.getPlayIcon(),
-            this.modelView.getViewportToolsLayer(),
             this.modelView.getViewportTools(),
             this.draggable,
             this.modelView.getUVDraggable()

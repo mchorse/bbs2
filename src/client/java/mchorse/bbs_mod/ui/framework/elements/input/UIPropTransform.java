@@ -38,10 +38,13 @@ public class UIPropTransform extends UITransform
     {
         this.spaceParent = new UIIcon(Icons.ALL_DIRECTIONS, (b) -> this.setSpace(TransformSpace.PARENT));
         this.spaceParent.tooltip(UIKeys.TRANSFORMS_CONTEXT_SWITCH_GLOBAL);
+        this.spaceParent.highlight(() -> this.getSpace() == TransformSpace.PARENT ? Direction.BOTTOM : null);
         this.spaceLocal = new UIIcon(Icons.MINIMIZE, (b) -> this.setSpace(TransformSpace.LOCAL));
         this.spaceLocal.tooltip(UIKeys.TRANSFORMS_CONTEXT_SWITCH_LOCAL);
+        this.spaceLocal.highlight(() -> this.getSpace() == TransformSpace.LOCAL ? Direction.BOTTOM : null);
         this.spaceWorld = new UIIcon(Icons.GLOBE, (b) -> this.setSpace(TransformSpace.WORLD));
         this.spaceWorld.tooltip(UIKeys.TRANSFORMS_CONTEXT_SWITCH_WORLD);
+        this.spaceWorld.highlight(() -> this.getSpace() == TransformSpace.WORLD ? Direction.BOTTOM : null);
 
         this.spacesBar = new UIElement();
         this.spacesBar.h(UIConstants.CONTROL_HEIGHT).row(0).resize();
@@ -117,16 +120,6 @@ public class UIPropTransform extends UITransform
         return this;
     }
 
-    private UIIcon activeSpaceIcon()
-    {
-        TransformSpace space = this.getSpace();
-
-        if (space == TransformSpace.LOCAL) return this.spaceLocal;
-        if (space == TransformSpace.WORLD) return this.spaceWorld;
-
-        return this.spaceParent;
-    }
-
     @Override
     public void render(UIContext context)
     {
@@ -134,8 +127,6 @@ public class UIPropTransform extends UITransform
         {
             this.spacesBar.area.render(context.batcher, Colors.A50);
         }
-
-        UIIcon.renderHighlight(context.batcher, this.activeSpaceIcon().area, Direction.BOTTOM);
 
         super.render(context);
     }

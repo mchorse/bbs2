@@ -71,7 +71,6 @@ public class UIModelModeEditor extends UIScrollView implements IModelEditor
     private UIIcon translateToolIcon;
     private UIIcon pivotToolIcon;
     private UIElement viewportTools;
-    private UIRenderable viewportToolsLayer;
     private UIElement uvSidebar;
     private UIModelUVEditor uvEditor;
     private UIDraggable uvDraggable;
@@ -126,13 +125,14 @@ public class UIModelModeEditor extends UIScrollView implements IModelEditor
          * whole construction, Pivot moves only the pivot point. The layer behind
          * the icons paints the active tool's accent (see renderViewportTools). */
         this.translateToolIcon = new UIIcon(Icons.ALL_DIRECTIONS, (b) -> this.setTool(GizmoTool.TRANSLATE));
-        this.pivotToolIcon = new UIIcon(Icons.ANCHOR, (b) -> this.setTool(GizmoTool.PIVOT));
+        this.translateToolIcon.highlight(() -> this.tool == GizmoTool.TRANSLATE ? Direction.LEFT : null);
         this.translateToolIcon.tooltip(UIKeys.MODEL_EDITOR_TOOL_TRANSLATE, Direction.RIGHT);
+        this.pivotToolIcon = new UIIcon(Icons.ANCHOR, (b) -> this.setTool(GizmoTool.PIVOT));
+        this.pivotToolIcon.highlight(() -> this.tool == GizmoTool.PIVOT ? Direction.LEFT : null);
         this.pivotToolIcon.tooltip(UIKeys.MODEL_EDITOR_TOOL_PIVOT, Direction.RIGHT);
-        this.viewportTools = UI.column(this.translateToolIcon, this.pivotToolIcon);
+        this.viewportTools = UI.column(0, this.translateToolIcon, this.pivotToolIcon);
         this.viewportTools.relative(this.panel.renderer).w(20);
         this.viewportTools.setVisible(false);
-        this.viewportToolsLayer = new UIRenderable(this::renderViewportTools);
 
         /* Right UV sidebar: holds the UV editor, shown throughout model mode. Like
          * the texture painter's preview host, the viewport's width is computed from
@@ -216,11 +216,6 @@ public class UIModelModeEditor extends UIScrollView implements IModelEditor
         return this.viewportTools;
     }
 
-    public UIRenderable getViewportToolsLayer()
-    {
-        return this.viewportToolsLayer;
-    }
-
     /**
      * The right UV sidebar is present throughout model mode and hidden in the other
      * modes. It binds to the selected cube, or to null when a group/mesh is picked —
@@ -291,19 +286,6 @@ public class UIModelModeEditor extends UIScrollView implements IModelEditor
         {
             return;
         }
-
-        this.renderToolButton(context, this.translateToolIcon, this.tool == GizmoTool.TRANSLATE);
-        this.renderToolButton(context, this.pivotToolIcon, this.tool == GizmoTool.PIVOT);
-    }
-
-    private void renderToolButton(UIContext context, UIIcon icon, boolean active)
-    {
-        if (active)
-        {
-            UIIcon.renderHighlight(context.batcher, icon.area, Direction.LEFT);
-        }
-
-        icon.active(active);
     }
 
     /** The gizmo tool the viewport icons switch between (translate whole vs pivot only). */
@@ -378,13 +360,11 @@ public class UIModelModeEditor extends UIScrollView implements IModelEditor
 
     /* Selection accessors */
 
-    /* package-visible: the cube section reads texture dimensions off the model */
     public Model model()
     {
         return this.data == null || !(this.data.getModelInstance().getModel() instanceof Model model) ? null : model;
     }
 
-    /* package-visible: the outliner gates structural edits on the editable formats */
     public boolean canEditGeometry()
     {
         ModelFormat format = this.data == null ? null : this.data.getFormat();
@@ -432,7 +412,7 @@ public class UIModelModeEditor extends UIScrollView implements IModelEditor
         this.outliner.fillTree();
     }
 
-    void fillProperties()
+    public void fillProperties()
     {
         ModelGroup group = this.outliner.getSelectedGroup();
         ModelCube cube = this.outliner.getSelectedCube();
