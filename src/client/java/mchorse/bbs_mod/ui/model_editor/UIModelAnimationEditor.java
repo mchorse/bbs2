@@ -364,6 +364,24 @@ public class UIModelAnimationEditor extends UIScrollView implements IModelEditor
     }
 
     /**
+     * Route every edit on a dope sheet channel — adding, removing, dragging,
+     * pasting and the bulk operations — through {@link #keyframesChanged()} so it
+     * marks the document dirty and lands in the undo history. Unlike the film
+     * editor, these channels aren't backed by a form property, so the timeline's
+     * own callback ({@code triggerChange}, which only fires while dragging) would
+     * be the sole hook; instead we listen on the channel itself, which announces
+     * every mutation through the value tree (its {@code insert}/{@code remove}/
+     * {@code postNotify} calls). Callbacks are reset first so re-entering the tab
+     * or switching animations doesn't stack duplicate listeners on a channel that
+     * survives the rebuild.
+     */
+    private void listenToChannel(KeyframeChannel<MolangVector> channel)
+    {
+        channel.resetCallbacks();
+        channel.postCallback((value, flag) -> this.keyframesChanged());
+    }
+
+    /**
      * Rebuild the sidebar after an animation undo/redo restored the animation
      * set: the list may have changed (add/remove/rename) and the keyframe
      * objects are new, so re-fill from the restored data while keeping the
@@ -946,6 +964,7 @@ public class UIModelAnimationEditor extends UIScrollView implements IModelEditor
                 {
                     KeyframeChannel<MolangVector> channel = part.channels.get(i);
 
+                    this.listenToChannel(channel);
                     group.add(new UIKeyframeSheet(key + "/" + channel.getId(), this.channelLabel(channel.getId()), CHANNEL_COLORS[i % CHANNEL_COLORS.length], false, channel, null));
                 }
 

@@ -160,7 +160,11 @@ class UISneakingPoseEditor extends UIPoseEditor
     @Override
     protected UIPropTransform createTransformEditor()
     {
-        return super.createTransformEditor().callbacks(() -> {}, uiModelConfigEditor.panel::configChanged);
+        /* UIPoseEditor's constructor calls this before this class's constructor
+         * has assigned uiModelConfigEditor, so the callback must be a lambda that
+         * reads the field when it fires — a method reference (uiModelConfigEditor
+         * .panel::configChanged) would dereference the still-null field here. */
+        return super.createTransformEditor().callbacks(() -> {}, () -> uiModelConfigEditor.panel.configChanged());
     }
 
     @Override
