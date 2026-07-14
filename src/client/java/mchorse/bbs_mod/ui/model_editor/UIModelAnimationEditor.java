@@ -1,6 +1,7 @@
 package mchorse.bbs_mod.ui.model_editor;
 
 import mchorse.bbs_mod.BBSModClient;
+import mchorse.bbs_mod.BBSSettings;
 import mchorse.bbs_mod.cubic.CubicModelAnimator;
 import mchorse.bbs_mod.cubic.ModelInstance;
 import mchorse.bbs_mod.cubic.data.animation.Animation;
@@ -14,21 +15,31 @@ import mchorse.bbs_mod.l10n.keys.IKey;
 import mchorse.bbs_mod.math.Constant;
 import mchorse.bbs_mod.math.molang.MolangParser;
 import mchorse.bbs_mod.math.molang.expressions.MolangValue;
+import mchorse.bbs_mod.ui.Keys;
 import mchorse.bbs_mod.ui.UIKeys;
 import mchorse.bbs_mod.ui.framework.UIContext;
 import mchorse.bbs_mod.ui.framework.elements.UIScrollView;
 import mchorse.bbs_mod.ui.framework.elements.UISection;
+import mchorse.bbs_mod.ui.framework.elements.buttons.UIIcon;
 import mchorse.bbs_mod.ui.framework.elements.input.gizmo.UIGizmoTransformEditor;
 import mchorse.bbs_mod.ui.framework.elements.input.UITrackpad;
+import mchorse.bbs_mod.ui.framework.elements.input.keyframes.UIKeyframeEditor;
+import mchorse.bbs_mod.ui.framework.elements.input.keyframes.UIKeyframeGroup;
+import mchorse.bbs_mod.ui.framework.elements.input.keyframes.UIKeyframeSheet;
+import mchorse.bbs_mod.ui.framework.elements.input.keyframes.UIKeyframes;
+import mchorse.bbs_mod.ui.framework.elements.input.keyframes.graphs.UIKeyframeDopeSheet;
 import mchorse.bbs_mod.ui.framework.elements.input.list.UIStringList;
 import mchorse.bbs_mod.ui.framework.elements.overlay.UIOverlay;
 import mchorse.bbs_mod.ui.framework.elements.overlay.UIPromptOverlayPanel;
 import mchorse.bbs_mod.ui.utils.UI;
 import mchorse.bbs_mod.ui.utils.UIConstants;
 import mchorse.bbs_mod.ui.utils.icons.Icons;
+import mchorse.bbs_mod.utils.Direction;
 import mchorse.bbs_mod.utils.MathUtils;
+import mchorse.bbs_mod.utils.colors.Colors;
 import mchorse.bbs_mod.utils.keyframes.Keyframe;
 import mchorse.bbs_mod.utils.keyframes.KeyframeChannel;
+import mchorse.bbs_mod.utils.keyframes.KeyframeSegment;
 import mchorse.bbs_mod.utils.pose.Transform;
 import net.minecraft.client.MinecraftClient;
 import org.joml.Vector3d;
@@ -37,6 +48,7 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.function.Consumer;
+import java.util.function.Supplier;
 
 /**
  * Animation mode's sidebar: the model's animation list with its management
@@ -45,9 +57,22 @@ import java.util.function.Consumer;
  * {@link #applyPlayback}); the dope sheet below the viewport edits its
  * keyframes.
  */
-public class UIModelAnimationEditor extends UIScrollView
+public class UIModelAnimationEditor extends UIScrollView implements IModelEditor
 {
+    /** Height fraction of the sidebar + viewport while the full-width dope sheet sits below them. */
+    private static final float ANIMATION_VIEWPORT_HEIGHT = 0.65F;
+
+    /** Track colors for the dope sheet's translate/scale/rotate channels. */
+    private static final int[] CHANNEL_COLORS = {0xFF5555, 0x55FF55, 0x5599FF};
+
     private final UIModelEditorPanel panel;
+
+    /* The dope sheet spans the full editor width along the bottom; the play toggle
+     * is anchored to the viewport's bottom-left corner. Both float over the shared
+     * viewport (they live in the panel's editor area) but belong to animation mode —
+     * this editor owns their state, visibility and layout. */
+    private UIKeyframeEditor keyframeEditor;
+    private UIIcon playIcon;
 
     private UIStringList animations;
     private UITrackpad duration;
@@ -139,11 +164,123 @@ public class UIModelAnimationEditor extends UIScrollView
         this.add(UI.label(UIKeys.MODEL_EDITOR_ANIMATION_ANIMATIONS), this.animations);
         this.add(UI.label(UIKeys.MODEL_EDITOR_ANIMATION_DURATION).marginTop(UIConstants.MARGIN), this.duration);
         this.add(this.poseTransform, this.transformSection);
+
+        this.createViewportControls();
+        this.registerPlaybackKeys();
+
+        /* hidden until animation mode is activated (see activate) */
+        this.setVisible(false);
+    }
+
+    /**
+     * Build the controls animation mode floats over the shared viewport: the
+     * full-width dope sheet along the bottom and the play toggle over the preview.
+     * They are added to the panel's editor area by the panel (which orders the
+     * whole layer stack); this editor owns their state, visibility and layout.
+     */
+    private void createViewportControls()
+    {
+        this.keyframeEditor = new UIKeyframeEditor((consumer) -> new UIModelEditorKeyframes(this, consumer));
+        this.keyframeEditor.relative(this.panel.getEditorArea()).x(0F).y(ANIMATION_VIEWPORT_HEIGHT).w(1F).h(1F - ANIMATION_VIEWPORT_HEIGHT);
+        this.keyframeEditor.view.duration(() ->
+        {
+            Animation animation = this.getSelectedAnimation();
+
+            return animation == null ? 0 : animation.getLengthInTicks();
+        });
+        this.keyframeEditor.setVisible(false);
+
+        this.playIcon = new UIIcon(() -> this.isPlaying() ? Icons.PAUSE : Icons.PLAY, (b) -> this.togglePlaying());
+        this.playIcon.tooltip(UIKeys.CAMERA_EDITOR_KEYS_EDITOR_PLAUSE, Direction.RIGHT);
+        this.playIcon.relative(this.panel.renderer).x(6).y(1F, -6).anchor(0F, 1F);
+        this.playIcon.setVisible(false);
+    }
+
+    /**
+     * Playhead keybinds (mirroring the film/audio editors): space toggles
+     * playback, the arrows step the playhead (±1 tick, or ±editorJump). Registered
+     * on this editor, which is only visible — so only dispatched keys — in
+     * animation mode; the guard just needs a selected animation.
+     */
+    private void registerPlaybackKeys()
+    {
+        Supplier<Boolean> active = () -> this.getSelectedAnimation() != null;
+        IKey category = UIKeys.MODEL_EDITOR_TITLE;
+
+        this.keys().register(Keys.PLAUSE, this::togglePlaying).active(active).category(category);
+        this.keys().register(Keys.NEXT, () -> this.setTick(this.getTick() + 1)).active(active).category(category);
+        this.keys().register(Keys.PREV, () -> this.setTick(this.getTick() - 1)).active(active).category(category);
+        this.keys().register(Keys.JUMP_FORWARD, () -> this.setTick(this.getTick() + BBSSettings.editorJump.get())).active(active).category(category);
+        this.keys().register(Keys.JUMP_BACKWARD, () -> this.setTick(this.getTick() - BBSSettings.editorJump.get())).active(active).category(category);
+    }
+
+    /* Mode lifecycle */
+
+    @Override
+    public void activate()
+    {
+        this.setVisible(true);
+
+        /* animation edits an offset applied onto current via translateGroup, which
+         * negates X — so the gizmo runs in channel space; the viewport samples the
+         * playing animation at the playhead each frame */
+        UIModelEditorRenderer renderer = this.panel.renderer;
+
+        renderer.setupGizmo(() -> this.data != null, this::getSelectedGroup, this::getPoseTransform, this::pickViewportBone, () -> true);
+        renderer.setPosePreparer(this::applyPlayback);
+
+        /* the dope sheet takes the full-width bottom, so the sidebar (and the
+         * viewport that follows its height) shrink to sit above it */
+        this.panel.getSidebar().h(ANIMATION_VIEWPORT_HEIGHT);
+        this.keyframeEditor.setVisible(true);
+        this.playIcon.setVisible(true);
+
+        /* rebuild the dope sheet so it matches the current bone hierarchy and
+         * names — the model may have changed in model mode meanwhile */
+        this.animationPicked(this.getSelectedAnimation());
+    }
+
+    @Override
+    public void deactivate()
+    {
+        this.setVisible(false);
+
+        this.panel.getSidebar().h(1F);
+        this.keyframeEditor.setVisible(false);
+        this.playIcon.setVisible(false);
+        this.stop();
+    }
+
+    @Override
+    public void tick()
+    {
+        this.updatePlayback();
+    }
+
+    public UIKeyframeEditor getKeyframeEditor()
+    {
+        return this.keyframeEditor;
+    }
+
+    public UIIcon getPlayIcon()
+    {
+        return this.playIcon;
     }
 
     public UIGizmoTransformEditor getPoseTransform()
     {
         return this.poseTransform;
+    }
+
+    /**
+     * A bone was clicked in the animation viewport: pose it with the gizmo and
+     * select, in the dope sheet, the keyframe nearest the playhead on the bone's
+     * closest transform track.
+     */
+    private void pickViewportBone(String bone)
+    {
+        this.selectGroup(bone);
+        this.selectBoneKeyframes(bone);
     }
 
     /* Selection */
@@ -422,7 +559,7 @@ public class UIModelAnimationEditor extends UIScrollView
      */
     private Keyframe<?> getSelectedKeyframe()
     {
-        return this.panel.getSelectedKeyframe();
+        return this.keyframeEditor.view.getGraph().getSelected();
     }
 
     /**
@@ -543,7 +680,7 @@ public class UIModelAnimationEditor extends UIScrollView
         {
             part = new AnimationPart(animation.parser);
             animation.parts.put(group.id, part);
-            this.panel.animationPicked(animation);
+            this.animationPicked(animation);
         }
 
         /* The proxy carries the full applied pose; strip the bind pose back out
@@ -576,7 +713,7 @@ public class UIModelAnimationEditor extends UIScrollView
         if (changedChannel != null)
         {
             this.panel.animationChanged();
-            this.panel.selectChannelKeyframe(group.id, changedChannel, Math.round(this.tick));
+            this.selectChannelKeyframe(group.id, changedChannel, Math.round(this.tick));
         }
 
         this.refreshValueEditor();
@@ -768,7 +905,156 @@ public class UIModelAnimationEditor extends UIScrollView
         }
 
         this.refreshPose();
-        this.panel.animationPicked(animation);
+        this.animationPicked(animation);
         this.refreshValueEditor();
+    }
+
+    /* Dope sheet */
+
+    /**
+     * The selected animation changed (or its parts did) — rebuild the dope sheet:
+     * one collapsible group per animated bone with its three transform channels
+     * (translate, scale, rotate).
+     */
+    private void animationPicked(Animation animation)
+    {
+        UIKeyframes view = this.keyframeEditor.view;
+
+        view.removeAllSheets();
+
+        this.playIcon.setEnabled(animation != null);
+
+        if (animation != null && this.data != null && this.data.getModelInstance().getModel() instanceof Model model)
+        {
+            for (String key : model.getGroupKeysInHierarchyOrder())
+            {
+                AnimationPart part = animation.parts.get(key);
+
+                /* every bone gets a track by default, so the whole rig shows in
+                 * the dope sheet; empty parts are skipped on save */
+                if (part == null)
+                {
+                    part = new AnimationPart(animation.parser);
+                    animation.parts.put(key, part);
+                }
+
+                UIKeyframeGroup group = new UIKeyframeGroup(IKey.raw(key), Colors.WHITE);
+
+                group.rememberAs("model_editor_animation_" + key);
+
+                for (int i = 0; i < part.channels.size(); i++)
+                {
+                    KeyframeChannel<MolangVector> channel = part.channels.get(i);
+
+                    group.add(new UIKeyframeSheet(key + "/" + channel.getId(), this.channelLabel(channel.getId()), CHANNEL_COLORS[i % CHANNEL_COLORS.length], false, channel, null));
+                }
+
+                view.addElement(group);
+            }
+        }
+
+        view.resetView();
+    }
+
+    /** A friendly label for a transform channel's dope sheet track. */
+    private IKey channelLabel(String id)
+    {
+        return switch (id)
+        {
+            case "translate" -> UIKeys.TRANSFORMS_TRANSLATE;
+            case "scale" -> UIKeys.TRANSFORMS_SCALE;
+            case "rotate" -> UIKeys.TRANSFORMS_ROTATE;
+            default -> IKey.raw(id);
+        };
+    }
+
+    /**
+     * Clicking a bone in the animation viewport selects, in the dope sheet, the
+     * single keyframe nearest the playhead across all of the bone's transform
+     * tracks (translate, scale or rotate — whichever has the closest one).
+     */
+    private void selectBoneKeyframes(String bone)
+    {
+        if (bone == null || bone.isEmpty())
+        {
+            return;
+        }
+
+        UIKeyframeDopeSheet dope = this.keyframeEditor.view.getDopeSheet();
+        int tick = Math.round(this.getTick());
+
+        UIKeyframeSheet bestSheet = null;
+        Keyframe best = null;
+        float bestDistance = Float.MAX_VALUE;
+
+        for (UIKeyframeSheet sheet : dope.getSheets())
+        {
+            if (sheet.id == null || !this.sheetBone(sheet).equals(bone))
+            {
+                continue;
+            }
+
+            /* findSegment already returns a fully set-up segment */
+            KeyframeSegment segment = sheet.channel.findSegment(tick);
+            Keyframe closest = segment == null ? null : segment.getClosest();
+
+            if (closest != null)
+            {
+                float distance = Math.abs(closest.getTick() - tick);
+
+                if (distance < bestDistance)
+                {
+                    bestDistance = distance;
+                    best = closest;
+                    bestSheet = sheet;
+                }
+            }
+        }
+
+        this.selectSingleKeyframe(dope, bestSheet, best);
+    }
+
+    /**
+     * Posing a bone with the gizmo selects, in the dope sheet, the keyframe it
+     * just wrote on the matching channel ({@code translate}/{@code scale}/{@code
+     * rotate}), so the value fields track the transform being edited.
+     */
+    private void selectChannelKeyframe(String bone, String channelId, int tick)
+    {
+        UIKeyframeDopeSheet dope = this.keyframeEditor.view.getDopeSheet();
+        UIKeyframeSheet sheet = dope.getSheet(bone + "/" + channelId);
+        Keyframe keyframe = null;
+
+        if (sheet != null)
+        {
+            /* findSegment already returns a fully set-up segment */
+            KeyframeSegment segment = sheet.channel.findSegment(tick);
+
+            keyframe = segment == null ? null : segment.getClosest();
+        }
+
+        this.selectSingleKeyframe(dope, sheet, keyframe);
+    }
+
+    /** The bone id a dope sheet track belongs to (its id is {@code bone/channel}). */
+    private String sheetBone(UIKeyframeSheet sheet)
+    {
+        int slash = sheet.id.lastIndexOf('/');
+
+        return slash >= 0 ? sheet.id.substring(0, slash) : sheet.id;
+    }
+
+    /** Replace the dope sheet's selection with a single keyframe (or clear it if none). */
+    private void selectSingleKeyframe(UIKeyframeDopeSheet dope, UIKeyframeSheet sheet, Keyframe keyframe)
+    {
+        dope.clearSelection();
+
+        if (sheet != null && keyframe != null)
+        {
+            sheet.selection.add(keyframe);
+            dope.reveal(sheet);
+        }
+
+        dope.pickSelected();
     }
 }

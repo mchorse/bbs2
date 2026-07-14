@@ -1,13 +1,7 @@
 package mchorse.bbs_mod.ui.model_editor;
 
 import mchorse.bbs_mod.BBSColors;
-import mchorse.bbs_mod.BBSSettings;
 import mchorse.bbs_mod.cubic.ModelInstance;
-import mchorse.bbs_mod.cubic.data.animation.Animation;
-import mchorse.bbs_mod.cubic.data.animation.AnimationPart;
-import mchorse.bbs_mod.cubic.data.animation.MolangVector;
-import mchorse.bbs_mod.cubic.data.model.Model;
-import mchorse.bbs_mod.cubic.data.model.ModelGroup;
 import mchorse.bbs_mod.cubic.editor.ModelEditorData;
 import mchorse.bbs_mod.cubic.editor.ModelEditorSnapshotUndo;
 import mchorse.bbs_mod.cubic.editor.ModelFormat;
@@ -15,7 +9,6 @@ import mchorse.bbs_mod.data.types.MapType;
 import mchorse.bbs_mod.l10n.keys.IKey;
 import mchorse.bbs_mod.resources.Link;
 import mchorse.bbs_mod.ui.ContentType;
-import mchorse.bbs_mod.ui.Keys;
 import mchorse.bbs_mod.ui.UIKeys;
 import mchorse.bbs_mod.ui.dashboard.UIDashboard;
 import mchorse.bbs_mod.ui.dashboard.panels.UIDataDashboardPanel;
@@ -25,27 +18,15 @@ import mchorse.bbs_mod.ui.dashboard.panels.tabs.DataTab;
 import mchorse.bbs_mod.ui.dashboard.panels.tabs.UIDataTabs;
 import mchorse.bbs_mod.ui.framework.UIContext;
 import mchorse.bbs_mod.ui.framework.elements.UIElement;
-import mchorse.bbs_mod.ui.framework.elements.UIScrollView;
 import mchorse.bbs_mod.ui.framework.elements.buttons.UIIcon;
-import mchorse.bbs_mod.ui.framework.elements.input.gizmo.UIGizmoTransformEditor;
-import mchorse.bbs_mod.ui.framework.elements.input.keyframes.UIKeyframeEditor;
-import mchorse.bbs_mod.ui.framework.elements.input.keyframes.UIKeyframeGroup;
-import mchorse.bbs_mod.ui.framework.elements.input.keyframes.UIKeyframeSheet;
-import mchorse.bbs_mod.ui.framework.elements.input.keyframes.UIKeyframes;
-import mchorse.bbs_mod.ui.framework.elements.input.keyframes.graphs.UIKeyframeDopeSheet;
 import mchorse.bbs_mod.ui.framework.elements.utils.UIDraggable;
 import mchorse.bbs_mod.ui.framework.elements.utils.UIRenderable;
-import mchorse.bbs_mod.ui.utils.UI;
-import mchorse.bbs_mod.ui.utils.UIConstants;
+import mchorse.bbs_mod.ui.model_editor.config.UIModelConfigEditor;
+import mchorse.bbs_mod.ui.model_editor.model.UIModelModeEditor;
 import mchorse.bbs_mod.ui.utils.icons.Icon;
 import mchorse.bbs_mod.ui.utils.icons.Icons;
 import mchorse.bbs_mod.utils.Direction;
 import mchorse.bbs_mod.utils.MathUtils;
-import mchorse.bbs_mod.utils.Timer;
-import mchorse.bbs_mod.utils.colors.Colors;
-import mchorse.bbs_mod.utils.keyframes.Keyframe;
-import mchorse.bbs_mod.utils.keyframes.KeyframeChannel;
-import mchorse.bbs_mod.utils.keyframes.KeyframeSegment;
 import mchorse.bbs_mod.utils.undo.CompoundUndo;
 import mchorse.bbs_mod.utils.undo.IUndo;
 import mchorse.bbs_mod.utils.undo.UndoManager;
@@ -56,13 +37,18 @@ import java.util.EnumMap;
 import java.util.EnumSet;
 import java.util.List;
 import java.util.Map;
-import java.util.function.Supplier;
 
 /**
  * The model editor: edits the models loaded by the model manager. Depending
  * on the model's format it offers up to three modes — configuration
  * (config.json), model (groups, cubes, meshes) and animation — sharing a
  * resizable sidebar on the left and a 3D viewport on the right.
+ *
+ * <p>Each mode is a {@link IModelEditor}; the panel keeps exactly one active at
+ * a time and coordinates the parts that span all of them — switching modes,
+ * the undo/redo history, and the shared viewport/sidebar lifecycle. Everything
+ * that belongs to a single mode (its controls, viewport configuration and
+ * layout) lives in that mode's editor, installed on {@link IModelEditor#activate()}.</p>
  */
 public class UIModelEditorPanel extends UIDataDashboardPanel<ModelEditorData>
 {
@@ -74,30 +60,11 @@ public class UIModelEditorPanel extends UIDataDashboardPanel<ModelEditorData>
     /** Sidebar width as a fraction of the editor area, persists per-session. */
     private static float sidebarWidth = 0.25F;
 
-    /** Right UV sidebar width as a fraction of the editor area (model mode), persists per-session. */
-    private static float uvSidebarWidth = 0.22F;
-
-    /** Height fraction of the sidebar + viewport while the full-width dope sheet sits below them. */
-    private static final float ANIMATION_VIEWPORT_HEIGHT = 0.65F;
-
-    /** Track colors for the dope sheet's translate/scale/rotate channels. */
-    private static final int[] CHANNEL_COLORS = {0xFF5555, 0x55FF55, 0x5599FF};
-
     public UIModelEditorRenderer renderer;
     public UISplashScreen splash;
-    public UIKeyframeEditor keyframeEditor;
 
     private UIElement sidebar;
     private UIDraggable draggable;
-    private UIElement uvSidebar;
-    private UIModelUVEditor uvEditor;
-    private UIDraggable uvDraggable;
-    /** Whether the right UV sidebar is currently shown (so layout only re-flows on a change). */
-    private boolean uvSidebarShown;
-    private UIIcon playIcon;
-    private UIIcon translateToolIcon;
-    private UIIcon pivotToolIcon;
-    private UIElement viewportTools;
     private UIModelConfigEditor configView;
     private UIModelModeEditor modelView;
     private UIModelAnimationEditor animationView;
@@ -109,6 +76,9 @@ public class UIModelEditorPanel extends UIDataDashboardPanel<ModelEditorData>
     private UIIcon animationModeIcon;
 
     private Mode mode = Mode.CONFIGURATION;
+
+    /** The editor for the current mode; the panel drives its activate/deactivate lifecycle. */
+    private IModelEditor activeEditor;
 
     /** How far apart (ms) two same-slice edits may be and still fold into one undo step. */
     private static final long UNDO_MERGE_WINDOW = 250;
@@ -138,6 +108,13 @@ public class UIModelEditorPanel extends UIDataDashboardPanel<ModelEditorData>
         this.sidebar = new UIElement();
         this.sidebar.relative(this.editor).w(sidebarWidth).minW(200).h(1F);
 
+        /* The viewport is shared by every mode; each editor installs its own
+         * interaction and preview configuration when it becomes active (see
+         * setMode + IModelEditor.activate). Created before the editors so their
+         * viewport controls can anchor to it. */
+        this.renderer = new UIModelEditorRenderer();
+        this.renderer.relative(this.sidebar).x(1F).wTo(this.editor.area, 1F).h(1F);
+
         this.configView = new UIModelConfigEditor(this);
         this.configView.relative(this.sidebar).w(1F).h(1F);
         this.modelView = new UIModelModeEditor(this);
@@ -145,104 +122,6 @@ public class UIModelEditorPanel extends UIDataDashboardPanel<ModelEditorData>
         this.animationView = new UIModelAnimationEditor(this);
         this.animationView.relative(this.sidebar).w(1F).h(1F);
         this.sidebar.add(this.configView, this.modelView, this.animationView);
-
-        this.renderer = new UIModelEditorRenderer();
-        this.renderer.relative(this.sidebar).x(1F).wTo(this.editor.area, 1F).h(1F);
-        this.renderer.setPosePreparer(this::prepareModelPose);
-        this.renderer.setupGizmo(
-            /* Picking (bone hover highlight + name) runs in every mode; the gizmo itself
-             * stays gated on there being a target group, so it only shows once a bone or
-             * element is selected — model, animation, or the sneaking pose config tab */
-            () -> this.data != null,
-            this::getGizmoGroup,
-            this::getGizmoTransform,
-            this::pickBone,
-            /* Model mode edits the rest transform (moveToGroupPivot, no sign flip);
-             * animation and the sneaking pose both edit an offset applied onto current
-             * via translateGroup, which negates X — so both run in channel space. */
-            () -> this.mode != Mode.MODEL
-        );
-        this.renderer.setGizmoElement(() -> this.mode == Mode.MODEL && this.modelView.isPivotedElementSelected());
-        /* Configuration mode's armor / held-items tabs drive the gizmo onto the selected
-         * slot's transform (positioned where the sample gear renders); the second flag
-         * marks a held-item slot so the gizmo picks up the item-specific placement frame */
-        this.renderer.setupArmorSlotGizmo(
-            () -> this.mode == Mode.CONFIGURATION && this.configView.isSlotGizmoActive(),
-            () -> this.mode == Mode.CONFIGURATION && this.configView.isItemsSelected()
-        );
-        this.renderer.setupElementPicking(() -> this.mode == Mode.MODEL, this::pickElement);
-
-        /* Preview sample armor / held items on the model while their config tabs are open */
-        this.renderer.setupEquipmentPreview(
-            () -> this.mode == Mode.CONFIGURATION && this.configView.isArmorSelected(),
-            () -> this.mode == Mode.CONFIGURATION && this.configView.isItemsSelected()
-        );
-
-        /* The first-person tab replaces the orbit viewport with a first-person view of
-         * the configured arm for the hand currently selected in that tab */
-        this.renderer.setupFirstPersonPreview(
-            () -> this.mode == Mode.CONFIGURATION && this.configView.isFirstPersonSelected(),
-            () -> this.configView.getFirstPersonSlot(),
-            () -> this.configView.isFirstPersonMainHand()
-        );
-
-        /* The dope sheet spans the full editor width along the bottom; the
-         * sidebar and viewport shrink to sit above it (see setMode) */
-        this.keyframeEditor = new UIKeyframeEditor((consumer) -> new UIModelEditorKeyframes(this.animationView, consumer));
-        this.keyframeEditor.relative(this.editor).x(0F).y(ANIMATION_VIEWPORT_HEIGHT).w(1F).h(1F - ANIMATION_VIEWPORT_HEIGHT);
-        this.keyframeEditor.view.duration(() ->
-        {
-            Animation animation = this.animationView.getSelectedAnimation();
-
-            return animation == null ? 0 : animation.getLengthInTicks();
-        });
-        this.keyframeEditor.setVisible(false);
-
-        /* Playback toggle anchored to the viewport's bottom-left corner (over
-         * the 3D preview, above the dope sheet), shown only in animation mode */
-        this.playIcon = new UIIcon(() -> this.animationView.isPlaying() ? Icons.PAUSE : Icons.PLAY, (b) -> this.animationView.togglePlaying());
-        this.playIcon.tooltip(UIKeys.CAMERA_EDITOR_KEYS_EDITOR_PLAUSE, Direction.RIGHT);
-        this.playIcon.relative(this.renderer).x(6).y(1F, -6).anchor(0F, 1F);
-        this.playIcon.setVisible(false);
-
-        /* Gizmo tool switch in the viewport's top-left corner (model mode only):
-         * Translate moves the whole construction, Pivot moves only the pivot point */
-        this.translateToolIcon = new UIIcon(Icons.ALL_DIRECTIONS, (b) -> this.modelView.setTool(UIModelModeEditor.GizmoTool.TRANSLATE));
-        this.pivotToolIcon = new UIIcon(Icons.ANCHOR, (b) -> this.modelView.setTool(UIModelModeEditor.GizmoTool.PIVOT));
-        this.translateToolIcon.tooltip(UIKeys.MODEL_EDITOR_TOOL_TRANSLATE, Direction.RIGHT);
-        this.pivotToolIcon.tooltip(UIKeys.MODEL_EDITOR_TOOL_PIVOT, Direction.RIGHT);
-        this.viewportTools = UI.column(this.translateToolIcon, this.pivotToolIcon);
-        this.viewportTools.relative(this.renderer).w(20);
-        this.viewportTools.setVisible(false);
-
-        /* Right UV sidebar (model mode): holds the UV editor, shown only while a cube
-         * is selected. Like the texture painter's preview host, the viewport's width is
-         * computed from this sidebar's left edge (see updateUVSidebar), so it must be
-         * added to the editor before the renderer for its area to resolve first. */
-        this.uvSidebar = new UIElement();
-        this.uvSidebar.relative(this.editor).x(1F).anchor(1F, 0F).w(uvSidebarWidth).minW(180).h(1F);
-        this.uvSidebar.setVisible(false);
-
-        this.uvEditor = new UIModelUVEditor(this);
-
-        UIScrollView uvContent = new UIScrollView();
-        uvContent.relative(this.uvSidebar).w(1F).h(1F);
-        uvContent.column(UIConstants.MARGIN).vertical().stretch().scroll().padding(UIConstants.SCROLL_PADDING);
-        uvContent.scroll.cancelScrolling().opposite();
-        uvContent.add(this.uvEditor);
-        this.uvSidebar.add(uvContent);
-
-        this.uvDraggable = new UIDraggable((context) ->
-        {
-            float w = MathUtils.clamp((this.editor.area.ex() - context.mouseX) / (float) this.editor.area.w, 0.15F, 0.5F);
-
-            uvSidebarWidth = w;
-            this.uvSidebar.w(w);
-            this.editor.resize();
-        });
-        this.uvDraggable.cursors(GLFW.GLFW_HRESIZE_CURSOR, GLFW.GLFW_HRESIZE_CURSOR);
-        this.uvDraggable.relative(this.uvSidebar).x(0F).y(0.5F).w(6).h(40).anchor(0.5F, 0.5F);
-        this.uvDraggable.setVisible(false);
 
         this.draggable = new UIDraggable((context) ->
         {
@@ -255,7 +134,22 @@ public class UIModelEditorPanel extends UIDataDashboardPanel<ModelEditorData>
         this.draggable.cursors(GLFW.GLFW_HRESIZE_CURSOR, GLFW.GLFW_HRESIZE_CURSOR);
         this.draggable.relative(this.sidebar).x(1F).y(0.5F).w(6).h(40).anchor(0.5F, 0.5F);
 
-        this.editor.add(this.sidebar, this.uvSidebar, this.renderer, this.keyframeEditor, this.playIcon, new UIRenderable(this::renderViewportTools), this.viewportTools, this.draggable, this.uvDraggable);
+        /* Assemble the editor area's layers. The controls floating over the
+         * viewport belong to their editor (which drives their visibility, layout
+         * and rendering); the panel only orders them here — the UV sidebar before
+         * the renderer so the viewport's width can resolve from its edge, the
+         * overlays after it so they draw on top, the draggables last. */
+        this.editor.add(
+            this.sidebar,
+            this.modelView.getUVSidebar(),
+            this.renderer,
+            this.animationView.getKeyframeEditor(),
+            this.animationView.getPlayIcon(),
+            this.modelView.getViewportToolsLayer(),
+            this.modelView.getViewportTools(),
+            this.draggable,
+            this.modelView.getUVDraggable()
+        );
 
         this.splash = new UISplashScreen(this, Icons.POSE, UIKeys.SPLASH_OPEN_MODELS, UIKeys.SPLASH_RECENT_MODELS, ContentType::getRecentModels)
             .banner(Link.assets("textures/banners/bg_model_editor.png"));
@@ -287,17 +181,6 @@ public class UIModelEditorPanel extends UIDataDashboardPanel<ModelEditorData>
         this.topBarActions.relative(this.dashboard.getPanels().taskBar).x(1F).y(0.5F).anchor(1F, 0.5F).wh(actionsWidth, TOP_BAR_BUTTON_SIZE).row(0).resize();
         this.topBarActions.add(new UIRenderable(this::renderTopBarActions), this.configModeIcon, this.modelModeIcon, this.animationModeIcon, this.topBarSeparator, this.saveIcon, this.openOverlay);
 
-        /* Playhead keybinds, mirroring the film/audio editors: space toggles
-         * playback, the arrows step the playhead (±1 tick, or ±editorJump). */
-        Supplier<Boolean> animationActive = () -> this.data != null && this.mode == Mode.ANIMATION && this.animationView.getSelectedAnimation() != null;
-        IKey category = UIKeys.MODEL_EDITOR_TITLE;
-
-        this.keys().register(Keys.PLAUSE, () -> this.animationView.togglePlaying()).active(animationActive).category(category);
-        this.keys().register(Keys.NEXT, () -> this.animationView.setTick(this.animationView.getTick() + 1)).active(animationActive).category(category);
-        this.keys().register(Keys.PREV, () -> this.animationView.setTick(this.animationView.getTick() - 1)).active(animationActive).category(category);
-        this.keys().register(Keys.JUMP_FORWARD, () -> this.animationView.setTick(this.animationView.getTick() + BBSSettings.editorJump.get())).active(animationActive).category(category);
-        this.keys().register(Keys.JUMP_BACKWARD, () -> this.animationView.setTick(this.animationView.getTick() - BBSSettings.editorJump.get())).active(animationActive).category(category);
-
         /* Ctrl+Z / Ctrl+Y over everything, focus-independent (mirrors the film editor) */
         this.add(new UIModelEditorUndoKeys(this).full(this));
 
@@ -308,6 +191,27 @@ public class UIModelEditorPanel extends UIDataDashboardPanel<ModelEditorData>
     {
         return this.mode;
     }
+
+    /**
+     * The shared sidebar host — the three mode editors stack inside it. Animation
+     * mode shrinks its height (via this accessor) to make room for the dope sheet.
+     */
+    public UIElement getSidebar()
+    {
+        return this.sidebar;
+    }
+
+    /**
+     * The panel's editor area — the layer host for the viewport and the editors'
+     * floating controls. The editors use it to lay out and re-flow those controls.
+     */
+    public UIElement getEditorArea()
+    {
+        return this.editor;
+    }
+
+    /* Edit chokepoints — the mode editors route their edits here so the shared
+     * undo history and dirty state stay in one place. */
 
     /**
      * A config value changed: flag unsaved changes and re-apply the config
@@ -563,280 +467,24 @@ public class UIModelEditorPanel extends UIDataDashboardPanel<ModelEditorData>
         }
     }
 
-    /**
-     * Pose the viewport's model for this frame: the sneaking pose while the
-     * sneaking pose config tab is open, the playing animation in animation mode,
-     * the plain bind pose otherwise.
-     */
-    private void prepareModelPose(ModelInstance model)
-    {
-        if (this.data == null)
-        {
-            return;
-        }
-
-        if (this.mode == Mode.CONFIGURATION && this.configView.isSneakingPoseSelected())
-        {
-            model.getModel().applyPose(this.data.config.sneakingPose.get());
-        }
-        else if (this.mode == Mode.ANIMATION)
-        {
-            this.animationView.applyPlayback(model);
-        }
-    }
-
-    /**
-     * A bone was clicked in the viewport: route the selection to whichever
-     * mode is active.
-     */
-    private void pickBone(String bone)
-    {
-        if (this.mode == Mode.MODEL)
-        {
-            this.modelView.selectGroup(bone);
-        }
-        else if (this.mode == Mode.ANIMATION)
-        {
-            this.animationView.selectGroup(bone);
-            this.selectBoneKeyframes(bone);
-        }
-        else if (this.mode == Mode.CONFIGURATION)
-        {
-            /* on the armor/held-items tabs a bone click attaches the active slot to it
-             * (so the gizmo has somewhere to hang); elsewhere it picks the pose bone */
-            if (this.configView.isArmorSelected() || this.configView.isItemsSelected())
-            {
-                this.configView.selectSlotBone(bone);
-            }
-            else
-            {
-                this.configView.selectPoseBone(bone);
-            }
-        }
-    }
-
-    /**
-     * A cube or mesh was clicked in the model viewport: select that individual
-     * element's row in the outliner (a plain click drills into elements, holding
-     * shift selects the group instead — see the renderer's picking).
-     */
-    private void pickElement(UIModelEditorRenderer.PickedElement pick)
-    {
-        this.modelView.selectElement(pick.cube(), pick.mesh());
-    }
-
-    /**
-     * Clicking a bone in the animation viewport selects, in the dope sheet, the
-     * single keyframe nearest the playhead across all of the bone's transform
-     * tracks (translate, scale or rotate — whichever has the closest one).
-     */
-    private void selectBoneKeyframes(String bone)
-    {
-        if (bone == null || bone.isEmpty())
-        {
-            return;
-        }
-
-        UIKeyframeDopeSheet dope = this.keyframeEditor.view.getDopeSheet();
-        int tick = Math.round(this.animationView.getTick());
-
-        UIKeyframeSheet bestSheet = null;
-        Keyframe best = null;
-        float bestDistance = Float.MAX_VALUE;
-
-        for (UIKeyframeSheet sheet : dope.getSheets())
-        {
-            if (sheet.id == null || !this.sheetBone(sheet).equals(bone))
-            {
-                continue;
-            }
-
-            /* findSegment already returns a fully set-up segment */
-            KeyframeSegment segment = sheet.channel.findSegment(tick);
-            Keyframe closest = segment == null ? null : segment.getClosest();
-
-            if (closest != null)
-            {
-                float distance = Math.abs(closest.getTick() - tick);
-
-                if (distance < bestDistance)
-                {
-                    bestDistance = distance;
-                    best = closest;
-                    bestSheet = sheet;
-                }
-            }
-        }
-
-        this.selectSingleKeyframe(dope, bestSheet, best);
-    }
-
-    /**
-     * Posing a bone with the gizmo selects, in the dope sheet, the keyframe it
-     * just wrote on the matching channel ({@code translate}/{@code scale}/{@code
-     * rotate}), so the value fields track the transform being edited.
-     */
-    public void selectChannelKeyframe(String bone, String channelId, int tick)
-    {
-        UIKeyframeDopeSheet dope = this.keyframeEditor.view.getDopeSheet();
-        UIKeyframeSheet sheet = dope.getSheet(bone + "/" + channelId);
-        Keyframe keyframe = null;
-
-        if (sheet != null)
-        {
-            /* findSegment already returns a fully set-up segment */
-            KeyframeSegment segment = sheet.channel.findSegment(tick);
-
-            keyframe = segment == null ? null : segment.getClosest();
-        }
-
-        this.selectSingleKeyframe(dope, sheet, keyframe);
-    }
-
-    /** The bone id a dope sheet track belongs to (its id is {@code bone/channel}). */
-    private String sheetBone(UIKeyframeSheet sheet)
-    {
-        int slash = sheet.id.lastIndexOf('/');
-
-        return slash >= 0 ? sheet.id.substring(0, slash) : sheet.id;
-    }
-
-    /** Replace the dope sheet's selection with a single keyframe (or clear it if none). */
-    private void selectSingleKeyframe(UIKeyframeDopeSheet dope, UIKeyframeSheet sheet, Keyframe keyframe)
-    {
-        dope.clearSelection();
-
-        if (sheet != null && keyframe != null)
-        {
-            sheet.selection.add(keyframe);
-            dope.reveal(sheet);
-        }
-
-        dope.pickSelected();
-    }
-
-    /**
-     * The gizmo's target group: model mode's outliner selection, or the bone
-     * picked for posing in animation mode.
-     */
-    private ModelGroup getGizmoGroup()
-    {
-        if (this.mode == Mode.MODEL)
-        {
-            /* the owning group of a selected cube (so the cube gizmo can walk to
-             * its frame), or the selected group itself */
-            return this.modelView.getGizmoOwnerGroup();
-        }
-        else if (this.mode == Mode.ANIMATION)
-        {
-            return this.animationView.getSelectedGroup();
-        }
-        else if (this.mode == Mode.CONFIGURATION)
-        {
-            /* the armor/held-items slot's bone (its gizmo edits the slot transform),
-             * else the sneaking pose bone — whichever config tab is open */
-            ModelGroup slotGroup = this.configView.getSlotGizmoGroup();
-
-            return slotGroup != null ? slotGroup : this.configView.getPoseGizmoGroup();
-        }
-
-        return null;
-    }
-
-    /**
-     * The transform editor the viewport gizmo drives, by mode: the posed bone in
-     * animation mode, the sneaking pose bone on the configuration tab, or the
-     * selected group/cube/mesh in model mode.
-     */
-    private UIGizmoTransformEditor getGizmoTransform()
-    {
-        return switch (this.mode)
-        {
-            case ANIMATION -> this.animationView.getPoseTransform();
-            case CONFIGURATION -> this.configView.isSlotGizmoActive() ? this.configView.getSlotGizmo() : this.configView.getPoseGizmo();
-            default -> this.modelView.getActiveTransform();
-        };
-    }
-
-    /**
-     * The keyframe currently selected in the dope sheet, or null. The animation
-     * sidebar's value fields mirror it.
-     */
-    public Keyframe getSelectedKeyframe()
-    {
-        return this.keyframeEditor.view.getGraph().getSelected();
-    }
-
-    /**
-     * The selected animation changed (or its parts did) — rebuild the dope
-     * sheet: one collapsible group per animated bone with its three transform
-     * channels (translate, scale, rotate).
-     */
-    public void animationPicked(Animation animation)
-    {
-        UIKeyframes view = this.keyframeEditor.view;
-
-        view.removeAllSheets();
-
-        this.playIcon.setEnabled(animation != null);
-
-        if (animation != null && this.data != null && this.data.getModelInstance().getModel() instanceof Model model)
-        {
-            for (String key : model.getGroupKeysInHierarchyOrder())
-            {
-                AnimationPart part = animation.parts.get(key);
-
-                /* every bone gets a track by default, so the whole rig shows in
-                 * the dope sheet; empty parts are skipped on save */
-                if (part == null)
-                {
-                    part = new AnimationPart(animation.parser);
-                    animation.parts.put(key, part);
-                }
-
-                UIKeyframeGroup group = new UIKeyframeGroup(IKey.raw(key), Colors.WHITE);
-
-                group.rememberAs("model_editor_animation_" + key);
-
-                for (int i = 0; i < part.channels.size(); i++)
-                {
-                    KeyframeChannel<MolangVector> channel = part.channels.get(i);
-
-                    group.add(new UIKeyframeSheet(key + "/" + channel.getId(), this.channelLabel(channel.getId()), CHANNEL_COLORS[i % CHANNEL_COLORS.length], false, channel, null));
-                }
-
-                view.addElement(group);
-            }
-        }
-
-        view.resetView();
-    }
-
-    /**
-     * A friendly label for a transform channel's dope sheet track.
-     */
-    private IKey channelLabel(String id)
-    {
-        return switch (id)
-        {
-            case "translate" -> UIKeys.TRANSFORMS_TRANSLATE;
-            case "scale" -> UIKeys.TRANSFORMS_SCALE;
-            case "rotate" -> UIKeys.TRANSFORMS_ROTATE;
-            default -> IKey.raw(id);
-        };
-    }
-
     @Override
     public void update()
     {
         super.update();
 
-        if (this.mode == Mode.ANIMATION)
+        if (this.activeEditor != null)
         {
-            this.animationView.updatePlayback();
+            this.activeEditor.tick();
         }
     }
 
+    /**
+     * Switch the active mode: deactivate the current editor, clear the shared
+     * viewport's interactions, then activate the new one — which shows its
+     * controls, installs its own viewport configuration and applies its layout.
+     * Falls back to configuration mode when the requested one isn't available
+     * for this model's format.
+     */
     public void setMode(Mode mode)
     {
         if (!this.isModeAvailable(mode))
@@ -846,82 +494,29 @@ public class UIModelEditorPanel extends UIDataDashboardPanel<ModelEditorData>
 
         this.mode = mode;
 
-        this.configView.setVisible(mode == Mode.CONFIGURATION);
-        this.modelView.setVisible(mode == Mode.MODEL);
-        this.animationView.setVisible(mode == Mode.ANIMATION);
+        IModelEditor next = this.editorFor(mode);
 
-        /* in animation mode the dope sheet takes the full-width bottom, so the
-         * sidebar (and the viewport that follows its height) shrink to sit above it */
-        this.sidebar.h(mode == Mode.ANIMATION ? ANIMATION_VIEWPORT_HEIGHT : 1F);
-        this.keyframeEditor.setVisible(mode == Mode.ANIMATION);
-        this.playIcon.setVisible(mode == Mode.ANIMATION);
-        this.viewportTools.setVisible(mode == Mode.MODEL);
-        this.editor.resize();
-
-        if (mode == Mode.ANIMATION)
+        if (this.activeEditor != null && this.activeEditor != next)
         {
-            /* rebuild the dope sheet so it matches the current bone hierarchy
-             * and names — the model may have changed in model mode meanwhile */
-            this.animationPicked(this.animationView.getSelectedAnimation());
-        }
-        else
-        {
-            this.animationView.stop();
+            this.activeEditor.deactivate();
         }
 
-        /* the right UV sidebar only belongs to model mode */
-        this.updateUVSidebar();
-    }
+        this.activeEditor = next;
 
-    /** Re-read the UV editor's fields — used after model-mode box UV relayouts. */
-    public void refreshUVEditor()
-    {
-        if (this.uvEditor != null)
-        {
-            this.uvEditor.refreshFaces();
-        }
-    }
-
-    /**
-     * The right UV sidebar is present throughout model mode and hidden in the other
-     * modes. It binds to the selected cube, or to null when a group/mesh is picked —
-     * in which case the editor disables itself rather than the sidebar disappearing.
-     * Showing/hiding shrinks the viewport (its width is computed from the sidebar's
-     * left edge), so only re-flow the layout when the shown state actually changes.
-     */
-    public void updateUVSidebar()
-    {
-        boolean show = this.mode == Mode.MODEL;
-
-        this.uvEditor.setCube(show ? this.modelView.getSelectedCube() : null);
-
-        if (show == this.uvSidebarShown)
-        {
-            return;
-        }
-
-        this.uvSidebarShown = show;
-        this.uvSidebar.setVisible(show);
-        this.uvDraggable.setVisible(show);
-
-        if (show)
-        {
-            this.uvSidebar.w(uvSidebarWidth);
-            this.renderer.wTo(this.uvSidebar.area, 0F, -UIConstants.MARGIN);
-        }
-        else
-        {
-            this.uvSidebar.w(0F);
-            this.renderer.wTo(this.editor.area, 1F);
-        }
+        this.renderer.resetInteractions();
+        next.activate();
 
         this.editor.resize();
+    }
 
-        /* the map can only fit itself once its area is laid out (i.e. after this resize) */
-        if (show)
+    private IModelEditor editorFor(Mode mode)
+    {
+        return switch (mode)
         {
-            this.uvEditor.fitCanvas();
-        }
+            case MODEL -> this.modelView;
+            case ANIMATION -> this.animationView;
+            default -> this.configView;
+        };
     }
 
     public boolean isModeAvailable(Mode mode)
@@ -1053,31 +648,14 @@ public class UIModelEditorPanel extends UIDataDashboardPanel<ModelEditorData>
         this.renderTopBarButton(context, this.openOverlay, false);
     }
 
-    /**
-     * Highlight the active viewport tool icon with an accent bar (no backdrop, so the
-     * icons sit directly over the 3D preview) — the accent mirrors the mode icons.
-     */
-    private void renderViewportTools(UIContext context)
+    @Override
+    public void resize()
     {
-        if (this.data == null || this.mode != Mode.MODEL)
-        {
-            return;
-        }
+        int top = this.getContentTopOffsetPx();
 
-        UIModelModeEditor.GizmoTool tool = this.modelView.getTool();
+        this.splash.y(top).h(1F, -top);
 
-        this.renderToolButton(context, this.translateToolIcon, tool == UIModelModeEditor.GizmoTool.TRANSLATE);
-        this.renderToolButton(context, this.pivotToolIcon, tool == UIModelModeEditor.GizmoTool.PIVOT);
-    }
-
-    private void renderToolButton(UIContext context, UIIcon icon, boolean active)
-    {
-        if (active)
-        {
-            UIIcon.renderHighlight(context.batcher, icon.area, Direction.LEFT);
-        }
-
-        icon.active(active);
+        super.resize();
     }
 
     @Override
@@ -1090,26 +668,11 @@ public class UIModelEditorPanel extends UIDataDashboardPanel<ModelEditorData>
         {
             this.editor.area.render(context.batcher, BBSColors.a50());
             /* the sidebar drops to a deeper surface so its a100 sections (and
-             * the a25 inputs inside them) read as raised rather than blending in */
+             * the a25 inputs inside them) read as raised rather than blending in
+             * (model mode's UV sidebar paints its own matching surface) */
             this.sidebar.area.render(context.batcher, BBSColors.a25());
-
-            /* the right UV sidebar shares the same deeper surface when shown */
-            if (this.uvSidebarShown)
-            {
-                this.uvSidebar.area.render(context.batcher, BBSColors.a25());
-            }
         }
 
         super.render(context);
-    }
-
-    @Override
-    public void resize()
-    {
-        int top = this.getContentTopOffsetPx();
-
-        this.splash.y(top).h(1F, -top);
-
-        super.resize();
     }
 }

@@ -1,7 +1,8 @@
-package mchorse.bbs_mod.ui.model_editor;
+package mchorse.bbs_mod.ui.model_editor.config;
 
 import mchorse.bbs_mod.BBSColors;
 import mchorse.bbs_mod.cubic.IModel;
+import mchorse.bbs_mod.cubic.ModelInstance;
 import mchorse.bbs_mod.cubic.data.model.Model;
 import mchorse.bbs_mod.cubic.data.model.ModelGroup;
 import mchorse.bbs_mod.cubic.editor.ModelEditorData;
@@ -11,36 +12,31 @@ import mchorse.bbs_mod.cubic.model.View;
 import mchorse.bbs_mod.cubic.model.config.ValueArmorSlot;
 import mchorse.bbs_mod.cubic.model.config.ValueArmorSlots;
 import mchorse.bbs_mod.cubic.model.config.ValueModelConfig;
-import mchorse.bbs_mod.data.types.MapType;
 import mchorse.bbs_mod.l10n.keys.IKey;
 import mchorse.bbs_mod.resources.Link;
 import mchorse.bbs_mod.ui.UIKeys;
 import mchorse.bbs_mod.ui.framework.UIContext;
-import mchorse.bbs_mod.ui.framework.elements.UIElement;
 import mchorse.bbs_mod.ui.framework.elements.UIPanelBase;
+import mchorse.bbs_mod.ui.framework.elements.UIScrollView;
 import mchorse.bbs_mod.ui.framework.elements.buttons.UIButton;
 import mchorse.bbs_mod.ui.framework.elements.buttons.UICirculate;
 import mchorse.bbs_mod.ui.framework.elements.buttons.UIToggle;
 import mchorse.bbs_mod.ui.framework.elements.context.UISearchListContextMenu;
-import mchorse.bbs_mod.ui.framework.elements.input.UIPropTransform;
 import mchorse.bbs_mod.ui.framework.elements.input.UITexturePicker;
 import mchorse.bbs_mod.ui.framework.elements.input.UITrackpad;
 import mchorse.bbs_mod.ui.framework.elements.input.gizmo.UIGizmoTransformEditor;
 import mchorse.bbs_mod.ui.framework.elements.input.list.UIStringList;
 import mchorse.bbs_mod.ui.framework.elements.input.text.UITextbox;
-import mchorse.bbs_mod.ui.framework.elements.UIScrollView;
+import mchorse.bbs_mod.ui.model_editor.IModelEditor;
+import mchorse.bbs_mod.ui.model_editor.UIModelEditorPanel;
+import mchorse.bbs_mod.ui.model_editor.UIModelEditorRenderer;
 import mchorse.bbs_mod.ui.utils.Label;
 import mchorse.bbs_mod.ui.utils.UI;
 import mchorse.bbs_mod.ui.utils.UIConstants;
 import mchorse.bbs_mod.ui.utils.icons.Icon;
 import mchorse.bbs_mod.ui.utils.icons.Icons;
-import mchorse.bbs_mod.ui.utils.pose.UIPoseEditor;
 import mchorse.bbs_mod.utils.CollectionUtils;
 import mchorse.bbs_mod.utils.Direction;
-import mchorse.bbs_mod.utils.MathUtils;
-import mchorse.bbs_mod.utils.pose.PoseTransform;
-import mchorse.bbs_mod.utils.pose.Transform;
-import org.joml.Vector3f;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -54,9 +50,9 @@ import java.util.function.Supplier;
  * into the document's config values, marks the document dirty and re-applies
  * the config onto the working copy so the viewport previews it live.
  */
-public class UIModelConfigEditor extends UIPanelBase<UIScrollView>
+public class UIModelConfigEditor extends UIPanelBase<UIScrollView> implements IModelEditor
 {
-    private final UIModelEditorPanel panel;
+    public final UIModelEditorPanel panel;
 
     /* General */
     private UIToggle procedural;
@@ -120,6 +116,91 @@ public class UIModelConfigEditor extends UIPanelBase<UIScrollView>
         /* Open the general tab by default; fill() deliberately leaves the current
          * selection alone, so switching models keeps you on the same tab */
         this.setPanel(this.panels.get(0));
+
+        /* hidden until configuration mode is activated (see activate) */
+        this.setVisible(false);
+    }
+
+    public ModelEditorData getData()
+    {
+        return this.data;
+    }
+
+    /* Mode lifecycle */
+
+    @Override
+    public void activate()
+    {
+        this.setVisible(true);
+
+        /* Configuration mode drives the viewport gizmo onto the armor/held-items
+         * slot or the sneaking pose bone, previews sample gear on the armor/items
+         * tabs, and replaces the viewport with a first-person arm view on that tab.
+         * The pose (translate applied via translateGroup, which negates X) runs in
+         * channel space, like animation mode. */
+        UIModelEditorRenderer renderer = this.panel.renderer;
+
+        renderer.setupGizmo(() -> this.data != null, this::getGizmoGroup, this::getGizmoTransform, this::selectViewportBone, () -> true);
+        renderer.setupArmorSlotGizmo(this::isSlotGizmoActive, this::isItemsSelected);
+        renderer.setupEquipmentPreview(this::isArmorSelected, this::isItemsSelected);
+        renderer.setupFirstPersonPreview(this::isFirstPersonSelected, this::getFirstPersonSlot, this::isFirstPersonMainHand);
+        renderer.setPosePreparer(this::preparePose);
+    }
+
+    @Override
+    public void deactivate()
+    {
+        this.setVisible(false);
+    }
+
+    /**
+     * The bone group the viewport gizmo edits in configuration mode: the
+     * armor/held-items slot's bone (its gizmo edits the slot transform), else the
+     * sneaking pose bone — whichever config tab is open.
+     */
+    private ModelGroup getGizmoGroup()
+    {
+        ModelGroup slotGroup = this.getSlotGizmoGroup();
+
+        return slotGroup != null ? slotGroup : this.getPoseGizmoGroup();
+    }
+
+    /**
+     * The transform editor the viewport gizmo drives in configuration mode: the
+     * active armor/item slot's, or the sneaking pose's.
+     */
+    private UIGizmoTransformEditor getGizmoTransform()
+    {
+        return this.isSlotGizmoActive() ? this.getSlotGizmo() : this.getPoseGizmo();
+    }
+
+    /**
+     * Route a viewport bone click in configuration mode: on the armor/held-items
+     * tabs it attaches the active slot to the bone (so the gizmo has somewhere to
+     * hang), elsewhere it picks the sneaking pose bone.
+     */
+    private void selectViewportBone(String bone)
+    {
+        if (this.isArmorSelected() || this.isItemsSelected())
+        {
+            this.selectSlotBone(bone);
+        }
+        else
+        {
+            this.selectPoseBone(bone);
+        }
+    }
+
+    /**
+     * Pose the viewport model for configuration mode: the sneaking pose while its
+     * tab is open, the plain bind pose otherwise.
+     */
+    private void preparePose(ModelInstance model)
+    {
+        if (this.isSneakingPoseSelected())
+        {
+            model.getModel().applyPose(this.config().sneakingPose.get());
+        }
     }
 
     @Override
@@ -208,7 +289,7 @@ public class UIModelConfigEditor extends UIPanelBase<UIScrollView>
             this.armorTypes.add(type.name().toLowerCase());
         }
 
-        this.armorSlot = new UISlotEditor(true);
+        this.armorSlot = new UISlotEditor(this, true);
 
         this.armorView = this.tab(UIKeys.MODEL_EDITOR_CONFIG_ARMOR, Icons.USER);
 
@@ -243,7 +324,7 @@ public class UIModelConfigEditor extends UIPanelBase<UIScrollView>
             }
         });
 
-        this.itemSlot = new UISlotEditor(false);
+        this.itemSlot = new UISlotEditor(this, false);
 
         this.itemsView = this.tab(UIKeys.MODEL_EDITOR_CONFIG_ITEMS, Icons.BLOCK);
 
@@ -256,7 +337,7 @@ public class UIModelConfigEditor extends UIPanelBase<UIScrollView>
         this.fpHand.addLabel(UIKeys.MODEL_EDITOR_CONFIG_MAIN_HAND);
         this.fpHand.addLabel(UIKeys.MODEL_EDITOR_CONFIG_OFF_HAND);
 
-        this.fpSlot = new UISlotEditor(true);
+        this.fpSlot = new UISlotEditor(this, true);
 
         this.fpView = this.tab(UIKeys.MODEL_EDITOR_CONFIG_FIRST_PERSON, Icons.CAMERA);
 
@@ -397,7 +478,7 @@ public class UIModelConfigEditor extends UIPanelBase<UIScrollView>
 
     private void createSneakingPose()
     {
-        this.poseEditor = new UISneakingPoseEditor();
+        this.poseEditor = new UISneakingPoseEditor(this);
 
         this.poseView = this.tab(UIKeys.MODEL_EDITOR_CONFIG_SNEAKING_POSE, Icons.POSE);
         this.poseView.add(this.poseEditor);
@@ -437,7 +518,7 @@ public class UIModelConfigEditor extends UIPanelBase<UIScrollView>
      * document dirty and re-apply the config onto the working copy so the
      * viewport reflects it immediately.
      */
-    private void editConfig(Consumer<ValueModelConfig> edit)
+    public void editConfig(Consumer<ValueModelConfig> edit)
     {
         if (this.data == null)
         {
@@ -448,7 +529,7 @@ public class UIModelConfigEditor extends UIPanelBase<UIScrollView>
         this.panel.configChanged();
     }
 
-    private void pickBone(String current, boolean allowNone, Consumer<String> callback)
+    public void pickBone(String current, boolean allowNone, Consumer<String> callback)
     {
         List<Label<String>> labels = new ArrayList<>();
 
@@ -539,7 +620,7 @@ public class UIModelConfigEditor extends UIPanelBase<UIScrollView>
      * The slot editor whose gizmo the viewport drives: the armor or held-items tab's
      * (both preview sample gear the gizmo can drag), or null off those tabs.
      */
-    private UISlotEditor getActiveSlotEditor()
+    public UISlotEditor getActiveSlotEditor()
     {
         if (this.isArmorSelected())
         {
@@ -772,307 +853,6 @@ public class UIModelConfigEditor extends UIPanelBase<UIScrollView>
         for (Map.Entry<String, String> entry : this.config().pickingOverrides.get().entrySet())
         {
             this.pickingOverrides.add(entry.getKey() + " → " + entry.getValue());
-        }
-    }
-
-    /**
-     * Edits one armor/item attachment slot: whether it exists (for nullable
-     * hosts), which bone it hangs off, and its transform.
-     */
-    private class UISlotEditor extends UIElement
-    {
-        public UIToggle enabled;
-        public UIButton bone;
-        public UIPropTransform transform;
-        public UIGizmoTransformEditor gizmo;
-
-        private Supplier<ArmorSlot> getter;
-        private Consumer<ArmorSlot> setter;
-
-        public UISlotEditor(boolean toggleable)
-        {
-            this.enabled = new UIToggle(UIKeys.MODEL_EDITOR_CONFIG_ENABLED, (b) ->
-            {
-                if (this.setter != null)
-                {
-                    UIModelConfigEditor.this.editConfig((config) -> this.setter.accept(b.getValue() ? new ArmorSlot() : null));
-                    this.fill();
-                }
-            });
-            this.bone = new UIButton(UIKeys.MODEL_EDITOR_CONFIG_PICK_BONE, (b) ->
-            {
-                ArmorSlot slot = this.getSlot();
-
-                if (slot != null)
-                {
-                    UIModelConfigEditor.this.pickBone(slot.group, false, (bone) ->
-                    {
-                        UIModelConfigEditor.this.editConfig((config) -> slot.group = bone);
-                        this.fill();
-                    });
-                }
-            });
-            this.transform = new UIPropTransform();
-            this.transform.callbacks(() -> {}, UIModelConfigEditor.this.panel::configChanged);
-
-            /* The slot's transform can be dragged in 3D through the viewport gizmo. Its
-             * proxy IS the slot transform (translate in blocks, rotate in radians —
-             * exactly what the equipment renderer applies), so a drag edits it in place.
-             * Gated on the slot having a bone so the gizmo has somewhere to sit; added
-             * after the trackpad so it wins G/S/R in the reverse-add key dispatch. */
-            this.gizmo = new UIGizmoTransformEditor();
-            /* Only the slot editor the viewport is actually driving (the open armor / held-items
-             * tab's) answers G/S/R — so the first-person tab's editor, which shares this class but
-             * has no viewport gizmo, doesn't grab the keys. */
-            this.gizmo.enableHotkeys(() -> UIModelConfigEditor.this.getActiveSlotEditor() == this && this.hasBoundBone());
-            this.gizmo.callbacks(() -> {}, this::gizmoChanged);
-            this.gizmo.hotkeyDrag(() -> UIModelConfigEditor.this.panel.renderer.buildGizmoDrag());
-
-            this.column(UIConstants.MARGIN).vertical().stretch();
-
-            if (toggleable)
-            {
-                this.add(this.enabled);
-            }
-
-            this.add(this.bone, this.transform, this.gizmo);
-        }
-
-        private ArmorSlot getSlot()
-        {
-            return this.getter == null ? null : this.getter.get();
-        }
-
-        public UIGizmoTransformEditor getGizmo()
-        {
-            return this.gizmo;
-        }
-
-        private boolean hasBoundBone()
-        {
-            ArmorSlot slot = this.getSlot();
-
-            return slot != null && !slot.group.isEmpty();
-        }
-
-        /**
-         * A gizmo drag modified the slot's transform in place: mark the document dirty
-         * (re-applies the config, so the previewed gear follows) and refresh the trackpad
-         * rows to match.
-         */
-        private void gizmoChanged()
-        {
-            ArmorSlot slot = this.getSlot();
-
-            if (slot == null)
-            {
-                return;
-            }
-
-            UIModelConfigEditor.this.panel.configChanged();
-            this.transform.setTransform(slot.transform);
-        }
-
-        public void setTarget(Supplier<ArmorSlot> getter, Consumer<ArmorSlot> setter)
-        {
-            this.getter = getter;
-            this.setter = setter;
-
-            this.fill();
-        }
-
-        public void fill()
-        {
-            ArmorSlot slot = this.getSlot();
-
-            this.enabled.setValue(slot != null);
-            this.enabled.setEnabled(this.setter != null || slot != null);
-            this.bone.setEnabled(slot != null);
-            this.bone.label = slot == null || slot.group.isEmpty() ? UIKeys.MODEL_EDITOR_CONFIG_PICK_BONE : IKey.raw(slot.group);
-            this.transform.setTransform(slot == null ? null : slot.transform);
-            /* the gizmo needs a bone to hang the gear off of, so it's live only once one is picked */
-            this.gizmo.setTransform(this.hasBoundBone() ? slot.transform : null);
-        }
-    }
-
-    /**
-     * The sneaking pose editor: a plain pose editor whose edits mark the
-     * document dirty (the pose object itself is shared with the config value,
-     * so no copying is involved).
-     */
-    private class UISneakingPoseEditor extends UIPoseEditor
-    {
-        /* The bone is posed in 3D through the viewport gizmo; this bare controller
-         * drives it (no trackpad of its own — those rows are the pose editor's own).
-         * It edits a proxy in the APPLIED frame (bind pose + pose offset), the same
-         * frame buildGizmoDrag samples, so the gizmo sits on the posed bone and its
-         * drag math stays consistent; gizmoChanged strips the bind pose back out. */
-        private final UIGizmoTransformEditor gizmo;
-        private final Transform gizmoProxy = new Transform();
-
-        public UISneakingPoseEditor()
-        {
-            this.gizmo = new UIGizmoTransformEditor();
-            this.gizmo.enableHotkeys(() -> this.getGizmoGroup() != null);
-            this.gizmo.callbacks(() -> {}, this::gizmoChanged);
-            this.gizmo.hotkeyDrag(() -> UIModelConfigEditor.this.panel.renderer.buildGizmoDrag());
-            /* refresh the proxy at the start of every gesture, so it picks up any
-             * trackpad edits made since the bone was selected */
-            this.gizmo.editStart(this::refreshGizmoProxy);
-
-            /* Added after the pose editor's own fields (incl. its trackpad transform),
-             * so it wins G/S/R over them in the reverse-add key dispatch — posing goes
-             * through the viewport gizmo, the trackpads stay for numeric input. */
-            this.add(this.gizmo);
-        }
-
-        /** The gizmo controller the viewport drives (see {@link UIModelConfigEditor#getPoseGizmo()}). */
-        public UIGizmoTransformEditor getGizmo()
-        {
-            return this.gizmo;
-        }
-
-        /** The selected (primary) pose bone's group, or null when nothing is picked or the model isn't a {@link Model}. */
-        public ModelGroup getGizmoGroup()
-        {
-            String bone = this.getGroup();
-
-            if (bone == null || UIModelConfigEditor.this.data == null)
-            {
-                return null;
-            }
-
-            return UIModelConfigEditor.this.data.getModelInstance().getModel() instanceof Model model ? model.getGroup(bone) : null;
-        }
-
-        @Override
-        protected void pickBones(List<String> bones)
-        {
-            super.pickBones(bones);
-
-            /* re-target the gizmo at the newly selected bone */
-            this.refreshGizmoProxy();
-        }
-
-        /**
-         * Load the selected bone's pose into the gizmo proxy in the APPLIED frame
-         * (bind pose + pose offset). {@code applyPose} adds the pose translate
-         * through the render's X-negating {@code translateGroup} (so, like an
-         * animation channel, the gizmo runs in channel space), but adds the pose
-         * rotation straight on top of the bind rotation with no sign flip — so the
-         * rotation proxy is un-negated (unlike animation mode).
-         */
-        private void refreshGizmoProxy()
-        {
-            ModelGroup group = this.getGizmoGroup();
-
-            if (group == null || this.getPose() == null)
-            {
-                this.gizmo.setTransform(null);
-
-                return;
-            }
-
-            PoseTransform pose = this.getTransform(this.getGroup());
-            Transform initial = group.initial;
-
-            this.gizmoProxy.translate.set(
-                initial.translate.x + pose.translate.x,
-                initial.translate.y + pose.translate.y,
-                initial.translate.z + pose.translate.z
-            );
-            this.gizmoProxy.scale.set(
-                initial.scale.x + pose.scale.x - 1F,
-                initial.scale.y + pose.scale.y - 1F,
-                initial.scale.z + pose.scale.z - 1F
-            );
-            this.gizmoProxy.rotate.set(
-                MathUtils.toRad(initial.rotate.x) + pose.rotate.x,
-                MathUtils.toRad(initial.rotate.y) + pose.rotate.y,
-                MathUtils.toRad(initial.rotate.z) + pose.rotate.z
-            );
-
-            this.gizmo.setTransform(this.gizmoProxy);
-        }
-
-        /**
-         * A gizmo edit came in: strip the bind pose back out of the proxy to
-         * recover the pose offset, write it into the selected bone's transform,
-         * mark the document dirty and refresh the trackpad rows to match.
-         */
-        private void gizmoChanged()
-        {
-            ModelGroup group = this.getGizmoGroup();
-
-            if (group == null || this.getPose() == null)
-            {
-                return;
-            }
-
-            PoseTransform pose = this.getTransform(this.getGroup());
-            Transform initial = group.initial;
-
-            pose.translate.set(
-                this.gizmoProxy.translate.x - initial.translate.x,
-                this.gizmoProxy.translate.y - initial.translate.y,
-                this.gizmoProxy.translate.z - initial.translate.z
-            );
-            pose.scale.set(
-                this.gizmoProxy.scale.x - initial.scale.x + 1F,
-                this.gizmoProxy.scale.y - initial.scale.y + 1F,
-                this.gizmoProxy.scale.z - initial.scale.z + 1F
-            );
-            pose.rotate.set(
-                this.gizmoProxy.rotate.x - MathUtils.toRad(initial.rotate.x),
-                this.gizmoProxy.rotate.y - MathUtils.toRad(initial.rotate.y),
-                this.gizmoProxy.rotate.z - MathUtils.toRad(initial.rotate.z)
-            );
-
-            UIModelConfigEditor.this.panel.configChanged();
-
-            /* keep the trackpad rows in step with the gizmo */
-            this.transform.setTransform(pose);
-        }
-
-        @Override
-        protected UIPropTransform createTransformEditor()
-        {
-            return super.createTransformEditor().callbacks(() -> {}, UIModelConfigEditor.this.panel::configChanged);
-        }
-
-        @Override
-        protected void setFix(PoseTransform transform, float value)
-        {
-            super.setFix(transform, value);
-            UIModelConfigEditor.this.panel.configChanged();
-        }
-
-        @Override
-        protected void setColor(PoseTransform transform, int value)
-        {
-            super.setColor(transform, value);
-            UIModelConfigEditor.this.panel.configChanged();
-        }
-
-        @Override
-        protected void setLighting(PoseTransform poseTransform, boolean value)
-        {
-            super.setLighting(poseTransform, value);
-            UIModelConfigEditor.this.panel.configChanged();
-        }
-
-        @Override
-        protected void applyPoseData(MapType data)
-        {
-            super.applyPoseData(data);
-            UIModelConfigEditor.this.panel.configChanged();
-        }
-
-        @Override
-        protected void performFlip()
-        {
-            super.performFlip();
-            UIModelConfigEditor.this.panel.configChanged();
         }
     }
 }

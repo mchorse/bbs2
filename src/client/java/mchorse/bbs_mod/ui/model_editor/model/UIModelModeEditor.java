@@ -1,5 +1,6 @@
-package mchorse.bbs_mod.ui.model_editor;
+package mchorse.bbs_mod.ui.model_editor.model;
 
+import mchorse.bbs_mod.BBSColors;
 import mchorse.bbs_mod.cubic.data.model.Model;
 import mchorse.bbs_mod.cubic.data.model.ModelCube;
 import mchorse.bbs_mod.cubic.data.model.ModelData;
@@ -9,6 +10,7 @@ import mchorse.bbs_mod.cubic.editor.ModelEditorData;
 import mchorse.bbs_mod.cubic.editor.ModelFormat;
 import mchorse.bbs_mod.l10n.keys.IKey;
 import mchorse.bbs_mod.ui.UIKeys;
+import mchorse.bbs_mod.ui.framework.UIContext;
 import mchorse.bbs_mod.ui.framework.elements.UIElement;
 import mchorse.bbs_mod.ui.framework.elements.UIScrollView;
 import mchorse.bbs_mod.ui.framework.elements.UISection;
@@ -20,15 +22,23 @@ import mchorse.bbs_mod.ui.framework.elements.input.list.UIStringList;
 import mchorse.bbs_mod.ui.framework.elements.input.text.UITextbox;
 import mchorse.bbs_mod.ui.framework.elements.overlay.UIOverlay;
 import mchorse.bbs_mod.ui.framework.elements.overlay.UIPromptOverlayPanel;
+import mchorse.bbs_mod.ui.framework.elements.utils.UIDraggable;
+import mchorse.bbs_mod.ui.framework.elements.utils.UIRenderable;
+import mchorse.bbs_mod.ui.model_editor.IModelEditor;
+import mchorse.bbs_mod.ui.model_editor.UIModelEditorPanel;
+import mchorse.bbs_mod.ui.model_editor.UIModelEditorRenderer;
+import mchorse.bbs_mod.ui.model_editor.UIModelUVEditor;
 import mchorse.bbs_mod.ui.utils.Label;
 import mchorse.bbs_mod.ui.utils.UI;
 import mchorse.bbs_mod.ui.utils.UIConstants;
 import mchorse.bbs_mod.ui.utils.icons.Icons;
 import mchorse.bbs_mod.utils.CollectionUtils;
+import mchorse.bbs_mod.utils.Direction;
 import mchorse.bbs_mod.utils.MathUtils;
 import mchorse.bbs_mod.utils.pose.Transform;
 import org.joml.Matrix3f;
 import org.joml.Vector3f;
+import org.lwjgl.glfw.GLFW;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -45,7 +55,7 @@ import java.util.function.Supplier;
  * <p>For OBJ and VOX models only the hierarchy and group transforms are
  * editable; their meshes come from the source file and stay locked.</p>
  */
-public class UIModelModeEditor extends UIScrollView
+public class UIModelModeEditor extends UIScrollView implements IModelEditor
 {
     /**
      * Which quantity the viewport gizmo (and the numeric rows) edit when they
@@ -57,12 +67,32 @@ public class UIModelModeEditor extends UIScrollView
         TRANSLATE, PIVOT
     }
 
+    /** Right UV sidebar width as a fraction of the editor area, persists per-session. */
+    private static float uvSidebarWidth = 0.22F;
+
     private final UIModelEditorPanel panel;
 
     private UIStringList tree;
 
     /** The gizmo tool, shared by all selection kinds; the viewport tool icons switch it. */
     private GizmoTool tool = GizmoTool.TRANSLATE;
+
+    /* Viewport controls that float over the shared 3D preview (they live in the
+     * panel's editor area, but model mode owns and drives them). The two gizmo
+     * tool icons switch what the gizmo drag moves; the right UV sidebar holds the
+     * UV editor and is shown throughout model mode (see updateUVSidebar). */
+    private UIIcon translateToolIcon;
+    private UIIcon pivotToolIcon;
+    private UIElement viewportTools;
+    private UIRenderable viewportToolsLayer;
+    private UIElement uvSidebar;
+    private UIModelUVEditor uvEditor;
+    private UIDraggable uvDraggable;
+    /** Whether the right UV sidebar is currently shown (so layout only re-flows on a change). */
+    private boolean uvSidebarShown;
+
+    /** Whether model mode is the active editor (drives the UV sidebar and the tool icons). */
+    private boolean active;
 
     /* Group properties: like the cube, the gizmo drives an invisible transform
      * controller off a radians-domain proxy (group transforms store rotation in
@@ -132,9 +162,205 @@ public class UIModelModeEditor extends UIScrollView
         this.createGroupSection();
         this.createCubeSection();
         this.createMeshSection();
+        this.createViewportControls();
+
+        /* hidden until model mode is activated (see activate) */
+        this.setVisible(false);
     }
 
     /* Construction */
+
+    /**
+     * Build the controls model mode floats over the shared viewport: the gizmo
+     * tool switch (top-left) and the right UV sidebar. They are added to the
+     * panel's editor area by the panel (which orders the whole layer stack); this
+     * editor owns their state, visibility, layout and rendering.
+     */
+    private void createViewportControls()
+    {
+        /* Gizmo tool switch in the viewport's top-left corner: Translate moves the
+         * whole construction, Pivot moves only the pivot point. The layer behind
+         * the icons paints the active tool's accent (see renderViewportTools). */
+        this.translateToolIcon = new UIIcon(Icons.ALL_DIRECTIONS, (b) -> this.setTool(GizmoTool.TRANSLATE));
+        this.pivotToolIcon = new UIIcon(Icons.ANCHOR, (b) -> this.setTool(GizmoTool.PIVOT));
+        this.translateToolIcon.tooltip(UIKeys.MODEL_EDITOR_TOOL_TRANSLATE, Direction.RIGHT);
+        this.pivotToolIcon.tooltip(UIKeys.MODEL_EDITOR_TOOL_PIVOT, Direction.RIGHT);
+        this.viewportTools = UI.column(this.translateToolIcon, this.pivotToolIcon);
+        this.viewportTools.relative(this.panel.renderer).w(20);
+        this.viewportTools.setVisible(false);
+        this.viewportToolsLayer = new UIRenderable(this::renderViewportTools);
+
+        /* Right UV sidebar: holds the UV editor, shown throughout model mode. Like
+         * the texture painter's preview host, the viewport's width is computed from
+         * this sidebar's left edge (see updateUVSidebar), so the panel adds it to the
+         * editor before the renderer for its area to resolve first. It paints its own
+         * deeper surface (behind its content) so it only shows while visible. */
+        this.uvSidebar = new UIElement();
+        this.uvSidebar.relative(this.panel.getEditorArea()).x(1F).anchor(1F, 0F).w(uvSidebarWidth).minW(180).h(1F);
+        this.uvSidebar.setVisible(false);
+
+        this.uvEditor = new UIModelUVEditor(this.panel);
+
+        UIScrollView uvContent = new UIScrollView();
+        uvContent.relative(this.uvSidebar).w(1F).h(1F);
+        uvContent.column(UIConstants.MARGIN).vertical().stretch().scroll().padding(UIConstants.SCROLL_PADDING);
+        uvContent.scroll.cancelScrolling().opposite();
+        uvContent.add(this.uvEditor);
+        this.uvSidebar.add(new UIRenderable(this::renderUVSidebarBackground), uvContent);
+
+        this.uvDraggable = new UIDraggable((context) ->
+        {
+            UIElement editor = this.panel.getEditorArea();
+            float w = MathUtils.clamp((editor.area.ex() - context.mouseX) / (float) editor.area.w, 0.15F, 0.5F);
+
+            uvSidebarWidth = w;
+            this.uvSidebar.w(w);
+            editor.resize();
+        });
+        this.uvDraggable.cursors(GLFW.GLFW_HRESIZE_CURSOR, GLFW.GLFW_HRESIZE_CURSOR);
+        this.uvDraggable.relative(this.uvSidebar).x(0F).y(0.5F).w(6).h(40).anchor(0.5F, 0.5F);
+        this.uvDraggable.setVisible(false);
+    }
+
+    /* Mode lifecycle */
+
+    @Override
+    public void activate()
+    {
+        this.active = true;
+        this.setVisible(true);
+
+        /* Model mode edits the rest transform (moveToGroupPivot, no X sign flip),
+         * so the gizmo runs in world space (not channel space); a plain viewport
+         * click drills into the individual cube/mesh (holding shift selects the
+         * group). No pose preparer — model mode shows the bind pose. */
+        UIModelEditorRenderer renderer = this.panel.renderer;
+
+        renderer.setupGizmo(() -> this.data != null, this::getGizmoOwnerGroup, this::getActiveTransform, this::selectGroup, () -> false);
+        renderer.setGizmoElement(this::isPivotedElementSelected);
+        renderer.setupElementPicking(() -> true, (pick) -> this.selectElement(pick.cube(), pick.mesh()));
+
+        this.viewportTools.setVisible(true);
+        this.updateUVSidebar();
+    }
+
+    @Override
+    public void deactivate()
+    {
+        this.active = false;
+        this.setVisible(false);
+        this.viewportTools.setVisible(false);
+
+        /* hide the UV sidebar and hand the viewport width back to the next mode */
+        this.updateUVSidebar();
+    }
+
+    /* Viewport controls (added to the editor area by the panel) */
+
+    public UIElement getUVSidebar()
+    {
+        return this.uvSidebar;
+    }
+
+    public UIDraggable getUVDraggable()
+    {
+        return this.uvDraggable;
+    }
+
+    public UIElement getViewportTools()
+    {
+        return this.viewportTools;
+    }
+
+    public UIRenderable getViewportToolsLayer()
+    {
+        return this.viewportToolsLayer;
+    }
+
+    /**
+     * The right UV sidebar is present throughout model mode and hidden in the other
+     * modes. It binds to the selected cube, or to null when a group/mesh is picked —
+     * in which case the editor disables itself rather than the sidebar disappearing.
+     * Showing/hiding shrinks the viewport (its width is computed from the sidebar's
+     * left edge), so only re-flow the layout when the shown state actually changes.
+     */
+    public void updateUVSidebar()
+    {
+        boolean show = this.active;
+
+        this.uvEditor.setCube(show ? this.getSelectedCube() : null);
+
+        if (show == this.uvSidebarShown)
+        {
+            return;
+        }
+
+        this.uvSidebarShown = show;
+        this.uvSidebar.setVisible(show);
+        this.uvDraggable.setVisible(show);
+
+        UIModelEditorRenderer renderer = this.panel.renderer;
+        UIElement editor = this.panel.getEditorArea();
+
+        if (show)
+        {
+            this.uvSidebar.w(uvSidebarWidth);
+            renderer.wTo(this.uvSidebar.area, 0F, -UIConstants.MARGIN);
+        }
+        else
+        {
+            this.uvSidebar.w(0F);
+            renderer.wTo(editor.area, 1F);
+        }
+
+        editor.resize();
+
+        /* the map can only fit itself once its area is laid out (i.e. after this resize) */
+        if (show)
+        {
+            this.uvEditor.fitCanvas();
+        }
+    }
+
+    /** Re-read the UV editor's fields — used after box UV relayouts. */
+    public void refreshUVEditor()
+    {
+        if (this.uvEditor != null)
+        {
+            this.uvEditor.refreshFaces();
+        }
+    }
+
+    /** The right UV sidebar's deeper surface, painted behind its content while it is shown. */
+    private void renderUVSidebarBackground(UIContext context)
+    {
+        this.uvSidebar.area.render(context.batcher, BBSColors.a25());
+    }
+
+    /**
+     * Highlight the active viewport tool icon with an accent bar (no backdrop, so the
+     * icons sit directly over the 3D preview) — the accent mirrors the mode icons.
+     */
+    private void renderViewportTools(UIContext context)
+    {
+        if (this.data == null || !this.active)
+        {
+            return;
+        }
+
+        this.renderToolButton(context, this.translateToolIcon, this.tool == GizmoTool.TRANSLATE);
+        this.renderToolButton(context, this.pivotToolIcon, this.tool == GizmoTool.PIVOT);
+    }
+
+    private void renderToolButton(UIContext context, UIIcon icon, boolean active)
+    {
+        if (active)
+        {
+            UIIcon.renderHighlight(context.batcher, icon.area, Direction.LEFT);
+        }
+
+        icon.active(active);
+    }
 
     private void createTree()
     {
@@ -1115,7 +1341,7 @@ public class UIModelModeEditor extends UIScrollView
         if (cube != null && cube.boxUV)
         {
             cube.setupBoxUV(cube.boxUVOffset, cube.boxUVMirror);
-            this.panel.refreshUVEditor();
+            this.refreshUVEditor();
         }
     }
 
@@ -1426,8 +1652,8 @@ public class UIModelModeEditor extends UIScrollView
 
         this.resize();
 
-        /* show/hide + bind the panel's right UV sidebar to the current cube selection */
-        this.panel.updateUVSidebar();
+        /* show/hide + bind the right UV sidebar to the current cube selection */
+        this.updateUVSidebar();
     }
 
     /**

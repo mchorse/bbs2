@@ -264,6 +264,33 @@ public class UIModelEditorRenderer extends UIModelRenderer implements GizmoViewp
         this.gizmoItemSlot = item;
     }
 
+    /**
+     * Reset every interaction and preview hook to its inert default. The panel
+     * calls this on a mode switch, before the newly active editor installs its
+     * own configuration, so no mode leaves stale suppliers behind (a config-mode
+     * armor preview bleeding into model mode, say). Each editor then sets only
+     * what it uses in {@link IModelEditor#activate()}.
+     */
+    public void resetInteractions()
+    {
+        this.interactive = () -> false;
+        this.gizmoGroup = () -> null;
+        this.gizmoElement = () -> false;
+        this.gizmoTransform = () -> null;
+        this.bonePicker = (bone) -> {};
+        this.gizmoChannelSpace = () -> false;
+        this.gizmoArmorSlot = () -> false;
+        this.gizmoItemSlot = () -> false;
+        this.showArmor = () -> false;
+        this.showItems = () -> false;
+        this.firstPerson = () -> false;
+        this.firstPersonSlot = () -> null;
+        this.firstPersonMainHand = () -> true;
+        this.elementPickable = () -> false;
+        this.elementPicker = (pick) -> {};
+        this.posePreparer = null;
+    }
+
     /* Rendering */
 
     @Override
@@ -1398,8 +1425,7 @@ public class UIModelEditorRenderer extends UIModelRenderer implements GizmoViewp
      * the specific cube or mesh (exactly one of the two is non-null).
      */
     public record PickedElement(ModelGroup group, ModelCube cube, ModelMesh mesh)
-    {
-    }
+    {}
 
     /**
      * Draws the model's cubes and meshes into the picking stencil, each as its own
