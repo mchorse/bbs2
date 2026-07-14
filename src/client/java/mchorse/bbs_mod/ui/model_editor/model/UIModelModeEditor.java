@@ -462,14 +462,12 @@ public class UIModelModeEditor extends UIScrollView implements IModelEditor
         centerPivot.w(20);
         this.groupPivot.row.add(centerPivot);
 
-        /* Invisible gizmo controller for the selected group (mirrors the cube's):
-         * no trackpads of its own, the numeric rows are its readout. Gated on a
-         * group being selected so it never fights the cube/mesh gizmo. */
-        this.groupTransform = new UIGizmoTransformEditor();
-        this.groupTransform.enableHotkeys(() -> this.getSelectedGroup() != null);
-        this.groupTransform.callbacks(() -> {}, this::groupTransformChanged);
-        this.groupTransform.hotkeyDrag(() -> this.panel.renderer.buildGizmoDrag());
-        this.groupTransform.disableCtrlUniformScale();
+        /* Bare gizmo controller for the selected group — the numeric rows are its
+         * readout. Gated on a group being picked so it never fights the cube/mesh
+         * controllers; disableCtrlUniformScale keeps Ctrl per-axis in model mode. */
+        this.groupTransform = this.panel.renderer
+            .createGizmoController(() -> this.getSelectedGroup() != null, this::groupTransformChanged)
+            .disableCtrlUniformScale();
         this.add(this.groupTransform);
 
         this.groupSection = new UISection(UIKeys.MODEL_EDITOR_MODEL_GROUP);
@@ -820,16 +818,15 @@ public class UIModelModeEditor extends UIScrollView implements IModelEditor
         centerPivot.w(20);
         this.cubePivot.row.add(centerPivot);
 
-        /* Invisible gizmo controller for the selected cube — no trackpads of its
-         * own (the numeric rows below show the values); it only ticks the drag,
-         * receives G/R + numeric keys and hosts the accept/reject overlay. Gated
-         * on a cube being selected so it never fights the group gizmo. */
-        this.cubeTransform = new UIGizmoTransformEditor();
-        this.cubeTransform.enableHotkeys(() -> this.getSelectedCube() != null);
-        this.cubeTransform.callbacks(() -> {}, this::cubeTransformChanged);
-        this.cubeTransform.editStart(this::cubeEditStart);
-        this.cubeTransform.hotkeyDrag(() -> this.panel.renderer.buildGizmoDrag());
-        this.cubeTransform.disableCtrlUniformScale();
+        /* Bare gizmo controller for the selected cube — the numeric rows below show
+         * the values; it ticks the drag, receives G/R + numeric keys and hosts the
+         * accept/reject overlay. Gated on a cube being picked so it never fights the
+         * group controller; editStart snapshots the cube's dimensions so scaling
+         * grows the size (see cubeEditStart), and Ctrl stays per-axis. */
+        this.cubeTransform = this.panel.renderer
+            .createGizmoController(() -> this.getSelectedCube() != null, this::cubeTransformChanged)
+            .editStart(this::cubeEditStart)
+            .disableCtrlUniformScale();
         this.add(this.cubeTransform);
 
         this.cubeSection = new UISection(UIKeys.MODEL_EDITOR_MODEL_CUBE);
@@ -860,13 +857,12 @@ public class UIModelModeEditor extends UIScrollView implements IModelEditor
             }
         });
 
-        /* Invisible gizmo controller for the selected mesh — the same setup as the
-         * cube's; gated on a non-external mesh being selected. */
-        this.meshTransform = new UIGizmoTransformEditor();
-        this.meshTransform.enableHotkeys(() -> this.getGizmoMesh() != null);
-        this.meshTransform.callbacks(() -> {}, this::meshTransformChanged);
-        this.meshTransform.hotkeyDrag(() -> this.panel.renderer.buildGizmoDrag());
-        this.meshTransform.disableCtrlUniformScale();
+        /* Bare gizmo controller for the selected mesh — same as the cube's, minus
+         * the dimension snapshot. Gated on a non-external mesh being picked so it
+         * never fights the group controller; Ctrl stays per-axis in model mode. */
+        this.meshTransform = this.panel.renderer
+            .createGizmoController(() -> this.getGizmoMesh() != null, this::meshTransformChanged)
+            .disableCtrlUniformScale();
         this.add(this.meshTransform);
 
         this.meshSection = new UISection(UIKeys.MODEL_EDITOR_MODEL_MESH);

@@ -31,13 +31,11 @@ class UISneakingPoseEditor extends UIPoseEditor
     public UISneakingPoseEditor(UIModelConfigEditor uiModelConfigEditor)
     {
         this.uiModelConfigEditor = uiModelConfigEditor;
-        this.gizmo = new UIGizmoTransformEditor();
-        this.gizmo.enableHotkeys(() -> this.getGizmoGroup() != null);
-        this.gizmo.callbacks(() -> {}, this::gizmoChanged);
-        this.gizmo.hotkeyDrag(() -> uiModelConfigEditor.panel.renderer.buildGizmoDrag());
-        /* refresh the proxy at the start of every gesture, so it picks up any
-         * trackpad edits made since the bone was selected */
-        this.gizmo.editStart(this::refreshGizmoProxy);
+        this.gizmo = uiModelConfigEditor.panel.renderer
+            .createGizmoController(() -> this.getGizmoGroup() != null, this::gizmoChanged)
+            /* refresh the proxy at the start of every gesture, so it picks up any
+             * trackpad edits made since the bone was selected */
+            .editStart(this::refreshGizmoProxy);
 
         /* Added after the pose editor's own fields (incl. its trackpad transform),
          * so it wins G/S/R over them in the reverse-add key dispatch — posing goes

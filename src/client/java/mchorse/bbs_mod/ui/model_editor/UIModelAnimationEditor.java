@@ -147,11 +147,8 @@ public class UIModelAnimationEditor extends UIScrollView implements IModelEditor
         /* No trackpad UI — the bone is posed through the viewport gizmo only.
          * The controller still lives in the tree (invisible) so it ticks the
          * drag, receives G/S/R + numeric keys and hosts the accept/reject
-         * overlay. */
-        this.poseTransform = new UIGizmoTransformEditor();
-        this.poseTransform.enableHotkeys();
-        this.poseTransform.callbacks(() -> {}, this::poseChanged);
-        this.poseTransform.hotkeyDrag(() -> this.panel.renderer.buildGizmoDrag());
+         * overlay. Always-on gate: animation mode has no competing controller. */
+        this.poseTransform = this.panel.renderer.createGizmoController(() -> true, this::poseChanged);
 
         this.valueEditor = new UIMolangVectorEditor(false, this::editSelectedKeyframe);
 

@@ -222,6 +222,38 @@ public class UIModelEditorRenderer extends UIModelRenderer implements GizmoViewp
     }
 
     /**
+     * Mint a bare (invisible) gizmo controller wired to this viewport's drag
+     * source: it drives the rendered gizmo from keybinds and handles with no
+     * trackpad rows of its own. Every host in the model editor — the group,
+     * cube and mesh sections in model mode, the sneaking-pose and armor/item
+     * slot editors in config mode — needs the same three bits of wiring, so
+     * this hands them out in one call:
+     *
+     * <ul>
+     *   <li>{@code gate} gates the G/S/R keybinds, so several controllers can
+     *   coexist in one element tree and only the one whose selection is live
+     *   responds (see {@link UIGizmoTransformEditor#enableHotkeys(Supplier)});</li>
+     *   <li>{@code onChange} is the post-edit callback; the pre-edit one is a
+     *   no-op, as these hosts edit a proxy transform in place;</li>
+     *   <li>the hotkey drag is always this renderer's {@link #buildGizmoDrag()}.</li>
+     * </ul>
+     *
+     * <p>The caller adds the controller to its own tree and may chain the
+     * optional {@link UIGizmoTransformEditor#editStart(Runnable)} and
+     * {@link UIGizmoTransformEditor#disableCtrlUniformScale()} hooks.</p>
+     */
+    public UIGizmoTransformEditor createGizmoController(Supplier<Boolean> gate, Runnable onChange)
+    {
+        UIGizmoTransformEditor gizmo = new UIGizmoTransformEditor();
+
+        gizmo.enableHotkeys(gate);
+        gizmo.callbacks(() -> {}, onChange);
+        gizmo.hotkeyDrag(this::buildGizmoDrag);
+
+        return gizmo;
+    }
+
+    /**
      * Hook up per-element picking: when {@code pickable} is true, a plain
      * viewport click resolves the individual cube or mesh under the cursor
      * (holding shift falls back to selecting its group). Used by model mode;

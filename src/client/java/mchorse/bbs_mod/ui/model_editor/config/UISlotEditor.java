@@ -60,14 +60,13 @@ class UISlotEditor extends UIElement
          * exactly what the equipment renderer applies), so a drag edits it in place.
          * Gated on the slot having a bone so the gizmo has somewhere to sit; added
          * after the trackpad so it wins G/S/R in the reverse-add key dispatch. */
-        this.gizmo = new UIGizmoTransformEditor();
         /* Only the slot editor the viewport is actually driving (the open armor / held-items
          * tab's) answers G/S/R — so the first-person tab's editor, which shares this class but
          * has no viewport gizmo, doesn't grab the keys. */
-        this.gizmo.enableHotkeys(() -> uiModelConfigEditor.getActiveSlotEditor() == this && this.hasBoundBone());
-        this.gizmo.callbacks(() -> {
-        }, this::gizmoChanged);
-        this.gizmo.hotkeyDrag(() -> uiModelConfigEditor.panel.renderer.buildGizmoDrag());
+        this.gizmo = uiModelConfigEditor.panel.renderer.createGizmoController(
+            () -> uiModelConfigEditor.getActiveSlotEditor() == this && this.hasBoundBone(),
+            this::gizmoChanged
+        );
 
         this.column(UIConstants.MARGIN).vertical().stretch();
 
