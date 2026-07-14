@@ -55,7 +55,6 @@ import mchorse.bbs_mod.ui.framework.elements.layout.UIDockLayout;
 import mchorse.bbs_mod.ui.framework.elements.overlay.UIMessageOverlayPanel;
 import mchorse.bbs_mod.ui.framework.elements.overlay.UIOverlay;
 import mchorse.bbs_mod.ui.framework.elements.overlay.UIPromptOverlayPanel;
-import mchorse.bbs_mod.ui.framework.elements.utils.UIRenderable;
 import mchorse.bbs_mod.ui.utils.Area;
 import mchorse.bbs_mod.ui.utils.UIUtils;
 import mchorse.bbs_mod.ui.utils.context.ContextMenuManager;
@@ -174,10 +173,6 @@ public class UIFilmPanel extends UIDataDashboardPanel<Film> implements IFlightSu
     private final FilmEditorContext state = new FilmEditorContext();
     /** Auto-key mode (runtime, session-only, off by default): when on, editing any bound field keyframes it at the playhead. */
     private boolean autoKey;
-    private UIElement topBarActions;
-    private UIElement topBarSeparator;
-    /** Every icon shown in the top bar; the bar's width is derived from this rather than a fixed count. */
-    private final List<UIIcon> topBarIcons = new ArrayList<>();
 
     /**
      * Initialize the camera editor with a camera profile.
@@ -264,25 +259,12 @@ public class UIFilmPanel extends UIDataDashboardPanel<Film> implements IFlightSu
         this.layoutLock.wh(TOP_BAR_BUTTON_SIZE, TOP_BAR_BUTTON_SIZE).tooltip(() -> (this.dock.isLocked() ? UIKeys.FILM_LAYOUT_UNLOCK : UIKeys.FILM_LAYOUT_LOCK).get(), Direction.TOP);
         this.saveIcon.wh(TOP_BAR_BUTTON_SIZE, TOP_BAR_BUTTON_SIZE).tooltip(UIKeys.GENERAL_SAVE, Direction.TOP);
 
-        this.topBarSeparator = new UIElement();
-        this.topBarSeparator.wh(TOP_BAR_SEPARATOR_WIDTH, UIDataTabs.TABS_HEIGHT_PX);
+        /* Highlight whichever editor is active, and the looping toggle when enabled */
+        this.openCameraEditor.highlight(() -> !this.isReplayMode() ? Direction.BOTTOM : null);
+        this.openReplayEditor.highlight(() -> this.isReplayMode() ? Direction.BOTTOM : null);
+        this.loopToggle.highlight(() -> BBSSettings.editorLoop.get() ? Direction.BOTTOM : null);
 
-        this.topBarIcons.add(this.openCameraEditor);
-        this.topBarIcons.add(this.openReplayEditor);
-        this.topBarIcons.add(this.openHistory);
-        this.topBarIcons.add(this.loopToggle);
-        this.topBarIcons.add(this.layoutLock);
-        this.topBarIcons.add(this.saveIcon);
-        this.topBarIcons.add(this.openOverlay);
-
-        int actionsWidth = this.getTopBarActionsWidth();
-
-        /* The action strip is docked into the dashboard's bottom task bar (right end), away from
-         * the window's close button. It's added to/removed from the task bar by UIDashboardPanels
-         * as this panel is shown/hidden (see getTaskbarActions), so it's only visible while active. */
-        this.topBarActions = new UIElement();
-        this.topBarActions.relative(this.dashboard.getPanels().taskBar).x(1F).y(0.5F).anchor(1F, 0.5F).wh(actionsWidth, TOP_BAR_BUTTON_SIZE).row(0).resize();
-        this.topBarActions.add(new UIRenderable(this::renderTopBarActions), this.openCameraEditor, this.openReplayEditor, this.topBarSeparator, this.openHistory, this.loopToggle, this.layoutLock, this.saveIcon, this.openOverlay);
+        this.setupTopBarActions(this.openCameraEditor, this.openReplayEditor, this.topBarSeparator, this.openHistory, this.loopToggle, this.layoutLock, this.saveIcon, this.openOverlay);
 
         /* Setup elements */
 
@@ -433,18 +415,6 @@ public class UIFilmPanel extends UIDataDashboardPanel<Film> implements IFlightSu
     protected int getSidebarWidthPx()
     {
         return 0;
-    }
-
-    @Override
-    public UIElement getTaskbarActions()
-    {
-        return this.topBarActions;
-    }
-
-    /** Width of the task bar action strip: every icon plus the single divider, so it grows with the icons. */
-    private int getTopBarActionsWidth()
-    {
-        return this.topBarIcons.size() * TOP_BAR_BUTTON_SIZE + TOP_BAR_SEPARATOR_WIDTH;
     }
 
     @Override
@@ -1641,24 +1611,6 @@ public class UIFilmPanel extends UIDataDashboardPanel<Film> implements IFlightSu
         }
 
         this.updateLogic(context);
-    }
-
-    private void renderTopBarActions(UIContext context)
-    {
-        if (this.topBarActions == null || !this.topBarActions.isVisible())
-        {
-            return;
-        }
-
-        this.renderTopBarButton(context, this.openCameraEditor, !this.isReplayMode());
-        this.renderTopBarButton(context, this.openReplayEditor, this.isReplayMode());
-        this.renderTopBarSeparator(context, this.topBarSeparator);
-        this.renderTopBarButton(context, this.openHistory, false);
-        this.renderTopBarButton(context, this.loopToggle, BBSSettings.editorLoop.get());
-        this.renderTopBarButton(context, this.layoutLock, false);
-        this.renderSaveFlash(context);
-        this.renderTopBarButton(context, this.saveIcon, false);
-        this.renderTopBarButton(context, this.openOverlay, false);
     }
 
     /**

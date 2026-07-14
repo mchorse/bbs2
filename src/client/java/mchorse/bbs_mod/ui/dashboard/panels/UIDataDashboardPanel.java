@@ -15,6 +15,7 @@ import mchorse.bbs_mod.ui.dashboard.panels.tabs.UIDataTabs;
 import mchorse.bbs_mod.ui.framework.UIContext;
 import mchorse.bbs_mod.ui.framework.elements.UIElement;
 import mchorse.bbs_mod.ui.framework.elements.buttons.UIIcon;
+import mchorse.bbs_mod.ui.framework.elements.utils.UIRenderable;
 import mchorse.bbs_mod.ui.utils.Area;
 import mchorse.bbs_mod.ui.utils.UIDataUtils;
 import mchorse.bbs_mod.ui.utils.icons.Icon;
@@ -41,6 +42,11 @@ public abstract class UIDataDashboardPanel <T extends ValueGroup> extends UICRUD
 
     public UIIcon saveIcon;
 
+    /** The action-icon strip docked into the dashboard's task bar, and its single divider, both
+     * built by {@link #setupTopBarActions}. Null until a subclass opts in by calling it. */
+    protected UIElement topBarActions;
+    protected UIElement topBarSeparator;
+
     public final List<DataTab> tabs = new ArrayList<>();
     public int currentTab = -1;
     public UIDataTabs tabBar;
@@ -64,6 +70,10 @@ public abstract class UIDataDashboardPanel <T extends ValueGroup> extends UICRUD
         this.saveIcon = new UIIcon(() -> this.dirty ? Icons.SAVE : Icons.SAVED, (b) -> this.save());
 
         this.iconBar.add(this.saveIcon);
+
+        /* The divider between icon groups in the docked action strip; positioned by setupTopBarActions. */
+        this.topBarSeparator = new UIElement();
+        this.topBarSeparator.wh(TOP_BAR_SEPARATOR_WIDTH, UIDataTabs.TABS_HEIGHT_PX);
 
         /* A separate element is needed to make save keybind a more priority than other keybinds, because
          * the keybinds are processed afterwards. */
@@ -647,22 +657,45 @@ public abstract class UIDataDashboardPanel <T extends ValueGroup> extends UICRUD
         }
     }
 
-    /* Rendering helpers for panels that dock their action icons into a strip
-     * at the right end of the tab bar (film and particle editors). */
-    protected void renderTopBarButton(UIContext context, UIIcon button, boolean active)
+    /**
+     * Build this panel's action strip, docked into the right end of the dashboard's bottom task bar
+     * (away from the window's close button). Pass the icon buttons in display order, including
+     * {@link #topBarSeparator} wherever the divider should sit; the strip's width is derived from
+     * them. {@link UIDashboardPanels} shows/hides the strip with this panel (via {@link #getTaskbarActions()}),
+     * so it's only visible while the panel is active.
+     */
+    protected void setupTopBarActions(UIElement... elements)
     {
-        if (button == null || !button.isVisible())
+        int width = 0;
+
+        for (UIElement element : elements)
+        {
+            width += element == this.topBarSeparator ? TOP_BAR_SEPARATOR_WIDTH : TOP_BAR_BUTTON_SIZE;
+        }
+
+        this.topBarActions = new UIElement();
+        this.topBarActions.relative(this.dashboard.getPanels().taskBar).x(1F).y(0.5F).anchor(1F, 0.5F).wh(width, TOP_BAR_BUTTON_SIZE).row(0).resize();
+        this.topBarActions.add(new UIRenderable(this::renderTopBarActions));
+        this.topBarActions.add(elements);
+    }
+
+    @Override
+    public UIElement getTaskbarActions()
+    {
+        return this.topBarActions;
+    }
+
+    /* Behind-the-icons render pass for the action strip: the divider and the transient save flash.
+     * Active-state icon highlights live on the icons themselves via UIIcon.highlight(). */
+    private void renderTopBarActions(UIContext context)
+    {
+        if (this.topBarActions == null || !this.topBarActions.isVisible())
         {
             return;
         }
 
-        Area area = button.area;
-        boolean hover = area.isInside(context.mouseX, context.mouseY);
-
-        if (active)
-        {
-            UIIcon.renderHighlight(context.batcher, area, Direction.BOTTOM);
-        }
+        this.renderTopBarSeparator(context, this.topBarSeparator);
+        this.renderSaveFlash(context);
     }
 
     protected void renderTopBarSeparator(UIContext context, UIElement separator)

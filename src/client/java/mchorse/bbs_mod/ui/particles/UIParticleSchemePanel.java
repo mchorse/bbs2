@@ -30,7 +30,6 @@ import mchorse.bbs_mod.ui.framework.elements.layout.ILayoutSource;
 import mchorse.bbs_mod.ui.framework.elements.layout.UIDockLayout;
 import mchorse.bbs_mod.ui.framework.elements.input.text.UITextEditor;
 import mchorse.bbs_mod.ui.framework.elements.utils.FontRenderer;
-import mchorse.bbs_mod.ui.framework.elements.utils.UIRenderable;
 import mchorse.bbs_mod.ui.particles.sections.UIParticleSchemeAppearanceSection;
 import mchorse.bbs_mod.ui.particles.sections.UIParticleSchemeCollisionSection;
 import mchorse.bbs_mod.ui.particles.sections.UIParticleSchemeCurvesSection;
@@ -80,11 +79,8 @@ public class UIParticleSchemePanel extends UIDataDashboardPanel<ParticleScheme>
 
     public List<UIParticleSchemeSection> sections = new ArrayList<>();
 
-    private UIElement topBarActions;
-    private UIElement topBarSeparator;
     private UIIcon restart;
     private UIIcon layoutLock;
-    private final List<UIIcon> topBarIcons = new ArrayList<>();
 
     private UICopyPasteController layoutPresetsController;
     private String molangId;
@@ -144,22 +140,7 @@ public class UIParticleSchemePanel extends UIDataDashboardPanel<ParticleScheme>
         this.layoutLock.wh(TOP_BAR_BUTTON_SIZE, TOP_BAR_BUTTON_SIZE).tooltip(() -> (this.dock.isLocked() ? UIKeys.FILM_LAYOUT_UNLOCK : UIKeys.FILM_LAYOUT_LOCK).get(), Direction.TOP);
         this.saveIcon.wh(TOP_BAR_BUTTON_SIZE, TOP_BAR_BUTTON_SIZE).tooltip(UIKeys.GENERAL_SAVE, Direction.TOP);
 
-        this.topBarSeparator = new UIElement();
-        this.topBarSeparator.wh(TOP_BAR_SEPARATOR_WIDTH, UIDataTabs.TABS_HEIGHT_PX);
-
-        this.topBarIcons.add(this.restart);
-        this.topBarIcons.add(this.layoutLock);
-        this.topBarIcons.add(this.saveIcon);
-        this.topBarIcons.add(this.openOverlay);
-
-        int actionsWidth = this.getTopBarActionsWidth();
-
-        /* The action strip is docked into the dashboard's bottom task bar (right end), away from
-         * the window's close button. It's added to/removed from the task bar by UIDashboardPanels
-         * as this panel is shown/hidden (see getTaskbarActions), so it's only visible while active. */
-        this.topBarActions = new UIElement();
-        this.topBarActions.relative(this.dashboard.getPanels().taskBar).x(1F).y(0.5F).anchor(1F, 0.5F).wh(actionsWidth, TOP_BAR_BUTTON_SIZE).row(0).resize();
-        this.topBarActions.add(new UIRenderable(this::renderTopBarActions), this.restart, this.topBarSeparator, this.layoutLock, this.saveIcon, this.openOverlay);
+        this.setupTopBarActions(this.restart, this.topBarSeparator, this.layoutLock, this.saveIcon, this.openOverlay);
 
         /* Ctrl+Tab cycles the tabs of the dock stack under the cursor, Shift reverses direction (like the film editor). */
         this.keys().register(Keys.FILM_CONTROLLER_CYCLE_TABS, () ->
@@ -271,37 +252,10 @@ public class UIParticleSchemePanel extends UIDataDashboardPanel<ParticleScheme>
         this.layoutPresetsController.openPresets(context, context.mouseX, context.mouseY);
     }
 
-    private void renderTopBarActions(UIContext context)
-    {
-        if (this.topBarActions == null || !this.topBarActions.isVisible())
-        {
-            return;
-        }
-
-        this.renderTopBarButton(context, this.restart, false);
-        this.renderTopBarSeparator(context, this.topBarSeparator);
-        this.renderTopBarButton(context, this.layoutLock, false);
-        this.renderSaveFlash(context);
-        this.renderTopBarButton(context, this.saveIcon, false);
-        this.renderTopBarButton(context, this.openOverlay, false);
-    }
-
     @Override
     protected int getSidebarWidthPx()
     {
         return 0;
-    }
-
-    @Override
-    public UIElement getTaskbarActions()
-    {
-        return this.topBarActions;
-    }
-
-    /** Width of the task bar action strip: every icon plus the single divider, so it grows with the icons. */
-    private int getTopBarActionsWidth()
-    {
-        return this.topBarIcons.size() * TOP_BAR_BUTTON_SIZE + TOP_BAR_SEPARATOR_WIDTH;
     }
 
     private MapType getLayoutPresetData()

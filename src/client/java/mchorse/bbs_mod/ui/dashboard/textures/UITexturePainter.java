@@ -201,11 +201,13 @@ public class UITexturePainter extends UIElement
         this.modelPreviewIcon = new UIIcon(Icons.POSE, (b) -> this.openModelPreview());
         this.modelPreviewIcon.tooltip(UIKeys.TEXTURES_PREVIEW_MODEL, Direction.LEFT);
 
-        this.iconBar.add(this.saveIcon, this.resizeIcon, this.extractIcon,
+        this.iconBar.add(
+            this.saveIcon, this.resizeIcon, this.extractIcon,
             this.toolIconBrush.marginTop(TOOL_SEPARATOR_GAP),
             this.toolIconEraser, this.toolIconMove, this.toolIconFill, this.toolIconPipette,
             this.toolIconSelection,
-            this.modelPreviewIcon.marginTop(TOOL_SEPARATOR_GAP));
+            this.modelPreviewIcon.marginTop(TOOL_SEPARATOR_GAP)
+        );
     }
 
     private UIIcon createToolIcon(Icon icon, IKey tooltip, TexturePaintTool tool)

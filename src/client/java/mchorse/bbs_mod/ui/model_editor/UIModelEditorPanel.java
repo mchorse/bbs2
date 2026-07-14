@@ -20,7 +20,6 @@ import mchorse.bbs_mod.ui.framework.UIContext;
 import mchorse.bbs_mod.ui.framework.elements.UIElement;
 import mchorse.bbs_mod.ui.framework.elements.buttons.UIIcon;
 import mchorse.bbs_mod.ui.framework.elements.utils.UIDraggable;
-import mchorse.bbs_mod.ui.framework.elements.utils.UIRenderable;
 import mchorse.bbs_mod.ui.model_editor.config.UIModelConfigEditor;
 import mchorse.bbs_mod.ui.model_editor.model.UIModelModeEditor;
 import mchorse.bbs_mod.ui.utils.icons.Icon;
@@ -69,8 +68,6 @@ public class UIModelEditorPanel extends UIDataDashboardPanel<ModelEditorData>
     private UIModelModeEditor modelView;
     private UIModelAnimationEditor animationView;
 
-    private UIElement topBarActions;
-    private UIElement topBarSeparator;
     private UIIcon configModeIcon;
     private UIIcon modelModeIcon;
     private UIIcon animationModeIcon;
@@ -169,17 +166,16 @@ public class UIModelEditorPanel extends UIDataDashboardPanel<ModelEditorData>
         this.configModeIcon.wh(TOP_BAR_BUTTON_SIZE, TOP_BAR_BUTTON_SIZE).tooltip(UIKeys.MODEL_EDITOR_MODES_CONFIGURATION, Direction.TOP);
         this.modelModeIcon.wh(TOP_BAR_BUTTON_SIZE, TOP_BAR_BUTTON_SIZE).tooltip(UIKeys.MODEL_EDITOR_MODES_MODEL, Direction.TOP);
         this.animationModeIcon.wh(TOP_BAR_BUTTON_SIZE, TOP_BAR_BUTTON_SIZE).tooltip(UIKeys.MODEL_EDITOR_MODES_ANIMATION, Direction.TOP);
+
+        /* Highlight the icon of the currently active mode (only once a model is loaded) */
+        this.configModeIcon.highlight(() -> this.data != null && this.mode == Mode.CONFIGURATION ? Direction.BOTTOM : null);
+        this.modelModeIcon.highlight(() -> this.data != null && this.mode == Mode.MODEL ? Direction.BOTTOM : null);
+        this.animationModeIcon.highlight(() -> this.data != null && this.mode == Mode.ANIMATION ? Direction.BOTTOM : null);
+
         this.openOverlay.wh(TOP_BAR_BUTTON_SIZE, TOP_BAR_BUTTON_SIZE).tooltip(UIKeys.PANELS_KEYS_OPEN_DATA_MANAGER, Direction.TOP);
         this.saveIcon.wh(TOP_BAR_BUTTON_SIZE, TOP_BAR_BUTTON_SIZE).tooltip(UIKeys.GENERAL_SAVE, Direction.TOP);
 
-        this.topBarSeparator = new UIElement();
-        this.topBarSeparator.wh(TOP_BAR_SEPARATOR_WIDTH, UIDataTabs.TABS_HEIGHT_PX);
-
-        int actionsWidth = 4 * TOP_BAR_BUTTON_SIZE + TOP_BAR_SEPARATOR_WIDTH + TOP_BAR_BUTTON_SIZE;
-
-        this.topBarActions = new UIElement();
-        this.topBarActions.relative(this.dashboard.getPanels().taskBar).x(1F).y(0.5F).anchor(1F, 0.5F).wh(actionsWidth, TOP_BAR_BUTTON_SIZE).row(0).resize();
-        this.topBarActions.add(new UIRenderable(this::renderTopBarActions), this.configModeIcon, this.modelModeIcon, this.animationModeIcon, this.topBarSeparator, this.saveIcon, this.openOverlay);
+        this.setupTopBarActions(this.configModeIcon, this.modelModeIcon, this.animationModeIcon, this.topBarSeparator, this.saveIcon, this.openOverlay);
 
         /* Ctrl+Z / Ctrl+Y over everything, focus-independent (mirrors the film editor) */
         this.add(new UIModelEditorUndoKeys(this).full(this));
@@ -571,12 +567,6 @@ public class UIModelEditorPanel extends UIDataDashboardPanel<ModelEditorData>
     }
 
     @Override
-    public UIElement getTaskbarActions()
-    {
-        return this.topBarActions;
-    }
-
-    @Override
     protected boolean shouldAutoOpenListOnFirstResize()
     {
         return false;
@@ -628,24 +618,6 @@ public class UIModelEditorPanel extends UIDataDashboardPanel<ModelEditorData>
         this.setMode(Mode.CONFIGURATION);
 
         this.resetUndo();
-    }
-
-    private void renderTopBarActions(UIContext context)
-    {
-        if (this.topBarActions == null || !this.topBarActions.isVisible())
-        {
-            return;
-        }
-
-        boolean hasData = this.data != null;
-
-        this.renderTopBarButton(context, this.configModeIcon, hasData && this.mode == Mode.CONFIGURATION);
-        this.renderTopBarButton(context, this.modelModeIcon, hasData && this.mode == Mode.MODEL);
-        this.renderTopBarButton(context, this.animationModeIcon, hasData && this.mode == Mode.ANIMATION);
-        this.renderTopBarSeparator(context, this.topBarSeparator);
-        this.renderSaveFlash(context);
-        this.renderTopBarButton(context, this.saveIcon, false);
-        this.renderTopBarButton(context, this.openOverlay, false);
     }
 
     @Override
