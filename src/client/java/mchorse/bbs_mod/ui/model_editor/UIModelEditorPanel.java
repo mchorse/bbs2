@@ -20,6 +20,7 @@ import mchorse.bbs_mod.ui.framework.UIContext;
 import mchorse.bbs_mod.ui.framework.elements.UIElement;
 import mchorse.bbs_mod.ui.framework.elements.buttons.UIIcon;
 import mchorse.bbs_mod.ui.framework.elements.utils.UIDraggable;
+import mchorse.bbs_mod.ui.model_editor.animation.UIModelAnimationEditor;
 import mchorse.bbs_mod.ui.model_editor.config.UIModelConfigEditor;
 import mchorse.bbs_mod.ui.model_editor.model.UIModelModeEditor;
 import mchorse.bbs_mod.ui.utils.icons.Icon;

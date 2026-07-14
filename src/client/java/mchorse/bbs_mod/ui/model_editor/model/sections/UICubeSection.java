@@ -1,11 +1,13 @@
-package mchorse.bbs_mod.ui.model_editor.model;
+package mchorse.bbs_mod.ui.model_editor.model.sections;
 
 import mchorse.bbs_mod.cubic.data.model.Model;
 import mchorse.bbs_mod.cubic.data.model.ModelCube;
 import mchorse.bbs_mod.ui.UIKeys;
 import mchorse.bbs_mod.ui.framework.elements.buttons.UIIcon;
 import mchorse.bbs_mod.ui.framework.elements.input.UITrackpad;
+import mchorse.bbs_mod.ui.model_editor.model.UIModelModeEditor;
 import mchorse.bbs_mod.ui.model_editor.model.UIModelModeEditor.GizmoTool;
+import mchorse.bbs_mod.ui.model_editor.model.UIVector;
 import mchorse.bbs_mod.ui.utils.UI;
 import mchorse.bbs_mod.ui.utils.icons.Icons;
 import mchorse.bbs_mod.utils.MathUtils;
@@ -18,7 +20,7 @@ import org.joml.Vector3f;
  * the Translate tool rides the centre along with the pivot, the Pivot tool moves
  * only the rotation centre.
  */
-public class CubeSection extends UIElementSection<ModelCube>
+public class UICubeSection extends UIElementSection<ModelCube>
 {
     private final UIVector from = new UIVector(this::onFieldChanged);
     private final UIVector size = new UIVector(this::onFieldChanged);
@@ -41,9 +43,9 @@ public class CubeSection extends UIElementSection<ModelCube>
     private final Vector3f baseCenter = new Vector3f();
     private final Vector3f basePivot = new Vector3f();
 
-    public CubeSection(UIModelModeEditor editor)
+    public UICubeSection(UIModelModeEditor editor)
     {
-        super(editor, UIKeys.MODEL_EDITOR_MODEL_CUBE, "model_editor_model_cube", editor::getSelectedCube);
+        super(editor, UIKeys.MODEL_EDITOR_MODEL_CUBE, "model_editor_model_cube");
 
         /* editStart snapshots the cube's dimensions so a scale drag grows the size
          * from where it started, about the box centre (see onEditStart). */

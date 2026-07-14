@@ -1,4 +1,4 @@
-package mchorse.bbs_mod.ui.model_editor;
+package mchorse.bbs_mod.ui.model_editor.animation;
 
 import mchorse.bbs_mod.data.types.DoubleType;
 import mchorse.bbs_mod.data.types.StringType;

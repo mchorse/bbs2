@@ -1,9 +1,11 @@
-package mchorse.bbs_mod.ui.model_editor.model;
+package mchorse.bbs_mod.ui.model_editor.model.sections;
 
 import mchorse.bbs_mod.cubic.data.model.ModelMesh;
 import mchorse.bbs_mod.ui.UIKeys;
 import mchorse.bbs_mod.ui.framework.elements.input.text.UITextbox;
+import mchorse.bbs_mod.ui.model_editor.model.UIModelModeEditor;
 import mchorse.bbs_mod.ui.model_editor.model.UIModelModeEditor.GizmoTool;
+import mchorse.bbs_mod.ui.model_editor.model.UIVector;
 import mchorse.bbs_mod.ui.utils.UI;
 import mchorse.bbs_mod.utils.MathUtils;
 import org.joml.Vector3f;
@@ -14,7 +16,7 @@ import org.joml.Vector3f;
  * rotation centre) in the Pivot tool; the numeric Origin row always moves the
  * origin alone. External meshes are never bound here (they aren't editable).
  */
-public class MeshSection extends UIElementSection<ModelMesh>
+public class UIMeshSection extends UIElementSection<ModelMesh>
 {
     private final UIVector origin = new UIVector(this::onFieldChanged);
     private final UIVector rotate = new UIVector(this::onFieldChanged);
@@ -27,9 +29,9 @@ public class MeshSection extends UIElementSection<ModelMesh>
         }
     });
 
-    public MeshSection(UIModelModeEditor editor)
+    public UIMeshSection(UIModelModeEditor editor)
     {
-        super(editor, UIKeys.MODEL_EDITOR_MODEL_MESH, "model_editor_model_mesh", editor::getGizmoMesh);
+        super(editor, UIKeys.MODEL_EDITOR_MODEL_MESH, "model_editor_model_mesh");
 
         this.section.fields.add(UI.label(UIKeys.MODEL_EDITOR_MODEL_ORIGIN), this.origin.row);
         this.section.fields.add(UI.label(UIKeys.MODEL_EDITOR_MODEL_ROTATE), this.rotate.row);

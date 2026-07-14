@@ -1,11 +1,13 @@
-package mchorse.bbs_mod.ui.model_editor.model;
+package mchorse.bbs_mod.ui.model_editor.model.sections;
 
 import mchorse.bbs_mod.cubic.data.model.ModelCube;
 import mchorse.bbs_mod.cubic.data.model.ModelGroup;
 import mchorse.bbs_mod.cubic.data.model.ModelMesh;
 import mchorse.bbs_mod.ui.UIKeys;
 import mchorse.bbs_mod.ui.framework.elements.buttons.UIIcon;
+import mchorse.bbs_mod.ui.model_editor.model.UIModelModeEditor;
 import mchorse.bbs_mod.ui.model_editor.model.UIModelModeEditor.GizmoTool;
+import mchorse.bbs_mod.ui.model_editor.model.UIVector;
 import mchorse.bbs_mod.ui.utils.UI;
 import mchorse.bbs_mod.ui.utils.icons.Icons;
 import mchorse.bbs_mod.utils.MathUtils;
@@ -19,7 +21,7 @@ import org.joml.Vector3f;
  * descendant's geometry, while the Pivot row (and the Pivot tool) move only the
  * rotation centre. Groups also carry a real scale, so their proxy keeps it.
  */
-public class GroupSection extends UIElementSection<ModelGroup>
+public class UIGroupSection extends UIElementSection<ModelGroup>
 {
     private final UIVector position = new UIVector(this::onPositionChanged);
     private final UIVector pivot = new UIVector(this::onPivotChanged);
@@ -29,9 +31,9 @@ public class GroupSection extends UIElementSection<ModelGroup>
     /** Scratch anchor the Position row edits (it moves the subtree by the delta from the pivot). */
     private final Vector3f positionValue = new Vector3f();
 
-    public GroupSection(UIModelModeEditor editor)
+    public UIGroupSection(UIModelModeEditor editor)
     {
-        super(editor, UIKeys.MODEL_EDITOR_MODEL_GROUP, "model_editor_model_group", editor::getSelectedGroup);
+        super(editor, UIKeys.MODEL_EDITOR_MODEL_GROUP, "model_editor_model_group");
 
         this.scale.increment(0.1D);
 

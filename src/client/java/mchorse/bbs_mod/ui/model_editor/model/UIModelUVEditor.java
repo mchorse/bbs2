@@ -1,4 +1,4 @@
-package mchorse.bbs_mod.ui.model_editor;
+package mchorse.bbs_mod.ui.model_editor.model;
 
 import mchorse.bbs_mod.BBSColors;
 import mchorse.bbs_mod.cubic.data.model.Model;
@@ -16,6 +16,7 @@ import mchorse.bbs_mod.ui.framework.elements.input.UITrackpad;
 import mchorse.bbs_mod.ui.framework.elements.utils.UICanvasEditor;
 import mchorse.bbs_mod.ui.framework.elements.utils.UILabel;
 import mchorse.bbs_mod.ui.framework.elements.utils.UIRenderable;
+import mchorse.bbs_mod.ui.model_editor.UIModelEditorPanel;
 import mchorse.bbs_mod.ui.utils.UI;
 import mchorse.bbs_mod.ui.utils.UIConstants;
 import mchorse.bbs_mod.ui.utils.icons.Icons;

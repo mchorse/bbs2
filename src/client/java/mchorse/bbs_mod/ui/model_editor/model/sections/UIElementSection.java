@@ -1,11 +1,10 @@
-package mchorse.bbs_mod.ui.model_editor.model;
+package mchorse.bbs_mod.ui.model_editor.model.sections;
 
 import mchorse.bbs_mod.l10n.keys.IKey;
 import mchorse.bbs_mod.ui.framework.elements.UISection;
 import mchorse.bbs_mod.ui.framework.elements.input.gizmo.UIGizmoTransformEditor;
+import mchorse.bbs_mod.ui.model_editor.model.UIModelModeEditor;
 import mchorse.bbs_mod.utils.pose.Transform;
-
-import java.util.function.Supplier;
 
 /**
  * A property editor for one selectable element kind (group, cube or mesh): a
@@ -33,16 +32,17 @@ public abstract class UIElementSection<T>
     /** The element being edited, or null when this kind isn't the current selection. */
     protected T bound;
 
-    protected UIElementSection(UIModelModeEditor editor, IKey title, String rememberId, Supplier<T> selection)
+    protected UIElementSection(UIModelModeEditor editor, IKey title, String rememberId)
     {
         this.editor = editor;
 
-        /* Bare controller gated on this kind being the live selection, so the
-         * kinds' gizmos never fight; Ctrl stays per-axis in model mode. The
-         * applyGizmo method ref is resolved when the drag fires (post-construction),
-         * so passing it from here — before the subclass body runs — is safe. */
+        /* Bare controller whose keys are live only while this kind is the current
+         * selection, so the kinds' gizmos never fight — bind() sets bound on every
+         * selection change, so bound != null is exactly "this kind is selected". Ctrl
+         * stays per-axis in model mode. The applyGizmo method ref resolves when the
+         * drag fires (post-construction), so passing it from here is safe. */
         this.gizmo = editor.panel.renderer
-            .createGizmoController(() -> selection.get() != null, this::applyGizmo)
+            .createGizmoController(() -> this.bound != null, this::applyGizmo)
             .disableCtrlUniformScale();
         editor.add(this.gizmo);
 
