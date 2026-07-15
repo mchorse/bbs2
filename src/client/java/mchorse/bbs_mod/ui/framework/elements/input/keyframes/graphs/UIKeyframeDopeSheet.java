@@ -1,6 +1,5 @@
 package mchorse.bbs_mod.ui.framework.elements.input.keyframes.graphs;
 
-import com.mojang.blaze3d.systems.RenderSystem;
 import mchorse.bbs_mod.BBSColors;
 import mchorse.bbs_mod.BBSSettings;
 import mchorse.bbs_mod.camera.utils.TimeUtils;
@@ -28,11 +27,8 @@ import mchorse.bbs_mod.utils.keyframes.KeyframeChannel;
 import mchorse.bbs_mod.utils.keyframes.Keyframe;
 import mchorse.bbs_mod.utils.keyframes.KeyframeShape;
 import net.minecraft.client.render.BufferBuilder;
-import net.minecraft.client.render.BufferRenderer;
-import net.minecraft.client.render.GameRenderer;
 import net.minecraft.client.render.Tessellator;
 import net.minecraft.client.render.VertexFormat;
-import net.minecraft.client.render.VertexFormats;
 import org.joml.Matrix4f;
 
 import java.util.ArrayList;
@@ -950,7 +946,7 @@ public class UIKeyframeDopeSheet implements IUIKeyframeGraph
         Area area = this.keyframes.graphArea;
         int rulerBottom = TimelineRulerRenderer.getRulerBottom(area);
         BufferBuilder builder = Tessellator.getInstance().getBuffer();
-        Matrix4f matrix = context.batcher.getContext().getMatrices().peek().getPositionMatrix();
+        Matrix4f matrix = context.batcher.getMatrix();
 
         context.batcher.clip(area.x, rulerBottom, area.w, area.ey() - rulerBottom, context);
         this.renderElements(context, builder, matrix, area, this.elements, 0, this.getDopeSheetY());
@@ -1200,7 +1196,7 @@ public class UIKeyframeDopeSheet implements IUIKeyframeGraph
             context.batcher.box(area.x, by, area.ex(), by + bh, BBSColors.color(BBSColors.a75(), Colors.A25));
         }
 
-        builder.begin(VertexFormat.DrawMode.QUADS, VertexFormats.POSITION_COLOR);
+        builder = context.batcher.beginColorBatch(VertexFormat.DrawMode.QUADS);
 
         /* Ghost keyframes from other animation layers (onion skin): dimmed and
          * drawn under the primary keyframes. They live only in sheet.ghosts, never
@@ -1300,9 +1296,7 @@ public class UIKeyframeDopeSheet implements IUIKeyframeGraph
             shapeResult.renderKeyframeBackground(context, builder, matrix, mx, my, 2, mc);
         }
 
-        RenderSystem.enableBlend();
-        RenderSystem.setShader(GameRenderer::getPositionColorProgram);
-        BufferRenderer.drawWithGlobalProgram(builder.end());
+        context.batcher.flushColorBatch(builder);
     }
 
     private void renderSheetKeyframeShapes(UIContext context, BufferBuilder builder, Matrix4f matrix, Area area, UIKeyframeSheet sheet, int y)
@@ -1397,16 +1391,10 @@ public class UIKeyframeDopeSheet implements IUIKeyframeGraph
 
         Area area = this.keyframes.graphArea;
         int rulerBottom = TimelineRulerRenderer.getRulerBottom(area);
-        BufferBuilder builder = Tessellator.getInstance().getBuffer();
-        Matrix4f matrix = context.batcher.getContext().getMatrices().peek().getPositionMatrix();
+        Matrix4f matrix = context.batcher.getMatrix();
 
-        context.batcher.clip(area.x, rulerBottom, area.w, area.ey() - rulerBottom, context);
-        builder.begin(VertexFormat.DrawMode.QUADS, VertexFormats.POSITION_COLOR);
-        this.renderElementsTopmostKeyframes(context, builder, matrix, area, this.elements, this.getDopeSheetY());
-        RenderSystem.enableBlend();
-        RenderSystem.setShader(GameRenderer::getPositionColorProgram);
-        BufferRenderer.drawWithGlobalProgram(builder.end());
-        context.batcher.unclip(context);
+        context.batcher.clippedColorBatch(area.x, rulerBottom, area.w, area.ey() - rulerBottom, context, VertexFormat.DrawMode.QUADS, builder ->
+            this.renderElementsTopmostKeyframes(context, builder, matrix, area, this.elements, this.getDopeSheetY()));
     }
 
     /** Drop selections on sheets a collapse just hid, so nothing stays selected off-screen. */
@@ -1431,7 +1419,7 @@ public class UIKeyframeDopeSheet implements IUIKeyframeGraph
         if (!this.elements.isEmpty())
         {
             BufferBuilder builder = Tessellator.getInstance().getBuffer();
-            Matrix4f matrix = context.batcher.getContext().getMatrices().peek().getPositionMatrix();
+            Matrix4f matrix = context.batcher.getMatrix();
 
             this.renderLabels(context, builder, matrix, this.elements, 0, this.getDopeSheetY());
         }

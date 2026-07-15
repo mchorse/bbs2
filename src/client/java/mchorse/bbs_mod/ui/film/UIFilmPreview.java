@@ -467,7 +467,7 @@ public class UIFilmPreview extends UIElement
 
         stack.push();
 
-        stack.multiplyPositionMatrix(context.batcher.getContext().getMatrices().peek().getPositionMatrix());
+        stack.multiplyPositionMatrix(context.batcher.getMatrix());
         stack.translate(area.x + 16, area.ey() - 12, 0F);
         stack.multiply(RotationAxis.NEGATIVE_X.rotationDegrees(mcCamera.getPitch()));
         stack.multiply(RotationAxis.POSITIVE_Y.rotationDegrees(mcCamera.getYaw()));

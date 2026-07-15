@@ -1,6 +1,5 @@
 package mchorse.bbs_mod.ui.framework.elements.input.keyframes.graphs;
 
-import com.mojang.blaze3d.systems.RenderSystem;
 import mchorse.bbs_mod.graphics.line.LineBuilder;
 import mchorse.bbs_mod.graphics.line.SolidColorLineRenderer;
 import mchorse.bbs_mod.graphics.window.Window;
@@ -18,11 +17,7 @@ import mchorse.bbs_mod.utils.keyframes.KeyframeChannel;
 import mchorse.bbs_mod.utils.keyframes.KeyframeSegment;
 import mchorse.bbs_mod.utils.keyframes.factories.IKeyframeFactory;
 import net.minecraft.client.render.BufferBuilder;
-import net.minecraft.client.render.BufferRenderer;
-import net.minecraft.client.render.GameRenderer;
-import net.minecraft.client.render.Tessellator;
 import net.minecraft.client.render.VertexFormat;
-import net.minecraft.client.render.VertexFormats;
 import org.joml.Matrix4f;
 
 import java.util.List;
@@ -145,40 +140,30 @@ public abstract class UIComponentKeyframeGraph extends UIKeyframeGraph
         }
 
         /* Render track bars (horizontal lines) */
-        BufferBuilder builder = Tessellator.getInstance().getBuffer();
-        Matrix4f matrix = context.batcher.getContext().getMatrices().peek().getPositionMatrix();
-
-        builder.begin(VertexFormat.DrawMode.QUADS, VertexFormats.POSITION_COLOR);
+        BufferBuilder builder = context.batcher.beginColorBatch(VertexFormat.DrawMode.QUADS);
+        Matrix4f matrix = context.batcher.getMatrix();
 
         for (int axis = 0; axis < this.getComponentCount(); axis++)
         {
             this.renderGraphPoints(context, builder, matrix, axis);
         }
 
-        RenderSystem.enableBlend();
-        RenderSystem.setShader(GameRenderer::getPositionColorProgram);
-        BufferRenderer.drawWithGlobalProgram(builder.end());
+        context.batcher.flushColorBatch(builder);
     }
 
     @Override
     public void renderTopmostKeyframes(UIContext context)
     {
-        BufferBuilder builder = Tessellator.getInstance().getBuffer();
-        Matrix4f matrix = context.batcher.getContext().getMatrices().peek().getPositionMatrix();
+        Matrix4f matrix = context.batcher.getMatrix();
         Area area = this.keyframes.graphArea;
 
-        context.batcher.clip(area, context);
-        builder.begin(VertexFormat.DrawMode.QUADS, VertexFormats.POSITION_COLOR);
-
-        for (int axis = 0; axis < this.getComponentCount(); axis++)
+        context.batcher.clippedColorBatch(area, context, VertexFormat.DrawMode.QUADS, builder ->
         {
-            this.renderGraphPoints(context, builder, matrix, axis);
-        }
-
-        RenderSystem.enableBlend();
-        RenderSystem.setShader(GameRenderer::getPositionColorProgram);
-        BufferRenderer.drawWithGlobalProgram(builder.end());
-        context.batcher.unclip(context);
+            for (int axis = 0; axis < this.getComponentCount(); axis++)
+            {
+                this.renderGraphPoints(context, builder, matrix, axis);
+            }
+        });
     }
 
     private void renderGraphLine(UIContext context, int axis, KeyframeSegment segment)
