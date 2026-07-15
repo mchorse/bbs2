@@ -1,12 +1,10 @@
 package mchorse.bbs_mod.ui.model_editor.animation;
 
-import mchorse.bbs_mod.BBSModClient;
 import mchorse.bbs_mod.BBSSettings;
 import mchorse.bbs_mod.cubic.CubicModelAnimator;
 import mchorse.bbs_mod.cubic.ModelInstance;
 import mchorse.bbs_mod.cubic.data.animation.Animation;
 import mchorse.bbs_mod.cubic.data.animation.AnimationPart;
-import mchorse.bbs_mod.cubic.data.animation.Animations;
 import mchorse.bbs_mod.cubic.data.animation.MolangVector;
 import mchorse.bbs_mod.cubic.data.model.Model;
 import mchorse.bbs_mod.cubic.data.model.ModelGroup;
@@ -21,16 +19,9 @@ import mchorse.bbs_mod.ui.framework.UIContext;
 import mchorse.bbs_mod.ui.framework.elements.UIScrollView;
 import mchorse.bbs_mod.ui.framework.elements.UISection;
 import mchorse.bbs_mod.ui.framework.elements.buttons.UIIcon;
-import mchorse.bbs_mod.ui.framework.elements.input.gizmo.UIGizmoTransformEditor;
 import mchorse.bbs_mod.ui.framework.elements.input.UITrackpad;
+import mchorse.bbs_mod.ui.framework.elements.input.gizmo.UIGizmoTransformEditor;
 import mchorse.bbs_mod.ui.framework.elements.input.keyframes.UIKeyframeEditor;
-import mchorse.bbs_mod.ui.framework.elements.input.keyframes.UIKeyframeGroup;
-import mchorse.bbs_mod.ui.framework.elements.input.keyframes.UIKeyframeSheet;
-import mchorse.bbs_mod.ui.framework.elements.input.keyframes.UIKeyframes;
-import mchorse.bbs_mod.ui.framework.elements.input.keyframes.graphs.UIKeyframeDopeSheet;
-import mchorse.bbs_mod.ui.framework.elements.input.list.UIStringList;
-import mchorse.bbs_mod.ui.framework.elements.overlay.UIOverlay;
-import mchorse.bbs_mod.ui.framework.elements.overlay.UIPromptOverlayPanel;
 import mchorse.bbs_mod.ui.model_editor.IModelEditor;
 import mchorse.bbs_mod.ui.model_editor.UIModelEditorPanel;
 import mchorse.bbs_mod.ui.model_editor.UIModelEditorRenderer;
@@ -39,45 +30,45 @@ import mchorse.bbs_mod.ui.utils.UIConstants;
 import mchorse.bbs_mod.ui.utils.icons.Icons;
 import mchorse.bbs_mod.utils.Direction;
 import mchorse.bbs_mod.utils.MathUtils;
-import mchorse.bbs_mod.utils.colors.Colors;
 import mchorse.bbs_mod.utils.keyframes.Keyframe;
 import mchorse.bbs_mod.utils.keyframes.KeyframeChannel;
-import mchorse.bbs_mod.utils.keyframes.KeyframeSegment;
 import mchorse.bbs_mod.utils.pose.Transform;
 import net.minecraft.client.MinecraftClient;
 import org.joml.Vector3d;
 
-import java.util.ArrayList;
-import java.util.List;
 import java.util.Map;
-import java.util.function.Consumer;
 import java.util.function.Supplier;
 
 /**
- * Animation mode's sidebar: the model's animation list with its management
- * operations, the selected animation's duration and playback controls. The
- * viewport samples the selected animation at the playhead each frame (see
- * {@link #applyPlayback}); the dope sheet below the viewport edits its
- * keyframes.
+ * Animation mode's sidebar and viewport controls. The {@link UIAnimationList}
+ * (the animation list plus its management operations) and the
+ * {@link UIAnimationDopeSheet} (the full-width keyframe timeline below the
+ * viewport) are extracted controllers; this editor owns the rest — the duration
+ * field, the gizmo pose editor and the selected-keyframe value fields, plus
+ * playback — and orchestrates the three as the selection changes (see
+ * {@link #animationSelected()}). The viewport samples the selected animation at
+ * the playhead each frame (see {@link #applyPlayback}).
  */
 public class UIModelAnimationEditor extends UIScrollView implements IModelEditor
 {
     /** Height fraction of the sidebar + viewport while the full-width dope sheet sits below them. */
-    private static final float ANIMATION_VIEWPORT_HEIGHT = 0.65F;
+    static final float ANIMATION_VIEWPORT_HEIGHT = 0.65F;
 
-    /** Track colors for the dope sheet's translate/scale/rotate channels. */
-    private static final int[] CHANNEL_COLORS = {0xFF5555, 0x55FF55, 0x5599FF};
+    /* package-visible so the extracted list and dope sheet controllers can reach
+     * the shared panel (its animationChanged chokepoint and editor area) */
+    final UIModelEditorPanel panel;
 
-    private final UIModelEditorPanel panel;
+    /* The animation list (with its add/rename/dupe/remove) and the full-width dope
+     * sheet along the bottom are extracted controllers; this editor owns the rest of
+     * the sidebar (duration, pose and value fields) plus playback, and orchestrates
+     * the three as the selection changes. */
+    private final UIAnimationList list;
+    private final UIAnimationDopeSheet dopeSheet;
 
-    /* The dope sheet spans the full editor width along the bottom; the play toggle
-     * is anchored to the viewport's bottom-left corner. Both float over the shared
-     * viewport (they live in the panel's editor area) but belong to animation mode —
-     * this editor owns their state, visibility and layout. */
-    private UIKeyframeEditor keyframeEditor;
+    /* The play toggle is anchored to the viewport's bottom-left corner; it floats
+     * over the shared viewport (it lives in the panel's editor area) but belongs to
+     * animation mode, so this editor owns its state, visibility and layout. */
     private UIIcon playIcon;
-
-    private UIStringList animations;
     private UITrackpad duration;
 
     /* The inline value fields live in one collapsible section whose title
@@ -99,7 +90,8 @@ public class UIModelAnimationEditor extends UIScrollView implements IModelEditor
      * straight back to it. It is disabled while nothing is selected. */
     private UIMolangVectorEditor valueEditor;
 
-    private ModelEditorData data;
+    /* package-visible so the extracted controllers can read the open document */
+    ModelEditorData data;
     private String selectedGroup = "";
 
     private boolean playing;
@@ -114,26 +106,8 @@ public class UIModelAnimationEditor extends UIScrollView implements IModelEditor
         this.column(UIConstants.MARGIN).vertical().stretch().scroll().padding(UIConstants.SCROLL_PADDING);
         this.scroll.cancelScrolling().opposite();
 
-        this.animations = new UIStringList((list) -> this.pickAnimation());
-        this.animations.background().h(UIStringList.DEFAULT_HEIGHT * 8);
-        this.animations.context((menu) ->
-        {
-            menu.action(Icons.ADD, UIKeys.MODEL_EDITOR_ANIMATION_ADD, () -> this.addAnimation());
-
-            Animation animation = this.getSelectedAnimation();
-
-            if (animation != null)
-            {
-                menu.action(Icons.EDIT, UIKeys.MODEL_EDITOR_ANIMATION_RENAME, () -> this.renameAnimation(animation));
-                menu.action(Icons.DUPE, UIKeys.MODEL_EDITOR_ANIMATION_DUPE, () -> this.dupeAnimation(animation));
-                menu.action(Icons.REMOVE, UIKeys.MODEL_EDITOR_ANIMATION_REMOVE, () ->
-                {
-                    this.animations().animations.remove(animation.id);
-                    this.panel.animationChanged();
-                    this.fillAnimations();
-                });
-            }
-        });
+        this.list = new UIAnimationList(this);
+        this.dopeSheet = new UIAnimationDopeSheet(this);
 
         this.duration = new UITrackpad((v) ->
         {
@@ -161,7 +135,7 @@ public class UIModelAnimationEditor extends UIScrollView implements IModelEditor
         this.transformSection.rememberAs("model_editor_animation_transform");
         this.transformSection.fields.add(this.valueEditor);
 
-        this.add(UI.label(UIKeys.MODEL_EDITOR_ANIMATION_ANIMATIONS), this.animations);
+        this.add(UI.label(UIKeys.MODEL_EDITOR_ANIMATION_ANIMATIONS), this.list.getList());
         this.add(UI.label(UIKeys.MODEL_EDITOR_ANIMATION_DURATION).marginTop(UIConstants.MARGIN), this.duration);
         this.add(this.poseTransform, this.transformSection);
 
@@ -173,23 +147,14 @@ public class UIModelAnimationEditor extends UIScrollView implements IModelEditor
     }
 
     /**
-     * Build the controls animation mode floats over the shared viewport: the
-     * full-width dope sheet along the bottom and the play toggle over the preview.
-     * They are added to the panel's editor area by the panel (which orders the
-     * whole layer stack); this editor owns their state, visibility and layout.
+     * Build the play toggle animation mode floats over the shared viewport
+     * (bottom-left of the preview). It is added to the panel's editor area by the
+     * panel (which orders the whole layer stack); this editor owns its state,
+     * visibility and layout. The dope sheet is the other viewport control — see
+     * {@link UIAnimationDopeSheet}.
      */
     private void createViewportControls()
     {
-        this.keyframeEditor = new UIKeyframeEditor((consumer) -> new UIModelEditorKeyframes(this, consumer));
-        this.keyframeEditor.relative(this.panel.getEditorArea()).x(0F).y(ANIMATION_VIEWPORT_HEIGHT).w(1F).h(1F - ANIMATION_VIEWPORT_HEIGHT);
-        this.keyframeEditor.view.duration(() ->
-        {
-            Animation animation = this.getSelectedAnimation();
-
-            return animation == null ? 0 : animation.getLengthInTicks();
-        });
-        this.keyframeEditor.setVisible(false);
-
         this.playIcon = new UIIcon(() -> this.isPlaying() ? Icons.PAUSE : Icons.PLAY, (b) -> this.togglePlaying());
         this.playIcon.tooltip(UIKeys.CAMERA_EDITOR_KEYS_EDITOR_PLAUSE, Direction.RIGHT);
         this.playIcon.relative(this.panel.renderer).x(6).y(1F, -6).anchor(0F, 1F);
@@ -232,12 +197,12 @@ public class UIModelAnimationEditor extends UIScrollView implements IModelEditor
         /* the dope sheet takes the full-width bottom, so the sidebar (and the
          * viewport that follows its height) shrink to sit above it */
         this.panel.getSidebar().h(ANIMATION_VIEWPORT_HEIGHT);
-        this.keyframeEditor.setVisible(true);
+        this.dopeSheet.setVisible(true);
         this.playIcon.setVisible(true);
 
         /* rebuild the dope sheet so it matches the current bone hierarchy and
          * names — the model may have changed in model mode meanwhile */
-        this.animationPicked(this.getSelectedAnimation());
+        this.rebuildDopeSheet(this.getSelectedAnimation());
     }
 
     @Override
@@ -246,7 +211,7 @@ public class UIModelAnimationEditor extends UIScrollView implements IModelEditor
         this.setVisible(false);
 
         this.panel.getSidebar().h(1F);
-        this.keyframeEditor.setVisible(false);
+        this.dopeSheet.setVisible(false);
         this.playIcon.setVisible(false);
         this.stop();
     }
@@ -259,7 +224,7 @@ public class UIModelAnimationEditor extends UIScrollView implements IModelEditor
 
     public UIKeyframeEditor getKeyframeEditor()
     {
-        return this.keyframeEditor;
+        return this.dopeSheet.getEditor();
     }
 
     public UIIcon getPlayIcon()
@@ -280,26 +245,14 @@ public class UIModelAnimationEditor extends UIScrollView implements IModelEditor
     private void pickViewportBone(String bone)
     {
         this.selectGroup(bone);
-        this.selectBoneKeyframes(bone);
+        this.dopeSheet.selectBoneKeyframes(bone);
     }
 
     /* Selection */
 
-    private Animations animations()
-    {
-        return this.data.getModelInstance().getAnimations();
-    }
-
     public Animation getSelectedAnimation()
     {
-        if (this.data == null)
-        {
-            return null;
-        }
-
-        String current = this.animations.getCurrentFirst();
-
-        return current == null ? null : this.animations().get(current);
+        return this.list.getSelectedAnimation();
     }
 
     /**
@@ -333,7 +286,7 @@ public class UIModelAnimationEditor extends UIScrollView implements IModelEditor
      */
     public void keyframeSelected()
     {
-        Keyframe<?> keyframe = this.getSelectedKeyframe();
+        Keyframe<?> keyframe = this.dopeSheet.getSelectedKeyframe();
 
         if (keyframe != null && keyframe.getParent() instanceof KeyframeChannel)
         {
@@ -364,24 +317,6 @@ public class UIModelAnimationEditor extends UIScrollView implements IModelEditor
     }
 
     /**
-     * Route every edit on a dope sheet channel — adding, removing, dragging,
-     * pasting and the bulk operations — through {@link #keyframesChanged()} so it
-     * marks the document dirty and lands in the undo history. Unlike the film
-     * editor, these channels aren't backed by a form property, so the timeline's
-     * own callback ({@code triggerChange}, which only fires while dragging) would
-     * be the sole hook; instead we listen on the channel itself, which announces
-     * every mutation through the value tree (its {@code insert}/{@code remove}/
-     * {@code postNotify} calls). Callbacks are reset first so re-entering the tab
-     * or switching animations doesn't stack duplicate listeners on a channel that
-     * survives the rebuild.
-     */
-    private void listenToChannel(KeyframeChannel<MolangVector> channel)
-    {
-        channel.resetCallbacks();
-        channel.postCallback((value, flag) -> this.keyframesChanged());
-    }
-
-    /**
      * Rebuild the sidebar after an animation undo/redo restored the animation
      * set: the list may have changed (add/remove/rename) and the keyframe
      * objects are new, so re-fill from the restored data while keeping the
@@ -392,7 +327,7 @@ public class UIModelAnimationEditor extends UIScrollView implements IModelEditor
         float tick = this.tick;
         boolean playing = this.playing;
 
-        this.fillAnimations();
+        this.list.fill();
 
         this.tick = tick;
         this.playing = playing;
@@ -552,7 +487,7 @@ public class UIModelAnimationEditor extends UIScrollView implements IModelEditor
             this.valueEditor.blur(context);
         }
 
-        Keyframe<?> keyframe = this.getSelectedKeyframe();
+        Keyframe<?> keyframe = this.dopeSheet.getSelectedKeyframe();
 
         if (keyframe == null || !(keyframe.getValue() instanceof MolangVector vector))
         {
@@ -569,15 +504,6 @@ public class UIModelAnimationEditor extends UIScrollView implements IModelEditor
         this.valueEditor.setDegrees(id.equals("rotate"));
         this.valueEditor.display(vector);
         this.transformSection.title(this.selectionTitle(channel, id));
-    }
-
-    /**
-     * The keyframe currently selected in the dope sheet, if any (a
-     * {@link MolangVector} keyframe on one of this model's animation tracks).
-     */
-    private Keyframe<?> getSelectedKeyframe()
-    {
-        return this.keyframeEditor.view.getGraph().getSelected();
     }
 
     /**
@@ -633,7 +559,7 @@ public class UIModelAnimationEditor extends UIScrollView implements IModelEditor
     @SuppressWarnings("unchecked")
     private void editSelectedKeyframe(MolangVector vector)
     {
-        Keyframe<?> keyframe = this.getSelectedKeyframe();
+        Keyframe<?> keyframe = this.dopeSheet.getSelectedKeyframe();
 
         if (keyframe == null || !(keyframe.getValue() instanceof MolangVector))
         {
@@ -698,7 +624,7 @@ public class UIModelAnimationEditor extends UIScrollView implements IModelEditor
         {
             part = new AnimationPart(animation.parser);
             animation.parts.put(group.id, part);
-            this.animationPicked(animation);
+            this.rebuildDopeSheet(animation);
         }
 
         /* The proxy carries the full applied pose; strip the bind pose back out
@@ -731,7 +657,7 @@ public class UIModelAnimationEditor extends UIScrollView implements IModelEditor
         if (changedChannel != null)
         {
             this.panel.animationChanged();
-            this.selectChannelKeyframe(group.id, changedChannel, Math.round(this.tick));
+            this.dopeSheet.selectChannelKeyframe(group.id, changedChannel, Math.round(this.tick));
         }
 
         this.refreshValueEditor();
@@ -775,77 +701,6 @@ public class UIModelAnimationEditor extends UIScrollView implements IModelEditor
         return true;
     }
 
-    /* Animation management */
-
-    private void addAnimation()
-    {
-        this.prompt(UIKeys.MODEL_EDITOR_ANIMATION_ADD, (name) ->
-        {
-            Animation animation = new Animation(name, BBSModClient.getModels().parser);
-
-            animation.setLength(1D);
-            this.animations().add(animation);
-            this.panel.animationChanged();
-            this.fillAnimations();
-            this.animations.setCurrentScroll(name);
-            this.pickAnimation();
-        });
-    }
-
-    private void renameAnimation(Animation animation)
-    {
-        this.prompt(UIKeys.MODEL_EDITOR_ANIMATION_RENAME, (name) ->
-        {
-            /* animation ids are final, so renaming re-wraps the same parts */
-            Animation renamed = new Animation(name, animation.parser);
-
-            renamed.parts = animation.parts;
-            renamed.setLength(animation.getLength());
-
-            this.animations().animations.remove(animation.id);
-            this.animations().add(renamed);
-            this.panel.animationChanged();
-            this.fillAnimations();
-            this.animations.setCurrentScroll(name);
-            this.pickAnimation();
-        });
-    }
-
-    private void dupeAnimation(Animation animation)
-    {
-        this.prompt(UIKeys.MODEL_EDITOR_ANIMATION_DUPE, (name) ->
-        {
-            /* serialization round trip = deep copy */
-            Animation copy = new Animation(name, animation.parser);
-
-            copy.fromData(animation.toData());
-            this.animations().add(copy);
-            this.panel.animationChanged();
-            this.fillAnimations();
-            this.animations.setCurrentScroll(name);
-            this.pickAnimation();
-        });
-    }
-
-    /**
-     * Ask for a NEW animation name; empty, whitespace-only and taken names
-     * are silently rejected.
-     */
-    private void prompt(IKey title, Consumer<String> callback)
-    {
-        UIPromptOverlayPanel panel = new UIPromptOverlayPanel(title, UIKeys.MODEL_EDITOR_MODEL_NAME_PROMPT, (name) ->
-        {
-            String trimmed = name.trim();
-
-            if (this.data != null && !trimmed.isEmpty() && this.animations().get(trimmed) == null)
-            {
-                callback.accept(trimmed);
-            }
-        });
-
-        UIOverlay.addOverlay(this.getContext(), panel);
-    }
-
     /* Filling */
 
     public void fill(ModelEditorData data)
@@ -855,61 +710,15 @@ public class UIModelAnimationEditor extends UIScrollView implements IModelEditor
         this.tick = 0F;
 
         this.selectGroup("");
-        this.fillAnimations();
-    }
-
-    private void fillAnimations()
-    {
-        String selected = this.animations.getCurrentFirst();
-
-        this.animations.clear();
-
-        if (this.data != null)
-        {
-            List<String> names = new ArrayList<>();
-
-            for (Animation animation : this.animations().getAll())
-            {
-                names.add(animation.id);
-            }
-
-            names.sort(String.CASE_INSENSITIVE_ORDER);
-            this.animations.add(names);
-
-            if (selected != null && names.contains(selected))
-            {
-                this.animations.setCurrent(selected);
-            }
-            else if (!names.isEmpty())
-            {
-                /* default the selection to "idle" (the conventional resting
-                 * animation), else the first one, so entering the tab lands
-                 * on something editable */
-                this.animations.setCurrent(this.defaultAnimation(names));
-            }
-        }
-
-        this.pickAnimation();
+        this.list.fill();
     }
 
     /**
-     * The animation to select when none was previously chosen: the one named
-     * "idle" (case-insensitive), otherwise the first in the list.
+     * The selected animation changed (the list calls this on selection): reset
+     * playback, re-sync the duration field, and refresh the pose, dope sheet and
+     * value fields to the new selection.
      */
-    private String defaultAnimation(List<String> names)
-    {
-        for (String name : names)
-        {
-            if (name.equalsIgnoreCase("idle"))
-            {
-                return name;
-            }
-        }
-
-        return names.get(0);
-    }
-
-    private void pickAnimation()
+    void animationSelected()
     {
         Animation animation = this.getSelectedAnimation();
 
@@ -923,157 +732,14 @@ public class UIModelAnimationEditor extends UIScrollView implements IModelEditor
         }
 
         this.refreshPose();
-        this.animationPicked(animation);
+        this.rebuildDopeSheet(animation);
         this.refreshValueEditor();
     }
 
-    /* Dope sheet */
-
-    /**
-     * The selected animation changed (or its parts did) — rebuild the dope sheet:
-     * one collapsible group per animated bone with its three transform channels
-     * (translate, scale, rotate).
-     */
-    private void animationPicked(Animation animation)
+    /** Rebuild the dope sheet for the given animation and enable playback iff one is selected. */
+    private void rebuildDopeSheet(Animation animation)
     {
-        UIKeyframes view = this.keyframeEditor.view;
-
-        view.removeAllSheets();
-
         this.playIcon.setEnabled(animation != null);
-
-        if (animation != null && this.data != null && this.data.getModelInstance().getModel() instanceof Model model)
-        {
-            for (String key : model.getGroupKeysInHierarchyOrder())
-            {
-                AnimationPart part = animation.parts.get(key);
-
-                /* every bone gets a track by default, so the whole rig shows in
-                 * the dope sheet; empty parts are skipped on save */
-                if (part == null)
-                {
-                    part = new AnimationPart(animation.parser);
-                    animation.parts.put(key, part);
-                }
-
-                UIKeyframeGroup group = new UIKeyframeGroup(IKey.raw(key), Colors.WHITE);
-
-                group.rememberAs("model_editor_animation_" + key);
-
-                for (int i = 0; i < part.channels.size(); i++)
-                {
-                    KeyframeChannel<MolangVector> channel = part.channels.get(i);
-
-                    this.listenToChannel(channel);
-                    group.add(new UIKeyframeSheet(key + "/" + channel.getId(), this.channelLabel(channel.getId()), CHANNEL_COLORS[i % CHANNEL_COLORS.length], false, channel, null));
-                }
-
-                view.addElement(group);
-            }
-        }
-
-        view.resetView();
-    }
-
-    /** A friendly label for a transform channel's dope sheet track. */
-    private IKey channelLabel(String id)
-    {
-        return switch (id)
-        {
-            case "translate" -> UIKeys.TRANSFORMS_TRANSLATE;
-            case "scale" -> UIKeys.TRANSFORMS_SCALE;
-            case "rotate" -> UIKeys.TRANSFORMS_ROTATE;
-            default -> IKey.raw(id);
-        };
-    }
-
-    /**
-     * Clicking a bone in the animation viewport selects, in the dope sheet, the
-     * single keyframe nearest the playhead across all of the bone's transform
-     * tracks (translate, scale or rotate — whichever has the closest one).
-     */
-    private void selectBoneKeyframes(String bone)
-    {
-        if (bone == null || bone.isEmpty())
-        {
-            return;
-        }
-
-        UIKeyframeDopeSheet dope = this.keyframeEditor.view.getDopeSheet();
-        int tick = Math.round(this.getTick());
-
-        UIKeyframeSheet bestSheet = null;
-        Keyframe best = null;
-        float bestDistance = Float.MAX_VALUE;
-
-        for (UIKeyframeSheet sheet : dope.getSheets())
-        {
-            if (sheet.id == null || !this.sheetBone(sheet).equals(bone))
-            {
-                continue;
-            }
-
-            /* findSegment already returns a fully set-up segment */
-            KeyframeSegment segment = sheet.channel.findSegment(tick);
-            Keyframe closest = segment == null ? null : segment.getClosest();
-
-            if (closest != null)
-            {
-                float distance = Math.abs(closest.getTick() - tick);
-
-                if (distance < bestDistance)
-                {
-                    bestDistance = distance;
-                    best = closest;
-                    bestSheet = sheet;
-                }
-            }
-        }
-
-        this.selectSingleKeyframe(dope, bestSheet, best);
-    }
-
-    /**
-     * Posing a bone with the gizmo selects, in the dope sheet, the keyframe it
-     * just wrote on the matching channel ({@code translate}/{@code scale}/{@code
-     * rotate}), so the value fields track the transform being edited.
-     */
-    private void selectChannelKeyframe(String bone, String channelId, int tick)
-    {
-        UIKeyframeDopeSheet dope = this.keyframeEditor.view.getDopeSheet();
-        UIKeyframeSheet sheet = dope.getSheet(bone + "/" + channelId);
-        Keyframe keyframe = null;
-
-        if (sheet != null)
-        {
-            /* findSegment already returns a fully set-up segment */
-            KeyframeSegment segment = sheet.channel.findSegment(tick);
-
-            keyframe = segment == null ? null : segment.getClosest();
-        }
-
-        this.selectSingleKeyframe(dope, sheet, keyframe);
-    }
-
-    /** The bone id a dope sheet track belongs to (its id is {@code bone/channel}). */
-    private String sheetBone(UIKeyframeSheet sheet)
-    {
-        int slash = sheet.id.lastIndexOf('/');
-
-        return slash >= 0 ? sheet.id.substring(0, slash) : sheet.id;
-    }
-
-    /** Replace the dope sheet's selection with a single keyframe (or clear it if none). */
-    private void selectSingleKeyframe(UIKeyframeDopeSheet dope, UIKeyframeSheet sheet, Keyframe keyframe)
-    {
-        dope.clearSelection();
-
-        if (sheet != null && keyframe != null)
-        {
-            sheet.selection.add(keyframe);
-            dope.reveal(sheet);
-        }
-
-        dope.pickSelected();
+        this.dopeSheet.rebuild(animation);
     }
 }
