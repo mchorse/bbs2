@@ -58,6 +58,19 @@ public class UIPresetContextMenu extends UISimpleContextMenu
         return this;
     }
 
+    /** Append extra quick-action icons to the header row (after copy/paste/presets). */
+    public UIPresetContextMenu icons(UIIcon... icons)
+    {
+        for (UIIcon icon : icons)
+        {
+            this.row.add(icon);
+        }
+
+        this.row.resize();
+
+        return this;
+    }
+
     private void copy()
     {
         this.controller.copy();

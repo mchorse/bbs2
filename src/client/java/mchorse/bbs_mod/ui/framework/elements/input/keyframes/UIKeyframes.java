@@ -13,6 +13,8 @@ import mchorse.bbs_mod.ui.Keys;
 import mchorse.bbs_mod.ui.UIKeys;
 import mchorse.bbs_mod.ui.framework.UIContext;
 import mchorse.bbs_mod.ui.framework.elements.UIElement;
+import mchorse.bbs_mod.ui.framework.elements.buttons.UIIcon;
+import mchorse.bbs_mod.ui.framework.elements.context.UIColorContextMenu;
 import mchorse.bbs_mod.ui.framework.elements.context.UIInterpolationContextMenu;
 import mchorse.bbs_mod.ui.framework.elements.input.keyframes.graphs.IUIKeyframeGraph;
 import mchorse.bbs_mod.ui.framework.elements.input.keyframes.graphs.KeyframeType;
@@ -21,6 +23,8 @@ import mchorse.bbs_mod.ui.framework.elements.input.keyframes.graphs.UIKeyframeDo
 import mchorse.bbs_mod.ui.framework.elements.input.keyframes.graphs.UIKeyframeGraph;
 import mchorse.bbs_mod.ui.framework.elements.input.keyframes.graphs.UIPointKeyframeGraph;
 import mchorse.bbs_mod.ui.framework.elements.input.keyframes.graphs.UIVector3KeyframeGraph;
+import mchorse.bbs_mod.ui.framework.elements.input.keyframes.shapes.IKeyframeShapeRenderer;
+import mchorse.bbs_mod.ui.framework.elements.input.keyframes.shapes.KeyframeShapeRenderers;
 import mchorse.bbs_mod.ui.framework.elements.utils.UIDraggable;
 import mchorse.bbs_mod.ui.utils.Area;
 import mchorse.bbs_mod.ui.utils.Scale;
@@ -33,11 +37,13 @@ import mchorse.bbs_mod.ui.utils.presets.UIPresetContextMenu;
 import mchorse.bbs_mod.utils.CollectionUtils;
 import mchorse.bbs_mod.utils.MathUtils;
 import mchorse.bbs_mod.utils.Pair;
+import mchorse.bbs_mod.utils.colors.Color;
 import mchorse.bbs_mod.utils.colors.Colors;
 import mchorse.bbs_mod.utils.interps.Interpolation;
 import mchorse.bbs_mod.utils.keyframes.Keyframe;
 import mchorse.bbs_mod.utils.keyframes.KeyframeChannel;
 import mchorse.bbs_mod.utils.keyframes.KeyframeSegment;
+import mchorse.bbs_mod.utils.keyframes.KeyframeShape;
 import mchorse.bbs_mod.utils.keyframes.factories.AngleKeyframeFactory;
 import mchorse.bbs_mod.utils.keyframes.factories.IKeyframeFactory;
 import mchorse.bbs_mod.utils.keyframes.factories.KeyframeFactories;
@@ -48,6 +54,7 @@ import org.joml.Vector3f;
 import org.lwjgl.glfw.GLFW;
 
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.Collection;
 import java.util.Collections;
 import java.util.HashMap;
@@ -58,6 +65,14 @@ import java.util.function.Supplier;
 
 public class UIKeyframes extends UIElement
 {
+    /** Preset swatches offered by the keyframe color picker (a distinct hue set for color-coding). */
+    private static final List<Color> KEYFRAME_COLORS = Arrays.asList(
+        Color.rgb(0xe6482e), Color.rgb(0xf0862d), Color.rgb(0xf0c020), Color.rgb(0xc0d830),
+        Color.rgb(0x3fbf5f), Color.rgb(0x32c8c8), Color.rgb(0x3a86e0), Color.rgb(0x7a5cf0),
+        Color.rgb(0xb44ce0), Color.rgb(0xe85cb0), Color.rgb(0xffffff), Color.rgb(0xb0b0b0),
+        Color.rgb(0x707070), Color.rgb(0x404040), Color.rgb(0x9c6b4a), Color.rgb(0x101010)
+    );
+
     /* Editing states */
 
     private boolean selecting;
@@ -138,8 +153,23 @@ public class UIKeyframes extends UIElement
             int mouseY = context.mouseY;
             boolean hasSelected = this.currentGraph.getSelected() != null;
 
+            /* Quick appearance pickers for the selected keyframes, tucked into the header
+             * row next to copy/paste — each opens an inline picker, never an overlay panel */
+            UIIcon interpolation = new UIIcon(Icons.GRAPH, (b) -> this.openInterpolationMenu());
+            UIIcon shape = new UIIcon(Icons.DIAMOND, (b) -> this.openShapeMenu());
+            UIIcon color = new UIIcon(Icons.COLOR, (b) -> this.openColorMenu());
+
+            interpolation.tooltip(UIKeys.KEYFRAMES_CONTEXT_INTERPOLATION);
+            shape.tooltip(UIKeys.KEYFRAMES_CONTEXT_SHAPE);
+            color.tooltip(UIKeys.KEYFRAMES_CONTEXT_COLOR);
+
+            interpolation.setEnabled(hasSelected);
+            shape.setEnabled(hasSelected);
+            color.setEnabled(hasSelected);
+
             menu.custom(new UIPresetContextMenu(this.copyPasteController, mouseX, mouseY)
-                .labels(UIKeys.KEYFRAMES_CONTEXT_COPY, UIKeys.KEYFRAMES_CONTEXT_PASTE));
+                .labels(UIKeys.KEYFRAMES_CONTEXT_COPY, UIKeys.KEYFRAMES_CONTEXT_PASTE)
+                .icons(interpolation, shape, color));
 
             if (!this.single)
             {
@@ -266,6 +296,81 @@ public class UIKeyframes extends UIElement
         UIInterpolationContextMenu menu = new UIInterpolationContextMenu(interp);
 
         this.getContext().replaceContextMenu(menu.callback(() -> this.currentGraph.setInterpolation(interp)));
+    }
+
+    /**
+     * Change the shape of the selected keyframes: an inline menu of every keyframe
+     * shape, each applied to the whole selection. Purely cosmetic (color-coding the
+     * dope sheet), like {@link #openColorMenu()}.
+     */
+    private void openShapeMenu()
+    {
+        Keyframe selected = this.currentGraph.getSelected();
+
+        if (selected == null)
+        {
+            return;
+        }
+
+        KeyframeShape current = selected.getShape();
+
+        this.getContext().replaceContextMenu((menu) ->
+        {
+            for (KeyframeShape shape : KeyframeShape.values())
+            {
+                IKeyframeShapeRenderer renderer = KeyframeShapeRenderers.SHAPES.get(shape);
+
+                if (renderer != null)
+                {
+                    /* Highlight the shape the picked keyframe already uses */
+                    menu.action(renderer.getIcon(), renderer.getLabel(), shape == current, () -> this.applyToSelected((keyframe) -> keyframe.setShape(shape)));
+                }
+            }
+        });
+    }
+
+    /**
+     * Change the color of the selected keyframes through an inline swatch grid (no
+     * overlay panel); the reset swatch clears the override back to the track color.
+     */
+    private void openColorMenu()
+    {
+        Keyframe selected = this.currentGraph.getSelected();
+
+        if (selected == null)
+        {
+            return;
+        }
+
+        /* Seed the free-form picker with the keyframe's current color (else white) */
+        Color current = selected.getColor();
+        int initial = current != null ? current.getRGBColor() : Colors.WHITE;
+
+        this.getContext().replaceContextMenu(new UIColorContextMenu(KEYFRAME_COLORS, initial,
+            (color) -> this.applyToSelected((keyframe) -> keyframe.setColor(color == null ? null : color.copy()))));
+    }
+
+    /** Apply a mutation to every selected keyframe across all sheets, notifying each touched channel. */
+    private void applyToSelected(Consumer<Keyframe> action)
+    {
+        for (UIKeyframeSheet sheet : this.getGraph().getSheets())
+        {
+            List<Keyframe> selected = sheet.selection.getSelected();
+
+            if (selected.isEmpty())
+            {
+                continue;
+            }
+
+            sheet.channel.preNotify();
+
+            for (Keyframe keyframe : selected)
+            {
+                action.accept(keyframe);
+            }
+
+            sheet.channel.postNotify();
+        }
     }
 
     public int getLabelWidth()
