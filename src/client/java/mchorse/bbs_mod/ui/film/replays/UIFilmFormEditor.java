@@ -91,6 +91,13 @@ public class UIFilmFormEditor implements IFormEditorHost
             return null;
         }
 
+        /* The General tab edits the form's own transform, so the gizmo sits at the form's
+         * root frame rather than a model bone (which UIModelForm forces via getGizmoBonePath). */
+        if (this.isGeneralPanelActive())
+        {
+            return new Pair<>(FormUtils.getPath(this.editor.form), this.editor.generalPanel.transform.getSpace());
+        }
+
         UIPropTransform transform = this.editor.getGizmoTransform();
         String path = this.editor.getGizmoBonePath();
 
@@ -116,6 +123,11 @@ public class UIFilmFormEditor implements IFormEditorHost
             return this.editor.anchorPanel.transform;
         }
 
+        if (this.isGeneralPanelActive())
+        {
+            return this.editor.generalPanel.transform;
+        }
+
         return this.editor.getGizmoTransform();
     }
 
@@ -132,6 +144,25 @@ public class UIFilmFormEditor implements IFormEditorHost
         UIFormPanel<?> active = this.filmPanel.parameters.getActiveFormPanel();
 
         return active instanceof UIAnchorFormPanel;
+    }
+
+    /**
+     * Whether the General tab is the active form tab, so the gizmo drives the form's
+     * own transform (form.transform) positioned at the form root — instead of the model's
+     * selected pose bone, which UIModelForm's gizmo overrides would otherwise force.
+     */
+    public boolean isGeneralPanelActive()
+    {
+        this.syncEditor();
+
+        if (this.editor == null || this.editor.generalPanel == null)
+        {
+            return false;
+        }
+
+        UIFormPanel<?> active = this.filmPanel.parameters.getActiveFormPanel();
+
+        return active instanceof UIGeneralFormPanel;
     }
 
     /** The transform space the anchor gizmo should be oriented in (mirrors the anchor tab's toggle). */
@@ -355,7 +386,8 @@ public class UIFilmFormEditor implements IFormEditorHost
             return drag;
         }
 
-        String bonePath = this.editor == null ? null : this.editor.getGizmoBonePath();
+        boolean general = this.isGeneralPanelActive();
+        String bonePath = this.editor == null ? null : (general ? FormUtils.getPath(this.editor.form) : this.editor.getGizmoBonePath());
 
         if (replay == null || entity == null || bonePath == null)
         {
@@ -387,7 +419,7 @@ public class UIFilmFormEditor implements IFormEditorHost
          * collapse to world. Point the runtime at the very object being perturbed so the
          * sampling sees it; the drag's own edits still auto-key through the transform's
          * callbacks, and the evaluator restores the runtime next frame. */
-        BaseKeyframeFactoryValue<?> gizmoProperty = this.editor.getGizmoProperty();
+        BaseKeyframeFactoryValue<?> gizmoProperty = general ? this.editor.form.transform : this.editor.getGizmoProperty();
 
         /* Any cluster driving this bone (base or an additive layer) leaves a composite
          * runtime value on the leaf, so gate on that rather than a single cluster. */
