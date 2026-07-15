@@ -42,6 +42,9 @@ public abstract class UIDataDashboardPanel <T extends ValueGroup> extends UICRUD
 
     public UIIcon saveIcon;
 
+    /** The launcher-style start screen shown while no data is open; wired via {@link #setupSplash}. */
+    public UISplashScreen splash;
+
     /** The action-icon strip docked into the dashboard's task bar, and its single divider, both
      * built by {@link #setupTopBarActions}. Null until a subclass opts in by calling it. */
     protected UIElement topBarActions;
@@ -679,6 +682,30 @@ public abstract class UIDataDashboardPanel <T extends ValueGroup> extends UICRUD
         this.topBarActions.add(elements);
     }
 
+    /**
+     * Style an icon for the top action strip: fixed square size + a top-anchored tooltip. The tooltip
+     * is an {@link IKey}, so a lambda works for dynamic captions (e.g. lock/unlock).
+     */
+    protected UIIcon topBarIcon(UIIcon icon, IKey tooltip)
+    {
+        icon.wh(TOP_BAR_BUTTON_SIZE, TOP_BAR_BUTTON_SIZE).tooltip(tooltip, Direction.TOP);
+
+        return icon;
+    }
+
+    /**
+     * Pull the sidebar's CRUD icons (data manager + save) out of the sidebar so the panel can dock
+     * them into its top action strip instead, applying their standard top-bar styling and tooltips.
+     */
+    protected void detachSidebarCrudIconsForTopBar()
+    {
+        this.iconBar.remove(this.openOverlay);
+        this.iconBar.remove(this.saveIcon);
+
+        this.topBarIcon(this.openOverlay, UIKeys.PANELS_KEYS_OPEN_DATA_MANAGER);
+        this.topBarIcon(this.saveIcon, UIKeys.GENERAL_SAVE);
+    }
+
     @Override
     public UIElement getTaskbarActions()
     {
@@ -711,6 +738,32 @@ public abstract class UIDataDashboardPanel <T extends ValueGroup> extends UICRUD
         context.batcher.box(x, area.y + 3, x + 1, area.ey() - 3, BBSColors.a100());
     }
 
+    /**
+     * Wire up the launcher-style start screen: lay it out over the content area (below the tab bar,
+     * left of the sidebar) and add it on top. Shown/hidden via {@link #updateSplashVisibility}.
+     */
+    protected void setupSplash(UISplashScreen splash)
+    {
+        this.splash = splash;
+        this.splash.relative(this).y(UIDataTabs.TABS_HEIGHT_PX).wTo(this.iconBar.area).h(1F, -UIDataTabs.TABS_HEIGHT_PX);
+        this.add(this.splash);
+    }
+
+    /** Whether the start screen should currently show; by default whenever no data is open. */
+    protected boolean isSplashVisible()
+    {
+        return this.data == null;
+    }
+
+    /** Re-evaluate {@link #isSplashVisible} and show/hide the splash accordingly. */
+    protected void updateSplashVisibility()
+    {
+        if (this.splash != null)
+        {
+            this.splash.setVisible(this.isSplashVisible());
+        }
+    }
+
     @Override
     public void resize()
     {
@@ -719,6 +772,14 @@ public abstract class UIDataDashboardPanel <T extends ValueGroup> extends UICRUD
          * lagging until the next resize. The editor binds its right edge to iconBar.area by
          * reference, and the cascade lays iconBar out before editor, so the value is fresh. */
         this.setupTabsLayout();
+
+        /* Keep the start screen covering the content area (its width tracks iconBar.area by ref). */
+        if (this.splash != null)
+        {
+            int top = this.getContentTopOffsetPx();
+
+            this.splash.y(top).h(1F, -top);
+        }
 
         super.resize();
 

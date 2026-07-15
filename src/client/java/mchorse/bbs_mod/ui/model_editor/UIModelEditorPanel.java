@@ -15,7 +15,6 @@ import mchorse.bbs_mod.ui.dashboard.panels.UIDataDashboardPanel;
 import mchorse.bbs_mod.ui.dashboard.panels.UISplashScreen;
 import mchorse.bbs_mod.ui.dashboard.panels.overlay.UICRUDOverlayPanel;
 import mchorse.bbs_mod.ui.dashboard.panels.tabs.DataTab;
-import mchorse.bbs_mod.ui.dashboard.panels.tabs.UIDataTabs;
 import mchorse.bbs_mod.ui.framework.UIContext;
 import mchorse.bbs_mod.ui.framework.elements.UIElement;
 import mchorse.bbs_mod.ui.framework.elements.buttons.UIIcon;
@@ -63,7 +62,6 @@ public class UIModelEditorPanel extends UIDataDashboardPanel<ModelEditorData> im
     private static float sidebarWidth = 0.25F;
 
     public UIModelEditorRenderer renderer;
-    public UISplashScreen splash;
 
     private UIElement sidebar;
     private UIDraggable draggable;
@@ -150,32 +148,26 @@ public class UIModelEditorPanel extends UIDataDashboardPanel<ModelEditorData> im
             this.modelView.getUVDraggable()
         );
 
-        this.splash = new UISplashScreen(this, Icons.POSE, UIKeys.SPLASH_OPEN_MODELS, UIKeys.SPLASH_RECENT_MODELS, ContentType::getRecentModels)
-            .banner(Link.assets("textures/banners/bg_model_editor.png"));
-        this.splash.relative(this).y(UIDataTabs.TABS_HEIGHT_PX).wTo(this.iconBar.area).h(1F, -UIDataTabs.TABS_HEIGHT_PX);
-        this.add(this.splash);
+        this.setupSplash(new UISplashScreen(this, Icons.POSE, UIKeys.SPLASH_OPEN_MODELS, UIKeys.SPLASH_RECENT_MODELS, ContentType::getRecentModels)
+            .banner(Link.assets("textures/banners/bg_model_editor.png")));
 
         this.overlay.namesList.setFileIcon(Icons.POSE);
 
         /* Common CRUD actions live in the task bar strip instead of the sidebar */
-        this.iconBar.remove(this.openOverlay);
-        this.iconBar.remove(this.saveIcon);
+        this.detachSidebarCrudIconsForTopBar();
 
         this.configModeIcon = new UIIcon(Icons.GEAR, (b) -> this.setMode(Mode.CONFIGURATION));
         this.modelModeIcon = new UIIcon(Icons.LIMB, (b) -> this.setMode(Mode.MODEL));
         this.animationModeIcon = new UIIcon(Icons.CURVES, (b) -> this.setMode(Mode.ANIMATION));
 
-        this.configModeIcon.wh(TOP_BAR_BUTTON_SIZE, TOP_BAR_BUTTON_SIZE).tooltip(UIKeys.MODEL_EDITOR_MODES_CONFIGURATION, Direction.TOP);
-        this.modelModeIcon.wh(TOP_BAR_BUTTON_SIZE, TOP_BAR_BUTTON_SIZE).tooltip(UIKeys.MODEL_EDITOR_MODES_MODEL, Direction.TOP);
-        this.animationModeIcon.wh(TOP_BAR_BUTTON_SIZE, TOP_BAR_BUTTON_SIZE).tooltip(UIKeys.MODEL_EDITOR_MODES_ANIMATION, Direction.TOP);
+        this.topBarIcon(this.configModeIcon, UIKeys.MODEL_EDITOR_MODES_CONFIGURATION);
+        this.topBarIcon(this.modelModeIcon, UIKeys.MODEL_EDITOR_MODES_MODEL);
+        this.topBarIcon(this.animationModeIcon, UIKeys.MODEL_EDITOR_MODES_ANIMATION);
 
         /* Highlight the icon of the currently active mode (only once a model is loaded) */
         this.configModeIcon.highlight(() -> this.data != null && this.mode == Mode.CONFIGURATION ? Direction.BOTTOM : null);
         this.modelModeIcon.highlight(() -> this.data != null && this.mode == Mode.MODEL ? Direction.BOTTOM : null);
         this.animationModeIcon.highlight(() -> this.data != null && this.mode == Mode.ANIMATION ? Direction.BOTTOM : null);
-
-        this.openOverlay.wh(TOP_BAR_BUTTON_SIZE, TOP_BAR_BUTTON_SIZE).tooltip(UIKeys.PANELS_KEYS_OPEN_DATA_MANAGER, Direction.TOP);
-        this.saveIcon.wh(TOP_BAR_BUTTON_SIZE, TOP_BAR_BUTTON_SIZE).tooltip(UIKeys.GENERAL_SAVE, Direction.TOP);
 
         this.setupTopBarActions(this.configModeIcon, this.modelModeIcon, this.animationModeIcon, this.topBarSeparator, this.saveIcon, this.openOverlay);
 
@@ -593,7 +585,7 @@ public class UIModelEditorPanel extends UIDataDashboardPanel<ModelEditorData> im
     @Override
     protected void fillData(ModelEditorData data)
     {
-        this.splash.setVisible(data == null);
+        this.updateSplashVisibility();
 
         this.configModeIcon.setEnabled(data != null);
         this.modelModeIcon.setEnabled(data != null && this.isModeAvailable(Mode.MODEL));
@@ -622,16 +614,6 @@ public class UIModelEditorPanel extends UIDataDashboardPanel<ModelEditorData> im
         this.setMode(Mode.CONFIGURATION);
 
         this.resetUndo();
-    }
-
-    @Override
-    public void resize()
-    {
-        int top = this.getContentTopOffsetPx();
-
-        this.splash.y(top).h(1F, -top);
-
-        super.resize();
     }
 
     @Override

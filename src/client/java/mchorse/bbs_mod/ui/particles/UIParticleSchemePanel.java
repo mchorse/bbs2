@@ -22,7 +22,6 @@ import mchorse.bbs_mod.ui.dashboard.UIDashboard;
 import mchorse.bbs_mod.ui.dashboard.panels.UIDataDashboardPanel;
 import mchorse.bbs_mod.ui.dashboard.panels.UISplashScreen;
 import mchorse.bbs_mod.ui.dashboard.panels.tabs.DataTab;
-import mchorse.bbs_mod.ui.dashboard.panels.tabs.UIDataTabs;
 import mchorse.bbs_mod.ui.framework.UIContext;
 import mchorse.bbs_mod.ui.framework.elements.UIElement;
 import mchorse.bbs_mod.ui.framework.elements.UIScrollView;
@@ -78,7 +77,6 @@ public class UIParticleSchemePanel extends UIDataDashboardPanel<ParticleScheme>
     public UIScrollView particleView;
     public UIScrollView appearanceView;
     public UIDockLayout dock;
-    public UISplashScreen splash;
 
     public List<UIParticleSchemeSection> sections = new ArrayList<>();
 
@@ -118,16 +116,13 @@ public class UIParticleSchemePanel extends UIDataDashboardPanel<ParticleScheme>
         this.dock.mount();
         this.editor.add(this.dock);
 
-        this.splash = new UISplashScreen(this, Icons.PARTICLE, UIKeys.SPLASH_OPEN_PARTICLES, UIKeys.SPLASH_RECENT_PARTICLES, ContentType::getRecentParticles)
-            .banner(Link.assets("textures/banners/bg_particle.png"));
-        this.splash.relative(this).y(UIDataTabs.TABS_HEIGHT_PX).wTo(this.iconBar.area).h(1F, -UIDataTabs.TABS_HEIGHT_PX);
-        this.add(this.splash);
+        this.setupSplash(new UISplashScreen(this, Icons.PARTICLE, UIKeys.SPLASH_OPEN_PARTICLES, UIKeys.SPLASH_RECENT_PARTICLES, ContentType::getRecentParticles)
+            .banner(Link.assets("textures/banners/bg_particle.png")));
 
         this.overlay.namesList.setFileIcon(Icons.PARTICLE);
 
         /* Particle panel keeps common CRUD actions inside particle settings menu instead of the sidebar. */
-        this.iconBar.remove(this.openOverlay);
-        this.iconBar.remove(this.saveIcon);
+        this.detachSidebarCrudIconsForTopBar();
 
         this.layoutPresetsController = new UICopyPasteController(PresetManager.PARTICLE_LAYOUTS, "_CopyParticleLayout")
             .supplier(this::getLayoutPresetData)
@@ -138,10 +133,8 @@ public class UIParticleSchemePanel extends UIDataDashboardPanel<ParticleScheme>
         this.layoutLock = new UIIcon(() -> this.dock.isLocked() ? Icons.LOCKED : Icons.UNLOCKED, (b) -> this.dock.toggleLock());
         this.layoutLock.context(this::fillLayoutContextMenu);
 
-        this.openOverlay.wh(TOP_BAR_BUTTON_SIZE, TOP_BAR_BUTTON_SIZE).tooltip(UIKeys.PANELS_KEYS_OPEN_DATA_MANAGER, Direction.TOP);
-        this.restart.wh(TOP_BAR_BUTTON_SIZE, TOP_BAR_BUTTON_SIZE).tooltip(UIKeys.SNOWSTORM_RESTART_EMITTER, Direction.TOP);
-        this.layoutLock.wh(TOP_BAR_BUTTON_SIZE, TOP_BAR_BUTTON_SIZE).tooltip(() -> (this.dock.isLocked() ? UIKeys.FILM_LAYOUT_UNLOCK : UIKeys.FILM_LAYOUT_LOCK).get(), Direction.TOP);
-        this.saveIcon.wh(TOP_BAR_BUTTON_SIZE, TOP_BAR_BUTTON_SIZE).tooltip(UIKeys.GENERAL_SAVE, Direction.TOP);
+        this.topBarIcon(this.restart, UIKeys.SNOWSTORM_RESTART_EMITTER);
+        this.topBarIcon(this.layoutLock, () -> (this.dock.isLocked() ? UIKeys.FILM_LAYOUT_UNLOCK : UIKeys.FILM_LAYOUT_LOCK).get());
 
         this.setupTopBarActions(this.restart, this.topBarSeparator, this.layoutLock, this.saveIcon, this.openOverlay);
 
@@ -390,7 +383,7 @@ public class UIParticleSchemePanel extends UIDataDashboardPanel<ParticleScheme>
     {
         this.editMoLang(null, null, null);
 
-        this.splash.setVisible(data == null);
+        this.updateSplashVisibility();
         this.restart.setEnabled(data != null);
         this.layoutLock.setEnabled(data != null);
 
@@ -466,9 +459,6 @@ public class UIParticleSchemePanel extends UIDataDashboardPanel<ParticleScheme>
     @Override
     public void resize()
     {
-        int top = this.getContentTopOffsetPx();
-        this.splash.y(top).h(1F, -top);
-
         super.resize();
 
         if (this.dock != null)

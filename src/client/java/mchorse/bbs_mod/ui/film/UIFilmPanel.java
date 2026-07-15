@@ -39,7 +39,6 @@ import mchorse.bbs_mod.ui.dashboard.panels.UIDataDashboardPanel;
 import mchorse.bbs_mod.ui.dashboard.panels.UISplashScreen;
 import mchorse.bbs_mod.ui.dashboard.panels.overlay.UICRUDOverlayPanel;
 import mchorse.bbs_mod.ui.dashboard.panels.tabs.DataTab;
-import mchorse.bbs_mod.ui.dashboard.panels.tabs.UIDataTabs;
 import mchorse.bbs_mod.ui.dashboard.utils.IUIOrbitKeysHandler;
 import mchorse.bbs_mod.ui.film.audio.UIAudioRecorder;
 import mchorse.bbs_mod.ui.film.controller.UIFilmController;
@@ -99,8 +98,6 @@ public class UIFilmPanel extends UIDataDashboardPanel<Film> implements IFlightSu
     private boolean lastRunning;
     private final Position position = new Position(0, 0, 0, 0, 0);
     private final Position lastPosition = new Position(0, 0, 0, 0, 0);
-
-    public UISplashScreen splash;
 
     public UIFilmRecorder recorder;
     public UIFilmPreview preview;
@@ -231,8 +228,7 @@ public class UIFilmPanel extends UIDataDashboardPanel<Film> implements IFlightSu
         this.filmProperties.helpKey("film.properties");
 
         /* Film panel keeps common CRUD actions inside film settings menu instead of the sidebar. */
-        this.iconBar.remove(this.openOverlay);
-        this.iconBar.remove(this.saveIcon);
+        this.detachSidebarCrudIconsForTopBar();
 
         /* Icon bar buttons */
         this.openHistory = new UIIcon(Icons.LIST, (b) ->
@@ -253,13 +249,11 @@ public class UIFilmPanel extends UIDataDashboardPanel<Film> implements IFlightSu
         this.layoutLock = new UIIcon(() -> this.dock.isLocked() ? Icons.LOCKED : Icons.UNLOCKED, (b) -> this.toggleLayoutLock());
         this.layoutLock.context(this::fillLayoutContextMenu);
 
-        this.openOverlay.wh(TOP_BAR_BUTTON_SIZE, TOP_BAR_BUTTON_SIZE).tooltip(UIKeys.PANELS_KEYS_OPEN_DATA_MANAGER, Direction.TOP);
-        this.openHistory.wh(TOP_BAR_BUTTON_SIZE, TOP_BAR_BUTTON_SIZE).tooltip(UIKeys.FILM_OPEN_HISTORY, Direction.TOP);
-        this.openCameraEditor.wh(TOP_BAR_BUTTON_SIZE, TOP_BAR_BUTTON_SIZE).tooltip(UIKeys.FILM_OPEN_CAMERA_EDITOR, Direction.TOP);
-        this.openReplayEditor.wh(TOP_BAR_BUTTON_SIZE, TOP_BAR_BUTTON_SIZE).tooltip(UIKeys.FILM_OPEN_REPLAY_EDITOR, Direction.TOP);
-        this.loopToggle.wh(TOP_BAR_BUTTON_SIZE, TOP_BAR_BUTTON_SIZE).tooltip(UIKeys.CAMERA_EDITOR_KEYS_MODES_LOOPING, Direction.TOP);
-        this.layoutLock.wh(TOP_BAR_BUTTON_SIZE, TOP_BAR_BUTTON_SIZE).tooltip(() -> (this.dock.isLocked() ? UIKeys.FILM_LAYOUT_UNLOCK : UIKeys.FILM_LAYOUT_LOCK).get(), Direction.TOP);
-        this.saveIcon.wh(TOP_BAR_BUTTON_SIZE, TOP_BAR_BUTTON_SIZE).tooltip(UIKeys.GENERAL_SAVE, Direction.TOP);
+        this.topBarIcon(this.openHistory, UIKeys.FILM_OPEN_HISTORY);
+        this.topBarIcon(this.openCameraEditor, UIKeys.FILM_OPEN_CAMERA_EDITOR);
+        this.topBarIcon(this.openReplayEditor, UIKeys.FILM_OPEN_REPLAY_EDITOR);
+        this.topBarIcon(this.loopToggle, UIKeys.CAMERA_EDITOR_KEYS_MODES_LOOPING);
+        this.topBarIcon(this.layoutLock, () -> (this.dock.isLocked() ? UIKeys.FILM_LAYOUT_UNLOCK : UIKeys.FILM_LAYOUT_LOCK).get());
 
         /* Highlight whichever editor is active, and the looping toggle when enabled */
         this.openCameraEditor.highlight(() -> !this.isReplayMode() ? Direction.BOTTOM : null);
@@ -373,8 +367,7 @@ public class UIFilmPanel extends UIDataDashboardPanel<Film> implements IFlightSu
         BBSSettings.editorPreviewCustomHeight.postCallback(refreshPreviewOnVideoResolution);
         BBSSettings.editorPreviewResolutionScale.postCallback(refreshPreviewOnVideoResolution);
 
-        this.splash.relative(this).y(UIDataTabs.TABS_HEIGHT_PX).wTo(this.iconBar.area).h(1F, -UIDataTabs.TABS_HEIGHT_PX);
-        this.add(this.splash);
+        this.setupSplash(this.splash);
     }
 
     private boolean isCursorOverTimeline(UIContext context)
@@ -447,10 +440,13 @@ public class UIFilmPanel extends UIDataDashboardPanel<Film> implements IFlightSu
          * (and its loaded lock state) existed — re-sync on every rebuild. */
         this.refreshEditPanelOffsets();
 
-        if (this.splash != null)
-        {
-            this.splash.setVisible(!hasFilm);
-        }
+        this.updateSplashVisibility();
+    }
+
+    @Override
+    protected boolean isSplashVisible()
+    {
+        return !this.hasFilmInCurrentTab();
     }
 
     private boolean hasFilmInCurrentTab()
@@ -722,9 +718,6 @@ public class UIFilmPanel extends UIDataDashboardPanel<Film> implements IFlightSu
     @Override
     public void resize()
     {
-        int top = this.getContentTopOffsetPx();
-        this.splash.y(top).h(1F, -top);
-
         super.resize();
 
         if (this.dock != null)
