@@ -146,7 +146,7 @@ public class UIParticleSchemeRenderer extends UIModelRenderer
 
     private void renderPlane(UIContext context, float a, float b, float c, float d)
     {
-        Matrix4f matrix = context.batcher.getContext().getMatrices().peek().getPositionMatrix();
+        Matrix4f matrix = context.batcher.getMatrix();
         BufferBuilder builder = Tessellator.getInstance().getBuffer();
         final float alpha = 0.5F;
 

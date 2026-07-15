@@ -24,29 +24,13 @@ public class UIParticleSchemeCollisionSection extends UIParticleSchemeComponentS
         super(parent);
 
         this.enabled = new UIToggle(UIKeys.SNOWSTORM_COLLISION_ENABLED, (b) -> this.editor.dirty());
-        this.drag = new UITrackpad((value) ->
-        {
-            this.component.collisionDrag = value.floatValue();
-            this.editor.dirty();
-        });
+        this.drag = this.floatField((v) -> this.component.collisionDrag = v);
         this.drag.tooltip(UIKeys.SNOWSTORM_COLLISION_DRAG);
-        this.bounciness = new UITrackpad((value) ->
-        {
-            this.component.bounciness = value.floatValue();
-            this.editor.dirty();
-        });
+        this.bounciness = this.floatField((v) -> this.component.bounciness = v);
         this.bounciness.tooltip(UIKeys.SNOWSTORM_COLLISION_BOUNCINESS);
-        this.radius = new UITrackpad((value) ->
-        {
-            this.component.radius = value.floatValue();
-            this.editor.dirty();
-        });
+        this.radius = this.floatField((v) -> this.component.radius = v);
         this.radius.tooltip(UIKeys.SNOWSTORM_COLLISION_RADIUS);
-        this.expire = new UIToggle(UIKeys.SNOWSTORM_COLLISION_EXPIRE, (b) ->
-        {
-            this.component.expireOnImpact = b.getValue();
-            this.editor.dirty();
-        });
+        this.expire = this.boolField(UIKeys.SNOWSTORM_COLLISION_EXPIRE, (v) -> this.component.expireOnImpact = v);
 
         this.fields.add(this.enabled, this.drag, this.bounciness, this.radius, this.expire);
     }

@@ -5,15 +5,16 @@ import mchorse.bbs_mod.BBSSettings;
 import mchorse.bbs_mod.data.DataToString;
 import mchorse.bbs_mod.data.types.BaseType;
 import mchorse.bbs_mod.data.types.MapType;
-import mchorse.bbs_mod.settings.values.base.BaseValue;
-import mchorse.bbs_mod.settings.values.ui.EditorLayoutNode;
-import mchorse.bbs_mod.settings.values.ui.ValueEditorLayout;
 import mchorse.bbs_mod.forms.renderers.ParticleFormRenderer;
 import mchorse.bbs_mod.graphics.window.Window;
 import mchorse.bbs_mod.l10n.keys.IKey;
+import mchorse.bbs_mod.math.molang.MolangParser;
 import mchorse.bbs_mod.math.molang.expressions.MolangExpression;
 import mchorse.bbs_mod.particles.ParticleScheme;
 import mchorse.bbs_mod.resources.Link;
+import mchorse.bbs_mod.settings.values.base.BaseValue;
+import mchorse.bbs_mod.settings.values.ui.EditorLayoutNode;
+import mchorse.bbs_mod.settings.values.ui.ValueEditorLayout;
 import mchorse.bbs_mod.ui.ContentType;
 import mchorse.bbs_mod.ui.Keys;
 import mchorse.bbs_mod.ui.UIKeys;
@@ -26,9 +27,9 @@ import mchorse.bbs_mod.ui.framework.UIContext;
 import mchorse.bbs_mod.ui.framework.elements.UIElement;
 import mchorse.bbs_mod.ui.framework.elements.UIScrollView;
 import mchorse.bbs_mod.ui.framework.elements.buttons.UIIcon;
+import mchorse.bbs_mod.ui.framework.elements.input.text.UITextEditor;
 import mchorse.bbs_mod.ui.framework.elements.layout.ILayoutSource;
 import mchorse.bbs_mod.ui.framework.elements.layout.UIDockLayout;
-import mchorse.bbs_mod.ui.framework.elements.input.text.UITextEditor;
 import mchorse.bbs_mod.ui.framework.elements.utils.FontRenderer;
 import mchorse.bbs_mod.ui.particles.sections.UIParticleSchemeAppearanceSection;
 import mchorse.bbs_mod.ui.particles.sections.UIParticleSchemeCollisionSection;
@@ -39,12 +40,13 @@ import mchorse.bbs_mod.ui.particles.sections.UIParticleSchemeInitializationSecti
 import mchorse.bbs_mod.ui.particles.sections.UIParticleSchemeLifetimeSection;
 import mchorse.bbs_mod.ui.particles.sections.UIParticleSchemeLightingSection;
 import mchorse.bbs_mod.ui.particles.sections.UIParticleSchemeMotionSection;
-import mchorse.bbs_mod.ui.particles.sections.UIParticleSchemeRotationSection;
 import mchorse.bbs_mod.ui.particles.sections.UIParticleSchemeRateSection;
+import mchorse.bbs_mod.ui.particles.sections.UIParticleSchemeRotationSection;
 import mchorse.bbs_mod.ui.particles.sections.UIParticleSchemeSection;
 import mchorse.bbs_mod.ui.particles.sections.UIParticleSchemeShapeSection;
 import mchorse.bbs_mod.ui.particles.sections.UIParticleSchemeSpaceSection;
 import mchorse.bbs_mod.ui.particles.utils.MolangSyntaxHighlighter;
+import mchorse.bbs_mod.ui.particles.utils.UIMolangExpression;
 import mchorse.bbs_mod.ui.utils.UI;
 import mchorse.bbs_mod.ui.utils.UIConstants;
 import mchorse.bbs_mod.ui.utils.UIUtils;
@@ -52,14 +54,15 @@ import mchorse.bbs_mod.ui.utils.context.ContextMenuManager;
 import mchorse.bbs_mod.ui.utils.icons.Icon;
 import mchorse.bbs_mod.ui.utils.icons.Icons;
 import mchorse.bbs_mod.ui.utils.presets.UICopyPasteController;
-import mchorse.bbs_mod.utils.presets.PresetManager;
 import mchorse.bbs_mod.utils.Direction;
 import mchorse.bbs_mod.utils.FIOUtils;
+import mchorse.bbs_mod.utils.presets.PresetManager;
 
 import java.io.InputStream;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.function.Consumer;
+import java.util.function.Supplier;
 
 public class UIParticleSchemePanel extends UIDataDashboardPanel<ParticleScheme>
 {
@@ -188,6 +191,32 @@ public class UIParticleSchemePanel extends UIDataDashboardPanel<ParticleScheme>
         this.addSection(this.appearanceView, collisionSection);
 
         this.fill(null);
+    }
+
+    public UIMolangExpression moLang(String id, Supplier<MolangExpression> getter, Consumer<MolangExpression> setter)
+    {
+        return new UIMolangExpression(getter, (b) -> this.editMoLang(id, (str) -> setter.accept(this.parse(str, getter.get())), getter.get()));
+    }
+
+    public MolangExpression parse(String string, MolangExpression old)
+    {
+        if (string.isEmpty())
+        {
+            return MolangParser.ZERO;
+        }
+
+        try
+        {
+            MolangExpression expression = this.getData().parser.parseExpression(string);
+
+            this.dirty();
+
+            return expression;
+        }
+        catch (Exception e)
+        {}
+
+        return old;
     }
 
     public void editMoLang(String id, Consumer<String> callback, MolangExpression expression)

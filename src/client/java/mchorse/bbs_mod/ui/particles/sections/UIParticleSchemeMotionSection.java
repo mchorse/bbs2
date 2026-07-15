@@ -31,10 +31,7 @@ public class UIParticleSchemeMotionSection extends UIParticleSchemeMotionAxisSec
     {
         super(parent);
 
-        this.speed = new UIMolangExpression(() -> this.initialSpeed == null ? null : this.initialSpeed.speed, (b) ->
-        {
-            this.editMoLang("motion.speed", (str) -> this.initialSpeed.speed = this.parse(str, this.initialSpeed.speed), this.initialSpeed.speed);
-        });
+        this.speed = this.editor.moLang("motion.speed", () -> this.initialSpeed.speed, (m) -> this.initialSpeed.speed = m);
         this.speed.icon(Icons.ALL_DIRECTIONS).tooltip(UIKeys.SNOWSTORM_MOTION_POSITION_SPEED);
         this.x = new UIMolangExpression(() -> this.position(0), (b) -> this.editPosition(0));
         this.x.icon(Icons.X).barColor(Colors.RED).tooltip(UIKeys.GENERAL_X);
@@ -42,17 +39,7 @@ public class UIParticleSchemeMotionSection extends UIParticleSchemeMotionAxisSec
         this.y.icon(Icons.Y).barColor(Colors.GREEN).tooltip(UIKeys.GENERAL_Y);
         this.z = new UIMolangExpression(() -> this.position(2), (b) -> this.editPosition(2));
         this.z.icon(Icons.Z).barColor(Colors.BLUE).tooltip(UIKeys.GENERAL_Z);
-        this.drag = new UIMolangExpression(() ->
-        {
-            ParticleComponentMotionDynamic dynamic = MotionComponents.dynamic(this.scheme);
-
-            return dynamic == null ? null : dynamic.motionDrag;
-        }, (b) ->
-        {
-            ParticleComponentMotionDynamic dynamic = MotionComponents.dynamic(this.scheme);
-
-            this.editMoLang("motion.drag", (str) -> dynamic.motionDrag = this.parse(str, dynamic.motionDrag), dynamic.motionDrag);
-        });
+        this.drag = this.editor.moLang("motion.drag", () -> MotionComponents.dynamic(this.scheme).motionDrag, (m) -> MotionComponents.dynamic(this.scheme).motionDrag = m);
         this.drag.icon(Icons.REVERSE).tooltip(UIKeys.SNOWSTORM_MOTION_POSITION_DRAG);
     }
 

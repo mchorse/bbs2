@@ -18,29 +18,10 @@ public class UIParticleSchemeSpaceSection extends UIParticleSchemeComponentSecti
     {
         super(parent);
 
-        this.position = new UIToggle(UIKeys.SNOWSTORM_SPACE_POSITION, (b) ->
-        {
-            this.component.position = b.getValue();
-            this.editor.dirty();
-        });
-
-        this.rotation = new UIToggle(UIKeys.SNOWSTORM_SPACE_ROTATION, (b) ->
-        {
-            this.component.rotation = b.getValue();
-            this.editor.dirty();
-        });
-
-        this.velocity = new UIToggle(UIKeys.SNOWSTORM_SPACE_VELOCITY, (b) ->
-        {
-            this.component.velocity = b.getValue();
-            this.editor.dirty();
-        });
-
-        this.textureScale = new UIToggle(UIKeys.SNOWSTORM_SPACE_TEXTURE_SCALE, (b) ->
-        {
-            this.component.textureScale = b.getValue();
-            this.editor.dirty();
-        });
+        this.position = this.boolField(UIKeys.SNOWSTORM_SPACE_POSITION, (v) -> this.component.position = v);
+        this.rotation = this.boolField(UIKeys.SNOWSTORM_SPACE_ROTATION, (v) -> this.component.rotation = v);
+        this.velocity = this.boolField(UIKeys.SNOWSTORM_SPACE_VELOCITY, (v) -> this.component.velocity = v);
+        this.textureScale = this.boolField(UIKeys.SNOWSTORM_SPACE_TEXTURE_SCALE, (v) -> this.component.textureScale = v);
 
         this.fields.add(this.position, this.rotation, this.velocity, this.textureScale);
     }

@@ -44,20 +44,11 @@ public class UIParticleSchemeShapeSection extends UIParticleSchemeModeSection<Pa
     {
         super(parent);
 
-        this.offsetX = new UIMolangExpression(() -> this.component.offset[0], (b) ->
-        {
-            this.editMoLang("shape.offset_x", (str) -> this.component.offset[0] = this.parse(str, this.component.offset[0]), this.component.offset[0]);
-        });
+        this.offsetX = this.editor.moLang("shape.offset_x", () -> this.component.offset[0], (m) -> this.component.offset[0] = m);
         this.offsetX.icon(Icons.X).barColor(Colors.RED).tooltip(UIKeys.GENERAL_X);
-        this.offsetY = new UIMolangExpression(() -> this.component.offset[1], (b) ->
-        {
-            this.editMoLang("shape.offset_y", (str) -> this.component.offset[1] = this.parse(str, this.component.offset[1]), this.component.offset[1]);
-        });
+        this.offsetY = this.editor.moLang("shape.offset_y", () -> this.component.offset[1], (m) -> this.component.offset[1] = m);
         this.offsetY.icon(Icons.Y).barColor(Colors.GREEN).tooltip(UIKeys.GENERAL_Y);
-        this.offsetZ = new UIMolangExpression(() -> this.component.offset[2], (b) ->
-        {
-            this.editMoLang("shape.offset_z", (str) -> this.component.offset[2] = this.parse(str, this.component.offset[2]), this.component.offset[2]);
-        });
+        this.offsetZ = this.editor.moLang("shape.offset_z", () -> this.component.offset[2], (m) -> this.component.offset[2] = m);
         this.offsetZ.icon(Icons.Z).barColor(Colors.BLUE).tooltip(UIKeys.GENERAL_Z);
         this.direction = new UIDirectionSection(this);
         this.surface = new UIToggle(UIKeys.SNOWSTORM_SHAPE_SURFACE, (b) ->

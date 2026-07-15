@@ -38,38 +38,19 @@ public class UIParticleSchemeExpirationSection extends UIParticleSchemeSection
         this.mode.add(Icons.CODE, UIKeys.SNOWSTORM_EXPIRATION_EXPRESSION);
         this.mode.add(Icons.STOPWATCH, UIKeys.SNOWSTORM_EXPIRATION_MAX);
 
-        this.expression = new UIMolangExpression(() -> this.lifetime.expression, (b) ->
-        {
-            this.editMoLang("expiration.lifetime", (str) -> this.lifetime.expression = this.parse(str, this.lifetime.expression), this.lifetime.expression);
-        });
+        this.expression = this.editor.moLang("expiration.lifetime", () -> this.lifetime.expression, (m) -> this.lifetime.expression = m);
         this.expression.icon(Icons.SKULL).tooltip(IKey.EMPTY);
 
-        this.a = new UITrackpad((value) ->
-        {
-            this.plane.a = value.floatValue();
-            this.editor.dirty();
-        });
+        this.a = this.floatField((v) -> this.plane.a = v);
         this.a.tooltip(IKey.constant("Ax"));
-        this.b = new UITrackpad((value) ->
-        {
-            this.plane.b = value.floatValue();
-            this.editor.dirty();
-        });
+        this.b = this.floatField((v) -> this.plane.b = v);
         this.b.tooltip(IKey.constant("By"));
-        this.c = new UITrackpad((value) ->
-        {
-            this.plane.c = value.floatValue();
-            this.editor.dirty();
-        });
+        this.c = this.floatField((v) -> this.plane.c = v);
         this.c.tooltip(IKey.constant("Cz"));
-        this.d = new UITrackpad((value) ->
-        {
-            this.plane.d = value.floatValue();
-            this.editor.dirty();
-        });
+        this.d = this.floatField((v) -> this.plane.d = v);
         this.d.tooltip(IKey.constant("D"));
 
-        this.fields.add(UI.row(5, 0, 20, UI.label(UIKeys.SNOWSTORM_MODE, 20).labelAnchor(0, 0.5F), this.mode));
+        this.fields.add(this.modeRow(this.mode));
         this.fields.add(this.expression);
         this.fields.add(UI.label(UIKeys.SNOWSTORM_EXPIRATION_KILL_PLANE, 20).labelAnchor(0, 1F)
             .tooltip(UIKeys.SNOWSTORM_EXPIRATION_KILL_PLANE_TOOLTIP));

@@ -115,26 +115,11 @@ public class UIParticleSchemeGeneralSection extends UIParticleSchemeSection
         });
         this.threshold.limit(0).tooltip(UIKeys.SNOWSTORM_GENERAL_DIRECTION_THRESHOLD);
 
-        this.dirX = new UIMolangExpression(() -> this.getBillboard().customDirection[0], (b) ->
-        {
-            ParticleComponentAppearanceBillboard billboard = this.getBillboard();
-
-            this.editMoLang("appearance.direction_x", (str) -> billboard.customDirection[0] = this.parse(str, billboard.customDirection[0]), billboard.customDirection[0]);
-        });
+        this.dirX = this.editor.moLang("appearance.direction_x", () -> this.getBillboard().customDirection[0], (m) -> this.getBillboard().customDirection[0] = m);
         this.dirX.icon(Icons.X).barColor(Colors.RED).tooltip(UIKeys.GENERAL_X);
-        this.dirY = new UIMolangExpression(() -> this.getBillboard().customDirection[1], (b) ->
-        {
-            ParticleComponentAppearanceBillboard billboard = this.getBillboard();
-
-            this.editMoLang("appearance.direction_y", (str) -> billboard.customDirection[1] = this.parse(str, billboard.customDirection[1]), billboard.customDirection[1]);
-        });
+        this.dirY = this.editor.moLang("appearance.direction_y", () -> this.getBillboard().customDirection[1], (m) -> this.getBillboard().customDirection[1] = m);
         this.dirY.icon(Icons.Y).barColor(Colors.GREEN).tooltip(UIKeys.GENERAL_Y);
-        this.dirZ = new UIMolangExpression(() -> this.getBillboard().customDirection[2], (b) ->
-        {
-            ParticleComponentAppearanceBillboard billboard = this.getBillboard();
-
-            this.editMoLang("appearance.direction_z", (str) -> billboard.customDirection[2] = this.parse(str, billboard.customDirection[2]), billboard.customDirection[2]);
-        });
+        this.dirZ = this.editor.moLang("appearance.direction_z", () -> this.getBillboard().customDirection[2], (m) -> this.getBillboard().customDirection[2] = m);
         this.dirZ.icon(Icons.Z).barColor(Colors.BLUE).tooltip(UIKeys.GENERAL_Z);
 
         this.directionFields = new UIElement();

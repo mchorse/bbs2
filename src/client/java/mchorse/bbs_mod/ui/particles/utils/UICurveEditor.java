@@ -50,7 +50,7 @@ public class UICurveEditor extends UIElement
         }
 
         this.curve = new UICurve(section);
-        this.input = new UIMolangExpression(() -> this.particleCurve == null ? null : this.particleCurve.input, (b) -> this.section.editMoLang("curve." + this.particleCurve.variable.getName() + ".input", (str) -> this.particleCurve.input = this.section.parse(str, this.particleCurve.input), this.particleCurve.input));
+        this.input = new UIMolangExpression(() -> this.particleCurve == null ? null : this.particleCurve.input, (b) -> this.section. editMoLang("curve." + this.particleCurve.variable.getName() + ".input", (str) -> this.particleCurve.input = this.section.parse(str, this.particleCurve.input), this.particleCurve.input));
         this.input.icon(Icons.IN).tooltip(UIKeys.SNOWSTORM_CURVES_INPUT);
         this.range = new UIMolangExpression(() -> this.particleCurve == null ? null : this.particleCurve.range, (b) -> this.section.editMoLang("curve." + this.particleCurve.variable.getName() + ".range", (str) -> this.particleCurve.range = this.section.parse(str, this.particleCurve.range), this.particleCurve.range));
         this.range.icon(Icons.OUT).tooltip(UIKeys.SNOWSTORM_CURVES_RANGE);

@@ -1,11 +1,16 @@
 package mchorse.bbs_mod.ui.particles.sections;
 
 import mchorse.bbs_mod.l10n.keys.IKey;
-import mchorse.bbs_mod.math.molang.MolangParser;
 import mchorse.bbs_mod.math.molang.expressions.MolangExpression;
 import mchorse.bbs_mod.particles.ParticleScheme;
+import mchorse.bbs_mod.ui.UIKeys;
+import mchorse.bbs_mod.ui.framework.elements.UIElement;
 import mchorse.bbs_mod.ui.framework.elements.UISection;
+import mchorse.bbs_mod.ui.framework.elements.buttons.UIIcons;
+import mchorse.bbs_mod.ui.framework.elements.buttons.UIToggle;
+import mchorse.bbs_mod.ui.framework.elements.input.UITrackpad;
 import mchorse.bbs_mod.ui.particles.UIParticleSchemePanel;
+import mchorse.bbs_mod.ui.utils.UI;
 
 import java.util.function.Consumer;
 
@@ -41,23 +46,41 @@ public abstract class UIParticleSchemeSection extends UISection
 
     public MolangExpression parse(String string, MolangExpression old)
     {
-        if (string.isEmpty())
+        return this.editor.parse(string, old);
+    }
+
+    /* Shared field factories for section subclasses */
+
+    /**
+     * A labelled "Mode" row: the {@link UIKeys#SNOWSTORM_MODE} caption next to the given mode switcher.
+     */
+    protected UIElement modeRow(UIIcons mode)
+    {
+        return UI.row(5, 0, 20, UI.label(UIKeys.SNOWSTORM_MODE, 20).labelAnchor(0, 0.5F), mode);
+    }
+
+    /**
+     * A trackpad whose float value feeds the given setter and marks the editor dirty.
+     */
+    protected UITrackpad floatField(Consumer<Float> setter)
+    {
+        return new UITrackpad((value) ->
         {
-            return MolangParser.ZERO;
-        }
+            setter.accept(value.floatValue());
+            this.dirty();
+        });
+    }
 
-        try
+    /**
+     * A labelled toggle whose boolean value feeds the given setter and marks the editor dirty.
+     */
+    protected UIToggle boolField(IKey label, Consumer<Boolean> setter)
+    {
+        return new UIToggle(label, (b) ->
         {
-            MolangExpression expression = this.scheme.parser.parseExpression(string);
-
-            this.editor.dirty();
-
-            return expression;
-        }
-        catch (Exception e)
-        {}
-
-        return old;
+            setter.accept(b.getValue());
+            this.dirty();
+        });
     }
 
     public ParticleScheme getScheme()
