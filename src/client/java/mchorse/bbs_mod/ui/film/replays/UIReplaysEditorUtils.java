@@ -54,7 +54,6 @@ import mchorse.bbs_mod.settings.values.core.ValueTransform;
 import mchorse.bbs_mod.utils.colors.Colors;
 import mchorse.bbs_mod.utils.keyframes.Keyframe;
 import mchorse.bbs_mod.utils.keyframes.KeyframeChannel;
-import mchorse.bbs_mod.utils.keyframes.KeyframeSegment;
 import mchorse.bbs_mod.utils.keyframes.factories.IKeyframeFactory;
 import mchorse.bbs_mod.utils.keyframes.factories.KeyframeFactories;
 import mchorse.bbs_mod.settings.values.base.BaseValue;
@@ -924,75 +923,44 @@ public class UIReplaysEditorUtils
             return;
         }
 
-        String path = FormUtils.getPath(form);
-        String boneKey = boneSheetId(path, bone);
-
+        /* A left-click bone pick only re-targets the gizmo and inline form editor; it no
+         * longer selects the closest keyframe nor moves the playhead there. Only an insert
+         * gesture touches the dope sheet. */
         if (!insert)
         {
-            IUIKeyframeGraph graph = keyframeEditor.view.getGraph();
-            Keyframe selected = graph.getSelected();
-            UIKeyframeSheet currentSheet = selected != null ? graph.getSheet(selected) : null;
-            StateProperties.ParsedPath currentPath = currentSheet != null && currentSheet.id != null ? StateProperties.parseBoneKey(currentSheet.id) : null;
-            if (currentPath != null && !path.equals(currentPath.formPath()))
-            {
-                return;
-            }
-            if (isPoseSheet(currentSheet, path))
-            {
-                int tick = cursor.getCursor();
-                Keyframe closest = getClosestKeyframe(currentSheet, tick);
-                if (closest != null)
-                {
-                    if (currentSheet.selection.getSelected().size() <= 1)
-                    {
-                        forceSelectInSheet(graph, currentSheet, closest);
-                    }
-                    cursor.setCursor((int) closest.getTick());
-                }
-
-                return;
-            }
-        }
-
-        if (insert)
-        {
-            UIKeyframeSheet sheet = resolveBoneSheet(keyframeEditor, boneKey, path);
-
-            if (sheet == null)
-            {
-                return;
-            }
-
-            /* When the per-limb bone track is empty/absent, resolveBoneSheet falls back
-             * to the form's pose track. Insert there instead of doing nothing: select
-             * the keyframe already at the cursor, or add a fresh one. */
-            if (isPoseSheet(sheet, path))
-            {
-                insertIntoPoseSheet(keyframeEditor, cursor, bone, sheet);
-                return;
-            }
-
-            /* Non-empty per-limb track: keep suppressing per-limb inserts while a pose
-             * keyframe of this form is the active selection. */
-            IUIKeyframeGraph graph = keyframeEditor.view.getGraph();
-            Keyframe selected = graph.getSelected();
-            UIKeyframeSheet currentSheet = selected != null ? graph.getSheet(selected) : null;
-
-            if (isPoseSheet(currentSheet, path))
-            {
-                return;
-            }
-
-            pickProperty(keyframeEditor, cursor, bone, sheet, true);
             return;
         }
 
+        String path = FormUtils.getPath(form);
+        String boneKey = boneSheetId(path, bone);
         UIKeyframeSheet sheet = resolveBoneSheet(keyframeEditor, boneKey, path);
 
-        if (sheet != null)
+        if (sheet == null)
         {
-            pickProperty(keyframeEditor, cursor, bone, sheet, false);
+            return;
         }
+
+        /* When the per-limb bone track is empty/absent, resolveBoneSheet falls back
+         * to the form's pose track. Insert there instead of doing nothing: select
+         * the keyframe already at the cursor, or add a fresh one. */
+        if (isPoseSheet(sheet, path))
+        {
+            insertIntoPoseSheet(keyframeEditor, cursor, bone, sheet);
+            return;
+        }
+
+        /* Non-empty per-limb track: keep suppressing per-limb inserts while a pose
+         * keyframe of this form is the active selection. */
+        IUIKeyframeGraph graph = keyframeEditor.view.getGraph();
+        Keyframe selected = graph.getSelected();
+        UIKeyframeSheet currentSheet = selected != null ? graph.getSheet(selected) : null;
+
+        if (isPoseSheet(currentSheet, path))
+        {
+            return;
+        }
+
+        pickProperty(keyframeEditor, cursor, sheet);
     }
 
     private static UIKeyframeSheet resolveBoneSheet(UIKeyframeEditor keyframeEditor, String boneKey, String formPath)
@@ -1071,37 +1039,12 @@ public class UIReplaysEditorUtils
         return getPoseSheet(graph, formPath);
     }
 
-    private static void pickProperty(UIKeyframeEditor keyframeEditor, ICursor filmPanel, String bone, UIKeyframeSheet sheet, boolean insert)
+    private static void pickProperty(UIKeyframeEditor keyframeEditor, ICursor cursor, UIKeyframeSheet sheet)
     {
         IUIKeyframeGraph graph = keyframeEditor.view.getGraph();
-        int tick = filmPanel.getCursor();
+        Keyframe keyframe = graph.addKeyframe(sheet, cursor.getCursor(), null);
 
-        if (insert)
-        {
-            Keyframe keyframe = graph.addKeyframe(sheet, tick, null);
-            graph.selectKeyframe(keyframe);
-            return;
-        }
-
-        Keyframe closest = getClosestKeyframe(sheet, tick);
-
-        if (closest != null)
-        {
-            if (sheet.selection.getSelected().size() <= 1)
-            {
-                forceSelectInSheet(graph, sheet, closest);
-            }
-
-            filmPanel.setCursor((int) closest.getTick());
-        }
-    }
-
-    private static Keyframe getClosestKeyframe(UIKeyframeSheet sheet, int tick)
-    {
-        /* findSegment already returns a fully set-up segment */
-        KeyframeSegment segment = sheet.channel.findSegment(tick);
-
-        return segment != null ? segment.getClosest() : null;
+        graph.selectKeyframe(keyframe);
     }
 
     private static Keyframe getKeyframeAt(UIKeyframeSheet sheet, int tick)
