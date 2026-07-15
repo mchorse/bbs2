@@ -24,7 +24,17 @@ public class UIKeyframeEditor extends UIElement
 
     public UIKeyframeEditor(Function<Consumer<Keyframe>, UIKeyframes> factory)
     {
+        this(factory, null);
+    }
+
+    public UIKeyframeEditor(Function<Consumer<Keyframe>, UIKeyframes> factory, Consumer<Keyframe> onClick)
+    {
         this.view = factory.apply((keyframe) -> {});
+
+        if (onClick != null)
+        {
+            this.view.onClick(onClick);
+        }
 
         this.add(this.view.full(this).w(1F));
     }

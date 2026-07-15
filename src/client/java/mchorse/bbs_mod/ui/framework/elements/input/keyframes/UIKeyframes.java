@@ -91,6 +91,7 @@ public class UIKeyframes extends UIElement
     private final Scale xAxis = new Scale(this.graphArea, ScrollDirection.HORIZONTAL);
 
     private final Consumer<Keyframe> callback;
+    private Consumer<Keyframe> clickCallback;
     private Consumer<UIContext> backgroundRender;
     private Consumer<UIContext> rulerRender;
     private Supplier<Integer> duration;
@@ -991,6 +992,18 @@ public class UIKeyframes extends UIElement
         this.dopeSheet.addElement(element);
     }
 
+    /**
+     * A keyframe that was clicked without being dragged (a plain selection click).
+     * Distinct from {@link #callback}, which fires on mouse-down before a drag is
+     * known; this fires on release only when the press never became a drag.
+     */
+    public UIKeyframes onClick(Consumer<Keyframe> clickCallback)
+    {
+        this.clickCallback = clickCallback;
+
+        return this;
+    }
+
     public void pickKeyframe(Keyframe keyframe)
     {
         this.getGraph().onCallback(keyframe);
@@ -1253,6 +1266,12 @@ public class UIKeyframes extends UIElement
         {
             this.submitKeyframes();
             this.currentGraph.pickSelected();
+        }
+        else if (this.dragging == 0 && this.draggingData != null && this.clickCallback != null)
+        {
+            /* A keyframe was pressed and released without moving (dragging only
+             * leaves 0 once the mouse passes the move threshold): a plain click. */
+            this.clickCallback.accept(this.draggingData.a);
         }
 
         this.navigating = false;

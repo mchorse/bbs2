@@ -49,6 +49,7 @@ import mchorse.bbs_mod.ui.framework.elements.buttons.UIIcon;
 import mchorse.bbs_mod.ui.framework.elements.input.keyframes.UIKeyframeEditor;
 import mchorse.bbs_mod.ui.framework.elements.input.keyframes.UIKeyframeGroup;
 import mchorse.bbs_mod.ui.framework.elements.input.keyframes.UIKeyframeSheet;
+import mchorse.bbs_mod.utils.keyframes.Keyframe;
 import mchorse.bbs_mod.ui.framework.elements.input.keyframes.UIKeyframes;
 import mchorse.bbs_mod.ui.framework.elements.input.keyframes.graphs.UIKeyframeDopeSheet;
 import mchorse.bbs_mod.ui.framework.elements.overlay.UIListOverlayPanel;
@@ -1054,7 +1055,7 @@ public class UIReplaysEditor extends UIElement
         /* The editor exists even with no tracks: the timeline's context menu is
          * where the first keyframe track gets added */
         {
-            this.keyframeEditor = new UIKeyframeEditor((consumer) -> new UIFilmKeyframes(this.filmPanel.cameraEditor, consumer).absolute());
+            this.keyframeEditor = new UIKeyframeEditor((consumer) -> new UIFilmKeyframes(this.filmPanel.cameraEditor, consumer).absolute(), this::focusPickedKeyframe);
             this.keyframeEditor.relative(this).x(LAYER_BAR_WIDTH).y(0).w(1F, -LAYER_BAR_WIDTH).h(1F);
             this.keyframeEditor.setUndoId("replay_keyframe_editor");
 
@@ -1443,6 +1444,26 @@ public class UIReplaysEditor extends UIElement
         if (formEditor != null)
         {
             formEditor.pickFormBone(form, bone);
+        }
+    }
+
+    /**
+     * Clicking a keyframe in the dope sheet (without dragging it) brings up the form
+     * properties tab that edits the clicked track - the bone's pose, the anchor, IK,
+     * physics, and so on - so the timeline and the property editor stay in sync.
+     */
+    private void focusPickedKeyframe(Keyframe keyframe)
+    {
+        if (keyframe == null || this.keyframeEditor == null)
+        {
+            return;
+        }
+
+        UIKeyframeSheet sheet = this.keyframeEditor.view.getGraph().getSheet(keyframe);
+
+        if (sheet != null)
+        {
+            this.filmPanel.parameters.focusSheet(sheet);
         }
     }
 

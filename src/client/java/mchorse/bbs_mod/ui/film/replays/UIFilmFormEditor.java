@@ -7,6 +7,7 @@ import mchorse.bbs_mod.forms.FormUtils;
 import mchorse.bbs_mod.forms.entities.IEntity;
 import mchorse.bbs_mod.forms.forms.Form;
 import mchorse.bbs_mod.forms.forms.ModelForm;
+import mchorse.bbs_mod.forms.states.StateProperties;
 import mchorse.bbs_mod.settings.values.base.BaseKeyframeFactoryValue;
 import mchorse.bbs_mod.ui.film.UIFilmPanel;
 import mchorse.bbs_mod.ui.forms.editors.IFormEditorHost;
@@ -14,9 +15,14 @@ import mchorse.bbs_mod.ui.forms.editors.IFormFieldBinding;
 import mchorse.bbs_mod.ui.forms.editors.UIFormEditor;
 import mchorse.bbs_mod.ui.forms.editors.forms.UIForm;
 import mchorse.bbs_mod.ui.forms.editors.panels.UIAnchorFormPanel;
+import mchorse.bbs_mod.ui.forms.editors.panels.UIGeneralFormPanel;
+import mchorse.bbs_mod.ui.forms.editors.panels.UIIKFormPanel;
+import mchorse.bbs_mod.ui.forms.editors.panels.UIModelFormPanel;
+import mchorse.bbs_mod.ui.forms.editors.panels.UIPhysicsFormPanel;
 import mchorse.bbs_mod.ui.framework.UIContext;
 import mchorse.bbs_mod.ui.framework.elements.input.UIPropTransform;
 import mchorse.bbs_mod.ui.forms.editors.panels.UIFormPanel;
+import mchorse.bbs_mod.ui.framework.elements.input.keyframes.UIKeyframeSheet;
 import mchorse.bbs_mod.ui.utils.GizmoDrag;
 import mchorse.bbs_mod.ui.utils.TransformSpace;
 import mchorse.bbs_mod.utils.Pair;
@@ -163,6 +169,98 @@ public class UIFilmFormEditor implements IFormEditorHost
             this.editor.pickBoneFromViewport(bone, activePanel);
             this.filmPanel.parameters.focusFormTab(this.editor.getActivePanelClass());
         }
+    }
+
+    /**
+     * Focus the form properties tab that edits the given dope sheet track: switch the
+     * inline editor onto the track's owning (sub)form, then bring up the matching
+     * category tab - the pose editor (with the bone selected) for a per-bone or whole
+     * pose track, the anchor / IK / physics tabs for those clusters, the model tab for
+     * material tracks, and the form's default tab for anything else. Replay-level tracks
+     * (entity transform, curated props) have no owning form and are ignored.
+     */
+    public void focusSheet(UIKeyframeSheet sheet)
+    {
+        this.syncEditor();
+
+        Form root = this.getRootForm();
+        /* Property-backed tracks resolve their form from the leaf; property-less
+         * tracks (IK/physics controls, material) carry it on the sheet directly. */
+        Form form = sheet.property != null ? FormUtils.getForm(sheet.property) : sheet.form;
+
+        if (root == null || form == null || FormUtils.getRoot(form) != root)
+        {
+            return;
+        }
+
+        this.editForm(form);
+
+        if (this.editor == null)
+        {
+            return;
+        }
+
+        StateProperties.ParsedPath bone = StateProperties.parseBoneKey(sheet.id);
+
+        if (bone != null)
+        {
+            /* Per-bone pose track: select the bone in the pose editor. A null preferred
+             * panel forces the pose tab rather than keeping a bone-list tab (IK/physics). */
+            this.editor.pickBoneFromViewport(bone.name(), null);
+            this.filmPanel.parameters.focusFormTab(this.editor.getActivePanelClass());
+
+            return;
+        }
+
+        this.filmPanel.parameters.focusFormTab(panelClassForTrack(form, sheet.id));
+    }
+
+    /** Map a non-bone dope sheet track id to the form category tab that edits it (null = the form's default tab). */
+    private static Class<?> panelClassForTrack(Form form, String id)
+    {
+        /* Whole-pose and per-material texture tracks are edited in the model tab */
+        if (StateProperties.isWholePoseKey(id) || StateProperties.parseMaterialKey(id) != null)
+        {
+            return UIModelFormPanel.class;
+        }
+
+        if (form instanceof ModelForm model)
+        {
+            if (id.equals(FormUtils.getPropertyPath(model.ikControls)))
+            {
+                return UIIKFormPanel.class;
+            }
+
+            if (id.equals(FormUtils.getPropertyPath(model.physicsControls)) || id.equals(FormUtils.getPropertyPath(model.windControl)))
+            {
+                return UIPhysicsFormPanel.class;
+            }
+        }
+
+        /* Anchor is a base-form property with its own film-only tab */
+        if (id.equals(FormUtils.getPropertyPath(form.anchor)))
+        {
+            return UIAnchorFormPanel.class;
+        }
+
+        /* Base form properties (transform, visibility, lighting, ...) are edited in General */
+        if (isGeneralFormProperty(form, id))
+        {
+            return UIGeneralFormPanel.class;
+        }
+
+        return null;
+    }
+
+    /** The animatable base-Form properties edited by the General tab, common to every form type. */
+    private static boolean isGeneralFormProperty(Form form, String id)
+    {
+        return id.equals(FormUtils.getPropertyPath(form.transform))
+            || id.equals(FormUtils.getPropertyPath(form.visible))
+            || id.equals(FormUtils.getPropertyPath(form.lighting))
+            || id.equals(FormUtils.getPropertyPath(form.shaderShadow))
+            || id.equals(FormUtils.getPropertyPath(form.additiveColor))
+            || id.equals(FormUtils.getPropertyPath(form.uiScale));
     }
 
     /**
