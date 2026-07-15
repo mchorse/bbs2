@@ -1240,61 +1240,7 @@ public class UIKeyframeDopeSheet implements IUIKeyframeGraph
             }
         }
 
-        /* Draw keyframe handles (outer) */
-        int forcedIndex = 0;
-
-        for (int j = 0; j < keyframes.size(); j++)
-        {
-            Keyframe frame = (Keyframe) keyframes.get(j);
-            float tick = frame.getTick();
-            int x1 = this.keyframes.toGraphX(tick);
-            int x2 = this.keyframes.toGraphX(tick + frame.getDuration());
-
-            /* Render custom duration markers */
-            if (x1 != x2)
-            {
-                int y1 = my - 8 + (forcedIndex % 2 == 1 ? -4 : 0);
-                int color = sheet.selection.has(j) ? Colors.WHITE :  Colors.setA(Colors.mulRGB(sheet.color, 0.9F), 0.75F);
-
-                context.batcher.fillRect(builder, matrix, x1, y1 - 2, 1, 5, color, color, color, color);
-                context.batcher.fillRect(builder, matrix, x2, y1 - 2, 1, 5, color, color, color, color);
-                context.batcher.fillRect(builder, matrix, x1 + 1, y1, x2 - x1, 1, color, color, color, color);
-
-                forcedIndex += 1;
-            }
-
-            boolean isPointHover = this.isNear(this.keyframes.toGraphX(frame.getTick()), my, context.mouseX, context.mouseY, Window.isAltPressed() && Window.isShiftPressed());
-            boolean toRemove = Window.isCtrlPressed() && isPointHover;
-
-            if (this.keyframes.isSelecting())
-            {
-                isPointHover = isPointHover || this.keyframes.getGrabbingArea(context).isInside(x1, my);
-            }
-
-            int kc = frame.getColor() != null ? frame.getColor().getRGBColor() | Colors.A100 : sheet.color;
-            int c = (sheet.selection.has(j) || isPointHover ? Colors.WHITE : kc) | Colors.A100;
-
-            if (toRemove)
-            {
-                c = Colors.RED | Colors.A100;
-            }
-
-            int pointOffset = toRemove ? 4 : 3;
-
-            renderShape(frame, context, builder, matrix, x1, my, pointOffset, c);
-        }
-
-        /* Render keyframe handles (inner) */
-        for (int j = 0; j < keyframes.size(); j++)
-        {
-            Keyframe frame = (Keyframe) keyframes.get(j);
-            int c = sheet.selection.has(j) ? Colors.ACTIVE : 0;
-            int mx = this.keyframes.toGraphX(frame.getTick());
-            int mc = c | Colors.A100;
-            IKeyframeShapeRenderer shapeResult = renderShape(frame, context, builder, matrix, mx, my, 2, mc);
-
-            shapeResult.renderKeyframeBackground(context, builder, matrix, mx, my, 2, mc);
-        }
+        this.renderKeyframeHandles(context, builder, matrix, keyframes, sheet, my, true);
 
         context.batcher.flushColorBatch(builder);
     }
@@ -1313,6 +1259,17 @@ public class UIKeyframeDopeSheet implements IUIKeyframeGraph
 
         List keyframes = sheet.channel.getKeyframes();
         int my = y + (int) this.trackHeight / 2;
+        this.renderKeyframeHandles(context, builder, matrix, keyframes, sheet, my, false);
+    }
+
+    /**
+     * Draw a sheet's keyframe points: the outer point pass (with optional duration markers) followed
+     * by the inner background pass. Shared by the in-track render ({@code durationMarkers=true}) and
+     * the topmost overlay pass ({@code durationMarkers=false}).
+     */
+    private void renderKeyframeHandles(UIContext context, BufferBuilder builder, Matrix4f matrix, List keyframes, UIKeyframeSheet sheet, int my, boolean durationMarkers)
+    {
+        /* Draw keyframe handles (outer) */
         int forcedIndex = 0;
 
         for (int j = 0; j < keyframes.size(); j++)
@@ -1322,8 +1279,19 @@ public class UIKeyframeDopeSheet implements IUIKeyframeGraph
             int x1 = this.keyframes.toGraphX(tick);
             int x2 = this.keyframes.toGraphX(tick + frame.getDuration());
 
+            /* Render custom duration markers */
             if (x1 != x2)
             {
+                if (durationMarkers)
+                {
+                    int y1 = my - 8 + (forcedIndex % 2 == 1 ? -4 : 0);
+                    int color = sheet.selection.has(j) ? Colors.WHITE :  Colors.setA(Colors.mulRGB(sheet.color, 0.9F), 0.75F);
+
+                    context.batcher.fillRect(builder, matrix, x1, y1 - 2, 1, 5, color, color, color, color);
+                    context.batcher.fillRect(builder, matrix, x2, y1 - 2, 1, 5, color, color, color, color);
+                    context.batcher.fillRect(builder, matrix, x1 + 1, y1, x2 - x1, 1, color, color, color, color);
+                }
+
                 forcedIndex += 1;
             }
 
@@ -1348,6 +1316,7 @@ public class UIKeyframeDopeSheet implements IUIKeyframeGraph
             renderShape(frame, context, builder, matrix, x1, my, pointOffset, c);
         }
 
+        /* Render keyframe handles (inner) */
         for (int j = 0; j < keyframes.size(); j++)
         {
             Keyframe frame = (Keyframe) keyframes.get(j);

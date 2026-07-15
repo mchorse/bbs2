@@ -72,53 +72,18 @@ public abstract class UIComponentKeyframeGraph extends UIKeyframeGraph
     /* Graph implementation */
 
     @Override
-    public void resetViewY(UIKeyframeSheet current)
+    protected double[] componentsOf(Keyframe frame)
     {
-        this.yAxis.set(0, 2);
-
-        KeyframeChannel channel = current.channel;
-        List<Keyframe> keyframes = channel.getKeyframes();
         int count = this.getComponentCount();
-        int c = keyframes.size();
+        double[] values = new double[count];
+        Object value = frame.getValue();
 
-        double minY = Double.POSITIVE_INFINITY;
-        double maxY = Double.NEGATIVE_INFINITY;
-
-        if (c > 1)
+        for (int axis = 0; axis < count; axis++)
         {
-            for (int i = 0; i < c; i++)
-            {
-                Object v = keyframes.get(i).getValue();
-
-                for (int axis = 0; axis < count; axis++)
-                {
-                    float component = this.getComponent(v, axis);
-
-                    minY = Math.min(minY, component);
-                    maxY = Math.max(maxY, component);
-                }
-            }
-        }
-        else
-        {
-            minY = -10;
-            maxY = 10;
-
-            if (c == 1)
-            {
-                minY = maxY = this.getComponent(channel.get(0).getValue(), 0);
-            }
+            values[axis] = this.getComponent(value, axis);
         }
 
-        if (Math.abs(maxY - minY) < 0.01F)
-        {
-            this.yAxis.setShift(minY);
-            this.yAxis.anchor(0.5F);
-        }
-        else
-        {
-            this.yAxis.viewOffset(minY, maxY, this.keyframes.area.h, 30);
-        }
+        return values;
     }
 
     @Override
