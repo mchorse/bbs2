@@ -64,6 +64,8 @@ import mchorse.bbs_mod.ui.utils.context.ContextMenuManager;
 import mchorse.bbs_mod.ui.utils.icons.Icons;
 import mchorse.bbs_mod.ui.utils.presets.UICopyPasteController;
 import mchorse.bbs_mod.ui.utils.presets.UIPresetContextMenu;
+import mchorse.bbs_mod.ui.utils.undo.IUIUndoProvider;
+import mchorse.bbs_mod.ui.utils.undo.UIUndoKeys;
 import mchorse.bbs_mod.utils.CollectionUtils;
 import mchorse.bbs_mod.utils.MatrixStackUtils;
 import mchorse.bbs_mod.utils.Direction;
@@ -80,7 +82,7 @@ import java.util.Map;
 import java.util.function.Consumer;
 import java.util.function.Supplier;
 
-public class UIFormEditor extends UIElement implements IUIFormList, ICursor, IFormEditorHost
+public class UIFormEditor extends UIElement implements IUIFormList, ICursor, IFormEditorHost, IUIUndoProvider
 {
     private static Map<Class, Supplier<UIForm>> panels = new HashMap<>();
 
@@ -342,7 +344,7 @@ public class UIFormEditor extends UIElement implements IUIFormList, ICursor, IFo
         this.formEditor.add(this.forms);
         this.statesEditor.add(backgroundStates, this.openStates, this.plause, this.shiftDuration, this.statesKeyframes);
         this.add(this.renderer, this.formEditor, this.statesEditor, this.icons);
-        this.add(new UIFormEditorUndoKeys(this).full(this));
+        this.add(new UIUndoKeys(this, UIKeys.CAMERA_EDITOR_KEYS_EDITOR_TITLE).full(this));
 
         this.keys().register(Keys.FORMS_OPEN_STATES_EDITOR, () ->
         {
@@ -778,11 +780,13 @@ public class UIFormEditor extends UIElement implements IUIFormList, ICursor, IFo
         return false;
     }
 
+    @Override
     public void undo()
     {
         if (this.form != null && this.undoHandler.getUndoManager().undo(this.form)) UIUtils.playClick();
     }
 
+    @Override
     public void redo()
     {
         if (this.form != null && this.undoHandler.getUndoManager().redo(this.form)) UIUtils.playClick();

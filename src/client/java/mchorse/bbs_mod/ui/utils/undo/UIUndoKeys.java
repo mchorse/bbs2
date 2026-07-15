@@ -1,30 +1,27 @@
-package mchorse.bbs_mod.ui.model_editor;
+package mchorse.bbs_mod.ui.utils.undo;
 
+import mchorse.bbs_mod.l10n.keys.IKey;
 import mchorse.bbs_mod.ui.Keys;
 import mchorse.bbs_mod.ui.UIKeys;
 import mchorse.bbs_mod.ui.framework.elements.UIElement;
+import mchorse.bbs_mod.ui.model_editor.UIModelEditorPanel;
 import mchorse.bbs_mod.ui.utils.UIUtils;
 
-/**
- * Invisible overlay that captures Ctrl+Z / Ctrl+Y for the model editor's
- * undo/redo, so they fire regardless of which sidebar field is focused
- * (mirrors the film editor's undo keys).
- */
-public class UIModelEditorUndoKeys extends UIElement
+public class UIUndoKeys extends UIElement
 {
-    public UIModelEditorUndoKeys(UIModelEditorPanel panel)
+    public UIUndoKeys(IUIUndoProvider panel, IKey category)
     {
         this.keys().ignoreFocus();
         this.keys().register(Keys.UNDO, () ->
         {
             panel.undo();
             UIUtils.playClick();
-        }).category(UIKeys.MODEL_EDITOR_TITLE);
+        }).category(category);
         this.keys().register(Keys.REDO, () ->
         {
             panel.redo();
             UIUtils.playClick();
-        }).category(UIKeys.MODEL_EDITOR_TITLE);
+        }).category(category);
 
         this.noCulling();
     }

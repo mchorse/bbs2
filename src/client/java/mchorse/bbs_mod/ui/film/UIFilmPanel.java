@@ -61,6 +61,8 @@ import mchorse.bbs_mod.ui.utils.context.ContextMenuManager;
 import mchorse.bbs_mod.ui.utils.icons.Icon;
 import mchorse.bbs_mod.ui.utils.icons.Icons;
 import mchorse.bbs_mod.ui.utils.presets.UICopyPasteController;
+import mchorse.bbs_mod.ui.utils.undo.IUIUndoProvider;
+import mchorse.bbs_mod.ui.utils.undo.UIUndoKeys;
 import mchorse.bbs_mod.utils.CollectionUtils;
 import mchorse.bbs_mod.utils.Direction;
 import mchorse.bbs_mod.utils.MathUtils;
@@ -88,7 +90,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.function.Supplier;
 
-public class UIFilmPanel extends UIDataDashboardPanel<Film> implements IFlightSupported, IUIOrbitKeysHandler, ICursor
+public class UIFilmPanel extends UIDataDashboardPanel<Film> implements IFlightSupported, IUIOrbitKeysHandler, ICursor, IUIUndoProvider
 {
     private static final int PREVIEW_MODE_EXPORT = 0;
     private static final int PREVIEW_MODE_CUSTOM = 1;
@@ -358,7 +360,7 @@ public class UIFilmPanel extends UIDataDashboardPanel<Film> implements IFlightSu
         };
 
         this.add(element);
-        this.add(new UIFilmPanelUndoKeys(this).full(this));
+        this.add(new UIUndoKeys(this, UIKeys.CAMERA_EDITOR_KEYS_EDITOR_TITLE).full(this));
 
         IValueListener refreshPreviewOnVideoResolution = (v, f) ->
         {
@@ -1468,6 +1470,7 @@ public class UIFilmPanel extends UIDataDashboardPanel<Film> implements IFlightSu
         this.dock.setupFlex(true);
     }
 
+    @Override
     public void undo()
     {
         if (this.data != null && this.undoHandler.getUndoManager().undo(this.data))
@@ -1479,6 +1482,7 @@ public class UIFilmPanel extends UIDataDashboardPanel<Film> implements IFlightSu
         }
     }
 
+    @Override
     public void redo()
     {
         if (this.data != null && this.undoHandler.getUndoManager().redo(this.data))

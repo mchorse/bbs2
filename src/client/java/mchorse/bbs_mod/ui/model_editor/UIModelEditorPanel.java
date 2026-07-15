@@ -25,6 +25,8 @@ import mchorse.bbs_mod.ui.model_editor.config.UIModelConfigEditor;
 import mchorse.bbs_mod.ui.model_editor.model.UIModelModeEditor;
 import mchorse.bbs_mod.ui.utils.icons.Icon;
 import mchorse.bbs_mod.ui.utils.icons.Icons;
+import mchorse.bbs_mod.ui.utils.undo.IUIUndoProvider;
+import mchorse.bbs_mod.ui.utils.undo.UIUndoKeys;
 import mchorse.bbs_mod.utils.Direction;
 import mchorse.bbs_mod.utils.MathUtils;
 import mchorse.bbs_mod.utils.undo.CompoundUndo;
@@ -50,7 +52,7 @@ import java.util.Map;
  * that belongs to a single mode (its controls, viewport configuration and
  * layout) lives in that mode's editor, installed on {@link IModelEditor#activate()}.</p>
  */
-public class UIModelEditorPanel extends UIDataDashboardPanel<ModelEditorData>
+public class UIModelEditorPanel extends UIDataDashboardPanel<ModelEditorData> implements IUIUndoProvider
 {
     public enum Mode
     {
@@ -178,7 +180,7 @@ public class UIModelEditorPanel extends UIDataDashboardPanel<ModelEditorData>
         this.setupTopBarActions(this.configModeIcon, this.modelModeIcon, this.animationModeIcon, this.topBarSeparator, this.saveIcon, this.openOverlay);
 
         /* Ctrl+Z / Ctrl+Y over everything, focus-independent (mirrors the film editor) */
-        this.add(new UIModelEditorUndoKeys(this).full(this));
+        this.add(new UIUndoKeys(this, UIKeys.MODEL_EDITOR_TITLE).full(this));
 
         this.fill(null);
     }
@@ -344,6 +346,7 @@ public class UIModelEditorPanel extends UIDataDashboardPanel<ModelEditorData>
         this.lastEditTime = now;
     }
 
+    @Override
     public void undo()
     {
         if (this.data != null && this.undoManager != null && this.undoManager.undo(this.data))
@@ -353,6 +356,7 @@ public class UIModelEditorPanel extends UIDataDashboardPanel<ModelEditorData>
         }
     }
 
+    @Override
     public void redo()
     {
         if (this.data != null && this.undoManager != null && this.undoManager.redo(this.data))
