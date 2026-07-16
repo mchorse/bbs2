@@ -584,6 +584,10 @@ public class UIKeys
     public static final IKey FORMS_EDITORS_MODEL_CONSTRAINTS_CONTEXT_NAME = L10n.lang("bbs.ui.forms.editors.model.constraints.context.name");
     public static final IKey FORMS_EDITORS_ADDITIVE_COLOR = L10n.lang("bbs.ui.forms.editors.additive_color");
     public static final IKey FORMS_EDITORS_MODEL_POSE = L10n.lang("bbs.ui.forms.editors.model.pose");
+    public static final IKey FORMS_EDITORS_PARTICLE_TITLE = L10n.lang("bbs.ui.forms.editors.particle.title");
+    public static final IKey FORMS_EDITORS_PARTICLE_PAUSED = L10n.lang("bbs.ui.forms.editors.particle.paused");
+    public static final IKey FORMS_EDITORS_PARTICLE_USER_VARIABLES = L10n.lang("bbs.ui.forms.editors.particle.user_variables");
+    public static final IKey FORMS_EDITORS_PARTICLE_USER = L10n.lang("bbs.ui.forms.editors.particle.user");
     public static final IKey FORMS_EDITORS_TRAIL_LENGTH = L10n.lang("bbs.ui.forms.editors.trail.length");
     public static final IKey FORMS_EDITORS_TRAIL_LOOP = L10n.lang("bbs.ui.forms.editors.trail.loop");
     public static final IKey FORMS_EDITORS_TRAIL_TITLE = L10n.lang("bbs.ui.forms.editors.trail.title");
