@@ -31,7 +31,7 @@ public class UIFormEditorList extends UIFormList
     @Override
     public void render(UIContext context)
     {
-        this.area.render(context.batcher, BBSColors.a0());
+        this.area.render(context.batcher, BBSColors.a50());
 
         super.render(context);
     }

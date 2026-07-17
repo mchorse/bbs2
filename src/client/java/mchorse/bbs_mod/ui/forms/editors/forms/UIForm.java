@@ -271,7 +271,7 @@ public abstract class UIForm <T extends Form> extends UIPanelBase<UIFormPanel<T>
     {
         if (this.view != null)
         {
-            this.view.options.area.render(context.batcher, BBSColors.a0());
+            this.view.options.area.render(context.batcher, BBSColors.a25());
         }
 
         super.render(context);

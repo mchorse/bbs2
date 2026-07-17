@@ -246,16 +246,20 @@ public class StateProperties extends ValueGroup
 
                 if (segment != null)
                 {
-                    /* Copy on write: bone additions layer onto the pose the
+                    /* Copy on write: bone tracks override the bone on the pose the
                      * form would otherwise render with */
                     if (modelForm.pose.getStatePose() == null)
                     {
                         modelForm.pose.setStatePose(modelForm.pose.getUnderlying());
                     }
 
-                    Transform interpolated = (Transform) this.interpolateValue(value, new PoseTransform(), segment, blend);
+                    PoseTransform bone = modelForm.pose.getStatePose().get(bonePath.name());
 
-                    modelForm.pose.getStatePose().get(bonePath.name()).add(interpolated);
+                    /* Blend from the underlying bone toward the keyframed transform
+                     * (fade in), landing exactly on it at full blend */
+                    Transform interpolated = (Transform) this.interpolateValue(value, bone, segment, blend);
+
+                    bone.copy(interpolated);
                 }
             }
 

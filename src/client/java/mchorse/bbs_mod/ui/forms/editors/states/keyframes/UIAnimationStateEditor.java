@@ -1,29 +1,22 @@
 package mchorse.bbs_mod.ui.forms.editors.states.keyframes;
 
 import mchorse.bbs_mod.BBSSettings;
-import mchorse.bbs_mod.cubic.ModelInstance;
 import mchorse.bbs_mod.forms.FormUtils;
-import mchorse.bbs_mod.forms.entities.IEntity;
 import mchorse.bbs_mod.forms.forms.Form;
 import mchorse.bbs_mod.forms.forms.ModelForm;
-import mchorse.bbs_mod.forms.renderers.ModelFormRenderer;
 import mchorse.bbs_mod.forms.states.AnimationState;
+import mchorse.bbs_mod.forms.states.StateProperties;
 import mchorse.bbs_mod.settings.values.base.BaseValueBasic;
-import mchorse.bbs_mod.ui.UIKeys;
 import mchorse.bbs_mod.ui.film.replays.UIReplaysEditor;
 import mchorse.bbs_mod.ui.film.replays.UIReplaysEditorUtils;
-import mchorse.bbs_mod.ui.film.replays.overlays.UIAnimationToPoseOverlayPanel;
 import mchorse.bbs_mod.ui.forms.editors.UIFormEditor;
 import mchorse.bbs_mod.ui.framework.elements.UIElement;
 import mchorse.bbs_mod.ui.framework.elements.input.keyframes.UIKeyframeEditor;
 import mchorse.bbs_mod.ui.framework.elements.input.keyframes.UIKeyframeSheet;
 import mchorse.bbs_mod.ui.framework.elements.input.keyframes.UIKeyframes;
-import mchorse.bbs_mod.ui.framework.elements.overlay.UIOverlay;
 import mchorse.bbs_mod.ui.framework.elements.utils.UIDraggable;
-import mchorse.bbs_mod.ui.utils.icons.Icons;
 import mchorse.bbs_mod.utils.MathUtils;
 import mchorse.bbs_mod.utils.keyframes.KeyframeChannel;
-import mchorse.bbs_mod.utils.keyframes.factories.KeyframeFactories;
 import org.lwjgl.glfw.GLFW;
 
 import java.util.ArrayList;
@@ -96,27 +89,43 @@ public class UIAnimationStateEditor extends UIElement
 
         for (String key : FormUtils.collectPropertyPaths(this.editor.form))
         {
+            /* The whole-pose track is not editable in the timeline: individual bones
+             * are keyed as their own tracks (see UIReplaysEditorUtils.addBoneTrackSheets),
+             * and a model form's pose is a value tree rather than an animatable leaf. */
+            if (StateProperties.isWholePoseKey(key))
+            {
+                continue;
+            }
+
+            BaseValueBasic formProperty = FormUtils.getProperty(this.editor.form, key);
+
+            if (formProperty == null)
+            {
+                continue;
+            }
+
             KeyframeChannel property = this.state.properties.getOrCreate(this.editor.form, key);
 
-            if (property != null)
+            if (property == null)
             {
-                BaseValueBasic formProperty = FormUtils.getProperty(this.editor.form, key);
-                Form form = formProperty.getParent() instanceof Form f ? f : null;
+                continue;
+            }
 
-                if (form != lastForm)
+            Form form = formProperty.getParent() instanceof Form f ? f : null;
+
+            if (form != lastForm)
+            {
+                if (lastForm != null)
                 {
-                    if (lastForm != null)
-                    {
-                        this.flushForm(sheets, formSheets, lastForm);
-                    }
-
-                    lastForm = form;
+                    this.flushForm(sheets, formSheets, lastForm);
                 }
 
-                UIKeyframeSheet sheet = new UIKeyframeSheet(UIReplaysEditor.getColor(key), false, property, formProperty);
-
-                formSheets.add(sheet.icon(UIReplaysEditor.getIcon(key)));
+                lastForm = form;
             }
+
+            UIKeyframeSheet sheet = new UIKeyframeSheet(UIReplaysEditor.getColor(key), false, property, formProperty);
+
+            formSheets.add(sheet.icon(UIReplaysEditor.getIcon(key)));
         }
 
         if (lastForm != null)
@@ -153,33 +162,6 @@ public class UIAnimationStateEditor extends UIElement
             }
 
             this.keyframeEditor.view.duration(() -> this.state.duration.get());
-            this.keyframeEditor.view.context((menu) ->
-            {
-                if (this.editor.form instanceof ModelForm modelForm)
-                {
-                    int mouseY = this.getContext().mouseY;
-                    UIKeyframeSheet sheet = this.keyframeEditor.view.getGraph().getSheet(mouseY);
-
-                    if (sheet != null && sheet.channel.getFactory() == KeyframeFactories.POSE && sheet.id.equals("pose"))
-                    {
-                        menu.action(Icons.POSE, UIKeys.FILM_REPLAY_CONTEXT_ANIMATION_TO_KEYFRAMES, () ->
-                        {
-                            ModelInstance model = ModelFormRenderer.getModel(modelForm);
-
-                            if (model != null)
-                            {
-                                UIOverlay.addOverlay(this.getContext(), new UIAnimationToPoseOverlayPanel((animationKey, onlyKeyframes, length, step) ->
-                                {
-                                    int current = this.editor.getCursor();
-                                    IEntity entity = this.editor.renderer.getTargetEntity();
-
-                                    UIReplaysEditorUtils.animationToPoseKeyframes(this.keyframeEditor, sheet, modelForm, entity, current, animationKey, onlyKeyframes, length, step);
-                                }, modelForm, sheet), 200, 197);
-                            }
-                        });
-                    }
-                }
-            });
 
             for (UIKeyframeSheet sheet : sheets)
             {

@@ -317,7 +317,7 @@ public class UIFormEditor extends UIElement implements IUIFormList, ICursor, IFo
         {
             if (this.forms.isVisible())
             {
-                this.forms.area.render(context.batcher, BBSColors.a0());
+                this.forms.area.render(context.batcher, BBSColors.a50());
             }
         });
 
