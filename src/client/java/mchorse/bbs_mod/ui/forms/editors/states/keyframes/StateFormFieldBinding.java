@@ -9,6 +9,7 @@ import mchorse.bbs_mod.ui.film.ICursor;
 import mchorse.bbs_mod.ui.film.utils.AutoKey;
 import mchorse.bbs_mod.ui.forms.editors.IFormFieldBinding;
 import mchorse.bbs_mod.ui.forms.editors.UIFormEditor;
+import mchorse.bbs_mod.ui.framework.elements.utils.KeyframeAccent;
 import mchorse.bbs_mod.ui.utils.context.ContextMenuManager;
 import mchorse.bbs_mod.ui.utils.icons.Icons;
 import mchorse.bbs_mod.utils.colors.Colors;
@@ -21,14 +22,14 @@ import java.util.function.Consumer;
  * The standalone form editor's animation-state field binding. Unlike the film's
  * embedded per-property tracks, an {@link AnimationState} keeps its keyframes in
  * a separate path-keyed channel cluster ({@link mchorse.bbs_mod.forms.states.StateProperties}),
- * so this binding routes every field edit into the active state's channel at the
- * form editor's cursor instead of the property's own track.
+ * so this binding routes field edits into the active state's channel at the form
+ * editor's cursor instead of the property's own track.
  *
- * Since state channels are the animation (there is no static fallback in state
- * mode), the property always counts as animated here: every edit keys at the
- * playhead. The dope sheet's sheets are pre-created per property by
- * {@link UIAnimationStateEditor#setState}, so edits just land in an existing
- * channel and need no track rebuild.
+ * <p>Mirrors {@link mchorse.bbs_mod.ui.film.replays.FilmFormFieldBinding}: the
+ * state keeps a static value underneath, so an edit only keyframes when the
+ * property is already animated in the state (a track was inserted) or auto-key is
+ * on — otherwise it writes the static value. Inserting a track announces itself so
+ * the dope sheet rebuilds and the row appears.</p>
  */
 public class StateFormFieldBinding implements IFormFieldBinding
 {
@@ -39,17 +40,72 @@ public class StateFormFieldBinding implements IFormFieldBinding
         this.editor = editor;
     }
 
-    /** The active state's channel for the given property, or null when there's no state / it isn't animatable. */
-    private <V> KeyframeChannel<V> channelFor(BaseKeyframeFactoryValue<V> property)
+    private AnimationState state()
     {
-        AnimationState state = this.editor.statesKeyframes.getState();
+        return this.editor.statesKeyframes.getState();
+    }
+
+    /** The channel already driving the property, or null when it isn't animated (never creates). */
+    private <V> KeyframeChannel<V> readChannel(BaseKeyframeFactoryValue<V> property)
+    {
+        AnimationState state = this.state();
 
         if (state == null || this.editor.form == null || property == null)
         {
             return null;
         }
 
-        return state.properties.getOrCreate(this.editor.form, FormUtils.getPropertyPath(property));
+        return state.properties.getChannel(FormUtils.getPropertyPath(property));
+    }
+
+    /**
+     * The channel for the property at the cursor, created and seeded on demand. A
+     * fresh channel is seeded from the property's current value so its first keyframe
+     * keeps the current state, and creating one announces new tracks so the dope
+     * sheet rebuilds.
+     */
+    private <V> KeyframeChannel<V> keyChannel(BaseKeyframeFactoryValue<V> property)
+    {
+        AnimationState state = this.state();
+
+        if (state == null || this.editor.form == null || property == null)
+        {
+            return null;
+        }
+
+        String path = FormUtils.getPropertyPath(property);
+        boolean created = !state.properties.has(path);
+        KeyframeChannel<V> channel = state.properties.getOrCreate(this.editor.form, path);
+
+        if (channel == null)
+        {
+            return null;
+        }
+
+        float tick = this.editor.getCursor();
+
+        BaseValue.edit(channel, (c) ->
+        {
+            if (c.isEmpty())
+            {
+                c.insert(tick, c.getFactory().copy(property.get()));
+            }
+
+            AutoKey.ensureKeyframe(c, tick);
+        });
+
+        if (created)
+        {
+            this.editor.markTracksChanged();
+        }
+
+        return channel;
+    }
+
+    /** Whether an edit should keyframe: the property is animated in the state, or auto-key mode is on. */
+    private boolean shouldKey(BaseKeyframeFactoryValue<?> property)
+    {
+        return this.isAnimated(property) || this.editor.isAutoKey();
     }
 
     @Override
@@ -58,21 +114,32 @@ public class StateFormFieldBinding implements IFormFieldBinding
         return this.editor;
     }
 
-    /**
-     * In state mode every animatable property is driven by its state channel, so
-     * it always counts as animated — this makes the panels retarget their edits
-     * onto the state keyframe (created on demand) rather than the static value.
-     */
     @Override
     public boolean isAnimated(BaseKeyframeFactoryValue<?> property)
     {
-        return this.channelFor(property) != null;
+        AnimationState state = this.state();
+
+        return state != null && this.editor.form != null && property != null
+            && state.properties.isAnimated(FormUtils.getPropertyPath(property));
+    }
+
+    @Override
+    public KeyframeAccent accent(BaseKeyframeFactoryValue<?> property)
+    {
+        return IFormFieldBinding.accentOf(this.readChannel(property), this.editor.getCursor());
     }
 
     @Override
     public <V> void set(BaseKeyframeFactoryValue<V> property, V value)
     {
-        KeyframeChannel<V> channel = this.channelFor(property);
+        if (!this.shouldKey(property))
+        {
+            property.set(value);
+
+            return;
+        }
+
+        KeyframeChannel<V> channel = this.keyChannel(property);
 
         if (channel == null)
         {
@@ -89,7 +156,14 @@ public class StateFormFieldBinding implements IFormFieldBinding
     @Override
     public <V> void edit(BaseKeyframeFactoryValue<V> property, Consumer<V> mutator)
     {
-        KeyframeChannel<V> channel = this.channelFor(property);
+        if (!this.shouldKey(property))
+        {
+            BaseValue.edit(property, (p) -> mutator.accept(p.getOriginalValue()));
+
+            return;
+        }
+
+        KeyframeChannel<V> channel = this.keyChannel(property);
 
         if (channel == null)
         {
@@ -106,35 +180,26 @@ public class StateFormFieldBinding implements IFormFieldBinding
     @Override
     public <V> V editTarget(BaseKeyframeFactoryValue<V> property)
     {
-        KeyframeChannel<V> channel = this.channelFor(property);
+        /* Static edit unless the property is already animated or auto-key mode is on */
+        if (!this.shouldKey(property))
+        {
+            return property.getOriginalValue();
+        }
+
+        KeyframeChannel<V> channel = this.keyChannel(property);
 
         if (channel == null)
         {
-            return property.get();
+            return property.getOriginalValue();
         }
 
-        float tick = this.editor.getCursor();
-
-        /* Seed a fresh channel from the value currently shown at the playhead so
-         * the first keyframe keeps the state's current pose instead of dropping to
-         * defaults. Creating the keyframe is its own undoable edit. */
-        BaseValue.edit(channel, (c) ->
-        {
-            if (c.isEmpty())
-            {
-                c.insert(tick, c.getFactory().copy(property.get()));
-            }
-
-            AutoKey.ensureKeyframe(c, tick);
-        });
-
-        return AutoKey.ensureKeyframe(channel, tick).getValue();
+        return AutoKey.ensureKeyframe(channel, this.editor.getCursor()).getValue();
     }
 
     @Override
     public <V> V displayTarget(BaseKeyframeFactoryValue<V> property)
     {
-        KeyframeChannel<V> channel = this.channelFor(property);
+        KeyframeChannel<V> channel = this.readChannel(property);
 
         if (channel == null || channel.isEmpty())
         {
@@ -159,34 +224,33 @@ public class StateFormFieldBinding implements IFormFieldBinding
     @Override
     public void menu(ContextMenuManager menu, BaseKeyframeFactoryValue<?> property)
     {
-        KeyframeChannel<?> channel = this.channelFor(property);
+        AnimationState state = this.state();
 
-        if (channel == null)
+        if (state == null || this.editor.form == null || property == null)
         {
             return;
         }
 
-        menu.action(Icons.KEY, UIKeys.FILM_PROPERTY_TRACK_ADD, () -> this.addTrack(property));
+        KeyframeChannel<?> channel = this.readChannel(property);
+        String path = FormUtils.getPropertyPath(property);
 
-        if (!channel.isEmpty())
+        if (channel == null || channel.isEmpty())
+        {
+            menu.action(Icons.KEY, UIKeys.FILM_PROPERTY_TRACK_ADD, () -> this.addTrack(property));
+        }
+        else
         {
             menu.action(Icons.REMOVE, UIKeys.FILM_PROPERTY_TRACK_REMOVE, Colors.NEGATIVE, () ->
-                BaseValue.edit(channel, KeyframeChannel::removeAll));
+            {
+                BaseValue.edit(state.properties, (p) -> p.removeChannel(this.editor.form, path));
+                this.editor.markTracksChanged();
+            });
         }
     }
 
     @Override
     public void addTrack(BaseKeyframeFactoryValue<?> property)
     {
-        KeyframeChannel<?> channel = this.channelFor(property);
-
-        if (channel == null)
-        {
-            return;
-        }
-
-        float tick = this.editor.getCursor();
-
-        BaseValue.edit(channel, (c) -> AutoKey.ensureKeyframe(c, tick));
+        this.keyChannel(property);
     }
 }

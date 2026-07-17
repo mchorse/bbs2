@@ -2,35 +2,56 @@ package mchorse.bbs_mod.ui.forms.editors.states.keyframes;
 
 import mchorse.bbs_mod.BBSColors;
 import mchorse.bbs_mod.BBSSettings;
+import mchorse.bbs_mod.cubic.ModelInstance;
 import mchorse.bbs_mod.forms.FormUtils;
+import mchorse.bbs_mod.forms.forms.BodyPart;
 import mchorse.bbs_mod.forms.forms.Form;
 import mchorse.bbs_mod.forms.forms.ModelForm;
+import mchorse.bbs_mod.forms.renderers.ModelFormRenderer;
 import mchorse.bbs_mod.forms.states.AnimationState;
 import mchorse.bbs_mod.forms.states.StateProperties;
-import mchorse.bbs_mod.settings.values.base.BaseValueBasic;
+import mchorse.bbs_mod.l10n.keys.IKey;
+import mchorse.bbs_mod.settings.values.base.BaseKeyframeFactoryValue;
+import mchorse.bbs_mod.settings.values.base.BaseValue;
+import mchorse.bbs_mod.ui.UIKeys;
 import mchorse.bbs_mod.ui.film.replays.UIReplaysEditor;
 import mchorse.bbs_mod.ui.film.replays.UIReplaysEditorUtils;
+import mchorse.bbs_mod.ui.forms.editors.IFormFieldBinding;
 import mchorse.bbs_mod.ui.forms.editors.UIFormEditor;
 import mchorse.bbs_mod.ui.framework.UIContext;
 import mchorse.bbs_mod.ui.framework.elements.UIElement;
 import mchorse.bbs_mod.ui.framework.elements.input.keyframes.UIKeyframeEditor;
+import mchorse.bbs_mod.ui.framework.elements.input.keyframes.UIKeyframeGroup;
 import mchorse.bbs_mod.ui.framework.elements.input.keyframes.UIKeyframeSheet;
 import mchorse.bbs_mod.ui.framework.elements.input.keyframes.UIKeyframes;
+import mchorse.bbs_mod.ui.framework.elements.overlay.UIListOverlayPanel;
+import mchorse.bbs_mod.ui.framework.elements.overlay.UIOverlay;
 import mchorse.bbs_mod.ui.framework.elements.utils.UIDraggable;
+import mchorse.bbs_mod.ui.utils.icons.Icons;
+import mchorse.bbs_mod.ui.utils.pose.PoseBones;
 import mchorse.bbs_mod.utils.MathUtils;
 import mchorse.bbs_mod.utils.keyframes.KeyframeChannel;
 import org.lwjgl.glfw.GLFW;
 
 import java.util.ArrayList;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.Objects;
 
 /**
  * The animation-state dope sheet: a bottom strip listing the active state's
- * property and bone tracks. Value editing is done in the form's own property
- * panels (which auto-key the state at the playhead via
- * {@link StateFormFieldBinding}); this strip is a pure timeline for selecting,
- * moving and baking keyframes.
+ * animated tracks, split into collapsible <b>Pose</b> (bone) and <b>Form</b>
+ * (property) groups. Value editing is done in the form's own property panels
+ * (which key the state at the playhead via {@link StateFormFieldBinding}); this
+ * strip is a pure timeline for selecting, moving and baking keyframes.
+ *
+ * <p>Mirrors the film's replays editor: nothing is present up front — a property
+ * shows a row only once a track is inserted (right-click a field, the field
+ * insert-frame key, or the timeline's "Add keyframe track" menu), and by default
+ * field edits touch the static value. New/removed tracks bump
+ * {@link UIFormEditor#tracksRevision()}, which {@link #reconcile()} watches to
+ * rebuild the rows.</p>
  */
 public class UIAnimationStateEditor extends UIElement
 {
@@ -39,6 +60,7 @@ public class UIAnimationStateEditor extends UIElement
     public UIFormEditor editor;
 
     private AnimationState state;
+    private int builtTracksRevision = -1;
 
     public UIAnimationStateEditor(UIFormEditor editor)
     {
@@ -62,6 +84,7 @@ public class UIAnimationStateEditor extends UIElement
     @Override
     public void render(UIContext context)
     {
+        this.reconcile();
         this.area.render(context.batcher, BBSColors.a0());
 
         super.render(context);
@@ -74,6 +97,21 @@ public class UIAnimationStateEditor extends UIElement
 
     public void setState(AnimationState state)
     {
+        this.state = state;
+        this.build();
+    }
+
+    /** Rebuild the rows when a track was inserted or removed since the last build. */
+    private void reconcile()
+    {
+        if (this.editor.tracksRevision() != this.builtTracksRevision)
+        {
+            this.build();
+        }
+    }
+
+    private void build()
+    {
         UIKeyframes lastEditor = null;
 
         if (this.keyframeEditor != null)
@@ -84,119 +122,234 @@ public class UIAnimationStateEditor extends UIElement
             this.keyframeEditor = null;
         }
 
-        this.state = state;
+        this.builtTracksRevision = this.editor.tracksRevision();
 
         if (this.state == null)
         {
+            this.resize();
+
             return;
         }
 
-        List<UIKeyframeSheet> sheets = new ArrayList<>();
-
-        /* Form properties */
-        Form lastForm = null;
         List<UIKeyframeSheet> formSheets = new ArrayList<>();
+        List<UIKeyframeSheet> poseSheets = new ArrayList<>();
 
-        for (String key : FormUtils.collectPropertyPaths(this.editor.form))
+        this.collectSheets(this.editor.form, formSheets, poseSheets);
+
+        markFormSeparators(poseSheets);
+        markFormSeparators(formSheets);
+
+        /* The editor exists even with no tracks: its context menu is where the
+         * first keyframe track gets added */
+        this.keyframeEditor = new UIKeyframeEditor((consumer) -> new UIAnimationStateKeyframes(this.editor, consumer));
+        this.keyframeEditor.full(this);
+        this.keyframeEditor.setUndoId("form_animation_state_keyframe_editor");
+
+        if (lastEditor != null)
         {
-            /* The whole-pose track is not editable in the timeline: individual bones
-             * are keyed as their own tracks (see UIReplaysEditorUtils.addBoneTrackSheets),
-             * and a model form's pose is a value tree rather than an animatable leaf. */
-            if (StateProperties.isWholePoseKey(key))
-            {
-                continue;
-            }
-
-            BaseValueBasic formProperty = FormUtils.getProperty(this.editor.form, key);
-
-            if (formProperty == null)
-            {
-                continue;
-            }
-
-            KeyframeChannel property = this.state.properties.getOrCreate(this.editor.form, key);
-
-            if (property == null)
-            {
-                continue;
-            }
-
-            Form form = formProperty.getParent() instanceof Form f ? f : null;
-
-            if (form != lastForm)
-            {
-                if (lastForm != null)
-                {
-                    this.flushForm(sheets, formSheets, lastForm);
-                }
-
-                lastForm = form;
-            }
-
-            UIKeyframeSheet sheet = new UIKeyframeSheet(UIReplaysEditor.getColor(key), false, property, formProperty);
-
-            formSheets.add(sheet.icon(UIReplaysEditor.getIcon(key)));
+            this.keyframeEditor.view.copyViewport(lastEditor);
         }
 
-        if (lastForm != null)
-        {
-            this.flushForm(sheets, formSheets, lastForm);
-        }
+        this.keyframeEditor.view.duration(() -> this.state.duration.get());
+        this.keyframeEditor.view.context((menu) ->
+            menu.action(Icons.ADD, UIKeys.FILM_PROPERTY_TRACK_ADD, this::openAddTrackOverlay).order(-2)
+        );
 
-        sheets.removeIf((v) -> v.id.equals("anchor"));
+        this.addGroup(UIReplaysEditor.TimelineSection.POSE.label, UIReplaysEditor.TimelineSection.POSE.color, "state_timeline_pose", poseSheets);
+        this.addGroup(UIReplaysEditor.TimelineSection.FORM.label, UIReplaysEditor.TimelineSection.FORM.color, "state_timeline_form", formSheets);
 
-        lastForm = null;
-
-        for (UIKeyframeSheet sheet : sheets)
-        {
-            Form form = sheet.property == null ? null : FormUtils.getForm(sheet.property);
-
-            if (!Objects.equals(lastForm, form))
-            {
-                sheet.separator = true;
-            }
-
-            lastForm = form;
-        }
-
-        if (!sheets.isEmpty())
-        {
-            this.keyframeEditor = new UIKeyframeEditor((consumer) -> new UIAnimationStateKeyframes(this.editor, consumer));
-            this.keyframeEditor.full(this);
-            this.keyframeEditor.setUndoId("form_animation_state_keyframe_editor");
-
-            /* Reset */
-            if (lastEditor != null)
-            {
-                this.keyframeEditor.view.copyViewport(lastEditor);
-            }
-
-            this.keyframeEditor.view.duration(() -> this.state.duration.get());
-
-            for (UIKeyframeSheet sheet : sheets)
-            {
-                this.keyframeEditor.view.addSheet(sheet);
-            }
-
-            this.add(this.keyframeEditor);
-        }
-
+        this.add(this.keyframeEditor);
         this.resize();
 
-        if (this.keyframeEditor != null && lastEditor == null)
+        if (lastEditor == null)
         {
             this.keyframeEditor.view.resetView();
         }
     }
 
-    private void flushForm(List<UIKeyframeSheet> sheets, List<UIKeyframeSheet> formSheets, Form form)
+    /** Mount one collapsible group of sheets (skipped when empty), its collapse state persisted under {@code id}. */
+    private void addGroup(IKey title, int color, String id, List<UIKeyframeSheet> sheets)
     {
-        sheets.addAll(formSheets);
-        formSheets.clear();
+        if (sheets.isEmpty())
+        {
+            return;
+        }
+
+        UIKeyframeGroup group = new UIKeyframeGroup(title, color);
+
+        group.collapsed = false;
+        group.rememberAs(id);
+
+        for (UIKeyframeSheet sheet : sheets)
+        {
+            group.add(sheet);
+        }
+
+        this.keyframeEditor.view.addElement(group);
+    }
+
+    /**
+     * Gather the active state's animated tracks across the form tree: a form
+     * property leaf gets a row only when the state has a channel for it, and a
+     * model form contributes its animated bone tracks (see
+     * {@link UIReplaysEditorUtils#addBoneTrackSheets}).
+     */
+    private void collectSheets(Form form, List<UIKeyframeSheet> formSheets, List<UIKeyframeSheet> poseSheets)
+    {
+        if (form == null)
+        {
+            return;
+        }
+
+        boolean nested = form.getParentForm() != null;
+
+        for (BaseValue value : form.getAll())
+        {
+            /* There is no need to animate body part anchor properties */
+            if (!value.isVisible() || (nested && value.getId().equals("anchor")))
+            {
+                continue;
+            }
+
+            if (value instanceof BaseKeyframeFactoryValue<?> property)
+            {
+                String key = FormUtils.getPropertyPath(property);
+                KeyframeChannel channel = this.state.properties.getChannel(key);
+
+                if (channel != null)
+                {
+                    formSheets.add(new UIKeyframeSheet(key, IKey.constant(key), UIReplaysEditor.getColor(key), false, channel, property).icon(UIReplaysEditor.getIcon(key)));
+                }
+            }
+        }
 
         if (form instanceof ModelForm modelForm)
         {
-            UIReplaysEditorUtils.addBoneTrackSheets(modelForm, this.state.properties, sheets);
+            UIReplaysEditorUtils.addBoneTrackSheets(modelForm, this.state.properties, poseSheets);
+        }
+
+        for (BodyPart part : form.parts.getAllTyped())
+        {
+            this.collectSheets(part.getForm(), formSheets, poseSheets);
+        }
+    }
+
+    /** Separate different forms' runs of tracks within a group with a divider line. */
+    private static void markFormSeparators(List<UIKeyframeSheet> sheets)
+    {
+        Form lastForm = null;
+        boolean first = true;
+
+        for (UIKeyframeSheet sheet : sheets)
+        {
+            Form form = UIReplaysEditor.getSheetForm(sheet);
+
+            if (!first && !Objects.equals(lastForm, form))
+            {
+                sheet.separator = true;
+            }
+
+            lastForm = form;
+            first = false;
+        }
+    }
+
+    /**
+     * Offer every property the state could animate but doesn't yet; picking one
+     * inserts a keyframe track (seeded at the playhead so nothing visibly changes)
+     * and its row appears on the next rebuild.
+     */
+    private void openAddTrackOverlay()
+    {
+        IFormFieldBinding binding = this.editor.getFieldBinding();
+
+        if (this.state == null || binding == null)
+        {
+            return;
+        }
+
+        Map<String, Runnable> candidates = new LinkedHashMap<>();
+
+        this.collectCandidates(this.editor.form, binding, candidates);
+
+        if (candidates.isEmpty())
+        {
+            return;
+        }
+
+        UIListOverlayPanel overlay = new UIListOverlayPanel(UIKeys.FILM_PROPERTY_TRACK_ADD, (label) ->
+        {
+            Runnable add = candidates.get(label);
+
+            if (add != null)
+            {
+                add.run();
+            }
+        });
+
+        overlay.addValues(candidates.keySet());
+        overlay.list.list.sort();
+
+        UIOverlay.addOverlay(this.getContext(), overlay);
+    }
+
+    /**
+     * Every not-yet-animated animatable property in the form tree, keyed by its
+     * label. Bones are listed by name and materialized only when picked, so merely
+     * opening the overlay doesn't create leaves.
+     */
+    private void collectCandidates(Form form, IFormFieldBinding binding, Map<String, Runnable> out)
+    {
+        if (form == null)
+        {
+            return;
+        }
+
+        boolean nested = form.getParentForm() != null;
+
+        for (BaseValue value : form.getAll())
+        {
+            if (!value.isVisible() || (nested && value.getId().equals("anchor")))
+            {
+                continue;
+            }
+
+            if (value instanceof BaseKeyframeFactoryValue<?> property && !binding.isAnimated(property))
+            {
+                out.put(FormUtils.getPropertyPath(property), () -> binding.addTrack(property));
+            }
+        }
+
+        if (form instanceof ModelForm modelForm)
+        {
+            ModelInstance model = ModelFormRenderer.getModel(modelForm);
+
+            if (model != null)
+            {
+                String path = FormUtils.getPath(modelForm);
+
+                for (String bone : model.model.getGroupKeysInHierarchyOrder())
+                {
+                    if (PoseBones.isHidden(model.config.disabledBones.get(), bone))
+                    {
+                        continue;
+                    }
+
+                    String boneKey = StateProperties.toBoneKey(path, bone);
+
+                    if (!this.state.properties.isAnimated(boneKey))
+                    {
+                        String label = path.isEmpty() ? "pose/" + bone : path + "/pose/" + bone;
+
+                        out.put(label, () -> binding.addTrack(modelForm.pose.getOrCreateQuiet(bone)));
+                    }
+                }
+            }
+        }
+
+        for (BodyPart part : form.parts.getAllTyped())
+        {
+            this.collectCandidates(part.getForm(), binding, out);
         }
     }
 }

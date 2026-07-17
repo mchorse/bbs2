@@ -103,6 +103,8 @@ public class UIFormEditor extends UIElement implements IUIFormList, ICursor, IFo
     public UIAnimationStateEditor statesKeyframes;
     /* Routes the form panels' field edits into the active animation state's channels while state mode is on */
     private StateFormFieldBinding stateBinding;
+    /* Bumped when a state channel is added/removed, so the state dope sheet rebuilds its rows (see markTracksChanged) */
+    private int tracksRevision;
     public UIIcon openStates;
     public UIIcon plause;
     public UIIcon shiftDuration;
@@ -432,18 +434,18 @@ public class UIFormEditor extends UIElement implements IUIFormList, ICursor, IFo
 
         if (drag != null)
         {
-            /* In state mode the transform edits a keyframe rather than the bone's static
-             * leaf, and the preview renders the bone from its runtime value (see
-             * StateProperties). Point that runtime straight at the object the axis/Jacobian
-             * sampling perturbs so collectMatrices sees the perturbation directly — mirrors
-             * the film editor. Without it an un-keyed bone leaves the pose unchanged and the
-             * sampled axes/Jacobian collapse (flipping X/Z on cubic models). preFormRender
-             * restores the runtime next frame. */
+            /* When the edited bone is animated in the state, the transform edits a keyframe
+             * and the preview renders the bone from its runtime value (see StateProperties),
+             * so point that runtime straight at the object the axis/Jacobian sampling perturbs
+             * — collectMatrices then sees the perturbation directly (mirrors the film editor).
+             * A non-animated bone edits its static leaf, which collectMatrices already reads,
+             * so it needs no redirection. preFormRender restores the runtime next frame. */
             if (this.statesEditor.isVisible() && !this.isBodyPartGizmoMode())
             {
                 BaseKeyframeFactoryValue<?> gizmoProperty = this.editor.getGizmoProperty();
+                IFormFieldBinding binding = this.getFieldBinding();
 
-                if (gizmoProperty != null)
+                if (gizmoProperty != null && binding != null && binding.isAnimated(gizmoProperty))
                 {
                     pointRuntimeAt(gizmoProperty, transform.getTransform());
                 }
@@ -1044,5 +1046,21 @@ public class UIFormEditor extends UIElement implements IUIFormList, ICursor, IFo
     public void setCursor(int tick)
     {
         this.cursor = tick;
+    }
+
+    /**
+     * Bumped whenever a state channel is created or removed (see {@link StateFormFieldBinding}),
+     * so the animation-state dope sheet rebuilds its rows on the next frame — mirrors the film's
+     * {@code FilmEditorContext.markTracksChanged}/{@code tracksRevision}.
+     */
+    @Override
+    public void markTracksChanged()
+    {
+        this.tracksRevision++;
+    }
+
+    public int tracksRevision()
+    {
+        return this.tracksRevision;
     }
 }

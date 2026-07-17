@@ -178,6 +178,48 @@ public class StateProperties extends ValueGroup
         return channel;
     }
 
+    /** The channel already driving the key, or null when it isn't registered (never creates) — the peek to {@link #getOrCreate}. */
+    public KeyframeChannel getChannel(String key)
+    {
+        return this.properties.get(normalizeKey(key));
+    }
+
+    /** Whether a channel is registered for the key (empty or not). */
+    public boolean has(String key)
+    {
+        return this.properties.containsKey(normalizeKey(key));
+    }
+
+    /**
+     * Whether a non-empty channel drives the key — mirrors {@link mchorse.bbs_mod.film.replays.ReplayKeyframes#isAnimated}:
+     * an empty channel keeps the property's static value in charge.
+     */
+    public boolean isAnimated(String key)
+    {
+        KeyframeChannel channel = this.getChannel(key);
+
+        return channel != null && !channel.isEmpty();
+    }
+
+    /**
+     * Detach a channel, reverting the property to its static value. Its transient
+     * override (whole-pose, bone runtime, material) is cleared right away so the
+     * preview drops the animated value — {@link #resetProperties} only visits
+     * surviving channels.
+     */
+    public void removeChannel(Form form, String key)
+    {
+        key = normalizeKey(key);
+
+        KeyframeChannel channel = this.properties.remove(key);
+
+        if (channel != null)
+        {
+            this.remove(channel);
+            this.resetChannel(form, key);
+        }
+    }
+
     /* Application */
 
     public void applyProperties(Form form, float tick)
@@ -335,55 +377,59 @@ public class StateProperties extends ValueGroup
 
         for (KeyframeChannel value : this.properties.values())
         {
-            String id = value.getId();
+            this.resetChannel(form, value.getId());
+        }
+    }
 
-            if (isWholePoseKey(id))
+    /** Clear one channel's transient override, reverting its property to the static value. */
+    private void resetChannel(Form form, String id)
+    {
+        if (isWholePoseKey(id))
+        {
+            String formPath = id.equals(POSE) ? "" : id.substring(0, id.length() - (FormUtils.PATH_SEPARATOR + POSE).length());
+
+            if (resolveForm(form, formPath) instanceof ModelForm modelForm)
             {
-                String formPath = id.equals(POSE) ? "" : id.substring(0, id.length() - (FormUtils.PATH_SEPARATOR + POSE).length());
+                modelForm.pose.setStatePose(null);
+            }
 
-                if (resolveForm(form, formPath) instanceof ModelForm modelForm)
+            return;
+        }
+
+        ParsedPath bonePath = parseBoneKey(id);
+
+        if (bonePath != null)
+        {
+            if (resolveForm(form, bonePath.formPath()) instanceof ModelForm modelForm)
+            {
+                ValuePoseTransform bone = modelForm.pose.getBone(bonePath.name());
+
+                if (bone != null)
                 {
-                    modelForm.pose.setStatePose(null);
+                    bone.setRuntimeValue(null);
                 }
-
-                continue;
             }
 
-            ParsedPath bonePath = parseBoneKey(id);
+            return;
+        }
 
-            if (bonePath != null)
+        ParsedPath materialPath = parseMaterialKey(id);
+
+        if (materialPath != null)
+        {
+            if (resolveForm(form, materialPath.formPath()) instanceof ModelForm modelForm)
             {
-                if (resolveForm(form, bonePath.formPath()) instanceof ModelForm modelForm)
-                {
-                    ValuePoseTransform bone = modelForm.pose.getBone(bonePath.name());
-
-                    if (bone != null)
-                    {
-                        bone.setRuntimeValue(null);
-                    }
-                }
-
-                continue;
+                modelForm.materialTextureOverrides.remove(materialPath.name());
             }
 
-            ParsedPath materialPath = parseMaterialKey(id);
+            return;
+        }
 
-            if (materialPath != null)
-            {
-                if (resolveForm(form, materialPath.formPath()) instanceof ModelForm modelForm)
-                {
-                    modelForm.materialTextureOverrides.remove(materialPath.name());
-                }
+        BaseValueBasic property = FormUtils.getProperty(form, id);
 
-                continue;
-            }
-
-            BaseValueBasic property = FormUtils.getProperty(form, id);
-
-            if (property != null)
-            {
-                property.setRuntimeValue(null);
-            }
+        if (property != null)
+        {
+            property.setRuntimeValue(null);
         }
     }
 

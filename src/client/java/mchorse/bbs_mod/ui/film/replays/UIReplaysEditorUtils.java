@@ -138,7 +138,9 @@ public class UIReplaysEditorUtils
     /**
      * The animation state variant of the bone tracks: states keep path-keyed
      * channels (several states can animate one bone at once), so the sheets
-     * bind to the state's own channels rather than embedded tracks.
+     * bind to the state's own channels rather than embedded tracks. Only bones
+     * that already have a channel get a row — like every other track, a bone is
+     * added on demand (see {@link StateFormFieldBinding}), not shown up front.
      */
     public static void addBoneTrackSheets(ModelForm modelForm, StateProperties properties, List<UIKeyframeSheet> out)
     {
@@ -169,7 +171,13 @@ public class UIReplaysEditorUtils
             String path = FormUtils.getPath(modelForm);
             String boneKey = StateProperties.toBoneKey(path, bone);
             String title = path.isEmpty() ? bone : path + "/" + bone;
-            KeyframeChannel channel = properties.registerChannel(boneKey, KeyframeFactories.POSE_TRANSFORM);
+            KeyframeChannel channel = properties.getChannel(boneKey);
+
+            if (channel == null)
+            {
+                continue;
+            }
+
             ValueTransform transform = new ValueTransform(boneKey, new PoseTransform());
 
             out.add(new UIKeyframeSheet(boneKey, IKey.constant(title), color, false, channel, transform, true).form(modelForm));
