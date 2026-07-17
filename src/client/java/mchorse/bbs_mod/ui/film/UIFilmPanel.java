@@ -164,8 +164,6 @@ public class UIFilmPanel extends UIDataDashboardPanel<Film> implements IFlightSu
     private static final String LEGACY_PANEL_EDIT_AREA_ID = "editArea";
     private static final String LEGACY_PANEL_REPLAY_PROPS_ID = "replayProps";
     private static final String LEGACY_PANEL_FILM_PROPS_ID = "filmProps";
-    /** Top offset (px) for parameters panels when layout is unlocked (space for drag icon). Used for lock button size too. */
-    public static final int EDIT_PANEL_TOP_OFFSET_PX = 20;
     /** Plain container cell hosting the mode-appropriate clip timeline (camera/action). */
     private UIElement clipEditorCell;
     /** Single source of truth for the editing state; panels reconcile against it per frame. */
@@ -246,7 +244,7 @@ public class UIFilmPanel extends UIDataDashboardPanel<Film> implements IFlightSu
             .supplier(this::getFilmLayoutPresetData)
             .consumer(this::applyFilmLayoutFromPreset);
 
-        this.layoutLock = new UIIcon(() -> this.dock.isLocked() ? Icons.LOCKED : Icons.UNLOCKED, (b) -> this.toggleLayoutLock());
+        this.layoutLock = new UIIcon(() -> this.dock.isLocked() ? Icons.LOCKED : Icons.UNLOCKED, (b) -> this.dock.toggleLock());
         this.layoutLock.context(this::fillLayoutContextMenu);
 
         this.topBarIcon(this.openHistory, UIKeys.FILM_OPEN_HISTORY);
@@ -268,7 +266,7 @@ public class UIFilmPanel extends UIDataDashboardPanel<Film> implements IFlightSu
          * (camera/replay with binding), the preview, the required-panel ensure for older
          * layouts, and follow-ups that re-sync sub-editor visibility and preview sizing. */
         this.dock = new UIDockLayout();
-        this.dock.relative(this.editor).w(1F).h(1F);
+        this.dock.full(this.editor);
         this.dock.source(this.createFilmLayoutSource())
             .gate(this::hasFilmInCurrentTab)
             .ensure(this::ensureFilmLayoutPanels)
@@ -396,16 +394,6 @@ public class UIFilmPanel extends UIDataDashboardPanel<Film> implements IFlightSu
             && this.replayEditor.keyframeEditor.view.area.isInside(context);
     }
 
-    /**
-     * Top offset (px) for parameters panels; 0 when layout locked. Sub-panels ask
-     * for this from their constructors, which run before the dock is created —
-     * they get the locked default and are re-synced by {@link #onDockLayoutChanged}.
-     */
-    public int getEditPanelTopOffsetPx()
-    {
-        return this.dock == null || this.dock.isLocked() ? 0 : EDIT_PANEL_TOP_OFFSET_PX;
-    }
-
     @Override
     protected int getSidebarWidthPx()
     {
@@ -435,11 +423,6 @@ public class UIFilmPanel extends UIDataDashboardPanel<Film> implements IFlightSu
         boolean hasFilm = this.hasFilmInCurrentTab();
 
         this.updateMainEditorVisibility(hasFilm);
-
-        /* Sub-panels computed their offset in their constructors, before the dock
-         * (and its loaded lock state) existed — re-sync on every rebuild. */
-        this.refreshEditPanelOffsets();
-
         this.updateSplashVisibility();
     }
 
@@ -510,18 +493,6 @@ public class UIFilmPanel extends UIDataDashboardPanel<Film> implements IFlightSu
     public UIClipsPanel getActiveClipsPanel()
     {
         return this.isReplayMode() ? this.actionEditor : this.cameraEditor;
-    }
-
-    private void toggleLayoutLock()
-    {
-        this.dock.toggleLock();
-        this.refreshEditPanelOffsets();
-    }
-
-    private void refreshEditPanelOffsets()
-    {
-        this.replayEditor.refreshEditPanelOffset();
-        this.parameters.refreshEditPanelOffset();
     }
 
     /**

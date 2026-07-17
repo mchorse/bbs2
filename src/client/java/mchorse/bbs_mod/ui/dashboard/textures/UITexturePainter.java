@@ -304,7 +304,7 @@ public class UITexturePainter extends UIElement
         this.modelPreviewHost.setVisible(false);
 
         this.modelPreviewPanel = new UIModelPreviewPanel(this);
-        this.modelPreviewPanel.relative(this.modelPreviewHost).w(1F).h(1F);
+        this.modelPreviewPanel.full(this.modelPreviewHost);
 
         this.modelPreviewDraggable = new UIDraggable((context) ->
         {

@@ -1382,18 +1382,6 @@ public class UIReplaysEditor extends UIElement
         sheets.addAll(orderedFormSheets);
     }
 
-    /**
-     * Re-applies keyframe parameters panel position (e.g. after layout lock
-     * toggle).
-     */
-    public void refreshEditPanelOffset()
-    {
-        if (this.replaysList != null)
-        {
-            this.replaysList.refreshEditPanelOffset();
-        }
-    }
-
     public void pickForm(Form form, String bone)
     {
         this.pickFormBone(form, bone, false);

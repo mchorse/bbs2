@@ -274,7 +274,7 @@ public class UIModelBlockPanel extends UIDashboardPanel implements IFlightSuppor
         };
         this.sidebar.relative(this).x(0).y(0).w(sidebarWidth).minW(200).h(1F);
 
-        this.searchList.relative(this.sidebar).x(0).y(0).w(1F).h(1F);
+        this.searchList.full(this.sidebar).xy(0, 0);
         this.equipment.relative(this.sidebar).x(UIConstants.SCROLL_PADDING).y(1F, -UIConstants.SCROLL_PADDING).w(1F, -UIConstants.SCROLL_PADDING * 2).anchorY(1F);
         this.editor.relative(this.equipment).x(0).y(0, -UIConstants.MARGIN).w(1F).anchorY(1F);
 

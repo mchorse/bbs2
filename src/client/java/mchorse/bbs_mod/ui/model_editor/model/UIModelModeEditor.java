@@ -146,7 +146,7 @@ public class UIModelModeEditor extends UIScrollView implements IModelEditor
         this.uvEditor = new UIModelUVEditor(this.panel);
 
         UIScrollView uvContent = new UIScrollView();
-        uvContent.relative(this.uvSidebar).w(1F).h(1F);
+        uvContent.full(this.uvSidebar);
         uvContent.column(UIConstants.MARGIN).vertical().stretch().scroll().padding(UIConstants.SCROLL_PADDING);
         uvContent.scroll.cancelScrolling().opposite();
         uvContent.add(this.uvEditor);

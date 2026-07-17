@@ -53,7 +53,8 @@ public class UILayerElement extends UIElement
         this.name.labelAnchor(0, 0.5F);
 
         UIElement row = UI.row(0, 0, 20, this.visible, this.name);
-        row.relative(this).w(1F).h(1F);
+
+        row.full(this);
         this.add(row);
         
         this.context(this::createContextMenu);

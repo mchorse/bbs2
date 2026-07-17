@@ -104,18 +104,9 @@ public class UIFilmParametersPanel extends UIElement
             }
         };
 
-        this.refreshEditPanelOffset();
+        this.tabs.full(this);
         this.add(this.tabs);
         this.rebuildTabs(null, null);
-    }
-
-    /** Reposition the tab host, leaving room for the panel drag handle when the layout is unlocked. */
-    public void refreshEditPanelOffset()
-    {
-        int top = this.filmPanel.getEditPanelTopOffsetPx();
-
-        this.tabs.relative(this).x(0).y(0, top).w(1F).h(1F, -top);
-        this.resize();
     }
 
     /**

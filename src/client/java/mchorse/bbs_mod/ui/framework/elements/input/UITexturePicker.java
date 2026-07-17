@@ -384,7 +384,7 @@ public class UITexturePicker extends UIElement implements IImportPathProvider, I
         this.navigator.add(this.breadcrumb, this.recursive, this.search, this.picker);
 
         /* The multi-skin layer editor opens over the navigator, with a back icon top-left */
-        this.editor.relative(this.navigator).x(0).y(0).w(1F).h(1F);
+        this.editor.full(this.navigator).x(0, 0);
         this.editorBack.relative(this.navigator).x(PAD).y(PAD).wh(BAR, BAR);
     }
 

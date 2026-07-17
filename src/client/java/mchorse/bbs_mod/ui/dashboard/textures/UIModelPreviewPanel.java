@@ -34,7 +34,7 @@ public class UIModelPreviewPanel extends UIElement
 
         this.renderer = new UIFormRenderer();
         this.renderer.form = this.form;
-        this.renderer.relative(this).w(1F).h(1F);
+        this.renderer.full(this);
 
         this.close = new UIIcon(Icons.CLOSE, (b) -> this.painter.closeModelPreview());
         this.close.relative(this).x(1F, -4).y(4).w(16).h(16).anchorX(1F);

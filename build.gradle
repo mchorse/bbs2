@@ -91,6 +91,14 @@ dependencies {
 	// (the latter is what makes Windows refuse to delete watched folders).
 	implementation "net.java.dev.jna:jna:${project.jna_version}"
 	include "net.java.dev.jna:jna:${project.jna_version}"
+
+	// Plain-JVM unit tests for pure logic (layout tree mutations, drop zones)
+	testImplementation "org.junit.jupiter:junit-jupiter:5.10.2"
+	testRuntimeOnly "org.junit.platform:junit-platform-launcher"
+}
+
+test {
+	useJUnitPlatform()
 }
 
 processResources {

@@ -25,6 +25,14 @@ public abstract class EditorLayoutNode
     public static final int EDGE_TOP = 2;
     public static final int EDGE_BOTTOM = 3;
 
+    /** Drop zone: join the target cell as a tab. */
+    public static final int ZONE_CENTER = -1;
+    /** Drop zone: no action (outside any cell, or a drop that wouldn't change the layout). */
+    public static final int ZONE_NONE = -2;
+
+    /** Ratio a drop-split creates; the preview must show exactly this proportion. */
+    public static final float DROP_SPLIT_RATIO = 0.5F;
+
     public abstract BaseType toData();
 
     /** Fill panel id -> normalized bounds (x, y, w, h in 0..1) relative to parent. */
@@ -206,12 +214,6 @@ public abstract class EditorLayoutNode
     }
 
     /** Returns a new tree with panelId removed; parent splitter is collapsed to its other child. */
-    public static EditorLayoutNode copyWithRemovedLeaf(EditorLayoutNode root, String panelId)
-    {
-        return copyWithRemovedPanel(root, panelId);
-    }
-
-    /** Returns a new tree with panelId removed; parent splitter is collapsed to its other child. */
     public static EditorLayoutNode copyWithRemovedPanel(EditorLayoutNode root, String panelId)
     {
         if (root == null)
@@ -224,34 +226,24 @@ public abstract class EditorLayoutNode
         return result.changed ? result.node : root;
     }
 
-    /** Returns a new tree with the first leaf matching leafId replaced by newNode. */
-    public static EditorLayoutNode copyWithReplacedLeaf(EditorLayoutNode root, String leafId, EditorLayoutNode newNode)
-    {
-        if (root == null || newNode == null)
-        {
-            return root;
-        }
-        if (root instanceof PanelNode)
-        {
-            return ((PanelNode) root).getPanelId().equals(leafId) ? newNode : root;
-        }
-        SplitterNode s = (SplitterNode) root;
-        EditorLayoutNode f2 = copyWithReplacedLeaf(s.first, leafId, newNode);
-        if (f2 != s.first)
-        {
-            return new SplitterNode(s.horizontal, s.ratio, f2, s.second);
-        }
-        EditorLayoutNode s2 = copyWithReplacedLeaf(s.second, leafId, newNode);
-        if (s2 != s.second)
-        {
-            return new SplitterNode(s.horizontal, s.ratio, s.first, s2);
-        }
-        return root;
-    }
-
-    /** Returns a new tree with droppedPanel moved to split at edge of targetPanel. */
+    /**
+     * Returns a new tree with droppedPanel moved to split at edge of targetPanel's cell. Dropping a
+     * panel onto an edge of its own cell is valid when the cell stacks other tabs: the dragged tab
+     * leaves the stack and the split anchors to what remains. A cell that holds only the dropped
+     * panel can't split with itself, so that stays a no-op.
+     */
     public static EditorLayoutNode copyWithInsertSplitAt(EditorLayoutNode root, String targetPanelId, String droppedPanelId, int edge)
     {
+        if (targetPanelId != null && targetPanelId.equals(droppedPanelId))
+        {
+            targetPanelId = findStackmateId(root, droppedPanelId);
+
+            if (targetPanelId == null)
+            {
+                return root;
+            }
+        }
+
         EditorLayoutNode root2 = copyWithRemovedPanel(root, droppedPanelId);
 
         if (root2 == null)
@@ -265,9 +257,59 @@ public abstract class EditorLayoutNode
         return copyWithInsertedSplitAroundTarget(root2, targetPanelId, droppedPanelId, horizontal, droppedFirst);
     }
 
-    /** Returns a new tree with droppedPanel added into target panel's stack (center drop behavior). */
+    /** Returns a new tree with droppedPanel added into target panel's stack, right after the target tab. */
     public static EditorLayoutNode copyWithInsertStackAt(EditorLayoutNode root, String targetPanelId, String droppedPanelId)
     {
+        List<String> rest = collectLeafIdsWithout(root, targetPanelId, droppedPanelId);
+
+        if (rest == null)
+        {
+            return root;
+        }
+
+        return copyWithInsertTabAt(root, targetPanelId, droppedPanelId, rest.indexOf(targetPanelId) + 1);
+    }
+
+    /**
+     * Returns a new tree with droppedPanel becoming a tab of targetPanel's cell at the given
+     * position and active. {@code index} counts positions among the cell's tabs with the dropped
+     * panel excluded (so the same index works for joining from another cell and for reordering
+     * within the cell). A reorder that lands the tab where it already is returns the root
+     * unchanged, keeping such drops no-ops.
+     */
+    public static EditorLayoutNode copyWithInsertTabAt(EditorLayoutNode root, String targetPanelId, String droppedPanelId, int index)
+    {
+        if (targetPanelId != null && targetPanelId.equals(droppedPanelId))
+        {
+            targetPanelId = findStackmateId(root, droppedPanelId);
+
+            if (targetPanelId == null)
+            {
+                return root;
+            }
+        }
+
+        List<String> rest = collectLeafIdsWithout(root, targetPanelId, droppedPanelId);
+
+        if (rest == null)
+        {
+            return root;
+        }
+
+        List<String> ids = new ArrayList<>(rest);
+
+        ids.add(MathUtils.clamp(index, 0, ids.size()), droppedPanelId);
+
+        /* No-op detection for same-cell reorders that don't move the tab */
+        StackNode targetStack = findStackContaining(root, targetPanelId);
+
+        if (targetStack != null && targetStack.containsPanel(droppedPanelId)
+            && targetStack.getPanelIds().equals(ids)
+            && targetStack.getActivePanelId().equals(droppedPanelId))
+        {
+            return root;
+        }
+
         EditorLayoutNode root2 = copyWithRemovedPanel(root, droppedPanelId);
 
         if (root2 == null)
@@ -275,7 +317,108 @@ public abstract class EditorLayoutNode
             return root;
         }
 
-        return copyWithInsertedIntoStack(root2, targetPanelId, droppedPanelId);
+        return copyWithReplacedLeafNode(root2, targetPanelId, new StackNode(ids, droppedPanelId));
+    }
+
+    /** The leaf cell's panel ids with droppedPanelId filtered out, or null when no leaf holds targetPanelId. */
+    private static List<String> collectLeafIdsWithout(EditorLayoutNode root, String targetPanelId, String droppedPanelId)
+    {
+        EditorLayoutNode leaf = findLeafContaining(root, targetPanelId);
+
+        if (leaf == null)
+        {
+            return null;
+        }
+
+        List<String> rest = new ArrayList<>();
+
+        if (leaf instanceof PanelNode)
+        {
+            rest.add(((PanelNode) leaf).getPanelId());
+        }
+        else if (leaf instanceof StackNode)
+        {
+            rest.addAll(((StackNode) leaf).getPanelIds());
+        }
+
+        rest.remove(droppedPanelId);
+
+        return rest;
+    }
+
+    /** Another panel sharing panelId's stack (to re-anchor self-targeted drops), or null when alone. */
+    private static String findStackmateId(EditorLayoutNode root, String panelId)
+    {
+        StackNode stack = findStackContaining(root, panelId);
+
+        if (stack == null)
+        {
+            return null;
+        }
+
+        for (String id : stack.getPanelIds())
+        {
+            if (!id.equals(panelId))
+            {
+                return id;
+            }
+        }
+
+        return null;
+    }
+
+    private static StackNode findStackContaining(EditorLayoutNode node, String panelId)
+    {
+        EditorLayoutNode leaf = findLeafContaining(node, panelId);
+
+        return leaf instanceof StackNode ? (StackNode) leaf : null;
+    }
+
+    /** The PanelNode or StackNode cell that holds panelId, or null. */
+    public static EditorLayoutNode findLeafContaining(EditorLayoutNode node, String panelId)
+    {
+        if (node == null)
+        {
+            return null;
+        }
+
+        if (node instanceof SplitterNode)
+        {
+            SplitterNode splitter = (SplitterNode) node;
+            EditorLayoutNode first = findLeafContaining(splitter.first, panelId);
+
+            return first != null ? first : findLeafContaining(splitter.second, panelId);
+        }
+
+        return containsPanel(node, panelId) ? node : null;
+    }
+
+    /** Returns a new tree with the leaf cell holding leafPanelId replaced by newNode. */
+    private static EditorLayoutNode copyWithReplacedLeafNode(EditorLayoutNode node, String leafPanelId, EditorLayoutNode newNode)
+    {
+        if (node == null)
+        {
+            return null;
+        }
+
+        if (node instanceof SplitterNode)
+        {
+            SplitterNode splitter = (SplitterNode) node;
+
+            if (containsPanel(splitter.first, leafPanelId))
+            {
+                return new SplitterNode(splitter.horizontal, splitter.ratio, copyWithReplacedLeafNode(splitter.first, leafPanelId, newNode), splitter.second);
+            }
+
+            if (containsPanel(splitter.second, leafPanelId))
+            {
+                return new SplitterNode(splitter.horizontal, splitter.ratio, splitter.first, copyWithReplacedLeafNode(splitter.second, leafPanelId, newNode));
+            }
+
+            return node;
+        }
+
+        return containsPanel(node, leafPanelId) ? newNode : node;
     }
 
     /**
@@ -497,84 +640,6 @@ public abstract class EditorLayoutNode
             : new SplitterNode(horizontal, 0.5F, node, dropped);
     }
 
-    private static EditorLayoutNode copyWithInsertedIntoStack(EditorLayoutNode node, String targetPanelId, String droppedPanelId)
-    {
-        if (node == null)
-        {
-            return null;
-        }
-
-        if (node instanceof PanelNode)
-        {
-            PanelNode panel = (PanelNode) node;
-
-            if (!panel.getPanelId().equals(targetPanelId))
-            {
-                return node;
-            }
-
-            List<String> ids = new ArrayList<>();
-            ids.add(panel.getPanelId());
-            ids.add(droppedPanelId);
-
-            return new StackNode(ids, droppedPanelId);
-        }
-
-        if (node instanceof StackNode)
-        {
-            StackNode stack = (StackNode) node;
-
-            if (!stack.containsPanel(targetPanelId))
-            {
-                return node;
-            }
-
-            List<String> ids = new ArrayList<>(stack.getPanelIds());
-
-            if (ids.contains(droppedPanelId))
-            {
-                return stack.copyWithActivePanel(droppedPanelId);
-            }
-
-            int targetIndex = ids.indexOf(targetPanelId);
-
-            if (targetIndex < 0 || targetIndex >= ids.size())
-            {
-                ids.add(droppedPanelId);
-            }
-            else
-            {
-                ids.add(targetIndex + 1, droppedPanelId);
-            }
-
-            return new StackNode(ids, droppedPanelId);
-        }
-
-        SplitterNode splitter = (SplitterNode) node;
-
-        if (containsPanel(splitter.first, targetPanelId))
-        {
-            EditorLayoutNode first = copyWithInsertedIntoStack(splitter.first, targetPanelId, droppedPanelId);
-
-            if (first != splitter.first)
-            {
-                return new SplitterNode(splitter.horizontal, splitter.ratio, first, splitter.second);
-            }
-        }
-
-        if (containsPanel(splitter.second, targetPanelId))
-        {
-            EditorLayoutNode second = copyWithInsertedIntoStack(splitter.second, targetPanelId, droppedPanelId);
-
-            if (second != splitter.second)
-            {
-                return new SplitterNode(splitter.horizontal, splitter.ratio, splitter.first, second);
-            }
-        }
-
-        return node;
-    }
-
     private static boolean containsPanel(EditorLayoutNode node, String panelId)
     {
         if (node == null)
@@ -646,6 +711,86 @@ public abstract class EditorLayoutNode
             this.pw = pw;
             this.ph = ph;
             this.horizontal = horizontal;
+        }
+    }
+
+    /**
+     * Resolve which drop zone a point inside a cell falls into. All four edge bands share one
+     * thickness ({@code band}, in the same units as the coordinates), so wide cells don't get
+     * disproportionately deep left/right bands; where two bands overlap in a corner the nearest
+     * edge wins, which partitions the corner along its diagonal (Blender-style). The top strip of
+     * {@code tabStripH} always reads as the tab zone, so dropping on a tab bar joins the stack.
+     *
+     * @param relX point x relative to the cell's left edge
+     * @param relY point y relative to the cell's top edge
+     * @param w cell width
+     * @param h cell height
+     * @param tabStripH height of the tab bar strip at the top of the cell (0 when not stacked)
+     * @param band edge band thickness
+     * @return one of {@link #EDGE_LEFT}/{@link #EDGE_RIGHT}/{@link #EDGE_TOP}/{@link #EDGE_BOTTOM},
+     *         {@link #ZONE_CENTER}, or {@link #ZONE_NONE} when the point is outside the cell
+     */
+    public static int resolveDropZone(float relX, float relY, float w, float h, float tabStripH, float band)
+    {
+        if (relX < 0F || relY < 0F || relX >= w || relY >= h)
+        {
+            return ZONE_NONE;
+        }
+
+        if (relY < tabStripH)
+        {
+            return ZONE_CENTER;
+        }
+
+        float distLeft = relX;
+        float distRight = w - relX;
+        float distTop = relY;
+        float distBottom = h - relY;
+
+        int zone = ZONE_CENTER;
+        float best = band;
+
+        if (distLeft < best)
+        {
+            zone = EDGE_LEFT;
+            best = distLeft;
+        }
+
+        if (distRight < best)
+        {
+            zone = EDGE_RIGHT;
+            best = distRight;
+        }
+
+        if (distTop < best)
+        {
+            zone = EDGE_TOP;
+            best = distTop;
+        }
+
+        if (distBottom < best)
+        {
+            zone = EDGE_BOTTOM;
+        }
+
+        return zone;
+    }
+
+    /**
+     * The normalized rect (x, y, w, h in 0..1 of the target cell) the dropped panel will occupy
+     * after the drop — the exact outcome of {@link #copyWithInsertSplitAt} with
+     * {@link #DROP_SPLIT_RATIO}, or the whole cell for a tab join. Drop previews must render this
+     * rect so what's shown is what happens.
+     */
+    public static float[] dropPreviewRect(int zone)
+    {
+        switch (zone)
+        {
+            case EDGE_LEFT: return new float[] {0F, 0F, DROP_SPLIT_RATIO, 1F};
+            case EDGE_RIGHT: return new float[] {1F - DROP_SPLIT_RATIO, 0F, DROP_SPLIT_RATIO, 1F};
+            case EDGE_TOP: return new float[] {0F, 0F, 1F, DROP_SPLIT_RATIO};
+            case EDGE_BOTTOM: return new float[] {0F, 1F - DROP_SPLIT_RATIO, 1F, DROP_SPLIT_RATIO};
+            default: return new float[] {0F, 0F, 1F, 1F};
         }
     }
 

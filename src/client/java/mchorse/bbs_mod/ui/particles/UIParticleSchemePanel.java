@@ -104,7 +104,7 @@ public class UIParticleSchemePanel extends UIDataDashboardPanel<ParticleScheme>
         /* Dockable layout: section groups (tabbed), MoLang and 3D preview each their own panel,
          * sharing the docking system with the film editor. */
         this.dock = new UIDockLayout();
-        this.dock.relative(this.editor).w(1F).h(1F);
+        this.dock.full(this.editor);
         this.dock.source(this.createLayoutSource())
             .gate(() -> this.data != null);
         this.dock.addPanel("general", this.wrapScroll(this.generalView), Icons.GEAR, UIKeys.SNOWSTORM_PANEL_GENERAL);
@@ -362,7 +362,7 @@ public class UIParticleSchemePanel extends UIDataDashboardPanel<ParticleScheme>
     {
         UIElement panel = new UIElement();
 
-        content.relative(panel).w(1F).h(1F);
+        content.full(panel);
         panel.add(content);
 
         return panel;

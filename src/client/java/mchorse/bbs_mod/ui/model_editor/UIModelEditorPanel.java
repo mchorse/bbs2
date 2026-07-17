@@ -114,11 +114,11 @@ public class UIModelEditorPanel extends UIDataDashboardPanel<ModelEditorData> im
         this.renderer.relative(this.sidebar).x(1F).wTo(this.editor.area, 1F).h(1F);
 
         this.configView = new UIModelConfigEditor(this);
-        this.configView.relative(this.sidebar).w(1F).h(1F);
+        this.configView.full(this.sidebar);
         this.modelView = new UIModelModeEditor(this);
-        this.modelView.relative(this.sidebar).w(1F).h(1F);
+        this.modelView.full(this.sidebar);
         this.animationView = new UIModelAnimationEditor(this);
-        this.animationView.relative(this.sidebar).w(1F).h(1F);
+        this.animationView.full(this.sidebar);
         this.sidebar.add(this.configView, this.modelView, this.animationView);
 
         this.draggable = new UIDraggable((context) ->
