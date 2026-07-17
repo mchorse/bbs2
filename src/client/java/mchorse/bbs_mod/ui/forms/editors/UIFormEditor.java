@@ -558,8 +558,22 @@ public class UIFormEditor extends UIElement implements IUIFormList, ICursor, IFo
         float v = BBSSettings.editorLayoutSettings.getStateEditorSizeV();
 
         this.statesKeyframes.h(v);
-        this.formEditor.h(1F - (state ? v : 0F));
-        this.forms.h(1F - (state ? v : 0F));
+
+        if (state)
+        {
+            /* Lay the dope sheet out first so its top edge is current, then pin the panels'
+             * and the tree's bottom to it. Tracking the dope sheet's actual area (rather than
+             * an independent 1F-v fraction) leaves no vertical gap between them. */
+            this.statesEditor.resize();
+            this.formEditor.hTo(this.statesKeyframes.area);
+            this.forms.hTo(this.statesKeyframes.area);
+        }
+        else
+        {
+            this.formEditor.h(1F);
+            this.forms.h(1F);
+        }
+
         this.resize();
     }
 
