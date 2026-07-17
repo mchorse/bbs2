@@ -199,6 +199,12 @@ public abstract class UIForm <T extends Form> extends UIPanelBase<UIFormPanel<T>
         this.setPanel(this.findPanel(preferredPanel));
     }
 
+    /** Switch to the category tab of the given class (its default tab when the class is null or absent). */
+    public void focusPanel(Class<?> panelClass)
+    {
+        this.setPanel(this.findPanel(panelClass));
+    }
+
     private UIFormPanel<T> findPanel(Class<?> panelClass)
     {
         if (panelClass != null)

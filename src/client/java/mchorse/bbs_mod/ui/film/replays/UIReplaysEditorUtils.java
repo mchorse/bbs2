@@ -43,6 +43,11 @@ import mchorse.bbs_mod.cubic.data.animation.MolangVector;
 import mchorse.bbs_mod.ui.film.ICursor;
 import mchorse.bbs_mod.ui.framework.UIContext;
 import mchorse.bbs_mod.ui.framework.elements.input.UIPropTransform;
+import mchorse.bbs_mod.ui.forms.editors.panels.UIAnchorFormPanel;
+import mchorse.bbs_mod.ui.forms.editors.panels.UIGeneralFormPanel;
+import mchorse.bbs_mod.ui.forms.editors.panels.UIIKFormPanel;
+import mchorse.bbs_mod.ui.forms.editors.panels.UIModelFormPanel;
+import mchorse.bbs_mod.ui.forms.editors.panels.UIPhysicsFormPanel;
 import mchorse.bbs_mod.ui.framework.elements.input.keyframes.UIKeyframeEditor;
 import mchorse.bbs_mod.ui.framework.elements.input.keyframes.UIKeyframeSheet;
 import mchorse.bbs_mod.ui.framework.elements.input.keyframes.graphs.IUIKeyframeGraph;
@@ -182,6 +187,59 @@ public class UIReplaysEditorUtils
 
             out.add(new UIKeyframeSheet(boneKey, IKey.constant(title), color, false, channel, transform, true).form(modelForm));
         }
+    }
+
+    /**
+     * Map a non-bone dope sheet track id to the form category tab that edits it (null = the
+     * form's default tab). Shared by the film and the standalone form editors so clicking a
+     * keyframe lands on the same category in both — per-bone pose tracks are handled by their
+     * hosts (they select the bone in the pose editor) and don't come through here.
+     */
+    public static Class<?> panelClassForTrack(Form form, String id)
+    {
+        /* Whole-pose and per-material texture tracks are edited in the model tab */
+        if (StateProperties.isWholePoseKey(id) || StateProperties.parseMaterialKey(id) != null)
+        {
+            return UIModelFormPanel.class;
+        }
+
+        if (form instanceof ModelForm model)
+        {
+            if (id.equals(FormUtils.getPropertyPath(model.ikControls)))
+            {
+                return UIIKFormPanel.class;
+            }
+
+            if (id.equals(FormUtils.getPropertyPath(model.physicsControls)) || id.equals(FormUtils.getPropertyPath(model.windControl)))
+            {
+                return UIPhysicsFormPanel.class;
+            }
+        }
+
+        /* Anchor is a base-form property with its own film-only tab */
+        if (id.equals(FormUtils.getPropertyPath(form.anchor)))
+        {
+            return UIAnchorFormPanel.class;
+        }
+
+        /* Base form properties (transform, visibility, lighting, ...) are edited in General */
+        if (isGeneralFormProperty(form, id))
+        {
+            return UIGeneralFormPanel.class;
+        }
+
+        return null;
+    }
+
+    /** The animatable base-Form properties edited by the General tab, common to every form type. */
+    public static boolean isGeneralFormProperty(Form form, String id)
+    {
+        return id.equals(FormUtils.getPropertyPath(form.transform))
+            || id.equals(FormUtils.getPropertyPath(form.visible))
+            || id.equals(FormUtils.getPropertyPath(form.lighting))
+            || id.equals(FormUtils.getPropertyPath(form.shaderShadow))
+            || id.equals(FormUtils.getPropertyPath(form.additiveColor))
+            || id.equals(FormUtils.getPropertyPath(form.uiScale));
     }
 
     public static void addIKTargetSheets(ModelForm modelForm, ReplayKeyframes animation, List<UIKeyframeSheet> out)

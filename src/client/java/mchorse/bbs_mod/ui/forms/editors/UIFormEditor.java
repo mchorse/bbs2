@@ -21,6 +21,7 @@ import mchorse.bbs_mod.forms.forms.ParticleForm;
 import mchorse.bbs_mod.forms.forms.TrailForm;
 import mchorse.bbs_mod.forms.forms.VanillaParticleForm;
 import mchorse.bbs_mod.forms.states.AnimationState;
+import mchorse.bbs_mod.forms.states.StateProperties;
 import mchorse.bbs_mod.settings.values.base.BaseKeyframeFactoryValue;
 import mchorse.bbs_mod.graphics.window.Window;
 import mchorse.bbs_mod.ui.Keys;
@@ -50,7 +51,9 @@ import mchorse.bbs_mod.ui.forms.editors.utils.UIPickableFormRenderer;
 import mchorse.bbs_mod.ui.framework.UIContext;
 import mchorse.bbs_mod.ui.framework.elements.UIElement;
 import mchorse.bbs_mod.ui.framework.elements.buttons.UIIcon;
+import mchorse.bbs_mod.ui.film.replays.UIReplaysEditor;
 import mchorse.bbs_mod.ui.framework.elements.input.UIPropTransform;
+import mchorse.bbs_mod.ui.framework.elements.input.keyframes.UIKeyframeSheet;
 import mchorse.bbs_mod.ui.framework.elements.overlay.UIOverlay;
 import mchorse.bbs_mod.ui.framework.elements.utils.EventPropagation;
 import mchorse.bbs_mod.ui.framework.elements.utils.UIDraggable;
@@ -513,12 +516,61 @@ public class UIFormEditor extends UIElement implements IUIFormList, ICursor, IFo
          * that was open when the body part was clicked. */
         Class<?> activePanel = this.editor == null ? null : this.editor.getActivePanelClass();
 
-        this.formsList.setCurrentForm(form);
-        this.pickForm(this.formsList.getCurrentFirst());
+        this.switchToForm(form);
 
         if (!bone.isEmpty())
         {
             this.editor.pickBoneFromViewport(bone, activePanel);
+        }
+    }
+
+    /** Select a (sub)form of the current tree in the sidebar and switch the inline editor onto it. */
+    private void switchToForm(Form form)
+    {
+        this.formsList.setCurrentForm(form);
+        this.pickForm(this.formsList.getCurrentFirst());
+    }
+
+    /**
+     * Bring up the property tab that edits the clicked dope sheet track — the bone's pose,
+     * the model tab for whole-pose/material tracks, or General for base properties — so the
+     * state timeline and the property editor stay in sync. Mirrors the film editor's
+     * {@link mchorse.bbs_mod.ui.film.replays.UIFilmFormEditor#focusSheet} and reuses its
+     * shared track→tab mapping ({@link UIReplaysEditorUtils#panelClassForTrack}).
+     */
+    public void focusSheet(UIKeyframeSheet sheet)
+    {
+        /* Carried directly for bone/material tracks, resolved from the leaf otherwise. */
+        Form form = UIReplaysEditor.getSheetForm(sheet);
+
+        if (form == null || this.form == null || FormUtils.getRoot(form) != FormUtils.getRoot(this.form))
+        {
+            return;
+        }
+
+        /* Only navigate when the track lives on a different (sub)form — switching rebuilds the
+         * dope sheet and would drop the click's keyframe selection. A track on the form already
+         * being edited just needs its tab brought up, leaving the selection intact. */
+        if (this.editor == null || this.editor.form != form)
+        {
+            this.switchToForm(form);
+        }
+
+        if (this.editor == null)
+        {
+            return;
+        }
+
+        StateProperties.ParsedPath bone = StateProperties.parseBoneKey(sheet.id);
+
+        if (bone != null)
+        {
+            /* Per-bone pose track: select the bone in the pose editor (null forces the pose tab). */
+            this.editor.pickBoneFromViewport(bone.name(), null);
+        }
+        else
+        {
+            this.editor.focusPanel(UIReplaysEditorUtils.panelClassForTrack(form, sheet.id));
         }
     }
 

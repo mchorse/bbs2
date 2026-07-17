@@ -30,10 +30,12 @@ import mchorse.bbs_mod.ui.framework.elements.utils.UIDraggable;
 import mchorse.bbs_mod.ui.utils.icons.Icons;
 import mchorse.bbs_mod.ui.utils.pose.PoseBones;
 import mchorse.bbs_mod.utils.MathUtils;
+import mchorse.bbs_mod.utils.keyframes.Keyframe;
 import mchorse.bbs_mod.utils.keyframes.KeyframeChannel;
 import org.lwjgl.glfw.GLFW;
 
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -110,9 +112,33 @@ public class UIAnimationStateEditor extends UIElement
         }
     }
 
+    /**
+     * Clicking a keyframe (without dragging it) brings up the form properties tab that edits
+     * the clicked track, reusing the form editor's shared dispatch — the same behaviour as the
+     * film's replay dope sheet.
+     */
+    private void focusPickedKeyframe(Keyframe keyframe)
+    {
+        if (keyframe == null || this.keyframeEditor == null)
+        {
+            return;
+        }
+
+        UIKeyframeSheet sheet = this.keyframeEditor.view.getGraph().getSheet(keyframe);
+
+        if (sheet != null)
+        {
+            this.editor.focusSheet(sheet);
+        }
+    }
+
     private void build()
     {
         UIKeyframes lastEditor = null;
+        /* The rows are recreated on every rebuild (a track added/removed, a body part navigated
+         * to), but the channels persist, so remember which keyframes were selected and re-select
+         * them on the new rows — clicking a keyframe to open its tab must not deselect it. */
+        Map<KeyframeChannel, List<Keyframe>> selection = this.captureSelection();
 
         if (this.keyframeEditor != null)
         {
@@ -136,12 +162,15 @@ public class UIAnimationStateEditor extends UIElement
 
         this.collectSheets(this.editor.form, formSheets, poseSheets);
 
+        restoreSelection(selection, poseSheets);
+        restoreSelection(selection, formSheets);
+
         markFormSeparators(poseSheets);
         markFormSeparators(formSheets);
 
         /* The editor exists even with no tracks: its context menu is where the
          * first keyframe track gets added */
-        this.keyframeEditor = new UIKeyframeEditor((consumer) -> new UIAnimationStateKeyframes(this.editor, consumer));
+        this.keyframeEditor = new UIKeyframeEditor((consumer) -> new UIAnimationStateKeyframes(this.editor, consumer), this::focusPickedKeyframe);
         this.keyframeEditor.full(this);
         this.keyframeEditor.setUndoId("form_animation_state_keyframe_editor");
 
@@ -231,6 +260,42 @@ public class UIAnimationStateEditor extends UIElement
         for (BodyPart part : form.parts.getAllTyped())
         {
             this.collectSheets(part.getForm(), formSheets, poseSheets);
+        }
+    }
+
+    /** Snapshot the selected keyframes of the current rows, keyed by their channel (which survives the rebuild). */
+    private Map<KeyframeChannel, List<Keyframe>> captureSelection()
+    {
+        Map<KeyframeChannel, List<Keyframe>> selection = new HashMap<>();
+
+        if (this.keyframeEditor != null)
+        {
+            for (UIKeyframeSheet sheet : this.keyframeEditor.view.getGraph().getSheets())
+            {
+                if (sheet.selection.hasAny())
+                {
+                    selection.put(sheet.channel, new ArrayList<>(sheet.selection.getSelected()));
+                }
+            }
+        }
+
+        return selection;
+    }
+
+    /** Re-select, on the freshly built rows, the keyframes that were selected before the rebuild. */
+    private static void restoreSelection(Map<KeyframeChannel, List<Keyframe>> selection, List<UIKeyframeSheet> sheets)
+    {
+        for (UIKeyframeSheet sheet : sheets)
+        {
+            List<Keyframe> keyframes = selection.get(sheet.channel);
+
+            if (keyframes != null)
+            {
+                for (Keyframe keyframe : keyframes)
+                {
+                    sheet.selection.add(keyframe);
+                }
+            }
         }
     }
 
