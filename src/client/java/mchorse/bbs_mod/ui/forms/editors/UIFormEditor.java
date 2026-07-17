@@ -21,6 +21,7 @@ import mchorse.bbs_mod.forms.forms.ParticleForm;
 import mchorse.bbs_mod.forms.forms.TrailForm;
 import mchorse.bbs_mod.forms.forms.VanillaParticleForm;
 import mchorse.bbs_mod.forms.states.AnimationState;
+import mchorse.bbs_mod.settings.values.base.BaseKeyframeFactoryValue;
 import mchorse.bbs_mod.graphics.window.Window;
 import mchorse.bbs_mod.ui.Keys;
 import mchorse.bbs_mod.ui.UIKeys;
@@ -431,12 +432,27 @@ public class UIFormEditor extends UIElement implements IUIFormList, ICursor, IFo
 
         if (drag != null)
         {
+            /* In state mode the transform edits a keyframe rather than the bone's static
+             * leaf, and the preview renders the bone from its runtime value (see
+             * StateProperties). Point that runtime straight at the object the axis/Jacobian
+             * sampling perturbs so collectMatrices sees the perturbation directly — mirrors
+             * the film editor. Without it an un-keyed bone leaves the pose unchanged and the
+             * sampled axes/Jacobian collapse (flipping X/Z on cubic models). preFormRender
+             * restores the runtime next frame. */
+            if (this.statesEditor.isVisible() && !this.isBodyPartGizmoMode())
+            {
+                BaseKeyframeFactoryValue<?> gizmoProperty = this.editor.getGizmoProperty();
+
+                if (gizmoProperty != null)
+                {
+                    pointRuntimeAt(gizmoProperty, transform.getTransform());
+                }
+            }
+
             drag.setJacobian(GizmoDrag.computeTranslateJacobian(
                 transform.getTransform(),
                 () ->
                 {
-                    this.reposeForStateSampling();
-
                     Matrix4f origin = this.getOrigin(transition);
 
                     return origin == null ? new Vector3f() : origin.getTranslation(new Vector3f());
@@ -446,8 +462,6 @@ public class UIFormEditor extends UIElement implements IUIFormList, ICursor, IFo
                 transform.getTransform(),
                 () ->
                 {
-                    this.reposeForStateSampling();
-
                     /* Always sample the rotation-bearing matrix &mdash; the
                      * UI's GLOBAL toggle would otherwise hand us an origin
                      * matrix without rotation, in which the perturbation we
@@ -458,26 +472,15 @@ public class UIFormEditor extends UIElement implements IUIFormList, ICursor, IFo
                     return origin == null ? new Matrix4f() : MatrixStackUtils.stripScale(origin);
                 }
             ));
-
-            /* Leave the previewed form in its unperturbed state pose */
-            this.reposeForStateSampling();
         }
 
         return drag;
     }
 
-    /**
-     * While the gizmo perturbs a state keyframe during axis sampling, re-apply the
-     * active state so the perturbation reaches the previewed form's bone matrices
-     * (the same pose {@link #preFormRender} lays down each frame). No-op outside
-     * state mode, where edits touch the static pose directly.
-     */
-    private void reposeForStateSampling()
+    @SuppressWarnings({"unchecked", "rawtypes"})
+    private static void pointRuntimeAt(BaseKeyframeFactoryValue property, Object value)
     {
-        if (this.statesEditor.isVisible())
-        {
-            this.applyStateForSampling(this.getSamplingTick());
-        }
+        property.setRuntimeValue(value);
     }
 
     @Override
@@ -961,6 +964,28 @@ public class UIFormEditor extends UIElement implements IUIFormList, ICursor, IFo
         this.lastTick = tick;
     }
 
+    /**
+     * Undo {@link #preFormRender}'s state application after the previewed form has been
+     * rendered, mirroring the runtime's {@code applyStates}/{@code unapplyStates} pair
+     * (see {@link mchorse.bbs_mod.forms.renderers.FormRenderer}). The state's overrides
+     * are transient per-frame runtime values; leaving them applied between frames makes
+     * them persist (and mask static edits once the state editor closes) and accumulate
+     * across the gizmo's axis sampling. Reapplied next frame, so the preview keeps
+     * showing the state pose.
+     */
+    public void postFormRender(Form form)
+    {
+        if (this.statesEditor.isVisible())
+        {
+            AnimationState state = this.statesKeyframes.getState();
+
+            if (state != null)
+            {
+                state.properties.resetProperties(form);
+            }
+        }
+    }
+
     @Override
     public void render(UIContext context)
     {
@@ -1007,27 +1032,6 @@ public class UIFormEditor extends UIElement implements IUIFormList, ICursor, IFo
         UIContext context = this.getContext();
 
         return this.cursor + (this.playing && context != null ? context.getTransition() : 0F);
-    }
-
-    /**
-     * Re-applies the active animation state to the previewed form at {@code tick}. Gizmo sampling
-     * (see {@link mchorse.bbs_mod.ui.utils.GizmoDrag#computeRotateAxes}) perturbs a keyframe
-     * transform, which only reaches the bone matrices once the state is re-applied &mdash; the same
-     * pose {@link #preFormRender} performs each frame for rendering.
-     */
-    public void applyStateForSampling(float tick)
-    {
-        if (!this.statesEditor.isVisible())
-        {
-            return;
-        }
-
-        AnimationState state = this.statesKeyframes.getState();
-
-        if (state != null && this.renderer.form != null)
-        {
-            state.properties.applyProperties(this.renderer.form, tick);
-        }
     }
 
     @Override

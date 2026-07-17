@@ -10,6 +10,7 @@ import mchorse.bbs_mod.settings.values.base.BaseKeyframeFactoryValue;
 import mchorse.bbs_mod.settings.values.base.BaseValue;
 import mchorse.bbs_mod.settings.values.base.BaseValueBasic;
 import mchorse.bbs_mod.settings.values.core.ValueGroup;
+import mchorse.bbs_mod.settings.values.core.ValuePoseTransform;
 import mchorse.bbs_mod.settings.values.core.ValuePoseTree;
 import mchorse.bbs_mod.utils.MathUtils;
 import mchorse.bbs_mod.utils.interps.Interpolations;
@@ -241,25 +242,25 @@ public class StateProperties extends ValueGroup
         {
             if (resolveForm(form, bonePath.formPath()) instanceof ModelForm modelForm)
             {
-                /* findSegment already returns a fully set-up segment */
+                /* Bone tracks override the bone leaf's runtime value, exactly like the
+                 * film's per-bone channels (see ReplayKeyframes): the preview reads the
+                 * result through pose.get(), and the pose editor's gizmo can point that
+                 * runtime straight at the transform it perturbs while sampling its axes.
+                 * Materialize the leaf quietly so a fresh form is driven without dirtying. */
+                ValuePoseTransform bone = modelForm.pose.getOrCreateQuiet(bonePath.name());
                 KeyframeSegment segment = value.findSegment(tick);
 
                 if (segment != null)
                 {
-                    /* Copy on write: bone tracks override the bone on the pose the
-                     * form would otherwise render with */
-                    if (modelForm.pose.getStatePose() == null)
-                    {
-                        modelForm.pose.setStatePose(modelForm.pose.getUnderlying());
-                    }
-
-                    PoseTransform bone = modelForm.pose.getStatePose().get(bonePath.name());
-
-                    /* Blend from the underlying bone toward the keyframed transform
+                    /* Blend from the bone's current value toward the keyframed transform
                      * (fade in), landing exactly on it at full blend */
-                    Transform interpolated = (Transform) this.interpolateValue(value, bone, segment, blend);
+                    PoseTransform interpolated = (PoseTransform) this.interpolateValue(value, bone.get(), segment, blend);
 
-                    bone.copy(interpolated);
+                    bone.setRuntimeValue(interpolated);
+                }
+                else if (blend >= 1F)
+                {
+                    bone.setRuntimeValue(null);
                 }
             }
 
@@ -336,22 +337,30 @@ public class StateProperties extends ValueGroup
         {
             String id = value.getId();
 
-            if (isWholePoseKey(id) || parseBoneKey(id) != null)
+            if (isWholePoseKey(id))
             {
-                String formPath;
-
-                if (isWholePoseKey(id))
-                {
-                    formPath = id.equals(POSE) ? "" : id.substring(0, id.length() - (FormUtils.PATH_SEPARATOR + POSE).length());
-                }
-                else
-                {
-                    formPath = parseBoneKey(id).formPath();
-                }
+                String formPath = id.equals(POSE) ? "" : id.substring(0, id.length() - (FormUtils.PATH_SEPARATOR + POSE).length());
 
                 if (resolveForm(form, formPath) instanceof ModelForm modelForm)
                 {
                     modelForm.pose.setStatePose(null);
+                }
+
+                continue;
+            }
+
+            ParsedPath bonePath = parseBoneKey(id);
+
+            if (bonePath != null)
+            {
+                if (resolveForm(form, bonePath.formPath()) instanceof ModelForm modelForm)
+                {
+                    ValuePoseTransform bone = modelForm.pose.getBone(bonePath.name());
+
+                    if (bone != null)
+                    {
+                        bone.setRuntimeValue(null);
+                    }
                 }
 
                 continue;
