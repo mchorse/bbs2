@@ -127,6 +127,23 @@ public class UIModelConfigEditor extends UIPanelBase<UIScrollView> implements IM
         return this.data;
     }
 
+    /* UI state (for undo/redo focus restoration) */
+
+    /** The index of the open config tab, so undo/redo can return to it. */
+    public int getSelectedPanel()
+    {
+        return this.panels.indexOf(this.view);
+    }
+
+    /** Re-open the config tab at the given index (a no-op when out of range). */
+    public void selectPanel(int index)
+    {
+        if (index >= 0 && index < this.panels.size())
+        {
+            this.setPanel(this.panels.get(index));
+        }
+    }
+
     /* Mode lifecycle */
 
     @Override

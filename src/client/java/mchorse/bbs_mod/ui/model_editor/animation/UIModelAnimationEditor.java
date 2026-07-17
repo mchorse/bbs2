@@ -279,6 +279,40 @@ public class UIModelAnimationEditor extends UIScrollView implements IModelEditor
         this.refreshValueEditor();
     }
 
+    /* UI state (for undo/redo focus restoration) */
+
+    /** The selected animation's id, or null when none is selected. */
+    public String getSelectedAnimationId()
+    {
+        Animation animation = this.getSelectedAnimation();
+
+        return animation == null ? null : animation.id;
+    }
+
+    /** The posed group's id (empty when none). */
+    public String getSelectedGroupId()
+    {
+        return this.selectedGroup;
+    }
+
+    /**
+     * Restore the animation + posed-group selection after an undo/redo. Switching
+     * to a different animation rebuilds the dope sheet (and resets the playhead);
+     * re-selecting the same one keeps the playhead where it was.
+     */
+    public void restoreSelection(String animationId, String groupId)
+    {
+        String currentId = this.getSelectedAnimationId();
+
+        if (animationId != null && !animationId.equals(currentId))
+        {
+            this.list.getList().setCurrent(animationId);
+            this.animationSelected();
+        }
+
+        this.selectGroup(groupId);
+    }
+
     /**
      * The dope sheet's keyframe selection changed: point the gizmo at the bone
      * that keyframe belongs to (so it edits that bone, not whichever was last

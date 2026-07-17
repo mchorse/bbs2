@@ -182,6 +182,66 @@ public class UIModelOutliner
         return mesh != null && !mesh.external ? mesh : null;
     }
 
+    /* UI state (for undo/redo focus restoration) — selection by stable identity
+     * (group id + element index), so it survives the deserialize an undo performs. */
+
+    /** The selected row's group id, whatever its kind, or null when nothing is selected. */
+    public String getSelectedRowGroup()
+    {
+        Row row = this.getSelectedRow();
+
+        return row == null ? null : row.group.id;
+    }
+
+    /** The selected cube's index within its group, or -1 when a cube isn't selected. */
+    public int getSelectedCubeIndex()
+    {
+        Row row = this.getSelectedRow();
+
+        return row == null || row.cube == null ? -1 : row.group.cubes.indexOf(row.cube);
+    }
+
+    /** The selected mesh's index within its group, or -1 when a mesh isn't selected. */
+    public int getSelectedMeshIndex()
+    {
+        Row row = this.getSelectedRow();
+
+        return row == null || row.mesh == null ? -1 : row.group.meshes.indexOf(row.mesh);
+    }
+
+    /**
+     * Re-select a row by stable identity — group id plus (optionally) the cube or
+     * mesh index within it — matching the descriptors {@link #getSelectedRowGroup}
+     * and friends produce. Used to restore the selection after an undo/redo.
+     */
+    public void restoreSelection(String groupId, int cubeIndex, int meshIndex)
+    {
+        if (groupId == null)
+        {
+            return;
+        }
+
+        this.selectRow((row) ->
+        {
+            if (!row.group.id.equals(groupId))
+            {
+                return false;
+            }
+
+            if (cubeIndex >= 0)
+            {
+                return row.cube != null && row.group.cubes.indexOf(row.cube) == cubeIndex;
+            }
+
+            if (meshIndex >= 0)
+            {
+                return row.mesh != null && row.group.meshes.indexOf(row.mesh) == meshIndex;
+            }
+
+            return row.isGroup();
+        });
+    }
+
     /* Structural operations */
 
     private void addGroup(ModelGroup parent)

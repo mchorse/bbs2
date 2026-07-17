@@ -93,6 +93,14 @@ public class UIModelEditorPanel extends UIDataDashboardPanel<ModelEditorData> im
     private ModelEditorData.Scope lastEditScope;
     private long lastEditTime;
 
+    /**
+     * The UI focus (mode + selection) as of the last committed snapshot — the
+     * "before" focus the next edit's undo step restores. Each snapshot pairs this
+     * against the focus captured at edit time (see {@link #pushSnapshot}), so
+     * undo/redo returns the editor to where the edit was made.
+     */
+    private ModelEditorUIState committedUI;
+
     /** Set while an undo/redo is applying, so the refresh it triggers can't push a new snapshot. */
     private boolean applyingUndo;
 
@@ -280,6 +288,8 @@ public class UIModelEditorPanel extends UIDataDashboardPanel<ModelEditorData> im
             return;
         }
 
+        ModelEditorUIState beforeUI = this.committedUI;
+        ModelEditorUIState afterUI = this.captureUIState();
         List<IUndo<ModelEditorData>> undos = new ArrayList<>();
 
         for (ModelEditorData.Scope scope : ModelEditorData.Scope.values())
@@ -288,7 +298,7 @@ public class UIModelEditorPanel extends UIDataDashboardPanel<ModelEditorData> im
 
             if (after != null)
             {
-                undos.add(new ModelEditorSnapshotUndo(scope, this.committed.get(scope), after));
+                undos.add(new ModelEditorSnapshotUndo(scope, this.committed.get(scope), after, beforeUI, afterUI));
                 this.committed.put(scope, after);
             }
         }
@@ -298,6 +308,7 @@ public class UIModelEditorPanel extends UIDataDashboardPanel<ModelEditorData> im
             /* discrete op — don't let it merge with an adjacent gesture either way */
             this.undoManager.markLastUndoNoMerging();
             this.undoManager.pushUndo(new CompoundUndo<>(undos).noMerging());
+            this.committedUI = afterUI;
             this.lastEditScope = null;
         }
     }
@@ -324,6 +335,9 @@ public class UIModelEditorPanel extends UIDataDashboardPanel<ModelEditorData> im
             return;
         }
 
+        ModelEditorUIState beforeUI = this.committedUI;
+        ModelEditorUIState afterUI = this.captureUIState();
+
         long now = System.currentTimeMillis();
 
         if (this.lastEditScope != scope || now - this.lastEditTime > UNDO_MERGE_WINDOW)
@@ -332,8 +346,9 @@ public class UIModelEditorPanel extends UIDataDashboardPanel<ModelEditorData> im
             this.undoManager.markLastUndoNoMerging();
         }
 
-        this.undoManager.pushUndo(new ModelEditorSnapshotUndo(scope, before, after));
+        this.undoManager.pushUndo(new ModelEditorSnapshotUndo(scope, before, after, beforeUI, afterUI));
         this.committed.put(scope, after);
+        this.committedUI = afterUI;
         this.lastEditScope = scope;
         this.lastEditTime = now;
     }
@@ -405,6 +420,16 @@ public class UIModelEditorPanel extends UIDataDashboardPanel<ModelEditorData> im
             {
                 this.animationView.refreshAfterUndo();
             }
+
+            /* return to the mode and selection the edit was made in, so it is
+             * visible what the step changed (especially across modes) */
+            ModelEditorUIState state = this.findUIState(undo, redo);
+
+            if (state != null)
+            {
+                this.applyUIState(state);
+                this.committedUI = state;
+            }
         }
         finally
         {
@@ -412,6 +437,53 @@ public class UIModelEditorPanel extends UIDataDashboardPanel<ModelEditorData> im
         }
 
         this.markDirty();
+    }
+
+    /** Find the UI focus an undo (possibly a compound) restores in the given direction. */
+    private ModelEditorUIState findUIState(IUndo<ModelEditorData> undo, boolean redo)
+    {
+        if (undo instanceof ModelEditorSnapshotUndo snapshot)
+        {
+            return snapshot.getUIState(redo) instanceof ModelEditorUIState state ? state : null;
+        }
+        else if (undo instanceof CompoundUndo)
+        {
+            /* every child of a compound was captured in the same UI state, so the first is enough */
+            for (IUndo<ModelEditorData> child : ((CompoundUndo<ModelEditorData>) undo).getUndos())
+            {
+                ModelEditorUIState state = this.findUIState(child, redo);
+
+                if (state != null)
+                {
+                    return state;
+                }
+            }
+        }
+
+        return null;
+    }
+
+    /** Capture the current UI focus: the active mode and its selection. */
+    private ModelEditorUIState captureUIState()
+    {
+        return new ModelEditorUIState(
+            this.mode,
+            this.configView.getSelectedPanel(),
+            this.modelView.getSelectedGroup(),
+            this.modelView.getSelectedCubeIndex(),
+            this.modelView.getSelectedMeshIndex(),
+            this.animationView.getSelectedAnimationId(),
+            this.animationView.getSelectedGroupId()
+        );
+    }
+
+    /** Restore a captured UI focus: switch to its mode and re-select what it held. */
+    private void applyUIState(ModelEditorUIState state)
+    {
+        this.setMode(state.mode);
+        this.configView.selectPanel(state.configPanel);
+        this.modelView.restoreSelection(state.modelGroup, state.modelCube, state.modelMesh);
+        this.animationView.restoreSelection(state.animation, state.animationGroup);
     }
 
     /** Walk an undo (possibly a compound), collecting the slices it restored and re-syncing their baselines. */
@@ -444,6 +516,7 @@ public class UIModelEditorPanel extends UIDataDashboardPanel<ModelEditorData> im
         this.undoManager.setCallback(this::handleUndo);
         this.committed.clear();
         this.lastEditScope = null;
+        this.committedUI = this.captureUIState();
 
         if (this.data != null)
         {

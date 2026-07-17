@@ -358,6 +358,29 @@ public class UIModelModeEditor extends UIScrollView implements IModelEditor
         }
     }
 
+    /* UI state (for undo/redo focus restoration) — delegated to the outliner */
+
+    public String getSelectedGroup()
+    {
+        return this.outliner.getSelectedRowGroup();
+    }
+
+    public int getSelectedCubeIndex()
+    {
+        return this.outliner.getSelectedCubeIndex();
+    }
+
+    public int getSelectedMeshIndex()
+    {
+        return this.outliner.getSelectedMeshIndex();
+    }
+
+    /** Restore the outliner selection by stable identity after an undo/redo. */
+    public void restoreSelection(String groupId, int cubeIndex, int meshIndex)
+    {
+        this.outliner.restoreSelection(groupId, cubeIndex, meshIndex);
+    }
+
     /* Selection accessors */
 
     public Model model()
