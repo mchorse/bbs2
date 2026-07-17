@@ -131,6 +131,11 @@ public class UIFilmController extends UIElement implements GizmoViewport
     private int pov;
     private boolean paused;
 
+    /* Cursor-locked flight (camera & free modes): the cursor is hidden and raw mouse
+     * movement pans the camera continuously, replacing the hold-drag look. */
+    private boolean cursorLockedFlight;
+    private boolean flightLookPrimed;
+
     private WorldRenderContext worldRenderContext;
 
     public UIFilmController(UIFilmPanel panel)
@@ -279,6 +284,64 @@ public class UIFilmController extends UIElement implements GizmoViewport
         this.orbit.enabled = this.getPovMode() > 1;
 
         BBSSettings.editorCameraMode.set(this.getPovMode());
+
+        /* Switching to/from camera or free mode while flying flips the cursor lock */
+        this.updateFlightCursorLock();
+    }
+
+    /**
+     * Whether cursor-locked flight is active: flying in camera or free camera mode,
+     * with no actor being controlled and no overlay open. The cursor is hidden and raw
+     * mouse movement pans the camera continuously, replacing the hold-drag look those two
+     * modes used to have. Actor control and overlays take the pointer back, so a context
+     * menu or dialog opened mid-flight stays usable.
+     */
+    public boolean isCursorLockedFlight()
+    {
+        int mode = this.getPovMode();
+
+        if (this.controlled != null || !this.panel.isFlying() || (mode != CAMERA_MODE_CAMERA && mode != CAMERA_MODE_FREE))
+        {
+            return false;
+        }
+
+        UIContext context = this.getContext();
+
+        return context != null && !UIOverlay.has(context);
+    }
+
+    /**
+     * Reconcile the mouse pointer with the current flight state. Entering camera/free
+     * flight hides the cursor for continuous mouse-look; leaving flight, switching POV,
+     * taking actor control, or opening an overlay restores it. This runs every frame, so
+     * it tracks all of those; it defers to actor control, which owns the pointer itself
+     * while something is being controlled.
+     */
+    public void updateFlightCursorLock()
+    {
+        boolean locked = this.isCursorLockedFlight();
+
+        if (locked == this.cursorLockedFlight)
+        {
+            return;
+        }
+
+        this.cursorLockedFlight = locked;
+
+        if (this.controlled == null)
+        {
+            this.toggleMousePointer(locked);
+        }
+
+        if (locked)
+        {
+            /* Drop any stale hold-drag so UIOrbitCamera.render's drag() stays a no-op while
+             * the locked look drives the camera from polled deltas instead */
+            this.panel.dashboard.orbit.release();
+        }
+
+        /* Skip the next frame's mouse delta so (un)locking doesn't jerk the view */
+        this.flightLookPrimed = false;
     }
 
     private int getMouseMode()
@@ -638,7 +701,8 @@ public class UIFilmController extends UIElement implements GizmoViewport
     @Override
     protected boolean subMouseClicked(UIContext context)
     {
-        if (this.canControl())
+        /* Locked flight owns the mouse: swallow every click so nothing in the UI reacts */
+        if (this.canControl() || this.isCursorLockedFlight())
         {
             return true;
         }
@@ -721,7 +785,7 @@ public class UIFilmController extends UIElement implements GizmoViewport
     @Override
     protected boolean subMouseReleased(UIContext context)
     {
-        if (this.canControl())
+        if (this.canControl() || this.isCursorLockedFlight())
         {
             return true;
         }
@@ -739,6 +803,20 @@ public class UIFilmController extends UIElement implements GizmoViewport
         }
 
         return consumed || super.subMouseReleased(context);
+    }
+
+    @Override
+    protected boolean subMouseScrolled(UIContext context)
+    {
+        /* In locked flight the wheel keeps tuning flight speed and never scrolls the UI underneath */
+        if (this.isCursorLockedFlight())
+        {
+            this.panel.dashboard.orbit.scroll((int) context.mouseWheel);
+
+            return true;
+        }
+
+        return super.subMouseScrolled(context);
     }
 
     @Override
@@ -1384,6 +1462,9 @@ public class UIFilmController extends UIElement implements GizmoViewport
     {
         this.worldRenderContext = context;
 
+        /* Keep the cursor lock in step with flight, control and overlay state */
+        this.updateFlightCursorLock();
+
         RenderSystem.enableDepthTest();
 
         if (this.editorController != null)
@@ -1432,6 +1513,26 @@ public class UIFilmController extends UIElement implements GizmoViewport
                 this.mouseStick.x = MathUtils.clamp(this.mouseStick.x, -1F, 1F);
                 this.mouseStick.y = MathUtils.clamp(this.mouseStick.y, -1F, 1F);
             }
+        }
+        else if (this.isCursorLockedFlight())
+        {
+            /* Continuous flight look: every mouse movement drives the camera with no held
+             * button needed. RMB still rolls, MMB still changes FOV — polled straight from
+             * GLFW since the cursor is disabled and no UI drag can start. The raw pixel delta
+             * is converted to GUI space so it keeps the old drag feel and the editor camera
+             * angle-speed setting stays meaningful. */
+            if (this.flightLookPrimed)
+            {
+                double scale = MinecraftClient.getInstance().getWindow().getScaleFactor();
+                float dx = (float) ((x - this.lastMouse.x) / scale);
+                float dy = (float) ((y - this.lastMouse.y) / scale);
+                int button = Window.isMouseButtonPressed(GLFW.GLFW_MOUSE_BUTTON_RIGHT) ? 1
+                    : (Window.isMouseButtonPressed(GLFW.GLFW_MOUSE_BUTTON_MIDDLE) ? 2 : -1);
+
+                this.panel.dashboard.orbit.lockedLook(dx, dy, button);
+            }
+
+            this.flightLookPrimed = true;
         }
 
         this.lastMouse.set(x, y);

@@ -280,6 +280,33 @@ public class OrbitCamera
         return false;
     }
 
+    /**
+     * Cursor-locked look driven by a raw mouse delta instead of a held-button drag.
+     * With no relevant button held the delta pans the view (yaw/pitch); holding the roll
+     * button (RMB, {@code button == 1}) turns the horizontal delta into roll and the FOV
+     * button (MMB, {@code button == 2}) turns the vertical delta into FOV. This mirrors
+     * {@link #drag(int, int)}'s button mapping for the flight where the cursor is disabled
+     * and no drag can start.
+     */
+    public void lockedLook(float dx, float dy, int button)
+    {
+        float angleFactor = this.getAngleSpeed();
+
+        if (this.fovRoll && button == 1)
+        {
+            this.targetRotation.z += dx * angleFactor;
+        }
+        else if (this.fovRoll && button == 2)
+        {
+            this.targetFov += dy * angleFactor;
+        }
+        else
+        {
+            this.targetRotation.x += dy * angleFactor;
+            this.targetRotation.y += dx * angleFactor;
+        }
+    }
+
     public boolean scroll(int scroll)
     {
         int factor = this.speed.getX();

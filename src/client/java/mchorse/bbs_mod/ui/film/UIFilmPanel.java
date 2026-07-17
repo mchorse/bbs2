@@ -1499,6 +1499,9 @@ public class UIFilmPanel extends UIDataDashboardPanel<Film> implements IFlightSu
             this.runner.setManual(flight ? this.position : null);
             this.dashboard.orbitUI.setControl(flight);
         }
+
+        /* In camera/free modes flight hides the cursor and pans on mouse move */
+        this.controller.updateFlightCursorLock();
     }
 
     private void persistFlightFov()
@@ -1617,7 +1620,7 @@ public class UIFilmPanel extends UIDataDashboardPanel<Film> implements IFlightSu
             }
         }
 
-        if (this.controller.isControlling())
+        if (this.controller.isControlling() || this.controller.isCursorLockedFlight())
         {
             context.mouseX = context.mouseY = -1;
         }
