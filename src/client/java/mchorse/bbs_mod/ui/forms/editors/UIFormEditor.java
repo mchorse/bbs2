@@ -392,6 +392,18 @@ public class UIFormEditor extends UIElement implements IUIFormList, ICursor, IFo
     public boolean startGizmo(UIContext context, int stencilIndex)
     {
         UIPropTransform transform = this.isBodyPartGizmoMode() ? this.bodyPartEditor.transform : this.editor.getEditableTransform();
+
+        /* Retarget onto the keyframe the edit will write into before sampling the
+         * gizmo axes: in state mode the axis sampling perturbs that keyframe and
+         * re-applies the state, so an empty channel (a bone not yet animated) would
+         * otherwise leave the pose unchanged and collapse the sampled axes to
+         * identity — flipping X/Z on cubic models. The drag start re-runs this,
+         * which is idempotent. */
+        if (transform != null)
+        {
+            transform.prepareEditStart();
+        }
+
         GizmoDrag drag = this.buildGizmoDrag(transform, context.getTransition());
 
         return Gizmo.INSTANCE.start(stencilIndex, context.mouseX, context.mouseY, transform, drag);

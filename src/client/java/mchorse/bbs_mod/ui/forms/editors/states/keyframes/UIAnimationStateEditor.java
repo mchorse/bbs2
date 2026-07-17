@@ -1,5 +1,6 @@
 package mchorse.bbs_mod.ui.forms.editors.states.keyframes;
 
+import mchorse.bbs_mod.BBSColors;
 import mchorse.bbs_mod.BBSSettings;
 import mchorse.bbs_mod.forms.FormUtils;
 import mchorse.bbs_mod.forms.forms.Form;
@@ -10,6 +11,7 @@ import mchorse.bbs_mod.settings.values.base.BaseValueBasic;
 import mchorse.bbs_mod.ui.film.replays.UIReplaysEditor;
 import mchorse.bbs_mod.ui.film.replays.UIReplaysEditorUtils;
 import mchorse.bbs_mod.ui.forms.editors.UIFormEditor;
+import mchorse.bbs_mod.ui.framework.UIContext;
 import mchorse.bbs_mod.ui.framework.elements.UIElement;
 import mchorse.bbs_mod.ui.framework.elements.input.keyframes.UIKeyframeEditor;
 import mchorse.bbs_mod.ui.framework.elements.input.keyframes.UIKeyframeSheet;
@@ -55,6 +57,14 @@ public class UIAnimationStateEditor extends UIElement
         draggable.relative(this).x(0.5F).y(0F).w(40).h(6).anchor(0.5F, 0.5F);
 
         this.add(draggable);
+    }
+
+    @Override
+    public void render(UIContext context)
+    {
+        this.area.render(context.batcher, BBSColors.a0());
+
+        super.render(context);
     }
 
     public AnimationState getState()

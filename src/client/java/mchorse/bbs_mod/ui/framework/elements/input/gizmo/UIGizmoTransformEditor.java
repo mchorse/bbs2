@@ -171,7 +171,14 @@ public class UIGizmoTransformEditor extends UIElement implements GizmoContext
         return this;
     }
 
-    private void prepareEditStart()
+    /**
+     * Run the edit-start hook (see {@link #editStart}) on demand. The gizmo-drag
+     * starters call this via {@link #finishEdit}, but a host that samples the
+     * gizmo's rotation axes before the drag begins (state-mode pose editing, whose
+     * axis sampling perturbs the keyframe the retarget binds to) must run it first
+     * so the sampling already sees the keyframe object rather than a throwaway copy.
+     */
+    public void prepareEditStart()
     {
         if (this.editStartCallback != null)
         {
