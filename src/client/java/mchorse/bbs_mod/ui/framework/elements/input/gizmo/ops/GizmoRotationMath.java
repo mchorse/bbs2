@@ -20,6 +20,12 @@ public class GizmoRotationMath
      * dual solution {@code (x+180, 180-y, z+180)} keeps them near the reference instead. Both rebuild the
      * identical rotation, so this never changes the orientation &mdash; it only keeps the Euler channels
      * continuous frame to frame, which stops keyframes from landing on alternating branches and tearing.
+     *
+     * <p>The choice of {@code reference} decides the winding behaviour, and the two are deliberate:
+     * single-axis sweeps pass the LIVE angles (their own previous output) so a deliberate multi-turn
+     * accumulates, while the free sphere rotations pass the FIXED drag-start angles so the result is a
+     * pure function of the orientation &mdash; a closed drag cannot wind any channel past &plusmn;180
+     * of where it began.
      */
     public static Vector3f continuousEulerZYXDeg(Matrix3f matrix, Vector3f reference)
     {
@@ -27,7 +33,7 @@ public class GizmoRotationMath
         float refY = MathUtils.toDeg(reference.y);
         float refZ = MathUtils.toDeg(reference.z);
 
-        Vector3f euler = matrix.getEulerAnglesZYX(new Vector3f());
+        Vector3f euler = eulerZYX(matrix);
         float ax = MathUtils.toDeg(euler.x);
         float ay = MathUtils.toDeg(euler.y);
         float az = MathUtils.toDeg(euler.z);
@@ -50,6 +56,30 @@ public class GizmoRotationMath
     private static float unwrapDeg(float valueDeg, float referenceDeg)
     {
         return valueDeg + Math.round((referenceDeg - valueDeg) / 360F) * 360F;
+    }
+
+    /** Below this |cos Y| the X/Z elements of a composed matrix are float noise (Blender's pole band). */
+    private static final float POLE_EPSILON = 16F * Math.ulp(1F);
+
+    /**
+     * ZYX Euler extraction (radians) that stays exact at the Y=&plusmn;90 pole. The naive per-element
+     * form ({@link Matrix3f#getEulerAnglesZYX}) reads X and Z there from two independent atan2 calls
+     * whose arguments are pure round-off noise &mdash; but the matrix at the pole determines only their
+     * combination, so decoupled answers rebuild a wrong orientation (off by up to 180&deg;, e.g. an
+     * exact {@code (0, -90, 0)} turning into {@code (180, -90, 0)} on the sign of a zero). Inside the
+     * pole band the whole combination goes to X (Z = 0) via elements that stay well-conditioned.
+     */
+    private static Vector3f eulerZYX(Matrix3f m)
+    {
+        float cy = (float) Math.hypot(m.m00, m.m01);
+        float y = (float) Math.atan2(-m.m02, cy);
+
+        if (cy > POLE_EPSILON)
+        {
+            return new Vector3f((float) Math.atan2(m.m12, m.m22), y, (float) Math.atan2(m.m01, m.m00));
+        }
+
+        return new Vector3f((float) Math.atan2(-m.m21, m.m11), y, 0F);
     }
 
     /**

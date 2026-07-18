@@ -414,8 +414,12 @@ public class RotateGizmo implements GizmoGesture
             .rotate(pitch, state.trackballRightLocal.x, state.trackballRightLocal.y, state.trackballRightLocal.z)
             .mul(startRotation);
 
-        Vector3f live = ctx.getTransform().rotate;
-        Vector3f euler = GizmoRotationMath.continuousEulerZYXDeg(rotation, live);
+        /* The Euler branch is picked against the drag-start angles, NOT the live ones: the live values
+         * are this gesture's own previous output, and re-referencing them makes the branch choice
+         * path-dependent — sweeping near the Y=±90 pole winds X/Z up in ±180 pairs and a closed drag
+         * lands on ±360 instead of the start values. Anchored to the fixed start, equal orientations
+         * always map to equal angles, so a loop returns to the exact starting numbers. */
+        Vector3f euler = GizmoRotationMath.continuousEulerZYXDeg(rotation, source);
 
         ctx.setR(null, euler.x, euler.y, euler.z);
     }
@@ -564,8 +568,8 @@ public class RotateGizmo implements GizmoGesture
             .rotate(arc)
             .mul(startRotation);
 
-        Vector3f live = ctx.getTransform().rotate;
-        Vector3f euler = GizmoRotationMath.continuousEulerZYXDeg(rotation, live);
+        /* Fixed drag-start branch reference — same winding reasoning as {@link #updateTrackball}. */
+        Vector3f euler = GizmoRotationMath.continuousEulerZYXDeg(rotation, source);
 
         ctx.setR(null, euler.x, euler.y, euler.z);
     }
