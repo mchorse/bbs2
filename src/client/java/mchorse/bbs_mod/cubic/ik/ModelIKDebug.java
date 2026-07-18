@@ -7,7 +7,7 @@ import mchorse.bbs_mod.cubic.render.CubicRenderer.PivotFrame;
 import mchorse.bbs_mod.cubic.render.ModelPivotFrames;
 import mchorse.bbs_mod.data.types.MapType;
 import mchorse.bbs_mod.forms.forms.Form;
-import mchorse.bbs_mod.graphics.Draw;
+import mchorse.bbs_mod.graphics.UnitSphere;
 import mchorse.bbs_mod.ui.framework.elements.utils.StencilMap;
 import mchorse.bbs_mod.utils.MathUtils;
 import net.minecraft.client.render.BufferBuilder;
@@ -124,11 +124,16 @@ public final class ModelIKDebug
     }
 
     /**
-     * Mirrors the goals into the picking pass: a pickable cube at each goal,
+     * Mirrors the goals into the picking pass: a pickable sphere at each goal,
      * registered under the chain's target bone. Must run after the model's bones
-     * are registered so the goal ids fall right after them — the cube encodes
-     * {@code stencilMap.objectIndex} as its colour and {@code addPicking} then
-     * claims that same id. The matrix matches the visual overlay's.
+     * are registered so the goal ids fall right after them — the sphere is drawn in
+     * {@code stencilMap.objectIndex}'s colour and {@code addPicking} then claims that
+     * same id. The matrix matches the visual overlay's.
+     *
+     * <p>Round, not boxed: the handles read as dots on screen, so a box made the
+     * clickable area disagree with them — its corners stuck out past the dot in some
+     * views and its flat faces fell short in others, and which it did changed as the
+     * viewport turned. A sphere's silhouette is the same circle from every angle.
      */
     public static void renderStencil(MatrixStack stack, IModel model, MapType ikData, StencilMap stencilMap, Form form)
     {
@@ -147,7 +152,6 @@ public final class ModelIKDebug
         Map<String, PivotFrame> frames = collectFrames(model, compiled);
 
         RenderSystem.disableDepthTest();
-        RenderSystem.setShader(GameRenderer::getPositionColorProgram);
 
         stack.push();
 
@@ -156,9 +160,6 @@ public final class ModelIKDebug
             stack.multiply(RotationAxis.POSITIVE_Y.rotation(MathUtils.PI));
         }
 
-        BufferBuilder builder = Tessellator.getInstance().getBuffer();
-        builder.begin(VertexFormat.DrawMode.TRIANGLES, VertexFormats.POSITION_COLOR);
-
         for (ModelIKCache.CompiledChain chain : compiled.chains())
         {
             float s = goalRadius(frames, chain.chainRootToEffector());
@@ -166,7 +167,7 @@ public final class ModelIKDebug
 
             if (goal != null)
             {
-                pickMarker(builder, stack, stencilMap, form, goal, s, chain.target());
+                pickMarker(stack, stencilMap, form, goal, s, chain.target());
             }
 
             if (chain.poleTarget() != null && !chain.poleTarget().isEmpty())
@@ -175,29 +176,28 @@ public final class ModelIKDebug
 
                 if (pole != null)
                 {
-                    pickMarker(builder, stack, stencilMap, form, pole, s, chain.poleTarget());
+                    pickMarker(stack, stencilMap, form, pole, s, chain.poleTarget());
                 }
             }
         }
-
-        BufferRenderer.drawWithGlobalProgram(builder.end());
 
         stack.pop();
 
         RenderSystem.enableDepthTest();
     }
 
-    /** Draws one pickable cube encoding the next stencil id and claims it for {@code bone}, so a click selects that bone. */
-    private static void pickMarker(BufferBuilder builder, MatrixStack stack, StencilMap stencilMap, Form form, Vector3f p, float s, String bone)
+    /** Draws one pickable sphere in the next stencil id's colour and claims it for {@code bone}, so a click selects that bone. */
+    private static void pickMarker(MatrixStack stack, StencilMap stencilMap, Form form, Vector3f p, float s, String bone)
     {
         int id = stencilMap.objectIndex;
 
-        Draw.fillBox(builder, stack, p.x - s, p.y - s, p.z - s, p.x + s, p.y + s, p.z + s, (id & 0xFF) / 255F, (id >> 8 & 0xFF) / 255F, (id >> 16 & 0xFF) / 255F, 1F);
+        UnitSphere.draw(stack, p.x, p.y, p.z, s, (id & 0xFF) / 255F, (id >> 8 & 0xFF) / 255F, (id >> 16 & 0xFF) / 255F, 1F);
 
         stencilMap.addPicking(form, bone);
     }
 
-    /** Clickable goal half-size, scaled to the bone span so it fits any rig. */
+    /** Clickable goal radius, scaled to the bone span so it fits any rig. Deliberately
+     *  a touch wider than the drawn dot, so the handles stay easy to hit. */
     private static float goalRadius(Map<String, PivotFrame> frames, List<String> ids)
     {
         Vector3f root = ids.isEmpty() ? null : position(frames, ids.get(0));
@@ -278,36 +278,31 @@ public final class ModelIKDebug
         }
 
         /* Solid spheres: the goal (controller) and pole are always drawn; the
-         * chain joints and the accented effector only with the full skeleton. */
-        BufferBuilder dots = Tessellator.getInstance().getBuffer();
-        dots.begin(VertexFormat.DrawMode.TRIANGLES, VertexFormats.POSITION_COLOR);
-
+         * chain joints and the accented effector only with the full skeleton. Each
+         * is one draw of the shared GPU sphere, so no geometry is built per frame —
+         * and the pick pass draws that same sphere, so what is clickable is exactly
+         * what is visible. */
         if (!controllersOnly)
         {
             for (int i = 0; i < n - 1; i++)
             {
-                orb(dots, stack, pts.get(i), unit * 0.07F, WIRE, a);
+                orb(stack, pts.get(i), unit * 0.07F, WIRE, a);
             }
 
-            orb(dots, stack, tip, unit * 0.1F, EFFECTOR, a);
+            orb(stack, tip, unit * 0.1F, EFFECTOR, a);
         }
 
-        orb(dots, stack, target, unit * 0.12F, GOAL, a);
+        orb(stack, target, unit * 0.12F, GOAL, a);
 
         if (pole != null)
         {
-            orb(dots, stack, pole, unit * 0.1F, POLE, a);
+            orb(stack, pole, unit * 0.1F, POLE, a);
         }
-
-        BufferRenderer.drawWithGlobalProgram(dots.end());
     }
 
-    private static void orb(BufferBuilder builder, MatrixStack stack, Vector3f p, float radius, float[] col, float a)
+    private static void orb(MatrixStack stack, Vector3f p, float radius, float[] col, float a)
     {
-        stack.push();
-        stack.translate(p.x, p.y, p.z);
-        Draw.sphere(builder, stack, radius, 9, 9, col[0], col[1], col[2], a);
-        stack.pop();
+        UnitSphere.draw(stack, p.x, p.y, p.z, radius, col[0], col[1], col[2], a);
     }
 
     private static Vector3f position(Map<String, PivotFrame> frames, String bone)
