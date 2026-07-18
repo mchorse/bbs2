@@ -72,6 +72,10 @@ public class UIFilmParametersPanel extends UIElement
     /* Tab page (a panel's options column) → the category panel it belongs to */
     private final Map<UIElement, UIFormPanel<?>> formTabs = new LinkedHashMap<>();
 
+    /* The tab each mode was last left on, so switching editors comes back to it */
+    private final TabMemory replayTabs = new TabMemory();
+    private final TabMemory cameraTabs = new TabMemory();
+
     public UIFilmParametersPanel(UIFilmPanel filmPanel, UIFilmPropertiesPanel filmProperties, UIReplayPropertiesPanel replayProperties)
     {
         this.filmPanel = filmPanel;
@@ -106,7 +110,7 @@ public class UIFilmParametersPanel extends UIElement
 
         this.tabs.full(this);
         this.add(this.tabs);
-        this.rebuildTabs(null, null);
+        this.rebuildTabs(null, null, null);
     }
 
     /**
@@ -138,6 +142,10 @@ public class UIFilmParametersPanel extends UIElement
         boolean clipPicked = clip != this.clip && clip != null;
         boolean clipChanged = clip != this.clip;
 
+        /* Read while the clip tab's page is still the one on screen — it is replaced just
+         * below, and afterwards nothing identifies the old element as having been that tab */
+        boolean activeIsClip = this.tabs.view != null && this.tabs.view == this.clipPanel;
+
         if (clipChanged)
         {
             UIClip.saveScroll(this.clipPanel);
@@ -162,14 +170,50 @@ public class UIFilmParametersPanel extends UIElement
          * over by panel class (startEdit's preferred-panel idiom) */
         UIFormPanel<?> activeFormPanel = this.formTabs.get(this.tabs.view);
         Class<?> preferredFormPanel = activeFormPanel == null ? null : activeFormPanel.getClass();
+        UIElement active = this.tabs.view;
+
+        /* A fresh pick brings its tab up; otherwise the active tab is preserved */
+        UIElement preferred = clipPicked && this.clipPanel != null ? this.clipPanel : replayPicked ? this.replayProperties : null;
+
+        /* Each mode keeps its own tab. Camera mode can't show the replay's tabs (form
+         * categories, Replay, Entity, Parts), so a switch would otherwise strand the user
+         * on Film and, on the way back, keep him there — the tab on screen is always a
+         * valid one to stay on. Park the mode being left and seed from the one entered. */
+        if (replayMode != this.replayMode)
+        {
+            TabMemory outgoing = this.replayMode ? this.replayTabs : this.cameraTabs;
+            TabMemory incoming = replayMode ? this.replayTabs : this.cameraTabs;
+
+            outgoing.panel = active;
+            outgoing.formPanel = preferredFormPanel;
+            outgoing.clip = activeIsClip;
+
+            active = incoming.panel;
+            preferredFormPanel = incoming.formPanel;
+
+            /* The clip tab's page is a fresh UIClip for every clip, so a remembered element
+             * is already dead by now — the tab can only be recovered through the current one */
+            if (incoming.clip)
+            {
+                active = this.clipPanel;
+            }
+
+            /* The clip pick a mode switch reports is only getActiveClip() changing source
+             * (action clip in replay mode, camera clip in camera mode), not the user choosing
+             * one, so it must not outrank a tab this mode was already left on. With nothing
+             * remembered — the first visit — it still decides. */
+            if (active != null || preferredFormPanel != null)
+            {
+                preferred = null;
+            }
+        }
 
         this.replayMode = replayMode;
         this.replay = replay;
         this.clip = clip;
         this.builtFormEditor = formEditorUI;
 
-        /* A fresh pick brings its tab up; otherwise the active tab is preserved */
-        this.rebuildTabs(clipPicked && this.clipPanel != null ? this.clipPanel : replayPicked ? this.replayProperties : null, preferredFormPanel);
+        this.rebuildTabs(active, preferred, preferredFormPanel);
 
         if (clipChanged && this.clipPanel != null)
         {
@@ -344,15 +388,15 @@ public class UIFilmParametersPanel extends UIElement
     }
 
     /**
-     * Recompute the tab set from the current mode and selection. The active tab stays
+     * Recompute the tab set from the current mode and selection. {@code active} stays
      * active when still present; a rebuilt form editor's category tab matches by
      * {@code preferredFormPanel} class; otherwise {@code preferred} (when present) or
-     * Film wins.
+     * Film wins. {@code active} is passed in rather than read off the tabs because a mode
+     * switch seeds it from the entered mode's memory instead of the tab on screen, which
+     * belongs to the mode being left.
      */
-    private void rebuildTabs(UIElement preferred, Class<?> preferredFormPanel)
+    private void rebuildTabs(UIElement active, UIElement preferred, Class<?> preferredFormPanel)
     {
-        UIElement active = this.tabs.view;
-
         this.tabs.clearPanels();
         this.formTabs.clear();
 
@@ -429,5 +473,19 @@ public class UIFilmParametersPanel extends UIElement
 
         this.tabs.setPanel(panel);
         this.resize();
+    }
+
+    /**
+     * A mode's remembered tab. Three fields because the tabs keep their identity in three
+     * different ways: the fixed pages (Film, Replay, Entity, Parts) are long-lived instances,
+     * a form category page is replaced whenever the form editor rebuilds and is only
+     * recognisable by its panel class afterwards, and the clip page is a fresh {@link UIClip}
+     * per clip — so nothing about it survives except the fact that it was the tab.
+     */
+    private static class TabMemory
+    {
+        private UIElement panel;
+        private Class<?> formPanel;
+        private boolean clip;
     }
 }

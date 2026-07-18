@@ -109,7 +109,26 @@ public class UIReplaysEditor extends UIElement
     private static final int[] TRACK_COLORS = {Colors.ACTIVE, Colors.RED, Colors.GREEN, Colors.BLUE, Colors.YELLOW};
 
     /* Keyframes */
+    /**
+     * The dope sheet the current mode shows — one of the two below. Everything that acts on
+     * "the timeline" goes through this, including {@link UIFilmPanel}'s viewport and scroll
+     * hand-off, so it stays the single handle on the active editor.
+     */
     public UIKeyframeEditor keyframeEditor;
+
+    /**
+     * The two dope sheets are built once each and kept side by side, hidden and shown as the
+     * mode changes, rather than one being rebuilt into the other. They hold genuinely
+     * different things — the replay's tracks on the film's absolute timeline, the picked
+     * camera clip's tracks on a clip-relative one — and everything the user builds up on them
+     * (selection, collapsed groups, scroll, zoom) lives on the rows, so rebuilding on every
+     * switch threw all of it away. Each is rebuilt only when its own inputs change.
+     */
+    private UIKeyframeEditor replaySheets;
+    private UIKeyframeEditor clipSheets;
+    /** Whether each dope sheet's inputs moved on since it was built; it is rebuilt when next shown. */
+    private boolean replaySheetsDirty = true;
+    private boolean clipSheetsDirty = true;
 
     /** Width of the vertical animation-layer sidebar on the left of the keyframe editor (replay mode only). */
     private static final int LAYER_BAR_WIDTH = 20;
@@ -136,8 +155,14 @@ public class UIReplaysEditor extends UIElement
     private Clip builtClip;
     private Form builtFormRoot;
     private int builtTracksRevision = -1;
-    /** Which flavor the dope sheet was last built with (clip tracks vs replay tracks). */
-    private boolean builtClipSheets;
+    /**
+     * Selected keyframes per channel, outliving the rows that displayed them. A dope sheet is
+     * still rebuilt from scratch when its own inputs change — another replay picked, a form
+     * swapped, a track added — and the selection lives on the rows, so it would go with them.
+     * The channels behind the rows survive, which is what a selection can be pinned to.
+     * (Switching editors no longer rebuilds anything, so it doesn't come through here.)
+     */
+    private final Map<KeyframeChannel, List<Keyframe>> savedSelection = new HashMap<>();
     /** Track row to scroll to after the next reconcile (set by the focus-track actions). */
     private BaseKeyframeFactoryValue<?> pendingReveal;
 
@@ -453,6 +478,9 @@ public class UIReplaysEditor extends UIElement
         this.film = film;
         this.filmPanel.getController().orbit.reset();
 
+        /* Another film's channels are gone for good — don't keep their selections around */
+        this.savedSelection.clear();
+
         if (film != null)
         {
             List<Replay> replays = film.replays.getList();
@@ -568,7 +596,7 @@ public class UIReplaysEditor extends UIElement
             return;
         }
 
-        if (this.builtClipSheets)
+        if (!this.filmPanel.isReplayMode())
         {
             Clip clip = this.filmPanel.cameraEditor.getClip();
 
@@ -874,34 +902,38 @@ public class UIReplaysEditor extends UIElement
     }
 
     /**
-     * Reconcile the dope sheet against the editor state: rebuild when the mode, the
-     * selection, the form instance, or the track topology changed since the last
-     * build, then serve a pending reveal. Cheap compares when nothing changed —
-     * callable eagerly by code that operates on the dope sheet right after a state
-     * write (mode switches handing over the timeline viewport, viewport picking).
+     * Reconcile the dope sheets against the editor state: mark each stale when its own
+     * inputs changed, build the one the current mode shows if it is stale, and show it.
+     * A mode switch on its own rebuilds nothing — it only swaps which of the two is up.
+     * Cheap compares when nothing changed — callable eagerly by code that operates on the
+     * dope sheet right after a state write (mode switches handing over the timeline
+     * viewport, viewport picking).
      */
     public void reconcile()
     {
         FilmEditorContext state = this.filmPanel.getEditorState();
         boolean replayMode = state.isReplayMode();
         Replay replay = state.getReplay();
-        Clip clip = replayMode ? null : state.getCameraClip();
+        Clip clip = state.getCameraClip();
         Form formRoot = state.getForm();
         int tracks = state.tracksRevision();
+        boolean tracksChanged = tracks != this.builtTracksRevision;
 
-        if (replayMode != this.builtReplayMode
-            || replay != this.builtReplay
-            || clip != this.builtClip
-            || formRoot != this.builtFormRoot
-            || tracks != this.builtTracksRevision)
+        this.replaySheetsDirty |= replay != this.builtReplay || formRoot != this.builtFormRoot || tracksChanged;
+        this.clipSheetsDirty |= clip != this.builtClip || tracksChanged;
+
+        this.builtReplay = replay;
+        this.builtClip = clip;
+        this.builtFormRoot = formRoot;
+        this.builtTracksRevision = tracks;
+
+        boolean built = this.buildSheets(replayMode);
+
+        if (built || replayMode != this.builtReplayMode)
         {
             this.builtReplayMode = replayMode;
-            this.builtReplay = replay;
-            this.builtClip = clip;
-            this.builtFormRoot = formRoot;
-            this.builtTracksRevision = tracks;
 
-            this.updateChannelsList();
+            this.showSheets(replayMode);
         }
 
         if (this.pendingReveal != null)
@@ -912,67 +944,168 @@ public class UIReplaysEditor extends UIElement
     }
 
     /**
-     * Rebuild the dope sheet for the current selection: the selected replay's tracks
-     * in replay mode, the picked camera clip's property tracks in camera mode.
+     * Build the mode's dope sheet if it went stale, leaving the other one alone — a sheet
+     * that nothing touched is never rebuilt, and one that went stale while hidden is rebuilt
+     * when it next comes up rather than in the background. Reports whether it built.
      */
-    private void updateChannelsList()
+    private boolean buildSheets(boolean replayMode)
     {
-        boolean clipSheets = !this.filmPanel.isReplayMode();
-
-        this.layerBar.setVisible(!clipSheets && this.getReplay() != null);
-
-        /* Viewport continuity only makes sense between rebuilds of the same flavor —
-         * replay tracks live on the film's absolute timeline, clip tracks are
-         * clip-relative — so a flavor switch starts from a fresh view instead. */
-        UIKeyframes lastEditor = this.keyframeEditor != null && this.builtClipSheets == clipSheets ? this.keyframeEditor.view : null;
-
-        if (this.keyframeEditor != null)
+        if (replayMode ? !this.replaySheetsDirty : !this.clipSheetsDirty)
         {
-            this.keyframeEditor.removeFromParent();
-            this.keyframeEditor = null;
+            return false;
         }
 
-        this.builtClipSheets = clipSheets;
-
-        if (clipSheets)
+        if (replayMode)
         {
-            this.buildClipSheets(lastEditor);
+            this.replaySheetsDirty = false;
+
+            this.buildReplaySheets();
         }
         else
         {
-            this.buildReplaySheets(lastEditor);
+            this.clipSheetsDirty = false;
+
+            this.buildClipSheets();
         }
 
-        this.resize();
+        return true;
+    }
 
-        if (this.keyframeEditor != null && lastEditor == null)
+    /** Bring the mode's dope sheet up and put the other away. */
+    private void showSheets(boolean replayMode)
+    {
+        this.keyframeEditor = replayMode ? this.replaySheets : this.clipSheets;
+
+        this.putSheetsAway(this.replaySheets, replayMode);
+        this.putSheetsAway(this.clipSheets, !replayMode);
+
+        this.layerBar.setVisible(replayMode && this.getReplay() != null);
+
+        this.resize();
+    }
+
+    /**
+     * Both flags, not just visibility: only rendering skips invisible elements, while input is
+     * dispatched to every *enabled* child. Now that the two dope sheets coexist, the one that
+     * is put away would otherwise keep taking clicks and keybinds out from under the one on
+     * screen — they overlap, and its rows are still perfectly live.
+     */
+    private void putSheetsAway(UIKeyframeEditor editor, boolean shown)
+    {
+        if (editor != null)
         {
-            this.keyframeEditor.view.resetView();
+            editor.setVisible(shown);
+            editor.setEnabled(shown);
         }
     }
 
-    /** The picked camera clip's property tracks as plain dope sheet rows. */
-    private void buildClipSheets(UIKeyframes lastEditor)
+    /**
+     * Swap a freshly built dope sheet in for the one it replaces, carrying over what the old
+     * one had: its time viewport (both are the same flavor, so the axis means the same thing)
+     * and, through the channels, its selection. A first build has nothing to carry and starts
+     * from a fresh view.
+     */
+    private UIKeyframeEditor replaceSheets(UIKeyframeEditor previous, UIKeyframeEditor editor)
     {
-        Clip clip = this.filmPanel.cameraEditor.getClip();
+        if (editor != null)
+        {
+            if (previous != null)
+            {
+                editor.view.copyViewport(previous.view);
+            }
+            else
+            {
+                editor.view.resetView();
+            }
+        }
 
-        if (clip == null || this.film == null)
+        if (previous != null)
+        {
+            previous.removeFromParent();
+        }
+
+        if (editor != null)
+        {
+            this.add(editor);
+            this.restoreSelection(editor);
+        }
+
+        return editor;
+    }
+
+    /**
+     * Park the selection of the rows that are about to be destroyed, keyed by channel. A row
+     * whose selection was emptied drops its entry, so clearing a selection sticks instead of
+     * being resurrected by the next rebuild.
+     */
+    private void rememberSelection(UIKeyframeEditor editor)
+    {
+        if (editor == null)
         {
             return;
         }
 
-        this.keyframeEditor = new UIKeyframeEditor((consumer) -> new UIFilmKeyframes(this.filmPanel.cameraEditor, consumer));
-        this.keyframeEditor.full(this);
-        this.keyframeEditor.setUndoId("replay_keyframe_editor");
-        this.keyframeEditor.view.helpKey("film.timeline.keyframes");
-
-        if (lastEditor != null)
+        for (UIKeyframeSheet sheet : editor.view.getGraph().getSheets())
         {
-            this.keyframeEditor.view.copyViewport(lastEditor);
+            if (sheet.selection.hasAny())
+            {
+                this.savedSelection.put(sheet.channel, new ArrayList<>(sheet.selection.getSelected()));
+            }
+            else
+            {
+                this.savedSelection.remove(sheet.channel);
+            }
+        }
+    }
+
+    /**
+     * Re-select, on the freshly built rows, what their channels had selected before. Keyframes
+     * deleted in the meantime are skipped by the selection itself, which ignores ones no longer
+     * in the channel.
+     */
+    private void restoreSelection(UIKeyframeEditor editor)
+    {
+        if (editor == null || this.savedSelection.isEmpty())
+        {
+            return;
         }
 
-        this.keyframeEditor.view.rulerRenderer((context) -> renderRuler(context, this.keyframeEditor.view, this.filmPanel.cameraEditor, this.film.camera, clip.tick.get()));
-        this.keyframeEditor.view.duration(() -> clip.duration.get());
+        for (UIKeyframeSheet sheet : editor.view.getGraph().getSheets())
+        {
+            List<Keyframe> keyframes = this.savedSelection.get(sheet.channel);
+
+            if (keyframes != null)
+            {
+                for (Keyframe keyframe : keyframes)
+                {
+                    sheet.selection.add(keyframe);
+                }
+            }
+        }
+    }
+
+    /** The picked camera clip's property tracks as plain dope sheet rows. */
+    private void buildClipSheets()
+    {
+        UIKeyframeEditor previous = this.clipSheets;
+        Clip clip = this.filmPanel.cameraEditor.getClip();
+
+        this.rememberSelection(previous);
+
+        if (clip == null || this.film == null)
+        {
+            this.clipSheets = this.replaceSheets(previous, null);
+
+            return;
+        }
+
+        UIKeyframeEditor editor = new UIKeyframeEditor((consumer) -> new UIFilmKeyframes(this.filmPanel.cameraEditor, consumer));
+
+        editor.full(this);
+        editor.setUndoId("clip_keyframe_editor");
+        editor.view.helpKey("film.timeline.keyframes");
+        editor.view.rulerRenderer((context) -> renderRuler(context, editor.view, this.filmPanel.cameraEditor, this.film.camera, clip.tick.get()));
+        editor.view.duration(() -> clip.duration.get());
 
         int i = 0;
 
@@ -981,12 +1114,12 @@ public class UIReplaysEditor extends UIElement
             String label = trackLabel(clip, leaf);
             UIKeyframeSheet sheet = new UIKeyframeSheet(label, IKey.constant(label), TRACK_COLORS[i % TRACK_COLORS.length], false, leaf.getTrack(), leaf);
 
-            this.keyframeEditor.view.addSheet(sheet);
+            editor.view.addSheet(sheet);
 
             i += 1;
         }
 
-        this.add(this.keyframeEditor);
+        this.clipSheets = this.replaceSheets(previous, editor);
     }
 
     /** Human readable track label: the property's path relative to the clip. */
@@ -1003,10 +1136,16 @@ public class UIReplaysEditor extends UIElement
     }
 
     /** The selected replay's tracks, partitioned into the collapsible sections. */
-    private void buildReplaySheets(UIKeyframes lastEditor)
+    private void buildReplaySheets()
     {
+        UIKeyframeEditor previous = this.replaySheets;
+
+        this.rememberSelection(previous);
+
         if (this.getReplay() == null)
         {
+            this.replaySheets = this.replaceSheets(previous, null);
+
             return;
         }
 
@@ -1055,22 +1194,17 @@ public class UIReplaysEditor extends UIElement
         /* The editor exists even with no tracks: the timeline's context menu is
          * where the first keyframe track gets added */
         {
-            this.keyframeEditor = new UIKeyframeEditor((consumer) -> new UIFilmKeyframes(this.filmPanel.cameraEditor, consumer).absolute(), this::focusPickedKeyframe);
-            this.keyframeEditor.relative(this).x(LAYER_BAR_WIDTH).y(0).w(1F, -LAYER_BAR_WIDTH).h(1F);
-            this.keyframeEditor.setUndoId("replay_keyframe_editor");
+            UIKeyframeEditor editor = new UIKeyframeEditor((consumer) -> new UIFilmKeyframes(this.filmPanel.cameraEditor, consumer).absolute(), this::focusPickedKeyframe);
+
+            editor.relative(this).x(LAYER_BAR_WIDTH).y(0).w(1F, -LAYER_BAR_WIDTH).h(1F);
+            editor.setUndoId("replay_keyframe_editor");
 
             this.layerBar.relative(this).xy(0, 0).w(LAYER_BAR_WIDTH).h(1F);
-            this.keyframeEditor.view.helpKey("film.timeline.keyframes");
+            editor.view.helpKey("film.timeline.keyframes");
 
-            /* Reset */
-            if (lastEditor != null)
-            {
-                this.keyframeEditor.view.copyViewport(lastEditor);
-            }
-
-            this.keyframeEditor.view.rulerRenderer((context) -> renderRuler(context, this.keyframeEditor.view, this.filmPanel.cameraEditor, this.film.camera, 0));
-            this.keyframeEditor.view.duration(() -> this.film.camera.calculateDuration());
-            this.keyframeEditor.view.context(menu ->
+            editor.view.rulerRenderer((context) -> renderRuler(context, editor.view, this.filmPanel.cameraEditor, this.film.camera, 0));
+            editor.view.duration(() -> this.film.camera.calculateDuration());
+            editor.view.context(menu ->
             {
                 /* Pinned above the keyframe editor's own actions (default order is -1) */
                 menu.action(Icons.ADD, UIKeys.FILM_PROPERTY_TRACK_ADD, this::openAddTrackOverlay).order(-2);
@@ -1079,7 +1213,7 @@ public class UIReplaysEditor extends UIElement
                 if (this.getReplay().form.get() instanceof ModelForm modelForm)
                 {
                     int mouseY = this.getContext().mouseY;
-                    UIKeyframeSheet sheet = this.keyframeEditor.view.getGraph().getSheet(mouseY);
+                    UIKeyframeSheet sheet = editor.view.getGraph().getSheet(mouseY);
 
                     /* Baking a model animation is offered on the pose tree's bone tracks */
                     if (sheet != null && sheet.property != null && sheet.property.getParent() instanceof ValuePoseTree)
@@ -1101,7 +1235,7 @@ public class UIReplaysEditor extends UIElement
                                             int current = this.filmPanel.getCursor();
                                             IEntity entity = this.filmPanel.getController().getCurrentEntity();
 
-                                            UIReplaysEditorUtils.animationToBoneKeyframes(this.keyframeEditor, this.getReplay(), poseModelForm, entity, current, animationKey, onlyKeyframes, length, step);
+                                            UIReplaysEditorUtils.animationToBoneKeyframes(editor, this.getReplay(), poseModelForm, entity, current, animationKey, onlyKeyframes, length, step);
                                         },
                                     poseModelForm, sheet), 200, 197
                                 );
@@ -1141,10 +1275,10 @@ public class UIReplaysEditor extends UIElement
                     group.add(sheet);
                 }
 
-                this.keyframeEditor.view.addElement(group);
+                editor.view.addElement(group);
             }
 
-            this.add(this.keyframeEditor);
+            this.replaySheets = this.replaceSheets(previous, editor);
         }
     }
 
