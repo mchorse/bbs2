@@ -16,6 +16,7 @@ import mchorse.bbs_mod.ui.framework.elements.UIElement;
 import mchorse.bbs_mod.ui.framework.elements.buttons.UIIcon;
 import mchorse.bbs_mod.ui.framework.elements.context.UIColorContextMenu;
 import mchorse.bbs_mod.ui.framework.elements.context.UIInterpolationContextMenu;
+import mchorse.bbs_mod.ui.framework.elements.input.color.UIColorPalette;
 import mchorse.bbs_mod.ui.framework.elements.input.keyframes.graphs.IUIKeyframeGraph;
 import mchorse.bbs_mod.ui.framework.elements.input.keyframes.graphs.KeyframeType;
 import mchorse.bbs_mod.ui.framework.elements.input.keyframes.graphs.UIAngleKeyframeGraph;
@@ -54,7 +55,6 @@ import org.joml.Vector3f;
 import org.lwjgl.glfw.GLFW;
 
 import java.util.ArrayList;
-import java.util.Arrays;
 import java.util.Collection;
 import java.util.Collections;
 import java.util.HashMap;
@@ -65,13 +65,26 @@ import java.util.function.Supplier;
 
 public class UIKeyframes extends UIElement
 {
-    /** Preset swatches offered by the keyframe color picker (a distinct hue set for color-coding). */
-    private static final List<Color> KEYFRAME_COLORS = Arrays.asList(
-        Color.rgb(0xe6482e), Color.rgb(0xf0862d), Color.rgb(0xf0c020), Color.rgb(0xc0d830),
-        Color.rgb(0x3fbf5f), Color.rgb(0x32c8c8), Color.rgb(0x3a86e0), Color.rgb(0x7a5cf0),
-        Color.rgb(0xb44ce0), Color.rgb(0xe85cb0), Color.rgb(0xffffff), Color.rgb(0xb0b0b0),
-        Color.rgb(0x707070), Color.rgb(0x404040), Color.rgb(0x9c6b4a), Color.rgb(0x101010)
+    /** Preset swatches offered by the keyframe color picker: ten hues on the top row,
+     *  their darker counterparts right below (given here in display order). */
+    private static final List<Color> KEYFRAME_COLORS = palette(
+        0x1abc9c, 0x2ecc71, 0x3498db, 0x9b59b6, 0xe91e63, 0xf1c40f, 0xe67e22, 0xe74c3c, 0x95a5a6, 0x607d8b,
+        0x11806a, 0x1f8b4c, 0x206694, 0x71368a, 0xad1457, 0xc27c0e, 0xa84300, 0x992d22, 0x979c9f, 0x546e7a
     );
+
+    /** Turn hex colors listed in display order into a preset list ({@link UIColorPalette}
+     *  renders lists back to front, so the list is built reversed). */
+    private static List<Color> palette(int... hexes)
+    {
+        List<Color> colors = new ArrayList<>();
+
+        for (int i = hexes.length - 1; i >= 0; i--)
+        {
+            colors.add(Color.rgb(hexes[i]));
+        }
+
+        return colors;
+    }
 
     /* Editing states */
 

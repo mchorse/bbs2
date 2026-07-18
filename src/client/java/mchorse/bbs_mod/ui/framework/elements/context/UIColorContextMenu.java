@@ -24,7 +24,7 @@ public class UIColorContextMenu extends UIContextMenu
     private static final int PADDING = UIConstants.MARGIN;
     private static final int HEADER = UIConstants.CONTROL_HEIGHT + UIConstants.MARGIN;
     private static final int CELL = UIConstants.CONTROL_HEIGHT;
-    private static final int COLUMNS = 8;
+    private static final int COLUMNS = 10;
     private static final int COLOR_WIDTH = 70;
 
     public UIColorPalette palette;
