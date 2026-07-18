@@ -52,6 +52,7 @@ public class UIKeyframeDopeSheet implements IUIKeyframeGraph
     private List<UIKeyframeElement> elements = new ArrayList<>();
     private List<UIKeyframeSheet> sheets = new ArrayList<>();
     private Map<UIKeyframeSheet, Integer> sheetYCache = new HashMap<>();
+    private Map<UIKeyframeGroup, Integer> groupYCache = new HashMap<>();
     private UIKeyframeSheet lastSheet;
     private Map<UIKeyframeElement, UIKeyframeGroup> parents = new HashMap<>();
 
@@ -94,6 +95,7 @@ public class UIKeyframeDopeSheet implements IUIKeyframeGraph
     private void updateScrollSize()
     {
         this.sheetYCache.clear();
+        this.groupYCache.clear();
         this.dopeSheet.scrollSize = this.calculateLayout(this.elements, 0) + TOP_MARGIN;
         /* Content just shrank/grew — keep the scroll within range (e.g. collapsing a group while
          * scrolled to the bottom would otherwise leave the view stuck past the new end). */
@@ -112,6 +114,10 @@ public class UIKeyframeDopeSheet implements IUIKeyframeGraph
                 }
 
                 this.sheetYCache.put(sheet, y);
+            }
+            else if (element instanceof UIKeyframeGroup group)
+            {
+                this.groupYCache.put(group, y);
             }
 
             y += (int) this.trackHeight;
@@ -340,10 +346,15 @@ public class UIKeyframeDopeSheet implements IUIKeyframeGraph
         this.updateScrollSize();
     }
 
+    /* Clearing, removal and the selected-keyframe lookup cover ALL sheets, not just the
+     * visible ones: a collapsed group's summary keyframe can legitimately select keyframes
+     * on hidden rows, and these operations must not silently skip them. Selection that
+     * targets rows directly (select all, box select, column select) stays visible-only. */
+
     @Override
     public void clearSelection()
     {
-        for (UIKeyframeSheet sheet : this.getInteractiveSheets())
+        for (UIKeyframeSheet sheet : this.sheets)
         {
             sheet.selection.clear();
         }
@@ -376,7 +387,7 @@ public class UIKeyframeDopeSheet implements IUIKeyframeGraph
     @Override
     public Keyframe getSelected()
     {
-        for (UIKeyframeSheet sheet : this.getInteractiveSheets())
+        for (UIKeyframeSheet sheet : this.sheets)
         {
             Keyframe first = sheet.selection.getFirst();
 
@@ -407,7 +418,7 @@ public class UIKeyframeDopeSheet implements IUIKeyframeGraph
     @Override
     public void removeSelected()
     {
-        for (UIKeyframeSheet sheet : this.getInteractiveSheets())
+        for (UIKeyframeSheet sheet : this.sheets)
         {
             sheet.selection.removeSelected();
         }
@@ -484,6 +495,23 @@ public class UIKeyframeDopeSheet implements IUIKeyframeGraph
             }
         }
 
+        /* Summary keyframes participate too: a column square caught in the box selects
+         * every keyframe of that group at its tick (the cache holds only laid-out group
+         * rows, so this covers exactly the header rows currently on the sheet) */
+        for (Map.Entry<UIKeyframeGroup, Integer> entry : this.groupYCache.entrySet())
+        {
+            UIKeyframeGroup group = entry.getKey();
+            int y = this.getDopeSheetY() + entry.getValue() + (int) this.trackHeight / 2;
+
+            for (Float tick : group.getSummaryColumns().keySet())
+            {
+                if (area.isInside(this.keyframes.toGraphX(tick), y))
+                {
+                    group.selectColumn(tick);
+                }
+            }
+        }
+
         this.pickSelected();
     }
 
@@ -503,6 +531,31 @@ public class UIKeyframeDopeSheet implements IUIKeyframeGraph
         }
 
         return null;
+    }
+
+    @Override
+    public UIKeyframeGroup getGroup(int mouseY)
+    {
+        int relY = mouseY - this.getDopeSheetY();
+
+        for (Map.Entry<UIKeyframeGroup, Integer> entry : this.groupYCache.entrySet())
+        {
+            int y = entry.getValue();
+
+            if (relY >= y && relY < y + this.trackHeight)
+            {
+                return entry.getKey();
+            }
+        }
+
+        return null;
+    }
+
+    private int getGroupY(UIKeyframeGroup group)
+    {
+        Integer y = this.groupYCache.get(group);
+
+        return this.getDopeSheetY() + (y == null ? 0 : y);
     }
 
     @Override
@@ -527,6 +580,33 @@ public class UIKeyframeDopeSheet implements IUIKeyframeGraph
     @Override
     public Pair<Keyframe, KeyframeType> findKeyframe(int mouseX, int mouseY)
     {
+        /* Group rows carry the group's summary keyframes, one per column (distinct tick);
+         * the paired keyframe is only a representative of the hit column — its tick plus
+         * getGroup(mouseY) tell interactions which keyframes the summary stands for */
+        UIKeyframeGroup group = this.getGroup(mouseY);
+
+        if (group != null)
+        {
+            int y = this.getGroupY(group) + (int) this.trackHeight / 2;
+
+            for (UIKeyframeSheet sheet : group.getSheets())
+            {
+                List keyframes = sheet.channel.getKeyframes();
+
+                for (int j = 0; j < keyframes.size(); j++)
+                {
+                    Keyframe keyframe = (Keyframe) keyframes.get(j);
+
+                    if (this.isNear(this.keyframes.toGraphX(keyframe.getTick()), y, mouseX, mouseY, false))
+                    {
+                        return new Pair<>(keyframe, KeyframeType.SUMMARY);
+                    }
+                }
+            }
+
+            return null;
+        }
+
         UIKeyframeSheet sheet = this.getSheet(mouseY);
 
         if (sheet == null)
@@ -576,6 +656,10 @@ public class UIKeyframeDopeSheet implements IUIKeyframeGraph
 
         if (sheet != null)
         {
+            /* The keyframe may sit on a row hidden under a collapsed group (e.g. cycling
+             * from a summary selection) — expand its ancestors so the pick is visible */
+            this.reveal(sheet);
+
             sheet.selection.add(keyframe);
             this.pickKeyframe(keyframe);
 
@@ -1164,6 +1248,58 @@ public class UIKeyframeDopeSheet implements IUIKeyframeGraph
         {
             context.batcher.box(area.x, by, area.ex(), by + bh, BBSColors.color(BBSColors.a75(), Colors.A25));
         }
+
+        builder = context.batcher.beginColorBatch(VertexFormat.DrawMode.QUADS);
+        this.renderSummary(context, builder, matrix, area, group, y);
+        context.batcher.flushColorBatch(builder);
+    }
+
+    /**
+     * Draw a group's summary keyframes on its header row: one square per column (per
+     * distinct tick used in the group), sized like a regular keyframe. Always squares —
+     * the header row itself is what marks them as summaries. A column renders as
+     * selected only when every keyframe at its tick is selected.
+     */
+    private void renderSummary(UIContext context, BufferBuilder builder, Matrix4f matrix, Area area, UIKeyframeGroup group, int y)
+    {
+        if (y + this.trackHeight < area.y || y > area.ey())
+        {
+            return;
+        }
+
+        Map<Float, Boolean> columns = group.getSummaryColumns();
+
+        if (columns.isEmpty())
+        {
+            return;
+        }
+
+        int my = y + (int) this.trackHeight / 2;
+        IKeyframeShapeRenderer shape = KeyframeShapeRenderers.SHAPES.get(KeyframeShape.SQUARE);
+
+        for (Map.Entry<Float, Boolean> column : columns.entrySet())
+        {
+            int x = this.keyframes.toGraphX(column.getKey());
+            boolean selected = column.getValue();
+            boolean hover = this.isNear(x, my, context.mouseX, context.mouseY, false);
+            boolean toRemove = Window.isCtrlPressed() && hover;
+
+            /* Preview box selection: light up while the marquee passes over the square */
+            if (this.keyframes.isSelecting())
+            {
+                hover = hover || this.keyframes.getGrabbingArea(context).isInside(x, my);
+            }
+
+            int c = (selected || hover ? Colors.WHITE : group.color) | Colors.A100;
+
+            if (toRemove)
+            {
+                c = Colors.RED | Colors.A100;
+            }
+
+            shape.renderKeyframe(context, builder, matrix, x, my, toRemove ? 4 : 3, c);
+            shape.renderKeyframe(context, builder, matrix, x, my, 2, (selected ? Colors.ACTIVE : 0) | Colors.A100);
+        }
     }
 
     private void renderSheet(UIContext context, BufferBuilder builder, Matrix4f matrix, Area area, UIKeyframeSheet sheet, int offset, int y)
@@ -1336,6 +1472,10 @@ public class UIKeyframeDopeSheet implements IUIKeyframeGraph
             if (element instanceof UIKeyframeSheet sheet)
             {
                 this.renderSheetKeyframeShapes(context, builder, matrix, area, sheet, y);
+            }
+            else if (element instanceof UIKeyframeGroup group)
+            {
+                this.renderSummary(context, builder, matrix, area, group, y);
             }
 
             /* The element's own row; an expanded group's children follow in the recursion */

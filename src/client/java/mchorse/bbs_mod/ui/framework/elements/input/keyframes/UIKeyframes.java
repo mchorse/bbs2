@@ -489,6 +489,18 @@ public class UIKeyframes extends UIElement
             sheet.selection.all();
             this.currentGraph.pickSelected();
         }
+        else
+        {
+            /* On a group's header row the "track" is the whole group */
+            UIKeyframeGroup group = this.currentGraph.getGroup(context.mouseY);
+
+            if (group != null)
+            {
+                this.currentGraph.clearSelection();
+                group.selectAll();
+                this.currentGraph.pickSelected();
+            }
+        }
     }
 
     /**
@@ -499,14 +511,25 @@ public class UIKeyframes extends UIElement
     {
         UIContext context = this.getContext();
         UIKeyframeSheet sheet = this.currentGraph.getSheet(context.mouseY);
+        float tick = (float) this.fromGraphX(context.mouseX);
 
         if (sheet != null)
         {
-            float tick = (float) this.fromGraphX(context.mouseX);
-
             this.currentGraph.clearSelection();
             sheet.selection.after(tick, direction);
             this.currentGraph.pickSelected();
+        }
+        else
+        {
+            /* On a group's header row the "track" is the whole group */
+            UIKeyframeGroup group = this.currentGraph.getGroup(context.mouseY);
+
+            if (group != null)
+            {
+                this.currentGraph.clearSelection();
+                group.selectAfter(tick, direction);
+                this.currentGraph.pickSelected();
+            }
         }
     }
 
@@ -566,6 +589,17 @@ public class UIKeyframes extends UIElement
             {
                 sheet.selection.after(tick, direction);
                 this.currentGraph.pickSelected();
+            }
+            else
+            {
+                /* On a group's header row the shift variant scopes to the whole group */
+                UIKeyframeGroup group = this.currentGraph.getGroup(mouseY);
+
+                if (group != null)
+                {
+                    group.selectAfter(tick, direction);
+                    this.currentGraph.pickSelected();
+                }
             }
         }
     }
@@ -925,9 +959,18 @@ public class UIKeyframes extends UIElement
 
     private MapType serializeKeyframes()
     {
+        return serializeKeyframes(this.currentGraph.getSheets());
+    }
+
+    /**
+     * Serialize the selected keyframes of the given sheets into the clipboard format
+     * {@link #parseKeyframes(MapType)} reads back (one entry per sheet id).
+     */
+    public static MapType serializeKeyframes(List<UIKeyframeSheet> sheets)
+    {
         MapType keyframes = new MapType();
 
-        for (UIKeyframeSheet property : this.currentGraph.getSheets())
+        for (UIKeyframeSheet property : sheets)
         {
             List<Keyframe> selected = property.selection.getSelected();
 
@@ -967,53 +1010,71 @@ public class UIKeyframes extends UIElement
 
         if (keyframes.size() == 1)
         {
+            String key = keyframes.keySet().iterator().next();
             UIKeyframeSheet current = this.currentGraph.getSheet(mouseY);
 
             if (current == null)
             {
-                current =  sheets.get(0);
+                /* Not over a track row (e.g. a group's summary row): prefer the sheet the
+                 * keyframes came from over blindly falling back to the first sheet */
+                current = this.currentGraph.getSheet(key);
             }
 
-            this.pasteKeyframesTo(current, keyframes.get(keyframes.keySet().iterator().next()), offset);
+            if (current == null)
+            {
+                current = sheets.get(0);
+            }
+
+            pasteKeyframesTo(current, keyframes.get(key), offset);
         }
         else
         {
-            float min = Float.MAX_VALUE;
-
-            for (Map.Entry<String, PastedKeyframes> entry : keyframes.entrySet())
-            {
-                if (entry.getValue().keyframes.isEmpty())
-                {
-                    continue;
-                }
-
-                entry.getValue().keyframes.sort((a, b) -> Float.compare(a.getTick(), b.getTick()));
-
-                min = Math.min(min, entry.getValue().keyframes.get(0).getTick());
-            }
-
-            for (Map.Entry<String, PastedKeyframes> entry : keyframes.entrySet())
-            {
-                float entryMin = entry.getValue().keyframes.get(0).getTick();
-
-                for (UIKeyframeSheet property : sheets)
-                {
-                    if (!property.id.equals(entry.getKey()))
-                    {
-                        continue;
-                    }
-
-                    float d = min == Float.MAX_VALUE ? 0F : entryMin - min;
-
-                    this.pasteKeyframesTo(property, entry.getValue(), offset + d);
-                }
-            }
+            pasteAllKeyframes(sheets, keyframes, offset);
         }
 
         this.currentGraph.pickSelected();
     }
 
-    private void pasteKeyframesTo(UIKeyframeSheet sheet, PastedKeyframes pastedKeyframes, float offset)
+    /**
+     * Paste multi-track clipboard data onto the sheets whose ids match, keeping the
+     * tracks' relative timing: the earliest pasted keyframe lands at {@code offset}
+     * and everything else keeps its distance to it.
+     */
+    public static void pasteAllKeyframes(List<UIKeyframeSheet> sheets, Map<String, PastedKeyframes> keyframes, float offset)
+    {
+        float min = Float.MAX_VALUE;
+
+        for (Map.Entry<String, PastedKeyframes> entry : keyframes.entrySet())
+        {
+            if (entry.getValue().keyframes.isEmpty())
+            {
+                continue;
+            }
+
+            entry.getValue().keyframes.sort((a, b) -> Float.compare(a.getTick(), b.getTick()));
+
+            min = Math.min(min, entry.getValue().keyframes.get(0).getTick());
+        }
+
+        for (Map.Entry<String, PastedKeyframes> entry : keyframes.entrySet())
+        {
+            float entryMin = entry.getValue().keyframes.get(0).getTick();
+
+            for (UIKeyframeSheet property : sheets)
+            {
+                if (!property.id.equals(entry.getKey()))
+                {
+                    continue;
+                }
+
+                float d = min == Float.MAX_VALUE ? 0F : entryMin - min;
+
+                pasteKeyframesTo(property, entry.getValue(), offset + d);
+            }
+        }
+    }
+
+    public static void pasteKeyframesTo(UIKeyframeSheet sheet, PastedKeyframes pastedKeyframes, float offset)
     {
         if (sheet.channel.getFactory() != pastedKeyframes.factory)
         {
@@ -1293,7 +1354,22 @@ public class UIKeyframes extends UIElement
 
         if (keyframe != null)
         {
-            this.currentGraph.removeKeyframe(keyframe.a);
+            if (keyframe.b == KeyframeType.SUMMARY)
+            {
+                /* Removing through a summary keyframe removes its whole column in the group */
+                UIKeyframeGroup group = this.currentGraph.getGroup(context.mouseY);
+
+                if (group != null)
+                {
+                    group.removeColumn(keyframe.a.getTick());
+                }
+
+                this.currentGraph.clearSelection();
+            }
+            else
+            {
+                this.currentGraph.removeKeyframe(keyframe.a);
+            }
         }
         else
         {
@@ -1329,7 +1405,31 @@ public class UIKeyframes extends UIElement
             this.selecting = true;
         }
 
-        if (found != null)
+        if (pair != null && pair.b == KeyframeType.SUMMARY)
+        {
+            /* A summary keyframe stands for its whole column — every keyframe in the
+             * group at that tick: select the column, then fall through to the same drag
+             * setup a regular keyframe press gets. Like a regular keyframe, pressing an
+             * already fully selected column keeps the wider selection draggable. */
+            UIKeyframeGroup group = this.currentGraph.getGroup(context.mouseY);
+
+            if (group != null)
+            {
+                float tick = pair.a.getTick();
+
+                if (!shift && !group.isColumnSelected(tick))
+                {
+                    this.currentGraph.clearSelection();
+                }
+
+                group.selectColumn(tick);
+            }
+
+            found = this.currentGraph.getSelected();
+
+            this.pickKeyframe(found);
+        }
+        else if (found != null)
         {
             UIKeyframeSheet sheet = this.currentGraph.getSheet(found);
 
@@ -1355,7 +1455,10 @@ public class UIKeyframes extends UIElement
             this.dragging = 0;
             this.draggingData = pair;
 
-            if (pair != null && pair.b != KeyframeType.REGULAR)
+            /* Bezier handles anchor the drag to the pressed keyframe itself; regular and
+             * summary presses anchor to the first selected keyframe (what getSelected()
+             * returns), which the graphs' setTick() uses as the reference for the delta */
+            if (pair != null && (pair.b == KeyframeType.LEFT_HANDLE || pair.b == KeyframeType.RIGHT_HANDLE))
             {
                 found = pair.a;
             }
@@ -1385,10 +1488,12 @@ public class UIKeyframes extends UIElement
             this.submitKeyframes();
             this.currentGraph.pickSelected();
         }
-        else if (this.dragging == 0 && this.draggingData != null && this.clickCallback != null)
+        else if (this.dragging == 0 && this.draggingData != null && this.draggingData.b != KeyframeType.SUMMARY && this.clickCallback != null)
         {
             /* A keyframe was pressed and released without moving (dragging only
-             * leaves 0 once the mouse passes the move threshold): a plain click. */
+             * leaves 0 once the mouse passes the move threshold): a plain click.
+             * Summary presses stay out: they stand for a whole group, not the
+             * single representative keyframe the callback would receive. */
             this.clickCallback.accept(this.draggingData.a);
         }
 

@@ -3,6 +3,7 @@ package mchorse.bbs_mod.ui.framework.elements.input.keyframes.graphs;
 import mchorse.bbs_mod.data.types.MapType;
 import mchorse.bbs_mod.settings.values.base.BaseValueBasic;
 import mchorse.bbs_mod.ui.framework.UIContext;
+import mchorse.bbs_mod.ui.framework.elements.input.keyframes.UIKeyframeGroup;
 import mchorse.bbs_mod.ui.framework.elements.input.keyframes.UIKeyframeSheet;
 import mchorse.bbs_mod.ui.utils.Area;
 import mchorse.bbs_mod.utils.Pair;
@@ -111,6 +112,16 @@ public interface IUIKeyframeGraph
     }
 
     public UIKeyframeSheet getSheet(int mouseY);
+
+    /**
+     * The keyframe group whose header row is under the mouse. Only views that lay out
+     * group rows (the dope sheet) return one; summary keyframe interactions resolve
+     * their group through this.
+     */
+    public default UIKeyframeGroup getGroup(int mouseY)
+    {
+        return null;
+    }
 
     public boolean addKeyframe(int mouseX, int mouseY);
 
