@@ -1473,42 +1473,6 @@ public class UIGizmoTransformEditor extends UIElement implements GizmoContext
         return label.get();
     }
 
-    /**
-     * How far the active gesture has moved the transform from where it started
-     * (the cached start state), shown at the cursor so any drag — translate,
-     * rotate or scale, on any axis, screen plane or sphere — reports its delta.
-     * Rotation reads out in degrees, scale as the change in factor.
-     */
-    private String editingDeltaLabel()
-    {
-        if (this.transform == null)
-        {
-            return null;
-        }
-
-        Transform cache = this.session.cache;
-
-        if (this.session.mode == 2)
-        {
-            float dx = MathUtils.toDeg(this.transform.rotate.x - cache.rotate.x);
-            float dy = MathUtils.toDeg(this.transform.rotate.y - cache.rotate.y);
-            float dz = MathUtils.toDeg(this.transform.rotate.z - cache.rotate.z);
-
-            return "Δ " + formatDelta(dx) + ", " + formatDelta(dy) + ", " + formatDelta(dz) + "°";
-        }
-
-        Vector3f from = this.session.mode == 1 ? cache.scale : cache.translate;
-        Vector3f to = this.session.mode == 1 ? this.transform.scale : this.transform.translate;
-
-        return "Δ " + formatDelta(to.x - from.x) + ", " + formatDelta(to.y - from.y) + ", " + formatDelta(to.z - from.z);
-    }
-
-    private static String formatDelta(float value)
-    {
-        /* fold -0.00 into 0.00 so a still axis doesn't read as a tiny negative */
-        return String.format(Locale.US, "%.2f", value == 0F ? 0F : value);
-    }
-
     @Override
     public void render(UIContext context)
     {
@@ -1738,18 +1702,6 @@ public class UIGizmoTransformEditor extends UIElement implements GizmoContext
                 int ny = y + font.getHeight() + 8;
 
                 context.batcher.textCard(numericLabel, nx, ny, Colors.WHITE, BBSColors.primaryColor(Colors.A50));
-            }
-
-            /* Delta card at the cursor: how much this drag has changed the value so
-             * far. Shown for every gesture (translate/rotate/scale, any constraint),
-             * a line under the value label when there is one. */
-            String delta = this.editingDeltaLabel();
-
-            if (delta != null)
-            {
-                int dy = this.session.axis != null || this.numeric.isActive() ? 24 : 12;
-
-                context.batcher.textCard(delta, context.mouseX + 12, context.mouseY + dy, Colors.WHITE, Colors.A50);
             }
         }
     }
