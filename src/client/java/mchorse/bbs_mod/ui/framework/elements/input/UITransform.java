@@ -182,6 +182,26 @@ public abstract class UITransform extends UIGizmoTransformEditor
     }
 
     /**
+     * Adds the reset hotkey to the gizmo operations, so the context menu's reset is also
+     * reachable from the keyboard while working in the viewport. It shares the hosts' gate,
+     * which is what keeps two coexisting transforms from both wiping themselves, and stands
+     * down mid-gesture — a drag rewrites the transform from its start cache every frame, so
+     * a reset there would be stomped on the next one.
+     */
+    @Override
+    public UITransform enableHotkeys(Supplier<Boolean> enabled)
+    {
+        super.enableHotkeys(enabled);
+
+        this.keys()
+            .register(Keys.TRANSFORMATIONS_RESET, this::reset)
+            .active(() -> enabled.get() && !this.isEditing())
+            .category(UIKeys.TRANSFORMS_KEYS_CATEGORY);
+
+        return this;
+    }
+
+    /**
      * The transform is one animatable unit (a single {@code Transform} track), so its keyframe
      * accent forwards to every channel field — they all wash together with the shared state.
      */
