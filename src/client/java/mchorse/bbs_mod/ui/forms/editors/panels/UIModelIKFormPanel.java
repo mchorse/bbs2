@@ -15,12 +15,12 @@ import mchorse.bbs_mod.ui.framework.elements.UIElement;
 import mchorse.bbs_mod.ui.framework.elements.UISection;
 import mchorse.bbs_mod.ui.framework.elements.buttons.UIButton;
 import mchorse.bbs_mod.ui.framework.elements.buttons.UIToggle;
+import mchorse.bbs_mod.ui.framework.elements.context.UISearchListContextMenu;
 import mchorse.bbs_mod.ui.framework.elements.input.UITrackpad;
 import mchorse.bbs_mod.ui.framework.elements.input.list.UIStringList;
 import mchorse.bbs_mod.ui.utils.UI;
 import mchorse.bbs_mod.ui.utils.UIConstants;
 import mchorse.bbs_mod.ui.utils.presets.UIDataContextMenu;
-import mchorse.bbs_mod.ui.utils.icons.Icons;
 import mchorse.bbs_mod.utils.pose.ModelIKManager;
 
 import java.util.ArrayList;
@@ -334,19 +334,10 @@ public class UIModelIKFormPanel extends UIFormPanel<ModelForm> implements IUITre
             return;
         }
 
-        this.getContext().replaceContextMenu((menu) ->
-        {
-            boolean none = current == null || current.isEmpty();
+        UISearchListContextMenu<String> menu = UISearchListContextMenu.strings(UIKeys.GENERAL_PICK_BONE, true, this.bones.getList(), callback);
 
-            menu.action(Icons.REMOVE, UIKeys.GENERAL_NONE, none, () -> callback.accept(""));
-
-            for (String bone : this.bones.getList())
-            {
-                boolean selected = bone.equals(current);
-
-                menu.action(Icons.LIMB, IKey.constant(bone), selected, () -> callback.accept(bone));
-            }
-        });
+        this.getContext().replaceContextMenu(menu);
+        menu.set(current == null ? "" : current);
     }
 
     private void updateLabels()

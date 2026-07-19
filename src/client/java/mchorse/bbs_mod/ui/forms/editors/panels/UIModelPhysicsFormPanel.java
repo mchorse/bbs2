@@ -14,12 +14,12 @@ import mchorse.bbs_mod.ui.forms.editors.forms.UIForm;
 import mchorse.bbs_mod.ui.framework.elements.UISection;
 import mchorse.bbs_mod.ui.framework.elements.buttons.UIButton;
 import mchorse.bbs_mod.ui.framework.elements.buttons.UIToggle;
+import mchorse.bbs_mod.ui.framework.elements.context.UISearchListContextMenu;
 import mchorse.bbs_mod.ui.framework.elements.input.UITrackpad;
 import mchorse.bbs_mod.ui.framework.elements.input.list.UIStringList;
 import mchorse.bbs_mod.ui.utils.UI;
 import mchorse.bbs_mod.ui.utils.UIConstants;
 import mchorse.bbs_mod.ui.utils.presets.UIDataContextMenu;
-import mchorse.bbs_mod.ui.utils.icons.Icons;
 import mchorse.bbs_mod.utils.colors.Colors;
 import mchorse.bbs_mod.utils.pose.ModelPhysicsManager;
 
@@ -437,26 +437,15 @@ public class UIModelPhysicsFormPanel extends UIFormPanel<ModelForm>
                 return;
             }
 
-            this.getContext().replaceContextMenu((menu) ->
+            UISearchListContextMenu<String> menu = UISearchListContextMenu.strings(UIKeys.GENERAL_PICK_BONE, true, this.availableBones, (bone) ->
             {
-                menu.action(Icons.CLOSE, UIKeys.GENERAL_NONE, d.targetBone.isEmpty(), () ->
-                {
-                    d.targetBone = "";
-                    this.updateFields();
-                    this.commitChanges();
-                });
-
-                for (String bone : this.availableBones)
-                {
-                    boolean selected = bone.equals(d.targetBone);
-                    menu.action(Icons.LIMB, IKey.constant(bone), selected, () ->
-                    {
-                        d.targetBone = bone;
-                        this.updateFields();
-                        this.commitChanges();
-                    });
-                }
+                d.targetBone = bone;
+                this.updateFields();
+                this.commitChanges();
             });
+
+            this.getContext().replaceContextMenu(menu);
+            menu.set(d.targetBone);
         });
 
         UISection settings = new UISection(UIKeys.FORMS_EDITORS_MODEL_PHYSICS_SETTINGS);
@@ -702,21 +691,17 @@ public class UIModelPhysicsFormPanel extends UIFormPanel<ModelForm>
             return;
         }
 
-        this.getContext().replaceContextMenu((menu) ->
+        List<String> candidates = this.getEndCandidates(this.selectedBone);
+
+        if (candidates.isEmpty())
         {
-            List<String> candidates = this.getEndCandidates(this.selectedBone);
+            candidates = this.availableBones;
+        }
 
-            if (candidates.isEmpty())
-            {
-                candidates = this.availableBones;
-            }
+        UISearchListContextMenu<String> menu = UISearchListContextMenu.strings(UIKeys.GENERAL_PICK_BONE, false, candidates, callback);
 
-            for (String bone : candidates)
-            {
-                boolean selected = bone.equals(current);
-                menu.action(Icons.LIMB, IKey.constant(bone), selected, () -> callback.accept(bone));
-            }
-        });
+        this.getContext().replaceContextMenu(menu);
+        menu.set(current);
     }
 
     private void load()

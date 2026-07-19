@@ -655,6 +655,7 @@ public class UIKeys
     public static final IKey GENERAL_OK = L10n.lang("bbs.ui.ok");
     public static final IKey GENERAL_PASTE = L10n.lang("bbs.ui.paste");
     public static final IKey GENERAL_PICK = L10n.lang("bbs.ui.pick");
+    public static final IKey GENERAL_PICK_BONE = L10n.lang("bbs.ui.pick_bone");
     public static final IKey GENERAL_PRESETS = L10n.lang("bbs.ui.presets");
     public static final IKey GENERAL_REMOVE = L10n.lang("bbs.ui.remove");
     public static final IKey GENERAL_RENAME = L10n.lang("bbs.ui.rename");
@@ -837,7 +838,6 @@ public class UIKeys
     public static final IKey MODEL_EDITOR_CONFIG_OFF_HAND = L10n.lang("bbs.ui.model_editor.config.off_hand");
     public static final IKey MODEL_EDITOR_CONFIG_ON_CPU = L10n.lang("bbs.ui.model_editor.config.on_cpu");
     public static final IKey MODEL_EDITOR_CONFIG_OPTIONS = L10n.lang("bbs.ui.model_editor.config.options");
-    public static final IKey MODEL_EDITOR_CONFIG_PICK_BONE = L10n.lang("bbs.ui.model_editor.config.pick_bone");
     public static final IKey MODEL_EDITOR_CONFIG_PICK_TEXTURE = L10n.lang("bbs.ui.model_editor.config.pick_texture");
     public static final IKey MODEL_EDITOR_CONFIG_PICKING_OVERRIDES = L10n.lang("bbs.ui.model_editor.config.picking_overrides");
     public static final IKey MODEL_EDITOR_CONFIG_POSE_GROUP = L10n.lang("bbs.ui.model_editor.config.pose_group");

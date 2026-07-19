@@ -1,13 +1,16 @@
 package mchorse.bbs_mod.ui.framework.elements.context;
 
 import mchorse.bbs_mod.l10n.keys.IKey;
+import mchorse.bbs_mod.ui.UIKeys;
 import mchorse.bbs_mod.ui.framework.UIContext;
 import mchorse.bbs_mod.ui.framework.elements.UIElement;
 import mchorse.bbs_mod.ui.framework.elements.input.list.UILabelList;
 import mchorse.bbs_mod.ui.framework.elements.input.list.UISearchList;
 import mchorse.bbs_mod.ui.utils.Label;
 
+import java.util.ArrayList;
 import java.util.Collection;
+import java.util.List;
 import java.util.function.Consumer;
 
 /**
@@ -27,6 +30,27 @@ public class UISearchListContextMenu <T> extends UIContextMenu
     public UISearchList<Label<T>> labels;
 
     private Consumer<Label<T>> callback;
+
+    /**
+     * The common case of picking one string out of a collection of plain string keys,
+     * with an optional localized "None" entry (empty string value) for clearable picks.
+     */
+    public static UISearchListContextMenu<String> strings(IKey title, boolean allowNone, Collection<String> keys, Consumer<String> callback)
+    {
+        List<Label<String>> labels = new ArrayList<>();
+
+        if (allowNone)
+        {
+            labels.add(new Label<>(UIKeys.GENERAL_NONE, ""));
+        }
+
+        for (String key : keys)
+        {
+            labels.add(new Label<>(IKey.raw(key), key));
+        }
+
+        return new UISearchListContextMenu<>(title, labels, (label) -> callback.accept(label.value));
+    }
 
     public UISearchListContextMenu(IKey title, Collection<Label<T>> keys, Consumer<Label<T>> callback)
     {

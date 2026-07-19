@@ -31,7 +31,6 @@ import mchorse.bbs_mod.ui.framework.elements.input.text.UITextbox;
 import mchorse.bbs_mod.ui.model_editor.IModelEditor;
 import mchorse.bbs_mod.ui.model_editor.UIModelEditorPanel;
 import mchorse.bbs_mod.ui.model_editor.UIModelEditorRenderer;
-import mchorse.bbs_mod.ui.utils.Label;
 import mchorse.bbs_mod.ui.utils.UI;
 import mchorse.bbs_mod.ui.utils.UIConstants;
 import mchorse.bbs_mod.ui.utils.icons.Icon;
@@ -39,7 +38,6 @@ import mchorse.bbs_mod.ui.utils.icons.Icons;
 import mchorse.bbs_mod.utils.CollectionUtils;
 import mchorse.bbs_mod.utils.Direction;
 
-import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.function.Consumer;
@@ -255,7 +253,7 @@ public class UIModelConfigEditor extends UIPanelBase<UIScrollView> implements IM
         this.culling = new UIToggle(UIKeys.MODEL_EDITOR_CONFIG_CULLING, (b) -> this.editConfig((config) -> config.culling.set(b.getValue())));
         this.onCpu = new UIToggle(UIKeys.MODEL_EDITOR_CONFIG_ON_CPU, (b) -> this.editConfig((config) -> config.onCpu.set(b.getValue())));
         this.poseGroup = new UITextbox(1000, (string) -> this.editConfig((config) -> config.poseGroup.set(string)));
-        this.anchor = new UIButton(UIKeys.MODEL_EDITOR_CONFIG_PICK_BONE, (b) ->
+        this.anchor = new UIButton(UIKeys.GENERAL_PICK_BONE, (b) ->
         {
             this.pickBone(this.config().anchor.get(), true, (bone) -> this.editConfig((config) -> config.anchor.set(bone)));
         });
@@ -382,7 +380,7 @@ public class UIModelConfigEditor extends UIPanelBase<UIScrollView> implements IM
             this.editConfig((config) -> config.lookAt.set(b.getValue() ? new View() : null));
             this.fillLookAt();
         });
-        this.lookAtBone = new UIButton(UIKeys.MODEL_EDITOR_CONFIG_PICK_BONE, (b) ->
+        this.lookAtBone = new UIButton(UIKeys.GENERAL_PICK_BONE, (b) ->
         {
             View view = this.config().lookAt.get();
 
@@ -562,19 +560,7 @@ public class UIModelConfigEditor extends UIPanelBase<UIScrollView> implements IM
 
     public void pickBone(String current, boolean allowNone, Consumer<String> callback)
     {
-        List<Label<String>> labels = new ArrayList<>();
-
-        if (allowNone)
-        {
-            labels.add(new Label<>(UIKeys.GENERAL_NONE, ""));
-        }
-
-        for (String key : this.model().getGroupKeysInHierarchyOrder())
-        {
-            labels.add(new Label<>(IKey.raw(key), key));
-        }
-
-        UISearchListContextMenu<String> menu = new UISearchListContextMenu<>(UIKeys.MODEL_EDITOR_CONFIG_PICK_BONE, labels, (label) -> callback.accept(label.value));
+        UISearchListContextMenu<String> menu = UISearchListContextMenu.strings(UIKeys.GENERAL_PICK_BONE, allowNone, this.model().getGroupKeysInHierarchyOrder(), callback);
 
         this.getContext().replaceContextMenu(menu);
         menu.set(current);
@@ -857,7 +843,7 @@ public class UIModelConfigEditor extends UIPanelBase<UIScrollView> implements IM
 
         if (view != null)
         {
-            this.lookAtBone.label = view.headBone.isEmpty() ? UIKeys.MODEL_EDITOR_CONFIG_PICK_BONE : IKey.raw(view.headBone);
+            this.lookAtBone.label = view.headBone.isEmpty() ? UIKeys.GENERAL_PICK_BONE : IKey.raw(view.headBone);
             this.lookAtPitch.setValue(view.pitch);
             this.lookAtLimit.setValue(view.constraint);
         }
