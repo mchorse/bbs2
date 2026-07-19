@@ -7,11 +7,11 @@ import mchorse.bbs_mod.cubic.render.CubicRenderer.PivotFrame;
 import mchorse.bbs_mod.cubic.render.ModelPivotFrames;
 import mchorse.bbs_mod.data.types.MapType;
 import mchorse.bbs_mod.forms.forms.Form;
+import mchorse.bbs_mod.graphics.Draw;
 import mchorse.bbs_mod.graphics.UnitSphere;
 import mchorse.bbs_mod.ui.framework.elements.utils.StencilMap;
 import mchorse.bbs_mod.utils.MathUtils;
 import net.minecraft.client.render.BufferBuilder;
-import net.minecraft.client.render.BufferRenderer;
 import net.minecraft.client.render.GameRenderer;
 import net.minecraft.client.render.Tessellator;
 import net.minecraft.client.render.VertexFormat;
@@ -274,7 +274,7 @@ public final class ModelIKDebug
                 addLine(lines, matrix, pts.get(1), pole, POLE, 0.4F * a);
             }
 
-            BufferRenderer.drawWithGlobalProgram(lines.end());
+            Draw.drawBuffer(lines);
         }
 
         /* Solid spheres: the goal (controller) and pole are always drawn; the

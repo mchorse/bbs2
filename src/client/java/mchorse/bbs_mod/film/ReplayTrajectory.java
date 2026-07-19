@@ -5,13 +5,13 @@ import mchorse.bbs_mod.BBSModClient;
 import mchorse.bbs_mod.camera.data.Point;
 import mchorse.bbs_mod.film.replays.Replay;
 import mchorse.bbs_mod.forms.entities.IEntity;
+import mchorse.bbs_mod.graphics.Draw;
 import mchorse.bbs_mod.ui.framework.UIScreen;
 import mchorse.bbs_mod.utils.colors.Colors;
 import mchorse.bbs_mod.utils.keyframes.KeyframeChannel;
 import net.fabricmc.fabric.api.client.rendering.v1.WorldRenderContext;
 import net.minecraft.client.MinecraftClient;
 import net.minecraft.client.render.BufferBuilder;
-import net.minecraft.client.render.BufferRenderer;
 import net.minecraft.client.render.Camera;
 import net.minecraft.client.render.GameRenderer;
 import net.minecraft.client.render.Tessellator;
@@ -96,8 +96,7 @@ public class ReplayTrajectory
             }
         }
 
-        BufferRenderer.drawWithGlobalProgram(builder.end());
-
+        Draw.drawBuffer(builder);
         RenderSystem.enableDepthTest();
     }
 

@@ -11,7 +11,6 @@ import mchorse.bbs_mod.graphics.Draw;
 import mchorse.bbs_mod.ui.framework.elements.utils.StencilMap;
 import mchorse.bbs_mod.utils.MathUtils;
 import net.minecraft.client.render.BufferBuilder;
-import net.minecraft.client.render.BufferRenderer;
 import net.minecraft.client.render.GameRenderer;
 import net.minecraft.client.render.Tessellator;
 import net.minecraft.client.render.VertexFormat;
@@ -193,7 +192,7 @@ public final class ModelPhysicsDebug
             }
         }
 
-        BufferRenderer.drawWithGlobalProgram(builder.end());
+        Draw.drawBuffer(builder);
 
         stack.pop();
 
@@ -297,7 +296,7 @@ public final class ModelPhysicsDebug
             addLine(lines, matrix, tip, target, TARGET, 0.4F * a);
         }
 
-        BufferRenderer.drawWithGlobalProgram(lines.end());
+        Draw.drawBuffer(lines);
 
         /* Solid spheres: the pinned anchor, joints, the simulated tip and the attach bone. */
         BufferBuilder dots = Tessellator.getInstance().getBuffer();
@@ -317,7 +316,7 @@ public final class ModelPhysicsDebug
             orb(dots, stack, target, unit * 0.12F, TARGET, a);
         }
 
-        BufferRenderer.drawWithGlobalProgram(dots.end());
+        Draw.drawBuffer(dots);
     }
 
     /**
@@ -362,7 +361,7 @@ public final class ModelPhysicsDebug
             tips.add(end);
         }
 
-        BufferRenderer.drawWithGlobalProgram(lines.end());
+        Draw.drawBuffer(lines);
 
         BufferBuilder dots = Tessellator.getInstance().getBuffer();
         dots.begin(VertexFormat.DrawMode.TRIANGLES, VertexFormats.POSITION_COLOR);
@@ -372,7 +371,7 @@ public final class ModelPhysicsDebug
             orb(dots, stack, end, unit * 0.05F, WIND, a);
         }
 
-        BufferRenderer.drawWithGlobalProgram(dots.end());
+        Draw.drawBuffer(dots);
     }
 
     /**

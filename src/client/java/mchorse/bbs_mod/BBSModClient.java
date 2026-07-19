@@ -509,7 +509,7 @@ public class BBSModClient implements ClientModInitializer
 
                     RenderSystem.setShader(GameRenderer::getPositionColorProgram);
 
-                    BufferRenderer.drawWithGlobalProgram(builder.end());
+                    Draw.drawBuffer(builder);
                     RenderSystem.disableDepthTest();
 
                     stack.pop();

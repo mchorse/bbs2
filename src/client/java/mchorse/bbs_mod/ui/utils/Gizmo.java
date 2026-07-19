@@ -24,7 +24,6 @@ import net.minecraft.client.gl.GlUniform;
 import net.minecraft.client.gl.ShaderProgram;
 import net.minecraft.client.gl.VertexBuffer;
 import net.minecraft.client.render.BufferBuilder;
-import net.minecraft.client.render.BufferRenderer;
 import net.minecraft.client.render.GameRenderer;
 import net.minecraft.client.render.Tessellator;
 import net.minecraft.client.render.VertexFormat;
@@ -677,7 +676,7 @@ public class Gizmo
 
         RenderSystem.setShader(GameRenderer::getPositionColorProgram);
         RenderSystem.depthFunc(GL11.GL_ALWAYS);
-        BufferRenderer.drawWithGlobalProgram(builder.end());
+        Draw.drawBuffer(builder);
         RenderSystem.depthFunc(GL11.GL_LEQUAL);
     }
 
@@ -883,8 +882,8 @@ public class Gizmo
                 builder.vertex(mat, x1, 0, z1).color(r, g, b, a).next();
             }
         }
-        
-        BufferRenderer.drawWithGlobalProgram(builder.end());
+
+        Draw.drawBuffer(builder);
 
         float lineThickness = 0.005F * scale;
         builder.begin(VertexFormat.DrawMode.TRIANGLES, VertexFormats.POSITION_COLOR);
@@ -915,7 +914,7 @@ public class Gizmo
         builder.vertex(mat, ex - p2.x, 0, ez - p2.z).color(r, g, b, 1F).next();
         builder.vertex(mat, ex + p2.x, 0, ez + p2.z).color(r, g, b, 1F).next();
 
-        BufferRenderer.drawWithGlobalProgram(builder.end());
+        Draw.drawBuffer(builder);
 
         RenderSystem.enableCull();
         RenderSystem.depthFunc(GL11.GL_LEQUAL);
@@ -1125,7 +1124,7 @@ public class Gizmo
             RenderSystem.setShader(GameRenderer::getPositionColorProgram);
             RenderSystem.depthFunc(GL11.GL_ALWAYS);
 
-            BufferRenderer.drawWithGlobalProgram(builder.end());
+            Draw.drawBuffer(builder);
 
             RenderSystem.depthFunc(GL11.GL_LEQUAL);
         }
@@ -1357,7 +1356,7 @@ public class Gizmo
         {
             RenderSystem.setShader(GameRenderer::getPositionColorProgram);
 
-            BufferRenderer.drawWithGlobalProgram(builder.end());
+            Draw.drawBuffer(builder);
         }
 
         RenderSystem.enableDepthTest();
