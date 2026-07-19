@@ -3,12 +3,44 @@ package mchorse.bbs_mod.utils.keyframes.factories;
 import mchorse.bbs_mod.data.types.BaseType;
 import mchorse.bbs_mod.utils.interps.IInterp;
 import mchorse.bbs_mod.utils.interps.Interpolations;
+import mchorse.bbs_mod.utils.joml.Matrices;
 import mchorse.bbs_mod.utils.keyframes.Keyframe;
 import mchorse.bbs_mod.utils.pose.Transform;
+
+import java.util.List;
 
 public class TransformKeyframeFactory implements IKeyframeFactory<Transform>
 {
     private Transform i = new Transform();
+
+    /**
+     * Re-branch each r2-folded keyframe's euler toward its predecessor so the
+     * channel interpolates the same arcs the removed two-rotation pipeline swept.
+     * Values without the fold flag are left untouched (their branch is authored)
+     * but still serve as reference anchors.
+     */
+    static void restoreRotationContinuity(List<? extends Keyframe<? extends Transform>> keyframes)
+    {
+        Transform previous = null;
+
+        for (Keyframe<? extends Transform> keyframe : keyframes)
+        {
+            Transform value = keyframe.getValue();
+
+            if (value == null)
+            {
+                continue;
+            }
+
+            if (value.foldedRotation && previous != null)
+            {
+                Matrices.makeEulerContinuousZYX(value.rotate, previous.rotate);
+            }
+
+            value.foldedRotation = false;
+            previous = value;
+        }
+    }
 
     @Override
     public Transform fromData(BaseType data)
@@ -39,6 +71,12 @@ public class TransformKeyframeFactory implements IKeyframeFactory<Transform>
     public Transform copy(Transform value)
     {
         return value.copy();
+    }
+
+    @Override
+    public void postProcessLoaded(List<Keyframe<Transform>> keyframes)
+    {
+        restoreRotationContinuity(keyframes);
     }
 
     @Override

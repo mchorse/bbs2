@@ -6,6 +6,8 @@ import mchorse.bbs_mod.utils.interps.Interpolations;
 import mchorse.bbs_mod.utils.keyframes.Keyframe;
 import mchorse.bbs_mod.utils.pose.PoseTransform;
 
+import java.util.List;
+
 public class PoseTransformKeyframeFactory implements IKeyframeFactory<PoseTransform>
 {
     private PoseTransform i = new PoseTransform();
@@ -39,6 +41,12 @@ public class PoseTransformKeyframeFactory implements IKeyframeFactory<PoseTransf
     public PoseTransform copy(PoseTransform value)
     {
         return (PoseTransform) value.copy();
+    }
+
+    @Override
+    public void postProcessLoaded(List<Keyframe<PoseTransform>> keyframes)
+    {
+        TransformKeyframeFactory.restoreRotationContinuity(keyframes);
     }
 
     @Override

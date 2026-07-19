@@ -4,6 +4,8 @@ import mchorse.bbs_mod.BBSMod;
 import mchorse.bbs_mod.data.DataToString;
 import mchorse.bbs_mod.data.types.BaseType;
 import mchorse.bbs_mod.data.types.MapType;
+import mchorse.bbs_mod.utils.presets.converters.IPresetConverter;
+import mchorse.bbs_mod.utils.presets.converters.PoseKeyframesConverter;
 
 import java.io.File;
 import java.io.IOException;
@@ -20,12 +22,13 @@ public class PresetManager
     public static final PresetManager PARTICLE_LAYOUTS = new PresetManager(BBSMod.getSettingsPath("presets/particle_layouts"));
     public static final PresetManager BODY_PARTS = new PresetManager(BBSMod.getSettingsPath("presets/body_parts"));
     public static final PresetManager TEXTURES = new PresetManager(BBSMod.getSettingsPath("presets/textures"));
-    public static final PresetManager KEYFRAMES = new PresetManager(BBSMod.getSettingsPath("presets/keyframes"));
+    public static final PresetManager KEYFRAMES = new PresetManager(BBSMod.getSettingsPath("presets/keyframes")).converters(new PoseKeyframesConverter());
     public static final PresetManager GUNS = new PresetManager(BBSMod.getSettingsPath("presets/guns"));
     public static final PresetManager ANIMATION_STATES = new PresetManager(BBSMod.getSettingsPath("presets/animation_states"));
 
     private final File folder;
     private final Path rootPath;
+    private final List<IPresetConverter> converters = new ArrayList<>();
 
     public PresetManager(File folder)
     {
@@ -46,9 +49,47 @@ public class PresetManager
         this.rootPath = p;
     }
 
+    /**
+     * Register conversion layers for this category, applied in order by
+     * {@link #convert(MapType)} to every preset that comes in.
+     */
+    public PresetManager converters(IPresetConverter... converters)
+    {
+        this.converters.addAll(Arrays.asList(converters));
+
+        return this;
+    }
+
     public File getFolder()
     {
         return this.folder;
+    }
+
+    /**
+     * Bring preset data up to the format the current code reads.
+     *
+     * Every converter decides for itself whether the data is old (presets have
+     * no version stamp), so data that's already current passes through
+     * untouched. This runs on everything that reaches a consumer, whether it
+     * came from a preset file or the clipboard, and is never written back — the
+     * file on disk keeps its original format.
+     */
+    public MapType convert(MapType data)
+    {
+        if (data == null)
+        {
+            return null;
+        }
+
+        for (IPresetConverter converter : this.converters)
+        {
+            if (converter.isOld(data))
+            {
+                data = converter.convert(data);
+            }
+        }
+
+        return data;
     }
 
     public MapType load(String id)
@@ -66,7 +107,7 @@ public class PresetManager
 
             if (read.isMap())
             {
-                return read.asMap();
+                return this.convert(read.asMap());
             }
         }
         catch (Exception e)

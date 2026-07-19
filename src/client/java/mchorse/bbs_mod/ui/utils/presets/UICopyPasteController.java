@@ -80,7 +80,9 @@ public class UICopyPasteController
 
         if (type != null)
         {
-            this.consumer.paste(type, mouseX, mouseY);
+            /* Clipboard data is preset data too - it can just as well come from
+             * an older version of the mod, so it goes through the same layer */
+            this.consumer.paste(this.manager.convert(type), mouseX, mouseY);
         }
 
         return type != null;

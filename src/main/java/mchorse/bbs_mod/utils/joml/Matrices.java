@@ -223,6 +223,49 @@ public class Matrices
     }
 
     /**
+     * Rewrite a ZYX euler triple into the equivalent representation nearest the
+     * reference (the euler filter). A rotation has two ZYX solution families —
+     * {@code (x, y, z)} and {@code (x + PI, PI - y, z + PI)} — each shiftable by
+     * full turns per axis; a decomposition picks its canonical one with no regard
+     * for neighbors, so consecutive decomposed keyframes can jump branches and
+     * interpolate through garbage even though every single one is correct. Both
+     * vectors are radians; {@code euler} is adjusted in place.
+     */
+    public static void makeEulerContinuousZYX(Vector3f euler, Vector3f reference)
+    {
+        float pi = (float) Math.PI;
+
+        float x = nearestTurn(euler.x, reference.x);
+        float y = nearestTurn(euler.y, reference.y);
+        float z = nearestTurn(euler.z, reference.z);
+        float flippedX = nearestTurn(euler.x + pi, reference.x);
+        float flippedY = nearestTurn(pi - euler.y, reference.y);
+        float flippedZ = nearestTurn(euler.z + pi, reference.z);
+
+        float distance = Math.abs(x - reference.x) + Math.abs(y - reference.y) + Math.abs(z - reference.z);
+        float flippedDistance = Math.abs(flippedX - reference.x) + Math.abs(flippedY - reference.y) + Math.abs(flippedZ - reference.z);
+
+        if (flippedDistance < distance)
+        {
+            euler.set(flippedX, flippedY, flippedZ);
+        }
+        else
+        {
+            euler.set(x, y, z);
+        }
+    }
+
+    /**
+     * The angle shifted by whole turns to land nearest the reference.
+     */
+    private static float nearestTurn(float angle, float reference)
+    {
+        float turn = (float) (Math.PI * 2D);
+
+        return angle - turn * Math.round((angle - reference) / turn);
+    }
+
+    /**
      * Extracts the component of {@code q} that rotates around {@code axis}
      * (the swing-twist decomposition's twist part). {@code axis} must be
      * normalized. Returns identity when the twist is undefined (180° swing).

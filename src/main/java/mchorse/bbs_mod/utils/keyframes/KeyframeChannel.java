@@ -360,6 +360,11 @@ public class KeyframeChannel <T> extends ValueList<Keyframe<T>>
         super.fromData(map.getList("keyframes"));
 
         this.sort();
+
+        if (factory != null)
+        {
+            factory.postProcessLoaded(this.getKeyframes());
+        }
     }
 
     public void copyKeyframes(KeyframeChannel<T> channel)

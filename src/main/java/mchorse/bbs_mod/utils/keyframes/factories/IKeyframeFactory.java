@@ -4,6 +4,7 @@ import mchorse.bbs_mod.data.types.BaseType;
 import mchorse.bbs_mod.utils.interps.IInterp;
 import mchorse.bbs_mod.utils.keyframes.Keyframe;
 
+import java.util.List;
 import java.util.Objects;
 
 public interface IKeyframeFactory <T>
@@ -13,6 +14,15 @@ public interface IKeyframeFactory <T>
     public BaseType toData(T value);
 
     public T createEmpty();
+
+    /**
+     * Post-process a channel's keyframes right after they deserialized (sorted,
+     * values final). A single value parses in isolation, so factories whose
+     * legacy data migrates lossily against neighbors (the euler branch choice of
+     * an r2 fold) restore cross-keyframe continuity here.
+     */
+    public default void postProcessLoaded(List<Keyframe<T>> keyframes)
+    {}
 
     public default boolean compare(Object a, Object b)
     {

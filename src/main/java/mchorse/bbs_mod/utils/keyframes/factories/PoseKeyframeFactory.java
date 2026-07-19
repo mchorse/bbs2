@@ -3,11 +3,15 @@ package mchorse.bbs_mod.utils.keyframes.factories;
 import mchorse.bbs_mod.data.types.BaseType;
 import mchorse.bbs_mod.utils.interps.IInterp;
 import mchorse.bbs_mod.utils.interps.Interpolations;
+import mchorse.bbs_mod.utils.joml.Matrices;
 import mchorse.bbs_mod.utils.keyframes.Keyframe;
 import mchorse.bbs_mod.utils.pose.Pose;
 import mchorse.bbs_mod.utils.pose.PoseTransform;
 
+import java.util.HashMap;
 import java.util.HashSet;
+import java.util.List;
+import java.util.Map;
 import java.util.Set;
 
 public class PoseKeyframeFactory implements IKeyframeFactory<Pose>
@@ -45,6 +49,45 @@ public class PoseKeyframeFactory implements IKeyframeFactory<Pose>
     public Pose copy(Pose value)
     {
         return value.copy();
+    }
+
+    /**
+     * The whole-pose counterpart of {@link TransformKeyframeFactory}'s continuity
+     * pass, run per bone across the keyframes. The reference is the bone's
+     * transform in the immediately previous keyframe only: a bone absent there
+     * interpolates from the default transform, whose canonical branch is already
+     * the natural neighbor.
+     */
+    @Override
+    public void postProcessLoaded(List<Keyframe<Pose>> keyframes)
+    {
+        Map<String, PoseTransform> previous = new HashMap<>();
+
+        for (Keyframe<Pose> keyframe : keyframes)
+        {
+            Pose pose = keyframe.getValue();
+
+            if (pose == null)
+            {
+                continue;
+            }
+
+            for (Map.Entry<String, PoseTransform> entry : pose.transforms.entrySet())
+            {
+                PoseTransform transform = entry.getValue();
+                PoseTransform reference = previous.get(entry.getKey());
+
+                if (transform.foldedRotation && reference != null)
+                {
+                    Matrices.makeEulerContinuousZYX(transform.rotate, reference.rotate);
+                }
+
+                transform.foldedRotation = false;
+            }
+
+            previous.clear();
+            previous.putAll(pose.transforms);
+        }
     }
 
     @Override

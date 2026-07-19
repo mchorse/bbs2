@@ -71,6 +71,7 @@ import mchorse.bbs_mod.utils.colors.Colors;
 import mchorse.bbs_mod.utils.keyframes.Keyframe;
 import mchorse.bbs_mod.utils.keyframes.KeyframeChannel;
 import mchorse.bbs_mod.utils.keyframes.factories.KeyframeFactories;
+import mchorse.bbs_mod.utils.presets.PresetManager;
 import mchorse.bbs_mod.utils.pose.Transform;
 import net.minecraft.client.MinecraftClient;
 import net.minecraft.util.hit.BlockHitResult;
@@ -953,7 +954,9 @@ public class UIReplayList extends UIList<ReplayListEntry>
             return;
         }
 
-        Map<String, UIKeyframes.PastedKeyframes> parsedKeyframes = UIKeyframes.parseKeyframes(data);
+        /* Read straight off the clipboard rather than through the copy/paste
+         * controller, so the preset conversion layer is applied here by hand */
+        Map<String, UIKeyframes.PastedKeyframes> parsedKeyframes = UIKeyframes.parseKeyframes(PresetManager.KEYFRAMES.convert(data));
 
         if (parsedKeyframes.isEmpty())
         {
@@ -980,8 +983,10 @@ public class UIReplayList extends UIList<ReplayListEntry>
                     }
 
                     /* Otherwise the id is a form property path — the animation
-                     * lives in the replay's cluster, so target its channel there */
-                    if (channel == null && FormUtils.getValue(replay.form.get(), id) instanceof BaseKeyframeFactoryValue<?> formProperty && formProperty.getFactory() == pastedKeyframes.factory)
+                     * lives in the replay's cluster, so target its channel there.
+                     * The leaf is materialized on the way in: pose bones and
+                     * material textures only exist once something touches them */
+                    if (channel == null && FormUtils.getOrCreateValue(replay.form.get(), id) instanceof BaseKeyframeFactoryValue<?> formProperty && formProperty.getFactory() == pastedKeyframes.factory)
                     {
                         channel = replay.animation.getOrCreate(replay.form.get(), id);
                     }

@@ -127,6 +127,7 @@ public class UIKeyframes extends UIElement
     private SheetCache cache;
 
     private UICopyPasteController copyPasteController;
+    private IMissingTrackPaste missingTrack;
 
     private UIDraggable labelResizer;
 
@@ -954,6 +955,16 @@ public class UIKeyframes extends UIElement
             }
         }
 
+        /* Parsed outside a channel, so the channel-load post-pass (legacy euler
+         * continuity across neighbors) runs here instead */
+        for (PastedKeyframes pastedKeyframes : temp.values())
+        {
+            if (pastedKeyframes.factory != null)
+            {
+                pastedKeyframes.factory.postProcessLoaded(pastedKeyframes.keyframes);
+            }
+        }
+
         return temp;
     }
 
@@ -1008,7 +1019,9 @@ public class UIKeyframes extends UIElement
 
         this.currentGraph.clearSelection();
 
-        if (keyframes.size() == 1)
+        /* With no rows at all there's nothing to drop a single track onto, so it
+         * takes the multi-track route and gets a track of its own instead */
+        if (keyframes.size() == 1 && !sheets.isEmpty())
         {
             String key = keyframes.keySet().iterator().next();
             UIKeyframeSheet current = this.currentGraph.getSheet(mouseY);
@@ -1029,7 +1042,7 @@ public class UIKeyframes extends UIElement
         }
         else
         {
-            pasteAllKeyframes(sheets, keyframes, offset);
+            pasteAllKeyframes(sheets, keyframes, offset, this.missingTrack);
         }
 
         this.currentGraph.pickSelected();
@@ -1041,6 +1054,16 @@ public class UIKeyframes extends UIElement
      * and everything else keeps its distance to it.
      */
     public static void pasteAllKeyframes(List<UIKeyframeSheet> sheets, Map<String, PastedKeyframes> keyframes, float offset)
+    {
+        pasteAllKeyframes(sheets, keyframes, offset, null);
+    }
+
+    /**
+     * Tracks that no sheet matches are handed to {@code missingTrack} (when
+     * given), so an editor whose tracks are created on demand can take them in
+     * rather than drop them.
+     */
+    public static void pasteAllKeyframes(List<UIKeyframeSheet> sheets, Map<String, PastedKeyframes> keyframes, float offset, IMissingTrackPaste missingTrack)
     {
         float min = Float.MAX_VALUE;
 
@@ -1059,6 +1082,8 @@ public class UIKeyframes extends UIElement
         for (Map.Entry<String, PastedKeyframes> entry : keyframes.entrySet())
         {
             float entryMin = entry.getValue().keyframes.get(0).getTick();
+            float d = min == Float.MAX_VALUE ? 0F : entryMin - min;
+            boolean pasted = false;
 
             for (UIKeyframeSheet property : sheets)
             {
@@ -1067,41 +1092,64 @@ public class UIKeyframes extends UIElement
                     continue;
                 }
 
-                float d = min == Float.MAX_VALUE ? 0F : entryMin - min;
-
                 pasteKeyframesTo(property, entry.getValue(), offset + d);
+
+                pasted = true;
+            }
+
+            if (!pasted && missingTrack != null)
+            {
+                missingTrack.paste(entry.getKey(), entry.getValue(), offset + d);
             }
         }
     }
 
-    public static void pasteKeyframesTo(UIKeyframeSheet sheet, PastedKeyframes pastedKeyframes, float offset)
+    /**
+     * Insert the pasted keyframes into the channel, the earliest landing at
+     * {@code offset} and the rest keeping their distance to it. Mismatched
+     * factories insert nothing.
+     */
+    public static List<Keyframe> pasteKeyframesTo(KeyframeChannel channel, PastedKeyframes pastedKeyframes, float offset)
     {
-        if (sheet.channel.getFactory() != pastedKeyframes.factory)
+        List<Keyframe> pasted = new ArrayList<>();
+
+        if (channel.getFactory() != pastedKeyframes.factory)
         {
-            return;
+            return pasted;
         }
 
         float firstX = pastedKeyframes.keyframes.get(0).getTick();
-        List<Keyframe> toSelect = new ArrayList<>();
 
         for (Keyframe keyframe : pastedKeyframes.keyframes)
         {
             keyframe.setTick(keyframe.getTick() - firstX + offset);
 
-            int index = sheet.channel.insert(keyframe.getTick(), keyframe.getValue());
-            Keyframe inserted = sheet.channel.get(index);
+            int index = channel.insert(keyframe.getTick(), keyframe.getValue());
+            Keyframe inserted = channel.get(index);
 
             inserted.copy(keyframe);
-            toSelect.add(inserted);
+            pasted.add(inserted);
         }
 
-        for (Keyframe select : toSelect)
+        return pasted;
+    }
+
+    public static void pasteKeyframesTo(UIKeyframeSheet sheet, PastedKeyframes pastedKeyframes, float offset)
+    {
+        for (Keyframe select : pasteKeyframesTo(sheet.channel, pastedKeyframes, offset))
         {
             sheet.selection.add(sheet.channel.getKeyframes().indexOf(select));
         }
     }
 
     /* Getters & setters */
+
+    public UIKeyframes missingTrack(IMissingTrackPaste missingTrack)
+    {
+        this.missingTrack = missingTrack;
+
+        return this;
+    }
 
     public UIKeyframes backgroundRenderer(Consumer<UIContext> backgroundRender)
     {
@@ -1730,6 +1778,16 @@ public class UIKeyframes extends UIElement
         {
             this.factory = factory;
         }
+    }
+
+    /**
+     * Takes in pasted tracks the timeline has no row for. Editors whose tracks
+     * are created on demand (a film replay's form animation) can attach the
+     * channel and fill it; without one those keyframes are dropped.
+     */
+    public static interface IMissingTrackPaste
+    {
+        public boolean paste(String id, PastedKeyframes keyframes, float offset);
     }
 
     private static class SheetCache

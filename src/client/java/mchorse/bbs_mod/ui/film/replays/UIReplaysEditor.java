@@ -1204,6 +1204,7 @@ public class UIReplaysEditor extends UIElement
 
             editor.view.rulerRenderer((context) -> renderRuler(context, editor.view, this.filmPanel.cameraEditor, this.film.camera, 0));
             editor.view.duration(() -> this.film.camera.calculateDuration());
+            editor.view.missingTrack(this::pasteMissingTrack);
             editor.view.context(menu ->
             {
                 /* Pinned above the keyframe editor's own actions (default order is -1) */
@@ -1280,6 +1281,43 @@ public class UIReplaysEditor extends UIElement
 
             this.replaySheets = this.replaceSheets(previous, editor);
         }
+    }
+
+    /**
+     * Take in a pasted track the timeline has no row for. Form animation lives
+     * in the replay's cluster, so its channel can be attached on demand - which
+     * is what lets a whole pose be pasted onto a replay that has no bone tracks
+     * yet. The leaf is materialized first: a form that was never posed has no
+     * bone child to resolve the path against.
+     */
+    private boolean pasteMissingTrack(String id, UIKeyframes.PastedKeyframes pasted, float offset)
+    {
+        Replay replay = this.getReplay();
+
+        if (replay == null)
+        {
+            return false;
+        }
+
+        Form root = replay.form.get();
+
+        if (!(FormUtils.getOrCreateValue(root, id) instanceof BaseKeyframeFactoryValue<?> property) || property.getFactory() != pasted.factory)
+        {
+            return false;
+        }
+
+        KeyframeChannel channel = this.filmPanel.getEditorState().getActiveAnimation(property).getOrCreate(root, id);
+
+        if (channel == null)
+        {
+            return false;
+        }
+
+        BaseValue.edit(channel, (c) -> UIKeyframes.pasteKeyframesTo(c, pasted, offset));
+
+        this.filmPanel.getEditorState().markTracksChanged();
+
+        return true;
     }
 
     /**
