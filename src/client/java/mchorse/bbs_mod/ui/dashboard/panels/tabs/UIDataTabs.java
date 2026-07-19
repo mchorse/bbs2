@@ -29,6 +29,10 @@ public class UIDataTabs extends UIElement
     private final ArrayList<UIDataTabElement> tabs = new ArrayList<>();
     private int rightInsetPx;
 
+    /** Set when {@link #sync()} was skipped because the bar was hidden, meaning the tab strip
+     * no longer matches the panel's tabs and must be rebuilt once the bar is shown again. */
+    private boolean dirty = true;
+
     public UIDataTabs(UIDataDashboardPanel<?> panel)
     {
         this.panel = panel;
@@ -55,15 +59,35 @@ public class UIDataTabs extends UIElement
         this.scroll.relative(this).x(TABS_GAP).w(1F, -TABS_GAP * 2 - this.rightInsetPx).h(TABS_HEIGHT_PX);
     }
 
+    /**
+     * Apply the bar's visibility from the panel's current state (layout pass entry point).
+     * If tab changes were skipped while the bar was hidden, rebuild the strip on re-show
+     * so the bar doesn't come back empty or stale.
+     */
+    public void updateVisibility()
+    {
+        if (this.panel.isTabBarVisible() && this.dirty)
+        {
+            this.sync();
+        }
+        else
+        {
+            this.setVisible(this.panel.isTabBarVisible());
+        }
+    }
+
     public void sync()
     {
         if (!this.panel.isTabBarVisible())
         {
             this.setVisible(false);
+            this.dirty = true;
+
             return;
         }
 
         this.setVisible(true);
+        this.dirty = false;
 
         double scrollPos = this.scroll.scroll.getScroll();
         int count = this.panel.tabs.size();

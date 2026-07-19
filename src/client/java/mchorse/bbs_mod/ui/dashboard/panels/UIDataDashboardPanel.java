@@ -135,7 +135,7 @@ public abstract class UIDataDashboardPanel <T extends ValueGroup> extends UICRUD
             return;
         }
 
-        this.tabBar.setVisible(this.isTabBarVisible());
+        this.tabBar.updateVisibility();
 
         int tabsHeight = this.getContentTopOffsetPx();
         int sidebarWidth = Math.max(0, this.getSidebarWidthPx());
