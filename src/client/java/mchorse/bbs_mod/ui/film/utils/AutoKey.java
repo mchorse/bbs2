@@ -1,8 +1,17 @@
 package mchorse.bbs_mod.ui.film.utils;
 
+import mchorse.bbs_mod.film.replays.ReplayKeyframes;
+import mchorse.bbs_mod.settings.values.base.BaseKeyframeFactoryValue;
+import mchorse.bbs_mod.settings.values.base.BaseValue;
+import mchorse.bbs_mod.settings.values.core.ValuePoseTransform;
+import mchorse.bbs_mod.settings.values.core.ValuePoseTree;
+import mchorse.bbs_mod.ui.film.ICursor;
 import mchorse.bbs_mod.utils.keyframes.Keyframe;
 import mchorse.bbs_mod.utils.keyframes.KeyframeChannel;
 import mchorse.bbs_mod.utils.keyframes.KeyframeSegment;
+
+import java.util.Set;
+import java.util.TreeSet;
 
 /**
  * The auto-key primitive: find or create a keyframe at a tick in a channel,
@@ -47,5 +56,56 @@ public class AutoKey
         }
 
         return keyframe;
+    }
+
+    /**
+     * Auto-key backfill for a freshly created pose bone channel: insert a keyframe
+     * at every tick where any other bone of the same pose is already keyed in the
+     * cluster, so the new bone joins every existing pose column. Each keyframe seeds
+     * from the channel's own value at its tick (a fresh track holds one seed
+     * keyframe, so they all keep the bone's current state) — nothing visibly
+     * changes. Ticks the channel already keys are left as they are, and sibling
+     * channels are only read. No-op when auto-key mode is off or the property is
+     * not a pose bone.
+     */
+    public static <T> void backfillPoseColumns(ICursor cursor, ReplayKeyframes animation, BaseKeyframeFactoryValue<?> property, KeyframeChannel<T> channel)
+    {
+        if (!cursor.isAutoKey() || !(property.getParent() instanceof ValuePoseTree pose))
+        {
+            return;
+        }
+
+        /* The cluster keys channels by form-property path, and a pose bone's last
+         * path segment is its bone id — so a sibling's channel lives at the same
+         * path with only the bone swapped */
+        String path = channel.getId();
+        int cut = path.lastIndexOf('/');
+        String prefix = cut < 0 ? "" : path.substring(0, cut + 1);
+        Set<Float> ticks = new TreeSet<>();
+
+        for (BaseValue sibling : pose.getAll())
+        {
+            if (sibling == property || !(sibling instanceof ValuePoseTransform))
+            {
+                continue;
+            }
+
+            KeyframeChannel<?> other = animation.get(prefix + sibling.getId());
+
+            if (other == null)
+            {
+                continue;
+            }
+
+            for (Keyframe<?> keyframe : other.getKeyframes())
+            {
+                ticks.add(keyframe.getTick());
+            }
+        }
+
+        for (Float tick : ticks)
+        {
+            ensureKeyframe(channel, tick);
+        }
     }
 }

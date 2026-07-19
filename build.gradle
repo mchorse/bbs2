@@ -99,6 +99,10 @@ dependencies {
 	// Client source set on the test classpath, for client classes whose logic is pure
 	// (e.g. dope sheet group/summary selection model) — tests must not touch GL/Minecraft
 	testImplementation sourceSets.client.output
+
+	// JOML for tests that touch transform/pose values (Minecraft provides it at runtime,
+	// but loom's game libraries don't flow onto the plain-JVM test classpath)
+	testImplementation "org.joml:joml:1.10.5"
 }
 
 test {

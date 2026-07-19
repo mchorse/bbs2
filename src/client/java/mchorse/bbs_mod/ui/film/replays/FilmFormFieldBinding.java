@@ -95,6 +95,10 @@ public class FilmFormFieldBinding implements IFormFieldBinding
             if (c.isEmpty())
             {
                 c.insert(tick, c.getFactory().copy(property.get()));
+
+                /* Auto-key keys a fresh pose bone at every column its siblings already
+                 * key, so the whole pose stays keyed together */
+                AutoKey.backfillPoseColumns(this.filmPanel, animation, property, c);
             }
 
             AutoKey.ensureKeyframe(c, tick);

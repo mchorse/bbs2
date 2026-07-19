@@ -7,6 +7,7 @@ import mchorse.bbs_mod.film.BaseFilmController;
 import mchorse.bbs_mod.film.Film;
 import mchorse.bbs_mod.settings.values.base.BaseKeyframeFactoryValue;
 import mchorse.bbs_mod.ui.film.UIFilmPanel;
+import mchorse.bbs_mod.ui.film.utils.AutoKey;
 import mchorse.bbs_mod.ui.film.utils.UIFieldBinding;
 import mchorse.bbs_mod.ui.utils.Gizmo;
 import mchorse.bbs_mod.ui.utils.GizmoDrag;
@@ -862,6 +863,10 @@ public class UIReplaysEditorUtils
                 Object value = seed == null ? null : seed.get();
 
                 c.insert(tick, c.getFactory().copy(value == null ? property.getOriginalValue() : value));
+
+                /* Auto-key keys a fresh pose bone at every column its siblings already
+                 * key, so the whole pose stays keyed together */
+                AutoKey.backfillPoseColumns(panel, animation, property, c);
             }
         });
     }
