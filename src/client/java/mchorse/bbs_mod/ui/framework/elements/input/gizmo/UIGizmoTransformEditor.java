@@ -23,6 +23,7 @@ import mchorse.bbs_mod.ui.framework.elements.input.gizmo.ops.RotateKind;
 import mchorse.bbs_mod.ui.framework.elements.input.gizmo.ops.ScaleGizmo;
 import mchorse.bbs_mod.ui.framework.elements.input.gizmo.ops.TranslateGizmo;
 import mchorse.bbs_mod.ui.framework.elements.utils.FontRenderer;
+import mchorse.bbs_mod.ui.utils.Area;
 import mchorse.bbs_mod.ui.utils.Gizmo;
 import mchorse.bbs_mod.ui.utils.GizmoDrag;
 import mchorse.bbs_mod.ui.utils.TransformSpace;
@@ -1611,98 +1612,111 @@ public class UIGizmoTransformEditor extends UIElement implements GizmoContext
         }
 
         super.render(context);
+    }
 
-        if (this.session.editing)
+    /**
+     * Draws the drag readout as a viewport HUD: the operation/axis/space chip pinned to the top of
+     * the viewport, the live value at the cursor, and the typed-number echo. Rendered from
+     * {@link UITransformHandler}, which lives on the menu overlay — so it draws above every docked
+     * panel and anchors to the viewport rather than to this editor's own area, which is usually a
+     * small docked transform panel (where the chip used to end up buried under the other layers).
+     */
+    private void renderHud(UIContext context)
+    {
+        if (!this.session.editing)
         {
-            FontRenderer font = context.batcher.getFont();
-            String op = (this.session.mode == 0 ? UIKeys.TRANSFORMS_TRANSLATE : this.session.mode == 1 ? UIKeys.TRANSFORMS_SCALE : UIKeys.TRANSFORMS_ROTATE).get();
-            String target = this.editingTargetLabel();
-            String space = this.editingSpaceLabel();
+            return;
+        }
 
-            /* Chip row: the operation on the primary color, then what is
-             * grabbed (axis letters in their gizmo colors), then the editing
-             * space. The 5s account for textCard's box overhang at the
-             * default card offset. */
-            int gap = 2;
-            int rowWidth = font.getWidth(op) + 5 + gap + font.getWidth(target) + 5;
+        Area viewport = context.menu.viewport;
+        FontRenderer font = context.batcher.getFont();
+        String op = (this.session.mode == 0 ? UIKeys.TRANSFORMS_TRANSLATE : this.session.mode == 1 ? UIKeys.TRANSFORMS_SCALE : UIKeys.TRANSFORMS_ROTATE).get();
+        String target = this.editingTargetLabel();
+        String space = this.editingSpaceLabel();
 
-            if (space != null)
+        /* Chip row: the operation on the primary color, then what is grabbed
+         * (axis letters in their gizmo colors), then the editing space. Pinned to
+         * the top center of the viewport, like a Blender header. The 5s account
+         * for textCard's box overhang at the default card offset. */
+        int gap = 2;
+        int rowWidth = font.getWidth(op) + 5 + gap + font.getWidth(target) + 5;
+
+        if (space != null)
+        {
+            rowWidth += gap + font.getWidth(space) + 5;
+        }
+
+        int x = viewport.mx(rowWidth);
+        int y = viewport.y + 8;
+
+        context.batcher.textCard(op, x, y, Colors.WHITE, BBSColors.primaryColor(Colors.A50));
+        x += font.getWidth(op) + 5 + gap;
+        context.batcher.textCard(target, x, y, this.editingTargetColor(), Colors.A50);
+
+        if (space != null)
+        {
+            x += font.getWidth(target) + 5 + gap;
+            context.batcher.textCard(space, x, y, Colors.LIGHTEST_GRAY, Colors.A50);
+        }
+
+        /* Label echoed both at the cursor and (when typing) under the info row. */
+        String numericLabel = null;
+
+        if (this.session.axis != null)
+        {
+            Vector3f v = this.getValue();
+            float val = this.session.axis == Axis.X ? v.x : (this.session.axis == Axis.Y ? v.y : v.z);
+
+            if (this.session.mode == 2)
             {
-                rowWidth += gap + font.getWidth(space) + 5;
+                val = MathUtils.toDeg(val);
             }
 
-            int x = this.area.mx(rowWidth) + 3;
-            int y = this.area.my(font.getHeight());
+            String valueLabel = String.format(Locale.US, "%.2f", val);
 
-            context.batcher.textCard(op, x, y, Colors.WHITE, BBSColors.primaryColor(Colors.A50));
-            x += font.getWidth(op) + 5 + gap;
-            context.batcher.textCard(target, x, y, this.editingTargetColor(), Colors.A50);
-
-            if (space != null)
+            if (this.session.axis2 != null)
             {
-                x += font.getWidth(target) + 5 + gap;
-                context.batcher.textCard(space, x, y, Colors.LIGHTEST_GRAY, Colors.A50);
-            }
-
-            /* Label echoed both at the cursor and (when typing) under the info row. */
-            String numericLabel = null;
-
-            if (this.session.axis != null)
-            {
-                Vector3f v = this.getValue();
-                float val = this.session.axis == Axis.X ? v.x : (this.session.axis == Axis.Y ? v.y : v.z);
+                float val2 = this.session.axis2 == Axis.X ? v.x : (this.session.axis2 == Axis.Y ? v.y : v.z);
 
                 if (this.session.mode == 2)
                 {
-                    val = MathUtils.toDeg(val);
+                    val2 = MathUtils.toDeg(val2);
                 }
 
-                String valueLabel = String.format(Locale.US, "%.2f", val);
-
-                if (this.session.axis2 != null)
-                {
-                    float val2 = this.session.axis2 == Axis.X ? v.x : (this.session.axis2 == Axis.Y ? v.y : v.z);
-
-                    if (this.session.mode == 2)
-                    {
-                        val2 = MathUtils.toDeg(val2);
-                    }
-
-                    valueLabel += ", " + String.format(Locale.US, "%.2f", val2);
-                }
-
-                /* While typing, lead with the raw input so the user sees exactly
-                 * what they've entered, with the resulting value in parentheses. */
-                String cursorLabel = this.numeric.isActive()
-                    ? this.numeric.getDisplay() + " (" + valueLabel + ")"
-                    : valueLabel;
-
-                if (this.numeric.isActive())
-                {
-                    numericLabel = cursorLabel;
-                }
-
-                context.batcher.textCard(cursorLabel, context.mouseX + 12, context.mouseY + 12, Colors.WHITE, Colors.A50);
+                valueLabel += ", " + String.format(Locale.US, "%.2f", val2);
             }
-            else if (this.numeric.isActive())
+
+            /* While typing, lead with the raw input so the user sees exactly
+             * what they've entered, with the resulting value in parentheses. */
+            String cursorLabel = this.numeric.isActive()
+                ? this.numeric.getDisplay() + " (" + valueLabel + ")"
+                : valueLabel;
+
+            if (this.numeric.isActive())
             {
-                /* The view ring and the sphere have no single axis component to
-                 * echo, so show the typed angle, plus the aimed direction. */
-                String prefix = this.isSphereRotate() ? (this.session.trackballAxis == Axis.Y ? "X" : "Y") : "";
-
-                numericLabel = prefix + this.numeric.getDisplay() + "°";
-
-                context.batcher.textCard(numericLabel, context.mouseX + 12, context.mouseY + 12, Colors.WHITE, Colors.A50);
+                numericLabel = cursorLabel;
             }
 
-            /* Mirror the live numeric input on its own card right under the info row. */
-            if (numericLabel != null)
-            {
-                int nx = this.area.mx(font.getWidth(numericLabel));
-                int ny = y + font.getHeight() + 8;
+            context.batcher.textCard(cursorLabel, context.mouseX + 12, context.mouseY + 12, Colors.WHITE, Colors.A50);
+        }
+        else if (this.numeric.isActive())
+        {
+            /* The view ring and the sphere have no single axis component to
+             * echo, so show the typed angle, plus the aimed direction. */
+            String prefix = this.isSphereRotate() ? (this.session.trackballAxis == Axis.Y ? "X" : "Y") : "";
 
-                context.batcher.textCard(numericLabel, nx, ny, Colors.WHITE, BBSColors.primaryColor(Colors.A50));
-            }
+            numericLabel = prefix + this.numeric.getDisplay() + "°";
+
+            context.batcher.textCard(numericLabel, context.mouseX + 12, context.mouseY + 12, Colors.WHITE, Colors.A50);
+        }
+
+        /* Mirror the live numeric input on its own card right under the info row. */
+        if (numericLabel != null)
+        {
+            int nx = viewport.mx(font.getWidth(numericLabel));
+            int ny = y + font.getHeight() + 8;
+
+            context.batcher.textCard(numericLabel, nx, ny, Colors.WHITE, BBSColors.primaryColor(Colors.A50));
         }
     }
 
@@ -1713,6 +1727,19 @@ public class UIGizmoTransformEditor extends UIElement implements GizmoContext
         public UITransformHandler(UIGizmoTransformEditor transform)
         {
             this.transform = transform;
+
+            /* Carries no geometry of its own, so its zero area would cull it: keep it
+             * rendering while it's mounted, so the drag HUD it draws (on the overlay,
+             * above every panel) always shows. */
+            this.noCulling();
+        }
+
+        @Override
+        public void render(UIContext context)
+        {
+            super.render(context);
+
+            this.transform.renderHud(context);
         }
 
         @Override
