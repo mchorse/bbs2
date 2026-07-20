@@ -54,6 +54,8 @@ public class UIKeyframeDopeSheet implements IUIKeyframeGraph
     private Map<UIKeyframeSheet, Integer> sheetYCache = new HashMap<>();
     private Map<UIKeyframeGroup, Integer> groupYCache = new HashMap<>();
     private UIKeyframeSheet lastSheet;
+    /** Anchor row for Shift-click range selection of channel rows (see {@link #selectRow}). */
+    private UIKeyframeSheet selectionAnchor;
     private Map<UIKeyframeElement, UIKeyframeGroup> parents = new HashMap<>();
 
     private Scroll dopeSheet;
@@ -329,6 +331,7 @@ public class UIKeyframeDopeSheet implements IUIKeyframeGraph
         this.elements.clear();
         this.sheets.clear();
         this.parents.clear();
+        this.selectionAnchor = null;
         this.updateScrollSize();
     }
 
@@ -740,7 +743,7 @@ public class UIKeyframeDopeSheet implements IUIKeyframeGraph
 
                 if (context.mouseY >= y && context.mouseY < y + this.trackHeight)
                 {
-                    this.addKeyframe(sheet, this.keyframes.getTick(), null);
+                    this.selectRow(sheet);
 
                     return true;
                 }
@@ -750,6 +753,70 @@ public class UIKeyframeDopeSheet implements IUIKeyframeGraph
         }
 
         return false;
+    }
+
+    /**
+     * Selects a whole channel row from a click on its label in the sidebar, mirroring the
+     * multi-selection behaviour of a UIList: a plain click selects only this row, Ctrl toggles
+     * this row without disturbing the others, and Shift extends the selection across every row
+     * between the anchor (the last row picked without Shift) and this one. Selecting a row means
+     * selecting all of its keyframes, so the existing bulk operations — drag, delete, copy — then
+     * act on the entire row at once.
+     */
+    private void selectRow(UIKeyframeSheet sheet)
+    {
+        boolean ctrl = Window.isCtrlPressed();
+        boolean shift = Window.isShiftPressed();
+
+        if (shift && this.selectionAnchor != null && this.isVisible(this.selectionAnchor))
+        {
+            this.selectRowRange(this.selectionAnchor, sheet);
+        }
+        else if (ctrl)
+        {
+            if (sheet.selection.hasAny())
+            {
+                sheet.selection.clear();
+            }
+            else
+            {
+                sheet.selection.all();
+            }
+
+            /* The first pick seeds the anchor; later Ctrl clicks keep it, like a UIList's. */
+            if (this.selectionAnchor == null || !this.isVisible(this.selectionAnchor))
+            {
+                this.selectionAnchor = sheet;
+            }
+        }
+        else
+        {
+            this.clearSelection();
+            sheet.selection.all();
+            this.selectionAnchor = sheet;
+        }
+
+        this.pickSelected();
+    }
+
+    /** Additively selects every visible row between the two anchors (inclusive), like a Shift-click range. */
+    private void selectRowRange(UIKeyframeSheet from, UIKeyframeSheet to)
+    {
+        List<UIKeyframeSheet> sheets = this.getInteractiveSheets();
+        int a = sheets.indexOf(from);
+        int b = sheets.indexOf(to);
+
+        if (a < 0)
+        {
+            to.selection.all();
+
+            return;
+        }
+
+        for (int i = Math.min(a, b); i <= Math.max(a, b); i++)
+        {
+            sheets.get(i).selection.all();
+        }
     }
 
     @Override
