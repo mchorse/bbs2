@@ -1423,7 +1423,7 @@ public class UIFilmController extends UIElement implements GizmoViewport
 
                 String label = this.panel.getData().replays.getList().get(stencilIndex).getName();
 
-                context.batcher.textCard(label, context.mouseX + 12, context.mouseY + 8);
+                context.batcher.hoverLabel(context, area, label);
             }
             else if (pair != null && pair.a != null)
             {
@@ -1434,7 +1434,7 @@ public class UIFilmController extends UIElement implements GizmoViewport
                     label += " - " + pair.b;
                 }
 
-                context.batcher.textCard(label, context.mouseX + 12, context.mouseY + 8);
+                context.batcher.hoverLabel(context, area, label);
             }
         }
         else if (pair != null && pair.a != null)
@@ -1446,7 +1446,7 @@ public class UIFilmController extends UIElement implements GizmoViewport
                 label += " - " + pair.b;
             }
 
-            context.batcher.textCard(label, context.mouseX + 12, context.mouseY + 8);
+            context.batcher.hoverLabel(context, area, label);
         }
     }
 

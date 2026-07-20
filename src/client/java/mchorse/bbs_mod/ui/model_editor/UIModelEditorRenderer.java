@@ -920,13 +920,7 @@ public class UIModelEditorRenderer extends UIModelRenderer implements GizmoViewp
             return;
         }
 
-        FontRenderer font = context.batcher.getFont();
-        int tw = font.getWidth(bone);
-        int x = MathUtils.clamp(context.mouseX + 12, this.area.x, this.area.ex() - tw - 4);
-        int y = MathUtils.clamp(context.mouseY - 4, this.area.y, this.area.ey() - font.getHeight() - 2);
-
-        context.batcher.box(x - 3, y - 2, x + tw + 3, y + font.getHeight() + 1, Colors.A75);
-        context.batcher.text(bone, x, y, Colors.WHITE);
+        context.batcher.hoverLabel(context, this.area, bone);
     }
 
     /**

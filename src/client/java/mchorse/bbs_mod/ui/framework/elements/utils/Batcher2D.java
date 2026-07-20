@@ -8,6 +8,7 @@ import mchorse.bbs_mod.graphics.texture.Texture;
 import mchorse.bbs_mod.ui.framework.UIContext;
 import mchorse.bbs_mod.ui.utils.Area;
 import mchorse.bbs_mod.ui.utils.icons.Icon;
+import mchorse.bbs_mod.utils.MathUtils;
 import mchorse.bbs_mod.utils.colors.Colors;
 import net.minecraft.client.MinecraftClient;
 import net.minecraft.client.gl.ShaderProgram;
@@ -638,6 +639,22 @@ public class Batcher2D
         }
 
         this.text(text, x, y, color, shadow);
+    }
+
+    /**
+     * Draws a small caption — a hovered bone/part name — in a boxed label pinned just above the
+     * cursor, clamped to stay inside {@code area}. Shared by the model and film editors so their
+     * hovered-stencil tooltip reads the same: sitting above the cursor keeps it clear of the
+     * gizmo's value readout, which the drag HUD draws just below the cursor.
+     */
+    public void hoverLabel(UIContext context, Area area, String label)
+    {
+        int tw = this.font.getWidth(label);
+        int x = MathUtils.clamp(context.mouseX + 12, area.x, area.ex() - tw - 4);
+        int y = MathUtils.clamp(context.mouseY - 4, area.y, area.ey() - this.font.getHeight() - 2);
+
+        this.box(x - 3, y - 2, x + tw + 3, y + this.font.getHeight() + 1, Colors.A75);
+        this.text(label, x, y, Colors.WHITE);
     }
 
     public void flush()
