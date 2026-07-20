@@ -128,6 +128,41 @@ public class UIFilmFormEditor implements IFormEditorHost
         return this.editor.getGizmoTransform();
     }
 
+    /**
+     * The keyframable property the active form tab is editing — the pose bone
+     * picked in the pose editor, the form's own transform on the General tab,
+     * its anchor on the Anchor tab — or null when a non-form tab is up or the
+     * tab has no single edit target. The dope sheet reads this every frame to
+     * highlight the matching track row, so unlike the gizmo accessors above it
+     * must stay passive: no {@link #syncEditor()}, no panel switches.
+     */
+    public BaseKeyframeFactoryValue<?> getEditedProperty()
+    {
+        if (this.editor == null)
+        {
+            return null;
+        }
+
+        UIFormPanel<?> active = this.filmPanel.parameters.getActiveFormPanel();
+
+        if (active == null)
+        {
+            return null;
+        }
+
+        if (active instanceof UIAnchorFormPanel)
+        {
+            return this.editor.form.anchor;
+        }
+
+        if (active instanceof UIGeneralFormPanel)
+        {
+            return this.editor.form.transform;
+        }
+
+        return this.editor.getGizmoProperty();
+    }
+
     /** Whether the anchor editor tab is the active form tab, so the gizmo drives its offset transform. */
     public boolean isAnchorPanelActive()
     {

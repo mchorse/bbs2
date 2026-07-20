@@ -1080,6 +1080,24 @@ public class UIReplaysEditor extends UIElement
     }
 
     /**
+     * Whether a row's track is what the property panels are editing right now — the
+     * pose bone picked in the pose editor, the form transform on the General tab,
+     * the anchor on its tab — so the dope sheet tints the row and the track being
+     * posed is easy to find (see {@link UIKeyframes#highlighted}).
+     */
+    private boolean isEditedTrack(UIKeyframeSheet sheet)
+    {
+        if (sheet.property == null)
+        {
+            return false;
+        }
+
+        UIFilmFormEditor formEditor = this.filmPanel.getActiveFormEditor();
+
+        return formEditor != null && sheet.property == formEditor.getEditedProperty();
+    }
+
+    /**
      * A property edit wrote {@code keyframe} into {@code channel} at the playhead
      * (see {@link FilmFormFieldBinding}): add it to its row's selection the way
      * Blender does — the selection the user built up stays, the edited keyframe
@@ -1210,6 +1228,7 @@ public class UIReplaysEditor extends UIElement
             editor.view.rulerRenderer((context) -> renderRuler(context, editor.view, this.filmPanel.cameraEditor, this.film.camera, 0));
             editor.view.duration(() -> this.film.camera.calculateDuration());
             editor.view.missingTrack(this::pasteMissingTrack);
+            editor.view.highlighted(this::isEditedTrack);
             editor.view.context(menu ->
             {
                 /* Pinned above the keyframe editor's own actions (default order is -1) */

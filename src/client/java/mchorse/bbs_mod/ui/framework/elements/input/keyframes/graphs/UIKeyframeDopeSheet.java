@@ -1217,12 +1217,19 @@ public class UIKeyframeDopeSheet implements IUIKeyframeGraph
 
         /* Hover: whole row (label + track area) */
         boolean hover = area.isInside(context) && context.mouseY >= y && context.mouseY < y + this.trackHeight;
+        boolean highlighted = this.keyframes.isHighlighted(sheet);
         int my = y + (int) this.trackHeight / 2;
         int lx = area.x;
 
         /* Alternating row shade so the stacked track headers read as a list; group titles keep their
          * plain background so they stand out as section breaks. */
         context.batcher.box(lx, y, lx + w, y + (int) this.trackHeight, this.getSheetRow(sheet) % 2 == 0 ? Colors.A25 : Colors.A12);
+
+        /* Editing highlight: the track the property panels are pointed at right now */
+        if (highlighted)
+        {
+            context.batcher.gradientHBox(lx, y, lx + w, y + (int) this.trackHeight, BBSColors.accentOverlay(Colors.A50), BBSColors.accentOverlay(Colors.A12));
+        }
 
         if (hover)
         {
@@ -1236,7 +1243,7 @@ public class UIKeyframeDopeSheet implements IUIKeyframeGraph
 
         int iconX = lx + w - LABEL_RIGHT_PAD - LABEL_ICON_SIZE;
         FontRenderer font = context.batcher.getFont();
-        int textColor = hover ? Colors.WHITE : Colors.setA(Colors.WHITE, 0.75F);
+        int textColor = hover || highlighted ? Colors.WHITE : Colors.setA(Colors.WHITE, 0.75F);
         int textX = lx + LABEL_TEXT_LEFT + offset + this.getSheetIndent(sheet);
         int textRight = hasIcon ? iconX - LABEL_TEXT_ICON_GAP : lx + w - LABEL_RIGHT_PAD;
         String title = font.limitToWidth(sheet.title.get(), Math.max(0, textRight - textX));
@@ -1393,6 +1400,13 @@ public class UIKeyframeDopeSheet implements IUIKeyframeGraph
         int surface = row % 2 == 0 ? BBSColors.a25() : BBSColors.a50();
 
         context.batcher.box(area.x, by, area.ex(), by + bh, surface);
+
+        /* Editing highlight: a soft accent wash over the lane whose track the
+         * property panels are pointed at (the label cell carries the stronger tint) */
+        if (this.keyframes.isHighlighted(sheet))
+        {
+            context.batcher.box(area.x, by, area.ex(), by + bh, BBSColors.accentOverlay(Colors.A12));
+        }
 
         if (hover)
         {

@@ -61,6 +61,7 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.function.Consumer;
+import java.util.function.Predicate;
 import java.util.function.Supplier;
 
 public class UIKeyframes extends UIElement
@@ -123,6 +124,7 @@ public class UIKeyframes extends UIElement
     private Consumer<UIContext> backgroundRender;
     private Consumer<UIContext> rulerRender;
     private Supplier<Integer> duration;
+    private Predicate<UIKeyframeSheet> highlighted;
 
     private SheetCache cache;
 
@@ -1230,6 +1232,26 @@ public class UIKeyframes extends UIElement
         this.clickCallback = clickCallback;
 
         return this;
+    }
+
+    /**
+     * Mark rows as "being edited": rows the predicate matches get a persistent
+     * accent tint on their label and lane, pointing out the track the host's
+     * property editors are pointed at right now (the picked pose bone, the
+     * transform tab, the model editor's posed bone). Read every frame during
+     * rendering, so it must stay side-effect free. Purely visual — selection
+     * and picking are untouched.
+     */
+    public UIKeyframes highlighted(Predicate<UIKeyframeSheet> highlighted)
+    {
+        this.highlighted = highlighted;
+
+        return this;
+    }
+
+    public boolean isHighlighted(UIKeyframeSheet sheet)
+    {
+        return this.highlighted != null && sheet != null && this.highlighted.test(sheet);
     }
 
     public void pickKeyframe(Keyframe keyframe)

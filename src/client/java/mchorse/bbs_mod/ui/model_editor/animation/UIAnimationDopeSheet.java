@@ -51,6 +51,8 @@ public class UIAnimationDopeSheet
 
             return animation == null ? 0 : animation.getLengthInTicks();
         });
+        /* Tint the selected bone's transform rows so the tracks being posed are easy to find */
+        this.keyframeEditor.view.highlighted(this::isSelectedBoneRow);
         this.keyframeEditor.setVisible(false);
     }
 
@@ -217,6 +219,14 @@ public class UIAnimationDopeSheet
         int slash = sheet.id.lastIndexOf('/');
 
         return slash >= 0 ? sheet.id.substring(0, slash) : sheet.id;
+    }
+
+    /** Whether a row belongs to the bone the pose gizmo is pointed at, for the editing highlight. */
+    private boolean isSelectedBoneRow(UIKeyframeSheet sheet)
+    {
+        String bone = this.editor.getSelectedGroupId();
+
+        return !bone.isEmpty() && sheet.id != null && this.sheetBone(sheet).equals(bone);
     }
 
     /** Replace the dope sheet's selection with a single keyframe (or clear it if none). */
