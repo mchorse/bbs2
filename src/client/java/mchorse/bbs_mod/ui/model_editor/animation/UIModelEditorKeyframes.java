@@ -13,8 +13,8 @@ import java.util.function.Consumer;
  * The model editor's dope sheet: a plain keyframes editor plus the
  * animation playhead — drawn as the film-style cursor. The playhead is
  * scrubbed by clicking/dragging the ruler strip at the top, or by dragging
- * empty timeline space; a plain click on empty space just deselects, exactly
- * like the base editor (see {@link #subMouseClicked}).
+ * empty timeline space; a plain click on empty space leaves the selection
+ * alone, exactly like the base editor (deselecting is Ctrl+D).
  */
 public class UIModelEditorKeyframes extends UIKeyframes
 {
@@ -91,12 +91,9 @@ public class UIModelEditorKeyframes extends UIKeyframes
             }
             else
             {
-                /* empty timeline body: deselect immediately, exactly like the
-                 * base editor does when no keyframe is under the cursor, then
-                 * only start scrubbing once the mouse actually drags */
-                this.getGraph().clearSelection();
-                this.pickKeyframe(null);
-
+                /* empty timeline body: the selection stays (deselecting is
+                 * Ctrl+D, like the base editor) — the press only arms a scrub
+                 * that starts once the mouse actually drags */
                 this.pendingScrub = true;
                 this.pressX = context.mouseX;
             }

@@ -89,6 +89,7 @@ public class FilmFormFieldBinding implements IFormFieldBinding
         }
 
         float tick = this.filmPanel.getCursor();
+        int sizeBefore = channel.getKeyframes().size();
 
         BaseValue.edit(channel, (c) ->
         {
@@ -107,6 +108,17 @@ public class FilmFormFieldBinding implements IFormFieldBinding
         if (created)
         {
             this.filmPanel.getEditorState().markTracksChanged();
+        }
+
+        /* Blender behavior: the keyframe an edit writes at the cursor joins the
+         * dope sheet selection instead of replacing it */
+        Keyframe<V> keyframe = AutoKey.findKeyframe(channel, tick);
+
+        if (keyframe != null)
+        {
+            boolean inserted = channel.getKeyframes().size() != sizeBefore;
+
+            this.filmPanel.replayEditor.addEditedKeyframeToSelection(channel, keyframe, inserted);
         }
 
         return channel;

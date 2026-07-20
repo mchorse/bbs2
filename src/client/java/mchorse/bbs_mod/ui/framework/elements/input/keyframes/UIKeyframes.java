@@ -244,6 +244,7 @@ public class UIKeyframes extends UIElement
 
         this.keys().register(Keys.KEYFRAMES_MAXIMIZE, this::resetView).inside().category(category);
         this.keys().register(Keys.KEYFRAMES_SELECT_ALL, () -> this.currentGraph.selectAll()).inside().category(category).active(canModify);
+        this.keys().register(Keys.KEYFRAMES_DESELECT, () -> this.currentGraph.clearSelection()).inside().category(category).active(canModify);
         this.keys().register(Keys.KEYFRAMES_SELECT_TRACK, this::selectAllOnTrackUnderCursor).inside().category(category).active(canModify);
         this.keys().register(Keys.KEYFRAMES_SELECT_TRACK_LEFT, () -> this.selectTrackSideUnderCursor(-1)).inside().category(category).active(canModify);
         this.keys().register(Keys.KEYFRAMES_SELECT_TRACK_RIGHT, () -> this.selectTrackSideUnderCursor(1)).inside().category(category).active(canModify);
@@ -1502,11 +1503,9 @@ public class UIKeyframes extends UIElement
 
             this.pickKeyframe(found);
         }
-        else if (!this.selecting)
-        {
-            this.currentGraph.clearSelection();
-            this.pickKeyframe(null);
-        }
+
+        /* A press on empty space deliberately leaves the selection alone
+         * (deselecting is Ctrl+D) — it only arms a scrub/pan drag below */
 
         if (!this.selecting)
         {
@@ -1695,7 +1694,10 @@ public class UIKeyframes extends UIElement
         }
         else if (this.dragging == 1)
         {
-            if (this.currentGraph.getSelected() != null)
+            /* Keyframes move only when the press landed on one — a selection now
+             * survives empty-space presses, so an empty-space drag must keep
+             * scrubbing/panning instead of dragging whatever stayed selected */
+            if (this.draggingData != null && this.currentGraph.getSelected() != null)
             {
                 this.currentGraph.dragKeyframes(context, this.draggingData, this.originalX, this.originalY, this.originalT, this.originalV);
             }

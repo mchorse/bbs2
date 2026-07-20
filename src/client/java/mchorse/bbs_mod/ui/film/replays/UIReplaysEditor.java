@@ -1079,6 +1079,36 @@ public class UIReplaysEditor extends UIElement
         }
     }
 
+    /**
+     * A property edit wrote {@code keyframe} into {@code channel} at the playhead
+     * (see {@link FilmFormFieldBinding}): add it to its row's selection the way
+     * Blender does — the selection the user built up stays, the edited keyframe
+     * joins it. A channel created by this very edit has no row yet (the dope sheet
+     * rebuilds on the next reconcile), so its keyframe is parked with the saved
+     * selections that same rebuild restores from.
+     */
+    public void addEditedKeyframeToSelection(KeyframeChannel<?> channel, Keyframe<?> keyframe, boolean inserted)
+    {
+        if (this.replaySheets != null)
+        {
+            UIKeyframeSheet sheet = this.replaySheets.view.getDopeSheet().getSheet(keyframe);
+
+            if (sheet != null)
+            {
+                sheet.addToSelection(keyframe, inserted);
+
+                return;
+            }
+        }
+
+        List<Keyframe> parked = this.savedSelection.computeIfAbsent(channel, (c) -> new ArrayList<>());
+
+        if (!parked.contains(keyframe))
+        {
+            parked.add(keyframe);
+        }
+    }
+
     /** The picked camera clip's property tracks as plain dope sheet rows. */
     private void buildClipSheets()
     {

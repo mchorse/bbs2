@@ -679,19 +679,18 @@ public class UIModelAnimationEditor extends UIScrollView implements IModelEditor
 
         /* One vector keyframe per transform, inserted only when any of its
          * three axes moved off the baseline (the others keep their sampled
-         * value, so the pose is preserved). A gizmo gesture only ever touches
-         * one transform, so the last channel that changed is the one the user
-         * is editing — select its keyframe. */
-        String changedChannel = null;
+         * value, so the pose is preserved). Every written keyframe joins the
+         * dope sheet selection (Blender-style — the existing selection stays),
+         * which insertVector takes care of. */
+        boolean changed = false;
 
-        if (this.insertVector(part.translate, animation.parser, values, 0)) changedChannel = "translate";
-        if (this.insertVector(part.scale, animation.parser, values, 3)) changedChannel = "scale";
-        if (this.insertVector(part.rotate, animation.parser, values, 6)) changedChannel = "rotate";
+        changed |= this.insertVector(part.translate, animation.parser, values, 0);
+        changed |= this.insertVector(part.scale, animation.parser, values, 3);
+        changed |= this.insertVector(part.rotate, animation.parser, values, 6);
 
-        if (changedChannel != null)
+        if (changed)
         {
             this.panel.animationChanged();
-            this.dopeSheet.selectChannelKeyframe(group.id, changedChannel, Math.round(this.tick));
         }
 
         this.refreshValueEditor();
@@ -700,7 +699,8 @@ public class UIModelAnimationEditor extends UIScrollView implements IModelEditor
     /**
      * Insert a vector keyframe at the playhead for the transform whose three
      * axes start at {@code offset} in the value array, if any of them changed
-     * off the baseline. Returns whether a keyframe was written.
+     * off the baseline. The written keyframe is added to the dope sheet
+     * selection without clearing it. Returns whether a keyframe was written.
      */
     private boolean insertVector(KeyframeChannel<MolangVector> channel, MolangParser parser, float[] values, int offset)
     {
@@ -725,7 +725,10 @@ public class UIModelAnimationEditor extends UIScrollView implements IModelEditor
             new MolangValue(parser, new Constant(values[offset + 2]))
         );
 
-        channel.insert(Math.round(this.tick), vector);
+        int sizeBefore = channel.getKeyframes().size();
+        int index = channel.insert(Math.round(this.tick), vector);
+
+        this.dopeSheet.addEditedKeyframeToSelection(channel.get(index), channel.getKeyframes().size() != sizeBefore);
 
         for (int i = 0; i < 3; i++)
         {

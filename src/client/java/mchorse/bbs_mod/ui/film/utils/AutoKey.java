@@ -21,7 +21,8 @@ import java.util.TreeSet;
  */
 public class AutoKey
 {
-    public static <T> Keyframe<T> ensureKeyframe(KeyframeChannel<T> channel, float tick)
+    /** The keyframe sitting exactly at the tick, or null when the channel has none there. */
+    public static <T> Keyframe<T> findKeyframe(KeyframeChannel<T> channel, float tick)
     {
         for (Keyframe<T> keyframe : channel.getKeyframes())
         {
@@ -29,6 +30,18 @@ public class AutoKey
             {
                 return keyframe;
             }
+        }
+
+        return null;
+    }
+
+    public static <T> Keyframe<T> ensureKeyframe(KeyframeChannel<T> channel, float tick)
+    {
+        Keyframe<T> existing = findKeyframe(channel, tick);
+
+        if (existing != null)
+        {
+            return existing;
         }
 
         /* findSegment already returns a fully set-up segment */

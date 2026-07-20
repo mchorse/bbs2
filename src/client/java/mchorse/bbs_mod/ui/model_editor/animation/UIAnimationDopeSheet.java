@@ -20,8 +20,9 @@ import mchorse.bbs_mod.utils.keyframes.KeyframeSegment;
  * Animation mode's dope sheet: the full-width {@link UIKeyframeEditor} that sits
  * below the viewport and edits the selected animation's keyframes. It builds one
  * collapsible group per animated bone (with its translate/scale/rotate channels)
- * and drives programmatic selection — clicking a bone in the viewport, or posing
- * it with the gizmo, highlights the matching keyframe here.
+ * and drives programmatic selection — clicking a bone in the viewport highlights
+ * the nearest keyframe here, and posing one adds the keyframe it wrote to the
+ * selection (Blender-style, without clearing what was selected).
  *
  * <p>The keyframe widget is created here and handed to the editor (which the panel
  * layers over the shared viewport); the editor asks this to rebuild on an
@@ -192,25 +193,22 @@ public class UIAnimationDopeSheet
     }
 
     /**
-     * Posing a bone with the gizmo selects, in the dope sheet, the keyframe it
-     * just wrote on the matching channel ({@code translate}/{@code scale}/{@code
-     * rotate}), so the value fields track the transform being edited.
+     * Posing a bone wrote {@code keyframe} on one of its transform channels: add
+     * it to the dope sheet selection and bring its row into view. Matching
+     * Blender, the selection that was already there stays — the edited keyframe
+     * only ever joins it. {@code inserted} tells the row to re-point its existing
+     * selection past a fresh insert (see {@link UIKeyframeSheet#addToSelection}).
      */
-    public void selectChannelKeyframe(String bone, String channelId, int tick)
+    public void addEditedKeyframeToSelection(Keyframe keyframe, boolean inserted)
     {
         UIKeyframeDopeSheet dope = this.keyframeEditor.view.getDopeSheet();
-        UIKeyframeSheet sheet = dope.getSheet(bone + "/" + channelId);
-        Keyframe keyframe = null;
+        UIKeyframeSheet sheet = dope.getSheet(keyframe);
 
         if (sheet != null)
         {
-            /* findSegment already returns a fully set-up segment */
-            KeyframeSegment segment = sheet.channel.findSegment(tick);
-
-            keyframe = segment == null ? null : segment.getClosest();
+            sheet.addToSelection(keyframe, inserted);
+            dope.reveal(sheet);
         }
-
-        this.selectSingleKeyframe(dope, sheet, keyframe);
     }
 
     /** The bone id a dope sheet track belongs to (its id is {@code bone/channel}). */

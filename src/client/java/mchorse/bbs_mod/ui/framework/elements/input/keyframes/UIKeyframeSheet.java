@@ -118,6 +118,30 @@ public class UIKeyframeSheet extends UIKeyframeElement
         return lastSelection;
     }
 
+    /**
+     * Add one keyframe to this row's selection, leaving the rest of the selection
+     * alone — the Blender behavior for keys written by pose and property edits.
+     * {@code inserted} says the keyframe was freshly inserted into the channel by
+     * that edit, in which case the already-selected indices are re-pointed past
+     * the insert first (see {@link KeyframeSelection#shiftForInsert(int)}).
+     */
+    public void addToSelection(Keyframe keyframe, boolean inserted)
+    {
+        int index = this.channel.getKeyframes().indexOf(keyframe);
+
+        if (index < 0)
+        {
+            return;
+        }
+
+        if (inserted)
+        {
+            this.selection.shiftForInsert(index);
+        }
+
+        this.selection.add(index);
+    }
+
     public void setTickBy(float diff, boolean dirty)
     {
         for (Keyframe keyframe : this.selection.getSelected())
