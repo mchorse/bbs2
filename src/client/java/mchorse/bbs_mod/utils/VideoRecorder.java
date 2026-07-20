@@ -1,12 +1,12 @@
 package mchorse.bbs_mod.utils;
 
 import mchorse.bbs_mod.BBSMod;
-import mchorse.bbs_mod.BBSModClient;
 import mchorse.bbs_mod.BBSSettings;
 import mchorse.bbs_mod.client.BBSRendering;
-import mchorse.bbs_mod.resources.Link;
 import mchorse.bbs_mod.ui.utils.UIUtils;
 import net.minecraft.client.MinecraftClient;
+import net.minecraft.client.sound.PositionedSoundInstance;
+import net.minecraft.sound.SoundEvents;
 import org.lwjgl.opengl.GL11;
 import org.lwjgl.opengl.GL12;
 import org.lwjgl.opengl.GL30;
@@ -30,8 +30,6 @@ import java.util.concurrent.TimeUnit;
 
 public class VideoRecorder
 {
-    private static final Link RENDER_COMPLETE_SOUND = Link.assets("sounds/render_complete.ogg");
-
     private Process process;
     private WritableByteChannel channel;
     private boolean recording;
@@ -261,10 +259,7 @@ public class VideoRecorder
 
         if (BBSSettings.videoPlaySoundAfterExport.get())
         {
-            if (BBSModClient.getSounds().play(RENDER_COMPLETE_SOUND) == null)
-            {
-                UIUtils.playClick(0.5F);
-            }
+            MinecraftClient.getInstance().getSoundManager().play(PositionedSoundInstance.master(SoundEvents.BLOCK_BELL_USE, 1F));
         }
 
         if (BBSSettings.videoOpenFolderAfterExport.get())
