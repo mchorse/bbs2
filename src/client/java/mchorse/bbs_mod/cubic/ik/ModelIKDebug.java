@@ -47,6 +47,14 @@ public final class ModelIKDebug
     private static final float[] GOAL = {0.22F, 0.84F, 0.55F};
     private static final float[] POLE = {1.00F, 0.55F, 0.15F};
 
+    /* Handle radii as a fraction of the chain's mean bone length (chainUnit). The
+     * visual overlay and the pick stencil both size their spheres from these, so a
+     * controller's clickable sphere is exactly the sphere that's drawn. */
+    private static final float JOINT_RADIUS = 0.07F;
+    private static final float EFFECTOR_RADIUS = 0.1F;
+    private static final float GOAL_RADIUS = 0.12F;
+    private static final float POLE_RADIUS = 0.1F;
+
     public static boolean enabled;
 
     /**
@@ -162,12 +170,12 @@ public final class ModelIKDebug
 
         for (ModelIKCache.CompiledChain chain : compiled.chains())
         {
-            float s = goalRadius(frames, chain.chainRootToEffector());
+            float unit = chainUnit(frames, chain.chainRootToEffector());
             Vector3f goal = position(frames, chain.target());
 
             if (goal != null)
             {
-                pickMarker(stack, stencilMap, form, goal, s, chain.target());
+                pickMarker(stack, stencilMap, form, goal, unit * GOAL_RADIUS, chain.target());
             }
 
             if (chain.poleTarget() != null && !chain.poleTarget().isEmpty())
@@ -176,7 +184,7 @@ public final class ModelIKDebug
 
                 if (pole != null)
                 {
-                    pickMarker(stack, stencilMap, form, pole, s, chain.poleTarget());
+                    pickMarker(stack, stencilMap, form, pole, unit * POLE_RADIUS, chain.poleTarget());
                 }
             }
         }
@@ -196,15 +204,35 @@ public final class ModelIKDebug
         stencilMap.addPicking(form, bone);
     }
 
-    /** Clickable goal radius, scaled to the bone span so it fits any rig. Deliberately
-     *  a touch wider than the drawn dot, so the handles stay easy to hit. */
-    private static float goalRadius(Map<String, PivotFrame> frames, List<String> ids)
+    /** Mean bone length of the chain: the summed segment length over the segment count.
+     *  This is the scale the goal and pole handles are sized against, shared by the visual
+     *  overlay and the pick stencil so a handle is exactly as clickable as it is drawn.
+     *  Returns {@code 0} for a degenerate or unresolved chain. */
+    private static float chainUnit(Map<String, PivotFrame> frames, List<String> ids)
     {
-        Vector3f root = ids.isEmpty() ? null : position(frames, ids.get(0));
-        Vector3f tip = ids.isEmpty() ? null : position(frames, ids.get(ids.size() - 1));
-        float span = root != null && tip != null ? root.distance(tip) : 0.5F;
+        int n = ids.size();
 
-        return span / Math.max(1, ids.size() - 1) * 0.2F;
+        if (n < 2)
+        {
+            return 0F;
+        }
+
+        float total = 0F;
+
+        for (int i = 0; i < n - 1; i++)
+        {
+            Vector3f a = position(frames, ids.get(i));
+            Vector3f b = position(frames, ids.get(i + 1));
+
+            if (a == null || b == null)
+            {
+                return 0F;
+            }
+
+            total += a.distance(b);
+        }
+
+        return total / (n - 1);
     }
 
     private static void drawChain(MatrixStack stack, Map<String, PivotFrame> frames, ModelIKCache.CompiledChain chain, String selectedTip, boolean controllersOnly)
@@ -241,14 +269,7 @@ public final class ModelIKDebug
         Vector3f pole = chain.poleTarget() == null || chain.poleTarget().isEmpty() ? null : position(frames, chain.poleTarget());
         Vector3f tip = pts.get(n - 1);
 
-        float total = 0F;
-
-        for (int i = 0; i < n - 1; i++)
-        {
-            total += pts.get(i).distance(pts.get(i + 1));
-        }
-
-        float unit = total / (n - 1);
+        float unit = chainUnit(frames, ids);
         boolean sel = selectedTip == null || selectedTip.isEmpty() || chain.tip().equals(selectedTip);
         float a = sel ? 1F : 0.4F;
 
@@ -286,17 +307,17 @@ public final class ModelIKDebug
         {
             for (int i = 0; i < n - 1; i++)
             {
-                orb(stack, pts.get(i), unit * 0.07F, WIRE, a);
+                orb(stack, pts.get(i), unit * JOINT_RADIUS, WIRE, a);
             }
 
-            orb(stack, tip, unit * 0.1F, EFFECTOR, a);
+            orb(stack, tip, unit * EFFECTOR_RADIUS, EFFECTOR, a);
         }
 
-        orb(stack, target, unit * 0.12F, GOAL, a);
+        orb(stack, target, unit * GOAL_RADIUS, GOAL, a);
 
         if (pole != null)
         {
-            orb(stack, pole, unit * 0.1F, POLE, a);
+            orb(stack, pole, unit * POLE_RADIUS, POLE, a);
         }
     }
 
