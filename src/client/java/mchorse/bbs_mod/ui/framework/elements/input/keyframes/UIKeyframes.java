@@ -54,11 +54,15 @@ import mchorse.bbs_mod.utils.presets.PresetManager;
 import org.joml.Vector3f;
 import org.lwjgl.glfw.GLFW;
 
+import java.math.RoundingMode;
+import java.text.DecimalFormat;
+import java.text.DecimalFormatSymbols;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.Collections;
 import java.util.HashMap;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.function.Consumer;
 import java.util.function.Predicate;
@@ -87,6 +91,20 @@ public class UIKeyframes extends UIElement
         return colors;
     }
 
+    /** Number format of the operation cursor cards: trims trailing zeros, dot decimal separator. */
+    private static final DecimalFormat CARD_FORMAT = createCardFormat();
+
+    private static DecimalFormat createCardFormat()
+    {
+        DecimalFormat format = new DecimalFormat("#.##");
+
+        format.setRoundingMode(RoundingMode.HALF_EVEN);
+        format.setGroupingUsed(false);
+        format.setDecimalFormatSymbols(new DecimalFormatSymbols(Locale.ENGLISH));
+
+        return format;
+    }
+
     /* Editing states */
 
     private boolean selecting;
@@ -95,6 +113,7 @@ public class UIKeyframes extends UIElement
     private Pair<Keyframe, KeyframeType> draggingData;
     private boolean scaling;
     private float scalingAnchor;
+    private float scaleFactor = 1F;
     private Map<Keyframe, Float> scaleTicks = new HashMap<>();
     private boolean single;
 
@@ -651,6 +670,7 @@ public class UIKeyframes extends UIElement
         UIContext context = this.getContext();
 
         this.scaling = true;
+        this.scaleFactor = 1F;
         this.scaleTicks.clear();
         this.scalingAnchor = Integer.MAX_VALUE;
         this.originalX = context.mouseX;
@@ -1669,6 +1689,136 @@ public class UIKeyframes extends UIElement
     protected void renderOverlay(UIContext context)
     {
         this.currentGraph.renderTopmostKeyframes(context);
+        this.renderOperationCard(context);
+    }
+
+    /**
+     * A cursor card with the live numbers of the ongoing timeline operation,
+     * mirroring the gizmo's cursor cards — numbers only, no words:
+     *
+     * <ul>
+     * <li>scaling time — {@code x1.25, 40}: the applied factor and the scaled
+     * selection's tick span (after snapping);</li>
+     * <li>stacking — {@code 1, 3, 47}: the wheel-adjusted copy gap, how many
+     * repeats a click at the mouse would commit, and the resulting total span;</li>
+     * <li>dragging keyframes — {@code +5}: the selection's tick offset;</li>
+     * <li>holding Alt over the timeline with a selection — {@code +12}: where the
+     * duplicate click would land, measured from the leftmost selected keyframe
+     * (the paste anchors its earliest keyframe at the clicked tick).</li>
+     * </ul>
+     */
+    private void renderOperationCard(UIContext context)
+    {
+        String label = null;
+
+        if (this.scaling && !this.scaleTicks.isEmpty())
+        {
+            label = String.format(Locale.ENGLISH, "x%.2f, %s", this.scaleFactor, CARD_FORMAT.format(this.getScaledSpan()));
+        }
+        else if (this.stacking)
+        {
+            label = this.getStackCard(context);
+        }
+        else if (this.dragging == 1 && this.draggingData != null && (this.draggingData.b == KeyframeType.REGULAR || this.draggingData.b == KeyframeType.SUMMARY))
+        {
+            /* The drag anchors on the first selected keyframe (see setTick), so its
+             * moved distance is the whole selection's offset */
+            Keyframe anchor = this.currentGraph.getSelected();
+
+            if (anchor != null)
+            {
+                label = formatSigned(anchor.getTick() - this.originalT);
+            }
+        }
+        else if (this.dragging == -1 && !this.selecting && this.graphArea.isInside(context) && Window.isAltPressed() && !Window.isShiftPressed())
+        {
+            label = this.getDuplicateCard(context);
+        }
+
+        if (label != null)
+        {
+            context.batcher.textCard(label, context.mouseX + 12, context.mouseY + 12, Colors.WHITE, Colors.A50);
+        }
+    }
+
+    /** Current tick span of the keyframes being scaled (their applied, snapped ticks). */
+    private float getScaledSpan()
+    {
+        float min = Float.MAX_VALUE;
+        float max = -Float.MAX_VALUE;
+
+        for (Keyframe keyframe : this.scaleTicks.keySet())
+        {
+            min = Math.min(min, keyframe.getTick());
+            max = Math.max(max, keyframe.getTick());
+        }
+
+        return max - min;
+    }
+
+    /**
+     * The stack numbers at the current mouse: gap, repeats, resulting total span.
+     * Computed over the selection's global bounds — the commit works per sheet, so
+     * multi-track stacks whose tracks span different ranges can deviate; the card
+     * shows the overall picture.
+     */
+    private String getStackCard(UIContext context)
+    {
+        float min = Float.MAX_VALUE;
+        float max = -Float.MAX_VALUE;
+
+        for (UIKeyframeSheet sheet : this.currentGraph.getSheets())
+        {
+            for (Keyframe keyframe : sheet.selection.getSelected())
+            {
+                min = Math.min(min, keyframe.getTick());
+                max = Math.max(max, keyframe.getTick());
+            }
+        }
+
+        if (min > max)
+        {
+            return null;
+        }
+
+        float length = max - min + this.stackOffset;
+        float currentTick = (float) this.fromGraphX(context.mouseX);
+        int times = (int) Math.max(1, Math.ceil((currentTick - max) / length));
+        float total = (max - min) + times * length;
+
+        return CARD_FORMAT.format(this.stackOffset) + ", " + times + ", " + CARD_FORMAT.format(total);
+    }
+
+    /**
+     * Where an Alt+click duplicate would land: the offset from the leftmost
+     * selected keyframe to the tick under the mouse, which is exactly what the
+     * paste displaces the copy by.
+     */
+    private String getDuplicateCard(UIContext context)
+    {
+        float min = Float.MAX_VALUE;
+
+        for (UIKeyframeSheet sheet : this.currentGraph.getSheets())
+        {
+            for (Keyframe keyframe : sheet.selection.getSelected())
+            {
+                min = Math.min(min, keyframe.getTick());
+            }
+        }
+
+        if (min == Float.MAX_VALUE)
+        {
+            return null;
+        }
+
+        return formatSigned(Math.round(this.fromGraphX(context.mouseX)) - min);
+    }
+
+    private static String formatSigned(float value)
+    {
+        String number = CARD_FORMAT.format(value);
+
+        return value > 0 ? "+" + number : number;
     }
 
     public void renderRuler(UIContext context)
@@ -1695,6 +1845,9 @@ public class UIKeyframes extends UIElement
             float tick = (float) this.fromGraphX(context.mouseX);
             float originalTick = (float) this.fromGraphX(this.originalX);
             float ratio = (tick - this.scalingAnchor) / (originalTick - this.scalingAnchor);
+
+            /* Remembered for the cursor card, so it shows exactly what is applied */
+            this.scaleFactor = ratio;
 
             for (Map.Entry<Keyframe, Float> entry : this.scaleTicks.entrySet())
             {
