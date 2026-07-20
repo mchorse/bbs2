@@ -42,3 +42,7 @@ replay_*.log
 *.jfr
 
 ik_test/*
+
+# ffmpeg release staging (see ffmpeg/README.md)
+
+ffmpeg/

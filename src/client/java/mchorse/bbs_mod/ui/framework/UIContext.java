@@ -268,6 +268,23 @@ public class UIContext implements IViewportStack
         }
     }
 
+    /**
+     * Immediately begin sliding out all notifications posted with the given
+     * background color, so a continuously updated notification (see
+     * {@link #notifyOrUpdate(IKey, int)}) can be taken down once its subject
+     * concluded instead of lingering for its remaining lifetime.
+     */
+    public void dismiss(int background)
+    {
+        for (Notification notification : this.notifications.notifications)
+        {
+            if (notification.background == (background | Colors.A100))
+            {
+                notification.tick = Math.min(notification.tick, 20);
+            }
+        }
+    }
+
     public void notifyInfo(IKey message)
     {
         this.notify(message, Colors.BLUE);

@@ -55,6 +55,7 @@ import mchorse.bbs_mod.ui.morphing.UIMorphingPanel;
 import mchorse.bbs_mod.ui.utils.icons.Icons;
 import mchorse.bbs_mod.ui.utils.keys.KeyCombo;
 import mchorse.bbs_mod.ui.utils.keys.KeybindSettings;
+import mchorse.bbs_mod.utils.FFMpegInstaller;
 import mchorse.bbs_mod.utils.MathUtils;
 import mchorse.bbs_mod.utils.ScreenshotRecorder;
 import mchorse.bbs_mod.utils.VideoRecorder;
@@ -560,6 +561,10 @@ public class BBSModClient implements ClientModInitializer
              * whole game session (not just while a world is loaded), and its event queue
              * needs to keep draining even while a dashboard panel has the game paused */
             BBSResources.tick();
+
+            /* also not pause-gated: the ffmpeg download keeps going while a dashboard
+             * panel has the game paused, and its progress notification must keep up */
+            FFMpegInstaller.update();
 
             if (mc.currentScreen instanceof UIScreen screen)
             {
