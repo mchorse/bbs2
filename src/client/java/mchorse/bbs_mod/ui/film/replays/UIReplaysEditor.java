@@ -87,7 +87,6 @@ import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
-import java.util.Objects;
 import java.util.Set;
 import java.util.function.Supplier;
 
@@ -1167,26 +1166,6 @@ public class UIReplaysEditor extends UIElement
             sections.get(sectionOf(sheet)).add(sheet);
         }
 
-        /* Separate different forms' runs of tracks within each section */
-        for (List<UIKeyframeSheet> sectionSheets : sections.values())
-        {
-            Form lastForm = null;
-            boolean first = true;
-
-            for (UIKeyframeSheet sheet : sectionSheets)
-            {
-                Form form = sheet.property == null ? null : FormUtils.getForm(sheet.property);
-
-                if (!first && !Objects.equals(lastForm, form))
-                {
-                    sheet.separator = true;
-                }
-
-                lastForm = form;
-                first = false;
-            }
-        }
-
         /* The editor exists even with no tracks: the timeline's context menu is
          * where the first keyframe track gets added */
         {
@@ -1252,31 +1231,63 @@ public class UIReplaysEditor extends UIElement
                 }
             });
 
-            /* Every non-empty section becomes a collapsible group; the collapsed
-             * state is remembered (persisted globally) under the section's id */
+            /* Every non-empty section becomes one or more collapsible groups: a body
+             * part's tracks split into their own "<Section> (<path>)" group instead of
+             * mixing into the main form's, keeping the section's color and order. Each
+             * group's collapsed state is remembered (persisted globally) on its own. */
             for (Map.Entry<TimelineSection, List<UIKeyframeSheet>> entry : sections.entrySet())
             {
-                if (entry.getValue().isEmpty())
-                {
-                    continue;
-                }
-
                 TimelineSection section = entry.getKey();
-                UIKeyframeGroup group = new UIKeyframeGroup(section.label, section.color);
-
-                group.collapsed = false;
-                group.rememberAs("replay_timeline_" + section.id);
+                UIKeyframeGroup group = null;
+                String groupPath = null;
 
                 for (UIKeyframeSheet sheet : entry.getValue())
                 {
+                    Form form = getSheetForm(sheet);
+                    String path = form == null ? "" : FormUtils.getPath(form);
+
+                    if (group == null || !path.equals(groupPath))
+                    {
+                        /* Add a group only once it's fully populated: addElement flattens the
+                         * group's children into the sheet list at call time, so registering an
+                         * empty group would leave its sheets out and break selection lookups. */
+                        if (group != null)
+                        {
+                            editor.view.addElement(group);
+                        }
+
+                        group = this.createSectionGroup(section, path);
+                        groupPath = path;
+                    }
+
                     group.add(sheet);
                 }
 
-                editor.view.addElement(group);
+                if (group != null)
+                {
+                    editor.view.addElement(group);
+                }
             }
 
             this.replaySheets = this.replaceSheets(previous, editor);
         }
+    }
+
+    /**
+     * Build a collapsible dope-sheet group for one section and form. The main form uses the plain
+     * section label (e.g. "Pose"); a body part gets its own group tagged with its path (e.g.
+     * "Pose (0)"), keeping the section's color, with its collapse state remembered separately.
+     */
+    private UIKeyframeGroup createSectionGroup(TimelineSection section, String path)
+    {
+        boolean bodyPart = !path.isEmpty();
+        IKey label = bodyPart ? IKey.constant("%s (%s)").format(section.label, IKey.constant(path)) : section.label;
+        UIKeyframeGroup group = new UIKeyframeGroup(label, section.color);
+
+        group.collapsed = false;
+        group.rememberAs("replay_timeline_" + section.id + (bodyPart ? "_" + path : ""));
+
+        return group;
     }
 
     /**

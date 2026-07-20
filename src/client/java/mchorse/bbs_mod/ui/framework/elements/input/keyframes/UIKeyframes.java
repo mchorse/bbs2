@@ -1448,6 +1448,16 @@ public class UIKeyframes extends UIElement
         Keyframe found = pair == null ? null : pair.a;
         boolean shift = Window.isShiftPressed();
 
+        /* A found keyframe whose channel is no longer in any sheet (stale/orphaned after a rebuild)
+         * has no selection to join and nothing to drag: treat it as a miss so nothing downstream
+         * dereferences its missing sheet. Summary hits resolve their sheet through the group, so
+         * they're exempt. */
+        if (found != null && pair.b != KeyframeType.SUMMARY && this.currentGraph.getSheet(found) == null)
+        {
+            pair = null;
+            found = null;
+        }
+
         if (shift && found == null)
         {
             this.selecting = true;

@@ -101,6 +101,8 @@ public class UIReplaysEditorUtils
 
         IModel iModel = model.model;
         List<String> bones = iModel.getGroupKeysInHierarchyOrder();
+        String path = FormUtils.getPath(modelForm);
+        boolean bodyPart = !path.isEmpty();
         Map<String, Integer> parentToColor = new HashMap<>();
         int[] hueIndex = {0};
 
@@ -111,15 +113,17 @@ public class UIReplaysEditorUtils
                 continue;
             }
 
-            /* Colors follow the full hierarchy so a bone keeps its hue no
-             * matter which subset of bones happens to be animated */
-            String parent = iModel.getParentGroupKey(bone);
-            int color = parentToColor.computeIfAbsent(parent, (p) ->
-                Colors.HSVtoRGB((hueIndex[0]++ % BONE_TRACK_HUE_COUNT) / (float) BONE_TRACK_HUE_COUNT, 0.7F, 0.7F).getRGBColor()
-            );
-
-            String path = FormUtils.getPath(modelForm);
             String boneKey = boneSheetId(path, bone);
+
+            /* The root pose groups bones by parent, cycling the palette (a bone keeps its hue no
+             * matter which subset is animated). A body part's bones tend to share one parent, so
+             * that grouping collapses them to a single color — there each bone instead gets its own
+             * hue hashed from its key (Fibonacci-mixed so sibling names land far apart). */
+            int color = bodyPart
+                ? Colors.HSVtoRGB(Math.floorMod(boneKey.hashCode() * 0x9E3779B9, 360) / 360F, 0.7F, 0.7F).getRGBColor()
+                : parentToColor.computeIfAbsent(iModel.getParentGroupKey(bone), (p) ->
+                    Colors.HSVtoRGB((hueIndex[0]++ % BONE_TRACK_HUE_COUNT) / (float) BONE_TRACK_HUE_COUNT, 0.7F, 0.7F).getRGBColor());
+
             KeyframeChannel channel = animation.get(boneKey);
 
             if (channel == null)
