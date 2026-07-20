@@ -1,6 +1,7 @@
 package mchorse.bbs_mod.ui.forms.editors.panels.widgets;
 
 import mchorse.bbs_mod.data.types.MapType;
+import mchorse.bbs_mod.math.Operation;
 import mchorse.bbs_mod.settings.values.IValueListener;
 import mchorse.bbs_mod.settings.values.core.ValuePoseTransform;
 import mchorse.bbs_mod.settings.values.core.ValuePoseTree;
@@ -150,7 +151,7 @@ public class UIModelPoseEditor extends UIPoseEditor
             this.color.setColor(pose.color.getARGBColor());
         }
 
-        this.lighting.setValue(pose.lighting == 0F);
+        this.lighting.setValue(Operation.equals(pose.lighting, 0F));
 
         if (!this.transform.isEditing() && !this.transform.isInteracting())
         {
