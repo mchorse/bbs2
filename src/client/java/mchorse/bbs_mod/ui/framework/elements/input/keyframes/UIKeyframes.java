@@ -1363,11 +1363,20 @@ public class UIKeyframes extends UIElement
                 /* The ruler/preview band at the top of the dope sheet is a
                  * scrub-only zone: keyframe rows begin just below it and slide
                  * under it when the sheet is scrolled, so a press there must
-                 * never grab a keyframe. Arm a plain cursor scrub instead, the
-                 * same way an empty-space press does (moveNoKeyframes). */
-                this.dragging = 0;
-                this.draggingData = null;
-                this.cacheKeyframes();
+                 * never grab a keyframe. Shift still begins a marquee selection
+                 * (which grabs no keyframe either, so the band stays safe); a
+                 * plain press arms a cursor scrub instead, the same way an
+                 * empty-space press does (moveNoKeyframes). */
+                if (Window.isShiftPressed())
+                {
+                    this.selecting = true;
+                }
+                else
+                {
+                    this.dragging = 0;
+                    this.draggingData = null;
+                    this.cacheKeyframes();
+                }
             }
             else if (Window.isCtrlPressed() && context.mouseButton == 0)
             {
