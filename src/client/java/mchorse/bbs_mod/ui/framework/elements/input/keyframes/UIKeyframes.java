@@ -35,6 +35,7 @@ import mchorse.bbs_mod.ui.utils.UIUtils;
 import mchorse.bbs_mod.ui.utils.icons.Icons;
 import mchorse.bbs_mod.ui.utils.presets.UICopyPasteController;
 import mchorse.bbs_mod.ui.utils.presets.UIPresetContextMenu;
+import mchorse.bbs_mod.ui.utils.renderers.TimelineRulerRenderer;
 import mchorse.bbs_mod.utils.CollectionUtils;
 import mchorse.bbs_mod.utils.MathUtils;
 import mchorse.bbs_mod.utils.Pair;
@@ -1416,7 +1417,18 @@ public class UIKeyframes extends UIElement
             this.lastX = this.originalX = context.mouseX;
             this.lastY = this.originalY = context.mouseY;
 
-            if (Window.isCtrlPressed() && context.mouseButton == 0)
+            if (context.mouseButton == 0 && this.isRulerScrubZone(context))
+            {
+                /* The ruler/preview band at the top of the dope sheet is a
+                 * scrub-only zone: keyframe rows begin just below it and slide
+                 * under it when the sheet is scrolled, so a press there must
+                 * never grab a keyframe. Arm a plain cursor scrub instead, the
+                 * same way an empty-space press does (moveNoKeyframes). */
+                this.dragging = 0;
+                this.draggingData = null;
+                this.cacheKeyframes();
+            }
+            else if (Window.isCtrlPressed() && context.mouseButton == 0)
             {
                 this.removeOrCreateKeyframe(context);
             }
@@ -1437,6 +1449,19 @@ public class UIKeyframes extends UIElement
         }
 
         return super.subMouseClicked(context);
+    }
+
+    /**
+     * Whether the mouse sits in the fixed ruler/preview band at the top of the
+     * dope sheet — the strip that shows tick indicators, the clip preview and
+     * timeline markers, and which is reserved for scrubbing the cursor. Only the
+     * dope sheet treats it specially; the curve editor legitimately draws
+     * keyframes across the whole graph, including up there.
+     */
+    private boolean isRulerScrubZone(UIContext context)
+    {
+        return this.currentGraph == this.dopeSheet
+            && context.mouseY < TimelineRulerRenderer.getRulerBottom(this.graphArea);
     }
 
     private void removeOrCreateKeyframe(UIContext context)
