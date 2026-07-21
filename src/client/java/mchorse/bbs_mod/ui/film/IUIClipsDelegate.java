@@ -14,6 +14,13 @@ public interface IUIClipsDelegate extends ICursor
 
     public Camera getCamera();
 
+    /**
+     * The actual rendered view camera — the free-fly camera in Free mode — as opposed to the
+     * camera-work {@link #getCamera()}. Use this for view-relative ray traces so they cast from
+     * where the user is actually looking regardless of the current camera mode.
+     */
+    public Camera getWorldCamera();
+
     public Clip getClip();
 
     public default String getClipDisplayName(Clip clip)

@@ -167,7 +167,7 @@ public class UIFilmController extends UIElement implements GizmoViewport
             Area area = this.panel.preview.getViewport();
             UIContext context = this.getContext();
             World world = MinecraftClient.getInstance().world;
-            Camera camera = this.panel.getCamera();
+            Camera camera = this.panel.getWorldCamera();
 
             HitResult result = RayTracing.rayTrace(
                 world,

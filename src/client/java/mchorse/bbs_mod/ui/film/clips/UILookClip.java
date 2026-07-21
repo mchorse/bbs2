@@ -8,7 +8,6 @@ import mchorse.bbs_mod.ui.UIKeys;
 import mchorse.bbs_mod.ui.film.IUIClipsDelegate;
 import mchorse.bbs_mod.ui.film.UIFilmPanel;
 import mchorse.bbs_mod.ui.film.utils.UIFieldBinding;
-import mchorse.bbs_mod.ui.framework.elements.UISection;
 import mchorse.bbs_mod.ui.framework.elements.buttons.UIButton;
 import mchorse.bbs_mod.ui.framework.elements.buttons.UIToggle;
 import mchorse.bbs_mod.ui.framework.elements.input.UITrackpad;
@@ -69,6 +68,17 @@ public class UILookClip extends UIClip<LookClip>
         this.blockY = block[1];
         this.blockZ = block[2];
 
+        /* Ray-trace "look at" actions sit on each block field's own context menu (next to
+         * that field's keyframe-track actions) rather than on the block section as a whole */
+        for (UITrackpad field : block)
+        {
+            field.context((menu) ->
+            {
+                menu.action(Icons.VISIBLE, UIKeys.CAMERA_PANELS_CONTEXT_LOOK_COORDS, () -> this.rayTrace(false));
+                menu.action(Icons.BLOCK, UIKeys.CAMERA_PANELS_CONTEXT_LOOK_BLOCK, () -> this.rayTrace(true));
+            });
+        }
+
         this.relative = new UIToggle(UIKeys.CAMERA_PANELS_RELATIVE, false, (b) -> this.clip.relative.set(b.getValue()));
         this.relative.tooltip(UIKeys.CAMERA_PANELS_RELATIVE_TOOLTIP);
 
@@ -87,15 +97,7 @@ public class UILookClip extends UIClip<LookClip>
         this.panels.add(this.section(UIKeys.CAMERA_PANELS_OFFSET, this.offsetX, this.offsetY, this.offsetZ));
         this.panels.add(this.atBlock);
 
-        UISection block = this.section(UIKeys.CAMERA_PANELS_BLOCK, this.blockX, this.blockY, this.blockZ);
-
-        block.context((menu) ->
-        {
-            menu.action(Icons.VISIBLE, UIKeys.CAMERA_PANELS_CONTEXT_LOOK_COORDS, () -> this.rayTrace(false));
-            menu.action(Icons.BLOCK, UIKeys.CAMERA_PANELS_CONTEXT_LOOK_BLOCK, () -> this.rayTrace(true));
-        });
-
-        this.panels.add(block);
+        this.panels.add(this.section(UIKeys.CAMERA_PANELS_BLOCK, this.blockX, this.blockY, this.blockZ));
         this.panels.add(this.forward);
     }
 
@@ -123,7 +125,7 @@ public class UILookClip extends UIClip<LookClip>
 
     private void rayTrace(boolean center)
     {
-        Camera camera = this.editor.getCamera();
+        Camera camera = this.editor.getWorldCamera();
         World world = MinecraftClient.getInstance().world;
 
         HitResult result = RayTracing.rayTraceEntity(world, camera, 128);

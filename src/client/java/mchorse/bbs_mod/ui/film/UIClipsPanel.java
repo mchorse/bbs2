@@ -144,6 +144,12 @@ public class UIClipsPanel extends UIElement implements IUIClipsDelegate
     }
 
     @Override
+    public Camera getWorldCamera()
+    {
+        return this.filmPanel.getWorldCamera();
+    }
+
+    @Override
     public Clip getClip()
     {
         return this.getSlot == null ? null : this.getSlot.get();
