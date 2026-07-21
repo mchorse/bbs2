@@ -22,6 +22,7 @@ import mchorse.bbs_mod.ui.framework.elements.utils.UIDraggable;
 import mchorse.bbs_mod.ui.model_editor.animation.UIModelAnimationEditor;
 import mchorse.bbs_mod.ui.model_editor.config.UIModelConfigEditor;
 import mchorse.bbs_mod.ui.model_editor.model.UIModelModeEditor;
+import mchorse.bbs_mod.ui.utils.UIUtils;
 import mchorse.bbs_mod.ui.utils.icons.Icon;
 import mchorse.bbs_mod.ui.utils.icons.Icons;
 import mchorse.bbs_mod.ui.utils.undo.IUIUndoProvider;
@@ -360,6 +361,7 @@ public class UIModelEditorPanel extends UIDataDashboardPanel<ModelEditorData> im
         {
             /* the next edit must not merge into the entry we just stepped back onto */
             this.undoManager.markLastUndoNoMerging();
+            UIUtils.playClick();
         }
     }
 
@@ -369,6 +371,7 @@ public class UIModelEditorPanel extends UIDataDashboardPanel<ModelEditorData> im
         if (this.data != null && this.undoManager != null && this.undoManager.redo(this.data))
         {
             this.undoManager.markLastUndoNoMerging();
+            UIUtils.playClick();
         }
     }
 

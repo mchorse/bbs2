@@ -23,6 +23,7 @@ public class UIUndoHistoryOverlay extends UIOverlayPanel
         {
             int index = this.list.getIndex();
             UndoManager<ValueGroup> undoManager = this.panel.getUndoHandler().getUndoManager();
+            boolean changed = undoManager.getCurrentUndoIndex() != index;
 
             while (undoManager.getCurrentUndoIndex() != index)
             {
@@ -36,7 +37,11 @@ public class UIUndoHistoryOverlay extends UIOverlayPanel
                 }
             }
 
-            UIUtils.playClick();
+            /* Clicking the state we are already on moves nothing — stay silent */
+            if (changed)
+            {
+                UIUtils.playClick();
+            }
         });
         this.list.setList(this.panel.getUndoHandler().getUndoManager().getUndos());
         this.list.full(this.content);
