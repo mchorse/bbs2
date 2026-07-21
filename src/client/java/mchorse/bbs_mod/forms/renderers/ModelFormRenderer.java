@@ -12,6 +12,7 @@ import mchorse.bbs_mod.cubic.animation.IAnimator;
 import mchorse.bbs_mod.cubic.animation.ProceduralAnimator;
 import mchorse.bbs_mod.cubic.data.model.ModelGroup;
 import mchorse.bbs_mod.cubic.ik.ModelIKDebug;
+import mchorse.bbs_mod.cubic.ik.ModelIKPhantoms;
 import mchorse.bbs_mod.cubic.ik.ModelIKRuntime;
 import mchorse.bbs_mod.cubic.constraints.ModelConstraintsRuntime;
 import mchorse.bbs_mod.cubic.physics.ModelPhysicsDebug;
@@ -322,6 +323,14 @@ public class ModelFormRenderer extends FormRenderer<ModelForm> implements ITicka
         final boolean ignoreMaterials = model.materials.size() <= 1;
         final Link materialFallback = ignoreMaterials ? resolvedDefault : model.getTexture();
 
+        /* Phantom controller groups (selection proxies for hard-to-click controls) never
+         * render through the model at all — not even in the picking pass, whose picker
+         * shader alpha-discards against the texture and would silently drop them. The
+         * ModelIKPhantoms overlay draws both their visuals (below) and their picking ids
+         * (updateStencilMap) itself, textureless. The model editor renders through its
+         * own path and always shows them for authoring. */
+        model.setPhantomGroupsVisible(false);
+
         model.render(newStack, program, finalColor, light, overlay, stencilMap, this.form.shapeKeys.get(), (material) ->
         {
             if (ignoreMaterials)
@@ -348,6 +357,12 @@ public class ModelFormRenderer extends FormRenderer<ModelForm> implements ITicka
 
             return model.getMaterialTexture(material, materialFallback);
         });
+
+        /* Before the IK wires: phantoms are depth-tested geometry, the wires draw on top. */
+        if (stencilMap == null && !this.renderingArm && ModelIKDebug.enabled)
+        {
+            ModelIKPhantoms.render(newStack, model);
+        }
 
         if (stencilMap == null && !this.renderingArm && ModelIKDebug.enabled && this.form != null && this.form.ik.get() instanceof MapType ikMap)
         {
@@ -596,6 +611,13 @@ public class ModelFormRenderer extends FormRenderer<ModelForm> implements ITicka
         }
 
         model.fillStencilMap(context.stencilMap, this.form);
+
+        /* Before the IK markers, matching the visual order: markers draw depth-off
+         * later, so where they overlap a phantom the marker wins the click. */
+        if (ModelIKDebug.enabled)
+        {
+            ModelIKPhantoms.renderStencil(context.stack, model, context.stencilMap, this.form);
+        }
 
         if (ModelIKDebug.enabled && this.form != null && this.form.ik.get() instanceof MapType ikMap)
         {

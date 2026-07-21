@@ -149,6 +149,7 @@ public class ModelEditorData extends ValueGroup
             disabled.set(disabledIndex, to);
         }
 
+        this.renameInMap(this.config.phantomGroups.get(), from, to);
         this.renameInMap(this.config.flippedParts.get(), from, to);
         this.renameInMap(this.config.pickingOverrides.get(), from, to);
 

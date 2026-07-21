@@ -16,7 +16,6 @@ import mchorse.bbs_mod.ui.framework.elements.UIElement;
 import mchorse.bbs_mod.ui.framework.elements.buttons.UIIcon;
 import mchorse.bbs_mod.ui.framework.elements.context.UIColorContextMenu;
 import mchorse.bbs_mod.ui.framework.elements.context.UIInterpolationContextMenu;
-import mchorse.bbs_mod.ui.framework.elements.input.color.UIColorPalette;
 import mchorse.bbs_mod.ui.framework.elements.input.keyframes.graphs.IUIKeyframeGraph;
 import mchorse.bbs_mod.ui.framework.elements.input.keyframes.graphs.KeyframeType;
 import mchorse.bbs_mod.ui.framework.elements.input.keyframes.graphs.UIAngleKeyframeGraph;
@@ -71,27 +70,6 @@ import java.util.function.Supplier;
 
 public class UIKeyframes extends UIElement
 {
-    /** Preset swatches offered by the keyframe color picker: ten hues on the top row,
-     *  their darker counterparts right below (given here in display order). */
-    private static final List<Color> KEYFRAME_COLORS = palette(
-        0x1abc9c, 0x2ecc71, 0x3498db, 0x9b59b6, 0xe91e63, 0xf1c40f, 0xe67e22, 0xe74c3c, 0x95a5a6, 0x607d8b,
-        0x11806a, 0x1f8b4c, 0x206694, 0x71368a, 0xad1457, 0xc27c0e, 0xa84300, 0x992d22, 0x979c9f, 0x546e7a
-    );
-
-    /** Turn hex colors listed in display order into a preset list ({@link UIColorPalette}
-     *  renders lists back to front, so the list is built reversed). */
-    private static List<Color> palette(int... hexes)
-    {
-        List<Color> colors = new ArrayList<>();
-
-        for (int i = hexes.length - 1; i >= 0; i--)
-        {
-            colors.add(Color.rgb(hexes[i]));
-        }
-
-        return colors;
-    }
-
     /** Number format of the operation cursor cards: trims trailing zeros, dot decimal separator. */
     private static final DecimalFormat CARD_FORMAT = createCardFormat();
 
@@ -383,7 +361,7 @@ public class UIKeyframes extends UIElement
         Color current = selected.getColor();
         int initial = current != null ? current.getRGBColor() : Colors.WHITE;
 
-        this.getContext().replaceContextMenu(new UIColorContextMenu(KEYFRAME_COLORS, initial,
+        this.getContext().replaceContextMenu(new UIColorContextMenu(UIColorContextMenu.PRESETS, initial,
             (color) -> this.applyToSelected((keyframe) -> keyframe.setColor(color == null ? null : color.copy()))));
     }
 

@@ -257,7 +257,20 @@ public class ModelInstance implements IModelInstance
         {
             MinecraftClient.getInstance().execute(() ->
             {
-                CubicRenderer.processRenderModel(new CubicVAOBuilderRenderer(this.vaos), null, new MatrixStack(), model);
+                /* Bake EVERY group flat, not through the visibility-gated render walk:
+                 * visibility is transient DRAW state (phantom groups, for one, sit hidden
+                 * between frames) and this bake runs deferred — a group that happens to be
+                 * hidden when it fires would never get a VAO, and so could never draw in
+                 * any VAO pass again, stencil picking included. The walk added nothing
+                 * else: the builder bakes in group-local space (its group transform is a
+                 * no-op) and buckets per group, so order doesn't matter. */
+                CubicVAOBuilderRenderer builder = new CubicVAOBuilderRenderer(this.vaos);
+                MatrixStack stack = new MatrixStack();
+
+                for (ModelGroup group : model.getAllGroups())
+                {
+                    builder.renderGroup(null, stack, group, model);
+                }
             });
         }
     }
@@ -304,12 +317,41 @@ public class ModelInstance implements IModelInstance
      * Resolve a bone's name for stencil picking, redirecting it to another bone when the model's
      * config declares an override (e.g. clicking "torso" selecting "low_body" instead). The bone's
      * own geometry still owns the stencil index — only the bone the click resolves to changes.
+     * Public for the phantom overlay, which claims its own picking ids through the same redirect.
      */
-    private String getPickingBone(String bone)
+    public String getPickingBone(String bone)
     {
         String override = this.config.pickingOverrides.get().get(bone);
 
         return override == null || override.trim().isEmpty() ? bone : override;
+    }
+
+    /**
+     * Sets the render visibility of the config's phantom groups — selection-proxy
+     * groups that never render normally. The PICKING pass shows them while the IK
+     * debug view is on (the stencil id comes from the stable {@code group.index}, so
+     * hiding never shifts other bones' picking ids); their visuals are drawn outside
+     * the texture pipeline by {@code ModelIKPhantoms}, as solid unlit color. No-op
+     * for BOBJ models, whose bones own no geometry of their own to hide.
+     */
+    public void setPhantomGroupsVisible(boolean visible)
+    {
+        Map<String, String> phantoms = this.config.phantomGroups.get();
+
+        if (phantoms.isEmpty() || !(this.model instanceof Model model))
+        {
+            return;
+        }
+
+        for (String id : phantoms.keySet())
+        {
+            ModelGroup group = model.getGroup(id);
+
+            if (group != null)
+            {
+                group.visible = visible;
+            }
+        }
     }
 
     public void captureMatrices(MatrixCache bones)

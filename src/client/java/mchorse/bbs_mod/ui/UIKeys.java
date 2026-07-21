@@ -860,6 +860,9 @@ public class UIKeys
     public static final IKey MODEL_EDITOR_CONFIG_ON_CPU = L10n.lang("bbs.ui.model_editor.config.on_cpu");
     public static final IKey MODEL_EDITOR_CONFIG_OPTIONS = L10n.lang("bbs.ui.model_editor.config.options");
     public static final IKey MODEL_EDITOR_CONFIG_PICK_TEXTURE = L10n.lang("bbs.ui.model_editor.config.pick_texture");
+    public static final IKey MODEL_EDITOR_CONFIG_PHANTOM_COLOR = L10n.lang("bbs.ui.model_editor.config.phantom_color");
+    public static final IKey MODEL_EDITOR_CONFIG_PHANTOM_GROUPS = L10n.lang("bbs.ui.model_editor.config.phantom_groups");
+    public static final IKey MODEL_EDITOR_CONFIG_PHANTOM_GROUPS_TOOLTIP = L10n.lang("bbs.ui.model_editor.config.phantom_groups.tooltip");
     public static final IKey MODEL_EDITOR_CONFIG_PICKING_OVERRIDES = L10n.lang("bbs.ui.model_editor.config.picking_overrides");
     public static final IKey MODEL_EDITOR_CONFIG_POSE_GROUP = L10n.lang("bbs.ui.model_editor.config.pose_group");
     public static final IKey MODEL_EDITOR_CONFIG_PROCEDURAL = L10n.lang("bbs.ui.model_editor.config.procedural");

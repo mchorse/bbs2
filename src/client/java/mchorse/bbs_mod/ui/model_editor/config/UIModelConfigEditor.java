@@ -6,6 +6,7 @@ import mchorse.bbs_mod.cubic.ModelInstance;
 import mchorse.bbs_mod.cubic.data.model.Model;
 import mchorse.bbs_mod.cubic.data.model.ModelGroup;
 import mchorse.bbs_mod.cubic.editor.ModelEditorData;
+import mchorse.bbs_mod.cubic.ik.ModelIKPhantoms;
 import mchorse.bbs_mod.cubic.model.ArmorSlot;
 import mchorse.bbs_mod.cubic.model.ArmorType;
 import mchorse.bbs_mod.cubic.model.View;
@@ -22,6 +23,7 @@ import mchorse.bbs_mod.ui.framework.elements.UISection;
 import mchorse.bbs_mod.ui.framework.elements.buttons.UIButton;
 import mchorse.bbs_mod.ui.framework.elements.buttons.UICirculate;
 import mchorse.bbs_mod.ui.framework.elements.buttons.UIToggle;
+import mchorse.bbs_mod.ui.framework.elements.context.UIColorContextMenu;
 import mchorse.bbs_mod.ui.framework.elements.context.UISearchListContextMenu;
 import mchorse.bbs_mod.ui.framework.elements.input.UITexturePicker;
 import mchorse.bbs_mod.ui.framework.elements.input.UITrackpad;
@@ -91,6 +93,7 @@ public class UIModelConfigEditor extends UIPanelBase<UIScrollView> implements IM
     private UIStringList disabledBones;
     private UIStringList flippedParts;
     private UIStringList pickingOverrides;
+    private UIStringList phantomGroups;
 
     /* Sneaking pose */
     private UIScrollView poseView;
@@ -453,12 +456,47 @@ public class UIModelConfigEditor extends UIPanelBase<UIScrollView> implements IM
             }
         });
 
+        this.phantomGroups = new UIStringList(null);
+        this.phantomGroups.background().h(UIStringList.DEFAULT_HEIGHT * 4);
+        this.phantomGroups.tooltip(UIKeys.MODEL_EDITOR_CONFIG_PHANTOM_GROUPS_TOOLTIP);
+        this.phantomGroups.context((menu) ->
+        {
+            menu.action(Icons.ADD, UIKeys.GENERAL_ADD, () ->
+            {
+                this.pickBone("", false, (bone) ->
+                {
+                    Map<String, String> groups = this.config().phantomGroups.get();
+
+                    if (!groups.containsKey(bone))
+                    {
+                        this.editConfig((config) -> groups.put(bone, ""));
+                        this.fillBones();
+                    }
+                });
+            });
+
+            String current = this.phantomGroups.getCurrentFirst();
+
+            if (current != null)
+            {
+                String bone = this.mapKey(current);
+
+                menu.action(Icons.BUCKET, UIKeys.MODEL_EDITOR_CONFIG_PHANTOM_COLOR, () -> this.pickPhantomColor(bone));
+                menu.action(Icons.REMOVE, UIKeys.GENERAL_REMOVE, () ->
+                {
+                    this.editConfig((config) -> config.phantomGroups.get().remove(bone));
+                    this.fillBones();
+                });
+            }
+        });
+
         this.flippedParts = this.mapList(() -> this.config().flippedParts.get());
         this.pickingOverrides = this.mapList(() -> this.config().pickingOverrides.get());
 
         UIScrollView view = this.tab(UIKeys.MODEL_EDITOR_CONFIG_BONES, Icons.LIMB);
 
         view.add(UI.label(UIKeys.MODEL_EDITOR_CONFIG_DISABLED_BONES), this.disabledBones);
+        view.add(UI.label(UIKeys.MODEL_EDITOR_CONFIG_PHANTOM_GROUPS), this.phantomGroups);
         view.add(UI.label(UIKeys.MODEL_EDITOR_CONFIG_FLIPPED_PARTS), this.flippedParts);
         view.add(UI.label(UIKeys.MODEL_EDITOR_CONFIG_PICKING_OVERRIDES), this.pickingOverrides);
     }
@@ -503,6 +541,23 @@ public class UIModelConfigEditor extends UIPanelBase<UIScrollView> implements IM
         int arrow = entry.indexOf(" → ");
 
         return arrow < 0 ? entry : entry.substring(0, arrow);
+    }
+
+    /**
+     * Color picker for a phantom group's overlay color: preset swatches plus the
+     * free-form picker; reset returns the group to the default controller green
+     * (stored as an empty value).
+     */
+    private void pickPhantomColor(String bone)
+    {
+        Integer parsed = ModelIKPhantoms.parseHex(this.config().phantomGroups.get().get(bone));
+        int initial = parsed != null ? parsed : ModelIKPhantoms.defaultColor();
+
+        this.getContext().replaceContextMenu(new UIColorContextMenu(UIColorContextMenu.PRESETS, initial, (color) ->
+        {
+            this.editConfig((config) -> config.phantomGroups.get().put(bone, color == null ? "" : String.format("%06x", color.getRGBColor() & 0xFFFFFF)));
+            this.fillBones();
+        }));
     }
 
     private void createSneakingPose()
@@ -852,6 +907,7 @@ public class UIModelConfigEditor extends UIPanelBase<UIScrollView> implements IM
     private void fillBones()
     {
         this.disabledBones.clear();
+        this.phantomGroups.clear();
         this.flippedParts.clear();
         this.pickingOverrides.clear();
 
@@ -861,6 +917,13 @@ public class UIModelConfigEditor extends UIPanelBase<UIScrollView> implements IM
         }
 
         this.disabledBones.add(this.config().disabledBones.get());
+
+        for (Map.Entry<String, String> entry : this.config().phantomGroups.get().entrySet())
+        {
+            String color = entry.getValue();
+
+            this.phantomGroups.add(color == null || color.isEmpty() ? entry.getKey() : entry.getKey() + " → #" + color);
+        }
 
         for (Map.Entry<String, String> entry : this.config().flippedParts.get().entrySet())
         {

@@ -39,6 +39,13 @@ public class ValueModelConfig extends ValueGroup
     public final ValuePose sneakingPose = new ValuePose("sneaking_pose", new Pose());
     public final ValueString anchor = new ValueString("anchor", "");
     public final ValueStringList disabledBones = new ValueStringList("disabledBones");
+
+    /* Selection-proxy groups for hard-to-click controls, mapped to their overlay color
+     * (hex RRGGBB; empty = the IK overlay's controller green). Their geometry renders —
+     * as solid unlit color, outside the texture pipeline — and is pickable ONLY while
+     * the IK debug view is active; it is hidden from every normal render. Pair with
+     * pickingOverrides to redirect the click to the actual bone. */
+    public final ValueStringMap phantomGroups = new ValueStringMap("phantom_groups");
     public final ValueStringMap flippedParts = new ValueStringMap("flipped_parts");
     public final ValueStringMap pickingOverrides = new ValueStringMap("picking_overrides");
     public final ValueArmorSlotMap armorSlots = new ValueArmorSlotMap("armor_slots");
@@ -63,6 +70,7 @@ public class ValueModelConfig extends ValueGroup
         this.add(this.sneakingPose);
         this.add(this.anchor);
         this.add(this.disabledBones);
+        this.add(this.phantomGroups);
         this.add(this.flippedParts);
         this.add(this.pickingOverrides);
         this.add(this.armorSlots);
@@ -87,6 +95,7 @@ public class ValueModelConfig extends ValueGroup
         if (value == this.sneakingPose) return !this.sneakingPose.get().isEmpty();
         if (value == this.anchor) return !this.anchor.get().isEmpty();
         if (value == this.disabledBones) return !this.disabledBones.get().isEmpty();
+        if (value == this.phantomGroups) return !this.phantomGroups.get().isEmpty();
         if (value == this.flippedParts) return !this.flippedParts.get().isEmpty();
         if (value == this.pickingOverrides) return !this.pickingOverrides.get().isEmpty();
         if (value == this.armorSlots) return this.armorSlots.hasAny();
@@ -115,6 +124,7 @@ public class ValueModelConfig extends ValueGroup
         this.sneakingPose.resetToDefault();
         this.anchor.resetToDefault();
         this.disabledBones.resetToDefault();
+        this.phantomGroups.resetToDefault();
         this.flippedParts.resetToDefault();
         this.pickingOverrides.resetToDefault();
         this.armorSlots.resetToDefault();
