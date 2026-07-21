@@ -1,5 +1,6 @@
 package mchorse.bbs_mod.ui.framework.elements.input.color;
 
+import mchorse.bbs_mod.BBSColors;
 import mchorse.bbs_mod.BBSSettings;
 import mchorse.bbs_mod.settings.values.ui.ValueColors;
 import mchorse.bbs_mod.ui.UIKeys;
@@ -460,7 +461,10 @@ public class UIColorPicker extends UIElement
     {
         this.handleDragging(context);
 
-        this.area.render(context.batcher, Colors.LIGHTEST_GRAY);
+        context.batcher.dropShadow(this.area.x, this.area.y, this.area.ex(), this.area.ey(), 10, BBSColors.panelShadowOpaqueColor(), BBSColors.panelShadowTransparentColor());
+        /* Match the other floating BBS popups (context menu, texture picker): the picker window is a
+         * raised surface tone, instead of the old bright vanilla-style light gray. */
+        this.area.render(context.batcher, BBSColors.a75());
         this.renderRect(context.batcher, this.preview.x, this.preview.y, this.preview.ex(), this.preview.ey());
         context.batcher.outline(this.preview.x, this.preview.y, this.preview.ex(), this.preview.ey(), Colors.A25);
 
