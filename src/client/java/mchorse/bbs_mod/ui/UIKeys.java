@@ -353,6 +353,12 @@ public class UIKeys
     public static final IKey FILM_PANEL_DOPESHEET = L10n.lang("bbs.ui.film.panels.dopesheet");
     public static final IKey FILM_PANEL_REPLAYS = L10n.lang("bbs.ui.film.panels.replays");
     public static final IKey FILM_PANEL_PROPERTIES = L10n.lang("bbs.ui.film.panels.properties");
+    public static final IKey FILM_MARKER_ADD = L10n.lang("bbs.ui.film.marker.add");
+    public static final IKey FILM_MARKER_TITLE = L10n.lang("bbs.ui.film.marker.title");
+    public static final IKey FILM_MARKER_LABEL = L10n.lang("bbs.ui.film.marker.label");
+    public static final IKey FILM_MARKER_TICK = L10n.lang("bbs.ui.film.marker.tick");
+    public static final IKey FILM_MARKER_COLOR = L10n.lang("bbs.ui.film.marker.color");
+    public static final IKey FILM_MARKER_REMOVE = L10n.lang("bbs.ui.film.marker.remove");
     public static final IKey FILM_OPEN_HISTORY = L10n.lang("bbs.ui.film.open_history");
     public static final IKey FILM_OPTIONS = L10n.lang("bbs.ui.film.options");
     public static final IKey FILM_TABS_NEW_TAB = L10n.lang("bbs.ui.film.tabs.new_tab");

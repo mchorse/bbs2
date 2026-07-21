@@ -17,6 +17,7 @@ import mchorse.bbs_mod.client.renderer.MorphRenderer;
 import mchorse.bbs_mod.data.types.BaseType;
 import mchorse.bbs_mod.data.types.MapType;
 import mchorse.bbs_mod.film.Film;
+import mchorse.bbs_mod.film.Marker;
 import mchorse.bbs_mod.film.Recorder;
 import mchorse.bbs_mod.film.replays.Replay;
 import mchorse.bbs_mod.film.replays.ReplayLayer;
@@ -302,6 +303,7 @@ public class UIFilmPanel extends UIDataDashboardPanel<Film> implements IFlightSu
         this.keys().register(Keys.LOOPING_SET_MAX, () -> this.cameraEditor.clips.setLoopMax()).active(active).category(looping);
         this.keys().register(Keys.JUMP_FORWARD, () -> this.setCursor(this.getCursor() + BBSSettings.editorJump.get())).active(active).category(editor);
         this.keys().register(Keys.JUMP_BACKWARD, () -> this.setCursor(this.getCursor() - BBSSettings.editorJump.get())).active(active).category(editor);
+        this.keys().register(Keys.ADD_MARKER, this::addMarkerAtCursor).active(() -> this.data != null && !this.isFlying()).category(editor);
         this.keys().register(Keys.FILM_CONTROLLER_CYCLE_EDITORS, () ->
         {
             this.showPanel(MathUtils.cycler(this.getPanelIndex() + (Window.isShiftPressed() ? -1 : 1), this.panels));
@@ -1379,6 +1381,8 @@ public class UIFilmPanel extends UIDataDashboardPanel<Film> implements IFlightSu
             this.disableContext();
         }
 
+        this.closeMarkerPanels(false);
+
         if (data != null)
         {
             this.undoHandler = new UIFilmUndoHandler(this);
@@ -1442,6 +1446,7 @@ public class UIFilmPanel extends UIDataDashboardPanel<Film> implements IFlightSu
             /* Undo can attach/remove tracks or swap forms — let track consumers reconcile */
             this.state.markTracksChanged();
             this.markDirty();
+            this.closeMarkerPanels(true);
             UIUtils.playClick();
         }
     }
@@ -1453,7 +1458,54 @@ public class UIFilmPanel extends UIDataDashboardPanel<Film> implements IFlightSu
         {
             this.state.markTracksChanged();
             this.markDirty();
+            this.closeMarkerPanels(true);
             UIUtils.playClick();
+        }
+    }
+
+    /**
+     * Alt + G: put a timeline marker at the playhead (or reuse the one already
+     * sitting at that exact tick) and pop its little editing panel.
+     */
+    private void addMarkerAtCursor()
+    {
+        if (this.data == null)
+        {
+            return;
+        }
+
+        int tick = this.getCursor();
+        Marker marker = this.data.markers.getMarker(tick);
+
+        if (marker == null)
+        {
+            marker = this.data.markers.addMarker(tick);
+        }
+
+        UIOverlay.addOverlay(this.getContext(), new UIMarkerOverlayPanel(marker));
+    }
+
+    /**
+     * Close open marker panels whose marker instance got orphaned — a structural
+     * undo/redo rebuilds the markers list from data, and a film switch replaces
+     * the whole tree. Leaf-value undos (tick/color) keep the instance, so panels
+     * survive those when {@code onlyDetached} is set.
+     */
+    private void closeMarkerPanels(boolean onlyDetached)
+    {
+        UIContext context = this.getContext();
+
+        if (context == null)
+        {
+            return;
+        }
+
+        for (UIMarkerOverlayPanel panel : context.menu.overlay.getChildren(UIMarkerOverlayPanel.class))
+        {
+            if (!onlyDetached || !panel.isMarkerAttached())
+            {
+                panel.close();
+            }
         }
     }
 

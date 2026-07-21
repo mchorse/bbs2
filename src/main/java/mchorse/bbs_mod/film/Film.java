@@ -37,6 +37,8 @@ public class Film extends ValueGroup
     public final ValueInt format = new ValueInt("bbs_format", FORMAT);
     public final Clips camera = new Clips("camera", BBSMod.getFactoryCameraClips());
     public final Replays replays = new Replays("replays");
+    /** Timeline markers shown across the film editor's timeline views. */
+    public final Markers markers = new Markers("markers");
     /**
      * Names of replay categories that exist even with no replay assigned (empty groups).
      * Union with {@link Replay#category} on each replay defines all categories in the UI.
@@ -78,6 +80,7 @@ public class Film extends ValueGroup
         this.add(this.format);
         this.add(this.camera);
         this.add(this.replays);
+        this.add(this.markers);
         this.add(this.replayCategoryNames);
 
         this.add(this.inventory);
