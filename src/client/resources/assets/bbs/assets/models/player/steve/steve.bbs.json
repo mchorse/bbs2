@@ -3,16 +3,20 @@
 	"animations": {},
 	"model": {
 		"groups": {
-			"left_arm_item": {
+			"left_arm_end": {
 				"origin": [-6, 12, 0],
 				"parent": "left_arm"
 			},
+			"left_arm_item": {
+				"origin": [-6, 11, 1],
+				"parent": "left_arm"
+			},
 			"armor_left_arm": {
-				"origin": [-6, 22, 0],
+				"origin": [-6, 21, 1],
 				"parent": "left_arm"
 			},
 			"left_arm": {
-				"origin": [-6, 22, 0],
+				"origin": [-6, 21, 1],
 				"parent": "body",
 				"cubes": [
 					{
@@ -44,16 +48,20 @@
 					}
 				]
 			},
-			"right_arm_item": {
+			"right_arm_end": {
 				"origin": [6, 12, 0],
 				"parent": "right_arm"
 			},
+			"right_arm_item": {
+				"origin": [6, 11, 1],
+				"parent": "right_arm"
+			},
 			"armor_right_arm": {
-				"origin": [6, 22, 0],
+				"origin": [6, 21, 1],
 				"parent": "right_arm"
 			},
 			"right_arm": {
-				"origin": [6, 22, 0],
+				"origin": [6, 21, 1],
 				"parent": "body",
 				"cubes": [
 					{
@@ -86,15 +94,15 @@
 				]
 			},
 			"armor_chest": {
-				"origin": [0, 24, 0],
+				"origin": [0, 23, 1],
 				"parent": "torso"
 			},
 			"armor_leggings": {
-				"origin": [0, 24, 0],
+				"origin": [0, 23, 1],
 				"parent": "torso"
 			},
 			"torso": {
-				"origin": [0, 24, 0],
+				"origin": [0, 23, 1],
 				"parent": "body",
 				"cubes": [
 					{
@@ -127,11 +135,11 @@
 				]
 			},
 			"body": {
-				"origin": [0, 24, 0],
+				"origin": [0, 23, 1],
 				"parent": "low_body"
 			},
 			"headwear": {
-				"origin": [0, 28, 0],
+				"origin": [0, 27, 1],
 				"parent": "head",
 				"cubes": [
 					{
@@ -151,11 +159,11 @@
 				]
 			},
 			"armor_helmet": {
-				"origin": [0, 24, 0],
+				"origin": [0, 23, 1],
 				"parent": "head"
 			},
 			"head": {
-				"origin": [0, 24, 0],
+				"origin": [0, 23, 1],
 				"parent": "low_body",
 				"cubes": [
 					{
@@ -173,21 +181,29 @@
 					}
 				]
 			},
+			"low_body_end": {
+				"origin": [0, 24, 0],
+				"parent": "low_body"
+			},
 			"low_body": {
-				"origin": [0, 12, 0],
-				"parent": "anchor"
+				"origin": [0, 11, 1],
+				"parent": "hip"
 			},
 			"armor_right_leg": {
-				"origin": [2, 12, 0],
+				"origin": [2, 11, 1],
 				"parent": "right_leg"
 			},
 			"armor_right_boot": {
-				"origin": [2, 12, 0],
+				"origin": [2, 11, 1],
+				"parent": "right_leg"
+			},
+			"right_leg_end": {
+				"origin": [2, 0, 0],
 				"parent": "right_leg"
 			},
 			"right_leg": {
-				"origin": [2, 12, 0],
-				"parent": "anchor",
+				"origin": [2, 11, 1],
+				"parent": "hip",
 				"cubes": [
 					{
 						"origin": [2, 6, 0],
@@ -219,16 +235,20 @@
 				]
 			},
 			"armor_left_leg": {
-				"origin": [-2, 12, 0],
+				"origin": [-2, 11, 1],
 				"parent": "left_leg"
 			},
 			"armor_left_boot": {
-				"origin": [-2, 12, 0],
+				"origin": [-2, 11, 1],
+				"parent": "left_leg"
+			},
+			"left_leg_end": {
+				"origin": [-2, 0, 0],
 				"parent": "left_leg"
 			},
 			"left_leg": {
-				"origin": [-2, 12, 0],
-				"parent": "anchor",
+				"origin": [-2, 11, 1],
+				"parent": "hip",
 				"cubes": [
 					{
 						"origin": [-2, 6, 0],
@@ -259,8 +279,56 @@
 					}
 				]
 			},
+			"hip": {
+				"origin": [0, 12, 0],
+				"parent": "anchor"
+			},
 			"anchor": {
-				"origin": [0, 16, 0]
+				"origin": [0, 15, 1],
+				"parent": "anchor_base"
+			},
+			"ik_body_pole": {
+				"origin": [0, 20, 6],
+				"parent": "ik_body"
+			},
+			"ik_body": {
+				"origin": [0, 26, 0],
+				"parent": "anchor_base"
+			},
+			"ik_left_arm_pole": {
+				"origin": [-6, 18, 6],
+				"parent": "ik_left_arm"
+			},
+			"ik_left_arm": {
+				"origin": [-6, 10, 0],
+				"parent": "anchor_base"
+			},
+			"ik_right_arm_pole": {
+				"origin": [6, 18, 6],
+				"parent": "ik_right_arm"
+			},
+			"ik_right_arm": {
+				"origin": [6, 10, 0],
+				"parent": "anchor_base"
+			},
+			"ik_left_leg_pole": {
+				"origin": [-2, 8, 6],
+				"parent": "ik_left_leg"
+			},
+			"ik_left_leg": {
+				"origin": [-2, 0, 0],
+				"parent": "anchor_base"
+			},
+			"ik_right_leg_pole": {
+				"origin": [2, 8, 6],
+				"parent": "ik_right_leg"
+			},
+			"ik_right_leg": {
+				"origin": [2, 0, 0],
+				"parent": "anchor_base"
+			},
+			"anchor_base": {
+				"origin": [0, 15, 1]
 			}
 		},
 		"texture": [64, 64]

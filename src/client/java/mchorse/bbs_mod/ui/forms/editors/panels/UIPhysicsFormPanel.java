@@ -82,7 +82,7 @@ public class UIPhysicsFormPanel extends UIModelAnimationFormPanel
             this.selectedRoot = l.isEmpty() ? "" : l.get(0);
             this.refresh();
         });
-        this.chains.background().h(UIConstants.LIST_ITEM_HEIGHT * 6);
+        this.chains.background().cancelScrollEdge().h(UIConstants.LIST_ITEM_HEIGHT * 6);
 
         this.weight = new UITrackpad((v) -> this.editControl((c) -> c.weight = v.floatValue()));
         this.weight.limit(0D, 1D).increment(0.1D).values(0.1D, 0.05D, 0.2D);
