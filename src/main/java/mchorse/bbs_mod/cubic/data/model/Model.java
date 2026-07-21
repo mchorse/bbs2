@@ -54,7 +54,7 @@ public class Model implements IMapSerializable, IModel
         this.orderedGroups.clear();
         this.shapeKeys.clear();
 
-        this.fillGroups(this.topGroups, null);
+        this.fillGroups(this.topGroups, null, 0);
 
         for (ModelGroup orderedGroup : this.orderedGroups)
         {
@@ -65,7 +65,7 @@ public class Model implements IMapSerializable, IModel
         }
     }
 
-    private void fillGroups(List<ModelGroup> groups, ModelGroup parent)
+    private void fillGroups(List<ModelGroup> groups, ModelGroup parent, int depth)
     {
         for (ModelGroup group : groups)
         {
@@ -75,9 +75,10 @@ public class Model implements IMapSerializable, IModel
             group.parent = parent;
             group.owner = this;
             group.index = this.nextIndex;
+            group.displayName = " ".repeat(depth) + group.id;
             this.nextIndex += 1;
 
-            this.fillGroups(group.children, group);
+            this.fillGroups(group.children, group, depth + 1);
         }
     }
 
@@ -272,6 +273,14 @@ public class Model implements IMapSerializable, IModel
         ModelGroup group = this.getGroup(key);
 
         return group == null || group.parent == null ? "" : group.parent.id;
+    }
+
+    @Override
+    public String getGroupDisplayName(String key)
+    {
+        ModelGroup group = this.getGroup(key);
+
+        return group == null || group.displayName == null ? key : group.displayName;
     }
 
     @Override

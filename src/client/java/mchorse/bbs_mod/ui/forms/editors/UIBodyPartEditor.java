@@ -4,6 +4,8 @@ import mchorse.bbs_mod.forms.FormUtils;
 import mchorse.bbs_mod.forms.FormUtilsClient;
 import mchorse.bbs_mod.forms.forms.BodyPart;
 import mchorse.bbs_mod.forms.forms.Form;
+import mchorse.bbs_mod.forms.renderers.FormRenderer;
+import mchorse.bbs_mod.forms.renderers.ModelFormRenderer;
 import mchorse.bbs_mod.ui.Keys;
 import mchorse.bbs_mod.ui.UIKeys;
 import mchorse.bbs_mod.ui.framework.elements.UIScrollView;
@@ -77,9 +79,20 @@ public class UIBodyPartEditor extends UIScrollView
         this.removeAll();
 
         this.useTarget.setValue(part.useTarget.get());
+
+        /* Model forms hand out bones in hierarchy order with indented labels — keep that
+         * order; other forms have no hierarchy, so they keep the alphabetical sort. */
+        FormRenderer renderer = FormUtilsClient.getRenderer(form);
+
+        this.bone.displayNames(renderer == null ? null : renderer::getBoneDisplayName);
         this.bone.clear();
         this.bone.add(FormUtilsClient.getBones(form));
-        this.bone.sort();
+
+        if (!(renderer instanceof ModelFormRenderer))
+        {
+            this.bone.sort();
+        }
+
         this.bone.setCurrentScroll(part.bone.get());
 
         if (!this.bone.getList().isEmpty())

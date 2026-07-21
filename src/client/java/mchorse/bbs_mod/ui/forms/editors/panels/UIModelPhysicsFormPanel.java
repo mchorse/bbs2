@@ -518,6 +518,7 @@ public class UIModelPhysicsFormPanel extends UIFormPanel<ModelForm>
             this.availableBones = Collections.emptyList();
             this.data.clear();
             this.wind.set(ModelPhysicsConfig.Wind.NONE);
+            this.bones.displayNames(null);
             this.bones.setList(Collections.emptyList());
             this.bones.deselect();
             this.selectedBone = "";
@@ -526,12 +527,13 @@ public class UIModelPhysicsFormPanel extends UIFormPanel<ModelForm>
         }
         else
         {
-            List<String> bones = new ArrayList<>(model.model.getGroupKeysInHierarchyOrder());
+            List<String> bones = new ArrayList<>(model.model.getSortedGroupKeysInHierarchyOrder());
             bones.removeIf(model.config.disabledBones.get()::contains);
             this.availableBones = bones;
 
             this.setElementsEnabled(true);
             this.load();
+            this.bones.displayNames(model.model::getGroupDisplayName);
             this.bones.setList(this.availableBones);
             this.updateWindFields();
 

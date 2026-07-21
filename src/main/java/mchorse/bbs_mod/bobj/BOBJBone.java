@@ -14,6 +14,12 @@ public class BOBJBone
     public String parent;
     public BOBJBone parentBone;
 
+    /**
+     * Cached bone-list label: the name indented one space per hierarchy level,
+     * computed by {@link BOBJArmature#initArmature()} once the parent links exist.
+     */
+    public String displayName;
+
     /* Transformations */
     public final Transform transform = new Transform();
 

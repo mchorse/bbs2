@@ -143,6 +143,7 @@ public class UIModelConstraintsFormPanel extends UIFormPanel<ModelForm>
         if (model == null || model.model == null)
         {
             this.availableBones = Collections.emptyList();
+            this.bones.displayNames(null);
             this.bones.setList(Collections.emptyList());
             this.bones.deselect();
             this.setElementsEnabled(false);
@@ -152,10 +153,11 @@ public class UIModelConstraintsFormPanel extends UIFormPanel<ModelForm>
             return;
         }
 
-        List<String> bones = new ArrayList<>(model.model.getGroupKeysInHierarchyOrder());
+        List<String> bones = new ArrayList<>(model.model.getSortedGroupKeysInHierarchyOrder());
         bones.removeIf(model.config.disabledBones.get()::contains);
         this.availableBones = bones;
 
+        this.bones.displayNames(model.model::getGroupDisplayName);
         this.bones.setList(bones);
         this.setElementsEnabled(true);
 

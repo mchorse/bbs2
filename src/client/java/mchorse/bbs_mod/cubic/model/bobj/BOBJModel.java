@@ -252,6 +252,14 @@ public class BOBJModel implements IModel
     }
 
     @Override
+    public String getGroupDisplayName(String key)
+    {
+        BOBJBone bone = this.armature.bones.get(key);
+
+        return bone == null || bone.displayName == null ? key : bone.displayName;
+    }
+
+    @Override
     public void apply(IEntity target, Animation action, float tick, float blend, float transition, boolean skipInitial)
     {
         MolangHelper.setMolangVariables(action.parser, target, tick, transition);

@@ -73,6 +73,21 @@ public class BOBJArmature
                 }
             }
 
+            /* Cache each bone's indented bone-list label, now that the parent links exist. */
+            for (BOBJBone bone : this.bones.values())
+            {
+                int depth = 0;
+                BOBJBone parent = bone.parentBone;
+
+                while (parent != null && depth < 256)
+                {
+                    depth += 1;
+                    parent = parent.parentBone;
+                }
+
+                bone.displayName = " ".repeat(depth) + bone.name;
+            }
+
             /* Sort bones according to their index */
             this.orderedBones.sort(Comparator.comparingInt((o) -> o.index));
 

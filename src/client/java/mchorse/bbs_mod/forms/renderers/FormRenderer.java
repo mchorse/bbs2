@@ -48,6 +48,12 @@ public abstract class FormRenderer <T extends Form>
         return Collections.emptyList();
     }
 
+    /** Display label for one of {@link #getBones()}' entries — e.g. hierarchy-indented for model forms. */
+    public String getBoneDisplayName(String bone)
+    {
+        return bone;
+    }
+
     public final void renderUI(UIContext context, int x1, int y1, int x2, int y2)
     {
         boolean previous = BaseValueBasic.isIgnoringRuntimeValues();

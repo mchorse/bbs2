@@ -286,6 +286,7 @@ public class UIModelIKFormPanel extends UIFormPanel<ModelForm> implements IUITre
 
         if (model == null || model.model == null)
         {
+            this.bones.displayNames(null);
             this.bones.setList(Collections.emptyList());
             this.bones.deselect();
             this.selectedBone = "";
@@ -295,9 +296,10 @@ public class UIModelIKFormPanel extends UIFormPanel<ModelForm> implements IUITre
         }
         else
         {
-            List<String> bones = new ArrayList<>(model.model.getGroupKeysInHierarchyOrder());
+            List<String> bones = new ArrayList<>(model.model.getSortedGroupKeysInHierarchyOrder());
             bones.removeIf(model.config.disabledBones.get()::contains);
 
+            this.bones.displayNames(model.model::getGroupDisplayName);
             this.bones.setList(bones);
             this.setElementsEnabled(true);
 

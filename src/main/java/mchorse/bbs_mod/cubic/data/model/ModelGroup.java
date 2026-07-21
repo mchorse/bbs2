@@ -26,6 +26,10 @@ public class ModelGroup implements IMapSerializable
     public boolean visible = true;
     public int index = -1;
 
+    /* Cached bone-list label: the id indented one space per hierarchy level. Model.initialize()
+     * refreshes it, so renames and re-parenting keep it current. Never serialized. */
+    public String displayName;
+
     public float lighting = 0F;
     public Color color = new Color().set(1F, 1F, 1F);
     public Transform initial = new Transform();

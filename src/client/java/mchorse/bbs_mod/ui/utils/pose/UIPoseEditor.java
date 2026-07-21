@@ -271,13 +271,16 @@ public class UIPoseEditor extends UIElement
         this.model = model;
         this.flippedParts = flippedParts;
 
+        /* Bones come in hierarchy order; the indented labels make that order read as the tree. */
+        this.groups.list.displayNames(model == null ? null : model::getGroupDisplayName);
+
         if (model == null)
         {
             this.fillInGroups(Collections.emptyList(), reset, false);
             return;
         }
 
-        List<String> bones = new ArrayList<>(model.getGroupKeysInHierarchyOrder());
+        List<String> bones = new ArrayList<>(model.getSortedGroupKeysInHierarchyOrder());
 
         bones.removeIf((bone) -> PoseBones.isHidden(disabledBones, bone));
         this.fillInGroups(bones, reset, false);
