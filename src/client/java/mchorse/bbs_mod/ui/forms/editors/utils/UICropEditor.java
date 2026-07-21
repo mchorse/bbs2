@@ -2,6 +2,7 @@ package mchorse.bbs_mod.ui.forms.editors.utils;
 
 import mchorse.bbs_mod.graphics.window.Window;
 import mchorse.bbs_mod.resources.Link;
+import mchorse.bbs_mod.settings.values.misc.ValueVector4f;
 import mchorse.bbs_mod.ui.UIKeys;
 import mchorse.bbs_mod.ui.framework.UIContext;
 import mchorse.bbs_mod.ui.framework.elements.input.UITrackpad;
@@ -9,7 +10,6 @@ import mchorse.bbs_mod.ui.framework.elements.utils.UICanvasEditor;
 import mchorse.bbs_mod.ui.utils.Area;
 import mchorse.bbs_mod.utils.colors.Colors;
 import org.joml.Vector2f;
-import org.joml.Vector4f;
 
 import java.util.HashMap;
 import java.util.Map;
@@ -22,7 +22,8 @@ public class UICropEditor extends UICanvasEditor
     public UITrackpad bottom;
 
     private Link texture;
-    private Vector4f crop;
+    /* The four crop insets live as independent axis tracks (x/left, y/top, z/right, w/bottom) */
+    private ValueVector4f crop;
 
     private int handle = -1;
 
@@ -33,19 +34,19 @@ public class UICropEditor extends UICanvasEditor
     {
         super();
 
-        this.left = new UITrackpad((value) -> this.crop.x = value.floatValue());
+        this.left = new UITrackpad((value) -> this.crop.x.set(value.floatValue()));
         this.left.tooltip(UIKeys.FORMS_CROP_LEFT);
-        this.right = new UITrackpad((value) -> this.crop.z = value.floatValue());
+        this.right = new UITrackpad((value) -> this.crop.z.set(value.floatValue()));
         this.right.tooltip(UIKeys.FORMS_CROP_RIGHT);
-        this.top = new UITrackpad((value) -> this.crop.y = value.floatValue());
+        this.top = new UITrackpad((value) -> this.crop.y.set(value.floatValue()));
         this.top.tooltip(UIKeys.FORMS_CROP_TOP);
-        this.bottom = new UITrackpad((value) -> this.crop.w = value.floatValue());
+        this.bottom = new UITrackpad((value) -> this.crop.w.set(value.floatValue()));
         this.bottom.tooltip(UIKeys.FORMS_CROP_BOTTOM);
 
         this.editor.add(this.left, this.right, this.top, this.bottom);
     }
 
-    public void fill(Link texture, Vector4f crop)
+    public void fill(Link texture, ValueVector4f crop)
     {
         this.texture = texture;
         this.crop = crop;
@@ -55,10 +56,10 @@ public class UICropEditor extends UICanvasEditor
 
     private void fillFields()
     {
-        this.left.setValue(this.crop.x);
-        this.right.setValue(this.crop.z);
-        this.top.setValue(this.crop.y);
-        this.bottom.setValue(this.crop.w);
+        this.left.setValue(this.crop.x.get());
+        this.right.setValue(this.crop.z.get());
+        this.top.setValue(this.crop.y.get());
+        this.bottom.setValue(this.crop.w.get());
     }
 
     @Override
@@ -89,23 +90,23 @@ public class UICropEditor extends UICanvasEditor
 
                 if (this.handle == 0)
                 {
-                    this.originalX = this.crop.x;
-                    this.originalY = this.crop.y;
+                    this.originalX = this.crop.x.get();
+                    this.originalY = this.crop.y.get();
                 }
                 else if (this.handle == 1)
                 {
-                    this.originalX = this.crop.z;
-                    this.originalY = this.crop.y;
+                    this.originalX = this.crop.z.get();
+                    this.originalY = this.crop.y.get();
                 }
                 else if (this.handle == 2)
                 {
-                    this.originalX = this.crop.z;
-                    this.originalY = this.crop.w;
+                    this.originalX = this.crop.z.get();
+                    this.originalY = this.crop.w.get();
                 }
                 else if (this.handle == 3)
                 {
-                    this.originalX = this.crop.x;
-                    this.originalY = this.crop.w;
+                    this.originalX = this.crop.x.get();
+                    this.originalY = this.crop.w.get();
                 }
             }
         }
@@ -126,23 +127,23 @@ public class UICropEditor extends UICanvasEditor
 
             if (this.handle == 0)
             {
-                this.crop.x = Math.round(this.originalX + dx);
-                this.crop.y = Math.round(this.originalY + dy);
+                this.crop.x.set((float) Math.round(this.originalX + dx));
+                this.crop.y.set((float) Math.round(this.originalY + dy));
             }
             else if (this.handle == 1)
             {
-                this.crop.z = Math.round(this.originalX - dx);
-                this.crop.y = Math.round(this.originalY + dy);
+                this.crop.z.set((float) Math.round(this.originalX - dx));
+                this.crop.y.set((float) Math.round(this.originalY + dy));
             }
             else if (this.handle == 2)
             {
-                this.crop.z = Math.round(this.originalX - dx);
-                this.crop.w = Math.round(this.originalY - dy);
+                this.crop.z.set((float) Math.round(this.originalX - dx));
+                this.crop.w.set((float) Math.round(this.originalY - dy));
             }
             else if (this.handle == 3)
             {
-                this.crop.x = Math.round(this.originalX + dx);
-                this.crop.w = Math.round(this.originalY - dy);
+                this.crop.x.set((float) Math.round(this.originalX + dx));
+                this.crop.w.set((float) Math.round(this.originalY - dy));
             }
 
             this.fillFields();
@@ -189,10 +190,10 @@ public class UICropEditor extends UICanvasEditor
     private Area calculateCropArea()
     {
         return this.calculate(
-            (int) (-this.w / 2 + this.crop.x),
-            (int) (-this.h / 2 + this.crop.y),
-            (int) (this.w / 2 - this.crop.z),
-            (int) (this.h / 2 - this.crop.w)
+            (int) (-this.w / 2 + this.crop.x.get()),
+            (int) (-this.h / 2 + this.crop.y.get()),
+            (int) (this.w / 2 - this.crop.z.get()),
+            (int) (this.h / 2 - this.crop.w.get())
         );
     }
 }

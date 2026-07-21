@@ -11,7 +11,6 @@ import mchorse.bbs_mod.settings.values.core.ValueStringMap;
 import mchorse.bbs_mod.settings.values.misc.ValueVector3f;
 import mchorse.bbs_mod.settings.values.numeric.ValueBoolean;
 import mchorse.bbs_mod.settings.values.numeric.ValueFloat;
-import mchorse.bbs_mod.utils.keyframes.factories.KeyframeFactories;
 import mchorse.bbs_mod.utils.pose.Pose;
 import org.joml.Vector3f;
 
@@ -35,7 +34,7 @@ public class ValueModelConfig extends ValueGroup
     public final ValueArmorSlots itemsMain = new ValueArmorSlots("items_main");
     public final ValueArmorSlots itemsOff = new ValueArmorSlots("items_off");
     public final ValueFloat uiScale = new ValueFloat("ui_scale", 1F);
-    public final ValueVector3f scale = new ValueVector3f("scale", new Vector3f(1F), KeyframeFactories.VECTOR3F_SCALE);
+    public final ValueVector3f scale = new ValueVector3f("scale", new Vector3f(1F));
     public final ValuePose sneakingPose = new ValuePose("sneaking_pose", new Pose());
     public final ValueString anchor = new ValueString("anchor", "");
     public final ValueStringList disabledBones = new ValueStringList("disabledBones");

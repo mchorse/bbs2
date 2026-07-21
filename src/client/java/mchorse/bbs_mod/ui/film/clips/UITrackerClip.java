@@ -53,36 +53,17 @@ public class UITrackerClip extends UIClip<TrackerClip>
             AnchorPickers.displayAttachments(this.getParent(UIFilmPanel.class), this.clip.selector.get(), this.clip.group.get(), (attachment) -> this.clip.group.set(attachment));
         });
 
-        this.offsetX = new UITrackpad((v) -> UIFieldBinding.edit(this.editor, this.clip.offset, (p) -> p.x = v));
-        this.offsetX.tooltip(UIKeys.GENERAL_X);
-        this.offsetY = new UITrackpad((v) -> UIFieldBinding.edit(this.editor, this.clip.offset, (p) -> p.y = v));
-        this.offsetY.tooltip(UIKeys.GENERAL_Y);
-        this.offsetZ = new UITrackpad((v) -> UIFieldBinding.edit(this.editor, this.clip.offset, (p) -> p.z = v));
-        this.offsetZ.tooltip(UIKeys.GENERAL_Z);
+        UITrackpad[] offset = UIFieldBinding.pointFields(this.editor, this.clip.offset);
 
-        this.angleX = new UITrackpad((v) -> UIFieldBinding.edit(this.editor, this.clip.angle, (p) -> p.x = v));
-        this.angleX.tooltip(UIKeys.GENERAL_X);
-        this.angleY = new UITrackpad((v) -> UIFieldBinding.edit(this.editor, this.clip.angle, (p) -> p.y = v));
-        this.angleY.tooltip(UIKeys.GENERAL_Y);
-        this.angleZ = new UITrackpad((v) -> UIFieldBinding.edit(this.editor, this.clip.angle, (p) -> p.z = v));
-        this.angleZ.tooltip(UIKeys.GENERAL_Z);
+        this.offsetX = offset[0];
+        this.offsetY = offset[1];
+        this.offsetZ = offset[2];
 
-        for (UITrackpad field : new UITrackpad[] {this.offsetX, this.offsetY, this.offsetZ})
-        {
-            UIFieldBinding.menu(field, this.editor, this.clip.offset);
-        }
+        UITrackpad[] angle = UIFieldBinding.pointFields(this.editor, this.clip.angle);
 
-        for (UITrackpad field : new UITrackpad[] {this.angleX, this.angleY, this.angleZ})
-        {
-            UIFieldBinding.menu(field, this.editor, this.clip.angle);
-        }
-
-        UIFieldBinding.sync(this.offsetX, this.editor, () -> this.clip.offset, (p) -> p.x);
-        UIFieldBinding.sync(this.offsetY, this.editor, () -> this.clip.offset, (p) -> p.y);
-        UIFieldBinding.sync(this.offsetZ, this.editor, () -> this.clip.offset, (p) -> p.z);
-        UIFieldBinding.sync(this.angleX, this.editor, () -> this.clip.angle, (p) -> p.x);
-        UIFieldBinding.sync(this.angleY, this.editor, () -> this.clip.angle, (p) -> p.y);
-        UIFieldBinding.sync(this.angleZ, this.editor, () -> this.clip.angle, (p) -> p.z);
+        this.angleX = angle[0];
+        this.angleY = angle[1];
+        this.angleZ = angle[2];
 
         this.fov = new UITrackpad((v) -> this.clip.fov.set(v.floatValue()));
         this.fov.tooltip(UIKeys.CAMERA_PANELS_FOV);

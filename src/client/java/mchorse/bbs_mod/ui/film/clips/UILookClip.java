@@ -57,36 +57,17 @@ public class UILookClip extends UIClip<LookClip>
         });
         this.selector.tooltip(UIKeys.CAMERA_PANELS_TARGET_TOOLTIP);
 
-        this.offsetX = new UITrackpad((v) -> UIFieldBinding.edit(this.editor, this.clip.offset, (p) -> p.x = v));
-        this.offsetX.tooltip(UIKeys.GENERAL_X);
-        this.offsetY = new UITrackpad((v) -> UIFieldBinding.edit(this.editor, this.clip.offset, (p) -> p.y = v));
-        this.offsetY.tooltip(UIKeys.GENERAL_Y);
-        this.offsetZ = new UITrackpad((v) -> UIFieldBinding.edit(this.editor, this.clip.offset, (p) -> p.z = v));
-        this.offsetZ.tooltip(UIKeys.GENERAL_Z);
+        UITrackpad[] offset = UIFieldBinding.pointFields(this.editor, this.clip.offset);
 
-        this.blockX = new UITrackpad((v) -> UIFieldBinding.edit(this.editor, this.clip.block, (p) -> p.x = v));
-        this.blockX.tooltip(UIKeys.GENERAL_X);
-        this.blockY = new UITrackpad((v) -> UIFieldBinding.edit(this.editor, this.clip.block, (p) -> p.y = v));
-        this.blockY.tooltip(UIKeys.GENERAL_Y);
-        this.blockZ = new UITrackpad((v) -> UIFieldBinding.edit(this.editor, this.clip.block, (p) -> p.z = v));
-        this.blockZ.tooltip(UIKeys.GENERAL_Z);
+        this.offsetX = offset[0];
+        this.offsetY = offset[1];
+        this.offsetZ = offset[2];
 
-        for (UITrackpad field : new UITrackpad[] {this.offsetX, this.offsetY, this.offsetZ})
-        {
-            UIFieldBinding.menu(field, this.editor, this.clip.offset);
-        }
+        UITrackpad[] block = UIFieldBinding.pointFields(this.editor, this.clip.block);
 
-        for (UITrackpad field : new UITrackpad[] {this.blockX, this.blockY, this.blockZ})
-        {
-            UIFieldBinding.menu(field, this.editor, this.clip.block);
-        }
-
-        UIFieldBinding.sync(this.offsetX, this.editor, () -> this.clip.offset, (p) -> p.x);
-        UIFieldBinding.sync(this.offsetY, this.editor, () -> this.clip.offset, (p) -> p.y);
-        UIFieldBinding.sync(this.offsetZ, this.editor, () -> this.clip.offset, (p) -> p.z);
-        UIFieldBinding.sync(this.blockX, this.editor, () -> this.clip.block, (p) -> p.x);
-        UIFieldBinding.sync(this.blockY, this.editor, () -> this.clip.block, (p) -> p.y);
-        UIFieldBinding.sync(this.blockZ, this.editor, () -> this.clip.block, (p) -> p.z);
+        this.blockX = block[0];
+        this.blockY = block[1];
+        this.blockZ = block[2];
 
         this.relative = new UIToggle(UIKeys.CAMERA_PANELS_RELATIVE, false, (b) -> this.clip.relative.set(b.getValue()));
         this.relative.tooltip(UIKeys.CAMERA_PANELS_RELATIVE_TOOLTIP);
@@ -157,14 +138,18 @@ public class UILookClip extends UIClip<LookClip>
             BlockPos pos = bhr.getBlockPos();
 
             /* Route through the auto-key choke point (keyframe at the playhead when the point is animated) */
-            UIFieldBinding.edit(this.editor, this.clip.block, (block) -> block.set(pos.getX() + 0.5 - relative.x, pos.getY() + 0.5 - relative.y, pos.getZ() + 0.5 - relative.z));
+            UIFieldBinding.set(this.editor, this.clip.block.x, pos.getX() + 0.5 - relative.x);
+            UIFieldBinding.set(this.editor, this.clip.block.y, pos.getY() + 0.5 - relative.y);
+            UIFieldBinding.set(this.editor, this.clip.block.z, pos.getZ() + 0.5 - relative.z);
             this.fillData();
         }
         else if (!center && result instanceof EntityHitResult ehr && ehr.getType() != HitResult.Type.MISS)
         {
             Vec3d vec = ehr.getPos();
 
-            UIFieldBinding.edit(this.editor, this.clip.block, (block) -> block.set(vec.x - relative.x, vec.y - relative.y, vec.z - relative.z));
+            UIFieldBinding.set(this.editor, this.clip.block.x, vec.x - relative.x);
+            UIFieldBinding.set(this.editor, this.clip.block.y, vec.y - relative.y);
+            UIFieldBinding.set(this.editor, this.clip.block.z, vec.z - relative.z);
             this.fillData();
         }
     }

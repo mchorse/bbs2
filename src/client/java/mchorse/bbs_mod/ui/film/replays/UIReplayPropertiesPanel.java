@@ -2,7 +2,6 @@ package mchorse.bbs_mod.ui.film.replays;
 
 import mchorse.bbs_mod.film.replays.Replay;
 import mchorse.bbs_mod.forms.forms.Form;
-import mchorse.bbs_mod.settings.values.base.BaseValue;
 import mchorse.bbs_mod.ui.UIKeys;
 import mchorse.bbs_mod.ui.film.FilmEditorContext;
 import mchorse.bbs_mod.ui.film.UIFilmPanel;
@@ -99,18 +98,18 @@ public class UIReplayPropertiesPanel extends UIElement
         UIFieldBinding.sync(this.shadowSize, filmPanel, () -> this.replay == null ? null : this.replay.shadowSize);
         this.shadowFollow = new UIToggle(UIKeys.FILM_REPLAY_SHADOW_FOLLOW, (b) -> this.edit((replay) -> replay.shadowFollow.set(b.getValue())));
         this.shadowFollow.tooltip(UIKeys.FILM_REPLAY_SHADOW_FOLLOW_TOOLTIP);
-        this.shadowOffsetX = new UITrackpad((v) -> this.edit((replay) -> UIFieldBinding.edit(filmPanel, replay.shadowOffset, (value) -> value.x = v)));
+        this.shadowOffsetX = new UITrackpad((v) -> this.edit((replay) -> UIFieldBinding.set(filmPanel, replay.shadowOffset.x, v)));
         this.shadowOffsetX.tooltip(UIKeys.FILM_REPLAY_SHADOW_OFFSET);
-        UIFieldBinding.replayMenu(this.shadowOffsetX, filmPanel, () -> this.replay == null ? null : this.replay.shadowOffset);
-        UIFieldBinding.sync(this.shadowOffsetX, filmPanel, () -> this.replay == null ? null : this.replay.shadowOffset, (offset) -> offset.x);
-        this.shadowOffsetY = new UITrackpad((v) -> this.edit((replay) -> UIFieldBinding.edit(filmPanel, replay.shadowOffset, (value) -> value.y = v)));
+        UIFieldBinding.replayMenu(this.shadowOffsetX, filmPanel, () -> this.replay == null ? null : this.replay.shadowOffset.x);
+        UIFieldBinding.sync(this.shadowOffsetX, filmPanel, () -> this.replay == null ? null : this.replay.shadowOffset.x);
+        this.shadowOffsetY = new UITrackpad((v) -> this.edit((replay) -> UIFieldBinding.set(filmPanel, replay.shadowOffset.y, v)));
         this.shadowOffsetY.tooltip(UIKeys.FILM_REPLAY_SHADOW_OFFSET);
-        UIFieldBinding.replayMenu(this.shadowOffsetY, filmPanel, () -> this.replay == null ? null : this.replay.shadowOffset);
-        UIFieldBinding.sync(this.shadowOffsetY, filmPanel, () -> this.replay == null ? null : this.replay.shadowOffset, (offset) -> offset.y);
-        this.shadowOffsetZ = new UITrackpad((v) -> this.edit((replay) -> UIFieldBinding.edit(filmPanel, replay.shadowOffset, (value) -> value.z = v)));
+        UIFieldBinding.replayMenu(this.shadowOffsetY, filmPanel, () -> this.replay == null ? null : this.replay.shadowOffset.y);
+        UIFieldBinding.sync(this.shadowOffsetY, filmPanel, () -> this.replay == null ? null : this.replay.shadowOffset.y);
+        this.shadowOffsetZ = new UITrackpad((v) -> this.edit((replay) -> UIFieldBinding.set(filmPanel, replay.shadowOffset.z, v)));
         this.shadowOffsetZ.tooltip(UIKeys.FILM_REPLAY_SHADOW_OFFSET);
-        UIFieldBinding.replayMenu(this.shadowOffsetZ, filmPanel, () -> this.replay == null ? null : this.replay.shadowOffset);
-        UIFieldBinding.sync(this.shadowOffsetZ, filmPanel, () -> this.replay == null ? null : this.replay.shadowOffset, (offset) -> offset.z);
+        UIFieldBinding.replayMenu(this.shadowOffsetZ, filmPanel, () -> this.replay == null ? null : this.replay.shadowOffset.z);
+        UIFieldBinding.sync(this.shadowOffsetZ, filmPanel, () -> this.replay == null ? null : this.replay.shadowOffset.z);
         this.looping = new UITrackpad((v) -> this.edit((replay) -> replay.looping.set(v.intValue())));
         this.looping.limit(0).integer().tooltip(UIKeys.FILM_REPLAY_LOOPING_TOOLTIP);
         this.actor = new UIToggle(UIKeys.FILM_REPLAY_ACTOR, (b) -> this.edit((replay) -> replay.actor.set(b.getValue())));
@@ -137,9 +136,9 @@ public class UIReplayPropertiesPanel extends UIElement
         });
         this.relative = new UIToggle(UIKeys.CAMERA_PANELS_RELATIVE, (b) -> this.edit((replay) -> replay.relative.set(b.getValue())));
         this.relative.tooltip(UIKeys.FILM_REPLAY_RELATIVE_TOOLTIP);
-        this.relativeOffsetX = new UITrackpad((v) -> this.edit((replay) -> BaseValue.edit(replay.relativeOffset, (value) -> value.get().x = v)));
-        this.relativeOffsetY = new UITrackpad((v) -> this.edit((replay) -> BaseValue.edit(replay.relativeOffset, (value) -> value.get().y = v)));
-        this.relativeOffsetZ = new UITrackpad((v) -> this.edit((replay) -> BaseValue.edit(replay.relativeOffset, (value) -> value.get().z = v)));
+        this.relativeOffsetX = new UITrackpad((v) -> this.edit((replay) -> replay.relativeOffset.x.set(v)));
+        this.relativeOffsetY = new UITrackpad((v) -> this.edit((replay) -> replay.relativeOffset.y.set(v)));
+        this.relativeOffsetZ = new UITrackpad((v) -> this.edit((replay) -> replay.relativeOffset.z.set(v)));
         this.axesPreview = new UIToggle(UIKeys.FILM_REPLAY_AXES_PREVIEW, (b) -> this.edit((replay) -> replay.axesPreview.set(b.getValue())));
         this.pickAxesPreviewBone = new UIButton(UIKeys.FILM_REPLAY_PICK_AXES_PREVIEW, (b) ->
         {

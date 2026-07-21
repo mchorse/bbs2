@@ -1047,7 +1047,7 @@ public class UIFilmPanel extends UIDataDashboardPanel<Film> implements IFlightSu
 
         /* Keep the source film's relative coordinates so the copied replay
          * keyframes (stored relative to them) stay at the same world position */
-        data.relativeCoordinates.get().set(source.relativeCoordinates.get());
+        data.relativeCoordinates.set(source.relativeCoordinates.get());
 
         position.set(this.getCamera());
         position.point.subtract(data.relativeCoordinates.get());
@@ -1340,7 +1340,7 @@ public class UIFilmPanel extends UIDataDashboardPanel<Film> implements IFlightSu
          * position, so all of the film's data is stored relative to where it was shot */
         if (mc.player != null)
         {
-            data.relativeCoordinates.get().set(
+            data.relativeCoordinates.set(
                 Math.round(mc.player.getX()),
                 Math.round(mc.player.getY()),
                 Math.round(mc.player.getZ())

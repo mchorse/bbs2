@@ -55,21 +55,11 @@ public class UIOrbitClip extends UIClip<OrbitClip>
         this.pitch = new UITrackpad((value) -> UIFieldBinding.set(this.editor, this.clip.pitch, value.floatValue()));
         this.pitch.tooltip(UIKeys.CAMERA_PANELS_PITCH);
 
-        this.offsetX = new UITrackpad((v) -> UIFieldBinding.edit(this.editor, this.clip.offset, (p) -> p.x = v));
-        this.offsetX.tooltip(UIKeys.GENERAL_X);
-        this.offsetY = new UITrackpad((v) -> UIFieldBinding.edit(this.editor, this.clip.offset, (p) -> p.y = v));
-        this.offsetY.tooltip(UIKeys.GENERAL_Y);
-        this.offsetZ = new UITrackpad((v) -> UIFieldBinding.edit(this.editor, this.clip.offset, (p) -> p.z = v));
-        this.offsetZ.tooltip(UIKeys.GENERAL_Z);
+        UITrackpad[] offset = UIFieldBinding.pointFields(this.editor, this.clip.offset);
 
-        for (UITrackpad field : new UITrackpad[] {this.offsetX, this.offsetY, this.offsetZ})
-        {
-            UIFieldBinding.menu(field, this.editor, this.clip.offset);
-        }
-
-        UIFieldBinding.sync(this.offsetX, this.editor, () -> this.clip.offset, (p) -> p.x);
-        UIFieldBinding.sync(this.offsetY, this.editor, () -> this.clip.offset, (p) -> p.y);
-        UIFieldBinding.sync(this.offsetZ, this.editor, () -> this.clip.offset, (p) -> p.z);
+        this.offsetX = offset[0];
+        this.offsetY = offset[1];
+        this.offsetZ = offset[2];
 
         this.distance = new UITrackpad((value) -> UIFieldBinding.set(this.editor, this.clip.distance, value.floatValue()));
 

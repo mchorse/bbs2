@@ -18,11 +18,8 @@ import mchorse.bbs_mod.ui.framework.elements.context.UIColorContextMenu;
 import mchorse.bbs_mod.ui.framework.elements.context.UIInterpolationContextMenu;
 import mchorse.bbs_mod.ui.framework.elements.input.keyframes.graphs.IUIKeyframeGraph;
 import mchorse.bbs_mod.ui.framework.elements.input.keyframes.graphs.KeyframeType;
-import mchorse.bbs_mod.ui.framework.elements.input.keyframes.graphs.UIAngleKeyframeGraph;
 import mchorse.bbs_mod.ui.framework.elements.input.keyframes.graphs.UIKeyframeDopeSheet;
 import mchorse.bbs_mod.ui.framework.elements.input.keyframes.graphs.UIKeyframeGraph;
-import mchorse.bbs_mod.ui.framework.elements.input.keyframes.graphs.UIPointKeyframeGraph;
-import mchorse.bbs_mod.ui.framework.elements.input.keyframes.graphs.UIVector3KeyframeGraph;
 import mchorse.bbs_mod.ui.framework.elements.input.keyframes.shapes.IKeyframeShapeRenderer;
 import mchorse.bbs_mod.ui.framework.elements.input.keyframes.shapes.KeyframeShapeRenderers;
 import mchorse.bbs_mod.ui.framework.elements.utils.UIDraggable;
@@ -45,13 +42,9 @@ import mchorse.bbs_mod.utils.keyframes.Keyframe;
 import mchorse.bbs_mod.utils.keyframes.KeyframeChannel;
 import mchorse.bbs_mod.utils.keyframes.KeyframeSegment;
 import mchorse.bbs_mod.utils.keyframes.KeyframeShape;
-import mchorse.bbs_mod.utils.keyframes.factories.AngleKeyframeFactory;
 import mchorse.bbs_mod.utils.keyframes.factories.IKeyframeFactory;
 import mchorse.bbs_mod.utils.keyframes.factories.KeyframeFactories;
-import mchorse.bbs_mod.utils.keyframes.factories.PointKeyframeFactory;
-import mchorse.bbs_mod.utils.keyframes.factories.Vector3fKeyframeFactory;
 import mchorse.bbs_mod.utils.presets.PresetManager;
-import org.joml.Vector3f;
 import org.lwjgl.glfw.GLFW;
 
 import java.math.RoundingMode;
@@ -430,29 +423,13 @@ public class UIKeyframes extends UIElement
             Keyframe kf = selected.get(index);
             Keyframe prevKf = selected.get(previous);
 
-            if (factory instanceof Vector3fKeyframeFactory)
+            double difference = factory.getY(kf.getValue()) - factory.getY(prevKf.getValue());
+
+            selected.remove(index);
+
+            for (Keyframe keyframe : selected)
             {
-                Vector3f v1 = (Vector3f) kf.getValue();
-                Vector3f v2 = (Vector3f) prevKf.getValue();
-                Vector3f diff = new Vector3f(v1).sub(v2);
-
-                selected.remove(index);
-
-                for (Keyframe keyframe : selected)
-                {
-                    keyframe.setValue(new Vector3f((Vector3f) keyframe.getValue()).add(diff));
-                }
-            }
-            else
-            {
-                double difference = factory.getY(kf.getValue()) - factory.getY(prevKf.getValue());
-
-                selected.remove(index);
-
-                for (Keyframe keyframe : selected)
-                {
-                    keyframe.setValue(factory.yToValue(factory.getY(keyframe.getValue()) + difference));
-                }
+                keyframe.setValue(factory.yToValue(factory.getY(keyframe.getValue()) + difference));
             }
 
             sheet.channel.postNotify();
@@ -857,22 +834,7 @@ public class UIKeyframes extends UIElement
             this.dopeSheet.clearSelection();
             this.dopeSheet.pickSelected();
 
-            if (sheet.channel.getFactory() instanceof Vector3fKeyframeFactory)
-            {
-                this.currentGraph = new UIVector3KeyframeGraph(this, sheet);
-            }
-            else if (sheet.channel.getFactory() instanceof PointKeyframeFactory)
-            {
-                this.currentGraph = new UIPointKeyframeGraph(this, sheet);
-            }
-            else if (sheet.channel.getFactory() instanceof AngleKeyframeFactory)
-            {
-                this.currentGraph = new UIAngleKeyframeGraph(this, sheet);
-            }
-            else
-            {
-                this.currentGraph = new UIKeyframeGraph(this, sheet);
-            }
+            this.currentGraph = new UIKeyframeGraph(this, sheet);
 
             this.resetView();
         }

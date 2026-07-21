@@ -102,7 +102,7 @@ public class Replay extends ValueGroup
      */
     public List<BaseKeyframeFactoryValue<?>> getDisplayProperties()
     {
-        return Arrays.asList(this.nameTag, this.shadow, this.shadowSize, this.shadowOffset);
+        return Arrays.asList(this.nameTag, this.shadow, this.shadowSize, this.shadowOffset.x, this.shadowOffset.y, this.shadowOffset.z);
     }
 
     /**

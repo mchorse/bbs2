@@ -52,7 +52,7 @@ public class UIBillboardFormPanel extends UIFormPanel<BillboardForm>
         this.animate(this.mipmap, () -> this.form.mipmap);
         this.openCrop = new UIButton(UIKeys.FORMS_EDITORS_BILLBOARD_EDIT_CROP, (b) ->
         {
-            UIOverlay.addOverlay(this.getContext(), new UICropOverlayPanel(this.form.texture.get(), this.form.crop.get()));
+            UIOverlay.addOverlay(this.getContext(), new UICropOverlayPanel(this.form.texture.get(), this.form.crop));
         });
         this.resizeCrop = new UIToggle(UIKeys.FORMS_EDITORS_BILLBOARD_RESIZE_CROP, false, (b) -> this.form.resizeCrop.set(b.getValue()));
         this.color = new UIColor((value) -> this.setValue(this.form.color, Color.rgba(value))).direction(Direction.LEFT).withAlpha();

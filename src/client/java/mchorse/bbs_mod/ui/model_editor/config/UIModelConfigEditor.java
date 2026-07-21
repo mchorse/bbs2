@@ -273,9 +273,9 @@ public class UIModelConfigEditor extends UIPanelBase<UIScrollView> implements IM
             menu.action(Icons.REFRESH, UIKeys.MODEL_EDITOR_CONFIG_RESET, () -> this.editConfig((config) -> config.texture.set(null)));
         });
 
-        this.scaleX = this.scaleTrackpad((v) -> this.config().scale.get().x = v.floatValue());
-        this.scaleY = this.scaleTrackpad((v) -> this.config().scale.get().y = v.floatValue());
-        this.scaleZ = this.scaleTrackpad((v) -> this.config().scale.get().z = v.floatValue());
+        this.scaleX = this.scaleTrackpad((v) -> this.config().scale.x.set(v.floatValue()));
+        this.scaleY = this.scaleTrackpad((v) -> this.config().scale.y.set(v.floatValue()));
+        this.scaleZ = this.scaleTrackpad((v) -> this.config().scale.z.set(v.floatValue()));
         this.uiScale = new UITrackpad((v) -> this.editConfig((config) -> config.uiScale.set(v.floatValue())));
         this.uiScale.limit(0D).increment(0.1D);
 

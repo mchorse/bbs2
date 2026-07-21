@@ -81,11 +81,10 @@ public class UIKeyframeGraph implements IUIKeyframeGraph
         {
             for (int i = 0; i < c; i++)
             {
-                for (double value : this.componentsOf(keyframes.get(i)))
-                {
-                    minY = Math.min(minY, value);
-                    maxY = Math.max(maxY, value);
-                }
+                double value = keyframes.get(i).getY(0);
+
+                minY = Math.min(minY, value);
+                maxY = Math.max(maxY, value);
             }
         }
         else
@@ -95,7 +94,7 @@ public class UIKeyframeGraph implements IUIKeyframeGraph
 
             if (c == 1)
             {
-                minY = maxY = this.componentsOf(channel.get(0))[0];
+                minY = maxY = channel.get(0).getY(0);
             }
         }
 
@@ -110,16 +109,6 @@ public class UIKeyframeGraph implements IUIKeyframeGraph
             /* Spread apart vertically */
             this.yAxis.viewOffset(minY, maxY, this.keyframes.area.h, 30);
         }
-    }
-
-    /**
-     * The graphed value(s) of a keyframe: a single scalar Y here, one-per-axis in
-     * {@link UIComponentKeyframeGraph}. Parameterizes the shared view/graph math over the
-     * scalar-vs-component distinction.
-     */
-    protected double[] componentsOf(Keyframe frame)
-    {
-        return new double[] {frame.getY(0)};
     }
 
     @Override

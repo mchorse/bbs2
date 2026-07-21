@@ -1,5 +1,6 @@
 package mchorse.bbs_mod.ui.film.utils;
 
+import mchorse.bbs_mod.camera.values.ValuePoint;
 import mchorse.bbs_mod.settings.values.base.BaseKeyframeFactoryValue;
 import mchorse.bbs_mod.settings.values.base.BaseValue;
 import mchorse.bbs_mod.ui.Keys;
@@ -27,7 +28,6 @@ import mchorse.bbs_mod.utils.keyframes.KeyframeChannel;
 
 import java.util.List;
 import java.util.function.Consumer;
-import java.util.function.Function;
 import java.util.function.Supplier;
 
 /**
@@ -66,6 +66,32 @@ public class UIFieldBinding
         accent(field, editor, property);
 
         return field;
+    }
+
+    /**
+     * Build the three axis trackpads (X/Y/Z) of a flattened {@link ValuePoint}, each bound to its own
+     * child track: auto-key edit, track menu and self-sync, exactly like a scalar bound field. The axes
+     * key independently &mdash; the point carries no compound track anymore. Returned in X, Y, Z order.
+     */
+    public static UITrackpad[] pointFields(IUIClipsDelegate editor, ValuePoint point)
+    {
+        UITrackpad x = new UITrackpad((v) -> set(editor, point.x, v));
+        UITrackpad y = new UITrackpad((v) -> set(editor, point.y, v));
+        UITrackpad z = new UITrackpad((v) -> set(editor, point.z, v));
+
+        x.tooltip(UIKeys.GENERAL_X);
+        y.tooltip(UIKeys.GENERAL_Y);
+        z.tooltip(UIKeys.GENERAL_Z);
+
+        menu(x, editor, point.x);
+        menu(y, editor, point.y);
+        menu(z, editor, point.z);
+
+        sync(x, editor, point.x);
+        sync(y, editor, point.y);
+        sync(z, editor, point.z);
+
+        return new UITrackpad[] {x, y, z};
     }
 
     /**
@@ -110,14 +136,6 @@ public class UIFieldBinding
     public static UITrackpad sync(UITrackpad field, ICursor cursor, Supplier<? extends BaseKeyframeFactoryValue<? extends Number>> property)
     {
         attachSync(field, () -> field.isDragging() || field.textbox.isFocused(), cursor, property, (value) -> field.setValue(value.doubleValue()));
-
-        return field;
-    }
-
-    /** Trackpad bound to one component of a compound value (a point's axis, etc). */
-    public static <T> UITrackpad sync(UITrackpad field, ICursor cursor, Supplier<? extends BaseKeyframeFactoryValue<T>> property, Function<T, Number> component)
-    {
-        attachSync(field, () -> field.isDragging() || field.textbox.isFocused(), cursor, property, (value) -> field.setValue(component.apply(value).doubleValue()));
 
         return field;
     }
@@ -278,31 +296,6 @@ public class UIFieldBinding
         else
         {
             property.set(value);
-        }
-    }
-
-    /**
-     * Component edit choke point for in-place mutable compound values (points,
-     * angles): the mutator receives the keyframe's value at the playhead when
-     * animated (or auto-key mode is on), or the static value underneath otherwise.
-     */
-    public static <T> void edit(ICursor cursor, BaseKeyframeFactoryValue<T> property, Consumer<T> mutator)
-    {
-        if (property.isAnimated() || cursor.isAutoKey())
-        {
-            float tick = cursorTick(cursor, property);
-            boolean created = !property.hasTrack();
-
-            BaseValue.edit(property, (p) -> mutator.accept(ensureAutoKey(p, tick).getValue()));
-
-            if (created)
-            {
-                cursor.markTracksChanged();
-            }
-        }
-        else
-        {
-            BaseValue.edit(property, (p) -> mutator.accept(p.getOriginalValue()));
         }
     }
 

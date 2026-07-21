@@ -118,9 +118,9 @@ public class UIFilmPropertiesPanel extends UIElement
 
     private UISection createRelativeSection()
     {
-        this.relativeX = new UITrackpad((v) -> this.edit((f) -> BaseValue.edit(f.relativeCoordinates, (value) -> value.get().x = v)));
-        this.relativeY = new UITrackpad((v) -> this.edit((f) -> BaseValue.edit(f.relativeCoordinates, (value) -> value.get().y = v)));
-        this.relativeZ = new UITrackpad((v) -> this.edit((f) -> BaseValue.edit(f.relativeCoordinates, (value) -> value.get().z = v)));
+        this.relativeX = new UITrackpad((v) -> this.edit((f) -> f.relativeCoordinates.x.set(v)));
+        this.relativeY = new UITrackpad((v) -> this.edit((f) -> f.relativeCoordinates.y.set(v)));
+        this.relativeZ = new UITrackpad((v) -> this.edit((f) -> f.relativeCoordinates.z.set(v)));
 
         this.relativeX.integer().tooltip(UIKeys.FILM_RELATIVE_DESCRIPTION);
         this.relativeY.integer().tooltip(UIKeys.FILM_RELATIVE_DESCRIPTION);
@@ -246,7 +246,7 @@ public class UIFilmPropertiesPanel extends UIElement
         long y = Math.round(player.getY());
         long z = Math.round(player.getZ());
 
-        this.edit((f) -> BaseValue.edit(f.relativeCoordinates, (value) -> value.get().set(x, y, z)));
+        this.edit((f) -> f.relativeCoordinates.set(x, y, z));
 
         this.relativeX.setValue(x);
         this.relativeY.setValue(y);
