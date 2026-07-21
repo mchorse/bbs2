@@ -888,6 +888,8 @@
 	"bbs.ui.forms.editors.model.ik.softness": "Softness",
 	"bbs.ui.forms.editors.model.ik.weight": "Influence",
 	"bbs.ui.forms.editors.model.ik.tip_rotation": "Tip follows target",
+	"bbs.ui.forms.editors.model.ik.depenetrate": "Depenetrate",
+	"bbs.ui.forms.editors.model.ik.depenetrate.tooltip": "When the chain is pushed closer to the controller than it can fold, its end overshoots through the controller. With this on, the whole chain is instead pushed back out by the minimum amount, so the controller acts as a one-sided collision surface (like a ground plane) — without ever sticking the chain to it.",
 	"bbs.ui.forms.editors.model.ik.context.copy": "Copy IK",
 	"bbs.ui.forms.editors.model.ik.context.paste": "Paste IK",
 	"bbs.ui.forms.editors.model.ik.context.reset": "Reset IK",

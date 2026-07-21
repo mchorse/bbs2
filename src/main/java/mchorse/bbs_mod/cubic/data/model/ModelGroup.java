@@ -37,6 +37,12 @@ public class ModelGroup implements IMapSerializable
      * overlay this frame, in which case the renderer falls back to the euler rotate triple. */
     public Quaternionf orient;
 
+    /* Transient extra translation in the parent's local frame (stack units), applied ON TOP OF the pose
+     * translate — the positional sibling of orient. IK depenetration writes its whole-chain push here
+     * (a rigid displacement no rotation channel can express, since the root is pinned to its parent).
+     * Null when the bone has no offset this frame. */
+    public Vector3f posOffset;
+
     public ModelGroup(String id)
     {
         this.id = id;
@@ -48,6 +54,7 @@ public class ModelGroup implements IMapSerializable
         this.color.set(1F, 1F, 1F);
         this.current.copy(this.initial);
         this.orient = null;
+        this.posOffset = null;
     }
 
     /**

@@ -188,7 +188,7 @@ public class UIKeyframeGraph implements IUIKeyframeGraph
     }
 
     @Override
-    public boolean addKeyframe(int mouseX, int mouseY)
+    public Keyframe addKeyframe(int mouseX, int mouseY)
     {
         float tick = (float) this.keyframes.fromGraphX(mouseX);
         UIKeyframeSheet sheet = this.sheet;
@@ -198,18 +198,18 @@ public class UIKeyframeGraph implements IUIKeyframeGraph
             tick = Math.round(tick);
         }
 
-        if (sheet != null)
+        if (sheet == null)
         {
-            /* Only scalar factories can derive a value from the graph Y position;
-             * anything else gets seeded properly (interpolated/property/empty) */
-            Object value = KeyframeFactories.isNumeric(sheet.channel.getFactory())
-                ? sheet.channel.getFactory().yToValue(this.fromGraphY(mouseY))
-                : null;
-
-            this.addKeyframe(sheet, tick, value);
+            return null;
         }
 
-        return sheet != null;
+        /* Only scalar factories can derive a value from the graph Y position;
+         * anything else gets seeded properly (interpolated/property/empty) */
+        Object value = KeyframeFactories.isNumeric(sheet.channel.getFactory())
+            ? sheet.channel.getFactory().yToValue(this.fromGraphY(mouseY))
+            : null;
+
+        return this.addKeyframe(sheet, tick, value);
     }
 
     @Override

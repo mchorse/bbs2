@@ -44,6 +44,7 @@ public class UIModelIKFormPanel extends UIFormPanel<ModelForm> implements IUITre
     public UITrackpad softness;
     public UITrackpad weight;
     public UIToggle tipRotation;
+    public UIToggle depenetrate;
 
     private String selectedBone = "";
     private Map<String, IKData> ikData = new HashMap<>();
@@ -61,6 +62,7 @@ public class UIModelIKFormPanel extends UIFormPanel<ModelForm> implements IUITre
         public float weight = ModelIKConfig.DEFAULT_WEIGHT;
         public boolean enabled = true;
         public boolean tipRotation = ModelIKConfig.DEFAULT_TIP_ROTATION;
+        public boolean depenetrate = ModelIKConfig.DEFAULT_DEPENETRATE;
     }
 
     public UIModelIKFormPanel(UIForm editor)
@@ -204,6 +206,19 @@ public class UIModelIKFormPanel extends UIFormPanel<ModelForm> implements IUITre
             this.commitChanges();
         });
 
+        this.depenetrate = new UIToggle(UIKeys.FORMS_EDITORS_MODEL_IK_DEPENETRATE, (b) ->
+        {
+            if (this.syncingUI || this.selectedBone.isEmpty())
+            {
+                return;
+            }
+
+            IKData data = this.getOrCreateData(this.selectedBone);
+            data.depenetrate = b.getValue();
+            this.commitChanges();
+        });
+        this.depenetrate.tooltip(UIKeys.FORMS_EDITORS_MODEL_IK_DEPENETRATE_TOOLTIP);
+
         UISection settings = new UISection(UIKeys.FORMS_EDITORS_MODEL_IK_SETTINGS);
 
         settings.fields.add(
@@ -219,7 +234,8 @@ public class UIModelIKFormPanel extends UIFormPanel<ModelForm> implements IUITre
             this.softness,
             UI.label(UIKeys.FORMS_EDITORS_MODEL_IK_WEIGHT).marginTop(UIConstants.SECTION_GAP),
             this.weight,
-            this.tipRotation
+            this.tipRotation,
+            this.depenetrate
         );
         settings.rememberAs("form_model_ik_settings");
 
@@ -304,6 +320,7 @@ public class UIModelIKFormPanel extends UIFormPanel<ModelForm> implements IUITre
         this.softness.setEnabled(enabled);
         this.weight.setEnabled(enabled);
         this.tipRotation.setEnabled(enabled);
+        this.depenetrate.setEnabled(enabled);
     }
 
     @Override
@@ -366,6 +383,7 @@ public class UIModelIKFormPanel extends UIFormPanel<ModelForm> implements IUITre
             this.softness.setValue(data == null ? ModelIKConfig.DEFAULT_SOFTNESS : data.softness);
             this.weight.setValue(data == null ? ModelIKConfig.DEFAULT_WEIGHT : data.weight);
             this.tipRotation.setValue(data != null && data.tipRotation);
+            this.depenetrate.setValue(data != null && data.depenetrate);
             this.enabled.setEnabled(this.bones.isEnabled() && !this.selectedBone.isEmpty());
             this.enabled.setValue(active);
         }
@@ -382,6 +400,7 @@ public class UIModelIKFormPanel extends UIFormPanel<ModelForm> implements IUITre
         this.softness.setEnabled(canEdit);
         this.weight.setEnabled(canEdit);
         this.tipRotation.setEnabled(canEdit);
+        this.depenetrate.setEnabled(canEdit);
     }
 
     private IKData getOrCreateData(String bone)
@@ -439,6 +458,7 @@ public class UIModelIKFormPanel extends UIFormPanel<ModelForm> implements IUITre
             data.weight = chain.weight();
             data.enabled = chain.enabled();
             data.tipRotation = chain.tipRotation();
+            data.depenetrate = chain.depenetrate();
             this.ikData.put(chain.tip(), data);
         }
     }
@@ -469,7 +489,7 @@ public class UIModelIKFormPanel extends UIFormPanel<ModelForm> implements IUITre
                 continue;
             }
 
-            out.add(new ModelIKConfig.Chain(tip, data.target, data.chainLength, data.pole, data.poleTarget, data.poleAngle, data.softness, data.weight, data.enabled, data.tipRotation));
+            out.add(new ModelIKConfig.Chain(tip, data.target, data.chainLength, data.pole, data.poleTarget, data.poleAngle, data.softness, data.weight, data.enabled, data.tipRotation, data.depenetrate));
         }
 
         if (out.isEmpty())

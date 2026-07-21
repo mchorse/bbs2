@@ -562,7 +562,7 @@ public class UIKeyframeDopeSheet implements IUIKeyframeGraph
     }
 
     @Override
-    public boolean addKeyframe(int mouseX, int mouseY)
+    public Keyframe addKeyframe(int mouseX, int mouseY)
     {
         float tick = (float) this.keyframes.fromGraphX(mouseX);
         UIKeyframeSheet sheet = this.getSheet(mouseY);
@@ -572,12 +572,7 @@ public class UIKeyframeDopeSheet implements IUIKeyframeGraph
             tick = Math.round(tick);
         }
 
-        if (sheet != null)
-        {
-            this.addKeyframe(sheet, tick, null);
-        }
-
-        return sheet != null;
+        return sheet == null ? null : this.addKeyframe(sheet, tick, null);
     }
 
     @Override

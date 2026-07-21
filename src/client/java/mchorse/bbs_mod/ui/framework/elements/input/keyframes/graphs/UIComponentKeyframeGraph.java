@@ -426,7 +426,7 @@ public abstract class UIComponentKeyframeGraph extends UIKeyframeGraph
     }
 
     @Override
-    public boolean addKeyframe(int mouseX, int mouseY)
+    public Keyframe addKeyframe(int mouseX, int mouseY)
     {
         float tick = (float) this.keyframes.fromGraphX(mouseX);
         UIKeyframeSheet sheet = this.sheet;
@@ -436,27 +436,27 @@ public abstract class UIComponentKeyframeGraph extends UIKeyframeGraph
             tick = Math.round(tick);
         }
 
-        if (sheet != null)
+        if (sheet == null)
         {
-            float y = (float) this.fromGraphY(mouseY);
-            /* findSegment already returns a fully set-up segment */
-            KeyframeSegment segment = sheet.channel.findSegment(tick);
-            Object v;
-
-            if (segment != null)
-            {
-                v = sheet.channel.getFactory().copy(segment.createInterpolated());
-                this.updateClosestAxis(v, y);
-            }
-            else
-            {
-                v = this.createUniform(y);
-            }
-
-            this.addKeyframe(sheet, tick, v);
+            return null;
         }
 
-        return sheet != null;
+        float y = (float) this.fromGraphY(mouseY);
+        /* findSegment already returns a fully set-up segment */
+        KeyframeSegment segment = sheet.channel.findSegment(tick);
+        Object v;
+
+        if (segment != null)
+        {
+            v = sheet.channel.getFactory().copy(segment.createInterpolated());
+            this.updateClosestAxis(v, y);
+        }
+        else
+        {
+            v = this.createUniform(y);
+        }
+
+        return this.addKeyframe(sheet, tick, v);
     }
 
     private void updateClosestAxis(Object v, float y)

@@ -123,7 +123,11 @@ public interface IUIKeyframeGraph
         return null;
     }
 
-    public boolean addKeyframe(int mouseX, int mouseY);
+    /**
+     * Create a keyframe at the given mouse position, or null if there was no
+     * track under the mouse to create it in.
+     */
+    public Keyframe addKeyframe(int mouseX, int mouseY);
 
     public default Keyframe addKeyframe(UIKeyframeSheet sheet, float tick, Object value)
     {

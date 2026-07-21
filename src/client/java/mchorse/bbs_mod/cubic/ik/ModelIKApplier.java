@@ -172,6 +172,28 @@ final class ModelIKApplier
             shiftTargetForTail(target, tipTarget, workIds.get(workIds.size() - 1), tailId, frames);
         }
 
+        /* Depenetration: when the root is nearer the target than the chain can fold,
+         * the surplus length would skewer the controller — rigidly push the WHOLE
+         * chain back out along the target-to-root axis instead, so the overshooting end
+         * lands ON the controller. The solve runs from the pushed positions; the rendered
+         * root, pinned to its FK pivot, gets the same displacement as a transient
+         * position offset (see offsetChainRoot). Weighted like the orientations so a
+         * faded chain is pushed proportionally. */
+        Vector3f push = chain.depenetrate() ? IKSolver.depenetration(currentPositions, target) : null;
+
+        if (push != null)
+        {
+            if (weight < 1F)
+            {
+                push.mul(weight);
+            }
+
+            for (Vector3f position : currentPositions)
+            {
+                position.add(push);
+            }
+        }
+
         Vector3f polePoint = resolvePolePoint(pole, chain.poleTarget(), frames, poleTargets, poleWeights);
         IKSolver.Limit[] limits = buildLimits(model, workIds, boneLimits);
         Vector3f restHinge = restBendNormal(model, workIds, rootParentRotation);
@@ -202,6 +224,43 @@ final class ModelIKApplier
         {
             Vector3f[] solvedArray = solved.toArray(new Vector3f[solved.size()]);
             ModelRotationBlender.applyWeightedRotations(model, rootParentRotation, workIds, solvedArray, weight);
+        }
+
+        if (push != null)
+        {
+            offsetChainRoot(model, workIds.get(0), rootParentRotation, push);
+        }
+    }
+
+    /**
+     * Carries the depenetration push to the render: the solve translated its
+     * positions, but the rendered root stays pinned to its FK pivot, so the same
+     * model-space displacement is written to the root bone's transient
+     * {@code posOffset} — expressed in the parent's local frame, the frame that
+     * bone's translations render in. Accumulates so chains sharing a root compose;
+     * cleared with the rest of the transient pose every {@code resetPose()}.
+     */
+    private static void offsetChainRoot(IModel model, String rootId, Quaternionf rootParentRotation, Vector3f push)
+    {
+        Vector3f local = new Quaternionf(rootParentRotation).conjugate().transform(new Vector3f(push));
+
+        if (model instanceof Model cubic)
+        {
+            ModelGroup bone = cubic.getGroup(rootId);
+
+            if (bone != null)
+            {
+                bone.posOffset = bone.posOffset == null ? local : bone.posOffset.add(local);
+            }
+        }
+        else if (model instanceof BOBJModel bobj)
+        {
+            BOBJBone bone = bobj.getArmature().bones.get(rootId);
+
+            if (bone != null)
+            {
+                bone.posOffset = bone.posOffset == null ? local : bone.posOffset.add(local);
+            }
         }
     }
 

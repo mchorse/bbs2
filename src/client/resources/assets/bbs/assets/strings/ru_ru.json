@@ -888,6 +888,8 @@
 	"bbs.ui.forms.editors.model.ik.softness": "Мягкость",
 	"bbs.ui.forms.editors.model.ik.weight": "Влияние",
 	"bbs.ui.forms.editors.model.ik.tip_rotation": "Кончик следует за целью",
+	"bbs.ui.forms.editors.model.ik.depenetrate": "Депроникновение",
+	"bbs.ui.forms.editors.model.ik.depenetrate.tooltip": "Когда цепь прижата к контроллеру ближе, чем она может сложиться, её конец проходит сквозь контроллер. С этой опцией вся цепь вместо этого выталкивается наружу на минимальное расстояние — контроллер работает как односторонняя поверхность коллизии (например, пол), при этом цепь к нему не прилипает.",
 	"bbs.ui.forms.editors.model.ik.context.copy": "Скопировать IK",
 	"bbs.ui.forms.editors.model.ik.context.paste": "Вставить IK",
 	"bbs.ui.forms.editors.model.ik.context.reset": "Сбросить IK",

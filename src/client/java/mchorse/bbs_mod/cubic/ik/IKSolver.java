@@ -179,6 +179,62 @@ final class IKSolver
         return goal;
     }
 
+    /**
+     * One-sided depenetration of the chain out of its controller. A chain can fold
+     * its tip no closer to the root than {@code 2 * longest - total} (the longest
+     * bone doubled back on all the others); when the root comes nearer the target
+     * than that, the surplus length overshoots THROUGH the controller and out the
+     * far side — the deeper the closer the root gets. This returns the rigid
+     * displacement of the WHOLE chain, along the target-to-root axis, that puts the
+     * overshooting end back on the controller's surface: the minimum correction
+     * that resolves the penetration, so the controller acts as a one-sided
+     * collision surface instead of being skewered.
+     *
+     * <p>Strictly one-sided and stateless: {@code null} whenever the root is at or
+     * beyond the fold distance — the tip is never attached to the controller nor
+     * held back from leaving it, and the push length fades in continuously from
+     * zero at the boundary, so crossing it cannot snap. Also {@code null} for a
+     * chain that folds flat ({@code minReach 0}, e.g. equal bones), a degenerate
+     * chain, or a root sitting exactly on the target (no outward axis exists).
+     */
+    public static Vector3f depenetration(List<Vector3f> positions, Vector3f target)
+    {
+        int n = positions.size();
+
+        if (n < 2 || target == null)
+        {
+            return null;
+        }
+
+        float total = 0F;
+        float longest = 0F;
+
+        for (int i = 0; i < n - 1; i++)
+        {
+            float length = positions.get(i).distance(positions.get(i + 1));
+
+            total += length;
+            longest = Math.max(longest, length);
+        }
+
+        float minReach = 2F * longest - total;
+
+        if (minReach <= EPS)
+        {
+            return null;
+        }
+
+        Vector3f outward = new Vector3f(positions.get(0)).sub(target);
+        float dist = outward.length();
+
+        if (dist >= minReach || dist <= EPS)
+        {
+            return null;
+        }
+
+        return outward.mul((minReach - dist) / dist);
+    }
+
     private static void solveTwoBone(List<Vector3f> p, Vector3f root, Vector3f goal)
     {
         float l1 = root.distance(p.get(1));

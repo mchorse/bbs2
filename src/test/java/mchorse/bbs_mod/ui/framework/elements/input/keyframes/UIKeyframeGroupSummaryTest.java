@@ -406,9 +406,9 @@ public class UIKeyframeGroupSummaryTest
         }
 
         @Override
-        public boolean addKeyframe(int mouseX, int mouseY)
+        public Keyframe addKeyframe(int mouseX, int mouseY)
         {
-            return false;
+            return null;
         }
 
         @Override

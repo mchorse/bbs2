@@ -4,6 +4,7 @@ import mchorse.bbs_mod.utils.joml.Matrices;
 import mchorse.bbs_mod.utils.pose.Transform;
 import org.joml.Matrix4f;
 import org.joml.Quaternionf;
+import org.joml.Vector3f;
 
 public class BOBJBone
 {
@@ -45,6 +46,13 @@ public class BOBJBone
      * (bypassing the swing/twist euler reconstruction). Null when not IK-driven.
      */
     public Quaternionf orient;
+
+    /**
+     * Transient extra translation in the parent's local frame, applied on top of the
+     * pose translate — the positional sibling of {@link #orient}. IK depenetration
+     * writes its whole-chain push here. Null when the bone has no offset this frame.
+     */
+    public Vector3f posOffset;
 
     public BOBJBone(int index, String name, String parent, Matrix4f boneMat)
     {
@@ -92,6 +100,14 @@ public class BOBJBone
         this.mat.translate(this.transform.translate);
         this.originMat.translate(this.transform.translate);
 
+        /* Both matrices carry the IK offset so children, pivot frames and the skin
+         * all see the same displaced bone. */
+        if (this.posOffset != null)
+        {
+            this.mat.translate(this.posOffset);
+            this.originMat.translate(this.posOffset);
+        }
+
         if (this.orient != null)
         {
             /* orient is the full local rotation, so the euler triples are skipped. */
@@ -129,5 +145,6 @@ public class BOBJBone
     {
         this.transform.identity();
         this.orient = null;
+        this.posOffset = null;
     }
 }

@@ -1244,9 +1244,10 @@ public class UIKeyframes extends UIElement
     }
 
     /**
-     * A keyframe that was clicked without being dragged (a plain selection click).
-     * Distinct from {@link #callback}, which fires on mouse-down before a drag is
-     * known; this fires on release only when the press never became a drag.
+     * A keyframe the user deliberately pointed at: clicked without dragging (a
+     * plain selection click, fired on release only when the press never became
+     * a drag) or just created through the Ctrl+click gesture. Distinct from
+     * {@link #callback}, which fires on mouse-down before a drag is known.
      */
     public UIKeyframes onClick(Consumer<Keyframe> clickCallback)
     {
@@ -1489,7 +1490,15 @@ public class UIKeyframes extends UIElement
         }
         else
         {
-            this.currentGraph.addKeyframe(context.mouseX, context.mouseY);
+            Keyframe created = this.currentGraph.addKeyframe(context.mouseX, context.mouseY);
+
+            if (created != null && this.clickCallback != null)
+            {
+                /* Creating a keyframe points the user at its track just like a
+                 * plain click does, so the host gets to focus its property
+                 * editor on the fresh keyframe as well */
+                this.clickCallback.accept(created);
+            }
         }
     }
 
