@@ -163,7 +163,7 @@
 				"parent": "head"
 			},
 			"head": {
-				"origin": [0, 23, 1],
+				"origin": [0, 24, 0],
 				"parent": "low_body",
 				"cubes": [
 					{
