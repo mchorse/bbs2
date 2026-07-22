@@ -48,7 +48,6 @@ import mchorse.bbs_mod.ui.framework.elements.input.keyframes.UIKeyframeEditor;
 import mchorse.bbs_mod.ui.framework.elements.input.keyframes.UIKeyframeGroup;
 import mchorse.bbs_mod.ui.framework.elements.input.keyframes.UIKeyframeSheet;
 import mchorse.bbs_mod.ui.framework.elements.input.keyframes.UIKeyframes;
-import mchorse.bbs_mod.ui.framework.elements.overlay.UIListOverlayPanel;
 import mchorse.bbs_mod.ui.framework.elements.overlay.UINumberOverlayPanel;
 import mchorse.bbs_mod.ui.framework.elements.overlay.UIOverlay;
 import mchorse.bbs_mod.ui.framework.elements.overlay.UIPromptOverlayPanel;
@@ -1231,15 +1230,21 @@ public class UIReplaysEditor extends UIElement
             editor.view.highlighted(this::isEditedTrack);
             editor.view.context(menu ->
             {
-                /* Pinned above the keyframe editor's own actions (default order is -1) */
-                menu.action(Icons.ADD, UIKeys.FILM_PROPERTY_TRACK_ADD, this::openAddTrackOverlay).order(-2);
+                UIKeyframeSheet sheet = editor.view.getGraph().getSheet(this.getContext().mouseY);
+
+                /* Pinned above the keyframe editor's own actions (default order is -1). The
+                 * timeline context menu removes the track under the cursor from the source: a
+                 * replay property drops its embedded track, a form/model sub-track drops its
+                 * channel from the replay's animation cluster. */
+                if (sheet != null)
+                {
+                    menu.action(Icons.REMOVE, UIKeys.FILM_PROPERTY_TRACK_REMOVE, Colors.NEGATIVE, () -> this.removeTrack(sheet)).order(-2);
+                }
+
                 menu.action(Icons.SHIFT_FORWARD, UIKeys.FILM_INSERT_SPACE_TITLE, this::openInsertSpaceOverlay).order(-2);
 
                 if (this.getReplay().form.get() instanceof ModelForm modelForm)
                 {
-                    int mouseY = this.getContext().mouseY;
-                    UIKeyframeSheet sheet = editor.view.getGraph().getSheet(mouseY);
-
                     /* Baking a model animation is offered on the pose tree's bone tracks */
                     if (sheet != null && sheet.property != null && sheet.property.getParent() instanceof ValuePoseTree)
                     {
@@ -1377,61 +1382,38 @@ public class UIReplaysEditor extends UIElement
     }
 
     /**
-     * Offer every property the replay could animate but doesn't yet; picking
-     * one attaches a keyframe track (seeded at the playhead so nothing visibly
-     * changes) and its row appears on the timeline.
+     * Remove the keyframe track of the row under the cursor from the source,
+     * mirroring the two {@link UIKeys#FILM_PROPERTY_TRACK_REMOVE} paths of the
+     * field bindings. A form or model sub-track (its owning form resolves through
+     * the sheet's form or the property's ancestry) lives in the replay's animation
+     * cluster keyed by the sheet id, so it drops via {@link ReplayKeyframes#removeChannel};
+     * a replay-level property (position, equipment, name tag, ...) keeps an embedded
+     * track it drops via {@link BaseKeyframeFactoryValue#removeTrack}.
      */
-    private void openAddTrackOverlay()
+    private void removeTrack(UIKeyframeSheet sheet)
     {
-        if (this.getReplay() == null)
+        if (sheet == null)
         {
             return;
         }
 
-        List<UIReplaysEditorUtils.TrackCandidate> candidates = UIReplaysEditorUtils.collectReplayTrackCandidates(this.getReplay());
+        Form form = sheet.form != null ? sheet.form : (sheet.property == null ? null : FormUtils.getForm(sheet.property));
 
-        candidates.removeIf((candidate) -> candidate.hasTrack(this.getReplay()));
-
-        if (candidates.isEmpty())
+        if (form != null)
         {
-            return;
-        }
+            ReplayKeyframes animation = this.filmPanel.getEditorState().getActiveAnimation();
 
-        Map<String, UIReplaysEditorUtils.TrackCandidate> byId = new HashMap<>();
-
-        for (UIReplaysEditorUtils.TrackCandidate candidate : candidates)
-        {
-            byId.put(candidate.id, candidate);
-        }
-
-        UIListOverlayPanel overlay = new UIListOverlayPanel(UIKeys.FILM_PROPERTY_TRACK_ADD, (id) ->
-        {
-            UIReplaysEditorUtils.TrackCandidate candidate = byId.get(id);
-
-            if (candidate != null)
+            if (animation != null)
             {
-                BaseKeyframeFactoryValue<?> property = candidate.resolve.get();
-
-                /* Form properties animate through the replay's cluster; replay-level
-                 * properties (position, equipment, name tag, shadow) keep embedded tracks */
-                if (candidate.form)
-                {
-                    UIReplaysEditorUtils.attachFormTrack(this.filmPanel, this.getReplay(), property, candidate.seed);
-                }
-                else
-                {
-                    UIFieldBinding.attachTrack(this.filmPanel, property, candidate.seed);
-                }
-
-                this.filmPanel.getEditorState().markTracksChanged();
-                this.pendingReveal = property;
+                BaseValue.edit(animation, (a) -> a.removeChannel(form, sheet.id));
             }
-        });
+        }
+        else if (sheet.property instanceof BaseKeyframeFactoryValue<?> property)
+        {
+            BaseValue.edit(property, BaseKeyframeFactoryValue::removeTrack);
+        }
 
-        overlay.addValues(byId.keySet());
-        overlay.list.list.sort();
-
-        UIOverlay.addOverlay(this.getContext(), overlay);
+        this.filmPanel.getEditorState().markTracksChanged();
     }
 
     /**
