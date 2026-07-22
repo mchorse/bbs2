@@ -148,17 +148,23 @@ public class Keys
     public static final KeyCombo FILM_CONTROLLER_CYCLE_TABS = new KeyCombo("cycle_tabs", UIKeys.FILM_CONTROLLER_KEYS_CYCLE_TABS, GLFW.GLFW_KEY_TAB, GLFW.GLFW_KEY_LEFT_CONTROL).categoryKey("film_controller");
     public static final KeyCombo FILM_CONTROLLER_PREV_REPLAY = new KeyCombo("prev_replay", UIKeys.FILM_CONTROLLER_KEYS_PREV_REPLAY, GLFW.GLFW_KEY_PAGE_UP).categoryKey("film_controller");
     public static final KeyCombo FILM_CONTROLLER_NEXT_REPLAY = new KeyCombo("next_replay", UIKeys.FILM_CONTROLLER_KEYS_NEXT_REPLAY, GLFW.GLFW_KEY_PAGE_DOWN).categoryKey("film_controller");
+    public static final KeyCombo FILM_CONTROLLER_CAMERA_MODE_CAMERA = new KeyCombo("camera_mode_camera", UIKeys.FILM_CONTROLLER_KEYS_CHANGE_CAMERA_MODE_TO.format(UIKeys.FILM_REPLAY_ORBIT_CAMERA), GLFW.GLFW_KEY_1).categoryKey("film_controller");
+    public static final KeyCombo FILM_CONTROLLER_CAMERA_MODE_FREE = new KeyCombo("camera_mode_free", UIKeys.FILM_CONTROLLER_KEYS_CHANGE_CAMERA_MODE_TO.format(UIKeys.FILM_REPLAY_ORBIT_FREE), GLFW.GLFW_KEY_2).categoryKey("film_controller");
+    public static final KeyCombo FILM_CONTROLLER_CAMERA_MODE_ORBIT = new KeyCombo("camera_mode_orbit", UIKeys.FILM_CONTROLLER_KEYS_CHANGE_CAMERA_MODE_TO.format(UIKeys.FILM_REPLAY_ORBIT_ORBIT), GLFW.GLFW_KEY_3).categoryKey("film_controller");
+    public static final KeyCombo FILM_CONTROLLER_CAMERA_MODE_FIRST_PERSON = new KeyCombo("camera_mode_first_person", UIKeys.FILM_CONTROLLER_KEYS_CHANGE_CAMERA_MODE_TO.format(UIKeys.FILM_REPLAY_ORBIT_FIRST_PERSON), GLFW.GLFW_KEY_4).categoryKey("film_controller");
+    public static final KeyCombo FILM_CONTROLLER_CAMERA_MODE_THIRD_PERSON_BACK = new KeyCombo("camera_mode_third_person_back", UIKeys.FILM_CONTROLLER_KEYS_CHANGE_CAMERA_MODE_TO.format(UIKeys.FILM_REPLAY_ORBIT_THIRD_PERSON_BACK), GLFW.GLFW_KEY_5).categoryKey("film_controller");
+    public static final KeyCombo FILM_CONTROLLER_CAMERA_MODE_THIRD_PERSON_FRONT = new KeyCombo("camera_mode_third_person_front", UIKeys.FILM_CONTROLLER_KEYS_CHANGE_CAMERA_MODE_TO.format(UIKeys.FILM_REPLAY_ORBIT_THIRD_PERSON_FRONT), GLFW.GLFW_KEY_6).categoryKey("film_controller");
 
     /* Replays editor */
     public static final KeyCombo REPLAYS_DUPE = new KeyCombo("replays_dupe", UIKeys.SCENE_REPLAYS_CONTEXT_DUPE, GLFW.GLFW_KEY_D, GLFW.GLFW_KEY_LEFT_CONTROL).categoryKey("replays_editor");
     public static final KeyCombo REPLAYS_SELECT_ALL = new KeyCombo("replays_select_all", UIKeys.KEYFRAMES_CONTEXT_SELECT_ALL, GLFW.GLFW_KEY_A, GLFW.GLFW_KEY_LEFT_CONTROL).categoryKey("replays_editor");
 
     /* Animation layers (film replay dope sheet) */
-    public static final KeyCombo FILM_LAYER_BASE = new KeyCombo("film_layer_base", UIKeys.FILM_LAYERS_SELECT_BASE, GLFW.GLFW_KEY_1).categoryKey("animation_layers");
-    public static final KeyCombo FILM_LAYER_1 = new KeyCombo("film_layer_1", UIKeys.FILM_LAYERS_SELECT_1, GLFW.GLFW_KEY_2).categoryKey("animation_layers");
-    public static final KeyCombo FILM_LAYER_2 = new KeyCombo("film_layer_2", UIKeys.FILM_LAYERS_SELECT_2, GLFW.GLFW_KEY_3).categoryKey("animation_layers");
-    public static final KeyCombo FILM_LAYER_3 = new KeyCombo("film_layer_3", UIKeys.FILM_LAYERS_SELECT_3, GLFW.GLFW_KEY_4).categoryKey("animation_layers");
-    public static final KeyCombo FILM_LAYER_4 = new KeyCombo("film_layer_4", UIKeys.FILM_LAYERS_SELECT_4, GLFW.GLFW_KEY_5).categoryKey("animation_layers");
+    public static final KeyCombo FILM_LAYER_BASE = new KeyCombo("film_layer_base", UIKeys.FILM_LAYERS_SELECT_BASE, GLFW.GLFW_KEY_1, GLFW.GLFW_KEY_LEFT_SHIFT).categoryKey("animation_layers");
+    public static final KeyCombo FILM_LAYER_1 = new KeyCombo("film_layer_1", UIKeys.FILM_LAYERS_SELECT_1, GLFW.GLFW_KEY_2, GLFW.GLFW_KEY_LEFT_SHIFT).categoryKey("animation_layers");
+    public static final KeyCombo FILM_LAYER_2 = new KeyCombo("film_layer_2", UIKeys.FILM_LAYERS_SELECT_2, GLFW.GLFW_KEY_3, GLFW.GLFW_KEY_LEFT_SHIFT).categoryKey("animation_layers");
+    public static final KeyCombo FILM_LAYER_3 = new KeyCombo("film_layer_3", UIKeys.FILM_LAYERS_SELECT_3, GLFW.GLFW_KEY_4, GLFW.GLFW_KEY_LEFT_SHIFT).categoryKey("animation_layers");
+    public static final KeyCombo FILM_LAYER_4 = new KeyCombo("film_layer_4", UIKeys.FILM_LAYERS_SELECT_4, GLFW.GLFW_KEY_5, GLFW.GLFW_KEY_LEFT_SHIFT).categoryKey("animation_layers");
 
     /* Recording groups */
     public static final KeyCombo RECORDING_GROUP_ALL = new KeyCombo("all", UIKeys.FILM_GROUPS_ALL, GLFW.GLFW_KEY_1).categoryKey("recording_groups");

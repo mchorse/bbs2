@@ -611,6 +611,7 @@
 	"bbs.ui.film.controller.insert_frame-title": "Insert keyframe",
 	"bbs.ui.film.controller.keys.category": "Player controller",
 	"bbs.ui.film.controller.keys.change_camera_mode": "Change camera mode",
+	"bbs.ui.film.controller.keys.change_camera_mode_to": "Change to %s",
 	"bbs.ui.film.controller.keys.cycle_editors": "Cycle editors",
 	"bbs.ui.film.controller.keys.cycle_tabs": "Cycle tabs",
 	"bbs.ui.film.controller.keys.attach_orbit": "Attach orbit to replay",

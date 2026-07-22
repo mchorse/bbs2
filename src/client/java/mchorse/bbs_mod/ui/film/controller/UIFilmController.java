@@ -195,6 +195,17 @@ public class UIFilmController extends UIElement implements GizmoViewport
         this.keys().register(Keys.FILM_CONTROLLER_PREV_REPLAY, () -> this.switchReplay(-1)).active(hasTwoOrMoreReplays).category(category);
         this.keys().register(Keys.FILM_CONTROLLER_NEXT_REPLAY, () -> this.switchReplay(1)).active(hasTwoOrMoreReplays).category(category);
 
+        /* Strict, so Shift + number layer switching over the dope sheet isn't shadowed;
+         * while puppeteering the same digits switch the controller's mouse modes instead */
+        Supplier<Boolean> notPuppeteering = () -> !this.canControl();
+
+        this.keys().register(Keys.FILM_CONTROLLER_CAMERA_MODE_CAMERA, () -> this.setPov(CAMERA_MODE_CAMERA)).strict().active(notPuppeteering).category(category);
+        this.keys().register(Keys.FILM_CONTROLLER_CAMERA_MODE_FREE, () -> this.setPov(CAMERA_MODE_FREE)).strict().active(notPuppeteering).category(category);
+        this.keys().register(Keys.FILM_CONTROLLER_CAMERA_MODE_ORBIT, () -> this.setPov(CAMERA_MODE_ORBIT)).strict().active(notPuppeteering).category(category);
+        this.keys().register(Keys.FILM_CONTROLLER_CAMERA_MODE_FIRST_PERSON, () -> this.setPov(CAMERA_MODE_FIRST_PERSON)).strict().active(notPuppeteering).category(category);
+        this.keys().register(Keys.FILM_CONTROLLER_CAMERA_MODE_THIRD_PERSON_BACK, () -> this.setPov(CAMERA_MODE_THIRD_PERSON_BACK)).strict().active(notPuppeteering).category(category);
+        this.keys().register(Keys.FILM_CONTROLLER_CAMERA_MODE_THIRD_PERSON_FRONT, () -> this.setPov(CAMERA_MODE_THIRD_PERSON_FRONT)).strict().active(notPuppeteering).category(category);
+
         this.noCulling();
     }
 

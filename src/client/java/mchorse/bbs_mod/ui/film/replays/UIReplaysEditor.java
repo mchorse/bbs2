@@ -778,11 +778,12 @@ public class UIReplaysEditor extends UIElement
     }
 
     /**
-     * Register the number-row shortcuts that switch the active animation layer while the mouse is
-     * over the replays editor (and the layer bar is up): 1 selects the base cluster, 2-5 the first
-     * four additive layers. {@code .inside()} keeps them off the viewport (where the controller's
-     * 1-6 drive its mouse modes while puppeteering); {@code KeybindManager} already skips typing
-     * into a focused field.
+     * Register the Shift + number shortcuts that switch the active animation layer while the mouse
+     * is over the replays editor (and the layer bar is up): Shift + 1 selects the base cluster,
+     * Shift + 2-5 the first four additive layers. Shifted because the controller owns the plain
+     * number row (camera modes, and mouse modes while puppeteering); {@code .inside()} scopes the
+     * switching to the dope sheet, and {@code KeybindManager} already skips typing into a focused
+     * field.
      */
     private void registerLayerKeys()
     {

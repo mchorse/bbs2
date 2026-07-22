@@ -611,6 +611,7 @@
 	"bbs.ui.film.controller.insert_frame-title": "Вставить ключевой кадр",
 	"bbs.ui.film.controller.keys.category": "Контролер игрока",
 	"bbs.ui.film.controller.keys.change_camera_mode": "Изменить режим камеры",
+	"bbs.ui.film.controller.keys.change_camera_mode_to": "Изменить на %s",
 	"bbs.ui.film.controller.keys.cycle_editors": "Переключить редакторы",
 	"bbs.ui.film.controller.keys.cycle_tabs": "Переключить вкладки",
 	"bbs.ui.film.controller.keys.attach_orbit": "Привязать орбиту к записи",
