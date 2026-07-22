@@ -29,6 +29,10 @@ public class Matrices
     private static final Quaternionf lerpQb = new Quaternionf();
     private static final Vector3f lerpVa = new Vector3f();
     private static final Vector3f lerpVb = new Vector3f();
+    private static final Vector3f lerpSa = new Vector3f();
+    private static final Vector3f lerpSb = new Vector3f();
+
+    private static final float MIN_LERP_SCALE = 1e-5F;
 
     public static Vector3f rotate(Vector3f vector, float pitch, float yaw)
     {
@@ -77,17 +81,48 @@ public class Matrices
         return lerp(a, b, t, new Matrix4f());
     }
 
+    /**
+     * Blend two affine matrices by decomposing each into translation, rotation
+     * and scale, and interpolating the parts separately. The endpoints reproduce
+     * the input matrices exactly, which callers rely on: the film's anchor
+     * transition switches from this blend to the raw target matrix when the
+     * segment ends, and anchor targets routinely carry scale (form transforms,
+     * pose bones), so a rotation-only reassembly would snap there.
+     */
     public static Matrix4f lerp(Matrix4f a, Matrix4f b, float t, Matrix4f dest)
     {
-        Quaternionf q1 = lerpQa.setFromNormalized(lerpA.set(a));
-        Quaternionf q2 = lerpQb.setFromNormalized(lerpB.set(b));
+        Quaternionf q1 = unscaledRotation(lerpA.set(a), a.getScale(lerpSa), lerpQa);
+        Quaternionf q2 = unscaledRotation(lerpB.set(b), b.getScale(lerpSb), lerpQb);
 
         q1.slerp(q2, t);
 
-        dest.identity().rotate(q1);
-        dest.setTranslation(a.getTranslation(lerpVa).lerp(b.getTranslation(lerpVb), t));
+        Vector3f translation = a.getTranslation(lerpVa).lerp(b.getTranslation(lerpVb), t);
 
-        return dest;
+        return dest.translationRotateScale(translation, q1, lerpSa.lerp(lerpSb, t));
+    }
+
+    /**
+     * Extract the unit rotation out of a possibly scaled (or mirrored) 3x3 by
+     * dividing the scale back out of its columns. A mirrored matrix folds its
+     * flip into the scale's X sign, so {@code rotation * scale} still rebuilds
+     * the original matrix. Degenerate (near-zero) scales can't hold a rotation,
+     * so they fall back to identity — such a matrix renders collapsed anyway.
+     */
+    private static Quaternionf unscaledRotation(Matrix3f m, Vector3f scale, Quaternionf q)
+    {
+        if (m.determinant() < 0F)
+        {
+            scale.x = -scale.x;
+        }
+
+        if (Math.abs(scale.x) < MIN_LERP_SCALE || Math.abs(scale.y) < MIN_LERP_SCALE || Math.abs(scale.z) < MIN_LERP_SCALE)
+        {
+            return q.identity();
+        }
+
+        m.scale(1F / scale.x, 1F / scale.y, 1F / scale.z);
+
+        return q.setFromUnnormalized(m);
     }
 
     public static String toString(Matrix3f m)
