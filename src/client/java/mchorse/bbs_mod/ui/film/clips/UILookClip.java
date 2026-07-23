@@ -79,12 +79,12 @@ public class UILookClip extends UIClip<LookClip>
             });
         }
 
-        this.relative = new UIToggle(UIKeys.CAMERA_PANELS_RELATIVE, false, (b) -> this.clip.relative.set(b.getValue()));
+        this.relative = this.view(new UIToggle(UIKeys.CAMERA_PANELS_RELATIVE, false, (b) -> this.clip.relative.set(b.getValue())), this.clip.relative);
         this.relative.tooltip(UIKeys.CAMERA_PANELS_RELATIVE_TOOLTIP);
 
-        this.atBlock = new UIToggle(UIKeys.CAMERA_PANELS_AT_BLOCK, false, (b) -> this.clip.atBlock.set(b.getValue()));
+        this.atBlock = this.view(new UIToggle(UIKeys.CAMERA_PANELS_AT_BLOCK, false, (b) -> this.clip.atBlock.set(b.getValue())), this.clip.atBlock);
 
-        this.forward = new UIToggle(UIKeys.CAMERA_PANELS_FORWARD, false, (b) -> this.clip.forward.set(b.getValue()));
+        this.forward = this.view(new UIToggle(UIKeys.CAMERA_PANELS_FORWARD, false, (b) -> this.clip.forward.set(b.getValue())), this.clip.forward);
         this.forward.tooltip(UIKeys.CAMERA_PANELS_FORWARD_TOOLTIP);
     }
 
@@ -99,17 +99,6 @@ public class UILookClip extends UIClip<LookClip>
 
         this.panels.add(this.section(UIKeys.CAMERA_PANELS_BLOCK, this.blockX, this.blockY, this.blockZ));
         this.panels.add(this.forward);
-    }
-
-    @Override
-    public void fillData()
-    {
-        super.fillData();
-
-        /* The bound point fields (offset, block) keep themselves fresh */
-        this.relative.setValue(this.clip.relative.get());
-        this.atBlock.setValue(this.clip.atBlock.get());
-        this.forward.setValue(this.clip.forward.get());
     }
 
     private void rayTrace(boolean center)
@@ -132,7 +121,6 @@ public class UILookClip extends UIClip<LookClip>
             UIFieldBinding.set(this.editor, this.clip.block.x, pos.getX() + 0.5 - relative.x);
             UIFieldBinding.set(this.editor, this.clip.block.y, pos.getY() + 0.5 - relative.y);
             UIFieldBinding.set(this.editor, this.clip.block.z, pos.getZ() + 0.5 - relative.z);
-            this.fillData();
         }
         else if (!center && result instanceof EntityHitResult ehr && ehr.getType() != HitResult.Type.MISS)
         {
@@ -141,7 +129,6 @@ public class UILookClip extends UIClip<LookClip>
             UIFieldBinding.set(this.editor, this.clip.block.x, vec.x - relative.x);
             UIFieldBinding.set(this.editor, this.clip.block.y, vec.y - relative.y);
             UIFieldBinding.set(this.editor, this.clip.block.z, vec.z - relative.z);
-            this.fillData();
         }
     }
 }

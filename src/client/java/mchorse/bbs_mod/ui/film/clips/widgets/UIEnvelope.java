@@ -7,7 +7,10 @@ import mchorse.bbs_mod.ui.UIKeys;
 import mchorse.bbs_mod.ui.film.clips.UIClip;
 import mchorse.bbs_mod.ui.film.utils.FilmBindings;
 import mchorse.bbs_mod.ui.film.utils.UIFieldBinding;
+import mchorse.bbs_mod.ui.framework.UIContext;
 import mchorse.bbs_mod.ui.framework.elements.UIElement;
+import mchorse.bbs_mod.ui.framework.elements.bindings.Bindings;
+import mchorse.bbs_mod.ui.framework.elements.bindings.Sync;
 import mchorse.bbs_mod.ui.framework.elements.buttons.UIIcon;
 import mchorse.bbs_mod.ui.framework.elements.buttons.UIIcons;
 import mchorse.bbs_mod.ui.framework.elements.context.UIInterpolationContextMenu;
@@ -31,6 +34,9 @@ public class UIEnvelope extends UIElement
     private static final int[] MODES = {1, 0, 2, 3};
 
     public UIClip<? extends Clip> panel;
+
+    /* Reconcile key of the mode-dependent rows (-1 = not built yet) */
+    private int builtIndex = -1;
 
     public UIIcons mode;
     public UIIcon pre;
@@ -57,7 +63,7 @@ public class UIEnvelope extends UIElement
                 this.panel.editor.editMultiple(this.get().mode, (value) -> value.set(MODES[index - 1]));
             }
 
-            this.rebuild();
+            /* The render reconcile picks the change up and rebuilds the rows */
         });
         this.mode.add(Icons.CLOSE, UIKeys.CAMERA_PANELS_ENVELOPES_DISABLED);
         this.mode.add(Icons.LEFT_HANDLE, UIKeys.CAMERA_PANELS_ENVELOPES_START_D);
@@ -85,6 +91,10 @@ public class UIEnvelope extends UIElement
             this.panel.editor.editMultiple(this.get().fadeOut, (value) -> value.set((float) TimeUtils.fromTime(v.floatValue())));
         });
         this.fadeOut.tooltip(UIKeys.CAMERA_PANELS_ENVELOPES_END_D);
+
+        /* Fades commit through editMultiple, so they carry read-through views */
+        this.fadeIn.add(new Sync<>(Bindings.view(this.get().fadeIn, () -> TimeUtils.toTime(this.get().fadeIn.get().intValue())), () -> this.fadeIn.isDragging() || this.fadeIn.textbox.isFocused(), this.fadeIn::setValue));
+        this.fadeOut.add(new Sync<>(Bindings.view(this.get().fadeOut, () -> TimeUtils.toTime(this.get().fadeOut.get().intValue())), () -> this.fadeOut.isDragging() || this.fadeOut.textbox.isFocused(), this.fadeOut::setValue));
 
         ValueDouble factor = this.get().factor;
 
@@ -137,7 +147,6 @@ public class UIEnvelope extends UIElement
             else
             {
                 this.ensureFactorTrack();
-                this.factor.setValue(this.get().factor.get());
                 this.add(this.factor);
             }
         }
@@ -157,30 +166,32 @@ public class UIEnvelope extends UIElement
     {
         TimeUtilsClient.configure(this.fadeIn, 0);
         TimeUtilsClient.configure(this.fadeOut, 0);
-
-        this.fillIntervals();
-    }
-
-    public void fillData()
-    {
-        Envelope envelope = this.get();
-
-        this.mode.setValue(envelope.enabled.get() ? MODES[envelope.mode.get()] + 1 : 0);
-        this.fillIntervals();
-
-        this.rebuild();
-    }
-
-    private void fillIntervals()
-    {
-        Envelope envelope = this.get();
-
-        this.fadeIn.setValue(TimeUtils.toTime(envelope.fadeIn.get().intValue()));
-        this.fadeOut.setValue(TimeUtils.toTime(envelope.fadeOut.get().intValue()));
     }
 
     public Envelope get()
     {
         return this.panel.clip.envelope;
+    }
+
+    /**
+     * Reconcile the mode picker and the mode-dependent rows against the envelope
+     * values before the children render (mutating the tree mid-iteration isn't
+     * safe, so this can't live in a display view). Covers the mode callback's own
+     * edits, undo/redo and multi-clip edits alike.
+     */
+    @Override
+    public void render(UIContext context)
+    {
+        Envelope envelope = this.get();
+        int index = envelope.enabled.get() ? MODES[envelope.mode.get()] + 1 : 0;
+
+        if (index != this.builtIndex)
+        {
+            this.builtIndex = index;
+            this.mode.setValue(index);
+            this.rebuild();
+        }
+
+        super.render(context);
     }
 }

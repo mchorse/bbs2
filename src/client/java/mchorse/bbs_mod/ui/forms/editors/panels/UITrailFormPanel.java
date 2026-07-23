@@ -34,13 +34,4 @@ public class UITrailFormPanel extends UIFormPanel<TrailForm>
         this.options.add(this.pick, UI.label(UIKeys.FORMS_EDITORS_TRAIL_LENGTH), this.length, this.loop, this.paused);
     }
 
-    @Override
-    public void startEdit(TrailForm form)
-    {
-        super.startEdit(form);
-
-        this.length.setValue(form.length.get());
-        this.loop.setValue(form.loop.get());
-        this.paused.setValue(form.paused.get());
-    }
 }

@@ -24,11 +24,11 @@ public class UIDragClip extends UIClip<DragClip>
     {
         super.registerUI();
 
-        this.deterministic = new UIToggle(UIKeys.CAMERA_PANELS_DETERMINISTIC, (b) ->
+        this.deterministic = this.view(new UIToggle(UIKeys.CAMERA_PANELS_DETERMINISTIC, (b) ->
         {
             this.clip.deterministic.set(b.getValue());
             this.clip.resetCache();
-        });
+        }), this.clip.deterministic);
         this.deterministic.tooltip(UIKeys.CAMERA_PANELS_DETERMINISTIC_TOOLTIP);
 
         this.factor = this.bind(new UITrackpad(), this.clip.factor);
@@ -36,12 +36,13 @@ public class UIDragClip extends UIClip<DragClip>
 
         this.rate = new UITrackpad((value) -> this.clip.rate.set(value.intValue()));
         this.rate.limit(this.clip.rate).tooltip(UIKeys.CAMERA_PANELS_RATE_TOOLTIP);
+        this.view(this.rate, this.clip.rate, () -> (double) this.clip.rate.get());
 
-        this.active = UICameraUtils.createActiveMask((icons) ->
+        this.active = this.view(UICameraUtils.createActiveMask((icons) ->
         {
             this.clip.active.set(icons.getValue());
             this.clip.resetCache();
-        });
+        }), this.clip.active);
     }
 
     @Override
@@ -51,16 +52,5 @@ public class UIDragClip extends UIClip<DragClip>
 
         this.panels.add(this.section(UIKeys.C_CLIP.get("bbs:drag"), this.deterministic));
         this.panels.add(this.section(UIKeys.CAMERA_PANELS_FACTOR, this.factor, this.rate), this.active);
-    }
-
-    @Override
-    public void fillData()
-    {
-        super.fillData();
-
-        /* The bound factor keeps itself fresh */
-        this.deterministic.setValue(this.clip.deterministic.get());
-        this.rate.setValue(this.clip.rate.get());
-        this.active.setValue(this.clip.active.get());
     }
 }

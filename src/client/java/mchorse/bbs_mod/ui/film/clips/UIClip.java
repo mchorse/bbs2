@@ -27,7 +27,7 @@ import mchorse.bbs_mod.camera.data.Position;
 import mchorse.bbs_mod.camera.utils.TimeUtils;
 import mchorse.bbs_mod.l10n.keys.IKey;
 import mchorse.bbs_mod.settings.values.base.BaseKeyframeFactoryValue;
-import mchorse.bbs_mod.settings.values.core.ValueGroup;
+import mchorse.bbs_mod.settings.values.base.BaseValueBasic;
 import mchorse.bbs_mod.settings.values.core.ValueString;
 import mchorse.bbs_mod.settings.values.numeric.ValueBoolean;
 import mchorse.bbs_mod.settings.values.numeric.ValueDouble;
@@ -35,8 +35,6 @@ import mchorse.bbs_mod.settings.values.numeric.ValueFloat;
 import mchorse.bbs_mod.settings.values.numeric.ValueInt;
 import mchorse.bbs_mod.ui.UIKeys;
 import mchorse.bbs_mod.ui.film.IUIClipsDelegate;
-import mchorse.bbs_mod.ui.film.utils.FilmBindings;
-import mchorse.bbs_mod.ui.film.utils.UIFieldBinding;
 import mchorse.bbs_mod.ui.film.clips.actions.UIAttackActionClip;
 import mchorse.bbs_mod.ui.film.clips.actions.UIBreakBlockActionClip;
 import mchorse.bbs_mod.ui.film.clips.actions.UIChatActionClip;
@@ -49,21 +47,26 @@ import mchorse.bbs_mod.ui.film.clips.actions.UISwipeActionClip;
 import mchorse.bbs_mod.ui.film.clips.actions.UIUseBlockItemActionClip;
 import mchorse.bbs_mod.ui.film.clips.actions.UIUseItemActionClip;
 import mchorse.bbs_mod.ui.film.clips.widgets.UIEnvelope;
+import mchorse.bbs_mod.ui.film.utils.FilmBindings;
+import mchorse.bbs_mod.ui.film.utils.UIFieldBinding;
 import mchorse.bbs_mod.ui.framework.elements.UIElement;
 import mchorse.bbs_mod.ui.framework.elements.UIScrollView;
 import mchorse.bbs_mod.ui.framework.elements.UISection;
+import mchorse.bbs_mod.ui.framework.elements.bindings.Bindings;
+import mchorse.bbs_mod.ui.framework.elements.bindings.Sync;
 import mchorse.bbs_mod.ui.framework.elements.buttons.UIToggle;
+import mchorse.bbs_mod.ui.framework.elements.buttons.UIToggleIcons;
 import mchorse.bbs_mod.ui.framework.elements.input.UITrackpad;
 import mchorse.bbs_mod.ui.framework.elements.input.text.UITextbox;
 import mchorse.bbs_mod.ui.utils.ScrollDirection;
-import mchorse.bbs_mod.ui.utils.UIConstants;
 import mchorse.bbs_mod.ui.utils.UI;
+import mchorse.bbs_mod.ui.utils.UIConstants;
 import mchorse.bbs_mod.utils.TimeUtilsClient;
 import mchorse.bbs_mod.utils.clips.Clip;
-import mchorse.bbs_mod.utils.undo.IUndo;
 
 import java.util.HashMap;
 import java.util.Map;
+import java.util.function.Supplier;
 
 public abstract class UIClip <T extends Clip> extends UIElement
 {
@@ -158,9 +161,22 @@ public abstract class UIClip <T extends Clip> extends UIElement
         this.duration = new UITrackpad((v) ->
         {
             this.editor.editMultiple(this.clip.duration, (int) TimeUtils.fromTime(v));
-            this.updateDuration((int) TimeUtils.fromTime(v));
         });
         this.duration.limit(1, Integer.MAX_VALUE, true).tooltip(UIKeys.CAMERA_PANELS_DURATION);
+
+        TimeUtilsClient.configure(this.tick, 0);
+        TimeUtilsClient.configure(this.duration, 1);
+        this.title.placeholder(IKey.constant(this.editor.getClipDisplayName(this.clip)));
+
+        /* The metrics commit through editMultiple (multi-clip edits), so they carry
+         * read-through views instead of full bindings; toTime reads the seconds
+         * setting per refresh, so toggling it re-renders the values too */
+        this.view(this.enabled, this.clip.enabled);
+        this.view(this.title, this.clip.title);
+        this.view(this.layer, this.clip.layer, () -> (double) this.clip.layer.get());
+        this.view(this.tick, this.clip.tick, () -> TimeUtils.toTime(this.clip.tick.get()));
+        this.view(this.duration, this.clip.duration, () -> TimeUtils.toTime(this.clip.duration.get()));
+
         this.envelope = new UIEnvelope(this);
 
         this.panels = new UIScrollView(ScrollDirection.VERTICAL);
@@ -211,6 +227,38 @@ public abstract class UIClip <T extends Clip> extends UIElement
     {
         field.context((menu) -> UIFieldBinding.actions(menu, this.editor, property));
         UIFieldBinding.insertTrackKey(field, this.editor, () -> property, (p) -> UIFieldBinding.addTrack(this.editor, p));
+
+        return field;
+    }
+
+    /* Read-through views for fields whose commits stay on their own callbacks
+     * (editMultiple multi-clip edits, plain structural sets): display follows the
+     * value through the revision gate, so fillData needs no value pushes. */
+
+    protected UITrackpad view(UITrackpad field, BaseValueBasic<?> target, Supplier<Double> read)
+    {
+        field.add(new Sync<>(Bindings.view(target, read), () -> field.isDragging() || field.textbox.isFocused(), field::setValue));
+
+        return field;
+    }
+
+    protected UIToggle view(UIToggle field, ValueBoolean target)
+    {
+        field.add(new Sync<>(Bindings.view(target, target::get), () -> false, field::setValue));
+
+        return field;
+    }
+
+    protected UITextbox view(UITextbox field, ValueString target)
+    {
+        field.add(new Sync<>(Bindings.view(target, target::get), () -> field.textbox.isFocused(), field::setText));
+
+        return field;
+    }
+
+    protected UIToggleIcons view(UIToggleIcons field, ValueInt target)
+    {
+        field.add(new Sync<>(Bindings.view(target, target::get), () -> false, field::setValue));
 
         return field;
     }
@@ -272,32 +320,18 @@ public abstract class UIClip <T extends Clip> extends UIElement
         }
     }
 
-    public void handleUndo(IUndo<ValueGroup> undo, boolean redo)
-    {
-        this.fillData();
-    }
-
-    protected void updateDuration(int duration)
-    {}
-
     public void editClip(Position position)
     {
         this.fillData();
     }
 
+    /**
+     * Structural reconcile hook after external changes (paste, undo, viewport drags).
+     * Value display is the fields' bindings/views' job — override ONLY for structure
+     * (rebuilding rows, mode-dependent layouts), never for value pushes.
+     */
     public void fillData()
-    {
-        TimeUtilsClient.configure(this.tick, 0);
-        TimeUtilsClient.configure(this.duration, 1);
-
-        this.enabled.setValue(this.clip.enabled.get());
-        this.title.setText(this.clip.title.get());
-        this.title.placeholder(IKey.constant(this.editor.getClipDisplayName(this.clip)));
-        this.layer.setValue(this.clip.layer.get());
-        this.tick.setValue(TimeUtils.toTime(this.clip.tick.get()));
-        this.duration.setValue(TimeUtils.toTime(this.clip.duration.get()));
-        this.envelope.fillData();
-    }
+    {}
 
     public static interface IUIClipFactory <T extends Clip>
     {

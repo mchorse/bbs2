@@ -80,16 +80,4 @@ public class UIParticleFormPanel extends UIFormPanel<ParticleForm>
         UITexturePicker.open(this.getContext(), texture, (l) -> this.form.texture.set(l));
     }
 
-    @Override
-    public void startEdit(ParticleForm form)
-    {
-        super.startEdit(form);
-
-        this.paused.setValue(form.paused.get());
-
-        for (int i = 0; i < this.users.length; i++)
-        {
-            this.users[i].setValue(this.user(i).get());
-        }
-    }
 }

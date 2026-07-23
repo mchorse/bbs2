@@ -5,8 +5,9 @@ import mchorse.bbs_mod.utils.colors.Colors;
 /**
  * The keyframe state an animatable field reflects by tinting itself, instead of the old
  * corner marker. A field is handed a live supplier of this (the state tracks the playhead)
- * and washes its own surface accordingly &mdash; see {@code UIFieldBinding.accent} for the
- * producer and {@link mchorse.bbs_mod.ui.framework.elements.UIElement#accent} for the seam.
+ * and washes its own surface accordingly &mdash; bindings produce it (see
+ * {@code IBinding.accent} and {@code UIFieldBinding.accentAt}) and
+ * {@link mchorse.bbs_mod.ui.framework.elements.UIElement#accent} is the seam.
  *
  * <ul>
  *     <li>{@link #NONE} &mdash; static property, no tint.</li>

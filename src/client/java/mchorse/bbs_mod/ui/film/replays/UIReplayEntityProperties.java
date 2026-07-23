@@ -240,7 +240,7 @@ public class UIReplayEntityProperties extends UIElement
         /* Reconcile against the editor state, like the replay properties panel: the
          * replay instance and the tracks revision key the rebuild (recording/undo swap
          * the form and bump the revision). Field values follow the playhead through
-         * UIFieldBinding.sync, so they need no refresh here. */
+         * their bindings, so they need no refresh here. */
         FilmEditorContext state = this.filmPanel.getEditorState();
         Replay replay = state.getReplay();
         int tracks = state.tracksRevision();

@@ -33,6 +33,5 @@ public class UIFramebufferFormPanel extends UIFormPanel<FramebufferForm>
 
         this.width.setValue(form.width.get());
         this.height.setValue(form.height.get());
-        this.scale.setValue(form.scale.get());
     }
 }

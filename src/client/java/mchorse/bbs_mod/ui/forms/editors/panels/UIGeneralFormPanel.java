@@ -133,11 +133,7 @@ public class UIGeneralFormPanel extends UIFormPanel<Form>
 
         this.hotkey.setKeyCombo(new KeyCombo(IKey.EMPTY, form.hotkey.get()));
 
-        this.visible.setValue(form.visible.get());
-        this.lighting.setValue(form.lighting.get() > 0F);
-        this.shaderShadow.setValue(form.shaderShadow.get());
-        this.additiveColor.setValue(form.additiveColor.get());
-        this.uiScale.setValue(form.uiScale.get());
+        /* The animated fields keep themselves fresh through their bindings */
         this.name.setText(form.name.get());
         this.transform.setTransform(form.transform.get());
 

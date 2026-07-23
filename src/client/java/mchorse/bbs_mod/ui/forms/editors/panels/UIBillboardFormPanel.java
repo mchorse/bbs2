@@ -81,17 +81,7 @@ public class UIBillboardFormPanel extends UIFormPanel<BillboardForm>
     {
         super.startEdit(form);
 
-        this.billboard.setValue(form.billboard.get());
-        this.linear.setValue(form.linear.get());
-        this.mipmap.setValue(form.mipmap.get());
-
+        /* The animated fields keep themselves fresh through their bindings */
         this.resizeCrop.setValue(form.resizeCrop.get());
-        this.color.setColor(form.color.get().getARGBColor());
-
-        this.offsetX.setValue(form.offsetX.get());
-        this.offsetY.setValue(form.offsetY.get());
-        this.rotation.setValue(form.rotation.get());
-
-        this.shading.setValue(form.shading.get());
     }
 }

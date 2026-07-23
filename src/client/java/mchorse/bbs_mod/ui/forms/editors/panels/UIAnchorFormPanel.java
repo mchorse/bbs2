@@ -204,8 +204,6 @@ public class UIAnchorFormPanel extends UIFormPanel<Form>
 
         Anchor anchor = form.anchor.get();
 
-        this.translate.setValue(anchor.translate);
-        this.scale.setValue(anchor.scale);
         this.transform.setTransform(anchor.transform);
 
         this.options.resize();

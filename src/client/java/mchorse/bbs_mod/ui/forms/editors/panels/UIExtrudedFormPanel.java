@@ -41,13 +41,4 @@ public class UIExtrudedFormPanel extends UIFormPanel<ExtrudedForm>
         this.options.add(UI.row(this.pick, this.color), this.billboard, this.shading);
     }
 
-    @Override
-    public void startEdit(ExtrudedForm form)
-    {
-        super.startEdit(form);
-
-        this.color.setColor(form.color.get().getARGBColor());
-        this.billboard.setValue(form.billboard.get());
-        this.shading.setValue(form.shading.get());
-    }
 }

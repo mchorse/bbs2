@@ -67,16 +67,7 @@ public class UIVanillaParticleFormPanel extends UIFormPanel<VanillaParticleForm>
     {
         super.startEdit(form);
 
+        /* The animated fields keep themselves fresh through their bindings */
         this.settings.setSettings(form.settings.get());
-        this.paused.setValue(form.paused.get());
-        this.local.setValue(form.local.get());
-        this.velocity.setValue(form.velocity.get());
-        this.count.setValue(form.count.get());
-        this.frequency.setValue(form.frequency.get());
-        this.scatteringYaw.setValue(form.scatteringYaw.get());
-        this.scatteringPitch.setValue(form.scatteringPitch.get());
-        this.offsetX.setValue(form.offsetX.get());
-        this.offsetY.setValue(form.offsetY.get());
-        this.offsetZ.setValue(form.offsetZ.get());
     }
 }

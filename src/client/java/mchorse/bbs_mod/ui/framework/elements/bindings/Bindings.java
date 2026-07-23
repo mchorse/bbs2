@@ -8,6 +8,7 @@ import mchorse.bbs_mod.settings.values.numeric.ValueFloat;
 import mchorse.bbs_mod.settings.values.numeric.ValueInt;
 
 import java.util.function.Function;
+import java.util.function.Supplier;
 
 /**
  * Static binding factories: plain read/write against the authored value, for
@@ -49,6 +50,36 @@ public class Bindings
     public static IBinding<Integer> color(ValueInt value)
     {
         return new StaticBinding<>(value, Function.identity(), Function.identity());
+    }
+
+    /**
+     * Read-side view for a field whose commit stays on its own callback
+     * (multi-select edits, structural values, converted displays): a Sync over
+     * it keeps the display fresh through the revision gate, and that's all.
+     * Committing through it is a programming error.
+     */
+    public static <T> IBinding<T> view(BaseValueBasic<?> target, Supplier<T> read)
+    {
+        return new IBinding<T>()
+        {
+            @Override
+            public BaseValueBasic<?> resolve()
+            {
+                return target;
+            }
+
+            @Override
+            public T read()
+            {
+                return read.get();
+            }
+
+            @Override
+            public void commit(T value)
+            {
+                throw new UnsupportedOperationException("View bindings are display-only — the field's own callback owns the commit");
+            }
+        };
     }
 
     private static class StaticBinding <V, T> implements IBinding<T>

@@ -216,10 +216,10 @@ public abstract class UIFormPanel <T extends Form> extends UIElement
     }
 
     /**
-     * Gated playhead display for an animated field: re-reads the host's display
-     * target only when the film cursor, the edit revision or the resolved property
-     * changed (see {@link Sync}); idle in the standalone editor, where the null
-     * resolution keeps the panels' startEdit pushes authoritative.
+     * Gated display for an animated field: re-reads only when the film cursor, the
+     * edit revision or the resolved property changed (see {@link Sync}). Live in
+     * BOTH contexts — the host's display target at the playhead in the film, the
+     * authored value in the standalone editor — so startEdit needs no value pushes.
      */
     private <V> void sync(UIElement field, Supplier<Boolean> busy, Supplier<? extends BaseKeyframeFactoryValue<? extends V>> property, Consumer<? super V> display)
     {
@@ -227,11 +227,11 @@ public abstract class UIFormPanel <T extends Form> extends UIElement
     }
 
     /**
-     * Read-side binding over the host's display policy: resolution is gated on a
-     * field binding being present, and reads go through
-     * {@link IFormFieldBinding#displayTarget} (keyframe value at the playhead /
-     * copied evaluate / live static). Commits do NOT route through here — form
-     * fields keep their panels' typed callbacks, funnelled through
+     * Read-side binding over the display policy: with a bound host, reads go
+     * through {@link IFormFieldBinding#displayTarget} (keyframe value at the
+     * playhead / copied evaluate / live static); without one (the standalone
+     * editor) they fall back to the authored value. Commits do NOT route through
+     * here — form fields keep their panels' typed callbacks, funnelled through
      * {@link #setValue}; the accent is attached by {@link #decorateAnimatable}.
      */
     private class FormBinding <V> implements IBinding<V>
@@ -246,13 +246,16 @@ public abstract class UIFormPanel <T extends Form> extends UIElement
         @Override
         public BaseValueBasic<?> resolve()
         {
-            return getFieldBinding() == null ? null : this.property.get();
+            return this.property.get();
         }
 
         @Override
         public V read()
         {
-            return getFieldBinding().displayTarget(this.property.get());
+            IFormFieldBinding binding = getFieldBinding();
+            BaseKeyframeFactoryValue<? extends V> resolved = this.property.get();
+
+            return binding != null ? binding.displayTarget(resolved) : resolved.getOriginalValue();
         }
 
         @Override

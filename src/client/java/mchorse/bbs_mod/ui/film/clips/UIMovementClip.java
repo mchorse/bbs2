@@ -59,7 +59,7 @@ public class UIMovementClip extends UIClip<MovementClip>
         /* Per-component override toggle: an active component is set absolutely; a disabled one adds
          * its value on top of the camera accumulated from lower clips (an offset modifier), or passes
          * the underlying camera through unchanged when this is the base clip. See MovementClip. */
-        this.active = UICameraUtils.createActiveMask((icons) -> this.clip.active.set(icons.getValue()));
+        this.active = this.view(UICameraUtils.createActiveMask((icons) -> this.clip.active.set(icons.getValue())), this.clip.active);
     }
 
     @Override
@@ -88,14 +88,5 @@ public class UIMovementClip extends UIClip<MovementClip>
         UIFieldBinding.set(this.editor, this.clip.fov, (double) position.angle.fov);
 
         super.editClip(position);
-    }
-
-    @Override
-    public void fillData()
-    {
-        super.fillData();
-
-        /* The bound fields (position/angle components, distance, dolly) keep themselves fresh */
-        this.active.setValue(this.clip.active.get());
     }
 }

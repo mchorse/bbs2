@@ -32,7 +32,7 @@ public class UIShakeClip extends UIClip<ShakeClip>
         this.shakeAmount = this.bind(new UITrackpad(), this.clip.shakeAmount);
         this.shakeAmount.tooltip(UIKeys.CAMERA_PANELS_SHAKE_AMOUNT, Direction.BOTTOM);
 
-        this.active = UICameraUtils.createActiveMask((icons) -> this.clip.active.set(icons.getValue()));
+        this.active = this.view(UICameraUtils.createActiveMask((icons) -> this.clip.active.set(icons.getValue())), this.clip.active);
     }
 
     @Override
@@ -42,14 +42,5 @@ public class UIShakeClip extends UIClip<ShakeClip>
 
         this.panels.add(this.section(UIKeys.C_CLIP.get("bbs:shake"), UI.row(UIConstants.MARGIN, 0, 20, this.shake, this.shakeAmount)));
         this.panels.add(this.active);
-    }
-
-    @Override
-    public void fillData()
-    {
-        super.fillData();
-
-        /* The bound shake fields keep themselves fresh */
-        this.active.setValue(this.clip.active.get());
     }
 }

@@ -76,21 +76,6 @@ public class UILabelFormPanel extends UIFormPanel<LabelForm>
     public void startEdit(LabelForm form)
     {
         super.startEdit(form);
-
-        this.text.setText(form.text.get());
-        this.billboard.setValue(form.billboard.get());
-        this.color.setColor(form.color.get().getARGBColor());
-        this.max.setValue(form.max.get());
-        this.anchorX.setValue(form.anchorX.get());
-        this.anchorY.setValue(form.anchorY.get());
-        this.anchorLines.setValue(form.anchorLines.get());
-
-        this.shadowX.setValue(form.shadowX.get());
-        this.shadowY.setValue(form.shadowY.get());
-        this.shadowColor.setColor(form.shadowColor.get().getARGBColor());
-
-        this.background.setColor(form.background.get().getARGBColor());
-        this.offset.setValue(form.offset.get());
     }
 
     @Override

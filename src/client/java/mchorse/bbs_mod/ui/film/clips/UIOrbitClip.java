@@ -44,8 +44,8 @@ public class UIOrbitClip extends UIClip<OrbitClip>
         });
         this.selector.tooltip(UIKeys.CAMERA_PANELS_TARGET_TOOLTIP);
 
-        this.absolute = new UIToggle(UIKeys.CAMERA_PANELS_ABSOLUTE, false, (b) -> this.clip.absolute.set(b.getValue()));
-        this.copy = new UIToggle(UIKeys.CAMERA_PANELS_COPY_ENTITY, false, (b) -> this.clip.copy.set(b.getValue()));
+        this.absolute = this.view(new UIToggle(UIKeys.CAMERA_PANELS_ABSOLUTE, false, (b) -> this.clip.absolute.set(b.getValue())), this.clip.absolute);
+        this.copy = this.view(new UIToggle(UIKeys.CAMERA_PANELS_COPY_ENTITY, false, (b) -> this.clip.copy.set(b.getValue())), this.clip.copy);
         this.copy.tooltip(UIKeys.CAMERA_PANELS_COPY_ENTITY_TOOLTIP);
 
         this.yaw = this.bind(new UITrackpad(), this.clip.yaw);
@@ -72,15 +72,5 @@ public class UIOrbitClip extends UIClip<OrbitClip>
         this.panels.add(this.section(UIKeys.CAMERA_PANELS_DISTANCE, this.distance));
         this.panels.add(this.section(UIKeys.CAMERA_PANELS_ANGLE, UI.row(5, 0, 20, this.yaw, this.pitch)));
         this.panels.add(this.section(UIKeys.CAMERA_PANELS_OFFSET, this.offsetX, this.offsetY, this.offsetZ));
-    }
-
-    @Override
-    public void fillData()
-    {
-        super.fillData();
-
-        /* The bound fields (yaw/pitch/offset/distance) keep themselves fresh */
-        this.absolute.setValue(this.clip.absolute.get());
-        this.copy.setValue(this.clip.copy.get());
     }
 }

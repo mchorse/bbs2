@@ -78,7 +78,6 @@ public class UIMobFormPanel extends UIFormPanel<MobForm>
     {
         super.startEdit(form);
 
-        this.slim.setValue(this.form.slim.get());
         this.mobID.list.setCurrentScroll(this.form.mobID.get());
         this.mobNBT.setText(this.form.mobNBT.get());
     }

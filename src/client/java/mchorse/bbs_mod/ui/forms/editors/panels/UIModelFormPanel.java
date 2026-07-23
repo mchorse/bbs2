@@ -187,7 +187,6 @@ public class UIModelFormPanel extends UIFormPanel<ModelForm>
         this.poseEditor.setPoseTree(form.pose);
         this.poseEditor.setPose(form.pose.buildStaticPose(), model == null ? this.form.model.get() : model.getPoseGroup());
         this.poseEditor.fillGroups(model == null ? null : model.model, model == null ? null : model.getFlippedParts(), true, model == null ? null : model.config.disabledBones.get());
-        this.color.setColor(form.color.get().getARGBColor());
 
         Set<String> modelShapeKeys = model == null ? Collections.emptySet() : model.model.getShapeKeys();
 

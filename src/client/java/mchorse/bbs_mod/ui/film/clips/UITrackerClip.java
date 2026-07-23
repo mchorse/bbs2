@@ -66,9 +66,10 @@ public class UITrackerClip extends UIClip<TrackerClip>
 
         this.fov = new UITrackpad((v) -> this.clip.fov.set(v.floatValue()));
         this.fov.tooltip(UIKeys.CAMERA_PANELS_FOV);
-        this.lookAt = new UIToggle(UIKeys.CAMERA_PANELS_LOOK_AT, b -> this.clip.lookAt.set(b.getValue()));
-        this.relative = new UIToggle(UIKeys.CAMERA_PANELS_RELATIVE, b -> this.clip.relative.set(b.getValue()));
-        this.active = UICameraUtils.createActiveMask((icons) -> this.clip.active.set(icons.getValue()));
+        this.view(this.fov, this.clip.fov, () -> (double) this.clip.fov.get());
+        this.lookAt = this.view(new UIToggle(UIKeys.CAMERA_PANELS_LOOK_AT, b -> this.clip.lookAt.set(b.getValue())), this.clip.lookAt);
+        this.relative = this.view(new UIToggle(UIKeys.CAMERA_PANELS_RELATIVE, b -> this.clip.relative.set(b.getValue())), this.clip.relative);
+        this.active = this.view(UICameraUtils.createActiveMask((icons) -> this.clip.active.set(icons.getValue())), this.clip.active);
     }
 
     @Override
@@ -86,15 +87,4 @@ public class UITrackerClip extends UIClip<TrackerClip>
         this.panels.add(this.active);
     }
 
-    @Override
-    public void fillData()
-    {
-        super.fillData();
-
-        /* The bound point fields (offset, angle) keep themselves fresh */
-        this.fov.setValue(this.clip.fov.get());
-        this.lookAt.setValue(this.clip.lookAt.get());
-        this.relative.setValue(this.clip.relative.get());
-        this.active.setValue(this.clip.active.get());
-    }
 }
