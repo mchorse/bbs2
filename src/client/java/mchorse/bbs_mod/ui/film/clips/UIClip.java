@@ -26,9 +26,17 @@ import mchorse.bbs_mod.camera.clips.overwrite.MovementClip;
 import mchorse.bbs_mod.camera.data.Position;
 import mchorse.bbs_mod.camera.utils.TimeUtils;
 import mchorse.bbs_mod.l10n.keys.IKey;
+import mchorse.bbs_mod.settings.values.base.BaseKeyframeFactoryValue;
 import mchorse.bbs_mod.settings.values.core.ValueGroup;
+import mchorse.bbs_mod.settings.values.core.ValueString;
+import mchorse.bbs_mod.settings.values.numeric.ValueBoolean;
+import mchorse.bbs_mod.settings.values.numeric.ValueDouble;
+import mchorse.bbs_mod.settings.values.numeric.ValueFloat;
+import mchorse.bbs_mod.settings.values.numeric.ValueInt;
 import mchorse.bbs_mod.ui.UIKeys;
 import mchorse.bbs_mod.ui.film.IUIClipsDelegate;
+import mchorse.bbs_mod.ui.film.utils.FilmBindings;
+import mchorse.bbs_mod.ui.film.utils.UIFieldBinding;
 import mchorse.bbs_mod.ui.film.clips.actions.UIAttackActionClip;
 import mchorse.bbs_mod.ui.film.clips.actions.UIBreakBlockActionClip;
 import mchorse.bbs_mod.ui.film.clips.actions.UIChatActionClip;
@@ -168,6 +176,44 @@ public abstract class UIClip <T extends Clip> extends UIElement
 
     protected void registerUI()
     {}
+
+    /* Bind a field to one of this clip's properties: playhead display + auto-key
+     * edits (FilmBindings), the track management context menu and the insert-frame
+     * key. Per-clip editors are recreated on selection, so direct property
+     * references are safe here. */
+
+    protected UITrackpad bind(UITrackpad field, ValueFloat property)
+    {
+        return this.decorateBound(field.bind(FilmBindings.value(this.editor, property)), property);
+    }
+
+    protected UITrackpad bind(UITrackpad field, ValueDouble property)
+    {
+        return this.decorateBound(field.bind(FilmBindings.value(this.editor, property)), property);
+    }
+
+    protected UITrackpad bind(UITrackpad field, ValueInt property)
+    {
+        return this.decorateBound(field.bind(FilmBindings.value(this.editor, property)), property);
+    }
+
+    protected UIToggle bind(UIToggle field, ValueBoolean property)
+    {
+        return this.decorateBound(field.bind(FilmBindings.value(this.editor, property)), property);
+    }
+
+    protected UITextbox bind(UITextbox field, ValueString property)
+    {
+        return this.decorateBound(field.bind(FilmBindings.value(this.editor, property)), property);
+    }
+
+    private <E extends UIElement> E decorateBound(E field, BaseKeyframeFactoryValue<?> property)
+    {
+        field.context((menu) -> UIFieldBinding.actions(menu, this.editor, property));
+        UIFieldBinding.insertTrackKey(field, this.editor, () -> property, (p) -> UIFieldBinding.addTrack(this.editor, p));
+
+        return field;
+    }
 
     protected void registerPanels()
     {

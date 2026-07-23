@@ -107,19 +107,23 @@ public class UIFieldBinding
 
     public static void accent(UIElement field, ICursor cursor, Supplier<? extends BaseKeyframeFactoryValue<?>> property)
     {
-        field.accent(() ->
+        field.accent(() -> accentAt(cursor, property.get()));
+    }
+
+    /**
+     * The property's keyframe accent at the playhead: NONE when static (or null),
+     * KEYFRAME when a keyframe sits at the cursor tick, KEYFRAMABLE otherwise.
+     */
+    public static KeyframeAccent accentAt(ICursor cursor, BaseKeyframeFactoryValue<?> property)
+    {
+        if (property == null || !property.isAnimated())
         {
-            BaseKeyframeFactoryValue<?> resolved = property.get();
+            return KeyframeAccent.NONE;
+        }
 
-            if (resolved == null || !resolved.isAnimated())
-            {
-                return KeyframeAccent.NONE;
-            }
+        int tick = (int) cursorTick(cursor, property);
 
-            int tick = (int) cursorTick(cursor, resolved);
-
-            return hasKeyframeAt(resolved, tick) ? KeyframeAccent.KEYFRAME : KeyframeAccent.KEYFRAMABLE;
-        });
+        return hasKeyframeAt(property, tick) ? KeyframeAccent.KEYFRAME : KeyframeAccent.KEYFRAMABLE;
     }
 
     /* Self-syncing display: the field re-reads its shown value from the property
@@ -382,7 +386,8 @@ public class UIFieldBinding
         });
     }
 
-    private static <T> void addTrack(IUIClipsDelegate editor, BaseKeyframeFactoryValue<T> property)
+    /** The clip-level "Add keyframe track": attach, notify track consumers, reveal the row. */
+    public static <T> void addTrack(IUIClipsDelegate editor, BaseKeyframeFactoryValue<T> property)
     {
         attachTrack(editor, property);
         markTracksChanged(editor);
