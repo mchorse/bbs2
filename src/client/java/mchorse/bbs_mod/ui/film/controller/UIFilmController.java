@@ -195,16 +195,26 @@ public class UIFilmController extends UIElement implements GizmoViewport
         this.keys().register(Keys.FILM_CONTROLLER_PREV_REPLAY, () -> this.switchReplay(-1)).active(hasTwoOrMoreReplays).category(category);
         this.keys().register(Keys.FILM_CONTROLLER_NEXT_REPLAY, () -> this.switchReplay(1)).active(hasTwoOrMoreReplays).category(category);
 
-        /* Strict, so Shift + number layer switching over the dope sheet isn't shadowed;
-         * while puppeteering the same digits switch the controller's mouse modes instead */
-        Supplier<Boolean> notPuppeteering = () -> !this.canControl();
+        /* Strict, so Shift + number layer switching over the dope sheet isn't shadowed. The number
+         * row is spoken for while puppeteering (digits switch the controller's mouse modes) and
+         * during a live gizmo operation (digits feed its typed numeric input), hence the gate. */
+        Supplier<Boolean> numberRowFree = () -> !this.canControl() && !Gizmo.INSTANCE.isEditing();
 
-        this.keys().register(Keys.FILM_CONTROLLER_CAMERA_MODE_CAMERA, () -> this.setPov(CAMERA_MODE_CAMERA)).strict().active(notPuppeteering).category(category);
-        this.keys().register(Keys.FILM_CONTROLLER_CAMERA_MODE_FREE, () -> this.setPov(CAMERA_MODE_FREE)).strict().active(notPuppeteering).category(category);
-        this.keys().register(Keys.FILM_CONTROLLER_CAMERA_MODE_ORBIT, () -> this.setPov(CAMERA_MODE_ORBIT)).strict().active(notPuppeteering).category(category);
-        this.keys().register(Keys.FILM_CONTROLLER_CAMERA_MODE_FIRST_PERSON, () -> this.setPov(CAMERA_MODE_FIRST_PERSON)).strict().active(notPuppeteering).category(category);
-        this.keys().register(Keys.FILM_CONTROLLER_CAMERA_MODE_THIRD_PERSON_BACK, () -> this.setPov(CAMERA_MODE_THIRD_PERSON_BACK)).strict().active(notPuppeteering).category(category);
-        this.keys().register(Keys.FILM_CONTROLLER_CAMERA_MODE_THIRD_PERSON_FRONT, () -> this.setPov(CAMERA_MODE_THIRD_PERSON_FRONT)).strict().active(notPuppeteering).category(category);
+        this.keys().register(Keys.FILM_CONTROLLER_CAMERA_MODE_CAMERA, () -> this.setPov(CAMERA_MODE_CAMERA)).strict().active(numberRowFree).category(category);
+        this.keys().register(Keys.FILM_CONTROLLER_CAMERA_MODE_FREE, () -> this.setPov(CAMERA_MODE_FREE)).strict().active(numberRowFree).category(category);
+        this.keys().register(Keys.FILM_CONTROLLER_CAMERA_MODE_ORBIT, () -> this.setPov(CAMERA_MODE_ORBIT)).strict().active(numberRowFree).category(category);
+        this.keys().register(Keys.FILM_CONTROLLER_CAMERA_MODE_FIRST_PERSON, () -> this.setPov(CAMERA_MODE_FIRST_PERSON)).strict().active(numberRowFree).category(category);
+        this.keys().register(Keys.FILM_CONTROLLER_CAMERA_MODE_THIRD_PERSON_BACK, () -> this.setPov(CAMERA_MODE_THIRD_PERSON_BACK)).strict().active(numberRowFree).category(category);
+        this.keys().register(Keys.FILM_CONTROLLER_CAMERA_MODE_THIRD_PERSON_FRONT, () -> this.setPov(CAMERA_MODE_THIRD_PERSON_FRONT)).strict().active(numberRowFree).category(category);
+
+        Supplier<Boolean> orbitViews = () -> this.getPovMode() == CAMERA_MODE_ORBIT && numberRowFree.get();
+
+        this.keys().register(Keys.FILM_CONTROLLER_ORBIT_VIEW_FRONT, () -> this.orbit.viewFromReplay(0F, 0F)).strict().active(orbitViews).category(category);
+        this.keys().register(Keys.FILM_CONTROLLER_ORBIT_VIEW_LEFT, () -> this.orbit.viewFromReplay(MathUtils.PI * 0.5F, 0F)).strict().active(orbitViews).category(category);
+        this.keys().register(Keys.FILM_CONTROLLER_ORBIT_VIEW_BACK, () -> this.orbit.viewFromReplay(MathUtils.PI, 0F)).strict().active(orbitViews).category(category);
+        this.keys().register(Keys.FILM_CONTROLLER_ORBIT_VIEW_RIGHT, () -> this.orbit.viewFromReplay(-MathUtils.PI * 0.5F, 0F)).strict().active(orbitViews).category(category);
+        this.keys().register(Keys.FILM_CONTROLLER_ORBIT_VIEW_TOP, () -> this.orbit.viewFromReplay(0F, -MathUtils.PI * 0.5F)).strict().active(orbitViews).category(category);
+        this.keys().register(Keys.FILM_CONTROLLER_ORBIT_VIEW_BOTTOM, () -> this.orbit.viewFromReplay(0F, MathUtils.PI * 0.5F)).strict().active(orbitViews).category(category);
 
         this.noCulling();
     }

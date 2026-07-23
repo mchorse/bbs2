@@ -52,6 +52,7 @@ import mchorse.bbs_mod.ui.framework.elements.overlay.UINumberOverlayPanel;
 import mchorse.bbs_mod.ui.framework.elements.overlay.UIOverlay;
 import mchorse.bbs_mod.ui.framework.elements.overlay.UIPromptOverlayPanel;
 import mchorse.bbs_mod.ui.utils.Area;
+import mchorse.bbs_mod.ui.utils.Gizmo;
 import mchorse.bbs_mod.ui.utils.Scale;
 import mchorse.bbs_mod.ui.utils.StencilFormFramebuffer;
 import mchorse.bbs_mod.ui.utils.UIUtils;
@@ -782,12 +783,13 @@ public class UIReplaysEditor extends UIElement
      * is over the replays editor (and the layer bar is up): Shift + 1 selects the base cluster,
      * Shift + 2-5 the first four additive layers. Shifted because the controller owns the plain
      * number row (camera modes, and mouse modes while puppeteering); {@code .inside()} scopes the
-     * switching to the dope sheet, and {@code KeybindManager} already skips typing into a focused
-     * field.
+     * switching to the dope sheet, {@code KeybindManager} already skips typing into a focused
+     * field, and a live gizmo operation gates them off so digits typed with Shift fine-drag held
+     * feed its numeric input instead.
      */
     private void registerLayerKeys()
     {
-        Supplier<Boolean> active = () -> this.layerBar.isVisible();
+        Supplier<Boolean> active = () -> this.layerBar.isVisible() && !Gizmo.INSTANCE.isEditing();
         IKey category = UIKeys.FILM_LAYERS_KEYS_CATEGORY;
 
         this.keys().register(Keys.FILM_LAYER_BASE, () -> this.switchToLayer(-1)).inside().active(active).category(category);

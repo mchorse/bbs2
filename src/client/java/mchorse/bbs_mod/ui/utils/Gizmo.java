@@ -232,6 +232,16 @@ public class Gizmo
         this.viewportScale = viewportScale > 0F && Float.isFinite(viewportScale) ? viewportScale : 1F;
     }
 
+    /**
+     * Whether any gizmo transform edit session (a mouse drag or a hotkey-driven G/S/R operation)
+     * is live right now. This is the seam unrelated keybinds gate on to keep their hands off keys
+     * the session consumes — the typed numeric input's digits in particular.
+     */
+    public boolean isEditing()
+    {
+        return this.currentTransform != null && this.currentTransform.isEditing();
+    }
+
     public boolean isSphereInteractive()
     {
         if (!BBSSettings.gizmos.get() || !BBSSettings.gizmoElements.has(ValueGizmoElements.SPHERE))
@@ -239,7 +249,7 @@ public class Gizmo
             return false;
         }
 
-        if (this.currentTransform != null && this.currentTransform.isEditing() && !this.currentTransform.isSphereRotate())
+        if (this.isEditing() && !this.currentTransform.isSphereRotate())
         {
             return false;
         }
@@ -249,7 +259,7 @@ public class Gizmo
 
     public boolean isSphereDragging()
     {
-        return this.currentTransform != null && this.currentTransform.isEditing() && this.currentTransform.isSphereRotate();
+        return this.isEditing() && this.currentTransform.isSphereRotate();
     }
 
     /** World-space radius the rotate sphere was last drawn at ({@code 0} until rendered). */
@@ -1046,7 +1056,7 @@ public class Gizmo
         float scale = BBSSettings.axesScale.get();
         float thickness = BBSSettings.axesThickness.get();
 
-        boolean editing = this.currentTransform != null && this.currentTransform.isEditing();
+        boolean editing = this.isEditing();
         int activeOp = editing ? this.currentTransform.getMode() : -1;
         Handle active = this.activeDragHandle();
 

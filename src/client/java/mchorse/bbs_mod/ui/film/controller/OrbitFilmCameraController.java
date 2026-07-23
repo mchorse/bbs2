@@ -368,6 +368,34 @@ public class OrbitFilmCameraController implements ICameraController
         }
     }
 
+    /**
+     * Snap the orbit rotation so the camera views the pivot from the given direction in the
+     * current replay's transform space: yaw offset 0 is the subject's front, a positive quarter
+     * turn its left side, PI its back; a pitch of minus/plus half PI views from the top/bottom
+     * (front-aligned, so the subject's facing points down-screen). The frame is the subject's
+     * interpolated body yaw — the same reference {@link #writeAnchor} uses — which keeps the
+     * directions subject-relative whether or not the camera is attached. Pivot and distance are
+     * untouched, and the yaw lands on the nearest equivalent angle so the smoothing takes the
+     * short arc.
+     */
+    public void viewFromReplay(float yawOffset, float pitch)
+    {
+        IEntity entity = this.controller.getCurrentEntity();
+        float frontYaw = 0F;
+
+        if (entity != null)
+        {
+            float transition = this.getCurrentTransition();
+
+            frontYaw = MathUtils.toRad(-Lerps.lerp(entity.getPrevBodyYaw(), entity.getBodyYaw(), transition));
+        }
+
+        float yaw = frontYaw + yawOffset - this.anchorYaw;
+
+        this.targetRotation.x = pitch;
+        this.targetRotation.y += MathUtils.normalizeRadians(yaw - this.targetRotation.y);
+    }
+
     public boolean isAttached()
     {
         return this.attached;

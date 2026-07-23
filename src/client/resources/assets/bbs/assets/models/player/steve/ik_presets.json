@@ -47,6 +47,7 @@
         },
         "right_leg_end": {
             "pole_target": "ik_right_leg_pole",
+            "depenetrate": true,
             "chain_length": 2,
             "enabled": true,
             "target": "ik_right_leg"

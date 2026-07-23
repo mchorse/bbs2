@@ -306,6 +306,7 @@ public class UIKeys
     public static final IKey FILM_CONTROLLER_KEYS_INSERT_FRAME = L10n.lang("bbs.ui.film.controller.keys.insert_frame");
     public static final IKey FILM_CONTROLLER_KEYS_MOVE_REPLAY_TO_CURSOR = L10n.lang("bbs.ui.film.controller.keys.move_replay_to_cursor");
     public static final IKey FILM_CONTROLLER_KEYS_NEXT_REPLAY = L10n.lang("bbs.ui.film.controller.keys.next_replay");
+    public static final IKey FILM_CONTROLLER_KEYS_ORBIT_VIEW = L10n.lang("bbs.ui.film.controller.keys.orbit_view");
     public static final IKey FILM_CONTROLLER_KEYS_PREV_REPLAY = L10n.lang("bbs.ui.film.controller.keys.prev_replay");
     public static final IKey FILM_CONTROLLER_KEYS_RESTART_ACTIONS = L10n.lang("bbs.ui.film.controller.keys.restart_actions");
     public static final IKey FILM_CONTROLLER_KEYS_START_RECORDING = L10n.lang("bbs.ui.film.controller.keys.start_recording");
@@ -318,6 +319,12 @@ public class UIKeys
     public static final IKey FILM_CONTROLLER_ONION_SKIN_NEXT = L10n.lang("bbs.ui.film.controller.onion_skin.next");
     public static final IKey FILM_CONTROLLER_ONION_SKIN_PREV = L10n.lang("bbs.ui.film.controller.onion_skin.prev");
     public static final IKey FILM_CONTROLLER_ONION_SKIN_TITLE = L10n.lang("bbs.ui.film.controller.onion_skin.title");
+    public static final IKey FILM_CONTROLLER_ORBIT_VIEW_BACK = L10n.lang("bbs.ui.film.controller.orbit_view.back");
+    public static final IKey FILM_CONTROLLER_ORBIT_VIEW_BOTTOM = L10n.lang("bbs.ui.film.controller.orbit_view.bottom");
+    public static final IKey FILM_CONTROLLER_ORBIT_VIEW_FRONT = L10n.lang("bbs.ui.film.controller.orbit_view.front");
+    public static final IKey FILM_CONTROLLER_ORBIT_VIEW_LEFT = L10n.lang("bbs.ui.film.controller.orbit_view.left");
+    public static final IKey FILM_CONTROLLER_ORBIT_VIEW_RIGHT = L10n.lang("bbs.ui.film.controller.orbit_view.right");
+    public static final IKey FILM_CONTROLLER_ORBIT_VIEW_TOP = L10n.lang("bbs.ui.film.controller.orbit_view.top");
     public static final IKey FILM_CONTROLLER_AUTO_KEY = L10n.lang("bbs.ui.film.controller.auto_key");
     public static final IKey FILM_CONTROLLER_RECORD_DESCRIPTION = L10n.lang("bbs.ui.film.controller.record-description");
     public static final IKey FILM_CONTROLLER_RECORD_TITLE = L10n.lang("bbs.ui.film.controller.record-title");

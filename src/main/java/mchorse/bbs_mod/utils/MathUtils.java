@@ -129,10 +129,14 @@ public class MathUtils
 
         if (angle > halfCircle)
         {
-            return -halfCircle + (angle - halfCircle);
+            return angle - halfCircle * 2;
+        }
+        else if (angle < -halfCircle)
+        {
+            return angle + halfCircle * 2;
         }
 
-        return halfCircle + (angle + halfCircle);
+        return angle;
     }
 
     /**
