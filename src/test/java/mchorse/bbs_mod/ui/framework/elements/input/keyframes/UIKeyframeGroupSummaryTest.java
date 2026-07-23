@@ -418,6 +418,12 @@ public class UIKeyframeGroupSummaryTest
         }
 
         @Override
+        public int getKeyframeY(Keyframe keyframe)
+        {
+            return 0;
+        }
+
+        @Override
         public void pickKeyframe(Keyframe keyframe)
         {}
 

@@ -629,6 +629,14 @@ public class UIKeyframeDopeSheet implements IUIKeyframeGraph
     }
 
     @Override
+    public int getKeyframeY(Keyframe keyframe)
+    {
+        UIKeyframeSheet sheet = this.getSheet(keyframe);
+
+        return (sheet == null ? this.getDopeSheetY() : this.getDopeSheetY(sheet)) + (int) this.trackHeight / 2;
+    }
+
+    @Override
     public void onCallback(Keyframe keyframe)
     {
         UIKeyframeSheet sheet = this.getSheet(keyframe);

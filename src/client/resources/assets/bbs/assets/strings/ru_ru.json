@@ -74,6 +74,8 @@
 	"bbs.config.appearance.uniform_scale-comment": "Эта опция принуждает равномерный масштаб у поля трансформаций когда все координаты равны",
 	"bbs.config.appearance.clip_auto_name": "Авто название клипов",
 	"bbs.config.appearance.clip_auto_name-comment": "Вкл: при пустом названии показывается тип или имя ресурса (например файла аудио). Выкл: отображается только введённое вами название.",
+	"bbs.config.appearance.keyframe_tooltip": "Подсказка ключевых кадров",
+	"bbs.config.appearance.keyframe_tooltip-comment": "Показывать подсказку со значением ключевого кадра при наведении курсора на ключевой кадр в редакторах ключевых кадров",
 	"bbs.config.audio.title": "Аудио",
 	"bbs.config.audio.tooltip": "Опции связанные с аудиодорожками и их визуализации",
 	"bbs.config.audio.waveform_density": "Толщина аудиодорожки",

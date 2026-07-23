@@ -193,6 +193,12 @@ public interface IUIKeyframeGraph
 
     public Pair<Keyframe, KeyframeType> findKeyframe(int mouseX, int mouseY);
 
+    /**
+     * Vertical screen position of a keyframe's point in this view (the dope sheet
+     * centers it on its sheet's row, the curve editor plots it at its value).
+     */
+    public int getKeyframeY(Keyframe keyframe);
+
     public default void pickSelected()
     {
         this.pickKeyframe(this.getSelected());

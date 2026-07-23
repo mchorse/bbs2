@@ -1,10 +1,7 @@
 package mchorse.bbs_mod.ui.forms.editors.panels.widgets;
 
-import com.mojang.blaze3d.systems.RenderSystem;
 import mchorse.bbs_mod.BBSColors;
 import mchorse.bbs_mod.BBSSettings;
-import mchorse.bbs_mod.forms.CustomVertexConsumerProvider;
-import mchorse.bbs_mod.forms.FormUtilsClient;
 import mchorse.bbs_mod.ui.UIKeys;
 import mchorse.bbs_mod.ui.framework.UIContext;
 import mchorse.bbs_mod.ui.framework.elements.UIElement;
@@ -16,11 +13,9 @@ import mchorse.bbs_mod.ui.utils.icons.Icons;
 import mchorse.bbs_mod.utils.colors.Colors;
 import net.minecraft.block.BlockState;
 import net.minecraft.block.Blocks;
-import net.minecraft.client.util.math.MatrixStack;
 import net.minecraft.item.Item;
 import net.minecraft.item.ItemStack;
 import net.minecraft.item.Items;
-import org.lwjgl.opengl.GL11;
 
 import java.util.function.Consumer;
 
@@ -91,6 +86,21 @@ public class UIBlockStateEditor extends UIElement
         }
     }
 
+    /**
+     * Render a block state (as its block item's icon) with the given top-left corner
+     * in UI space — the shared drawing used by the slot widget and the keyframe
+     * value previews.
+     */
+    public static void renderBlockState(UIContext context, BlockState blockState, int x, int y)
+    {
+        if (blockState == null)
+        {
+            return;
+        }
+
+        UIItemStack.renderItemStack(context, new ItemStack(blockState.getBlock().asItem()), x, y);
+    }
+
     @Override
     public void render(UIContext context)
     {
@@ -100,22 +110,7 @@ public class UIBlockStateEditor extends UIElement
          * (washed by the keyframe accent), instead of the old bright vanilla-slot gray. */
         this.area.render(context.batcher, accent.wash(BBSColors.inputSurface()));
 
-        ItemStack stack = new ItemStack(this.blockState.getBlock().asItem());
-
-        if (!stack.isEmpty())
-        {
-            MatrixStack matrices = context.batcher.getContext().getMatrices();
-            CustomVertexConsumerProvider consumers = FormUtilsClient.getProvider();
-
-            matrices.push();
-            consumers.setUI(true);
-            context.batcher.getContext().drawItem(stack, this.area.mx() - 8, this.area.my() - 8);
-            context.batcher.getContext().drawItemInSlot(context.batcher.getFont().getRenderer(), stack, this.area.mx() - 8, this.area.my() - 8);
-            consumers.setUI(false);
-            matrices.pop();
-
-            RenderSystem.depthFunc(GL11.GL_ALWAYS);
-        }
+        renderBlockState(context, this.blockState, this.area.mx() - 8, this.area.my() - 8);
 
         /* Framing outline: a soft white edge by default, brightening while hovered, and the
          * primary color while the block picker overlay is open. */

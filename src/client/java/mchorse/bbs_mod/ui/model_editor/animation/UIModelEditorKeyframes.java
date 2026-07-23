@@ -137,6 +137,13 @@ public class UIModelEditorKeyframes extends UIKeyframes
         return super.subMouseReleased(context);
     }
 
+    @Override
+    protected boolean canShowKeyframeTooltip(UIContext context)
+    {
+        /* No value previews while (or right before) the playhead is being scrubbed */
+        return !this.scrubbing && !this.pendingScrub;
+    }
+
     private void scrub(UIContext context)
     {
         this.animationEditor.setTick(Math.round(this.fromGraphX(context.mouseX)));

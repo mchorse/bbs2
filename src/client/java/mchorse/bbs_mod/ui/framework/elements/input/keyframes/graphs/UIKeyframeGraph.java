@@ -238,6 +238,12 @@ public class UIKeyframeGraph implements IUIKeyframeGraph
     }
 
     @Override
+    public int getKeyframeY(Keyframe keyframe)
+    {
+        return this.toGraphY(keyframe.getFactory().getY(keyframe.getValue()));
+    }
+
+    @Override
     public void pickKeyframe(Keyframe keyframe)
     {
         this.keyframes.pickKeyframe(keyframe);

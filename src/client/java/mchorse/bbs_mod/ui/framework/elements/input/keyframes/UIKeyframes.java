@@ -20,6 +20,7 @@ import mchorse.bbs_mod.ui.framework.elements.input.keyframes.graphs.IUIKeyframeG
 import mchorse.bbs_mod.ui.framework.elements.input.keyframes.graphs.KeyframeType;
 import mchorse.bbs_mod.ui.framework.elements.input.keyframes.graphs.UIKeyframeDopeSheet;
 import mchorse.bbs_mod.ui.framework.elements.input.keyframes.graphs.UIKeyframeGraph;
+import mchorse.bbs_mod.ui.framework.elements.input.keyframes.preview.KeyframePreviewRenderers;
 import mchorse.bbs_mod.ui.framework.elements.input.keyframes.shapes.IKeyframeShapeRenderer;
 import mchorse.bbs_mod.ui.framework.elements.input.keyframes.shapes.KeyframeShapeRenderers;
 import mchorse.bbs_mod.ui.framework.elements.utils.UIDraggable;
@@ -123,6 +124,10 @@ public class UIKeyframes extends UIElement
     private IMissingTrackPaste missingTrack;
 
     private UIDraggable labelResizer;
+
+    /* The keyframe hovered for the value preview tooltip, and its point's screen-space anchor */
+    private Keyframe previewKeyframe;
+    private final Area previewArea = new Area();
 
     public UIKeyframes(Consumer<Keyframe> callback)
     {
@@ -1645,6 +1650,7 @@ public class UIKeyframes extends UIElement
         super.render(context);
 
         this.handleMouse(context);
+        this.updateKeyframeTooltip(context);
 
         context.batcher.clip(this.area, context);
 
@@ -1673,6 +1679,78 @@ public class UIKeyframes extends UIElement
     {
         this.currentGraph.renderTopmostKeyframes(context);
         this.renderOperationCard(context);
+    }
+
+    /**
+     * Claim this frame's tooltip when the mouse rests on a keyframe: the keyframe's
+     * value preview then renders at the end of the frame like any other tooltip
+     * (see {@link #renderTooltip(UIContext, Area)}), on top of the whole editor.
+     * Only an idle hover previews — ongoing gestures (dragging, marquee selection,
+     * panning, scaling, stacking) have their own feedback and would fight the card.
+     */
+    private void updateKeyframeTooltip(UIContext context)
+    {
+        this.previewKeyframe = null;
+
+        /* The global "Hide tooltips" kill-switch covers this tooltip too */
+        if (!BBSSettings.keyframeTooltip.get() || BBSSettings.hideTooltips.get() || context.hasContextMenu())
+        {
+            return;
+        }
+
+        /* Alt is excluded too: its column select/duplicate gestures render their own
+         * previews and cursor card right where the tooltip would sit */
+        boolean busy = this.dragging != -1 || this.selecting || this.navigating || this.scaling || this.stacking || Window.isAltPressed();
+
+        if (busy || !this.graphArea.isInside(context) || this.isRulerScrubZone(context) || !this.canShowKeyframeTooltip(context))
+        {
+            return;
+        }
+
+        Pair<Keyframe, KeyframeType> pair = this.currentGraph.findKeyframe(context.mouseX, context.mouseY);
+
+        if (pair == null || pair.b != KeyframeType.REGULAR || !KeyframePreviewRenderers.has(pair.a.getFactory()))
+        {
+            return;
+        }
+
+        Keyframe keyframe = pair.a;
+        int x = this.toGraphX(keyframe.getTick());
+        int y = this.currentGraph.getKeyframeY(keyframe);
+
+        this.previewKeyframe = keyframe;
+        /* The anchor is stored in screen space: tooltips render in postRender, outside
+         * whatever viewport shift this element renders under right now */
+        this.previewArea.set(context.globalX(x) - 4, context.globalY(y) - 4, 8, 8);
+        context.tooltip.set(context, this);
+    }
+
+    /**
+     * Whether the value preview tooltip may show right now. Subclasses veto it
+     * during gestures of their own that the base editor doesn't know about
+     * (e.g. the model editor's playhead scrubbing).
+     */
+    protected boolean canShowKeyframeTooltip(UIContext context)
+    {
+        return true;
+    }
+
+    /**
+     * The hovered keyframe's value preview goes through the standard tooltip slot,
+     * so it draws over the whole frame and vanishes whenever another element (an
+     * overlay, a hovered widget) claims or resets the tooltip.
+     */
+    @Override
+    public void renderTooltip(UIContext context, Area area)
+    {
+        if (this.previewKeyframe != null)
+        {
+            KeyframePreviewRenderers.renderPreview(context, this.previewKeyframe, this.previewArea);
+
+            return;
+        }
+
+        super.renderTooltip(context, area);
     }
 
     /**

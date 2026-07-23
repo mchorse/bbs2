@@ -130,6 +130,7 @@ public class BBSSettings
 	public static ValueBoolean editorMinutesBackup;
 	public static ValueInt editorTrackWidth;
 	public static ValueInt keyframeDefaultShape;
+	public static ValueBoolean keyframeTooltip;
 	public static ValueInt editorPreviewSizeMode;
 	public static ValueInt editorPreviewCustomWidth;
 	public static ValueInt editorPreviewCustomHeight;
@@ -268,6 +269,7 @@ public class BBSSettings
 		disabledMorphFormCategories = new ValueStringKeys("disabled_morph_form_categories");
 		builder.register(disabledMorphFormCategories);
 		editorClipAutoName = builder.getBoolean("clip_auto_name", true);
+		keyframeTooltip = builder.getBoolean("keyframe_tooltip", true);
 
 		builder.category("personalization", Icons.COLOR);
 		primaryColor = builder.getInt("primary_color", BBSColors.DEFAULT_PRIMARY_COLOR).color();

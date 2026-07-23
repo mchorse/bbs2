@@ -102,20 +102,7 @@ public class UIItemStack extends UIElement
          * (washed by the keyframe accent), instead of the old bright vanilla-slot gray. */
         this.area.render(context.batcher, accent.wash(BBSColors.inputSurface()));
 
-        if (this.stack != null && !this.stack.isEmpty())
-        {
-            MatrixStack matrices = context.batcher.getContext().getMatrices();
-            CustomVertexConsumerProvider consumers = FormUtilsClient.getProvider();
-
-            matrices.push();
-            consumers.setUI(true);
-            context.batcher.getContext().drawItem(this.stack, this.area.mx() - 8, this.area.my() - 8);
-            context.batcher.getContext().drawItemInSlot(context.batcher.getFont().getRenderer(), this.stack, this.area.mx() - 8, this.area.my() - 8);
-            consumers.setUI(false);
-            matrices.pop();
-
-            RenderSystem.depthFunc(GL11.GL_ALWAYS);
-        }
+        renderItemStack(context, this.stack, this.area.mx() - 8, this.area.my() - 8);
 
         /* Framing outline: a soft white edge by default, brightening while hovered, and the
          * primary color while the item picker overlay is open. */
@@ -132,6 +119,31 @@ public class UIItemStack extends UIElement
         this.renderAccentBorder(context);
 
         super.render(context);
+    }
+
+    /**
+     * Render an item stack (the icon plus its count/durability decorations) with the
+     * given top-left corner in UI space. This is the shared item drawing used by the
+     * slot widgets and the keyframe value previews.
+     */
+    public static void renderItemStack(UIContext context, ItemStack stack, int x, int y)
+    {
+        if (stack == null || stack.isEmpty())
+        {
+            return;
+        }
+
+        MatrixStack matrices = context.batcher.getContext().getMatrices();
+        CustomVertexConsumerProvider consumers = FormUtilsClient.getProvider();
+
+        matrices.push();
+        consumers.setUI(true);
+        context.batcher.getContext().drawItem(stack, x, y);
+        context.batcher.getContext().drawItemInSlot(context.batcher.getFont().getRenderer(), stack, x, y);
+        consumers.setUI(false);
+        matrices.pop();
+
+        RenderSystem.depthFunc(GL11.GL_ALWAYS);
     }
 
     /**
