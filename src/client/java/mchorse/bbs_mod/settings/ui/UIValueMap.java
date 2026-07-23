@@ -54,14 +54,14 @@ public class UIValueMap
     {
         register(ValueBoolean.class, (value, ui) ->
         {
-            UIToggle toggle = UIValueFactory.booleanUI(value, null);
+            UIToggle toggle = UIValueFactory.booleanUI(value);
             toggle.resetFlex();
             return Arrays.asList(toggle);
         });
 
         register(ValueDouble.class, (value, ui) ->
         {
-            UITrackpad trackpad = UIValueFactory.doubleUI(value, null);
+            UITrackpad trackpad = UIValueFactory.doubleUI(value);
 
             trackpad.w(90);
 
@@ -70,7 +70,7 @@ public class UIValueMap
 
         register(ValueFloat.class, (value, ui) ->
         {
-            UITrackpad trackpad = UIValueFactory.floatUI(value, null);
+            UITrackpad trackpad = UIValueFactory.floatUI(value);
 
             trackpad.w(90);
 
@@ -102,7 +102,7 @@ public class UIValueMap
 
             if (value.getSubtype() == ValueInt.Subtype.COLOR || value.getSubtype() == ValueInt.Subtype.COLOR_ALPHA)
             {
-                UIColor color = UIValueFactory.colorUI(value, null);
+                UIColor color = UIValueFactory.colorUI(value);
 
                 color.w(90);
 
@@ -151,7 +151,7 @@ public class UIValueMap
                 return Arrays.asList(UIValueFactory.column(button, value));
             }
 
-            UITrackpad trackpad = UIValueFactory.intUI(value, null);
+            UITrackpad trackpad = UIValueFactory.intUI(value);
 
             trackpad.w(90);
 
@@ -190,7 +190,7 @@ public class UIValueMap
 
         register(ValueString.class, (value, ui) ->
         {
-            UITextbox textbox = UIValueFactory.stringUI(value, null);
+            UITextbox textbox = UIValueFactory.stringUI(value);
 
             textbox.w(90);
 

@@ -40,6 +40,7 @@ import net.minecraft.server.network.ServerPlayerEntity;
 import net.minecraft.server.world.ServerWorld;
 import net.minecraft.structure.StructureTemplate;
 import net.minecraft.structure.StructureTemplateManager;
+import net.minecraft.text.Text;
 import net.minecraft.util.Identifier;
 import net.minecraft.util.InvalidIdentifierException;
 import net.minecraft.util.math.BlockPos;
@@ -303,28 +304,44 @@ public class BBSCommands
                         {
                             Settings settings = BBSMod.getSettings().modules.get("bbs");
 
-                            if (settings != null)
+                            if (settings == null)
                             {
-                                String option = StringArgumentType.getString(ctx, "option");
-                                String value = StringArgumentType.getString(ctx, "value");
-                                BaseType valueType = DataToString.fromString(value);
-                                String[] split = option.split("\\.");
+                                ctx.getSource().sendError(Text.literal("Settings module \"bbs\" isn't registered!"));
 
-                                if (valueType != null && split.length >= 2)
-                                {
-                                    BaseValue baseValue = settings.get(split[0], split[1]);
-
-                                    if (baseValue != null)
-                                    {
-                                        baseValue.fromData(valueType);
-                                        /* Raw fromData skips notifications — nudge gated UI displays
-                                         * (in singleplayer these are the same objects bound settings
-                                         * fields render from). */
-                                        BaseValue.bumpRevision();
-                                        settings.saveLater();
-                                    }
-                                }
+                                return 0;
                             }
+
+                            String option = StringArgumentType.getString(ctx, "option");
+                            String value = StringArgumentType.getString(ctx, "value");
+                            BaseType valueType = DataToString.fromString(value);
+                            String[] split = option.split("\\.");
+
+                            if (valueType == null || split.length < 2)
+                            {
+                                ctx.getSource().sendError(Text.literal(valueType == null
+                                    ? "Value \"" + value + "\" couldn't be parsed!"
+                                    : "Option \"" + option + "\" must be in category.option format!"));
+
+                                return 0;
+                            }
+
+                            BaseValue baseValue = settings.get(split[0], split[1]);
+
+                            if (baseValue == null)
+                            {
+                                ctx.getSource().sendError(Text.literal("Option \"" + option + "\" wasn't found!"));
+
+                                return 0;
+                            }
+
+                            baseValue.fromData(valueType);
+                            /* Raw fromData skips notifications — nudge gated UI displays
+                             * (in singleplayer these are the same objects bound settings
+                             * fields render from). */
+                            BaseValue.bumpRevision();
+                            settings.saveLater();
+
+                            ctx.getSource().sendFeedback(() -> Text.literal(option + " = " + DataToString.toString(baseValue.toData())), false);
 
                             return 1;
                         })
