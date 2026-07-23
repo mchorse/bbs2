@@ -2,6 +2,8 @@ package mchorse.bbs_mod.ui.framework.elements.input;
 
 import mchorse.bbs_mod.ui.framework.UIContext;
 import mchorse.bbs_mod.ui.framework.elements.UIElement;
+import mchorse.bbs_mod.ui.framework.elements.bindings.IBinding;
+import mchorse.bbs_mod.ui.framework.elements.bindings.Sync;
 import mchorse.bbs_mod.ui.framework.elements.input.color.UIColorPicker;
 import mchorse.bbs_mod.ui.framework.elements.utils.FontRenderer;
 import mchorse.bbs_mod.ui.utils.UIConstants;
@@ -71,6 +73,38 @@ public class UIColor extends UIElement
     public void setColor(int color)
     {
         this.picker.setColor(color);
+    }
+
+    /**
+     * Bind this swatch to an ARGB int property (see UITrackpad.bind for the
+     * contract). The picker owns the edit callback, so the commit is routed
+     * onto it.
+     */
+    public UIColor bind(IBinding<Integer> binding)
+    {
+        return this.bind(binding, null);
+    }
+
+    public UIColor bind(IBinding<Integer> binding, Runnable afterCommit)
+    {
+        this.picker.callback = (color) ->
+        {
+            binding.commit(color);
+
+            if (afterCommit != null)
+            {
+                afterCommit.run();
+            }
+        };
+
+        this.accent(binding::accent);
+
+        Sync<Integer> display = new Sync<>(binding, () -> this.picker.hasParent(), this::setColor);
+
+        this.add(display);
+        display.refresh();
+
+        return this;
     }
 
     @Override

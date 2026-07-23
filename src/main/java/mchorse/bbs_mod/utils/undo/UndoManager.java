@@ -1,5 +1,7 @@
 package mchorse.bbs_mod.utils.undo;
 
+import mchorse.bbs_mod.settings.values.base.BaseValue;
+
 import java.util.LinkedList;
 import java.util.List;
 
@@ -100,6 +102,10 @@ public class UndoManager<T>
 
         newUndo.redo(context);
 
+        /* Undo implementations apply data without value notifications (raw
+         * fromData) — bump the edit revision so gated UI displays re-read. */
+        BaseValue.bumpRevision();
+
         if (this.callback != null)
         {
             this.callback.handleUndo(undo, true);
@@ -168,6 +174,7 @@ public class UndoManager<T>
         IUndo<T> undo = this.undos.get(this.position);
 
         undo.undo(context);
+        BaseValue.bumpRevision();
         this.position -= 1;
 
         if (this.callback != null)
@@ -191,6 +198,7 @@ public class UndoManager<T>
         IUndo<T> undo = this.undos.get(this.position + 1);
 
         undo.redo(context);
+        BaseValue.bumpRevision();
         this.position += 1;
 
         if (this.callback != null)

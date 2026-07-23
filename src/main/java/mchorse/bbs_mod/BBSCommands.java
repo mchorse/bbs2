@@ -317,6 +317,10 @@ public class BBSCommands
                                     if (baseValue != null)
                                     {
                                         baseValue.fromData(valueType);
+                                        /* Raw fromData skips notifications — nudge gated UI displays
+                                         * (in singleplayer these are the same objects bound settings
+                                         * fields render from). */
+                                        BaseValue.bumpRevision();
                                         settings.saveLater();
                                     }
                                 }

@@ -15,11 +15,14 @@ import mchorse.bbs_mod.BBSSettings;
 import mchorse.bbs_mod.graphics.window.Window;
 import mchorse.bbs_mod.l10n.keys.IKey;
 import mchorse.bbs_mod.math.MathBuilder;
+import mchorse.bbs_mod.settings.values.base.BaseValueBasic;
 import mchorse.bbs_mod.settings.values.numeric.ValueDouble;
 import mchorse.bbs_mod.settings.values.numeric.ValueFloat;
 import mchorse.bbs_mod.settings.values.numeric.ValueInt;
 import mchorse.bbs_mod.ui.UIKeys;
 import mchorse.bbs_mod.ui.framework.UIContext;
+import mchorse.bbs_mod.ui.framework.elements.bindings.IBinding;
+import mchorse.bbs_mod.ui.framework.elements.bindings.Sync;
 import mchorse.bbs_mod.ui.framework.elements.events.UITrackpadDragEndEvent;
 import mchorse.bbs_mod.ui.framework.elements.events.UITrackpadDragStartEvent;
 import mchorse.bbs_mod.ui.framework.elements.input.text.UIBaseTextbox;
@@ -152,6 +155,58 @@ public class UITrackpad extends UIBaseTextbox
     public UITrackpad limit(ValueDouble value)
     {
         return this.limit(value.getMin(), value.getMax(), false);
+    }
+
+    /**
+     * Bind this trackpad to a property: edits flow into the binding's commit
+     * policy (all gesture paths already funnel through the callback), the
+     * displayed value reads through per frame gated by {@link Sync},
+     * and the keyframe accent follows the binding. Editing limits are adopted
+     * from the bound value type once, here — explicit limit() calls made after
+     * bind() still win.
+     */
+    public UITrackpad bind(IBinding<Double> binding)
+    {
+        return this.bind(binding, null);
+    }
+
+    public UITrackpad bind(IBinding<Double> binding, Runnable afterCommit)
+    {
+        this.callback = (v) ->
+        {
+            binding.commit(v);
+
+            if (afterCommit != null)
+            {
+                afterCommit.run();
+            }
+        };
+
+        this.accent(binding::accent);
+        this.adoptLimits(binding.resolve());
+
+        Sync<Double> display = new Sync<>(binding, () -> this.isDragging() || this.textbox.isFocused(), this::setValue);
+
+        this.add(display);
+        display.refresh();
+
+        return this;
+    }
+
+    private void adoptLimits(BaseValueBasic<?> resolved)
+    {
+        if (resolved instanceof ValueInt value)
+        {
+            this.limit(value);
+        }
+        else if (resolved instanceof ValueFloat value)
+        {
+            this.limit(value);
+        }
+        else if (resolved instanceof ValueDouble value)
+        {
+            this.limit(value);
+        }
     }
 
     public UITrackpad limit(double min, double max, boolean integer)

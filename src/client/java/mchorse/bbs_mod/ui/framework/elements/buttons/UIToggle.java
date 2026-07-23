@@ -3,6 +3,8 @@ package mchorse.bbs_mod.ui.framework.elements.buttons;
 import mchorse.bbs_mod.BBSSettings;
 import mchorse.bbs_mod.l10n.keys.IKey;
 import mchorse.bbs_mod.ui.framework.UIContext;
+import mchorse.bbs_mod.ui.framework.elements.bindings.IBinding;
+import mchorse.bbs_mod.ui.framework.elements.bindings.Sync;
 import mchorse.bbs_mod.ui.framework.elements.utils.FontRenderer;
 import mchorse.bbs_mod.ui.framework.elements.utils.ITextColoring;
 import mchorse.bbs_mod.ui.utils.icons.Icons;
@@ -67,6 +69,34 @@ public class UIToggle extends UIClickable<UIToggle> implements ITextColoring
     public boolean getValue()
     {
         return this.value;
+    }
+
+    /** Bind this toggle to a boolean property (see UITrackpad.bind for the contract). */
+    public UIToggle bind(IBinding<Boolean> binding)
+    {
+        return this.bind(binding, null);
+    }
+
+    public UIToggle bind(IBinding<Boolean> binding, Runnable afterCommit)
+    {
+        this.callback = (toggle) ->
+        {
+            binding.commit(toggle.getValue());
+
+            if (afterCommit != null)
+            {
+                afterCommit.run();
+            }
+        };
+
+        this.accent(binding::accent);
+
+        Sync<Boolean> display = new Sync<>(binding, () -> false, this::setValue);
+
+        this.add(display);
+        display.refresh();
+
+        return this;
     }
 
     @Override

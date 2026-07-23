@@ -13,12 +13,35 @@ import java.util.function.Consumer;
 
 public abstract class BaseValue implements IDataSerializable<BaseType>, IValueNotifier
 {
+    /* Global edit revision, read by bound UI displays to gate their per-frame
+     * read-through (re-read only when something could have changed). Every leaf
+     * edit enters postNotify(int) exactly once — set/edit/copy — while ancestor
+     * bubbling goes through postNotify(BaseValue, int) and doesn't double-count.
+     * Undo applies values through raw fromData() without notifying, so
+     * UndoManager bumps this explicitly. */
+    private static long revision;
+
     protected String id;
     protected BaseValue parent;
 
     private boolean visible = true;
     private List<IValueListener> preCallbacks;
     private List<IValueListener> postCallbacks;
+
+    public static long getRevision()
+    {
+        return revision;
+    }
+
+    /**
+     * Mark that some value changed outside the notification bracket (e.g. undo
+     * applying serialized data straight through fromData()), so gated UI
+     * displays re-read on their next frame.
+     */
+    public static void bumpRevision()
+    {
+        revision += 1;
+    }
 
     public static <T extends BaseValue> void edit(T value, Consumer<T> callback)
     {
@@ -158,6 +181,7 @@ public abstract class BaseValue implements IDataSerializable<BaseType>, IValueNo
     @Override
     public void postNotify(int flag)
     {
+        bumpRevision();
         this.postNotify(this, flag);
     }
 
