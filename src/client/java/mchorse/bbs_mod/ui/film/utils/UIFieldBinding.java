@@ -12,17 +12,12 @@ import mchorse.bbs_mod.ui.film.IUIClipsDelegate;
 import mchorse.bbs_mod.ui.film.UIClipsPanel;
 import mchorse.bbs_mod.ui.film.UIFilmPanel;
 import mchorse.bbs_mod.ui.framework.elements.UIElement;
-import mchorse.bbs_mod.ui.framework.elements.buttons.UIToggle;
-import mchorse.bbs_mod.ui.framework.elements.input.UIColor;
 import mchorse.bbs_mod.ui.framework.elements.input.UITrackpad;
-import mchorse.bbs_mod.ui.framework.elements.input.text.UITextbox;
 import mchorse.bbs_mod.ui.framework.elements.utils.KeyframeAccent;
-import mchorse.bbs_mod.ui.framework.elements.utils.UIRenderable;
 import mchorse.bbs_mod.ui.utils.context.ContextMenuManager;
 import mchorse.bbs_mod.ui.utils.icons.Icons;
 import mchorse.bbs_mod.utils.MathUtils;
 import mchorse.bbs_mod.utils.clips.Clip;
-import mchorse.bbs_mod.utils.colors.Color;
 import mchorse.bbs_mod.utils.colors.Colors;
 import mchorse.bbs_mod.utils.keyframes.AnimationEvaluator;
 import mchorse.bbs_mod.utils.keyframes.Keyframe;
@@ -41,9 +36,7 @@ import java.util.function.Supplier;
  *
  * {@link FilmBindings} builds the widget bindings on top of these policies;
  * bound fields get decorated with the menus/keys via the UIClip helpers,
- * {@link #pointFields} and {@link #replayDecorate}. The legacy sync() overloads
- * at the bottom remain only for the form panels until Phase 6 of the value
- * binding refactor migrates them onto bindings.
+ * {@link #pointFields} and {@link #replayDecorate}.
  */
 public class UIFieldBinding
 {
@@ -109,61 +102,6 @@ public class UIFieldBinding
         int tick = (int) cursorTick(cursor, property);
 
         return hasKeyframeAt(property, tick) ? KeyframeAccent.KEYFRAME : KeyframeAccent.KEYFRAMABLE;
-    }
-
-    /* LEGACY self-syncing display, kept only for the form panels until they migrate
-     * onto bindings (Phase 6 of the value binding refactor): the field re-reads its
-     * shown value from the property every frame (evaluated at the playhead when
-     * animated), unless the user is interacting with it. Everything film-side uses
-     * bind() + FilmBindings instead. */
-
-    public static UITrackpad sync(UITrackpad field, ICursor cursor, Supplier<? extends BaseKeyframeFactoryValue<? extends Number>> property)
-    {
-        attachSync(field, () -> field.isDragging() || field.textbox.isFocused(), cursor, property, (value) -> field.setValue(value.doubleValue()));
-
-        return field;
-    }
-
-    public static UIToggle sync(UIToggle field, ICursor cursor, Supplier<? extends BaseKeyframeFactoryValue<Boolean>> property)
-    {
-        attachSync(field, () -> false, cursor, property, field::setValue);
-
-        return field;
-    }
-
-    public static UITextbox sync(UITextbox field, ICursor cursor, Supplier<? extends BaseKeyframeFactoryValue<String>> property)
-    {
-        attachSync(field, () -> field.textbox.isFocused(), cursor, property, field::setText);
-
-        return field;
-    }
-
-    public static UIColor sync(UIColor field, ICursor cursor, Supplier<? extends BaseKeyframeFactoryValue<Color>> property)
-    {
-        attachSync(field, () -> field.picker.hasParent(), cursor, property, (value) -> field.setColor(value.getARGBColor()));
-
-        return field;
-    }
-
-    /** Escape hatch for widgets without a dedicated overload: an explicit busy predicate and display setter. */
-    public static <T, E extends UIElement> E sync(E field, ICursor cursor, Supplier<Boolean> busy, Supplier<? extends BaseKeyframeFactoryValue<? extends T>> property, Consumer<? super T> display)
-    {
-        attachSync(field, busy, cursor, property, display);
-
-        return field;
-    }
-
-    private static <T> void attachSync(UIElement field, Supplier<Boolean> busy, ICursor cursor, Supplier<? extends BaseKeyframeFactoryValue<? extends T>> property, Consumer<? super T> display)
-    {
-        field.add(new UIRenderable((context) ->
-        {
-            BaseKeyframeFactoryValue<? extends T> resolved = property.get();
-
-            if (resolved != null && !busy.get())
-            {
-                display.accept(resolved.evaluateAt(cursorTick(cursor, resolved)));
-            }
-        }));
     }
 
     private static boolean hasKeyframeAt(BaseKeyframeFactoryValue<?> property, int tick)
@@ -439,5 +377,4 @@ public class UIFieldBinding
     {
         return AnimationEvaluator.collectTracked(root);
     }
-
 }

@@ -3,6 +3,7 @@ package mchorse.bbs_mod.ui.forms.editors.panels;
 import mchorse.bbs_mod.forms.forms.Form;
 import mchorse.bbs_mod.settings.values.base.BaseKeyframeFactoryValue;
 import mchorse.bbs_mod.settings.values.base.BaseValue;
+import mchorse.bbs_mod.settings.values.base.BaseValueBasic;
 import mchorse.bbs_mod.ui.film.ICursor;
 import mchorse.bbs_mod.ui.film.utils.UIFieldBinding;
 import mchorse.bbs_mod.ui.forms.editors.IFormFieldBinding;
@@ -10,6 +11,8 @@ import mchorse.bbs_mod.ui.forms.editors.forms.UIForm;
 import mchorse.bbs_mod.ui.framework.UIContext;
 import mchorse.bbs_mod.ui.framework.elements.UIElement;
 import mchorse.bbs_mod.ui.framework.elements.UIScrollView;
+import mchorse.bbs_mod.ui.framework.elements.bindings.IBinding;
+import mchorse.bbs_mod.ui.framework.elements.bindings.Sync;
 import mchorse.bbs_mod.ui.framework.elements.buttons.UIToggle;
 import mchorse.bbs_mod.ui.framework.elements.input.UIColor;
 import mchorse.bbs_mod.ui.framework.elements.input.UIPropTransform;
@@ -174,7 +177,7 @@ public abstract class UIFormPanel <T extends Form> extends UIElement
     protected UITrackpad animate(UITrackpad field, Supplier<? extends BaseKeyframeFactoryValue<? extends Number>> property)
     {
         this.decorateAnimatable(field, property);
-        UIFieldBinding.sync(field, this.bindingCursor, this.whenBound(property));
+        this.sync(field, () -> field.isDragging() || field.textbox.isFocused(), property, (value) -> field.setValue(value.doubleValue()));
 
         return field;
     }
@@ -182,7 +185,7 @@ public abstract class UIFormPanel <T extends Form> extends UIElement
     protected UIToggle animate(UIToggle field, Supplier<? extends BaseKeyframeFactoryValue<Boolean>> property)
     {
         this.decorateAnimatable(field, property);
-        UIFieldBinding.sync(field, this.bindingCursor, this.whenBound(property));
+        this.sync(field, () -> false, property, field::setValue);
 
         return field;
     }
@@ -190,7 +193,7 @@ public abstract class UIFormPanel <T extends Form> extends UIElement
     protected UITextbox animate(UITextbox field, Supplier<? extends BaseKeyframeFactoryValue<String>> property)
     {
         this.decorateAnimatable(field, property);
-        UIFieldBinding.sync(field, this.bindingCursor, this.whenBound(property));
+        this.sync(field, () -> field.textbox.isFocused(), property, field::setText);
 
         return field;
     }
@@ -198,7 +201,7 @@ public abstract class UIFormPanel <T extends Form> extends UIElement
     protected UIColor animate(UIColor field, Supplier<? extends BaseKeyframeFactoryValue<Color>> property)
     {
         this.decorateAnimatable(field, property);
-        UIFieldBinding.sync(field, this.bindingCursor, this.whenBound(property));
+        this.sync(field, () -> field.picker.hasParent(), property, (value) -> field.setColor(value.getARGBColor()));
 
         return field;
     }
@@ -207,9 +210,62 @@ public abstract class UIFormPanel <T extends Form> extends UIElement
     protected <V, E extends UIElement> E animate(E field, Supplier<? extends BaseKeyframeFactoryValue<? extends V>> property, Supplier<Boolean> busy, Consumer<? super V> display)
     {
         this.decorateAnimatable(field, property);
-        UIFieldBinding.sync(field, this.bindingCursor, busy, this.whenBound(property), display);
+        this.sync(field, busy, property, display);
 
         return field;
+    }
+
+    /**
+     * Gated playhead display for an animated field: re-reads the host's display
+     * target only when the film cursor, the edit revision or the resolved property
+     * changed (see {@link Sync}); idle in the standalone editor, where the null
+     * resolution keeps the panels' startEdit pushes authoritative.
+     */
+    private <V> void sync(UIElement field, Supplier<Boolean> busy, Supplier<? extends BaseKeyframeFactoryValue<? extends V>> property, Consumer<? super V> display)
+    {
+        field.add(new Sync<>(new FormBinding<>(property), busy, display));
+    }
+
+    /**
+     * Read-side binding over the host's display policy: resolution is gated on a
+     * field binding being present, and reads go through
+     * {@link IFormFieldBinding#displayTarget} (keyframe value at the playhead /
+     * copied evaluate / live static). Commits do NOT route through here — form
+     * fields keep their panels' typed callbacks, funnelled through
+     * {@link #setValue}; the accent is attached by {@link #decorateAnimatable}.
+     */
+    private class FormBinding <V> implements IBinding<V>
+    {
+        private final Supplier<? extends BaseKeyframeFactoryValue<? extends V>> property;
+
+        public FormBinding(Supplier<? extends BaseKeyframeFactoryValue<? extends V>> property)
+        {
+            this.property = property;
+        }
+
+        @Override
+        public BaseValueBasic<?> resolve()
+        {
+            return getFieldBinding() == null ? null : this.property.get();
+        }
+
+        @Override
+        public V read()
+        {
+            return getFieldBinding().displayTarget(this.property.get());
+        }
+
+        @Override
+        public void commit(V value)
+        {
+            throw new UnsupportedOperationException("Form field commits go through the panel callbacks (setValue)");
+        }
+
+        @Override
+        public float displayTick()
+        {
+            return bindingCursor.getCursor();
+        }
     }
 
     /**

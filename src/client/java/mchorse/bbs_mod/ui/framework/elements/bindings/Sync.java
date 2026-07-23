@@ -22,7 +22,7 @@ public class Sync <T> extends UIRenderable
 {
     private final IBinding<T> binding;
     private final Supplier<Boolean> busy;
-    private final Consumer<T> display;
+    private final Consumer<? super T> display;
 
     /* What the widget last displayed — a re-read is due only when this triple
      * stops matching */
@@ -30,7 +30,7 @@ public class Sync <T> extends UIRenderable
     private long revision = -1;
     private float tick = Float.NaN;
 
-    public Sync(IBinding<T> binding, Supplier<Boolean> busy, Consumer<T> display)
+    public Sync(IBinding<T> binding, Supplier<Boolean> busy, Consumer<? super T> display)
     {
         super(null);
 

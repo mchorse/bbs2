@@ -2,6 +2,7 @@ package mchorse.bbs_mod.ui.utils.pose;
 
 import mchorse.bbs_mod.cubic.IModel;
 import mchorse.bbs_mod.data.types.MapType;
+import mchorse.bbs_mod.settings.values.base.BaseValue;
 import mchorse.bbs_mod.ui.Keys;
 import mchorse.bbs_mod.ui.UIKeys;
 import mchorse.bbs_mod.ui.framework.elements.UIElement;
@@ -238,6 +239,8 @@ public class UIPoseEditor extends UIElement
     protected void applyPoseData(MapType data)
     {
         this.pose.fromData(data);
+        /* Raw fromData skips notifications — nudge gated UI displays. */
+        BaseValue.bumpRevision();
     }
 
     /** Mirror the edited pose across the model's symmetry. */
