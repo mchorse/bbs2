@@ -106,18 +106,7 @@ public class UILookClip extends UIClip<LookClip>
     {
         super.fillData();
 
-        Point offset = this.clip.offset.get();
-
-        this.offsetX.setValue((float) offset.x);
-        this.offsetY.setValue((float) offset.y);
-        this.offsetZ.setValue((float) offset.z);
-
-        Point block = this.clip.block.get();
-
-        this.blockX.setValue((float) block.x);
-        this.blockY.setValue((float) block.y);
-        this.blockZ.setValue((float) block.z);
-
+        /* The bound point fields (offset, block) keep themselves fresh */
         this.relative.setValue(this.clip.relative.get());
         this.atBlock.setValue(this.clip.atBlock.get());
         this.forward.setValue(this.clip.forward.get());

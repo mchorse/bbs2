@@ -9,6 +9,7 @@ import mchorse.bbs_mod.settings.values.numeric.ValueInt;
 import mchorse.bbs_mod.ui.UIKeys;
 import mchorse.bbs_mod.ui.film.FilmEditorContext;
 import mchorse.bbs_mod.ui.film.UIFilmPanel;
+import mchorse.bbs_mod.ui.film.utils.FilmBindings;
 import mchorse.bbs_mod.ui.film.utils.UIFieldBinding;
 import mchorse.bbs_mod.ui.forms.editors.panels.widgets.UIItemStack;
 import mchorse.bbs_mod.ui.framework.UIContext;
@@ -26,11 +27,11 @@ import mchorse.bbs_mod.utils.pose.Transform;
 /**
  * The replay's entity property cluster, surfaced as its own tab of the unified
  * parameters panel: every property of {@link ReplayProperties} as a plain static
- * field, grouped into collapsible sections. Fields display the evaluated value at
- * the playhead (they keep themselves fresh through {@link UIFieldBinding#sync});
- * edits go through the {@link UIFieldBinding} choke point (auto-key when the
- * property is animated, static set otherwise), and every field's right-click menu
- * attaches/removes the property's keyframe track.
+ * field, grouped into collapsible sections. Fields are bound ({@link FilmBindings}):
+ * they display the evaluated value at the playhead, edits go through the auto-key
+ * choke point (keyframe when animated, static set otherwise), and every field's
+ * right-click menu attaches/removes the property's keyframe track. The item stack
+ * fields stay on the legacy sync path until UIItemStack grows a bind().
  *
  * <p>Standing on its own tab, it reconciles itself against {@link FilmEditorContext}
  * (rebuilding on replay switch or track change), rather than being driven by the
@@ -256,37 +257,38 @@ public class UIReplayEntityProperties extends UIElement
         super.render(context);
     }
 
+    /* The fields are rebuilt per replay (see fill), so direct property
+     * references are safe — no supplier resolution needed. */
+
     private UITrackpad trackpad(ValueDouble property, IKey label)
     {
-        UITrackpad trackpad = new UITrackpad((v) -> UIFieldBinding.set(this.filmPanel, property, v));
+        UITrackpad trackpad = new UITrackpad();
 
         trackpad.tooltip(label);
-        UIFieldBinding.replayMenu(trackpad, this.filmPanel, property);
-        UIFieldBinding.sync(trackpad, this.filmPanel, property);
+        trackpad.bind(FilmBindings.value(this.filmPanel, property));
 
-        return trackpad;
+        return UIFieldBinding.replayDecorate(trackpad, this.filmPanel, () -> property);
     }
 
     private UIToggle toggle(IKey label, ValueDouble property)
     {
-        UIToggle toggle = new UIToggle(label, (b) -> UIFieldBinding.set(this.filmPanel, property, b.getValue() ? 1D : 0D));
+        UIToggle toggle = new UIToggle(label, null);
 
-        UIFieldBinding.replayMenu(toggle, this.filmPanel, property);
-        UIFieldBinding.sync(toggle, this.filmPanel, () -> false, () -> property, (value) -> toggle.setValue(value != 0D));
+        /* A boolean view of a 0/1 double property */
+        toggle.bind(FilmBindings.mapped(this.filmPanel, () -> property, (value) -> value != 0D, (value) -> value ? 1D : 0D));
 
-        return toggle;
+        return UIFieldBinding.replayDecorate(toggle, this.filmPanel, () -> property);
     }
 
     private UITrackpad slot(ValueInt property, IKey label)
     {
-        UITrackpad trackpad = new UITrackpad((v) -> UIFieldBinding.set(this.filmPanel, property, v.intValue()));
+        UITrackpad trackpad = new UITrackpad();
 
-        trackpad.integer().limit(0, 8);
         trackpad.tooltip(label);
-        UIFieldBinding.replayMenu(trackpad, this.filmPanel, property);
-        UIFieldBinding.sync(trackpad, this.filmPanel, property);
+        trackpad.bind(FilmBindings.value(this.filmPanel, property));
+        trackpad.integer().limit(0, 8);
 
-        return trackpad;
+        return UIFieldBinding.replayDecorate(trackpad, this.filmPanel, () -> property);
     }
 
     private UIItemStack item(ValueItemStack property, IKey label)

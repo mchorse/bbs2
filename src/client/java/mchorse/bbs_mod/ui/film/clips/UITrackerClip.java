@@ -1,7 +1,6 @@
 package mchorse.bbs_mod.ui.film.clips;
 
 import mchorse.bbs_mod.camera.clips.modifiers.TrackerClip;
-import mchorse.bbs_mod.camera.data.Point;
 import mchorse.bbs_mod.ui.UIKeys;
 import mchorse.bbs_mod.ui.film.IUIClipsDelegate;
 import mchorse.bbs_mod.ui.film.UIFilmPanel;
@@ -92,18 +91,7 @@ public class UITrackerClip extends UIClip<TrackerClip>
     {
         super.fillData();
 
-        Point offset = this.clip.offset.get();
-
-        this.offsetX.setValue((float) offset.x);
-        this.offsetY.setValue((float) offset.y);
-        this.offsetZ.setValue((float) offset.z);
-
-        Point angle = this.clip.angle.get();
-
-        this.angleX.setValue((float) angle.x);
-        this.angleY.setValue((float) angle.y);
-        this.angleZ.setValue((float) angle.z);
-
+        /* The bound point fields (offset, angle) keep themselves fresh */
         this.fov.setValue(this.clip.fov.get());
         this.lookAt.setValue(this.clip.lookAt.get());
         this.relative.setValue(this.clip.relative.get());

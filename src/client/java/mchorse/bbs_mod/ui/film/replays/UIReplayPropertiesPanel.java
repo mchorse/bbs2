@@ -2,6 +2,8 @@ package mchorse.bbs_mod.ui.film.replays;
 
 import mchorse.bbs_mod.film.replays.Replay;
 import mchorse.bbs_mod.forms.forms.Form;
+import mchorse.bbs_mod.settings.values.base.BaseKeyframeFactoryValue;
+import mchorse.bbs_mod.settings.values.base.BaseValueBasic;
 import mchorse.bbs_mod.ui.UIKeys;
 import mchorse.bbs_mod.ui.film.FilmEditorContext;
 import mchorse.bbs_mod.ui.film.UIFilmPanel;
@@ -10,15 +12,18 @@ import mchorse.bbs_mod.ui.forms.UINestedEdit;
 import mchorse.bbs_mod.ui.framework.UIContext;
 import mchorse.bbs_mod.ui.framework.elements.UIElement;
 import mchorse.bbs_mod.ui.framework.elements.UISection;
+import mchorse.bbs_mod.ui.framework.elements.bindings.IBinding;
 import mchorse.bbs_mod.ui.framework.elements.buttons.UIButton;
 import mchorse.bbs_mod.ui.framework.elements.buttons.UIToggle;
 import mchorse.bbs_mod.ui.framework.elements.input.UITrackpad;
+import mchorse.bbs_mod.ui.framework.elements.utils.KeyframeAccent;
 import mchorse.bbs_mod.ui.utils.AnchorPickers;
 import mchorse.bbs_mod.ui.framework.elements.input.text.UITextbox;
 import mchorse.bbs_mod.ui.utils.UI;
 import mchorse.bbs_mod.ui.utils.UIConstants;
 
 import java.util.function.Consumer;
+import java.util.function.Function;
 
 public class UIReplayPropertiesPanel extends UIElement
 {
@@ -82,34 +87,26 @@ public class UIReplayPropertiesPanel extends UIElement
         });
         this.label = new UITextbox(1000, (s) -> this.edit((replay) -> replay.label.set(s)));
         this.label.textbox.setPlaceholder(UIKeys.FILM_REPLAY_LABEL);
-        /* Animatable display properties: edits go through the UIFieldBinding
-         * choke point (auto-key at the playhead when the property is animated),
-         * and each field's right-click menu manages the property's track */
-        this.nameTag = new UITextbox(1000, (s) -> this.edit((replay) -> UIFieldBinding.set(filmPanel, replay.nameTag, s)));
+        /* Animatable display properties: bound (playhead display, auto-key edits,
+         * accent), with the track management menu + insert-frame key decorated on
+         * top. Commits go through ReplayBinding, which preserves this panel's
+         * multi-select editing (an edit applies to EVERY selected replay). */
+        this.nameTag = new UITextbox(1000, null);
         this.nameTag.textbox.setPlaceholder(UIKeys.FILM_REPLAY_NAME_TAG);
-        UIFieldBinding.replayMenu(this.nameTag, filmPanel, () -> this.replay == null ? null : this.replay.nameTag);
-        UIFieldBinding.sync(this.nameTag, filmPanel, () -> this.replay == null ? null : this.replay.nameTag);
-        this.shadow = new UIToggle(UIKeys.CAMERA_PANELS_ENABLED, (b) -> this.edit((replay) -> UIFieldBinding.set(filmPanel, replay.shadow, b.getValue())));
-        UIFieldBinding.replayMenu(this.shadow, filmPanel, () -> this.replay == null ? null : this.replay.shadow);
-        UIFieldBinding.sync(this.shadow, filmPanel, () -> this.replay == null ? null : this.replay.shadow);
-        this.shadowSize = new UITrackpad((v) -> this.edit((replay) -> UIFieldBinding.set(filmPanel, replay.shadowSize, v.floatValue())));
+        this.nameTag.bind(new ReplayBinding<>((replay) -> replay.nameTag, Function.identity(), Function.identity()));
+        this.decorate(this.nameTag, (replay) -> replay.nameTag);
+        this.shadow = new UIToggle(UIKeys.CAMERA_PANELS_ENABLED, null);
+        this.shadow.bind(new ReplayBinding<>((replay) -> replay.shadow, Function.identity(), Function.identity()));
+        this.decorate(this.shadow, (replay) -> replay.shadow);
+        this.shadowSize = new UITrackpad();
         this.shadowSize.tooltip(UIKeys.FILM_REPLAY_SHADOW_SIZE);
-        UIFieldBinding.replayMenu(this.shadowSize, filmPanel, () -> this.replay == null ? null : this.replay.shadowSize);
-        UIFieldBinding.sync(this.shadowSize, filmPanel, () -> this.replay == null ? null : this.replay.shadowSize);
+        this.shadowSize.bind(new ReplayBinding<>((replay) -> replay.shadowSize, Float::doubleValue, Double::floatValue));
+        this.decorate(this.shadowSize, (replay) -> replay.shadowSize);
         this.shadowFollow = new UIToggle(UIKeys.FILM_REPLAY_SHADOW_FOLLOW, (b) -> this.edit((replay) -> replay.shadowFollow.set(b.getValue())));
         this.shadowFollow.tooltip(UIKeys.FILM_REPLAY_SHADOW_FOLLOW_TOOLTIP);
-        this.shadowOffsetX = new UITrackpad((v) -> this.edit((replay) -> UIFieldBinding.set(filmPanel, replay.shadowOffset.x, v)));
-        this.shadowOffsetX.tooltip(UIKeys.FILM_REPLAY_SHADOW_OFFSET);
-        UIFieldBinding.replayMenu(this.shadowOffsetX, filmPanel, () -> this.replay == null ? null : this.replay.shadowOffset.x);
-        UIFieldBinding.sync(this.shadowOffsetX, filmPanel, () -> this.replay == null ? null : this.replay.shadowOffset.x);
-        this.shadowOffsetY = new UITrackpad((v) -> this.edit((replay) -> UIFieldBinding.set(filmPanel, replay.shadowOffset.y, v)));
-        this.shadowOffsetY.tooltip(UIKeys.FILM_REPLAY_SHADOW_OFFSET);
-        UIFieldBinding.replayMenu(this.shadowOffsetY, filmPanel, () -> this.replay == null ? null : this.replay.shadowOffset.y);
-        UIFieldBinding.sync(this.shadowOffsetY, filmPanel, () -> this.replay == null ? null : this.replay.shadowOffset.y);
-        this.shadowOffsetZ = new UITrackpad((v) -> this.edit((replay) -> UIFieldBinding.set(filmPanel, replay.shadowOffset.z, v)));
-        this.shadowOffsetZ.tooltip(UIKeys.FILM_REPLAY_SHADOW_OFFSET);
-        UIFieldBinding.replayMenu(this.shadowOffsetZ, filmPanel, () -> this.replay == null ? null : this.replay.shadowOffset.z);
-        UIFieldBinding.sync(this.shadowOffsetZ, filmPanel, () -> this.replay == null ? null : this.replay.shadowOffset.z);
+        this.shadowOffsetX = this.offsetField((replay) -> replay.shadowOffset.x);
+        this.shadowOffsetY = this.offsetField((replay) -> replay.shadowOffset.y);
+        this.shadowOffsetZ = this.offsetField((replay) -> replay.shadowOffset.z);
         this.looping = new UITrackpad((v) -> this.edit((replay) -> replay.looping.set(v.intValue())));
         this.looping.limit(0).integer().tooltip(UIKeys.FILM_REPLAY_LOOPING_TOOLTIP);
         this.actor = new UIToggle(UIKeys.FILM_REPLAY_ACTOR, (b) -> this.edit((replay) -> replay.actor.set(b.getValue())));
@@ -205,6 +202,73 @@ public class UIReplayPropertiesPanel extends UIElement
         }
     }
 
+    private UITrackpad offsetField(Function<Replay, BaseKeyframeFactoryValue<Double>> property)
+    {
+        UITrackpad field = new UITrackpad();
+
+        field.tooltip(UIKeys.FILM_REPLAY_SHADOW_OFFSET);
+        field.bind(new ReplayBinding<>(property, Function.identity(), Function.identity()));
+
+        return this.decorate(field, property::apply);
+    }
+
+    private <E extends UIElement> E decorate(E field, Function<Replay, BaseKeyframeFactoryValue<?>> property)
+    {
+        return UIFieldBinding.replayDecorate(field, this.filmPanel, () -> this.replay == null ? null : property.apply(this.replay));
+    }
+
+    /**
+     * Multi-select aware binding: displays (and accents) from the panel's primary
+     * replay, but commits to EVERY selected replay through the auto-key choke
+     * point &mdash; preserving the panel's multi-edit semantics that a plain
+     * single-property binding would lose.
+     */
+    private class ReplayBinding <V, T> implements IBinding<T>
+    {
+        private final Function<Replay, BaseKeyframeFactoryValue<V>> property;
+        private final Function<V, T> toDisplay;
+        private final Function<T, V> fromDisplay;
+
+        public ReplayBinding(Function<Replay, BaseKeyframeFactoryValue<V>> property, Function<V, T> toDisplay, Function<T, V> fromDisplay)
+        {
+            this.property = property;
+            this.toDisplay = toDisplay;
+            this.fromDisplay = fromDisplay;
+        }
+
+        @Override
+        public BaseValueBasic<?> resolve()
+        {
+            return replay == null ? null : this.property.apply(replay);
+        }
+
+        @Override
+        public T read()
+        {
+            BaseKeyframeFactoryValue<V> resolved = this.property.apply(replay);
+
+            return this.toDisplay.apply(resolved.evaluateAt(UIFieldBinding.cursorTick(filmPanel, resolved)));
+        }
+
+        @Override
+        public void commit(T value)
+        {
+            edit((selected) -> UIFieldBinding.set(filmPanel, this.property.apply(selected), this.fromDisplay.apply(value)));
+        }
+
+        @Override
+        public float displayTick()
+        {
+            return UIFieldBinding.cursorTick(filmPanel, this.property.apply(replay));
+        }
+
+        @Override
+        public KeyframeAccent accent()
+        {
+            return replay == null ? KeyframeAccent.NONE : UIFieldBinding.accentAt(filmPanel, this.property.apply(replay));
+        }
+    }
+
     /** Fill every field for the given replay (reconciliation rebuild, not a push API). */
     private void fill(Replay replay)
     {
@@ -213,16 +277,12 @@ public class UIReplayPropertiesPanel extends UIElement
 
         if (replay != null)
         {
+            /* The bound fields (nameTag, shadow, shadowSize, shadowOffset) keep
+             * themselves fresh — only the static fields get pushed here */
             this.pickEdit.setForm(replay.form.get());
             this.enabled.setValue(replay.enabled.get());
             this.label.setText(replay.label.get());
-            this.nameTag.setText(replay.nameTag.get());
-            this.shadow.setValue(replay.shadow.get());
-            this.shadowSize.setValue(replay.shadowSize.get());
             this.shadowFollow.setValue(replay.shadowFollow.get());
-            this.shadowOffsetX.setValue(replay.shadowOffset.get().x);
-            this.shadowOffsetY.setValue(replay.shadowOffset.get().y);
-            this.shadowOffsetZ.setValue(replay.shadowOffset.get().z);
             this.looping.setValue(replay.looping.get());
             this.actor.setValue(replay.actor.get());
             this.fp.setValue(replay.fp.get());
@@ -240,8 +300,8 @@ public class UIReplayPropertiesPanel extends UIElement
         /* Reconcile against the editor state (see FilmEditorContext). The form
          * instance and the tracks revision are part of the key so undo/redo and
          * recording (which swap the form / bump the revision) refill the fields
-         * for the SAME replay too. The animatable display fields keep themselves
-         * fresh through UIFieldBinding.sync and need no refresh here. */
+         * for the SAME replay too. The bound fields keep themselves fresh and
+         * need no refresh here. */
         FilmEditorContext state = this.filmPanel.getEditorState();
         Replay replay = state.getReplay();
         Form form = state.getForm();

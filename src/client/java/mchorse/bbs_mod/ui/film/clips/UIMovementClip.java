@@ -49,17 +49,12 @@ public class UIMovementClip extends UIClip<MovementClip>
             new ValueDouble[] {this.clip.yaw, this.clip.pitch, this.clip.roll, this.clip.fov},
             new IKey[] {UIKeys.CAMERA_PANELS_YAW, UIKeys.CAMERA_PANELS_PITCH, UIKeys.CAMERA_PANELS_ROLL, UIKeys.CAMERA_PANELS_FOV});
 
-        /* Both offsets go through the auto-key choke point and expose a track
+        /* Both offsets are bound: auto-key edits, playhead display and a track
          * menu, so they can be keyframed like any other property */
-        this.distance = new UITrackpad((value) -> UIFieldBinding.set(this.editor, this.clip.distance, value.floatValue()));
+        this.distance = this.bind(new UITrackpad(), this.clip.distance);
         this.distance.tooltip(UIKeys.CAMERA_PANELS_DISTANCE);
-        this.dolly = new UITrackpad((value) -> UIFieldBinding.set(this.editor, this.clip.dolly, value.floatValue()));
+        this.dolly = this.bind(new UITrackpad(), this.clip.dolly);
         this.dolly.tooltip(UIKeys.CAMERA_PANELS_DOLLY);
-
-        UIFieldBinding.menu(this.distance, this.editor, this.clip.distance);
-        UIFieldBinding.menu(this.dolly, this.editor, this.clip.dolly);
-        UIFieldBinding.sync(this.distance, this.editor, this.clip.distance);
-        UIFieldBinding.sync(this.dolly, this.editor, this.clip.dolly);
 
         /* Per-component override toggle: an active component is set absolutely; a disabled one adds
          * its value on top of the camera accumulated from lower clips (an offset modifier), or passes
@@ -100,11 +95,7 @@ public class UIMovementClip extends UIClip<MovementClip>
     {
         super.fillData();
 
-        this.position.fillData();
-        this.angle.fillData();
-
-        this.distance.setValue(this.clip.distance.get());
-        this.dolly.setValue(this.clip.dolly.get());
+        /* The bound fields (position/angle components, distance, dolly) keep themselves fresh */
         this.active.setValue(this.clip.active.get());
     }
 }

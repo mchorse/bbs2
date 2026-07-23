@@ -80,6 +80,16 @@ public class FilmBindings
         return new FilmBinding<>(cursor, property, Function.identity(), Function.identity());
     }
 
+    /**
+     * Escape hatch for widget/value type pairs without a dedicated factory —
+     * e.g. a toggle over a 0/1 double property. Conversions must be pure and
+     * roughly inverse of each other.
+     */
+    public static <V, T> IBinding<T> mapped(ICursor cursor, Supplier<? extends BaseKeyframeFactoryValue<V>> property, Function<V, T> toDisplay, Function<T, V> fromDisplay)
+    {
+        return new FilmBinding<>(cursor, property, toDisplay, fromDisplay);
+    }
+
     private static class FilmBinding <V, T> implements IBinding<T>
     {
         private final ICursor cursor;

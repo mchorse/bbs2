@@ -1,8 +1,10 @@
 package mchorse.bbs_mod.ui.film.utils;
 
 import mchorse.bbs_mod.camera.values.ValuePoint;
+import mchorse.bbs_mod.l10n.keys.IKey;
 import mchorse.bbs_mod.settings.values.base.BaseKeyframeFactoryValue;
 import mchorse.bbs_mod.settings.values.base.BaseValue;
+import mchorse.bbs_mod.settings.values.numeric.ValueDouble;
 import mchorse.bbs_mod.ui.Keys;
 import mchorse.bbs_mod.ui.UIKeys;
 import mchorse.bbs_mod.ui.film.ICursor;
@@ -70,28 +72,50 @@ public class UIFieldBinding
 
     /**
      * Build the three axis trackpads (X/Y/Z) of a flattened {@link ValuePoint}, each bound to its own
-     * child track: auto-key edit, track menu and self-sync, exactly like a scalar bound field. The axes
-     * key independently &mdash; the point carries no compound track anymore. Returned in X, Y, Z order.
+     * child track: auto-key edit, playhead display, track menu and insert-frame key, exactly like a
+     * scalar bound field. The axes key independently &mdash; the point carries no compound track
+     * anymore. Returned in X, Y, Z order.
      */
     public static UITrackpad[] pointFields(IUIClipsDelegate editor, ValuePoint point)
     {
-        UITrackpad x = new UITrackpad((v) -> set(editor, point.x, v));
-        UITrackpad y = new UITrackpad((v) -> set(editor, point.y, v));
-        UITrackpad z = new UITrackpad((v) -> set(editor, point.z, v));
+        return new UITrackpad[] {
+            boundAxis(editor, point.x, UIKeys.GENERAL_X),
+            boundAxis(editor, point.y, UIKeys.GENERAL_Y),
+            boundAxis(editor, point.z, UIKeys.GENERAL_Z)
+        };
+    }
 
-        x.tooltip(UIKeys.GENERAL_X);
-        y.tooltip(UIKeys.GENERAL_Y);
-        z.tooltip(UIKeys.GENERAL_Z);
+    private static UITrackpad boundAxis(IUIClipsDelegate editor, ValueDouble axis, IKey label)
+    {
+        UITrackpad field = new UITrackpad();
 
-        menu(x, editor, point.x);
-        menu(y, editor, point.y);
-        menu(z, editor, point.z);
+        field.tooltip(label);
+        field.bind(FilmBindings.value(editor, axis));
+        field.context((menu) -> actions(menu, editor, axis));
+        insertTrackKey(field, editor, () -> axis, (p) -> addTrack(editor, p));
 
-        sync(x, editor, point.x);
-        sync(y, editor, point.y);
-        sync(z, editor, point.z);
+        return field;
+    }
 
-        return new UITrackpad[] {x, y, z};
+    /**
+     * Track management context menu + insert-frame key for a BOUND field whose accent comes
+     * from its binding &mdash; the replay flavor of the clip panels' bound decoration. The
+     * property resolves lazily, for fields that outlive replay switches.
+     */
+    public static <E extends UIElement> E replayDecorate(E field, UIFilmPanel panel, Supplier<BaseKeyframeFactoryValue<?>> property)
+    {
+        field.context((menu) ->
+        {
+            BaseKeyframeFactoryValue<?> resolved = property.get();
+
+            if (resolved != null)
+            {
+                replayActions(menu, panel, resolved);
+            }
+        });
+        insertTrackKey(field, panel, property, (p) -> replayAddTrack(panel, p));
+
+        return field;
     }
 
     /**

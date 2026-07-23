@@ -1,7 +1,6 @@
 package mchorse.bbs_mod.ui.film.clips;
 
 import mchorse.bbs_mod.camera.clips.modifiers.OrbitClip;
-import mchorse.bbs_mod.camera.data.Point;
 import mchorse.bbs_mod.ui.UIKeys;
 import mchorse.bbs_mod.ui.film.IUIClipsDelegate;
 import mchorse.bbs_mod.ui.film.UIFilmPanel;
@@ -49,10 +48,10 @@ public class UIOrbitClip extends UIClip<OrbitClip>
         this.copy = new UIToggle(UIKeys.CAMERA_PANELS_COPY_ENTITY, false, (b) -> this.clip.copy.set(b.getValue()));
         this.copy.tooltip(UIKeys.CAMERA_PANELS_COPY_ENTITY_TOOLTIP);
 
-        this.yaw = new UITrackpad((value) -> UIFieldBinding.set(this.editor, this.clip.yaw, value.floatValue()));
+        this.yaw = this.bind(new UITrackpad(), this.clip.yaw);
         this.yaw.tooltip(UIKeys.CAMERA_PANELS_YAW);
 
-        this.pitch = new UITrackpad((value) -> UIFieldBinding.set(this.editor, this.clip.pitch, value.floatValue()));
+        this.pitch = this.bind(new UITrackpad(), this.clip.pitch);
         this.pitch.tooltip(UIKeys.CAMERA_PANELS_PITCH);
 
         UITrackpad[] offset = UIFieldBinding.pointFields(this.editor, this.clip.offset);
@@ -61,14 +60,7 @@ public class UIOrbitClip extends UIClip<OrbitClip>
         this.offsetY = offset[1];
         this.offsetZ = offset[2];
 
-        this.distance = new UITrackpad((value) -> UIFieldBinding.set(this.editor, this.clip.distance, value.floatValue()));
-
-        UIFieldBinding.menu(this.yaw, this.editor, this.clip.yaw);
-        UIFieldBinding.menu(this.pitch, this.editor, this.clip.pitch);
-        UIFieldBinding.menu(this.distance, this.editor, this.clip.distance);
-        UIFieldBinding.sync(this.yaw, this.editor, this.clip.yaw);
-        UIFieldBinding.sync(this.pitch, this.editor, this.clip.pitch);
-        UIFieldBinding.sync(this.distance, this.editor, this.clip.distance);
+        this.distance = this.bind(new UITrackpad(), this.clip.distance);
     }
 
     @Override
@@ -87,17 +79,8 @@ public class UIOrbitClip extends UIClip<OrbitClip>
     {
         super.fillData();
 
+        /* The bound fields (yaw/pitch/offset/distance) keep themselves fresh */
         this.absolute.setValue(this.clip.absolute.get());
         this.copy.setValue(this.clip.copy.get());
-        this.yaw.setValue(this.clip.yaw.get());
-        this.pitch.setValue(this.clip.pitch.get());
-
-        Point offset = this.clip.offset.get();
-
-        this.offsetX.setValue((float) offset.x);
-        this.offsetY.setValue((float) offset.y);
-        this.offsetZ.setValue((float) offset.z);
-
-        this.distance.setValue(this.clip.distance.get());
     }
 }
