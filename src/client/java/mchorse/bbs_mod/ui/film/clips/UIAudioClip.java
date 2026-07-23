@@ -7,7 +7,6 @@ import mchorse.bbs_mod.camera.clips.misc.AudioClip;
 import mchorse.bbs_mod.resources.Link;
 import mchorse.bbs_mod.ui.UIKeys;
 import mchorse.bbs_mod.ui.film.IUIClipsDelegate;
-import mchorse.bbs_mod.ui.film.utils.UIFieldBinding;
 import mchorse.bbs_mod.ui.framework.elements.buttons.UIButton;
 import mchorse.bbs_mod.ui.framework.elements.buttons.UIIcon;
 import mchorse.bbs_mod.ui.framework.elements.input.UITrackpad;
@@ -83,10 +82,8 @@ public class UIAudioClip extends UIClip<AudioClip>
         this.offset = new UITrackpad((v) -> this.clip.offset.set(v.intValue()));
         this.offset.integer();
 
-        this.volume = new UITrackpad((v) -> UIFieldBinding.set(this.editor, this.clip.volume, v.floatValue()));
-        this.volume.limit(this.clip.volume).values(0.05F, 0.01F, 0.2F).increment(0.1F).tooltip(UIKeys.CAMERA_PANELS_AUDIO_VOLUME);
-        UIFieldBinding.menu(this.volume, this.editor, this.clip.volume);
-        UIFieldBinding.sync(this.volume, this.editor, this.clip.volume);
+        this.volume = this.bind(new UITrackpad(), this.clip.volume);
+        this.volume.values(0.05F, 0.01F, 0.2F).increment(0.1F).tooltip(UIKeys.CAMERA_PANELS_AUDIO_VOLUME);
     }
 
     @Override
@@ -106,7 +103,7 @@ public class UIAudioClip extends UIClip<AudioClip>
     {
         super.fillData();
 
+        /* The bound volume keeps itself fresh */
         this.offset.setValue(this.clip.offset.get());
-        this.volume.setValue(this.clip.volume.get());
     }
 }

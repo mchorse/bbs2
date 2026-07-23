@@ -8,6 +8,8 @@ import mchorse.bbs_mod.forms.FormUtilsClient;
 import mchorse.bbs_mod.ui.UIKeys;
 import mchorse.bbs_mod.ui.framework.UIContext;
 import mchorse.bbs_mod.ui.framework.elements.UIElement;
+import mchorse.bbs_mod.ui.framework.elements.bindings.IBinding;
+import mchorse.bbs_mod.ui.framework.elements.bindings.Sync;
 import mchorse.bbs_mod.ui.framework.elements.overlay.UIOverlay;
 import mchorse.bbs_mod.ui.framework.elements.utils.KeyframeAccent;
 import mchorse.bbs_mod.ui.utils.UIConstants;
@@ -59,6 +61,21 @@ public class UIItemStack extends UIElement
     public void setStack(ItemStack stack)
     {
         this.stack = stack == null ? ItemStack.EMPTY : stack.copy();
+    }
+
+    /** Bind this slot to an item stack property (see UITrackpad.bind for the contract). */
+    public UIItemStack bind(IBinding<ItemStack> binding)
+    {
+        this.callback = binding::commit;
+
+        this.accent(binding::accent);
+
+        Sync<ItemStack> sync = new Sync<>(binding, this::isOpened, this::setStack);
+
+        this.add(sync);
+        sync.refresh();
+
+        return this;
     }
 
     /** Whether the item picker overlay is currently open off this slot. */

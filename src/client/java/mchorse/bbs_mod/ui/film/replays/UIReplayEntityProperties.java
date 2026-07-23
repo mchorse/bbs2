@@ -30,8 +30,7 @@ import mchorse.bbs_mod.utils.pose.Transform;
  * field, grouped into collapsible sections. Fields are bound ({@link FilmBindings}):
  * they display the evaluated value at the playhead, edits go through the auto-key
  * choke point (keyframe when animated, static set otherwise), and every field's
- * right-click menu attaches/removes the property's keyframe track. The item stack
- * fields stay on the legacy sync path until UIItemStack grows a bind().
+ * right-click menu attaches/removes the property's keyframe track.
  *
  * <p>Standing on its own tab, it reconciles itself against {@link FilmEditorContext}
  * (rebuilding on replay switch or track change), rather than being driven by the
@@ -293,12 +292,11 @@ public class UIReplayEntityProperties extends UIElement
 
     private UIItemStack item(ValueItemStack property, IKey label)
     {
-        UIItemStack item = new UIItemStack((stack) -> UIFieldBinding.set(this.filmPanel, property, stack));
+        UIItemStack item = new UIItemStack(null);
 
         item.tooltip(label);
-        UIFieldBinding.replayMenu(item, this.filmPanel, property);
-        UIFieldBinding.sync(item, this.filmPanel, () -> false, () -> property, item::setStack);
+        item.bind(FilmBindings.value(this.filmPanel, property));
 
-        return item;
+        return UIFieldBinding.replayDecorate(item, this.filmPanel, () -> property);
     }
 }

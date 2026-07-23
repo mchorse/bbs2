@@ -207,7 +207,7 @@ public abstract class UIClip <T extends Clip> extends UIElement
         return this.decorateBound(field.bind(FilmBindings.value(this.editor, property)), property);
     }
 
-    private <E extends UIElement> E decorateBound(E field, BaseKeyframeFactoryValue<?> property)
+    protected <E extends UIElement> E decorateBound(E field, BaseKeyframeFactoryValue<?> property)
     {
         field.context((menu) -> UIFieldBinding.actions(menu, this.editor, property));
         UIFieldBinding.insertTrackKey(field, this.editor, () -> property, (p) -> UIFieldBinding.addTrack(this.editor, p));

@@ -33,43 +33,20 @@ import java.util.function.Consumer;
 import java.util.function.Supplier;
 
 /**
- * Shared binding glue between plain UI fields and animatable properties
- * (factory leaves with an optional embedded keyframe track).
+ * Film-side policy statics for animatable properties (factory leaves with an
+ * optional embedded keyframe track): the auto-key edit choke point ({@link #set}),
+ * playhead coordinate mapping ({@link #cursorTick} &mdash; clip-relative for clip
+ * properties, film-absolute otherwise), accent state ({@link #accentAt}), track
+ * attach/remove with their context menus, and the insert-frame keys.
  *
- * Editing goes through here as the single auto-key choke point: when the
- * property is animated, an edit inserts or updates a keyframe at the playhead
- * (clip-relative) instead of touching the static value; otherwise it falls
- * through to the regular static edit. The right-click menu created by
- * {@link #menu(UIElement, IUIClipsDelegate, BaseKeyframeFactoryValue)} is how
- * tracks get attached to and removed from properties.
+ * {@link FilmBindings} builds the widget bindings on top of these policies;
+ * bound fields get decorated with the menus/keys via the UIClip helpers,
+ * {@link #pointFields} and {@link #replayDecorate}. The legacy sync() overloads
+ * at the bottom remain only for the form panels until Phase 6 of the value
+ * binding refactor migrates them onto bindings.
  */
 public class UIFieldBinding
 {
-    /**
-     * Attach the track management context menu (add/edit/remove keyframe
-     * track) to a field bound to the given property.
-     */
-    public static <E extends UIElement> E menu(E field, IUIClipsDelegate editor, BaseKeyframeFactoryValue<?> property)
-    {
-        decorate(field, editor, property);
-        insertTrackKey(field, editor, () -> property, (p) -> addTrack(editor, p));
-
-        return field;
-    }
-
-    /**
-     * Track management context menu + accent, but WITHOUT the insert-frame key &mdash; for a field
-     * whose insert key is owned by a surrounding group (a Position/Angle section that keys all of its
-     * components at once). See {@link #insertTracksKey(UIElement, IUIClipsDelegate, List)}.
-     */
-    public static <E extends UIElement> E decorate(E field, IUIClipsDelegate editor, BaseKeyframeFactoryValue<?> property)
-    {
-        field.context((menu) -> actions(menu, editor, property));
-        accent(field, editor, property);
-
-        return field;
-    }
-
     /**
      * Build the three axis trackpads (X/Y/Z) of a flattened {@link ValuePoint}, each bound to its own
      * child track: auto-key edit, playhead display, track menu and insert-frame key, exactly like a
@@ -119,22 +96,6 @@ public class UIFieldBinding
     }
 
     /**
-     * Blender-style state feedback: the field tints itself by its bound property's keyframe
-     * state (blue when animated, yellow when a keyframe sits at the playhead, none when static).
-     * The supplier is re-read every frame so the tint tracks the playhead; the element decides
-     * how to reflect it (see {@link KeyframeAccent} and {@link UIElement#accent}).
-     */
-    private static void accent(UIElement field, ICursor cursor, BaseKeyframeFactoryValue<?> property)
-    {
-        accent(field, cursor, () -> property);
-    }
-
-    public static void accent(UIElement field, ICursor cursor, Supplier<? extends BaseKeyframeFactoryValue<?>> property)
-    {
-        field.accent(() -> accentAt(cursor, property.get()));
-    }
-
-    /**
      * The property's keyframe accent at the playhead: NONE when static (or null),
      * KEYFRAME when a keyframe sits at the cursor tick, KEYFRAMABLE otherwise.
      */
@@ -150,16 +111,11 @@ public class UIFieldBinding
         return hasKeyframeAt(property, tick) ? KeyframeAccent.KEYFRAME : KeyframeAccent.KEYFRAMABLE;
     }
 
-    /* Self-syncing display: the field re-reads its shown value from the property
-     * every frame (evaluated at the playhead when animated), unless the user is
-     * interacting with it. No owner lists or per-panel refresh plumbing — a field
-     * given sync keeps itself fresh through playhead scrubs, edits from other
-     * panels and undo/redo alike. */
-
-    public static UITrackpad sync(UITrackpad field, ICursor cursor, BaseKeyframeFactoryValue<? extends Number> property)
-    {
-        return sync(field, cursor, () -> property);
-    }
+    /* LEGACY self-syncing display, kept only for the form panels until they migrate
+     * onto bindings (Phase 6 of the value binding refactor): the field re-reads its
+     * shown value from the property every frame (evaluated at the playhead when
+     * animated), unless the user is interacting with it. Everything film-side uses
+     * bind() + FilmBindings instead. */
 
     public static UITrackpad sync(UITrackpad field, ICursor cursor, Supplier<? extends BaseKeyframeFactoryValue<? extends Number>> property)
     {
@@ -168,21 +124,11 @@ public class UIFieldBinding
         return field;
     }
 
-    public static UIToggle sync(UIToggle field, ICursor cursor, BaseKeyframeFactoryValue<Boolean> property)
-    {
-        return sync(field, cursor, () -> property);
-    }
-
     public static UIToggle sync(UIToggle field, ICursor cursor, Supplier<? extends BaseKeyframeFactoryValue<Boolean>> property)
     {
         attachSync(field, () -> false, cursor, property, field::setValue);
 
         return field;
-    }
-
-    public static UITextbox sync(UITextbox field, ICursor cursor, BaseKeyframeFactoryValue<String> property)
-    {
-        return sync(field, cursor, () -> property);
     }
 
     public static UITextbox sync(UITextbox field, ICursor cursor, Supplier<? extends BaseKeyframeFactoryValue<String>> property)
@@ -248,42 +194,6 @@ public class UIFieldBinding
                 markTracksChanged(editor);
             });
         }
-    }
-
-    /**
-     * Attach the track management context menu to a field bound to a
-     * replay-level property (a replay or form tree leaf): tracks live on the
-     * film's absolute timeline and show up as rows of the replays dope sheet.
-     */
-    public static <E extends UIElement> E replayMenu(E field, UIFilmPanel panel, BaseKeyframeFactoryValue<?> property)
-    {
-        field.context((menu) -> replayActions(menu, panel, property));
-        accent(field, panel, property);
-        insertTrackKey(field, panel, () -> property, (p) -> replayAddTrack(panel, p));
-
-        return field;
-    }
-
-    /**
-     * Same as {@link #replayMenu(UIElement, UIFilmPanel, BaseKeyframeFactoryValue)},
-     * but resolving the property lazily — for fields that outlive replay
-     * switches (e.g. the replay properties panel's fixed fields).
-     */
-    public static <E extends UIElement> E replayMenu(E field, UIFilmPanel panel, Supplier<BaseKeyframeFactoryValue<?>> property)
-    {
-        field.context((menu) ->
-        {
-            BaseKeyframeFactoryValue<?> resolved = property.get();
-
-            if (resolved != null)
-            {
-                replayActions(menu, panel, resolved);
-            }
-        });
-        accent(field, panel, property);
-        insertTrackKey(field, panel, property, (p) -> replayAddTrack(panel, p));
-
-        return field;
     }
 
     public static void replayActions(ContextMenuManager menu, UIFilmPanel panel, BaseKeyframeFactoryValue<?> property)

@@ -2,8 +2,10 @@ package mchorse.bbs_mod.ui.film.clips.widgets;
 
 import mchorse.bbs_mod.camera.utils.TimeUtils;
 import mchorse.bbs_mod.settings.values.base.BaseValue;
+import mchorse.bbs_mod.settings.values.numeric.ValueDouble;
 import mchorse.bbs_mod.ui.UIKeys;
 import mchorse.bbs_mod.ui.film.clips.UIClip;
+import mchorse.bbs_mod.ui.film.utils.FilmBindings;
 import mchorse.bbs_mod.ui.film.utils.UIFieldBinding;
 import mchorse.bbs_mod.ui.framework.elements.UIElement;
 import mchorse.bbs_mod.ui.framework.elements.buttons.UIIcon;
@@ -84,10 +86,13 @@ public class UIEnvelope extends UIElement
         });
         this.fadeOut.tooltip(UIKeys.CAMERA_PANELS_ENVELOPES_END_D);
 
-        this.factor = new UITrackpad((v) -> UIFieldBinding.set(this.panel.editor, this.get().factor, v.doubleValue()));
-        this.factor.limit(this.get().factor).tooltip(UIKeys.CAMERA_PANELS_ENVELOPES_FACTOR);
-        UIFieldBinding.menu(this.factor, this.panel.editor, this.get().factor);
-        UIFieldBinding.sync(this.factor, this.panel.editor, this.get().factor);
+        ValueDouble factor = this.get().factor;
+
+        this.factor = new UITrackpad();
+        this.factor.tooltip(UIKeys.CAMERA_PANELS_ENVELOPES_FACTOR);
+        this.factor.bind(FilmBindings.value(this.panel.editor, factor));
+        this.factor.context((menu) -> UIFieldBinding.actions(menu, this.panel.editor, factor));
+        UIFieldBinding.insertTrackKey(this.factor, this.panel.editor, () -> factor, (p) -> UIFieldBinding.addTrack(this.panel.editor, p));
 
         this.column().vertical().stretch();
     }

@@ -4,7 +4,6 @@ import mchorse.bbs_mod.camera.clips.modifiers.ShakeClip;
 import mchorse.bbs_mod.ui.UIKeys;
 import mchorse.bbs_mod.ui.film.IUIClipsDelegate;
 import mchorse.bbs_mod.ui.film.utils.UICameraUtils;
-import mchorse.bbs_mod.ui.film.utils.UIFieldBinding;
 import mchorse.bbs_mod.ui.framework.elements.buttons.UIToggleIcons;
 import mchorse.bbs_mod.ui.framework.elements.input.UITrackpad;
 import mchorse.bbs_mod.ui.utils.UIConstants;
@@ -27,16 +26,11 @@ public class UIShakeClip extends UIClip<ShakeClip>
     {
         super.registerUI();
 
-        this.shake = new UITrackpad((value) -> UIFieldBinding.set(this.editor, this.clip.shake, value.floatValue()));
+        this.shake = this.bind(new UITrackpad(), this.clip.shake);
         this.shake.tooltip(UIKeys.CAMERA_PANELS_SHAKE, Direction.BOTTOM);
 
-        this.shakeAmount = new UITrackpad((value) -> UIFieldBinding.set(this.editor, this.clip.shakeAmount, value.floatValue()));
+        this.shakeAmount = this.bind(new UITrackpad(), this.clip.shakeAmount);
         this.shakeAmount.tooltip(UIKeys.CAMERA_PANELS_SHAKE_AMOUNT, Direction.BOTTOM);
-
-        UIFieldBinding.menu(this.shake, this.editor, this.clip.shake);
-        UIFieldBinding.menu(this.shakeAmount, this.editor, this.clip.shakeAmount);
-        UIFieldBinding.sync(this.shake, this.editor, this.clip.shake);
-        UIFieldBinding.sync(this.shakeAmount, this.editor, this.clip.shakeAmount);
 
         this.active = UICameraUtils.createActiveMask((icons) -> this.clip.active.set(icons.getValue()));
     }
@@ -55,8 +49,7 @@ public class UIShakeClip extends UIClip<ShakeClip>
     {
         super.fillData();
 
-        this.shake.setValue(this.clip.shake.get());
-        this.shakeAmount.setValue(this.clip.shakeAmount.get());
+        /* The bound shake fields keep themselves fresh */
         this.active.setValue(this.clip.active.get());
     }
 }

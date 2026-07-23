@@ -5,7 +5,6 @@ import mchorse.bbs_mod.ui.UIKeys;
 import mchorse.bbs_mod.ui.film.IUIClipsDelegate;
 import mchorse.bbs_mod.ui.film.utils.UICameraUtils;
 import mchorse.bbs_mod.ui.framework.elements.buttons.UIToggleIcons;
-import mchorse.bbs_mod.ui.film.utils.UIFieldBinding;
 import mchorse.bbs_mod.ui.framework.elements.buttons.UIToggle;
 import mchorse.bbs_mod.ui.framework.elements.input.UITrackpad;
 public class UIDragClip extends UIClip<DragClip>
@@ -32,10 +31,8 @@ public class UIDragClip extends UIClip<DragClip>
         });
         this.deterministic.tooltip(UIKeys.CAMERA_PANELS_DETERMINISTIC_TOOLTIP);
 
-        this.factor = new UITrackpad((value) -> UIFieldBinding.set(this.editor, this.clip.factor, value.floatValue()));
-        this.factor.limit(this.clip.factor).values(0.05F, 0.01F, 0.2F).increment(0.1F).tooltip(UIKeys.CAMERA_PANELS_FACTOR_TOOLTIP);
-        UIFieldBinding.menu(this.factor, this.editor, this.clip.factor);
-        UIFieldBinding.sync(this.factor, this.editor, this.clip.factor);
+        this.factor = this.bind(new UITrackpad(), this.clip.factor);
+        this.factor.values(0.05F, 0.01F, 0.2F).increment(0.1F).tooltip(UIKeys.CAMERA_PANELS_FACTOR_TOOLTIP);
 
         this.rate = new UITrackpad((value) -> this.clip.rate.set(value.intValue()));
         this.rate.limit(this.clip.rate).tooltip(UIKeys.CAMERA_PANELS_RATE_TOOLTIP);
@@ -61,8 +58,8 @@ public class UIDragClip extends UIClip<DragClip>
     {
         super.fillData();
 
+        /* The bound factor keeps itself fresh */
         this.deterministic.setValue(this.clip.deterministic.get());
-        this.factor.setValue(this.clip.factor.get());
         this.rate.setValue(this.clip.rate.get());
         this.active.setValue(this.clip.active.get());
     }

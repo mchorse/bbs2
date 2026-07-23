@@ -2,7 +2,9 @@ package mchorse.bbs_mod.ui.film.utils;
 
 import mchorse.bbs_mod.settings.values.base.BaseKeyframeFactoryValue;
 import mchorse.bbs_mod.settings.values.base.BaseValueBasic;
+import mchorse.bbs_mod.settings.values.core.ValueColor;
 import mchorse.bbs_mod.settings.values.core.ValueString;
+import mchorse.bbs_mod.settings.values.mc.ValueItemStack;
 import mchorse.bbs_mod.settings.values.numeric.ValueBoolean;
 import mchorse.bbs_mod.settings.values.numeric.ValueDouble;
 import mchorse.bbs_mod.settings.values.numeric.ValueFloat;
@@ -11,6 +13,8 @@ import mchorse.bbs_mod.ui.film.ICursor;
 import mchorse.bbs_mod.ui.framework.elements.bindings.Bindings;
 import mchorse.bbs_mod.ui.framework.elements.bindings.IBinding;
 import mchorse.bbs_mod.ui.framework.elements.utils.KeyframeAccent;
+import mchorse.bbs_mod.utils.colors.Color;
+import net.minecraft.item.ItemStack;
 
 import java.util.function.Function;
 import java.util.function.Supplier;
@@ -53,6 +57,21 @@ public class FilmBindings
     public static IBinding<String> value(ICursor cursor, ValueString property)
     {
         return new FilmBinding<>(cursor, () -> property, Function.identity(), Function.identity());
+    }
+
+    /**
+     * ARGB int view of a color property, for color swatch widgets. The int
+     * conversion doubles as the defensive copy of the mutable {@link Color}.
+     */
+    public static IBinding<Integer> color(ICursor cursor, ValueColor property)
+    {
+        return new FilmBinding<>(cursor, () -> property, Color::getARGBColor, Color::rgba);
+    }
+
+    /** Copies on read — keyframe interpolation hands out shared stacks. */
+    public static IBinding<ItemStack> value(ICursor cursor, ValueItemStack property)
+    {
+        return new FilmBinding<>(cursor, () -> property, ItemStack::copy, Function.identity());
     }
 
     public static IBinding<Double> floatValue(ICursor cursor, Supplier<ValueFloat> property)

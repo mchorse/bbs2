@@ -9,6 +9,7 @@ import mchorse.bbs_mod.settings.values.core.ValueColor;
 import mchorse.bbs_mod.settings.values.numeric.ValueDouble;
 import mchorse.bbs_mod.ui.UIKeys;
 import mchorse.bbs_mod.ui.film.IUIClipsDelegate;
+import mchorse.bbs_mod.ui.film.utils.FilmBindings;
 import mchorse.bbs_mod.ui.film.utils.UIFieldBinding;
 import mchorse.bbs_mod.ui.framework.UIContext;
 import mchorse.bbs_mod.ui.framework.elements.UIElement;
@@ -212,22 +213,16 @@ public class UICurveClip extends UIClip<CurveClip>
 
         if (curve instanceof ValueColor color)
         {
-            UIColor picker = new UIColor((argb) -> UIFieldBinding.set(this.editor, color, Color.rgba(argb))).withAlpha();
+            UIColor picker = new UIColor(null).withAlpha();
 
-            UIFieldBinding.menu(picker, this.editor, color);
-            UIFieldBinding.sync(picker, this.editor, () -> color);
+            picker.bind(FilmBindings.color(this.editor, color));
+            this.decorateBound(picker, color);
 
             field = picker;
         }
         else
         {
-            ValueDouble number = (ValueDouble) curve;
-            UITrackpad trackpad = new UITrackpad((v) -> UIFieldBinding.set(this.editor, number, v));
-
-            UIFieldBinding.menu(trackpad, this.editor, number);
-            UIFieldBinding.sync(trackpad, this.editor, number);
-
-            field = trackpad;
+            field = this.bind(new UITrackpad(), (ValueDouble) curve);
         }
 
         /* Curve name as a heading above the field (the field itself shows the
