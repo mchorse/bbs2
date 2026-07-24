@@ -2,6 +2,7 @@ package mchorse.bbs_mod;
 
 import com.mojang.blaze3d.systems.RenderSystem;
 import mchorse.bbs_mod.actions.ActionState;
+import mchorse.bbs_mod.actions.types.chat.ChatActionClip;
 import mchorse.bbs_mod.audio.SoundManager;
 import mchorse.bbs_mod.blocks.entities.ModelProperties;
 import mchorse.bbs_mod.camera.clips.ClipFactoryData;
@@ -394,6 +395,20 @@ public class BBSModClient implements ClientModInitializer
         selectors = new EntitySelectors();
         selectors.read();
         films = new Films();
+
+        /* Chat action clips post straight into the local chat with no message
+         * indicator, so the line shows up clean (without the system-message
+         * "white line"). Bridged here so the common clip class stays free of
+         * client-only chat classes. */
+        ChatActionClip.chatDisplay = (text) ->
+        {
+            MinecraftClient mc = MinecraftClient.getInstance();
+
+            if (mc.inGameHud != null)
+            {
+                mc.inGameHud.getChatHud().addMessage(text, null, null);
+            }
+        };
 
         BBSResources.init();
 

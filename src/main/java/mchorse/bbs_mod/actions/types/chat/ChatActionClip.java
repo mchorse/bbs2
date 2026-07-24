@@ -1,18 +1,27 @@
 package mchorse.bbs_mod.actions.types.chat;
 
-import mchorse.bbs_mod.actions.SuperFakePlayer;
 import mchorse.bbs_mod.actions.types.ActionClip;
 import mchorse.bbs_mod.film.Film;
 import mchorse.bbs_mod.film.replays.Replay;
+import mchorse.bbs_mod.forms.entities.IEntity;
 import mchorse.bbs_mod.settings.values.core.ValueString;
 import mchorse.bbs_mod.utils.StringUtils;
 import mchorse.bbs_mod.utils.clips.Clip;
-import net.minecraft.entity.LivingEntity;
-import net.minecraft.entity.player.PlayerEntity;
 import net.minecraft.text.Text;
+
+import java.util.function.Consumer;
 
 public class ChatActionClip extends ActionClip
 {
+    /**
+     * Client-side sink that drops the message into the local chat. Assigned by
+     * the client entrypoint, stays null on a dedicated server (where the client
+     * action never runs). Kept as a bridge so this common class never touches
+     * client-only chat classes. The message is added with no message indicator,
+     * which is what keeps the system-message "white line" off of it.
+     */
+    public static Consumer<Text> chatDisplay;
+
     public final ValueString message = new ValueString("message", "");
 
     public ChatActionClip()
@@ -21,11 +30,17 @@ public class ChatActionClip extends ActionClip
     }
 
     @Override
-    public void applyAction(LivingEntity actor, SuperFakePlayer player, Film film, Replay replay, int tick)
+    public boolean isClient()
     {
-        for (PlayerEntity entity : player.getWorld().getPlayers())
+        return true;
+    }
+
+    @Override
+    protected void applyClientAction(IEntity entity, Film film, Replay replay, int tick)
+    {
+        if (chatDisplay != null)
         {
-            entity.sendMessage(Text.literal(StringUtils.processColoredText(this.message.get())));
+            chatDisplay.accept(Text.literal(StringUtils.processColoredText(this.message.get())));
         }
     }
 
