@@ -334,7 +334,7 @@ public class UIParticleSchemePanel extends UIDataDashboardPanel<ParticleScheme>
             @Override
             public List<EditorLayoutNode.SplitterNode> getSplittersForWrite()
             {
-                return layout.getParticleSplittersForWrite();
+                return layout.getParticleSplitters();
             }
 
             @Override

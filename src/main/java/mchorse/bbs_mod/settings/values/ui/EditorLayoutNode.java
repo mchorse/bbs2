@@ -9,7 +9,6 @@ import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.HashSet;
 import java.util.List;
-import java.util.Map;
 
 public abstract class EditorLayoutNode
 {
@@ -34,12 +33,6 @@ public abstract class EditorLayoutNode
     public static final float DROP_SPLIT_RATIO = 0.5F;
 
     public abstract BaseType toData();
-
-    /** Fill panel id -> normalized bounds (x, y, w, h in 0..1) relative to parent. */
-    public abstract void computeBounds(float x, float y, float w, float h, Map<String, float[]> out);
-
-    /** Return a new tree with panel ids id1 and id2 swapped. */
-    public abstract EditorLayoutNode copyWithSwappedIds(String id1, String id2);
 
     public static EditorLayoutNode fromData(BaseType data)
     {
@@ -419,30 +412,6 @@ public abstract class EditorLayoutNode
         }
 
         return containsPanel(node, leafPanelId) ? newNode : node;
-    }
-
-    /**
-     * Returns a new tree with every occurrence of oldId renamed to newId — used to migrate
-     * saved layouts across panel renames. When the tree already holds newId, the legacy
-     * leaf is dropped instead (two legacy panels merging into one new panel collapse into
-     * the surviving cell rather than duplicating it).
-     */
-    public static EditorLayoutNode copyWithRenamedPanel(EditorLayoutNode root, String oldId, String newId)
-    {
-        if (root == null || !containsPanel(root, oldId))
-        {
-            return root;
-        }
-
-        if (containsPanel(root, newId))
-        {
-            EditorLayoutNode removed = copyWithRemovedPanel(root, oldId);
-
-            return removed == null ? root : removed;
-        }
-
-        /* A swap with an id absent from the tree is a plain rename */
-        return root.copyWithSwappedIds(oldId, newId);
     }
 
     /** Returns a new tree with active tab changed in stack that contains panelId. */
@@ -879,36 +848,6 @@ public abstract class EditorLayoutNode
             map.put("second", this.second.toData());
             return map;
         }
-
-        @Override
-        public void computeBounds(float x, float y, float w, float h, Map<String, float[]> out)
-        {
-            if (this.horizontal)
-            {
-                float h1 = h * this.ratio;
-                float h2 = h * (1F - this.ratio);
-                this.first.computeBounds(x, y, w, h1, out);
-                this.second.computeBounds(x, y + h1, w, h2, out);
-            }
-            else
-            {
-                float w1 = w * this.ratio;
-                float w2 = w * (1F - this.ratio);
-                this.first.computeBounds(x, y, w1, h, out);
-                this.second.computeBounds(x + w1, y, w2, h, out);
-            }
-        }
-
-        @Override
-        public EditorLayoutNode copyWithSwappedIds(String id1, String id2)
-        {
-            return new SplitterNode(
-                this.horizontal,
-                this.ratio,
-                this.first.copyWithSwappedIds(id1, id2),
-                this.second.copyWithSwappedIds(id1, id2)
-            );
-        }
     }
 
     public static class PanelNode extends EditorLayoutNode
@@ -932,19 +871,6 @@ public abstract class EditorLayoutNode
             map.putString("type", TYPE_PANEL);
             map.putString("id", this.panelId);
             return map;
-        }
-
-        @Override
-        public void computeBounds(float x, float y, float w, float h, Map<String, float[]> out)
-        {
-            out.put(this.panelId, new float[] {x, y, w, h});
-        }
-
-        @Override
-        public EditorLayoutNode copyWithSwappedIds(String id1, String id2)
-        {
-            String id = this.panelId.equals(id1) ? id2 : this.panelId.equals(id2) ? id1 : this.panelId;
-            return new PanelNode(id);
         }
     }
 
@@ -1003,34 +929,6 @@ public abstract class EditorLayoutNode
             map.putString("active", this.activePanelId);
 
             return map;
-        }
-
-        @Override
-        public void computeBounds(float x, float y, float w, float h, Map<String, float[]> out)
-        {
-            for (String id : this.panelIds)
-            {
-                out.put(id, new float[] {x, y, w, h});
-            }
-        }
-
-        @Override
-        public EditorLayoutNode copyWithSwappedIds(String id1, String id2)
-        {
-            List<String> ids = new ArrayList<>(this.panelIds.size());
-
-            for (String id : this.panelIds)
-            {
-                ids.add(id.equals(id1) ? id2 : id.equals(id2) ? id1 : id);
-            }
-
-            String active = this.activePanelId.equals(id1)
-                ? id2
-                : this.activePanelId.equals(id2)
-                    ? id1
-                    : this.activePanelId;
-
-            return new StackNode(ids, active);
         }
     }
 }

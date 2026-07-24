@@ -163,12 +163,8 @@ public class ValueEditorLayout extends BaseValue
         BaseValue.edit(this, (v) -> this.particleLayout.setRoot(root));
     }
 
+    /* One tree with no per-editor forking (unlike the film layouts), so reads and writes share this. */
     public List<EditorLayoutNode.SplitterNode> getParticleSplitters()
-    {
-        return this.particleLayout.getSplitters();
-    }
-
-    public List<EditorLayoutNode.SplitterNode> getParticleSplittersForWrite()
     {
         return this.particleLayout.getSplitters();
     }

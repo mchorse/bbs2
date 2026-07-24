@@ -159,12 +159,6 @@ public class UIFilmPanel extends UIDataDashboardPanel<Film> implements IFlightSu
     private static final String PANEL_DOPESHEET_ID = "dopesheet";
     private static final String PANEL_REPLAYS_LIST_ID = "replaysList";
     private static final String PANEL_PROPERTIES_ID = "properties";
-    /* Legacy panel ids (pre unified properties panel and the dedicated clip
-     * editor/dopesheet cells), migrated in ensureFilmLayoutPanels() */
-    private static final String LEGACY_PANEL_MAIN_ID = "main";
-    private static final String LEGACY_PANEL_EDIT_AREA_ID = "editArea";
-    private static final String LEGACY_PANEL_REPLAY_PROPS_ID = "replayProps";
-    private static final String LEGACY_PANEL_FILM_PROPS_ID = "filmProps";
     /** Plain container cell hosting the mode-appropriate clip timeline (camera/action). */
     private UIElement clipEditorCell;
     /** Single source of truth for the editing state; panels reconcile against it per frame. */
@@ -607,18 +601,9 @@ public class UIFilmPanel extends UIDataDashboardPanel<Film> implements IFlightSu
 
     private EditorLayoutNode ensureFilmLayoutPanels(EditorLayoutNode root)
     {
-        boolean replayLayout = this.getCurrentFilmLayoutEditor() == ValueEditorLayout.FilmEditor.REPLAY;
-
-        /* Saved layouts from before the unified properties panel and the dedicated
-         * clip editor/dopesheet cells hold the legacy panel ids. Both properties
-         * panels collapse into the unified cell (the second rename merges). The main
-         * cell hosted the mode's timeline — camera clips in the camera layout, the
-         * dope sheet in the replay layout — so each tree maps it accordingly, and
-         * the editArea (parameters) cell takes the counterpart. */
-        EditorLayoutNode out = EditorLayoutNode.copyWithRenamedPanel(root, LEGACY_PANEL_REPLAY_PROPS_ID, PANEL_PROPERTIES_ID);
-        out = EditorLayoutNode.copyWithRenamedPanel(out, LEGACY_PANEL_FILM_PROPS_ID, PANEL_PROPERTIES_ID);
-        out = EditorLayoutNode.copyWithRenamedPanel(out, LEGACY_PANEL_MAIN_ID, replayLayout ? PANEL_DOPESHEET_ID : PANEL_CLIP_EDITOR_ID);
-        out = EditorLayoutNode.copyWithRenamedPanel(out, LEGACY_PANEL_EDIT_AREA_ID, replayLayout ? PANEL_CLIP_EDITOR_ID : PANEL_DOPESHEET_ID);
+        /* Insert any required panel missing from the saved layout (for instance a panel
+         * added after the layout was last saved) so every editor cell stays reachable. */
+        EditorLayoutNode out = root;
 
         HashSet<String> ids = new HashSet<>();
         this.collectPanelIds(out, ids);
