@@ -28,9 +28,7 @@ public class ValueSections extends BaseValue
 
     public boolean get(String id, boolean fallback)
     {
-        Boolean value = this.states.get(id);
-
-        return value == null ? fallback : value;
+        return this.states.getOrDefault(id, fallback);
     }
 
     public void set(String id, boolean value)

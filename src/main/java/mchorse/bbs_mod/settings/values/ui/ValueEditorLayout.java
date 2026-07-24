@@ -59,18 +59,12 @@ public class ValueEditorLayout extends BaseValue
     private final EnumMap<FilmEditor, LayoutState> filmEditorLayouts = new EnumMap<>(FilmEditor.class);
     private boolean separateFilmLayouts;
     private final LayoutState particleLayout = new LayoutState(EditorLayoutNode.defaultParticleLayout(), EditorLayoutNode::defaultParticleLayout);
-    private float stateEditorSizeH = 0.7F;
     private float stateEditorSizeV = 0.25F;
     private int keyframeLabelWidth = 120;
 
     public ValueEditorLayout(String id)
     {
         super(id);
-    }
-
-    public EditorLayoutNode getFilmLayoutRoot()
-    {
-        return this.filmLayout.getRoot();
     }
 
     public EditorLayoutNode getFilmLayoutRoot(FilmEditor editor)
@@ -93,11 +87,6 @@ public class ValueEditorLayout extends BaseValue
         }
 
         BaseValue.edit(this, (v) -> this.getFilmLayoutState(editor, true).setRoot(root));
-    }
-
-    public List<EditorLayoutNode.SplitterNode> getFilmSplitters()
-    {
-        return this.filmLayout.getSplitters();
     }
 
     public List<EditorLayoutNode.SplitterNode> getFilmSplitters(FilmEditor editor)
@@ -142,104 +131,9 @@ public class ValueEditorLayout extends BaseValue
         });
     }
 
-    public void setFilmSplitterRatio(int index, float ratio)
-    {
-        if (index < 0 || index >= this.filmLayout.getSplitters().size())
-        {
-            return;
-        }
-        int i = index;
-        BaseValue.edit(this, (v) -> this.filmLayout.getSplitters().get(i).setRatio(MathUtils.clamp(ratio, 0.05F, 0.95F)));
-    }
-
-    public float getFilmMainRatio()
-    {
-        EditorLayoutNode root = this.filmLayout.getRoot();
-
-        if (root instanceof EditorLayoutNode.SplitterNode)
-        {
-            return ((EditorLayoutNode.SplitterNode) root).getRatio();
-        }
-        return 0.66F;
-    }
-
-    public float getFilmSmallRatio()
-    {
-        EditorLayoutNode root = this.filmLayout.getRoot();
-
-        if (root instanceof EditorLayoutNode.SplitterNode)
-        {
-            EditorLayoutNode second = ((EditorLayoutNode.SplitterNode) root).getSecond();
-            if (second instanceof EditorLayoutNode.SplitterNode)
-            {
-                return ((EditorLayoutNode.SplitterNode) second).getRatio();
-            }
-        }
-        return 0.5F;
-    }
-
-    public void setFilmRatios(float mainRatio, float smallRatio)
-    {
-        BaseValue.edit(this, (v) ->
-        {
-            EditorLayoutNode root = this.filmLayout.getRoot();
-
-            if (root instanceof EditorLayoutNode.SplitterNode)
-            {
-                EditorLayoutNode.SplitterNode splitter = (EditorLayoutNode.SplitterNode) root;
-                splitter.setRatio(MathUtils.clamp(mainRatio, 0.05F, 0.95F));
-                EditorLayoutNode second = splitter.getSecond();
-                if (second instanceof EditorLayoutNode.SplitterNode)
-                {
-                    ((EditorLayoutNode.SplitterNode) second).setRatio(MathUtils.clamp(smallRatio, 0.05F, 0.95F));
-                }
-            }
-        });
-    }
-
-    public void setFilmMainRatio(float mainRatio)
-    {
-        BaseValue.edit(this, (v) ->
-        {
-            EditorLayoutNode root = this.filmLayout.getRoot();
-
-            if (root instanceof EditorLayoutNode.SplitterNode)
-            {
-                ((EditorLayoutNode.SplitterNode) root).setRatio(MathUtils.clamp(mainRatio, 0.05F, 0.95F));
-            }
-        });
-    }
-
-    public void setFilmSmallRatio(float smallRatio)
-    {
-        BaseValue.edit(this, (v) ->
-        {
-            EditorLayoutNode root = this.filmLayout.getRoot();
-
-            if (root instanceof EditorLayoutNode.SplitterNode)
-            {
-                EditorLayoutNode second = ((EditorLayoutNode.SplitterNode) root).getSecond();
-                if (second instanceof EditorLayoutNode.SplitterNode)
-                {
-                    ((EditorLayoutNode.SplitterNode) second).setRatio(MathUtils.clamp(smallRatio, 0.05F, 0.95F));
-                }
-            }
-        });
-    }
-
-    public void setStateEditorSizeH(float stateEditorSizeH)
-    {
-        BaseValue.edit(this, (v) -> this.stateEditorSizeH = stateEditorSizeH);
-    }
-
     public void setStateEditorSizeV(float stateEditorSizeV)
     {
         BaseValue.edit(this, (v) -> this.stateEditorSizeV = stateEditorSizeV);
-    }
-
-    public float getStateEditorSizeH()
-    {
-        return MathUtils.clamp(this.stateEditorSizeH, 0.1F, 0.9F);
     }
 
     public float getStateEditorSizeV()
@@ -279,16 +173,6 @@ public class ValueEditorLayout extends BaseValue
         return this.particleLayout.getSplitters();
     }
 
-    public void setParticleSplitterRatio(int index, float ratio)
-    {
-        if (index < 0 || index >= this.particleLayout.getSplitters().size())
-        {
-            return;
-        }
-        int i = index;
-        BaseValue.edit(this, (v) -> this.particleLayout.getSplitters().get(i).setRatio(MathUtils.clamp(ratio, 0.05F, 0.95F)));
-    }
-
     @Override
     public BaseType toData()
     {
@@ -296,7 +180,6 @@ public class ValueEditorLayout extends BaseValue
 
         this.putFilmLayoutData(data);
         data.put("particle_layout", this.particleLayout.getRoot().toData());
-        data.putFloat("state_editor_size_h", this.stateEditorSizeH);
         data.putFloat("state_editor_size_v", this.stateEditorSizeV);
         data.putInt("keyframe_label_width", this.keyframeLabelWidth);
         return data;
@@ -357,7 +240,6 @@ public class ValueEditorLayout extends BaseValue
 
             this.readFilmLayoutData(map);
 
-            this.stateEditorSizeH = map.getFloat("state_editor_size_h", 0.7F);
             this.stateEditorSizeV = map.getFloat("state_editor_size_v", 0.25F);
             this.keyframeLabelWidth = map.getInt("keyframe_label_width", 120);
         }
