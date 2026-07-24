@@ -138,8 +138,10 @@ public class OBJParser
         List<String> lines = FIOUtils.readLines(this.mtlFile);
         OBJMaterial material = null;
 
-        for (String line : lines)
+        for (String rawLine : lines)
         {
+            String line = rawLine.trim();
+
             if (line.isEmpty())
             {
                 continue;
@@ -148,11 +150,17 @@ public class OBJParser
             String[] tokens = line.split("\\s+");
             String first = tokens[0];
 
-            if (first.equals("newmtl"))
+            if (first.equals("newmtl") && tokens.length >= 2)
             {
                 material = new OBJMaterial(processMaterialName(tokens[1]));
 
                 this.materials.put(material.name, material);
+            }
+            /* Every directive below configures the material opened by the latest
+             * "newmtl", so skip them until one has actually been declared */
+            else if (material == null)
+            {
+                continue;
             }
             /* Read diffuse color */
             else if (first.equals("Kd") && tokens.length == 4)
@@ -189,8 +197,15 @@ public class OBJParser
         OBJDataMesh mesh = null;
         OBJMaterial material = null;
 
-        for (String line : lines)
+        for (String rawLine : lines)
         {
+            String line = rawLine.trim();
+
+            if (line.isEmpty())
+            {
+                continue;
+            }
+
             String[] tokens = line.split("\\s+");
             String first = tokens[0];
 
@@ -221,50 +236,70 @@ public class OBJParser
             }
 
             /* Vertices */
-            if (first.equals("v"))
+            if (first.equals("v") && tokens.length >= 4)
             {
                 this.vertices.add(new Vector3f(Float.parseFloat(tokens[1]), Float.parseFloat(tokens[2]), Float.parseFloat(tokens[3])));
             }
-            /* Texture coordinates (UV) */
-            else if (first.equals("vt"))
+            /* Texture coordinates (UV); only U is required, V and W are optional */
+            else if (first.equals("vt") && tokens.length >= 2)
             {
-                this.textures.add(new Vector2f(Float.parseFloat(tokens[1]), Float.parseFloat(tokens[2])));
+                float u = Float.parseFloat(tokens[1]);
+                float v = tokens.length >= 3 ? Float.parseFloat(tokens[2]) : 0F;
+
+                this.textures.add(new Vector2f(u, v));
             }
             /* Who needs normals? */
-            else if (first.equals("vn"))
+            else if (first.equals("vn") && tokens.length >= 4)
             {
                 this.normals.add(new Vector3f(Float.parseFloat(tokens[1]), Float.parseFloat(tokens[2]), Float.parseFloat(tokens[3])));
             }
             /* Material group */
-            else if (first.equals("usemtl"))
+            else if (first.equals("usemtl") && tokens.length >= 2)
             {
                 material = this.materials.get(processMaterialName(tokens[1]));
             }
             /* Collect faces */
             else if (first.equals("f"))
             {
+                if (mesh == null)
+                {
+                    /* Faces before any "o"/"g" belong to the default group */
+                    mesh = new OBJDataMesh();
+                    mesh.name = "default";
+                    this.objects.add(mesh);
+                }
+
                 List<OBJFace> faceList = mesh.groups.computeIfAbsent(material, k -> new ArrayList<>());
                 String[] faces = dropFirstArgument(tokens);
 
                 if (faces.length == 4)
                 {
                     /* Support for quads, yay! */
-                    faceList.add(new OBJFace(new String[] {faces[0], faces[1], faces[2]}));
-                    faceList.add(new OBJFace(new String[] {faces[0], faces[2], faces[3]}));
+                    faceList.add(this.createFace(faces[0], faces[1], faces[2]));
+                    faceList.add(this.createFace(faces[0], faces[2], faces[3]));
                 }
                 else if (faces.length == 3)
                 {
-                    faceList.add(new OBJFace(faces));
+                    faceList.add(this.createFace(faces[0], faces[1], faces[2]));
                 }
                 else if (faces.length > 4)
                 {
                     for (int i = 0, c = faces.length - 2; i < c; i++)
                     {
-                        faceList.add(new OBJFace(new String[] {faces[0], faces[i + 1], faces[i + 2]}));
+                        faceList.add(this.createFace(faces[0], faces[i + 1], faces[i + 2]));
                     }
                 }
             }
         }
+    }
+
+    /**
+     * Create a triangular face from three vertex references, capturing the current
+     * vertex/UV/normal counts so relative (negative) indices resolve correctly.
+     */
+    private OBJFace createFace(String a, String b, String c)
+    {
+        return new OBJFace(new String[] {a, b, c}, this.vertices.size(), this.textures.size(), this.normals.size());
     }
 
     /**
