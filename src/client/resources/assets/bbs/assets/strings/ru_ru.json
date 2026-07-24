@@ -132,8 +132,6 @@
 	"bbs.config.editor.horizontal_flight-comment": "Когда включено, тангаж камеры не повлияет на горизонтальное движение при движение (по XZ плоскости)",
 	"bbs.config.editor.player_follows_camera": "Игрок следует за камерой",
 	"bbs.config.editor.player_follows_camera-comment": "Когда включено, игрок каждый тик телепортируется в позицию камеры фильма и поворачивается как она.",
-	"bbs.config.editor.seconds": "Использовать секунды",
-	"bbs.config.editor.seconds-comment": "Когда включено, то показывает секунды вместо тиков в редакторе камеры",
 	"bbs.config.editor.snap_to_markers": "Привязка к тикам",
 	"bbs.config.editor.snap_to_markers-comment": "Когда включено, клипы будут также привязываться к маркерам тиков",
 	"bbs.config.editor.speed": "Скорость",

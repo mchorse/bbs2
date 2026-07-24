@@ -431,13 +431,6 @@ public class BBSModClient implements ClientModInitializer
                 dashboard.setHelpButtonEnabled(BBSSettings.helpButton.get());
             }
         });
-        BBSSettings.editorSeconds.postCallback((v, f) ->
-        {
-            if (dashboard != null && dashboard.getPanels().panel instanceof UIFilmPanel panel)
-            {
-                panel.fillData();
-            }
-        });
         BBSSettings.editorTabBar.postCallback((v, f) ->
         {
             if (dashboard != null && dashboard.getPanels().panel instanceof UIDataDashboardPanel<?> panel)

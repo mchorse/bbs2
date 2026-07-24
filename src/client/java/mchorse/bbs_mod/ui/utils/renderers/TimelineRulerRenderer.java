@@ -1,7 +1,6 @@
 package mchorse.bbs_mod.ui.utils.renderers;
 
 import mchorse.bbs_mod.BBSColors;
-import mchorse.bbs_mod.BBSSettings;
 import mchorse.bbs_mod.ui.framework.UIContext;
 import mchorse.bbs_mod.ui.framework.elements.utils.FontRenderer;
 import mchorse.bbs_mod.ui.utils.Area;
@@ -16,23 +15,11 @@ public class TimelineRulerRenderer
     public static final int TIMELINE_BLOCK_HEIGHT = 21;
     public static final int RULER_BLOCK_HEIGHT = 21;
 
-    /** Ticks per second in BBS, mirrors {@link mchorse.bbs_mod.camera.utils.TimeUtils}. */
-    private static final int FPS = 20;
-
-    /** "Nice" 1-2-5 steps in raw ticks, used when the ruler labels ticks. */
+    /** "Nice" 1-2-5 steps in raw ticks the ruler snaps its major label spacing to. */
     private static final int[] STEPS_TICKS =
     {
         1, 2, 5, 10, 20, 50, 100, 200, 500,
         1000, 2000, 5000, 10000, 20000, 50000, 100000
-    };
-
-    /** "Nice" steps that land on round (sub)seconds, used when the ruler labels seconds. */
-    private static final int[] STEPS_SECONDS =
-    {
-        1, 2, 5, 10,
-        FPS, FPS * 2, FPS * 5, FPS * 10, FPS * 20,
-        FPS * 50, FPS * 100, FPS * 200,
-        FPS * 500, FPS * 1000, FPS * 2000, FPS * 5000
     };
 
     private static final int MIN_LABEL_PADDING = 18;
@@ -236,7 +223,7 @@ public class TimelineRulerRenderer
 
     private static int niceStep(double desired)
     {
-        int[] steps = BBSSettings.editorSeconds.get() ? STEPS_SECONDS : STEPS_TICKS;
+        int[] steps = STEPS_TICKS;
 
         for (int step : steps)
         {

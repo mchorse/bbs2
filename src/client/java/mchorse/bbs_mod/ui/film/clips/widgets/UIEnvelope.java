@@ -1,6 +1,5 @@
 package mchorse.bbs_mod.ui.film.clips.widgets;
 
-import mchorse.bbs_mod.camera.utils.TimeUtils;
 import mchorse.bbs_mod.settings.values.base.BaseValue;
 import mchorse.bbs_mod.settings.values.numeric.ValueDouble;
 import mchorse.bbs_mod.ui.UIKeys;
@@ -18,7 +17,6 @@ import mchorse.bbs_mod.ui.framework.elements.input.UITrackpad;
 import mchorse.bbs_mod.ui.utils.UI;
 import mchorse.bbs_mod.ui.utils.UIConstants;
 import mchorse.bbs_mod.ui.utils.icons.Icons;
-import mchorse.bbs_mod.utils.TimeUtilsClient;
 import mchorse.bbs_mod.utils.clips.Clip;
 import mchorse.bbs_mod.utils.clips.Envelope;
 import mchorse.bbs_mod.utils.keyframes.KeyframeChannel;
@@ -83,18 +81,18 @@ public class UIEnvelope extends UIElement
 
         this.fadeIn = new UITrackpad((v) ->
         {
-            this.panel.editor.editMultiple(this.get().fadeIn, (value) -> value.set((float) TimeUtils.fromTime(v.floatValue())));
+            this.panel.editor.editMultiple(this.get().fadeIn, (value) -> value.set((float) v.intValue()));
         });
         this.fadeIn.tooltip(UIKeys.CAMERA_PANELS_ENVELOPES_START_D);
         this.fadeOut = new UITrackpad((v) ->
         {
-            this.panel.editor.editMultiple(this.get().fadeOut, (value) -> value.set((float) TimeUtils.fromTime(v.floatValue())));
+            this.panel.editor.editMultiple(this.get().fadeOut, (value) -> value.set((float) v.intValue()));
         });
         this.fadeOut.tooltip(UIKeys.CAMERA_PANELS_ENVELOPES_END_D);
 
         /* Fades commit through editMultiple, so they carry read-through views */
-        this.fadeIn.add(new Sync<>(Bindings.view(this.get().fadeIn, () -> TimeUtils.toTime(this.get().fadeIn.get().intValue())), () -> this.fadeIn.isDragging() || this.fadeIn.textbox.isFocused(), this.fadeIn::setValue));
-        this.fadeOut.add(new Sync<>(Bindings.view(this.get().fadeOut, () -> TimeUtils.toTime(this.get().fadeOut.get().intValue())), () -> this.fadeOut.isDragging() || this.fadeOut.textbox.isFocused(), this.fadeOut::setValue));
+        this.fadeIn.add(new Sync<>(Bindings.view(this.get().fadeIn, () -> (double) this.get().fadeIn.get().intValue()), () -> this.fadeIn.isDragging() || this.fadeIn.textbox.isFocused(), this.fadeIn::setValue));
+        this.fadeOut.add(new Sync<>(Bindings.view(this.get().fadeOut, () -> (double) this.get().fadeOut.get().intValue()), () -> this.fadeOut.isDragging() || this.fadeOut.textbox.isFocused(), this.fadeOut::setValue));
 
         ValueDouble factor = this.get().factor;
 
@@ -164,8 +162,8 @@ public class UIEnvelope extends UIElement
 
     public void initiate()
     {
-        TimeUtilsClient.configure(this.fadeIn, 0);
-        TimeUtilsClient.configure(this.fadeOut, 0);
+        this.fadeIn.values(1.0D).limit(0, Double.POSITIVE_INFINITY, true);
+        this.fadeOut.values(1.0D).limit(0, Double.POSITIVE_INFINITY, true);
     }
 
     public Envelope get()

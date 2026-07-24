@@ -24,7 +24,6 @@ import mchorse.bbs_mod.camera.clips.modifiers.RemapperClip;
 import mchorse.bbs_mod.camera.clips.modifiers.ShakeClip;
 import mchorse.bbs_mod.camera.clips.overwrite.MovementClip;
 import mchorse.bbs_mod.camera.data.Position;
-import mchorse.bbs_mod.camera.utils.TimeUtils;
 import mchorse.bbs_mod.l10n.keys.IKey;
 import mchorse.bbs_mod.settings.values.base.BaseKeyframeFactoryValue;
 import mchorse.bbs_mod.settings.values.base.BaseValueBasic;
@@ -61,7 +60,6 @@ import mchorse.bbs_mod.ui.framework.elements.input.text.UITextbox;
 import mchorse.bbs_mod.ui.utils.ScrollDirection;
 import mchorse.bbs_mod.ui.utils.UI;
 import mchorse.bbs_mod.ui.utils.UIConstants;
-import mchorse.bbs_mod.utils.TimeUtilsClient;
 import mchorse.bbs_mod.utils.clips.Clip;
 
 import java.util.HashMap;
@@ -156,26 +154,23 @@ public abstract class UIClip <T extends Clip> extends UIElement
         this.title.tooltip(UIKeys.CAMERA_PANELS_TITLE_TOOLTIP);
         this.layer = new UITrackpad((v) -> this.editor.editMultiple(this.clip.layer, v.intValue()));
         this.layer.limit(0, Integer.MAX_VALUE, true).tooltip(UIKeys.CAMERA_PANELS_LAYER);
-        this.tick = new UITrackpad((v) -> this.editor.editMultiple(this.clip.tick, (int) TimeUtils.fromTime(v)));
-        this.tick.limit(0, Integer.MAX_VALUE, true).tooltip(UIKeys.CAMERA_PANELS_TICK);
+        this.tick = new UITrackpad((v) -> this.editor.editMultiple(this.clip.tick, v.intValue()));
+        this.tick.values(1.0D).limit(0, Double.POSITIVE_INFINITY, true).tooltip(UIKeys.CAMERA_PANELS_TICK);
         this.duration = new UITrackpad((v) ->
         {
-            this.editor.editMultiple(this.clip.duration, (int) TimeUtils.fromTime(v));
+            this.editor.editMultiple(this.clip.duration, v.intValue());
         });
-        this.duration.limit(1, Integer.MAX_VALUE, true).tooltip(UIKeys.CAMERA_PANELS_DURATION);
+        this.duration.values(1.0D).limit(1, Double.POSITIVE_INFINITY, true).tooltip(UIKeys.CAMERA_PANELS_DURATION);
 
-        TimeUtilsClient.configure(this.tick, 0);
-        TimeUtilsClient.configure(this.duration, 1);
         this.title.placeholder(IKey.constant(this.editor.getClipDisplayName(this.clip)));
 
-        /* The metrics commit through editMultiple (multi-clip edits), so they carry
-         * read-through views instead of full bindings; toTime reads the seconds
-         * setting per refresh, so toggling it re-renders the values too */
+        /* The metrics commit through editMultiple (multi-clip edits), so they
+         * carry read-through views instead of full bindings */
         this.view(this.enabled, this.clip.enabled);
         this.view(this.title, this.clip.title);
         this.view(this.layer, this.clip.layer, () -> (double) this.clip.layer.get());
-        this.view(this.tick, this.clip.tick, () -> TimeUtils.toTime(this.clip.tick.get()));
-        this.view(this.duration, this.clip.duration, () -> TimeUtils.toTime(this.clip.duration.get()));
+        this.view(this.tick, this.clip.tick, () -> (double) this.clip.tick.get());
+        this.view(this.duration, this.clip.duration, () -> (double) this.clip.duration.get());
 
         this.envelope = new UIEnvelope(this);
 
