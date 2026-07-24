@@ -1102,6 +1102,7 @@
 	"bbs.ui.keyframes.context.round": "Округлить тики кадров",
 	"bbs.ui.keyframes.context.select_all": "Выбрать всё",
 	"bbs.ui.keyframes.context.shape": "Изменить форму ключевых кадров",
+	"bbs.ui.keyframes.context.simplify": "Упростить ключевые кадры",
 	"bbs.ui.keyframes.context.spread": "Равномерно раставить ключевые кадры",
 	"bbs.ui.keyframes.keys.category": "Редактор ключевых кадров",
 	"bbs.ui.keyframes.keys.deselect": "Снять выделение с ключевых кадров",

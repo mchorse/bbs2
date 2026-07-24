@@ -206,6 +206,7 @@ public class UIKeyframes extends UIElement
 
             menu.action(Icons.MAXIMIZE, UIKeys.KEYFRAMES_CONTEXT_MAXIMIZE, this::resetView);
             menu.action(Icons.FULLSCREEN, UIKeys.KEYFRAMES_CONTEXT_SELECT_ALL, () -> this.currentGraph.selectAll());
+            menu.action(Icons.MINIMIZE, UIKeys.KEYFRAMES_CONTEXT_SIMPLIFY, this::simplifyKeyframes);
 
             if (hasSelected)
             {
@@ -819,6 +820,20 @@ public class UIKeyframes extends UIElement
         }
 
         this.getGraph().pickSelected();
+    }
+
+    /**
+     * Simplify every track currently in view by dropping redundant keyframes —
+     * ones whose value matches both neighbors, so removing them leaves the
+     * animation unchanged. Operates on whole tracks regardless of the selection;
+     * {@link KeyframeChannel#simplify()} handles its own change notification.
+     */
+    private void simplifyKeyframes()
+    {
+        for (UIKeyframeSheet sheet : this.getGraph().getSheets())
+        {
+            sheet.channel.simplify();
+        }
     }
 
     /* Sheet editing */
