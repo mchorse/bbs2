@@ -30,6 +30,7 @@ import mchorse.bbs_mod.utils.colors.Color;
 import mchorse.bbs_mod.utils.colors.Colors;
 import mchorse.bbs_mod.utils.iris.IrisUtils;
 import mchorse.bbs_mod.utils.iris.ShaderCurves;
+import mchorse.bbs_mod.utils.iris.ShaderMenu;
 import mchorse.bbs_mod.utils.sodium.SodiumUtils;
 import net.fabricmc.fabric.api.client.rendering.v1.WorldRenderContext;
 import net.fabricmc.fabric.impl.client.rendering.WorldRenderContextImpl;
@@ -603,6 +604,30 @@ public class BBSRendering
         }
 
         return IrisUtils.getShadersLanguageMap(language);
+    }
+
+    public static Map<String, String> getShadersRawLanguageMap(String language)
+    {
+        if (!iris)
+        {
+            return Collections.emptyMap();
+        }
+
+        return IrisUtils.getShadersRawLanguageMap(language);
+    }
+
+    /**
+     * Snapshot the current shader pack's options menu for the curve picker, or {@code null} when
+     * Iris is absent or no pack is loaded.
+     */
+    public static ShaderMenu buildShaderMenu()
+    {
+        if (!iris)
+        {
+            return null;
+        }
+
+        return IrisUtils.buildShaderMenu();
     }
 
     /* Curves */

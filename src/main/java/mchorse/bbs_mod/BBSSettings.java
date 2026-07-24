@@ -149,6 +149,7 @@ public class BBSSettings
 	public static ValueBoolean damageControl;
 
 	public static ValueBoolean shaderCurvesEnabled;
+	public static ValueBoolean shaderCurvesAllFloats;
 
 	public static ValueBoolean particlesDepthSorting;
 
@@ -402,6 +403,7 @@ public class BBSSettings
 
 		builder.category("shader_curves", Icons.CURVES);
 		shaderCurvesEnabled = builder.getBoolean("enabled", true);
+		shaderCurvesAllFloats = builder.getBoolean("all_floats", true);
 
 		builder.category("particles", Icons.PARTICLE);
 		particlesDepthSorting = builder.getBoolean("depth_sorting", false);

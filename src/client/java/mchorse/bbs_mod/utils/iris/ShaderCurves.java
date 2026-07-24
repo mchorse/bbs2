@@ -71,10 +71,24 @@ public class ShaderCurves
 
     private static void removeIrrelevantVariables(String source, Map<String, ShaderVariable> variables)
     {
-        /* Remove irrelevant variables */
-        List<String> filter = BBSRendering.getShadersSliderOptions();
+        /*
+         * A curve rewrites a `#define NAME value` into a per-frame uniform. GLSL never requires a
+         * float to be a compile-time constant (only integers must be, for array sizes and loop
+         * bounds), so every float option is always safe to drive from a uniform. When widening is
+         * on we therefore keep all floats and only trim integers down to the ones the pack author
+         * exposed as sliders (trusting those to be plain runtime values); otherwise only the pack's
+         * sliders stay curvable, as before.
+         */
+        List<String> sliders = BBSRendering.getShadersSliderOptions();
 
-        variables.values().removeIf((v) -> !filter.contains(v.name));
+        if (BBSSettings.shaderCurvesAllFloats.get())
+        {
+            variables.values().removeIf((v) -> v.integer && !sliders.contains(v.name));
+        }
+        else
+        {
+            variables.values().removeIf((v) -> !sliders.contains(v.name));
+        }
 
         for (String prohibitedVariable : prohibitedVariables)
         {
@@ -91,9 +105,20 @@ public class ShaderCurves
             {
                 String substr = source.substring(index, newLine);
 
-                if (substr.startsWith("#if") || substr.startsWith("#elif"))
+                /*
+                 * Only value-conditionals (#if / #elif EXPR) force a variable to stay a compile-time
+                 * constant, because the preprocessor evaluates the expression before the uniform
+                 * exists. #ifdef / #ifndef merely test whether the macro is defined — and the rewrite
+                 * keeps the `#define NAME value` line intact, so the existence check still passes.
+                 * Skipping them is what lets options guarded only by #ifdef/#ifndef (e.g.
+                 * Complementary's DOF_FOCUS_DISTANCE) stay drivable from a curve.
+                 */
+                boolean valueConditional = (substr.startsWith("#if") && !substr.startsWith("#ifdef") && !substr.startsWith("#ifndef"))
+                    || substr.startsWith("#elif");
+
+                if (valueConditional)
                 {
-                    variables.values().removeIf((v) -> substr.contains(v.name));
+                    variables.values().removeIf((v) -> containsIdentifier(substr, v.name));
                 }
                 else if (substr.startsWith("#define"))
                 {
@@ -126,10 +151,37 @@ public class ShaderCurves
 
                     final String subsubstr = substr.substring(iindex);
 
-                    variables.values().removeIf((v) -> subsubstr.contains(v.name));
+                    variables.values().removeIf((v) -> containsIdentifier(subsubstr, v.name));
                 }
             }
         }
+    }
+
+    /**
+     * Whole-identifier containment: true only when {@code identifier} occurs in {@code haystack}
+     * bounded by non-identifier characters. Avoids the false positives of a plain substring check
+     * (e.g. {@code DOF_FOCUS} matching inside {@code DOF_FOCUS_DISTANCE}), which would otherwise
+     * wrongly drop a valid option that is only referenced by a longer-named neighbour.
+     */
+    private static boolean containsIdentifier(String haystack, String identifier)
+    {
+        int from = 0;
+
+        while ((from = haystack.indexOf(identifier, from)) != -1)
+        {
+            int end = from + identifier.length();
+            boolean leftOk = from == 0 || !isIdentifierPart(haystack.charAt(from - 1));
+            boolean rightOk = end >= haystack.length() || !isIdentifierPart(haystack.charAt(end));
+
+            if (leftOk && rightOk)
+            {
+                return true;
+            }
+
+            from = end;
+        }
+
+        return false;
     }
 
     private static Map<String, ShaderVariable> parseVariables(String source)

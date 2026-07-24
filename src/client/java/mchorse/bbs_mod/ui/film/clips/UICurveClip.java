@@ -9,6 +9,7 @@ import mchorse.bbs_mod.settings.values.core.ValueColor;
 import mchorse.bbs_mod.settings.values.numeric.ValueDouble;
 import mchorse.bbs_mod.ui.UIKeys;
 import mchorse.bbs_mod.ui.film.IUIClipsDelegate;
+import mchorse.bbs_mod.ui.film.clips.shader.UIShaderOptionPicker;
 import mchorse.bbs_mod.ui.film.utils.FilmBindings;
 import mchorse.bbs_mod.ui.film.utils.UIFieldBinding;
 import mchorse.bbs_mod.ui.framework.UIContext;
@@ -18,16 +19,20 @@ import mchorse.bbs_mod.ui.framework.elements.buttons.UIIcon;
 import mchorse.bbs_mod.ui.framework.elements.context.UISearchListContextMenu;
 import mchorse.bbs_mod.ui.framework.elements.input.UIColor;
 import mchorse.bbs_mod.ui.framework.elements.input.UITrackpad;
+import mchorse.bbs_mod.ui.framework.elements.overlay.UIOverlay;
 import mchorse.bbs_mod.ui.utils.Label;
 import mchorse.bbs_mod.ui.utils.UI;
 import mchorse.bbs_mod.ui.utils.UIConstants;
 import mchorse.bbs_mod.ui.utils.icons.Icons;
 import mchorse.bbs_mod.utils.colors.Color;
 import mchorse.bbs_mod.utils.iris.ShaderCurves;
+import mchorse.bbs_mod.utils.iris.ShaderMenu;
 
 import java.util.ArrayList;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.function.Consumer;
 
 public class UICurveClip extends UIClip<CurveClip>
@@ -107,14 +112,52 @@ public class UICurveClip extends UIClip<CurveClip>
 
     private void pickCurve()
     {
-        List<String> existing = new ArrayList<>();
-
-        for (BaseKeyframeFactoryValue<?> curve : this.clip.curves.getAllCurves())
+        /* The shader-options picker mirrors the Iris menu; without a pack it steps aside for the list. */
+        if (!this.openShaderPicker())
         {
-            existing.add(curve.getId());
+            offerCurveKeys(this.getContext(), this.currentCurveIds(), this::addCurveById);
+        }
+    }
+
+    /**
+     * Open the BBS-styled shader-options picker (a mirror of the Iris shader-options menu) so curvable
+     * options can be picked visually instead of from a flat list. Returns {@code false} — leaving the
+     * caller to fall back to {@link #offerCurveKeys} — when Iris is absent or no pack menu is loaded.
+     */
+    private boolean openShaderPicker()
+    {
+        ShaderMenu menu = BBSRendering.buildShaderMenu();
+
+        if (menu == null)
+        {
+            return false;
         }
 
-        offerCurveKeys(this.getContext(), existing, this::addCurveById);
+        Map<String, String> languageMap = BBSRendering.getShadersRawLanguageMap(BBSModClient.getLanguageKey());
+        Consumer<String> onAdd = (optionId) -> this.addCurveById(CurveClip.SHADER_CURVES_PREFIX + optionId);
+        Runnable openLegacy = () -> offerCurveKeys(this.getContext(), this.currentCurveIds(), this::addCurveById);
+
+        UIShaderOptionPicker picker = new UIShaderOptionPicker(menu, languageMap, this.addedShaderOptionIds(), onAdd, openLegacy);
+
+        UIOverlay.addOverlay(this.getContext(), picker, picker.preferredWidth(), picker.preferredHeight());
+
+        return true;
+    }
+
+    /** Bare option ids (prefix stripped) of the shader curves already present, so the picker can mark them added. */
+    private Set<String> addedShaderOptionIds()
+    {
+        Set<String> added = new HashSet<>();
+
+        for (String id : this.currentCurveIds())
+        {
+            if (id.startsWith(CurveClip.SHADER_CURVES_PREFIX))
+            {
+                added.add(id.substring(CurveClip.SHADER_CURVES_PREFIX.length()));
+            }
+        }
+
+        return added;
     }
 
     private void addCurveById(String id)

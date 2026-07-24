@@ -100,6 +100,13 @@ public class UIKeys
     public static final IKey CAMERA_PANELS_CURVES_CHROMA_SKY_COLOR = L10n.lang("bbs.ui.camera.panels.curves.chroma_sky_color");
     public static final IKey CAMERA_PANELS_CURVE_ADD = L10n.lang("bbs.ui.camera.panels.curve.add");
     public static final IKey CAMERA_PANELS_CURVE_REMOVE = L10n.lang("bbs.ui.camera.panels.curve.remove");
+    public static final IKey CAMERA_PANELS_CURVE_SHADER_TITLE = L10n.lang("bbs.ui.camera.panels.curve.shader.title");
+    public static final IKey CAMERA_PANELS_CURVE_SHADER_BACK = L10n.lang("bbs.ui.camera.panels.curve.shader.back");
+    public static final IKey CAMERA_PANELS_CURVE_SHADER_LEGACY = L10n.lang("bbs.ui.camera.panels.curve.shader.legacy");
+    public static final IKey CAMERA_PANELS_CURVE_SHADER_PROFILE = L10n.lang("bbs.ui.camera.panels.curve.shader.profile");
+    public static final IKey CAMERA_PANELS_CURVE_SHADER_PROFILE_CUSTOM = L10n.lang("bbs.ui.camera.panels.curve.shader.profile_custom");
+    public static final IKey CAMERA_PANELS_CURVE_SHADER_ON = L10n.lang("bbs.ui.camera.panels.curve.shader.on");
+    public static final IKey CAMERA_PANELS_CURVE_SHADER_OFF = L10n.lang("bbs.ui.camera.panels.curve.shader.off");
     public static final IKey CAMERA_PANELS_DETERMINISTIC = L10n.lang("bbs.ui.camera.panels.deterministic");
     public static final IKey CAMERA_PANELS_DETERMINISTIC_TOOLTIP = L10n.lang("bbs.ui.camera.panels.deterministic_tooltip");
     public static final IKey CAMERA_PANELS_DISTANCE = L10n.lang("bbs.ui.camera.panels.distance");
