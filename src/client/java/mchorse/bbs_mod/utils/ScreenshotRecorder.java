@@ -43,11 +43,6 @@ public class ScreenshotRecorder
         return this.screenshots;
     }
 
-    public void takeScreenshot(File output, Texture texture)
-    {
-        this.takeScreenshot(output, texture.id, texture.width, texture.height);
-    }
-
     /**
      * Take a screenshot from a texture and save it to designated file
      */
@@ -57,19 +52,6 @@ public class ScreenshotRecorder
 
         GlStateManager._bindTexture(texture);
         GL11.glGetTexImage(GL11.GL_TEXTURE_2D, 0, GL11.GL_RGBA, GL11.GL_FLOAT, pixelData);
-        pixelData.rewind();
-
-        this.saveScreenshot(pixelData, output, width, height);
-    }
-
-    /**
-     * Take a screenshot from the screen and save it to designated file
-     */
-    public void takeScreenshot(File output, int width, int height)
-    {
-        FloatBuffer pixelData = BufferUtils.createFloatBuffer(width * height * 4);
-
-        GL11.glReadPixels(0, 0, width, height, GL11.GL_RGBA, GL11.GL_FLOAT, pixelData);
         pixelData.rewind();
 
         this.saveScreenshot(pixelData, output, width, height);

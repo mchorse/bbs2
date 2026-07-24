@@ -50,8 +50,6 @@ public class WaveReader extends BinaryReader
                 {
                     BinaryChunk chunk = this.readChunk(stream);
 
-                    this.log("Reading chunk: " + chunk.id + " " + chunk.size + " " + stream.available());
-
                     if (chunk.id.equals("fmt "))
                     {
                         audioFormat = this.readShort(stream);
@@ -163,22 +161,11 @@ public class WaveReader extends BinaryReader
         return null;
     }
 
-    private void log(String s)
-    {
-        // System.out.println(s);
-    }
-
     public BinaryChunk readChunk(InputStream stream) throws Exception
     {
-        this.log("- Starting reading chunk..." + stream.available());
-
         String id = this.readFourString(stream);
 
-        this.log("- Read chunk ID... " + id + " " + stream.available());
-
         int size = this.readInt(stream);
-
-        this.log("- Read chunk size... " + size + " " + stream.available());
 
         return new BinaryChunk(id, size);
     }

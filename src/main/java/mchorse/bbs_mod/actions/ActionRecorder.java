@@ -17,7 +17,6 @@ public class ActionRecorder
     private Clips clips = new Clips("...", BBSMod.getFactoryActionClips());
     private int tick;
     private int countdown;
-    private int initialTick;
 
     public ActionRecorder(Film film, ServerPlayerEntity entity, int tick, int countdown)
     {
@@ -25,7 +24,6 @@ public class ActionRecorder
         this.entity = entity;
         this.tick = tick;
         this.countdown = countdown;
-        this.initialTick = tick;
     }
 
     public Film getFilm()
@@ -36,11 +34,6 @@ public class ActionRecorder
     public Clips getClips()
     {
         return this.clips;
-    }
-
-    public int getInitialTick()
-    {
-        return this.initialTick;
     }
 
     public Clips composeClips()
