@@ -9,9 +9,6 @@ import java.util.List;
 
 public class Framebuffer
 {
-    private static final float[] CLEAR_COLOR = {0F, 0F, 0F, 0F};
-    private static final float[] CLEAR_DEPTH = {1F};
-
     public int id;
     public List<Texture> textures = new ArrayList<>();
     public final List<Renderbuffer> renderbuffers = new ArrayList<>();

@@ -35,8 +35,7 @@ public final class UnitSphere
     private static VertexBuffer vbo;
 
     private UnitSphere()
-    {
-    }
+    {}
 
     /**
      * Draws the shared sphere at {@code (x, y, z)} in {@code stack}'s space, scaled to

@@ -213,8 +213,8 @@ public class Draw
 
     public static void sphere(BufferBuilder builder, MatrixStack stack, float radius, int rings, int sectors, float r, float g, float b, float a)
     {
-        float constR = 1.0F / (float) (rings - 1);
-        float constS = 1.0F / (float) (sectors - 1);
+        float constR = 1F / (float) (rings - 1);
+        float constS = 1F / (float) (sectors - 1);
         
         Matrix4f mat = stack.peek().getPositionMatrix();
         

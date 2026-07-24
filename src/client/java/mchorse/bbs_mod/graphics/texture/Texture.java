@@ -23,7 +23,6 @@ public class Texture
     public int height;
 
     private boolean mipmap;
-    private boolean clearable;
 
     private AnimatedTexture parent;
     private TextureFormat format = TextureFormat.RGBA_U8;
@@ -74,16 +73,6 @@ public class Texture
         return this.parent;
     }
 
-    public void setClearable(boolean clearable)
-    {
-        this.clearable = clearable;
-    }
-
-    public boolean isClearable()
-    {
-        return this.clearable;
-    }
-
     public TextureFormat getFormat()
     {
         return this.format;
@@ -92,11 +81,6 @@ public class Texture
     public boolean isMipmap()
     {
         return this.mipmap;
-    }
-
-    public boolean isReallyMipmap()
-    {
-        return this.mipmap && this.getParameter(GL30.GL_TEXTURE_MAX_LEVEL) > 0;
     }
 
     public boolean isValid()
@@ -139,11 +123,6 @@ public class Texture
     public boolean isLinear()
     {
         return this.filter == GL30.GL_LINEAR || this.filter == GL30.GL_LINEAR_MIPMAP_NEAREST;
-    }
-
-    public int getParameter(int parameter)
-    {
-        return GL11.glGetTexParameteri(this.target, parameter);
     }
 
     public void setFilterMipmap(boolean linear, boolean mipmap)
