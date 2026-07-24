@@ -489,6 +489,7 @@
 	"bbs.ui.camera.panels.expression": "Expression",
 	"bbs.ui.camera.panels.factor": "Factor",
 	"bbs.ui.camera.panels.factor_tooltip": "Linear factor (between 0 and 1), the smaller the value, the more it will smooth out",
+	"bbs.ui.camera.panels.focus_capture": "Capture the focus distance from the depth at the center of the view",
 	"bbs.ui.camera.panels.focus_distance": "Focus distance",
 	"bbs.ui.camera.panels.forward": "Look forward",
 	"bbs.ui.camera.panels.forward_tooltip": "This option orients the camera toward the vector of motion, exactly like a roller coaster",

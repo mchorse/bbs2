@@ -489,6 +489,7 @@
 	"bbs.ui.camera.panels.expression": "Выражение",
 	"bbs.ui.camera.panels.factor": "Фактор",
 	"bbs.ui.camera.panels.factor_tooltip": "Линейный коэффициент (от 0 до 1), чем меньше значение, тем больше сглаживание",
+	"bbs.ui.camera.panels.focus_capture": "Считать дистанцию фокуса из глубины по центру вьюпорта",
 	"bbs.ui.camera.panels.focus_distance": "Дистанция фокуса",
 	"bbs.ui.camera.panels.forward": "Смотреть вперёд",
 	"bbs.ui.camera.panels.forward_tooltip": "Этот параметр ориентирует камеру по вектору движения, как на американских горках",

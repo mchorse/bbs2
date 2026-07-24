@@ -195,6 +195,7 @@ public class UIKeys
     public static final IKey CAMERA_PANELS_EXPRESSION = L10n.lang("bbs.ui.camera.panels.expression");
     public static final IKey CAMERA_PANELS_FACTOR = L10n.lang("bbs.ui.camera.panels.factor");
     public static final IKey CAMERA_PANELS_FACTOR_TOOLTIP = L10n.lang("bbs.ui.camera.panels.factor_tooltip");
+    public static final IKey CAMERA_PANELS_FOCUS_CAPTURE = L10n.lang("bbs.ui.camera.panels.focus_capture");
     public static final IKey CAMERA_PANELS_FOCUS_DISTANCE = L10n.lang("bbs.ui.camera.panels.focus_distance");
     public static final IKey CAMERA_PANELS_FORWARD = L10n.lang("bbs.ui.camera.panels.forward");
     public static final IKey CAMERA_PANELS_FORWARD_TOOLTIP = L10n.lang("bbs.ui.camera.panels.forward_tooltip");

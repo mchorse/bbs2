@@ -21,6 +21,13 @@ public interface IUIClipsDelegate extends ICursor
      */
     public Camera getWorldCamera();
 
+    /**
+     * Whether the camera work is what's being rendered, as opposed to the free-fly or orbit
+     * editor cameras. Only then does what the clips compute to the camera — a dolly zoom's
+     * displacement, say — describe the view the user is actually looking at.
+     */
+    public boolean isCameraView();
+
     public Clip getClip();
 
     public default String getClipDisplayName(Clip clip)

@@ -1817,6 +1817,16 @@ public class UIFilmPanel extends UIDataDashboardPanel<Film> implements IFlightSu
         return BBSModClient.getCameraController().camera;
     }
 
+    /**
+     * The camera work only reaches the screen in camera mode, and only while not flying:
+     * the orbit modes let {@link UIFilmController#handleCamera(Camera, float)} overwrite the
+     * camera afterwards, and flight feeds the runner a manual position instead of the clips.
+     */
+    public boolean isCameraView()
+    {
+        return this.controller.getPovMode() == UIFilmController.CAMERA_MODE_CAMERA && !this.isFlying();
+    }
+
     public CameraController getCameraController()
     {
         return BBSModClient.getCameraController();

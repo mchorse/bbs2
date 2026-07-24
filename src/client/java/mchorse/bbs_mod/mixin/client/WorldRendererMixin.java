@@ -5,6 +5,7 @@ import com.llamalad7.mixinextras.injector.wrapoperation.WrapOperation;
 import com.mojang.blaze3d.systems.RenderSystem;
 import mchorse.bbs_mod.BBSSettings;
 import mchorse.bbs_mod.client.BBSRendering;
+import mchorse.bbs_mod.graphics.DepthPicker;
 import mchorse.bbs_mod.utils.ChunkRecordingSync;
 import mchorse.bbs_mod.utils.colors.Color;
 import net.minecraft.client.gl.Framebuffer;
@@ -65,6 +66,30 @@ public class WorldRendererMixin
         {
             BBSRendering.onRenderChunkLayer(stack);
         }
+    }
+
+    /**
+     * Capture the world projection for a pending depth pick. This is the one spot that reliably
+     * fires no matter what renders the terrain: Sodium replaces the chunk layer path and Iris
+     * redirects the framebuffers, but both still run (and hook into) WorldRenderer#render, whose
+     * positionMatrix parameter is the world projection.
+     */
+    @Inject(method = "render", at = @At("HEAD"))
+    public void onWorldRender(MatrixStack matrices, float tickDelta, long limitTime, boolean renderBlockOutline, Camera camera, GameRenderer gameRenderer, LightmapTextureManager lightmapTextureManager, Matrix4f positionMatrix, CallbackInfo info)
+    {
+        DepthPicker.INSTANCE.snapshotProjection(positionMatrix);
+    }
+
+    /**
+     * Fulfill a pending depth pick here, at the end of the world render, and NOT at the end of
+     * GameRenderer#renderWorld: that method clears the depth buffer before drawing the hand
+     * (so the hand never z-fights the world), which wipes the scene depth we want to sample.
+     * By this point all world geometry, translucents included, has been drawn.
+     */
+    @Inject(method = "render", at = @At("RETURN"))
+    public void onWorldRenderReturn(MatrixStack matrices, float tickDelta, long limitTime, boolean renderBlockOutline, Camera camera, GameRenderer gameRenderer, LightmapTextureManager lightmapTextureManager, Matrix4f positionMatrix, CallbackInfo info)
+    {
+        DepthPicker.INSTANCE.fulfill();
     }
 
     /**
