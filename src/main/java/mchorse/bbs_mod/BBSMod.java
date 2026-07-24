@@ -54,9 +54,7 @@ import mchorse.bbs_mod.items.GunItem;
 import mchorse.bbs_mod.morphing.Morph;
 import mchorse.bbs_mod.network.ServerNetwork;
 import mchorse.bbs_mod.resources.AssetProvider;
-import mchorse.bbs_mod.resources.ISourcePack;
 import mchorse.bbs_mod.resources.Link;
-import mchorse.bbs_mod.resources.packs.DynamicSourcePack;
 import mchorse.bbs_mod.resources.packs.ExternalAssetsSourcePack;
 import mchorse.bbs_mod.resources.packs.InternalAssetsSourcePack;
 import mchorse.bbs_mod.settings.Settings;
@@ -123,7 +121,6 @@ public class BBSMod implements ModInitializer
 
     /* Core services */
     private static AssetProvider provider;
-    private static DynamicSourcePack dynamicSourcePack;
     private static ExternalAssetsSourcePack originalSourcePack;
 
     /* Foundation services */
@@ -270,14 +267,7 @@ public class BBSMod implements ModInitializer
      */
     public static File getAssetsFolder()
     {
-        ISourcePack sourcePack = getDynamicSourcePack().getSourcePack();
-
-        if (sourcePack instanceof ExternalAssetsSourcePack pack)
-        {
-            return pack.getFolder();
-        }
-
-        return assetsFolder;
+        return getOriginalSourcePack().getFolder();
     }
 
     public static File getAudioFolder()
@@ -322,11 +312,6 @@ public class BBSMod implements ModInitializer
     public static AssetProvider getProvider()
     {
         return provider;
-    }
-
-    public static DynamicSourcePack getDynamicSourcePack()
-    {
-        return dynamicSourcePack;
     }
 
     public static ExternalAssetsSourcePack getOriginalSourcePack()
@@ -401,9 +386,8 @@ public class BBSMod implements ModInitializer
         actions = new ActionManager();
 
         originalSourcePack = new ExternalAssetsSourcePack(Link.ASSETS, assetsFolder).providesFiles();
-        dynamicSourcePack = new DynamicSourcePack(originalSourcePack);
         provider = new AssetProvider();
-        provider.register(dynamicSourcePack);
+        provider.register(originalSourcePack);
         provider.register(new InternalAssetsSourcePack());
 
         events.post(new RegisterSourcePacksEvent(provider));
