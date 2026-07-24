@@ -329,7 +329,7 @@ public class Animator implements IAnimator
     }
 
     /**
-     * Add an additional secondary action to the playback 
+     * Add another secondary action to the playback
      */
     public void addAction(ActionPlayback action, boolean rewind)
     {
