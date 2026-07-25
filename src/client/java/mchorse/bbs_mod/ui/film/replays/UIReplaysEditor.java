@@ -38,12 +38,14 @@ import mchorse.bbs_mod.ui.UIKeys;
 import mchorse.bbs_mod.ui.film.FilmEditorContext;
 import mchorse.bbs_mod.ui.film.UIClipsPanel;
 import mchorse.bbs_mod.ui.film.UIFilmPanel;
+import mchorse.bbs_mod.ui.film.clips.UIClip;
 import mchorse.bbs_mod.ui.film.replays.overlays.UIAnimationToPoseOverlayPanel;
 import mchorse.bbs_mod.ui.film.utils.UIFieldBinding;
 import mchorse.bbs_mod.ui.film.utils.keyframes.UIFilmKeyframes;
 import mchorse.bbs_mod.ui.framework.UIContext;
 import mchorse.bbs_mod.ui.framework.elements.UIElement;
 import mchorse.bbs_mod.ui.framework.elements.buttons.UIIcon;
+import mchorse.bbs_mod.ui.framework.elements.context.UIContextMenu;
 import mchorse.bbs_mod.ui.framework.elements.input.keyframes.UIKeyframeEditor;
 import mchorse.bbs_mod.ui.framework.elements.input.keyframes.UIKeyframeGroup;
 import mchorse.bbs_mod.ui.framework.elements.input.keyframes.UIKeyframeSheet;
@@ -1698,6 +1700,17 @@ public class UIReplaysEditor extends UIElement
             return true;
         }
 
+        /* In the camera editor a right click opens the viewport menu, and it takes the click
+         * whether or not anything ended up on that menu: it must never reach the form pick below,
+         * which would select a limb and — a right click being that pick's insert gesture — drop a
+         * keyframe on it. */
+        if (context.mouseButton == 1 && !this.filmPanel.isReplayMode())
+        {
+            this.showViewportContextMenu(context, area);
+
+            return true;
+        }
+
         StencilFormFramebuffer stencil = this.filmPanel.getController().getStencil();
 
         /* In orbit mode left-drag rotates the camera anywhere, even over a form.
@@ -1730,44 +1743,97 @@ public class UIReplaysEditor extends UIElement
         }
         else if (context.mouseButton == 1 && this.isVisible())
         {
-            World world = MinecraftClient.getInstance().world;
-            Camera camera = this.filmPanel.getCamera();
-
-            BlockHitResult blockHitResult = RayTracing.rayTrace(
-                world,
-                RayTracing.fromVector3d(camera.position),
-                RayTracing.fromVector3f(
-                    CameraUtils.getMouseDirection(camera.projection, camera.view, context.mouseX, context.mouseY, area.x, area.y, area.w, area.h)
-                ),
-                256F
-            );
-
-            if (blockHitResult.getType() != HitResult.Type.MISS)
-            {
-                Vector3d vec = new Vector3d(blockHitResult.getPos().x, blockHitResult.getPos().y, blockHitResult.getPos().z);
-                boolean shift = Window.isShiftPressed();
-
-                if (shift)
-                {
-                    vec = new Vector3d(Math.floor(vec.x) + 0.5D, Math.round(vec.y), Math.floor(vec.z) + 0.5D);
-                }
-
-                final Vector3d finalVec = vec;
-
-                context.replaceContextMenu(menu ->
-                {
-                    float pitch = 0F;
-                    float yaw = shift ? 0F : MathUtils.toDeg(camera.rotation.y);
-
-                    menu.action(Icons.ADD, UIKeys.FILM_REPLAY_CONTEXT_ADD, () -> this.replaysList.replays.addReplay(finalVec, pitch, yaw));
-                    menu.action(Icons.POINTER, UIKeys.FILM_REPLAY_CONTEXT_MOVE_HERE, () -> this.moveReplay(finalVec.x, finalVec.y, finalVec.z));
-                });
-
-                return true;
-            }
+            return this.showViewportContextMenu(context, area);
         }
 
         return false;
+    }
+
+    /**
+     * The viewport's right-click menu. In the camera editor it leads with whatever the clip being
+     * edited wants to aim at the world — reading a dolly zoom's focus distance off the depth
+     * buffer, ray tracing a look clip's target — handing over the clicked point as normalized
+     * viewport coordinates (0 to 1, top-left origin) so those land where the user aimed instead of
+     * in the center of the frame. Both modes then get the replay placement actions, whenever the
+     * click lands on a block.
+     *
+     * Returns whether a menu was actually put up, so a click that offers nothing keeps propagating.
+     */
+    private boolean showViewportContextMenu(UIContext context, Area area)
+    {
+        ContextMenuManager manager = new ContextMenuManager();
+
+        this.fillReplayPlacementActions(manager, context, area);
+
+        if (!this.filmPanel.isReplayMode())
+        {
+            this.fillClipActions(manager, context, area);
+        }
+
+        UIContextMenu menu = manager.create();
+
+        if (menu == null)
+        {
+            return false;
+        }
+
+        context.replaceContextMenu(menu);
+
+        return true;
+    }
+
+    private void fillClipActions(ContextMenuManager menu, UIContext context, Area area)
+    {
+        UIClip clip = this.filmPanel.parameters.getClipPanel();
+
+        if (clip == null || area.w <= 0 || area.h <= 0)
+        {
+            return;
+        }
+
+        float u = (context.mouseX - area.x) / (float) area.w;
+        float v = (context.mouseY - area.y) / (float) area.h;
+
+        clip.fillViewportContextMenu(menu, u, v);
+    }
+
+    /**
+     * Placing a replay where the click landed: on the block itself, or snapped to the block's
+     * center and axis-aligned while Shift is held. Adds nothing when the ray misses.
+     */
+    private void fillReplayPlacementActions(ContextMenuManager menu, UIContext context, Area area)
+    {
+        World world = MinecraftClient.getInstance().world;
+        Camera camera = this.filmPanel.getCamera();
+
+        BlockHitResult blockHitResult = RayTracing.rayTrace(
+            world,
+            RayTracing.fromVector3d(camera.position),
+            RayTracing.fromVector3f(
+                CameraUtils.getMouseDirection(camera.projection, camera.view, context.mouseX, context.mouseY, area.x, area.y, area.w, area.h)
+            ),
+            256F
+        );
+
+        if (blockHitResult.getType() == HitResult.Type.MISS)
+        {
+            return;
+        }
+
+        Vector3d vec = new Vector3d(blockHitResult.getPos().x, blockHitResult.getPos().y, blockHitResult.getPos().z);
+        boolean shift = Window.isShiftPressed();
+
+        if (shift)
+        {
+            vec = new Vector3d(Math.floor(vec.x) + 0.5D, Math.round(vec.y), Math.floor(vec.z) + 0.5D);
+        }
+
+        final Vector3d finalVec = vec;
+        float pitch = 0F;
+        float yaw = shift ? 0F : MathUtils.toDeg(camera.rotation.y);
+
+        menu.action(Icons.ADD, UIKeys.FILM_REPLAY_CONTEXT_ADD, () -> this.replaysList.replays.addReplay(finalVec, pitch, yaw));
+        menu.action(Icons.POINTER, UIKeys.FILM_REPLAY_CONTEXT_MOVE_HERE, () -> this.moveReplay(finalVec.x, finalVec.y, finalVec.z));
     }
 
     public void releaseViewport(UIContext context, boolean dragged)

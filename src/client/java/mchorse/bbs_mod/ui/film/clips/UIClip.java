@@ -60,6 +60,7 @@ import mchorse.bbs_mod.ui.framework.elements.input.text.UITextbox;
 import mchorse.bbs_mod.ui.utils.ScrollDirection;
 import mchorse.bbs_mod.ui.utils.UI;
 import mchorse.bbs_mod.ui.utils.UIConstants;
+import mchorse.bbs_mod.ui.utils.context.ContextMenuManager;
 import mchorse.bbs_mod.utils.clips.Clip;
 
 import java.util.HashMap;
@@ -319,6 +320,19 @@ public abstract class UIClip <T extends Clip> extends UIElement
     {
         this.fillData();
     }
+
+    /**
+     * Contribute this clip's actions to the viewport's right-click menu, aimed at the point that
+     * was clicked — given in normalized viewport coordinates (0 to 1, top-left origin), the same
+     * convention {@link mchorse.bbs_mod.graphics.DepthPicker} takes.
+     *
+     * Parameters that are picked out of the world rather than typed in belong here: the user is
+     * looking at the shot when they pick one, not at the number, and this way the pick lands
+     * exactly where they aimed instead of always at the center of the frame. Adding nothing (the
+     * default) leaves the menu empty, which the framework drops without showing anything.
+     */
+    public void fillViewportContextMenu(ContextMenuManager menu, float u, float v)
+    {}
 
     /**
      * Structural reconcile hook after external changes (paste, undo, viewport drags).

@@ -12,6 +12,7 @@ import mchorse.bbs_mod.ui.framework.elements.buttons.UIButton;
 import mchorse.bbs_mod.ui.framework.elements.buttons.UIToggle;
 import mchorse.bbs_mod.ui.framework.elements.input.UITrackpad;
 import mchorse.bbs_mod.ui.utils.AnchorPickers;
+import mchorse.bbs_mod.ui.utils.context.ContextMenuManager;
 import mchorse.bbs_mod.ui.utils.icons.Icons;
 import mchorse.bbs_mod.utils.RayTracing;
 import net.minecraft.client.MinecraftClient;
@@ -21,6 +22,7 @@ import net.minecraft.util.hit.HitResult;
 import net.minecraft.util.math.BlockPos;
 import net.minecraft.util.math.Vec3d;
 import net.minecraft.world.World;
+import org.joml.Vector3f;
 
 public class UILookClip extends UIClip<LookClip>
 {
@@ -68,17 +70,6 @@ public class UILookClip extends UIClip<LookClip>
         this.blockY = block[1];
         this.blockZ = block[2];
 
-        /* Ray-trace "look at" actions sit on each block field's own context menu (next to
-         * that field's keyframe-track actions) rather than on the block section as a whole */
-        for (UITrackpad field : block)
-        {
-            field.context((menu) ->
-            {
-                menu.action(Icons.VISIBLE, UIKeys.CAMERA_PANELS_CONTEXT_LOOK_COORDS, () -> this.rayTrace(false));
-                menu.action(Icons.BLOCK, UIKeys.CAMERA_PANELS_CONTEXT_LOOK_BLOCK, () -> this.rayTrace(true));
-            });
-        }
-
         this.relative = this.view(new UIToggle(UIKeys.CAMERA_PANELS_RELATIVE, false, (b) -> this.clip.relative.set(b.getValue())), this.clip.relative);
         this.relative.tooltip(UIKeys.CAMERA_PANELS_RELATIVE_TOOLTIP);
 
@@ -101,12 +92,34 @@ public class UILookClip extends UIClip<LookClip>
         this.panels.add(this.forward);
     }
 
-    private void rayTrace(boolean center)
+    /**
+     * The two ways of reading the look target out of the world sit on the viewport's
+     * right-click menu: they are aimed with the camera, so they belong where the user is
+     * aiming rather than on the block fields they happen to write into.
+     */
+    @Override
+    public void fillViewportContextMenu(ContextMenuManager menu, float u, float v)
     {
-        Camera camera = this.editor.getWorldCamera();
+        menu.action(Icons.VISIBLE, UIKeys.CAMERA_PANELS_CONTEXT_LOOK_COORDS, () -> this.rayTrace(false, u, v));
+        menu.action(Icons.BLOCK, UIKeys.CAMERA_PANELS_CONTEXT_LOOK_BLOCK, () -> this.rayTrace(true, u, v));
+    }
+
+    /**
+     * Cast a ray through the clicked point of the viewport and store what it hits — the
+     * center of the block for a block hit, the exact point for an entity hit.
+     */
+    private void rayTrace(boolean center, float u, float v)
+    {
+        /* Not getWorldCamera(): only this one carries the frame's actual view and projection
+         * (UIFilmPreview refreshes them from the panel's last render matrices), and it copies its
+         * pose off the world camera anyway. The world camera's own matrices are left at identity,
+         * which unprojects the cursor into a direction with no camera orientation in it at all. */
+        Camera camera = this.editor.getCamera();
         World world = MinecraftClient.getInstance().world;
 
-        HitResult result = RayTracing.rayTraceEntity(world, camera, 128);
+        /* Normalized viewport coordinates (top-left origin) to the NDC the camera ray expects */
+        Vector3f direction = camera.getMouseDirectionNormalized(2F * u - 1F, 1F - 2F * v);
+        HitResult result = RayTracing.rayTraceEntity(world, RayTracing.fromVector3d(camera.position), RayTracing.fromVector3f(direction), 128);
 
         /* The ray trace hits world coordinates, while the clip's target point is
          * stored relative to the film's relative coordinates */
