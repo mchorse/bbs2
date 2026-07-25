@@ -287,6 +287,7 @@ public class UIKeyframes extends UIElement
         this.keys().register(Keys.KEYFRAMES_SELECT_NEXT, () -> this.selectNextKeyframe(1)).category(category);
         this.keys().register(Keys.KEYFRAMES_SPREAD, this::spreadKeyframes).category(category);
         this.keys().register(Keys.KEYFRAMES_FLIP, this::flipKeyframes).category(category).active(canModify);
+        this.keys().register(Keys.KEYFRAMES_SHIFT, this::shiftToCursor).inside().category(category).active(canModify);
         this.keys().register(Keys.KEYFRAMES_ADJUST_VALUES, this::adjustValues).category(category);
         this.keys().register(Keys.KEYFRAMES_INTERP, this::openInterpolationMenu).inside().category(category).active(canModify);
     }
@@ -766,6 +767,50 @@ public class UIKeyframes extends UIElement
             sheet.channel.postNotify();
 
             /* Re-sort the channel (the flip reverses the order) and re-sync the selection indices */
+            sheet.sort();
+        }
+
+        this.getGraph().pickSelected();
+    }
+
+    /**
+     * Slide the selection along the timeline until its earliest keyframe sits on the playhead,
+     * the keyframe counterpart of the clip timeline's Shift+S. The offset is measured once over
+     * every track and applied to all of them, so a selection spanning several tracks keeps its
+     * shape instead of collapsing each track onto the cursor.
+     */
+    private void shiftToCursor()
+    {
+        float min = Float.MAX_VALUE;
+
+        for (UIKeyframeSheet sheet : this.getGraph().getSheets())
+        {
+            for (Keyframe keyframe : sheet.selection.getSelected())
+            {
+                min = Math.min(min, keyframe.getTick());
+            }
+        }
+
+        /* Nothing selected, or the selection already starts on the playhead */
+        if (min == Float.MAX_VALUE || min == this.getTick())
+        {
+            return;
+        }
+
+        float diff = this.getTick() - min;
+
+        for (UIKeyframeSheet sheet : this.getGraph().getSheets())
+        {
+            if (!sheet.selection.hasAny())
+            {
+                continue;
+            }
+
+            sheet.channel.preNotify();
+            sheet.setTickBy(diff, false);
+            sheet.channel.postNotify();
+
+            /* The shift carries keyframes past unselected ones, so re-sort and re-sync the indices */
             sheet.sort();
         }
 

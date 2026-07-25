@@ -803,6 +803,7 @@ public class UIKeys
     public static final IKey KEYFRAMES_KEYS_SELECT_TRACK_LEFT = L10n.lang("bbs.ui.keyframes.keys.select_track_left");
     public static final IKey KEYFRAMES_KEYS_SELECT_TRACK_RIGHT = L10n.lang("bbs.ui.keyframes.keys.select_track_right");
     public static final IKey KEYFRAMES_KEYS_SELECT_SAME = L10n.lang("bbs.ui.keyframes.keys.select_same");
+    public static final IKey KEYFRAMES_KEYS_SHIFT = L10n.lang("bbs.ui.keyframes.keys.shift");
     public static final IKey KEYFRAMES_KEYS_STACK_KEYFRAMES = L10n.lang("bbs.ui.keyframes.keys.stack_keyframes");
     public static final IKey KEYFRAMES_KEYS_TOGGLE_INTERP = L10n.lang("bbs.ui.keyframes.keys.toggle_interp");
     public static final IKey KEYFRAMES_SHAPES_CIRCLE = L10n.lang("bbs.ui.keyframes.shapes.circle");

@@ -1123,6 +1123,7 @@
 	"bbs.ui.keyframes.keys.select_track_left": "Выделить налево на текущей дорожке",
 	"bbs.ui.keyframes.keys.select_track_right": "Выделить направо на текущей дорожке",
 	"bbs.ui.keyframes.keys.select_same": "Выделить одинаковые",
+	"bbs.ui.keyframes.keys.shift": "Переместить ключевые кадры к курсору",
 	"bbs.ui.keyframes.keys.stack_keyframes": "Продублировать ключевые кадры",
 	"bbs.ui.keyframes.keys.toggle_interp": "Включить выбор интерполяции",
 	"bbs.ui.keyframes.shapes.circle": "Круг",

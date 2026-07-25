@@ -1123,6 +1123,7 @@
 	"bbs.ui.keyframes.keys.select_track_left": "Select to the left on current track",
 	"bbs.ui.keyframes.keys.select_track_right": "Select to the right on current track",
 	"bbs.ui.keyframes.keys.select_same": "Select by same value",
+	"bbs.ui.keyframes.keys.shift": "Shift keyframe(s) to cursor",
 	"bbs.ui.keyframes.keys.stack_keyframes": "Stack keyframes",
 	"bbs.ui.keyframes.keys.toggle_interp": "Toggle interpolation selection",
 	"bbs.ui.keyframes.shapes.circle": "Circle",
