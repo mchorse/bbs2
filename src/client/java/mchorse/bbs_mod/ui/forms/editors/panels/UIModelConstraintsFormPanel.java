@@ -154,7 +154,7 @@ public class UIModelConstraintsFormPanel extends UIFormPanel<ModelForm>
         }
 
         List<String> bones = new ArrayList<>(model.model.getSortedGroupKeysInHierarchyOrder());
-        bones.removeIf(model.config.disabledBones.get()::contains);
+        bones.removeIf(model.config.bones::isHidden);
         this.availableBones = bones;
 
         this.bones.displayNames(model.model::getGroupDisplayName);

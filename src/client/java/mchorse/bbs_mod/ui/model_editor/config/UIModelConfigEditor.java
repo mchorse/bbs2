@@ -6,7 +6,6 @@ import mchorse.bbs_mod.cubic.ModelInstance;
 import mchorse.bbs_mod.cubic.data.model.Model;
 import mchorse.bbs_mod.cubic.data.model.ModelGroup;
 import mchorse.bbs_mod.cubic.editor.ModelEditorData;
-import mchorse.bbs_mod.cubic.ik.ModelIKPhantoms;
 import mchorse.bbs_mod.cubic.model.ArmorSlot;
 import mchorse.bbs_mod.cubic.model.ArmorType;
 import mchorse.bbs_mod.cubic.model.View;
@@ -23,7 +22,6 @@ import mchorse.bbs_mod.ui.framework.elements.UISection;
 import mchorse.bbs_mod.ui.framework.elements.buttons.UIButton;
 import mchorse.bbs_mod.ui.framework.elements.buttons.UICirculate;
 import mchorse.bbs_mod.ui.framework.elements.buttons.UIToggle;
-import mchorse.bbs_mod.ui.framework.elements.context.UIColorContextMenu;
 import mchorse.bbs_mod.ui.framework.elements.context.UISearchListContextMenu;
 import mchorse.bbs_mod.ui.framework.elements.input.UITexturePicker;
 import mchorse.bbs_mod.ui.framework.elements.input.UITrackpad;
@@ -41,9 +39,7 @@ import mchorse.bbs_mod.utils.CollectionUtils;
 import mchorse.bbs_mod.utils.Direction;
 
 import java.util.List;
-import java.util.Map;
 import java.util.function.Consumer;
-import java.util.function.Supplier;
 
 /**
  * Configuration mode's sidebar: a form over every {@code config.json}
@@ -90,10 +86,8 @@ public class UIModelConfigEditor extends UIPanelBase<UIScrollView> implements IM
     private UITrackpad lookAtLimit;
 
     /* Bones */
-    private UIStringList disabledBones;
-    private UIStringList flippedParts;
-    private UIStringList pickingOverrides;
-    private UIStringList phantomGroups;
+    private UIScrollView bonesView;
+    private UIBoneConfigEditor bonesEditor;
 
     /* Sneaking pose */
     private UIScrollView poseView;
@@ -196,13 +190,18 @@ public class UIModelConfigEditor extends UIPanelBase<UIScrollView> implements IM
     /**
      * Route a viewport bone click in configuration mode: on the armor/held-items
      * tabs it attaches the active slot to the bone (so the gizmo has somewhere to
-     * hang), elsewhere it picks the sneaking pose bone.
+     * hang), on the bones tab it picks that bone for editing, elsewhere it picks
+     * the sneaking pose bone.
      */
     private void selectViewportBone(String bone)
     {
         if (this.isArmorSelected() || this.isItemsSelected())
         {
             this.selectSlotBone(bone);
+        }
+        else if (this.isBonesSelected())
+        {
+            this.bonesEditor.selectBone(bone);
         }
         else
         {
@@ -426,138 +425,10 @@ public class UIModelConfigEditor extends UIPanelBase<UIScrollView> implements IM
 
     private void createBones()
     {
-        this.disabledBones = new UIStringList(null);
-        this.disabledBones.background().h(UIStringList.DEFAULT_HEIGHT * 4);
-        this.disabledBones.context((menu) ->
-        {
-            menu.action(Icons.ADD, UIKeys.GENERAL_ADD, () ->
-            {
-                this.pickBone("", false, (bone) ->
-                {
-                    List<String> bones = this.config().disabledBones.get();
+        this.bonesEditor = new UIBoneConfigEditor(this);
 
-                    if (!bones.contains(bone))
-                    {
-                        this.editConfig((config) -> bones.add(bone));
-                        this.fillBones();
-                    }
-                });
-            });
-
-            String current = this.disabledBones.getCurrentFirst();
-
-            if (current != null)
-            {
-                menu.action(Icons.REMOVE, UIKeys.GENERAL_REMOVE, () ->
-                {
-                    this.editConfig((config) -> config.disabledBones.get().remove(current));
-                    this.fillBones();
-                });
-            }
-        });
-
-        this.phantomGroups = new UIStringList(null);
-        this.phantomGroups.background().h(UIStringList.DEFAULT_HEIGHT * 4);
-        this.phantomGroups.tooltip(UIKeys.MODEL_EDITOR_CONFIG_PHANTOM_GROUPS_TOOLTIP);
-        this.phantomGroups.context((menu) ->
-        {
-            menu.action(Icons.ADD, UIKeys.GENERAL_ADD, () ->
-            {
-                this.pickBone("", false, (bone) ->
-                {
-                    Map<String, String> groups = this.config().phantomGroups.get();
-
-                    if (!groups.containsKey(bone))
-                    {
-                        this.editConfig((config) -> groups.put(bone, ""));
-                        this.fillBones();
-                    }
-                });
-            });
-
-            String current = this.phantomGroups.getCurrentFirst();
-
-            if (current != null)
-            {
-                String bone = this.mapKey(current);
-
-                menu.action(Icons.BUCKET, UIKeys.MODEL_EDITOR_CONFIG_PHANTOM_COLOR, () -> this.pickPhantomColor(bone));
-                menu.action(Icons.REMOVE, UIKeys.GENERAL_REMOVE, () ->
-                {
-                    this.editConfig((config) -> config.phantomGroups.get().remove(bone));
-                    this.fillBones();
-                });
-            }
-        });
-
-        this.flippedParts = this.mapList(() -> this.config().flippedParts.get());
-        this.pickingOverrides = this.mapList(() -> this.config().pickingOverrides.get());
-
-        UIScrollView view = this.tab(UIKeys.MODEL_EDITOR_CONFIG_BONES, Icons.LIMB);
-
-        view.add(UI.label(UIKeys.MODEL_EDITOR_CONFIG_DISABLED_BONES), this.disabledBones);
-        view.add(UI.label(UIKeys.MODEL_EDITOR_CONFIG_PHANTOM_GROUPS), this.phantomGroups);
-        view.add(UI.label(UIKeys.MODEL_EDITOR_CONFIG_FLIPPED_PARTS), this.flippedParts);
-        view.add(UI.label(UIKeys.MODEL_EDITOR_CONFIG_PICKING_OVERRIDES), this.pickingOverrides);
-    }
-
-    /**
-     * A list editing a bone to bone string map: entries display as
-     * {@code a → b}, adding picks the two bones in sequence.
-     */
-    private UIStringList mapList(Supplier<Map<String, String>> map)
-    {
-        UIStringList list = new UIStringList(null);
-
-        list.background().h(UIStringList.DEFAULT_HEIGHT * 4);
-        list.context((menu) ->
-        {
-            menu.action(Icons.ADD, UIKeys.GENERAL_ADD, () ->
-            {
-                this.pickBone("", false, (from) -> this.pickBone("", false, (to) ->
-                {
-                    this.editConfig((config) -> map.get().put(from, to));
-                    this.fillBones();
-                }));
-            });
-
-            String current = list.getCurrentFirst();
-
-            if (current != null)
-            {
-                menu.action(Icons.REMOVE, UIKeys.GENERAL_REMOVE, () ->
-                {
-                    this.editConfig((config) -> map.get().remove(this.mapKey(current)));
-                    this.fillBones();
-                });
-            }
-        });
-
-        return list;
-    }
-
-    private String mapKey(String entry)
-    {
-        int arrow = entry.indexOf(" → ");
-
-        return arrow < 0 ? entry : entry.substring(0, arrow);
-    }
-
-    /**
-     * Color picker for a phantom group's overlay color: preset swatches plus the
-     * free-form picker; reset returns the group to the default controller green
-     * (stored as an empty value).
-     */
-    private void pickPhantomColor(String bone)
-    {
-        Integer parsed = ModelIKPhantoms.parseHex(this.config().phantomGroups.get().get(bone));
-        int initial = parsed != null ? parsed : ModelIKPhantoms.defaultColor();
-
-        this.getContext().replaceContextMenu(new UIColorContextMenu(UIColorContextMenu.PRESETS, initial, (color) ->
-        {
-            this.editConfig((config) -> config.phantomGroups.get().put(bone, color == null ? "" : String.format("%06x", color.getRGBColor() & 0xFFFFFF)));
-            this.fillBones();
-        }));
+        this.bonesView = this.tab(UIKeys.MODEL_EDITOR_CONFIG_BONES, Icons.LIMB);
+        this.bonesView.add(this.bonesEditor);
     }
 
     private void createSneakingPose()
@@ -587,12 +458,12 @@ public class UIModelConfigEditor extends UIPanelBase<UIScrollView> implements IM
 
     /* Editing plumbing */
 
-    private ValueModelConfig config()
+    public ValueModelConfig config()
     {
         return this.data.config;
     }
 
-    private IModel model()
+    public IModel model()
     {
         return this.data.getModelInstance().getModel();
     }
@@ -663,6 +534,12 @@ public class UIModelConfigEditor extends UIPanelBase<UIScrollView> implements IM
     public boolean isItemsSelected()
     {
         return this.view == this.itemsView;
+    }
+
+    /** Whether the bones tab is open — a viewport bone click picks that bone for editing while it is. */
+    public boolean isBonesSelected()
+    {
+        return this.view == this.bonesView;
     }
 
     /** Whether the first-person tab is the open one — the viewport shows the first-person arm preview while it is. */
@@ -789,10 +666,10 @@ public class UIModelConfigEditor extends UIPanelBase<UIScrollView> implements IM
         this.fillItems();
         this.fillFirstPerson();
         this.fillLookAt();
-        this.fillBones();
+        this.bonesEditor.fill();
 
         this.poseEditor.setPose(config.sneakingPose.get(), this.data.getModelInstance().getPoseGroup());
-        this.poseEditor.fillGroups(this.model(), config.flippedParts.get(), true);
+        this.poseEditor.fillGroups(this.model(), config.bones.getFlippedParts(), true);
 
         this.resize();
     }
@@ -904,35 +781,4 @@ public class UIModelConfigEditor extends UIPanelBase<UIScrollView> implements IM
         }
     }
 
-    private void fillBones()
-    {
-        this.disabledBones.clear();
-        this.phantomGroups.clear();
-        this.flippedParts.clear();
-        this.pickingOverrides.clear();
-
-        if (this.data == null)
-        {
-            return;
-        }
-
-        this.disabledBones.add(this.config().disabledBones.get());
-
-        for (Map.Entry<String, String> entry : this.config().phantomGroups.get().entrySet())
-        {
-            String color = entry.getValue();
-
-            this.phantomGroups.add(color == null || color.isEmpty() ? entry.getKey() : entry.getKey() + " → #" + color);
-        }
-
-        for (Map.Entry<String, String> entry : this.config().flippedParts.get().entrySet())
-        {
-            this.flippedParts.add(entry.getKey() + " → " + entry.getValue());
-        }
-
-        for (Map.Entry<String, String> entry : this.config().pickingOverrides.get().entrySet())
-        {
-            this.pickingOverrides.add(entry.getKey() + " → " + entry.getValue());
-        }
-    }
 }

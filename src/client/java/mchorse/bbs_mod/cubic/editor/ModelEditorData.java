@@ -141,17 +141,7 @@ public class ModelEditorData extends ValueGroup
             this.config.anchor.set(to);
         }
 
-        List<String> disabled = this.config.disabledBones.get();
-        int disabledIndex = disabled.indexOf(from);
-
-        if (disabledIndex >= 0)
-        {
-            disabled.set(disabledIndex, to);
-        }
-
-        this.renameInMap(this.config.phantomGroups.get(), from, to);
-        this.renameInMap(this.config.flippedParts.get(), from, to);
-        this.renameInMap(this.config.pickingOverrides.get(), from, to);
+        this.config.bones.rename(from, to);
 
         for (ArmorSlot slot : this.config.itemsMain.getSlots())
         {
@@ -184,24 +174,6 @@ public class ModelEditorData extends ValueGroup
         if (transform != null)
         {
             pose.transforms.put(to, transform);
-        }
-    }
-
-    private void renameInMap(Map<String, String> map, String from, String to)
-    {
-        String value = map.remove(from);
-
-        if (value != null)
-        {
-            map.put(to, value.equals(from) ? to : value);
-        }
-
-        for (Map.Entry<String, String> entry : map.entrySet())
-        {
-            if (entry.getValue().equals(from))
-            {
-                entry.setValue(to);
-            }
         }
     }
 

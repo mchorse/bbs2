@@ -7,7 +7,6 @@ import mchorse.bbs_mod.settings.values.core.ValueLink;
 import mchorse.bbs_mod.settings.values.core.ValuePose;
 import mchorse.bbs_mod.settings.values.core.ValueString;
 import mchorse.bbs_mod.settings.values.core.ValueStringList;
-import mchorse.bbs_mod.settings.values.core.ValueStringMap;
 import mchorse.bbs_mod.settings.values.misc.ValueVector3f;
 import mchorse.bbs_mod.settings.values.numeric.ValueBoolean;
 import mchorse.bbs_mod.settings.values.numeric.ValueFloat;
@@ -37,16 +36,10 @@ public class ValueModelConfig extends ValueGroup
     public final ValueVector3f scale = new ValueVector3f("scale", new Vector3f(1F));
     public final ValuePose sneakingPose = new ValuePose("sneaking_pose", new Pose());
     public final ValueString anchor = new ValueString("anchor", "");
-    public final ValueStringList disabledBones = new ValueStringList("disabledBones");
 
-    /* Selection-proxy groups for hard-to-click controls, mapped to their overlay color
-     * (hex RRGGBB; empty = the IK overlay's controller green). Their geometry renders —
-     * as solid unlit color, outside the texture pipeline — and is pickable ONLY while
-     * the IK debug view is active; it is hidden from every normal render. Pair with
-     * pickingOverrides to redirect the click to the actual bone. */
-    public final ValueStringMap phantomGroups = new ValueStringMap("phantom_groups");
-    public final ValueStringMap flippedParts = new ValueStringMap("flipped_parts");
-    public final ValueStringMap pickingOverrides = new ValueStringMap("picking_overrides");
+    /* Per-bone properties (hidden, phantom proxy, picking override, mirrored
+     * counterpart), keyed by bone name — see BoneConfig. */
+    public final ValueBoneConfigs bones = new ValueBoneConfigs("bones");
     public final ValueArmorSlotMap armorSlots = new ValueArmorSlotMap("armor_slots");
     public final ValueArmorSlot fpMain = new ValueArmorSlot("fp_main");
     public final ValueArmorSlot fpOffhand = new ValueArmorSlot("fp_offhand");
@@ -68,10 +61,7 @@ public class ValueModelConfig extends ValueGroup
         this.add(this.scale);
         this.add(this.sneakingPose);
         this.add(this.anchor);
-        this.add(this.disabledBones);
-        this.add(this.phantomGroups);
-        this.add(this.flippedParts);
-        this.add(this.pickingOverrides);
+        this.add(this.bones);
         this.add(this.armorSlots);
         this.add(this.fpMain);
         this.add(this.fpOffhand);
@@ -93,10 +83,7 @@ public class ValueModelConfig extends ValueGroup
         if (value == this.scale) return !this.scale.get().equals(1F, 1F, 1F);
         if (value == this.sneakingPose) return !this.sneakingPose.get().isEmpty();
         if (value == this.anchor) return !this.anchor.get().isEmpty();
-        if (value == this.disabledBones) return !this.disabledBones.get().isEmpty();
-        if (value == this.phantomGroups) return !this.phantomGroups.get().isEmpty();
-        if (value == this.flippedParts) return !this.flippedParts.get().isEmpty();
-        if (value == this.pickingOverrides) return !this.pickingOverrides.get().isEmpty();
+        if (value == this.bones) return !this.bones.isEmpty();
         if (value == this.armorSlots) return this.armorSlots.hasAny();
         if (value == this.fpMain) return this.fpMain.get() != null;
         if (value == this.fpOffhand) return this.fpOffhand.get() != null;
@@ -122,10 +109,7 @@ public class ValueModelConfig extends ValueGroup
         this.scale.resetToDefault();
         this.sneakingPose.resetToDefault();
         this.anchor.resetToDefault();
-        this.disabledBones.resetToDefault();
-        this.phantomGroups.resetToDefault();
-        this.flippedParts.resetToDefault();
-        this.pickingOverrides.resetToDefault();
+        this.bones.resetToDefault();
         this.armorSlots.resetToDefault();
         this.fpMain.resetToDefault();
         this.fpOffhand.resetToDefault();
@@ -133,5 +117,12 @@ public class ValueModelConfig extends ValueGroup
         this.animations.resetToDefault();
 
         super.fromData(data);
+
+        /* configs written before the per-bone rework spread those properties over four
+         * bone-keyed collections that no child value claims — fold them in afterwards */
+        if (data.isMap())
+        {
+            this.bones.migrate(data.asMap());
+        }
     }
 }

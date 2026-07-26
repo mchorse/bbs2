@@ -101,22 +101,19 @@
 			"r": [180, 0, 5.729]
 		}
 	},
-	"picking_overrides": {
-		"torso": "low_body"
-	},
-	"disabledBones": [
-		"body",
-		"torso",
-		"armor_chest",
-		"armor_leggings",
-		"armor_left_arm",
-		"armor_right_arm",
-		"armor_left_leg",
-		"armor_right_leg",
-		"armor_left_boot",
-		"armor_right_boot",
-		"armor_helmet",
-		"right_arm_item",
-		"left_arm_item"
-	]
+	"bones": {
+		"body": {"hidden": true},
+		"torso": {"hidden": true, "picking": "low_body"},
+		"armor_chest": {"hidden": true},
+		"armor_leggings": {"hidden": true},
+		"armor_left_arm": {"hidden": true},
+		"armor_right_arm": {"hidden": true},
+		"armor_left_leg": {"hidden": true},
+		"armor_right_leg": {"hidden": true},
+		"armor_left_boot": {"hidden": true},
+		"armor_right_boot": {"hidden": true},
+		"armor_helmet": {"hidden": true},
+		"right_arm_item": {"hidden": true},
+		"left_arm_item": {"hidden": true}
+	}
 }

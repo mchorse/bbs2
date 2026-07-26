@@ -10,6 +10,7 @@ import mchorse.bbs_mod.cubic.model.ArmorSlot;
 import mchorse.bbs_mod.cubic.model.ArmorType;
 import mchorse.bbs_mod.cubic.model.View;
 import mchorse.bbs_mod.cubic.model.bobj.BOBJModel;
+import mchorse.bbs_mod.cubic.model.config.BoneConfig;
 import mchorse.bbs_mod.cubic.model.config.ValueModelConfig;
 import mchorse.bbs_mod.cubic.render.CubicCubeRenderer;
 import mchorse.bbs_mod.cubic.render.CubicMatrixRenderer;
@@ -187,17 +188,7 @@ public class ModelInstance implements IModelInstance
      */
     public Map<String, String> getFlippedParts()
     {
-        Map<String, String> flipped = new HashMap<>();
-
-        for (Map.Entry<String, String> entry : this.config.flippedParts.get().entrySet())
-        {
-            if (!entry.getValue().trim().isEmpty())
-            {
-                flipped.put(entry.getKey(), entry.getValue());
-            }
-        }
-
-        return flipped;
+        return this.config.bones.getFlippedParts();
     }
 
     /** The configured armor attachment slots keyed by type; unset types are omitted. */
@@ -321,9 +312,7 @@ public class ModelInstance implements IModelInstance
      */
     public String getPickingBone(String bone)
     {
-        String override = this.config.pickingOverrides.get().get(bone);
-
-        return override == null || override.trim().isEmpty() ? bone : override;
+        return this.config.bones.getPicking(bone);
     }
 
     /**
@@ -336,16 +325,14 @@ public class ModelInstance implements IModelInstance
      */
     public void setPhantomGroupsVisible(boolean visible)
     {
-        Map<String, String> phantoms = this.config.phantomGroups.get();
-
-        if (phantoms.isEmpty() || !(this.model instanceof Model model))
+        if (!this.config.bones.hasPhantoms() || !(this.model instanceof Model model))
         {
             return;
         }
 
-        for (String id : phantoms.keySet())
+        for (Map.Entry<String, BoneConfig> entry : this.config.bones.get().entrySet())
         {
-            ModelGroup group = model.getGroup(id);
+            ModelGroup group = entry.getValue().phantom ? model.getGroup(entry.getKey()) : null;
 
             if (group != null)
             {

@@ -528,7 +528,7 @@ public class UIModelPhysicsFormPanel extends UIFormPanel<ModelForm>
         else
         {
             List<String> bones = new ArrayList<>(model.model.getSortedGroupKeysInHierarchyOrder());
-            bones.removeIf(model.config.disabledBones.get()::contains);
+            bones.removeIf(model.config.bones::isHidden);
             this.availableBones = bones;
 
             this.setElementsEnabled(true);

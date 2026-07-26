@@ -5,6 +5,7 @@ import mchorse.bbs_mod.cubic.ModelInstance;
 import mchorse.bbs_mod.cubic.data.model.Model;
 import mchorse.bbs_mod.cubic.data.model.ModelGroup;
 import mchorse.bbs_mod.cubic.data.model.ModelVertex;
+import mchorse.bbs_mod.cubic.model.config.BoneConfig;
 import mchorse.bbs_mod.cubic.render.CubicCubeRenderer;
 import mchorse.bbs_mod.cubic.render.CubicRenderer;
 import mchorse.bbs_mod.forms.forms.Form;
@@ -52,7 +53,7 @@ public final class ModelIKPhantoms
             return;
         }
 
-        Map<String, String> phantoms = instance.config.phantomGroups.get();
+        Map<String, BoneConfig> phantoms = getPhantoms(instance);
 
         if (phantoms.isEmpty())
         {
@@ -61,9 +62,9 @@ public final class ModelIKPhantoms
 
         Map<String, float[]> colors = new HashMap<>(phantoms.size() * 2);
 
-        for (Map.Entry<String, String> entry : phantoms.entrySet())
+        for (Map.Entry<String, BoneConfig> entry : phantoms.entrySet())
         {
-            colors.put(entry.getKey(), resolveColor(entry.getValue()));
+            colors.put(entry.getKey(), toColor(entry.getValue().phantomColor));
         }
 
         draw(stack, instance, model, colors);
@@ -82,7 +83,7 @@ public final class ModelIKPhantoms
             return;
         }
 
-        Map<String, String> phantoms = instance.config.phantomGroups.get();
+        Map<String, BoneConfig> phantoms = getPhantoms(instance);
 
         if (phantoms.isEmpty())
         {
@@ -100,6 +101,22 @@ public final class ModelIKPhantoms
         }
 
         draw(stack, instance, model, colors);
+    }
+
+    /** The model config's phantom-flagged bones, by name. */
+    private static Map<String, BoneConfig> getPhantoms(ModelInstance instance)
+    {
+        Map<String, BoneConfig> phantoms = new HashMap<>();
+
+        for (Map.Entry<String, BoneConfig> entry : instance.config.bones.get().entrySet())
+        {
+            if (entry.getValue().phantom)
+            {
+                phantoms.put(entry.getKey(), entry.getValue());
+            }
+        }
+
+        return phantoms;
     }
 
     /** One flat-colored draw of the phantom groups: flip them visible for the walk, emit through the position-color shader, hide them again. */
@@ -120,17 +137,10 @@ public final class ModelIKPhantoms
         instance.setPhantomGroupsVisible(false);
     }
 
-    /** The config color as render floats: hex RRGGBB (with or without {@code #}), empty/invalid = the overlay's controller green. */
-    private static float[] resolveColor(String value)
+    /** An RGB int as render floats. */
+    private static float[] toColor(int rgb)
     {
-        Integer hex = parseHex(value);
-
-        if (hex == null)
-        {
-            return ModelIKDebug.GOAL;
-        }
-
-        return new float[] {(hex >> 16 & 0xFF) / 255F, (hex >> 8 & 0xFF) / 255F, (hex & 0xFF) / 255F};
+        return new float[] {(rgb >> 16 & 0xFF) / 255F, (rgb >> 8 & 0xFF) / 255F, (rgb & 0xFF) / 255F};
     }
 
     /** Parses a phantom color value into an RGB int; {@code null} when empty or malformed (= use the default). */

@@ -200,7 +200,7 @@ public class ModelFormRenderer extends FormRenderer<ModelForm> implements ITicka
         }
 
         List<String> bones = new ArrayList<>(model.model.getSortedGroupKeysInHierarchyOrder());
-        bones.removeIf((bone) -> PoseBones.isHidden(model.config.disabledBones.get(), bone));
+        bones.removeIf((bone) -> PoseBones.isHidden(model.config.bones, bone));
 
         return bones;
     }

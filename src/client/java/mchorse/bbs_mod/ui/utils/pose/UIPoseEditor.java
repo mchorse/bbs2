@@ -1,6 +1,7 @@
 package mchorse.bbs_mod.ui.utils.pose;
 
 import mchorse.bbs_mod.cubic.IModel;
+import mchorse.bbs_mod.cubic.model.config.ValueBoneConfigs;
 import mchorse.bbs_mod.data.types.MapType;
 import mchorse.bbs_mod.settings.values.base.BaseValue;
 import mchorse.bbs_mod.ui.Keys;
@@ -269,7 +270,7 @@ public class UIPoseEditor extends UIElement
         this.fillGroups(model, flippedParts, reset, null);
     }
 
-    public void fillGroups(IModel model, Map<String, String> flippedParts, boolean reset, Collection<String> disabledBones)
+    public void fillGroups(IModel model, Map<String, String> flippedParts, boolean reset, ValueBoneConfigs bones)
     {
         this.model = model;
         this.flippedParts = flippedParts;
@@ -283,10 +284,10 @@ public class UIPoseEditor extends UIElement
             return;
         }
 
-        List<String> bones = new ArrayList<>(model.getSortedGroupKeysInHierarchyOrder());
+        List<String> groups = new ArrayList<>(model.getSortedGroupKeysInHierarchyOrder());
 
-        bones.removeIf((bone) -> PoseBones.isHidden(disabledBones, bone));
-        this.fillInGroups(bones, reset, false);
+        groups.removeIf((bone) -> PoseBones.isHidden(bones, bone));
+        this.fillInGroups(groups, reset, false);
     }
 
     private void fillInGroups(Collection<String> groups, boolean reset, boolean sort)

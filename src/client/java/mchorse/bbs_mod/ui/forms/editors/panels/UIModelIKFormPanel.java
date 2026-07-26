@@ -297,7 +297,7 @@ public class UIModelIKFormPanel extends UIFormPanel<ModelForm> implements IUITre
         else
         {
             List<String> bones = new ArrayList<>(model.model.getSortedGroupKeysInHierarchyOrder());
-            bones.removeIf(model.config.disabledBones.get()::contains);
+            bones.removeIf(model.config.bones::isHidden);
 
             this.bones.displayNames(model.model::getGroupDisplayName);
             this.bones.setList(bones);

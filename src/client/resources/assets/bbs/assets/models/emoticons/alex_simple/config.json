@@ -20,15 +20,15 @@
 			}
 		}
 	],
-	"disabledBones": [
-		"body",
-		"low_left_arm.end",
-		"low_right_arm.end",
-		"misc_bone_1",
-		"misc_bone_2",
-		"misc_bone_3",
-		"misc_gbone_1",
-		"misc_gbone_2",
-		"misc_gbone_3"
-	]
+	"bones": {
+		"body": {"hidden": true},
+		"low_left_arm.end": {"hidden": true},
+		"low_right_arm.end": {"hidden": true},
+		"misc_bone_1": {"hidden": true},
+		"misc_bone_2": {"hidden": true},
+		"misc_bone_3": {"hidden": true},
+		"misc_gbone_1": {"hidden": true},
+		"misc_gbone_2": {"hidden": true},
+		"misc_gbone_3": {"hidden": true}
+	}
 }

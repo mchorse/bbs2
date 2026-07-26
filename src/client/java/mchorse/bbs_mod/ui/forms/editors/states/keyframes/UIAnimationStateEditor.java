@@ -395,7 +395,7 @@ public class UIAnimationStateEditor extends UIElement
 
                 for (String bone : model.model.getGroupKeysInHierarchyOrder())
                 {
-                    if (PoseBones.isHidden(model.config.disabledBones.get(), bone))
+                    if (PoseBones.isHidden(model.config.bones, bone))
                     {
                         continue;
                     }
