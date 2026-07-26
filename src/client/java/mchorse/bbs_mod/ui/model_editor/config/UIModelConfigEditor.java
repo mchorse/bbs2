@@ -324,7 +324,7 @@ public class UIModelConfigEditor extends UIPanelBase<UIScrollView> implements IM
 
         this.armorView = this.tab(UIKeys.MODEL_EDITOR_CONFIG_ARMOR, Icons.USER);
 
-        this.armorView.add(this.armorTypes, this.armorSlot);
+        this.armorView.add(this.armorTypes.expand(), this.armorSlot);
     }
 
     private void createItems()
@@ -358,8 +358,7 @@ public class UIModelConfigEditor extends UIPanelBase<UIScrollView> implements IM
         this.itemSlot = new UISlotEditor(this, false);
 
         this.itemsView = this.tab(UIKeys.MODEL_EDITOR_CONFIG_ITEMS, Icons.BLOCK);
-
-        this.itemsView.add(this.itemsHand, this.itemsList, this.itemSlot);
+        this.itemsView.add(this.itemsHand, this.itemsList.expand(), this.itemSlot);
     }
 
     private void createFirstPerson()
@@ -434,6 +433,7 @@ public class UIModelConfigEditor extends UIPanelBase<UIScrollView> implements IM
     private void createSneakingPose()
     {
         this.poseEditor = new UISneakingPoseEditor(this);
+        this.poseEditor.groups.list.expandUntil(this.poseEditor);
 
         this.poseView = this.tab(UIKeys.MODEL_EDITOR_CONFIG_SNEAKING_POSE, Icons.POSE);
         this.poseView.add(this.poseEditor);

@@ -72,6 +72,8 @@ class UIBoneConfigEditor extends UIElement
         this.add(UI.row(this.phantomColor, this.phantom));
         this.add(UI.label(UIKeys.MODEL_EDITOR_CONFIG_BONE_PICKING).tooltip(UIKeys.MODEL_EDITOR_CONFIG_BONE_PICKING_TOOLTIP), this.picking);
         this.add(UI.label(UIKeys.MODEL_EDITOR_CONFIG_BONE_OPPOSITE).tooltip(UIKeys.MODEL_EDITOR_CONFIG_BONE_OPPOSITE_TOOLTIP), this.opposite);
+
+        this.bones.expandUntil(this);
     }
 
     /** The edited bone's configuration, or null when it has none stored yet. */

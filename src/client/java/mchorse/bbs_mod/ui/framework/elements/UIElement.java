@@ -12,8 +12,8 @@ import mchorse.bbs_mod.ui.framework.elements.utils.EventPropagation;
 import mchorse.bbs_mod.ui.framework.elements.utils.KeyframeAccent;
 import mchorse.bbs_mod.ui.framework.tooltips.ITooltip;
 import mchorse.bbs_mod.ui.framework.tooltips.LabelTooltip;
-import mchorse.bbs_mod.ui.utils.UIConstants;
 import mchorse.bbs_mod.ui.utils.Area;
+import mchorse.bbs_mod.ui.utils.UIConstants;
 import mchorse.bbs_mod.ui.utils.context.ContextMenuManager;
 import mchorse.bbs_mod.ui.utils.icons.Icons;
 import mchorse.bbs_mod.ui.utils.keys.KeybindManager;
@@ -48,6 +48,12 @@ public class UIElement implements IUIElement, IUndoElement
      * Element's margin (it's used only by layout resizers)
      */
     public final Margin margin = new Margin();
+
+    /**
+     * Whether this element should occupy the leftover space of its parent's
+     * layout (it's used only by layout resizers)
+     */
+    public boolean expand;
 
     /**
      * Flex resizer of this class
@@ -237,6 +243,23 @@ public class UIElement implements IUIElement, IUndoElement
     public boolean hasParent()
     {
         return this.parent != null;
+    }
+
+    public boolean hasAncestor(UIElement element)
+    {
+        UIElement child = this;
+
+        while (child != null)
+        {
+            child = child.getParent();
+
+            if (child == element)
+            {
+                return true;
+            }
+        }
+
+        return false;
     }
 
     public boolean isDescendant(UIElement element)
@@ -1063,6 +1086,34 @@ public class UIElement implements IUIElement, IUndoElement
         this.margin.bottom(bottom);
 
         return this;
+    }
+
+    public UIElement expand()
+    {
+        return this.expand(true);
+    }
+
+    public UIElement expand(boolean expand)
+    {
+        this.expand = expand;
+
+        return this;
+    }
+
+    public void expandUntil(UIElement element)
+    {
+        if (this.hasAncestor(element))
+        {
+            UIElement child = this;
+
+            child.expand();
+
+            while (child != element)
+            {
+                child = child.getParent();
+                child.expand();
+            }
+        }
     }
 
     /* Enabled methods */

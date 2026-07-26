@@ -74,6 +74,7 @@ public class UIModelFormPanel extends UIFormPanel<ModelForm>
         this.color.direction(Direction.LEFT);
         this.animate(this.color, () -> this.form.color);
         this.poseEditor = new UIModelPoseEditor(this::getFieldBinding);
+        this.poseEditor.groups.list.expandUntil(this.poseEditor);
         this.poseEditor.transform.barBackground();
         this.shapeKeys = new UIShapeKeys();
         this.shapeKeys.title.removeFromParent();

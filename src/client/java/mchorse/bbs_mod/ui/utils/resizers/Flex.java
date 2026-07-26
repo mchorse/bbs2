@@ -171,7 +171,17 @@ public class Flex implements IResizer
             return value;
         }
 
-        value = this.h.offset;
+        return this.getOwnH();
+    }
+
+    /**
+     * Height that comes from this flex's own units (offset, relative value,
+     * min/max), ignoring the post resizer. Layout resizers use this to find
+     * out the externally given height of their element.
+     */
+    public int getOwnH()
+    {
+        int value = this.h.offset;
 
         if (this.relative != null && this.h.value != 0)
         {

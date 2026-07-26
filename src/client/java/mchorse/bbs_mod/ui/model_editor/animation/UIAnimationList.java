@@ -50,6 +50,7 @@ public class UIAnimationList
                 menu.action(Icons.REMOVE, UIKeys.MODEL_EDITOR_ANIMATION_REMOVE, () -> this.removeAnimation(animation));
             }
         });
+        this.animations.expand();
     }
 
     public UIStringList getList()
