@@ -105,7 +105,6 @@ public class UIModelConfigEditor extends UIPanelBase<UIScrollView> implements IM
         this.createArmor();
         this.createItems();
         this.createFirstPerson();
-        this.createLookAt();
         this.createBones();
         this.createSneakingPose();
 
@@ -280,8 +279,9 @@ public class UIModelConfigEditor extends UIPanelBase<UIScrollView> implements IM
 
         UIScrollView view = this.tab(UIKeys.MODEL_EDITOR_CONFIG_GENERAL, Icons.GEAR);
 
-        /* Group the general tab into three collapsible sections: the toggles, the
-         * setup fields (pose group, anchor bone, texture) and the scale pair. */
+        /* Group the general tab into collapsible sections: the toggles, the
+         * setup fields (pose group, anchor bone, texture), the scale pair and
+         * the look at behavior. */
         UISection options = new UISection(UIKeys.MODEL_EDITOR_CONFIG_OPTIONS);
         options.rememberAs("model_editor_config_options");
         options.fields.add(this.procedural, this.culling, this.onCpu);
@@ -298,7 +298,7 @@ public class UIModelConfigEditor extends UIPanelBase<UIScrollView> implements IM
         scale.fields.add(UI.row(this.scaleX, this.scaleY, this.scaleZ));
         scale.fields.add(UI.label(UIKeys.MODEL_EDITOR_CONFIG_UI_SCALE), this.uiScale);
 
-        view.add(options, setup, scale);
+        view.add(options, setup, scale, this.createLookAt());
     }
 
     private UITrackpad scaleTrackpad(Consumer<Double> callback)
@@ -308,6 +308,57 @@ public class UIModelConfigEditor extends UIPanelBase<UIScrollView> implements IM
         trackpad.increment(0.1D);
 
         return trackpad;
+    }
+
+    private UISection createLookAt()
+    {
+        this.lookAtEnabled = new UIToggle(UIKeys.MODEL_EDITOR_CONFIG_ENABLED, (b) ->
+        {
+            this.editConfig((config) -> config.lookAt.set(b.getValue() ? new View() : null));
+            this.fillLookAt();
+        });
+        this.lookAtBone = new UIButton(UIKeys.GENERAL_PICK_BONE, (b) ->
+        {
+            View view = this.config().lookAt.get();
+
+            if (view != null)
+            {
+                this.pickBone(view.headBone, false, (bone) ->
+                {
+                    this.editConfig((config) -> view.headBone = bone);
+                    this.fillLookAt();
+                });
+            }
+        });
+        this.lookAtPitch = new UIToggle(UIKeys.MODEL_EDITOR_CONFIG_LOOK_AT_PITCH, (b) ->
+        {
+            View view = this.config().lookAt.get();
+
+            if (view != null)
+            {
+                this.editConfig((config) -> view.pitch = b.getValue());
+            }
+        });
+        this.lookAtLimit = new UITrackpad((v) ->
+        {
+            View view = this.config().lookAt.get();
+
+            if (view != null)
+            {
+                this.editConfig((config) -> view.constraint = v.floatValue());
+            }
+        });
+        this.lookAtLimit.limit(0D, 180D);
+
+        UISection lookAt = new UISection(UIKeys.MODEL_EDITOR_CONFIG_LOOK_AT);
+
+        lookAt.rememberAs("model_editor_config_look_at");
+        lookAt.fields.add(this.lookAtEnabled);
+        lookAt.fields.add(UI.label(UIKeys.MODEL_EDITOR_CONFIG_LOOK_AT_BONE), this.lookAtBone);
+        lookAt.fields.add(this.lookAtPitch);
+        lookAt.fields.add(UI.label(UIKeys.MODEL_EDITOR_CONFIG_LOOK_AT_LIMIT), this.lookAtLimit);
+
+        return lookAt;
     }
 
     private void createArmor()
@@ -372,54 +423,6 @@ public class UIModelConfigEditor extends UIPanelBase<UIScrollView> implements IM
         this.fpView = this.tab(UIKeys.MODEL_EDITOR_CONFIG_FIRST_PERSON, Icons.CAMERA);
 
         this.fpView.add(this.fpHand, this.fpSlot);
-    }
-
-    private void createLookAt()
-    {
-        this.lookAtEnabled = new UIToggle(UIKeys.MODEL_EDITOR_CONFIG_ENABLED, (b) ->
-        {
-            this.editConfig((config) -> config.lookAt.set(b.getValue() ? new View() : null));
-            this.fillLookAt();
-        });
-        this.lookAtBone = new UIButton(UIKeys.GENERAL_PICK_BONE, (b) ->
-        {
-            View view = this.config().lookAt.get();
-
-            if (view != null)
-            {
-                this.pickBone(view.headBone, false, (bone) ->
-                {
-                    this.editConfig((config) -> view.headBone = bone);
-                    this.fillLookAt();
-                });
-            }
-        });
-        this.lookAtPitch = new UIToggle(UIKeys.MODEL_EDITOR_CONFIG_LOOK_AT_PITCH, (b) ->
-        {
-            View view = this.config().lookAt.get();
-
-            if (view != null)
-            {
-                this.editConfig((config) -> view.pitch = b.getValue());
-            }
-        });
-        this.lookAtLimit = new UITrackpad((v) ->
-        {
-            View view = this.config().lookAt.get();
-
-            if (view != null)
-            {
-                this.editConfig((config) -> view.constraint = v.floatValue());
-            }
-        });
-        this.lookAtLimit.limit(0D, 180D);
-
-        UIScrollView view = this.tab(UIKeys.MODEL_EDITOR_CONFIG_LOOK_AT, Icons.LOOKING);
-
-        view.add(this.lookAtEnabled);
-        view.add(UI.label(UIKeys.MODEL_EDITOR_CONFIG_LOOK_AT_BONE), this.lookAtBone);
-        view.add(this.lookAtPitch);
-        view.add(UI.label(UIKeys.MODEL_EDITOR_CONFIG_LOOK_AT_LIMIT), this.lookAtLimit);
     }
 
     private void createBones()
