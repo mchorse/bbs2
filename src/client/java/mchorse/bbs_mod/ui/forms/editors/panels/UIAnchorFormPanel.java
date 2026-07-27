@@ -60,7 +60,7 @@ public class UIAnchorFormPanel extends UIFormPanel<Form>
         this.scale = new UIToggle(UIKeys.TRANSFORMS_SCALE, (b) -> this.editValue(this.form.anchor, (anchor) -> anchor.scale = b.getValue()));
         this.animate(this.scale, () -> this.form.anchor, () -> false, (Anchor anchor) -> this.scale.setValue(anchor.scale));
 
-        this.transform = new UIPropTransform().barBackground();
+        this.transform = new UIPropTransform();
         this.transform.enableHotkeys();
         this.decorateAnimatable(this.transform, () -> this.form.anchor);
         this.transform.callbacks(

@@ -32,7 +32,6 @@ public class UIPropTransform extends UITransform
     private UIIcon spaceParent;
     private UIIcon spaceLocal;
     private UIIcon spaceWorld;
-    private boolean spacesBarBackground;
 
     public UIPropTransform()
     {
@@ -52,14 +51,6 @@ public class UIPropTransform extends UITransform
 
         this.prepend(this.spacesBar);
         this.h(4 * UIConstants.CONTROL_HEIGHT);
-    }
-
-    /** Give the spaces bar a backdrop — for hosts where the panel floats over the preview. */
-    public UIPropTransform barBackground()
-    {
-        this.spacesBarBackground = true;
-
-        return this;
     }
 
     /* Covariant overrides so the fluent builders keep the widget type for host chains. */
@@ -118,16 +109,5 @@ public class UIPropTransform extends UITransform
         }).strict().active(enabled).category(UIKeys.TRANSFORMS_KEYS_CATEGORY);
 
         return this;
-    }
-
-    @Override
-    public void render(UIContext context)
-    {
-        if (this.spacesBarBackground)
-        {
-            this.spacesBar.area.render(context.batcher, Colors.A50);
-        }
-
-        super.render(context);
     }
 }

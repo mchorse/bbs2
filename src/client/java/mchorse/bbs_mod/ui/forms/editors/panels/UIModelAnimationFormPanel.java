@@ -111,7 +111,7 @@ public abstract class UIModelAnimationFormPanel extends UIFormPanel<ModelForm>
             UIModelAnimationFormPanel.this.animate(this.scale, anchor, () -> false, (Anchor a) -> this.scale.setValue(a != null && a.scale));
 
             /* No viewport gizmo (targets don't re-parent the form): numeric offset only, so no enableHotkeys/hotkeyDrag */
-            this.transform = new UIPropTransform().barBackground();
+            this.transform = new UIPropTransform();
             UIModelAnimationFormPanel.this.decorateAnimatable(this.transform, anchor);
             this.transform.callbacks(
                 () ->

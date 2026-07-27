@@ -60,7 +60,7 @@ public class UIGeneralFormPanel extends UIFormPanel<Form>
         this.animate(this.uiScale, () -> this.form.uiScale);
         this.name = new UITextbox(120, (t) -> this.form.name.set(t));
 
-        this.transform = new UIPropTransform().barBackground();
+        this.transform = new UIPropTransform();
         this.animate(this.transform, () -> this.form.transform);
         this.transform.enableHotkeys();
 
