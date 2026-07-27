@@ -3,7 +3,10 @@ package mchorse.bbs_mod.ui.framework.elements.layout;
 import mchorse.bbs_mod.BBSColors;
 import mchorse.bbs_mod.l10n.keys.IKey;
 import mchorse.bbs_mod.settings.values.base.BaseValue;
-import mchorse.bbs_mod.settings.values.ui.EditorLayoutNode;
+import mchorse.bbs_mod.settings.values.ui.layout.EditorLayoutNode;
+import mchorse.bbs_mod.settings.values.ui.layout.PanelNode;
+import mchorse.bbs_mod.settings.values.ui.layout.SplitterNode;
+import mchorse.bbs_mod.settings.values.ui.layout.StackNode;
 import mchorse.bbs_mod.ui.framework.UIContext;
 import mchorse.bbs_mod.ui.framework.elements.IUIElement;
 import mchorse.bbs_mod.ui.framework.elements.UIElement;
@@ -247,12 +250,12 @@ public class UIDockLayout extends UIElement
         this.source.setRoot(root);
     }
 
-    private List<EditorLayoutNode.SplitterNode> layoutSplitters()
+    private List<SplitterNode> layoutSplitters()
     {
         return this.source.getSplitters();
     }
 
-    private List<EditorLayoutNode.SplitterNode> layoutSplittersForWrite()
+    private List<SplitterNode> layoutSplittersForWrite()
     {
         return this.source.getSplittersForWrite();
     }
@@ -418,7 +421,7 @@ public class UIDockLayout extends UIElement
             {
                 if (anchor == null)
                 {
-                    out = new EditorLayoutNode.PanelNode(id);
+                    out = new PanelNode(id);
                     anchor = id;
                 }
                 else
@@ -433,17 +436,17 @@ public class UIDockLayout extends UIElement
 
     private void collectPanelIds(EditorLayoutNode node, HashSet<String> out)
     {
-        if (node instanceof EditorLayoutNode.PanelNode)
+        if (node instanceof PanelNode)
         {
-            out.add(((EditorLayoutNode.PanelNode) node).getPanelId());
+            out.add(((PanelNode) node).getPanelId());
         }
-        else if (node instanceof EditorLayoutNode.StackNode)
+        else if (node instanceof StackNode)
         {
-            out.addAll(((EditorLayoutNode.StackNode) node).getPanelIds());
+            out.addAll(((StackNode) node).getPanelIds());
         }
-        else if (node instanceof EditorLayoutNode.SplitterNode)
+        else if (node instanceof SplitterNode)
         {
-            EditorLayoutNode.SplitterNode s = (EditorLayoutNode.SplitterNode) node;
+            SplitterNode s = (SplitterNode) node;
             this.collectPanelIds(s.getFirst(), out);
             this.collectPanelIds(s.getSecond(), out);
         }
@@ -459,7 +462,7 @@ public class UIDockLayout extends UIElement
             this.setLayoutRoot(root);
         }
 
-        List<EditorLayoutNode.SplitterNode> splitters = this.layoutSplitters();
+        List<SplitterNode> splitters = this.layoutSplitters();
 
         if (resize && splitters.size() == this.splitterHandles.size())
         {
@@ -717,7 +720,7 @@ public class UIDockLayout extends UIElement
 
         BaseValue.edit(this.source.value(), (__) ->
         {
-            List<EditorLayoutNode.SplitterNode> splitters = this.layoutSplittersForWrite();
+            List<SplitterNode> splitters = this.layoutSplittersForWrite();
 
             for (int draggedIndex : this.draggedSplitterIndices)
             {
@@ -728,7 +731,7 @@ public class UIDockLayout extends UIElement
         this.setupFlex(true);
     }
 
-    private void applySplitterRatioFromMouse(List<EditorLayoutNode.SplitterNode> splitters, int index, int mouseX, int mouseY)
+    private void applySplitterRatioFromMouse(List<SplitterNode> splitters, int index, int mouseX, int mouseY)
     {
         if (index < 0 || index >= splitters.size())
         {
@@ -764,7 +767,7 @@ public class UIDockLayout extends UIElement
 
     private Vector2i getSplitterHandleReferencePosition(int index)
     {
-        List<EditorLayoutNode.SplitterNode> splitters = this.layoutSplitters();
+        List<SplitterNode> splitters = this.layoutSplitters();
 
         if (index < 0 || index >= this.splitterHandleInfos.size() || index >= splitters.size())
         {
@@ -863,9 +866,9 @@ public class UIDockLayout extends UIElement
 
     private void collectDockStacks(EditorLayoutNode node, float x, float y, float w, float h, List<DockStackInfo> out)
     {
-        if (node instanceof EditorLayoutNode.PanelNode)
+        if (node instanceof PanelNode)
         {
-            String panelId = ((EditorLayoutNode.PanelNode) node).getPanelId();
+            String panelId = ((PanelNode) node).getPanelId();
             List<String> ids = new ArrayList<>();
             ids.add(panelId);
             out.add(new DockStackInfo(ids, panelId, x, y, w, h));
@@ -873,20 +876,20 @@ public class UIDockLayout extends UIElement
             return;
         }
 
-        if (node instanceof EditorLayoutNode.StackNode)
+        if (node instanceof StackNode)
         {
-            EditorLayoutNode.StackNode stack = (EditorLayoutNode.StackNode) node;
+            StackNode stack = (StackNode) node;
             out.add(new DockStackInfo(new ArrayList<>(stack.getPanelIds()), stack.getActivePanelId(), x, y, w, h));
 
             return;
         }
 
-        if (!(node instanceof EditorLayoutNode.SplitterNode))
+        if (!(node instanceof SplitterNode))
         {
             return;
         }
 
-        EditorLayoutNode.SplitterNode splitter = (EditorLayoutNode.SplitterNode) node;
+        SplitterNode splitter = (SplitterNode) node;
 
         if (splitter.isHorizontal())
         {

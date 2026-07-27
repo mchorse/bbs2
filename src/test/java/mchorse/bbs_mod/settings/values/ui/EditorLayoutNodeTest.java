@@ -1,8 +1,9 @@
 package mchorse.bbs_mod.settings.values.ui;
 
-import mchorse.bbs_mod.settings.values.ui.EditorLayoutNode.PanelNode;
-import mchorse.bbs_mod.settings.values.ui.EditorLayoutNode.SplitterNode;
-import mchorse.bbs_mod.settings.values.ui.EditorLayoutNode.StackNode;
+import mchorse.bbs_mod.settings.values.ui.layout.EditorLayoutNode;
+import mchorse.bbs_mod.settings.values.ui.layout.PanelNode;
+import mchorse.bbs_mod.settings.values.ui.layout.SplitterNode;
+import mchorse.bbs_mod.settings.values.ui.layout.StackNode;
 
 import org.junit.jupiter.api.Test;
 

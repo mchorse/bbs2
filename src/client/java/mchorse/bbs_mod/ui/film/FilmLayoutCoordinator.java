@@ -3,14 +3,16 @@ package mchorse.bbs_mod.ui.film;
 import mchorse.bbs_mod.BBSSettings;
 import mchorse.bbs_mod.data.types.MapType;
 import mchorse.bbs_mod.settings.values.base.BaseValue;
-import mchorse.bbs_mod.settings.values.ui.EditorLayoutNode;
+import mchorse.bbs_mod.settings.values.ui.layout.EditorLayoutNode;
 import mchorse.bbs_mod.settings.values.ui.ValueEditorLayout;
+import mchorse.bbs_mod.settings.values.ui.layout.PanelNode;
+import mchorse.bbs_mod.settings.values.ui.layout.SplitterNode;
+import mchorse.bbs_mod.settings.values.ui.layout.StackNode;
 import mchorse.bbs_mod.ui.UIKeys;
-import mchorse.bbs_mod.ui.framework.UIContext;
+import mchorse.bbs_mod.ui.dashboard.utils.UILayoutCoordinator;
 import mchorse.bbs_mod.ui.framework.elements.UIElement;
 import mchorse.bbs_mod.ui.framework.elements.buttons.UIIcon;
 import mchorse.bbs_mod.ui.framework.elements.layout.ILayoutSource;
-import mchorse.bbs_mod.ui.framework.elements.layout.UIDockLayout;
 import mchorse.bbs_mod.ui.utils.context.ContextMenuManager;
 import mchorse.bbs_mod.ui.utils.icons.Icons;
 import mchorse.bbs_mod.ui.utils.presets.UICopyPasteController;
@@ -20,19 +22,19 @@ import java.util.HashSet;
 import java.util.List;
 
 /**
- * Owns the film editor's {@link UIDockLayout} and everything about the dock's
- * layout tree: the two-layout {@link ILayoutSource} binding (the camera and
- * replay sub-editors each keep their own arrangement, switched live by
- * {@link #getCurrentFilmLayoutEditor()}), the required-panel {@code ensure} for
- * older saved layouts, layout presets, the separate-layouts toggle, and the
- * lock/unlock button with its context menu.
+ * The film editor's layout configuration on top of the shared {@link UILayoutCoordinator}:
+ * the camera/replay two-layout {@link ILayoutSource} binding (each sub-editor keeps its own
+ * arrangement, switched live by {@link #getCurrentFilmLayoutEditor()}), the required-panel
+ * {@code ensure} for older saved layouts, the film presets backend, the separate-layouts
+ * toggle (added into the lock menu) and the film-specific reset. The dock, the lock button
+ * and the presets/reset menu skeleton live in {@link UILayoutCoordinator} (shared with the
+ * particle editor).
  *
- * <p>The panel keeps the higher-level concerns the dock only triggers — which
- * sub-editor is shown ({@code showPanel}/mode), sub-editor visibility, splash
- * and the per-film timeline view/scroll persistence — and reaches in here for
- * the dock operations it needs (relayout, activate a panel, is the clip editor
- * up). The dock's {@code onChanged}/{@code onSplitterDragEnd}/{@code gate}
- * callbacks route back to the panel, which owns that follow-up state.</p>
+ * <p>The panel keeps the higher-level concerns the dock only triggers — which sub-editor is
+ * shown ({@code showPanel}/mode), sub-editor visibility, splash and the per-film timeline
+ * view/scroll persistence — and reaches in here for the dock operations it needs (relayout,
+ * activate a panel, is the clip editor up). The dock's {@code onChanged}/{@code onSplitterDragEnd}/
+ * {@code gate} callbacks route back to the panel, which owns that follow-up state.</p>
  */
 public class FilmLayoutCoordinator
 {
@@ -43,92 +45,92 @@ public class FilmLayoutCoordinator
     private static final String PANEL_PROPERTIES_ID = "properties";
 
     private final UIFilmPanel panel;
-    private final UIDockLayout dock;
-    private final UICopyPasteController layoutPresetsController;
-
-    /* Layout control: click toggles the lock, right-click opens presets/bind/reset */
-    private final UIIcon layoutLock;
+    private final UILayoutCoordinator coordinator;
 
     public FilmLayoutCoordinator(UIFilmPanel panel, UIElement clipEditorCell)
     {
         this.panel = panel;
 
-        /* Dockable layout shared with the particle editor. The film supplies the two-layout source
-         * (camera/replay with binding), the preview, the required-panel ensure for older
-         * layouts, and follow-ups that re-sync sub-editor visibility and preview sizing.
-         * Built before the lock button below, whose callbacks capture the dock. */
-        this.dock = new UIDockLayout();
-        this.dock.full(panel.editor);
-        this.dock.source(this.createFilmLayoutSource())
+        /* Shared dock/lock/presets, configured for the film: the two-layout source (camera/replay
+         * with binding), the preview + panels, the required-panel ensure for older layouts, the
+         * follow-ups that re-sync sub-editor visibility and preview sizing, film layout presets,
+         * the separate-layouts toggle (extra lock-menu action) and the film reset. */
+        this.coordinator = new UILayoutCoordinator(panel, panel.editor)
+            .source(this.createFilmLayoutSource())
             .gate(panel::hasFilmInCurrentTab)
             .ensure(this::ensureFilmLayoutPanels)
             .onChanged(panel::onDockLayoutChanged)
-            .onSplitterDragEnd(panel::applyPreviewSizeToBBS);
-        this.dock.addPanel(PANEL_PREVIEW_ID, panel.preview, Icons.VIDEO_CAMERA, UIKeys.FILM_PANEL_PREVIEW);
-        this.dock.addPanel(PANEL_CLIP_EDITOR_ID, clipEditorCell, Icons.FILM, UIKeys.FILM_PANEL_CLIP_EDITOR);
-        this.dock.addPanel(PANEL_DOPESHEET_ID, panel.replayEditor, Icons.CURVES, UIKeys.FILM_PANEL_DOPESHEET);
-        this.dock.addPanel(PANEL_REPLAYS_LIST_ID, panel.replayEditor.replaysList, Icons.LIST, UIKeys.FILM_PANEL_REPLAYS);
-        this.dock.addPanel(PANEL_PROPERTIES_ID, panel.parameters, Icons.PROPERTIES, UIKeys.FILM_PANEL_PROPERTIES);
-
-        this.layoutPresetsController = new UICopyPasteController(PresetManager.LAYOUTS, "_CopyFilmLayout")
-            .supplier(this::getFilmLayoutPresetData)
-            .consumer(this::applyFilmLayoutFromPreset);
-
-        this.layoutLock = new UIIcon(() -> this.dock.isLocked() ? Icons.LOCKED : Icons.UNLOCKED, (b) -> this.dock.toggleLock());
-        this.layoutLock.context(this::fillLayoutContextMenu);
+            .onSplitterDragEnd(panel::applyPreviewSizeToBBS)
+            .addPanel(PANEL_PREVIEW_ID, panel.preview, Icons.VIDEO_CAMERA, UIKeys.FILM_PANEL_PREVIEW)
+            .addPanel(PANEL_CLIP_EDITOR_ID, clipEditorCell, Icons.FILM, UIKeys.FILM_PANEL_CLIP_EDITOR)
+            .addPanel(PANEL_DOPESHEET_ID, panel.replayEditor, Icons.CURVES, UIKeys.FILM_PANEL_DOPESHEET)
+            .addPanel(PANEL_REPLAYS_LIST_ID, panel.replayEditor.replaysList, Icons.LIST, UIKeys.FILM_PANEL_REPLAYS)
+            .addPanel(PANEL_PROPERTIES_ID, panel.parameters, Icons.PROPERTIES, UIKeys.FILM_PANEL_PROPERTIES)
+            .presets(new UICopyPasteController(PresetManager.LAYOUTS, "_CopyFilmLayout")
+                .supplier(this::getFilmLayoutPresetData)
+                .consumer(this::applyFilmLayoutFromPreset))
+            .reset(this::resetFilmLayout)
+            .extraMenu(this::fillSeparateLayoutsAction);
     }
 
     /**
-     * Build the dock's element tree and attach it to the panel's editor area. Called
-     * after the panel has stored this coordinator, because {@link UIDockLayout#mount()}
-     * eagerly fires the {@code onChanged} callback, which routes back through the panel
-     * into {@link #isClipEditorActive()} — the coordinator reference must already be set.
+     * Build the dock's element tree and attach it to the panel's editor area. Called after the
+     * panel has stored this coordinator, because the mount eagerly fires the {@code onChanged}
+     * callback, which routes back through the panel into {@link #isClipEditorActive()}.
      */
     public void mount()
     {
-        this.dock.mount();
-        this.panel.editor.add(this.dock);
+        this.coordinator.mount();
     }
 
-    /** The lock/unlock top-bar button (also opens the presets/bind/reset menu). */
+    /* Dock chrome — delegated to the shared coordinator (the panel's API is unchanged) */
+
     public UIIcon getLayoutLock()
     {
-        return this.layoutLock;
+        return this.coordinator.getLayoutLock();
     }
 
     public boolean isLocked()
     {
-        return this.dock.isLocked();
+        return this.coordinator.isLocked();
     }
 
     /** Recompute the dock flex tree (after a resize, layout switch or film load). */
     public void relayout()
     {
-        this.dock.setupFlex(true);
+        this.coordinator.relayout();
     }
 
     public boolean cycleDockStackTab(int direction)
     {
-        return this.dock.cycleDockStackTab(direction);
+        return this.coordinator.cycleDockStackTab(direction);
     }
 
     /** Bring the dopesheet dock panel forward when it's tucked behind a stack tab. */
     public void activateDopesheetPanel()
     {
-        this.dock.activatePanel(PANEL_DOPESHEET_ID);
+        this.coordinator.activatePanel(PANEL_DOPESHEET_ID);
     }
 
     /** Bring the properties dock panel forward when it's tucked behind a stack tab. */
     public void activatePropertiesPanel()
     {
-        this.dock.activatePanel(PANEL_PROPERTIES_ID);
+        this.coordinator.activatePanel(PANEL_PROPERTIES_ID);
     }
 
     /** Whether the clip editor cell is the active panel in its stack. */
     public boolean isClipEditorActive()
     {
-        return this.dock.isPanelActive(PANEL_CLIP_EDITOR_ID);
+        return this.coordinator.isPanelActive(PANEL_CLIP_EDITOR_ID);
     }
+
+    /** The active sub-editor's saved layout root (camera or replay); used to detect layout swaps. */
+    public EditorLayoutNode getCurrentLayoutRoot()
+    {
+        return this.getFilmLayoutSettings().getFilmLayoutRoot(this.getCurrentFilmLayoutEditor());
+    }
+
+    /* Film-specific layout configuration */
 
     /**
      * The film's layout source for the shared dock. Both sub-editors (camera and replay) keep their
@@ -159,13 +161,13 @@ public class FilmLayoutCoordinator
             }
 
             @Override
-            public List<EditorLayoutNode.SplitterNode> getSplitters()
+            public List<SplitterNode> getSplitters()
             {
                 return FilmLayoutCoordinator.this.getCurrentFilmSplitters();
             }
 
             @Override
-            public List<EditorLayoutNode.SplitterNode> getSplittersForWrite()
+            public List<SplitterNode> getSplittersForWrite()
             {
                 return FilmLayoutCoordinator.this.getCurrentFilmSplittersForWrite();
             }
@@ -188,25 +190,25 @@ public class FilmLayoutCoordinator
         return BBSSettings.editorLayoutSettings;
     }
 
-    /** The active sub-editor's saved layout root (camera or replay); used to detect layout swaps. */
-    public EditorLayoutNode getCurrentLayoutRoot()
-    {
-        return this.getFilmLayoutSettings().getFilmLayoutRoot(this.getCurrentFilmLayoutEditor());
-    }
-
     private void setCurrentLayoutRoot(EditorLayoutNode root)
     {
         this.getFilmLayoutSettings().setFilmLayoutRoot(this.getCurrentFilmLayoutEditor(), root);
     }
 
-    private List<EditorLayoutNode.SplitterNode> getCurrentFilmSplitters()
+    private List<SplitterNode> getCurrentFilmSplitters()
     {
         return this.getFilmLayoutSettings().getFilmSplitters(this.getCurrentFilmLayoutEditor());
     }
 
-    private List<EditorLayoutNode.SplitterNode> getCurrentFilmSplittersForWrite()
+    private List<SplitterNode> getCurrentFilmSplittersForWrite()
     {
         return this.getFilmLayoutSettings().getFilmSplittersForWrite(this.getCurrentFilmLayoutEditor());
+    }
+
+    /** The separate camera/replay layouts toggle, inserted into the lock button's context menu. */
+    private void fillSeparateLayoutsAction(ContextMenuManager menu)
+    {
+        menu.action(Icons.LINK, UIKeys.FILM_LAYOUT_SEPARATE, this.areFilmLayoutsSeparate(), this::toggleFilmLayoutsSeparate);
     }
 
     private boolean areFilmLayoutsSeparate()
@@ -219,7 +221,7 @@ public class FilmLayoutCoordinator
         ValueEditorLayout layout = this.getFilmLayoutSettings();
 
         layout.setFilmLayoutsSeparate(!layout.isFilmLayoutsSeparate(), this.getCurrentFilmLayoutEditor());
-        this.dock.refresh();
+        this.coordinator.refresh();
     }
 
     private MapType getFilmLayoutPresetData()
@@ -230,13 +232,13 @@ public class FilmLayoutCoordinator
     private void applyFilmLayoutFromPreset(MapType data, int mouseX, int mouseY)
     {
         this.getFilmLayoutSettings().applyFilmLayoutData(data);
-        this.dock.refresh();
+        this.coordinator.refresh();
     }
 
     private void resetFilmLayout()
     {
         this.getFilmLayoutSettings().resetFilmLayoutToDefault();
-        this.dock.refresh();
+        this.coordinator.refresh();
     }
 
     private EditorLayoutNode ensureFilmLayoutPanels(EditorLayoutNode root)
@@ -273,37 +275,19 @@ public class FilmLayoutCoordinator
 
     private void collectPanelIds(EditorLayoutNode node, HashSet<String> out)
     {
-        if (node instanceof EditorLayoutNode.PanelNode)
+        if (node instanceof PanelNode)
         {
-            out.add(((EditorLayoutNode.PanelNode) node).getPanelId());
+            out.add(((PanelNode) node).getPanelId());
         }
-        else if (node instanceof EditorLayoutNode.StackNode)
+        else if (node instanceof StackNode)
         {
-            out.addAll(((EditorLayoutNode.StackNode) node).getPanelIds());
+            out.addAll(((StackNode) node).getPanelIds());
         }
-        else if (node instanceof EditorLayoutNode.SplitterNode)
+        else if (node instanceof SplitterNode)
         {
-            EditorLayoutNode.SplitterNode s = (EditorLayoutNode.SplitterNode) node;
+            SplitterNode s = (SplitterNode) node;
             this.collectPanelIds(s.getFirst(), out);
             this.collectPanelIds(s.getSecond(), out);
         }
-    }
-
-    /**
-     * The lock/unlock button's context menu: the remaining layout actions
-     * (presets, editor binding, reset) live here instead of as their own icons.
-     */
-    private void fillLayoutContextMenu(ContextMenuManager menu)
-    {
-        menu.action(Icons.LAYOUT, UIKeys.FILM_LAYOUT_PRESETS, this::openLayoutPresetsMenu);
-        menu.action(Icons.LINK, UIKeys.FILM_LAYOUT_SEPARATE, this.areFilmLayoutsSeparate(), this::toggleFilmLayoutsSeparate);
-        menu.action(Icons.REFRESH, UIKeys.FILM_LAYOUT_RESET, this::resetFilmLayout);
-    }
-
-    private void openLayoutPresetsMenu()
-    {
-        UIContext context = this.panel.getContext();
-
-        this.layoutPresetsController.openPresets(context, context.mouseX, context.mouseY);
     }
 }

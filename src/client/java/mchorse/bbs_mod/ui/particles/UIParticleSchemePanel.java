@@ -13,8 +13,9 @@ import mchorse.bbs_mod.math.molang.expressions.MolangExpression;
 import mchorse.bbs_mod.particles.ParticleScheme;
 import mchorse.bbs_mod.resources.Link;
 import mchorse.bbs_mod.settings.values.base.BaseValue;
-import mchorse.bbs_mod.settings.values.ui.EditorLayoutNode;
+import mchorse.bbs_mod.settings.values.ui.layout.EditorLayoutNode;
 import mchorse.bbs_mod.settings.values.ui.ValueEditorLayout;
+import mchorse.bbs_mod.settings.values.ui.layout.SplitterNode;
 import mchorse.bbs_mod.ui.ContentType;
 import mchorse.bbs_mod.ui.Keys;
 import mchorse.bbs_mod.ui.UIKeys;
@@ -22,13 +23,13 @@ import mchorse.bbs_mod.ui.dashboard.UIDashboard;
 import mchorse.bbs_mod.ui.dashboard.panels.UIDataDashboardPanel;
 import mchorse.bbs_mod.ui.dashboard.panels.UISplashScreen;
 import mchorse.bbs_mod.ui.dashboard.panels.tabs.DataTab;
+import mchorse.bbs_mod.ui.dashboard.utils.UILayoutCoordinator;
 import mchorse.bbs_mod.ui.framework.UIContext;
 import mchorse.bbs_mod.ui.framework.elements.UIElement;
 import mchorse.bbs_mod.ui.framework.elements.UIScrollView;
 import mchorse.bbs_mod.ui.framework.elements.buttons.UIIcon;
 import mchorse.bbs_mod.ui.framework.elements.input.text.UITextEditor;
 import mchorse.bbs_mod.ui.framework.elements.layout.ILayoutSource;
-import mchorse.bbs_mod.ui.framework.elements.layout.UIDockLayout;
 import mchorse.bbs_mod.ui.framework.elements.utils.FontRenderer;
 import mchorse.bbs_mod.ui.particles.sections.UIParticleSchemeAppearanceSection;
 import mchorse.bbs_mod.ui.particles.sections.UIParticleSchemeCollisionSection;
@@ -49,11 +50,9 @@ import mchorse.bbs_mod.ui.particles.utils.UIMolangExpression;
 import mchorse.bbs_mod.ui.utils.UI;
 import mchorse.bbs_mod.ui.utils.UIConstants;
 import mchorse.bbs_mod.ui.utils.UIUtils;
-import mchorse.bbs_mod.ui.utils.context.ContextMenuManager;
 import mchorse.bbs_mod.ui.utils.icons.Icon;
 import mchorse.bbs_mod.ui.utils.icons.Icons;
 import mchorse.bbs_mod.ui.utils.presets.UICopyPasteController;
-import mchorse.bbs_mod.utils.Direction;
 import mchorse.bbs_mod.utils.FIOUtils;
 import mchorse.bbs_mod.utils.presets.PresetManager;
 
@@ -76,14 +75,11 @@ public class UIParticleSchemePanel extends UIDataDashboardPanel<ParticleScheme>
     public UIScrollView emitterView;
     public UIScrollView particleView;
     public UIScrollView appearanceView;
-    public UIDockLayout dock;
 
     public List<UIParticleSchemeSection> sections = new ArrayList<>();
 
+    private UILayoutCoordinator layoutCoordinator;
     private UIIcon restart;
-    private UIIcon layoutLock;
-
-    private UICopyPasteController layoutPresetsController;
     private String molangId;
 
     public UIParticleSchemePanel(UIDashboard dashboard)
@@ -102,19 +98,21 @@ public class UIParticleSchemePanel extends UIDataDashboardPanel<ParticleScheme>
         this.appearanceView = this.createSectionView();
 
         /* Dockable layout: section groups (tabbed), MoLang and 3D preview each their own panel,
-         * sharing the docking system with the film editor. */
-        this.dock = new UIDockLayout();
-        this.dock.full(this.editor);
-        this.dock.source(this.createLayoutSource())
-            .gate(() -> this.data != null);
-        this.dock.addPanel("general", this.wrapScroll(this.generalView), Icons.GEAR, UIKeys.SNOWSTORM_PANEL_GENERAL);
-        this.dock.addPanel("emitter", this.wrapScroll(this.emitterView), Icons.BUBBLE, UIKeys.SNOWSTORM_PANEL_EMITTER);
-        this.dock.addPanel("particle", this.wrapScroll(this.particleView), Icons.PARTICLE, UIKeys.SNOWSTORM_PANEL_PARTICLE);
-        this.dock.addPanel("appearance", this.wrapScroll(this.appearanceView), Icons.MATERIAL, UIKeys.SNOWSTORM_PANEL_APPEARANCE);
-        this.dock.addPanel("molang", this.textEditor, Icons.CODE, UIKeys.SNOWSTORM_PANEL_MOLANG);
-        this.dock.addPanel("preview", this.renderer, Icons.VIDEO_CAMERA, UIKeys.SNOWSTORM_PANEL_PREVIEW);
-        this.dock.mount();
-        this.editor.add(this.dock);
+         * sharing the dock/lock/presets chrome with the film editor (see UILayoutCoordinator). */
+        this.layoutCoordinator = new UILayoutCoordinator(this, this.editor)
+            .source(this.createLayoutSource())
+            .gate(() -> this.data != null)
+            .addPanel("general", this.wrapScroll(this.generalView), Icons.GEAR, UIKeys.SNOWSTORM_PANEL_GENERAL)
+            .addPanel("emitter", this.wrapScroll(this.emitterView), Icons.BUBBLE, UIKeys.SNOWSTORM_PANEL_EMITTER)
+            .addPanel("particle", this.wrapScroll(this.particleView), Icons.PARTICLE, UIKeys.SNOWSTORM_PANEL_PARTICLE)
+            .addPanel("appearance", this.wrapScroll(this.appearanceView), Icons.MATERIAL, UIKeys.SNOWSTORM_PANEL_APPEARANCE)
+            .addPanel("molang", this.textEditor, Icons.CODE, UIKeys.SNOWSTORM_PANEL_MOLANG)
+            .addPanel("preview", this.renderer, Icons.VIDEO_CAMERA, UIKeys.SNOWSTORM_PANEL_PREVIEW)
+            .presets(new UICopyPasteController(PresetManager.PARTICLE_LAYOUTS, "_CopyParticleLayout")
+                .supplier(this::getLayoutPresetData)
+                .consumer(this::applyLayoutFromPreset))
+            .reset(() -> this.layoutCoordinator.resetLayout());
+        this.layoutCoordinator.mount();
 
         this.setupSplash(new UISplashScreen(this, Icons.PARTICLE, UIKeys.SPLASH_OPEN_PARTICLES, UIKeys.SPLASH_RECENT_PARTICLES, ContentType::getRecentParticles)
             .banner(Link.assets("textures/banners/bg_particle.png")));
@@ -124,24 +122,18 @@ public class UIParticleSchemePanel extends UIDataDashboardPanel<ParticleScheme>
         /* Particle panel keeps common CRUD actions inside particle settings menu instead of the sidebar. */
         this.detachSidebarCrudIconsForTopBar();
 
-        this.layoutPresetsController = new UICopyPasteController(PresetManager.PARTICLE_LAYOUTS, "_CopyParticleLayout")
-            .supplier(this::getLayoutPresetData)
-            .consumer(this::applyLayoutFromPreset);
-
         /* Top bar buttons (docked into the tab bar, like the film editor) */
         this.restart = new UIIcon(Icons.TRASH, (b) -> this.renderer.setScheme(this.data));
-        this.layoutLock = new UIIcon(() -> this.dock.isLocked() ? Icons.LOCKED : Icons.UNLOCKED, (b) -> this.dock.toggleLock());
-        this.layoutLock.context(this::fillLayoutContextMenu);
 
         this.topBarIcon(this.restart, UIKeys.SNOWSTORM_RESTART_EMITTER);
-        this.topBarIcon(this.layoutLock, () -> (this.dock.isLocked() ? UIKeys.FILM_LAYOUT_UNLOCK : UIKeys.FILM_LAYOUT_LOCK).get());
+        this.topBarIcon(this.layoutCoordinator.getLayoutLock(), this.layoutCoordinator::getLockLabel);
 
-        this.setupTopBarActions(this.restart, this.topBarSeparator, this.layoutLock, this.saveIcon, this.openOverlay);
+        this.setupTopBarActions(this.restart, this.topBarSeparator, this.layoutCoordinator.getLayoutLock(), this.saveIcon, this.openOverlay);
 
         /* Ctrl+Tab cycles the tabs of the dock stack under the cursor, Shift reverses direction (like the film editor). */
         this.keys().register(Keys.FILM_CONTROLLER_CYCLE_TABS, () ->
         {
-            if (this.dock.cycleDockStackTab(Window.isShiftPressed() ? -1 : 1))
+            if (this.layoutCoordinator.cycleDockStackTab(Window.isShiftPressed() ? -1 : 1))
             {
                 UIUtils.playClick();
             }
@@ -257,23 +249,6 @@ public class UIParticleSchemePanel extends UIDataDashboardPanel<ParticleScheme>
         }
     }
 
-    /**
-     * The lock/unlock button's context menu: the remaining layout actions
-     * (presets, reset) live here instead of as their own icons.
-     */
-    private void fillLayoutContextMenu(ContextMenuManager menu)
-    {
-        menu.action(Icons.LAYOUT, UIKeys.FILM_LAYOUT_PRESETS, this::openLayoutPresetsMenu);
-        menu.action(Icons.REFRESH, UIKeys.FILM_LAYOUT_RESET, () -> this.dock.resetLayout());
-    }
-
-    private void openLayoutPresetsMenu()
-    {
-        UIContext context = this.getContext();
-
-        this.layoutPresetsController.openPresets(context, context.mouseX, context.mouseY);
-    }
-
     @Override
     protected int getSidebarWidthPx()
     {
@@ -284,7 +259,7 @@ public class UIParticleSchemePanel extends UIDataDashboardPanel<ParticleScheme>
     {
         MapType data = new MapType();
 
-        data.put("particle_layout", this.dock.getLayoutRoot().toData());
+        data.put("particle_layout", this.layoutCoordinator.getLayoutRoot().toData());
 
         return data;
     }
@@ -298,7 +273,7 @@ public class UIParticleSchemePanel extends UIDataDashboardPanel<ParticleScheme>
             return;
         }
 
-        this.dock.applyLayoutRoot(EditorLayoutNode.fromData(layoutData));
+        this.layoutCoordinator.applyLayoutRoot(EditorLayoutNode.fromData(layoutData));
     }
 
     private ILayoutSource createLayoutSource()
@@ -326,13 +301,13 @@ public class UIParticleSchemePanel extends UIDataDashboardPanel<ParticleScheme>
             }
 
             @Override
-            public List<EditorLayoutNode.SplitterNode> getSplitters()
+            public List<SplitterNode> getSplitters()
             {
                 return layout.getParticleSplitters();
             }
 
             @Override
-            public List<EditorLayoutNode.SplitterNode> getSplittersForWrite()
+            public List<SplitterNode> getSplittersForWrite()
             {
                 return layout.getParticleSplitters();
             }
@@ -385,7 +360,7 @@ public class UIParticleSchemePanel extends UIDataDashboardPanel<ParticleScheme>
 
         this.updateSplashVisibility();
         this.restart.setEnabled(data != null);
-        this.layoutLock.setEnabled(data != null);
+        this.layoutCoordinator.getLayoutLock().setEnabled(data != null);
 
         if (this.data != null)
         {
@@ -407,7 +382,7 @@ public class UIParticleSchemePanel extends UIDataDashboardPanel<ParticleScheme>
         }
 
         /* Dock gate shows/hides the preview + sections panels based on data presence. */
-        this.dock.setupFlex(true);
+        this.layoutCoordinator.relayout();
     }
 
     @Override
@@ -461,9 +436,9 @@ public class UIParticleSchemePanel extends UIDataDashboardPanel<ParticleScheme>
     {
         super.resize();
 
-        if (this.dock != null)
+        if (this.layoutCoordinator != null)
         {
-            this.dock.setupFlex(true);
+            this.layoutCoordinator.relayout();
         }
     }
 

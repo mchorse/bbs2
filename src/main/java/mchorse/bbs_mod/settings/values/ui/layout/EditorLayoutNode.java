@@ -1,7 +1,6 @@
-package mchorse.bbs_mod.settings.values.ui;
+package mchorse.bbs_mod.settings.values.ui.layout;
 
 import mchorse.bbs_mod.data.types.BaseType;
-import mchorse.bbs_mod.data.types.ListType;
 import mchorse.bbs_mod.data.types.MapType;
 import mchorse.bbs_mod.utils.MathUtils;
 
@@ -378,9 +377,9 @@ public abstract class EditorLayoutNode
         if (node instanceof SplitterNode)
         {
             SplitterNode splitter = (SplitterNode) node;
-            EditorLayoutNode first = findLeafContaining(splitter.first, panelId);
+            EditorLayoutNode first = findLeafContaining(splitter.getFirst(), panelId);
 
-            return first != null ? first : findLeafContaining(splitter.second, panelId);
+            return first != null ? first : findLeafContaining(splitter.getSecond(), panelId);
         }
 
         return containsPanel(node, panelId) ? node : null;
@@ -398,14 +397,14 @@ public abstract class EditorLayoutNode
         {
             SplitterNode splitter = (SplitterNode) node;
 
-            if (containsPanel(splitter.first, leafPanelId))
+            if (containsPanel(splitter.getFirst(), leafPanelId))
             {
-                return new SplitterNode(splitter.horizontal, splitter.ratio, copyWithReplacedLeafNode(splitter.first, leafPanelId, newNode), splitter.second);
+                return new SplitterNode(splitter.isHorizontal(), splitter.getRatio(), copyWithReplacedLeafNode(splitter.getFirst(), leafPanelId, newNode), splitter.getSecond());
             }
 
-            if (containsPanel(splitter.second, leafPanelId))
+            if (containsPanel(splitter.getSecond(), leafPanelId))
             {
-                return new SplitterNode(splitter.horizontal, splitter.ratio, splitter.first, copyWithReplacedLeafNode(splitter.second, leafPanelId, newNode));
+                return new SplitterNode(splitter.isHorizontal(), splitter.getRatio(), splitter.getFirst(), copyWithReplacedLeafNode(splitter.getSecond(), leafPanelId, newNode));
             }
 
             return node;
@@ -448,23 +447,23 @@ public abstract class EditorLayoutNode
         {
             SplitterNode splitter = (SplitterNode) root;
 
-            if (containsPanel(splitter.first, panelId))
+            if (containsPanel(splitter.getFirst(), panelId))
             {
-                EditorLayoutNode first = copyWithStackActivePanel(splitter.first, panelId, activePanelId);
+                EditorLayoutNode first = copyWithStackActivePanel(splitter.getFirst(), panelId, activePanelId);
 
-                if (first != splitter.first)
+                if (first != splitter.getFirst())
                 {
-                    return new SplitterNode(splitter.horizontal, splitter.ratio, first, splitter.second);
+                    return new SplitterNode(splitter.isHorizontal(), splitter.getRatio(), first, splitter.getSecond());
                 }
             }
 
-            if (containsPanel(splitter.second, panelId))
+            if (containsPanel(splitter.getSecond(), panelId))
             {
-                EditorLayoutNode second = copyWithStackActivePanel(splitter.second, panelId, activePanelId);
+                EditorLayoutNode second = copyWithStackActivePanel(splitter.getSecond(), panelId, activePanelId);
 
-                if (second != splitter.second)
+                if (second != splitter.getSecond())
                 {
-                    return new SplitterNode(splitter.horizontal, splitter.ratio, splitter.first, second);
+                    return new SplitterNode(splitter.isHorizontal(), splitter.getRatio(), splitter.getFirst(), second);
                 }
             }
         }
@@ -479,8 +478,8 @@ public abstract class EditorLayoutNode
         {
             SplitterNode s = (SplitterNode) node;
             out.add(s);
-            collectSplitters(s.first, out);
-            collectSplitters(s.second, out);
+            collectSplitters(s.getFirst(), out);
+            collectSplitters(s.getSecond(), out);
         }
     }
 
@@ -536,28 +535,28 @@ public abstract class EditorLayoutNode
         }
 
         SplitterNode splitter = (SplitterNode) node;
-        RemoveResult first = removePanel(splitter.first, panelId);
+        RemoveResult first = removePanel(splitter.getFirst(), panelId);
 
         if (first.changed)
         {
             if (first.node == null)
             {
-                return new RemoveResult(splitter.second, true);
+                return new RemoveResult(splitter.getSecond(), true);
             }
 
-            return new RemoveResult(new SplitterNode(splitter.horizontal, splitter.ratio, first.node, splitter.second), true);
+            return new RemoveResult(new SplitterNode(splitter.isHorizontal(), splitter.getRatio(), first.node, splitter.getSecond()), true);
         }
 
-        RemoveResult second = removePanel(splitter.second, panelId);
+        RemoveResult second = removePanel(splitter.getSecond(), panelId);
 
         if (second.changed)
         {
             if (second.node == null)
             {
-                return new RemoveResult(splitter.first, true);
+                return new RemoveResult(splitter.getFirst(), true);
             }
 
-            return new RemoveResult(new SplitterNode(splitter.horizontal, splitter.ratio, splitter.first, second.node), true);
+            return new RemoveResult(new SplitterNode(splitter.isHorizontal(), splitter.getRatio(), splitter.getFirst(), second.node), true);
         }
 
         return new RemoveResult(node, false);
@@ -574,23 +573,23 @@ public abstract class EditorLayoutNode
         {
             SplitterNode splitter = (SplitterNode) node;
 
-            if (containsPanel(splitter.first, targetPanelId))
+            if (containsPanel(splitter.getFirst(), targetPanelId))
             {
-                EditorLayoutNode first = copyWithInsertedSplitAroundTarget(splitter.first, targetPanelId, droppedPanelId, horizontal, droppedFirst);
+                EditorLayoutNode first = copyWithInsertedSplitAroundTarget(splitter.getFirst(), targetPanelId, droppedPanelId, horizontal, droppedFirst);
 
-                if (first != splitter.first)
+                if (first != splitter.getFirst())
                 {
-                    return new SplitterNode(splitter.horizontal, splitter.ratio, first, splitter.second);
+                    return new SplitterNode(splitter.isHorizontal(), splitter.getRatio(), first, splitter.getSecond());
                 }
             }
 
-            if (containsPanel(splitter.second, targetPanelId))
+            if (containsPanel(splitter.getSecond(), targetPanelId))
             {
-                EditorLayoutNode second = copyWithInsertedSplitAroundTarget(splitter.second, targetPanelId, droppedPanelId, horizontal, droppedFirst);
+                EditorLayoutNode second = copyWithInsertedSplitAroundTarget(splitter.getSecond(), targetPanelId, droppedPanelId, horizontal, droppedFirst);
 
-                if (second != splitter.second)
+                if (second != splitter.getSecond())
                 {
-                    return new SplitterNode(splitter.horizontal, splitter.ratio, splitter.first, second);
+                    return new SplitterNode(splitter.isHorizontal(), splitter.getRatio(), splitter.getFirst(), second);
                 }
             }
 
@@ -628,10 +627,11 @@ public abstract class EditorLayoutNode
 
         SplitterNode splitter = (SplitterNode) node;
 
-        return containsPanel(splitter.first, panelId) || containsPanel(splitter.second, panelId);
+        return containsPanel(splitter.getFirst(), panelId) || containsPanel(splitter.getSecond(), panelId);
     }
 
-    private static List<String> normalizePanelIds(List<String> panelIds)
+    /** Package-visible so the extracted {@link StackNode} can normalize its ids through the same rule. */
+    static List<String> normalizePanelIds(List<String> panelIds)
     {
         List<String> ids = new ArrayList<>();
         HashSet<String> seen = new HashSet<>();
@@ -776,159 +776,24 @@ public abstract class EditorLayoutNode
         }
         SplitterNode s = (SplitterNode) root;
         float thickness = Math.max(2F * SPLITTER_HANDLE_MARGIN, SPLITTER_HANDLE_MIN_THICKNESS);
-        if (s.horizontal)
+
+        if (s.isHorizontal())
         {
-            float h1 = h * s.ratio;
+            float h1 = h * s.getRatio();
             float hy = y + h1 - thickness * 0.5F;
             float hh = thickness;
             out.add(new SplitterHandleInfo(x, hy, w, hh, x, y, w, h, true));
-            computeSplitterHandles(s.first, x, y, w, h1, out);
-            computeSplitterHandles(s.second, x, y + h1, w, h - h1, out);
+            computeSplitterHandles(s.getFirst(), x, y, w, h1, out);
+            computeSplitterHandles(s.getSecond(), x, y + h1, w, h - h1, out);
         }
         else
         {
-            float w1 = w * s.ratio;
+            float w1 = w * s.getRatio();
             float hw = thickness;
             float hx = x + w1 - thickness * 0.5F;
             out.add(new SplitterHandleInfo(hx, y, hw, h, x, y, w, h, false));
-            computeSplitterHandles(s.first, x, y, w1, h, out);
-            computeSplitterHandles(s.second, x + w1, y, w - w1, h, out);
-        }
-    }
-
-    public static class SplitterNode extends EditorLayoutNode
-    {
-        /** true = horizontal (split by height), false = vertical (split by width). */
-        private final boolean horizontal;
-        private float ratio;
-        private final EditorLayoutNode first;
-        private final EditorLayoutNode second;
-
-        public SplitterNode(boolean horizontal, float ratio, EditorLayoutNode first, EditorLayoutNode second)
-        {
-            this.horizontal = horizontal;
-            this.ratio = MathUtils.clamp(ratio, 0.05F, 0.95F);
-            this.first = first;
-            this.second = second;
-        }
-
-        public boolean isHorizontal()
-        {
-            return this.horizontal;
-        }
-
-        public float getRatio()
-        {
-            return this.ratio;
-        }
-
-        public void setRatio(float ratio)
-        {
-            this.ratio = MathUtils.clamp(ratio, 0.05F, 0.95F);
-        }
-
-        public EditorLayoutNode getFirst()
-        {
-            return this.first;
-        }
-
-        public EditorLayoutNode getSecond()
-        {
-            return this.second;
-        }
-
-        @Override
-        public BaseType toData()
-        {
-            MapType map = new MapType();
-            map.putString("type", TYPE_SPLITTER);
-            map.putString("dir", this.horizontal ? DIR_H : DIR_V);
-            map.putFloat("ratio", this.ratio);
-            map.put("first", this.first.toData());
-            map.put("second", this.second.toData());
-            return map;
-        }
-    }
-
-    public static class PanelNode extends EditorLayoutNode
-    {
-        private final String panelId;
-
-        public PanelNode(String panelId)
-        {
-            this.panelId = panelId;
-        }
-
-        public String getPanelId()
-        {
-            return this.panelId;
-        }
-
-        @Override
-        public BaseType toData()
-        {
-            MapType map = new MapType();
-            map.putString("type", TYPE_PANEL);
-            map.putString("id", this.panelId);
-            return map;
-        }
-    }
-
-    public static class StackNode extends EditorLayoutNode
-    {
-        private final List<String> panelIds;
-        private final String activePanelId;
-
-        public StackNode(List<String> panelIds, String activePanelId)
-        {
-            this.panelIds = normalizePanelIds(panelIds);
-
-            String active = activePanelId;
-
-            if (active == null || active.isEmpty() || !this.panelIds.contains(active))
-            {
-                active = this.panelIds.isEmpty() ? "" : this.panelIds.get(0);
-            }
-
-            this.activePanelId = active;
-        }
-
-        public List<String> getPanelIds()
-        {
-            return this.panelIds;
-        }
-
-        public String getActivePanelId()
-        {
-            return this.activePanelId;
-        }
-
-        public boolean containsPanel(String panelId)
-        {
-            return this.panelIds.contains(panelId);
-        }
-
-        public StackNode copyWithActivePanel(String panelId)
-        {
-            return new StackNode(this.panelIds, panelId);
-        }
-
-        @Override
-        public BaseType toData()
-        {
-            MapType map = new MapType();
-            ListType ids = new ListType();
-
-            for (String id : this.panelIds)
-            {
-                ids.addString(id);
-            }
-
-            map.putString("type", TYPE_STACK);
-            map.put("ids", ids);
-            map.putString("active", this.activePanelId);
-
-            return map;
+            computeSplitterHandles(s.getFirst(), x, y, w1, h, out);
+            computeSplitterHandles(s.getSecond(), x + w1, y, w - w1, h, out);
         }
     }
 }

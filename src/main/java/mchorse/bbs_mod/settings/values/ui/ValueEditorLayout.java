@@ -3,6 +3,8 @@ package mchorse.bbs_mod.settings.values.ui;
 import mchorse.bbs_mod.data.types.BaseType;
 import mchorse.bbs_mod.data.types.MapType;
 import mchorse.bbs_mod.settings.values.base.BaseValue;
+import mchorse.bbs_mod.settings.values.ui.layout.EditorLayoutNode;
+import mchorse.bbs_mod.settings.values.ui.layout.SplitterNode;
 import mchorse.bbs_mod.utils.MathUtils;
 
 import java.util.ArrayList;
@@ -28,7 +30,7 @@ public class ValueEditorLayout extends BaseValue
     private static class LayoutState
     {
         private EditorLayoutNode root;
-        private final List<EditorLayoutNode.SplitterNode> splitters = new ArrayList<>();
+        private final List<SplitterNode> splitters = new ArrayList<>();
         private final Supplier<EditorLayoutNode> defaultSupplier;
 
         public LayoutState(EditorLayoutNode root, Supplier<EditorLayoutNode> defaultSupplier)
@@ -42,7 +44,7 @@ public class ValueEditorLayout extends BaseValue
             return this.root;
         }
 
-        public List<EditorLayoutNode.SplitterNode> getSplitters()
+        public List<SplitterNode> getSplitters()
         {
             return this.splitters;
         }
@@ -89,12 +91,12 @@ public class ValueEditorLayout extends BaseValue
         BaseValue.edit(this, (v) -> this.getFilmLayoutState(editor, true).setRoot(root));
     }
 
-    public List<EditorLayoutNode.SplitterNode> getFilmSplitters(FilmEditor editor)
+    public List<SplitterNode> getFilmSplitters(FilmEditor editor)
     {
         return this.getFilmLayoutState(editor, false).getSplitters();
     }
 
-    public List<EditorLayoutNode.SplitterNode> getFilmSplittersForWrite(FilmEditor editor)
+    public List<SplitterNode> getFilmSplittersForWrite(FilmEditor editor)
     {
         return this.getFilmLayoutState(editor, true).getSplitters();
     }
@@ -164,7 +166,7 @@ public class ValueEditorLayout extends BaseValue
     }
 
     /* One tree with no per-editor forking (unlike the film layouts), so reads and writes share this. */
-    public List<EditorLayoutNode.SplitterNode> getParticleSplitters()
+    public List<SplitterNode> getParticleSplitters()
     {
         return this.particleLayout.getSplitters();
     }
@@ -267,14 +269,14 @@ public class ValueEditorLayout extends BaseValue
             float editorV = map.getFloat("editor_size_v", 0.5F);
             EditorLayoutNode filmLayoutRoot = EditorLayoutNode.defaultFilmLayout();
 
-            if (filmLayoutRoot instanceof EditorLayoutNode.SplitterNode)
+            if (filmLayoutRoot instanceof SplitterNode)
             {
-                EditorLayoutNode.SplitterNode root = (EditorLayoutNode.SplitterNode) filmLayoutRoot;
+                SplitterNode root = (SplitterNode) filmLayoutRoot;
                 root.setRatio(MathUtils.clamp(mainV, 0.05F, 0.95F));
                 EditorLayoutNode second = root.getSecond();
-                if (second instanceof EditorLayoutNode.SplitterNode)
+                if (second instanceof SplitterNode)
                 {
-                    ((EditorLayoutNode.SplitterNode) second).setRatio(MathUtils.clamp(editorV, 0.05F, 0.95F));
+                    ((SplitterNode) second).setRatio(MathUtils.clamp(editorV, 0.05F, 0.95F));
                 }
             }
 
