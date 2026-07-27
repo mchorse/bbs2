@@ -379,36 +379,36 @@ public class ReplayProperties extends ValueGroup
         entity.setOnGround(this.grounded.evaluateAt(tick) != 0D);
         entity.setHurtTimer(this.damage.evaluateAt(tick).intValue());
 
+        /* Both the current and the previous frame's values get written, exactly like position
+         * and rotation above: the renderer interpolates the extra variables between the two
+         * (see MolangHelper), so filling only the current one would blend a fresh value against
+         * a stale previous — an edit made while paused wouldn't show until the next tick. */
         float[] sticks = entity.getExtraVariables();
+        float[] prev = entity.getPrevExtraVariables();
 
         if (leftStick)
         {
-            sticks[0] = this.stickLeftX.evaluateAt(tick).floatValue();
-            sticks[1] = this.stickLeftY.evaluateAt(tick).floatValue();
+            this.applyExtra(sticks, prev, 0, this.stickLeftX, this.stickLeftY, tick);
         }
 
         if (rightStick)
         {
-            sticks[2] = this.stickRightX.evaluateAt(tick).floatValue();
-            sticks[3] = this.stickRightY.evaluateAt(tick).floatValue();
+            this.applyExtra(sticks, prev, 2, this.stickRightX, this.stickRightY, tick);
         }
 
         if (triggers)
         {
-            sticks[4] = this.triggerLeft.evaluateAt(tick).floatValue();
-            sticks[5] = this.triggerRight.evaluateAt(tick).floatValue();
+            this.applyExtra(sticks, prev, 4, this.triggerLeft, this.triggerRight, tick);
         }
 
         if (extra1)
         {
-            sticks[6] = this.extra1X.evaluateAt(tick).floatValue();
-            sticks[7] = this.extra1Y.evaluateAt(tick).floatValue();
+            this.applyExtra(sticks, prev, 6, this.extra1X, this.extra1Y, tick);
         }
 
         if (extra2)
         {
-            sticks[8] = this.extra2X.evaluateAt(tick).floatValue();
-            sticks[9] = this.extra2Y.evaluateAt(tick).floatValue();
+            this.applyExtra(sticks, prev, 8, this.extra2X, this.extra2Y, tick);
         }
 
         entity.setEquipmentStack(EquipmentSlot.MAINHAND, this.mainHand.evaluateAt(tick));
@@ -454,6 +454,21 @@ public class ReplayProperties extends ValueGroup
         }
 
         super.fromData(data);
+    }
+
+    /**
+     * Fill one X/Y pair of the entity's extra variables at {@code index}, current frame and
+     * previous alike, so the renderer's interpolation between them lands on the real value.
+     */
+    private void applyExtra(float[] sticks, float[] prev, int index, ValueDouble x, ValueDouble y, int tick)
+    {
+        Vector2d xx = this.evaluatePrev(x, tick);
+        Vector2d yy = this.evaluatePrev(y, tick);
+
+        sticks[index] = (float) xx.x;
+        sticks[index + 1] = (float) yy.x;
+        prev[index] = (float) xx.y;
+        prev[index + 1] = (float) yy.y;
     }
 
     /**
