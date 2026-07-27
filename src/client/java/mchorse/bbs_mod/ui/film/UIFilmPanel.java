@@ -1509,6 +1509,8 @@ public class UIFilmPanel extends UIDataDashboardPanel<Film> implements IFlightSu
      */
     public void setFlight(boolean flight)
     {
+        boolean wasFlying = this.isFlying();
+
         if (flight)
         {
             this.controller.stopGizmoInteraction();
@@ -1518,7 +1520,11 @@ public class UIFilmPanel extends UIDataDashboardPanel<Film> implements IFlightSu
         {
             if (!flight)
             {
-                this.persistFlightFov();
+                if (wasFlying)
+                {
+                    this.persistFlightFov();
+                }
+
                 if (this.undoHandler != null)
                 {
                     this.undoHandler.getUndoManager().markLastUndoNoMerging();
@@ -1535,9 +1541,23 @@ public class UIFilmPanel extends UIDataDashboardPanel<Film> implements IFlightSu
 
             this.runner.setManual(flight ? this.position : null);
             this.dashboard.orbitUI.setControl(flight);
+
+            if (flight)
+            {
+                /* Take off from what is on the screen, whichever camera mode put it there:
+                 * the flight camera starts at the last rendered camera and the manual position
+                 * is seeded from it, so the very first flying frame renders the same view */
+                this.dashboard.orbit.setup(this.getWorldCamera());
+                this.dashboard.orbit.apply(this.position);
+            }
+            else if (wasFlying)
+            {
+                /* Landing puts the orbit pivot back in front of the camera */
+                this.controller.endOrbitFlight();
+            }
         }
 
-        /* In camera/free modes flight hides the cursor and pans on mouse move */
+        /* In camera/orbit modes flight hides the cursor and pans on mouse move */
         this.controller.updateFlightCursorLock();
     }
 
@@ -1739,7 +1759,10 @@ public class UIFilmPanel extends UIDataDashboardPanel<Film> implements IFlightSu
             Position current = new Position(this.getCamera());
             boolean check = this.flightEditTime.check();
 
-            if (this.cameraEditor.getClip() != null && this.cameraEditor.isVisible() && this.controller.getPovMode() != UIFilmController.CAMERA_MODE_FREE)
+            /* Orbit flight is navigation rather than camera work — it flies the editor's own
+             * camera around and hands the view back to the rig on landing — so it leaves the
+             * camera clip alone; every other mode keeps writing the flown position into it */
+            if (this.cameraEditor.getClip() != null && this.cameraEditor.isVisible() && this.controller.getPovMode() != UIFilmController.CAMERA_MODE_ORBIT)
             {
                 if (!this.lastPosition.equals(current) && check)
                 {

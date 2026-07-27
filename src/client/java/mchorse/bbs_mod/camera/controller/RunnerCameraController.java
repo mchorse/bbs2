@@ -4,7 +4,6 @@ import mchorse.bbs_mod.camera.Camera;
 import mchorse.bbs_mod.camera.clips.CameraClip;
 import mchorse.bbs_mod.camera.data.Position;
 import mchorse.bbs_mod.ui.film.UIFilmPanel;
-import mchorse.bbs_mod.ui.film.controller.UIFilmController;
 import mchorse.bbs_mod.utils.clips.Clip;
 
 import java.util.function.Consumer;
@@ -52,11 +51,6 @@ public class RunnerCameraController extends CameraWorkCameraController
     public void setManual(Position manual)
     {
         this.manual = manual;
-
-        if (manual != null && this.panel.getController().getPovMode() != UIFilmController.CAMERA_MODE_FREE)
-        {
-            manual.copy(this.position);
-        }
     }
 
     @Override
@@ -107,10 +101,7 @@ public class RunnerCameraController extends CameraWorkCameraController
         }
         else if (this.context.clips != null)
         {
-            /* kms */
-            boolean free = this.panel.getController().getPovMode() == UIFilmController.CAMERA_MODE_FREE;
-
-            this.apply(free ? null : camera, this.ticks, this.context.playing ? transition : 0F);
+            this.apply(camera, this.ticks, this.context.playing ? transition : 0F);
         }
 
         this.panel.getController().handleCamera(camera, transition);

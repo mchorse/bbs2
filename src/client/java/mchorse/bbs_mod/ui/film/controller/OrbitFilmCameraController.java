@@ -112,6 +112,30 @@ public class OrbitFilmCameraController implements ICameraController
         return this.dragged;
     }
 
+    /**
+     * Whether the rig is currently standing aside for free flight: in orbit mode, flight
+     * detaches the camera from the pivot and moves and rotates it around its own centre
+     * (see {@link UIFilmController#handleCamera(Camera, float)}). Pivot input is off for
+     * the duration, and {@link #endFlight(Camera)} re-places the pivot afterwards.
+     */
+    public boolean isFlying()
+    {
+        return this.controller.getPovMode() == UIFilmController.CAMERA_MODE_ORBIT && this.controller.panel.isFlying();
+    }
+
+    /**
+     * Put the pivot back in front of the camera when flight ends, keeping the orbit
+     * distance, so the rig reproduces the flight's last view without a jump.
+     */
+    public void endFlight(Camera camera)
+    {
+        this.stop();
+        this.velocityPosition.set(0, 0, 0);
+        this.updateAnchor(this.getCurrentTransition());
+        this.seedPivotFromCamera(camera);
+        this.positioned = true;
+    }
+
     public void stop()
     {
         this.orbiting = false;
@@ -121,6 +145,13 @@ public class OrbitFilmCameraController implements ICameraController
     public boolean keyPressed(UIContext context, Area area)
     {
         if (!this.enabled || context.isFocused())
+        {
+            return false;
+        }
+
+        /* The flight camera moves instead of the pivot, and it only gets the flight keys
+         * if they go unconsumed here (see UIOrbitCameraKeys#keyPressed) */
+        if (this.isFlying())
         {
             return false;
         }
@@ -217,6 +248,15 @@ public class OrbitFilmCameraController implements ICameraController
         }
 
         this.applySmoothing();
+
+        /* Flight drives the camera itself, so the pivot stays put (and any velocity left
+         * over from before flight began must not carry it along) */
+        if (this.isFlying())
+        {
+            this.velocityPosition.set(0, 0, 0);
+
+            return false;
+        }
 
         if (context.isFocused())
         {
@@ -528,18 +568,24 @@ public class OrbitFilmCameraController implements ICameraController
     }
 
     /**
-     * When there is nothing to focus on, place the orbit center in front of the
-     * current camera (keeping its position and rotation), instead of leaving it at
-     * the world origin which could be nowhere near the view.
+     * Place the orbit center in front of the given camera at the current orbit distance,
+     * keeping the camera's position and rotation, so {@link #setup(Camera, float)} reproduces
+     * that very view. It runs when there is nothing to focus on (instead of leaving the pivot
+     * at the world origin, which could be nowhere near the view) and when flight hands the
+     * camera back. Both the rendered and the target state are written, so the camera doesn't
+     * glide afterwards, and the anchor is folded in so an attached rig keeps storing the pivot
+     * in the subject's space.
      */
     private void seedPivotFromCamera(Camera camera)
     {
-        this.targetRotation.set(-camera.rotation.x, -camera.rotation.y);
+        this.distance = this.targetDistance;
+        this.targetRotation.set(-camera.rotation.x, -camera.rotation.y - this.anchorYaw);
         this.rotation.set(this.targetRotation);
 
-        Vector3f forward = this.rotateVector(0F, 0F, -1F, this.rotation.y, this.rotation.x, false).mul(this.distance);
+        Vector3f forward = this.rotateVector(0F, 0F, -1F, this.rotation.y + this.anchorYaw, this.rotation.x, false).mul(this.distance);
 
         this.pivot.set((float) camera.position.x, (float) camera.position.y, (float) camera.position.z).add(forward);
+        this.toLocal(this.pivot);
         this.targetPivot.set(this.pivot);
     }
 
@@ -656,6 +702,13 @@ public class OrbitFilmCameraController implements ICameraController
 
     private boolean canStart(UIContext context)
     {
+        /* Nothing to drag while flying: the rig isn't driving the camera, and the mouse
+         * belongs to the cursor-locked look */
+        if (this.isFlying())
+        {
+            return false;
+        }
+
         if (this.controller.panel.isFlying())
         {
             return context.mouseButton == 0;

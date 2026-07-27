@@ -95,11 +95,11 @@ import net.minecraft.world.World;
 public class UIFilmController extends UIElement implements GizmoViewport
 {
     public static final int CAMERA_MODE_CAMERA = 0;
-    public static final int CAMERA_MODE_FREE = 1;
-    public static final int CAMERA_MODE_ORBIT = 2;
-    public static final int CAMERA_MODE_FIRST_PERSON = 3;
-    public static final int CAMERA_MODE_THIRD_PERSON_BACK = 4;
-    public static final int CAMERA_MODE_THIRD_PERSON_FRONT = 5;
+    public static final int CAMERA_MODE_ORBIT = 1;
+    public static final int CAMERA_MODE_FIRST_PERSON = 2;
+    public static final int CAMERA_MODE_THIRD_PERSON_BACK = 3;
+    public static final int CAMERA_MODE_THIRD_PERSON_FRONT = 4;
+    public static final int CAMERA_MODES = 5;
     private static final int REPLAY_STENCIL_OFFSET = Gizmo.STENCIL_MAX + 1;
 
     public final UIFilmPanel panel;
@@ -131,7 +131,7 @@ public class UIFilmController extends UIElement implements GizmoViewport
     private int pov;
     private boolean paused;
 
-    /* Cursor-locked flight (camera & free modes): the cursor is hidden and raw mouse
+    /* Cursor-locked flight (camera & orbit modes): the cursor is hidden and raw mouse
      * movement pans the camera continuously, replacing the hold-drag look. */
     private boolean cursorLockedFlight;
     private boolean flightLookPrimed;
@@ -201,7 +201,6 @@ public class UIFilmController extends UIElement implements GizmoViewport
         Supplier<Boolean> numberRowFree = () -> !this.canControl() && !Gizmo.INSTANCE.isEditing();
 
         this.keys().register(Keys.FILM_CONTROLLER_CAMERA_MODE_CAMERA, () -> this.setPov(CAMERA_MODE_CAMERA)).strict().active(numberRowFree).category(category);
-        this.keys().register(Keys.FILM_CONTROLLER_CAMERA_MODE_FREE, () -> this.setPov(CAMERA_MODE_FREE)).strict().active(numberRowFree).category(category);
         this.keys().register(Keys.FILM_CONTROLLER_CAMERA_MODE_ORBIT, () -> this.setPov(CAMERA_MODE_ORBIT)).strict().active(numberRowFree).category(category);
         this.keys().register(Keys.FILM_CONTROLLER_CAMERA_MODE_FIRST_PERSON, () -> this.setPov(CAMERA_MODE_FIRST_PERSON)).strict().active(numberRowFree).category(category);
         this.keys().register(Keys.FILM_CONTROLLER_CAMERA_MODE_THIRD_PERSON_BACK, () -> this.setPov(CAMERA_MODE_THIRD_PERSON_BACK)).strict().active(numberRowFree).category(category);
@@ -296,24 +295,24 @@ public class UIFilmController extends UIElement implements GizmoViewport
 
     public int getPovMode()
     {
-        return this.pov % 6;
+        return this.pov;
     }
 
     public void setPov(int pov)
     {
-        this.pov = pov;
-        this.orbit.enabled = this.getPovMode() > 1;
+        this.pov = MathUtils.cycler(pov, 0, CAMERA_MODES - 1);
+        this.orbit.enabled = this.pov > CAMERA_MODE_CAMERA;
 
-        BBSSettings.editorCameraMode.set(this.getPovMode());
+        BBSSettings.editorCameraMode.set(this.pov);
 
-        /* Switching to/from camera or free mode while flying flips the cursor lock */
+        /* Switching to/from camera or orbit mode while flying flips the cursor lock */
         this.updateFlightCursorLock();
     }
 
     /**
-     * Whether cursor-locked flight is active: flying in camera or free camera mode,
-     * with no actor being controlled and no overlay open. The cursor is hidden and raw
-     * mouse movement pans the camera continuously, replacing the hold-drag look those two
+     * Whether cursor-locked flight is active: flying in camera or orbit mode, with no
+     * actor being controlled and no overlay open. The cursor is hidden and raw mouse
+     * movement pans the camera continuously, replacing the hold-drag look those two
      * modes used to have. Actor control and overlays take the pointer back, so a context
      * menu or dialog opened mid-flight stays usable.
      */
@@ -321,7 +320,7 @@ public class UIFilmController extends UIElement implements GizmoViewport
     {
         int mode = this.getPovMode();
 
-        if (this.controlled != null || !this.panel.isFlying() || (mode != CAMERA_MODE_CAMERA && mode != CAMERA_MODE_FREE))
+        if (this.controlled != null || !this.panel.isFlying() || (mode != CAMERA_MODE_CAMERA && mode != CAMERA_MODE_ORBIT))
         {
             return false;
         }
@@ -332,7 +331,7 @@ public class UIFilmController extends UIElement implements GizmoViewport
     }
 
     /**
-     * Reconcile the mouse pointer with the current flight state. Entering camera/free
+     * Reconcile the mouse pointer with the current flight state. Entering camera/orbit
      * flight hides the cursor for continuous mouse-look; leaving flight, switching POV,
      * taking actor control, or opening an overlay restores it. This runs every frame, so
      * it tracks all of those; it defers to actor control, which owns the pointer itself
@@ -359,6 +358,10 @@ public class UIFilmController extends UIElement implements GizmoViewport
             /* Drop any stale hold-drag so UIOrbitCamera.render's drag() stays a no-op while
              * the locked look drives the camera from polled deltas instead */
             this.panel.dashboard.orbit.release();
+
+            /* Same for an orbit drag that was in progress when flight began: the rig steps
+             * aside during flight, so it must not keep rotating from stale deltas */
+            this.orbit.stop();
         }
 
         /* Skip the next frame's mouse delta so (un)locking doesn't jerk the view */
@@ -921,8 +924,7 @@ public class UIFilmController extends UIElement implements GizmoViewport
 
     public Icon getOrbitModeIcon(int povMode)
     {
-        if (povMode == UIFilmController.CAMERA_MODE_FREE) return Icons.REFRESH;
-        else if (povMode == UIFilmController.CAMERA_MODE_ORBIT) return Icons.ORBIT;
+        if (povMode == UIFilmController.CAMERA_MODE_ORBIT) return Icons.ORBIT;
         else if (povMode == UIFilmController.CAMERA_MODE_FIRST_PERSON) return Icons.VISIBLE;
         else if (povMode == UIFilmController.CAMERA_MODE_THIRD_PERSON_BACK) return Icons.ARROW_UP;
         else if (povMode == UIFilmController.CAMERA_MODE_THIRD_PERSON_FRONT) return Icons.ARROW_DOWN;
@@ -933,6 +935,20 @@ public class UIFilmController extends UIElement implements GizmoViewport
     public void teleportOrbitPivotToReplay()
     {
         this.orbit.teleportPivotToReplay();
+    }
+
+    /**
+     * Hand the view back to the orbit rig once flight ends: the pivot is re-placed in front
+     * of the camera at the current orbit distance, so the rig picks up exactly the view the
+     * flight left behind instead of snapping back to where it was parked.
+     */
+    public void endOrbitFlight()
+    {
+        if (this.getPovMode() == CAMERA_MODE_ORBIT)
+        {
+            /* The world camera is the one flight was last rendered through */
+            this.orbit.endFlight(this.panel.getWorldCamera());
+        }
     }
 
     public void toggleOrbitAttachment()
@@ -958,12 +974,11 @@ public class UIFilmController extends UIElement implements GizmoViewport
         {
             menu.autoKeys();
 
-            menu.action(this.getOrbitModeIcon(0), UIKeys.FILM_REPLAY_ORBIT_CAMERA, this.pov == CAMERA_MODE_CAMERA, () -> this.setPov(0));
-            menu.action(this.getOrbitModeIcon(1), UIKeys.FILM_REPLAY_ORBIT_FREE, this.pov == CAMERA_MODE_FREE, () -> this.setPov(1));
-            menu.action(this.getOrbitModeIcon(2), UIKeys.FILM_REPLAY_ORBIT_ORBIT, this.pov == CAMERA_MODE_ORBIT, () -> this.setPov(2));
-            menu.action(this.getOrbitModeIcon(3), UIKeys.FILM_REPLAY_ORBIT_FIRST_PERSON, this.pov == CAMERA_MODE_FIRST_PERSON, () -> this.setPov(3));
-            menu.action(this.getOrbitModeIcon(4), UIKeys.FILM_REPLAY_ORBIT_THIRD_PERSON_BACK, this.pov == CAMERA_MODE_THIRD_PERSON_BACK, () -> this.setPov(4));
-            menu.action(this.getOrbitModeIcon(5), UIKeys.FILM_REPLAY_ORBIT_THIRD_PERSON_FRONT, this.pov == CAMERA_MODE_THIRD_PERSON_FRONT, () -> this.setPov(5));
+            menu.action(this.getOrbitModeIcon(CAMERA_MODE_CAMERA), UIKeys.FILM_REPLAY_ORBIT_CAMERA, this.pov == CAMERA_MODE_CAMERA, () -> this.setPov(CAMERA_MODE_CAMERA));
+            menu.action(this.getOrbitModeIcon(CAMERA_MODE_ORBIT), UIKeys.FILM_REPLAY_ORBIT_ORBIT, this.pov == CAMERA_MODE_ORBIT, () -> this.setPov(CAMERA_MODE_ORBIT));
+            menu.action(this.getOrbitModeIcon(CAMERA_MODE_FIRST_PERSON), UIKeys.FILM_REPLAY_ORBIT_FIRST_PERSON, this.pov == CAMERA_MODE_FIRST_PERSON, () -> this.setPov(CAMERA_MODE_FIRST_PERSON));
+            menu.action(this.getOrbitModeIcon(CAMERA_MODE_THIRD_PERSON_BACK), UIKeys.FILM_REPLAY_ORBIT_THIRD_PERSON_BACK, this.pov == CAMERA_MODE_THIRD_PERSON_BACK, () -> this.setPov(CAMERA_MODE_THIRD_PERSON_BACK));
+            menu.action(this.getOrbitModeIcon(CAMERA_MODE_THIRD_PERSON_FRONT), UIKeys.FILM_REPLAY_ORBIT_THIRD_PERSON_FRONT, this.pov == CAMERA_MODE_THIRD_PERSON_FRONT, () -> this.setPov(CAMERA_MODE_THIRD_PERSON_FRONT));
         });
     }
 
@@ -975,9 +990,14 @@ public class UIFilmController extends UIElement implements GizmoViewport
 
             if (mode == CAMERA_MODE_ORBIT)
             {
-                this.orbit.setup(camera, transition);
+                /* In flight the camera flies from its own centre (the runner already applied
+                 * the flight position), so the orbit rig steps aside until flight ends */
+                if (!this.orbit.isFlying())
+                {
+                    this.orbit.setup(camera, transition);
+                }
             }
-            else if (mode != CAMERA_MODE_FREE)
+            else
             {
                 this.handleFirstThirdPerson(camera, transition, mode);
             }
@@ -1538,17 +1558,21 @@ public class UIFilmController extends UIElement implements GizmoViewport
         else if (this.isCursorLockedFlight())
         {
             /* Continuous flight look: every mouse movement drives the camera with no held
-             * button needed. RMB still rolls, MMB still changes FOV — polled straight from
-             * GLFW since the cursor is disabled and no UI drag can start. The raw pixel delta
-             * is converted to GUI space so it keeps the old drag feel and the editor camera
-             * angle-speed setting stays meaningful. */
+             * button needed. In camera mode RMB still rolls and MMB still changes FOV —
+             * polled straight from GLFW since the cursor is disabled and no UI drag can
+             * start. The raw pixel delta is converted to GUI space so it keeps the old drag
+             * feel and the editor camera angle-speed setting stays meaningful. */
             if (this.flightLookPrimed)
             {
                 double scale = MinecraftClient.getInstance().getWindow().getScaleFactor();
                 float dx = (float) ((x - this.lastMouse.x) / scale);
                 float dy = (float) ((y - this.lastMouse.y) / scale);
-                int button = Window.isMouseButtonPressed(GLFW.GLFW_MOUSE_BUTTON_RIGHT) ? 1
-                    : (Window.isMouseButtonPressed(GLFW.GLFW_MOUSE_BUTTON_MIDDLE) ? 2 : -1);
+
+                /* Roll and FOV belong to the camera work: orbit flight is pure navigation,
+                 * and the orbit rig has nowhere to put either, so both buttons stay inert */
+                int button = this.getPovMode() != CAMERA_MODE_CAMERA ? -1
+                    : (Window.isMouseButtonPressed(GLFW.GLFW_MOUSE_BUTTON_RIGHT) ? 1
+                    : (Window.isMouseButtonPressed(GLFW.GLFW_MOUSE_BUTTON_MIDDLE) ? 2 : -1));
 
                 this.panel.dashboard.orbit.lockedLook(dx, dy, button);
             }
@@ -1563,7 +1587,9 @@ public class UIFilmController extends UIElement implements GizmoViewport
 
     private void renderOrbitCenterMarker(WorldRenderContext context)
     {
-        if (this.getPovMode() != CAMERA_MODE_ORBIT || !BBSSettings.editorOrbitCenterMarker.get())
+        /* The pivot is left behind during flight and gets recomputed when it ends, so its
+         * marker would only point at a stale spot */
+        if (this.getPovMode() != CAMERA_MODE_ORBIT || this.orbit.isFlying() || !BBSSettings.editorOrbitCenterMarker.get())
         {
             return;
         }

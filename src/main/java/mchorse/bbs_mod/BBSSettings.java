@@ -355,7 +355,7 @@ public class BBSSettings
 		editorCameraAngleSpeed = builder.getFloat("angle_speed", 1F, 0.1F, 100F);
 		editorHorizontalFlight = builder.getBoolean("horizontal_flight", false);
 		editorCameraSmoothness = builder.getFloat("camera_smoothness", 0.1F, 0F, 0.95F);
-		editorCameraMode = builder.getInt("camera_mode", 0, 0, 5);
+		editorCameraMode = builder.getInt("camera_mode", 0, 0, 4);
 		editorCameraMode.invisible();
 		editorPlayerFollowsCamera = builder.getBoolean("player_follows_camera", false);
 		duration = builder.getInt("duration", 30, 1, 1000);

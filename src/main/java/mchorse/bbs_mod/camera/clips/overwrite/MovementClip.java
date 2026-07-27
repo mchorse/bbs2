@@ -149,9 +149,7 @@ public class MovementClip extends ComponentClip
     /**
      * Active components use the stored value outright. A disabled component adds the stored value on
      * top of the incoming camera, except on the very first camera clip applied ({@code count == 0})
-     * &mdash; the base, with nothing beneath it &mdash; where it keeps the incoming camera unchanged
-     * (which also avoids runaway drift in free-camera mode, where the base position persists between
-     * frames).
+     * &mdash; the base, with nothing beneath it &mdash; where it keeps the incoming camera unchanged.
      */
     private double applyProperty(int count, int i, double absolute, double relative)
     {
