@@ -151,7 +151,7 @@ public class UIModelPoseEditor extends UIPoseEditor
             this.color.setColor(pose.color.getARGBColor());
         }
 
-        this.lighting.setValue(Operation.equals(pose.lighting, 0F));
+        this.lightingEnabled = Operation.equals(pose.lighting, 0F);
 
         if (!this.transform.isEditing() && !this.transform.isInteracting())
         {

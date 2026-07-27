@@ -9,7 +9,6 @@ import mchorse.bbs_mod.ui.UIKeys;
 import mchorse.bbs_mod.ui.framework.elements.UIElement;
 import mchorse.bbs_mod.ui.framework.elements.UIScrollView;
 import mchorse.bbs_mod.ui.framework.elements.buttons.UIIcon;
-import mchorse.bbs_mod.ui.framework.elements.buttons.UIToggle;
 import mchorse.bbs_mod.ui.framework.elements.input.UIColor;
 import mchorse.bbs_mod.ui.framework.elements.input.UIDeltaPropTransform;
 import mchorse.bbs_mod.ui.framework.elements.input.UIPropTransform;
@@ -21,6 +20,7 @@ import mchorse.bbs_mod.ui.utils.icons.Icons;
 import mchorse.bbs_mod.ui.utils.presets.UIDataContextMenu;
 import mchorse.bbs_mod.ui.utils.resizers.AutomaticResizer;
 import mchorse.bbs_mod.utils.CollectionUtils;
+import mchorse.bbs_mod.utils.Direction;
 import mchorse.bbs_mod.utils.colors.Colors;
 import mchorse.bbs_mod.utils.pose.Pose;
 import mchorse.bbs_mod.utils.pose.PoseManager;
@@ -45,13 +45,17 @@ public class UIPoseEditor extends UIElement
     public UIBoneList groups;
     public UITrackpad fix;
     public UIColor color;
-    public UIToggle lighting;
+    public UIIcon lighting;
     public UIPropTransform transform;
 
     private String group = "";
     private Pose pose;
     protected IModel model;
     protected Map<String, String> flippedParts;
+
+    /** Mirror of the primary bone's lighting flag, so the lighting icon can render its
+     *  enabled-state highlight (no toggle element holds the value now). */
+    protected boolean lightingEnabled;
 
     public UIPoseEditor()
     {
@@ -87,13 +91,15 @@ public class UIPoseEditor extends UIElement
                 this.applyChildren((p) -> this.setColor(p, this.color.picker.color.getARGBColor()));
             });
         });
-        this.lighting = new UIToggle(UIKeys.FORMS_EDITORS_GENERAL_LIGHTING, (b) -> this.applyLightingToSelection(b.getValue()));
-        this.lighting.h(UIConstants.CONTROL_HEIGHT);
+        this.lighting = new UIIcon(Icons.LIGHT, (b) -> this.applyLightingToSelection(!this.lightingEnabled));
+        this.lighting.tooltip(UIKeys.FORMS_EDITORS_GENERAL_LIGHTING);
+        this.lighting.highlight(() -> this.lightingEnabled ? Direction.BOTTOM : null);
+        this.lighting.wh(20, UIConstants.CONTROL_HEIGHT);
         this.lighting.context((menu) ->
         {
             menu.action(Icons.DOWNLOAD, UIKeys.POSE_CONTEXT_APPLY, () ->
             {
-                this.applyChildren((p) -> this.setLighting(p, this.lighting.getValue()));
+                this.applyChildren((p) -> this.setLighting(p, this.lightingEnabled));
             });
         });
         this.transform = this.createTransformEditor();
@@ -101,7 +107,7 @@ public class UIPoseEditor extends UIElement
         this.keys().register(Keys.TRANSFORMATIONS_TOGGLE_FIX, this::toggleFix).category(UIKeys.TRANSFORMS_KEYS_CATEGORY);
 
         this.column().vertical().stretch();
-        this.add(this.groups, UI.label(UIKeys.POSE_CONTEXT_FIX), this.fix, UI.row(this.color, this.lighting), this.transform);
+        this.add(this.groups, UI.label(UIKeys.POSE_CONTEXT_FIX), this.fix, UI.row(this.lighting, this.color), this.transform);
     }
 
     @Override
@@ -375,7 +381,7 @@ public class UIPoseEditor extends UIElement
             lastLimb = "";
             this.fix.setValue(0F);
             this.color.setColor(Colors.WHITE);
-            this.lighting.setValue(false);
+            this.lightingEnabled = false;
             this.transform.setTransform(null);
 
             return;
@@ -389,7 +395,7 @@ public class UIPoseEditor extends UIElement
 
         this.fix.setValue(poseTransform.fix);
         this.color.setColor(poseTransform.color.getARGBColor());
-        this.lighting.setValue(poseTransform.lighting == 0F);
+        this.lightingEnabled = poseTransform.lighting == 0F;
         this.transform.setTransform(poseTransform);
     }
 
@@ -544,7 +550,7 @@ public class UIPoseEditor extends UIElement
     private void applyLightingToSelection(boolean value)
     {
         this.forEachSelectedPose((pt) -> this.setLighting(pt, value));
-        this.lighting.setValue(value);
+        this.lightingEnabled = value;
     }
 
     private void toggleFix()
