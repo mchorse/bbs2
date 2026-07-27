@@ -1325,27 +1325,6 @@ public class UIReplaysEditorUtils
         sheet.selection.add(insert);
     }
 
-    public static void clearIKTracks(Replay replay, ModelForm modelForm)
-    {
-        if (replay == null || modelForm == null)
-        {
-            return;
-        }
-
-        BaseValue.edit(replay.animation, (animation) ->
-        {
-            for (ValueAnchor target : modelForm.ikTargets.getAnchors())
-            {
-                animation.removeChannel(replay.form.get(), FormUtils.getPropertyPath(target));
-            }
-
-            for (ValueAnchor target : modelForm.poleTargets.getAnchors())
-            {
-                animation.removeChannel(replay.form.get(), FormUtils.getPropertyPath(target));
-            }
-        });
-    }
-
     /**
      * Insert {@code amount} ticks of empty space at {@code where} across the whole film: every
      * replay's property, display and form keyframe tracks shift forward, and the camera clips
