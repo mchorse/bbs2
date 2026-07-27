@@ -7,7 +7,6 @@ import mchorse.bbs_mod.ui.framework.elements.bindings.IBinding;
 import mchorse.bbs_mod.ui.framework.elements.bindings.Sync;
 import mchorse.bbs_mod.ui.framework.elements.utils.FontRenderer;
 import mchorse.bbs_mod.ui.framework.elements.utils.ITextColoring;
-import mchorse.bbs_mod.ui.utils.icons.Icons;
 import mchorse.bbs_mod.utils.colors.Colors;
 
 import java.util.function.Consumer;
@@ -147,10 +146,7 @@ public class UIToggle extends UIClickable<UIToggle> implements ITextColoring
 
         context.batcher.bevelBox(knobLeft, knobTop, knobLeft + KNOB, knobTop + KNOB, knobColor, true, true);
 
-        if (!this.isEnabled())
-        {
-            context.batcher.box(knobLeft, knobTop, knobLeft + KNOB, knobTop + KNOB, Colors.A50);
-            context.batcher.outlinedIcon(Icons.LOCKED, trackLeft + TRACK_W / 2, my, 0.5F, 0.5F);
-        }
+        /* Fade the whole row — label and switch alike — the same way every other input does */
+        this.renderLockedArea(context);
     }
 }

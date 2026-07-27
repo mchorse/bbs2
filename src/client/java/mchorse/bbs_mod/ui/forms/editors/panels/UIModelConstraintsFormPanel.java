@@ -10,11 +10,12 @@ import mchorse.bbs_mod.forms.renderers.ModelFormRenderer;
 import mchorse.bbs_mod.l10n.keys.IKey;
 import mchorse.bbs_mod.ui.UIKeys;
 import mchorse.bbs_mod.ui.forms.editors.forms.UIForm;
+import mchorse.bbs_mod.ui.forms.editors.panels.widgets.UIModelBoneList;
+import mchorse.bbs_mod.ui.framework.elements.UIElement;
 import mchorse.bbs_mod.ui.framework.elements.UISection;
 import mchorse.bbs_mod.ui.framework.elements.buttons.UIButton;
 import mchorse.bbs_mod.ui.framework.elements.buttons.UIToggle;
 import mchorse.bbs_mod.ui.framework.elements.input.UITrackpad;
-import mchorse.bbs_mod.ui.framework.elements.input.list.UIStringList;
 import mchorse.bbs_mod.ui.utils.UI;
 import mchorse.bbs_mod.ui.utils.UIConstants;
 import mchorse.bbs_mod.ui.utils.presets.UIDataContextMenu;
@@ -33,7 +34,7 @@ public class UIModelConstraintsFormPanel extends UIFormPanel<ModelForm>
     private static final float DEFAULT_MIN = -180F;
     private static final float DEFAULT_MAX = 180F;
 
-    public UIStringList bones;
+    public UIModelBoneList bones;
 
     public UIToggle enabled;
     public UITrackpad minX;
@@ -44,11 +45,12 @@ public class UIModelConstraintsFormPanel extends UIFormPanel<ModelForm>
     public UITrackpad maxZ;
     public UIButton applyToChildren;
 
-    private List<String> availableBones = Collections.emptyList();
+    private UISection params;
+    private UIElement limitFields;
+
     private String selectedBone = "";
     private final Map<String, ModelConstraintsConfig.BoneConstraint> data = new HashMap<>();
     private ModelInstance modelInstance;
-    private String presetGroup = "";
     private boolean syncingUI;
 
     public UIModelConstraintsFormPanel(UIForm editor)
@@ -57,13 +59,12 @@ public class UIModelConstraintsFormPanel extends UIFormPanel<ModelForm>
 
         IKey axis = IKey.constant("%s (%s)");
 
-        this.bones = new UIStringList((l) ->
+        this.bones = new UIModelBoneList((bone) ->
         {
-            this.selectedBone = l.isEmpty() ? "" : l.get(0);
+            this.selectedBone = bone;
             this.updateFields();
         });
-        this.bones.background().cancelScrolling().h(UIConstants.LIST_ITEM_HEIGHT * 8);
-        this.bones.context(() -> new UIDataContextMenu(ModelConstraintsManager.INSTANCE, this.presetGroup, this::toPresetData, this::applyPresetData).tooltips("_CopyModelConstraints",
+        this.bones.context(() -> new UIDataContextMenu(ModelConstraintsManager.INSTANCE, this.bones.getPresetGroup(), this::toPresetData, this::applyPresetData).tooltips("_CopyModelConstraints",
             UIKeys.FORMS_EDITORS_MODEL_CONSTRAINTS_CONTEXT_COPY,
             UIKeys.FORMS_EDITORS_MODEL_CONSTRAINTS_CONTEXT_PASTE,
             UIKeys.FORMS_EDITORS_MODEL_CONSTRAINTS_CONTEXT_RESET,
@@ -99,10 +100,9 @@ public class UIModelConstraintsFormPanel extends UIFormPanel<ModelForm>
         this.maxZ = axisTrackpad((v) -> this.onFieldChanged(), Colors.BLUE, axis.format(UIKeys.FORMS_EDITORS_MODEL_CONSTRAINTS_MAX, UIKeys.GENERAL_Z));
         this.applyToChildren = new UIButton(UIKeys.FORMS_EDITORS_MODEL_CONSTRAINTS_APPLY_TO_CHILDREN, (b) -> this.applySelectedToChildren());
 
-        UISection params = new UISection(UIKeys.FORMS_EDITORS_MODEL_CONSTRAINTS_SETTINGS);
-
-        params.fields.add(
-            this.enabled,
+        /* The limits only mean anything for a bone that is actually constrained, so they are grouped
+         * and dropped out of the layout otherwise, leaving just the "Enabled" toggle. */
+        this.limitFields = UI.column(
             UI.label(IKey.constant("%s / %s").format(UIKeys.FORMS_EDITORS_MODEL_CONSTRAINTS_MIN, UIKeys.FORMS_EDITORS_MODEL_CONSTRAINTS_MAX)).marginTop(UIConstants.SECTION_GAP),
             UI.label(UIKeys.GENERAL_X),
             UI.row(this.minX, this.maxX),
@@ -112,11 +112,13 @@ public class UIModelConstraintsFormPanel extends UIFormPanel<ModelForm>
             UI.row(this.minZ, this.maxZ),
             this.applyToChildren.marginTop(UIConstants.SECTION_GAP)
         );
-        params.rememberAs("form_model_constraints_params");
+
+        this.params = new UISection(UIKeys.FORMS_EDITORS_MODEL_CONSTRAINTS_SETTINGS);
+        this.params.rememberAs("form_model_constraints_params");
 
         this.options.add(
             this.bones,
-            params
+            this.params
         );
 
         this.bones.expandUntil(this.options);
@@ -137,17 +139,12 @@ public class UIModelConstraintsFormPanel extends UIFormPanel<ModelForm>
 
         ModelInstance model = ModelFormRenderer.getModel(form);
         this.modelInstance = model;
-        this.presetGroup = this.resolvePresetGroup(form, model);
 
         this.data.clear();
         this.selectedBone = "";
 
-        if (model == null || model.model == null)
+        if (!this.bones.setModel(form, model))
         {
-            this.availableBones = Collections.emptyList();
-            this.bones.displayNames(null);
-            this.bones.setList(Collections.emptyList());
-            this.bones.deselect();
             this.setElementsEnabled(false);
             this.setDefaults();
             this.enabled.setValue(false);
@@ -155,12 +152,6 @@ public class UIModelConstraintsFormPanel extends UIFormPanel<ModelForm>
             return;
         }
 
-        List<String> bones = new ArrayList<>(model.model.getSortedGroupKeysInHierarchyOrder());
-        bones.removeIf(model.config.bones::isHidden);
-        this.availableBones = bones;
-
-        this.bones.displayNames(model.model::getGroupDisplayName);
-        this.bones.setList(bones);
         this.setElementsEnabled(true);
 
         ModelConstraintsConfig config = null;
@@ -174,9 +165,9 @@ public class UIModelConstraintsFormPanel extends UIFormPanel<ModelForm>
             this.load(config);
         }
 
-        if (!bones.isEmpty())
+        if (!this.bones.getBones().isEmpty())
         {
-            this.selectBone(bones.get(0));
+            this.selectBone(this.bones.getFirstBone());
         }
         else
         {
@@ -190,7 +181,7 @@ public class UIModelConstraintsFormPanel extends UIFormPanel<ModelForm>
     @Override
     public boolean pickBoneInList(String bone)
     {
-        if (bone == null || bone.isEmpty() || !this.bones.getList().contains(bone))
+        if (!this.bones.has(bone))
         {
             return false;
         }
@@ -267,12 +258,16 @@ public class UIModelConstraintsFormPanel extends UIFormPanel<ModelForm>
         boolean hasChildren = active && !this.getDescendantBones(this.selectedBone).isEmpty();
 
         this.applyToChildren.setEnabled(hasChildren);
-        this.minX.setEnabled(active);
-        this.minY.setEnabled(active);
-        this.minZ.setEnabled(active);
-        this.maxX.setEnabled(active);
-        this.maxY.setEnabled(active);
-        this.maxZ.setEnabled(active);
+
+        this.params.fields.removeAll();
+        this.params.fields.add(this.enabled);
+
+        if (active)
+        {
+            this.params.fields.add(this.limitFields);
+        }
+
+        this.options.resize();
     }
 
     private void setDefaults()
@@ -344,9 +339,9 @@ public class UIModelConstraintsFormPanel extends UIFormPanel<ModelForm>
 
         List<String> descendants = new ArrayList<>(model.getAllChildrenKeys(bone));
 
-        if (!this.availableBones.isEmpty())
+        if (!this.bones.getBones().isEmpty())
         {
-            descendants.removeIf((id) -> !this.availableBones.contains(id));
+            descendants.removeIf((id) -> !this.bones.getBones().contains(id));
         }
 
         return descendants;
@@ -363,17 +358,14 @@ public class UIModelConstraintsFormPanel extends UIFormPanel<ModelForm>
         this.form.constraints.set(map.isEmpty() ? null : map);
     }
 
+    /**
+     * Only the list and the toggle need switching: the limits are added by
+     * {@link #updateFieldsEnabled} exactly when the selected bone is constrained.
+     */
     private void setElementsEnabled(boolean enabled)
     {
         this.bones.setEnabled(enabled);
         this.enabled.setEnabled(enabled);
-        this.applyToChildren.setEnabled(enabled);
-        this.minX.setEnabled(enabled);
-        this.minY.setEnabled(enabled);
-        this.minZ.setEnabled(enabled);
-        this.maxX.setEnabled(enabled);
-        this.maxY.setEnabled(enabled);
-        this.maxZ.setEnabled(enabled);
         this.updateFieldsEnabled();
     }
 
@@ -396,7 +388,7 @@ public class UIModelConstraintsFormPanel extends UIFormPanel<ModelForm>
                 continue;
             }
 
-            if (!this.availableBones.isEmpty() && !this.availableBones.contains(bone))
+            if (!this.bones.getBones().isEmpty() && !this.bones.has(bone))
             {
                 continue;
             }
@@ -419,7 +411,7 @@ public class UIModelConstraintsFormPanel extends UIFormPanel<ModelForm>
                 continue;
             }
 
-            if (!this.availableBones.isEmpty() && !this.availableBones.contains(bone))
+            if (!this.bones.getBones().isEmpty() && !this.bones.has(bone))
             {
                 continue;
             }
@@ -441,9 +433,9 @@ public class UIModelConstraintsFormPanel extends UIFormPanel<ModelForm>
 
         this.load(ModelConstraintsIO.fromData(map));
 
-        if (current == null || current.isEmpty() || !this.availableBones.contains(current))
+        if (!this.bones.has(current))
         {
-            current = this.availableBones.isEmpty() ? "" : this.availableBones.get(0);
+            current = this.bones.getFirstBone();
         }
 
         if (current.isEmpty())
@@ -458,17 +450,5 @@ public class UIModelConstraintsFormPanel extends UIFormPanel<ModelForm>
         }
 
         this.commitChanges();
-    }
-
-    private String resolvePresetGroup(ModelForm form, ModelInstance model)
-    {
-        String group = model != null ? model.getPoseGroup() : "";
-
-        if (group == null || group.isEmpty())
-        {
-            group = form == null ? "" : form.model.get();
-        }
-
-        return group == null ? "" : group;
     }
 }

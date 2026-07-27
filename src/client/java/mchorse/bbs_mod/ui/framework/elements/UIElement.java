@@ -1,5 +1,6 @@
 package mchorse.bbs_mod.ui.framework.elements;
 
+import mchorse.bbs_mod.BBSColors;
 import mchorse.bbs_mod.data.types.MapType;
 import mchorse.bbs_mod.l10n.keys.IKey;
 import mchorse.bbs_mod.ui.framework.UIBaseMenu;
@@ -126,9 +127,14 @@ public class UIElement implements IUIElement, IUndoElement
     protected boolean enabled = true;
 
     /**
-     * Whether this element is visible 
+     * Whether this element is visible
      */
     protected boolean visible = true;
+
+    /**
+     * Whether the disabled overlay also stamps a padlock (see {@link #lockIcon()})
+     */
+    protected boolean lockIcon;
 
     protected EventManager events = new EventManager();
 
@@ -1129,6 +1135,18 @@ public class UIElement implements IUIElement, IUndoElement
         this.enabled = enabled;
     }
 
+    /**
+     * Stamp a padlock in the middle of this element's disabled overlay. Reserve it for areas the
+     * user can actually unlock &mdash; a whole locked panel, say. An ordinary input field should
+     * simply fade out; see {@link #renderLockedArea}.
+     */
+    public UIElement lockIcon()
+    {
+        this.lockIcon = true;
+
+        return this;
+    }
+
     @Override
     public boolean isVisible()
     {
@@ -1568,14 +1586,22 @@ public class UIElement implements IUIElement, IUndoElement
 
     /**
      * Generic method for rendering locked (disabled) state of an input field
+     *
+     * The field fades toward the panel surface rather than toward black, so it sinks into the
+     * panel instead of punching a dark hole through it. The padlock is opt-in ({@link #lockIcon()}):
+     * on an ordinary field it lands right on top of that field's own label, and a panel that
+     * disables a dozen fields at once ends up with a column of padlocks reading as noise.
      */
     public void renderLockedArea(UIContext context)
     {
         if (!this.isEnabled())
         {
-            this.area.render(context.batcher, Colors.A50);
+            this.area.render(context.batcher, BBSColors.color(BBSColors.a50(), Colors.A50));
 
-            context.batcher.outlinedIcon(Icons.LOCKED, this.area.mx(), this.area.my(), 0.5F, 0.5F);
+            if (this.lockIcon)
+            {
+                context.batcher.outlinedIcon(Icons.LOCKED, this.area.mx(), this.area.my(), 0.5F, 0.5F);
+            }
         }
     }
 

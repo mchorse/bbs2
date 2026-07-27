@@ -70,6 +70,10 @@ public abstract class UIDataDashboardPanel <T extends ValueGroup> extends UICRUD
     {
         super(dashboard);
 
+        /* A whole locked panel is the case the padlock is actually for: it marks the one area the
+         * user has to unlock, rather than repeating itself over every field inside it. */
+        this.lockIcon();
+
         this.saveIcon = new UIIcon(() -> this.dirty ? Icons.SAVE : Icons.SAVED, (b) -> this.save());
 
         this.iconBar.add(this.saveIcon);
