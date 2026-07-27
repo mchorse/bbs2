@@ -102,7 +102,7 @@ public abstract class UITransform extends UIGizmoTransformEditor
         this.rz.tooltip(raw.format(UIKeys.TRANSFORMS_ROTATE, UIKeys.GENERAL_Z));
         this.rz.textbox.setColor(Colors.BLUE);
 
-        this.w(1F).column(2).stretch().vertical();
+        this.column().stretch().vertical();
 
         this.iconT = new UIIcon(Icons.ALL_DIRECTIONS, null);
         this.iconS = new UIIcon(Icons.SCALE, (b) -> this.toggleUniformScale());
@@ -110,9 +110,9 @@ public abstract class UITransform extends UIGizmoTransformEditor
         this.iconR = new UIIcon(Icons.REFRESH, null);
 
         /* Gotta make the rows perfectly aligned */
-        this.iconT.h(UIConstants.CONTROL_HEIGHT).marginRight(-2);
-        this.iconS.h(UIConstants.CONTROL_HEIGHT).marginRight(-2);
-        this.iconR.h(UIConstants.CONTROL_HEIGHT).marginRight(-2);
+        this.iconT.h(UIConstants.CONTROL_HEIGHT);
+        this.iconS.h(UIConstants.CONTROL_HEIGHT);
+        this.iconR.h(UIConstants.CONTROL_HEIGHT);
 
         this.iconT.disabledColor = this.iconS.disabledColor = this.iconR.disabledColor = Colors.WHITE;
         this.iconT.hoverColor = this.iconS.hoverColor = this.iconR.hoverColor = Colors.WHITE;
@@ -120,9 +120,9 @@ public abstract class UITransform extends UIGizmoTransformEditor
         this.iconT.setEnabled(false);
         this.iconR.setEnabled(false);
 
-        this.add(UI.row(2, 0, UIConstants.CONTROL_HEIGHT, this.iconT, this.tx, this.ty, this.tz));
-        this.add(this.scaleRow = UI.row(2, 0, UIConstants.CONTROL_HEIGHT, this.iconS, this.sx, this.sy, this.sz));
-        this.add(UI.row(2, 0, UIConstants.CONTROL_HEIGHT, this.iconR, this.rx, this.ry, this.rz));
+        this.add(UI.row(UIConstants.MARGIN, 0, UIConstants.CONTROL_HEIGHT, this.iconT, this.tx, this.ty, this.tz));
+        this.add(this.scaleRow = UI.row(UIConstants.MARGIN, 0, UIConstants.CONTROL_HEIGHT, this.iconS, this.sx, this.sy, this.sz));
+        this.add(UI.row(UIConstants.MARGIN, 0, UIConstants.CONTROL_HEIGHT, this.iconR, this.rx, this.ry, this.rz));
 
         this.context((menu) ->
         {
@@ -157,8 +157,6 @@ public abstract class UITransform extends UIGizmoTransformEditor
 
             menu.action(Icons.CLOSE, UIKeys.TRANSFORMS_CONTEXT_RESET, this::reset);
         });
-
-        this.w(190).h(3 * UIConstants.CONTROL_HEIGHT);
 
         this.keys().register(Keys.COPY, this::copyTransformations).inside().label(UIKeys.TRANSFORMS_CONTEXT_COPY);
         this.keys().register(Keys.PASTE, () ->

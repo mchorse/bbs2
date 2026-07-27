@@ -502,6 +502,7 @@ public class UIModelPhysicsFormPanel extends UIFormPanel<ModelForm>
             collisionsSection,
             windSection
         );
+        this.bones.expandUntil(this.options);
     }
 
     @Override

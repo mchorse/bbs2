@@ -244,6 +244,7 @@ public class UIModelIKFormPanel extends UIFormPanel<ModelForm> implements IUITre
             this.bones,
             settings
         );
+        this.bones.expandUntil(this.options);
     }
 
     /* The IK overlay draws the full chain only while this panel is open; ModelIKDebug.editing tracks

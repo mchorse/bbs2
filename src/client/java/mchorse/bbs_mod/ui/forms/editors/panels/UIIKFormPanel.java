@@ -109,6 +109,7 @@ public class UIIKFormPanel extends UIModelAnimationFormPanel
         settings.rememberAs("form_ik_controls");
 
         this.options.add(this.debug, this.chains, settings, this.ikTarget.section, this.poleTarget.section);
+        this.chains.expandUntil(this.options);
     }
 
     @Override

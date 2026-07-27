@@ -118,6 +118,8 @@ public class UIModelConstraintsFormPanel extends UIFormPanel<ModelForm>
             this.bones,
             params
         );
+
+        this.bones.expandUntil(this.options);
     }
 
     private static UITrackpad axisTrackpad(Consumer<Double> c, int color, IKey tooltip)

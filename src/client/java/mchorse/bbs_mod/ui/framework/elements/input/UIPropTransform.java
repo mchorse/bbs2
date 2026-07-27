@@ -3,56 +3,24 @@ package mchorse.bbs_mod.ui.framework.elements.input;
 import mchorse.bbs_mod.settings.values.IValueNotifier;
 import mchorse.bbs_mod.ui.Keys;
 import mchorse.bbs_mod.ui.UIKeys;
-import mchorse.bbs_mod.ui.framework.UIContext;
-import mchorse.bbs_mod.ui.framework.elements.UIElement;
-import mchorse.bbs_mod.ui.framework.elements.buttons.UIIcon;
 import mchorse.bbs_mod.ui.framework.elements.input.gizmo.UIGizmoTransformEditor;
 import mchorse.bbs_mod.ui.utils.GizmoDrag;
-import mchorse.bbs_mod.ui.utils.TransformSpace;
-import mchorse.bbs_mod.ui.utils.UIConstants;
 import mchorse.bbs_mod.ui.utils.UIUtils;
-import mchorse.bbs_mod.ui.utils.icons.Icons;
-import mchorse.bbs_mod.utils.Direction;
-import mchorse.bbs_mod.utils.colors.Colors;
 
 import java.util.function.Supplier;
 
 /**
  * The full transform widget: the numeric trackpad rows (from {@link UITransform})
- * plus a spaces bar (parent / local / world), sitting on top of the gizmo drag
- * controller ({@link UIGizmoTransformEditor}). This is what editor sidebars
- * embed. Hosts that only need the gizmo, with no numeric UI, use the bare
- * controller directly instead of this widget.
+ * sitting on top of the gizmo drag controller ({@link UIGizmoTransformEditor}).
+ * This is what editor sidebars embed. Hosts that only need the gizmo, with no
+ * numeric UI, use the bare controller directly instead of this widget.
+ *
+ * The editing space (parent / local / world) has no on-screen switch here; it is
+ * cycled with the {@link Keys#TRANSFORMATIONS_TOGGLE_SPACE} hotkey and shared
+ * through {@link UIGizmoTransformEditor#getSpace()}.
  */
 public class UIPropTransform extends UITransform
 {
-    /* The spaces bar: one square icon per editing space, the active one carries
-     * the dashboard-style primary highlight. */
-    private UIElement spacesBar;
-    private UIIcon spaceParent;
-    private UIIcon spaceLocal;
-    private UIIcon spaceWorld;
-
-    public UIPropTransform()
-    {
-        this.spaceParent = new UIIcon(Icons.ALL_DIRECTIONS, (b) -> this.setSpace(TransformSpace.PARENT));
-        this.spaceParent.tooltip(UIKeys.TRANSFORMS_CONTEXT_SWITCH_GLOBAL);
-        this.spaceParent.highlight(() -> this.getSpace() == TransformSpace.PARENT ? Direction.BOTTOM : null);
-        this.spaceLocal = new UIIcon(Icons.MINIMIZE, (b) -> this.setSpace(TransformSpace.LOCAL));
-        this.spaceLocal.tooltip(UIKeys.TRANSFORMS_CONTEXT_SWITCH_LOCAL);
-        this.spaceLocal.highlight(() -> this.getSpace() == TransformSpace.LOCAL ? Direction.BOTTOM : null);
-        this.spaceWorld = new UIIcon(Icons.GLOBE, (b) -> this.setSpace(TransformSpace.WORLD));
-        this.spaceWorld.tooltip(UIKeys.TRANSFORMS_CONTEXT_SWITCH_WORLD);
-        this.spaceWorld.highlight(() -> this.getSpace() == TransformSpace.WORLD ? Direction.BOTTOM : null);
-
-        this.spacesBar = new UIElement();
-        this.spacesBar.h(UIConstants.CONTROL_HEIGHT).row(0).resize();
-        this.spacesBar.add(this.spaceParent, this.spaceLocal, this.spaceWorld);
-
-        this.prepend(this.spacesBar);
-        this.h(4 * UIConstants.CONTROL_HEIGHT);
-    }
-
     /* Covariant overrides so the fluent builders keep the widget type for host chains. */
 
     @Override
@@ -100,8 +68,8 @@ public class UIPropTransform extends UITransform
     {
         super.enableHotkeys(enabled);
 
-        /* The cycle-space hotkey lives here rather than on the bare controller,
-         * next to the spaces bar that shows which space is active. */
+        /* The cycle-space hotkey lives on the full widget rather than on the bare
+         * controller, alongside the other numeric-panel hotkeys. */
         this.keys().register(Keys.TRANSFORMATIONS_TOGGLE_SPACE, () ->
         {
             this.toggleSpace();

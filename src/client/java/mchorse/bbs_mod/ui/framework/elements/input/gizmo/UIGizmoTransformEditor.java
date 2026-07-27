@@ -51,7 +51,7 @@ import java.util.function.Supplier;
  * <p>It is a bare {@link UIElement} with no visible controls of its own, so a
  * host can drive the gizmo without a transform widget (see the model editor's
  * animation mode). {@link UITransform} extends it to add the numeric trackpad
- * rows; {@link UIPropTransform} adds the spaces bar on top of that. Because it
+ * rows; {@link UIPropTransform} is the concrete widget hosts embed. Because it
  * carries all the gizmo state, {@link Gizmo} talks to this type, not the
  * widget.</p>
  */
