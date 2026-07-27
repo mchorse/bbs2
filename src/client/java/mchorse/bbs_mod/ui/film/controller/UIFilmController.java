@@ -1,98 +1,58 @@
 package mchorse.bbs_mod.ui.film.controller;
 
-import java.util.Arrays;
-import java.util.Collections;
 import java.util.List;
 import java.util.Map;
 import java.util.function.Supplier;
 
-import org.joml.Matrix3f;
-import org.joml.Matrix4f;
-import org.joml.Vector2f;
 import org.joml.Vector2i;
 import org.joml.Vector3d;
 import org.joml.Vector3f;
 import org.lwjgl.glfw.GLFW;
-import org.lwjgl.opengl.GL11;
 
 import com.mojang.blaze3d.systems.RenderSystem;
-import com.mojang.blaze3d.systems.VertexSorter;
 
 import io.netty.util.collection.IntObjectHashMap;
 import io.netty.util.collection.IntObjectMap;
-import mchorse.bbs_mod.BBSModClient;
-import mchorse.bbs_mod.BBSColors;
 import mchorse.bbs_mod.BBSSettings;
 import mchorse.bbs_mod.actions.ActionState;
 import mchorse.bbs_mod.camera.Camera;
-import mchorse.bbs_mod.camera.utils.TimeUtils;
-import mchorse.bbs_mod.camera.controller.RunnerCameraController;
-import mchorse.bbs_mod.client.BBSRendering;
-import mchorse.bbs_mod.client.BBSShaders;
-import mchorse.bbs_mod.data.types.BaseType;
-import mchorse.bbs_mod.entity.PuppetActorEntity;
-import mchorse.bbs_mod.film.BaseFilmController;
 import mchorse.bbs_mod.film.Film;
-import mchorse.bbs_mod.film.FilmControllerContext;
 import mchorse.bbs_mod.film.Recorder;
 import mchorse.bbs_mod.film.replays.Replay;
-import mchorse.bbs_mod.film.replays.ReplayProperties;
 import mchorse.bbs_mod.forms.FormUtilsClient;
 import mchorse.bbs_mod.forms.entities.IEntity;
 import mchorse.bbs_mod.forms.forms.Form;
-import mchorse.bbs_mod.forms.renderers.utils.FrameMatrixCache;
 import mchorse.bbs_mod.graphics.Draw;
-import mchorse.bbs_mod.graphics.texture.Texture;
 import mchorse.bbs_mod.graphics.window.Window;
 import mchorse.bbs_mod.l10n.keys.IKey;
-import mchorse.bbs_mod.resources.Link;
-import mchorse.bbs_mod.settings.values.base.BaseValue;
 import mchorse.bbs_mod.settings.values.ui.ValueOnionSkin;
 import mchorse.bbs_mod.ui.Keys;
 import mchorse.bbs_mod.ui.UIKeys;
 import mchorse.bbs_mod.ui.film.UIFilmPanel;
-import mchorse.bbs_mod.ui.film.replays.UIFilmFormEditor;
-import mchorse.bbs_mod.ui.film.replays.UIRecordOverlayPanel;
-import mchorse.bbs_mod.ui.film.replays.UIReplaysEditorUtils;
-import mchorse.bbs_mod.ui.framework.UIBaseMenu;
 import mchorse.bbs_mod.ui.framework.UIContext;
 import mchorse.bbs_mod.ui.framework.elements.UIElement;
-import mchorse.bbs_mod.ui.framework.elements.buttons.UIIcon;
-import mchorse.bbs_mod.ui.framework.elements.input.UIPropTransform;
-import mchorse.bbs_mod.ui.framework.elements.input.keyframes.UIKeyframeEditor;
 import mchorse.bbs_mod.ui.framework.elements.overlay.UIOverlay;
 import mchorse.bbs_mod.ui.framework.elements.utils.FontRenderer;
-import mchorse.bbs_mod.ui.framework.elements.utils.StencilMap;
 import mchorse.bbs_mod.ui.utils.Area;
 import mchorse.bbs_mod.ui.utils.Gizmo;
-import mchorse.bbs_mod.ui.utils.GizmoInteraction;
-import mchorse.bbs_mod.ui.utils.GizmoViewport;
 import mchorse.bbs_mod.ui.utils.StencilFormFramebuffer;
 import mchorse.bbs_mod.ui.utils.TransformSpace;
 import mchorse.bbs_mod.ui.utils.UIUtils;
 import mchorse.bbs_mod.ui.utils.icons.Icon;
 import mchorse.bbs_mod.ui.utils.icons.Icons;
-import mchorse.bbs_mod.ui.utils.keys.KeyAction;
-import mchorse.bbs_mod.utils.CollectionUtils;
 import mchorse.bbs_mod.utils.MathUtils;
-import mchorse.bbs_mod.utils.MatrixStackUtils;
 import mchorse.bbs_mod.utils.Pair;
 import mchorse.bbs_mod.utils.RayTracing;
 import mchorse.bbs_mod.utils.colors.Colors;
 import mchorse.bbs_mod.utils.joml.Matrices;
-import mchorse.bbs_mod.utils.keyframes.KeyframeChannel;
 import net.fabricmc.fabric.api.client.rendering.v1.WorldRenderContext;
 import net.minecraft.client.MinecraftClient;
 import net.minecraft.client.Mouse;
-import net.minecraft.client.gl.GlUniform;
-import net.minecraft.client.gl.ShaderProgram;
-import net.minecraft.client.option.GameOptions;
-import net.minecraft.client.util.InputUtil;
 import net.minecraft.client.util.math.MatrixStack;
 import net.minecraft.util.hit.HitResult;
 import net.minecraft.world.World;
 
-public class UIFilmController extends UIElement implements GizmoViewport
+public class UIFilmController extends UIElement
 {
     public static final int CAMERA_MODE_CAMERA = 0;
     public static final int CAMERA_MODE_ORBIT = 1;
@@ -100,32 +60,19 @@ public class UIFilmController extends UIElement implements GizmoViewport
     public static final int CAMERA_MODE_THIRD_PERSON_BACK = 3;
     public static final int CAMERA_MODE_THIRD_PERSON_FRONT = 4;
     public static final int CAMERA_MODES = 5;
-    private static final int REPLAY_STENCIL_OFFSET = Gizmo.STENCIL_MAX + 1;
 
     public final UIFilmPanel panel;
 
     public FilmEditorController editorController;
     private Map<String, Integer> actors;
 
-    /* Character control */
-    private IEntity controlled;
-    private PuppetActorEntity puppet;
+    /* Actor control + in-editor recording (puppeteering, mouse-stick input, replay recording) */
+    private final FilmActorController actorController = new FilmActorController(this);
+    /** Last raw mouse position; shared between actor-control look and cursor-locked flight look. */
     private final Vector2i lastMouse = new Vector2i();
-    private int mouseMode;
-    private final Vector2f mouseStick = new Vector2f();
 
-    /* Recording state */
-    private int recordingTick;
-    private boolean recording;
-    private int recordingCountdown;
-    private List<String> recordingGroups;
-    private BaseType recordingOld;
-
-    /* Replay and group picking */
-    private int hoveredReplayIndex = -1;
-    private StencilFormFramebuffer stencil = new StencilFormFramebuffer();
-    private StencilMap stencilMap = new StencilMap();
-    private final GizmoInteraction gizmo = new GizmoInteraction(this);
+    /* Viewport picking + gizmo (stencil-based form/bone/replay picking, transform handles) */
+    private final FilmViewportPicker picker = new FilmViewportPicker(this);
 
     public final OrbitFilmCameraController orbit = new OrbitFilmCameraController(this);
     private int pov;
@@ -135,8 +82,6 @@ public class UIFilmController extends UIElement implements GizmoViewport
      * movement pans the camera continuously, replacing the hold-drag look. */
     private boolean cursorLockedFlight;
     private boolean flightLookPrimed;
-
-    private WorldRenderContext worldRenderContext;
 
     public UIFilmController(UIFilmPanel panel)
     {
@@ -148,13 +93,13 @@ public class UIFilmController extends UIElement implements GizmoViewport
         Supplier<Boolean> hasActor = () -> this.getCurrentEntity() != null;
         Supplier<Boolean> hasTwoOrMoreReplays = () -> this.panel.getData() != null && this.panel.getData().replays.getList().size() >= 2;
 
-        this.keys().register(Keys.FILM_CONTROLLER_START_RECORDING, this::pickRecording).active(hasActor).category(category);
+        this.keys().register(Keys.FILM_CONTROLLER_START_RECORDING, this.actorController::pickRecording).active(hasActor).category(category);
         this.keys().register(Keys.FILM_CONTROLLER_INSERT_FRAME, () ->
         {
-            this.insertFrame();
+            this.actorController.insertFrame();
             UIUtils.playClick();
         }).active(() -> hasActor.get() && !this.isMouseOverProperties()).category(category);
-        this.keys().register(Keys.FILM_CONTROLLER_TOGGLE_CONTROL, this::toggleControl).category(category);
+        this.keys().register(Keys.FILM_CONTROLLER_TOGGLE_CONTROL, this.actorController::toggleControl).category(category);
         this.keys().register(Keys.FILM_CONTROLLER_TOGGLE_ORBIT_MODE, this::toggleOrbitMode).category(category);
         this.keys().register(Keys.FILM_CONTROLLER_TELEPORT_ORBIT, this::teleportOrbitPivotToReplay).strict().active(() -> this.getPovMode() == CAMERA_MODE_ORBIT).category(category);
         this.keys().register(Keys.FILM_CONTROLLER_ATTACH_ORBIT, () ->
@@ -198,7 +143,7 @@ public class UIFilmController extends UIElement implements GizmoViewport
         /* Strict, so Shift + number layer switching over the dope sheet isn't shadowed. The number
          * row is spoken for while puppeteering (digits switch the controller's mouse modes) and
          * during a live gizmo operation (digits feed its typed numeric input), hence the gate. */
-        Supplier<Boolean> numberRowFree = () -> !this.canControl() && !Gizmo.INSTANCE.isEditing();
+        Supplier<Boolean> numberRowFree = () -> !this.actorController.canControl() && !Gizmo.INSTANCE.isEditing();
 
         this.keys().register(Keys.FILM_CONTROLLER_CAMERA_MODE_CAMERA, () -> this.setPov(CAMERA_MODE_CAMERA)).strict().active(numberRowFree).category(category);
         this.keys().register(Keys.FILM_CONTROLLER_CAMERA_MODE_ORBIT, () -> this.setPov(CAMERA_MODE_ORBIT)).strict().active(numberRowFree).category(category);
@@ -240,7 +185,8 @@ public class UIFilmController extends UIElement implements GizmoViewport
         this.paused = paused;
     }
 
-    private void toggleMousePointer(boolean disable)
+    /** Package-visible: the actor controller (control/recording) toggles the pointer too. */
+    void toggleMousePointer(boolean disable)
     {
         net.minecraft.client.util.Window window = MinecraftClient.getInstance().getWindow();
 
@@ -269,7 +215,8 @@ public class UIFilmController extends UIElement implements GizmoViewport
         return this.panel.replayEditor.getReplay();
     }
 
-    private int getCurrentReplayIndex()
+    /** Package-visible for {@link FilmViewportPicker}'s stencil pass. */
+    int getCurrentReplayIndex()
     {
         if (this.panel.getData() == null)
         {
@@ -283,7 +230,7 @@ public class UIFilmController extends UIElement implements GizmoViewport
 
     public StencilFormFramebuffer getStencil()
     {
-        return this.stencil;
+        return this.picker.getStencil();
     }
 
     public IEntity getCurrentEntity()
@@ -320,7 +267,7 @@ public class UIFilmController extends UIElement implements GizmoViewport
     {
         int mode = this.getPovMode();
 
-        if (this.controlled != null || !this.panel.isFlying() || (mode != CAMERA_MODE_CAMERA && mode != CAMERA_MODE_ORBIT))
+        if (this.actorController.isControlling() || !this.panel.isFlying() || (mode != CAMERA_MODE_CAMERA && mode != CAMERA_MODE_ORBIT))
         {
             return false;
         }
@@ -348,7 +295,7 @@ public class UIFilmController extends UIElement implements GizmoViewport
 
         this.cursorLockedFlight = locked;
 
-        if (this.controlled == null)
+        if (!this.actorController.isControlling())
         {
             this.toggleMousePointer(locked);
         }
@@ -368,41 +315,13 @@ public class UIFilmController extends UIElement implements GizmoViewport
         this.flightLookPrimed = false;
     }
 
-    private int getMouseMode()
-    {
-        return this.mouseMode % 6;
-    }
-
-    private void setMouseMode(int mode)
-    {
-        this.mouseMode = mode;
-
-        if (this.controlled != null)
-        {
-            /* Restore value of the mouse stick */
-            int index = this.getMouseMode() - 1;
-
-            if (index >= 0)
-            {
-                float[] variables = this.controlled.getExtraVariables();
-
-                this.mouseStick.set(variables[index * 2 + 1], variables[index * 2]);
-            }
-        }
-    }
-
-    private boolean isMouseLookMode()
-    {
-        return this.getMouseMode() == 0;
-    }
-
     public void createEntities()
     {
-        this.stopRecording();
+        this.actorController.stopRecording();
 
-        if (this.controlled != null)
+        if (this.actorController.isControlling())
         {
-            this.toggleControl();
+            this.actorController.toggleControl();
         }
 
         this.editorController = new FilmEditorController(this.panel.getData(), this);
@@ -429,157 +348,23 @@ public class UIFilmController extends UIElement implements GizmoViewport
         this.actors = actors;
     }
 
-    /* Character control state */
+    /* Actor control + recording live in FilmActorController; these getters stay as
+     * delegators because FilmEditorController and UIFilmPreview read them. */
 
     public IEntity getControlled()
     {
-        return this.controlled;
+        return this.actorController.getControlled();
     }
 
     public boolean isControlling()
     {
-        return this.controlled != null;
+        return this.actorController.isControlling();
     }
 
     public void toggleControl()
     {
-        this.getContext().unfocus();
-
-        if (this.controlled != null)
-        {
-            this.disposePuppet();
-            this.controlled = null;
-        }
-        else if (this.panel.replayEditor.replaysList.replays.isSelected())
-        {
-            IEntity entity = this.getCurrentEntity();
-
-            if (entity != null)
-            {
-                this.controlled = entity;
-                this.createPuppet(entity);
-            }
-        }
-
-        this.setMouseMode(this.mouseMode);
-        this.toggleMousePointer(this.controlled != null);
-
-        if (this.controlled == null && this.recording)
-        {
-            this.stopRecording();
-        }
+        this.actorController.toggleControl();
     }
-
-    /**
-     * Spawn a client side {@link PuppetActorEntity} at the actor's current
-     * transform. It is never added to the world nor sent to the server: the
-     * controller ticks it manually every client tick (see {@link #stepPuppet()})
-     * and mirrors its movement back onto the actor's stub entity. This is what
-     * lets the actor walk, jump and collide with the world using vanilla physics
-     * without moving the real player or needing the mod on the server.
-     */
-    private void createPuppet(IEntity actor)
-    {
-        World world = MinecraftClient.getInstance().world;
-
-        this.puppet = new PuppetActorEntity(world);
-        this.puppet.refreshPositionAndAngles(actor.getX(), actor.getY(), actor.getZ(), actor.getYaw(), actor.getPitch());
-        this.puppet.setHeadYaw(actor.getHeadYaw());
-        this.puppet.setBodyYaw(actor.getBodyYaw());
-        this.puppet.setVelocity(actor.getVelocity());
-        this.puppet.setOnGround(actor.isOnGround());
-
-        /* Prime the previous rotation so the first frame doesn't interpolate from zero */
-        this.puppet.prevYaw = this.puppet.getYaw();
-        this.puppet.prevPitch = this.puppet.getPitch();
-        this.puppet.prevHeadYaw = this.puppet.headYaw;
-        this.puppet.prevBodyYaw = this.puppet.bodyYaw;
-    }
-
-    private void disposePuppet()
-    {
-        if (this.puppet != null)
-        {
-            this.puppet.discard();
-            this.puppet = null;
-        }
-    }
-
-    /**
-     * Advance the physics puppet one tick from the current keyboard state and
-     * mirror the result onto the controlled actor's stub entity. Runs before the
-     * recording pass so the fresh transform is what gets keyframed.
-     */
-    private void stepPuppet()
-    {
-        if (this.puppet == null || this.controlled == null)
-        {
-            return;
-        }
-
-        boolean w = Window.isKeyPressed(GLFW.GLFW_KEY_W);
-        boolean s = Window.isKeyPressed(GLFW.GLFW_KEY_S);
-        boolean a = Window.isKeyPressed(GLFW.GLFW_KEY_A);
-        boolean d = Window.isKeyPressed(GLFW.GLFW_KEY_D);
-        boolean jump = Window.isKeyPressed(GLFW.GLFW_KEY_SPACE);
-        boolean sneak = Window.isKeyPressed(GLFW.GLFW_KEY_LEFT_SHIFT);
-        boolean sprintKey = Window.isKeyPressed(GLFW.GLFW_KEY_LEFT_CONTROL);
-
-        /* Sideways is positive to the left, matching vanilla's KeyboardInput */
-        float forward = w == s ? 0F : (w ? 1F : -1F);
-        float sideways = a == d ? 0F : (a ? 1F : -1F);
-        boolean sprinting = sprintKey && forward > 0F && !sneak;
-
-        if (sneak)
-        {
-            forward *= 0.3F;
-            sideways *= 0.3F;
-        }
-
-        this.puppet.setMovementInput(forward, sideways, jump, sneak, sprinting);
-
-        /* Snapshot the previous transform before ticking, exactly as
-         * ClientWorld.tickEntity() does. Calling tick() directly bypasses that,
-         * which would freeze prevX/Y/Z at spawn and make the actor jitter instead
-         * of translating (rotation is unaffected because it is mirrored live). */
-        this.puppet.resetPosition();
-        this.puppet.tick();
-
-        IEntity ghost = this.puppet.getEntity();
-        double dx = ghost.getX() - ghost.getPrevX();
-        double dz = ghost.getZ() - ghost.getPrevZ();
-
-        /* Head follows the look. Body yaw is turned toward the movement heading and
-         * clamped to within ~50 degrees of the look by vanilla LivingEntity.tick()
-         * (turnHead) — the same logic the real player used — so it must NOT be
-         * overwritten here, otherwise the head can never rotate relative to the body. */
-        this.puppet.setHeadYaw(this.puppet.getYaw());
-
-        /* The film controller skips its own update for the controlled entity, so
-         * mirror the puppet's kinematics and advance the actor's animation here */
-        this.controlled.copyMovement(ghost);
-
-        float speed = Math.min((float) Math.sqrt(dx * dx + dz * dz) * 4F, 1F);
-
-        this.controlled.getLimbAnimator().updateLimbs(speed, 0.4F);
-        this.controlled.setAge(this.controlled.getAge() + 1);
-
-        Form form = this.controlled.getForm();
-
-        if (form != null)
-        {
-            form.update(this.controlled);
-        }
-    }
-
-    private boolean canControl()
-    {
-        UIContext context = this.getContext();
-
-        return this.controlled != null && context != null && !UIOverlay.has(context);
-    }
-
-    /* Recording */
 
     public boolean isPlaying()
     {
@@ -595,129 +380,17 @@ public class UIFilmController extends UIElement implements GizmoViewport
 
     public boolean isRecording()
     {
-        return this.recording;
+        return this.actorController.isRecording();
     }
 
     public int getRecordingCountdown()
     {
-        return this.recordingCountdown;
+        return this.actorController.getRecordingCountdown();
     }
 
     public List<String> getRecordingGroups()
     {
-        return this.recordingGroups;
-    }
-
-    public void startRecording(List<String> groups)
-    {
-        if (groups != null && groups.contains("outside"))
-        {
-            MinecraftClient.getInstance().setScreen(null);
-
-            Replay replay = this.panel.replayEditor.getReplay();
-            int index = this.panel.getData().replays.getList().indexOf(replay);
-
-            if (index >= 0)
-            {
-                BBSModClient.getFilms().startRecording(this.panel.getData(), index, this.panel.getCursor());
-            }
-
-            return;
-        }
-
-        this.recordingTick = this.getTick();
-        this.recording = true;
-        this.recordingCountdown = Math.max(0, TimeUtils.toTick(BBSSettings.recordingCountdown.get()));
-        this.recordingGroups = groups;
-
-        this.recordingOld = this.getReplay().props.toData();
-
-        if (groups != null)
-        {
-            if (groups.contains(ReplayProperties.GROUP_LEFT_STICK))
-            {
-                this.setMouseMode(1);
-            }
-            else if (groups.contains(ReplayProperties.GROUP_RIGHT_STICK))
-            {
-                this.setMouseMode(2);
-            }
-            else if (groups.contains(ReplayProperties.GROUP_TRIGGERS))
-            {
-                this.setMouseMode(3);
-            }
-            else if (groups.contains(ReplayProperties.GROUP_EXTRA1))
-            {
-                this.setMouseMode(4);
-            }
-            else if (groups.contains(ReplayProperties.GROUP_EXTRA2))
-            {
-                this.setMouseMode(5);
-            }
-            else
-            {
-                this.setMouseMode(0);
-            }
-        }
-
-        if (this.controlled == null)
-        {
-            this.toggleControl();
-        }
-
-        this.toggleMousePointer(this.controlled != null);
-    }
-
-    public void stopRecording()
-    {
-        if (!this.recording)
-        {
-            return;
-        }
-
-        this.recording = false;
-        this.recordingGroups = null;
-
-        if (this.controlled != null)
-        {
-            this.toggleControl();
-        }
-
-        this.panel.setCursor(this.recordingTick);
-
-        if (this.panel.getRunner().isRunning())
-        {
-            this.panel.togglePlayback();
-        }
-
-        if (this.recordingCountdown > 0)
-        {
-            return;
-        }
-
-        Replay replay = this.getReplay();
-
-        if (replay != null && this.recordingOld != null)
-        {
-            for (KeyframeChannel<?> channel : replay.props.getTracks())
-            {
-                channel.simplify();
-            }
-
-            BaseType newData = replay.props.toData();
-
-            replay.props.fromData(this.recordingOld);
-            replay.props.preNotify();
-            replay.props.fromData(newData);
-            replay.props.postNotify();
-
-            /* Recording creates tracks, so their rows must (re)appear */
-            this.panel.getEditorState().markTracksChanged();
-
-            this.recordingOld = null;
-        }
-
-        this.setMouseMode(0);
+        return this.actorController.getRecordingGroups();
     }
 
     /* Input handling */
@@ -726,32 +399,13 @@ public class UIFilmController extends UIElement implements GizmoViewport
     protected boolean subMouseClicked(UIContext context)
     {
         /* Locked flight owns the mouse: swallow every click so nothing in the UI reacts */
-        if (this.canControl() || this.isCursorLockedFlight())
+        if (this.actorController.canControl() || this.isCursorLockedFlight())
         {
             return true;
         }
 
-        boolean gizmoShown = this.canShowGizmo();
-
-        /* Gizmo handles beat everything (rendered on top). The trackball
-         * sphere is deferred to the very end so its flat screen disc doesn't
-         * override actor markers and the viewport's other picks. Both are gated
-         * on the gizmo actually being shown — otherwise the sphere grabs clicks
-         * even with no bone selected (nothing rendered). */
-        if (gizmoShown && this.gizmo.mouseClickedHandle(context))
-        {
-            return true;
-        }
-
-        /* Alt pick the replay */
-        if (context.mouseButton == 0 && this.hoveredReplayIndex >= 0)
-        {
-            this.pickReplay(this.hoveredReplayIndex);
-
-            return true;
-        }
-
-        if (gizmoShown && this.gizmo.mouseClickedSphere(context))
+        /* The gizmo handles + trackball sphere and the alt replay-pick live in the picker */
+        if (this.picker.mouseClicked(context))
         {
             return true;
         }
@@ -759,64 +413,20 @@ public class UIFilmController extends UIElement implements GizmoViewport
         return super.subMouseClicked(context);
     }
 
-    @Override
-    public StencilFormFramebuffer getGizmoStencil()
-    {
-        return this.stencil;
-    }
-
-    @Override
-    public Matrix4f getGizmoProjection()
-    {
-        return this.panel.lastProjection;
-    }
-
-    @Override
-    public Area getGizmoArea()
-    {
-        return this.panel.preview.getViewport();
-    }
-
-    @Override
-    public boolean startGizmo(UIContext context, int stencilIndex)
-    {
-        float gizmoTransition = this.isPlaying() ? context.getTransition() : 0F;
-
-        return UIReplaysEditorUtils.startFilmGizmo(this.panel, context, stencilIndex, gizmoTransition);
-    }
-
-    @Override
-    public void pickGizmoForm(UIContext context, Form form, String bone)
-    {
-        this.panel.replayEditor.pickForm(form, bone);
-    }
-
-    private void pickReplay(int index)
-    {
-        this.panel.replayEditor.setReplay(this.panel.getData().replays.getList().get(index));
-
-        if (!this.panel.isReplayMode())
-        {
-            this.panel.showPanel(this.panel.replayEditor);
-        }
-    }
-
     public void stopGizmoInteraction()
     {
-        this.gizmo.stop();
+        this.picker.stopGizmo();
     }
 
     @Override
     protected boolean subMouseReleased(UIContext context)
     {
-        if (this.canControl() || this.isCursorLockedFlight())
+        if (this.actorController.canControl() || this.isCursorLockedFlight())
         {
             return true;
         }
 
-        boolean consumed = this.gizmo.mouseReleased(context);
-
-        this.stopGizmoInteraction();
+        boolean consumed = this.picker.mouseReleased(context);
 
         this.panel.replayEditor.releaseViewport(context, this.orbit.wasDragged());
         this.orbit.stop();
@@ -846,75 +456,19 @@ public class UIFilmController extends UIElement implements GizmoViewport
     @Override
     protected boolean subKeyPressed(UIContext context)
     {
-        if (this.canControl())
+        /* Actor control owns ESC / mouse-mode digits / movement keys while controlling */
+        if (this.actorController.handleKeyPressed(context))
         {
-            if (this.isControlling() && context.isPressed(GLFW.GLFW_KEY_ESCAPE))
-            {
-                this.toggleControl();
-                UIUtils.playClick();
-
-                return true;
-            }
-            else if (context.getKeyAction() == KeyAction.PRESSED && context.getKeyCode() >= GLFW.GLFW_KEY_1 && context.getKeyCode() <= GLFW.GLFW_KEY_6)
-            {
-                /* Switch mouse input mode */
-                this.setMouseMode(context.getKeyCode() - GLFW.GLFW_KEY_1);
-
-                return true;
-            }
-
-            InputUtil.Key utilKey = InputUtil.fromKeyCode(context.getKeyCode(), context.getScanCode());
-
-            if (this.canControlWithKeyboard(utilKey))
-            {
-                return true;
-            }
+            return true;
         }
 
         return super.subKeyPressed(context);
     }
 
-    private boolean canControlWithKeyboard(InputUtil.Key utilKey)
-    {
-        GameOptions options = MinecraftClient.getInstance().options;
-
-        return options.forwardKey.getDefaultKey() == utilKey
-            || options.backKey.getDefaultKey() == utilKey
-            || options.leftKey.getDefaultKey() == utilKey
-            || options.rightKey.getDefaultKey() == utilKey
-            || options.sneakKey.getDefaultKey() == utilKey
-            || options.sprintKey.getDefaultKey() == utilKey
-            || options.jumpKey.getDefaultKey() == utilKey;
-    }
-
+    /** Kept as a delegator because {@link mchorse.bbs_mod.ui.film.UIFilmPreview}'s record button calls it. */
     public void pickRecording()
     {
-        if (this.panel.replayEditor.getReplay() == null)
-        {
-            return;
-        }
-
-        if (this.recording)
-        {
-            this.stopRecording();
-
-            return;
-        }
-
-        this.toggleMousePointer(false);
-
-        UIRecordOverlayPanel panel = new UIRecordOverlayPanel(
-            UIKeys.FILM_CONTROLLER_RECORD_TITLE,
-            UIKeys.FILM_CONTROLLER_RECORD_DESCRIPTION,
-            this::startRecording
-        );
-        UIIcon icon = new UIIcon(Icons.UPLOAD, (b) -> panel.submit(Arrays.asList("outside")));
-
-        icon.tooltip(UIKeys.FILM_GROUPS_OUTSIDE);
-        panel.bar.add(icon);
-        panel.keys().register(Keys.RECORDING_GROUP_OUTSIDE, icon::clickItself);
-
-        UIOverlay.addOverlay(this.getContext(), panel);
+        this.actorController.pickRecording();
     }
 
     public Icon getOrbitModeIcon()
@@ -963,7 +517,7 @@ public class UIFilmController extends UIElement implements GizmoViewport
 
     public void toggleOrbitMode()
     {
-        if (this.controlled != null)
+        if (this.actorController.isControlling())
         {
             this.setPov(this.pov + (Window.isShiftPressed() ? -1 : 1));
 
@@ -1077,69 +631,6 @@ public class UIFilmController extends UIElement implements GizmoViewport
         return context != null && this.panel.parameters.isVisible() && this.panel.parameters.area.isInside(context);
     }
 
-    public void insertFrame()
-    {
-        Replay replay = this.getReplay();
-
-        if (replay == null)
-        {
-            return;
-        }
-
-        if (Window.isCtrlPressed())
-        {
-            this.toggleMousePointer(false);
-
-            UIRecordOverlayPanel panel = new UIRecordOverlayPanel(
-                UIKeys.FILM_CONTROLLER_INSERT_FRAME_TITLE,
-                UIKeys.FILM_CONTROLLER_INSERT_FRAME_DESCRIPTION,
-                (groups) -> this.recordFrame(replay, groups)
-            );
-
-            panel.onClose((event) -> this.toggleMousePointer(this.controlled != null));
-
-            UIOverlay.addOverlay(this.getContext(), panel);
-        }
-        else
-        {
-            this.recordFrame(replay, this.currentRecordingGroups());
-        }
-    }
-
-    /** The property groups to record for the current control mode: position + rotation, or the active stick/trigger channel. */
-    private List<String> currentRecordingGroups()
-    {
-        if (this.mouseMode == 1) return Collections.singletonList(ReplayProperties.GROUP_LEFT_STICK);
-        else if (this.mouseMode == 2) return Collections.singletonList(ReplayProperties.GROUP_RIGHT_STICK);
-        else if (this.mouseMode == 3) return Collections.singletonList(ReplayProperties.GROUP_TRIGGERS);
-        else if (this.mouseMode == 4) return Collections.singletonList(ReplayProperties.GROUP_EXTRA1);
-        else if (this.mouseMode == 5) return Collections.singletonList(ReplayProperties.GROUP_EXTRA2);
-
-        return Arrays.asList(ReplayProperties.GROUP_POSITION, ReplayProperties.GROUP_ROTATION);
-    }
-
-    /**
-     * Record a frame of the entity's state into the replay's property tracks.
-     * Recording creates tracks as needed, and the dope sheet only lists
-     * existing tracks — so rebuild it when new ones appeared. Keyframes on
-     * already-listed tracks show up without a rebuild, which keeps the
-     * every-tick instant-keyframes path cheap.
-     */
-    private void recordFrame(Replay replay, List<String> groups)
-    {
-        int tracked = replay.props.getTracks().size();
-
-        BaseValue.edit(replay.props, (keyframes) ->
-        {
-            keyframes.record(this.getTick(), this.getCurrentEntity(), groups);
-        });
-
-        if (replay.props.getTracks().size() != tracked)
-        {
-            this.panel.getEditorState().markTracksChanged();
-        }
-    }
-
     /* Update */
 
     public void update()
@@ -1151,13 +642,11 @@ public class UIFilmController extends UIElement implements GizmoViewport
             return;
         }
 
-        RunnerCameraController runner = this.panel.getRunner();
+        this.actorController.handleRecording(this.panel.getRunner());
 
-        this.handleRecording(runner);
-
-        if (this.canControl())
+        if (this.actorController.canControl())
         {
-            this.stepPuppet();
+            this.actorController.stepPuppet();
         }
 
         if (this.editorController != null)
@@ -1165,102 +654,9 @@ public class UIFilmController extends UIElement implements GizmoViewport
             this.editorController.update();
         }
 
-        if (this.canControl())
+        if (this.actorController.canControl())
         {
-            this.updateControls();
-        }
-    }
-
-    private void handleRecording(RunnerCameraController runner)
-    {
-        if (this.recording)
-        {
-            if (this.recordingCountdown > 0)
-            {
-                this.recordingCountdown -= 1;
-
-                if (this.recordingCountdown <= 0)
-                {
-                    this.panel.togglePlayback();
-                }
-            }
-
-            if (this.recordingCountdown <= 0)
-            {
-                boolean stopped = !runner.isRunning();
-
-                if (BBSSettings.editorLoop.get())
-                {
-                    Vector2i loop = this.panel.getLoopingRange();
-                    int min = loop.x;
-                    int max = loop.y;
-                    int ticks = this.panel.getCursor();
-
-                    if (min >= 0 && max >= 0 && min < max && (ticks >= max - 1 || ticks < min) || stopped)
-                    {
-                        this.stopRecording();
-                    }
-                }
-                else if (stopped)
-                {
-                    this.stopRecording();
-                }
-            }
-        }
-    }
-
-    private void updateControls()
-    {
-        IEntity controller = this.controlled;
-
-        /* Roll the previous extra variables so stick channels interpolate from
-         * last tick's value while controlling (the stub's own update is skipped) */
-        float[] extraVariables = controller.getExtraVariables();
-        float[] prevExtraVariables = controller.getPrevExtraVariables();
-
-        System.arraycopy(extraVariables, 0, prevExtraVariables, 0, extraVariables.length);
-
-        if (!this.isMouseLookMode())
-        {
-            int index = this.getMouseMode() - 1;
-
-            extraVariables[index * 2] = this.mouseStick.y;
-            extraVariables[index * 2 + 1] = this.mouseStick.x;
-        }
-
-        this.recordControlFrame();
-    }
-
-    /**
-     * Overwrite the controlled actor's properties from its live movement each tick, so controlling
-     * an actor edits the replay without pressing "I". With auto-key off it sets the plain static
-     * values; with auto-key on it writes keyframes at the playhead (creating tracks, overriding the
-     * keyframe at the cursor / recording along the timeline as it plays). Skipped during a formal
-     * recording, which drives the tracks itself. Continuous per-tick edits merge into a single undo
-     * step through the film's undo handler, exactly like dragging a field.
-     */
-    private void recordControlFrame()
-    {
-        if (this.controlled == null || this.recording)
-        {
-            return;
-        }
-
-        Replay replay = this.getReplay();
-
-        if (replay == null)
-        {
-            return;
-        }
-
-        int tracked = replay.props.getTracks().size();
-
-        replay.props.record(this.getTick(), this.controlled, this.currentRecordingGroups(), !this.panel.isAutoKey());
-
-        /* Auto-key just created new tracks (dope sheet only lists existing ones) */
-        if (replay.props.getTracks().size() != tracked)
-        {
-            this.panel.getEditorState().markTracksChanged();
+            this.actorController.updateControls();
         }
     }
 
@@ -1269,66 +665,9 @@ public class UIFilmController extends UIElement implements GizmoViewport
     public void renderHUD(UIContext context, Area area)
     {
         FontRenderer font = context.batcher.getFont();
-        int mode = this.getMouseMode();
 
-        if (this.controlled != null)
-        {
-            /* Render helpful guides for sticks and triggers controls */
-            if (mode > 0)
-            {
-                String label = UIKeys.FILM_GROUPS_LEFT_STICK.get();
-
-                if (mode == 2)
-                {
-                    label = UIKeys.FILM_GROUPS_RIGHT_STICK.get();
-                }
-                else if (mode == 3)
-                {
-                    label = UIKeys.FILM_GROUPS_TRIGGERS.get();
-                }
-                else if (mode == 4)
-                {
-                    label = UIKeys.FILM_GROUPS_EXTRA_1.get();
-                }
-                else if (mode == 5)
-                {
-                    label = UIKeys.FILM_GROUPS_EXTRA_2.get();
-                }
-
-                context.batcher.textCard(label, area.x + 5, area.ey() - 5 - font.getHeight(), Colors.WHITE, BBSColors.primaryColor(Colors.A100));
-
-                int ww = (int) (Math.min(area.w, area.h) * 0.75F);
-                int hh = ww;
-                int x = area.x + (area.w - ww) / 2;
-                int y = area.y + (area.h - hh) / 2;
-                int color = Colors.setA(Colors.WHITE, 0.5F);
-
-                context.batcher.outline(x, y, x + ww, y + hh, color);
-
-                int bx = area.x + area.w / 2 + (int) ((this.mouseStick.y) * ww / 2);
-                int by = area.y + area.h / 2 + (int) ((this.mouseStick.x) * hh / 2);
-
-                context.batcher.box(bx - 4, by - 4, bx + 4, by + 4, color);
-            }
-        }
-
-        /* Render recording overlay */
-        if (this.recording)
-        {
-            int x = area.x + 5 + 16;
-            int y = area.y + 5;
-
-            context.batcher.icon(Icons.SPHERE, Colors.RED | Colors.A100, x, y, 1F, 0F);
-
-            if (this.recordingCountdown <= 0)
-            {
-                context.batcher.textCard(UIKeys.FILM_CONTROLLER_TICKS.format(this.getTick()).get(), x + 3, y + 4, Colors.WHITE, Colors.A50);
-            }
-            else
-            {
-                context.batcher.textCard(String.valueOf(this.recordingCountdown / 20F), x + 3, y + 4, Colors.WHITE, Colors.A50);
-            }
-        }
+        /* Actor stick/trigger guides + recording overlay */
+        this.actorController.renderHUD(context, area);
 
         int x = area.ex() - 4;
         int y = area.y + 5;
@@ -1373,122 +712,10 @@ public class UIFilmController extends UIElement implements GizmoViewport
          * sphere hover highlights composite on top of it. It moved out of the
          * world pass into the UI pipeline so its translucent parts blend
          * correctly (see Gizmo#renderInterface). */
-        if (this.canShowGizmo())
-        {
-            this.gizmo.renderGizmo(context);
-        }
-
-        this.renderPickingPreview(context, area);
+        this.picker.renderGizmo(context);
+        this.picker.renderPickingPreview(context, area);
 
         this.orbit.handleOrbiting(context);
-    }
-
-    private void renderPickingPreview(UIContext context, Area area)
-    {
-        if (this.panel.isFlying() || this.worldRenderContext == null)
-        {
-            return;
-        }
-
-        boolean altPressed = Window.isAltPressed();
-
-        RenderSystem.depthFunc(GL11.GL_LESS);
-
-        /* Cache the global stuff */
-        MatrixStackUtils.cacheMatrices();
-
-        RenderSystem.setProjectionMatrix(this.panel.lastProjection, VertexSorter.BY_Z);
-        RenderSystem.setInverseViewRotationMatrix(new Matrix3f(this.panel.lastView).invert());
-
-        /* Render the stencil */
-        MatrixStack worldStack = this.worldRenderContext.matrixStack();
-
-        worldStack.push();
-        worldStack.loadIdentity();
-        MatrixStackUtils.multiply(worldStack, this.panel.lastView);
-        this.renderStencil(this.worldRenderContext, this.getContext(), altPressed);
-        worldStack.pop();
-
-        /* Return back to orthographic projection */
-        MatrixStackUtils.restoreMatrices();
-
-        RenderSystem.depthFunc(GL11.GL_ALWAYS);
-
-        this.hoveredReplayIndex = -1;
-
-        if (this.canShowGizmo())
-        {
-            this.gizmo.update(context);
-            this.gizmo.renderSphereHighlight(context);
-        }
-
-        if (!this.stencil.hasPicked())
-        {
-            return;
-        }
-
-        int index = this.stencil.getIndex();
-        Texture texture = this.stencil.getFramebuffer().getMainTexture();
-        Pair<Form, String> pair = this.stencil.getPicked();
-        int w = texture.width;
-        int h = texture.height;
-
-        ShaderProgram previewProgram = BBSShaders.getPickerPreviewProgram();
-        Supplier<ShaderProgram> getPickerPreviewProgram = BBSShaders::getPickerPreviewProgram;
-        GlUniform target = previewProgram.getUniform("Target");
-
-        if (target != null)
-        {
-            target.set(index);
-        }
-
-        GlUniform highlight = previewProgram.getUniform("HighlightColor");
-
-        if (highlight != null)
-        {
-            int color = BBSSettings.stencilHighlightColor.get();
-            highlight.set(Colors.getR(color), Colors.getG(color), Colors.getB(color), Colors.getA(color));
-        }
-
-        RenderSystem.enableBlend();
-        context.batcher.texturedBox(getPickerPreviewProgram, texture.id, Colors.WHITE, area.x, area.y, area.w, area.h, 0, h, w, 0, w, h);
-
-        if (altPressed)
-        {
-            int selectedReplayIndex = this.getCurrentReplayIndex();
-            int stencilIndex = index - REPLAY_STENCIL_OFFSET;
-
-            if (stencilIndex >= 0 && stencilIndex < this.panel.getData().replays.getList().size() && stencilIndex != selectedReplayIndex)
-            {
-                this.hoveredReplayIndex = stencilIndex;
-
-                String label = this.panel.getData().replays.getList().get(stencilIndex).getName();
-
-                context.batcher.hoverLabel(context, area, label);
-            }
-            else if (pair != null && pair.a != null)
-            {
-                String label = pair.a.getFormIdOrName();
-
-                if (!pair.b.isEmpty())
-                {
-                    label += " - " + pair.b;
-                }
-
-                context.batcher.hoverLabel(context, area, label);
-            }
-        }
-        else if (pair != null && pair.a != null)
-        {
-            String label = pair.a.getFormIdOrName();
-
-            if (!pair.b.isEmpty())
-            {
-                label += " - " + pair.b;
-            }
-
-            context.batcher.hoverLabel(context, area, label);
-        }
     }
 
     public void startRenderFrame(float tickDelta)
@@ -1501,7 +728,7 @@ public class UIFilmController extends UIElement implements GizmoViewport
 
     public void renderFrame(WorldRenderContext context)
     {
-        this.worldRenderContext = context;
+        this.picker.setWorldRenderContext(context);
 
         /* Keep the cursor lock in step with flight, control and overlay state */
         this.updateFlightCursorLock();
@@ -1526,34 +753,10 @@ public class UIFilmController extends UIElement implements GizmoViewport
         int x = (int) mouse.getX();
         int y = (int) mouse.getY();
 
-        if (this.canControl())
+        if (this.actorController.canControl())
         {
-            if (this.isMouseLookMode() && this.puppet != null)
-            {
-                float cursorDeltaX = (x - this.lastMouse.x) / 2F;
-                float cursorDeltaY = (y - this.lastMouse.y) / 2F;
-
-                /* Drive the puppet's look and live-mirror it onto the actor so the
-                 * rotation stays smooth between ticks */
-                this.puppet.changeLookDirection(cursorDeltaX, cursorDeltaY);
-                this.puppet.setHeadYaw(this.puppet.getYaw());
-
-                this.controlled.setYaw(this.puppet.getYaw());
-                this.controlled.setHeadYaw(this.puppet.getYaw());
-                this.controlled.setPitch(this.puppet.getPitch());
-            }
-            else
-            {
-                /* Control sticks and triggers variables */
-                float sensitivity = 100F;
-
-                float xx = (y - this.lastMouse.y) / sensitivity;
-                float yy = (x - this.lastMouse.x) / sensitivity;
-
-                this.mouseStick.add(xx, yy);
-                this.mouseStick.x = MathUtils.clamp(this.mouseStick.x, -1F, 1F);
-                this.mouseStick.y = MathUtils.clamp(this.mouseStick.y, -1F, 1F);
-            }
+            /* Puppet look or stick/trigger input; lastMouse is controller-owned (also feeds flight look) */
+            this.actorController.updateControlLook(x, y, this.lastMouse);
         }
         else if (this.isCursorLockedFlight())
         {
@@ -1625,182 +828,28 @@ public class UIFilmController extends UIElement implements GizmoViewport
     }
 
     /**
-     * Whether the film viewport gizmo edits the replay's own placement (position + yaw)
-     * rather than a form bone/anchor: the Entity properties tab is up, we're in replay
-     * mode, and a scene entity exists. It takes priority over the form gizmo.
+     * Which gizmo the current selection drives (a form bone, the form anchor, or the whole
+     * replay entity) is decided by {@link FilmViewportPicker}. These delegators are kept
+     * because {@link FilmEditorController} reads them while composing each entity's render
+     * context, and {@code isEntityGizmo}/anchor feed the picker's own stencil pass.
      */
     public boolean isEntityGizmo()
     {
-        return this.panel.parameters.isEntityTabActive()
-            && this.panel.isReplayMode()
-            && this.getCurrentEntity() != null;
+        return this.picker.isEntityGizmo();
     }
 
     public Pair<String, TransformSpace> getBone()
     {
-        /* The entity gizmo owns no model bone — it drags the whole replay */
-        if (this.isEntityGizmo())
-        {
-            return null;
-        }
-
-        UIFilmFormEditor formEditor = this.panel.getActiveFormEditor();
-
-        return formEditor != null ? formEditor.getBone() : null;
+        return this.picker.getBone();
     }
 
-    /** Whether the selected keyframe is the form's anchor track, so its transform gets a gizmo. */
     public boolean isAnchorGizmo()
     {
-        /* The entity gizmo is a distinct mode; it's not the anchor */
-        if (this.isEntityGizmo())
-        {
-            return false;
-        }
-
-        /* In replay mode the inline form editor drives the gizmo: its anchor tab (when
-         * active) uses the anchor path, every other tab a bone/form transform */
-        UIFilmFormEditor formEditor = this.panel.getActiveFormEditor();
-
-        return formEditor != null && formEditor.isAnchorPanelActive();
+        return this.picker.isAnchorGizmo();
     }
 
     public TransformSpace getAnchorSpace()
     {
-        UIFilmFormEditor formEditor = this.panel.getActiveFormEditor();
-
-        return formEditor != null ? formEditor.getAnchorSpace() : TransformSpace.PARENT;
-    }
-
-    /**
-     * Whether the preview gizmo is actually drawn right now — the same gate the
-     * renderer uses ({@link BaseFilmController#render}): axes enabled, not
-     * recording, and a bone selected. The gizmo interaction must honour it, or
-     * its trackball sphere keeps grabbing clicks (and blocking actor markers)
-     * after a keyframe is deselected and nothing is rendered.
-     */
-    private boolean canShowGizmo()
-    {
-        return UIBaseMenu.shouldRenderAxes() && !this.isRecording() && (this.getBone() != null || this.isAnchorGizmo() || this.isEntityGizmo());
-    }
-
-    private void renderStencil(WorldRenderContext renderContext, UIContext context, boolean altPressed)
-    {
-        Area viewport = this.panel.preview.getViewport();
-
-        if (!viewport.isInside(context) || this.controlled != null)
-        {
-            this.stencil.clearPicking();
-
-            return;
-        }
-
-        IEntity entity = this.getCurrentEntity();
-
-        if ((entity == null || (this.pov == CAMERA_MODE_FIRST_PERSON && entity == this.getCurrentEntity())) && !altPressed)
-        {
-            return;
-        }
-
-        this.ensureStencilFramebuffer();
-
-        /* Match the visual gizmo's on-screen size compensation (see
-         * Gizmo#setViewportScale) so the pick handles line up with what is drawn. */
-        Gizmo.INSTANCE.setViewportScale(context.menu.height / (float) viewport.h);
-
-        boolean isPlaying = this.isPlaying();
-        Texture mainTexture = this.stencil.getFramebuffer().getMainTexture();
-
-        this.stencilMap.setup();
-        this.stencil.apply();
-
-        /* Same per-pass matrix cache as the visual render (the pose is frozen here too) */
-        FrameMatrixCache.begin();
-
-        try
-        {
-            if (altPressed)
-            {
-                List<Replay> replays = this.panel.getData().replays.getList();
-                int selectedReplayIndex = this.getCurrentReplayIndex();
-                Pair<String, TransformSpace> bone = this.getBone();
-
-                for (Map.Entry<Integer, IEntity> entry : this.getEntities().entrySet())
-                {
-                    Replay replay = CollectionUtils.getSafe(replays, entry.getKey());
-
-                    if (replay == null)
-                    {
-                        continue;
-                    }
-
-                    FilmControllerContext filmContext = FilmControllerContext.instance
-                        .setup(this.getEntities(), entry.getValue(), replay, renderContext)
-                        .transition(isPlaying ? renderContext.tickDelta() : 0)
-                        .stencil(this.stencilMap)
-                        .relative(replay.relative.get());
-
-                    if (entry.getKey() == selectedReplayIndex)
-                    {
-                        this.stencilMap.objectIndex = replays.size() + REPLAY_STENCIL_OFFSET;
-                        this.stencilMap.setIncrement(true);
-
-                        filmContext
-                            .bone(bone == null ? null : bone.a, bone == null ? TransformSpace.PARENT : bone.b)
-                            .anchorGizmo(this.isAnchorGizmo(), this.getAnchorSpace())
-                            .entityGizmo(this.isEntityGizmo());
-                    }
-                    else
-                    {
-                        this.stencilMap.objectIndex = entry.getKey() + REPLAY_STENCIL_OFFSET;
-                        this.stencilMap.setIncrement(false);
-                    }
-
-                    BaseFilmController.renderEntity(filmContext);
-                }
-            }
-            else
-            {
-                Replay replay = this.panel.replayEditor.getReplay();
-                Pair<String, TransformSpace> bone = this.getBone();
-
-                this.stencilMap.setIncrement(true);
-
-                BaseFilmController.renderEntity(FilmControllerContext.instance
-                    .setup(this.getEntities(), entity, replay, renderContext)
-                    .transition(isPlaying ? renderContext.tickDelta() : 0)
-                    .stencil(this.stencilMap)
-                    .relative(replay.relative.get())
-                    .bone(bone == null ? null : bone.a, bone == null ? TransformSpace.PARENT : bone.b)
-                    .anchorGizmo(this.isAnchorGizmo(), this.getAnchorSpace())
-                    .entityGizmo(this.isEntityGizmo()));
-            }
-        }
-        finally
-        {
-            FrameMatrixCache.end();
-        }
-
-        int x = (int) ((context.mouseX - viewport.x) / (float) viewport.w * mainTexture.width);
-        int y = (int) ((1F - (context.mouseY - viewport.y) / (float) viewport.h) * mainTexture.height);
-
-        this.stencil.pick(x, y);
-        this.stencil.unbind(this.stencilMap);
-
-        MinecraftClient.getInstance().getFramebuffer().beginWrite(true);
-    }
-
-    private void ensureStencilFramebuffer()
-    {
-        this.stencil.setup(Link.bbs("stencil_film"));
-
-        Texture mainTexture = this.stencil.getFramebuffer().getMainTexture();
-        int w = BBSRendering.getVideoWidth();
-        int h = BBSRendering.getVideoHeight();
-
-        if (mainTexture.width != w || mainTexture.height != h)
-        {
-            this.stencil.resizeGUI(w, h);
-        }
+        return this.picker.getAnchorSpace();
     }
 }

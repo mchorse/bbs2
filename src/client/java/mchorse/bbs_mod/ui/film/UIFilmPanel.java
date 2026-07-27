@@ -20,17 +20,13 @@ import mchorse.bbs_mod.film.Film;
 import mchorse.bbs_mod.film.Marker;
 import mchorse.bbs_mod.film.Recorder;
 import mchorse.bbs_mod.film.replays.Replay;
-import mchorse.bbs_mod.film.replays.ReplayLayer;
-import mchorse.bbs_mod.forms.FormUtils;
 import mchorse.bbs_mod.graphics.texture.Texture;
 import mchorse.bbs_mod.graphics.window.Window;
 import mchorse.bbs_mod.l10n.keys.IKey;
 import mchorse.bbs_mod.network.ClientNetwork;
 import mchorse.bbs_mod.settings.values.IValueListener;
-import mchorse.bbs_mod.settings.values.base.BaseKeyframeFactoryValue;
 import mchorse.bbs_mod.settings.values.base.BaseValue;
 import mchorse.bbs_mod.settings.values.ui.EditorLayoutNode;
-import mchorse.bbs_mod.settings.values.ui.ValueEditorLayout;
 import mchorse.bbs_mod.ui.ContentType;
 import mchorse.bbs_mod.ui.Keys;
 import mchorse.bbs_mod.ui.UIKeys;
@@ -50,17 +46,12 @@ import mchorse.bbs_mod.ui.film.utils.undo.UIUndoHistoryOverlay;
 import mchorse.bbs_mod.ui.framework.UIContext;
 import mchorse.bbs_mod.ui.framework.elements.UIElement;
 import mchorse.bbs_mod.ui.framework.elements.buttons.UIIcon;
-import mchorse.bbs_mod.ui.framework.elements.layout.ILayoutSource;
-import mchorse.bbs_mod.ui.framework.elements.layout.UIDockLayout;
 import mchorse.bbs_mod.ui.framework.elements.overlay.UIMessageOverlayPanel;
 import mchorse.bbs_mod.ui.framework.elements.overlay.UIOverlay;
-import mchorse.bbs_mod.ui.framework.elements.overlay.UIPromptOverlayPanel;
 import mchorse.bbs_mod.ui.utils.Area;
 import mchorse.bbs_mod.ui.utils.UIUtils;
-import mchorse.bbs_mod.ui.utils.context.ContextMenuManager;
 import mchorse.bbs_mod.ui.utils.icons.Icon;
 import mchorse.bbs_mod.ui.utils.icons.Icons;
-import mchorse.bbs_mod.ui.utils.presets.UICopyPasteController;
 import mchorse.bbs_mod.ui.utils.undo.IUIUndoProvider;
 import mchorse.bbs_mod.ui.utils.undo.UIUndoKeys;
 import mchorse.bbs_mod.utils.CollectionUtils;
@@ -72,9 +63,6 @@ import mchorse.bbs_mod.utils.clips.Clip;
 import mchorse.bbs_mod.utils.clips.Clips;
 import mchorse.bbs_mod.utils.colors.Colors;
 import mchorse.bbs_mod.utils.joml.Vectors;
-import mchorse.bbs_mod.utils.keyframes.KeyframeChannel;
-import mchorse.bbs_mod.utils.keyframes.factories.IKeyframeFactory;
-import mchorse.bbs_mod.utils.presets.PresetManager;
 import net.fabricmc.fabric.api.client.rendering.v1.WorldRenderContext;
 import net.minecraft.client.MinecraftClient;
 import net.minecraft.client.network.ClientPlayerEntity;
@@ -85,16 +73,12 @@ import org.joml.Vector3d;
 
 import java.util.ArrayList;
 import java.util.HashMap;
-import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.function.Supplier;
 
 public class UIFilmPanel extends UIDataDashboardPanel<Film> implements IFlightSupported, IUIOrbitKeysHandler, ICursor, IUIUndoProvider
 {
-    private static final int PREVIEW_MODE_EXPORT = 0;
-    private static final int PREVIEW_MODE_CUSTOM = 1;
-
     private RunnerCameraController runner;
     private boolean lastRunning;
     private final Position position = new Position(0, 0, 0, 0, 0);
@@ -105,7 +89,8 @@ public class UIFilmPanel extends UIDataDashboardPanel<Film> implements IFlightSu
     public UIFilmPropertiesPanel filmProperties;
     public UIFilmParametersPanel parameters;
 
-    public UIIcon duplicateFilm;
+    /** Binds the video/preview settings to BBSRendering's fake window size. */
+    private FilmPreviewSizer previewSizer;
 
     /* Main editors */
     public UIClipsPanel cameraEditor;
@@ -117,11 +102,6 @@ public class UIFilmPanel extends UIDataDashboardPanel<Film> implements IFlightSu
     public UIIcon openCameraEditor;
     public UIIcon openReplayEditor;
     public UIIcon loopToggle;
-
-    /* Layout control: click toggles the lock, right-click opens presets/bind/reset */
-    public UIIcon layoutLock;
-
-    private UICopyPasteController layoutPresetsController;
 
     private Camera camera = new Camera();
     private boolean entered;
@@ -150,15 +130,8 @@ public class UIFilmPanel extends UIDataDashboardPanel<Film> implements IFlightSu
 
     private FilmQueueExporter queueExporter;
 
-    /* Dockable layout, shared with the particle editor (see UIDockLayout). It owns the panels,
-     * splitters, drag-to-dock and tab stacks; this panel only wires in the film-specific bits
-     * (two-layout binding, the swappable main editor, the preview and preview sizing). */
-    private UIDockLayout dock;
-    private static final String PANEL_PREVIEW_ID = "preview";
-    private static final String PANEL_CLIP_EDITOR_ID = "clipEditor";
-    private static final String PANEL_DOPESHEET_ID = "dopesheet";
-    private static final String PANEL_REPLAYS_LIST_ID = "replaysList";
-    private static final String PANEL_PROPERTIES_ID = "properties";
+    /** Owns the shared dock layout, the camera/replay two-layout binding, presets and the lock button. */
+    private FilmLayoutCoordinator layoutCoordinator;
     /** Plain container cell hosting the mode-appropriate clip timeline (camera/action). */
     private UIElement clipEditorCell;
     /** Single source of truth for the editing state; panels reconcile against it per frame. */
@@ -201,6 +174,8 @@ public class UIFilmPanel extends UIDataDashboardPanel<Film> implements IFlightSu
         this.actionEditor.full(this.clipEditorCell).setVisible(false);
         this.clipEditorCell.add(this.cameraEditor, this.actionEditor);
 
+        this.previewSizer = new FilmPreviewSizer(this.preview, this.recorder, () -> this.cameraEditor.isVisible());
+
         this.filmProperties = new UIFilmPropertiesPanel();
         this.parameters = new UIFilmParametersPanel(this, this.filmProperties, this.replayEditor.replayProperties);
 
@@ -235,45 +210,27 @@ public class UIFilmPanel extends UIDataDashboardPanel<Film> implements IFlightSu
         this.openReplayEditor = new UIIcon(Icons.SCENE, (b) -> this.showPanel(this.replayEditor));
         this.loopToggle = new UIIcon(Icons.REFRESH, (b) -> BBSSettings.editorLoop.set(!BBSSettings.editorLoop.get()));
 
-        this.layoutPresetsController = new UICopyPasteController(PresetManager.LAYOUTS, "_CopyFilmLayout")
-            .supplier(this::getFilmLayoutPresetData)
-            .consumer(this::applyFilmLayoutFromPreset);
-
-        this.layoutLock = new UIIcon(() -> this.dock.isLocked() ? Icons.LOCKED : Icons.UNLOCKED, (b) -> this.dock.toggleLock());
-        this.layoutLock.context(this::fillLayoutContextMenu);
+        /* Owns the shared dock, the camera/replay two-layout binding, presets and the layout lock button */
+        this.layoutCoordinator = new FilmLayoutCoordinator(this, this.clipEditorCell);
 
         this.topBarIcon(this.openHistory, UIKeys.FILM_OPEN_HISTORY);
         this.topBarIcon(this.openCameraEditor, UIKeys.FILM_OPEN_CAMERA_EDITOR);
         this.topBarIcon(this.openReplayEditor, UIKeys.FILM_OPEN_REPLAY_EDITOR);
         this.topBarIcon(this.loopToggle, UIKeys.CAMERA_EDITOR_KEYS_MODES_LOOPING);
-        this.topBarIcon(this.layoutLock, () -> (this.dock.isLocked() ? UIKeys.FILM_LAYOUT_UNLOCK : UIKeys.FILM_LAYOUT_LOCK).get());
+        this.topBarIcon(this.layoutCoordinator.getLayoutLock(), () -> (this.layoutCoordinator.isLocked() ? UIKeys.FILM_LAYOUT_UNLOCK : UIKeys.FILM_LAYOUT_LOCK).get());
 
         /* Highlight whichever editor is active, and the looping toggle when enabled */
         this.openCameraEditor.highlight(() -> !this.isReplayMode() ? Direction.BOTTOM : null);
         this.openReplayEditor.highlight(() -> this.isReplayMode() ? Direction.BOTTOM : null);
         this.loopToggle.highlight(() -> BBSSettings.editorLoop.get() ? Direction.BOTTOM : null);
 
-        this.setupTopBarActions(this.openCameraEditor, this.openReplayEditor, this.topBarSeparator, this.openHistory, this.loopToggle, this.layoutLock, this.saveIcon, this.openOverlay);
+        this.setupTopBarActions(this.openCameraEditor, this.openReplayEditor, this.topBarSeparator, this.openHistory, this.loopToggle, this.layoutCoordinator.getLayoutLock(), this.saveIcon, this.openOverlay);
 
         /* Setup elements */
 
-        /* Dockable layout shared with the particle editor. The film supplies the two-layout source
-         * (camera/replay with binding), the preview, the required-panel ensure for older
-         * layouts, and follow-ups that re-sync sub-editor visibility and preview sizing. */
-        this.dock = new UIDockLayout();
-        this.dock.full(this.editor);
-        this.dock.source(this.createFilmLayoutSource())
-            .gate(this::hasFilmInCurrentTab)
-            .ensure(this::ensureFilmLayoutPanels)
-            .onChanged(this::onDockLayoutChanged)
-            .onSplitterDragEnd(this::applyPreviewSizeToBBS);
-        this.dock.addPanel(PANEL_PREVIEW_ID, this.preview, Icons.VIDEO_CAMERA, UIKeys.FILM_PANEL_PREVIEW);
-        this.dock.addPanel(PANEL_CLIP_EDITOR_ID, this.clipEditorCell, Icons.FILM, UIKeys.FILM_PANEL_CLIP_EDITOR);
-        this.dock.addPanel(PANEL_DOPESHEET_ID, this.replayEditor, Icons.CURVES, UIKeys.FILM_PANEL_DOPESHEET);
-        this.dock.addPanel(PANEL_REPLAYS_LIST_ID, this.replayEditor.replaysList, Icons.LIST, UIKeys.FILM_PANEL_REPLAYS);
-        this.dock.addPanel(PANEL_PROPERTIES_ID, this.parameters, Icons.PROPERTIES, UIKeys.FILM_PANEL_PROPERTIES);
-        this.dock.mount();
-        this.editor.add(this.dock);
+        /* Mount after the field is assigned: mount() eagerly fires the dock's onChanged,
+         * which routes back through onDockLayoutChanged into the coordinator */
+        this.layoutCoordinator.mount();
 
         this.add(this.controller);
         this.overlay.namesList.setFileIcon(Icons.FILM);
@@ -305,7 +262,7 @@ public class UIFilmPanel extends UIDataDashboardPanel<Film> implements IFlightSu
         }).category(editor);
         this.keys().register(Keys.FILM_CONTROLLER_CYCLE_TABS, () ->
         {
-            if (this.dock.cycleDockStackTab(Window.isShiftPressed() ? -1 : 1))
+            if (this.layoutCoordinator.cycleDockStackTab(Window.isShiftPressed() ? -1 : 1))
             {
                 UIUtils.playClick();
             }
@@ -414,7 +371,8 @@ public class UIFilmPanel extends UIDataDashboardPanel<Film> implements IFlightSu
      * tab holds a film. The dock has already shown/hidden the individual panels per the
      * active tab of each stack and per its data gate.
      */
-    private void onDockLayoutChanged()
+    /** Dock follow-up (package-visible for {@link FilmLayoutCoordinator}'s onChanged wiring). */
+    void onDockLayoutChanged()
     {
         boolean hasFilm = this.hasFilmInCurrentTab();
 
@@ -428,7 +386,8 @@ public class UIFilmPanel extends UIDataDashboardPanel<Film> implements IFlightSu
         return !this.hasFilmInCurrentTab();
     }
 
-    private boolean hasFilmInCurrentTab()
+    /** Whether the current tab holds a film (package-visible for the dock's data gate). */
+    boolean hasFilmInCurrentTab()
     {
         DataTab tab = this.getCurrentDataTab();
 
@@ -438,7 +397,7 @@ public class UIFilmPanel extends UIDataDashboardPanel<Film> implements IFlightSu
     private void updateMainEditorVisibility(boolean hasFilm)
     {
         boolean replayMode = this.isReplayMode();
-        boolean clipCellActive = this.dock.isPanelActive(PANEL_CLIP_EDITOR_ID);
+        boolean clipCellActive = this.layoutCoordinator.isClipEditorActive();
 
         this.cameraEditor.setVisible(hasFilm && clipCellActive && !replayMode);
         this.actionEditor.setVisible(hasFilm && clipCellActive && replayMode);
@@ -476,195 +435,19 @@ public class UIFilmPanel extends UIDataDashboardPanel<Film> implements IFlightSu
     /** Bring the dopesheet dock panel forward when it's tucked behind a stack tab. */
     public void activateDopesheetPanel()
     {
-        this.dock.activatePanel(PANEL_DOPESHEET_ID);
+        this.layoutCoordinator.activateDopesheetPanel();
     }
 
     /** Bring the properties dock panel forward when it's tucked behind a stack tab. */
     public void activatePropertiesPanel()
     {
-        this.dock.activatePanel(PANEL_PROPERTIES_ID);
+        this.layoutCoordinator.activatePropertiesPanel();
     }
 
     /** The clip timeline the current mode edits: camera clips or the replay's action clips. */
     public UIClipsPanel getActiveClipsPanel()
     {
         return this.isReplayMode() ? this.actionEditor : this.cameraEditor;
-    }
-
-    /**
-     * The film's layout source for the shared dock. Both sub-editors (camera and replay) keep their
-     * own layout tree in {@link ValueEditorLayout}; which one is read/written is decided live by
-     * {@link #getCurrentFilmLayoutEditor()}, so switching sub-editors swaps the layout and the
-     * camera/replay binding stays transparent to the dock.
-     */
-    private ILayoutSource createFilmLayoutSource()
-    {
-        return new ILayoutSource()
-        {
-            @Override
-            public BaseValue value()
-            {
-                return UIFilmPanel.this.getFilmLayoutSettings();
-            }
-
-            @Override
-            public EditorLayoutNode getRoot()
-            {
-                return UIFilmPanel.this.getCurrentFilmLayoutRoot();
-            }
-
-            @Override
-            public void setRoot(EditorLayoutNode root)
-            {
-                UIFilmPanel.this.setCurrentFilmLayoutRoot(root);
-            }
-
-            @Override
-            public List<EditorLayoutNode.SplitterNode> getSplitters()
-            {
-                return UIFilmPanel.this.getCurrentFilmSplitters();
-            }
-
-            @Override
-            public List<EditorLayoutNode.SplitterNode> getSplittersForWrite()
-            {
-                return UIFilmPanel.this.getCurrentFilmSplittersForWrite();
-            }
-
-            @Override
-            public EditorLayoutNode getDefault()
-            {
-                return EditorLayoutNode.defaultFilmLayout();
-            }
-        };
-    }
-
-    private ValueEditorLayout.FilmEditor getCurrentFilmLayoutEditor()
-    {
-        return this.state.isReplayMode() ? ValueEditorLayout.FilmEditor.REPLAY : ValueEditorLayout.FilmEditor.CAMERA;
-    }
-
-    private ValueEditorLayout getFilmLayoutSettings()
-    {
-        return BBSSettings.editorLayoutSettings;
-    }
-
-    private EditorLayoutNode getCurrentFilmLayoutRoot()
-    {
-        return this.getFilmLayoutSettings().getFilmLayoutRoot(this.getCurrentFilmLayoutEditor());
-    }
-
-    private void setCurrentFilmLayoutRoot(EditorLayoutNode root)
-    {
-        this.getFilmLayoutSettings().setFilmLayoutRoot(this.getCurrentFilmLayoutEditor(), root);
-    }
-
-    private List<EditorLayoutNode.SplitterNode> getCurrentFilmSplitters()
-    {
-        return this.getFilmLayoutSettings().getFilmSplitters(this.getCurrentFilmLayoutEditor());
-    }
-
-    private List<EditorLayoutNode.SplitterNode> getCurrentFilmSplittersForWrite()
-    {
-        return this.getFilmLayoutSettings().getFilmSplittersForWrite(this.getCurrentFilmLayoutEditor());
-    }
-
-    private boolean areFilmLayoutsSeparate()
-    {
-        return this.getFilmLayoutSettings().isFilmLayoutsSeparate();
-    }
-
-    private void toggleFilmLayoutsSeparate()
-    {
-        ValueEditorLayout layout = this.getFilmLayoutSettings();
-
-        layout.setFilmLayoutsSeparate(!layout.isFilmLayoutsSeparate(), this.getCurrentFilmLayoutEditor());
-        this.dock.refresh();
-    }
-
-    private MapType getFilmLayoutPresetData()
-    {
-        return this.getFilmLayoutSettings().toFilmLayoutData();
-    }
-
-    private void applyFilmLayoutFromPreset(MapType data, int mouseX, int mouseY)
-    {
-        this.getFilmLayoutSettings().applyFilmLayoutData(data);
-        this.dock.refresh();
-    }
-
-    private void resetFilmLayout()
-    {
-        this.getFilmLayoutSettings().resetFilmLayoutToDefault();
-        this.dock.refresh();
-    }
-
-    private EditorLayoutNode ensureFilmLayoutPanels(EditorLayoutNode root)
-    {
-        /* Insert any required panel missing from the saved layout (for instance a panel
-         * added after the layout was last saved) so every editor cell stays reachable. */
-        EditorLayoutNode out = root;
-
-        HashSet<String> ids = new HashSet<>();
-        this.collectPanelIds(out, ids);
-
-        if (!ids.contains(PANEL_PROPERTIES_ID))
-        {
-            out = EditorLayoutNode.copyWithInsertSplitAt(out, PANEL_PREVIEW_ID, PANEL_PROPERTIES_ID, EditorLayoutNode.EDGE_LEFT);
-        }
-
-        if (!ids.contains(PANEL_REPLAYS_LIST_ID))
-        {
-            out = EditorLayoutNode.copyWithInsertSplitAt(out, PANEL_PROPERTIES_ID, PANEL_REPLAYS_LIST_ID, EditorLayoutNode.EDGE_BOTTOM);
-        }
-
-        if (!ids.contains(PANEL_CLIP_EDITOR_ID))
-        {
-            out = EditorLayoutNode.copyWithInsertSplitAt(out, PANEL_PREVIEW_ID, PANEL_CLIP_EDITOR_ID, EditorLayoutNode.EDGE_BOTTOM);
-        }
-
-        if (!ids.contains(PANEL_DOPESHEET_ID))
-        {
-            out = EditorLayoutNode.copyWithInsertStackAt(out, PANEL_CLIP_EDITOR_ID, PANEL_DOPESHEET_ID);
-        }
-
-        return out;
-    }
-
-    private void collectPanelIds(EditorLayoutNode node, HashSet<String> out)
-    {
-        if (node instanceof EditorLayoutNode.PanelNode)
-        {
-            out.add(((EditorLayoutNode.PanelNode) node).getPanelId());
-        }
-        else if (node instanceof EditorLayoutNode.StackNode)
-        {
-            out.addAll(((EditorLayoutNode.StackNode) node).getPanelIds());
-        }
-        else if (node instanceof EditorLayoutNode.SplitterNode)
-        {
-            EditorLayoutNode.SplitterNode s = (EditorLayoutNode.SplitterNode) node;
-            this.collectPanelIds(s.getFirst(), out);
-            this.collectPanelIds(s.getSecond(), out);
-        }
-    }
-
-    /**
-     * The lock/unlock button's context menu: the remaining layout actions
-     * (presets, editor binding, reset) live here instead of as their own icons.
-     */
-    private void fillLayoutContextMenu(ContextMenuManager menu)
-    {
-        menu.action(Icons.LAYOUT, UIKeys.FILM_LAYOUT_PRESETS, this::openLayoutPresetsMenu);
-        menu.action(Icons.LINK, UIKeys.FILM_LAYOUT_SEPARATE, this.areFilmLayoutsSeparate(), this::toggleFilmLayoutsSeparate);
-        menu.action(Icons.REFRESH, UIKeys.FILM_LAYOUT_RESET, this::resetFilmLayout);
-    }
-
-    private void openLayoutPresetsMenu()
-    {
-        UIContext context = this.getContext();
-
-        this.layoutPresetsController.openPresets(context, context.mouseX, context.mouseY);
     }
 
     @Override
@@ -678,9 +461,9 @@ public class UIFilmPanel extends UIDataDashboardPanel<Film> implements IFlightSu
     {
         super.resize();
 
-        if (this.dock != null)
+        if (this.layoutCoordinator != null)
         {
-            this.dock.setupFlex(true);
+            this.layoutCoordinator.relayout();
         }
 
         if (!this.recorder.isExporting() && this.preview.area.w >= 2 && this.preview.area.h >= 2)
@@ -743,11 +526,7 @@ public class UIFilmPanel extends UIDataDashboardPanel<Film> implements IFlightSu
      */
     public static void applyExportSizeToBBS()
     {
-        int w = Math.max(2, BBSSettings.videoWidth.get());
-        int h = Math.max(2, BBSSettings.videoHeight.get());
-        if (w % 2 != 0) w++;
-        if (h % 2 != 0) h++;
-        BBSRendering.setCustomSize(true, w, h);
+        FilmPreviewSizer.applyExportSize();
     }
 
     /**
@@ -759,67 +538,10 @@ public class UIFilmPanel extends UIDataDashboardPanel<Film> implements IFlightSu
         this.applyPreviewSizeToBBS();
     }
 
-    /**
-     * Applies the preview or export size to BBSRendering. When the camera editor is
-     * visible, uses export resolution so the preview matches export proportions.
-     * Otherwise uses the UI preview area size. Called when the user finishes resizing
-     * the preview, when the panel is laid out, and when switching to/from camera editor.
-     */
-    private void applyPreviewSizeToBBS()
+    /** Re-apply the preview/export size to BBSRendering (see {@link FilmPreviewSizer}). Package-visible for the dock splitter callback. */
+    void applyPreviewSizeToBBS()
     {
-        if (this.recorder.isExporting())
-        {
-            return;
-        }
-
-        int w;
-        int h;
-
-        int previewMode = BBSSettings.editorPreviewSizeMode.get();
-
-        if (previewMode == PREVIEW_MODE_EXPORT)
-        {
-            w = Math.max(2, BBSSettings.videoWidth.get());
-            h = Math.max(2, BBSSettings.videoHeight.get());
-        }
-        else if (previewMode == PREVIEW_MODE_CUSTOM)
-        {
-            w = Math.max(2, BBSSettings.editorPreviewCustomWidth.get());
-            h = Math.max(2, BBSSettings.editorPreviewCustomHeight.get());
-        }
-        else
-        {
-            float scale = BBSSettings.editorPreviewResolutionScale.get();
-
-            if (this.cameraEditor.isVisible())
-            {
-                int previewW = Math.max(2, this.preview.area.w);
-                int previewH = Math.max(2, this.preview.area.h);
-                int exportW = Math.max(2, BBSSettings.videoWidth.get());
-                int exportH = Math.max(2, BBSSettings.videoHeight.get());
-                Vector2i resized = Vectors.resize(exportW / (float) exportH, previewW, previewH);
-
-                w = Math.max(2, (int) (resized.x * scale));
-                h = Math.max(2, (int) (resized.y * scale));
-            }
-            else
-            {
-                int previewW = this.preview.area.w;
-                int previewH = this.preview.area.h;
-                w = Math.max(2, (int) (previewW * scale));
-                h = Math.max(2, (int) (previewH * scale));
-            }
-        }
-
-        if (w % 2 != 0) w++;
-        if (h % 2 != 0) h++;
-
-        boolean applied = w != BBSRendering.getVideoWidth() || h != BBSRendering.getVideoHeight();
-
-        if (applied)
-        {
-            BBSRendering.setCustomSize(true, w, h);
-        }
+        this.previewSizer.apply();
     }
 
     public int getPanelIndex()
@@ -837,7 +559,7 @@ public class UIFilmPanel extends UIDataDashboardPanel<Film> implements IFlightSu
 
     public void showPanel(UIElement element)
     {
-        EditorLayoutNode previousRoot = this.getCurrentFilmLayoutRoot();
+        EditorLayoutNode previousRoot = this.layoutCoordinator.getCurrentLayoutRoot();
         int index = this.getPanelIndex();
 
         if (index >= 0)
@@ -852,9 +574,9 @@ public class UIFilmPanel extends UIDataDashboardPanel<Film> implements IFlightSu
         this.state.setMode(element == this.replayEditor ? FilmEditorContext.Mode.REPLAY : FilmEditorContext.Mode.CAMERA);
         this.replayEditor.reconcile();
 
-        if (previousRoot != this.getCurrentFilmLayoutRoot())
+        if (previousRoot != this.layoutCoordinator.getCurrentLayoutRoot())
         {
-            this.dock.setupFlex(true);
+            this.layoutCoordinator.relayout();
         }
         else
         {
@@ -988,137 +710,7 @@ public class UIFilmPanel extends UIDataDashboardPanel<Film> implements IFlightSu
     @Override
     protected UICRUDOverlayPanel createOverlayPanel()
     {
-        UIFilmOverlayPanel crudPanel = new UIFilmOverlayPanel(this.getTitle(), this, this::pickData);
-
-        this.duplicateFilm = new UIIcon(Icons.SCENE, (b) ->
-        {
-            UIPromptOverlayPanel panel = new UIPromptOverlayPanel(
-                UIKeys.GENERAL_DUPE,
-                UIKeys.PANELS_MODALS_DUPE,
-                (str) -> this.dupeData(crudPanel.namesList.getPath(str).toString())
-            );
-
-            panel.text.setText(crudPanel.namesList.getCurrentFirst().getLast());
-            panel.text.filename();
-
-            UIOverlay.addOverlay(this.getContext(), panel);
-        });
-
-        crudPanel.icons.add(this.duplicateFilm);
-
-        return crudPanel;
-    }
-
-    private void dupeData(String name)
-    {
-        if (this.getData() != null && !this.overlay.namesList.hasInHierarchy(name))
-        {
-            this.save();
-            this.overlay.namesList.addFile(name);
-
-            Film data = this.createDuplicateFilm(name, this.data);
-
-            this.fill(data);
-            this.save();
-        }
-    }
-
-    private Film createDuplicateFilm(String name, Film source)
-    {
-        Film data = new Film();
-        Position position = new Position();
-        MovementClip idle = new MovementClip();
-        int tick = this.getCursor();
-
-        /* Keep the source film's relative coordinates so the copied replay
-         * keyframes (stored relative to them) stay at the same world position */
-        data.relativeCoordinates.set(source.relativeCoordinates.get());
-
-        position.set(this.getCamera());
-        position.point.subtract(data.relativeCoordinates.get());
-        idle.duration.set(BBSSettings.getDefaultDuration());
-        idle.set(position);
-        data.camera.addClip(idle);
-        data.setId(name);
-        data.stampCreationTimeNow();
-
-        for (Replay replay : source.replays.getList())
-        {
-            Replay copy = new Replay(replay.getId());
-
-            copy.form.set(FormUtils.copy(replay.form.get()));
-
-            for (BaseKeyframeFactoryValue<?> property : replay.props.getProperties())
-            {
-                this.freezeProperty((BaseKeyframeFactoryValue) copy.props.get(property.getId()), property, tick);
-            }
-
-            /* Freeze the source replay's form animation into the copy's static
-             * form (a still snapshot at the tick); the copy keeps no animation */
-            if (copy.form.get() != null)
-            {
-                for (Map.Entry<String, KeyframeChannel> entry : replay.animation.channels.entrySet())
-                {
-                    if (FormUtils.getValue(copy.form.get(), entry.getKey()) instanceof BaseKeyframeFactoryValue<?> leaf)
-                    {
-                        this.freezeChannel((BaseKeyframeFactoryValue) leaf, (KeyframeChannel) entry.getValue(), tick);
-                    }
-                }
-
-                /* Fold each unmuted additive layer's offset on top of the frozen base pose */
-                for (ReplayLayer layer : replay.layers.getList())
-                {
-                    if (layer.isMuted())
-                    {
-                        continue;
-                    }
-
-                    for (Map.Entry<String, KeyframeChannel> entry : layer.keyframes.channels.entrySet())
-                    {
-                        if (FormUtils.getValue(copy.form.get(), entry.getKey()) instanceof BaseKeyframeFactoryValue<?> leaf)
-                        {
-                            this.freezeLayer((BaseKeyframeFactoryValue) leaf, (KeyframeChannel) entry.getValue(), tick, layer.getWeight());
-                        }
-                    }
-                }
-            }
-
-            data.replays.add(copy);
-        }
-
-        return data;
-    }
-
-    /**
-     * Freeze a source replay property at given tick into the target property's
-     * static value (animated properties get sampled, static ones just copied).
-     */
-    private <T> void freezeChannel(BaseKeyframeFactoryValue<T> target, KeyframeChannel<T> channel, float tick)
-    {
-        if (!channel.isEmpty())
-        {
-            target.set(channel.getFactory().copy(channel.interpolate(tick, target.getOriginalValue())));
-        }
-    }
-
-    /** Fold an additive layer channel's offset at {@code tick} onto the already-frozen static value. */
-    private <T> void freezeLayer(BaseKeyframeFactoryValue<T> target, KeyframeChannel<T> channel, float tick, float weight)
-    {
-        IKeyframeFactory<T> factory = target.getFactory();
-
-        if (channel.isEmpty() || !factory.additive())
-        {
-            return;
-        }
-
-        T delta = channel.interpolate(tick, factory.createEmpty());
-
-        target.set(factory.add(factory.copy(target.getOriginalValue()), delta, weight));
-    }
-
-    private <T> void freezeProperty(BaseKeyframeFactoryValue<T> target, BaseKeyframeFactoryValue<T> source, float tick)
-    {
-        target.set(source.getFactory().copy(source.evaluateAt(tick)));
+        return new UIFilmOverlayPanel(this.getTitle(), this, this::pickData);
     }
 
     @Override
@@ -1383,8 +975,7 @@ public class UIFilmPanel extends UIDataDashboardPanel<Film> implements IFlightSu
         this.openHistory.setEnabled(data != null);
         this.openCameraEditor.setEnabled(data != null);
         this.openReplayEditor.setEnabled(data != null);
-        this.duplicateFilm.setEnabled(data != null);
-        this.layoutLock.setEnabled(data != null);
+        this.layoutCoordinator.getLayoutLock().setEnabled(data != null);
 
         /* Clears the replay/clip selections too; timelines re-derive their clips
          * sources from the state (eagerly here, because the code right below operates
@@ -1420,7 +1011,7 @@ public class UIFilmPanel extends UIDataDashboardPanel<Film> implements IFlightSu
             this.filmUserActivity.reset();
         }
 
-        this.dock.setupFlex(true);
+        this.layoutCoordinator.relayout();
     }
 
     @Override
