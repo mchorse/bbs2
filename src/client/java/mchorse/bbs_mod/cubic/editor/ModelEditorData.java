@@ -68,15 +68,6 @@ public class ModelEditorData extends ValueGroup
     }
 
     /**
-     * Whether the model's geometry can be written back to a {@code .bbs.json}
-     * file. BOBJ backed models can't, so they only save their config.
-     */
-    public boolean isModelSerializable()
-    {
-        return this.model != null && this.model.getModel() instanceof IMapSerializable;
-    }
-
-    /**
      * Free the working copy's render buffers. Must be called when the
      * document is discarded.
      */

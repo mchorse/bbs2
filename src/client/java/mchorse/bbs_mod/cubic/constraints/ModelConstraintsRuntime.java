@@ -19,15 +19,9 @@ public final class ModelConstraintsRuntime
     private static final WeakHashMap<MapType, Map<String, ModelConstraintsConfig.BoneConstraint>> EMBEDDED = new WeakHashMap<>();
 
     private ModelConstraintsRuntime()
-    {
-    }
+    {}
 
     public static void clearCache()
-    {
-        EMBEDDED.clear();
-    }
-
-    public static void invalidate(String modelId)
     {
         EMBEDDED.clear();
     }

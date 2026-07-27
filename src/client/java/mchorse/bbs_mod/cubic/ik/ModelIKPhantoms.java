@@ -43,8 +43,7 @@ import java.util.Map;
 public final class ModelIKPhantoms
 {
     private ModelIKPhantoms()
-    {
-    }
+    {}
 
     public static void render(MatrixStack stack, ModelInstance instance)
     {

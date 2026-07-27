@@ -23,8 +23,7 @@ public final class ModelIKIO
     private static final boolean DEFAULT_POLE = true;
 
     private ModelIKIO()
-    {
-    }
+    {}
 
     public static ModelIKConfig fromData(MapType map)
     {

@@ -9,7 +9,7 @@ import mchorse.bbs_mod.settings.values.core.ValueLink;
 import mchorse.bbs_mod.utils.colors.Color;
 import org.joml.Vector4f;
 
-public class BillboardForm extends Form
+public class    BillboardForm extends Form
 {
     public final ValueLink texture = new ValueLink("texture", null);
     public final ValueBoolean billboard = new ValueBoolean("billboard", false);

@@ -18,17 +18,11 @@ import java.util.Set;
 public final class ModelIKRuntime
 {
     private ModelIKRuntime()
-    {
-    }
+    {}
 
     public static void clearCache()
     {
         ModelIKCache.clear();
-    }
-
-    public static void invalidate(String modelId)
-    {
-        clearCache();
     }
 
     public static void apply(ModelInstance instance, Map<String, Vector3f> controllerTargets, Map<String, Vector3f> poleTargets)
@@ -115,8 +109,8 @@ public final class ModelIKRuntime
         }
 
         IModel model = instance.model;
-
         ModelIKCache.Compiled compiled = null;
+
         if (instance.form instanceof ModelForm form && form.ik.get() instanceof MapType map)
         {
             compiled = ModelIKCache.getFromData(model, map);

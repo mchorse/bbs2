@@ -29,8 +29,7 @@ final class IKSolver
     private static final float REACH_LIMIT = 0.999F;
 
     private IKSolver()
-    {
-    }
+    {}
 
     /**
      * Per-bone rotation limit for constrained CCD. {@code restDir} is the bone's

@@ -24,12 +24,11 @@ import java.util.Set;
 final class ModelIKApplier
 {
     private static final int MAX_ITERATIONS = 12;
-    private static final float TOLERANCE = 1.0e-4f;
-    private static final float EPS = 1.0e-6f;
+    private static final float TOLERANCE = 1.0e-4F;
+    private static final float EPS = 1.0e-6F;
 
     private ModelIKApplier()
-    {
-    }
+    {}
 
     public static void apply(IModel model, List<ModelIKCache.CompiledChain> chains, Map<String, Vector3f> controllerTargets, Map<String, Vector3f> poleTargets, Map<String, Float> targetWeights, Map<String, Float> poleWeights, Map<String, IKControl> controlOverrides, Map<String, BoneConstraint> boneLimits)
     {

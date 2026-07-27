@@ -68,8 +68,7 @@ public final class ModelIKDebug
     public static boolean editing;
 
     private ModelIKDebug()
-    {
-    }
+    {}
 
     public static void render(MatrixStack stack, IModel model, MapType ikData, String selectedTip)
     {

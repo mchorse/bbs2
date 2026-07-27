@@ -2,13 +2,13 @@
     "schemaVersion": 1,
     "id": "bbs",
     "version": "${version}",
-    "name": "BBS FS mod",
-    "description": "Animation studio mod",
+    "name": "BBS mod",
+    "description": "Animation studio (BBS FS fork)",
     "authors": [
         "McHorse"
     ],
     "contributors": [
-        "Wemppy (creator of BBS FS, on top of which new BBS mod was based)",
+        "Wemppy (creator of BBS FS)",
         "Chryfi (tracker clip)",
         "FunkyFight (minor features and bug fixes)",
         "ElGatoPro300 (bug fixes)",
