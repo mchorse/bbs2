@@ -330,7 +330,7 @@ public class UITexturePicker extends UIElement implements IImportPathProvider, I
                 }
             }
         };
-        this.picker.filter((l) -> l.path.endsWith("/") || l.path.endsWith(".png")).cancelScrollEdge();
+        this.picker.filter((l) -> l.path.endsWith("/") || l.path.endsWith(".png")).cancelScrolling();
     }
 
     private void layout()

@@ -203,6 +203,7 @@ public class UIFormEditor extends UIElement implements IUIFormList, ICursor, IFo
             this.pickForm(l.get(0));
             this.updateFormListButtons();
         });
+        this.formsList.cancelScrolling();
         this.formsList.context(this::createFormContextMenu);
         this.formsList.keys().register(Keys.COPY, () ->
         {

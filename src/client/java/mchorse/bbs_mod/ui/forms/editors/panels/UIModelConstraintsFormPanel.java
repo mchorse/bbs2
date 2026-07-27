@@ -62,7 +62,7 @@ public class UIModelConstraintsFormPanel extends UIFormPanel<ModelForm>
             this.selectedBone = l.isEmpty() ? "" : l.get(0);
             this.updateFields();
         });
-        this.bones.background().cancelScrollEdge().h(UIConstants.LIST_ITEM_HEIGHT * 8);
+        this.bones.background().cancelScrolling().h(UIConstants.LIST_ITEM_HEIGHT * 8);
         this.bones.context(() -> new UIDataContextMenu(ModelConstraintsManager.INSTANCE, this.presetGroup, this::toPresetData, this::applyPresetData).tooltips("_CopyModelConstraints",
             UIKeys.FORMS_EDITORS_MODEL_CONSTRAINTS_CONTEXT_COPY,
             UIKeys.FORMS_EDITORS_MODEL_CONSTRAINTS_CONTEXT_PASTE,

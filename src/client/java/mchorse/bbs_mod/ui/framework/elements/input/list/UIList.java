@@ -133,7 +133,7 @@ public abstract class UIList <T> extends UIElement
         return this;
     }
 
-    public UIList<T> cancelScrollEdge()
+    public UIList<T> cancelScrolling()
     {
         this.scroll.cancelScrollEdge = true;
 

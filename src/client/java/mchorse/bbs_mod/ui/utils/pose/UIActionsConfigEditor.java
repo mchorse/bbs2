@@ -48,7 +48,7 @@ public class UIActionsConfigEditor extends UIElement
             this.config.name = this.animations.list.getIndex() == 0 ? "" : l.get(0);
             this.callback(this.postCallback);
         }));
-        this.animations.list.cancelScrollEdge();
+        this.animations.list.cancelScrolling();
         this.animations.label(UIKeys.GENERAL_SEARCH).list.background();
         this.animations.h(112);
         this.loop = new UIToggle(UIKeys.FORMS_EDITORS_ACTIONS_LOOPS, (b) ->

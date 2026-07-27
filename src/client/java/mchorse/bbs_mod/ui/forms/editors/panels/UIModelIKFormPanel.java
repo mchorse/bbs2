@@ -74,7 +74,7 @@ public class UIModelIKFormPanel extends UIFormPanel<ModelForm> implements IUITre
             this.selectedBone = l.isEmpty() ? "" : l.get(0);
             this.updateLabels();
         });
-        this.bones.background().cancelScrollEdge().h(UIConstants.LIST_ITEM_HEIGHT * 8);
+        this.bones.background().cancelScrolling().h(UIConstants.LIST_ITEM_HEIGHT * 8);
         this.bones.context(() -> new UIDataContextMenu(ModelIKManager.INSTANCE, this.presetGroup, this::toPresetData, this::applyPresetData).tooltips("_CopyModelIK",
             UIKeys.FORMS_EDITORS_MODEL_IK_CONTEXT_COPY,
             UIKeys.FORMS_EDITORS_MODEL_IK_CONTEXT_PASTE,

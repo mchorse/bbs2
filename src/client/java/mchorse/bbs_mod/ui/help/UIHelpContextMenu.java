@@ -28,7 +28,7 @@ public class UIHelpContextMenu extends UIContextMenu
 
         this.targets = new UIHelpTargetList((l) -> this.picked = l.get(0));
         this.targets.add(targets);
-        this.targets.cancelScrollEdge().full(this);
+        this.targets.cancelScrolling().full(this);
         this.add(this.targets);
     }
 

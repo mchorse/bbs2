@@ -25,7 +25,7 @@ public class UIShapeKeys extends UIElement
     {
         this.list = new UIStringList((l) -> this.pick(l.get(0), false));
         this.list.background().h(this.list.scroll.scrollItemSize * 6);
-        this.list.cancelScrollEdge();
+        this.list.cancelScrolling();
         this.list.context(() -> new UIDataContextMenu(ShapeKeysManager.INSTANCE, group, () -> this.shapeKeys.toData(), (data) ->
         {
             String current = this.list.getCurrentFirst();

@@ -109,9 +109,16 @@ public abstract class UITransform extends UIGizmoTransformEditor
         this.iconS.tooltip(UIKeys.TRANSFORMS_UNIFORM_SCALE);
         this.iconR = new UIIcon(Icons.REFRESH, null);
 
-        this.iconT.h(UIConstants.CONTROL_HEIGHT).marginRight(-2);
-        this.iconS.h(UIConstants.CONTROL_HEIGHT).marginRight(-2);
-        this.iconR.h(UIConstants.CONTROL_HEIGHT).marginRight(-2);
+        /* Gotta make the rows perfectly aligned */
+        this.iconT.h(UIConstants.CONTROL_HEIGHT);
+        this.iconS.h(UIConstants.CONTROL_HEIGHT);
+        this.iconR.h(UIConstants.CONTROL_HEIGHT);
+        this.tx.marginRight(2);
+        this.ty.marginRight(2);
+        this.sx.marginRight(2);
+        this.sy.marginRight(2);
+        this.rx.marginRight(2);
+        this.ry.marginRight(2);
 
         this.iconT.disabledColor = this.iconS.disabledColor = this.iconR.disabledColor = Colors.WHITE;
         this.iconT.hoverColor = this.iconS.hoverColor = this.iconR.hoverColor = Colors.WHITE;
@@ -119,9 +126,9 @@ public abstract class UITransform extends UIGizmoTransformEditor
         this.iconT.setEnabled(false);
         this.iconR.setEnabled(false);
 
-        this.add(UI.row(2, 0, UIConstants.CONTROL_HEIGHT, this.iconT, this.tx, this.ty, this.tz));
-        this.add(this.scaleRow = UI.row(2, 0, UIConstants.CONTROL_HEIGHT, this.iconS, this.sx, this.sy, this.sz));
-        this.add(UI.row(2, 0, UIConstants.CONTROL_HEIGHT, this.iconR, this.rx, this.ry, this.rz));
+        this.add(UI.row(0, 0, UIConstants.CONTROL_HEIGHT, this.iconT, this.tx, this.ty, this.tz));
+        this.add(this.scaleRow = UI.row(0, 0, UIConstants.CONTROL_HEIGHT, this.iconS, this.sx, this.sy, this.sz));
+        this.add(UI.row(0, 0, UIConstants.CONTROL_HEIGHT, this.iconR, this.rx, this.ry, this.rz));
 
         this.context((menu) ->
         {

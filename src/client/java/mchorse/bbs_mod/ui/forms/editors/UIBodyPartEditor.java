@@ -60,7 +60,7 @@ public class UIBodyPartEditor extends UIScrollView
         });
 
         this.bone = new UIStringList((l) -> this.part.bone.set(l.get(0)));
-        this.bone.background().h(UIConstants.LIST_ITEM_HEIGHT * 6);
+        this.bone.background().h(UIConstants.LIST_ITEM_HEIGHT * 6).expand();
 
         this.transform = new UIPropTransform().callbacks(() -> this.part.transform).barBackground();
         this.transform.enableHotkeys(this.editor::isBodyPartGizmoMode);
@@ -70,6 +70,7 @@ public class UIBodyPartEditor extends UIScrollView
 
         this.column(UIConstants.MARGIN).vertical().stretch().scroll().padding(UIConstants.SCROLL_PADDING);
         this.scroll.cancelScrolling();
+        this.bone.cancelScrolling();
     }
 
     public void setPart(BodyPart part, Form form)

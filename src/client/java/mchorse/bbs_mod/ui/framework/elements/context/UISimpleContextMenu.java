@@ -22,7 +22,7 @@ public class UISimpleContextMenu extends UIContextMenu
             }
         });
 
-        this.actions.cancelScrollEdge().full(this);
+        this.actions.cancelScrolling().full(this);
         this.add(this.actions);
     }
 
