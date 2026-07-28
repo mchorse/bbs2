@@ -69,6 +69,7 @@ public class UIFilmPreview extends UIElement
     public UIIcon perspective;
     public UIIcon recordReplay;
     public UIIcon autoKey;
+    public UIIcon multiEdit;
     public UIIcon recordVideo;
 
     public UIFilmPreview(UIFilmPanel filmPanel)
@@ -163,6 +164,9 @@ public class UIFilmPreview extends UIElement
         this.autoKey = new UIIcon(Icons.DIAMOND, (b) -> this.panel.toggleAutoKey());
         this.autoKey.tooltip(UIKeys.FILM_CONTROLLER_AUTO_KEY);
         this.autoKey.highlight(() -> this.panel.isAutoKey() ? Direction.BOTTOM : null);
+        this.multiEdit = new UIIcon(Icons.LIST, (b) -> this.panel.toggleMultiEdit());
+        this.multiEdit.tooltip(UIKeys.FILM_CONTROLLER_MULTI_EDIT);
+        this.multiEdit.highlight(() -> this.panel.isMultiEdit() ? Direction.BOTTOM : null);
         this.recordVideo = new UIIcon(Icons.VIDEO_CAMERA, (b) ->
         {
             if (this.panel.checkShowNoCamera())
@@ -239,7 +243,7 @@ public class UIFilmPreview extends UIElement
         this.recordReplay.helpKey("film.preview.record_replay");
         this.recordVideo.helpKey("film.preview.record_video");
 
-        this.icons.add(this.onionSkin, this.autoKey, this.plause, this.teleport, this.flight, this.control, this.perspective, this.recordReplay, this.recordVideo);
+        this.icons.add(this.onionSkin, this.autoKey, this.multiEdit, this.plause, this.teleport, this.flight, this.control, this.perspective, this.recordReplay, this.recordVideo);
         this.add(this.icons);
     }
 

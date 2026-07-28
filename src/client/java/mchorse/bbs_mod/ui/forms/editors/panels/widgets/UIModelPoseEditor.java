@@ -14,9 +14,11 @@ import mchorse.bbs_mod.ui.framework.elements.utils.UIRenderable;
 import mchorse.bbs_mod.ui.utils.pose.UIPoseEditor;
 import mchorse.bbs_mod.utils.pose.Pose;
 import mchorse.bbs_mod.utils.pose.PoseTransform;
+import mchorse.bbs_mod.utils.pose.Transform;
 
 import java.util.List;
 import java.util.Map;
+import java.util.function.Consumer;
 import java.util.function.Supplier;
 
 /**
@@ -178,6 +180,26 @@ public class UIModelPoseEditor extends UIPoseEditor
         IFormFieldBinding binding = this.binding.get();
 
         return binding == null ? property.getOriginalValue() : binding.displayTarget(property);
+    }
+
+    /**
+     * Widen a bone edit to the multi-edit selection: after the playhead target, the
+     * same mutation (with the same mirror/invert wrapping) lands on every other
+     * selected keyframe of the bone's track. No-op when multi-edit mode is off.
+     */
+    @Override
+    protected void applyToBone(String bone, BoneEdit edit, Consumer<Transform> consumer)
+    {
+        PoseTransform target = this.getTransform(bone);
+
+        this.applyToBone(edit, target, consumer);
+
+        IFormFieldBinding binding = this.binding.get();
+
+        if (binding != null && this.poseTree != null)
+        {
+            binding.fanEditTarget(this.poseTree.getOrCreateQuiet(bone), target, (other) -> this.applyToBone(edit, other, consumer));
+        }
     }
 
     @Override

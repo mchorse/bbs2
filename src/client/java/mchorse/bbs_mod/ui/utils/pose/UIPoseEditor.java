@@ -354,7 +354,7 @@ public class UIPoseEditor extends UIElement
         {
             for (Map.Entry<String, BoneEdit> target : UIPoseEditor.this.resolveBoneEdits(this.isMirrorEdit(), this.isAlternateInvert()).entrySet())
             {
-                UIPoseEditor.this.applyToBone(target.getValue(), UIPoseEditor.this.getTransform(target.getKey()), consumer);
+                UIPoseEditor.this.applyToBone(target.getKey(), target.getValue(), consumer);
             }
         }
 
@@ -491,6 +491,16 @@ public class UIPoseEditor extends UIElement
         }
 
         return partner != null && this.groups.list.getList().contains(partner) ? partner : null;
+    }
+
+    /**
+     * Applies the edit to one bone by id, onto its current edit target. Binding-backed
+     * subclasses widen this to fan the same mutation onto the bone's selected
+     * keyframes (multi-edit mode).
+     */
+    protected void applyToBone(String bone, BoneEdit edit, Consumer<Transform> consumer)
+    {
+        this.applyToBone(edit, this.getTransform(bone), consumer);
     }
 
     /**

@@ -46,6 +46,7 @@ import mchorse.bbs_mod.ui.film.utils.undo.UIUndoHistoryOverlay;
 import mchorse.bbs_mod.ui.framework.UIContext;
 import mchorse.bbs_mod.ui.framework.elements.UIElement;
 import mchorse.bbs_mod.ui.framework.elements.buttons.UIIcon;
+import mchorse.bbs_mod.ui.framework.elements.input.keyframes.UIKeyframeSheet;
 import mchorse.bbs_mod.ui.framework.elements.overlay.UIMessageOverlayPanel;
 import mchorse.bbs_mod.ui.framework.elements.overlay.UIOverlay;
 import mchorse.bbs_mod.ui.utils.Area;
@@ -63,6 +64,7 @@ import mchorse.bbs_mod.utils.clips.Clip;
 import mchorse.bbs_mod.utils.clips.Clips;
 import mchorse.bbs_mod.utils.colors.Colors;
 import mchorse.bbs_mod.utils.joml.Vectors;
+import mchorse.bbs_mod.utils.keyframes.KeyframeChannel;
 import net.fabricmc.fabric.api.client.rendering.v1.WorldRenderContext;
 import net.minecraft.client.MinecraftClient;
 import net.minecraft.client.network.ClientPlayerEntity;
@@ -138,6 +140,8 @@ public class UIFilmPanel extends UIDataDashboardPanel<Film> implements IFlightSu
     private final FilmEditorContext state = new FilmEditorContext();
     /** Auto-key mode (runtime, session-only, off by default): when on, editing any bound field keyframes it at the playhead. */
     private boolean autoKey;
+    /** Multi-edit mode (runtime, session-only, off by default): when on, keyframed edits fan their difference onto the selected keyframes. */
+    private boolean multiEdit;
 
     /**
      * Initialize the camera editor with a camera profile.
@@ -418,6 +422,23 @@ public class UIFilmPanel extends UIDataDashboardPanel<Film> implements IFlightSu
     public void toggleAutoKey()
     {
         this.autoKey = !this.autoKey;
+    }
+
+    @Override
+    public boolean isMultiEdit()
+    {
+        return this.multiEdit;
+    }
+
+    public void toggleMultiEdit()
+    {
+        this.multiEdit = !this.multiEdit;
+    }
+
+    @Override
+    public UIKeyframeSheet findSheet(KeyframeChannel<?> channel)
+    {
+        return this.replayEditor.findSheet(channel);
     }
 
     @Override

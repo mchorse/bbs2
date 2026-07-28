@@ -647,6 +647,7 @@
 	"bbs.ui.film.controller.orbit_view.right": "right",
 	"bbs.ui.film.controller.orbit_view.top": "top",
 	"bbs.ui.film.controller.auto_key": "Auto-key: editing a field inserts a keyframe at the playhead. Paste/flip/pose presets key every limb.",
+	"bbs.ui.film.controller.multi_edit": "Multiple editing: editing a numeric field also adds the edit's difference to all selected keyframes of that track.",
 	"bbs.ui.film.controller.record-description": "Pick a keyframe group that you want to record:",
 	"bbs.ui.film.controller.record-title": "Record",
 	"bbs.ui.film.controller.server_warning": "Player control is disabled on a server that doesn't have BBS mod installed! Use record outside feature for player recording.",

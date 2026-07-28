@@ -25,6 +25,7 @@ import mchorse.bbs_mod.ui.utils.UI;
 import mchorse.bbs_mod.utils.MathUtils;
 import mchorse.bbs_mod.utils.colors.Color;
 import mchorse.bbs_mod.utils.pose.Transform;
+import org.joml.Vector3f;
 import org.lwjgl.glfw.GLFW;
 
 import java.util.HashMap;
@@ -283,12 +284,18 @@ public abstract class UIFormPanel <T extends Form> extends UIElement
     {
         this.decorateAnimatable(field, property);
 
+        /* One write's before-state (multi-edit mode only), captured in the pre
+         * callback and diffed in the post callback to fan the write's difference
+         * onto the property's other selected keyframes */
+        Transform[] snapshot = new Transform[1];
+
         field.callbacks(
             () ->
             {
                 BaseKeyframeFactoryValue<Transform> resolved = property.get();
 
                 this.retarget(field, resolved);
+                snapshot[0] = this.isMultiEditing() && field.getTransform() != null ? field.getTransform().copy() : null;
 
                 if (resolved != null)
                 {
@@ -298,6 +305,8 @@ public abstract class UIFormPanel <T extends Form> extends UIElement
             () ->
             {
                 BaseKeyframeFactoryValue<Transform> resolved = property.get();
+
+                this.fanTransformEdit(field, resolved, snapshot[0]);
 
                 if (resolved != null)
                 {
@@ -337,6 +346,47 @@ public abstract class UIFormPanel <T extends Form> extends UIElement
                 field.setTransform(target);
             }
         }
+    }
+
+    /** Whether the host's multi-edit mode is on (never for the standalone editor). */
+    private boolean isMultiEditing()
+    {
+        IFormFieldBinding binding = this.getFieldBinding();
+
+        return binding != null && binding.getCursor() != null && binding.getCursor().isMultiEdit();
+    }
+
+    /**
+     * Fan one transform write's difference onto the property's other selected
+     * keyframes (multi-edit mode): the delta between the target's before/after
+     * states nudges each keyframe's own transform, the way plain numeric fields
+     * fan through {@link mchorse.bbs_mod.ui.film.utils.MultiEdit}.
+     */
+    private void fanTransformEdit(UIPropTransform field, BaseKeyframeFactoryValue<Transform> resolved, Transform before)
+    {
+        IFormFieldBinding binding = this.getFieldBinding();
+        Transform after = field.getTransform();
+
+        if (binding == null || resolved == null || before == null || after == null)
+        {
+            return;
+        }
+
+        Vector3f translate = new Vector3f(after.translate).sub(before.translate);
+        Vector3f scale = new Vector3f(after.scale).sub(before.scale);
+        Vector3f rotate = new Vector3f(after.rotate).sub(before.rotate);
+
+        if (translate.equals(0F, 0F, 0F) && scale.equals(0F, 0F, 0F) && rotate.equals(0F, 0F, 0F))
+        {
+            return;
+        }
+
+        binding.fanEditTarget(resolved, after, (other) ->
+        {
+            other.translate.add(translate);
+            other.scale.add(scale);
+            other.rotate.add(rotate);
+        });
     }
 
     /** Track management context menu + Blender-style accent marker (binding hosts only). */

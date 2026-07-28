@@ -334,6 +334,7 @@ public class UIKeys
     public static final IKey FILM_CONTROLLER_ORBIT_VIEW_RIGHT = L10n.lang("bbs.ui.film.controller.orbit_view.right");
     public static final IKey FILM_CONTROLLER_ORBIT_VIEW_TOP = L10n.lang("bbs.ui.film.controller.orbit_view.top");
     public static final IKey FILM_CONTROLLER_AUTO_KEY = L10n.lang("bbs.ui.film.controller.auto_key");
+    public static final IKey FILM_CONTROLLER_MULTI_EDIT = L10n.lang("bbs.ui.film.controller.multi_edit");
     public static final IKey FILM_CONTROLLER_RECORD_DESCRIPTION = L10n.lang("bbs.ui.film.controller.record-description");
     public static final IKey FILM_CONTROLLER_RECORD_TITLE = L10n.lang("bbs.ui.film.controller.record-title");
     public static final IKey FILM_CONTROLLER_SERVER_WARNING = L10n.lang("bbs.ui.film.controller.server_warning");

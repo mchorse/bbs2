@@ -162,7 +162,12 @@ public class UIFieldBinding
             float tick = cursorTick(cursor, property);
             boolean created = !property.hasTrack();
 
-            BaseValue.edit(property, (p) -> ensureAutoKey(p, tick).setValue(value));
+            BaseValue.edit(property, (p) ->
+            {
+                Keyframe<T> keyframe = ensureAutoKey(p, tick);
+
+                MultiEdit.setValue(cursor, p.getTrack(), keyframe, value);
+            });
 
             if (created)
             {

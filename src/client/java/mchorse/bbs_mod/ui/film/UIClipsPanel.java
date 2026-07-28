@@ -11,11 +11,13 @@ import mchorse.bbs_mod.settings.values.numeric.ValueInt;
 import mchorse.bbs_mod.ui.film.clips.UIClip;
 import mchorse.bbs_mod.ui.framework.UIContext;
 import mchorse.bbs_mod.ui.framework.elements.UIElement;
+import mchorse.bbs_mod.ui.framework.elements.input.keyframes.UIKeyframeSheet;
 import mchorse.bbs_mod.utils.CollectionUtils;
 import mchorse.bbs_mod.utils.DataPath;
 import mchorse.bbs_mod.utils.clips.Clip;
 import mchorse.bbs_mod.utils.clips.Clips;
 import mchorse.bbs_mod.utils.factory.IFactory;
+import mchorse.bbs_mod.utils.keyframes.KeyframeChannel;
 
 import java.util.List;
 import java.util.Map;
@@ -232,6 +234,18 @@ public class UIClipsPanel extends UIElement implements IUIClipsDelegate
     public boolean isAutoKey()
     {
         return this.filmPanel.isAutoKey();
+    }
+
+    @Override
+    public boolean isMultiEdit()
+    {
+        return this.filmPanel.isMultiEdit();
+    }
+
+    @Override
+    public UIKeyframeSheet findSheet(KeyframeChannel<?> channel)
+    {
+        return this.filmPanel.findSheet(channel);
     }
 
     @Override

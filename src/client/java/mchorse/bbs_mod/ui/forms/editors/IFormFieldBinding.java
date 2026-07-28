@@ -73,6 +73,18 @@ public interface IFormFieldBinding
      */
     <V> V displayTarget(BaseKeyframeFactoryValue<V> property);
 
+    /**
+     * Multi-edit fan-out for in-place gesture edits: run the mutator over every
+     * <em>other</em> selected keyframe value on the property's track. {@code edited}
+     * is the value object the gesture itself writes into, excluded by identity so
+     * it is not edited twice. Callers invoke this mid-gesture, right after mutating
+     * the edit target, so the fanned writes ride the same lazily-flushed undo/sync
+     * capture the target's channel registered. No-op by default; the film binding
+     * fans when multi-edit mode is on.
+     */
+    default <V> void fanEditTarget(BaseKeyframeFactoryValue<V> property, V edited, Consumer<V> mutator)
+    {}
+
     /** Fill the field's right-click menu with the property's track management actions. */
     void menu(ContextMenuManager menu, BaseKeyframeFactoryValue<?> property);
 

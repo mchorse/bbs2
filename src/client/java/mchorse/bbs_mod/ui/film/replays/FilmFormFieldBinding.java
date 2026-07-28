@@ -9,7 +9,9 @@ import mchorse.bbs_mod.ui.UIKeys;
 import mchorse.bbs_mod.ui.film.ICursor;
 import mchorse.bbs_mod.ui.film.UIFilmPanel;
 import mchorse.bbs_mod.ui.film.utils.AutoKey;
+import mchorse.bbs_mod.ui.film.utils.MultiEdit;
 import mchorse.bbs_mod.ui.forms.editors.IFormFieldBinding;
+import mchorse.bbs_mod.ui.framework.elements.input.keyframes.UIKeyframeSheet;
 import mchorse.bbs_mod.ui.framework.elements.utils.KeyframeAccent;
 import mchorse.bbs_mod.ui.utils.context.ContextMenuManager;
 import mchorse.bbs_mod.ui.utils.icons.Icons;
@@ -177,7 +179,7 @@ public class FilmFormFieldBinding implements IFormFieldBinding
 
         float tick = this.filmPanel.getCursor();
 
-        BaseValue.edit(channel, (c) -> AutoKey.ensureKeyframe(c, tick).setValue(c.getFactory().copy(value)));
+        BaseValue.edit(channel, (c) -> MultiEdit.setValue(this.filmPanel, c, AutoKey.ensureKeyframe(c, tick), value));
     }
 
     @Override
@@ -221,6 +223,31 @@ public class FilmFormFieldBinding implements IFormFieldBinding
         }
 
         return AutoKey.ensureKeyframe(channel, this.filmPanel.getCursor()).getValue();
+    }
+
+    @Override
+    public <V> void fanEditTarget(BaseKeyframeFactoryValue<V> property, V edited, Consumer<V> mutator)
+    {
+        if (!this.filmPanel.isMultiEdit())
+        {
+            return;
+        }
+
+        KeyframeChannel<V> channel = this.readChannel(property);
+        UIKeyframeSheet sheet = channel == null ? null : this.filmPanel.findSheet(channel);
+
+        if (sheet == null)
+        {
+            return;
+        }
+
+        for (Keyframe keyframe : sheet.selection.getSelected())
+        {
+            if (keyframe.getValue() != edited)
+            {
+                mutator.accept((V) keyframe.getValue());
+            }
+        }
     }
 
     @Override

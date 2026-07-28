@@ -139,6 +139,7 @@ public class UIPhysicsFormPanel extends UIModelAnimationFormPanel
         wind.rememberAs("form_physics_wind");
 
         this.options.add(this.debug, this.chains, settings, this.physicsTarget.section, wind);
+        this.chains.expandUntil(this.options);
     }
 
     private void buildWindFields()

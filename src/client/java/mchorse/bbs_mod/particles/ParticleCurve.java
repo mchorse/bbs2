@@ -81,7 +81,7 @@ public class ParticleCurve
 
     private MolangExpression getNode(int index)
     {
-        return this.nodes.get(MathUtils.clamp(index, 0, this.nodes.size()));
+        return this.nodes.get(MathUtils.clamp(index, 0, this.nodes.size() - 1));
     }
 
     public MapType toData()

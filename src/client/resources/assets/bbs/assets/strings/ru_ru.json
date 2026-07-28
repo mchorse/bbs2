@@ -647,6 +647,7 @@
 	"bbs.ui.film.controller.orbit_view.right": "справа",
 	"bbs.ui.film.controller.orbit_view.top": "сверху",
 	"bbs.ui.film.controller.auto_key": "Авто-ключ: изменение поля вставляет кадр на позиции курсора. Вставка/отражение/пресеты позы ключуют каждую конечность.",
+	"bbs.ui.film.controller.multi_edit": "Множественное редактирование: изменение числового поля также добавляет разницу ко всем выделенным ключевым кадрам этой дорожки.",
 	"bbs.ui.film.controller.record-description": "Выберите ключевую группу котору вы хотите записать:",
 	"bbs.ui.film.controller.record-title": "Записать",
 	"bbs.ui.film.controller.server_warning": "Управление игроком отключёно на сервере на котором ББС мод не установлен. Воспользутесь фичей записи в мире для записи игрока..",

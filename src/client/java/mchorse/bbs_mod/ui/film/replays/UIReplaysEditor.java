@@ -1130,6 +1130,36 @@ public class UIReplaysEditor extends UIElement
         }
     }
 
+    /**
+     * The dope sheet row currently displaying this channel, searched across both
+     * keyframe editors (replay rows and the picked clip's rows); null when no built
+     * row shows it. Multi-edit fan-out targets its selection.
+     */
+    public UIKeyframeSheet findSheet(KeyframeChannel<?> channel)
+    {
+        UIKeyframeSheet sheet = this.findSheet(this.replaySheets, channel);
+
+        return sheet != null ? sheet : this.findSheet(this.clipSheets, channel);
+    }
+
+    private UIKeyframeSheet findSheet(UIKeyframeEditor editor, KeyframeChannel<?> channel)
+    {
+        if (editor == null)
+        {
+            return null;
+        }
+
+        for (UIKeyframeSheet sheet : editor.view.getGraph().getSheets())
+        {
+            if (sheet.channel == channel)
+            {
+                return sheet;
+            }
+        }
+
+        return null;
+    }
+
     /** The picked camera clip's property tracks as plain dope sheet rows. */
     private void buildClipSheets()
     {
