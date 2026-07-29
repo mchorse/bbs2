@@ -332,19 +332,29 @@ public abstract class UIFormPanel <T extends Form> extends UIElement
         return field;
     }
 
-    /** Re-point the transform editor at the keyframe value its edit must write into (film hosts). */
+    /**
+     * Re-point the transform editor at the value its edit must write into (film hosts).
+     *
+     * <p>{@link IFormFieldBinding#editTarget} is what decides, and it alone: the keyframe at the
+     * playhead when the property is animated <em>or auto-key mode is on</em> — creating the track
+     * and the keyframe on demand — and the authored static value otherwise. Repeating an
+     * {@code isAnimated} gate out here used to drop the auto-key half of that, so a transform that
+     * wasn't animated yet stayed a static edit no matter what auto-key said.</p>
+     */
     private void retarget(UIPropTransform field, BaseKeyframeFactoryValue<Transform> resolved)
     {
         IFormFieldBinding binding = this.getFieldBinding();
 
-        if (binding != null && resolved != null && binding.isAnimated(resolved))
+        if (binding == null || resolved == null)
         {
-            Transform target = binding.editTarget(resolved);
+            return;
+        }
 
-            if (field.getTransform() != target)
-            {
-                field.setTransform(target);
-            }
+        Transform target = binding.editTarget(resolved);
+
+        if (target != null && field.getTransform() != target)
+        {
+            field.setTransform(target);
         }
     }
 

@@ -27,10 +27,12 @@ public interface IFormFieldBinding
 
     /**
      * Whether the property is animated in this host's store — its own embedded
-     * track for the film, the active state's channel for the state editor. This
-     * is what the panels gate on to decide whether a gesture retargets its edit
-     * onto a keyframe (rather than the static value); the state editor answers
-     * true for every animatable property, so its edits always key at the playhead.
+     * track for the film, the active state's channel for the state editor.
+     *
+     * <p>This answers "is it animated", NOT "should this edit key". Do not gate a
+     * gesture's retargeting on it: auto-key mode keys a property that isn't animated
+     * yet, and {@link #editTarget} already weighs both. Panels that repeated this
+     * test around an {@code editTarget} call silently lost the auto-key half.</p>
      */
     default boolean isAnimated(BaseKeyframeFactoryValue<?> property)
     {

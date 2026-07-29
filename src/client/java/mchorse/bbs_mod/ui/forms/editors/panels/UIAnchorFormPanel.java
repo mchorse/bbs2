@@ -123,19 +123,25 @@ public class UIAnchorFormPanel extends UIFormPanel<Form>
         this.retargetTransform();
     }
 
-    /** Re-point the transform editor at the anchor keyframe its edit must write into (animated only). */
+    /**
+     * Re-point the transform editor at the anchor its edit must write into: the keyframe at the
+     * playhead when animated or auto-keying, the authored static anchor otherwise. That choice is
+     * {@link IFormFieldBinding#editTarget}'s alone — see {@link UIFormPanel#retarget}.
+     */
     private void retargetTransform()
     {
         IFormFieldBinding binding = this.getFieldBinding();
 
-        if (binding != null && binding.isAnimated(this.form.anchor))
+        if (binding == null)
         {
-            Anchor anchor = binding.editTarget(this.form.anchor);
+            return;
+        }
 
-            if (anchor != null && this.transform.getTransform() != anchor.transform)
-            {
-                this.transform.setTransform(anchor.transform);
-            }
+        Anchor anchor = binding.editTarget(this.form.anchor);
+
+        if (anchor != null && this.transform.getTransform() != anchor.transform)
+        {
+            this.transform.setTransform(anchor.transform);
         }
     }
 
