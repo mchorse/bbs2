@@ -1357,8 +1357,19 @@ public class UIReplaysEditor extends UIElement
         editor.view.rulerRenderer((context) -> renderRuler(context, editor.view, this.filmPanel.cameraEditor, this.film.camera, clip.tick.get()));
         editor.view.duration(() -> clip.duration.get());
 
-        /* The editor exists even with no tracks: this is where the clip's first one gets added */
-        editor.view.context((menu) -> menu.action(Icons.ADD, UIKeys.FILM_ADD_KEYFRAME, this::openAddKeyframeMenu).order(-2));
+        /* The editor exists even with no tracks: this is where the clip's first one gets added.
+         * Both share one order and the sort is stable, so they come out in this order. */
+        editor.view.context((menu) ->
+        {
+            menu.action(Icons.ADD, UIKeys.FILM_ADD_KEYFRAME, this::openAddKeyframeMenu).order(-2);
+
+            UIKeyframeSheet sheet = editor.view.getGraph().getSheet(this.getContext().mouseY);
+
+            if (sheet != null)
+            {
+                menu.action(Icons.REMOVE, UIKeys.FILM_PROPERTY_TRACK_REMOVE, Colors.NEGATIVE, () -> this.removeTrack(sheet)).order(-2);
+            }
+        });
 
         /* Colored and iconed off the property's own key, exactly like the replay rows: x is red,
          * y green, z blue whichever order the clip declares them in. Cycling a palette by row
@@ -1580,6 +1591,9 @@ public class UIReplaysEditor extends UIElement
      * cluster keyed by the sheet id, so it drops via {@link ReplayKeyframes#removeChannel};
      * a replay-level property (position, equipment, name tag, ...) keeps an embedded
      * track it drops via {@link BaseKeyframeFactoryValue#removeTrack}.
+     *
+     * <p>Serves both dope sheets: a camera clip's property has no owning form either, so it
+     * takes the embedded-track path unchanged.</p>
      */
     private void removeTrack(UIKeyframeSheet sheet)
     {
