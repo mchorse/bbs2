@@ -894,11 +894,71 @@ public class UIReplaysEditor extends UIElement
      */
     private void registerAddKeyframeKey()
     {
+        Supplier<Boolean> active = () -> this.keyframeEditor != null && !Gizmo.INSTANCE.isEditing();
+
         this.keys()
             .register(Keys.KEYFRAMES_ADD_KEYFRAME, this::openAddKeyframeMenu)
             .inside()
-            .active(() -> this.keyframeEditor != null && !Gizmo.INSTANCE.isEditing())
+            .active(active)
             .category(UIKeys.KEYFRAMES_KEYS_CATEGORY);
+
+        /* Alt + Shift + A keys a whole column. Both combos live on this element, and within one
+         * element the longer one wins the match, so the plain Alt + A above doesn't shadow it. */
+        this.keys()
+            .register(Keys.KEYFRAMES_ADD_KEYFRAME_COLUMN, this::insertKeyframeColumn)
+            .inside()
+            .active(active)
+            .category(UIKeys.KEYFRAMES_KEYS_CATEGORY);
+    }
+
+    /**
+     * Key every row of the dope sheet group under the mouse at the playhead &mdash; a whole column
+     * in one go. The group is the one the mouse is in, header row or track row alike; over a
+     * top level row, over nothing, or on a sheet that has no groups at all (a camera clip's
+     * tracks) it keys every row instead.
+     *
+     * <p>A row that already keys the playhead keeps its keyframe untouched; the rest are seeded
+     * from the surrounding animation, so the column changes nothing visibly. The whole column
+     * ends up selected, ready to be dragged or retimed as one.</p>
+     */
+    private void insertKeyframeColumn()
+    {
+        if (this.keyframeEditor == null)
+        {
+            return;
+        }
+
+        UIKeyframes view = this.keyframeEditor.view;
+        IUIKeyframeGraph graph = view.getGraph();
+        /* The group rows only exist in the dope sheet; the curve editor shows one track, and
+         * whatever it shows is the column */
+        UIKeyframeGroup group = graph == view.getDopeSheet() ? view.getDopeSheet().getHoveredGroup(this.getContext().mouseY) : null;
+        List<UIKeyframeSheet> sheets = group == null ? graph.getSheets() : group.getSheets();
+        float tick = view.getTick();
+
+        /* Insert first, select after: adding a keyframe clears the selection and takes it for
+         * itself, so the column can only be gathered once every row has one */
+        for (UIKeyframeSheet sheet : sheets)
+        {
+            if (AutoKey.findKeyframe(sheet.channel, tick) == null)
+            {
+                graph.addKeyframe(sheet, tick, null);
+            }
+        }
+
+        graph.clearSelection();
+
+        for (UIKeyframeSheet sheet : sheets)
+        {
+            Keyframe keyframe = AutoKey.findKeyframe(sheet.channel, tick);
+
+            if (keyframe != null)
+            {
+                sheet.selection.add(keyframe);
+            }
+        }
+
+        graph.pickSelected();
     }
 
     /**

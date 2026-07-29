@@ -116,6 +116,7 @@ public class Keys
     public static final KeyCombo KEYFRAMES_FLIP = new KeyCombo("flip", UIKeys.KEYFRAMES_CONTEXT_FLIP, GLFW.GLFW_KEY_F, GLFW.GLFW_KEY_LEFT_CONTROL).categoryKey("keyframes");
     public static final KeyCombo KEYFRAMES_SHIFT = new KeyCombo("shift", UIKeys.KEYFRAMES_KEYS_SHIFT, GLFW.GLFW_KEY_S, GLFW.GLFW_KEY_LEFT_SHIFT).categoryKey("keyframes");
     public static final KeyCombo KEYFRAMES_ADD_KEYFRAME = new KeyCombo("add_keyframe", UIKeys.FILM_ADD_KEYFRAME, GLFW.GLFW_KEY_A, GLFW.GLFW_KEY_LEFT_ALT).categoryKey("keyframes");
+    public static final KeyCombo KEYFRAMES_ADD_KEYFRAME_COLUMN = new KeyCombo("add_keyframe_column", UIKeys.FILM_ADD_KEYFRAME_COLUMN, GLFW.GLFW_KEY_A, GLFW.GLFW_KEY_LEFT_ALT, GLFW.GLFW_KEY_LEFT_SHIFT).categoryKey("keyframes");
 
     /* World menu */
     public static final KeyCombo CYCLE_PANELS = new KeyCombo("cycle_panels", UIKeys.WORLD_KEYS_CYCLE_PANELS, GLFW.GLFW_KEY_TAB).categoryKey("world");

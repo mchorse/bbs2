@@ -554,6 +554,26 @@ public class UIKeyframeDopeSheet implements IUIKeyframeGraph
         return null;
     }
 
+    /**
+     * The group the mouse is inside: the one whose header row it is on, else the one owning the
+     * track row it is on. Null when it is over a top level row or over no row at all. Where
+     * {@link #getGroup(int)} answers "is this the group's own row", this answers "which group am
+     * I in" — what a whole-group operation (keying a column) needs.
+     */
+    public UIKeyframeGroup getHoveredGroup(int mouseY)
+    {
+        UIKeyframeGroup group = this.getGroup(mouseY);
+
+        if (group != null)
+        {
+            return group;
+        }
+
+        UIKeyframeSheet sheet = this.getSheet(mouseY);
+
+        return sheet == null ? null : this.parents.get(sheet);
+    }
+
     private int getGroupY(UIKeyframeGroup group)
     {
         Integer y = this.groupYCache.get(group);
