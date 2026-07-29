@@ -6,6 +6,7 @@ import mchorse.bbs_mod.data.types.MapType;
 import mchorse.bbs_mod.film.BaseFilmController;
 import mchorse.bbs_mod.film.Film;
 import mchorse.bbs_mod.settings.values.base.BaseKeyframeFactoryValue;
+import mchorse.bbs_mod.ui.film.FilmEditorContext;
 import mchorse.bbs_mod.ui.film.UIFilmPanel;
 import mchorse.bbs_mod.ui.film.utils.AutoKey;
 import mchorse.bbs_mod.ui.film.utils.UIFieldBinding;
@@ -63,6 +64,8 @@ import mchorse.bbs_mod.utils.keyframes.KeyframeChannel;
 import mchorse.bbs_mod.utils.keyframes.factories.IKeyframeFactory;
 import mchorse.bbs_mod.utils.keyframes.factories.KeyframeFactories;
 import mchorse.bbs_mod.settings.values.base.BaseValue;
+import mchorse.bbs_mod.settings.values.base.BaseValueGroup;
+import mchorse.bbs_mod.utils.clips.Clip;
 import mchorse.bbs_mod.utils.pose.Pose;
 import mchorse.bbs_mod.utils.pose.PoseTransform;
 import org.joml.Matrix4f;
@@ -616,17 +619,80 @@ public class UIReplaysEditorUtils
             this.seed = seed;
         }
 
-        /** Whether this property is already animated: the replay's cluster channel for form properties, the embedded track for replay properties. */
-        public boolean hasTrack(Replay replay)
+        /**
+         * Whether this property is already animated: the cluster's channel for form properties,
+         * the embedded track for replay and clip ones. {@code animation} is the cluster the
+         * property would be keyed into (see {@link FilmEditorContext#getActiveAnimation}); it is
+         * only consulted for form properties, so camera clip candidates pass null.
+         */
+        public boolean hasTrack(ReplayKeyframes animation)
         {
             if (this.form)
             {
-                return replay != null && replay.animation.has(this.id);
+                return animation != null && animation.has(this.id);
             }
 
             BaseKeyframeFactoryValue<?> leaf = this.peek.get();
 
             return leaf != null && leaf.hasTrack();
+        }
+    }
+
+    /**
+     * Every property the picked camera clip could animate: its own factory leaves (x, y, z,
+     * angles, fov, shader curves, ...), plus the envelope's keyframes-mode factor. The clip's
+     * timeline metrics (enabled, title, layer, tick, duration) are left out — those are
+     * structural, owned by the clips timeline, and animating them is meaningless.
+     */
+    public static List<TrackCandidate> collectClipTrackCandidates(Clip clip)
+    {
+        List<TrackCandidate> candidates = new ArrayList<>();
+
+        if (clip == null)
+        {
+            return candidates;
+        }
+
+        for (BaseValue value : clip.getAll())
+        {
+            if (value == clip.enabled || value == clip.title || value == clip.layer || value == clip.tick || value == clip.duration)
+            {
+                continue;
+            }
+
+            if (value == clip.envelope)
+            {
+                collectClipTrackCandidates(clip, clip.envelope.factor, candidates);
+            }
+            else
+            {
+                collectClipTrackCandidates(clip, value, candidates);
+            }
+        }
+
+        return candidates;
+    }
+
+    /** Walk a clip's value subtree, turning every animatable leaf into a candidate. */
+    private static void collectClipTrackCandidates(Clip clip, BaseValue value, List<TrackCandidate> candidates)
+    {
+        if (!value.isVisible())
+        {
+            return;
+        }
+
+        if (value instanceof BaseKeyframeFactoryValue<?> leaf)
+        {
+            String label = UIReplaysEditor.relativeKey(clip, leaf);
+
+            candidates.add(new TrackCandidate(label, label, UIReplaysEditor.getColor(label), false, leaf.getFactory(), () -> leaf, () -> leaf, null));
+        }
+        else if (value instanceof BaseValueGroup group && !(value instanceof KeyframeChannel))
+        {
+            for (BaseValue child : group.getAll())
+            {
+                collectClipTrackCandidates(clip, child, candidates);
+            }
         }
     }
 
@@ -645,7 +711,7 @@ public class UIReplaysEditorUtils
 
         for (BaseKeyframeFactoryValue<?> property : replay.getDisplayProperties())
         {
-            String key = property.getId();
+            String key = UIReplaysEditor.relativeKey(replay, property);
 
             candidates.add(new TrackCandidate(key, key, UIReplaysEditor.getColor(key), false, property.getFactory(), () -> property, () -> property, null));
         }
@@ -724,9 +790,14 @@ public class UIReplaysEditorUtils
                 int color = parentToColor.computeIfAbsent(parent, (p) ->
                     Colors.HSVtoRGB((hueIndex[0]++ % BONE_TRACK_HUE_COUNT) / (float) BONE_TRACK_HUE_COUNT, 0.7F, 0.7F).getRGBColor()
                 );
-                String title = path.isEmpty() ? bone : path + "/" + bone;
+                /* Listed by their full key ("pose/head", "0/pose/head"): every other candidate
+                 * carries its category (ik/, physics/, texture/), and a bare bone name reads as a
+                 * form property in the flat picker — a bone called "anchor" beside the form's own
+                 * anchor track being the case that gives it away. The dope sheet's rows keep the
+                 * short name; there the Pose section header and the hierarchy indent say it. */
+                String key = boneSheetId(path, bone);
 
-                candidates.add(new TrackCandidate(boneSheetId(path, bone), title, color, true, KeyframeFactories.POSE_TRANSFORM, () -> modelForm.pose.getBone(bone), () -> modelForm.pose.getOrCreateBone(bone), null));
+                candidates.add(new TrackCandidate(key, key, color, true, KeyframeFactories.POSE_TRANSFORM, () -> modelForm.pose.getBone(bone), () -> modelForm.pose.getOrCreateBone(bone), null));
             }
         }
 

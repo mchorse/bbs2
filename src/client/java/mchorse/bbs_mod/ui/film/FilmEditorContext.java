@@ -7,6 +7,7 @@ import mchorse.bbs_mod.film.replays.ReplayLayer;
 import mchorse.bbs_mod.forms.forms.Form;
 import mchorse.bbs_mod.settings.values.base.BaseKeyframeFactoryValue;
 import mchorse.bbs_mod.utils.clips.Clip;
+import mchorse.bbs_mod.utils.keyframes.factories.IKeyframeFactory;
 
 import java.util.List;
 
@@ -166,7 +167,17 @@ public class FilmEditorContext
      */
     public ReplayKeyframes getActiveAnimation(BaseKeyframeFactoryValue<?> property)
     {
-        if (this.activeLayer >= 0 && property != null && !property.getFactory().additive())
+        return this.getActiveAnimation(property == null ? null : property.getFactory());
+    }
+
+    /**
+     * The same routing keyed by the factory alone, for callers that know what a track
+     * would hold before its property leaf exists (the dope sheet's add-track picker
+     * enumerates bones and targets that are only materialized once picked).
+     */
+    public ReplayKeyframes getActiveAnimation(IKeyframeFactory<?> factory)
+    {
+        if (this.activeLayer >= 0 && factory != null && !factory.additive())
         {
             return this.replay == null ? null : this.replay.animation;
         }

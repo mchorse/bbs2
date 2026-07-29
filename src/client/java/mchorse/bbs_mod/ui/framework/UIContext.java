@@ -56,6 +56,17 @@ public class UIContext implements IViewportStack
 
     private char inputCharacter;
 
+    /**
+     * The key a keybind consumed, or {@code -1}. Minecraft reads characters from GLFW's
+     * char-mods callback, which — unlike the plain char callback — still reports Alt combos,
+     * so a keybind's own letter arrives as text right after the keybind ran. It then lands in
+     * whatever text field the keybind just opened (Alt + A opening the dope sheet's track
+     * picker typed an "a" into its search box). A character that belongs to a keybind is not
+     * text, so {@link UIBaseMenu#handleTextInput} drops it. Ctrl combos never get this far —
+     * GLFW filters their control codepoints out.
+     */
+    private int keybindTypedKey = -1;
+
     /* Render states */
     private float transition;
     private long tick;
@@ -127,6 +138,25 @@ public class UIContext implements IViewportStack
         this.keyCode = keyCode;
         this.scanCode = scanCode;
         this.keyAction = KeyAction.get(action);
+
+        /* A held key keeps producing characters that still belong to its keybind, so the mark
+         * survives auto-repeat and only lifts once that key goes up or another one comes down */
+        if (this.keybindTypedKey != keyCode || this.keyAction == KeyAction.RELEASED)
+        {
+            this.keybindTypedKey = -1;
+        }
+    }
+
+    /** Mark the key being handled as consumed by a keybind; see {@link #keybindTypedKey}. */
+    public void markKeybindTyped()
+    {
+        this.keybindTypedKey = this.keyCode;
+    }
+
+    /** Whether the character now arriving belongs to a keybind rather than to typing. */
+    public boolean isKeybindTyped()
+    {
+        return this.keybindTypedKey != -1;
     }
 
     public void setKeyTyped(char character)

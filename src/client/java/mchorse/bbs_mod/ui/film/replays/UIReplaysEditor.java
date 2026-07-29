@@ -39,6 +39,7 @@ import mchorse.bbs_mod.ui.film.UIClipsPanel;
 import mchorse.bbs_mod.ui.film.UIFilmPanel;
 import mchorse.bbs_mod.ui.film.clips.UIClip;
 import mchorse.bbs_mod.ui.film.replays.overlays.UIAnimationToPoseOverlayPanel;
+import mchorse.bbs_mod.ui.film.utils.AutoKey;
 import mchorse.bbs_mod.ui.film.utils.UIFieldBinding;
 import mchorse.bbs_mod.ui.film.utils.keyframes.UIFilmKeyframes;
 import mchorse.bbs_mod.ui.framework.UIContext;
@@ -49,6 +50,7 @@ import mchorse.bbs_mod.ui.framework.elements.input.keyframes.UIKeyframeEditor;
 import mchorse.bbs_mod.ui.framework.elements.input.keyframes.UIKeyframeGroup;
 import mchorse.bbs_mod.ui.framework.elements.input.keyframes.UIKeyframeSheet;
 import mchorse.bbs_mod.ui.framework.elements.input.keyframes.UIKeyframes;
+import mchorse.bbs_mod.ui.framework.elements.input.keyframes.graphs.IUIKeyframeGraph;
 import mchorse.bbs_mod.ui.framework.elements.overlay.UINumberOverlayPanel;
 import mchorse.bbs_mod.ui.framework.elements.overlay.UIOverlay;
 import mchorse.bbs_mod.ui.framework.elements.overlay.UIPromptOverlayPanel;
@@ -271,6 +273,29 @@ public class UIReplaysEditor extends UIElement
         return Colors.BLUE;
     }
 
+    /**
+     * A property's dope sheet key: its path under the value that owns the rows, with that owner's
+     * own segment dropped. A camera clip's properties read "x" or "envelope/factor"; a replay's
+     * display properties read "name_tag" or "shadow_offset/x".
+     *
+     * <p>The nesting is not cosmetic. Flattening the compound values left the shadow offset's axes
+     * as plain leaves named "x", "y" and "z", which collide with the curated position tracks of the
+     * same name — two identical rows on the dope sheet, two identical entries in the add-track
+     * picker, and the wrong section, since the section rule and the color/icon maps key on
+     * "shadow_offset".</p>
+     */
+    public static String relativeKey(BaseValue owner, BaseValue property)
+    {
+        DataPath path = property.getRelativePath(owner);
+
+        if (path == null || path.strings.size() <= 1)
+        {
+            return property.getId();
+        }
+
+        return String.join(FormUtils.PATH_SEPARATOR, path.strings.subList(1, path.strings.size()));
+    }
+
     /** The form a sheet belongs to, whether it backs a form property or carries its owner directly (bones, materials, IK). */
     public static Form getSheetForm(UIKeyframeSheet sheet)
     {
@@ -308,6 +333,13 @@ public class UIReplaysEditor extends UIElement
         /* Form-less sheets are the replay's own entity tracks */
         if (getSheetForm(sheet) == null)
         {
+            /* Ahead of the flat sets: the shadow offset's flattened axes are "shadow_offset/x",
+             * whose last segment would otherwise read as the position track of the same name */
+            if (DISPLAY_PROPERTIES.contains(parent))
+            {
+                return TimelineSection.DISPLAY;
+            }
+
             if (POSITION_ROTATION_PROPERTIES.contains(last))
             {
                 return TimelineSection.POSITION_ROTATION;
@@ -465,6 +497,7 @@ public class UIReplaysEditor extends UIElement
         this.add(this.layerBar);
 
         this.registerLayerKeys();
+        this.registerAddKeyframeKey();
 
         this.markContainer();
     }
@@ -605,6 +638,59 @@ public class UIReplaysEditor extends UIElement
         }
 
         this.keyframeEditor.view.getXAxis().shiftIntoMiddle(cursor);
+    }
+
+    /**
+     * Put the keyframe at the playhead on the given row under the user's hands, for the add-track
+     * picker: the row is revealed, the keyframe there is selected and picked, and the properties
+     * panel opens the tab that edits it — exactly as if the keyframe had been clicked.
+     *
+     * <p>The rows are reconciled first, because the picker may have attached the track a moment
+     * ago and its row does not exist until then. The keyframe already sitting at the playhead is
+     * reused rather than written over; a missing one is created through the dope sheet, which
+     * seeds it from the surrounding animation (else the property's value, else the row's seed).</p>
+     */
+    public void insertAndFocusKeyframe(String sheetId, float tick)
+    {
+        this.reconcile();
+
+        if (this.keyframeEditor == null)
+        {
+            return;
+        }
+
+        IUIKeyframeGraph graph = this.keyframeEditor.view.getGraph();
+        UIKeyframeSheet sheet = graph.getSheet(sheetId);
+
+        if (sheet == null)
+        {
+            return;
+        }
+
+        Keyframe keyframe = AutoKey.findKeyframe(sheet.channel, tick);
+
+        if (keyframe == null)
+        {
+            /* addKeyframe clears the selection and picks what it created on its own */
+            keyframe = graph.addKeyframe(sheet, tick, null);
+        }
+        else
+        {
+            graph.clearSelection();
+            sheet.selection.add(keyframe);
+            graph.pickKeyframe(keyframe);
+        }
+
+        this.keyframeEditor.view.getDopeSheet().reveal(sheet);
+
+        /* Picking alone doesn't reach the click callback, and that is what points the properties
+         * panel at the track's tab. Replay rows only: the clip dope sheet carries no such callback
+         * because a clip track is edited in the Clip tab, and routing one through the properties
+         * panel would send the editor back to replay mode. */
+        if (this.filmPanel.isReplayMode())
+        {
+            this.focusPickedKeyframe(keyframe);
+        }
     }
 
     /** Scroll the dope sheet to the property's row. */
@@ -798,6 +884,31 @@ public class UIReplaysEditor extends UIElement
         this.keys().register(Keys.FILM_LAYER_2, () -> this.switchToLayer(1)).inside().active(active).category(category);
         this.keys().register(Keys.FILM_LAYER_3, () -> this.switchToLayer(2)).inside().active(active).category(category);
         this.keys().register(Keys.FILM_LAYER_4, () -> this.switchToLayer(3)).inside().active(active).category(category);
+    }
+
+    /**
+     * Alt + A over the dope sheet opens the add-keyframe picker, the keyboard equivalent of the
+     * timeline context menu's entry. {@code .inside()} scopes it to the dope sheet: the clips
+     * timeline owns the same combo for its own "add clip at tick" (equally scoped now), and a
+     * key press is consumed by exactly one element, so both need a gate to stay predictable.
+     */
+    private void registerAddKeyframeKey()
+    {
+        this.keys()
+            .register(Keys.KEYFRAMES_ADD_KEYFRAME, this::openAddKeyframeMenu)
+            .inside()
+            .active(() -> this.keyframeEditor != null && !Gizmo.INSTANCE.isEditing())
+            .category(UIKeys.KEYFRAMES_KEYS_CATEGORY);
+    }
+
+    /**
+     * Offer every property the dope sheet's subject can animate - the selected replay in replay
+     * mode, the picked camera clip in camera mode - as a searchable menu, and key the picked one
+     * at the playhead.
+     */
+    private void openAddKeyframeMenu()
+    {
+        UIAddKeyframeMenu.open(this.getContext(), this.filmPanel);
     }
 
     /**
@@ -1183,11 +1294,14 @@ public class UIReplaysEditor extends UIElement
         editor.view.rulerRenderer((context) -> renderRuler(context, editor.view, this.filmPanel.cameraEditor, this.film.camera, clip.tick.get()));
         editor.view.duration(() -> clip.duration.get());
 
+        /* The editor exists even with no tracks: this is where the clip's first one gets added */
+        editor.view.context((menu) -> menu.action(Icons.ADD, UIKeys.FILM_ADD_KEYFRAME, this::openAddKeyframeMenu).order(-2));
+
         int i = 0;
 
         for (BaseKeyframeFactoryValue<?> leaf : UIFieldBinding.collectTracked(clip))
         {
-            String label = trackLabel(clip, leaf);
+            String label = relativeKey(clip, leaf);
             UIKeyframeSheet sheet = new UIKeyframeSheet(label, IKey.constant(label), TRACK_COLORS[i % TRACK_COLORS.length], false, leaf.getTrack(), leaf);
 
             editor.view.addSheet(sheet);
@@ -1196,19 +1310,6 @@ public class UIReplaysEditor extends UIElement
         }
 
         this.clipSheets = this.replaceSheets(previous, editor);
-    }
-
-    /** Human readable track label: the property's path relative to the clip. */
-    private static String trackLabel(Clip clip, BaseKeyframeFactoryValue<?> leaf)
-    {
-        DataPath path = leaf.getRelativePath(clip);
-
-        if (path == null || path.strings.size() <= 1)
-        {
-            return leaf.getId();
-        }
-
-        return String.join("/", path.strings.subList(1, path.strings.size()));
     }
 
     /** The selected replay's tracks, partitioned into the collapsible sections. */
@@ -1270,6 +1371,10 @@ public class UIReplaysEditor extends UIElement
                  * timeline context menu removes the track under the cursor from the source: a
                  * replay property drops its embedded track, a form/model sub-track drops its
                  * channel from the replay's animation cluster. */
+                /* These share one order, and the sort behind it is stable, so they come out in the
+                 * order they go in here */
+                menu.action(Icons.ADD, UIKeys.FILM_ADD_KEYFRAME, this::openAddKeyframeMenu).order(-2);
+
                 if (sheet != null)
                 {
                     menu.action(Icons.REMOVE, UIKeys.FILM_PROPERTY_TRACK_REMOVE, Colors.NEGATIVE, () -> this.removeTrack(sheet)).order(-2);
@@ -1482,9 +1587,9 @@ public class UIReplaysEditor extends UIElement
         {
             if (property.hasTrack())
             {
-                String key = property.getId();
+                String key = relativeKey(this.getReplay(), property);
 
-                sheets.add(new UIKeyframeSheet(key, IKey.constant(key), getColor(key), false, property.getTrack(), property).icon(ICONS.get(key)));
+                sheets.add(new UIKeyframeSheet(key, IKey.constant(key), getColor(key), false, property.getTrack(), property).icon(getIcon(key)));
             }
         }
     }

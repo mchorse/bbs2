@@ -214,6 +214,13 @@ public abstract class UIBaseMenu
 
     public void handleTextInput(int key)
     {
+        /* The letter of the keybind that just ran isn't typing, it's the combo arriving a second
+         * time through the character callback (see UIContext#keybindTypedKey) */
+        if (this.context.isKeybindTyped())
+        {
+            return;
+        }
+
         this.context.setKeyTyped((char) key);
 
         if (this.root.isEnabled())

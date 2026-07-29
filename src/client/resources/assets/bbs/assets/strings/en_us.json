@@ -413,6 +413,7 @@
 	"bbs.ui.film.property_track.add": "Add keyframe track",
 	"bbs.ui.film.property_track.edit": "Edit track keyframes",
 	"bbs.ui.film.property_track.remove": "Remove keyframe track",
+	"bbs.ui.film.add_keyframe": "Add keyframe",
 	"bbs.ui.film.layers.base": "Base animation",
 	"bbs.ui.film.layers.add": "Add animation layer",
 	"bbs.ui.film.layers.weight-title": "Layer weight",

@@ -413,6 +413,7 @@
 	"bbs.ui.film.property_track.add": "Добавить трек ключевых кадров",
 	"bbs.ui.film.property_track.edit": "Редактировать ключевые кадры трека",
 	"bbs.ui.film.property_track.remove": "Убрать трек ключевых кадров",
+	"bbs.ui.film.add_keyframe": "Добавить ключевой кадр",
 	"bbs.ui.film.layers.base": "Базовая анимация",
 	"bbs.ui.film.layers.add": "Добавить слой анимации",
 	"bbs.ui.film.layers.weight-title": "Вес слоя",

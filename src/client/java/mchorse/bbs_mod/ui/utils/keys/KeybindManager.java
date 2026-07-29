@@ -105,6 +105,13 @@ public class KeybindManager
 
         if (index >= 0)
         {
+            if (!mouse)
+            {
+                /* The combo's letter still reaches the char callback (Alt combos do), so mark it
+                 * as spoken for before the callback runs — it may well focus a text field */
+                context.markKeybindTyped();
+            }
+
             this.keybinds.get(index).callback.run();
 
             return true;
