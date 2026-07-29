@@ -103,9 +103,6 @@ public class UIReplaysEditor extends UIElement
     public UIReplaysListPanel replaysList;
     public UIReplayPropertiesPanel replayProperties;
 
-    /** Colors cycled over a clip's property track rows on the dope sheet */
-    private static final int[] TRACK_COLORS = {Colors.ACTIVE, Colors.RED, Colors.GREEN, Colors.BLUE, Colors.YELLOW};
-
     /* Keyframes */
     /**
      * The dope sheet the current mode shows — one of the two below. Everything that acts on
@@ -207,7 +204,10 @@ public class UIReplaysEditor extends UIElement
         putColors(Colors.BLUE, "z", "vZ", "user4", "offset_z");
         putColors(Colors.YELLOW, "yaw", "lighting");
         putColors(Colors.CYAN, "pitch");
-        putColors(Colors.MAGENTA, "bodyYaw", "actions", "settings");
+        putColors(Colors.MAGENTA, "bodyYaw", "actions", "settings", "roll");
+        /* Camera clip lens family: fov and the two ways of pushing the camera along its own
+         * axis, which trade against it (a dolly zoom is exactly that trade) */
+        putColors(Colors.ORANGE, "fov", "distance", "dolly");
         putColors(Colors.ORANGE, "item_main_hand", "item_off_hand", "item_head", "item_chest", "item_legs", "item_feet", "user2", "user6");
 
         COLORS.put("visible", Colors.WHITE & Colors.RGB);
@@ -232,7 +232,10 @@ public class UIReplaysEditor extends UIElement
         ICONS.put("y", Icons.Y);
         ICONS.put("z", Icons.Z);
         ICONS.put("pitch", Icons.VERTICAL);
+        ICONS.put("yaw", Icons.HORIZONTAL);
         ICONS.put("headYaw", Icons.HORIZONTAL);
+        ICONS.put("roll", Icons.ARC);
+        ICONS.put("fov", Icons.FRUSTUM);
         ICONS.put("visible", Icons.VISIBLE);
         ICONS.put("texture", Icons.MATERIAL);
         ICONS.put("pose", Icons.POSE);
@@ -1357,16 +1360,15 @@ public class UIReplaysEditor extends UIElement
         /* The editor exists even with no tracks: this is where the clip's first one gets added */
         editor.view.context((menu) -> menu.action(Icons.ADD, UIKeys.FILM_ADD_KEYFRAME, this::openAddKeyframeMenu).order(-2));
 
-        int i = 0;
-
+        /* Colored and iconed off the property's own key, exactly like the replay rows: x is red,
+         * y green, z blue whichever order the clip declares them in. Cycling a palette by row
+         * index instead used to hand the same property a different color in every clip. */
         for (BaseKeyframeFactoryValue<?> leaf : UIFieldBinding.collectTracked(clip))
         {
             String label = relativeKey(clip, leaf);
-            UIKeyframeSheet sheet = new UIKeyframeSheet(label, IKey.constant(label), TRACK_COLORS[i % TRACK_COLORS.length], false, leaf.getTrack(), leaf);
+            UIKeyframeSheet sheet = new UIKeyframeSheet(label, IKey.constant(label), getColor(label), false, leaf.getTrack(), leaf);
 
-            editor.view.addSheet(sheet);
-
-            i += 1;
+            editor.view.addSheet(sheet.icon(getIcon(label)));
         }
 
         this.clipSheets = this.replaceSheets(previous, editor);
