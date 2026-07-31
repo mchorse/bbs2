@@ -15,6 +15,7 @@ import mchorse.bbs_mod.ui.utils.Scale;
 import mchorse.bbs_mod.ui.utils.ScrollDirection;
 import mchorse.bbs_mod.ui.utils.UIUtils;
 import mchorse.bbs_mod.ui.utils.icons.Icons;
+import mchorse.bbs_mod.ui.utils.renderers.TimelineRulerRenderer;
 import mchorse.bbs_mod.utils.Pair;
 import mchorse.bbs_mod.utils.colors.Colors;
 import mchorse.bbs_mod.utils.interps.IInterp;
@@ -464,6 +465,10 @@ public class UIKeyframeGraph implements IUIKeyframeGraph
     {
         this.renderGrid(context);
         this.renderGraph(context);
+
+        /* The ruler band caps the view: it goes on after the curve and the value
+         * axis, both of which draw right up into it, so it always stays legible */
+        this.renderRuler(context);
     }
 
     /**
@@ -471,36 +476,62 @@ public class UIKeyframeGraph implements IUIKeyframeGraph
      */
     protected void renderGrid(UIContext context)
     {
-        /* Draw horizontal grid */
-        Area area = this.keyframes.area;
-        int mult = this.keyframes.getXAxis().getMult();
-        int hx = this.keyframes.getDuration() / mult;
-        int ht = (int) this.keyframes.fromGraphX(area.x);
+        this.renderTimeGrid(context);
+        this.renderValueGrid(context);
+        this.renderPreviewHints(context);
+    }
 
-        this.keyframes.renderRuler(context);
+    /**
+     * The time axis' grid lines, carried down over the curve from the ruler's own
+     * ticks. Unlike the dope sheet's (opt-in there, since its rows already guide
+     * the eye) these are always drawn — reading a curve against time is what they
+     * are for.
+     */
+    private void renderTimeGrid(UIContext context)
+    {
+        Area area = this.keyframes.graphArea;
 
-        for (int j = Math.max(ht / mult, 0); j <= hx; j++)
-        {
-            int x = this.keyframes.toGraphX(j * mult);
+        TimelineRulerRenderer.renderGrid(
+            context,
+            area,
+            TimelineRulerRenderer.getRulerBottom(area),
+            this.getStartTick(),
+            this.keyframes.getDuration(),
+            this.keyframes::toGraphX,
+            TimeUtils::formatTime
+        );
+    }
 
-            if (x >= area.ex())
-            {
-                break;
-            }
+    /** The same ruler band, tick markers, labels and decorations the dope sheet draws. */
+    private void renderRuler(UIContext context)
+    {
+        TimelineRulerRenderer.render(
+            context,
+            this.keyframes.graphArea,
+            this.getStartTick(),
+            this.keyframes.getDuration(),
+            this.keyframes::toGraphX,
+            TimeUtils::formatTime,
+            this.keyframes::renderRuler
+        );
+    }
 
-            String label = TimeUtils.formatTime(j * mult);
+    /** Leftmost tick currently in view, clamped to the timeline's start. */
+    private int getStartTick()
+    {
+        return Math.max((int) this.keyframes.fromGraphX(this.keyframes.graphArea.x), 0);
+    }
 
-            context.batcher.box(x, area.y, x + 1, area.ey(), Colors.setA(Colors.WHITE, 0.25F));
-            context.batcher.text(label, x + 4, area.y + 4);
-        }
-
-        /* Draw vertical grid */
+    /** The value axis: horizontal lines at round values, each labeled with its number. */
+    private void renderValueGrid(UIContext context)
+    {
+        Area area = this.keyframes.graphArea;
         int ty = (int) this.fromGraphY(area.ey());
         int by = (int) this.fromGraphY(area.y - 12);
 
         int min = Math.min(ty, by) - 1;
         int max = Math.max(ty, by) + 1;
-        mult = this.yAxis.getMult();
+        int mult = this.yAxis.getMult();
 
         min -= min % mult + mult;
         max -= max % mult - mult;
@@ -517,9 +548,16 @@ public class UIKeyframeGraph implements IUIKeyframeGraph
             context.batcher.box(area.x, y, area.ex(), y + 1, Colors.setA(Colors.WHITE, 0.25F));
             context.batcher.text(String.valueOf(min + j * mult), area.x + 4, y + 4);
         }
+    }
 
-        /* Render where the keyframe will be duplicated or added */
-        if (!area.isInside(context))
+    /** Render where the keyframe will be duplicated or added */
+    private void renderPreviewHints(UIContext context)
+    {
+        Area area = this.keyframes.graphArea;
+
+        /* Nothing lands in the ruler band — a press there scrubs the cursor — so it
+         * must not be promised a keyframe either */
+        if (!area.isInside(context) || context.mouseY < TimelineRulerRenderer.getRulerBottom(area))
         {
             return;
         }
@@ -812,8 +850,12 @@ public class UIKeyframeGraph implements IUIKeyframeGraph
         Area area = this.keyframes.graphArea;
         Matrix4f matrix = context.batcher.getMatrix();
         List keyframes = this.sheet.channel.getKeyframes();
+        /* This pass runs after everything, the ruler band included, so it stops at
+         * the band's edge — points whose value reaches up there stay under it (they
+         * are still grabbable, so one can always be dragged back down into view) */
+        int rulerBottom = TimelineRulerRenderer.getRulerBottom(area);
 
-        context.batcher.clippedColorBatch(area, context, VertexFormat.DrawMode.QUADS, builder ->
+        context.batcher.clippedColorBatch(area.x, rulerBottom, area.w, area.ey() - rulerBottom, context, VertexFormat.DrawMode.QUADS, builder ->
             this.renderGraphPointShapes(context, builder, matrix, keyframes));
     }
 

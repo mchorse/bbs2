@@ -1491,15 +1491,15 @@ public class UIKeyframes extends UIElement
 
     /**
      * Whether the mouse sits in the fixed ruler/preview band at the top of the
-     * dope sheet — the strip that shows tick indicators, the clip preview and
-     * timeline markers, and which is reserved for scrubbing the cursor. Only the
-     * dope sheet treats it specially; the curve editor legitimately draws
-     * keyframes across the whole graph, including up there.
+     * timeline — the strip that shows tick indicators, the clip preview and
+     * timeline markers, and which is reserved for scrubbing the cursor. Both views
+     * keep their keyframes out from under it (the dope sheet's rows start below it,
+     * the curve editor clips its points at its edge), so nothing there is pickable:
+     * a press scrubs, and no value preview is offered.
      */
     private boolean isRulerScrubZone(UIContext context)
     {
-        return this.currentGraph == this.dopeSheet
-            && context.mouseY < TimelineRulerRenderer.getRulerBottom(this.graphArea);
+        return context.mouseY < TimelineRulerRenderer.getRulerBottom(this.graphArea);
     }
 
     private void removeOrCreateKeyframe(UIContext context)

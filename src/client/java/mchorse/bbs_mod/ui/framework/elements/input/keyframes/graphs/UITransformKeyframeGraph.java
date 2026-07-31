@@ -1,5 +1,6 @@
 package mchorse.bbs_mod.ui.framework.elements.input.keyframes.graphs;
 
+import mchorse.bbs_mod.BBSColors;
 import mchorse.bbs_mod.data.types.MapType;
 import mchorse.bbs_mod.graphics.window.Window;
 import mchorse.bbs_mod.ui.framework.UIContext;
@@ -38,6 +39,7 @@ public class UITransformKeyframeGraph extends UIKeyframeGraph
     private static final int SWITCH_HEIGHT = 20;
 
     private final Area switchArea = new Area();
+    private final Area barArea = new Area();
 
     /* Rotation X (6), the most posed component, is the default */
     private int component = 6;
@@ -263,21 +265,39 @@ public class UITransformKeyframeGraph extends UIKeyframeGraph
         return this.switchArea;
     }
 
+    /** The whole strip: its backdrop, and the zone that keeps presses off the graph. */
+    private Area getBarArea()
+    {
+        Area area = this.keyframes.graphArea;
+
+        this.barArea.set(area.x, area.y, Transform.COMPONENTS * SWITCH_WIDTH, SWITCH_HEIGHT);
+
+        return this.barArea;
+    }
+
     @Override
     public boolean mouseClicked(UIContext context)
     {
-        if (context.mouseButton == 0)
+        if (this.getBarArea().isInside(context))
         {
-            for (int i = 0; i < Transform.COMPONENTS; i++)
+            /* The bar is solid: it swallows every press so none of them reaches the
+             * graph underneath (keyframe picking, Ctrl inserts, scrubbing, the context
+             * menu). Inside it, only the component cells do anything. */
+            if (context.mouseButton == 0)
             {
-                if (this.getSwitchArea(i).isInside(context))
+                for (int i = 0; i < Transform.COMPONENTS; i++)
                 {
-                    this.setComponent(i);
-                    UIUtils.playClick();
+                    if (this.getSwitchArea(i).isInside(context))
+                    {
+                        this.setComponent(i);
+                        UIUtils.playClick();
 
-                    return true;
+                        break;
+                    }
                 }
             }
+
+            return true;
         }
 
         return super.mouseClicked(context);
@@ -294,6 +314,12 @@ public class UITransformKeyframeGraph extends UIKeyframeGraph
     private void renderSwitches(UIContext context)
     {
         FontRenderer font = context.batcher.getFont();
+        Area bar = this.getBarArea();
+
+        /* The ruler band's own backdrop, so the bar reads as a solid part of it rather
+         * than as text floating over the curve, with the unselected components' A50
+         * gradient over it — the selected one's highlight then paints over its cell */
+        context.batcher.gradientVBox(bar.x, bar.y, bar.ex(), bar.ey(), Colors.setA(BBSColors.a0(), 0.75F), Colors.setA(BBSColors.a0(), 0F));
 
         for (int i = 0; i < Transform.COMPONENTS; i++)
         {
@@ -303,10 +329,6 @@ public class UITransformKeyframeGraph extends UIKeyframeGraph
             if (selected)
             {
                 UIIcon.renderHighlight(context.batcher, area, Direction.TOP, this.getComponentColor(i));
-            }
-            else
-            {
-                context.batcher.gradientVBox(area.x, area.y, area.ex(), area.ey(), Colors.A50, 0);
             }
 
             String label = LABELS[i];
