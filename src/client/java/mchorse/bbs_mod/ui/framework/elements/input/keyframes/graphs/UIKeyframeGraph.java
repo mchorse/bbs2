@@ -85,6 +85,43 @@ public class UIKeyframeGraph implements IUIKeyframeGraph
     }
 
     /**
+     * How many display units one stored unit is worth — the factor between what a
+     * keyframe holds and what this view plots and labels, for graphs that show a
+     * value in a friendlier unit than it is stored in (rotation in degrees rather
+     * than radians). 1 when the two are the same.
+     *
+     * {@link #valueY} and {@link #valueFromY} already convert whole values; this
+     * exists for the bezier handles, whose offsets are stored in value units and
+     * are added to plotted numbers, so only the linear part applies to them.
+     */
+    protected double valueScale()
+    {
+        return 1D;
+    }
+
+    /* Screen positions of a keyframe's bezier handles, in the component this graph edits */
+
+    protected int leftHandleX(Keyframe keyframe, int axis)
+    {
+        return this.keyframes.toGraphX(keyframe.getTick() - keyframe.getLx(axis));
+    }
+
+    protected int leftHandleY(Keyframe keyframe, int axis)
+    {
+        return this.toGraphY(this.valueY(keyframe.getValue()) + keyframe.getLy(axis) * this.valueScale());
+    }
+
+    protected int rightHandleX(Keyframe keyframe, int axis)
+    {
+        return this.keyframes.toGraphX(keyframe.getTick() + keyframe.getRx(axis));
+    }
+
+    protected int rightHandleY(Keyframe keyframe, int axis)
+    {
+        return this.toGraphY(this.valueY(keyframe.getValue()) + keyframe.getRy(axis) * this.valueScale());
+    }
+
+    /**
      * Color of the curve line. The transform graph tints it by the edited
      * component instead of the track color.
      */
@@ -253,18 +290,12 @@ public class UIKeyframeGraph implements IUIKeyframeGraph
                 return new Pair<>(keyframe, KeyframeType.REGULAR);
             }
 
-            int lx = this.keyframes.toGraphX(keyframe.getTick() - keyframe.getLx(axis));
-            int ly = this.toGraphY(this.valueY(keyframe.getValue()) + keyframe.getLy(axis));
-
-            if (this.isNear(lx, ly, mouseX, mouseY))
+            if (this.isNear(this.leftHandleX(keyframe, axis), this.leftHandleY(keyframe, axis), mouseX, mouseY))
             {
                 return new Pair<>(keyframe, KeyframeType.LEFT_HANDLE);
             }
 
-            int rx = this.keyframes.toGraphX(keyframe.getTick() + keyframe.getRx(axis));
-            int ry = this.toGraphY(this.valueY(keyframe.getValue()) + keyframe.getRy(axis));
-
-            if (this.isNear(rx, ry, mouseX, mouseY))
+            if (this.isNear(this.rightHandleX(keyframe, axis), this.rightHandleY(keyframe, axis), mouseX, mouseY))
             {
                 return new Pair<>(keyframe, KeyframeType.RIGHT_HANDLE);
             }
@@ -431,7 +462,8 @@ public class UIKeyframeGraph implements IUIKeyframeGraph
         else if (type.b == KeyframeType.LEFT_HANDLE)
         {
             float lx = -(float) ((this.keyframes.fromGraphX(context.mouseX)) - keyframe.getTick());
-            float ly = (float) (this.fromGraphY(context.mouseY) - this.valueY(originalV));
+            /* The drag is measured in plotted units; handles are stored in value units */
+            float ly = (float) ((this.fromGraphY(context.mouseY) - this.valueY(originalV)) / this.valueScale());
 
             keyframe.setLx(axis, lx);
             keyframe.setLy(axis, ly);
@@ -445,7 +477,7 @@ public class UIKeyframeGraph implements IUIKeyframeGraph
         else if (type.b == KeyframeType.RIGHT_HANDLE)
         {
             float rx = (float) ((this.keyframes.fromGraphX(context.mouseX)) - keyframe.getTick());
-            float ry = (float) (this.fromGraphY(context.mouseY) - this.valueY(originalV));
+            float ry = (float) ((this.fromGraphY(context.mouseY) - this.valueY(originalV)) / this.valueScale());
 
             keyframe.setRx(axis, rx);
             keyframe.setRy(axis, ry);
@@ -707,24 +739,18 @@ public class UIKeyframeGraph implements IUIKeyframeGraph
 
             if (frame.getInterpolation().getInterp() == Interpolations.BEZIER)
             {
-                int rx = this.keyframes.toGraphX(frame.getTick() + frame.getRx(axis));
-                int ry = this.toGraphY(this.valueY(frame.getValue()) + frame.getRy(axis));
-
                 lineBuilder.push();
                 lineBuilder.add(x, y);
-                lineBuilder.add(rx, ry);
+                lineBuilder.add(this.rightHandleX(frame, axis), this.rightHandleY(frame, axis));
 
                 add = true;
             }
 
             if (prev != null && prev.getInterpolation().getInterp() == Interpolations.BEZIER)
             {
-                int lx = this.keyframes.toGraphX(frame.getTick() - frame.getLx(axis));
-                int ly = this.toGraphY(this.valueY(frame.getValue()) + frame.getLy(axis));
-
                 lineBuilder.push();
                 lineBuilder.add(x, y);
-                lineBuilder.add(lx, ly);
+                lineBuilder.add(this.leftHandleX(frame, axis), this.leftHandleY(frame, axis));
 
                 add = true;
             }
@@ -795,18 +821,12 @@ public class UIKeyframeGraph implements IUIKeyframeGraph
 
             if (frame.getInterpolation().getInterp() == Interpolations.BEZIER)
             {
-                int rx = this.keyframes.toGraphX(frame.getTick() + frame.getRx(axis));
-                int ry = this.toGraphY(this.valueY(frame.getValue()) + frame.getRy(axis));
-
-                UIKeyframeDopeSheet.renderShape(frame, context, builder, matrix, rx, ry, 3, c);
+                UIKeyframeDopeSheet.renderShape(frame, context, builder, matrix, this.rightHandleX(frame, axis), this.rightHandleY(frame, axis), 3, c);
             }
 
             if (prev != null && prev.getInterpolation().getInterp() == Interpolations.BEZIER)
             {
-                int lx = this.keyframes.toGraphX(frame.getTick() - frame.getLx(axis));
-                int ly = this.toGraphY(this.valueY(frame.getValue()) + frame.getLy(axis));
-
-                UIKeyframeDopeSheet.renderShape(frame, context, builder, matrix, lx, ly, 3, c);
+                UIKeyframeDopeSheet.renderShape(frame, context, builder, matrix, this.leftHandleX(frame, axis), this.leftHandleY(frame, axis), 3, c);
             }
         }
 
@@ -826,8 +846,8 @@ public class UIKeyframeGraph implements IUIKeyframeGraph
 
             if (frame.getInterpolation().getInterp() == Interpolations.BEZIER)
             {
-                int rx = this.keyframes.toGraphX(frame.getTick() + frame.getRx(axis));
-                int ry = this.toGraphY(this.valueY(frame.getValue()) + frame.getRy(axis));
+                int rx = this.rightHandleX(frame, axis);
+                int ry = this.rightHandleY(frame, axis);
 
                 shapeResult = UIKeyframeDopeSheet.renderShape(frame, context, builder, matrix, rx, ry, 2, c | Colors.A100);
                 shapeResult.renderKeyframeBackground(context, builder, matrix, rx, ry, 2, c | Colors.A100);
@@ -835,8 +855,8 @@ public class UIKeyframeGraph implements IUIKeyframeGraph
 
             if (prev != null && prev.getInterpolation().getInterp() == Interpolations.BEZIER)
             {
-                int lx = this.keyframes.toGraphX(frame.getTick() - frame.getLx(axis));
-                int ly = this.toGraphY(this.valueY(frame.getValue()) + frame.getLy(axis));
+                int lx = this.leftHandleX(frame, axis);
+                int ly = this.leftHandleY(frame, axis);
 
                 shapeResult = UIKeyframeDopeSheet.renderShape(frame, context, builder, matrix, lx, ly, 2, c | Colors.A100);
                 shapeResult.renderKeyframeBackground(context, builder, matrix, lx, ly, 2, c | Colors.A100);

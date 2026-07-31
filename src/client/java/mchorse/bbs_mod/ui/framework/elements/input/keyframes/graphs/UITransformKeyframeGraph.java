@@ -35,6 +35,11 @@ public class UITransformKeyframeGraph extends UIKeyframeGraph
 {
     private static final String[] LABELS = {"tx", "ty", "tz", "sx", "sy", "sz", "rx", "ry", "rz"};
 
+    /** Index of the first rotation component (rx), the point where the values turn into angles. */
+    private static final int ROTATION = 6;
+
+    private static final double DEGREES_PER_RADIAN = 180D / Math.PI;
+
     private static final int SWITCH_WIDTH = 20;
     private static final int SWITCH_HEIGHT = 20;
 
@@ -71,13 +76,24 @@ public class UITransformKeyframeGraph extends UIKeyframeGraph
     @Override
     protected double valueY(Object value)
     {
-        return this.getComponent(value);
+        return this.getComponent(value) * this.valueScale();
     }
 
     @Override
     protected Object valueFromY(double y)
     {
-        return y;
+        return y / this.valueScale();
+    }
+
+    /**
+     * Rotation is stored in radians, which reads as noise on a graph (a quarter
+     * turn is 1.57), so the three rotation components are plotted, labeled and
+     * edited in degrees. Translation and scale are plotted as they are stored.
+     */
+    @Override
+    protected double valueScale()
+    {
+        return this.component >= ROTATION ? DEGREES_PER_RADIAN : 1D;
     }
 
     @Override
@@ -146,7 +162,8 @@ public class UITransformKeyframeGraph extends UIKeyframeGraph
 
             for (int i = from; i <= to; i++)
             {
-                double value = this.getComponent(list.get(i).getValue());
+                /* The axis lives in plotted units, so fit it against those */
+                double value = this.valueY(list.get(i).getValue());
 
                 minY = Math.min(minY, value);
                 maxY = Math.max(maxY, value);
@@ -202,7 +219,7 @@ public class UITransformKeyframeGraph extends UIKeyframeGraph
 
         /* Only the current component takes the mouse's value; the other eight
          * keep the seeded (interpolated) values so the curves don't jump */
-        value.setComponent(this.component, (float) this.fromGraphY(mouseY));
+        value.setComponent(this.component, (float) (this.fromGraphY(mouseY) / this.valueScale()));
 
         Keyframe keyframe = this.addKeyframe(this.sheet, tick, value);
 
