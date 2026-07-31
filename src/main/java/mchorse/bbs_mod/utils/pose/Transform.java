@@ -16,6 +16,14 @@ public class Transform implements IMapSerializable
 
     public static final Transform DEFAULT = new Transform();
 
+    /**
+     * How many scalar components a transform has when addressed by index:
+     * translate x/y/z (0-2), scale x/y/z (3-5), rotate x/y/z (6-8). The order
+     * is shared by the graph editor's component switches and the per-axis
+     * bezier handles stored on keyframes.
+     */
+    public static final int COMPONENTS = 9;
+
     public final Vector3f translate = new Vector3f();
     public final Vector3f scale = new Vector3f(DEFAULT_SCALE);
     public final Vector3f rotate = new Vector3f();
@@ -25,6 +33,35 @@ public class Transform implements IMapSerializable
      * loading runs an euler-continuity pass over flagged values (and only those -
      * hand-authored multi-turn eulers must never be rewritten). Never serialized. */
     public transient boolean foldedRotation;
+
+    public float getComponent(int component)
+    {
+        Vector3f vector = this.getComponentVector(component);
+
+        return switch (component % 3)
+        {
+            case 0 -> vector.x;
+            case 1 -> vector.y;
+            default -> vector.z;
+        };
+    }
+
+    public void setComponent(int component, float value)
+    {
+        Vector3f vector = this.getComponentVector(component);
+
+        switch (component % 3)
+        {
+            case 0 -> vector.x = value;
+            case 1 -> vector.y = value;
+            default -> vector.z = value;
+        }
+    }
+
+    private Vector3f getComponentVector(int component)
+    {
+        return component < 3 ? this.translate : (component < 6 ? this.scale : this.rotate);
+    }
 
     public void lerp(Transform transform, float a)
     {

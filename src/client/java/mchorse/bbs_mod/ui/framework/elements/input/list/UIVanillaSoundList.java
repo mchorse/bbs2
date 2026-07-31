@@ -506,7 +506,7 @@ public class UIVanillaSoundList extends UIStringList
         {
             String originalName = this.removePrefix(displayName);
 
-            File gameDir = net.fabricmc.loader.api.FabricLoader.getInstance().getGameDir().toFile();
+            File gameDir = FabricLoader.getInstance().getGameDir().toFile();
             File audioDir = new File(gameDir, "config/bbs/assets/audio");
 
             if (!audioDir.exists() || !audioDir.isDirectory())

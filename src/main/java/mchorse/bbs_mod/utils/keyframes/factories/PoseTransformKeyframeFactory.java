@@ -66,6 +66,17 @@ public class PoseTransformKeyframeFactory implements IKeyframeFactory<PoseTransf
     @Override
     public PoseTransform interpolate(Keyframe<PoseTransform> preA, Keyframe<PoseTransform> a, Keyframe<PoseTransform> b, Keyframe<PoseTransform> postB, IInterp interpolation, float x)
     {
+        if (interpolation.has(Interpolations.BEZIER))
+        {
+            TransformKeyframeFactory.bezierLerp(this.i, a, b, x);
+
+            /* The extras have no graph-editable handles, so they keep the
+             * hermite fallback bezier always used for them */
+            this.i.lerpExtras(preA.getValue(), a.getValue(), b.getValue(), postB.getValue(), interpolation, x);
+
+            return this.i;
+        }
+
         if (interpolation.has(Interpolations.AUTO) || interpolation.has(Interpolations.AUTO_CLAMPED))
         {
             this.i.autoLerp(

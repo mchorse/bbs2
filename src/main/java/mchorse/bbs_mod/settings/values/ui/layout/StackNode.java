@@ -34,8 +34,8 @@ public class StackNode extends EditorLayoutNode {
         return this.panelIds.contains(panelId);
     }
 
-    public mchorse.bbs_mod.settings.values.ui.layout.StackNode copyWithActivePanel(String panelId) {
-        return new mchorse.bbs_mod.settings.values.ui.layout.StackNode(this.panelIds, panelId);
+    public StackNode copyWithActivePanel(String panelId) {
+        return new StackNode(this.panelIds, panelId);
     }
 
     @Override

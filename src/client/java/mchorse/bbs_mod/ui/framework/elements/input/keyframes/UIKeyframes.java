@@ -20,6 +20,7 @@ import mchorse.bbs_mod.ui.framework.elements.input.keyframes.graphs.IUIKeyframeG
 import mchorse.bbs_mod.ui.framework.elements.input.keyframes.graphs.KeyframeType;
 import mchorse.bbs_mod.ui.framework.elements.input.keyframes.graphs.UIKeyframeDopeSheet;
 import mchorse.bbs_mod.ui.framework.elements.input.keyframes.graphs.UIKeyframeGraph;
+import mchorse.bbs_mod.ui.framework.elements.input.keyframes.graphs.UITransformKeyframeGraph;
 import mchorse.bbs_mod.ui.framework.elements.input.keyframes.preview.KeyframePreviewRenderers;
 import mchorse.bbs_mod.ui.framework.elements.input.keyframes.shapes.IKeyframeShapeRenderer;
 import mchorse.bbs_mod.ui.framework.elements.input.keyframes.shapes.KeyframeShapeRenderers;
@@ -193,7 +194,7 @@ public class UIKeyframes extends UIElement
                 {
                     UIKeyframeSheet sheet = this.dopeSheet.getSheet(this.getContext().mouseY);
 
-                    if (sheet != null && KeyframeFactories.isNumeric(sheet.channel.getFactory()))
+                    if (sheet != null && canEditSheet(sheet))
                     {
                         menu.action(Icons.EDIT, UIKeys.KEYFRAMES_CONTEXT_EDIT_TRACK.format(sheet.id), () -> this.editSheet(sheet));
                     }
@@ -888,6 +889,17 @@ public class UIKeyframes extends UIElement
         return this.currentGraph != this.dopeSheet;
     }
 
+    /**
+     * Whether a track can be opened in the vertical graph editor: scalar tracks
+     * get the plain graph, transform tracks the per-component one.
+     */
+    public static boolean canEditSheet(UIKeyframeSheet sheet)
+    {
+        IKeyframeFactory factory = sheet.channel.getFactory();
+
+        return KeyframeFactories.isNumeric(factory) || KeyframeFactories.isTransform(factory);
+    }
+
     public void editSheet(UIKeyframeSheet sheet)
     {
         if (sheet == null)
@@ -899,7 +911,9 @@ public class UIKeyframes extends UIElement
             this.dopeSheet.clearSelection();
             this.dopeSheet.pickSelected();
 
-            this.currentGraph = new UIKeyframeGraph(this, sheet);
+            this.currentGraph = KeyframeFactories.isTransform(sheet.channel.getFactory())
+                ? new UITransformKeyframeGraph(this, sheet)
+                : new UIKeyframeGraph(this, sheet);
 
             this.resetView();
         }

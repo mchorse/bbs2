@@ -21,7 +21,6 @@ import mchorse.bbs_mod.utils.interps.Lerps;
 import mchorse.bbs_mod.utils.keyframes.Keyframe;
 import mchorse.bbs_mod.utils.keyframes.KeyframeChannel;
 import mchorse.bbs_mod.utils.keyframes.KeyframeSegment;
-import mchorse.bbs_mod.utils.keyframes.factories.IKeyframeFactory;
 import mchorse.bbs_mod.utils.keyframes.factories.KeyframeFactories;
 import net.minecraft.client.render.BufferBuilder;
 import net.minecraft.client.render.VertexFormat;
@@ -59,6 +58,39 @@ public class UIKeyframeGraph implements IUIKeyframeGraph
     }
 
     /**
+     * Vertical (value axis) number a keyframe value plots at. Subclasses that
+     * edit one component of a compound value override this pair to view the
+     * channel through that component.
+     */
+    protected double valueY(Object value)
+    {
+        return this.sheet.channel.getFactory().getY(value);
+    }
+
+    protected Object valueFromY(double y)
+    {
+        return this.sheet.channel.getFactory().yToValue(y);
+    }
+
+    /**
+     * Which per-axis bezier handle set this graph reads and writes (-1 = the
+     * keyframes' plain single handles).
+     */
+    protected int handleAxis()
+    {
+        return -1;
+    }
+
+    /**
+     * Color of the curve line. The transform graph tints it by the edited
+     * component instead of the track color.
+     */
+    protected int graphColor()
+    {
+        return this.sheet.color;
+    }
+
+    /**
      * Whether given mouse coordinates are near the given point?
      */
     protected boolean isNear(double x, double y, int mouseX, int mouseY)
@@ -81,7 +113,7 @@ public class UIKeyframeGraph implements IUIKeyframeGraph
         {
             for (int i = 0; i < c; i++)
             {
-                double value = keyframes.get(i).getY(0);
+                double value = this.valueY(keyframes.get(i).getValue());
 
                 minY = Math.min(minY, value);
                 maxY = Math.max(maxY, value);
@@ -94,7 +126,7 @@ public class UIKeyframeGraph implements IUIKeyframeGraph
 
             if (c == 1)
             {
-                minY = maxY = channel.get(0).getY(0);
+                minY = maxY = this.valueY(channel.get(0).getValue());
             }
         }
 
@@ -139,7 +171,7 @@ public class UIKeyframeGraph implements IUIKeyframeGraph
         {
             Keyframe keyframe = (Keyframe) keyframes.get(i);
             int x = this.keyframes.toGraphX(keyframe.getTick());
-            int y = this.toGraphY(keyframe.getFactory().getY(keyframe.getValue()));
+            int y = this.toGraphY(this.valueY(keyframe.getValue()));
 
             if (this.isNear(x, y, mouseX, 0))
             {
@@ -159,7 +191,7 @@ public class UIKeyframeGraph implements IUIKeyframeGraph
         {
             Keyframe keyframe = (Keyframe) keyframes.get(i);
             int x = this.keyframes.toGraphX(keyframe.getTick());
-            int y = this.toGraphY(keyframe.getFactory().getY(keyframe.getValue()));
+            int y = this.toGraphY(this.valueY(keyframe.getValue()));
 
             if (area.isInside(x, y))
             {
@@ -205,28 +237,29 @@ public class UIKeyframeGraph implements IUIKeyframeGraph
     public Pair<Keyframe, KeyframeType> findKeyframe(int mouseX, int mouseY)
     {
         List keyframes = this.sheet.channel.getKeyframes();
+        int axis = this.handleAxis();
 
         for (int i = 0; i < keyframes.size(); i++)
         {
             Keyframe keyframe = (Keyframe) keyframes.get(i);
             int x = this.keyframes.toGraphX(keyframe.getTick());
-            int y = this.toGraphY(keyframe.getFactory().getY(keyframe.getValue()));
+            int y = this.toGraphY(this.valueY(keyframe.getValue()));
 
             if (this.isNear(x, y, mouseX, mouseY))
             {
                 return new Pair<>(keyframe, KeyframeType.REGULAR);
             }
 
-            int lx = this.keyframes.toGraphX(keyframe.getTick() - keyframe.lx);
-            int ly = this.toGraphY(keyframe.getFactory().getY(keyframe.getValue()) + keyframe.ly);
+            int lx = this.keyframes.toGraphX(keyframe.getTick() - keyframe.getLx(axis));
+            int ly = this.toGraphY(this.valueY(keyframe.getValue()) + keyframe.getLy(axis));
 
             if (this.isNear(lx, ly, mouseX, mouseY))
             {
                 return new Pair<>(keyframe, KeyframeType.LEFT_HANDLE);
             }
 
-            int rx = this.keyframes.toGraphX(keyframe.getTick() + keyframe.rx);
-            int ry = this.toGraphY(keyframe.getFactory().getY(keyframe.getValue()) + keyframe.ry);
+            int rx = this.keyframes.toGraphX(keyframe.getTick() + keyframe.getRx(axis));
+            int ry = this.toGraphY(this.valueY(keyframe.getValue()) + keyframe.getRy(axis));
 
             if (this.isNear(rx, ry, mouseX, mouseY))
             {
@@ -240,7 +273,7 @@ public class UIKeyframeGraph implements IUIKeyframeGraph
     @Override
     public int getKeyframeY(Keyframe keyframe)
     {
-        return this.toGraphY(keyframe.getFactory().getY(keyframe.getValue()));
+        return this.toGraphY(this.valueY(keyframe.getValue()));
     }
 
     @Override
@@ -262,7 +295,7 @@ public class UIKeyframeGraph implements IUIKeyframeGraph
             this.pickKeyframe(keyframe);
 
             double x = keyframe.getTick();
-            int y = this.toGraphY(keyframe.getFactory().getY(keyframe.getValue()));
+            int y = this.toGraphY(this.valueY(keyframe.getValue()));
 
             this.keyframes.getXAxis().shiftIntoMiddle(x);
             this.yAxis.shiftIntoMiddle(y);
@@ -346,16 +379,16 @@ public class UIKeyframeGraph implements IUIKeyframeGraph
             return;
         }
 
-        IKeyframeFactory factory = this.sheet.channel.getFactory();
         Keyframe keyframe = type.a;
+        int axis = this.handleAxis();
 
         if (type.b == KeyframeType.REGULAR)
         {
             float offsetX = (float) this.keyframes.fromGraphX(originalX) - originalT;
-            double offsetY = this.fromGraphY(originalY) - factory.getY(originalV);
+            double offsetY = this.fromGraphY(originalY) - this.valueY(originalV);
 
             float fx = (float) this.keyframes.fromGraphX(context.mouseX) - offsetX;
-            Object fy = factory.yToValue(this.fromGraphY(context.mouseY) - offsetY);
+            Object fy = this.valueFromY(this.fromGraphY(context.mouseY) - offsetY);
 
             if (!Window.isShiftPressed())
             {
@@ -367,24 +400,30 @@ public class UIKeyframeGraph implements IUIKeyframeGraph
         }
         else if (type.b == KeyframeType.LEFT_HANDLE)
         {
-            keyframe.lx = -(float) ((this.keyframes.fromGraphX(context.mouseX)) - keyframe.getTick());
-            keyframe.ly = (float) (this.fromGraphY(context.mouseY) - factory.getY(originalV));
+            float lx = -(float) ((this.keyframes.fromGraphX(context.mouseX)) - keyframe.getTick());
+            float ly = (float) (this.fromGraphY(context.mouseY) - this.valueY(originalV));
+
+            keyframe.setLx(axis, lx);
+            keyframe.setLy(axis, ly);
 
             if (!Window.isShiftPressed())
             {
-                keyframe.rx = keyframe.lx;
-                keyframe.ry = -keyframe.ly;
+                keyframe.setRx(axis, lx);
+                keyframe.setRy(axis, -ly);
             }
         }
         else if (type.b == KeyframeType.RIGHT_HANDLE)
         {
-            keyframe.rx = (float) ((this.keyframes.fromGraphX(context.mouseX)) - keyframe.getTick());
-            keyframe.ry = (float) (this.fromGraphY(context.mouseY) - factory.getY(originalV));
+            float rx = (float) ((this.keyframes.fromGraphX(context.mouseX)) - keyframe.getTick());
+            float ry = (float) (this.fromGraphY(context.mouseY) - this.valueY(originalV));
+
+            keyframe.setRx(axis, rx);
+            keyframe.setRy(axis, ry);
 
             if (!Window.isShiftPressed())
             {
-                keyframe.lx = keyframe.rx;
-                keyframe.ly = -keyframe.ry;
+                keyframe.setLx(axis, rx);
+                keyframe.setLy(axis, -ry);
             }
         }
 
@@ -462,7 +501,6 @@ public class UIKeyframeGraph implements IUIKeyframeGraph
         {
             UIKeyframeSheet current = this.sheet;
             List<Keyframe> selected = current.selection.getSelected();
-            IKeyframeFactory factory = current.channel.getFactory();
             float mMin = Integer.MAX_VALUE;
             float mMax = Integer.MIN_VALUE;
 
@@ -480,7 +518,7 @@ public class UIKeyframeGraph implements IUIKeyframeGraph
             {
                 for (Keyframe keyframe : selected)
                 {
-                    int y = (int) this.yAxis.to(factory.getY(keyframe.getValue()));
+                    int y = this.toGraphY(this.valueY(keyframe.getValue()));
                     float tick = mMax + this.keyframes.getStackOffset() + (keyframe.getTick() - mMin) + x;
 
                     this.renderPreviewKeyframe(context, current, tick, y, Colors.YELLOW);
@@ -509,13 +547,12 @@ public class UIKeyframeGraph implements IUIKeyframeGraph
         {
             UIKeyframeSheet current = this.sheet;
             List<Keyframe> selected = current.selection.getSelected();
-            IKeyframeFactory factory = current.channel.getFactory();
 
             for (int i = 0; i < selected.size(); i++)
             {
                 Keyframe first = selected.get(0);
                 Keyframe keyframe = selected.get(i);
-                int y = (int) this.yAxis.to(factory.getY(keyframe.getValue()));
+                int y = this.toGraphY(this.valueY(keyframe.getValue()));
 
                 this.renderPreviewKeyframe(context, current, currentTick + (keyframe.getTick() - first.getTick()), y, Colors.YELLOW);
             }
@@ -541,6 +578,7 @@ public class UIKeyframeGraph implements IUIKeyframeGraph
         UIKeyframeSheet sheet = this.sheet;
         List keyframes = sheet.channel.getKeyframes();
         KeyframeSegment segment = new KeyframeSegment();
+        int axis = this.handleAxis();
 
         /* Render graph */
         LineBuilder lineBuilder = new LineBuilder(0.7F);
@@ -550,7 +588,7 @@ public class UIKeyframeGraph implements IUIKeyframeGraph
             Keyframe frame = (Keyframe) keyframes.get(i);
             Keyframe prev = i > 0 ? (Keyframe) keyframes.get(i - 1) : null;
             int x = this.keyframes.toGraphX(frame.getTick());
-            int y = this.toGraphY(sheet.channel.getFactory().getY(frame.getValue()));
+            int y = this.toGraphY(this.valueY(frame.getValue()));
 
             if (i == 0 && x > this.keyframes.area.x)
             {
@@ -561,7 +599,7 @@ public class UIKeyframeGraph implements IUIKeyframeGraph
             {
                 IInterp interp = prev.getInterpolation().getInterp();
                 int px = this.keyframes.toGraphX(prev.getTick());
-                int py = this.toGraphY(sheet.channel.getFactory().getY(prev.getValue()));
+                int py = this.toGraphY(this.valueY(prev.getValue()));
 
                 if (interp == Interpolations.CONST)
                 {
@@ -584,7 +622,7 @@ public class UIKeyframeGraph implements IUIKeyframeGraph
 
                         segment.setup(prev.getTick() + a * (frame.getTick() - prev.getTick()));
 
-                        float interpolate = this.toGraphY((float) frame.getFactory().getY(segment.createInterpolated()));
+                        float interpolate = this.toGraphY(this.valueY(segment.createInterpolated()));
 
                         lineBuilder.add(Lerps.lerp(px, x, a), interpolate);
                     }
@@ -602,8 +640,8 @@ public class UIKeyframeGraph implements IUIKeyframeGraph
 
             if (frame.getInterpolation().getInterp() == Interpolations.BEZIER)
             {
-                int rx = this.keyframes.toGraphX(frame.getTick() + frame.rx);
-                int ry = this.toGraphY(sheet.channel.getFactory().getY(frame.getValue()) + frame.ry);
+                int rx = this.keyframes.toGraphX(frame.getTick() + frame.getRx(axis));
+                int ry = this.toGraphY(this.valueY(frame.getValue()) + frame.getRy(axis));
 
                 lineBuilder.push();
                 lineBuilder.add(x, y);
@@ -614,8 +652,8 @@ public class UIKeyframeGraph implements IUIKeyframeGraph
 
             if (prev != null && prev.getInterpolation().getInterp() == Interpolations.BEZIER)
             {
-                int lx = this.keyframes.toGraphX(frame.getTick() - frame.lx);
-                int ly = this.toGraphY(sheet.channel.getFactory().getY(frame.getValue()) + frame.ly);
+                int lx = this.keyframes.toGraphX(frame.getTick() - frame.getLx(axis));
+                int ly = this.toGraphY(this.valueY(frame.getValue()) + frame.getLy(axis));
 
                 lineBuilder.push();
                 lineBuilder.add(x, y);
@@ -631,7 +669,7 @@ public class UIKeyframeGraph implements IUIKeyframeGraph
             }
         }
 
-        lineBuilder.render(context.batcher, SolidColorLineRenderer.get(Colors.COLOR.set(Colors.setA(sheet.color, 1F))));
+        lineBuilder.render(context.batcher, SolidColorLineRenderer.get(Colors.COLOR.set(Colors.setA(this.graphColor(), 1F))));
 
         /* Render track bars (horizontal lines) */
         BufferBuilder builder = context.batcher.beginColorBatch(VertexFormat.DrawMode.QUADS);
@@ -644,6 +682,7 @@ public class UIKeyframeGraph implements IUIKeyframeGraph
     {
         /* Draw keyframe handles (outer) */
         int forcedIndex = 0;
+        int axis = this.handleAxis();
 
         for (int i = 0; i < keyframes.size(); i++)
         {
@@ -652,7 +691,7 @@ public class UIKeyframeGraph implements IUIKeyframeGraph
             float tick = frame.getTick();
             int x1 = this.keyframes.toGraphX(tick);
             int x2 = this.keyframes.toGraphX(tick + frame.getDuration());
-            int y = this.toGraphY(sheet.channel.getFactory().getY(frame.getValue()));
+            int y = this.toGraphY(this.valueY(frame.getValue()));
 
             /* Render custom duration markers */
             if (x1 != x2)
@@ -689,16 +728,16 @@ public class UIKeyframeGraph implements IUIKeyframeGraph
 
             if (frame.getInterpolation().getInterp() == Interpolations.BEZIER)
             {
-                int rx = this.keyframes.toGraphX(frame.getTick() + frame.rx);
-                int ry = this.toGraphY(sheet.channel.getFactory().getY(frame.getValue()) + frame.ry);
+                int rx = this.keyframes.toGraphX(frame.getTick() + frame.getRx(axis));
+                int ry = this.toGraphY(this.valueY(frame.getValue()) + frame.getRy(axis));
 
                 UIKeyframeDopeSheet.renderShape(frame, context, builder, matrix, rx, ry, 3, c);
             }
 
             if (prev != null && prev.getInterpolation().getInterp() == Interpolations.BEZIER)
             {
-                int lx = this.keyframes.toGraphX(frame.getTick() - frame.lx);
-                int ly = this.toGraphY(sheet.channel.getFactory().getY(frame.getValue()) + frame.ly);
+                int lx = this.keyframes.toGraphX(frame.getTick() - frame.getLx(axis));
+                int ly = this.toGraphY(this.valueY(frame.getValue()) + frame.getLy(axis));
 
                 UIKeyframeDopeSheet.renderShape(frame, context, builder, matrix, lx, ly, 3, c);
             }
@@ -709,7 +748,7 @@ public class UIKeyframeGraph implements IUIKeyframeGraph
         {
             Keyframe frame = (Keyframe) keyframes.get(j);
             Keyframe prev = j > 0 ? (Keyframe) keyframes.get(j - 1) : null;
-            int y = this.toGraphY(sheet.channel.getFactory().getY(frame.getValue()));
+            int y = this.toGraphY(this.valueY(frame.getValue()));
 
             int c = sheet.selection.has(j) ? Colors.ACTIVE : 0;
             int mx = this.keyframes.toGraphX(frame.getTick());
@@ -720,8 +759,8 @@ public class UIKeyframeGraph implements IUIKeyframeGraph
 
             if (frame.getInterpolation().getInterp() == Interpolations.BEZIER)
             {
-                int rx = this.keyframes.toGraphX(frame.getTick() + frame.rx);
-                int ry = this.toGraphY(sheet.channel.getFactory().getY(frame.getValue()) + frame.ry);
+                int rx = this.keyframes.toGraphX(frame.getTick() + frame.getRx(axis));
+                int ry = this.toGraphY(this.valueY(frame.getValue()) + frame.getRy(axis));
 
                 shapeResult = UIKeyframeDopeSheet.renderShape(frame, context, builder, matrix, rx, ry, 2, c | Colors.A100);
                 shapeResult.renderKeyframeBackground(context, builder, matrix, rx, ry, 2, c | Colors.A100);
@@ -729,8 +768,8 @@ public class UIKeyframeGraph implements IUIKeyframeGraph
 
             if (prev != null && prev.getInterpolation().getInterp() == Interpolations.BEZIER)
             {
-                int lx = this.keyframes.toGraphX(frame.getTick() - frame.lx);
-                int ly = this.toGraphY(sheet.channel.getFactory().getY(frame.getValue()) + frame.ly);
+                int lx = this.keyframes.toGraphX(frame.getTick() - frame.getLx(axis));
+                int ly = this.toGraphY(this.valueY(frame.getValue()) + frame.getLy(axis));
 
                 shapeResult = UIKeyframeDopeSheet.renderShape(frame, context, builder, matrix, lx, ly, 2, c | Colors.A100);
                 shapeResult.renderKeyframeBackground(context, builder, matrix, lx, ly, 2, c | Colors.A100);

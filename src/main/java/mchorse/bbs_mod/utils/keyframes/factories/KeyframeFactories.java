@@ -39,6 +39,12 @@ public class KeyframeFactories
             || factory instanceof LongKeyframeFactory;
     }
 
+    public static boolean isTransform(IKeyframeFactory factory)
+    {
+        return factory instanceof TransformKeyframeFactory
+            || factory instanceof PoseTransformKeyframeFactory;
+    }
+
     static
     {
         FACTORIES.put("color", COLOR);

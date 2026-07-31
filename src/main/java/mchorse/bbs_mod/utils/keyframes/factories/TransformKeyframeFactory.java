@@ -4,6 +4,7 @@ import mchorse.bbs_mod.data.types.BaseType;
 import mchorse.bbs_mod.utils.interps.IInterp;
 import mchorse.bbs_mod.utils.interps.Interpolations;
 import mchorse.bbs_mod.utils.joml.Matrices;
+import mchorse.bbs_mod.utils.keyframes.BezierUtils;
 import mchorse.bbs_mod.utils.keyframes.Keyframe;
 import mchorse.bbs_mod.utils.pose.Transform;
 
@@ -12,6 +13,25 @@ import java.util.List;
 public class TransformKeyframeFactory implements IKeyframeFactory<Transform>
 {
     private Transform i = new Transform();
+
+    /**
+     * Interpolate all nine transform components with the keyframes' per-axis
+     * bezier handles — the graph editor edits one handle pair per component, so
+     * unlike the value-based interpolation path this one can honor them.
+     */
+    static void bezierLerp(Transform target, Keyframe<? extends Transform> a, Keyframe<? extends Transform> b, float x)
+    {
+        for (int i = 0; i < Transform.COMPONENTS; i++)
+        {
+            target.setComponent(i, (float) BezierUtils.get(
+                a.getValue().getComponent(i), b.getValue().getComponent(i),
+                a.getTick(), b.getTick(),
+                a.getRx(i), a.getRy(i),
+                b.getLx(i), b.getLy(i),
+                x
+            ));
+        }
+    }
 
     /**
      * Re-branch each r2-folded keyframe's euler toward its predecessor so the
@@ -96,6 +116,13 @@ public class TransformKeyframeFactory implements IKeyframeFactory<Transform>
     @Override
     public Transform interpolate(Keyframe<Transform> preA, Keyframe<Transform> a, Keyframe<Transform> b, Keyframe<Transform> postB, IInterp interpolation, float x)
     {
+        if (interpolation.has(Interpolations.BEZIER))
+        {
+            bezierLerp(this.i, a, b, x);
+
+            return this.i;
+        }
+
         if (interpolation.has(Interpolations.AUTO) || interpolation.has(Interpolations.AUTO_CLAMPED))
         {
             this.i.autoLerp(
