@@ -51,6 +51,7 @@ import mchorse.bbs_mod.ui.framework.elements.input.keyframes.UIKeyframeGroup;
 import mchorse.bbs_mod.ui.framework.elements.input.keyframes.UIKeyframeSheet;
 import mchorse.bbs_mod.ui.framework.elements.input.keyframes.UIKeyframes;
 import mchorse.bbs_mod.ui.framework.elements.input.keyframes.graphs.IUIKeyframeGraph;
+import mchorse.bbs_mod.ui.framework.elements.input.keyframes.graphs.UIKeyframeGraph;
 import mchorse.bbs_mod.ui.framework.elements.overlay.UINumberOverlayPanel;
 import mchorse.bbs_mod.ui.framework.elements.overlay.UIOverlay;
 import mchorse.bbs_mod.ui.framework.elements.overlay.UIPromptOverlayPanel;
@@ -1183,6 +1184,8 @@ public class UIReplaysEditor extends UIElement
         {
             if (previous != null)
             {
+                /* The reopen resets the views, so the viewport hand-off goes after it */
+                this.carryEditedTrack(previous, editor);
                 editor.view.copyViewport(previous.view);
             }
             else
@@ -1203,6 +1206,39 @@ public class UIReplaysEditor extends UIElement
         }
 
         return editor;
+    }
+
+    /**
+     * Keep the curve editor open across a rebuild: when the outgoing dope sheet was
+     * editing a track and the fresh one has a row with the same id, reopen it there
+     * and carry the graph's own view (the value axis, the transform component)
+     * along. Rebuilds fire on every undo (see {@link UIFilmPanel#undo()}), so
+     * without this the curve editor would fall back to the dope sheet on each one.
+     * A track the rebuild dropped stays on the dope sheet.
+     */
+    private void carryEditedTrack(UIKeyframeEditor previous, UIKeyframeEditor editor)
+    {
+        if (!previous.view.isEditing())
+        {
+            return;
+        }
+
+        UIKeyframeSheet last = previous.view.getGraph().getLastSheet();
+        UIKeyframeSheet sheet = last == null ? null : editor.view.getDopeSheet().getSheet(last.id);
+
+        if (sheet == null || !UIKeyframes.canEditSheet(sheet))
+        {
+            return;
+        }
+
+        editor.view.editSheet(sheet);
+
+        /* Field copy, not a save/restore round-trip: the fresh editor has no laid
+         * out area yet, and a min/max view restore silently no-ops without one */
+        if (previous.view.getGraph() instanceof UIKeyframeGraph old && editor.view.getGraph() instanceof UIKeyframeGraph fresh)
+        {
+            fresh.copyView(old);
+        }
     }
 
     /**

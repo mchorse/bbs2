@@ -190,6 +190,17 @@ public class UIKeyframeGraph implements IUIKeyframeGraph
         this.resetViewY(this.sheet);
     }
 
+    /**
+     * Adopt another graph's vertical view, for a rebuilt editor taking over from
+     * the one it replaces. Copies the axis' fields directly: a min/max restore
+     * ({@link #restoreState}) needs the area's height to derive the zoom, and a
+     * just-built editor has not been laid out yet.
+     */
+    public void copyView(UIKeyframeGraph graph)
+    {
+        this.yAxis.copy(graph.yAxis);
+    }
+
     @Override
     public UIKeyframeSheet getLastSheet()
     {

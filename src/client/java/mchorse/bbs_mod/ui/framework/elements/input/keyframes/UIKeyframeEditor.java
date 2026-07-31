@@ -1,13 +1,12 @@
 package mchorse.bbs_mod.ui.framework.elements.input.keyframes;
 
 import mchorse.bbs_mod.data.DataStorageUtils;
-import mchorse.bbs_mod.data.types.BaseType;
-import mchorse.bbs_mod.data.types.ListType;
 import mchorse.bbs_mod.data.types.MapType;
 import mchorse.bbs_mod.ui.framework.elements.UIElement;
 import mchorse.bbs_mod.utils.keyframes.Keyframe;
 
 import java.util.List;
+import java.util.Map;
 import java.util.function.Consumer;
 import java.util.function.Function;
 
@@ -45,12 +44,13 @@ public class UIKeyframeEditor extends UIElement
         super.applyUndoData(data);
 
         KeyframeState state = new KeyframeState();
+        MapType selection = data.getMap("selection");
 
         state.extra = data.getMap("extra");
 
-        for (BaseType type : data.getList("selection"))
+        for (String id : selection.keys())
         {
-            state.selected.add(DataStorageUtils.intListFromData(type));
+            state.selected.put(id, DataStorageUtils.intListFromData(selection.get(id)));
         }
 
         this.view.applyState(state);
@@ -62,11 +62,11 @@ public class UIKeyframeEditor extends UIElement
         super.collectUndoData(data);
 
         KeyframeState keyframeState = this.view.cacheState();
-        ListType selection = new ListType();
+        MapType selection = new MapType();
 
-        for (List<Integer> integers : keyframeState.selected)
+        for (Map.Entry<String, List<Integer>> entry : keyframeState.selected.entrySet())
         {
-            selection.add(DataStorageUtils.intListToData(integers));
+            selection.put(entry.getKey(), DataStorageUtils.intListToData(entry.getValue()));
         }
 
         data.put("extra", keyframeState.extra);

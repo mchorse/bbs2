@@ -2064,11 +2064,27 @@ public class UIKeyframes extends UIElement
 
         state.extra.putDouble("x_min", this.xAxis.getMinValue());
         state.extra.putDouble("x_max", this.xAxis.getMaxValue());
+
+        /* The track the curve editor is open on, so undo comes back to the same
+         * view instead of wherever the editor happens to be — no key means the
+         * snapshot was taken on the dope sheet */
+        if (this.isEditing())
+        {
+            UIKeyframeSheet sheet = this.currentGraph.getLastSheet();
+
+            if (sheet != null)
+            {
+                state.extra.putString("edit", sheet.id);
+            }
+        }
+
         this.currentGraph.saveState(state.extra);
 
-        for (UIKeyframeSheet property : this.currentGraph.getSheets())
+        /* Read off the dope sheet, which owns every row in both views — the curve
+         * editor's own list is just the one track it edits */
+        for (UIKeyframeSheet sheet : this.dopeSheet.getSheets())
         {
-            state.selected.add(new ArrayList<>(property.selection.getIndices()));
+            state.selected.put(sheet.id, new ArrayList<>(sheet.selection.getIndices()));
         }
 
         return state;
@@ -2076,21 +2092,49 @@ public class UIKeyframes extends UIElement
 
     public void applyState(KeyframeState state)
     {
+        /* The view goes back first: everything below is read by, or applied to,
+         * whichever graph ends up active */
+        this.applyEditedSheet(state.extra);
+
         this.xAxis.view(state.extra.getDouble("x_min"), state.extra.getDouble("x_max"));
         this.currentGraph.restoreState(state.extra);
 
-        List<UIKeyframeSheet> properties = this.currentGraph.getSheets();
-
-        for (int i = 0; i < properties.size(); i++)
+        for (UIKeyframeSheet sheet : this.dopeSheet.getSheets())
         {
-            if (CollectionUtils.inRange(state.selected, i))
+            List<Integer> indices = state.selected.get(sheet.id);
+
+            sheet.selection.clear();
+
+            if (indices != null)
             {
-                properties.get(i).selection.clear();
-                properties.get(i).selection.addAll(state.selected.get(i));
+                sheet.selection.addAll(indices);
             }
         }
 
         this.currentGraph.pickSelected();
+    }
+
+    /**
+     * Reopen the track the snapshot was taken on: its curve editor, or the dope
+     * sheet when the snapshot holds none. A track that is gone (the change being
+     * undone removed it) falls back to the dope sheet.
+     */
+    private void applyEditedSheet(MapType extra)
+    {
+        UIKeyframeSheet sheet = extra.has("edit") ? this.dopeSheet.getSheet(extra.getString("edit")) : null;
+
+        if (sheet == null)
+        {
+            /* A single-sheet editor has no dope sheet to fall back to */
+            if (this.isEditing() && !this.single)
+            {
+                this.editSheet(null);
+            }
+        }
+        else if (!this.isEditing() || this.currentGraph.getLastSheet() != sheet)
+        {
+            this.editSheet(sheet);
+        }
     }
 
     public void copyViewport(UIKeyframes lastEditor)

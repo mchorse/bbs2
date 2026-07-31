@@ -111,6 +111,17 @@ public class UITransformKeyframeGraph extends UIKeyframeGraph
     /* View fitting */
 
     @Override
+    public void copyView(UIKeyframeGraph graph)
+    {
+        super.copyView(graph);
+
+        if (graph instanceof UITransformKeyframeGraph transform)
+        {
+            this.component = transform.component;
+        }
+    }
+
+    @Override
     public void resetViewY(UIKeyframeSheet current)
     {
         this.fitViewY();
