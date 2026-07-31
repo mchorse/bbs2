@@ -401,6 +401,15 @@ public class UIKeyframes extends UIElement
         return this;
     }
 
+    /**
+     * A single-sheet editor: it opens straight onto one track's curve, so there is
+     * no dope sheet behind it to exit back to.
+     */
+    public boolean isSingle()
+    {
+        return this.single;
+    }
+
     private void adjustValues()
     {
         this.getContext().replaceContextMenu((menu2) ->

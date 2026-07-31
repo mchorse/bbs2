@@ -16,6 +16,7 @@ import mchorse.bbs_mod.ui.framework.elements.utils.FontRenderer;
 import mchorse.bbs_mod.ui.utils.Area;
 import mchorse.bbs_mod.ui.utils.Scale;
 import mchorse.bbs_mod.ui.utils.Scroll;
+import mchorse.bbs_mod.ui.utils.UIUtils;
 import mchorse.bbs_mod.ui.utils.icons.Icon;
 import mchorse.bbs_mod.ui.utils.icons.Icons;
 import mchorse.bbs_mod.ui.utils.renderers.TimelineRulerRenderer;
@@ -581,6 +582,40 @@ public class UIKeyframeDopeSheet implements IUIKeyframeGraph
         return this.getDopeSheetY() + (y == null ? 0 : y);
     }
 
+    /** Left edge of the right-side edit strip, kept clear of the scrollbar when there is one. */
+    private int getEditStripX()
+    {
+        int scrollbar = this.dopeSheet.hasScrollbar() ? this.dopeSheet.getScrollbarWidth() : 0;
+
+        return this.keyframes.graphArea.ex() - scrollbar - KeyframeEditStrip.WIDTH;
+    }
+
+    /**
+     * The row whose edit strip the mouse is on — the hot zone along the timeline's
+     * right edge that opens that row's curve editor, the same action as the context
+     * menu's "Edit track". Answers null for group header rows and for rows the curve
+     * editor can't show, on top of the shared guards in {@link KeyframeEditStrip}.
+     */
+    private UIKeyframeSheet getEditStripSheet(UIContext context)
+    {
+        Area area = this.keyframes.graphArea;
+
+        if (!area.isInside(context) || !KeyframeEditStrip.isHovered(this, context, this.getEditStripX()))
+        {
+            return null;
+        }
+
+        /* The ruler band up top is a scrub-only zone (see UIKeyframes.isRulerScrubZone) */
+        if (context.mouseY < TimelineRulerRenderer.getRulerBottom(area))
+        {
+            return null;
+        }
+
+        UIKeyframeSheet sheet = this.getSheet(context.mouseY);
+
+        return sheet != null && UIKeyframes.canEditSheet(sheet) ? sheet : null;
+    }
+
     @Override
     public Keyframe addKeyframe(int mouseX, int mouseY)
     {
@@ -712,6 +747,19 @@ public class UIKeyframeDopeSheet implements IUIKeyframeGraph
         if (this.dopeSheet.mouseClicked(context))
         {
             return true;
+        }
+
+        if (context.mouseButton == 0)
+        {
+            UIKeyframeSheet sheet = this.getEditStripSheet(context);
+
+            if (sheet != null)
+            {
+                this.keyframes.editSheet(sheet);
+                UIUtils.playClick();
+
+                return true;
+            }
         }
 
         if (context.mouseButton == 0 && this.keyframes.area.isInside(context))
@@ -1637,7 +1685,31 @@ public class UIKeyframeDopeSheet implements IUIKeyframeGraph
             this.renderLabels(context, builder, matrix, this.elements, 0, this.getDopeSheetY());
         }
 
+        this.renderEditStrip(context);
         this.dopeSheet.renderScrollbar(context.batcher);
+    }
+
+    /**
+     * The edit strip has no permanent visuals: it shows up only while the mouse
+     * rests on it, as a highlight bar with an edit icon over the hovered row,
+     * saying that a click there opens that row's curve editor.
+     */
+    private void renderEditStrip(UIContext context)
+    {
+        UIKeyframeSheet sheet = this.getEditStripSheet(context);
+
+        if (sheet == null)
+        {
+            return;
+        }
+
+        Area area = this.keyframes.graphArea;
+        int rulerBottom = TimelineRulerRenderer.getRulerBottom(area);
+
+        /* The hovered row can run past the content area's edges, so keep the bar inside it */
+        context.batcher.clip(area.x, rulerBottom, area.w, area.ey() - rulerBottom, context);
+        KeyframeEditStrip.render(context, this.getEditStripX(), this.getDopeSheetY(sheet), (int) this.trackHeight, Icons.EDIT);
+        context.batcher.unclip(context);
     }
 
     /* State recovery */

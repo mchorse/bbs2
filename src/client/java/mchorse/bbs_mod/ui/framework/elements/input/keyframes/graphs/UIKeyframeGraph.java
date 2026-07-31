@@ -13,6 +13,8 @@ import mchorse.bbs_mod.ui.framework.elements.input.keyframes.shapes.IKeyframeSha
 import mchorse.bbs_mod.ui.utils.Area;
 import mchorse.bbs_mod.ui.utils.Scale;
 import mchorse.bbs_mod.ui.utils.ScrollDirection;
+import mchorse.bbs_mod.ui.utils.UIUtils;
+import mchorse.bbs_mod.ui.utils.icons.Icons;
 import mchorse.bbs_mod.utils.Pair;
 import mchorse.bbs_mod.utils.colors.Colors;
 import mchorse.bbs_mod.utils.interps.IInterp;
@@ -306,9 +308,36 @@ public class UIKeyframeGraph implements IUIKeyframeGraph
     public void resize()
     {}
 
+    /** Left edge of the right-side exit strip. */
+    private int getExitStripX()
+    {
+        return this.keyframes.graphArea.ex() - KeyframeEditStrip.WIDTH;
+    }
+
+    /**
+     * Whether the mouse is on the exit strip: the counterpart of the dope sheet's
+     * edit strip, running the full height of the curve editor, where a click goes
+     * back to the dope sheet (the context menu's "Exit track", also Escape). A
+     * single-sheet editor has nothing to go back to, so it has no strip.
+     */
+    private boolean isExitStripHovered(UIContext context)
+    {
+        return !this.keyframes.isSingle()
+            && this.keyframes.graphArea.isInside(context)
+            && KeyframeEditStrip.isHovered(this, context, this.getExitStripX());
+    }
+
     @Override
     public boolean mouseClicked(UIContext context)
     {
+        if (context.mouseButton == 0 && this.isExitStripHovered(context))
+        {
+            this.keyframes.editSheet(null);
+            UIUtils.playClick();
+
+            return true;
+        }
+
         return false;
     }
 
@@ -790,7 +819,14 @@ public class UIKeyframeGraph implements IUIKeyframeGraph
 
     @Override
     public void postRender(UIContext context)
-    {}
+    {
+        if (this.isExitStripHovered(context))
+        {
+            Area area = this.keyframes.graphArea;
+
+            KeyframeEditStrip.render(context, this.getExitStripX(), area.y, area.h, Icons.CLOSE);
+        }
+    }
 
     @Override
     public void saveState(MapType extra)
