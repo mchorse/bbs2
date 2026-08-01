@@ -454,15 +454,26 @@ public class UIKeyframeGraph implements IUIKeyframeGraph
         Keyframe keyframe = type.a;
         int axis = this.handleAxis();
 
+        /* Held mid-drag, the modifiers constrain the gesture to one axis: Ctrl
+         * pins the time (a vertical, value-only edit), Alt pins the value (a
+         * horizontal, time-only edit). A keyframe pins back to where the drag
+         * started; a handle keeps the pinned coordinate it has right now. They
+         * can't arm the drag itself — pressed on a keyframe, Ctrl removes it and
+         * Alt duplicates — so they join in once the drag runs, like Shift. */
+        boolean lockX = Window.isCtrlPressed();
+        boolean lockY = Window.isAltPressed();
+
         if (type.b == KeyframeType.REGULAR)
         {
             float offsetX = (float) this.keyframes.fromGraphX(originalX) - originalT;
             double offsetY = this.fromGraphY(originalY) - this.valueY(originalV);
 
-            float fx = (float) this.keyframes.fromGraphX(context.mouseX) - offsetX;
-            Object fy = this.valueFromY(this.fromGraphY(context.mouseY) - offsetY);
+            float fx = lockX ? originalT : (float) this.keyframes.fromGraphX(context.mouseX) - offsetX;
+            Object fy = lockY
+                ? this.valueFromY(this.valueY(originalV))
+                : this.valueFromY(this.fromGraphY(context.mouseY) - offsetY);
 
-            if (!Window.isShiftPressed())
+            if (!lockX && !Window.isShiftPressed())
             {
                 fx = Math.round(this.keyframes.fromGraphX(context.mouseX) - offsetX);
             }
@@ -472,9 +483,13 @@ public class UIKeyframeGraph implements IUIKeyframeGraph
         }
         else if (type.b == KeyframeType.LEFT_HANDLE)
         {
-            float lx = -(float) ((this.keyframes.fromGraphX(context.mouseX)) - keyframe.getTick());
+            float lx = lockX
+                ? keyframe.getLx(axis)
+                : -(float) ((this.keyframes.fromGraphX(context.mouseX)) - keyframe.getTick());
             /* The drag is measured in plotted units; handles are stored in value units */
-            float ly = (float) ((this.fromGraphY(context.mouseY) - this.valueY(originalV)) / this.valueScale());
+            float ly = lockY
+                ? keyframe.getLy(axis)
+                : (float) ((this.fromGraphY(context.mouseY) - this.valueY(originalV)) / this.valueScale());
 
             keyframe.setLx(axis, lx);
             keyframe.setLy(axis, ly);
@@ -487,8 +502,12 @@ public class UIKeyframeGraph implements IUIKeyframeGraph
         }
         else if (type.b == KeyframeType.RIGHT_HANDLE)
         {
-            float rx = (float) ((this.keyframes.fromGraphX(context.mouseX)) - keyframe.getTick());
-            float ry = (float) ((this.fromGraphY(context.mouseY) - this.valueY(originalV)) / this.valueScale());
+            float rx = lockX
+                ? keyframe.getRx(axis)
+                : (float) ((this.keyframes.fromGraphX(context.mouseX)) - keyframe.getTick());
+            float ry = lockY
+                ? keyframe.getRy(axis)
+                : (float) ((this.fromGraphY(context.mouseY) - this.valueY(originalV)) / this.valueScale());
 
             keyframe.setRx(axis, rx);
             keyframe.setRy(axis, ry);
@@ -599,8 +618,9 @@ public class UIKeyframeGraph implements IUIKeyframeGraph
         Area area = this.keyframes.graphArea;
 
         /* Nothing lands in the ruler band — a press there scrubs the cursor — so it
-         * must not be promised a keyframe either */
-        if (!area.isInside(context) || context.mouseY < TimelineRulerRenderer.getRulerBottom(area))
+         * must not be promised a keyframe either. Mid-drag the modifiers mean axis
+         * locks, not add/duplicate, so no ghosts then. */
+        if (!area.isInside(context) || this.keyframes.isDraggingKeyframes() || context.mouseY < TimelineRulerRenderer.getRulerBottom(area))
         {
             return;
         }

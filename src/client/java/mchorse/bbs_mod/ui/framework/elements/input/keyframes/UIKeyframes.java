@@ -1254,6 +1254,12 @@ public class UIKeyframes extends UIElement
         return this.navigating;
     }
 
+    /** Whether keyframes (or handles) are being dragged right now — the press moved past the threshold. */
+    public boolean isDraggingKeyframes()
+    {
+        return this.dragging == 1 && this.draggingData != null;
+    }
+
     /* Sheet management */
 
     public void removeAllSheets()
