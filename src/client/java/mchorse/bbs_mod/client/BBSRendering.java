@@ -77,6 +77,9 @@ public class BBSRendering
     private static int width;
     private static int height;
 
+    private static boolean chunkCullingSuspended;
+    private static boolean lastChunkCulling;
+
     private static boolean toggleFramebuffer;
     private static Framebuffer framebuffer;
     private static Framebuffer clientFramebuffer;
@@ -337,9 +340,37 @@ public class BBSRendering
 
     /* Rendering */
 
+    /**
+     * With the dashboard open, the editor camera can fly inside blocks or far away from the
+     * player, which makes Minecraft's smart (cave) culling hide chunks that should be visible.
+     * When the option is enabled, smart culling is suspended for as long as the dashboard is
+     * open by toggling the same {@link MinecraftClient#chunkCullingEnabled} flag the F3 debug
+     * combo toggles. Flipping the flag (instead of patching WorldRenderer#setupTerrain) also
+     * covers Sodium, whose terrain setup reads the same flag.
+     */
+    private static void updateChunkCulling(MinecraftClient mc)
+    {
+        boolean suspend = BBSSettings.disableSmartCulling.get() && UIScreen.getCurrentMenu() instanceof UIDashboard;
+
+        if (suspend && !chunkCullingSuspended)
+        {
+            lastChunkCulling = mc.chunkCullingEnabled;
+            mc.chunkCullingEnabled = false;
+            chunkCullingSuspended = true;
+        }
+        else if (!suspend && chunkCullingSuspended)
+        {
+            mc.chunkCullingEnabled = lastChunkCulling;
+            chunkCullingSuspended = false;
+        }
+    }
+
     public static void onWorldRenderBegin()
     {
         MinecraftClient mc = MinecraftClient.getInstance();
+
+        updateChunkCulling(mc);
+
         BBSModClient.getFilms().startRenderFrame(mc.getTickDelta());
 
         UIBaseMenu menu = UIScreen.getCurrentMenu();
