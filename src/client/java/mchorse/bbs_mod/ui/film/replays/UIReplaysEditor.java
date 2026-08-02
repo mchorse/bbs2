@@ -966,6 +966,129 @@ public class UIReplaysEditor extends UIElement
     }
 
     /**
+     * Mirror the selected pose keyframes the way {@link mchorse.bbs_mod.utils.pose.Pose#flip}
+     * mirrors a pose, but keyframe by keyframe (context menu / Ctrl + Shift + F). A bone with no
+     * opposite-side counterpart flips its selected keyframes in place. A paired bone trades
+     * keyframes with its counterpart track and mirrors both: at every selected tick, the side
+     * missing a keyframe is keyed first (seeded from its own animation, so the keyframe holds
+     * what that side already looked like) and joined to the selection, and then the two
+     * keyframes swap contents and mirror. A counterpart track that doesn't exist yet is
+     * attached on the spot, the same way the add-keyframe picker attaches one.
+     */
+    private void flipPoseKeyframes()
+    {
+        Replay replay = this.getReplay();
+
+        if (this.keyframeEditor == null || replay == null)
+        {
+            return;
+        }
+
+        /* The dope sheet owns every row in both views, so the flip sees the partner
+         * tracks even while the curve editor shows a single one */
+        IUIKeyframeGraph graph = this.keyframeEditor.view.getDopeSheet();
+        List<UIReplaysEditorUtils.PoseFlipOp> ops = UIReplaysEditorUtils.collectPoseFlipOps(graph);
+
+        if (ops.isEmpty())
+        {
+            return;
+        }
+
+        /* Attach the counterpart tracks that don't exist yet, and rebuild the rows so
+         * their sheets become visible to the lookups below */
+        boolean attached = false;
+
+        for (UIReplaysEditorUtils.PoseFlipOp op : ops)
+        {
+            if (op.partnerSheetId != null && graph.getSheet(op.partnerSheetId) == null)
+            {
+                UIReplaysEditorUtils.attachFormTrack(this.filmPanel, replay, op.modelForm.pose.getOrCreateQuiet(op.partnerBone), null);
+
+                attached = true;
+            }
+        }
+
+        if (attached)
+        {
+            this.filmPanel.getEditorState().markTracksChanged();
+            this.reconcile();
+
+            graph = this.keyframeEditor.view.getDopeSheet();
+        }
+
+        for (UIReplaysEditorUtils.PoseFlipOp op : ops)
+        {
+            UIKeyframeSheet sheet = graph.getSheet(op.sheetId);
+            UIKeyframeSheet partner = op.partnerSheetId == null ? null : graph.getSheet(op.partnerSheetId);
+
+            if (sheet == null)
+            {
+                continue;
+            }
+
+            if (partner == null)
+            {
+                /* No counterpart: mirror the selected keyframes in place */
+                sheet.channel.preNotify();
+
+                for (float tick : op.ticks)
+                {
+                    Keyframe keyframe = AutoKey.findKeyframe(sheet.channel, tick);
+
+                    if (keyframe != null)
+                    {
+                        UIReplaysEditorUtils.flipPoseKeyframe(keyframe);
+                    }
+                }
+
+                sheet.channel.postNotify();
+            }
+            else
+            {
+                /* Key every selected tick on both sides first (a fresh keyframe holds the
+                 * side's own state at that tick), then trade places and mirror */
+                for (float tick : op.ticks)
+                {
+                    this.ensureFlipKeyframe(sheet, tick);
+                    this.ensureFlipKeyframe(partner, tick);
+                }
+
+                sheet.channel.preNotify();
+                partner.channel.preNotify();
+
+                for (float tick : op.ticks)
+                {
+                    Keyframe a = AutoKey.findKeyframe(sheet.channel, tick);
+                    Keyframe b = AutoKey.findKeyframe(partner.channel, tick);
+
+                    if (a == null || b == null)
+                    {
+                        continue;
+                    }
+
+                    a.swapContent(b);
+                    UIReplaysEditorUtils.flipPoseKeyframe(a);
+                    UIReplaysEditorUtils.flipPoseKeyframe(b);
+                }
+
+                sheet.channel.postNotify();
+                partner.channel.postNotify();
+            }
+        }
+
+        graph.pickSelected();
+    }
+
+    /** Find or create (self-notified) the keyframe at the tick, and join it to the row's selection. */
+    private void ensureFlipKeyframe(UIKeyframeSheet sheet, float tick)
+    {
+        Keyframe existing = AutoKey.findKeyframe(sheet.channel, tick);
+        Keyframe keyframe = existing != null ? existing : AutoKey.ensureKeyframe(sheet.channel, tick);
+
+        sheet.addToSelection(keyframe, existing == null);
+    }
+
+    /**
      * Offer every property the dope sheet's subject can animate - the selected replay in replay
      * mode, the picked camera clip in camera mode - as a searchable menu, and key the picked one
      * at the playhead.
@@ -1521,7 +1644,16 @@ public class UIReplaysEditor extends UIElement
                         });
                     }
                 }
+
+                if (UIReplaysEditorUtils.hasSelectedPoseKeyframes(editor.view.getDopeSheet()))
+                {
+                    menu.action(Icons.CONVERT, UIKeys.FILM_FLIP_POSE_KEYFRAMES, this::flipPoseKeyframes);
+                }
             });
+
+            /* Same element as the time-flip Ctrl + F: within one manager the longer combo
+             * wins the match, so this doesn't get shadowed by it */
+            editor.view.keys().register(Keys.KEYFRAMES_FLIP_POSE, this::flipPoseKeyframes).category(UIKeys.KEYFRAMES_KEYS_CATEGORY);
 
             /* Every non-empty section becomes one or more collapsible groups: a body
              * part's tracks split into their own "<Section> (<path>)" group instead of

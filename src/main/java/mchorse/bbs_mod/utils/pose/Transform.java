@@ -24,6 +24,12 @@ public class Transform implements IMapSerializable
      */
     public static final int COMPONENTS = 9;
 
+    /**
+     * Component indexes whose values change sign when a transform is mirrored
+     * by {@link #flip()}: translate X (0), rotate Y (7) and rotate Z (8).
+     */
+    public static final int[] FLIPPED_COMPONENTS = {0, 7, 8};
+
     public final Vector3f translate = new Vector3f();
     public final Vector3f scale = new Vector3f(DEFAULT_SCALE);
     public final Vector3f rotate = new Vector3f();
@@ -61,6 +67,17 @@ public class Transform implements IMapSerializable
     private Vector3f getComponentVector(int component)
     {
         return component < 3 ? this.translate : (component < 6 ? this.scale : this.rotate);
+    }
+
+    /**
+     * Mirror this transform across the model's symmetry plane: the X translation
+     * and the Y and Z rotations change sign. This is the per-bone half of a pose
+     * flip (see {@link Pose#flip(java.util.Map)}).
+     */
+    public void flip()
+    {
+        this.translate.mul(-1F, 1F, 1F);
+        this.rotate.mul(1F, -1F, -1F);
     }
 
     public void lerp(Transform transform, float a)

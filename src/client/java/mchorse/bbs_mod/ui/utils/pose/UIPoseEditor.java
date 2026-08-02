@@ -463,32 +463,7 @@ public class UIPoseEditor extends UIElement
      */
     private String mirrorPartner(String bone)
     {
-        String partner = null;
-
-        if (this.flippedParts != null && !this.flippedParts.isEmpty())
-        {
-            partner = this.flippedParts.get(bone);
-
-            if (partner == null)
-            {
-                for (Map.Entry<String, String> entry : this.flippedParts.entrySet())
-                {
-                    if (bone.equals(entry.getValue()))
-                    {
-                        partner = entry.getKey();
-
-                        break;
-                    }
-                }
-            }
-        }
-
-        if (partner == null)
-        {
-            String mirrored = Pose.getMirrorName(bone);
-
-            partner = mirrored.equals(bone) ? null : mirrored;
-        }
+        String partner = Pose.getFlipPartner(this.flippedParts, bone);
 
         return partner != null && this.groups.list.getList().contains(partner) ? partner : null;
     }

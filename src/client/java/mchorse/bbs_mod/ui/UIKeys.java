@@ -118,6 +118,7 @@ public class UIKeys
     public static final IKey FILM_PROPERTY_TRACK_REMOVE = L10n.lang("bbs.ui.film.property_track.remove");
     public static final IKey FILM_ADD_KEYFRAME = L10n.lang("bbs.ui.film.add_keyframe");
     public static final IKey FILM_ADD_KEYFRAME_COLUMN = L10n.lang("bbs.ui.film.add_keyframe_column");
+    public static final IKey FILM_FLIP_POSE_KEYFRAMES = L10n.lang("bbs.ui.film.flip_pose_keyframes");
     public static final IKey FILM_LAYERS_BASE = L10n.lang("bbs.ui.film.layers.base");
     public static final IKey FILM_LAYERS_ADD = L10n.lang("bbs.ui.film.layers.add");
     public static final IKey FILM_LAYERS_WEIGHT_TITLE = L10n.lang("bbs.ui.film.layers.weight-title");

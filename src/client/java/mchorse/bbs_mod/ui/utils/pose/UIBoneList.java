@@ -66,7 +66,7 @@ public class UIBoneList extends UIElement
         /* The search fills the row; the two toggles sit fixed-width at the right (all 20px tall). */
         header.add(this.search, this.mirror, this.invert);
 
-        this.keys().register(Keys.TRANSFORMATIONS_MIRROR_EDIT, this::toggleMirrorEdit).category(UIKeys.TRANSFORMS_KEYS_CATEGORY);
+        this.keys().register(Keys.TRANSFORMATIONS_MIRROR_EDIT, this::toggleMirrorEdit).strict().category(UIKeys.TRANSFORMS_KEYS_CATEGORY);
 
         this.column().vertical().stretch();
         this.add(header, this.list.marginTop(-UIConstants.MARGIN));

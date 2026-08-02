@@ -417,6 +417,7 @@
 	"bbs.ui.film.property_track.remove": "Убрать трек ключевых кадров",
 	"bbs.ui.film.add_keyframe": "Добавить ключевой кадр",
 	"bbs.ui.film.add_keyframe_column": "Добавить столбец ключевых кадров",
+	"bbs.ui.film.flip_pose_keyframes": "Отзеркалить ключевые кадры позы",
 	"bbs.ui.film.layers.base": "Базовая анимация",
 	"bbs.ui.film.layers.add": "Добавить слой анимации",
 	"bbs.ui.film.layers.weight-title": "Вес слоя",

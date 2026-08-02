@@ -68,6 +68,7 @@ import mchorse.bbs_mod.settings.values.base.BaseValueGroup;
 import mchorse.bbs_mod.utils.clips.Clip;
 import mchorse.bbs_mod.utils.pose.Pose;
 import mchorse.bbs_mod.utils.pose.PoseTransform;
+import mchorse.bbs_mod.utils.pose.Transform;
 import org.joml.Matrix4f;
 import org.joml.Vector3f;
 
@@ -75,9 +76,11 @@ import java.util.ArrayList;
 import java.util.Collections;
 import java.util.HashMap;
 import java.util.HashSet;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.TreeSet;
 import java.util.function.Consumer;
 import java.util.function.Supplier;
 
@@ -146,6 +149,135 @@ public class UIReplaysEditorUtils
                 depthBySheetId.put(boneKey, getBoneDepth(iModel, bone));
             }
         }
+    }
+
+    /**
+     * One unit of the pose keyframe flip: a bone track and, when the bone is
+     * paired, its opposite-side partner track, with the union of the selected
+     * ticks on both. See {@link UIReplaysEditor#flipPoseKeyframes()}.
+     */
+    public static class PoseFlipOp
+    {
+        public final String sheetId;
+        /** The partner track's sheet id, or null when the bone flips in place. */
+        public final String partnerSheetId;
+        public final ModelForm modelForm;
+        /** The partner bone's name, for attaching its track when it doesn't exist yet. */
+        public final String partnerBone;
+        public final Set<Float> ticks = new TreeSet<>();
+
+        public PoseFlipOp(String sheetId, String partnerSheetId, ModelForm modelForm, String partnerBone)
+        {
+            this.sheetId = sheetId;
+            this.partnerSheetId = partnerSheetId;
+            this.modelForm = modelForm;
+            this.partnerBone = partnerBone;
+        }
+    }
+
+    /**
+     * Gather the selected pose keyframes into flip operations: one per unpaired
+     * bone track, and one per left/right pair — even when both sides have
+     * selected keyframes, their ticks funnel into the same operation.
+     */
+    public static List<PoseFlipOp> collectPoseFlipOps(IUIKeyframeGraph graph)
+    {
+        Map<String, PoseFlipOp> ops = new LinkedHashMap<>();
+
+        for (UIKeyframeSheet sheet : graph.getSheets())
+        {
+            if (!sheet.isBoneTrack || sheet.channel.getFactory() != KeyframeFactories.POSE_TRANSFORM || !sheet.selection.hasAny())
+            {
+                continue;
+            }
+
+            StateProperties.ParsedPath path = StateProperties.parseBoneKey(sheet.id);
+
+            if (path == null || !(UIReplaysEditor.getSheetForm(sheet) instanceof ModelForm modelForm))
+            {
+                continue;
+            }
+
+            String partner = resolveFlipPartner(modelForm, path.name());
+            String partnerSheetId = partner == null ? null : boneSheetId(path.formPath(), partner);
+
+            /* Canonical key so a pair's two sides land in one operation */
+            String key = partnerSheetId == null || sheet.id.compareTo(partnerSheetId) <= 0
+                ? sheet.id + "|" + partnerSheetId
+                : partnerSheetId + "|" + sheet.id;
+
+            PoseFlipOp op = ops.computeIfAbsent(key, (k) -> new PoseFlipOp(sheet.id, partnerSheetId, modelForm, partner));
+
+            for (Keyframe kf : sheet.selection.getSelected())
+            {
+                op.ticks.add(kf.getTick());
+            }
+        }
+
+        return new ArrayList<>(ops.values());
+    }
+
+    /**
+     * The opposite-side pose track partner of a bone in the given model form, or
+     * null when it has none: a centre bone, no loaded model, or a counterpart
+     * name that isn't an actual (or is a hidden) bone of the model.
+     */
+    public static String resolveFlipPartner(ModelForm modelForm, String bone)
+    {
+        ModelInstance model = ModelFormRenderer.getModel(modelForm);
+
+        if (model == null)
+        {
+            return null;
+        }
+
+        String partner = Pose.getFlipPartner(model.getFlippedParts(), bone);
+
+        if (partner == null
+            || !model.model.getGroupKeysInHierarchyOrder().contains(partner)
+            || PoseBones.isHidden(model.config.bones, partner))
+        {
+            return null;
+        }
+
+        return partner;
+    }
+
+    /**
+     * Mirror one pose keyframe in place: the transform mirrors like {@link Pose#flip},
+     * and the value offsets of the per-axis bezier handles follow the components
+     * that changed sign (the time offsets stay).
+     */
+    public static void flipPoseKeyframe(Keyframe<?> keyframe)
+    {
+        if (keyframe.getValue() instanceof Transform transform)
+        {
+            transform.flip();
+        }
+
+        for (int axis : Transform.FLIPPED_COMPONENTS)
+        {
+            float ly = keyframe.getLy(axis);
+            float ry = keyframe.getRy(axis);
+
+            /* Zero offsets stay zero — don't materialize the per-axis handle lists for nothing */
+            if (ly != 0F) keyframe.setLy(axis, -ly);
+            if (ry != 0F) keyframe.setRy(axis, -ry);
+        }
+    }
+
+    /** Whether any selected keyframe sits on a pose bone track. */
+    public static boolean hasSelectedPoseKeyframes(IUIKeyframeGraph graph)
+    {
+        for (UIKeyframeSheet sheet : graph.getSheets())
+        {
+            if (sheet.isBoneTrack && sheet.channel.getFactory() == KeyframeFactories.POSE_TRANSFORM && sheet.selection.hasAny())
+            {
+                return true;
+            }
+        }
+
+        return false;
     }
 
     /**
