@@ -15,15 +15,6 @@ import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
 
-/**
- * A dynamic cluster of animatable curve properties for the {@link CurveClip}.
- * Each curve is a track-capable leaf keyed by its curve id — {@link ValueDouble}
- * for the numeric shader/world curves, {@link ValueColor} for the color ones —
- * so they evaluate and surface in the shared dope sheet like every other
- * property track. The user adds and removes curves on the fly, hence the
- * data-driven {@link #fromData(BaseType)} that rebuilds the right leaf type per
- * stored key.
- */
 public class ValueCurves extends ValueGroup
 {
     public ValueCurves(String id)
@@ -63,7 +54,6 @@ public class ValueCurves extends ValueGroup
         }
     }
 
-    /** Every curve leaf (numeric and color alike), sorted by id for stable display. */
     public List<BaseKeyframeFactoryValue<?>> getAllCurves()
     {
         List<BaseKeyframeFactoryValue<?>> out = new ArrayList<>();
@@ -81,13 +71,6 @@ public class ValueCurves extends ValueGroup
         return out;
     }
 
-    /**
-     * Reconcile against the stored curves rather than rebuilding from scratch:
-     * existing leaves keep their identity (so the UI's field bindings and the
-     * evaluator's runtime values survive a full re-read/resync), missing keys are
-     * created with the right leaf type, and dropped keys are removed. Their values
-     * and tracks are then loaded in place by {@code super.fromData}.
-     */
     @Override
     public void fromData(BaseType data)
     {

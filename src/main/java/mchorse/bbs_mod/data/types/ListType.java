@@ -1,6 +1,7 @@
 package mchorse.bbs_mod.data.types;
 
-import mchorse.bbs_mod.data.DataStorageContext;
+import mchorse.bbs_mod.data.storage.DataStorageReadContext;
+import mchorse.bbs_mod.data.storage.DataStorageWriteContext;
 
 import java.io.IOException;
 import java.util.ArrayList;
@@ -309,7 +310,7 @@ public class ListType extends BaseType implements Iterable<BaseType>
     /* Implementations */
 
     @Override
-    public void traverseKeys(DataStorageContext context)
+    public void traverseKeys(DataStorageWriteContext context)
     {
         super.traverseKeys(context);
 
@@ -339,7 +340,7 @@ public class ListType extends BaseType implements Iterable<BaseType>
     }
 
     @Override
-    public void read(DataStorageContext context) throws IOException
+    public void read(DataStorageReadContext context) throws IOException
     {
         this.elements.clear();
 
@@ -352,7 +353,7 @@ public class ListType extends BaseType implements Iterable<BaseType>
     }
 
     @Override
-    public void write(DataStorageContext context) throws IOException
+    public void write(DataStorageWriteContext context) throws IOException
     {
         context.out.writeInt(this.elements.size());
 

@@ -30,10 +30,10 @@ public class Waveform
         }
 
         this.populate(data, pixelsPerSecond, height);
-        this.render(colorCodes, data.getCues());
+        this.render(colorCodes);
     }
 
-    public void render(List<ColorCode> colorCodes, float[] cues)
+    public void render(List<ColorCode> colorCodes)
     {
         this.delete();
 
@@ -70,11 +70,6 @@ public class Waveform
                     background = true;
                 }
 
-                if (this.hasCue(cues, time))
-                {
-                    pixels.drawRect(j, 0, 1, this.h, Colors.ACTIVE | Colors.A75);
-                }
-
                 if (avgHeight > 0)
                 {
                     if (background)
@@ -108,24 +103,6 @@ public class Waveform
 
             offset += maxTextureSize;
         }
-    }
-
-    private boolean hasCue(float[] cues, float time)
-    {
-        if (cues == null)
-        {
-            return false;
-        }
-
-        for (float cue : cues)
-        {
-            if (time >= cue && time - cue < 1.5F / this.pixelsPerSecond)
-            {
-                return true;
-            }
-        }
-
-        return false;
     }
 
     private ColorCode getColorCode(List<ColorCode> colorCodes, float time)

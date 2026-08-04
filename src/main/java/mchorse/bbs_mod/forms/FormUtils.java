@@ -211,64 +211,11 @@ public class FormUtils
         return String.join(PATH_SEPARATOR, path);
     }
 
-    public static List<String> collectPropertyPaths(Form form)
-    {
-        List<String> properties = new ArrayList<>();
-
-        collectPropertyPaths(form, properties, "");
-
-        /* There is no need to animate body part anchor properties */
-        Iterator<String> it = properties.iterator();
-
-        while (it.hasNext())
-        {
-            if (it.next().endsWith("/anchor"))
-            {
-                it.remove();
-            }
-        }
-
-        return properties;
-    }
-
-    public static void collectPropertyPaths(Form form, List<String> properties, String prefix)
-    {
-        if (form == null)
-        {
-            return;
-        }
-
-        for (BaseValue property : form.getAll())
-        {
-            if (property.isVisible())
-            {
-                properties.add(StringUtils.combinePaths(prefix, property.getId()));
-            }
-        }
-
-        List<BodyPart> all = form.parts.getAllTyped();
-
-        for (int i = 0; i < all.size(); i++)
-        {
-            String newPrefix = StringUtils.combinePaths(prefix, String.valueOf(i));
-
-            collectPropertyPaths(all.get(i).getForm(), properties, newPrefix);
-        }
-    }
-
     public static BaseValueBasic getProperty(Form form, String path)
     {
         return getValue(form, path) instanceof BaseValueBasic basic ? basic : null;
     }
 
-    /**
-     * Resolve a value within a form tree, materializing a dynamic leaf (pose bone,
-     * material texture, target anchor) when it doesn't exist yet — WITHOUT firing
-     * structural notifications, so the runtime can call it every frame. A replay's
-     * animation cluster references leaves by path; a freshly switched or loaded form
-     * hasn't created these on-demand children, so the animation would lie dormant
-     * until the leaf is materialized (see {@code ReplayKeyframes.apply}).
-     */
     public static BaseValue getOrCreateValue(Form root, String path)
     {
         BaseValue value = getValue(root, path);
@@ -300,12 +247,6 @@ public class FormUtils
         return null;
     }
 
-    /**
-     * Resolve a value within a form tree by its property path: numeric segments
-     * descend into body part forms, the rest descend through value children
-     * (groups and embedded tracks alike), so nested properties like
-     * {@code 0/pose/head} resolve just as top-level ones do.
-     */
     public static BaseValue getValue(Form form, String path)
     {
         if (form == null || path.isEmpty())
@@ -316,12 +257,6 @@ public class FormUtils
         return getValue(form, path.split(PATH_SEPARATOR));
     }
 
-    /**
-     * Resolve a value from pre-split path segments. The per-frame animation apply
-     * loops cache the split of their (immutable) channel paths and call this so
-     * they avoid re-splitting every frame — the tree is still walked live, so a
-     * changed form structure is picked up immediately.
-     */
     public static BaseValue getValue(Form form, String[] segments)
     {
         if (form == null || segments.length == 0)

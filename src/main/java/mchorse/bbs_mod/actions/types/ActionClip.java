@@ -16,6 +16,8 @@ public abstract class ActionClip extends Clip
 {
     public final ValueInt frequency = new ValueInt("frequency", 0, 0, 1000);
 
+    private transient int lastClientTick = Integer.MIN_VALUE;
+
     public ActionClip()
     {
         this.add(this.frequency);
@@ -25,15 +27,6 @@ public abstract class ActionClip extends Clip
     {
         return false;
     }
-
-    /**
-     * The tick the client action last fired at. Film controllers apply client
-     * actions every tick, so a clip parked on its trigger tick in the editor
-     * would otherwise re-fire it every tick (e.g. re-posting a chat message
-     * ~20×/second). We fire only on arrival and reset once the tick leaves the
-     * firing window, so a replay (or scrubbing back onto it) fires again.
-     */
-    private transient int lastClientTick = Integer.MIN_VALUE;
 
     public final void applyClient(IEntity entity, Film film, Replay replay, int tick)
     {

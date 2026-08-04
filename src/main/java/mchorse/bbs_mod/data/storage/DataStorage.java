@@ -1,6 +1,5 @@
 package mchorse.bbs_mod.data.storage;
 
-import mchorse.bbs_mod.data.DataStorageContext;
 import mchorse.bbs_mod.data.types.BaseType;
 
 import java.io.DataInputStream;
@@ -30,7 +29,7 @@ public abstract class DataStorage implements IDataStorage
             throw new IllegalStateException("Given input stream has in invalid format! Header value is: " + header);
         }
 
-        DataStorageContext context = new DataStorageContext(dataInput);
+        DataStorageReadContext context = new DataStorageReadContext(dataInput);
 
         context.read();
 
@@ -47,7 +46,7 @@ public abstract class DataStorage implements IDataStorage
     public static void writeToStream(OutputStream stream, BaseType type) throws IOException
     {
         DataOutputStream dataOutput = new DataOutputStream(stream);
-        DataStorageContext context = new DataStorageContext(dataOutput);
+        DataStorageWriteContext context = new DataStorageWriteContext(dataOutput);
 
         dataOutput.writeByte('B');
         dataOutput.writeByte('B');

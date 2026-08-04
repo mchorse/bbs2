@@ -36,7 +36,6 @@ public class ItemDropActionClip extends ItemActionClip
 
     public void shift(double dx, double dy, double dz)
     {
-        /* Player-relative drops don't store world coordinates, so there is nothing to shift */
         if (this.relative.get())
         {
             return;

@@ -12,22 +12,6 @@ import mchorse.bbs_mod.utils.joml.Matrices;
 import mchorse.bbs_mod.utils.keyframes.Keyframe;
 import org.joml.Vector3f;
 
-/**
- * Movement clip
- *
- * The primary camera clip: it sets the camera's position and angle. Each of the
- * seven components (x/y/z, yaw/pitch/roll/fov) is its own track-capable value, so
- * they can be keyframed independently. Each component also carries an "active" bit
- * (see {@link ComponentClip}); the default is all-on, so every component overrides
- * the camera. Turning a bit off makes that component add on top of the camera
- * accumulated from lower clips, which lets a Movement clip double as an offset
- * modifier; as the base clip (nothing beneath it) a disabled component instead passes
- * the underlying camera through unchanged. On top of that it offers two animatable
- * scalar offsets: {@link #distance} pushes the
- * camera away from its point along the look axis (orbit-pivot style), and
- * {@link #dolly} travels a length along the angle's direction across the clip's
- * entire duration.
- */
 public class MovementClip extends ComponentClip
 {
     public final ValueDouble x = new ValueDouble("x", 0D);
@@ -82,10 +66,6 @@ public class MovementClip extends ComponentClip
         this.shiftValue(this.z, dz);
     }
 
-    /**
-     * Shift both the static value and, when animated, every keyframe so the whole
-     * channel moves with the film's relative coordinates.
-     */
     private void shiftValue(ValueDouble value, double delta)
     {
         value.set(value.get() + delta);
@@ -115,12 +95,11 @@ public class MovementClip extends ComponentClip
 
         float distance = this.distance.get();
 
-        /* Push the camera away from its point along the look axis (orbit-style) */
         if (distance != 0F)
         {
             Vector3f offset = Matrices.rotation(
                 MathUtils.toRad(position.angle.pitch),
-                MathUtils.toRad(-position.angle.yaw - 180)
+                MathUtils.toRad(-position.angle.yaw - 180F)
             );
 
             position.point.x += offset.x * distance;
@@ -130,14 +109,13 @@ public class MovementClip extends ComponentClip
 
         float dolly = this.dolly.get();
 
-        /* Travel a length along the angle's direction across the whole duration */
         if (dolly != 0F)
         {
             int duration = this.duration.get();
             float progress = duration == 0 ? 0F : (context.relativeTick + context.transition) / duration;
             Vector3f look = Matrices.rotation(
                 MathUtils.toRad(position.angle.pitch),
-                MathUtils.toRad(180 - position.angle.yaw)
+                MathUtils.toRad(180F - position.angle.yaw)
             ).normalize().mul(dolly * progress);
 
             position.point.x += look.x;
@@ -146,11 +124,6 @@ public class MovementClip extends ComponentClip
         }
     }
 
-    /**
-     * Active components use the stored value outright. A disabled component adds the stored value on
-     * top of the incoming camera, except on the very first camera clip applied ({@code count == 0})
-     * &mdash; the base, with nothing beneath it &mdash; where it keeps the incoming camera unchanged.
-     */
     private double applyProperty(int count, int i, double absolute, double relative)
     {
         if (this.isActive(i))

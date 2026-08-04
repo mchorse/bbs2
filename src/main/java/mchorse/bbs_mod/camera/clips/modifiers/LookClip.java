@@ -13,16 +13,10 @@ import mchorse.bbs_mod.utils.interps.Lerps;
 
 import java.util.List;
 
-/**
- * Look modifier
- * 
- * This modifier locks fixture's angle so it would always look in the 
- * direction of entity. Relative yaw and pitch is also supported.
- */
 public class LookClip extends EntityClip
 {
     public final ValueBoolean relative = new ValueBoolean("relative");
-    public final ValueBoolean atBlock = new ValueBoolean("atBlock");
+    public final ValueBoolean atBlock = new ValueBoolean("at_block");
     public final ValueBoolean forward = new ValueBoolean("forward");
     public final ValuePoint block = new ValuePoint("block", new Point(0, 0, 0));
 

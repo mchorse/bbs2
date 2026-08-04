@@ -15,24 +15,10 @@ import java.util.HashSet;
 import java.util.Map;
 import java.util.Set;
 
-/**
- * The ordered stack of additive animation layers on a {@link Replay}. Applied
- * after (and on top of) the replay's absolute base animation cluster: for every
- * animated form property, each unmuted layer's interpolated offset is folded onto
- * the base-absolute value via {@link IKeyframeFactory#add}.
- *
- * <p>The fold is deliberately frame-stable: the accumulation starts from the base
- * layer's value (or the property's static value when only a layer animates it),
- * NOT from the previous frame's runtime value — otherwise the offsets would
- * compound every frame. Only additive-capable properties (pose bones, the
- * whole-form transform) participate; everything else stays with the base.</p>
- */
 public class ReplayLayers extends ValueList<ReplayLayer>
 {
-    /** Paths driven last apply, so ones that drop out (mute/removal) can self-heal. */
     private transient Set<String> applied = new HashSet<>();
 
-    /** Cached {@code path.split()} per animated path (the strings are immutable) so the per-frame {@link #apply} skips re-splitting. */
     private final transient Map<String, String[]> segmentCache = new HashMap<>();
 
     public ReplayLayers(String id)

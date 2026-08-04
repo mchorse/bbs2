@@ -1,6 +1,7 @@
 package mchorse.bbs_mod.data.types;
 
-import mchorse.bbs_mod.data.DataStorageContext;
+import mchorse.bbs_mod.data.storage.DataStorageReadContext;
+import mchorse.bbs_mod.data.storage.DataStorageWriteContext;
 import mchorse.bbs_mod.math.Operation;
 
 import java.io.IOException;
@@ -21,7 +22,7 @@ public abstract class BaseType
     public static final byte TYPE_INT_ARRAY = 11;
     public static final byte TYPE_LONG_ARRAY = 12;
 
-    public static BaseType fromData(DataStorageContext context) throws IOException
+    public static BaseType fromData(DataStorageReadContext context) throws IOException
     {
         byte type = context.in.readByte();
         BaseType output = null;
@@ -50,7 +51,7 @@ public abstract class BaseType
         throw new IllegalStateException("Data type " + type + " doesn't exist!");
     }
 
-    public static void toData(DataStorageContext context, BaseType type) throws IOException
+    public static void toData(DataStorageWriteContext context, BaseType type) throws IOException
     {
         context.out.writeByte(type.getTypeId());
         type.write(context);
@@ -163,7 +164,7 @@ public abstract class BaseType
         return a.equals(b);
     }
 
-    public void traverseKeys(DataStorageContext context)
+    public void traverseKeys(DataStorageWriteContext context)
     {}
 
     public boolean isMap()
@@ -210,7 +211,7 @@ public abstract class BaseType
 
     public abstract BaseType copy();
 
-    public abstract void read(DataStorageContext context) throws IOException;
+    public abstract void read(DataStorageReadContext context) throws IOException;
 
-    public abstract void write(DataStorageContext context) throws IOException;
+    public abstract void write(DataStorageWriteContext context) throws IOException;
 }

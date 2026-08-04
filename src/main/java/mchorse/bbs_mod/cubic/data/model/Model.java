@@ -1,6 +1,5 @@
 package mchorse.bbs_mod.cubic.data.model;
 
-import mchorse.bbs_mod.bobj.BOBJBone;
 import mchorse.bbs_mod.cubic.CubicModelAnimator;
 import mchorse.bbs_mod.cubic.IModel;
 import mchorse.bbs_mod.cubic.MolangHelper;
@@ -215,12 +214,6 @@ public class Model implements IMapSerializable, IModel
     public Collection<ModelGroup> getAllGroups()
     {
         return this.namedGroups.values();
-    }
-
-    @Override
-    public Collection<BOBJBone> getAllBOBJBones()
-    {
-        return Collections.emptyList();
     }
 
     @Override

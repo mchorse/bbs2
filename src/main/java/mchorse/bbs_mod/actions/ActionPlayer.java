@@ -38,7 +38,7 @@ public class ActionPlayer
 
     public boolean syncing;
     public boolean stopDamage = true;
-    private boolean pendingResync;
+    private boolean requestRefresh;
 
     private ServerPlayerEntity serverPlayer;
     private ServerWorld world;
@@ -280,13 +280,12 @@ public class ActionPlayer
 
     public void syncData(DataPath key, BaseType data)
     {
-        /* findRecursively (not getRecursively) so an unresolvable path doesn't
-         * throw and abort the whole server task. */
         BaseValue baseValue = this.film.findRecursively(key);
 
         if (baseValue != null)
         {
-            this.pendingResync = false;
+            this.requestRefresh = false;
+
             baseValue.fromData(data);
 
             if (baseValue == this.film || baseValue.getId().equals("actor") || baseValue.getId().equals("enabled") || baseValue.getId().equals("replays"))
@@ -294,12 +293,9 @@ public class ActionPlayer
                 this.updateReplayEntities();
             }
         }
-        else if (!this.pendingResync && this.serverPlayer != null)
+        else if (!this.requestRefresh && this.serverPlayer != null)
         {
-            /* The client edited a path we don't have (e.g. a keyframe it just
-             * inserted but hasn't structurally synced yet). Ask it to re-send the
-             * whole film so we catch up; debounced until that full data arrives. */
-            this.pendingResync = true;
+            this.requestRefresh = true;
 
             ServerNetwork.requestFilmResync(this.serverPlayer, this.film.getId());
         }

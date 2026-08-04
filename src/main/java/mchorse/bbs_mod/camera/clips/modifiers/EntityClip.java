@@ -12,23 +12,12 @@ import mchorse.bbs_mod.utils.clips.ClipContext;
 import java.util.Collections;
 import java.util.List;
 
-/**
- * Abstract entity modifier
- * 
- * Abstract class for any new modifiers which are going to use entity 
- * selector to fetch an entity and apply some modifications to the path 
- * based on the entity.
- */
 public abstract class EntityClip extends CameraClip
 {
-    /**
-     * Position which may be used for calculation of relative
-     * camera fixture animations
-     */
-    public Position position = new Position(0, 0, 0, 0, 0);
-
     public final ValueInt selector = new ValueInt("selector", -1);
     public final ValuePoint offset = new ValuePoint("offset", new Point(0, 0, 0));
+
+    protected Position position = new Position(0, 0, 0, 0, 0);
 
     public EntityClip()
     {

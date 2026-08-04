@@ -42,7 +42,6 @@ public class WaveReader extends BinaryReader
             int bitsPerSample = -1;
             byte[] data = null;
             List<WaveList> lists = new ArrayList<>();
-            List<WaveCue> cues = new ArrayList<>();
 
             while (true)
             {
@@ -103,31 +102,6 @@ public class WaveReader extends BinaryReader
                             e.printStackTrace();
                         }
                     }
-                    /* https://www.recordingblogs.com/wiki/cue-chunk-of-a-wave-file */
-                    else if (chunk.id.equals("cue "))
-                    {
-                        byte[] cueData = new byte[chunk.size];
-                        stream.read(cueData);
-
-                        ByteArrayInputStream bytes = new ByteArrayInputStream(cueData);
-
-                        int cuesCount = this.readInt(bytes);
-
-                        while (cuesCount > 0)
-                        {
-                            WaveCue cue = new WaveCue();
-
-                            cue.id = this.readInt(bytes);
-                            cue.position = this.readInt(bytes);
-                            cue.dataChunkID = this.readInt(bytes);
-                            cue.chunkStart = this.readInt(bytes);
-                            cue.blockStart = this.readInt(bytes);
-                            cue.sampleStart = this.readInt(bytes);
-                            cuesCount -= 1;
-
-                            cues.add(cue);
-                        }
-                    }
                     else
                     {
                         this.skip(stream, chunk.size);
@@ -149,7 +123,6 @@ public class WaveReader extends BinaryReader
             Wave wave = new Wave(audioFormat, numChannels, sampleRate, byteRate, blockAlign, bitsPerSample, data);
 
             wave.lists = lists;
-            wave.cues = cues;
 
             return wave;
         }

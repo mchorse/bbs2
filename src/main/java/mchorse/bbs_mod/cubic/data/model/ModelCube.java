@@ -21,9 +21,6 @@ public class ModelCube implements IMapSerializable
     public Vector3f rotate = new Vector3f();
     public float inflate;
 
-    /* Texture mapping. These six per-face rects are the canonical, always-rendered
-     * UV representation — {@link #generateQuads} reads only from them, and they are
-     * always (de)serialized. */
     public ModelUV front;
     public ModelUV right;
     public ModelUV back;
@@ -31,11 +28,6 @@ public class ModelCube implements IMapSerializable
     public ModelUV top;
     public ModelUV bottom;
 
-    /* Box UV LAYOUT state — purely an authoring hint. When {@link #boxUV} is on the
-     * editor lays out the six faces above as a traditional box net from {@link
-     * #boxUVOffset}/{@link #boxUVMirror} and keeps them in sync as the cube resizes.
-     * Rendering and (de)serialization never branch on this: the per-face UVs above
-     * stay the single source of truth, so this is NOT a separate box-UV data mode. */
     public boolean boxUV;
     public Vector2f boxUVOffset = new Vector2f();
     public boolean boxUVMirror;

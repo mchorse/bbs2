@@ -1,7 +1,8 @@
 package mchorse.bbs_mod.data.types;
 
-import mchorse.bbs_mod.data.DataStorageContext;
 import mchorse.bbs_mod.data.DataToString;
+import mchorse.bbs_mod.data.storage.DataStorageReadContext;
+import mchorse.bbs_mod.data.storage.DataStorageWriteContext;
 
 import java.io.IOException;
 
@@ -30,13 +31,13 @@ public class StringType extends BaseType
     }
 
     @Override
-    public void read(DataStorageContext context) throws IOException
+    public void read(DataStorageReadContext context) throws IOException
     {
         this.value = context.in.readUTF();
     }
 
     @Override
-    public void write(DataStorageContext context) throws IOException
+    public void write(DataStorageWriteContext context) throws IOException
     {
         context.out.writeUTF(this.value);
     }

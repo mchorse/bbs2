@@ -4,11 +4,6 @@ import mchorse.bbs_mod.settings.values.IValueListener;
 import mchorse.bbs_mod.settings.values.core.ValueList;
 import mchorse.bbs_mod.utils.CollectionUtils;
 
-/**
- * The film's timeline markers. Structural changes (add/remove) notify with
- * {@link IValueListener#FLAG_UNMERGEABLE} so that markers added or deleted in
- * quick succession stay separate undo steps (unlike merged same-path edits).
- */
 public class Markers extends ValueList<Marker>
 {
     public Markers(String id)
@@ -16,9 +11,6 @@ public class Markers extends ValueList<Marker>
         super(id);
     }
 
-    /**
-     * The marker sitting at exactly the given tick, or {@code null}.
-     */
     public Marker getMarker(int tick)
     {
         for (Marker marker : this.list)
@@ -36,7 +28,6 @@ public class Markers extends ValueList<Marker>
     {
         Marker marker = new Marker(String.valueOf(this.list.size()));
 
-        /* Seeded while detached, so the tick assignment doesn't notify */
         marker.tick.set(tick);
 
         this.preNotify(IValueListener.FLAG_UNMERGEABLE);

@@ -16,21 +16,12 @@ import mchorse.bbs_mod.utils.keyframes.Keyframe;
 import mchorse.bbs_mod.utils.keyframes.KeyframeChannel;
 import mchorse.bbs_mod.utils.keyframes.KeyframeSegment;
 import net.minecraft.entity.EquipmentSlot;
-import net.minecraft.item.ItemStack;
 import org.joml.Vector2d;
 
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
 
-/**
- * The replay's cluster of entity properties: position, velocity, rotation,
- * input sticks, state flags and equipment. Every property is a plain static
- * value by default; an embedded keyframe track can be attached to any of them
- * to animate it. Recording samples the entity into tracks (creating them as
- * needed), playback evaluates each property at a tick — track when animated,
- * static value otherwise.
- */
 public class ReplayProperties extends ValueGroup
 {
     public static final String GROUP_POSITION = "position";
@@ -420,43 +411,6 @@ public class ReplayProperties extends ValueGroup
     }
 
     /**
-     * Untracked properties still at their default value carry no information,
-     * so they are trimmed from the serialized form (see {@link #fromData}'s
-     * reset for the reading side of this contract).
-     */
-    @Override
-    protected boolean canPersist(BaseValue value)
-    {
-        if (value instanceof BaseKeyframeFactoryValue<?> property && !property.isAnimated())
-        {
-            return !this.isDefault(property);
-        }
-
-        return super.canPersist(value);
-    }
-
-    private <T> boolean isDefault(BaseKeyframeFactoryValue<T> property)
-    {
-        return property.getFactory().compare(property.getOriginalValue(), property.getDefaultValue());
-    }
-
-    /**
-     * Absent keys mean "default value, no track": reset every property first so
-     * re-reading data into a live instance (sync, undo) doesn't keep stale
-     * values for the leaves the serialized form trimmed out.
-     */
-    @Override
-    public void fromData(BaseType data)
-    {
-        for (BaseKeyframeFactoryValue<?> property : this.getProperties())
-        {
-            property.resetToDefault();
-        }
-
-        super.fromData(data);
-    }
-
-    /**
      * Fill one X/Y pair of the entity's extra variables at {@code index}, current frame and
      * previous alike, so the renderer's interpolation between them lands on the real value.
      */
@@ -525,5 +479,42 @@ public class ReplayProperties extends ValueGroup
         }
 
         return new Vector2d(interpolated == null ? prev : interpolated, prev);
+    }
+
+    /**
+     * Untracked properties still at their default value carry no information,
+     * so they are trimmed from the serialized form (see {@link #fromData}'s
+     * reset for the reading side of this contract).
+     */
+    @Override
+    protected boolean canPersist(BaseValue value)
+    {
+        if (value instanceof BaseKeyframeFactoryValue<?> property && !property.isAnimated())
+        {
+            return !this.isDefault(property);
+        }
+
+        return super.canPersist(value);
+    }
+
+    private <T> boolean isDefault(BaseKeyframeFactoryValue<T> property)
+    {
+        return property.getFactory().compare(property.getOriginalValue(), property.getDefaultValue());
+    }
+
+    /**
+     * Absent keys mean "default value, no track": reset every property first so
+     * re-reading data into a live instance (sync, undo) doesn't keep stale
+     * values for the leaves the serialized form trimmed out.
+     */
+    @Override
+    public void fromData(BaseType data)
+    {
+        for (BaseKeyframeFactoryValue<?> property : this.getProperties())
+        {
+            property.resetToDefault();
+        }
+
+        super.fromData(data);
     }
 }

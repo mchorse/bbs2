@@ -8,12 +8,6 @@ import java.util.HashSet;
 import java.util.Map;
 import java.util.Set;
 
-/**
- * Keyframe value holding the per-chain {@link IKControl} scalars, keyed by the
- * chain's tip bone. Mirrors {@link mchorse.bbs_mod.utils.pose.Pose} (its
- * {@code Map<bone, PoseTransform>}), so the ordinary keyframe-track path handles
- * the IK track with the same union-of-keys interpolation as the pose track.
- */
 public class IKControls implements IMapSerializable
 {
     private static Set<String> keys = new HashSet<>();
@@ -102,7 +96,6 @@ public class IKControls implements IMapSerializable
         return this.controls.isEmpty();
     }
 
-    /** Value equality over the union of chains, a chain absent on one side counting as default — so two keyframes the user means as identical are marked identical even when one dropped its default entries. */
     @Override
     public boolean equals(Object obj)
     {

@@ -62,7 +62,6 @@ public class VorbisReader
             }
 
             Wave wave = new Wave(1, channels, sampleRate, 16, finalBytes);
-            
 
             MemoryUtil.memFree(buffer);
             MemoryUtil.memFree(samples);

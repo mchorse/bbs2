@@ -5,11 +5,6 @@ import mchorse.bbs_mod.settings.values.core.ValueString;
 import mchorse.bbs_mod.settings.values.numeric.ValueInt;
 import mchorse.bbs_mod.utils.colors.Colors;
 
-/**
- * A timeline marker: a colored annotation pinned to an exact tick of the film's
- * timeline. Markers carry no playback behavior — they are editor-side landmarks
- * rendered across the film editor's timeline views (clips editors and dope sheet).
- */
 public class Marker extends ValueGroup
 {
     public static final int DEFAULT_COLOR = Colors.ORANGE;
@@ -27,10 +22,6 @@ public class Marker extends ValueGroup
         this.add(this.label);
     }
 
-    /**
-     * The label rendered on the timeline: the custom label, or the marker's
-     * tick number when no label was set.
-     */
     public String getDisplayLabel()
     {
         String label = this.label.get();

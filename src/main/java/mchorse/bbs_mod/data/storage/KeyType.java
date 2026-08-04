@@ -1,4 +1,4 @@
-package mchorse.bbs_mod.data;
+package mchorse.bbs_mod.data.storage;
 
 import java.io.DataInputStream;
 import java.io.DataOutputStream;

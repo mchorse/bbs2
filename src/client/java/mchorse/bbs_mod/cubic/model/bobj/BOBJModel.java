@@ -191,12 +191,6 @@ public class BOBJModel implements IModel
     }
 
     @Override
-    public Collection<BOBJBone> getAllBOBJBones()
-    {
-        return Collections.unmodifiableList(this.armature.orderedBones);
-    }
-
-    @Override
     public Collection<String> getAdjacentGroups(String groupName)
     {
         List<String> groups = new ArrayList<>();

@@ -15,15 +15,14 @@ import java.util.Map;
 public class CurveClip extends CameraClip
 {
     public static final String SHADER_CURVES_PREFIX = "curve.";
-
     public static final String CHROMA_SKY_COLOR = "chroma_sky_color";
+
+    public final ValueCurves curves = new ValueCurves("curves");
 
     public static boolean isColorChannelId(String id)
     {
         return CHROMA_SKY_COLOR.equals(id);
     }
-
-    public final ValueCurves curves = new ValueCurves("curves");
 
     public static Map<String, Double> getValues(ClipContext context)
     {

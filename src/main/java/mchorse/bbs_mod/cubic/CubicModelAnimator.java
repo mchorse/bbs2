@@ -21,11 +21,6 @@ public class CubicModelAnimator
     private static Vector3d s = new Vector3d();
     private static Vector3d r = new Vector3d();
 
-    /**
-     * Sample a vector channel (translate, scale or rotate) at the given
-     * frame, evaluating each axis' Molang expression and interpolating with
-     * that keyframe's easing (per-axis bezier handles supported).
-     */
     public static Vector3d interpolateVector(Vector3d output, KeyframeChannel<MolangVector> channel, float frame, double defaultValue)
     {
         KeyframeSegment<MolangVector> segment = channel.findSegment(frame);
@@ -185,8 +180,6 @@ public class CubicModelAnimator
         current.rotate.y += (float) rotation.y;
         current.rotate.z += (float) rotation.z;
 
-        /* Compose this action's rotation into the bone's orientation quaternion (evaluated in matrices), so
-         * stacked layers don't euler-add through the pole. The euler readback above is kept for gizmo/IK. */
         group.composeOrient(Matrices.toQuaternionZYXDegrees((float) rotation.x, (float) rotation.y, (float) rotation.z));
     }
 }

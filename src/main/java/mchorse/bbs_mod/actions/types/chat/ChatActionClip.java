@@ -14,13 +14,10 @@ import java.util.function.Consumer;
 public class ChatActionClip extends ActionClip
 {
     /**
-     * Client-side sink that drops the message into the local chat. Assigned by
-     * the client entrypoint, stays null on a dedicated server (where the client
-     * action never runs). Kept as a bridge so this common class never touches
-     * client-only chat classes. The message is added with no message indicator,
-     * which is what keeps the system-message "white line" off of it.
+     * Callback assigned on the client side to post a message to the chat. It's
+     * done this way to avoid registering a client variant of the clip.
      */
-    public static Consumer<Text> chatDisplay;
+    public static Consumer<Text> postMessageClient;
 
     public final ValueString message = new ValueString("message", "");
 
@@ -38,9 +35,9 @@ public class ChatActionClip extends ActionClip
     @Override
     protected void applyClientAction(IEntity entity, Film film, Replay replay, int tick)
     {
-        if (chatDisplay != null)
+        if (postMessageClient != null)
         {
-            chatDisplay.accept(Text.literal(StringUtils.processColoredText(this.message.get())));
+            postMessageClient.accept(Text.literal(StringUtils.processColoredText(this.message.get())));
         }
     }
 

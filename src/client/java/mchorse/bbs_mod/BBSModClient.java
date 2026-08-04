@@ -33,7 +33,6 @@ import mchorse.bbs_mod.graphics.texture.TextureManager;
 import mchorse.bbs_mod.items.GunProperties;
 import mchorse.bbs_mod.items.GunZoom;
 import mchorse.bbs_mod.l10n.L10n;
-import mchorse.bbs_mod.l10n.keys.IKey;
 import mchorse.bbs_mod.morphing.Morph;
 import mchorse.bbs_mod.network.ClientNetwork;
 import mchorse.bbs_mod.network.ServerNetwork;
@@ -78,7 +77,6 @@ import net.minecraft.client.MinecraftClient;
 import net.minecraft.client.network.ClientPlayerEntity;
 import net.minecraft.client.option.KeyBinding;
 import net.minecraft.client.render.BufferBuilder;
-import net.minecraft.client.render.BufferRenderer;
 import net.minecraft.client.render.GameRenderer;
 import net.minecraft.client.render.Tessellator;
 import net.minecraft.client.render.VertexFormat;
@@ -400,7 +398,7 @@ public class BBSModClient implements ClientModInitializer
          * indicator, so the line shows up clean (without the system-message
          * "white line"). Bridged here so the common clip class stays free of
          * client-only chat classes. */
-        ChatActionClip.chatDisplay = (text) ->
+        ChatActionClip.postMessageClient = (text) ->
         {
             MinecraftClient mc = MinecraftClient.getInstance();
 

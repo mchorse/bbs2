@@ -15,28 +15,11 @@ import mchorse.bbs_mod.utils.keyframes.factories.IKeyframeFactory;
 import java.util.HashMap;
 import java.util.Map;
 
-/**
- * A replay's form-animation channels, keyed by form-property path. Unlike the
- * old model (a keyframe track embedded inside every form property), the
- * animation lives here on the replay, so replacing the replay's form no longer
- * discards its keyframes: channels re-bind to matching paths on the new form
- * and lie dormant otherwise (never destroyed). This mirrors how animation
- * states keep their keyframes in {@link mchorse.bbs_mod.forms.states.StateProperties}.
- *
- * <p>Every film-animatable form property is a {@link BaseKeyframeFactoryValue}
- * leaf (color, pose bones, material links, IK/physics/wind controls, target
- * anchors), so channels resolve uniformly by path via {@link FormUtils#getValue}
- * with no special pose/material grammar. Values are applied as transient runtime
- * overrides each frame (see {@link #apply}); the renderer then reads the
- * runtime-aware value the same way it always has.</p>
- */
 public class ReplayKeyframes extends ValueGroup
 {
-    /** Channels by root-relative form-property path ({@code color}, {@code 0/pose/head}, {@code material_textures/skin}). */
-    public final Map<String, KeyframeChannel> channels = new HashMap<>();
-
-    /** Cached {@code path.split()} per channel path (the keys are immutable) so the per-frame {@link #apply} skips re-splitting. */
     private final Map<String, String[]> segmentCache = new HashMap<>();
+
+    public final Map<String, KeyframeChannel> channels = new HashMap<>();
 
     public ReplayKeyframes(String id)
     {
@@ -55,11 +38,6 @@ public class ReplayKeyframes extends ValueGroup
         return this.channels.containsKey(path);
     }
 
-    /**
-     * Whether the path is animated: a channel exists and actually holds
-     * keyframes (an empty channel keeps the property's static value in charge,
-     * mirroring {@link BaseKeyframeFactoryValue#isAnimated()}).
-     */
     public boolean isAnimated(String path)
     {
         KeyframeChannel channel = this.channels.get(path);
@@ -67,11 +45,6 @@ public class ReplayKeyframes extends ValueGroup
         return channel != null && !channel.isEmpty();
     }
 
-    /**
-     * The channel for the given form-property path, created on demand from the
-     * property's factory. Returns null when the path doesn't resolve to an
-     * animatable form leaf.
-     */
     public KeyframeChannel getOrCreate(Form root, String path)
     {
         KeyframeChannel channel = this.channels.get(path);
@@ -104,11 +77,6 @@ public class ReplayKeyframes extends ValueGroup
         return channel;
     }
 
-    /**
-     * Detach a channel, reverting the property to its static value. Its runtime
-     * override is cleared first so the viewport drops the animated value right
-     * away (the per-frame {@link #apply} pass only visits surviving channels).
-     */
     public void removeChannel(Form root, String path)
     {
         KeyframeChannel channel = this.channels.remove(path);
@@ -122,12 +90,6 @@ public class ReplayKeyframes extends ValueGroup
 
     /* Application */
 
-    /**
-     * Write every channel's interpolated value at the tick as its property's
-     * transient runtime value; empty channels clear it. Self-healing: a property
-     * whose channel emptied reverts to its static value next frame without any
-     * external bookkeeping (see {@link #removeChannel} for the dropped-channel case).
-     */
     public void apply(Form root, float tick)
     {
         for (Map.Entry<String, KeyframeChannel> entry : this.channels.entrySet())
@@ -135,12 +97,6 @@ public class ReplayKeyframes extends ValueGroup
             String path = entry.getKey();
             KeyframeChannel channel = entry.getValue();
 
-            /* Resolve against the live tree every frame (the shared editor form can change
-             * structure underneath us) but reuse the cached path split. A non-empty channel
-             * then materializes its (possibly not-yet-created) leaf so a freshly switched or
-             * loaded form is driven right away — pose bones, material textures and target
-             * anchors are on-demand children a new form hasn't created yet. An empty channel
-             * only clears an already-materialized leaf. */
             BaseValue value = FormUtils.getValue(root, this.segments(path));
 
             if (value == null && !channel.isEmpty())
@@ -148,41 +104,35 @@ public class ReplayKeyframes extends ValueGroup
                 value = FormUtils.getOrCreateValue(root, path);
             }
 
-            if (value instanceof BaseKeyframeFactoryValue<?> leaf)
+            if (value instanceof BaseKeyframeFactoryValue<?> kfValue)
             {
-                this.applyLeaf(leaf, channel, tick);
+                this.applyValue(kfValue, channel, tick);
             }
         }
     }
 
-    /** The channel path pre-split into segments, cached (paths are immutable) to keep {@link #apply} allocation-free. */
     private String[] segments(String path)
     {
         return this.segmentCache.computeIfAbsent(path, (p) -> p.split(FormUtils.PATH_SEPARATOR));
     }
 
-    private <T> void applyLeaf(BaseKeyframeFactoryValue<T> leaf, KeyframeChannel<T> channel, float tick)
+    private <T> void applyValue(BaseKeyframeFactoryValue<T> kvValue, KeyframeChannel<T> channel, float tick)
     {
         if (channel.isEmpty())
         {
-            if (leaf.getRuntimeValue() != null)
+            if (kvValue.getRuntimeValue() != null)
             {
-                leaf.setRuntimeValue(null);
+                kvValue.setRuntimeValue(null);
             }
 
             return;
         }
 
-        T value = channel.interpolate(tick, leaf.getOriginalValue());
+        T value = channel.interpolate(tick, kvValue.getOriginalValue());
 
-        /* Factories may interpolate into a shared buffer, so store a copy */
-        leaf.setRuntimeValue(leaf.getFactory().copy(value));
+        kvValue.setRuntimeValue(kvValue.getFactory().copy(value));
     }
 
-    /**
-     * Clear the transient runtime value of every channel's property, reverting
-     * the form to its static state. Called when playback stops.
-     */
     public void reset(Form root)
     {
         for (String path : this.channels.keySet())
@@ -193,9 +143,9 @@ public class ReplayKeyframes extends ValueGroup
 
     private void clearRuntime(Form root, String path)
     {
-        if (FormUtils.getValue(root, path) instanceof BaseKeyframeFactoryValue<?> leaf && leaf.getRuntimeValue() != null)
+        if (FormUtils.getValue(root, path) instanceof BaseKeyframeFactoryValue<?> kfValue && kfValue.getRuntimeValue() != null)
         {
-            leaf.setRuntimeValue(null);
+            kfValue.setRuntimeValue(null);
         }
     }
 
@@ -216,11 +166,6 @@ public class ReplayKeyframes extends ValueGroup
 
     /* Serialization */
 
-    /**
-     * The channels are data-driven (dynamic children), so the default group copy
-     * (which only fills matching existing children) would miss them — round-trip
-     * through data instead, so duplicating a replay carries its animation.
-     */
     @Override
     public void copy(BaseValueGroup group)
     {
@@ -264,8 +209,6 @@ public class ReplayKeyframes extends ValueGroup
                 continue;
             }
 
-            /* The channel self-describes its factory in its data, so it
-             * reconstructs without needing the form (which may not be loaded) */
             KeyframeChannel channel = new KeyframeChannel(key, null);
 
             channel.fromData(channelData);

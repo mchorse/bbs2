@@ -30,8 +30,6 @@ public interface IModel
 
     public Collection<ModelGroup> getAllGroups();
 
-    public Collection<BOBJBone> getAllBOBJBones();
-
     public Collection<String> getAdjacentGroups(String groupName);
 
     public Collection<String> getHierarchyGroups(String groupName);

@@ -5,12 +5,6 @@ import mchorse.bbs_mod.settings.values.numeric.ValueFloat;
 import mchorse.bbs_mod.utils.clips.Clip;
 import mchorse.bbs_mod.utils.clips.ClipContext;
 
-/**
- * Shake modifier
- * 
- * This modifier shakes the camera depending on the given component 
- * flags.
- */
 public class ShakeClip extends ComponentClip
 {
     public final ValueFloat shake = new ValueFloat("shake", 0F);

@@ -31,13 +31,11 @@ public abstract class CameraClip extends Clip
             return;
         }
 
-        /* Drive animated properties at the clip-relative playhead, so applyClip
-         * implementations read up-to-date values through the leaves' get() */
         AnimationEvaluator.evaluate(this, context.relativeTick + context.transition);
 
         float factor = this.envelope.factorEnabled(this.duration.get(), context.relativeTick + context.transition);
 
-        if (factor == 1)
+        if (factor == 1F)
         {
             this.applyClip(context, position);
         }
