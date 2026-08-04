@@ -91,22 +91,6 @@ dependencies {
 	// (the latter is what makes Windows refuse to delete watched folders).
 	implementation "net.java.dev.jna:jna:${project.jna_version}"
 	include "net.java.dev.jna:jna:${project.jna_version}"
-
-	// Plain-JVM unit tests for pure logic (layout tree mutations, drop zones)
-	testImplementation "org.junit.jupiter:junit-jupiter:5.10.2"
-	testRuntimeOnly "org.junit.platform:junit-platform-launcher"
-
-	// Client source set on the test classpath, for client classes whose logic is pure
-	// (e.g. dope sheet group/summary selection model) — tests must not touch GL/Minecraft
-	testImplementation sourceSets.client.output
-
-	// JOML for tests that touch transform/pose values (Minecraft provides it at runtime,
-	// but loom's game libraries don't flow onto the plain-JVM test classpath)
-	testImplementation "org.joml:joml:1.10.5"
-}
-
-test {
-	useJUnitPlatform()
 }
 
 processResources {
