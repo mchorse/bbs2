@@ -12,8 +12,6 @@ import org.joml.Vector3f;
 
 public class Transform implements IMapSerializable
 {
-    public static final Transform DEFAULT = new Transform();
-
     private static final Vector3f DEFAULT_SCALE = new Vector3f(1F, 1F, 1F);
 
     public static final int COMPONENTS = 9;
@@ -22,6 +20,8 @@ public class Transform implements IMapSerializable
     public final Vector3f translate = new Vector3f();
     public final Vector3f scale = new Vector3f(DEFAULT_SCALE);
     public final Vector3f rotate = new Vector3f();
+
+    public static final Transform DEFAULT = new Transform();
 
     public transient boolean combinedR2;
 
