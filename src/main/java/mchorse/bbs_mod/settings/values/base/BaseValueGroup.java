@@ -50,8 +50,6 @@ public abstract class BaseValueGroup extends BaseValue
         int i = 0;
         BaseValue current = this;
 
-        /* Descend through the generic child hook so embedded keyframe tracks
-         * inside factory leaves are just as addressable as group children */
         while (current != null && i < splits.size() - 1)
         {
             i += 1;

@@ -351,8 +351,6 @@ public class UIClipsPanel extends UIElement implements IUIClipsDelegate
 
         this.clips.setSelection(selection);
 
-        /* The restored indices may not fit the current clips source (undo across a
-         * replay switch restores this timeline before the replay selection) */
         Clips list = this.clips.getClips();
         Clip clip = selection.isEmpty() || list == null ? null : CollectionUtils.getSafe(list.get(), selection.get(selection.size() - 1));
 

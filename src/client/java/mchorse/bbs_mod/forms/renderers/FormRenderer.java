@@ -22,8 +22,8 @@ import net.minecraft.client.network.AbstractClientPlayerEntity;
 import net.minecraft.client.render.LightmapTextureManager;
 import net.minecraft.client.util.math.MatrixStack;
 import net.minecraft.util.Hand;
-import org.joml.Vector3f;
 import org.joml.Matrix4f;
+import org.joml.Vector3f;
 
 import java.util.Collections;
 import java.util.List;
@@ -56,14 +56,9 @@ public abstract class FormRenderer <T extends Form>
 
     public final void renderUI(UIContext context, int x1, int y1, int x2, int y2)
     {
-        boolean previous = BaseValueBasic.isIgnoringRuntimeValues();
+        boolean previous = BaseValueBasic.isFreezingDuringUI();
 
-        /* A thumbnail preview shows the form as authored: the film editor shares the
-         * live form instance with the scene, whose animation evaluator writes the
-         * current playhead's pose/transform/etc. as transient runtime values every
-         * frame. Suppressing those here keeps the preview in the form's static state
-         * instead of leaking whatever frame the scene last rendered. */
-        BaseValueBasic.setIgnoreRuntimeValues(true);
+        BaseValueBasic.setFreezeDuringUI(true);
 
         try
         {
@@ -95,7 +90,7 @@ public abstract class FormRenderer <T extends Form>
         }
         finally
         {
-            BaseValueBasic.setIgnoreRuntimeValues(previous);
+            BaseValueBasic.setFreezeDuringUI(previous);
         }
     }
 

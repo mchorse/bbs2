@@ -4,7 +4,7 @@ import mchorse.bbs_mod.settings.values.IValueListener;
 
 import java.util.Objects;
 
-public abstract class BaseValueBasic <T> extends BaseValue
+public abstract class  BaseValueBasic <T> extends BaseValue
 {
     /**
      * While set, {@link #get()} returns the static authored value even when a
@@ -13,7 +13,7 @@ public abstract class BaseValueBasic <T> extends BaseValue
      * their authored state instead of whatever playhead frame the scene's
      * animation evaluator last wrote onto the (shared) form instance.
      */
-    private static boolean ignoreRuntimeValues;
+    private static boolean freezeDuringUI;
 
     protected T value;
     protected T runtimeValue;
@@ -28,19 +28,19 @@ public abstract class BaseValueBasic <T> extends BaseValue
         this.defaultValue = value;
     }
 
-    public static boolean isIgnoringRuntimeValues()
+    public static boolean isFreezingDuringUI()
     {
-        return ignoreRuntimeValues;
+        return freezeDuringUI;
     }
 
-    public static void setIgnoreRuntimeValues(boolean ignore)
+    public static void setFreezeDuringUI(boolean ignore)
     {
-        ignoreRuntimeValues = ignore;
+        freezeDuringUI = ignore;
     }
 
     public T get()
     {
-        if (!ignoreRuntimeValues && this.runtimeValue != null)
+        if (!freezeDuringUI && this.runtimeValue != null)
         {
             return this.runtimeValue;
         }
@@ -53,19 +53,11 @@ public abstract class BaseValueBasic <T> extends BaseValue
         return this.value;
     }
 
-    /**
-     * The value this setting was constructed with, i.e. the value it holds before any
-     * configuration is loaded or the user changes it. {@link #reset()} restores it.
-     */
     public T getDefaultValue()
     {
         return this.defaultValue;
     }
 
-    /**
-     * Restore this value to its default, notifying listeners (so the change persists and
-     * any bound UI updates) just like a regular {@link #set(Object)}.
-     */
     public void reset()
     {
         this.set(this.defaultValue);

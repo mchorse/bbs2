@@ -213,41 +213,6 @@ public class BBSSettings
 		return index >= 0 && index < values.length ? values[index] : KeyframeShape.SQUARE;
 	}
 
-	public static boolean migrateLegacySettings(MapType root)
-	{
-		MapType appearance = root.getMap("appearance");
-		MapType personalization = root.getMap("personalization");
-		boolean migrated = false;
-
-		migrated |= migrateLegacyValue(appearance, personalization, "primary_color");
-		migrated |= migrateLegacyValue(appearance, personalization, "track_width");
-		migrated |= migrateLegacyValue(appearance, personalization, "keyframe_default_shape");
-
-		if (migrated)
-		{
-			root.put("personalization", personalization);
-		}
-
-		return migrated;
-	}
-
-	private static boolean migrateLegacyValue(MapType oldCategory, MapType newCategory, String key)
-	{
-		return migrateLegacyValue(oldCategory, newCategory, key, key);
-	}
-
-	private static boolean migrateLegacyValue(MapType oldCategory, MapType newCategory, String oldKey, String newKey)
-	{
-		if (newCategory.has(newKey) || !oldCategory.has(oldKey))
-		{
-			return false;
-		}
-
-		newCategory.put(newKey, oldCategory.get(oldKey).copy());
-
-		return true;
-	}
-
 	public static void register(SettingsBuilder builder)
 	{
 		builder.category("appearance", Icons.LAYOUT);
@@ -425,18 +390,49 @@ public class BBSSettings
 		cdnToken = builder.getString("token", "");
 	}
 
-	/**
-	 * The open/closed memory for collapsible UISections lives in its own settings module
-	 * ({@code sections.json}) rather than the main config, so these churny internal-UI keys don't
-	 * clutter the user-facing settings. The whole module is marked invisible so it doesn't show up
-	 * as a tab in the settings overlay, while still riding the settings' off-thread saving.
-	 */
 	public static void registerSections(SettingsBuilder builder)
 	{
-		builder.getConfig().invisible();
+		builder.getSettings().invisible();
 
 		builder.category("sections", Icons.LAYOUT);
 		sectionStates = new ValueSections("states");
 		builder.register(sectionStates);
+	}
+
+	/* Migration */
+
+	public static boolean migrateLegacySettings(MapType root)
+	{
+		MapType appearance = root.getMap("appearance");
+		MapType personalization = root.getMap("personalization");
+		boolean migrated = false;
+
+		migrated |= migrateLegacyValue(appearance, personalization, "primary_color");
+		migrated |= migrateLegacyValue(appearance, personalization, "track_width");
+		migrated |= migrateLegacyValue(appearance, personalization, "keyframe_default_shape");
+
+		if (migrated)
+		{
+			root.put("personalization", personalization);
+		}
+
+		return migrated;
+	}
+
+	private static boolean migrateLegacyValue(MapType oldCategory, MapType newCategory, String key)
+	{
+		return migrateLegacyValue(oldCategory, newCategory, key, key);
+	}
+
+	private static boolean migrateLegacyValue(MapType oldCategory, MapType newCategory, String oldKey, String newKey)
+	{
+		if (newCategory.has(newKey) || !oldCategory.has(oldKey))
+		{
+			return false;
+		}
+
+		newCategory.put(newKey, oldCategory.get(oldKey).copy());
+
+		return true;
 	}
 }

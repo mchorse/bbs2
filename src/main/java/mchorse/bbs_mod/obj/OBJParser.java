@@ -5,7 +5,6 @@ import mchorse.bbs_mod.utils.FIOUtils;
 import org.joml.Vector2f;
 import org.joml.Vector3f;
 
-import java.io.File;
 import java.io.InputStream;
 import java.util.ArrayList;
 import java.util.HashMap;
@@ -64,33 +63,6 @@ public class OBJParser
         this.mtlFile = mtlFile;
     }
 
-    public boolean equalData(OBJParser parser)
-    {
-        boolean result = this.vertices.size() == parser.vertices.size();
-
-        result = result && this.textures.size() == parser.textures.size();
-        result = result && this.normals.size() == parser.normals.size();
-        result = result && this.objects.size() == parser.objects.size();
-
-        here:
-        for (OBJDataMesh mesh : this.objects)
-        {
-            for (OBJDataMesh dataMesh : parser.objects)
-            {
-                if (mesh.name.equals(dataMesh.name))
-                {
-                    result = result && mesh.groups.size() == dataMesh.groups.size();
-
-                    continue here;
-                }
-            }
-
-            return false;
-        }
-
-        return result;
-    }
-
     /**
      * Read the data first
      */
@@ -104,24 +76,6 @@ public class OBJParser
 
         this.readMTL();
         this.readOBJ();
-    }
-
-    /**
-     * Setup material textures
-     */
-    public void setupTextures(String key, File folder)
-    {
-        /* Create a texture location for materials */
-        for (OBJMaterial material : this.materials.values())
-        {
-            if (material.useTexture && material.texture == null)
-            {
-                material.texture = Link.assets(key + "/skins/" + material.name + "/default.png");
-
-                /* Create folder for every material */
-                new File(folder, "skins/" + material.name + "/").mkdirs();
-            }
-        }
     }
 
     /**

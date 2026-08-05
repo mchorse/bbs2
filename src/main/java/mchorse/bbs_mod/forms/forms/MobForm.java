@@ -1,10 +1,8 @@
 package mchorse.bbs_mod.forms.forms;
 
-import mchorse.bbs_mod.settings.values.core.ValuePose;
-import mchorse.bbs_mod.settings.values.numeric.ValueBoolean;
 import mchorse.bbs_mod.settings.values.core.ValueLink;
 import mchorse.bbs_mod.settings.values.core.ValueString;
-import mchorse.bbs_mod.utils.pose.Pose;
+import mchorse.bbs_mod.settings.values.numeric.ValueBoolean;
 
 public class MobForm extends Form
 {
@@ -14,15 +12,12 @@ public class MobForm extends Form
     public final ValueLink texture = new ValueLink("texture", null);
     public final ValueBoolean slim = new ValueBoolean("slim", false);
 
-    public final ValuePose pose = new ValuePose("pose", new Pose());
-
     public MobForm()
     {
         this.slim.invisible();
 
         this.add(this.mobID);
         this.add(this.mobNBT);
-        this.add(this.pose);
         this.add(this.texture);
         this.add(this.slim);
     }

@@ -543,7 +543,7 @@ public class BBSMod implements ModInitializer
     public static Settings setupConfig(Icon icon, String id, File destination, Consumer<SettingsBuilder> registerer)
     {
         SettingsBuilder builder = new SettingsBuilder(icon, id, destination);
-        Settings settings = builder.getConfig();
+        Settings settings = builder.getSettings();
 
         registerer.accept(builder);
 
