@@ -1013,7 +1013,7 @@ public class UIKeyframes extends UIElement
         {
             if (pastedKeyframes.factory != null)
             {
-                pastedKeyframes.factory.postProcessLoaded(pastedKeyframes.keyframes);
+                pastedKeyframes.factory.processKeyframes(pastedKeyframes.keyframes);
             }
         }
 

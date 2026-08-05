@@ -379,7 +379,7 @@ public class UIClips extends UIElement
                 int l2 = tick;
                 int r2 = l2 + duration;
 
-                if (MathUtils.isInside(l1, r1, l2, r2))
+                if (clip.isInside(tick, duration))
                 {
                     if (l1 < r2 && r2 <= r1)
                     {
@@ -1697,13 +1697,11 @@ public class UIClips extends UIElement
 
     private boolean collisionExists(List<Clip> others, List<Vector3i> data, int dx, int dy)
     {
-        for (int i = 0; i < data.size(); i++)
+        for (Vector3i v : data)
         {
-            Vector3i v = data.get(i);
-
             int newTick = v.x() + dx;
             int newLayer = v.y() + dy;
-            int newDuration = newTick + v.z();
+            int newDuration = v.z();
 
             if (newTick < 0 || newLayer < 0)
             {
@@ -1712,7 +1710,7 @@ public class UIClips extends UIElement
 
             for (Clip other : others)
             {
-                if (other.layer.get() == newLayer && MathUtils.isInside(newTick, newDuration, other.tick.get(), other.tick.get() + other.duration.get()))
+                if (other.layer.get() == newLayer && other.isInside(newTick, newDuration))
                 {
                     return true;
                 }

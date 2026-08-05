@@ -1,8 +1,6 @@
 package mchorse.bbs_mod.utils.joml;
 
-import org.joml.Matrix3d;
 import org.joml.Matrix3f;
-import org.joml.Matrix4d;
 import org.joml.Matrix4f;
 import org.joml.Quaternionf;
 import org.joml.Vector3f;
@@ -10,15 +8,9 @@ import org.joml.Vector3f;
 public class Matrices
 {
     public static final Matrix3f EMPTY_3F = new Matrix3f();
-    public static final Matrix3d EMPTY_3D = new Matrix3d();
     public static final Matrix4f EMPTY_4F = new Matrix4f();
-    public static final Matrix4d EMPTY_4D = new Matrix4d();
-
-    /* Temporary matrices that can be used to avoid allocations */
     public static final Matrix3f TEMP_3F = new Matrix3f();
-    public static final Matrix3d TEMP_3D = new Matrix3d();
     public static final Matrix4f TEMP_4F = new Matrix4f();
-    public static final Matrix4d TEMP_4D = new Matrix4d();
 
     private static final Matrix3f rotation = new Matrix3f();
     private static final Vector3f forward = new Vector3f();
@@ -81,14 +73,6 @@ public class Matrices
         return lerp(a, b, t, new Matrix4f());
     }
 
-    /**
-     * Blend two affine matrices by decomposing each into translation, rotation
-     * and scale, and interpolating the parts separately. The endpoints reproduce
-     * the input matrices exactly, which callers rely on: the film's anchor
-     * transition switches from this blend to the raw target matrix when the
-     * segment ends, and anchor targets routinely carry scale (form transforms,
-     * pose bones), so a rotation-only reassembly would snap there.
-     */
     public static Matrix4f lerp(Matrix4f a, Matrix4f b, float t, Matrix4f dest)
     {
         Quaternionf q1 = unscaledRotation(lerpA.set(a), a.getScale(lerpSa), lerpQa);
@@ -101,13 +85,6 @@ public class Matrices
         return dest.translationRotateScale(translation, q1, lerpSa.lerp(lerpSb, t));
     }
 
-    /**
-     * Extract the unit rotation out of a possibly scaled (or mirrored) 3x3 by
-     * dividing the scale back out of its columns. A mirrored matrix folds its
-     * flip into the scale's X sign, so {@code rotation * scale} still rebuilds
-     * the original matrix. Degenerate (near-zero) scales can't hold a rotation,
-     * so they fall back to identity — such a matrix renders collapsed anyway.
-     */
     private static Quaternionf unscaledRotation(Matrix3f m, Vector3f scale, Quaternionf q)
     {
         if (m.determinant() < 0F)

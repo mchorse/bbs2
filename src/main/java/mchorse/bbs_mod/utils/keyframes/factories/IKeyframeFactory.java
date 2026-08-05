@@ -16,12 +16,10 @@ public interface IKeyframeFactory <T>
     public T createEmpty();
 
     /**
-     * Post-process a channel's keyframes right after they deserialized (sorted,
-     * values final). A single value parses in isolation, so factories whose
-     * legacy data migrates lossily against neighbors (the euler branch choice of
-     * an r2 fold) restore cross-keyframe continuity here.
+     * Used to process loaded keyframes to restore euler XYZ continuity after
+     * reading transforms that still have second rotation
      */
-    public default void postProcessLoaded(List<Keyframe<T>> keyframes)
+    public default void processKeyframes(List<Keyframe<T>> keyframes)
     {}
 
     public default boolean compare(Object a, Object b)
@@ -31,21 +29,11 @@ public interface IKeyframeFactory <T>
 
     public T copy(T value);
 
-    /**
-     * Whether values of this type can be folded additively, i.e. serve as a film
-     * animation layer's offset. Non-additive types (links, anchors, items, ...)
-     * are left to the base layer. Additive-capable factories override this.
-     */
-    public default boolean additive()
+    public default boolean isAdditive()
     {
         return false;
     }
 
-    /**
-     * Fold an additive {@code delta} (an offset value) onto {@code base}, scaled
-     * by {@code weight}. The default leaves the base untouched; additive-capable
-     * factories override it. May mutate and return {@code base}.
-     */
     public default T add(T base, T delta, float weight)
     {
         return base;

@@ -177,7 +177,7 @@ public class FilmEditorContext
      */
     public ReplayKeyframes getActiveAnimation(IKeyframeFactory<?> factory)
     {
-        if (this.activeLayer >= 0 && factory != null && !factory.additive())
+        if (this.activeLayer >= 0 && factory != null && !factory.isAdditive())
         {
             return this.replay == null ? null : this.replay.animation;
         }

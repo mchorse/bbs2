@@ -59,7 +59,7 @@ public class PoseKeyframeFactory implements IKeyframeFactory<Pose>
      * the natural neighbor.
      */
     @Override
-    public void postProcessLoaded(List<Keyframe<Pose>> keyframes)
+    public void processKeyframes(List<Keyframe<Pose>> keyframes)
     {
         Map<String, PoseTransform> previous = new HashMap<>();
 
@@ -77,12 +77,12 @@ public class PoseKeyframeFactory implements IKeyframeFactory<Pose>
                 PoseTransform transform = entry.getValue();
                 PoseTransform reference = previous.get(entry.getKey());
 
-                if (transform.foldedRotation && reference != null)
+                if (transform.combinedR2 && reference != null)
                 {
                     Matrices.makeEulerContinuousZYX(transform.rotate, reference.rotate);
                 }
 
-                transform.foldedRotation = false;
+                transform.combinedR2 = false;
             }
 
             previous.clear();

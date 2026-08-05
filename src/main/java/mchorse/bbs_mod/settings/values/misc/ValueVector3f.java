@@ -37,11 +37,6 @@ public class ValueVector3f extends ValueGroup
         return this.vector.set(this.x.get(), this.y.get(), this.z.get());
     }
 
-    public Vector3f evaluateAt(float tick)
-    {
-        return this.vector.set(this.x.evaluateAt(tick), this.y.evaluateAt(tick), this.z.evaluateAt(tick));
-    }
-
     public void set(Vector3f value)
     {
         this.x.set(value.x);

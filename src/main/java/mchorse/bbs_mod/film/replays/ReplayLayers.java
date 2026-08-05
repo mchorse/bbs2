@@ -132,7 +132,7 @@ public class ReplayLayers extends ValueList<ReplayLayer>
     {
         IKeyframeFactory<T> factory = leaf.getFactory();
 
-        if (!factory.additive())
+        if (!factory.isAdditive())
         {
             return;
         }

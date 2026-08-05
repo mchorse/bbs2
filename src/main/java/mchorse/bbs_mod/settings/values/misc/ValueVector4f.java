@@ -40,11 +40,6 @@ public class ValueVector4f extends ValueGroup
         return this.vector.set(this.x.get(), this.y.get(), this.z.get(), this.w.get());
     }
 
-    public Vector4f evaluateAt(float tick)
-    {
-        return this.vector.set(this.x.evaluateAt(tick), this.y.evaluateAt(tick), this.z.evaluateAt(tick), this.w.evaluateAt(tick));
-    }
-
     public void set(Vector4f value)
     {
         this.x.set(value.x);

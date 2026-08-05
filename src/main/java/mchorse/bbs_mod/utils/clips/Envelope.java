@@ -17,9 +17,13 @@ import mchorse.bbs_mod.utils.keyframes.factories.KeyframeFactories;
 
 public class Envelope extends ValueGroup
 {
+    public static final int MODE_NORMAL = 0;
+    public static final int MODE_FADE_IN = 1;
+    public static final int MODE_FADE_OUT = 2;
+    public static final int MODE_FACTOR = 3;
+
     public final ValueBoolean enabled = new ValueBoolean("enabled");
-    /** 0 = normal, 1 = fade in, 2 = fade out, 3 = keyframes */
-    public final ValueInt mode = new ValueInt("mode", 0, 0, 3);
+    public final ValueInt mode = new ValueInt("mode", 0, MODE_NORMAL, MODE_FACTOR);
 
     public final ValueFloat fadeIn = new ValueFloat("fadeIn", 10F);
     public final ValueFloat fadeOut = new ValueFloat("fadeOut", 10F);
@@ -27,11 +31,6 @@ public class Envelope extends ValueGroup
     public final Interpolation pre = new Interpolation("pre", Interpolations.MAP);
     public final Interpolation post = new Interpolation("post", Interpolations.MAP);
 
-    /**
-     * The keyframes mode's factor — a regular animatable property whose
-     * embedded track drives the envelope over the clip's relative time (the UI
-     * seeds a 0→1 ramp when the mode is first enabled).
-     */
     public final ValueDouble factor = new ValueDouble("factor", 1D);
 
     public Envelope(String id)
@@ -54,8 +53,8 @@ public class Envelope extends ValueGroup
 
     public float getStartDuration(int duration)
     {
-        if (this.mode.get() == 1) return this.fadeIn.get() <= 0 ? duration : this.fadeIn.get();
-        else if (this.mode.get() == 2) return 0;
+        if (this.mode.get() == MODE_FADE_IN) return this.fadeIn.get() <= 0 ? duration : this.fadeIn.get();
+        else if (this.mode.get() == MODE_FADE_OUT) return 0;
 
         return this.fadeIn.get();
     }
@@ -67,8 +66,8 @@ public class Envelope extends ValueGroup
 
     public float getEndDuration(int duration)
     {
-        if (this.mode.get() == 1) return duration;
-        else if (this.mode.get() == 2) return duration - (this.fadeOut.get() <= 0 ? duration : this.fadeOut.get());
+        if (this.mode.get() == MODE_FADE_IN) return duration;
+        else if (this.mode.get() == MODE_FADE_OUT) return duration - (this.fadeOut.get() <= 0 ? duration : this.fadeOut.get());
 
         return duration - this.fadeOut.get();
     }
@@ -87,7 +86,7 @@ public class Envelope extends ValueGroup
     {
         float envelope = 0;
 
-        if (this.mode.get() == 3)
+        if (this.mode.get() == MODE_FACTOR)
         {
             envelope = this.factor.evaluateAt(tick).floatValue();
         }

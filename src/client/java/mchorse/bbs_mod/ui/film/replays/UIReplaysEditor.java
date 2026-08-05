@@ -1138,7 +1138,7 @@ public class UIReplaysEditor extends UIElement
 
         for (UIKeyframeSheet sheet : sheets)
         {
-            if (sheet.property instanceof BaseKeyframeFactoryValue<?> property && property.getFactory().additive())
+            if (sheet.property instanceof BaseKeyframeFactoryValue<?> property && property.getFactory().isAdditive())
             {
                 String path = FormUtils.getPropertyPath(property);
 

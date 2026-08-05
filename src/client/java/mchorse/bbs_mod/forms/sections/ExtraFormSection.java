@@ -56,8 +56,8 @@ public class ExtraFormSection extends FormSection
         TrailForm trail = new TrailForm();
         FramebufferForm framebuffer = new FramebufferForm();
 
-        billboard.texture.set(Link.assets("textures/error.png"));
-        extruded.texture.set(Link.assets("textures/error.png"));
+        billboard.texture.set(Link.ERROR);
+        extruded.texture.set(Link.ERROR);
         block.blockState.set(Blocks.GRASS_BLOCK.getDefaultState());
         item.stack.set(new ItemStack(Items.STICK));
 

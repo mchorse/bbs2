@@ -363,7 +363,7 @@ public class KeyframeChannel <T> extends ValueList<Keyframe<T>>
 
         if (factory != null)
         {
-            factory.postProcessLoaded(this.getKeyframes());
+            factory.processKeyframes(this.getKeyframes());
         }
     }
 

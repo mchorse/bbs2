@@ -72,16 +72,6 @@ public class MapFactory <T, D> implements IFactory<T, D>
         throw new IllegalStateException("Object " + object.getClass() + " is not part of this factory!");
     }
 
-    public Class<? extends T> getTypeClass(String type)
-    {
-        return this.getTypeClass(Link.create(type));
-    }
-
-    public Class<? extends T> getTypeClass(Link type)
-    {
-        return this.factory.get(type);
-    }
-
     @Override
     public T create(Link type)
     {

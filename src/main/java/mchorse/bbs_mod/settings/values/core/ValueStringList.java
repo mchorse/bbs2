@@ -7,9 +7,6 @@ import mchorse.bbs_mod.settings.values.base.BaseValueBasic;
 import java.util.ArrayList;
 import java.util.List;
 
-/**
- * An ordered list of plain strings that serializes to a string {@link ListType}.
- */
 public class ValueStringList extends BaseValueBasic<List<String>>
 {
     public ValueStringList(String id)
@@ -17,10 +14,6 @@ public class ValueStringList extends BaseValueBasic<List<String>>
         super(id, new ArrayList<>());
     }
 
-    /**
-     * Silently empty the list. Owners whose serialized form omits
-     * default-valued properties call this before re-reading data.
-     */
     public void resetToDefault()
     {
         this.value.clear();

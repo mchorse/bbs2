@@ -195,11 +195,6 @@ public class BBSSettings
 		return 1F;
 	}
 
-	/**
-	 * Returns the user-configured default shape for newly created keyframes. Falls back to
-	 * {@link KeyframeShape#SQUARE} before settings are registered or if the stored ordinal
-	 * is out of range (e.g. after the enum shrinks in a future version).
-	 */
 	public static KeyframeShape getDefaultKeyframeShape()
 	{
 		if (keyframeDefaultShape == null)

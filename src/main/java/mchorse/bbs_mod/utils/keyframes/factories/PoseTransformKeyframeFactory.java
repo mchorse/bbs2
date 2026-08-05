@@ -44,13 +44,13 @@ public class PoseTransformKeyframeFactory implements IKeyframeFactory<PoseTransf
     }
 
     @Override
-    public void postProcessLoaded(List<Keyframe<PoseTransform>> keyframes)
+    public void processKeyframes(List<Keyframe<PoseTransform>> keyframes)
     {
         TransformKeyframeFactory.restoreRotationContinuity(keyframes);
     }
 
     @Override
-    public boolean additive()
+    public boolean isAdditive()
     {
         return true;
     }
@@ -70,8 +70,6 @@ public class PoseTransformKeyframeFactory implements IKeyframeFactory<PoseTransf
         {
             TransformKeyframeFactory.bezierLerp(this.i, a, b, x);
 
-            /* The extras have no graph-editable handles, so they keep the
-             * hermite fallback bezier always used for them */
             this.i.lerpExtras(preA.getValue(), a.getValue(), b.getValue(), postB.getValue(), interpolation, x);
 
             return this.i;

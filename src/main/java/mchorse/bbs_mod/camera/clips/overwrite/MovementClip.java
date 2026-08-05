@@ -84,14 +84,14 @@ public class MovementClip extends ComponentClip
     {
         /* Active components overwrite the camera; a disabled one adds on top of the camera
          * accumulated from lower clips, or passes it through unchanged on the base clip */
-        position.point.x = this.applyProperty(context.count, 0, position.point.x, this.x.get());
-        position.point.y = this.applyProperty(context.count, 1, position.point.y, this.y.get());
-        position.point.z = this.applyProperty(context.count, 2, position.point.z, this.z.get());
+        position.point.x = this.applyProperty(context.clipsApplied, 0, position.point.x, this.x.get());
+        position.point.y = this.applyProperty(context.clipsApplied, 1, position.point.y, this.y.get());
+        position.point.z = this.applyProperty(context.clipsApplied, 2, position.point.z, this.z.get());
 
-        position.angle.yaw = (float) this.applyProperty(context.count, 3, position.angle.yaw, this.yaw.get());
-        position.angle.pitch = (float) this.applyProperty(context.count, 4, position.angle.pitch, this.pitch.get());
-        position.angle.roll = (float) this.applyProperty(context.count, 5, position.angle.roll, this.roll.get());
-        position.angle.fov = (float) this.applyProperty(context.count, 6, position.angle.fov, this.fov.get());
+        position.angle.yaw = (float) this.applyProperty(context.clipsApplied, 3, position.angle.yaw, this.yaw.get());
+        position.angle.pitch = (float) this.applyProperty(context.clipsApplied, 4, position.angle.pitch, this.pitch.get());
+        position.angle.roll = (float) this.applyProperty(context.clipsApplied, 5, position.angle.roll, this.roll.get());
+        position.angle.fov = (float) this.applyProperty(context.clipsApplied, 6, position.angle.fov, this.fov.get());
 
         float distance = this.distance.get();
 

@@ -14,11 +14,6 @@ public class TransformKeyframeFactory implements IKeyframeFactory<Transform>
 {
     private Transform i = new Transform();
 
-    /**
-     * Interpolate all nine transform components with the keyframes' per-axis
-     * bezier handles — the graph editor edits one handle pair per component, so
-     * unlike the value-based interpolation path this one can honor them.
-     */
     static void bezierLerp(Transform target, Keyframe<? extends Transform> a, Keyframe<? extends Transform> b, float x)
     {
         for (int i = 0; i < Transform.COMPONENTS; i++)
@@ -33,12 +28,6 @@ public class TransformKeyframeFactory implements IKeyframeFactory<Transform>
         }
     }
 
-    /**
-     * Re-branch each r2-folded keyframe's euler toward its predecessor so the
-     * channel interpolates the same arcs the removed two-rotation pipeline swept.
-     * Values without the fold flag are left untouched (their branch is authored)
-     * but still serve as reference anchors.
-     */
     static void restoreRotationContinuity(List<? extends Keyframe<? extends Transform>> keyframes)
     {
         Transform previous = null;
@@ -52,12 +41,12 @@ public class TransformKeyframeFactory implements IKeyframeFactory<Transform>
                 continue;
             }
 
-            if (value.foldedRotation && previous != null)
+            if (value.combinedR2 && previous != null)
             {
                 Matrices.makeEulerContinuousZYX(value.rotate, previous.rotate);
             }
 
-            value.foldedRotation = false;
+            value.combinedR2 = false;
             previous = value;
         }
     }
@@ -94,13 +83,13 @@ public class TransformKeyframeFactory implements IKeyframeFactory<Transform>
     }
 
     @Override
-    public void postProcessLoaded(List<Keyframe<Transform>> keyframes)
+    public void processKeyframes(List<Keyframe<Transform>> keyframes)
     {
         restoreRotationContinuity(keyframes);
     }
 
     @Override
-    public boolean additive()
+    public boolean isAdditive()
     {
         return true;
     }

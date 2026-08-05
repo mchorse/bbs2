@@ -3,7 +3,6 @@ package mchorse.bbs_mod.utils.clips;
 import mchorse.bbs_mod.camera.clips.ClipFactoryData;
 import mchorse.bbs_mod.data.types.BaseType;
 import mchorse.bbs_mod.data.types.ListType;
-import mchorse.bbs_mod.data.types.MapType;
 import mchorse.bbs_mod.settings.values.base.BaseValue;
 import mchorse.bbs_mod.settings.values.core.ValueGroup;
 import mchorse.bbs_mod.utils.MathUtils;
@@ -39,12 +38,7 @@ public class Clips extends ValueGroup
         {
             for (Clip newClip : this.clips)
             {
-                float a1 = clip.tick.get();
-                float a2 = a1 + clip.duration.get();
-                float b1 = newClip.tick.get();
-                float b2 = b1 + newClip.duration.get();
-
-                if (layer == newClip.layer.get() && MathUtils.isInside(a1, a2, b1, b2))
+                if (layer == newClip.layer.get() && clip.isInside(newClip))
                 {
                     layer += 1;
 
@@ -75,7 +69,7 @@ public class Clips extends ValueGroup
                 }
 
                 boolean sameLayer = clip.layer.get() == otherClip.layer.get();
-                boolean intersects = MathUtils.isInside(clip.tick.get(), clip.tick.get() + clip.duration.get(), otherClip.tick.get(), otherClip.tick.get() + otherClip.duration.get());
+                boolean intersects = clip.isInside(otherClip);
 
                 if (sameLayer && intersects)
                 {

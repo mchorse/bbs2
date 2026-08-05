@@ -12,33 +12,18 @@ import org.joml.Vector3f;
 
 public class Transform implements IMapSerializable
 {
-    private static final Vector3f DEFAULT_SCALE = new Vector3f(1F, 1F, 1F);
-
     public static final Transform DEFAULT = new Transform();
 
-    /**
-     * How many scalar components a transform has when addressed by index:
-     * translate x/y/z (0-2), scale x/y/z (3-5), rotate x/y/z (6-8). The order
-     * is shared by the graph editor's component switches and the per-axis
-     * bezier handles stored on keyframes.
-     */
-    public static final int COMPONENTS = 9;
+    private static final Vector3f DEFAULT_SCALE = new Vector3f(1F, 1F, 1F);
 
-    /**
-     * Component indexes whose values change sign when a transform is mirrored
-     * by {@link #flip()}: translate X (0), rotate Y (7) and rotate Z (8).
-     */
+    public static final int COMPONENTS = 9;
     public static final int[] FLIPPED_COMPONENTS = {0, 7, 8};
 
     public final Vector3f translate = new Vector3f();
     public final Vector3f scale = new Vector3f(DEFAULT_SCALE);
     public final Vector3f rotate = new Vector3f();
 
-    /* Set when fromData folded a legacy r2 into rotate: the decomposition picks a
-     * canonical euler branch with no regard for neighboring keyframes, so channel
-     * loading runs an euler-continuity pass over flagged values (and only those -
-     * hand-authored multi-turn eulers must never be rewritten). Never serialized. */
-    public transient boolean foldedRotation;
+    public transient boolean combinedR2;
 
     public float getComponent(int component)
     {
@@ -140,7 +125,7 @@ public class Transform implements IMapSerializable
         this.translate.set(0, 0, 0);
         this.scale.set(1, 1, 1);
         this.rotate.set(0, 0, 0);
-        this.foldedRotation = false;
+        this.combinedR2 = false;
     }
 
     public Matrix3f createRotationMatrix()
@@ -231,10 +216,7 @@ public class Transform implements IMapSerializable
         this.scale.set(DataStorageUtils.vector3fFromData(data.getList("s"), DEFAULT_SCALE));
         this.rotate.set(DataStorageUtils.vector3fFromData(data.getList("r")));
 
-        /* Legacy second rotation ("gizmo space" edits) folds into the single rotate,
-         * matching the removed render order (rotate first, then rotate2, both local).
-         * NB: matrix trig means radians - degree-storing consumers (armor slots)
-         * must convert the data before handing it here. */
+        /* Combine r and r2 */
         if (data.has("r2"))
         {
             Vector3f r2 = DataStorageUtils.vector3fFromData(data.getList("r2"));
@@ -246,7 +228,7 @@ public class Transform implements IMapSerializable
                     .rotateZ(r2.z).rotateY(r2.y).rotateX(r2.x)
                     .getEulerAnglesZYX(this.rotate);
 
-                this.foldedRotation = true;
+                this.combinedR2 = true;
             }
         }
     }
