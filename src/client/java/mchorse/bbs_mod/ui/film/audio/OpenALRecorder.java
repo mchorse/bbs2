@@ -5,9 +5,12 @@ import org.lwjgl.BufferUtils;
 import org.lwjgl.openal.AL10;
 import org.lwjgl.openal.ALC10;
 import org.lwjgl.openal.ALC11;
+import org.lwjgl.openal.ALUtil;
 import org.lwjgl.system.MemoryUtil;
 
 import java.nio.ByteBuffer;
+import java.util.Collections;
+import java.util.List;
 import java.util.function.Consumer;
 
 public class OpenALRecorder implements Runnable
@@ -16,11 +19,12 @@ public class OpenALRecorder implements Runnable
     private static final int FORMAT = AL10.AL_FORMAT_MONO16;
     private static final int BUFFER_SAMPLES = SAMPLE_RATE;
 
-    /** Rolling history of peak amplitudes (0..1) for the live waveform display. */
+    private static final String OPENAL_SOFT_PREFIX = "OpenAL Soft on ";
+
     private static final int WAVEFORM_RESOLUTION = 256;
-    /** Peaks pushed per poll; sets how fast the waveform scrolls regardless of chunk size. */
     private static final int WAVEFORM_POINTS_PER_POLL = 8;
 
+    private String device;
     private long captureDevice;
     private ByteBuffer buffer;
     private boolean running = true;
@@ -33,8 +37,33 @@ public class OpenALRecorder implements Runnable
     private final float[] waveformAverage = new float[WAVEFORM_RESOLUTION];
     private int waveformHead;
 
-    public OpenALRecorder(Consumer<Wave> consumer)
+    public static List<String> listCaptureDevices()
     {
+        List<String> devices = ALUtil.getStringList(0L, ALC11.ALC_CAPTURE_DEVICE_SPECIFIER);
+
+        return devices == null ? Collections.emptyList() : devices;
+    }
+
+    public static String defaultCaptureDevice()
+    {
+        String s = ALC11.alcGetString(0L, ALC11.ALC_CAPTURE_DEFAULT_DEVICE_SPECIFIER);
+
+        return s == null ? "" : s;
+    }
+
+    public static String displayName(String deviceName)
+    {
+        if (deviceName != null && deviceName.startsWith(OPENAL_SOFT_PREFIX))
+        {
+            return deviceName.substring(OPENAL_SOFT_PREFIX.length());
+        }
+
+        return deviceName;
+    }
+
+    public OpenALRecorder(String device, Consumer<Wave> consumer)
+    {
+        this.device = device;
         this.consumer = consumer;
     }
 
@@ -57,6 +86,7 @@ public class OpenALRecorder implements Runnable
     {
         return this.volume;
     }
+
     public synchronized float[][] getWaveform(float[][] out)
     {
         int n = this.waveformPeak.length;
@@ -77,10 +107,6 @@ public class OpenALRecorder implements Runnable
         return out;
     }
 
-    /**
-     * Downsample the freshly captured chunk into {@link #WAVEFORM_POINTS_PER_POLL} buckets,
-     * recording the peak and mean absolute amplitude of each, and append them to the history.
-     */
     private synchronized void captureWaveform(ByteBuffer chunk, int available)
     {
         int per = Math.max(1, available / WAVEFORM_POINTS_PER_POLL);
@@ -115,6 +141,11 @@ public class OpenALRecorder implements Runnable
         if (defaultDeviceName == null)
         {
             throw new IllegalStateException("No capture devices available.");
+        }
+
+        if (this.device != null && !this.device.isEmpty())
+        {
+            defaultDeviceName = this.device;
         }
 
         this.captureDevice = ALC11.alcCaptureOpenDevice(defaultDeviceName, SAMPLE_RATE, FORMAT, BUFFER_SAMPLES);
