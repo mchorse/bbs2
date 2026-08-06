@@ -50,3 +50,7 @@ ffmpeg/
 # Grok memories
 
 .grok/
+
+# Python
+
+*__pycache__
