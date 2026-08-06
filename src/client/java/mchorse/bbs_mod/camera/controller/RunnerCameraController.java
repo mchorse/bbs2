@@ -83,9 +83,6 @@ public class RunnerCameraController extends CameraWorkCameraController
 
         Clip clip = this.panel.cameraEditor.getClip();
 
-        /* When editing a camera clip and the cursor rests on its exclusive end
-         * boundary, show (and thus allow editing of) the clip's final point /
-         * keyframe — which otherwise belongs to the next clip's first frame. */
         if (clip instanceof CameraClip cameraClip && ticks == clip.tick.get() + clip.duration.get())
         {
             cameraClip.applyLast(this.context, this.position);

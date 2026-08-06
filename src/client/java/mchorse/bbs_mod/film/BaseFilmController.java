@@ -4,36 +4,36 @@ import com.mojang.blaze3d.systems.RenderSystem;
 import io.netty.util.collection.IntObjectHashMap;
 import io.netty.util.collection.IntObjectMap;
 import mchorse.bbs_mod.BBSSettings;
-import mchorse.bbs_mod.client.BBSRendering;
 import mchorse.bbs_mod.camera.data.Point;
+import mchorse.bbs_mod.client.BBSRendering;
 import mchorse.bbs_mod.client.renderer.ModelBlockEntityRenderer;
-import mchorse.bbs_mod.cubic.physics.ModelPhysicsRuntime;
-import mchorse.bbs_mod.entity.ActorEntity;
-import mchorse.bbs_mod.film.replays.Replay;
-import mchorse.bbs_mod.forms.values.ValueAnchor;
-import mchorse.bbs_mod.forms.FormUtils;
-import mchorse.bbs_mod.forms.FormUtilsClient;
-import mchorse.bbs_mod.forms.renderers.FormRenderer;
-import mchorse.bbs_mod.forms.entities.IEntity;
-import mchorse.bbs_mod.forms.entities.MCEntity;
-import mchorse.bbs_mod.forms.entities.StubEntity;
-import mchorse.bbs_mod.forms.forms.Form;
-import mchorse.bbs_mod.forms.forms.BodyPart;
 import mchorse.bbs_mod.cubic.ik.IKControl;
 import mchorse.bbs_mod.cubic.ik.IKControls;
 import mchorse.bbs_mod.cubic.physics.PhysicsControl;
 import mchorse.bbs_mod.cubic.physics.PhysicsControls;
 import mchorse.bbs_mod.cubic.physics.WindControl;
+import mchorse.bbs_mod.entity.ActorEntity;
+import mchorse.bbs_mod.film.replays.Replay;
+import mchorse.bbs_mod.forms.FormUtils;
+import mchorse.bbs_mod.forms.FormUtilsClient;
+import mchorse.bbs_mod.forms.entities.IEntity;
+import mchorse.bbs_mod.forms.entities.MCEntity;
+import mchorse.bbs_mod.forms.entities.StubEntity;
+import mchorse.bbs_mod.forms.forms.BodyPart;
+import mchorse.bbs_mod.forms.forms.Form;
 import mchorse.bbs_mod.forms.forms.ModelForm;
 import mchorse.bbs_mod.forms.forms.utils.Anchor;
-import mchorse.bbs_mod.graphics.Draw;
 import mchorse.bbs_mod.forms.renderers.FormRenderType;
+import mchorse.bbs_mod.forms.renderers.FormRenderer;
 import mchorse.bbs_mod.forms.renderers.FormRenderingContext;
 import mchorse.bbs_mod.forms.renderers.utils.FrameMatrixCache;
 import mchorse.bbs_mod.forms.renderers.utils.MatrixCache;
 import mchorse.bbs_mod.forms.renderers.utils.MatrixCacheEntry;
+import mchorse.bbs_mod.forms.values.ValueAnchor;
+import mchorse.bbs_mod.graphics.Draw;
 import mchorse.bbs_mod.mixin.client.ClientPlayerEntityAccessor;
 import mchorse.bbs_mod.morphing.Morph;
+import mchorse.bbs_mod.settings.values.base.BaseKeyframeFactoryValue;
 import mchorse.bbs_mod.ui.framework.UIBaseMenu;
 import mchorse.bbs_mod.ui.framework.elements.utils.StencilMap;
 import mchorse.bbs_mod.ui.utils.Gizmo;
@@ -46,7 +46,6 @@ import mchorse.bbs_mod.utils.StringUtils;
 import mchorse.bbs_mod.utils.interps.Lerps;
 import mchorse.bbs_mod.utils.joml.Matrices;
 import mchorse.bbs_mod.utils.joml.Vectors;
-import mchorse.bbs_mod.settings.values.base.BaseKeyframeFactoryValue;
 import mchorse.bbs_mod.utils.keyframes.AnimationEvaluator;
 import net.fabricmc.fabric.api.client.rendering.v1.WorldRenderContext;
 import net.minecraft.client.MinecraftClient;
@@ -76,6 +75,11 @@ import java.util.Objects;
 
 public abstract class BaseFilmController
 {
+    private static final FormRenderingContext RENDER_CONTEXT = new FormRenderingContext();
+
+    private static final Matrix4f IDENTITY = new Matrix4f();
+    private static final Vector3f TEMP_VECTOR = new Vector3f();
+
     public final Film film;
 
     public final IntObjectMap<IEntity> entities = new IntObjectHashMap<>();
@@ -83,24 +87,8 @@ public abstract class BaseFilmController
     public boolean paused;
     public int exception = -1;
 
-    private static final Matrix4f IDENTITY = new Matrix4f();
-    private static final Vector3f TEMP_VECTOR = new Vector3f();
-
-    /**
-     * Reused across renderEntity calls to avoid a FormRenderingContext (+ its Camera) allocation
-     * per entity per frame. Safe as a singleton: renderEntity is synchronous and non-reentrant
-     * (form rendering never renders another entity), and {@code set(...)} re-initialises it each
-     * use. The context's own {@code world} MatrixStack is still fresh per call — see set().
-     */
-    private static final FormRenderingContext RENDER_CONTEXT = new FormRenderingContext();
-
     /* Rendering helpers */
 
-    /**
-     * World-space anchor of a camera-relative replay (its tick 0 position plus the
-     * replay's relative offset). Keyframes are stored relative to the film's
-     * relative coordinates, so those are added back to match entity positions.
-     */
     private static Vector3d getCameraRelativeAnchor(Replay replay)
     {
         Vector3d anchor = new Vector3d(
@@ -302,8 +290,6 @@ public abstract class BaseFilmController
 
         if (matrix != null)
         {
-            /* LOCAL strips the bone's scale (the gizmo must not inherit it, the
-             * form editor does the same); WORLD keeps only the position. */
             if (space == TransformSpace.LOCAL) matrix = MatrixStackUtils.stripScale(matrix);
             else if (space == TransformSpace.WORLD) matrix = new Matrix4f().translation(matrix.getTranslation(new Vector3f()));
 
@@ -312,8 +298,6 @@ public abstract class BaseFilmController
 
             if (stencilMap == null)
             {
-                /* The visual is drawn later, in the panel's UI pass (see
-                 * Gizmo#renderInterface) — here we only snapshot its placement. */
                 Gizmo.INSTANCE.captureVisual(stack);
             }
             else
@@ -326,13 +310,6 @@ public abstract class BaseFilmController
         }
     }
 
-    /**
-     * The replay's "axes preview" (a secondary bone): plain, non-interactive
-     * cool axes via {@link Draw#coolerAxes} — not the editing gizmo. Resolves the
-     * bone matrix exactly like {@link #renderAxes} and applies the same
-     * distance scaling the gizmo uses, so the preview keeps a constant on-screen
-     * size and matches the gizmo's axes.
-     */
     private static void renderPreviewAxes(String bone, TransformSpace space, Form form, IEntity entity, float transition, MatrixStack stack)
     {
         String mapKey = bone;
@@ -370,15 +347,6 @@ public abstract class BaseFilmController
         stack.pop();
     }
 
-    /**
-     * Draw the editing gizmo for the form's anchor offset. The anchor is applied
-     * as {@code parent.mul(transform)} in {@link #getTotalMatrix}, so the gizmo
-     * sits at that resolved matrix {@code full} (already computed as the entity's
-     * render target) and edits {@code form.anchor.transform}. The space toggle
-     * mirrors {@link #renderAxes}: LOCAL keeps the anchor's own orientation,
-     * WORLD axis-aligns it, PARENT uses the attachment's orientation at the
-     * anchor's position.
-     */
     private static void renderAnchorGizmo(IntObjectMap<IEntity> entities, IEntity entity, Matrix4f full, Matrix4f defaultMatrix, double cx, double cy, double cz, float transition, TransformSpace space, StencilMap stencilMap, MatrixStack stack)
     {
         Form form = entity.getForm();
@@ -411,8 +379,6 @@ public abstract class BaseFilmController
 
         if (stencilMap == null)
         {
-            /* The visual is drawn later, in the panel's UI pass (see
-             * Gizmo#renderInterface) — here we only snapshot its placement. */
             Gizmo.INSTANCE.captureVisual(stack);
         }
         else
@@ -424,13 +390,6 @@ public abstract class BaseFilmController
         stack.pop();
     }
 
-    /**
-     * Draw the editing gizmo for the replay's own placement (position + yaw). Unlike the
-     * bone/anchor gizmos it is world-axis-aligned — its handles edit the replay's world-space
-     * {@code x/y/z} and its Y ring the replay's yaw, so the gizmo carries only the entity's
-     * translation, no orientation. That keeps the translate Jacobian and rotate axes identity
-     * (the drag needs no numeric sampler), matching the replay properties being world-space.
-     */
     private static void renderEntityGizmo(Matrix4f defaultMatrix, StencilMap stencilMap, MatrixStack stack)
     {
         if (defaultMatrix == null)
@@ -463,7 +422,6 @@ public abstract class BaseFilmController
 
     public static Pair<Matrix4f, Float> getTotalMatrix(IntObjectMap<IEntity> entities, Anchor value, Matrix4f defaultMatrix, double cx, double cy, double cz, float transition, int i, boolean fullMatrix)
     {
-        /* Stupid recursion stop, I don't think anyone would need more than that */
         if (i > 5)
         {
             return new Pair<>(defaultMatrix, 1F);
@@ -512,11 +470,6 @@ public abstract class BaseFilmController
         }
 
         return matrix.mul(anchor.transform.createMatrix());
-    }
-
-    public static Matrix4f getEntityMatrix(IntObjectMap<IEntity> entities, double cameraX, double cameraY, double cameraZ, Anchor anchor, Matrix4f defaultMatrix, float transition, int i)
-    {
-        return getEntityMatrix(entities, cameraX, cameraY, cameraZ, anchor, defaultMatrix, transition, i, false);
     }
 
     public static Matrix4f getEntityMatrix(IntObjectMap<IEntity> entities, double cameraX, double cameraY, double cameraZ, Anchor anchor, Matrix4f defaultMatrix, float transition, int i, boolean fullMatrix)
@@ -591,23 +544,6 @@ public abstract class BaseFilmController
         return matrix;
     }
 
-    /**
-     * Bone transform as composed for the film viewport: the same {@code target}
-     * that {@link #renderEntity} multiplies onto the stack before the bone
-     * matrix from {@link FormUtilsClient#getRenderer(Form)#collectMatrices},
-     * i.e. {@code target.mul(bone)}. This includes replay position, whole-entity
-     * {@code bodyYaw} from {@link #getMatrixForRenderWithRotation}, anchor
-     * chains, etc. — everything that is <em>outside</em> the form's internal
-     * {@code collectMatrices} tree but affects where the gizmo is drawn.
-     *
-     * @param cameraX camera position X (same convention as {@link #renderEntity})
-     * @param cameraY camera position Y
-     * @param cameraZ camera position Z
-     * @param bonePath matrix-cache key of the bone ({@code [formPath/]<bone>})
-     * @param useBoneMatrix if {@code true}, use the rotation-bearing bone matrix;
-     *                      if {@code false}, use the origin-only matrix (matches
-     *                      GLOBAL gizmo mode in {@link #renderAxes})
-     */
     public static Matrix4f getGizmoBoneCompositeMatrix(
         IntObjectMap<IEntity> entities,
         IEntity entity,
@@ -618,18 +554,12 @@ public abstract class BaseFilmController
         float transition,
         String bonePath,
         boolean useBoneMatrix
-    )
-    {
+    ) {
         Matrix4f matrix = getBoneCompositeMatrix(entities, entity, replay, cameraX, cameraY, cameraZ, transition, bonePath, useBoneMatrix);
 
         return matrix == null ? null : MatrixStackUtils.stripScale(matrix);
     }
 
-    /**
-     * The same composite as {@link #getGizmoBoneCompositeMatrix} but with the bone's scale kept.
-     * The gizmo drops scale on purpose (a gizmo must not inherit it); world-space transform capture
-     * needs the full matrix, so it goes through this variant instead.
-     */
     public static Matrix4f getBoneCompositeMatrix(
         IntObjectMap<IEntity> entities,
         IEntity entity,
@@ -690,14 +620,6 @@ public abstract class BaseFilmController
         return new Matrix4f(target).mul(bone);
     }
 
-    /**
-     * The anchor's resolved world matrix as composed for the film viewport — the
-     * same {@code target} {@link #renderEntity} renders the form with, i.e.
-     * {@code getTotalMatrix(form.anchor)}. Used by the gizmo drag to numerically
-     * sample how {@code form.anchor.transform} maps to world position/rotation
-     * (the counterpart of {@link #getGizmoBoneCompositeMatrix} for the anchor,
-     * with no bone multiply since the anchor moves the whole form).
-     */
     public static Matrix4f getGizmoAnchorCompositeMatrix(
         IntObjectMap<IEntity> entities,
         IEntity entity,
@@ -822,12 +744,6 @@ public abstract class BaseFilmController
         }
     }
 
-    /**
-     * The form an entity is created with. Playback controllers work on a copy
-     * so the replay's data stays untouched; the film editor overrides this to
-     * share the replay's live form, keeping edits to its embedded animation
-     * tracks immediately visible.
-     */
     protected Form getEntityForm(Replay replay)
     {
         return FormUtils.copy(replay.form.get());
@@ -951,12 +867,6 @@ public abstract class BaseFilmController
                             player.setSneaking(sneaking);
                             player.setOnGround(grounded);
 
-                            /* First person teleports the player from keyframes instead of walking it, so vanilla's
-                             * stride distance (the view-bobbing amplitude) is computed from a zero velocity and stays
-                             * flat. Re-derive it from the actual per-tick displacement (the same source as the limb
-                             * animation) with vanilla's own easing. prevStrideDistance already holds last tick's value
-                             * (snapshotted by the player tick), so only the current one is advanced — keeping the bob
-                             * smooth between frames. */
                             float dx = (float) (player.getX() - player.prevX);
                             float dz = (float) (player.getZ() - player.prevZ);
                             float stride = grounded ? Math.min(0.1F, (float) Math.sqrt(dx * dx + dz * dz)) : 0F;
@@ -1013,12 +923,10 @@ public abstract class BaseFilmController
             float delta = this.getTransition(entity, transition);
             int tick = replay.getTick(this.getTick());
 
-            /* Apply the replay's form animation (base cluster plus additive layers) onto the rendered form */
             Form form1 = entity.getForm();
             replay.applyAnimation(form1, tick + delta);
             this.applyTargetOverrides(replay, form1, tick + delta, delta);
 
-            /* Replay-level display properties (name tag, shadow) animate the same way */
             for (BaseKeyframeFactoryValue<?> property : replay.getDisplayProperties())
             {
                 AnimationEvaluator.evaluate(property, tick + delta);
@@ -1071,9 +979,6 @@ public abstract class BaseFilmController
 
     public void update(Replay replay, Form root, float tick, float transition)
     {
-        /* Target overrides read the properties' runtime values, so the animation
-         * cluster must be applied first (startRenderFrame already does this before
-         * its direct applyTargetOverrides calls). */
         replay.applyAnimation(root, tick);
         this.applyTargetOverrides(replay, root, tick, transition);
     }
@@ -1089,12 +994,6 @@ public abstract class BaseFilmController
         this.applyFormTargetOverrides(root, tick, transition);
     }
 
-    /**
-     * Layer the animated IK/physics/wind control and target properties of every
-     * model form in the tree into the transient renderer override maps. These
-     * properties only have an effect while animated — a static value means "no
-     * override, use the form's ik/physics config".
-     */
     private void applyFormTargetOverrides(Form form, float tick, float transition)
     {
         if (form instanceof ModelForm modelForm)
@@ -1156,11 +1055,6 @@ public abstract class BaseFilmController
         }
     }
 
-    private enum TargetKind
-    {
-        IK, POLE
-    }
-
     private void applyOverride(ModelForm modelForm, ValueAnchor target, float tick, float transition, TargetKind kind)
     {
         if (target.getRuntimeValue() == null)
@@ -1187,11 +1081,6 @@ public abstract class BaseFilmController
             case POLE -> modelForm.poleTargetWeights;
         };
 
-        /* Resolve the BOUND side at its full position with a 0..1 fade weight, mirroring
-         * applyPhysicsTarget: feeding the fading anchor straight to getTotalMatrix would
-         * lerp the position from world origin across a "None" key, yanking the pole/target
-         * to (0,0,0). The applier eases the override in/out from the config position by the
-         * weight instead, so a fade glides from where the bone already is. */
         Anchor resolve;
         float weight;
 
@@ -1224,13 +1113,6 @@ public abstract class BaseFilmController
         weights.put(targetId, weight);
     }
 
-    /**
-     * Physics target override with fade support. Unlike the IK/pole targets this also resolves a fade
-     * <em>weight</em>: when the binding crosses a no-target keyframe the shared anchor interpolation lerps the
-     * resolved matrix from world origin, which yanks the chain to (0,0,0). Instead we resolve the bound side at
-     * its full position and hand the physics solver a 0..1 weight so it can ease the chain in/out from its own
-     * tip (see {@link ModelPhysicsRuntime}).
-     */
     private void applyPhysicsTarget(ModelForm modelForm, ValueAnchor target, float tick, float transition)
     {
         if (target.getRuntimeValue() == null)
@@ -1326,8 +1208,6 @@ public abstract class BaseFilmController
     {
         RenderSystem.enableDepthTest();
 
-        /* Cache each entity's collectMatrices for this pass — the pose is frozen now
-         * (startRenderFrame has run), so the anchor/gizmo resolutions share one solve. */
         FrameMatrixCache.begin();
 
         try
@@ -1379,5 +1259,10 @@ public abstract class BaseFilmController
     public static enum UpdateMode
     {
         UPDATE, RENDER, PROPERTIES;
+    }
+
+    private enum TargetKind
+    {
+        IK, POLE
     }
 }

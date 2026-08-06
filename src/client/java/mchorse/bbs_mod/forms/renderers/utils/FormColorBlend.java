@@ -7,12 +7,6 @@ public class FormColorBlend
 {
     public static final float BRIGHTEN_STRENGTH = 8F;
 
-    public enum BlendMode
-    {
-        MULTIPLY,
-        BRIGHTEN
-    }
-
     public static void blend(Color base, Color overlay, boolean additive)
     {
         blend(base, overlay, additive ? BlendMode.BRIGHTEN : BlendMode.MULTIPLY);
@@ -49,5 +43,11 @@ public class FormColorBlend
         }
 
         base.a *= a;
+    }
+
+    public enum BlendMode
+    {
+        MULTIPLY,
+        BRIGHTEN
     }
 }

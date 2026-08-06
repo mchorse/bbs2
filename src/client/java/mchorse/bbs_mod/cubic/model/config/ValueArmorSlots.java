@@ -7,9 +7,6 @@ import mchorse.bbs_mod.utils.CollectionUtils;
 import java.util.ArrayList;
 import java.util.List;
 
-/**
- * A variable length list of armor/item attachment slots (held item hosts).
- */
 public class ValueArmorSlots extends ValueList<ValueArmorSlot>
 {
     public ValueArmorSlots(String id)
@@ -32,10 +29,6 @@ public class ValueArmorSlots extends ValueList<ValueArmorSlot>
         return slots;
     }
 
-    /**
-     * Silently empty the list. Owners whose serialized form omits
-     * default-valued properties call this before re-reading data.
-     */
     public void resetToDefault()
     {
         this.list.clear();

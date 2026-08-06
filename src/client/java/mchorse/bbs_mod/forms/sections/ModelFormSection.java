@@ -81,14 +81,6 @@ public class ModelFormSection extends SubFormSection
             return;
         }
 
-        /* a model is a folder under models/, so the list only changes when a folder appears or
-         * disappears -- not when the files inside an existing model are edited. The event type
-         * can't be trusted to tell those apart: pasting a folder collapses CREATED into MODIFIED,
-         * and deleting a model folder fires a single DELETE on the folder, never on the model file
-         * within it. So rather than track add/remove deltas from that stream, reconcile the whole
-         * list against the filesystem (initiate() clears and rebuilds it) whenever a folder-level
-         * change lands. A DELETED path is already gone, so it can't be stat-checked for
-         * isDirectory -- hence the separate test. */
         if (file.isDirectory() || event == WatchDogEvent.DELETED)
         {
             this.initiate();

@@ -32,10 +32,6 @@ public class MorphRenderer
     {
         if (hidePlayer)
         {
-            /* In the film editor the operator's own player is out of frame (the editor camera skips it,
-             * like a first-person view would), but Iris still draws it into the shadow map - so it casts
-             * a shader shadow with no visible caster. Drop it from the shadow pass while the editor is
-             * open; the scene actors are rendered elsewhere (BaseFilmController) and keep their shadows. */
             if (BBSRendering.isIrisShadowPass())
             {
                 return true;

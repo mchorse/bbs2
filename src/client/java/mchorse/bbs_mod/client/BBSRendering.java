@@ -45,9 +45,6 @@ import net.minecraft.client.util.Window;
 import net.minecraft.client.util.math.MatrixStack;
 import org.lwjgl.opengl.GL11;
 import org.lwjgl.opengl.GL30;
-import org.slf4j.Logger;
-
-import com.mojang.logging.LogUtils;
 
 import java.io.File;
 import java.util.Collections;
@@ -154,11 +151,6 @@ public class BBSRendering
         return customSize && renderingWorld;
     }
 
-    public static boolean isCustomSize()
-    {
-        return customSize;
-    }
-
     public static void setCustomSize(boolean customSize)
     {
         setCustomSize(customSize, 0, 0);
@@ -169,11 +161,6 @@ public class BBSRendering
         int newWidth = !customSize ? 0 : w;
         int newHeight = !customSize ? 0 : h;
 
-        /* No-op when nothing actually changes. A redundant setCustomSize(false)
-         * — e.g. a film panel disappearing while custom size is already off, which
-         * happens when the dashboard is first lazily created by the teleport/record
-         * keybinds — must NOT resize the vanilla framebuffers: that stalls the GPU
-         * and freezes the screen for a frame even though the state didn't change. */
         if (BBSRendering.customSize == customSize && width == newWidth && height == newHeight)
         {
             return;
@@ -320,11 +307,10 @@ public class BBSRendering
 
             if (width != 0)
             {
-                /* When the film panel is open, the UI draws the preview texture in its block; do not
-                 * blit our framebuffer to the full window or the preview would stretch to full screen. */
                 UIBaseMenu currentMenu = UIScreen.getCurrentMenu();
                 boolean filmPanelShowing = currentMenu instanceof UIDashboard dashboard
                     && dashboard.getPanels().panel instanceof UIFilmPanel;
+
                 if (!filmPanelShowing)
                 {
                     framebuffer.draw(drawW, drawH);
@@ -340,14 +326,6 @@ public class BBSRendering
 
     /* Rendering */
 
-    /**
-     * With the dashboard open, the editor camera can fly inside blocks or far away from the
-     * player, which makes Minecraft's smart (cave) culling hide chunks that should be visible.
-     * When the option is enabled, smart culling is suspended for as long as the dashboard is
-     * open by toggling the same {@link MinecraftClient#chunkCullingEnabled} flag the F3 debug
-     * combo toggles. Flipping the flag (instead of patching WorldRenderer#setupTerrain) also
-     * covers Sodium, whose terrain setup reads the same flag.
-     */
     private static void updateChunkCulling(MinecraftClient mc)
     {
         boolean suspend = BBSSettings.disableSmartCulling.get() && UIScreen.getCurrentMenu() instanceof UIDashboard;
@@ -442,12 +420,6 @@ public class BBSRendering
             exportFramebuffer.unbind();
         }
 
-        /* The export framebuffer is rendered at the display's native resolution, which on
-         * HiDPI screens (such as Retina) is larger than the requested video size. Downscale
-         * it into the export texture with a linear blit so the recording stays at the
-         * resolution the user asked for (and gains free supersampling). A plain
-         * glCopyTexSubImage2D can't rescale, so it would copy the full-size frame and
-         * overflow the video recorder's frame buffer (macOS crashes in storeVecColor_BGR_UB). */
         int prevRead = GL30.glGetInteger(GL30.GL_READ_FRAMEBUFFER_BINDING);
         int prevDraw = GL30.glGetInteger(GL30.GL_DRAW_FRAMEBUFFER_BINDING);
 
@@ -647,10 +619,6 @@ public class BBSRendering
         return IrisUtils.getShadersRawLanguageMap(language);
     }
 
-    /**
-     * Snapshot the current shader pack's options menu for the curve picker, or {@code null} when
-     * Iris is absent or no pack is loaded.
-     */
     public static ShaderMenu buildShaderMenu()
     {
         if (!iris)
@@ -663,17 +631,6 @@ public class BBSRendering
 
     /* Curves */
 
-    /**
-     * Find a curve channel value from whatever is currently applying camera clips.
-     *
-     * The camera work controller (film editor's runner or the play camera) is checked
-     * first, but during world playback there often is NO such controller — the play
-     * film hotkey plays without camera, and first person films never create one. In
-     * those cases the film controllers playing in the world still apply their curve
-     * clips every render frame (see {@link WorldFilmController#render}), so fall back
-     * to their contexts. Without this fallback, curve effects (sun rotation, brightness,
-     * weather, chroma sky) only worked in the dashboard.
-     */
     private static Double getCurveValue(String key)
     {
         if (!MinecraftClient.getInstance().isOnThread())
@@ -709,11 +666,6 @@ public class BBSRendering
         return null;
     }
 
-    /**
-     * Colour-channel counterpart of {@link #getCurveValue(String)} — chroma sky and any
-     * other ARGB curve live in a separate map ({@link CurveClip#getColorValues}), so they
-     * need their own lookup with the same camera-then-world fallback.
-     */
     private static Integer getCurveColorValue(String key)
     {
         if (!MinecraftClient.getInstance().isOnThread())

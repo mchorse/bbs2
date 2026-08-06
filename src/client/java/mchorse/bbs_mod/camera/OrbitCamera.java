@@ -37,7 +37,6 @@ public class OrbitCamera
     });
     public float fov;
 
-    /* The state the input drives; position/rotation/fov smoothly chase these. */
     protected final Vector3d targetPosition = new Vector3d();
     protected final Vector3f targetRotation = new Vector3f();
     protected float targetFov;
@@ -77,25 +76,11 @@ public class OrbitCamera
         this.syncTarget();
     }
 
-    /**
-     * Snap the smoothing target onto the current state, so the camera doesn't
-     * glide when it's being synced rather than driven by input.
-     */
     protected void syncTarget()
     {
         this.targetPosition.set(this.position);
         this.targetRotation.set(this.rotation);
         this.targetFov = this.fov;
-    }
-
-    public Vector3i getVelocityPosition()
-    {
-        return this.velocityPosition;
-    }
-
-    public Vector4i getVelocityAngle()
-    {
-        return this.velocityAngle;
     }
 
     public int canStart(UIContext context)
@@ -175,17 +160,11 @@ public class OrbitCamera
         return this.dragging >= 0;
     }
 
-    /**
-     * Calculate the final position.
-     */
     public Vector3d getFinalPosition()
     {
         return this.finalPosition.set(this.position);
     }
 
-    /**
-     * Get looking direction vector.
-     */
     public Vector3f getLook()
     {
         return Matrices.rotation(this.rotation.x, MathUtils.PI - this.rotation.y);
@@ -222,9 +201,6 @@ public class OrbitCamera
         return rotate;
     }
 
-    /**
-     * Drag the mouse Should be called in rendering.
-     */
     public boolean drag(int mouseX, int mouseY)
     {
         float angleFactor = this.getAngleSpeed();
@@ -280,14 +256,6 @@ public class OrbitCamera
         return false;
     }
 
-    /**
-     * Cursor-locked look driven by a raw mouse delta instead of a held-button drag.
-     * With no relevant button held the delta pans the view (yaw/pitch); holding the roll
-     * button (RMB, {@code button == 1}) turns the horizontal delta into roll and the FOV
-     * button (MMB, {@code button == 2}) turns the vertical delta into FOV. This mirrors
-     * {@link #drag(int, int)}'s button mapping for the flight where the cursor is disabled
-     * and no drag can start.
-     */
     public void lockedLook(float dx, float dy, int button)
     {
         float angleFactor = this.getAngleSpeed();
@@ -347,24 +315,6 @@ public class OrbitCamera
             (context.isReleased(positive.getMainKey()) && x > 0) ||
             (context.isReleased(negative.getMainKey()) && x < 0)
         ) {
-            x = 0;
-        }
-
-        return x;
-    }
-
-    protected int getFactor(UIContext context, int positive, int negative, int x)
-    {
-        if (context.isPressed(positive))
-        {
-            x = 1;
-        }
-        else if (context.isPressed(negative))
-        {
-            x = -1;
-        }
-        else if ((context.isReleased(positive) && x > 0) || (context.isReleased(negative) && x < 0))
-        {
             x = 0;
         }
 

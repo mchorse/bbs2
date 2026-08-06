@@ -33,11 +33,9 @@ public class FilmControllerContext
     public String bone2;
     public TransformSpace space2 = TransformSpace.PARENT;
 
-    /** Draw the editing gizmo at the entity's resolved {@code form.anchor} matrix. */
     public boolean anchorGizmo;
     public TransformSpace anchorSpace = TransformSpace.PARENT;
 
-    /** Draw the editing gizmo at the entity's own placement (replay position + yaw). */
     public boolean entityGizmo;
 
     public String nameTag = "";

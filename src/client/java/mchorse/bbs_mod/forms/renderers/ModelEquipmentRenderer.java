@@ -24,22 +24,8 @@ import org.joml.Matrix4f;
 
 import java.util.List;
 
-/**
- * Renders vanilla armor and held items onto a cubic model's configured
- * attachment slots. Both the in-game {@link ModelFormRenderer} and the model
- * editor's viewport preview drive it &mdash; given a capture of the model's bone
- * matrices ({@link ModelInstance#captureMatrices(MatrixCache)}) and the entity
- * whose equipment supplies the pieces, it places each armor piece / item at its
- * slot bone with the slot's transform.
- */
 public class ModelEquipmentRenderer
 {
-    /**
-     * Render the armor piece equipped in {@code type}'s slot at the given
-     * attachment slot's bone. The armor model comes from the entity's equipped
-     * stack (vanilla armor renderer), so the entity must have that slot equipped
-     * and a non-null world (the armor trim lookup reads its registry manager).
-     */
     public static void renderArmor(MatrixCache bones, MatrixStack stack, IEntity target, ArmorType type, ArmorSlot armorSlot, int light)
     {
         Matrix4f matrix = bones.get(armorSlot.group).matrix();
@@ -67,11 +53,6 @@ public class ModelEquipmentRenderer
         }
     }
 
-    /**
-     * Render the item held in {@code slot} (main/off hand) at each of the given
-     * attachment slots' bones. Every slot shows the same held stack; a slot with
-     * an empty stack renders nothing.
-     */
     public static void renderItems(MatrixCache bones, MatrixStack stack, IEntity target, ModelInstance model, EquipmentSlot slot, ModelTransformationMode mode, List<ArmorSlot> items, Color color, int overlay, int light)
     {
         ItemStack itemStack = target.getEquipmentStack(slot);

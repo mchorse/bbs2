@@ -13,16 +13,6 @@ import mchorse.bbs_mod.settings.values.numeric.ValueFloat;
 import mchorse.bbs_mod.utils.pose.Pose;
 import org.joml.Vector3f;
 
-/**
- * A model's {@code config.json} as a typed value tree. This is the single
- * source of truth for the config format: ModelInstance applies it at load
- * time, and the model editor edits and saves it back.
- *
- * <p>Child ids match the config.json keys exactly. Serialization is minimal:
- * keys whose value is at its default are omitted, so per-model dynamic
- * defaults (pose group = model id, texture = model.png) stay in effect
- * for models that never configured them.</p>
- */
 public class ValueModelConfig extends ValueGroup
 {
     public final ValueBoolean procedural = new ValueBoolean("procedural", false);
@@ -37,8 +27,6 @@ public class ValueModelConfig extends ValueGroup
     public final ValuePose sneakingPose = new ValuePose("sneaking_pose", new Pose());
     public final ValueString anchor = new ValueString("anchor", "");
 
-    /* Per-bone properties (hidden, phantom proxy, picking override, mirrored
-     * counterpart), keyed by bone name — see BoneConfig. */
     public final ValueBoneConfigs bones = new ValueBoneConfigs("bones");
     public final ValueArmorSlotMap armorSlots = new ValueArmorSlotMap("armor_slots");
     public final ValueArmorSlot fpMain = new ValueArmorSlot("fp_main");
@@ -96,8 +84,6 @@ public class ValueModelConfig extends ValueGroup
     @Override
     public void fromData(BaseType data)
     {
-        /* serialization omits default-valued keys, so absent keys must
-         * reset to their defaults instead of keeping stale values */
         this.procedural.resetToDefault();
         this.culling.resetToDefault();
         this.onCpu.resetToDefault();
@@ -118,8 +104,6 @@ public class ValueModelConfig extends ValueGroup
 
         super.fromData(data);
 
-        /* configs written before the per-bone rework spread those properties over four
-         * bone-keyed collections that no child value claims — fold them in afterwards */
         if (data.isMap())
         {
             this.bones.migrate(data.asMap());

@@ -43,10 +43,6 @@ public class Recorder extends WorldFilmController
     public ReplayProperties props = new ReplayProperties("props");
     public Inventory inventory = new Inventory("inventory");
 
-    /**
-     * Mobs captured within {@link Film#mobRecordingRadius} when recording started.
-     * Their base attributes are recorded each tick and turned into replays on stop.
-     */
     public final List<RecordedMob> mobs = new ArrayList<>();
 
     public float hp;
@@ -164,8 +160,6 @@ public class Recorder extends WorldFilmController
         {
             Morph morph = Morph.getMorph(player);
 
-            /* This recorder's keyframes are detached from the film, so the film's
-             * relative coordinates must be passed explicitly. */
             this.props.record(this.tick, morph.entity, null, this.film.relativeCoordinates.get());
             this.recordMobs();
         }
@@ -173,10 +167,6 @@ public class Recorder extends WorldFilmController
         super.update();
     }
 
-    /**
-     * Snapshot every living entity (except the recording player) within
-     * {@link Film#mobRecordingRadius} into {@link #mobs}. A radius of {@code 0} disables it.
-     */
     private void captureMobs(ClientPlayerEntity player)
     {
         float radius = this.film.mobRecordingRadius.get();
@@ -211,23 +201,6 @@ public class Recorder extends WorldFilmController
         }
     }
 
-    /**
-     * A mob captured at recording start: its snapshotted {@link MobForm} plus the
-     * keyframes recorded each tick from the live entity it wraps.
-     */
-    public static class RecordedMob
-    {
-        public final MobForm form;
-        public final MCEntity entity;
-        public final ReplayProperties props = new ReplayProperties("props");
-
-        public RecordedMob(MobForm form, Entity mcEntity)
-        {
-            this.form = form;
-            this.entity = new MCEntity(mcEntity);
-        }
-    }
-
     public void render(WorldRenderContext context)
     {
         super.render(context);
@@ -249,5 +222,18 @@ public class Recorder extends WorldFilmController
         }
 
         super.shutdown();
+    }
+
+    public static class RecordedMob
+    {
+        public final MobForm form;
+        public final MCEntity entity;
+        public final ReplayProperties props = new ReplayProperties("props");
+
+        public RecordedMob(MobForm form, Entity mcEntity)
+        {
+            this.form = form;
+            this.entity = new MCEntity(mcEntity);
+        }
     }
 }

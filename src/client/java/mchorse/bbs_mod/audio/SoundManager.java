@@ -17,7 +17,6 @@ import java.io.InputStream;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
-import java.util.Collection;
 import java.util.HashMap;
 import java.util.Iterator;
 import java.util.List;
@@ -32,11 +31,6 @@ public class SoundManager implements IWatchDogListener
     public SoundManager(AssetProvider provider)
     {
         this.provider = provider;
-    }
-
-    public Collection<SoundPlayer> getPlayers()
-    {
-        return this.sounds;
     }
 
     /**

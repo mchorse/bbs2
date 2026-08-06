@@ -38,8 +38,6 @@ public abstract class CameraWorkCameraController implements ICameraController
 
     protected void apply(Camera camera, int ticks, float transition)
     {
-        /* The clip pipeline runs in film space (positions relative to the film's
-         * relative coordinates); the world camera is converted on the way in and out. */
         Point relative = Film.getRelativeCoordinates(this.context.clips);
 
         if (camera != null)
@@ -59,7 +57,6 @@ public abstract class CameraWorkCameraController implements ICameraController
 
         AudioClientClip.manageSounds(this.context);
 
-        /* After sound management, since applyLast() re-runs context.setup() */
         this.applyEditedClipEnd(ticks);
 
         this.position.point.add(relative);
@@ -72,12 +69,6 @@ public abstract class CameraWorkCameraController implements ICameraController
         }
     }
 
-    /**
-     * Hook for letting the clip that's currently being edited render its final
-     * state (at {@code relativeTick == duration}) when the cursor sits on the
-     * clip's exclusive end boundary, which {@link Clips#getClips(int)} excludes.
-     * No-op during playback; only the editor preview controller overrides it.
-     */
     protected void applyEditedClipEnd(int ticks)
     {}
 

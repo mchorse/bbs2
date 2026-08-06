@@ -24,15 +24,6 @@ import org.joml.Vector3d;
 import java.util.Arrays;
 import java.util.List;
 
-/**
- * Blockbuster-style debug overlay: the full world-space path every playing replay
- * follows, one flat HSV-hued line per replay. Shown only while the vanilla F3 debug
- * screen is up and no BBS screen ({@link UIScreen}) is open.
- *
- * <p>The point sampled per tick is the actor's <em>center</em>: its position raised by
- * half its hitbox height. Paths are drawn as plain 1px {@code GL_LINES}, the same 3D pass
- * {@link Films#render} draws into.</p>
- */
 public class ReplayTrajectory
 {
     private static final float FALLBACK_HALF_HEIGHT = 0.9F;
@@ -44,7 +35,6 @@ public class ReplayTrajectory
     {
         MinecraftClient mc = MinecraftClient.getInstance();
 
-        /* Debug-only, and never over a BBS screen */
         if (mc.world == null || !mc.getDebugHud().shouldShowDebugHud() || mc.currentScreen instanceof UIScreen)
         {
             return;
@@ -81,12 +71,10 @@ public class ReplayTrajectory
             {
                 Replay replay = replays.get(i);
 
-                /* Hue from the hash of "<index> <name>", so each replay gets a stable, spread-out color */
                 float hue = Math.floorMod((index + " " + replay.getName()).hashCode(), 360) / 360F;
 
                 index += 1;
 
-                /* Camera-relative replays store no world path — skip */
                 if (replay.relative.get())
                 {
                     continue;
@@ -102,7 +90,6 @@ public class ReplayTrajectory
 
     private static void drawReplay(BufferBuilder builder, Matrix4f matrix, BaseFilmController controller, Replay replay, int replayIndex, double cx, double cy, double cz, float hue)
     {
-        /* A static (untracked) position doesn't move, so there's no line to draw */
         int[] range = range(replay.props.x.getTrack(), replay.props.y.getTrack(), replay.props.z.getTrack());
 
         if (range == null)
@@ -127,7 +114,6 @@ public class ReplayTrajectory
         {
             sample(replay, tick, relative, halfHeight, POINT_B).sub(cx, cy, cz);
 
-            /* One GL line segment per tick (DEBUG_LINES = a pair of vertices) */
             builder.vertex(matrix, (float) POINT_A.x, (float) POINT_A.y, (float) POINT_A.z).color(r, g, b, 1F).next();
             builder.vertex(matrix, (float) POINT_B.x, (float) POINT_B.y, (float) POINT_B.z).color(r, g, b, 1F).next();
 
@@ -135,7 +121,6 @@ public class ReplayTrajectory
         }
     }
 
-    /** The replay's center position (feet + half hitbox height) at {@code tick}, in world space. */
     private static Vector3d sample(Replay replay, int tick, Point relative, double halfHeight, Vector3d out)
     {
         return out.set(
@@ -145,7 +130,6 @@ public class ReplayTrajectory
         );
     }
 
-    /** Half the actor's hitbox height (its live scene entity when present, else a humanoid fallback). */
     private static double halfHitbox(BaseFilmController controller, int replayIndex)
     {
         IEntity entity = controller.getEntities().get(replayIndex);
@@ -153,7 +137,6 @@ public class ReplayTrajectory
         return entity == null ? FALLBACK_HALF_HEIGHT : entity.getPickingHitbox().h / 2D;
     }
 
-    /** The tick span covered by the position channels, or null when none is animated. */
     private static int[] range(KeyframeChannel<Double> x, KeyframeChannel<Double> y, KeyframeChannel<Double> z)
     {
         float first = Float.MAX_VALUE;

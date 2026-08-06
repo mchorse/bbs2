@@ -24,18 +24,6 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 
-/**
- * The model editor's document: one model opened for editing. It pairs the
- * typed config values with a private working-copy {@link ModelInstance}
- * (loaded outside of the model manager's cache, so edits don't leak into
- * what the rest of the game renders).
- *
- * <p>Serialization is asymmetric by design: {@link #toData()} assembles the
- * full picture ({@code config} + {@code model} + {@code animations}) for
- * {@link ModelRepository} to split into files, while {@code fromData} only
- * reads the config values back — the model instance itself is reconstructed
- * by the repository from the asset files.</p>
- */
 public class ModelEditorData extends ValueGroup
 {
     public final ValueModelConfig config = new ValueModelConfig("config");
@@ -67,10 +55,6 @@ public class ModelEditorData extends ValueGroup
         this.format = format;
     }
 
-    /**
-     * Free the working copy's render buffers. Must be called when the
-     * document is discarded.
-     */
     public void delete()
     {
         if (this.model != null)
@@ -79,11 +63,6 @@ public class ModelEditorData extends ValueGroup
         }
     }
 
-    /**
-     * Rebuild the working copy's render buffers. Must be called after any
-     * geometry change (groups, cubes, meshes) for it to show in the viewport,
-     * since the model renders through baked buffers like in the game.
-     */
     public void rebuildBuffers()
     {
         if (this.model != null)
@@ -93,11 +72,6 @@ public class ModelEditorData extends ValueGroup
         }
     }
 
-    /**
-     * Rename a group and fix everything in this document that referenced it
-     * by name: the animations' per-group parts, the config's bone lists and
-     * maps, attachment slots and the sneaking pose.
-     */
     public void renameGroup(String from, String to)
     {
         if (this.model == null || !(this.model.getModel() instanceof Model model))
@@ -115,7 +89,6 @@ public class ModelEditorData extends ValueGroup
         group.id = to;
         model.initialize();
 
-        /* animations */
         for (Animation animation : this.model.getAnimations().getAll())
         {
             AnimationPart part = animation.parts.remove(from);
@@ -126,7 +99,6 @@ public class ModelEditorData extends ValueGroup
             }
         }
 
-        /* config references */
         if (from.equals(this.config.anchor.get()))
         {
             this.config.anchor.set(to);
@@ -176,44 +148,15 @@ public class ModelEditorData extends ValueGroup
         }
     }
 
-    /**
-     * The independently undoable slices of the document. Each is snapshotted
-     * and restored on its own so a config edit, a geometry edit and an
-     * animation edit undo separately (and cheaply — a config edit doesn't
-     * re-serialize the whole model).
-     */
-    public enum Scope
-    {
-        CONFIG, GEOMETRY, ANIMATION
-    }
-
-    /**
-     * Serialize one slice of the document for an undo snapshot. Geometry is
-     * only available when the model is serializable (a BOBJ model has no
-     * editable geometry, so nothing ever pushes a geometry snapshot for it).
-     */
     public MapType snapshot(Scope scope)
     {
-        switch (scope)
-        {
-            case CONFIG:
-                return (MapType) this.config.toData();
-            case GEOMETRY:
-                return this.model != null && this.model.getModel() instanceof IMapSerializable serializable
-                    ? serializable.toData()
-                    : null;
-            case ANIMATION:
-                return this.model == null ? null : this.model.getAnimations().toData();
-        }
-
-        return null;
+        return switch (scope) {
+            case CONFIG -> (MapType) this.config.toData();
+            case GEOMETRY -> this.model != null && this.model.getModel() instanceof IMapSerializable serializable ? serializable.toData() : null;
+            case ANIMATION -> this.model == null ? null : this.model.getAnimations().toData();
+        };
     }
 
-    /**
-     * Restore one slice of the document from a snapshot taken by
-     * {@link #snapshot(Scope)}. The panel refreshes the affected UI and (for
-     * geometry) rebuilds the render buffers afterwards.
-     */
     public void restore(Scope scope, MapType data)
     {
         if (data == null || this.model == null)
@@ -228,10 +171,12 @@ public class ModelEditorData extends ValueGroup
                 this.model.applyConfig(this.config);
 
                 break;
+
             case GEOMETRY:
                 this.restoreGeometry(data);
 
                 break;
+
             case ANIMATION:
                 Animations animations = this.model.getAnimations();
 
@@ -242,12 +187,6 @@ public class ModelEditorData extends ValueGroup
         }
     }
 
-    /**
-     * Rebuild the working copy's authored geometry from a snapshot. Externally
-     * injected meshes (OBJ/VOX) aren't serialized and are never edited, so they
-     * are harvested off the live model and re-attached to the rebuilt groups by
-     * name — a plain rebuild would otherwise drop them.
-     */
     private void restoreGeometry(MapType data)
     {
         if (!(this.model.getModel() instanceof Model current))
@@ -298,5 +237,10 @@ public class ModelEditorData extends ValueGroup
         }
 
         return data;
+    }
+
+    public enum Scope
+    {
+        CONFIG, GEOMETRY, ANIMATION
     }
 }

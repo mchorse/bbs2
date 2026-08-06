@@ -53,7 +53,7 @@ public class MobFormRenderer extends FormRenderer<MobForm> implements ITickable
     private static final Map<ModelPart, Transform> cache = new HashMap<>();
 
     public static final GameProfile WIDE = new GameProfile(UUID.fromString("b99a2400-28a8-4288-92dc-924beafbf756"), "McHorseYT");
-    public static final GameProfile SLIM = new GameProfile(UUID.fromString("5477bd28-e672-4f87-a209-c03cf75f3606"), "osmiq");
+    public static final GameProfile SLIM = new GameProfile(UUID.fromString("e82e37da-2a5e-4925-a032-680bc05596ae"), "Lanostry");
 
     private Entity entity;
 

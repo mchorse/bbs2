@@ -620,8 +620,6 @@ public class ModelFormRenderer extends FormRenderer<ModelForm> implements ITicka
 
         model.fillStencilMap(context.stencilMap, this.form);
 
-        /* Before the IK markers, matching the visual order: markers draw depth-off
-         * later, so where they overlap a phantom the marker wins the click. */
         if (ModelIKDebug.enabled)
         {
             ModelIKPhantoms.renderStencil(context.stack, model, context.stencilMap, this.form);
@@ -640,7 +638,6 @@ public class ModelFormRenderer extends FormRenderer<ModelForm> implements ITicka
 
     private void captureMatrices(ModelInstance model)
     {
-        /* this.bones.clear()? */
         model.captureMatrices(this.bones);
     }
 
@@ -658,6 +655,7 @@ public class ModelFormRenderer extends FormRenderer<ModelForm> implements ITicka
             Matrix4f matrix = this.bones.get(part.bone.get()).matrix();
 
             context.stack.push();
+
             if (context.world != null)
             {
                 context.world.push();
@@ -666,6 +664,7 @@ public class ModelFormRenderer extends FormRenderer<ModelForm> implements ITicka
             if (matrix != null)
             {
                 MatrixStackUtils.multiply(context.stack, matrix);
+
                 if (context.world != null)
                 {
                     MatrixStackUtils.multiply(context.world, matrix);
@@ -674,6 +673,7 @@ public class ModelFormRenderer extends FormRenderer<ModelForm> implements ITicka
             else
             {
                 context.stack.multiply(RotationAxis.POSITIVE_Y.rotation(MathUtils.PI));
+
                 if (context.world != null)
                 {
                     context.world.multiply(RotationAxis.POSITIVE_Y.rotation(MathUtils.PI));
@@ -683,6 +683,7 @@ public class ModelFormRenderer extends FormRenderer<ModelForm> implements ITicka
             this.renderBodyPart(part, context);
 
             context.stack.pop();
+
             if (context.world != null)
             {
                 context.world.pop();
@@ -691,6 +692,7 @@ public class ModelFormRenderer extends FormRenderer<ModelForm> implements ITicka
 
         this.bones.clear();
         context.stack.pop();
+
         if (context.world != null)
         {
             context.world.pop();
@@ -715,7 +717,6 @@ public class ModelFormRenderer extends FormRenderer<ModelForm> implements ITicka
 
         matrices.put(prefix, mm, oo);
 
-        /* Collect bones and add them to matrix list */
         if (this.animator != null && model != null)
         {
             model.model.resetPose();
@@ -723,12 +724,6 @@ public class ModelFormRenderer extends FormRenderer<ModelForm> implements ITicka
             this.animator.applyActions(entity, model, transition);
             model.model.applyPose(this.getPose());
 
-            /* Solve IK here too, so a bone anchored to an IK-driven bone (a head pinned to
-             * body_upper) rides the solved pose — these matrices feed the anchor system, the
-             * gizmo and trackers, which otherwise see the FK-only pose the render path moved
-             * past. The live-drag world-space target overrides need a base transform this
-             * local pass doesn't carry, so the config/`ik`-track solve runs (controllers
-             * keyed into the pose are already baked in and reached). */
             model.form = this.form;
             ModelIKRuntime.apply(model, null, null);
 
@@ -756,7 +751,6 @@ public class ModelFormRenderer extends FormRenderer<ModelForm> implements ITicka
 
         int i = 0;
 
-        /* Recursively do the same thing with body parts */
         for (BodyPart part : this.form.parts.getAllTyped())
         {
             Form form = part.getForm();
@@ -791,12 +785,6 @@ public class ModelFormRenderer extends FormRenderer<ModelForm> implements ITicka
         this.bones.clear();
     }
 
-    /**
-     * Form-local displacement that drags the shadow under the model's perceived position: how far the
-     * model has moved from its bind pose, counting BOTH the form's own transform (its keyframes) and
-     * the anchor bone's root motion. Falls back to the base form-transform displacement when there's
-     * no model or no anchor bone, so every form still shifts its shadow by its transform.
-     */
     @Override
     public Vector3f getShadowDisplacement(IEntity entity, float transition)
     {
@@ -825,12 +813,6 @@ public class ModelFormRenderer extends FormRenderer<ModelForm> implements ITicka
         return current.sub(rest);
     }
 
-    /**
-     * Capture a bone's origin translation in form-local space, either in the current animated pose
-     * ({@code rest = false}) or the model's rest/bind pose ({@code rest = true}). Mirrors the root-form
-     * portion of {@link #collectMatrices} so both samples share the same frame and the form's own
-     * transform cancels out when they are subtracted.
-     */
     private Vector3f sampleBoneOrigin(IEntity entity, float transition, String bone, boolean rest)
     {
         ModelInstance model = this.getModel();
@@ -844,11 +826,6 @@ public class ModelFormRenderer extends FormRenderer<ModelForm> implements ITicka
 
         stack.push();
 
-        /* The current sample includes the form's own transform (so its keyframes move the shadow); the
-         * rest sample omits it and stays in the bind pose, so subtracting the two yields the full
-         * displacement of the model from rest — form transform plus anchor-bone root motion. The
-         * model's default scale is static, though, so it must be applied to BOTH samples or it won't
-         * cancel and the bind pose ends up at a different height (a constant ~1/16 shadow sink). */
         if (rest)
         {
             stack.scale(model.getScale().x, model.getScale().y, model.getScale().z);

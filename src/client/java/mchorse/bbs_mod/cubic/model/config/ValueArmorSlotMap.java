@@ -4,10 +4,6 @@ import mchorse.bbs_mod.cubic.model.ArmorType;
 import mchorse.bbs_mod.settings.values.base.BaseValue;
 import mchorse.bbs_mod.settings.values.core.ValueGroup;
 
-/**
- * Armor attachment slots keyed by {@link ArmorType}. Every type has a fixed
- * child value; unset slots are skipped when serializing.
- */
 public class ValueArmorSlotMap extends ValueGroup
 {
     public ValueArmorSlotMap(String id)
@@ -38,10 +34,6 @@ public class ValueArmorSlotMap extends ValueGroup
         return false;
     }
 
-    /**
-     * Silently unset every slot. Owners whose serialized form omits
-     * default-valued properties call this before re-reading data.
-     */
     public void resetToDefault()
     {
         for (ArmorType type : ArmorType.values())

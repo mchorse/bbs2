@@ -46,3 +46,7 @@ ik_test/*
 # ffmpeg release staging (see ffmpeg/README.md)
 
 ffmpeg/
+
+# Grok memories
+
+.grok/

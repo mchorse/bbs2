@@ -5,12 +5,12 @@ import mchorse.bbs_mod.cubic.ModelInstance;
 import mchorse.bbs_mod.cubic.MolangHelper;
 import mchorse.bbs_mod.cubic.constraints.ModelConstraintsRuntime;
 import mchorse.bbs_mod.cubic.ik.ModelIKRuntime;
-import mchorse.bbs_mod.cubic.physics.ModelPhysicsRuntime;
 import mchorse.bbs_mod.cubic.model.loaders.BOBJModelLoader;
 import mchorse.bbs_mod.cubic.model.loaders.CubicModelLoader;
 import mchorse.bbs_mod.cubic.model.loaders.GeoCubicModelLoader;
 import mchorse.bbs_mod.cubic.model.loaders.IModelLoader;
 import mchorse.bbs_mod.cubic.model.loaders.VoxModelLoader;
+import mchorse.bbs_mod.cubic.physics.ModelPhysicsRuntime;
 import mchorse.bbs_mod.data.DataToString;
 import mchorse.bbs_mod.data.types.MapType;
 import mchorse.bbs_mod.math.molang.MolangParser;
@@ -53,8 +53,6 @@ public class ModelManager implements IWatchDogListener
 
         MolangHelper.registerVars(this.parser);
 
-        /* the shared molang keyframe factory deserializes animation channels,
-         * which requires the parser whose variables the animators update */
         KeyframeFactories.MOLANG.setParser(this.parser);
         KeyframeFactories.MOLANG_VECTOR.setParser(this.parser);
         KeyframeFactories.MOLANG_VECTOR_SCALE.setParser(this.parser);
@@ -71,9 +69,6 @@ public class ModelManager implements IWatchDogListener
         this.loaders.add(new VoxModelLoader());
     }
 
-    /**
-     * Get all models that can be loaded by
-     */
     public List<String> getAvailableKeys()
     {
         List<Link> models = new ArrayList<>(BBSMod.getProvider().getLinksFromPath(Link.assets("models"), true));
@@ -135,12 +130,6 @@ public class ModelManager implements IWatchDogListener
         return model;
     }
 
-    /**
-     * Load a model from its asset files without caching it in this manager or
-     * setting up its render buffers. The model editor uses this to get a
-     * private working copy that is independent from the instance the rest of
-     * the game renders.
-     */
     public ModelInstance createModel(String id)
     {
         ModelInstance model = null;

@@ -48,7 +48,6 @@ public abstract class FormRenderer <T extends Form>
         return Collections.emptyList();
     }
 
-    /** Display label for one of {@link #getBones()}' entries — e.g. hierarchy-indented for model forms. */
     public String getBoneDisplayName(String bone)
     {
         return bone;
@@ -186,13 +185,6 @@ public abstract class FormRenderer <T extends Form>
         return transform;
     }
 
-    /**
-     * Form-local displacement of the form's origin from its rest pose this frame, used to drag the
-     * entity's shadow under the form's perceived position. The base form simply reports its own
-     * transform's translation (so transform keyframes shift the shadow); subclasses can override to
-     * add their own motion (e.g. {@link ModelFormRenderer} folds in anchor-bone root motion). The
-     * caller maps the result to world axes with the render target.
-     */
     public Vector3f getShadowDisplacement(IEntity entity, float transition)
     {
         MatrixStack stack = new MatrixStack();

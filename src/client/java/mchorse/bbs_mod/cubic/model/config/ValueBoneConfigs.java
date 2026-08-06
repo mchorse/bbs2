@@ -9,16 +9,6 @@ import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.Map;
 
-/**
- * The model config's per-bone properties, keyed by bone name (see {@link BoneConfig}).
- * Bones that carry no configuration have no entry at all, so the map stays as small
- * as the amount of bones the author actually touched.
- *
- * <p>{@link #migrate(MapType)} folds the four pre-per-bone collections
- * ({@code disabledBones}, {@code phantom_groups}, {@code picking_overrides},
- * {@code flipped_parts}) into this map, so old configs keep working — they just
- * write back in the new shape once saved.</p>
- */
 public class ValueBoneConfigs extends BaseValueBasic<Map<String, BoneConfig>>
 {
     private static final String LEGACY_HIDDEN = "disabledBones";
@@ -31,10 +21,6 @@ public class ValueBoneConfigs extends BaseValueBasic<Map<String, BoneConfig>>
         super(id, new LinkedHashMap<>());
     }
 
-    /**
-     * Silently empty the map. Owners whose serialized form omits
-     * default-valued properties call this before re-reading data.
-     */
     public void resetToDefault()
     {
         this.value.clear();
@@ -45,19 +31,16 @@ public class ValueBoneConfigs extends BaseValueBasic<Map<String, BoneConfig>>
         return this.value.isEmpty();
     }
 
-    /** This bone's configuration, or null when it has none. */
     public BoneConfig getBone(String bone)
     {
         return this.value.get(bone);
     }
 
-    /** This bone's configuration, stored empty when it had none — the editing entry point. */
     public BoneConfig getOrCreate(String bone)
     {
         return this.value.computeIfAbsent(bone, (key) -> new BoneConfig());
     }
 
-    /** Drop a bone's entry once an edit left it at its defaults, so untouched bones never reach the file. */
     public void clean(String bone)
     {
         BoneConfig config = this.value.get(bone);
@@ -68,7 +51,6 @@ public class ValueBoneConfigs extends BaseValueBasic<Map<String, BoneConfig>>
         }
     }
 
-    /** Whether the model flags this bone as hidden (the raw data — the user's global override lives in {@code PoseBones}). */
     public boolean isHidden(String bone)
     {
         BoneConfig config = this.value.get(bone);
@@ -76,10 +58,6 @@ public class ValueBoneConfigs extends BaseValueBasic<Map<String, BoneConfig>>
         return config != null && config.hidden;
     }
 
-    /**
-     * The bone a click on the given one resolves to: its picking override when it
-     * declares one, the bone itself otherwise.
-     */
     public String getPicking(String bone)
     {
         BoneConfig config = this.value.get(bone);
@@ -87,12 +65,6 @@ public class ValueBoneConfigs extends BaseValueBasic<Map<String, BoneConfig>>
         return config == null || config.picking.trim().isEmpty() ? bone : config.picking;
     }
 
-    /**
-     * The bone to counterpart map pose mirroring works off, with blank counterparts
-     * dropped so it never tries to swap a bone with a non-existent empty-named one.
-     * The mapping stays one-directional (as authored): flipping a pose that holds
-     * both sides of a symmetric map would swap them twice and cancel out.
-     */
     public Map<String, String> getFlippedParts()
     {
         Map<String, String> flipped = new HashMap<>();
@@ -123,10 +95,6 @@ public class ValueBoneConfigs extends BaseValueBasic<Map<String, BoneConfig>>
         return false;
     }
 
-    /**
-     * Follow a bone rename: the entry moves to the new name, and every property
-     * that pointed at the old one (picking overrides, opposites) is retargeted.
-     */
     public void rename(String from, String to)
     {
         /* rebuilt rather than re-keyed in place so the renamed bone keeps its slot in the order */
@@ -194,11 +162,6 @@ public class ValueBoneConfigs extends BaseValueBasic<Map<String, BoneConfig>>
         }
     }
 
-    /**
-     * Fold a pre-per-bone config's four bone-keyed collections into this map. It runs
-     * after the regular read, so a migrated config (which has none of these keys) is
-     * left alone, and entries the new format already provided are only added to.
-     */
     public void migrate(MapType data)
     {
         for (BaseType bone : data.getList(LEGACY_HIDDEN))

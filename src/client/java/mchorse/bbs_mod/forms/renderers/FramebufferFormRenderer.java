@@ -47,7 +47,6 @@ public class FramebufferFormRenderer extends FormRenderer<FramebufferForm>
     private static final Quad quad = new Quad();
     private static final Quad uvQuad = new Quad();
 
-    /* Nested framebuffer forms must each render into their own framebuffer */
     private static int depth;
 
     private IEntity entity = new StubEntity();

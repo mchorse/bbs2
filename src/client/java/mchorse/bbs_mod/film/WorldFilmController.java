@@ -30,12 +30,6 @@ public class WorldFilmController extends BaseFilmController
         this.context.clips = film.camera;
     }
 
-    /**
-     * The clip context this controller applies its camera clips into every render
-     * frame. Exposed so world-playback consumers (e.g. shader curve effects in
-     * {@link mchorse.bbs_mod.client.BBSRendering}) can read curve values even when
-     * no camera controller is active.
-     */
     public CameraClipContext getContext()
     {
         return this.context;

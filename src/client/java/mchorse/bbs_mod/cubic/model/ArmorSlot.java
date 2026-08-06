@@ -17,7 +17,6 @@ public class ArmorSlot implements IDataSerializable
     @Override
     public BaseType toData()
     {
-        /* fromData accepts a bare group name shorthand, so an untransformed slot writes back as one */
         if (this.transform.isDefault())
         {
             return new StringType(this.group);
@@ -26,7 +25,6 @@ public class ArmorSlot implements IDataSerializable
         MapType map = new MapType();
         Transform degrees = this.transform.copy();
 
-        /* the file stores rotation in degrees, fromData converts to radians */
         degrees.rotate.x = MathUtils.toDeg(degrees.rotate.x);
         degrees.rotate.y = MathUtils.toDeg(degrees.rotate.y);
         degrees.rotate.z = MathUtils.toDeg(degrees.rotate.z);
@@ -48,9 +46,6 @@ public class ArmorSlot implements IDataSerializable
         else if (data.isMap())
         {
             MapType map = data.asMap();
-
-            /* the file stores rotation in degrees; converted on a copy BEFORE
-             * fromData, whose legacy r2 fold is matrix math and needs radians */
             MapType transformData = map.getMap("transform").copy().asMap();
 
             toRad(transformData, "r");

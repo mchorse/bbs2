@@ -88,29 +88,15 @@ public class ArmorRenderer
 
     private ModelPart getPart(BipedEntityModel bipedModel, ArmorType type)
     {
-        switch (type)
+        return switch (type)
         {
-            case HELMET -> {
-                return bipedModel.head;
-            }
-            case CHEST, LEGGINGS -> {
-                return bipedModel.body;
-            }
-            case LEFT_ARM -> {
-                return bipedModel.leftArm;
-            }
-            case RIGHT_ARM -> {
-                return bipedModel.rightArm;
-            }
-            case LEFT_LEG, LEFT_BOOT -> {
-                return bipedModel.leftLeg;
-            }
-            case RIGHT_LEG, RIGHT_BOOT -> {
-                return bipedModel.rightLeg;
-            }
-        }
-
-        return bipedModel.head;
+            case HELMET -> bipedModel.head;
+            case CHEST, LEGGINGS -> bipedModel.body;
+            case LEFT_ARM -> bipedModel.leftArm;
+            case RIGHT_ARM -> bipedModel.rightArm;
+            case LEFT_LEG, LEFT_BOOT -> bipedModel.leftLeg;
+            case RIGHT_LEG, RIGHT_BOOT -> bipedModel.rightLeg;
+        };
     }
 
     private void renderArmorParts(ModelPart part, MatrixStack matrices, VertexConsumerProvider vertexConsumers, int light, ArmorItem item, boolean secondTextureLayer, float red, float green, float blue, String overlay)

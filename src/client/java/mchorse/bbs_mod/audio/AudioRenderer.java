@@ -195,9 +195,6 @@ public class AudioRenderer
         return null;
     }
 
-    private record ActiveAudioAtTick(AudioClip clip, SoundBuffer buffer)
-    {}
-
     private static void drawWaveformPanelChrome(Batcher2D batcher, int x, int y, int w, int h)
     {
         batcher.gradientVBox(x + 2, y + 2, x + w - 2, y + h, 0, Colors.A50);
@@ -344,4 +341,7 @@ public class AudioRenderer
 
         return false;
     }
+
+    private record ActiveAudioAtTick(AudioClip clip, SoundBuffer buffer)
+    {}
 }

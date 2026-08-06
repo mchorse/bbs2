@@ -54,34 +54,16 @@ public class ModelInstance implements IModelInstance
     public IModel model;
     public Animations animations;
 
-    /**
-     * Per-material default textures, loaded from the model's {@code textures/<material>/}
-     * folders (or synthesized as a 1x1 swatch for flat-color materials). Keyed by material
-     * name; the empty key is the model's default texture. Used as the static fallback for a
-     * material when no animation track overrides it - see {@link #getMaterialTexture}.
-     */
     public Map<String, Link> materialTextures = new HashMap<>();
-
-    /** Ordered, distinct list of material names present on the model (for the editor and resolution). */
     public List<String> materials = new ArrayList<>();
 
-    /**
-     * The model's configuration ({@code config.json}) as a typed value tree —
-     * the single source of truth for every configurable property. Runtime code
-     * reads it directly ({@code config.culling.get()} etc.), or through the
-     * derived getters below for the few properties with dynamic defaults or
-     * filtering. The model editor edits this same tree; loaded via
-     * {@link #applyConfig}.
-     */
     public final ValueModelConfig config = new ValueModelConfig("config");
 
-    /** Per group, the geometry split into one VAO per material name (empty key = default texture). */
     private Map<ModelGroup, Map<String, ModelVAO>> vaos = new HashMap<>();
 
     public transient Matrix4f lastBaseTransform;
     public transient Form form;
 
-    /** The texture the loader resolved before any config override was applied. */
     private final Link defaultTexture;
 
     public ModelInstance(String id, IModel model, Animations animations, Link texture)
@@ -98,10 +80,6 @@ public class ModelInstance implements IModelInstance
         return this.model;
     }
 
-    /**
-     * Swap the underlying model (the model editor's geometry undo/redo rebuilds
-     * it from a snapshot). The caller must rebuild the render buffers after.
-     */
     public void setModel(IModel model)
     {
         this.model = model;
@@ -124,12 +102,6 @@ public class ModelInstance implements IModelInstance
         return this.vaos;
     }
 
-    /**
-     * Resolve a material's static default texture: the per-material texture loaded
-     * from {@code textures/<material>/} if present, otherwise the supplied fallback
-     * (the form/model default texture). Animation tracks layer on top of this at
-     * render time (handled by the caller), so this only covers the non-animated default.
-     */
     public Link getMaterialTexture(String material, Link fallback)
     {
         Link link = this.materialTextures.get(material);
@@ -137,10 +109,6 @@ public class ModelInstance implements IModelInstance
         return link != null ? link : fallback;
     }
 
-    /**
-     * The model's base texture: the config override when set, otherwise the
-     * texture the loader resolved for this model.
-     */
     public Link getTexture()
     {
         Link override = this.config.texture.get();
@@ -148,10 +116,6 @@ public class ModelInstance implements IModelInstance
         return override != null ? override : this.defaultTexture;
     }
 
-    /**
-     * The bone group the model poses against — the configured group, or the
-     * model's own id when none was configured.
-     */
     public String getPoseGroup()
     {
         String group = this.config.poseGroup.get();
@@ -182,16 +146,11 @@ public class ModelInstance implements IModelInstance
         return group;
     }
 
-    /**
-     * The bone-flip map with blank targets dropped, so mirroring never tries
-     * to swap a bone with a non-existent empty-named one.
-     */
     public Map<String, String> getFlippedParts()
     {
         return this.config.bones.getFlippedParts();
     }
 
-    /** The configured armor attachment slots keyed by type; unset types are omitted. */
     public Map<ArmorType, ArmorSlot> getArmorSlots()
     {
         Map<ArmorType, ArmorSlot> slots = new HashMap<>();
@@ -209,10 +168,6 @@ public class ModelInstance implements IModelInstance
         return slots;
     }
 
-    /**
-     * Load a model config from raw data (the loaders' path). Absent keys reset
-     * to their defaults, so the per-model dynamic defaults stay in effect.
-     */
     public void applyConfig(MapType config)
     {
         if (config != null)
@@ -221,11 +176,6 @@ public class ModelInstance implements IModelInstance
         }
     }
 
-    /**
-     * Copy a typed model config onto this instance (the model editor's live
-     * preview path), through a serialization round trip so only explicitly-set
-     * values carry over and defaults reset.
-     */
     public void applyConfig(ValueModelConfig config)
     {
         this.config.fromData(config.toData());
@@ -238,7 +188,6 @@ public class ModelInstance implements IModelInstance
             MinecraftClient.getInstance().execute(model::setup);
         }
 
-        /* VAOs should be only generated if there are no shape keys */
         if (!this.model.getShapeKeys().isEmpty())
         {
             return;
@@ -248,13 +197,6 @@ public class ModelInstance implements IModelInstance
         {
             MinecraftClient.getInstance().execute(() ->
             {
-                /* Bake EVERY group flat, not through the visibility-gated render walk:
-                 * visibility is transient DRAW state (phantom groups, for one, sit hidden
-                 * between frames) and this bake runs deferred — a group that happens to be
-                 * hidden when it fires would never get a VAO, and so could never draw in
-                 * any VAO pass again, stencil picking included. The walk added nothing
-                 * else: the builder bakes in group-local space (its group transform is a
-                 * no-op) and buckets per group, so order doesn't matter. */
                 CubicVAOBuilderRenderer builder = new CubicVAOBuilderRenderer(this.vaos);
                 MatrixStack stack = new MatrixStack();
 
@@ -304,25 +246,11 @@ public class ModelInstance implements IModelInstance
         }
     }
 
-    /**
-     * Resolve a bone's name for stencil picking, redirecting it to another bone when the model's
-     * config declares an override (e.g. clicking "torso" selecting "low_body" instead). The bone's
-     * own geometry still owns the stencil index — only the bone the click resolves to changes.
-     * Public for the phantom overlay, which claims its own picking ids through the same redirect.
-     */
     public String getPickingBone(String bone)
     {
         return this.config.bones.getPicking(bone);
     }
 
-    /**
-     * Sets the render visibility of the config's phantom groups — selection-proxy
-     * groups that never render normally. The PICKING pass shows them while the IK
-     * debug view is on (the stencil id comes from the stable {@code group.index}, so
-     * hiding never shifts other bones' picking ids); their visuals are drawn outside
-     * the texture pipeline by {@code ModelIKPhantoms}, as solid unlit color. No-op
-     * for BOBJ models, whose bones own no geometry of their own to hide.
-     */
     public void setPhantomGroupsVisible(boolean visible)
     {
         if (!this.config.bones.hasPhantoms() || !(this.model instanceof Model model))

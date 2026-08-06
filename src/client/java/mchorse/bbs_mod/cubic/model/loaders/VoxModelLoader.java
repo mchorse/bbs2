@@ -84,12 +84,6 @@ public class VoxModelLoader implements IModelLoader
         return null;
     }
 
-    /**
-     * Load the model editor's saved {@code model.bbs.json} (group hierarchy,
-     * pivots and rotations, but no meshes) to hang the voxel meshes onto.
-     * Returns null when the model has no such file, in which case groups are
-     * generated from the vox document alone.
-     */
     private Model loadAuthoredModel(ModelManager models, Link model, Collection<Link> links)
     {
         Link modelBBS = IModelLoader.getLink(model.combine("model.bbs.json"), links, ".bbs.json");

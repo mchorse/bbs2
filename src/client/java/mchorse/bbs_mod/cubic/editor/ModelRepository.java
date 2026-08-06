@@ -26,22 +26,6 @@ import java.util.TreeSet;
 import java.util.function.Consumer;
 import java.util.stream.Stream;
 
-/**
- * Repository that exposes the {@code assets/models/} folder to the data
- * dashboard panel framework. An entry id is a model folder (the same key
- * {@link ModelManager} uses); loading builds a private working-copy document
- * and saving splits it back into the model folder's files:
- *
- * <ul>
- *     <li>{@code config.json} — the document's config values;</li>
- *     <li>the model's {@code .bbs.json} — geometry plus animations, written
- *     for every format except BOBJ (whose geometry isn't serializable).
- *     {@code .geo.json}, {@code .obj} and {@code .vox} models get a
- *     {@code model.bbs.json} next to their source file; externally injected
- *     meshes are skipped by ModelGroup's serialization, so those files keep
- *     only hierarchy and pivots.</li>
- * </ul>
- */
 public class ModelRepository implements IRepository<ModelEditorData>
 {
     private static final String[] GEOMETRY_EXTENSIONS = {".bbs.json", ".geo.json", ".bobj", ".obj", ".vox"};
@@ -89,10 +73,6 @@ public class ModelRepository implements IRepository<ModelEditorData>
         return document;
     }
 
-    /**
-     * A new model starts as a Blockbench-style single cube so there is
-     * something to see and edit right away.
-     */
     private void fillStarterModel(Model model)
     {
         ModelGroup group = new ModelGroup("cube");
@@ -141,11 +121,6 @@ public class ModelRepository implements IRepository<ModelEditorData>
         }
     }
 
-    /**
-     * Detect a model folder's source format from its direct children. OBJ and
-     * VOX take priority over an accompanying {@code .bbs.json}, since that
-     * file only carries hierarchy for their externally provided meshes.
-     */
     private ModelFormat detectFormat(File folder)
     {
         File[] files = folder.listFiles();
@@ -180,10 +155,6 @@ public class ModelRepository implements IRepository<ModelEditorData>
         return ModelFormat.BBS;
     }
 
-    /**
-     * Copy a model's whole folder to a new id, so files the editor doesn't
-     * write (source meshes, textures, shapes) survive duplication.
-     */
     public void duplicate(String from, String to)
     {
         File source = new File(this.getFolder(), from);
@@ -255,14 +226,6 @@ public class ModelRepository implements IRepository<ModelEditorData>
         }
     }
 
-    /**
-     * The file the model's geometry and animations get written to: the
-     * folder's existing {@code .bbs.json} if it has one, a fresh
-     * {@code model.bbs.json} otherwise. The loader chain prefers
-     * {@code .bbs.json} over {@code .geo.json}, so a converted geo model
-     * loads from the written file from then on. BOBJ folders return null
-     * (their geometry lives in the {@code .bobj} file).
-     */
     private File getGeometryTarget(File folder)
     {
         File[] files = folder.listFiles();
@@ -332,12 +295,6 @@ public class ModelRepository implements IRepository<ModelEditorData>
         }
     }
 
-    /**
-     * Collect model folders (as entry ids) and empty folders (as "path/"
-     * entries, matching the folder manager convention). Model folders aren't
-     * recursed into — their subfolders are textures, shapes and animations,
-     * not other models.
-     */
     private void walk(Set<String> keys, File folder, String prefix)
     {
         File[] files = folder.listFiles();
