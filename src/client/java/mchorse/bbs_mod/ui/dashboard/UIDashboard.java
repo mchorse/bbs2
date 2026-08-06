@@ -17,7 +17,7 @@ import mchorse.bbs_mod.resources.Link;
 import mchorse.bbs_mod.settings.ui.UISettingsOverlayPanel;
 import mchorse.bbs_mod.ui.Keys;
 import mchorse.bbs_mod.ui.UIKeys;
-import mchorse.bbs_mod.ui.dashboard.debug.UIGizmoDebugPanel;
+import mchorse.bbs_mod.ui.dashboard.debug.UIDebugPanel;
 import mchorse.bbs_mod.ui.dashboard.panels.IFlightSupported;
 import mchorse.bbs_mod.ui.dashboard.panels.UIDashboardPanel;
 import mchorse.bbs_mod.ui.dashboard.panels.UIDashboardPanels;
@@ -303,7 +303,7 @@ public class UIDashboard extends UIBaseMenu
 
         if (FabricLoader.getInstance().isDevelopmentEnvironment())
         {
-            this.panels.registerPanel(new UIGizmoDebugPanel(this), IKey.constant("Gizmo debug"), Icons.WRENCH);
+            this.panels.registerPanel(new UIDebugPanel(this), IKey.constant("Dev tools"), Icons.WRENCH);
         }
 
         this.setPanel(this.getPanel(UIFilmPanel.class));

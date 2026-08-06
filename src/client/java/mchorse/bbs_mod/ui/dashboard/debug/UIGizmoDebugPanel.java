@@ -1,8 +1,9 @@
 package mchorse.bbs_mod.ui.dashboard.debug;
 
+import mchorse.bbs_mod.BBSColors;
 import mchorse.bbs_mod.l10n.keys.IKey;
-import mchorse.bbs_mod.ui.dashboard.UIDashboard;
-import mchorse.bbs_mod.ui.dashboard.panels.UIDashboardPanel;
+import mchorse.bbs_mod.ui.framework.UIContext;
+import mchorse.bbs_mod.ui.framework.elements.UIElement;
 import mchorse.bbs_mod.ui.framework.elements.UIScrollView;
 import mchorse.bbs_mod.ui.framework.elements.input.UIPropTransform;
 import mchorse.bbs_mod.ui.framework.elements.utils.UILabel;
@@ -12,13 +13,9 @@ import mchorse.bbs_mod.utils.colors.Colors;
 import mchorse.bbs_mod.utils.pose.Transform;
 
 /**
- * Development-only sandbox for the gizmo + stencil + Jacobian pipeline.
- *
- * <p>Two pickable blocks (grass + oak log), each with its own transform. Click a
- * block to select it; G/S/R and the gizmo edit the selection. Q cycles space,
- * F8 toggles axes, Alt hides the gizmo.</p>
+ * Gizmo + stencil + Jacobian sandbox (dev). Two pickable blocks; G/S/R edits the selection.
  */
-public class UIGizmoDebugPanel extends UIDashboardPanel
+public class UIGizmoDebugPanel extends UIElement
 {
     public final Transform[] transforms = {
         new Transform(),
@@ -30,11 +27,10 @@ public class UIGizmoDebugPanel extends UIDashboardPanel
 
     private final UILabel selectionLabel;
 
-    public UIGizmoDebugPanel(UIDashboard dashboard)
+    public UIGizmoDebugPanel()
     {
-        super(dashboard);
+        super();
 
-        /* Offset the second block so both are visible and easy to click. */
         this.transforms[1].translate.set(2F, 0F, 0F);
 
         this.renderer = new UIGizmoDebugRenderer(this.transformEditor, this.transforms);
@@ -45,8 +41,8 @@ public class UIGizmoDebugPanel extends UIDashboardPanel
         this.transformEditor.enableHotkeys();
         this.transformEditor.hotkeyDrag(this.renderer::buildGizmoDrag);
 
-        UILabel title = UI.label(IKey.constant("Gizmo debug (dev)"));
-        UILabel hint = UI.label(IKey.constant("Click block to select · G/S/R · Q · F8 · Alt")).color(Colors.GRAY);
+        UILabel title = UI.label(IKey.constant("Gizmo debug"));
+        UILabel hint = UI.label(IKey.constant("Click block · G/S/R · Q · F8 · Alt")).color(Colors.GRAY);
 
         this.selectionLabel = UI.label(IKey.constant("")).color(Colors.LIGHTER_GRAY);
         this.refreshSelectionLabel(0);
@@ -61,7 +57,21 @@ public class UIGizmoDebugPanel extends UIDashboardPanel
         );
         sidebar.scroll.cancelScrolling();
 
-        this.add(this.renderer);
+        UIElement sidebarBg = new UIElement()
+        {
+            @Override
+            public void render(UIContext context)
+            {
+                this.area.render(context.batcher, BBSColors.a50());
+
+                super.render(context);
+            }
+        };
+        sidebarBg.relative(this).x(1F, -190).y(0).w(190).h(1F);
+        sidebar.full(sidebarBg);
+        sidebarBg.add(sidebar);
+
+        this.add(this.renderer, sidebarBg);
     }
 
     private void refreshSelectionLabel(int index)
