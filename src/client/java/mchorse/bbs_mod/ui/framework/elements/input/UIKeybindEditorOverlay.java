@@ -62,7 +62,6 @@ public class UIKeybindEditorOverlay extends UIElement
 
     private void apply(KeyCombo combo)
     {
-        /* An empty combo means the capture was cancelled (Escape) — leave the binding untouched */
         if (this.value != null && !combo.keys.isEmpty())
         {
             combo.sortModifiers();

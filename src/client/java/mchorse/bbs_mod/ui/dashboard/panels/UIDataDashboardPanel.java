@@ -613,9 +613,6 @@ public abstract class UIDataDashboardPanel <T extends ValueGroup> extends UICRUD
         {
             this.tabBar.sync();
         }
-
-        /* Freshly loaded (or cleared) data is clean — do this last, after fillData's
-         * field population (which may fire change callbacks, e.g. the particle sections). */
         this.dirty = false;
 
         this.savingTimer.mark(BBSSettings.editorPeriodicSave.get() * 1000L);
@@ -715,9 +712,6 @@ public abstract class UIDataDashboardPanel <T extends ValueGroup> extends UICRUD
     {
         return this.topBarActions;
     }
-
-    /* Behind-the-icons render pass for the action strip: the divider and the transient save flash.
-     * Active-state icon highlights live on the icons themselves via UIIcon.highlight(). */
     private void renderTopBarActions(UIContext context)
     {
         if (this.topBarActions == null || !this.topBarActions.isVisible())
@@ -833,12 +827,6 @@ public abstract class UIDataDashboardPanel <T extends ValueGroup> extends UICRUD
     {
         return this.dirty;
     }
-
-    /**
-     * Draw the transient "just saved" highlight behind the save icon: a quick fade in
-     * then a slow fade out over {@link #SAVE_FLASH_MS}, via {@link Lerps#envelope}. Panels
-     * that dock the save icon call this from their behind-the-icons render pass.
-     */
     protected void renderSaveFlash(UIContext context)
     {
         if (this.saveIcon == null || !this.saveIcon.isVisible() || this.saveFlashStart == 0L)

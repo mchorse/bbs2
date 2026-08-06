@@ -99,8 +99,6 @@ public final class ModelIKRuntime
 
         return unique.isEmpty() ? Collections.emptyList() : new ArrayList<>(unique);
     }
-
-    /** The pole-target bones of all enabled chains that have one — the film keys a pole anchor sheet off each. */
     public static List<String> getPoleControllers(ModelInstance instance)
     {
         if (instance == null || instance.model == null)

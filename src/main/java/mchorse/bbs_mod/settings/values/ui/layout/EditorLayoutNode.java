@@ -744,13 +744,6 @@ public abstract class EditorLayoutNode
 
         return zone;
     }
-
-    /**
-     * The normalized rect (x, y, w, h in 0..1 of the target cell) the dropped panel will occupy
-     * after the drop — the exact outcome of {@link #copyWithInsertSplitAt} with
-     * {@link #DROP_SPLIT_RATIO}, or the whole cell for a tab join. Drop previews must render this
-     * rect so what's shown is what happens.
-     */
     public static float[] dropPreviewRect(int zone)
     {
         switch (zone)

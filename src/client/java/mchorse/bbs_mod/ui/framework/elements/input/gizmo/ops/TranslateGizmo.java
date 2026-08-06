@@ -39,12 +39,6 @@ public class TranslateGizmo implements GizmoGesture
 
         GizmoDrag drag = ctx.getDrag();
         GizmoDragState state = ctx.dragState();
-
-        /* The handles drag along the axes the gizmo is rendered with — the
-         * viewport orients those by the active space (parent frame in GLOBAL,
-         * the bone's own frame in LOCAL), so the math here is space-agnostic.
-         * Pushing them through the inverse Jacobian recovers the matching
-         * change in translate-space, whatever units translate is in. */
         Matrix3f inverse = new Matrix3f(drag.translateJacobian);
 
         if (Math.abs(inverse.determinant()) < 1.0E-8F)
@@ -208,21 +202,6 @@ public class TranslateGizmo implements GizmoGesture
 
         out.add(translateAxis.mul(t));
     }
-
-    /**
-     * Push the object toward or away from the camera with the mouse wheel during a screen-space grab.
-     * One notch scales its distance from the camera by a fraction (Alt divides the step by 5 for fine
-     * control, Ctrl multiplies it by 5 for coarse).
-     *
-     * <p>The object moves along its own camera-to-object ray, so its on-screen position is preserved
-     * (only the depth/size changes) — moving along the camera forward axis instead would drift the
-     * object across the screen. The drag plane is slid with the object and re-anchored, so the in-plane
-     * drag keeps tracking the cursor at the new depth without the perspective mismatch that otherwise
-     * makes it overshoot/lag.
-     *
-     * @return {@code true} when the wheel was consumed as depth (i.e. a screen-space grab is live), so
-     *         callers can fall back to their default scroll handling.
-     */
     public boolean scrollDepth(GizmoContext ctx, UIContext context)
     {
         if (!ctx.isEditing() || !ctx.isScreenTranslate() || !ctx.hasDragStart() || ctx.getTransform() == null)

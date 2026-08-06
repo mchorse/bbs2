@@ -40,8 +40,6 @@ public class UIFilmUndoHandler extends UIFormUndoHandler
     @Override
     public void submitUndo()
     {
-        /* A pending change is about to be pushed as an undo step — the film now has
-         * unsaved edits (covers every edit; undo/redo mark dirty on their own). */
         boolean changed = !this.cachedValues.isEmpty();
 
         super.submitUndo();

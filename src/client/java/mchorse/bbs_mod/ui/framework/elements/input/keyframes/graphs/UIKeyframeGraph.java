@@ -83,17 +83,6 @@ public class UIKeyframeGraph implements IUIKeyframeGraph
     {
         return -1;
     }
-
-    /**
-     * How many display units one stored unit is worth — the factor between what a
-     * keyframe holds and what this view plots and labels, for graphs that show a
-     * value in a friendlier unit than it is stored in (rotation in degrees rather
-     * than radians). 1 when the two are the same.
-     *
-     * {@link #valueY} and {@link #valueFromY} already convert whole values; this
-     * exists for the bezier handles, whose offsets are stored in value units and
-     * are added to plotted numbers, so only the linear part applies to them.
-     */
     protected double valueScale()
     {
         return 1D;
@@ -453,13 +442,6 @@ public class UIKeyframeGraph implements IUIKeyframeGraph
 
         Keyframe keyframe = type.a;
         int axis = this.handleAxis();
-
-        /* Held mid-drag, the modifiers constrain the gesture to one axis: Ctrl
-         * pins the time (a vertical, value-only edit), Alt pins the value (a
-         * horizontal, time-only edit). A keyframe pins back to where the drag
-         * started; a handle keeps the pinned coordinate it has right now. They
-         * can't arm the drag itself — pressed on a keyframe, Ctrl removes it and
-         * Alt duplicates — so they join in once the drag runs, like Shift. */
         boolean lockX = Window.isCtrlPressed();
         boolean lockY = Window.isAltPressed();
 
@@ -542,13 +524,6 @@ public class UIKeyframeGraph implements IUIKeyframeGraph
         this.renderValueGrid(context);
         this.renderPreviewHints(context);
     }
-
-    /**
-     * The time axis' grid lines, carried down over the curve from the ruler's own
-     * ticks. Unlike the dope sheet's (opt-in there, since its rows already guide
-     * the eye) these are always drawn — reading a curve against time is what they
-     * are for.
-     */
     private void renderTimeGrid(UIContext context)
     {
         Area area = this.keyframes.graphArea;
@@ -616,10 +591,6 @@ public class UIKeyframeGraph implements IUIKeyframeGraph
     private void renderPreviewHints(UIContext context)
     {
         Area area = this.keyframes.graphArea;
-
-        /* Nothing lands in the ruler band — a press there scrubs the cursor — so it
-         * must not be promised a keyframe either. Mid-drag the modifiers mean axis
-         * locks, not add/duplicate, so no ghosts then. */
         if (!area.isInside(context) || this.keyframes.isDraggingKeyframes() || context.mouseY < TimelineRulerRenderer.getRulerBottom(area))
         {
             return;
@@ -901,9 +872,6 @@ public class UIKeyframeGraph implements IUIKeyframeGraph
         Area area = this.keyframes.graphArea;
         Matrix4f matrix = context.batcher.getMatrix();
         List keyframes = this.sheet.channel.getKeyframes();
-        /* This pass runs after everything, the ruler band included, so it stops at
-         * the band's edge — points whose value reaches up there stay under it (they
-         * are still grabbable, so one can always be dragged back down into view) */
         int rulerBottom = TimelineRulerRenderer.getRulerBottom(area);
 
         context.batcher.clippedColorBatch(area.x, rulerBottom, area.w, area.ey() - rulerBottom, context, VertexFormat.DrawMode.QUADS, builder ->

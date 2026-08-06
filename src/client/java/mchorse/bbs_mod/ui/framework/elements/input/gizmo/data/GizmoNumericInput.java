@@ -2,25 +2,14 @@ package mchorse.bbs_mod.ui.framework.elements.input.gizmo.data;
 
 import mchorse.bbs_mod.ui.framework.elements.input.UIPropTransform;
 import org.lwjgl.glfw.GLFW;
-
-/**
- * Blender-style numeric buffer for a live gizmo operation: the typed digits, a sign toggle and an
- * optional {@code /} divisor. It owns only the text state — the host ({@link UIPropTransform}) reads
- * {@link #getValue()} back and decides how to apply it. Extracted out of the gizmo so the parsing and
- * editing stay self-contained.
- */
 public class GizmoNumericInput
 {
     /** Outcome of feeding one key to the buffer, telling the host how to react. */
     public enum Result
     {
-        /** Not a numeric key — the host should let it fall through (e.g. to the axis keybinds). */
         IGNORED,
-        /** Consumed, but the buffer didn't change (a duplicate decimal point) — no re-apply needed. */
         UNCHANGED,
-        /** Buffer changed — the host should re-apply the typed value to its transform. */
         EDITED,
-        /** Backspace erased the whole buffer — the host should cancel numeric mode. */
         CLEARED
     }
 

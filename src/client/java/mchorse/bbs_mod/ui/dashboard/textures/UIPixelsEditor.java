@@ -321,12 +321,6 @@ public class UIPixelsEditor extends UICanvasEditor
     {
         return this.document;
     }
-
-    /**
-     * Colour at a document pixel composited across all layers (offsets and
-     * opacity included) — the colour the user actually sees. {@code null} when
-     * there's no document.
-     */
     public Color getMergedColor(int x, int y)
     {
         return this.document == null ? null : this.document.getColorAt(x, y);

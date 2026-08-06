@@ -3,22 +3,11 @@ package mchorse.bbs_mod.camera.values;
 import mchorse.bbs_mod.camera.data.Point;
 import mchorse.bbs_mod.settings.values.core.ValueGroup;
 import mchorse.bbs_mod.settings.values.numeric.ValueDouble;
-
-/**
- * A 3D point value flattened into three independent numeric tracks (x, y, z).
- *
- * Each axis keyframes on its own and shows up as its own dope-sheet track,
- * edited with the standard single-value graph — there is no compound point
- * keyframe channel (nor its bespoke editor) anymore. The {@link Point} accessors
- * keep call sites reading and writing the value as a single vector.
- */
 public class ValuePoint extends ValueGroup
 {
     public final ValueDouble x;
     public final ValueDouble y;
     public final ValueDouble z;
-
-    /* Shared scratch assembled on demand — read it right away, don't store it */
     private final Point point = new Point(0, 0, 0);
 
     public ValuePoint(String id, Point value)

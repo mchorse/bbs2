@@ -145,9 +145,6 @@ public class Model implements IMapSerializable, IModel
             if (transform.fix > 0F)
             {
                 group.current.lerp(group.initial, transform.fix);
-
-                /* fix blends toward the bind pose, so any composed orientation from earlier layers no longer
-                 * applies — drop it and let composeOrient below re-seed from the fix-lerped euler. */
                 group.orient = null;
             }
 

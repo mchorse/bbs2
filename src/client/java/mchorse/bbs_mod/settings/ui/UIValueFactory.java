@@ -53,10 +53,6 @@ public class UIValueFactory
         return prefix + ".config." + String.join(".", segments) + "-comment";
     }
 
-    /* UI element factories: widgets come out bound (read-through display,
-     * write-through edits, limits adopted from the value) — settings fields
-     * follow external changes (keybinds, /bbs config, other panels) live. */
-
     public static UIToggle booleanUI(ValueBoolean value)
     {
         UIToggle toggle = new UIToggle(L10n.lang(getValueLabelKey(value)), null);

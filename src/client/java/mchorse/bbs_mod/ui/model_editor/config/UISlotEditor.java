@@ -54,15 +54,6 @@ class UISlotEditor extends UIElement
         });
         this.transform = new UIPropTransform();
         this.transform.callbacks(() -> {}, uiModelConfigEditor.panel::configChanged);
-
-        /* The slot's transform can be dragged in 3D through the viewport gizmo. Its
-         * proxy IS the slot transform (translate in blocks, rotate in radians —
-         * exactly what the equipment renderer applies), so a drag edits it in place.
-         * Gated on the slot having a bone so the gizmo has somewhere to sit; added
-         * after the trackpad so it wins G/S/R in the reverse-add key dispatch. */
-        /* Only the slot editor the viewport is actually driving (the open armor / held-items
-         * tab's) answers G/S/R — so the first-person tab's editor, which shares this class but
-         * has no viewport gizmo, doesn't grab the keys. */
         this.gizmo = uiModelConfigEditor.panel.renderer.createGizmoController(
             () -> uiModelConfigEditor.getActiveSlotEditor() == this && this.hasBoundBone(),
             this::gizmoChanged

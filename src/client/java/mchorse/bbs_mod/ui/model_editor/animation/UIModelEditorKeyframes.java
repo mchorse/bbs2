@@ -8,14 +8,6 @@ import mchorse.bbs_mod.ui.framework.elements.input.keyframes.UIKeyframes;
 import mchorse.bbs_mod.utils.keyframes.Keyframe;
 
 import java.util.function.Consumer;
-
-/**
- * The model editor's dope sheet: a plain keyframes editor plus the
- * animation playhead — drawn as the film-style cursor. The playhead is
- * scrubbed by clicking/dragging the ruler strip at the top, or by dragging
- * empty timeline space; a plain click on empty space leaves the selection
- * alone, exactly like the base editor (deselecting is Ctrl+D).
- */
 public class UIModelEditorKeyframes extends UIKeyframes
 {
     /** Height of the scrub strip at the top of the graph area. */
@@ -44,13 +36,6 @@ public class UIModelEditorKeyframes extends UIKeyframes
 
         this.animationEditor.keyframesChanged();
     }
-
-    /**
-     * Where a click adds a keyframe. The base uses the tick under the mouse,
-     * but clicking a track title (in the label column) should drop the keyframe
-     * at the playhead — the timeline cursor — not at whatever the label column's
-     * x maps to.
-     */
     @Override
     public float getTick()
     {
@@ -61,21 +46,12 @@ public class UIModelEditorKeyframes extends UIKeyframes
     public void pickKeyframe(Keyframe keyframe)
     {
         super.pickKeyframe(keyframe);
-
-        /* every dope sheet selection funnels through here (the graph delegates
-         * its own pickKeyframe to this) — mirror it into the sidebar's value
-         * fields */
         this.animationEditor.keyframeSelected();
     }
 
     @Override
     public boolean subMouseClicked(UIContext context)
     {
-        /* The timeline holds no focusable fields of its own, yet it consumes the
-         * click before the sidebar scroll view is ever visited — so the sidebar's
-         * own click-outside blur never runs and its fields (value editor, duration,
-         * ...) stay focused. Blur here, up front, before any selection change, so a
-         * focused field commits to what it currently represents instead of sticking. */
         if (context.isFocused())
         {
             context.unfocus();
@@ -91,9 +67,6 @@ public class UIModelEditorKeyframes extends UIKeyframes
             }
             else
             {
-                /* empty timeline body: the selection stays (deselecting is
-                 * Ctrl+D, like the base editor) — the press only arms a scrub
-                 * that starts once the mouse actually drags */
                 this.pendingScrub = true;
                 this.pressX = context.mouseX;
             }
@@ -103,14 +76,6 @@ public class UIModelEditorKeyframes extends UIKeyframes
 
         return super.subMouseClicked(context);
     }
-
-    /**
-     * Whether a left click here is the model editor's own gesture rather than
-     * the base editor's. That's the ruler strip at the top, plus any empty
-     * timeline space — a click with no keyframe under the cursor and no
-     * selection/edit modifier held. Keyframe dragging, marquee selection
-     * (shift) and the ctrl/alt column ops keep precedence.
-     */
     private boolean canScrub(UIContext context)
     {
         if (!this.graphArea.isInside(context))

@@ -36,8 +36,6 @@ public class UIUndoHistoryOverlay extends UIOverlayPanel
                     undoManager.redo(this.panel.getData());
                 }
             }
-
-            /* Clicking the state we are already on moves nothing — stay silent */
             if (changed)
             {
                 UIUtils.playClick();

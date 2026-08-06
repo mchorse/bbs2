@@ -102,8 +102,6 @@ public class UIClips extends UIElement
 
     private Vector3i addPreview;
     private int layers;
-    /** Set when a film is opened so the clip layers get centred vertically on the
-     *  next render — the scroll area only has a real size once laid out. */
     private boolean centerScrollOnRender;
 
     private UIClipRenderers renderers = new UIClipRenderers();
@@ -146,14 +144,6 @@ public class UIClips extends UIElement
         /* Draw the tick label */
         context.batcher.textCard(label, x + 3, area.ey() - 2 - font.getHeight(), Colors.WHITE, Colors.setA(color, 0.78F), 2);
     }
-
-    /**
-     * Render a timeline marker the same way {@link #renderCursor} draws the
-     * playhead — a colored tick line with a label card — except the card sits
-     * at the top of the timeline (the cursor's card owns the bottom). Shared by
-     * every film timeline view (clips editors and dope sheet), so markers look
-     * the same everywhere.
-     */
     public static void renderMarker(UIContext context, String label, Area area, int x, int color)
     {
         FontRenderer font = context.batcher.getFont();
@@ -993,13 +983,6 @@ public class UIClips extends UIElement
 
         this.resetView();
     }
-
-    /**
-     * Centre the clip layers vertically in the viewport. Clip lanes are laid out
-     * from the bottom up, so the previous end-scroll could leave clips on higher
-     * layers above the visible area when a film opens — this brings the occupied
-     * layers into the middle instead.
-     */
     private void centerScroll()
     {
         if (this.clips == null)
@@ -1095,9 +1078,6 @@ public class UIClips extends UIElement
     public void updateLayers()
     {
         int top = 0;
-
-        /* No clips bound yet (e.g. the film editor opened without a replay) — keep the
-         * default lane count; updateScrollSize already treats a null clips as empty */
         if (this.clips != null)
         {
             for (Clip clip : this.clips.get())
@@ -1105,9 +1085,6 @@ public class UIClips extends UIElement
                 top = Math.max(top, clip.layer.get() + 1);
             }
         }
-
-        /* Keep a few empty lanes above the highest clip so there's always somewhere to drag a
-         * clip up into — the scroll area then extends past the default minimum as clips climb. */
         this.layers = Math.max(MIN_LAYERS, top + LAYER_HEADROOM);
     }
 
@@ -1588,14 +1565,6 @@ public class UIClips extends UIElement
 
         this.setClipData(clip, tick, data.y(), newDuration);
     }
-
-    /**
-     * Drag a fade point along the clip from the mouse position, rounded to whole ticks. The marker
-     * tracks the ramp boundary. In normal mode fadeIn/fadeOut are set directly and kept from
-     * crossing. In fade in / fade out mode the value snaps to 0 at the far edge — the envelope's
-     * "stretch the ramp over the whole clip" sentinel — and otherwise stays at least 1 tick so a
-     * drag toward that edge can't collapse into the sentinel from the wrong side.
-     */
     private void dragFade(int mouseX, boolean fadeIn)
     {
         Clip clip = this.grabbedClips.get(this.grabbedClips.size() - 1);
@@ -1673,10 +1642,6 @@ public class UIClips extends UIElement
 
     private int[] resolveCollisions(List<Clip> others, List<Vector3i> data, int dx, int dy)
     {
-        /* If the clips already overlap something before the drag even starts (e.g. a film that
-         * was authored that way), there is no valid origin to walk back to — the loop below used
-         * to shrink (dx, dy) toward (0, 0), find that it still collides, and spin forever. Let
-         * the move through untouched so the clips can be dragged apart to untangle them. */
         if (this.collisionExists(others, data, 0, 0))
         {
             return new int[]{dx, dy};
@@ -1822,9 +1787,6 @@ public class UIClips extends UIElement
                 batcher.box(this.area.x, ly, this.area.ex(), ly + h, BBSColors.a50());
             }
         }
-
-        /* Dim the out-of-range lanes — before tick 0 and past the clips' total duration — on top of
-         * the striped background, mirroring the dope sheet's translucent shading. */
         if (leftEdge > this.area.x)
         {
             batcher.box(this.area.x, rulerBottom, Math.min(leftEdge, this.area.ex()), this.area.ey(), BBSColors.color(BBSColors.a25(), Colors.A75));

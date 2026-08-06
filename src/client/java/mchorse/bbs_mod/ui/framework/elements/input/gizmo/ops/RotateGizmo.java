@@ -31,8 +31,6 @@ public class RotateGizmo implements GizmoGesture
     private float dragLastScreenAngle;
     /** Maps screen-space angular motion to a rotation about the ring axis (+1 or -1). */
     private float dragRotateSign = 1F;
-
-    /** View axis (toward the camera) in the bone's parent frame — the wheel rolls about this. */
     private final Vector3f trackballViewLocal = new Vector3f();
     /** Previous cursor position, for the trackball's frame-to-frame mouse delta. */
     private int trackballLastX;
@@ -144,9 +142,6 @@ public class RotateGizmo implements GizmoGesture
         GizmoDrag drag = ctx.getDrag();
         GizmoDragState state = ctx.dragState();
         Axis axis = ctx.getAxis();
-
-        /* Every space composes the sweep about the ring the user actually grabbed, so the rendered
-         * gizmo axis is the right one by definition — LOCAL, PARENT or WORLD alike. */
         Vector3f axisDir = drag.gizmoWorldAxes.getColumn(axis.ordinal(), new Vector3f());
 
         if (axisDir.lengthSquared() < 1.0E-8F)
@@ -207,11 +202,6 @@ public class RotateGizmo implements GizmoGesture
         }
 
         state.rotateParentAxis.normalize();
-
-        /* PARENT space turns about the parent frame's own axes, which in that frame ARE the canonical
-         * basis vectors at any pose — so snap to the exact axis and drop the numeric round-trip, whose
-         * ~1-2° tilt explodes into X/Z runaway at the gimbal pole. Sign kept from the rendered axis so a
-         * cubic model's Ry(180) flip doesn't invert the X/Z drag direction. */
         if (ctx.getSpace() == TransformSpace.PARENT)
         {
             Vector3f canonical = new Vector3f(
@@ -386,13 +376,6 @@ public class RotateGizmo implements GizmoGesture
 
         this.updateTrackball(ctx);
     }
-
-    /**
-     * Rebuild the trackball rotation from the FIXED start orientation plus the absolute cursor offset
-     * (yaw/pitch) and the wheel-driven roll, rather than nudging the previous frame's result. Because
-     * the outcome is a pure function of those accumulated amounts — and addition commutes, unlike
-     * rotation composition — a back-and-forth drag returns to the exact starting rotation.
-     */
     private void updateTrackball(GizmoContext ctx)
     {
         GizmoDragState state = ctx.dragState();
@@ -413,12 +396,6 @@ public class RotateGizmo implements GizmoGesture
             .rotate(yaw, state.trackballUpLocal.x, state.trackballUpLocal.y, state.trackballUpLocal.z)
             .rotate(pitch, state.trackballRightLocal.x, state.trackballRightLocal.y, state.trackballRightLocal.z)
             .mul(startRotation);
-
-        /* The Euler branch is picked against the drag-start angles, NOT the live ones: the live values
-         * are this gesture's own previous output, and re-referencing them makes the branch choice
-         * path-dependent — sweeping near the Y=±90 pole winds X/Z up in ±180 pairs and a closed drag
-         * lands on ±360 instead of the start values. Anchored to the fixed start, equal orientations
-         * always map to equal angles, so a loop returns to the exact starting numbers. */
         Vector3f euler = GizmoRotationMath.continuousEulerZYXDeg(rotation, source);
 
         ctx.setR(null, euler.x, euler.y, euler.z);
@@ -468,9 +445,6 @@ public class RotateGizmo implements GizmoGesture
         this.arcballViewWorld.set(view.normalize());
         this.arcballRadius = radius;
         this.arcballParentInverse.set(parentInverse);
-
-        /* Screen axes in the parent frame, for the typed-angle input and the wheel roll — captured
-         * exactly like the trackball's. */
         Matrix3f invView = drag.view.get3x3(new Matrix3f()).invert();
 
         parentInverse.transform(invView.getColumn(0, new Vector3f()).normalize(), state.trackballRightLocal);
@@ -567,8 +541,6 @@ public class RotateGizmo implements GizmoGesture
             .rotation(MathUtils.toRad(this.trackballRollDeg), this.trackballViewLocal)
             .rotate(arc)
             .mul(startRotation);
-
-        /* Fixed drag-start branch reference — same winding reasoning as {@link #updateTrackball}. */
         Vector3f euler = GizmoRotationMath.continuousEulerZYXDeg(rotation, source);
 
         ctx.setR(null, euler.x, euler.y, euler.z);
@@ -601,9 +573,6 @@ public class RotateGizmo implements GizmoGesture
 
         state.dragAxisDir.set(viewAxis.normalize());
         this.dragLastScreenAngle = this.screenAngle(ctx, mouseX, mouseY);
-
-        /* The axis points at the camera (out of the screen), so an increasing screen angle (clockwise,
-         * Y down) is a negative turn about it — same convention {@link #beginRing} derives for any axis. */
         this.dragRotateSign = -1F;
         state.accumulatedRotateDeg = 0;
 

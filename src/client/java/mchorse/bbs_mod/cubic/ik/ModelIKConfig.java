@@ -11,22 +11,6 @@ public record ModelIKConfig(List<Chain> chains)
     public static final int DEFAULT_CHAIN_LENGTH = 0;
     public static final boolean DEFAULT_TIP_ROTATION = false;
     public static final boolean DEFAULT_DEPENETRATE = false;
-
-    /**
-     * One IK constraint, modeled after Blender: it lives on the {@code tip}
-     * bone, reaches {@code target}, spans {@code chainLength} bones up the
-     * hierarchy ({@code 0} = up to the root). When {@code pole} is on, the bend is
-     * aimed at {@code poleTarget} (a bone the limb keeps pointing its elbow
-     * towards); with no pole target the bend side is oriented automatically; when
-     * off, the bend is left to the raw position solve. {@code poleAngle} (degrees)
-     * then rolls the aimed bend about the limb axis — Blender's pole angle. With
-     * {@code tipRotation} on, the tip bone copies the {@code target} controller's
-     * orientation (Blender's "use tip rotation") instead of keeping its FK pose.
-     * With {@code depenetrate} on, the controller acts as a one-sided collision
-     * surface: a chain pushed nearer than it can fold is rigidly displaced back
-     * out instead of overshooting through the controller (see
-     * {@code IKSolver#depenetration}).
-     */
     public record Chain(String tip, String target, int chainLength, boolean pole, String poleTarget, float poleAngle, float softness, float weight, boolean enabled, boolean tipRotation, boolean depenetrate)
     {
         public Chain

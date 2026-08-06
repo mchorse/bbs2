@@ -156,15 +156,6 @@ public class UITrackpad extends UIBaseTextbox
     {
         return this.limit(value.getMin(), value.getMax(), false);
     }
-
-    /**
-     * Bind this trackpad to a property: edits flow into the binding's commit
-     * policy (all gesture paths already funnel through the callback), the
-     * displayed value reads through per frame gated by {@link Sync},
-     * and the keyframe accent follows the binding. Editing limits are adopted
-     * from the bound value type once, here — explicit limit() calls made after
-     * bind() still win.
-     */
     public UITrackpad bind(IBinding<Double> binding)
     {
         return this.bind(binding, null);
@@ -856,15 +847,6 @@ public class UITrackpad extends UIBaseTextbox
 
         super.render(context);
     }
-
-    /**
-     * The step for discrete adjustments (scroll wheel, arrow keys). Integer trackpads
-     * must move by whole units: a fractional modifier (the default {@link #normal} is
-     * 0.25) added to an already-truncated integer value gets floored straight back by
-     * {@link #setValueInternal}'s {@code (int)} cast, so scrolling in one direction never
-     * took effect unless Ctrl (the whole {@link #increment}) was held. Continuous dragging
-     * is unaffected — there the pixel delta accumulates past the truncation on its own.
-     */
     private double getStepModifier()
     {
         double modifier = this.getValueModifier();

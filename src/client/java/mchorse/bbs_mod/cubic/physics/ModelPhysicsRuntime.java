@@ -239,7 +239,6 @@ public final class ModelPhysicsRuntime
                         ? new Vector3f(worldPos)
                         : new Vector3f(tip).lerp(worldPos, targetWeight);
                 }
-                /* targetWeight <= 0: fully faded out — leave the chain free this frame. */
             }
         }
 

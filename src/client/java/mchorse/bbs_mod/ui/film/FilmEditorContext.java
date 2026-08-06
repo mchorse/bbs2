@@ -10,28 +10,6 @@ import mchorse.bbs_mod.utils.clips.Clip;
 import mchorse.bbs_mod.utils.keyframes.factories.IKeyframeFactory;
 
 import java.util.List;
-
-/**
- * Single source of truth for the film editor's editing state: the open film, the
- * editor mode (camera/replay), the selected replay, and the clip picked in each
- * timeline. Panels never notify each other about changes — they mutate this context
- * through its setters and <em>reconcile</em> against it once per frame (compare a
- * derived key at the start of {@code render()}, rebuild only when it changed).
- *
- * Two counters support that reconciliation:
- *
- * <ul>
- *     <li>{@link #revision()} — bumped by every setter that actually changes state;
- *     a cheap "anything moved" signal.</li>
- *     <li>{@link #tracksRevision()} — bumped when keyframe-track topology changes
- *     (track attached/removed, recording applied keyframes, undo/redo applied); the
- *     dopesheet keys on it to rebuild its rows.</li>
- * </ul>
- *
- * Setters do nothing besides storing and bumping — no fan-out. Reconciliation must
- * never mutate the context (no feedback loops). Panel-local UI state (scrolls,
- * expanded sections, active tab) stays in the panels.
- */
 public class FilmEditorContext
 {
     /** Which sub-editor the film editor is in: camera clips or replay recording. */
@@ -132,9 +110,6 @@ public class FilmEditorContext
         }
 
         this.activeLayer = activeLayer;
-
-        /* The dope sheet lists the active layer's channels, so treat the switch
-         * like a topology change and let it rebuild on the next reconcile. */
         this.tracksRevision += 1;
         this.revision += 1;
     }
@@ -232,11 +207,6 @@ public class FilmEditorContext
     {
         return this.tracksRevision;
     }
-
-    /**
-     * Track topology changed (track attached/removed, recording applied, undo/redo
-     * ran) — consumers listing tracks rebuild on their next reconcile.
-     */
     public void markTracksChanged()
     {
         this.tracksRevision += 1;

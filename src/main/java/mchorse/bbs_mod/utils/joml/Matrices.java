@@ -178,20 +178,6 @@ public class Matrices
 
         return new Quaternionf().setFromNormalized(rot);
     }
-
-    /**
-     * The local rotation taking the rest frame {@code (restDir, restNormal)} to the
-     * target frame {@code (toDir, toNormal)}, where each frame is an orthonormal
-     * basis with its first axis along the direction and its roll fixed by the normal.
-     * Unlike {@link #fromToMirroredX} — which only aligns the directions and picks the
-     * shortest arc for the roll (so it flips at a 180° swing) — the normal pins the
-     * roll, so the result never flips and carries a defined twist (the IK bend plane).
-     *
-     * <p>Both frames are built in the cubic model's X-mirrored space and the result is
-     * conjugated back, exactly as {@link #fromToMirroredX} does, so the cubic geometry
-     * bends the correct way. With {@code toDir == restDir} and {@code toNormal} sharing
-     * {@code restNormal}'s plane the result is identity (no baseline twist at rest).
-     */
     public static Quaternionf orientMirroredX(Vector3f restDir, Vector3f restNormal, Vector3f toDir, Vector3f toNormal)
     {
         Matrix3f rest = mirroredFrame(restDir, restNormal);
@@ -233,16 +219,6 @@ public class Matrices
 
         return m;
     }
-
-    /**
-     * Rewrite a ZYX euler triple into the equivalent representation nearest the
-     * reference (the euler filter). A rotation has two ZYX solution families —
-     * {@code (x, y, z)} and {@code (x + PI, PI - y, z + PI)} — each shiftable by
-     * full turns per axis; a decomposition picks its canonical one with no regard
-     * for neighbors, so consecutive decomposed keyframes can jump branches and
-     * interpolate through garbage even though every single one is correct. Both
-     * vectors are radians; {@code euler} is adjusted in place.
-     */
     public static void makeEulerContinuousZYX(Vector3f euler, Vector3f reference)
     {
         float pi = (float) Math.PI;

@@ -2,17 +2,6 @@ package mchorse.bbs_mod.cubic.data.animation;
 
 import mchorse.bbs_mod.math.molang.MolangParser;
 import mchorse.bbs_mod.math.molang.expressions.MolangExpression;
-
-/**
- * A three component vector of Molang expressions — the value stored by a
- * cubic animation channel's keyframe (translate, scale or rotate). Each
- * component is an independent Molang expression, so procedural gecko
- * animations (e.g. {@code math.sin(query.anim_time)}) survive a round trip.
- *
- * <p>The three axes share a single keyframe (one time, one interpolation),
- * which is exactly how the model data format stores them: one
- * {@code [timeSeconds, interp, x, y, z]} entry per keyframe.</p>
- */
 public class MolangVector
 {
     public MolangExpression x;

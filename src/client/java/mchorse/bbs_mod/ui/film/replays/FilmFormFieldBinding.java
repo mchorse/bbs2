@@ -145,13 +145,6 @@ public class FilmFormFieldBinding implements IFormFieldBinding
 
         return replay != null && property != null && this.animation(property).isAnimated(FormUtils.getPropertyPath(property));
     }
-
-    /**
-     * Read straight from the channel this property edits to — the active layer for
-     * additive props, the base cluster otherwise — so the field's tint reflects the
-     * cluster the animation lives in (and the layer the user is editing), not the
-     * property's own now-empty embedded track.
-     */
     @Override
     public KeyframeAccent accent(BaseKeyframeFactoryValue<?> property)
     {
@@ -269,9 +262,6 @@ public class FilmFormFieldBinding implements IFormFieldBinding
                 return keyframe.getValue();
             }
         }
-
-        /* Factories may interpolate into a shared buffer the caller holds across
-         * frames — copy it */
         return channel.getFactory().copy(channel.interpolate(tick, property.get()));
     }
 

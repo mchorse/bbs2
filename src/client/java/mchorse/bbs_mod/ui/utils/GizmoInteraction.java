@@ -41,13 +41,6 @@ public class GizmoInteraction
     {
         return this.sphereHovered;
     }
-
-    /**
-     * Both passes in priority order — for hosts that have no click-competing
-     * handler between them. Those that do (actor pick in the film editor,
-     * model-block fill) must instead call {@link #mouseClickedHandle} first,
-     * then their own pick, then {@link #mouseClickedSphere} last.
-     */
     public boolean mouseClicked(UIContext context)
     {
         return this.mouseClickedHandle(context) || this.mouseClickedSphere(context);
@@ -79,15 +72,6 @@ public class GizmoInteraction
 
         return false;
     }
-
-    /**
-     * Lowest priority: the rotation sphere's screen-space disc — a deferred
-     * bone-vs-sphere pick when a form is under the cursor, or a trackball
-     * start on empty space. The disc is a flat screen circle unrelated to the
-     * stencil ordering, so it otherwise eats any click within its radius.
-     * Call AFTER all of the viewport's clickable things (icons, actor markers,
-     * model blocks) so it only takes what nothing else wanted.
-     */
     public boolean mouseClickedSphere(UIContext context)
     {
         if (context.mouseButton != 0)
@@ -149,16 +133,6 @@ public class GizmoInteraction
         this.promotePendingPick(context);
         this.updateSphereHover(context);
     }
-
-    /**
-     * Draw this viewport's gizmo visual in the UI pass: always-on-top and
-     * through the UI pipeline, so its translucent parts (rotation sphere, sweep
-     * pie, view ring) blend correctly — the world shaders that used to draw it
-     * mangled their transparency. It pairs with the model-view captured in the
-     * viewport's world / 3D pass ({@link Gizmo#captureVisual} or
-     * {@link Gizmo#renderStencil}). Call before {@link #update} so the sphere's
-     * on-screen radius is current for the hover check.
-     */
     public void renderGizmo(UIContext context)
     {
         Gizmo.INSTANCE.renderInterface(context, this.viewport.getGizmoProjection(), this.viewport.getGizmoArea());

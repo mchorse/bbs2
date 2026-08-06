@@ -39,19 +39,6 @@ import java.util.EnumMap;
 import java.util.EnumSet;
 import java.util.List;
 import java.util.Map;
-
-/**
- * The model editor: edits the models loaded by the model manager. Depending
- * on the model's format it offers up to three modes — configuration
- * (config.json), model (groups, cubes, meshes) and animation — sharing a
- * resizable sidebar on the left and a 3D viewport on the right.
- *
- * <p>Each mode is a {@link IModelEditor}; the panel keeps exactly one active at
- * a time and coordinates the parts that span all of them — switching modes,
- * the undo/redo history, and the shared viewport/sidebar lifecycle. Everything
- * that belongs to a single mode (its controls, viewport configuration and
- * layout) lives in that mode's editor, installed on {@link IModelEditor#activate()}.</p>
- */
 public class UIModelEditorPanel extends UIDataDashboardPanel<ModelEditorData> implements IUIUndoProvider
 {
     public enum Mode
@@ -93,13 +80,6 @@ public class UIModelEditorPanel extends UIDataDashboardPanel<ModelEditorData> im
     private final Map<ModelEditorData.Scope, MapType> committed = new EnumMap<>(ModelEditorData.Scope.class);
     private ModelEditorData.Scope lastEditScope;
     private long lastEditTime;
-
-    /**
-     * The UI focus (mode + selection) as of the last committed snapshot — the
-     * "before" focus the next edit's undo step restores. Each snapshot pairs this
-     * against the focus captured at edit time (see {@link #pushSnapshot}), so
-     * undo/redo returns the editor to where the edit was made.
-     */
     private ModelEditorUIState committedUI;
 
     /** Set while an undo/redo is applying, so the refresh it triggers can't push a new snapshot. */
@@ -140,12 +120,6 @@ public class UIModelEditorPanel extends UIDataDashboardPanel<ModelEditorData> im
         });
         this.draggable.cursors(GLFW.GLFW_HRESIZE_CURSOR, GLFW.GLFW_HRESIZE_CURSOR);
         this.draggable.relative(this.sidebar).x(1F).y(0.5F).w(6).h(40).anchor(0.5F, 0.5F);
-
-        /* Assemble the editor area's layers. The controls floating over the
-         * viewport belong to their editor (which drives their visibility, layout
-         * and rendering); the panel only orders them here — the UV sidebar before
-         * the renderer so the viewport's width can resolve from its edge, the
-         * overlays after it so they draw on top, the draggables last. */
         this.editor.add(
             this.sidebar,
             this.modelView.getUVSidebar(),
@@ -190,27 +164,14 @@ public class UIModelEditorPanel extends UIDataDashboardPanel<ModelEditorData> im
     {
         return this.mode;
     }
-
-    /**
-     * The shared sidebar host — the three mode editors stack inside it. Animation
-     * mode shrinks its height (via this accessor) to make room for the dope sheet.
-     */
     public UIElement getSidebar()
     {
         return this.sidebar;
     }
-
-    /**
-     * The panel's editor area — the layer host for the viewport and the editors'
-     * floating controls. The editors use it to lay out and re-flow those controls.
-     */
     public UIElement getEditorArea()
     {
         return this.editor;
     }
-
-    /* Edit chokepoints — the mode editors route their edits here so the shared
-     * undo history and dirty state stay in one place. */
 
     /**
      * A config value changed: flag unsaved changes and re-apply the config
@@ -254,12 +215,6 @@ public class UIModelEditorPanel extends UIDataDashboardPanel<ModelEditorData> im
             this.pushSnapshot(ModelEditorData.Scope.ANIMATION);
         }
     }
-
-    /**
-     * A model edit that changes serialized geometry but needs no buffer rebuild
-     * — a group's pivot, rotation or scale (its transform, not its shape). Flags
-     * unsaved changes and captures a geometry undo snapshot.
-     */
     public void modelChanged()
     {
         if (this.data != null)
@@ -268,13 +223,6 @@ public class UIModelEditorPanel extends UIDataDashboardPanel<ModelEditorData> im
             this.pushSnapshot(ModelEditorData.Scope.GEOMETRY);
         }
     }
-
-    /**
-     * A structural edit that spans several slices at once — a group rename
-     * rewrites the group id (geometry), the config's bone references and the
-     * animation part keys. Captures one compound undo step covering all of
-     * them, so a single undo reverts the whole rename atomically.
-     */
     public void documentChanged()
     {
         if (this.data == null)
@@ -306,7 +254,6 @@ public class UIModelEditorPanel extends UIDataDashboardPanel<ModelEditorData> im
 
         if (!undos.isEmpty())
         {
-            /* discrete op — don't let it merge with an adjacent gesture either way */
             this.undoManager.markLastUndoNoMerging();
             this.undoManager.pushUndo(new CompoundUndo<>(undos).noMerging());
             this.committedUI = afterUI;
@@ -387,10 +334,6 @@ public class UIModelEditorPanel extends UIDataDashboardPanel<ModelEditorData> im
         {
             return;
         }
-
-        /* the manager already restored the data slice(s); gather which ones so
-         * we refresh their UI and re-sync the committed baseline (a compound —
-         * e.g. a rename — restores several at once) */
         EnumSet<ModelEditorData.Scope> scopes = EnumSet.noneOf(ModelEditorData.Scope.class);
 
         this.collectUndoScopes(undo, redo, scopes);
@@ -545,14 +488,6 @@ public class UIModelEditorPanel extends UIDataDashboardPanel<ModelEditorData> im
             this.activeEditor.tick();
         }
     }
-
-    /**
-     * Switch the active mode: deactivate the current editor, clear the shared
-     * viewport's interactions, then activate the new one — which shows its
-     * controls, installs its own viewport configuration and applies its layout.
-     * Falls back to configuration mode when the requested one isn't available
-     * for this model's format.
-     */
     public void setMode(Mode mode)
     {
         if (!this.isModeAvailable(mode))
@@ -670,10 +605,6 @@ public class UIModelEditorPanel extends UIDataDashboardPanel<ModelEditorData> im
         if (data != null)
         {
             ModelInstance model = data.getModelInstance();
-
-            /* build render buffers like the game does — big models are far too
-             * slow through the immediate path; geometry edits must go through
-             * ModelEditorData.rebuildBuffers() to show up */
             model.setup();
 
             this.renderer.setModel(model);

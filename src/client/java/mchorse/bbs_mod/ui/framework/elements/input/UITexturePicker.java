@@ -751,13 +751,6 @@ public class UITexturePicker extends UIElement implements IImportPathProvider, I
     {
         this.showLink(link, false);
     }
-
-    /**
-     * Reflect a link in the browser widgets: fill the path box, open the link's folder in the file
-     * list and highlight it, and refresh the linear/mipmap options. Purely visual — it does NOT
-     * commit the choice (no callback, no write into a multi-skin layer). Use this to mirror the
-     * current value; use {@link #selectLink(Link)} when the user actually picks one.
-     */
     protected void showLink(Link link, boolean scroll)
     {
         this.current = link;
@@ -884,15 +877,6 @@ public class UITexturePicker extends UIElement implements IImportPathProvider, I
     {
         this.setValue(value, notify, false);
     }
-
-    /**
-     * Load a whole value into the picker and switch between single-texture and multi-skin modes: a
-     * MultiLink fills the layer list and enables the add/remove/multi controls, anything else clears
-     * and disables them. When `notify` is set the change is committed — a finished multi-skin goes
-     * straight to the callback, while a single texture is routed through {@link #selectLink(Link)}.
-     *
-     * @param scroll whether to scroll the file list to the shown texture
-     */
     protected void setValue(Link value, boolean notify, boolean scroll)
     {
         this.hideEditor();

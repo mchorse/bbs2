@@ -17,10 +17,6 @@ public interface ICubicRenderer
         Vector3f pivot = group.initial.translate;
 
         stack.translate(-(translate.x - pivot.x) / 16F, (translate.y - pivot.y) / 16F, (translate.z - pivot.z) / 16F);
-
-        /* Transient IK offset, already in this stack's parent-local frame and units —
-         * every walk (render, bone matrices, pivot frames) funnels through here, so
-         * they all see the same displaced bone. */
         if (group.posOffset != null)
         {
             stack.translate(group.posOffset.x, group.posOffset.y, group.posOffset.z);

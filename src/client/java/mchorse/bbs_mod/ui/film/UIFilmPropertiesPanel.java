@@ -23,16 +23,6 @@ import net.minecraft.client.MinecraftClient;
 import net.minecraft.client.network.ClientPlayerEntity;
 
 import java.util.function.Consumer;
-
-/**
- * Film property editor — a docked panel that gathers the film-wide tools that
- * used to live in the film options ({@link UIFilmPanel#openOverlay}) context
- * menu, grouped into collapsible sections: configuring the recorded player's
- * stats, the film's relative coordinates (its world origin), and viewing/editing
- * the film's details. It
- * shares a dock cell with the replay properties panel, so the two sit side by
- * side as tabs.
- */
 public class UIFilmPropertiesPanel extends UIElement
 {
     private Film film;
@@ -193,13 +183,6 @@ public class UIFilmPropertiesPanel extends UIElement
         this.properties.setVisible(film != null);
         this.refresh();
     }
-
-    /**
-     * Re-read every field from the current film. Called on film switch and after
-     * undo/redo — these plain (non-keyframable) fields don't self-sync from their
-     * values each frame the way the keyframable clip/replay fields do, so without
-     * this an undo restores the data but leaves the widgets showing stale values.
-     */
     public void refresh()
     {
         if (this.film != null)
@@ -227,12 +210,6 @@ public class UIFilmPropertiesPanel extends UIElement
             consumer.accept(this.film);
         }
     }
-
-    /**
-     * Set the film's relative coordinates to the player's rounded position, which
-     * relocates the whole film (all data is stored relative to these coordinates) —
-     * offered through the coordinates row's context menu.
-     */
     private void fillRelativeToPlayer()
     {
         ClientPlayerEntity player = MinecraftClient.getInstance().player;

@@ -55,12 +55,6 @@ public class ReplayLayers extends ValueList<ReplayLayer>
     {
         return new ReplayLayer(id);
     }
-
-    /**
-     * The list stores value groups whose channels are dynamic children, so the
-     * default {@link ValueList#copy} (which recreates empty elements) would lose
-     * their content — round-trip through data instead.
-     */
     @Override
     public void copy(BaseValueGroup group)
     {

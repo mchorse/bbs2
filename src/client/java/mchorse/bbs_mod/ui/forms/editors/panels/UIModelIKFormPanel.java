@@ -275,11 +275,6 @@ public class UIModelIKFormPanel extends UIFormPanel<ModelForm> implements IUITre
 
         this.options.resize();
     }
-
-    /* The IK overlay draws the full chain only while this panel is open; ModelIKDebug.editing tracks
-     * that. onAdd/onRemove handle switching between the form editor's tabs; the tree hooks handle the
-     * whole editor being opened or torn down (switching forms, closing the editor) — those detach an
-     * ancestor, so the panel's own onAdd/onRemove wouldn't fire. */
     @Override
     protected void onAdd(UIElement parent)
     {

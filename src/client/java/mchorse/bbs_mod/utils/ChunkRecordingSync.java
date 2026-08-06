@@ -116,12 +116,6 @@ public class ChunkRecordingSync
                 {
                     int chunkX = center.x + x;
                     int chunkZ = center.z + z;
-
-                    /* Skip chunks the server already has. Re-requesting the whole square every
-                     * frame would add a chunk-loading ticket to every chunk each time, churning
-                     * level propagation across an ever-growing loaded region — which is what made
-                     * recording slower and slower the further it went. The cheap create=false
-                     * query adds no ticket. */
                     if (world.getChunk(chunkX, chunkZ, ChunkStatus.FULL, false) != null)
                     {
                         continue;
@@ -281,9 +275,6 @@ public class ChunkRecordingSync
 
         for (ChunkBuilder.BuiltChunk chunk : worldRenderer.bbs$getVisibleChunks())
         {
-            /* shouldBuild() keeps sections whose neighbor chunks haven't arrived yet out of the
-             * build, exactly like vanilla — building them now would bake an empty mesh and leave
-             * a hole that nothing would ever re-flag. */
             if (!chunk.needsRebuild() || !chunk.shouldBuild())
             {
                 continue;

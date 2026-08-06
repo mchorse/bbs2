@@ -46,8 +46,6 @@ public abstract class UIParticleSchemeMotionAxisSection extends UIParticleScheme
         }
 
         this.dirty();
-
-        /* Adding/removing a motion component is structural — restart so live particles adopt the new mode. */
         this.editor.restartEmitter();
     }
 

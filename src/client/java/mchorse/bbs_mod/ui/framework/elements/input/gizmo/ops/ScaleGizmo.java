@@ -16,7 +16,6 @@ import org.joml.Vector3f;
  */
 public class ScaleGizmo implements GizmoGesture
 {
-    /** Scale at the moment the drag anchored — the "1.0" the ratio multiplies. */
     private final Vector3f dragStartScale = new Vector3f();
     /** Cursor's pixel distance to the projected gizmo origin at the start of an all-axes scale. */
     private float scaleAllStartDist;
@@ -194,11 +193,6 @@ public class ScaleGizmo implements GizmoGesture
             if (all || currentAxis == Axis.Z) s.z *= ratio;
         }
     }
-
-    /**
-     * Scale every axis by the ratio of the cursor's current distance to the projected gizmo origin over
-     * the distance at anchor time — pull away to grow, drag toward the pivot to shrink.
-     */
     private void applyAll(GizmoContext ctx, int mouseX, int mouseY)
     {
         GizmoDragState state = ctx.dragState();

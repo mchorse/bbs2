@@ -13,10 +13,6 @@ public class VoxBuilder
     public Vector3f translation;
     public Matrix3f transform;
     public Vector3f vector = new Vector3f();
-
-    /* MagicaVoxel mirror-instances parts (flipped copies get a reflection matrix,
-     * determinant -1), which reverses triangle winding and makes backface culling
-     * render those parts inside out — their triangles get emitted in reverse order */
     private boolean flip;
     private int count;
 

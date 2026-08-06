@@ -6,7 +6,6 @@ import mchorse.bbs_mod.data.types.MapType;
 
 public class Point implements IMapSerializable
 {
-    /** Shared read-only zero point — never mutate it! */
     public static final Point ZERO = new Point(0, 0, 0);
 
     public double x;

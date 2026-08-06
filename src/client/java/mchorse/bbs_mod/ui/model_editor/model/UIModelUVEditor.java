@@ -22,21 +22,6 @@ import mchorse.bbs_mod.utils.Direction;
 import org.joml.Vector2f;
 
 import java.util.function.BiConsumer;
-
-/**
- * The UV editor in Model mode's right sidebar. A pan/zoom texture map (a
- * {@link UICanvasEditor}, like the crop editor) draws the model's texture with the
- * six per-face UV rects on top — pick/move/resize a face, or slide the whole box
- * net — plus a single <b>UV</b> field section (U/V, Width/Height, Rotation) and a
- * header bar whose row of icons toggles the box net and its mirror.
- *
- * <p>The six per-face UVs are the canonical, always-rendered representation. The
- * box UV toggle does not switch to a different data mode — while on, the editor lays
- * the faces out as a box net (from the U/V offset and mirror) and keeps them in sync
- * as the cube resizes, writing into those same per-face UVs. The U/V fields then
- * drive the net's offset instead of a face origin, and Width/Height/Rotation go
- * read-only. Off, the faces stay put and edit face by face.</p>
- */
 public class UIModelUVEditor extends UIElement
 {
     private static final int CANVAS_HEIGHT = 220;
@@ -70,7 +55,6 @@ public class UIModelUVEditor extends UIElement
 
         this.canvas = new UIUVCanvas(this);
         this.canvas.h(CANVAS_HEIGHT);
-        /* the base's corner controls panel is unused here — the fields live in the UV section below */
         this.canvas.editor.setVisible(false);
 
         this.u = this.uvTrackpad(true);
@@ -128,8 +112,6 @@ public class UIModelUVEditor extends UIElement
     {
         return this.cube;
     }
-
-    /** Point the editor at a cube (or null when a group/mesh is selected — everything then disables). */
     public void setCube(ModelCube cube)
     {
         ModelEditorData data = this.panel.getData();
@@ -163,8 +145,6 @@ public class UIModelUVEditor extends UIElement
     {
         this.fillFields();
     }
-
-    /** Fit the texture into the map — called once the sidebar is shown and its area is valid. */
     public void fitCanvas()
     {
         this.canvas.resetView();

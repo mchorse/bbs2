@@ -13,15 +13,6 @@ import mchorse.bbs_mod.utils.keyframes.factories.KeyframeFactories;
 
 import java.util.List;
 import java.util.TreeSet;
-
-/**
- * A bone's animation channels. The three transforms — translate, scale and
- * rotate — are each a single {@link KeyframeChannel} of {@link MolangVector}
- * keyframes, one keyframe carrying all three axes at a shared time. That is
- * congruent with the model data format, which stores each keyframe as a
- * {@code [timeSeconds, interp, x, y, z]} entry, so serialization is a direct
- * one-to-one mapping (no per-axis merging).
- */
 public class AnimationPart implements IMapSerializable
 {
     public final KeyframeChannel<MolangVector> translate = new KeyframeChannel<>("translate", KeyframeFactories.MOLANG_VECTOR);
@@ -105,11 +96,6 @@ public class AnimationPart implements IMapSerializable
         this.writeChannel(data, "scale", this.scale);
         this.writeChannel(data, "rotate", this.rotate);
     }
-
-    /**
-     * Write a vector channel as a gecko style vector track. Bezier handles
-     * collapse to the keyframe's named easing — inherent to the format.
-     */
     private void writeChannel(MapType data, String key, KeyframeChannel<MolangVector> channel)
     {
         if (channel.isEmpty())

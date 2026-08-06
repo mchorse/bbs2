@@ -27,21 +27,6 @@ import org.joml.Matrix4f;
 import org.joml.Vector3f;
 
 import java.util.function.Supplier;
-
-/**
- * Inline form editor of the film editor: owns a headless {@link UIForm} for the
- * selected replay's live form and serves as the film-side {@link IFormEditorHost}.
- * The {@link UIForm} carries the category panels (pose, IK, physics, …) and their
- * lifecycle (startEdit/finishEdit); the unified parameters panel presents each
- * panel's options column as its own tab. Editing happens against the film's own
- * preview viewport: the form renders in the scene, the film viewport gizmo drags
- * the form/bone, and viewport picking focuses bones here.
- *
- * As the host, it supplies the replay's scene entity, gizmo drags built from the
- * film camera and the composite bone matrix (entity placement × bone) — mirroring
- * {@code UIReplaysEditorUtils.buildFilmGizmoDrag} — and the field binding that
- * auto-keys panel edits at the playhead.
- */
 public class UIFilmFormEditor implements IFormEditorHost
 {
     private final UIFilmPanel filmPanel;
@@ -63,8 +48,6 @@ public class UIFilmFormEditor implements IFormEditorHost
 
     private Form getRootForm()
     {
-        /* The selected replay comes straight from the editor state — syncEditor
-         * reconciles the editor against it on demand */
         return this.filmPanel.getEditorState().getForm();
     }
 
@@ -127,15 +110,6 @@ public class UIFilmFormEditor implements IFormEditorHost
 
         return this.editor.getGizmoTransform();
     }
-
-    /**
-     * The keyframable property the active form tab is editing — the pose bone
-     * picked in the pose editor, the form's own transform on the General tab,
-     * its anchor on the Anchor tab — or null when a non-form tab is up or the
-     * tab has no single edit target. The dope sheet reads this every frame to
-     * highlight the matching track row, so unlike the gizmo accessors above it
-     * must stay passive: no {@link #syncEditor()}, no panel switches.
-     */
     public BaseKeyframeFactoryValue<?> getEditedProperty()
     {
         if (this.editor == null)
@@ -177,12 +151,6 @@ public class UIFilmFormEditor implements IFormEditorHost
 
         return active instanceof UIAnchorFormPanel;
     }
-
-    /**
-     * Whether the General tab is the active form tab, so the gizmo drives the form's
-     * own transform (form.transform) positioned at the form root — instead of the model's
-     * selected pose bone, which UIModelForm's gizmo overrides would otherwise force.
-     */
     public boolean isGeneralPanelActive()
     {
         this.syncEditor();
@@ -277,12 +245,6 @@ public class UIFilmFormEditor implements IFormEditorHost
 
         this.filmPanel.parameters.focusFormTab(UIReplaysEditorUtils.panelClassForTrack(form, sheet.id));
     }
-
-    /**
-     * Switch the inline editor to a (sub)form of the current replay's form tree —
-     * the body-part navigator's entry point. Only descends into a form that
-     * actually belongs to the edited replay, keeping the user's active category.
-     */
     public void editForm(Form form)
     {
         this.syncEditor();
@@ -319,9 +281,6 @@ public class UIFilmFormEditor implements IFormEditorHost
         if (editor != null)
         {
             this.editor = editor;
-
-            /* The UIForm stays detached (only the panels' options attach as tabs),
-             * so it carries no undo id — the widgets participate through the tabs */
             editor.setEditor(this);
             editor.registerFilmPanels(form);
             editor.startEdit(form, preferredPanel);
@@ -396,13 +355,6 @@ public class UIFilmFormEditor implements IFormEditorHost
 
             return m == null ? new Matrix4f() : m;
         };
-
-        /* collectMatrices renders the pose from the leaves' runtime values, so an
-         * animated bone's runtime (a stale interpolated copy) hides the perturbations
-         * the axis/Jacobian sampling applies to the transform — and the extracted axes
-         * collapse to world. Point the runtime at the very object being perturbed so the
-         * sampling sees it; the drag's own edits still auto-key through the transform's
-         * callbacks, and the evaluator restores the runtime next frame. */
         BaseKeyframeFactoryValue<?> gizmoProperty = general ? this.editor.form.transform : this.editor.getGizmoProperty();
 
         /* Any cluster driving this bone (base or an additive layer) leaves a composite

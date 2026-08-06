@@ -60,8 +60,6 @@ public class UIEnvelope extends UIElement
             {
                 this.panel.editor.editMultiple(this.get().mode, (value) -> value.set(MODES[index - 1]));
             }
-
-            /* The render reconcile picks the change up and rebuilds the rows */
         });
         this.mode.add(Icons.CLOSE, UIKeys.CAMERA_PANELS_ENVELOPES_DISABLED);
         this.mode.add(Icons.LEFT_HANDLE, UIKeys.CAMERA_PANELS_ENVELOPES_START_D);

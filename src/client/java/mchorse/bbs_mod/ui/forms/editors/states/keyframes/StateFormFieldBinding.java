@@ -17,20 +17,6 @@ import mchorse.bbs_mod.utils.keyframes.Keyframe;
 import mchorse.bbs_mod.utils.keyframes.KeyframeChannel;
 
 import java.util.function.Consumer;
-
-/**
- * The standalone form editor's animation-state field binding. Unlike the film's
- * embedded per-property tracks, an {@link AnimationState} keeps its keyframes in
- * a separate path-keyed channel cluster ({@link mchorse.bbs_mod.forms.states.StateProperties}),
- * so this binding routes field edits into the active state's channel at the form
- * editor's cursor instead of the property's own track.
- *
- * <p>Mirrors {@link mchorse.bbs_mod.ui.film.replays.FilmFormFieldBinding}: the
- * state keeps a static value underneath, so an edit only keyframes when the
- * property is already animated in the state (a track was inserted) or auto-key is
- * on — otherwise it writes the static value. Inserting a track announces itself so
- * the dope sheet rebuilds and the row appears.</p>
- */
 public class StateFormFieldBinding implements IFormFieldBinding
 {
     private final UIFormEditor editor;
@@ -215,9 +201,6 @@ public class StateFormFieldBinding implements IFormFieldBinding
                 return keyframe.getValue();
             }
         }
-
-        /* The factory may interpolate into a shared buffer the caller holds across
-         * frames — copy it */
         return channel.getFactory().copy(channel.interpolate(tick, property.get()));
     }
 

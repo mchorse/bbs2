@@ -75,13 +75,6 @@ public abstract class UIFormPanel <T extends Form> extends UIElement
 
         this.add(this.options, this.draggable);
     }
-
-    /**
-     * In the film editor this panel is headless — only its {@link #options} column
-     * is mounted (registered as a form tab), so the panel itself can't reach the
-     * menu. Fall back to the mounted options column, so overlays, context menus and
-     * pickers opened from the fields still resolve a live context.
-     */
     @Override
     public UIContext getContext()
     {
@@ -215,26 +208,10 @@ public abstract class UIFormPanel <T extends Form> extends UIElement
 
         return field;
     }
-
-    /**
-     * Gated display for an animated field: re-reads only when the film cursor, the
-     * edit revision or the resolved property changed (see {@link Sync}). Live in
-     * BOTH contexts — the host's display target at the playhead in the film, the
-     * authored value in the standalone editor — so startEdit needs no value pushes.
-     */
     private <V> void sync(UIElement field, Supplier<Boolean> busy, Supplier<? extends BaseKeyframeFactoryValue<? extends V>> property, Consumer<? super V> display)
     {
         field.add(new Sync<>(new FormBinding<>(property), busy, display));
     }
-
-    /**
-     * Read-side binding over the display policy: with a bound host, reads go
-     * through {@link IFormFieldBinding#displayTarget} (keyframe value at the
-     * playhead / copied evaluate / live static); without one (the standalone
-     * editor) they fall back to the authored value. Commits do NOT route through
-     * here — form fields keep their panels' typed callbacks, funnelled through
-     * {@link #setValue}; the accent is attached by {@link #decorateAnimatable}.
-     */
     private class FormBinding <V> implements IBinding<V>
     {
         private final Supplier<? extends BaseKeyframeFactoryValue<? extends V>> property;
@@ -271,15 +248,6 @@ public abstract class UIFormPanel <T extends Form> extends UIElement
             return bindingCursor.getCursor();
         }
     }
-
-    /**
-     * A transform editor mutates its target in place through a whole gesture, so the
-     * binding resolves the object it writes into: the keyframe at the playhead when
-     * the property is animated (created on demand at the gesture's start — including
-     * before axis sampling, so the gizmo sees the perturbations), the live static
-     * value otherwise. Subsumes {@code callbacks(() -> property)}: the pre/post
-     * notifications stay on the property.
-     */
     protected UIPropTransform animate(UIPropTransform field, Supplier<? extends BaseKeyframeFactoryValue<Transform>> property)
     {
         this.decorateAnimatable(field, property);
@@ -331,16 +299,6 @@ public abstract class UIFormPanel <T extends Form> extends UIElement
 
         return field;
     }
-
-    /**
-     * Re-point the transform editor at the value its edit must write into (film hosts).
-     *
-     * <p>{@link IFormFieldBinding#editTarget} is what decides, and it alone: the keyframe at the
-     * playhead when the property is animated <em>or auto-key mode is on</em> — creating the track
-     * and the keyframe on demand — and the authored static value otherwise. Repeating an
-     * {@code isAnimated} gate out here used to drop the auto-key half of that, so a transform that
-     * wasn't animated yet stayed a static edit no matter what auto-key said.</p>
-     */
     private void retarget(UIPropTransform field, BaseKeyframeFactoryValue<Transform> resolved)
     {
         IFormFieldBinding binding = this.getFieldBinding();

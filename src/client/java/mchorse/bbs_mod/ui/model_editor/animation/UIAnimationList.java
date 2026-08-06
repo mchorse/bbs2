@@ -13,19 +13,6 @@ import mchorse.bbs_mod.ui.utils.icons.Icons;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.function.Consumer;
-
-/**
- * Animation mode's animation list: a {@link UIStringList} over the model's
- * animations plus their management operations (add, rename, duplicate, remove
- * — all in the list's context menu). It owns the current animation selection.
- *
- * <p>The list is created here and handed to the editor (which places it in its
- * sidebar); the editor asks this for the selected animation and is notified, via
- * {@link UIModelAnimationEditor#animationSelected()}, whenever the selection
- * changes so it can reset playback and rebuild the dope sheet. Structural edits
- * mark the document dirty through the editor's shared
- * {@code panel.animationChanged()} chokepoint.</p>
- */
 public class UIAnimationList
 {
     private final UIModelAnimationEditor editor;

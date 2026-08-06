@@ -34,17 +34,7 @@ public class ModelGroup implements IMapSerializable
     public Color color = new Color().set(1F, 1F, 1F);
     public Transform initial = new Transform();
     public Transform current = new Transform();
-
-    /* Transient full local orientation for this bone, applied raw in the render matrix IN PLACE OF the
-     * euler rotate triple — so layered rotation (IK, plus animation/pose composition) owns the whole
-     * orientation without round-tripping through euler and hitting the pole. Null when the bone has no
-     * overlay this frame, in which case the renderer falls back to the euler rotate triple. */
     public Quaternionf orient;
-
-    /* Transient extra translation in the parent's local frame (stack units), applied ON TOP OF the pose
-     * translate — the positional sibling of orient. IK depenetration writes its whole-chain push here
-     * (a rigid displacement no rotation channel can express, since the root is pinned to its parent).
-     * Null when the bone has no offset this frame. */
     public Vector3f posOffset;
 
     public ModelGroup(String id)

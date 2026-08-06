@@ -13,14 +13,6 @@ import mchorse.bbs_mod.ui.utils.icons.Icons;
 import mchorse.bbs_mod.utils.MathUtils;
 import mchorse.bbs_mod.utils.pose.Transform;
 import org.joml.Vector3f;
-
-/**
- * Group editor: position, pivot, rotation and scale. Unlike the cube and mesh
- * it exposes both translate behaviours as numeric rows — the Position row (and
- * the Translate tool) move the whole subtree, baking the delta into every
- * descendant's geometry, while the Pivot row (and the Pivot tool) move only the
- * rotation centre. Groups also carry a real scale, so their proxy keeps it.
- */
 public class UIGroupSection extends UIElementSection<ModelGroup>
 {
     private final UIVector position = new UIVector(this::onPositionChanged);
@@ -75,13 +67,6 @@ public class UIGroupSection extends UIElementSection<ModelGroup>
             MathUtils.toRad(group.initial.rotate.z)
         );
     }
-
-    /**
-     * Sync a gizmo/hotkey edit back onto the bound group's initial transform.
-     * Rotation and scale apply directly (converted back to degrees); translation
-     * depends on the active tool — Translate moves the whole subtree (baking the
-     * delta into every descendant's geometry), Pivot moves only the rotation centre.
-     */
     @Override
     protected void applyGizmo()
     {
@@ -177,13 +162,6 @@ public class UIGroupSection extends UIElementSection<ModelGroup>
         this.resyncProxy();
         this.editor.panel.modelChanged();
     }
-
-    /**
-     * Move the group's pivot (rotation centre) onto the average of its direct
-     * children's pivots — child groups' pivots, cube pivots and mesh origins. Like
-     * the cube's centre-pivot this only relocates the rotation centre; it doesn't
-     * move the geometry.
-     */
     private void centerPivot()
     {
         ModelGroup group = this.bound;

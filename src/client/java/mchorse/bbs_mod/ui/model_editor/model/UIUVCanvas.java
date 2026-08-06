@@ -7,12 +7,6 @@ import mchorse.bbs_mod.ui.framework.UIContext;
 import mchorse.bbs_mod.ui.framework.elements.utils.UICanvasEditor;
 import mchorse.bbs_mod.utils.colors.Colors;
 import org.joml.Vector2f;
-
-/**
- * The pan/zoom UV map. Panning (middle-mouse or Ctrl+drag) and zooming (wheel)
- * come from {@link UICanvasEditor}; a plain drag edits — a face's move/resize in
- * per-face mode, or the whole net's offset in box mode.
- */
 class UIUVCanvas extends UICanvasEditor
 {
     private static final String[] FACE_NAMES = {"front", "back", "right", "left", "top", "bottom"};

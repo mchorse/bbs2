@@ -399,13 +399,6 @@ public class UIFormEditor extends UIElement implements IUIFormList, ICursor, IFo
     public boolean startGizmo(UIContext context, int stencilIndex)
     {
         UIPropTransform transform = this.isBodyPartGizmoMode() ? this.bodyPartEditor.transform : this.editor.getEditableTransform();
-
-        /* Retarget onto the keyframe the edit will write into before sampling the
-         * gizmo axes: in state mode the axis sampling perturbs that keyframe and
-         * re-applies the state, so an empty channel (a bone not yet animated) would
-         * otherwise leave the pose unchanged and collapse the sampled axes to
-         * identity — flipping X/Z on cubic models. The drag start re-runs this,
-         * which is idempotent. */
         if (transform != null)
         {
             transform.prepareEditStart();
@@ -438,12 +431,6 @@ public class UIFormEditor extends UIElement implements IUIFormList, ICursor, IFo
 
         if (drag != null)
         {
-            /* When the edited bone is animated in the state, the transform edits a keyframe
-             * and the preview renders the bone from its runtime value (see StateProperties),
-             * so point that runtime straight at the object the axis/Jacobian sampling perturbs
-             * — collectMatrices then sees the perturbation directly (mirrors the film editor).
-             * A non-animated bone edits its static leaf, which collectMatrices already reads,
-             * so it needs no redirection. preFormRender restores the runtime next frame. */
             if (this.statesEditor.isVisible() && !this.isBodyPartGizmoMode())
             {
                 BaseKeyframeFactoryValue<?> gizmoProperty = this.editor.getGizmoProperty();
@@ -531,14 +518,6 @@ public class UIFormEditor extends UIElement implements IUIFormList, ICursor, IFo
         this.formsList.setCurrentForm(form);
         this.pickForm(this.formsList.getCurrentFirst());
     }
-
-    /**
-     * Bring up the property tab that edits the clicked dope sheet track — the bone's pose,
-     * the model tab for whole-pose/material tracks, or General for base properties — so the
-     * state timeline and the property editor stay in sync. Mirrors the film editor's
-     * {@link mchorse.bbs_mod.ui.film.replays.UIFilmFormEditor#focusSheet} and reuses its
-     * shared track→tab mapping ({@link UIReplaysEditorUtils#panelClassForTrack}).
-     */
     public void focusSheet(UIKeyframeSheet sheet)
     {
         /* Carried directly for bone/material tracks, resolved from the leaf otherwise. */
@@ -548,10 +527,6 @@ public class UIFormEditor extends UIElement implements IUIFormList, ICursor, IFo
         {
             return;
         }
-
-        /* Only navigate when the track lives on a different (sub)form — switching rebuilds the
-         * dope sheet and would drop the click's keyframe selection. A track on the form already
-         * being edited just needs its tab brought up, leaving the selection intact. */
         if (this.editor == null || this.editor.form != form)
         {
             this.switchToForm(form);
@@ -597,13 +572,6 @@ public class UIFormEditor extends UIElement implements IUIFormList, ICursor, IFo
     {
         this.setStateEditor(!this.statesEditor.isVisible());
     }
-
-    /**
-     * Show or hide the animation-state editor. Unlike before, the form panels stay
-     * visible in state mode — their fields edit the active state at the playhead
-     * through {@link #getFieldBinding()} (film-style) — and shrink to leave the
-     * dope sheet strip its room at the bottom.
-     */
     private void setStateEditor(boolean state)
     {
         this.statesEditor.setVisible(state);
@@ -1032,16 +1000,6 @@ public class UIFormEditor extends UIElement implements IUIFormList, ICursor, IFo
 
         this.lastTick = tick;
     }
-
-    /**
-     * Undo {@link #preFormRender}'s state application after the previewed form has been
-     * rendered, mirroring the runtime's {@code applyStates}/{@code unapplyStates} pair
-     * (see {@link mchorse.bbs_mod.forms.renderers.FormRenderer}). The state's overrides
-     * are transient per-frame runtime values; leaving them applied between frames makes
-     * them persist (and mask static edits once the state editor closes) and accumulate
-     * across the gizmo's axis sampling. Reapplied next frame, so the preview keeps
-     * showing the state pose.
-     */
     public void postFormRender(Form form)
     {
         if (this.statesEditor.isVisible())
@@ -1114,12 +1072,6 @@ public class UIFormEditor extends UIElement implements IUIFormList, ICursor, IFo
     {
         this.cursor = tick;
     }
-
-    /**
-     * Bumped whenever a state channel is created or removed (see {@link StateFormFieldBinding}),
-     * so the animation-state dope sheet rebuilds its rows on the next frame — mirrors the film's
-     * {@code FilmEditorContext.markTracksChanged}/{@code tracksRevision}.
-     */
     @Override
     public void markTracksChanged()
     {

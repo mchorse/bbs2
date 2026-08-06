@@ -15,22 +15,6 @@ import mchorse.bbs_mod.utils.colors.Colors;
 import mchorse.bbs_mod.utils.keyframes.Keyframe;
 import mchorse.bbs_mod.utils.keyframes.KeyframeChannel;
 import mchorse.bbs_mod.utils.keyframes.KeyframeSegment;
-
-/**
- * Animation mode's dope sheet: the full-width {@link UIKeyframeEditor} that sits
- * below the viewport and edits the selected animation's keyframes. It builds one
- * collapsible group per animated bone (with its translate/scale/rotate channels)
- * and drives programmatic selection — clicking a bone in the viewport highlights
- * the nearest keyframe here, and posing one adds the keyframe it wrote to the
- * selection (Blender-style, without clearing what was selected).
- *
- * <p>The keyframe widget is created here and handed to the editor (which the panel
- * layers over the shared viewport); the editor asks this to rebuild on an
- * animation change and to select keyframes, while channel mutations funnel back
- * through the editor's {@code keyframesChanged()} chokepoint. The timeline reads
- * the playhead and reports selection/scrub through the editor too (see
- * {@link UIModelEditorKeyframes}).</p>
- */
 public class UIAnimationDopeSheet
 {
     /** Track colors for the dope sheet's translate/scale/rotate channels. */
@@ -117,19 +101,6 @@ public class UIAnimationDopeSheet
 
         view.resetView();
     }
-
-    /**
-     * Route every edit on a dope sheet channel — adding, removing, dragging,
-     * pasting and the bulk operations — through the editor's
-     * {@code keyframesChanged()} so it marks the document dirty and lands in the
-     * undo history. Unlike the film editor, these channels aren't backed by a form
-     * property, so the timeline's own callback ({@code triggerChange}, which only
-     * fires while dragging) would be the sole hook; instead we listen on the
-     * channel itself, which announces every mutation through the value tree (its
-     * {@code insert}/{@code remove}/{@code postNotify} calls). Callbacks are reset
-     * first so re-entering the tab or switching animations doesn't stack duplicate
-     * listeners on a channel that survives the rebuild.
-     */
     private void listenToChannel(KeyframeChannel<MolangVector> channel)
     {
         channel.resetCallbacks();
@@ -147,12 +118,6 @@ public class UIAnimationDopeSheet
             default -> IKey.raw(id);
         };
     }
-
-    /**
-     * Clicking a bone in the animation viewport selects, in the dope sheet, the
-     * single keyframe nearest the playhead across all of the bone's transform
-     * tracks (translate, scale or rotate — whichever has the closest one).
-     */
     public void selectBoneKeyframes(String bone)
     {
         if (bone == null || bone.isEmpty())
@@ -193,14 +158,6 @@ public class UIAnimationDopeSheet
 
         this.selectSingleKeyframe(dope, bestSheet, best);
     }
-
-    /**
-     * Posing a bone wrote {@code keyframe} on one of its transform channels: add
-     * it to the dope sheet selection and bring its row into view. Matching
-     * Blender, the selection that was already there stays — the edited keyframe
-     * only ever joins it. {@code inserted} tells the row to re-point its existing
-     * selection past a fresh insert (see {@link UIKeyframeSheet#addToSelection}).
-     */
     public void addEditedKeyframeToSelection(Keyframe keyframe, boolean inserted)
     {
         UIKeyframeDopeSheet dope = this.keyframeEditor.view.getDopeSheet();

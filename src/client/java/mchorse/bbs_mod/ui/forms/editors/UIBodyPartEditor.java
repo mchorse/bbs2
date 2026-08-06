@@ -80,9 +80,6 @@ public class UIBodyPartEditor extends UIScrollView
         this.removeAll();
 
         this.useTarget.setValue(part.useTarget.get());
-
-        /* Model forms hand out bones in hierarchy order with indented labels — keep that
-         * order; other forms have no hierarchy, so they keep the alphabetical sort. */
         FormRenderer renderer = FormUtilsClient.getRenderer(form);
 
         this.bone.displayNames(renderer == null ? null : renderer::getBoneDisplayName);

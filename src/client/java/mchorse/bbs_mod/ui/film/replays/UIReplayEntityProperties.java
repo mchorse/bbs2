@@ -23,19 +23,6 @@ import mchorse.bbs_mod.ui.utils.UI;
 import mchorse.bbs_mod.ui.utils.UIConstants;
 import mchorse.bbs_mod.utils.MathUtils;
 import mchorse.bbs_mod.utils.pose.Transform;
-
-/**
- * The replay's entity property cluster, surfaced as its own tab of the unified
- * parameters panel: every property of {@link ReplayProperties} as a plain static
- * field, grouped into collapsible sections. Fields are bound ({@link FilmBindings}):
- * they display the evaluated value at the playhead, edits go through the auto-key
- * choke point (keyframe when animated, static set otherwise), and every field's
- * right-click menu attaches/removes the property's keyframe track.
- *
- * <p>Standing on its own tab, it reconciles itself against {@link FilmEditorContext}
- * (rebuilding on replay switch or track change), rather than being driven by the
- * replay properties panel.</p>
- */
 public class UIReplayEntityProperties extends UIElement
 {
     private final UIFilmPanel filmPanel;
@@ -44,15 +31,6 @@ public class UIReplayEntityProperties extends UIElement
 
     private Replay replay;
     private int builtTracksRevision = -1;
-
-    /**
-     * Off-screen transform driving the viewport gizmo for the replay's own placement
-     * (position + yaw). It's world-aligned: its {@code translate} maps 1:1 to the replay's
-     * world {@code x/y/z} and its {@code rotate.y} to the replay yaw. It carries no visible
-     * UI — it only needs to render (so the drag ticks; {@code noCulling} keeps it live
-     * off-screen) and to route edits through {@link UIFieldBinding} so they auto-key like
-     * the numeric fields. Only present while the Entity tab is up, so the gizmo is too.
-     */
     private final UIPropTransform gizmoTransform;
     private final Transform gizmoTransformData = new Transform();
 
@@ -255,9 +233,6 @@ public class UIReplayEntityProperties extends UIElement
 
         super.render(context);
     }
-
-    /* The fields are rebuilt per replay (see fill), so direct property
-     * references are safe — no supplier resolution needed. */
 
     private UITrackpad trackpad(ValueDouble property, IKey label)
     {

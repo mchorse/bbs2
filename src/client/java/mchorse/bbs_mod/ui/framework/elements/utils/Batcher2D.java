@@ -640,13 +640,6 @@ public class Batcher2D
 
         this.text(text, x, y, color, shadow);
     }
-
-    /**
-     * Draws a small caption — a hovered bone/part name — in a boxed label pinned just above the
-     * cursor, clamped to stay inside {@code area}. Shared by the model and film editors so their
-     * hovered-stencil tooltip reads the same: sitting above the cursor keeps it clear of the
-     * gizmo's value readout, which the drag HUD draws just below the cursor.
-     */
     public void hoverLabel(UIContext context, Area area, String label)
     {
         int tw = this.font.getWidth(label);

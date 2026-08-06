@@ -16,8 +16,6 @@ public class ValueVector4f extends ValueGroup
     public final ValueFloat y;
     public final ValueFloat z;
     public final ValueFloat w;
-
-    /* Shared scratch assembled on demand — read it right away, don't store it */
     private final Vector4f vector = new Vector4f();
 
     public ValueVector4f(String id, Vector4f value)

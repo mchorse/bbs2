@@ -52,12 +52,6 @@ public class BOBJBone
      * (bypassing the swing/twist euler reconstruction). Null when not IK-driven.
      */
     public Quaternionf orient;
-
-    /**
-     * Transient extra translation in the parent's local frame, applied on top of the
-     * pose translate — the positional sibling of {@link #orient}. IK depenetration
-     * writes its whole-chain push here. Null when the bone has no offset this frame.
-     */
     public Vector3f posOffset;
 
     public BOBJBone(int index, String name, String parent, Matrix4f boneMat)

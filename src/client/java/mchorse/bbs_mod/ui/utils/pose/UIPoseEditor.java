@@ -246,7 +246,6 @@ public class UIPoseEditor extends UIElement
     protected void applyPoseData(MapType data)
     {
         this.pose.fromData(data);
-        /* Raw fromData skips notifications — nudge gated UI displays. */
         BaseValue.bumpRevision();
     }
 

@@ -30,16 +30,6 @@ import mchorse.bbs_mod.utils.Direction;
 import mchorse.bbs_mod.utils.MathUtils;
 import org.joml.Vector3f;
 import org.lwjgl.glfw.GLFW;
-
-/**
- * Model mode's sidebar: one outliner tree over the whole model — groups
- * with their cubes and meshes nested under them — plus property editors for
- * whichever row is picked. Structural operations (add/remove/rename/reparent
- * groups, add/remove cubes, move meshes) live in the tree's context menu.
- *
- * <p>For OBJ and VOX models only the hierarchy and group transforms are
- * editable; their meshes come from the source file and stay locked.</p>
- */
 public class UIModelModeEditor extends UIScrollView implements IModelEditor
 {
     /**
@@ -173,11 +163,6 @@ public class UIModelModeEditor extends UIScrollView implements IModelEditor
     {
         this.active = true;
         this.setVisible(true);
-
-        /* Model mode edits the rest transform (moveToGroupPivot, no X sign flip),
-         * so the gizmo runs in world space (not channel space); a plain viewport
-         * click drills into the individual cube/mesh (holding shift selects the
-         * group). No pose preparer — model mode shows the bind pose. */
         UIModelEditorRenderer renderer = this.panel.renderer;
 
         renderer.setupGizmo(() -> this.data != null, this.outliner::getGizmoOwnerGroup, this::getActiveTransform, this.outliner::selectGroup, () -> false);
@@ -215,14 +200,6 @@ public class UIModelModeEditor extends UIScrollView implements IModelEditor
     {
         return this.viewportTools;
     }
-
-    /**
-     * The right UV sidebar is present throughout model mode and hidden in the other
-     * modes. It binds to the selected cube, or to null when a group/mesh is picked —
-     * in which case the editor disables itself rather than the sidebar disappearing.
-     * Showing/hiding shrinks the viewport (its width is computed from the sidebar's
-     * left edge), so only re-flow the layout when the shown state actually changes.
-     */
     public void updateUVSidebar()
     {
         boolean show = this.active;
@@ -260,8 +237,6 @@ public class UIModelModeEditor extends UIScrollView implements IModelEditor
             this.uvEditor.fitCanvas();
         }
     }
-
-    /** Re-read the UV editor's fields — used after box UV relayouts. */
     public void refreshUVEditor()
     {
         if (this.uvEditor != null)
@@ -275,11 +250,6 @@ public class UIModelModeEditor extends UIScrollView implements IModelEditor
     {
         this.uvSidebar.area.render(context.batcher, BBSColors.a25());
     }
-
-    /**
-     * Highlight the active viewport tool icon with an accent bar (no backdrop, so the
-     * icons sit directly over the 3D preview) — the accent mirrors the mode icons.
-     */
     private void renderViewportTools(UIContext context)
     {
         if (this.data == null || !this.active)
@@ -358,8 +328,6 @@ public class UIModelModeEditor extends UIScrollView implements IModelEditor
         }
     }
 
-    /* UI state (for undo/redo focus restoration) — delegated to the outliner */
-
     public String getSelectedGroup()
     {
         return this.outliner.getSelectedRowGroup();
@@ -410,13 +378,6 @@ public class UIModelModeEditor extends UIScrollView implements IModelEditor
 
         return this.groupSection.getGizmo();
     }
-
-    /**
-     * If the cube maintains a box UV net, re-lay it out from its stored offset and
-     * mirror so its six per-face UVs stay a correct box arrangement as the cube's
-     * dimensions change. The per-face UVs remain the canonical, rendered data — this
-     * only keeps them in sync while the Box UV Layout toggle is on.
-     */
     public void maintainBoxUV(ModelCube cube)
     {
         if (cube != null && cube.boxUV)
@@ -441,9 +402,6 @@ public class UIModelModeEditor extends UIScrollView implements IModelEditor
         ModelCube cube = this.outliner.getSelectedCube();
         ModelMesh mesh = this.outliner.getSelectedMesh();
         boolean geometry = this.canEditGeometry();
-
-        /* Only the section matching the picked row lives in the sidebar — the
-         * others aren't hidden, they're absent, so no blank space is reserved */
         UISection section = null;
 
         if (group != null)
@@ -467,10 +425,6 @@ public class UIModelModeEditor extends UIScrollView implements IModelEditor
         {
             this.add(section);
         }
-
-        /* Each section binds the picked row's element (or null to park its gizmo);
-         * the base handles row binding, proxy sync and the gizmo hand-off. Cube takes
-         * the raw row cube — its section visibility is gated on geometry above. */
         this.groupSection.bind(group);
         this.cubeSection.bind(cube);
         this.meshSection.bind(mesh != null && !mesh.external ? mesh : null);

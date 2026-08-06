@@ -57,9 +57,6 @@ class UIBoneConfigEditor extends UIElement
 
         /* no alpha on this swatch, so the picker hands back (and takes) a plain RGB int */
         this.phantomColor = new UIColor((color) -> this.edit((config) -> config.phantomColor = color));
-
-        /* label-less and fixed width, so the swatch fills the row and the switch sits at
-         * its right edge — the clip panel's title row treatment */
         this.phantom = new UIToggle(IKey.EMPTY, (b) -> this.edit((config) -> config.phantom = b.getValue()));
         this.phantom.w(26).tooltip(UIKeys.MODEL_EDITOR_CONFIG_BONE_PHANTOM_TOOLTIP);
 

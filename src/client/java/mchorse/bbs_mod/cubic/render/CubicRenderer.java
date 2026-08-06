@@ -223,9 +223,6 @@ public class CubicRenderer
             eulerDeg.z = wrapDegreesNear(eulerDeg.z, rz);
 
             bone.current.rotate.set(eulerDeg);
-
-            /* This solve finalizes the bone in euler — drop any composed orientation so the renderer
-             * falls back to this euler (IK/physics own these bones, byte-identical to before). */
             bone.orient = null;
 
             parentWorld.mul(Matrices.toQuaternionZYXDegrees(eulerDeg.x, eulerDeg.y, eulerDeg.z));

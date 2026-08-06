@@ -22,24 +22,6 @@ import org.joml.Vector3f;
 
 import java.util.HashMap;
 import java.util.Map;
-
-/**
- * Draws the model config's phantom controller groups in the IK debug view: their
- * cubes/meshes walked with the regular render transforms, but written as solid
- * UNLIT color through the position-color shader — deliberately outside the
- * texture/material pipeline, so a phantom looks the same on a single-texture
- * cube model, a multi-material OBJ, with or without a per-replay skin override.
- *
- * <p>Phantom groups stay invisible in EVERY pass of the main model render — the
- * picking pass included, whose picker shader alpha-discards against the bound
- * texture and would silently drop a phantom whose UVs land on transparent texels.
- * Instead this overlay draws both sides itself, the {@code ModelIKDebug} way:
- * {@link #render} the visuals, {@link #renderStencil} the same geometry flat-colored
- * with freshly claimed picking ids (resolved through the config's picking
- * overrides). Both walk the same matrices and geometry, so a phantom is clickable
- * exactly where it is drawn; both are depth-tested — unlike the IK wires — so what
- * occludes the pixel occludes the click too.
- */
 public final class ModelIKPhantoms
 {
     private ModelIKPhantoms()
@@ -68,13 +50,6 @@ public final class ModelIKPhantoms
 
         draw(stack, instance, model, colors);
     }
-
-    /**
-     * Mirrors the phantoms into the picking pass: each group claims the next stencil
-     * id — registered under its picking-override bone, so the click selects the
-     * mapped control — and its geometry is drawn in that id's color. Same walk and
-     * colorless shader as the visuals, so no texture can discard the pixels.
-     */
     public static void renderStencil(MatrixStack stack, ModelInstance instance, StencilMap stencilMap, Form form)
     {
         if (!ModelIKDebug.enabled || instance == null || stencilMap == null || !(instance.model instanceof Model model))
@@ -121,8 +96,6 @@ public final class ModelIKPhantoms
     /** One flat-colored draw of the phantom groups: flip them visible for the walk, emit through the position-color shader, hide them again. */
     private static void draw(MatrixStack stack, ModelInstance instance, Model model, Map<String, float[]> colors)
     {
-        /* The walk skips invisible groups, and phantoms are kept invisible outside
-         * sanctioned passes — flip them on just for this draw. */
         instance.setPhantomGroupsVisible(true);
 
         RenderSystem.setShader(GameRenderer::getPositionColorProgram);
@@ -179,13 +152,6 @@ public final class ModelIKPhantoms
             | Math.round(ModelIKDebug.GOAL[1] * 255F) << 8
             | Math.round(ModelIKDebug.GOAL[2] * 255F);
     }
-
-    /**
-     * Walks only the phantom groups and writes their vertices as bare
-     * position+color — the geometry loops and matrix handling are inherited from
-     * {@link CubicCubeRenderer}, only the vertex format and per-group flat color
-     * differ.
-     */
     private static class PhantomRenderer extends CubicCubeRenderer
     {
         private final Map<String, float[]> colors;

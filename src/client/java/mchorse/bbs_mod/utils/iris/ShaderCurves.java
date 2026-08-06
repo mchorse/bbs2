@@ -104,15 +104,6 @@ public class ShaderCurves
             if (newLine >= 0)
             {
                 String substr = source.substring(index, newLine);
-
-                /*
-                 * Only value-conditionals (#if / #elif EXPR) force a variable to stay a compile-time
-                 * constant, because the preprocessor evaluates the expression before the uniform
-                 * exists. #ifdef / #ifndef merely test whether the macro is defined — and the rewrite
-                 * keeps the `#define NAME value` line intact, so the existence check still passes.
-                 * Skipping them is what lets options guarded only by #ifdef/#ifndef (e.g.
-                 * Complementary's DOF_FOCUS_DISTANCE) stay drivable from a curve.
-                 */
                 boolean valueConditional = (substr.startsWith("#if") && !substr.startsWith("#ifdef") && !substr.startsWith("#ifndef"))
                     || substr.startsWith("#elif");
 

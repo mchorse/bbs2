@@ -120,11 +120,6 @@ public class UIReplaysEditorUtils
             }
 
             String boneKey = boneSheetId(path, bone);
-
-            /* The root pose groups bones by parent, cycling the palette (a bone keeps its hue no
-             * matter which subset is animated). A body part's bones tend to share one parent, so
-             * that grouping collapses them to a single color — there each bone instead gets its own
-             * hue hashed from its key (Fibonacci-mixed so sibling names land far apart). */
             int color = bodyPart
                 ? Colors.HSVtoRGB(Math.floorMod(boneKey.hashCode() * 0x9E3779B9, 360) / 360F, 0.7F, 0.7F).getRGBColor()
                 : parentToColor.computeIfAbsent(iModel.getParentGroupKey(bone), (p) ->
@@ -174,12 +169,6 @@ public class UIReplaysEditorUtils
             this.partnerBone = partnerBone;
         }
     }
-
-    /**
-     * Gather the selected pose keyframes into flip operations: one per unpaired
-     * bone track, and one per left/right pair — even when both sides have
-     * selected keyframes, their ticks funnel into the same operation.
-     */
     public static List<PoseFlipOp> collectPoseFlipOps(IUIKeyframeGraph graph)
     {
         Map<String, PoseFlipOp> ops = new LinkedHashMap<>();
@@ -259,8 +248,6 @@ public class UIReplaysEditorUtils
         {
             float ly = keyframe.getLy(axis);
             float ry = keyframe.getRy(axis);
-
-            /* Zero offsets stay zero — don't materialize the per-axis handle lists for nothing */
             if (ly != 0F) keyframe.setLy(axis, -ly);
             if (ry != 0F) keyframe.setRy(axis, -ry);
         }
@@ -279,14 +266,6 @@ public class UIReplaysEditorUtils
 
         return false;
     }
-
-    /**
-     * The animation state variant of the bone tracks: states keep path-keyed
-     * channels (several states can animate one bone at once), so the sheets
-     * bind to the state's own channels rather than embedded tracks. Only bones
-     * that already have a channel get a row — like every other track, a bone is
-     * added on demand (see {@link StateFormFieldBinding}), not shown up front.
-     */
     public static void addBoneTrackSheets(ModelForm modelForm, StateProperties properties, List<UIKeyframeSheet> out)
     {
         ModelInstance model = ModelFormRenderer.getModel(modelForm);
@@ -328,13 +307,6 @@ public class UIReplaysEditorUtils
             out.add(new UIKeyframeSheet(boneKey, IKey.constant(title), color, false, channel, transform, true).form(modelForm));
         }
     }
-
-    /**
-     * Map a non-bone dope sheet track id to the form category tab that edits it (null = the
-     * form's default tab). Shared by the film and the standalone form editors so clicking a
-     * keyframe lands on the same category in both — per-bone pose tracks are handled by their
-     * hosts (they select the bone in the pose editor) and don't come through here.
-     */
     public static Class<?> panelClassForTrack(Form form, String id)
     {
         /* Whole-pose and per-material texture tracks are edited in the model tab */
@@ -407,14 +379,6 @@ public class UIReplaysEditorUtils
             addTargetSheet(out, animation, modelForm, modelForm.ikTargets.getAnchor(controller), title, Colors.CYAN, null);
         }
     }
-
-    /**
-     * One IK-controls track per form (only if it has enabled chains): a single
-     * keyframe sheet whose value holds the per-chain scalars (weight, softness,
-     * pole, enabled), layered over the form's IK config at playback — mirrors the
-     * single pose track. It is not a form property, so it carries its owning form
-     * for the editor to list chains.
-     */
     public static void addIKControlSheet(ModelForm modelForm, ReplayKeyframes animation, List<UIKeyframeSheet> out)
     {
         ModelInstance model = ModelFormRenderer.getModel(modelForm);
@@ -503,14 +467,6 @@ public class UIReplaysEditorUtils
             addTargetSheet(out, animation, modelForm, modelForm.poleTargets.getAnchor(controller), title, Colors.ORANGE, null);
         }
     }
-
-    /**
-     * One physics-controls track per form (only if it has physics chains): a single
-     * keyframe sheet whose value holds the per-chain scalars (weight, gravity,
-     * damping, stiffness, enabled), keyed by root bone and layered over the form's
-     * physics config at playback — mirrors {@link #addIKControlSheet}. It is not a
-     * form property, so it carries its owning form for the editor to list chains.
-     */
     public static void addPhysicsControlSheet(ModelForm modelForm, ReplayKeyframes animation, List<UIKeyframeSheet> out)
     {
         ModelPhysicsConfig physics = null;
@@ -572,12 +528,6 @@ public class UIReplaysEditorUtils
 
         return controls;
     }
-
-    /**
-     * One wind track per form that has physics chains: a single keyframe sheet whose value holds the
-     * global wind scalars (strength, direction, turbulence), layered over the form's physics wind config
-     * at playback. The wind is global, so — unlike the physics-controls track — it is not keyed by a chain.
-     */
     public static void addWindControlSheet(ModelForm modelForm, ReplayKeyframes animation, List<UIKeyframeSheet> out)
     {
         ModelPhysicsConfig physics = null;
@@ -769,13 +719,6 @@ public class UIReplaysEditorUtils
             return leaf != null && leaf.hasTrack();
         }
     }
-
-    /**
-     * Every property the picked camera clip could animate: its own factory leaves (x, y, z,
-     * angles, fov, shader curves, ...), plus the envelope's keyframes-mode factor. The clip's
-     * timeline metrics (enabled, title, layer, tick, duration) are left out — those are
-     * structural, owned by the clips timeline, and animating them is meaningless.
-     */
     public static List<TrackCandidate> collectClipTrackCandidates(Clip clip)
     {
         List<TrackCandidate> candidates = new ArrayList<>();
@@ -922,11 +865,6 @@ public class UIReplaysEditorUtils
                 int color = parentToColor.computeIfAbsent(parent, (p) ->
                     Colors.HSVtoRGB((hueIndex[0]++ % BONE_TRACK_HUE_COUNT) / (float) BONE_TRACK_HUE_COUNT, 0.7F, 0.7F).getRGBColor()
                 );
-                /* Listed by their full key ("pose/head", "0/pose/head"): every other candidate
-                 * carries its category (ik/, physics/, texture/), and a bare bone name reads as a
-                 * form property in the flat picker — a bone called "anchor" beside the form's own
-                 * anchor track being the case that gives it away. The dope sheet's rows keep the
-                 * short name; there the Pose section header and the hierarchy indent say it. */
                 String key = boneSheetId(path, bone);
 
                 candidates.add(new TrackCandidate(key, key, color, true, KeyframeFactories.POSE_TRANSFORM, () -> modelForm.pose.getBone(bone), () -> modelForm.pose.getOrCreateBone(bone), null));
@@ -1102,10 +1040,6 @@ public class UIReplaysEditorUtils
         {
             return false;
         }
-
-        /* The Entity properties tab takes over the gizmo to drag the replay's own
-         * placement (position + yaw). It's world-aligned, so the plain rendered-gizmo
-         * drag (identity Jacobian + world axes) is exactly right — no numeric sampler. */
         if (panel.getController().isEntityGizmo())
         {
             UIPropTransform entityTransform = panel.parameters.entityProperties.getGizmoTransform();

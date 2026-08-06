@@ -38,17 +38,6 @@ import org.joml.Vector3d;
 
 import java.util.Map;
 import java.util.function.Supplier;
-
-/**
- * Animation mode's sidebar and viewport controls. The {@link UIAnimationList}
- * (the animation list plus its management operations) and the
- * {@link UIAnimationDopeSheet} (the full-width keyframe timeline below the
- * viewport) are extracted controllers; this editor owns the rest — the duration
- * field, the gizmo pose editor and the selected-keyframe value fields, plus
- * playback — and orchestrates the three as the selection changes (see
- * {@link #animationSelected()}). The viewport samples the selected animation at
- * the playhead each frame (see {@link #applyPlayback}).
- */
 public class UIModelAnimationEditor extends UIScrollView implements IModelEditor
 {
     /** Height fraction of the sidebar + viewport while the full-width dope sheet sits below them. */
@@ -74,13 +63,6 @@ public class UIModelAnimationEditor extends UIScrollView implements IModelEditor
     /* The inline value fields live in one collapsible section whose title
      * names what is being edited (see {@link #refreshValueEditor}). */
     private UISection transformSection;
-
-    /* The animated pose editor works on a proxy transform in channel space
-     * (offsets from the bind pose, radians rotation); edits insert keyframes
-     * at the playhead for the components that changed vs the baseline. It is
-     * the bare gizmo controller (no trackpad widget) — the bone is posed only
-     * through the viewport gizmo, and keyframe values are edited in the dope
-     * sheet below. */
     private UIGizmoTransformEditor poseTransform;
     private final Transform poseProxy = new Transform();
     private final float[] poseBaseline = new float[9];
@@ -120,11 +102,6 @@ public class UIModelAnimationEditor extends UIScrollView implements IModelEditor
             }
         });
         this.duration.limit(0D).increment(0.05D);
-
-        /* No trackpad UI — the bone is posed through the viewport gizmo only.
-         * The controller still lives in the tree (invisible) so it ticks the
-         * drag, receives G/S/R + numeric keys and hosts the accept/reject
-         * overlay. Always-on gate: animation mode has no competing controller. */
         this.poseTransform = this.panel.renderer.createGizmoController(() -> true, this::poseChanged);
 
         this.valueEditor = new UIMolangVectorEditor(false, this::editSelectedKeyframe);
@@ -145,14 +122,6 @@ public class UIModelAnimationEditor extends UIScrollView implements IModelEditor
         /* hidden until animation mode is activated (see activate) */
         this.setVisible(false);
     }
-
-    /**
-     * Build the play toggle animation mode floats over the shared viewport
-     * (bottom-left of the preview). It is added to the panel's editor area by the
-     * panel (which orders the whole layer stack); this editor owns its state,
-     * visibility and layout. The dope sheet is the other viewport control — see
-     * {@link UIAnimationDopeSheet}.
-     */
     private void createViewportControls()
     {
         this.playIcon = new UIIcon(() -> this.isPlaying() ? Icons.PAUSE : Icons.PLAY, (b) -> this.togglePlaying());
@@ -160,13 +129,6 @@ public class UIModelAnimationEditor extends UIScrollView implements IModelEditor
         this.playIcon.relative(this.panel.renderer).x(6).y(1F, -6).anchor(0F, 1F);
         this.playIcon.setVisible(false);
     }
-
-    /**
-     * Playhead keybinds (mirroring the film/audio editors): space toggles
-     * playback, the arrows step the playhead (±1 tick, or ±editorJump). Registered
-     * on this editor, which is only visible — so only dispatched keys — in
-     * animation mode; the guard just needs a selected animation.
-     */
     private void registerPlaybackKeys()
     {
         Supplier<Boolean> active = () -> this.getSelectedAnimation() != null;
@@ -185,10 +147,6 @@ public class UIModelAnimationEditor extends UIScrollView implements IModelEditor
     public void activate()
     {
         this.setVisible(true);
-
-        /* animation edits an offset applied onto current via translateGroup, which
-         * negates X — so the gizmo runs in channel space; the viewport samples the
-         * playing animation at the playhead each frame */
         UIModelEditorRenderer renderer = this.panel.renderer;
 
         renderer.setupGizmo(() -> this.data != null, this::getSelectedGroup, this::getPoseTransform, this::pickViewportBone, () -> true);
@@ -199,9 +157,6 @@ public class UIModelAnimationEditor extends UIScrollView implements IModelEditor
         this.panel.getSidebar().h(ANIMATION_VIEWPORT_HEIGHT);
         this.dopeSheet.setVisible(true);
         this.playIcon.setVisible(true);
-
-        /* rebuild the dope sheet so it matches the current bone hierarchy and
-         * names — the model may have changed in model mode meanwhile */
         this.rebuildDopeSheet(this.getSelectedAnimation());
     }
 
@@ -395,8 +350,6 @@ public class UIModelAnimationEditor extends UIScrollView implements IModelEditor
     {
         Animation animation = this.getSelectedAnimation();
         int length = animation == null ? 0 : animation.getLengthInTicks();
-
-        /* a zero-length animation is the "infinite" case — no upper bound to clamp to */
         this.tick = length > 0 ? MathUtils.clamp(tick, 0F, length) : Math.max(0F, tick);
 
         if (!this.playing)
@@ -476,14 +429,6 @@ public class UIModelAnimationEditor extends UIScrollView implements IModelEditor
         float[] values = this.sampleChannels(animation.parts.get(group.id));
 
         System.arraycopy(values, 0, this.poseBaseline, 0, values.length);
-
-        /* The proxy holds the FULL applied pose (bind + channel), not the raw
-         * channel offset — so it lives in the same posed frame that
-         * buildGizmoDrag samples (perturbing group.initial with the animation
-         * re-applied). This is what keeps the translate Jacobian and rotation
-         * axes consistent, exactly as model mode's proxy tracks group.initial.
-         * Rotation x/y apply negated (see CubicModelAnimator), so the applied
-         * value is -channel + initial. poseChanged extracts the channel back. */
         Transform initial = group.initial;
 
         this.poseProxy.translate.set(
@@ -676,12 +621,6 @@ public class UIModelAnimationEditor extends UIScrollView implements IModelEditor
         values[6] = initial.rotate.x - MathUtils.toDeg(this.poseProxy.rotate.x);
         values[7] = initial.rotate.y - MathUtils.toDeg(this.poseProxy.rotate.y);
         values[8] = MathUtils.toDeg(this.poseProxy.rotate.z) - initial.rotate.z;
-
-        /* One vector keyframe per transform, inserted only when any of its
-         * three axes moved off the baseline (the others keep their sampled
-         * value, so the pose is preserved). Every written keyframe joins the
-         * dope sheet selection (Blender-style — the existing selection stays),
-         * which insertVector takes care of. */
         boolean changed = false;
 
         changed |= this.insertVector(part.translate, animation.parser, values, 0);

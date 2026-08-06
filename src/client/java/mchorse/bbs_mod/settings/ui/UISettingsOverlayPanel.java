@@ -366,11 +366,6 @@ public class UISettingsOverlayPanel extends UIOverlayPanel
             this.currentModule.area.render(context.batcher, BBSColors.primaryColor(Colors.A100));
         }
     }
-
-    /**
-     * A clickable section row in the left list — icon plus localized title,
-     * highlighted with the menu gradient when it's the active section.
-     */
     public static class UISectionButton extends UIClickable<UISectionButton>
     {
         private final UISettingsOverlayPanel panel;
@@ -417,11 +412,6 @@ public class UISettingsOverlayPanel extends UIOverlayPanel
             context.batcher.text(label, this.area.x + 23, this.area.my(font.getHeight()), Colors.WHITE, true);
         }
     }
-
-    /**
-     * The page header above a section's options — icon, title and a divider
-     * underline.
-     */
     public static class UISectionHeader extends UIElement
     {
         /* Atlas icons draw a 12x12 glyph centered in a 16x16 sprite, so there are 2px of transparent

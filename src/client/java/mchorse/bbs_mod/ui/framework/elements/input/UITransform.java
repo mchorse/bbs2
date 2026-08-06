@@ -179,14 +179,6 @@ public abstract class UITransform extends UIGizmoTransformEditor
         this.keys().register(Keys.TRANSFORMATIONS_COPY_WORLD, this::copyWorldTransform).inside().label(UIKeys.TRANSFORMS_CONTEXT_COPY_WORLD);
         this.keys().register(Keys.TRANSFORMATIONS_PASTE_WORLD, this::pasteWorldTransform).inside().label(UIKeys.TRANSFORMS_CONTEXT_PASTE_WORLD);
     }
-
-    /**
-     * Adds the reset hotkey to the gizmo operations, so the context menu's reset is also
-     * reachable from the keyboard while working in the viewport. It shares the hosts' gate,
-     * which is what keeps two coexisting transforms from both wiping themselves, and stands
-     * down mid-gesture — a drag rewrites the transform from its start cache every frame, so
-     * a reset there would be stomped on the next one.
-     */
     @Override
     public UITransform enableHotkeys(Supplier<Boolean> enabled)
     {
@@ -199,11 +191,6 @@ public abstract class UITransform extends UIGizmoTransformEditor
 
         return this;
     }
-
-    /**
-     * The transform is one animatable unit (a single {@code Transform} track), so its keyframe
-     * accent forwards to every channel field — they all wash together with the shared state.
-     */
     @Override
     public UIElement accent(Supplier<KeyframeAccent> accent)
     {
@@ -269,12 +256,6 @@ public abstract class UITransform extends UIGizmoTransformEditor
         this.fillR(x, y, z);
         this.setR(null, x, y, z);
     }
-
-    /**
-     * Whether the user is interacting with any of the transform's fields —
-     * per-frame display refreshers skip the widget then, so they don't fight
-     * the input.
-     */
     public boolean isInteracting()
     {
         for (UITrackpad trackpad : new UITrackpad[] {this.tx, this.ty, this.tz, this.sx, this.sy, this.sz, this.rx, this.ry, this.rz})

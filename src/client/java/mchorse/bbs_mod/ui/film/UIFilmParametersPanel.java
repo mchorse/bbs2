@@ -22,30 +22,6 @@ import mchorse.bbs_mod.utils.clips.Clip;
 
 import java.util.LinkedHashMap;
 import java.util.Map;
-
-/**
- * Unified parameters panel of the film editor — a single dockable cell hosting every
- * property editor as tabs. The tab set adapts to the editor mode and selection:
- *
- * <ul>
- *     <li><b>Film</b> — film-wide properties, always present.</li>
- *     <li><b>Replay</b> — the selected replay's properties (replay mode).</li>
- *     <li><b>Form categories</b> — one tab per category panel of the selected
- *     replay's form (Pose · IK · Physics · Constraints · Actions · General — the
- *     set depends on the form type), each presenting the panel's options column
- *     under the standalone editor's exact label and icon (replay mode).</li>
- *     <li><b>Clip</b> — the picked clip's fields (camera clip in camera mode, action
- *     clip in replay mode). This panel owns building the clip's fields panel from the
- *     state; the timelines only report picks.</li>
- * </ul>
- *
- * Nothing pushes updates here: the panel reconciles against {@link FilmEditorContext}
- * (mode, replay, active clip, the form editor's panel set) once per frame — and on
- * demand through {@link #getClipPanel()}, so e.g. flight editing keeps working while
- * this dock cell is hidden. Rebuilding the tab set preserves the active tab when it's
- * still present (form tabs match by panel class across form switches); otherwise the
- * freshly picked selection's tab gets activated, falling back to Film.
- */
 public class UIFilmParametersPanel extends UIElement
 {
     private final UIFilmPanel filmPanel;
@@ -112,13 +88,6 @@ public class UIFilmParametersPanel extends UIElement
         this.add(this.tabs);
         this.rebuildTabs(null, null, null);
     }
-
-    /**
-     * Reconcile the tab set (and the Clip tab's fields panel) against the editor
-     * state. Cheap identity compares when nothing changed — the form editor's
-     * {@link UIForm} identity covers replay switches, form swaps and sub-form
-     * picks, all of which change the category tab set.
-     */
     private void reconcile()
     {
         FilmEditorContext state = this.filmPanel.getEditorState();
@@ -141,9 +110,6 @@ public class UIFilmParametersPanel extends UIElement
         boolean replayPicked = replay != this.replay && replay != null;
         boolean clipPicked = clip != this.clip && clip != null;
         boolean clipChanged = clip != this.clip;
-
-        /* Read while the clip tab's page is still the one on screen — it is replaced just
-         * below, and afterwards nothing identifies the old element as having been that tab */
         boolean activeIsClip = this.tabs.view != null && this.tabs.view == this.clipPanel;
 
         if (clipChanged)
@@ -174,11 +140,6 @@ public class UIFilmParametersPanel extends UIElement
 
         /* A fresh pick brings its tab up; otherwise the active tab is preserved */
         UIElement preferred = clipPicked && this.clipPanel != null ? this.clipPanel : replayPicked ? this.replayProperties : null;
-
-        /* Each mode keeps its own tab. Camera mode can't show the replay's tabs (form
-         * categories, Replay, Entity, Parts), so a switch would otherwise strand the user
-         * on Film and, on the way back, keep him there — the tab on screen is always a
-         * valid one to stay on. Park the mode being left and seed from the one entered. */
         if (replayMode != this.replayMode)
         {
             TabMemory outgoing = this.replayMode ? this.replayTabs : this.cameraTabs;
@@ -190,18 +151,10 @@ public class UIFilmParametersPanel extends UIElement
 
             active = incoming.panel;
             preferredFormPanel = incoming.formPanel;
-
-            /* The clip tab's page is a fresh UIClip for every clip, so a remembered element
-             * is already dead by now — the tab can only be recovered through the current one */
             if (incoming.clip)
             {
                 active = this.clipPanel;
             }
-
-            /* The clip pick a mode switch reports is only getActiveClip() changing source
-             * (action clip in replay mode, camera clip in camera mode), not the user choosing
-             * one, so it must not outrank a tab this mode was already left on. With nothing
-             * remembered — the first visit — it still decides. */
             if (active != null || preferredFormPanel != null)
             {
                 preferred = null;
@@ -231,23 +184,12 @@ public class UIFilmParametersPanel extends UIElement
     {
         return this.formTabs.get(this.tabs.view);
     }
-
-    /**
-     * The picked clip's fields panel (reconciled on demand, so it's current even
-     * while this dock cell is hidden — flight editing relies on that).
-     */
     public UIClip getClipPanel()
     {
         this.reconcile();
 
         return this.clipPanel;
     }
-
-    /**
-     * Bring a form category tab up — by its panel class, or the form's default
-     * category when null. Viewport bone picking and the edit-form button land here:
-     * switches into replay mode when needed and surfaces this panel's dock cell.
-     */
     public void focusFormTab(Class<?> panelClass)
     {
         FilmEditorContext state = this.filmPanel.getEditorState();
@@ -324,27 +266,12 @@ public class UIFilmParametersPanel extends UIElement
         this.tabs.setPanel(replay.getDisplayProperties().contains(sheet.property) ? this.replayProperties : this.entityProperties);
         this.resize();
     }
-
-    /**
-     * The inline form editor while replay mode is active, null otherwise — the film
-     * viewport consults this to decide whether its gizmo and picking route to the
-     * form editor. Its category panels live on this panel's tabs, but the gizmo
-     * works regardless of which tab (or dock cell) is on screen, like any viewport
-     * tool.
-     */
     public UIFilmFormEditor getActiveFormEditor()
     {
         FilmEditorContext state = this.filmPanel.getEditorState();
 
         return state.isReplayMode() && state.getReplay() != null ? this.formEditor : null;
     }
-
-    /**
-     * Whether the Entity properties tab is the one currently up, so the film viewport
-     * gizmo drives the replay's own placement (position + yaw) instead of the form/bone
-     * transform. Unlike {@link #getActiveFormEditor} this IS gated on the visible tab —
-     * the entity gizmo replaces the form gizmo only while its tab is the active one.
-     */
     public boolean isEntityTabActive()
     {
         return this.tabs.view == this.entityProperties;
@@ -354,9 +281,6 @@ public class UIFilmParametersPanel extends UIElement
     public void render(UIContext context)
     {
         this.reconcile();
-
-        /* A body-part pick switched the edited form (reconcile above rebuilt its tabs);
-         * land the user on an editable category instead of leaving them on the navigator */
         if (this.pendingFormFocus)
         {
             this.pendingFormFocus = false;
@@ -474,14 +398,6 @@ public class UIFilmParametersPanel extends UIElement
         this.tabs.setPanel(panel);
         this.resize();
     }
-
-    /**
-     * A mode's remembered tab. Three fields because the tabs keep their identity in three
-     * different ways: the fixed pages (Film, Replay, Entity, Parts) are long-lived instances,
-     * a form category page is replaced whenever the form editor rebuilds and is only
-     * recognisable by its panel class afterwards, and the clip page is a fresh {@link UIClip}
-     * per clip — so nothing about it survives except the fact that it was the tab.
-     */
     private static class TabMemory
     {
         private UIElement panel;

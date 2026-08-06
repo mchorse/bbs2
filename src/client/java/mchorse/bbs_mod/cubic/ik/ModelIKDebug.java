@@ -27,25 +27,10 @@ import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
-
-/**
- * Minimal IK overlay: each chain is a clean run of thin wires through round
- * joint dots, the effector picked out in a warm accent, and the target shown as
- * a small dot inside a caged sphere. It reads the model-local pivot frames the
- * renderer already produced — IK is applied to the rig before this runs, so the
- * frames are the solved chain (re-solving would double-apply the pole angle).
- * Gated globally by {@link #enabled}.
- *
- * <p>{@link #renderStencil} mirrors the goal markers into the picking pass so a
- * click on a green target selects its bone, exactly as if its (often mesh-less)
- * bone had been clicked directly.
- */
 public final class ModelIKDebug
 {
     private static final float[] WIRE = {0.90F, 0.92F, 0.95F};
     private static final float[] EFFECTOR = {0.30F, 0.64F, 1.00F};
-    /* Controller green — package-private: also the default color of phantom controller
-     * groups (ModelIKPhantoms), so proxies read as controllers by default. */
     static final float[] GOAL = {0.22F, 0.84F, 0.55F};
     private static final float[] POLE = {1.00F, 0.55F, 0.15F};
 
@@ -131,19 +116,6 @@ public final class ModelIKDebug
 
         return frames;
     }
-
-    /**
-     * Mirrors the goals into the picking pass: a pickable sphere at each goal,
-     * registered under the chain's target bone. Must run after the model's bones
-     * are registered so the goal ids fall right after them — the sphere is drawn in
-     * {@code stencilMap.objectIndex}'s colour and {@code addPicking} then claims that
-     * same id. The matrix matches the visual overlay's.
-     *
-     * <p>Round, not boxed: the handles read as dots on screen, so a box made the
-     * clickable area disagree with them — its corners stuck out past the dot in some
-     * views and its flat faces fell short in others, and which it did changed as the
-     * viewport turned. A sphere's silhouette is the same circle from every angle.
-     */
     public static void renderStencil(MatrixStack stack, IModel model, MapType ikData, StencilMap stencilMap, Form form)
     {
         if (!enabled || model == null || ikData == null || stencilMap == null)
@@ -273,10 +245,6 @@ public final class ModelIKDebug
         float unit = chainUnit(frames, ids);
         boolean sel = selectedTip == null || selectedTip.isEmpty() || chain.tip().equals(selectedTip);
         float a = sel ? 1F : 0.4F;
-
-        /* Lines (chain wires + faint goal/pole bridges) and the joint/effector
-         * dots make up the skeleton — skipped in controllers-only mode, where
-         * only the goal and pole handles are wanted. */
         if (!controllersOnly)
         {
             Matrix4f matrix = stack.peek().getPositionMatrix();
@@ -298,12 +266,6 @@ public final class ModelIKDebug
 
             Draw.drawBuffer(lines);
         }
-
-        /* Solid spheres: the goal (controller) and pole are always drawn; the
-         * chain joints and the accented effector only with the full skeleton. Each
-         * is one draw of the shared GPU sphere, so no geometry is built per frame —
-         * and the pick pass draws that same sphere, so what is clickable is exactly
-         * what is visible. */
         if (!controllersOnly)
         {
             for (int i = 0; i < n - 1; i++)

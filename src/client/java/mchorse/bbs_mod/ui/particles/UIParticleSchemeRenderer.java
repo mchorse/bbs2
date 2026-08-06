@@ -114,16 +114,6 @@ public class UIParticleSchemeRenderer extends UIModelRenderer
         RenderSystem.enableDepthTest();
 
         RenderSystem.setShaderColor(1F, 1F, 1F, 1F);
-
-        /* The vanilla dynamic light map binding (Sampler2) does not survive into this screen's
-         * draw call, so the particle shader (particle.vsh does vertexColor = Color *
-         * texelFetch(Sampler2, ...)) samples a black light map and the particles render pitch
-         * black — only their alpha/shape survives. The editor preview has no world context
-         * (emitter.world == null), so the billboard always uses pack(15, 15), i.e. fully bright,
-         * which a correctly bound light map would sample as pure white anyway. Bind our own
-         * 16x16 white texture to Sampler2 right before the draw to get that fullbright result
-         * without depending on the (here broken) light map binding. In-world particles are
-         * unaffected: they render through ParticleFormRenderer with the real light map. */
         RenderSystem.setShaderTexture(2, getWhiteLightmapTextureId());
 
         this.emitter.render(VertexFormats.POSITION_TEXTURE_COLOR_LIGHT, GameRenderer::getParticleProgram, stack, OverlayTexture.DEFAULT_UV, context.getTransition());

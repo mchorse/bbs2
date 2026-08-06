@@ -28,10 +28,6 @@ public class UIClipsPanel extends UIElement implements IUIClipsDelegate
 {
     public UIClips clips;
     public UIFilmPanel filmPanel;
-
-    /* State wiring (see FilmEditorContext): where this timeline's clips come from and
-     * which state slot holds its picked clip. The timeline never notifies consumers of
-     * a pick — the Clip tab and the dopesheet reconcile against the state on their own. */
     private Supplier<Clips> source;
     private Supplier<Clip> getSlot;
     private Consumer<Clip> setSlot;
@@ -168,11 +164,6 @@ public class UIClipsPanel extends UIElement implements IUIClipsDelegate
     {
         return clip != null ? this.clips.getClipDisplayName(clip) : "";
     }
-
-    /**
-     * A pick just writes this timeline's state slot (plus its own side effects); the
-     * Clip tab and the dopesheet reconcile against the state on their own.
-     */
     @Override
     public void pickClip(Clip clip)
     {

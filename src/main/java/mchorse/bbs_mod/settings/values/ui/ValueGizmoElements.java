@@ -1,14 +1,6 @@
 package mchorse.bbs_mod.settings.values.ui;
 
 import mchorse.bbs_mod.settings.values.numeric.ValueInt;
-
-/**
- * Bit set of the transform gizmo's togglable elements. Every flag shows or
- * hides one element in both the visual and the pick stencil pass. The
- * screen-space translate cube at the origin is deliberately not part of the
- * set — it stays available even with every element toggled off, so the gizmo
- * always offers at least one handle.
- */
 public class ValueGizmoElements extends ValueInt
 {
     public static final int TRANSLATE = 0b1;

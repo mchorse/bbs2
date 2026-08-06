@@ -13,13 +13,6 @@ import java.util.function.Consumer;
 
 public abstract class BaseValue implements IDataSerializable<BaseType>, IValueNotifier
 {
-    /* Global edit revision, read by bound UI displays to gate their per-frame
-     * read-through (re-read only when something could have changed). Every leaf
-     * edit enters postNotify(int) exactly once — set/edit/copy — while ancestor
-     * bubbling goes through postNotify(BaseValue, int) and doesn't double-count.
-     * Undo applies values through raw fromData() without notifying, so
-     * UndoManager bumps this explicitly. Volatile: server-side writers exist
-     * (the /bbs config command) while the render thread reads it per frame. */
     private static volatile long revision;
 
     protected String id;

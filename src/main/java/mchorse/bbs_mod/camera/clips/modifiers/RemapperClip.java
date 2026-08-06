@@ -8,17 +8,6 @@ import mchorse.bbs_mod.utils.MathUtils;
 import mchorse.bbs_mod.utils.clips.Clip;
 import mchorse.bbs_mod.utils.clips.ClipContext;
 import mchorse.bbs_mod.utils.keyframes.KeyframeChannel;
-
-/**
- * Time remapping modifier
- *
- * Remaps playback of the clips underneath: its {@link #factor} is a regular
- * animatable property whose 0-to-1 curve is sampled across this clip's duration,
- * so keyframing it speeds up, slows down or reverses the underlying clips. A
- * brand new remapper seeds the identity 0..1 ramp, so it starts as a straight
- * passthrough — and the curve is edited through the shared dope sheet like any
- * other property track.
- */
 public class RemapperClip extends CameraClip
 {
     public final ValueDouble factor = new ValueDouble("factor", 0D);

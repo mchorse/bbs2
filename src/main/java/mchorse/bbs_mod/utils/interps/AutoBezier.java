@@ -102,7 +102,6 @@ public class AutoBezier
 
         if ((yd1 <= 0 && yd2 <= 0) || (yd1 >= 0 && yd2 >= 0))
         {
-            /* Local extremum — flatten both handles so the curve doesn't overshoot */
             out[1] = curV;
             out[3] = curV;
 

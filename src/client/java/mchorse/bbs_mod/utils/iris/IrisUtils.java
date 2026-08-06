@@ -141,13 +141,6 @@ public class IrisUtils
             }
         }
     }
-
-    /**
-     * Raw merged shader-pack translations (en_us fallback overlaid with {@code language}), without
-     * the breadcrumb path expansion {@link #getShadersLanguageMap} applies. Exposes the original
-     * keys — {@code option.<id>}, {@code screen.<id>}, {@code value.<id>.<val>}, {@code prefix.<id>},
-     * {@code suffix.<id>} — used by the shader-options picker to label cells with their short names.
-     */
     public static Map<String, String> getShadersRawLanguageMap(String language)
     {
         if (Iris.getCurrentPack().isPresent())
@@ -172,14 +165,6 @@ public class IrisUtils
 
         return Collections.emptyMap();
     }
-
-    /**
-     * Snapshot the currently loaded shader pack's options menu into the neutral {@link ShaderMenu}
-     * model, flagging each option as curvable relative to {@link ShaderCurves#variableMap}.
-     *
-     * <p>Returns {@code null} when no pack is loaded — the picker is built lazily on open, and the
-     * data is only valid while a pack is present ({@code ShaderCurves.reset()} clears it on swap).</p>
-     */
     public static ShaderMenu buildShaderMenu()
     {
         Optional<ShaderPack> packOptional = Iris.getCurrentPack();
@@ -242,8 +227,6 @@ public class IrisUtils
             {
                 return ShaderMenu.Cell.option(optionId, option.slider, false, curve, values.getStringValueOrDefault(optionId));
             }
-
-            /* Unknown option subtype — record its presence but leave the value blank. */
             return ShaderMenu.Cell.option(optionId, option.slider, false, curve, null);
         }
 

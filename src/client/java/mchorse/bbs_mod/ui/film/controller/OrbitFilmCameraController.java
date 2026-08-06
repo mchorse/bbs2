@@ -407,17 +407,6 @@ public class OrbitFilmCameraController implements ICameraController
             this.positioned = true;
         }
     }
-
-    /**
-     * Snap the orbit rotation so the camera views the pivot from the given direction in the
-     * current replay's transform space: yaw offset 0 is the subject's front, a positive quarter
-     * turn its left side, PI its back; a pitch of minus/plus half PI views from the top/bottom
-     * (front-aligned, so the subject's facing points down-screen). The frame is the subject's
-     * interpolated body yaw — the same reference {@link #writeAnchor} uses — which keeps the
-     * directions subject-relative whether or not the camera is attached. Pivot and distance are
-     * untouched, and the yaw lands on the nearest equivalent angle so the smoothing takes the
-     * short arc.
-     */
     public void viewFromReplay(float yawOffset, float pitch)
     {
         IEntity entity = this.controller.getCurrentEntity();
@@ -597,13 +586,6 @@ public class OrbitFilmCameraController implements ICameraController
         {
             return null;
         }
-
-        /* The renderer refreshes each form property's runtime value from the replay's animation
-         * cluster once per render frame; the teleport (C) and initial framing run during input
-         * handling, where form.anchor still holds its static value — so a keyframed ("track")
-         * anchor was ignored and the camera framed the un-shifted world position. Re-apply the
-         * replay's animation at the playhead first, exactly as the render does, so the
-         * form.anchor.get() below (and the pose that collectMatrices reads) reflect the track. */
         this.applyReplayAnimationAtPlayhead(entity, transition);
 
         float renderYaw = MathUtils.toRad(-Lerps.lerp(entity.getPrevBodyYaw(), entity.getBodyYaw(), transition) + 180F);
@@ -667,13 +649,6 @@ public class OrbitFilmCameraController implements ICameraController
 
         return new OrbitTarget(new Vector3d(x, y, z), renderYaw);
     }
-
-    /**
-     * Apply the selected replay's form animation (base cluster plus additive layers) onto the
-     * entity's form at the current playhead, so its runtime values — the anchor in particular —
-     * match what the renderer last composed. Mirrors {@link BaseFilmController}'s per-frame
-     * animation pass; guarded so it only ever touches the form of the entity it belongs to.
-     */
     private void applyReplayAnimationAtPlayhead(IEntity entity, float transition)
     {
         Film film = this.controller.panel.getData();

@@ -18,20 +18,6 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.function.Consumer;
 import java.util.function.Predicate;
-
-/**
- * Model mode's outliner: one flat {@link UIStringList} over the whole model —
- * groups with their cubes and meshes indented beneath them — backed by a parallel
- * {@link #rows} list that carries the real structure. It owns the current
- * selection and every structural edit: add/remove/rename/reparent groups,
- * add/dupe/remove cubes, move meshes (context menu), plus drag-and-drop
- * reparenting.
- *
- * <p>The tree is created here and handed to the editor (which places it in its
- * sidebar); the editor asks this for the current selection to route the gizmo and
- * fill the property sections, and this calls back into the editor's shared model,
- * geometry chokepoints and {@code fillProperties} on selection or structure change.</p>
- */
 public class UIModelOutliner
 {
     private final UIModelModeEditor editor;
@@ -49,7 +35,6 @@ public class UIModelOutliner
             @Override
             protected boolean sortElements()
             {
-                /* the outliner is model-ordered — never alphabetize on a sort() */
                 return false;
             }
 
@@ -61,7 +46,6 @@ public class UIModelOutliner
                 UIModelOutliner.this.reparentRow(from, to);
             }
         };
-        /* enable drag-to-reorder — the overridden handleSwap turns a drop into a reparent */
         this.tree.sorting();
         this.tree.background().h(UIStringList.DEFAULT_HEIGHT * 14);
         this.tree.context((menu) ->
@@ -125,11 +109,6 @@ public class UIModelOutliner
     {
         return CollectionUtils.getSafe(this.rows, this.tree.getIndex());
     }
-
-    /**
-     * The selected group, when a group row is picked. Cube and mesh rows
-     * return null — the gizmo and viewport picking only deal in groups.
-     */
     public ModelGroup getSelectedGroup()
     {
         Row row = this.getSelectedRow();
@@ -182,9 +161,6 @@ public class UIModelOutliner
         return mesh != null && !mesh.external ? mesh : null;
     }
 
-    /* UI state (for undo/redo focus restoration) — selection by stable identity
-     * (group id + element index), so it survives the deserialize an undo performs. */
-
     /** The selected row's group id, whatever its kind, or null when nothing is selected. */
     public String getSelectedRowGroup()
     {
@@ -208,12 +184,6 @@ public class UIModelOutliner
 
         return row == null || row.mesh == null ? -1 : row.group.meshes.indexOf(row.mesh);
     }
-
-    /**
-     * Re-select a row by stable identity — group id plus (optionally) the cube or
-     * mesh index within it — matching the descriptors {@link #getSelectedRowGroup}
-     * and friends produce. Used to restore the selection after an undo/redo.
-     */
     public void restoreSelection(String groupId, int cubeIndex, int meshIndex)
     {
         if (groupId == null)
@@ -628,8 +598,6 @@ public class UIModelOutliner
 
     private void fillGroup(ModelGroup group, int depth)
     {
-        /* Plain two-space indent per hierarchy level — no branch glyphs or arrows,
-         * just alignment (the parallel {@link #rows} list carries the real structure). */
         String indent = "  ".repeat(depth);
         String childIndent = "  ".repeat(depth + 1);
 

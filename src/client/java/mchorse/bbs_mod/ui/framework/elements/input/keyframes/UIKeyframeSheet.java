@@ -28,13 +28,6 @@ public class UIKeyframeSheet extends UIKeyframeElement
 
     /** Extra label indent depth (e.g. a bone's depth in the model hierarchy), on top of any group nesting. */
     public int indent;
-
-    /**
-     * Initial value for a brand-new keyframe on a property-less track (IK / physics controls). Stands in for
-     * the missing {@code property.get()} seed the pose track uses, so a fresh keyframe holds a fully populated
-     * container instead of an empty one — without it an empty keyframe displays the form's config values yet
-     * interpolates toward the hardcoded defaults, so two "identical" keyframes silently drift apart.
-     */
     public Supplier<Object> seed;
 
     /**
@@ -117,14 +110,6 @@ public class UIKeyframeSheet extends UIKeyframeElement
 
         return lastSelection;
     }
-
-    /**
-     * Add one keyframe to this row's selection, leaving the rest of the selection
-     * alone — the Blender behavior for keys written by pose and property edits.
-     * {@code inserted} says the keyframe was freshly inserted into the channel by
-     * that edit, in which case the already-selected indices are re-pointed past
-     * the insert first (see {@link KeyframeSelection#shiftForInsert(int)}).
-     */
     public void addToSelection(Keyframe keyframe, boolean inserted)
     {
         int index = this.channel.getKeyframes().indexOf(keyframe);

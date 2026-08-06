@@ -320,25 +320,8 @@ public abstract class UIClip <T extends Clip> extends UIElement
     {
         this.fillData();
     }
-
-    /**
-     * Contribute this clip's actions to the viewport's right-click menu, aimed at the point that
-     * was clicked — given in normalized viewport coordinates (0 to 1, top-left origin), the same
-     * convention {@link mchorse.bbs_mod.graphics.DepthPicker} takes.
-     *
-     * Parameters that are picked out of the world rather than typed in belong here: the user is
-     * looking at the shot when they pick one, not at the number, and this way the pick lands
-     * exactly where they aimed instead of always at the center of the frame. Adding nothing (the
-     * default) leaves the menu empty, which the framework drops without showing anything.
-     */
     public void fillViewportContextMenu(ContextMenuManager menu, float u, float v)
     {}
-
-    /**
-     * Structural reconcile hook after external changes (paste, undo, viewport drags).
-     * Value display is the fields' bindings/views' job — override ONLY for structure
-     * (rebuilding rows, mode-dependent layouts), never for value pushes.
-     */
     public void fillData()
     {}
 

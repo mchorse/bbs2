@@ -19,22 +19,6 @@ import mchorse.bbs_mod.ui.utils.AnchorPickers;
 import java.util.List;
 import java.util.function.Consumer;
 import java.util.function.Supplier;
-
-/**
- * Shared scaffolding for the film's inline IK ({@link UIIKFormPanel}) and physics
- * ({@link UIPhysicsFormPanel}) editors — the tabs that keyframe a model form's
- * animatable controls and rebind its per-limb targets at the playhead, mimicking
- * the removed IK/physics keyframe value panels. Both are film-only: they edit
- * through the {@link IFormFieldBinding} auto-key choke point (so every field
- * carries the replay-level track menu, the keyframe accent and the insert-frame
- * "I" key) and are never registered on the standalone form editor.
- *
- * <p>This base owns the two pieces both tabs need: resolving the owning
- * {@link UIFilmPanel} (the panel is headless in the film — only its options
- * column mounts as a tab, so it can't reach the menu through the parent chain),
- * and the reusable {@link TargetSection}, a rebindable target-anchor editor used
- * for IK targets, pole targets and physics targets alike.</p>
- */
 public abstract class UIModelAnimationFormPanel extends UIFormPanel<ModelForm>
 {
     public UIModelAnimationFormPanel(UIForm editor)
@@ -48,12 +32,6 @@ public abstract class UIModelAnimationFormPanel extends UIFormPanel<ModelForm>
     {
         return false;
     }
-
-    /**
-     * The owning film panel, resolved from the menu root rather than the parent
-     * chain — this panel is headless in the film editor (only its options column
-     * is mounted as a tab).
-     */
     protected UIFilmPanel getFilmPanel()
     {
         UIContext context = this.getContext();
@@ -67,19 +45,6 @@ public abstract class UIModelAnimationFormPanel extends UIFormPanel<ModelForm>
 
         return panels.isEmpty() ? null : panels.get(0);
     }
-
-    /**
-     * A rebindable per-limb target-anchor editor (IK target / pole target /
-     * physics target): actor + attachment pickers, translate/scale toggles and a
-     * numeric offset transform, all editing the {@link ValueAnchor} of the
-     * currently selected chain at the playhead through the auto-key choke point.
-     *
-     * <p>Mirrors {@link UIAnchorFormPanel} minus the viewport gizmo — a target only
-     * binds a limb to another replay's attachment, it doesn't re-parent the whole
-     * form. The anchor is resolved live from the outer panel's selection, so one
-     * instance serves every chain; the supplier returns {@code null} when there's
-     * no selection and every decoration idles.</p>
-     */
     protected class TargetSection
     {
         public final UISection section;
@@ -177,12 +142,6 @@ public abstract class UIModelAnimationFormPanel extends UIFormPanel<ModelForm>
                 UIModelAnimationFormPanel.this.editValue(resolved, mutator);
             }
         }
-
-        /**
-         * Re-point the transform editor at the anchor its edit must write into: the keyframe at
-         * the playhead when animated or auto-keying, the authored static anchor otherwise. That
-         * choice is {@link IFormFieldBinding#editTarget}'s alone — see {@link UIFormPanel#retarget}.
-         */
         private void retargetTransform()
         {
             IFormFieldBinding binding = UIModelAnimationFormPanel.this.getFieldBinding();

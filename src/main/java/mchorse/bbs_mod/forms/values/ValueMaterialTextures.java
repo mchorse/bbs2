@@ -6,14 +6,6 @@ import mchorse.bbs_mod.resources.Link;
 import mchorse.bbs_mod.settings.values.base.BaseValue;
 import mchorse.bbs_mod.settings.values.core.ValueGroup;
 import mchorse.bbs_mod.settings.values.core.ValueLink;
-
-/**
- * A model form's per-material textures as a value tree: one {@link ValueLink}
- * child per material, keyed by the material's name. Each material's texture is
- * a real property — statically pickable in the editor and animatable via its
- * embedded keyframe track (the renderer reads {@link #getLink(String)}, which
- * yields the evaluated runtime value during playback).
- */
 public class ValueMaterialTextures extends ValueGroup
 {
     public ValueMaterialTextures(String id)
@@ -44,14 +36,6 @@ public class ValueMaterialTextures extends ValueGroup
 
         return link;
     }
-
-    /**
-     * Materialize a material's texture leaf without structural notifications — the
-     * runtime binding path (mirrors {@link ValueTargetAnchors#getOrCreateQuiet}): a
-     * replay's animation cluster drives materials by name, so a freshly switched or
-     * loaded form must have the leaf before playback reads it, and creating it must
-     * not dirty the film. An override-less leaf doesn't persist ({@link #canPersist}).
-     */
     public ValueLink getOrCreateQuiet(String material)
     {
         ValueLink link = this.getTexture(material);

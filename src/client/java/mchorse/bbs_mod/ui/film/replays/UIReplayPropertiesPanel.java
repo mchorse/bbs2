@@ -277,8 +277,6 @@ public class UIReplayPropertiesPanel extends UIElement
 
         if (replay != null)
         {
-            /* The bound fields (nameTag, shadow, shadowSize, shadowOffset) keep
-             * themselves fresh — only the static fields get pushed here */
             this.pickEdit.setForm(replay.form.get());
             this.enabled.setValue(replay.enabled.get());
             this.label.setText(replay.label.get());

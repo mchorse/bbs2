@@ -446,8 +446,6 @@ public class UIReplaysEditor extends UIElement
     {
         this.film = film;
         this.filmPanel.getController().orbit.reset();
-
-        /* Another film's channels are gone for good — don't keep their selections around */
         this.savedSelection.clear();
 
         if (film != null)
@@ -490,8 +488,6 @@ public class UIReplaysEditor extends UIElement
 
         try
         {
-            /* Everything downstream (replay properties, form editor, action timeline,
-             * dope sheet, parameters tabs) reconciles against the state on its own */
             this.filmPanel.getEditorState().setReplay(replay);
 
             if (orbit == OrbitReaction.RESET)
@@ -530,24 +526,12 @@ public class UIReplaysEditor extends UIElement
             UIFieldBinding.set(this.filmPanel, this.getReplay().props.z, z - relative.z);
         }
     }
-
-    /**
-     * Bring the dope sheet to a replay property's keyframe track (used by the
-     * property panels' "edit track keyframes" action): switches to replay mode
-     * and reveals the track's row after the next reconcile (no curve editor opens).
-     */
     public void focusTrack(BaseKeyframeFactoryValue<?> property)
     {
         this.filmPanel.showPanel(this);
         this.filmPanel.activateDopesheetPanel();
         this.pendingReveal = property;
     }
-
-    /**
-     * Bring the dope sheet to a clip property's keyframe track: in camera mode the
-     * dope sheet lists the picked camera clip's tracks, so the row gets revealed
-     * after the next reconcile.
-     */
     public void focusClipTrack(BaseKeyframeFactoryValue<?> property)
     {
         this.filmPanel.activateDopesheetPanel();
@@ -579,17 +563,6 @@ public class UIReplaysEditor extends UIElement
 
         this.keyframeEditor.view.getXAxis().shiftIntoMiddle(cursor);
     }
-
-    /**
-     * Put the keyframe at the playhead on the given row under the user's hands, for the add-track
-     * picker: the row is revealed, the keyframe there is selected and picked, and the properties
-     * panel opens the tab that edits it — exactly as if the keyframe had been clicked.
-     *
-     * <p>The rows are reconciled first, because the picker may have attached the track a moment
-     * ago and its row does not exist until then. The keyframe already sitting at the playhead is
-     * reused rather than written over; a missing one is created through the dope sheet, which
-     * seeds it from the surrounding animation (else the property's value, else the row's seed).</p>
-     */
     public void insertAndFocusKeyframe(String sheetId, float tick)
     {
         this.reconcile();
@@ -1132,15 +1105,6 @@ public class UIReplaysEditor extends UIElement
 
         return replay == null ? null : this.activeAnimation().get(FormUtils.getPropertyPath(property));
     }
-
-    /**
-     * Reconcile the dope sheets against the editor state: mark each stale when its own
-     * inputs changed, build the one the current mode shows if it is stale, and show it.
-     * A mode switch on its own rebuilds nothing — it only swaps which of the two is up.
-     * Cheap compares when nothing changed — callable eagerly by code that operates on the
-     * dope sheet right after a state write (mode switches handing over the timeline
-     * viewport, viewport picking).
-     */
     public void reconcile()
     {
         FilmEditorContext state = this.filmPanel.getEditorState();
@@ -1174,12 +1138,6 @@ public class UIReplaysEditor extends UIElement
             this.pendingReveal = null;
         }
     }
-
-    /**
-     * Build the mode's dope sheet if it went stale, leaving the other one alone — a sheet
-     * that nothing touched is never rebuilt, and one that went stale while hidden is rebuilt
-     * when it next comes up rather than in the background. Reports whether it built.
-     */
     private boolean buildSheets(boolean replayMode)
     {
         if (replayMode ? !this.replaySheetsDirty : !this.clipSheetsDirty)
@@ -1215,13 +1173,6 @@ public class UIReplaysEditor extends UIElement
 
         this.resize();
     }
-
-    /**
-     * Both flags, not just visibility: only rendering skips invisible elements, while input is
-     * dispatched to every *enabled* child. Now that the two dope sheets coexist, the one that
-     * is put away would otherwise keep taking clicks and keybinds out from under the one on
-     * screen — they overlap, and its rows are still perfectly live.
-     */
     private void putSheetsAway(UIKeyframeEditor editor, boolean shown)
     {
         if (editor != null)
@@ -1350,13 +1301,6 @@ public class UIReplaysEditor extends UIElement
             }
         }
     }
-
-    /**
-     * Whether a row's track is what the property panels are editing right now — the
-     * pose bone picked in the pose editor, the form transform on the General tab,
-     * the anchor on its tab — so the dope sheet tints the row and the track being
-     * posed is easy to find (see {@link UIKeyframes#highlighted}).
-     */
     private boolean isEditedTrack(UIKeyframeSheet sheet)
     {
         if (sheet.property == null)
@@ -1368,15 +1312,6 @@ public class UIReplaysEditor extends UIElement
 
         return formEditor != null && sheet.property == formEditor.getEditedProperty();
     }
-
-    /**
-     * A property edit wrote {@code keyframe} into {@code channel} at the playhead
-     * (see {@link FilmFormFieldBinding}): add it to its row's selection the way
-     * Blender does — the selection the user built up stays, the edited keyframe
-     * joins it. A channel created by this very edit has no row yet (the dope sheet
-     * rebuilds on the next reconcile), so its keyframe is parked with the saved
-     * selections that same rebuild restores from.
-     */
     public void addEditedKeyframeToSelection(KeyframeChannel<?> channel, Keyframe<?> keyframe, boolean inserted)
     {
         if (this.replaySheets != null)
@@ -1718,11 +1653,6 @@ public class UIReplaysEditor extends UIElement
 
         this.filmPanel.getEditorState().markTracksChanged();
     }
-
-    /**
-     * Prompt for an amount and insert that many ticks of empty space at the playhead across the
-     * whole film — every replay's keyframe tracks and the camera clips ripple forward together.
-     */
     private void openInsertSpaceOverlay()
     {
         if (this.film == null)
@@ -1922,8 +1852,6 @@ public class UIReplaysEditor extends UIElement
                     this.filmPanel.getEditorState().markTracksChanged();
                 }
             }
-
-            /* Scroll to the bone's row (once the reconcile below rebuilt the sheet) */
             ValuePoseTransform boneProperty = modelForm.pose.getBone(bone);
 
             if (boneProperty != null)
@@ -1997,11 +1925,6 @@ public class UIReplaysEditor extends UIElement
 
             return true;
         }
-
-        /* In the camera editor a right click opens the viewport menu, and it takes the click
-         * whether or not anything ended up on that menu: it must never reach the form pick below,
-         * which would select a limb and — a right click being that pick's insert gesture — drop a
-         * keyframe on it. */
         if (context.mouseButton == 1 && !this.filmPanel.isReplayMode())
         {
             this.showViewportContextMenu(context, area);
@@ -2046,17 +1969,6 @@ public class UIReplaysEditor extends UIElement
 
         return false;
     }
-
-    /**
-     * The viewport's right-click menu. In the camera editor it leads with whatever the clip being
-     * edited wants to aim at the world — reading a dolly zoom's focus distance off the depth
-     * buffer, ray tracing a look clip's target — handing over the clicked point as normalized
-     * viewport coordinates (0 to 1, top-left origin) so those land where the user aimed instead of
-     * in the center of the frame. Both modes then get the replay placement actions, whenever the
-     * click lands on a block.
-     *
-     * Returns whether a menu was actually put up, so a click that offers nothing keeps propagating.
-     */
     private boolean showViewportContextMenu(UIContext context, Area area)
     {
         ContextMenuManager manager = new ContextMenuManager();
@@ -2246,7 +2158,6 @@ public class UIReplaysEditor extends UIElement
     {
         /** Reset the orbit camera to its default position. */
         RESET,
-        /** Treat it as a user switching replays — teleport the pivot onto the replay if the setting allows. */
         SWITCH,
         /** Leave the orbit camera untouched (used when restoring selection during undo/redo). */
         KEEP

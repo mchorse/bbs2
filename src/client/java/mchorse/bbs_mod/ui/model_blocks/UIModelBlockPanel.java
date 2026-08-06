@@ -245,11 +245,6 @@ public class UIModelBlockPanel extends UIDashboardPanel implements IFlightSuppor
             UI.row(this.armorHead.tooltip(UIKeys.MODEL_BLOCKS_EQUIPMENT_ARMOR_HEAD), this.armorChest.tooltip(UIKeys.MODEL_BLOCKS_EQUIPMENT_ARMOR_CHEST)),
             UI.row(this.armorLegs.tooltip(UIKeys.MODEL_BLOCKS_EQUIPMENT_ARMOR_LEGS), this.armorFeet.tooltip(UIKeys.MODEL_BLOCKS_EQUIPMENT_ARMOR_FEET))
         );
-
-        /* The editor and equipment sections stack at the sidebar's bottom at their
-         * natural heights, which are only known after a first layout pass — so the
-         * sidebar lays itself out twice, stretching the list into the space that
-         * remains above both. */
         this.sidebar = new UIElement()
         {
             @Override
@@ -389,14 +384,6 @@ public class UIModelBlockPanel extends UIDashboardPanel implements IFlightSuppor
     {
         return this.gizmoProjection;
     }
-
-    /**
-     * The screen region the gizmo actually renders into: the full UI viewport, NOT this panel's own
-     * area. The dashboard shrinks a panel by the 20px taskbar ({@code h(1F, -20)}), but the block
-     * gizmo is drawn straight onto Minecraft's full-screen world — so its on-screen projection,
-     * trackball sphere highlight and sphere pick must map against the whole screen. Using the shorter
-     * panel area squishes/shifts them by that 20px (a constant, camera-independent offset).
-     */
     @Override
     public Area getGizmoArea()
     {
@@ -422,16 +409,6 @@ public class UIModelBlockPanel extends UIDashboardPanel implements IFlightSuppor
         /* The model block gizmo only renders its own handles into the stencil,
          * so the deferred sphere-vs-form pick never resolves to a form here. */
     }
-
-    /**
-     * Ray-drag context for the model block gizmo. Translation is one world unit
-     * per local unit, so the Jacobian comes out as identity — but the rotation
-     * handles still need {@link GizmoDrag#computeRotateAxes}: the transform's
-     * Euler angles compose ({@code Rz·Ry·Rx·Rz2·Ry2·Rx2}), so {@code rotate.x/y/z}
-     * do not turn about the world axes once the block is rotated. Sampling the
-     * block's actual rotation matrix recovers the real per-component axes, which
-     * is what keeps the arcball and trackball accurate at any orientation.
-     */
     private GizmoDrag buildGizmoDrag()
     {
         if (this.modelBlock == null)
@@ -462,12 +439,6 @@ public class UIModelBlockPanel extends UIDashboardPanel implements IFlightSuppor
 
         return drag;
     }
-
-    /**
-     * Whether the interactive gizmo is shown for {@code entity} — the selected
-     * block, with gizmos enabled and the form palette closed. Lets the block
-     * renderer drop its plain axes in favour of the gizmo.
-     */
     public boolean isShowingGizmo(ModelBlockEntity entity)
     {
         return this.modelBlock == entity && this.canShowGizmo();
@@ -828,13 +799,6 @@ public class UIModelBlockPanel extends UIDashboardPanel implements IFlightSuppor
             this.gizmo.renderSphereHighlight(context);
         }
     }
-
-    /**
-     * Highlight the gizmo handle under the cursor by painting the picking
-     * framebuffer back over the viewport through the picker-preview shader,
-     * which recolours the pixels matching the hovered stencil index — the same
-     * hover overlay the film and form editors draw.
-     */
     private void renderGizmoHover(UIContext context)
     {
         if (!this.canShowGizmo() || !this.gizmoStencil.hasPicked())

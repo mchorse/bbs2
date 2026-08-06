@@ -27,19 +27,6 @@ import java.util.Arrays;
 import java.util.HashMap;
 import java.util.Iterator;
 import java.util.Map;
-
-/**
- * An animation state's property channels, keyed by form property path. Unlike
- * replay/film animation (embedded per-property tracks), states keep a channel
- * cluster: several states can animate the same property simultaneously, each
- * with its own fade blending, so their keyframes can't live inside the property.
- *
- * Values are applied as transient runtime overrides each frame and reset after
- * rendering (see {@link StatePlayer}). Special paths: {@code .../pose} drives a
- * model form's whole pose (layered via {@link ValuePoseTree#setStatePose(Pose)}),
- * {@code .../pose/<bone>} adds onto a single bone, and
- * {@code .../material_textures/<material>} overrides a material's texture.
- */
 public class StateProperties extends ValueGroup
 {
     private static final String POSE = "pose";
@@ -177,8 +164,6 @@ public class StateProperties extends ValueGroup
 
         return channel;
     }
-
-    /** The channel already driving the key, or null when it isn't registered (never creates) — the peek to {@link #getOrCreate}. */
     public KeyframeChannel getChannel(String key)
     {
         return this.properties.get(normalizeKey(key));
@@ -189,24 +174,12 @@ public class StateProperties extends ValueGroup
     {
         return this.properties.containsKey(normalizeKey(key));
     }
-
-    /**
-     * Whether a non-empty channel drives the key — mirrors {@link mchorse.bbs_mod.film.replays.ReplayKeyframes#isAnimated}:
-     * an empty channel keeps the property's static value in charge.
-     */
     public boolean isAnimated(String key)
     {
         KeyframeChannel channel = this.getChannel(key);
 
         return channel != null && !channel.isEmpty();
     }
-
-    /**
-     * Detach a channel, reverting the property to its static value. Its transient
-     * override (whole-pose, bone runtime, material) is cleared right away so the
-     * preview drops the animated value — {@link #resetProperties} only visits
-     * surviving channels.
-     */
     public void removeChannel(Form form, String key)
     {
         key = normalizeKey(key);
@@ -380,8 +353,6 @@ public class StateProperties extends ValueGroup
             this.resetChannel(form, value.getId());
         }
     }
-
-    /** Clear one channel's transient override, reverting its property to the static value. */
     private void resetChannel(Form form, String id)
     {
         if (isWholePoseKey(id))

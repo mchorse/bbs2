@@ -15,8 +15,6 @@ public class ValueVector3f extends ValueGroup
     public final ValueFloat x;
     public final ValueFloat y;
     public final ValueFloat z;
-
-    /* Shared scratch assembled on demand — read it right away, don't store it */
     private final Vector3f vector = new Vector3f();
 
     public ValueVector3f(String id, Vector3f value)

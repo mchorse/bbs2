@@ -549,12 +549,6 @@ public class ReplayBatchProcessor
         double h = Math.sqrt(dx * dx + dz * dz);
         return -Math.atan2(dy, h) * (180D / Math.PI);
     }
-
-    /**
-     * Resolve a replay property's keyframe track by id, attaching one (seeded
-     * with the static value at tick 0) when absent — batch operations are
-     * keyframe transforms, so they always need keyframes to work on.
-     */
     private static KeyframeChannel track(Replay replay, String id)
     {
         BaseValue value = replay.props.get(id);

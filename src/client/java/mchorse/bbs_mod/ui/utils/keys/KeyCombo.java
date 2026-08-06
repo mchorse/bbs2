@@ -78,12 +78,6 @@ public class KeyCombo
     {
         return this.keys.isEmpty() ? -1 : this.keys.get(0);
     }
-
-    /**
-     * Whether every key in this combo is currently held down — keyboard keys, modifiers and mouse
-     * buttons alike (mouse buttons are stored as negative ids). Use this for hold-to-act behaviour,
-     * since the keybind system only dispatches discrete presses, not holds.
-     */
     public boolean isHeld()
     {
         if (this.keys.isEmpty())

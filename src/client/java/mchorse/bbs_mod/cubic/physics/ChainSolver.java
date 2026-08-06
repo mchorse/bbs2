@@ -11,13 +11,6 @@ import org.joml.Vector3f;
 
 import java.util.List;
 import java.util.Map;
-
-/**
- * The per-chain bone-physics solver. Given a chain's {@link ChainState}, the animated pose and the chain
- * config, it integrates the Verlet particles a fixed number of sub-steps per film tick, springs each segment
- * toward the pose, holds segment lengths and swing cones, resolves world collisions, and reconstructs the
- * render shape. Stateless beyond the {@link ChainState} it is handed — the runtime owns lifecycle and timing.
- */
 final class ChainSolver
 {
     static final float EPS = 1.0e-6f;
@@ -33,13 +26,6 @@ final class ChainSolver
 
     private static final float COLLISION_FRICTION = 0.5F;
     private static final float COLLISION_MAX_ANCHOR_STEP = 0.25F;
-
-    /**
-     * Sub-steps the solver runs per film tick. The sim advances a fixed number of sub-steps per integer
-     * tick (not off a real-time accumulator), so the chain shape at a tick is a function of the tick alone
-     * — identical on every playback and in export — while the in-between shapes are still actually
-     * simulated rather than interpolated from coarse 20 Hz snapshots. More = smoother but more solver work.
-     */
     private static final int SUBSTEPS_PER_TICK = 3;
 
     /** Sub-step length in ticks, derived from {@link #SUBSTEPS_PER_TICK}. */
@@ -108,15 +94,6 @@ final class ChainSolver
         tmp.set(lastFrame.position()).add(tipDir).sub(anchor);
         poseLocal[tip].set(invAnchor.transform(tmp));
     }
-
-    /**
-     * Interpolates the settled chain shape of the two latest simulation ticks and plants it on the live
-     * anchor. The shapes are blended in the anchor-local frame they were snapshot in — each segment's
-     * direction is slerped between the two ticks (so the bone swings along an arc, not a straight chord)
-     * and its length is lerped — and the blend is carried into the world by the live anchor frame. The
-     * anchor's own motion, turning included, is thus applied once and live, never quantized to the
-     * simulation rate; only the chain's internal lag is tick-sampled, and that is what the blend smooths.
-     */
     static Vector3f[] renderInterpolate(ChainState state, float transition, Vector3f liveAnchor, Quaternionf liveAnchorRotation, Vector3f target)
     {
         Vector3f[] render = state.render;
@@ -190,8 +167,6 @@ final class ChainSolver
             dst[i].set(src[i]);
         }
     }
-
-    /** Snapshots the chain shape into the given anchor frame — the form the settled shapes are stored in, so the render can plant them on the live anchor. */
     private static void snapshotLocal(Vector3f[] pos, Vector3f anchor, Quaternionf anchorRotation, Vector3f[] out)
     {
         Quaternionf inv = new Quaternionf(anchorRotation).invert();
@@ -226,8 +201,6 @@ final class ChainSolver
 
         if (delta == 0)
         {
-            /* Same film tick, a later render within it — no new simulation; the render just interpolates
-             * the two latest tick states by the sub-tick transition (and re-roots them to the live anchor). */
             state.renderAlpha = clamp01(transition);
             return;
         }
@@ -250,12 +223,6 @@ final class ChainSolver
         float radius = chain.radius();
         boolean hardTarget = targetPosition != null;
         int last = state.pos.length - 1;
-
-        /* Deterministic fixed step: exactly SUBSTEPS_PER_TICK sub-steps per film tick advanced, no
-         * real-time accumulator — so the chain shape at a tick depends on the tick alone (identical on
-         * every playback and in export), not on the render frame rate. A skipped tick (frame hitch)
-         * advances several ticks at once, capped. The sub-tick transition interpolates the two latest
-         * tick states in renderInterpolate. */
         int steps = delta * SUBSTEPS_PER_TICK;
 
         if (steps > PHYSICS_MAX_STEPS)
@@ -323,10 +290,6 @@ final class ChainSolver
             state.anchorRotation.set(stepAnchorRotation);
             state.pos[0].set(stepAnchor);
             state.prev[0].set(stepAnchor);
-
-            /* Verlet integration of the free points: inertia carried from the previous step plus
-             * gravity. The anchor's motion never forces the points — it reaches the chain only through
-             * the pose spring and the length constraints below, so lag and whip arise honestly. */
             for (int i = 1; i < state.pos.length; i++)
             {
                 Vector3f p = state.pos[i];
@@ -352,18 +315,7 @@ final class ChainSolver
                     clampTunnelStep(world, mutable, p, prev, radius);
                 }
             }
-
-            /* Angular spring: nudge each segment's direction toward its animated pose direction (carried by
-             * the anchor), keeping its current length — the length relaxation below fixes lengths. Each
-             * segment springs independently, so long chains can't build a self-reinforcing wave. A no-op at
-             * stiffness 0, leaving a pure rope. */
             solveSpring(state.pos, stepAnchorRotation, state.poseLocal, stiffStep, poseDir, curDir);
-
-            /* Length relaxation: backward then forward passes, iterated. The symmetric two-way sweep is
-             * what keeps a long chain stable — a single forward-only ("follow the leader") pass would let
-             * each joint rigidly inherit its parent's motion, which Verlet reads back as spurious velocity
-             * and pumps into a slow standing wave that never settles while the anchor moves. The cone is
-             * folded in so length and limit converge together. */
             for (int iter = 0; iter < iterations; iter++)
             {
                 if (hardTarget)
@@ -578,14 +530,6 @@ final class ChainSolver
 
         return any ? coneCos : null;
     }
-
-    /**
-     * Nudges each segment's direction toward its animated pose direction (carried by the anchor) by the
-     * per-point stiffness, keeping the segment's CURRENT length — the length relaxation that follows fixes
-     * lengths and shares corrections both ways. Each segment springs independently of its neighbours, so a
-     * long chain can't build a self-reinforcing wave; the tail still trails through inertia and the shared
-     * length chain. A no-op at stiffness 0, leaving the integrated rope untouched.
-     */
     private static void solveSpring(Vector3f[] pos, Quaternionf anchorRotation, Vector3f[] poseLocal, float[] stiffStep, Vector3f poseDir, Vector3f curDir)
     {
         int last = pos.length - 1;
@@ -685,12 +629,6 @@ final class ChainSolver
             b.set(a).add(dir);
         }
     }
-
-    /**
-     * Clamps a unit direction into a cone of half-angle acos(cosMax) around a unit reference, rotating it
-     * back to the cone boundary along the shortest arc — pure direction projection, no euler, no gimbal.
-     * No-op when the direction is already inside the cone or the bone has no active limit (cosMax &gt; 1).
-     */
     private static void projectIntoCone(Vector3f dir, Vector3f ref, float cosMax)
     {
         if (cosMax > 1F)
@@ -709,7 +647,6 @@ final class ChainSolver
 
         if (sin < EPS)
         {
-            /* Pointing straight back along the pose — no defined arc, snap to the pose direction. */
             dir.set(ref);
             return;
         }

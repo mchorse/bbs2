@@ -20,12 +20,6 @@ public class FineCursor
     private int lastX;
     private int lastY;
     private boolean hasLast;
-
-    /**
-     * Maintain the virtual cursor for the current frame. While Shift is held it advances at
-     * {@link #FACTOR} of the real cursor — the rest of the motion piles into the lag offset;
-     * released, it tracks the cursor 1:1 again with no jump.
-     */
     public void update(int mouseX, int mouseY)
     {
         if (!this.hasLast)

@@ -85,12 +85,6 @@ public class UIBlockStateEditor extends UIElement
             this.callback.accept(this.blockState);
         }
     }
-
-    /**
-     * Render a block state (as its block item's icon) with the given top-left corner
-     * in UI space — the shared drawing used by the slot widget and the keyframe
-     * value previews.
-     */
     public static void renderBlockState(UIContext context, BlockState blockState, int x, int y)
     {
         if (blockState == null)

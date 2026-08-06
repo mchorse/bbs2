@@ -799,8 +799,6 @@ public class UIReplayList extends UIList<ReplayListEntry>
             if (this.isDragging())
             {
                 int index = this.scroll.getIndex(context.mouseX, context.mouseY);
-
-                /* Past the last row (empty padding below short lists): move to root — no root replay row to drop on. */
                 if (index == -2)
                 {
                     ReplayListEntry dragged = this.list.get(this.dragging);
@@ -981,11 +979,6 @@ public class UIReplayList extends UIList<ReplayListEntry>
                     {
                         channel = property.createTrack();
                     }
-
-                    /* Otherwise the id is a form property path — the animation
-                     * lives in the replay's cluster, so target its channel there.
-                     * The leaf is materialized on the way in: pose bones and
-                     * material textures only exist once something touches them */
                     if (channel == null && FormUtils.getOrCreateValue(replay.form.get(), id) instanceof BaseKeyframeFactoryValue<?> formProperty && formProperty.getFactory() == pastedKeyframes.factory)
                     {
                         channel = replay.animation.getOrCreate(replay.form.get(), id);
@@ -1922,11 +1915,6 @@ public class UIReplayList extends UIList<ReplayListEntry>
         {
             target = this.getParentContainer();
         }
-
-        /* Edit a copy: the replay's live form instance is shared with the film
-         * viewport's entity, whose animated properties get runtime values
-         * written every frame — the editor must see only static values. The
-         * save callback below re-copies the edited form onto the replay anyway. */
         UIFormPalette palette = UIFormPalette.open(target, editing, FormUtils.copy(form.get()), (f) ->
         {
             for (Replay replay : this.getSelectedReplays())
@@ -2065,8 +2053,6 @@ public class UIReplayList extends UIList<ReplayListEntry>
 
         replay.shadow.set(properties.isShadow());
         replay.form.set(FormUtils.copy(properties.getForm()));
-
-        /* Static properties — a model block position needs no keyframes */
         replay.props.x.set(x);
         replay.props.y.set(y);
         replay.props.z.set(z);
@@ -2116,8 +2102,6 @@ public class UIReplayList extends UIList<ReplayListEntry>
         Point relative = film.relativeCoordinates.get();
 
         replay.category.set("");
-
-        /* Static properties — a freshly placed replay needs no keyframes */
         replay.props.x.set(position.x - relative.x);
         replay.props.y.set(position.y - relative.y);
         replay.props.z.set(position.z - relative.z);
@@ -2139,8 +2123,6 @@ public class UIReplayList extends UIList<ReplayListEntry>
     private void updateFilmEditor()
     {
         this.panel.getController().createEntities();
-
-        /* Form swaps/pastes can carry tracks — track consumers reconcile on their own */
         this.panel.getEditorState().markTracksChanged();
     }
 

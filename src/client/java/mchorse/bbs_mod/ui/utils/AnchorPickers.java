@@ -14,13 +14,6 @@ import mchorse.bbs_mod.ui.framework.elements.context.UISearchListContextMenu;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.function.Consumer;
-
-/**
- * Shared context-menu pickers for choosing a scene actor (replay) and one of its
- * form attachment bones. Used by the film's tracker/orbit/look clips, the replay
- * properties and the anchor form panel — anywhere a value points at "actor N,
- * attachment X". Extracted from the former anchor keyframe value panel.
- */
 public class AnchorPickers
 {
     public static void displayActors(UIContext context, IntObjectMap<IEntity> entities, int value, Consumer<Integer> callback)

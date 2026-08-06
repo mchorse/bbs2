@@ -38,21 +38,6 @@ import org.lwjgl.glfw.GLFW;
 import java.util.Arrays;
 import java.util.Collections;
 import java.util.List;
-
-/**
- * Actor puppeteering and in-editor replay recording. Taking control of a scene actor spawns
- * a client-side {@link PuppetActorEntity} that the controller ticks with vanilla physics and
- * mirrors back onto the actor (so it walks/jumps/collides without moving the player or needing
- * the mod on the server); the mouse drives its look or, in stick/trigger modes, its extra
- * control variables. Recording writes those live values into the replay's property tracks —
- * either continuously while controlling (a per-tick edit), a single frame on "I", or a formal
- * timed recording pass.
- *
- * <p>Control and recording are one unit because they share {@code controlled}/{@code mouseMode}
- * and {@code toggleControl} drives both. The owning {@link UIFilmController} keeps the mouse
- * pointer toggle and the shared {@code lastMouse} (also used by flight look), the render/update/
- * input entry points that delegate here, and thin getters that {@code FilmEditorController} reads.</p>
- */
 public class FilmActorController
 {
     private final UIFilmController controller;
@@ -233,11 +218,6 @@ public class FilmActorController
         IEntity ghost = this.puppet.getEntity();
         double dx = ghost.getX() - ghost.getPrevX();
         double dz = ghost.getZ() - ghost.getPrevZ();
-
-        /* Head follows the look. Body yaw is turned toward the movement heading and
-         * clamped to within ~50 degrees of the look by vanilla LivingEntity.tick()
-         * (turnHead) — the same logic the real player used — so it must NOT be
-         * overwritten here, otherwise the head can never rotate relative to the body. */
         this.puppet.setHeadYaw(this.puppet.getYaw());
 
         /* The film controller skips its own update for the controlled entity, so
@@ -463,14 +443,6 @@ public class FilmActorController
 
         return Arrays.asList(ReplayProperties.GROUP_POSITION, ReplayProperties.GROUP_ROTATION);
     }
-
-    /**
-     * Record a frame of the entity's state into the replay's property tracks.
-     * Recording creates tracks as needed, and the dope sheet only lists
-     * existing tracks — so rebuild it when new ones appeared. Keyframes on
-     * already-listed tracks show up without a rebuild, which keeps the
-     * every-tick instant-keyframes path cheap.
-     */
     private void recordFrame(Replay replay, List<String> groups)
     {
         int tracked = replay.props.getTracks().size();

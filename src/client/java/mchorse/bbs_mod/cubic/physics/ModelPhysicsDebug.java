@@ -27,27 +27,6 @@ import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
-
-/**
- * Minimal physics overlay, the same language as the IK one: each chain is a run
- * of thin wires through round joint dots, the pinned anchor picked out in a warm
- * accent and the simulated tip in a cool one, with the attach bone shown as a
- * small green dot bridged to the chain's end. It reads the model-local pivot
- * frames the renderer already produced — physics is applied to the rig before
- * this runs, so the frames are the settled chain; only the virtual tip point
- * (the solver simulates one segment past the last bone) is reconstructed from
- * the last bone's solved rotation. Gated globally by {@link #enabled}.
- *
- * <p>{@link #renderStencil} mirrors the attach markers into the picking pass so
- * a click on a green marker selects its bone, exactly as if its (often
- * mesh-less) bone had been clicked directly.
- *
- * <p>When wind is configured, a cyan arrow is drawn at each free point showing
- * the force it currently feels — sampled from the same noise the solver uses, so
- * the arrows pulse with the gusts and vary along a chain exactly as the ripple
- * does. The arrows point in the displayed-world wind direction (the world vector
- * is carried into the overlay's drawing space).
- */
 public final class ModelPhysicsDebug
 {
     private static final float[] WIRE = {0.90F, 0.92F, 0.95F};
@@ -138,14 +117,6 @@ public final class ModelPhysicsDebug
 
         return frames;
     }
-
-    /**
-     * Mirrors the attach bones into the picking pass: a pickable cube at each
-     * one, registered under that bone. Must run after the model's bones are
-     * registered so the marker ids fall right after them — the cube encodes
-     * {@code stencilMap.objectIndex} as its colour and {@code addPicking} then
-     * claims that same id. The matrix matches the visual overlay's.
-     */
     public static void renderStencil(MatrixStack stack, IModel model, MapType physicsData, StencilMap stencilMap, Form form)
     {
         if (!enabled || model == null || physicsData == null || stencilMap == null)

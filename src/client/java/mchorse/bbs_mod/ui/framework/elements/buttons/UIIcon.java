@@ -39,8 +39,6 @@ public class UIIcon extends UIClickable<UIIcon>
     {
         renderHighlight(batcher, area, direction, color, 1F);
     }
-
-    /** Same highlight, faded by an overall {@code alpha} (0..1) &mdash; for transient flashes. */
     public static void renderHighlight(Batcher2D batcher, Area area, Direction direction, int color, float alpha)
     {
         int rgb = color & Colors.RGB;

@@ -330,13 +330,6 @@ public class ModelFormRenderer extends FormRenderer<ModelForm> implements ITicka
          * so they fall back to the model base texture. */
         final boolean ignoreMaterials = model.materials.size() <= 1;
         final Link materialFallback = ignoreMaterials ? resolvedDefault : model.getTexture();
-
-        /* Phantom controller groups (selection proxies for hard-to-click controls) never
-         * render through the model at all — not even in the picking pass, whose picker
-         * shader alpha-discards against the texture and would silently drop them. The
-         * ModelIKPhantoms overlay draws both their visuals (below) and their picking ids
-         * (updateStencilMap) itself, textureless. The model editor renders through its
-         * own path and always shows them for authoring. */
         model.setPhantomGroupsVisible(false);
 
         model.render(newStack, program, finalColor, light, overlay, stencilMap, this.form.shapeKeys.get(), (material) ->

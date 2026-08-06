@@ -53,12 +53,6 @@ public abstract class UIForm <T extends Form> extends UIPanelBase<UIFormPanel<T>
 
         return this.general;
     }
-
-    /**
-     * The transform the viewport gizmo drives for this editor — same transform as
-     * {@link #getEditableTransform()} but without bringing its panel up, so hosts
-     * that render a gizmo every frame can consult it freely.
-     */
     public UIPropTransform getGizmoTransform()
     {
         return this.general;
@@ -156,14 +150,6 @@ public abstract class UIForm <T extends Form> extends UIPanelBase<UIFormPanel<T>
             this.registerFilmAnchorPanel();
         }
     }
-
-    /**
-     * Register the film-only anchor editor tab. The anchor property re-parents the
-     * whole form to another replay's attachment, which is a film/scene concept — so
-     * this tab is added only by the film's inline editor (and only for the replay's
-     * root form), never by the standalone form editor. Registered after the default
-     * panels so it trails the General tab.
-     */
     public void registerFilmAnchorPanel()
     {
         UIAnchorFormPanel panel = new UIAnchorFormPanel(this);
@@ -302,9 +288,6 @@ public abstract class UIForm <T extends Form> extends UIPanelBase<UIFormPanel<T>
     public void applyUndoData(MapType data)
     {
         super.applyUndoData(data);
-
-        /* The saved index may come from an editor of a different form type (undo
-         * across a form swap) whose panel set was larger — keep the current tab then */
         UIFormPanel<T> panel = CollectionUtils.getSafe(this.panels, data.getInt("panel"));
 
         if (panel != null)

@@ -59,10 +59,6 @@ public abstract class UICanvasEditor extends UICanvas
 
         int x = -this.w / 2;
         int y = -this.h / 2;
-
-        /* Mouse-wheel zooming leaves each axis anchored to its edge (Scale.zoomAnchor resets the
-         * anchor to 0), so restore the centered anchor before fitting — otherwise the fitted canvas
-         * hugs the left/top edge instead of sitting in the middle. */
         this.scaleX.anchor(0.5F);
         this.scaleY.anchor(0.5F);
         this.scaleX.set(0, 2);

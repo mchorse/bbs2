@@ -58,12 +58,6 @@ public class UIKeyframeGroup extends UIKeyframeElement
         this.children.add(element);
     }
 
-    /* Summary keyframe model: the group's header row carries one derived keyframe per
-     * column — per distinct tick used by any keyframe in the group (see the dope sheet's
-     * rendering and hit-testing). A summary keyframe stands for every keyframe of the
-     * group at its tick; "the group" always means all sheets below this group, including
-     * ones nested in child groups. */
-
     /**
      * Every keyframe sheet inside this group, including sheets of nested groups.
      */
@@ -187,16 +181,6 @@ public class UIKeyframeGroup extends UIKeyframeElement
 
         return any;
     }
-
-    /**
-     * Remove every keyframe in the group at the given tick. Each touched channel
-     * notifies normally, so the removal is undoable and marks dirty exactly like
-     * removing a plain selection. Touched sheets drop their selection (the indices
-     * shift under it) — but only AFTER their removals, mirroring
-     * {@link KeyframeSelection#removeSelected()}: the undo system snapshots the
-     * editor's selection at the first channel notification, so clearing first would
-     * make undo restore that sheet's keyframes unselected.
-     */
     public void removeColumn(float tick)
     {
         for (UIKeyframeSheet sheet : this.getSheets())

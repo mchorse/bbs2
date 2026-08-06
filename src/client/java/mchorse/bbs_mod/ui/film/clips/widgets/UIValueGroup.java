@@ -35,8 +35,6 @@ public class UIValueGroup extends UISection
 
             field.tooltip(labels[i]);
             field.bind(FilmBindings.value(editor, value));
-
-            /* Track menu per field, but no per-field insert key — the section owns it below. */
             field.context((menu) -> UIFieldBinding.actions(menu, editor, value));
 
             this.components[i] = field;

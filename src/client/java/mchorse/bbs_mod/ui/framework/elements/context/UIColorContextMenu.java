@@ -12,14 +12,6 @@ import mchorse.bbs_mod.utils.colors.Color;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.function.Consumer;
-
-/**
- * Compact color context menu: a grid of preset color swatches plus a reset button,
- * for changing something's color inline without opening a full color-picker overlay
- * panel. The callback receives the picked color, or {@code null} when reset to
- * default. Mirrors {@link UIInterpolationContextMenu} in spirit — a rich control
- * embedded straight in a context menu.
- */
 public class UIColorContextMenu extends UIContextMenu
 {
     /** Standard preset swatches for this menu: ten hues on the top row, their

@@ -34,11 +34,6 @@ public class UICubeSection extends UIElementSection<ModelCube>
             this.onFieldChanged();
         }
     });
-
-    /* The cube's dimensions and anchor at the start of a gizmo gesture. The scale
-     * gizmo grows {@link #baseSize} per axis about {@link #baseCenter} — the same
-     * symmetric growth the old inflate scaling gave, but writing the actual size —
-     * while translation moves the box relative to {@link #basePivot}. */
     private final Vector3f baseSize = new Vector3f();
     private final Vector3f baseCenter = new Vector3f();
     private final Vector3f basePivot = new Vector3f();
@@ -84,8 +79,6 @@ public class UICubeSection extends UIElementSection<ModelCube>
     @Override
     protected void syncProxy(ModelCube cube)
     {
-        /* the proxy's translate is the pivot (the anchor it moves), its rotate the
-         * cube's own euler — scale is 1 each gesture (the drag drives the size) */
         this.proxy.translate.set(cube.pivot);
         this.proxy.rotate.set(
             MathUtils.toRad(cube.rotate.x),
@@ -113,14 +106,6 @@ public class UICubeSection extends UIElementSection<ModelCube>
 
         this.proxy.scale.set(1F, 1F, 1F);
     }
-
-    /**
-     * Sync a cube gizmo edit back onto the cube. Rotate becomes the cube's own euler
-     * (converted back to degrees). Scale drives the actual dimensions — the same size
-     * property the sidebar edits — per axis, symmetric about the box centre, leaving
-     * {@code inflate} untouched. Translate moves the whole cube (the box follows the
-     * pivot) in the Translate tool, or only the rotation centre in the Pivot tool.
-     */
     @Override
     protected void applyGizmo()
     {
@@ -181,12 +166,6 @@ public class UICubeSection extends UIElementSection<ModelCube>
         this.pivot.refresh();
         this.rotate.refresh();
     }
-
-    /**
-     * A numeric field changed: re-lay the box UV net, regenerate quads, notify the
-     * document and keep the gizmo proxy in step — otherwise the next gizmo drag
-     * snapshots the stale proxy and snaps the cube back, discarding the field change.
-     */
     private void onFieldChanged()
     {
         Model model = this.editor.model();
@@ -201,15 +180,6 @@ public class UICubeSection extends UIElementSection<ModelCube>
         this.editor.panel.geometryChanged();
         this.resyncProxy();
     }
-
-    /**
-     * Drop the selected cube's pivot onto its centre without moving the cube.
-     * The pivot is the rotation centre, so on a rotated cube simply setting it to
-     * {@code origin + size/2} would swing the geometry around the old pivot. So
-     * the pivot goes to the cube's RENDERED centre ({@code pivot + R·(centre −
-     * pivot)}) and the origin is shifted to keep the box exactly where it is —
-     * for an unrotated cube (R = identity) this reduces to the plain centre.
-     */
     private void centerPivot()
     {
         ModelCube cube = this.bound;

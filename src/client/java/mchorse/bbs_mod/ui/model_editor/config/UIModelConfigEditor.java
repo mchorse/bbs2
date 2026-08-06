@@ -164,12 +164,6 @@ public class UIModelConfigEditor extends UIPanelBase<UIScrollView> implements IM
     {
         this.setVisible(false);
     }
-
-    /**
-     * The bone group the viewport gizmo edits in configuration mode: the
-     * armor/held-items slot's bone (its gizmo edits the slot transform), else the
-     * sneaking pose bone — whichever config tab is open.
-     */
     private ModelGroup getGizmoGroup()
     {
         ModelGroup slotGroup = this.getSlotGizmoGroup();
@@ -229,9 +223,6 @@ public class UIModelConfigEditor extends UIPanelBase<UIScrollView> implements IM
     @Override
     public void render(UIContext context)
     {
-        /* The tabs' fields sit on the deep sidebar surface, so their inputs render as
-         * the raised (light) surface to stay legible — the same treatment the film
-         * editor gives its inputs on its dark panels. */
         boolean lightInputs = BBSColors.lightInputs;
 
         BBSColors.lightInputs = true;
@@ -441,13 +432,6 @@ public class UIModelConfigEditor extends UIPanelBase<UIScrollView> implements IM
         this.poseView = this.tab(UIKeys.MODEL_EDITOR_CONFIG_SNEAKING_POSE, Icons.POSE);
         this.poseView.add(this.poseEditor);
     }
-
-    /**
-     * Build one configuration tab: a scroll view registered with {@link UIPanelBase}
-     * under the given icon (its title becomes the tab's tooltip). Only one tab is ever
-     * open, so the viewport can react to exactly which one is active — see
-     * {@link #isSneakingPoseSelected()}.
-     */
     private UIScrollView tab(IKey title, Icon icon)
     {
         UIScrollView view = new UIScrollView();
@@ -494,22 +478,10 @@ public class UIModelConfigEditor extends UIPanelBase<UIScrollView> implements IM
         this.getContext().replaceContextMenu(menu);
         menu.set(current);
     }
-
-    /**
-     * Whether the sneaking pose tab is the open one. The viewport previews the
-     * sneaking pose only while it is — exactly one tab is ever open, so this is a
-     * plain identity check (the reason the config sidebar is a {@link UIPanelBase}).
-     */
     public boolean isSneakingPoseSelected()
     {
         return this.view == this.poseView;
     }
-
-    /**
-     * The sneaking pose gizmo controller the viewport drives — non-null only
-     * while the sneaking pose tab is open, so the gizmo has a target (and shows)
-     * exactly there. Posing a bone in 3D goes through it.
-     */
     public UIGizmoTransformEditor getPoseGizmo()
     {
         return this.isSneakingPoseSelected() ? this.poseEditor.getGizmo() : null;
@@ -520,32 +492,22 @@ public class UIModelConfigEditor extends UIPanelBase<UIScrollView> implements IM
     {
         return this.isSneakingPoseSelected() ? this.poseEditor.getGizmoGroup() : null;
     }
-
-    /** Select a bone for sneaking pose editing — a viewport bone click routes here in configuration mode. */
     public void selectPoseBone(String bone)
     {
         this.poseEditor.selectBone(bone);
     }
-
-    /** Whether the armor tab is open — the viewport previews sample armor on the configured slots while it is. */
     public boolean isArmorSelected()
     {
         return this.view == this.armorView;
     }
-
-    /** Whether the held items tab is open — the viewport previews sample held items on the configured slots while it is. */
     public boolean isItemsSelected()
     {
         return this.view == this.itemsView;
     }
-
-    /** Whether the bones tab is open — a viewport bone click picks that bone for editing while it is. */
     public boolean isBonesSelected()
     {
         return this.view == this.bonesView;
     }
-
-    /** Whether the first-person tab is the open one — the viewport shows the first-person arm preview while it is. */
     public boolean isFirstPersonSelected()
     {
         return this.view == this.fpView;
@@ -586,8 +548,6 @@ public class UIModelConfigEditor extends UIPanelBase<UIScrollView> implements IM
 
         return null;
     }
-
-    /** The armor/item slot gizmo controller the viewport drives — meaningful only on those tabs with a bone-bound slot. */
     public UIGizmoTransformEditor getSlotGizmo()
     {
         UISlotEditor editor = this.getActiveSlotEditor();

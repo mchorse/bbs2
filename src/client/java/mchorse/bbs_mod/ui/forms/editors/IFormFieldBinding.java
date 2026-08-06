@@ -10,45 +10,14 @@ import mchorse.bbs_mod.utils.keyframes.KeyframeChannel;
 
 import java.util.function.Consumer;
 import java.util.function.Supplier;
-
-/**
- * How a form editor host binds the category panels' fields to animatable form
- * properties. Hosts with a timeline (the film editor) implement this to route
- * edits through the auto-key choke point (keyframe at the playhead when the
- * property is animated), resolve continuous-edit targets onto keyframe values,
- * and offer the track management context menu. The standalone form editor has
- * no timeline and returns no binding at all ({@link IFormEditorHost#getFieldBinding()}
- * stays null) — the panels then fall back to plain static writes.
- */
 public interface IFormFieldBinding
 {
     /** The playhead the bound properties are evaluated and keyed at. */
     ICursor getCursor();
-
-    /**
-     * Whether the property is animated in this host's store — its own embedded
-     * track for the film, the active state's channel for the state editor.
-     *
-     * <p>This answers "is it animated", NOT "should this edit key". Do not gate a
-     * gesture's retargeting on it: auto-key mode keys a property that isn't animated
-     * yet, and {@link #editTarget} already weighs both. Panels that repeated this
-     * test around an {@code editTarget} call silently lost the auto-key half.</p>
-     */
     default boolean isAnimated(BaseKeyframeFactoryValue<?> property)
     {
         return property.isAnimated();
     }
-
-    /**
-     * The Blender-style keyframe accent of the property in this host's animation
-     * store, driving the bound field's self-tint: {@link KeyframeAccent#NONE} when
-     * it is static here, {@link KeyframeAccent#KEYFRAMABLE} when animated with no
-     * keyframe exactly at the playhead, {@link KeyframeAccent#KEYFRAME} when one
-     * sits there. Unlike a raw {@link BaseKeyframeFactoryValue#isAnimated()} read
-     * this consults the store the animation actually lives in — the film's replay
-     * cluster (its active layer), the state's channel — so the tint stays correct
-     * even though the property's own embedded track is gone.
-     */
     default KeyframeAccent accent(BaseKeyframeFactoryValue<?> property)
     {
         return accentOf(property == null ? null : property.getTrack(), this.getCursor().getCursor());
@@ -92,11 +61,6 @@ public interface IFormFieldBinding
 
     /** Attach a keyframe track to the property (the "Add keyframe track" action). */
     void addTrack(BaseKeyframeFactoryValue<?> property);
-
-    /**
-     * Playhead proxy over a lazily-resolved binding — decorations attach at
-     * construction time, before the host (and with it the binding) is wired in.
-     */
     static ICursor cursorOf(Supplier<IFormFieldBinding> binding)
     {
         return new ICursor()
@@ -138,12 +102,6 @@ public interface IFormFieldBinding
 
         return KeyframeAccent.KEYFRAMABLE;
     }
-
-    /**
-     * Wire a bound field's self-tint to its property's keyframe state in the host's
-     * store, re-read every frame so it tracks the playhead (and the active layer).
-     * Idle without a binding — the standalone editor's fields stay untinted.
-     */
     static void accent(UIElement field, Supplier<IFormFieldBinding> binding, Supplier<? extends BaseKeyframeFactoryValue<?>> property)
     {
         field.accent(() ->

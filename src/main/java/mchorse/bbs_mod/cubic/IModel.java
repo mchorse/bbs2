@@ -51,13 +51,6 @@ public interface IModel
 
         return out;
     }
-
-    /**
-     * Same depth-first hierarchy walk as {@link #getGroupKeysInHierarchyOrder},
-     * but with siblings sorted alphabetically at every level — the order bone
-     * lists display in (paired with {@link #getGroupDisplayName}'s indentation,
-     * the flat list reads as an ordered tree).
-     */
     public default List<String> getSortedGroupKeysInHierarchyOrder()
     {
         List<String> out = new ArrayList<>();

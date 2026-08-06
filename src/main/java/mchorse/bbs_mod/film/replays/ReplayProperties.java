@@ -369,11 +369,6 @@ public class ReplayProperties extends ValueGroup
         entity.setSprinting(this.sprinting.evaluateAt(tick) != 0D);
         entity.setOnGround(this.grounded.evaluateAt(tick) != 0D);
         entity.setHurtTimer(this.damage.evaluateAt(tick).intValue());
-
-        /* Both the current and the previous frame's values get written, exactly like position
-         * and rotation above: the renderer interpolates the extra variables between the two
-         * (see MolangHelper), so filling only the current one would blend a fresh value against
-         * a stale previous — an edit made while paused wouldn't show until the next tick. */
         float[] sticks = entity.getExtraVariables();
         float[] prev = entity.getPrevExtraVariables();
 

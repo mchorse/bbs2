@@ -86,10 +86,6 @@ final class ModelIKApplier
 
     private static void applyChain(IModel model, ModelIKCache.CompiledChain chain, Map<String, PivotFrame> frames, Map<String, Vector3f> controllerTargets, Map<String, Vector3f> poleTargets, Map<String, Float> targetWeights, Map<String, Float> poleWeights, Map<String, IKControl> controlOverrides, Map<String, BoneConstraint> boneLimits)
     {
-        /* The film's `ik` track may override the chain's static config scalars.
-         * IK weight is independent of pose `fix` — freezing a bone pins it to rest
-         * (changing the FK pose IK reads from) but no longer gates IK weight, which
-         * comes only from the config and the `ik` track. */
         IKControl control = controlOverrides == null ? null : controlOverrides.get(chain.tip());
 
         if (control != null && !control.enabled)
@@ -116,12 +112,6 @@ final class ModelIKApplier
         }
 
         List<String> chainIds = chain.chainRootToEffector();
-
-        /* Auto-tail (foot IK): with "tip follows target" on, a chain ending in a bare
-         * marker bone (no geometry, no children) treats that marker as the EFFECTOR's tail
-         * — the bone before it becomes the orientable end, and the IK reaches the tail. So
-         * the foot turns to the controller while the leg above bends to plant the tail (the
-         * foot's bottom) on the target. Off, or no marker: the chain is used as-is. */
         boolean tipRotation = chain.tipRotation();
         String tailId = tipRotation ? autoTailId(model, chainIds) : null;
         List<String> workIds = tailId == null ? chainIds : chainIds.subList(0, chainIds.size() - 1);
@@ -170,14 +160,6 @@ final class ModelIKApplier
         {
             shiftTargetForTail(target, tipTarget, workIds.get(workIds.size() - 1), tailId, frames);
         }
-
-        /* Depenetration: when the root is nearer the target than the chain can fold,
-         * the surplus length would skewer the controller — rigidly push the WHOLE
-         * chain back out along the target-to-root axis instead, so the overshooting end
-         * lands ON the controller. The solve runs from the pushed positions; the rendered
-         * root, pinned to its FK pivot, gets the same displacement as a transient
-         * position offset (see offsetChainRoot). Weighted like the orientations so a
-         * faded chain is pushed proportionally. */
         Vector3f push = chain.depenetrate() ? IKSolver.depenetration(currentPositions, target) : null;
 
         if (push != null)
@@ -198,17 +180,7 @@ final class ModelIKApplier
         Vector3f restHinge = restBendNormal(model, workIds, rootParentRotation);
 
         List<Vector3f> solved = IKSolver.solve(currentPositions, target, pole, polePoint, poleAngle, softness, MAX_ITERATIONS, TOLERANCE, limits, limits == null ? null : rootParentRotation, restHinge);
-
-        /* A lone bone has no bend plane, so the position solve can give it no roll — the
-         * pole is the only thing left that can. Resolve that roll reference here: with no
-         * pole, or one lying on the bone's own axis, there is none. */
         Vector3f soloNormal = workIds.size() == 2 && polePoint != null ? soloPoleNormal(solved, polePoint, poleAngle) : null;
-
-        /* A chain of two or more bones gets the Blender treatment: the pole owns the full
-         * orientation (swing and roll), written raw to orient so it bypasses euler
-         * entirely — no gimbal, no 180-degree flip, no FK-twist mismatch. A single bone
-         * joins that path only once the pole hands it a roll; without one it keeps the
-         * euler reconstruction, which carries the bone's own FK twist. */
         boolean orientable = workIds.size() >= 3 || soloNormal != null;
 
         if (model instanceof Model cubic && orientable)
@@ -230,15 +202,6 @@ final class ModelIKApplier
             offsetChainRoot(model, workIds.get(0), rootParentRotation, push);
         }
     }
-
-    /**
-     * Carries the depenetration push to the render: the solve translated its
-     * positions, but the rendered root stays pinned to its FK pivot, so the same
-     * model-space displacement is written to the root bone's transient
-     * {@code posOffset} — expressed in the parent's local frame, the frame that
-     * bone's translations render in. Accumulates so chains sharing a root compose;
-     * cleared with the rest of the transient pose every {@code resetPose()}.
-     */
     private static void offsetChainRoot(IModel model, String rootId, Quaternionf rootParentRotation, Vector3f push)
     {
         Vector3f local = new Quaternionf(rootParentRotation).conjugate().transform(new Vector3f(push));
@@ -262,14 +225,6 @@ final class ModelIKApplier
             }
         }
     }
-
-    /**
-     * The chain's trailing tail marker: a bare cubic end bone — no geometry, no children —
-     * that stands in for the effector's tail (the reach point a pivot-based bone can't
-     * express itself). Returns its id so the bone before it becomes the orientable end;
-     * {@code null} when there is none, the model is not cubic, or the chain is too short to
-     * keep a bendable run after dropping the tail.
-     */
     private static String autoTailId(IModel model, List<String> chainIds)
     {
         if (chainIds.size() < 4 || !(model instanceof Model cubic))
@@ -287,13 +242,6 @@ final class ModelIKApplier
 
         return lastId;
     }
-
-    /**
-     * Backs the IK target off by the effector's tail offset, turned to the controller's
-     * orientation, so the tail (the marker) — not the effector's pivot — lands on the
-     * original target once the effector is oriented to the controller. The offset is the
-     * tail's rest position in the effector's local frame (constant geometry).
-     */
     private static void shiftTargetForTail(Vector3f target, Quaternionf tipTarget, String effectorId, String tailId, Map<String, PivotFrame> frames)
     {
         PivotFrame eff = frames.get(effectorId);
@@ -309,33 +257,6 @@ final class ModelIKApplier
 
         target.sub(shift);
     }
-
-    /**
-     * Gives each cubic IK bone the full local orientation of the solved chain, written
-     * raw to {@link ModelGroup#orient} — the renderer applies it in place of the
-     * bone's euler rotate, so the pole owns the whole orientation. Never touches
-     * {@code bone.current.rotate}: IK lives entirely in the transient field, so the FK
-     * pose (read by the gizmo, saved, and blended below) stays intact.
-     *
-     * <p>Each bone's local rotation maps its rest frame to its solved frame, both built
-     * from a segment direction and a roll-reference normal (see {@link
-     * Matrices#orientMirroredX}). The normal is carried along the chain by parallel
-     * transport — a minimal-twist frame, the way a bone inherits its parent's roll in
-     * Blender — seeded from the bend of the first joint, so the pole sets the roll and
-     * the rest of the chain follows it without per-joint flips. Rest and solved frames
-     * are built the SAME way, so at rest they coincide (identity, no baseline twist);
-     * for a two-bone chain the transport is a no-op and this is exactly the single bend
-     * normal. The parent world frame is walked root-to-tip as the renderer would,
-     * advancing by each bone's rendered (blended) orientation so children inherit the
-     * same frame the renderer establishes.
-     *
-     * <p>A single bone has no bend to seed the transport with, so its solved normal is
-     * {@code soloNormal} — the pole plane, see {@link #soloPoleNormal} — against a rest
-     * normal taken as the bone's own stable perpendicular. Both then live in the bone's
-     * local frame, unlike the two stable perpendiculars a bare transport would fall back
-     * to (one local, one world), whose mismatch would leak the parent's rotation into the
-     * roll. The caller only routes a lone bone here once that normal exists.
-     */
     private static void buildChainOrientations(Model model, List<String> chainIds, List<Vector3f> solved, Quaternionf rootParentRotation, float weight, Quaternionf tipTarget, Vector3f soloNormal)
     {
         int bones = chainIds.size() - 1;
@@ -399,15 +320,6 @@ final class ModelIKApplier
             }
         }
     }
-
-    /**
-     * Carries a roll-reference normal along a chain of unit directions by parallel
-     * transport: seeded from the bend of the first two segments (a stable perpendicular
-     * when they are collinear), then rotated minimally from each segment to the next.
-     * The result is a per-bone normal that twists as little as possible along the chain
-     * — the same frame inheritance Blender gives a bone from its parent — and never
-     * flips the way a per-joint bend normal does when a joint straightens.
-     */
     private static Vector3f[] transportNormals(Vector3f[] dirs)
     {
         int m = dirs.length;
@@ -433,23 +345,6 @@ final class ModelIKApplier
 
         return Matrices.toQuaternionZYXDegrees(r.x, r.y, r.z);
     }
-
-    /**
-     * The BOBJ analogue of {@link #buildChainOrientations}: gives each BOBJ IK bone a
-     * full local orientation written to {@link BOBJBone#orient}, which the armature
-     * applies in place of the euler rotate. Unlike the cubic chain, BOBJ bones carry a
-     * per-bone REST rotation (their {@code relBoneMat}), so the rest and solved frames
-     * are walked separately: the rest frame advances by {@code relBoneMat} alone, the
-     * solved frame by each bone's applied orientation then {@code relBoneMat}. Both build
-     * the roll reference by parallel transport in world, so at rest the two frames
-     * coincide and the orientation is identity — no baseline twist. Same X-mirror as
-     * cubic ({@link Matrices#orientMirroredX}).
-     *
-     * <p>A single bone takes its roll from {@code soloNormal} (the pole plane) against its
-     * own stable perpendicular, as in {@link #buildChainOrientations} — expressed here as a
-     * rest normal in world so the shared loop still pulls it back through {@code restFrame},
-     * landing on that same local perpendicular rather than a parent-dependent one.
-     */
     private static void buildChainOrientationsBobj(BOBJModel model, List<String> chainIds, List<Vector3f> solved, Quaternionf rootParentRotation, float weight, Quaternionf tipTarget, Vector3f soloNormal)
     {
         int bones = chainIds.size() - 1;
@@ -497,10 +392,6 @@ final class ModelIKApplier
             ? new Vector3f[] {restFrame[0].transform(stablePerpendicular(restDir[0]), new Vector3f())}
             : transportNormals(restDirWorld);
         Vector3f[] solvedNormalWorld = bones == 1 ? new Vector3f[] {soloNormal} : transportNormals(segWorld);
-
-        /* Solved-pose world frame advances by each bone's applied orientation, then the
-         * next bone's relBoneMat — so a child decomposes against the frame the armature
-         * actually establishes (blended orientation at weight < 1). */
         Quaternionf originRot = new Quaternionf(rootParentRotation);
 
         for (int i = 0; i < bones; i++)
@@ -586,22 +477,6 @@ final class ModelIKApplier
          * weight, so fading a pole in/out glides from the config pole, not origin. */
         return config == null ? new Vector3f(override) : config.lerp(override, weightOf(poleWeights, poleTarget));
     }
-
-    /**
-     * The roll reference for a SINGLE-bone chain, in model space: the normal of the plane
-     * through the bone and the pole point, {@code seg x poleDir}, rolled about the bone by
-     * {@code poleAngle} exactly as {@link IKSolver} rolls a longer chain's bend.
-     *
-     * <p>A longer chain reads its roll off the bend plane its joints already form, which is
-     * why the pole reaches it through the positions alone. A lone bone has no bend — its
-     * joints are just the two ends — so the pole has to hand it the roll directly, and
-     * without a pole there is nothing to derive one from. Because there is likewise no rest
-     * bend to measure the roll against, the zero is the bone's stable perpendicular (pole
-     * along the rest frame's +Z); {@code poleAngle} dials it from there, same as Blender.
-     *
-     * <p>Returns {@code null} when the pole lies on the bone's own axis — that defines no
-     * plane, so the caller keeps the euler path rather than snapping to an arbitrary roll.
-     */
     private static Vector3f soloPoleNormal(List<Vector3f> solved, Vector3f polePoint, float poleAngle)
     {
         Vector3f seg = new Vector3f(solved.get(1)).sub(solved.get(0));
@@ -634,24 +509,10 @@ final class ModelIKApplier
 
         return normal.lengthSquared() < EPS * EPS ? null : normal.normalize();
     }
-
-    /** The override's 0..1 fade weight (1 = full override) — 1 when the chain has no weighted fade this frame. */
     private static float weightOf(Map<String, Float> weights, String id)
     {
         return weights == null ? 1F : weights.getOrDefault(id, 1F);
     }
-
-    /**
-     * Builds per-bone rotation limits for the chain's directed bones (root..tip-1),
-     * matching the renderer's reconstruction so the clamp is exact. The solver math
-     * is in degrees and the {@link BoneConstraint} limits are degrees, so the same
-     * path serves cubic {@link Model} and {@link BOBJModel} — only the rest
-     * direction differs (each taken the way that model's renderer takes it).
-     * Returns {@code null} when no bone in the chain is constrained (fast path) or
-     * the model is neither type. Every entry carries the bone's local rest
-     * direction (needed to advance the parent frame during the clamp pass);
-     * {@code enabled} is set only where a constraint exists.
-     */
     private static IKSolver.Limit[] buildLimits(IModel model, List<String> chainIds, Map<String, BoneConstraint> boneLimits)
     {
         if (boneLimits == null || boneLimits.isEmpty())
@@ -746,17 +607,6 @@ final class ModelIKApplier
 
         return null;
     }
-
-    /**
-     * The chain's authored bend side, in model space: the normal of the rest bend
-     * plane {@code restDir[0] x restDir[1]} — the side the limb was modelled bent
-     * towards (knee forward, elbow back) — taken in the root's local frame and
-     * lifted by the root's current world rotation, so it tracks the limb as the
-     * shoulder/hip turns. The two-bone solve falls back to this when the live FK
-     * pose is straight, so a limb bends the way it was built with no pole target.
-     * Returns {@code null} when the chain is shorter than two bones or the rest
-     * pose is dead straight (no plane — then only a pole or limit can pick a side).
-     */
     private static Vector3f restBendNormal(IModel model, List<String> chainIds, Quaternionf rootParentRotation)
     {
         if (chainIds.size() < 3)

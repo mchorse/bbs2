@@ -102,12 +102,6 @@ public class UIDataOverlayPanel <T extends ValueGroup> extends UICRUDOverlayPane
             }
 
             this.panel.fill(data);
-
-            /* Persist the freshly created data right away. create() only builds it in
-             * memory, and fill() marks it clean, so without this the new entry would
-             * exist only in this session — switching away (which doesn't re-save a clean
-             * document) would lose it, and it would vanish on the next names refresh.
-             * Mirrors dupeData(), which already saves the new file. */
             this.panel.forceSave();
         }
     }

@@ -40,21 +40,6 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
-
-/**
- * The animation-state dope sheet: a bottom strip listing the active state's
- * animated tracks, split into collapsible <b>Pose</b> (bone) and <b>Form</b>
- * (property) groups. Value editing is done in the form's own property panels
- * (which key the state at the playhead via {@link StateFormFieldBinding}); this
- * strip is a pure timeline for selecting, moving and baking keyframes.
- *
- * <p>Mirrors the film's replays editor: nothing is present up front — a property
- * shows a row only once a track is inserted (right-click a field, the field
- * insert-frame key, or the timeline's "Add keyframe track" menu), and by default
- * field edits touch the static value. New/removed tracks bump
- * {@link UIFormEditor#tracksRevision()}, which {@link #reconcile()} watches to
- * rebuild the rows.</p>
- */
 public class UIAnimationStateEditor extends UIElement
 {
     public UIKeyframeEditor keyframeEditor;
@@ -111,12 +96,6 @@ public class UIAnimationStateEditor extends UIElement
             this.build();
         }
     }
-
-    /**
-     * Clicking a keyframe (without dragging it) brings up the form properties tab that edits
-     * the clicked track, reusing the form editor's shared dispatch — the same behaviour as the
-     * film's replay dope sheet.
-     */
     private void focusPickedKeyframe(Keyframe keyframe)
     {
         if (keyframe == null || this.keyframeEditor == null)
@@ -135,9 +114,6 @@ public class UIAnimationStateEditor extends UIElement
     private void build()
     {
         UIKeyframes lastEditor = null;
-        /* The rows are recreated on every rebuild (a track added/removed, a body part navigated
-         * to), but the channels persist, so remember which keyframes were selected and re-select
-         * them on the new rows — clicking a keyframe to open its tab must not deselect it. */
         Map<KeyframeChannel, List<Keyframe>> selection = this.captureSelection();
 
         if (this.keyframeEditor != null)

@@ -127,8 +127,6 @@ public class UIAddKeyframeMenu
         {
             return;
         }
-
-        /* Clip properties keep embedded tracks — no cluster is involved */
         if (!candidate.hasTrack(null))
         {
             UIFieldBinding.attachTrack(panel, property, candidate.seed);

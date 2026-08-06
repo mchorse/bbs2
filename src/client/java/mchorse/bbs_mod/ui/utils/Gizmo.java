@@ -102,11 +102,6 @@ public class Gizmo
      * world position without having to thread it through every call site. */
     private final Matrix4f lastRenderMatrix = new Matrix4f();
     private boolean hasLastRenderMatrix;
-
-    /* While an axis ring is dragged the whole gizmo is drawn from the
-     * orientation captured at grab time, so the ring stays put (only the pie
-     * sweeps) instead of writhing as the live rotation is recomposed from euler
-     * angles each frame — most visible in local/world space. */
     private final Matrix4f bakedRotationMatrix = new Matrix4f();
     private boolean hasBakedRotation;
 
@@ -231,12 +226,6 @@ public class Gizmo
     {
         this.viewportScale = viewportScale > 0F && Float.isFinite(viewportScale) ? viewportScale : 1F;
     }
-
-    /**
-     * Whether any gizmo transform edit session (a mouse drag or a hotkey-driven G/S/R operation)
-     * is live right now. This is the seam unrelated keybinds gate on to keep their hands off keys
-     * the session consumes — the typed numeric input's digits in particular.
-     */
     public boolean isEditing()
     {
         return this.currentTransform != null && this.currentTransform.isEditing();
@@ -267,19 +256,6 @@ public class Gizmo
     {
         return this.hasLastRenderMatrix ? this.lastSphereLocalRadius : 0F;
     }
-
-    /**
-     * Project the gizmo's origin onto the viewport in pixel space and
-     * write the result into {@code out}. Returns {@code false} when the
-     * gizmo hasn't been rendered yet or the origin sits behind the
-     * camera ({@code clip.w <= 0}) — caller should skip the hover check.
-     *
-     * <p>{@link #lastRenderMatrix} already encodes
-     * {@code view * translate(-cam) * gizmoChain}, so left-multiplying
-     * by the projection matrix yields clip space directly. NDC → pixel
-     * mapping then accounts for the inverted Y between OpenGL NDC
-     * (Y up) and screen coordinates (Y down).
-     */
     public boolean computeScreenCenter(Matrix4f projection, float areaX, float areaY, float areaW, float areaH, Vector2f out)
     {
         if (!this.hasLastRenderMatrix)
@@ -303,21 +279,6 @@ public class Gizmo
 
         return true;
     }
-
-    /**
-     * Effective pixel radius of the rotate-mode sphere on screen, so the
-     * hover/pick disc in {@link mchorse.bbs_mod.ui.film.controller.UIFilmController}
-     * matches the sphere's actual visual size at the current camera
-     * distance and axes scale.
-     *
-     * <p>Projects three local-axis edge points
-     * ({@code (r,0,0)}, {@code (0,r,0)}, {@code (0,0,r)}) onto the
-     * viewport and returns the largest pixel distance from the
-     * projected centre — covers all camera orientations without
-     * needing a true ellipse-from-sphere derivation. Returns {@code 0}
-     * when the gizmo hasn't been rendered yet, the centre is behind
-     * the camera, or the sphere radius hasn't been captured.
-     */
     public float computeScreenRadius(Matrix4f projection, float areaX, float areaY, float areaW, float areaH)
     {
         if (!this.hasLastRenderMatrix || this.lastSphereLocalRadius <= 0F)
@@ -358,23 +319,6 @@ public class Gizmo
 
         return (float) Math.sqrt(maxSq);
     }
-
-    /**
-     * Composite the trackball sphere's hover highlight over the viewport, the
-     * same screen-space overlay bones and handles get from the pick stencil.
-     *
-     * <p>The sphere can't share the pick stencil (its pixels would erase the
-     * bone ids the deferred bone-vs-sphere pick reads), so it gets a private
-     * mask: re-draw the sphere — at the exact matrix it was rendered with this
-     * frame ({@link #lastSphereMatrix}) and the viewport's projection — into
-     * {@link #sphereHighlight} carrying {@link #STENCIL_TRACKBALL} as its id,
-     * then run the picker-preview shader so only those pixels light up.
-     *
-     * <p>Called from each {@link GizmoViewport}'s GUI overlay pass via
-     * {@link GizmoInteraction#renderSphereHighlight}; {@code projection}/{@code area}
-     * are the same pair {@link #computeScreenCenter} uses, so the mask lands on
-     * the sphere's footprint regardless of mask resolution.
-     */
     public void renderSphereHighlight(UIContext context, Matrix4f projection, Area area)
     {
         if (!this.sphereHovered || !this.hasLastSphereMatrix || !this.isSphereInteractive()
@@ -538,29 +482,6 @@ public class Gizmo
         this.captureRenderMatrix(stack);
         stack.pop();
     }
-
-    /**
-     * Draw the gizmo's visual over a {@link GizmoViewport} in the UI pass, from
-     * the model-view captured this frame ({@link #lastRenderMatrix}, set by
-     * {@link #captureVisual} or {@link #renderStencil}).
-     *
-     * <p>It draws straight onto the main framebuffer through the UI pipeline with
-     * the GL viewport set to {@code area} — the same setup the form editor's
-     * model pass uses ({@link mchorse.bbs_mod.ui.framework.elements.utils.UIModelRenderer}).
-     * This fixes the transparency the world shaders mangled (the whole point of
-     * the move) and places the gizmo correctly: the film world is itself
-     * rendered into that same {@code area}, and {@code projection} maps NDC onto
-     * the area, so the gizmo lines up with the model and stays inside the
-     * preview (the frustum clips it to the viewport rect). It is NOT rendered
-     * to an off-screen buffer and blitted, the way the pick stencil and sphere
-     * highlight are: those are opaque masks, but the rotation pie is translucent,
-     * and an intermediate buffer applies its alpha twice (once on draw, once on
-     * blit), leaving it nearly invisible.
-     *
-     * <p>The projection is applied before drawing because
-     * {@link #getAxesDistanceScale} reads it back from {@link RenderSystem} to
-     * keep the gizmo a constant on-screen size.
-     */
     public void renderInterface(UIContext context, Matrix4f projection, Area area)
     {
         if (BBSRendering.isIrisShadowPass() || !this.hasLastRenderMatrix
@@ -837,10 +758,6 @@ public class Gizmo
         }
 
         if (sweepDir == 0) sweepDir = 1;
-
-        /* The ring is baked static for the whole drag (see applyBakedRotation),
-         * so the pie grows from the fixed grab angle in every space — no
-         * counter-rotation to cancel a live-rotating frame is needed. */
         float startDeg = MathUtils.toDeg((float) Math.atan2(pz, px));
         float sweepDeg = this.currentTransform.getAccumulatedRotateDeg() * sweepDir;
 
@@ -966,9 +883,6 @@ public class Gizmo
         {
             return Handle.SCREEN;
         }
-
-        /* The uniform (all-axes) scale drives every axis at once, so there is
-         * no single handle to keep — nothing gets filtered. */
         if (op == 1 && transform.isAllAxesScale())
         {
             return null;
@@ -1023,10 +937,6 @@ public class Gizmo
 
         this.updateVbos();
 
-        /* The 3D sphere itself is invisible — it only acts as the trackball grab
-         * area. Hover feedback is a screen-space glow composited in
-         * {@link #renderSphereHighlight}. */
-
         RenderSystem.depthFunc(GL11.GL_ALWAYS);
 
         if (showRings)
@@ -1070,11 +980,6 @@ public class Gizmo
         boolean building = false;
 
         this.drawRotateHandles(stack, editing, activeOp, active);
-
-        /* The bars and planes read as move when move is on screen and as
-         * scale only when scale stands alone — the same identity the pick
-         * stencil assigns, so the hide-inactive filter matches what a grab
-         * of that element actually drives. */
         Handle barX = showMove ? Handle.MOVE_X : Handle.SCALE_X;
         Handle barY = showMove ? Handle.MOVE_Y : Handle.SCALE_Y;
         Handle barZ = showMove ? Handle.MOVE_Z : Handle.SCALE_Z;
@@ -1091,11 +996,6 @@ public class Gizmo
             if (active == null || active == barY) Draw.fillBox(builder, stack, -axisOffset, 0, -axisOffset, axisOffset, axisSize, axisOffset, Colors.GREEN);
             if (active == null || active == barZ) Draw.fillBox(builder, stack, -axisOffset, -axisOffset, 0, axisOffset, axisOffset, axisSize, Colors.BLUE);
         }
-
-        /* Screen-space (view-plane) translate handle: a white cube at the centre,
-         * twice the bars' thickness. Always present — the last-resort handle when
-         * every element is toggled off. Drawn after the bars and before the planes
-         * so the planes overlay it. */
         if (active == null || active == Handle.SCREEN)
         {
             if (!building)
@@ -1389,13 +1289,6 @@ public class Gizmo
             this.modeOrdinal = modeOrdinal;
         }
     }
-
-    /**
-     * A single pickable handle: its stencil id plus the operation and axes it
-     * stands for. {@link #start} resolves a picked stencil id straight to one
-     * of these and dispatches the matching transform — no dependence on which
-     * elements are displayed.
-     */
     public static enum Handle
     {
         MOVE_X(STENCIL_X, Op.MOVE, Axis.X, null),

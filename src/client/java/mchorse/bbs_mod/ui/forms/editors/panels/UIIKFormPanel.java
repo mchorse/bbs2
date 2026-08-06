@@ -259,13 +259,6 @@ public class UIIKFormPanel extends UIModelAnimationFormPanel
 
         return this.form.poleTargets.getOrCreateQuiet(chain.poleTarget());
     }
-
-    /**
-     * Edit the selected chain's control at the playhead. Seeds a chain's control
-     * from the form's IK config the first time it is touched, so changing one field
-     * doesn't snap the others to defaults (the override replaces the config's chain
-     * wholesale at playback) — mirrors the removed IK keyframe value panel.
-     */
     private void editControl(Consumer<IKControl> consumer)
     {
         if (this.selectedTip.isEmpty())

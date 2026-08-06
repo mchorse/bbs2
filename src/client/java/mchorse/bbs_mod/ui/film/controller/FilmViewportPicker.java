@@ -133,7 +133,6 @@ public class FilmViewportPicker implements GizmoViewport
 
     public Pair<String, TransformSpace> getBone()
     {
-        /* The entity gizmo owns no model bone — it drags the whole replay */
         if (this.isEntityGizmo())
         {
             return null;
@@ -166,14 +165,6 @@ public class FilmViewportPicker implements GizmoViewport
 
         return formEditor != null ? formEditor.getAnchorSpace() : TransformSpace.PARENT;
     }
-
-    /**
-     * Whether the preview gizmo is actually drawn right now — the same gate the
-     * renderer uses ({@link BaseFilmController#render}): axes enabled, not
-     * recording, and a bone selected. The gizmo interaction must honour it, or
-     * its trackball sphere keeps grabbing clicks (and blocking actor markers)
-     * after a keyframe is deselected and nothing is rendered.
-     */
     private boolean canShowGizmo()
     {
         return UIBaseMenu.shouldRenderAxes() && !this.controller.isRecording() && (this.getBone() != null || this.isAnchorGizmo() || this.isEntityGizmo());
@@ -188,12 +179,6 @@ public class FilmViewportPicker implements GizmoViewport
     public boolean mouseClicked(UIContext context)
     {
         boolean gizmoShown = this.canShowGizmo();
-
-        /* Gizmo handles beat everything (rendered on top). The trackball
-         * sphere is deferred to the very end so its flat screen disc doesn't
-         * override actor markers and the viewport's other picks. Both are gated
-         * on the gizmo actually being shown — otherwise the sphere grabs clicks
-         * even with no bone selected (nothing rendered). */
         if (gizmoShown && this.gizmo.mouseClickedHandle(context))
         {
             return true;

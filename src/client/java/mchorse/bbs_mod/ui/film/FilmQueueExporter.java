@@ -172,7 +172,6 @@ public class FilmQueueExporter
 
         if (tabIndex < 0)
         {
-            /* Tab was closed mid-queue — skip and advance. */
             this.advanceToNextFilm();
             return;
         }
@@ -193,7 +192,6 @@ public class FilmQueueExporter
 
         if (duration <= 0)
         {
-            /* Empty film — nothing meaningful to record; skip to next. */
             this.advanceToNextFilm();
             return;
         }

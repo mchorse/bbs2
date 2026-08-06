@@ -120,11 +120,6 @@ public class Keybind
 
         return this.inside ? inside : true;
     }
-
-    /**
-     * Whether a modifier (shift/ctrl/alt) is currently held that the combo does
-     * not list — used by {@link #strict} binds to step aside for longer combos.
-     */
     private boolean hasExtraModifier()
     {
         if (Window.isShiftPressed() && !this.comboHas(GLFW.GLFW_KEY_LEFT_SHIFT, GLFW.GLFW_KEY_RIGHT_SHIFT))

@@ -9,14 +9,6 @@ import java.util.List;
 import java.util.Map;
 import java.util.function.Consumer;
 import java.util.function.Function;
-
-/**
- * Hosts a {@link UIKeyframes} dope sheet and carries its selection undo state.
- * Keyframe values are edited elsewhere — the film's unified properties panel,
- * the form editor's own panels (via {@link mchorse.bbs_mod.ui.forms.editors.IFormFieldBinding}),
- * and the model editor's inline MoLang fields — so this is just the timeline plus
- * the undo plumbing.
- */
 public class UIKeyframeEditor extends UIElement
 {
     public UIKeyframes view;

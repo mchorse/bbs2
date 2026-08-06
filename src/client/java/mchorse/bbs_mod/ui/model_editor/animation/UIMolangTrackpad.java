@@ -10,15 +10,6 @@ import mchorse.bbs_mod.utils.keyframes.factories.KeyframeFactories;
 import java.util.function.Consumer;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
-
-/**
- * A single MoLang field: a {@link UITrackpad} that holds a whole MoLang
- * expression instead of a bare number. Typing edits the expression freely;
- * dragging (or the +/- buttons, arrows, scroll) scrubs the <em>trailing constant
- * that is added to or subtracted from</em> the expression — modifying it when the
- * expression already ends in {@code ... + N} / {@code ... - N}, or appending one
- * otherwise. A pure constant is just scrubbed directly.
- */
 public class UIMolangTrackpad extends UITrackpad
 {
     /** A plain signed number: the whole value is the constant. */
@@ -158,12 +149,6 @@ public class UIMolangTrackpad extends UITrackpad
             this.exprCallback.accept(this.expression);
         }
     }
-
-    /**
-     * Drop keyboard focus <em>without</em> committing the pending text. Used when the
-     * field is re-pointed at a different keyframe (or none), so a half-typed value can't
-     * leak onto it — the field re-syncs to the new keyframe on the next {@link #setExpression}.
-     */
     public void blur(UIContext context)
     {
         if (this.textbox.isFocused())

@@ -20,11 +20,6 @@ import java.util.List;
 class UISneakingPoseEditor extends UIPoseEditor
 {
     private final UIModelConfigEditor uiModelConfigEditor;
-    /* The bone is posed in 3D through the viewport gizmo; this bare controller
-     * drives it (no trackpad of its own — those rows are the pose editor's own).
-     * It edits a proxy in the APPLIED frame (bind pose + pose offset), the same
-     * frame buildGizmoDrag samples, so the gizmo sits on the posed bone and its
-     * drag math stays consistent; gizmoChanged strips the bind pose back out. */
     private final UIGizmoTransformEditor gizmo;
     private final Transform gizmoProxy = new Transform();
 
@@ -36,10 +31,6 @@ class UISneakingPoseEditor extends UIPoseEditor
             /* refresh the proxy at the start of every gesture, so it picks up any
              * trackpad edits made since the bone was selected */
             .editStart(this::refreshGizmoProxy);
-
-        /* Added after the pose editor's own fields (incl. its trackpad transform),
-         * so it wins G/S/R over them in the reverse-add key dispatch — posing goes
-         * through the viewport gizmo, the trackpads stay for numeric input. */
         this.add(this.gizmo);
     }
 
@@ -74,15 +65,6 @@ class UISneakingPoseEditor extends UIPoseEditor
         /* re-target the gizmo at the newly selected bone */
         this.refreshGizmoProxy();
     }
-
-    /**
-     * Load the selected bone's pose into the gizmo proxy in the APPLIED frame
-     * (bind pose + pose offset). {@code applyPose} adds the pose translate
-     * through the render's X-negating {@code translateGroup} (so, like an
-     * animation channel, the gizmo runs in channel space), but adds the pose
-     * rotation straight on top of the bind rotation with no sign flip — so the
-     * rotation proxy is un-negated (unlike animation mode).
-     */
     private void refreshGizmoProxy()
     {
         ModelGroup group = this.getGizmoGroup();
@@ -158,10 +140,6 @@ class UISneakingPoseEditor extends UIPoseEditor
     @Override
     protected UIPropTransform createTransformEditor()
     {
-        /* UIPoseEditor's constructor calls this before this class's constructor
-         * has assigned uiModelConfigEditor, so the callback must be a lambda that
-         * reads the field when it fires — a method reference (uiModelConfigEditor
-         * .panel::configChanged) would dereference the still-null field here. */
         return super.createTransformEditor().callbacks(() -> {}, () -> uiModelConfigEditor.panel.configChanged());
     }
 

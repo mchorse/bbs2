@@ -16,13 +16,6 @@ import mchorse.bbs_mod.utils.colors.Colors;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.function.Consumer;
-
-/**
- * A horizontal row of independently togglable icons — visually like
- * {@link UIIcons}, but instead of a single selection every item is an on/off
- * flag in a bit mask. Clicking an icon flips its flag (any combination can be
- * on at once, including none), and every enabled item carries the highlight.
- */
 public class UIToggleIcons extends UIClickable<UIToggleIcons>
 {
     protected List<Item> items = new ArrayList<>();

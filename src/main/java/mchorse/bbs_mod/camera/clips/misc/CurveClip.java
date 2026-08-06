@@ -44,10 +44,6 @@ public class CurveClip extends CameraClip
     {
         Map<String, Double> values = getValues(context);
         Map<String, Integer> colorValues = getColorValues(context);
-
-        /* Every present curve applies its current value (the animated one at the
-         * playhead when it has a track, its static value otherwise) — the read
-         * side treats a key's absence as "no override" */
         for (BaseKeyframeFactoryValue<?> curve : this.curves.getAllCurves())
         {
             if (curve instanceof ValueColor color)

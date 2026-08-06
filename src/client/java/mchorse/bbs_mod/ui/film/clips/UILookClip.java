@@ -103,11 +103,6 @@ public class UILookClip extends UIClip<LookClip>
         menu.action(Icons.VISIBLE, UIKeys.CAMERA_PANELS_CONTEXT_LOOK_COORDS, () -> this.rayTrace(false, u, v));
         menu.action(Icons.BLOCK, UIKeys.CAMERA_PANELS_CONTEXT_LOOK_BLOCK, () -> this.rayTrace(true, u, v));
     }
-
-    /**
-     * Cast a ray through the clicked point of the viewport and store what it hits — the
-     * center of the block for a block hit, the exact point for an entity hit.
-     */
     private void rayTrace(boolean center, float u, float v)
     {
         /* Not getWorldCamera(): only this one carries the frame's actual view and projection

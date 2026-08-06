@@ -145,8 +145,6 @@ public class UIToggle extends UIClickable<UIToggle> implements ITextColoring
         int knobColor = this.hover ? Colors.lerp(0xffc9cdd2, Colors.WHITE, 0.2F) : 0xffc9cdd2;
 
         context.batcher.bevelBox(knobLeft, knobTop, knobLeft + KNOB, knobTop + KNOB, knobColor, true, true);
-
-        /* Fade the whole row — label and switch alike — the same way every other input does */
         this.renderLockedArea(context);
     }
 }

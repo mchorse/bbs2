@@ -120,12 +120,6 @@ public abstract class UIList <T> extends UIElement
 
         return this;
     }
-
-    /**
-     * Enable keyboard control of the selection: up/down move the highlight, Enter fires the
-     * selection callback (see {@link #navigateByKey}). Handy for list pickers, including ones
-     * paired with a search box — the list still receives these keys while the box is focused.
-     */
     public UIList<T> keyNavigation()
     {
         this.keyNavigation = true;
@@ -817,13 +811,6 @@ public abstract class UIList <T> extends UIElement
 
         return super.subKeyPressed(context);
     }
-
-    /**
-     * Keyboard navigation for {@link #keyNavigation()} lists: {@link #navigateArrows} moves the
-     * selection and Enter commits it via {@link #keyNavigateEnter}. This lives on the list itself, so a
-     * list nested next to a focused search box still receives these keys during child dispatch — a
-     * plain textbox doesn't consume them.
-     */
     protected boolean navigateByKey(UIContext context)
     {
         if (this.navigateArrows(context))

@@ -12,21 +12,6 @@ import mchorse.bbs_mod.utils.iris.ShaderMenu;
 import org.lwjgl.glfw.GLFW;
 
 import java.util.function.Consumer;
-
-/**
- * A single cell of the shader-options grid, mirroring the layout of the Iris shader-options menu.
- * Every non-empty cell renders the same way — a label on the left and a value box on the right —
- * so the picker mirrors Iris' screens without embedding live Iris widgets.
- *
- * <p>Value box by option kind: a numeric slider reads out on an input surface (centered number);
- * every other option/profile keeps a plain box with its localized value text; a boolean shows its
- * On/Off state as text (curving booleans is not possible, so they are context only).</p>
- *
- * <p>Interaction states: curvable &amp; not-added &rarr; active button (primary fill, hand cursor,
- * left-click fires the callback to add a curve channel); already-added &rarr; primary fill with a
- * lightened ring, inert; link &rarr; navigational ("&gt;"). Track removal stays on the keyframe
- * sheet's RMB menu.</p>
- */
 public class UIShaderOptionCell extends UIElement
 {
     public static final int CELL_HEIGHT = 20;
@@ -161,8 +146,6 @@ public class UIShaderOptionCell extends UIElement
         Area a = this.area;
         boolean activatable = this.isActivatable();
         boolean lightBackground = activatable || this.added;
-
-        /* Background — primary tint when the cell is a "button" (clickable/added), neutral otherwise. */
         int fill = lightBackground ? BBSColors.primaryColor(Colors.A100) : Colors.A50;
 
         if (activatable && this.hover)

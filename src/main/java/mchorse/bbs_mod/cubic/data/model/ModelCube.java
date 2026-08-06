@@ -306,10 +306,6 @@ public class ModelCube implements IMapSerializable
         {
             this.rotate.set(DataStorageUtils.vector3fFromData(data.getList("rotate")));
         }
-
-        /* Read the box UV layout hint if present. The stored per-face UVs below are
-         * loaded verbatim (visual mapping preserved) — we never regenerate the net on
-         * load, the flag only tells the editor to keep maintaining it going forward. */
         if (data.has("box_uv"))
         {
             this.boxUV = data.getBool("box_uv");

@@ -5,12 +5,6 @@ import mchorse.bbs_mod.data.types.MapType;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
-
-/**
- * A snapshot of a keyframe editor's UI state — which view is open, where it looks
- * and what is selected — taken alongside every undoable change so undo restores
- * the editor the user was working in, not just the data.
- */
 public class KeyframeState
 {
     /**

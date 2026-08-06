@@ -117,9 +117,6 @@ public class BOBJModel implements IModel
             if (transform.fix > 0F)
             {
                 bone.transform.lerp(Transform.DEFAULT, transform.fix);
-
-                /* fix blends toward rest, so a composed orientation from earlier layers no longer applies —
-                 * drop it and let composeOrient below re-seed from the fix-lerped euler. */
                 bone.orient = null;
             }
 

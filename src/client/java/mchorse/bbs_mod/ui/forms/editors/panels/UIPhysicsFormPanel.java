@@ -61,13 +61,6 @@ public class UIPhysicsFormPanel extends UIModelAnimationFormPanel
     public UITrackpad windTurbulenceScale;
 
     private String selectedRoot = "";
-
-    /**
-     * The form's physics config, parsed once per {@link #startEdit} rather than on
-     * every frame — the per-field display sync reads it constantly, and the config
-     * (chain structure + configured wind) isn't keyframable, so it only changes when
-     * the form is switched or re-edited.
-     */
     private ModelPhysicsConfig config;
 
     public UIPhysicsFormPanel(UIForm editor)
@@ -296,12 +289,6 @@ public class UIPhysicsFormPanel extends UIModelAnimationFormPanel
 
         return this.form.physicsTargets.getOrCreateQuiet(this.selectedRoot);
     }
-
-    /**
-     * Edit the selected chain's control at the playhead, seeding it from the form's
-     * physics config the first time it is touched (so changing one field doesn't snap
-     * the others to defaults) — mirrors the removed physics keyframe value panel.
-     */
     private void editControl(Consumer<PhysicsControl> consumer)
     {
         if (this.selectedRoot.isEmpty())
@@ -359,12 +346,6 @@ public class UIPhysicsFormPanel extends UIModelAnimationFormPanel
 
         return control;
     }
-
-    /**
-     * Edit the global wind at the playhead, seeding it from the form's physics wind
-     * config the first time it is animated (so it starts at the configured wind, not
-     * an empty gust) — mirrors the wind sheet's seed.
-     */
     private void editWind(Consumer<WindControl> consumer)
     {
         if (this.form == null)

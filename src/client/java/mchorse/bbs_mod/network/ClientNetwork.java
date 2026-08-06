@@ -209,9 +209,6 @@ public class ClientNetwork
         {
             UIFilmPanel panel = BBSModClient.getDashboard().getPanel(UIFilmPanel.class);
             Film film = panel == null ? null : panel.getData();
-
-            /* Server lost track of a path we edited — re-send the whole film
-             * (root path) so it can rebuild its copy via film.fromData(...). */
             if (film != null && film.getId().equals(filmId))
             {
                 sendSyncData(filmId, film);

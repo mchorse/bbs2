@@ -60,9 +60,6 @@ public class UIModelPoseEditor extends UIPoseEditor
             }
         });
         IFormFieldBinding.accent(this.transform, this.binding, gatedProperty);
-        /* Pressing insert-frame over the transform attaches the selected bone's keyframe
-         * track (or inserts a keyframe at the playhead when it already has one) — the
-         * keyboard equivalent of the right-click track menu, as on every other bound field */
         UIFieldBinding.insertTrackKey(this.transform, cursor, gatedProperty, (p) ->
         {
             IFormFieldBinding resolved = binding.get();

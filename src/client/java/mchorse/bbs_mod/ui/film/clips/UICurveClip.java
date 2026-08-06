@@ -118,12 +118,6 @@ public class UICurveClip extends UIClip<CurveClip>
             offerCurveKeys(this.getContext(), this.currentCurveIds(), this::addCurveById);
         }
     }
-
-    /**
-     * Open the BBS-styled shader-options picker (a mirror of the Iris shader-options menu) so curvable
-     * options can be picked visually instead of from a flat list. Returns {@code false} — leaving the
-     * caller to fall back to {@link #offerCurveKeys} — when Iris is absent or no pack menu is loaded.
-     */
     private boolean openShaderPicker()
     {
         ShaderMenu menu = BBSRendering.buildShaderMenu();

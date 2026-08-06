@@ -11,18 +11,6 @@ import mchorse.bbs_mod.ui.utils.Area;
 import mchorse.bbs_mod.ui.utils.UIConstants;
 import mchorse.bbs_mod.ui.utils.icons.Icons;
 import mchorse.bbs_mod.utils.colors.Colors;
-
-/**
- * A collapsible section: a clickable header bar (a fold arrow and a title sitting
- * inside a tinted card) and a body of fields that toggles open and closed. Put any
- * parameters into {@link #fields} and stack sections inside a scroll view.
- *
- * <p>Call {@link #rememberAs(String)} to make the section remember whether the user last
- * left it expanded or collapsed, so it restores that choice even after the panel is rebuilt or
- * the game is restarted. The memory is global and persistent — it's stored in
- * {@link BBSSettings#sectionStates}, keyed by the given id. Until then the state is per-instance
- * and resets on rebuild.</p>
- */
 public class UISection extends UIElement
 {
     private static final int HEADER_HEIGHT = 10;
@@ -58,9 +46,6 @@ public class UISection extends UIElement
             public void render(UIContext context)
             {
                 UISection.this.renderHeader(context, this);
-
-                /* renderHeader stands in for the base render, which is what registers a
-                 * hovered element's tooltip — so do it here, or the header tooltip never shows */
                 if (this.tooltip != null && this.area.isInside(context))
                 {
                     context.tooltip.set(context, this);
@@ -152,10 +137,6 @@ public class UISection extends UIElement
 
     public void resizeParent()
     {
-        /* Toggling changes this section's height, which changes the height of any
-         * auto-sized ancestor too — so the re-layout must start from the scroll
-         * view the sections stack in (however deeply this one is nested), not from
-         * the direct parent, or everything below keeps its stale position. */
         UIElement target = this.getParent();
         UIElement current = target;
 
@@ -223,12 +204,6 @@ public class UISection extends UIElement
     {
         context.batcher.icon(this.expanded ? Icons.ARROW_SMALL_DOWN : Icons.ARROW_SMALL, Colors.WHITE, cx, cy, 0.5F, 0.5F);
     }
-
-    /**
-     * The header's clickable/hover region: the full width of the section from its top down to
-     * {@link #getHeaderBottom()} — deliberately larger than the title label and aligned with where
-     * the hover highlight appears, so it is obvious and forgiving to click the toggle.
-     */
     private boolean isHeaderHovered(UIContext context)
     {
         return context.mouseX >= this.area.x && context.mouseX < this.area.ex()

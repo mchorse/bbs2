@@ -5,21 +5,6 @@ import org.joml.Quaternionf;
 import org.joml.Vector3f;
 
 import java.util.List;
-
-/**
- * Single-chain IK modeled after Blender: the positions are solved to reach the
- * target (analytic for a two-bone limb, FABRIK for longer chains, constrained
- * CCD when joint limits are involved), then the whole bend plane is rotated
- * about the root-to-tip axis towards the pole target. With no pole the chain
- * keeps the side it was posed towards.
- *
- * <p>When per-joint {@link Limit}s are supplied the solve runs as constrained
- * CCD: every sweep is followed by a clamp pass that reconstructs each bone's
- * local rotation exactly as the renderer does ({@link Matrices#fromToMirroredX}
- * then ZYX euler) and clamps it to the bone's rotation limits, donating the
- * remainder to the free joints — so the chain honours the limits and still
- * reaches as far as they allow.
- */
 final class IKSolver
 {
     private static final float EPS = 1.0e-6f;
@@ -62,21 +47,10 @@ final class IKSolver
 
         Vector3f root = new Vector3f(positions.get(0));
         Vector3f goal = clampReach(root, target, total, softness);
-
-        /* Bend direction. A two-bone limb follows the live posed bend when it is
-         * actually bent, else falls back to the chain's authored REST bend (knee
-         * forward, elbow back) carried into this frame — so a limb solved from a
-         * straight FK pose still bends the way the model was built, no pole needed.
-         * Longer chains (tails, ropes) keep the old pole-gated hinge: they have no
-         * single bend plane to enforce. The pole, when present, overrides either. */
         Vector3f hinge;
 
         if (n == 3)
         {
-            /* Live posed bend if the limb is bent, else the authored rest bend, else
-             * a stable side axis — so the bend plane always exists (poleAngle has a
-             * reference to roll from) and the bend never lands on an arbitrary side
-             * when the model and pose are both straight. */
             hinge = liveBendNormal(positions);
 
             if (hinge == null)
@@ -96,16 +70,8 @@ final class IKSolver
         }
 
         boolean constrained = limits != null && rootParentRotation != null;
-
-        /* The solve is POSITION-level: it places the joints (the pole aims the elbow).
-         * The bend plane it produces — its normal — is what rolls the chain: the cubic
-         * orientation pass reads that normal and orients each bone to it (see
-         * ModelIKApplier.buildChainOrientations), so swing and roll come from one place. */
         if (n == 3)
         {
-            /* Analytic is ideal for a two-bone limb — full reach, no flip, clean
-             * pole control. The pole defines the hinge; limits ride on top as
-             * range clamps (e.g. stop the elbow hyperextending). */
             solveTwoBone(positions, root, goal);
             orientBend(positions, hinge, polePoint, poleAngle);
 
@@ -116,37 +82,17 @@ final class IKSolver
         }
         else if (constrained)
         {
-            /* Longer chain: angle-space CCD keeps each joint in its DOF, then the
-             * pole re-aims the bend about root->tip — that preserves every joint's
-             * local rotation, so it can't break the limits. */
             solveCCD(positions, root, goal, maxIterations, tolerance, limits, rootParentRotation);
             orientBend(positions, hinge, polePoint, poleAngle);
         }
         else
         {
-            /* Longer unconstrained chain (a rope, a tail): FABRIK. CCD is the
-             * wrong tool here — it greedily over-rotates the joints near the tip,
-             * bunching the bend at the end, and its converged shape depends on the
-             * path taken, so a moving target makes the chain spring frame to
-             * frame. FABRIK distributes the bend evenly and lands on the same
-             * shape for the same input — a rope drapes instead of coiling. */
             solveFabrik(positions, root, goal, maxIterations, tolerance);
             orientBend(positions, hinge, polePoint, poleAngle);
         }
 
         return positions;
     }
-
-    /**
-     * Maps the target onto an effective reach distance. With {@code softness > 0}
-     * this is "soft IK": near full extension the effective distance approaches the
-     * chain length asymptotically (and C1-continuously), so the limb never snaps
-     * dead straight when the target is pulled out of reach. The effective reach is
-     * still capped at {@code total * REACH_LIMIT}, same as the hard clamp — a fully
-     * extended chain has an undefined bend plane and would roll/writhe as the target
-     * moves; the soft falloff just approaches that cap smoothly instead of snapping.
-     * With softness 0 it is a hard clamp at {@code total * REACH_LIMIT}.
-     */
     private static Vector3f clampReach(Vector3f root, Vector3f target, float total, float softness)
     {
         Vector3f goal = new Vector3f(target);
@@ -177,25 +123,6 @@ final class IKSolver
 
         return goal;
     }
-
-    /**
-     * One-sided depenetration of the chain out of its controller. A chain can fold
-     * its tip no closer to the root than {@code 2 * longest - total} (the longest
-     * bone doubled back on all the others); when the root comes nearer the target
-     * than that, the surplus length overshoots THROUGH the controller and out the
-     * far side — the deeper the closer the root gets. This returns the rigid
-     * displacement of the WHOLE chain, along the target-to-root axis, that puts the
-     * overshooting end back on the controller's surface: the minimum correction
-     * that resolves the penetration, so the controller acts as a one-sided
-     * collision surface instead of being skewered.
-     *
-     * <p>Strictly one-sided and stateless: {@code null} whenever the root is at or
-     * beyond the fold distance — the tip is never attached to the controller nor
-     * held back from leaving it, and the push length fades in continuously from
-     * zero at the boundary, so crossing it cannot snap. Also {@code null} for a
-     * chain that folds flat ({@code minReach 0}, e.g. equal bones), a degenerate
-     * chain, or a root sitting exactly on the target (no outward axis exists).
-     */
     public static Vector3f depenetration(List<Vector3f> positions, Vector3f target)
     {
         int n = positions.size();
@@ -322,15 +249,6 @@ final class IKSolver
             }
         }
     }
-
-    /**
-     * Cyclic Coordinate Descent: each sweep rotates every joint (tip-to-root) so
-     * the effector aims at the goal. Rotations are rigid, so bone lengths are
-     * preserved. When {@code limits} are present, each joint's rotation is
-     * restricted to its allowed local DOF DURING the sweep (not clamped after),
-     * so a hinge only ever moves on its free axis and the free joints naturally
-     * orient the chain to reach — instead of a post-clamp fighting the solve.
-     */
     private static void solveCCD(List<Vector3f> p, Vector3f root, Vector3f goal, int maxIterations, float tolerance, Limit[] limits, Quaternionf rootParentRotation)
     {
         int n = p.size();
@@ -353,13 +271,6 @@ final class IKSolver
             p.get(0).set(root);
         }
     }
-
-    /**
-     * Forward pass (root-to-tip) building each joint's parent world frame from
-     * the current positions. During the following tip-to-root sweep a joint's
-     * ancestors have not moved yet, so these frames stay valid when the joint is
-     * reached — letting the per-joint limit be expressed in the correct local space.
-     */
     private static void computeParentFrames(List<Vector3f> p, Limit[] limits, Quaternionf rootParentRotation, Quaternionf[] parentWorld)
     {
         int n = p.size();
@@ -480,25 +391,6 @@ final class IKSolver
 
         return clampedBoneWorld.mul(curBoneWorld.conjugate());
     }
-
-    /**
-     * Range-limit refinement applied on top of a GOOD solve (analytic + pole):
-     * reconstructs each bone's local rotation the renderer's way, clamps its euler
-     * to the bone's limits, and rigidly carries the downstream chain. Because the
-     * solve already produced a clean, reaching bend, this only bites at the limit
-     * extremes (e.g. a hyperextending elbow) — it enforces the range instead of
-     * fighting the reach.
-     */
-    /**
-     * Constrained two-bone bend: instead of clamping the elbow's angle after the
-     * solve (which would drag the tip off the goal), this searches the BEND
-     * DIRECTION — the rotation of the interior joints about the root-to-tip axis,
-     * which keeps the tip exactly on the goal — for the orientation where the
-     * joints best obey their euler limits. A locked axis (hinge) thus lands the
-     * bend in its allowed plane while the hand stays on target; a range limit only
-     * nudges the bend when it is actually exceeded, otherwise the pose/pole bend is
-     * kept (the cost tie-breaks toward no change). Reach is preserved either way.
-     */
     private static void solveBendForLimits(List<Vector3f> p, Limit[] limits, Quaternionf rootParentRotation)
     {
         int n = p.size();
@@ -521,11 +413,6 @@ final class IKSolver
 
         if (bestCost > EPS)
         {
-            /* Search ONLY the half-circle on the pole side (|phi| <= 90deg). The
-             * two limit-compliant bends are 180deg apart, so exactly one falls in
-             * this window — the one on the side the pole intended. The inverted
-             * bend (~180deg away) is excluded, so the solution can't snap to it
-             * frame-to-frame (that flicker was the bug). */
             int half = 24;
             float window = (float) (Math.PI / 2.0);
 
@@ -673,18 +560,6 @@ final class IKSolver
 
         return value > max ? value - max : 0F;
     }
-
-    /**
-     * Aims the bend about the root-to-tip axis: at the pole point when there is a
-     * pole target (the elbow points at a stable external reference, so it can't
-     * flip as the target swings), otherwise at {@code axis x hinge} — the bend
-     * direction matching the captured hinge so the limb behaves like a hinge and
-     * never inverts. POSITION-level only: it moves where the elbow points, setting the
-     * bend plane the cubic orientation pass then rolls each bone to. The root and tip
-     * lie on the axis, so reach is preserved. {@code poleAngle} (radians) then rolls
-     * that aimed bend about the limb axis — Blender's pole angle, an offset baked into
-     * the elbow position, so it is stable (no twist singularity).
-     */
     private static void orientBend(List<Vector3f> p, Vector3f hinge, Vector3f polePoint, float poleAngle)
     {
         int n = p.size();
@@ -706,9 +581,6 @@ final class IKSolver
 
         if (polePoint != null)
         {
-            /* Aim the elbow at the pole point — a stable external reference, so
-             * the bend can't flip as the target swings (the whole point of a
-             * pole). Degenerate only when the pole lies on the limb axis. */
             desired.set(polePoint).sub(root);
 
             if (!project(desired, axis))
@@ -718,9 +590,6 @@ final class IKSolver
         }
         else if (hinge != null)
         {
-            /* No pole target: bend direction derived from the captured hinge
-             * normal. Degenerate only when the limb points along the hinge
-             * (rare) — then we hold the current bend instead of flipping. */
             desired.set(axis).cross(hinge);
 
             if (!project(desired, axis))
@@ -771,15 +640,6 @@ final class IKSolver
             p.get(i).set(root).add(rel);
         }
     }
-
-    /**
-     * The hinge axis: the side direction the limb bends around. When the limb is
-     * posed bent, it is the normal of that bend plane, {@code (elbow-root) x
-     * (tip-root)}. When the limb is straight (no posed plane — common for rest
-     * rigs), it falls back to the limb's side axis {@code limbDir x worldForward}
-     * (or x worldUp), which is a fixed direction independent of the target, so
-     * locking the bend to it never flips. Null only for a degenerate chain.
-     */
     private static Vector3f captureHingeAxis(List<Vector3f> p)
     {
         Vector3f normal = liveBendNormal(p);
@@ -794,13 +654,6 @@ final class IKSolver
 
         return normalize(limb) ? sideAxis(limb) : null;
     }
-
-    /**
-     * The normal of the limb's posed bend plane, {@code (elbow-root) x (tip-root)}
-     * — the side the limb is currently bent towards. Null when the limb is straight
-     * (no posed plane), letting the caller fall back to the authored rest bend or a
-     * fixed side axis.
-     */
     private static Vector3f liveBendNormal(List<Vector3f> p)
     {
         if (p.size() < 3)
@@ -813,14 +666,6 @@ final class IKSolver
 
         return normalize(normal) ? normal : null;
     }
-
-    /**
-     * A fixed side direction perpendicular to {@code axis}, derived from the axis
-     * alone ({@code axis x worldForward}, falling back to {@code worldUp}). Depends
-     * only on the limb/target direction, so — unlike the posed hinge — it never
-     * breathes with the animation. Used as the straight-limb hinge fallback and as
-     * the stable zero for the pole roll.
-     */
     private static Vector3f sideAxis(Vector3f axis)
     {
         Vector3f side = new Vector3f(axis).cross(0F, 0F, 1F);

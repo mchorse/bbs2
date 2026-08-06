@@ -10,13 +10,6 @@ public class DollyZoomClip extends CameraClip
     public Position position = new Position(0.0F, 0.0F, 0.0F, 0.0F, 0.0F);
 
     public final ValueFloat focus = new ValueFloat("focus", 0F);
-
-    /**
-     * How far back along the view axis this clip last pushed the camera. It is zero at the
-     * clip's start (where the FOV still matches the reference one) and grows as the FOV
-     * diverges from it, so anything measuring the subject from the rendered camera — the
-     * editor's focus eyedropper — has to take it off to get back to the reference distance.
-     */
     public double lastOffset;
 
     public DollyZoomClip()

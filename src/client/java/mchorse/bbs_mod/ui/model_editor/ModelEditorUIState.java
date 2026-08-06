@@ -1,18 +1,6 @@
 package mchorse.bbs_mod.ui.model_editor;
 
 import mchorse.bbs_mod.ui.model_editor.UIModelEditorPanel.Mode;
-
-/**
- * An immutable snapshot of the model editor's UI focus at the moment of an
- * edit: which mode was open and what was selected within it. The undo history
- * carries one of these on either side of every step, so undoing or redoing an
- * edit also returns the editor to the mode and selection the edit was made in —
- * making it visible what a step across modes actually changed.
- *
- * <p>Selection is stored by stable identity (group ids, element indices,
- * animation ids) rather than object references, so it survives the
- * serialize/deserialize round trip an undo restore performs.</p>
- */
 public class ModelEditorUIState
 {
     /** The mode that was active. */

@@ -165,9 +165,6 @@ public class UIKeyframes extends UIElement
             int mouseX = context.mouseX;
             int mouseY = context.mouseY;
             boolean hasSelected = this.currentGraph.getSelected() != null;
-
-            /* Quick appearance pickers for the selected keyframes, tucked into the header
-             * row next to copy/paste — each opens an inline picker, never an overlay panel */
             UIIcon interpolation = new UIIcon(Icons.GRAPH, (b) -> this.openInterpolationMenu());
             UIIcon shape = new UIIcon(Icons.DIAMOND, (b) -> this.openShapeMenu());
             UIIcon color = new UIIcon(Icons.COLOR, (b) -> this.openColorMenu());
@@ -876,13 +873,6 @@ public class UIKeyframes extends UIElement
 
         this.getGraph().pickSelected();
     }
-
-    /**
-     * Simplify every track currently in view by dropping redundant keyframes —
-     * ones whose value matches both neighbors, so removing them leaves the
-     * animation unchanged. Operates on whole tracks regardless of the selection;
-     * {@link KeyframeChannel#simplify()} handles its own change notification.
-     */
     private void simplifyKeyframes()
     {
         for (UIKeyframeSheet sheet : this.getGraph().getSheets())
@@ -1253,8 +1243,6 @@ public class UIKeyframes extends UIElement
     {
         return this.navigating;
     }
-
-    /** Whether keyframes (or handles) are being dragged right now — the press moved past the threshold. */
     public boolean isDraggingKeyframes()
     {
         return this.dragging == 1 && this.draggingData != null;
@@ -1289,15 +1277,6 @@ public class UIKeyframes extends UIElement
 
         return this;
     }
-
-    /**
-     * Mark rows as "being edited": rows the predicate matches get a persistent
-     * accent tint on their label and lane, pointing out the track the host's
-     * property editors are pointed at right now (the picked pose bone, the
-     * transform tab, the model editor's posed bone). Read every frame during
-     * rendering, so it must stay side-effect free. Purely visual — selection
-     * and picking are untouched.
-     */
     public UIKeyframes highlighted(Predicate<UIKeyframeSheet> highlighted)
     {
         this.highlighted = highlighted;
@@ -1367,9 +1346,6 @@ public class UIKeyframes extends UIElement
 
         if (Math.abs(max - min) > 0.01F)
         {
-            /* Fit into the graph's own drawing width, not the whole element — the dope
-             * sheet's label sidebar eats into it, so using area.w over-zooms and pushes
-             * the rightmost keyframes past the right edge */
             this.xAxis.viewOffset(min, max, this.graphArea.w, 30);
         }
         else
@@ -1494,15 +1470,6 @@ public class UIKeyframes extends UIElement
 
         return super.subMouseClicked(context);
     }
-
-    /**
-     * Whether the mouse sits in the fixed ruler/preview band at the top of the
-     * timeline — the strip that shows tick indicators, the clip preview and
-     * timeline markers, and which is reserved for scrubbing the cursor. Both views
-     * keep their keyframes out from under it (the dope sheet's rows start below it,
-     * the curve editor clips its points at its edge), so nothing there is pickable:
-     * a press scrubs, and no value preview is offered.
-     */
     private boolean isRulerScrubZone(UIContext context)
     {
         return context.mouseY < TimelineRulerRenderer.getRulerBottom(this.graphArea);
@@ -1585,10 +1552,6 @@ public class UIKeyframes extends UIElement
 
         if (pair != null && pair.b == KeyframeType.SUMMARY)
         {
-            /* A summary keyframe stands for its whole column — every keyframe in the
-             * group at that tick: select the column, then fall through to the same drag
-             * setup a regular keyframe press gets. Like a regular keyframe, pressing an
-             * already fully selected column keeps the wider selection draggable. */
             UIKeyframeGroup group = this.currentGraph.getGroup(context.mouseY);
 
             if (group != null)
@@ -1622,9 +1585,6 @@ public class UIKeyframes extends UIElement
 
             this.pickKeyframe(found);
         }
-
-        /* A press on empty space deliberately leaves the selection alone
-         * (deselecting is Ctrl+D) — it only arms a scrub/pan drag below */
 
         if (!this.selecting)
         {
@@ -1769,14 +1729,6 @@ public class UIKeyframes extends UIElement
         this.currentGraph.renderTopmostKeyframes(context);
         this.renderOperationCard(context);
     }
-
-    /**
-     * Claim this frame's tooltip when the mouse rests on a keyframe: the keyframe's
-     * value preview then renders at the end of the frame like any other tooltip
-     * (see {@link #renderTooltip(UIContext, Area)}), on top of the whole editor.
-     * Only an idle hover previews — ongoing gestures (dragging, marquee selection,
-     * panning, scaling, stacking) have their own feedback and would fight the card.
-     */
     private void updateKeyframeTooltip(UIContext context)
     {
         this.previewKeyframe = null;
@@ -1841,22 +1793,6 @@ public class UIKeyframes extends UIElement
 
         super.renderTooltip(context, area);
     }
-
-    /**
-     * A cursor card with the live numbers of the ongoing timeline operation,
-     * mirroring the gizmo's cursor cards — numbers only, no words:
-     *
-     * <ul>
-     * <li>scaling time — {@code x1.25, 40}: the applied factor and the scaled
-     * selection's tick span (after snapping);</li>
-     * <li>stacking — {@code 1, 3, 47}: the wheel-adjusted copy gap, how many
-     * repeats a click at the mouse would commit, and the resulting total span;</li>
-     * <li>dragging keyframes — {@code +5}: the selection's tick offset;</li>
-     * <li>holding Alt over the timeline with a selection — {@code +12}: where the
-     * duplicate click would land, measured from the leftmost selected keyframe
-     * (the paste anchors its earliest keyframe at the clicked tick).</li>
-     * </ul>
-     */
     private void renderOperationCard(UIContext context)
     {
         String label = null;
@@ -1905,13 +1841,6 @@ public class UIKeyframes extends UIElement
 
         return max - min;
     }
-
-    /**
-     * The stack numbers at the current mouse: gap, repeats, resulting total span.
-     * Computed over the selection's global bounds — the commit works per sheet, so
-     * multi-track stacks whose tracks span different ranges can deviate; the card
-     * shows the overall picture.
-     */
     private String getStackCard(UIContext context)
     {
         float min = Float.MAX_VALUE;
@@ -2019,9 +1948,6 @@ public class UIKeyframes extends UIElement
         }
         else if (this.dragging == 1)
         {
-            /* Keyframes move only when the press landed on one — a selection now
-             * survives empty-space presses, so an empty-space drag must keep
-             * scrubbing/panning instead of dragging whatever stayed selected */
             if (this.draggingData != null && this.currentGraph.getSelected() != null)
             {
                 this.currentGraph.dragKeyframes(context, this.draggingData, this.originalX, this.originalY, this.originalT, this.originalV);
@@ -2070,10 +1996,6 @@ public class UIKeyframes extends UIElement
 
         state.extra.putDouble("x_min", this.xAxis.getMinValue());
         state.extra.putDouble("x_max", this.xAxis.getMaxValue());
-
-        /* The track the curve editor is open on, so undo comes back to the same
-         * view instead of wherever the editor happens to be — no key means the
-         * snapshot was taken on the dope sheet */
         if (this.isEditing())
         {
             UIKeyframeSheet sheet = this.currentGraph.getLastSheet();
@@ -2085,9 +2007,6 @@ public class UIKeyframes extends UIElement
         }
 
         this.currentGraph.saveState(state.extra);
-
-        /* Read off the dope sheet, which owns every row in both views — the curve
-         * editor's own list is just the one track it edits */
         for (UIKeyframeSheet sheet : this.dopeSheet.getSheets())
         {
             state.selected.put(sheet.id, new ArrayList<>(sheet.selection.getIndices()));

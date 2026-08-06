@@ -6,16 +6,6 @@ import mchorse.bbs_mod.ui.framework.elements.buttons.UIIcon;
 import mchorse.bbs_mod.ui.utils.Area;
 import mchorse.bbs_mod.ui.utils.icons.Icon;
 import mchorse.bbs_mod.utils.Direction;
-
-/**
- * The invisible strip along a keyframe view's right edge, where one click
- * switches the view: the dope sheet opens the hovered row's curve editor, the
- * curve editor goes back to the dope sheet. It has no permanent visuals — a
- * highlight bar with an icon shows up only while the mouse rests on it.
- *
- * Both views hit-test and draw it through here, so the two ends of the trip
- * behave the same and, on either end, what is drawn is exactly what a click does.
- */
 public class KeyframeEditStrip
 {
     /** Width of the strip, measured in from the right edge of the view's graph area. */

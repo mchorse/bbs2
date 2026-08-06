@@ -67,14 +67,6 @@ import java.util.HashMap;
 import java.util.Map;
 import java.util.function.Consumer;
 import java.util.function.Supplier;
-
-/**
- * The model editor's viewport: renders the working-copy model instance with
- * an orbit camera. In model mode it also hosts the transform gizmo and bone
- * picking — the model and the gizmo handles render into a picking stencil
- * every frame (the model block panel's UI-space stencil pattern), clicking a
- * bone selects it and the gizmo handles/hotkeys drag the group's transform.
- */
 public class UIModelEditorRenderer extends UIModelRenderer implements GizmoViewport
 {
     private ModelInstance model;
@@ -98,13 +90,6 @@ public class UIModelEditorRenderer extends UIModelRenderer implements GizmoViewp
     private final MatrixCache equipmentBones = new MatrixCache();
     private Supplier<Boolean> showArmor = () -> false;
     private Supplier<Boolean> showItems = () -> false;
-
-    /* First-person preview (configuration mode's first-person tab): while active,
-     * the orbit viewport is replaced by a first-person view of the configured arm
-     * — the fixed 70° hand camera plus the vanilla rest-pose arm placement, then
-     * BBS's own renderArm recipe (a Y flip, the slot transform, only the slot's
-     * subtree visible). One hand at a time; picking, the gizmo and orbit input are
-     * all off while it's active. */
     private Supplier<Boolean> firstPerson = () -> false;
     private Supplier<ArmorSlot> firstPersonSlot = () -> null;
     private Supplier<Boolean> firstPersonMainHand = () -> true;
@@ -125,8 +110,6 @@ public class UIModelEditorRenderer extends UIModelRenderer implements GizmoViewp
     private final StencilMap gizmoStencilMap = new StencilMap();
     private final GizmoInteraction gizmo = new GizmoInteraction(this);
     private final Matrix4f gizmoProjection = new Matrix4f();
-
-    /** Marker form for the stencil map — picked pairs with this form are bones of the edited model. */
     private final ModelForm pickingForm = new ModelForm();
 
     public UIModelEditorRenderer()
@@ -151,15 +134,6 @@ public class UIModelEditorRenderer extends UIModelRenderer implements GizmoViewp
         this.showArmor = showArmor;
         this.showItems = showItems;
     }
-
-    /**
-     * Hook up the first-person preview: while {@code active} reports true (the
-     * first-person config tab is open), the orbit viewport is replaced by a
-     * first-person view of the configured arm — {@code slot} is the active hand's
-     * attachment slot and {@code mainHand} which arm it is (its rest placement is
-     * mirrored on X for the off hand). Picking, the gizmo and orbit input are all
-     * off while it's active.
-     */
     public void setupFirstPersonPreview(Supplier<Boolean> active, Supplier<ArmorSlot> slot, Supplier<Boolean> mainHand)
     {
         this.firstPerson = active;
@@ -182,36 +156,14 @@ public class UIModelEditorRenderer extends UIModelRenderer implements GizmoViewp
     {
         return this.model;
     }
-
-    /**
-     * Flag the per-element picking buffers for a rebuild — call after any
-     * geometry change (the same trigger as {@code ModelEditorData.rebuildBuffers}).
-     * The rebuild itself happens lazily in the next picking pass, on the render
-     * thread.
-     */
     public void markPickingDirty()
     {
         this.pickingDirty = true;
     }
-
-    /**
-     * Hook that poses the model for this frame after the bind pose reset —
-     * the sneaking pose preview in configuration mode, the playing animation
-     * in animation mode. Null (or a no-op) keeps the plain bind pose.
-     */
     public void setPosePreparer(Consumer<ModelInstance> posePreparer)
     {
         this.posePreparer = posePreparer;
     }
-
-    /**
-     * Hook up the interaction: whether picking/gizmo are active at all, which
-     * group the gizmo edits, the transform editor it drags, what happens when
-     * a bone gets clicked, and whether the gizmo edits an animation channel
-     * (as opposed to the bone's rest transform) — the latter flips the sign
-     * convention the translate Jacobian must use (see
-     * {@link #computeGroupJacobianMatrix}).
-     */
     public void setupGizmo(Supplier<Boolean> interactive, Supplier<ModelGroup> group, Supplier<UIGizmoTransformEditor> transform, Consumer<String> bonePicker, Supplier<Boolean> channelSpace)
     {
         this.interactive = interactive;
@@ -220,28 +172,6 @@ public class UIModelEditorRenderer extends UIModelRenderer implements GizmoViewp
         this.bonePicker = bonePicker;
         this.gizmoChannelSpace = channelSpace;
     }
-
-    /**
-     * Mint a bare (invisible) gizmo controller wired to this viewport's drag
-     * source: it drives the rendered gizmo from keybinds and handles with no
-     * trackpad rows of its own. Every host in the model editor — the group,
-     * cube and mesh sections in model mode, the sneaking-pose and armor/item
-     * slot editors in config mode — needs the same three bits of wiring, so
-     * this hands them out in one call:
-     *
-     * <ul>
-     *   <li>{@code gate} gates the G/S/R keybinds, so several controllers can
-     *   coexist in one element tree and only the one whose selection is live
-     *   responds (see {@link UIGizmoTransformEditor#enableHotkeys(Supplier)});</li>
-     *   <li>{@code onChange} is the post-edit callback; the pre-edit one is a
-     *   no-op, as these hosts edit a proxy transform in place;</li>
-     *   <li>the hotkey drag is always this renderer's {@link #buildGizmoDrag()}.</li>
-     * </ul>
-     *
-     * <p>The caller adds the controller to its own tree and may chain the
-     * optional {@link UIGizmoTransformEditor#editStart(Runnable)} and
-     * {@link UIGizmoTransformEditor#disableCtrlUniformScale()} hooks.</p>
-     */
     public UIGizmoTransformEditor createGizmoController(Supplier<Boolean> gate, Runnable onChange)
     {
         UIGizmoTransformEditor gizmo = new UIGizmoTransformEditor();
@@ -264,32 +194,10 @@ public class UIModelEditorRenderer extends UIModelRenderer implements GizmoViewp
         this.elementPickable = pickable;
         this.elementPicker = picker;
     }
-
-    /**
-     * Whether the gizmo edits a pivoted element (a cube or a mesh) rather than a
-     * group. When true the gizmo sits at the element's pivot and its transform
-     * editor drives the element's own move/rotate — read straight off the active
-     * transform's proxy (translate = pivot in model units, rotate = radians), so
-     * cubes and meshes share the same placement and drag math. The owning group
-     * still comes from {@code gizmoGroup}.
-     */
     public void setGizmoElement(Supplier<Boolean> element)
     {
         this.gizmoElement = element;
     }
-
-    /**
-     * Whether the gizmo edits a configured armor/item slot's transform (configuration
-     * mode's armor / held-items tabs). When {@code slot} is true the gizmo sits where
-     * the gear renders — the slot's bone matrix plus the slot's own offset — and its
-     * transform editor drives the slot's {@link Transform} directly (translate in
-     * blocks, rotate in radians). The slot's bone comes from {@code gizmoGroup}.
-     *
-     * <p>{@code item} distinguishes a held-item slot from an armor one: held items are
-     * placed on their bone through an extra frame ({@code rotateX(90)·rotateY(180)·
-     * translate(0,0.125,0)}, see {@link ModelEquipmentRenderer#renderItems}) that armor
-     * does not have, so the gizmo must carry it too or its axes come out swapped.</p>
-     */
     public void setupArmorSlotGizmo(Supplier<Boolean> slot, Supplier<Boolean> item)
     {
         this.gizmoArmorSlot = slot;
@@ -377,12 +285,6 @@ public class UIModelEditorRenderer extends UIModelRenderer implements GizmoViewp
         {
             RenderSystem.enableCull();
         }
-
-        /* Equipment renders AFTER the model's lightmap/overlay/blend are torn down —
-         * exactly as ModelFormRenderer does. The vanilla armor cutout layer re-enables
-         * the lightmap in its own phase, which only rebinds the correct texture if the
-         * manager was disabled first (else the armor samples whatever the model shader
-         * left bound and comes out unlit/invisible). Still inside the Y-flipped stack. */
         this.renderEquipmentPreview(stack);
 
         stack.pop();
@@ -395,25 +297,10 @@ public class UIModelEditorRenderer extends UIModelRenderer implements GizmoViewp
 
         if (this.firstPerson.get())
         {
-            /* The first-person arm renders in view space at the camera origin, like
-             * the game's hand pass (matrices.loadIdentity()). Override the orbit
-             * camera to identity here — after super set the fixed 70° perspective —
-             * without touching the persisted orbit rotation/distance, so the other
-             * tabs' orbit view is preserved when switching back. */
             this.camera.view.identity();
             this.camera.position.set(0, 0, 0);
         }
     }
-
-    /**
-     * Render the configured first-person arm the way the game does: the vanilla
-     * rest-pose hand placement ({@code HeldItemRenderer.renderArmHoldingItem} with
-     * no swing or equip offset), then BBS's own recipe from {@code
-     * ModelFormRenderer.renderArm} — a Y flip, the slot transform, and only the
-     * slot's bone subtree visible. The camera is the fixed 70° hand view (set up in
-     * {@link #setupViewport}), so the arm sits where it will in first person and the
-     * slot transform can be dialled in against a faithful preview.
-     */
     private void renderFirstPersonArm(UIContext context, ModelInstance model)
     {
         ArmorSlot slot = this.firstPersonSlot.get();
@@ -467,15 +354,6 @@ public class UIModelEditorRenderer extends UIModelRenderer implements GizmoViewp
             RenderSystem.enableCull();
         }
     }
-
-    /**
-     * The vanilla first-person arm placement at rest — {@code HeldItemRenderer.
-     * renderArmHoldingItem} with swing and equip progress zero (the empty-hand
-     * arm). {@code mainHand} picks the arm side; the terms are mirrored on X for
-     * the off hand. This is the transform the game has applied by the time it calls
-     * {@code PlayerEntityRenderer.renderArm} (which BBS hooks), so reproducing it
-     * makes the preview match first person.
-     */
     private void applyFirstPersonArmPlacement(MatrixStack stack, boolean mainHand)
     {
         float f = mainHand ? 1F : -1F;
@@ -570,15 +448,6 @@ public class UIModelEditorRenderer extends UIModelRenderer implements GizmoViewp
             return ignoreMaterials ? fallback : model.getMaterialTexture(material, fallback);
         });
     }
-
-    /**
-     * Render the sample gear onto the model's configured armor / item slots while
-     * the matching config tab is open. Mirrors {@code ModelFormRenderer}'s
-     * equipment pass — capture the bone matrices, then place each piece at its
-     * slot bone — and runs inside the same Y-flipped stack the model drew in.
-     * Needs a client world (the vanilla armor renderer reads its registry for
-     * trims, the item renderer wants one), so it no-ops without one.
-     */
     private void renderEquipmentPreview(MatrixStack stack)
     {
         boolean armor = this.showArmor.get();
@@ -677,35 +546,10 @@ public class UIModelEditorRenderer extends UIModelRenderer implements GizmoViewp
 
         return renderer;
     }
-
-    /**
-     * The group's rotation PIVOT matrix (its on-screen position), in the model's
-     * pre Y-flip space, with this frame's pose applied. The walk captures the
-     * origin BEFORE the pivot move, and that pre-pivot origin does not shift with
-     * the group's own translate (translateGroup uses current − initial, which is
-     * invariant when the Jacobian perturbs initial). Adding the group's translate
-     * offset — exactly as CubicRenderer's attachment matrices do — moves it to
-     * the real pivot, which is both where the gizmo belongs and the point whose
-     * motion makes the translate Jacobian non-degenerate.
-     */
     private Matrix4f computeGroupMatrix(ModelGroup group)
     {
         return this.computeGroupPivotMatrix(group, false);
     }
-
-    /**
-     * A pivoted element's (cube or mesh) pivot matrix (pre Y-flip): its owning
-     * group's full render matrix — where the element is actually drawn —
-     * translated to the element's pivot, read off the active transform's proxy
-     * (translate = pivot in model units, rotate = radians). In LOCAL space it's
-     * also turned by the element's own rotation, so the gizmo's handles and rings
-     * sit on the element's own axes (rotate it and the gizmo rotates with it); in
-     * PARENT/WORLD space the rotation is skipped so the handles stay on the owning
-     * group's (parent) axes. The translate Jacobian always maps to group space, so
-     * dragging a handle moves the element along whichever axis the space picked.
-     * The rotation is applied about the pivot, so it doesn't shift the gizmo's
-     * origin (still the pivot the Jacobian samples).
-     */
     private Matrix4f computeElementMatrix(ModelGroup group)
     {
         UIGizmoTransformEditor editor = this.gizmoTransform.get();
@@ -729,32 +573,12 @@ public class UIModelEditorRenderer extends UIModelRenderer implements GizmoViewp
 
         return pivot;
     }
-
-    /**
-     * Whether the element gizmo orients to the element's OWN rotation. Only LOCAL space
-     * does (the cube's rotated axes); PARENT keeps the owning group's axes and
-     * WORLD the world axes — for this editor both of those are the group frame, so
-     * neither applies the cube's own rotation. Matches {@link TransformSpace}: LOCAL
-     * = own axes, PARENT = parent axes, WORLD = world axes.
-     */
     private boolean gizmoCubeLocalSpace()
     {
         UIGizmoTransformEditor editor = this.gizmoTransform.get();
 
         return editor != null && editor.getSpace() == TransformSpace.LOCAL;
     }
-
-    /**
-     * The same pivot matrix, but for the translate Jacobian. The pre-pivot
-     * origin is invariant when the Jacobian perturbs {@code group.initial}, so
-     * the pivot offset added here is what makes the Jacobian non-degenerate —
-     * which means it must move the way the EDITED translate actually moves the
-     * bone. When editing an animation channel the renderer applies it through
-     * {@code ICubicRenderer.translateGroup}, which negates local X (while
-     * {@code moveToGroupPivot}, used for the rest transform in model mode, does
-     * not). Matching that sign here is what keeps X drags — and the X part of
-     * screen-space translate — from coming out flipped.
-     */
     private Matrix4f computeGroupJacobianMatrix(ModelGroup group)
     {
         return this.computeGroupPivotMatrix(group, this.gizmoChannelSpace.get());
@@ -795,17 +619,6 @@ public class UIModelEditorRenderer extends UIModelRenderer implements GizmoViewp
 
         return pose;
     }
-
-    /**
-     * A configured armor/item slot's gizmo matrix (pre Y-flip): its bone's pose matrix,
-     * turned by the equipment render's own Y flip (the gear renders on captureMatrices'
-     * bone matrix, which bakes a second rotateY(PI)), then — for a held item — the extra
-     * item frame, then offset by the slot's own transform. That transform is edited in
-     * the equipment renderer's units — translate in blocks (no /16), rotate in radians —
-     * so it maps 1:1 to how ModelEquipmentRenderer places the piece. LOCAL space also
-     * turns the gizmo by the slot's rotation so the handles ride the gear; PARENT/WORLD
-     * keep the bone's axes.
-     */
     private Matrix4f computeArmorSlotMatrix(ModelGroup group)
     {
         UIGizmoTransformEditor editor = this.gizmoTransform.get();
@@ -835,15 +648,6 @@ public class UIModelEditorRenderer extends UIModelRenderer implements GizmoViewp
 
         return pose;
     }
-
-    /**
-     * The extra placement a held item gets on its bone before its slot transform, on top
-     * of the shared armor/bone frame — {@code rotateX(90)·rotateY(180)·translate(0,0.125,0)},
-     * lifted verbatim from {@link ModelEquipmentRenderer#renderItems}. Armor skips it (it
-     * only adds a post-transform {@code rotateX(180)} to the mesh, which the slot frame
-     * ignores). Without this the item gizmo runs in the armor frame, so its X reads
-     * inverted and Y/Z swap — the "swapped gizmo" symptom.
-     */
     private void applyItemSlotFrame(Matrix4f matrix)
     {
         matrix.rotateX(MathUtils.toRad(90F));
@@ -863,7 +667,6 @@ public class UIModelEditorRenderer extends UIModelRenderer implements GizmoViewp
 
         if (firstPerson)
         {
-            /* the preview is a fixed, non-interactive view — no picking, gizmo or hover */
             this.gizmoStencil.clearPicking();
             this.renderFirstPersonHint(context);
 
@@ -922,15 +725,6 @@ public class UIModelEditorRenderer extends UIModelRenderer implements GizmoViewp
 
         context.batcher.hoverLabel(context, this.area, bone);
     }
-
-    /**
-     * Highlight whatever the picking stencil resolved under the cursor — a
-     * hovered bone or gizmo handle — by repainting the picking framebuffer
-     * through the picker-preview shader, which recolours the pixels matching
-     * the picked index. The same overlay the film/form/model-block editors draw
-     * (it was missing here entirely). Not gated on the gizmo being shown, so a
-     * bone highlights on hover before it's ever selected.
-     */
     private void renderGizmoHover(UIContext context)
     {
         if (!this.interactive.get() || !this.gizmoStencil.hasPicked())
@@ -1000,10 +794,6 @@ public class UIModelEditorRenderer extends UIModelRenderer implements GizmoViewp
         }
 
         this.gizmoStencilMap.setup();
-
-        /* The base id pickable objects are numbered from — the picker shader adds
-         * each object's index to it, so the stencil render must colour with the
-         * same base. Captured before the map's running index advances. */
         int pickingBase = this.gizmoStencilMap.objectIndex;
 
         this.elementIndexMap.clear();
@@ -1069,14 +859,6 @@ public class UIModelEditorRenderer extends UIModelRenderer implements GizmoViewp
         MatrixStackUtils.restoreMatrices();
         RenderSystem.depthFunc(GL11.GL_ALWAYS);
     }
-
-    /**
-     * Draw the whole model into the picking framebuffer with the index picker
-     * shader, colouring every bone with {@code Target + group.index}: {@code Target}
-     * is the base the pick map numbers bones from, so it must be set here or the
-     * ids won't match the map (it otherwise carries over from an unrelated pass and
-     * every bone resolves to the wrong entry — or none).
-     */
     private void renderStencilModel(UIContext context, int pickingBase)
     {
         MatrixStack stack = this.beginStencilPass(context);
@@ -1145,7 +927,6 @@ public class UIModelEditorRenderer extends UIModelRenderer implements GizmoViewp
     {
         if (this.firstPerson.get())
         {
-            /* the first-person preview is a fixed camera — no orbit, picking or gizmo */
             return false;
         }
 
@@ -1239,13 +1020,6 @@ public class UIModelEditorRenderer extends UIModelRenderer implements GizmoViewp
             this.selectPicked(bone);
         }
     }
-
-    /**
-     * Route a viewport click that landed on the bone {@code bone}. In model mode
-     * a plain click drills into the individual cube/mesh the picking stencil
-     * resolved under the cursor ({@link #elementIndexMap}); holding shift — or any
-     * other mode — selects the bone/group itself.
-     */
     private void selectPicked(String bone)
     {
         if (this.elementPickable.get() && !Window.isShiftPressed())
@@ -1262,14 +1036,6 @@ public class UIModelEditorRenderer extends UIModelRenderer implements GizmoViewp
 
         this.bonePicker.accept(bone);
     }
-
-    /**
-     * Ray-drag context for the group gizmo. Group transforms live in model
-     * units (16 per block) inside the parent's space, so translation deltas
-     * are mapped through a numerically sampled Jacobian, and the rotation
-     * axes are recovered from the group's actual pivot matrix — both sampled
-     * by re-walking the model's matrices with the transform perturbed.
-     */
     public GizmoDrag buildGizmoDrag()
     {
         ModelGroup group = this.gizmoGroup.get();
@@ -1307,14 +1073,6 @@ public class UIModelEditorRenderer extends UIModelRenderer implements GizmoViewp
 
         return drag;
     }
-
-    /**
-     * Ray-drag context for a pivoted element's (cube or mesh) gizmo. The edited
-     * transform is the element's proxy — its {@code translate} is the pivot (in
-     * model units, so /16 to reach the world) and its {@code rotate} the element's
-     * own euler — both mapped through the owning group's render frame. Translate
-     * moves the whole element; rotate spins it about its pivot.
-     */
     private GizmoDrag buildElementGizmoDrag(GizmoDrag drag, Model model, ModelGroup group)
     {
         UIGizmoTransformEditor editor = this.gizmoTransform.get();
@@ -1326,13 +1084,6 @@ public class UIModelEditorRenderer extends UIModelRenderer implements GizmoViewp
         }
 
         Matrix4f world = new Matrix4f().rotateY(MathUtils.PI).mul(this.walkGroupMatrices(model).matrices.get(group.index));
-
-        /* Orient the handles from the CURRENT space here, not off the last-rendered
-         * gizmo: a hotkey op forces WORLD before the next frame draws, so the
-         * rendered placement still carries the previous space's rotation for a
-         * frame — reading it would drag along stale local axes while the space
-         * already reads WORLD. LOCAL follows the cube's own rotation; WORLD/PARENT
-         * stay on the owning group's axes. */
         Matrix4f oriented = this.gizmoCubeLocalSpace() ? this.cubeWorldRotation(world, transform) : new Matrix4f(world);
 
         this.setNormalizedAxes(drag.gizmoWorldAxes, oriented);
@@ -1348,15 +1099,6 @@ public class UIModelEditorRenderer extends UIModelRenderer implements GizmoViewp
 
         return drag;
     }
-
-    /**
-     * Ray-drag context for a configured armor/item slot's gizmo. The edited transform is
-     * the slot's own {@link Transform}: {@code translate} is the slot offset in blocks (the
-     * equipment renderer applies it with no /16) and {@code rotate} the slot's euler, both
-     * mapped through the slot's bone frame — its pose matrix plus the equipment render's own
-     * Y flip, and for a held item the extra item frame (see {@link #computeArmorSlotMatrix}).
-     * Translate moves the gear, rotate spins it about the slot origin.
-     */
     private GizmoDrag buildArmorSlotGizmoDrag(GizmoDrag drag, ModelGroup group)
     {
         UIGizmoTransformEditor editor = this.gizmoTransform.get();
@@ -1422,23 +1164,12 @@ public class UIModelEditorRenderer extends UIModelRenderer implements GizmoViewp
             .rotateY(transform.rotate.y)
             .rotateX(transform.rotate.x);
     }
-
-    /**
-     * The group's pivot matrix in the viewport's world space (Y-flip
-     * included), recomputed from the model's current transforms. Position only —
-     * feeds the translate Jacobian.
-     */
     private Matrix4f sampleGroupOrigin(ModelGroup group)
     {
         Matrix4f origin = this.computeGroupJacobianMatrix(group);
 
         return origin == null ? new Matrix4f() : new Matrix4f().rotateY(MathUtils.PI).mul(origin);
     }
-
-    /**
-     * The group's full matrix (rotation included) in the viewport's world space
-     * — feeds the rotation axes, which need the bone's own orientation.
-     */
     private Matrix4f sampleGroupPose(ModelGroup group)
     {
         Matrix4f pose = this.computeGroupPoseMatrix(group);

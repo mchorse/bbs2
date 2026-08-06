@@ -37,15 +37,6 @@ import java.util.zip.ZipFile;
  */
 public class FFMpegInstaller implements Runnable
 {
-    /**
-     * SHA-256 of the pinned build the "bbs.ui.ffmpeg.url" language string points
-     * at. Gyan's versioned release packages stay up indefinitely (unlike the
-     * moving "release-essentials" alias or BtbN's pruned autobuilds), and the
-     * essentials build has everything BBS' default arguments need (libx264 +
-     * aac). To move to another build, replace the URL in BOTH language files
-     * and this SHA-256 together — the checksum is what keeps a stale or
-     * tampered URL from installing a wrong binary.
-     */
     public static final String DOWNLOAD_SHA256 = "16b3314e8d6b8799411840547c0c8fa35786d30136c02be09db76b40f6eb72e8";
 
     /**
@@ -88,14 +79,6 @@ public class FFMpegInstaller implements Runnable
 
         return current;
     }
-
-    /**
-     * Notification pump, ticked from BBSModClient's client tick handler. The
-     * download outlives the overlay panel that started it, so this keeps a
-     * persistent progress notification up in whatever BBS menu is currently
-     * open, and announces the final outcome once — even when the installation
-     * finished while no menu was around to see it.
-     */
     public static void update()
     {
         FFMpegInstaller installer = current;

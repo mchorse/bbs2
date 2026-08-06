@@ -25,20 +25,6 @@ import java.util.Collections;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
-
-/**
- * Per-element render buffers for the model editor's viewport picking. The game's
- * shared VAOs bake one buffer per group per material, so a whole group can only
- * carry a single stencil id; this instead bakes ONE {@link ModelVAO} per cube and
- * per mesh, letting each element be drawn into the picking stencil with its own
- * index. That is what lets a viewport click resolve to an individual cube or mesh
- * (see {@link UIModelEditorRenderer}) at VAO speed, with no per-frame CPU
- * re-tessellation.
- *
- * <p>Geometry is baked in group-local space — only the element's own pivot
- * rotation applied, exactly like {@code CubicVAOBuilderRenderer} — and the owning
- * group's transform is layered on by the render walk.</p>
- */
 public class ModelEditorPickingVAOs
 {
     /** One pickable element: a cube or mesh (exactly one non-null), its group and its baked buffer. */
@@ -57,8 +43,6 @@ public class ModelEditorPickingVAOs
             this.vao = vao;
         }
     }
-
-    /** Elements in render-walk order — the same order the picking stencil assigns indices in. */
     private final List<Element> elements = new ArrayList<>();
     private final Map<ModelGroup, List<Element>> byGroup = new HashMap<>();
 
@@ -109,12 +93,6 @@ public class ModelEditorPickingVAOs
         this.elements.add(element);
         this.byGroup.computeIfAbsent(group, (k) -> new ArrayList<>()).add(element);
     }
-
-    /**
-     * Bakes one VAO per element in group-local space, mirroring the geometry
-     * baking of {@code CubicVAOBuilderRenderer} but without merging elements by
-     * material — every cube and mesh keeps its own buffer for per-element picking.
-     */
     private class Builder implements ICubicRenderer
     {
         private final Vector3f normal = new Vector3f();

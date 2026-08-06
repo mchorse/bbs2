@@ -5,23 +5,6 @@ import mchorse.bbs_mod.ui.framework.elements.UISection;
 import mchorse.bbs_mod.ui.framework.elements.input.gizmo.UIGizmoTransformEditor;
 import mchorse.bbs_mod.ui.model_editor.model.UIModelModeEditor;
 import mchorse.bbs_mod.utils.pose.Transform;
-
-/**
- * A property editor for one selectable element kind (group, cube or mesh): a
- * {@link UISection} of numeric rows plus a bare {@link UIGizmoTransformEditor}
- * that drags the same element in the viewport, both reading and writing one
- * {@code T}. The gizmo edits a scratch {@link #proxy} transform (translate in
- * model units, rotate in radians) that is loaded from the element on selection
- * and re-loaded after every numeric edit, then applied back on every drag.
- *
- * <p>This base owns that plumbing — the on/off {@link #bind(Object)} protocol
- * and the proxy round-trip, which was copy-pasted per kind — so a concrete kind
- * supplies only its rows and the four data mappings ({@link #bindRows},
- * {@link #syncProxy}, {@link #applyGizmo}, {@link #refreshRows}). The kinds
- * differ in what their rows are and what "translate" means (per the editor's
- * active tool), so those stay in the subclass. It holds the shared
- * {@link UIModelModeEditor} for its renderer, tool and geometry helpers.</p>
- */
 public abstract class UIElementSection<T>
 {
     protected final UIModelModeEditor editor;
@@ -35,12 +18,6 @@ public abstract class UIElementSection<T>
     protected UIElementSection(UIModelModeEditor editor, IKey title, String rememberId)
     {
         this.editor = editor;
-
-        /* Bare controller whose keys are live only while this kind is the current
-         * selection, so the kinds' gizmos never fight — bind() sets bound on every
-         * selection change, so bound != null is exactly "this kind is selected". Ctrl
-         * stays per-axis in model mode. The applyGizmo method ref resolves when the
-         * drag fires (post-construction), so passing it from here is safe. */
         this.gizmo = editor.panel.renderer
             .createGizmoController(() -> this.bound != null, this::applyGizmo)
             .disableCtrlUniformScale();

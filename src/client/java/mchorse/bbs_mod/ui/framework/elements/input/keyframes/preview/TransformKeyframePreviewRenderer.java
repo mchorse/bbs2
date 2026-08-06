@@ -5,12 +5,6 @@ import mchorse.bbs_mod.ui.framework.elements.utils.FontRenderer;
 import mchorse.bbs_mod.utils.MathUtils;
 import mchorse.bbs_mod.utils.colors.Colors;
 import mchorse.bbs_mod.utils.pose.Transform;
-
-/**
- * Preview for transform (and pose transform) keyframes: three rows —
- * translate, scale, rotate — of XYZ numbers colored by axis (X red, Y green,
- * Z blue). Rotation is shown in degrees, matching the transform trackpads.
- */
 public class TransformKeyframePreviewRenderer implements IKeyframePreviewRenderer<Transform>
 {
     private static final int COLUMN_GAP = 4;

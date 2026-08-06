@@ -223,11 +223,6 @@ public class UIPickableFormRenderer extends UIFormRenderer implements GizmoViewp
         }
 
         this.gizmo.update(context);
-
-        /* Undo the state application preFormRender laid down, now that everything that
-         * reads the posed form (render, gizmo origin, pick stencil) has run — mirrors the
-         * runtime's applyStates/unapplyStates so the state's transient overrides don't
-         * persist between frames. */
         this.formEditor.postFormRender(this.form);
     }
 

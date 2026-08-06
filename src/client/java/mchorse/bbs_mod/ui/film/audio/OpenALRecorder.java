@@ -14,11 +14,6 @@ public class OpenALRecorder implements Runnable
 {
     private static final int SAMPLE_RATE = 44100;
     private static final int FORMAT = AL10.AL_FORMAT_MONO16;
-    /* Capture ring buffer size, in samples. It must comfortably exceed the samples produced
-     * between two polls (SAMPLE_RATE * sleep), otherwise the device drops the overflow and the
-     * take ends up with fewer samples than real time — which, tagged at the full sample rate,
-     * plays back too fast. One second of headroom survives even a stalled poll (e.g. while the
-     * scene is playing back during the recording). */
     private static final int BUFFER_SAMPLES = SAMPLE_RATE;
 
     /** Rolling history of peak amplitudes (0..1) for the live waveform display. */
@@ -47,8 +42,6 @@ public class OpenALRecorder implements Runnable
     {
         this.running = false;
     }
-
-    /** Stop recording and discard the take — the wave is never delivered to the consumer. */
     public void cancel()
     {
         this.cancelled = true;
@@ -64,13 +57,6 @@ public class OpenALRecorder implements Runnable
     {
         return this.volume;
     }
-
-    /**
-     * Snapshot the rolling waveform history in chronological order (oldest first), reusing
-     * {@code out} when sized right. Returns {@code [peak, average]} amplitude arrays — the
-     * average is the darker inner envelope, like {@link mchorse.bbs_mod.audio.Waveform}.
-     * The recorder thread keeps appending, so this is synchronized against it.
-     */
     public synchronized float[][] getWaveform(float[][] out)
     {
         int n = this.waveformPeak.length;

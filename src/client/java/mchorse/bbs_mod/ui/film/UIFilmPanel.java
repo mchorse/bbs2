@@ -136,7 +136,6 @@ public class UIFilmPanel extends UIDataDashboardPanel<Film> implements IFlightSu
     private FilmLayoutCoordinator layoutCoordinator;
     /** Plain container cell hosting the mode-appropriate clip timeline (camera/action). */
     private UIElement clipEditorCell;
-    /** Single source of truth for the editing state; panels reconcile against it per frame. */
     private final FilmEditorContext state = new FilmEditorContext();
     /** Auto-key mode (runtime, session-only, off by default): when on, editing any bound field keyframes it at the playhead. */
     private boolean autoKey;
@@ -406,8 +405,6 @@ public class UIFilmPanel extends UIDataDashboardPanel<Film> implements IFlightSu
         this.cameraEditor.setVisible(hasFilm && clipCellActive && !replayMode);
         this.actionEditor.setVisible(hasFilm && clipCellActive && replayMode);
     }
-
-    /** The film editor's editing state (mode, selections); panels reconcile against it. */
     public FilmEditorContext getEditorState()
     {
         return this.state;
@@ -587,11 +584,6 @@ public class UIFilmPanel extends UIDataDashboardPanel<Film> implements IFlightSu
         {
             this.captureTimelineViewport(this.panels.get(index));
         }
-
-        /* Everything downstream (parameters tabs, Clip tab, dopesheet, timeline
-         * visibility) reconciles against the state on its own. The dopesheet gets an
-         * eager reconcile because the viewport hand-off below must land on the NEW
-         * mode's freshly built editor, not on the outgoing one. */
         this.state.setMode(element == this.replayEditor ? FilmEditorContext.Mode.REPLAY : FilmEditorContext.Mode.CAMERA);
         this.replayEditor.reconcile();
 
@@ -703,11 +695,6 @@ public class UIFilmPanel extends UIDataDashboardPanel<Film> implements IFlightSu
         public double action;
         public double replay;
     }
-
-    /**
-     * The inline form editor (the sections below the replay properties) while replay
-     * mode is active — the film viewport's gizmo and picking route to it.
-     */
     public UIFilmFormEditor getActiveFormEditor()
     {
         return this.parameters.getActiveFormEditor();
@@ -825,15 +812,6 @@ public class UIFilmPanel extends UIDataDashboardPanel<Film> implements IFlightSu
     public void appear()
     {
         super.appear();
-
-        /* appear() also fires while the dashboard is being lazily constructed (the
-         * teleport/record keybinds create it on first use), at which point there's no
-         * context and the editor isn't actually shown. Running the side effects below
-         * there leaks editor state into the plain world — most importantly it adds the
-         * film camera controller (runner) to the GLOBAL camera controller, which then
-         * hijacks the world view and is never removed (the screen is never closed),
-         * freezing the screen until another BBS screen resets the camera controller.
-         * So only do this once the panel is genuinely on screen. */
         if (this.getContext() == null)
         {
             return;
@@ -1040,7 +1018,6 @@ public class UIFilmPanel extends UIDataDashboardPanel<Film> implements IFlightSu
     {
         if (this.data != null && this.undoHandler.getUndoManager().undo(this.data))
         {
-            /* Undo can attach/remove tracks or swap forms — let track consumers reconcile */
             this.state.markTracksChanged();
             this.markDirty();
             this.closeMarkerPanels(true);
@@ -1081,13 +1058,6 @@ public class UIFilmPanel extends UIDataDashboardPanel<Film> implements IFlightSu
 
         UIOverlay.addOverlay(this.getContext(), new UIMarkerOverlayPanel(marker));
     }
-
-    /**
-     * Close open marker panels whose marker instance got orphaned — a structural
-     * undo/redo rebuilds the markers list from data, and a film switch replaces
-     * the whole tree. Leaf-value undos (tick/color) keep the instance, so panels
-     * survive those when {@code onlyDetached} is set.
-     */
     private void closeMarkerPanels(boolean onlyDetached)
     {
         UIContext context = this.getContext();
@@ -1370,10 +1340,6 @@ public class UIFilmPanel extends UIDataDashboardPanel<Film> implements IFlightSu
 
             Position current = new Position(this.getCamera());
             boolean check = this.flightEditTime.check();
-
-            /* Orbit flight is navigation rather than camera work — it flies the editor's own
-             * camera around and hands the view back to the rig on landing — so it leaves the
-             * camera clip alone; every other mode keeps writing the flown position into it */
             if (this.cameraEditor.getClip() != null && this.cameraEditor.isVisible() && this.controller.getPovMode() != UIFilmController.CAMERA_MODE_ORBIT)
             {
                 if (!this.lastPosition.equals(current) && check)

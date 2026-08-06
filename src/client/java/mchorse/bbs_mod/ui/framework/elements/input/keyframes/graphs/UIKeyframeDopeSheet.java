@@ -100,8 +100,6 @@ public class UIKeyframeDopeSheet implements IUIKeyframeGraph
         this.sheetYCache.clear();
         this.groupYCache.clear();
         this.dopeSheet.scrollSize = this.calculateLayout(this.elements, 0) + TOP_MARGIN;
-        /* Content just shrank/grew — keep the scroll within range (e.g. collapsing a group while
-         * scrolled to the bottom would otherwise leave the view stuck past the new end). */
         this.dopeSheet.clamp();
     }
 
@@ -554,13 +552,6 @@ public class UIKeyframeDopeSheet implements IUIKeyframeGraph
 
         return null;
     }
-
-    /**
-     * The group the mouse is inside: the one whose header row it is on, else the one owning the
-     * track row it is on. Null when it is over a top level row or over no row at all. Where
-     * {@link #getGroup(int)} answers "is this the group's own row", this answers "which group am
-     * I in" — what a whole-group operation (keying a column) needs.
-     */
     public UIKeyframeGroup getHoveredGroup(int mouseY)
     {
         UIKeyframeGroup group = this.getGroup(mouseY);
@@ -589,13 +580,6 @@ public class UIKeyframeDopeSheet implements IUIKeyframeGraph
 
         return this.keyframes.graphArea.ex() - scrollbar - KeyframeEditStrip.WIDTH;
     }
-
-    /**
-     * The row whose edit strip the mouse is on — the hot zone along the timeline's
-     * right edge that opens that row's curve editor, the same action as the context
-     * menu's "Edit track". Answers null for group header rows and for rows the curve
-     * editor can't show, on top of the shared guards in {@link KeyframeEditStrip}.
-     */
     private UIKeyframeSheet getEditStripSheet(UIContext context)
     {
         Area area = this.keyframes.graphArea;
@@ -633,9 +617,6 @@ public class UIKeyframeDopeSheet implements IUIKeyframeGraph
     @Override
     public Pair<Keyframe, KeyframeType> findKeyframe(int mouseX, int mouseY)
     {
-        /* Group rows carry the group's summary keyframes, one per column (distinct tick);
-         * the paired keyframe is only a representative of the hit column — its tick plus
-         * getGroup(mouseY) tell interactions which keyframes the summary stands for */
         UIKeyframeGroup group = this.getGroup(mouseY);
 
         if (group != null)
@@ -717,8 +698,6 @@ public class UIKeyframeDopeSheet implements IUIKeyframeGraph
 
         if (sheet != null)
         {
-            /* The keyframe may sit on a row hidden under a collapsed group (e.g. cycling
-             * from a summary selection) — expand its ancestors so the pick is visible */
             this.reveal(sheet);
 
             sheet.selection.add(keyframe);
@@ -825,15 +804,6 @@ public class UIKeyframeDopeSheet implements IUIKeyframeGraph
 
         return false;
     }
-
-    /**
-     * Selects a whole channel row from a click on its label in the sidebar, mirroring the
-     * multi-selection behaviour of a UIList: a plain click selects only this row, Ctrl toggles
-     * this row without disturbing the others, and Shift extends the selection across every row
-     * between the anchor (the last row picked without Shift) and this one. Selecting a row means
-     * selecting all of its keyframes, so the existing bulk operations — drag, delete, copy — then
-     * act on the entire row at once.
-     */
     private void selectRow(UIKeyframeSheet sheet)
     {
         boolean ctrl = Window.isCtrlPressed();
@@ -1193,10 +1163,6 @@ public class UIKeyframeDopeSheet implements IUIKeyframeGraph
 
             context.batcher.box(area.x, contentY, leftEx, area.ey(), BBSColors.color(BBSColors.a25(), Colors.A75));
         }
-
-        /* A zero (or negative) duration means "no fixed length" — an infinite
-         * timeline — so there is nothing past the end to shade. Mirrors the same
-         * guard the ruler (TimelineRulerRenderer) and renderBackground already use. */
         int duration = this.keyframes.getDuration();
 
         if (duration > 0)
@@ -1398,13 +1364,6 @@ public class UIKeyframeDopeSheet implements IUIKeyframeGraph
         this.renderSummary(context, builder, matrix, area, group, y);
         context.batcher.flushColorBatch(builder);
     }
-
-    /**
-     * Draw a group's summary keyframes on its header row: one square per column (per
-     * distinct tick used in the group), sized like a regular keyframe. Always squares —
-     * the header row itself is what marks them as summaries. A column renders as
-     * selected only when every keyframe at its tick is selected.
-     */
     private void renderSummary(UIContext context, BufferBuilder builder, Matrix4f matrix, Area area, UIKeyframeGroup group, int y)
     {
         if (y + this.trackHeight < area.y || y > area.ey())

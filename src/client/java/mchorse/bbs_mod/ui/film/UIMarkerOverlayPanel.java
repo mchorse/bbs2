@@ -52,13 +52,6 @@ public class UIMarkerOverlayPanel extends UIOverlayPanel
         this.content.add(UI.label(UIKeys.FILM_MARKER_TICK).marginTop(UIConstants.SECTION_GAP), this.tick);
         this.content.add(UI.label(UIKeys.FILM_MARKER_COLOR).marginTop(UIConstants.SECTION_GAP), this.color);
     }
-
-    /**
-     * Whether this panel's marker is still part of its film — a structural
-     * undo/redo rebuilds the markers list with fresh instances, orphaning the
-     * one held here (compared by identity: a recreated equal marker is still a
-     * different instance).
-     */
     public boolean isMarkerAttached()
     {
         Film film = Film.getFilm(this.marker);

@@ -6,13 +6,6 @@ import java.util.Objects;
 
 public abstract class  BaseValueBasic <T> extends BaseValue
 {
-    /**
-     * While set, {@link #get()} returns the static authored value even when a
-     * transient runtime value (an animation-evaluated override) is present. UI
-     * thumbnail previews flip this on around their render so they show forms in
-     * their authored state instead of whatever playhead frame the scene's
-     * animation evaluator last wrote onto the (shared) form instance.
-     */
     private static boolean freezeDuringUI;
 
     protected T value;

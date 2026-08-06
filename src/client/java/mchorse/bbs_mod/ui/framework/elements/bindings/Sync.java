@@ -7,25 +7,11 @@ import mchorse.bbs_mod.ui.framework.elements.utils.UIRenderable;
 
 import java.util.function.Consumer;
 import java.util.function.Supplier;
-
-/**
- * Keeps a bound widget's displayed value fresh. Attached as a child renderable
- * by the widget's bind(): every frame it resolves the binding and refreshes the
- * widget's display ONLY when something could have changed — the target swapped,
- * any value was edited (see {@link BaseValue#getRevision()}), or the binding's
- * tick moved — and the user isn't interacting with the widget. An idle frame
- * costs three compares: no evaluation, no boxing, no text formatting. While
- * busy, the cache is left unmarked so the pending change lands as soon as the
- * interaction ends.
- */
 public class Sync <T> extends UIRenderable
 {
     private final IBinding<T> binding;
     private final Supplier<Boolean> busy;
     private final Consumer<? super T> display;
-
-    /* What the widget last displayed — a re-read is due only when this triple
-     * stops matching */
     private BaseValueBasic<?> target;
     private long revision = -1;
     private float tick = Float.NaN;
@@ -38,11 +24,6 @@ public class Sync <T> extends UIRenderable
         this.busy = busy;
         this.display = display;
     }
-
-    /**
-     * Push the current value into the widget immediately — called at bind time
-     * so a freshly built panel doesn't display a default for its first frame.
-     */
     public void refresh()
     {
         this.check();

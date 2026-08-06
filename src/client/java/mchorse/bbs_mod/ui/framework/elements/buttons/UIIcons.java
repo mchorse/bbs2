@@ -15,12 +15,6 @@ import mchorse.bbs_mod.utils.colors.Colors;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.function.Consumer;
-
-/**
- * A horizontal row of selectable icons — an icon-based alternative to {@link UICirculate}. Each item
- * is an icon with its own tooltip; clicking an icon selects it (the active one is highlighted), and
- * the icon currently under the cursor shows its tooltip. Items split the element width evenly.
- */
 public class UIIcons extends UIClickable<UIIcons>
 {
     protected List<Item> items = new ArrayList<>();

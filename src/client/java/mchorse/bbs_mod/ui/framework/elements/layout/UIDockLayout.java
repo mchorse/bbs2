@@ -192,10 +192,6 @@ public class UIDockLayout extends UIElement
         {
             this.add(panel);
         }
-
-        /* Drag surfaces cover the whole panel while unlocked, so they sit right above the panels
-         * but BELOW the splitter handles (inserted before `borders`) and the tab bars — resizing
-         * and tab interaction must stay reachable in rearrange mode */
         for (UIDraggable handle : this.dragHandlesById.values())
         {
             this.add(handle);
@@ -1111,13 +1107,6 @@ public class UIDockLayout extends UIElement
             this.beginPanelDrag(panelId, this.armedMouseX, this.armedMouseY);
         }
     }
-
-    /**
-     * Re-resolve the drop target from the mouse position. Cells (layout-tree rectangles) tile the
-     * dock without gaps, so unlike hit-testing the inset panel areas there are no dead spots between
-     * panels, over tab bars or on splitters — every position maps to exactly one (cell, zone), which
-     * keeps the preview stable and drops reliable.
-     */
     private void updatePanelDrag(int mouseX, int mouseY)
     {
         this.dropCell = null;
@@ -1270,12 +1259,6 @@ public class UIDockLayout extends UIElement
 
         this.startDropAnimation(dragId, fromX, fromY, fromW, fromH);
     }
-
-    /**
-     * Glide the released card into the panel's cell — its new home after a successful drop (the
-     * layout has already been rebuilt at this point), or its original cell when the drop changed
-     * nothing, which reads as the panel snapping back.
-     */
     private void startDropAnimation(String panelId, int fromX, int fromY, int fromW, int fromH)
     {
         DockStackInfo target = this.dockStackByPanelId.get(panelId);
@@ -1302,7 +1285,6 @@ public class UIDockLayout extends UIElement
         UIDraggable handle = new UIDraggable((context) -> this.handlePanelDragTick(panelId, context));
 
         handle.dragEnd(this::finishPanelDrag);
-        /* No visual of its own — the hand cursor and the drag card are the affordance */
         handle.hoverOnly().cursors(GLFW.GLFW_HAND_CURSOR, GLFW.GLFW_HAND_CURSOR).rendering((context) -> {});
 
         return handle;

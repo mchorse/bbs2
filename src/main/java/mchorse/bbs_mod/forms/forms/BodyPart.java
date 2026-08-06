@@ -70,10 +70,6 @@ public class BodyPart extends ValueGroup
 
     public void update(IEntity target)
     {
-        /* The stub entity detaches the body part's form from the target's motion state, but
-         * it has no world of its own. The world isn't motion, it's the environment the form
-         * lives in, so it gets mirrored from the target — otherwise world dependent forms
-         * (vanilla particles, physics collisions) silently do nothing inside body parts */
         this.entity.setWorld(target == null ? null : target.getWorld());
 
         if (this.form != null)

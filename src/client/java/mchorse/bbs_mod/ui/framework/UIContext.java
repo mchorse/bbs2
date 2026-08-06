@@ -55,16 +55,6 @@ public class UIContext implements IViewportStack
     private KeyAction keyAction = KeyAction.RELEASED;
 
     private char inputCharacter;
-
-    /**
-     * The key a keybind consumed, or {@code -1}. Minecraft reads characters from GLFW's
-     * char-mods callback, which — unlike the plain char callback — still reports Alt combos,
-     * so a keybind's own letter arrives as text right after the keybind ran. It then lands in
-     * whatever text field the keybind just opened (Alt + A opening the dope sheet's track
-     * picker typed an "a" into its search box). A character that belongs to a keybind is not
-     * text, so {@link UIBaseMenu#handleTextInput} drops it. Ctrl combos never get this far —
-     * GLFW filters their control codepoints out.
-     */
     private int keybindTypedKey = -1;
 
     /* Render states */

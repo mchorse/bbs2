@@ -92,14 +92,6 @@ public class BaseKeyframeFactoryValue <T> extends BaseValueBasic<T>
             this.postNotify();
         }
     }
-
-    /**
-     * Silently restore the default value and detach the track. Owners whose
-     * serialized form omits default-valued properties call this before
-     * re-reading data into a live instance, so what the data leaves out resets
-     * instead of keeping stale values. No notifications — this runs inside
-     * fromData, whose callers already wrap the change.
-     */
     public void resetToDefault()
     {
         if (this.track != null)
@@ -163,8 +155,6 @@ public class BaseKeyframeFactoryValue <T> extends BaseValueBasic<T>
     @Override
     public BaseType toData()
     {
-        /* An empty track doesn't drive anything, so it serializes compactly as
-         * if there were no track at all — keeping saves free of dead wrappers */
         if (this.isAnimated())
         {
             MapType wrapper = new MapType();

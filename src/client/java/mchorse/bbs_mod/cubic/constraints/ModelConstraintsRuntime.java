@@ -121,8 +121,6 @@ public final class ModelConstraintsRuntime
             group.current.rotate.x = MathUtils.clamp(group.current.rotate.x, minX, maxX);
             group.current.rotate.y = MathUtils.clamp(group.current.rotate.y, minY, maxY);
             group.current.rotate.z = MathUtils.clamp(group.current.rotate.z, minZ, maxZ);
-
-            /* Constraint finalizes in clamped euler — drop any composed orientation so the renderer uses it. */
             group.orient = null;
         }
     }

@@ -5,12 +5,6 @@ import mchorse.bbs_mod.utils.Axis;
 import mchorse.bbs_mod.utils.MathUtils;
 import org.joml.Matrix3f;
 import org.joml.Vector3f;
-
-/**
- * Pure rotation math shared between the {@link RotateGizmo} gestures and the numeric-apply path that
- * stays on {@link UIPropTransform}: continuous Euler decomposition, the per-channel Euler axes, and the
- * body-axis compose. Stateless — every input arrives as a parameter.
- */
 public class GizmoRotationMath
 {
     /**

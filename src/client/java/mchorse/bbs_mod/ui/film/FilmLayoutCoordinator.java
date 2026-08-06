@@ -20,22 +20,6 @@ import mchorse.bbs_mod.utils.presets.PresetManager;
 
 import java.util.HashSet;
 import java.util.List;
-
-/**
- * The film editor's layout configuration on top of the shared {@link UILayoutCoordinator}:
- * the camera/replay two-layout {@link ILayoutSource} binding (each sub-editor keeps its own
- * arrangement, switched live by {@link #getCurrentFilmLayoutEditor()}), the required-panel
- * {@code ensure} for older saved layouts, the film presets backend, the separate-layouts
- * toggle (added into the lock menu) and the film-specific reset. The dock, the lock button
- * and the presets/reset menu skeleton live in {@link UILayoutCoordinator} (shared with the
- * particle editor).
- *
- * <p>The panel keeps the higher-level concerns the dock only triggers — which sub-editor is
- * shown ({@code showPanel}/mode), sub-editor visibility, splash and the per-film timeline
- * view/scroll persistence — and reaches in here for the dock operations it needs (relayout,
- * activate a panel, is the clip editor up). The dock's {@code onChanged}/{@code onSplitterDragEnd}/
- * {@code gate} callbacks route back to the panel, which owns that follow-up state.</p>
- */
 public class FilmLayoutCoordinator
 {
     private static final String PANEL_PREVIEW_ID = "preview";
@@ -82,8 +66,6 @@ public class FilmLayoutCoordinator
     {
         this.coordinator.mount();
     }
-
-    /* Dock chrome — delegated to the shared coordinator (the panel's API is unchanged) */
 
     public UIIcon getLayoutLock()
     {

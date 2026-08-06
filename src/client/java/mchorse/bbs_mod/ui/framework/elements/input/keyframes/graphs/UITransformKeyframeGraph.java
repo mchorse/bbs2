@@ -20,17 +20,6 @@ import mchorse.bbs_mod.utils.keyframes.factories.IKeyframeFactory;
 import mchorse.bbs_mod.utils.pose.Transform;
 
 import java.util.List;
-
-/**
- * Graph view for transform keyframe channels (the transform and pose transform
- * factories): the keyframes hold nine scalar components (translate, scale and
- * rotate x/y/z), and one of them is plotted and edited at a time, picked
- * through a switch strip at the top of the editor. Everything else — dragging,
- * per-component bezier handles, Ctrl+click keyframe creation — comes from the
- * base graph through its value and handle-axis hooks; a created keyframe takes
- * the mouse's value only for the current component while the other eight
- * interpolate at the inserted tick.
- */
 public class UITransformKeyframeGraph extends UIKeyframeGraph
 {
     private static final String[] LABELS = {"tx", "ty", "tz", "sx", "sy", "sz", "rx", "ry", "rz"};
@@ -126,13 +115,6 @@ public class UITransformKeyframeGraph extends UIKeyframeGraph
     {
         this.fitViewY();
     }
-
-    /**
-     * Fit the vertical view to the current component's values, like the plain
-     * graph's reset view, but only over the keyframes inside the visible tick
-     * range — plus the first one's left neighbor and the last one's right
-     * neighbor, which shape the visible curve too.
-     */
     public void fitViewY()
     {
         this.yAxis.set(0, 2);
@@ -343,10 +325,6 @@ public class UITransformKeyframeGraph extends UIKeyframeGraph
     {
         FontRenderer font = context.batcher.getFont();
         Area bar = this.getBarArea();
-
-        /* The ruler band's own backdrop, so the bar reads as a solid part of it rather
-         * than as text floating over the curve, with the unselected components' A50
-         * gradient over it — the selected one's highlight then paints over its cell */
         context.batcher.gradientVBox(bar.x, bar.y, bar.ex(), bar.ey(), Colors.setA(BBSColors.a0(), 0.75F), Colors.setA(BBSColors.a0(), 0F));
 
         for (int i = 0; i < Transform.COMPONENTS; i++)

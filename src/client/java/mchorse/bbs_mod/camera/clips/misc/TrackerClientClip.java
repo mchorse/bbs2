@@ -55,10 +55,6 @@ public class TrackerClientClip extends TrackerClip
         {
             return;
         }
-
-        /* The pipeline position is in film space while the tracked entity is in world
-         * space, so the reference point gets the film's relative coordinates added —
-         * the resulting form offset (and thus the output) stays in film space. */
         Point filmRelative = Film.getRelativeCoordinates(context.clips);
         double refX = position.point.x + filmRelative.x;
         double refY = position.point.y + filmRelative.y;

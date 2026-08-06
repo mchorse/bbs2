@@ -57,20 +57,9 @@ public class UIModelForm extends UIForm<ModelForm>
         this.registerFilmIKPanel();
         this.registerFilmPhysicsPanel();
     }
-
-    /**
-     * Register the film-only IK animation tab. It keyframes the model form's IK controls
-     * and rebinds its IK/pole targets at the playhead — a film/timeline concept — so, like
-     * {@link #registerFilmAnchorPanel()}, it is added only by the film's inline editor (for
-     * any model form, root or body part), never by the standalone editor. The chain
-     * structure stays in the standalone editor's config tab.
-     */
     public void registerFilmIKPanel()
     {
         UIIKFormPanel panel = new UIIKFormPanel(this);
-
-        /* Slot the IK animation tab in before the General tab (not after every other tab),
-         * keeping the body-animation tabs — Pose, IK, Physics — grouped ahead of it */
         this.registerPanelBefore(panel, UIKeys.FILM_PROPERTIES_TAB_IK, Icons.LIMB, (UIFormPanel<ModelForm>) (UIFormPanel) this.generalPanel);
     }
 

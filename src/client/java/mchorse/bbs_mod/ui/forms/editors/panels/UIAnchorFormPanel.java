@@ -17,27 +17,6 @@ import mchorse.bbs_mod.ui.framework.elements.utils.UIRenderable;
 import mchorse.bbs_mod.ui.utils.UI;
 
 import java.util.List;
-
-/**
- * Film-only, root-form-only editor for the form's {@code anchor} property (the
- * {@link mchorse.bbs_mod.forms.values.ValueAnchor} track that re-parents the whole
- * form to another replay's attachment point). It offers the actor/attachment
- * pickers (see {@link mchorse.bbs_mod.ui.utils.AnchorPickers}), the
- * translate/scale toggles and the offset transform, editing {@code form.anchor}
- * at the playhead through
- * the {@link IFormFieldBinding} auto-key choke point, so every field carries the
- * replay-level track menu, the keyframe accent and the insert-frame ("I") key.
- *
- * <p>The whole {@code Anchor} is one keyframable value, so all fields drive the
- * same property: the actor/attachment/toggle edits mutate the playhead anchor
- * in place, and the transform edits the anchor's own offset transform (with the
- * film viewport gizmo wired through the host — see {@code UIFilmFormEditor}).</p>
- *
- * <p>This panel is registered only on the film's inline editor (via
- * {@link UIForm#registerFilmAnchorPanel()}) and only for the replay's root form,
- * since only the root form's anchor drives the entity's scene placement. It never
- * appears in the standalone form editor.</p>
- */
 public class UIAnchorFormPanel extends UIFormPanel<Form>
 {
     public UIButton actor;
@@ -122,12 +101,6 @@ public class UIAnchorFormPanel extends UIFormPanel<Form>
     {
         this.retargetTransform();
     }
-
-    /**
-     * Re-point the transform editor at the anchor its edit must write into: the keyframe at the
-     * playhead when animated or auto-keying, the authored static anchor otherwise. That choice is
-     * {@link IFormFieldBinding#editTarget}'s alone — see {@link UIFormPanel#retarget}.
-     */
     private void retargetTransform()
     {
         IFormFieldBinding binding = this.getFieldBinding();
@@ -184,11 +157,6 @@ public class UIAnchorFormPanel extends UIFormPanel<Form>
 
         return binding != null ? binding.displayTarget(this.form.anchor) : this.form.anchor.get();
     }
-
-    /**
-     * The owning film panel, resolved from the menu root rather than the parent chain — this panel
-     * is headless in the film editor (only its options column is mounted as a tab).
-     */
     private UIFilmPanel getFilmPanel()
     {
         UIContext context = this.getContext();

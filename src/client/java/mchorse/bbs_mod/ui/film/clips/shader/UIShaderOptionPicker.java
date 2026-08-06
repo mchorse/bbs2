@@ -72,7 +72,6 @@ public class UIShaderOptionPicker extends UIOverlayPanel
         this.back.tooltip(UIKeys.CAMERA_PANELS_CURVE_SHADER_BACK);
         this.legacy = new UIIcon(Icons.LIST, (b) ->
         {
-            /* Switching to the flat list dismisses the picker — they are two views of the same action. */
             this.close();
             this.openLegacy.run();
         });

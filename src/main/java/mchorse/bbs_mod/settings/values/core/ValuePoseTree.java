@@ -11,17 +11,6 @@ import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
-
-/**
- * A model form's pose as a value tree: one {@link ValuePoseTransform} child per
- * posed bone, keyed by the bone's name. Each bone is a real property — statically
- * editable and individually animatable via its embedded keyframe track.
- *
- * {@link Pose} stays the runtime aggregate: consumers that need the whole pose
- * (renderers, procedural animation, copy/paste) assemble one via {@link #get()},
- * which prefers each bone's runtime (animated) value the same way a plain leaf
- * property does.
- */
 public class ValuePoseTree extends ValueGroup
 {
     /**
@@ -69,14 +58,6 @@ public class ValuePoseTree extends ValueGroup
 
         return bone;
     }
-
-    /**
-     * Materialize a bone without firing structural notifications — the runtime
-     * binding path (mirrors {@link mchorse.bbs_mod.forms.values.ValueTargetAnchors#getOrCreateQuiet}):
-     * a replay's animation cluster drives bones by name, so a freshly switched or
-     * loaded form must have the leaf before playback reads it, and creating it must
-     * not dirty the film. An un-posed bone doesn't persist ({@link #canPersist}).
-     */
     public ValuePoseTransform getOrCreateQuiet(String name)
     {
         ValuePoseTransform bone = this.getBone(name);
@@ -104,12 +85,6 @@ public class ValuePoseTree extends ValueGroup
 
         return bones;
     }
-
-    /**
-     * Assemble the runtime-aware aggregate pose: every bone contributes its
-     * current value (the evaluated runtime one when animated, the static one
-     * otherwise). The result is a fresh copy — mutating it does not write back.
-     */
     public Pose get()
     {
         if (this.statePose != null)
@@ -119,11 +94,6 @@ public class ValuePoseTree extends ValueGroup
 
         return this.assemble(false);
     }
-
-    /**
-     * The runtime-aware aggregate ignoring the states' whole-pose override —
-     * what states themselves layer on top of.
-     */
     public Pose getUnderlying()
     {
         return this.assemble(false);

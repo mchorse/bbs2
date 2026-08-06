@@ -760,11 +760,6 @@ public class UIFilmController extends UIElement
         }
         else if (this.isCursorLockedFlight())
         {
-            /* Continuous flight look: every mouse movement drives the camera with no held
-             * button needed. In camera mode RMB still rolls and MMB still changes FOV —
-             * polled straight from GLFW since the cursor is disabled and no UI drag can
-             * start. The raw pixel delta is converted to GUI space so it keeps the old drag
-             * feel and the editor camera angle-speed setting stays meaningful. */
             if (this.flightLookPrimed)
             {
                 double scale = MinecraftClient.getInstance().getWindow().getScaleFactor();
