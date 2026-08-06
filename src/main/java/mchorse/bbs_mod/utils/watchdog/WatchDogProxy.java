@@ -8,19 +8,11 @@ import java.util.Map;
 
 public class WatchDogProxy implements IWatchDogListener
 {
-    /** consecutive quiet ticks (no new events) to wait before flushing a batch */
     private static final int DEBOUNCE_TICKS = 5;
-
-    /** flush anyway after this many ticks, even if events never stop arriving (e.g. a long bulk copy) */
     private static final int MAX_WAIT_TICKS = 100;
 
     private List<IWatchDogListener> listeners = new ArrayList<>();
 
-    /**
-     * Path to its most recent event. A map (rather than a list) so that repeated events on the
-     * same path -- e.g. a folder getting a MODIFIED for every file written into it during a bulk
-     * copy -- collapse into a single dispatch instead of piling up one per event.
-     */
     private Map<Path, WatchDogEvent> queue = new LinkedHashMap<>();
 
     private int tick = -1;

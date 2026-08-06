@@ -44,15 +44,6 @@ public class RayTracing
         ));
     }
 
-    public static HitResult rayTraceEntity(World world, Camera camera, double d)
-    {
-        Vector3f lookDirection = camera.getLookDirection();
-        Vec3d pos = new Vec3d(camera.position.x, camera.position.y, camera.position.z);
-        Vec3d look = new Vec3d(lookDirection.x, lookDirection.y, lookDirection.z);
-
-        return rayTraceEntity(world, pos, look, d);
-    }
-
     public static HitResult rayTraceEntity(World world, Vec3d pos, Vec3d direction, double d)
     {
         ActorEntity entity = new ActorEntity(BBSMod.ACTOR_ENTITY, world);

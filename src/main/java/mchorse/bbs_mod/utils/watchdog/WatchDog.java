@@ -65,12 +65,6 @@ public class WatchDog implements Runnable
         }
     }
 
-    /**
-     * Picks the native, single-handle recursive engine on Windows (java.nio.file.WatchService
-     * always registers one native handle per folder, which is what makes Windows refuse to
-     * delete a watched folder that contains other folders); falls back to the JDK engine
-     * everywhere else, and also if the native engine fails to initialize for any reason.
-     */
     private IWatchDogEngine openEngine()
     {
         if (WindowsChangeJournalEngine.isSupported())

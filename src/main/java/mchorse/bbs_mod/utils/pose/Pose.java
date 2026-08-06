@@ -118,12 +118,6 @@ public class Pose implements IMapSerializable
         }
     }
 
-    /**
-     * The opposite-side counterpart of a bone name: the model's explicit flip
-     * map first (in either direction — the map is stored one-directional), then
-     * the left/right name patterns. Null when the bone has no counterpart (a
-     * centre/unpaired bone).
-     */
     public static String getFlipPartner(Map<String, String> flippedParts, String name)
     {
         if (name == null)
@@ -159,11 +153,6 @@ public class Pose implements IMapSerializable
         return mirrored.equals(name) ? null : mirrored;
     }
 
-    /**
-     * The mirror (opposite-side) counterpart of a bone name via the same
-     * left/right patterns used for flipping, or the same name when it has no
-     * side (a centre/unpaired bone).
-     */
     public static String getMirrorName(String name)
     {
         if (name == null)

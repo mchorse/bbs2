@@ -49,10 +49,6 @@ public class PresetManager
         this.rootPath = p;
     }
 
-    /**
-     * Register conversion layers for this category, applied in order by
-     * {@link #convert(MapType)} to every preset that comes in.
-     */
     public PresetManager converters(IPresetConverter... converters)
     {
         this.converters.addAll(Arrays.asList(converters));
@@ -65,15 +61,6 @@ public class PresetManager
         return this.folder;
     }
 
-    /**
-     * Bring preset data up to the format the current code reads.
-     *
-     * Every converter decides for itself whether the data is old (presets have
-     * no version stamp), so data that's already current passes through
-     * untouched. This runs on everything that reaches a consumer, whether it
-     * came from a preset file or the clipboard, and is never written back — the
-     * file on disk keeps its original format.
-     */
     public MapType convert(MapType data)
     {
         if (data == null)
@@ -204,9 +191,6 @@ public class PresetManager
         return keys;
     }
 
-    /**
-     * Joins cwd and a segment with {@code /} (preset id path).
-     */
     public static String joinRelative(String cwd, String name)
     {
         return cwd.isEmpty() ? name : cwd + "/" + name;

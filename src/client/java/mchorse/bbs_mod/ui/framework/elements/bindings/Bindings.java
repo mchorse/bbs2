@@ -10,15 +10,6 @@ import mchorse.bbs_mod.settings.values.numeric.ValueInt;
 import java.util.function.Function;
 import java.util.function.Supplier;
 
-/**
- * Static binding factories: plain read/write against the authored value, for
- * contexts with no playhead (settings screens, standalone editors). Numeric
- * values are presented to trackpads as doubles with the conversion owned HERE,
- * so call sites can't pick the wrong primitive. Reading goes through
- * getOriginalValue() on purpose: the animation evaluator parks transient
- * runtime overrides on properties, and an edit field must show (and never
- * fight) the authored state.
- */
 public class Bindings
 {
     public static IBinding<Double> value(ValueDouble value)
@@ -46,21 +37,14 @@ public class Bindings
         return new StaticBinding<>(value, Function.identity(), Function.identity());
     }
 
-    /** ARGB int view of a color-subtyped int value, for color swatch widgets. */
     public static IBinding<Integer> color(ValueInt value)
     {
         return new StaticBinding<>(value, Function.identity(), Function.identity());
     }
 
-    /**
-     * Read-side view for a field whose commit stays on its own callback
-     * (multi-select edits, structural values, converted displays): a Sync over
-     * it keeps the display fresh through the revision gate, and that's all.
-     * Committing through it is a programming error.
-     */
     public static <T> IBinding<T> view(BaseValueBasic<?> target, Supplier<T> read)
     {
-        return new IBinding<T>()
+        return new IBinding<>()
         {
             @Override
             public BaseValueBasic<?> resolve()

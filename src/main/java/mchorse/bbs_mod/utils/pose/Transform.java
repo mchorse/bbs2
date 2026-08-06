@@ -54,11 +54,6 @@ public class Transform implements IMapSerializable
         return component < 3 ? this.translate : (component < 6 ? this.scale : this.rotate);
     }
 
-    /**
-     * Mirror this transform across the model's symmetry plane: the X translation
-     * and the Y and Z rotations change sign. This is the per-bone half of a pose
-     * flip (see {@link Pose#flip(java.util.Map)}).
-     */
     public void flip()
     {
         this.translate.mul(-1F, 1F, 1F);
@@ -107,12 +102,6 @@ public class Transform implements IMapSerializable
         this.rotate.add(transform.rotate);
     }
 
-    /**
-     * Fold an additive overlay (an offset transform) onto this one, scaled by
-     * weight: translation and rotation add, scale adds around its 1 identity.
-     * This is the film animation-layer / legacy pose-overlay blend, distinct from
-     * {@link #add(Transform)} which composes hierarchically (scale multiplies).
-     */
     public void addOverlay(Transform overlay, float weight)
     {
         this.translate.add(overlay.translate.x * weight, overlay.translate.y * weight, overlay.translate.z * weight);

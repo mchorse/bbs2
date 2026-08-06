@@ -18,13 +18,6 @@ import java.util.Map;
 import java.util.concurrent.TimeUnit;
 import java.util.function.BiConsumer;
 
-/**
- * Cross-platform watch dog engine backed by {@link WatchService}. The JDK never watches
- * subtrees recursively, even on platforms whose native API supports it (e.g. Windows'
- * ReadDirectoryChangesW), so every sub-folder has to be registered individually. On Windows
- * that means one open directory handle per folder, which is why Explorer/JVM can't delete
- * a watched folder that contains other folders (see WindowsChangeJournalEngine).
- */
 public class NioWatchDogEngine implements IWatchDogEngine
 {
     private boolean onlyTop;

@@ -3,12 +3,6 @@ package mchorse.bbs_mod.utils.keyframes;
 import mchorse.bbs_mod.utils.MathUtils;
 import mchorse.bbs_mod.utils.keyframes.factories.IKeyframeFactory;
 
-/**
- * Keyframe segment.
- *
- * This structure contains all the necessary data to create an interpolated
- * value.
- */
 public class KeyframeSegment <T>
 {
     public Keyframe<T> a;
@@ -23,14 +17,6 @@ public class KeyframeSegment <T>
     public KeyframeSegment()
     {}
 
-    /**
-     * Point this segment at four consecutive keyframes: {@code a} and {@code b}
-     * are the pair being interpolated, {@code preA}/{@code postB} their outer
-     * neighbours (read by the cubic easings). A {@code null} neighbour clamps to
-     * the segment's own end, matching how interpolation degrades at the channel's
-     * boundaries. Callers already know the indices, so the neighbours are passed
-     * in directly rather than scanned for here.
-     */
     public void set(Keyframe<T> preA, Keyframe<T> a, Keyframe<T> b, Keyframe<T> postB)
     {
         this.a = a;

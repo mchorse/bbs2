@@ -14,11 +14,6 @@ public class FolderManagerRepository <T extends ValueGroup> implements IReposito
     protected FolderManager<T> manager;
     protected RecentIds recents;
 
-    public FolderManagerRepository(FolderManager<T> manager)
-    {
-        this(manager, null);
-    }
-
     public FolderManagerRepository(FolderManager<T> manager, RecentIds recents)
     {
         this.manager = manager;

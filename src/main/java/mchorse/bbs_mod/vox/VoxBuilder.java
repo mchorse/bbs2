@@ -188,7 +188,7 @@ public class VoxBuilder
         int d = (int) (vox.d / 2F);
 
         /* Storage y spans the file's Z axis (extent h) and storage z spans the file's
-           Y axis (extent d), so each component gets centered by its own extent */
+         * Y axis (extent d), so each component gets centered by its own extent */
         this.vector.set(x - w, z - d, y - h);
         this.transform.transform(this.vector);
         this.vector.set(this.vector.x, this.vector.z, this.vector.y);

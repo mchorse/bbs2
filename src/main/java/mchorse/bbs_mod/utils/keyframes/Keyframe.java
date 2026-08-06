@@ -267,12 +267,6 @@ public class Keyframe <T> extends BaseValue
         if (keyframe.ry_m != null) this.ry_m = new ArrayList<>(keyframe.ry_m);
     }
 
-    /**
-     * Trade everything except the tick (value, interpolation, bezier handles,
-     * duration, shape and color) with the other keyframe, leaving each on its
-     * own spot of the timeline. Neither keyframe is notified — callers wrap the
-     * swap in their own channel pre/post notification.
-     */
     public void swapContent(Keyframe<T> keyframe)
     {
         T value = this.value;
@@ -314,7 +308,6 @@ public class Keyframe <T> extends BaseValue
         keyframe.rx_m = rxM;
         keyframe.ry_m = ryM;
 
-        /* The interpolation fields are final, so their contents trade through a temp */
         Interpolation temp = new Interpolation("interp", Interpolations.MAP);
 
         temp.copy(this.interp);

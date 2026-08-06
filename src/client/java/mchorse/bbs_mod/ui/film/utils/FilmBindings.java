@@ -10,7 +10,6 @@ import mchorse.bbs_mod.settings.values.numeric.ValueDouble;
 import mchorse.bbs_mod.settings.values.numeric.ValueFloat;
 import mchorse.bbs_mod.settings.values.numeric.ValueInt;
 import mchorse.bbs_mod.ui.film.ICursor;
-import mchorse.bbs_mod.ui.framework.elements.bindings.Bindings;
 import mchorse.bbs_mod.ui.framework.elements.bindings.IBinding;
 import mchorse.bbs_mod.ui.framework.elements.utils.KeyframeAccent;
 import mchorse.bbs_mod.utils.colors.Color;
@@ -19,19 +18,6 @@ import net.minecraft.item.ItemStack;
 import java.util.function.Function;
 import java.util.function.Supplier;
 
-/**
- * Film flavor of {@link Bindings}: the displayed value evaluates the property
- * at the playhead (clip-relative for clip properties, film-absolute for
- * replay/form properties — {@link UIFieldBinding#cursorTick} handles both),
- * edits land through the auto-key choke point ({@link UIFieldBinding#set}),
- * and the accent reflects the keyframe state at the cursor.
- *
- * Direct-reference factories serve per-clip editors (recreated on selection);
- * supplier factories serve long-lived panels whose target swaps on replay
- * switches — a null resolution renders the field inert. Numeric conversions
- * are owned here, like in {@link Bindings}. The supplier factories carry the
- * value type in their names because same-erasure overloads can't.
- */
 public class FilmBindings
 {
     public static IBinding<Double> value(ICursor cursor, ValueFloat property)
@@ -59,16 +45,11 @@ public class FilmBindings
         return new FilmBinding<>(cursor, () -> property, Function.identity(), Function.identity());
     }
 
-    /**
-     * ARGB int view of a color property, for color swatch widgets. The int
-     * conversion doubles as the defensive copy of the mutable {@link Color}.
-     */
     public static IBinding<Integer> color(ICursor cursor, ValueColor property)
     {
         return new FilmBinding<>(cursor, () -> property, Color::getARGBColor, Color::rgba);
     }
 
-    /** Copies on read — keyframe interpolation hands out shared stacks. */
     public static IBinding<ItemStack> value(ICursor cursor, ValueItemStack property)
     {
         return new FilmBinding<>(cursor, () -> property, ItemStack::copy, Function.identity());
@@ -99,11 +80,6 @@ public class FilmBindings
         return new FilmBinding<>(cursor, property, Function.identity(), Function.identity());
     }
 
-    /**
-     * Escape hatch for widget/value type pairs without a dedicated factory —
-     * e.g. a toggle over a 0/1 double property. Conversions must be pure and
-     * roughly inverse of each other.
-     */
     public static <V, T> IBinding<T> mapped(ICursor cursor, Supplier<? extends BaseKeyframeFactoryValue<V>> property, Function<V, T> toDisplay, Function<T, V> fromDisplay)
     {
         return new FilmBinding<>(cursor, property, toDisplay, fromDisplay);

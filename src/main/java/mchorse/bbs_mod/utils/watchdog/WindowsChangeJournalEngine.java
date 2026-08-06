@@ -15,15 +15,6 @@ import java.nio.file.Path;
 import java.util.Locale;
 import java.util.function.BiConsumer;
 
-/**
- * Windows-only watch dog engine. ReadDirectoryChangesW can watch an entire subtree
- * through a single handle (the {@code bWatchSubtree} flag), unlike java.nio.file.WatchService,
- * which always opens one handle per folder regardless of platform. One handle per folder is
- * what makes Windows refuse to delete a watched folder that has sub-folders: deleting it has
- * to remove the children first, and every child's own open watch handle blocks that. Watching
- * only the root here keeps a single handle open, on the root folder itself, so nested folders
- * stay deletable while the watch dog is running.
- */
 public class WindowsChangeJournalEngine implements IWatchDogEngine
 {
     private static final int FILE_LIST_DIRECTORY = 0x0001;

@@ -96,6 +96,9 @@ import java.util.function.Supplier;
 
 public class UIReplaysEditor extends UIElement
 {
+    private static final int LAYER_BAR_WIDTH = 20;
+    private static final int LAYER_DIVIDER_HEIGHT = 9;
+
     private static final Map<String, Integer> COLORS = new HashMap<>();
     private static final Map<String, Icon> ICONS = new HashMap<>();
     private static String lastFilm = "";
@@ -105,38 +108,17 @@ public class UIReplaysEditor extends UIElement
     public UIReplayPropertiesPanel replayProperties;
 
     /* Keyframes */
-    /**
-     * The dope sheet the current mode shows — one of the two below. Everything that acts on
-     * "the timeline" goes through this, including {@link UIFilmPanel}'s viewport and scroll
-     * hand-off, so it stays the single handle on the active editor.
-     */
     public UIKeyframeEditor keyframeEditor;
 
-    /**
-     * The two dope sheets are built once each and kept side by side, hidden and shown as the
-     * mode changes, rather than one being rebuilt into the other. They hold genuinely
-     * different things — the replay's tracks on the film's absolute timeline, the picked
-     * camera clip's tracks on a clip-relative one — and everything the user builds up on them
-     * (selection, collapsed groups, scroll, zoom) lives on the rows, so rebuilding on every
-     * switch threw all of it away. Each is rebuilt only when its own inputs change.
-     */
     private UIKeyframeEditor replaySheets;
     private UIKeyframeEditor clipSheets;
-    /** Whether each dope sheet's inputs moved on since it was built; it is rebuilt when next shown. */
     private boolean replaySheetsDirty = true;
     private boolean clipSheetsDirty = true;
 
-    /** Width of the vertical animation-layer sidebar on the left of the keyframe editor (replay mode only). */
-    private static final int LAYER_BAR_WIDTH = 20;
-    /** Height of the divider slot separating the per-layer buttons from the group collapse/expand buttons. */
-    private static final int LAYER_DIVIDER_HEIGHT = 9;
-    /** Vertical icon sidebar for animation layers. */
     private UIElement layerBar;
-    /** Per-layer buttons, disabled unless a custom (additive) layer is active. */
     private UIIcon layerRename;
     private UIIcon layerMute;
     private UIIcon layerWeight;
-    /** Collapses all dope-sheet groups; carries the top margin that opens the divider gap above it. */
     private UIIcon collapseGroups;
 
     /* Clips */
@@ -145,47 +127,14 @@ public class UIReplaysEditor extends UIElement
     private boolean settingReplay;
     private Pair<Form, String> pendingPick;
 
-    /* Reconciliation key: what the dope sheet was last built for (see FilmEditorContext) */
     private boolean builtReplayMode;
     private Replay builtReplay;
     private Clip builtClip;
     private Form builtFormRoot;
     private int builtTracksRevision = -1;
-    /**
-     * Selected keyframes per channel, outliving the rows that displayed them. A dope sheet is
-     * still rebuilt from scratch when its own inputs change — another replay picked, a form
-     * swapped, a track added — and the selection lives on the rows, so it would go with them.
-     * The channels behind the rows survive, which is what a selection can be pinned to.
-     * (Switching editors no longer rebuilds anything, so it doesn't come through here.)
-     */
+
     private final Map<KeyframeChannel, List<Keyframe>> savedSelection = new HashMap<>();
-    /** Track row to scroll to after the next reconcile (set by the focus-track actions). */
     private BaseKeyframeFactoryValue<?> pendingReveal;
-
-    /** Collapsible dope sheet sections replacing the old category tabs; sheets are grouped by what they animate. */
-    public enum TimelineSection
-    {
-        POSE("pose", L10n.lang("bbs.ui.film.replays.section.pose"), Colors.RED),
-        FORM("form", L10n.lang("bbs.ui.film.replays.section.form"), Colors.CYAN),
-        POSITION_ROTATION("position_rotation", L10n.lang("bbs.ui.film.replays.section.position_rotation"), Colors.BLUE),
-        STATES("states", L10n.lang("bbs.ui.film.replays.section.states"), Colors.YELLOW),
-        INPUT("input", L10n.lang("bbs.ui.film.replays.section.input"), Colors.GREEN),
-        EQUIPMENT("equipment", L10n.lang("bbs.ui.film.replays.section.equipment"), Colors.ORANGE),
-        DISPLAY("display", L10n.lang("bbs.ui.film.replays.section.display"), Colors.WHITE & Colors.RGB),
-        IK("ik", L10n.lang("bbs.ui.film.replays.section.ik"), Colors.MAGENTA),
-        PHYSICS("physics", L10n.lang("bbs.ui.film.replays.section.physics"), Colors.PINK);
-
-        public final String id;
-        public final IKey label;
-        public final int color;
-
-        private TimelineSection(String id, IKey label, int color)
-        {
-            this.id = id;
-            this.label = label;
-            this.color = color;
-        }
-    }
 
     private static final Set<String> POSITION_ROTATION_PROPERTIES = new HashSet<>(Arrays.asList("x", "y", "z", "vX", "vY", "vZ", "yaw", "pitch", "headYaw", "bodyYaw"));
     private static final Set<String> INPUT_PROPERTIES = new HashSet<>(Arrays.asList("stick_lx", "stick_ly", "stick_rx", "stick_ry", "trigger_l", "trigger_r", "extra1_x", "extra1_y", "extra2_x", "extra2_y"));
@@ -206,8 +155,6 @@ public class UIReplaysEditor extends UIElement
         putColors(Colors.YELLOW, "yaw", "lighting");
         putColors(Colors.CYAN, "pitch");
         putColors(Colors.MAGENTA, "bodyYaw", "actions", "settings", "roll");
-        /* Camera clip lens family: fov and the two ways of pushing the camera along its own
-         * axis, which trade against it (a dolly zoom is exactly that trade) */
         putColors(Colors.ORANGE, "fov", "distance", "dolly");
         putColors(Colors.ORANGE, "item_main_hand", "item_off_hand", "item_head", "item_chest", "item_legs", "item_feet", "user2", "user6");
 
@@ -277,17 +224,6 @@ public class UIReplaysEditor extends UIElement
         return Colors.BLUE;
     }
 
-    /**
-     * A property's dope sheet key: its path under the value that owns the rows, with that owner's
-     * own segment dropped. A camera clip's properties read "x" or "envelope/factor"; a replay's
-     * display properties read "name_tag" or "shadow_offset/x".
-     *
-     * <p>The nesting is not cosmetic. Flattening the compound values left the shadow offset's axes
-     * as plain leaves named "x", "y" and "z", which collide with the curated position tracks of the
-     * same name — two identical rows on the dope sheet, two identical entries in the add-track
-     * picker, and the wrong section, since the section rule and the color/icon maps key on
-     * "shadow_offset".</p>
-     */
     public static String relativeKey(BaseValue owner, BaseValue property)
     {
         DataPath path = property.getRelativePath(owner);
@@ -1493,7 +1429,6 @@ public class UIReplaysEditor extends UIElement
         return null;
     }
 
-    /** The picked camera clip's property tracks as plain dope sheet rows. */
     private void buildClipSheets()
     {
         UIKeyframeEditor previous = this.clipSheets;
@@ -1530,13 +1465,10 @@ public class UIReplaysEditor extends UIElement
             }
         });
 
-        /* Colored and iconed off the property's own key, exactly like the replay rows: x is red,
-         * y green, z blue whichever order the clip declares them in. Cycling a palette by row
-         * index instead used to hand the same property a different color in every clip. */
-        for (BaseKeyframeFactoryValue<?> leaf : UIFieldBinding.collectTracked(clip))
+        for (BaseKeyframeFactoryValue<?> v : UIFieldBinding.collectTracked(clip))
         {
-            String label = relativeKey(clip, leaf);
-            UIKeyframeSheet sheet = new UIKeyframeSheet(label, IKey.constant(label), getColor(label), false, leaf.getTrack(), leaf);
+            String label = relativeKey(clip, v);
+            UIKeyframeSheet sheet = new UIKeyframeSheet(label, IKey.constant(label), getColor(label), false, v.getTrack(), v);
 
             editor.view.addSheet(sheet.icon(getIcon(label)));
         }
@@ -1544,7 +1476,6 @@ public class UIReplaysEditor extends UIElement
         this.clipSheets = this.replaceSheets(previous, editor);
     }
 
-    /** The selected replay's tracks, partitioned into the collapsible sections. */
     private void buildReplaySheets()
     {
         UIKeyframeEditor previous = this.replaySheets;
@@ -1567,7 +1498,6 @@ public class UIReplaysEditor extends UIElement
         this.collectPhysicsSheets(sheets);
         this.attachGhosts(sheets);
 
-        /* Partition the gathered sheets into the collapsible sections, keeping enum order */
         Map<TimelineSection, List<UIKeyframeSheet>> sections = new LinkedHashMap<>();
 
         for (TimelineSection section : TimelineSection.values())
@@ -2320,5 +2250,29 @@ public class UIReplaysEditor extends UIElement
         SWITCH,
         /** Leave the orbit camera untouched (used when restoring selection during undo/redo). */
         KEEP
+    }
+
+    public enum TimelineSection
+    {
+        POSE("pose", L10n.lang("bbs.ui.film.replays.section.pose"), Colors.RED),
+        FORM("form", L10n.lang("bbs.ui.film.replays.section.form"), Colors.CYAN),
+        POSITION_ROTATION("position_rotation", L10n.lang("bbs.ui.film.replays.section.position_rotation"), Colors.BLUE),
+        STATES("states", L10n.lang("bbs.ui.film.replays.section.states"), Colors.YELLOW),
+        INPUT("input", L10n.lang("bbs.ui.film.replays.section.input"), Colors.GREEN),
+        EQUIPMENT("equipment", L10n.lang("bbs.ui.film.replays.section.equipment"), Colors.ORANGE),
+        DISPLAY("display", L10n.lang("bbs.ui.film.replays.section.display"), Colors.WHITE & Colors.RGB),
+        IK("ik", L10n.lang("bbs.ui.film.replays.section.ik"), Colors.MAGENTA),
+        PHYSICS("physics", L10n.lang("bbs.ui.film.replays.section.physics"), Colors.PINK);
+
+        public final String id;
+        public final IKey label;
+        public final int color;
+
+        private TimelineSection(String id, IKey label, int color)
+        {
+            this.id = id;
+            this.label = label;
+            this.color = color;
+        }
     }
 }

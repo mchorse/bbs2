@@ -317,18 +317,6 @@ public class Pixels
         }
     }
 
-    public int[] getARGB()
-    {
-        int[] colors = new int[this.width * this.height * 4];
-
-        for (int i = 0, c = this.getCount(); i < c; i++)
-        {
-            colors[i] = this.getColor(i).getARGBColor();
-        }
-
-        return colors;
-    }
-
     public Pixels createCopy(int x, int y, int w, int h)
     {
         Pixels pixels = fromSize(w, h);

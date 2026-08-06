@@ -7,19 +7,8 @@ import mchorse.bbs_mod.settings.values.base.BaseValueGroup;
 import java.util.ArrayList;
 import java.util.List;
 
-/**
- * Drives animated properties of a value subtree. Walks the tree, and for every
- * factory leaf with a non-empty embedded track writes the track's interpolated
- * value at the given tick as the leaf's runtime value; leaves that are no
- * longer animated get their stale runtime value cleared, so repeated
- * evaluation is self-healing and needs no external bookkeeping.
- */
 public class AnimationEvaluator
 {
-    /**
-     * Collect every property in a value subtree that has a keyframe track
-     * attached (keyframes within channels themselves don't count).
-     */
     public static List<BaseKeyframeFactoryValue<?>> collectTracked(BaseValue root)
     {
         List<BaseKeyframeFactoryValue<?>> list = new ArrayList<>();
@@ -31,11 +20,11 @@ public class AnimationEvaluator
 
     private static void collectTracked(BaseValue root, List<BaseKeyframeFactoryValue<?>> out)
     {
-        if (root instanceof BaseKeyframeFactoryValue<?> leaf)
+        if (root instanceof BaseKeyframeFactoryValue<?> v)
         {
-            if (leaf.hasTrack())
+            if (v.hasTrack())
             {
-                out.add(leaf);
+                out.add(v);
             }
         }
         else if (root instanceof BaseValueGroup group && !(root instanceof KeyframeChannel))
@@ -51,11 +40,10 @@ public class AnimationEvaluator
     {
         if (root instanceof BaseKeyframeFactoryValue<?> leaf)
         {
-            evaluateLeaf(leaf, tick);
+            evaluateValue(leaf, tick);
         }
         else if (root instanceof BaseValueGroup group)
         {
-            /* Keyframes inside channels aren't animatable properties themselves */
             if (root instanceof KeyframeChannel)
             {
                 return;
@@ -68,18 +56,17 @@ public class AnimationEvaluator
         }
     }
 
-    private static <T> void evaluateLeaf(BaseKeyframeFactoryValue<T> leaf, float tick)
+    private static <T> void evaluateValue(BaseKeyframeFactoryValue<T> v, float tick)
     {
-        if (leaf.isAnimated())
+        if (v.isAnimated())
         {
-            T value = leaf.getTrack().interpolate(tick, leaf.getOriginalValue());
+            T value = v.getTrack().interpolate(tick, v.getOriginalValue());
 
-            /* Factories may interpolate into a shared buffer, so store a copy */
-            leaf.setRuntimeValue(leaf.getFactory().copy(value));
+            v.setRuntimeValue(v.getFactory().copy(value));
         }
-        else if (leaf.getRuntimeValue() != null)
+        else if (v.getRuntimeValue() != null)
         {
-            leaf.setRuntimeValue(null);
+            v.setRuntimeValue(null);
         }
     }
 }

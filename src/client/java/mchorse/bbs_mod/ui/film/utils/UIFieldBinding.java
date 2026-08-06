@@ -27,25 +27,8 @@ import java.util.List;
 import java.util.function.Consumer;
 import java.util.function.Supplier;
 
-/**
- * Film-side policy statics for animatable properties (factory leaves with an
- * optional embedded keyframe track): the auto-key edit choke point ({@link #set}),
- * playhead coordinate mapping ({@link #cursorTick} &mdash; clip-relative for clip
- * properties, film-absolute otherwise), accent state ({@link #accentAt}), track
- * attach/remove with their context menus, and the insert-frame keys.
- *
- * {@link FilmBindings} builds the widget bindings on top of these policies;
- * bound fields get decorated with the menus/keys via the UIClip helpers,
- * {@link #pointFields} and {@link #replayDecorate}.
- */
 public class UIFieldBinding
 {
-    /**
-     * Build the three axis trackpads (X/Y/Z) of a flattened {@link ValuePoint}, each bound to its own
-     * child track: auto-key edit, playhead display, track menu and insert-frame key, exactly like a
-     * scalar bound field. The axes key independently &mdash; the point carries no compound track
-     * anymore. Returned in X, Y, Z order.
-     */
     public static UITrackpad[] pointFields(IUIClipsDelegate editor, ValuePoint point)
     {
         return new UITrackpad[] {
@@ -67,11 +50,6 @@ public class UIFieldBinding
         return field;
     }
 
-    /**
-     * Track management context menu + insert-frame key for a BOUND field whose accent comes
-     * from its binding &mdash; the replay flavor of the clip panels' bound decoration. The
-     * property resolves lazily, for fields that outlive replay switches.
-     */
     public static <E extends UIElement> E replayDecorate(E field, UIFilmPanel panel, Supplier<BaseKeyframeFactoryValue<?>> property)
     {
         field.context((menu) ->
@@ -88,10 +66,6 @@ public class UIFieldBinding
         return field;
     }
 
-    /**
-     * The property's keyframe accent at the playhead: NONE when static (or null),
-     * KEYFRAME when a keyframe sits at the cursor tick, KEYFRAMABLE otherwise.
-     */
     public static KeyframeAccent accentAt(ICursor cursor, BaseKeyframeFactoryValue<?> property)
     {
         if (property == null || !property.isAnimated())
@@ -151,10 +125,6 @@ public class UIFieldBinding
         }
     }
 
-    /**
-     * Whole-value edit choke point: auto-key at the playhead when the property
-     * is animated (or auto-key mode is on), plain static set otherwise.
-     */
     public static <T> void set(ICursor cursor, BaseKeyframeFactoryValue<T> property, T value)
     {
         if (property.isAnimated() || cursor.isAutoKey())
@@ -180,12 +150,6 @@ public class UIFieldBinding
         }
     }
 
-    /**
-     * Find or create the keyframe at {@code tick}. When auto-key mode makes an edit
-     * key a not-yet-animated property, a fresh track is created and seeded at the
-     * tick with the current static value, so the first keyframe preserves the state
-     * the property was in instead of dropping to factory defaults.
-     */
     private static <V> Keyframe<V> ensureAutoKey(BaseKeyframeFactoryValue<V> property, float tick)
     {
         if (!property.hasTrack())
@@ -198,11 +162,6 @@ public class UIFieldBinding
         return AutoKey.ensureKeyframe(property.getTrack(), tick);
     }
 
-    /**
-     * The playhead tick in the coordinate space of the property's track: film
-     * absolute for properties without an owning clip (replay properties),
-     * clip-relative (clamped to its duration) for clip properties.
-     */
     public static float cursorTick(ICursor cursor, BaseKeyframeFactoryValue<?> property)
     {
         Clip clip = findClip(property);
@@ -232,20 +191,11 @@ public class UIFieldBinding
         return null;
     }
 
-    /**
-     * Attach a track to the property, seeded with the static value at the
-     * playhead so attaching doesn't visibly change anything.
-     */
     public static <T> void attachTrack(ICursor cursor, BaseKeyframeFactoryValue<T> property)
     {
         attachTrack(cursor, property, null);
     }
 
-    /**
-     * Attach a track seeded from the given supplier (for properties whose
-     * static value is an empty container, like the IK/physics controls, so the
-     * first keyframe matches what's configured instead of drifting to defaults).
-     */
     public static <T> void attachTrack(ICursor cursor, BaseKeyframeFactoryValue<T> property, Supplier<Object> seed)
     {
         float tick = cursorTick(cursor, property);
@@ -263,7 +213,6 @@ public class UIFieldBinding
         });
     }
 
-    /** The clip-level "Add keyframe track": attach, notify track consumers, reveal the row. */
     public static <T> void addTrack(IUIClipsDelegate editor, BaseKeyframeFactoryValue<T> property)
     {
         attachTrack(editor, property);
@@ -271,21 +220,12 @@ public class UIFieldBinding
         revealInDopesheet(editor, property);
     }
 
-    /** The replay/form-level "Add keyframe track": attach + tell the dope sheet to rebuild. */
     public static void replayAddTrack(UIFilmPanel panel, BaseKeyframeFactoryValue<?> property)
     {
         attachTrack(panel, property);
         panel.getEditorState().markTracksChanged();
     }
 
-    /**
-     * Register the insert-frame key on a bound field: pressing it while hovering
-     * the field attaches a keyframe track when the field has none (the keyboard
-     * equivalent of the right-click "Add keyframe track"), or inserts a keyframe at
-     * the playhead when a track already exists. Gated to the mouse being over the
-     * field; the timeline's insert-frame steps aside over the properties panel so
-     * this fires.
-     */
     public static void insertTrackKey(UIElement field, ICursor cursor, Supplier<? extends BaseKeyframeFactoryValue<?>> property, Consumer<BaseKeyframeFactoryValue<?>> addTrack)
     {
         field.keys().register(Keys.FILM_CONTROLLER_INSERT_FRAME, () ->
@@ -308,13 +248,6 @@ public class UIFieldBinding
         }).inside().active(() -> property.get() != null);
     }
 
-    /**
-     * Register the insert-frame key on a container so that pressing it anywhere inside inserts (or
-     * attaches) a track for EVERY given property at once &mdash; e.g. a Position section keys X/Y/Z
-     * together and an Angle section keys yaw/pitch/roll/fov together. The component fields carry the
-     * track menu + accent via {@link #decorate} but not their own insert key, so the group owns it.
-     * Each property is keyed independently, so this is a handful of undo steps, one per component.
-     */
     public static void insertTracksKey(UIElement host, IUIClipsDelegate editor, List<? extends BaseKeyframeFactoryValue<?>> properties)
     {
         host.keys().register(Keys.FILM_CONTROLLER_INSERT_FRAME, () ->
@@ -340,7 +273,6 @@ public class UIFieldBinding
         }).inside();
     }
 
-    /** Insert (or reuse) a keyframe at the playhead on the property's existing track. */
     private static void insertKeyframe(ICursor cursor, BaseKeyframeFactoryValue<?> property)
     {
         float tick = cursorTick(cursor, property);
@@ -353,10 +285,6 @@ public class UIFieldBinding
         revealInDopesheet(editor, property);
     }
 
-    /**
-     * Clip property tracks live on the dopesheet panel: scroll to the property's row
-     * once the dopesheet reconciled (no curve editor opens).
-     */
     private static void revealInDopesheet(IUIClipsDelegate editor, BaseKeyframeFactoryValue<?> property)
     {
         if (editor instanceof UIClipsPanel panel)
@@ -365,7 +293,6 @@ public class UIFieldBinding
         }
     }
 
-    /** Track topology changed — track consumers reconcile on their own. */
     public static void markTracksChanged(IUIClipsDelegate editor)
     {
         if (editor instanceof UIClipsPanel panel)
@@ -374,10 +301,6 @@ public class UIFieldBinding
         }
     }
 
-    /**
-     * Collect every property in a value subtree that has a keyframe track
-     * attached (keyframes within channels themselves don't count).
-     */
     public static List<BaseKeyframeFactoryValue<?>> collectTracked(BaseValue root)
     {
         return AnimationEvaluator.collectTracked(root);

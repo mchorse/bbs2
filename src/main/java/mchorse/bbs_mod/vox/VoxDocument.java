@@ -16,31 +16,14 @@ import java.util.Stack;
 
 public class VoxDocument
 {
-    /**
-     * RGBA palette
-     */
     public int[] palette = VoxReader.DEFAULT_PALETTE;
 
-    /**
-     * List of all chunks
-     */
     public List<Vox> chunks = new ArrayList<>();
-
-    /**
-     * Nodes
-     */
     public List<VoxBaseNode> nodes = new ArrayList<>();
-
-    /**
-     * Nodes
-     */
     public List<VoxLayer> layers = new ArrayList<>();
 
     private int index;
 
-    /**
-     * Generate a list of nodes for easier limb generation
-     */
     public List<LimbNode> generate()
     {
         List<LimbNode> nodes = new ArrayList<>();

@@ -9,11 +9,6 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.function.Supplier;
 
-/**
- * A most-recently-used list of data ids (films, particle schemes, etc.)
- * persisted to a JSON file. It's stateless: every operation reads the file,
- * modifies the list and writes it back, so multiple owners can share a file.
- */
 public class RecentIds
 {
     public static final int LIMIT = 5;
@@ -44,11 +39,6 @@ public class RecentIds
         return new ArrayList<>();
     }
 
-    /**
-     * Put given id at the top of the recent list.
-     *
-     * @return whether the list has changed
-     */
     public boolean addRecent(String id)
     {
         if (id == null || id.trim().isEmpty())
@@ -106,10 +96,6 @@ public class RecentIds
         return true;
     }
 
-    /**
-     * Update ids that were within a renamed folder. Both arguments are
-     * full folder paths, mirroring {@link mchorse.bbs_mod.utils.manager.FolderManager#renameFolder(String, String)}.
-     */
     public boolean onFolderRenamed(String from, String to)
     {
         String oldPrefix = from.endsWith("/") ? from : from + "/";

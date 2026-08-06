@@ -1,10 +1,6 @@
 package mchorse.bbs_mod.utils;
 
 import net.minecraft.text.OrderedText;
-import org.joml.Vector3d;
-import org.joml.Vector3f;
-import org.joml.Vector4d;
-import org.joml.Vector4f;
 
 import java.text.SimpleDateFormat;
 import java.util.Date;
@@ -12,23 +8,6 @@ import java.util.List;
 
 public class StringUtils
 {
-    public static boolean isInteger(String text)
-    {
-        for (int i = 0; i < text.length(); i++)
-        {
-            char c = text.charAt(i);
-
-            if (Character.isDigit(c) || (i == 0 && c == '-'))
-            {
-                continue;
-            }
-
-            return false;
-        }
-
-        return true;
-    }
-
     public static String plainText(OrderedText text)
     {
         StringBuilder builder = new StringBuilder();
@@ -272,27 +251,5 @@ public class StringUtils
         }
 
         return shortest;
-    }
-
-    /* Stringify vectors */
-
-    public static String vector4fToString(Vector4f vector)
-    {
-        return "(" + vector.x + ", " + vector.y + ", " + vector.z + ", " + vector.w + ")";
-    }
-
-    public static String vector3fToString(Vector3f vector)
-    {
-        return "(" + vector.x + ", " + vector.y + ", " + vector.z + ")";
-    }
-
-    public static String vector4dToString(Vector4d vector)
-    {
-        return "(" + vector.x + ", " + vector.y + ", " + vector.z + ", " + vector.w + ")";
-    }
-
-    public static String vector3dToString(Vector3d vector)
-    {
-        return "(" + vector.x + ", " + vector.y + ", " + vector.z + ")";
     }
 }

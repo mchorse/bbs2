@@ -52,12 +52,6 @@ public class PoseTransform extends Transform
         this.lerpExtras(preA, a, b, postB, interp, x);
     }
 
-    /**
-     * Interpolate only the pose-specific extras (fix, color, lighting) — the part of
-     * {@link #lerp(Transform, Transform, Transform, Transform, IInterp, float)} that
-     * isn't covered when the nine transform components are interpolated separately
-     * (the factory's per-axis bezier branch).
-     */
     public void lerpExtras(Transform preA, Transform a, Transform b, Transform postB, IInterp interp, float x)
     {
         if (preA instanceof PoseTransform preA1)
