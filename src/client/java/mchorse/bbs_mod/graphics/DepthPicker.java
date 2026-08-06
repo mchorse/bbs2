@@ -1,6 +1,7 @@
 package mchorse.bbs_mod.graphics;
 
 import com.mojang.logging.LogUtils;
+import mchorse.bbs_mod.utils.MathUtils;
 import net.minecraft.client.MinecraftClient;
 import net.minecraft.client.gl.Framebuffer;
 import org.joml.Matrix4f;
@@ -13,31 +14,11 @@ import org.slf4j.Logger;
 import java.nio.FloatBuffer;
 import java.util.function.Consumer;
 
-/**
- * One-shot depth buffer sampler.
- *
- * Reads back a small patch of depth texels from the world framebuffer and turns
- * the sample into a camera-relative distance in blocks. A request is registered
- * from anywhere (a UI button, say), the world projection is snapshotted while it
- * is still the active perspective mid-render, and the read is fulfilled once the
- * world has finished drawing for the frame — so the depth attachment is complete
- * and the correct framebuffer is bound.
- *
- * The read never branches on shaders: Iris shares Minecraft's own depth
- * attachment as its depthtex0, so {@link MinecraftClient#getFramebuffer()} holds
- * the real full-scene depth whether or not a shader pack is active.
- *
- * The sample point is a normalized viewport coordinate, so the dolly-zoom picker
- * asks for the view center (0.5, 0.5) while a future click-a-point variant only
- * needs to pass the cursor's normalized position instead.
- */
 public class DepthPicker
 {
     public static final DepthPicker INSTANCE = new DepthPicker();
 
     private static final Logger LOGGER = LogUtils.getLogger();
-
-    /** Half-size, in texels, of the patch read around the target point. */
     private static final int RADIUS = 2;
 
     private boolean pending;
@@ -48,12 +29,6 @@ public class DepthPicker
     private final Matrix4f projection = new Matrix4f();
     private boolean hasProjection;
 
-    /**
-     * Request a depth read at normalized viewport coordinates (0..1, origin
-     * top-left). The callback runs after the next world render with the
-     * along-view-axis distance from the camera in blocks, or {@code null} when
-     * the point hit no geometry (sky / far plane).
-     */
     public void request(float u, float v, Consumer<Float> callback)
     {
         this.u = u;
@@ -63,12 +38,6 @@ public class DepthPicker
         this.hasProjection = false;
     }
 
-    /**
-     * Store the world projection for a pending read. Fed from the Fabric world
-     * render context, so it works under Sodium and Iris (both bypass vanilla's
-     * chunk-layer rendering, where reading {@code RenderSystem}'s projection
-     * would be unreliable). A cheap no-op unless a read is pending.
-     */
     public void snapshotProjection(Matrix4f projection)
     {
         if (this.pending)
@@ -78,10 +47,6 @@ public class DepthPicker
         }
     }
 
-    /**
-     * Fulfill a pending read. Call once the world has finished rendering for the
-     * frame, while its framebuffer is still bound.
-     */
     public void fulfill()
     {
         if (!this.pending)
@@ -132,13 +97,12 @@ public class DepthPicker
         }
 
         int px = Math.round(this.u * (w - 1));
-        /* glReadPixels' origin is bottom-left, viewport coordinates are top-left */
         int py = (h - 1) - Math.round(this.v * (h - 1));
 
-        int x0 = clamp(px - RADIUS, 0, w - 1);
-        int y0 = clamp(py - RADIUS, 0, h - 1);
-        int x1 = clamp(px + RADIUS, 0, w - 1);
-        int y1 = clamp(py + RADIUS, 0, h - 1);
+        int x0 = MathUtils.clamp(px - RADIUS, 0, w - 1);
+        int y0 = MathUtils.clamp(py - RADIUS, 0, h - 1);
+        int x1 = MathUtils.clamp(px + RADIUS, 0, w - 1);
+        int y1 = MathUtils.clamp(py + RADIUS, 0, h - 1);
         int rw = x1 - x0 + 1;
         int rh = y1 - y0 + 1;
 
@@ -171,11 +135,6 @@ public class DepthPicker
         return distance;
     }
 
-    /**
-     * Prefer the exact center texel when it is real geometry; otherwise fall back
-     * to the nearest (smallest depth) non-sky texel in the patch, so a one-pixel
-     * gap right at the center doesn't defeat the pick.
-     */
     private static float pickDepth(FloatBuffer buffer, int rw, int rh, int cx, int cy)
     {
         float center = buffer.get(cy * rw + cx);
@@ -200,12 +159,6 @@ public class DepthPicker
         return nearest;
     }
 
-    /**
-     * Unproject a window-space depth [0, 1] at (u, v) into the along-view-axis
-     * distance from the camera, in blocks. Only the projection is needed — the
-     * unprojected point is already camera-relative (eye space), which is exactly
-     * the reference distance the dolly-zoom's focus expects.
-     */
     private float toDistance(float depth)
     {
         float ndcX = 2F * this.u - 1F;
@@ -224,10 +177,5 @@ public class DepthPicker
 
         /* Eye space looks down -Z, so the distance in front of the camera is -z */
         return -(point.z / point.w);
-    }
-
-    private static int clamp(int value, int min, int max)
-    {
-        return Math.max(min, Math.min(max, value));
     }
 }

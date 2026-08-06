@@ -9,11 +9,6 @@ import org.lwjgl.system.MemoryUtil;
 
 import java.nio.ByteBuffer;
 
-/**
- * Texture class
- * 
- * This class is responsible for managing a state of a texture
- */
 public class Texture
 {
     public int id;

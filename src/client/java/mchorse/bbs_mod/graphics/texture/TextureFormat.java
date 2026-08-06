@@ -15,20 +15,6 @@ public enum TextureFormat
     public final int type;
     public final int attachment;
 
-    public static TextureFormat getByName(String name)
-    {
-        try
-        {
-            return valueOf(name.toUpperCase());
-        }
-        catch (Exception e)
-        {
-            e.printStackTrace();
-        }
-
-        return RGBA_U8;
-    }
-
     private TextureFormat(int internal, int format, int type, int attachment)
     {
         this.internal = internal;
