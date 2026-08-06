@@ -20,23 +20,10 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 
-/**
- * Global repository of help entries (title, description and guide link per help
- * key) and the entry point of the in-UI help system.
- *
- * Elements opt into the help system by attaching a help key via
- * {@link UIElement#helpKey(String)}. Clicking a help button (see
- * {@link #createButton(Direction)}) scans the current menu's element tree for
- * visible elements with registered keys and offers them in a context menu that
- * highlights the hovered element on the screen.
- */
 public class UIHelp
 {
-    /** How many pixels around the helped element remain fully visible */
-    public static final int HIGHLIGHT_PADDING = 2;
-
-    /** Width of the gradient ring softening the highlight's edge */
-    public static final int HIGHLIGHT_GRADIENT = 5;
+    public static final int HIGHLIGHT_PADDING = 4;
+    public static final int HIGHLIGHT_GRADIENT = 0;
 
     private static final Map<String, UIHelpEntry> entries = new LinkedHashMap<>();
 
@@ -93,20 +80,49 @@ public class UIHelp
         register("form_editor.framebuffer", Icons.CAMERA, UIKeys.FORMS_EDITORS_FRAMEBUFFER_TITLE, "");
     }
 
-    /**
-     * Register a help entry with the default help icon. The description is looked
-     * up automatically from the lang key {@code bbs.ui.help.<key>}.
-     */
+    public static void renderHighlight(UIContext context, UIElement element)
+    {
+        if (element == null || !element.canBeSeen())
+        {
+            return;
+        }
+
+        Area viewport = context.menu.viewport;
+        Area area = element.area;
+
+        int ix1 = MathUtils.clamp(area.x - HIGHLIGHT_PADDING, viewport.x, viewport.ex());
+        int iy1 = MathUtils.clamp(area.y - HIGHLIGHT_PADDING, viewport.y, viewport.ey());
+        int ix2 = MathUtils.clamp(area.ex() + HIGHLIGHT_PADDING, viewport.x, viewport.ex());
+        int iy2 = MathUtils.clamp(area.ey() + HIGHLIGHT_PADDING, viewport.y, viewport.ey());
+
+        int ox1 = MathUtils.clamp(ix1 - HIGHLIGHT_GRADIENT, viewport.x, viewport.ex());
+        int oy1 = MathUtils.clamp(iy1 - HIGHLIGHT_GRADIENT, viewport.y, viewport.ey());
+        int ox2 = MathUtils.clamp(ix2 + HIGHLIGHT_GRADIENT, viewport.x, viewport.ex());
+        int oy2 = MathUtils.clamp(iy2 + HIGHLIGHT_GRADIENT, viewport.y, viewport.ey());
+
+        Batcher2D batcher = context.batcher;
+
+        batcher.box(viewport.x, viewport.y, viewport.ex(), oy1, Colors.A50);
+        batcher.box(viewport.x, oy1, ox1, oy2, Colors.A50);
+        batcher.box(ox2, oy1, viewport.ex(), oy2, Colors.A50);
+        batcher.box(viewport.x, oy2, viewport.ex(), viewport.ey(), Colors.A50);
+
+        batcher.gradientVBox(ix1, oy1, ix2, iy1, Colors.A50, 0);
+        batcher.gradientVBox(ix1, iy2, ix2, oy2, 0, Colors.A50);
+        batcher.gradientHBox(ox1, iy1, ix1, iy2, Colors.A50, 0);
+        batcher.gradientHBox(ix2, iy1, ox2, iy2, 0, Colors.A50);
+
+        batcher.box(ox1, oy1, ix1 - ox1, iy1 - oy1, Colors.A50, Colors.A50, Colors.A50, 0);
+        batcher.boxFlipped(ix2, oy1, ox2 - ix2, iy1 - oy1, Colors.A50, Colors.A50, 0, Colors.A50);
+        batcher.boxFlipped(ox1, iy2, ix1 - ox1, oy2 - iy2, Colors.A50, 0, Colors.A50, Colors.A50);
+        batcher.box(ix2, iy2, ox2 - ix2, oy2 - iy2, 0, Colors.A50, Colors.A50, Colors.A50);
+    }
+
     public static UIHelpEntry register(String key, IKey title, String url)
     {
         return register(key, Icons.HELP, title, url);
     }
 
-    /**
-     * Register a help entry with a custom icon (shown in the help context menu).
-     * The description is looked up automatically from the lang key
-     * {@code bbs.ui.help.<key>}.
-     */
     public static UIHelpEntry register(String key, Icon icon, IKey title, String url)
     {
         UIHelpEntry entry = new UIHelpEntry(key, icon, title, L10n.lang("bbs.ui.help." + key), url);
@@ -121,45 +137,35 @@ public class UIHelp
         return entries.get(key);
     }
 
-    /**
-     * Create a help button that can be placed anywhere within a menu. Upon click,
-     * it offers help entries for elements currently present on that menu's screen.
-     */
     public static UIIcon createButton(Direction tooltipDirection)
     {
-        UIIcon button = new UIIcon(Icons.HELP, (b) -> openContextMenu(b.getContext()));
+        UIHelpOverlayArea area = new UIHelpOverlayArea();
+        UIIcon button = new UIIcon(Icons.HELP, (b) -> showHelpArea(b.getContext(), area));
 
+        button.highlight(() -> area.canBeSeen() ? Direction.BOTTOM : null);
         button.tooltip(UIKeys.HELP_TOOLTIP, tooltipDirection);
 
         return button;
     }
 
-    public static void openContextMenu(UIContext context)
+    public static void showHelpArea(UIContext context, UIHelpOverlayArea area)
     {
-        List<UIHelpTarget> targets = collect(context.menu.getRoot()).targets;
+        Scan collect = collect(context.menu.getRoot(), 0);
 
-        if (targets.isEmpty())
+        if (collect.getTargets().isEmpty())
         {
             context.notifyInfo(UIKeys.HELP_EMPTY);
 
             return;
         }
 
-        context.replaceContextMenu(new UIHelpContextMenu(targets));
+        context.menu.overlay.add(area);
+        area.setScan(collect);
+        area.full(context.menu.overlay);
+        area.resize();
     }
 
-    /**
-     * Recursively collect visible elements with registered help keys, bottom-up (from
-     * leaves toward the root). A visible {@link IUIHelpBlocker} that actually contains
-     * help entries "claims" the scope: only its own subtree is returned and everything
-     * outside it (its ancestors and their other branches) is discarded. This is what
-     * makes the form editor's panels the only entries offered while the form palette
-     * covers the screen, yet still lets the palette fall through to its parent's help
-     * (e.g. the dashboard's "Morphing" entry) when it holds nothing itself &mdash; such
-     * as when the form list, not the editor, is shown. The innermost claiming blocker
-     * wins, so nested overlays scope correctly too.
-     */
-    private static Scan collect(UIElement element)
+    private static Scan collect(UIElement element, int depth)
     {
         if (!element.isVisible())
         {
@@ -175,7 +181,7 @@ public class UIHelp
                 continue;
             }
 
-            Scan scan = collect((UIElement) child);
+            Scan scan = collect((UIElement) child, depth + 1);
 
             /* A blocker below claimed the scope: it is the whole answer, drop the rest */
             if (scan.claimed)
@@ -194,15 +200,14 @@ public class UIHelp
 
             if (entry != null)
             {
-                targets.add(new UIHelpTarget(element, entry));
+                targets.add(new UIHelpTarget(element, entry, depth));
             }
         }
 
         return new Scan(targets, element instanceof IUIHelpBlocker && !targets.isEmpty());
     }
 
-    /** Result of a subtree scan: the collected targets and whether a blocker claimed the scope. */
-    private static class Scan
+    public static class Scan
     {
         private final List<UIHelpTarget> targets;
         private final boolean claimed;
@@ -212,56 +217,10 @@ public class UIHelp
             this.targets = targets;
             this.claimed = claimed;
         }
-    }
 
-    /**
-     * Dim the whole screen with {@link Colors#A50} around the given element's
-     * area, so only the element itself (plus {@link #HIGHLIGHT_PADDING} pixels
-     * around it) remains fully visible. The dim doesn't cut off sharply: it
-     * fades in over a {@link #HIGHLIGHT_GRADIENT} pixels wide gradient ring.
-     */
-    public static void renderHighlight(UIContext context, UIElement element)
-    {
-        if (element == null || !element.canBeSeen())
+        public List<UIHelpTarget> getTargets()
         {
-            return;
+            return this.targets;
         }
-
-        Area viewport = context.menu.viewport;
-        Area area = element.area;
-
-        /* Inner rectangle is the fully visible hole around the element, outer
-         * rectangle is where the gradient ring reaches the full dim color */
-        int ix1 = MathUtils.clamp(area.x - HIGHLIGHT_PADDING, viewport.x, viewport.ex());
-        int iy1 = MathUtils.clamp(area.y - HIGHLIGHT_PADDING, viewport.y, viewport.ey());
-        int ix2 = MathUtils.clamp(area.ex() + HIGHLIGHT_PADDING, viewport.x, viewport.ex());
-        int iy2 = MathUtils.clamp(area.ey() + HIGHLIGHT_PADDING, viewport.y, viewport.ey());
-
-        int ox1 = MathUtils.clamp(ix1 - HIGHLIGHT_GRADIENT, viewport.x, viewport.ex());
-        int oy1 = MathUtils.clamp(iy1 - HIGHLIGHT_GRADIENT, viewport.y, viewport.ey());
-        int ox2 = MathUtils.clamp(ix2 + HIGHLIGHT_GRADIENT, viewport.x, viewport.ex());
-        int oy2 = MathUtils.clamp(iy2 + HIGHLIGHT_GRADIENT, viewport.y, viewport.ey());
-
-        Batcher2D batcher = context.batcher;
-
-        /* Solid dim around the outer rectangle */
-        batcher.box(viewport.x, viewport.y, viewport.ex(), oy1, Colors.A50);
-        batcher.box(viewport.x, oy1, ox1, oy2, Colors.A50);
-        batcher.box(ox2, oy1, viewport.ex(), oy2, Colors.A50);
-        batcher.box(viewport.x, oy2, viewport.ex(), viewport.ey(), Colors.A50);
-
-        /* Gradient ring sides fading toward the hole */
-        batcher.gradientVBox(ix1, oy1, ix2, iy1, Colors.A50, 0);
-        batcher.gradientVBox(ix1, iy2, ix2, oy2, 0, Colors.A50);
-        batcher.gradientHBox(ox1, iy1, ix1, iy2, Colors.A50, 0);
-        batcher.gradientHBox(ix2, iy1, ox2, iy2, 0, Colors.A50);
-        
-        /* Gradient ring corners (transparent at the corner touching the hole). The
-         * quad's triangle split must pass through the transparent corner, otherwise
-         * one of the triangles is fully solid and the corner looks angular */
-        batcher.box(ox1, oy1, ix1 - ox1, iy1 - oy1, Colors.A50, Colors.A50, Colors.A50, 0);
-        batcher.boxFlipped(ix2, oy1, ox2 - ix2, iy1 - oy1, Colors.A50, Colors.A50, 0, Colors.A50);
-        batcher.boxFlipped(ox1, iy2, ix1 - ox1, oy2 - iy2, Colors.A50, 0, Colors.A50, Colors.A50);
-        batcher.box(ix2, iy2, ox2 - ix2, oy2 - iy2, 0, Colors.A50, Colors.A50, Colors.A50);
     }
 }

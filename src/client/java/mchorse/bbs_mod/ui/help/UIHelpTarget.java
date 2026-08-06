@@ -10,10 +10,12 @@ public class UIHelpTarget
 {
     public final UIElement element;
     public final UIHelpEntry entry;
+    public final int depth;
 
-    public UIHelpTarget(UIElement element, UIHelpEntry entry)
+    public UIHelpTarget(UIElement element, UIHelpEntry entry, int depth)
     {
         this.element = element;
         this.entry = entry;
+        this.depth = depth;
     }
 }
