@@ -57,6 +57,7 @@ import net.minecraft.client.render.OverlayTexture;
 import net.minecraft.client.render.VertexConsumerProvider;
 import net.minecraft.client.util.math.MatrixStack;
 import net.minecraft.entity.Entity;
+import net.minecraft.entity.EntityPose;
 import net.minecraft.entity.MovementType;
 import net.minecraft.entity.player.PlayerEntity;
 import net.minecraft.text.Text;
@@ -881,6 +882,17 @@ public abstract class BaseFilmController
                             if (player instanceof ClientPlayerEntity playerEntity)
                             {
                                 playerEntity.input.sneaking = sneaking;
+
+                                EntityPose pose = playerEntity.getPose();
+
+                                if (sneaking && pose == EntityPose.STANDING)
+                                {
+                                    playerEntity.setPose(EntityPose.CROUCHING);
+                                }
+                                else if (!sneaking && pose == EntityPose.CROUCHING)
+                                {
+                                    playerEntity.setPose(EntityPose.STANDING);
+                                }
                             }
 
                             player.fallDistance = replay.props.fall.evaluateAt(ticks).floatValue();

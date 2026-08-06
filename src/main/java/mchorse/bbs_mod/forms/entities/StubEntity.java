@@ -262,7 +262,7 @@ public class StubEntity implements IEntity
     @Override
     public double getEyeHeight()
     {
-        return 1.8F * 0.9F;
+        return this.sneaking ? 1.27F : 1.8F * 0.9F;
     }
 
     @Override
