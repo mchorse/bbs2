@@ -30,54 +30,55 @@ public class UIHelp
     static
     {
         /* Dashboard panels */
-        register("dashboard.morphing", Icons.MORPH, UIKeys.MORPHING_TITLE, "");
+        register("dashboard.audio", Icons.SOUND, UIKeys.AUDIO_TITLE, "");
         register("dashboard.film", Icons.FILM, UIKeys.FILM_TITLE, "");
         register("dashboard.model_blocks", Icons.BLOCK, UIKeys.MODEL_BLOCKS_TITLE, "");
+        register("dashboard.morphing", Icons.MORPH, UIKeys.MORPHING_TITLE, "");
         register("dashboard.particles", Icons.PARTICLE, UIKeys.PANELS_PARTICLES, "");
         register("dashboard.textures", Icons.MATERIAL, UIKeys.TEXTURES_TOOLTIP, "");
-        register("dashboard.audio", Icons.SOUND, UIKeys.AUDIO_TITLE, "");
 
         /* Film editor panels */
-        register("film.replays_list", Icons.LIST, UIKeys.FILM_REPLAY_TITLE, "");
-        register("film.replay_properties", Icons.PROPERTIES, UIKeys.HELP_FILM_REPLAY_PROPERTIES_TITLE, "");
-        register("film.timeline.camera", Icons.FRUSTUM, UIKeys.HELP_FILM_TIMELINE_CAMERA_TITLE, "");
-        register("film.timeline.keyframes", Icons.GRAPH, UIKeys.HELP_FILM_TIMELINE_KEYFRAMES_TITLE, "");
-        register("film.timeline.actions", Icons.CONVERT, UIKeys.HELP_FILM_TIMELINE_ACTIONS_TITLE, "");
         register("film.preview", Icons.LANDSCAPE, UIKeys.HELP_FILM_PREVIEW_TITLE, "");
-        register("film.preview.onion_skin", Icons.ONION_SKIN, UIKeys.FILM_CONTROLLER_ONION_SKIN_TITLE, "");
-        register("film.preview.control", Icons.POSE, UIKeys.FILM_CONTROLLER_KEYS_TOGGLE_CONTROL, "");
         register("film.preview.camera_modes", Icons.ORBIT, UIKeys.FILM_CONTROLLER_KEYS_CHANGE_CAMERA_MODE, "");
+        register("film.preview.control", Icons.POSE, UIKeys.FILM_CONTROLLER_KEYS_TOGGLE_CONTROL, "");
+        register("film.preview.onion_skin", Icons.ONION_SKIN, UIKeys.FILM_CONTROLLER_ONION_SKIN_TITLE, "");
         register("film.preview.record_replay", Icons.SPHERE, UIKeys.FILM_REPLAY_RECORD, "");
         register("film.preview.record_video", Icons.VIDEO_CAMERA, UIKeys.CAMERA_TOOLTIPS_RECORD, "");
         register("film.properties", Icons.GEAR, UIKeys.HELP_FILM_PROPERTIES_TITLE, "");
+        register("film.replay_properties", Icons.PROPERTIES, UIKeys.HELP_FILM_REPLAY_PROPERTIES_TITLE, "");
+        register("film.replays_list", Icons.LIST, UIKeys.FILM_REPLAY_TITLE, "");
+        register("film.timeline.actions", Icons.CONVERT, UIKeys.HELP_FILM_TIMELINE_ACTIONS_TITLE, "");
+        register("film.timeline.camera", Icons.FRUSTUM, UIKeys.HELP_FILM_TIMELINE_CAMERA_TITLE, "");
+        register("film.timeline.keyframes", Icons.GRAPH, UIKeys.HELP_FILM_TIMELINE_KEYFRAMES_TITLE, "");
 
         /* Item (model block) editor menu sections */
-        register("item_editor.default", Icons.OUTLINE_SPHERE, UIKeys.MODEL_BLOCKS_TRANSFORM_DEFAULT, "");
-        register("item_editor.third_person", Icons.POSE, UIKeys.MODEL_BLOCKS_TRANSFORM_THIRD_PERSON, "");
-        register("item_editor.first_person", Icons.LIMB, UIKeys.MODEL_BLOCKS_TRANSFORM_FIRST_PERSON, "");
-        register("item_editor.inventory", Icons.SPHERE, UIKeys.MODEL_BLOCKS_TRANSFORM_INVENTORY, "");
-        register("item_editor.gun", Icons.GEAR, UIKeys.GUN_ITEM_TITLE, "");
-        register("item_editor.projectile", Icons.BULLET, UIKeys.GUN_PROJECTILE_TITLE, "");
-        register("item_editor.impact", Icons.DOWNLOAD, UIKeys.GUN_IMPACT_TITLE, "");
-        register("item_editor.zoom", Icons.SEARCH, UIKeys.GUN_ZOOM_TITLE, "");
         register("item_editor.commands", Icons.CONSOLE, UIKeys.GUN_COMMANDS_TITLE, "");
+        register("item_editor.default", Icons.OUTLINE_SPHERE, UIKeys.MODEL_BLOCKS_TRANSFORM_DEFAULT, "");
+        register("item_editor.first_person", Icons.LIMB, UIKeys.MODEL_BLOCKS_TRANSFORM_FIRST_PERSON, "");
+        register("item_editor.gun", Icons.GEAR, UIKeys.GUN_ITEM_TITLE, "");
+        register("item_editor.impact", Icons.DOWNLOAD, UIKeys.GUN_IMPACT_TITLE, "");
+        register("item_editor.inventory", Icons.SPHERE, UIKeys.MODEL_BLOCKS_TRANSFORM_INVENTORY, "");
+        register("item_editor.projectile", Icons.BULLET, UIKeys.GUN_PROJECTILE_TITLE, "");
+        register("item_editor.third_person", Icons.POSE, UIKeys.MODEL_BLOCKS_TRANSFORM_THIRD_PERSON, "");
+        register("item_editor.zoom", Icons.SEARCH, UIKeys.GUN_ZOOM_TITLE, "");
 
         /* Form editor panels (icons opening them, see UIForm subclasses) */
-        register("form_editor.general", Icons.GEAR, UIKeys.FORMS_EDITORS_GENERAL, "");
-        register("form_editor.model_pose", Icons.POSE, UIKeys.FORMS_EDITORS_MODEL_POSE, "");
-        register("form_editor.model_ik", Icons.LIMB, UIKeys.FORMS_EDITORS_MODEL_IK, "");
-        register("form_editor.model_physics", Icons.DROP, UIKeys.FORMS_EDITORS_MODEL_PHYSICS_TITLE, "");
-        register("form_editor.model_constraints", Icons.LOCKED, UIKeys.FORMS_EDITORS_MODEL_CONSTRAINTS_TITLE, "");
         register("form_editor.actions", Icons.MORE, UIKeys.FORMS_EDITORS_ACTIONS_TITLE, "");
         register("form_editor.billboard", Icons.MATERIAL, UIKeys.FORMS_EDITORS_BILLBOARD_TITLE, "");
         register("form_editor.block", Icons.BLOCK, UIKeys.FORMS_EDITORS_BLOCK_TITLE, "");
         register("form_editor.extruded", Icons.MATERIAL, UIKeys.FORMS_EDITORS_EXTRUDED_TITLE, "");
+        register("form_editor.framebuffer", Icons.CAMERA, UIKeys.FORMS_EDITORS_FRAMEBUFFER_TITLE, "");
+        register("form_editor.general", Icons.GEAR, UIKeys.FORMS_EDITORS_GENERAL, "");
         register("form_editor.item", Icons.LINE, UIKeys.FORMS_EDITORS_ITEM_TITLE, "");
         register("form_editor.label", Icons.FONT, UIKeys.FORMS_EDITORS_LABEL_TITLE, "");
         register("form_editor.mob", Icons.MORPH, UIKeys.FORMS_EDITORS_MOB_TITLE, "");
+        register("form_editor.model_constraints", Icons.LOCKED, UIKeys.FORMS_EDITORS_MODEL_CONSTRAINTS_TITLE, "");
+        register("form_editor.model_ik", Icons.LIMB, UIKeys.FORMS_EDITORS_MODEL_IK, "");
+        register("form_editor.model_physics", Icons.DROP, UIKeys.FORMS_EDITORS_MODEL_PHYSICS_TITLE, "");
+        register("form_editor.model_pose", Icons.POSE, UIKeys.FORMS_EDITORS_MODEL_POSE, "");
+        register("form_editor.particle", Icons.LINE, UIKeys.FORMS_EDITORS_PARTICLE_TITLE, "");
         register("form_editor.trail", Icons.PLAY, UIKeys.FORMS_EDITORS_TRAIL_TITLE, "");
         register("form_editor.vanilla_particle", Icons.PARTICLE, UIKeys.FORMS_EDITORS_VANILLA_PARTICLE_TITLE, "");
-        register("form_editor.framebuffer", Icons.CAMERA, UIKeys.FORMS_EDITORS_FRAMEBUFFER_TITLE, "");
     }
 
     public static void renderHighlight(UIContext context, UIElement element)

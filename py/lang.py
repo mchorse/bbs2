@@ -9,6 +9,7 @@ Usage:
     python py/lang.py check
     python py/lang.py unused
     python py/lang.py orphans
+    python py/lang.py dynamic
 """
 
 from __future__ import annotations
@@ -19,6 +20,14 @@ import os
 import re
 import sys
 from pathlib import Path
+
+# Allow `python py/lang.py` to import sibling module.
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+
+from lang_dynamic import (  # noqa: E402
+    collect_dynamic_catalog,
+    is_explained_dynamic,
+)
 
 ROOT = Path(__file__).resolve().parent.parent
 SRC_DIR = ROOT / "src"
@@ -236,31 +245,6 @@ END_RE = re.compile(r"(?m)^[ \t]*/\* @END \*/\s*$")
 FIELD_NAME_RE = re.compile(r"[A-Za-z_][A-Za-z0-9_]*")
 KEY_COLLECTION_RE = re.compile(r'new KeyCollection\("([^"]+)"\)')
 
-# JSON keys that are not UIKeys L10n.lang fields but are produced by code
-# (settings tree, KeyCollection templates, help registry, etc.).
-#
-# Order does not matter. A key is "explained" if it matches any rule.
-DYNAMIC_KEY_RULES: list[tuple[str, re.Pattern[str]]] = [
-    ("settings/config", re.compile(r"\.config\.")),
-    ("keybinds", re.compile(r"^keybinds\.config\.")),
-    ("interpolations", re.compile(r"^interpolations\.")),
-    ("help body", re.compile(r"^bbs\.ui\.help\.")),
-    ("supporters", re.compile(r"^bbs\.ui\.supporters\.")),
-    ("camera clips", re.compile(r"^bbs\.ui\.camera\.clips\.")),
-    (
-        "snowstorm direction",
-        re.compile(r"^bbs\.ui\.snowstorm\.general\.direction\."),
-    ),
-    (
-        "snowstorm facing",
-        re.compile(r"^bbs\.ui\.snowstorm\.general\.facing\."),
-    ),
-    (
-        "snowstorm curve types",
-        re.compile(r"^bbs\.ui\.snowstorm\.curves\.types\."),
-    ),
-]
-
 
 def die(message: str) -> None:
     print(f"{style_bad('error:')} {message}", file=sys.stderr)
@@ -447,14 +431,6 @@ def field_name_from_lang_key(lang_key: str) -> str:
     return name
 
 
-def is_dynamic_key(lang_key: str) -> str | None:
-    """Return the matching rule label, or None if the key is not dynamic."""
-    for label, pattern in DYNAMIC_KEY_RULES:
-        if pattern.search(lang_key):
-            return label
-    return None
-
-
 def collect_uikeys_lang_keys(fields: dict[str, str]) -> tuple[set[str], dict[str, list[str]]]:
     """Return (unique keys, key -> list of field names that use it)."""
     key_to_fields: dict[str, list[str]] = {}
@@ -490,16 +466,25 @@ def find_unused_fields(fields: dict[str, str]) -> list[str]:
     return unused
 
 
-def find_orphan_keys(en_keys: set[str], uikeys_keys: set[str]) -> list[tuple[str, str]]:
-    """JSON keys not in UIKeys and not covered by a dynamic rule.
-
-    Returns list of (lang_key, reason) where reason is always 'orphan'.
-    """
-    orphans: list[tuple[str, str]] = []
+def find_orphan_keys(
+    en_keys: set[str],
+    uikeys_keys: set[str],
+    catalog,
+) -> list[str]:
+    """JSON keys not in UIKeys and not explained by the dynamic catalog."""
+    orphans: list[str] = []
     for key in sorted(en_keys - uikeys_keys):
-        if is_dynamic_key(key) is None:
-            orphans.append((key, "orphan"))
+        if is_explained_dynamic(key, catalog) is None:
+            orphans.append(key)
     return orphans
+
+
+def find_missing_dynamic(catalog, en_keys: set[str], ru_keys: set[str]) -> tuple[list[str], list[str]]:
+    """Dynamic keys expected from code but missing from en/ru."""
+    expected = catalog.all_keys()
+    missing_en = sorted(expected - en_keys)
+    missing_ru = sorted(expected - ru_keys)
+    return missing_en, missing_ru
 
 
 def print_section(
@@ -799,31 +784,55 @@ def cmd_orphans() -> int:
     _, fields, _, _ = read_uikeys_fields()
     uikeys_keys, _ = collect_uikeys_lang_keys(fields)
     en = load_json(EN_PATH)
-    orphans = find_orphan_keys(set(en), uikeys_keys)
+    catalog = collect_dynamic_catalog()
+    orphans = find_orphan_keys(set(en), uikeys_keys, catalog)
 
-    # Also report dynamic coverage stats for curiosity.
     explained = sorted(set(en) - uikeys_keys)
-    by_rule: dict[str, int] = {}
+    by_source: dict[str, int] = {}
     for key in explained:
-        label = is_dynamic_key(key)
+        label = is_explained_dynamic(key, catalog)
         if label is not None:
-            by_rule[label] = by_rule.get(label, 0) + 1
+            by_source[label] = by_source.get(label, 0) + 1
 
     print_kv("en_us keys:", style_num(len(en)))
     print_kv("UIKeys lang keys:", style_num(len(uikeys_keys)))
+    print_kv("dynamic catalog:", style_num(len(catalog.all_keys())))
     print_kv("not in UIKeys:", style_num(len(explained)))
-    print(style_header("explained by dynamic rules:"))
-    for label, count in sorted(by_rule.items(), key=lambda x: (-x[1], x[0])):
+    print(style_header("explained by dynamic catalog:"))
+    for label, count in sorted(by_source.items(), key=lambda x: (-x[1], x[0])):
         print(f"  {style_dim(MARK_BULLET)} {style_info(label)}: {style_num(count)}")
     print_section(
-        "Orphan keys (in en_us, not in UIKeys, no dynamic rule)",
-        [style_key(key) for key, _ in orphans],
+        "Orphan keys (in en_us, not in UIKeys, not in dynamic catalog)",
+        [style_key(key) for key in orphans],
         bad=True,
     )
     return 1 if orphans else 0
 
 
-def cmd_check(static_only: bool, fail_unused: bool, fail_orphans: bool) -> int:
+def cmd_dynamic() -> int:
+    """List offline-expanded dynamic keys (Tier 2 catalog)."""
+    catalog = collect_dynamic_catalog()
+    total = len(catalog.all_keys())
+    print(style_header("=== dynamic key catalog (offline) ==="))
+    print_kv("total keys:", style_num(total))
+    for source, count in catalog.counts():
+        print(f"  {style_dim(MARK_BULLET)} {style_info(source)}: {style_num(count)}")
+    print()
+    for source, _count in catalog.counts():
+        keys = sorted(catalog.by_source[source])
+        print(style_header(f"{source} ({len(keys)}):"))
+        for key in keys:
+            print(f"  {style_dim(MARK_BULLET)} {style_key(key)}")
+        print()
+    return 0
+
+
+def cmd_check(
+    static_only: bool,
+    fail_unused: bool,
+    fail_orphans: bool,
+    fail_dynamic: bool,
+) -> int:
     problems = 0
 
     if not UIKEYS_PATH.is_file():
@@ -935,13 +944,15 @@ def cmd_check(static_only: bool, fail_unused: bool, fail_orphans: bool) -> int:
     if static_only:
         print()
         print(style_header("=== summary ==="))
-        print_kv("mode:", style_dim("static only (skipped unused + orphans)"))
+        print_kv("mode:", style_dim("static only (skipped unused / dynamic / orphans)"))
         print_kv(
             "problems:",
             style_bad(problems) if problems else style_ok(problems),
         )
         if problems == 0:
             print(style_ok("OK"))
+        else:
+            print(style_bad("FAILED"))
         return 1 if problems else 0
 
     print()
@@ -962,26 +973,71 @@ def cmd_check(static_only: bool, fail_unused: bool, fail_orphans: bool) -> int:
         print_status_line("Unused fields", True, style_none())
 
     print()
-    print(style_header("=== orphan JSON keys ==="))
-    orphans = find_orphan_keys(en_keys, uikeys_keys)
-    explained = sorted(en_keys - uikeys_keys)
-    by_rule: dict[str, int] = {}
-    for key in explained:
-        label = is_dynamic_key(key)
-        if label is not None:
-            by_rule[label] = by_rule.get(label, 0) + 1
-    print_kv("Keys not in UIKeys:", style_num(len(explained)))
-    for label, count in sorted(by_rule.items(), key=lambda x: (-x[1], x[0])):
+    print(style_header("=== dynamic keys (offline catalog) ==="))
+    catalog = collect_dynamic_catalog()
+    expected_dynamic = catalog.all_keys()
+    print_kv("catalog size:", style_num(len(expected_dynamic)))
+    for source, count in catalog.counts():
         print(
-            f"  {style_dim(MARK_BULLET)} {style_dim('dynamic /')} {style_info(label)}: "
+            f"  {style_dim(MARK_BULLET)} {style_info(source)}: {style_num(count)}"
+        )
+
+    missing_dyn_en, missing_dyn_ru = find_missing_dynamic(catalog, en_keys, ru_keys)
+    if missing_dyn_en:
+        if fail_dynamic:
+            problems += 1
+        print()
+        print_section(
+            "Dynamic keys missing from en_us",
+            [style_key(k) for k in missing_dyn_en],
+            bad=fail_dynamic,
+        )
+        if not fail_dynamic:
+            print(style_warn("  (reported only; drop --allow-dynamic to fail)"))
+    else:
+        print_status_line("Dynamic keys missing from en_us", True, style_none())
+
+    if missing_dyn_ru:
+        if fail_dynamic:
+            problems += 1
+        print()
+        print_section(
+            "Dynamic keys missing from ru_ru",
+            [style_key(k) for k in missing_dyn_ru],
+            bad=fail_dynamic,
+        )
+        if not fail_dynamic:
+            print(style_warn("  (reported only; drop --allow-dynamic to fail)"))
+    else:
+        print_status_line("Dynamic keys missing from ru_ru", True, style_none())
+
+    print()
+    print(style_header("=== orphan JSON keys ==="))
+    orphans = find_orphan_keys(en_keys, uikeys_keys, catalog)
+    explained = sorted(en_keys - uikeys_keys)
+    by_source: dict[str, int] = {}
+    soft = 0
+    for key in explained:
+        label = is_explained_dynamic(key, catalog)
+        if label is not None:
+            by_source[label] = by_source.get(label, 0) + 1
+            if label == "supporters":
+                soft += 1
+    print_kv("Keys not in UIKeys:", style_num(len(explained)))
+    for label, count in sorted(by_source.items(), key=lambda x: (-x[1], x[0])):
+        tag = style_dim("soft /") if label == "supporters" else style_dim("dynamic /")
+        print(
+            f"  {style_dim(MARK_BULLET)} {tag} {style_info(label)}: "
             f"{style_num(count)}"
         )
+    if soft:
+        print(style_dim(f"  (soft allowlist is not offline-expanded: supporters)"))
     if orphans:
         if fail_orphans:
             problems += 1
         print_section(
             "Orphans",
-            [style_key(key) for key, _ in orphans],
+            [style_key(key) for key in orphans],
             bad=fail_orphans,
         )
         if not fail_orphans:
@@ -1077,11 +1133,20 @@ def main(argv: list[str] | None = None) -> int:
         action="store_true",
         help="Report orphan JSON keys but do not fail the check",
     )
+    check_parser.add_argument(
+        "--allow-dynamic",
+        action="store_true",
+        help="Report missing dynamic keys but do not fail the check",
+    )
 
     sub.add_parser("unused", help="List UIKeys fields with no code references")
     sub.add_parser(
         "orphans",
-        help="List en_us keys not in UIKeys and not covered by dynamic rules",
+        help="List en_us keys not in UIKeys and not covered by dynamic catalog",
+    )
+    sub.add_parser(
+        "dynamic",
+        help="List offline-expanded dynamic keys (settings, clips, help, …)",
     )
 
     args = parser.parse_args(raw)
@@ -1110,6 +1175,7 @@ def main(argv: list[str] | None = None) -> int:
             static_only=args.static_only,
             fail_unused=not args.allow_unused,
             fail_orphans=not args.allow_orphans,
+            fail_dynamic=not args.allow_dynamic,
         )
 
     if args.command == "unused":
@@ -1117,6 +1183,9 @@ def main(argv: list[str] | None = None) -> int:
 
     if args.command == "orphans":
         return cmd_orphans()
+
+    if args.command == "dynamic":
+        return cmd_dynamic()
 
     die(f"unknown command: {args.command}")
     return 1
