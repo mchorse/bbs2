@@ -137,6 +137,11 @@ public class ColumnResizer extends AutomaticResizer
 
         for (ChildResizer child : this.getResizers())
         {
+            if (!child.element.isVisible())
+            {
+                continue;
+            }
+
             int h = child.resizer == null ? 0 : child.resizer.getH();
 
             natural += (h == 0 ? this.height : h) + this.margin + child.element.margin.vertical();
@@ -166,6 +171,15 @@ public class ColumnResizer extends AutomaticResizer
         if (!this.expandComputed)
         {
             this.computeExpansion();
+        }
+
+        /* Hidden children keep a zero area and do not consume column space, so
+         * an expanding sibling can fill the full parent height. */
+        if (!child.element.isVisible())
+        {
+            area.set(this.parent.area.x + this.x + this.padding, this.parent.area.y + this.y + this.padding, 0, 0);
+
+            return;
         }
 
         Margin margin = child.element.margin;
@@ -238,9 +252,16 @@ public class ColumnResizer extends AutomaticResizer
         {
             int y = this.padding * 2;
             boolean expanding = false;
+            boolean any = false;
 
             for (ChildResizer child : this.getResizers())
             {
+                if (!child.element.isVisible())
+                {
+                    continue;
+                }
+
+                any = true;
                 int h = child.resizer == null ? 0 : child.resizer.getH();
 
                 y += (h == 0 ? this.height : h) + this.margin + child.element.margin.vertical();
@@ -260,7 +281,7 @@ public class ColumnResizer extends AutomaticResizer
                 }
             }
 
-            return y - this.margin;
+            return any ? y - this.margin : 0;
         }
 
         return super.getH();

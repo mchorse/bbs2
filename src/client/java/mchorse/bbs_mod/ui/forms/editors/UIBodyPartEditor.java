@@ -8,7 +8,7 @@ import mchorse.bbs_mod.forms.renderers.FormRenderer;
 import mchorse.bbs_mod.forms.renderers.ModelFormRenderer;
 import mchorse.bbs_mod.ui.Keys;
 import mchorse.bbs_mod.ui.UIKeys;
-import mchorse.bbs_mod.ui.framework.elements.UIScrollView;
+import mchorse.bbs_mod.ui.framework.elements.UIElement;
 import mchorse.bbs_mod.ui.framework.elements.buttons.UIButton;
 import mchorse.bbs_mod.ui.framework.elements.buttons.UIToggle;
 import mchorse.bbs_mod.ui.framework.elements.input.UIPropTransform;
@@ -17,7 +17,7 @@ import mchorse.bbs_mod.ui.utils.UI;
 import mchorse.bbs_mod.ui.utils.UIConstants;
 import mchorse.bbs_mod.utils.Pair;
 
-public class UIBodyPartEditor extends UIScrollView
+public class UIBodyPartEditor extends UIElement
 {
     public UIButton pick;
     public UIToggle useTarget;
@@ -60,7 +60,7 @@ public class UIBodyPartEditor extends UIScrollView
         });
 
         this.bone = new UIStringList((l) -> this.part.bone.set(l.get(0)));
-        this.bone.background().h(UIConstants.LIST_ITEM_HEIGHT * 6).expand();
+        this.bone.background().h(UIConstants.LIST_ITEM_HEIGHT * 6);
 
         this.transform = new UIPropTransform().callbacks(() -> this.part.transform);
         this.transform.enableHotkeys(this.editor::isBodyPartGizmoMode);
@@ -68,8 +68,7 @@ public class UIBodyPartEditor extends UIScrollView
 
         this.pick.keys().register(Keys.FORMS_EDIT, this.pick::clickItself);
 
-        this.column(UIConstants.MARGIN).vertical().stretch().scroll().padding(UIConstants.SCROLL_PADDING);
-        this.scroll.cancelScrolling();
+        this.column(UIConstants.MARGIN).vertical().stretch().padding(UIConstants.SCROLL_PADDING);
         this.bone.cancelScrolling();
     }
 
@@ -104,7 +103,6 @@ public class UIBodyPartEditor extends UIScrollView
 
         this.transform.setTransform(part.transform.get());
 
-        this.scroll.setScroll(0);
         this.resize();
     }
 

@@ -1,5 +1,6 @@
 package mchorse.bbs_mod.ui.help;
 
+import mchorse.bbs_mod.BBSColors;
 import mchorse.bbs_mod.l10n.L10n;
 import mchorse.bbs_mod.l10n.keys.IKey;
 import mchorse.bbs_mod.ui.UIKeys;
@@ -22,7 +23,7 @@ import java.util.Map;
 
 public class UIHelp
 {
-    public static final int HIGHLIGHT_PADDING = 4;
+    public static final int HIGHLIGHT_PADDING = 0;
     public static final int HIGHLIGHT_GRADIENT = 0;
 
     private static final Map<String, UIHelpEntry> entries = new LinkedHashMap<>();
@@ -117,6 +118,7 @@ public class UIHelp
         batcher.boxFlipped(ix2, oy1, ox2 - ix2, iy1 - oy1, Colors.A50, Colors.A50, 0, Colors.A50);
         batcher.boxFlipped(ox1, iy2, ix1 - ox1, oy2 - iy2, Colors.A50, 0, Colors.A50, Colors.A50);
         batcher.box(ix2, iy2, ox2 - ix2, oy2 - iy2, 0, Colors.A50, Colors.A50, Colors.A50);
+        batcher.box(ix1, iy1, ix2, iy2, BBSColors.primaryColor(Colors.A25));
     }
 
     public static UIHelpEntry register(String key, IKey title, String url)

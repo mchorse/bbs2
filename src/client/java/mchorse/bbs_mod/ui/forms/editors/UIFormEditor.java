@@ -208,10 +208,8 @@ public class UIFormEditor extends UIElement implements IUIFormList, ICursor, IFo
             });
         this.formsList.keys().register(Keys.FORMS_TOGGLE_BODY_PART_GIZMO, this::toggleBodyPartGizmo);
 
-        this.formsList.relative(this.forms).w(1F).h(0.5F);
-
         this.bodyPartEditor = new UIBodyPartEditor(this);
-        this.bodyPartEditor.relative(this.forms).w(1F).y(0.5F).h(0.5F);
+        this.bodyPartEditor.setVisible(false);
 
         this.formEditor = new UIElement();
         this.formEditor.full(this);
@@ -282,10 +280,13 @@ public class UIFormEditor extends UIElement implements IUIFormList, ICursor, IFo
             this.forms.w(treeWidth).resize();
         });
         draggable.cursors(GLFW.GLFW_HRESIZE_CURSOR, GLFW.GLFW_HRESIZE_CURSOR);
-
         draggable.relative(this.forms).x(1F).y(0.5F).w(6).h(40).anchor(0.5F, 0.5F);
 
-        this.forms.add(background, this.formsList, this.bodyPartEditor, draggable);
+        UIElement column = UI.column(0, 0, this.formsList.expand(), this.bodyPartEditor);
+
+        column.full(this.forms);
+
+        this.forms.add(background, column, draggable);
         this.formEditor.add(this.forms);
         this.statesEditor.add(backgroundStates, this.openStates, this.plause, this.shiftDuration, this.statesKeyframes);
         this.add(this.renderer, this.formEditor, this.statesEditor, this.icons);
@@ -674,6 +675,7 @@ public class UIFormEditor extends UIElement implements IUIFormList, ICursor, IFo
         }
 
         this.switchEditor(entry.getForm());
+        this.forms.resize();
     }
 
     public void openFormList(Form current, Consumer<Form> callback)
