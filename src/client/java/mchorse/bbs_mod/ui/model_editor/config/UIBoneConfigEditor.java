@@ -175,6 +175,6 @@ class UIBoneConfigEditor extends UIElement
 
     private IKey targetLabel(String target)
     {
-        return target.isEmpty() ? UIKeys.GENERAL_NONE : IKey.raw(target);
+        return target.isEmpty() ? UIKeys.GENERAL_NONE : IKey.constant(target);
     }
 }

@@ -623,7 +623,7 @@ public class UIModelConfigEditor extends UIPanelBase<UIScrollView> implements IM
         this.culling.setValue(config.culling.get());
         this.onCpu.setValue(config.onCpu.get());
         this.poseGroup.setText(config.poseGroup.get());
-        this.poseGroup.placeholder(IKey.raw(data.getId()));
+        this.poseGroup.placeholder(IKey.constant(data.getId()));
         this.scaleX.setValue(config.scale.get().x);
         this.scaleY.setValue(config.scale.get().y);
         this.scaleZ.setValue(config.scale.get().z);
@@ -647,14 +647,14 @@ public class UIModelConfigEditor extends UIPanelBase<UIScrollView> implements IM
     {
         String anchor = this.config().anchor.get();
 
-        this.anchor.label = anchor.isEmpty() ? UIKeys.GENERAL_NONE : IKey.raw(anchor);
+        this.anchor.label = anchor.isEmpty() ? UIKeys.GENERAL_NONE : IKey.constant(anchor);
     }
 
     private void fillTexture()
     {
         Link texture = this.config().texture.get();
 
-        this.texture.label = texture == null ? UIKeys.MODEL_EDITOR_CONFIG_PICK_TEXTURE : IKey.raw(texture.toString());
+        this.texture.label = texture == null ? UIKeys.MODEL_EDITOR_CONFIG_PICK_TEXTURE : IKey.constant(texture.toString());
     }
 
     private ValueArmorSlots getItems()
@@ -744,7 +744,7 @@ public class UIModelConfigEditor extends UIPanelBase<UIScrollView> implements IM
 
         if (view != null)
         {
-            this.lookAtBone.label = view.headBone.isEmpty() ? UIKeys.GENERAL_PICK_BONE : IKey.raw(view.headBone);
+            this.lookAtBone.label = view.headBone.isEmpty() ? UIKeys.GENERAL_PICK_BONE : IKey.constant(view.headBone);
             this.lookAtPitch.setValue(view.pitch);
             this.lookAtLimit.setValue(view.constraint);
         }

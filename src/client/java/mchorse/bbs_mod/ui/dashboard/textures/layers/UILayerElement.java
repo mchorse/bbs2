@@ -1,7 +1,6 @@
 package mchorse.bbs_mod.ui.dashboard.textures.layers;
 
 import mchorse.bbs_mod.BBSColors;
-import mchorse.bbs_mod.BBSSettings;
 import mchorse.bbs_mod.l10n.keys.IKey;
 import mchorse.bbs_mod.ui.UIKeys;
 import mchorse.bbs_mod.ui.dashboard.textures.data.Document;
@@ -50,7 +49,7 @@ public class UILayerElement extends UIElement
         });
         this.visible.w(20);
 
-        this.name = UI.label(IKey.raw(layer.name));
+        this.name = UI.label(IKey.constant(layer.name));
         this.name.h(20);
         this.name.labelAnchor(0, 0.5F);
 
@@ -139,7 +138,7 @@ public class UILayerElement extends UIElement
                         this.panel.currentEditor.recordLayerChange(null, () ->
                         {
                             this.layer.name = str.trim();
-                            this.name.label = IKey.raw(this.layer.name);
+                            this.name.label = IKey.constant(this.layer.name);
                             this.panel.currentEditor.dirty();
                         });
                     }

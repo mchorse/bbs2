@@ -32,7 +32,7 @@ public class UIAudioRecordingOverlayPanel extends UIPromptOverlayPanel
 
             for (String device : devices)
             {
-                newDevices.add(new Label<>(IKey.raw(OpenALRecorder.displayName(device)), device));
+                newDevices.add(new Label<>(IKey.constant(OpenALRecorder.displayName(device)), device));
             }
 
             UISearchListContextMenu<String> listMenu = new UISearchListContextMenu<>(UIKeys.GENERAL_SEARCH, newDevices, (v) ->
@@ -45,7 +45,7 @@ public class UIAudioRecordingOverlayPanel extends UIPromptOverlayPanel
             this.getContext().replaceContextMenu(listMenu);
         });
 
-        button.label = IKey.raw(OpenALRecorder.displayName(currentDevice));
+        button.label = IKey.constant(OpenALRecorder.displayName(currentDevice));
         button.relative(this.bar).y(-UIConstants.MARGIN).w(1F).anchorY(1F);
         this.add(button);
     }

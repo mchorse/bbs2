@@ -83,7 +83,7 @@ public class UIAnimationDopeSheet
                     animation.parts.put(key, part);
                 }
 
-                UIKeyframeGroup group = new UIKeyframeGroup(IKey.raw(key), Colors.WHITE);
+                UIKeyframeGroup group = new UIKeyframeGroup(IKey.constant(key), Colors.WHITE);
 
                 group.rememberAs("model_editor_animation_" + key);
 
@@ -115,7 +115,7 @@ public class UIAnimationDopeSheet
             case "translate" -> UIKeys.TRANSFORMS_TRANSLATE;
             case "scale" -> UIKeys.TRANSFORMS_SCALE;
             case "rotate" -> UIKeys.TRANSFORMS_ROTATE;
-            default -> IKey.raw(id);
+            default -> IKey.constant(id);
         };
     }
     public void selectBoneKeyframes(String bone)

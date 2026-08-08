@@ -564,12 +564,12 @@ public class UITexturePainter extends UIElement
 
     public IKey getTabLabel(int index)
     {
-        return IKey.raw(StringUtils.fileName(editors.get(index).getTexture().path));
+        return IKey.constant(StringUtils.fileName(editors.get(index).getTexture().path));
     }
 
     public IKey getTabTooltip(int index)
     {
-        return IKey.raw(editors.get(index).getTexture().path);
+        return IKey.constant(editors.get(index).getTexture().path);
     }
 
     public Icon getTabIcon(int index)

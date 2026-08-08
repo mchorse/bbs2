@@ -246,7 +246,7 @@ public class UIFilmPropertiesPanel extends UIElement
 
         String createdFormatted = Film.formatCreatedAtForDisplay(this.film.createdAt.get());
 
-        this.createdValue.label = IKey.constant(createdFormatted != null ? createdFormatted : "—");
+        this.createdValue.label = IKey.constant(createdFormatted != null ? createdFormatted : "-");
         this.timeValue.label = IKey.constant(this.formatTimeSpent(this.film.timeSpentActive.get()));
     }
 

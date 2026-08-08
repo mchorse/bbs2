@@ -46,7 +46,7 @@ public class UISearchListContextMenu <T> extends UIContextMenu
 
         for (String key : keys)
         {
-            labels.add(new Label<>(IKey.raw(key), key));
+            labels.add(new Label<>(IKey.constant(key), key));
         }
 
         return new UISearchListContextMenu<>(title, labels, (label) -> callback.accept(label.value));

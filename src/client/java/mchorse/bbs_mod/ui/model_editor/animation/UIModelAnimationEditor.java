@@ -471,7 +471,7 @@ public class UIModelAnimationEditor extends UIScrollView implements IModelEditor
         if (keyframe == null || !(keyframe.getValue() instanceof MolangVector vector))
         {
             this.valueEditor.setEnabled(false);
-            this.transformSection.title(this.selectedGroup.isEmpty() ? UIKeys.MODEL_EDITOR_ANIMATION_NO_BONE : IKey.raw(this.selectedGroup));
+            this.transformSection.title(this.selectedGroup.isEmpty() ? UIKeys.MODEL_EDITOR_ANIMATION_NO_BONE : IKey.constant(this.selectedGroup));
 
             return;
         }
@@ -494,7 +494,7 @@ public class UIModelAnimationEditor extends UIScrollView implements IModelEditor
         String bone = this.boneOf(channel);
         String name = this.channelName(id);
 
-        return IKey.raw(bone == null ? name : bone + " · " + name);
+        return IKey.constant(bone == null ? name : bone + " · " + name);
     }
 
     /** Which bone's animation part owns the given channel, or null. */

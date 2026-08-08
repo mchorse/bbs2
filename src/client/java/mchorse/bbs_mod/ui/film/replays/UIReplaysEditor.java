@@ -1570,7 +1570,7 @@ public class UIReplaysEditor extends UIElement
     private UIKeyframeGroup createSectionGroup(TimelineSection section, String path)
     {
         boolean bodyPart = !path.isEmpty();
-        IKey label = bodyPart ? IKey.constant("%s (%s)").format(section.label, IKey.constant(path)) : section.label;
+        IKey label = bodyPart ? UIKeys.GENERAL_FORMAT_DUO_PARENT.format(section.label, IKey.constant(path)) : section.label;
         UIKeyframeGroup group = new UIKeyframeGroup(label, section.color);
 
         group.collapsed = false;

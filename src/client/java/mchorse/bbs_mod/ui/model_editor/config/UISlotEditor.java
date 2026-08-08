@@ -119,7 +119,7 @@ class UISlotEditor extends UIElement
         this.enabled.setValue(slot != null);
         this.enabled.setEnabled(this.setter != null || slot != null);
         this.bone.setEnabled(slot != null);
-        this.bone.label = slot == null || slot.group.isEmpty() ? UIKeys.GENERAL_PICK_BONE : IKey.raw(slot.group);
+        this.bone.label = slot == null || slot.group.isEmpty() ? UIKeys.GENERAL_PICK_BONE : IKey.constant(slot.group);
         this.transform.setTransform(slot == null ? null : slot.transform);
         /* the gizmo needs a bone to hang the gear off of, so it's live only once one is picked */
         this.gizmo.setTransform(this.hasBoundBone() ? slot.transform : null);

@@ -42,13 +42,13 @@ public class UIParticleSchemeExpirationSection extends UIParticleSchemeSection
         this.expression.icon(Icons.SKULL).tooltip(IKey.EMPTY);
 
         this.a = this.floatField((v) -> this.plane.a = v);
-        this.a.tooltip(IKey.constant("Ax"));
+        this.a.tooltip(UIKeys.SNOWSTORM_EXPIRATION_KILL_PLANE_AX);
         this.b = this.floatField((v) -> this.plane.b = v);
-        this.b.tooltip(IKey.constant("By"));
+        this.b.tooltip(UIKeys.SNOWSTORM_EXPIRATION_KILL_PLANE_BY);
         this.c = this.floatField((v) -> this.plane.c = v);
-        this.c.tooltip(IKey.constant("Cz"));
+        this.c.tooltip(UIKeys.SNOWSTORM_EXPIRATION_KILL_PLANE_CZ);
         this.d = this.floatField((v) -> this.plane.d = v);
-        this.d.tooltip(IKey.constant("D"));
+        this.d.tooltip(UIKeys.SNOWSTORM_EXPIRATION_KILL_PLANE_D);
 
         this.fields.add(this.modeRow(this.mode));
         this.fields.add(this.expression);

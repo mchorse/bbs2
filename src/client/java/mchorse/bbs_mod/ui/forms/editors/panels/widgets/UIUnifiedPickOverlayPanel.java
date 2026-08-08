@@ -435,7 +435,7 @@ public class UIUnifiedPickOverlayPanel extends UIOverlayPanel
 
         if (state.getProperties().isEmpty())
         {
-            this.blockProperties.add(UI.label(IKey.constant("-")));
+            this.blockProperties.add(UI.label(UIKeys.GENERAL_DASH));
         }
         else
         {

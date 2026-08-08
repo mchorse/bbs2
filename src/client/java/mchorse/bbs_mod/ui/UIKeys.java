@@ -193,6 +193,7 @@ public class UIKeys
     public static final IKey CAMERA_TOOLTIPS_OPEN_VIDEOS = L10n.lang("bbs.ui.camera.tooltips.open_videos");
     public static final IKey CAMERA_TOOLTIPS_OPEN_VIDEO_SETTINGS = L10n.lang("bbs.ui.camera.tooltips.open_video_settings");
     public static final IKey CAMERA_TOOLTIPS_RECORD = L10n.lang("bbs.ui.camera.tooltips.record");
+    public static final IKey CDN = IKey.constant("CDN");
     public static final IKey CDN_DOWNLOADING_TITLE = L10n.lang("bbs.ui.cdn.downloading-title");
     public static final IKey CDN_STATUS_DELETED = L10n.lang("bbs.ui.cdn.status.deleted");
     public static final IKey CDN_STATUS_DOWNLOADED = L10n.lang("bbs.ui.cdn.status.downloaded");
@@ -685,6 +686,9 @@ public class UIKeys
     public static final IKey GENERAL_FFMPEG_SUCCESS = L10n.lang("bbs.ui.ffmpeg.success");
     public static final IKey GENERAL_FFMPEG_TITLE = L10n.lang("bbs.ui.ffmpeg.title");
     public static final IKey GENERAL_FFMPEG_URL = L10n.lang("bbs.ui.ffmpeg.url");
+    public static final IKey GENERAL_DASH = IKey.constant("-");
+    public static final IKey GENERAL_FORMAT_DUO_DIVIDE = IKey.constant("%s / %s");
+    public static final IKey GENERAL_FORMAT_DUO_PARENT = IKey.constant("%s (%s)");
     public static final IKey GENERAL_NONE = L10n.lang("bbs.ui.none");
     public static final IKey GENERAL_OK = L10n.lang("bbs.ui.ok");
     public static final IKey GENERAL_PASTE = L10n.lang("bbs.ui.paste");
@@ -1101,6 +1105,10 @@ public class UIKeys
     public static final IKey SNOWSTORM_EXPIRATION_EXPRESSION = L10n.lang("bbs.ui.snowstorm.expiration.expression");
     public static final IKey SNOWSTORM_EXPIRATION_EXPRESSION_TOOLTIP = L10n.lang("bbs.ui.snowstorm.expiration.expression_tooltip");
     public static final IKey SNOWSTORM_EXPIRATION_KILL_PLANE = L10n.lang("bbs.ui.snowstorm.expiration.kill_plane");
+    public static final IKey SNOWSTORM_EXPIRATION_KILL_PLANE_AX = IKey.constant("Ax");
+    public static final IKey SNOWSTORM_EXPIRATION_KILL_PLANE_BY = IKey.constant("By");
+    public static final IKey SNOWSTORM_EXPIRATION_KILL_PLANE_CZ = IKey.constant("Cz");
+    public static final IKey SNOWSTORM_EXPIRATION_KILL_PLANE_D = IKey.constant("D");
     public static final IKey SNOWSTORM_EXPIRATION_KILL_PLANE_TOOLTIP = L10n.lang("bbs.ui.snowstorm.expiration.kill_plane_tooltip");
     public static final IKey SNOWSTORM_EXPIRATION_MAX = L10n.lang("bbs.ui.snowstorm.expiration.max");
     public static final IKey SNOWSTORM_EXPIRATION_MAX_TOOLTIP = L10n.lang("bbs.ui.snowstorm.expiration.max_tooltip");

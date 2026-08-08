@@ -57,7 +57,7 @@ public class UIModelConstraintsFormPanel extends UIFormPanel<ModelForm>
     {
         super(editor);
 
-        IKey axis = IKey.constant("%s (%s)");
+        IKey axis = UIKeys.GENERAL_FORMAT_DUO_PARENT;
 
         this.bones = new UIModelBoneList((bone) ->
         {
@@ -103,7 +103,7 @@ public class UIModelConstraintsFormPanel extends UIFormPanel<ModelForm>
         /* The limits only mean anything for a bone that is actually constrained, so they are grouped
          * and dropped out of the layout otherwise, leaving just the "Enabled" toggle. */
         this.limitFields = UI.column(
-            UI.label(IKey.constant("%s / %s").format(UIKeys.FORMS_EDITORS_MODEL_CONSTRAINTS_MIN, UIKeys.FORMS_EDITORS_MODEL_CONSTRAINTS_MAX)).marginTop(UIConstants.SECTION_GAP),
+            UI.label(UIKeys.GENERAL_FORMAT_DUO_DIVIDE.format(UIKeys.FORMS_EDITORS_MODEL_CONSTRAINTS_MIN, UIKeys.FORMS_EDITORS_MODEL_CONSTRAINTS_MAX)).marginTop(UIConstants.SECTION_GAP),
             UI.label(UIKeys.GENERAL_X),
             UI.row(this.minX, this.maxX),
             UI.label(UIKeys.GENERAL_Y),

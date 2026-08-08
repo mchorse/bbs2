@@ -698,7 +698,7 @@ public class UIReplayList extends UIList<ReplayListEntry>
             {
                 final String cat = c;
 
-                add.action(Icons.FOLDER, IKey.raw(cat), () -> this.applyReplayCategory(selected, cat));
+                add.action(Icons.FOLDER, IKey.constant(cat), () -> this.applyReplayCategory(selected, cat));
             }
         });
     }
@@ -1685,7 +1685,7 @@ public class UIReplayList extends UIList<ReplayListEntry>
 
                 if (film == null)
                 {
-                    this.lookAtTarget.label = IKey.constant("-");
+                    this.lookAtTarget.label = UIKeys.GENERAL_DASH;
                     return;
                 }
 
@@ -1694,7 +1694,7 @@ public class UIReplayList extends UIList<ReplayListEntry>
 
                 if (index < 0 || index >= replays.size())
                 {
-                    this.lookAtTarget.label = IKey.constant("-");
+                    this.lookAtTarget.label = UIKeys.GENERAL_DASH;
                     return;
                 }
 

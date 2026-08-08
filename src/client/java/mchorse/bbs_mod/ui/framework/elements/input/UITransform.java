@@ -58,7 +58,7 @@ public abstract class UITransform extends UIGizmoTransformEditor
     {
         super();
 
-        IKey raw = IKey.constant("%s (%s)");
+        IKey raw = UIKeys.GENERAL_FORMAT_DUO_PARENT;
 
         this.tx = new UITrackpad((value) -> this.internalSetT(value, Axis.X)).block().onlyNumbers();
         this.tx.tooltip(raw.format(UIKeys.TRANSFORMS_TRANSLATE, UIKeys.GENERAL_X));

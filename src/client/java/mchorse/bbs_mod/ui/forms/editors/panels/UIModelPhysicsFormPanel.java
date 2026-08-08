@@ -118,7 +118,7 @@ public class UIModelPhysicsFormPanel extends UIFormPanel<ModelForm>
     {
         super(editor);
 
-        IKey axis = IKey.constant("%s (%s)");
+        IKey axis = UIKeys.GENERAL_FORMAT_DUO_PARENT;
 
         this.bones = new UIModelBoneList((bone) ->
         {

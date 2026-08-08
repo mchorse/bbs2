@@ -184,7 +184,7 @@ public class UIUtilityOverlayPanel extends UIOverlayPanel
         this.view.add(UI.column(UI.label(UIKeys.UTILITY_RESIZE_WINDOW), UI.row(this.width, this.height)).marginBottom(UIConstants.SECTION_GAP));
         this.view.add(UI.label(UIKeys.UTILITY_LANG_LABEL), UI.row(analyze, compile), langEditor.marginBottom(UIConstants.SECTION_GAP));
         this.view.add(UI.label(UIKeys.UTILITY_AUDIO), openAudioEditor.marginBottom(UIConstants.SECTION_GAP));
-        this.view.add(UI.label(IKey.raw("CDN")), UI.row(cdnDownload, cdnUpload));
+        this.view.add(UI.label(UIKeys.CDN), UI.row(cdnDownload, cdnUpload));
         this.content.add(this.view);
     }
 

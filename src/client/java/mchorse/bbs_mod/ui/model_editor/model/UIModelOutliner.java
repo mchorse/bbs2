@@ -305,7 +305,7 @@ public class UIModelOutliner
             /* a group can't become a child of itself or of its own subtree */
             if (!key.equals(group.id) && !model.getAllChildrenKeys(group.id).contains(key))
             {
-                labels.add(new Label<>(IKey.raw(key), key));
+                labels.add(new Label<>(IKey.constant(key), key));
             }
         }
 
@@ -396,7 +396,7 @@ public class UIModelOutliner
         {
             if (!key.equals(group.id))
             {
-                labels.add(new Label<>(IKey.raw(key), key));
+                labels.add(new Label<>(IKey.constant(key), key));
             }
         }
 

@@ -177,7 +177,7 @@ public class UIDockLayout extends UIElement
     {
         this.panelById.put(id, panel);
         this.iconById.put(id, icon == null ? Icons.FILE : icon);
-        this.labelById.put(id, label == null ? IKey.raw(id) : label);
+        this.labelById.put(id, label == null ? IKey.constant(id) : label);
         this.dragHandlesById.put(id, this.createPanelDragHandle(id));
 
         return this;
@@ -231,7 +231,7 @@ public class UIDockLayout extends UIElement
 
     private IKey getDockPanelLabel(String panelId)
     {
-        return this.labelById.getOrDefault(panelId, IKey.raw(panelId));
+        return this.labelById.getOrDefault(panelId, IKey.constant(panelId));
     }
 
     /* Layout settings access */
@@ -1531,7 +1531,7 @@ public class UIDockLayout extends UIElement
         private boolean draggingTab;
 
         /* Reused across frames; its label is repointed to whichever tab the cursor is over. */
-        private final LabelTooltip tabTooltip = new LabelTooltip(IKey.raw(""), Direction.BOTTOM);
+        private final LabelTooltip tabTooltip = new LabelTooltip(IKey.constant(""), Direction.BOTTOM);
 
         public UIDockStackTabs(UIDockLayout layout)
         {

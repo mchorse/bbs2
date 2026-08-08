@@ -115,7 +115,7 @@ public class UIDataTabs extends UIElement
         for (int i = 0; i < count; i++)
         {
             DataTab tab = this.panel.tabs.get(i);
-            IKey label = tab.dataId == null ? this.panel.getNewTabLabel() : IKey.raw(tab.dataId);
+            IKey label = tab.dataId == null ? this.panel.getNewTabLabel() : IKey.constant(tab.dataId);
             int w = UIDataTabElement.measureWidth(font, label);
 
             w = Math.max(baseMin, Math.min(TAB_MAX_WIDTH, w));
