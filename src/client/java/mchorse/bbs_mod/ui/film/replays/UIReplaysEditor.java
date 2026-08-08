@@ -25,7 +25,7 @@ import mchorse.bbs_mod.forms.forms.Form;
 import mchorse.bbs_mod.forms.forms.ModelForm;
 import mchorse.bbs_mod.forms.renderers.ModelFormRenderer;
 import mchorse.bbs_mod.graphics.window.Window;
-import mchorse.bbs_mod.l10n.L10n;
+
 import mchorse.bbs_mod.l10n.keys.IKey;
 import mchorse.bbs_mod.resources.Link;
 import mchorse.bbs_mod.settings.values.base.BaseKeyframeFactoryValue;
@@ -2165,15 +2165,15 @@ public class UIReplaysEditor extends UIElement
 
     public enum TimelineSection
     {
-        POSE("pose", L10n.lang("bbs.ui.film.replays.section.pose"), Colors.RED),
-        FORM("form", L10n.lang("bbs.ui.film.replays.section.form"), Colors.CYAN),
-        POSITION_ROTATION("position_rotation", L10n.lang("bbs.ui.film.replays.section.position_rotation"), Colors.BLUE),
-        STATES("states", L10n.lang("bbs.ui.film.replays.section.states"), Colors.YELLOW),
-        INPUT("input", L10n.lang("bbs.ui.film.replays.section.input"), Colors.GREEN),
-        EQUIPMENT("equipment", L10n.lang("bbs.ui.film.replays.section.equipment"), Colors.ORANGE),
-        DISPLAY("display", L10n.lang("bbs.ui.film.replays.section.display"), Colors.WHITE & Colors.RGB),
-        IK("ik", L10n.lang("bbs.ui.film.replays.section.ik"), Colors.MAGENTA),
-        PHYSICS("physics", L10n.lang("bbs.ui.film.replays.section.physics"), Colors.PINK);
+        POSE("pose", UIKeys.FILM_REPLAYS_SECTION_POSE, Colors.RED),
+        FORM("form", UIKeys.FILM_REPLAYS_SECTION_FORM, Colors.CYAN),
+        POSITION_ROTATION("position_rotation", UIKeys.FILM_REPLAYS_SECTION_POSITION_ROTATION, Colors.BLUE),
+        STATES("states", UIKeys.FILM_REPLAYS_SECTION_STATES, Colors.YELLOW),
+        INPUT("input", UIKeys.FILM_REPLAYS_SECTION_INPUT, Colors.GREEN),
+        EQUIPMENT("equipment", UIKeys.FILM_REPLAYS_SECTION_EQUIPMENT, Colors.ORANGE),
+        DISPLAY("display", UIKeys.FILM_REPLAYS_SECTION_DISPLAY, Colors.WHITE & Colors.RGB),
+        IK("ik", UIKeys.FILM_REPLAYS_SECTION_IK, Colors.MAGENTA),
+        PHYSICS("physics", UIKeys.FILM_REPLAYS_SECTION_PHYSICS, Colors.PINK);
 
         public final String id;
         public final IKey label;

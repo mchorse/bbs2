@@ -39,17 +39,17 @@ public class UIHelp
 
         /* Film editor panels */
         register("film.replays_list", Icons.LIST, UIKeys.FILM_REPLAY_TITLE, "");
-        register("film.replay_properties", Icons.PROPERTIES, L10n.lang("bbs.ui.help.film.replay_properties.title"), "");
-        register("film.timeline.camera", Icons.FRUSTUM, L10n.lang("bbs.ui.help.film.timeline.camera.title"), "");
-        register("film.timeline.keyframes", Icons.GRAPH, L10n.lang("bbs.ui.help.film.timeline.keyframes.title"), "");
-        register("film.timeline.actions", Icons.CONVERT, L10n.lang("bbs.ui.help.film.timeline.actions.title"), "");
-        register("film.preview", Icons.LANDSCAPE, L10n.lang("bbs.ui.help.film.preview.title"), "");
+        register("film.replay_properties", Icons.PROPERTIES, UIKeys.HELP_FILM_REPLAY_PROPERTIES_TITLE, "");
+        register("film.timeline.camera", Icons.FRUSTUM, UIKeys.HELP_FILM_TIMELINE_CAMERA_TITLE, "");
+        register("film.timeline.keyframes", Icons.GRAPH, UIKeys.HELP_FILM_TIMELINE_KEYFRAMES_TITLE, "");
+        register("film.timeline.actions", Icons.CONVERT, UIKeys.HELP_FILM_TIMELINE_ACTIONS_TITLE, "");
+        register("film.preview", Icons.LANDSCAPE, UIKeys.HELP_FILM_PREVIEW_TITLE, "");
         register("film.preview.onion_skin", Icons.ONION_SKIN, UIKeys.FILM_CONTROLLER_ONION_SKIN_TITLE, "");
         register("film.preview.control", Icons.POSE, UIKeys.FILM_CONTROLLER_KEYS_TOGGLE_CONTROL, "");
         register("film.preview.camera_modes", Icons.ORBIT, UIKeys.FILM_CONTROLLER_KEYS_CHANGE_CAMERA_MODE, "");
         register("film.preview.record_replay", Icons.SPHERE, UIKeys.FILM_REPLAY_RECORD, "");
         register("film.preview.record_video", Icons.VIDEO_CAMERA, UIKeys.CAMERA_TOOLTIPS_RECORD, "");
-        register("film.properties", Icons.GEAR, L10n.lang("bbs.ui.help.film.properties.title"), "");
+        register("film.properties", Icons.GEAR, UIKeys.HELP_FILM_PROPERTIES_TITLE, "");
 
         /* Item (model block) editor menu sections */
         register("item_editor.default", Icons.OUTLINE_SPHERE, UIKeys.MODEL_BLOCKS_TRANSFORM_DEFAULT, "");

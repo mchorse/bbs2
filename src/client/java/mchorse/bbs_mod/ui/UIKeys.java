@@ -211,6 +211,11 @@ public class UIKeys
     public static final IKey CONFIG_EDITOR_PREVIEW_MODE_EXPORT = L10n.lang("bbs.config.film_preview.preview_size_mode.export");
     public static final IKey CONFIG_RESET_VALUE = L10n.lang("bbs.ui.config.reset_value");
     public static final IKey CONFIG_TITLE = L10n.lang("bbs.ui.config.title");
+    public static final IKey CONFIG_TRANSFORMATION_GIZMO_ELEMENTS_CIRCLE = L10n.lang("bbs.config.transformation.gizmo_elements.circle");
+    public static final IKey CONFIG_TRANSFORMATION_GIZMO_ELEMENTS_ROTATE = L10n.lang("bbs.config.transformation.gizmo_elements.rotate");
+    public static final IKey CONFIG_TRANSFORMATION_GIZMO_ELEMENTS_SCALE = L10n.lang("bbs.config.transformation.gizmo_elements.scale");
+    public static final IKey CONFIG_TRANSFORMATION_GIZMO_ELEMENTS_SPHERE = L10n.lang("bbs.config.transformation.gizmo_elements.sphere");
+    public static final IKey CONFIG_TRANSFORMATION_GIZMO_ELEMENTS_TRANSLATE = L10n.lang("bbs.config.transformation.gizmo_elements.translate");
     public static final IKey CONTEXT_MENU_KEY = L10n.lang("bbs.ui.context.key");
     public static final IKey CONTEXT_MENU_KEY_CATEGORY = L10n.lang("bbs.ui.context.key_category");
     public static final IKey DASHBOARD_CATEGORY = L10n.lang("bbs.ui.dashboard.category");
@@ -264,6 +269,10 @@ public class UIKeys
     public static final IKey FILM_CONTROLLER_RECORD_TITLE = L10n.lang("bbs.ui.film.controller.record-title");
     public static final IKey FILM_CONTROLLER_SPEED = L10n.lang("bbs.ui.film.controller.speed");
     public static final IKey FILM_CONTROLLER_TICKS = L10n.lang("bbs.ui.film.controller.ticks");
+    public static final IKey FILM_DETAILS_BUTTON = L10n.lang("bbs.ui.film.details.button");
+    public static final IKey FILM_DETAILS_CREATED = L10n.lang("bbs.ui.film.details.created");
+    public static final IKey FILM_DETAILS_DESCRIPTION = L10n.lang("bbs.ui.film.details.description");
+    public static final IKey FILM_DETAILS_TIME_SPENT = L10n.lang("bbs.ui.film.details.time_spent");
     public static final IKey FILM_FLIP_POSE_KEYFRAMES = L10n.lang("bbs.ui.film.flip_pose_keyframes");
     public static final IKey FILM_FORMAT_LEGACY = L10n.lang("bbs.ui.film.format.legacy");
     public static final IKey FILM_FORMAT_NEWER = L10n.lang("bbs.ui.film.format.newer");
@@ -358,6 +367,15 @@ public class UIKeys
     public static final IKey FILM_RENDER_QUEUE_PROGRESS = L10n.lang("bbs.ui.film.render_queue.progress");
     public static final IKey FILM_RENDER_QUEUE_STARTED = L10n.lang("bbs.ui.film.render_queue.started");
     public static final IKey FILM_REPLACE_INVENTORY = L10n.lang("bbs.ui.film.replace_inventory");
+    public static final IKey FILM_REPLAYS_SECTION_DISPLAY = L10n.lang("bbs.ui.film.replays.section.display");
+    public static final IKey FILM_REPLAYS_SECTION_EQUIPMENT = L10n.lang("bbs.ui.film.replays.section.equipment");
+    public static final IKey FILM_REPLAYS_SECTION_FORM = L10n.lang("bbs.ui.film.replays.section.form");
+    public static final IKey FILM_REPLAYS_SECTION_IK = L10n.lang("bbs.ui.film.replays.section.ik");
+    public static final IKey FILM_REPLAYS_SECTION_INPUT = L10n.lang("bbs.ui.film.replays.section.input");
+    public static final IKey FILM_REPLAYS_SECTION_PHYSICS = L10n.lang("bbs.ui.film.replays.section.physics");
+    public static final IKey FILM_REPLAYS_SECTION_POSE = L10n.lang("bbs.ui.film.replays.section.pose");
+    public static final IKey FILM_REPLAYS_SECTION_POSITION_ROTATION = L10n.lang("bbs.ui.film.replays.section.position_rotation");
+    public static final IKey FILM_REPLAYS_SECTION_STATES = L10n.lang("bbs.ui.film.replays.section.states");
     public static final IKey FILM_REPLAY_ACTOR = L10n.lang("bbs.ui.film.replay.actor");
     public static final IKey FILM_REPLAY_ACTOR_TOOLTIP = L10n.lang("bbs.ui.film.replay.actor-tooltip");
     public static final IKey FILM_REPLAY_ANIMATION_TO_POSE_GENERATE = L10n.lang("bbs.ui.film.replay.animation_to_pose.generate");
@@ -495,7 +513,6 @@ public class UIKeys
     public static final IKey FORMS_EDITORS_BILLBOARD_SHADING = L10n.lang("bbs.ui.forms.editors.billboard.shading");
     public static final IKey FORMS_EDITORS_BILLBOARD_TITLE = L10n.lang("bbs.ui.forms.editors.billboard.title");
     public static final IKey FORMS_EDITORS_BILLBOARD_UV_SHIFT = L10n.lang("bbs.ui.forms.editors.billboard.uv_shift");
-    public static final IKey FORMS_EDITORS_BLOCK_PROPERTIES = L10n.lang("bbs.ui.forms.editors.block.title");
     public static final IKey FORMS_EDITORS_BLOCK_TITLE = L10n.lang("bbs.ui.forms.editors.block.title");
     public static final IKey FORMS_EDITORS_EXTRUDED_TITLE = L10n.lang("bbs.ui.forms.editors.extruded.title");
     public static final IKey FORMS_EDITORS_FRAMEBUFFER_TITLE = L10n.lang("bbs.ui.forms.editors.framebuffer.title");
@@ -681,7 +698,6 @@ public class UIKeys
     public static final IKey GENERAL_SEARCH = L10n.lang("bbs.ui.search");
     public static final IKey GENERAL_SUCCESS = L10n.lang("bbs.ui.success");
     public static final IKey GENERAL_UPLOAD = L10n.lang("bbs.ui.upload");
-    public static final IKey GENERAL_WARNING = L10n.lang("bbs.ui.warning");
     public static final IKey GENERAL_X = IKey.constant("X");
     public static final IKey GENERAL_Y = IKey.constant("Y");
     public static final IKey GENERAL_Z = IKey.constant("Z");
@@ -736,6 +752,12 @@ public class UIKeys
     public static final IKey GUN_ZOOM_ON = L10n.lang("bbs.ui.gun.zoom.on");
     public static final IKey GUN_ZOOM_TITLE = L10n.lang("bbs.ui.gun.zoom.title");
     public static final IKey HELP_EMPTY = L10n.lang("bbs.ui.help.empty");
+    public static final IKey HELP_FILM_PREVIEW_TITLE = L10n.lang("bbs.ui.help.film.preview.title");
+    public static final IKey HELP_FILM_PROPERTIES_TITLE = L10n.lang("bbs.ui.help.film.properties.title");
+    public static final IKey HELP_FILM_REPLAY_PROPERTIES_TITLE = L10n.lang("bbs.ui.help.film.replay_properties.title");
+    public static final IKey HELP_FILM_TIMELINE_ACTIONS_TITLE = L10n.lang("bbs.ui.help.film.timeline.actions.title");
+    public static final IKey HELP_FILM_TIMELINE_CAMERA_TITLE = L10n.lang("bbs.ui.help.film.timeline.camera.title");
+    public static final IKey HELP_FILM_TIMELINE_KEYFRAMES_TITLE = L10n.lang("bbs.ui.help.film.timeline.keyframes.title");
     public static final IKey HELP_OPEN_GUIDE = L10n.lang("bbs.ui.help.open_guide");
     public static final IKey HELP_TOOLTIP = L10n.lang("bbs.ui.help.tooltip");
     public static final IKey IMPORTER_AIFF = L10n.lang("bbs.ui.importer.aiff");
@@ -1337,7 +1359,6 @@ public class UIKeys
     public static final IKey VIDEO_SETTINGS_WIDTH = L10n.lang("bbs.ui.video_settings.width");
     public static final IKey WORLD_KEYS_CYCLE_PANELS = L10n.lang("bbs.ui.world.keys.cycle_panels");
     /* @END */
-    
     /* Key collections */
     public static final KeyCollection C_CLIP = new KeyCollection("bbs.ui.camera.clips.^")
         .load(BBSMod.getFactoryCameraClips().getStringKeys())

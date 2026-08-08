@@ -2,7 +2,6 @@ package mchorse.bbs_mod.settings.ui;
 
 import mchorse.bbs_mod.BBSModClient;
 import mchorse.bbs_mod.BBSSettings;
-import mchorse.bbs_mod.l10n.L10n;
 import mchorse.bbs_mod.l10n.keys.IKey;
 import mchorse.bbs_mod.settings.value.ValueKeyCombo;
 import mchorse.bbs_mod.settings.values.base.BaseValue;
@@ -209,11 +208,11 @@ public class UIValueMap
         {
             UIToggleIcons icons = new UIToggleIcons((b) -> value.set(b.getValue()));
 
-            icons.add(Icons.ALL_DIRECTIONS, L10n.lang("bbs.config.transformation.gizmo_elements.translate"), ValueGizmoElements.TRANSLATE);
-            icons.add(Icons.REFRESH, L10n.lang("bbs.config.transformation.gizmo_elements.rotate"), ValueGizmoElements.ROTATE);
-            icons.add(Icons.SCALE, L10n.lang("bbs.config.transformation.gizmo_elements.scale"), ValueGizmoElements.SCALE);
-            icons.add(Icons.SPHERE, L10n.lang("bbs.config.transformation.gizmo_elements.sphere"), ValueGizmoElements.SPHERE);
-            icons.add(Icons.OUTLINE_SPHERE, L10n.lang("bbs.config.transformation.gizmo_elements.circle"), ValueGizmoElements.CIRCLE);
+            icons.add(Icons.ALL_DIRECTIONS, UIKeys.CONFIG_TRANSFORMATION_GIZMO_ELEMENTS_TRANSLATE, ValueGizmoElements.TRANSLATE);
+            icons.add(Icons.REFRESH, UIKeys.CONFIG_TRANSFORMATION_GIZMO_ELEMENTS_ROTATE, ValueGizmoElements.ROTATE);
+            icons.add(Icons.SCALE, UIKeys.CONFIG_TRANSFORMATION_GIZMO_ELEMENTS_SCALE, ValueGizmoElements.SCALE);
+            icons.add(Icons.SPHERE, UIKeys.CONFIG_TRANSFORMATION_GIZMO_ELEMENTS_SPHERE, ValueGizmoElements.SPHERE);
+            icons.add(Icons.OUTLINE_SPHERE, UIKeys.CONFIG_TRANSFORMATION_GIZMO_ELEMENTS_CIRCLE, ValueGizmoElements.CIRCLE);
             icons.setValue(value.get());
             icons.w(100);
 

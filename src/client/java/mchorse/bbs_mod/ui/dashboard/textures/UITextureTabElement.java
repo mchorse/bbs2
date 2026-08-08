@@ -37,8 +37,8 @@ public class UITextureTabElement extends UIClickable<UITextureTabElement>
 
         this.painter = painter;
         this.h(h);
-        this.label = IKey.raw("");
-        this.tooltip = IKey.raw("");
+        this.label = IKey.EMPTY;
+        this.tooltip = IKey.EMPTY;
         this.icon = Icons.MATERIAL;
 
         this.callback = (b) -> this.painter.switchTab(this.index);

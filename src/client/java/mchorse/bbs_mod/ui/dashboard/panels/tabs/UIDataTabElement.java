@@ -36,7 +36,7 @@ public class UIDataTabElement extends UIClickable<UIDataTabElement>
 
         this.panel = panel;
         this.h(h);
-        this.label = IKey.raw("");
+        this.label = IKey.EMPTY;
         this.icon = Icons.SEARCH;
 
         this.callback = (b) -> this.panel.switchTab(this.tab);

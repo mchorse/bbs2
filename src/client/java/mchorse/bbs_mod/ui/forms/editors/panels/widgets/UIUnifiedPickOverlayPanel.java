@@ -300,7 +300,7 @@ public class UIUnifiedPickOverlayPanel extends UIOverlayPanel
         {
             this.hotbar.relative(this.blockPropertiesWrap).x(0).y(1F, -HOTBAR_HEIGHT).w(1F).h(HOTBAR_HEIGHT);
             this.list.relative(this.blockPanel).xy(0, 0).w(0.5F, -GAP).h(1F);
-            this.blockPropertiesWrap.add(UI.label(UIKeys.FORMS_EDITORS_BLOCK_PROPERTIES).relative(this.blockPropertiesWrap).xy(0, 0).w(1F).h(HEADER_HEIGHT));
+            this.blockPropertiesWrap.add(UI.label(UIKeys.FORMS_EDITORS_BLOCK_TITLE).relative(this.blockPropertiesWrap).xy(0, 0).w(1F).h(HEADER_HEIGHT));
             this.blockPropertiesWrap.add(this.blockProperties);
             this.blockProperties.h(1F, -HEADER_HEIGHT - HOTBAR_HEIGHT - GAP);
             this.blockPanel.add(this.list, this.blockPropertiesWrap, this.hotbar);

@@ -2,7 +2,6 @@ package mchorse.bbs_mod.ui.film;
 
 import mchorse.bbs_mod.BBSColors;
 import mchorse.bbs_mod.film.Film;
-import mchorse.bbs_mod.l10n.L10n;
 import mchorse.bbs_mod.l10n.keys.IKey;
 import mchorse.bbs_mod.network.ClientNetwork;
 import mchorse.bbs_mod.settings.values.base.BaseValue;
@@ -133,7 +132,7 @@ public class UIFilmPropertiesPanel extends UIElement
 
     private UISection createDetailsSection()
     {
-        UILabel descriptionHeading = UI.label(L10n.lang("bbs.ui.film.details.description"));
+        UILabel descriptionHeading = UI.label(UIKeys.FILM_DETAILS_DESCRIPTION);
         descriptionHeading.marginTop(DETAIL_MARGIN);
 
         this.description = new UITextarea<>((t) ->
@@ -149,11 +148,11 @@ public class UIFilmPropertiesPanel extends UIElement
         this.createdValue = UI.label(IKey.EMPTY);
         this.timeValue = UI.label(IKey.EMPTY);
 
-        UISection section = new UISection(L10n.lang("bbs.ui.film.details.button"), true);
+        UISection section = new UISection(UIKeys.FILM_DETAILS_BUTTON, true);
 
         section.fields.add(
-            this.createDetailPair(L10n.lang("bbs.ui.film.details.time_spent"), this.timeValue),
-            this.createDetailPair(L10n.lang("bbs.ui.film.details.created"), this.createdValue),
+            this.createDetailPair(UIKeys.FILM_DETAILS_TIME_SPENT, this.timeValue),
+            this.createDetailPair(UIKeys.FILM_DETAILS_CREATED, this.createdValue),
             descriptionHeading,
             this.description
         );
