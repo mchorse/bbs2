@@ -12,25 +12,20 @@ import mchorse.bbs_mod.ui.forms.editors.panels.UIMobFormPanel;
 import mchorse.bbs_mod.ui.framework.elements.UIElement;
 import mchorse.bbs_mod.ui.framework.elements.buttons.UIButton;
 import mchorse.bbs_mod.ui.framework.elements.buttons.UIToggle;
+import mchorse.bbs_mod.ui.framework.elements.context.UISimpleBarContextMenu;
 import mchorse.bbs_mod.ui.framework.elements.input.text.UITextarea;
 import mchorse.bbs_mod.ui.framework.elements.input.text.UITextbox;
 import mchorse.bbs_mod.ui.framework.elements.input.text.utils.TextLine;
 import mchorse.bbs_mod.ui.framework.elements.overlay.UIOverlay;
 import mchorse.bbs_mod.ui.framework.elements.overlay.UIStringOverlayPanel;
-import mchorse.bbs_mod.ui.utils.UIConstants;
 import mchorse.bbs_mod.ui.utils.UI;
-import mchorse.bbs_mod.ui.utils.icons.Icons;
+import mchorse.bbs_mod.ui.utils.UIConstants;
+import mchorse.bbs_mod.ui.utils.context.UICrudContextMenu;
 import net.minecraft.nbt.StringNbtReader;
 import net.minecraft.util.Identifier;
 
 import java.util.List;
 
-/**
- * Embeddable entity selectors editor. It's a self-sizing column element
- * (selector list on top, properties of the picked selector below) that is
- * meant to be placed into a scroll view, like the settings overlay panel's
- * options column.
- */
 public class UISelectorsEditor extends UIElement
 {
     public UISelectorList selectors;
@@ -111,18 +106,20 @@ public class UISelectorsEditor extends UIElement
 
         this.selectors.context((menu) ->
         {
-            menu.action(Icons.ADD, UIKeys.SELECTORS_CONTEXT_ADD, () ->
-            {
-                EntitySelector element = new EntitySelector();
+            UISimpleBarContextMenu bar = new UISimpleBarContextMenu();
+            UICrudContextMenu crud = UICrudContextMenu.attach(bar)
+                .add(UIKeys.SELECTORS_CONTEXT_ADD, () ->
+                {
+                    EntitySelector element = new EntitySelector();
 
-                this.selectors.add(element);
-                this.setSelector(element, true);
-                BBSModClient.getSelectors().update();
-            });
+                    this.selectors.add(element);
+                    this.setSelector(element, true);
+                    BBSModClient.getSelectors().update();
+                });
 
             if (this.current != null)
             {
-                menu.action(Icons.REMOVE, UIKeys.SELECTORS_CONTEXT_REMOVE, () ->
+                crud.remove(UIKeys.SELECTORS_CONTEXT_REMOVE, () ->
                 {
                     List<EntitySelector> list = this.selectors.getList();
 
@@ -131,6 +128,8 @@ public class UISelectorsEditor extends UIElement
                     BBSModClient.getSelectors().update();
                 });
             }
+
+            menu.custom(bar);
         });
 
         this.column = UI.column(UIConstants.MARGIN, 0,

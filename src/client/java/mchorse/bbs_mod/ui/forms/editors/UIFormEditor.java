@@ -52,6 +52,7 @@ import mchorse.bbs_mod.ui.framework.UIContext;
 import mchorse.bbs_mod.ui.framework.elements.UIElement;
 import mchorse.bbs_mod.ui.framework.elements.buttons.UIIcon;
 import mchorse.bbs_mod.ui.framework.elements.context.UISimpleBarContextMenu;
+import mchorse.bbs_mod.ui.utils.context.UICrudContextMenu;
 import mchorse.bbs_mod.ui.film.replays.UIReplaysEditor;
 import mchorse.bbs_mod.ui.framework.elements.input.UIPropTransform;
 import mchorse.bbs_mod.ui.framework.elements.input.keyframes.UIKeyframeSheet;
@@ -634,16 +635,17 @@ public class UIFormEditor extends UIElement implements IUIFormList, ICursor, IFo
 
         UIPresetContextMenu.attach(bar, this.copyPasteController)
             .labels(UIKeys.FORMS_EDITOR_CONTEXT_COPY, UIKeys.FORMS_EDITOR_CONTEXT_PASTE);
-        menu.custom(bar);
+
+        UICrudContextMenu crud = UICrudContextMenu.attach(bar);
 
         if (current.getForm() != null)
         {
-            menu.action(Icons.ADD, UIKeys.FORMS_EDITOR_CONTEXT_ADD, () -> this.addBodyPart(new BodyPart("")));
+            crud.add(UIKeys.FORMS_EDITOR_CONTEXT_ADD, () -> this.addBodyPart(new BodyPart("")));
         }
 
         if (current.part != null)
         {
-            menu.action(Icons.REMOVE, UIKeys.FORMS_EDITOR_CONTEXT_REMOVE, this::removeBodyPart);
+            crud.remove(UIKeys.FORMS_EDITOR_CONTEXT_REMOVE, this::removeBodyPart);
 
             List<BodyPart> all = current.part.getManager().getAllTyped();
 
@@ -655,6 +657,8 @@ public class UIFormEditor extends UIElement implements IUIFormList, ICursor, IFo
                 if (index < all.size() - 1) menu.action(Icons.ARROW_DOWN, UIKeys.FORMS_EDITOR_CONTEXT_MOVE_DOWN, () -> this.moveBodyPart(current, 1));
             }
         }
+
+        menu.custom(bar);
     }
 
     private void moveBodyPart(UIForms.FormEntry current, int direction)

@@ -5,9 +5,11 @@ import mchorse.bbs_mod.cubic.data.animation.Animation;
 import mchorse.bbs_mod.cubic.data.animation.Animations;
 import mchorse.bbs_mod.l10n.keys.IKey;
 import mchorse.bbs_mod.ui.UIKeys;
+import mchorse.bbs_mod.ui.framework.elements.context.UISimpleBarContextMenu;
 import mchorse.bbs_mod.ui.framework.elements.input.list.UIStringList;
 import mchorse.bbs_mod.ui.framework.elements.overlay.UIOverlay;
 import mchorse.bbs_mod.ui.framework.elements.overlay.UIPromptOverlayPanel;
+import mchorse.bbs_mod.ui.utils.context.UICrudContextMenu;
 import mchorse.bbs_mod.ui.utils.icons.Icons;
 
 import java.util.ArrayList;
@@ -26,16 +28,20 @@ public class UIAnimationList
         this.animations.background().h(UIStringList.DEFAULT_HEIGHT * 8);
         this.animations.context((menu) ->
         {
-            menu.action(Icons.ADD, UIKeys.MODEL_EDITOR_ANIMATION_ADD, () -> this.addAnimation());
+            UISimpleBarContextMenu bar = new UISimpleBarContextMenu();
+            UICrudContextMenu crud = UICrudContextMenu.attach(bar)
+                .add(UIKeys.MODEL_EDITOR_ANIMATION_ADD, this::addAnimation);
 
             Animation animation = this.getSelectedAnimation();
 
             if (animation != null)
             {
+                crud.dupe(UIKeys.MODEL_EDITOR_ANIMATION_DUPE, () -> this.dupeAnimation(animation));
+                crud.remove(UIKeys.MODEL_EDITOR_ANIMATION_REMOVE, () -> this.removeAnimation(animation));
                 menu.action(Icons.EDIT, UIKeys.MODEL_EDITOR_ANIMATION_RENAME, () -> this.renameAnimation(animation));
-                menu.action(Icons.DUPE, UIKeys.MODEL_EDITOR_ANIMATION_DUPE, () -> this.dupeAnimation(animation));
-                menu.action(Icons.REMOVE, UIKeys.MODEL_EDITOR_ANIMATION_REMOVE, () -> this.removeAnimation(animation));
             }
+
+            menu.custom(bar);
         });
         this.animations.expand();
     }

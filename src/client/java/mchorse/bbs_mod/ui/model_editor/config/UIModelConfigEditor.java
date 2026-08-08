@@ -23,6 +23,7 @@ import mchorse.bbs_mod.ui.framework.elements.buttons.UIButton;
 import mchorse.bbs_mod.ui.framework.elements.buttons.UICirculate;
 import mchorse.bbs_mod.ui.framework.elements.buttons.UIToggle;
 import mchorse.bbs_mod.ui.framework.elements.context.UISearchListContextMenu;
+import mchorse.bbs_mod.ui.framework.elements.context.UISimpleBarContextMenu;
 import mchorse.bbs_mod.ui.framework.elements.input.UITexturePicker;
 import mchorse.bbs_mod.ui.framework.elements.input.UITrackpad;
 import mchorse.bbs_mod.ui.framework.elements.input.gizmo.UIGizmoTransformEditor;
@@ -33,6 +34,7 @@ import mchorse.bbs_mod.ui.model_editor.UIModelEditorPanel;
 import mchorse.bbs_mod.ui.model_editor.UIModelEditorRenderer;
 import mchorse.bbs_mod.ui.utils.UI;
 import mchorse.bbs_mod.ui.utils.UIConstants;
+import mchorse.bbs_mod.ui.utils.context.UICrudContextMenu;
 import mchorse.bbs_mod.ui.utils.icons.Icon;
 import mchorse.bbs_mod.ui.utils.icons.Icons;
 import mchorse.bbs_mod.utils.CollectionUtils;
@@ -379,22 +381,26 @@ public class UIModelConfigEditor extends UIPanelBase<UIScrollView> implements IM
         this.itemsList.background().h(UIStringList.DEFAULT_HEIGHT * 4);
         this.itemsList.context((menu) ->
         {
-            menu.action(Icons.ADD, UIKeys.GENERAL_ADD, () ->
-            {
-                this.editConfig((config) -> this.getItems().addSlot(new ArmorSlot()));
-                this.fillItems();
-            });
+            UISimpleBarContextMenu bar = new UISimpleBarContextMenu();
+            UICrudContextMenu crud = UICrudContextMenu.attach(bar)
+                .add(UIKeys.GENERAL_ADD, () ->
+                {
+                    this.editConfig((config) -> this.getItems().addSlot(new ArmorSlot()));
+                    this.fillItems();
+                });
 
             int index = this.itemsList.getIndex();
 
             if (index >= 0)
             {
-                menu.action(Icons.REMOVE, UIKeys.GENERAL_REMOVE, () ->
+                crud.remove(UIKeys.GENERAL_REMOVE, () ->
                 {
                     this.editConfig((config) -> this.getItems().removeSlot(index));
                     this.fillItems();
                 });
             }
+
+            menu.custom(bar);
         });
 
         this.itemSlot = new UISlotEditor(this, false);
