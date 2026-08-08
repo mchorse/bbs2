@@ -22,11 +22,12 @@ import mchorse.bbs_mod.forms.forms.TrailForm;
 import mchorse.bbs_mod.forms.forms.VanillaParticleForm;
 import mchorse.bbs_mod.forms.states.AnimationState;
 import mchorse.bbs_mod.forms.states.StateProperties;
-import mchorse.bbs_mod.settings.values.base.BaseKeyframeFactoryValue;
 import mchorse.bbs_mod.graphics.window.Window;
+import mchorse.bbs_mod.settings.values.base.BaseKeyframeFactoryValue;
 import mchorse.bbs_mod.ui.Keys;
 import mchorse.bbs_mod.ui.UIKeys;
 import mchorse.bbs_mod.ui.film.ICursor;
+import mchorse.bbs_mod.ui.film.replays.UIReplaysEditor;
 import mchorse.bbs_mod.ui.film.replays.UIReplaysEditorUtils;
 import mchorse.bbs_mod.ui.forms.IUIFormList;
 import mchorse.bbs_mod.ui.forms.UIFormList;
@@ -52,8 +53,6 @@ import mchorse.bbs_mod.ui.framework.UIContext;
 import mchorse.bbs_mod.ui.framework.elements.UIElement;
 import mchorse.bbs_mod.ui.framework.elements.buttons.UIIcon;
 import mchorse.bbs_mod.ui.framework.elements.context.UISimpleBarContextMenu;
-import mchorse.bbs_mod.ui.utils.context.UICrudContextMenu;
-import mchorse.bbs_mod.ui.film.replays.UIReplaysEditor;
 import mchorse.bbs_mod.ui.framework.elements.input.UIPropTransform;
 import mchorse.bbs_mod.ui.framework.elements.input.keyframes.UIKeyframeSheet;
 import mchorse.bbs_mod.ui.framework.elements.overlay.UIOverlay;
@@ -67,15 +66,16 @@ import mchorse.bbs_mod.ui.utils.TransformSpace;
 import mchorse.bbs_mod.ui.utils.UI;
 import mchorse.bbs_mod.ui.utils.UIUtils;
 import mchorse.bbs_mod.ui.utils.context.ContextMenuManager;
+import mchorse.bbs_mod.ui.utils.context.UICrudContextMenu;
 import mchorse.bbs_mod.ui.utils.icons.Icons;
 import mchorse.bbs_mod.ui.utils.presets.UICopyPasteController;
 import mchorse.bbs_mod.ui.utils.presets.UIPresetContextMenu;
 import mchorse.bbs_mod.ui.utils.undo.IUIUndoProvider;
 import mchorse.bbs_mod.ui.utils.undo.UIUndoKeys;
 import mchorse.bbs_mod.utils.CollectionUtils;
-import mchorse.bbs_mod.utils.MatrixStackUtils;
 import mchorse.bbs_mod.utils.Direction;
 import mchorse.bbs_mod.utils.MathUtils;
+import mchorse.bbs_mod.utils.MatrixStackUtils;
 import mchorse.bbs_mod.utils.Pair;
 import mchorse.bbs_mod.utils.presets.PresetManager;
 import org.joml.Matrix4f;
@@ -117,11 +117,6 @@ public class UIFormEditor extends UIElement implements IUIFormList, ICursor, IFo
     /* Forms sidebar */
     public UIElement forms;
     public UIForms formsList;
-    private UIIcon addFormList;
-    private UIIcon bodyPartGizmoIcon;
-    private UIIcon copyFormList;
-    private UIIcon pasteFormList;
-    private UIIcon removeFormList;
     public UIBodyPartEditor bodyPartEditor;
 
     /* When on, the viewport gizmo edits the selected body part's attachment transform instead of the form's own */
@@ -200,20 +195,11 @@ public class UIFormEditor extends UIElement implements IUIFormList, ICursor, IFo
         this.forms = new UIElement();
         this.forms.relative(this).x(20).w(treeWidth).minW(140).h(1F);
 
-        this.formsList = new UIForms((l) ->
-        {
-            this.pickForm(l.get(0));
-            this.updateFormListButtons();
-        });
+        this.formsList = new UIForms((l) -> this.pickForm(l.get(0)));
         this.formsList.cancelScrolling();
         this.formsList.context(this::createFormContextMenu);
-        this.formsList.keys().register(Keys.COPY, () ->
-        {
-            if (this.copyPasteController.copy())
-            {
-                this.updateFormListButtons();
-            }
-        }).inside().label(UIKeys.FORMS_EDITOR_CONTEXT_COPY).active(this.copyPasteController::canCopy);
+        this.formsList.keys().register(Keys.COPY, () -> this.copyPasteController.copy())
+            .inside().label(UIKeys.FORMS_EDITOR_CONTEXT_COPY).active(this.copyPasteController::canCopy);
         this.formsList.keys().register(Keys.PASTE, () -> this.copyPasteController.paste(0, 0))
             .inside().label(UIKeys.FORMS_EDITOR_CONTEXT_PASTE).active(this.copyPasteController::canPaste);
         this.formsList.keys().register(Keys.DELETE, this::removeBodyPart)
@@ -223,48 +209,9 @@ public class UIFormEditor extends UIElement implements IUIFormList, ICursor, IFo
                 UIForms.FormEntry current = this.formsList.getCurrentFirst();
                 return current != null && current.part != null;
             });
+        this.formsList.keys().register(Keys.FORMS_TOGGLE_BODY_PART_GIZMO, this::toggleBodyPartGizmo);
 
-        UIElement listSection = new UIElement();
-        listSection.relative(this.forms).w(1F).h(0.5F);
-        UIElement listToolbarBg = new UIElement()
-        {
-            @Override
-            public void render(UIContext context)
-            {
-                this.area.render(context.batcher, BBSColors.a25());
-            }
-        };
-        listToolbarBg.relative(listSection).xy(0, 0).w(1F).h(20);
-        this.addFormList = new UIIcon(Icons.ADD, (b) -> this.addBodyPart(new BodyPart("")));
-        this.addFormList.tooltip(UIKeys.FORMS_EDITOR_CONTEXT_ADD);
-        this.bodyPartGizmoIcon = new UIIcon(Icons.ALL_DIRECTIONS, (b) -> this.bodyPartGizmo = !this.bodyPartGizmo);
-        this.bodyPartGizmoIcon.highlight(() -> this.bodyPartGizmo ? Direction.BOTTOM : null);
-        this.bodyPartGizmoIcon.tooltip(UIKeys.FORMS_EDITOR_BODY_PART_GIZMO);
-        this.bodyPartGizmoIcon.keys().register(Keys.FORMS_TOGGLE_BODY_PART_GIZMO, this.bodyPartGizmoIcon::clickItself);
-        this.copyFormList = new UIIcon(Icons.COPY, (b) ->
-        {
-            if (this.copyPasteController.copy())
-            {
-                this.updateFormListButtons();
-            }
-        });
-        this.copyFormList.tooltip(UIKeys.FORMS_EDITOR_CONTEXT_COPY);
-        this.pasteFormList = new UIIcon(Icons.PASTE, (b) -> this.copyPasteController.paste(0, 0));
-        this.pasteFormList.tooltip(UIKeys.FORMS_EDITOR_CONTEXT_PASTE);
-        this.removeFormList = new UIIcon(Icons.REMOVE, (b) -> this.removeBodyPart());
-        this.removeFormList.tooltip(UIKeys.FORMS_EDITOR_CONTEXT_REMOVE);
-
-        UIElement listToolbar = new UIElement();
-        listToolbar.relative(listSection).w(1F).h(20).row(0).padding(0).height(20);
-        for (UIIcon icon : new UIIcon[] {this.addFormList, this.removeFormList, this.bodyPartGizmoIcon, this.copyFormList, this.pasteFormList})
-        {
-            UIElement cell = new UIElement();
-            icon.relative(cell).x(0.5F).y(0.5F).anchor(0.5F, 0.5F);
-            cell.add(icon);
-            listToolbar.add(cell);
-        }
-        this.formsList.relative(listSection).y(20).h(1F, -20).w(1F);
-        listSection.add(listToolbarBg, listToolbar, this.formsList);
+        this.formsList.relative(this.forms).w(1F).h(0.5F);
 
         this.bodyPartEditor = new UIBodyPartEditor(this);
         this.bodyPartEditor.relative(this.forms).w(1F).y(0.5F).h(0.5F);
@@ -349,7 +296,7 @@ public class UIFormEditor extends UIElement implements IUIFormList, ICursor, IFo
 
         draggable.relative(this.forms).x(1F).y(0.5F).w(6).h(40).anchor(0.5F, 0.5F);
 
-        this.forms.add(background, listSection, this.bodyPartEditor, draggable);
+        this.forms.add(background, this.formsList, this.bodyPartEditor, draggable);
         this.formEditor.add(this.forms);
         this.statesEditor.add(backgroundStates, this.openStates, this.plause, this.shiftDuration, this.statesKeyframes);
         this.add(this.renderer, this.formEditor, this.statesEditor, this.icons);
@@ -641,6 +588,7 @@ public class UIFormEditor extends UIElement implements IUIFormList, ICursor, IFo
 
         if (current.part != null)
         {
+            menu.action(Icons.ALL_DIRECTIONS, UIKeys.FORMS_EDITOR_BODY_PART_GIZMO, this.bodyPartGizmo, this::toggleBodyPartGizmo);
             crud.remove(UIKeys.FORMS_EDITOR_CONTEXT_REMOVE, this::removeBodyPart);
 
             List<BodyPart> all = current.part.getManager().getAllTyped();
@@ -657,6 +605,13 @@ public class UIFormEditor extends UIElement implements IUIFormList, ICursor, IFo
         UIPresetContextMenu.attach(bar, this.copyPasteController)
             .labels(UIKeys.FORMS_EDITOR_CONTEXT_COPY, UIKeys.FORMS_EDITOR_CONTEXT_PASTE);
         menu.custom(bar);
+    }
+
+    private void toggleBodyPartGizmo()
+    {
+        this.bodyPartGizmo = !this.bodyPartGizmo;
+
+        UIUtils.playClick();
     }
 
     private void moveBodyPart(UIForms.FormEntry current, int direction)
@@ -728,24 +683,15 @@ public class UIFormEditor extends UIElement implements IUIFormList, ICursor, IFo
         current.form.parts.removeBodyPart(current.part);
         this.refreshFormList();
         this.formsList.setIndex(Math.max(0, index - 1));
+
         UIForms.FormEntry next = this.formsList.getCurrentFirst();
+
         if (next != null)
         {
             this.pickForm(next);
         }
-        this.updateFormListButtons();
+
         this.refillState();
-    }
-
-    private void updateFormListButtons()
-    {
-        UIForms.FormEntry current = this.formsList.getCurrentFirst();
-
-        this.addFormList.setEnabled(current != null && current.getForm() != null);
-        this.bodyPartGizmoIcon.setEnabled(current != null && current.part != null && current.getForm() != null);
-        this.copyFormList.setEnabled(this.copyPasteController.canCopy());
-        this.pasteFormList.setEnabled(this.copyPasteController.canPaste());
-        this.removeFormList.setEnabled(current != null && current.part != null);
     }
 
     private void pickForm(UIForms.FormEntry entry)
@@ -828,7 +774,6 @@ public class UIFormEditor extends UIElement implements IUIFormList, ICursor, IFo
             this.renderer.form = form;
             this.refreshFormList();
             this.formsList.setIndex(0);
-            this.updateFormListButtons();
 
             this.form.clearStatePlayers();
 
@@ -856,7 +801,6 @@ public class UIFormEditor extends UIElement implements IUIFormList, ICursor, IFo
 
         this.formsList.setForm(this.form);
         this.formsList.setCurrentScroll(current);
-        this.updateFormListButtons();
     }
 
     public boolean switchEditor(Form form)
@@ -917,13 +861,6 @@ public class UIFormEditor extends UIElement implements IUIFormList, ICursor, IFo
         {
             children.get(0).removeFromParent();
         }
-    }
-
-    @Override
-    public void resize()
-    {
-        super.resize();
-        this.updateFormListButtons();
     }
 
     @Override
