@@ -91,7 +91,6 @@ import java.util.function.Supplier;
 public class UIFormEditor extends UIElement implements IUIFormList, ICursor, IFormEditorHost, IUIUndoProvider
 {
     private static Map<Class, Supplier<UIForm>> panels = new HashMap<>();
-
     private static float treeWidth = 0.1F;
 
     /* Palette for picking a form for body parts */

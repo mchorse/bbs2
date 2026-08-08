@@ -14,6 +14,8 @@ import mchorse.bbs_mod.utils.clips.Clip;
 import mchorse.bbs_mod.utils.clips.Envelope;
 import mchorse.bbs_mod.utils.colors.Color;
 import mchorse.bbs_mod.utils.colors.Colors;
+import mchorse.bbs_mod.utils.interps.Interpolation;
+import mchorse.bbs_mod.utils.interps.Lerps;
 import mchorse.bbs_mod.utils.keyframes.Keyframe;
 import mchorse.bbs_mod.utils.keyframes.KeyframeChannel;
 import net.minecraft.client.render.BufferBuilder;
@@ -25,7 +27,6 @@ public class UIClipRenderer <T extends Clip> implements IUIClipRenderer<T>
 {
     private static final Color ENVELOPE_COLOR = new Color(0, 0, 0, 0.25F);
 
-    /* Temporary objects */
     private static Vector2f vector = new Vector2f();
     private static Vector2f previous = new Vector2f();
 
@@ -88,15 +89,12 @@ public class UIClipRenderer <T extends Clip> implements IUIClipRenderer<T>
         context.batcher.box(area.x, area.y, area.ex(), area.ey(), color);
     }
 
-    /**
-     * Render envelope's preview (either through keyframes or simple)
-     */
     private void renderEnvelope(UIContext context, Envelope envelope, int duration, int x1, int y1, int x2, int y2)
     {
         BufferBuilder builder = context.batcher.beginColorBatch(VertexFormat.DrawMode.TRIANGLES);
         Matrix4f matrix = context.batcher.getMatrix();
 
-        if (envelope.mode.get() == 3)
+        if (envelope.mode.get() == Envelope.MODE_FACTOR)
         {
             if (envelope.factor.isAnimated())
             {
@@ -111,9 +109,6 @@ public class UIClipRenderer <T extends Clip> implements IUIClipRenderer<T>
         context.batcher.flushColorBatch(builder);
     }
 
-    /**
-     * Render keyframe based envelope.
-     */
     private void renderEnvelopesKeyframes(BufferBuilder builder, Matrix4f matrix, KeyframeChannel<Double> channel, int duration, int x1, int y1, int x2, int y2)
     {
         Keyframe<Double> prevKeyframe = null;
@@ -123,10 +118,28 @@ public class UIClipRenderer <T extends Clip> implements IUIClipRenderer<T>
         {
             if (prevKeyframe != null)
             {
-                Vector2f point = this.calculateEnvelopePoint(vector, (int) keyframe.getTick(), keyframe.getValue().floatValue(), duration, x1, y1, x2, y2);
-                Vector2f prevPoint = this.calculateEnvelopePoint(previous, (int) prevKeyframe.getTick(), prevKeyframe.getValue().floatValue(), duration, x1, y1, x2, y2);
+                int tick = (int) keyframe.getTick();
+                int prevTick = (int) prevKeyframe.getTick();
+                float value = keyframe.getValue().floatValue();
+                float prevValue = prevKeyframe.getValue().floatValue();
+                Interpolation interp = prevKeyframe.getInterpolation();
 
-                this.renderEnvelopeSegment(builder, matrix, prevPoint, point, y2, c);
+                int steps = (int) MathUtils.clamp((this.getX(tick, duration, x1, x2) - this.getX(prevTick, duration, x1, x2)) / 4, 4, 128);
+
+                for (int i = 0; i < steps; i++)
+                {
+                    float a1 = i / (float) steps;
+                    float a2 = (i + 1) / (float) steps;
+
+                    float t1 = Lerps.lerp(prevTick, tick, a1);
+                    float t2 = Lerps.lerp(prevTick, tick, a2);
+                    float v1 = interp.interpolate(prevValue, value, a1);
+                    float v2 = interp.interpolate(prevValue, value, a2);
+                    Vector2f prevPoint = this.calculateEnvelopePoint(previous, t1, v1, duration, x1, y1, x2, y2);
+                    Vector2f nextPoint = this.calculateEnvelopePoint(vector, t2, v2, duration, x1, y1, x2, y2);
+
+                    this.renderEnvelopeSegment(builder, matrix, prevPoint, nextPoint, y2, c);
+                }
             }
 
             prevKeyframe = keyframe;
@@ -147,15 +160,9 @@ public class UIClipRenderer <T extends Clip> implements IUIClipRenderer<T>
         }
     }
 
-    /**
-     * Render the simple (non-keyframe) envelope by sampling its {@link Envelope#factor} a handful
-     * of times across the clip and filling the area under that curve. Coarse on purpose (see the
-     * step count) so the preview reads as a chunky silhouette rather than a smooth, detailed shape.
-     */
     protected void renderSimpleEnvelope(BufferBuilder builder, Matrix4f matrix, Envelope envelope, int duration, int x1, int y1, int x2, int y2)
     {
         int c = ENVELOPE_COLOR.getARGBColor();
-        /* Fewer steps = chunkier curve. Tune the divisor/cap to taste. */
         int steps = MathUtils.clamp((x2 - x1) / 4, 4, 128);
 
         this.calculateEnvelopePoint(previous, 0F, envelope.factor(duration, 0F), duration, x1, y1, x2, y2);
@@ -183,20 +190,27 @@ public class UIClipRenderer <T extends Clip> implements IUIClipRenderer<T>
 
     protected Vector2f calculateEnvelopePoint(Vector2f vector, float tick, float value, int duration, int x1, int y1, int x2, int y2)
     {
-        int width = x2 - x1;
-        int height = y2 - y1;
-
-        /* 1 - value due to higher numbers are lower on the screen */
-        vector.x = MathUtils.clamp((tick / (float) duration) * width + x1, x1, x2);
-        vector.y = (1 - MathUtils.clamp(value, 0, 1)) * height + y1;
+        vector.x = this.getX(tick, duration, x1, x2);
+        vector.y = this.getY(value, y1, y2);
 
         return vector;
+    }
+
+    protected float getX(float tick, int duration, int x1, int x2)
+    {
+        return MathUtils.clamp((tick / (float) duration) * (x2 - x1) + x1, x1, x2);
+    }
+
+    protected float getY(float value, int y1, int y2)
+    {
+        return (1 - MathUtils.clamp(value, 0, 1)) * (y2 - y1) + y1;
     }
 
     @Override
     public String getDefaultLabel(UIClips clips, T clip)
     {
         Link type = clips.getFactory().getType(clip);
+
         return UIKeys.C_CLIP.get(type).get();
     }
 }

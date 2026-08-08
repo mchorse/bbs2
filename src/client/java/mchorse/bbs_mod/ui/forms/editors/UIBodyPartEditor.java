@@ -77,8 +77,8 @@ public class UIBodyPartEditor extends UIElement
         this.part = part;
 
         this.removeAll();
-
         this.useTarget.setValue(part.useTarget.get());
+
         FormRenderer renderer = FormUtilsClient.getRenderer(form);
 
         this.bone.displayNames(renderer == null ? null : renderer::getBoneDisplayName);
