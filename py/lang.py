@@ -1016,22 +1016,16 @@ def cmd_check(
     orphans = find_orphan_keys(en_keys, uikeys_keys, catalog)
     explained = sorted(en_keys - uikeys_keys)
     by_source: dict[str, int] = {}
-    soft = 0
     for key in explained:
         label = is_explained_dynamic(key, catalog)
         if label is not None:
             by_source[label] = by_source.get(label, 0) + 1
-            if label == "supporters":
-                soft += 1
     print_kv("Keys not in UIKeys:", style_num(len(explained)))
     for label, count in sorted(by_source.items(), key=lambda x: (-x[1], x[0])):
-        tag = style_dim("soft /") if label == "supporters" else style_dim("dynamic /")
         print(
-            f"  {style_dim(MARK_BULLET)} {tag} {style_info(label)}: "
+            f"  {style_dim(MARK_BULLET)} {style_dim('dynamic /')} {style_info(label)}: "
             f"{style_num(count)}"
         )
-    if soft:
-        print(style_dim(f"  (soft allowlist is not offline-expanded: supporters)"))
     if orphans:
         if fail_orphans:
             problems += 1

@@ -9,8 +9,6 @@ Sources (code only, no running game):
   - Particle enums         -> snowstorm direction / facing / curve types
   - UIHelp.register        -> bbs.ui.help.*
 
-Soft allowlist (not expandable offline, still valid in JSON):
-  - bbs.ui.supporters.*
 """
 
 from __future__ import annotations
@@ -234,12 +232,6 @@ def extract_help(catalog: DynamicCatalog) -> None:
         catalog.add("help body", f"bbs.ui.help.{key}")
 
 
-def soft_allowlist_match(lang_key: str) -> str | None:
-    if lang_key.startswith("bbs.ui.supporters."):
-        return "supporters"
-    return None
-
-
 def collect_dynamic_catalog() -> DynamicCatalog:
     catalog = DynamicCatalog()
     extract_bbs_settings(catalog)
@@ -252,8 +244,5 @@ def collect_dynamic_catalog() -> DynamicCatalog:
 
 
 def is_explained_dynamic(lang_key: str, catalog: DynamicCatalog) -> str | None:
-    """Return source label if the key is expected dynamic or soft-allowlisted."""
-    source = catalog.source_of(lang_key)
-    if source is not None:
-        return source
-    return soft_allowlist_match(lang_key)
+    """Return source label if the key is in the offline dynamic catalog."""
+    return catalog.source_of(lang_key)
