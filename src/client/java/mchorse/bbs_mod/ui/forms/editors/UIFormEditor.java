@@ -93,7 +93,6 @@ public class UIFormEditor extends UIElement implements IUIFormList, ICursor, IFo
     private static Map<Class, Supplier<UIForm>> panels = new HashMap<>();
 
     private static float treeWidth = 0.1F;
-    private static boolean TOGGLED = true;
 
     /* Palette for picking a form for body parts */
     public UIFormPalette palette;
@@ -106,13 +105,12 @@ public class UIFormEditor extends UIElement implements IUIFormList, ICursor, IFo
     /* States editor */
     public UIElement statesEditor;
     public UIAnimationStateEditor statesKeyframes;
-    /* Routes the form panels' field edits into the active animation state's channels while state mode is on */
-    private StateFormFieldBinding stateBinding;
-    /* Bumped when a state channel is added/removed, so the state dope sheet rebuilds its rows (see markTracksChanged) */
-    private int tracksRevision;
     public UIIcon openStates;
     public UIIcon plause;
     public UIIcon shiftDuration;
+
+    private StateFormFieldBinding stateBinding;
+    private int tracksRevision;
 
     /* Forms sidebar */
     public UIElement forms;
@@ -125,7 +123,6 @@ public class UIFormEditor extends UIElement implements IUIFormList, ICursor, IFo
     /* Sidebar icons */
     public UIElement icons;
     public UIIcon finish;
-    public UIIcon toggleSidebar;
     public UIIcon openStateEditor;
 
     public Form form;
@@ -256,17 +253,10 @@ public class UIFormEditor extends UIElement implements IUIFormList, ICursor, IFo
 
         this.finish = new UIIcon(Icons.IN, (b) -> this.palette.exit());
         this.finish.tooltip(UIKeys.FORMS_EDITOR_FINISH, Direction.RIGHT).relative(this.formEditor).xy(0, 1F).anchorY(1F);
-        this.toggleSidebar = new UIIcon(() -> this.forms.isVisible() ? Icons.LEFTLOAD : Icons.RIGHTLOAD, (b) ->
-        {
-            this.toggleSidebar();
-
-            TOGGLED = !TOGGLED;
-        });
-        this.toggleSidebar.tooltip(UIKeys.FORMS_EDITOR_TOGGLE_TREE, Direction.RIGHT);
         this.openStateEditor = new UIIcon(Icons.GALLERY, (b) -> this.toggleStateEditor());
         this.openStateEditor.highlight(() -> this.statesEditor.isVisible() ? Direction.LEFT : null);
         this.openStateEditor.tooltip(UIKeys.FORMS_EDITOR_STATES_TOGGLE, Direction.RIGHT);
-        this.icons = UI.column(this.openStateEditor, this.toggleSidebar, this.finish);
+        this.icons = UI.column(this.openStateEditor, this.finish);
         this.icons.relative(this).y(1F).w(20).anchorY(1F);
 
         UIRenderable background = new UIRenderable((context) ->
@@ -279,7 +269,6 @@ public class UIFormEditor extends UIElement implements IUIFormList, ICursor, IFo
 
         UIRenderable backgroundStates = new UIRenderable((context) ->
         {
-            /* Chrome rail for the state icons, beside the dope sheet strip */
             context.batcher.box(this.statesKeyframes.area.x - 20, this.statesKeyframes.area.y, this.statesKeyframes.area.x, this.statesKeyframes.area.ey(), BBSColors.a25());
         });
 
@@ -348,6 +337,7 @@ public class UIFormEditor extends UIElement implements IUIFormList, ICursor, IFo
     public boolean startGizmo(UIContext context, int stencilIndex)
     {
         UIPropTransform transform = this.isBodyPartGizmoMode() ? this.bodyPartEditor.transform : this.editor.getEditableTransform();
+
         if (transform != null)
         {
             transform.prepareEditStart();
@@ -358,10 +348,6 @@ public class UIFormEditor extends UIElement implements IUIFormList, ICursor, IFo
         return Gizmo.INSTANCE.start(stencilIndex, context.mouseX, context.mouseY, transform, drag);
     }
 
-    /**
-     * Whether the viewport gizmo edits the selected body part's attachment transform. Requires the
-     * mode toggle to be on AND a body part (not the root form) to be selected.
-     */
     public boolean isBodyPartGizmoMode()
     {
         UIForms.FormEntry current = this.formsList.getCurrentFirst();
@@ -404,11 +390,6 @@ public class UIFormEditor extends UIElement implements IUIFormList, ICursor, IFo
                 transform.getTransform(),
                 () ->
                 {
-                    /* Always sample the rotation-bearing matrix &mdash; the
-                     * UI's GLOBAL toggle would otherwise hand us an origin
-                     * matrix without rotation, in which the perturbation we
-                     * apply leaves no trace and axis extraction silently
-                     * collapses to identity. */
                     Matrix4f origin = this.getOriginMatrix(transition);
 
                     return origin == null ? new Matrix4f() : MatrixStackUtils.stripScale(origin);
@@ -449,8 +430,6 @@ public class UIFormEditor extends UIElement implements IUIFormList, ICursor, IFo
 
     private void pickFormBone(Form form, String bone)
     {
-        /* Captured before pickForm rebuilds the editor, so the bone can be routed back to the tab
-         * that was open when the body part was clicked. */
         Class<?> activePanel = this.editor == null ? null : this.editor.getActivePanelClass();
 
         this.switchToForm(form);
@@ -461,15 +440,14 @@ public class UIFormEditor extends UIElement implements IUIFormList, ICursor, IFo
         }
     }
 
-    /** Select a (sub)form of the current tree in the sidebar and switch the inline editor onto it. */
     private void switchToForm(Form form)
     {
         this.formsList.setCurrentForm(form);
         this.pickForm(this.formsList.getCurrentFirst());
     }
+
     public void focusSheet(UIKeyframeSheet sheet)
     {
-        /* Carried directly for bone/material tracks, resolved from the leaf otherwise. */
         Form form = UIReplaysEditor.getSheetForm(sheet);
 
         if (form == null || this.form == null || FormUtils.getRoot(form) != FormUtils.getRoot(this.form))
@@ -531,9 +509,6 @@ public class UIFormEditor extends UIElement implements IUIFormList, ICursor, IFo
 
         if (state)
         {
-            /* Lay the dope sheet out first so its top edge is current, then pin the panels'
-             * and the tree's bottom to it. Tracking the dope sheet's actual area (rather than
-             * an independent 1F-v fraction) leaves no vertical gap between them. */
             this.statesEditor.resize();
             this.formEditor.hTo(this.statesKeyframes.area);
             this.forms.hTo(this.statesKeyframes.area);
@@ -547,26 +522,15 @@ public class UIFormEditor extends UIElement implements IUIFormList, ICursor, IFo
         this.resize();
     }
 
-    /** Re-apply the state-mode split after the dope sheet strip is resized. */
     public void refreshStateLayout()
     {
         this.setStateEditor(this.statesEditor.isVisible());
     }
 
-    /**
-     * The form panels animate the active state's channels while state mode is on;
-     * with no state editor open the standalone editor has no timeline, so the
-     * panels fall back to plain static edits (null binding).
-     */
     @Override
     public IFormFieldBinding getFieldBinding()
     {
         return this.statesEditor.isVisible() ? this.stateBinding : null;
-    }
-
-    private void toggleSidebar()
-    {
-        this.forms.toggleVisible();
     }
 
     private void createFormContextMenu(ContextMenuManager menu)
@@ -763,11 +727,6 @@ public class UIFormEditor extends UIElement implements IUIFormList, ICursor, IFo
             }
 
             this.pickState(main);
-
-            if (TOGGLED != this.forms.isVisible())
-            {
-                this.toggleSidebar();
-            }
 
             this.palette.accept(form);
             this.renderer.reset();
@@ -977,12 +936,6 @@ public class UIFormEditor extends UIElement implements IUIFormList, ICursor, IFo
         return this.editor.getOrigin(transition);
     }
 
-    /**
-     * Same as {@link #getOrigin(float)} but always returns the rotation-bearing
-     * matrix regardless of LOCAL/GLOBAL UI state. Used by sampling helpers in
-     * {@link GizmoDrag} that derive rotation axes from finite differences of
-     * the bone's linear transform.
-     */
     public Matrix4f getOriginMatrix(float transition)
     {
         if (this.isBodyPartGizmoMode())
@@ -993,9 +946,6 @@ public class UIFormEditor extends UIElement implements IUIFormList, ICursor, IFo
         return this.editor.getOriginMatrix(transition);
     }
 
-    /**
-     * Tick at which the previewed form is currently posed, matching {@link #preFormRender}.
-     */
     @Override
     public float getSamplingTick()
     {
