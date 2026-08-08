@@ -320,8 +320,7 @@ public abstract class UIList <T> extends UIElement
         return true;
     }
 
-    /** Scroll the current selection into view, honoring list vs grid geometry. */
-    private void scrollCurrentIntoView()
+    public void scrollCurrentIntoView()
     {
         int visible = this.visibleIndexOf(this.getIndex());
 

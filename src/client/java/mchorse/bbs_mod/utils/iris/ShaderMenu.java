@@ -3,18 +3,8 @@ package mchorse.bbs_mod.utils.iris;
 import java.util.List;
 import java.util.Map;
 
-/**
- * Neutral, Iris-free snapshot of a shader pack's options menu.
- *
- * <p>Built by {@link IrisUtils#buildShaderMenu()} from Iris' {@code OptionMenuContainer}, this model
- * lets the BBS UI mirror the layout and UX of the Iris shader-options menu (screens, columns,
- * sliders, toggles, sub-page links, profiles) without dragging Iris classes into the UI layer. Each
- * option cell also carries a {@link Cell#curvable} flag, cross-referenced against
- * {@link ShaderCurves#variableMap}, so the picker can tell animatable options apart from context.</p>
- */
 public class ShaderMenu
 {
-    /** Sentinel id of the root screen (Iris' main screen has no key). */
     public static final String MAIN_SCREEN = "";
 
     public final Screen mainScreen;
@@ -26,10 +16,6 @@ public class ShaderMenu
         this.subScreens = subScreens;
     }
 
-    /**
-     * Resolve a screen by id. {@code null}/empty/{@link #MAIN_SCREEN} returns the root screen; any
-     * other id is looked up among the sub-screens (may return {@code null}).
-     */
     public Screen getScreen(String id)
     {
         if (id == null || id.isEmpty())
@@ -45,10 +31,6 @@ public class ShaderMenu
         EMPTY, OPTION, LINK, PROFILE
     }
 
-    /**
-     * A single screen: an ordered list of {@link Cell cells} laid out across {@link #columnCount}
-     * columns, mirroring the order Iris uses (including {@link CellType#EMPTY} separators).
-     */
     public static class Screen
     {
         public final String id;

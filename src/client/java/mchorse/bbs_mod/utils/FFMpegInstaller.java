@@ -24,31 +24,13 @@ import java.util.Enumeration;
 import java.util.zip.ZipEntry;
 import java.util.zip.ZipFile;
 
-/**
- * Downloads a pinned FFmpeg build, verifies its checksum, extracts just the
- * ffmpeg binary into BBS' settings folder (see {@link FFMpegUtils#getManagedFile()}),
- * and points the encoder path setting at it. This spares Windows users from ever
- * visiting the ffmpeg website, picking a build, extracting it and copying paths
- * around.
- *
- * The download runs on its own thread. UI code polls the phase and progress
- * through the volatile getters (see UIFFMpegOverlayPanel), so no callbacks need
- * to be marshaled between threads.
- */
 public class FFMpegInstaller implements Runnable
 {
     public static final String DOWNLOAD_SHA256 = "16b3314e8d6b8799411840547c0c8fa35786d30136c02be09db76b40f6eb72e8";
-
-    /**
-     * Background color of the persistent progress notification. Must be distinct
-     * from the notifyInfo/Success/Error colors, since notifyOrUpdate coalesces
-     * notifications by their background.
-     */
     public static final int NOTIFICATION_COLOR = Colors.ACTIVE;
 
     private static volatile FFMpegInstaller current;
 
-    /* Whether the current installation's final outcome was already announced */
     private static boolean notified;
 
     private volatile Phase phase = Phase.DOWNLOADING;
@@ -62,11 +44,6 @@ public class FFMpegInstaller implements Runnable
         return current;
     }
 
-    /**
-     * Start an installation, or return the one already in progress (so a
-     * reopened overlay panel can attach to a running download instead of
-     * kicking off a second one).
-     */
     public static synchronized FFMpegInstaller start()
     {
         if (current == null || current.isFinished())
@@ -79,6 +56,7 @@ public class FFMpegInstaller implements Runnable
 
         return current;
     }
+
     public static void update()
     {
         FFMpegInstaller installer = current;

@@ -119,13 +119,19 @@ public class UIGizmoDebugRenderer extends UIModelRenderer implements GizmoViewpo
             return super.subMouseClicked(context);
         }
 
-        /* Handles first (same priority as film / model editor). */
+        /* Handles first, scene pick in the middle, sphere last — same split as
+         * UIModelBlockPanel / UIModelEditorRenderer. The trackball is screen-space
+         * (not in the pick stencil), so while its disc is hovered the block under
+         * the gizmo must not steal the press; deferred select still happens on a
+         * clean release via pickGizmoForm. */
         if (this.canShowGizmo() && this.gizmo.mouseClickedHandle(context))
         {
             return true;
         }
 
-        if (this.tryPickBlock(context))
+        boolean sphereHovered = this.canShowGizmo() && this.gizmo.isSphereHovered();
+
+        if (!sphereHovered && this.tryPickBlock(context))
         {
             return true;
         }
@@ -152,8 +158,11 @@ public class UIGizmoDebugRenderer extends UIModelRenderer implements GizmoViewpo
             return false;
         }
 
-        Pair<Form, String> picked = this.stencil.getPicked();
+        return this.selectPickedBlock(this.stencil.getPicked());
+    }
 
+    private boolean selectPickedBlock(Pair<Form, String> picked)
+    {
         if (picked == null || picked.b == null || picked.b.isEmpty())
         {
             return false;
@@ -412,7 +421,9 @@ public class UIGizmoDebugRenderer extends UIModelRenderer implements GizmoViewpo
     @Override
     public void pickGizmoForm(UIContext context, Form form, String bone)
     {
-        /* Block picks go through tryPickBlock on press, not the deferred sphere path. */
+        /* Press on a block under the trackball disc without dragging: select it
+         * (blocks are registered as Pair(null, index) — form stays unused). */
+        this.selectPickedBlock(new Pair<>(form, bone == null ? "" : bone));
     }
 
     public GizmoDrag buildGizmoDrag()

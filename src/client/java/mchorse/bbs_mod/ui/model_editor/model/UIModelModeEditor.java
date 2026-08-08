@@ -33,52 +33,34 @@ import org.lwjgl.glfw.GLFW;
 public class UIModelModeEditor extends UIScrollView implements IModelEditor
 {
     /**
-     * Which quantity the viewport gizmo (and the numeric rows) edit when they
-     * translate a group, cube or mesh: {@link #TRANSLATE} moves the whole
-     * construction, {@link #PIVOT} moves only its pivot / rotation centre.
+     * Temporary (or maybe permanent) disable of the geometry editing. I realized
+     * I have no desire to finish it to Blockbench level, so I'll keep it basic
+     * just for the pivot point editing.
      */
-    public enum GizmoTool
-    {
-        TRANSLATE, PIVOT
-    }
+    public static final boolean GEOMETRY_EDITING_ENABLED = false;
 
-    /** Right UV sidebar width as a fraction of the editor area, persists per-session. */
     private static float uvSidebarWidth = 0.22F;
 
-    /* package-visible so the element sections (GroupSection / CubeSection / MeshSection)
-     * can reach the shared renderer and the geometryChanged / modelChanged chokepoints */
     public final UIModelEditorPanel panel;
 
     private UIModelOutliner outliner;
 
-    /** The gizmo tool, shared by all selection kinds; the viewport tool icons switch it. */
     private GizmoTool tool = GizmoTool.TRANSLATE;
 
-    /* Viewport controls that float over the shared 3D preview (they live in the
-     * panel's editor area, but model mode owns and drives them). The two gizmo
-     * tool icons switch what the gizmo drag moves; the right UV sidebar holds the
-     * UV editor and is shown throughout model mode (see updateUVSidebar). */
     private UIIcon translateToolIcon;
     private UIIcon pivotToolIcon;
     private UIElement viewportTools;
     private UIElement uvSidebar;
     private UIModelUVEditor uvEditor;
     private UIDraggable uvDraggable;
-    /** Whether the right UV sidebar is currently shown (so layout only re-flows on a change). */
-    private boolean uvSidebarShown;
 
-    /** Whether model mode is the active editor (drives the UV sidebar and the tool icons). */
+    private boolean uvSidebarShown;
     private boolean active;
 
-    /* The three element property editors, one per selectable kind. Each owns a
-     * UISection of numeric rows plus a bare gizmo driven off a proxy transform: the
-     * shared plumbing lives in UIElementSection, the per-kind data mapping in the
-     * subclass. fillProperties binds the picked row's kind and parks the others. */
     private UIGroupSection groupSection;
     private UICubeSection cubeSection;
     private UIMeshSection meshSection;
 
-    /* package-visible: the outliner renames groups on the shared document */
     ModelEditorData data;
 
     public UIModelModeEditor(UIModelEditorPanel panel)
@@ -97,23 +79,23 @@ public class UIModelModeEditor extends UIScrollView implements IModelEditor
         this.meshSection = new UIMeshSection(this);
         this.createViewportControls();
 
-        /* hidden until model mode is activated (see activate) */
         this.setVisible(false);
+    }
+
+    public GizmoTool getTool()
+    {
+        return this.tool;
+    }
+
+    public void setTool(GizmoTool tool)
+    {
+        this.tool = tool;
     }
 
     /* Construction */
 
-    /**
-     * Build the controls model mode floats over the shared viewport: the gizmo
-     * tool switch (top-left) and the right UV sidebar. They are added to the
-     * panel's editor area by the panel (which orders the whole layer stack); this
-     * editor owns their state, visibility, layout and rendering.
-     */
     private void createViewportControls()
     {
-        /* Gizmo tool switch in the viewport's top-left corner: Translate moves the
-         * whole construction, Pivot moves only the pivot point. The layer behind
-         * the icons paints the active tool's accent (see renderViewportTools). */
         this.translateToolIcon = new UIIcon(Icons.ALL_DIRECTIONS, (b) -> this.setTool(GizmoTool.TRANSLATE));
         this.translateToolIcon.highlight(() -> this.tool == GizmoTool.TRANSLATE ? Direction.LEFT : null);
         this.translateToolIcon.tooltip(UIKeys.MODEL_EDITOR_TOOL_TRANSLATE, Direction.RIGHT);
@@ -124,11 +106,6 @@ public class UIModelModeEditor extends UIScrollView implements IModelEditor
         this.viewportTools.relative(this.panel.renderer).w(20);
         this.viewportTools.setVisible(false);
 
-        /* Right UV sidebar: holds the UV editor, shown throughout model mode. Like
-         * the texture painter's preview host, the viewport's width is computed from
-         * this sidebar's left edge (see updateUVSidebar), so the panel adds it to the
-         * editor before the renderer for its area to resolve first. It paints its own
-         * deeper surface (behind its content) so it only shows while visible. */
         this.uvSidebar = new UIElement();
         this.uvSidebar.relative(this.panel.getEditorArea()).x(1F).anchor(1F, 0F).w(uvSidebarWidth).minW(180).h(1F);
         this.uvSidebar.setVisible(false);
@@ -180,7 +157,6 @@ public class UIModelModeEditor extends UIScrollView implements IModelEditor
         this.setVisible(false);
         this.viewportTools.setVisible(false);
 
-        /* hide the UV sidebar and hand the viewport width back to the next mode */
         this.updateUVSidebar();
     }
 
@@ -200,9 +176,15 @@ public class UIModelModeEditor extends UIScrollView implements IModelEditor
     {
         return this.viewportTools;
     }
+
     public void updateUVSidebar()
     {
         boolean show = this.active;
+
+        if (!GEOMETRY_EDITING_ENABLED)
+        {
+            show = false;
+        }
 
         this.uvEditor.setCube(show ? this.outliner.getSelectedCube() : null);
 
@@ -231,12 +213,12 @@ public class UIModelModeEditor extends UIScrollView implements IModelEditor
 
         editor.resize();
 
-        /* the map can only fit itself once its area is laid out (i.e. after this resize) */
         if (show)
         {
             this.uvEditor.fitCanvas();
         }
     }
+
     public void refreshUVEditor()
     {
         if (this.uvEditor != null)
@@ -245,39 +227,11 @@ public class UIModelModeEditor extends UIScrollView implements IModelEditor
         }
     }
 
-    /** The right UV sidebar's deeper surface, painted behind its content while it is shown. */
     private void renderUVSidebarBackground(UIContext context)
     {
         this.uvSidebar.area.render(context.batcher, BBSColors.a25());
     }
-    private void renderViewportTools(UIContext context)
-    {
-        if (this.data == null || !this.active)
-        {
-            return;
-        }
-    }
 
-    /** The gizmo tool the viewport icons switch between (translate whole vs pivot only). */
-    public GizmoTool getTool()
-    {
-        return this.tool;
-    }
-
-    public void setTool(GizmoTool tool)
-    {
-        this.tool = tool;
-    }
-
-    /**
-     * Move a group and everything under it by {@code delta} (in model units):
-     * shift the group's own pivot, bake the delta into each cube (origin + pivot,
-     * regenerating quads) and each non-external mesh (origin + vertices), then
-     * recurse into child groups. This is what makes the Translate tool / Position
-     * row move the whole construction rather than just the rotation centre.
-     *
-     * <p>Package-visible: {@link UIGroupSection} bakes a subtree move through here.</p>
-     */
     public void translateSubtree(ModelGroup group, Vector3f delta)
     {
         Model model = this.model();
@@ -309,7 +263,6 @@ public class UIModelModeEditor extends UIScrollView implements IModelEditor
         }
     }
 
-    /** Shift a mesh's pivot and all of its baked vertices (base + shape keys) by {@code delta}. Package-visible for {@link UIMeshSection} and {@link #translateSubtree}. */
     public void translateMesh(ModelMesh mesh, Vector3f delta)
     {
         mesh.origin.add(delta);
@@ -343,7 +296,6 @@ public class UIModelModeEditor extends UIScrollView implements IModelEditor
         return this.outliner.getSelectedMeshIndex();
     }
 
-    /** Restore the outliner selection by stable identity after an undo/redo. */
     public void restoreSelection(String groupId, int cubeIndex, int meshIndex)
     {
         this.outliner.restoreSelection(groupId, cubeIndex, meshIndex);
@@ -358,12 +310,16 @@ public class UIModelModeEditor extends UIScrollView implements IModelEditor
 
     public boolean canEditGeometry()
     {
+        if (!GEOMETRY_EDITING_ENABLED)
+        {
+            return false;
+        }
+
         ModelFormat format = this.data == null ? null : this.data.getFormat();
 
         return format == ModelFormat.BBS || format == ModelFormat.GEO;
     }
 
-    /** The transform controller the viewport gizmo should drive for the current selection. */
     public UIGizmoTransformEditor getActiveTransform()
     {
         if (this.outliner.getSelectedCube() != null)
@@ -378,6 +334,7 @@ public class UIModelModeEditor extends UIScrollView implements IModelEditor
 
         return this.groupSection.getGizmo();
     }
+
     public void maintainBoxUV(ModelCube cube)
     {
         if (cube != null && cube.boxUV)
@@ -433,5 +390,10 @@ public class UIModelModeEditor extends UIScrollView implements IModelEditor
 
         /* show/hide + bind the right UV sidebar to the current cube selection */
         this.updateUVSidebar();
+    }
+
+    public enum GizmoTool
+    {
+        TRANSLATE, PIVOT
     }
 }

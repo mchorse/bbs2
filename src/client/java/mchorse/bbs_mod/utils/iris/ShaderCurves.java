@@ -148,12 +148,6 @@ public class ShaderCurves
         }
     }
 
-    /**
-     * Whole-identifier containment: true only when {@code identifier} occurs in {@code haystack}
-     * bounded by non-identifier characters. Avoids the false positives of a plain substring check
-     * (e.g. {@code DOF_FOCUS} matching inside {@code DOF_FOCUS_DISTANCE}), which would otherwise
-     * wrongly drop a valid option that is only referenced by a longer-named neighbour.
-     */
     private static boolean containsIdentifier(String haystack, String identifier)
     {
         int from = 0;

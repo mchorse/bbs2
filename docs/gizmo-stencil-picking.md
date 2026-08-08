@@ -257,10 +257,24 @@ Form editor: `UIFormEditor.clickViewport` → `gizmo.mouseClicked` then form pic
 Priority must be:
 
 1. **`mouseClickedHandle`** — gizmo move/scale/rotate handles (`STENCIL_X` … `STENCIL_MAX`).
-2. **Your picks** — actors, model blocks, bones, cubes, …
+2. **Your picks** — actors, model blocks, bones, cubes, … — **only when the sphere is not hovered**.
 3. **`mouseClickedSphere`** — trackball / deferred bone-vs-sphere.
 
-Model block and model editor use this split so a block fill or bone select is not eaten by the screen-space sphere disc.
+The trackball is **not** in the pick stencil (screen-space disc). Gate scene picks with `gizmo.isSphereHovered()`:
+
+```java
+if (gizmo.mouseClickedHandle(context)) return true;
+
+boolean sphereHovered = canShowGizmo && gizmo.isSphereHovered();
+
+if (!sphereHovered && /* your bone / block / actor pick */) return true;
+
+return canShowGizmo && gizmo.mouseClickedSphere(context);
+```
+
+Without that gate, anything under the gizmo (almost always the selected object) steals the press and the trackball never starts. Model block, model editor, and the gizmo debug sandbox (`UIGizmoDebugRenderer`) all use this split.
+
+**Deferred pick under the disc:** `mouseClickedSphere` does not start the trackball immediately when a non-handle scene pick sits under the cursor. Drag past a few pixels → trackball; clean release → `pickGizmoForm`. Scene picks may use a null `Form` (e.g. debug blocks as `Pair(null, index)`); pending state is not keyed on form alone.
 
 Per-frame after the pick buffer is fresh and the visual is drawn (or at least after `captureVisual`):
 
@@ -413,6 +427,7 @@ For element gizmos, if a hotkey forces WORLD before the next capture, **rebuild 
 | Rotate ring drags opposite or swapped | Missing `computeRotateAxes`; sampling GLOBAL origin without rotation; cubic `Ry(180°)` not in the matrix sampler |
 | Works at identity, breaks when posed | Rotate axes sampled from zero pose instead of current; or Jacobian origin not the true pivot |
 | Sphere always wins / never wins | Call order: handles first, sphere last; competing picks in the middle |
+| Sphere disc never starts trackball | Scene pick on press without `!isSphereHovered()` gate (object under gizmo steals click); or `mouseClickedSphere` only (forgot sphere is not stencil-picked) |
 | First drag frame jumps | `fromRenderedGizmo` null (no capture yet); or `prepareEditStart` / runtime retarget missing |
 
 ---

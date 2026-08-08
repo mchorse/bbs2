@@ -1,14 +1,12 @@
 package mchorse.bbs_mod.utils;
 
 import com.mojang.blaze3d.platform.GlStateManager;
-import mchorse.bbs_mod.graphics.texture.Texture;
 import mchorse.bbs_mod.ui.utils.UIUtils;
 import mchorse.bbs_mod.utils.resources.Pixels;
 import org.lwjgl.BufferUtils;
 import org.lwjgl.opengl.GL11;
 
-import java.awt.Image;
-import java.awt.Toolkit;
+import java.awt.*;
 import java.awt.datatransfer.Clipboard;
 import java.awt.datatransfer.ClipboardOwner;
 import java.awt.datatransfer.DataFlavor;
@@ -19,18 +17,11 @@ import java.io.File;
 import java.io.IOException;
 import java.nio.FloatBuffer;
 
-/**
- * Screenshot recorder
- *
- * This class is responsible for taking a screenshot and saving it in
- * the screenshot's directory
- */
 public class ScreenshotRecorder
 {
     public File screenshots;
 
     public boolean take;
-    public boolean toBuffer;
 
     public ScreenshotRecorder(File screenshots)
     {
@@ -43,9 +34,6 @@ public class ScreenshotRecorder
         return this.screenshots;
     }
 
-    /**
-     * Take a screenshot from a texture and save it to designated file
-     */
     public void takeScreenshot(File output, int texture, int width, int height)
     {
         FloatBuffer pixelData = BufferUtils.createFloatBuffer(width * height * 4);

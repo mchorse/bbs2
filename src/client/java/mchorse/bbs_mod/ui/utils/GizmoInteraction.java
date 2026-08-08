@@ -27,6 +27,9 @@ public class GizmoInteraction
 
     private boolean sphereHovered;
     private boolean gizmoActive;
+    /** True while a press on a scene pick under the sphere disc is waiting for
+     *  either a drag (trackball) or a clean release (select the pick). */
+    private boolean pendingPick;
     private int pendingDownX;
     private int pendingDownY;
     private Form pendingPickForm;
@@ -41,6 +44,7 @@ public class GizmoInteraction
     {
         return this.sphereHovered;
     }
+
     public boolean mouseClicked(UIContext context)
     {
         return this.mouseClickedHandle(context) || this.mouseClickedSphere(context);
@@ -72,6 +76,17 @@ public class GizmoInteraction
 
         return false;
     }
+
+    /**
+     * Lowest gizmo priority: the screen-space trackball disc. Not stencil-picked
+     * (would fight bone/block IDs); hosts gate their own scene picks with
+     * {@link #isSphereHovered()} so this can run when the disc is grabbed.
+     *
+     * <p>If a non-handle scene pick sits under the disc, the press is deferred:
+     * drag past a few pixels starts the trackball, a clean release selects the
+     * pick via {@link GizmoViewport#pickGizmoForm}. Scene picks may use a null
+     * {@link Form} (e.g. debug blocks registered as {@code Pair(null, index)}).
+     */
     public boolean mouseClickedSphere(UIContext context)
     {
         if (context.mouseButton != 0)
@@ -88,19 +103,31 @@ public class GizmoInteraction
 
         if (stencil.hasPicked())
         {
-            Pair<Form, String> pair = stencil.getPicked();
+            int index = stencil.getIndex();
 
-            if (pair != null && pair.a != null)
+            /* Handles already won via mouseClickedHandle / sphere hover is off
+             * over them; refuse rather than starting a trackball on a handle. */
+            if (index >= Gizmo.STENCIL_X && index <= Gizmo.STENCIL_MAX)
             {
+                return false;
+            }
+
+            Pair<Form, String> pair = stencil.getPicked();
+            String bone = pair == null || pair.b == null ? "" : pair.b;
+
+            /* Defer when anything selectable sits under the disc — form bone or
+             * a form-less label (debug blocks). Empty metadata falls through to
+             * an immediate trackball start. */
+            if (pair != null && (pair.a != null || !bone.isEmpty()))
+            {
+                this.pendingPick = true;
                 this.pendingDownX = context.mouseX;
                 this.pendingDownY = context.mouseY;
                 this.pendingPickForm = pair.a;
-                this.pendingPickBone = pair.b == null ? "" : pair.b;
+                this.pendingPickBone = bone;
 
                 return true;
             }
-
-            return false;
         }
 
         return this.startGizmo(context, Gizmo.STENCIL_TRACKBALL);
@@ -108,7 +135,7 @@ public class GizmoInteraction
 
     public boolean mouseReleased(UIContext context)
     {
-        if (this.pendingPickForm != null && context.mouseButton == 0)
+        if (this.pendingPick && context.mouseButton == 0)
         {
             Form form = this.pendingPickForm;
             String bone = this.pendingPickBone;
@@ -173,7 +200,7 @@ public class GizmoInteraction
 
     private void promotePendingPick(UIContext context)
     {
-        if (this.pendingPickForm == null)
+        if (!this.pendingPick)
         {
             return;
         }
@@ -235,6 +262,7 @@ public class GizmoInteraction
 
     private void clearPending()
     {
+        this.pendingPick = false;
         this.pendingPickForm = null;
         this.pendingPickBone = null;
     }

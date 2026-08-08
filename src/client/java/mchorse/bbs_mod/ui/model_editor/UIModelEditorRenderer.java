@@ -28,10 +28,11 @@ import mchorse.bbs_mod.resources.Link;
 import mchorse.bbs_mod.ui.UIKeys;
 import mchorse.bbs_mod.ui.framework.UIBaseMenu;
 import mchorse.bbs_mod.ui.framework.UIContext;
-import mchorse.bbs_mod.ui.framework.elements.utils.FontRenderer;
 import mchorse.bbs_mod.ui.framework.elements.input.gizmo.UIGizmoTransformEditor;
+import mchorse.bbs_mod.ui.framework.elements.utils.FontRenderer;
 import mchorse.bbs_mod.ui.framework.elements.utils.StencilMap;
 import mchorse.bbs_mod.ui.framework.elements.utils.UIModelRenderer;
+import mchorse.bbs_mod.ui.model_editor.model.UIModelModeEditor;
 import mchorse.bbs_mod.ui.utils.Area;
 import mchorse.bbs_mod.ui.utils.Gizmo;
 import mchorse.bbs_mod.ui.utils.GizmoDrag;
@@ -42,18 +43,18 @@ import mchorse.bbs_mod.ui.utils.TransformSpace;
 import mchorse.bbs_mod.utils.MathUtils;
 import mchorse.bbs_mod.utils.MatrixStackUtils;
 import mchorse.bbs_mod.utils.Pair;
-import mchorse.bbs_mod.utils.pose.Transform;
 import mchorse.bbs_mod.utils.colors.Color;
 import mchorse.bbs_mod.utils.colors.Colors;
+import mchorse.bbs_mod.utils.pose.Transform;
 import net.minecraft.client.MinecraftClient;
 import net.minecraft.client.gl.GlUniform;
 import net.minecraft.client.gl.ShaderProgram;
+import net.minecraft.client.render.BufferBuilder;
 import net.minecraft.client.render.GameRenderer;
 import net.minecraft.client.render.LightmapTextureManager;
 import net.minecraft.client.render.OverlayTexture;
-import net.minecraft.client.util.math.MatrixStack;
-import net.minecraft.client.render.BufferBuilder;
 import net.minecraft.client.render.model.json.ModelTransformationMode;
+import net.minecraft.client.util.math.MatrixStack;
 import net.minecraft.entity.EquipmentSlot;
 import net.minecraft.item.ItemStack;
 import net.minecraft.item.Items;
@@ -156,14 +157,17 @@ public class UIModelEditorRenderer extends UIModelRenderer implements GizmoViewp
     {
         return this.model;
     }
+
     public void markPickingDirty()
     {
         this.pickingDirty = true;
     }
+
     public void setPosePreparer(Consumer<ModelInstance> posePreparer)
     {
         this.posePreparer = posePreparer;
     }
+
     public void setupGizmo(Supplier<Boolean> interactive, Supplier<ModelGroup> group, Supplier<UIGizmoTransformEditor> transform, Consumer<String> bonePicker, Supplier<Boolean> channelSpace)
     {
         this.interactive = interactive;
@@ -172,6 +176,7 @@ public class UIModelEditorRenderer extends UIModelRenderer implements GizmoViewp
         this.bonePicker = bonePicker;
         this.gizmoChannelSpace = channelSpace;
     }
+
     public UIGizmoTransformEditor createGizmoController(Supplier<Boolean> gate, Runnable onChange)
     {
         UIGizmoTransformEditor gizmo = new UIGizmoTransformEditor();
@@ -194,10 +199,12 @@ public class UIModelEditorRenderer extends UIModelRenderer implements GizmoViewp
         this.elementPickable = pickable;
         this.elementPicker = picker;
     }
+
     public void setGizmoElement(Supplier<Boolean> element)
     {
         this.gizmoElement = element;
     }
+
     public void setupArmorSlotGizmo(Supplier<Boolean> slot, Supplier<Boolean> item)
     {
         this.gizmoArmorSlot = slot;
@@ -1022,7 +1029,7 @@ public class UIModelEditorRenderer extends UIModelRenderer implements GizmoViewp
     }
     private void selectPicked(String bone)
     {
-        if (this.elementPickable.get() && !Window.isShiftPressed())
+        if (this.elementPickable.get() && !Window.isShiftPressed() && UIModelModeEditor.GEOMETRY_EDITING_ENABLED)
         {
             ModelEditorPickingVAOs.Element element = this.elementIndexMap.get(this.gizmoStencil.getIndex());
 

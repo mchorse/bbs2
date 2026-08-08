@@ -1,8 +1,8 @@
 package mchorse.bbs_mod.settings.ui;
 
+import mchorse.bbs_mod.BBSColors;
 import mchorse.bbs_mod.BBSMod;
 import mchorse.bbs_mod.BBSModClient;
-import mchorse.bbs_mod.BBSColors;
 import mchorse.bbs_mod.BBSSettings;
 import mchorse.bbs_mod.l10n.L10n;
 import mchorse.bbs_mod.l10n.keys.IKey;
@@ -74,7 +74,6 @@ public class UISettingsOverlayPanel extends UIOverlayPanel
 
         for (Settings settings : BBSMod.getSettings().modules.values())
         {
-            /* Skip internal modules (e.g. section open/closed memory) that opt out of the UI */
             if (!settings.isVisible())
             {
                 continue;
@@ -98,8 +97,6 @@ public class UISettingsOverlayPanel extends UIOverlayPanel
         this.selectConfig(defaultMod, defaultButton);
         this.markContainer();
 
-        /* Entity selectors are edited in the "Entity selectors" section, so
-         * they have to be persisted once the settings are closed */
         this.onClose((e) -> BBSModClient.getSelectors().save());
     }
 
@@ -267,8 +264,6 @@ public class UISettingsOverlayPanel extends UIOverlayPanel
 
             for (UIElement element : elements)
             {
-                /* The first element is the setting's row (label + control); hang the
-                 * reset menu off it so right-clicking anywhere in the row restores the default */
                 if (first)
                 {
                     this.addResetContext(element, value);
@@ -280,11 +275,6 @@ public class UISettingsOverlayPanel extends UIOverlayPanel
         }
     }
 
-    /**
-     * Attach a right-click "Reset value" context menu to a setting's row. Only values backed by
-     * a simple stored value (i.e. {@link BaseValueBasic}) know their default, so composite values
-     * without one are left without the menu.
-     */
     private void addResetContext(UIElement row, BaseValue value)
     {
         if (!(value instanceof BaseValueBasic<?> basic))
@@ -366,6 +356,7 @@ public class UISettingsOverlayPanel extends UIOverlayPanel
             this.currentModule.area.render(context.batcher, BBSColors.primaryColor(Colors.A100));
         }
     }
+
     public static class UISectionButton extends UIClickable<UISectionButton>
     {
         private final UISettingsOverlayPanel panel;
@@ -412,10 +403,9 @@ public class UISettingsOverlayPanel extends UIOverlayPanel
             context.batcher.text(label, this.area.x + 23, this.area.my(font.getHeight()), Colors.WHITE, true);
         }
     }
+
     public static class UISectionHeader extends UIElement
     {
-        /* Atlas icons draw a 12x12 glyph centered in a 16x16 sprite, so there are 2px of transparent
-         * padding on each edge. We nudge icons by this much so their visible edge lands where intended. */
         private static final int ICON_VISUAL_INSET = 3;
 
         private final ValueGroup category;
@@ -447,8 +437,6 @@ public class UISettingsOverlayPanel extends UIOverlayPanel
 
                 UIElement row = UI.row(swap, presets);
 
-                /* Same 2px sprite-padding compensation as the title icon, nudging the visible glyphs
-                 * back out to their intended right margin */
                 row.relative(this).x(1F, ICON_VISUAL_INSET - 4).y(0.5F, -1).wh(32, 16).anchor(1F, 0.5F);
                 this.add(row);
             }
@@ -462,8 +450,6 @@ public class UISettingsOverlayPanel extends UIOverlayPanel
 
             if (this.category.icon != null)
             {
-                /* Left-anchored, the glyph would render 2px in from area.x; nudge the icon and the
-                 * title left so the icon's visible left edge sits flush on the divider */
                 x -= ICON_VISUAL_INSET;
                 context.batcher.icon(this.category.icon, Colors.WHITE, x, this.area.my() - 1, 0F, 0.5F);
                 x += 20;

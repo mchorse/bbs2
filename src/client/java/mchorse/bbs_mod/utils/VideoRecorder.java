@@ -62,9 +62,6 @@ public class VideoRecorder
     private int[] pbos;
     private int pboIndex;
 
-    /**
-     * Start recording the video using ffmpeg
-     */
     public void startRecording(File audioFile, int textureId, int width, int height)
     {
         if (this.recording)
@@ -122,11 +119,6 @@ public class VideoRecorder
 
             System.out.println("Recording video with following arguments: " + args);
 
-            /**
-             * macOS reads the frame synchronously straight into {@link #buffer} (see
-             * {@link #recordFrameDirect()}); the asynchronous PBO pipeline below misbehaves
-             * there and produces pitch-black footage, so we only set it up off macOS.
-             */
             if (OS.CURRENT == OS.MACOS)
             {
                 this.pbos = null;
@@ -198,9 +190,6 @@ public class VideoRecorder
         this.serverTicks = this.lastServerTicks = this.serverReadyTicks = 0;
     }
 
-    /**
-     * Stop recording
-     */
     public void stopRecording()
     {
         if (!this.recording)
@@ -293,11 +282,6 @@ public class VideoRecorder
         this.counter += 1;
     }
 
-    /**
-     * Asynchronous read-back path (Windows/Linux): {@code glGetTexImage} into a ping-pong
-     * pair of pixel pack buffers, mapping the previously filled buffer to overlap GPU
-     * read-back with the CPU-side write to ffmpeg.
-     */
     private void recordFramePBO()
     {
         try
@@ -330,11 +314,6 @@ public class VideoRecorder
         }
     }
 
-    /**
-     * Synchronous read-back path (macOS): {@code glGetTexImage} straight into {@link #buffer}
-     * and write it to ffmpeg. Simpler and stalls the render thread, but avoids the
-     * pixel-pack-buffer path that renders black on macOS.
-     */
     private void recordFrameDirect()
     {
         this.buffer.clear();

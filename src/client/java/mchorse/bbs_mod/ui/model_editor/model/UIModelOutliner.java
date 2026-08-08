@@ -604,20 +604,23 @@ public class UIModelOutliner
         this.rows.add(new Row(group, null, null));
         this.tree.add(indent + group.id);
 
-        for (int i = 0; i < group.cubes.size(); i++)
+        if (this.editor.canEditGeometry())
         {
-            this.rows.add(new Row(group, group.cubes.get(i), null));
-            this.tree.add(childIndent + UIKeys.MODEL_EDITOR_MODEL_CUBE.get() + " #" + i);
-        }
+            for (int i = 0; i < group.cubes.size(); i++)
+            {
+                this.rows.add(new Row(group, group.cubes.get(i), null));
+                this.tree.add(childIndent + UIKeys.MODEL_EDITOR_MODEL_CUBE.get() + " #" + i);
+            }
 
-        for (int i = 0; i < group.meshes.size(); i++)
-        {
-            ModelMesh mesh = group.meshes.get(i);
-            String material = mesh.material.isEmpty() ? "" : " (" + mesh.material + ")";
-            String external = mesh.external ? " " + UIKeys.MODEL_EDITOR_MODEL_EXTERNAL.get() : "";
+            for (int i = 0; i < group.meshes.size(); i++)
+            {
+                ModelMesh mesh = group.meshes.get(i);
+                String material = mesh.material.isEmpty() ? "" : " (" + mesh.material + ")";
+                String external = mesh.external ? " " + UIKeys.MODEL_EDITOR_MODEL_EXTERNAL.get() : "";
 
-            this.rows.add(new Row(group, null, mesh));
-            this.tree.add(childIndent + UIKeys.MODEL_EDITOR_MODEL_MESH.get() + " #" + i + material + external);
+                this.rows.add(new Row(group, null, mesh));
+                this.tree.add(childIndent + UIKeys.MODEL_EDITOR_MODEL_MESH.get() + " #" + i + material + external);
+            }
         }
 
         for (ModelGroup child : group.children)
@@ -643,6 +646,7 @@ public class UIModelOutliner
             if (matcher.test(this.rows.get(i)))
             {
                 this.tree.setIndex(i);
+                this.tree.scrollCurrentIntoView();
                 this.editor.fillProperties();
 
                 return;
