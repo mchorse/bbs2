@@ -17,6 +17,7 @@ import mchorse.bbs_mod.ui.dashboard.textures.UITexturePainter;
 import mchorse.bbs_mod.ui.framework.UIContext;
 import mchorse.bbs_mod.ui.framework.elements.UIElement;
 import mchorse.bbs_mod.ui.framework.elements.buttons.UIIcon;
+import mchorse.bbs_mod.ui.framework.elements.context.UISimpleBarContextMenu;
 import mchorse.bbs_mod.ui.framework.elements.input.list.UIFileLinkList;
 import mchorse.bbs_mod.ui.framework.elements.input.list.UIFilteredLinkList;
 import mchorse.bbs_mod.ui.framework.elements.input.list.UILinkBreadcrumb;
@@ -244,8 +245,11 @@ public class UITexturePicker extends UIElement implements IImportPathProvider, I
         this.text = new UITextbox(1000, (str) -> this.selectLink(str.isEmpty() ? null : LinkUtils.create(str)));
         this.text.delayedInput().context((menu) ->
         {
-            menu.custom(new UIPresetContextMenu(this.copyPasteController)
-                .labels(UIKeys.TEXTURE_EDITOR_CONTEXT_COPY, UIKeys.TEXTURE_EDITOR_CONTEXT_PASTE));
+            UISimpleBarContextMenu bar = new UISimpleBarContextMenu();
+
+            UIPresetContextMenu.attach(bar, this.copyPasteController)
+                .labels(UIKeys.TEXTURE_EDITOR_CONTEXT_COPY, UIKeys.TEXTURE_EDITOR_CONTEXT_PASTE);
+            menu.custom(bar);
 
             if (this.current != null)
             {

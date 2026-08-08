@@ -16,6 +16,7 @@ import mchorse.bbs_mod.ui.framework.elements.UIElement;
 import mchorse.bbs_mod.ui.framework.elements.buttons.UIIcon;
 import mchorse.bbs_mod.ui.framework.elements.context.UIColorContextMenu;
 import mchorse.bbs_mod.ui.framework.elements.context.UIInterpolationContextMenu;
+import mchorse.bbs_mod.ui.framework.elements.context.UISimpleBarContextMenu;
 import mchorse.bbs_mod.ui.framework.elements.input.keyframes.graphs.IUIKeyframeGraph;
 import mchorse.bbs_mod.ui.framework.elements.input.keyframes.graphs.KeyframeType;
 import mchorse.bbs_mod.ui.framework.elements.input.keyframes.graphs.UIKeyframeDopeSheet;
@@ -177,9 +178,12 @@ public class UIKeyframes extends UIElement
             shape.setEnabled(hasSelected);
             color.setEnabled(hasSelected);
 
-            menu.custom(new UIPresetContextMenu(this.copyPasteController, mouseX, mouseY)
-                .labels(UIKeys.KEYFRAMES_CONTEXT_COPY, UIKeys.KEYFRAMES_CONTEXT_PASTE)
-                .icons(interpolation, shape, color));
+            UISimpleBarContextMenu bar = new UISimpleBarContextMenu();
+
+            UIPresetContextMenu.attach(bar, this.copyPasteController, mouseX, mouseY)
+                .labels(UIKeys.KEYFRAMES_CONTEXT_COPY, UIKeys.KEYFRAMES_CONTEXT_PASTE);
+            bar.icons(interpolation, shape, color);
+            menu.custom(bar);
 
             if (!this.single)
             {

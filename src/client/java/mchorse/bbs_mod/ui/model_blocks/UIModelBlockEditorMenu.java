@@ -22,6 +22,7 @@ import mchorse.bbs_mod.ui.framework.elements.UIElement;
 import mchorse.bbs_mod.ui.framework.elements.buttons.UIIcon;
 import mchorse.bbs_mod.ui.framework.elements.buttons.UIToggle;
 import mchorse.bbs_mod.ui.framework.elements.context.UIInterpolationContextMenu;
+import mchorse.bbs_mod.ui.framework.elements.context.UISimpleBarContextMenu;
 import mchorse.bbs_mod.ui.framework.elements.input.UIPropTransform;
 import mchorse.bbs_mod.ui.framework.elements.input.UITrackpad;
 import mchorse.bbs_mod.ui.framework.elements.input.text.UITextbox;
@@ -129,8 +130,11 @@ public class UIModelBlockEditorMenu extends UIBaseMenu
 
             this.main.context((menu) ->
             {
-                menu.custom(new UIPresetContextMenu(this.copyPasteController)
-                    .labels(UIKeys.GUN_CONTEXT_COPY, UIKeys.GUN_CONTEXT_PASTE));
+                UISimpleBarContextMenu bar = new UISimpleBarContextMenu();
+
+                UIPresetContextMenu.attach(bar, this.copyPasteController)
+                    .labels(UIKeys.GUN_CONTEXT_COPY, UIKeys.GUN_CONTEXT_PASTE);
+                menu.custom(bar);
             });
         }
 
