@@ -31,6 +31,7 @@ import mchorse.bbs_mod.ui.utils.Scale;
 import mchorse.bbs_mod.ui.utils.Scroll;
 import mchorse.bbs_mod.ui.utils.ScrollDirection;
 import mchorse.bbs_mod.ui.utils.UIUtils;
+import mchorse.bbs_mod.ui.utils.context.UICrudContextMenu;
 import mchorse.bbs_mod.ui.utils.icons.Icons;
 import mchorse.bbs_mod.ui.utils.presets.UICopyPasteController;
 import mchorse.bbs_mod.ui.utils.presets.UIPresetContextMenu;
@@ -56,19 +57,14 @@ import java.util.function.Supplier;
 
 public class UIClips extends UIElement
 {
-    /* Constants */
     public static final IKey KEYS_CATEGORY = UIKeys.CAMERA_EDITOR_KEYS_CLIPS_TITLE;
 
     private static final int MARGIN = 10;
     private static final int LAYER_HEIGHT_MIN = 12;
     private static final int LAYER_HEIGHT_MAX = 48;
-    /** Number of clip lanes the timeline always shows, even when empty. */
     private static final int MIN_LAYERS = 20;
-    /** Empty lanes kept above the highest clip so a clip can always be dragged up into a fresh lane. */
     private static final int LAYER_HEADROOM = 5;
-    /** Half-width (in pixels) of the hover zone around a clip's fade in/out point. */
     private static final int FADE_HANDLE = 4;
-    /** Pixel radius within which a dragged clip boundary snaps to a snapping point. */
     private static final int SNAP_THRESHOLD = 10;
 
     private static final Area CLIP_AREA = new Area();
@@ -116,17 +112,8 @@ public class UIClips extends UIElement
 
     private int layerHeight = 20;
 
-    /**
-     * The timeline's total duration used for the ruler and out-of-range shading. Defaults to the
-     * clips' own length; the action editor overrides it to the film's camera-profile length so its
-     * out-of-range darkening lines up with the film's actual span.
-     */
     private Supplier<Integer> duration;
 
-    /**
-     * Render cursor that displays the full duration of the camera work,
-     * and also current tick within the camera work.
-     */
     public static void renderCursor(UIContext context, String label, Area area, int x)
     {
         /* Draw the marker */
@@ -186,30 +173,25 @@ public class UIClips extends UIElement
 
             UISimpleBarContextMenu bar = new UISimpleBarContextMenu();
 
+            if (this.fromLayerY(mouseY) >= 0)
+            {
+                UICrudContextMenu crud = UICrudContextMenu.attach(bar)
+                    .add(UIKeys.CAMERA_TIMELINE_CONTEXT_ADD, () -> this.showAdds(mouseX, mouseY));
+
+                if (hasSelected)
+                {
+                    crud.remove(UIKeys.CAMERA_TIMELINE_CONTEXT_REMOVE_CLIPS, this::removeSelected);
+                    menu.action(Icons.CUT, UIKeys.CAMERA_TIMELINE_CONTEXT_CUT, this::cut);
+                    menu.action(Icons.MOVE_TO, UIKeys.CAMERA_TIMELINE_CONTEXT_SHIFT, this::shiftToCursor);
+                    menu.action(Icons.SHIFT_TO, UIKeys.CAMERA_TIMELINE_CONTEXT_SHIFT_DURATION, this::shiftDurationToCursor);
+                }
+
+                menu.action(Icons.EXCHANGE, UIKeys.CAMERA_TIMELINE_CONTEXT_REORGANIZE, () -> this.clips.sortLayers());
+            }
+
             UIPresetContextMenu.attach(bar, this.copyPasteController, mouseX, mouseY)
                 .labels(UIKeys.CAMERA_TIMELINE_CONTEXT_COPY, UIKeys.CAMERA_TIMELINE_CONTEXT_PASTE);
             menu.custom(bar);
-
-            if (this.fromLayerY(mouseY) < 0)
-            {
-                return;
-            }
-
-            menu.action(Icons.ADD, UIKeys.CAMERA_TIMELINE_CONTEXT_ADD, () -> this.showAdds(mouseX, mouseY));
-
-            if (hasSelected)
-            {
-                menu.action(Icons.CUT, UIKeys.CAMERA_TIMELINE_CONTEXT_CUT, this::cut);
-                menu.action(Icons.MOVE_TO, UIKeys.CAMERA_TIMELINE_CONTEXT_SHIFT, this::shiftToCursor);
-                menu.action(Icons.SHIFT_TO, UIKeys.CAMERA_TIMELINE_CONTEXT_SHIFT_DURATION, this::shiftDurationToCursor);
-            }
-
-            menu.action(Icons.EXCHANGE, UIKeys.CAMERA_TIMELINE_CONTEXT_REORGANIZE, () -> this.clips.sortLayers());
-
-            if (hasSelected)
-            {
-                menu.action(Icons.REMOVE, UIKeys.CAMERA_TIMELINE_CONTEXT_REMOVE_CLIPS, Colors.NEGATIVE, this::removeSelected);
-            }
         });
 
         Supplier<Boolean> canUseKeybinds = () -> this.delegate.canUseKeybinds();

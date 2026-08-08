@@ -40,6 +40,8 @@ import mchorse.bbs_mod.ui.framework.UIContext;
 import mchorse.bbs_mod.ui.framework.elements.UIElement;
 import mchorse.bbs_mod.ui.framework.elements.UIPanelBase;
 import mchorse.bbs_mod.ui.framework.elements.context.UIContextMenu;
+import mchorse.bbs_mod.ui.framework.elements.context.UISimpleBarContextMenu;
+import mchorse.bbs_mod.ui.utils.context.UICrudContextMenu;
 import mchorse.bbs_mod.ui.framework.elements.buttons.UIToggle;
 import mchorse.bbs_mod.ui.framework.elements.buttons.UIButton;
 import mchorse.bbs_mod.ui.framework.elements.input.UITrackpad;
@@ -137,69 +139,17 @@ public class UIReplayList extends UIList<ReplayListEntry>
         this.context((menu) ->
         {
             Film film = this.panel.getData();
-
-            menu.action(Icons.ADD, UIKeys.SCENE_REPLAYS_CONTEXT_ADD, this::addReplay);
-
-            if (film != null)
-            {
-                menu.action(Icons.FOLDER, UIKeys.SCENE_REPLAYS_CONTEXT_ADD_CATEGORY, this::openAddCategoryOverlay);
-            }
-
-            if (film != null && this.contextFolderCategoryName != null)
-            {
-                String cat = this.contextFolderCategoryName;
-
-                menu.action(Icons.TRASH, UIKeys.SCENE_REPLAYS_CONTEXT_REMOVE_CATEGORY, () -> this.removeReplayCategory(cat));
-            }
-
-            if (this.hasReplaySelection())
-            {
-                menu.action(Icons.COPY, UIKeys.SCENE_REPLAYS_CONTEXT_COPY, this::copyReplay);
-            }
-
+            boolean hasSelection = this.hasReplaySelection();
             MapType copyReplay = Window.getClipboardMap("_CopyReplay");
+            UISimpleBarContextMenu bar = new UISimpleBarContextMenu();
+            UICrudContextMenu crud = UICrudContextMenu.attach(bar)
+                .add(UIKeys.SCENE_REPLAYS_CONTEXT_ADD, this::addReplay);
 
-            if (copyReplay != null)
-            {
-                menu.action(Icons.PASTE, UIKeys.SCENE_REPLAYS_CONTEXT_PASTE, () -> this.pasteReplay(copyReplay));
-            }
-
-            if (film != null)
-            {
-                int duration = film.camera.calculateDuration();
-
-                if (duration > 0)
-                {
-                    menu.action(Icons.PLAY, UIKeys.SCENE_REPLAYS_CONTEXT_FROM_CAMERA, () -> this.fromCamera(duration));
-                }
-            }
-
-            menu.action(Icons.BLOCK, UIKeys.SCENE_REPLAYS_CONTEXT_FROM_MODEL_BLOCK, this::fromModelBlock);
-
-            if (this.hasReplaySelection())
+            if (hasSelection)
             {
                 boolean shift = Window.isShiftPressed();
-                MapType data = Window.getClipboardMap("_CopyKeyframes");
 
-                if (film != null && this.hasReplayCategoryNames())
-                {
-                    menu.action(Icons.SHIFT_TO, UIKeys.SCENE_REPLAYS_CONTEXT_MOVE_TO_CATEGORY, this::openMoveToCategoryContextMenu);
-                }
-
-                menu.action(Icons.ALL_DIRECTIONS, UIKeys.SCENE_REPLAYS_CONTEXT_PROCESS, this::processReplays);
-                menu.action(Icons.TIME, UIKeys.SCENE_REPLAYS_CONTEXT_OFFSET_TIME, this::offsetTimeReplays);
-
-                if (this.getSelectedReplays().size() > 1)
-                {
-                    menu.action(Icons.MATERIAL, UIKeys.SCENE_REPLAYS_CONTEXT_RANDOM_TEXTURES, this::openRandomTexturesOverlay);
-                }
-
-                if (data != null)
-                {
-                    menu.action(Icons.PASTE, UIKeys.SCENE_REPLAYS_CONTEXT_PASTE_KEYFRAMES, () -> this.pasteToReplays(data));
-                }
-
-                menu.action(Icons.DUPE, UIKeys.SCENE_REPLAYS_CONTEXT_DUPE, () ->
+                crud.dupe(UIKeys.SCENE_REPLAYS_CONTEXT_DUPE, () ->
                 {
                     if (Window.isShiftPressed() || shift)
                     {
@@ -221,7 +171,62 @@ public class UIReplayList extends UIList<ReplayListEntry>
                         UIOverlay.addOverlay(this.getContext(), numberPanel);
                     }
                 });
-                menu.action(Icons.REMOVE, UIKeys.SCENE_REPLAYS_CONTEXT_REMOVE, this::removeReplay);
+                crud.remove(UIKeys.SCENE_REPLAYS_CONTEXT_REMOVE, this::removeReplay);
+                bar.icon(Icons.COPY, this::copyReplay).tooltip(UIKeys.SCENE_REPLAYS_CONTEXT_COPY);
+            }
+
+            if (copyReplay != null)
+            {
+                bar.icon(Icons.PASTE, () -> this.pasteReplay(copyReplay)).tooltip(UIKeys.SCENE_REPLAYS_CONTEXT_PASTE);
+            }
+
+            menu.custom(bar);
+
+            if (film != null)
+            {
+                menu.action(Icons.FOLDER, UIKeys.SCENE_REPLAYS_CONTEXT_ADD_CATEGORY, this::openAddCategoryOverlay);
+            }
+
+            if (film != null && this.contextFolderCategoryName != null)
+            {
+                String cat = this.contextFolderCategoryName;
+
+                menu.action(Icons.TRASH, UIKeys.SCENE_REPLAYS_CONTEXT_REMOVE_CATEGORY, () -> this.removeReplayCategory(cat));
+            }
+
+            if (film != null)
+            {
+                int duration = film.camera.calculateDuration();
+
+                if (duration > 0)
+                {
+                    menu.action(Icons.PLAY, UIKeys.SCENE_REPLAYS_CONTEXT_FROM_CAMERA, () -> this.fromCamera(duration));
+                }
+            }
+
+            menu.action(Icons.BLOCK, UIKeys.SCENE_REPLAYS_CONTEXT_FROM_MODEL_BLOCK, this::fromModelBlock);
+
+            if (hasSelection)
+            {
+                MapType data = Window.getClipboardMap("_CopyKeyframes");
+
+                if (film != null && this.hasReplayCategoryNames())
+                {
+                    menu.action(Icons.SHIFT_TO, UIKeys.SCENE_REPLAYS_CONTEXT_MOVE_TO_CATEGORY, this::openMoveToCategoryContextMenu);
+                }
+
+                menu.action(Icons.ALL_DIRECTIONS, UIKeys.SCENE_REPLAYS_CONTEXT_PROCESS, this::processReplays);
+                menu.action(Icons.TIME, UIKeys.SCENE_REPLAYS_CONTEXT_OFFSET_TIME, this::offsetTimeReplays);
+
+                if (this.getSelectedReplays().size() > 1)
+                {
+                    menu.action(Icons.MATERIAL, UIKeys.SCENE_REPLAYS_CONTEXT_RANDOM_TEXTURES, this::openRandomTexturesOverlay);
+                }
+
+                if (data != null)
+                {
+                    menu.action(Icons.PASTE, UIKeys.SCENE_REPLAYS_CONTEXT_PASTE_KEYFRAMES, () -> this.pasteToReplays(data));
+                }
             }
         });
 

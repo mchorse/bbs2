@@ -256,7 +256,7 @@ public class UIFormEditor extends UIElement implements IUIFormList, ICursor, IFo
 
         UIElement listToolbar = new UIElement();
         listToolbar.relative(listSection).w(1F).h(20).row(0).padding(0).height(20);
-        for (UIIcon icon : new UIIcon[] {this.addFormList, this.bodyPartGizmoIcon, this.copyFormList, this.pasteFormList, this.removeFormList})
+        for (UIIcon icon : new UIIcon[] {this.addFormList, this.removeFormList, this.bodyPartGizmoIcon, this.copyFormList, this.pasteFormList})
         {
             UIElement cell = new UIElement();
             icon.relative(cell).x(0.5F).y(0.5F).anchor(0.5F, 0.5F);
@@ -632,10 +632,6 @@ public class UIFormEditor extends UIElement implements IUIFormList, ICursor, IFo
         }
 
         UISimpleBarContextMenu bar = new UISimpleBarContextMenu();
-
-        UIPresetContextMenu.attach(bar, this.copyPasteController)
-            .labels(UIKeys.FORMS_EDITOR_CONTEXT_COPY, UIKeys.FORMS_EDITOR_CONTEXT_PASTE);
-
         UICrudContextMenu crud = UICrudContextMenu.attach(bar);
 
         if (current.getForm() != null)
@@ -658,6 +654,8 @@ public class UIFormEditor extends UIElement implements IUIFormList, ICursor, IFo
             }
         }
 
+        UIPresetContextMenu.attach(bar, this.copyPasteController)
+            .labels(UIKeys.FORMS_EDITOR_CONTEXT_COPY, UIKeys.FORMS_EDITOR_CONTEXT_PASTE);
         menu.custom(bar);
     }
 

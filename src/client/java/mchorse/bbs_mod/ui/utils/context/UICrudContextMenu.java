@@ -5,12 +5,10 @@ import mchorse.bbs_mod.ui.framework.elements.buttons.UIIcon;
 import mchorse.bbs_mod.ui.framework.elements.context.UISimpleBarContextMenu;
 import mchorse.bbs_mod.ui.utils.icons.Icons;
 
-/**
- * Add / dupe / remove icons that attach onto a {@link UISimpleBarContextMenu}
- * bar. Each method is optional; only call the ones the menu needs.
- */
 public class UICrudContextMenu
 {
+    public static final int TOP_INDEX = 100;
+
     public UIIcon add;
     public UIIcon dupe;
     public UIIcon remove;
@@ -29,7 +27,7 @@ public class UICrudContextMenu
 
     public UICrudContextMenu add(IKey tooltip, Runnable runnable)
     {
-        this.add = this.menu.icon(Icons.ADD, runnable);
+        this.add = this.menu.icon(Icons.ADD, TOP_INDEX, runnable);
         this.add.tooltip(tooltip);
 
         return this;
@@ -37,7 +35,7 @@ public class UICrudContextMenu
 
     public UICrudContextMenu dupe(IKey tooltip, Runnable runnable)
     {
-        this.dupe = this.menu.icon(Icons.DUPE, runnable);
+        this.dupe = this.menu.icon(Icons.DUPE, TOP_INDEX - 1, runnable);
         this.dupe.tooltip(tooltip);
 
         return this;
@@ -45,7 +43,7 @@ public class UICrudContextMenu
 
     public UICrudContextMenu remove(IKey tooltip, Runnable runnable)
     {
-        this.remove = this.menu.icon(Icons.REMOVE, runnable);
+        this.remove = this.menu.icon(Icons.REMOVE, TOP_INDEX - 2, runnable);
         this.remove.tooltip(tooltip);
 
         return this;

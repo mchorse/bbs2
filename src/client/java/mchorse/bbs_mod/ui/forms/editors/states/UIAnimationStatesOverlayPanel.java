@@ -81,10 +81,6 @@ public class UIAnimationStatesOverlayPanel extends UIOverlayPanel
         this.list.context((menu) ->
         {
             UISimpleBarContextMenu bar = new UISimpleBarContextMenu();
-
-            UIPresetContextMenu.attach(bar, this.copyPasteController)
-                .labels(UIKeys.FORMS_EDITOR_STATES_MANAGER_CONTEXT_COPY, UIKeys.FORMS_EDITOR_STATES_MANAGER_CONTEXT_PASTE);
-
             UICrudContextMenu crud = UICrudContextMenu.attach(bar)
                 .add(UIKeys.FORMS_EDITOR_STATES_MANAGER_CONTEXT_ADD, this::addState);
 
@@ -93,6 +89,8 @@ public class UIAnimationStatesOverlayPanel extends UIOverlayPanel
                 crud.remove(UIKeys.FORMS_EDITOR_STATES_MANAGER_CONTEXT_REMOVE, this::removeState);
             }
 
+            UIPresetContextMenu.attach(bar, this.copyPasteController)
+                .labels(UIKeys.FORMS_EDITOR_STATES_MANAGER_CONTEXT_COPY, UIKeys.FORMS_EDITOR_STATES_MANAGER_CONTEXT_PASTE);
             menu.custom(bar);
         });
         this.list.background();
