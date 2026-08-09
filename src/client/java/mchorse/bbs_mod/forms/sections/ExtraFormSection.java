@@ -12,6 +12,7 @@ import mchorse.bbs_mod.forms.forms.ItemForm;
 import mchorse.bbs_mod.forms.forms.LabelForm;
 import mchorse.bbs_mod.forms.forms.MobForm;
 import mchorse.bbs_mod.forms.forms.ModelForm;
+import mchorse.bbs_mod.forms.forms.StructureForm;
 import mchorse.bbs_mod.forms.forms.TrailForm;
 import mchorse.bbs_mod.forms.forms.VanillaParticleForm;
 import mchorse.bbs_mod.resources.Link;
@@ -50,6 +51,7 @@ public class ExtraFormSection extends FormSection
         BillboardForm billboard = new BillboardForm();
         LabelForm label = new LabelForm();
         ExtrudedForm extruded = new ExtrudedForm();
+        StructureForm structure = new StructureForm();
         BlockForm block = new BlockForm();
         ItemForm item = new ItemForm();
         VanillaParticleForm vanillaParticle = new VanillaParticleForm();
@@ -58,6 +60,8 @@ public class ExtraFormSection extends FormSection
 
         billboard.texture.set(Link.ERROR);
         extruded.texture.set(Link.ERROR);
+        structure.structure.set("default_tree");
+        structure.biome.set(Link.create("minecraft:plains"));
         block.blockState.set(Blocks.GRASS_BLOCK.getDefaultState());
         item.stack.set(new ItemStack(Items.STICK));
 
@@ -78,6 +82,7 @@ public class ExtraFormSection extends FormSection
         extra.addForm(billboard);
         extra.addForm(label);
         extra.addForm(extruded);
+        extra.addForm(structure);
         extra.addForm(block);
         extra.addForm(item);
         extra.addForm(vanillaParticle);

@@ -7,6 +7,7 @@ import net.minecraft.nbt.NbtTagSizeTracker;
 import net.minecraft.util.Identifier;
 
 import java.io.File;
+import java.io.InputStream;
 import java.util.ArrayList;
 import java.util.LinkedHashSet;
 import java.util.List;
@@ -15,22 +16,30 @@ import java.util.Set;
 public final class StructureLoader
 {
     private static final String DEFAULT_NAMESPACE = "minecraft";
+    private static final String BUILTIN_PREFIX = "assets/bbs/structures/";
+    private static final long BUILTIN_MODIFIED = 1L;
 
-    private StructureLoader()
-    {}
+    private static final Set<String> BUILTIN = Set.of("default_tree");
 
     public static StructureData load(String name)
     {
-        File file = findStructureFile(name);
-
-        if (file == null)
+        if (name == null || name.isEmpty())
         {
             return null;
         }
 
-        NbtCompound tag = readNbt(file);
+        File file = findStructureFile(name);
 
-        return tag == null ? null : StructureData.parse(tag);
+        if (file != null)
+        {
+            NbtCompound tag = readNbt(file);
+
+            return tag == null ? null : StructureData.parse(tag);
+        }
+
+        NbtCompound builtin = readBuiltinNbt(name);
+
+        return builtin == null ? null : StructureData.parse(builtin);
     }
 
     public static File findStructureFile(String name)
@@ -75,13 +84,19 @@ public final class StructureLoader
     {
         File file = findStructureFile(name);
 
-        return file == null ? 0L : file.lastModified();
+        if (file != null)
+        {
+            return file.lastModified();
+        }
+
+        return hasBuiltin(name) ? BUILTIN_MODIFIED : 0L;
     }
 
     public static List<String> listStructures()
     {
         Set<String> names = new LinkedHashSet<>();
 
+        names.addAll(BUILTIN);
         collectFolder(names, getAssetsFolder(), "", true);
         File worldRoot = BBSMod.getWorldFolder();
 
@@ -92,6 +107,11 @@ public final class StructureLoader
         }
 
         return new ArrayList<>(names);
+    }
+
+    public static boolean hasBuiltin(String name)
+    {
+        return name != null && BUILTIN.contains(normalizeBuiltinName(name));
     }
 
     public static NbtCompound readNbt(File file)
@@ -106,6 +126,51 @@ public final class StructureLoader
 
             return null;
         }
+    }
+
+    private static NbtCompound readBuiltinNbt(String name)
+    {
+        String key = normalizeBuiltinName(name);
+
+        if (!BUILTIN.contains(key))
+        {
+            return null;
+        }
+
+        String path = BUILTIN_PREFIX + key + ".nbt";
+
+        try (InputStream stream = StructureLoader.class.getClassLoader().getResourceAsStream(path))
+        {
+            if (stream == null)
+            {
+                return null;
+            }
+
+            return NbtIo.readCompressed(stream, NbtTagSizeTracker.ofUnlimitedBytes());
+        }
+        catch (Exception e)
+        {
+            e.printStackTrace();
+
+            return null;
+        }
+    }
+
+    private static String normalizeBuiltinName(String name)
+    {
+        Identifier id = Identifier.tryParse(name);
+
+        if (id == null)
+        {
+            return name;
+        }
+
+        if (DEFAULT_NAMESPACE.equals(id.getNamespace()) || BBSMod.MOD_ID.equals(id.getNamespace()))
+        {
+            return id.getPath();
+        }
+
+        return name;
     }
 
     private static File getAssetsFolder()
