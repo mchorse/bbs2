@@ -57,8 +57,7 @@ public abstract class CameraWorkCameraController implements ICameraController
 
         AudioClientClip.manageSounds(this.context);
 
-        this.applyEditedClipEnd(ticks);
-
+        this.postApply(ticks);
         this.position.point.add(relative);
 
         this.context.currentLayer = 0;
@@ -69,7 +68,7 @@ public abstract class CameraWorkCameraController implements ICameraController
         }
     }
 
-    protected void applyEditedClipEnd(int ticks)
+    protected void postApply(int ticks)
     {}
 
     @Override

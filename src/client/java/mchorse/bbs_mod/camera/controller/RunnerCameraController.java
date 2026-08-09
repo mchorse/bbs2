@@ -1,7 +1,6 @@
 package mchorse.bbs_mod.camera.controller;
 
 import mchorse.bbs_mod.camera.Camera;
-import mchorse.bbs_mod.camera.clips.CameraClip;
 import mchorse.bbs_mod.camera.data.Position;
 import mchorse.bbs_mod.ui.film.UIFilmPanel;
 import mchorse.bbs_mod.utils.clips.Clip;
@@ -74,7 +73,7 @@ public class RunnerCameraController extends CameraWorkCameraController
     }
 
     @Override
-    protected void applyEditedClipEnd(int ticks)
+    protected void postApply(int ticks)
     {
         if (this.context.playing)
         {
@@ -83,9 +82,12 @@ public class RunnerCameraController extends CameraWorkCameraController
 
         Clip clip = this.panel.cameraEditor.getClip();
 
-        if (clip instanceof CameraClip cameraClip && ticks == clip.tick.get() + clip.duration.get())
+        if (clip != null && ticks == clip.tick.get() + clip.duration.get())
         {
-            cameraClip.applyLast(this.context, this.position);
+            for (Clip atTick : this.context.clips.getClips(ticks - 1))
+            {
+                this.context.apply(atTick, this.position);
+            }
         }
     }
 
