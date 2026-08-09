@@ -18,7 +18,6 @@ import net.minecraft.client.MinecraftClient;
 import net.minecraft.client.gl.ShaderProgram;
 import net.minecraft.client.gl.VertexBuffer;
 import net.minecraft.client.render.BufferBuilder;
-import net.minecraft.client.render.LightmapTextureManager;
 import net.minecraft.client.render.RenderLayer;
 import net.minecraft.client.render.RenderLayers;
 import net.minecraft.client.render.VertexConsumer;
@@ -53,6 +52,7 @@ public class StructureRenderer
     private final Map<RenderLayer, VertexBuffer> bakedLayers = new LinkedHashMap<>();
     private final Random random = Random.create();
     private Link bakedBiome;
+    private int bakedLight = Integer.MIN_VALUE;
     private boolean baked;
 
     public StructureRenderer(StructureData data, long lastModified)
@@ -65,19 +65,19 @@ public class StructureRenderer
         this.status = StructureStatus.LOADED;
     }
 
-    public void render(MatrixStack matrices, StructureForm form)
+    public void render(MatrixStack matrices, StructureForm form, int light)
     {
-        this.render(matrices, form, null);
+        this.render(matrices, form, light, null);
     }
 
-    public void render(MatrixStack matrices, StructureForm form, Runnable afterLayerStart)
+    public void render(MatrixStack matrices, StructureForm form, int light, Runnable afterLayerStart)
     {
         if (this.status != StructureStatus.LOADED || this.data == null)
         {
             return;
         }
 
-        this.ensureBaked(form);
+        this.ensureBaked(form, light);
 
         if (this.bakedLayers.isEmpty())
         {
@@ -194,19 +194,19 @@ public class StructureRenderer
         this.lastModified = 0L;
     }
 
-    private void ensureBaked(StructureForm form)
+    private void ensureBaked(StructureForm form, int light)
     {
         Link biome = form.getBiome();
 
-        if (this.baked && Objects.equals(this.bakedBiome, biome))
+        if (this.baked && Objects.equals(this.bakedBiome, biome) && this.bakedLight == light)
         {
             return;
         }
 
-        this.bake(form);
+        this.bake(form, light);
     }
 
-    private void bake(StructureForm form)
+    private void bake(StructureForm form, int light)
     {
         this.deleteBaked();
 
@@ -214,11 +214,12 @@ public class StructureRenderer
         {
             this.baked = true;
             this.bakedBiome = form.getBiome();
+            this.bakedLight = light;
 
             return;
         }
 
-        this.world.setLight(LightmapTextureManager.MAX_LIGHT_COORDINATE);
+        this.world.setLight(light);
         this.world.biome = resolveBiome(form);
 
         BlockRenderManager dispatcher = MinecraftClient.getInstance().getBlockRenderManager();
@@ -279,6 +280,7 @@ public class StructureRenderer
         this.sortLayers();
         this.baked = true;
         this.bakedBiome = form.getBiome();
+        this.bakedLight = light;
     }
 
     private void emitBlocks(MatrixStack matrices, BlockRenderManager dispatcher, LayerBuffer source)
@@ -356,6 +358,7 @@ public class StructureRenderer
         this.bakedLayers.clear();
         this.baked = false;
         this.bakedBiome = null;
+        this.bakedLight = Integer.MIN_VALUE;
     }
 
     private static Biome resolveBiome(StructureForm form)

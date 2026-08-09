@@ -55,7 +55,7 @@ public class StructureFormRenderer extends FormRenderer<StructureForm>
         matrices.peek().getNormalMatrix().scale(1F / Vectors.EMPTY_3F.x, -1F / Vectors.EMPTY_3F.y, 1F / Vectors.EMPTY_3F.z);
 
         RenderSystem.depthFunc(GL11.GL_LEQUAL);
-        renderer.render(matrices, this.form);
+        renderer.render(matrices, this.form, light);
 
         consumers.setUI(true);
         renderer.renderTEs(matrices, consumers, this.form, tickDelta, light, overlay);
@@ -96,7 +96,7 @@ public class StructureFormRenderer extends FormRenderer<StructureForm>
 
         if (picking)
         {
-            renderer.render(context.stack, this.form, () ->
+            renderer.render(context.stack, this.form, context.light, () ->
             {
                 this.setupTarget(context, BBSShaders.getPickerBlockProgram());
                 RenderSystem.setShader(BBSShaders::getPickerBlockProgram);
@@ -104,7 +104,7 @@ public class StructureFormRenderer extends FormRenderer<StructureForm>
         }
         else
         {
-            renderer.render(context.stack, this.form);
+            renderer.render(context.stack, this.form, context.light);
             renderer.renderTEs(context.stack, consumers, this.form, tickDelta, context.light, context.overlay);
             consumers.draw();
         }
