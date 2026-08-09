@@ -55,6 +55,7 @@ public class TrackerClientClip extends TrackerClip
         {
             return;
         }
+
         Point filmRelative = Film.getRelativeCoordinates(context.clips);
         double refX = position.point.x + filmRelative.x;
         double refY = position.point.y + filmRelative.y;

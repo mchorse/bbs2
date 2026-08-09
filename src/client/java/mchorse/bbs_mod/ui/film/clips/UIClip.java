@@ -189,11 +189,6 @@ public abstract class UIClip <T extends Clip> extends UIElement
     protected void registerUI()
     {}
 
-    /* Bind a field to one of this clip's properties: playhead display + auto-key
-     * edits (FilmBindings), the track management context menu and the insert-frame
-     * key. Per-clip editors are recreated on selection, so direct property
-     * references are safe here. */
-
     protected UITrackpad bind(UITrackpad field, ValueFloat property)
     {
         return this.decorateBound(field.bind(FilmBindings.value(this.editor, property)), property);
@@ -226,10 +221,6 @@ public abstract class UIClip <T extends Clip> extends UIElement
 
         return field;
     }
-
-    /* Read-through views for fields whose commits stay on their own callbacks
-     * (editMultiple multi-clip edits, plain structural sets): display follows the
-     * value through the revision gate, so fillData needs no value pushes. */
 
     protected UITrackpad view(UITrackpad field, BaseValueBasic<?> target, Supplier<Double> read)
     {
@@ -277,19 +268,11 @@ public abstract class UIClip <T extends Clip> extends UIElement
         this.panels.add(this.section(UIKeys.CAMERA_PANELS_METRICS, false, UI.row(this.layer, this.tick), this.duration));
     }
 
-    /**
-     * Wrap a group of fields into a collapsible section, expanded by default. The shared way
-     * clip panels group their parameters, so every clip type stays consistent.
-     */
     protected UISection section(IKey title, UIElement... fields)
     {
         return this.section(title, true, fields);
     }
 
-    /**
-     * Like {@link #section(IKey, UIElement...)}, but with an explicit default open/closed state
-     * (used until the user first toggles it). Persistence is wired up by {@link #rememberSections()}.
-     */
     protected UISection section(IKey title, boolean expanded, UIElement... fields)
     {
         UISection section = new UISection(title, expanded);
@@ -299,13 +282,6 @@ public abstract class UIClip <T extends Clip> extends UIElement
         return section;
     }
 
-    /**
-     * Give every section in this clip's panel a persistence id, so each remembers whether the
-     * user left it open or closed across rebuilds and restarts. Scoped to the clip type and keyed
-     * by the section's position (not its localized title, which would break the memory whenever the
-     * language changes). Walks the whole panel, so it covers sections built via
-     * {@link #section(IKey, UIElement...)} as well as any added directly.
-     */
     private void rememberSections()
     {
         int index = 0;
@@ -320,8 +296,10 @@ public abstract class UIClip <T extends Clip> extends UIElement
     {
         this.fillData();
     }
+
     public void fillViewportContextMenu(ContextMenuManager menu, float u, float v)
     {}
+
     public void fillData()
     {}
 

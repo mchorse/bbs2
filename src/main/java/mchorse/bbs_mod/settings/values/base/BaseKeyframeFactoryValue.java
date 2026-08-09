@@ -92,6 +92,7 @@ public class BaseKeyframeFactoryValue <T> extends BaseValueBasic<T>
             this.postNotify();
         }
     }
+
     public void resetToDefault()
     {
         if (this.track != null)

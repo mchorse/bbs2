@@ -141,6 +141,7 @@ public class IrisUtils
             }
         }
     }
+
     public static Map<String, String> getShadersRawLanguageMap(String language)
     {
         if (Iris.getCurrentPack().isPresent())
@@ -165,6 +166,7 @@ public class IrisUtils
 
         return Collections.emptyMap();
     }
+
     public static ShaderMenu buildShaderMenu()
     {
         Optional<ShaderPack> packOptional = Iris.getCurrentPack();

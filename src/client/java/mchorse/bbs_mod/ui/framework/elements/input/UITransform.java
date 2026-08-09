@@ -174,8 +174,6 @@ public abstract class UITransform extends UIGizmoTransformEditor
             }
         }).inside().label(UIKeys.TRANSFORMS_CONTEXT_PASTE);
 
-        /* World copy/paste no-ops without a world provider, so these stay harmless on the editors
-         * that don't support it (they just never capture/apply anything there). */
         this.keys().register(Keys.TRANSFORMATIONS_COPY_WORLD, this::copyWorldTransform).inside().label(UIKeys.TRANSFORMS_CONTEXT_COPY_WORLD);
         this.keys().register(Keys.TRANSFORMATIONS_PASTE_WORLD, this::pasteWorldTransform).inside().label(UIKeys.TRANSFORMS_CONTEXT_PASTE_WORLD);
     }
@@ -256,6 +254,7 @@ public abstract class UITransform extends UIGizmoTransformEditor
         this.fillR(x, y, z);
         this.setR(null, x, y, z);
     }
+
     public boolean isInteracting()
     {
         for (UITrackpad trackpad : new UITrackpad[] {this.tx, this.ty, this.tz, this.sx, this.sy, this.sz, this.rx, this.ry, this.rz})
@@ -347,7 +346,6 @@ public abstract class UITransform extends UIGizmoTransformEditor
         }
     }
 
-    /** Fill the trackpad rows from the live transform after the gizmo controller edits it. */
     @Override
     protected void refreshDisplay()
     {
@@ -453,10 +451,6 @@ public abstract class UITransform extends UIGizmoTransformEditor
         return result;
     }
 
-    /**
-     * Give this editor a way to read its element's world matrices, which enables the world-space
-     * copy/paste actions in the context menu. Hosts without a hierarchy/tick context leave it unset.
-     */
     public UITransform worldTransform(IWorldTransformProvider provider)
     {
         this.worldProvider = provider;
@@ -464,7 +458,6 @@ public abstract class UITransform extends UIGizmoTransformEditor
         return this;
     }
 
-    /** Capture the element's current full world matrix into the shared world clipboard. */
     private void copyWorldTransform()
     {
         if (this.worldProvider == null)
@@ -480,11 +473,6 @@ public abstract class UITransform extends UIGizmoTransformEditor
         }
     }
 
-    /**
-     * Paste the captured world matrix onto this editor's transform. The numeric solve lives in
-     * {@link WorldTransformSolver}; here we only wire the guards, the live world-matrix sampler,
-     * and the editor's own apply path (undo, notify, multi-bone).
-     */
     private void pasteWorldTransform()
     {
         Matrix4f cached = WorldTransformClipboard.get();

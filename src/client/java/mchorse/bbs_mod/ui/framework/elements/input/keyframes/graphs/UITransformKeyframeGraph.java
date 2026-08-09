@@ -115,6 +115,7 @@ public class UITransformKeyframeGraph extends UIKeyframeGraph
     {
         this.fitViewY();
     }
+
     public void fitViewY()
     {
         this.yAxis.set(0, 2);

@@ -78,6 +78,7 @@ public class KeyCombo
     {
         return this.keys.isEmpty() ? -1 : this.keys.get(0);
     }
+
     public boolean isHeld()
     {
         if (this.keys.isEmpty())

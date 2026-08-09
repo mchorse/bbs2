@@ -405,6 +405,7 @@ public class UIFilmPanel extends UIDataDashboardPanel<Film> implements IFlightSu
         this.cameraEditor.setVisible(hasFilm && clipCellActive && !replayMode);
         this.actionEditor.setVisible(hasFilm && clipCellActive && replayMode);
     }
+
     public FilmEditorContext getEditorState()
     {
         return this.state;
@@ -695,6 +696,7 @@ public class UIFilmPanel extends UIDataDashboardPanel<Film> implements IFlightSu
         public double action;
         public double replay;
     }
+
     public UIFilmFormEditor getActiveFormEditor()
     {
         return this.parameters.getActiveFormEditor();
@@ -1058,6 +1060,7 @@ public class UIFilmPanel extends UIDataDashboardPanel<Film> implements IFlightSu
 
         UIOverlay.addOverlay(this.getContext(), new UIMarkerOverlayPanel(marker));
     }
+
     private void closeMarkerPanels(boolean onlyDetached)
     {
         UIContext context = this.getContext();

@@ -36,6 +36,7 @@ public class ValueMaterialTextures extends ValueGroup
 
         return link;
     }
+
     public ValueLink getOrCreateQuiet(String material)
     {
         ValueLink link = this.getTexture(material);
@@ -49,11 +50,6 @@ public class ValueMaterialTextures extends ValueGroup
         return link;
     }
 
-    /**
-     * The material's current texture ({@code null} = no override, use the
-     * material's own default). Prefers the evaluated runtime value while the
-     * material's texture is animated.
-     */
     public Link getLink(String material)
     {
         ValueLink link = this.getTexture(material);
@@ -100,8 +96,6 @@ public class ValueMaterialTextures extends ValueGroup
 
         MapType map = data.asMap();
 
-        /* Materials are data-driven (named after the model's materials), so
-         * children are recreated from scratch instead of filled in place */
         for (String key : map.keys())
         {
             ValueLink link = new ValueLink(key, null);

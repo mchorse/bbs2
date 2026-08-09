@@ -755,6 +755,7 @@ public class UITexturePicker extends UIElement implements IImportPathProvider, I
     {
         this.showLink(link, false);
     }
+
     protected void showLink(Link link, boolean scroll)
     {
         this.current = link;
@@ -771,16 +772,6 @@ public class UITexturePicker extends UIElement implements IImportPathProvider, I
         this.selectLink(link, true);
     }
 
-    /**
-     * Commit a link as the user's choice: ignore it if it isn't a loadable texture, then either
-     * write it into the active multi-skin layer (when editing a multi-skin) or hand it to the
-     * callback (single texture), and mirror it in the browser. The counterpart to
-     * {@link #showLink(Link, boolean)}, which shows a link without committing it.
-     *
-     * <p>{@code navigate} lets a deliberate pick (Enter/click) leave a flat search result by
-     * jumping to the texture's real folder; arrow-key auto-pick passes {@code false} so browsing
-     * a flat search list isn't collapsed by every step.</p>
-     */
     protected void selectLink(Link link, boolean navigate)
     {
         if (link != null && !BBSModClient.getTextures().has(link))
@@ -881,6 +872,7 @@ public class UITexturePicker extends UIElement implements IImportPathProvider, I
     {
         this.setValue(value, notify, false);
     }
+
     protected void setValue(Link value, boolean notify, boolean scroll)
     {
         this.hideEditor();

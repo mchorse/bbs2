@@ -178,6 +178,7 @@ public class Matrices
 
         return new Quaternionf().setFromNormalized(rot);
     }
+
     public static Quaternionf orientMirroredX(Vector3f restDir, Vector3f restNormal, Vector3f toDir, Vector3f toNormal)
     {
         Matrix3f rest = mirroredFrame(restDir, restNormal);
@@ -219,6 +220,7 @@ public class Matrices
 
         return m;
     }
+
     public static void makeEulerContinuousZYX(Vector3f euler, Vector3f reference)
     {
         float pi = (float) Math.PI;

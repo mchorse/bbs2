@@ -110,6 +110,7 @@ public class UIKeyframeSheet extends UIKeyframeElement
 
         return lastSelection;
     }
+
     public void addToSelection(Keyframe keyframe, boolean inserted)
     {
         int index = this.channel.getKeyframes().indexOf(keyframe);

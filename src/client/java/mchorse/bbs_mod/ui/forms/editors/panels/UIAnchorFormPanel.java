@@ -91,16 +91,11 @@ public class UIAnchorFormPanel extends UIFormPanel<Form>
         this.options.add(target, transform);
     }
 
-    /**
-     * Ensure the offset transform points at the object the gizmo must edit before a
-     * drag starts: the playhead anchor keyframe when animated (auto-keyed on demand),
-     * or the live static anchor otherwise (already shown by the display sync). Called
-     * by the film host when it starts an anchor gizmo drag.
-     */
     public void prepareForGizmo()
     {
         this.retargetTransform();
     }
+
     private void retargetTransform()
     {
         IFormFieldBinding binding = this.getFieldBinding();
@@ -150,13 +145,13 @@ public class UIAnchorFormPanel extends UIFormPanel<Form>
         this.editValue(this.form.anchor, (anchor) -> anchor.attachment = attachment);
     }
 
-    /** The anchor value shown at the playhead (a keyframe or interpolated copy in the film). */
     private Anchor currentAnchor()
     {
         IFormFieldBinding binding = this.getFieldBinding();
 
         return binding != null ? binding.displayTarget(this.form.anchor) : this.form.anchor.get();
     }
+
     private UIFilmPanel getFilmPanel()
     {
         UIContext context = this.getContext();

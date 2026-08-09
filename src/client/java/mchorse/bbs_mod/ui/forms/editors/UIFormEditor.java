@@ -514,6 +514,7 @@ public class UIFormEditor extends UIElement implements IUIFormList, ICursor, IFo
     {
         this.setStateEditor(!this.statesEditor.isVisible());
     }
+
     private void setStateEditor(boolean state)
     {
         this.statesEditor.setVisible(state);
@@ -919,6 +920,7 @@ public class UIFormEditor extends UIElement implements IUIFormList, ICursor, IFo
 
         this.lastTick = tick;
     }
+
     public void postFormRender(Form form)
     {
         if (this.statesEditor.isVisible())

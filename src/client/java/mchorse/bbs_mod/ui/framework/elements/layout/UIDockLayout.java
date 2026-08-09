@@ -1107,6 +1107,7 @@ public class UIDockLayout extends UIElement
             this.beginPanelDrag(panelId, this.armedMouseX, this.armedMouseY);
         }
     }
+
     private void updatePanelDrag(int mouseX, int mouseY)
     {
         this.dropCell = null;
@@ -1259,6 +1260,7 @@ public class UIDockLayout extends UIElement
 
         this.startDropAnimation(dragId, fromX, fromY, fromW, fromH);
     }
+
     private void startDropAnimation(String panelId, int fromX, int fromY, int fromW, int fromH)
     {
         DockStackInfo target = this.dockStackByPanelId.get(panelId);

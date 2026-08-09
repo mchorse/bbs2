@@ -156,6 +156,7 @@ public class UITrackpad extends UIBaseTextbox
     {
         return this.limit(value.getMin(), value.getMax(), false);
     }
+
     public UITrackpad bind(IBinding<Double> binding)
     {
         return this.bind(binding, null);
@@ -847,6 +848,7 @@ public class UITrackpad extends UIBaseTextbox
 
         super.render(context);
     }
+
     private double getStepModifier()
     {
         double modifier = this.getValueModifier();

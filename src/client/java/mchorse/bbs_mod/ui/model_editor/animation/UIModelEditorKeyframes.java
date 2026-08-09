@@ -76,6 +76,7 @@ public class UIModelEditorKeyframes extends UIKeyframes
 
         return super.subMouseClicked(context);
     }
+
     private boolean canScrub(UIContext context)
     {
         if (!this.graphArea.isInside(context))

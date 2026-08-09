@@ -132,6 +132,7 @@ public class UIClips extends UIElement
         /* Draw the tick label */
         context.batcher.textCard(label, x + 3, area.ey() - 2 - font.getHeight(), Colors.WHITE, Colors.setA(color, 0.78F), 2);
     }
+
     public static void renderMarker(UIContext context, String label, Area area, int x, int color)
     {
         FontRenderer font = context.batcher.getFont();
@@ -969,6 +970,7 @@ public class UIClips extends UIElement
 
         this.resetView();
     }
+
     private void centerScroll()
     {
         if (this.clips == null)
@@ -1551,6 +1553,7 @@ public class UIClips extends UIElement
 
         this.setClipData(clip, tick, data.y(), newDuration);
     }
+
     private void dragFade(int mouseX, boolean fadeIn)
     {
         Clip clip = this.grabbedClips.get(this.grabbedClips.size() - 1);

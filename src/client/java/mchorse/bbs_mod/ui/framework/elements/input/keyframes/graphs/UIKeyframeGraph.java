@@ -83,12 +83,11 @@ public class UIKeyframeGraph implements IUIKeyframeGraph
     {
         return -1;
     }
+
     protected double valueScale()
     {
         return 1D;
     }
-
-    /* Screen positions of a keyframe's bezier handles, in the component this graph edits */
 
     protected int leftHandleX(Keyframe keyframe, int axis)
     {
@@ -524,6 +523,7 @@ public class UIKeyframeGraph implements IUIKeyframeGraph
         this.renderValueGrid(context);
         this.renderPreviewHints(context);
     }
+
     private void renderTimeGrid(UIContext context)
     {
         Area area = this.keyframes.graphArea;

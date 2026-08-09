@@ -388,6 +388,7 @@ public class UIModelBlockPanel extends UIDashboardPanel implements IFlightSuppor
         /* The model block gizmo only renders its own handles into the stencil,
          * so the deferred sphere-vs-form pick never resolves to a form here. */
     }
+
     private GizmoDrag buildGizmoDrag()
     {
         if (this.modelBlock == null)
@@ -418,6 +419,7 @@ public class UIModelBlockPanel extends UIDashboardPanel implements IFlightSuppor
 
         return drag;
     }
+
     public boolean isShowingGizmo(ModelBlockEntity entity)
     {
         return this.modelBlock == entity && this.canShowGizmo();
@@ -778,6 +780,7 @@ public class UIModelBlockPanel extends UIDashboardPanel implements IFlightSuppor
             this.gizmo.renderSphereHighlight(context);
         }
     }
+
     private void renderGizmoHover(UIContext context)
     {
         if (!this.canShowGizmo() || !this.gizmoStencil.hasPicked())

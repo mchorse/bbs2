@@ -164,10 +164,12 @@ public class UIModelEditorPanel extends UIDataDashboardPanel<ModelEditorData> im
     {
         return this.mode;
     }
+
     public UIElement getSidebar()
     {
         return this.sidebar;
     }
+
     public UIElement getEditorArea()
     {
         return this.editor;
@@ -202,11 +204,6 @@ public class UIModelEditorPanel extends UIDataDashboardPanel<ModelEditorData> im
         }
     }
 
-    /**
-     * An animation edit came in (a keyframe, a pose, the duration or the
-     * animation list): flag unsaved changes and capture an animation undo
-     * snapshot. The animation sidebar and dope sheet route their edits here.
-     */
     public void animationChanged()
     {
         if (this.data != null)
@@ -215,6 +212,7 @@ public class UIModelEditorPanel extends UIDataDashboardPanel<ModelEditorData> im
             this.pushSnapshot(ModelEditorData.Scope.ANIMATION);
         }
     }
+
     public void modelChanged()
     {
         if (this.data != null)
@@ -223,6 +221,7 @@ public class UIModelEditorPanel extends UIDataDashboardPanel<ModelEditorData> im
             this.pushSnapshot(ModelEditorData.Scope.GEOMETRY);
         }
     }
+
     public void documentChanged()
     {
         if (this.data == null)
@@ -488,6 +487,7 @@ public class UIModelEditorPanel extends UIDataDashboardPanel<ModelEditorData> im
             this.activeEditor.tick();
         }
     }
+
     public void setMode(Mode mode)
     {
         if (!this.isModeAvailable(mode))

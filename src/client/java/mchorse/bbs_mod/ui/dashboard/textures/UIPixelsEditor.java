@@ -321,6 +321,7 @@ public class UIPixelsEditor extends UICanvasEditor
     {
         return this.document;
     }
+
     public Color getMergedColor(int x, int y)
     {
         return this.document == null ? null : this.document.getColorAt(x, y);

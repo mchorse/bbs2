@@ -58,6 +58,7 @@ public class ValuePoseTree extends ValueGroup
 
         return bone;
     }
+
     public ValuePoseTransform getOrCreateQuiet(String name)
     {
         ValuePoseTransform bone = this.getBone(name);
@@ -85,6 +86,7 @@ public class ValuePoseTree extends ValueGroup
 
         return bones;
     }
+
     public Pose get()
     {
         if (this.statePose != null)
@@ -94,6 +96,7 @@ public class ValuePoseTree extends ValueGroup
 
         return this.assemble(false);
     }
+
     public Pose getUnderlying()
     {
         return this.assemble(false);

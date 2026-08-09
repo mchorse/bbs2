@@ -43,6 +43,7 @@ public class ModelEditorPickingVAOs
             this.vao = vao;
         }
     }
+
     private final List<Element> elements = new ArrayList<>();
     private final Map<ModelGroup, List<Element>> byGroup = new HashMap<>();
 
@@ -93,6 +94,7 @@ public class ModelEditorPickingVAOs
         this.elements.add(element);
         this.byGroup.computeIfAbsent(group, (k) -> new ArrayList<>()).add(element);
     }
+
     private class Builder implements ICubicRenderer
     {
         private final Vector3f normal = new Vector3f();

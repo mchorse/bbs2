@@ -259,6 +259,7 @@ public class UIIKFormPanel extends UIModelAnimationFormPanel
 
         return this.form.poleTargets.getOrCreateQuiet(chain.poleTarget());
     }
+
     private void editControl(Consumer<IKControl> consumer)
     {
         if (this.selectedTip.isEmpty())

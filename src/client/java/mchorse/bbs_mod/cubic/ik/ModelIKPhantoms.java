@@ -50,6 +50,7 @@ public final class ModelIKPhantoms
 
         draw(stack, instance, model, colors);
     }
+
     public static void renderStencil(MatrixStack stack, ModelInstance instance, StencilMap stencilMap, Form form)
     {
         if (!ModelIKDebug.enabled || instance == null || stencilMap == null || !(instance.model instanceof Model model))
@@ -152,6 +153,7 @@ public final class ModelIKPhantoms
             | Math.round(ModelIKDebug.GOAL[1] * 255F) << 8
             | Math.round(ModelIKDebug.GOAL[2] * 255F);
     }
+
     private static class PhantomRenderer extends CubicCubeRenderer
     {
         private final Map<String, float[]> colors;

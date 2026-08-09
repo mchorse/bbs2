@@ -70,6 +70,7 @@ public class AutoKey
 
         return keyframe;
     }
+
     public static <T> void backfillPoseColumns(ICursor cursor, ReplayKeyframes animation, BaseKeyframeFactoryValue<?> property, KeyframeChannel<T> channel)
     {
         if (!cursor.isAutoKey() || !(property.getParent() instanceof ValuePoseTree pose))

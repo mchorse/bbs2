@@ -39,6 +39,7 @@ public class UIIcon extends UIClickable<UIIcon>
     {
         renderHighlight(batcher, area, direction, color, 1F);
     }
+
     public static void renderHighlight(Batcher2D batcher, Area area, Direction direction, int color, float alpha)
     {
         int rgb = color & Colors.RGB;

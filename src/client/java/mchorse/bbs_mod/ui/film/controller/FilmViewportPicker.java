@@ -165,6 +165,7 @@ public class FilmViewportPicker implements GizmoViewport
 
         return formEditor != null ? formEditor.getAnchorSpace() : TransformSpace.PARENT;
     }
+
     private boolean canShowGizmo()
     {
         return UIBaseMenu.shouldRenderAxes() && !this.controller.isRecording() && (this.getBone() != null || this.isAnchorGizmo() || this.isEntityGizmo());
@@ -172,10 +173,6 @@ public class FilmViewportPicker implements GizmoViewport
 
     /* Input */
 
-    /**
-     * The gizmo + alt-pick fragment of the viewport click (the controller runs this after
-     * its actor-control / locked-flight guards). Returns true when the click is consumed.
-     */
     public boolean mouseClicked(UIContext context)
     {
         boolean gizmoShown = this.canShowGizmo();

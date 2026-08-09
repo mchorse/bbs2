@@ -103,21 +103,15 @@ public class UILookClip extends UIClip<LookClip>
         menu.action(Icons.VISIBLE, UIKeys.CAMERA_PANELS_CONTEXT_LOOK_COORDS, () -> this.rayTrace(false, u, v));
         menu.action(Icons.BLOCK, UIKeys.CAMERA_PANELS_CONTEXT_LOOK_BLOCK, () -> this.rayTrace(true, u, v));
     }
+
     private void rayTrace(boolean center, float u, float v)
     {
-        /* Not getWorldCamera(): only this one carries the frame's actual view and projection
-         * (UIFilmPreview refreshes them from the panel's last render matrices), and it copies its
-         * pose off the world camera anyway. The world camera's own matrices are left at identity,
-         * which unprojects the cursor into a direction with no camera orientation in it at all. */
         Camera camera = this.editor.getCamera();
         World world = MinecraftClient.getInstance().world;
 
-        /* Normalized viewport coordinates (top-left origin) to the NDC the camera ray expects */
         Vector3f direction = camera.getMouseDirectionNormalized(2F * u - 1F, 1F - 2F * v);
         HitResult result = RayTracing.rayTraceEntity(world, RayTracing.fromVector3d(camera.position), RayTracing.fromVector3f(direction), 128);
 
-        /* The ray trace hits world coordinates, while the clip's target point is
-         * stored relative to the film's relative coordinates */
         Film film = this.editor.getFilm();
         Point relative = film == null ? Point.ZERO : film.relativeCoordinates.get();
 
@@ -125,7 +119,6 @@ public class UILookClip extends UIClip<LookClip>
         {
             BlockPos pos = bhr.getBlockPos();
 
-            /* Route through the auto-key choke point (keyframe at the playhead when the point is animated) */
             UIFieldBinding.set(this.editor, this.clip.block.x, pos.getX() + 0.5 - relative.x);
             UIFieldBinding.set(this.editor, this.clip.block.y, pos.getY() + 0.5 - relative.y);
             UIFieldBinding.set(this.editor, this.clip.block.z, pos.getZ() + 0.5 - relative.z);

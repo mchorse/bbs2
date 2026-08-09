@@ -120,6 +120,7 @@ public class Keybind
 
         return this.inside ? inside : true;
     }
+
     private boolean hasExtraModifier()
     {
         if (Window.isShiftPressed() && !this.comboHas(GLFW.GLFW_KEY_LEFT_SHIFT, GLFW.GLFW_KEY_RIGHT_SHIFT))

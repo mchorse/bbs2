@@ -38,6 +38,7 @@ public class ValueTargetAnchors extends ValueGroup
 
         return anchor;
     }
+
     public ValueAnchor getOrCreateQuiet(String name)
     {
         ValueAnchor anchor = this.getAnchor(name);

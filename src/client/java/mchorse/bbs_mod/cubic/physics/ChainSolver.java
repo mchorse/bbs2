@@ -167,6 +167,7 @@ final class ChainSolver
             dst[i].set(src[i]);
         }
     }
+
     private static void snapshotLocal(Vector3f[] pos, Vector3f anchor, Quaternionf anchorRotation, Vector3f[] out)
     {
         Quaternionf inv = new Quaternionf(anchorRotation).invert();
@@ -411,7 +412,6 @@ final class ChainSolver
         }
     }
 
-    /** Depenetrates the chain against the world, then re-pins the endpoints. The tip is excluded from the sweep when it is hard-pinned. */
     private static void resolveCollisions(World world, Vector3f[] pos, Vector3f[] prev, Vector3f anchor, Vector3f target, int last, float radius)
     {
         int to = target != null ? last : pos.length;
@@ -420,12 +420,6 @@ final class ChainSolver
         pinEnds(pos, anchor, target, last);
     }
 
-    /**
-     * Per-point spring-back fractions toward the animated pose for a single sub-step. The base
-     * stiffness falls off linearly from the root to {@link #TIP_STIFFNESS_SCALE} at the tip, then each
-     * factor is converted from a per-tick pull to a per-sub-step pull so the result is independent of
-     * how many sub-steps run. Index 0 (the anchor) and the unused slots stay zero.
-     */
     private static float[] computeStiffnessSteps(float baseStiffness, int pointCount, float h)
     {
         float[] out = new float[pointCount];
@@ -449,11 +443,6 @@ final class ChainSolver
         return out;
     }
 
-    /**
-     * Anti-tunnelling guard: when a particle would travel further than {@link #COLLISION_MAX_ANCHOR_STEP}
-     * (or its own diameter) in one sub-step and there are solid blocks in its swept volume, clamp the
-     * step length so the depenetration pass can still catch it instead of passing through thin geometry.
-     */
     private static void clampTunnelStep(World world, BlockPos.Mutable mutable, Vector3f p, Vector3f prev, float radius)
     {
         float dx = p.x - prev.x;
@@ -486,11 +475,6 @@ final class ChainSolver
         p.z = prev.z + dz * inv;
     }
 
-    /**
-     * Per-bone cosine of the widest swing the bone may take from its animated pose direction, read from
-     * its enabled constraint's bend limits. A value above 1 marks a bone with no active limit. Returns
-     * null when no bone in the chain is constrained, so the solver skips the cone pass entirely.
-     */
     private static float[] computeConeLimits(List<String> ids, Map<String, ModelConstraintsConfig.BoneConstraint> constraints)
     {
         if (constraints == null || constraints.isEmpty())
@@ -530,6 +514,7 @@ final class ChainSolver
 
         return any ? coneCos : null;
     }
+
     private static void solveSpring(Vector3f[] pos, Quaternionf anchorRotation, Vector3f[] poseLocal, float[] stiffStep, Vector3f poseDir, Vector3f curDir)
     {
         int last = pos.length - 1;
@@ -582,7 +567,6 @@ final class ChainSolver
         }
     }
 
-    /** Length-projects the chain from the tip inward, holding each segment at its rest length (paired with {@link #lengthForward} for a symmetric two-way relaxation). */
     private static void lengthBackward(Vector3f[] pos, float[] lengths, int last)
     {
         Vector3f dir = new Vector3f();
@@ -606,7 +590,6 @@ final class ChainSolver
         }
     }
 
-    /** Length-projects the chain from the anchor outward, holding each segment at its rest length. */
     private static void lengthForward(Vector3f[] pos, float[] lengths)
     {
         Vector3f dir = new Vector3f();
@@ -629,6 +612,7 @@ final class ChainSolver
             b.set(a).add(dir);
         }
     }
+
     private static void projectIntoCone(Vector3f dir, Vector3f ref, float cosMax)
     {
         if (cosMax > 1F)

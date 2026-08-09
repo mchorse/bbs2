@@ -96,6 +96,7 @@ public class AnimationPart implements IMapSerializable
         this.writeChannel(data, "scale", this.scale);
         this.writeChannel(data, "rotate", this.rotate);
     }
+
     private void writeChannel(MapType data, String key, KeyframeChannel<MolangVector> channel)
     {
         if (channel.isEmpty())

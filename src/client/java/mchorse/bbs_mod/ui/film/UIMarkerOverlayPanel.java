@@ -52,6 +52,7 @@ public class UIMarkerOverlayPanel extends UIOverlayPanel
         this.content.add(UI.label(UIKeys.FILM_MARKER_TICK).marginTop(UIConstants.SECTION_GAP), this.tick);
         this.content.add(UI.label(UIKeys.FILM_MARKER_COLOR).marginTop(UIConstants.SECTION_GAP), this.color);
     }
+
     public boolean isMarkerAttached()
     {
         Film film = Film.getFilm(this.marker);

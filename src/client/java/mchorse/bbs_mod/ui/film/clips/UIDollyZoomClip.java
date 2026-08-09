@@ -31,7 +31,9 @@ public class UIDollyZoomClip extends UIClip<DollyZoomClip>
     public void fillViewportContextMenu(ContextMenuManager menu, float u, float v)
     {
         menu.action(Icons.EYEDROPPER, UIKeys.CAMERA_PANELS_FOCUS_CAPTURE, () -> this.captureFocusDistance(u, v));
+
     }
+
     private void captureFocusDistance(float u, float v)
     {
         DepthPicker.INSTANCE.request(u, v, (distance) ->
@@ -41,7 +43,6 @@ public class UIDollyZoomClip extends UIClip<DollyZoomClip>
                 return;
             }
 
-            /* In the free and orbit camera modes the dolly never displaced what's on screen */
             double offset = this.editor.isCameraView() ? this.clip.lastOffset : 0D;
 
             UIFieldBinding.set(this.editor, this.clip.focus, (float) (distance - offset));

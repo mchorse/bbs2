@@ -17,6 +17,7 @@ public record ModelPhysicsConfig(Map<String, Bone> bones, Wind wind)
             wind = Wind.NONE;
         }
     }
+
     public record Wind(float strength, float x, float y, float z, float turbulence, float turbulenceSpeed, float turbulenceScale)
     {
         public static final Wind NONE = new Wind(0F, 1F, 0F, 0F, DEFAULT_TURBULENCE, DEFAULT_TURBULENCE_SPEED, DEFAULT_TURBULENCE_SCALE);

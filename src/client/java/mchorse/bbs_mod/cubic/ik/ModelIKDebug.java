@@ -116,6 +116,7 @@ public final class ModelIKDebug
 
         return frames;
     }
+
     public static void renderStencil(MatrixStack stack, IModel model, MapType ikData, StencilMap stencilMap, Form form)
     {
         if (!enabled || model == null || ikData == null || stencilMap == null)

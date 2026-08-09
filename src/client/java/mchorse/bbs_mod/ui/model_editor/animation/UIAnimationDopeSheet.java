@@ -101,6 +101,7 @@ public class UIAnimationDopeSheet
 
         view.resetView();
     }
+
     private void listenToChannel(KeyframeChannel<MolangVector> channel)
     {
         channel.resetCallbacks();
@@ -118,6 +119,7 @@ public class UIAnimationDopeSheet
             default -> IKey.constant(id);
         };
     }
+
     public void selectBoneKeyframes(String bone)
     {
         if (bone == null || bone.isEmpty())
@@ -158,6 +160,7 @@ public class UIAnimationDopeSheet
 
         this.selectSingleKeyframe(dope, bestSheet, best);
     }
+
     public void addEditedKeyframeToSelection(Keyframe keyframe, boolean inserted)
     {
         UIKeyframeDopeSheet dope = this.keyframeEditor.view.getDopeSheet();

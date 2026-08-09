@@ -57,13 +57,13 @@ public class UIModelForm extends UIForm<ModelForm>
         this.registerFilmIKPanel();
         this.registerFilmPhysicsPanel();
     }
+
     public void registerFilmIKPanel()
     {
         UIIKFormPanel panel = new UIIKFormPanel(this);
         this.registerPanelBefore(panel, UIKeys.FILM_PROPERTIES_TAB_IK, Icons.LIMB, (UIFormPanel<ModelForm>) (UIFormPanel) this.generalPanel);
     }
 
-    /** Register the film-only physics animation tab (see {@link #registerFilmIKPanel()}). */
     public void registerFilmPhysicsPanel()
     {
         UIPhysicsFormPanel panel = new UIPhysicsFormPanel(this);

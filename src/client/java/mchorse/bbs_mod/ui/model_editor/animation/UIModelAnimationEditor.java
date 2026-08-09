@@ -122,6 +122,7 @@ public class UIModelAnimationEditor extends UIScrollView implements IModelEditor
         /* hidden until animation mode is activated (see activate) */
         this.setVisible(false);
     }
+
     private void createViewportControls()
     {
         this.playIcon = new UIIcon(() -> this.isPlaying() ? Icons.PAUSE : Icons.PLAY, (b) -> this.togglePlaying());
@@ -129,6 +130,7 @@ public class UIModelAnimationEditor extends UIScrollView implements IModelEditor
         this.playIcon.relative(this.panel.renderer).x(6).y(1F, -6).anchor(0F, 1F);
         this.playIcon.setVisible(false);
     }
+
     private void registerPlaybackKeys()
     {
         Supplier<Boolean> active = () -> this.getSelectedAnimation() != null;

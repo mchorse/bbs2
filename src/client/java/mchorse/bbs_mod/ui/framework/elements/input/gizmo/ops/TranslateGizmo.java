@@ -202,6 +202,7 @@ public class TranslateGizmo implements GizmoGesture
 
         out.add(translateAxis.mul(t));
     }
+
     public boolean scrollDepth(GizmoContext ctx, UIContext context)
     {
         if (!ctx.isEditing() || !ctx.isScreenTranslate() || !ctx.hasDragStart() || ctx.getTransform() == null)

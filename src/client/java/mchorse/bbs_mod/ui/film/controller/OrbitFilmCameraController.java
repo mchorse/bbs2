@@ -407,6 +407,7 @@ public class OrbitFilmCameraController implements ICameraController
             this.positioned = true;
         }
     }
+
     public void viewFromReplay(float yawOffset, float pitch)
     {
         IEntity entity = this.controller.getCurrentEntity();
@@ -649,6 +650,7 @@ public class OrbitFilmCameraController implements ICameraController
 
         return new OrbitTarget(new Vector3d(x, y, z), renderYaw);
     }
+
     private void applyReplayAnimationAtPlayhead(IEntity entity, float transition)
     {
         Film film = this.controller.panel.getData();

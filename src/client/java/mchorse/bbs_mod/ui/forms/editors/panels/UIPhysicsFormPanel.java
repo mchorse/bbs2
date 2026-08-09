@@ -27,20 +27,6 @@ import java.util.Collections;
 import java.util.List;
 import java.util.function.Consumer;
 
-/**
- * Film-only editor for a model form's animatable physics: it keyframes the per-chain
- * scalars (influence, gravity, damping, stiffness, enabled) of {@code form.physicsControls}
- * and the global wind ({@code form.windControl}) at the playhead, and rebinds the chain's
- * physics target to another replay's attachment ({@code form.physicsTargets}). Mimics the
- * removed physics keyframe value panel, driving every field through the
- * {@link mchorse.bbs_mod.ui.forms.editors.IFormFieldBinding} auto-key choke point.
- *
- * <p>The chain structure (root/end bones, radius, collisions…) is not keyframable and stays
- * in the standalone form editor; this tab lists the configured chains (by root bone) and only
- * animates/rebinds them. Wind is one value for the whole form, so its section doesn't depend
- * on the selected chain. Registered on the film's inline editor for every model form (see
- * {@link UIForm#registerFilmPhysicsPanel()}), never on the standalone editor.</p>
- */
 public class UIPhysicsFormPanel extends UIModelAnimationFormPanel
 {
     public UIToggle debug;
@@ -289,6 +275,7 @@ public class UIPhysicsFormPanel extends UIModelAnimationFormPanel
 
         return this.form.physicsTargets.getOrCreateQuiet(this.selectedRoot);
     }
+
     private void editControl(Consumer<PhysicsControl> consumer)
     {
         if (this.selectedRoot.isEmpty())
@@ -346,6 +333,7 @@ public class UIPhysicsFormPanel extends UIModelAnimationFormPanel
 
         return control;
     }
+
     private void editWind(Consumer<WindControl> consumer)
     {
         if (this.form == null)

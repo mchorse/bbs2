@@ -93,6 +93,7 @@ final class IKSolver
 
         return positions;
     }
+
     private static Vector3f clampReach(Vector3f root, Vector3f target, float total, float softness)
     {
         Vector3f goal = new Vector3f(target);
@@ -123,6 +124,7 @@ final class IKSolver
 
         return goal;
     }
+
     public static Vector3f depenetration(List<Vector3f> positions, Vector3f target)
     {
         int n = positions.size();
@@ -249,6 +251,7 @@ final class IKSolver
             }
         }
     }
+
     private static void solveCCD(List<Vector3f> p, Vector3f root, Vector3f goal, int maxIterations, float tolerance, Limit[] limits, Quaternionf rootParentRotation)
     {
         int n = p.size();
@@ -271,6 +274,7 @@ final class IKSolver
             p.get(0).set(root);
         }
     }
+
     private static void computeParentFrames(List<Vector3f> p, Limit[] limits, Quaternionf rootParentRotation, Quaternionf[] parentWorld)
     {
         int n = p.size();
@@ -391,6 +395,7 @@ final class IKSolver
 
         return clampedBoneWorld.mul(curBoneWorld.conjugate());
     }
+
     private static void solveBendForLimits(List<Vector3f> p, Limit[] limits, Quaternionf rootParentRotation)
     {
         int n = p.size();
@@ -560,6 +565,7 @@ final class IKSolver
 
         return value > max ? value - max : 0F;
     }
+
     private static void orientBend(List<Vector3f> p, Vector3f hinge, Vector3f polePoint, float poleAngle)
     {
         int n = p.size();
@@ -640,6 +646,7 @@ final class IKSolver
             p.get(i).set(root).add(rel);
         }
     }
+
     private static Vector3f captureHingeAxis(List<Vector3f> p)
     {
         Vector3f normal = liveBendNormal(p);
@@ -654,6 +661,7 @@ final class IKSolver
 
         return normalize(limb) ? sideAxis(limb) : null;
     }
+
     private static Vector3f liveBendNormal(List<Vector3f> p)
     {
         if (p.size() < 3)
@@ -666,6 +674,7 @@ final class IKSolver
 
         return normalize(normal) ? normal : null;
     }
+
     private static Vector3f sideAxis(Vector3f axis)
     {
         Vector3f side = new Vector3f(axis).cross(0F, 0F, 1F);

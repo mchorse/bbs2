@@ -549,6 +549,7 @@ public class ReplayBatchProcessor
         double h = Math.sqrt(dx * dx + dz * dz);
         return -Math.atan2(dy, h) * (180D / Math.PI);
     }
+
     private static KeyframeChannel track(Replay replay, String id)
     {
         BaseValue value = replay.props.get(id);

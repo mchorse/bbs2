@@ -125,16 +125,12 @@ public class UIModelEditorRenderer extends UIModelRenderer implements GizmoViewp
         this.equipmentEntity.setEquipmentStack(EquipmentSlot.OFFHAND, new ItemStack(Items.GOLDEN_SWORD));
     }
 
-    /**
-     * Hook up the armor / held-items preview: while {@code showArmor} /
-     * {@code showItems} report true (the panel toggles them per active config
-     * tab), the model's configured armor / item slots render the sample gear.
-     */
     public void setupEquipmentPreview(Supplier<Boolean> showArmor, Supplier<Boolean> showItems)
     {
         this.showArmor = showArmor;
         this.showItems = showItems;
     }
+
     public void setupFirstPersonPreview(Supplier<Boolean> active, Supplier<ArmorSlot> slot, Supplier<Boolean> mainHand)
     {
         this.firstPerson = active;
@@ -308,6 +304,7 @@ public class UIModelEditorRenderer extends UIModelRenderer implements GizmoViewp
             this.camera.position.set(0, 0, 0);
         }
     }
+
     private void renderFirstPersonArm(UIContext context, ModelInstance model)
     {
         ArmorSlot slot = this.firstPersonSlot.get();
@@ -361,6 +358,7 @@ public class UIModelEditorRenderer extends UIModelRenderer implements GizmoViewp
             RenderSystem.enableCull();
         }
     }
+
     private void applyFirstPersonArmPlacement(MatrixStack stack, boolean mainHand)
     {
         float f = mainHand ? 1F : -1F;
@@ -426,11 +424,6 @@ public class UIModelEditorRenderer extends UIModelRenderer implements GizmoViewp
         context.batcher.text(hint, this.area.mx() - font.getWidth(hint) / 2, this.area.my() - font.getHeight() / 2, Colors.setA(Colors.WHITE, 0.5F));
     }
 
-    /**
-     * The shared model draw: apply the previewed pose and render with the
-     * given shader (the visual one, or the index picker for the stencil
-     * pass). The stack must already be positioned (camera + Y-flip).
-     */
     private void drawModel(MatrixStack stack, Supplier<ShaderProgram> shader, StencilMap stencilMap)
     {
         ModelInstance model = this.model;
@@ -455,6 +448,7 @@ public class UIModelEditorRenderer extends UIModelRenderer implements GizmoViewp
             return ignoreMaterials ? fallback : model.getMaterialTexture(material, fallback);
         });
     }
+
     private void renderEquipmentPreview(MatrixStack stack)
     {
         boolean armor = this.showArmor.get();
@@ -553,10 +547,12 @@ public class UIModelEditorRenderer extends UIModelRenderer implements GizmoViewp
 
         return renderer;
     }
+
     private Matrix4f computeGroupMatrix(ModelGroup group)
     {
         return this.computeGroupPivotMatrix(group, false);
     }
+
     private Matrix4f computeElementMatrix(ModelGroup group)
     {
         UIGizmoTransformEditor editor = this.gizmoTransform.get();
@@ -580,12 +576,14 @@ public class UIModelEditorRenderer extends UIModelRenderer implements GizmoViewp
 
         return pivot;
     }
+
     private boolean gizmoCubeLocalSpace()
     {
         UIGizmoTransformEditor editor = this.gizmoTransform.get();
 
         return editor != null && editor.getSpace() == TransformSpace.LOCAL;
     }
+
     private Matrix4f computeGroupJacobianMatrix(ModelGroup group)
     {
         return this.computeGroupPivotMatrix(group, this.gizmoChannelSpace.get());
@@ -626,6 +624,7 @@ public class UIModelEditorRenderer extends UIModelRenderer implements GizmoViewp
 
         return pose;
     }
+
     private Matrix4f computeArmorSlotMatrix(ModelGroup group)
     {
         UIGizmoTransformEditor editor = this.gizmoTransform.get();
@@ -655,6 +654,7 @@ public class UIModelEditorRenderer extends UIModelRenderer implements GizmoViewp
 
         return pose;
     }
+
     private void applyItemSlotFrame(Matrix4f matrix)
     {
         matrix.rotateX(MathUtils.toRad(90F));
@@ -732,6 +732,7 @@ public class UIModelEditorRenderer extends UIModelRenderer implements GizmoViewp
 
         context.batcher.hoverLabel(context, this.area, bone);
     }
+
     private void renderGizmoHover(UIContext context)
     {
         if (!this.interactive.get() || !this.gizmoStencil.hasPicked())
@@ -866,6 +867,7 @@ public class UIModelEditorRenderer extends UIModelRenderer implements GizmoViewp
         MatrixStackUtils.restoreMatrices();
         RenderSystem.depthFunc(GL11.GL_ALWAYS);
     }
+
     private void renderStencilModel(UIContext context, int pickingBase)
     {
         MatrixStack stack = this.beginStencilPass(context);
@@ -1027,6 +1029,7 @@ public class UIModelEditorRenderer extends UIModelRenderer implements GizmoViewp
             this.selectPicked(bone);
         }
     }
+
     private void selectPicked(String bone)
     {
         if (this.elementPickable.get() && !Window.isShiftPressed() && UIModelModeEditor.GEOMETRY_EDITING_ENABLED)
@@ -1043,6 +1046,7 @@ public class UIModelEditorRenderer extends UIModelRenderer implements GizmoViewp
 
         this.bonePicker.accept(bone);
     }
+
     public GizmoDrag buildGizmoDrag()
     {
         ModelGroup group = this.gizmoGroup.get();
@@ -1080,6 +1084,7 @@ public class UIModelEditorRenderer extends UIModelRenderer implements GizmoViewp
 
         return drag;
     }
+
     private GizmoDrag buildElementGizmoDrag(GizmoDrag drag, Model model, ModelGroup group)
     {
         UIGizmoTransformEditor editor = this.gizmoTransform.get();
@@ -1106,6 +1111,7 @@ public class UIModelEditorRenderer extends UIModelRenderer implements GizmoViewp
 
         return drag;
     }
+
     private GizmoDrag buildArmorSlotGizmoDrag(GizmoDrag drag, ModelGroup group)
     {
         UIGizmoTransformEditor editor = this.gizmoTransform.get();
@@ -1117,12 +1123,8 @@ public class UIModelEditorRenderer extends UIModelRenderer implements GizmoViewp
             return null;
         }
 
-        /* The slot frame in the viewport's world space: the renderer's Y flip, the bone's
-         * pose matrix and the equipment render's own second Y flip. */
         Matrix4f world = new Matrix4f().rotateY(MathUtils.PI).mul(pose).rotateY(MathUtils.PI);
 
-        /* held items carry the same extra item frame the renderer applies, so the drag
-         * axes match how the item actually moves (otherwise X inverts and Y/Z swap) */
         if (this.gizmoItemSlot.get())
         {
             this.applyItemSlotFrame(world);
@@ -1163,7 +1165,6 @@ public class UIModelEditorRenderer extends UIModelRenderer implements GizmoViewp
         target.set(axes);
     }
 
-    /** The cube's world orientation: its owning group's frame with the cube's own Z·Y·X euler (radians) on top. */
     private Matrix4f cubeWorldRotation(Matrix4f world, Transform transform)
     {
         return new Matrix4f(world)
@@ -1171,12 +1172,14 @@ public class UIModelEditorRenderer extends UIModelRenderer implements GizmoViewp
             .rotateY(transform.rotate.y)
             .rotateX(transform.rotate.x);
     }
+
     private Matrix4f sampleGroupOrigin(ModelGroup group)
     {
         Matrix4f origin = this.computeGroupJacobianMatrix(group);
 
         return origin == null ? new Matrix4f() : new Matrix4f().rotateY(MathUtils.PI).mul(origin);
     }
+
     private Matrix4f sampleGroupPose(ModelGroup group)
     {
         Matrix4f pose = this.computeGroupPoseMatrix(group);

@@ -112,6 +112,7 @@ public class UIModelUVEditor extends UIElement
     {
         return this.cube;
     }
+
     public void setCube(ModelCube cube)
     {
         ModelEditorData data = this.panel.getData();
@@ -145,6 +146,7 @@ public class UIModelUVEditor extends UIElement
     {
         this.fillFields();
     }
+
     public void fitCanvas()
     {
         this.canvas.resetView();

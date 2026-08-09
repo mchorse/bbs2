@@ -162,6 +162,7 @@ public class UIGroupSection extends UIElementSection<ModelGroup>
         this.resyncProxy();
         this.editor.panel.modelChanged();
     }
+
     private void centerPivot()
     {
         ModelGroup group = this.bound;

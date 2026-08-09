@@ -120,6 +120,7 @@ public abstract class UIList <T> extends UIElement
 
         return this;
     }
+
     public UIList<T> keyNavigation()
     {
         this.keyNavigation = true;
@@ -810,6 +811,7 @@ public abstract class UIList <T> extends UIElement
 
         return super.subKeyPressed(context);
     }
+
     protected boolean navigateByKey(UIContext context)
     {
         if (this.navigateArrows(context))

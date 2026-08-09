@@ -207,6 +207,7 @@ public class FilmEditorContext
     {
         return this.tracksRevision;
     }
+
     public void markTracksChanged()
     {
         this.tracksRevision += 1;

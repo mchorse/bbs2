@@ -202,6 +202,7 @@ final class ModelIKApplier
             offsetChainRoot(model, workIds.get(0), rootParentRotation, push);
         }
     }
+
     private static void offsetChainRoot(IModel model, String rootId, Quaternionf rootParentRotation, Vector3f push)
     {
         Vector3f local = new Quaternionf(rootParentRotation).conjugate().transform(new Vector3f(push));
@@ -225,6 +226,7 @@ final class ModelIKApplier
             }
         }
     }
+
     private static String autoTailId(IModel model, List<String> chainIds)
     {
         if (chainIds.size() < 4 || !(model instanceof Model cubic))
@@ -242,6 +244,7 @@ final class ModelIKApplier
 
         return lastId;
     }
+
     private static void shiftTargetForTail(Vector3f target, Quaternionf tipTarget, String effectorId, String tailId, Map<String, PivotFrame> frames)
     {
         PivotFrame eff = frames.get(effectorId);
@@ -257,6 +260,7 @@ final class ModelIKApplier
 
         target.sub(shift);
     }
+
     private static void buildChainOrientations(Model model, List<String> chainIds, List<Vector3f> solved, Quaternionf rootParentRotation, float weight, Quaternionf tipTarget, Vector3f soloNormal)
     {
         int bones = chainIds.size() - 1;
@@ -320,6 +324,7 @@ final class ModelIKApplier
             }
         }
     }
+
     private static Vector3f[] transportNormals(Vector3f[] dirs)
     {
         int m = dirs.length;
@@ -338,13 +343,13 @@ final class ModelIKApplier
         return normals;
     }
 
-    /** The bone's FK local rotation (its euler rotate as a quaternion), the blend base when IK weight is below one. */
     private static Quaternionf fkLocal(ModelGroup bone)
     {
         Vector3f r = bone.current.rotate;
 
         return Matrices.toQuaternionZYXDegrees(r.x, r.y, r.z);
     }
+
     private static void buildChainOrientationsBobj(BOBJModel model, List<String> chainIds, List<Vector3f> solved, Quaternionf rootParentRotation, float weight, Quaternionf tipTarget, Vector3f soloNormal)
     {
         int bones = chainIds.size() - 1;
@@ -477,6 +482,7 @@ final class ModelIKApplier
          * weight, so fading a pole in/out glides from the config pole, not origin. */
         return config == null ? new Vector3f(override) : config.lerp(override, weightOf(poleWeights, poleTarget));
     }
+
     private static Vector3f soloPoleNormal(List<Vector3f> solved, Vector3f polePoint, float poleAngle)
     {
         Vector3f seg = new Vector3f(solved.get(1)).sub(solved.get(0));
@@ -509,10 +515,12 @@ final class ModelIKApplier
 
         return normal.lengthSquared() < EPS * EPS ? null : normal.normalize();
     }
+
     private static float weightOf(Map<String, Float> weights, String id)
     {
         return weights == null ? 1F : weights.getOrDefault(id, 1F);
     }
+
     private static IKSolver.Limit[] buildLimits(IModel model, List<String> chainIds, Map<String, BoneConstraint> boneLimits)
     {
         if (boneLimits == null || boneLimits.isEmpty())
@@ -607,6 +615,7 @@ final class ModelIKApplier
 
         return null;
     }
+
     private static Vector3f restBendNormal(IModel model, List<String> chainIds, Quaternionf rootParentRotation)
     {
         if (chainIds.size() < 3)

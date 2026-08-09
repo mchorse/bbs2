@@ -88,6 +88,7 @@ public class UIFilmParametersPanel extends UIElement
         this.add(this.tabs);
         this.rebuildTabs(null, null, null);
     }
+
     private void reconcile()
     {
         FilmEditorContext state = this.filmPanel.getEditorState();
@@ -175,21 +176,18 @@ public class UIFilmParametersPanel extends UIElement
         }
     }
 
-    /**
-     * The form category panel behind the active tab, or null when a non-form tab
-     * (Film / Replay / Entity / Body parts / Clip) is up. Lets the form editor route
-     * the viewport gizmo to the panel-specific transform (e.g. the anchor tab).
-     */
     public UIFormPanel<?> getActiveFormPanel()
     {
         return this.formTabs.get(this.tabs.view);
     }
+
     public UIClip getClipPanel()
     {
         this.reconcile();
 
         return this.clipPanel;
     }
+
     public void focusFormTab(Class<?> panelClass)
     {
         FilmEditorContext state = this.filmPanel.getEditorState();
@@ -226,18 +224,8 @@ public class UIFilmParametersPanel extends UIElement
         this.resize();
     }
 
-    /**
-     * Bring up the property tab that edits the given dope sheet track. A form track
-     * routes to the inline form editor's category tab (pose/anchor/IK/physics/model/
-     * general); a replay-level track routes to the Replay tab for display properties
-     * (name tag, shadow) or the Entity tab for the entity cluster (position, rotation,
-     * equipment, velocity, state, input). Clicking a keyframe in the dope sheet lands here.
-     */
     public void focusSheet(UIKeyframeSheet sheet)
     {
-        /* Property-backed tracks resolve their form from the leaf; property-less tracks
-         * (IK/physics controls, material) carry it on the sheet. Replay-level tracks
-         * (entity cluster, display props) have no owning form. */
         Form form = sheet.property != null ? FormUtils.getForm(sheet.property) : sheet.form;
 
         if (form != null)
@@ -266,12 +254,14 @@ public class UIFilmParametersPanel extends UIElement
         this.tabs.setPanel(replay.getDisplayProperties().contains(sheet.property) ? this.replayProperties : this.entityProperties);
         this.resize();
     }
+
     public UIFilmFormEditor getActiveFormEditor()
     {
         FilmEditorContext state = this.filmPanel.getEditorState();
 
         return state.isReplayMode() && state.getReplay() != null ? this.formEditor : null;
     }
+
     public boolean isEntityTabActive()
     {
         return this.tabs.view == this.entityProperties;
@@ -398,6 +388,7 @@ public class UIFilmParametersPanel extends UIElement
         this.tabs.setPanel(panel);
         this.resize();
     }
+
     private static class TabMemory
     {
         private UIElement panel;

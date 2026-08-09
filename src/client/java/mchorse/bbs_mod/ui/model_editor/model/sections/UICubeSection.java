@@ -166,6 +166,7 @@ public class UICubeSection extends UIElementSection<ModelCube>
         this.pivot.refresh();
         this.rotate.refresh();
     }
+
     private void onFieldChanged()
     {
         Model model = this.editor.model();
@@ -180,6 +181,7 @@ public class UICubeSection extends UIElementSection<ModelCube>
         this.editor.panel.geometryChanged();
         this.resyncProxy();
     }
+
     private void centerPivot()
     {
         ModelCube cube = this.bound;

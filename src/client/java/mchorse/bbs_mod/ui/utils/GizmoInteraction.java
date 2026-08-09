@@ -160,6 +160,7 @@ public class GizmoInteraction
         this.promotePendingPick(context);
         this.updateSphereHover(context);
     }
+
     public void renderGizmo(UIContext context)
     {
         Gizmo.INSTANCE.renderInterface(context, this.viewport.getGizmoProjection(), this.viewport.getGizmoArea());

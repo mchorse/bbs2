@@ -443,6 +443,7 @@ public class FilmActorController
 
         return Arrays.asList(ReplayProperties.GROUP_POSITION, ReplayProperties.GROUP_ROTATION);
     }
+
     private void recordFrame(Replay replay, List<String> groups)
     {
         int tracked = replay.props.getTracks().size();

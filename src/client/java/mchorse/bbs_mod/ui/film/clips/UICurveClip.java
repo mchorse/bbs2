@@ -112,12 +112,12 @@ public class UICurveClip extends UIClip<CurveClip>
 
     private void pickCurve()
     {
-        /* The shader-options picker mirrors the Iris menu; without a pack it steps aside for the list. */
         if (!this.openShaderPicker())
         {
             offerCurveKeys(this.getContext(), this.currentCurveIds(), this::addCurveById);
         }
     }
+
     private boolean openShaderPicker()
     {
         ShaderMenu menu = BBSRendering.buildShaderMenu();

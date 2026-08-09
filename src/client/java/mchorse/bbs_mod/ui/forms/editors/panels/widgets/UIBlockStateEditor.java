@@ -85,6 +85,7 @@ public class UIBlockStateEditor extends UIElement
             this.callback.accept(this.blockState);
         }
     }
+
     public static void renderBlockState(UIContext context, BlockState blockState, int x, int y)
     {
         if (blockState == null)

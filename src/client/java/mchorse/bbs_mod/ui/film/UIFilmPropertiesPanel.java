@@ -182,6 +182,7 @@ public class UIFilmPropertiesPanel extends UIElement
         this.properties.setVisible(film != null);
         this.refresh();
     }
+
     public void refresh()
     {
         if (this.film != null)
@@ -209,6 +210,7 @@ public class UIFilmPropertiesPanel extends UIElement
             consumer.accept(this.film);
         }
     }
+
     private void fillRelativeToPlayer()
     {
         ClientPlayerEntity player = MinecraftClient.getInstance().player;

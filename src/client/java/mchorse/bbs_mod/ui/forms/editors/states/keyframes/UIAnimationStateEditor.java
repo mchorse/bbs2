@@ -88,7 +88,6 @@ public class UIAnimationStateEditor extends UIElement
         this.build();
     }
 
-    /** Rebuild the rows when a track was inserted or removed since the last build. */
     private void reconcile()
     {
         if (this.editor.tracksRevision() != this.builtTracksRevision)
@@ -96,6 +95,7 @@ public class UIAnimationStateEditor extends UIElement
             this.build();
         }
     }
+
     private void focusPickedKeyframe(Keyframe keyframe)
     {
         if (keyframe == null || this.keyframeEditor == null)

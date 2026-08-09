@@ -2,21 +2,10 @@ package mchorse.bbs_mod.ui.film.replays;
 
 import mchorse.bbs_mod.camera.Camera;
 import mchorse.bbs_mod.cubic.IModel;
-import mchorse.bbs_mod.data.types.MapType;
-import mchorse.bbs_mod.film.BaseFilmController;
-import mchorse.bbs_mod.film.Film;
-import mchorse.bbs_mod.settings.values.base.BaseKeyframeFactoryValue;
-import mchorse.bbs_mod.ui.film.FilmEditorContext;
-import mchorse.bbs_mod.ui.film.UIFilmPanel;
-import mchorse.bbs_mod.ui.film.utils.AutoKey;
-import mchorse.bbs_mod.ui.film.utils.UIFieldBinding;
-import mchorse.bbs_mod.ui.utils.Gizmo;
-import mchorse.bbs_mod.ui.utils.GizmoDrag;
-import mchorse.bbs_mod.ui.utils.pose.PoseBones;
-import mchorse.bbs_mod.ui.utils.icons.Icon;
 import mchorse.bbs_mod.cubic.ModelInstance;
 import mchorse.bbs_mod.cubic.data.animation.Animation;
 import mchorse.bbs_mod.cubic.data.animation.AnimationPart;
+import mchorse.bbs_mod.cubic.data.animation.MolangVector;
 import mchorse.bbs_mod.cubic.ik.IKControl;
 import mchorse.bbs_mod.cubic.ik.IKControls;
 import mchorse.bbs_mod.cubic.ik.ModelIKConfig;
@@ -27,45 +16,55 @@ import mchorse.bbs_mod.cubic.physics.ModelPhysicsIO;
 import mchorse.bbs_mod.cubic.physics.PhysicsControl;
 import mchorse.bbs_mod.cubic.physics.PhysicsControls;
 import mchorse.bbs_mod.cubic.physics.WindControl;
+import mchorse.bbs_mod.data.types.MapType;
+import mchorse.bbs_mod.film.BaseFilmController;
+import mchorse.bbs_mod.film.Film;
 import mchorse.bbs_mod.film.replays.Replay;
 import mchorse.bbs_mod.film.replays.ReplayKeyframes;
 import mchorse.bbs_mod.film.replays.ReplayLayer;
 import mchorse.bbs_mod.film.replays.ReplayProperties;
 import mchorse.bbs_mod.forms.FormUtils;
-import mchorse.bbs_mod.forms.forms.BodyPart;
-import mchorse.bbs_mod.forms.states.StateProperties;
-import mchorse.bbs_mod.forms.values.ValueAnchor;
 import mchorse.bbs_mod.forms.entities.IEntity;
+import mchorse.bbs_mod.forms.forms.BodyPart;
 import mchorse.bbs_mod.forms.forms.Form;
 import mchorse.bbs_mod.forms.forms.ModelForm;
 import mchorse.bbs_mod.forms.renderers.ModelFormRenderer;
+import mchorse.bbs_mod.forms.states.StateProperties;
+import mchorse.bbs_mod.forms.values.ValueAnchor;
 import mchorse.bbs_mod.graphics.window.Window;
 import mchorse.bbs_mod.l10n.keys.IKey;
-import mchorse.bbs_mod.cubic.data.animation.MolangVector;
+import mchorse.bbs_mod.resources.Link;
+import mchorse.bbs_mod.settings.values.base.BaseKeyframeFactoryValue;
+import mchorse.bbs_mod.settings.values.base.BaseValue;
+import mchorse.bbs_mod.settings.values.base.BaseValueGroup;
+import mchorse.bbs_mod.settings.values.core.ValuePoseTransform;
+import mchorse.bbs_mod.settings.values.core.ValueTransform;
 import mchorse.bbs_mod.ui.film.ICursor;
-import mchorse.bbs_mod.ui.framework.UIContext;
-import mchorse.bbs_mod.ui.framework.elements.input.UIPropTransform;
+import mchorse.bbs_mod.ui.film.UIFilmPanel;
+import mchorse.bbs_mod.ui.film.utils.AutoKey;
+import mchorse.bbs_mod.ui.film.utils.UIFieldBinding;
 import mchorse.bbs_mod.ui.forms.editors.panels.UIAnchorFormPanel;
 import mchorse.bbs_mod.ui.forms.editors.panels.UIGeneralFormPanel;
 import mchorse.bbs_mod.ui.forms.editors.panels.UIIKFormPanel;
 import mchorse.bbs_mod.ui.forms.editors.panels.UIModelFormPanel;
 import mchorse.bbs_mod.ui.forms.editors.panels.UIPhysicsFormPanel;
+import mchorse.bbs_mod.ui.framework.UIContext;
+import mchorse.bbs_mod.ui.framework.elements.input.UIPropTransform;
 import mchorse.bbs_mod.ui.framework.elements.input.keyframes.UIKeyframeEditor;
 import mchorse.bbs_mod.ui.framework.elements.input.keyframes.UIKeyframeSheet;
 import mchorse.bbs_mod.ui.framework.elements.input.keyframes.graphs.IUIKeyframeGraph;
+import mchorse.bbs_mod.ui.utils.Gizmo;
+import mchorse.bbs_mod.ui.utils.GizmoDrag;
+import mchorse.bbs_mod.ui.utils.icons.Icon;
 import mchorse.bbs_mod.ui.utils.icons.Icons;
+import mchorse.bbs_mod.ui.utils.pose.PoseBones;
 import mchorse.bbs_mod.utils.Pair;
-import mchorse.bbs_mod.resources.Link;
-import mchorse.bbs_mod.settings.values.core.ValuePoseTransform;
-import mchorse.bbs_mod.settings.values.core.ValueTransform;
+import mchorse.bbs_mod.utils.clips.Clip;
 import mchorse.bbs_mod.utils.colors.Colors;
 import mchorse.bbs_mod.utils.keyframes.Keyframe;
 import mchorse.bbs_mod.utils.keyframes.KeyframeChannel;
 import mchorse.bbs_mod.utils.keyframes.factories.IKeyframeFactory;
 import mchorse.bbs_mod.utils.keyframes.factories.KeyframeFactories;
-import mchorse.bbs_mod.settings.values.base.BaseValue;
-import mchorse.bbs_mod.settings.values.base.BaseValueGroup;
-import mchorse.bbs_mod.utils.clips.Clip;
 import mchorse.bbs_mod.utils.pose.Pose;
 import mchorse.bbs_mod.utils.pose.PoseTransform;
 import mchorse.bbs_mod.utils.pose.Transform;
@@ -146,29 +145,6 @@ public class UIReplaysEditorUtils
         }
     }
 
-    /**
-     * One unit of the pose keyframe flip: a bone track and, when the bone is
-     * paired, its opposite-side partner track, with the union of the selected
-     * ticks on both. See {@link UIReplaysEditor#flipPoseKeyframes()}.
-     */
-    public static class PoseFlipOp
-    {
-        public final String sheetId;
-        /** The partner track's sheet id, or null when the bone flips in place. */
-        public final String partnerSheetId;
-        public final ModelForm modelForm;
-        /** The partner bone's name, for attaching its track when it doesn't exist yet. */
-        public final String partnerBone;
-        public final Set<Float> ticks = new TreeSet<>();
-
-        public PoseFlipOp(String sheetId, String partnerSheetId, ModelForm modelForm, String partnerBone)
-        {
-            this.sheetId = sheetId;
-            this.partnerSheetId = partnerSheetId;
-            this.modelForm = modelForm;
-            this.partnerBone = partnerBone;
-        }
-    }
     public static List<PoseFlipOp> collectPoseFlipOps(IUIKeyframeGraph graph)
     {
         Map<String, PoseFlipOp> ops = new LinkedHashMap<>();
@@ -266,6 +242,7 @@ public class UIReplaysEditorUtils
 
         return false;
     }
+
     public static void addBoneTrackSheets(ModelForm modelForm, StateProperties properties, List<UIKeyframeSheet> out)
     {
         ModelInstance model = ModelFormRenderer.getModel(modelForm);
@@ -307,9 +284,9 @@ public class UIReplaysEditorUtils
             out.add(new UIKeyframeSheet(boneKey, IKey.constant(title), color, false, channel, transform, true).form(modelForm));
         }
     }
+
     public static Class<?> panelClassForTrack(Form form, String id)
     {
-        /* Whole-pose and per-material texture tracks are edited in the model tab */
         if (StateProperties.isWholePoseKey(id) || StateProperties.parseMaterialKey(id) != null)
         {
             return UIModelFormPanel.class;
@@ -328,13 +305,11 @@ public class UIReplaysEditorUtils
             }
         }
 
-        /* Anchor is a base-form property with its own film-only tab */
         if (id.equals(FormUtils.getPropertyPath(form.anchor)))
         {
             return UIAnchorFormPanel.class;
         }
 
-        /* Base form properties (transform, visibility, lighting, ...) are edited in General */
         if (isGeneralFormProperty(form, id))
         {
             return UIGeneralFormPanel.class;
@@ -379,6 +354,7 @@ public class UIReplaysEditorUtils
             addTargetSheet(out, animation, modelForm, modelForm.ikTargets.getAnchor(controller), title, Colors.CYAN, null);
         }
     }
+
     public static void addIKControlSheet(ModelForm modelForm, ReplayKeyframes animation, List<UIKeyframeSheet> out)
     {
         ModelInstance model = ModelFormRenderer.getModel(modelForm);
@@ -410,7 +386,6 @@ public class UIReplaysEditorUtils
             .icon(Icons.LIMB).form(modelForm).seed(() -> buildIKControls(modelForm)));
     }
 
-    /** A fully populated IK-controls value seeded from the form's IK config (one entry per enabled chain), so a fresh keyframe matches what the editor shows instead of an empty container that drifts to defaults. */
     private static IKControls buildIKControls(ModelForm modelForm)
     {
         IKControls controls = new IKControls();
@@ -467,6 +442,7 @@ public class UIReplaysEditorUtils
             addTargetSheet(out, animation, modelForm, modelForm.poleTargets.getAnchor(controller), title, Colors.ORANGE, null);
         }
     }
+
     public static void addPhysicsControlSheet(ModelForm modelForm, ReplayKeyframes animation, List<UIKeyframeSheet> out)
     {
         ModelPhysicsConfig physics = null;
@@ -528,6 +504,7 @@ public class UIReplaysEditorUtils
 
         return controls;
     }
+
     public static void addWindControlSheet(ModelForm modelForm, ReplayKeyframes animation, List<UIKeyframeSheet> out)
     {
         ModelPhysicsConfig physics = null;
@@ -670,55 +647,6 @@ public class UIReplaysEditorUtils
         }
     }
 
-    /**
-     * A property a form/replay could animate. Nothing is created by
-     * enumerating: {@link #peek} returns the existing leaf (or null),
-     * {@link #resolve} creates it on demand when a track actually gets added.
-     */
-    public static class TrackCandidate
-    {
-        public final String id;
-        public final String label;
-        public final int color;
-        public final boolean isBoneTrack;
-        public final IKeyframeFactory factory;
-        public final Supplier<BaseKeyframeFactoryValue<?>> peek;
-        public final Supplier<BaseKeyframeFactoryValue<?>> resolve;
-        public final Supplier<Object> seed;
-
-        /** True for form-tree properties (animated in the replay's cluster), false for replay-level ones (embedded tracks). */
-        public boolean form;
-
-        public TrackCandidate(String id, String label, int color, boolean isBoneTrack, IKeyframeFactory factory, Supplier<BaseKeyframeFactoryValue<?>> peek, Supplier<BaseKeyframeFactoryValue<?>> resolve, Supplier<Object> seed)
-        {
-            this.id = id;
-            this.label = label;
-            this.color = color;
-            this.isBoneTrack = isBoneTrack;
-            this.factory = factory;
-            this.peek = peek;
-            this.resolve = resolve;
-            this.seed = seed;
-        }
-
-        /**
-         * Whether this property is already animated: the cluster's channel for form properties,
-         * the embedded track for replay and clip ones. {@code animation} is the cluster the
-         * property would be keyed into (see {@link FilmEditorContext#getActiveAnimation}); it is
-         * only consulted for form properties, so camera clip candidates pass null.
-         */
-        public boolean hasTrack(ReplayKeyframes animation)
-        {
-            if (this.form)
-            {
-                return animation != null && animation.has(this.id);
-            }
-
-            BaseKeyframeFactoryValue<?> leaf = this.peek.get();
-
-            return leaf != null && leaf.hasTrack();
-        }
-    }
     public static List<TrackCandidate> collectClipTrackCandidates(Clip clip)
     {
         List<TrackCandidate> candidates = new ArrayList<>();
@@ -1612,6 +1540,63 @@ public class UIReplaysEditorUtils
 
                 menu.autoKeys();
             });
+        }
+    }
+
+    public static class TrackCandidate
+    {
+        public final String id;
+        public final String label;
+        public final int color;
+        public final boolean isBoneTrack;
+        public final IKeyframeFactory factory;
+        public final Supplier<BaseKeyframeFactoryValue<?>> peek;
+        public final Supplier<BaseKeyframeFactoryValue<?>> resolve;
+        public final Supplier<Object> seed;
+
+        public boolean form;
+
+        public TrackCandidate(String id, String label, int color, boolean isBoneTrack, IKeyframeFactory factory, Supplier<BaseKeyframeFactoryValue<?>> peek, Supplier<BaseKeyframeFactoryValue<?>> resolve, Supplier<Object> seed)
+        {
+            this.id = id;
+            this.label = label;
+            this.color = color;
+            this.isBoneTrack = isBoneTrack;
+            this.factory = factory;
+            this.peek = peek;
+            this.resolve = resolve;
+            this.seed = seed;
+        }
+
+        public boolean hasTrack(ReplayKeyframes animation)
+        {
+            if (this.form)
+            {
+                return animation != null && animation.has(this.id);
+            }
+
+            BaseKeyframeFactoryValue<?> leaf = this.peek.get();
+
+            return leaf != null && leaf.hasTrack();
+        }
+    }
+
+    public static class PoseFlipOp
+    {
+        public final String sheetId;
+        /** The partner track's sheet id, or null when the bone flips in place. */
+        public final String partnerSheetId;
+        public final ModelForm modelForm;
+        /** The partner bone's name, for attaching its track when it doesn't exist yet. */
+        public final String partnerBone;
+        public final Set<Float> ticks = new TreeSet<>();
+
+        public PoseFlipOp(String sheetId, String partnerSheetId, ModelForm modelForm, String partnerBone)
+        {
+            this.sheetId = sheetId;
+            this.partnerSheetId = partnerSheetId;
+            this.modelForm = modelForm;
+            this.partnerBone = partnerBone;
         }
     }
 }

@@ -22,12 +22,6 @@ public class UIKeyframeGroup extends UIKeyframeElement
         super(title, color);
     }
 
-    /**
-     * Remember this group's collapsed state across rebuilds and restarts, keyed by {@code id}: seed
-     * the current state from what was stored last (falling back to the present default), and persist
-     * every later toggle under that id. Shares the global {@link BBSSettings#sectionStates} store
-     * with {@link mchorse.bbs_mod.ui.framework.elements.UISection}.
-     */
     public UIKeyframeGroup rememberAs(String id)
     {
         this.id = id;
@@ -58,9 +52,6 @@ public class UIKeyframeGroup extends UIKeyframeElement
         this.children.add(element);
     }
 
-    /**
-     * Every keyframe sheet inside this group, including sheets of nested groups.
-     */
     public List<UIKeyframeSheet> getSheets()
     {
         List<UIKeyframeSheet> sheets = new ArrayList<>();
@@ -85,11 +76,6 @@ public class UIKeyframeGroup extends UIKeyframeElement
         }
     }
 
-    /**
-     * The group's summary columns: every distinct tick used by any keyframe in the group,
-     * mapped to whether the column is fully selected (every keyframe at that tick is
-     * selected). Empty when the group has no keyframes at all.
-     */
     public Map<Float, Boolean> getSummaryColumns()
     {
         Map<Float, Boolean> columns = new LinkedHashMap<>();
@@ -109,10 +95,6 @@ public class UIKeyframeGroup extends UIKeyframeElement
         return columns;
     }
 
-    /**
-     * Select every keyframe in the group at the given tick (on top of whatever is
-     * already selected).
-     */
     public void selectColumn(float tick)
     {
         for (UIKeyframeSheet sheet : this.getSheets())
@@ -129,9 +111,6 @@ public class UIKeyframeGroup extends UIKeyframeElement
         }
     }
 
-    /**
-     * Select every keyframe in the group (on top of whatever is already selected).
-     */
     public void selectAll()
     {
         for (UIKeyframeSheet sheet : this.getSheets())
@@ -140,11 +119,6 @@ public class UIKeyframeGroup extends UIKeyframeElement
         }
     }
 
-    /**
-     * Select the keyframes on one side of the given tick on every sheet in the group,
-     * replacing each sheet's previous selection (same contract as
-     * {@link KeyframeSelection#after(float, int)}).
-     */
     public void selectAfter(float tick, int direction)
     {
         for (UIKeyframeSheet sheet : this.getSheets())
@@ -153,10 +127,6 @@ public class UIKeyframeGroup extends UIKeyframeElement
         }
     }
 
-    /**
-     * Whether every keyframe in the group at the given tick is selected. A tick no
-     * keyframe sits on reports {@code false} (there is no column to stand for).
-     */
     public boolean isColumnSelected(float tick)
     {
         boolean any = false;
@@ -181,6 +151,7 @@ public class UIKeyframeGroup extends UIKeyframeElement
 
         return any;
     }
+
     public void removeColumn(float tick)
     {
         for (UIKeyframeSheet sheet : this.getSheets())

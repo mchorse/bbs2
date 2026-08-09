@@ -149,6 +149,7 @@ public class UIMolangTrackpad extends UITrackpad
             this.exprCallback.accept(this.expression);
         }
     }
+
     public void blur(UIContext context)
     {
         if (this.textbox.isFocused())

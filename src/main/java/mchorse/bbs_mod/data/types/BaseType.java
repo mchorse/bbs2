@@ -86,6 +86,7 @@ public abstract class BaseType
     {
         return data != null && data.getTypeId() == type;
     }
+
     public static boolean equals(BaseType a, BaseType b)
     {
         if (a == b)

@@ -24,6 +24,7 @@ public class Sync <T> extends UIRenderable
         this.busy = busy;
         this.display = display;
     }
+
     public void refresh()
     {
         this.check();

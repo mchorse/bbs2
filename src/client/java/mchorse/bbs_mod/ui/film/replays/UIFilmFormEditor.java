@@ -110,6 +110,7 @@ public class UIFilmFormEditor implements IFormEditorHost
 
         return this.editor.getGizmoTransform();
     }
+
     public BaseKeyframeFactoryValue<?> getEditedProperty()
     {
         if (this.editor == null)
@@ -151,6 +152,7 @@ public class UIFilmFormEditor implements IFormEditorHost
 
         return active instanceof UIAnchorFormPanel;
     }
+
     public boolean isGeneralPanelActive()
     {
         this.syncEditor();
@@ -245,6 +247,7 @@ public class UIFilmFormEditor implements IFormEditorHost
 
         this.filmPanel.parameters.focusFormTab(UIReplaysEditorUtils.panelClassForTrack(form, sheet.id));
     }
+
     public void editForm(Form form)
     {
         this.syncEditor();

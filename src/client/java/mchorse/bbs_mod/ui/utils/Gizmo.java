@@ -216,16 +216,11 @@ public class Gizmo
         this.sphereHovered = hovered;
     }
 
-    /**
-     * Set this frame's on-screen size compensation ({@code menu.height /
-     * viewportArea.h}). Call before the visual and stencil pass of the gizmo's
-     * viewport, with the same value for both, so the drawn gizmo and its pick
-     * hitbox stay the same constant on-screen size across editors.
-     */
     public void setViewportScale(float viewportScale)
     {
         this.viewportScale = viewportScale > 0F && Float.isFinite(viewportScale) ? viewportScale : 1F;
     }
+
     public boolean isEditing()
     {
         return this.currentTransform != null && this.currentTransform.isEditing();
@@ -251,11 +246,11 @@ public class Gizmo
         return this.isEditing() && this.currentTransform.isSphereRotate();
     }
 
-    /** World-space radius the rotate sphere was last drawn at ({@code 0} until rendered). */
     public float getSphereWorldRadius()
     {
         return this.hasLastRenderMatrix ? this.lastSphereLocalRadius : 0F;
     }
+
     public boolean computeScreenCenter(Matrix4f projection, float areaX, float areaY, float areaW, float areaH, Vector2f out)
     {
         if (!this.hasLastRenderMatrix)
@@ -279,6 +274,7 @@ public class Gizmo
 
         return true;
     }
+
     public float computeScreenRadius(Matrix4f projection, float areaX, float areaY, float areaW, float areaH)
     {
         if (!this.hasLastRenderMatrix || this.lastSphereLocalRadius <= 0F)
@@ -319,6 +315,7 @@ public class Gizmo
 
         return (float) Math.sqrt(maxSq);
     }
+
     public void renderSphereHighlight(UIContext context, Matrix4f projection, Area area)
     {
         if (!this.sphereHovered || !this.hasLastSphereMatrix || !this.isSphereInteractive()
@@ -482,6 +479,7 @@ public class Gizmo
         this.captureRenderMatrix(stack);
         stack.pop();
     }
+
     public void renderInterface(UIContext context, Matrix4f projection, Area area)
     {
         if (BBSRendering.isIrisShadowPass() || !this.hasLastRenderMatrix
@@ -1289,6 +1287,7 @@ public class Gizmo
             this.modeOrdinal = modeOrdinal;
         }
     }
+
     public static enum Handle
     {
         MOVE_X(STENCIL_X, Op.MOVE, Axis.X, null),

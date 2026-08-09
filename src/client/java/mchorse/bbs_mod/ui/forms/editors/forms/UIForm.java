@@ -53,24 +53,17 @@ public abstract class UIForm <T extends Form> extends UIPanelBase<UIFormPanel<T>
 
         return this.general;
     }
+
     public UIPropTransform getGizmoTransform()
     {
         return this.general;
     }
 
-    /** Matrix-cache key ({@code formPath[/bone]}) the gizmo transform maps to. */
     public String getGizmoBonePath()
     {
         return FormUtils.getPath(this.form);
     }
 
-    /**
-     * The animatable property backing {@link #getGizmoTransform()}, or null when the
-     * gizmo doesn't drive a single keyframable property. The film host points this
-     * property's runtime value at the object the gizmo perturbs, so its axis sampling
-     * (which renders the pose from the runtime values) sees the perturbation instead
-     * of collapsing to world axes on an animated bone.
-     */
     public BaseKeyframeFactoryValue<?> getGizmoProperty()
     {
         return null;
@@ -143,13 +136,12 @@ public abstract class UIForm <T extends Form> extends UIPanelBase<UIFormPanel<T>
 
     public void registerFilmPanels(Form form)
     {
-        /* Only the root form's anchor re-parents the entity in the scene, so the
-         * anchor editor tab is offered there and never on a sub-form (body part) */
         if (FormUtils.getRoot(form) == form)
         {
             this.registerFilmAnchorPanel();
         }
     }
+
     public void registerFilmAnchorPanel()
     {
         UIAnchorFormPanel panel = new UIAnchorFormPanel(this);

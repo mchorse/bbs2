@@ -117,6 +117,7 @@ public final class ModelPhysicsDebug
 
         return frames;
     }
+
     public static void renderStencil(MatrixStack stack, IModel model, MapType physicsData, StencilMap stencilMap, Form form)
     {
         if (!enabled || model == null || physicsData == null || stencilMap == null)

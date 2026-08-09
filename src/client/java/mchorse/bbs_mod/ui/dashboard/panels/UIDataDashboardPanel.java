@@ -712,6 +712,7 @@ public abstract class UIDataDashboardPanel <T extends ValueGroup> extends UICRUD
     {
         return this.topBarActions;
     }
+
     private void renderTopBarActions(UIContext context)
     {
         if (this.topBarActions == null || !this.topBarActions.isVisible())
@@ -827,6 +828,7 @@ public abstract class UIDataDashboardPanel <T extends ValueGroup> extends UICRUD
     {
         return this.dirty;
     }
+
     protected void renderSaveFlash(UIContext context)
     {
         if (this.saveIcon == null || !this.saveIcon.isVisible() || this.saveFlashStart == 0L)

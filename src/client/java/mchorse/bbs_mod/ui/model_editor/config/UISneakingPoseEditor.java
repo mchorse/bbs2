@@ -62,9 +62,9 @@ class UISneakingPoseEditor extends UIPoseEditor
     {
         super.pickBones(bones);
 
-        /* re-target the gizmo at the newly selected bone */
         this.refreshGizmoProxy();
     }
+
     private void refreshGizmoProxy()
     {
         ModelGroup group = this.getGizmoGroup();

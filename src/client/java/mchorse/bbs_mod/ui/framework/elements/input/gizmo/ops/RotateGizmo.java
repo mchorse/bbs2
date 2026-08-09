@@ -376,6 +376,7 @@ public class RotateGizmo implements GizmoGesture
 
         this.updateTrackball(ctx);
     }
+
     private void updateTrackball(GizmoContext ctx)
     {
         GizmoDragState state = ctx.dragState();

@@ -177,7 +177,6 @@ public class UIGizmoTransformEditor extends UIElement implements GizmoContext
         return this.getSpace() == TransformSpace.LOCAL;
     }
 
-    /** The editing space is shared between every transform panel and persists with the settings. */
     public TransformSpace getSpace()
     {
         TransformSpace[] values = TransformSpace.values();
@@ -195,10 +194,6 @@ public class UIGizmoTransformEditor extends UIElement implements GizmoContext
         this.setSpace(this.getSpace().next());
     }
 
-    /**
-     * Remember the space from before the first keybind operation of a chain
-     * and switch to world space, where every keybind operation starts.
-     */
     private void pushHotkeySpace()
     {
         if (this.spaceBeforeHotkeys == null)
@@ -209,7 +204,6 @@ public class UIGizmoTransformEditor extends UIElement implements GizmoContext
         this.setHotkeySpace(TransformSpace.WORLD);
     }
 
-    /** Put back the space from before the keybind operation (no-op for mouse drags). */
     private void popHotkeySpace()
     {
         this.pendingSpaceReanchor = false;
@@ -221,12 +215,6 @@ public class UIGizmoTransformEditor extends UIElement implements GizmoContext
         }
     }
 
-    /**
-     * Switch the shared space for the live keybind operation. The gizmo picks
-     * the new axes up only with the upcoming frame's render, so instead of
-     * anchoring against the stale ones the drag re-anchors in
-     * {@link #render(UIContext)} once that render has happened.
-     */
     private void setHotkeySpace(TransformSpace space)
     {
         if (this.getSpace() != space)
@@ -236,7 +224,6 @@ public class UIGizmoTransformEditor extends UIElement implements GizmoContext
         }
     }
 
-    /** The keybind space cycle (world → local → parent), stepped by repeating the axis key. */
     private static TransformSpace nextHotkeySpace(TransformSpace space)
     {
         if (space == TransformSpace.WORLD) return TransformSpace.LOCAL;
@@ -244,6 +231,7 @@ public class UIGizmoTransformEditor extends UIElement implements GizmoContext
 
         return TransformSpace.WORLD;
     }
+
     private Vector3f spaceTranslateDir(Axis axis)
     {
         Vector3f dir = new Vector3f();
@@ -655,6 +643,7 @@ public class UIGizmoTransformEditor extends UIElement implements GizmoContext
         this.session.begin(0, Axis.X, Axis.Y, RotateKind.AXIS, true, false, hotkeyMode, drag, context.mouseX, context.mouseY);
         this.finishEdit(context, () -> this.anchorRayDrag(context.mouseX, context.mouseY));
     }
+
     public void enableScaleAll(GizmoDrag drag, boolean hotkeyMode)
     {
         UIContext context = this.beginEdit();
@@ -1140,6 +1129,7 @@ public class UIGizmoTransformEditor extends UIElement implements GizmoContext
     {
         this.applyAxisRotation(value, this.session.trackballAxis == Axis.Y ? this.dragState.trackballRightLocal : this.dragState.trackballUpLocal);
     }
+
     public void applyAxisRotation(double degrees, Vector3f parentAxis)
     {
         if (parentAxis.lengthSquared() < 1.0E-8F)
@@ -1158,6 +1148,7 @@ public class UIGizmoTransformEditor extends UIElement implements GizmoContext
 
         this.setR(null, euler.x, euler.y, euler.z);
     }
+
     private void applyLocalBodyRotation(double degrees, Vector3f baseRotate)
     {
         float rad = MathUtils.toRad((float) degrees);
@@ -1505,6 +1496,7 @@ public class UIGizmoTransformEditor extends UIElement implements GizmoContext
 
         super.render(context);
     }
+
     private void renderHud(UIContext context)
     {
         if (!this.session.editing)

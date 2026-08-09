@@ -164,22 +164,24 @@ public class StateProperties extends ValueGroup
 
         return channel;
     }
+
     public KeyframeChannel getChannel(String key)
     {
         return this.properties.get(normalizeKey(key));
     }
 
-    /** Whether a channel is registered for the key (empty or not). */
     public boolean has(String key)
     {
         return this.properties.containsKey(normalizeKey(key));
     }
+
     public boolean isAnimated(String key)
     {
         KeyframeChannel channel = this.getChannel(key);
 
         return channel != null && !channel.isEmpty();
     }
+
     public void removeChannel(Form form, String key)
     {
         key = normalizeKey(key);
@@ -353,6 +355,7 @@ public class StateProperties extends ValueGroup
             this.resetChannel(form, value.getId());
         }
     }
+
     private void resetChannel(Form form, String id)
     {
         if (isWholePoseKey(id))

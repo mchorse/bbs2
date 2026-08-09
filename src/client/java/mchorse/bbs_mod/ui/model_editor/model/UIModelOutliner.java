@@ -109,6 +109,7 @@ public class UIModelOutliner
     {
         return CollectionUtils.getSafe(this.rows, this.tree.getIndex());
     }
+
     public ModelGroup getSelectedGroup()
     {
         Row row = this.getSelectedRow();
@@ -116,11 +117,6 @@ public class UIModelOutliner
         return row != null && row.isGroup() ? row.group : null;
     }
 
-    /**
-     * The group the gizmo edits within: the selected group, or the owning group
-     * of a selected cube or (non-external) mesh, so the element gizmo can walk to
-     * its frame. External mesh rows have no gizmo, so they report none.
-     */
     public ModelGroup getGizmoOwnerGroup()
     {
         Row row = this.getSelectedRow();
@@ -133,7 +129,6 @@ public class UIModelOutliner
         return row.group;
     }
 
-    /** Whether a pivoted element (a cube or a non-external mesh) is selected. */
     public boolean isPivotedElementSelected()
     {
         return this.getSelectedCube() != null || this.getGizmoMesh() != null;
@@ -153,7 +148,6 @@ public class UIModelOutliner
         return row == null ? null : row.mesh;
     }
 
-    /** The selected mesh the gizmo edits, or null when it's external (or none is selected). */
     public ModelMesh getGizmoMesh()
     {
         ModelMesh mesh = this.getSelectedMesh();
@@ -184,6 +178,7 @@ public class UIModelOutliner
 
         return row == null || row.mesh == null ? -1 : row.group.meshes.indexOf(row.mesh);
     }
+
     public void restoreSelection(String groupId, int cubeIndex, int meshIndex)
     {
         if (groupId == null)

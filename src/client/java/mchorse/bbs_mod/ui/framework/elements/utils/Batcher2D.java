@@ -640,6 +640,7 @@ public class Batcher2D
 
         this.text(text, x, y, color, shadow);
     }
+
     public void hoverLabel(UIContext context, Area area, String label)
     {
         int tw = this.font.getWidth(label);

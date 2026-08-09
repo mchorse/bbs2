@@ -160,8 +160,6 @@ public class UISection extends UIElement
             context.batcher.box(this.area.x, this.area.y, this.area.ex(), this.getHeaderBottom(), Colors.setA(Colors.WHITE, HOVER_HIGHLIGHT_ALPHA));
         }
 
-        /* The block is the raised (light) surface, so inputs inside it drop to the deep surface to
-         * stay readable - mirroring how the film editor scopes lightInputs for its dark panels. */
         boolean lightInputs = BBSColors.lightInputs;
 
         BBSColors.lightInputs = false;
@@ -188,25 +186,17 @@ public class UISection extends UIElement
         context.batcher.textShadow(label, header.x, header.my() - font.getHeight() / 2, title.color);
     }
 
-    /**
-     * Draw the fold arrow centred at {@code cx}/{@code cy}: a down arrow when open, a right
-     * arrow when collapsed.
-     */
     private void renderArrow(UIContext context, float cx, float cy)
     {
         context.batcher.icon(this.expanded ? Icons.ARROW_SMALL_DOWN : Icons.ARROW_SMALL, Colors.WHITE, cx, cy, 0.5F, 0.5F);
     }
+
     private boolean isHeaderHovered(UIContext context)
     {
         return context.mouseX >= this.area.x && context.mouseX < this.area.ex()
             && context.mouseY >= this.area.y && context.mouseY < this.getHeaderBottom();
     }
 
-    /**
-     * How far down the header's clickable band reaches: to the top of the fields when expanded (so it
-     * also covers the gap that {@link #FIELDS_TOP_MARGIN} opens below the title), or the whole section
-     * when collapsed (no fields, so the entire block toggles).
-     */
     private int getHeaderBottom()
     {
         return this.title.area.ey() + UIConstants.MARGIN + 1;

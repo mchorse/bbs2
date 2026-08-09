@@ -71,6 +71,7 @@ public class OpenALRecorder implements Runnable
     {
         this.running = false;
     }
+
     public void cancel()
     {
         this.cancelled = true;

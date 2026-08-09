@@ -200,7 +200,6 @@ public abstract class UIFormPanel <T extends Form> extends UIElement
         return field;
     }
 
-    /** Escape hatch for fields whose displayed value isn't the property's own type. */
     protected <V, E extends UIElement> E animate(E field, Supplier<? extends BaseKeyframeFactoryValue<? extends V>> property, Supplier<Boolean> busy, Consumer<? super V> display)
     {
         this.decorateAnimatable(field, property);
@@ -208,10 +207,12 @@ public abstract class UIFormPanel <T extends Form> extends UIElement
 
         return field;
     }
+
     private <V> void sync(UIElement field, Supplier<Boolean> busy, Supplier<? extends BaseKeyframeFactoryValue<? extends V>> property, Consumer<? super V> display)
     {
         field.add(new Sync<>(new FormBinding<>(property), busy, display));
     }
+
     private class FormBinding <V> implements IBinding<V>
     {
         private final Supplier<? extends BaseKeyframeFactoryValue<? extends V>> property;
@@ -248,6 +249,7 @@ public abstract class UIFormPanel <T extends Form> extends UIElement
             return bindingCursor.getCursor();
         }
     }
+
     protected UIPropTransform animate(UIPropTransform field, Supplier<? extends BaseKeyframeFactoryValue<Transform>> property)
     {
         this.decorateAnimatable(field, property);
@@ -299,6 +301,7 @@ public abstract class UIFormPanel <T extends Form> extends UIElement
 
         return field;
     }
+
     private void retarget(UIPropTransform field, BaseKeyframeFactoryValue<Transform> resolved)
     {
         IFormFieldBinding binding = this.getFieldBinding();

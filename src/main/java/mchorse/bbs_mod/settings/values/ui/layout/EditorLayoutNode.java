@@ -744,6 +744,7 @@ public abstract class EditorLayoutNode
 
         return zone;
     }
+
     public static float[] dropPreviewRect(int zone)
     {
         switch (zone)

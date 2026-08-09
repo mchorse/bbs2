@@ -193,6 +193,7 @@ public class ScaleGizmo implements GizmoGesture
             if (all || currentAxis == Axis.Z) s.z *= ratio;
         }
     }
+
     private void applyAll(GizmoContext ctx, int mouseX, int mouseY)
     {
         GizmoDragState state = ctx.dragState();

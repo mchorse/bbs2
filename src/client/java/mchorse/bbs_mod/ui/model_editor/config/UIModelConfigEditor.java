@@ -166,6 +166,7 @@ public class UIModelConfigEditor extends UIPanelBase<UIScrollView> implements IM
     {
         this.setVisible(false);
     }
+
     private ModelGroup getGizmoGroup()
     {
         ModelGroup slotGroup = this.getSlotGizmoGroup();
@@ -173,10 +174,6 @@ public class UIModelConfigEditor extends UIPanelBase<UIScrollView> implements IM
         return slotGroup != null ? slotGroup : this.getPoseGizmoGroup();
     }
 
-    /**
-     * The transform editor the viewport gizmo drives in configuration mode: the
-     * active armor/item slot's, or the sneaking pose's.
-     */
     private UIGizmoTransformEditor getGizmoTransform()
     {
         return this.isSlotGizmoActive() ? this.getSlotGizmo() : this.getPoseGizmo();
@@ -438,6 +435,7 @@ public class UIModelConfigEditor extends UIPanelBase<UIScrollView> implements IM
         this.poseView = this.tab(UIKeys.MODEL_EDITOR_CONFIG_SNEAKING_POSE, Icons.POSE);
         this.poseView.add(this.poseEditor);
     }
+
     private UIScrollView tab(IKey title, Icon icon)
     {
         UIScrollView view = new UIScrollView();
@@ -484,10 +482,12 @@ public class UIModelConfigEditor extends UIPanelBase<UIScrollView> implements IM
         this.getContext().replaceContextMenu(menu);
         menu.set(current);
     }
+
     public boolean isSneakingPoseSelected()
     {
         return this.view == this.poseView;
     }
+
     public UIGizmoTransformEditor getPoseGizmo()
     {
         return this.isSneakingPoseSelected() ? this.poseEditor.getGizmo() : null;
@@ -498,22 +498,27 @@ public class UIModelConfigEditor extends UIPanelBase<UIScrollView> implements IM
     {
         return this.isSneakingPoseSelected() ? this.poseEditor.getGizmoGroup() : null;
     }
+
     public void selectPoseBone(String bone)
     {
         this.poseEditor.selectBone(bone);
     }
+
     public boolean isArmorSelected()
     {
         return this.view == this.armorView;
     }
+
     public boolean isItemsSelected()
     {
         return this.view == this.itemsView;
     }
+
     public boolean isBonesSelected()
     {
         return this.view == this.bonesView;
     }
+
     public boolean isFirstPersonSelected()
     {
         return this.view == this.fpView;
@@ -554,6 +559,7 @@ public class UIModelConfigEditor extends UIPanelBase<UIScrollView> implements IM
 
         return null;
     }
+
     public UIGizmoTransformEditor getSlotGizmo()
     {
         UISlotEditor editor = this.getActiveSlotEditor();

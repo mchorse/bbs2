@@ -32,6 +32,7 @@ public abstract class UIModelAnimationFormPanel extends UIFormPanel<ModelForm>
     {
         return false;
     }
+
     protected UIFilmPanel getFilmPanel()
     {
         UIContext context = this.getContext();
@@ -45,6 +46,7 @@ public abstract class UIModelAnimationFormPanel extends UIFormPanel<ModelForm>
 
         return panels.isEmpty() ? null : panels.get(0);
     }
+
     protected class TargetSection
     {
         public final UISection section;
@@ -142,6 +144,7 @@ public abstract class UIModelAnimationFormPanel extends UIFormPanel<ModelForm>
                 UIModelAnimationFormPanel.this.editValue(resolved, mutator);
             }
         }
+
         private void retargetTransform()
         {
             IFormFieldBinding binding = UIModelAnimationFormPanel.this.getFieldBinding();
