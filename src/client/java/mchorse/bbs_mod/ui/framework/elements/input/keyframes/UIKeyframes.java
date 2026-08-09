@@ -69,17 +69,6 @@ public class UIKeyframes extends UIElement
     /** Number format of the operation cursor cards: trims trailing zeros, dot decimal separator. */
     private static final DecimalFormat CARD_FORMAT = createCardFormat();
 
-    private static DecimalFormat createCardFormat()
-    {
-        DecimalFormat format = new DecimalFormat("#.##");
-
-        format.setRoundingMode(RoundingMode.HALF_EVEN);
-        format.setGroupingUsed(false);
-        format.setDecimalFormatSymbols(new DecimalFormatSymbols(Locale.ENGLISH));
-
-        return format;
-    }
-
     /* Editing states */
 
     private boolean selecting;
@@ -130,6 +119,18 @@ public class UIKeyframes extends UIElement
     /* The keyframe hovered for the value preview tooltip, and its point's screen-space anchor */
     private Keyframe previewKeyframe;
     private final Area previewArea = new Area();
+    private int labelsWidth = 120;
+
+    private static DecimalFormat createCardFormat()
+    {
+        DecimalFormat format = new DecimalFormat("#.##");
+
+        format.setRoundingMode(RoundingMode.HALF_EVEN);
+        format.setGroupingUsed(false);
+        format.setDecimalFormatSymbols(new DecimalFormatSymbols(Locale.ENGLISH));
+
+        return format;
+    }
 
     public UIKeyframes(Consumer<Keyframe> callback)
     {
@@ -138,9 +139,10 @@ public class UIKeyframes extends UIElement
         this.labelResizer = new UIDraggable((context) ->
         {
             int w = context.mouseX - this.area.x;
-            BBSSettings.editorLayoutSettings.setKeyframeLabelWidth(w);
+
+            this.setLabelsWidth(w);
             this.resize();
-            /* Notify parents so e.g. replay editor can sync its category bar width */
+
             for (UIElement p = this.getParent(); p != null; p = p.getParent())
             {
                 p.resize();
@@ -390,9 +392,14 @@ public class UIKeyframes extends UIElement
         }
     }
 
+    public void setLabelsWidth(int labelsWidth)
+    {
+        this.labelsWidth = MathUtils.clamp(labelsWidth, 40, 400);
+    }
+
     public int getLabelWidth()
     {
-        return BBSSettings.editorLayoutSettings.getKeyframeLabelWidth();
+        return this.labelsWidth;
     }
 
     public UIKeyframes single()
@@ -877,6 +884,7 @@ public class UIKeyframes extends UIElement
 
         this.getGraph().pickSelected();
     }
+
     private void simplifyKeyframes()
     {
         for (UIKeyframeSheet sheet : this.getGraph().getSheets())
@@ -1247,6 +1255,7 @@ public class UIKeyframes extends UIElement
     {
         return this.navigating;
     }
+
     public boolean isDraggingKeyframes()
     {
         return this.dragging == 1 && this.draggingData != null;
@@ -1269,18 +1278,13 @@ public class UIKeyframes extends UIElement
         this.dopeSheet.addElement(element);
     }
 
-    /**
-     * A keyframe the user deliberately pointed at: clicked without dragging (a
-     * plain selection click, fired on release only when the press never became
-     * a drag) or just created through the Ctrl+click gesture. Distinct from
-     * {@link #callback}, which fires on mouse-down before a drag is known.
-     */
     public UIKeyframes onClick(Consumer<Keyframe> clickCallback)
     {
         this.clickCallback = clickCallback;
 
         return this;
     }
+
     public UIKeyframes highlighted(Predicate<UIKeyframeSheet> highlighted)
     {
         this.highlighted = highlighted;
@@ -1434,13 +1438,6 @@ public class UIKeyframes extends UIElement
 
             if (context.mouseButton == 0 && this.isRulerScrubZone(context))
             {
-                /* The ruler/preview band at the top of the dope sheet is a
-                 * scrub-only zone: keyframe rows begin just below it and slide
-                 * under it when the sheet is scrolled, so a press there must
-                 * never grab a keyframe. Shift still begins a marquee selection
-                 * (which grabs no keyframe either, so the band stays safe); a
-                 * plain press arms a cursor scrub instead, the same way an
-                 * empty-space press does (moveNoKeyframes). */
                 if (Window.isShiftPressed())
                 {
                     this.selecting = true;
@@ -1474,6 +1471,7 @@ public class UIKeyframes extends UIElement
 
         return super.subMouseClicked(context);
     }
+
     private boolean isRulerScrubZone(UIContext context)
     {
         return context.mouseY < TimelineRulerRenderer.getRulerBottom(this.graphArea);
@@ -1508,9 +1506,6 @@ public class UIKeyframes extends UIElement
 
             if (created != null && this.clickCallback != null)
             {
-                /* Creating a keyframe points the user at its track just like a
-                 * plain click does, so the host gets to focus its property
-                 * editor on the fresh keyframe as well */
                 this.clickCallback.accept(created);
             }
         }
@@ -1520,7 +1515,6 @@ public class UIKeyframes extends UIElement
     {
         if (this.currentGraph.getSelected() != null && !Window.isShiftPressed())
         {
-            /* Duplicate */
             int tick = (int) Math.round(this.fromGraphX(context.mouseX));
 
             this.pasteKeyframes(this.parseKeyframes(this.serializeKeyframes()), tick, context.mouseY);
@@ -1528,21 +1522,15 @@ public class UIKeyframes extends UIElement
             return;
         }
 
-        /* Select a column */
         this.currentGraph.selectByX(context.mouseX);
     }
 
     private void pickOrStartSelectingKeyframes(UIContext context)
     {
-        /* Picking keyframe or initiating selection */
         Pair<Keyframe, KeyframeType> pair = this.currentGraph.findKeyframe(context.mouseX, context.mouseY);
         Keyframe found = pair == null ? null : pair.a;
         boolean shift = Window.isShiftPressed();
 
-        /* A found keyframe whose channel is no longer in any sheet (stale/orphaned after a rebuild)
-         * has no selection to join and nothing to drag: treat it as a miss so nothing downstream
-         * dereferences its missing sheet. Summary hits resolve their sheet through the group, so
-         * they're exempt. */
         if (found != null && pair.b != KeyframeType.SUMMARY && this.currentGraph.getSheet(found) == null)
         {
             pair = null;
@@ -1595,9 +1583,6 @@ public class UIKeyframes extends UIElement
             this.dragging = 0;
             this.draggingData = pair;
 
-            /* Bezier handles anchor the drag to the pressed keyframe itself; regular and
-             * summary presses anchor to the first selected keyframe (what getSelected()
-             * returns), which the graphs' setTick() uses as the reference for the delta */
             if (pair != null && (pair.b == KeyframeType.LEFT_HANDLE || pair.b == KeyframeType.RIGHT_HANDLE))
             {
                 found = pair.a;
@@ -1733,6 +1718,7 @@ public class UIKeyframes extends UIElement
         this.currentGraph.renderTopmostKeyframes(context);
         this.renderOperationCard(context);
     }
+
     private void updateKeyframeTooltip(UIContext context)
     {
         this.previewKeyframe = null;
@@ -1797,6 +1783,7 @@ public class UIKeyframes extends UIElement
 
         super.renderTooltip(context, area);
     }
+
     private void renderOperationCard(UIContext context)
     {
         String label = null;
@@ -1845,6 +1832,7 @@ public class UIKeyframes extends UIElement
 
         return max - min;
     }
+
     private String getStackCard(UIContext context)
     {
         float min = Float.MAX_VALUE;

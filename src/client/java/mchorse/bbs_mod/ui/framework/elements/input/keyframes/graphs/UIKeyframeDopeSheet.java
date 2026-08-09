@@ -24,8 +24,8 @@ import mchorse.bbs_mod.utils.CollectionUtils;
 import mchorse.bbs_mod.utils.MathUtils;
 import mchorse.bbs_mod.utils.Pair;
 import mchorse.bbs_mod.utils.colors.Colors;
-import mchorse.bbs_mod.utils.keyframes.KeyframeChannel;
 import mchorse.bbs_mod.utils.keyframes.Keyframe;
+import mchorse.bbs_mod.utils.keyframes.KeyframeChannel;
 import mchorse.bbs_mod.utils.keyframes.KeyframeShape;
 import net.minecraft.client.render.BufferBuilder;
 import net.minecraft.client.render.Tessellator;
@@ -42,7 +42,6 @@ public class UIKeyframeDopeSheet implements IUIKeyframeGraph
     private static final int INDENT_DEPTH_STEP = 4;
     private static final float TRACK_BAR_ALPHA = 0.3F;
 
-    /** Track-name column layout: left text indent, right padding, right-side icon slot, text/icon gap. */
     private static final int LABEL_TEXT_LEFT = 5;
     private static final int LABEL_RIGHT_PAD = 2;
     private static final int LABEL_ICON_SIZE = 16;
@@ -55,7 +54,6 @@ public class UIKeyframeDopeSheet implements IUIKeyframeGraph
     private Map<UIKeyframeSheet, Integer> sheetYCache = new HashMap<>();
     private Map<UIKeyframeGroup, Integer> groupYCache = new HashMap<>();
     private UIKeyframeSheet lastSheet;
-    /** Anchor row for Shift-click range selection of channel rows (see {@link #selectRow}). */
     private UIKeyframeSheet selectionAnchor;
     private Map<UIKeyframeElement, UIKeyframeGroup> parents = new HashMap<>();
 
@@ -552,6 +550,7 @@ public class UIKeyframeDopeSheet implements IUIKeyframeGraph
 
         return null;
     }
+
     public UIKeyframeGroup getHoveredGroup(int mouseY)
     {
         UIKeyframeGroup group = this.getGroup(mouseY);
@@ -573,13 +572,13 @@ public class UIKeyframeDopeSheet implements IUIKeyframeGraph
         return this.getDopeSheetY() + (y == null ? 0 : y);
     }
 
-    /** Left edge of the right-side edit strip, kept clear of the scrollbar when there is one. */
     private int getEditStripX()
     {
         int scrollbar = this.dopeSheet.hasScrollbar() ? this.dopeSheet.getScrollbarWidth() : 0;
 
         return this.keyframes.graphArea.ex() - scrollbar - KeyframeEditStrip.WIDTH;
     }
+
     private UIKeyframeSheet getEditStripSheet(UIContext context)
     {
         Area area = this.keyframes.graphArea;
@@ -804,6 +803,7 @@ public class UIKeyframeDopeSheet implements IUIKeyframeGraph
 
         return false;
     }
+
     private void selectRow(UIKeyframeSheet sheet)
     {
         boolean ctrl = Window.isCtrlPressed();
@@ -1364,6 +1364,7 @@ public class UIKeyframeDopeSheet implements IUIKeyframeGraph
         this.renderSummary(context, builder, matrix, area, group, y);
         context.batcher.flushColorBatch(builder);
     }
+
     private void renderSummary(UIContext context, BufferBuilder builder, Matrix4f matrix, Area area, UIKeyframeGroup group, int y)
     {
         if (y + this.trackHeight < area.y || y > area.ey())

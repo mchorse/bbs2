@@ -14,55 +14,11 @@ import java.util.function.Supplier;
 
 public class ValueEditorLayout extends BaseValue
 {
-    public enum FilmEditor
-    {
-        CAMERA("camera"),
-        REPLAY("replay");
-
-        public final String id;
-
-        FilmEditor(String id)
-        {
-            this.id = id;
-        }
-    }
-
-    private static class LayoutState
-    {
-        private EditorLayoutNode root;
-        private final List<SplitterNode> splitters = new ArrayList<>();
-        private final Supplier<EditorLayoutNode> defaultSupplier;
-
-        public LayoutState(EditorLayoutNode root, Supplier<EditorLayoutNode> defaultSupplier)
-        {
-            this.defaultSupplier = defaultSupplier;
-            this.setRoot(root);
-        }
-
-        public EditorLayoutNode getRoot()
-        {
-            return this.root;
-        }
-
-        public List<SplitterNode> getSplitters()
-        {
-            return this.splitters;
-        }
-
-        public void setRoot(EditorLayoutNode root)
-        {
-            this.root = root == null ? this.defaultSupplier.get() : root;
-            this.splitters.clear();
-            EditorLayoutNode.collectSplitters(this.root, this.splitters);
-        }
-    }
-
     private final LayoutState filmLayout = new LayoutState(EditorLayoutNode.defaultFilmLayout(), EditorLayoutNode::defaultFilmLayout);
     private final EnumMap<FilmEditor, LayoutState> filmEditorLayouts = new EnumMap<>(FilmEditor.class);
     private boolean separateFilmLayouts;
     private final LayoutState particleLayout = new LayoutState(EditorLayoutNode.defaultParticleLayout(), EditorLayoutNode::defaultParticleLayout);
     private float stateEditorSizeV = 0.25F;
-    private int keyframeLabelWidth = 120;
 
     public ValueEditorLayout(String id)
     {
@@ -106,12 +62,6 @@ public class ValueEditorLayout extends BaseValue
         return this.separateFilmLayouts;
     }
 
-    /**
-     * Toggle whether the camera and replay editors keep their own layouts. There are only two editors,
-     * so this is a single flag rather than a per-editor binding. When separation is turned off, the
-     * editor the user is currently looking at ({@code collapseTo}) becomes the shared layout, so the
-     * arrangement in front of them doesn't jump.
-     */
     public void setFilmLayoutsSeparate(boolean separate, FilmEditor collapseTo)
     {
         if (separate == this.separateFilmLayouts)
@@ -143,16 +93,6 @@ public class ValueEditorLayout extends BaseValue
         return MathUtils.clamp(this.stateEditorSizeV, 0.1F, 0.9F);
     }
 
-    public int getKeyframeLabelWidth()
-    {
-        return MathUtils.clamp(this.keyframeLabelWidth, 40, 400);
-    }
-
-    public void setKeyframeLabelWidth(int keyframeLabelWidth)
-    {
-        BaseValue.edit(this, (v) -> this.keyframeLabelWidth = MathUtils.clamp(keyframeLabelWidth, 40, 400));
-    }
-
     /* Particle editor layout (separate tree from the film editors). */
 
     public EditorLayoutNode getParticleLayoutRoot()
@@ -165,7 +105,6 @@ public class ValueEditorLayout extends BaseValue
         BaseValue.edit(this, (v) -> this.particleLayout.setRoot(root));
     }
 
-    /* One tree with no per-editor forking (unlike the film layouts), so reads and writes share this. */
     public List<SplitterNode> getParticleSplitters()
     {
         return this.particleLayout.getSplitters();
@@ -179,15 +118,10 @@ public class ValueEditorLayout extends BaseValue
         this.putFilmLayoutData(data);
         data.put("particle_layout", this.particleLayout.getRoot().toData());
         data.putFloat("state_editor_size_v", this.stateEditorSizeV);
-        data.putInt("keyframe_label_width", this.keyframeLabelWidth);
+
         return data;
     }
 
-    /**
-     * Serialize the whole film-layout state (shared layout, both per-editor layouts and the separation
-     * flag) into a fresh map. Shared by {@link #toData()} and the layout presets, so a preset is a full
-     * snapshot of both editors rather than just the currently active one.
-     */
     public MapType toFilmLayoutData()
     {
         MapType data = new MapType();
@@ -239,15 +173,9 @@ public class ValueEditorLayout extends BaseValue
             this.readFilmLayoutData(map);
 
             this.stateEditorSizeV = map.getFloat("state_editor_size_v", 0.25F);
-            this.keyframeLabelWidth = map.getInt("keyframe_label_width", 120);
         }
     }
 
-    /**
-     * Restore the whole film-layout state from a map (a full settings load or a layout preset).
-     * Doesn't notify listeners; use {@link #applyFilmLayoutData(MapType)} when applying a preset at
-     * runtime so the change is saved.
-     */
     public void readFilmLayoutData(MapType map)
     {
         this.resetFilmLayouts();
@@ -306,7 +234,6 @@ public class ValueEditorLayout extends BaseValue
         }
         else
         {
-            /* Migrate legacy saves that stored a per-editor binding map instead of the single flag. */
             MapType legacyBindings = map.getMap("film_editor_layout_bindings");
 
             for (FilmEditor editor : FilmEditor.values())
@@ -321,13 +248,11 @@ public class ValueEditorLayout extends BaseValue
         }
     }
 
-    /** Apply film-layout state from a preset, notifying listeners so the settings are persisted. */
     public void applyFilmLayoutData(MapType map)
     {
         BaseValue.edit(this, (v) -> this.readFilmLayoutData(map));
     }
 
-    /* Bound editors reuse the shared layout until the first layout write creates a local copy. */
     private LayoutState getFilmLayoutState(FilmEditor editor, boolean forWrite)
     {
         if (!this.separateFilmLayouts || editor == null)
@@ -353,17 +278,11 @@ public class ValueEditorLayout extends BaseValue
         this.separateFilmLayouts = false;
     }
 
-    /** Reset the film layout to the built-in default snapshot (the "Reset layout" action). */
     public void resetFilmLayoutToDefault()
     {
         BaseValue.edit(this, (v) -> this.installDefaultFilmLayouts());
     }
 
-    /**
-     * Install the default film-layout snapshot: separate camera and replay layouts (their own
-     * {@link EditorLayoutNode#defaultFilmCameraLayout()} / {@link EditorLayoutNode#defaultFilmReplayLayout()}),
-     * over the shared layout as the base.
-     */
     private void installDefaultFilmLayouts()
     {
         this.filmLayout.setRoot(EditorLayoutNode.defaultFilmLayout());
@@ -378,5 +297,48 @@ public class ValueEditorLayout extends BaseValue
         EditorLayoutNode copy = EditorLayoutNode.fromData((root == null ? EditorLayoutNode.defaultFilmLayout() : root).toData());
 
         return copy == null ? EditorLayoutNode.defaultFilmLayout() : copy;
+    }
+
+    public enum FilmEditor
+    {
+        CAMERA("camera"),
+        REPLAY("replay");
+
+        public final String id;
+
+        FilmEditor(String id)
+        {
+            this.id = id;
+        }
+    }
+
+    private static class LayoutState
+    {
+        private EditorLayoutNode root;
+        private final List<SplitterNode> splitters = new ArrayList<>();
+        private final Supplier<EditorLayoutNode> defaultSupplier;
+
+        public LayoutState(EditorLayoutNode root, Supplier<EditorLayoutNode> defaultSupplier)
+        {
+            this.defaultSupplier = defaultSupplier;
+            this.setRoot(root);
+        }
+
+        public EditorLayoutNode getRoot()
+        {
+            return this.root;
+        }
+
+        public List<SplitterNode> getSplitters()
+        {
+            return this.splitters;
+        }
+
+        public void setRoot(EditorLayoutNode root)
+        {
+            this.root = root == null ? this.defaultSupplier.get() : root;
+            this.splitters.clear();
+            EditorLayoutNode.collectSplitters(this.root, this.splitters);
+        }
     }
 }

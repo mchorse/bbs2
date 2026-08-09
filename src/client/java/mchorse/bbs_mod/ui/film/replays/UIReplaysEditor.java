@@ -25,7 +25,6 @@ import mchorse.bbs_mod.forms.forms.Form;
 import mchorse.bbs_mod.forms.forms.ModelForm;
 import mchorse.bbs_mod.forms.renderers.ModelFormRenderer;
 import mchorse.bbs_mod.graphics.window.Window;
-
 import mchorse.bbs_mod.l10n.keys.IKey;
 import mchorse.bbs_mod.resources.Link;
 import mchorse.bbs_mod.settings.values.base.BaseKeyframeFactoryValue;
@@ -510,11 +509,6 @@ public class UIReplaysEditor extends UIElement
         }
     }
 
-    /**
-     * Move the replay to a world-space position (the film's relative
-     * coordinates get subtracted before storing): auto-keys at the cursor when
-     * the position is animated, sets the static position otherwise.
-     */
     public void moveReplay(double x, double y, double z)
     {
         if (this.getReplay() != null)
@@ -526,12 +520,14 @@ public class UIReplaysEditor extends UIElement
             UIFieldBinding.set(this.filmPanel, this.getReplay().props.z, z - relative.z);
         }
     }
+
     public void focusTrack(BaseKeyframeFactoryValue<?> property)
     {
         this.filmPanel.showPanel(this);
         this.filmPanel.activateDopesheetPanel();
         this.pendingReveal = property;
     }
+
     public void focusClipTrack(BaseKeyframeFactoryValue<?> property)
     {
         this.filmPanel.activateDopesheetPanel();
@@ -563,6 +559,7 @@ public class UIReplaysEditor extends UIElement
 
         this.keyframeEditor.view.getXAxis().shiftIntoMiddle(cursor);
     }
+
     public void insertAndFocusKeyframe(String sheetId, float tick)
     {
         this.reconcile();
@@ -1105,6 +1102,7 @@ public class UIReplaysEditor extends UIElement
 
         return replay == null ? null : this.activeAnimation().get(FormUtils.getPropertyPath(property));
     }
+
     public void reconcile()
     {
         FilmEditorContext state = this.filmPanel.getEditorState();
@@ -1138,6 +1136,7 @@ public class UIReplaysEditor extends UIElement
             this.pendingReveal = null;
         }
     }
+
     private boolean buildSheets(boolean replayMode)
     {
         if (replayMode ? !this.replaySheetsDirty : !this.clipSheetsDirty)
@@ -1173,6 +1172,7 @@ public class UIReplaysEditor extends UIElement
 
         this.resize();
     }
+
     private void putSheetsAway(UIKeyframeEditor editor, boolean shown)
     {
         if (editor != null)
@@ -1182,12 +1182,6 @@ public class UIReplaysEditor extends UIElement
         }
     }
 
-    /**
-     * Swap a freshly built dope sheet in for the one it replaces, carrying over what the old
-     * one had: its time viewport (both are the same flavor, so the axis means the same thing)
-     * and, through the channels, its selection. A first build has nothing to carry and starts
-     * from a fresh view.
-     */
     private UIKeyframeEditor replaceSheets(UIKeyframeEditor previous, UIKeyframeEditor editor)
     {
         if (editor != null)
@@ -1301,6 +1295,7 @@ public class UIReplaysEditor extends UIElement
             }
         }
     }
+
     private boolean isEditedTrack(UIKeyframeSheet sheet)
     {
         if (sheet.property == null)
@@ -1312,6 +1307,7 @@ public class UIReplaysEditor extends UIElement
 
         return formEditor != null && sheet.property == formEditor.getEditedProperty();
     }
+
     public void addEditedKeyframeToSelection(KeyframeChannel<?> channel, Keyframe<?> keyframe, boolean inserted)
     {
         if (this.replaySheets != null)
@@ -1382,12 +1378,10 @@ public class UIReplaysEditor extends UIElement
 
         editor.full(this);
         editor.setUndoId("clip_keyframe_editor");
+        editor.view.setLabelsWidth(80);
         editor.view.helpKey("film.timeline.keyframes");
         editor.view.rulerRenderer((context) -> renderRuler(context, editor.view, this.filmPanel.cameraEditor, this.film.camera, clip.tick.get()));
         editor.view.duration(() -> clip.duration.get());
-
-        /* The editor exists even with no tracks: this is where the clip's first one gets added.
-         * Both share one order and the sort is stable, so they come out in this order. */
         editor.view.context((menu) ->
         {
             menu.action(Icons.ADD, UIKeys.FILM_ADD_KEYFRAME, this::openAddKeyframeMenu).order(-2);
@@ -1445,8 +1439,6 @@ public class UIReplaysEditor extends UIElement
             sections.get(sectionOf(sheet)).add(sheet);
         }
 
-        /* The editor exists even with no tracks: the timeline's context menu is
-         * where the first keyframe track gets added */
         {
             UIKeyframeEditor editor = new UIKeyframeEditor((consumer) -> new UIFilmKeyframes(this.filmPanel.cameraEditor, consumer).absolute(), this::focusPickedKeyframe);
 
@@ -1464,12 +1456,6 @@ public class UIReplaysEditor extends UIElement
             {
                 UIKeyframeSheet sheet = editor.view.getGraph().getSheet(this.getContext().mouseY);
 
-                /* Pinned above the keyframe editor's own actions (default order is -1). The
-                 * timeline context menu removes the track under the cursor from the source: a
-                 * replay property drops its embedded track, a form/model sub-track drops its
-                 * channel from the replay's animation cluster. */
-                /* These share one order, and the sort behind it is stable, so they come out in the
-                 * order they go in here */
                 menu.action(Icons.ADD, UIKeys.FILM_ADD_KEYFRAME, this::openAddKeyframeMenu).order(-2);
 
                 if (sheet != null)
@@ -1481,7 +1467,6 @@ public class UIReplaysEditor extends UIElement
 
                 if (this.getReplay().form.get() instanceof ModelForm modelForm)
                 {
-                    /* Baking a model animation is offered on the pose tree's bone tracks */
                     if (sheet != null && sheet.property != null && sheet.property.getParent() instanceof ValuePoseTree)
                     {
                         Form sheetForm = FormUtils.getForm(sheet.property);
@@ -1516,14 +1501,8 @@ public class UIReplaysEditor extends UIElement
                 }
             });
 
-            /* Same element as the time-flip Ctrl + F: within one manager the longer combo
-             * wins the match, so this doesn't get shadowed by it */
             editor.view.keys().register(Keys.KEYFRAMES_FLIP_POSE, this::flipPoseKeyframes).category(UIKeys.KEYFRAMES_KEYS_CATEGORY);
 
-            /* Every non-empty section becomes one or more collapsible groups: a body
-             * part's tracks split into their own "<Section> (<path>)" group instead of
-             * mixing into the main form's, keeping the section's color and order. Each
-             * group's collapsed state is remembered (persisted globally) on its own. */
             for (Map.Entry<TimelineSection, List<UIKeyframeSheet>> entry : sections.entrySet())
             {
                 TimelineSection section = entry.getKey();
@@ -1537,9 +1516,6 @@ public class UIReplaysEditor extends UIElement
 
                     if (group == null || !path.equals(groupPath))
                     {
-                        /* Add a group only once it's fully populated: addElement flattens the
-                         * group's children into the sheet list at call time, so registering an
-                         * empty group would leave its sheets out and break selection lookups. */
                         if (group != null)
                         {
                             editor.view.addElement(group);
@@ -1562,11 +1538,6 @@ public class UIReplaysEditor extends UIElement
         }
     }
 
-    /**
-     * Build a collapsible dope-sheet group for one section and form. The main form uses the plain
-     * section label (e.g. "Pose"); a body part gets its own group tagged with its path (e.g.
-     * "Pose (0)"), keeping the section's color, with its collapse state remembered separately.
-     */
     private UIKeyframeGroup createSectionGroup(TimelineSection section, String path)
     {
         boolean bodyPart = !path.isEmpty();
@@ -1579,13 +1550,6 @@ public class UIReplaysEditor extends UIElement
         return group;
     }
 
-    /**
-     * Take in a pasted track the timeline has no row for. Form animation lives
-     * in the replay's cluster, so its channel can be attached on demand - which
-     * is what lets a whole pose be pasted onto a replay that has no bone tracks
-     * yet. The leaf is materialized first: a form that was never posed has no
-     * bone child to resolve the path against.
-     */
     private boolean pasteMissingTrack(String id, UIKeyframes.PastedKeyframes pasted, float offset)
     {
         Replay replay = this.getReplay();
@@ -1616,18 +1580,6 @@ public class UIReplaysEditor extends UIElement
         return true;
     }
 
-    /**
-     * Remove the keyframe track of the row under the cursor from the source,
-     * mirroring the two {@link UIKeys#FILM_PROPERTY_TRACK_REMOVE} paths of the
-     * field bindings. A form or model sub-track (its owning form resolves through
-     * the sheet's form or the property's ancestry) lives in the replay's animation
-     * cluster keyed by the sheet id, so it drops via {@link ReplayKeyframes#removeChannel};
-     * a replay-level property (position, equipment, name tag, ...) keeps an embedded
-     * track it drops via {@link BaseKeyframeFactoryValue#removeTrack}.
-     *
-     * <p>Serves both dope sheets: a camera clip's property has no owning form either, so it
-     * takes the embedded-track path unchanged.</p>
-     */
     private void removeTrack(UIKeyframeSheet sheet)
     {
         if (sheet == null)
@@ -1653,6 +1605,7 @@ public class UIReplaysEditor extends UIElement
 
         this.filmPanel.getEditorState().markTracksChanged();
     }
+
     private void openInsertSpaceOverlay()
     {
         if (this.film == null)
@@ -1684,7 +1637,6 @@ public class UIReplaysEditor extends UIElement
         }
     }
 
-    /** The replay-level display properties (name tag, shadow) that have tracks. */
     private void collectDisplaySheets(List<UIKeyframeSheet> sheets)
     {
         for (BaseKeyframeFactoryValue<?> property : this.getReplay().getDisplayProperties())
@@ -1703,7 +1655,6 @@ public class UIReplaysEditor extends UIElement
         this.collectFormSheets(sheets, this.getReplay().form.get());
     }
 
-    /** Collect a form's animated property sheets (leaves with tracks), then its model sub-tracks, then recurse into body parts. */
     private void collectFormSheets(List<UIKeyframeSheet> sheets, Form form)
     {
         if (form == null)
@@ -1744,7 +1695,6 @@ public class UIReplaysEditor extends UIElement
         }
     }
 
-    /** IK tracks live in their own category; they are not form properties, so collect them by walking the form tree. */
     private void collectIKSheets(List<UIKeyframeSheet> sheets)
     {
         this.collectIKSheets(sheets, this.getReplay().form.get());
@@ -1770,7 +1720,6 @@ public class UIReplaysEditor extends UIElement
         }
     }
 
-    /** Physics tracks live in their own category; like IK they are not form properties, so collect them by walking the form tree. */
     private void collectPhysicsSheets(List<UIKeyframeSheet> sheets)
     {
         this.collectPhysicsSheets(sheets, this.getReplay().form.get());
@@ -1969,6 +1918,7 @@ public class UIReplaysEditor extends UIElement
 
         return false;
     }
+
     private boolean showViewportContextMenu(UIContext context, Area area)
     {
         ContextMenuManager manager = new ContextMenuManager();
