@@ -53,6 +53,7 @@ import mchorse.bbs_mod.ui.forms.editors.states.keyframes.UIAnimationStateEditor;
 import mchorse.bbs_mod.ui.forms.editors.utils.UIPickableFormRenderer;
 import mchorse.bbs_mod.ui.framework.UIContext;
 import mchorse.bbs_mod.ui.framework.elements.UIElement;
+import mchorse.bbs_mod.ui.framework.elements.UISection;
 import mchorse.bbs_mod.ui.framework.elements.buttons.UIIcon;
 import mchorse.bbs_mod.ui.framework.elements.context.UISimpleBarContextMenu;
 import mchorse.bbs_mod.ui.framework.elements.input.UIPropTransform;
@@ -66,6 +67,7 @@ import mchorse.bbs_mod.ui.utils.GizmoDrag;
 import mchorse.bbs_mod.ui.utils.StencilFormFramebuffer;
 import mchorse.bbs_mod.ui.utils.TransformSpace;
 import mchorse.bbs_mod.ui.utils.UI;
+import mchorse.bbs_mod.ui.utils.UIConstants;
 import mchorse.bbs_mod.ui.utils.UIUtils;
 import mchorse.bbs_mod.ui.utils.context.ContextMenuManager;
 import mchorse.bbs_mod.ui.utils.context.UICrudContextMenu;
@@ -117,6 +119,7 @@ public class UIFormEditor extends UIElement implements IUIFormList, ICursor, IFo
     public UIElement forms;
     public UIForms formsList;
     public UIBodyPartEditor bodyPartEditor;
+    public UIElement bodyPartEditorSection;
 
     /* When on, the viewport gizmo edits the selected body part's attachment transform instead of the form's own */
     private boolean bodyPartGizmo;
@@ -192,6 +195,7 @@ public class UIFormEditor extends UIElement implements IUIFormList, ICursor, IFo
             });
 
         this.forms = new UIElement();
+        this.forms.markContainer();
         this.forms.relative(this).x(20).w(treeWidth).minW(140).h(1F);
 
         this.formsList = new UIForms((l) -> this.pickForm(l.get(0)));
@@ -211,7 +215,15 @@ public class UIFormEditor extends UIElement implements IUIFormList, ICursor, IFo
         this.formsList.keys().register(Keys.FORMS_TOGGLE_BODY_PART_GIZMO, this::toggleBodyPartGizmo);
 
         this.bodyPartEditor = new UIBodyPartEditor(this);
-        this.bodyPartEditor.setVisible(false);
+
+        UISection bodyPartSection = new UISection();
+
+        bodyPartSection.title(UIKeys.FORMS_EDITOR_BODY_PART_TITLE);
+        bodyPartSection.rememberAs("form_editor_body_part");
+        bodyPartSection.fields.add(this.bodyPartEditor);
+
+        this.bodyPartEditorSection = UI.column(UIConstants.MARGIN, UIConstants.MARGIN, bodyPartSection);
+        this.bodyPartEditorSection.setVisible(false);
 
         this.formEditor = new UIElement();
         this.formEditor.full(this);
@@ -225,7 +237,7 @@ public class UIFormEditor extends UIElement implements IUIFormList, ICursor, IFo
 
         this.openStates = new UIIcon(Icons.MORE, (b) ->
         {
-            UIAnimationStatesOverlayPanel panel = new UIAnimationStatesOverlayPanel(this.form.states, this.statesKeyframes.getState(), (state) -> this.pickState(state));
+            UIAnimationStatesOverlayPanel panel = new UIAnimationStatesOverlayPanel(this.form.states, this.statesKeyframes.getState(), this::pickState);
 
             panel.setUndoId("animation_states_overlay_panel");
             UIOverlay.addOverlay(this.getContext(), panel).eventPropagataion(EventPropagation.PASS);
@@ -284,7 +296,7 @@ public class UIFormEditor extends UIElement implements IUIFormList, ICursor, IFo
         draggable.cursors(GLFW.GLFW_HRESIZE_CURSOR, GLFW.GLFW_HRESIZE_CURSOR);
         draggable.relative(this.forms).x(1F).y(0.5F).w(6).h(40).anchor(0.5F, 0.5F);
 
-        UIElement column = UI.column(0, 0, this.formsList.expand(), this.bodyPartEditor);
+        UIElement column = UI.column(0, 0, this.formsList.expand(), this.bodyPartEditorSection);
 
         column.full(this.forms);
 
@@ -665,11 +677,12 @@ public class UIFormEditor extends UIElement implements IUIFormList, ICursor, IFo
     {
         if (entry == null)
         {
-            this.bodyPartEditor.setVisible(false);
+            this.bodyPartEditorSection.setVisible(false);
+
             return;
         }
 
-        this.bodyPartEditor.setVisible(entry.part != null);
+        this.bodyPartEditorSection.setVisible(entry.part != null);
 
         if (entry.part != null)
         {
@@ -708,7 +721,7 @@ public class UIFormEditor extends UIElement implements IUIFormList, ICursor, IFo
 
         form = FormUtils.copy(form);
 
-        this.bodyPartEditor.setVisible(false);
+        this.bodyPartEditorSection.setVisible(false);
 
         if (this.switchEditor(form))
         {

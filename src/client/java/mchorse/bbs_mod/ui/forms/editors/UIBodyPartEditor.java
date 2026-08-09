@@ -68,7 +68,7 @@ public class UIBodyPartEditor extends UIElement
 
         this.pick.keys().register(Keys.FORMS_EDIT, this.pick::clickItself);
 
-        this.column(UIConstants.MARGIN).vertical().stretch().padding(UIConstants.SCROLL_PADDING);
+        this.column(UIConstants.MARGIN).vertical().stretch();
         this.bone.cancelScrolling();
     }
 

@@ -229,8 +229,6 @@ public class UIModelBlockPanel extends UIDashboardPanel implements IFlightSuppor
         this.editor.rememberAs("model_block_editor");
         this.editor.fields.add(this.pickEdit, this.toggles, this.transform);
 
-        /* Equipment the model block's entity holds and wears, laid out like the film
-         * editor's replay equipment (see UIReplayEntityProperties). */
         this.mainHand = this.item(ModelProperties::setMainHand);
         this.offHand = this.item(ModelProperties::setOffHand);
         this.armorHead = this.item(ModelProperties::setArmorHead);
@@ -245,33 +243,14 @@ public class UIModelBlockPanel extends UIDashboardPanel implements IFlightSuppor
             UI.row(this.armorHead.tooltip(UIKeys.MODEL_BLOCKS_EQUIPMENT_ARMOR_HEAD), this.armorChest.tooltip(UIKeys.MODEL_BLOCKS_EQUIPMENT_ARMOR_CHEST)),
             UI.row(this.armorLegs.tooltip(UIKeys.MODEL_BLOCKS_EQUIPMENT_ARMOR_LEGS), this.armorFeet.tooltip(UIKeys.MODEL_BLOCKS_EQUIPMENT_ARMOR_FEET))
         );
-        this.sidebar = new UIElement()
-        {
-            @Override
-            public void resize()
-            {
-                super.resize();
-
-                UIModelBlockPanel panel = UIModelBlockPanel.this;
-                int bottom = 0;
-
-                /* The two sections toggle together (see fill()) and sit in the film properties panel's
-                 * spacing: padding above and below the stack plus a margin between the two, so that's
-                 * what the search list must leave room for above them. */
-                if (panel.editor.isVisible())
-                {
-                    bottom = UIConstants.SCROLL_PADDING * 2 + panel.editor.area.h + UIConstants.MARGIN + panel.equipment.area.h;
-                }
-
-                panel.searchList.h(1F, -bottom);
-                super.resize();
-            }
-        };
+        this.sidebar = new UIElement();
         this.sidebar.relative(this).x(0).y(0).w(sidebarWidth).minW(200).h(1F);
 
-        this.searchList.full(this.sidebar).xy(0, 0);
-        this.equipment.relative(this.sidebar).x(UIConstants.SCROLL_PADDING).y(1F, -UIConstants.SCROLL_PADDING).w(1F, -UIConstants.SCROLL_PADDING * 2).anchorY(1F);
-        this.editor.relative(this.equipment).x(0).y(0, -UIConstants.MARGIN).w(1F).anchorY(1F);
+        UIElement sections = UI.column(UIConstants.MARGIN, UIConstants.MARGIN, this.editor, this.equipment);
+
+        sections.relative(this.sidebar).x(0).y(1F).w(1F).anchorY(1F);
+
+        this.searchList.relative(this.sidebar).xy(0, 0).w(1F).hTo(sections.getFlex());
 
         this.draggable = new UIDraggable((context) ->
         {
@@ -284,7 +263,7 @@ public class UIModelBlockPanel extends UIDashboardPanel implements IFlightSuppor
         this.draggable.cursors(GLFW.GLFW_HRESIZE_CURSOR, GLFW.GLFW_HRESIZE_CURSOR);
         this.draggable.relative(this.sidebar).x(1F).y(0.5F).w(6).h(40).anchor(0.5F, 0.5F);
 
-        this.sidebar.add(this.searchList, this.equipment, this.editor, this.draggable);
+        this.sidebar.add(this.searchList, sections, this.draggable);
 
         this.fill(null, false);
 

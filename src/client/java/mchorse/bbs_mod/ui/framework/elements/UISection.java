@@ -46,6 +46,7 @@ public class UISection extends UIElement
             public void render(UIContext context)
             {
                 UISection.this.renderHeader(context, this);
+
                 if (this.tooltip != null && this.area.isInside(context))
                 {
                     context.tooltip.set(context, this);
@@ -67,11 +68,6 @@ public class UISection extends UIElement
         }
     }
 
-    /**
-     * Remember this section's open/closed state across rebuilds and restarts, keyed by {@code id}:
-     * seed the current state from what was stored last (falling back to the present default), and
-     * persist every later toggle under that id.
-     */
     public void rememberAs(String id)
     {
         this.id = id;
@@ -88,10 +84,6 @@ public class UISection extends UIElement
         return this;
     }
 
-    /**
-     * Attach an explanatory tooltip to the section's header row (only the header, so the
-     * fields below stay tooltip-free when the section is expanded).
-     */
     public UISection tooltip(IKey tooltip)
     {
         this.title.tooltip(tooltip);
@@ -137,7 +129,7 @@ public class UISection extends UIElement
 
     public void resizeParent()
     {
-        UIElement target = this.getParent();
+        UIElement target = this.getParentContainer();
         UIElement current = target;
 
         while (current != null)
