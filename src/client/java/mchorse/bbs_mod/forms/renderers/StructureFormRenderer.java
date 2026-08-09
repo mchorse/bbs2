@@ -54,9 +54,10 @@ public class StructureFormRenderer extends FormRenderer<StructureForm>
         matrices.peek().getNormalMatrix().getScale(Vectors.EMPTY_3F);
         matrices.peek().getNormalMatrix().scale(1F / Vectors.EMPTY_3F.x, -1F / Vectors.EMPTY_3F.y, 1F / Vectors.EMPTY_3F.z);
 
-        consumers.setUI(true);
         RenderSystem.depthFunc(GL11.GL_LEQUAL);
-        renderer.render(matrices, consumers, this.form, light, overlay);
+        renderer.render(matrices, this.form);
+
+        consumers.setUI(true);
         renderer.renderTEs(matrices, consumers, this.form, tickDelta, light, overlay);
         consumers.draw();
         consumers.setUI(false);
@@ -76,7 +77,6 @@ public class StructureFormRenderer extends FormRenderer<StructureForm>
         }
 
         CustomVertexConsumerProvider consumers = FormUtilsClient.getProvider();
-        int light = context.light;
         float tickDelta = context.getTransition();
         boolean picking = context.isPicking();
 
@@ -96,29 +96,18 @@ public class StructureFormRenderer extends FormRenderer<StructureForm>
 
         if (picking)
         {
-            CustomVertexConsumerProvider.hijackVertexFormat((layer) ->
+            renderer.render(context.stack, this.form, () ->
             {
                 this.setupTarget(context, BBSShaders.getPickerBlockProgram());
                 RenderSystem.setShader(BBSShaders::getPickerBlockProgram);
             });
-
-            light = 0;
         }
         else
         {
-            CustomVertexConsumerProvider.hijackVertexFormat((l) -> RenderSystem.enableBlend());
+            renderer.render(context.stack, this.form);
+            renderer.renderTEs(context.stack, consumers, this.form, tickDelta, context.light, context.overlay);
+            consumers.draw();
         }
-
-        renderer.render(context.stack, consumers, this.form, light, context.overlay);
-
-        if (!picking)
-        {
-            renderer.renderTEs(context.stack, consumers, this.form, tickDelta, light, context.overlay);
-        }
-
-        consumers.draw();
-
-        CustomVertexConsumerProvider.clearRunnables();
 
         context.stack.pop();
 

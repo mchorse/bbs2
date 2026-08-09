@@ -1,8 +1,12 @@
 package mchorse.bbs_mod.forms.structure;
 
+import java.util.ArrayList;
 import java.util.LinkedHashMap;
+import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 
+import com.mojang.blaze3d.systems.RenderSystem;
 import mchorse.bbs_mod.forms.forms.StructureForm;
 import mchorse.bbs_mod.resources.Link;
 import net.fabricmc.api.EnvType;
@@ -11,6 +15,10 @@ import net.minecraft.block.BlockRenderType;
 import net.minecraft.block.BlockState;
 import net.minecraft.block.entity.BlockEntity;
 import net.minecraft.client.MinecraftClient;
+import net.minecraft.client.gl.ShaderProgram;
+import net.minecraft.client.gl.VertexBuffer;
+import net.minecraft.client.render.BufferBuilder;
+import net.minecraft.client.render.LightmapTextureManager;
 import net.minecraft.client.render.RenderLayer;
 import net.minecraft.client.render.RenderLayers;
 import net.minecraft.client.render.VertexConsumer;
@@ -28,6 +36,7 @@ import net.minecraft.util.math.BlockPos;
 import net.minecraft.util.math.Vec3i;
 import net.minecraft.util.math.random.Random;
 import net.minecraft.world.biome.Biome;
+import org.joml.Matrix4f;
 
 @Environment(EnvType.CLIENT)
 public class StructureRenderer
@@ -41,7 +50,10 @@ public class StructureRenderer
     public long lastModified;
 
     private final Map<BlockPos, BlockEntity> blockEntities = new LinkedHashMap<>();
+    private final Map<RenderLayer, VertexBuffer> bakedLayers = new LinkedHashMap<>();
     private final Random random = Random.create();
+    private Link bakedBiome;
+    private boolean baked;
 
     public StructureRenderer(StructureData data, long lastModified)
     {
@@ -53,86 +65,52 @@ public class StructureRenderer
         this.status = StructureStatus.LOADED;
     }
 
-    public void render(MatrixStack matrices, VertexConsumerProvider consumers, StructureForm form, int light, int overlay)
+    public void render(MatrixStack matrices, StructureForm form)
+    {
+        this.render(matrices, form, null);
+    }
+
+    public void render(MatrixStack matrices, StructureForm form, Runnable afterLayerStart)
     {
         if (this.status != StructureStatus.LOADED || this.data == null)
         {
             return;
         }
 
-        this.world.setLight(light);
-        this.world.biome = resolveBiome(form);
+        this.ensureBaked(form);
 
-        BlockRenderManager dispatcher = MinecraftClient.getInstance().getBlockRenderManager();
-        int w = this.size.getX();
-        int d = this.size.getZ();
-
-        matrices.push();
-        matrices.translate(-w / 2F, 0F, -d / 2F);
-
-        for (Map.Entry<BlockPos, BlockState> entry : this.data.blocks.entrySet())
+        if (this.bakedLayers.isEmpty())
         {
-            BlockPos pos = entry.getKey();
-            BlockState state = entry.getValue();
-            FluidState fluid = state.getFluidState();
+            return;
+        }
 
-            if (!fluid.isEmpty())
+        Matrix4f modelView = new Matrix4f(RenderSystem.getModelViewMatrix()).mul(matrices.peek().getPositionMatrix());
+        Matrix4f projection = RenderSystem.getProjectionMatrix();
+
+        for (Map.Entry<RenderLayer, VertexBuffer> entry : this.bakedLayers.entrySet())
+        {
+            RenderLayer layer = entry.getKey();
+            VertexBuffer buffer = entry.getValue();
+            ShaderProgram shader;
+
+            layer.startDrawing();
+
+            if (afterLayerStart != null)
             {
-                this.renderFluid(dispatcher, matrices, consumers, pos, state, fluid);
+                afterLayerStart.run();
             }
 
-            if (state.getRenderType() == BlockRenderType.INVISIBLE)
+            shader = RenderSystem.getShader();
+
+            if (shader != null)
             {
-                continue;
+                buffer.bind();
+                buffer.draw(modelView, projection, shader);
+                VertexBuffer.unbind();
             }
 
-            RenderLayer layer = RenderLayers.getBlockLayer(state);
-            VertexConsumer consumer = consumers.getBuffer(layer);
-
-            matrices.push();
-            matrices.translate(pos.getX(), pos.getY(), pos.getZ());
-            dispatcher.renderBlock(state, pos, this.world, matrices, consumer, true, this.random);
-            matrices.pop();
+            layer.endDrawing();
         }
-
-        matrices.pop();
-    }
-
-    private void renderFluid(BlockRenderManager dispatcher, MatrixStack matrices, VertexConsumerProvider consumers, BlockPos pos, BlockState state, FluidState fluid)
-    {
-        RenderLayer layer = RenderLayers.getFluidLayer(fluid);
-
-        matrices.push();
-        matrices.translate(pos.getX() & ~15, pos.getY() & ~15, pos.getZ() & ~15);
-
-        VertexConsumer consumer = new MatrixVertexConsumer(consumers.getBuffer(layer), matrices.peek());
-
-        dispatcher.renderFluid(pos, this.world, consumer, state, fluid);
-        matrices.pop();
-    }
-
-    private static Biome resolveBiome(StructureForm form)
-    {
-        MinecraftClient mc = MinecraftClient.getInstance();
-
-        if (mc == null || mc.world == null)
-        {
-            return null;
-        }
-
-        Registry<Biome> registry = mc.world.getRegistryManager().get(RegistryKeys.BIOME);
-        Link link = form.biome.get();
-        Identifier id = link == null ? null : new Identifier(link.source, link.path);
-        Biome biome = id == null ? null : registry.get(id);
-
-        if (biome == null)
-        {
-            Link fallback = StructureForm.DEFAULT_BIOME;
-
-            biome = registry.get(new Identifier(fallback.source, fallback.path));
-        }
-
-        return biome;
     }
 
     public void renderTEs(MatrixStack matrices, VertexConsumerProvider consumers, StructureForm form, float tickDelta, int light, int overlay)
@@ -208,13 +186,205 @@ public class StructureRenderer
 
     public void delete()
     {
-        if (this.data != null)
+        this.deleteBaked();
+        this.data = null;
+        this.world = null;
+        this.blockEntities.clear();
+        this.status = StructureStatus.UNLOADED;
+        this.lastModified = 0L;
+    }
+
+    private void ensureBaked(StructureForm form)
+    {
+        Link biome = form.getBiome();
+
+        if (this.baked && Objects.equals(this.bakedBiome, biome))
         {
-            this.data = null;
-            this.world = null;
-            this.blockEntities.clear();
-            this.status = StructureStatus.UNLOADED;
-            this.lastModified = 0L;
+            return;
         }
+
+        this.bake(form);
+    }
+
+    private void bake(StructureForm form)
+    {
+        this.deleteBaked();
+
+        if (this.data == null || this.data.blocks.isEmpty())
+        {
+            this.baked = true;
+            this.bakedBiome = form.getBiome();
+
+            return;
+        }
+
+        this.world.setLight(LightmapTextureManager.MAX_LIGHT_COORDINATE);
+        this.world.biome = resolveBiome(form);
+
+        BlockRenderManager dispatcher = MinecraftClient.getInstance().getBlockRenderManager();
+        Map<RenderLayer, BufferBuilder> builders = new LinkedHashMap<>();
+        MatrixStack matrices = new MatrixStack();
+        int w = this.size.getX();
+        int d = this.size.getZ();
+        int bufferSize = Math.max(786432, this.data.blocks.size() * 512);
+
+        matrices.translate(-w / 2F, 0F, -d / 2F);
+        this.emitBlocks(matrices, dispatcher, (layer) ->
+        {
+            BufferBuilder builder = builders.get(layer);
+
+            if (builder == null)
+            {
+                builder = new BufferBuilder(bufferSize);
+                builder.begin(layer.getDrawMode(), layer.getVertexFormat());
+                builders.put(layer, builder);
+            }
+
+            return builder;
+        });
+
+        for (Map.Entry<RenderLayer, BufferBuilder> entry : builders.entrySet())
+        {
+            BufferBuilder.BuiltBuffer built;
+
+            try
+            {
+                built = entry.getValue().end();
+            }
+            catch (IllegalStateException e)
+            {
+                continue;
+            }
+
+            if (built == null)
+            {
+                continue;
+            }
+
+            try
+            {
+                VertexBuffer buffer = new VertexBuffer(VertexBuffer.Usage.STATIC);
+
+                buffer.bind();
+                buffer.upload(built);
+                VertexBuffer.unbind();
+                this.bakedLayers.put(entry.getKey(), buffer);
+            }
+            catch (Exception e)
+            {
+                e.printStackTrace();
+            }
+        }
+
+        this.sortLayers();
+        this.baked = true;
+        this.bakedBiome = form.getBiome();
+    }
+
+    private void emitBlocks(MatrixStack matrices, BlockRenderManager dispatcher, LayerBuffer source)
+    {
+        for (Map.Entry<BlockPos, BlockState> entry : this.data.blocks.entrySet())
+        {
+            BlockPos pos = entry.getKey();
+            BlockState state = entry.getValue();
+            FluidState fluid = state.getFluidState();
+
+            if (!fluid.isEmpty())
+            {
+                RenderLayer layer = RenderLayers.getFluidLayer(fluid);
+
+                matrices.push();
+                matrices.translate(pos.getX() & ~15, pos.getY() & ~15, pos.getZ() & ~15);
+                dispatcher.renderFluid(pos, this.world, new MatrixVertexConsumer(source.get(layer), matrices.peek()), state, fluid);
+                matrices.pop();
+            }
+
+            if (state.getRenderType() == BlockRenderType.INVISIBLE)
+            {
+                continue;
+            }
+
+            RenderLayer layer = RenderLayers.getBlockLayer(state);
+            VertexConsumer consumer = source.get(layer);
+
+            matrices.push();
+            matrices.translate(pos.getX(), pos.getY(), pos.getZ());
+            dispatcher.renderBlock(state, pos, this.world, matrices, consumer, true, this.random);
+            matrices.pop();
+        }
+    }
+
+    private void sortLayers()
+    {
+        if (this.bakedLayers.size() <= 1)
+        {
+            return;
+        }
+
+        List<RenderLayer> preferred = new ArrayList<>();
+
+        preferred.add(RenderLayer.getSolid());
+        preferred.add(RenderLayer.getCutoutMipped());
+        preferred.add(RenderLayer.getCutout());
+        preferred.add(RenderLayer.getTripwire());
+        preferred.add(RenderLayer.getTranslucent());
+
+        Map<RenderLayer, VertexBuffer> sorted = new LinkedHashMap<>();
+
+        for (RenderLayer layer : preferred)
+        {
+            VertexBuffer buffer = this.bakedLayers.remove(layer);
+
+            if (buffer != null)
+            {
+                sorted.put(layer, buffer);
+            }
+        }
+
+        sorted.putAll(this.bakedLayers);
+        this.bakedLayers.clear();
+        this.bakedLayers.putAll(sorted);
+    }
+
+    private void deleteBaked()
+    {
+        for (VertexBuffer buffer : this.bakedLayers.values())
+        {
+            buffer.close();
+        }
+
+        this.bakedLayers.clear();
+        this.baked = false;
+        this.bakedBiome = null;
+    }
+
+    private static Biome resolveBiome(StructureForm form)
+    {
+        MinecraftClient mc = MinecraftClient.getInstance();
+
+        if (mc == null || mc.world == null)
+        {
+            return null;
+        }
+
+        Registry<Biome> registry = mc.world.getRegistryManager().get(RegistryKeys.BIOME);
+        Link link = form.getBiome();
+        Identifier id = link == null ? null : new Identifier(link.source, link.path);
+        Biome biome = id == null ? null : registry.get(id);
+
+        if (biome == null)
+        {
+            Link fallback = StructureForm.DEFAULT_BIOME;
+
+            biome = registry.get(new Identifier(fallback.source, fallback.path));
+        }
+
+        return biome;
+    }
+
+    @FunctionalInterface
+    private interface LayerBuffer
+    {
+        VertexConsumer get(RenderLayer layer);
     }
 }
