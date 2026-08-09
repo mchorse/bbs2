@@ -78,6 +78,7 @@ public class StructureFormRenderer extends FormRenderer<StructureForm>
         CustomVertexConsumerProvider consumers = FormUtilsClient.getProvider();
         int light = context.light;
         float tickDelta = context.getTransition();
+        boolean picking = context.isPicking();
 
         context.stack.push();
 
@@ -93,12 +94,12 @@ public class StructureFormRenderer extends FormRenderer<StructureForm>
             this.applyCenter(context.world);
         }
 
-        if (context.isPicking())
+        if (picking)
         {
             CustomVertexConsumerProvider.hijackVertexFormat((layer) ->
             {
-                this.setupTarget(context, BBSShaders.getPickerModelsProgram());
-                RenderSystem.setShader(BBSShaders::getPickerModelsProgram);
+                this.setupTarget(context, BBSShaders.getPickerBlockProgram());
+                RenderSystem.setShader(BBSShaders::getPickerBlockProgram);
             });
 
             light = 0;
@@ -109,7 +110,12 @@ public class StructureFormRenderer extends FormRenderer<StructureForm>
         }
 
         renderer.render(context.stack, consumers, this.form, light, context.overlay);
-        renderer.renderTEs(context.stack, consumers, this.form, tickDelta, light, context.overlay);
+
+        if (!picking)
+        {
+            renderer.renderTEs(context.stack, consumers, this.form, tickDelta, light, context.overlay);
+        }
+
         consumers.draw();
 
         CustomVertexConsumerProvider.clearRunnables();
