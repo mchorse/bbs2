@@ -37,7 +37,6 @@ import mchorse.bbs_mod.ui.morphing.UIMorphingPanel;
 import mchorse.bbs_mod.ui.particles.UIParticleSchemePanel;
 import mchorse.bbs_mod.ui.utility.UIUtilityOverlayPanel;
 import mchorse.bbs_mod.ui.utility.audio.UIAudioEditorPanel;
-import mchorse.bbs_mod.ui.utils.UIChalkboard;
 import mchorse.bbs_mod.ui.utils.UIUtils;
 import mchorse.bbs_mod.ui.utils.icons.Icons;
 import mchorse.bbs_mod.utils.Direction;
@@ -67,8 +66,6 @@ public class UIDashboard extends UIBaseMenu
 
     private UISettingsOverlayPanel settingsPanel;
     private Perspective lastPerspective = Perspective.FIRST_PERSON;
-
-    private UIChalkboard chalkboard;
 
     public UIDashboard()
     {
@@ -104,14 +101,11 @@ public class UIDashboard extends UIBaseMenu
             UIOverlay.addOverlay(this.context, this.settingsPanel);
         });
         this.settings.tooltip(UIKeys.CONFIG_TITLE, Direction.TOP);
-        this.chalkboard = new UIChalkboard();
-        this.chalkboard.full(this.getRoot());
 
         this.panels.pinned.add(this.settings);
         this.setHelpButtonEnabled(BBSSettings.helpButton.get());
         this.getRoot().prepend(this.orbitUI);
         this.getRoot().add(this.orbitKeysUI);
-        this.getRoot().add(this.chalkboard);
 
         /* Register keys */
         IKey category = UIKeys.DASHBOARD_CATEGORY;

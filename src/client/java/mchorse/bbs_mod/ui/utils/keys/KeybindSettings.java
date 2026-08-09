@@ -17,18 +17,8 @@ public class KeybindSettings
 {
     private static final List<Class> classes = new ArrayList<>();
     private static final Map<String, Icon> CATEGORY_ICONS = new HashMap<>();
-
-    /**
-     * Links every shared {@link KeyCombo} to the {@link ValueKeyCombo} that persists it, so UI that
-     * only has the runtime combo on hand (e.g. the keybinds overlay) can edit and save it. Keyed by
-     * identity, since a {@link ValueKeyCombo} wraps the very same combo instance it was built from.
-     */
     private static final Map<KeyCombo, ValueKeyCombo> VALUES = new HashMap<>();
 
-    /**
-     * The {@link ValueKeyCombo} persisting the given combo, or null if the combo isn't a registered
-     * keybind (and therefore can't be rebound through the settings).
-     */
     public static ValueKeyCombo getValue(KeyCombo combo)
     {
         return VALUES.get(combo);
@@ -43,7 +33,6 @@ public class KeybindSettings
         CATEGORY_ICONS.put("forms", Icons.MORPH);
         CATEGORY_ICONS.put("pixels", Icons.BRUSH);
         CATEGORY_ICONS.put("keyframes", Icons.CURVES);
-        CATEGORY_ICONS.put("world", Icons.GLOBE);
         CATEGORY_ICONS.put("transformations", Icons.SCALE);
         CATEGORY_ICONS.put("film_controller", Icons.FILM);
         CATEGORY_ICONS.put("replays_editor", Icons.PLAYER);

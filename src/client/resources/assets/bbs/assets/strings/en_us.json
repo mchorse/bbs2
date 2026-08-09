@@ -514,6 +514,7 @@
 	"bbs.ui.cut": "Cut",
 	"bbs.ui.dashboard.category": "Dashboard",
 	"bbs.ui.dashboard.context.toggle_visibility": "Toggle dashboard's visibility",
+	"bbs.ui.dashboard.keys.cycle_panels": "Cycle panels",
 	"bbs.ui.dashboard.keys.toggle_debug": "Toggle IK and physics debug overlay",
 	"bbs.ui.dashboard.optifine_ew-description": "IMPORTANT: BBS mod doesn't support Optifine! Optifine may break specific BBS mod features, USE AT YOUR OWN RISK!\n\nAs alternative, try installing Sodium and Iris.",
 	"bbs.ui.dashboard.optifine_ew-title": "Optifine DETECTED!",
@@ -1260,7 +1261,6 @@
 	"bbs.ui.panels.context.paste": "Paste...",
 	"bbs.ui.panels.keys.open_data_list": "Open data manager",
 	"bbs.ui.panels.keys.open_new_tab": "Open new tab",
-	"bbs.ui.panels.keys.toggle_chalkboard": "Toggle chalkboard",
 	"bbs.ui.panels.modals.add": "Type in a name:",
 	"bbs.ui.panels.modals.add_folder": "Type in a name for new folder:",
 	"bbs.ui.panels.modals.add_folder-title": "Add a folder",
@@ -1586,7 +1586,6 @@
 	"bbs.ui.textures.keys.brush_dec": "Decrease brush size",
 	"bbs.ui.textures.keys.brush_inc": "Increase brush size",
 	"bbs.ui.textures.keys.category": "Pixel editor",
-	"bbs.ui.textures.keys.pick": "Pick color",
 	"bbs.ui.textures.keys.swap": "Swap colors",
 	"bbs.ui.textures.keys.tool_brush": "Select brush tool",
 	"bbs.ui.textures.keys.tool_eraser": "Select eraser tool",
@@ -1690,7 +1689,6 @@
 	"bbs.ui.video_settings.resolution": "Frame resolution",
 	"bbs.ui.video_settings.swap": "Swap width and height",
 	"bbs.ui.video_settings.width": "Width",
-	"bbs.ui.world.keys.cycle_panels": "Cycle panels",
 	"interpolations.auto": "Auto",
 	"interpolations.auto_clamped": "Auto Clamped",
 	"interpolations.back_in": "Back In",
@@ -1761,7 +1759,5 @@
 	"keybinds.config.texture_picker.tooltip": "Keybinds that are available in the texture picker",
 	"keybinds.config.title": "UI keybinds",
 	"keybinds.config.transformations.title": "Transformations",
-	"keybinds.config.transformations.tooltip": "Keybinds that are available when editing pose in film editor's form keyframe panel",
-	"keybinds.config.world.title": "World",
-	"keybinds.config.world.tooltip": "Keybinds that are available in world menu"
+	"keybinds.config.transformations.tooltip": "Keybinds that are available when editing pose in film editor's form keyframe panel"
 }
