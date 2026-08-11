@@ -34,11 +34,6 @@ public class TrackerClientClip extends TrackerClip
             return;
         }
 
-        if (!context.applyUnderneath(this.tick.get(), 0F, this.position))
-        {
-            this.position.copy(position);
-        }
-
         IEntity entity = entities.get(0);
         Form form = entity == null ? null : entity.getForm();
 
@@ -73,62 +68,34 @@ public class TrackerClientClip extends TrackerClip
         formTransform.getTranslation(relativeFormPos);
 
         Matrix3d trackerRot = new Matrix3d(formTransform);
-        /* Offset the tracker morph in local space so the offset is rotated/scaled by the tracker transformation */
+        /* Offset in local tracker space so rotation/scale of the tracker form apply to it */
         Vector3d relativeTrackerPos = new Vector3d(this.offset.get().x, this.offset.get().y, this.offset.get().z);
 
         trackerRot.transform(relativeTrackerPos);
         relativeTrackerPos.add(relativeFormPos);
 
-        Vector3d firstCamPos = new Vector3d(this.position.point.x, this.position.point.y, this.position.point.z);
         Vector3d currentCamPos = new Vector3d(position.point.x, position.point.y, position.point.z);
         Vector3d newAngle = new Vector3d();
         Vector3d newPosition = new Vector3d();
 
         if (this.lookAt.get())
         {
-            /* For lookat the position offset is also local to the tracker, i.e. it's like offsetting the tracker form */
+            /* Look-at: offset is local to the tracker (like offsetting the tracker form) */
             Angle lookAtAngle = Angle.angle(relativeTrackerPos.x, relativeTrackerPos.y, relativeTrackerPos.z);
 
-            newAngle.set(lookAtAngle.pitch, lookAtAngle.yaw, lookAtAngle.roll)
+            newAngle
+                .set(lookAtAngle.pitch, lookAtAngle.yaw, lookAtAngle.roll)
                 .add(this.angle.get().x, this.angle.get().y, this.angle.get().z);
         }
         else
         {
-            /* +----------+
-             * | Position |
-             * +----------+ */
-
-            /* Make tracker pos global */
+            /* Make tracker position global, then apply angle offset in tracker space */
             relativeTrackerPos.add(currentCamPos);
 
-            if (this.relative.get())
-            {
-                /* Transform camera movement into tracker space */
-                Vector3d camPosDelta = new Vector3d(currentCamPos).sub(firstCamPos);
-
-                trackerRot.transform(camPosDelta);
-                relativeTrackerPos.add(camPosDelta);
-            }
-
-            /* +-------+
-             * | Angle |
-             * +-------+ */
-
-            /* Use offset angle to offset the tracker rotation in tracker space */
             Vector3d offsetAngle = new Vector3d(this.angle.get().x, this.angle.get().y, this.angle.get().z);
 
             offsetAngle.set(Math.toRadians(offsetAngle.x), Math.toRadians(offsetAngle.y), Math.toRadians(offsetAngle.z));
             trackerRot.mul(MatrixUtils.RotationOrder.YXZ.getRotationMatrix(offsetAngle.y, offsetAngle.x, offsetAngle.z));
-
-            if (this.relative.get())
-            {
-                /* Camera angle movement is local in the rotated tracker space */
-                double angleDeltaX = Math.toRadians(position.angle.pitch - this.position.angle.pitch);
-                double angleDeltaY = Math.toRadians(position.angle.yaw - this.position.angle.yaw);
-                double angleDeltaZ = Math.toRadians(position.angle.roll - this.position.angle.roll);
-
-                trackerRot.mul(MatrixUtils.RotationOrder.YXZ.getRotationMatrix(angleDeltaY, angleDeltaX, angleDeltaZ));
-            }
 
             Vector3f globalEulerAngles = MatrixUtils.cast3dTo3f(MatrixUtils.RotationOrder.YXZ.getEulerAngles(trackerRot));
 

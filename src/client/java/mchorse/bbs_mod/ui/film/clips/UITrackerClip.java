@@ -25,7 +25,6 @@ public class UITrackerClip extends UIClip<TrackerClip>
     public UITrackpad angleZ;
     public UITrackpad fov;
     public UIToggle lookAt;
-    public UIToggle relative;
     public UIToggleIcons active;
 
     public UITrackerClip(TrackerClip clip, IUIClipsDelegate editor)
@@ -68,7 +67,6 @@ public class UITrackerClip extends UIClip<TrackerClip>
         this.fov.tooltip(UIKeys.CAMERA_PANELS_FOV);
         this.view(this.fov, this.clip.fov, () -> (double) this.clip.fov.get());
         this.lookAt = this.view(new UIToggle(UIKeys.CAMERA_PANELS_LOOK_AT, b -> this.clip.lookAt.set(b.getValue())), this.clip.lookAt);
-        this.relative = this.view(new UIToggle(UIKeys.CAMERA_PANELS_RELATIVE, b -> this.clip.relative.set(b.getValue())), this.clip.relative);
         this.active = this.view(UICameraUtils.createActiveMask((icons) -> this.clip.active.set(icons.getValue())), this.clip.active);
     }
 
@@ -83,8 +81,6 @@ public class UITrackerClip extends UIClip<TrackerClip>
         this.panels.add(this.section(UIKeys.CAMERA_PANELS_ANGLE, this.angleX, this.angleY, this.angleZ));
         this.panels.add(this.fov);
         this.panels.add(this.lookAt);
-        this.panels.add(this.relative);
         this.panels.add(this.active);
     }
-
 }

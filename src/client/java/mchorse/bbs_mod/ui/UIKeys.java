@@ -140,7 +140,6 @@ public class UIKeys
     public static final IKey CAMERA_PANELS_POSITION = L10n.lang("bbs.ui.camera.panels.position");
     public static final IKey CAMERA_PANELS_RATE_TOOLTIP = L10n.lang("bbs.ui.camera.panels.rate_tooltip");
     public static final IKey CAMERA_PANELS_RELATIVE = L10n.lang("bbs.ui.camera.panels.relative");
-    public static final IKey CAMERA_PANELS_RELATIVE_TOOLTIP = L10n.lang("bbs.ui.camera.panels.relative_tooltip");
     public static final IKey CAMERA_PANELS_REMAPPER_FACTOR = L10n.lang("bbs.ui.camera.panels.remapper_factor");
     public static final IKey CAMERA_PANELS_ROLL = L10n.lang("bbs.ui.camera.panels.roll");
     public static final IKey CAMERA_PANELS_SHAKE = L10n.lang("bbs.ui.camera.panels.shake");
@@ -703,7 +702,6 @@ public class UIKeys
     public static final IKey GENERAL_PRESETS = L10n.lang("bbs.ui.presets");
     public static final IKey GENERAL_REMOVE = L10n.lang("bbs.ui.remove");
     public static final IKey GENERAL_RENAME = L10n.lang("bbs.ui.rename");
-    public static final IKey GENERAL_RIGHT_CLICK = L10n.lang("bbs.ui.right_click");
     public static final IKey GENERAL_SAVE = L10n.lang("bbs.ui.save");
     public static final IKey GENERAL_SEARCH = L10n.lang("bbs.ui.search");
     public static final IKey GENERAL_SUCCESS = L10n.lang("bbs.ui.success");

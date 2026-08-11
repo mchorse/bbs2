@@ -45,14 +45,9 @@ public class OrbitClip extends EntityClip
             return;
         }
 
-        if (!context.applyUnderneath(this.tick.get(), 0F, this.position))
-        {
-            this.position.copy(position);
-        }
-
-        float yaw = this.yaw.get() + (position.angle.yaw - this.position.angle.yaw);
-        float pitch = this.pitch.get() + (position.angle.pitch - this.position.angle.pitch);
-        float distance = this.distance.get() + (float) (position.point.z - this.position.point.z);
+        float yaw = this.yaw.get();
+        float pitch = this.pitch.get();
+        float distance = this.distance.get();
 
         if (this.absolute.get())
         {

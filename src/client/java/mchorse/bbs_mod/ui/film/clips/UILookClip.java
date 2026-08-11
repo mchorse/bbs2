@@ -27,7 +27,6 @@ import org.joml.Vector3f;
 public class UILookClip extends UIClip<LookClip>
 {
     public UIButton selector;
-    public UIToggle relative;
     public UITrackpad offsetX;
     public UITrackpad offsetY;
     public UITrackpad offsetZ;
@@ -70,9 +69,6 @@ public class UILookClip extends UIClip<LookClip>
         this.blockY = block[1];
         this.blockZ = block[2];
 
-        this.relative = this.view(new UIToggle(UIKeys.CAMERA_PANELS_RELATIVE, false, (b) -> this.clip.relative.set(b.getValue())), this.clip.relative);
-        this.relative.tooltip(UIKeys.CAMERA_PANELS_RELATIVE_TOOLTIP);
-
         this.atBlock = this.view(new UIToggle(UIKeys.CAMERA_PANELS_AT_BLOCK, false, (b) -> this.clip.atBlock.set(b.getValue())), this.clip.atBlock);
 
         this.forward = this.view(new UIToggle(UIKeys.CAMERA_PANELS_FORWARD, false, (b) -> this.clip.forward.set(b.getValue())), this.clip.forward);
@@ -84,7 +80,7 @@ public class UILookClip extends UIClip<LookClip>
     {
         super.registerPanels();
 
-        this.panels.add(this.section(UIKeys.CAMERA_PANELS_TARGET, this.selector, this.relative));
+        this.panels.add(this.section(UIKeys.CAMERA_PANELS_TARGET, this.selector));
         this.panels.add(this.section(UIKeys.CAMERA_PANELS_OFFSET, this.offsetX, this.offsetY, this.offsetZ));
         this.panels.add(this.atBlock);
 
