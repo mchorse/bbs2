@@ -34,7 +34,6 @@ public class UILookClip extends UIClip<LookClip>
     public UITrackpad blockX;
     public UITrackpad blockY;
     public UITrackpad blockZ;
-    public UIToggle forward;
 
     public UILookClip(LookClip clip, IUIClipsDelegate editor)
     {
@@ -70,9 +69,6 @@ public class UILookClip extends UIClip<LookClip>
         this.blockZ = block[2];
 
         this.atBlock = this.view(new UIToggle(UIKeys.CAMERA_PANELS_AT_BLOCK, false, (b) -> this.clip.atBlock.set(b.getValue())), this.clip.atBlock);
-
-        this.forward = this.view(new UIToggle(UIKeys.CAMERA_PANELS_FORWARD, false, (b) -> this.clip.forward.set(b.getValue())), this.clip.forward);
-        this.forward.tooltip(UIKeys.CAMERA_PANELS_FORWARD_TOOLTIP);
     }
 
     @Override
@@ -85,7 +81,6 @@ public class UILookClip extends UIClip<LookClip>
         this.panels.add(this.atBlock);
 
         this.panels.add(this.section(UIKeys.CAMERA_PANELS_BLOCK, this.blockX, this.blockY, this.blockZ));
-        this.panels.add(this.forward);
     }
 
     /**

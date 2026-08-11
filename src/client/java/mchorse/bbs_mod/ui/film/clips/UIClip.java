@@ -17,6 +17,7 @@ import mchorse.bbs_mod.camera.clips.misc.SubtitleClip;
 import mchorse.bbs_mod.camera.clips.misc.TrackerClientClip;
 import mchorse.bbs_mod.camera.clips.modifiers.DollyZoomClip;
 import mchorse.bbs_mod.camera.clips.modifiers.DragClip;
+import mchorse.bbs_mod.camera.clips.modifiers.ForwardClip;
 import mchorse.bbs_mod.camera.clips.modifiers.LookClip;
 import mchorse.bbs_mod.camera.clips.modifiers.MathClip;
 import mchorse.bbs_mod.camera.clips.modifiers.OrbitClip;
@@ -92,6 +93,7 @@ public abstract class UIClip <T extends Clip> extends UIElement
         register(ShakeClip.class, UIShakeClip::new);
         register(MathClip.class, UIMathClip::new);
         register(LookClip.class, UILookClip::new);
+        register(ForwardClip.class, UIForwardClip::new);
         register(TrackerClientClip.class, UITrackerClip::new);
         register(OrbitClip.class, UIOrbitClip::new);
         register(RemapperClip.class, UIRemapperClip::new);
