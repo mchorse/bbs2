@@ -11,17 +11,8 @@ import mchorse.bbs_mod.ui.film.utils.UICameraUtils;
 import mchorse.bbs_mod.ui.film.utils.UIFieldBinding;
 import mchorse.bbs_mod.ui.framework.elements.buttons.UIToggleIcons;
 import mchorse.bbs_mod.ui.framework.elements.input.UITrackpad;
+import org.joml.Vector3d;
 
-/**
- * Movement clip panel
- *
- * Every position/angle component is a separate, independently animatable field
- * (each with its own track), alongside the two movement offsets (distance and
- * dolly) and a bit toggle picking which components the clip overrides (active)
- * versus adds on top of the accumulated camera. The position and angle components
- * are grouped into {@link UIValueGroup} sections, so the insert-frame key keys the
- * whole group at once (X/Y/Z together, yaw/pitch/roll/fov together).
- */
 public class UIMovementClip extends UIClip<MovementClip>
 {
     public UIValueGroup position;
@@ -49,16 +40,11 @@ public class UIMovementClip extends UIClip<MovementClip>
             new ValueDouble[] {this.clip.yaw, this.clip.pitch, this.clip.roll, this.clip.fov},
             new IKey[] {UIKeys.CAMERA_PANELS_YAW, UIKeys.CAMERA_PANELS_PITCH, UIKeys.CAMERA_PANELS_ROLL, UIKeys.CAMERA_PANELS_FOV});
 
-        /* Both offsets are bound: auto-key edits, playhead display and a track
-         * menu, so they can be keyframed like any other property */
         this.distance = this.bind(new UITrackpad(), this.clip.distance);
         this.distance.tooltip(UIKeys.CAMERA_PANELS_DISTANCE);
         this.dolly = this.bind(new UITrackpad(), this.clip.dolly);
         this.dolly.tooltip(UIKeys.CAMERA_PANELS_DOLLY);
 
-        /* Per-component override toggle: an active component is set absolutely; a disabled one adds
-         * its value on top of the camera accumulated from lower clips (an offset modifier), or passes
-         * the underlying camera through unchanged when this is the base clip. See MovementClip. */
         this.active = this.view(UICameraUtils.createActiveMask((icons) -> this.clip.active.set(icons.getValue())), this.clip.active);
     }
 
@@ -76,12 +62,26 @@ public class UIMovementClip extends UIClip<MovementClip>
     @Override
     public void editClip(Position position)
     {
-        /* Route camera drag editing through the auto-key choke point, so an
-         * animated component keyframes at the playhead instead of overwriting
-         * the static value underneath */
-        UIFieldBinding.set(this.editor, this.clip.x, position.point.x);
-        UIFieldBinding.set(this.editor, this.clip.y, position.point.y);
-        UIFieldBinding.set(this.editor, this.clip.z, position.point.z);
+        double x = position.point.x;
+        double y = position.point.y;
+        double z = position.point.z;
+
+        float distance = this.clip.distance.get();
+        float dolly = this.clip.dolly.get();
+
+        Vector3d shift = MovementClip.getShift(
+            this.clip.duration.get(), this.editor.getCursor() - this.clip.tick.get(),
+            distance, dolly,
+            position.angle.yaw, position.angle.pitch
+        );
+
+        x -= shift.x;
+        y -= shift.y;
+        z -= shift.z;
+
+        UIFieldBinding.set(this.editor, this.clip.x, x);
+        UIFieldBinding.set(this.editor, this.clip.y, y);
+        UIFieldBinding.set(this.editor, this.clip.z, z);
         UIFieldBinding.set(this.editor, this.clip.yaw, (double) position.angle.yaw);
         UIFieldBinding.set(this.editor, this.clip.pitch, (double) position.angle.pitch);
         UIFieldBinding.set(this.editor, this.clip.roll, (double) position.angle.roll);

@@ -10,6 +10,7 @@ import mchorse.bbs_mod.utils.clips.Clip;
 import mchorse.bbs_mod.utils.clips.ClipContext;
 import mchorse.bbs_mod.utils.joml.Matrices;
 import mchorse.bbs_mod.utils.keyframes.Keyframe;
+import org.joml.Vector3d;
 import org.joml.Vector3f;
 
 public class MovementClip extends ComponentClip
@@ -23,6 +24,47 @@ public class MovementClip extends ComponentClip
     public final ValueDouble fov = new ValueDouble("fov", 70D);
     public final ValueFloat distance = new ValueFloat("distance", 0F);
     public final ValueFloat dolly = new ValueFloat("dolly", 0F);
+
+    public static Vector3d getShift(int duration, float relativeTick, float distance, float dolly, float yaw, float pitch)
+    {
+        if (dolly != 0F)
+        {
+            dolly = (duration == 0 ? 0F : relativeTick / duration) * dolly;
+        }
+
+        return getShift(distance, dolly, yaw, pitch);
+    }
+
+    public static Vector3d getShift(float distance, float dolly, float yaw, float pitch)
+    {
+        Vector3d vector = new Vector3d();
+
+        if (distance != 0F)
+        {
+            Vector3f offset = Matrices.rotation(
+                MathUtils.toRad(pitch),
+                MathUtils.toRad(-180F - yaw)
+            );
+
+            vector.x += offset.x * distance;
+            vector.y += offset.y * distance;
+            vector.z += offset.z * distance;
+        }
+
+        if (dolly != 0F)
+        {
+            Vector3f look = Matrices.rotation(
+                MathUtils.toRad(pitch),
+                MathUtils.toRad(180F - yaw)
+            );
+
+            vector.x += look.x * dolly;
+            vector.y += look.y * dolly;
+            vector.z += look.z * dolly;
+        }
+
+        return vector;
+    }
 
     public MovementClip()
     {
@@ -82,8 +124,6 @@ public class MovementClip extends ComponentClip
     @Override
     public void applyClip(ClipContext context, Position position)
     {
-        /* Active components overwrite the camera; a disabled one adds on top of the camera
-         * accumulated from lower clips, or passes it through unchanged on the base clip */
         position.point.x = this.applyProperty(context.clipsApplied, 0, position.point.x, this.x.get());
         position.point.y = this.applyProperty(context.clipsApplied, 1, position.point.y, this.y.get());
         position.point.z = this.applyProperty(context.clipsApplied, 2, position.point.z, this.z.get());
@@ -93,35 +133,16 @@ public class MovementClip extends ComponentClip
         position.angle.roll = (float) this.applyProperty(context.clipsApplied, 5, position.angle.roll, this.roll.get());
         position.angle.fov = (float) this.applyProperty(context.clipsApplied, 6, position.angle.fov, this.fov.get());
 
+        int d = this.duration.get();
+        float t = context.relativeTick + context.transition;
         float distance = this.distance.get();
-
-        if (distance != 0F)
-        {
-            Vector3f offset = Matrices.rotation(
-                MathUtils.toRad(position.angle.pitch),
-                MathUtils.toRad(-position.angle.yaw - 180F)
-            );
-
-            position.point.x += offset.x * distance;
-            position.point.y += offset.y * distance;
-            position.point.z += offset.z * distance;
-        }
-
         float dolly = this.dolly.get();
 
-        if (dolly != 0F)
-        {
-            int duration = this.duration.get();
-            float progress = duration == 0 ? 0F : (context.relativeTick + context.transition) / duration;
-            Vector3f look = Matrices.rotation(
-                MathUtils.toRad(position.angle.pitch),
-                MathUtils.toRad(180F - position.angle.yaw)
-            ).normalize().mul(dolly * progress);
+        Vector3d shift = getShift(d, t, distance, dolly, position.angle.yaw, position.angle.pitch);
 
-            position.point.x += look.x;
-            position.point.y += look.y;
-            position.point.z += look.z;
-        }
+        position.point.x += shift.x;
+        position.point.y += shift.y;
+        position.point.z += shift.z;
     }
 
     private double applyProperty(int count, int i, double absolute, double relative)
