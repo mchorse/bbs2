@@ -10,9 +10,6 @@ import mchorse.bbs_mod.utils.clips.ClipContext;
 
 public class TrackerClip extends EntityClip
 {
-    public final ValueDouble x = new ValueDouble("x", 0D);
-    public final ValueDouble y = new ValueDouble("y", 0D);
-    public final ValueDouble z = new ValueDouble("z", 0D);
     public final ValueDouble yaw = new ValueDouble("yaw", 0D);
     public final ValueDouble pitch = new ValueDouble("pitch", 0D);
     public final ValueDouble roll = new ValueDouble("roll", 0D);
@@ -25,12 +22,6 @@ public class TrackerClip extends EntityClip
     {
         super();
 
-        /* Position offset is per-axis ValueDoubles (same as MovementClip), not EntityClip.offset. */
-        this.remove(this.offset);
-
-        this.add(this.x);
-        this.add(this.y);
-        this.add(this.z);
         this.add(this.yaw);
         this.add(this.pitch);
         this.add(this.roll);

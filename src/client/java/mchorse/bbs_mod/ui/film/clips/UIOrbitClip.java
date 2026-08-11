@@ -1,10 +1,12 @@
 package mchorse.bbs_mod.ui.film.clips;
 
 import mchorse.bbs_mod.camera.clips.modifiers.OrbitClip;
+import mchorse.bbs_mod.l10n.keys.IKey;
+import mchorse.bbs_mod.settings.values.numeric.ValueDouble;
 import mchorse.bbs_mod.ui.UIKeys;
 import mchorse.bbs_mod.ui.film.IUIClipsDelegate;
 import mchorse.bbs_mod.ui.film.UIFilmPanel;
-import mchorse.bbs_mod.ui.film.utils.UIFieldBinding;
+import mchorse.bbs_mod.ui.film.clips.widgets.UIValueGroup;
 import mchorse.bbs_mod.ui.framework.elements.buttons.UIButton;
 import mchorse.bbs_mod.ui.framework.elements.buttons.UIToggle;
 import mchorse.bbs_mod.ui.framework.elements.input.UITrackpad;
@@ -18,9 +20,7 @@ public class UIOrbitClip extends UIClip<OrbitClip>
     public UIToggle copy;
     public UITrackpad yaw;
     public UITrackpad pitch;
-    public UITrackpad offsetX;
-    public UITrackpad offsetY;
-    public UITrackpad offsetZ;
+    public UIValueGroup offset;
     public UITrackpad distance;
 
     public UIOrbitClip(OrbitClip clip, IUIClipsDelegate editor)
@@ -54,11 +54,9 @@ public class UIOrbitClip extends UIClip<OrbitClip>
         this.pitch = this.bind(new UITrackpad(), this.clip.pitch);
         this.pitch.tooltip(UIKeys.CAMERA_PANELS_PITCH);
 
-        UITrackpad[] offset = UIFieldBinding.pointFields(this.editor, this.clip.offset);
-
-        this.offsetX = offset[0];
-        this.offsetY = offset[1];
-        this.offsetZ = offset[2];
+        this.offset = new UIValueGroup(UIKeys.CAMERA_PANELS_OFFSET, this.editor,
+            new ValueDouble[] {this.clip.x, this.clip.y, this.clip.z},
+            new IKey[] {UIKeys.GENERAL_X, UIKeys.GENERAL_Y, UIKeys.GENERAL_Z});
 
         this.distance = this.bind(new UITrackpad(), this.clip.distance);
     }
@@ -71,6 +69,6 @@ public class UIOrbitClip extends UIClip<OrbitClip>
         this.panels.add(this.section(UIKeys.CAMERA_PANELS_TARGET, this.selector, this.absolute, this.copy));
         this.panels.add(this.section(UIKeys.CAMERA_PANELS_DISTANCE, this.distance));
         this.panels.add(this.section(UIKeys.CAMERA_PANELS_ANGLE, UI.row(5, 0, 20, this.yaw, this.pitch)));
-        this.panels.add(this.section(UIKeys.CAMERA_PANELS_OFFSET, this.offsetX, this.offsetY, this.offsetZ));
+        this.panels.add(this.offset);
     }
 }

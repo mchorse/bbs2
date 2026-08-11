@@ -2,10 +2,8 @@ package mchorse.bbs_mod.camera.clips.modifiers;
 
 import mchorse.bbs_mod.camera.clips.CameraClip;
 import mchorse.bbs_mod.camera.clips.CameraClipContext;
-import mchorse.bbs_mod.camera.data.Point;
-import mchorse.bbs_mod.camera.data.Position;
-import mchorse.bbs_mod.camera.values.ValuePoint;
 import mchorse.bbs_mod.forms.entities.IEntity;
+import mchorse.bbs_mod.settings.values.numeric.ValueDouble;
 import mchorse.bbs_mod.settings.values.numeric.ValueInt;
 import mchorse.bbs_mod.utils.clips.ClipContext;
 
@@ -15,16 +13,18 @@ import java.util.List;
 public abstract class EntityClip extends CameraClip
 {
     public final ValueInt selector = new ValueInt("selector", -1);
-    public final ValuePoint offset = new ValuePoint("offset", new Point(0, 0, 0));
-
-    protected Position position = new Position(0, 0, 0, 0, 0);
+    public final ValueDouble x = new ValueDouble("x", 0D);
+    public final ValueDouble y = new ValueDouble("y", 0D);
+    public final ValueDouble z = new ValueDouble("z", 0D);
 
     public EntityClip()
     {
         super();
 
         this.add(this.selector);
-        this.add(this.offset);
+        this.add(this.x);
+        this.add(this.y);
+        this.add(this.z);
     }
 
     public List<IEntity> getEntities(ClipContext context)

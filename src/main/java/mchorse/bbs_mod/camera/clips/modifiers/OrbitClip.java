@@ -67,10 +67,9 @@ public class OrbitClip extends EntityClip
             Matrices.rotate(vector, MathUtils.toRad(-entityPitch), MathUtils.toRad(-entityYaw));
         }
 
-        Point offset = this.offset.get();
-        double x = Lerps.lerp(entity.getPrevX(), entity.getX(), context.transition) + offset.x;
-        double y = Lerps.lerp(entity.getPrevY(), entity.getY(), context.transition) + offset.y;
-        double z = Lerps.lerp(entity.getPrevZ(), entity.getZ(), context.transition) + offset.z;
+        double x = Lerps.lerp(entity.getPrevX(), entity.getX(), context.transition) + this.x.get();
+        double y = Lerps.lerp(entity.getPrevY(), entity.getY(), context.transition) + this.y.get();
+        double z = Lerps.lerp(entity.getPrevZ(), entity.getZ(), context.transition) + this.z.get();
 
         /* The entity is in world space while the pipeline position is in film space */
         Point filmRelative = Film.getRelativeCoordinates(context.clips);
