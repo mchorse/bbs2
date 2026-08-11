@@ -3,21 +3,19 @@ package mchorse.bbs_mod.ui.film.clips;
 import mchorse.bbs_mod.camera.Camera;
 import mchorse.bbs_mod.camera.clips.modifiers.LookClip;
 import mchorse.bbs_mod.camera.data.Point;
+import mchorse.bbs_mod.camera.data.Position;
 import mchorse.bbs_mod.film.Film;
+import mchorse.bbs_mod.l10n.keys.IKey;
+import mchorse.bbs_mod.settings.values.numeric.ValueDouble;
 import mchorse.bbs_mod.ui.UIKeys;
 import mchorse.bbs_mod.ui.film.IUIClipsDelegate;
-import mchorse.bbs_mod.ui.film.UIFilmPanel;
+import mchorse.bbs_mod.ui.film.clips.widgets.UIValueGroup;
 import mchorse.bbs_mod.ui.film.utils.UIFieldBinding;
-import mchorse.bbs_mod.ui.framework.elements.buttons.UIButton;
-import mchorse.bbs_mod.ui.framework.elements.buttons.UIToggle;
-import mchorse.bbs_mod.ui.framework.elements.input.UITrackpad;
-import mchorse.bbs_mod.ui.utils.AnchorPickers;
 import mchorse.bbs_mod.ui.utils.context.ContextMenuManager;
 import mchorse.bbs_mod.ui.utils.icons.Icons;
 import mchorse.bbs_mod.utils.RayTracing;
 import net.minecraft.client.MinecraftClient;
 import net.minecraft.util.hit.BlockHitResult;
-import net.minecraft.util.hit.EntityHitResult;
 import net.minecraft.util.hit.HitResult;
 import net.minecraft.util.math.BlockPos;
 import net.minecraft.util.math.Vec3d;
@@ -26,14 +24,7 @@ import org.joml.Vector3f;
 
 public class UILookClip extends UIClip<LookClip>
 {
-    public UIButton selector;
-    public UITrackpad offsetX;
-    public UITrackpad offsetY;
-    public UITrackpad offsetZ;
-    public UIToggle atBlock;
-    public UITrackpad blockX;
-    public UITrackpad blockY;
-    public UITrackpad blockZ;
+    public UIValueGroup block;
 
     public UILookClip(LookClip clip, IUIClipsDelegate editor)
     {
@@ -45,30 +36,9 @@ public class UILookClip extends UIClip<LookClip>
     {
         super.registerUI();
 
-        this.selector = new UIButton(UIKeys.CAMERA_PANELS_TARGET_TITLE, (b) ->
-        {
-            UIFilmPanel panel = this.getParent(UIFilmPanel.class);
-
-            if (panel != null)
-            {
-                AnchorPickers.displayActors(this.getContext(), panel.getController().getEntities(), this.clip.selector.get(), (i) -> this.clip.selector.set(i));
-            }
-        });
-        this.selector.tooltip(UIKeys.CAMERA_PANELS_TARGET_TOOLTIP);
-
-        UITrackpad[] offset = UIFieldBinding.pointFields(this.editor, this.clip.offset);
-
-        this.offsetX = offset[0];
-        this.offsetY = offset[1];
-        this.offsetZ = offset[2];
-
-        UITrackpad[] block = UIFieldBinding.pointFields(this.editor, this.clip.block);
-
-        this.blockX = block[0];
-        this.blockY = block[1];
-        this.blockZ = block[2];
-
-        this.atBlock = this.view(new UIToggle(UIKeys.CAMERA_PANELS_AT_BLOCK, false, (b) -> this.clip.atBlock.set(b.getValue())), this.clip.atBlock);
+        this.block = new UIValueGroup(UIKeys.CAMERA_PANELS_BLOCK, this.editor,
+            new ValueDouble[] {this.clip.x, this.clip.y, this.clip.z},
+            new IKey[] {UIKeys.GENERAL_X, UIKeys.GENERAL_Y, UIKeys.GENERAL_Z});
     }
 
     @Override
@@ -76,18 +46,17 @@ public class UILookClip extends UIClip<LookClip>
     {
         super.registerPanels();
 
-        this.panels.add(this.section(UIKeys.CAMERA_PANELS_TARGET, this.selector));
-        this.panels.add(this.section(UIKeys.CAMERA_PANELS_OFFSET, this.offsetX, this.offsetY, this.offsetZ));
-        this.panels.add(this.atBlock);
-
-        this.panels.add(this.section(UIKeys.CAMERA_PANELS_BLOCK, this.blockX, this.blockY, this.blockZ));
+        this.panels.add(this.block);
     }
 
-    /**
-     * The two ways of reading the look target out of the world sit on the viewport's
-     * right-click menu: they are aimed with the camera, so they belong where the user is
-     * aiming rather than on the block fields they happen to write into.
-     */
+    @Override
+    public void editClip(Position position)
+    {
+        super.editClip(position);
+
+        this.rayTrace(false, 0.5F, 0.5F);
+    }
+
     @Override
     public void fillViewportContextMenu(ContextMenuManager menu, float u, float v)
     {
@@ -102,7 +71,6 @@ public class UILookClip extends UIClip<LookClip>
 
         Vector3f direction = camera.getMouseDirectionNormalized(2F * u - 1F, 1F - 2F * v);
         HitResult result = RayTracing.rayTraceEntity(world, RayTracing.fromVector3d(camera.position), RayTracing.fromVector3f(direction), 128);
-
         Film film = this.editor.getFilm();
         Point relative = film == null ? Point.ZERO : film.relativeCoordinates.get();
 
@@ -110,17 +78,17 @@ public class UILookClip extends UIClip<LookClip>
         {
             BlockPos pos = bhr.getBlockPos();
 
-            UIFieldBinding.set(this.editor, this.clip.block.x, pos.getX() + 0.5 - relative.x);
-            UIFieldBinding.set(this.editor, this.clip.block.y, pos.getY() + 0.5 - relative.y);
-            UIFieldBinding.set(this.editor, this.clip.block.z, pos.getZ() + 0.5 - relative.z);
+            UIFieldBinding.set(this.editor, this.clip.x, pos.getX() + 0.5 - relative.x);
+            UIFieldBinding.set(this.editor, this.clip.y, pos.getY() + 0.5 - relative.y);
+            UIFieldBinding.set(this.editor, this.clip.z, pos.getZ() + 0.5 - relative.z);
         }
-        else if (!center && result instanceof EntityHitResult ehr && ehr.getType() != HitResult.Type.MISS)
+        else if (!center && result != null && result.getType() != HitResult.Type.MISS)
         {
-            Vec3d vec = ehr.getPos();
+            Vec3d vec = result.getPos();
 
-            UIFieldBinding.set(this.editor, this.clip.block.x, vec.x - relative.x);
-            UIFieldBinding.set(this.editor, this.clip.block.y, vec.y - relative.y);
-            UIFieldBinding.set(this.editor, this.clip.block.z, vec.z - relative.z);
+            UIFieldBinding.set(this.editor, this.clip.x, vec.x - relative.x);
+            UIFieldBinding.set(this.editor, this.clip.y, vec.y - relative.y);
+            UIFieldBinding.set(this.editor, this.clip.z, vec.z - relative.z);
         }
     }
 }
