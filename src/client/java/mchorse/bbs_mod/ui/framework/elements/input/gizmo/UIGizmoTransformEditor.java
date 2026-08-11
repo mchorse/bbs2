@@ -9,9 +9,6 @@ import mchorse.bbs_mod.ui.Keys;
 import mchorse.bbs_mod.ui.UIKeys;
 import mchorse.bbs_mod.ui.framework.UIContext;
 import mchorse.bbs_mod.ui.framework.elements.UIElement;
-import mchorse.bbs_mod.ui.framework.elements.input.UIPropTransform;
-import mchorse.bbs_mod.ui.framework.elements.input.UITrackpad;
-import mchorse.bbs_mod.ui.framework.elements.input.UITransform;
 import mchorse.bbs_mod.ui.framework.elements.input.gizmo.data.FineCursor;
 import mchorse.bbs_mod.ui.framework.elements.input.gizmo.data.GizmoContext;
 import mchorse.bbs_mod.ui.framework.elements.input.gizmo.data.GizmoDragState;
@@ -40,6 +37,7 @@ import org.lwjgl.glfw.GLFW;
 
 import java.util.Locale;
 import java.util.function.Supplier;
+
 public class UIGizmoTransformEditor extends UIElement implements GizmoContext
 {
     private static final double[] CURSOR_X = new double[1];
@@ -50,31 +48,24 @@ public class UIGizmoTransformEditor extends UIElement implements GizmoContext
     private Runnable postCallback;
     private Runnable editStartCallback;
 
-    /** The live gesture state (mode/axis/flavour, the drag, the cursor anchor and the cached start). */
     private final GizmoEditSession session = new GizmoEditSession();
     private Timer checker = new Timer(30);
 
-    /** Per-drag scratch shared across the gesture families (basis, plane, anchor); see {@link GizmoDragState}. */
     private final GizmoDragState dragState = new GizmoDragState();
-    /** The translate gesture family (axis/plane drag, screen-space grab, depth scroll). */
     private final TranslateGizmo translateGizmo = new TranslateGizmo();
-    /** The scale gesture family (axis/plane scale, uniform all-axes scale). */
     private final ScaleGizmo scaleGizmo = new ScaleGizmo();
-    /** The rotation gesture family (axis ring, trackball, arcball, view); its per-flavour scratch lives inside it. */
     private final RotateGizmo rotateGizmo = new RotateGizmo();
 
     private Supplier<GizmoDrag> hotkeyDragSupplier;
     private TransformSpace spaceBeforeHotkeys;
-    /** Queued when a keybind operation switches the space: the gizmo shows the
-     *  new axes only with the upcoming frame's render, so the drag re-anchors
-     *  in {@link #render(UIContext)} right after that render happened. */
     private boolean pendingSpaceReanchor;
     private final GizmoNumericInput numeric = new GizmoNumericInput();
 
-    /** Fine-drag (Shift) precision: a virtual cursor lagging the real one so ray gestures slow uniformly. */
     private final FineCursor fineCursor = new FineCursor();
 
     private UITransformHandler handler;
+
+    private boolean ctrlUniformScale = true;
 
     public UIGizmoTransformEditor()
     {
@@ -83,19 +74,9 @@ public class UIGizmoTransformEditor extends UIElement implements GizmoContext
         this.noCulling();
     }
 
-    /**
-     * Refresh the host's display from the live transform after the gizmo edits
-     * it. The bare controller has nothing to show; {@link UITransform} fills its
-     * trackpads. Called whenever {@link #setTransform(Transform)} loads a value.
-     */
     protected void refreshDisplay()
     {}
 
-    /**
-     * Per-unit cursor sensitivity for the cursor-delta fallback (no rendered
-     * gizmo to ray-cast against), by mode (0 translate, 1 scale, 2 rotate). The
-     * widget reads it off its trackpads; the bare controller uses a fixed step.
-     */
     protected double valueModifier(int mode)
     {
         return mode == 2 ? 1D : 0.05D;
@@ -134,12 +115,6 @@ public class UIGizmoTransformEditor extends UIElement implements GizmoContext
         return this;
     }
 
-    /**
-     * Hook invoked when an edit operation (mouse handle, keybind or gizmo drag)
-     * starts, before it captures its start state. Hosts that auto-key use it to
-     * re-target this editor at the keyframe value the operation should write into,
-     * so the gesture's cache and axis sampling already see the right object.
-     */
     public UIGizmoTransformEditor editStart(Runnable callback)
     {
         this.editStartCallback = callback;
@@ -147,13 +122,6 @@ public class UIGizmoTransformEditor extends UIElement implements GizmoContext
         return this;
     }
 
-    /**
-     * Run the edit-start hook (see {@link #editStart}) on demand. The gizmo-drag
-     * starters call this via {@link #finishEdit}, but a host that samples the
-     * gizmo's rotation axes before the drag begins (state-mode pose editing, whose
-     * axis sampling perturbs the keyframe the retarget binds to) must run it first
-     * so the sampling already sees the keyframe object rather than a throwaway copy.
-     */
     public void prepareEditStart()
     {
         if (this.editStartCallback != null)
@@ -269,7 +237,6 @@ public class UIGizmoTransformEditor extends UIElement implements GizmoContext
         );
     }
 
-    /** World axis mapped into translate units via a freshly built drag's Jacobian. */
     private void worldTranslateDir(Axis axis, Vector3f dir)
     {
         GizmoDrag drag = this.getHotkeyDrag();
@@ -294,20 +261,11 @@ public class UIGizmoTransformEditor extends UIElement implements GizmoContext
         return this.enableHotkeys(() -> true);
     }
 
-    /**
-     * Same as {@link #enableHotkeys()}, but every registered hotkey is gated by {@code enabled}. When
-     * it returns {@code false} the keybinds report inactive, so input propagation flows past this
-     * transform to whichever element is checked next &mdash; this is how two transforms that coexist in
-     * the tree (e.g. the body part transform in the sidebar alongside the active form panel's transform)
-     * avoid both grabbing on G/S/R: only the one whose gate is on responds.
-     */
     public UIGizmoTransformEditor enableHotkeys(Supplier<Boolean> enabled)
     {
         IKey category = UIKeys.TRANSFORMS_KEYS_CATEGORY;
         Supplier<Boolean> active = () -> enabled.get() && this.session.editing;
 
-        /* Strict, so it steps aside for longer G combos living on other elements
-         * (Alt + G = film timeline marker, Ctrl + G = move replay to cursor) */
         this.keys().register(Keys.TRANSFORMATIONS_TRANSLATE, () -> this.enableMode(0)).strict().active(enabled).category(category);
         this.keys().register(Keys.TRANSFORMATIONS_SCALE, () -> this.enableMode(1)).active(enabled).category(category);
         this.keys().register(Keys.TRANSFORMATIONS_ROTATE, () -> this.enableMode(2)).active(enabled).category(category);
@@ -323,7 +281,6 @@ public class UIGizmoTransformEditor extends UIElement implements GizmoContext
         return this.transform;
     }
 
-    /** The transform this controller mutates, exposed for {@code UITransform}'s world-space solve. */
     protected Transform getEditedTransform()
     {
         return this.transform;
@@ -349,19 +306,16 @@ public class UIGizmoTransformEditor extends UIElement implements GizmoContext
         return this.session.mode;
     }
 
-    /** Whether the active translate is the screen-space (view-plane) grab. */
     public boolean isScreenTranslate()
     {
         return this.session.translateScreen;
     }
 
-    /** Whether the active scale is the uniform (all-axes) one. */
     public boolean isAllAxesScale()
     {
         return this.session.scaleAll;
     }
 
-    /** Whether the active rotation is one of the sphere's kinds (trackball or arcball). */
     public boolean isSphereRotate()
     {
         return this.session.isSphereRotate();
@@ -377,7 +331,6 @@ public class UIGizmoTransformEditor extends UIElement implements GizmoContext
         return this.dragState.initialDragRingVec;
     }
 
-    /** World-space axis of the active ring drag, as captured at its start. */
     public Vector3f getDragAxisDir()
     {
         return this.dragState.dragAxisDir;
@@ -439,10 +392,6 @@ public class UIGizmoTransformEditor extends UIElement implements GizmoContext
 
     public void enableMode(int mode)
     {
-        /* Keybind operations always run in world space, whatever the space
-         * buttons say; the space from before is restored when the operation
-         * ends. This precedes the drag fetch so its live samplers already see
-         * the world space. */
         this.pushHotkeySpace();
 
         GizmoDrag drag = this.getHotkeyDrag();
@@ -472,11 +421,6 @@ public class UIGizmoTransformEditor extends UIElement implements GizmoContext
         }
     }
 
-    /**
-     * Shared preamble for every {@code enable…} starter: resolve the context, clear any numeric
-     * buffer and unwind a live edit. Returns {@code null} (and starts nothing) when there is no
-     * context or transform yet.
-     */
     private UIContext beginEdit()
     {
         UIContext context = this.getContext();
@@ -496,11 +440,6 @@ public class UIGizmoTransformEditor extends UIElement implements GizmoContext
         return context;
     }
 
-    /**
-     * Shared tail for every {@code enable…} starter: snapshot the start state, track the gizmo,
-     * anchor the drag ({@code anchor} runs the ray or sphere begin) and mount the accept/reject
-     * overlay.
-     */
     private void finishEdit(UIContext context, Runnable anchor)
     {
         this.prepareEditStart();
@@ -515,7 +454,6 @@ public class UIGizmoTransformEditor extends UIElement implements GizmoContext
         }
     }
 
-    /** Anchor a ray-driven gesture (translate/scale/axis rotation) at the given cursor, if it uses one. */
     private void anchorRayDrag(int mouseX, int mouseY)
     {
         if (this.session.useRayDrag())
@@ -524,11 +462,6 @@ public class UIGizmoTransformEditor extends UIElement implements GizmoContext
         }
     }
 
-    /**
-     * Start (or switch to) a hotkey-driven operation along a specific axis.
-     * Unlike the mouse path through {@link #enableMode(int, Axis, Axis, GizmoDrag)}
-     * this keeps the hotkey semantics (numeric input, accept/reject overlay).
-     */
     private void enableHotkeyAxis(int mode, Axis axis, GizmoDrag drag)
     {
         UIContext context = this.beginEdit();
@@ -542,11 +475,6 @@ public class UIGizmoTransformEditor extends UIElement implements GizmoContext
         this.finishEdit(context, () -> this.anchorRayDrag(context.mouseX, context.mouseY));
     }
 
-    /**
-     * Start an operation from a mouse handle pick: the axes come straight
-     * from the picked handle. The keyboard path goes through
-     * {@link #enableMode(int)} and its fixed targets instead.
-     */
     public void enableMode(int mode, Axis axis, Axis axis2, GizmoDrag drag)
     {
         UIContext context = this.beginEdit();
@@ -567,7 +495,6 @@ public class UIGizmoTransformEditor extends UIElement implements GizmoContext
         this.enableSphereRotate(drag, false);
     }
 
-    /** Start whichever free rotation the sphere is configured to drive. */
     public void enableSphereRotate(GizmoDrag drag, boolean hotkeyMode)
     {
         if (BBSSettings.rotate3dSphereMode.get() == 1) this.enableArcball(drag, hotkeyMode);
@@ -584,7 +511,6 @@ public class UIGizmoTransformEditor extends UIElement implements GizmoContext
         this.enableSphere(RotateKind.ARCBALL, drag, hotkeyMode);
     }
 
-    /** Start a free sphere rotation (trackball or arcball); both anchor identically via a reset sphere. */
     private void enableSphere(RotateKind kind, GizmoDrag drag, boolean hotkeyMode)
     {
         UIContext context = this.beginEdit();
@@ -626,11 +552,6 @@ public class UIGizmoTransformEditor extends UIElement implements GizmoContext
         this.enableScreenTranslate(drag, false);
     }
 
-    /**
-     * Start a screen-space (view-plane) translate: the object moves along the
-     * camera's right/up axes in the plane facing the camera, driven by grabbing
-     * the always-present centre cube or reached as a hotkey walk step.
-     */
     public void enableScreenTranslate(GizmoDrag drag, boolean hotkeyMode)
     {
         UIContext context = this.beginEdit();
@@ -667,7 +588,6 @@ public class UIGizmoTransformEditor extends UIElement implements GizmoContext
         return this.dragState;
     }
 
-    /** Re-acquire the drag from the freshly rendered gizmo (assigning it), or keep the current one. */
     public GizmoDrag refreshDrag()
     {
         GizmoDrag fresh = this.getHotkeyDrag();
@@ -782,11 +702,6 @@ public class UIGizmoTransformEditor extends UIElement implements GizmoContext
         }
     }
 
-    /**
-     * Resolve the cursor's current intersection with the drag plane and
-     * dispatch to the per-mode handler. Bails silently when the ray turns
-     * parallel to the plane so the transform doesn't jump.
-     */
     private void applyRayDrag(int mouseX, int mouseY)
     {
         if (!this.session.dragHasStart || this.transform == null)
@@ -811,24 +726,11 @@ public class UIGizmoTransformEditor extends UIElement implements GizmoContext
         }
     }
 
-    /** Mouse-wheel depth push during a screen-space grab; see {@link TranslateGizmo#scrollDepth}. */
     public boolean scrollDepth(UIContext context)
     {
         return this.translateGizmo.scrollDepth(this, context);
     }
 
-    /**
-     * Rotate around the active axis by the angle the cursor sweeps around the
-     * projected gizmo center on screen. Unlike the previous ring-plane
-     * projection this stays accurate when the ring faces the camera (where the
-     * plane hit degenerates), and the per-frame deltas are unwrapped and
-     * accumulated without limit so the user can wind several full turns in
-     * either direction.
-     */    /**
-     * Capture the world-space anchor for ray-based translate. Recomputed when
-     * the cursor wraps, so that the delta always restarts from zero relative
-     * to the current pointer position.
-     */
     private void beginRayDrag(int mouseX, int mouseY)
     {
         if (this.session.drag == null || this.transform == null)
@@ -855,7 +757,6 @@ public class UIGizmoTransformEditor extends UIElement implements GizmoContext
         }
     }
 
-    /** Mouse-wheel view-axis roll while sphere-dragging; see {@link RotateGizmo#scrollRoll}. */
     public boolean scrollTrackballRoll(UIContext context)
     {
         return this.rotateGizmo.scrollRoll(this, context);
@@ -923,13 +824,6 @@ public class UIGizmoTransformEditor extends UIElement implements GizmoContext
 
     /* Numeric (keyboard) input for hotkey-driven transforms */
 
-    /**
-     * Numeric input only rides on the GSR keyboard operations ({@link GizmoEditSession#hotkeyMode}),
-     * never on a mouse handle drag. Axis rotation additionally needs a picked ring
-     * to apply the typed angle to; the screen-space view (arcball) and trackball
-     * turns take the angle directly. Translate and scale always run on an axis
-     * (X by default).
-     */
     private boolean acceptsNumericInput()
     {
         if (!this.session.editing || !this.session.hotkeyMode || this.transform == null)
@@ -949,11 +843,6 @@ public class UIGizmoTransformEditor extends UIElement implements GizmoContext
         return this.session.rotateKind != RotateKind.AXIS || this.session.axis != null;
     }
 
-    /**
-     * Feed one key to the live numeric buffer and react to the outcome: re-apply the typed value
-     * when it changed, cancel numeric mode when backspace empties it, or let the key fall through
-     * when it isn't numeric input. The buffer itself lives in {@link GizmoNumericInput}.
-     */
     private boolean handleNumericInputKey(UIContext context)
     {
         if (!this.acceptsNumericInput())
@@ -995,11 +884,6 @@ public class UIGizmoTransformEditor extends UIElement implements GizmoContext
         }
     }
 
-    /**
-     * Erasing the whole buffer cancels numeric mode: rewind to the operation's
-     * start and re-anchor the cursor drag at the current pointer so mouse
-     * control resumes without a jump.
-     */
     private void stopNumericInput(UIContext context)
     {
         this.numeric.clear();
@@ -1008,8 +892,6 @@ public class UIGizmoTransformEditor extends UIElement implements GizmoContext
         this.session.lastX = context.mouseX;
         this.session.lastY = context.mouseY;
 
-        /* The cursor was free to roam while typing; re-anchor the precision
-         * tracking here so the resumed drag doesn't inherit a stale lag. */
         this.fineCursor.reset(context.mouseX, context.mouseY);
 
         if (this.session.useRayDrag())
@@ -1020,12 +902,6 @@ public class UIGizmoTransformEditor extends UIElement implements GizmoContext
         this.setTransform(this.transform);
     }
 
-    /**
-     * Recompute the transform from {@link GizmoEditSession#cache} plus the typed amount. The
-     * amount is an offset for translate (units) and rotate (degrees) and a
-     * factor for scale, applied to the active axis (and {@link #axis2}, or every
-     * axis when Ctrl scales uniformly).
-     */
     private void applyNumericInput()
     {
         if (this.transform == null)
@@ -1169,11 +1045,6 @@ public class UIGizmoTransformEditor extends UIElement implements GizmoContext
 
         this.setR(null, euler.x, euler.y, euler.z);
     }
-
-    /* Whether Ctrl coerces a scale drag to all three axes (uniform). Model mode turns
-     * this off so Ctrl there only snaps, leaving per-axis scaling intact. The S-key
-     * uniform scale (session.scaleAll) is unaffected either way. */
-    private boolean ctrlUniformScale = true;
 
     /** Disable the Ctrl → all-axes scale coupling on this controller (Ctrl still snaps). */
     public UIGizmoTransformEditor disableCtrlUniformScale()
@@ -1483,9 +1354,7 @@ public class UIGizmoTransformEditor extends UIElement implements GizmoContext
             }
 
             if (rawX < border || rawX >= w - border)
-            {
-                // Cursor wrapped, lastX is already updated
-            }
+            {}
             else
             {
                 this.setTransform(this.transform);
@@ -1510,10 +1379,6 @@ public class UIGizmoTransformEditor extends UIElement implements GizmoContext
         String target = this.editingTargetLabel();
         String space = this.editingSpaceLabel();
 
-        /* Chip row: the operation on the primary color, then what is grabbed
-         * (axis letters in their gizmo colors), then the editing space. Pinned to
-         * the top center of the viewport, like a Blender header. The 5s account
-         * for textCard's box overhang at the default card offset. */
         int gap = 2;
         int rowWidth = font.getWidth(op) + 5 + gap + font.getWidth(target) + 5;
 
@@ -1562,8 +1427,6 @@ public class UIGizmoTransformEditor extends UIElement implements GizmoContext
                 valueLabel += ", " + String.format(Locale.US, "%.2f", val2);
             }
 
-            /* While typing, lead with the raw input so the user sees exactly
-             * what they've entered, with the resulting value in parentheses. */
             String cursorLabel = this.numeric.isActive()
                 ? this.numeric.getDisplay() + " (" + valueLabel + ")"
                 : valueLabel;
@@ -1577,8 +1440,6 @@ public class UIGizmoTransformEditor extends UIElement implements GizmoContext
         }
         else if (this.numeric.isActive())
         {
-            /* The view ring and the sphere have no single axis component to
-             * echo, so show the typed angle, plus the aimed direction. */
             String prefix = this.isSphereRotate() ? (this.session.trackballAxis == Axis.Y ? "X" : "Y") : "";
 
             numericLabel = prefix + this.numeric.getDisplay() + "°";
@@ -1586,7 +1447,6 @@ public class UIGizmoTransformEditor extends UIElement implements GizmoContext
             context.batcher.textCard(numericLabel, context.mouseX + 12, context.mouseY + 12, Colors.WHITE, Colors.A50);
         }
 
-        /* Mirror the live numeric input on its own card right under the info row. */
         if (numericLabel != null)
         {
             int nx = viewport.mx(font.getWidth(numericLabel));
@@ -1604,9 +1464,6 @@ public class UIGizmoTransformEditor extends UIElement implements GizmoContext
         {
             this.transform = transform;
 
-            /* Carries no geometry of its own, so its zero area would cull it: keep it
-             * rendering while it's mounted, so the drag HUD it draws (on the overlay,
-             * above every panel) always shows. */
             this.noCulling();
         }
 
@@ -1643,20 +1500,12 @@ public class UIGizmoTransformEditor extends UIElement implements GizmoContext
         @Override
         protected boolean subMouseScrolled(UIContext context)
         {
-            /* While trackball-dragging the wheel rolls about the view axis (arcball);
-             * during a screen-space grab it drives depth; otherwise it keeps adjusting
-             * the drag sensitivity amplifier as before. */
             if (this.transform.scrollTrackballRoll(context))
             {
                 return true;
             }
 
-            if (this.transform.scrollDepth(context))
-            {
-                return true;
-            }
-
-            UITrackpad.updateAmplifier(context);
+            this.transform.scrollDepth(context);
 
             return true;
         }

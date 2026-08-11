@@ -60,25 +60,12 @@ import java.util.List;
 import java.util.Set;
 import java.util.function.Consumer;
 
-/**
- * Texture picker GUI
- *
- * This bad boy allows picking a texture from a file browser, and also creating multi-skins (see
- * {@link MultiLink}). The layout is a top path bar over two columns: a light left column with the
- * texture preview, the linear/mipmap and multi-skin icon controls and the multi-skin layer list;
- * and a right file navigator with a breadcrumb, a search box and the file list.
- */
 public class UITexturePicker extends UIElement implements IImportPathProvider, IUIHelpBlocker, IWatchDogListener
 {
-    /** Outer padding around and inside the columns. */
     private static final int PAD = UIConstants.SCROLL_PADDING;
-    /** Gap between stacked controls. */
     private static final int GAP = UIConstants.MARGIN;
-    /** Icon/top-bar control height. */
     private static final int BAR = 20;
-    /** Texture preview square size. */
     private static final int PREVIEW = 128;
-    /** Left column width: the preview plus its padding on both sides. */
     private static final int COLUMN = PREVIEW + PAD * 2;
 
     private static final int SEARCH_NONE = 0;
@@ -112,22 +99,13 @@ public class UITexturePicker extends UIElement implements IImportPathProvider, I
 
     public Consumer<Link> callback;
 
-    /* The picker edits one texture reference, held here as EITHER a single link or a multi-skin:
-     *
-     * - single texture: the chosen link lives in {@link #current} and {@link #multiLink} is null.
-     * - multi-skin: {@link #multiLink} holds the composite; its layers are FilteredLink children,
-     *   {@link #currentFiltered} is the layer being edited, and {@link #current} mirrors that
-     *   layer's link.
-     *
-     * Reflecting a link in the browser (showLink) is kept separate from committing the user's
-     * choice (selectLink); setValue loads a whole value and flips the single/multi-skin layout. */
     public MultiLink multiLink;
     public FilteredLink currentFiltered;
     public Link current;
 
     private String initialModelPreview;
     private boolean canBeClosed = true;
-    /** Current file-list search mode: {@link #SEARCH_NONE}, {@link #SEARCH_RECURSIVE} or {@link #SEARCH_GLOBAL}. */
+
     private int searchMode;
 
     private UICopyPasteController copyPasteController;
@@ -155,10 +133,6 @@ public class UITexturePicker extends UIElement implements IImportPathProvider, I
         return picker;
     }
 
-    /**
-     * Collect every pickable texture across all sources (assets + http + https), used both by the
-     * legacy find overlay and (via {@link #toggleGlobal()}) by the picker's inline Ctrl+F search.
-     */
     public static List<Link> collectAllTextures()
     {
         Set<Link> links = new LinkedHashSet<>();
@@ -229,9 +203,6 @@ public class UITexturePicker extends UIElement implements IImportPathProvider, I
 
         this.add(this.text, this.preview, this.navigator, this.editor, this.editorBack);
 
-        /* Rebindable shortcuts for the Edit texture / Open folder icons. ignoreFocus so they still
-         * fire while the search or path textbox is focused (both are Ctrl combos, so they don't
-         * clash with typing); the target methods self-guard when not applicable. */
         this.keys().ignoreFocus();
         this.keys().register(Keys.TEXTURE_PICKER_EDIT, this::togglePixelEditor);
         this.keys().register(Keys.TEXTURE_PICKER_OPEN_FOLDER, this::openFolder);
@@ -553,11 +524,6 @@ public class UITexturePicker extends UIElement implements IImportPathProvider, I
         }
     }
 
-    /**
-     * Watch dog listener: reload the file list when a file or folder changes directly inside the
-     * folder currently shown by the picker. Flat search results (Ctrl+E/Ctrl+F) are explicit
-     * snapshots and are left untouched.
-     */
     @Override
     public void accept(Path path, WatchDogEvent event)
     {
@@ -639,9 +605,6 @@ public class UITexturePicker extends UIElement implements IImportPathProvider, I
         this.folder.setEnabled(target != null && target.isDirectory());
     }
 
-    /**
-     * Keep the breadcrumb and the folder button in sync whenever the browsed folder changes.
-     */
     private void onFolderChanged()
     {
         /* Browsing a real folder always leaves any recursive/global search behind */
@@ -656,10 +619,6 @@ public class UITexturePicker extends UIElement implements IImportPathProvider, I
         this.updateFolderButton();
     }
 
-    /**
-     * Re-apply the search box text to the file list. Rebuilding the list (navigation, reload, or a
-     * new search mode) resets its filter, so this keeps the box and the visible list in sync.
-     */
     private void applySearchFilter()
     {
         if (this.search != null)
@@ -668,10 +627,6 @@ public class UITexturePicker extends UIElement implements IImportPathProvider, I
         }
     }
 
-    /**
-     * Load an initial value (single texture or multi-skin) into the picker WITHOUT firing the
-     * callback. The public entry point used when the picker is opened.
-     */
     public void fill(Link link)
     {
         this.setValue(link, false, true);
@@ -679,10 +634,6 @@ public class UITexturePicker extends UIElement implements IImportPathProvider, I
 
     /* Multi-skin layer management */
 
-    /**
-     * Add a new multi-skin layer (a copy of the active one) and drop back to browsing so the user
-     * can pick a texture for it.
-     */
     private void addLayer()
     {
         if (this.multiLink == null)
@@ -696,9 +647,6 @@ public class UITexturePicker extends UIElement implements IImportPathProvider, I
         this.hideEditor();
     }
 
-    /**
-     * Remove the selected multi-skin layer (the multi-skin must keep at least one layer).
-     */
     private void removeLayer()
     {
         int index = this.multiList.getIndex();
@@ -716,10 +664,6 @@ public class UITexturePicker extends UIElement implements IImportPathProvider, I
         }
     }
 
-    /**
-     * Make `layer` the multi-skin layer currently being edited: remember it, show its texture in
-     * the browser, and load its filters into the layer editor.
-     */
     private void selectLayer(FilteredLink layer)
     {
         this.currentFiltered = layer;
@@ -727,10 +671,6 @@ public class UITexturePicker extends UIElement implements IImportPathProvider, I
         this.editor.setLink(layer);
     }
 
-    /**
-     * Show the layer filter editor over the file navigator (and its back icon). Selecting a layer
-     * in the multi-skin list opens it; the back icon or Escape returns to browsing.
-     */
     private void showEditor()
     {
         if (this.multiLink == null)
@@ -783,7 +723,6 @@ public class UITexturePicker extends UIElement implements IImportPathProvider, I
 
         if (this.multiLink != null)
         {
-            /* Clearing the last remaining layer collapses the multi-skin back to a single texture */
             if (link == null && this.multiLink.children.size() == 1)
             {
                 this.currentFiltered.path = null;
@@ -801,8 +740,6 @@ public class UITexturePicker extends UIElement implements IImportPathProvider, I
 
         if (navigate && this.searchMode != SEARCH_NONE && link != null)
         {
-            /* Picking a search result navigates to the texture's folder (leaving the search),
-             * so the breadcrumb and the regular listing reflect where it lives */
             this.search.setText("");
             this.showLink(link, true);
         }
@@ -1037,10 +974,6 @@ public class UITexturePicker extends UIElement implements IImportPathProvider, I
         }
     }
 
-    /**
-     * Draw the 128x128 preview: a 2px darker border around a darkest inner square, with the current
-     * texture (the composite when editing a multi-skin) scaled to fit and centered.
-     */
     private void renderPreview(UIContext context)
     {
         int boxX = this.preview.area.x + (this.preview.area.w - PREVIEW) / 2;
@@ -1083,7 +1016,6 @@ public class UITexturePicker extends UIElement implements IImportPathProvider, I
         int innerEX = innerX + inner;
         int innerEY = innerY + inner;
 
-        /* Dim only the checker outside the texture's bounds, so its footprint reads clearly */
         if (ty > innerY) context.batcher.box(innerX, innerY, innerEX, ty, Colors.A50);
         if (ty + fh < innerEY) context.batcher.box(innerX, ty + fh, innerEX, innerEY, Colors.A50);
         if (tx > innerX) context.batcher.box(innerX, ty, tx, ty + fh, Colors.A50);

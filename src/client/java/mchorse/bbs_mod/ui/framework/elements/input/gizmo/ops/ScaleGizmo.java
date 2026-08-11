@@ -8,16 +8,9 @@ import mchorse.bbs_mod.utils.Axis;
 import org.joml.Vector3d;
 import org.joml.Vector3f;
 
-/**
- * The scale gizmo family: dragging a handle scales the object by the ratio of the cursor's projection
- * onto that handle now versus at anchor time (axis/plane constrained), while the uniform all-axes
- * scale uses the cursor's on-screen distance to the gizmo origin as its lever. The shared basis/anchor
- * live in {@link GizmoDragState}; the start scale and the all-axes lever are private here.
- */
 public class ScaleGizmo implements GizmoGesture
 {
     private final Vector3f dragStartScale = new Vector3f();
-    /** Cursor's pixel distance to the projected gizmo origin at the start of an all-axes scale. */
     private float scaleAllStartDist;
 
     @Override
@@ -55,10 +48,6 @@ public class ScaleGizmo implements GizmoGesture
         this.applyAxis(ctx, hit);
     }
 
-    /**
-     * Anchor a scale drag on a plane that contains the picked axis and faces the camera. The cursor's
-     * projection onto that axis at start defines the "1.0" lever for the ratio computed in {@link #applyAxis}.
-     */
     private void beginAxis(GizmoContext ctx, int mouseX, int mouseY)
     {
         GizmoDrag drag = ctx.getDrag();
@@ -89,11 +78,6 @@ public class ScaleGizmo implements GizmoGesture
         ctx.setDragHasStart(true);
     }
 
-    /**
-     * Anchor a uniform (all-axes) scale: the lever is the cursor's on-screen distance to the projected
-     * gizmo origin, so the gesture reads the same from any camera angle. A cursor wrap re-invokes this,
-     * re-anchoring the lever at the current distance and scale, so the ratio continues seamlessly.
-     */
     private void beginAll(GizmoContext ctx, int mouseX, int mouseY)
     {
         GizmoDrag drag = ctx.getDrag();
@@ -110,7 +94,6 @@ public class ScaleGizmo implements GizmoGesture
         float dy = mouseY - state.dragScreenCenter.y;
         float dist = (float) Math.sqrt(dx * dx + dy * dy);
 
-        /* Grabbing at the pivot itself leaves no lever to divide by. */
         if (dist < 1F)
         {
             ctx.setDragHasStart(false);
@@ -123,11 +106,6 @@ public class ScaleGizmo implements GizmoGesture
         ctx.setDragHasStart(true);
     }
 
-    /**
-     * Scale by the ratio of cursor-to-origin distances along the active axis. The lever picked at drag
-     * start defines 1.0; pulling further multiplies the scale, dragging closer shrinks it. Falls back to
-     * an additive delta if the starting projection is too small to safely divide by.
-     */
     private void applyAxis(GizmoContext ctx, Vector3d hit)
     {
         Axis axis = ctx.getAxis();

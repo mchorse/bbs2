@@ -5,7 +5,6 @@ import mchorse.bbs_mod.forms.forms.Form;
 import mchorse.bbs_mod.selectors.EntitySelector;
 import mchorse.bbs_mod.ui.framework.UIContext;
 import mchorse.bbs_mod.ui.framework.elements.input.list.UIList;
-import mchorse.bbs_mod.ui.utils.UIDataUtils;
 
 import java.util.List;
 import java.util.function.Consumer;
@@ -17,17 +16,6 @@ public class UISelectorList extends UIList<EntitySelector>
         super(callback);
 
         this.background();
-    }
-
-    @Override
-    public void render(UIContext context)
-    {
-        super.render(context);
-
-        if (this.list.isEmpty())
-        {
-            UIDataUtils.renderRightClickHere(context, this.area);
-        }
     }
 
     @Override
