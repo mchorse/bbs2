@@ -48,14 +48,6 @@ public class UIButton extends UIClickable<UIButton> implements ITextColoring
         return this;
     }
 
-    public UIButton textColor(int color, boolean shadow)
-    {
-        this.textColor = color;
-        this.textShadow = shadow;
-
-        return this;
-    }
-
     public UIButton background(boolean background)
     {
         this.background = background;

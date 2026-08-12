@@ -68,7 +68,6 @@ public class UIHelp
         register("form_editor.billboard", Icons.MATERIAL, UIKeys.FORMS_EDITORS_BILLBOARD_TITLE, "");
         register("form_editor.block", Icons.BLOCK, UIKeys.FORMS_EDITORS_BLOCK_TITLE, "");
         register("form_editor.extruded", Icons.MATERIAL, UIKeys.FORMS_EDITORS_EXTRUDED_TITLE, "");
-        register("form_editor.framebuffer", Icons.CAMERA, UIKeys.FORMS_EDITORS_FRAMEBUFFER_TITLE, "");
         register("form_editor.general", Icons.GEAR, UIKeys.FORMS_EDITORS_GENERAL, "");
         register("form_editor.item", Icons.LINE, UIKeys.FORMS_EDITORS_ITEM_TITLE, "");
         register("form_editor.label", Icons.FONT, UIKeys.FORMS_EDITORS_LABEL_TITLE, "");

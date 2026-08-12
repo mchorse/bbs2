@@ -119,7 +119,6 @@ public class UIToggle extends UIClickable<UIToggle> implements ITextColoring
     @Override
     protected void renderSkin(UIContext context)
     {
-        /* Keyframe accent: a translucent accent fill behind the toggle (no washable surface of its own) + outer border. */
         this.renderAccentOverlay(context);
         this.renderAccentBorder(context);
 
@@ -133,13 +132,10 @@ public class UIToggle extends UIClickable<UIToggle> implements ITextColoring
         int trackLeft = trackRight - TRACK_W;
         int trackTop = my + KNOB / 2 - TRACK_H;
         int trackBottom = my + KNOB / 2;
-
         int trackFill = this.value ? Colors.A100 | BBSSettings.primaryColor.get() : 0xff3a3d41;
 
-        /* Track background: beveled fill with a 1px inner black border, no bottom shadow */
         context.batcher.bevelBox(trackLeft, trackTop, trackRight, trackBottom, trackFill, false, true);
 
-        /* Knob: 12x12, taller than the track so it pokes out the top, 1px inner black border */
         int knobLeft = trackLeft + (this.value ? TRACK_W - KNOB : 0);
         int knobTop = my - KNOB / 2;
         int knobColor = this.hover ? Colors.lerp(0xffc9cdd2, Colors.WHITE, 0.2F) : 0xffc9cdd2;

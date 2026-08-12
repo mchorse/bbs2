@@ -25,16 +25,11 @@ public class UIIcon extends UIClickable<UIIcon>
     private boolean active;
     private Supplier<Direction> highlight;
 
-    /**
-     * Render a selection highlight on one edge of the area: a solid color bar on the {@code direction}
-     * side, fading into a gradient towards the opposite edge. Tinted with the primary color.
-     */
     public static void renderHighlight(Batcher2D batcher, Area area, Direction direction)
     {
         renderHighlight(batcher, area, direction, BBSSettings.primaryColor.get());
     }
 
-    /** Same highlight, but tinted with an explicit RGB {@code color} instead of the primary color. */
     public static void renderHighlight(Batcher2D batcher, Area area, Direction direction, int color)
     {
         renderHighlight(batcher, area, direction, color, 1F);
@@ -128,20 +123,6 @@ public class UIIcon extends UIClickable<UIIcon>
         return this;
     }
 
-    public UIIcon disabledColor(int color)
-    {
-        this.disabledColor = color;
-
-        return this;
-    }
-
-    public UIIcon activeColor(int color)
-    {
-        this.activeColor = color;
-
-        return this;
-    }
-
     public UIIcon active(boolean active)
     {
         this.active = active;
@@ -154,13 +135,6 @@ public class UIIcon extends UIClickable<UIIcon>
         return this.active;
     }
 
-    /**
-     * Make this icon draw its own selection highlight. Each frame the supplier is polled: when it
-     * returns a {@link Direction} a highlight bar is rendered on that edge of the icon (in front of
-     * the backdrop, behind the glyph); returning {@code null} skips it. This replaces the scattered
-     * {@code renderHighlight(batcher, icon.area, direction)} calls hosts used to make on an icon's
-     * behalf &mdash; the icon now owns its highlight.
-     */
     public UIIcon highlight(Supplier<Direction> directionSupplier)
     {
         this.highlight = directionSupplier;
