@@ -91,6 +91,9 @@ public class UIButton extends UIClickable<UIButton> implements ITextColoring
             context.batcher.bevelBox(this.area.x, this.area.y, this.area.ex(), this.area.ey(), color | Colors.A100, true, false);
         }
 
+        this.renderAccentOverlay(context);
+        this.renderAccentBorder(context);
+
         FontRenderer font = context.batcher.getFont();
         String label = font.limitToWidth(this.label.get(), this.area.w - 4);
         int x = this.area.mx(font.getWidth(label));

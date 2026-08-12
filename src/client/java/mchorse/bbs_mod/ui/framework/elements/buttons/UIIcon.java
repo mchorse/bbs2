@@ -177,8 +177,6 @@ public class UIIcon extends UIClickable<UIIcon>
     @Override
     protected void renderSkin(UIContext context)
     {
-        /* Selection highlight, drawn under the accent and glyph &mdash; the same z-order hosts used to
-         * get by rendering it before the icon in their own render pass. */
         if (this.highlight != null)
         {
             Direction direction = this.highlight.get();
@@ -189,7 +187,6 @@ public class UIIcon extends UIClickable<UIIcon>
             }
         }
 
-        /* Keyframe accent: a translucent accent fill behind the icon (used by animatable pick buttons) + outer border. */
         this.renderAccentOverlay(context);
         this.renderAccentBorder(context);
 
