@@ -1,12 +1,15 @@
 package mchorse.bbs_mod.ui.framework.elements.input.gizmo.ops;
 
-import mchorse.bbs_mod.ui.framework.elements.input.UIPropTransform;
 import mchorse.bbs_mod.utils.Axis;
 import mchorse.bbs_mod.utils.MathUtils;
 import org.joml.Matrix3f;
 import org.joml.Vector3f;
+
 public class GizmoRotationMath
 {
+    /** Below this |cos Y| the X/Z elements of a composed matrix are float noise (Blender's pole band). */
+    private static final float POLE_EPSILON = 16F * Math.ulp(1F);
+
     /**
      * Decompose {@code matrix} into ZYX Euler degrees, returning whichever of the two equivalent Euler
      * solutions sits nearest the reference angles. At the Y=&plusmn;90 gimbal pole
@@ -51,9 +54,6 @@ public class GizmoRotationMath
     {
         return valueDeg + Math.round((referenceDeg - valueDeg) / 360F) * 360F;
     }
-
-    /** Below this |cos Y| the X/Z elements of a composed matrix are float noise (Blender's pole band). */
-    private static final float POLE_EPSILON = 16F * Math.ulp(1F);
 
     /**
      * ZYX Euler extraction (radians) that stays exact at the Y=&plusmn;90 pole. The naive per-element
