@@ -167,7 +167,7 @@ public class AudioRenderer
     {
         int milliseconds = (int) (tick % 20 == 0 ? 0 : tick % 20 * 5D);
 
-        return tick + "t (" + (int) playbackSeconds + "." + StringUtils.leftPad(String.valueOf(milliseconds), 2, "0") + "s)";
+        return (int) (tick) + "t (" + (int) playbackSeconds + "." + StringUtils.leftPad(String.valueOf(milliseconds), 2, "0") + "s)";
     }
 
     private static void drawWaveformTimeLabel(Batcher2D batcher, float tick, float playbackSeconds, int x, int y, int w, int h)
