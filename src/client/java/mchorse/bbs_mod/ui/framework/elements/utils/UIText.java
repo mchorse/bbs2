@@ -42,14 +42,6 @@ public class UIText extends UIElement implements ITextColoring
         super();
     }
 
-    private int height()
-    {
-        FontRenderer font = Batcher2D.getDefaultTextRenderer();
-        int height = Math.max(this.lines, 1) * this.lineHeight - (this.lineHeight - font.getHeight());
-
-        return height + this.paddingV * 2;
-    }
-
     public IKey getText()
     {
         return this.temp;
@@ -65,6 +57,11 @@ public class UIText extends UIElement implements ITextColoring
         this.temp = text;
         this.text = null;
         this.lines = 0;
+
+        if (this.area.w > 0)
+        {
+            this.reflow();
+        }
 
         return this;
     }
@@ -129,7 +126,46 @@ public class UIText extends UIElement implements ITextColoring
     {
         super.resize();
 
-        this.text = null;
+        this.reflow();
+    }
+
+    private void reflow()
+    {
+        if (this.area.w <= 0)
+        {
+            this.text = null;
+
+            return;
+        }
+
+        FontRenderer font = Batcher2D.getDefaultTextRenderer();
+        List<String> text = font.wrap(this.temp.get(), this.area.w - this.paddingH * 2);
+        int height = this.height(text.size());
+
+        this.text = text;
+        this.lines = text.size();
+
+        if (this.area.h == height)
+        {
+            return;
+        }
+
+        this.h(height);
+
+        UIElement parent = this.getParentContainer();
+
+        if (parent != null)
+        {
+            parent.resize();
+        }
+    }
+
+    private int height(int lines)
+    {
+        FontRenderer font = Batcher2D.getDefaultTextRenderer();
+        int height = Math.max(lines, 1) * this.lineHeight - (this.lineHeight - font.getHeight());
+
+        return height + this.paddingV * 2;
     }
 
     @Override
@@ -143,28 +179,20 @@ public class UIText extends UIElement implements ITextColoring
             }
             else if (!this.lastString.equals(this.temp.get()))
             {
-                this.text = null;
                 this.lastString = this.temp.get();
+                this.reflow();
             }
+        }
+
+        if (this.area.w > 0 && this.text == null)
+        {
+            this.reflow();
         }
 
         FontRenderer font = context.batcher.getFont();
 
-        if (this.area.w > 0)
+        if (this.text != null)
         {
-            if (this.text == null)
-            {
-                List<String> text = font.wrap(this.temp.get(), this.area.w - this.paddingH * 2);
-
-                this.lines = text.size();
-
-                this.h(this.height());
-                this.getParentContainer().resize();
-
-                this.text = text;
-                this.lines = text.size();
-            }
-
             int y = this.paddingV;
             int color = this.area.isInside(context) ? this.hoverColor : this.color;
 

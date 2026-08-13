@@ -52,6 +52,9 @@ public class UIHelp
         register("film.timeline.camera", Icons.FRUSTUM, UIKeys.HELP_FILM_TIMELINE_CAMERA_TITLE, "");
         register("film.timeline.keyframes", Icons.GRAPH, UIKeys.HELP_FILM_TIMELINE_KEYFRAMES_TITLE, "");
 
+        /* Welcome overlay */
+        register("welcome.help", Icons.HELP, UIKeys.WELCOME_HELP_TITLE, "");
+
         /* Item (model block) editor menu sections */
         register("item_editor.commands", Icons.CONSOLE, UIKeys.GUN_COMMANDS_TITLE, "");
         register("item_editor.default", Icons.OUTLINE_SPHERE, UIKeys.MODEL_BLOCKS_TRANSFORM_DEFAULT, "");

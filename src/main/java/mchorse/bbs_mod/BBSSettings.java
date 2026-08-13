@@ -63,6 +63,7 @@ public class BBSSettings
 	public static ValueFloat trackballSensitivity;
 
 	public static ValueBoolean helpButton;
+	public static ValueBoolean welcomeShown;
 	public static ValueBoolean enableCursorRendering;
 	public static ValueBoolean enableMouseButtonRendering;
 	public static ValueBoolean enableKeystrokeRendering;
@@ -265,6 +266,8 @@ public class BBSSettings
 
 		builder.category("tutorials", Icons.HELP);
 		helpButton = builder.getBoolean("help_button", true);
+		welcomeShown = builder.getBoolean("welcome_shown", false);
+		welcomeShown.invisible();
 		enableCursorRendering = builder.getBoolean("cursor", false);
 		enableMouseButtonRendering = builder.getBoolean("mouse_buttons", false);
 		enableKeystrokeRendering = builder.getBoolean("keystrokes", false);

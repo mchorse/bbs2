@@ -1354,15 +1354,24 @@ public class UIKeys
     public static final IKey UTILITY_RELOAD_TEXTURES = L10n.lang("bbs.ui.utility.reload_textures");
     public static final IKey UTILITY_RESIZE_WINDOW = L10n.lang("bbs.ui.utility.resize");
     public static final IKey UTILITY_TITLE = L10n.lang("bbs.ui.utility.title");
-    public static final IKey VIDEO_SETTINGS_HEIGHT = L10n.lang("bbs.ui.video_settings.height");
     public static final IKey VIDEO_SETTINGS_PRESETS_1080P = L10n.lang("bbs.ui.video_settings.presets.1080p");
     public static final IKey VIDEO_SETTINGS_PRESETS_1080P_SQUARE = L10n.lang("bbs.ui.video_settings.presets.1080p_square");
     public static final IKey VIDEO_SETTINGS_PRESETS_1440P = L10n.lang("bbs.ui.video_settings.presets.1440p");
     public static final IKey VIDEO_SETTINGS_PRESETS_4K = L10n.lang("bbs.ui.video_settings.presets.4k");
     public static final IKey VIDEO_SETTINGS_PRESETS_720p = L10n.lang("bbs.ui.video_settings.presets.720p");
-    public static final IKey VIDEO_SETTINGS_RESOLUTION = L10n.lang("bbs.ui.video_settings.resolution");
     public static final IKey VIDEO_SETTINGS_SWAP = L10n.lang("bbs.ui.video_settings.swap");
-    public static final IKey VIDEO_SETTINGS_WIDTH = L10n.lang("bbs.ui.video_settings.width");
+    public static final IKey WELCOME_ALL_DONE = L10n.lang("bbs.ui.welcome.all_done");
+    public static final IKey WELCOME_FFMPEG_DESCRIPTION = L10n.lang("bbs.ui.welcome.ffmpeg.description");
+    public static final IKey WELCOME_FFMPEG_TITLE = L10n.lang("bbs.ui.welcome.ffmpeg.title");
+    public static final IKey WELCOME_FUN_DESCRIPTION = L10n.lang("bbs.ui.welcome.fun.description");
+    public static final IKey WELCOME_FUN_TITLE = L10n.lang("bbs.ui.welcome.fun.title");
+    public static final IKey WELCOME_HELP_DESCRIPTION = L10n.lang("bbs.ui.welcome.help.description");
+    public static final IKey WELCOME_HELP_TITLE = L10n.lang("bbs.ui.welcome.help.title");
+    public static final IKey WELCOME_INTRO_DESCRIPTION = L10n.lang("bbs.ui.welcome.intro.description");
+    public static final IKey WELCOME_INTRO_TITLE = L10n.lang("bbs.ui.welcome.intro.title");
+    public static final IKey WELCOME_LETS_GO = L10n.lang("bbs.ui.welcome.lets_go");
+    public static final IKey WELCOME_OPEN = L10n.lang("bbs.ui.welcome.open");
+    public static final IKey WELCOME_SEE_GUIDE = L10n.lang("bbs.ui.welcome.see_guide");
     /* @END */
     public static final KeyCollection C_CLIP = new KeyCollection("bbs.ui.camera.clips.^")
         .load(BBSMod.getFactoryCameraClips().getStringKeys())

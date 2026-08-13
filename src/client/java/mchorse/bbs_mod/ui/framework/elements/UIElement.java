@@ -1195,9 +1195,6 @@ public class UIElement implements IUIElement, IUndoElement
         return element instanceof UIBaseMenu.UIRootElement;
     }
 
-    /* Overriding those methods so it would be much easier to 
-     * override only needed methods in subclasses */
-
     @Override
     public void resize()
     {

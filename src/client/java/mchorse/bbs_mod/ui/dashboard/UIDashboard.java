@@ -31,6 +31,7 @@ import mchorse.bbs_mod.ui.framework.elements.buttons.UIIcon;
 import mchorse.bbs_mod.ui.framework.elements.overlay.UIMessageOverlayPanel;
 import mchorse.bbs_mod.ui.framework.elements.overlay.UIOverlay;
 import mchorse.bbs_mod.ui.help.UIHelp;
+import mchorse.bbs_mod.ui.help.welcome.UIWelcomeOverlay;
 import mchorse.bbs_mod.ui.model_blocks.UIModelBlockPanel;
 import mchorse.bbs_mod.ui.model_editor.UIModelEditorPanel;
 import mchorse.bbs_mod.ui.morphing.UIMorphingPanel;
@@ -96,6 +97,13 @@ public class UIDashboard extends UIBaseMenu
         this.settingsPanel = new UISettingsOverlayPanel();
 
         this.help = UIHelp.createButton(Direction.TOP);
+        this.help.context((menu) ->
+        {
+            menu.action(Icons.LANDSCAPE, UIKeys.WELCOME_OPEN, () ->
+            {
+                UIWelcomeOverlay.open(this.context);
+            });
+        });
         this.settings = new UIIcon(Icons.SETTINGS, (b) ->
         {
             UIOverlay.addOverlay(this.context, this.settingsPanel);
@@ -237,6 +245,11 @@ public class UIDashboard extends UIBaseMenu
         {
             this.panels.open();
             this.setPanel(this.panels.panel);
+
+            if (!BBSSettings.welcomeShown.get() && this.overlay.getChildren(UIWelcomeOverlay.class).isEmpty())
+            {
+                UIWelcomeOverlay.open(this.context);
+            }
         }
 
         BBSModClient.getCameraController().add(this.camera);
