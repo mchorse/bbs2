@@ -12,6 +12,7 @@ import mchorse.bbs_mod.ui.utils.icons.Icons;
 public class UIDollyZoomClip extends UIClip<DollyZoomClip>
 {
     public UITrackpad focus;
+    public UITrackpad fov;
 
     public UIDollyZoomClip(DollyZoomClip clip, IUIClipsDelegate editor)
     {
@@ -25,13 +26,14 @@ public class UIDollyZoomClip extends UIClip<DollyZoomClip>
 
         this.focus = this.bind(new UITrackpad(), this.clip.focus);
         this.focus.tooltip(UIKeys.CAMERA_PANELS_FOCUS_DISTANCE);
+        this.fov = this.bind(new UITrackpad(), this.clip.fov);
+        this.fov.tooltip(UIKeys.CAMERA_PANELS_FOV);
     }
 
     @Override
     public void fillViewportContextMenu(ContextMenuManager menu, float u, float v)
     {
         menu.action(Icons.EYEDROPPER, UIKeys.CAMERA_PANELS_FOCUS_CAPTURE, () -> this.captureFocusDistance(u, v));
-
     }
 
     private void captureFocusDistance(float u, float v)
@@ -54,6 +56,6 @@ public class UIDollyZoomClip extends UIClip<DollyZoomClip>
     {
         super.registerPanels();
 
-        this.panels.add(this.section(UIKeys.C_CLIP.get("bbs:dolly_zoom"), this.focus));
+        this.panels.add(this.section(UIKeys.C_CLIP.get("bbs:dolly_zoom"), this.focus, this.fov));
     }
 }
