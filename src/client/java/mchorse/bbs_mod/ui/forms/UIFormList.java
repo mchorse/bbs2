@@ -12,14 +12,15 @@ import mchorse.bbs_mod.ui.forms.categories.UIFormCategory;
 import mchorse.bbs_mod.ui.forms.categories.UIRecentFormCategory;
 import mchorse.bbs_mod.ui.framework.UIContext;
 import mchorse.bbs_mod.ui.framework.elements.UIElement;
-import mchorse.bbs_mod.ui.framework.elements.overlay.UIOverlay;
-import mchorse.bbs_mod.ui.morphing.UIMorphFormCategoryFilterOverlayPanel;
 import mchorse.bbs_mod.ui.framework.elements.UIScrollView;
 import mchorse.bbs_mod.ui.framework.elements.buttons.UIIcon;
 import mchorse.bbs_mod.ui.framework.elements.input.text.UITextbox;
+import mchorse.bbs_mod.ui.framework.elements.overlay.UIOverlay;
 import mchorse.bbs_mod.ui.framework.elements.utils.FontRenderer;
+import mchorse.bbs_mod.ui.morphing.UIMorphFormCategoryFilterOverlayPanel;
 import mchorse.bbs_mod.ui.utils.UI;
 import mchorse.bbs_mod.ui.utils.icons.Icons;
+import mchorse.bbs_mod.utils.CollectionUtils;
 import mchorse.bbs_mod.utils.Direction;
 import mchorse.bbs_mod.utils.colors.Colors;
 import net.minecraft.client.render.DiffuseLighting;
@@ -46,6 +47,13 @@ public class UIFormList extends UIElement
     private long lastUpdate;
     private int lastScroll;
     private boolean pendingScrollToSelected;
+
+    /* Dragging */
+    private int dragX;
+    private int dragY;
+    private boolean dragging;
+    private UIFormCategory draggedCategory;
+    private Form draggedForm;
 
     public UIFormList(IUIFormList palette)
     {
@@ -94,6 +102,32 @@ public class UIFormList extends UIElement
             this.setupForms(formCategories);
             this.setSelected(selected);
         });
+    }
+
+    public boolean isDragging()
+    {
+        return this.dragging;
+    }
+
+    public boolean isDragging(UIFormCategory category, Form form)
+    {
+        return this.dragging && this.draggedCategory == category && this.draggedForm == form;
+    }
+
+    public void beginDrag(UIFormCategory category, Form form, UIContext context)
+    {
+        this.dragX = context.mouseX();
+        this.dragY = context.mouseY();
+        this.draggedCategory = category;
+        this.draggedForm = form;
+        this.dragging = false;
+    }
+
+    private void clearDrag()
+    {
+        this.draggedCategory = null;
+        this.draggedForm = null;
+        this.dragging = false;
     }
 
     public void focusSearchInput()
@@ -256,12 +290,6 @@ public class UIFormList extends UIElement
         }
     }
 
-    /**
-     * Request the list to scroll so that the currently selected form becomes
-     * visible. The actual scrolling is deferred to {@link #render(UIContext)}
-     * because it needs the list's real (resized) width to lay the categories
-     * out at their final height.
-     */
     public void scrollToSelected()
     {
         this.pendingScrollToSelected = true;
@@ -276,10 +304,6 @@ public class UIFormList extends UIElement
             return;
         }
 
-        /* Categories only learn their real height once they render (until then
-         * they keep the inflated, width-0 height from setupForms), so the bounds
-         * of off-screen categories above the selection are stale. Lay them all
-         * out at the real width first so the offsets below are final. */
         this.afterSearchLayout();
 
         int contentY = category.area.y - this.forms.area.y;
@@ -295,9 +319,79 @@ public class UIFormList extends UIElement
             itemHeight = UIFormCategory.CELL_HEIGHT;
         }
 
-        /* Center the selected form (or the category header when it's collapsed)
-         * within the visible area; scrollTo() clamps to the scroll bounds. */
         this.forms.scroll.setScroll(contentY - (this.forms.area.h - itemHeight) / 2);
+    }
+
+    @Override
+    protected boolean subMouseReleased(UIContext context)
+    {
+        if (this.dragging && this.draggedCategory != null && this.draggedForm != null)
+        {
+            this.dropDraggedForm(context);
+        }
+
+        this.clearDrag();
+
+        return super.subMouseReleased(context);
+    }
+
+    private void dropDraggedForm(UIContext context)
+    {
+        UIFormCategory hovered = null;
+        int dest = -1;
+
+        this.forms.apply(context);
+
+        try
+        {
+            for (UIFormCategory category : this.categories)
+            {
+                dest = category.getDropIndex(context);
+
+                if (dest >= 0)
+                {
+                    hovered = category;
+
+                    break;
+                }
+            }
+        }
+        finally
+        {
+            this.forms.unapply(context);
+        }
+
+        if (hovered == null || !hovered.category.canModify(this.draggedForm))
+        {
+            return;
+        }
+
+        Form copy = FormUtils.copy(this.draggedForm);
+        boolean move = this.draggedCategory.category.canModify(copy);
+
+        if (move)
+        {
+            int src = CollectionUtils.getIndex(this.draggedCategory.category.getForms(), this.draggedForm);
+
+            if (this.draggedCategory == hovered && src >= 0)
+            {
+                if (src < dest)
+                {
+                    dest -= 1;
+                }
+
+                if (src == dest)
+                {
+                    return;
+                }
+            }
+
+            this.draggedCategory.category.removeForm(this.draggedForm);
+        }
+
+        hovered.category.addForm(dest, copy);
+        this.applySearchFromTextbox();
+        this.selectCategory(hovered, copy, true);
     }
 
     @Override
@@ -351,6 +445,34 @@ public class UIFormList extends UIElement
             context.batcher.box(x, y, x + w + 8, this.search.area.y, Colors.A50);
             context.batcher.textShadow(displayName, x + 4, y + 4);
             context.batcher.textShadow(id, x + 4, y + 14, Colors.LIGHTEST_GRAY);
+        }
+
+        if (this.draggedCategory != null && this.draggedForm != null)
+        {
+            if (context.hasContextMenu())
+            {
+                this.clearDrag();
+
+                return;
+            }
+
+            if (!this.dragging)
+            {
+                int dx = context.mouseX() - this.dragX;
+                int dy = context.mouseY() - this.dragY;
+
+                if (dx * dx + dy * dy > 81)
+                {
+                    this.dragging = true;
+                }
+            }
+
+            if (this.dragging)
+            {
+                DiffuseLighting.enableGuiDepthLighting();
+                UIFormCategory.renderCell(context, context.mouseX() - UIFormCategory.CELL_WIDTH / 2, context.mouseY() - UIFormCategory.CELL_HEIGHT / 2, this.draggedForm, this.draggedForm);
+                DiffuseLighting.disableGuiDepthLighting();
+            }
         }
     }
 }

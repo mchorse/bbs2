@@ -50,12 +50,34 @@ public class FormCategory implements IMapSerializable
         return this.forms;
     }
 
+    protected void modified()
+    {}
+
     public void addForm(Form form)
     {
         if (form != null)
         {
             this.forms.add(form);
         }
+
+        this.modified();
+    }
+
+    public void addForm(int index, Form form)
+    {
+        if (form != null)
+        {
+            if (index >= this.forms.size())
+            {
+                this.forms.add(form);
+            }
+            else
+            {
+                this.forms.add(Math.max(index, 0), form);
+            }
+        }
+
+        this.modified();
     }
 
     public void replaceForm(int index, Form form)
@@ -64,11 +86,21 @@ public class FormCategory implements IMapSerializable
         {
             this.forms.set(index, form);
         }
+
+        this.modified();
     }
 
     public void removeForm(Form form)
     {
-        this.forms.remove(form);
+        int index = CollectionUtils.getIndex(this.forms, form);
+
+        if (index < 0)
+        {
+            return;
+        }
+
+        this.forms.remove(index);
+        this.modified();
     }
 
     public UIFormCategory createUI(UIFormList list)
