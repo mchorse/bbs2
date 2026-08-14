@@ -25,5 +25,7 @@
 	"key.bbs.zoom": "Прицелиться (ББС ружьё)",
 	"category.bbs.main": "ББС мод",
 
-	"gamerule.bbsEditing": "Привелегии редактирование ББС мода"
+	"gamerule.bbsEditing": "Привелегии редактирование ББС мода",
+
+	"commands.bbs.structure.save.success": "Структура %s была сохранена!"
 }

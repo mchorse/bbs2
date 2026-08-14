@@ -554,6 +554,8 @@ public class BBSCommands
         {
             if (structureTemplateManager.saveTemplate(new Identifier(name)))
             {
+                source.getSource().sendMessage(Text.translatable("commands.bbs.structure.save.success", name));
+
                 return 1;
             }
         }
