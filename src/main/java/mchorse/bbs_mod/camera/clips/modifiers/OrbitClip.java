@@ -22,7 +22,6 @@ public class OrbitClip extends EntityClip
     public final ValueFloat distance = new ValueFloat("distance", 0F);
     public final ValueFloat yaw = new ValueFloat("yaw", 0F);
     public final ValueFloat pitch = new ValueFloat("pitch", 0F);
-    public final ValueBoolean absolute = new ValueBoolean("absolute", false);
 
     public OrbitClip()
     {
@@ -32,7 +31,6 @@ public class OrbitClip extends EntityClip
         this.add(this.distance);
         this.add(this.yaw);
         this.add(this.pitch);
-        this.add(this.absolute);
     }
 
     @Override
@@ -49,22 +47,15 @@ public class OrbitClip extends EntityClip
         float pitch = this.pitch.get();
         float distance = this.distance.get();
 
-        if (this.absolute.get())
-        {
-            yaw = position.angle.yaw;
-            pitch = position.angle.pitch;
-            distance = (float) position.point.z;
-        }
-
         IEntity entity = entities.get(0);
-        Vector3f vector = Matrices.rotation(MathUtils.toRad(pitch), MathUtils.toRad(-yaw));
+        Vector3f direction = Matrices.rotation(MathUtils.toRad(pitch), MathUtils.toRad(-yaw));
 
         if (this.copy.get())
         {
             float entityYaw = Lerps.lerp(entity.getPrevHeadYaw(), entity.getHeadYaw(), context.transition);
             float entityPitch = -Lerps.lerp(entity.getPrevPitch(), entity.getPitch(), context.transition);
 
-            Matrices.rotate(vector, MathUtils.toRad(-entityPitch), MathUtils.toRad(-entityYaw));
+            Matrices.rotate(direction, MathUtils.toRad(-entityPitch), MathUtils.toRad(-entityYaw));
         }
 
         double x = Lerps.lerp(entity.getPrevX(), entity.getX(), context.transition) + this.x.get();
@@ -78,11 +69,11 @@ public class OrbitClip extends EntityClip
         y -= filmRelative.y;
         z -= filmRelative.z;
 
-        vector.mul(distance);
+        direction.mul(distance);
 
-        double fX = x + vector.x;
-        double fY = y + vector.y;
-        double fZ = z + vector.z;
+        double fX = x + direction.x;
+        double fY = y + direction.y;
+        double fZ = z + direction.z;
         Angle angle = Angle.angle(x - fX, y - fY, z - fZ);
 
         position.point.set(fX, fY, fZ);

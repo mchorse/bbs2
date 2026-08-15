@@ -375,7 +375,6 @@
 	"bbs.ui.camera.flight.left": "Move left",
 	"bbs.ui.camera.flight.right": "Move right",
 	"bbs.ui.camera.flight.up": "Move upward",
-	"bbs.ui.camera.panels.absolute": "Absolute",
 	"bbs.ui.camera.panels.angle": "Angle",
 	"bbs.ui.camera.panels.audio.extend_duration": "Extend clip's duration to full duration",
 	"bbs.ui.camera.panels.audio.offset": "Audio offset",

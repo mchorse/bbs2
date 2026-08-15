@@ -375,7 +375,6 @@
 	"bbs.ui.camera.flight.left": "Двигаться влево",
 	"bbs.ui.camera.flight.right": "Двигаться вправо",
 	"bbs.ui.camera.flight.up": "Подниматься",
-	"bbs.ui.camera.panels.absolute": "Абсолютный",
 	"bbs.ui.camera.panels.angle": "Угол",
 	"bbs.ui.camera.panels.audio.extend_duration": "Удлинить продолжительность клипа до полной длины аудио файла",
 	"bbs.ui.camera.panels.audio.offset": "Аудио сдвиг",
