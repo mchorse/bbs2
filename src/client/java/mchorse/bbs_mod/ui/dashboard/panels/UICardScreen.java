@@ -110,7 +110,7 @@ public abstract class UICardScreen extends UIElement
                 /* Fade the banner's bottom edge into the card background */
                 int bg = BBSColors.a50();
 
-                context.batcher.gradientVBox(area.x, area.ey() - 15, area.ex(), area.ey(), Colors.setA(bg, 0F), bg);
+                // context.batcher.gradientVBox(area.x, area.ey() - 15, area.ex(), area.ey(), Colors.setA(bg, 0F), bg);
             }
         }
     }
