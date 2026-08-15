@@ -4,7 +4,11 @@ import com.mojang.blaze3d.platform.GlStateManager;
 import com.mojang.blaze3d.systems.RenderSystem;
 import com.mojang.blaze3d.systems.VertexSorter;
 import mchorse.bbs_mod.BBSModClient;
+import mchorse.bbs_mod.camera.clips.CameraClipContext;
+import mchorse.bbs_mod.camera.clips.misc.Image;
+import mchorse.bbs_mod.camera.clips.misc.ImageClip;
 import mchorse.bbs_mod.camera.clips.misc.Subtitle;
+import mchorse.bbs_mod.camera.clips.misc.SubtitleClip;
 import mchorse.bbs_mod.client.BBSShaders;
 import mchorse.bbs_mod.graphics.Framebuffer;
 import mchorse.bbs_mod.graphics.texture.Texture;
@@ -28,8 +32,10 @@ import java.util.Arrays;
 import java.util.List;
 import java.util.function.Supplier;
 
-public class UISubtitleRenderer
+public class UIClipDataRenderer
 {
+    private static Matrix4f TEMP = new Matrix4f();
+
     private static Framebuffer getTextFramebuffer()
     {
         return BBSModClient.getFramebuffers().getFramebuffer(Link.bbs("camera_subtitles"), (f) ->
@@ -44,6 +50,71 @@ public class UISubtitleRenderer
 
             f.unbind();
         });
+    }
+
+    public static void renderData(MatrixStack stack, Batcher2D batcher, CameraClipContext context)
+    {
+        MatrixStackUtils.cacheMatrices();
+        renderImages(stack, batcher, ImageClip.getImages(context));
+        renderSubtitles(stack, batcher, SubtitleClip.getSubtitles(context));
+        MatrixStackUtils.restoreMatrices();
+    }
+
+    public static void renderImages(MatrixStack stack, Batcher2D batcher, List<Image> images)
+    {
+        if (images.isEmpty())
+        {
+            return;
+        }
+
+        RenderSystem.depthFunc(GL11.GL_ALWAYS);
+        RenderSystem.disableCull();
+        RenderSystem.enableBlend();
+        RenderSystem.blendFuncSeparate(GlStateManager.SrcFactor.SRC_ALPHA, GlStateManager.DstFactor.ONE_MINUS_SRC_ALPHA, GlStateManager.SrcFactor.ONE, GlStateManager.DstFactor.ONE_MINUS_SRC_ALPHA);
+
+        net.minecraft.client.gl.Framebuffer fb = MinecraftClient.getInstance().getFramebuffer();
+        int width = fb.textureWidth;
+        int height = fb.textureHeight;
+
+        Matrix4f cache = new Matrix4f(RenderSystem.getProjectionMatrix());
+        Matrix4f ortho = new Matrix4f().ortho(0, width, height, 0, -10000F, 10000F);
+
+        RenderSystem.setProjectionMatrix(ortho, VertexSorter.BY_Z);
+
+        for (Image image : images)
+        {
+            if (image.texture == null)
+            {
+                continue;
+            }
+
+            float anchorX = width * image.windowX + image.transform.translate.x;
+            float anchorY = height * image.windowY + image.transform.translate.y;
+
+            Texture texture = BBSModClient.getTextures().getTexture(image.texture);
+            float x = -texture.width * image.anchorX;
+            float y = -texture.height * image.anchorY;
+            float w = texture.width;
+            float h = texture.height;
+
+            TEMP.identity();
+            TEMP.rotateZ(image.transform.rotate.z);
+            TEMP.rotateY(image.transform.rotate.y);
+            TEMP.rotateX(image.transform.rotate.x);
+
+            stack.push();
+            stack.translate(anchorX, anchorY, 0F);
+            stack.scale(image.transform.scale.x, image.transform.scale.y, image.transform.scale.z);
+            stack.multiplyPositionMatrix(TEMP);
+
+            batcher.texturedBox(texture, image.color, x, y, w, h, 0F, 0F);
+
+            stack.pop();
+        }
+
+        RenderSystem.setProjectionMatrix(cache, VertexSorter.BY_Z);
+        RenderSystem.enableCull();
+        RenderSystem.disableBlend();
     }
 
     public static void renderSubtitles(MatrixStack stack, Batcher2D batcher, List<Subtitle> subtitles)
@@ -131,6 +202,7 @@ public class UISubtitleRenderer
             RenderSystem.setProjectionMatrix(new Matrix4f().ortho(0, contentW + 10, 0, contentH + 10, -100, 100), VertexSorter.BY_Z);
 
             framebuffer.resize(fw, fh);
+            RenderSystem.clearColor(0F, 0F, 0F, 0F);
             framebuffer.applyClear();
 
             float baseX = 5F;

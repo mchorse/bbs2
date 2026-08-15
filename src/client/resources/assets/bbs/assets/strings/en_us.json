@@ -324,6 +324,7 @@
 	"bbs.ui.camera.clips.bbs:drag": "Drag",
 	"bbs.ui.camera.clips.bbs:drop_item": "Drop item",
 	"bbs.ui.camera.clips.bbs:forward": "Forward",
+	"bbs.ui.camera.clips.bbs:image": "Image",
 	"bbs.ui.camera.clips.bbs:interact_block": "Interact with block",
 	"bbs.ui.camera.clips.bbs:look": "Look",
 	"bbs.ui.camera.clips.bbs:math": "Math",

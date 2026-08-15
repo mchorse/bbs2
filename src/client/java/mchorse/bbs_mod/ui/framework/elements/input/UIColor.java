@@ -12,19 +12,16 @@ import mchorse.bbs_mod.utils.colors.Colors;
 
 import java.util.function.Consumer;
 
-/**
- * Color GUI element
- *
- * This class is responsible for providing a way to edit colors, this element
- * itself is not editing the color, the picker element is the one that does color editing
- */
 public class UIColor extends UIElement
 {
     public UIColorPicker picker;
     public boolean label = true;
     public Direction direction;
 
-    private UIElement target;
+    public UIColor()
+    {
+        this(null);
+    }
 
     public UIColor(Consumer<Integer> callback)
     {
@@ -34,13 +31,6 @@ public class UIColor extends UIElement
         this.picker.wh(200, 85);
 
         this.direction(Direction.BOTTOM).h(UIConstants.CONTROL_HEIGHT);
-    }
-
-    public UIColor withTarget(UIElement target)
-    {
-        this.target = target;
-
-        return this;
     }
 
     public UIColor withAlpha()
@@ -117,7 +107,7 @@ public class UIColor extends UIElement
                 int x = context.globalX(this.area.x(this.direction.anchorX) + 2 * this.direction.factorX);
                 int y = context.globalY(this.area.y(this.direction.anchorY) + 2 * this.direction.factorY);
 
-                UIElement target = this.target == null ? context.menu.overlay : this.target;
+                UIElement target = context.menu.overlay;
 
                 target.add(this.picker);
                 this.picker.setup(x, y);
@@ -155,9 +145,7 @@ public class UIColor extends UIElement
             context.batcher.textCard(label, this.area.mx(font.getWidth(label)), this.area.my(font.getHeight() - 1), Colors.WHITE, Colors.A25, 1);
         }
 
-        /* Keyframe accent: an outline (the swatch fill is the color itself, so it can't be washed). */
         this.renderAccentBorder(context);
-
         this.renderLockedArea(context);
 
         super.render(context);

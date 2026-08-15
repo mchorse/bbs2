@@ -13,6 +13,7 @@ import mchorse.bbs_mod.actions.types.item.UseBlockItemActionClip;
 import mchorse.bbs_mod.actions.types.item.UseItemActionClip;
 import mchorse.bbs_mod.camera.clips.misc.AudioClientClip;
 import mchorse.bbs_mod.camera.clips.misc.CurveClientClip;
+import mchorse.bbs_mod.camera.clips.misc.ImageClip;
 import mchorse.bbs_mod.camera.clips.misc.SubtitleClip;
 import mchorse.bbs_mod.camera.clips.misc.TrackerClientClip;
 import mchorse.bbs_mod.camera.clips.modifiers.DollyZoomClip;
@@ -28,7 +29,10 @@ import mchorse.bbs_mod.camera.data.Position;
 import mchorse.bbs_mod.l10n.keys.IKey;
 import mchorse.bbs_mod.settings.values.base.BaseKeyframeFactoryValue;
 import mchorse.bbs_mod.settings.values.base.BaseValueBasic;
+import mchorse.bbs_mod.settings.values.core.ValueColor;
+import mchorse.bbs_mod.settings.values.core.ValueLink;
 import mchorse.bbs_mod.settings.values.core.ValueString;
+import mchorse.bbs_mod.settings.values.core.ValueTransform;
 import mchorse.bbs_mod.settings.values.numeric.ValueBoolean;
 import mchorse.bbs_mod.settings.values.numeric.ValueDouble;
 import mchorse.bbs_mod.settings.values.numeric.ValueFloat;
@@ -53,9 +57,13 @@ import mchorse.bbs_mod.ui.framework.elements.UIElement;
 import mchorse.bbs_mod.ui.framework.elements.UIScrollView;
 import mchorse.bbs_mod.ui.framework.elements.UISection;
 import mchorse.bbs_mod.ui.framework.elements.bindings.Bindings;
+import mchorse.bbs_mod.ui.framework.elements.bindings.IBinding;
 import mchorse.bbs_mod.ui.framework.elements.bindings.Sync;
+import mchorse.bbs_mod.ui.framework.elements.buttons.UIButton;
 import mchorse.bbs_mod.ui.framework.elements.buttons.UIToggle;
 import mchorse.bbs_mod.ui.framework.elements.buttons.UIToggleIcons;
+import mchorse.bbs_mod.ui.framework.elements.input.UIColor;
+import mchorse.bbs_mod.ui.framework.elements.input.UIPropTransform;
 import mchorse.bbs_mod.ui.framework.elements.input.UITrackpad;
 import mchorse.bbs_mod.ui.framework.elements.input.text.UITextbox;
 import mchorse.bbs_mod.ui.utils.ScrollDirection;
@@ -63,6 +71,7 @@ import mchorse.bbs_mod.ui.utils.UI;
 import mchorse.bbs_mod.ui.utils.UIConstants;
 import mchorse.bbs_mod.ui.utils.context.ContextMenuManager;
 import mchorse.bbs_mod.utils.clips.Clip;
+import mchorse.bbs_mod.utils.pose.Transform;
 
 import java.util.HashMap;
 import java.util.Map;
@@ -101,6 +110,7 @@ public abstract class UIClip <T extends Clip> extends UIElement
         register(SubtitleClip.class, UISubtitleClip::new);
         register(CurveClientClip.class, UICurveClip::new);
         register(DollyZoomClip.class, UIDollyZoomClip::new);
+        register(ImageClip.class, UIImageClip::new);
 
         register(ChatActionClip.class, UIChatActionClip::new);
         register(CommandActionClip.class, UICommandActionClip::new);
@@ -128,10 +138,6 @@ public abstract class UIClip <T extends Clip> extends UIElement
         }
     }
 
-    /**
-     * Restore the scroll saved for this clip type. Must be called after the panel
-     * was laid out, otherwise the scroll gets clamped to 0 against an empty area.
-     */
     public void restoreScroll()
     {
         this.panels.scroll.setScroll(SCROLLS.getOrDefault(this.clip.getClass(), 0));
@@ -191,6 +197,11 @@ public abstract class UIClip <T extends Clip> extends UIElement
     protected void registerUI()
     {}
 
+    protected UIColor bind(UIColor field, ValueColor property)
+    {
+        return this.decorateBound(field.bind(FilmBindings.color(this.editor, property)), property);
+    }
+
     protected UITrackpad bind(UITrackpad field, ValueFloat property)
     {
         return this.decorateBound(field.bind(FilmBindings.value(this.editor, property)), property);
@@ -214,6 +225,36 @@ public abstract class UIClip <T extends Clip> extends UIElement
     protected UITextbox bind(UITextbox field, ValueString property)
     {
         return this.decorateBound(field.bind(FilmBindings.value(this.editor, property)), property);
+    }
+
+    protected UIButton bind(UIButton field, ValueLink property)
+    {
+        field.accent(FilmBindings.value(this.editor, property)::accent);
+
+        return this.decorateBound(field, property);
+    }
+
+    protected UIPropTransform bind(UIPropTransform field, ValueTransform property)
+    {
+        IBinding<Transform> binding = FilmBindings.value(this.editor, property);
+
+        field.accent(binding::accent);
+        field.callbacks(null, () ->
+        {
+            Transform current = field.getTransform();
+
+            if (current != null)
+            {
+                binding.commit(current.copy());
+            }
+        });
+
+        Sync<Transform> display = new Sync<>(binding, () -> field.isEditing() || field.isInteracting(), (t) -> field.setTransform(t == null ? null : t.copy()));
+
+        field.add(display);
+        display.refresh();
+
+        return this.decorateBound(field, property);
     }
 
     protected <E extends UIElement> E decorateBound(E field, BaseKeyframeFactoryValue<?> property)

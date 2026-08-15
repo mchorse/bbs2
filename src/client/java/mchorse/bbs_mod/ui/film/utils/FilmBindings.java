@@ -2,8 +2,11 @@ package mchorse.bbs_mod.ui.film.utils;
 
 import mchorse.bbs_mod.settings.values.base.BaseKeyframeFactoryValue;
 import mchorse.bbs_mod.settings.values.base.BaseValueBasic;
+import mchorse.bbs_mod.resources.Link;
 import mchorse.bbs_mod.settings.values.core.ValueColor;
+import mchorse.bbs_mod.settings.values.core.ValueLink;
 import mchorse.bbs_mod.settings.values.core.ValueString;
+import mchorse.bbs_mod.settings.values.core.ValueTransform;
 import mchorse.bbs_mod.settings.values.mc.ValueItemStack;
 import mchorse.bbs_mod.settings.values.numeric.ValueBoolean;
 import mchorse.bbs_mod.settings.values.numeric.ValueDouble;
@@ -13,6 +16,7 @@ import mchorse.bbs_mod.ui.film.ICursor;
 import mchorse.bbs_mod.ui.framework.elements.bindings.IBinding;
 import mchorse.bbs_mod.ui.framework.elements.utils.KeyframeAccent;
 import mchorse.bbs_mod.utils.colors.Color;
+import mchorse.bbs_mod.utils.pose.Transform;
 import net.minecraft.item.ItemStack;
 
 import java.util.function.Function;
@@ -53,6 +57,16 @@ public class FilmBindings
     public static IBinding<ItemStack> value(ICursor cursor, ValueItemStack property)
     {
         return new FilmBinding<>(cursor, () -> property, ItemStack::copy, Function.identity());
+    }
+
+    public static IBinding<Link> value(ICursor cursor, ValueLink property)
+    {
+        return new FilmBinding<>(cursor, () -> property, Function.identity(), Function.identity());
+    }
+
+    public static IBinding<Transform> value(ICursor cursor, ValueTransform property)
+    {
+        return new FilmBinding<>(cursor, () -> property, Function.identity(), Function.identity());
     }
 
     public static IBinding<Double> floatValue(ICursor cursor, Supplier<ValueFloat> property)
