@@ -112,17 +112,6 @@ public abstract class BaseFilmController
 
         Form form = entity.getForm();
 
-        if (form == null)
-        {
-            return;
-        }
-
-        Vector3d position = Vectors.TEMP_3D.set(
-            Lerps.lerp(entity.getPrevX(), entity.getX(), transition),
-            Lerps.lerp(entity.getPrevY(), entity.getY(), transition),
-            Lerps.lerp(entity.getPrevZ(), entity.getZ(), transition)
-        );
-
         double cx = camera.getPos().x;
         double cy = camera.getPos().y;
         double cz = camera.getPos().z;
@@ -138,8 +127,27 @@ public abstract class BaseFilmController
             cz = anchor.z;
         }
 
-        Matrix4f target = null;
         Matrix4f defaultMatrix = getMatrixForRenderWithRotation(entity, cx, cy, cz, transition);
+
+        if (form == null)
+        {
+            if (UIBaseMenu.shouldRenderAxes() && context.entityGizmo)
+            {
+                renderEntityGizmo(defaultMatrix, context.map, stack);
+            }
+
+            RenderSystem.enableDepthTest();
+
+            return;
+        }
+
+        Vector3d position = Vectors.TEMP_3D.set(
+            Lerps.lerp(entity.getPrevX(), entity.getX(), transition),
+            Lerps.lerp(entity.getPrevY(), entity.getY(), transition),
+            Lerps.lerp(entity.getPrevZ(), entity.getZ(), transition)
+        );
+
+        Matrix4f target = null;
         float opacity = 1F;
 
         if (!relative)
