@@ -54,6 +54,11 @@ public class FilmBindings
         return new FilmBinding<>(cursor, () -> property, Color::getARGBColor, Color::rgba);
     }
 
+    public static IBinding<Integer> color(ICursor cursor, ValueInt property)
+    {
+        return new FilmBinding<>(cursor, () -> property, Function.identity(), Function.identity());
+    }
+
     public static IBinding<ItemStack> value(ICursor cursor, ValueItemStack property)
     {
         return new FilmBinding<>(cursor, () -> property, ItemStack::copy, Function.identity());

@@ -20,8 +20,7 @@ public class Subtitle
     public float shadow;
     public boolean shadowOpaque;
 
-    public Transform transform;
-    public float factor;
+    public Transform transform = new Transform();
 
     public int lineHeight;
     public int maxWidth;
@@ -56,10 +55,9 @@ public class Subtitle
         this.shadowOpaque = shadowOpaque;
     }
 
-    public void updateTransform(Transform transform, float factor)
+    public void updateTransform(Transform transform)
     {
-        this.transform = transform;
-        this.factor = factor;
+        this.transform.copy(transform);
     }
 
     public void updateConstraints(int lineHeight, int maxWidth)

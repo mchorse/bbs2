@@ -202,6 +202,11 @@ public abstract class UIClip <T extends Clip> extends UIElement
         return this.decorateBound(field.bind(FilmBindings.color(this.editor, property)), property);
     }
 
+    protected UIColor bind(UIColor field, ValueInt property)
+    {
+        return this.decorateBound(field.bind(FilmBindings.color(this.editor, property)), property);
+    }
+
     protected UITrackpad bind(UITrackpad field, ValueFloat property)
     {
         return this.decorateBound(field.bind(FilmBindings.value(this.editor, property)), property);

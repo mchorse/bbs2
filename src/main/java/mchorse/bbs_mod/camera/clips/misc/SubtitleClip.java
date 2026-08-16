@@ -2,15 +2,17 @@ package mchorse.bbs_mod.camera.clips.misc;
 
 import mchorse.bbs_mod.camera.clips.CameraClip;
 import mchorse.bbs_mod.camera.data.Position;
+import mchorse.bbs_mod.settings.values.core.ValueColor;
+import mchorse.bbs_mod.settings.values.core.ValueLink;
 import mchorse.bbs_mod.settings.values.core.ValueTransform;
 import mchorse.bbs_mod.settings.values.numeric.ValueBoolean;
 import mchorse.bbs_mod.settings.values.numeric.ValueFloat;
 import mchorse.bbs_mod.settings.values.numeric.ValueInt;
 import mchorse.bbs_mod.utils.clips.Clip;
 import mchorse.bbs_mod.utils.clips.ClipContext;
+import mchorse.bbs_mod.utils.colors.Color;
 import mchorse.bbs_mod.utils.colors.Colors;
 import mchorse.bbs_mod.utils.pose.Transform;
-import mchorse.bbs_mod.settings.values.core.ValueLink;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -22,11 +24,11 @@ public class SubtitleClip extends CameraClip
     public ValueFloat size = new ValueFloat("size", 10F);
     public ValueFloat anchorX = new ValueFloat("anchorX", 0.5F);
     public ValueFloat anchorY = new ValueFloat("anchorY", 0.5F);
-    public ValueInt color = new ValueInt("color", Colors.WHITE);
+    public ValueColor color = new ValueColor("color", Color.white());
     public ValueBoolean textShadow = new ValueBoolean("textShadow", true);
     public ValueFloat windowX = new ValueFloat("windowX", 0.5F);
     public ValueFloat windowY = new ValueFloat("windowY", 0.5F);
-    public ValueInt background = new ValueInt("background", 0);
+    public ValueColor background = new ValueColor("background", new Color(0F, 0F, 0F, 0F));
     public ValueFloat backgroundOffset = new ValueFloat("backgroundOffset", 2F);
     public ValueFloat shadow = new ValueFloat("shadow", 0F);
     public ValueBoolean shadowOpaque = new ValueBoolean("shadowOpaque", false);
@@ -72,12 +74,13 @@ public class SubtitleClip extends CameraClip
     {
         List<Subtitle> subtitles = getSubtitles(context);
         float factor = this.envelope.factorEnabled(this.duration.get(), context.relativeTick + context.transition);
-        int color = Colors.setA(this.color.get(), factor * Colors.getA(this.color.get()));
+        Color color = this.color.get();
+        int argb = Colors.setA(color.getARGBColor(), factor * color.a);
 
-        this.subtitle.update(this.title.get(), this.x.get(), this.y.get(), this.size.get(), this.anchorX.get(), this.anchorY.get(), color, this.textShadow.get());
+        this.subtitle.update(this.title.get(), this.x.get(), this.y.get(), this.size.get(), this.anchorX.get(), this.anchorY.get(), argb, this.textShadow.get());
         this.subtitle.updateWindow(this.windowX.get(), this.windowY.get());
-        this.subtitle.updateBackground(this.background.get(), this.backgroundOffset.get(), this.shadow.get(), this.shadowOpaque.get());
-        this.subtitle.updateTransform(this.transform.get(), factor);
+        this.subtitle.updateBackground(this.background.get().getARGBColor(), this.backgroundOffset.get(), this.shadow.get(), this.shadowOpaque.get());
+        this.subtitle.updateTransform(this.transform.get());
         this.subtitle.updateConstraints(this.lineHeight.get(), this.maxWidth.get());
         this.subtitle.updateImage(this.image.get(), this.imageRight.get(), this.imageScale.get());
         subtitles.add(this.subtitle);

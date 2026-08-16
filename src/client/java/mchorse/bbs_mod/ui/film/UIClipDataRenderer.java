@@ -140,7 +140,7 @@ public class UIClipDataRenderer
 
         Framebuffer framebuffer = getTextFramebuffer();
         Texture texture = framebuffer.getMainTexture();
-        Matrix4f ortho = new Matrix4f().ortho(0, width, height, 0, -100, 100);
+        Matrix4f ortho = new Matrix4f().ortho(0, width, height, 0, -10000F, 10000F);
         FontRenderer font = Batcher2D.getDefaultTextRenderer();
 
         RenderSystem.depthFunc(GL11.GL_ALWAYS);
@@ -245,13 +245,19 @@ public class UIClipDataRenderer
 
             RenderSystem.setProjectionMatrix(ortho, VertexSorter.BY_Z);
 
-            Transform transform = new Transform();
+            Transform transform = subtitle.transform;
+            float px = x + transform.translate.x;
+            float py = y + transform.translate.y;
 
-            transform.lerp(subtitle.transform, 1F - subtitle.factor);
+            TEMP.identity();
+            TEMP.rotateZ(transform.rotate.z);
+            TEMP.rotateY(transform.rotate.y);
+            TEMP.rotateX(transform.rotate.x);
 
             stack.push();
-            stack.translate(x, y, 0);
-            MatrixStackUtils.applyTransform(stack, transform);
+            stack.translate(px, py, 0F);
+            stack.scale(transform.scale.x, transform.scale.y, transform.scale.z);
+            stack.multiplyPositionMatrix(TEMP);
 
             if (blur != null)
             {
