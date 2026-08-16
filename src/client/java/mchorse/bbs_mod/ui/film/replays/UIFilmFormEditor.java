@@ -138,6 +138,23 @@ public class UIFilmFormEditor implements IFormEditorHost
         return this.editor.getGizmoProperty();
     }
 
+    /**
+     * Pin the edited property's runtime to the gizmo transform. Apply would
+     * otherwise interpolate toward later keys and pull the limb off the gizmo.
+     */
+    public void holdEditedGizmoPose()
+    {
+        UIPropTransform transform = this.getGizmoTransform();
+        BaseKeyframeFactoryValue<?> property = this.getEditedProperty();
+
+        if (transform == null || !transform.isEditing() || property == null || transform.getTransform() == null)
+        {
+            return;
+        }
+
+        pointRuntimeAt(property, transform.getTransform());
+    }
+
     /** Whether the anchor editor tab is the active form tab, so the gizmo drives its offset transform. */
     public boolean isAnchorPanelActive()
     {

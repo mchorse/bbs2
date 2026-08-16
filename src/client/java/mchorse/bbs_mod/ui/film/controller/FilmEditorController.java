@@ -12,6 +12,7 @@ import mchorse.bbs_mod.forms.entities.StubEntity;
 import mchorse.bbs_mod.forms.forms.Form;
 import mchorse.bbs_mod.settings.values.ui.ValueOnionSkin;
 import mchorse.bbs_mod.utils.CollectionUtils;
+import mchorse.bbs_mod.ui.film.replays.UIFilmFormEditor;
 import mchorse.bbs_mod.ui.utils.TransformSpace;
 import mchorse.bbs_mod.utils.Pair;
 import mchorse.bbs_mod.utils.colors.Colors;
@@ -57,6 +58,23 @@ public class FilmEditorController extends BaseFilmController
     public int getTick()
     {
         return this.controller.panel.getCursor();
+    }
+
+    @Override
+    public void startRenderFrame(float transition)
+    {
+        super.startRenderFrame(transition);
+        this.holdEditedGizmoPose();
+    }
+
+    private void holdEditedGizmoPose()
+    {
+        UIFilmFormEditor editor = this.controller.panel.getActiveFormEditor();
+
+        if (editor != null)
+        {
+            editor.holdEditedGizmoPose();
+        }
     }
 
     @Override
@@ -182,6 +200,7 @@ public class FilmEditorController extends BaseFilmController
                     replay.props.apply(ticks, entity);
                     float tick = ticks + this.getTransition(entity, context.tickDelta());
                     replay.applyAnimation(entity.getForm(), tick);
+                    this.holdEditedGizmoPose();
 
                     if (!isPlaying)
                     {

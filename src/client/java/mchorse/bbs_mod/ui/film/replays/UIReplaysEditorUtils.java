@@ -995,6 +995,8 @@ public class UIReplaysEditorUtils
                 return false;
             }
 
+            formTransform.prepareEditStart();
+
             GizmoDrag formDrag = formEditor.buildGizmoDrag(formTransform, gizmoTransition);
 
             return Gizmo.INSTANCE.start(stencilIndex, context.mouseX, context.mouseY, formTransform, formDrag);

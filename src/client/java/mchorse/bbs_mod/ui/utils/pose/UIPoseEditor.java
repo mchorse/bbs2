@@ -349,6 +349,23 @@ public class UIPoseEditor extends UIElement
         }
 
         @Override
+        protected Transform getTargetTransform()
+        {
+            String bone = UIPoseEditor.this.getGroup();
+
+            if (bone == null || bone.isEmpty())
+            {
+                return this.getTransform();
+            }
+
+            /* Measure the write against the bone's current edit target, not the
+             * widget's cached transform. During playback auto-key creates a new
+             * keyframe each tick; a delta taken from the start-tick keyframe is
+             * applied again onto a seed that already includes it. */
+            return UIPoseEditor.this.getTransform(bone);
+        }
+
+        @Override
         protected void applyToSelection(Consumer<Transform> consumer)
         {
             for (Map.Entry<String, BoneEdit> target : UIPoseEditor.this.resolveBoneEdits(this.isMirrorEdit(), this.isAlternateInvert()).entrySet())

@@ -27,6 +27,7 @@ import mchorse.bbs_mod.forms.renderers.ModelFormRenderer;
 import mchorse.bbs_mod.forms.renderers.utils.MatrixCache;
 import mchorse.bbs_mod.graphics.window.Window;
 import mchorse.bbs_mod.ui.Keys;
+import mchorse.bbs_mod.ui.film.replays.UIFilmFormEditor;
 import mchorse.bbs_mod.ui.framework.UIContext;
 import mchorse.bbs_mod.ui.utils.Area;
 import mchorse.bbs_mod.ui.utils.keys.KeyAction;
@@ -671,6 +672,13 @@ public class OrbitFilmCameraController implements ICameraController
                 float delta = this.controller.isPlaying() ? transition : 0F;
 
                 replay.applyAnimation(form, replay.getTick(this.controller.panel.getCursor()) + delta);
+
+                UIFilmFormEditor editor = this.controller.panel.getActiveFormEditor();
+
+                if (editor != null)
+                {
+                    editor.holdEditedGizmoPose();
+                }
 
                 return;
             }
