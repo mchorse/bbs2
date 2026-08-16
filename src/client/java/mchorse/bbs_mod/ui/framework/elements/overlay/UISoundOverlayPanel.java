@@ -34,10 +34,6 @@ import java.util.List;
 import java.util.Set;
 import java.util.function.Consumer;
 
-/**
- * Overlay panel for picking sounds, importing vanilla sounds, and browsing liked sounds.
- * Split into three tabs represented by left-hand side buttons.
- */
 public class UISoundOverlayPanel extends UIStringOverlayPanel
 {
     private static final int PLAYER_HEIGHT = 24;
