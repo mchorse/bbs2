@@ -1122,6 +1122,11 @@ public class UIElement implements IUIElement, IUndoElement
         }
     }
 
+    public int getHeightForWidth(int width)
+    {
+        return this.flex.getH();
+    }
+
     /* Enabled methods */
 
     @Override

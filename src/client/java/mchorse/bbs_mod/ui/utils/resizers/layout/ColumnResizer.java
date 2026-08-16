@@ -115,13 +115,6 @@ public class ColumnResizer extends AutomaticResizer
         this.expandLast = null;
     }
 
-    /**
-     * Calculate how much leftover vertical space expanding children (see
-     * {@link UIElement#expand}) receive on top of their natural height. It
-     * runs lazily at the first child placement, because only by then the
-     * parent's final area is guaranteed to be known (an enclosing layout
-     * may overwrite it after this resizer's own apply already ran).
-     */
     private void computeExpansion()
     {
         this.expandComputed = true;
@@ -134,6 +127,7 @@ public class ColumnResizer extends AutomaticResizer
         int natural = this.padding * 2 - this.margin;
         int count = 0;
         ChildResizer last = null;
+        int inner = Math.max(this.parent.area.w - this.padding * 2, 0);
 
         for (ChildResizer child : this.getResizers())
         {
@@ -142,9 +136,10 @@ public class ColumnResizer extends AutomaticResizer
                 continue;
             }
 
-            int h = child.resizer == null ? 0 : child.resizer.getH();
+            int childW = this.stretch ? inner : this.preferredWidth(child);
+            int h = this.childHeight(child, childW);
 
-            natural += (h == 0 ? this.height : h) + this.margin + child.element.margin.vertical();
+            natural += h + this.margin + child.element.margin.vertical();
 
             if (child.element.expand)
             {
@@ -173,8 +168,6 @@ public class ColumnResizer extends AutomaticResizer
             this.computeExpansion();
         }
 
-        /* Hidden children keep a zero area and do not consume column space, so
-         * an expanding sibling can fill the full parent height. */
         if (!child.element.isVisible())
         {
             area.set(this.parent.area.x + this.x + this.padding, this.parent.area.y + this.y + this.padding, 0, 0);
@@ -184,26 +177,22 @@ public class ColumnResizer extends AutomaticResizer
 
         Margin margin = child.element.margin;
         int w = resizer == null ? this.width : resizer.getW();
-        int h = resizer == null ? this.height : resizer.getH();
 
         if (w == 0)
         {
             w = this.width;
         }
 
-        if (h == 0)
+        if (this.stretch)
         {
-            h = this.height;
+            w = this.parent.area.w - this.padding * 2;
         }
+
+        int h = this.childHeight(child, w);
 
         if (child.element.expand)
         {
             h += this.expandShare + (child == this.expandLast ? this.expandRemainder : 0);
-        }
-
-        if (this.stretch)
-        {
-            w = this.parent.area.w - this.padding * 2;
         }
 
         int marginTop = margin.top;
@@ -245,45 +234,83 @@ public class ColumnResizer extends AutomaticResizer
         }
     }
 
+    public int getHeightForWidth(int width)
+    {
+        if (!this.vertical)
+        {
+            return super.getH();
+        }
+
+        int inner = Math.max(width - this.padding * 2, 0);
+        int y = this.padding * 2;
+        boolean expanding = false;
+        boolean any = false;
+
+        for (ChildResizer child : this.getResizers())
+        {
+            if (!child.element.isVisible())
+            {
+                continue;
+            }
+
+            any = true;
+
+            int childW = this.stretch ? inner : this.preferredWidth(child);
+            int h = this.childHeight(child, childW);
+
+            y += h + this.margin + child.element.margin.vertical();
+            expanding = expanding || child.element.expand;
+        }
+
+        if (expanding)
+        {
+            int own = this.parent.getFlex().getOwnH();
+
+            if (own > 0)
+            {
+                return own;
+            }
+        }
+
+        return any ? y - this.margin : 0;
+    }
+
     @Override
     public int getH()
     {
         if (this.vertical && !this.scroll)
         {
-            int y = this.padding * 2;
-            boolean expanding = false;
-            boolean any = false;
-
-            for (ChildResizer child : this.getResizers())
-            {
-                if (!child.element.isVisible())
-                {
-                    continue;
-                }
-
-                any = true;
-                int h = child.resizer == null ? 0 : child.resizer.getH();
-
-                y += (h == 0 ? this.height : h) + this.margin + child.element.margin.vertical();
-                expanding = expanding || child.element.expand;
-            }
-
-            /* With expanding children, an explicitly given height (fixed or
-             * relative) bounds the column instead of the children sum, so
-             * that there is leftover space for them to occupy */
-            if (expanding)
-            {
-                int own = this.parent.getFlex().getOwnH();
-
-                if (own > 0)
-                {
-                    return own;
-                }
-            }
-
-            return any ? y - this.margin : 0;
+            return this.getHeightForWidth(this.parent.area.w);
         }
 
         return super.getH();
+    }
+
+    private int preferredWidth(ChildResizer child)
+    {
+        int w = child.resizer == null ? 0 : child.resizer.getW();
+
+        if (w == 0)
+        {
+            w = this.width;
+        }
+
+        return w;
+    }
+
+    private int childHeight(ChildResizer child, int width)
+    {
+        int h;
+
+        if (child.element.getFlex().post instanceof ColumnResizer nested)
+        {
+            h = nested.getHeightForWidth(width);
+        }
+        else
+        {
+            h = child.element.getHeightForWidth(width);
+        }
+
+        return h == 0 ? this.height : h;
     }
 }

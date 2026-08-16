@@ -57,10 +57,11 @@ public class UIText extends UIElement implements ITextColoring
         this.temp = text;
         this.text = null;
         this.lines = 0;
+         this.lastString = null;
 
         if (this.area.w > 0)
         {
-            this.reflow();
+            this.requestRelayout();
         }
 
         return this;
@@ -122,6 +123,19 @@ public class UIText extends UIElement implements ITextColoring
     }
 
     @Override
+    public int getHeightForWidth(int width)
+    {
+        int own = this.getFlex().getOwnH();
+
+        if (own > 0)
+        {
+            return own;
+        }
+
+        return this.height(this.wrap(width));
+    }
+
+    @Override
     public void resize()
     {
         super.resize();
@@ -134,30 +148,51 @@ public class UIText extends UIElement implements ITextColoring
         if (this.area.w <= 0)
         {
             this.text = null;
+            this.lines = 0;
 
             return;
         }
 
-        FontRenderer font = Batcher2D.getDefaultTextRenderer();
-        List<String> text = font.wrap(this.temp.get(), this.area.w - this.paddingH * 2);
-        int height = this.height(text.size());
+        int height = this.height(this.wrap(this.area.w));
 
-        this.text = text;
-        this.lines = text.size();
-
-        if (this.area.h == height)
+        if (this.getFlex().getOwnH() <= 0)
         {
-            return;
+            this.area.h = height;
         }
+    }
 
-        this.h(height);
-
+    private void requestRelayout()
+    {
         UIElement parent = this.getParentContainer();
 
         if (parent != null)
         {
             parent.resize();
+
+            return;
         }
+
+        this.reflow();
+    }
+
+    private int wrap(int width)
+    {
+        int inner = width - this.paddingH * 2;
+
+        if (inner <= 0)
+        {
+            this.text = null;
+            this.lines = 0;
+
+            return 0;
+        }
+
+        FontRenderer font = Batcher2D.getDefaultTextRenderer();
+
+        this.text = font.wrap(this.temp.get(), inner);
+        this.lines = this.text.size();
+
+        return this.lines;
     }
 
     private int height(int lines)
@@ -173,14 +208,16 @@ public class UIText extends UIElement implements ITextColoring
     {
         if (this.updates)
         {
+            String current = this.temp.get();
+
             if (this.lastString == null)
             {
-                this.lastString = this.temp.get();
+                this.lastString = current;
             }
-            else if (!this.lastString.equals(this.temp.get()))
+            else if (!this.lastString.equals(current))
             {
-                this.lastString = this.temp.get();
-                this.reflow();
+                this.lastString = current;
+                this.requestRelayout();
             }
         }
 
