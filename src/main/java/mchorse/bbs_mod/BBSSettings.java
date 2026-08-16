@@ -136,7 +136,6 @@ public class BBSSettings
 	public static ValueInt editorPreviewCustomWidth;
 	public static ValueInt editorPreviewCustomHeight;
 	public static ValueFloat editorPreviewResolutionScale;
-	public static ValueBoolean editorClipAutoName;
 
 	public static ValueFloat recordingCountdown;
 	public static ValueBoolean recordingSwipeDamage;
@@ -231,7 +230,6 @@ public class BBSSettings
 		builder.register(recentColors);
 		disabledMorphFormCategories = new ValueStringKeys("disabled_morph_form_categories");
 		builder.register(disabledMorphFormCategories);
-		editorClipAutoName = builder.getBoolean("clip_auto_name", true);
 		keyframeTooltip = builder.getBoolean("keyframe_tooltip", true);
 
 		builder.category("personalization", Icons.COLOR);

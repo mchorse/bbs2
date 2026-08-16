@@ -1,8 +1,6 @@
 {
 	"bbs.config.appearance.click_sound": "Click sounds",
 	"bbs.config.appearance.click_sound-comment": "By enabling this option, button clicks will play BBS Studio's custom clicking sound effect",
-	"bbs.config.appearance.clip_auto_name": "Auto clip name",
-	"bbs.config.appearance.clip_auto_name-comment": "When on: empty clip title shows type or resource name (e.g. audio filename). When off: only your custom title is shown",
 	"bbs.config.appearance.disable_smart_culling": "Disable smart culling",
 	"bbs.config.appearance.disable_smart_culling-comment": "When enabled, Minecraft's smart culling (i.e. cave culling) is turned off while the dashboard is open, so chunks don't disappear when the editor camera flies inside blocks or far away from the player. May reduce performance while the dashboard is open",
 	"bbs.config.appearance.force_qwerty": "Force QWERTY",

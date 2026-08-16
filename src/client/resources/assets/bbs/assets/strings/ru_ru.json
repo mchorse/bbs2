@@ -1,8 +1,6 @@
 {
 	"bbs.config.appearance.click_sound": "Звуки кликов",
 	"bbs.config.appearance.click_sound-comment": "Когда эта опция включена, нажатие по кнопкам будет проигрывать звуковой эффект из ББС Студии",
-	"bbs.config.appearance.clip_auto_name": "Авто название клипов",
-	"bbs.config.appearance.clip_auto_name-comment": "Вкл: при пустом названии показывается тип или имя ресурса (например файла аудио). Выкл: отображается только введённое вами название",
 	"bbs.config.appearance.disable_smart_culling": "Отключить умное отсечение",
 	"bbs.config.appearance.disable_smart_culling-comment": "Когда эта опция включена, умное отсечение Minecraft (отсечение пещер) выключается, пока открыта главная панель, чтобы чанки не исчезали, когда камера редактора летает внутри блоков или далеко от игрока. Может снизить производительность, пока главная панель открыта",
 	"bbs.config.appearance.force_qwerty": "Отображать QWERTY",
