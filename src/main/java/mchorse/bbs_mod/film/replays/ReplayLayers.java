@@ -146,7 +146,7 @@ public class ReplayLayers extends ValueList<ReplayLayer>
 
             KeyframeChannel<T> channel = layer.keyframes.get(path);
 
-            if (channel != null && !channel.isEmpty())
+            if (channel != null && !channel.isEmpty() && channel.getFactory() == factory)
             {
                 value = factory.add(value, channel.interpolate(tick, factory.createEmpty()), layer.getWeight());
             }

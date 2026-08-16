@@ -237,7 +237,7 @@ public class StateProperties extends ValueGroup
         {
             String formPath = id.equals(POSE) ? "" : id.substring(0, id.length() - (FormUtils.PATH_SEPARATOR + POSE).length());
 
-            if (resolveForm(form, formPath) instanceof ModelForm modelForm)
+            if (this.hasFactory(value, KeyframeFactories.POSE) && resolveForm(form, formPath) instanceof ModelForm modelForm)
             {
                 /* findSegment already returns a fully set-up segment */
                 KeyframeSegment segment = value.findSegment(tick);
@@ -257,7 +257,7 @@ public class StateProperties extends ValueGroup
 
         if (bonePath != null)
         {
-            if (resolveForm(form, bonePath.formPath()) instanceof ModelForm modelForm)
+            if (this.hasFactory(value, KeyframeFactories.POSE_TRANSFORM) && resolveForm(form, bonePath.formPath()) instanceof ModelForm modelForm)
             {
                 /* Bone tracks override the bone leaf's runtime value, exactly like the
                  * film's per-bone channels (see ReplayKeyframes): the preview reads the
@@ -288,7 +288,7 @@ public class StateProperties extends ValueGroup
 
         if (materialPath != null)
         {
-            if (resolveForm(form, materialPath.formPath()) instanceof ModelForm modelForm)
+            if (this.hasFactory(value, KeyframeFactories.LINK) && resolveForm(form, materialPath.formPath()) instanceof ModelForm modelForm)
             {
                 /* findSegment already returns a fully set-up segment */
                 KeyframeSegment segment = value.findSegment(tick);
@@ -313,6 +313,11 @@ public class StateProperties extends ValueGroup
             return;
         }
 
+        if (property instanceof BaseKeyframeFactoryValue<?> kf && !this.hasFactory(value, kf.getFactory()))
+        {
+            return;
+        }
+
         /* findSegment already returns a fully set-up segment */
         KeyframeSegment segment = value.findSegment(tick);
 
@@ -326,6 +331,18 @@ public class StateProperties extends ValueGroup
         {
             property.setRuntimeValue(null);
         }
+    }
+
+    private boolean hasFactory(KeyframeChannel channel, IKeyframeFactory factory)
+    {
+        if (channel.getFactory() == factory)
+        {
+            return true;
+        }
+
+        KeyframeFactories.LOGGER.warn("Ignored keyframe channel \"{}\": factory does not match property", channel.getId());
+
+        return false;
     }
 
     private Object interpolateValue(KeyframeChannel value, Object current, KeyframeSegment segment, float blend)

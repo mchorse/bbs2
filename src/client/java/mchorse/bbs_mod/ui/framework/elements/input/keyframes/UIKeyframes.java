@@ -997,7 +997,15 @@ public class UIKeyframes extends UIElement
         {
             MapType map = data.getMap(key);
             ListType list = map.getList("keyframes");
-            IKeyframeFactory serializer = KeyframeFactories.FACTORIES.get(map.getString("type"));
+            String type = map.getString("type");
+            IKeyframeFactory serializer = KeyframeFactories.FACTORIES.get(type);
+
+            if (serializer == null)
+            {
+                KeyframeFactories.LOGGER.warn("Ignored pasted keyframes for \"{}\": unknown factory type \"{}\"", key, type);
+
+                continue;
+            }
 
             for (int i = 0, c = list.size(); i < c; i++)
             {

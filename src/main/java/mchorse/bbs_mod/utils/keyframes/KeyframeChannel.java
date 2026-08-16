@@ -374,17 +374,36 @@ public class KeyframeChannel <T> extends ValueList<Keyframe<T>>
         }
 
         MapType map = data.asMap();
-        IKeyframeFactory<T> factory = KeyframeFactories.FACTORIES.get(map.getString("type"));
+        String type = map.getString("type");
+        IKeyframeFactory<T> loaded = type.isEmpty() ? null : KeyframeFactories.FACTORIES.get(type);
 
-        this.factory = factory;
+        if (this.factory != null)
+        {
+            if (!type.isEmpty() && loaded != this.factory)
+            {
+                KeyframeFactories.LOGGER.warn("Ignored keyframe data for \"{}\": factory \"{}\" does not match \"{}\"", this.getId(), type, CollectionUtils.getKey(KeyframeFactories.FACTORIES, this.factory));
+
+                return;
+            }
+        }
+        else if (loaded != null)
+        {
+            this.factory = loaded;
+        }
+        else
+        {
+            KeyframeFactories.LOGGER.warn("Ignored keyframe data for \"{}\": unknown factory type \"{}\"", this.getId(), type);
+
+            return;
+        }
 
         super.fromData(map.getList("keyframes"));
 
         this.sort();
 
-        if (factory != null)
+        if (this.factory != null)
         {
-            factory.processKeyframes(this.getKeyframes());
+            this.factory.processKeyframes(this.getKeyframes());
         }
     }
 }

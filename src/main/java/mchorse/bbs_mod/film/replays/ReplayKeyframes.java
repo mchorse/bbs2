@@ -11,6 +11,7 @@ import mchorse.bbs_mod.settings.values.core.ValueGroup;
 import mchorse.bbs_mod.utils.keyframes.Keyframe;
 import mchorse.bbs_mod.utils.keyframes.KeyframeChannel;
 import mchorse.bbs_mod.utils.keyframes.factories.IKeyframeFactory;
+import mchorse.bbs_mod.utils.keyframes.factories.KeyframeFactories;
 
 import java.util.HashMap;
 import java.util.Map;
@@ -118,6 +119,13 @@ public class ReplayKeyframes extends ValueGroup
 
     private <T> void applyValue(BaseKeyframeFactoryValue<T> kvValue, KeyframeChannel<T> channel, float tick)
     {
+        if (channel.getFactory() != kvValue.getFactory())
+        {
+            KeyframeFactories.LOGGER.warn("Ignored keyframe channel \"{}\": factory does not match property", channel.getId());
+
+            return;
+        }
+
         if (channel.isEmpty())
         {
             if (kvValue.getRuntimeValue() != null)
