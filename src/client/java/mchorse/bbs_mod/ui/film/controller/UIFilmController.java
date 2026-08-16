@@ -642,6 +642,11 @@ public class UIFilmController extends UIElement
             return;
         }
 
+        if (this.actorController.isControlling() && Gizmo.INSTANCE.isEditing())
+        {
+            this.actorController.toggleControl();
+        }
+
         this.actorController.handleRecording(this.panel.getRunner());
 
         if (this.actorController.canControl())

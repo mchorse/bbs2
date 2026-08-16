@@ -968,6 +968,12 @@ public class UIReplaysEditorUtils
         {
             return false;
         }
+
+        if (panel.getController().isControlling())
+        {
+            panel.getController().toggleControl();
+        }
+
         if (panel.getController().isEntityGizmo())
         {
             UIPropTransform entityTransform = panel.parameters.entityProperties.getGizmoTransform();

@@ -92,6 +92,11 @@ public class UITrackerClip extends UIClip<TrackerClip>
     @Override
     public void editClip(Position position)
     {
+        if (this.clip.lookAt.get())
+        {
+            return;
+        }
+
         UIFilmPanel panel = this.getParent(UIFilmPanel.class);
 
         if (panel != null)
