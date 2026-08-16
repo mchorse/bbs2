@@ -12,9 +12,6 @@ import mchorse.bbs_mod.utils.colors.Color;
 import mchorse.bbs_mod.utils.colors.Colors;
 import mchorse.bbs_mod.utils.pose.Transform;
 
-import java.util.ArrayList;
-import java.util.List;
-
 public class ImageClip extends CameraClip
 {
     public ValueLink texture = new ValueLink("texture", null);
@@ -26,11 +23,6 @@ public class ImageClip extends CameraClip
     public ValueFloat windowY = new ValueFloat("windowY", 0.5F);
 
     private Image image = new Image();
-
-    public static List<Image> getImages(ClipContext context)
-    {
-        return context.clipData.get("images", ArrayList::new);
-    }
 
     public ImageClip()
     {
@@ -56,7 +48,7 @@ public class ImageClip extends CameraClip
             this.windowX.get(), this.windowY.get()
         );
 
-        getImages(context).add(this.image);
+        Overlay.get(context).add(this.image);
     }
 
     @Override

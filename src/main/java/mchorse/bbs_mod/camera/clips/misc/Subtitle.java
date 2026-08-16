@@ -3,7 +3,7 @@ package mchorse.bbs_mod.camera.clips.misc;
 import mchorse.bbs_mod.resources.Link;
 import mchorse.bbs_mod.utils.pose.Transform;
 
-public class Subtitle
+public class Subtitle implements Overlay
 {
     public String label = "";
     public int x;

@@ -14,9 +14,6 @@ import mchorse.bbs_mod.utils.colors.Color;
 import mchorse.bbs_mod.utils.colors.Colors;
 import mchorse.bbs_mod.utils.pose.Transform;
 
-import java.util.ArrayList;
-import java.util.List;
-
 public class SubtitleClip extends CameraClip
 {
     public ValueInt x = new ValueInt("x", 0);
@@ -40,11 +37,6 @@ public class SubtitleClip extends CameraClip
     public ValueFloat imageScale = new ValueFloat("imageScale", 1F);
 
     private Subtitle subtitle = new Subtitle();
-
-    public static List<Subtitle> getSubtitles(ClipContext context)
-    {
-        return context.clipData.get("subtitles", ArrayList::new);
-    }
 
     public SubtitleClip()
     {
@@ -72,7 +64,6 @@ public class SubtitleClip extends CameraClip
     @Override
     protected void applyClip(ClipContext context, Position position)
     {
-        List<Subtitle> subtitles = getSubtitles(context);
         float factor = this.envelope.factorEnabled(this.duration.get(), context.relativeTick + context.transition);
         Color color = this.color.get();
         int argb = Colors.setA(color.getARGBColor(), factor * color.a);
@@ -83,7 +74,7 @@ public class SubtitleClip extends CameraClip
         this.subtitle.updateTransform(this.transform.get());
         this.subtitle.updateConstraints(this.lineHeight.get(), this.maxWidth.get());
         this.subtitle.updateImage(this.image.get(), this.imageRight.get(), this.imageScale.get());
-        subtitles.add(this.subtitle);
+        Overlay.get(context).add(this.subtitle);
     }
 
     @Override

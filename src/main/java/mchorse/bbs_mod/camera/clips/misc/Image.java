@@ -3,7 +3,7 @@ package mchorse.bbs_mod.camera.clips.misc;
 import mchorse.bbs_mod.resources.Link;
 import mchorse.bbs_mod.utils.pose.Transform;
 
-public class Image
+public class Image implements Overlay
 {
     public Link texture;
     public int color;
