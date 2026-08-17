@@ -7,6 +7,7 @@ import mchorse.bbs_mod.forms.FormUtilsClient;
 import mchorse.bbs_mod.forms.forms.StructureForm;
 import mchorse.bbs_mod.forms.structure.StructureRenderer;
 import mchorse.bbs_mod.forms.structure.StructureRenderers;
+import mchorse.bbs_mod.graphics.RenderStates;
 import mchorse.bbs_mod.ui.framework.UIContext;
 import mchorse.bbs_mod.utils.MatrixStackUtils;
 import mchorse.bbs_mod.utils.joml.Vectors;
@@ -15,7 +16,6 @@ import net.minecraft.client.render.LightmapTextureManager;
 import net.minecraft.client.render.OverlayTexture;
 import net.minecraft.client.util.math.MatrixStack;
 import org.joml.Matrix4f;
-import org.lwjgl.opengl.GL11;
 
 public class StructureFormRenderer extends FormRenderer<StructureForm>
 {
@@ -54,14 +54,14 @@ public class StructureFormRenderer extends FormRenderer<StructureForm>
         matrices.peek().getNormalMatrix().getScale(Vectors.EMPTY_3F);
         matrices.peek().getNormalMatrix().scale(1F / Vectors.EMPTY_3F.x, -1F / Vectors.EMPTY_3F.y, 1F / Vectors.EMPTY_3F.z);
 
-        RenderSystem.depthFunc(GL11.GL_LEQUAL);
+        RenderStates.depthLequal();
         renderer.render(matrices, this.form, light);
 
         consumers.setUI(true);
         renderer.renderTEs(matrices, consumers, this.form, tickDelta, light, overlay);
         consumers.draw();
         consumers.setUI(false);
-        RenderSystem.depthFunc(GL11.GL_ALWAYS);
+        RenderStates.depthAlways();
 
         matrices.pop();
     }

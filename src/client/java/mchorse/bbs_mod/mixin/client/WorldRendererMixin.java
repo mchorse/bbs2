@@ -6,6 +6,7 @@ import com.mojang.blaze3d.systems.RenderSystem;
 import mchorse.bbs_mod.BBSSettings;
 import mchorse.bbs_mod.client.BBSRendering;
 import mchorse.bbs_mod.graphics.DepthPicker;
+import mchorse.bbs_mod.graphics.RenderStates;
 import mchorse.bbs_mod.utils.ChunkRecordingSync;
 import mchorse.bbs_mod.utils.colors.Color;
 import net.minecraft.client.gl.Framebuffer;
@@ -18,7 +19,6 @@ import net.minecraft.client.render.chunk.ChunkBuilder;
 import net.minecraft.client.render.chunk.ChunkRendererRegionBuilder;
 import net.minecraft.client.util.math.MatrixStack;
 import org.joml.Matrix4f;
-import org.lwjgl.opengl.GL11;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Shadow;
 import org.spongepowered.asm.mixin.injection.At;
@@ -40,8 +40,8 @@ public class WorldRendererMixin
             int argb = fromCurve != null ? fromCurve : BBSSettings.chromaSkyColor.get();
             Color color = Color.rgba(argb);
 
-            GL11.glClearColor(color.r, color.g, color.b, 1F);
-            GL11.glClear(GL11.GL_COLOR_BUFFER_BIT);
+            RenderSystem.clearColor(color.r, color.g, color.b, 1F);
+            RenderStates.clearColor();
             RenderSystem.setShaderFogColor(color.r, color.g, color.b, 1F);
 
             info.cancel();

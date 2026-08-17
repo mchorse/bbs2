@@ -3,13 +3,13 @@ package mchorse.bbs_mod.ui.dashboard.panels;
 import mchorse.bbs_mod.BBSModClient;
 import mchorse.bbs_mod.BBSColors;
 import mchorse.bbs_mod.graphics.texture.Texture;
+import mchorse.bbs_mod.graphics.texture.TextureFilter;
 import mchorse.bbs_mod.resources.Link;
 import mchorse.bbs_mod.ui.framework.UIContext;
 import mchorse.bbs_mod.ui.framework.elements.UIElement;
 import mchorse.bbs_mod.ui.framework.elements.utils.UIRenderable;
 import mchorse.bbs_mod.ui.utils.Area;
 import mchorse.bbs_mod.utils.colors.Colors;
-import org.lwjgl.opengl.GL11;
 
 /**
  * A screen that displays a centered card with a banner image on top of
@@ -69,7 +69,7 @@ public abstract class UICardScreen extends UIElement
 
         if (bannerLink != null)
         {
-            Texture texture = BBSModClient.getTextures().getTexture(bannerLink, GL11.GL_LINEAR);
+            Texture texture = BBSModClient.getTextures().getTexture(bannerLink, TextureFilter.LINEAR);
 
             if (texture != null)
             {

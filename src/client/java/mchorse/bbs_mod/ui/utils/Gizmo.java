@@ -8,6 +8,7 @@ import mchorse.bbs_mod.camera.Camera;
 import mchorse.bbs_mod.client.BBSRendering;
 import mchorse.bbs_mod.client.BBSShaders;
 import mchorse.bbs_mod.graphics.Draw;
+import mchorse.bbs_mod.graphics.RenderStates;
 import mchorse.bbs_mod.graphics.texture.Texture;
 import mchorse.bbs_mod.resources.Link;
 import mchorse.bbs_mod.settings.values.ui.ValueGizmoElements;
@@ -37,7 +38,6 @@ import org.joml.Vector2f;
 import org.joml.Vector3d;
 import org.joml.Vector3f;
 import org.joml.Vector4f;
-import org.lwjgl.opengl.GL11;
 
 public class Gizmo
 {
@@ -522,7 +522,7 @@ public class Gizmo
 
         /* Leave the depth state the UI expects after a 3D interlude (always-pass),
          * the same exit state as the form editor's model pass. */
-        RenderSystem.depthFunc(GL11.GL_ALWAYS);
+        RenderStates.depthAlways();
     }
 
     private void drawGizmo(MatrixStack stack)
@@ -604,9 +604,9 @@ public class Gizmo
         }
 
         RenderSystem.setShader(GameRenderer::getPositionColorProgram);
-        RenderSystem.depthFunc(GL11.GL_ALWAYS);
+        RenderStates.depthAlways();
         Draw.drawBuffer(builder);
-        RenderSystem.depthFunc(GL11.GL_LEQUAL);
+        RenderStates.depthLequal();
     }
 
     private void updateVbos()
@@ -776,7 +776,7 @@ public class Gizmo
         RenderSystem.enableBlend();
         RenderSystem.defaultBlendFunc();
         RenderSystem.setShader(GameRenderer::getPositionColorProgram);
-        RenderSystem.depthFunc(GL11.GL_ALWAYS);
+        RenderStates.depthAlways();
         RenderSystem.disableCull();
 
         builder.begin(VertexFormat.DrawMode.TRIANGLES, VertexFormats.POSITION_COLOR);
@@ -842,7 +842,7 @@ public class Gizmo
         Draw.drawBuffer(builder);
 
         RenderSystem.enableCull();
-        RenderSystem.depthFunc(GL11.GL_LEQUAL);
+        RenderStates.depthLequal();
         RenderSystem.disableBlend();
         
         stack.pop();
@@ -935,7 +935,7 @@ public class Gizmo
 
         this.updateVbos();
 
-        RenderSystem.depthFunc(GL11.GL_ALWAYS);
+        RenderStates.depthAlways();
 
         if (showRings)
         {
@@ -956,7 +956,7 @@ public class Gizmo
             this.drawRotatePie(stack, activeAxis);
         }
 
-        RenderSystem.depthFunc(GL11.GL_LEQUAL);
+        RenderStates.depthLequal();
     }
 
     private void drawAxes(MatrixStack stack, float axisSize, float axisOffset)
@@ -1030,11 +1030,11 @@ public class Gizmo
         if (building)
         {
             RenderSystem.setShader(GameRenderer::getPositionColorProgram);
-            RenderSystem.depthFunc(GL11.GL_ALWAYS);
+            RenderStates.depthAlways();
 
             Draw.drawBuffer(builder);
 
-            RenderSystem.depthFunc(GL11.GL_LEQUAL);
+            RenderStates.depthLequal();
         }
     }
 

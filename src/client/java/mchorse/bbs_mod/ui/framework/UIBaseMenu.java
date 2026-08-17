@@ -7,13 +7,13 @@ import mchorse.bbs_mod.ui.framework.elements.IViewport;
 import mchorse.bbs_mod.ui.framework.elements.UIElement;
 import mchorse.bbs_mod.ui.framework.elements.utils.IViewportStack;
 import mchorse.bbs_mod.ui.utils.Area;
+import mchorse.bbs_mod.graphics.RenderStates;
 import mchorse.bbs_mod.ui.utils.Gizmo;
 import mchorse.bbs_mod.ui.utils.renderers.InputRenderer;
 import mchorse.bbs_mod.utils.colors.Colors;
 import net.fabricmc.fabric.api.client.rendering.v1.WorldRenderContext;
 import net.minecraft.client.MinecraftClient;
 import org.lwjgl.glfw.GLFW;
-import org.lwjgl.opengl.GL11;
 
 /**
  * Base class for GUI screens using this framework
@@ -249,7 +249,7 @@ public abstract class UIBaseMenu
 
     public void renderMenu(UIRenderingContext context, int mouseX, int mouseY)
     {
-        RenderSystem.depthFunc(GL11.GL_ALWAYS);
+        RenderStates.depthAlways();
 
         this.context.resetMatrix();
         this.context.setMouse(mouseX, mouseY);
@@ -275,7 +275,7 @@ public abstract class UIBaseMenu
 
         this.context.applyCursor();
 
-        RenderSystem.depthFunc(GL11.GL_LEQUAL);
+        RenderStates.depthLequal();
     }
 
     protected void preRenderMenu(UIRenderingContext context)

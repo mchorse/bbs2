@@ -3,6 +3,7 @@ package mchorse.bbs_mod.ui.dashboard.panels;
 import mchorse.bbs_mod.BBSMod;
 import mchorse.bbs_mod.BBSModClient;
 import mchorse.bbs_mod.graphics.texture.Texture;
+import mchorse.bbs_mod.graphics.texture.TextureFilter;
 import mchorse.bbs_mod.graphics.window.Window;
 import mchorse.bbs_mod.l10n.keys.IKey;
 import mchorse.bbs_mod.resources.Link;
@@ -20,7 +21,6 @@ import mchorse.bbs_mod.ui.utils.icons.Icons;
 import mchorse.bbs_mod.utils.DataPath;
 import mchorse.bbs_mod.utils.Direction;
 import mchorse.bbs_mod.utils.colors.Colors;
-import org.lwjgl.opengl.GL11;
 
 import java.util.List;
 import java.util.function.Supplier;
@@ -200,7 +200,7 @@ public class UISplashScreen extends UICardScreen
         /* BBS logo on the left side of the banner, with the version label
          * underneath it, both on top of translucent cards */
         FontRenderer font = context.batcher.getFont();
-        Texture logo = BBSModClient.getTextures().getTexture(LOGO, GL11.GL_LINEAR);
+        Texture logo = BBSModClient.getTextures().getTexture(LOGO, TextureFilter.LINEAR);
         int versionX = area.x + PADDING;
         int versionY = area.my(font.getHeight());
 

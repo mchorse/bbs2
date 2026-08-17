@@ -14,6 +14,7 @@ import mchorse.bbs_mod.film.ReplayTrajectory;
 import mchorse.bbs_mod.film.WorldFilmController;
 import mchorse.bbs_mod.forms.renderers.utils.RecolorVertexConsumer;
 import mchorse.bbs_mod.graphics.texture.Texture;
+import mchorse.bbs_mod.graphics.texture.TextureFilter;
 import mchorse.bbs_mod.graphics.texture.TextureFormat;
 import mchorse.bbs_mod.ui.UIKeys;
 import mchorse.bbs_mod.ui.dashboard.UIDashboard;
@@ -42,8 +43,6 @@ import net.minecraft.client.gui.DrawContext;
 import net.minecraft.client.render.VertexConsumer;
 import net.minecraft.client.util.Window;
 import net.minecraft.client.util.math.MatrixStack;
-import org.lwjgl.opengl.GL11;
-import org.lwjgl.opengl.GL30;
 
 import java.io.File;
 import java.util.Collections;
@@ -182,7 +181,7 @@ public class BBSRendering
         {
             texture = new Texture();
             texture.setFormat(TextureFormat.RGB_U8);
-            texture.setFilter(GL11.GL_NEAREST);
+            texture.setFilter(TextureFilter.NEAREST);
         }
 
         return texture;
@@ -415,23 +414,15 @@ public class BBSRendering
         if (exportFramebuffer == null)
         {
             exportFramebuffer = new mchorse.bbs_mod.graphics.Framebuffer();
-            exportFramebuffer.attach(texture, GL30.GL_COLOR_ATTACHMENT0);
+            exportFramebuffer.attach(texture);
             exportFramebuffer.unbind();
         }
 
-        int prevRead = GL30.glGetInteger(GL30.GL_READ_FRAMEBUFFER_BINDING);
-        int prevDraw = GL30.glGetInteger(GL30.GL_DRAW_FRAMEBUFFER_BINDING);
-
-        GL30.glBindFramebuffer(GL30.GL_READ_FRAMEBUFFER, framebuffer.fbo);
-        GL30.glBindFramebuffer(GL30.GL_DRAW_FRAMEBUFFER, exportFramebuffer.id);
-        GL30.glBlitFramebuffer(
-            0, 0, framebuffer.textureWidth, framebuffer.textureHeight,
-            0, 0, targetWidth, targetHeight,
-            GL11.GL_COLOR_BUFFER_BIT, GL11.GL_LINEAR
+        mchorse.bbs_mod.graphics.Framebuffer.blit(
+            framebuffer.fbo, exportFramebuffer.id,
+            framebuffer.textureWidth, framebuffer.textureHeight,
+            targetWidth, targetHeight
         );
-
-        GL30.glBindFramebuffer(GL30.GL_READ_FRAMEBUFFER, prevRead);
-        GL30.glBindFramebuffer(GL30.GL_DRAW_FRAMEBUFFER, prevDraw);
 
         toggleFramebuffer(false);
 

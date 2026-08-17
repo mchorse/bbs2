@@ -21,6 +21,7 @@ import mchorse.bbs_mod.forms.forms.Form;
 import mchorse.bbs_mod.forms.forms.ModelForm;
 import mchorse.bbs_mod.forms.renderers.ModelEquipmentRenderer;
 import mchorse.bbs_mod.forms.renderers.utils.MatrixCache;
+import mchorse.bbs_mod.graphics.RenderStates;
 import mchorse.bbs_mod.graphics.texture.Texture;
 import mchorse.bbs_mod.graphics.window.Window;
 import mchorse.bbs_mod.obj.shapes.ShapeKeys;
@@ -62,7 +63,6 @@ import net.minecraft.util.math.RotationAxis;
 import org.joml.Matrix3f;
 import org.joml.Matrix4f;
 import org.joml.Vector3f;
-import org.lwjgl.opengl.GL11;
 
 import java.util.HashMap;
 import java.util.Map;
@@ -842,7 +842,7 @@ public class UIModelEditorRenderer extends UIModelRenderer implements GizmoViewp
      */
     private MatrixStack beginStencilPass(UIContext context)
     {
-        RenderSystem.depthFunc(GL11.GL_LEQUAL);
+        RenderStates.depthLequal();
 
         this.setupPosition();
         this.setupViewport(context);
@@ -865,7 +865,7 @@ public class UIModelEditorRenderer extends UIModelRenderer implements GizmoViewp
 
         RenderSystem.viewport(0, 0, mc.getWindow().getFramebufferWidth(), mc.getWindow().getFramebufferHeight());
         MatrixStackUtils.restoreMatrices();
-        RenderSystem.depthFunc(GL11.GL_ALWAYS);
+        RenderStates.depthAlways();
     }
 
     private void renderStencilModel(UIContext context, int pickingBase)

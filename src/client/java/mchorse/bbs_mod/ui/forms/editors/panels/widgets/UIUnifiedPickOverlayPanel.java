@@ -5,6 +5,7 @@ import com.mojang.brigadier.StringReader;
 import mchorse.bbs_mod.BBSSettings;
 import mchorse.bbs_mod.forms.CustomVertexConsumerProvider;
 import mchorse.bbs_mod.forms.FormUtilsClient;
+import mchorse.bbs_mod.graphics.RenderStates;
 import mchorse.bbs_mod.l10n.keys.IKey;
 import mchorse.bbs_mod.ui.UIKeys;
 import mchorse.bbs_mod.ui.framework.UIContext;
@@ -40,7 +41,6 @@ import net.minecraft.registry.RegistryKey;
 import net.minecraft.state.property.Property;
 import net.minecraft.text.Text;
 import net.minecraft.util.Identifier;
-import org.lwjgl.opengl.GL11;
 
 import java.util.ArrayList;
 import java.util.HashMap;
@@ -602,7 +602,7 @@ public class UIUnifiedPickOverlayPanel extends UIOverlayPanel
                 }
             }
 
-            RenderSystem.depthFunc(GL11.GL_ALWAYS);
+            RenderStates.depthAlways();
         }
     }
 
@@ -682,7 +682,7 @@ public class UIUnifiedPickOverlayPanel extends UIOverlayPanel
             context.batcher.textShadow(title, textX, y + padY, colorTitle);
             context.batcher.textShadow(idLine, textX, y + padY + lineH + 1, colorId);
 
-            RenderSystem.depthFunc(GL11.GL_ALWAYS);
+            RenderStates.depthAlways();
         }
     }
 }

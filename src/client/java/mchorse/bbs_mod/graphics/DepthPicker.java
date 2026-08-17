@@ -1,14 +1,14 @@
 package mchorse.bbs_mod.graphics;
 
+import com.mojang.blaze3d.platform.GlConst;
 import com.mojang.logging.LogUtils;
 import mchorse.bbs_mod.utils.MathUtils;
 import net.minecraft.client.MinecraftClient;
 import net.minecraft.client.gl.Framebuffer;
 import org.joml.Matrix4f;
 import org.joml.Vector4f;
-import org.lwjgl.opengl.GL11;
-import org.lwjgl.opengl.GL30;
 import org.lwjgl.system.MemoryStack;
+import org.lwjgl.system.MemoryUtil;
 import org.slf4j.Logger;
 
 import java.nio.FloatBuffer;
@@ -107,15 +107,15 @@ public class DepthPicker
         int rh = y1 - y0 + 1;
 
         float depth;
-        int previous = GL30.glGetInteger(GL30.GL_READ_FRAMEBUFFER_BINDING);
+        int previous = RenderStates.getReadFramebufferBinding();
 
         try (MemoryStack stack = MemoryStack.stackPush())
         {
             FloatBuffer buffer = stack.mallocFloat(rw * rh);
 
-            GL30.glBindFramebuffer(GL30.GL_READ_FRAMEBUFFER, framebuffer.fbo);
-            GL11.glReadPixels(x0, y0, rw, rh, GL11.GL_DEPTH_COMPONENT, GL11.GL_FLOAT, buffer);
-            GL30.glBindFramebuffer(GL30.GL_READ_FRAMEBUFFER, previous);
+            RenderStates.bindReadFramebuffer(framebuffer.fbo);
+            RenderStates.readPixels(x0, y0, rw, rh, GlConst.GL_DEPTH_COMPONENT, GlConst.GL_FLOAT, MemoryUtil.memAddress(buffer));
+            RenderStates.bindReadFramebuffer(previous);
 
             depth = pickDepth(buffer, rw, rh, px - x0, py - y0);
         }

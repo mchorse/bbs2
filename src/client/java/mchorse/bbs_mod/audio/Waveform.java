@@ -1,12 +1,13 @@
 package mchorse.bbs_mod.audio;
 
+import com.mojang.blaze3d.systems.RenderSystem;
 import mchorse.bbs_mod.graphics.texture.Texture;
+import mchorse.bbs_mod.graphics.texture.TextureFilter;
+import mchorse.bbs_mod.graphics.texture.TextureWrap;
 import mchorse.bbs_mod.ui.framework.elements.utils.Batcher2D;
 import mchorse.bbs_mod.utils.colors.Color;
 import mchorse.bbs_mod.utils.colors.Colors;
 import mchorse.bbs_mod.utils.resources.Pixels;
-import org.lwjgl.opengl.GL11;
-import org.lwjgl.opengl.GL13;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -37,7 +38,7 @@ public class Waveform
     {
         this.delete();
 
-        int maxTextureSize = GL11.glGetInteger(GL11.GL_MAX_TEXTURE_SIZE) / 2;
+        int maxTextureSize = RenderSystem.maxSupportedTextureSize() / 2;
         int count = (int) Math.ceil(this.w / (double) maxTextureSize);
         int offset = 0;
         float time = 0;
@@ -95,8 +96,8 @@ public class Waveform
 
             texture.bind();
             texture.uploadTexture(pixels);
-            texture.setFilter(GL11.GL_NEAREST);
-            texture.setParameter(GL11.GL_TEXTURE_WRAP_S, GL13.GL_CLAMP_TO_BORDER);
+            texture.setFilter(TextureFilter.NEAREST);
+            texture.setWrapS(TextureWrap.CLAMP_TO_BORDER);
             texture.unbind();
 
             this.sprites.add(texture);
