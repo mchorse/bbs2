@@ -159,7 +159,7 @@ public class OrbitFilmCameraController implements ICameraController
 
         if (area.isInside(context) || (!this.velocityPosition.equals(0, 0, 0) && context.getKeyAction() == KeyAction.RELEASED))
         {
-            if (BBSSettings.editorOrbitMovementRequiresFlight.get() && !this.controller.panel.isFlying())
+            if (!this.controller.panel.isFlying())
             {
                 return false;
             }
@@ -264,7 +264,7 @@ public class OrbitFilmCameraController implements ICameraController
             return false;
         }
 
-        if (BBSSettings.editorOrbitMovementRequiresFlight.get() && !this.controller.panel.isFlying())
+        if (!this.controller.panel.isFlying())
         {
             this.velocityPosition.set(0, 0, 0);
 

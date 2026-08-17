@@ -117,7 +117,6 @@ public class BBSSettings
 	public static ValueBoolean editorTimelineGrid;
 	public static ValueInt editorPeriodicSave;
 	public static ValueBoolean editorHorizontalFlight;
-	public static ValueBoolean editorOrbitMovementRequiresFlight;
 	public static ValueBoolean editorOrbitCenterMarker;
 	public static ValueBoolean editorOrbitTeleportOnSwitch;
 	public static ValueFloat editorCameraSmoothness;
@@ -333,7 +332,6 @@ public class BBSSettings
 		editorMinutesBackup = builder.getBoolean("minutes_backup", true);
 		builder.register(editorLayoutSettings = new ValueEditorLayout("layout"));
 		editorRewind = builder.getBoolean("rewind", true);
-		editorOrbitMovementRequiresFlight = builder.getBoolean("orbit_movement_requires_flight", true);
 		editorOrbitCenterMarker = builder.getBoolean("orbit_center_marker", false);
 		editorOrbitTeleportOnSwitch = builder.getBoolean("orbit_teleport_on_switch", true);
 
