@@ -47,7 +47,14 @@ public class FakeBlockRenderView implements BlockRenderView
     {
         BlockState state = this.data.blocks.get(pos.toImmutable());
 
-        return state == null ? Blocks.AIR.getDefaultState() : state;
+        /* C&B blocks look solid but have an empty shape without a real BE.
+         * Neighbor cull and AO must see air or faces go missing / turn dark. */
+        if (state == null || ChiseledStructureMesher.isChiseled(state))
+        {
+            return Blocks.AIR.getDefaultState();
+        }
+
+        return state;
     }
 
     @Override

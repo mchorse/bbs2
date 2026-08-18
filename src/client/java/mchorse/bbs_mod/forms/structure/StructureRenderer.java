@@ -132,17 +132,17 @@ public class StructureRenderer
             for (Map.Entry<BlockPos, NbtCompound> entry : this.data.blockEntities.entrySet())
             {
                 BlockPos pos = entry.getKey();
+                BlockState state = this.data.blocks.get(pos);
+
+                if (state == null || ChiseledStructureMesher.isChiseled(state))
+                {
+                    continue;
+                }
+
                 BlockEntity te = this.blockEntities.get(pos);
 
                 if (te == null)
                 {
-                    BlockState state = this.data.blocks.get(pos);
-
-                    if (state == null)
-                    {
-                        continue;
-                    }
-
                     te = BlockEntity.createFromNbt(pos, state, entry.getValue());
 
                     if (te == null)
@@ -221,6 +221,7 @@ public class StructureRenderer
 
         this.world.setLight(light);
         this.world.biome = resolveBiome(form);
+        this.logChiseledSummary(form);
 
         BlockRenderManager dispatcher = MinecraftClient.getInstance().getBlockRenderManager();
         Map<RenderLayer, BufferBuilder> builders = new LinkedHashMap<>();
@@ -283,12 +284,49 @@ public class StructureRenderer
         this.bakedLight = light;
     }
 
+    private void logChiseledSummary(StructureForm form)
+    {
+        int chiseled = 0;
+        int withNbt = 0;
+
+        for (Map.Entry<BlockPos, BlockState> entry : this.data.blocks.entrySet())
+        {
+            if (!ChiseledStructureMesher.isChiseled(entry.getValue()))
+            {
+                continue;
+            }
+
+            chiseled++;
+
+            if (this.data.blockEntities.containsKey(entry.getKey()))
+            {
+                withNbt++;
+            }
+        }
+
+        System.out.println("[C&B structure] bake " + form.structure.get() + " blocks=" + this.data.blocks.size() + " chiseled=" + chiseled + " withNbt=" + withNbt + " beEntries=" + this.data.blockEntities.size());
+    }
+
     private void emitBlocks(MatrixStack matrices, BlockRenderManager dispatcher, LayerBuffer source)
     {
         for (Map.Entry<BlockPos, BlockState> entry : this.data.blocks.entrySet())
         {
             BlockPos pos = entry.getKey();
             BlockState state = entry.getValue();
+
+            if (ChiseledStructureMesher.tryEmit(
+                state,
+                pos,
+                this.data.blockEntities.get(pos),
+                this.world,
+                dispatcher,
+                matrices,
+                source::get,
+                this.random))
+            {
+                continue;
+            }
+
             FluidState fluid = state.getFluidState();
 
             if (!fluid.isEmpty())
