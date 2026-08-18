@@ -1089,6 +1089,29 @@ public class UIFilmPanel extends UIDataDashboardPanel<Film> implements IFlightSu
         this.setFlight(!this.isFlying());
     }
 
+    public void applyFlightAndExit()
+    {
+        if (!this.isFlying())
+        {
+            return;
+        }
+
+        this.dashboard.orbit.apply(this.position);
+
+        if (this.canEditClipFromFlight() && !this.lastPosition.equals(this.position))
+        {
+            this.cameraEditor.editClip(this.position);
+            this.lastPosition.set(this.position);
+        }
+
+        this.setFlight(false);
+    }
+
+    private boolean canEditClipFromFlight()
+    {
+        return this.cameraEditor.getClip() != null && this.cameraEditor.isVisible() && this.controller.getPovMode() != UIFilmController.CAMERA_MODE_ORBIT;
+    }
+
     /**
      * Set flight mode
      */
@@ -1343,7 +1366,7 @@ public class UIFilmPanel extends UIDataDashboardPanel<Film> implements IFlightSu
 
             Position current = new Position(this.getCamera());
             boolean check = this.flightEditTime.check();
-            if (this.cameraEditor.getClip() != null && this.cameraEditor.isVisible() && this.controller.getPovMode() != UIFilmController.CAMERA_MODE_ORBIT)
+            if (this.canEditClipFromFlight())
             {
                 if (!this.lastPosition.equals(current) && check)
                 {

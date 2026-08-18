@@ -395,12 +395,27 @@ public class UIFilmController extends UIElement
 
     /* Input handling */
 
+    public void handleLockedFlightClick(UIContext context)
+    {
+        if (context.mouseButton == 0)
+        {
+            this.panel.applyFlightAndExit();
+        }
+    }
+
     @Override
     protected boolean subMouseClicked(UIContext context)
     {
         /* Locked flight owns the mouse: swallow every click so nothing in the UI reacts */
-        if (this.actorController.canControl() || this.isCursorLockedFlight())
+        if (this.actorController.canControl())
         {
+            return true;
+        }
+
+        if (this.isCursorLockedFlight())
+        {
+            this.handleLockedFlightClick(context);
+
             return true;
         }
 

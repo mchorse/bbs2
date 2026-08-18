@@ -327,6 +327,22 @@ public class UIDashboard extends UIBaseMenu
     }
 
     @Override
+    public boolean mouseClicked(int mouseX, int mouseY, int mouseButton)
+    {
+        /* Cursor-locked flight must see the click even when the UI is hidden,
+         * and before any widget under the last cursor position can steal it */
+        if (this.panels.panel instanceof UIFilmPanel film && film.getController().isCursorLockedFlight())
+        {
+            this.context.setMouse(mouseX, mouseY, mouseButton);
+            film.getController().handleLockedFlightClick(this.context);
+
+            return true;
+        }
+
+        return super.mouseClicked(mouseX, mouseY, mouseButton);
+    }
+
+    @Override
     public void update()
     {
         super.update();
