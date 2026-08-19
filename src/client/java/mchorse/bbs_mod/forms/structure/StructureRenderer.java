@@ -124,9 +124,20 @@ public class StructureRenderer
 
         try
         {
+            MinecraftClient mc = MinecraftClient.getInstance();
+
+            if (mc.world == null)
+            {
+                for (BlockEntity te : this.blockEntities.values())
+                {
+                    te.setWorld(null);
+                }
+
+                return;
+            }
+
             int w = this.size.getX();
             int d = this.size.getZ();
-            MinecraftClient mc = MinecraftClient.getInstance();
             BlockEntityRenderDispatcher dispatcher = mc.getBlockEntityRenderDispatcher();
 
             for (Map.Entry<BlockPos, NbtCompound> entry : this.data.blockEntities.entrySet())
@@ -187,11 +198,28 @@ public class StructureRenderer
     public void delete()
     {
         this.deleteBaked();
+        this.detachBlockEntities();
         this.data = null;
-        this.world = null;
-        this.blockEntities.clear();
+
+        if (this.world != null)
+        {
+            this.world.delete();
+            this.world = null;
+        }
+
         this.status = StructureStatus.UNLOADED;
         this.lastModified = 0L;
+    }
+
+    private void detachBlockEntities()
+    {
+        for (BlockEntity te : this.blockEntities.values())
+        {
+            te.markRemoved();
+            te.setWorld(null);
+        }
+
+        this.blockEntities.clear();
     }
 
     private void ensureBaked(StructureForm form, int light)
@@ -263,10 +291,10 @@ public class StructureRenderer
                 continue;
             }
 
+            VertexBuffer buffer = new VertexBuffer(VertexBuffer.Usage.STATIC);
+
             try
             {
-                VertexBuffer buffer = new VertexBuffer(VertexBuffer.Usage.STATIC);
-
                 buffer.bind();
                 buffer.upload(built);
                 VertexBuffer.unbind();
@@ -275,6 +303,14 @@ public class StructureRenderer
             catch (Exception e)
             {
                 e.printStackTrace();
+                buffer.close();
+
+                try
+                {
+                    built.release();
+                }
+                catch (IllegalStateException ignored)
+                {}
             }
         }
 
@@ -390,7 +426,10 @@ public class StructureRenderer
     {
         for (VertexBuffer buffer : this.bakedLayers.values())
         {
-            buffer.close();
+            if (!buffer.isClosed())
+            {
+                buffer.close();
+            }
         }
 
         this.bakedLayers.clear();

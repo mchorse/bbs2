@@ -18,7 +18,7 @@ import net.minecraft.world.chunk.light.LightingProvider;
 @Environment(EnvType.CLIENT)
 public class FakeBlockRenderView implements BlockRenderView
 {
-    private final StructureData data;
+    private StructureData data;
 
     public Biome biome;
 
@@ -28,6 +28,12 @@ public class FakeBlockRenderView implements BlockRenderView
     public FakeBlockRenderView(StructureData data)
     {
         this.data = data;
+    }
+
+    public void delete()
+    {
+        this.data = null;
+        this.biome = null;
     }
 
     public void setLight(int packedLight)
@@ -45,6 +51,11 @@ public class FakeBlockRenderView implements BlockRenderView
     @Override
     public BlockState getBlockState(BlockPos pos)
     {
+        if (this.data == null)
+        {
+            return Blocks.AIR.getDefaultState();
+        }
+
         BlockState state = this.data.blocks.get(pos.toImmutable());
 
         /* C&B blocks look solid but have an empty shape without a real BE.

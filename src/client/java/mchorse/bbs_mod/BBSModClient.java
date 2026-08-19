@@ -27,6 +27,7 @@ import mchorse.bbs_mod.film.replays.Replay;
 import mchorse.bbs_mod.forms.FormCategories;
 import mchorse.bbs_mod.forms.categories.UserFormCategory;
 import mchorse.bbs_mod.forms.forms.Form;
+import mchorse.bbs_mod.forms.structure.StructureManager;
 import mchorse.bbs_mod.graphics.Draw;
 import mchorse.bbs_mod.graphics.FramebufferManager;
 import mchorse.bbs_mod.graphics.texture.TextureManager;
@@ -102,6 +103,7 @@ public class BBSModClient implements ClientModInitializer
     private static L10n l10n;
 
     private static ModelManager models;
+    private static StructureManager structures;
     private static FormCategories formCategories;
     private static ScreenshotRecorder screenshotRecorder;
     private static VideoRecorder videoRecorder;
@@ -182,6 +184,11 @@ public class BBSModClient implements ClientModInitializer
     public static ModelManager getModels()
     {
         return models;
+    }
+
+    public static StructureManager getStructures()
+    {
+        return structures;
     }
 
     public static FormCategories getFormCategories()
@@ -387,6 +394,7 @@ public class BBSModClient implements ClientModInitializer
         particles = new ParticleManager(() -> new File(BBSMod.getAssetsFolder(), "particles"));
 
         models = new ModelManager(provider);
+        structures = new StructureManager();
         formCategories = new FormCategories();
         screenshotRecorder = new ScreenshotRecorder(new File(parentFile, "screenshots"));
         videoRecorder = new VideoRecorder();
@@ -542,6 +550,7 @@ public class BBSModClient implements ClientModInitializer
             ClientNetwork.resetHandshake();
             films.reset();
             cameraController.reset();
+            structures.delete();
         });
 
         ClientTickEvents.START_CLIENT_TICK.register((client) ->

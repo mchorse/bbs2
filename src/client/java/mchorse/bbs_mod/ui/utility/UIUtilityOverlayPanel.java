@@ -78,6 +78,7 @@ public class UIUtilityOverlayPanel extends UIOverlayPanel
         {
             this.print("Reloading models");
             BBSModClient.getModels().reload();
+            BBSModClient.getStructures().delete();
             this.close();
         });
         models.w(0).tooltip(UIKeys.UTILITY_RELOAD_MODELS);
@@ -146,6 +147,7 @@ public class UIUtilityOverlayPanel extends UIOverlayPanel
                     BBSModClient.getTextures().delete();
                     BBSModClient.getSounds().deleteSounds();
                     BBSModClient.getModels().reload();
+                    BBSModClient.getStructures().delete();
                 });
             }, "CDNDownloadThread");
 

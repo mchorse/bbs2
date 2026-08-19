@@ -1,12 +1,12 @@
 package mchorse.bbs_mod.forms.renderers;
 
 import com.mojang.blaze3d.systems.RenderSystem;
+import mchorse.bbs_mod.BBSModClient;
 import mchorse.bbs_mod.client.BBSShaders;
 import mchorse.bbs_mod.forms.CustomVertexConsumerProvider;
 import mchorse.bbs_mod.forms.FormUtilsClient;
 import mchorse.bbs_mod.forms.forms.StructureForm;
 import mchorse.bbs_mod.forms.structure.StructureRenderer;
-import mchorse.bbs_mod.forms.structure.StructureRenderers;
 import mchorse.bbs_mod.graphics.RenderStates;
 import mchorse.bbs_mod.ui.framework.UIContext;
 import mchorse.bbs_mod.utils.MatrixStackUtils;
@@ -29,7 +29,7 @@ public class StructureFormRenderer extends FormRenderer<StructureForm>
     @Override
     protected void renderInUI(UIContext context, int x1, int y1, int x2, int y2)
     {
-        StructureRenderer renderer = StructureRenderers.ensureLoaded(this.form.structure.get());
+        StructureRenderer renderer = BBSModClient.getStructures().get(this.form.structure.get());
 
         if (renderer == null || renderer.size == null)
         {
@@ -69,7 +69,7 @@ public class StructureFormRenderer extends FormRenderer<StructureForm>
     @Override
     protected void render3D(FormRenderingContext context)
     {
-        StructureRenderer renderer = StructureRenderers.ensureLoaded(this.form.structure.get());
+        StructureRenderer renderer = BBSModClient.getStructures().get(this.form.structure.get());
 
         if (renderer == null)
         {

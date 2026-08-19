@@ -3,14 +3,11 @@ package mchorse.bbs_mod.forms.structure;
 import java.util.HashMap;
 import java.util.Map;
 
-public final class StructureRenderers
+public class StructureManager
 {
-    public static final Map<String, StructureRenderer> STRUCTURES = new HashMap<>();
+    public final Map<String, StructureRenderer> structures = new HashMap<>();
 
-    private StructureRenderers()
-    {}
-
-    public static StructureRenderer ensureLoaded(String name)
+    public StructureRenderer get(String name)
     {
         if (name == null || name.isEmpty())
         {
@@ -18,14 +15,14 @@ public final class StructureRenderers
         }
 
         long modified = StructureLoader.getLastModified(name);
-        StructureRenderer renderer = STRUCTURES.get(name);
+        StructureRenderer renderer = this.structures.get(name);
 
         if (modified <= 0L)
         {
             if (renderer != null)
             {
                 renderer.delete();
-                STRUCTURES.remove(name);
+                this.structures.remove(name);
             }
 
             return null;
@@ -43,7 +40,7 @@ public final class StructureRenderers
             if (renderer != null)
             {
                 renderer.delete();
-                STRUCTURES.remove(name);
+                this.structures.remove(name);
             }
 
             return null;
@@ -55,23 +52,23 @@ public final class StructureRenderers
         }
 
         renderer = new StructureRenderer(data, modified);
-        STRUCTURES.put(name, renderer);
+        this.structures.put(name, renderer);
 
         return renderer;
     }
 
-    public static void reloadStructures()
+    public void reload()
     {
-        cleanUp();
+        this.delete();
     }
 
-    public static void cleanUp()
+    public void delete()
     {
-        for (StructureRenderer renderer : STRUCTURES.values())
+        for (StructureRenderer renderer : this.structures.values())
         {
             renderer.delete();
         }
 
-        STRUCTURES.clear();
+        this.structures.clear();
     }
 }
