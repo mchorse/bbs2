@@ -202,6 +202,10 @@ public class UIKeys
     public static final IKey COLOR_CONTEXT_FAVORITES_REMOVE = L10n.lang("bbs.ui.color.context.favorites.remove");
     public static final IKey COLOR_FAVORITE = L10n.lang("bbs.ui.color.favorite");
     public static final IKey COLOR_RECENT = L10n.lang("bbs.ui.color.recent");
+    public static final IKey COLOR_TOOLTIP_ALPHA = L10n.lang("bbs.ui.color.tooltip.alpha");
+    public static final IKey COLOR_TOOLTIP_HUE = L10n.lang("bbs.ui.color.tooltip.hue");
+    public static final IKey COLOR_TOOLTIP_SATURATION = L10n.lang("bbs.ui.color.tooltip.saturation");
+    public static final IKey COLOR_TOOLTIP_VALUE = L10n.lang("bbs.ui.color.tooltip.value");
     public static final IKey CONFIG_EDITOR_PREVIEW_MODE_AUTO = L10n.lang("bbs.config.film_preview.preview_size_mode.auto");
     public static final IKey CONFIG_EDITOR_PREVIEW_MODE_CUSTOM = L10n.lang("bbs.config.film_preview.preview_size_mode.custom");
     public static final IKey CONFIG_EDITOR_PREVIEW_MODE_EXPORT = L10n.lang("bbs.config.film_preview.preview_size_mode.export");

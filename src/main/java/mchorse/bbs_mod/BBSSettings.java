@@ -25,7 +25,6 @@ public class BBSSettings
 	public static final String DEFAULT_AUDIO_FFMPEG_ARGUMENTS = "-f rawvideo -pix_fmt bgr24 -s %WIDTH%x%HEIGHT% -r %FPS% -i - -i %AUDIO_TRACK% -vf %FILTERS% -c:v libx264 -preset ultrafast -tune zerolatency -qp 18 -pix_fmt yuv420p -c:a aac -b:a 128k -shortest %NAME%.mp4";
 
 	public static ValueColors favoriteColors;
-	public static ValueColors recentColors;
 	public static ValueStringKeys disabledMorphFormCategories;
 	public static ValueSections sectionStates;
 	public static ValueLanguage language;
@@ -38,7 +37,6 @@ public class BBSSettings
 	public static ValueBoolean enableTrackpadScrolling;
 	public static ValueInt userIntefaceScale;
 	public static ValueFloat fov;
-	public static ValueBoolean hsvColorPicker;
 	public static ValueBoolean forceQwerty;
 	public static ValueBoolean freezeModels;
 	public static ValueBoolean disableSmartCulling;
@@ -215,7 +213,6 @@ public class BBSSettings
 		enableTrackpadScrolling = builder.getBoolean("trackpad_scrolling", false);
 		userIntefaceScale = builder.getInt("ui_scale", 2, 0, 4);
 		fov = builder.getFloat("fov", 40, 0, 180);
-		hsvColorPicker = builder.getBoolean("hsv_color_picker", true);
 		forceQwerty = builder.getBoolean("force_qwerty", false);
 		freezeModels = builder.getBoolean("freeze_models", false);
 		disableSmartCulling = builder.getBoolean("disable_smart_culling", false);
@@ -224,9 +221,7 @@ public class BBSSettings
 		clickSound = builder.getBoolean("click_sound", false);
 		editorTabBar = builder.getBoolean("tab_bar", true);
 		favoriteColors = new ValueColors("favorite_colors");
-		recentColors = new ValueColors("recent_colors");
 		builder.register(favoriteColors);
-		builder.register(recentColors);
 		disabledMorphFormCategories = new ValueStringKeys("disabled_morph_form_categories");
 		builder.register(disabledMorphFormCategories);
 		keyframeTooltip = builder.getBoolean("keyframe_tooltip", true);
