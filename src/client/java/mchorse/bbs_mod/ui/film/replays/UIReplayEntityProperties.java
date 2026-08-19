@@ -184,6 +184,10 @@ public class UIReplayEntityProperties extends UIElement
         state.fields.add(
             this.toggle(UIKeys.FILM_REPLAY_PROPS_SNEAKING, props.sneaking),
             this.toggle(UIKeys.FILM_REPLAY_PROPS_SPRINTING, props.sprinting),
+            this.toggle(UIKeys.FILM_REPLAY_PROPS_SWIMMING, props.swimming),
+            this.toggle(UIKeys.FILM_REPLAY_PROPS_RIDING, props.riding),
+            this.toggle(UIKeys.FILM_REPLAY_PROPS_FLYING, props.flying),
+            this.toggle(UIKeys.FILM_REPLAY_PROPS_FALL_FLYING, props.fallFlying),
             this.toggle(UIKeys.FILM_REPLAY_PROPS_GROUNDED, props.grounded),
             this.trackpad(props.damage, UIKeys.FILM_REPLAY_PROPS_DAMAGE)
         );

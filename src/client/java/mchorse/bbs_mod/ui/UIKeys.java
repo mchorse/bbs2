@@ -414,6 +414,8 @@ public class UIKeys
     public static final IKey FILM_REPLAY_PROPS_EXTRA2_X = L10n.lang("bbs.ui.film.replay.props.extra2_x");
     public static final IKey FILM_REPLAY_PROPS_EXTRA2_Y = L10n.lang("bbs.ui.film.replay.props.extra2_y");
     public static final IKey FILM_REPLAY_PROPS_FALL = L10n.lang("bbs.ui.film.replay.props.fall");
+    public static final IKey FILM_REPLAY_PROPS_FALL_FLYING = L10n.lang("bbs.ui.film.replay.props.fall_flying");
+    public static final IKey FILM_REPLAY_PROPS_FLYING = L10n.lang("bbs.ui.film.replay.props.flying");
     public static final IKey FILM_REPLAY_PROPS_GROUNDED = L10n.lang("bbs.ui.film.replay.props.grounded");
     public static final IKey FILM_REPLAY_PROPS_HEAD_YAW = L10n.lang("bbs.ui.film.replay.props.head_yaw");
     public static final IKey FILM_REPLAY_PROPS_INPUT = L10n.lang("bbs.ui.film.replay.props.input");
@@ -428,6 +430,7 @@ public class UIKeys
     public static final IKey FILM_REPLAY_PROPS_POS_Z = L10n.lang("bbs.ui.film.replay.props.pos_z");
     public static final IKey FILM_REPLAY_PROPS_ROTATION = L10n.lang("bbs.ui.film.replay.props.rotation");
     public static final IKey FILM_REPLAY_PROPS_ROTATION_TOOLTIP = L10n.lang("bbs.ui.film.replay.props.rotation_tooltip");
+    public static final IKey FILM_REPLAY_PROPS_RIDING = L10n.lang("bbs.ui.film.replay.props.riding");
     public static final IKey FILM_REPLAY_PROPS_SELECTED_SLOT = L10n.lang("bbs.ui.film.replay.props.selected_slot");
     public static final IKey FILM_REPLAY_PROPS_SNEAKING = L10n.lang("bbs.ui.film.replay.props.sneaking");
     public static final IKey FILM_REPLAY_PROPS_SPRINTING = L10n.lang("bbs.ui.film.replay.props.sprinting");
@@ -437,6 +440,7 @@ public class UIKeys
     public static final IKey FILM_REPLAY_PROPS_STICK_LEFT_Y = L10n.lang("bbs.ui.film.replay.props.stick_left_y");
     public static final IKey FILM_REPLAY_PROPS_STICK_RIGHT_X = L10n.lang("bbs.ui.film.replay.props.stick_right_x");
     public static final IKey FILM_REPLAY_PROPS_STICK_RIGHT_Y = L10n.lang("bbs.ui.film.replay.props.stick_right_y");
+    public static final IKey FILM_REPLAY_PROPS_SWIMMING = L10n.lang("bbs.ui.film.replay.props.swimming");
     public static final IKey FILM_REPLAY_PROPS_TRIGGER_LEFT = L10n.lang("bbs.ui.film.replay.props.trigger_left");
     public static final IKey FILM_REPLAY_PROPS_TRIGGER_RIGHT = L10n.lang("bbs.ui.film.replay.props.trigger_right");
     public static final IKey FILM_REPLAY_PROPS_VELOCITY = L10n.lang("bbs.ui.film.replay.props.velocity");

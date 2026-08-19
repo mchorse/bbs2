@@ -545,7 +545,7 @@ public abstract class BaseFilmController
 
         Matrix4f matrix = new Matrix4f();
 
-        float bodyYaw = Lerps.lerp(entity.getPrevBodyYaw(), entity.getBodyYaw(), tickDelta);
+        float bodyYaw = entity.getRenderBodyYaw(tickDelta);
 
         matrix.translate((float) x, (float) y, (float) z);
         matrix.rotateY(MathUtils.toRad(-bodyYaw));

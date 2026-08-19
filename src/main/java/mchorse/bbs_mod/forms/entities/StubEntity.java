@@ -22,6 +22,12 @@ public class StubEntity implements IEntity
     private boolean sneaking;
     private boolean sprinting;
     private boolean onGround = true;
+    private boolean swimming;
+    private boolean riding;
+    private boolean livingVehicle;
+    private boolean flying;
+    private boolean fallFlying;
+    private int roll;
     private float fallDistance;
     private int hurtTimer;
 
@@ -37,6 +43,8 @@ public class StubEntity implements IEntity
     private float prevPitch;
     private float prevBodyYaw;
     private float prevPrevBodyYaw;
+    private float vehicleBodyYaw;
+    private float prevVehicleBodyYaw;
 
     private float yaw;
     private float headYaw;
@@ -46,6 +54,7 @@ public class StubEntity implements IEntity
     private int armSwing;
 
     private Vec3d velocity = Vec3d.ZERO;
+    private Vec3d prevVelocity = Vec3d.ZERO;
 
     private float[] extraVariables = new float[10];
     private float[] prevExtraVariables = new float[10];
@@ -278,6 +287,18 @@ public class StubEntity implements IEntity
     }
 
     @Override
+    public Vec3d getPrevVelocity()
+    {
+        return this.prevVelocity;
+    }
+
+    @Override
+    public void setPrevVelocity(float x, float y, float z)
+    {
+        this.prevVelocity = new Vec3d(x, y, z);
+    }
+
+    @Override
     public float getYaw()
     {
         return this.yaw;
@@ -465,43 +486,149 @@ public class StubEntity implements IEntity
     @Override
     public float getLeaningPitch(float tickDelta)
     {
-        return 0;
+        return this.swimming ? 1F : 0F;
     }
 
     @Override
     public boolean isTouchingWater()
     {
-        return false;
+        return this.swimming;
+    }
+
+    @Override
+    public boolean isSwimming()
+    {
+        return this.swimming;
+    }
+
+    @Override
+    public void setSwimming(boolean swimming)
+    {
+        this.swimming = swimming;
+    }
+
+    @Override
+    public boolean isRiding()
+    {
+        return this.riding;
+    }
+
+    @Override
+    public void setRiding(boolean riding)
+    {
+        this.riding = riding;
+    }
+
+    @Override
+    public boolean hasLivingVehicle()
+    {
+        return this.livingVehicle;
+    }
+
+    @Override
+    public void setLivingVehicle(boolean livingVehicle)
+    {
+        this.livingVehicle = livingVehicle;
+    }
+
+    @Override
+    public float getVehicleBodyYaw()
+    {
+        return this.vehicleBodyYaw;
+    }
+
+    @Override
+    public void setVehicleBodyYaw(float vehicleBodyYaw)
+    {
+        this.vehicleBodyYaw = vehicleBodyYaw;
+    }
+
+    @Override
+    public float getPrevVehicleBodyYaw()
+    {
+        return this.prevVehicleBodyYaw;
+    }
+
+    @Override
+    public void setPrevVehicleBodyYaw(float prevVehicleBodyYaw)
+    {
+        this.prevVehicleBodyYaw = prevVehicleBodyYaw;
+    }
+
+    @Override
+    public boolean isFlying()
+    {
+        return this.flying;
+    }
+
+    @Override
+    public void setFlying(boolean flying)
+    {
+        this.flying = flying;
     }
 
     @Override
     public EntityPose getEntityPose()
     {
+        if (this.fallFlying)
+        {
+            return EntityPose.FALL_FLYING;
+        }
+
+        if (this.swimming)
+        {
+            return EntityPose.SWIMMING;
+        }
+
+        if (this.sneaking)
+        {
+            return EntityPose.CROUCHING;
+        }
+
         return EntityPose.STANDING;
     }
 
     @Override
     public int getRoll()
     {
-        return 0;
+        return this.roll;
+    }
+
+    @Override
+    public void setRoll(int roll)
+    {
+        this.roll = roll;
     }
 
     @Override
     public boolean isFallFlying()
     {
-        return false;
+        return this.fallFlying;
+    }
+
+    @Override
+    public void setFallFlying(boolean fallFlying)
+    {
+        this.fallFlying = fallFlying;
     }
 
     @Override
     public Vec3d getRotationVec(float transition)
     {
-        return Vec3d.ZERO;
+        float pitch = MathHelper.lerp(transition, this.prevPitch, this.pitch) * MathHelper.RADIANS_PER_DEGREE;
+        float yaw = -MathHelper.lerp(transition, this.prevYaw, this.yaw) * MathHelper.RADIANS_PER_DEGREE;
+        float cosYaw = MathHelper.cos(yaw);
+        float sinYaw = MathHelper.sin(yaw);
+        float cosPitch = MathHelper.cos(pitch);
+        float sinPitch = MathHelper.sin(pitch);
+
+        return new Vec3d(sinYaw * cosPitch, -sinPitch, cosYaw * cosPitch);
     }
 
     @Override
     public Vec3d lerpVelocity(float transition)
     {
-        return Vec3d.ZERO;
+        return this.prevVelocity.lerp(this.velocity, transition);
     }
 
     @Override

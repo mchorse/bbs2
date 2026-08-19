@@ -273,6 +273,18 @@ public class MCEntity implements IEntity
     }
 
     @Override
+    public Vec3d getPrevVelocity()
+    {
+        return this.lastVelocity;
+    }
+
+    @Override
+    public void setPrevVelocity(float x, float y, float z)
+    {
+        this.lastVelocity = new Vec3d(x, y, z);
+    }
+
+    @Override
     public float getYaw()
     {
         return this.mcEntity.getYaw();
@@ -493,6 +505,81 @@ public class MCEntity implements IEntity
     }
 
     @Override
+    public boolean isSwimming()
+    {
+        return this.mcEntity.isSwimming() || (this.mcEntity.isTouchingWater() && !this.mcEntity.isOnGround());
+    }
+
+    @Override
+    public void setSwimming(boolean swimming)
+    {}
+
+    @Override
+    public boolean isRiding()
+    {
+        return this.mcEntity.hasVehicle();
+    }
+
+    @Override
+    public void setRiding(boolean riding)
+    {}
+
+    @Override
+    public boolean hasLivingVehicle()
+    {
+        return this.mcEntity.getVehicle() instanceof LivingEntity;
+    }
+
+    @Override
+    public void setLivingVehicle(boolean livingVehicle)
+    {}
+
+    @Override
+    public float getVehicleBodyYaw()
+    {
+        if (this.mcEntity.getVehicle() instanceof LivingEntity living)
+        {
+            return living.bodyYaw;
+        }
+
+        return 0F;
+    }
+
+    @Override
+    public void setVehicleBodyYaw(float vehicleBodyYaw)
+    {}
+
+    @Override
+    public float getPrevVehicleBodyYaw()
+    {
+        if (this.mcEntity.getVehicle() instanceof LivingEntity living)
+        {
+            return living.prevBodyYaw;
+        }
+
+        return 0F;
+    }
+
+    @Override
+    public void setPrevVehicleBodyYaw(float prevVehicleBodyYaw)
+    {}
+
+    @Override
+    public boolean isFlying()
+    {
+        if (this.mcEntity instanceof PlayerEntity player)
+        {
+            return player.getAbilities().flying || this.isFallFlying();
+        }
+
+        return this.isFallFlying();
+    }
+
+    @Override
+    public void setFlying(boolean flying)
+    {}
+
+    @Override
     public EntityPose getEntityPose()
     {
         return this.mcEntity.getPose();
@@ -510,6 +597,10 @@ public class MCEntity implements IEntity
     }
 
     @Override
+    public void setRoll(int roll)
+    {}
+
+    @Override
     public boolean isFallFlying()
     {
         if (this.mcEntity instanceof LivingEntity living)
@@ -519,6 +610,10 @@ public class MCEntity implements IEntity
 
         return false;
     }
+
+    @Override
+    public void setFallFlying(boolean fallFlying)
+    {}
 
     @Override
     public Vec3d getRotationVec(float transition)

@@ -32,7 +32,7 @@ public class ReplayProperties extends ValueGroup
     public static final String GROUP_EXTRA1 = "extra1";
     public static final String GROUP_EXTRA2 = "extra2";
 
-    public static final List<String> CURATED_PROPERTIES = Arrays.asList("x", "y", "z", "pitch", "yaw", "headYaw", "bodyYaw", "sneaking", "sprinting", "item_main_hand", "item_off_hand", "item_head", "item_chest", "item_legs", "item_feet", "selected_slot", "stick_lx", "stick_ly", "stick_rx", "stick_ry", "trigger_l", "trigger_r", "extra1_x", "extra1_y", "extra2_x", "extra2_y", "grounded", "damage", "vX", "vY", "vZ");
+    public static final List<String> CURATED_PROPERTIES = Arrays.asList("x", "y", "z", "pitch", "yaw", "headYaw", "bodyYaw", "sneaking", "sprinting", "swimming", "riding", "flying", "fall_flying", "item_main_hand", "item_off_hand", "item_head", "item_chest", "item_legs", "item_feet", "selected_slot", "stick_lx", "stick_ly", "stick_rx", "stick_ry", "trigger_l", "trigger_r", "extra1_x", "extra1_y", "extra2_x", "extra2_y", "grounded", "damage", "vX", "vY", "vZ");
 
     public final ValueDouble x = new ValueDouble("x", 0D);
     public final ValueDouble y = new ValueDouble("y", 0D);
@@ -46,11 +46,18 @@ public class ReplayProperties extends ValueGroup
     public final ValueDouble pitch = new ValueDouble("pitch", 0D);
     public final ValueDouble headYaw = new ValueDouble("headYaw", 0D);
     public final ValueDouble bodyYaw = new ValueDouble("bodyYaw", 0D);
+    public final ValueDouble vehicleBodyYaw = new ValueDouble("vehicle_body_yaw", 0D);
 
     public final ValueDouble sneaking = new ValueDouble("sneaking", 0D);
     public final ValueDouble sprinting = new ValueDouble("sprinting", 0D);
+    public final ValueDouble swimming = new ValueDouble("swimming", 0D);
+    public final ValueDouble riding = new ValueDouble("riding", 0D);
+    public final ValueDouble livingVehicle = new ValueDouble("living_vehicle", 0D);
+    public final ValueDouble flying = new ValueDouble("flying", 0D);
+    public final ValueDouble fallFlying = new ValueDouble("fall_flying", 0D);
     public final ValueDouble grounded = new ValueDouble("grounded", 0D);
     public final ValueDouble fall = new ValueDouble("fall", 0D);
+    public final ValueDouble roll = new ValueDouble("roll", 0D);
     public final ValueDouble damage = new ValueDouble("damage", 0D);
 
     public final ValueDouble stickLeftX = new ValueDouble("stick_lx", 0D);
@@ -88,10 +95,17 @@ public class ReplayProperties extends ValueGroup
         this.add(this.pitch);
         this.add(this.headYaw);
         this.add(this.bodyYaw);
+        this.add(this.vehicleBodyYaw);
         this.add(this.sneaking);
         this.add(this.sprinting);
+        this.add(this.swimming);
+        this.add(this.riding);
+        this.add(this.livingVehicle);
+        this.add(this.flying);
+        this.add(this.fallFlying);
         this.add(this.grounded);
         this.add(this.fall);
+        this.add(this.roll);
         this.add(this.damage);
         this.add(this.stickLeftX);
         this.add(this.stickLeftY);
@@ -246,7 +260,13 @@ public class ReplayProperties extends ValueGroup
 
         put(this.sneaking, tick, entity.isSneaking() ? 1D : 0D, setStatic);
         put(this.sprinting, tick, entity.isSprinting() ? 1D : 0D, setStatic);
+        put(this.swimming, tick, entity.isSwimming() ? 1D : 0D, setStatic);
+        put(this.riding, tick, entity.isRiding() ? 1D : 0D, setStatic);
+        put(this.livingVehicle, tick, entity.hasLivingVehicle() ? 1D : 0D, setStatic);
+        put(this.flying, tick, entity.isFlying() ? 1D : 0D, setStatic);
+        put(this.fallFlying, tick, entity.isFallFlying() ? 1D : 0D, setStatic);
         put(this.grounded, tick, entity.isOnGround() ? 1D : 0D, setStatic);
+        put(this.roll, tick, (double) entity.getRoll(), setStatic);
         put(this.damage, tick, (double) entity.getHurtTimer(), setStatic);
 
         if (rotation)
@@ -255,6 +275,7 @@ public class ReplayProperties extends ValueGroup
             put(this.pitch, tick, (double) entity.getPitch(), setStatic);
             put(this.headYaw, tick, (double) entity.getHeadYaw(), setStatic);
             put(this.bodyYaw, tick, (double) entity.getBodyYaw(), setStatic);
+            put(this.vehicleBodyYaw, tick, (double) entity.getVehicleBodyYaw(), setStatic);
         }
 
         float[] sticks = entity.getExtraVariables();
@@ -333,7 +354,12 @@ public class ReplayProperties extends ValueGroup
 
         if (position)
         {
-            entity.setVelocity(this.vX.evaluateAt(tick).floatValue(), this.vY.evaluateAt(tick).floatValue(), this.vZ.evaluateAt(tick).floatValue());
+            Vector2d vx = this.evaluatePrev(this.vX, tick);
+            Vector2d vy = this.evaluatePrev(this.vY, tick);
+            Vector2d vz = this.evaluatePrev(this.vZ, tick);
+
+            entity.setVelocity((float) vx.x, (float) vy.x, (float) vz.x);
+            entity.setPrevVelocity((float) vx.y, (float) vy.y, (float) vz.y);
             entity.setFallDistance(this.fall.evaluateAt(tick).floatValue());
 
             Vector2d xx = this.evaluatePrev(this.x, tick);
@@ -362,12 +388,31 @@ public class ReplayProperties extends ValueGroup
             entity.setPrevPitch((float) ppitch.y);
             entity.setPrevHeadYaw((float) hheadYaw.y);
             entity.setPrevBodyYaw((float) bbodyYaw.y);
+
+            Vector2d vbodyYaw = this.evaluatePrev(this.vehicleBodyYaw, tick);
+
+            entity.setVehicleBodyYaw((float) vbodyYaw.x);
+            entity.setPrevVehicleBodyYaw((float) vbodyYaw.y);
         }
 
         /* Motion and fall distance */
         entity.setSneaking(this.sneaking.evaluateAt(tick) != 0D);
         entity.setSprinting(this.sprinting.evaluateAt(tick) != 0D);
+        entity.setSwimming(this.swimming.evaluateAt(tick) != 0D);
+        entity.setRiding(this.riding.evaluateAt(tick) != 0D);
+        entity.setLivingVehicle(this.livingVehicle.evaluateAt(tick) != 0D);
+        entity.setFlying(this.flying.evaluateAt(tick) != 0D);
+        entity.setFallFlying(this.fallFlying.evaluateAt(tick) != 0D);
         entity.setOnGround(this.grounded.evaluateAt(tick) != 0D);
+
+        int roll = this.roll.evaluateAt(tick).intValue();
+
+        if (entity.isFallFlying() && !this.roll.isAnimated() && roll <= 0)
+        {
+            roll = 100;
+        }
+
+        entity.setRoll(roll);
         entity.setHurtTimer(this.damage.evaluateAt(tick).intValue());
         float[] sticks = entity.getExtraVariables();
         float[] prev = entity.getPrevExtraVariables();

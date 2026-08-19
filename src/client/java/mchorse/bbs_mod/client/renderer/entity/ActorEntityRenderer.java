@@ -30,6 +30,7 @@ public class ActorEntityRenderer extends EntityRenderer<ActorEntity>
         armorRenderer = new ArmorRenderer(
             new ArmorEntityModel(ctx.getPart(EntityModelLayers.PLAYER_INNER_ARMOR)),
             new ArmorEntityModel(ctx.getPart(EntityModelLayers.PLAYER_OUTER_ARMOR)),
+            ctx.getPart(EntityModelLayers.ELYTRA),
             ctx.getModelManager()
         );
 
@@ -47,7 +48,7 @@ public class ActorEntityRenderer extends EntityRenderer<ActorEntity>
     {
         matrices.push();
 
-        float bodyYaw = MathHelper.lerpAngleDegrees(tickDelta, livingEntity.prevBodyYaw, livingEntity.bodyYaw);
+        float bodyYaw = livingEntity.getEntity().getRenderBodyYaw(tickDelta);
         int overlay = LivingEntityRenderer.getOverlay(livingEntity, 0F);
 
         this.setupTransforms(livingEntity, matrices, bodyYaw, tickDelta);
