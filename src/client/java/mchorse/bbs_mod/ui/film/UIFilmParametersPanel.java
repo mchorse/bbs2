@@ -248,6 +248,11 @@ public class UIFilmParametersPanel extends UIElement
             this.filmPanel.showPanel(this.filmPanel.replayEditor);
         }
 
+        if (sheet.property == replay.nameTag)
+        {
+            return;
+        }
+
         this.reconcile();
         this.filmPanel.activatePropertiesPanel();
 

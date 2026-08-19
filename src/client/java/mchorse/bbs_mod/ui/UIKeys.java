@@ -373,6 +373,7 @@ public class UIKeys
     public static final IKey FILM_REPLAYS_SECTION_FORM = L10n.lang("bbs.ui.film.replays.section.form");
     public static final IKey FILM_REPLAYS_SECTION_IK = L10n.lang("bbs.ui.film.replays.section.ik");
     public static final IKey FILM_REPLAYS_SECTION_INPUT = L10n.lang("bbs.ui.film.replays.section.input");
+    public static final IKey FILM_REPLAYS_SECTION_OPTIONS = L10n.lang("bbs.ui.film.replays.section.options");
     public static final IKey FILM_REPLAYS_SECTION_PHYSICS = L10n.lang("bbs.ui.film.replays.section.physics");
     public static final IKey FILM_REPLAYS_SECTION_POSE = L10n.lang("bbs.ui.film.replays.section.pose");
     public static final IKey FILM_REPLAYS_SECTION_POSITION_ROTATION = L10n.lang("bbs.ui.film.replays.section.position_rotation");
