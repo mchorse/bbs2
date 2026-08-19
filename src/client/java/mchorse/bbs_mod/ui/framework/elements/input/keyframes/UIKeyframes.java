@@ -1489,6 +1489,11 @@ public class UIKeyframes extends UIElement
     {
         Pair<Keyframe, KeyframeType> keyframe = this.currentGraph.findKeyframe(context.mouseX, context.mouseY);
 
+        if (keyframe != null && (keyframe.b == KeyframeType.LEFT_HANDLE || keyframe.b == KeyframeType.RIGHT_HANDLE))
+        {
+            return;
+        }
+
         if (keyframe != null)
         {
             if (keyframe.b == KeyframeType.SUMMARY)

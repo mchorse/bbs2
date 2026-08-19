@@ -281,6 +281,7 @@ public class UIKeyframeGraph implements IUIKeyframeGraph
         for (int i = 0; i < keyframes.size(); i++)
         {
             Keyframe keyframe = (Keyframe) keyframes.get(i);
+            Keyframe prev = i > 0 ? (Keyframe) keyframes.get(i - 1) : null;
             int x = this.keyframes.toGraphX(keyframe.getTick());
             int y = this.toGraphY(this.valueY(keyframe.getValue()));
 
@@ -289,12 +290,12 @@ public class UIKeyframeGraph implements IUIKeyframeGraph
                 return new Pair<>(keyframe, KeyframeType.REGULAR);
             }
 
-            if (this.isNear(this.leftHandleX(keyframe, axis), this.leftHandleY(keyframe, axis), mouseX, mouseY))
+            if (prev != null && prev.getInterpolation().getInterp() == Interpolations.BEZIER && this.isNear(this.leftHandleX(keyframe, axis), this.leftHandleY(keyframe, axis), mouseX, mouseY))
             {
                 return new Pair<>(keyframe, KeyframeType.LEFT_HANDLE);
             }
 
-            if (this.isNear(this.rightHandleX(keyframe, axis), this.rightHandleY(keyframe, axis), mouseX, mouseY))
+            if (keyframe.getInterpolation().getInterp() == Interpolations.BEZIER && this.isNear(this.rightHandleX(keyframe, axis), this.rightHandleY(keyframe, axis), mouseX, mouseY))
             {
                 return new Pair<>(keyframe, KeyframeType.RIGHT_HANDLE);
             }
