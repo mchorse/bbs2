@@ -89,15 +89,15 @@ public class UIParticleSchemeGeneralSection extends UIParticleSchemeSection
 
         this.buildDirectionFields();
 
-        this.fields.add(this.identifier, UI.row(5, 0, 20, this.pick, this.material));
-        this.fields.add(UI.label(UIKeys.SNOWSTORM_GENERAL_FACING, 20).labelAnchor(0, 1F).marginTop(UIConstants.MARGIN));
+        this.fields.add(this.identifier, UI.row(5, 0, this.pick, this.material));
+        this.fields.add(UI.label(UIKeys.SNOWSTORM_GENERAL_FACING).marginTop(UIConstants.MARGIN));
         this.fields.add(this.facing);
     }
 
     /* Direction source for the direction_x/y/z facing modes (shown only for those modes). */
     private void buildDirectionFields()
     {
-        this.directionLabel = UI.label(UIKeys.SNOWSTORM_GENERAL_DIRECTION, 20).labelAnchor(0, 1F).marginTop(UIConstants.MARGIN);
+        this.directionLabel = UI.label(UIKeys.SNOWSTORM_GENERAL_DIRECTION).marginTop(UIConstants.MARGIN);
 
         this.directionSource = new UIIcons((b) ->
         {

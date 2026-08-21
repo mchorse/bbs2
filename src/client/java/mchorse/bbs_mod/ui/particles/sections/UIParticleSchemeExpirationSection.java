@@ -10,6 +10,7 @@ import mchorse.bbs_mod.ui.framework.elements.input.UITrackpad;
 import mchorse.bbs_mod.ui.particles.UIParticleSchemePanel;
 import mchorse.bbs_mod.ui.particles.utils.UIMolangExpression;
 import mchorse.bbs_mod.ui.utils.UI;
+import mchorse.bbs_mod.ui.utils.UIConstants;
 import mchorse.bbs_mod.ui.utils.icons.Icons;
 
 public class UIParticleSchemeExpirationSection extends UIParticleSchemeSection
@@ -52,8 +53,9 @@ public class UIParticleSchemeExpirationSection extends UIParticleSchemeSection
 
         this.fields.add(this.modeRow(this.mode));
         this.fields.add(this.expression);
-        this.fields.add(UI.label(UIKeys.SNOWSTORM_EXPIRATION_KILL_PLANE, 20).labelAnchor(0, 1F)
-            .tooltip(UIKeys.SNOWSTORM_EXPIRATION_KILL_PLANE_TOOLTIP));
+        this.fields.add(UI.label(UIKeys.SNOWSTORM_EXPIRATION_KILL_PLANE)
+            .tooltip(UIKeys.SNOWSTORM_EXPIRATION_KILL_PLANE_TOOLTIP)
+            .marginTop(UIConstants.SCROLL_PADDING));
         this.fields.add(UI.row(5, 0, 20, this.a, this.b));
         this.fields.add(UI.row(5, 0, 20, this.c, this.d));
     }

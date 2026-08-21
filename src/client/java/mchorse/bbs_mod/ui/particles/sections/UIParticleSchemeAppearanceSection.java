@@ -11,6 +11,7 @@ import mchorse.bbs_mod.ui.framework.elements.input.UITrackpad;
 import mchorse.bbs_mod.ui.particles.UIParticleSchemePanel;
 import mchorse.bbs_mod.ui.particles.utils.UIMolangExpression;
 import mchorse.bbs_mod.ui.utils.UI;
+import mchorse.bbs_mod.ui.utils.UIConstants;
 import mchorse.bbs_mod.ui.utils.icons.Icons;
 import mchorse.bbs_mod.utils.colors.Colors;
 
@@ -96,16 +97,16 @@ public class UIParticleSchemeAppearanceSection extends UIParticleSchemeComponent
 
         this.flipbook = new UIElement();
         this.flipbook.column().vertical().stretch();
-        this.flipbook.add(UI.label(UIKeys.SNOWSTORM_APPEARANCE_ANIMATED, 20).labelAnchor(0, 1F));
+        this.flipbook.add(UI.label(UIKeys.SNOWSTORM_APPEARANCE_ANIMATED).marginTop(UIConstants.SCROLL_PADDING));
         this.flipbook.add(UI.row(5, 0, 20, this.stepX, this.stepY));
         this.flipbook.add(this.fps);
         this.flipbook.add(this.max);
         this.flipbook.add(UI.row(5, 0, 20, this.stretch, this.loop));
 
         this.fields.add(this.modeRow(this.mode));
-        this.fields.add(UI.label(UIKeys.SNOWSTORM_APPEARANCE_SIZE, 20).labelAnchor(0, 1F));
+        this.fields.add(UI.label(UIKeys.SNOWSTORM_APPEARANCE_SIZE));
         this.fields.add(this.sizeW, this.sizeH);
-        this.fields.add(UI.label(UIKeys.SNOWSTORM_APPEARANCE_MAPPING, 20).labelAnchor(0, 1F));
+        this.fields.add(UI.label(UIKeys.SNOWSTORM_APPEARANCE_MAPPING).marginTop(UIConstants.SCROLL_PADDING));
         this.fields.add(this.uvX, this.uvY, this.uvW, this.uvH);
     }
 

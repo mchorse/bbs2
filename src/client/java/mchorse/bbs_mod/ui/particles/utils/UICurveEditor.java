@@ -14,6 +14,7 @@ import mchorse.bbs_mod.ui.framework.elements.overlay.UIPromptOverlayPanel;
 import mchorse.bbs_mod.ui.framework.elements.utils.UILabel;
 import mchorse.bbs_mod.ui.particles.sections.UIParticleSchemeSection;
 import mchorse.bbs_mod.ui.utils.UI;
+import mchorse.bbs_mod.ui.utils.UIConstants;
 import mchorse.bbs_mod.ui.utils.icons.Icon;
 import mchorse.bbs_mod.ui.utils.icons.Icons;
 
@@ -59,7 +60,7 @@ public class UICurveEditor extends UIElement
 
         this.column().vertical().stretch();
         this.add(UI.row(0, this.name, this.rename, this.delete));
-        this.add(UI.row(UI.label(UIKeys.SNOWSTORM_CURVES_TYPE, 20).labelAnchor(0, 0.5F), this.type));
+        this.add(UI.row(UI.label(UIKeys.SNOWSTORM_CURVES_TYPE, UIConstants.CONTROL_HEIGHT).labelAnchor(0, 0.5F), this.type));
         this.add(this.curve, this.input, this.range);
     }
 

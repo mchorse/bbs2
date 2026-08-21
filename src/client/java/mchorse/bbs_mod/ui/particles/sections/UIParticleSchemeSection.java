@@ -11,6 +11,7 @@ import mchorse.bbs_mod.ui.framework.elements.buttons.UIToggle;
 import mchorse.bbs_mod.ui.framework.elements.input.UITrackpad;
 import mchorse.bbs_mod.ui.particles.UIParticleSchemePanel;
 import mchorse.bbs_mod.ui.utils.UI;
+import mchorse.bbs_mod.ui.utils.UIConstants;
 
 import java.util.function.Consumer;
 
@@ -56,7 +57,7 @@ public abstract class UIParticleSchemeSection extends UISection
      */
     protected UIElement modeRow(UIIcons mode)
     {
-        return UI.row(5, 0, 20, UI.label(UIKeys.SNOWSTORM_MODE, 20).labelAnchor(0, 0.5F), mode);
+        return UI.row(5, 0, UIConstants.CONTROL_HEIGHT, UI.label(UIKeys.SNOWSTORM_MODE, UIConstants.CONTROL_HEIGHT).labelAnchor(0, 0.5F), mode);
     }
 
     /**
