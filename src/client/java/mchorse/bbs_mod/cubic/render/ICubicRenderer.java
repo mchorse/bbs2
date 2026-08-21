@@ -17,6 +17,10 @@ public interface ICubicRenderer
         Vector3f pivot = group.initial.translate;
 
         stack.translate(-(translate.x - pivot.x) / 16F, (translate.y - pivot.y) / 16F, (translate.z - pivot.z) / 16F);
+        if (group.posOffset != null)
+        {
+            stack.translate(group.posOffset.x, group.posOffset.y, group.posOffset.z);
+        }
     }
 
     public static void moveToGroupPivot(MatrixStack stack, ModelGroup group)
@@ -28,9 +32,9 @@ public interface ICubicRenderer
 
     public static void rotateGroup(MatrixStack stack, ModelGroup group)
     {
-        if (group.ikOrient != null)
+        if (group.orient != null)
         {
-            stack.multiply(group.ikOrient);
+            stack.multiply(group.orient);
 
             return;
         }

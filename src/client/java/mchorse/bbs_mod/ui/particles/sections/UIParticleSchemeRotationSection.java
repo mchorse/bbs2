@@ -10,12 +10,6 @@ import mchorse.bbs_mod.ui.UIKeys;
 import mchorse.bbs_mod.ui.particles.UIParticleSchemePanel;
 import mchorse.bbs_mod.ui.particles.utils.UIMolangExpression;
 import mchorse.bbs_mod.ui.utils.icons.Icons;
-
-/**
- * Rotation motion: rotation acceleration/drag (dynamic) or a rotation expression (parametric), plus
- * the initial spin (angle + rate). Its dynamic/parametric toggle is independent from position's — see
- * {@link UIParticleSchemeMotionSection}.
- */
 public class UIParticleSchemeRotationSection extends UIParticleSchemeMotionAxisSection
 {
     public UIMolangExpression angle;
@@ -29,15 +23,9 @@ public class UIParticleSchemeRotationSection extends UIParticleSchemeMotionAxisS
     {
         super(parent);
 
-        this.angle = new UIMolangExpression(() -> this.spin == null ? null : this.spin.rotation, (b) ->
-        {
-            this.editMoLang("motion.angle", (str) -> this.spin.rotation = this.parse(str, this.spin.rotation), this.spin.rotation);
-        });
+        this.angle = this.editor.moLang("motion.angle", () -> this.spin == null ? null : this.spin.rotation, (m) -> this.spin.rotation = m);
         this.angle.icon(Icons.ARC).tooltip(UIKeys.SNOWSTORM_MOTION_ROTATION_ANGLE);
-        this.rate = new UIMolangExpression(() -> this.spin == null ? null : this.spin.rate, (b) ->
-        {
-            this.editMoLang("motion.angle_speed", (str) -> this.spin.rate = this.parse(str, this.spin.rate), this.spin.rate);
-        });
+        this.rate = this.editor.moLang("motion.angle_speed", () -> this.spin == null ? null : this.spin.rate, (m) -> this.spin.rate = m);
         this.rate.icon(Icons.ORBIT).tooltip(UIKeys.SNOWSTORM_MOTION_ROTATION_SPEED);
         this.acceleration = new UIMolangExpression(() -> this.rotation(), (b) -> this.editRotation());
         this.acceleration.icon(Icons.REFRESH).tooltip(UIKeys.SNOWSTORM_MOTION_ROTATION_ACCELERATION);
@@ -120,7 +108,6 @@ public class UIParticleSchemeRotationSection extends UIParticleSchemeMotionAxisS
 
         if (this.isParametric())
         {
-            /* Parametric drives rotation directly — only the expression matters here. */
             this.acceleration.icon(Icons.CODE).tooltip(UIKeys.SNOWSTORM_EXPRESSION);
             this.fields.add(this.acceleration);
         }

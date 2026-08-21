@@ -13,8 +13,7 @@ public final class ModelConstraintsIO
     private static final float DEFAULT_MAX = 180F;
 
     private ModelConstraintsIO()
-    {
-    }
+    {}
 
     public static ModelConstraintsConfig fromData(MapType root)
     {

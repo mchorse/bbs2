@@ -58,6 +58,11 @@ public class ParticleFormSection extends SubFormSection
     {
         Link link = BBSMod.getProvider().getLink(path.toFile());
 
+        if (link == null)
+        {
+            return;
+        }
+
         if (link.path.startsWith("particles/") && link.path.endsWith(".json"))
         {
             String key = link.path.substring("particles/".length());

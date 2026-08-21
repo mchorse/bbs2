@@ -60,7 +60,7 @@ public class ActionManager
 
     public void syncData(String filmId, DataPath key, BaseType data)
     {
-        for (ActionPlayer player : this.players)
+         for (ActionPlayer player : this.players)
         {
             if (player.film.getId().equals(filmId))
             {

@@ -6,15 +6,18 @@ import mchorse.bbs_mod.data.types.BaseType;
 import mchorse.bbs_mod.data.types.ListType;
 import mchorse.bbs_mod.data.types.MapType;
 import mchorse.bbs_mod.utils.colors.Color;
+import mchorse.bbs_mod.utils.joml.Matrices;
 import mchorse.bbs_mod.utils.pose.Transform;
 import org.joml.Quaternionf;
+import org.joml.Vector3f;
 
 import java.util.ArrayList;
 import java.util.List;
 
 public class ModelGroup implements IMapSerializable
 {
-    public final String id;
+    /** Group name; non-final so the model editor can rename groups (the model must be re-initialized after). */
+    public String id;
     public Model owner;
     public ModelGroup parent;
     public List<ModelGroup> children = new ArrayList<>();
@@ -23,16 +26,16 @@ public class ModelGroup implements IMapSerializable
     public boolean visible = true;
     public int index = -1;
 
+    /* Cached bone-list label: the id indented one space per hierarchy level. Model.initialize()
+     * refreshes it, so renames and re-parenting keep it current. Never serialized. */
+    public String displayName;
+
     public float lighting = 0F;
     public Color color = new Color().set(1F, 1F, 1F);
     public Transform initial = new Transform();
     public Transform current = new Transform();
-
-    /* Transient full local orientation an IK solve gives this bone, applied raw in
-     * the render matrix IN PLACE OF the euler rotate triple — so the pole owns the
-     * whole orientation (swing and roll) without round-tripping through euler. Null
-     * when the bone is not IK-driven this frame. */
-    public Quaternionf ikOrient;
+    public Quaternionf orient;
+    public Vector3f posOffset;
 
     public ModelGroup(String id)
     {
@@ -44,7 +47,27 @@ public class ModelGroup implements IMapSerializable
         this.lighting = 0F;
         this.color.set(1F, 1F, 1F);
         this.current.copy(this.initial);
-        this.ikOrient = null;
+        this.orient = null;
+        this.posOffset = null;
+    }
+
+    /**
+     * Composes one rotation layer into {@link #orient}, the quaternion the renderer applies in place of the
+     * euler triples. The FIRST layer on a bone seeds orient from the euler accumulated so far (this layer's
+     * own {@code +=} included), so a single layer renders byte-identically to the euler path; every later
+     * layer multiplies its delta as a quaternion, so stacked layers compose without the euler-pole flip.
+     * Call this AFTER the layer has applied its additive euler readback to {@code current.rotate}.
+     */
+    public void composeOrient(Quaternionf delta)
+    {
+        if (this.orient == null)
+        {
+            this.orient = Matrices.toQuaternionZYXDegrees(this.current.rotate.x, this.current.rotate.y, this.current.rotate.z);
+        }
+        else
+        {
+            this.orient.mul(delta);
+        }
     }
 
     @Override
@@ -53,6 +76,7 @@ public class ModelGroup implements IMapSerializable
         /* Setup initial transformations */
         if (data.has("origin")) this.initial.translate.set(DataStorageUtils.vector3fFromData(data.getList("origin")));
         if (data.has("rotate")) this.initial.rotate.set(DataStorageUtils.vector3fFromData(data.getList("rotate")));
+        if (data.has("scale")) this.initial.scale.set(DataStorageUtils.vector3fFromData(data.getList("scale"), new Vector3f(1F)));
 
         /* Setup cubes and meshes */
         if (data.has("cubes"))
@@ -87,6 +111,11 @@ public class ModelGroup implements IMapSerializable
         data.put("origin", DataStorageUtils.vector3fToData(this.initial.translate));
         data.put("rotate", DataStorageUtils.vector3fToData(this.initial.rotate));
 
+        if (!this.initial.scale.equals(1F, 1F, 1F))
+        {
+            data.put("scale", DataStorageUtils.vector3fToData(this.initial.scale));
+        }
+
         if (!this.cubes.isEmpty())
         {
             ListType list = new ListType();
@@ -99,15 +128,20 @@ public class ModelGroup implements IMapSerializable
             data.put("cubes", list);
         }
 
-        if (!this.meshes.isEmpty())
-        {
-            ListType list = new ListType();
+        ListType list = new ListType();
 
-            for (ModelMesh mesh : this.meshes)
+        for (ModelMesh mesh : this.meshes)
+        {
+            /* meshes injected from external files (OBJ, VOX) are re-created by
+             * their loader on every load, so they must not bake into the file */
+            if (!mesh.external)
             {
                 list.add(mesh.toData());
             }
+        }
 
+        if (!list.isEmpty())
+        {
             data.put("meshes", list);
         }
     }

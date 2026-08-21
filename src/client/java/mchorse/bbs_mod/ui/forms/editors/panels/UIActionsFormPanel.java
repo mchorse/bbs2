@@ -24,6 +24,7 @@ public class UIActionsFormPanel extends UIFormPanel<ModelForm>
             this.form.postNotify();
         });
         this.editor.setUndoId("model_action_editor");
+        this.editor.animations.list.expandUntil(this.editor);
 
         this.options.add(this.editor);
     }

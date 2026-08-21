@@ -1,6 +1,7 @@
 package mchorse.bbs_mod.ui.film;
 
 import mchorse.bbs_mod.camera.Camera;
+import mchorse.bbs_mod.camera.clips.CameraClipContext;
 import mchorse.bbs_mod.camera.clips.ClipFactoryData;
 import mchorse.bbs_mod.camera.data.Position;
 import mchorse.bbs_mod.data.DataStorageUtils;
@@ -11,26 +12,28 @@ import mchorse.bbs_mod.settings.values.numeric.ValueInt;
 import mchorse.bbs_mod.ui.film.clips.UIClip;
 import mchorse.bbs_mod.ui.framework.UIContext;
 import mchorse.bbs_mod.ui.framework.elements.UIElement;
+import mchorse.bbs_mod.ui.framework.elements.input.keyframes.UIKeyframeSheet;
+import mchorse.bbs_mod.utils.CollectionUtils;
 import mchorse.bbs_mod.utils.DataPath;
 import mchorse.bbs_mod.utils.clips.Clip;
+import mchorse.bbs_mod.utils.clips.ClipContext;
 import mchorse.bbs_mod.utils.clips.Clips;
 import mchorse.bbs_mod.utils.factory.IFactory;
+import mchorse.bbs_mod.utils.keyframes.KeyframeChannel;
 
 import java.util.List;
 import java.util.Map;
 import java.util.function.Consumer;
+import java.util.function.Supplier;
 
 public class UIClipsPanel extends UIElement implements IUIClipsDelegate
 {
     public UIClips clips;
     public UIFilmPanel filmPanel;
-
-    private UIClip panel;
-    private boolean hasClips;
-    private boolean timelineVisible = true;
-    private boolean propertiesVisible = true;
-
-    private UIElement target;
+    private Supplier<Clips> source;
+    private Supplier<Clip> getSlot;
+    private Consumer<Clip> setSlot;
+    private Clips currentSource;
 
     public UIClipsPanel(UIFilmPanel panel, IFactory<Clip, ClipFactoryData> factory)
     {
@@ -40,49 +43,66 @@ public class UIClipsPanel extends UIElement implements IUIClipsDelegate
         this.add(this.clips.full(this));
     }
 
-    public UIClipsPanel target(UIElement target)
+    public void wire(Supplier<Clips> source, Supplier<Clip> getSlot, Consumer<Clip> setSlot)
     {
-        this.target = target;
-
-        return this;
+        this.source = source;
+        this.getSlot = getSlot;
+        this.setSlot = setSlot;
     }
 
-    public void setClips(Clips clips)
+    /**
+     * Re-derive the clips source from the editor state. Runs every frame (cheap
+     * identity compare) and eagerly where code operates on freshly loaded clips right
+     * after a state change. Stale pick slots are already cleared by the state's own
+     * setters (a new film/replay invalidates them).
+     */
+    public void reconcileSource()
     {
-        this.hasClips = clips != null;
-        this.clips.setClips(clips);
-        this.clips.setVisible(this.hasClips && this.timelineVisible);
-    }
+        Clips source = this.source == null ? null : this.source.get();
 
-    public void setTimelineVisible(boolean visible)
-    {
-        this.timelineVisible = visible;
-        this.clips.setVisible(this.hasClips && visible);
-    }
-
-    public void setPropertiesVisible(boolean visible)
-    {
-        this.propertiesVisible = visible;
-
-        if (this.panel != null)
+        if (this.currentSource == source)
         {
-            this.panel.setVisible(visible);
+            return;
         }
+
+        this.currentSource = source;
+        this.clips.setClips(source);
+        this.clips.setVisible(source != null);
+    }
+
+    /** The picked clip's fields panel, hosted by the unified properties panel's Clip tab. */
+    private UIClip getActiveClipPanel()
+    {
+        UIClip panel = this.filmPanel.parameters.getClipPanel();
+
+        return panel != null && panel.editor == this ? panel : null;
     }
 
     public void editClip(Position position)
     {
-        if (this.panel != null)
+        UIClip panel = this.getActiveClipPanel();
+
+        if (panel != null)
         {
             Map<Clip, Position> snapshots = this.filmPanel.getRunner().getContext().getSnapshots();
             Position newPosition = new Position();
-            Position snapshot = snapshots.get(this.panel.clip);
+            Position snapshot = snapshots.get(panel.clip);
 
             newPosition.copy(position);
 
+            /* The incoming position is the world camera; clips (and the pipeline
+             * snapshots below) are in film space, relative to the film's relative
+             * coordinates */
+            Film film = this.getFilm();
+
+            if (film != null)
+            {
+                newPosition.point.subtract(film.relativeCoordinates.get());
+            }
+
             if (snapshot != null)
             {
-                Clip top = this.panel.clip;
+                Clip top = panel.clip;
 
                 for (Clip clip : snapshots.keySet())
                 {
@@ -107,8 +127,14 @@ public class UIClipsPanel extends UIElement implements IUIClipsDelegate
                 }
             }
 
-            this.panel.editClip(newPosition);
+            panel.editClip(newPosition);
         }
+    }
+
+    @Override
+    public CameraClipContext getClipContext()
+    {
+        return this.filmPanel.getRunner().getContext();
     }
 
     @Override
@@ -124,9 +150,21 @@ public class UIClipsPanel extends UIElement implements IUIClipsDelegate
     }
 
     @Override
+    public Camera getWorldCamera()
+    {
+        return this.filmPanel.getWorldCamera();
+    }
+
+    @Override
+    public boolean isCameraView()
+    {
+        return this.filmPanel.isCameraView();
+    }
+
+    @Override
     public Clip getClip()
     {
-        return this.panel == null ? null : this.panel.clip;
+        return this.getSlot == null ? null : this.getSlot.get();
     }
 
     @Override
@@ -134,86 +172,37 @@ public class UIClipsPanel extends UIElement implements IUIClipsDelegate
     {
         return clip != null ? this.clips.getClipDisplayName(clip) : "";
     }
-
     @Override
     public void pickClip(Clip clip)
     {
-        UIClip.saveScroll(this.panel);
-
-        if (this.panel != null)
-        {
-            if (this.panel.clip == clip)
-            {
-                this.panel.fillData();
-
-                return;
-            }
-            else
-            {
-                this.panel.removeFromParent();
-            }
-        }
-
         if (clip == null)
         {
-            this.panel = null;
-
-            this.clips.w(1F, 0);
             this.clips.clearSelection();
-            this.resize();
-
-            return;
         }
-
-        try
+        else
         {
-            this.clips.embedView(null);
-
-            this.panel = UIClip.createPanel(clip, this);
-            this.panel.setUndoId("clip_panel");
-
-            if (this.target == null)
+            /* Re-picking the same clip only refreshes its fields */
+            if (this.getClip() == clip)
             {
-                this.panel.relative(this).x(1F, -160).w(160).h(1F);
+                this.fillData();
             }
-            else
-            {
-                int top = this.filmPanel.getEditPanelTopOffsetPx();
-                this.panel.relative(this.target).x(0).y(0, top).w(1F).h(1F, -top);
-            }
-
-            this.add(this.panel);
-            this.resize();
-            this.panel.fillData();
-            this.panel.setVisible(this.propertiesVisible);
-            this.panel.restoreScroll();
 
             if (this.filmPanel.isFlying())
             {
                 this.setCursor(clip.tick.get());
             }
         }
-        catch (Exception e)
+
+        if (this.setSlot != null)
         {
-            e.printStackTrace();
+            this.setSlot.accept(clip);
         }
 
-        this.clips.w(1F, this.target == null ? -160 : 0);
-        this.resize();
-
-        this.filmPanel.pickClip(clip, this);
-    }
-
-    /** Re-applies edit panel position (e.g. after layout lock toggle). */
-    public void refreshEditPanelOffset()
-    {
-        if (this.panel == null || this.target == null)
+        /* Only an actual camera clip pick leaves flight mode */
+        if (clip != null && this == this.filmPanel.cameraEditor)
         {
-            return;
+            this.setFlight(false);
         }
-        int top = this.filmPanel.getEditPanelTopOffsetPx();
-        this.panel.relative(this.target).x(0).y(0, top).w(1F).h(1F, -top);
-        this.resize();
     }
 
     @Override
@@ -241,6 +230,30 @@ public class UIClipsPanel extends UIElement implements IUIClipsDelegate
     }
 
     @Override
+    public boolean isAutoKey()
+    {
+        return this.filmPanel.isAutoKey();
+    }
+
+    @Override
+    public boolean isMultiEdit()
+    {
+        return this.filmPanel.isMultiEdit();
+    }
+
+    @Override
+    public UIKeyframeSheet findSheet(KeyframeChannel<?> channel)
+    {
+        return this.filmPanel.findSheet(channel);
+    }
+
+    @Override
+    public void markTracksChanged()
+    {
+        this.filmPanel.markTracksChanged();
+    }
+
+    @Override
     public boolean isRunning()
     {
         return this.filmPanel.isRunning();
@@ -261,23 +274,20 @@ public class UIClipsPanel extends UIElement implements IUIClipsDelegate
     @Override
     public void fillData()
     {
-        if (this.panel != null)
+        UIClip panel = this.getActiveClipPanel();
+
+        if (panel != null)
         {
-            this.panel.fillData();
+            panel.fillData();
         }
     }
 
     @Override
-    public void embedView(UIElement element)
+    public void render(UIContext context)
     {
-        UIContext context = this.getContext();
+        this.reconcileSource();
 
-        if (context != null)
-        {
-            context.closeContextMenu();
-        }
-
-        this.clips.embedView(element);
+        super.render(context);
     }
 
     @Override
@@ -339,7 +349,11 @@ public class UIClipsPanel extends UIElement implements IUIClipsDelegate
         this.clips.vertical.updateTarget();
 
         this.clips.setSelection(selection);
-        this.pickClip(selection.isEmpty() ? null : this.clips.getClips().get(selection.get(selection.size() - 1)));
+
+        Clips list = this.clips.getClips();
+        Clip clip = selection.isEmpty() || list == null ? null : CollectionUtils.getSafe(list.get(), selection.get(selection.size() - 1));
+
+        this.pickClip(clip);
     }
 
     @Override

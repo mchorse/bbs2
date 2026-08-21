@@ -5,6 +5,7 @@ import mchorse.bbs_mod.BBSSettings;
 import mchorse.bbs_mod.actions.types.ActionClip;
 import mchorse.bbs_mod.actions.types.AttackActionClip;
 import mchorse.bbs_mod.actions.types.SwipeActionClip;
+import mchorse.bbs_mod.camera.data.Point;
 import mchorse.bbs_mod.film.Film;
 import mchorse.bbs_mod.utils.clips.Clips;
 import net.minecraft.server.network.ServerPlayerEntity;
@@ -16,7 +17,6 @@ public class ActionRecorder
     private Clips clips = new Clips("...", BBSMod.getFactoryActionClips());
     private int tick;
     private int countdown;
-    private int initialTick;
 
     public ActionRecorder(Film film, ServerPlayerEntity entity, int tick, int countdown)
     {
@@ -24,7 +24,6 @@ public class ActionRecorder
         this.entity = entity;
         this.tick = tick;
         this.countdown = countdown;
-        this.initialTick = tick;
     }
 
     public Film getFilm()
@@ -35,11 +34,6 @@ public class ActionRecorder
     public Clips getClips()
     {
         return this.clips;
-    }
-
-    public int getInitialTick()
-    {
-        return this.initialTick;
     }
 
     public Clips composeClips()
@@ -60,6 +54,11 @@ public class ActionRecorder
 
         clip.tick.set(this.tick);
         clip.duration.set(1);
+
+        /* Captured coordinates are world space; store them relative to the film */
+        Point relative = this.film.relativeCoordinates.get();
+
+        clip.shift(-relative.x, -relative.y, -relative.z);
 
         this.clips.addClip(clip);
     }

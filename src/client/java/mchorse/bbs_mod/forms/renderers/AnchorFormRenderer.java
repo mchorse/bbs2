@@ -4,6 +4,7 @@ import com.mojang.blaze3d.systems.RenderSystem;
 import mchorse.bbs_mod.forms.entities.IEntity;
 import mchorse.bbs_mod.forms.entities.StubEntity;
 import mchorse.bbs_mod.forms.forms.AnchorForm;
+import mchorse.bbs_mod.graphics.RenderStates;
 import mchorse.bbs_mod.graphics.texture.Texture;
 import mchorse.bbs_mod.resources.Link;
 import mchorse.bbs_mod.ui.framework.UIContext;
@@ -14,7 +15,6 @@ import net.minecraft.client.render.OverlayTexture;
 import net.minecraft.client.util.math.MatrixStack;
 import net.minecraft.util.math.RotationAxis;
 import org.joml.Matrix4f;
-import org.lwjgl.opengl.GL11;
 
 public class AnchorFormRenderer extends FormRenderer<AnchorForm>
 {
@@ -46,7 +46,7 @@ public class AnchorFormRenderer extends FormRenderer<AnchorForm>
             MatrixStack stack = context.batcher.getContext().getMatrices();
             Matrix4f uiMatrix = ModelFormRenderer.getUIMatrix(context, x1, y1, x2, y2);
 
-            RenderSystem.depthFunc(GL11.GL_LEQUAL);
+            RenderStates.depthLequal();
             stack.push();
 
             this.applyTransforms(uiMatrix, context.getTransition());
@@ -61,7 +61,7 @@ public class AnchorFormRenderer extends FormRenderer<AnchorForm>
                 .inUI());
 
             stack.pop();
-            RenderSystem.depthFunc(GL11.GL_ALWAYS);
+            RenderStates.depthAlways();
         }
     }
 }

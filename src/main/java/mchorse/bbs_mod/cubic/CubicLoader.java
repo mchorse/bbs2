@@ -6,7 +6,7 @@ import mchorse.bbs_mod.data.DataToString;
 import mchorse.bbs_mod.data.IMapSerializable;
 import mchorse.bbs_mod.data.types.MapType;
 import mchorse.bbs_mod.math.molang.MolangParser;
-import mchorse.bbs_mod.utils.IOUtils;
+import mchorse.bbs_mod.utils.FIOUtils;
 
 import java.io.IOException;
 import java.io.InputStream;
@@ -29,7 +29,7 @@ public class CubicLoader
 
     public static String loadStringFile(InputStream stream) throws IOException
     {
-        String content = IOUtils.readText(stream);
+        String content = FIOUtils.readText(stream);
 
         stream.close();
 

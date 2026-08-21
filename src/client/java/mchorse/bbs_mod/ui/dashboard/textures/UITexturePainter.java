@@ -2,14 +2,13 @@ package mchorse.bbs_mod.ui.dashboard.textures;
 
 import mchorse.bbs_mod.BBSMod;
 import mchorse.bbs_mod.BBSModClient;
-import mchorse.bbs_mod.BBSSettings;
+import mchorse.bbs_mod.BBSColors;
 import mchorse.bbs_mod.graphics.texture.Texture;
 import mchorse.bbs_mod.graphics.window.Window;
 import mchorse.bbs_mod.l10n.keys.IKey;
 import mchorse.bbs_mod.resources.Link;
 import mchorse.bbs_mod.ui.Keys;
 import mchorse.bbs_mod.ui.UIKeys;
-import mchorse.bbs_mod.ui.dashboard.panels.UIDashboardPanels;
 import mchorse.bbs_mod.ui.dashboard.textures.data.Document;
 import mchorse.bbs_mod.ui.dashboard.textures.layers.UILayersPanel;
 import mchorse.bbs_mod.ui.framework.UIContext;
@@ -63,7 +62,7 @@ import java.util.function.Consumer;
  * </pre>
  * The 20px icon strip on the right combines action icons (save/resize/extract) and
  * tool icons (brush/eraser/fill/eyedropper) separated by a small gap, styled via
- * {@link mchorse.bbs_mod.ui.dashboard.panels.UIDashboardPanels#renderHighlight} with {@link mchorse.bbs_mod.utils.Direction#RIGHT}.
+ * {@link mchorse.bbs_mod.ui.framework.elements.buttons.UIIcon#renderHighlight} with {@link mchorse.bbs_mod.utils.Direction#RIGHT}.
  * The left options column is a {@link UIScrollView} with a draggable splitter whose
  * width is persisted per panel class. Closing is handled by Escape in
  * {@link mchorse.bbs_mod.ui.framework.elements.input.UITexturePicker}.
@@ -202,11 +201,13 @@ public class UITexturePainter extends UIElement
         this.modelPreviewIcon = new UIIcon(Icons.POSE, (b) -> this.openModelPreview());
         this.modelPreviewIcon.tooltip(UIKeys.TEXTURES_PREVIEW_MODEL, Direction.LEFT);
 
-        this.iconBar.add(this.saveIcon, this.resizeIcon, this.extractIcon,
+        this.iconBar.add(
+            this.saveIcon, this.resizeIcon, this.extractIcon,
             this.toolIconBrush.marginTop(TOOL_SEPARATOR_GAP),
             this.toolIconEraser, this.toolIconMove, this.toolIconFill, this.toolIconPipette,
             this.toolIconSelection,
-            this.modelPreviewIcon.marginTop(TOOL_SEPARATOR_GAP));
+            this.modelPreviewIcon.marginTop(TOOL_SEPARATOR_GAP)
+        );
     }
 
     private UIIcon createToolIcon(Icon icon, IKey tooltip, TexturePaintTool tool)
@@ -303,7 +304,7 @@ public class UITexturePainter extends UIElement
         this.modelPreviewHost.setVisible(false);
 
         this.modelPreviewPanel = new UIModelPreviewPanel(this);
-        this.modelPreviewPanel.relative(this.modelPreviewHost).w(1F).h(1F);
+        this.modelPreviewPanel.full(this.modelPreviewHost);
 
         this.modelPreviewDraggable = new UIDraggable((context) ->
         {
@@ -347,14 +348,14 @@ public class UITexturePainter extends UIElement
          * surface tints the tool/layer columns and the icon bar to group the editing
          * controls, matching the surfaces used across the dashboard (see UIFilmPanel). A
          * soft fade still spills off the icon bar onto the canvas, anchoring it visually. */
-        this.content.area.render(context.batcher, BBSSettings.baseSurface());
+        this.content.area.render(context.batcher, BBSColors.a50());
 
         this.renderChromeSurface(context, this.optionsHost.area);
     }
 
     private void renderChromeSurface(UIContext context, Area area)
     {
-        area.render(context.batcher, BBSSettings.chromeSurface());
+        area.render(context.batcher, BBSColors.a25());
     }
 
     private void renderActiveToolHighlight(UIContext context)
@@ -363,7 +364,7 @@ public class UITexturePainter extends UIElement
 
         if (active != null)
         {
-            UIDashboardPanels.renderHighlight(context.batcher, active.area, Direction.RIGHT);
+            UIIcon.renderHighlight(context.batcher, active.area, Direction.RIGHT);
         }
     }
 
@@ -563,12 +564,12 @@ public class UITexturePainter extends UIElement
 
     public IKey getTabLabel(int index)
     {
-        return IKey.raw(StringUtils.fileName(editors.get(index).getTexture().path));
+        return IKey.constant(StringUtils.fileName(editors.get(index).getTexture().path));
     }
 
     public IKey getTabTooltip(int index)
     {
-        return IKey.raw(editors.get(index).getTexture().path);
+        return IKey.constant(editors.get(index).getTexture().path);
     }
 
     public Icon getTabIcon(int index)
@@ -910,7 +911,7 @@ public class UITexturePainter extends UIElement
     {
         this.updateAltPipetteHold();
 
-        BBSSettings.lightInputs = true;
+        BBSColors.lightInputs = true;
 
         try
         {
@@ -918,7 +919,7 @@ public class UITexturePainter extends UIElement
         }
         finally
         {
-            BBSSettings.lightInputs = false;
+            BBSColors.lightInputs = false;
         }
 
         UITextureEditor editor = this.getCurrentEditor();

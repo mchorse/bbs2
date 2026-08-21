@@ -3,8 +3,10 @@ package mchorse.bbs_mod.camera.clips.misc;
 import mchorse.bbs_mod.camera.clips.CameraClipContext;
 import mchorse.bbs_mod.camera.clips.modifiers.TrackerClip;
 import mchorse.bbs_mod.camera.data.Angle;
+import mchorse.bbs_mod.camera.data.Point;
 import mchorse.bbs_mod.camera.data.Position;
 import mchorse.bbs_mod.film.BaseFilmController;
+import mchorse.bbs_mod.film.Film;
 import mchorse.bbs_mod.forms.FormUtilsClient;
 import mchorse.bbs_mod.forms.entities.IEntity;
 import mchorse.bbs_mod.forms.forms.Form;
@@ -32,11 +34,6 @@ public class TrackerClientClip extends TrackerClip
             return;
         }
 
-        if (!context.applyUnderneath(this.tick.get(), 0F, this.position))
-        {
-            this.position.copy(position);
-        }
-
         IEntity entity = entities.get(0);
         Form form = entity == null ? null : entity.getForm();
 
@@ -54,8 +51,13 @@ public class TrackerClientClip extends TrackerClip
             return;
         }
 
-        Matrix4f formTransform = BaseFilmController.getMatrixForRenderWithRotation(entity, position.point.x, position.point.y, position.point.z, context.transition);
-        Pair<Matrix4f, Float> totalMatrix = BaseFilmController.getTotalMatrix(((CameraClipContext) context).entities, form.anchor.get(), formTransform, position.point.x, position.point.y, position.point.z, context.transition, 0);
+        Point filmRelative = Film.getRelativeCoordinates(context.clips);
+        double refX = position.point.x + filmRelative.x;
+        double refY = position.point.y + filmRelative.y;
+        double refZ = position.point.z + filmRelative.z;
+
+        Matrix4f formTransform = BaseFilmController.getMatrixForRenderWithRotation(entity, refX, refY, refZ, context.transition);
+        Pair<Matrix4f, Float> totalMatrix = BaseFilmController.getTotalMatrix(((CameraClipContext) context).entities, form.anchor.get(), formTransform, refX, refY, refZ, context.transition, 0);
 
         if (totalMatrix.a != null)
         {
@@ -66,62 +68,35 @@ public class TrackerClientClip extends TrackerClip
         formTransform.getTranslation(relativeFormPos);
 
         Matrix3d trackerRot = new Matrix3d(formTransform);
-        /* Offset the tracker morph in local space so the offset is rotated/scaled by the tracker transformation */
-        Vector3d relativeTrackerPos = new Vector3d(this.offset.get().x, this.offset.get().y, this.offset.get().z);
+        /* Offset in local tracker space so rotation/scale of the tracker form apply to it */
+        Vector3d relativeTrackerPos = new Vector3d(this.x.get(), this.y.get(), this.z.get());
 
         trackerRot.transform(relativeTrackerPos);
         relativeTrackerPos.add(relativeFormPos);
 
-        Vector3d firstCamPos = new Vector3d(this.position.point.x, this.position.point.y, this.position.point.z);
         Vector3d currentCamPos = new Vector3d(position.point.x, position.point.y, position.point.z);
         Vector3d newAngle = new Vector3d();
         Vector3d newPosition = new Vector3d();
 
         if (this.lookAt.get())
         {
-            /* For lookat the position offset is also local to the tracker, i.e. it's like offsetting the tracker form */
+            /* Look-at: offset is local to the tracker (like offsetting the tracker form) */
             Angle lookAtAngle = Angle.angle(relativeTrackerPos.x, relativeTrackerPos.y, relativeTrackerPos.z);
 
-            newAngle.set(lookAtAngle.pitch, lookAtAngle.yaw, lookAtAngle.roll)
-                .add(this.angle.get().x, this.angle.get().y, this.angle.get().z);
+            newAngle
+                .set(lookAtAngle.pitch, lookAtAngle.yaw, lookAtAngle.roll)
+                .add(this.pitch.get(), this.yaw.get(), this.roll.get());
         }
         else
         {
-            /* +----------+
-             * | Position |
-             * +----------+ */
-
-            /* Make tracker pos global */
+            /* Make tracker position global, then apply angle offset in tracker space */
             relativeTrackerPos.add(currentCamPos);
 
-            if (this.relative.get())
-            {
-                /* Transform camera movement into tracker space */
-                Vector3d camPosDelta = new Vector3d(currentCamPos).sub(firstCamPos);
+            double pitch = Math.toRadians(this.pitch.get());
+            double yaw = Math.toRadians(this.yaw.get());
+            double roll = Math.toRadians(this.roll.get());
 
-                trackerRot.transform(camPosDelta);
-                relativeTrackerPos.add(camPosDelta);
-            }
-
-            /* +-------+
-             * | Angle |
-             * +-------+ */
-
-            /* Use offset angle to offset the tracker rotation in tracker space */
-            Vector3d offsetAngle = new Vector3d(this.angle.get().x, this.angle.get().y, this.angle.get().z);
-
-            offsetAngle.set(Math.toRadians(offsetAngle.x), Math.toRadians(offsetAngle.y), Math.toRadians(offsetAngle.z));
-            trackerRot.mul(MatrixUtils.RotationOrder.YXZ.getRotationMatrix(offsetAngle.y, offsetAngle.x, offsetAngle.z));
-
-            if (this.relative.get())
-            {
-                /* Camera angle movement is local in the rotated tracker space */
-                double angleDeltaX = Math.toRadians(position.angle.pitch - this.position.angle.pitch);
-                double angleDeltaY = Math.toRadians(position.angle.yaw - this.position.angle.yaw);
-                double angleDeltaZ = Math.toRadians(position.angle.roll - this.position.angle.roll);
-
-                trackerRot.mul(MatrixUtils.RotationOrder.YXZ.getRotationMatrix(angleDeltaY, angleDeltaX, angleDeltaZ));
-            }
+            trackerRot.mul(MatrixUtils.RotationOrder.YXZ.getRotationMatrix(yaw, pitch, roll));
 
             Vector3f globalEulerAngles = MatrixUtils.cast3dTo3f(MatrixUtils.RotationOrder.YXZ.getEulerAngles(trackerRot));
 
@@ -139,12 +114,7 @@ public class TrackerClientClip extends TrackerClip
         position.angle.yaw = this.isActive(3) ? (float) newAngle.y : position.angle.yaw;
         position.angle.pitch = this.isActive(4) ? (float) newAngle.x : position.angle.pitch;
         position.angle.roll = this.isActive(5) ? (float) newAngle.z : position.angle.roll;
-        position.angle.fov = this.isActive(6) ? this.fov.get() : position.angle.fov;
-    }
-
-    public boolean isActive(int bit)
-    {
-        return (this.active.get() >> bit & 1) == 1;
+        position.angle.fov = this.isActive(6) ? this.fov.get().floatValue() : position.angle.fov;
     }
 
     @Override

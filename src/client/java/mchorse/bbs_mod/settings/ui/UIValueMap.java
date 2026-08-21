@@ -11,17 +11,17 @@ import mchorse.bbs_mod.settings.values.numeric.ValueBoolean;
 import mchorse.bbs_mod.settings.values.numeric.ValueDouble;
 import mchorse.bbs_mod.settings.values.numeric.ValueFloat;
 import mchorse.bbs_mod.settings.values.numeric.ValueInt;
+import mchorse.bbs_mod.settings.values.ui.ValueGizmoElements;
 import mchorse.bbs_mod.settings.values.ui.ValueLanguage;
-import mchorse.bbs_mod.settings.values.ui.ValueOrder;
 import mchorse.bbs_mod.ui.UIKeys;
 import mchorse.bbs_mod.ui.framework.elements.UIElement;
 import mchorse.bbs_mod.ui.framework.elements.buttons.UIButton;
 import mchorse.bbs_mod.ui.framework.elements.buttons.UICirculate;
 import mchorse.bbs_mod.ui.framework.elements.buttons.UIIcon;
 import mchorse.bbs_mod.ui.framework.elements.buttons.UIToggle;
+import mchorse.bbs_mod.ui.framework.elements.buttons.UIToggleIcons;
 import mchorse.bbs_mod.ui.framework.elements.input.UIColor;
 import mchorse.bbs_mod.ui.framework.elements.input.UIKeybind;
-import mchorse.bbs_mod.ui.framework.elements.input.UIOrder;
 import mchorse.bbs_mod.ui.framework.elements.input.UITexturePicker;
 import mchorse.bbs_mod.ui.framework.elements.input.UITrackpad;
 import mchorse.bbs_mod.ui.framework.elements.input.keyframes.shapes.IKeyframeShapeRenderer;
@@ -31,22 +31,19 @@ import mchorse.bbs_mod.ui.framework.elements.overlay.UILabelOverlayPanel;
 import mchorse.bbs_mod.ui.framework.elements.overlay.UIOverlay;
 import mchorse.bbs_mod.ui.framework.elements.utils.UILabel;
 import mchorse.bbs_mod.ui.framework.elements.utils.UIText;
+import mchorse.bbs_mod.ui.utility.UIFFMpegOverlayPanel;
 import mchorse.bbs_mod.ui.utils.Label;
 import mchorse.bbs_mod.ui.utils.UI;
 import mchorse.bbs_mod.ui.utils.icons.Icons;
-import mchorse.bbs_mod.utils.FFMpegUtils;
 import mchorse.bbs_mod.utils.OS;
 import mchorse.bbs_mod.utils.keyframes.KeyframeShape;
 
-import java.io.File;
-import java.nio.file.Path;
 import java.util.Arrays;
 import java.util.function.Consumer;
 import java.util.Collections;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
-import java.util.Optional;
 
 public class UIValueMap
 {
@@ -56,14 +53,14 @@ public class UIValueMap
     {
         register(ValueBoolean.class, (value, ui) ->
         {
-            UIToggle toggle = UIValueFactory.booleanUI(value, null);
+            UIToggle toggle = UIValueFactory.booleanUI(value);
             toggle.resetFlex();
             return Arrays.asList(toggle);
         });
 
         register(ValueDouble.class, (value, ui) ->
         {
-            UITrackpad trackpad = UIValueFactory.doubleUI(value, null);
+            UITrackpad trackpad = UIValueFactory.doubleUI(value);
 
             trackpad.w(90);
 
@@ -72,7 +69,7 @@ public class UIValueMap
 
         register(ValueFloat.class, (value, ui) ->
         {
-            UITrackpad trackpad = UIValueFactory.floatUI(value, null);
+            UITrackpad trackpad = UIValueFactory.floatUI(value);
 
             trackpad.w(90);
 
@@ -104,7 +101,7 @@ public class UIValueMap
 
             if (value.getSubtype() == ValueInt.Subtype.COLOR || value.getSubtype() == ValueInt.Subtype.COLOR_ALPHA)
             {
-                UIColor color = UIValueFactory.colorUI(value, null);
+                UIColor color = UIValueFactory.colorUI(value);
 
                 color.w(90);
 
@@ -153,7 +150,7 @@ public class UIValueMap
                 return Arrays.asList(UIValueFactory.column(button, value));
             }
 
-            UITrackpad trackpad = UIValueFactory.intUI(value, null);
+            UITrackpad trackpad = UIValueFactory.intUI(value);
 
             trackpad.w(90);
 
@@ -192,7 +189,7 @@ public class UIValueMap
 
         register(ValueString.class, (value, ui) ->
         {
-            UITextbox textbox = UIValueFactory.stringUI(value, null);
+            UITextbox textbox = UIValueFactory.stringUI(value);
 
             textbox.w(90);
 
@@ -200,36 +197,26 @@ public class UIValueMap
             {
                 textbox.context((menu) ->
                 {
-                    menu.action(Icons.SEARCH, UIKeys.GENERAL_FFMPEG_FIND, () ->
-                    {
-                        textbox.getContext().replaceContextMenu((submenu) ->
-                        {
-                            File[] files = File.listRoots();
-                            File file = files.length == 0 ? new File("C:\\") : files[0];
-                            Optional<Path> ffmpeg = FFMpegUtils.findFFMpeg(file.toPath());
-
-                            if (ffmpeg.isPresent())
-                            {
-                                Path path = ffmpeg.get();
-                                String pathString = path.toAbsolutePath().toString();
-
-                                submenu.action(Icons.VIDEO_CAMERA, IKey.constant(pathString), () ->
-                                {
-                                    textbox.setText(pathString);
-                                    value.set(pathString);
-                                });
-                            }
-                        });
-                    });
+                    menu.action(Icons.SEARCH, UIKeys.GENERAL_FFMPEG_FIND, () -> UIFFMpegOverlayPanel.findFFMpegOnDisk(textbox, value));
                 });
             }
 
             return Arrays.asList(UIValueFactory.column(textbox, value));
         });
 
-        register(ValueOrder.class, (value, ui) ->
+        register(ValueGizmoElements.class, (value, ui) ->
         {
-            return Arrays.asList(UIValueFactory.column(new UIOrder(value), value));
+            UIToggleIcons icons = new UIToggleIcons((b) -> value.set(b.getValue()));
+
+            icons.add(Icons.ALL_DIRECTIONS, UIKeys.CONFIG_TRANSFORMATION_GIZMO_ELEMENTS_TRANSLATE, ValueGizmoElements.TRANSLATE);
+            icons.add(Icons.REFRESH, UIKeys.CONFIG_TRANSFORMATION_GIZMO_ELEMENTS_ROTATE, ValueGizmoElements.ROTATE);
+            icons.add(Icons.SCALE, UIKeys.CONFIG_TRANSFORMATION_GIZMO_ELEMENTS_SCALE, ValueGizmoElements.SCALE);
+            icons.add(Icons.SPHERE, UIKeys.CONFIG_TRANSFORMATION_GIZMO_ELEMENTS_SPHERE, ValueGizmoElements.SPHERE);
+            icons.add(Icons.OUTLINE_SPHERE, UIKeys.CONFIG_TRANSFORMATION_GIZMO_ELEMENTS_CIRCLE, ValueGizmoElements.CIRCLE);
+            icons.setValue(value.get());
+            icons.w(100);
+
+            return Arrays.asList(UIValueFactory.column(icons, value));
         });
 
         register(ValueKeyCombo.class, (value, ui) ->

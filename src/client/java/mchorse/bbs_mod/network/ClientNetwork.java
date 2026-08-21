@@ -38,7 +38,10 @@ import net.minecraft.network.PacketByteBuf;
 import net.minecraft.util.Hand;
 import net.minecraft.util.math.BlockPos;
 
+import java.util.ArrayList;
+import java.util.Collections;
 import java.util.HashMap;
+import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 import java.util.function.Consumer;
@@ -51,15 +54,24 @@ public class ClientNetwork
 
     private static boolean isBBSModOnServer;
 
+    /* Recently opened films in this world (synced by the server) */
+    private static List<String> recentFilms = new ArrayList<>();
+
     public static void resetHandshake()
     {
         isBBSModOnServer = false;
+        recentFilms.clear();
         crusher.reset();
     }
 
     public static boolean isIsBBSModOnServer()
     {
         return isBBSModOnServer;
+    }
+
+    public static List<String> getRecentFilms()
+    {
+        return Collections.unmodifiableList(recentFilms);
     }
 
     /* Network */
@@ -84,6 +96,7 @@ public class ClientNetwork
         ClientPlayNetworking.registerGlobalReceiver(ServerNetwork.CLIENT_ANIMATION_STATE_MODEL_BLOCK_TRIGGER, (client, handler, buf, responseSender) -> handleAnimationStateModelBlockPacket(client, buf));
         ClientPlayNetworking.registerGlobalReceiver(ServerNetwork.CLIENT_REFRESH_MODEL_BLOCKS, (client, handler, buf, responseSender) -> handleRefreshModelBlocksPacket(client, buf));
         ClientPlayNetworking.registerGlobalReceiver(ServerNetwork.CLIENT_REQUEST_FILM_RESYNC, (client, handler, buf, responseSender) -> handleRequestFilmResync(client, buf));
+        ClientPlayNetworking.registerGlobalReceiver(ServerNetwork.CLIENT_RECENT_FILMS, (client, handler, buf, responseSender) -> handleRecentFilmsPacket(client, buf));
     }
 
     /* Handlers */
@@ -144,12 +157,20 @@ public class ClientNetwork
         {
             String filmId = packetByteBuf.readString();
             boolean withCamera = packetByteBuf.readBoolean();
-            Film film = new Film();
 
-            film.setId(filmId);
-            film.fromData(DataStorageUtils.readFromBytes(bytes));
+            try
+            {
+                Film film = new Film();
 
-            client.execute(() -> Films.playFilm(film, withCamera));
+                film.setId(filmId);
+                film.fromData(DataStorageUtils.readFromBytes(bytes));
+
+                client.execute(() -> Films.playFilm(film, withCamera));
+            }
+            catch (Exception e)
+            {
+                e.printStackTrace();
+            }
         });
     }
 
@@ -188,9 +209,6 @@ public class ClientNetwork
         {
             UIFilmPanel panel = BBSModClient.getDashboard().getPanel(UIFilmPanel.class);
             Film film = panel == null ? null : panel.getData();
-
-            /* Server lost track of a path we edited — re-send the whole film
-             * (root path) so it can rebuild its copy via film.fromData(...). */
             if (film != null && film.getId().equals(filmId))
             {
                 sendSyncData(filmId, film);
@@ -201,6 +219,36 @@ public class ClientNetwork
     private static void handleHandshakePacket(MinecraftClient client, PacketByteBuf buf)
     {
         isBBSModOnServer = true;
+    }
+
+    private static void handleRecentFilmsPacket(MinecraftClient client, PacketByteBuf buf)
+    {
+        int count = buf.readInt();
+        List<String> list = new ArrayList<>();
+
+        for (int i = 0; i < count; i++)
+        {
+            list.add(buf.readString());
+        }
+
+        client.execute(() ->
+        {
+            recentFilms.clear();
+            recentFilms.addAll(list);
+
+            /* Refresh the film editor's splash screen, if it was constructed already */
+            UIDashboard dashboard = BBSModClient.getDashboardIfCreated();
+
+            if (dashboard != null)
+            {
+                UIFilmPanel panel = dashboard.getPanel(UIFilmPanel.class);
+
+                if (panel != null)
+                {
+                    panel.splash.refreshRecent();
+                }
+            }
+        });
     }
 
     private static void handleRecordedActionsPacket(MinecraftClient client, PacketByteBuf buf)

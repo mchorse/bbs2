@@ -187,7 +187,7 @@ public enum Operation
     }
 
     /**
-     * String-ified name of this operation  
+     * Stringified name of this operation
      */
     public final String sign;
 

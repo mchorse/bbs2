@@ -46,7 +46,7 @@ public class FormRenderingContext
             double y = Lerps.lerp(entity.getPrevY(), entity.getY(), transition);
             double z = Lerps.lerp(entity.getPrevZ(), entity.getZ(), transition);
 
-            float bodyYaw = Lerps.lerp(entity.getPrevBodyYaw(), entity.getBodyYaw(), transition);
+            float bodyYaw = entity.getRenderBodyYaw(transition);
 
             this.world.translate(x, y, z);
             this.world.multiply(RotationAxis.POSITIVE_Y.rotationDegrees(-bodyYaw));

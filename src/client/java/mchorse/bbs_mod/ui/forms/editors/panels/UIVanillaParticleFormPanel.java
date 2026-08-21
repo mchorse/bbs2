@@ -28,23 +28,33 @@ public class UIVanillaParticleFormPanel extends UIFormPanel<VanillaParticleForm>
         super(editor);
 
         this.settings = new UIParticleSettings();
-        this.paused = new UIToggle(UIKeys.FORMS_EDITORS_VANILLA_PARTICLE_PAUSED, (b) -> this.form.paused.set(b.getValue()));
-        this.local = new UIToggle(UIKeys.FORMS_EDITORS_VANILLA_PARTICLE_LOCAL, (b) -> this.form.local.set(b.getValue()));
-        this.velocity = new UITrackpad((v) -> this.form.velocity.set(v.floatValue()));
-        this.count = new UITrackpad((v) -> this.form.count.set(v.intValue())).integer();
+        this.paused = new UIToggle(UIKeys.FORMS_EDITORS_VANILLA_PARTICLE_PAUSED, (b) -> this.setValue(this.form.paused, b.getValue()));
+        this.animate(this.paused, () -> this.form.paused);
+        this.local = new UIToggle(UIKeys.FORMS_EDITORS_VANILLA_PARTICLE_LOCAL, (b) -> this.setValue(this.form.local, b.getValue()));
+        this.animate(this.local, () -> this.form.local);
+        this.velocity = new UITrackpad((v) -> this.setValue(this.form.velocity, v.floatValue()));
+        this.animate(this.velocity, () -> this.form.velocity);
+        this.count = new UITrackpad((v) -> this.setValue(this.form.count, v.intValue())).integer();
         this.count.tooltip(UIKeys.FORMS_EDITORS_VANILLA_PARTICLE_COUNT);
-        this.frequency = new UITrackpad((v) -> this.form.frequency.set(v.intValue())).integer();
+        this.animate(this.count, () -> this.form.count);
+        this.frequency = new UITrackpad((v) -> this.setValue(this.form.frequency, v.intValue())).integer();
         this.frequency.tooltip(UIKeys.FORMS_EDITORS_VANILLA_PARTICLE_FREQUENCY);
-        this.scatteringYaw = new UITrackpad((v) -> this.form.scatteringYaw.set(v.floatValue()));
+        this.animate(this.frequency, () -> this.form.frequency);
+        this.scatteringYaw = new UITrackpad((v) -> this.setValue(this.form.scatteringYaw, v.floatValue()));
         this.scatteringYaw.tooltip(UIKeys.FORMS_EDITORS_VANILLA_PARTICLE_HORIZONTAL);
-        this.scatteringPitch = new UITrackpad((v) -> this.form.scatteringPitch.set(v.floatValue()));
+        this.animate(this.scatteringYaw, () -> this.form.scatteringYaw);
+        this.scatteringPitch = new UITrackpad((v) -> this.setValue(this.form.scatteringPitch, v.floatValue()));
         this.scatteringPitch.tooltip(UIKeys.FORMS_EDITORS_VANILLA_PARTICLE_VERTICAL);
-        this.offsetX = new UITrackpad((v) -> this.form.offsetX.set(v.floatValue()));
+        this.animate(this.scatteringPitch, () -> this.form.scatteringPitch);
+        this.offsetX = new UITrackpad((v) -> this.setValue(this.form.offsetX, v.floatValue()));
         this.offsetX.tooltip(UIKeys.GENERAL_X);
-        this.offsetY = new UITrackpad((v) -> this.form.offsetY.set(v.floatValue()));
+        this.animate(this.offsetX, () -> this.form.offsetX);
+        this.offsetY = new UITrackpad((v) -> this.setValue(this.form.offsetY, v.floatValue()));
         this.offsetY.tooltip(UIKeys.GENERAL_Y);
-        this.offsetZ = new UITrackpad((v) -> this.form.offsetZ.set(v.floatValue()));
+        this.animate(this.offsetY, () -> this.form.offsetY);
+        this.offsetZ = new UITrackpad((v) -> this.setValue(this.form.offsetZ, v.floatValue()));
         this.offsetZ.tooltip(UIKeys.GENERAL_Z);
+        this.animate(this.offsetZ, () -> this.form.offsetZ);
 
         this.options.add(this.settings, this.paused.marginTop(UIConstants.SECTION_GAP), this.local, UI.label(UIKeys.FORMS_EDITORS_VANILLA_PARTICLE_VELOCITY).marginTop(UIConstants.SECTION_GAP), this.velocity);
         this.options.add(UI.label(UIKeys.FORMS_EDITORS_VANILLA_PARTICLE_EMISSION).marginTop(UIConstants.SECTION_GAP), this.count, this.frequency);
@@ -57,16 +67,7 @@ public class UIVanillaParticleFormPanel extends UIFormPanel<VanillaParticleForm>
     {
         super.startEdit(form);
 
+        /* The animated fields keep themselves fresh through their bindings */
         this.settings.setSettings(form.settings.get());
-        this.paused.setValue(form.paused.get());
-        this.local.setValue(form.local.get());
-        this.velocity.setValue(form.velocity.get());
-        this.count.setValue(form.count.get());
-        this.frequency.setValue(form.frequency.get());
-        this.scatteringYaw.setValue(form.scatteringYaw.get());
-        this.scatteringPitch.setValue(form.scatteringPitch.get());
-        this.offsetX.setValue(form.offsetX.get());
-        this.offsetY.setValue(form.offsetY.get());
-        this.offsetZ.setValue(form.offsetZ.get());
     }
 }

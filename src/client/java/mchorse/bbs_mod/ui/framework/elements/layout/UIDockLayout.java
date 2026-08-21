@@ -1,14 +1,21 @@
 package mchorse.bbs_mod.ui.framework.elements.layout;
 
-import mchorse.bbs_mod.BBSSettings;
+import mchorse.bbs_mod.BBSColors;
+import mchorse.bbs_mod.l10n.keys.IKey;
 import mchorse.bbs_mod.settings.values.base.BaseValue;
-import mchorse.bbs_mod.settings.values.ui.EditorLayoutNode;
-import mchorse.bbs_mod.ui.dashboard.panels.UIDashboardPanels;
+import mchorse.bbs_mod.settings.values.ui.layout.EditorLayoutNode;
+import mchorse.bbs_mod.settings.values.ui.layout.PanelNode;
+import mchorse.bbs_mod.settings.values.ui.layout.SplitterNode;
+import mchorse.bbs_mod.settings.values.ui.layout.StackNode;
 import mchorse.bbs_mod.ui.framework.UIContext;
+import mchorse.bbs_mod.ui.framework.elements.IUIElement;
 import mchorse.bbs_mod.ui.framework.elements.UIElement;
+import mchorse.bbs_mod.ui.framework.elements.buttons.UIIcon;
 import mchorse.bbs_mod.ui.framework.elements.utils.UIDraggable;
 import mchorse.bbs_mod.ui.framework.elements.utils.UIRenderable;
+import mchorse.bbs_mod.ui.framework.tooltips.LabelTooltip;
 import mchorse.bbs_mod.ui.utils.Area;
+import mchorse.bbs_mod.ui.utils.UIUtils;
 import mchorse.bbs_mod.ui.utils.icons.Icon;
 import mchorse.bbs_mod.ui.utils.icons.Icons;
 import mchorse.bbs_mod.utils.Direction;
@@ -34,45 +41,76 @@ import java.util.function.UnaryOperator;
  * drag-to-dock with edge/center drop zones, tab/stack grouping, lock toggle and reset.
  *
  * <p>Panels are registered with {@link #addPanel} and become direct children of this element.
- * Film- or particle-specific behavior (which panels exist, default tree, frameless preview,
+ * Film- or particle-specific behavior (which panels exist, default tree,
  * data gating, follow-up visibility) is supplied as configuration so a single implementation
  * serves both editors.
  */
 public class UIDockLayout extends UIElement
 {
-    private static final float DRAG_HANDLE_HEIGHT_NORM = 0.02F;
-    private static final float DRAG_HANDLE_TOP_OFFSET_NORM = 0.01F;
-    private static final int SPLITTER_HANDLE_PX = 14;
+    private static final int SPLITTER_HANDLE_PX = 4;
     private static final int SPLITTER_HANDLE_LINE_PX = 1;
+    private static final long SPLITTER_GRAB_DELAY_MS = 300L;
     private static final int SPLITTER_LINK_HITBOX_PADDING_PX = 8;
-    private static final int DROP_ZONE_CENTER = -1;
-    private static final float DROP_EDGE_MARGIN = 0.2F;
+    /** Edge drop bands have this fraction of the cell's smaller dimension as their uniform thickness. */
+    private static final float DROP_EDGE_BAND = 0.25F;
+    /** Dragging a tab this far (px) turns the press into a panel drag instead of a tab click. */
+    private static final int TAB_DRAG_THRESHOLD_PX = 4;
     private static final int EDITOR_MIN_SIZE_FOR_PX_HANDLES = 10;
     private static final int DOCK_STACK_TABS_HEIGHT_PX = 20;
-    private static final int PANEL_GAP_PX = 4;
-    private static final float PANEL_EDGE_EPS = 0.001F;
+    private static final int PANEL_PADDING_PX = 2;
+    /** Floating drag card: a shrunken stand-in of the dragged panel following the cursor. */
+    private static final float DRAG_CARD_SCALE = 0.3F;
+    private static final int DRAG_CARD_MIN_W = 40;
+    private static final int DRAG_CARD_MAX_W = 180;
+    private static final int DRAG_CARD_MIN_H = 30;
+    private static final int DRAG_CARD_MAX_H = 120;
+    /** How long the released card takes to settle into the panel's final cell. */
+    private static final long DROP_ANIMATION_MS = 200L;
 
     private final Map<String, UIElement> panelById = new LinkedHashMap<>();
     private final Map<String, Icon> iconById = new HashMap<>();
+    private final Map<String, IKey> labelById = new HashMap<>();
     private final Map<String, UIDraggable> dragHandlesById = new LinkedHashMap<>();
     private final List<UIDraggable> splitterHandles = new ArrayList<>();
     private final List<EditorLayoutNode.SplitterHandleInfo> splitterHandleInfos = new ArrayList<>();
     private final List<UIDockStackTabs> dockStackTabs = new ArrayList<>();
     private final Map<String, DockStackInfo> dockStackByPanelId = new HashMap<>();
+    private final List<DockStackInfo> currentStacks = new ArrayList<>();
     private final List<Integer> draggedSplitterIndices = new ArrayList<>();
 
     private final UIRenderable surfaces = new UIRenderable(this::renderPanelSurfaces);
     private final UIRenderable borders = new UIRenderable(this::renderPanelBorders);
-    private final UIRenderable dropHighlight = new UIRenderable(this::renderDropZoneHighlight);
+    private final UIRenderable dropHighlight = new UIRenderable(this::renderDropZoneOverlay);
 
     private boolean layoutLocked = true;
+    private long splitterGrabTime;
     private String draggingPanelId;
-    private String dropTargetPanelId;
-    private int dropTargetZone = DROP_ZONE_CENTER;
+    private DockStackInfo dropCell;
+    private int dropZone = EditorLayoutNode.ZONE_NONE;
+    /** Insertion slot among the target cell's visible tabs (0..count), only meaningful for the tab zone. */
+    private int dropTabSlot = -1;
+    private boolean dropOverTabStrip;
+    /** Pressed-but-not-yet-dragging state, so a plain click on a drag surface never rearranges anything. */
+    private String armedPanelId;
+    private int armedMouseX;
+    private int armedMouseY;
+
+    /* Floating drag card: grab point (normalized within the source cell) and the current card rect */
+    private float dragGrabU;
+    private float dragGrabV;
+    private int cardX;
+    private int cardY;
+    private int cardW;
+    private int cardH;
+
+    /* Landing animation: after release the card glides into the panel's final cell (0 = inactive) */
+    private long dropAnimStart;
+    private String animPanelId;
+    private int animFromX, animFromY, animFromW, animFromH;
+    private int animToX, animToY, animToW, animToH;
 
     /* Configuration */
     private ILayoutSource source;
-    private String framelessPanelId;
     private Supplier<Boolean> gate = () -> true;
     private Runnable onChanged = () -> {};
     private Runnable onSplitterDragEnd = () -> {};
@@ -89,14 +127,6 @@ public class UIDockLayout extends UIElement
     public UIDockLayout source(ILayoutSource source)
     {
         this.source = source;
-
-        return this;
-    }
-
-    /** Panel id whose surface/borders/gutter are skipped (e.g. a frameless 3D preview viewport). */
-    public UIDockLayout frameless(String panelId)
-    {
-        this.framelessPanelId = panelId;
 
         return this;
     }
@@ -140,12 +170,14 @@ public class UIDockLayout extends UIElement
 
     /**
      * Register a panel. The panel becomes a direct child of this element and is arranged by the
-     * layout. Call {@link #mount()} once after registering all panels.
+     * layout. The label names the panel in the tooltip shown when hovering its tab while it is
+     * stacked with others. Call {@link #mount()} once after registering all panels.
      */
-    public UIDockLayout addPanel(String id, UIElement panel, Icon icon)
+    public UIDockLayout addPanel(String id, UIElement panel, Icon icon, IKey label)
     {
         this.panelById.put(id, panel);
         this.iconById.put(id, icon == null ? Icons.FILE : icon);
+        this.labelById.put(id, label == null ? IKey.constant(id) : label);
         this.dragHandlesById.put(id, this.createPanelDragHandle(id));
 
         return this;
@@ -160,13 +192,12 @@ public class UIDockLayout extends UIElement
         {
             this.add(panel);
         }
-
-        this.add(this.borders, this.dropHighlight);
-
         for (UIDraggable handle : this.dragHandlesById.values())
         {
             this.add(handle);
         }
+
+        this.add(this.borders, this.dropHighlight);
 
         this.setupFlex(false);
     }
@@ -198,6 +229,11 @@ public class UIDockLayout extends UIElement
         return this.iconById.getOrDefault(panelId, Icons.FILE);
     }
 
+    private IKey getDockPanelLabel(String panelId)
+    {
+        return this.labelById.getOrDefault(panelId, IKey.constant(panelId));
+    }
+
     /* Layout settings access */
 
     private EditorLayoutNode layoutRoot()
@@ -210,12 +246,12 @@ public class UIDockLayout extends UIElement
         this.source.setRoot(root);
     }
 
-    private List<EditorLayoutNode.SplitterNode> layoutSplitters()
+    private List<SplitterNode> layoutSplitters()
     {
         return this.source.getSplitters();
     }
 
-    private List<EditorLayoutNode.SplitterNode> layoutSplittersForWrite()
+    private List<SplitterNode> layoutSplittersForWrite()
     {
         return this.source.getSplittersForWrite();
     }
@@ -256,6 +292,12 @@ public class UIDockLayout extends UIElement
             this.setLayoutRoot(root);
             this.setupFlex(true);
         }
+    }
+
+    /** Make the panel the active tab of its dock stack (no-op when it isn't stacked or already active). */
+    public void activatePanel(String panelId)
+    {
+        this.activateDockStackTab(panelId, panelId);
     }
 
     public boolean cycleDockStackTab(int offset)
@@ -375,7 +417,7 @@ public class UIDockLayout extends UIElement
             {
                 if (anchor == null)
                 {
-                    out = new EditorLayoutNode.PanelNode(id);
+                    out = new PanelNode(id);
                     anchor = id;
                 }
                 else
@@ -390,17 +432,17 @@ public class UIDockLayout extends UIElement
 
     private void collectPanelIds(EditorLayoutNode node, HashSet<String> out)
     {
-        if (node instanceof EditorLayoutNode.PanelNode)
+        if (node instanceof PanelNode)
         {
-            out.add(((EditorLayoutNode.PanelNode) node).getPanelId());
+            out.add(((PanelNode) node).getPanelId());
         }
-        else if (node instanceof EditorLayoutNode.StackNode)
+        else if (node instanceof StackNode)
         {
-            out.addAll(((EditorLayoutNode.StackNode) node).getPanelIds());
+            out.addAll(((StackNode) node).getPanelIds());
         }
-        else if (node instanceof EditorLayoutNode.SplitterNode)
+        else if (node instanceof SplitterNode)
         {
-            EditorLayoutNode.SplitterNode s = (EditorLayoutNode.SplitterNode) node;
+            SplitterNode s = (SplitterNode) node;
             this.collectPanelIds(s.getFirst(), out);
             this.collectPanelIds(s.getSecond(), out);
         }
@@ -416,7 +458,7 @@ public class UIDockLayout extends UIElement
             this.setLayoutRoot(root);
         }
 
-        List<EditorLayoutNode.SplitterNode> splitters = this.layoutSplitters();
+        List<SplitterNode> splitters = this.layoutSplitters();
 
         if (resize && splitters.size() == this.splitterHandles.size())
         {
@@ -427,6 +469,9 @@ public class UIDockLayout extends UIElement
         }
 
         this.clearSplitterDragState();
+
+        /* A full rebuild swaps the tab bars out from under any running drag, so end it cleanly */
+        this.clearPanelDragState();
 
         List<DockStackInfo> stackInfos = new ArrayList<>();
         this.collectDockStacks(root, 0F, 0F, 1F, 1F, stackInfos);
@@ -598,9 +643,6 @@ public class UIDockLayout extends UIElement
             }
         };
 
-        /* Disable the handle entirely (no click, no resize cursor) when panel resizing is turned off. */
-        handle.enabled(() -> BBSSettings.editorResizablePanels.get());
-
         handle.dragEnd(() ->
         {
             this.clearSplitterDragState();
@@ -616,7 +658,7 @@ public class UIDockLayout extends UIElement
 
     private void beginSplitterDrag(int index, int mouseX, int mouseY)
     {
-        if (!BBSSettings.editorResizablePanels.get() || index < 0 || index >= this.splitterHandleInfos.size())
+        if (index < 0 || index >= this.splitterHandleInfos.size())
         {
             this.clearSplitterDragState();
             return;
@@ -624,6 +666,7 @@ public class UIDockLayout extends UIElement
 
         this.draggedSplitterIndices.clear();
         this.draggedSplitterIndices.add(index);
+        this.splitterGrabTime = System.currentTimeMillis();
         boolean horizontal = this.splitterHandleInfos.get(index).horizontal;
 
         for (int i = 0; i < this.splitterHandles.size() && i < this.splitterHandleInfos.size(); i++)
@@ -657,16 +700,23 @@ public class UIDockLayout extends UIElement
         this.draggedSplitterIndices.clear();
     }
 
+    /* The grab arms only after a short hold, so a quick click meant for something near the splitter
+     * doesn't accidentally resize the panels. */
+    private boolean isSplitterGrabArmed()
+    {
+        return System.currentTimeMillis() - this.splitterGrabTime >= SPLITTER_GRAB_DELAY_MS;
+    }
+
     private void applySplitterDrag(int mouseX, int mouseY)
     {
-        if (this.draggedSplitterIndices.isEmpty())
+        if (this.draggedSplitterIndices.isEmpty() || !this.isSplitterGrabArmed())
         {
             return;
         }
 
         BaseValue.edit(this.source.value(), (__) ->
         {
-            List<EditorLayoutNode.SplitterNode> splitters = this.layoutSplittersForWrite();
+            List<SplitterNode> splitters = this.layoutSplittersForWrite();
 
             for (int draggedIndex : this.draggedSplitterIndices)
             {
@@ -677,7 +727,7 @@ public class UIDockLayout extends UIElement
         this.setupFlex(true);
     }
 
-    private void applySplitterRatioFromMouse(List<EditorLayoutNode.SplitterNode> splitters, int index, int mouseX, int mouseY)
+    private void applySplitterRatioFromMouse(List<SplitterNode> splitters, int index, int mouseX, int mouseY)
     {
         if (index < 0 || index >= splitters.size())
         {
@@ -713,7 +763,7 @@ public class UIDockLayout extends UIElement
 
     private Vector2i getSplitterHandleReferencePosition(int index)
     {
-        List<EditorLayoutNode.SplitterNode> splitters = this.layoutSplitters();
+        List<SplitterNode> splitters = this.layoutSplitters();
 
         if (index < 0 || index >= this.splitterHandleInfos.size() || index >= splitters.size())
         {
@@ -741,14 +791,14 @@ public class UIDockLayout extends UIElement
 
         UIDraggable splitter = this.splitterHandles.get(index);
         EditorLayoutNode.SplitterHandleInfo info = this.splitterHandleInfos.get(index);
-        int lineColor = BBSSettings.primaryColor(Colors.A100);
+        int lineColor = BBSColors.primaryColor(Colors.A100);
 
-        if ((splitter.isDragging() || splitter.area.isInside(context)) && BBSSettings.editorResizablePanels.get())
+        if (splitter.isDragging() || splitter.area.isInside(context))
         {
             context.requestCursor(this.getSplitterCursor(index, context.mouseX, context.mouseY));
         }
 
-        if (!splitter.isDragging() && !this.draggedSplitterIndices.contains(index))
+        if ((!splitter.isDragging() && !this.draggedSplitterIndices.contains(index)) || !this.isSplitterGrabArmed())
         {
             return;
         }
@@ -812,9 +862,9 @@ public class UIDockLayout extends UIElement
 
     private void collectDockStacks(EditorLayoutNode node, float x, float y, float w, float h, List<DockStackInfo> out)
     {
-        if (node instanceof EditorLayoutNode.PanelNode)
+        if (node instanceof PanelNode)
         {
-            String panelId = ((EditorLayoutNode.PanelNode) node).getPanelId();
+            String panelId = ((PanelNode) node).getPanelId();
             List<String> ids = new ArrayList<>();
             ids.add(panelId);
             out.add(new DockStackInfo(ids, panelId, x, y, w, h));
@@ -822,20 +872,20 @@ public class UIDockLayout extends UIElement
             return;
         }
 
-        if (node instanceof EditorLayoutNode.StackNode)
+        if (node instanceof StackNode)
         {
-            EditorLayoutNode.StackNode stack = (EditorLayoutNode.StackNode) node;
+            StackNode stack = (StackNode) node;
             out.add(new DockStackInfo(new ArrayList<>(stack.getPanelIds()), stack.getActivePanelId(), x, y, w, h));
 
             return;
         }
 
-        if (!(node instanceof EditorLayoutNode.SplitterNode))
+        if (!(node instanceof SplitterNode))
         {
             return;
         }
 
-        EditorLayoutNode.SplitterNode splitter = (EditorLayoutNode.SplitterNode) node;
+        SplitterNode splitter = (SplitterNode) node;
 
         if (splitter.isHorizontal())
         {
@@ -853,64 +903,11 @@ public class UIDockLayout extends UIElement
         }
     }
 
-    private float[] framelessStackRect(List<DockStackInfo> stackInfos)
-    {
-        if (this.framelessPanelId == null)
-        {
-            return null;
-        }
-
-        for (DockStackInfo info : stackInfos)
-        {
-            if (info.panelIds.contains(this.framelessPanelId))
-            {
-                return new float[] {info.x, info.y, info.w, info.h};
-            }
-        }
-
-        return null;
-    }
-
-    /**
-     * Per-edge gaps so seams between panels don't double up: a full gap where a side does not get
-     * a matching half from the other side (the outer edge or the frameless panel), and a half gap
-     * where a regular neighbour meets it. Returns left, top, right, bottom offsets in pixels.
-     */
-    private int[] panelGutter(DockStackInfo info, float[] frameless)
-    {
-        int half = PANEL_GAP_PX / 2;
-        float x = info.x, y = info.y, w = info.w, h = info.h;
-
-        boolean left = x <= PANEL_EDGE_EPS;
-        boolean top = y <= PANEL_EDGE_EPS;
-        boolean right = x + w >= 1F - PANEL_EDGE_EPS;
-        boolean bottom = y + h >= 1F - PANEL_EDGE_EPS;
-
-        if (frameless != null)
-        {
-            float vx = frameless[0], vy = frameless[1], vw = frameless[2], vh = frameless[3];
-            boolean spanY = y < vy + vh - PANEL_EDGE_EPS && y + h > vy + PANEL_EDGE_EPS;
-            boolean spanX = x < vx + vw - PANEL_EDGE_EPS && x + w > vx + PANEL_EDGE_EPS;
-
-            left |= spanY && Math.abs(x - (vx + vw)) <= PANEL_EDGE_EPS;
-            right |= spanY && Math.abs((x + w) - vx) <= PANEL_EDGE_EPS;
-            top |= spanX && Math.abs(y - (vy + vh)) <= PANEL_EDGE_EPS;
-            bottom |= spanX && Math.abs((y + h) - vy) <= PANEL_EDGE_EPS;
-        }
-
-        return new int[] {
-            left ? PANEL_GAP_PX : half,
-            top ? PANEL_GAP_PX : half,
-            right ? PANEL_GAP_PX : half,
-            bottom ? PANEL_GAP_PX : half
-        };
-    }
-
     private void applyPanelBoundsFromStacks(List<DockStackInfo> stackInfos)
     {
         this.dockStackByPanelId.clear();
-
-        float[] frameless = this.framelessStackRect(stackInfos);
+        this.currentStacks.clear();
+        this.currentStacks.addAll(stackInfos);
 
         for (DockStackInfo info : stackInfos)
         {
@@ -925,13 +922,14 @@ public class UIDockLayout extends UIElement
                     continue;
                 }
 
-                int[] g = this.isFrameless(panelId) ? new int[4] : this.panelGutter(info, frameless);
+                /* Inset panels so their content keeps a small gutter to the cell edges (the dock surface shows through). */
+                int pad = PANEL_PADDING_PX;
 
                 panel.relative(this)
-                    .x(info.x, g[0])
-                    .y(info.y, topOffset + g[1])
-                    .w(info.w, -g[0] - g[2])
-                    .h(info.h, -topOffset - g[1] - g[3]);
+                    .x(info.x, pad)
+                    .y(info.y, topOffset + pad)
+                    .w(info.w, -pad * 2)
+                    .h(info.h, -topOffset - pad * 2);
                 this.dockStackByPanelId.put(panelId, info);
             }
         }
@@ -946,8 +944,6 @@ public class UIDockLayout extends UIElement
 
         this.dockStackTabs.clear();
 
-        float[] frameless = this.framelessStackRect(stackInfos);
-
         for (DockStackInfo info : stackInfos)
         {
             if (!info.isStacked())
@@ -957,12 +953,16 @@ public class UIDockLayout extends UIElement
 
             UIDockStackTabs tabs = new UIDockStackTabs(this);
             tabs.configure(info);
-            int[] g = this.panelGutter(info, frameless);
 
-            tabs.relative(this).x(info.x, g[0]).y(info.y, g[1]).w(info.w, -g[0] - g[2]).h(DOCK_STACK_TABS_HEIGHT_PX);
+            /* Inset the tab bar by the same gutter as the panels so tabs + content line up as one padded panel. */
+            tabs.relative(this).x(info.x, PANEL_PADDING_PX).y(info.y, PANEL_PADDING_PX).w(info.w, -PANEL_PADDING_PX * 2).h(DOCK_STACK_TABS_HEIGHT_PX);
             this.dockStackTabs.add(tabs);
             this.add(tabs);
         }
+
+        /* The drop overlay draws insertion carets over the tab bars, so it must stay above them */
+        this.remove((IUIElement) this.dropHighlight);
+        this.add(this.dropHighlight);
     }
 
     private boolean updateDockStackTabsBoundsOnly(List<DockStackInfo> stackInfos)
@@ -990,17 +990,15 @@ public class UIDockLayout extends UIElement
             }
         }
 
-        float[] frameless = this.framelessStackRect(stackInfos);
-
         for (int i = 0; i < stackedInfos.size(); i++)
         {
             UIDockStackTabs tabs = this.dockStackTabs.get(i);
             DockStackInfo info = stackedInfos.get(i);
 
             tabs.configure(info);
-            int[] g = this.panelGutter(info, frameless);
 
-            tabs.relative(this).x(info.x, g[0]).y(info.y, g[1]).w(info.w, -g[0] - g[2]).h(DOCK_STACK_TABS_HEIGHT_PX);
+            /* Inset the tab bar by the same gutter as the panels so tabs + content line up as one padded panel. */
+            tabs.relative(this).x(info.x, PANEL_PADDING_PX).y(info.y, PANEL_PADDING_PX).w(info.w, -PANEL_PADDING_PX * 2).h(DOCK_STACK_TABS_HEIGHT_PX);
         }
 
         return true;
@@ -1014,7 +1012,6 @@ public class UIDockLayout extends UIElement
         }
 
         int editorHeight = Math.max(1, this.area.h);
-        float[] frameless = this.framelessStackRect(stackInfos);
 
         for (DockStackInfo info : stackInfos)
         {
@@ -1026,13 +1023,13 @@ public class UIDockLayout extends UIElement
             }
 
             float tabsOffset = info.isStacked() ? (float) DOCK_STACK_TABS_HEIGHT_PX / editorHeight : 0F;
-            int[] g = this.isFrameless(info.activePanelId) ? new int[4] : this.panelGutter(info, frameless);
 
+            /* The whole panel below the tab bar is the drag surface while unlocked */
             handle.relative(this)
-                .x(info.x, g[0])
-                .y(info.y + tabsOffset + DRAG_HANDLE_TOP_OFFSET_NORM, g[1])
-                .w(info.w, -g[0] - g[2])
-                .h(DRAG_HANDLE_HEIGHT_NORM);
+                .x(info.x)
+                .y(info.y + tabsOffset)
+                .w(info.w)
+                .h(info.h - tabsOffset);
             handle.setVisible(!this.layoutLocked);
         }
     }
@@ -1042,235 +1039,451 @@ public class UIDockLayout extends UIElement
     private void clearPanelDragState()
     {
         this.draggingPanelId = null;
-        this.dropTargetPanelId = null;
-        this.dropTargetZone = DROP_ZONE_CENTER;
+        this.armedPanelId = null;
+        this.dropCell = null;
+        this.dropZone = EditorLayoutNode.ZONE_NONE;
+        this.dropTabSlot = -1;
+        this.dropOverTabStrip = false;
     }
 
-    private void applyPanelDropResult(String dragId, String targetId, int zone)
+    /**
+     * Start dragging a panel (from its body or its tab); no-op when a drag is already running.
+     * The grab position seeds the floating drag card: the card keeps the grabbed spot under the
+     * cursor, so it feels like the panel's rectangle was picked up where it was grabbed.
+     */
+    private void beginPanelDrag(String panelId, int grabX, int grabY)
     {
-        EditorLayoutNode root = this.layoutRoot();
-        EditorLayoutNode newRoot = zone == DROP_ZONE_CENTER
-            ? EditorLayoutNode.copyWithInsertStackAt(root, targetId, dragId)
-            : EditorLayoutNode.copyWithInsertSplitAt(root, targetId, dragId, zone);
-
-        if (newRoot != null && newRoot != root)
-        {
-            this.setLayoutRoot(newRoot);
-            this.setupFlex(true);
-        }
-    }
-
-    private UIDraggable createPanelDragHandle(String panelId)
-    {
-        UIDraggable handle = new UIDraggable((context) ->
-        {
-            if (this.draggingPanelId == null)
-            {
-                this.draggingPanelId = panelId;
-            }
-
-            this.dropTargetPanelId = null;
-            this.dropTargetZone = DROP_ZONE_CENTER;
-
-            for (UIDockStackTabs tabs : this.dockStackTabs)
-            {
-                if (tabs.isVisible() && tabs.area.isInside(context.mouseX, context.mouseY))
-                {
-                    String targetPanelId = tabs.getPanelIdAt(context.mouseX);
-
-                    if (targetPanelId != null)
-                    {
-                        this.dropTargetPanelId = targetPanelId;
-                        this.dropTargetZone = DROP_ZONE_CENTER;
-
-                        return;
-                    }
-
-                    break;
-                }
-            }
-
-            for (Map.Entry<String, UIElement> e : this.panelById.entrySet())
-            {
-                if (!e.getValue().isVisible())
-                {
-                    continue;
-                }
-
-                if (e.getValue().area.isInside(context.mouseX, context.mouseY))
-                {
-                    this.dropTargetPanelId = e.getKey();
-                    this.dropTargetZone = this.computeDropZone(e.getValue().area, context.mouseX, context.mouseY);
-                    break;
-                }
-            }
-        });
-
-        handle.dragEnd(() ->
-        {
-            if (this.draggingPanelId == null || this.dropTargetPanelId == null || this.draggingPanelId.equals(this.dropTargetPanelId))
-            {
-                this.clearPanelDragState();
-                return;
-            }
-
-            this.applyPanelDropResult(this.draggingPanelId, this.dropTargetPanelId, this.dropTargetZone);
-            this.clearPanelDragState();
-        });
-        handle.hoverOnly().cursors(GLFW.GLFW_HAND_CURSOR, GLFW.GLFW_HAND_CURSOR).rendering((context) -> this.renderPanelDragHandle(context, handle));
-
-        return handle;
-    }
-
-    private void renderPanelDragHandle(UIContext context, UIDraggable handle)
-    {
-        boolean active = handle.area.isInside(context) || handle.isDragging();
-        int color = active ? Colors.WHITE : Colors.setA(Colors.WHITE, 0.6F);
-        int cx = handle.area.mx();
-        int cy = handle.area.y + handle.area.h / 2 + 4;
-        context.batcher.icon(Icons.ALL_DIRECTIONS, color, cx, cy, 0.5F, 0.5F);
-    }
-
-    private int computeDropZone(Area area, int mouseX, int mouseY)
-    {
-        int ax = area.x;
-        int ay = area.y;
-        int aw = area.w;
-        int ah = area.h;
-        float nx = aw <= 0 ? 0.5F : (mouseX - ax) / (float) aw;
-        float ny = ah <= 0 ? 0.5F : (mouseY - ay) / (float) ah;
-
-        if (nx < DROP_EDGE_MARGIN)
-        {
-            return EditorLayoutNode.EDGE_LEFT;
-        }
-
-        if (nx > 1F - DROP_EDGE_MARGIN)
-        {
-            return EditorLayoutNode.EDGE_RIGHT;
-        }
-
-        if (ny < DROP_EDGE_MARGIN)
-        {
-            return EditorLayoutNode.EDGE_TOP;
-        }
-
-        if (ny > 1F - DROP_EDGE_MARGIN)
-        {
-            return EditorLayoutNode.EDGE_BOTTOM;
-        }
-
-        return DROP_ZONE_CENTER;
-    }
-
-    /* Rendering */
-
-    private boolean isFrameless(String panelId)
-    {
-        return this.framelessPanelId != null && this.framelessPanelId.equals(panelId);
-    }
-
-    private void renderPanelSurfaces(UIContext context)
-    {
-        this.area.render(context.batcher, BBSSettings.baseSurface());
-
-        for (Map.Entry<String, UIElement> entry : this.panelById.entrySet())
-        {
-            UIElement panel = entry.getValue();
-
-            if (panel.isVisible() && !this.isFrameless(entry.getKey()))
-            {
-                panel.area.render(context.batcher, BBSSettings.deepSurface());
-            }
-        }
-    }
-
-    private void renderPanelBorders(UIContext context)
-    {
-        if (!BBSSettings.interfaceShadows.get())
+        if (this.draggingPanelId != null)
         {
             return;
         }
 
-        int fade = Colors.setA(Colors.A100, 0F);
+        this.draggingPanelId = panelId;
+        this.dropCell = null;
+        this.dropZone = EditorLayoutNode.ZONE_NONE;
+        this.dropTabSlot = -1;
+        this.dropOverTabStrip = false;
+        this.dropAnimStart = 0;
 
-        for (Map.Entry<String, UIElement> entry : this.panelById.entrySet())
+        DockStackInfo source = this.dockStackByPanelId.get(panelId);
+        int cellW = source != null ? this.cellX2(source) - this.cellX1(source) : 0;
+        int cellH = source != null ? this.cellY2(source) - this.cellY1(source) : 0;
+
+        this.cardW = MathUtils.clamp(Math.round(cellW * DRAG_CARD_SCALE), DRAG_CARD_MIN_W, DRAG_CARD_MAX_W);
+        this.cardH = MathUtils.clamp(Math.round(cellH * DRAG_CARD_SCALE), DRAG_CARD_MIN_H, DRAG_CARD_MAX_H);
+        this.dragGrabU = cellW > 0 ? MathUtils.clamp((grabX - this.cellX1(source)) / (float) cellW, 0F, 1F) : 0.5F;
+        this.dragGrabV = cellH > 0 ? MathUtils.clamp((grabY - this.cellY1(source)) / (float) cellH, 0F, 1F) : 0.5F;
+        this.updateDragCard(grabX, grabY);
+    }
+
+    private void updateDragCard(int mouseX, int mouseY)
+    {
+        this.cardX = mouseX - Math.round(this.dragGrabU * this.cardW);
+        this.cardY = mouseY - Math.round(this.dragGrabV * this.cardH);
+    }
+
+    /**
+     * Per-frame tick while a panel's drag surface is held: the hold arms the drag, and only
+     * crossing {@link #TAB_DRAG_THRESHOLD_PX} starts it.
+     */
+    private void handlePanelDragTick(String panelId, UIContext context)
+    {
+        if (this.draggingPanelId != null)
         {
-            UIElement panel = entry.getValue();
+            return;
+        }
 
-            if (!panel.isVisible() || this.isFrameless(entry.getKey()))
+        if (!panelId.equals(this.armedPanelId))
+        {
+            this.armedPanelId = panelId;
+            this.armedMouseX = context.mouseX;
+            this.armedMouseY = context.mouseY;
+
+            return;
+        }
+
+        if (Math.abs(context.mouseX - this.armedMouseX) + Math.abs(context.mouseY - this.armedMouseY) >= TAB_DRAG_THRESHOLD_PX)
+        {
+            this.beginPanelDrag(panelId, this.armedMouseX, this.armedMouseY);
+        }
+    }
+
+    private void updatePanelDrag(int mouseX, int mouseY)
+    {
+        this.dropCell = null;
+        this.dropZone = EditorLayoutNode.ZONE_NONE;
+        this.dropTabSlot = -1;
+        this.dropOverTabStrip = false;
+
+        if (this.draggingPanelId == null)
+        {
+            return;
+        }
+
+        for (DockStackInfo info : this.currentStacks)
+        {
+            int x = this.cellX1(info);
+            int y = this.cellY1(info);
+            int ex = this.cellX2(info);
+            int ey = this.cellY2(info);
+
+            if (mouseX < x || mouseX >= ex || mouseY < y || mouseY >= ey)
             {
                 continue;
             }
 
-            Area a = panel.area;
+            int w = ex - x;
+            int h = ey - y;
+            int strip = info.isStacked() ? DOCK_STACK_TABS_HEIGHT_PX : 0;
+            float band = DROP_EDGE_BAND * Math.min(w, h);
 
-            context.batcher.gradientVBox(a.x, a.y, a.ex(), a.y + 4, Colors.A25, fade);
-            context.batcher.gradientVBox(a.x, a.ey() - 4, a.ex(), a.ey(), fade, Colors.A25);
-            context.batcher.gradientHBox(a.x, a.y, a.x + 4, a.ey(), Colors.A25, fade);
-            context.batcher.gradientHBox(a.ex() - 4, a.y, a.ex(), a.ey(), fade, Colors.A25);
+            this.dropCell = info;
+            this.dropZone = EditorLayoutNode.resolveDropZone(mouseX - x, mouseY - y, w, h, strip, band);
+
+            if (this.dropZone == EditorLayoutNode.ZONE_CENTER)
+            {
+                this.dropOverTabStrip = mouseY - y < strip;
+                this.dropTabSlot = this.computeDropTabSlot(info, x, mouseX, this.dropOverTabStrip);
+            }
+
+            break;
         }
+
+        this.applySelfDropRules();
     }
 
-    private void renderDropZoneHighlight(UIContext context)
+    /**
+     * The insertion slot among the cell's current tabs: over the tab bar the nearest tab boundary
+     * (so the left half of a tab inserts before it, the right half after), over the body the end of
+     * the bar.
+     */
+    private int computeDropTabSlot(DockStackInfo info, int cellX, int mouseX, boolean overTabStrip)
     {
-        if (this.layoutLocked || this.draggingPanelId == null || this.dropTargetPanelId == null)
+        int count = info.panelIds.size();
+
+        if (!overTabStrip)
+        {
+            return count;
+        }
+
+        int barX = cellX + PANEL_PADDING_PX;
+        int slot = Math.round((mouseX - barX) / (float) DOCK_STACK_TABS_HEIGHT_PX);
+
+        return MathUtils.clamp(slot, 0, count);
+    }
+
+    /**
+     * Cancel drops that couldn't change anything, so the overlay never promises an action the drop
+     * won't perform: any drop into a cell that holds only the dragged panel, and tab drops that
+     * would land the tab exactly where it already is.
+     */
+    private void applySelfDropRules()
+    {
+        if (this.dropCell == null || this.draggingPanelId == null || !this.dropCell.panelIds.contains(this.draggingPanelId))
         {
             return;
         }
 
-        UIElement target = this.panelById.get(this.dropTargetPanelId);
+        boolean noop = this.dropCell.panelIds.size() == 1;
+
+        if (!noop && this.dropZone == EditorLayoutNode.ZONE_CENTER)
+        {
+            if (!this.dropOverTabStrip)
+            {
+                /* Dropping a panel back onto its own body is a cancel; reordering its tab requires
+                 * aiming at the tab bar itself */
+                noop = true;
+            }
+            else
+            {
+                int dragIndex = this.dropCell.panelIds.indexOf(this.draggingPanelId);
+
+                noop = (this.dropTabSlot == dragIndex || this.dropTabSlot == dragIndex + 1)
+                    && this.draggingPanelId.equals(this.dropCell.activePanelId);
+            }
+        }
+
+        if (noop)
+        {
+            this.dropCell = null;
+            this.dropZone = EditorLayoutNode.ZONE_NONE;
+            this.dropTabSlot = -1;
+        }
+    }
+
+    /** Apply the pending drop (if any) and clear the drag. Shared by surface drags and tab drags. */
+    private void finishPanelDrag()
+    {
+        String dragId = this.draggingPanelId;
+        DockStackInfo cell = this.dropCell;
+        int zone = this.dropZone;
+        int slot = this.dropTabSlot;
+        int fromX = this.cardX;
+        int fromY = this.cardY;
+        int fromW = this.cardW;
+        int fromH = this.cardH;
+
+        this.clearPanelDragState();
+
+        if (dragId == null)
+        {
+            return;
+        }
+
+        if (cell != null && zone != EditorLayoutNode.ZONE_NONE)
+        {
+            /* Any member id identifies the cell; the mutations re-anchor self-targeted drops themselves */
+            String targetId = cell.getAnchorPanelId();
+            EditorLayoutNode root = this.layoutRoot();
+            EditorLayoutNode newRoot;
+
+            if (zone == EditorLayoutNode.ZONE_CENTER)
+            {
+                /* Visible tab slots count the dragged tab too when it lives in this cell; the mutation
+                 * indexes tabs with the dragged panel excluded */
+                int dragIndex = cell.panelIds.indexOf(dragId);
+                int index = dragIndex >= 0 && slot > dragIndex ? slot - 1 : slot;
+
+                newRoot = EditorLayoutNode.copyWithInsertTabAt(root, targetId, dragId, index);
+            }
+            else
+            {
+                newRoot = EditorLayoutNode.copyWithInsertSplitAt(root, targetId, dragId, zone);
+            }
+
+            if (newRoot != null && newRoot != root)
+            {
+                this.setLayoutRoot(newRoot);
+                this.setupFlex(true);
+            }
+        }
+
+        this.startDropAnimation(dragId, fromX, fromY, fromW, fromH);
+    }
+
+    private void startDropAnimation(String panelId, int fromX, int fromY, int fromW, int fromH)
+    {
+        DockStackInfo target = this.dockStackByPanelId.get(panelId);
 
         if (target == null)
         {
             return;
         }
 
-        Area a = target.area;
-        int border = BBSSettings.primaryColor(Colors.A50);
-        int fill = BBSSettings.primaryColor(Colors.A25);
+        this.animPanelId = panelId;
+        this.animFromX = fromX;
+        this.animFromY = fromY;
+        this.animFromW = fromW;
+        this.animFromH = fromH;
+        this.animToX = this.cellX1(target);
+        this.animToY = this.cellY1(target);
+        this.animToW = this.cellX2(target) - this.animToX;
+        this.animToH = this.cellY2(target) - this.animToY;
+        this.dropAnimStart = System.currentTimeMillis();
+    }
 
-        if (this.dropTargetZone == DROP_ZONE_CENTER)
+    private UIDraggable createPanelDragHandle(String panelId)
+    {
+        UIDraggable handle = new UIDraggable((context) -> this.handlePanelDragTick(panelId, context));
+
+        handle.dragEnd(this::finishPanelDrag);
+        handle.hoverOnly().cursors(GLFW.GLFW_HAND_CURSOR, GLFW.GLFW_HAND_CURSOR).rendering((context) -> {});
+
+        return handle;
+    }
+
+    /* Cell rectangles in pixels. Both corners round the accumulated normalized coordinate, so
+     * adjacent cells always share the exact boundary pixel and hit-testing has no seams. */
+
+    private int cellX1(DockStackInfo info)
+    {
+        return this.area.x + Math.round(info.x * this.area.w);
+    }
+
+    private int cellY1(DockStackInfo info)
+    {
+        return this.area.y + Math.round(info.y * this.area.h);
+    }
+
+    private int cellX2(DockStackInfo info)
+    {
+        return this.area.x + Math.round((info.x + info.w) * this.area.w);
+    }
+
+    private int cellY2(DockStackInfo info)
+    {
+        return this.area.y + Math.round((info.y + info.h) * this.area.h);
+    }
+
+    /* Rendering */
+
+    private void renderPanelSurfaces(UIContext context)
+    {
+        this.area.render(context.batcher, BBSColors.a50());
+
+        for (UIElement panel : this.panelById.values())
         {
-            this.renderDropZoneRect(context, a, border, fill);
-            return;
-        }
-
-        float m = DROP_EDGE_MARGIN;
-        int strip = 2;
-
-        switch (this.dropTargetZone)
-        {
-            case EditorLayoutNode.EDGE_LEFT:
-                context.batcher.box(a.x, a.y, a.x + (int) (a.w * m), a.ey(), fill);
-                context.batcher.box(a.x + (int) (a.w * m) - strip, a.y, a.x + (int) (a.w * m) + strip, a.ey(), border);
-                break;
-            case EditorLayoutNode.EDGE_RIGHT:
-                context.batcher.box(a.ex() - (int) (a.w * m), a.y, a.ex(), a.ey(), fill);
-                context.batcher.box(a.ex() - (int) (a.w * m) - strip, a.y, a.ex() - (int) (a.w * m) + strip, a.ey(), border);
-                break;
-            case EditorLayoutNode.EDGE_TOP:
-                context.batcher.box(a.x, a.y, a.ex(), a.y + (int) (a.h * m), fill);
-                context.batcher.box(a.x, a.y + (int) (a.h * m) - strip, a.ex(), a.y + (int) (a.h * m) + strip, border);
-                break;
-            case EditorLayoutNode.EDGE_BOTTOM:
-                context.batcher.box(a.x, a.ey() - (int) (a.h * m), a.ex(), a.ey(), fill);
-                context.batcher.box(a.x, a.ey() - (int) (a.h * m) - strip, a.ex(), a.ey() - (int) (a.h * m) + strip, border);
-                break;
-            default:
-                this.renderDropZoneRect(context, a, border, fill);
-                break;
+            if (panel.isVisible())
+            {
+                panel.area.render(context.batcher, BBSColors.a25());
+            }
         }
     }
 
-    private void renderDropZoneRect(UIContext context, Area a, int border, int fill)
+    /* Interface shadows were removed, so panel borders draw nothing. The renderable is kept as the
+     * z-order anchor that splitter handles are inserted before (see addBefore(this.borders, ...)). */
+    private void renderPanelBorders(UIContext context)
+    {}
+
+    /**
+     * Drop feedback while a panel drag is running, and the landing animation after it. The target
+     * is re-resolved here every frame (one shared code path for surface and tab drags), and the
+     * cursor, the highlight and the eventual drop all derive from the same (cell, zone, slot) so
+     * they can't disagree: edge zones highlight exactly the half of the cell the panel will occupy,
+     * the tab zone outlines the cell and marks the insertion slot in the tab bar. The dragged
+     * panel's cell dims and a floating card follows the cursor; on release the card glides into the
+     * panel's final cell.
+     */
+    private void renderDropZoneOverlay(UIContext context)
     {
-        context.batcher.box(a.x, a.y, a.ex(), a.ey(), fill);
+        if (this.layoutLocked)
+        {
+            this.dropAnimStart = 0;
+
+            return;
+        }
+
+        if (this.draggingPanelId == null)
+        {
+            this.renderDropAnimation(context);
+
+            return;
+        }
+
+        this.updatePanelDrag(context.mouseX, context.mouseY);
+        this.updateDragCard(context.mouseX, context.mouseY);
+        context.requestCursor(this.getDropZoneCursor());
+
+        /* Dim the cell the panel is being lifted out of */
+        DockStackInfo source = this.dockStackByPanelId.get(this.draggingPanelId);
+
+        if (source != null)
+        {
+            context.batcher.box(this.cellX1(source), this.cellY1(source), this.cellX2(source), this.cellY2(source), Colors.setA(Colors.A100, 0.25F));
+        }
+
+        if (this.dropCell != null && this.dropZone != EditorLayoutNode.ZONE_NONE)
+        {
+            int x = this.cellX1(this.dropCell);
+            int y = this.cellY1(this.dropCell);
+            int ex = this.cellX2(this.dropCell);
+            int ey = this.cellY2(this.dropCell);
+
+            if (this.dropZone == EditorLayoutNode.ZONE_CENTER)
+            {
+                this.renderTabDropPreview(context, x, y, ex, ey);
+            }
+            else
+            {
+                float[] rect = EditorLayoutNode.dropPreviewRect(this.dropZone);
+                int w = ex - x;
+                int h = ey - y;
+                int px = x + Math.round(rect[0] * w);
+                int py = y + Math.round(rect[1] * h);
+                int pex = x + Math.round((rect[0] + rect[2]) * w);
+                int pey = y + Math.round((rect[1] + rect[3]) * h);
+
+                context.batcher.box(px, py, pex, pey, BBSColors.primaryColor(Colors.A25));
+                this.renderDropZoneOutline(context, px, py, pex, pey, BBSColors.primaryColor(Colors.A100));
+            }
+        }
+
+        this.renderDragCard(context, this.draggingPanelId, this.cardX, this.cardY, this.cardW, this.cardH, 1F);
+    }
+
+    /** Tab join: outline the whole cell and highlight the (future) tab bar with an insertion caret. */
+    private void renderTabDropPreview(UIContext context, int x, int y, int ex, int ey)
+    {
+        int border = BBSColors.primaryColor(Colors.A100);
+        int fill = BBSColors.primaryColor(Colors.A25);
+        int barX = x + PANEL_PADDING_PX;
+        int barY = y + PANEL_PADDING_PX;
+        int barEx = ex - PANEL_PADDING_PX;
+        int barEy = barY + DOCK_STACK_TABS_HEIGHT_PX;
+
+        this.renderDropZoneOutline(context, x, y, ex, ey, border);
+        context.batcher.box(barX, barY, barEx, barEy, fill);
+
+        int slot = Math.max(0, this.dropTabSlot);
+        int caretX = MathUtils.clamp(barX + slot * DOCK_STACK_TABS_HEIGHT_PX, barX, barEx - 2);
+
+        context.batcher.box(caretX, barY, caretX + 2, barEy, border);
+    }
+
+    private void renderDropZoneOutline(UIContext context, int x, int y, int ex, int ey, int color)
+    {
         int t = 2;
-        context.batcher.box(a.x, a.y, a.ex(), a.y + t, border);
-        context.batcher.box(a.x, a.ey() - t, a.ex(), a.ey(), border);
-        context.batcher.box(a.x, a.y, a.x + t, a.ey(), border);
-        context.batcher.box(a.ex() - t, a.y, a.ex(), a.ey(), border);
+
+        context.batcher.box(x, y, ex, y + t, color);
+        context.batcher.box(x, ey - t, ex, ey, color);
+        context.batcher.box(x, y + t, x + t, ey - t, color);
+        context.batcher.box(ex - t, y + t, ex, ey - t, color);
+    }
+
+    /** A shrunken panel rectangle standing in for the dragged panel (also the landing animation's sprite). */
+    private void renderDragCard(UIContext context, String panelId, int x, int y, int w, int h, float alpha)
+    {
+        int border = Colors.setA(Colors.WHITE, 0.4F * alpha);
+
+        context.batcher.box(x, y, x + w, y + h, Colors.setA(BBSColors.a75(), 0.85F * alpha));
+        context.batcher.box(x, y, x + w, y + 1, border);
+        context.batcher.box(x, y + h - 1, x + w, y + h, border);
+        context.batcher.box(x, y + 1, x + 1, y + h - 1, border);
+        context.batcher.box(x + w - 1, y + 1, x + w, y + h - 1, border);
+        context.batcher.icon(this.getDockPanelIcon(panelId), Colors.setA(Colors.WHITE, alpha), x + w / 2, y + h / 2, 0.5F, 0.5F);
+    }
+
+    /** After release the card eases into the panel's final cell, fading as it lands. */
+    private void renderDropAnimation(UIContext context)
+    {
+        if (this.dropAnimStart <= 0)
+        {
+            return;
+        }
+
+        float t = (System.currentTimeMillis() - this.dropAnimStart) / (float) DROP_ANIMATION_MS;
+
+        if (t >= 1F)
+        {
+            this.dropAnimStart = 0;
+
+            return;
+        }
+
+        float eased = 1F - (1F - t) * (1F - t) * (1F - t);
+        int x = Math.round(this.animFromX + (this.animToX - this.animFromX) * eased);
+        int y = Math.round(this.animFromY + (this.animToY - this.animFromY) * eased);
+        int w = Math.round(this.animFromW + (this.animToW - this.animFromW) * eased);
+        int h = Math.round(this.animFromH + (this.animToH - this.animFromH) * eased);
+
+        this.renderDragCard(context, this.animPanelId, x, y, w, h, 1F - eased * eased);
+    }
+
+    private int getDropZoneCursor()
+    {
+        switch (this.dropZone)
+        {
+            case EditorLayoutNode.EDGE_LEFT:
+            case EditorLayoutNode.EDGE_RIGHT:
+                return GLFW.GLFW_HRESIZE_CURSOR;
+            case EditorLayoutNode.EDGE_TOP:
+            case EditorLayoutNode.EDGE_BOTTOM:
+                return GLFW.GLFW_VRESIZE_CURSOR;
+            case EditorLayoutNode.ZONE_CENTER:
+                return GLFW.GLFW_HAND_CURSOR;
+            default:
+                return GLFW.GLFW_ARROW_CURSOR;
+        }
     }
 
     /* Helper types */
@@ -1312,6 +1525,16 @@ public class UIDockLayout extends UIElement
         private final List<String> panelIds = new ArrayList<>();
         private String activePanelId;
 
+        /* Tab press state: a press arms, crossing the drag threshold turns it into a panel drag,
+         * releasing without dragging is the activate click. */
+        private int pressedTabIndex = -1;
+        private int pressedMouseX;
+        private int pressedMouseY;
+        private boolean draggingTab;
+
+        /* Reused across frames; its label is repointed to whichever tab the cursor is over. */
+        private final LabelTooltip tabTooltip = new LabelTooltip(IKey.constant(""), Direction.BOTTOM);
+
         public UIDockStackTabs(UIDockLayout layout)
         {
             this.layout = layout;
@@ -1343,12 +1566,53 @@ public class UIDockLayout extends UIElement
 
             if (index >= 0 && index < this.panelIds.size())
             {
-                this.layout.activateDockStackTab(this.anchorPanelId, this.panelIds.get(index));
+                if (this.layout.isLocked())
+                {
+                    /* Tab switching isn't docking, so it stays a plain click while locked */
+                    this.activateTab(index);
+                }
+                else
+                {
+                    this.pressedTabIndex = index;
+                    this.pressedMouseX = context.mouseX;
+                    this.pressedMouseY = context.mouseY;
+                    this.draggingTab = false;
+                }
 
                 return true;
             }
 
             return super.subMouseClicked(context);
+        }
+
+        @Override
+        protected boolean subMouseReleased(UIContext context)
+        {
+            if (this.pressedTabIndex >= 0)
+            {
+                int index = this.pressedTabIndex;
+                boolean dragged = this.draggingTab;
+
+                this.pressedTabIndex = -1;
+                this.draggingTab = false;
+
+                if (dragged)
+                {
+                    this.layout.finishPanelDrag();
+                }
+                else if (this.area.isInside(context) && this.getTabIndex(context.mouseX) == index)
+                {
+                    this.activateTab(index);
+                }
+            }
+
+            return super.subMouseReleased(context);
+        }
+
+        private void activateTab(int index)
+        {
+            UIUtils.playClick();
+            this.layout.activateDockStackTab(this.anchorPanelId, this.panelIds.get(index));
         }
 
         @Override
@@ -1359,16 +1623,38 @@ public class UIDockLayout extends UIElement
                 return;
             }
 
-            if (this.area.isInside(context))
+            /* An armed press turns into a panel drag once the cursor travels far enough */
+            if (this.pressedTabIndex >= 0 && !this.draggingTab
+                && Math.abs(context.mouseX - this.pressedMouseX) + Math.abs(context.mouseY - this.pressedMouseY) >= TAB_DRAG_THRESHOLD_PX)
+            {
+                this.draggingTab = true;
+                this.layout.beginPanelDrag(this.panelIds.get(this.pressedTabIndex), this.pressedMouseX, this.pressedMouseY);
+            }
+
+            boolean inside = this.area.isInside(context);
+            int hoveredIndex = inside ? this.getTabIndex(context.mouseX) : -1;
+
+            if (inside)
             {
                 context.requestCursor(GLFW.GLFW_HAND_CURSOR);
+            }
+
+            /* Point the tooltip at the hovered tab's panel name (or clear it between tabs). */
+            if (hoveredIndex >= 0)
+            {
+                this.tabTooltip.label = this.layout.getDockPanelLabel(this.panelIds.get(hoveredIndex));
+                this.tooltip = this.tabTooltip;
+            }
+            else
+            {
+                this.tooltip = null;
             }
 
             int tabSize = this.getTabSize();
             int y = this.area.y;
             int ey = this.area.ey();
 
-            context.batcher.box(this.area.x, this.area.y, this.area.ex(), this.area.ey(), BBSSettings.chromeSurface());
+            context.batcher.box(this.area.x, this.area.y, this.area.ex(), this.area.ey(), BBSColors.a25());
 
             for (int i = 0; i < this.panelIds.size(); i++)
             {
@@ -1382,18 +1668,31 @@ public class UIDockLayout extends UIElement
                 int ex = Math.min(this.area.ex(), x + tabSize);
                 String panelId = this.panelIds.get(i);
                 boolean active = panelId.equals(this.activePanelId);
+                boolean lifted = panelId.equals(this.layout.draggingPanelId);
                 Icon icon = this.layout.getDockPanelIcon(panelId);
 
                 if (active)
                 {
                     Area.SHARED.set(x, y, ex - x, ey - y);
-                    UIDashboardPanels.renderHighlight(context.batcher, Area.SHARED, Direction.BOTTOM);
+                    UIIcon.renderHighlight(context.batcher, Area.SHARED, Direction.BOTTOM);
                 }
 
-                context.batcher.icon(icon, Colors.WHITE, (x + ex) / 2, (y + ey) / 2, 0.5F, 0.5F);
+                /* The tab being dragged fades out; the ghost at the cursor carries its icon */
+                context.batcher.icon(icon, lifted ? Colors.setA(Colors.WHITE, 0.3F) : Colors.WHITE, (x + ex) / 2, (y + ey) / 2, 0.5F, 0.5F);
             }
 
             super.render(context);
+
+            /* super.render anchored the tooltip to the whole bar; slide it under the hovered tab so
+             * the name pops up beneath the exact icon the cursor is on (globalX is a translation, so
+             * adding the local tab offset stays correct). */
+            if (hoveredIndex >= 0 && context.tooltip.element == this)
+            {
+                int tabX = hoveredIndex * tabSize;
+
+                context.tooltip.area.x += tabX;
+                context.tooltip.area.w = Math.min(this.area.w, tabX + tabSize) - tabX;
+            }
         }
 
         private int getTabSize()
@@ -1411,23 +1710,6 @@ public class UIDockLayout extends UIElement
             }
 
             return index;
-        }
-
-        public String getPanelIdAt(int mouseX)
-        {
-            if (this.panelIds.isEmpty())
-            {
-                return this.anchorPanelId;
-            }
-
-            int index = this.getTabIndex(mouseX);
-
-            if (index < 0)
-            {
-                return null;
-            }
-
-            return this.panelIds.get(index);
         }
     }
 }

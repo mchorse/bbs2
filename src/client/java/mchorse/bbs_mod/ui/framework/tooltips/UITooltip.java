@@ -1,5 +1,6 @@
 package mchorse.bbs_mod.ui.framework.tooltips;
 
+import mchorse.bbs_mod.BBSSettings;
 import mchorse.bbs_mod.ui.framework.UIContext;
 import mchorse.bbs_mod.ui.framework.elements.UIElement;
 import mchorse.bbs_mod.ui.utils.Area;
@@ -23,7 +24,7 @@ public class UITooltip
 
     public void render(ITooltip tooltip, UIContext context)
     {
-        if (this.element == null || tooltip == null)
+        if (this.element == null || tooltip == null || BBSSettings.hideTooltips.get())
         {
             return;
         }

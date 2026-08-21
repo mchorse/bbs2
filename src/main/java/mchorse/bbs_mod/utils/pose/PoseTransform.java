@@ -49,6 +49,11 @@ public class PoseTransform extends Transform
     {
         super.lerp(preA, a, b, postB, interp, x);
 
+        this.lerpExtras(preA, a, b, postB, interp, x);
+    }
+
+    public void lerpExtras(Transform preA, Transform a, Transform b, Transform postB, IInterp interp, float x)
+    {
         if (preA instanceof PoseTransform preA1)
         {
             PoseTransform a1 = (PoseTransform) a;

@@ -1,5 +1,6 @@
 package mchorse.bbs_mod.ui.framework.elements.input.text;
 
+import mchorse.bbs_mod.BBSColors;
 import mchorse.bbs_mod.BBSSettings;
 import mchorse.bbs_mod.graphics.window.Window;
 import mchorse.bbs_mod.ui.framework.UIContext;
@@ -1470,7 +1471,7 @@ public class UITextarea <T extends TextLine> extends UIElement implements IFocus
 
     protected void renderBackground(UIContext context)
     {
-        this.area.render(context.batcher, BBSSettings.inputSurface());
+        this.area.render(context.batcher, BBSColors.inputSurface());
 
         if (this.focused)
         {
@@ -1609,7 +1610,7 @@ public class UITextarea <T extends TextLine> extends UIElement implements IFocus
     private void renderSelectionArea(FontRenderer font, UIContext context, int x1, int y1, int x2, int y2)
     {
         final int selectionPad = 2;
-        int color = BBSSettings.primaryColor(Colors.A50);
+        int color = BBSColors.primaryColor(Colors.A50);
 
         boolean middle = y2 > y1 + this.lineHeight;
         boolean bottom = y2 > y1;

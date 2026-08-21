@@ -28,7 +28,7 @@ public class DamageActionClip extends ActionClip
             return;
         }
 
-        this.applyPositionRotation(player, replay, tick);
+        this.applyPositionRotation(player, film, replay, tick);
 
         if (actor != null)
         {

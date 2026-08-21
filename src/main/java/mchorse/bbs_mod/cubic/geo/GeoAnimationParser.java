@@ -7,13 +7,13 @@ import com.google.gson.JsonPrimitive;
 import mchorse.bbs_mod.cubic.data.animation.Animation;
 import mchorse.bbs_mod.cubic.data.animation.AnimationInterpolation;
 import mchorse.bbs_mod.cubic.data.animation.AnimationPart;
+import mchorse.bbs_mod.cubic.data.animation.MolangVector;
 import mchorse.bbs_mod.math.Constant;
 import mchorse.bbs_mod.math.molang.MolangParser;
 import mchorse.bbs_mod.math.molang.expressions.MolangExpression;
 import mchorse.bbs_mod.math.molang.expressions.MolangValue;
 import mchorse.bbs_mod.utils.interps.IInterp;
 import mchorse.bbs_mod.utils.interps.Interpolations;
-import mchorse.bbs_mod.utils.keyframes.Keyframe;
 import mchorse.bbs_mod.utils.keyframes.KeyframeChannel;
 
 import java.util.Map;
@@ -44,14 +44,14 @@ public class GeoAnimationParser
     {
         AnimationPart part = new AnimationPart(parser);
 
-        if (object.has("position")) parseChannel(parser, part.x, part.y, part.z, object.get("position"));
-        if (object.has("scale")) parseChannel(parser, part.sx, part.sy, part.sz, object.get("scale"));
-        if (object.has("rotation")) parseChannel(parser, part.rx, part.ry, part.rz, object.get("rotation"));
+        if (object.has("position")) parseChannel(parser, part.translate, object.get("position"));
+        if (object.has("scale")) parseChannel(parser, part.scale, object.get("scale"));
+        if (object.has("rotation")) parseChannel(parser, part.rotate, object.get("rotation"));
 
         return part;
     }
 
-    private static void parseChannel(MolangParser parser, KeyframeChannel<MolangExpression> x, KeyframeChannel<MolangExpression> y, KeyframeChannel<MolangExpression> z, JsonElement element) throws Exception
+    private static void parseChannel(MolangParser parser, KeyframeChannel<MolangVector> channel, JsonElement element) throws Exception
     {
         if (element.isJsonArray())
         {
@@ -59,7 +59,7 @@ public class GeoAnimationParser
 
             if (vector != null)
             {
-                insertKeyframe(0F, x, y, z, vector);
+                insertKeyframe(channel, 0F, vector);
             }
 
             return;
@@ -78,7 +78,7 @@ public class GeoAnimationParser
 
             if (vector != null)
             {
-                insertKeyframe(0F, x, y, z, vector);
+                insertKeyframe(channel, 0F, vector);
             }
         }
         else
@@ -100,29 +100,19 @@ public class GeoAnimationParser
 
                 if (vector != null)
                 {
-                    insertKeyframe((float) time, x, y, z, vector);
+                    insertKeyframe(channel, (float) time, vector);
                 }
             }
         }
 
-        x.sort();
-        y.sort();
-        z.sort();
+        channel.sort();
     }
 
-    private static void insertKeyframe(float t, KeyframeChannel<MolangExpression> x, KeyframeChannel<MolangExpression> y, KeyframeChannel<MolangExpression> z, Vector vector)
+    private static void insertKeyframe(KeyframeChannel<MolangVector> channel, float t, Vector vector)
     {
-        insertKeyframe(x, t * 20F, vector.x, vector.interp);
-        insertKeyframe(y, t * 20F, vector.y, vector.interp);
-        insertKeyframe(z, t * 20F, vector.z, vector.interp);
-    }
+        int index = channel.insert(t * 20F, new MolangVector(vector.x, vector.y, vector.z));
 
-    private static void insertKeyframe(KeyframeChannel<MolangExpression> channel, float t, MolangExpression e, IInterp interp)
-    {
-        int index = channel.insert(t, e);
-        Keyframe<MolangExpression> kf = channel.get(index);
-
-        kf.getInterpolation().setInterp(interp);
+        channel.get(index).getInterpolation().setInterp(vector.interp);
     }
 
     private static Vector parseAnimationVector(MolangParser parser, JsonElement element) throws Exception

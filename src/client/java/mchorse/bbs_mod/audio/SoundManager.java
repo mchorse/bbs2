@@ -7,7 +7,7 @@ import mchorse.bbs_mod.data.types.BaseType;
 import mchorse.bbs_mod.data.types.ListType;
 import mchorse.bbs_mod.resources.AssetProvider;
 import mchorse.bbs_mod.resources.Link;
-import mchorse.bbs_mod.utils.IOUtils;
+import mchorse.bbs_mod.utils.FIOUtils;
 import mchorse.bbs_mod.utils.watchdog.IWatchDogListener;
 import mchorse.bbs_mod.utils.watchdog.WatchDogEvent;
 
@@ -17,7 +17,6 @@ import java.io.InputStream;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
-import java.util.Collection;
 import java.util.HashMap;
 import java.util.Iterator;
 import java.util.List;
@@ -32,11 +31,6 @@ public class SoundManager implements IWatchDogListener
     public SoundManager(AssetProvider provider)
     {
         this.provider = provider;
-    }
-
-    public Collection<SoundPlayer> getPlayers()
-    {
-        return this.sounds;
     }
 
     /**
@@ -82,7 +76,7 @@ public class SoundManager implements IWatchDogListener
     {
         try (InputStream stream = this.provider.getAsset(new Link(link.source, link.path + ".json")))
         {
-            String string = IOUtils.readText(stream);
+            String string = FIOUtils.readText(stream);
             ListType data = DataToString.listFromString(string);
 
             if (data != null && !data.isEmpty())
@@ -129,7 +123,7 @@ public class SoundManager implements IWatchDogListener
 
             try
             {
-                IOUtils.writeText(file, DataToString.toString(data, true));
+                FIOUtils.writeText(file, DataToString.toString(data, true));
             }
             catch (IOException e)
             {
@@ -293,6 +287,12 @@ public class SoundManager implements IWatchDogListener
         }
 
         Link link = BBSMod.getProvider().getLink(path.toFile());
+
+        if (link == null)
+        {
+            return;
+        }
+
         String pathLower = link.path.toLowerCase();
 
         if (!(pathLower.endsWith(".ogg") || pathLower.endsWith(".wav")))

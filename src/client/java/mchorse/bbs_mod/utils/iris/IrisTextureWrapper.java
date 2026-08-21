@@ -2,11 +2,11 @@ package mchorse.bbs_mod.utils.iris;
 
 import mchorse.bbs_mod.BBSModClient;
 import mchorse.bbs_mod.graphics.texture.Texture;
+import mchorse.bbs_mod.graphics.texture.TextureFilter;
 import mchorse.bbs_mod.resources.Link;
 import mchorse.bbs_mod.utils.CollectionUtils;
 import net.minecraft.client.texture.AbstractTexture;
 import net.minecraft.resource.ResourceManager;
-import org.lwjgl.opengl.GL11;
 
 import java.io.IOException;
 
@@ -35,7 +35,7 @@ public class IrisTextureWrapper extends AbstractTexture
     @Override
     public int getGlId()
     {
-        Texture texture = BBSModClient.getTextures().getTexture(this.texture, GL11.GL_NEAREST, true);
+        Texture texture = BBSModClient.getTextures().getTexture(this.texture, TextureFilter.NEAREST, true);
 
         if (texture == null || texture == BBSModClient.getTextures().getError())
         {

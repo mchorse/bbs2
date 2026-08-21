@@ -14,13 +14,12 @@ import mchorse.bbs_mod.utils.clips.Clip;
 import mchorse.bbs_mod.utils.clips.Envelope;
 import mchorse.bbs_mod.utils.colors.Color;
 import mchorse.bbs_mod.utils.colors.Colors;
+import mchorse.bbs_mod.utils.interps.Interpolation;
+import mchorse.bbs_mod.utils.interps.Lerps;
 import mchorse.bbs_mod.utils.keyframes.Keyframe;
 import mchorse.bbs_mod.utils.keyframes.KeyframeChannel;
 import net.minecraft.client.render.BufferBuilder;
-import net.minecraft.client.render.BufferRenderer;
-import net.minecraft.client.render.Tessellator;
 import net.minecraft.client.render.VertexFormat;
-import net.minecraft.client.render.VertexFormats;
 import org.joml.Matrix4f;
 import org.joml.Vector2f;
 
@@ -28,7 +27,6 @@ public class UIClipRenderer <T extends Clip> implements IUIClipRenderer<T>
 {
     private static final Color ENVELOPE_COLOR = new Color(0, 0, 0, 0.25F);
 
-    /* Temporary objects */
     private static Vector2f vector = new Vector2f();
     private static Vector2f previous = new Vector2f();
 
@@ -91,21 +89,16 @@ public class UIClipRenderer <T extends Clip> implements IUIClipRenderer<T>
         context.batcher.box(area.x, area.y, area.ex(), area.ey(), color);
     }
 
-    /**
-     * Render envelope's preview (either through keyframes or simple)
-     */
     private void renderEnvelope(UIContext context, Envelope envelope, int duration, int x1, int y1, int x2, int y2)
     {
-        BufferBuilder builder = Tessellator.getInstance().getBuffer();
-        Matrix4f matrix = context.batcher.getContext().getMatrices().peek().getPositionMatrix();
+        BufferBuilder builder = context.batcher.beginColorBatch(VertexFormat.DrawMode.TRIANGLES);
+        Matrix4f matrix = context.batcher.getMatrix();
 
-        builder.begin(VertexFormat.DrawMode.TRIANGLES, VertexFormats.POSITION_COLOR);
-
-        if (envelope.keyframes.get())
+        if (envelope.mode.get() == Envelope.MODE_FACTOR)
         {
-            if (!envelope.channel.isEmpty())
+            if (envelope.factor.isAnimated())
             {
-                this.renderEnvelopesKeyframes(builder, matrix, envelope.channel, duration, x1, y1, x2, y2);
+                this.renderEnvelopesKeyframes(builder, matrix, envelope.factor.getTrack(), duration, x1, y1, x2, y2);
             }
         }
         else
@@ -113,12 +106,9 @@ public class UIClipRenderer <T extends Clip> implements IUIClipRenderer<T>
             this.renderSimpleEnvelope(builder, matrix, envelope, duration, x1, y1, x2, y2);
         }
 
-        BufferRenderer.drawWithGlobalProgram(builder.end());
+        context.batcher.flushColorBatch(builder);
     }
 
-    /**
-     * Render keyframe based envelope.
-     */
     private void renderEnvelopesKeyframes(BufferBuilder builder, Matrix4f matrix, KeyframeChannel<Double> channel, int duration, int x1, int y1, int x2, int y2)
     {
         Keyframe<Double> prevKeyframe = null;
@@ -128,16 +118,28 @@ public class UIClipRenderer <T extends Clip> implements IUIClipRenderer<T>
         {
             if (prevKeyframe != null)
             {
-                Vector2f point = this.calculateEnvelopePoint(vector, (int) keyframe.getTick(), keyframe.getValue().floatValue(), duration, x1, y1, x2, y2);
-                Vector2f prevPoint = this.calculateEnvelopePoint(previous, (int) prevKeyframe.getTick(), prevKeyframe.getValue().floatValue(), duration, x1, y1, x2, y2);
+                int tick = (int) keyframe.getTick();
+                int prevTick = (int) prevKeyframe.getTick();
+                float value = keyframe.getValue().floatValue();
+                float prevValue = prevKeyframe.getValue().floatValue();
+                Interpolation interp = prevKeyframe.getInterpolation();
 
-                builder.vertex(matrix, prevPoint.x, y2, 0F).color(c).next();
-                builder.vertex(matrix, point.x, point.y, 0F).color(c).next();
-                builder.vertex(matrix, prevPoint.x, prevPoint.y, 0F).color(c).next();
+                int steps = (int) MathUtils.clamp((this.getX(tick, duration, x1, x2) - this.getX(prevTick, duration, x1, x2)) / 4, 4, 128);
 
-                builder.vertex(matrix, point.x, y2, 0F).color(c).next();
-                builder.vertex(matrix, point.x, point.y, 0F).color(c).next();
-                builder.vertex(matrix, prevPoint.x, y2, 0F).color(c).next();
+                for (int i = 0; i < steps; i++)
+                {
+                    float a1 = i / (float) steps;
+                    float a2 = (i + 1) / (float) steps;
+
+                    float t1 = Lerps.lerp(prevTick, tick, a1);
+                    float t2 = Lerps.lerp(prevTick, tick, a2);
+                    float v1 = interp.interpolate(prevValue, value, a1);
+                    float v2 = interp.interpolate(prevValue, value, a2);
+                    Vector2f prevPoint = this.calculateEnvelopePoint(previous, t1, v1, duration, x1, y1, x2, y2);
+                    Vector2f nextPoint = this.calculateEnvelopePoint(vector, t2, v2, duration, x1, y1, x2, y2);
+
+                    this.renderEnvelopeSegment(builder, matrix, prevPoint, nextPoint, y2, c);
+                }
             }
 
             prevKeyframe = keyframe;
@@ -158,57 +160,57 @@ public class UIClipRenderer <T extends Clip> implements IUIClipRenderer<T>
         }
     }
 
-    /**
-     * Render simple envelope (using start and end values).
-     */
     protected void renderSimpleEnvelope(BufferBuilder builder, Matrix4f matrix, Envelope envelope, int duration, int x1, int y1, int x2, int y2)
     {
-        /* First triangle */
         int c = ENVELOPE_COLOR.getARGBColor();
-        Vector2f point = this.calculateEnvelopePoint(vector, (int) envelope.getStartX(duration), 0, duration, x1, y1, x2, y2);
-        builder.vertex(matrix, point.x, point.y, 0F).color(c).next();
+        int steps = MathUtils.clamp((x2 - x1) / 4, 4, 128);
 
-        previous.set(point);
-        point = this.calculateEnvelopePoint(vector, (int) envelope.getStartDuration(duration), 1, duration, x1, y1, x2, y2);
-        builder.vertex(matrix, point.x, y2, 0F).color(c).next();
-        builder.vertex(matrix, point.x, point.y, 0F).color(c).next();
+        this.calculateEnvelopePoint(previous, 0F, envelope.factor(duration, 0F), duration, x1, y1, x2, y2);
 
-        /* Second triangle */
-        previous.set(point);
-        point = this.calculateEnvelopePoint(vector, (int) envelope.getEndDuration(duration), 1, duration, x1, y1, x2, y2);
-        builder.vertex(matrix, point.x, point.y, 0F).color(c).next();
-        builder.vertex(matrix, previous.x, y2, 0F).color(c).next();
-        builder.vertex(matrix, point.x, y2, 0F).color(c).next();
+        for (int i = 1; i <= steps; i++)
+        {
+            float tick = duration * (i / (float) steps);
 
-        /* Third triangle */
-        builder.vertex(matrix, point.x, point.y, 0F).color(c).next();
-        builder.vertex(matrix, previous.x, previous.y, 0F).color(c).next();
-        builder.vertex(matrix, previous.x, y2, 0F).color(c).next();
-
-        /* Fourth triangle */
-        previous.set(point);
-        point = this.calculateEnvelopePoint(vector, (int) envelope.getEndX(duration), 0, duration, x1, y1, x2, y2);
-        builder.vertex(matrix, previous.x, previous.y, 0F).color(c).next();
-        builder.vertex(matrix, previous.x, y2, 0F).color(c).next();
-        builder.vertex(matrix, point.x, point.y, 0F).color(c).next();
+            this.calculateEnvelopePoint(vector, tick, envelope.factor(duration, tick), duration, x1, y1, x2, y2);
+            this.renderEnvelopeSegment(builder, matrix, previous, vector, y2, c);
+            previous.set(vector);
+        }
     }
 
-    protected Vector2f calculateEnvelopePoint(Vector2f vector, int tick, float value, int duration, int x1, int y1, int x2, int y2)
+    private void renderEnvelopeSegment(BufferBuilder builder, Matrix4f matrix, Vector2f prevPoint, Vector2f point, int y2, int color)
     {
-        int width = x2 - x1;
-        int height = y2 - y1;
+        builder.vertex(matrix, prevPoint.x, y2, 0F).color(color).next();
+        builder.vertex(matrix, point.x, point.y, 0F).color(color).next();
+        builder.vertex(matrix, prevPoint.x, prevPoint.y, 0F).color(color).next();
 
-        /* 1 - value due to higher numbers are lower on the screen */
-        vector.x = MathUtils.clamp((tick / (float) duration) * width + x1, x1, x2);
-        vector.y = (1 - MathUtils.clamp(value, 0, 1)) * height + y1;
+        builder.vertex(matrix, point.x, y2, 0F).color(color).next();
+        builder.vertex(matrix, point.x, point.y, 0F).color(color).next();
+        builder.vertex(matrix, prevPoint.x, y2, 0F).color(color).next();
+    }
+
+    protected Vector2f calculateEnvelopePoint(Vector2f vector, float tick, float value, int duration, int x1, int y1, int x2, int y2)
+    {
+        vector.x = this.getX(tick, duration, x1, x2);
+        vector.y = this.getY(value, y1, y2);
 
         return vector;
+    }
+
+    protected float getX(float tick, int duration, int x1, int x2)
+    {
+        return MathUtils.clamp((tick / (float) duration) * (x2 - x1) + x1, x1, x2);
+    }
+
+    protected float getY(float value, int y1, int y2)
+    {
+        return (1 - MathUtils.clamp(value, 0, 1)) * (y2 - y1) + y1;
     }
 
     @Override
     public String getDefaultLabel(UIClips clips, T clip)
     {
         Link type = clips.getFactory().getType(clip);
+
         return UIKeys.C_CLIP.get(type).get();
     }
 }

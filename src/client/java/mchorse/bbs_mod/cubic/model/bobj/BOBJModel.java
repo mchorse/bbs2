@@ -10,9 +10,11 @@ import mchorse.bbs_mod.cubic.data.model.ModelGroup;
 import mchorse.bbs_mod.cubic.render.vao.BOBJModelSimpleVAO;
 import mchorse.bbs_mod.cubic.render.vao.BOBJModelVAO;
 import mchorse.bbs_mod.forms.entities.IEntity;
+import mchorse.bbs_mod.utils.joml.Matrices;
 import mchorse.bbs_mod.utils.pose.Pose;
 import mchorse.bbs_mod.utils.pose.PoseTransform;
 import mchorse.bbs_mod.utils.pose.Transform;
+import org.joml.Quaternionf;
 
 import java.util.ArrayList;
 import java.util.Collection;
@@ -115,6 +117,7 @@ public class BOBJModel implements IModel
             if (transform.fix > 0F)
             {
                 bone.transform.lerp(Transform.DEFAULT, transform.fix);
+                bone.orient = null;
             }
 
             // TODO: bone.lighting = transform.lighting;
@@ -122,6 +125,10 @@ public class BOBJModel implements IModel
             bone.transform.translate.add(transform.translate);
             bone.transform.scale.add(transform.scale).sub(1, 1, 1);
             bone.transform.rotate.add(transform.rotate);
+            /* Compose the pose rotation into the orientation quaternion (radians). */
+            Quaternionf delta = Matrices.toQuaternionZYXRadians(transform.rotate.x, transform.rotate.y, transform.rotate.z);
+
+            bone.composeOrient(delta);
         }
     }
 
@@ -181,12 +188,6 @@ public class BOBJModel implements IModel
     }
 
     @Override
-    public Collection<BOBJBone> getAllBOBJBones()
-    {
-        return Collections.unmodifiableList(this.armature.orderedBones);
-    }
-
-    @Override
     public Collection<String> getAdjacentGroups(String groupName)
     {
         List<String> groups = new ArrayList<>();
@@ -239,6 +240,14 @@ public class BOBJModel implements IModel
         BOBJBone bone = this.armature.bones.get(key);
 
         return bone == null ? "" : bone.parent;
+    }
+
+    @Override
+    public String getGroupDisplayName(String key)
+    {
+        BOBJBone bone = this.armature.bones.get(key);
+
+        return bone == null || bone.displayName == null ? key : bone.displayName;
     }
 
     @Override

@@ -5,7 +5,6 @@ import mchorse.bbs_mod.BBSModClient;
 import mchorse.bbs_mod.BBSSettings;
 import mchorse.bbs_mod.client.BBSRendering;
 import mchorse.bbs_mod.client.BBSShaders;
-import mchorse.bbs_mod.client.renderer.entity.ActorEntityRenderer;
 import mchorse.bbs_mod.cubic.ModelInstance;
 import mchorse.bbs_mod.cubic.animation.ActionsConfig;
 import mchorse.bbs_mod.cubic.animation.Animator;
@@ -13,15 +12,14 @@ import mchorse.bbs_mod.cubic.animation.IAnimator;
 import mchorse.bbs_mod.cubic.animation.ProceduralAnimator;
 import mchorse.bbs_mod.cubic.data.model.ModelGroup;
 import mchorse.bbs_mod.cubic.ik.ModelIKDebug;
+import mchorse.bbs_mod.cubic.ik.ModelIKPhantoms;
 import mchorse.bbs_mod.cubic.ik.ModelIKRuntime;
 import mchorse.bbs_mod.cubic.constraints.ModelConstraintsRuntime;
 import mchorse.bbs_mod.cubic.physics.ModelPhysicsDebug;
 import mchorse.bbs_mod.cubic.physics.ModelPhysicsRuntime;
 import mchorse.bbs_mod.cubic.model.ArmorSlot;
 import mchorse.bbs_mod.cubic.model.ArmorType;
-import mchorse.bbs_mod.cubic.model.bobj.BOBJModel;
 import mchorse.bbs_mod.data.types.MapType;
-import mchorse.bbs_mod.forms.CustomVertexConsumerProvider;
 import mchorse.bbs_mod.forms.FormUtilsClient;
 import mchorse.bbs_mod.forms.ITickable;
 import mchorse.bbs_mod.forms.entities.IEntity;
@@ -30,12 +28,11 @@ import mchorse.bbs_mod.forms.forms.BodyPart;
 import mchorse.bbs_mod.forms.forms.Form;
 import mchorse.bbs_mod.forms.forms.ModelForm;
 import mchorse.bbs_mod.forms.renderers.utils.FormColorBlend;
+import mchorse.bbs_mod.graphics.RenderStates;
 import mchorse.bbs_mod.forms.renderers.utils.MatrixCache;
 import mchorse.bbs_mod.ui.utils.pose.PoseBones;
 import mchorse.bbs_mod.forms.renderers.utils.MatrixCacheEntry;
-import mchorse.bbs_mod.math.Operation;
 import mchorse.bbs_mod.resources.Link;
-import mchorse.bbs_mod.settings.values.core.ValuePose;
 import mchorse.bbs_mod.ui.framework.UIContext;
 import mchorse.bbs_mod.ui.framework.elements.utils.StencilMap;
 import mchorse.bbs_mod.utils.MathUtils;
@@ -44,7 +41,6 @@ import mchorse.bbs_mod.utils.StringUtils;
 import mchorse.bbs_mod.utils.colors.Color;
 import mchorse.bbs_mod.utils.joml.Vectors;
 import mchorse.bbs_mod.utils.pose.Pose;
-import mchorse.bbs_mod.utils.pose.PoseTransform;
 import net.minecraft.client.MinecraftClient;
 import net.minecraft.client.gl.ShaderProgram;
 import net.minecraft.client.network.AbstractClientPlayerEntity;
@@ -54,13 +50,10 @@ import net.minecraft.client.render.OverlayTexture;
 import net.minecraft.client.render.model.json.ModelTransformationMode;
 import net.minecraft.client.util.math.MatrixStack;
 import net.minecraft.entity.EquipmentSlot;
-import net.minecraft.item.ItemStack;
-import net.minecraft.item.Items;
 import net.minecraft.util.Hand;
 import net.minecraft.util.math.RotationAxis;
 import org.joml.Vector3f;
 import org.joml.Matrix4f;
-import org.lwjgl.opengl.GL11;
 
 import java.util.ArrayList;
 import java.util.Collections;
@@ -100,7 +93,7 @@ public class ModelFormRenderer extends FormRenderer<ModelForm> implements ITicka
 
         if (model != null)
         {
-            stack.scale(model.scale.x, model.scale.y, model.scale.z);
+            stack.scale(model.getScale().x, model.getScale().y, model.getScale().z);
         }
     }
 
@@ -113,7 +106,7 @@ public class ModelFormRenderer extends FormRenderer<ModelForm> implements ITicka
 
         if (model != null)
         {
-            matrix.scale(model.scale.x, model.scale.y, model.scale.z);
+            matrix.scale(model.getScale().x, model.getScale().y, model.getScale().z);
         }
     }
 
@@ -160,39 +153,7 @@ public class ModelFormRenderer extends FormRenderer<ModelForm> implements ITicka
 
     public Pose getPose()
     {
-        Pose pose = this.form.pose.get().copy();
-        Pose overlay = this.form.poseOverlay.get();
-
-        this.applyPose(pose, overlay);
-
-        for (ValuePose newPose : this.form.additionalOverlays)
-        {
-            this.applyPose(pose, newPose.get());
-        }
-
-        return pose;
-    }
-
-    private void applyPose(Pose targetPose, Pose pose)
-    {
-        for (Map.Entry<String, PoseTransform> entry : pose.transforms.entrySet())
-        {
-            PoseTransform poseTransform = targetPose.get(entry.getKey());
-            PoseTransform value = entry.getValue();
-
-            if (!Operation.equals(value.fix, 0))
-            {
-                poseTransform.translate.lerp(value.translate, value.fix);
-                poseTransform.scale.lerp(value.scale, value.fix);
-                poseTransform.rotate.lerp(value.rotate, value.fix);
-            }
-            else
-            {
-                poseTransform.translate.add(value.translate);
-                poseTransform.scale.add(value.scale).sub(1, 1, 1);
-                poseTransform.rotate.add(value.rotate);
-            }
-        }
+        return this.form.pose.get().copy();
     }
 
     public void resetAnimator()
@@ -220,7 +181,7 @@ public class ModelFormRenderer extends FormRenderer<ModelForm> implements ITicka
             return;
         }
 
-        this.animator = model.procedural ? new ProceduralAnimator() : new Animator();
+        this.animator = model.config.procedural.get() ? new ProceduralAnimator() : new Animator();
         this.animator.setup(model, actionsConfig, false);
 
         this.lastConfigs = new ActionsConfig();
@@ -238,10 +199,18 @@ public class ModelFormRenderer extends FormRenderer<ModelForm> implements ITicka
             return Collections.emptyList();
         }
 
-        List<String> bones = new ArrayList<>(model.model.getGroupKeysInHierarchyOrder());
-        bones.removeIf((bone) -> PoseBones.isHidden(model.disabledBones, bone));
+        List<String> bones = new ArrayList<>(model.model.getSortedGroupKeysInHierarchyOrder());
+        bones.removeIf((bone) -> PoseBones.isHidden(model.config.bones, bone));
 
         return bones;
+    }
+
+    @Override
+    public String getBoneDisplayName(String bone)
+    {
+        ModelInstance model = this.getModel();
+
+        return model == null || model.model == null ? bone : model.model.getGroupDisplayName(bone);
     }
 
     @Override
@@ -264,10 +233,10 @@ public class ModelFormRenderer extends FormRenderer<ModelForm> implements ITicka
             this.applyTransforms(uiMatrix, context.getTransition());
 
             Link link = this.form.texture.get();
-            Link texture = link == null ? model.texture : link;
+            Link texture = link == null ? model.getTexture() : link;
             Color contextColor = Color.white();
             Color formColor = this.form.color.get();
-            float scale = this.form.uiScale.get() * model.uiScale;
+            float scale = this.form.uiScale.get() * model.config.uiScale.get();
 
             model.model.resetPose();
 
@@ -278,7 +247,7 @@ public class ModelFormRenderer extends FormRenderer<ModelForm> implements ITicka
             stack.scale(scale, scale, scale);
 
             BBSModClient.getTextures().bindTexture(texture);
-            RenderSystem.depthFunc(GL11.GL_LEQUAL);
+            RenderStates.depthLequal();
 
             Supplier<ShaderProgram> mainShader = (BBSRendering.isIrisShadersEnabled() && BBSRendering.isRenderingWorld()) || !model.isVAORendered()
                 ? GameRenderer::getRenderTypeEntityTranslucentCullProgram
@@ -299,7 +268,7 @@ public class ModelFormRenderer extends FormRenderer<ModelForm> implements ITicka
             stack.pop();
             stack.pop();
 
-            RenderSystem.depthFunc(GL11.GL_ALWAYS);
+            RenderStates.depthAlways();
         }
     }
 
@@ -313,7 +282,7 @@ public class ModelFormRenderer extends FormRenderer<ModelForm> implements ITicka
         FormColorBlend.BlendMode blendMode = additive ? FormColorBlend.BlendMode.BRIGHTEN : FormColorBlend.BlendMode.MULTIPLY;
         FormColorBlend.blend(finalColor, formColor, blendMode);
 
-        if (!model.culling)
+        if (!model.config.culling.get())
         {
             RenderSystem.disableCull();
         }
@@ -349,7 +318,7 @@ public class ModelFormRenderer extends FormRenderer<ModelForm> implements ITicka
 
         if (defaultTexture == null)
         {
-            defaultTexture = model.texture;
+            defaultTexture = model.getTexture();
         }
 
         final Link resolvedDefault = defaultTexture;
@@ -360,7 +329,8 @@ public class ModelFormRenderer extends FormRenderer<ModelForm> implements ITicka
          * is the Default ambiguous - it's hidden in the editor then and must not affect them here either,
          * so they fall back to the model base texture. */
         final boolean ignoreMaterials = model.materials.size() <= 1;
-        final Link materialFallback = ignoreMaterials ? resolvedDefault : model.texture;
+        final Link materialFallback = ignoreMaterials ? resolvedDefault : model.getTexture();
+        model.setPhantomGroupsVisible(false);
 
         model.render(newStack, program, finalColor, light, overlay, stencilMap, this.form.shapeKeys.get(), (material) ->
         {
@@ -369,8 +339,9 @@ public class ModelFormRenderer extends FormRenderer<ModelForm> implements ITicka
                 return resolvedDefault;
             }
 
-            /* Resolution order: animated per-material track > editor-picked static per-material
-             * texture > the material's loaded default (folder/Kd) > the model base texture. */
+            /* Resolution order: animation state override > the per-material texture property
+             * (its animated track's value at the playhead, else the editor-picked static one)
+             * > the material's loaded default (folder/Kd) > the model base texture. */
             Link override = this.form.materialTextureOverrides.get(material);
 
             if (override != null)
@@ -388,6 +359,12 @@ public class ModelFormRenderer extends FormRenderer<ModelForm> implements ITicka
             return model.getMaterialTexture(material, materialFallback);
         });
 
+        /* Before the IK wires: phantoms are depth-tested geometry, the wires draw on top. */
+        if (stencilMap == null && !this.renderingArm && ModelIKDebug.enabled)
+        {
+            ModelIKPhantoms.render(newStack, model);
+        }
+
         if (stencilMap == null && !this.renderingArm && ModelIKDebug.enabled && this.form != null && this.form.ik.get() instanceof MapType ikMap)
         {
             ModelIKDebug.render(newStack, model.model, ikMap, "");
@@ -395,14 +372,14 @@ public class ModelFormRenderer extends FormRenderer<ModelForm> implements ITicka
 
         if (stencilMap == null && !this.renderingArm && ModelPhysicsDebug.enabled && this.form != null && this.form.physics.get() instanceof MapType physicsMap)
         {
-            ModelPhysicsDebug.render(newStack, model.model, physicsMap, "");
+            ModelPhysicsDebug.render(newStack, model.model, physicsMap, target.getAge(), "");
         }
 
         gameRenderer.getLightmapTextureManager().disable();
         gameRenderer.getOverlayTexture().teardownOverlayColor();
         RenderSystem.disableBlend();
 
-        if (!model.culling)
+        if (!model.config.culling.get())
         {
             RenderSystem.enableCull();
         }
@@ -412,12 +389,12 @@ public class ModelFormRenderer extends FormRenderer<ModelForm> implements ITicka
 
         if (stencilMap == null)
         {
-            this.renderItems(target, model, stack, EquipmentSlot.MAINHAND, ModelTransformationMode.THIRD_PERSON_RIGHT_HAND, model.itemsMain, finalColor, overlay, light);
-            this.renderItems(target, model, stack, EquipmentSlot.OFFHAND, ModelTransformationMode.THIRD_PERSON_LEFT_HAND, model.itemsOff, finalColor, overlay, light);
+            ModelEquipmentRenderer.renderItems(this.bones, stack, target, model, EquipmentSlot.MAINHAND, ModelTransformationMode.THIRD_PERSON_RIGHT_HAND, model.config.itemsMain.getSlots(), finalColor, overlay, light);
+            ModelEquipmentRenderer.renderItems(this.bones, stack, target, model, EquipmentSlot.OFFHAND, ModelTransformationMode.THIRD_PERSON_LEFT_HAND, model.config.itemsOff.getSlots(), finalColor, overlay, light);
 
-            for (Map.Entry<ArmorType, ArmorSlot> entry : model.armorSlots.entrySet())
+            for (Map.Entry<ArmorType, ArmorSlot> entry : model.getArmorSlots().entrySet())
             {
-                this.renderArmor(target, stack, entry.getKey(), entry.getValue(), finalColor, overlay, light);
+                ModelEquipmentRenderer.renderArmor(this.bones, stack, target, entry.getKey(), entry.getValue(), light);
             }
         }
     }
@@ -501,86 +478,6 @@ public class ModelFormRenderer extends FormRenderer<ModelForm> implements ITicka
         ModelConstraintsRuntime.apply(model);
     }
 
-    private void renderArmor(IEntity target, MatrixStack stack, ArmorType type, ArmorSlot armorSlot, Color color, int overlay, int light)
-    {
-        Matrix4f matrix = this.bones.get(armorSlot.group).matrix();
-
-        if (matrix != null)
-        {
-            CustomVertexConsumerProvider consumers = FormUtilsClient.getProvider();
-
-            stack.push();
-            MatrixStackUtils.multiply(stack, matrix);
-            MatrixStackUtils.applyTransform(stack, armorSlot.transform);
-            stack.multiply(RotationAxis.POSITIVE_X.rotationDegrees(180F));
-
-            CustomVertexConsumerProvider.hijackVertexFormat((l) -> RenderSystem.enableBlend());
-
-            ActorEntityRenderer.armorRenderer.renderArmorSlot(stack, consumers, target, type.slot, type, light);
-            consumers.draw();
-
-            CustomVertexConsumerProvider.clearRunnables();
-
-            stack.pop();
-
-            RenderSystem.enableBlend();
-            RenderSystem.enableDepthTest();
-        }
-    }
-
-    private void renderItems(IEntity target, ModelInstance model, MatrixStack stack, EquipmentSlot slot, ModelTransformationMode mode, List<ArmorSlot> items, Color color, int overlay, int light)
-    {
-        ItemStack itemStack = target.getEquipmentStack(slot);
-
-        if (itemStack != null && itemStack.isEmpty())
-        {
-            return;
-        }
-
-        for (ArmorSlot armorSlot : items)
-        {
-            Matrix4f matrix = this.bones.get(armorSlot.group).matrix();
-
-            if (matrix != null)
-            {
-                CustomVertexConsumerProvider consumers = FormUtilsClient.getProvider();
-
-                stack.push();
-                MatrixStackUtils.multiply(stack, matrix);
-                stack.multiply(RotationAxis.POSITIVE_X.rotationDegrees(90F));
-                stack.multiply(RotationAxis.POSITIVE_Y.rotationDegrees(180F));
-                stack.translate(0F, 0.125F, 0F);
-                MatrixStackUtils.applyTransform(stack, armorSlot.transform);
-
-                CustomVertexConsumerProvider.hijackVertexFormat((l) -> RenderSystem.enableBlend());
-
-                consumers.setSubstitute(BBSRendering.getColorConsumer(color));
-
-                /* For some reason, due to Sodium and my color consumer, in some cases items like Trident,
-                 * shield, etc. not get rendered, but if in another arm there is another item, it does render...
-                 * So, I render a 0 size oak button to circumvent that bug! */
-                if (model.model instanceof BOBJModel)
-                {
-                    stack.push();
-                    stack.scale(0F, 0F, 0F);
-                    MinecraftClient.getInstance().getItemRenderer().renderItem(null, new ItemStack(Items.OAK_BUTTON), mode, mode == ModelTransformationMode.THIRD_PERSON_LEFT_HAND, stack, consumers, target.getWorld(), light, overlay, 0);
-                    consumers.draw();
-                    stack.pop();
-                }
-
-                MinecraftClient.getInstance().getItemRenderer().renderItem(null, itemStack, mode, mode == ModelTransformationMode.THIRD_PERSON_LEFT_HAND, stack, consumers, target.getWorld(), light, overlay, 0);
-                consumers.draw();
-                consumers.setSubstitute(null);
-
-                CustomVertexConsumerProvider.clearRunnables();
-
-                stack.pop();
-
-                RenderSystem.enableDepthTest();
-            }
-        }
-    }
-
     @Override
     public boolean renderArm(MatrixStack matrices, int light, AbstractClientPlayerEntity player, Hand hand)
     {
@@ -588,7 +485,7 @@ public class ModelFormRenderer extends FormRenderer<ModelForm> implements ITicka
 
         if (this.animator != null && model != null)
         {
-            ArmorSlot slot = hand == Hand.MAIN_HAND ? model.fpMain : model.fpOffhand;
+            ArmorSlot slot = hand == Hand.MAIN_HAND ? model.config.fpMain.get() : model.config.fpOffhand.get();
 
             if (slot == null)
             {
@@ -596,7 +493,7 @@ public class ModelFormRenderer extends FormRenderer<ModelForm> implements ITicka
             }
 
             Link link = this.form.texture.get();
-            Link texture = link == null ? model.texture : link;
+            Link texture = link == null ? model.getTexture() : link;
             Color contextColor = Color.white();
             Color formColor = this.form.color.get();
 
@@ -671,7 +568,7 @@ public class ModelFormRenderer extends FormRenderer<ModelForm> implements ITicka
         if (this.animator != null && model != null)
         {
             Link link = this.form.texture.get();
-            Link texture = link == null ? model.texture : link;
+            Link texture = link == null ? model.getTexture() : link;
             Color contextColor = new Color().set(context.color, true);
             Color formColor = this.form.color.get();
             boolean additive = this.form.additiveColor.get();
@@ -716,6 +613,11 @@ public class ModelFormRenderer extends FormRenderer<ModelForm> implements ITicka
 
         model.fillStencilMap(context.stencilMap, this.form);
 
+        if (ModelIKDebug.enabled)
+        {
+            ModelIKPhantoms.renderStencil(context.stack, model, context.stencilMap, this.form);
+        }
+
         if (ModelIKDebug.enabled && this.form != null && this.form.ik.get() instanceof MapType ikMap)
         {
             ModelIKDebug.renderStencil(context.stack, model.model, ikMap, context.stencilMap, this.form);
@@ -729,7 +631,6 @@ public class ModelFormRenderer extends FormRenderer<ModelForm> implements ITicka
 
     private void captureMatrices(ModelInstance model)
     {
-        /* this.bones.clear()? */
         model.captureMatrices(this.bones);
     }
 
@@ -747,6 +648,7 @@ public class ModelFormRenderer extends FormRenderer<ModelForm> implements ITicka
             Matrix4f matrix = this.bones.get(part.bone.get()).matrix();
 
             context.stack.push();
+
             if (context.world != null)
             {
                 context.world.push();
@@ -755,6 +657,7 @@ public class ModelFormRenderer extends FormRenderer<ModelForm> implements ITicka
             if (matrix != null)
             {
                 MatrixStackUtils.multiply(context.stack, matrix);
+
                 if (context.world != null)
                 {
                     MatrixStackUtils.multiply(context.world, matrix);
@@ -763,6 +666,7 @@ public class ModelFormRenderer extends FormRenderer<ModelForm> implements ITicka
             else
             {
                 context.stack.multiply(RotationAxis.POSITIVE_Y.rotation(MathUtils.PI));
+
                 if (context.world != null)
                 {
                     context.world.multiply(RotationAxis.POSITIVE_Y.rotation(MathUtils.PI));
@@ -772,6 +676,7 @@ public class ModelFormRenderer extends FormRenderer<ModelForm> implements ITicka
             this.renderBodyPart(part, context);
 
             context.stack.pop();
+
             if (context.world != null)
             {
                 context.world.pop();
@@ -780,6 +685,7 @@ public class ModelFormRenderer extends FormRenderer<ModelForm> implements ITicka
 
         this.bones.clear();
         context.stack.pop();
+
         if (context.world != null)
         {
             context.world.pop();
@@ -804,7 +710,6 @@ public class ModelFormRenderer extends FormRenderer<ModelForm> implements ITicka
 
         matrices.put(prefix, mm, oo);
 
-        /* Collect bones and add them to matrix list */
         if (this.animator != null && model != null)
         {
             model.model.resetPose();
@@ -812,12 +717,6 @@ public class ModelFormRenderer extends FormRenderer<ModelForm> implements ITicka
             this.animator.applyActions(entity, model, transition);
             model.model.applyPose(this.getPose());
 
-            /* Solve IK here too, so a bone anchored to an IK-driven bone (a head pinned to
-             * body_upper) rides the solved pose — these matrices feed the anchor system, the
-             * gizmo and trackers, which otherwise see the FK-only pose the render path moved
-             * past. The live-drag world-space target overrides need a base transform this
-             * local pass doesn't carry, so the config/`ik`-track solve runs (controllers
-             * keyed into the pose are already baked in and reached). */
             model.form = this.form;
             ModelIKRuntime.apply(model, null, null);
 
@@ -845,7 +744,6 @@ public class ModelFormRenderer extends FormRenderer<ModelForm> implements ITicka
 
         int i = 0;
 
-        /* Recursively do the same thing with body parts */
         for (BodyPart part : this.form.parts.getAllTyped())
         {
             Form form = part.getForm();
@@ -880,12 +778,6 @@ public class ModelFormRenderer extends FormRenderer<ModelForm> implements ITicka
         this.bones.clear();
     }
 
-    /**
-     * Form-local displacement that drags the shadow under the model's perceived position: how far the
-     * model has moved from its bind pose, counting BOTH the form's own transform (its keyframes) and
-     * the anchor bone's root motion. Falls back to the base form-transform displacement when there's
-     * no model or no anchor bone, so every form still shifts its shadow by its transform.
-     */
     @Override
     public Vector3f getShadowDisplacement(IEntity entity, float transition)
     {
@@ -914,12 +806,6 @@ public class ModelFormRenderer extends FormRenderer<ModelForm> implements ITicka
         return current.sub(rest);
     }
 
-    /**
-     * Capture a bone's origin translation in form-local space, either in the current animated pose
-     * ({@code rest = false}) or the model's rest/bind pose ({@code rest = true}). Mirrors the root-form
-     * portion of {@link #collectMatrices} so both samples share the same frame and the form's own
-     * transform cancels out when they are subtracted.
-     */
     private Vector3f sampleBoneOrigin(IEntity entity, float transition, String bone, boolean rest)
     {
         ModelInstance model = this.getModel();
@@ -933,14 +819,9 @@ public class ModelFormRenderer extends FormRenderer<ModelForm> implements ITicka
 
         stack.push();
 
-        /* The current sample includes the form's own transform (so its keyframes move the shadow); the
-         * rest sample omits it and stays in the bind pose, so subtracting the two yields the full
-         * displacement of the model from rest — form transform plus anchor-bone root motion. The
-         * model's default scale is static, though, so it must be applied to BOTH samples or it won't
-         * cancel and the bind pose ends up at a different height (a constant ~1/16 shadow sink). */
         if (rest)
         {
-            stack.scale(model.scale.x, model.scale.y, model.scale.z);
+            stack.scale(model.getScale().x, model.getScale().y, model.getScale().z);
         }
         else
         {

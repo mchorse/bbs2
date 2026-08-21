@@ -3,6 +3,7 @@ package mchorse.bbs_mod.film;
 import mchorse.bbs_mod.BBSModClient;
 import mchorse.bbs_mod.camera.clips.CameraClipContext;
 import mchorse.bbs_mod.camera.clips.misc.AudioClientClip;
+import mchorse.bbs_mod.camera.data.Point;
 import mchorse.bbs_mod.camera.data.Position;
 import mchorse.bbs_mod.utils.clips.Clip;
 import net.fabricmc.fabric.api.client.rendering.v1.WorldRenderContext;
@@ -27,6 +28,11 @@ public class WorldFilmController extends BaseFilmController
         this.duration = film.camera.calculateDuration();
         this.context = new CameraClipContext();
         this.context.clips = film.camera;
+    }
+
+    public CameraClipContext getContext()
+    {
+        return this.context;
     }
 
     @Override
@@ -71,6 +77,11 @@ public class WorldFilmController extends BaseFilmController
             return;
         }
 
+        /* Camera clips run in film space; this.position is kept in world space
+         * between frames (it feeds e.g. the recording camera preview) */
+        Point relative = this.film.relativeCoordinates.get();
+
+        this.position.point.subtract(relative);
         this.context.clipData.clear();
         this.context.setup(tick, context.tickDelta());
 
@@ -79,6 +90,7 @@ public class WorldFilmController extends BaseFilmController
             this.context.apply(clip, this.position);
         }
 
+        this.position.point.add(relative);
         this.context.currentLayer = 0;
 
         AudioClientClip.manageSounds(this.context);

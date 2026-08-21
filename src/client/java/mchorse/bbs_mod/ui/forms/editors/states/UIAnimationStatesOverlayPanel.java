@@ -7,6 +7,8 @@ import mchorse.bbs_mod.l10n.keys.IKey;
 import mchorse.bbs_mod.ui.UIKeys;
 import mchorse.bbs_mod.ui.framework.elements.UIScrollView;
 import mchorse.bbs_mod.ui.framework.elements.buttons.UIToggle;
+import mchorse.bbs_mod.ui.framework.elements.context.UISimpleBarContextMenu;
+import mchorse.bbs_mod.ui.utils.context.UICrudContextMenu;
 import mchorse.bbs_mod.ui.framework.elements.input.UIKeybind;
 import mchorse.bbs_mod.ui.framework.elements.input.UITrackpad;
 import mchorse.bbs_mod.ui.framework.elements.input.list.UIList;
@@ -14,12 +16,10 @@ import mchorse.bbs_mod.ui.framework.elements.input.text.UITextbox;
 import mchorse.bbs_mod.ui.framework.elements.overlay.UIOverlayPanel;
 import mchorse.bbs_mod.ui.utils.UIConstants;
 import mchorse.bbs_mod.ui.utils.UI;
-import mchorse.bbs_mod.ui.utils.icons.Icons;
 import mchorse.bbs_mod.ui.utils.keys.KeyCombo;
 import mchorse.bbs_mod.ui.utils.presets.UICopyPasteController;
 import mchorse.bbs_mod.ui.utils.presets.UIPresetContextMenu;
 import mchorse.bbs_mod.utils.CollectionUtils;
-import mchorse.bbs_mod.utils.colors.Colors;
 import mchorse.bbs_mod.utils.presets.PresetManager;
 
 import java.util.Arrays;
@@ -80,14 +80,18 @@ public class UIAnimationStatesOverlayPanel extends UIOverlayPanel
         this.list = new UIAnimationStateList((l) -> this.pickItem(l.get(0), false));
         this.list.context((menu) ->
         {
-            menu.custom(new UIPresetContextMenu(this.copyPasteController)
-                .labels(UIKeys.FORMS_EDITOR_STATES_MANAGER_CONTEXT_COPY, UIKeys.FORMS_EDITOR_STATES_MANAGER_CONTEXT_PASTE));
-            menu.action(Icons.ADD, UIKeys.FORMS_EDITOR_STATES_MANAGER_CONTEXT_ADD, this::addState);
+            UISimpleBarContextMenu bar = new UISimpleBarContextMenu();
+            UICrudContextMenu crud = UICrudContextMenu.attach(bar)
+                .add(UIKeys.FORMS_EDITOR_STATES_MANAGER_CONTEXT_ADD, this::addState);
 
             if (!this.list.getList().isEmpty())
             {
-                menu.action(Icons.REMOVE, UIKeys.FORMS_EDITOR_STATES_MANAGER_CONTEXT_REMOVE, Colors.NEGATIVE, this::removeState);
+                crud.remove(UIKeys.FORMS_EDITOR_STATES_MANAGER_CONTEXT_REMOVE, this::removeState);
             }
+
+            UIPresetContextMenu.attach(bar, this.copyPasteController)
+                .labels(UIKeys.FORMS_EDITOR_STATES_MANAGER_CONTEXT_COPY, UIKeys.FORMS_EDITOR_STATES_MANAGER_CONTEXT_PASTE);
+            menu.custom(bar);
         });
         this.list.background();
 
@@ -120,6 +124,12 @@ public class UIAnimationStatesOverlayPanel extends UIOverlayPanel
         this.content.add(this.editor, this.list);
 
         this.pickItem(this.list.getCurrentFirst(), false);
+    }
+
+    @Override
+    public void applyDefaultSize()
+    {
+        this.w(280).h(0.5F);
     }
 
     protected void addState()

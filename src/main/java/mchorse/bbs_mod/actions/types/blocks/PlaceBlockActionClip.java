@@ -26,7 +26,7 @@ public class PlaceBlockActionClip extends BlockActionClip
     @Override
     public void applyAction(LivingEntity actor, SuperFakePlayer player, Film film, Replay replay, int tick)
     {
-        BlockPos pos = new BlockPos(this.x.get(), this.y.get(), this.z.get());
+        BlockPos pos = this.getWorldBlockPos(film);
 
         if (this.state.get().getBlock() == Blocks.AIR)
         {

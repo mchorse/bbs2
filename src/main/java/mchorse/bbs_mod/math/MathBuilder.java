@@ -243,7 +243,7 @@ public class MathBuilder
                 }
 
                 /* Push buffer and operator */
-                if (buffer.length() > 0)
+                if (!buffer.isEmpty())
                 {
                     symbols.add(buffer.toString());
                     buffer = new StringBuilder();
@@ -262,7 +262,7 @@ public class MathBuilder
             else if (s.equals("("))
             {
                 /* Push a list of symbols */
-                if (buffer.length() > 0)
+                if (!buffer.isEmpty())
                 {
                     symbols.add(buffer.toString());
                     buffer = new StringBuilder();
@@ -700,6 +700,39 @@ public class MathBuilder
      */
     protected boolean isDecimal(String s)
     {
-        return s.matches("^-?\\d+(\\.\\d+)?$");
+        int c = s == null ? 0 : s.length();
+
+        if (c == 0)
+        {
+            return false;
+        }
+
+        int period = 1;
+
+        for (int i = 0; i < c; i++)
+        {
+            char ch = s.charAt(i);
+
+            if (i == 0 && ch == '-' && c >= 2)
+            {
+                period += 1;
+
+                continue;
+            }
+
+            if (i >= period && i < c - 1 && ch == '.')
+            {
+                period = Integer.MAX_VALUE;
+
+                continue;
+            }
+
+            if (!(ch >= '0' && ch <= '9'))
+            {
+                return false;
+            }
+        }
+
+        return true;
     }
 }

@@ -1,6 +1,6 @@
 package mchorse.bbs_mod.utils.resources;
 
-import mchorse.bbs_mod.utils.IOUtils;
+import mchorse.bbs_mod.utils.FIOUtils;
 import mchorse.bbs_mod.utils.colors.Color;
 import mchorse.bbs_mod.utils.colors.Colors;
 import mchorse.bbs_mod.utils.interps.Lerps;
@@ -27,7 +27,7 @@ public class Pixels
      */
     public static Pixels fromPNGStream(InputStream stream) throws IOException
     {
-        ByteBuffer image = IOUtils.readByteBuffer(stream, 8 * 1024);
+        ByteBuffer image = FIOUtils.readByteBuffer(stream, 8 * 1024);
         ByteBuffer pixels;
         int w;
         int h;
@@ -315,18 +315,6 @@ public class Pixels
                 }
             }
         }
-    }
-
-    public int[] getARGB()
-    {
-        int[] colors = new int[this.width * this.height * 4];
-
-        for (int i = 0, c = this.getCount(); i < c; i++)
-        {
-            colors[i] = this.getColor(i).getARGBColor();
-        }
-
-        return colors;
     }
 
     public Pixels createCopy(int x, int y, int w, int h)

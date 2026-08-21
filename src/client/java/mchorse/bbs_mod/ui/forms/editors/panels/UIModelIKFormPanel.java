@@ -1,6 +1,5 @@
 package mchorse.bbs_mod.ui.forms.editors.panels;
 
-import mchorse.bbs_mod.cubic.ModelInstance;
 import mchorse.bbs_mod.cubic.ik.ModelIKConfig;
 import mchorse.bbs_mod.cubic.ik.ModelIKDebug;
 import mchorse.bbs_mod.cubic.ik.ModelIKIO;
@@ -10,26 +9,26 @@ import mchorse.bbs_mod.forms.renderers.ModelFormRenderer;
 import mchorse.bbs_mod.l10n.keys.IKey;
 import mchorse.bbs_mod.ui.UIKeys;
 import mchorse.bbs_mod.ui.forms.editors.forms.UIForm;
+import mchorse.bbs_mod.ui.forms.editors.panels.widgets.UIModelBoneList;
+import mchorse.bbs_mod.ui.framework.elements.IUITreeEventListener;
+import mchorse.bbs_mod.ui.framework.elements.UIElement;
+import mchorse.bbs_mod.ui.framework.elements.UISection;
 import mchorse.bbs_mod.ui.framework.elements.buttons.UIButton;
 import mchorse.bbs_mod.ui.framework.elements.buttons.UIToggle;
 import mchorse.bbs_mod.ui.framework.elements.input.UITrackpad;
-import mchorse.bbs_mod.ui.framework.elements.input.list.UIStringList;
 import mchorse.bbs_mod.ui.utils.UI;
 import mchorse.bbs_mod.ui.utils.UIConstants;
 import mchorse.bbs_mod.ui.utils.presets.UIDataContextMenu;
-import mchorse.bbs_mod.ui.utils.icons.Icons;
 import mchorse.bbs_mod.utils.pose.ModelIKManager;
 
 import java.util.ArrayList;
-import java.util.Collections;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
-import java.util.function.Consumer;
 
-public class UIModelIKFormPanel extends UIFormPanel<ModelForm>
+public class UIModelIKFormPanel extends UIFormPanel<ModelForm> implements IUITreeEventListener
 {
-    public UIStringList bones;
+    public UIModelBoneList bones;
 
     public UIToggle debug;
     public UIToggle enabled;
@@ -41,10 +40,15 @@ public class UIModelIKFormPanel extends UIFormPanel<ModelForm>
     public UITrackpad softness;
     public UITrackpad weight;
     public UIToggle tipRotation;
+    public UIToggle depenetrate;
+
+    private UISection settings;
+    private UIElement chainFields;
+    private UIElement poleFields;
+    private UIElement tuningFields;
 
     private String selectedBone = "";
     private Map<String, IKData> ikData = new HashMap<>();
-    private String presetGroup = "";
     private boolean syncingUI;
 
     private static class IKData
@@ -58,19 +62,19 @@ public class UIModelIKFormPanel extends UIFormPanel<ModelForm>
         public float weight = ModelIKConfig.DEFAULT_WEIGHT;
         public boolean enabled = true;
         public boolean tipRotation = ModelIKConfig.DEFAULT_TIP_ROTATION;
+        public boolean depenetrate = ModelIKConfig.DEFAULT_DEPENETRATE;
     }
 
     public UIModelIKFormPanel(UIForm editor)
     {
         super(editor);
 
-        this.bones = new UIStringList((l) ->
+        this.bones = new UIModelBoneList((bone) ->
         {
-            this.selectedBone = l.isEmpty() ? "" : l.get(0);
+            this.selectedBone = bone;
             this.updateLabels();
         });
-        this.bones.background().h(UIConstants.LIST_ITEM_HEIGHT * 8);
-        this.bones.context(() -> new UIDataContextMenu(ModelIKManager.INSTANCE, this.presetGroup, this::toPresetData, this::applyPresetData).tooltips("_CopyModelIK",
+        this.bones.context(() -> new UIDataContextMenu(ModelIKManager.INSTANCE, this.bones.getPresetGroup(), this::toPresetData, this::applyPresetData).tooltips("_CopyModelIK",
             UIKeys.FORMS_EDITORS_MODEL_IK_CONTEXT_COPY,
             UIKeys.FORMS_EDITORS_MODEL_IK_CONTEXT_PASTE,
             UIKeys.FORMS_EDITORS_MODEL_IK_CONTEXT_RESET,
@@ -99,7 +103,7 @@ public class UIModelIKFormPanel extends UIFormPanel<ModelForm>
             if (this.selectedBone.isEmpty()) return;
 
             IKData data = this.getOrCreateData(this.selectedBone);
-            this.openBoneMenu(data.target, (bone) ->
+            this.bones.openPickMenu(data.target, (bone) ->
             {
                 data.target = bone;
                 this.updateLabels();
@@ -139,7 +143,7 @@ public class UIModelIKFormPanel extends UIFormPanel<ModelForm>
             if (this.selectedBone.isEmpty()) return;
 
             IKData data = this.getOrCreateData(this.selectedBone);
-            this.openBoneMenu(data.poleTarget, (bone) ->
+            this.bones.openPickMenu(data.poleTarget, (bone) ->
             {
                 data.poleTarget = bone;
                 this.updateLabels();
@@ -201,25 +205,100 @@ public class UIModelIKFormPanel extends UIFormPanel<ModelForm>
             this.commitChanges();
         });
 
-        this.options.add(
-            this.debug,
-            UI.label(UIKeys.FORMS_EDITORS_MODEL_IK_BONES),
-            this.bones,
-            UI.label(UIKeys.FORMS_EDITORS_MODEL_IK_SETTINGS).background().marginTop(UIConstants.SECTION_GAP),
-            this.enabled,
+        this.depenetrate = new UIToggle(UIKeys.FORMS_EDITORS_MODEL_IK_DEPENETRATE, (b) ->
+        {
+            if (this.syncingUI || this.selectedBone.isEmpty())
+            {
+                return;
+            }
+
+            IKData data = this.getOrCreateData(this.selectedBone);
+            data.depenetrate = b.getValue();
+            this.commitChanges();
+        });
+        this.depenetrate.tooltip(UIKeys.FORMS_EDITORS_MODEL_IK_DEPENETRATE_TOOLTIP);
+
+        /* The settings below "Enable IK" only mean anything for a bone that has IK switched on, and
+         * the pole pair only while the pole is used. They are grouped so those states can drop the
+         * whole group out of the layout instead of leaving a stack of dead fields behind. */
+        this.chainFields = UI.column(
             this.target,
             UI.label(UIKeys.FORMS_EDITORS_MODEL_IK_CHAIN_LENGTH).marginTop(UIConstants.SECTION_GAP),
             this.chainLength,
-            this.pole,
+            this.pole
+        );
+        this.poleFields = UI.column(
             this.poleTarget,
             UI.label(UIKeys.FORMS_EDITORS_MODEL_IK_POLE_ANGLE).marginTop(UIConstants.SECTION_GAP),
-            this.poleAngle,
+            this.poleAngle
+        );
+        this.tuningFields = UI.column(
             UI.label(UIKeys.FORMS_EDITORS_MODEL_IK_SOFTNESS).marginTop(UIConstants.SECTION_GAP),
             this.softness,
             UI.label(UIKeys.FORMS_EDITORS_MODEL_IK_WEIGHT).marginTop(UIConstants.SECTION_GAP),
             this.weight,
-            this.tipRotation
+            this.tipRotation,
+            this.depenetrate
         );
+
+        this.settings = new UISection(UIKeys.FORMS_EDITORS_MODEL_IK_SETTINGS);
+        this.settings.rememberAs("form_model_ik_settings");
+
+        this.options.add(
+            this.debug,
+            this.bones,
+            this.settings
+        );
+        this.bones.expandUntil(this.options);
+    }
+
+    /**
+     * Rebuild the settings section for the current state, so an inactive group leaves the layout
+     * rather than sitting there greyed out. "Enable IK" always stays as the section's anchor.
+     */
+    private void updateSettingsFields(boolean active, boolean poleOn)
+    {
+        this.settings.fields.removeAll();
+        this.settings.fields.add(this.enabled);
+
+        if (active)
+        {
+            this.settings.fields.add(this.chainFields);
+
+            if (poleOn)
+            {
+                this.settings.fields.add(this.poleFields);
+            }
+
+            this.settings.fields.add(this.tuningFields);
+        }
+
+        this.options.resize();
+    }
+    @Override
+    protected void onAdd(UIElement parent)
+    {
+        super.onAdd(parent);
+        ModelIKDebug.editing = true;
+    }
+
+    @Override
+    protected void onRemove(UIElement parent)
+    {
+        super.onRemove(parent);
+        ModelIKDebug.editing = false;
+    }
+
+    @Override
+    public void onAddedToTree(UIElement element)
+    {
+        ModelIKDebug.editing = true;
+    }
+
+    @Override
+    public void onRemovedFromTree(UIElement element)
+    {
+        ModelIKDebug.editing = false;
     }
 
     @Override
@@ -227,51 +306,37 @@ public class UIModelIKFormPanel extends UIFormPanel<ModelForm>
     {
         super.startEdit(form);
 
-        ModelInstance model = ModelFormRenderer.getModel(form);
-        this.presetGroup = this.resolvePresetGroup(form, model);
-
-        if (model == null || model.model == null)
+        if (this.bones.setModel(form, ModelFormRenderer.getModel(form)))
         {
-            this.bones.setList(Collections.emptyList());
-            this.bones.deselect();
+            this.setElementsEnabled(true);
+
+            this.load();
+        }
+        else
+        {
             this.selectedBone = "";
             this.ikData.clear();
 
             this.setElementsEnabled(false);
-        }
-        else
-        {
-            List<String> bones = new ArrayList<>(model.model.getGroupKeysInHierarchyOrder());
-            bones.removeIf(model.disabledBones::contains);
-
-            this.bones.setList(bones);
-            this.setElementsEnabled(true);
-
-            this.load();
         }
 
         this.updateLabels();
         this.options.resize();
     }
 
+    /**
+     * Only the list needs switching: every field below it is added by {@link #updateSettingsFields}
+     * exactly when it applies, and "Enable IK" follows the list in {@link #updateLabels}.
+     */
     private void setElementsEnabled(boolean enabled)
     {
         this.bones.setEnabled(enabled);
-        this.enabled.setEnabled(enabled);
-        this.target.setEnabled(enabled);
-        this.chainLength.setEnabled(enabled);
-        this.pole.setEnabled(enabled);
-        this.poleTarget.setEnabled(enabled);
-        this.poleAngle.setEnabled(enabled);
-        this.softness.setEnabled(enabled);
-        this.weight.setEnabled(enabled);
-        this.tipRotation.setEnabled(enabled);
     }
 
     @Override
     public boolean pickBoneInList(String bone)
     {
-        if (bone == null || bone.isEmpty() || !this.bones.getList().contains(bone))
+        if (!this.bones.has(bone))
         {
             return false;
         }
@@ -283,26 +348,10 @@ public class UIModelIKFormPanel extends UIFormPanel<ModelForm>
         return true;
     }
 
-    private void openBoneMenu(String current, Consumer<String> callback)
+    @Override
+    public boolean isAdvancedFormPanel()
     {
-        if (this.bones.getList().isEmpty())
-        {
-            return;
-        }
-
-        this.getContext().replaceContextMenu((menu) ->
-        {
-            boolean none = current == null || current.isEmpty();
-
-            menu.action(Icons.REMOVE, UIKeys.GENERAL_NONE, none, () -> callback.accept(""));
-
-            for (String bone : this.bones.getList())
-            {
-                boolean selected = bone.equals(current);
-
-                menu.action(Icons.LIMB, IKey.constant(bone), selected, () -> callback.accept(bone));
-            }
-        });
+        return true;
     }
 
     private void updateLabels()
@@ -331,6 +380,7 @@ public class UIModelIKFormPanel extends UIFormPanel<ModelForm>
             this.softness.setValue(data == null ? ModelIKConfig.DEFAULT_SOFTNESS : data.softness);
             this.weight.setValue(data == null ? ModelIKConfig.DEFAULT_WEIGHT : data.weight);
             this.tipRotation.setValue(data != null && data.tipRotation);
+            this.depenetrate.setValue(data != null && data.depenetrate);
             this.enabled.setEnabled(this.bones.isEnabled() && !this.selectedBone.isEmpty());
             this.enabled.setValue(active);
         }
@@ -339,14 +389,7 @@ public class UIModelIKFormPanel extends UIFormPanel<ModelForm>
             this.syncingUI = false;
         }
 
-        this.target.setEnabled(canEdit);
-        this.chainLength.setEnabled(canEdit);
-        this.pole.setEnabled(canEdit);
-        this.poleTarget.setEnabled(canEdit && poleOn);
-        this.poleAngle.setEnabled(canEdit && poleOn);
-        this.softness.setEnabled(canEdit);
-        this.weight.setEnabled(canEdit);
-        this.tipRotation.setEnabled(canEdit);
+        this.updateSettingsFields(canEdit, poleOn);
     }
 
     private IKData getOrCreateData(String bone)
@@ -379,7 +422,7 @@ public class UIModelIKFormPanel extends UIFormPanel<ModelForm>
             return;
         }
 
-        List<String> bones = this.bones.getList();
+        List<String> bones = this.bones.getBones();
         boolean filterByBones = bones != null && !bones.isEmpty();
 
         for (ModelIKConfig.Chain chain : config.chains())
@@ -404,13 +447,14 @@ public class UIModelIKFormPanel extends UIFormPanel<ModelForm>
             data.weight = chain.weight();
             data.enabled = chain.enabled();
             data.tipRotation = chain.tipRotation();
+            data.depenetrate = chain.depenetrate();
             this.ikData.put(chain.tip(), data);
         }
     }
 
     private MapType toPresetData()
     {
-        List<String> bones = this.bones.getList();
+        List<String> bones = this.bones.getBones();
         boolean filterByBones = bones != null && !bones.isEmpty();
         List<ModelIKConfig.Chain> out = new ArrayList<>();
 
@@ -434,7 +478,7 @@ public class UIModelIKFormPanel extends UIFormPanel<ModelForm>
                 continue;
             }
 
-            out.add(new ModelIKConfig.Chain(tip, data.target, data.chainLength, data.pole, data.poleTarget, data.poleAngle, data.softness, data.weight, data.enabled, data.tipRotation));
+            out.add(new ModelIKConfig.Chain(tip, data.target, data.chainLength, data.pole, data.poleTarget, data.poleAngle, data.softness, data.weight, data.enabled, data.tipRotation, data.depenetrate));
         }
 
         if (out.isEmpty())
@@ -451,9 +495,9 @@ public class UIModelIKFormPanel extends UIFormPanel<ModelForm>
 
         this.load(ModelIKIO.fromData(map));
 
-        if (current == null || current.isEmpty() || !this.bones.getList().contains(current))
+        if (!this.bones.has(current))
         {
-            current = this.bones.getList().isEmpty() ? "" : this.bones.getList().get(0);
+            current = this.bones.getFirstBone();
         }
 
         this.selectedBone = current;
@@ -480,17 +524,5 @@ public class UIModelIKFormPanel extends UIFormPanel<ModelForm>
 
         MapType map = this.toPresetData();
         this.form.ik.set(map.isEmpty() ? null : map);
-    }
-
-    private String resolvePresetGroup(ModelForm form, ModelInstance model)
-    {
-        String group = model != null ? model.poseGroup : "";
-
-        if (group == null || group.isEmpty())
-        {
-            group = form == null ? "" : form.model.get();
-        }
-
-        return group == null ? "" : group;
     }
 }

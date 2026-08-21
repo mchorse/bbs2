@@ -1,12 +1,12 @@
 package mchorse.bbs_mod.utils;
 
 import mchorse.bbs_mod.BBSMod;
-import mchorse.bbs_mod.BBSModClient;
 import mchorse.bbs_mod.BBSSettings;
 import mchorse.bbs_mod.client.BBSRendering;
-import mchorse.bbs_mod.resources.Link;
 import mchorse.bbs_mod.ui.utils.UIUtils;
 import net.minecraft.client.MinecraftClient;
+import net.minecraft.client.sound.PositionedSoundInstance;
+import net.minecraft.sound.SoundEvents;
 import org.lwjgl.opengl.GL11;
 import org.lwjgl.opengl.GL12;
 import org.lwjgl.opengl.GL30;
@@ -30,29 +30,28 @@ import java.util.concurrent.TimeUnit;
 
 public class VideoRecorder
 {
-    private static final Link RENDER_COMPLETE_SOUND = Link.assets("sounds/render_complete.ogg");
-
     private Process process;
     private WritableByteChannel channel;
     private boolean recording;
 
     private ByteBuffer buffer;
     private int textureId = -1;
-    private int textureWidth;
-    private int textureHeight;
     private int counter;
 
     public int serverTicks;
     public int lastServerTicks;
 
+    /**
+     * How many ticks the integrated server has both simulated and force-loaded the surrounding
+     * chunks for. The render thread blocks until this catches up to {@link #serverTicks} so it
+     * never captures a frame before the server has the terrain ready. Volatile because it is
+     * written on the server thread and polled on the render thread.
+     */
+    public volatile int serverReadyTicks;
+
     public boolean isRecording()
     {
         return this.recording;
-    }
-
-    public int getTextureId()
-    {
-        return this.textureId;
     }
 
     public int getCounter()
@@ -63,9 +62,6 @@ public class VideoRecorder
     private int[] pbos;
     private int pboIndex;
 
-    /**
-     * Start recording the video using ffmpeg
-     */
     public void startRecording(File audioFile, int textureId, int width, int height)
     {
         if (this.recording)
@@ -75,8 +71,6 @@ public class VideoRecorder
 
         this.counter = 0;
         this.textureId = textureId;
-        this.textureWidth = width;
-        this.textureHeight = height;
 
         int size = width * height * 3;
 
@@ -125,11 +119,6 @@ public class VideoRecorder
 
             System.out.println("Recording video with following arguments: " + args);
 
-            /**
-             * macOS reads the frame synchronously straight into {@link #buffer} (see
-             * {@link #recordFrameDirect()}); the asynchronous PBO pipeline below misbehaves
-             * there and produces pitch-black footage, so we only set it up off macOS.
-             */
             if (OS.CURRENT == OS.MACOS)
             {
                 this.pbos = null;
@@ -198,12 +187,9 @@ public class VideoRecorder
             e.printStackTrace();
         }
 
-        this.serverTicks = this.lastServerTicks = 0;
+        this.serverTicks = this.lastServerTicks = this.serverReadyTicks = 0;
     }
 
-    /**
-     * Stop recording
-     */
     public void stopRecording()
     {
         if (!this.recording)
@@ -262,10 +248,7 @@ public class VideoRecorder
 
         if (BBSSettings.videoPlaySoundAfterExport.get())
         {
-            if (BBSModClient.getSounds().play(RENDER_COMPLETE_SOUND) == null)
-            {
-                UIUtils.playClick(0.5F);
-            }
+            MinecraftClient.getInstance().getSoundManager().play(PositionedSoundInstance.master(SoundEvents.BLOCK_BELL_USE, 1F));
         }
 
         if (BBSSettings.videoOpenFolderAfterExport.get())
@@ -274,7 +257,7 @@ public class VideoRecorder
             MinecraftClient.getInstance().execute(() -> UIUtils.openFolder(folder));
         }
 
-        this.serverTicks = this.lastServerTicks = 0;
+        this.serverTicks = this.lastServerTicks = this.serverReadyTicks = 0;
     }
 
     /**
@@ -299,11 +282,6 @@ public class VideoRecorder
         this.counter += 1;
     }
 
-    /**
-     * Asynchronous read-back path (Windows/Linux): {@code glGetTexImage} into a ping-pong
-     * pair of pixel pack buffers, mapping the previously filled buffer to overlap GPU
-     * read-back with the CPU-side write to ffmpeg.
-     */
     private void recordFramePBO()
     {
         try
@@ -336,11 +314,6 @@ public class VideoRecorder
         }
     }
 
-    /**
-     * Synchronous read-back path (macOS): {@code glGetTexImage} straight into {@link #buffer}
-     * and write it to ffmpeg. Simpler and stalls the render thread, but avoids the
-     * pixel-pack-buffer path that renders black on macOS.
-     */
     private void recordFrameDirect()
     {
         this.buffer.clear();
@@ -358,22 +331,5 @@ public class VideoRecorder
         {
             e.printStackTrace();
         }
-    }
-
-    /**
-     * Toggle recording of the video
-     */
-    public void toggleRecording(int textureId, int textureWidth, int textureHeight)
-    {
-        if (this.recording)
-        {
-            this.stopRecording();
-        }
-        else
-        {
-            this.startRecording(null, textureId, textureWidth, textureHeight);
-        }
-
-        UIUtils.playClick();
     }
 }

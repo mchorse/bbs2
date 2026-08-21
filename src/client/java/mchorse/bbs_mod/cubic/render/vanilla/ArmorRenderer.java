@@ -3,45 +3,70 @@ package mchorse.bbs_mod.cubic.render.vanilla;
 import com.google.common.collect.Maps;
 import mchorse.bbs_mod.cubic.model.ArmorType;
 import mchorse.bbs_mod.forms.entities.IEntity;
+import mchorse.bbs_mod.forms.entities.MCEntity;
 import net.minecraft.client.model.ModelPart;
+import net.minecraft.client.network.AbstractClientPlayerEntity;
 import net.minecraft.client.render.OverlayTexture;
 import net.minecraft.client.render.RenderLayer;
 import net.minecraft.client.render.TexturedRenderLayers;
 import net.minecraft.client.render.VertexConsumer;
 import net.minecraft.client.render.VertexConsumerProvider;
+import net.minecraft.client.render.entity.PlayerModelPart;
 import net.minecraft.client.render.entity.model.BipedEntityModel;
+import net.minecraft.client.render.entity.model.ElytraEntityModel;
+import net.minecraft.client.render.item.ItemRenderer;
 import net.minecraft.client.render.model.BakedModelManager;
 import net.minecraft.client.texture.Sprite;
 import net.minecraft.client.texture.SpriteAtlasTexture;
+import net.minecraft.client.util.SkinTextures;
 import net.minecraft.client.util.math.MatrixStack;
 import net.minecraft.entity.EquipmentSlot;
+import net.minecraft.entity.LivingEntity;
 import net.minecraft.item.ArmorItem;
 import net.minecraft.item.ArmorMaterial;
 import net.minecraft.item.DyeableArmorItem;
 import net.minecraft.item.Item;
 import net.minecraft.item.ItemStack;
+import net.minecraft.item.Items;
 import net.minecraft.item.trim.ArmorTrim;
 import net.minecraft.util.Identifier;
+import net.minecraft.util.math.Vec3d;
 
 import java.util.Map;
 
 public class ArmorRenderer
 {
+    private static final Identifier ELYTRA_TEXTURE = new Identifier("textures/entity/elytra.png");
     private static final Map<String, Identifier> ARMOR_TEXTURE_CACHE = Maps.newHashMap();
     private final BipedEntityModel innerModel;
     private final BipedEntityModel outerModel;
+    private final ElytraEntityModel<LivingEntity> elytra;
+    private final ModelPart elytraLeftWing;
+    private final ModelPart elytraRightWing;
     private final SpriteAtlasTexture armorTrimsAtlas;
 
-    public ArmorRenderer(BipedEntityModel innerModel, BipedEntityModel outerModel, BakedModelManager bakery)
+    public ArmorRenderer(BipedEntityModel innerModel, BipedEntityModel outerModel, ModelPart elytraRoot, BakedModelManager bakery)
     {
         this.innerModel = innerModel;
         this.outerModel = outerModel;
+        this.elytra = new ElytraEntityModel<>(elytraRoot);
+        this.elytra.child = false;
+        this.elytraLeftWing = elytraRoot.getChild("left_wing");
+        this.elytraRightWing = elytraRoot.getChild("right_wing");
         this.armorTrimsAtlas = bakery.getAtlas(TexturedRenderLayers.ARMOR_TRIMS_ATLAS_TEXTURE);
     }
 
     public void renderArmorSlot(MatrixStack matrices, VertexConsumerProvider vertexConsumers, IEntity entity, EquipmentSlot armorSlot, ArmorType type, int light)
     {
         ItemStack itemStack = entity.getEquipmentStack(armorSlot);
+
+        if (type == ArmorType.CHEST && itemStack.isOf(Items.ELYTRA))
+        {
+            this.renderElytra(matrices, vertexConsumers, entity, itemStack, light);
+
+            return;
+        }
+
         Item item = itemStack.getItem();
 
         if (item instanceof ArmorItem armorItem)
@@ -88,29 +113,98 @@ public class ArmorRenderer
 
     private ModelPart getPart(BipedEntityModel bipedModel, ArmorType type)
     {
-        switch (type)
+        return switch (type)
         {
-            case HELMET -> {
-                return bipedModel.head;
+            case HELMET -> bipedModel.head;
+            case CHEST, LEGGINGS -> bipedModel.body;
+            case LEFT_ARM -> bipedModel.leftArm;
+            case RIGHT_ARM -> bipedModel.rightArm;
+            case LEFT_LEG, LEFT_BOOT -> bipedModel.leftLeg;
+            case RIGHT_LEG, RIGHT_BOOT -> bipedModel.rightLeg;
+        };
+    }
+
+    private void renderElytra(MatrixStack matrices, VertexConsumerProvider vertexConsumers, IEntity entity, ItemStack itemStack, int light)
+    {
+        Identifier texture = this.getElytraTexture(entity);
+        VertexConsumer vertexConsumer = ItemRenderer.getArmorGlintConsumer(vertexConsumers, RenderLayer.getArmorCutoutNoCull(texture), false, itemStack.hasGlint());
+
+        matrices.push();
+        matrices.translate(0F, 0F, 0.125F);
+        this.animateElytra(entity);
+        this.elytra.render(matrices, vertexConsumer, light, OverlayTexture.DEFAULT_UV, 1F, 1F, 1F, 1F);
+        matrices.pop();
+    }
+
+    private Identifier getElytraTexture(IEntity entity)
+    {
+        if (entity instanceof MCEntity mc && mc.getMcEntity() instanceof AbstractClientPlayerEntity player)
+        {
+            SkinTextures textures = player.getSkinTextures();
+
+            if (textures.elytraTexture() != null)
+            {
+                return textures.elytraTexture();
             }
-            case CHEST, LEGGINGS -> {
-                return bipedModel.body;
-            }
-            case LEFT_ARM -> {
-                return bipedModel.leftArm;
-            }
-            case RIGHT_ARM -> {
-                return bipedModel.rightArm;
-            }
-            case LEFT_LEG, LEFT_BOOT -> {
-                return bipedModel.leftLeg;
-            }
-            case RIGHT_LEG, RIGHT_BOOT -> {
-                return bipedModel.rightLeg;
+
+            if (textures.capeTexture() != null && player.isPartVisible(PlayerModelPart.CAPE))
+            {
+                return textures.capeTexture();
             }
         }
 
-        return bipedModel.head;
+        return ELYTRA_TEXTURE;
+    }
+
+    /**
+     * Wing pose from {@code ElytraEntityModel.setAngles}. Live players keep
+     * vanilla's elytraPitch/Yaw/Roll lerp; film stubs apply the pose at the frame.
+     */
+    private void animateElytra(IEntity entity)
+    {
+        if (entity instanceof MCEntity mc && mc.getMcEntity() instanceof LivingEntity living)
+        {
+            this.elytra.setAngles(living, 0F, 0F, 0F, 0F, 0F);
+
+            return;
+        }
+
+        float pitch = 0.2617994F;
+        float roll = -0.2617994F;
+        float pivotY = 0F;
+        float yaw = 0F;
+
+        if (entity.isFallFlying())
+        {
+            float dive = 1F;
+            Vec3d velocity = entity.getVelocity();
+
+            if (velocity.y < 0)
+            {
+                Vec3d dir = velocity.normalize();
+
+                dive = 1F - (float) Math.pow(-dir.y, 1.5);
+            }
+
+            pitch = dive * 0.34906584F + (1F - dive) * pitch;
+            roll = dive * -1.5707964F + (1F - dive) * roll;
+        }
+        else if (entity.isSneaking())
+        {
+            pitch = 0.6981317F;
+            roll = -0.7853982F;
+            pivotY = 3F;
+            yaw = 0.08726646F;
+        }
+
+        this.elytraLeftWing.pivotY = pivotY;
+        this.elytraLeftWing.pitch = pitch;
+        this.elytraLeftWing.yaw = yaw;
+        this.elytraLeftWing.roll = roll;
+        this.elytraRightWing.pivotY = pivotY;
+        this.elytraRightWing.pitch = pitch;
+        this.elytraRightWing.yaw = -yaw;
+        this.elytraRightWing.roll = -roll;
     }
 
     private void renderArmorParts(ModelPart part, MatrixStack matrices, VertexConsumerProvider vertexConsumers, int light, ArmorItem item, boolean secondTextureLayer, float red, float green, float blue, String overlay)

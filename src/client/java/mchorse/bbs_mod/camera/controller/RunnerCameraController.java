@@ -1,10 +1,8 @@
 package mchorse.bbs_mod.camera.controller;
 
 import mchorse.bbs_mod.camera.Camera;
-import mchorse.bbs_mod.camera.clips.CameraClip;
 import mchorse.bbs_mod.camera.data.Position;
 import mchorse.bbs_mod.ui.film.UIFilmPanel;
-import mchorse.bbs_mod.ui.film.controller.UIFilmController;
 import mchorse.bbs_mod.utils.clips.Clip;
 
 import java.util.function.Consumer;
@@ -52,11 +50,6 @@ public class RunnerCameraController extends CameraWorkCameraController
     public void setManual(Position manual)
     {
         this.manual = manual;
-
-        if (manual != null && this.panel.getController().getPovMode() != UIFilmController.CAMERA_MODE_FREE)
-        {
-            manual.copy(this.position);
-        }
     }
 
     @Override
@@ -80,7 +73,7 @@ public class RunnerCameraController extends CameraWorkCameraController
     }
 
     @Override
-    protected void applyEditedClipEnd(int ticks)
+    protected void postApply(int ticks)
     {
         if (this.context.playing)
         {
@@ -89,12 +82,12 @@ public class RunnerCameraController extends CameraWorkCameraController
 
         Clip clip = this.panel.cameraEditor.getClip();
 
-        /* When editing a camera clip and the cursor rests on its exclusive end
-         * boundary, show (and thus allow editing of) the clip's final point /
-         * keyframe — which otherwise belongs to the next clip's first frame. */
-        if (clip instanceof CameraClip cameraClip && ticks == clip.tick.get() + clip.duration.get())
+        if (clip != null && ticks == clip.tick.get() + clip.duration.get())
         {
-            cameraClip.applyLast(this.context, this.position);
+            for (Clip atTick : this.context.clips.getClips(ticks - 1))
+            {
+                this.context.apply(atTick, this.position);
+            }
         }
     }
 
@@ -107,10 +100,7 @@ public class RunnerCameraController extends CameraWorkCameraController
         }
         else if (this.context.clips != null)
         {
-            /* kms */
-            boolean free = this.panel.getController().getPovMode() == UIFilmController.CAMERA_MODE_FREE;
-
-            this.apply(free ? null : camera, this.ticks, this.context.playing ? transition : 0F);
+            this.apply(camera, this.ticks, this.context.playing ? transition : 0F);
         }
 
         this.panel.getController().handleCamera(camera, transition);

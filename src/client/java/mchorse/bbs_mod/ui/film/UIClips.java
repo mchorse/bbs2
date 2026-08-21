@@ -1,15 +1,17 @@
 package mchorse.bbs_mod.ui.film;
 
+import mchorse.bbs_mod.BBSColors;
 import mchorse.bbs_mod.BBSSettings;
 import mchorse.bbs_mod.camera.clips.CameraClip;
 import mchorse.bbs_mod.camera.clips.ClipFactoryData;
-import mchorse.bbs_mod.camera.clips.converters.IClipConverter;
-import mchorse.bbs_mod.camera.clips.overwrite.KeyframeClip;
+import mchorse.bbs_mod.camera.clips.overwrite.MovementClip;
+import mchorse.bbs_mod.camera.data.Point;
 import mchorse.bbs_mod.camera.utils.TimeUtils;
 import mchorse.bbs_mod.data.types.BaseType;
 import mchorse.bbs_mod.data.types.ListType;
 import mchorse.bbs_mod.data.types.MapType;
 import mchorse.bbs_mod.film.Film;
+import mchorse.bbs_mod.film.Marker;
 import mchorse.bbs_mod.film.replays.Replay;
 import mchorse.bbs_mod.forms.forms.Form;
 import mchorse.bbs_mod.graphics.window.Window;
@@ -21,7 +23,7 @@ import mchorse.bbs_mod.ui.film.clips.renderer.IUIClipRenderer;
 import mchorse.bbs_mod.ui.film.clips.renderer.UIClipRenderers;
 import mchorse.bbs_mod.ui.framework.UIContext;
 import mchorse.bbs_mod.ui.framework.elements.UIElement;
-import mchorse.bbs_mod.ui.framework.elements.buttons.UIIcon;
+import mchorse.bbs_mod.ui.framework.elements.context.UISimpleBarContextMenu;
 import mchorse.bbs_mod.ui.framework.elements.utils.Batcher2D;
 import mchorse.bbs_mod.ui.framework.elements.utils.FontRenderer;
 import mchorse.bbs_mod.ui.utils.Area;
@@ -29,40 +31,41 @@ import mchorse.bbs_mod.ui.utils.Scale;
 import mchorse.bbs_mod.ui.utils.Scroll;
 import mchorse.bbs_mod.ui.utils.ScrollDirection;
 import mchorse.bbs_mod.ui.utils.UIUtils;
-import mchorse.bbs_mod.ui.utils.context.ContextMenuManager;
+import mchorse.bbs_mod.ui.utils.context.UICrudContextMenu;
 import mchorse.bbs_mod.ui.utils.icons.Icons;
 import mchorse.bbs_mod.ui.utils.presets.UICopyPasteController;
 import mchorse.bbs_mod.ui.utils.presets.UIPresetContextMenu;
 import mchorse.bbs_mod.ui.utils.renderers.TimelineRulerRenderer;
+import mchorse.bbs_mod.settings.values.numeric.ValueDouble;
 import mchorse.bbs_mod.utils.MathUtils;
 import mchorse.bbs_mod.utils.clips.Clip;
 import mchorse.bbs_mod.utils.clips.Clips;
+import mchorse.bbs_mod.utils.clips.Envelope;
 import mchorse.bbs_mod.utils.colors.Colors;
 import mchorse.bbs_mod.utils.factory.IFactory;
 import mchorse.bbs_mod.utils.keyframes.Keyframe;
+import mchorse.bbs_mod.utils.keyframes.KeyframeChannel;
 import mchorse.bbs_mod.utils.presets.PresetManager;
 import org.joml.Vector3i;
-import org.lwjgl.glfw.GLFW;
 
 import java.util.ArrayList;
-import java.util.Collection;
 import java.util.Collections;
-import java.util.Comparator;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
 import java.util.function.Supplier;
-import java.util.stream.IntStream;
-import java.util.stream.Stream;
 
 public class UIClips extends UIElement
 {
-    /* Constants */
     public static final IKey KEYS_CATEGORY = UIKeys.CAMERA_EDITOR_KEYS_CLIPS_TITLE;
 
     private static final int MARGIN = 10;
     private static final int LAYER_HEIGHT_MIN = 12;
     private static final int LAYER_HEIGHT_MAX = 48;
+    private static final int MIN_LAYERS = 20;
+    private static final int LAYER_HEADROOM = 5;
+    private static final int FADE_HANDLE = 4;
+    private static final int SNAP_THRESHOLD = 10;
 
     private static final Area CLIP_AREA = new Area();
 
@@ -94,14 +97,8 @@ public class UIClips extends UIElement
     private boolean selecting;
     private List<Integer> selection = new ArrayList<>();
 
-    /* Embedded view */
-    private UIIcon embeddedClose;
-    private UIElement embedded;
-
     private Vector3i addPreview;
     private int layers;
-    /** Set when a film is opened so the clip layers get centred vertically on the
-     *  next render — the scroll area only has a real size once laid out. */
     private boolean centerScrollOnRender;
 
     private UIClipRenderers renderers = new UIClipRenderers();
@@ -115,10 +112,8 @@ public class UIClips extends UIElement
 
     private int layerHeight = 20;
 
-    /**
-     * Render cursor that displays the full duration of the camera work,
-     * and also current tick within the camera work.
-     */
+    private Supplier<Integer> duration;
+
     public static void renderCursor(UIContext context, String label, Area area, int x)
     {
         /* Draw the marker */
@@ -138,6 +133,23 @@ public class UIClips extends UIElement
         context.batcher.textCard(label, x + 3, area.ey() - 2 - font.getHeight(), Colors.WHITE, Colors.setA(color, 0.78F), 2);
     }
 
+    public static void renderMarker(UIContext context, String label, Area area, int x, int color)
+    {
+        FontRenderer font = context.batcher.getFont();
+        int width = font.getWidth(label) + 3;
+        int rgb = color | Colors.A100;
+
+        context.batcher.box(x, area.y, x + 1, area.ey(), rgb);
+
+        /* Move the label left, so it won't overflow the timeline */
+        if (x + 1 + width > area.ex())
+        {
+            x -= width + 1;
+        }
+
+        context.batcher.textCard(label, x + 3, area.y + 2, Colors.WHITE, Colors.setA(rgb, 0.78F), 2);
+    }
+
     public UIClips(IUIClipsDelegate delegate, IFactory<Clip, ClipFactoryData> factory)
     {
         super();
@@ -153,9 +165,6 @@ public class UIClips extends UIElement
         this.delegate = delegate;
         this.factory = factory;
 
-        this.embeddedClose = new UIIcon(Icons.CLOSE, (b) -> this.embedView(null));
-        this.embeddedClose.relative(this);
-
         this.context((menu) ->
         {
             UIContext context = this.getContext();
@@ -163,40 +172,40 @@ public class UIClips extends UIElement
             int mouseY = context.mouseY;
             boolean hasSelected = this.delegate.getClip() != null;
 
-            menu.custom(new UIPresetContextMenu(this.copyPasteController, mouseX, mouseY)
-                .labels(UIKeys.CAMERA_TIMELINE_CONTEXT_COPY, UIKeys.CAMERA_TIMELINE_CONTEXT_PASTE));
+            UISimpleBarContextMenu bar = new UISimpleBarContextMenu();
 
-            if (this.fromLayerY(mouseY) < 0)
+            if (this.fromLayerY(mouseY) >= 0)
             {
-                return;
+                UICrudContextMenu crud = UICrudContextMenu.attach(bar)
+                    .add(UIKeys.CAMERA_TIMELINE_CONTEXT_ADD, () -> this.showAdds(mouseX, mouseY));
+
+                if (hasSelected)
+                {
+                    crud.remove(UIKeys.CAMERA_TIMELINE_CONTEXT_REMOVE_CLIPS, this::removeSelected);
+                    menu.action(Icons.CUT, UIKeys.CAMERA_TIMELINE_CONTEXT_CUT, this::cut);
+                    menu.action(Icons.MOVE_TO, UIKeys.CAMERA_TIMELINE_CONTEXT_SHIFT, this::shiftToCursor);
+                    menu.action(Icons.SHIFT_TO, UIKeys.CAMERA_TIMELINE_CONTEXT_SHIFT_DURATION, this::shiftDurationToCursor);
+                }
+
+                menu.action(Icons.EXCHANGE, UIKeys.CAMERA_TIMELINE_CONTEXT_REORGANIZE, () -> this.clips.sortLayers());
             }
 
-            menu.action(Icons.ADD, UIKeys.CAMERA_TIMELINE_CONTEXT_ADD, () -> this.showAdds(mouseX, mouseY));
-
-            if (hasSelected)
-            {
-                this.addConverters(menu, context);
-                menu.action(Icons.CUT, UIKeys.CAMERA_TIMELINE_CONTEXT_CUT, this::cut);
-                menu.action(Icons.MOVE_TO, UIKeys.CAMERA_TIMELINE_CONTEXT_SHIFT, this::shiftToCursor);
-                menu.action(Icons.SHIFT_TO, UIKeys.CAMERA_TIMELINE_CONTEXT_SHIFT_DURATION, this::shiftDurationToCursor);
-            }
-
-            menu.action(Icons.EXCHANGE, UIKeys.CAMERA_TIMELINE_CONTEXT_REORGANIZE, () -> this.clips.sortLayers());
-
-            if (hasSelected)
-            {
-                menu.action(Icons.REMOVE, UIKeys.CAMERA_TIMELINE_CONTEXT_REMOVE_CLIPS, Colors.NEGATIVE, this::removeSelected);
-            }
+            UIPresetContextMenu.attach(bar, this.copyPasteController, mouseX, mouseY)
+                .labels(UIKeys.CAMERA_TIMELINE_CONTEXT_COPY, UIKeys.CAMERA_TIMELINE_CONTEXT_PASTE);
+            menu.custom(bar);
         });
 
-        Supplier<Boolean> canUseKeybinds = () -> this.delegate.canUseKeybinds() && !this.hasEmbeddedView();
+        Supplier<Boolean> canUseKeybinds = () -> this.delegate.canUseKeybinds();
         Supplier<Boolean> canUseKeybindsSelected = () -> this.delegate.getClip() != null && canUseKeybinds.get();
 
         this.keys().register(Keys.KEYFRAMES_MAXIMIZE, this::resetView).category(KEYS_CATEGORY);
         this.keys().register(Keys.DESELECT, () -> this.pickClip(null)).category(KEYS_CATEGORY).active(canUseKeybindsSelected);
-        this.keys().register(Keys.ADD_ON_TOP, this::showAddsOnTop).category(KEYS_CATEGORY).active(canUseKeybindsSelected);
-        this.keys().register(Keys.ADD_AT_CURSOR, this::showAddsAtCursor).category(KEYS_CATEGORY).active(canUseKeybinds);
-        this.keys().register(Keys.ADD_AT_TICK, this::showAddsAtTick).category(KEYS_CATEGORY).active(canUseKeybinds);
+        /* Scoped to the clips timeline: the dope sheet's own Alt + A adds a keyframe track, and
+         * only one element gets to consume a key press, so without the gate whichever of the two
+         * the tree walk reaches first would win no matter where the mouse is */
+        this.keys().register(Keys.ADD_ON_TOP, this::showAddsOnTop).inside().category(KEYS_CATEGORY).active(canUseKeybindsSelected);
+        this.keys().register(Keys.ADD_AT_CURSOR, this::showAddsAtCursor).inside().category(KEYS_CATEGORY).active(canUseKeybinds);
+        this.keys().register(Keys.ADD_AT_TICK, this::showAddsAtTick).inside().category(KEYS_CATEGORY).active(canUseKeybinds);
         this.keys().register(Keys.COPY, () ->
         {
             if (this.copyPasteController.copy()) UIUtils.playClick();
@@ -256,10 +265,28 @@ public class UIClips extends UIElement
         return this.factory;
     }
 
+    public UIClips duration(Supplier<Integer> duration)
+    {
+        this.duration = duration;
+
+        return this;
+    }
+
+    /** Total duration of the timeline in ticks, driving the ruler and out-of-range shading. */
+    public int getDuration()
+    {
+        if (this.duration != null)
+        {
+            return this.duration.get();
+        }
+
+        return this.clips == null ? 0 : this.clips.calculateDuration();
+    }
+
     public String getClipDisplayName(Clip clip)
     {
         if (!clip.title.get().isEmpty()) return clip.title.get();
-        if (!BBSSettings.editorClipAutoName.get()) return "";
+
         return this.renderers.get(clip).getDefaultLabel(this, clip);
     }
 
@@ -279,7 +306,7 @@ public class UIClips extends UIElement
                 add.action(Icons.UPLOAD, UIKeys.CAMERA_TIMELINE_CONTEXT_ADD_ON_TOP, this::showAddsOnTop);
             }
 
-            if (this.factory.getKeys().contains(Link.bbs("keyframe")))
+            if (this.factory.getKeys().contains(Link.bbs("movement")))
             {
                 add.action(Icons.EDITOR, UIKeys.CAMERA_TIMELINE_CONTEXT_FROM_PLAYER_RECORDING, () -> this.fromReplay(mouseX, mouseY));
             }
@@ -329,7 +356,7 @@ public class UIClips extends UIElement
                 int l2 = tick;
                 int r2 = l2 + duration;
 
-                if (MathUtils.isInside(l1, r1, l2, r2))
+                if (clip.isInside(tick, duration))
                 {
                     if (l1 < r2 && r2 <= r1)
                     {
@@ -392,6 +419,17 @@ public class UIClips extends UIElement
         if (clip instanceof CameraClip)
         {
             ((CameraClip) clip).fromCamera(this.delegate.getCamera());
+
+            /* The camera is world space, while camera clips store positions
+             * relative to the film's relative coordinates */
+            Film film = this.delegate.getFilm();
+
+            if (film != null)
+            {
+                Point relative = film.relativeCoordinates.get();
+
+                clip.shift(-relative.x, -relative.y, -relative.z);
+            }
         }
 
         this.addClip(clip, tick, layer, duration);
@@ -505,86 +543,6 @@ public class UIClips extends UIElement
         this.addSelected(original);
     }
 
-    /**
-     * Add available converters to context menu.
-     */
-    private void addConverters(ContextMenuManager menu, UIContext context)
-    {
-        ClipFactoryData data = this.factory.getData(this.delegate.getClip());
-        Collection<Link> converters = data.converters.keySet();
-
-        if (converters.isEmpty())
-        {
-            return;
-        }
-
-        menu.action(Icons.REFRESH, UIKeys.CAMERA_TIMELINE_CONTEXT_CONVERT, () ->
-        {
-            context.replaceContextMenu((add) ->
-            {
-                for (Link type : converters)
-                {
-                    IKey label = UIKeys.CAMERA_TIMELINE_CONTEXT_CONVERT_TO.format(UIKeys.C_CLIP.get(type));
-
-                    add.action(Icons.REFRESH, label, this.factory.getData(type).color, () -> this.convertTo(type));
-                }
-            });
-        });
-    }
-
-    /**
-     * Convert currently editing camera clip into given type.
-     */
-    private void convertTo(Link type)
-    {
-        List<Clip> clipsFromSelection = this.getClipsFromSelection();
-
-        if (clipsFromSelection.isEmpty())
-        {
-            return;
-        }
-
-        for (Clip clip : clipsFromSelection)
-        {
-            if (clip.getClass() != clipsFromSelection.get(0).getClass())
-            {
-                return;
-            }
-        }
-
-        ClipFactoryData data = this.factory.getData(clipsFromSelection.get(clipsFromSelection.size() - 1));
-        IClipConverter converter = data.converters.get(type);
-        List<Clip> newClips = new ArrayList<>();
-
-        for (Clip clip : clipsFromSelection)
-        {
-            Clip converted = converter.convert(clip);
-
-            if (converted == null)
-            {
-                continue;
-            }
-
-            this.clips.remove(clip);
-            this.clips.addClip(converted);
-            newClips.add(converted);
-        }
-
-        if (newClips.isEmpty())
-        {
-            return;
-        }
-
-        this.clearSelection();
-
-        for (Clip newClip : newClips)
-        {
-            this.addSelected(newClip);
-        }
-
-        this.pickLastSelectedClip();
-    }
-
     private void fromReplay(int mouseX, int mouseY)
     {
         Film film = this.delegate.getFilm();
@@ -597,39 +555,70 @@ public class UIClips extends UIElement
 
                 menu.action(Icons.EDITOR, IKey.constant(form == null ? "-" : form.getFormIdOrName()), () ->
                 {
-                    KeyframeClip clip = new KeyframeClip();
+                    MovementClip clip = new MovementClip();
 
-                    clip.fov.insert(0, 50D);
+                    /* Bake the replay's recorded motion into the camera clip's
+                     * channels (yaw offset by 180 so the camera faces the same
+                     * way the recording did) */
+                    this.bakeChannel(clip.x, replay.props.x, 0D);
+                    this.bakeChannel(clip.y, replay.props.y, 0D);
+                    this.bakeChannel(clip.z, replay.props.z, 0D);
+                    this.bakeChannel(clip.yaw, replay.props.yaw, 180D);
+                    this.bakeChannel(clip.pitch, replay.props.pitch, 0D);
+                    clip.fov.set(50D);
 
-                    clip.x.copyKeyframes(replay.keyframes.x);
-                    clip.y.copyKeyframes(replay.keyframes.y);
-                    clip.z.copyKeyframes(replay.keyframes.z);
-
-                    clip.yaw.copyKeyframes(replay.keyframes.yaw);
-                    clip.pitch.copyKeyframes(replay.keyframes.pitch);
-
-                    for (Keyframe<Double> keyframe : clip.yaw.getKeyframes())
-                    {
-                        keyframe.setValue(180D + keyframe.getValue());
-                        // keyframe.setLy(180F + keyframe.getLy());
-                        // keyframe.setRy(180F + keyframe.getRy());
-                    }
-
-                    double size = Math.max(
-                        clip.x.getLength(),
-                        Math.max(
-                            clip.y.getLength(),
-                            Math.max(
-                                clip.z.getLength(),
-                                Math.max(clip.yaw.getLength(), clip.pitch.getLength())
-                            )
-                        )
-                    );
-
-                    this.addClip(clip, this.fromGraphX(mouseX), this.fromLayerY(mouseY), (int) size);
+                    this.addClip(clip, this.fromGraphX(mouseX), this.fromLayerY(mouseY), this.replayMotionLength(replay));
                 });
             }
         });
+    }
+
+    /**
+     * Bake a replay coordinate channel into a movement clip channel (same value
+     * type, so the whole track copies verbatim), applying a constant offset.
+     */
+    private void bakeChannel(ValueDouble target, ValueDouble source, double offset)
+    {
+        if (source.isAnimated())
+        {
+            KeyframeChannel<Double> track = target.createTrack();
+
+            track.copyKeyframes(source.getTrack());
+
+            if (offset != 0D)
+            {
+                for (Keyframe<Double> keyframe : track.getKeyframes())
+                {
+                    keyframe.setValue(keyframe.getValue() + offset);
+                }
+            }
+        }
+        else
+        {
+            target.set(source.get() + offset);
+        }
+    }
+
+    /**
+     * The length (in ticks) of a replay's recorded position/rotation, used as
+     * the created camera clip's duration.
+     */
+    private int replayMotionLength(Replay replay)
+    {
+        float length = 0F;
+
+        for (ValueDouble property : new ValueDouble[] {replay.props.x, replay.props.y, replay.props.z, replay.props.yaw, replay.props.pitch})
+        {
+            if (property.isAnimated())
+            {
+                for (Keyframe<Double> keyframe : property.getTrack().getKeyframes())
+                {
+                    length = Math.max(length, keyframe.getTick());
+                }
+            }
+        }
+
+        return length > 0F ? (int) length : BBSSettings.getDefaultDuration();
     }
 
     /**
@@ -978,17 +967,10 @@ public class UIClips extends UIElement
 
         this.centerScrollOnRender = true;
         this.clearSelection();
-        this.embedView(null);
 
         this.resetView();
     }
 
-    /**
-     * Centre the clip layers vertically in the viewport. Clip lanes are laid out
-     * from the bottom up, so the previous end-scroll could leave clips on higher
-     * layers above the visible area when a film opens — this brings the occupied
-     * layers into the middle instead.
-     */
     private void centerScroll()
     {
         if (this.clips == null)
@@ -1032,7 +1014,7 @@ public class UIClips extends UIElement
 
         if (clips != null)
         {
-            int duration = clips.calculateDuration();
+            int duration = this.getDuration();
 
             if (duration > 0)
             {
@@ -1083,12 +1065,15 @@ public class UIClips extends UIElement
 
     public void updateLayers()
     {
-        this.layers = 20;
-
-        for (Clip clip : this.clips.get())
+        int top = 0;
+        if (this.clips != null)
         {
-            this.layers = Math.max(this.layers, clip.layer.get() + 1);
+            for (Clip clip : this.clips.get())
+            {
+                top = Math.max(top, clip.layer.get() + 1);
+            }
         }
+        this.layers = Math.max(MIN_LAYERS, top + LAYER_HEADROOM);
     }
 
     public int fromGraphX(int mouseX)
@@ -1118,35 +1103,6 @@ public class UIClips extends UIElement
 
         this.loopMin = Math.min(min, max);
         this.loopMax = Math.max(min, max);
-    }
-
-    /* Embedded view */
-
-    public boolean hasEmbeddedView()
-    {
-        return this.embedded != null;
-    }
-
-    public void embedView(UIElement element)
-    {
-        this.embeddedClose.removeFromParent();
-
-        if (this.embedded != null)
-        {
-            this.embedded.removeFromParent();
-        }
-
-        this.embedded = element;
-
-        if (this.embedded != null)
-        {
-            this.embedded.resetFlex().full(this);
-
-            this.prepend(this.embedded);
-            this.add(this.embeddedClose);
-            this.embedded.resize();
-            this.embeddedClose.resize();
-        }
     }
 
     /* Handling user input */
@@ -1182,7 +1138,7 @@ public class UIClips extends UIElement
             return true;
         }
 
-        if (this.area.isInside(context) && !this.hasEmbeddedView())
+        if (this.area.isInside(context))
         {
             int mouseX = context.mouseX;
             int mouseY = context.mouseY;
@@ -1209,86 +1165,83 @@ public class UIClips extends UIElement
 
     private boolean handleLeftClick(UIContext context, int mouseX, int mouseY, boolean ctrl, boolean shift, boolean alt)
     {
-        if (!this.hasEmbeddedView())
+        int tick = (int) Math.floor(this.scale.from(mouseX));
+        int layerIndex = this.fromLayerY(mouseY);
+        Clip original = this.delegate.getClip();
+        Clip clip = this.clips.getClipAt(tick, layerIndex);
+
+        if (clip != null)
         {
-            int tick = (int) Math.floor(this.scale.from(mouseX));
-            int layerIndex = this.fromLayerY(mouseY);
-            Clip original = this.delegate.getClip();
-            Clip clip = this.clips.getClipAt(tick, layerIndex);
-
-            if (clip != null)
+            if (clip != original)
             {
-                if (clip != original)
+                if (shift || this.selection.contains(this.clips.getIndex(clip)))
                 {
-                    if (shift || this.selection.contains(this.clips.getIndex(clip)))
+                    this.addSelected(clip);
+
+                    Clip last = this.getLastSelectedClip();
+
+                    if (last != original)
                     {
-                        this.addSelected(clip);
-
-                        Clip last = this.getLastSelectedClip();
-
-                        if (last != original)
-                        {
-                            this.delegate.pickClip(last);
-                        }
-                    }
-                    else
-                    {
-                        this.delegate.pickClip(clip);
-                        this.setSelected(clip);
-                    }
-                }
-
-                this.grabMode = this.getClipHandle(clip, context, this.getLayerHeight());
-                this.canGrab = false;
-                this.grabbing = true;
-                this.grabbedClips = this.getClipsFromSelection();
-                this.otherClips = new ArrayList<>(this.clips.get());
-                this.otherClips.removeIf(this.grabbedClips::contains);
-                this.snappingPoints.clear();
-                this.snappingPoints.add(this.delegate.getCursor());
-
-                if (BBSSettings.editorSnapToMarkers.get())
-                {
-                    /* TODO: generalize this code. Check also other places getMult() */
-                    int mult = this.scale.getMult() * 2;
-                    int start = (int) this.scale.getMinValue();
-                    int end = (int) this.scale.getMaxValue();
-                    int max = Integer.MAX_VALUE;
-
-                    start -= start % mult;
-                    end -= end % mult;
-
-                    start = MathUtils.clamp(start, 0, max);
-                    end = MathUtils.clamp(end, mult, max);
-
-                    for (int j = start; j <= end; j += mult)
-                    {
-                        this.snappingPoints.add(j);
+                        this.delegate.pickClip(last);
                     }
                 }
                 else
                 {
-                    this.snappingPoints.add(0);
+                    this.delegate.pickClip(clip);
+                    this.setSelected(clip);
                 }
-
-                for (Clip otherClip : this.otherClips)
-                {
-                    this.snappingPoints.add(otherClip.tick.get());
-                    this.snappingPoints.add(otherClip.tick.get() + otherClip.duration.get());
-                }
-
-                this.setMouse(mouseX, mouseY);
-
-                for (Clip selectedClip : this.getClipsFromSelection())
-                {
-                    this.grabbedData.add(new Vector3i(selectedClip.tick.get(), selectedClip.layer.get(), selectedClip.duration.get()));
-                }
-
-                return true;
             }
+
+            this.grabMode = this.getClipHandle(clip, context, this.getLayerHeight());
+            this.canGrab = false;
+            this.grabbing = true;
+            this.grabbedClips = this.getClipsFromSelection();
+            this.otherClips = new ArrayList<>(this.clips.get());
+            this.otherClips.removeIf(this.grabbedClips::contains);
+            this.snappingPoints.clear();
+            this.snappingPoints.add(this.delegate.getCursor());
+
+            if (BBSSettings.editorSnapToMarkers.get())
+            {
+                /* TODO: generalize this code. Check also other places getMult() */
+                int mult = this.scale.getMult() * 2;
+                int start = (int) this.scale.getMinValue();
+                int end = (int) this.scale.getMaxValue();
+                int max = Integer.MAX_VALUE;
+
+                start -= start % mult;
+                end -= end % mult;
+
+                start = MathUtils.clamp(start, 0, max);
+                end = MathUtils.clamp(end, mult, max);
+
+                for (int j = start; j <= end; j += mult)
+                {
+                    this.snappingPoints.add(j);
+                }
+            }
+            else
+            {
+                this.snappingPoints.add(0);
+            }
+
+            for (Clip otherClip : this.otherClips)
+            {
+                this.snappingPoints.add(otherClip.tick.get());
+                this.snappingPoints.add(otherClip.tick.get() + otherClip.duration.get());
+            }
+
+            this.setMouse(mouseX, mouseY);
+
+            for (Clip selectedClip : this.getClipsFromSelection())
+            {
+                this.grabbedData.add(new Vector3i(selectedClip.tick.get(), selectedClip.layer.get(), selectedClip.duration.get()));
+            }
+
+            return true;
         }
 
-        if (shift && !this.hasEmbeddedView())
+        if (shift)
         {
             this.selecting = true;
 
@@ -1357,7 +1310,7 @@ public class UIClips extends UIElement
     @Override
     public boolean subMouseScrolled(UIContext context)
     {
-        if (this.area.isInside(context) && !this.scrolling && !this.hasEmbeddedView())
+        if (this.area.isInside(context) && !this.scrolling)
         {
             if (context.mouseWheelHorizontal != 0D)
             {
@@ -1429,11 +1382,6 @@ public class UIClips extends UIElement
     @Override
     public boolean subMouseReleased(UIContext context)
     {
-        if (this.hasEmbeddedView())
-        {
-            return super.subMouseReleased(context);
-        }
-
         this.vertical.mouseReleased(context);
 
         if (this.selecting)
@@ -1459,14 +1407,6 @@ public class UIClips extends UIElement
     @Override
     protected boolean subKeyPressed(UIContext context)
     {
-        if (this.embedded != null && context.isPressed(GLFW.GLFW_KEY_ESCAPE))
-        {
-            this.embedView(null);
-            UIUtils.playClick();
-
-            return true;
-        }
-
         return super.subKeyPressed(context);
     }
 
@@ -1481,7 +1421,7 @@ public class UIClips extends UIElement
             this.centerScroll();
         }
 
-        if (this.clips != null && !this.hasEmbeddedView())
+        if (this.clips != null)
         {
             this.vertical.drag(context);
             this.handleInput(context.mouseX, context.mouseY);
@@ -1538,22 +1478,15 @@ public class UIClips extends UIElement
         if (this.grabMode == 0) this.moveClips(others, dx, dy);
         else if (this.grabMode == 1) this.dragLeftEdge(others, dx, dy);
         else if (this.grabMode == 2) this.dragRightEdge(others, dx, dy);
+        else if (this.grabMode == 3) this.dragFade(mouseX, true);
+        else if (this.grabMode == 4) this.dragFade(mouseX, false);
 
         this.delegate.fillData();
     }
 
     private void moveClips(List<Clip> others, int dx, int dy)
     {
-        Anchor anchor = this.findClosestAnchor(this.grabbedData);
-
-        if (anchor != null)
-        {
-            Vector3i ref = this.grabbedData.get(anchor.clipIndex());
-            int edgeTick = ref.x() + (anchor.isLeft() ? 0 : ref.z());
-            int snapped = this.snap(edgeTick + dx);
-
-            dx += snapped - (edgeTick + dx);
-        }
+        dx += this.snapMove(this.grabbedData, dx);
 
         int[] adjusted = this.resolveCollisions(others, this.grabbedData, dx, dy);
 
@@ -1621,24 +1554,88 @@ public class UIClips extends UIElement
         this.setClipData(clip, tick, data.y(), newDuration);
     }
 
-    private Anchor findClosestAnchor(List<Vector3i> data)
+    private void dragFade(int mouseX, boolean fadeIn)
     {
-        return IntStream.range(0, data.size())
-            .boxed()
-            .flatMap((i) ->
-            {
-                Vector3i v = data.get(i);
-                int left = this.toGraphX(v.x());
-                int right = this.toGraphX(v.x() + v.z());
+        Clip clip = this.grabbedClips.get(this.grabbedClips.size() - 1);
+        Envelope envelope = clip.envelope;
+        int mode = envelope.mode.get();
+        int duration = clip.duration.get();
+        int local = this.fromGraphX(mouseX) - clip.tick.get();
 
-                return Stream.of(new Anchor(i, true, left), new Anchor(i, false, right));
-            })
-            .min(Comparator.comparingInt((a) -> Math.abs(a.graphX() - this.initialX)))
-            .orElse(null);
+        if (fadeIn)
+        {
+            if (mode == 1)
+            {
+                envelope.fadeIn.set(local >= duration ? 0F : (float) MathUtils.clamp(local, 1, Math.max(1, duration - 1)));
+            }
+            else
+            {
+                int max = duration - Math.round(envelope.fadeOut.get());
+
+                envelope.fadeIn.set((float) MathUtils.clamp(local, 0, Math.max(0, max)));
+            }
+        }
+        else
+        {
+            if (mode == 2)
+            {
+                envelope.fadeOut.set(local <= 0 ? 0F : (float) MathUtils.clamp(duration - local, 1, Math.max(1, duration - 1)));
+            }
+            else
+            {
+                int max = duration - Math.round(envelope.fadeIn.get());
+
+                envelope.fadeOut.set((float) MathUtils.clamp(duration - local, 0, Math.max(0, max)));
+            }
+        }
+    }
+
+    /**
+     * Compute the extra tick offset that snaps the dragged selection onto the nearest snapping
+     * point, NLE-style: the start and end of <em>every</em> moved clip is a snap candidate, and
+     * whichever boundary ends up closest (in pixels, within {@link #SNAP_THRESHOLD}) to a snapping
+     * point wins. The result is added on top of {@code dx} so the whole selection slides onto that
+     * point. Returns 0 when snapping is suppressed (Alt) or nothing is close enough.
+     */
+    private int snapMove(List<Vector3i> data, int dx)
+    {
+        if (Window.isAltPressed())
+        {
+            return 0;
+        }
+
+        int offset = 0;
+        int closest = SNAP_THRESHOLD + 1;
+
+        for (Vector3i v : data)
+        {
+            for (int edge : new int[]{v.x() + dx, v.x() + dx + v.z()})
+            {
+                int edgeX = this.toGraphX(edge);
+
+                for (int point : this.snappingPoints)
+                {
+                    int distance = Math.abs(edgeX - this.toGraphX(point));
+
+                    if (distance < closest)
+                    {
+                        closest = distance;
+                        offset = point - edge;
+                    }
+                }
+            }
+        }
+
+        return offset;
     }
 
     private int[] resolveCollisions(List<Clip> others, List<Vector3i> data, int dx, int dy)
     {
+        if (this.collisionExists(others, data, 0, 0))
+        {
+            return new int[]{dx, dy};
+        }
+
         int dir = 0;
 
         while (this.collisionExists(others, data, dx, dy))
@@ -1654,13 +1651,11 @@ public class UIClips extends UIElement
 
     private boolean collisionExists(List<Clip> others, List<Vector3i> data, int dx, int dy)
     {
-        for (int i = 0; i < data.size(); i++)
+        for (Vector3i v : data)
         {
-            Vector3i v = data.get(i);
-
             int newTick = v.x() + dx;
             int newLayer = v.y() + dy;
-            int newDuration = newTick + v.z();
+            int newDuration = v.z();
 
             if (newTick < 0 || newLayer < 0)
             {
@@ -1669,7 +1664,7 @@ public class UIClips extends UIElement
 
             for (Clip other : others)
             {
-                if (other.layer.get() == newLayer && MathUtils.isInside(newTick, newDuration, other.tick.get(), other.tick.get() + other.duration.get()))
+                if (other.layer.get() == newLayer && other.isInside(newTick, newDuration))
                 {
                     return true;
                 }
@@ -1703,18 +1698,18 @@ public class UIClips extends UIElement
             return tick;
         }
 
-        int diff = 11;
+        int tickX = this.toGraphX(tick);
         int closest = tick;
+        int diff = SNAP_THRESHOLD + 1;
 
         for (int point : this.snappingPoints)
         {
-            int pointX = this.toGraphX(point);
-            int abs = Math.abs(this.toGraphX(tick) - pointX);
+            int distance = Math.abs(tickX - this.toGraphX(point));
 
-            if (abs <= 10 && abs < diff)
+            if (distance < diff)
             {
                 closest = point;
-                diff = abs;
+                diff = distance;
             }
         }
 
@@ -1766,15 +1761,11 @@ public class UIClips extends UIElement
         Area area = this.area;
         int h = this.getLayerHeight();
         int leftEdge = this.toGraphX(0);
+        int rightEdge = this.toGraphX(this.getDuration());
         int rulerBottom = TimelineRulerRenderer.getRulerBottom(area);
 
-        if (leftEdge > this.area.x)
-        {
-            batcher.box(this.area.x, this.area.y, Math.min(leftEdge, this.area.ex()), this.area.ey(), BBSSettings.chromeSurface());
-        }
-
-        area.render(batcher, BBSSettings.deepSurface());
-        batcher.clip(this.vertical.area.x, rulerBottom, this.vertical.area.ex(), this.vertical.area.ey(), context);
+        area.render(batcher, BBSColors.a25());
+        batcher.clip(this.vertical.area.x, rulerBottom, this.vertical.area.w, this.vertical.area.ey() - rulerBottom, context);
 
         for (int i = 0; i < this.layers; i++)
         {
@@ -1782,8 +1773,17 @@ public class UIClips extends UIElement
 
             if (i % 2 != 0)
             {
-                batcher.box(leftEdge, ly, this.area.ex(), ly + h, BBSSettings.baseSurface());
+                batcher.box(this.area.x, ly, this.area.ex(), ly + h, BBSColors.a50());
             }
+        }
+        if (leftEdge > this.area.x)
+        {
+            batcher.box(this.area.x, rulerBottom, Math.min(leftEdge, this.area.ex()), this.area.ey(), BBSColors.color(BBSColors.a25(), Colors.A75));
+        }
+
+        if (rightEdge < this.area.ex())
+        {
+            batcher.box(Math.max(rightEdge, this.area.x), rulerBottom, this.area.ex(), this.area.ey(), BBSColors.color(BBSColors.a25(), Colors.A75));
         }
 
         batcher.unclip(context);
@@ -1792,7 +1792,7 @@ public class UIClips extends UIElement
         this.renderTickMarkers(context, area.y, area.h);
 
         batcher.unclip(context);
-        batcher.clip(this.vertical.area.x, rulerBottom, this.vertical.area.ex(), this.vertical.area.ey(), context);
+        batcher.clip(this.vertical.area.x, rulerBottom, this.vertical.area.w, this.vertical.area.ey() - rulerBottom, context);
 
         if (BBSSettings.editorTimelineGrid.get())
         {
@@ -1801,7 +1801,7 @@ public class UIClips extends UIElement
                 area,
                 rulerBottom,
                 (int) this.scale.getMinValue(),
-                this.clips.calculateDuration(),
+                this.getDuration(),
                 this::toGraphX,
                 TimeUtils::formatTime
             );
@@ -1817,11 +1817,8 @@ public class UIClips extends UIElement
             Area clipArea = this.getClipArea(clip, CLIP_AREA, h);
             boolean selected = this.hasSelected(i);
 
-            if (!this.hasEmbeddedView())
-            {
-                clipArea.y += 1;
-                clipArea.h -= 2;
-            }
+            clipArea.y += 1;
+            clipArea.h -= 2;
 
             renderer.renderClip(context, this, clip, clipArea, selected, this.delegate.getClip() == clip);
 
@@ -1836,6 +1833,8 @@ public class UIClips extends UIElement
             {
                 context.batcher.icon(Icons.CLIP_HANLDE_RIGHT, color, clipArea.ex(), clipArea.y + 10, 1F, 0.5F);
             }
+
+            this.renderFadeHandles(context, clip, clipArea, clipHandle);
         }
 
         this.renderAddPreview(context, h);
@@ -1844,7 +1843,9 @@ public class UIClips extends UIElement
         batcher.unclip(context);
         batcher.clip(this.area, context);
 
-        String label = TimeUtils.formatTime(this.delegate.getCursor()) + "/" + TimeUtils.formatTime(this.clips.calculateDuration());
+        this.renderMarkers(context);
+
+        String label = TimeUtils.formatTime(this.delegate.getCursor()) + "/" + TimeUtils.formatTime(this.getDuration());
 
         renderCursor(context, label, area, this.toGraphX(this.delegate.getCursor()));
         this.renderSelection(context);
@@ -1855,6 +1856,30 @@ public class UIClips extends UIElement
         this.vertical.renderScrollbar(batcher);
 
         batcher.unclip(context);
+    }
+
+    /**
+     * The film's timeline markers, in absolute film ticks (both the camera and
+     * the action editor run on the film's absolute time axis).
+     */
+    private void renderMarkers(UIContext context)
+    {
+        Film film = this.delegate == null ? null : this.delegate.getFilm();
+
+        if (film == null)
+        {
+            return;
+        }
+
+        for (Marker marker : film.markers.getList())
+        {
+            int x = this.toGraphX(marker.tick.get());
+
+            if (x >= this.area.x - 2 && x <= this.area.ex() + 2)
+            {
+                renderMarker(context, marker.getDisplayLabel(), this.area, x, marker.color.get());
+            }
+        }
     }
 
     private Area getClipArea(Clip clip, Area area, int h)
@@ -1881,6 +1906,13 @@ public class UIClips extends UIElement
                 return 0;
             }
 
+            int fade = this.getFadeHandle(clip, clipArea, context.mouseX, context.mouseY);
+
+            if (fade != 0)
+            {
+                return fade;
+            }
+
             if (context.mouseX - clipArea.x < separation)
             {
                 return 1;
@@ -1894,6 +1926,112 @@ public class UIClips extends UIElement
         }
 
         return -1;
+    }
+
+    /**
+     * Detect whether the mouse hovers near one of the clip's fade points (fade-in at tick
+     * {@code fadeIn}, fade-out at {@code duration - fadeOut}). Returns 3 for fade-in, 4 for
+     * fade-out, 0 otherwise. Only the active mode's points are pickable (normal = both, fade in
+     * = start, fade out = end; keyframes mode has none).
+     */
+    private int getFadeHandle(Clip clip, Area clipArea, int mouseX, int mouseY)
+    {
+        Envelope envelope = clip.envelope;
+        int mode = envelope.mode.get();
+
+        /* Only the lower half is a fade hit zone, so the top half stays free for moving/resizing. */
+        if (clipArea.w <= 10 || !envelope.enabled.get() || mode == 3 || mouseY < clipArea.y + clipArea.h / 2)
+        {
+            return 0;
+        }
+
+        int tick = clip.tick.get();
+        int duration = clip.duration.get();
+
+        if (mode == 0 || mode == 1)
+        {
+            int x = this.fadeTickX(clipArea, tick + Math.round(envelope.getStartDuration(duration)));
+
+            if (Math.abs(mouseX - x) <= FADE_HANDLE)
+            {
+                return 3;
+            }
+        }
+
+        if (mode == 0 || mode == 2)
+        {
+            int x = this.fadeTickX(clipArea, tick + Math.round(envelope.getEndDuration(duration)));
+
+            if (Math.abs(mouseX - x) <= FADE_HANDLE)
+            {
+                return 4;
+            }
+        }
+
+        return 0;
+    }
+
+    /**
+     * Render the envelope's fade in/out points as tick markers in the clip's lower half, shown
+     * whenever they're editable so the user can see where to grab them. Same availability rules as
+     * {@link #getFadeHandle}.
+     */
+    private void renderFadeHandles(UIContext context, Clip clip, Area clipArea, int clipHandle)
+    {
+        Envelope envelope = clip.envelope;
+        int mode = envelope.mode.get();
+
+        if (clipArea.w <= 10 || !envelope.enabled.get() || mode == 3)
+        {
+            return;
+        }
+
+        int tick = clip.tick.get();
+        int duration = clip.duration.get();
+        boolean dragged = this.isFadeDragClip(clip);
+
+        if (mode == 0 || mode == 1)
+        {
+            boolean lit = clipHandle == 3 || (dragged && this.grabMode == 3);
+
+            this.renderFadeTick(context, clipArea, tick + Math.round(envelope.getStartDuration(duration)), lit);
+        }
+
+        if (mode == 0 || mode == 2)
+        {
+            boolean lit = clipHandle == 4 || (dragged && this.grabMode == 4);
+
+            this.renderFadeTick(context, clipArea, tick + Math.round(envelope.getEndDuration(duration)), lit);
+        }
+    }
+
+    /** Whether {@code clip} is the one whose fade point is currently being dragged. */
+    private boolean isFadeDragClip(Clip clip)
+    {
+        return (this.grabMode == 3 || this.grabMode == 4)
+            && !this.grabbedClips.isEmpty()
+            && this.grabbedClips.get(this.grabbedClips.size() - 1) == clip;
+    }
+
+    /**
+     * Render a single fade point as a thin vertical tick in the clip's lower half, inset a couple
+     * of pixels from the bottom. Lit ({@code active}) when hovered or dragged, dim otherwise.
+     */
+    private void renderFadeTick(UIContext context, Area clipArea, int tick, boolean active)
+    {
+        int x = this.fadeTickX(clipArea, tick);
+
+        context.batcher.box(x, clipArea.y + clipArea.h / 2, x + 1, clipArea.ey() - 2, active ? Colors.WHITE : Colors.A50);
+    }
+
+    /**
+     * On-screen X of a fade point, clamped to stay just inside the clip's borders so it remains
+     * visible (and grabbable) even when the value sits at or beyond the clip edges. Shared by the
+     * renderer and {@link #getFadeHandle} so the marker and its hit zone always line up.
+     */
+    private int fadeTickX(Area clipArea, int tick)
+    {
+        return MathUtils.clamp(this.toGraphX(tick), clipArea.x + 1, clipArea.ex() - 2);
     }
 
     private void renderAddPreview(UIContext context, int h)
@@ -1916,7 +2054,7 @@ public class UIClips extends UIElement
     private void renderTickMarkers(UIContext context, int y, int h)
     {
         int start = (int) this.scale.getMinValue();
-        int duration = this.clips.calculateDuration();
+        int duration = this.getDuration();
 
         TimelineRulerRenderer.render(
             context,
@@ -1935,7 +2073,7 @@ public class UIClips extends UIElement
     {
         if (this.selecting)
         {
-            context.batcher.normalizedBox(this.lastX, this.lastY, context.mouseX, context.mouseY, BBSSettings.accentOverlay(Colors.A25));
+            context.batcher.normalizedBox(this.lastX, this.lastY, context.mouseX, context.mouseY, BBSColors.accentOverlay(Colors.A25));
         }
     }
 
@@ -1968,9 +2106,6 @@ public class UIClips extends UIElement
             context.batcher.box(maxX - 1, y, maxX, this.area.ey(), color);
         }
     }
-
-    private record Anchor(int clipIndex, boolean isLeft, int graphX)
-    {}
 
     private interface ClipTransformStrategy
     {

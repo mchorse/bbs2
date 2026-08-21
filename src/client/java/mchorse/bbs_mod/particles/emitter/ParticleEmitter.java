@@ -2,7 +2,9 @@ package mchorse.bbs_mod.particles.emitter;
 
 import com.mojang.blaze3d.systems.RenderSystem;
 import mchorse.bbs_mod.BBSModClient;
+import mchorse.bbs_mod.BBSSettings;
 import mchorse.bbs_mod.camera.Camera;
+import mchorse.bbs_mod.graphics.Draw;
 import mchorse.bbs_mod.graphics.texture.Texture;
 import mchorse.bbs_mod.math.IExpression;
 import mchorse.bbs_mod.math.Variable;
@@ -17,7 +19,6 @@ import mchorse.bbs_mod.utils.MathUtils;
 import mchorse.bbs_mod.utils.interps.Lerps;
 import net.minecraft.client.gl.ShaderProgram;
 import net.minecraft.client.render.BufferBuilder;
-import net.minecraft.client.render.BufferRenderer;
 import net.minecraft.client.render.GameRenderer;
 import net.minecraft.client.render.Tessellator;
 import net.minecraft.client.render.VertexFormat;
@@ -31,6 +32,7 @@ import org.joml.Vector3d;
 import org.joml.Vector3f;
 
 import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.HashMap;
 import java.util.Iterator;
 import java.util.List;
@@ -39,6 +41,9 @@ import java.util.function.Supplier;
 
 public class ParticleEmitter
 {
+    /** Orders particles farthest-to-nearest from the camera, for correct translucent compositing. */
+    private static final Comparator<Particle> DEPTH_COMPARATOR = Comparator.comparingDouble((Particle p) -> p.cameraDistanceSq).reversed();
+
     public ParticleScheme scheme;
     public List<Particle> particles = new ArrayList<>();
     public Map<String, IExpression> variables;
@@ -464,9 +469,29 @@ public class ParticleEmitter
 
             RenderSystem.setShader(GameRenderer::getPositionTexColorProgram);
             RenderSystem.disableCull();
-            BufferRenderer.drawWithGlobalProgram(builder.end());
+            Draw.drawBuffer(builder);
             RenderSystem.enableCull();
         }
+    }
+
+    /**
+     * Sort particles back-to-front relative to the camera so that translucent particles
+     * composite in the correct order. Toggled globally via {@link BBSSettings#particlesDepthSorting}.
+     */
+    private void sortByDepth()
+    {
+        for (Particle particle : this.particles)
+        {
+            Vector3d global = particle.getGlobalPosition(this);
+
+            double dx = global.x - this.cX;
+            double dy = global.y - this.cY;
+            double dz = global.z - this.cZ;
+
+            particle.cameraDistanceSq = dx * dx + dy * dy + dz * dz;
+        }
+
+        this.particles.sort(DEPTH_COMPARATOR);
     }
 
     /**
@@ -488,6 +513,11 @@ public class ParticleEmitter
 
         if (!this.particles.isEmpty())
         {
+            if (BBSSettings.particlesDepthSorting != null && BBSSettings.particlesDepthSorting.get())
+            {
+                this.sortByDepth();
+            }
+
             Matrix4f matrix = stack.peek().getPositionMatrix();
             BufferBuilder builder = Tessellator.getInstance().getBuffer();
 
@@ -506,10 +536,11 @@ public class ParticleEmitter
             }
 
             RenderSystem.setShader(program);
-            RenderSystem.disableBlend();
+            this.scheme.material.setup();
             RenderSystem.disableCull();
-            BufferRenderer.drawWithGlobalProgram(builder.end());
+            Draw.drawBuffer(builder);
             RenderSystem.enableCull();
+            RenderSystem.disableBlend();
         }
 
         for (IComponentParticleRender component : renders)

@@ -1,6 +1,5 @@
 package mchorse.bbs_mod.ui.framework.elements.input.keyframes;
 
-import mchorse.bbs_mod.forms.FormUtils;
 import mchorse.bbs_mod.forms.forms.Form;
 import mchorse.bbs_mod.l10n.keys.IKey;
 import mchorse.bbs_mod.settings.values.base.BaseValueBasic;
@@ -27,17 +26,20 @@ public class UIKeyframeSheet extends UIKeyframeElement
     /** Set for sheets that have no backing form property (e.g. the IK controls track), so the editor can find the owning form. */
     public Form form;
 
-    /**
-     * Initial value for a brand-new keyframe on a property-less track (IK / physics controls). Stands in for
-     * the missing {@code property.get()} seed the pose track uses, so a fresh keyframe holds a fully populated
-     * container instead of an empty one — without it an empty keyframe displays the form's config values yet
-     * interpolates toward the hardcoded defaults, so two "identical" keyframes silently drift apart.
-     */
+    /** Extra label indent depth (e.g. a bone's depth in the model hierarchy), on top of any group nesting. */
+    public int indent;
     public Supplier<Object> seed;
+
+    /**
+     * Read-only keyframe channels from other animation layers, drawn dimmed on
+     * this row as an onion-skin reference. They are never picked or edited (only
+     * {@link #channel} is), so they stay out of selection and hit-testing.
+     */
+    public final List<KeyframeChannel> ghosts = new ArrayList<>();
 
     public UIKeyframeSheet(int color, boolean separator, KeyframeChannel channel, BaseValueBasic property)
     {
-        this(channel.getId(), IKey.constant(property != null ? FormUtils.getForm(property).getTrackName(channel.getId()) : channel.getId()), color, separator, channel, property, false);
+        this(channel.getId(), IKey.constant(channel.getId()), color, separator, channel, property, false);
     }
 
     public UIKeyframeSheet(String id, IKey title, int color, boolean separator, KeyframeChannel channel, BaseValueBasic property)
@@ -72,6 +74,13 @@ public class UIKeyframeSheet extends UIKeyframeElement
         return this;
     }
 
+    public UIKeyframeSheet indent(int indent)
+    {
+        this.indent = indent;
+
+        return this;
+    }
+
     public UIKeyframeSheet seed(Supplier<Object> seed)
     {
         this.seed = seed;
@@ -100,6 +109,23 @@ public class UIKeyframeSheet extends UIKeyframeElement
         }
 
         return lastSelection;
+    }
+
+    public void addToSelection(Keyframe keyframe, boolean inserted)
+    {
+        int index = this.channel.getKeyframes().indexOf(keyframe);
+
+        if (index < 0)
+        {
+            return;
+        }
+
+        if (inserted)
+        {
+            this.selection.shiftForInsert(index);
+        }
+
+        this.selection.add(index);
     }
 
     public void setTickBy(float diff, boolean dirty)

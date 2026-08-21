@@ -19,15 +19,9 @@ public final class ModelConstraintsRuntime
     private static final WeakHashMap<MapType, Map<String, ModelConstraintsConfig.BoneConstraint>> EMBEDDED = new WeakHashMap<>();
 
     private ModelConstraintsRuntime()
-    {
-    }
+    {}
 
     public static void clearCache()
-    {
-        EMBEDDED.clear();
-    }
-
-    public static void invalidate(String modelId)
     {
         EMBEDDED.clear();
     }
@@ -127,6 +121,7 @@ public final class ModelConstraintsRuntime
             group.current.rotate.x = MathUtils.clamp(group.current.rotate.x, minX, maxX);
             group.current.rotate.y = MathUtils.clamp(group.current.rotate.y, minY, maxY);
             group.current.rotate.z = MathUtils.clamp(group.current.rotate.z, minZ, maxZ);
+            group.orient = null;
         }
     }
 
@@ -177,7 +172,7 @@ public final class ModelConstraintsRuntime
             bone.transform.rotate.x = MathUtils.clamp(bone.transform.rotate.x, minX, maxX);
             bone.transform.rotate.y = MathUtils.clamp(bone.transform.rotate.y, minY, maxY);
             bone.transform.rotate.z = MathUtils.clamp(bone.transform.rotate.z, minZ, maxZ);
+            bone.orient = null;
         }
     }
-
 }

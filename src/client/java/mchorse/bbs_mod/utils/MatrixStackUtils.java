@@ -35,7 +35,6 @@ public class MatrixStackUtils
         renderStack.push();
         renderStack.loadIdentity();
         RenderSystem.applyModelViewMatrix();
-        renderStack.pop();
     }
 
     public static void restoreMatrices()
@@ -46,7 +45,6 @@ public class MatrixStackUtils
 
         MatrixStack renderStack = RenderSystem.getModelViewStack();
 
-        renderStack.push();
         renderStack.loadIdentity();
         MatrixStackUtils.multiply(renderStack, oldMV);
         RenderSystem.applyModelViewMatrix();

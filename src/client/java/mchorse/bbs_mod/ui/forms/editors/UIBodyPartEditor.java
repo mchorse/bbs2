@@ -4,19 +4,20 @@ import mchorse.bbs_mod.forms.FormUtils;
 import mchorse.bbs_mod.forms.FormUtilsClient;
 import mchorse.bbs_mod.forms.forms.BodyPart;
 import mchorse.bbs_mod.forms.forms.Form;
-import mchorse.bbs_mod.forms.forms.ModelForm;
+import mchorse.bbs_mod.forms.renderers.FormRenderer;
+import mchorse.bbs_mod.forms.renderers.ModelFormRenderer;
 import mchorse.bbs_mod.ui.Keys;
 import mchorse.bbs_mod.ui.UIKeys;
-import mchorse.bbs_mod.ui.framework.elements.UIScrollView;
+import mchorse.bbs_mod.ui.framework.elements.UIElement;
 import mchorse.bbs_mod.ui.framework.elements.buttons.UIButton;
 import mchorse.bbs_mod.ui.framework.elements.buttons.UIToggle;
 import mchorse.bbs_mod.ui.framework.elements.input.UIPropTransform;
 import mchorse.bbs_mod.ui.framework.elements.input.list.UIStringList;
-import mchorse.bbs_mod.ui.utils.UIConstants;
 import mchorse.bbs_mod.ui.utils.UI;
+import mchorse.bbs_mod.ui.utils.UIConstants;
 import mchorse.bbs_mod.utils.Pair;
 
-public class UIBodyPartEditor extends UIScrollView
+public class UIBodyPartEditor extends UIElement
 {
     public UIButton pick;
     public UIToggle useTarget;
@@ -41,11 +42,6 @@ public class UIBodyPartEditor extends UIScrollView
 
                 Form partForm = current.part.getForm();
 
-                if (partForm instanceof ModelForm m)
-                {
-                    m.boneTracks.set(false);
-                }
-
                 if (partForm != null && partForm.getFormId().contains("particle"))
                 {
                     current.part.useTarget.set(true);
@@ -66,14 +62,14 @@ public class UIBodyPartEditor extends UIScrollView
         this.bone = new UIStringList((l) -> this.part.bone.set(l.get(0)));
         this.bone.background().h(UIConstants.LIST_ITEM_HEIGHT * 6);
 
-        this.transform = new UIPropTransform().callbacks(() -> this.part.transform).barBackground();
+        this.transform = new UIPropTransform().callbacks(() -> this.part.transform);
         this.transform.enableHotkeys(this.editor::isBodyPartGizmoMode);
         this.transform.hotkeyDrag(() -> this.editor.buildHotkeyDrag(this.transform));
 
         this.pick.keys().register(Keys.FORMS_EDIT, this.pick::clickItself);
 
-        this.column(UIConstants.MARGIN).vertical().stretch().scroll().padding(UIConstants.SCROLL_PADDING);
-        this.scroll.cancelScrolling();
+        this.column(UIConstants.MARGIN).vertical().stretch();
+        this.bone.cancelScrolling();
     }
 
     public void setPart(BodyPart part, Form form)
@@ -81,11 +77,19 @@ public class UIBodyPartEditor extends UIScrollView
         this.part = part;
 
         this.removeAll();
-
         this.useTarget.setValue(part.useTarget.get());
+
+        FormRenderer renderer = FormUtilsClient.getRenderer(form);
+
+        this.bone.displayNames(renderer == null ? null : renderer::getBoneDisplayName);
         this.bone.clear();
         this.bone.add(FormUtilsClient.getBones(form));
-        this.bone.sort();
+
+        if (!(renderer instanceof ModelFormRenderer))
+        {
+            this.bone.sort();
+        }
+
         this.bone.setCurrentScroll(part.bone.get());
 
         if (!this.bone.getList().isEmpty())
@@ -99,7 +103,6 @@ public class UIBodyPartEditor extends UIScrollView
 
         this.transform.setTransform(part.transform.get());
 
-        this.scroll.setScroll(0);
         this.resize();
     }
 

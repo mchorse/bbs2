@@ -1,6 +1,8 @@
 package mchorse.bbs_mod.camera.clips.misc;
 
 import mchorse.bbs_mod.camera.data.Position;
+import mchorse.bbs_mod.settings.values.base.BaseKeyframeFactoryValue;
+import mchorse.bbs_mod.settings.values.numeric.ValueDouble;
 import mchorse.bbs_mod.utils.clips.Clip;
 import mchorse.bbs_mod.utils.clips.ClipContext;
 import mchorse.bbs_mod.utils.iris.ShaderCurves;
@@ -16,16 +18,22 @@ public class CurveClientClip extends CurveClip
     {
         super.breakDownClip(original, offset);
 
-        for (KeyframeChannel<?> channel : this.channels.getAllKeyframeChannels())
+        for (BaseKeyframeFactoryValue<?> curve : this.curves.getAllCurves())
         {
-            breakDownTrimAfterSplit(channel, offset);
+            if (curve.isAnimated())
+            {
+                breakDownTrimAfterSplit(curve.getTrack(), offset);
+            }
         }
 
         CurveClip curveClip = (CurveClip) original;
 
-        for (KeyframeChannel<?> channel : curveClip.channels.getAllKeyframeChannels())
+        for (BaseKeyframeFactoryValue<?> curve : curveClip.curves.getAllCurves())
         {
-            breakDownTrimOriginalTail(channel, offset);
+            if (curve.isAnimated())
+            {
+                breakDownTrimOriginalTail(curve.getTrack(), offset);
+            }
         }
     }
 
@@ -34,7 +42,8 @@ public class CurveClientClip extends CurveClip
     {
         channel.moveX(-offset);
 
-        var segment = channel.find(0);
+        /* findSegment already returns a fully set-up segment */
+        var segment = channel.findSegment(0);
 
         if (segment != null)
         {
@@ -48,7 +57,8 @@ public class CurveClientClip extends CurveClip
     /** On the source clip, drop keyframes after the split point. */
     private static void breakDownTrimOriginalTail(KeyframeChannel<?> channel, int offset)
     {
-        var segment = channel.find(offset);
+        /* findSegment already returns a fully set-up segment */
+        var segment = channel.findSegment(offset);
 
         if (segment == null)
         {
@@ -66,22 +76,17 @@ public class CurveClientClip extends CurveClip
     {
         super.applyClip(context, position);
 
-        for (KeyframeChannel<Double> channel : this.channels.getChannels())
+        for (BaseKeyframeFactoryValue<?> curve : this.curves.getAllCurves())
         {
-            if (channel.isEmpty())
-            {
-                continue;
-            }
+            String id = curve.getId();
 
-            String id = channel.getId();
-
-            if (id.startsWith(SHADER_CURVES_PREFIX))
+            if (curve instanceof ValueDouble number && id.startsWith(SHADER_CURVES_PREFIX))
             {
                 ShaderCurves.ShaderVariable variable = ShaderCurves.variableMap.get(id.substring(SHADER_CURVES_PREFIX.length()));
 
                 if (variable != null)
                 {
-                    variable.value = channel.interpolate(context.relativeTick + context.transition).floatValue();
+                    variable.value = number.get().floatValue();
                 }
             }
         }

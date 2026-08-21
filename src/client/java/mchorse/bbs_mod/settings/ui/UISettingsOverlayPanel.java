@@ -1,15 +1,17 @@
 package mchorse.bbs_mod.settings.ui;
 
+import mchorse.bbs_mod.BBSColors;
 import mchorse.bbs_mod.BBSMod;
+import mchorse.bbs_mod.BBSModClient;
 import mchorse.bbs_mod.BBSSettings;
 import mchorse.bbs_mod.l10n.L10n;
 import mchorse.bbs_mod.l10n.keys.IKey;
 import mchorse.bbs_mod.settings.Settings;
 import mchorse.bbs_mod.settings.value.ValueKeyCombo;
 import mchorse.bbs_mod.settings.values.base.BaseValue;
+import mchorse.bbs_mod.settings.values.base.BaseValueBasic;
 import mchorse.bbs_mod.settings.values.core.ValueGroup;
 import mchorse.bbs_mod.ui.UIKeys;
-import mchorse.bbs_mod.ui.dashboard.panels.UIDashboardPanels;
 import mchorse.bbs_mod.ui.framework.UIContext;
 import mchorse.bbs_mod.ui.framework.elements.UIElement;
 import mchorse.bbs_mod.ui.framework.elements.UIScrollView;
@@ -18,6 +20,7 @@ import mchorse.bbs_mod.ui.framework.elements.buttons.UIIcon;
 import mchorse.bbs_mod.ui.framework.elements.input.text.UITextbox;
 import mchorse.bbs_mod.ui.framework.elements.overlay.UIOverlayPanel;
 import mchorse.bbs_mod.ui.framework.elements.utils.FontRenderer;
+import mchorse.bbs_mod.ui.selectors.UISelectorsEditor;
 import mchorse.bbs_mod.ui.utils.ScrollDirection;
 import mchorse.bbs_mod.ui.utils.UI;
 import mchorse.bbs_mod.ui.utils.icons.Icon;
@@ -25,7 +28,9 @@ import mchorse.bbs_mod.ui.utils.icons.Icons;
 import mchorse.bbs_mod.utils.Direction;
 import mchorse.bbs_mod.utils.colors.Colors;
 
+import java.util.ArrayList;
 import java.util.HashMap;
+import java.util.List;
 import java.util.Map;
 
 public class UISettingsOverlayPanel extends UIOverlayPanel
@@ -53,7 +58,7 @@ public class UISettingsOverlayPanel extends UIOverlayPanel
             this.refresh();
         });
         this.search.placeholder(UIKeys.GENERAL_SEARCH);
-        this.search.relative(this.content).x(6).y(8).w(SIDE_WIDTH - 12).h(20);
+        this.search.relative(this.content).xy(6, 6).w(SIDE_WIDTH - 12).h(20);
 
         this.sections = new UIScrollView(ScrollDirection.VERTICAL);
         this.sections.relative(this.content).x(4).y(34).w(SIDE_WIDTH - 8).h(1F, -38);
@@ -69,6 +74,11 @@ public class UISettingsOverlayPanel extends UIOverlayPanel
 
         for (Settings settings : BBSMod.getSettings().modules.values())
         {
+            if (!settings.isVisible())
+            {
+                continue;
+            }
+
             UIIcon icon = new UIIcon(settings.icon, (b) -> this.selectConfig(settings.getId(), b));
 
             icon.tooltip(L10n.lang(UIValueFactory.getTitleKey(settings)), Direction.LEFT);
@@ -86,11 +96,19 @@ public class UISettingsOverlayPanel extends UIOverlayPanel
 
         this.selectConfig(defaultMod, defaultButton);
         this.markContainer();
+
+        this.onClose((e) -> BBSModClient.getSelectors().save());
     }
 
     public boolean isCurrent(ValueGroup category)
     {
         return this.filter.isEmpty() && this.category == category;
+    }
+
+    @Override
+    public void applyDefaultSize()
+    {
+        this.w(430).h(380);
     }
 
     public void selectConfig(String mod, UIIcon button)
@@ -136,7 +154,7 @@ public class UISettingsOverlayPanel extends UIOverlayPanel
         this.sections.removeAll();
         this.category = null;
 
-        for (ValueGroup category : this.settings.categories.values())
+        for (ValueGroup category : this.getCategories())
         {
             if (!category.isVisible())
             {
@@ -170,13 +188,18 @@ public class UISettingsOverlayPanel extends UIOverlayPanel
             {
                 this.options.add(new UISectionHeader(this, this.category));
                 this.appendValues(this.category, false);
+
+                if (this.category.getId().equals("entity_selectors"))
+                {
+                    this.options.add(new UISelectorsEditor().marginTop(8));
+                }
             }
         }
         else
         {
             boolean first = true;
 
-            for (ValueGroup category : this.settings.categories.values())
+            for (ValueGroup category : this.getCategories())
             {
                 if (!category.isVisible() || !this.hasMatch(category))
                 {
@@ -220,20 +243,50 @@ public class UISettingsOverlayPanel extends UIOverlayPanel
         this.refresh();
     }
 
+    private List<ValueGroup> getCategories()
+    {
+        return new ArrayList<>(this.settings.categories.values());
+    }
+
     private void appendValues(ValueGroup category, boolean filtered)
     {
-        for (BaseValue value : category.getAll())
+        List<BaseValue> values = category.getAll();
+
+        for (BaseValue value : values)
         {
             if (!this.isValueVisible(value) || (filtered && !this.matches(value)))
             {
                 continue;
             }
 
-            for (UIElement element : UIValueMap.create(value, this))
+            List<UIElement> elements = UIValueMap.create(value, this);
+            boolean first = true;
+
+            for (UIElement element : elements)
             {
+                if (first)
+                {
+                    this.addResetContext(element, value);
+                    first = false;
+                }
+
                 this.options.add(element);
             }
         }
+    }
+
+    private void addResetContext(UIElement row, BaseValue value)
+    {
+        if (!(value instanceof BaseValueBasic<?> basic))
+        {
+            return;
+        }
+
+        row.context((menu) -> menu.action(Icons.REFRESH, UIKeys.CONFIG_RESET_VALUE, () ->
+        {
+            basic.reset();
+            this.refresh();
+        }));
     }
 
     private boolean hasMatch(ValueGroup category)
@@ -251,6 +304,13 @@ public class UISettingsOverlayPanel extends UIOverlayPanel
 
     private boolean matches(BaseValue value)
     {
+        String label = this.getValueLabel(value).toLowerCase();
+
+        return label.contains(this.filter) || value.getId().toLowerCase().contains(this.filter);
+    }
+
+    private String getValueLabel(BaseValue value)
+    {
         IKey key = L10n.lang(UIValueFactory.getValueLabelKey(value));
 
         if (value instanceof ValueKeyCombo combo)
@@ -258,9 +318,7 @@ public class UISettingsOverlayPanel extends UIOverlayPanel
             key = combo.get().label;
         }
 
-        String label = key.get().toLowerCase();
-
-        return label.contains(this.filter) || value.getId().toLowerCase().contains(this.filter);
+        return key.get();
     }
 
     private boolean isValueVisible(BaseValue value)
@@ -291,19 +349,14 @@ public class UISettingsOverlayPanel extends UIOverlayPanel
         int y = this.content.area.y;
         int ey = this.content.area.ey();
 
-        context.batcher.box(x, y, x + SIDE_WIDTH, ey, BBSSettings.chromeSurface());
-        context.batcher.box(x + SIDE_WIDTH, y, x + SIDE_WIDTH + 1, ey, BBSSettings.dividerColor());
+        context.batcher.box(x, y, x + SIDE_WIDTH, ey, BBSColors.a25());
 
         if (this.currentModule != null)
         {
-            this.currentModule.area.render(context.batcher, BBSSettings.primaryColor(Colors.A100));
+            this.currentModule.area.render(context.batcher, BBSColors.primaryColor(Colors.A100));
         }
     }
 
-    /**
-     * A clickable section row in the left list — icon plus localized title,
-     * highlighted with the menu gradient when it's the active section.
-     */
     public static class UISectionButton extends UIClickable<UISectionButton>
     {
         private final UISettingsOverlayPanel panel;
@@ -335,7 +388,7 @@ public class UISettingsOverlayPanel extends UIOverlayPanel
 
             if (this.panel.isCurrent(this.category))
             {
-                UIDashboardPanels.renderHighlight(context.batcher, this.area, Direction.LEFT);
+                UIIcon.renderHighlight(context.batcher, this.area, Direction.LEFT);
             }
             else if (this.hover)
             {
@@ -351,12 +404,10 @@ public class UISettingsOverlayPanel extends UIOverlayPanel
         }
     }
 
-    /**
-     * The page header above a section's options — icon, title and a divider
-     * underline.
-     */
     public static class UISectionHeader extends UIElement
     {
+        private static final int ICON_VISUAL_INSET = 3;
+
         private final ValueGroup category;
         private final IKey label;
 
@@ -373,11 +424,11 @@ public class UISettingsOverlayPanel extends UIOverlayPanel
                 {
                     menu.action(Icons.FILM, UIKeys.VIDEO_SETTINGS_PRESETS_720p, () -> panel.applyVideoPreset(1280, 720));
                     menu.action(Icons.FILM, UIKeys.VIDEO_SETTINGS_PRESETS_1080P, () -> panel.applyVideoPreset(1920, 1080));
-                    menu.action(Icons.FILM, UIKeys.VIDEO_SETTINGS_PRESETS_SHORTS_1080P, () -> panel.applyVideoPreset(1080, 1920));
+                    menu.action(Icons.FILM, UIKeys.VIDEO_SETTINGS_PRESETS_1080P_SQUARE, () -> panel.applyVideoPreset(1080, 1080));
                     menu.action(Icons.FILM, UIKeys.VIDEO_SETTINGS_PRESETS_1440P, () -> panel.applyVideoPreset(2560, 1440));
                     menu.action(Icons.FILM, UIKeys.VIDEO_SETTINGS_PRESETS_4K, () -> panel.applyVideoPreset(3840, 2160));
                 }));
-                UIIcon swap = new UIIcon(Icons.REFRESH, (b) -> panel.swapVideoResolution());
+                UIIcon swap = new UIIcon(Icons.EXCHANGE, (b) -> panel.swapVideoResolution());
 
                 swap.tooltip(UIKeys.VIDEO_SETTINGS_SWAP);
                 swap.wh(16, 16);
@@ -386,7 +437,7 @@ public class UISettingsOverlayPanel extends UIOverlayPanel
 
                 UIElement row = UI.row(swap, presets);
 
-                row.relative(this).x(1F, -4).y(0.5F, -1).wh(32, 16).anchor(1F, 0.5F);
+                row.relative(this).x(1F, ICON_VISUAL_INSET - 4).y(0.5F, -1).wh(32, 16).anchor(1F, 0.5F);
                 this.add(row);
             }
         }
@@ -399,12 +450,13 @@ public class UISettingsOverlayPanel extends UIOverlayPanel
 
             if (this.category.icon != null)
             {
+                x -= ICON_VISUAL_INSET;
                 context.batcher.icon(this.category.icon, Colors.WHITE, x, this.area.my() - 1, 0F, 0.5F);
                 x += 20;
             }
 
             context.batcher.text(this.label.get(), x, this.area.my(font.getHeight()) - 1, Colors.WHITE, true);
-            context.batcher.box(this.area.x, this.area.ey() - 1, this.area.ex(), this.area.ey(), BBSSettings.dividerColor());
+            context.batcher.box(this.area.x, this.area.ey() - 1, this.area.ex(), this.area.ey(), BBSColors.a100());
 
             super.render(context);
         }

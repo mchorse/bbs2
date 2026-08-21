@@ -1,14 +1,10 @@
 package mchorse.bbs_mod.utils.undo;
 
+import mchorse.bbs_mod.settings.values.base.BaseValue;
+
 import java.util.LinkedList;
 import java.util.List;
 
-/**
- * Undo manager
- *
- * This class is responsible for handling undo/redo functionality. In theory,
- * it can be used to practically with any data type.
- */
 public class UndoManager<T>
 {
     private List<IUndo<T>> undos = new LinkedList<>();
@@ -24,17 +20,6 @@ public class UndoManager<T>
     public UndoManager(int limit)
     {
         this.limit = limit;
-    }
-
-    public UndoManager(IUndoListener<T> callback)
-    {
-        this.callback = callback;
-    }
-
-    public UndoManager(int limit, IUndoListener<T> callback)
-    {
-        this.limit = limit;
-        this.callback = callback;
     }
 
     public UndoManager<T> simpleMerge()
@@ -76,11 +61,6 @@ public class UndoManager<T>
         return this.position;
     }
 
-    public int getTotalUndos()
-    {
-        return this.undos.size();
-    }
-
     public void markLastUndoNoMerging()
     {
         IUndo<T> undo = this.getCurrentUndo();
@@ -89,23 +69,6 @@ public class UndoManager<T>
         {
             undo.noMerging();
         }
-    }
-
-    /**
-     * Push the undo, and apply it immediately
-     */
-    public IUndo<T> pushApplyUndo(IUndo<T> undo, T context)
-    {
-        IUndo<T> newUndo = this.pushUndo(undo);
-
-        newUndo.redo(context);
-
-        if (this.callback != null)
-        {
-            this.callback.handleUndo(undo, true);
-        }
-
-        return newUndo;
     }
 
     public IUndo<T> pushUndo(IUndo<T> undo)
@@ -168,6 +131,7 @@ public class UndoManager<T>
         IUndo<T> undo = this.undos.get(this.position);
 
         undo.undo(context);
+        BaseValue.bumpRevision();
         this.position -= 1;
 
         if (this.callback != null)
@@ -191,6 +155,7 @@ public class UndoManager<T>
         IUndo<T> undo = this.undos.get(this.position + 1);
 
         undo.redo(context);
+        BaseValue.bumpRevision();
         this.position += 1;
 
         if (this.callback != null)

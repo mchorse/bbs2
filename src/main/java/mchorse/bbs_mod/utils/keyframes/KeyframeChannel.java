@@ -12,12 +12,6 @@ import mchorse.bbs_mod.utils.keyframes.factories.KeyframeFactories;
 import java.util.Collections;
 import java.util.List;
 
-/**
- * Keyframe channel
- *
- * This class is responsible for storing individual keyframes and also
- * interpolating between them.
- */
 public class KeyframeChannel <T> extends ValueList<Keyframe<T>>
 {
     private IKeyframeFactory<T> factory;
@@ -61,20 +55,6 @@ public class KeyframeChannel <T> extends ValueList<Keyframe<T>>
         return this.has(index) ? this.list.get(index) : null;
     }
 
-    public KeyframeSegment<T> find(float ticks)
-    {
-        KeyframeSegment<T> segment = this.findSegment(ticks);
-
-        if (segment == null)
-        {
-            return null;
-        }
-
-        segment.setup(ticks);
-
-        return segment;
-    }
-
     public T interpolate(float ticks)
     {
         T orDefault = null;
@@ -95,14 +75,9 @@ public class KeyframeChannel <T> extends ValueList<Keyframe<T>>
             return orDefault;
         }
 
-        segment.setup(ticks);
-
         return segment.createInterpolated();
     }
 
-    /**
-     * Find a keyframe segment at given ticks
-     */
     public KeyframeSegment<T> findSegment(float ticks)
     {
         /* No keyframes, no values */
@@ -111,20 +86,27 @@ public class KeyframeChannel <T> extends ValueList<Keyframe<T>>
             return null;
         }
 
-        /* Check whether given ticks are outside keyframe channel's range */
-        Keyframe<T> prev = this.list.get(0);
         int size = this.list.size();
+        Keyframe<T> first = this.list.get(0);
+        KeyframeSegment<T> segment = new KeyframeSegment<>();
 
-        if (size == 1 || ticks < prev.getTick())
+        /* Outside the channel's range: hold the first / single keyframe */
+        if (size == 1 || ticks < first.getTick())
         {
-            return new KeyframeSegment<>(prev, prev);
+            segment.set(first, first, first, first);
+            segment.setup(ticks);
+
+            return segment;
         }
 
         Keyframe<T> last = this.list.get(size - 1);
 
         if (ticks >= last.getTick())
         {
-            return new KeyframeSegment<>(last, last);
+            segment.set(last, last, last, last);
+            segment.setup(ticks);
+
+            return segment;
         }
 
         /* Use binary search to find the proper segment */
@@ -154,8 +136,10 @@ public class KeyframeChannel <T> extends ValueList<Keyframe<T>>
         }
 
         Keyframe<T> a = low - 1 >= 0 ? this.list.get(low - 1) : b;
-        KeyframeSegment<T> segment = new KeyframeSegment<>(a, b);
+        Keyframe<T> preA = low - 2 >= 0 ? this.list.get(low - 2) : null;
+        Keyframe<T> postB = low + 1 < size ? this.list.get(low + 1) : null;
 
+        segment.set(preA, a, b, postB);
         segment.setup(ticks);
 
         return segment;
@@ -219,15 +203,6 @@ public class KeyframeChannel <T> extends ValueList<Keyframe<T>>
         }
     }
 
-    /**
-     * Insert a keyframe at given tick with given value
-     *
-     * This method is useful as it's not creating keyframes every time you
-     * need to add some value, but rather inserts in correct order or
-     * overwrites existing keyframe.
-     *
-     * Also, it returns index at which it was inserted.
-     */
     public int insert(float tick, T value)
     {
         this.preNotify();
@@ -331,41 +306,6 @@ public class KeyframeChannel <T> extends ValueList<Keyframe<T>>
         this.postNotify();
     }
 
-    @Override
-    protected Keyframe<T> create(String id)
-    {
-        return new Keyframe<>(id, this.factory);
-    }
-
-    @Override
-    public BaseType toData()
-    {
-        MapType data = new MapType();
-
-        data.put("keyframes", super.toData());
-        data.putString("type", CollectionUtils.getKey(KeyframeFactories.FACTORIES, this.factory));
-
-        return data;
-    }
-
-    @Override
-    public void fromData(BaseType data)
-    {
-        if (!data.isMap())
-        {
-            return;
-        }
-
-        MapType map = data.asMap();
-        IKeyframeFactory<T> factory = KeyframeFactories.FACTORIES.get(map.getString("type"));
-
-        this.factory = factory;
-
-        super.fromData(map.getList("keyframes"));
-
-        this.sort();
-    }
-
     public void copyKeyframes(KeyframeChannel<T> channel)
     {
         this.list.clear();
@@ -406,5 +346,64 @@ public class KeyframeChannel <T> extends ValueList<Keyframe<T>>
 
         this.sync();
         this.postNotify();
+    }
+
+    @Override
+    protected Keyframe<T> create(String id)
+    {
+        return new Keyframe<>(id, this.factory);
+    }
+
+    @Override
+    public BaseType toData()
+    {
+        MapType data = new MapType();
+
+        data.put("keyframes", super.toData());
+        data.putString("type", CollectionUtils.getKey(KeyframeFactories.FACTORIES, this.factory));
+
+        return data;
+    }
+
+    @Override
+    public void fromData(BaseType data)
+    {
+        if (!data.isMap())
+        {
+            return;
+        }
+
+        MapType map = data.asMap();
+        String type = map.getString("type");
+        IKeyframeFactory<T> loaded = type.isEmpty() ? null : KeyframeFactories.FACTORIES.get(type);
+
+        if (this.factory != null)
+        {
+            if (!type.isEmpty() && loaded != this.factory)
+            {
+                KeyframeFactories.LOGGER.warn("Ignored keyframe data for \"{}\": factory \"{}\" does not match \"{}\"", this.getId(), type, CollectionUtils.getKey(KeyframeFactories.FACTORIES, this.factory));
+
+                return;
+            }
+        }
+        else if (loaded != null)
+        {
+            this.factory = loaded;
+        }
+        else
+        {
+            KeyframeFactories.LOGGER.warn("Ignored keyframe data for \"{}\": unknown factory type \"{}\"", this.getId(), type);
+
+            return;
+        }
+
+        super.fromData(map.getList("keyframes"));
+
+        this.sort();
+
+        if (this.factory != null)
+        {
+            this.factory.processKeyframes(this.getKeyframes());
+        }
     }
 }

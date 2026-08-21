@@ -12,11 +12,6 @@ public class UIPromptOverlayPanel extends UIMessageBarOverlayPanel
 
     public Consumer<String> callback;
 
-    public UIPromptOverlayPanel(IKey title, IKey message)
-    {
-        this(title, message, null);
-    }
-
     public UIPromptOverlayPanel(IKey title, IKey message, Consumer<String> callback)
     {
         super(title, message);
@@ -34,6 +29,12 @@ public class UIPromptOverlayPanel extends UIMessageBarOverlayPanel
 
         this.text.textbox.moveCursorToEnd();
         parent.getContext().focus(this.text);
+    }
+
+    @Override
+    public void applyDefaultSize()
+    {
+        this.w(260).h(100);
     }
 
     @Override

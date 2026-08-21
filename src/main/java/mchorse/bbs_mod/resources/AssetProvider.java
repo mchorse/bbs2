@@ -17,11 +17,6 @@ public class AssetProvider
 {
     private Map<String, List<ISourcePack>> sourcePacks = new HashMap<>();
 
-    public void registerFirst(ISourcePack pack)
-    {
-        this.sourcePacks.computeIfAbsent(pack.getPrefix(), (k) -> new ArrayList<>()).add(0, pack);
-    }
-
     public void register(ISourcePack pack)
     {
         this.sourcePacks.computeIfAbsent(pack.getPrefix(), (k) -> new ArrayList<>()).add(pack);

@@ -5,12 +5,11 @@ import mchorse.bbs_mod.data.types.BaseType;
 import mchorse.bbs_mod.data.types.ListType;
 import mchorse.bbs_mod.data.types.MapType;
 import mchorse.bbs_mod.utils.CollectionUtils;
-import mchorse.bbs_mod.utils.IOUtils;
+import mchorse.bbs_mod.utils.FIOUtils;
 import mchorse.bbs_mod.utils.keyframes.KeyframeChannel;
 import mchorse.bbs_mod.utils.keyframes.KeyframeSegment;
 import mchorse.bbs_mod.utils.keyframes.factories.KeyframeFactories;
 import mchorse.bbs_mod.utils.resources.Pixels;
-import org.lwjgl.opengl.GL11;
 
 import java.io.InputStream;
 import java.util.ArrayList;
@@ -24,7 +23,7 @@ public class AnimatedTexture
 
     public static AnimatedTexture load(InputStream stream, Pixels pixels) throws Exception
     {
-        MapType data = DataToString.mapFromString(IOUtils.readText(stream));
+        MapType data = DataToString.mapFromString(FIOUtils.readText(stream));
         MapType animation = data.getMap("animation");
         ListType listFrames = animation.getList("frames");
 
@@ -41,7 +40,7 @@ public class AnimatedTexture
             newPixels.drawPixels(pixels, 0, 0, w, h, 0, i * h, w, i * h + h);
             newPixels.rewindBuffer();
 
-            Texture e = Texture.textureFromPixels(newPixels, GL11.GL_NEAREST);
+            Texture e = Texture.textureFromPixels(newPixels, TextureFilter.NEAREST);
 
             texture.textures.add(e);
             e.setParent(texture);
@@ -116,7 +115,8 @@ public class AnimatedTexture
             return null;
         }
 
-        KeyframeSegment<Integer> segment = this.index.find(tick % this.length);
+        /* findSegment already returns a fully set-up segment */
+        KeyframeSegment<Integer> segment = this.index.findSegment((float) (tick % this.length));
         int frame = segment == null ? 0 : segment.a.getValue();
         Texture texture = CollectionUtils.getSafe(this.textures, frame);
 

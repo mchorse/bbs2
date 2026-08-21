@@ -3,6 +3,7 @@ package mchorse.bbs_mod.ui.framework.elements.input.keyframes.graphs;
 import mchorse.bbs_mod.data.types.MapType;
 import mchorse.bbs_mod.settings.values.base.BaseValueBasic;
 import mchorse.bbs_mod.ui.framework.UIContext;
+import mchorse.bbs_mod.ui.framework.elements.input.keyframes.UIKeyframeGroup;
 import mchorse.bbs_mod.ui.framework.elements.input.keyframes.UIKeyframeSheet;
 import mchorse.bbs_mod.ui.utils.Area;
 import mchorse.bbs_mod.utils.Pair;
@@ -112,11 +113,26 @@ public interface IUIKeyframeGraph
 
     public UIKeyframeSheet getSheet(int mouseY);
 
-    public boolean addKeyframe(int mouseX, int mouseY);
+    /**
+     * The keyframe group whose header row is under the mouse. Only views that lay out
+     * group rows (the dope sheet) return one; summary keyframe interactions resolve
+     * their group through this.
+     */
+    public default UIKeyframeGroup getGroup(int mouseY)
+    {
+        return null;
+    }
+
+    /**
+     * Create a keyframe at the given mouse position, or null if there was no
+     * track under the mouse to create it in.
+     */
+    public Keyframe addKeyframe(int mouseX, int mouseY);
 
     public default Keyframe addKeyframe(UIKeyframeSheet sheet, float tick, Object value)
     {
-        KeyframeSegment segment = sheet.channel.find(tick);
+        /* findSegment already returns a fully set-up segment */
+        KeyframeSegment segment = sheet.channel.findSegment(tick);
         Keyframe extra = null;
         BaseValueBasic property = sheet.property;
 
@@ -176,6 +192,12 @@ public interface IUIKeyframeGraph
     }
 
     public Pair<Keyframe, KeyframeType> findKeyframe(int mouseX, int mouseY);
+
+    /**
+     * Vertical screen position of a keyframe's point in this view (the dope sheet
+     * centers it on its sheet's row, the curve editor plots it at its value).
+     */
+    public int getKeyframeY(Keyframe keyframe);
 
     public default void pickSelected()
     {

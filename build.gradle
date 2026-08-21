@@ -6,6 +6,25 @@ plugins {
 version = project.mod_version + "-" + minecraft_version
 group = project.maven_group
 
+/* Current git commit (short hash), embedded into fabric.mod.json for display in the UI */
+def getGitCommit() {
+	try {
+		def process = 'git rev-parse --short HEAD'.execute(null, rootDir)
+
+		process.waitFor()
+
+		if (process.exitValue() != 0) {
+			return 'unknown'
+		}
+
+		return process.text.trim()
+	} catch (Exception e) {
+		return 'unknown'
+	}
+}
+
+def gitCommit = getGitCommit()
+
 base {
 	archivesName = project.archives_base_name
 }
@@ -64,13 +83,20 @@ dependencies {
 
 	modImplementation "org.anarres:jcpp:1.4.14"
 	modImplementation "io.github.douira:glsl-transformer:2.0.0-pre13"
+
+	// Used on Windows to natively watch the whole assets folder tree through a single
+	// recursive directory handle, instead of one WatchService handle per sub-folder
+	// (the latter is what makes Windows refuse to delete watched folders).
+	implementation "net.java.dev.jna:jna:${project.jna_version}"
+	include "net.java.dev.jna:jna:${project.jna_version}"
 }
 
 processResources {
 	inputs.property "version", project.version
+	inputs.property "git_commit", gitCommit
 
 	filesMatching("fabric.mod.json") {
-		expand "version": project.version
+		expand "version": project.version, "git_commit": gitCommit
 	}
 }
 
@@ -89,8 +115,8 @@ java {
 }
 
 jar {
-	from("LICENSE") {
-		rename { "${it}_${project.base.archivesName.get()}"}
+	from("LICENSE.md") {
+		rename { "LICENSE_${project.base.archivesName.get()}" }
 	}
 }
 

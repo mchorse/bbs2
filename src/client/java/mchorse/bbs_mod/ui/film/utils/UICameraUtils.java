@@ -2,23 +2,11 @@ package mchorse.bbs_mod.ui.film.utils;
 
 import mchorse.bbs_mod.camera.data.Angle;
 import mchorse.bbs_mod.camera.data.Point;
-import mchorse.bbs_mod.camera.data.Position;
-import mchorse.bbs_mod.camera.values.ValueAngle;
-import mchorse.bbs_mod.camera.values.ValuePoint;
-import mchorse.bbs_mod.camera.values.ValuePosition;
-import mchorse.bbs_mod.graphics.window.Window;
-import mchorse.bbs_mod.l10n.keys.IKey;
 import mchorse.bbs_mod.ui.UIKeys;
-import mchorse.bbs_mod.ui.film.IUIClipsDelegate;
-import mchorse.bbs_mod.ui.framework.UIContext;
-import mchorse.bbs_mod.ui.utils.InterpolationUtils;
-import mchorse.bbs_mod.ui.utils.context.ContextAction;
-import mchorse.bbs_mod.ui.utils.context.ContextMenuManager;
+import mchorse.bbs_mod.ui.framework.elements.buttons.UIToggleIcons;
 import mchorse.bbs_mod.ui.utils.icons.Icons;
 import mchorse.bbs_mod.utils.colors.Colors;
-import mchorse.bbs_mod.utils.interps.IInterp;
 
-import java.util.Collection;
 import java.util.LinkedHashMap;
 import java.util.Map;
 import java.util.StringJoiner;
@@ -26,79 +14,28 @@ import java.util.function.Consumer;
 
 public class UICameraUtils
 {
-    public static final IKey KEYS_CATEGORY = UIKeys.INTERPOLATIONS_KEY_CATEGORY;
-
-    /* Interpolations context menu */
-
-    public static void interps(UIContext context, Collection<IInterp> values, IInterp current, Consumer<IInterp> consumer)
+    /**
+     * The camera clip's per-component "active" mask: an icon row toggling which of the
+     * position (X/Y/Z), angle (yaw/pitch/roll) and FOV channels the clip overrides
+     * absolutely. Bit {@code i} maps to the {@code i}-th icon, matching the stored mask.
+     * Axis/angle cells carry distinct colors; FOV has none, so it uses the primary color.
+     */
+    public static UIToggleIcons createActiveMask(Consumer<UIToggleIcons> callback)
     {
-        context.replaceContextMenu((menu) ->
-        {
-            for (IInterp interpolation : values)
-            {
-                ContextAction action = menu.action(Icons.ADD, InterpolationUtils.getName(interpolation), interpolation == current, () -> consumer.accept(interpolation));
+        UIToggleIcons icons = new UIToggleIcons(callback);
 
-                InterpolationUtils.setupKeybind(interpolation, action, KEYS_CATEGORY);
-            }
-        });
+        icons.add(Icons.X, UIKeys.GENERAL_X, 1 << 0, Colors.RED);
+        icons.add(Icons.Y, UIKeys.GENERAL_Y, 1 << 1, Colors.GREEN);
+        icons.add(Icons.Z, UIKeys.GENERAL_Z, 1 << 2, Colors.BLUE);
+        icons.add(Icons.HORIZONTAL, UIKeys.CAMERA_PANELS_YAW, 1 << 3, Colors.YELLOW);
+        icons.add(Icons.VERTICAL, UIKeys.CAMERA_PANELS_PITCH, 1 << 4, Colors.CYAN);
+        icons.add(Icons.REFRESH, UIKeys.CAMERA_PANELS_ROLL, 1 << 5, Colors.MAGENTA);
+        icons.add(Icons.FRUSTUM, UIKeys.CAMERA_PANELS_FOV, 1 << 6);
+
+        return icons;
     }
 
-    /* Position UX context menu */
-
-    public static void positionContextMenu(ContextMenuManager menu, IUIClipsDelegate editor, ValuePosition value)
-    {
-        menu.action(Icons.COPY, UIKeys.CAMERA_PANELS_CONTEXT_COPY_POSITION, Colors.NEGATIVE, () ->
-        {
-            Map<String, Double> map = new LinkedHashMap<>();
-
-            copyPoint(map, value.getPoint().get());
-            copyAngle(map, value.getAngle().get());
-
-            Window.setClipboard(mapToString(map));
-        });
-
-        menu.action(Icons.PASTE, UIKeys.CAMERA_PANELS_CONTEXT_PASTE_POSITION, () ->
-        {
-            Map<String, Double> map = stringToMap(Window.getClipboard());
-            Position position = new Position();
-            Point point = createPoint(map);
-            Angle angle = createAngle(map);
-
-            if (point != null && angle != null)
-            {
-                position.point.set(point);
-                position.angle.set(angle);
-
-                value.set(position);
-                editor.fillData();
-            }
-        });
-
-        pointContextMenu(menu, editor, value.getPoint());
-        angleContextMenu(menu, editor, value.getAngle());
-    }
-
-    public static void pointContextMenu(ContextMenuManager menu, IUIClipsDelegate editor, ValuePoint value)
-    {
-        menu.action(Icons.COPY, UIKeys.CAMERA_PANELS_CONTEXT_COPY_POINT, Colors.POSITIVE, () ->
-        {
-            Map<String, Double> map = new LinkedHashMap<>();
-
-            copyPoint(map, value.get());
-            Window.setClipboard(mapToString(map));
-        });
-
-        menu.action(Icons.PASTE, UIKeys.CAMERA_PANELS_CONTEXT_PASTE_POINT, () ->
-        {
-            Point point = createPoint(stringToMap(Window.getClipboard()));
-
-            if (point != null)
-            {
-                value.set(point);
-                editor.fillData();
-            }
-        });
-    }
+    /* Point/angle clipboard helpers (shared with the viewport's copy position) */
 
     public static void copyPoint(Map<String, Double> map, Point point)
     {
@@ -121,28 +58,6 @@ public class UICameraUtils
         }
 
         return null;
-    }
-
-    public static void angleContextMenu(ContextMenuManager menu, IUIClipsDelegate editor, ValueAngle value)
-    {
-        menu.action(Icons.COPY, UIKeys.CAMERA_PANELS_CONTEXT_COPY_ANGLE, Colors.INACTIVE, () ->
-        {
-            Map<String, Double> map = new LinkedHashMap<>();
-
-            copyAngle(map, value.get());
-            Window.setClipboard(mapToString(map));
-        });
-
-        menu.action(Icons.PASTE, UIKeys.CAMERA_PANELS_CONTEXT_PASTE_ANGLE, () ->
-        {
-            Angle angle = createAngle(stringToMap(Window.getClipboard()));
-
-            if (angle != null)
-            {
-                value.set(angle);
-                editor.fillData();
-            }
-        });
     }
 
     public static void copyAngle(Map<String, Double> map, Angle angle)

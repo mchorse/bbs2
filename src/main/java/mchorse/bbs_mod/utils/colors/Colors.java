@@ -10,7 +10,6 @@ public class Colors
 
     /* Alpha */
     public static final int A100 = 0xff000000;
-    public static final int A90 = 0xee000000;
     public static final int A75 = 0xbb000000;
     public static final int A50 = 0x88000000;
     public static final int A25 = 0x44000000;
@@ -38,7 +37,6 @@ public class Colors
     public static final int ORANGE = 0xff8822;
 
     /* General purpose colors */
-    public static final int CONTROL_BAR = 0xff141417;
     public static final int ACTIVE = 0x0088ff;
     public static final int POSITIVE = GREEN;
     public static final int NEGATIVE = RED;
@@ -75,6 +73,21 @@ public class Colors
             Lerps.lerp(aColor.g, bColor.g, x),
             Lerps.lerp(aColor.b, bColor.b, x),
             Lerps.lerp(aColor.a, bColor.a, x)
+        ).getARGBColor();
+    }
+
+    public static int lerpRGB(int a, int b, float x)
+    {
+        x = MathUtils.clamp(x, 0F, 1F);
+
+        Color aColor = new Color().set(a);
+        Color bColor = new Color().set(b);
+
+        return COLOR.set(
+            Lerps.lerp(aColor.r, bColor.r, x),
+            Lerps.lerp(aColor.g, bColor.g, x),
+            Lerps.lerp(aColor.b, bColor.b, x),
+            aColor.a
         ).getARGBColor();
     }
 

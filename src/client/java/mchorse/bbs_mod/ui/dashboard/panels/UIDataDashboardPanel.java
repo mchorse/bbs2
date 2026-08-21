@@ -1,5 +1,6 @@
 package mchorse.bbs_mod.ui.dashboard.panels;
 
+import mchorse.bbs_mod.BBSColors;
 import mchorse.bbs_mod.BBSSettings;
 import mchorse.bbs_mod.l10n.keys.IKey;
 import mchorse.bbs_mod.settings.values.core.ValueGroup;
@@ -14,12 +15,15 @@ import mchorse.bbs_mod.ui.dashboard.panels.tabs.UIDataTabs;
 import mchorse.bbs_mod.ui.framework.UIContext;
 import mchorse.bbs_mod.ui.framework.elements.UIElement;
 import mchorse.bbs_mod.ui.framework.elements.buttons.UIIcon;
-import mchorse.bbs_mod.ui.utils.UIDataUtils;
+import mchorse.bbs_mod.ui.framework.elements.utils.UIRenderable;
+import mchorse.bbs_mod.ui.utils.Area;
+import mchorse.bbs_mod.ui.utils.UIUtils;
 import mchorse.bbs_mod.ui.utils.icons.Icon;
 import mchorse.bbs_mod.ui.utils.icons.Icons;
+import mchorse.bbs_mod.utils.Direction;
 import mchorse.bbs_mod.utils.Timer;
 import mchorse.bbs_mod.utils.interps.Interpolations;
-import mchorse.bbs_mod.ui.utils.UIUtils;
+import mchorse.bbs_mod.utils.interps.Lerps;
 
 import java.util.ArrayList;
 import java.util.Collection;
@@ -28,7 +32,21 @@ import java.util.function.IntPredicate;
 
 public abstract class UIDataDashboardPanel <T extends ValueGroup> extends UICRUDDashboardPanel
 {
+    protected static final int TOP_BAR_BUTTON_SIZE = UIDataTabs.TABS_HEIGHT_PX;
+    protected static final int TOP_BAR_SEPARATOR_WIDTH = 8;
+
+    /** How long (ms) the "just saved" highlight flash behind the save icon lasts. */
+    private static final long SAVE_FLASH_MS = 500L;
+
     public UIIcon saveIcon;
+
+    /** The launcher-style start screen shown while no data is open; wired via {@link #setupSplash}. */
+    public UISplashScreen splash;
+
+    /** The action-icon strip docked into the dashboard's task bar, and its single divider, both
+     * built by {@link #setupTopBarActions}. Null until a subclass opts in by calling it. */
+    protected UIElement topBarActions;
+    protected UIElement topBarSeparator;
 
     public final List<DataTab> tabs = new ArrayList<>();
     public int currentTab = -1;
@@ -39,15 +57,28 @@ public abstract class UIDataDashboardPanel <T extends ValueGroup> extends UICRUD
     private boolean openedBefore;
     private boolean tabsEnabled;
 
+    /** Whether there are unsaved changes: the save icon shows SAVE when set, SAVED when clean. */
+    private boolean dirty;
+    /** Timestamp (ms) of the last save, driving the flash behind the save icon; 0 = never. */
+    private long saveFlashStart;
+
     private Timer savingTimer = new Timer(0);
 
     public UIDataDashboardPanel(UIDashboard dashboard)
     {
         super(dashboard);
 
-        this.saveIcon = new UIIcon(Icons.SAVED, (b) -> this.save());
+        /* A whole locked panel is the case the padlock is actually for: it marks the one area the
+         * user has to unlock, rather than repeating itself over every field inside it. */
+        this.lockIcon();
+
+        this.saveIcon = new UIIcon(() -> this.dirty ? Icons.SAVE : Icons.SAVED, (b) -> this.save());
 
         this.iconBar.add(this.saveIcon);
+
+        /* The divider between icon groups in the docked action strip; positioned by setupTopBarActions. */
+        this.topBarSeparator = new UIElement();
+        this.topBarSeparator.wh(TOP_BAR_SEPARATOR_WIDTH, UIDataTabs.TABS_HEIGHT_PX);
 
         /* A separate element is needed to make save keybind a more priority than other keybinds, because
          * the keybinds are processed afterwards. */
@@ -81,6 +112,24 @@ public abstract class UIDataDashboardPanel <T extends ValueGroup> extends UICRUD
         this.tabBar.sync();
     }
 
+    /**
+     * Whether the content tab bar is currently shown: this panel supports tabs and the
+     * user hasn't hidden it via {@link BBSSettings#editorTabBar}.
+     */
+    public boolean isTabBarVisible()
+    {
+        return this.tabsEnabled && BBSSettings.editorTabBar.get();
+    }
+
+    /**
+     * Vertical offset (px) the tab bar pushes the panel's content (editor, splash) down by;
+     * 0 when the bar is hidden so the content reclaims that space.
+     */
+    public int getContentTopOffsetPx()
+    {
+        return this.isTabBarVisible() ? UIDataTabs.TABS_HEIGHT_PX : 0;
+    }
+
     private void setupTabsLayout()
     {
         if (!this.tabsEnabled)
@@ -88,7 +137,9 @@ public abstract class UIDataDashboardPanel <T extends ValueGroup> extends UICRUD
             return;
         }
 
-        int tabsHeight = UIDataTabs.TABS_HEIGHT_PX;
+        this.tabBar.updateVisibility();
+
+        int tabsHeight = this.getContentTopOffsetPx();
         int sidebarWidth = Math.max(0, this.getSidebarWidthPx());
 
         this.tabBar.setRightInsetPx(this.getTabsRightInsetPx());
@@ -151,11 +202,6 @@ public abstract class UIDataDashboardPanel <T extends ValueGroup> extends UICRUD
         }
 
         return -1;
-    }
-
-    public boolean canAddNewTab()
-    {
-        return this.findNewTabIndex() < 0;
     }
 
     public void addTab()
@@ -565,6 +611,7 @@ public abstract class UIDataDashboardPanel <T extends ValueGroup> extends UICRUD
         {
             this.tabBar.sync();
         }
+        this.dirty = false;
 
         this.savingTimer.mark(BBSSettings.editorPeriodicSave.get() * 1000L);
     }
@@ -612,11 +659,126 @@ public abstract class UIDataDashboardPanel <T extends ValueGroup> extends UICRUD
         }
     }
 
+    /**
+     * Build this panel's action strip, docked into the right end of the dashboard's bottom task bar
+     * (away from the window's close button). Pass the icon buttons in display order, including
+     * {@link #topBarSeparator} wherever the divider should sit; the strip's width is derived from
+     * them. {@link UIDashboardPanels} shows/hides the strip with this panel (via {@link #getTaskbarActions()}),
+     * so it's only visible while the panel is active.
+     */
+    protected void setupTopBarActions(UIElement... elements)
+    {
+        int width = 0;
+
+        for (UIElement element : elements)
+        {
+            width += element == this.topBarSeparator ? TOP_BAR_SEPARATOR_WIDTH : TOP_BAR_BUTTON_SIZE;
+        }
+
+        this.topBarActions = new UIElement();
+        this.topBarActions.relative(this.dashboard.getPanels().taskBar).x(1F).y(0.5F).anchor(1F, 0.5F).wh(width, TOP_BAR_BUTTON_SIZE).row(0).resize();
+        this.topBarActions.add(new UIRenderable(this::renderTopBarActions));
+        this.topBarActions.add(elements);
+    }
+
+    /**
+     * Style an icon for the top action strip: fixed square size + a top-anchored tooltip. The tooltip
+     * is an {@link IKey}, so a lambda works for dynamic captions (e.g. lock/unlock).
+     */
+    protected UIIcon topBarIcon(UIIcon icon, IKey tooltip)
+    {
+        icon.wh(TOP_BAR_BUTTON_SIZE, TOP_BAR_BUTTON_SIZE).tooltip(tooltip, Direction.TOP);
+
+        return icon;
+    }
+
+    /**
+     * Pull the sidebar's CRUD icons (data manager + save) out of the sidebar so the panel can dock
+     * them into its top action strip instead, applying their standard top-bar styling and tooltips.
+     */
+    protected void detachSidebarCrudIconsForTopBar()
+    {
+        this.iconBar.remove(this.openOverlay);
+        this.iconBar.remove(this.saveIcon);
+
+        this.topBarIcon(this.openOverlay, UIKeys.PANELS_KEYS_OPEN_DATA_MANAGER);
+        this.topBarIcon(this.saveIcon, UIKeys.GENERAL_SAVE);
+    }
+
+    @Override
+    public UIElement getTaskbarActions()
+    {
+        return this.topBarActions;
+    }
+
+    private void renderTopBarActions(UIContext context)
+    {
+        if (this.topBarActions == null || !this.topBarActions.isVisible())
+        {
+            return;
+        }
+
+        this.renderTopBarSeparator(context, this.topBarSeparator);
+        this.renderSaveFlash(context);
+    }
+
+    protected void renderTopBarSeparator(UIContext context, UIElement separator)
+    {
+        if (separator == null || !separator.isVisible())
+        {
+            return;
+        }
+
+        Area area = separator.area;
+        int x = area.mx();
+
+        context.batcher.box(x, area.y + 3, x + 1, area.ey() - 3, BBSColors.a100());
+    }
+
+    /**
+     * Wire up the launcher-style start screen: lay it out over the content area (below the tab bar,
+     * left of the sidebar) and add it on top. Shown/hidden via {@link #updateSplashVisibility}.
+     */
+    protected void setupSplash(UISplashScreen splash)
+    {
+        this.splash = splash;
+        this.splash.relative(this).y(UIDataTabs.TABS_HEIGHT_PX).wTo(this.iconBar.area).h(1F, -UIDataTabs.TABS_HEIGHT_PX);
+        this.add(this.splash);
+    }
+
+    /** Whether the start screen should currently show; by default whenever no data is open. */
+    protected boolean isSplashVisible()
+    {
+        return this.data == null;
+    }
+
+    /** Re-evaluate {@link #isSplashVisible} and show/hide the splash accordingly. */
+    protected void updateSplashVisibility()
+    {
+        if (this.splash != null)
+        {
+            this.splash.setVisible(this.isSplashVisible());
+        }
+    }
+
     @Override
     public void resize()
     {
-        super.resize();
+        /* Apply the tab/editor constraints BEFORE the layout cascade, so a change to the
+         * content top offset (e.g. toggling the tab bar) takes effect this frame rather than
+         * lagging until the next resize. The editor binds its right edge to iconBar.area by
+         * reference, and the cascade lays iconBar out before editor, so the value is fresh. */
         this.setupTabsLayout();
+
+        /* Keep the start screen covering the content area (its width tracks iconBar.area by ref). */
+        if (this.splash != null)
+        {
+            int top = this.getContentTopOffsetPx();
+
+            this.splash.y(top).h(1F, -top);
+        }
+
+        super.resize();
 
         if (!this.openedBefore && this.getContext() != null && this.shouldAutoOpenListOnFirstResize())
         {
@@ -635,7 +797,9 @@ public abstract class UIDataDashboardPanel <T extends ValueGroup> extends UICRUD
     @Override
     public void requestNames()
     {
-        UIDataUtils.requestNames(this.getType(), this::fillNames);
+        ContentType type = this.getType();
+
+        type.getRepository().requestKeys(this::fillNames);
     }
 
     public void save()
@@ -649,6 +813,44 @@ public abstract class UIDataDashboardPanel <T extends ValueGroup> extends UICRUD
     public void forceSave()
     {
         this.getType().getRepository().save(this.data.getId(), this.data.toData().asMap());
+
+        this.dirty = false;
+        this.saveFlashStart = System.currentTimeMillis();
+    }
+
+    /** Flag the data as having unsaved changes, so the save icon shows {@link Icons#SAVE}. */
+    public void markDirty()
+    {
+        this.dirty = true;
+    }
+
+    public boolean isDirty()
+    {
+        return this.dirty;
+    }
+
+    protected void renderSaveFlash(UIContext context)
+    {
+        if (this.saveIcon == null || !this.saveIcon.isVisible() || this.saveFlashStart == 0L)
+        {
+            return;
+        }
+
+        long elapsed = System.currentTimeMillis() - this.saveFlashStart;
+
+        if (elapsed < 0L || elapsed >= SAVE_FLASH_MS)
+        {
+            return;
+        }
+
+        /* Normalized time; quick attack (first 15%), then a long release back to 0 */
+        float t = elapsed / (float) SAVE_FLASH_MS;
+        float alpha = Lerps.envelope(t, 0F, 0.15F, 0.15F, 1F);
+
+        if (alpha > 0F)
+        {
+            UIIcon.renderHighlight(context.batcher, this.saveIcon.area, Direction.BOTTOM, BBSSettings.primaryColor.get(), alpha);
+        }
     }
 
     @Override
@@ -712,7 +914,6 @@ public abstract class UIDataDashboardPanel <T extends ValueGroup> extends UICRUD
                 this.savingTimer.mark(seconds * 1000L);
 
                 this.save();
-                context.notifySuccess(UIKeys.PANELS_SAVED_NOTIFICATION.format(this.data.getId()));
             }
         }
     }

@@ -1,6 +1,7 @@
 package mchorse.bbs_mod.data.types;
 
-import mchorse.bbs_mod.data.DataStorageContext;
+import mchorse.bbs_mod.data.storage.DataStorageReadContext;
+import mchorse.bbs_mod.data.storage.DataStorageWriteContext;
 import mchorse.bbs_mod.math.Operation;
 
 import java.io.IOException;
@@ -21,7 +22,7 @@ public abstract class BaseType
     public static final byte TYPE_INT_ARRAY = 11;
     public static final byte TYPE_LONG_ARRAY = 12;
 
-    public static BaseType fromData(DataStorageContext context) throws IOException
+    public static BaseType fromData(DataStorageReadContext context) throws IOException
     {
         byte type = context.in.readByte();
         BaseType output = null;
@@ -50,7 +51,7 @@ public abstract class BaseType
         throw new IllegalStateException("Data type " + type + " doesn't exist!");
     }
 
-    public static void toData(DataStorageContext context, BaseType type) throws IOException
+    public static void toData(DataStorageWriteContext context, BaseType type) throws IOException
     {
         context.out.writeByte(type.getTypeId());
         type.write(context);
@@ -86,21 +87,6 @@ public abstract class BaseType
         return data != null && data.getTypeId() == type;
     }
 
-    /**
-     * Lenient structural comparison of two {@link BaseType} trees.
-     *
-     * <p>Unlike the default {@link Object#equals(Object)} on the data types, this
-     * treats <em>all</em> numbers as {@code double}: a {@link FloatType}
-     * and a {@link DoubleType} (or int, long, etc.) holding the
-     * same numeric value compare equal. That matters because data round-tripped
-     * through JSON comes back as doubles, while the in-memory structure stores
-     * floats — so a plain {@code equals()} reports them as different even though
-     * they represent the same value.</p>
-     *
-     * <p>Maps are compared by matching keys with recursively-equal values, lists
-     * element-wise, and everything else (strings, arrays) falls back to the
-     * type's own {@code equals()}.</p>
-     */
     public static boolean equals(BaseType a, BaseType b)
     {
         if (a == b)
@@ -163,7 +149,7 @@ public abstract class BaseType
         return a.equals(b);
     }
 
-    public void traverseKeys(DataStorageContext context)
+    public void traverseKeys(DataStorageWriteContext context)
     {}
 
     public boolean isMap()
@@ -210,7 +196,7 @@ public abstract class BaseType
 
     public abstract BaseType copy();
 
-    public abstract void read(DataStorageContext context) throws IOException;
+    public abstract void read(DataStorageReadContext context) throws IOException;
 
-    public abstract void write(DataStorageContext context) throws IOException;
+    public abstract void write(DataStorageWriteContext context) throws IOException;
 }

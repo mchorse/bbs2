@@ -25,7 +25,7 @@ public class UIMorphFormCategoryFilterOverlayPanel extends UIOverlayPanel
         for (FormCategory category : categories)
         {
             String id = category.visible.getId();
-            UIToggle toggle = new UIToggle(category.title, (b) ->
+            UIToggle toggle = new UIToggle(category::getProcessedTitle, (b) ->
             {
                 if (disabled.contains(id))
                 {
@@ -41,5 +41,11 @@ public class UIMorphFormCategoryFilterOverlayPanel extends UIOverlayPanel
             toggle.setValue(!disabled.contains(id));
             scrollView.add(toggle);
         }
+    }
+
+    @Override
+    public void applyDefaultSize()
+    {
+        this.w(240).h(0.9F);
     }
 }

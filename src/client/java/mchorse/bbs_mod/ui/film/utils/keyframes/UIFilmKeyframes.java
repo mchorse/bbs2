@@ -1,6 +1,8 @@
 package mchorse.bbs_mod.ui.film.utils.keyframes;
 
 import mchorse.bbs_mod.camera.utils.TimeUtils;
+import mchorse.bbs_mod.film.Film;
+import mchorse.bbs_mod.film.Marker;
 import mchorse.bbs_mod.ui.film.IUIClipsDelegate;
 import mchorse.bbs_mod.ui.film.UIClips;
 import mchorse.bbs_mod.ui.framework.UIContext;
@@ -92,10 +94,38 @@ public class UIFilmKeyframes extends UIKeyframes
             String label = TimeUtils.formatTime(this.getOffset()) + "/" + TimeUtils.formatTime(this.getDuration());
 
             context.batcher.clip(this.graphArea, context);
+            this.renderMarkers(context);
             UIClips.renderCursor(context, label, this.area, cx - 1);
             context.batcher.unclip(context);
         }
 
         super.renderOverlay(context);
+    }
+
+    /**
+     * The film's timeline markers, shifted into this sheet's time space the same
+     * way the playhead is (absolute for the replay dope sheet, clip-local for a
+     * camera clip's keyframe sheet).
+     */
+    private void renderMarkers(UIContext context)
+    {
+        Film film = this.editor.getFilm();
+
+        if (film == null)
+        {
+            return;
+        }
+
+        long offset = this.getClipOffset();
+
+        for (Marker marker : film.markers.getList())
+        {
+            int x = this.toGraphX(marker.tick.get() - offset);
+
+            if (x >= this.graphArea.x - 2 && x <= this.graphArea.ex() + 2)
+            {
+                UIClips.renderMarker(context, marker.getDisplayLabel(), this.area, x, marker.color.get());
+            }
+        }
     }
 }

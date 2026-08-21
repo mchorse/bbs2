@@ -17,11 +17,11 @@ import mchorse.bbs_mod.resources.Link;
 import mchorse.bbs_mod.settings.ui.UISettingsOverlayPanel;
 import mchorse.bbs_mod.ui.Keys;
 import mchorse.bbs_mod.ui.UIKeys;
+import mchorse.bbs_mod.ui.dashboard.debug.UIDebugPanel;
 import mchorse.bbs_mod.ui.dashboard.panels.IFlightSupported;
 import mchorse.bbs_mod.ui.dashboard.panels.UIDashboardPanel;
 import mchorse.bbs_mod.ui.dashboard.panels.UIDashboardPanels;
 import mchorse.bbs_mod.ui.dashboard.textures.UITextureManagerPanel;
-import mchorse.bbs_mod.ui.dashboard.utils.UIGraphPanel;
 import mchorse.bbs_mod.ui.dashboard.utils.UIOrbitCamera;
 import mchorse.bbs_mod.ui.dashboard.utils.UIOrbitCameraKeys;
 import mchorse.bbs_mod.ui.film.UIFilmPanel;
@@ -30,13 +30,14 @@ import mchorse.bbs_mod.ui.framework.UIRenderingContext;
 import mchorse.bbs_mod.ui.framework.elements.buttons.UIIcon;
 import mchorse.bbs_mod.ui.framework.elements.overlay.UIMessageOverlayPanel;
 import mchorse.bbs_mod.ui.framework.elements.overlay.UIOverlay;
+import mchorse.bbs_mod.ui.help.UIHelp;
+import mchorse.bbs_mod.ui.help.welcome.UIWelcomeOverlay;
 import mchorse.bbs_mod.ui.model_blocks.UIModelBlockPanel;
+import mchorse.bbs_mod.ui.model_editor.UIModelEditorPanel;
 import mchorse.bbs_mod.ui.morphing.UIMorphingPanel;
 import mchorse.bbs_mod.ui.particles.UIParticleSchemePanel;
-import mchorse.bbs_mod.ui.selectors.UISelectorsOverlayPanel;
 import mchorse.bbs_mod.ui.utility.UIUtilityOverlayPanel;
 import mchorse.bbs_mod.ui.utility.audio.UIAudioEditorPanel;
-import mchorse.bbs_mod.ui.utils.UIChalkboard;
 import mchorse.bbs_mod.ui.utils.UIUtils;
 import mchorse.bbs_mod.ui.utils.icons.Icons;
 import mchorse.bbs_mod.utils.Direction;
@@ -55,8 +56,8 @@ public class UIDashboard extends UIBaseMenu
 {
     private UIDashboardPanels panels;
 
+    public UIIcon help;
     public UIIcon settings;
-    public UIIcon selectors;
 
     /* Camera data */
     public final UIOrbitCamera orbitUI = new UIOrbitCamera();
@@ -66,8 +67,6 @@ public class UIDashboard extends UIBaseMenu
 
     private UISettingsOverlayPanel settingsPanel;
     private Perspective lastPerspective = Perspective.FIRST_PERSON;
-
-    private UIChalkboard chalkboard;
 
     public UIDashboard()
     {
@@ -97,23 +96,24 @@ public class UIDashboard extends UIBaseMenu
 
         this.settingsPanel = new UISettingsOverlayPanel();
 
+        this.help = UIHelp.createButton(Direction.TOP);
+        this.help.context((menu) ->
+        {
+            menu.action(Icons.LANDSCAPE, UIKeys.WELCOME_OPEN, () ->
+            {
+                UIWelcomeOverlay.open(this.context);
+            });
+        });
         this.settings = new UIIcon(Icons.SETTINGS, (b) ->
         {
-            UIOverlay.addOverlay(this.context, this.settingsPanel, 430, 380);
+            UIOverlay.addOverlay(this.context, this.settingsPanel);
         });
         this.settings.tooltip(UIKeys.CONFIG_TITLE, Direction.TOP);
-        this.selectors = new UIIcon(Icons.PROPERTIES, (b) ->
-        {
-            UIOverlay.addOverlayRight(this.context, new UISelectorsOverlayPanel(), 240);
-        });
-        this.selectors.tooltip(UIKeys.SELECTORS_TITLE, Direction.TOP);
-        this.chalkboard = new UIChalkboard();
-        this.chalkboard.full(this.getRoot());
 
-        this.panels.pinned.add(this.settings, this.selectors);
+        this.panels.pinned.add(this.settings);
+        this.setHelpButtonEnabled(BBSSettings.helpButton.get());
         this.getRoot().prepend(this.orbitUI);
         this.getRoot().add(this.orbitKeysUI);
-        this.getRoot().add(this.chalkboard);
 
         /* Register keys */
         IKey category = UIKeys.DASHBOARD_CATEGORY;
@@ -146,7 +146,7 @@ public class UIDashboard extends UIBaseMenu
                 return;
             }
 
-            UIOverlay.addOverlay(this.context, new UIUtilityOverlayPanel(UIKeys.UTILITY_TITLE, null), 240, 160);
+            UIOverlay.addOverlay(this.context, new UIUtilityOverlayPanel(UIKeys.UTILITY_TITLE, null));
         });
 
         this.showAnnoyingPopups();
@@ -194,6 +194,32 @@ public class UIDashboard extends UIBaseMenu
         return this.panels;
     }
 
+    /**
+     * Add or remove the help button pinned to the task bar. Wired to {@link BBSSettings#helpButton}
+     * so toggling the setting reflects on the dashboard in real time.
+     */
+    public void setHelpButtonEnabled(boolean enabled)
+    {
+        boolean present = this.help.hasParent();
+
+        if (enabled == present)
+        {
+            return;
+        }
+
+        if (enabled)
+        {
+            this.panels.pinned.add(this.help);
+        }
+        else
+        {
+            this.help.removeFromParent();
+        }
+
+        /* Resize the whole panels tree so the panel buttons, positioned off the pinned row's edge, reflow */
+        this.panels.resize();
+    }
+
     @Override
     public boolean canPause()
     {
@@ -219,6 +245,11 @@ public class UIDashboard extends UIBaseMenu
         {
             this.panels.open();
             this.setPanel(this.panels.panel);
+
+            if (!BBSSettings.welcomeShown.get() && this.overlay.getChildren(UIWelcomeOverlay.class).isEmpty())
+            {
+                UIWelcomeOverlay.open(this.context);
+            }
         }
 
         BBSModClient.getCameraController().add(this.camera);
@@ -253,17 +284,33 @@ public class UIDashboard extends UIBaseMenu
 
     protected void registerPanels()
     {
-        this.panels.registerPanel(new UIMorphingPanel(this), UIKeys.MORPHING_TITLE, Icons.MORPH);
-        this.panels.registerPanel(new UIFilmPanel(this), UIKeys.FILM_TITLE, Icons.FILM);
-        this.panels.registerPanel(new UIModelBlockPanel(this), UIKeys.MODEL_BLOCKS_TITLE, Icons.BLOCK);
-        this.panels.registerPanel(new UIParticleSchemePanel(this), UIKeys.PANELS_PARTICLES, Icons.PARTICLE).marginLeft(10);
-        this.panels.registerPanel(new UITextureManagerPanel(this), UIKeys.TEXTURES_TOOLTIP, Icons.MATERIAL);
-        this.panels.registerPanel(new UIAudioEditorPanel(this), UIKeys.AUDIO_TITLE, Icons.SOUND);
-        this.panels.registerPanel(new UIGraphPanel(this), UIKeys.GRAPH_TOOLTIP, Icons.GRAPH);
+        UIMorphingPanel morphing = new UIMorphingPanel(this);
+        UIFilmPanel film = new UIFilmPanel(this);
+        UIModelBlockPanel modelBlocks = new UIModelBlockPanel(this);
+        UIParticleSchemePanel particles = new UIParticleSchemePanel(this);
+        UIModelEditorPanel models = new UIModelEditorPanel(this);
+        UITextureManagerPanel textures = new UITextureManagerPanel(this);
+        UIAudioEditorPanel audio = new UIAudioEditorPanel(this);
+
+        morphing.helpKey("dashboard.morphing");
+        film.helpKey("dashboard.film");
+        modelBlocks.helpKey("dashboard.model_blocks");
+        particles.helpKey("dashboard.particles");
+        models.helpKey("dashboard.model_editor");
+        textures.helpKey("dashboard.textures");
+        audio.helpKey("dashboard.audio");
+
+        this.panels.registerPanel(morphing, UIKeys.MORPHING_TITLE, Icons.MORPH);
+        this.panels.registerPanel(film, UIKeys.FILM_TITLE, Icons.FILM);
+        this.panels.registerPanel(modelBlocks, UIKeys.MODEL_BLOCKS_TITLE, Icons.BLOCK);
+        this.panels.registerPanel(particles, UIKeys.PANELS_PARTICLES, Icons.PARTICLE);
+        this.panels.registerPanel(models, UIKeys.MODEL_EDITOR_TITLE, Icons.POSE);
+        this.panels.registerPanel(textures, UIKeys.TEXTURES_TOOLTIP, Icons.MATERIAL);
+        this.panels.registerPanel(audio, UIKeys.AUDIO_TITLE, Icons.SOUND);
 
         if (FabricLoader.getInstance().isDevelopmentEnvironment())
         {
-            this.panels.registerPanel(new UIDebugPanel(this), IKey.raw("Sandbox"), Icons.CODE);
+            this.panels.registerPanel(new UIDebugPanel(this), IKey.constant("Dev tools"), Icons.WRENCH);
         }
 
         this.setPanel(this.getPanel(UIFilmPanel.class));
@@ -277,6 +324,22 @@ public class UIDashboard extends UIBaseMenu
     public void setPanel(UIDashboardPanel panel)
     {
         this.panels.setPanel(panel);
+    }
+
+    @Override
+    public boolean mouseClicked(int mouseX, int mouseY, int mouseButton)
+    {
+        /* Cursor-locked flight must see the click even when the UI is hidden,
+         * and before any widget under the last cursor position can steal it */
+        if (this.panels.panel instanceof UIFilmPanel film && film.getController().isCursorLockedFlight())
+        {
+            this.context.setMouse(mouseX, mouseY, mouseButton);
+            film.getController().handleLockedFlightClick(this.context);
+
+            return true;
+        }
+
+        return super.mouseClicked(mouseX, mouseY, mouseButton);
     }
 
     @Override

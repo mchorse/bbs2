@@ -1,9 +1,11 @@
 package mchorse.bbs_mod.ui.forms.editors.panels.widgets;
 
+import com.mojang.blaze3d.systems.RenderSystem;
 import com.mojang.brigadier.StringReader;
 import mchorse.bbs_mod.BBSSettings;
 import mchorse.bbs_mod.forms.CustomVertexConsumerProvider;
 import mchorse.bbs_mod.forms.FormUtilsClient;
+import mchorse.bbs_mod.graphics.RenderStates;
 import mchorse.bbs_mod.l10n.keys.IKey;
 import mchorse.bbs_mod.ui.UIKeys;
 import mchorse.bbs_mod.ui.framework.UIContext;
@@ -298,7 +300,7 @@ public class UIUnifiedPickOverlayPanel extends UIOverlayPanel
         {
             this.hotbar.relative(this.blockPropertiesWrap).x(0).y(1F, -HOTBAR_HEIGHT).w(1F).h(HOTBAR_HEIGHT);
             this.list.relative(this.blockPanel).xy(0, 0).w(0.5F, -GAP).h(1F);
-            this.blockPropertiesWrap.add(UI.label(UIKeys.FORMS_EDITORS_BLOCK_PROPERTIES).relative(this.blockPropertiesWrap).xy(0, 0).w(1F).h(HEADER_HEIGHT));
+            this.blockPropertiesWrap.add(UI.label(UIKeys.FORMS_EDITORS_BLOCK_TITLE).relative(this.blockPropertiesWrap).xy(0, 0).w(1F).h(HEADER_HEIGHT));
             this.blockPropertiesWrap.add(this.blockProperties);
             this.blockProperties.h(1F, -HEADER_HEIGHT - HOTBAR_HEIGHT - GAP);
             this.blockPanel.add(this.list, this.blockPropertiesWrap, this.hotbar);
@@ -327,6 +329,12 @@ public class UIUnifiedPickOverlayPanel extends UIOverlayPanel
         }
 
         this.refreshEntries();
+    }
+
+    @Override
+    public void applyDefaultSize()
+    {
+        this.wh(0.5F, 0.75F);
     }
 
     private void refreshEntries()
@@ -427,7 +435,7 @@ public class UIUnifiedPickOverlayPanel extends UIOverlayPanel
 
         if (state.getProperties().isEmpty())
         {
-            this.blockProperties.add(UI.label(IKey.constant("-")));
+            this.blockProperties.add(UI.label(UIKeys.GENERAL_DASH));
         }
         else
         {
@@ -592,8 +600,9 @@ public class UIUnifiedPickOverlayPanel extends UIOverlayPanel
                     consumers.setUI(false);
                     matrices.pop();
                 }
-
             }
+
+            RenderStates.depthAlways();
         }
     }
 
@@ -664,6 +673,7 @@ public class UIUnifiedPickOverlayPanel extends UIOverlayPanel
             int colorId = hover ? Colors.LIGHTER_GRAY : Colors.GRAY;
 
             int padY = (this.scroll.scrollItemSize - (lineH * 2 + 2)) / 2;
+
             if (padY < 2)
             {
                 padY = 2;
@@ -671,6 +681,8 @@ public class UIUnifiedPickOverlayPanel extends UIOverlayPanel
 
             context.batcher.textShadow(title, textX, y + padY, colorTitle);
             context.batcher.textShadow(idLine, textX, y + padY + lineH + 1, colorId);
+
+            RenderStates.depthAlways();
         }
     }
 }

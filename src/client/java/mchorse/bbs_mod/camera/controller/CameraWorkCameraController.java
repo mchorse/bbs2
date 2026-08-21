@@ -3,7 +3,9 @@ package mchorse.bbs_mod.camera.controller;
 import mchorse.bbs_mod.camera.Camera;
 import mchorse.bbs_mod.camera.clips.CameraClipContext;
 import mchorse.bbs_mod.camera.clips.misc.AudioClientClip;
+import mchorse.bbs_mod.camera.data.Point;
 import mchorse.bbs_mod.camera.data.Position;
+import mchorse.bbs_mod.film.Film;
 import mchorse.bbs_mod.utils.clips.Clip;
 import mchorse.bbs_mod.utils.clips.Clips;
 
@@ -36,10 +38,14 @@ public abstract class CameraWorkCameraController implements ICameraController
 
     protected void apply(Camera camera, int ticks, float transition)
     {
+        Point relative = Film.getRelativeCoordinates(this.context.clips);
+
         if (camera != null)
         {
             this.position.set(camera);
         }
+
+        this.position.point.subtract(relative);
 
         this.context.clipData.clear();
         this.context.setup(ticks, transition);
@@ -51,8 +57,8 @@ public abstract class CameraWorkCameraController implements ICameraController
 
         AudioClientClip.manageSounds(this.context);
 
-        /* After sound management, since applyLast() re-runs context.setup() */
-        this.applyEditedClipEnd(ticks);
+        this.postApply(ticks);
+        this.position.point.add(relative);
 
         this.context.currentLayer = 0;
 
@@ -62,13 +68,7 @@ public abstract class CameraWorkCameraController implements ICameraController
         }
     }
 
-    /**
-     * Hook for letting the clip that's currently being edited render its final
-     * state (at {@code relativeTick == duration}) when the cursor sits on the
-     * clip's exclusive end boundary, which {@link Clips#getClips(int)} excludes.
-     * No-op during playback; only the editor preview controller overrides it.
-     */
-    protected void applyEditedClipEnd(int ticks)
+    protected void postApply(int ticks)
     {}
 
     @Override

@@ -3,10 +3,6 @@ package mchorse.bbs_mod.bobj;
 import mchorse.bbs_mod.utils.interps.IInterp;
 import mchorse.bbs_mod.utils.interps.Interpolations;
 
-/**
- * BOBJ keyframe. This class is responsible for holding data about a 
- * keyframe. 
- */
 public class BOBJKeyframe
 {
     public float frame;

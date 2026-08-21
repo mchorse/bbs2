@@ -13,12 +13,29 @@ import java.util.function.Consumer;
 
 public abstract class BaseValue implements IDataSerializable<BaseType>, IValueNotifier
 {
+    private static volatile long revision;
+
     protected String id;
     protected BaseValue parent;
 
     private boolean visible = true;
     private List<IValueListener> preCallbacks;
     private List<IValueListener> postCallbacks;
+
+    public static long getRevision()
+    {
+        return revision;
+    }
+
+    /**
+     * Mark that some value changed outside the notification bracket (e.g. undo
+     * applying serialized data straight through fromData()), so gated UI
+     * displays re-read on their next frame.
+     */
+    public static void bumpRevision()
+    {
+        revision += 1;
+    }
 
     public static <T extends BaseValue> void edit(T value, Consumer<T> callback)
     {
@@ -95,6 +112,16 @@ public abstract class BaseValue implements IDataSerializable<BaseType>, IValueNo
         return visible;
     }
 
+    /**
+     * Return a child value by its id. This is the generic hook path traversal goes
+     * through, so non-group values (like keyframe factory leaves that host an
+     * embedded track) can still expose addressable children.
+     */
+    public BaseValue getChild(String id)
+    {
+        return null;
+    }
+
     public BaseValue getRoot()
     {
         BaseValue value = this;
@@ -148,6 +175,7 @@ public abstract class BaseValue implements IDataSerializable<BaseType>, IValueNo
     @Override
     public void postNotify(int flag)
     {
+        bumpRevision();
         this.postNotify(this, flag);
     }
 

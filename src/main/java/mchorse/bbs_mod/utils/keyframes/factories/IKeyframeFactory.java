@@ -4,6 +4,7 @@ import mchorse.bbs_mod.data.types.BaseType;
 import mchorse.bbs_mod.utils.interps.IInterp;
 import mchorse.bbs_mod.utils.keyframes.Keyframe;
 
+import java.util.List;
 import java.util.Objects;
 
 public interface IKeyframeFactory <T>
@@ -14,12 +15,29 @@ public interface IKeyframeFactory <T>
 
     public T createEmpty();
 
+    /**
+     * Used to process loaded keyframes to restore euler XYZ continuity after
+     * reading transforms that still have second rotation
+     */
+    public default void processKeyframes(List<Keyframe<T>> keyframes)
+    {}
+
     public default boolean compare(Object a, Object b)
     {
         return Objects.equals(a, b);
     }
 
     public T copy(T value);
+
+    public default boolean isAdditive()
+    {
+        return false;
+    }
+
+    public default T add(T base, T delta, float weight)
+    {
+        return base;
+    }
 
     public default T interpolate(Keyframe<T> preA, Keyframe<T> a, Keyframe<T> b, Keyframe<T> postB, IInterp interpolation, float x)
     {

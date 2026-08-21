@@ -19,13 +19,15 @@ import mchorse.bbs_mod.l10n.keys.IKey;
 import mchorse.bbs_mod.network.ClientNetwork;
 import mchorse.bbs_mod.ui.UIKeys;
 import mchorse.bbs_mod.ui.forms.UIFormList;
-import mchorse.bbs_mod.ui.utils.UIConstants;
 import mchorse.bbs_mod.ui.framework.UIContext;
 import mchorse.bbs_mod.ui.framework.elements.UIElement;
 import mchorse.bbs_mod.ui.framework.elements.overlay.UIOverlay;
 import mchorse.bbs_mod.ui.framework.elements.overlay.UIPromptOverlayPanel;
+import mchorse.bbs_mod.ui.utils.Area;
+import mchorse.bbs_mod.ui.utils.UIConstants;
 import mchorse.bbs_mod.ui.utils.UIUtils;
 import mchorse.bbs_mod.ui.utils.icons.Icons;
+import mchorse.bbs_mod.utils.CollectionUtils;
 import mchorse.bbs_mod.utils.colors.Colors;
 import net.minecraft.client.MinecraftClient;
 import net.minecraft.client.network.PlayerListEntry;
@@ -48,6 +50,21 @@ public class UIFormCategory extends UIElement
     private int last;
     private String search = "";
     private List<Form> searched = new ArrayList<>();
+
+    public static void renderCell(UIContext context, int x, int y, Form form, Form selected)
+    {
+        context.batcher.clip(x, y, CELL_WIDTH, CELL_HEIGHT, context);
+
+        if (selected == form)
+        {
+            context.batcher.box(x, y, x + CELL_WIDTH, y + CELL_HEIGHT, Colors.A50 | BBSSettings.primaryColor.get());
+            context.batcher.outline(x, y, x + CELL_WIDTH, y + CELL_HEIGHT, Colors.A50 | BBSSettings.primaryColor.get(), 2);
+        }
+
+        FormUtilsClient.renderUI(form, context, x, y, x + CELL_WIDTH, y + CELL_HEIGHT);
+
+        context.batcher.unclip(context);
+    }
 
     public UIFormCategory(FormCategory category, UIFormList list)
     {
@@ -208,12 +225,29 @@ public class UIFormCategory extends UIElement
 
     public void refreshLayoutForSearch(int columnWidth)
     {
-        int h = this.computeContentHeight(columnWidth);
+        this.applyHeight(this.computeContentHeight(columnWidth), false);
+    }
 
-        if (this.last != h)
+    private void applyHeight(int h, boolean resizeParent)
+    {
+        if (this.last == h)
         {
-            this.last = h;
-            this.h(h);
+            return;
+        }
+
+        this.last = h;
+        this.h(h);
+
+        if (!resizeParent)
+        {
+            return;
+        }
+
+        UIElement container = this.getParentContainer();
+
+        if (container != null)
+        {
+            container.resize();
         }
     }
 
@@ -234,7 +268,6 @@ public class UIFormCategory extends UIElement
         {
             int x = context.mouseX - this.area.x;
             int y = context.mouseY - this.area.y - HEADER_HEIGHT;
-            int perRow = Math.max(1, Math.max(CELL_WIDTH, this.area.w) / CELL_WIDTH);
 
             if (y < 0)
             {
@@ -250,15 +283,19 @@ public class UIFormCategory extends UIElement
                 }
             }
 
-            x /= CELL_WIDTH;
-            y /= CELL_HEIGHT;
-
             List<Form> forms = this.getForms();
-            int i = x + y * perRow;
+            int i = this.getIndex(context, false);
 
             if (i >= 0 && i < forms.size())
             {
-                this.select(forms.get(i), true);
+                Form form = forms.get(i);
+
+                this.select(form, true);
+
+                if (context.mouseButton == 0)
+                {
+                    this.list.beginDrag(this, form, context);
+                }
             }
             else
             {
@@ -267,6 +304,66 @@ public class UIFormCategory extends UIElement
         }
 
         return super.subMouseClicked(context);
+    }
+
+    public int getIndex(UIContext context, boolean outOfBounds)
+    {
+        if (this.area.isInside(context))
+        {
+            int x = context.mouseX - this.area.x;
+            int y = context.mouseY - this.area.y - HEADER_HEIGHT;
+            int perRow = Math.max(1, Math.max(CELL_WIDTH, this.area.w) / CELL_WIDTH);
+
+            if (y < 0)
+            {
+                return outOfBounds ? 0 : -1;
+            }
+
+            int i = x / CELL_WIDTH + y / CELL_HEIGHT * perRow;
+
+            if (outOfBounds && x % CELL_WIDTH >= CELL_WIDTH / 2)
+            {
+                i += 1;
+            }
+
+            List<Form> forms = this.getForms();
+
+            if (i >= 0 && (outOfBounds || i < forms.size()))
+            {
+                return i;
+            }
+        }
+
+        return -1;
+    }
+
+    public int getDropIndex(UIContext context)
+    {
+        int i = this.getIndex(context, true);
+
+        if (i < 0)
+        {
+            return -1;
+        }
+
+        List<Form> visible = this.getForms();
+        List<Form> all = this.category.getForms();
+
+        if (visible.isEmpty())
+        {
+            return 0;
+        }
+
+        if (i >= visible.size())
+        {
+            int last = CollectionUtils.getIndex(all, visible.get(visible.size() - 1));
+
+            return last < 0 ? all.size() : last + 1;
+        }
+
+        int dest = CollectionUtils.getIndex(all, visible.get(i));
+
+        return dest < 0 ? i : dest;
     }
 
     public void select(Form form, boolean notify)
@@ -284,27 +381,24 @@ public class UIFormCategory extends UIElement
     {
         int layoutWidth = Math.max(CELL_WIDTH, this.area.w);
         List<Form> forms = this.getForms();
-        int h = this.computeContentHeight(layoutWidth);
+        int contentH = this.computeContentHeight(layoutWidth);
 
         if (!this.search.isEmpty() && forms.isEmpty())
         {
-            if (this.last != h)
-            {
-                this.last = h;
-                this.h(h);
-
-                UIElement container = this.getParentContainer();
-
-                if (container != null)
-                {
-                    container.resize();
-                }
-            }
+            this.applyHeight(contentH, true);
 
             return;
         }
 
+        int draggedIndex = this.list.isDragging() ? this.getIndex(context, true) : -1;
+        boolean renderForms = !forms.isEmpty() && this.category.visible.get();
+
         super.render(context);
+
+        if (!renderForms && draggedIndex == 0)
+        {
+            this.area.render(context.batcher, Colors.A100 | BBSSettings.primaryColor.get());
+        }
 
         context.batcher.textCard(this.category.getProcessedTitle(), this.area.x + 26, this.area.y + 6);
 
@@ -317,56 +411,56 @@ public class UIFormCategory extends UIElement
             context.batcher.icon(Icons.MOVE_UP, this.area.x + 16, this.area.y + 4, 0.5F, 0F);
         }
 
-        h = HEADER_HEIGHT;
-        int x = 0;
-        int i = 0;
-        int perRow = Math.max(1, layoutWidth / CELL_WIDTH);
-
-        if (!forms.isEmpty() && this.category.visible.get())
+        if (renderForms)
         {
-            for (Form form : forms)
+            int perRow = Math.max(1, layoutWidth / CELL_WIDTH);
+            int rows = (forms.size() + perRow - 1) / perRow;
+            int first = 0;
+            int last = rows - 1;
+            Area viewport = context.getViewport();
+
+            if (viewport != null)
             {
-                if (i == perRow)
-                {
-                    h += CELL_HEIGHT;
-                    x = 0;
-                    i = 0;
-                }
+                int gridY = this.area.y + HEADER_HEIGHT;
 
-                int cx = this.area.x + x;
-                int cy = this.area.y + h;
-                boolean isSelected = this.selected == form;
-
-                context.batcher.clip(cx, cy, CELL_WIDTH, CELL_HEIGHT, context);
-
-                if (isSelected)
-                {
-                    context.batcher.box(cx, cy, cx + CELL_WIDTH, cy + CELL_HEIGHT, Colors.A50 | BBSSettings.primaryColor.get());
-                    context.batcher.outline(cx, cy, cx + CELL_WIDTH, cy + CELL_HEIGHT, Colors.A50 | BBSSettings.primaryColor.get(), 2);
-                }
-
-                FormUtilsClient.renderUI(form, context, cx, cy, cx + CELL_WIDTH, cy + CELL_HEIGHT);
-
-                context.batcher.unclip(context);
-
-                x += CELL_WIDTH;
-                i += 1;
+                first = Math.max(0, (viewport.y - gridY) / CELL_HEIGHT - 1);
+                last = Math.min(rows - 1, (viewport.ey() - gridY) / CELL_HEIGHT);
             }
 
-            h += CELL_HEIGHT;
-        }
-
-        if (this.last != h)
-        {
-            this.last = h;
-
-            UIElement container = this.getParentContainer();
-
-            if (container != null)
+            for (int row = first; row <= last; row++)
             {
-                this.h(h);
-                container.resize();
+                int y = this.area.y + HEADER_HEIGHT + row * CELL_HEIGHT;
+                int start = row * perRow;
+                int end = Math.min(start + perRow, forms.size());
+                int index = start;
+
+                for (; index < end; index++)
+                {
+                    Form form = forms.get(index);
+                    int x = this.area.x + (index - start) * CELL_WIDTH;
+
+                    if (draggedIndex == index)
+                    {
+                        context.batcher.box(x, y, x + 2, y + CELL_HEIGHT, Colors.A100 | BBSSettings.primaryColor.get());
+                    }
+
+                    if (this.list.isDragging(this, form))
+                    {
+                        continue;
+                    }
+
+                    renderCell(context, x, y, form, this.selected);
+                }
+
+                if (draggedIndex >= end && (draggedIndex < start + perRow || (draggedIndex >= forms.size() && row == rows - 1)))
+                {
+                    int x = this.area.x + (end - start) * CELL_WIDTH;
+
+                    context.batcher.box(x, y, x + 2, y + CELL_HEIGHT, Colors.A100 | BBSSettings.primaryColor.get());
+                }
             }
         }
+
+        this.applyHeight(contentH, true);
     }
 }

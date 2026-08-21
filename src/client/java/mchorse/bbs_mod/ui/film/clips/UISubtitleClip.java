@@ -1,16 +1,15 @@
 package mchorse.bbs_mod.ui.film.clips;
 
 import mchorse.bbs_mod.camera.clips.misc.SubtitleClip;
-import mchorse.bbs_mod.settings.values.IValueNotifier;
 import mchorse.bbs_mod.ui.UIKeys;
 import mchorse.bbs_mod.ui.film.IUIClipsDelegate;
+import mchorse.bbs_mod.ui.film.utils.UIFieldBinding;
 import mchorse.bbs_mod.ui.framework.elements.buttons.UIButton;
 import mchorse.bbs_mod.ui.framework.elements.buttons.UIToggle;
 import mchorse.bbs_mod.ui.framework.elements.input.UIColor;
 import mchorse.bbs_mod.ui.framework.elements.input.UIPropTransform;
-import mchorse.bbs_mod.ui.framework.elements.input.UITrackpad;
 import mchorse.bbs_mod.ui.framework.elements.input.UITexturePicker;
-import mchorse.bbs_mod.ui.utils.UIConstants;
+import mchorse.bbs_mod.ui.framework.elements.input.UITrackpad;
 import mchorse.bbs_mod.ui.utils.UI;
 import mchorse.bbs_mod.utils.Direction;
 
@@ -46,85 +45,30 @@ public class UISubtitleClip extends UIClip<SubtitleClip>
     {
         super.registerUI();
 
-        this.x = new UITrackpad((v) -> this.clip.x.set(v.intValue()));
-        this.x.integer();
-        this.y = new UITrackpad((v) -> this.clip.y.set(v.intValue()));
-        this.y.integer();
-
-        this.size = new UITrackpad((v) -> this.editor.editMultiple(this.clip.size, (value) ->
+        this.x = this.bind(new UITrackpad(), this.clip.x).integer();
+        this.y = this.bind(new UITrackpad(), this.clip.y).integer();
+        this.size = this.bind(new UITrackpad(), this.clip.size);
+        this.anchorX = this.bind(new UITrackpad(), this.clip.anchorX);
+        this.anchorY = this.bind(new UITrackpad(), this.clip.anchorY);
+        this.color = this.bind(new UIColor(), this.clip.color).withAlpha();
+        this.textShadow = this.bind(new UIToggle(UIKeys.CAMERA_PANELS_SUBTITLE_TEXT_SHADOW, null), this.clip.textShadow);
+        this.windowX = this.bind(new UITrackpad(), this.clip.windowX);
+        this.windowY = this.bind(new UITrackpad(), this.clip.windowY);
+        this.background = this.bind(new UIColor(), this.clip.background).withAlpha();
+        this.backgroundOffset = this.bind(new UITrackpad(), this.clip.backgroundOffset);
+        this.shadow = this.bind(new UITrackpad(), this.clip.shadow).limit(0);
+        this.shadowOpaque = this.bind(new UIToggle(UIKeys.CAMERA_PANELS_SUBTITLE_OPAQUE, null), this.clip.shadowOpaque);
+        this.transform = this.bind(new UIPropTransform(), this.clip.transform);
+        this.lineHeight = this.bind(new UITrackpad(), this.clip.lineHeight).limit(0).integer();
+        this.lineHeight.tooltip(UIKeys.CAMERA_PANELS_SUBTITLE_LINE_HEIGHT, Direction.BOTTOM);
+        this.maxWidth = this.bind(new UITrackpad(), this.clip.maxWidth).limit(0).integer();
+        this.maxWidth.tooltip(UIKeys.CAMERA_PANELS_SUBTITLE_MAX_WIDTH, Direction.BOTTOM);
+        this.pickImage = this.bind(new UIButton(UIKeys.CAMERA_PANELS_SUBTITLE_IMAGE_PICK, (b) ->
         {
-            value.set(v.floatValue());
-        }));
-        this.anchorX = new UITrackpad((v) -> this.editor.editMultiple(this.clip.anchorX, (value) ->
-        {
-            value.set(v.floatValue());
-        }));
-        this.anchorY = new UITrackpad((v) -> this.editor.editMultiple(this.clip.anchorY, (value) ->
-        {
-            value.set(v.floatValue());
-        }));
-        this.color = new UIColor((c) -> this.editor.editMultiple(this.clip.color, (value) ->
-        {
-            value.set(c);
-        }));
-        this.color.withAlpha();
-        this.textShadow = new UIToggle(UIKeys.CAMERA_PANELS_SUBTITLE_TEXT_SHADOW, (b) -> this.editor.editMultiple(this.clip.textShadow, (value) ->
-        {
-            value.set(b.getValue());
-        }));
-
-        this.windowX = new UITrackpad((v) -> this.editor.editMultiple(this.clip.windowX, (value) ->
-        {
-            value.set(v.floatValue());
-        }));
-        this.windowY = new UITrackpad((v) -> this.editor.editMultiple(this.clip.windowY, (value) ->
-        {
-            value.set(v.floatValue());
-        }));
-
-        this.background = new UIColor((c) -> this.editor.editMultiple(this.clip.background, (value) ->
-        {
-            value.set(c);
-        })).withAlpha();
-        this.backgroundOffset = new UITrackpad((v) -> this.editor.editMultiple(this.clip.backgroundOffset, (value) ->
-        {
-            value.set(v.floatValue());
-        }));
-        this.shadow = new UITrackpad((v) -> this.editor.editMultiple(this.clip.shadow, (value) ->
-        {
-            value.set(v.floatValue());
-        })).limit(0);
-        this.shadowOpaque = new UIToggle(UIKeys.CAMERA_PANELS_SUBTITLE_OPAQUE, (b) -> this.editor.editMultiple(this.clip.shadowOpaque, (value) ->
-        {
-            value.set(b.getValue());
-        }));
-
-        this.transform = new UIPropTransform().callbacks(
-            () -> this.editor.editMultiple(this.clip.transform, IValueNotifier::preNotify),
-            () -> this.editor.editMultiple(this.clip.transform, (t) ->
-            {
-                t.set(this.transform.getTransform().copy());
-                t.postNotify();
-            })
-        );
-
-        this.lineHeight = new UITrackpad((v) -> this.editor.editMultiple(this.clip.lineHeight, (value) ->
-        {
-            value.set(v.intValue());
-        }));
-        this.lineHeight.limit(0).integer().tooltip(UIKeys.CAMERA_PANELS_SUBTITLE_LINE_HEIGHT, Direction.BOTTOM);
-        this.maxWidth = new UITrackpad((v) -> this.editor.editMultiple(this.clip.maxWidth, (value) ->
-        {
-            value.set(v.intValue());
-        }));
-        this.maxWidth.limit(0).integer().tooltip(UIKeys.CAMERA_PANELS_SUBTITLE_MAX_WIDTH, Direction.BOTTOM);
-        this.pickImage = new UIButton(UIKeys.CAMERA_PANELS_SUBTITLE_IMAGE_PICK, (b) ->
-        {
-            UITexturePicker.open(this.getContext(), this.clip.image.get(), (l) -> this.editor.editMultiple(this.clip.image, (value) -> value.set(l)));
-        });
-        this.imageRight = new UIToggle(UIKeys.CAMERA_PANELS_SUBTITLE_IMAGE_RIGHT, (b) -> this.editor.editMultiple(this.clip.imageRight, (value) -> value.set(b.getValue())));
-        this.imageScale = new UITrackpad((v) -> this.editor.editMultiple(this.clip.imageScale, (value) -> value.set(v.floatValue())));
-        this.imageScale.limit(0);
+            UITexturePicker.open(this.getContext(), this.clip.image.evaluateAt(UIFieldBinding.cursorTick(this.editor, this.clip.image)), (l) -> UIFieldBinding.set(this.editor, this.clip.image, l));
+        }), this.clip.image);
+        this.imageRight = this.bind(new UIToggle(UIKeys.CAMERA_PANELS_SUBTITLE_IMAGE_RIGHT, null), this.clip.imageRight);
+        this.imageScale = this.bind(new UITrackpad(), this.clip.imageScale).limit(0);
         this.imageScale.tooltip(UIKeys.CAMERA_PANELS_SUBTITLE_IMAGE_SIZE, Direction.BOTTOM);
     }
 
@@ -133,39 +77,14 @@ public class UISubtitleClip extends UIClip<SubtitleClip>
     {
         super.registerPanels();
 
-        this.panels.add(UI.column(UIClip.label(UIKeys.CAMERA_PANELS_SUBTITLE_OFFSET), UI.row(this.x, this.y)).marginTop(UIConstants.SECTION_GAP));
-        this.panels.add(UI.column(UIClip.label(UIKeys.CAMERA_PANELS_SUBTITLE_SIZE), this.size, this.color, this.textShadow).marginTop(UIConstants.SECTION_GAP));
-        this.panels.add(UI.column(UIClip.label(UIKeys.CAMERA_PANELS_SUBTITLE_ANCHOR), UI.row(this.anchorX, this.anchorY)).marginTop(UIConstants.SECTION_GAP));
-        this.panels.add(UI.column(UIClip.label(UIKeys.CAMERA_PANELS_SUBTITLE_WINDOW), UI.row(this.windowX, this.windowY)).marginTop(UIConstants.SECTION_GAP));
-        this.panels.add(UI.column(UIClip.label(UIKeys.CAMERA_PANELS_SUBTITLE_BACKGROUND), this.background, this.backgroundOffset).marginTop(UIConstants.SECTION_GAP));
-        this.panels.add(UI.column(UIClip.label(UIKeys.CAMERA_PANELS_SUBTITLE_SHADOW), this.shadow, this.shadowOpaque).marginTop(UIConstants.SECTION_GAP));
-        this.panels.add(UI.column(UIClip.label(UIKeys.CAMERA_PANELS_SUBTITLE_TRANSFORM), this.transform).marginTop(UIConstants.SECTION_GAP));
-        this.panels.add(UI.column(UIClip.label(UIKeys.CAMERA_PANELS_SUBTITLE_CONSTRAINT), UI.row(this.lineHeight, this.maxWidth)).marginTop(UIConstants.SECTION_GAP));
-        this.panels.add(UI.column(UIClip.label(UIKeys.CAMERA_PANELS_SUBTITLE_IMAGE), this.pickImage, this.imageRight, this.imageScale).marginTop(UIConstants.SECTION_GAP));
-    }
-
-    @Override
-    public void fillData()
-    {
-        super.fillData();
-
-        this.x.setValue(this.clip.x.get());
-        this.y.setValue(this.clip.y.get());
-        this.size.setValue(this.clip.size.get());
-        this.anchorX.setValue(this.clip.anchorX.get());
-        this.anchorY.setValue(this.clip.anchorY.get());
-        this.color.setColor(this.clip.color.get());
-        this.textShadow.setValue(this.clip.textShadow.get());
-        this.windowX.setValue(this.clip.windowX.get());
-        this.windowY.setValue(this.clip.windowY.get());
-        this.background.setColor(this.clip.background.get());
-        this.backgroundOffset.setValue(this.clip.backgroundOffset.get());
-        this.shadow.setValue(this.clip.shadow.get());
-        this.shadowOpaque.setValue(this.clip.shadowOpaque.get());
-        this.transform.setTransform(this.clip.transform.get());
-        this.lineHeight.setValue(this.clip.lineHeight.get());
-        this.maxWidth.setValue(this.clip.maxWidth.get());
-        this.imageRight.setValue(this.clip.imageRight.get());
-        this.imageScale.setValue(this.clip.imageScale.get());
+        this.panels.add(this.section(UIKeys.CAMERA_PANELS_SUBTITLE_OFFSET, UI.row(this.x, this.y)));
+        this.panels.add(this.section(UIKeys.CAMERA_PANELS_SUBTITLE_SIZE, this.size, this.color, this.textShadow));
+        this.panels.add(this.section(UIKeys.CAMERA_PANELS_SUBTITLE_ANCHOR, UI.row(this.anchorX, this.anchorY)));
+        this.panels.add(this.section(UIKeys.CAMERA_PANELS_SUBTITLE_WINDOW, UI.row(this.windowX, this.windowY)));
+        this.panels.add(this.section(UIKeys.CAMERA_PANELS_SUBTITLE_BACKGROUND, this.background, this.backgroundOffset));
+        this.panels.add(this.section(UIKeys.CAMERA_PANELS_SUBTITLE_SHADOW, this.shadow, this.shadowOpaque));
+        this.panels.add(this.section(UIKeys.CAMERA_PANELS_SUBTITLE_TRANSFORM, this.transform));
+        this.panels.add(this.section(UIKeys.CAMERA_PANELS_SUBTITLE_CONSTRAINT, UI.row(this.lineHeight, this.maxWidth)));
+        this.panels.add(this.section(UIKeys.CAMERA_PANELS_SUBTITLE_IMAGE, this.pickImage, this.imageRight, this.imageScale));
     }
 }

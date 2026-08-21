@@ -31,6 +31,12 @@ public class UINumberOverlayPanel extends UIMessageBarOverlayPanel
     }
 
     @Override
+    public void applyDefaultSize()
+    {
+        this.w(280).h(110);
+    }
+
+    @Override
     public void confirm()
     {
         super.confirm();

@@ -1,6 +1,7 @@
 package mchorse.bbs_mod.actions;
 
 import mchorse.bbs_mod.BBSMod;
+import mchorse.bbs_mod.camera.data.Point;
 import mchorse.bbs_mod.data.types.BaseType;
 import mchorse.bbs_mod.entity.ActorEntity;
 import mchorse.bbs_mod.film.Film;
@@ -37,7 +38,7 @@ public class ActionPlayer
 
     public boolean syncing;
     public boolean stopDamage = true;
-    private boolean pendingResync;
+    private boolean requestRefresh;
 
     private ServerPlayerEntity serverPlayer;
     private ServerWorld world;
@@ -159,12 +160,13 @@ public class ActionPlayer
 
     public void apply(LivingEntity actor, Replay replay, float tick, boolean ticking)
     {
-        double x = replay.keyframes.x.interpolate(tick);
-        double y = replay.keyframes.y.interpolate(tick);
-        double z = replay.keyframes.z.interpolate(tick);
-        float yawHead = replay.keyframes.headYaw.interpolate(tick).floatValue();
-        float yawBody = replay.keyframes.bodyYaw.interpolate(tick).floatValue();
-        float pitch = replay.keyframes.pitch.interpolate(tick).floatValue();
+        Point relative = this.film.relativeCoordinates.get();
+        double x = replay.props.x.evaluateAt(tick) + relative.x;
+        double y = replay.props.y.evaluateAt(tick) + relative.y;
+        double z = replay.props.z.evaluateAt(tick) + relative.z;
+        float yawHead = replay.props.headYaw.evaluateAt(tick).floatValue();
+        float yawBody = replay.props.bodyYaw.evaluateAt(tick).floatValue();
+        float pitch = replay.props.pitch.evaluateAt(tick).floatValue();
 
         Vec3d pos = actor.getPos();
 
@@ -178,34 +180,34 @@ public class ActionPlayer
         actor.setHeadYaw(yawHead);
         actor.setPitch(pitch);
         actor.setBodyYaw(yawBody);
-        actor.setSneaking(replay.keyframes.sneaking.interpolate(tick) > 0);
-        actor.setOnGround(replay.keyframes.grounded.interpolate(tick) > 0);
-        actor.equipStack(EquipmentSlot.OFFHAND, replay.keyframes.offHand.interpolate(tick, ItemStack.EMPTY));
-        actor.equipStack(EquipmentSlot.HEAD, replay.keyframes.armorHead.interpolate(tick, ItemStack.EMPTY));
-        actor.equipStack(EquipmentSlot.CHEST, replay.keyframes.armorChest.interpolate(tick, ItemStack.EMPTY));
-        actor.equipStack(EquipmentSlot.LEGS, replay.keyframes.armorLegs.interpolate(tick, ItemStack.EMPTY));
-        actor.equipStack(EquipmentSlot.FEET, replay.keyframes.armorFeet.interpolate(tick, ItemStack.EMPTY));
+        actor.setSneaking(replay.props.sneaking.evaluateAt(tick) > 0);
+        actor.setOnGround(replay.props.grounded.evaluateAt(tick) > 0);
+        actor.equipStack(EquipmentSlot.OFFHAND, replay.props.offHand.evaluateAt(tick));
+        actor.equipStack(EquipmentSlot.HEAD, replay.props.armorHead.evaluateAt(tick));
+        actor.equipStack(EquipmentSlot.CHEST, replay.props.armorChest.evaluateAt(tick));
+        actor.equipStack(EquipmentSlot.LEGS, replay.props.armorLegs.evaluateAt(tick));
+        actor.equipStack(EquipmentSlot.FEET, replay.props.armorFeet.evaluateAt(tick));
 
         if (actor instanceof ServerPlayerEntity player)
         {
             int selectedSlot = player.getInventory().selectedSlot;
-            int slot = MathUtils.clamp(replay.keyframes.selectedSlot.interpolate(this.tick), 0, 8);
+            int slot = MathUtils.clamp(replay.props.selectedSlot.evaluateAt(this.tick), 0, 8);
 
             if (selectedSlot != slot)
             {
                 ServerNetwork.sendSelectedSlot(player, slot);
             }
 
-            actor.equipStack(EquipmentSlot.MAINHAND, replay.keyframes.mainHand.interpolate(tick, ItemStack.EMPTY));
+            actor.equipStack(EquipmentSlot.MAINHAND, replay.props.mainHand.evaluateAt(tick));
         }
         else
         {
-            actor.equipStack(EquipmentSlot.MAINHAND, replay.keyframes.mainHand.interpolate(tick, ItemStack.EMPTY));
+            actor.equipStack(EquipmentSlot.MAINHAND, replay.props.mainHand.evaluateAt(tick));
         }
 
-        double vx = x - replay.keyframes.x.interpolate(tick - 1);
-        double vy = y - replay.keyframes.y.interpolate(tick - 1);
-        double vz = z - replay.keyframes.z.interpolate(tick - 1);
+        double vx = x - (replay.props.x.evaluateAt(tick - 1) + relative.x);
+        double vy = y - (replay.props.y.evaluateAt(tick - 1) + relative.y);
+        double vz = z - (replay.props.z.evaluateAt(tick - 1) + relative.z);
 
         if (vy == 0D)
         {
@@ -214,7 +216,7 @@ public class ActionPlayer
 
         actor.setVelocity(vx, vy, vz);
 
-        actor.fallDistance = replay.keyframes.fall.interpolate(tick).floatValue();
+        actor.fallDistance = replay.props.fall.evaluateAt(tick).floatValue();
     }
 
     public boolean tick()
@@ -278,13 +280,12 @@ public class ActionPlayer
 
     public void syncData(DataPath key, BaseType data)
     {
-        /* findRecursively (not getRecursively) so an unresolvable path doesn't
-         * throw and abort the whole server task. */
         BaseValue baseValue = this.film.findRecursively(key);
 
         if (baseValue != null)
         {
-            this.pendingResync = false;
+            this.requestRefresh = false;
+
             baseValue.fromData(data);
 
             if (baseValue == this.film || baseValue.getId().equals("actor") || baseValue.getId().equals("enabled") || baseValue.getId().equals("replays"))
@@ -292,12 +293,9 @@ public class ActionPlayer
                 this.updateReplayEntities();
             }
         }
-        else if (!this.pendingResync && this.serverPlayer != null)
+        else if (!this.requestRefresh && this.serverPlayer != null)
         {
-            /* The client edited a path we don't have (e.g. a keyframe it just
-             * inserted but hasn't structurally synced yet). Ask it to re-send the
-             * whole film so we catch up; debounced until that full data arrives. */
-            this.pendingResync = true;
+            this.requestRefresh = true;
 
             ServerNetwork.requestFilmResync(this.serverPlayer, this.film.getId());
         }

@@ -1,15 +1,14 @@
 package mchorse.bbs_mod.ui.film.clips.actions;
 
 import mchorse.bbs_mod.actions.types.ActionClip;
+import mchorse.bbs_mod.camera.data.Point;
+import mchorse.bbs_mod.film.Film;
 import mchorse.bbs_mod.graphics.window.Window;
 import mchorse.bbs_mod.ui.UIKeys;
 import mchorse.bbs_mod.ui.film.IUIClipsDelegate;
 import mchorse.bbs_mod.ui.film.clips.UIClip;
 import mchorse.bbs_mod.ui.film.utils.UICameraUtils;
-import mchorse.bbs_mod.ui.framework.elements.input.UITrackpad;
-import mchorse.bbs_mod.ui.utils.UIConstants;
-import mchorse.bbs_mod.ui.utils.UI;
-import mchorse.bbs_mod.ui.utils.context.ContextMenuManager;
+import mchorse.bbs_mod.ui.framework.elements.input.UITrackpad;import mchorse.bbs_mod.ui.utils.context.ContextMenuManager;
 import mchorse.bbs_mod.ui.utils.icons.Icons;
 import mchorse.bbs_mod.utils.colors.Colors;
 import net.minecraft.client.MinecraftClient;
@@ -45,7 +44,7 @@ public abstract class UIActionClip <T extends ActionClip> extends UIClip<T>
     {
         super.registerPanels();
 
-        this.panels.add(UI.label(UIKeys.ACTIONS_FREQUENCY).marginTop(UIConstants.SECTION_GAP), this.frequency);
+        this.panels.add(this.section(UIKeys.ACTIONS_FREQUENCY, this.frequency));
     }
 
     @Override
@@ -100,11 +99,15 @@ public abstract class UIActionClip <T extends ActionClip> extends UIClip<T>
 
             if (result instanceof BlockHitResult bhr && result.getType() == HitResult.Type.BLOCK)
             {
+                /* The crosshair block is world space; action coordinates are
+                 * stored relative to the film's relative coordinates */
                 BlockPos pos = bhr.getBlockPos();
+                Film film = this.editor.getFilm();
+                Point relative = film == null ? Point.ZERO : film.relativeCoordinates.get();
 
-                setX.accept(pos.getX());
-                setY.accept(pos.getY());
-                setZ.accept(pos.getZ());
+                setX.accept(pos.getX() - (int) Math.round(relative.x));
+                setY.accept(pos.getY() - (int) Math.round(relative.y));
+                setZ.accept(pos.getZ() - (int) Math.round(relative.z));
                 this.editor.fillData();
             }
         });

@@ -1,5 +1,6 @@
 package mchorse.bbs_mod.ui.framework.elements.input;
 
+import mchorse.bbs_mod.BBSSettings;
 import mchorse.bbs_mod.data.types.ListType;
 import mchorse.bbs_mod.graphics.window.Window;
 import mchorse.bbs_mod.l10n.keys.IKey;
@@ -8,21 +9,20 @@ import mchorse.bbs_mod.ui.UIKeys;
 import mchorse.bbs_mod.ui.framework.UIContext;
 import mchorse.bbs_mod.ui.framework.elements.UIElement;
 import mchorse.bbs_mod.ui.framework.elements.buttons.UIIcon;
-import mchorse.bbs_mod.ui.utils.GizmoDrag;
+import mchorse.bbs_mod.ui.framework.elements.input.gizmo.UIGizmoTransformEditor;
+import mchorse.bbs_mod.ui.framework.elements.utils.KeyframeAccent;
 import mchorse.bbs_mod.ui.utils.IWorldTransformProvider;
 import mchorse.bbs_mod.ui.utils.UI;
 import mchorse.bbs_mod.ui.utils.UIConstants;
 import mchorse.bbs_mod.ui.utils.WorldTransformClipboard;
+import mchorse.bbs_mod.ui.utils.WorldTransformSolver;
 import mchorse.bbs_mod.ui.utils.icons.Icons;
 import mchorse.bbs_mod.utils.Axis;
 import mchorse.bbs_mod.utils.MathUtils;
 import mchorse.bbs_mod.utils.colors.Colors;
 import mchorse.bbs_mod.utils.pose.Transform;
-import org.joml.AxisAngle4f;
-import org.joml.Matrix3f;
 import org.joml.Matrix4f;
 import org.joml.Vector3d;
-import org.joml.Vector3f;
 import org.lwjgl.glfw.GLFW;
 
 import java.util.function.Supplier;
@@ -30,7 +30,7 @@ import java.util.function.Supplier;
 /**
  * Transformation editor GUI (compact layout: CONTROL_HEIGHT rows, MARGIN between).
  */
-public abstract class UITransform extends UIElement
+public abstract class UITransform extends UIGizmoTransformEditor
 {
     public UITrackpad tx;
     public UITrackpad ty;
@@ -51,9 +51,6 @@ public abstract class UITransform extends UIElement
     private boolean uniformDrag;
     private boolean uniformScale;
 
-    /** Refinement passes for the non-linear (rotation/scale) part of a world paste. */
-    private static final int WORLD_PASTE_ITERATIONS = 6;
-
     /** Host hook for world-space copy/paste; when null those context actions don't appear. */
     private IWorldTransformProvider worldProvider;
 
@@ -61,7 +58,7 @@ public abstract class UITransform extends UIElement
     {
         super();
 
-        IKey raw = IKey.constant("%s (%s)");
+        IKey raw = UIKeys.GENERAL_FORMAT_DUO_PARENT;
 
         this.tx = new UITrackpad((value) -> this.internalSetT(value, Axis.X)).block().onlyNumbers();
         this.tx.tooltip(raw.format(UIKeys.TRANSFORMS_TRANSLATE, UIKeys.GENERAL_X));
@@ -105,16 +102,17 @@ public abstract class UITransform extends UIElement
         this.rz.tooltip(raw.format(UIKeys.TRANSFORMS_ROTATE, UIKeys.GENERAL_Z));
         this.rz.textbox.setColor(Colors.BLUE);
 
-        this.w(1F).column(2).stretch().vertical();
+        this.column().stretch().vertical();
 
         this.iconT = new UIIcon(Icons.ALL_DIRECTIONS, null);
         this.iconS = new UIIcon(Icons.SCALE, (b) -> this.toggleUniformScale());
         this.iconS.tooltip(UIKeys.TRANSFORMS_UNIFORM_SCALE);
         this.iconR = new UIIcon(Icons.REFRESH, null);
 
-        this.iconT.wh(UIConstants.CONTROL_HEIGHT, UIConstants.CONTROL_HEIGHT);
-        this.iconS.wh(UIConstants.CONTROL_HEIGHT, UIConstants.CONTROL_HEIGHT);
-        this.iconR.wh(UIConstants.CONTROL_HEIGHT, UIConstants.CONTROL_HEIGHT);
+        /* Gotta make the rows perfectly aligned */
+        this.iconT.h(UIConstants.CONTROL_HEIGHT);
+        this.iconS.h(UIConstants.CONTROL_HEIGHT);
+        this.iconR.h(UIConstants.CONTROL_HEIGHT);
 
         this.iconT.disabledColor = this.iconS.disabledColor = this.iconR.disabledColor = Colors.WHITE;
         this.iconT.hoverColor = this.iconS.hoverColor = this.iconR.hoverColor = Colors.WHITE;
@@ -122,9 +120,9 @@ public abstract class UITransform extends UIElement
         this.iconT.setEnabled(false);
         this.iconR.setEnabled(false);
 
-        this.add(UI.row(2, 0, UIConstants.CONTROL_HEIGHT, this.iconT, this.tx, this.ty, this.tz));
-        this.add(this.scaleRow = UI.row(2, 0, UIConstants.CONTROL_HEIGHT, this.iconS, this.sx, this.sy, this.sz));
-        this.add(UI.row(2, 0, UIConstants.CONTROL_HEIGHT, this.iconR, this.rx, this.ry, this.rz));
+        this.add(UI.row(UIConstants.MARGIN, 0, UIConstants.CONTROL_HEIGHT, this.iconT, this.tx, this.ty, this.tz));
+        this.add(this.scaleRow = UI.row(UIConstants.MARGIN, 0, UIConstants.CONTROL_HEIGHT, this.iconS, this.sx, this.sy, this.sz));
+        this.add(UI.row(UIConstants.MARGIN, 0, UIConstants.CONTROL_HEIGHT, this.iconR, this.rx, this.ry, this.rz));
 
         this.context((menu) ->
         {
@@ -160,8 +158,6 @@ public abstract class UITransform extends UIElement
             menu.action(Icons.CLOSE, UIKeys.TRANSFORMS_CONTEXT_RESET, this::reset);
         });
 
-        this.w(190).h(3 * UIConstants.CONTROL_HEIGHT);
-
         this.keys().register(Keys.COPY, this::copyTransformations).inside().label(UIKeys.TRANSFORMS_CONTEXT_COPY);
         this.keys().register(Keys.PASTE, () ->
         {
@@ -178,10 +174,30 @@ public abstract class UITransform extends UIElement
             }
         }).inside().label(UIKeys.TRANSFORMS_CONTEXT_PASTE);
 
-        /* World copy/paste no-ops without a world provider, so these stay harmless on the editors
-         * that don't support it (they just never capture/apply anything there). */
         this.keys().register(Keys.TRANSFORMATIONS_COPY_WORLD, this::copyWorldTransform).inside().label(UIKeys.TRANSFORMS_CONTEXT_COPY_WORLD);
         this.keys().register(Keys.TRANSFORMATIONS_PASTE_WORLD, this::pasteWorldTransform).inside().label(UIKeys.TRANSFORMS_CONTEXT_PASTE_WORLD);
+    }
+    @Override
+    public UITransform enableHotkeys(Supplier<Boolean> enabled)
+    {
+        super.enableHotkeys(enabled);
+
+        this.keys()
+            .register(Keys.TRANSFORMATIONS_RESET, this::reset)
+            .active(() -> enabled.get() && !this.isEditing())
+            .category(UIKeys.TRANSFORMS_KEYS_CATEGORY);
+
+        return this;
+    }
+    @Override
+    public UIElement accent(Supplier<KeyframeAccent> accent)
+    {
+        for (UITrackpad trackpad : new UITrackpad[] {this.tx, this.ty, this.tz, this.sx, this.sy, this.sz, this.rx, this.ry, this.rz})
+        {
+            trackpad.accent(accent);
+        }
+
+        return super.accent(accent);
     }
 
     protected void toggleUniformScale()
@@ -237,6 +253,19 @@ public abstract class UITransform extends UIElement
     {
         this.fillR(x, y, z);
         this.setR(null, x, y, z);
+    }
+
+    public boolean isInteracting()
+    {
+        for (UITrackpad trackpad : new UITrackpad[] {this.tx, this.ty, this.tz, this.sx, this.sy, this.sz, this.rx, this.ry, this.rz})
+        {
+            if (trackpad.isDragging() || trackpad.textbox.isFocused())
+            {
+                return true;
+            }
+        }
+
+        return false;
     }
 
     public void fillT(double x, double y, double z)
@@ -317,11 +346,46 @@ public abstract class UITransform extends UIElement
         }
     }
 
-    public abstract void setT(Axis axis, double x, double y, double z);
+    @Override
+    protected void refreshDisplay()
+    {
+        Transform transform = this.getTransform();
 
-    public abstract void setS(Axis axis, double x, double y, double z);
+        if (transform == null)
+        {
+            this.fillT(0, 0, 0);
+            this.fillS(1, 1, 1);
+            this.fillR(0, 0, 0);
 
-    public abstract void setR(Axis axis, double x, double y, double z);
+            return;
+        }
+
+        float minScale = Math.min(transform.scale.x, Math.min(transform.scale.y, transform.scale.z));
+        float maxScale = Math.max(transform.scale.x, Math.max(transform.scale.y, transform.scale.z));
+
+        if (BBSSettings.uniformScale.get())
+        {
+            if (
+                (minScale == maxScale && !this.isUniformScale()) ||
+                (minScale != maxScale && this.isUniformScale())
+            ) {
+                this.toggleUniformScale();
+            }
+        }
+
+        this.fillT(transform.translate.x, transform.translate.y, transform.translate.z);
+        this.fillS(transform.scale.x, transform.scale.y, transform.scale.z);
+        this.fillR(MathUtils.toDeg(transform.rotate.x), MathUtils.toDeg(transform.rotate.y), MathUtils.toDeg(transform.rotate.z));
+    }
+
+    /** The cursor-delta fallback reads its per-mode sensitivity off the matching trackpad. */
+    @Override
+    protected double valueModifier(int mode)
+    {
+        UITrackpad reference = mode == 0 ? this.tx : (mode == 1 ? this.sx : this.rx);
+
+        return reference.getValueModifier();
+    }
 
     private void copyTransformations()
     {
@@ -387,10 +451,6 @@ public abstract class UITransform extends UIElement
         return result;
     }
 
-    /**
-     * Give this editor a way to read its element's world matrices, which enables the world-space
-     * copy/paste actions in the context menu. Hosts without a hierarchy/tick context leave it unset.
-     */
     public UITransform worldTransform(IWorldTransformProvider provider)
     {
         this.worldProvider = provider;
@@ -398,7 +458,6 @@ public abstract class UITransform extends UIElement
         return this;
     }
 
-    /** Capture the element's current full world matrix into the shared world clipboard. */
     private void copyWorldTransform()
     {
         if (this.worldProvider == null)
@@ -414,27 +473,6 @@ public abstract class UITransform extends UIElement
         }
     }
 
-    /** The transform this editor mutates, exposed for the world-space solve. {@code null} when the
-     *  host doesn't back the editor with one — then world paste does nothing. */
-    protected Transform getEditedTransform()
-    {
-        return null;
-    }
-
-    /**
-     * Drive this element's transform until its world matrix matches the captured one. An analytic
-     * decompose can't be trusted here: the renderer composes a bone's pose in its own frame (the
-     * cubic /16 pixel scale, a post-applied {@code Ry(180)} that flips local X/Z, parent chains),
-     * so the matrix the editor would decompose lives in a different frame than the channels it
-     * writes. Instead we solve numerically against a live world-matrix sampler, the same
-     * finite-difference approach the gizmo drag uses, which measures those quirks instead of
-     * assuming them away.
-     *
-     * <p>Translation is linear in {@code translate} and independent of rotation/scale, so it solves
-     * exactly in one step through the local→world Jacobian. Rotation and scale are non-linear, so
-     * they are refined over a few passes around the current pose using the renderer's true
-     * per-channel rotation axes.
-     */
     private void pasteWorldTransform()
     {
         Matrix4f cached = WorldTransformClipboard.get();
@@ -459,107 +497,11 @@ public abstract class UITransform extends UIElement
             return matrix;
         };
 
-        Vector3f startTranslate = new Vector3f(transform.translate);
-        Vector3f startRotate = new Vector3f(transform.rotate);
-        Vector3f startScale = new Vector3f(transform.scale);
+        Transform solved = WorldTransformSolver.solve(transform, sampler, cached);
 
-        Vector3f targetScale = new Vector3f();
-        Matrix3f targetRotation = orthonormalize(cached.get3x3(new Matrix3f()), targetScale);
-        Vector3f targetPosition = cached.getTranslation(new Vector3f());
-
-        Matrix3f jacobian = GizmoDrag.computeTranslateJacobian(transform, () -> sampler.get().getTranslation(new Vector3f()));
-
-        if (Math.abs(jacobian.determinant()) > 1.0E-9F)
-        {
-            Vector3f error = targetPosition.sub(sampler.get().getTranslation(new Vector3f()), new Vector3f());
-
-            jacobian.invert().transform(error);
-            transform.translate.add(error);
-        }
-
-        for (int i = 0; i < WORLD_PASTE_ITERATIONS; i++)
-        {
-            Matrix3f axes = GizmoDrag.computeRotateAxes(transform, sampler);
-
-            if (Math.abs(axes.determinant()) > 1.0E-9F)
-            {
-                Matrix3f current = orthonormalize(sampler.get().get3x3(new Matrix3f()), new Vector3f());
-                Matrix3f delta = new Matrix3f(targetRotation).mul(current.invert());
-                AxisAngle4f axisAngle = new AxisAngle4f().set(delta);
-                Vector3f error = new Vector3f(axisAngle.x, axisAngle.y, axisAngle.z).mul(axisAngle.angle);
-
-                axes.invert().transform(error);
-                transform.rotate.add(error);
-            }
-
-            this.solveScale(transform, sampler, targetScale);
-        }
-
-        Vector3f finalTranslate = new Vector3f(transform.translate);
-        Vector3f finalRotate = new Vector3f(transform.rotate);
-        Vector3f finalScale = new Vector3f(transform.scale);
-
-        /* The solve used the live transform as scratch; hand the net result to the editor's own
-         * apply path (undo, notify, multi-bone) from the original values. */
-        transform.translate.set(startTranslate);
-        transform.rotate.set(startRotate);
-        transform.scale.set(startScale);
-
-        this.fillSetT(finalTranslate.x, finalTranslate.y, finalTranslate.z);
-        this.fillSetS(finalScale.x, finalScale.y, finalScale.z);
-        this.fillSetR(MathUtils.toDeg(finalRotate.x), MathUtils.toDeg(finalRotate.y), MathUtils.toDeg(finalRotate.z));
-    }
-
-    /**
-     * Nudge each scale channel so the world basis column lengths reach {@code targetScale},
-     * measuring each channel's effect on its world column numerically (one extra sample per axis).
-     */
-    private void solveScale(Transform transform, Supplier<Matrix4f> sampler, Vector3f targetScale)
-    {
-        float epsilon = 0.05F;
-        Vector3f current = new Vector3f();
-
-        orthonormalize(sampler.get().get3x3(new Matrix3f()), current);
-
-        for (int axis = 0; axis < 3; axis++)
-        {
-            float saved = transform.scale.get(axis);
-
-            transform.scale.setComponent(axis, saved + epsilon);
-
-            Vector3f perturbed = new Vector3f();
-
-            orthonormalize(sampler.get().get3x3(new Matrix3f()), perturbed);
-            transform.scale.setComponent(axis, saved);
-
-            float slope = (perturbed.get(axis) - current.get(axis)) / epsilon;
-
-            if (Math.abs(slope) > 1.0E-6F)
-            {
-                transform.scale.setComponent(axis, saved + (targetScale.get(axis) - current.get(axis)) / slope);
-            }
-        }
-    }
-
-    /**
-     * Normalize a basis's columns to unit length, returning the lengths in {@code scaleOut} and
-     * leaving the orthonormal rotation in {@code basis}. Assumes a rigid-plus-scale basis (no shear).
-     */
-    private static Matrix3f orthonormalize(Matrix3f basis, Vector3f scaleOut)
-    {
-        Vector3f column = new Vector3f();
-
-        float sx = basis.getColumn(0, column).length();
-        float sy = basis.getColumn(1, column).length();
-        float sz = basis.getColumn(2, column).length();
-
-        scaleOut.set(sx, sy, sz);
-
-        if (sx > 1.0E-6F) basis.setColumn(0, basis.getColumn(0, column).div(sx));
-        if (sy > 1.0E-6F) basis.setColumn(1, basis.getColumn(1, column).div(sy));
-        if (sz > 1.0E-6F) basis.setColumn(2, basis.getColumn(2, column).div(sz));
-
-        return basis;
+        this.fillSetT(solved.translate.x, solved.translate.y, solved.translate.z);
+        this.fillSetS(solved.scale.x, solved.scale.y, solved.scale.z);
+        this.fillSetR(MathUtils.toDeg(solved.rotate.x), MathUtils.toDeg(solved.rotate.y), MathUtils.toDeg(solved.rotate.z));
     }
 
     protected void reset()

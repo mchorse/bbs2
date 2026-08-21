@@ -1,12 +1,14 @@
 package mchorse.bbs_mod.ui.utils.pose;
 
 import mchorse.bbs_mod.cubic.IModel;
+import mchorse.bbs_mod.cubic.model.config.ValueBoneConfigs;
 import mchorse.bbs_mod.data.types.MapType;
+import mchorse.bbs_mod.settings.values.base.BaseValue;
 import mchorse.bbs_mod.ui.Keys;
 import mchorse.bbs_mod.ui.UIKeys;
 import mchorse.bbs_mod.ui.framework.elements.UIElement;
+import mchorse.bbs_mod.ui.framework.elements.UIScrollView;
 import mchorse.bbs_mod.ui.framework.elements.buttons.UIIcon;
-import mchorse.bbs_mod.ui.framework.elements.buttons.UIToggle;
 import mchorse.bbs_mod.ui.framework.elements.input.UIColor;
 import mchorse.bbs_mod.ui.framework.elements.input.UIDeltaPropTransform;
 import mchorse.bbs_mod.ui.framework.elements.input.UIPropTransform;
@@ -16,7 +18,9 @@ import mchorse.bbs_mod.ui.utils.UI;
 import mchorse.bbs_mod.ui.utils.UIConstants;
 import mchorse.bbs_mod.ui.utils.icons.Icons;
 import mchorse.bbs_mod.ui.utils.presets.UIDataContextMenu;
+import mchorse.bbs_mod.ui.utils.resizers.AutomaticResizer;
 import mchorse.bbs_mod.utils.CollectionUtils;
+import mchorse.bbs_mod.utils.Direction;
 import mchorse.bbs_mod.utils.colors.Colors;
 import mchorse.bbs_mod.utils.pose.Pose;
 import mchorse.bbs_mod.utils.pose.PoseManager;
@@ -35,10 +39,13 @@ public class UIPoseEditor extends UIElement
 {
     private static String lastLimb = "";
 
-    public UIPoseBoneStringList groups;
+    /** The bone list never shrinks below this height when it gets stretched to fill the panel. */
+    private static final int MIN_LIST_HEIGHT = UIStringList.DEFAULT_HEIGHT * 4;
+
+    public UIBoneList groups;
     public UITrackpad fix;
     public UIColor color;
-    public UIToggle lighting;
+    public UIIcon lighting;
     public UIPropTransform transform;
 
     private String group = "";
@@ -46,14 +53,18 @@ public class UIPoseEditor extends UIElement
     protected IModel model;
     protected Map<String, String> flippedParts;
 
+    /** Mirror of the primary bone's lighting flag, so the lighting icon can render its
+     *  enabled-state highlight (no toggle element holds the value now). */
+    protected boolean lightingEnabled;
+
     public UIPoseEditor()
     {
-        this.groups = new UIPoseBoneStringList(this::pickBones);
-        this.groups.background().h(UIStringList.DEFAULT_HEIGHT * 8 - 8);
-        this.groups.scroll.cancelScrolling();
-        this.groups.context(() ->
+        this.groups = new UIBoneList(this::pickBones);
+        this.groups.onFiltered = this::afterFilter;
+        this.groups.list.h(UIStringList.DEFAULT_HEIGHT * 8 - 8);
+        this.groups.list.context(() ->
         {
-            UIDataContextMenu menu = new UIDataContextMenu(PoseManager.INSTANCE, this.group, () -> this.pose.toData(), this::pastePose);
+            UIDataContextMenu menu = new UIDataContextMenu(PoseManager.INSTANCE, this.group, this::toPoseData, this::pastePose);
             UIIcon flip = new UIIcon(Icons.CONVERT, (b) -> this.flipPose());
 
             flip.tooltip(UIKeys.POSE_CONTEXT_FLIP_POSE);
@@ -80,13 +91,15 @@ public class UIPoseEditor extends UIElement
                 this.applyChildren((p) -> this.setColor(p, this.color.picker.color.getARGBColor()));
             });
         });
-        this.lighting = new UIToggle(UIKeys.FORMS_EDITORS_GENERAL_LIGHTING, (b) -> this.applyLightingToSelection(b.getValue()));
-        this.lighting.h(UIConstants.CONTROL_HEIGHT);
+        this.lighting = new UIIcon(Icons.LIGHT, (b) -> this.applyLightingToSelection(!this.lightingEnabled));
+        this.lighting.tooltip(UIKeys.FORMS_EDITORS_GENERAL_LIGHTING);
+        this.lighting.highlight(() -> this.lightingEnabled ? Direction.BOTTOM : null);
+        this.lighting.wh(20, UIConstants.CONTROL_HEIGHT);
         this.lighting.context((menu) ->
         {
             menu.action(Icons.DOWNLOAD, UIKeys.POSE_CONTEXT_APPLY, () ->
             {
-                this.applyChildren((p) -> this.setLighting(p, this.lighting.getValue()));
+                this.applyChildren((p) -> this.setLighting(p, this.lightingEnabled));
             });
         });
         this.transform = this.createTransformEditor();
@@ -94,7 +107,72 @@ public class UIPoseEditor extends UIElement
         this.keys().register(Keys.TRANSFORMATIONS_TOGGLE_FIX, this::toggleFix).category(UIKeys.TRANSFORMS_KEYS_CATEGORY);
 
         this.column().vertical().stretch();
-        this.add(this.groups, UI.label(UIKeys.POSE_CONTEXT_FIX), this.fix, UI.row(this.color, this.lighting), this.transform.marginTop(4));
+        this.add(this.groups, UI.label(UIKeys.POSE_CONTEXT_FIX), this.fix, UI.row(this.lighting, this.color), this.transform);
+    }
+
+    @Override
+    public void resize()
+    {
+        if (this.stretchesBoneList())
+        {
+            this.stretchBoneList();
+        }
+
+        super.resize();
+    }
+
+    /**
+     * Whether the bone list grows to fill the viewport. Only the film editor's pose keyframe editor
+     * opts in; the form pose editor keeps the list at its fixed height, so the collapsible sections
+     * below it (transform, shape keys) lay out predictably instead of fighting the stretch.
+     */
+    protected boolean stretchesBoneList()
+    {
+        return false;
+    }
+
+    private void stretchBoneList()
+    {
+        UIScrollView viewport = this.getViewport();
+
+        if (viewport == null || this.area.h <= 0 || this.groups.getParent() == null)
+        {
+            return;
+        }
+
+        int target = viewport.area.ey() - this.getViewportPadding(viewport);
+        int height = this.groups.list.getFlex().getH() + (target - this.area.ey());
+
+        this.groups.list.h(Math.max(height, MIN_LIST_HEIGHT));
+    }
+
+    private UIScrollView getViewport()
+    {
+        UIElement element = this.getParent();
+
+        while (element != null)
+        {
+            if (element instanceof UIScrollView)
+            {
+                return (UIScrollView) element;
+            }
+
+            element = element.getParent();
+        }
+
+        return null;
+    }
+
+    /** The scroll content lays itself out with this much padding at the bottom; leaving exactly
+     *  that gap below the list is what keeps the panel from overflowing into a stray scrollbar. */
+    private int getViewportPadding(UIScrollView viewport)
+    {
+        if (viewport.getFlex().post instanceof AutomaticResizer resizer)
+        {
+            return resizer.padding;
+        }
+
+        return UIConstants.SCROLL_PADDING;
     }
 
     private void applyChildren(Consumer<PoseTransform> consumer)
@@ -104,15 +182,41 @@ public class UIPoseEditor extends UIElement
             return;
         }
 
-        for (String bone : this.groups.getCurrent())
+        for (String bone : this.groups.list.getCurrent())
         {
             Collection<String> keys = this.model.getAllChildrenKeys(bone);
 
             for (String key : keys)
             {
-                consumer.accept(this.pose.get(key));
+                consumer.accept(this.getTransform(key));
             }
         }
+    }
+
+    /**
+     * The bone transform edits are written into. The plain pose editor works on
+     * a {@link Pose} aggregate; tree-backed subclasses resolve the bone's own
+     * property value instead.
+     */
+    protected PoseTransform getTransform(String bone)
+    {
+        return this.pose.get(bone);
+    }
+
+    /**
+     * The bone transform a selection displays. Plain editors show the same
+     * object edits write into; binding-backed subclasses resolve the value at
+     * the playhead instead (without creating keyframes).
+     */
+    protected PoseTransform getDisplayTransform(String bone)
+    {
+        return this.getTransform(bone);
+    }
+
+    /** Serialized aggregate pose for the preset manager's save action. */
+    protected MapType toPoseData()
+    {
+        return this.pose.toData();
     }
 
     public Pose getPose()
@@ -125,26 +229,39 @@ public class UIPoseEditor extends UIElement
      */
     public String getGroup()
     {
-        return this.groups.getCurrentFirst();
+        return this.groups.list.getCurrentFirst();
     }
 
     protected void pastePose(MapType data)
     {
-        this.restoreSelectionAfter(() -> this.pose.fromData(data));
+        this.restoreSelectionAfter(() -> this.applyPoseData(data));
     }
 
     protected void flipPose()
     {
-        this.restoreSelectionAfter(() -> this.pose.flip(this.flippedParts));
+        this.restoreSelectionAfter(this::performFlip);
+    }
+
+    /** Write a serialized aggregate pose into the edited pose (paste). */
+    protected void applyPoseData(MapType data)
+    {
+        this.pose.fromData(data);
+        BaseValue.bumpRevision();
+    }
+
+    /** Mirror the edited pose across the model's symmetry. */
+    protected void performFlip()
+    {
+        this.pose.flip(this.flippedParts);
     }
 
     private void restoreSelectionAfter(Runnable action)
     {
-        List<String> current = new ArrayList<>(this.groups.getCurrent());
+        List<String> current = new ArrayList<>(this.groups.list.getCurrent());
 
         action.run();
-        this.groups.setCurrent(current);
-        this.pickBones(this.groups.getCurrent());
+        this.groups.list.setCurrent(current);
+        this.pickBones(this.groups.list.getCurrent());
     }
 
     public void setPose(Pose pose, String group)
@@ -153,23 +270,18 @@ public class UIPoseEditor extends UIElement
         this.group = group;
     }
 
-    public void fillGroups(Collection<String> groups, boolean reset)
-    {
-        this.model = null;
-        this.flippedParts = null;
-
-        this.fillInGroups(groups, reset, true);
-    }
-
     public void fillGroups(IModel model, Map<String, String> flippedParts, boolean reset)
     {
         this.fillGroups(model, flippedParts, reset, null);
     }
 
-    public void fillGroups(IModel model, Map<String, String> flippedParts, boolean reset, Collection<String> disabledBones)
+    public void fillGroups(IModel model, Map<String, String> flippedParts, boolean reset, ValueBoneConfigs bones)
     {
         this.model = model;
         this.flippedParts = flippedParts;
+
+        /* Bones come in hierarchy order; the indented labels make that order read as the tree. */
+        this.groups.list.displayNames(model == null ? null : model::getGroupDisplayName);
 
         if (model == null)
         {
@@ -177,38 +289,44 @@ public class UIPoseEditor extends UIElement
             return;
         }
 
-        List<String> bones = new ArrayList<>(model.getGroupKeysInHierarchyOrder());
+        List<String> groups = new ArrayList<>(model.getSortedGroupKeysInHierarchyOrder());
 
-        bones.removeIf((bone) -> PoseBones.isHidden(disabledBones, bone));
-        this.fillInGroups(bones, reset, false);
+        groups.removeIf((bone) -> PoseBones.isHidden(bones, bone));
+        this.fillInGroups(groups, reset, false);
     }
 
     private void fillInGroups(Collection<String> groups, boolean reset, boolean sort)
     {
-        this.groups.clear();
-        this.groups.add(groups);
-        if (sort)
-        {
-            this.groups.sort();
-        }
+        this.groups.setSource(groups, sort);
+        this.groups.filter(reset);
+    }
 
-        this.fix.setVisible(!groups.isEmpty());
-        this.color.setVisible(!groups.isEmpty());
-        this.transform.setVisible(!groups.isEmpty());
+    /**
+     * Runs after each filter pass (see {@link UIBoneList#filter}): toggle the dependent editors by
+     * whether any bones exist, then re-select a bone &mdash; the first on a reset, otherwise the
+     * last edited one if it survived the filter.
+     */
+    private void afterFilter(boolean reset)
+    {
+        boolean hasBones = this.groups.hasBones();
 
-        List<String> list = this.groups.getList();
+        this.fix.setVisible(hasBones);
+        this.color.setVisible(hasBones);
+        this.transform.setVisible(hasBones);
+
+        List<String> list = this.groups.list.getList();
         int i = Math.max(reset ? 0 : list.indexOf(lastLimb), 0);
 
-        this.groups.setCurrentScroll(CollectionUtils.getSafe(list, i));
-        this.pickBones(this.groups.getCurrent());
+        this.groups.list.setCurrentScroll(CollectionUtils.getSafe(list, i));
+        this.pickBones(this.groups.list.getCurrent());
     }
 
     public void selectBone(String bone)
     {
         lastLimb = bone;
 
-        this.groups.setCurrentScroll(bone);
-        this.pickBones(this.groups.getCurrent());
+        this.groups.list.setCurrentScroll(bone);
+        this.pickBones(this.groups.list.getCurrent());
     }
 
     /* Subclass overridable methods */
@@ -231,9 +349,20 @@ public class UIPoseEditor extends UIElement
         }
 
         @Override
-        protected boolean supportsMirror()
+        protected Transform getTargetTransform()
         {
-            return true;
+            String bone = UIPoseEditor.this.getGroup();
+
+            if (bone == null || bone.isEmpty())
+            {
+                return this.getTransform();
+            }
+
+            /* Measure the write against the bone's current edit target, not the
+             * widget's cached transform. During playback auto-key creates a new
+             * keyframe each tick; a delta taken from the start-tick keyframe is
+             * applied again onto a seed that already includes it. */
+            return UIPoseEditor.this.getTransform(bone);
         }
 
         @Override
@@ -241,7 +370,7 @@ public class UIPoseEditor extends UIElement
         {
             for (Map.Entry<String, BoneEdit> target : UIPoseEditor.this.resolveBoneEdits(this.isMirrorEdit(), this.isAlternateInvert()).entrySet())
             {
-                UIPoseEditor.this.applyToBone(target.getValue(), UIPoseEditor.this.pose.get(target.getKey()), consumer);
+                UIPoseEditor.this.applyToBone(target.getKey(), target.getValue(), consumer);
             }
         }
 
@@ -261,17 +390,6 @@ public class UIPoseEditor extends UIElement
         }
     }
 
-    protected void pickBone(String bone)
-    {
-        if (bone == null || bone.isEmpty())
-        {
-            this.pickBones(Collections.emptyList());
-            return;
-        }
-
-        this.pickBones(Collections.singletonList(bone));
-    }
-
     protected void pickBones(List<String> bones)
     {
         if (bones == null || bones.isEmpty())
@@ -279,7 +397,7 @@ public class UIPoseEditor extends UIElement
             lastLimb = "";
             this.fix.setValue(0F);
             this.color.setColor(Colors.WHITE);
-            this.lighting.setValue(false);
+            this.lightingEnabled = false;
             this.transform.setTransform(null);
 
             return;
@@ -289,19 +407,19 @@ public class UIPoseEditor extends UIElement
 
         lastLimb = primary;
 
-        PoseTransform poseTransform = this.pose.get(primary);
+        PoseTransform poseTransform = this.getDisplayTransform(primary);
 
         this.fix.setValue(poseTransform.fix);
         this.color.setColor(poseTransform.color.getARGBColor());
-        this.lighting.setValue(poseTransform.lighting == 0F);
+        this.lightingEnabled = poseTransform.lighting == 0F;
         this.transform.setTransform(poseTransform);
     }
 
     private void forEachSelectedPose(Consumer<? super PoseTransform> consumer)
     {
-        for (String bone : this.groups.getCurrent())
+        for (String bone : this.groups.list.getCurrent())
         {
-            consumer.accept(this.pose.get(bone));
+            consumer.accept(this.getTransform(bone));
         }
     }
 
@@ -331,7 +449,7 @@ public class UIPoseEditor extends UIElement
     public Map<String, BoneEdit> resolveBoneEdits(boolean mirror, boolean invert)
     {
         Map<String, BoneEdit> edits = new LinkedHashMap<>();
-        List<String> selected = this.groups.getCurrent();
+        List<String> selected = this.groups.list.getCurrent();
 
         for (int i = 0; i < selected.size(); i++)
         {
@@ -361,34 +479,19 @@ public class UIPoseEditor extends UIElement
      */
     private String mirrorPartner(String bone)
     {
-        String partner = null;
+        String partner = Pose.getFlipPartner(this.flippedParts, bone);
 
-        if (this.flippedParts != null && !this.flippedParts.isEmpty())
-        {
-            partner = this.flippedParts.get(bone);
+        return partner != null && this.groups.list.getList().contains(partner) ? partner : null;
+    }
 
-            if (partner == null)
-            {
-                for (Map.Entry<String, String> entry : this.flippedParts.entrySet())
-                {
-                    if (bone.equals(entry.getValue()))
-                    {
-                        partner = entry.getKey();
-
-                        break;
-                    }
-                }
-            }
-        }
-
-        if (partner == null)
-        {
-            String mirrored = Pose.getMirrorName(bone);
-
-            partner = mirrored.equals(bone) ? null : mirrored;
-        }
-
-        return partner != null && this.groups.getList().contains(partner) ? partner : null;
+    /**
+     * Applies the edit to one bone by id, onto its current edit target. Binding-backed
+     * subclasses widen this to fan the same mutation onto the bone's selected
+     * keyframes (multi-edit mode).
+     */
+    protected void applyToBone(String bone, BoneEdit edit, Consumer<Transform> consumer)
+    {
+        this.applyToBone(edit, this.getTransform(bone), consumer);
     }
 
     /**
@@ -448,12 +551,12 @@ public class UIPoseEditor extends UIElement
     private void applyLightingToSelection(boolean value)
     {
         this.forEachSelectedPose((pt) -> this.setLighting(pt, value));
-        this.lighting.setValue(value);
+        this.lightingEnabled = value;
     }
 
     private void toggleFix()
     {
-        if (this.groups.getCurrent().isEmpty())
+        if (this.groups.list.getCurrent().isEmpty())
         {
             return;
         }

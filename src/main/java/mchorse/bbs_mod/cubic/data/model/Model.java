@@ -1,6 +1,5 @@
 package mchorse.bbs_mod.cubic.data.model;
 
-import mchorse.bbs_mod.bobj.BOBJBone;
 import mchorse.bbs_mod.cubic.CubicModelAnimator;
 import mchorse.bbs_mod.cubic.IModel;
 import mchorse.bbs_mod.cubic.MolangHelper;
@@ -11,8 +10,10 @@ import mchorse.bbs_mod.data.types.MapType;
 import mchorse.bbs_mod.forms.entities.IEntity;
 import mchorse.bbs_mod.math.molang.MolangParser;
 import mchorse.bbs_mod.utils.MathUtils;
+import mchorse.bbs_mod.utils.joml.Matrices;
 import mchorse.bbs_mod.utils.pose.Pose;
 import mchorse.bbs_mod.utils.pose.PoseTransform;
+import org.joml.Quaternionf;
 
 import java.util.ArrayList;
 import java.util.Collection;
@@ -52,7 +53,7 @@ public class Model implements IMapSerializable, IModel
         this.orderedGroups.clear();
         this.shapeKeys.clear();
 
-        this.fillGroups(this.topGroups, null);
+        this.fillGroups(this.topGroups, null, 0);
 
         for (ModelGroup orderedGroup : this.orderedGroups)
         {
@@ -63,7 +64,7 @@ public class Model implements IMapSerializable, IModel
         }
     }
 
-    private void fillGroups(List<ModelGroup> groups, ModelGroup parent)
+    private void fillGroups(List<ModelGroup> groups, ModelGroup parent, int depth)
     {
         for (ModelGroup group : groups)
         {
@@ -73,9 +74,10 @@ public class Model implements IMapSerializable, IModel
             group.parent = parent;
             group.owner = this;
             group.index = this.nextIndex;
+            group.displayName = " ".repeat(depth) + group.id;
             this.nextIndex += 1;
 
-            this.fillGroups(group.children, group);
+            this.fillGroups(group.children, group, depth + 1);
         }
     }
 
@@ -143,6 +145,7 @@ public class Model implements IMapSerializable, IModel
             if (transform.fix > 0F)
             {
                 group.current.lerp(group.initial, transform.fix);
+                group.orient = null;
             }
 
             group.lighting = transform.lighting;
@@ -154,6 +157,15 @@ public class Model implements IMapSerializable, IModel
                 (float) Math.toDegrees(transform.rotate.y),
                 (float) Math.toDegrees(transform.rotate.z)
             );
+            /* Compose the pose rotation into the orientation quaternion.
+             * The euler readback above is kept for gizmo/IK; orient is the render truth past the first layer. */
+            Quaternionf delta = Matrices.toQuaternionZYXDegrees(
+                (float) Math.toDegrees(transform.rotate.x),
+                (float) Math.toDegrees(transform.rotate.y),
+                (float) Math.toDegrees(transform.rotate.z)
+            );
+
+            group.composeOrient(delta);
         }
     }
 
@@ -199,12 +211,6 @@ public class Model implements IMapSerializable, IModel
     public Collection<ModelGroup> getAllGroups()
     {
         return this.namedGroups.values();
-    }
-
-    @Override
-    public Collection<BOBJBone> getAllBOBJBones()
-    {
-        return Collections.emptyList();
     }
 
     @Override
@@ -257,6 +263,14 @@ public class Model implements IMapSerializable, IModel
         ModelGroup group = this.getGroup(key);
 
         return group == null || group.parent == null ? "" : group.parent.id;
+    }
+
+    @Override
+    public String getGroupDisplayName(String key)
+    {
+        ModelGroup group = this.getGroup(key);
+
+        return group == null || group.displayName == null ? key : group.displayName;
     }
 
     @Override

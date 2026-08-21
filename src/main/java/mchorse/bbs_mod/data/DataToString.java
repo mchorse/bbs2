@@ -3,7 +3,7 @@ package mchorse.bbs_mod.data;
 import mchorse.bbs_mod.data.types.BaseType;
 import mchorse.bbs_mod.data.types.ListType;
 import mchorse.bbs_mod.data.types.MapType;
-import mchorse.bbs_mod.utils.IOUtils;
+import mchorse.bbs_mod.utils.FIOUtils;
 import mchorse.bbs_mod.utils.StringUtils;
 
 import java.io.File;
@@ -155,7 +155,7 @@ public class DataToString
 
     public static void write(File file, BaseType type, boolean jsonLike) throws IOException
     {
-        IOUtils.writeText(file, toString(type, jsonLike));
+        FIOUtils.writeText(file, toString(type, jsonLike));
     }
 
     public static boolean writeSilently(File file, BaseType type)
@@ -167,7 +167,7 @@ public class DataToString
     {
         try
         {
-            IOUtils.writeText(file, toString(type, jsonLike));
+            FIOUtils.writeText(file, toString(type, jsonLike));
 
             return true;
         }
@@ -181,6 +181,6 @@ public class DataToString
 
     public static BaseType read(File file) throws IOException
     {
-        return fromString(IOUtils.readText(file));
+        return fromString(FIOUtils.readText(file));
     }
 }

@@ -14,23 +14,6 @@ import java.util.concurrent.ConcurrentHashMap;
 
 public class AudioClientClip extends AudioClip
 {
-    static final class Playback
-    {
-        final float seconds;
-        final float gain;
-
-        Playback(float seconds, float gain)
-        {
-            this.seconds = seconds;
-            this.gain = gain;
-        }
-    }
-
-    public AudioClientClip()
-    {
-        super();
-    }
-
     public static Map<Link, Playback> getPlayback(ClipContext context)
     {
         return context.clipData.get("audio", ConcurrentHashMap::new);
@@ -39,8 +22,7 @@ public class AudioClientClip extends AudioClip
     public static void manageSounds(ClipContext context)
     {
         Map<Link, Playback> playback = getPlayback(context);
-        boolean muteFilmAudioDuringVideoCapture = BBSSettings.videoMuteAudioWhileRender.get()
-            && BBSModClient.getVideoRecorder().isRecording();
+        boolean muteFilmAudioDuringVideoCapture = BBSSettings.videoMuteAudioWhileRender.get() && BBSModClient.getVideoRecorder().isRecording();
 
         for (Map.Entry<Link, Playback> entry : playback.entrySet())
         {
@@ -82,6 +64,11 @@ public class AudioClientClip extends AudioClip
                 player.setPlaybackPosition(tickTime);
             }
         }
+    }
+
+    public AudioClientClip()
+    {
+        super();
     }
 
     @Override
@@ -134,5 +121,17 @@ public class AudioClientClip extends AudioClip
     protected Clip create()
     {
         return new AudioClientClip();
+    }
+
+    public static final class Playback
+    {
+        final float seconds;
+        final float gain;
+
+        Playback(float seconds, float gain)
+        {
+            this.seconds = seconds;
+            this.gain = gain;
+        }
     }
 }

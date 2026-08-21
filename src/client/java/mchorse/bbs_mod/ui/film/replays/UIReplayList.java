@@ -6,6 +6,7 @@ import mchorse.bbs_mod.blocks.entities.ModelProperties;
 import mchorse.bbs_mod.camera.Camera;
 import mchorse.bbs_mod.camera.clips.CameraClipContext;
 import mchorse.bbs_mod.camera.clips.modifiers.EntityClip;
+import mchorse.bbs_mod.camera.data.Point;
 import mchorse.bbs_mod.camera.data.Position;
 import mchorse.bbs_mod.client.BBSRendering;
 import mchorse.bbs_mod.data.types.BaseType;
@@ -13,7 +14,7 @@ import mchorse.bbs_mod.data.types.ListType;
 import mchorse.bbs_mod.data.types.MapType;
 import mchorse.bbs_mod.film.Film;
 import mchorse.bbs_mod.film.replays.Replay;
-import mchorse.bbs_mod.film.replays.ReplayKeyframes;
+import mchorse.bbs_mod.film.replays.ReplayProperties;
 import mchorse.bbs_mod.film.replays.Replays;
 import mchorse.bbs_mod.forms.FormUtils;
 import mchorse.bbs_mod.forms.FormUtilsClient;
@@ -27,18 +28,20 @@ import mchorse.bbs_mod.math.IExpression;
 import mchorse.bbs_mod.math.MathBuilder;
 import mchorse.bbs_mod.resources.Link;
 import mchorse.bbs_mod.settings.values.IValueListener;
+import mchorse.bbs_mod.settings.values.base.BaseKeyframeFactoryValue;
 import mchorse.bbs_mod.settings.values.base.BaseValue;
 import mchorse.bbs_mod.settings.values.core.ValueForm;
 import mchorse.bbs_mod.settings.values.core.ValueLink;
 import mchorse.bbs_mod.ui.Keys;
 import mchorse.bbs_mod.ui.UIKeys;
 import mchorse.bbs_mod.ui.film.UIFilmPanel;
-import mchorse.bbs_mod.ui.film.replays.overlays.UIReplaysOverlayPanel;
 import mchorse.bbs_mod.ui.forms.UIFormPalette;
 import mchorse.bbs_mod.ui.framework.UIContext;
 import mchorse.bbs_mod.ui.framework.elements.UIElement;
 import mchorse.bbs_mod.ui.framework.elements.UIPanelBase;
 import mchorse.bbs_mod.ui.framework.elements.context.UIContextMenu;
+import mchorse.bbs_mod.ui.framework.elements.context.UISimpleBarContextMenu;
+import mchorse.bbs_mod.ui.utils.context.UICrudContextMenu;
 import mchorse.bbs_mod.ui.framework.elements.buttons.UIToggle;
 import mchorse.bbs_mod.ui.framework.elements.buttons.UIButton;
 import mchorse.bbs_mod.ui.framework.elements.input.UITrackpad;
@@ -70,6 +73,7 @@ import mchorse.bbs_mod.utils.colors.Colors;
 import mchorse.bbs_mod.utils.keyframes.Keyframe;
 import mchorse.bbs_mod.utils.keyframes.KeyframeChannel;
 import mchorse.bbs_mod.utils.keyframes.factories.KeyframeFactories;
+import mchorse.bbs_mod.utils.presets.PresetManager;
 import mchorse.bbs_mod.utils.pose.Transform;
 import net.minecraft.client.MinecraftClient;
 import net.minecraft.util.hit.BlockHitResult;
@@ -135,69 +139,17 @@ public class UIReplayList extends UIList<ReplayListEntry>
         this.context((menu) ->
         {
             Film film = this.panel.getData();
-
-            menu.action(Icons.ADD, UIKeys.SCENE_REPLAYS_CONTEXT_ADD, this::addReplay);
-
-            if (film != null)
-            {
-                menu.action(Icons.FOLDER, UIKeys.SCENE_REPLAYS_CONTEXT_ADD_CATEGORY, this::openAddCategoryOverlay);
-            }
-
-            if (film != null && this.contextFolderCategoryName != null)
-            {
-                String cat = this.contextFolderCategoryName;
-
-                menu.action(Icons.TRASH, UIKeys.SCENE_REPLAYS_CONTEXT_REMOVE_CATEGORY, () -> this.removeReplayCategory(cat));
-            }
-
-            if (this.hasReplaySelection())
-            {
-                menu.action(Icons.COPY, UIKeys.SCENE_REPLAYS_CONTEXT_COPY, this::copyReplay);
-            }
-
+            boolean hasSelection = this.hasReplaySelection();
             MapType copyReplay = Window.getClipboardMap("_CopyReplay");
+            UISimpleBarContextMenu bar = new UISimpleBarContextMenu();
+            UICrudContextMenu crud = UICrudContextMenu.attach(bar)
+                .add(UIKeys.SCENE_REPLAYS_CONTEXT_ADD, this::addReplay);
 
-            if (copyReplay != null)
-            {
-                menu.action(Icons.PASTE, UIKeys.SCENE_REPLAYS_CONTEXT_PASTE, () -> this.pasteReplay(copyReplay));
-            }
-
-            if (film != null)
-            {
-                int duration = film.camera.calculateDuration();
-
-                if (duration > 0)
-                {
-                    menu.action(Icons.PLAY, UIKeys.SCENE_REPLAYS_CONTEXT_FROM_CAMERA, () -> this.fromCamera(duration));
-                }
-            }
-
-            menu.action(Icons.BLOCK, UIKeys.SCENE_REPLAYS_CONTEXT_FROM_MODEL_BLOCK, this::fromModelBlock);
-
-            if (this.hasReplaySelection())
+            if (hasSelection)
             {
                 boolean shift = Window.isShiftPressed();
-                MapType data = Window.getClipboardMap("_CopyKeyframes");
 
-                if (film != null && this.hasReplayCategoryNames())
-                {
-                    menu.action(Icons.SHIFT_TO, UIKeys.SCENE_REPLAYS_CONTEXT_MOVE_TO_CATEGORY, this::openMoveToCategoryContextMenu);
-                }
-
-                menu.action(Icons.ALL_DIRECTIONS, UIKeys.SCENE_REPLAYS_CONTEXT_PROCESS, this::processReplays);
-                menu.action(Icons.TIME, UIKeys.SCENE_REPLAYS_CONTEXT_OFFSET_TIME, this::offsetTimeReplays);
-
-                if (this.getSelectedReplays().size() > 1)
-                {
-                    menu.action(Icons.MATERIAL, UIKeys.SCENE_REPLAYS_CONTEXT_RANDOM_TEXTURES, this::openRandomTexturesOverlay);
-                }
-
-                if (data != null)
-                {
-                    menu.action(Icons.PASTE, UIKeys.SCENE_REPLAYS_CONTEXT_PASTE_KEYFRAMES, () -> this.pasteToReplays(data));
-                }
-
-                menu.action(Icons.DUPE, UIKeys.SCENE_REPLAYS_CONTEXT_DUPE, () ->
+                crud.dupe(UIKeys.SCENE_REPLAYS_CONTEXT_DUPE, () ->
                 {
                     if (Window.isShiftPressed() || shift)
                     {
@@ -219,7 +171,62 @@ public class UIReplayList extends UIList<ReplayListEntry>
                         UIOverlay.addOverlay(this.getContext(), numberPanel);
                     }
                 });
-                menu.action(Icons.REMOVE, UIKeys.SCENE_REPLAYS_CONTEXT_REMOVE, this::removeReplay);
+                crud.remove(UIKeys.SCENE_REPLAYS_CONTEXT_REMOVE, this::removeReplay);
+                bar.icon(Icons.COPY, this::copyReplay).tooltip(UIKeys.SCENE_REPLAYS_CONTEXT_COPY);
+            }
+
+            if (copyReplay != null)
+            {
+                bar.icon(Icons.PASTE, () -> this.pasteReplay(copyReplay)).tooltip(UIKeys.SCENE_REPLAYS_CONTEXT_PASTE);
+            }
+
+            menu.custom(bar);
+
+            if (film != null)
+            {
+                menu.action(Icons.FOLDER, UIKeys.SCENE_REPLAYS_CONTEXT_ADD_CATEGORY, this::openAddCategoryOverlay);
+            }
+
+            if (film != null && this.contextFolderCategoryName != null)
+            {
+                String cat = this.contextFolderCategoryName;
+
+                menu.action(Icons.TRASH, UIKeys.SCENE_REPLAYS_CONTEXT_REMOVE_CATEGORY, () -> this.removeReplayCategory(cat));
+            }
+
+            if (film != null)
+            {
+                int duration = film.camera.calculateDuration();
+
+                if (duration > 0)
+                {
+                    menu.action(Icons.PLAY, UIKeys.SCENE_REPLAYS_CONTEXT_FROM_CAMERA, () -> this.fromCamera(duration));
+                }
+            }
+
+            menu.action(Icons.BLOCK, UIKeys.SCENE_REPLAYS_CONTEXT_FROM_MODEL_BLOCK, this::fromModelBlock);
+
+            if (hasSelection)
+            {
+                MapType data = Window.getClipboardMap("_CopyKeyframes");
+
+                if (film != null && this.hasReplayCategoryNames())
+                {
+                    menu.action(Icons.SHIFT_TO, UIKeys.SCENE_REPLAYS_CONTEXT_MOVE_TO_CATEGORY, this::openMoveToCategoryContextMenu);
+                }
+
+                menu.action(Icons.ALL_DIRECTIONS, UIKeys.SCENE_REPLAYS_CONTEXT_PROCESS, this::processReplays);
+                menu.action(Icons.TIME, UIKeys.SCENE_REPLAYS_CONTEXT_OFFSET_TIME, this::offsetTimeReplays);
+
+                if (this.getSelectedReplays().size() > 1)
+                {
+                    menu.action(Icons.MATERIAL, UIKeys.SCENE_REPLAYS_CONTEXT_RANDOM_TEXTURES, this::openRandomTexturesOverlay);
+                }
+
+                if (data != null)
+                {
+                    menu.action(Icons.PASTE, UIKeys.SCENE_REPLAYS_CONTEXT_PASTE_KEYFRAMES, () -> this.pasteToReplays(data));
+                }
             }
         });
 
@@ -254,10 +261,10 @@ public class UIReplayList extends UIList<ReplayListEntry>
             .category(UIKeys.FILM_REPLAY_TITLE);
         this.keys().register(Keys.FORMS_EDIT, () ->
         {
-            Replay r = this.getSelectedReplayFirst();
-            if (r != null)
+            /* Form editing happens in the form category tabs */
+            if (this.getSelectedReplayFirst() != null)
             {
-                this.openFormEditor(r.form, true, null);
+                this.panel.parameters.focusFormTab(null);
             }
         }).inside()
             .category(UIKeys.FILM_REPLAY_TITLE);
@@ -516,22 +523,6 @@ public class UIReplayList extends UIList<ReplayListEntry>
         return -1;
     }
 
-    /**
-     * Global index of the first selected replay in {@link Film#replays}, or {@code -1}.
-     */
-    public int getGlobalReplayIndex()
-    {
-        Replay r = this.getSelectedReplayFirst();
-        Film film = this.panel.getData();
-
-        if (r == null || film == null)
-        {
-            return -1;
-        }
-
-        return film.replays.getList().indexOf(r);
-    }
-
     public void refreshReplayList()
     {
         Film film = this.panel.getData();
@@ -707,7 +698,7 @@ public class UIReplayList extends UIList<ReplayListEntry>
             {
                 final String cat = c;
 
-                add.action(Icons.FOLDER, IKey.raw(cat), () -> this.applyReplayCategory(selected, cat));
+                add.action(Icons.FOLDER, IKey.constant(cat), () -> this.applyReplayCategory(selected, cat));
             }
         });
     }
@@ -813,8 +804,6 @@ public class UIReplayList extends UIList<ReplayListEntry>
             if (this.isDragging())
             {
                 int index = this.scroll.getIndex(context.mouseX, context.mouseY);
-
-                /* Past the last row (empty padding below short lists): move to root — no root replay row to drop on. */
                 if (index == -2)
                 {
                     ReplayListEntry dragged = this.list.get(this.dragging);
@@ -903,13 +892,31 @@ public class UIReplayList extends UIList<ReplayListEntry>
 
         for (Replay replay : replays.getList())
         {
-            if (replay.properties.get("anchor") instanceof KeyframeChannel<?> channel && channel.getFactory() == KeyframeFactories.ANCHOR)
+            if (replay.form.get() == null)
             {
-                KeyframeChannel<Anchor> keyframeChannel = (KeyframeChannel<Anchor>) channel;
+                continue;
+            }
+
+            /* Remap the replay indices held by every animated anchor-typed
+             * property (form anchors, IK/pole/physics targets): the cluster
+             * channel's keyframes plus the form leaf's own static value */
+            for (Map.Entry<String, KeyframeChannel> entry : replay.animation.channels.entrySet())
+            {
+                KeyframeChannel<Anchor> keyframeChannel = (KeyframeChannel<Anchor>) (KeyframeChannel) entry.getValue();
+
+                if (keyframeChannel.getFactory() != KeyframeFactories.ANCHOR)
+                {
+                    continue;
+                }
 
                 for (Keyframe<Anchor> keyframe : keyframeChannel.getKeyframes())
                 {
                     keyframe.getValue().replay = MathUtils.remapIndex(keyframe.getValue().replay, globalFrom, globalTo);
+                }
+
+                if (FormUtils.getValue(replay.form.get(), entry.getKey()) instanceof BaseKeyframeFactoryValue<?> leaf && leaf.getOriginalValue() instanceof Anchor anchor)
+                {
+                    anchor.replay = MathUtils.remapIndex(anchor.replay, globalFrom, globalTo);
                 }
             }
         }
@@ -950,7 +957,9 @@ public class UIReplayList extends UIList<ReplayListEntry>
             return;
         }
 
-        Map<String, UIKeyframes.PastedKeyframes> parsedKeyframes = UIKeyframes.parseKeyframes(data);
+        /* Read straight off the clipboard rather than through the copy/paste
+         * controller, so the preset conversion layer is applied here by hand */
+        Map<String, UIKeyframes.PastedKeyframes> parsedKeyframes = UIKeyframes.parseKeyframes(PresetManager.KEYFRAMES.convert(data));
 
         if (parsedKeyframes.isEmpty())
         {
@@ -969,11 +978,20 @@ public class UIReplayList extends UIList<ReplayListEntry>
                 {
                     String id = entry.getKey();
                     UIKeyframes.PastedKeyframes pastedKeyframes = entry.getValue();
-                    KeyframeChannel channel = (KeyframeChannel) replay.keyframes.get(id);
+                    KeyframeChannel channel = null;
 
-                    if (channel == null || channel.getFactory() != pastedKeyframes.factory)
+                    if (replay.props.get(id) instanceof BaseKeyframeFactoryValue<?> property && property.getFactory() == pastedKeyframes.factory)
                     {
-                        channel = replay.properties.getOrCreate(replay.form.get(), id);
+                        channel = property.createTrack();
+                    }
+                    if (channel == null && FormUtils.getOrCreateValue(replay.form.get(), id) instanceof BaseKeyframeFactoryValue<?> formProperty && formProperty.getFactory() == pastedKeyframes.factory)
+                    {
+                        channel = replay.animation.getOrCreate(replay.form.get(), id);
+                    }
+
+                    if (channel == null)
+                    {
+                        continue;
                     }
 
                     float min = Integer.MAX_VALUE;
@@ -1015,7 +1033,7 @@ public class UIReplayList extends UIList<ReplayListEntry>
             this.applyRandomTextures(folder, selected, this.getContext());
         }).confirmLabel(UIKeys.SCENE_REPLAYS_RANDOM_TEXTURES_APPLY);
 
-        UIOverlay.addOverlay(this.getContext(), panel, 320, 0.8F);
+        UIOverlay.addOverlay(this.getContext(), panel);
     }
 
     private void applyRandomTextures(Link folder, List<Replay> replays, UIContext context)
@@ -1095,7 +1113,7 @@ public class UIReplayList extends UIList<ReplayListEntry>
 
         UIProcessReplaysPanel panel = new UIProcessReplaysPanel(first);
 
-        UIOverlay.addOverlay(this.getContext(), panel, 320, 320);
+        UIOverlay.addOverlay(this.getContext(), panel);
     }
 
     private static List<String> collectProcessChannelIds(Replay replay)
@@ -1103,18 +1121,18 @@ public class UIReplayList extends UIList<ReplayListEntry>
         ArrayList<String> out = new ArrayList<>();
         HashSet<String> added = new HashSet<>();
 
-        for (String id : ReplayKeyframes.CURATED_CHANNELS)
+        for (String id : ReplayProperties.CURATED_PROPERTIES)
         {
-            BaseValue baseValue = replay.keyframes.get(id);
+            BaseValue baseValue = replay.props.get(id);
 
-            if (baseValue instanceof KeyframeChannel<?> channel && KeyframeFactories.isNumeric(channel.getFactory()))
+            if (baseValue instanceof BaseKeyframeFactoryValue<?> property && KeyframeFactories.isNumeric(property.getFactory()))
             {
                 out.add(id);
                 added.add(id);
             }
         }
 
-        for (KeyframeChannel<?> channel : replay.keyframes.getChannels())
+        for (KeyframeChannel<?> channel : replay.props.getTracks())
         {
             if (!KeyframeFactories.isNumeric(channel.getFactory()) || added.contains(channel.getId()))
             {
@@ -1189,6 +1207,12 @@ public class UIReplayList extends UIList<ReplayListEntry>
             this.confirm.w(1F, -10);
             this.content.add(body);
             body.add(this.modes, this.properties);
+        }
+
+        @Override
+        public void applyDefaultSize()
+        {
+            this.w(320).h(320);
         }
 
         @Override
@@ -1661,7 +1685,7 @@ public class UIReplayList extends UIList<ReplayListEntry>
 
                 if (film == null)
                 {
-                    this.lookAtTarget.label = IKey.constant("-");
+                    this.lookAtTarget.label = UIKeys.GENERAL_DASH;
                     return;
                 }
 
@@ -1670,7 +1694,7 @@ public class UIReplayList extends UIList<ReplayListEntry>
 
                 if (index < 0 || index >= replays.size())
                 {
-                    this.lookAtTarget.label = IKey.constant("-");
+                    this.lookAtTarget.label = UIKeys.GENERAL_DASH;
                     return;
                 }
 
@@ -1896,8 +1920,7 @@ public class UIReplayList extends UIList<ReplayListEntry>
         {
             target = this.getParentContainer();
         }
-
-        UIFormPalette palette = UIFormPalette.open(target, editing, form.get(), (f) ->
+        UIFormPalette palette = UIFormPalette.open(target, editing, FormUtils.copy(form.get()), (f) ->
         {
             for (Replay replay : this.getSelectedReplays())
             {
@@ -1963,13 +1986,13 @@ public class UIReplayList extends UIList<ReplayListEntry>
 
             float yaw = position.angle.yaw - 180;
 
-            replay.keyframes.x.insert(i, position.point.x);
-            replay.keyframes.y.insert(i, position.point.y);
-            replay.keyframes.z.insert(i, position.point.z);
-            replay.keyframes.yaw.insert(i, (double) yaw);
-            replay.keyframes.headYaw.insert(i, (double) yaw);
-            replay.keyframes.bodyYaw.insert(i, (double) yaw);
-            replay.keyframes.pitch.insert(i, (double) position.angle.pitch);
+            replay.props.x.createTrack().insert(i, position.point.x);
+            replay.props.y.createTrack().insert(i, position.point.y);
+            replay.props.z.createTrack().insert(i, position.point.z);
+            replay.props.yaw.createTrack().insert(i, (double) yaw);
+            replay.props.headYaw.createTrack().insert(i, (double) yaw);
+            replay.props.bodyYaw.createTrack().insert(i, (double) yaw);
+            replay.props.pitch.createTrack().insert(i, (double) position.angle.pitch);
         }
 
         this.refreshReplayList();
@@ -2026,17 +2049,18 @@ public class UIReplayList extends UIList<ReplayListEntry>
         BlockPos blockPos = modelBlock.getPos();
         ModelProperties properties = modelBlock.getProperties();
         Transform transform = properties.getTransform().copy();
-        double x = blockPos.getX() + transform.translate.x + 0.5D;
-        double y = blockPos.getY() + transform.translate.y;
-        double z = blockPos.getZ() + transform.translate.z + 0.5D;
+        Point relative = film.relativeCoordinates.get();
+        double x = blockPos.getX() + transform.translate.x + 0.5D - relative.x;
+        double y = blockPos.getY() + transform.translate.y - relative.y;
+        double z = blockPos.getZ() + transform.translate.z + 0.5D - relative.z;
 
         transform.translate.set(0, 0, 0);
 
         replay.shadow.set(properties.isShadow());
         replay.form.set(FormUtils.copy(properties.getForm()));
-        replay.keyframes.x.insert(0, x);
-        replay.keyframes.y.insert(0, y);
-        replay.keyframes.z.insert(0, z);
+        replay.props.x.set(x);
+        replay.props.y.set(y);
+        replay.props.z.set(z);
 
         if (!transform.isDefault())
         {
@@ -2046,9 +2070,9 @@ public class UIReplayList extends UIList<ReplayListEntry>
             ) {
                 double yaw = -Math.toDegrees(transform.rotate.y);
 
-                replay.keyframes.yaw.insert(0, yaw);
-                replay.keyframes.headYaw.insert(0, yaw);
-                replay.keyframes.bodyYaw.insert(0, yaw);
+                replay.props.yaw.set(yaw);
+                replay.props.headYaw.set(yaw);
+                replay.props.bodyYaw.set(yaw);
             }
             else
             {
@@ -2080,17 +2104,17 @@ public class UIReplayList extends UIList<ReplayListEntry>
         }
 
         Replay replay = film.replays.addReplay();
+        Point relative = film.relativeCoordinates.get();
 
         replay.category.set("");
+        replay.props.x.set(position.x - relative.x);
+        replay.props.y.set(position.y - relative.y);
+        replay.props.z.set(position.z - relative.z);
 
-        replay.keyframes.x.insert(0, position.x);
-        replay.keyframes.y.insert(0, position.y);
-        replay.keyframes.z.insert(0, position.z);
-
-        replay.keyframes.pitch.insert(0, (double) pitch);
-        replay.keyframes.yaw.insert(0, (double) yaw);
-        replay.keyframes.headYaw.insert(0, (double) yaw);
-        replay.keyframes.bodyYaw.insert(0, (double) yaw);
+        replay.props.pitch.set((double) pitch);
+        replay.props.yaw.set((double) yaw);
+        replay.props.headYaw.set((double) yaw);
+        replay.props.bodyYaw.set((double) yaw);
 
         this.refreshReplayList();
         this.update();
@@ -2104,7 +2128,7 @@ public class UIReplayList extends UIList<ReplayListEntry>
     private void updateFilmEditor()
     {
         this.panel.getController().createEntities();
-        this.panel.replayEditor.updateChannelsList();
+        this.panel.getEditorState().markTracksChanged();
     }
 
     public void dupeReplay()

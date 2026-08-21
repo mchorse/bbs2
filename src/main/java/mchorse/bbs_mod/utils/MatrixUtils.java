@@ -10,23 +10,6 @@ import java.lang.Math;
  */
 public class MatrixUtils
 {
-    public static Matrix3f getRotationFromTransformation(Matrix4f transformation)
-    {
-        Matrix3f rotation = new Matrix3f();
-        Vector3f rx = new Vector3f(transformation.m00(), transformation.m10(), transformation.m20());
-        Vector3f ry = new Vector3f(transformation.m01(), transformation.m11(), transformation.m21());
-        Vector3f rz = new Vector3f(transformation.m02(), transformation.m12(), transformation.m22());
-
-        rx.normalize();
-        ry.normalize();
-        rz.normalize();
-        rotation.setRow(0, rx);
-        rotation.setRow(1, ry);
-        rotation.setRow(2, rz);
-
-        return rotation;
-    }
-
     public static Vector3f cast3dTo3f(Vector3d vec)
     {
         return new Vector3f((float) vec.x, (float) vec.y, (float) vec.z);

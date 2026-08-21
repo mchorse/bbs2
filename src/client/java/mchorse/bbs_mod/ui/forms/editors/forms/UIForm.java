@@ -1,15 +1,17 @@
 package mchorse.bbs_mod.ui.forms.editors.forms;
 
-import mchorse.bbs_mod.BBSSettings;
+import mchorse.bbs_mod.BBSColors;
 import mchorse.bbs_mod.data.types.MapType;
 import mchorse.bbs_mod.forms.FormUtils;
 import mchorse.bbs_mod.forms.FormUtilsClient;
 import mchorse.bbs_mod.forms.forms.Form;
 import mchorse.bbs_mod.forms.renderers.utils.MatrixCache;
 import mchorse.bbs_mod.graphics.window.Window;
+import mchorse.bbs_mod.settings.values.base.BaseKeyframeFactoryValue;
 import mchorse.bbs_mod.ui.Keys;
 import mchorse.bbs_mod.ui.UIKeys;
-import mchorse.bbs_mod.ui.forms.editors.UIFormEditor;
+import mchorse.bbs_mod.ui.forms.editors.IFormEditorHost;
+import mchorse.bbs_mod.ui.forms.editors.panels.UIAnchorFormPanel;
 import mchorse.bbs_mod.ui.forms.editors.panels.UIFormPanel;
 import mchorse.bbs_mod.ui.forms.editors.panels.UIGeneralFormPanel;
 import mchorse.bbs_mod.ui.framework.UIContext;
@@ -18,20 +20,23 @@ import mchorse.bbs_mod.ui.framework.elements.input.UIPropTransform;
 import mchorse.bbs_mod.ui.utils.TransformSpace;
 import mchorse.bbs_mod.ui.utils.UIUtils;
 import mchorse.bbs_mod.ui.utils.icons.Icons;
+import mchorse.bbs_mod.utils.CollectionUtils;
 import mchorse.bbs_mod.utils.Direction;
 import mchorse.bbs_mod.utils.MathUtils;
-import mchorse.bbs_mod.utils.colors.Colors;
 import mchorse.bbs_mod.utils.joml.Matrices;
 import org.joml.Matrix4f;
 import org.joml.Vector3f;
 
 public abstract class UIForm <T extends Form> extends UIPanelBase<UIFormPanel<T>>
 {
-    public UIFormEditor editor;
+    public IFormEditorHost editor;
 
     public T form;
     public UIFormPanel<T> defaultPanel;
     public UIGeneralFormPanel generalPanel;
+
+    /** Film-only anchor editor tab, registered by {@link #registerFilmAnchorPanel()} for the root form. */
+    public UIAnchorFormPanel anchorPanel;
 
     private UIPropTransform general;
 
@@ -44,9 +49,24 @@ public abstract class UIForm <T extends Form> extends UIPanelBase<UIFormPanel<T>
 
     public UIPropTransform getEditableTransform()
     {
-        this.setPanel(this.generalPanel);
+        this.setPanel((UIFormPanel<T>) this.generalPanel);
 
         return this.general;
+    }
+
+    public UIPropTransform getGizmoTransform()
+    {
+        return this.general;
+    }
+
+    public String getGizmoBonePath()
+    {
+        return FormUtils.getPath(this.form);
+    }
+
+    public BaseKeyframeFactoryValue<?> getGizmoProperty()
+    {
+        return null;
     }
 
     private void cyclePanels()
@@ -91,7 +111,7 @@ public abstract class UIForm <T extends Form> extends UIPanelBase<UIFormPanel<T>
     protected Matrix4f getOrigin(float transition, String path, TransformSpace space)
     {
         Form root = FormUtils.getRoot(this.form);
-        MatrixCache map = FormUtilsClient.getRenderer(root).collectMatrices(this.editor.renderer.getTargetEntity(), transition);
+        MatrixCache map = FormUtilsClient.getRenderer(root).collectMatrices(this.editor.getTargetEntity(), transition);
         Matrix4f matrix = space == TransformSpace.LOCAL ? map.get(path).matrix() : map.get(path).origin();
 
         if (matrix == null)
@@ -106,14 +126,31 @@ public abstract class UIForm <T extends Form> extends UIPanelBase<UIFormPanel<T>
     {
         UIGeneralFormPanel panel = new UIGeneralFormPanel(this);
 
-        this.registerPanel(panel, UIKeys.FORMS_EDITORS_GENERAL, Icons.GEAR);
+        /* The general panel edits base Form properties only, so it serves every form type */
+        this.registerPanel((UIFormPanel<T>) panel, UIKeys.FORMS_EDITORS_GENERAL, Icons.GEAR).helpKey("form_editor.general");
 
         this.generalPanel = panel;
         this.general = panel.transform;
         this.general.hotkeyDrag(() -> this.editor == null ? null : this.editor.buildHotkeyDrag(this.general));
     }
 
-    public void setEditor(UIFormEditor editor)
+    public void registerFilmPanels(Form form)
+    {
+        if (FormUtils.getRoot(form) == form)
+        {
+            this.registerFilmAnchorPanel();
+        }
+    }
+
+    public void registerFilmAnchorPanel()
+    {
+        UIAnchorFormPanel panel = new UIAnchorFormPanel(this);
+
+        this.registerPanel((UIFormPanel<T>) panel, UIKeys.FILM_PROPERTIES_TAB_ANCHOR, Icons.ANCHOR);
+        this.anchorPanel = panel;
+    }
+
+    public void setEditor(IFormEditorHost editor)
     {
         this.editor = editor;
     }
@@ -138,6 +175,12 @@ public abstract class UIForm <T extends Form> extends UIPanelBase<UIFormPanel<T>
         }
 
         this.setPanel(this.findPanel(preferredPanel));
+    }
+
+    /** Switch to the category tab of the given class (its default tab when the class is null or absent). */
+    public void focusPanel(Class<?> panelClass)
+    {
+        this.setPanel(this.findPanel(panelClass));
     }
 
     private UIFormPanel<T> findPanel(Class<?> panelClass)
@@ -208,9 +251,20 @@ public abstract class UIForm <T extends Form> extends UIPanelBase<UIFormPanel<T>
     }
 
     @Override
+    public void render(UIContext context)
+    {
+        if (this.view != null)
+        {
+            this.view.options.area.render(context.batcher, BBSColors.a25());
+        }
+
+        super.render(context);
+    }
+
+    @Override
     protected void renderBackground(UIContext context, int x, int y, int w, int h)
     {
-        context.batcher.box(x, y, x + w, y + h, BBSSettings.baseSurface());
+        context.batcher.box(x, y, x + w, y + h, BBSColors.a0());
     }
 
     @Override
@@ -226,8 +280,12 @@ public abstract class UIForm <T extends Form> extends UIPanelBase<UIFormPanel<T>
     public void applyUndoData(MapType data)
     {
         super.applyUndoData(data);
+        UIFormPanel<T> panel = CollectionUtils.getSafe(this.panels, data.getInt("panel"));
 
-        this.setPanel(this.panels.get(data.getInt("panel")));
-        this.view.options.scroll.setScroll(data.getDouble("scroll"));
+        if (panel != null)
+        {
+            this.setPanel(panel);
+            this.view.options.scroll.setScroll(data.getDouble("scroll"));
+        }
     }
 }

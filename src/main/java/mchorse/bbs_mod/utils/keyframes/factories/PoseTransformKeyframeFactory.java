@@ -6,6 +6,8 @@ import mchorse.bbs_mod.utils.interps.Interpolations;
 import mchorse.bbs_mod.utils.keyframes.Keyframe;
 import mchorse.bbs_mod.utils.pose.PoseTransform;
 
+import java.util.List;
+
 public class PoseTransformKeyframeFactory implements IKeyframeFactory<PoseTransform>
 {
     private PoseTransform i = new PoseTransform();
@@ -42,8 +44,37 @@ public class PoseTransformKeyframeFactory implements IKeyframeFactory<PoseTransf
     }
 
     @Override
+    public void processKeyframes(List<Keyframe<PoseTransform>> keyframes)
+    {
+        TransformKeyframeFactory.restoreRotationContinuity(keyframes);
+    }
+
+    @Override
+    public boolean isAdditive()
+    {
+        return true;
+    }
+
+    @Override
+    public PoseTransform add(PoseTransform base, PoseTransform delta, float weight)
+    {
+        base.addOverlay(delta, weight);
+
+        return base;
+    }
+
+    @Override
     public PoseTransform interpolate(Keyframe<PoseTransform> preA, Keyframe<PoseTransform> a, Keyframe<PoseTransform> b, Keyframe<PoseTransform> postB, IInterp interpolation, float x)
     {
+        if (interpolation.has(Interpolations.BEZIER))
+        {
+            TransformKeyframeFactory.bezierLerp(this.i, a, b, x);
+
+            this.i.lerpExtras(preA.getValue(), a.getValue(), b.getValue(), postB.getValue(), interpolation, x);
+
+            return this.i;
+        }
+
         if (interpolation.has(Interpolations.AUTO) || interpolation.has(Interpolations.AUTO_CLAMPED))
         {
             this.i.autoLerp(

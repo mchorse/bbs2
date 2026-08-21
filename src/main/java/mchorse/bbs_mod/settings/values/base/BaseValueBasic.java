@@ -4,21 +4,36 @@ import mchorse.bbs_mod.settings.values.IValueListener;
 
 import java.util.Objects;
 
-public abstract class BaseValueBasic <T> extends BaseValue
+public abstract class  BaseValueBasic <T> extends BaseValue
 {
+    private static boolean freezeDuringUI;
+
     protected T value;
     protected T runtimeValue;
+
+    private final T defaultValue;
 
     public BaseValueBasic(String id, T value)
     {
         super(id);
 
         this.value = value;
+        this.defaultValue = value;
+    }
+
+    public static boolean isFreezingDuringUI()
+    {
+        return freezeDuringUI;
+    }
+
+    public static void setFreezeDuringUI(boolean ignore)
+    {
+        freezeDuringUI = ignore;
     }
 
     public T get()
     {
-        if (this.runtimeValue != null)
+        if (!freezeDuringUI && this.runtimeValue != null)
         {
             return this.runtimeValue;
         }
@@ -29,6 +44,16 @@ public abstract class BaseValueBasic <T> extends BaseValue
     public T getOriginalValue()
     {
         return this.value;
+    }
+
+    public T getDefaultValue()
+    {
+        return this.defaultValue;
+    }
+
+    public void reset()
+    {
+        this.set(this.defaultValue);
     }
 
     public T getRuntimeValue()

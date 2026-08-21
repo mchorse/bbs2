@@ -1,33 +1,58 @@
 package mchorse.bbs_mod.camera.values;
 
 import mchorse.bbs_mod.camera.data.Point;
-import mchorse.bbs_mod.data.types.BaseType;
-import mchorse.bbs_mod.settings.values.base.BaseValueBasic;
-
-public class ValuePoint extends BaseValueBasic<Point>
+import mchorse.bbs_mod.settings.values.core.ValueGroup;
+import mchorse.bbs_mod.settings.values.numeric.ValueDouble;
+public class ValuePoint extends ValueGroup
 {
-    public ValuePoint(String id, Point point)
+    public final ValueDouble x;
+    public final ValueDouble y;
+    public final ValueDouble z;
+    private final Point point = new Point(0, 0, 0);
+
+    public ValuePoint(String id, Point value)
     {
-        super(id, point);
+        super(id);
+
+        this.x = new ValueDouble("x", value.x);
+        this.y = new ValueDouble("y", value.y);
+        this.z = new ValueDouble("z", value.z);
+
+        this.add(this.x);
+        this.add(this.y);
+        this.add(this.z);
     }
 
-    @Override
-    public void set(Point value, int flag)
+    /**
+     * The point assembled from the current component values (already sampled by
+     * the animation evaluator when the axes are animated).
+     */
+    public Point get()
     {
-        this.preNotify();
-        this.value.set(value);
-        this.postNotify();
+        this.point.set(this.x.get(), this.y.get(), this.z.get());
+
+        return this.point;
     }
 
-    @Override
-    public BaseType toData()
+    /**
+     * The point assembled from the components sampled at the given tick.
+     */
+    public Point evaluateAt(float tick)
     {
-        return this.value.toData();
+        this.point.set(this.x.evaluateAt(tick), this.y.evaluateAt(tick), this.z.evaluateAt(tick));
+
+        return this.point;
     }
 
-    @Override
-    public void fromData(BaseType data)
+    public void set(Point value)
     {
-        this.value.fromData(data.asMap());
+        this.set(value.x, value.y, value.z);
+    }
+
+    public void set(double x, double y, double z)
+    {
+        this.x.set(x);
+        this.y.set(y);
+        this.z.set(z);
     }
 }

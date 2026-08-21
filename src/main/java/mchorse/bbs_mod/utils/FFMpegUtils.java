@@ -43,7 +43,7 @@ public class FFMpegUtils
                 return bin;
             }
 
-            bin = new File(file, "bin" + File.pathSeparator + subpath);
+            bin = new File(file, "bin" + File.separator + subpath);
 
             if (bin.isFile())
             {
@@ -66,14 +66,42 @@ public class FFMpegUtils
     public static String getFFMPEG()
     {
         String encoder = BBSSettings.videoEncoderPath.get();
-        File encoderPath = findFFMPEG(BBSSettings.videoEncoderPath.get());
+        File encoderPath = findFFMPEG(encoder);
 
         if (encoderPath.isFile())
         {
-            encoder = encoderPath.getAbsolutePath();
+            return encoderPath.getAbsolutePath();
         }
 
-        return encoder;
+        /* The configured value doesn't point at an existing file (most likely it's
+         * still the default "ffmpeg"), so before falling back to the OS resolving
+         * it through PATH, check the auto-installed binary */
+        File probed = probe();
+
+        return probed == null ? encoder : probed.getAbsolutePath();
+    }
+
+    /**
+     * Location where the client-side FFMpegInstaller places the automatically
+     * downloaded ffmpeg binary.
+     */
+    public static File getManagedFile()
+    {
+        String binary = OS.CURRENT == OS.WINDOWS ? "ffmpeg.exe" : "ffmpeg";
+
+        return BBSMod.getSettingsPath("ffmpeg/" + binary);
+    }
+
+    /**
+     * Check whether the automatically installed ffmpeg binary is present, for
+     * users who downloaded it through the mod but whose encoder path setting
+     * doesn't point at it.
+     */
+    public static File probe()
+    {
+        File managed = getManagedFile();
+
+        return managed.isFile() ? managed : null;
     }
 
     public static boolean checkFFMPEG()
@@ -83,9 +111,14 @@ public class FFMpegUtils
 
     public static boolean execute(File folder, String... arguments)
     {
+        return executeBinary(getFFMPEG(), folder, arguments);
+    }
+
+    public static boolean executeBinary(String binary, File folder, String... arguments)
+    {
         List<String> args = new ArrayList<String>();
 
-        args.add(getFFMPEG());
+        args.add(binary);
 
         for (String arg : arguments)
         {

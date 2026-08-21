@@ -12,5 +12,5 @@ import java.util.Map;
 public class OBJDataMesh
 {
     public String name;
-    public Map<OBJMaterial, List<OBJFace>> groups = new LinkedHashMap<OBJMaterial, List<OBJFace>>();
+    public Map<OBJMaterial, List<OBJFace>> groups = new LinkedHashMap<>();
 }

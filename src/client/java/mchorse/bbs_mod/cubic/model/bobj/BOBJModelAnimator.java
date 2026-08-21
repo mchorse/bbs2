@@ -5,6 +5,7 @@ import mchorse.bbs_mod.cubic.CubicModelAnimator;
 import mchorse.bbs_mod.cubic.data.animation.Animation;
 import mchorse.bbs_mod.cubic.data.animation.AnimationPart;
 import mchorse.bbs_mod.utils.interps.Lerps;
+import mchorse.bbs_mod.utils.joml.Matrices;
 import mchorse.bbs_mod.utils.pose.Transform;
 import org.joml.Vector3d;
 
@@ -33,9 +34,9 @@ public class BOBJModelAnimator
                 continue;
             }
 
-            Vector3d position = CubicModelAnimator.interpolateList(p, part.x, part.y, part.z, frame, 0D);
-            Vector3d scale = CubicModelAnimator.interpolateList(s, part.sx, part.sy, part.sz, frame, 1D);
-            Vector3d rotation = CubicModelAnimator.interpolateList(r, part.rx, part.ry, part.rz, frame, 0D);
+            Vector3d position = CubicModelAnimator.interpolateVector(p, part.translate, frame, 0D);
+            Vector3d scale = CubicModelAnimator.interpolateVector(s, part.scale, frame, 1D);
+            Vector3d rotation = CubicModelAnimator.interpolateVector(r, part.rotate, frame, 0D);
 
             scale.sub(1, 1, 1);
 
@@ -52,6 +53,10 @@ public class BOBJModelAnimator
             current.rotate.x += (float) rotation.x;
             current.rotate.y += (float) rotation.y;
             current.rotate.z += (float) rotation.z;
+
+            /* Compose this action's rotation into the bone's orientation quaternion (radians), so stacked
+             * layers don't euler-add through the pole. The euler readback above is kept for gizmo/IK. */
+            orderedBone.composeOrient(Matrices.toQuaternionZYXRadians((float) rotation.x, (float) rotation.y, (float) rotation.z));
         }
     }
 
@@ -81,9 +86,9 @@ public class BOBJModelAnimator
 
     private static void applyGroupAnimation(BOBJBone group, AnimationPart animation, float frame, float blend)
     {
-        Vector3d position = CubicModelAnimator.interpolateList(p, animation.x, animation.y, animation.z, frame, 0D);
-        Vector3d scale = CubicModelAnimator.interpolateList(s, animation.sx, animation.sy, animation.sz, frame, 1D);
-        Vector3d rotation = CubicModelAnimator.interpolateList(r, animation.rx, animation.ry, animation.rz, frame, 0D);
+        Vector3d position = CubicModelAnimator.interpolateVector(p, animation.translate, frame, 0D);
+        Vector3d scale = CubicModelAnimator.interpolateVector(s, animation.scale, frame, 1D);
+        Vector3d rotation = CubicModelAnimator.interpolateVector(r, animation.rotate, frame, 0D);
 
         scale.sub(1, 1, 1);
 

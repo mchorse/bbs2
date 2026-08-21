@@ -10,6 +10,8 @@ import mchorse.bbs_mod.cubic.model.ArmorSlot;
 import mchorse.bbs_mod.cubic.model.ArmorType;
 import mchorse.bbs_mod.cubic.model.View;
 import mchorse.bbs_mod.cubic.model.bobj.BOBJModel;
+import mchorse.bbs_mod.cubic.model.config.BoneConfig;
+import mchorse.bbs_mod.cubic.model.config.ValueModelConfig;
 import mchorse.bbs_mod.cubic.render.CubicCubeRenderer;
 import mchorse.bbs_mod.cubic.render.CubicMatrixRenderer;
 import mchorse.bbs_mod.cubic.render.CubicRenderer;
@@ -17,24 +19,20 @@ import mchorse.bbs_mod.cubic.render.CubicVAOBuilderRenderer;
 import mchorse.bbs_mod.cubic.render.CubicVAORenderer;
 import mchorse.bbs_mod.cubic.render.vao.BOBJModelVAO;
 import mchorse.bbs_mod.cubic.render.vao.ModelVAO;
-import mchorse.bbs_mod.data.DataStorageUtils;
-import mchorse.bbs_mod.data.types.BaseType;
-import mchorse.bbs_mod.data.types.ListType;
 import mchorse.bbs_mod.data.types.MapType;
 import mchorse.bbs_mod.forms.forms.Form;
 import mchorse.bbs_mod.forms.forms.ModelForm;
 import mchorse.bbs_mod.forms.renderers.utils.MatrixCache;
+import mchorse.bbs_mod.graphics.Draw;
 import mchorse.bbs_mod.obj.shapes.ShapeKeys;
 import mchorse.bbs_mod.resources.Link;
 import mchorse.bbs_mod.ui.framework.elements.utils.StencilMap;
 import mchorse.bbs_mod.utils.MathUtils;
 import mchorse.bbs_mod.utils.colors.Color;
 import mchorse.bbs_mod.utils.pose.Pose;
-import mchorse.bbs_mod.utils.resources.LinkUtils;
 import net.minecraft.client.MinecraftClient;
 import net.minecraft.client.gl.ShaderProgram;
 import net.minecraft.client.render.BufferBuilder;
-import net.minecraft.client.render.BufferRenderer;
 import net.minecraft.client.render.Tessellator;
 import net.minecraft.client.render.VertexFormat;
 import net.minecraft.client.render.VertexFormats;
@@ -55,56 +53,25 @@ public class ModelInstance implements IModelInstance
     public final String id;
     public IModel model;
     public Animations animations;
-    public Link texture;
 
-    /**
-     * Per-material default textures, loaded from the model's {@code textures/<material>/}
-     * folders (or synthesized as a 1x1 swatch for flat-color materials). Keyed by material
-     * name; the empty key is the model's default texture. Used as the static fallback for a
-     * material when no animation track overrides it - see {@link #getMaterialTexture}.
-     */
     public Map<String, Link> materialTextures = new HashMap<>();
-
-    /** Ordered, distinct list of material names present on the model (for the editor and resolution). */
     public List<String> materials = new ArrayList<>();
 
-    /* Model's additional properties */
-    public String poseGroup;
-    public boolean procedural;
-    public boolean culling = true;
-    public boolean onCpu;
-    public String anchorGroup = "";
+    public final ValueModelConfig config = new ValueModelConfig("config");
 
-    public View view;
-
-    public Vector3f scale = new Vector3f(1F);
-    public float uiScale = 1F;
-    public Pose sneakingPose = new Pose();
-
-    public List<ArmorSlot> itemsMain = new ArrayList<>();
-    public List<ArmorSlot> itemsOff = new ArrayList<>();
-    public List<String> disabledBones = new ArrayList<>();
-    public Map<String, String> flippedParts = new HashMap<>();
-    public Map<String, String> pickingOverrides = new HashMap<>();
-    public Map<ArmorType, ArmorSlot> armorSlots = new HashMap<>();
-
-    public ArmorSlot fpMain;
-    public ArmorSlot fpOffhand;
-
-    /** Per group, the geometry split into one VAO per material name (empty key = default texture). */
     private Map<ModelGroup, Map<String, ModelVAO>> vaos = new HashMap<>();
 
     public transient Matrix4f lastBaseTransform;
     public transient Form form;
+
+    private final Link defaultTexture;
 
     public ModelInstance(String id, IModel model, Animations animations, Link texture)
     {
         this.id = id;
         this.model = model;
         this.animations = animations;
-        this.texture = texture;
-
-        this.poseGroup = id;
+        this.defaultTexture = texture;
     }
 
     @Override
@@ -113,10 +80,15 @@ public class ModelInstance implements IModelInstance
         return this.model;
     }
 
+    public void setModel(IModel model)
+    {
+        this.model = model;
+    }
+
     @Override
     public Pose getSneakingPose()
     {
-        return this.sneakingPose;
+        return this.config.sneakingPose.get();
     }
 
     @Override
@@ -130,12 +102,6 @@ public class ModelInstance implements IModelInstance
         return this.vaos;
     }
 
-    /**
-     * Resolve a material's static default texture: the per-material texture loaded
-     * from {@code textures/<material>/} if present, otherwise the supplied fallback
-     * (the form/model default texture). Animation tracks layer on top of this at
-     * render time (handled by the caller), so this only covers the non-animated default.
-     */
     public Link getMaterialTexture(String material, Link fallback)
     {
         Link link = this.materialTextures.get(material);
@@ -143,139 +109,76 @@ public class ModelInstance implements IModelInstance
         return link != null ? link : fallback;
     }
 
+    public Link getTexture()
+    {
+        Link override = this.config.texture.get();
+
+        return override != null ? override : this.defaultTexture;
+    }
+
+    public String getPoseGroup()
+    {
+        String group = this.config.poseGroup.get();
+
+        return group.isEmpty() ? this.id : group;
+    }
+
+    public View getView()
+    {
+        return this.config.lookAt.get();
+    }
+
+    public Vector3f getScale()
+    {
+        return this.config.scale.get();
+    }
+
     public String getAnchor()
     {
         String anchor = this.model.getAnchor();
+        String group = this.config.anchor.get();
 
-        if (this.anchorGroup.isEmpty() && !anchor.isEmpty())
+        if (group.isEmpty() && !anchor.isEmpty())
         {
             return anchor;
         }
 
-        return this.anchorGroup;
+        return group;
+    }
+
+    public Map<String, String> getFlippedParts()
+    {
+        return this.config.bones.getFlippedParts();
+    }
+
+    public Map<ArmorType, ArmorSlot> getArmorSlots()
+    {
+        Map<ArmorType, ArmorSlot> slots = new HashMap<>();
+
+        for (ArmorType type : ArmorType.values())
+        {
+            ArmorSlot slot = this.config.armorSlots.getSlot(type).get();
+
+            if (slot != null)
+            {
+                slots.put(type, slot);
+            }
+        }
+
+        return slots;
     }
 
     public void applyConfig(MapType config)
     {
-        if (config == null)
+        if (config != null)
         {
-            return;
+            this.config.fromData(config);
         }
+    }
 
-        this.procedural = config.getBool("procedural", this.procedural);
-        this.culling = config.getBool("culling", this.culling);
-        this.onCpu = config.getBool("on_cpu", this.onCpu);
-        this.poseGroup = config.getString("pose_group", this.poseGroup);
-
-        if (config.has("texture"))
-        {
-            this.texture = LinkUtils.create(config.get("texture"));
-        }
-        if (config.has("items_main"))
-        {
-            ListType list = config.get("items_main").asList();
-
-            for (BaseType type : list)
-            {
-                ArmorSlot slot = new ArmorSlot();
-
-                slot.fromData(type);
-                this.itemsMain.add(slot);
-            }
-        }
-        if (config.has("items_off"))
-        {
-            ListType list = config.get("items_off").asList();
-
-            for (BaseType type : list)
-            {
-                ArmorSlot slot = new ArmorSlot();
-
-                slot.fromData(type);
-                this.itemsOff.add(slot);
-            }
-        }
-        if (config.has("ui_scale")) this.uiScale = config.getFloat("ui_scale");
-        if (config.has("scale")) this.scale = DataStorageUtils.vector3fFromData(config.getList("scale"), new Vector3f(1F));
-        if (config.has("sneaking_pose", BaseType.TYPE_MAP))
-        {
-            this.sneakingPose = new Pose();
-            this.sneakingPose.fromData(config.getMap("sneaking_pose"));
-        }
-        if (config.has("anchor")) this.anchorGroup = config.getString("anchor");
-        if (config.has("disabledBones"))
-        {
-            ListType list = config.getList("disabledBones");
-
-            for (BaseType type : list)
-            {
-                this.disabledBones.add(type.asString());
-            }
-        }
-        if (config.has("flipped_parts"))
-        {
-            MapType map = config.getMap("flipped_parts");
-
-            for (String key : map.keys())
-            {
-                String string = map.getString(key);
-
-                if (!string.trim().isEmpty())
-                {
-                    this.flippedParts.put(key, string);
-                }
-            }
-        }
-        if (config.has("picking_overrides"))
-        {
-            MapType map = config.getMap("picking_overrides");
-
-            for (String key : map.keys())
-            {
-                String string = map.getString(key);
-
-                if (!string.trim().isEmpty())
-                {
-                    this.pickingOverrides.put(key, string);
-                }
-            }
-        }
-        if (config.has("armor_slots"))
-        {
-            MapType map = config.getMap("armor_slots");
-
-            for (String key : map.keys())
-            {
-                try
-                {
-                    ArmorType type = ArmorType.valueOf(key.toUpperCase());
-                    ArmorSlot slot = new ArmorSlot();
-
-                    slot.fromData(map.getMap(key));
-                    this.armorSlots.put(type, slot);
-                }
-                catch (Exception e)
-                {}
-            }
-        }
-        if (config.has("fp_main"))
-        {
-            this.fpMain = new ArmorSlot();
-            this.fpMain.fromData(config.get("fp_main"));
-        }
-        if (config.has("fp_offhand"))
-        {
-            this.fpOffhand = new ArmorSlot();
-            this.fpOffhand.fromData(config.get("fp_offhand"));
-        }
-
-        /* Optional look-at configuration */
-        if (config.has("look_at", BaseType.TYPE_MAP))
-        {
-            this.view = new View();
-
-            this.view.fromData(config.getMap("look_at"));
-        }
+    public void applyConfig(ValueModelConfig config)
+    {
+        this.config.fromData(config.toData());
     }
 
     public void setup()
@@ -285,17 +188,22 @@ public class ModelInstance implements IModelInstance
             MinecraftClient.getInstance().execute(model::setup);
         }
 
-        /* VAOs should be only generated if there are no shape keys */
         if (!this.model.getShapeKeys().isEmpty())
         {
             return;
         }
 
-        if (this.model instanceof Model model && !this.onCpu)
+        if (this.model instanceof Model model && !this.config.onCpu.get())
         {
             MinecraftClient.getInstance().execute(() ->
             {
-                CubicRenderer.processRenderModel(new CubicVAOBuilderRenderer(this.vaos), null, new MatrixStack(), model);
+                CubicVAOBuilderRenderer builder = new CubicVAOBuilderRenderer(this.vaos);
+                MatrixStack stack = new MatrixStack();
+
+                for (ModelGroup group : model.getAllGroups())
+                {
+                    builder.renderGroup(null, stack, group, model);
+                }
             });
         }
     }
@@ -338,14 +246,27 @@ public class ModelInstance implements IModelInstance
         }
     }
 
-    /**
-     * Resolve a bone's name for stencil picking, redirecting it to another bone when the model's
-     * config declares an override (e.g. clicking "torso" selecting "low_body" instead). The bone's
-     * own geometry still owns the stencil index — only the bone the click resolves to changes.
-     */
-    private String getPickingBone(String bone)
+    public String getPickingBone(String bone)
     {
-        return this.pickingOverrides.getOrDefault(bone, bone);
+        return this.config.bones.getPicking(bone);
+    }
+
+    public void setPhantomGroupsVisible(boolean visible)
+    {
+        if (!this.config.bones.hasPhantoms() || !(this.model instanceof Model model))
+        {
+            return;
+        }
+
+        for (Map.Entry<String, BoneConfig> entry : this.config.bones.get().entrySet())
+        {
+            ModelGroup group = entry.getValue().phantom ? model.getGroup(entry.getKey()) : null;
+
+            if (group != null)
+            {
+                group.visible = visible;
+            }
+        }
     }
 
     public void captureMatrices(MatrixCache bones)
@@ -418,7 +339,7 @@ public class ModelInstance implements IModelInstance
 
                 builder.begin(VertexFormat.DrawMode.TRIANGLES, VertexFormats.POSITION_COLOR_TEXTURE_OVERLAY_LIGHT_NORMAL);
                 CubicRenderer.processRenderModel(renderProcessor, builder, stack, model);
-                BufferRenderer.drawWithGlobalProgram(builder.end());
+                Draw.drawBuffer(builder);
             }
         }
         else if (this.model instanceof BOBJModel model)

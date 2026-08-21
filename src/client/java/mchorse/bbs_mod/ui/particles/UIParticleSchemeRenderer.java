@@ -8,19 +8,15 @@ import mchorse.bbs_mod.particles.emitter.ParticleEmitter;
 import mchorse.bbs_mod.ui.framework.UIBaseMenu;
 import mchorse.bbs_mod.ui.framework.UIContext;
 import mchorse.bbs_mod.ui.framework.elements.utils.UIModelRenderer;
-import net.minecraft.client.MinecraftClient;
 import net.minecraft.client.render.BufferBuilder;
-import net.minecraft.client.render.BufferRenderer;
 import net.minecraft.client.render.GameRenderer;
 import net.minecraft.client.render.OverlayTexture;
 import net.minecraft.client.render.Tessellator;
 import net.minecraft.client.render.VertexFormat;
 import net.minecraft.client.render.VertexFormats;
-import net.minecraft.client.render.WorldRenderer;
 import net.minecraft.client.texture.NativeImage;
 import net.minecraft.client.texture.NativeImageBackedTexture;
 import net.minecraft.client.util.math.MatrixStack;
-import net.minecraft.util.Identifier;
 import org.joml.Matrix4f;
 import org.joml.Vector3f;
 
@@ -118,16 +114,6 @@ public class UIParticleSchemeRenderer extends UIModelRenderer
         RenderSystem.enableDepthTest();
 
         RenderSystem.setShaderColor(1F, 1F, 1F, 1F);
-
-        /* The vanilla dynamic light map binding (Sampler2) does not survive into this screen's
-         * draw call, so the particle shader (particle.vsh does vertexColor = Color *
-         * texelFetch(Sampler2, ...)) samples a black light map and the particles render pitch
-         * black — only their alpha/shape survives. The editor preview has no world context
-         * (emitter.world == null), so the billboard always uses pack(15, 15), i.e. fully bright,
-         * which a correctly bound light map would sample as pure white anyway. Bind our own
-         * 16x16 white texture to Sampler2 right before the draw to get that fullbright result
-         * without depending on the (here broken) light map binding. In-world particles are
-         * unaffected: they render through ParticleFormRenderer with the real light map. */
         RenderSystem.setShaderTexture(2, getWhiteLightmapTextureId());
 
         this.emitter.render(VertexFormats.POSITION_TEXTURE_COLOR_LIGHT, GameRenderer::getParticleProgram, stack, OverlayTexture.DEFAULT_UV, context.getTransition());
@@ -146,7 +132,7 @@ public class UIParticleSchemeRenderer extends UIModelRenderer
 
     private void renderPlane(UIContext context, float a, float b, float c, float d)
     {
-        Matrix4f matrix = context.batcher.getContext().getMatrices().peek().getPositionMatrix();
+        Matrix4f matrix = context.batcher.getMatrix();
         BufferBuilder builder = Tessellator.getInstance().getBuffer();
         final float alpha = 0.5F;
 
@@ -168,7 +154,7 @@ public class UIParticleSchemeRenderer extends UIModelRenderer
 
         RenderSystem.setShader(GameRenderer::getPositionColorProgram);
         RenderSystem.disableCull();
-        BufferRenderer.drawWithGlobalProgram(builder.end());
+        Draw.drawBuffer(builder);
         RenderSystem.enableCull();
     }
 

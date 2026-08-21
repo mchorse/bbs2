@@ -7,8 +7,11 @@ import mchorse.bbs_mod.data.types.MapType;
 import mchorse.bbs_mod.forms.forms.BodyPart;
 import mchorse.bbs_mod.forms.forms.Form;
 import mchorse.bbs_mod.forms.states.AnimationState;
+import mchorse.bbs_mod.forms.values.ValueMaterialTextures;
+import mchorse.bbs_mod.forms.values.ValueTargetAnchors;
 import mchorse.bbs_mod.settings.values.base.BaseValue;
 import mchorse.bbs_mod.settings.values.base.BaseValueBasic;
+import mchorse.bbs_mod.settings.values.core.ValuePoseTree;
 import mchorse.bbs_mod.utils.CollectionUtils;
 import mchorse.bbs_mod.utils.StringUtils;
 import mchorse.bbs_mod.utils.keyframes.KeyframeChannel;
@@ -23,14 +26,6 @@ public class FormUtils
     public static final String PATH_SEPARATOR = "/";
 
     private static final List<String> path = new ArrayList<>();
-
-    public static boolean isPoseProperty(String name)
-    {
-        return name.startsWith("transform")
-            || name.startsWith("pose")
-            || name.startsWith("pose_overlay")
-            || name.startsWith("shape_keys");
-    }
 
     public static Form fromData(BaseType data)
     {
@@ -73,7 +68,7 @@ public class FormUtils
 
     public static Form getRoot(Form form)
     {
-        while (form.getParent() != null)
+        while (form.getParentForm() != null)
         {
             form = form.getParentForm();
         }
@@ -81,11 +76,22 @@ public class FormUtils
         return form;
     }
 
+    /**
+     * The form a value belongs to: the closest {@link Form} ancestor (a nested
+     * property like a pose tree bone still resolves to its model form).
+     */
     public static Form getForm(BaseValue property)
     {
-        if (property.getParent() instanceof Form form)
+        BaseValue parent = property.getParent();
+
+        while (parent != null)
         {
-            return form;
+            if (parent instanceof Form form)
+            {
+                return form;
+            }
+
+            parent = parent.getParent();
         }
 
         return null;
@@ -161,9 +167,22 @@ public class FormUtils
     public static String getPropertyPath(BaseValue property)
     {
         path.clear();
-        path.add(property.getId());
 
-        Form form = getForm(property);
+        /* Collect the value's ids up to its owning form (nested properties like
+         * pose tree bones contribute multiple segments) */
+        BaseValue current = property;
+
+        while (current != null && !(current instanceof Form))
+        {
+            if (!current.getId().isEmpty())
+            {
+                path.add(current.getId());
+            }
+
+            current = current.getParent();
+        }
+
+        Form form = current instanceof Form f ? f : null;
 
         while (form != null)
         {
@@ -192,100 +211,89 @@ public class FormUtils
         return String.join(PATH_SEPARATOR, path);
     }
 
-    public static List<String> collectPropertyPaths(Form form)
-    {
-        List<String> properties = new ArrayList<>();
-
-        collectPropertyPaths(form, properties, "");
-
-        /* There is no need to animate body part anchor properties */
-        Iterator<String> it = properties.iterator();
-
-        while (it.hasNext())
-        {
-            if (it.next().endsWith("/anchor"))
-            {
-                it.remove();
-            }
-        }
-
-        return properties;
-    }
-
-    public static void collectPropertyPaths(Form form, List<String> properties, String prefix)
-    {
-        if (form == null)
-        {
-            return;
-        }
-
-        for (BaseValue property : form.getAll())
-        {
-            if (property.isVisible())
-            {
-                properties.add(StringUtils.combinePaths(prefix, property.getId()));
-            }
-        }
-
-        List<BodyPart> all = form.parts.getAllTyped();
-
-        for (int i = 0; i < all.size(); i++)
-        {
-            String newPrefix = StringUtils.combinePaths(prefix, String.valueOf(i));
-
-            collectPropertyPaths(all.get(i).getForm(), properties, newPrefix);
-        }
-    }
-
     public static BaseValueBasic getProperty(Form form, String path)
     {
-        if (form == null)
+        return getValue(form, path) instanceof BaseValueBasic basic ? basic : null;
+    }
+
+    public static BaseValue getOrCreateValue(Form root, String path)
+    {
+        BaseValue value = getValue(root, path);
+
+        if (value != null || path.isEmpty())
+        {
+            return value;
+        }
+
+        int slash = path.lastIndexOf(PATH_SEPARATOR);
+        String name = slash < 0 ? path : path.substring(slash + PATH_SEPARATOR.length());
+        BaseValue parent = slash < 0 ? root : getValue(root, path.substring(0, slash));
+
+        if (parent instanceof ValuePoseTree poseTree)
+        {
+            return poseTree.getOrCreateQuiet(name);
+        }
+
+        if (parent instanceof ValueMaterialTextures materials)
+        {
+            return materials.getOrCreateQuiet(name);
+        }
+
+        if (parent instanceof ValueTargetAnchors targets)
+        {
+            return targets.getOrCreateQuiet(name);
+        }
+
+        return null;
+    }
+
+    public static BaseValue getValue(Form form, String path)
+    {
+        if (form == null || path.isEmpty())
         {
             return null;
         }
 
-        if (!path.contains(PATH_SEPARATOR))
+        return getValue(form, path.split(PATH_SEPARATOR));
+    }
+
+    public static BaseValue getValue(Form form, String[] segments)
+    {
+        if (form == null || segments.length == 0)
         {
-            return form.getAllMap().get(path);
+            return null;
         }
 
-        String[] segments = path.split(PATH_SEPARATOR);
+        BaseValue current = form;
 
-        for (int i = 0; i < segments.length; i++)
+        for (String segment : segments)
         {
-            String segment = segments[i];
-            BaseValueBasic property = form.getAllMap().get(segment);
+            BaseValue child = current.getChild(segment);
 
-            if (property == null)
+            if (child == null && current instanceof Form currentForm)
             {
                 try
                 {
                     int index = Integer.parseInt(segment);
 
-                    if (CollectionUtils.inRange(form.parts.getAll(), index))
+                    if (CollectionUtils.inRange(currentForm.parts.getAll(), index))
                     {
-                        form = form.parts.getAllTyped().get(index).getForm();
-
-                        if (form == null)
-                        {
-                            return null;
-                        }
-                    }
-                    else
-                    {
-                        return null;
+                        child = currentForm.parts.getAllTyped().get(index).getForm();
                     }
                 }
                 catch (Exception e)
                 {}
             }
-            else
+
+            if (child == null)
             {
-                return property;
+                return null;
             }
+
+            current = child;
         }
 
-        return null;
+        return current;
     }
 
     /**

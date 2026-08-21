@@ -2,6 +2,8 @@ package mchorse.bbs_mod.ui.dashboard.textures;
 
 import mchorse.bbs_mod.client.BBSShaders;
 import mchorse.bbs_mod.graphics.texture.Texture;
+import mchorse.bbs_mod.graphics.texture.TextureFilter;
+import mchorse.bbs_mod.graphics.texture.TextureWrap;
 import mchorse.bbs_mod.graphics.window.ImageClipboard;
 import mchorse.bbs_mod.graphics.window.Window;
 import mchorse.bbs_mod.l10n.keys.IKey;
@@ -30,8 +32,6 @@ import net.minecraft.client.gl.GlUniform;
 import net.minecraft.client.gl.ShaderProgram;
 import org.joml.Vector2d;
 import org.joml.Vector2i;
-import org.lwjgl.opengl.GL11;
-import org.lwjgl.opengl.GL12;
 
 import java.util.ArrayList;
 import java.util.HashMap;
@@ -142,6 +142,7 @@ public class UIPixelsEditor extends UICanvasEditor
         this.keys().register(Keys.UNDO, this::undo).inside().active(editing).category(category);
         this.keys().register(Keys.REDO, this::redo).inside().active(editing).category(category);
         this.keys().register(Keys.PIXEL_DESELECT, this::clearSelection).inside().active(editing).category(category);
+        this.keys().register(Keys.PIXEL_VIEW_ALL, this::resetView).inside().label(UIKeys.TEXTURES_KEYS_VIEW_ALL).category(category);
 
         this.setEditing(false);
     }
@@ -321,11 +322,6 @@ public class UIPixelsEditor extends UICanvasEditor
         return this.document;
     }
 
-    /**
-     * Colour at a document pixel composited across all layers (offsets and
-     * opacity included) — the colour the user actually sees. {@code null} when
-     * there's no document.
-     */
     public Color getMergedColor(int x, int y)
     {
         return this.document == null ? null : this.document.getColorAt(x, y);
@@ -354,7 +350,7 @@ public class UIPixelsEditor extends UICanvasEditor
             if (this.temporaryFlat == null)
             {
                 this.temporaryFlat = new Texture();
-                this.temporaryFlat.setFilter(GL11.GL_NEAREST);
+                this.temporaryFlat.setFilter(TextureFilter.NEAREST);
             }
             this.temporaryFlat.bind();
             this.temporaryFlat.updateTexture(flat);
@@ -992,8 +988,8 @@ public class UIPixelsEditor extends UICanvasEditor
         {
             this.selectionMaskTexture = new Texture();
             this.selectionMaskTexture.bind();
-            this.selectionMaskTexture.setFilter(GL11.GL_NEAREST);
-            this.selectionMaskTexture.setWrap(GL12.GL_CLAMP_TO_EDGE);
+            this.selectionMaskTexture.setFilter(TextureFilter.NEAREST);
+            this.selectionMaskTexture.setWrap(TextureWrap.CLAMP_TO_EDGE);
         }
 
         this.selectionMaskPixels.rewindBuffer();
@@ -1066,11 +1062,6 @@ public class UIPixelsEditor extends UICanvasEditor
     public boolean isEditing()
     {
         return this.editing;
-    }
-
-    public void toggleEditor()
-    {
-        this.setEditing(!this.editing);
     }
 
     public void setEditing(boolean editing)

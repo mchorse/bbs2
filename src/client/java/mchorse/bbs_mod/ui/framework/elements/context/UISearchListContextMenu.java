@@ -1,0 +1,137 @@
+package mchorse.bbs_mod.ui.framework.elements.context;
+
+import mchorse.bbs_mod.l10n.keys.IKey;
+import mchorse.bbs_mod.ui.UIKeys;
+import mchorse.bbs_mod.ui.framework.UIContext;
+import mchorse.bbs_mod.ui.framework.elements.UIElement;
+import mchorse.bbs_mod.ui.framework.elements.input.list.UILabelList;
+import mchorse.bbs_mod.ui.framework.elements.input.list.UISearchList;
+import mchorse.bbs_mod.ui.utils.Label;
+
+import java.util.ArrayList;
+import java.util.Collection;
+import java.util.List;
+import java.util.function.Consumer;
+
+/**
+ * A compact context menu counterpart of {@link mchorse.bbs_mod.ui.framework.elements.overlay.UILabelOverlayPanel}:
+ * a searchable list of labels shown as a popup right at the mouse instead of a
+ * half-screen overlay panel. The list never grows taller than {@link #MAX_ROWS}
+ * rows before it starts scrolling.
+ */
+public class UISearchListContextMenu <T> extends UIContextMenu
+{
+    /** Maximum amount of visible rows before the list starts to scroll. */
+    public static final int MAX_ROWS = 8;
+
+    /** Height of the search textbox, mirrors {@link UISearchList}'s layout. */
+    private static final int SEARCH_HEIGHT = 20;
+
+    public UISearchList<Label<T>> labels;
+
+    private Consumer<Label<T>> callback;
+
+    /**
+     * The common case of picking one string out of a collection of plain string keys,
+     * with an optional localized "None" entry (empty string value) for clearable picks.
+     */
+    public static UISearchListContextMenu<String> strings(IKey title, boolean allowNone, Collection<String> keys, Consumer<String> callback)
+    {
+        List<Label<String>> labels = new ArrayList<>();
+
+        if (allowNone)
+        {
+            labels.add(new Label<>(UIKeys.GENERAL_NONE, ""));
+        }
+
+        for (String key : keys)
+        {
+            labels.add(new Label<>(IKey.constant(key), key));
+        }
+
+        return new UISearchListContextMenu<>(title, labels, (label) -> callback.accept(label.value));
+    }
+
+    public UISearchListContextMenu(IKey title, Collection<Label<T>> keys, Consumer<Label<T>> callback)
+    {
+        this.callback = callback;
+
+        this.labels = new UISearchList<>(new UILabelList<>((list) -> this.accept(list.get(0))));
+        this.labels.list.keyNavigation();
+        this.labels.label(title);
+        this.labels.relative(this).xy(5, 5).w(1F, -10).hTo(this.area, 1F, -5);
+
+        for (Label<T> label : keys)
+        {
+            this.labels.list.add(label);
+        }
+
+        this.labels.list.sort();
+        this.labels.list.update();
+        this.labels.list.scroll.scrollSpeed *= 3;
+
+        this.add(this.labels);
+    }
+
+    /**
+     * Pre-select and scroll to the label that matches the given value.
+     */
+    public UISearchListContextMenu<T> set(T value)
+    {
+        this.labels.filter("", true);
+
+        for (Label<T> label : this.labels.list.getList())
+        {
+            if (label.value.equals(value))
+            {
+                this.labels.list.setCurrentScroll(label);
+
+                break;
+            }
+        }
+
+        return this;
+    }
+
+    private void accept(Label<T> label)
+    {
+        if (this.callback != null)
+        {
+            this.callback.accept(label);
+        }
+
+        this.removeFromParent();
+    }
+
+    @Override
+    protected void onAdd(UIElement parent)
+    {
+        super.onAdd(parent);
+
+        /* Focus the search box so the user can start typing immediately */
+        this.getContext().focus(this.labels.search);
+    }
+
+    @Override
+    public boolean isEmpty()
+    {
+        return this.labels.list.getList().isEmpty();
+    }
+
+    @Override
+    public void setMouse(UIContext context)
+    {
+        int w = 110;
+
+        for (Label<T> label : this.labels.list.getList())
+        {
+            w = Math.max(w, context.batcher.getFont().getWidth(label.title.get()) + 20);
+        }
+
+        int rows = Math.min(this.labels.list.getList().size(), MAX_ROWS);
+        int content = SEARCH_HEIGHT + rows * this.labels.list.scroll.scrollItemSize;
+
+        /* 5px padding on every side, exactly like UIDataContextMenu */
+        this.set(context.mouseX(), context.mouseY(), 10 + Math.min(w, 250), 10 + content).bounds(context.menu.overlay, 5);
+    }
+}

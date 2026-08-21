@@ -1,6 +1,6 @@
 package mchorse.bbs_mod.bobj;
 
-import mchorse.bbs_mod.utils.IOUtils;
+import mchorse.bbs_mod.utils.FIOUtils;
 import org.apache.commons.lang3.ArrayUtils;
 import org.joml.Matrix4f;
 import org.joml.Vector2d;
@@ -13,11 +13,6 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 
-/**
- * OBJ file parser and loader
- *
- * Turns given
- */
 public class BOBJLoader
 {
     public static void merge(BOBJData to, BOBJData from)
@@ -40,12 +35,9 @@ public class BOBJLoader
         }
     }
 
-    /**
-     * Read the data from OBJ file input stream
-     */
     public static BOBJLoader.BOBJData readData(InputStream stream) throws Exception
     {
-        List<String> lines = IOUtils.readLines(stream);
+        List<String> lines = FIOUtils.readLines(stream);
 
         List<Vertex> vertices = new ArrayList<Vertex>();
         List<Vector2d> textures = new ArrayList<Vector2d>();
@@ -169,21 +161,6 @@ public class BOBJLoader
         return new BOBJData(vertices, textures, normals, objects, actions, armatures);
     }
 
-    /**
-     * Load separate meshes from OBJ file
-     */
-    public static Map<String, CompiledData> loadMeshes(BOBJData data)
-    {
-        Map<String, CompiledData> meshes = new HashMap<String, CompiledData>();
-
-        for (BOBJMesh mesh : data.meshes)
-        {
-            meshes.put(mesh.name, compileMesh(data, mesh));
-        }
-
-        return meshes;
-    }
-
     public static CompiledData compileMesh(BOBJData data, BOBJMesh mesh)
     {
         List<Integer> indices = new ArrayList<Integer>();
@@ -215,42 +192,6 @@ public class BOBJLoader
         int[] indicesArr = ArrayUtils.toPrimitive(integerArray);
 
         return new CompiledData(posArr, textCoordArr, normArr, weightsArr, boneIndicesArr, indicesArr, mesh);
-    }
-
-    /**
-     * Load all meshes as one
-     */
-    public static CompiledData loadMesh(BOBJData data)
-    {
-        List<Integer> indices = new ArrayList<Integer>();
-        List<Face> facesList = new ArrayList<Face>();
-
-        for (BOBJMesh mesh : data.meshes)
-        {
-            facesList.addAll(mesh.faces);
-        }
-
-        /* Initiate arrays for mesh data */
-        float[] posArr = new float[facesList.size() * 3 * 3];
-        float[] textCoordArr = new float[facesList.size() * 3 * 2];
-        float[] normArr = new float[facesList.size() * 3 * 3];
-
-        int i = 0;
-
-        for (Face face : facesList)
-        {
-            for (IndexGroup indValue : face.idxGroups)
-            {
-                processFaceVertex(i, indValue, null, data, indices, posArr, textCoordArr, normArr, null, null);
-
-                i++;
-            }
-        }
-
-        Integer[] integerArray = indices.toArray(new Integer[0]);
-        int[] indicesArr = ArrayUtils.toPrimitive(integerArray);
-
-        return new CompiledData(posArr, textCoordArr, normArr, null, null, indicesArr, null);
     }
 
     private static void processFaceVertex(int index, IndexGroup indices, BOBJMesh mesh, BOBJData data, List<Integer> indicesList, float[] posArr, float[] texCoordArr, float[] normArr, float[] weightsArr, int[] boneIndicesArr)
@@ -488,22 +429,6 @@ public class BOBJLoader
             {
                 mesh.armature = armatures.get(mesh.armatureName);
             }
-        }
-
-        public boolean hasGeometry()
-        {
-            return !this.meshes.isEmpty();
-        }
-
-        /**
-         * Should clean up all the geometry data used for constructing VBOs
-         */
-        public void dispose()
-        {
-            this.vertices.clear();
-            this.textures.clear();
-            this.normals.clear();
-            this.meshes.clear();
         }
 
         public void initiateArmatures()

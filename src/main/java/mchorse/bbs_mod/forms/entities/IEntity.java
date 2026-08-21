@@ -6,6 +6,7 @@ import net.minecraft.entity.EntityPose;
 import net.minecraft.entity.EquipmentSlot;
 import net.minecraft.entity.LimbAnimator;
 import net.minecraft.item.ItemStack;
+import net.minecraft.util.math.MathHelper;
 import net.minecraft.util.math.Vec3d;
 import net.minecraft.world.World;
 
@@ -83,6 +84,10 @@ public interface IEntity
 
     public void setVelocity(float x, float y, float z);
 
+    public Vec3d getPrevVelocity();
+
+    public void setPrevVelocity(float x, float y, float z);
+
     public float getYaw();
 
     public float getPrevYaw();
@@ -130,10 +135,37 @@ public interface IEntity
     public default void copy(IEntity entity)
     {
         this.setForm(entity.getForm());
+        this.copyMovement(entity);
 
+        float[] extraVariables = this.getExtraVariables();
+        float[] prevExtraVariables = this.getPrevExtraVariables();
+
+        for (int i = 0; i < extraVariables.length; i++)
+        {
+            extraVariables[i] = entity.getExtraVariables()[i];
+            prevExtraVariables[i] = entity.getPrevExtraVariables()[i];
+        }
+    }
+
+    /**
+     * Copy only the kinematic state (transform, previous transform, velocity and
+     * movement flags) from the given entity, leaving the form, equipment and
+     * extra variables untouched. Used to mirror a physics puppet onto the actor's
+     * stub entity while it is being controlled.
+     */
+    public default void copyMovement(IEntity entity)
+    {
         this.setSneaking(entity.isSneaking());
         this.setSprinting(entity.isSprinting());
         this.setOnGround(entity.isOnGround());
+        this.setSwimming(entity.isSwimming());
+        this.setRiding(entity.isRiding());
+        this.setLivingVehicle(entity.hasLivingVehicle());
+        this.setPrevVehicleBodyYaw(entity.getPrevVehicleBodyYaw());
+        this.setVehicleBodyYaw(entity.getVehicleBodyYaw());
+        this.setFlying(entity.isFlying());
+        this.setFallFlying(entity.isFallFlying());
+        this.setRoll(entity.getRoll());
         this.setFallDistance(entity.getFallDistance());
         this.setHurtTimer(entity.getHurtTimer());
 
@@ -153,16 +185,10 @@ public interface IEntity
         this.setPitch(entity.getPitch());
         this.setBodyYaw(entity.getBodyYaw());
 
+        Vec3d prevVelocity = entity.getPrevVelocity();
+
+        this.setPrevVelocity((float) prevVelocity.x, (float) prevVelocity.y, (float) prevVelocity.z);
         this.setVelocity((float) entity.getVelocity().x, (float) entity.getVelocity().y, (float) entity.getVelocity().z);
-
-        float[] extraVariables = this.getExtraVariables();
-        float[] prevExtraVariables = this.getPrevExtraVariables();
-
-        for (int i = 0; i < extraVariables.length; i++)
-        {
-            extraVariables[i] = entity.getExtraVariables()[i];
-            prevExtraVariables[i] = entity.getPrevExtraVariables()[i];
-        }
     }
 
     public LimbAnimator getLimbAnimator();
@@ -177,11 +203,84 @@ public interface IEntity
 
     public boolean isTouchingWater();
 
+    public boolean isSwimming();
+
+    public void setSwimming(boolean swimming);
+
+    public boolean isRiding();
+
+    public void setRiding(boolean riding);
+
+    public boolean hasLivingVehicle();
+
+    public void setLivingVehicle(boolean livingVehicle);
+
+    public float getVehicleBodyYaw();
+
+    public void setVehicleBodyYaw(float vehicleBodyYaw);
+
+    public float getPrevVehicleBodyYaw();
+
+    public void setPrevVehicleBodyYaw(float prevVehicleBodyYaw);
+
+    /**
+     * Body yaw used to draw the form. Matches {@code LivingEntityRenderer} when
+     * the entity is a passenger of a living vehicle: the body follows the mount,
+     * the head can look ±85°, and past 50° the body catches up.
+     */
+    public default float getRenderBodyYaw(float tickDelta)
+    {
+        float bodyYaw = MathHelper.lerpAngleDegrees(tickDelta, this.getPrevBodyYaw(), this.getBodyYaw());
+        float headYaw = MathHelper.lerpAngleDegrees(tickDelta, this.getPrevHeadYaw(), this.getHeadYaw());
+
+        if (this.hasLivingVehicle())
+        {
+            bodyYaw = MathHelper.lerpAngleDegrees(tickDelta, this.getPrevVehicleBodyYaw(), this.getVehicleBodyYaw());
+
+            float netHead = headYaw - bodyYaw;
+            float clamped = MathHelper.wrapDegrees(netHead);
+
+            if (clamped < -85F)
+            {
+                clamped = -85F;
+            }
+
+            if (clamped >= 85F)
+            {
+                clamped = 85F;
+            }
+
+            bodyYaw = headYaw - clamped;
+
+            if (clamped * clamped > 2500F)
+            {
+                bodyYaw += clamped * 0.2F;
+            }
+        }
+
+        return bodyYaw;
+    }
+
+    public default float getRenderNetHeadYaw(float tickDelta)
+    {
+        float headYaw = MathHelper.lerpAngleDegrees(tickDelta, this.getPrevHeadYaw(), this.getHeadYaw());
+
+        return headYaw - this.getRenderBodyYaw(tickDelta);
+    }
+
+    public boolean isFlying();
+
+    public void setFlying(boolean flying);
+
     public EntityPose getEntityPose();
 
     public int getRoll();
 
+    public void setRoll(int roll);
+
     public boolean isFallFlying();
+
+    public void setFallFlying(boolean fallFlying);
 
     public Vec3d getRotationVec(float transition);
 

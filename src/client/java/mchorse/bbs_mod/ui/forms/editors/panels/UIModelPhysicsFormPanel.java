@@ -11,14 +11,14 @@ import mchorse.bbs_mod.forms.renderers.ModelFormRenderer;
 import mchorse.bbs_mod.l10n.keys.IKey;
 import mchorse.bbs_mod.ui.UIKeys;
 import mchorse.bbs_mod.ui.forms.editors.forms.UIForm;
+import mchorse.bbs_mod.ui.forms.editors.panels.widgets.UIModelBoneList;
+import mchorse.bbs_mod.ui.framework.elements.UIElement;
+import mchorse.bbs_mod.ui.framework.elements.UISection;
 import mchorse.bbs_mod.ui.framework.elements.buttons.UIButton;
 import mchorse.bbs_mod.ui.framework.elements.buttons.UIToggle;
 import mchorse.bbs_mod.ui.framework.elements.input.UITrackpad;
-import mchorse.bbs_mod.ui.framework.elements.input.list.UIStringList;
 import mchorse.bbs_mod.ui.utils.UI;
-import mchorse.bbs_mod.ui.utils.UIConstants;
 import mchorse.bbs_mod.ui.utils.presets.UIDataContextMenu;
-import mchorse.bbs_mod.ui.utils.icons.Icons;
 import mchorse.bbs_mod.utils.colors.Colors;
 import mchorse.bbs_mod.utils.pose.ModelPhysicsManager;
 
@@ -40,7 +40,7 @@ public class UIModelPhysicsFormPanel extends UIFormPanel<ModelForm>
     public UIToggle debug;
     public UIButton end;
     public UIButton targetBone;
-    public UIStringList bones;
+    public UIModelBoneList bones;
     public UIToggle enabled;
     public UITrackpad gravity;
     public UIToggle relativeGravity;
@@ -52,12 +52,23 @@ public class UIModelPhysicsFormPanel extends UIFormPanel<ModelForm>
     public UITrackpad iterations;
     public UIToggle collisions;
     public UITrackpad radius;
+    public UITrackpad windStrength;
+    public UITrackpad windX;
+    public UITrackpad windY;
+    public UITrackpad windZ;
+    public UITrackpad windTurbulence;
+    public UITrackpad windTurbulenceSpeed;
+    public UITrackpad windTurbulenceScale;
 
-    private List<String> availableBones = Collections.emptyList();
+    private UISection settings;
+    private UISection collisionsSection;
+    private UIElement boneFields;
+    private UIElement radiusFields;
+
     private String selectedBone = "";
     private final Map<String, BoneData> data = new HashMap<>();
+    private final WindData wind = new WindData();
     private ModelInstance modelInstance;
-    private String presetGroup = "";
     private boolean syncingUI;
 
     private static class BoneData
@@ -76,19 +87,45 @@ public class UIModelPhysicsFormPanel extends UIFormPanel<ModelForm>
         public float radius = DEFAULT_RADIUS;
     }
 
+    private static class WindData
+    {
+        public float strength = ModelPhysicsConfig.Wind.NONE.strength();
+        public float x = ModelPhysicsConfig.Wind.NONE.x();
+        public float y = ModelPhysicsConfig.Wind.NONE.y();
+        public float z = ModelPhysicsConfig.Wind.NONE.z();
+        public float turbulence = ModelPhysicsConfig.Wind.NONE.turbulence();
+        public float turbulenceSpeed = ModelPhysicsConfig.Wind.NONE.turbulenceSpeed();
+        public float turbulenceScale = ModelPhysicsConfig.Wind.NONE.turbulenceScale();
+
+        public ModelPhysicsConfig.Wind toWind()
+        {
+            return new ModelPhysicsConfig.Wind(this.strength, this.x, this.y, this.z, this.turbulence, this.turbulenceSpeed, this.turbulenceScale);
+        }
+
+        public void set(ModelPhysicsConfig.Wind wind)
+        {
+            this.strength = wind.strength();
+            this.x = wind.x();
+            this.y = wind.y();
+            this.z = wind.z();
+            this.turbulence = wind.turbulence();
+            this.turbulenceSpeed = wind.turbulenceSpeed();
+            this.turbulenceScale = wind.turbulenceScale();
+        }
+    }
+
     public UIModelPhysicsFormPanel(UIForm editor)
     {
         super(editor);
 
-        IKey axis = IKey.constant("%s (%s)");
+        IKey axis = UIKeys.GENERAL_FORMAT_DUO_PARENT;
 
-        this.bones = new UIStringList((l) ->
+        this.bones = new UIModelBoneList((bone) ->
         {
-            this.selectedBone = l.isEmpty() ? "" : l.get(0);
+            this.selectedBone = bone;
             this.updateFields();
         });
-        this.bones.background().h(UIConstants.LIST_ITEM_HEIGHT * 8);
-        this.bones.context(() -> new UIDataContextMenu(ModelPhysicsManager.INSTANCE, this.presetGroup, this::toPresetData, this::applyPresetData).tooltips("_CopyModelPhysics",
+        this.bones.context(() -> new UIDataContextMenu(ModelPhysicsManager.INSTANCE, this.bones.getPresetGroup(), this::toPresetData, this::applyPresetData).tooltips("_CopyModelPhysics",
             UIKeys.FORMS_EDITORS_MODEL_PHYSICS_CONTEXT_COPY,
             UIKeys.FORMS_EDITORS_MODEL_PHYSICS_CONTEXT_PASTE,
             UIKeys.FORMS_EDITORS_MODEL_PHYSICS_CONTEXT_RESET,
@@ -292,6 +329,89 @@ public class UIModelPhysicsFormPanel extends UIFormPanel<ModelForm>
         this.radius.onlyNumbers().values(0.05D, 0.01D, 0.2D).increment(0.01D).limit(0D, 1D);
         this.radius.tooltip(UIKeys.FORMS_EDITORS_MODEL_PHYSICS_RADIUS);
 
+        this.windStrength = new UITrackpad((v) ->
+        {
+            if (this.syncingUI)
+            {
+                return;
+            }
+
+            this.wind.strength = v.floatValue();
+            this.commitChanges();
+        });
+        this.windStrength.onlyNumbers().values(0.1D, 0.01D, 0.5D).increment(0.25D).limit(0D, 10D);
+        this.windStrength.tooltip(UIKeys.FORMS_EDITORS_MODEL_PHYSICS_WIND_STRENGTH);
+
+        this.windX = windAxisTrackpad((v) ->
+        {
+            if (this.syncingUI)
+            {
+                return;
+            }
+
+            this.wind.x = v.floatValue();
+            this.commitChanges();
+        }, Colors.RED);
+        this.windY = windAxisTrackpad((v) ->
+        {
+            if (this.syncingUI)
+            {
+                return;
+            }
+
+            this.wind.y = v.floatValue();
+            this.commitChanges();
+        }, Colors.GREEN);
+        this.windZ = windAxisTrackpad((v) ->
+        {
+            if (this.syncingUI)
+            {
+                return;
+            }
+
+            this.wind.z = v.floatValue();
+            this.commitChanges();
+        }, Colors.BLUE);
+
+        this.windTurbulence = new UITrackpad((v) ->
+        {
+            if (this.syncingUI)
+            {
+                return;
+            }
+
+            this.wind.turbulence = v.floatValue();
+            this.commitChanges();
+        });
+        this.windTurbulence.onlyNumbers().values(0.05D, 0.01D, 0.2D).increment(0.05D).limit(0D, 1D);
+        this.windTurbulence.tooltip(UIKeys.FORMS_EDITORS_MODEL_PHYSICS_WIND_TURBULENCE);
+
+        this.windTurbulenceSpeed = new UITrackpad((v) ->
+        {
+            if (this.syncingUI)
+            {
+                return;
+            }
+
+            this.wind.turbulenceSpeed = v.floatValue();
+            this.commitChanges();
+        });
+        this.windTurbulenceSpeed.onlyNumbers().values(0.1D, 0.05D, 0.5D).increment(0.1D).limit(0D, 10D);
+        this.windTurbulenceSpeed.tooltip(UIKeys.FORMS_EDITORS_MODEL_PHYSICS_WIND_TURBULENCE_SPEED);
+
+        this.windTurbulenceScale = new UITrackpad((v) ->
+        {
+            if (this.syncingUI)
+            {
+                return;
+            }
+
+            this.wind.turbulenceScale = v.floatValue();
+            this.commitChanges();
+        });
+        this.windTurbulenceScale.onlyNumbers().values(0.1D, 0.05D, 0.5D).increment(0.1D).limit(0D, 10D);
+        this.windTurbulenceScale.tooltip(UIKeys.FORMS_EDITORS_MODEL_PHYSICS_WIND_TURBULENCE_SCALE);
+
         this.end = new UIButton(IKey.EMPTY, (b) ->
         {
             BoneData d = this.getSelectedData();
@@ -318,34 +438,19 @@ public class UIModelPhysicsFormPanel extends UIFormPanel<ModelForm>
                 return;
             }
 
-            this.getContext().replaceContextMenu((menu) ->
+            this.bones.openPickMenu(d.targetBone, (bone) ->
             {
-                menu.action(Icons.CLOSE, UIKeys.GENERAL_NONE, d.targetBone.isEmpty(), () ->
-                {
-                    d.targetBone = "";
-                    this.updateFields();
-                    this.commitChanges();
-                });
-
-                for (String bone : this.availableBones)
-                {
-                    boolean selected = bone.equals(d.targetBone);
-                    menu.action(Icons.LIMB, IKey.constant(bone), selected, () ->
-                    {
-                        d.targetBone = bone;
-                        this.updateFields();
-                        this.commitChanges();
-                    });
-                }
+                d.targetBone = bone;
+                this.updateFields();
+                this.commitChanges();
             });
         });
 
-        this.options.add(
-            this.debug,
-            UI.label(UIKeys.FORMS_EDITORS_MODEL_PHYSICS_CHAINS),
-            this.bones,
-            UI.label(UIKeys.FORMS_EDITORS_MODEL_PHYSICS_SETTINGS).background().marginTop(UIConstants.SECTION_GAP),
-            this.enabled,
+        this.settings = new UISection(UIKeys.FORMS_EDITORS_MODEL_PHYSICS_SETTINGS);
+
+        /* Everything below "Enabled" describes a chain, so it is grouped and dropped out of the
+         * layout for a bone that has no chain, rather than left behind as a stack of dead fields. */
+        this.boneFields = UI.column(
             this.end,
             this.targetBone,
             UI.label(UIKeys.FORMS_EDITORS_MODEL_PHYSICS_GRAVITY),
@@ -358,11 +463,71 @@ public class UIModelPhysicsFormPanel extends UIFormPanel<ModelForm>
             UI.label(UIKeys.FORMS_EDITORS_MODEL_PHYSICS_DAMPING),
             this.damping,
             UI.label(UIKeys.FORMS_EDITORS_MODEL_PHYSICS_ITERATIONS),
-            this.iterations,
-            this.collisions.marginTop(UIConstants.SECTION_GAP),
+            this.iterations
+        );
+
+        this.settings.rememberAs("form_model_physics_settings");
+
+        /* The radius is only read while the chain collides, so it follows that toggle. */
+        this.radiusFields = UI.column(
             UI.label(UIKeys.FORMS_EDITORS_MODEL_PHYSICS_RADIUS),
             this.radius
         );
+
+        this.collisionsSection = new UISection(UIKeys.FORMS_EDITORS_MODEL_PHYSICS_COLLISIONS);
+        this.collisionsSection.rememberAs("form_model_physics_collisions");
+
+        /* Wind is one field for the whole model's physics, not bound to any bone, so the section is always
+         * editable and does not depend on which bone is selected in the list. */
+        UISection windSection = new UISection(UIKeys.FORMS_EDITORS_MODEL_PHYSICS_WIND);
+
+        windSection.fields.add(
+            UI.label(UIKeys.FORMS_EDITORS_MODEL_PHYSICS_WIND_STRENGTH),
+            this.windStrength,
+            UI.label(UIKeys.FORMS_EDITORS_MODEL_PHYSICS_WIND_DIRECTION),
+            UI.row(this.windX, this.windY, this.windZ),
+            UI.label(UIKeys.FORMS_EDITORS_MODEL_PHYSICS_WIND_TURBULENCE),
+            this.windTurbulence,
+            UI.label(UIKeys.FORMS_EDITORS_MODEL_PHYSICS_WIND_TURBULENCE_SPEED),
+            this.windTurbulenceSpeed,
+            UI.label(UIKeys.FORMS_EDITORS_MODEL_PHYSICS_WIND_TURBULENCE_SCALE),
+            this.windTurbulenceScale
+        );
+        windSection.rememberAs("form_model_physics_wind");
+
+        this.options.add(
+            this.debug,
+            this.bones,
+            this.settings,
+            this.collisionsSection,
+            windSection
+        );
+        this.bones.expandUntil(this.options);
+    }
+
+    /**
+     * Rebuild the bone-dependent sections for the current state, so a group that does not apply
+     * leaves the layout instead of sitting there greyed out. "Enabled" always stays as the anchor.
+     */
+    private void updateSectionFields(boolean active, boolean collides)
+    {
+        this.settings.fields.removeAll();
+        this.settings.fields.add(this.enabled);
+
+        this.collisionsSection.fields.removeAll();
+
+        if (active)
+        {
+            this.settings.fields.add(this.boneFields);
+            this.collisionsSection.fields.add(this.collisions);
+
+            if (collides)
+            {
+                this.collisionsSection.fields.add(this.radiusFields);
+            }
+        }
+
+        this.options.resize();
     }
 
     @Override
@@ -372,52 +537,42 @@ public class UIModelPhysicsFormPanel extends UIFormPanel<ModelForm>
 
         ModelInstance model = ModelFormRenderer.getModel(form);
         this.modelInstance = model;
-        this.presetGroup = this.resolvePresetGroup(form, model);
 
-        if (model == null || model.model == null)
+        if (this.bones.setModel(form, model))
         {
-            this.availableBones = Collections.emptyList();
-            this.data.clear();
-            this.bones.setList(Collections.emptyList());
-            this.bones.deselect();
-            this.selectedBone = "";
-            this.setElementsEnabled(false);
+            this.setElementsEnabled(true);
+            this.load();
+            this.updateWindFields();
         }
         else
         {
-            List<String> bones = new ArrayList<>(model.model.getGroupKeysInHierarchyOrder());
-            bones.removeIf(model.disabledBones::contains);
-            this.availableBones = bones;
-
-            this.setElementsEnabled(true);
-            this.load();
-            this.bones.setList(this.availableBones);
-
-            if (!this.availableBones.isEmpty())
-            {
-                this.selectBone(this.availableBones.get(0));
-            }
+            this.data.clear();
+            this.wind.set(ModelPhysicsConfig.Wind.NONE);
+            this.setElementsEnabled(false);
+            this.updateWindFields();
         }
+
+        /* An empty name deselects, which collapses the bone sections down to their toggle */
+        this.selectBone(this.bones.getFirstBone());
 
         this.options.resize();
     }
 
+    /**
+     * The bone-dependent fields are added by {@link #updateSectionFields} exactly when they apply,
+     * so only the list and the always-present wind fields still switch here.
+     */
     private void setElementsEnabled(boolean enabled)
     {
         this.bones.setEnabled(enabled);
         this.enabled.setEnabled(enabled);
-        this.end.setEnabled(enabled);
-        this.targetBone.setEnabled(enabled);
-        this.gravity.setEnabled(enabled);
-        this.relativeGravity.setEnabled(enabled);
-        this.relativeGravityRotateX.setEnabled(enabled);
-        this.relativeGravityRotateY.setEnabled(enabled);
-        this.relativeGravityRotateZ.setEnabled(enabled);
-        this.stiffness.setEnabled(enabled);
-        this.damping.setEnabled(enabled);
-        this.iterations.setEnabled(enabled);
-        this.collisions.setEnabled(enabled);
-        this.radius.setEnabled(enabled);
+        this.windStrength.setEnabled(enabled);
+        this.windX.setEnabled(enabled);
+        this.windY.setEnabled(enabled);
+        this.windZ.setEnabled(enabled);
+        this.windTurbulence.setEnabled(enabled);
+        this.windTurbulenceSpeed.setEnabled(enabled);
+        this.windTurbulenceScale.setEnabled(enabled);
     }
 
     private BoneData getSelectedData()
@@ -435,13 +590,19 @@ public class UIModelPhysicsFormPanel extends UIFormPanel<ModelForm>
     @Override
     public boolean pickBoneInList(String bone)
     {
-        if (bone == null || bone.isEmpty() || !this.availableBones.contains(bone))
+        if (!this.bones.has(bone))
         {
             return false;
         }
 
         this.selectBone(bone);
 
+        return true;
+    }
+
+    @Override
+    public boolean isAdvancedFormPanel()
+    {
         return true;
     }
 
@@ -454,19 +615,6 @@ public class UIModelPhysicsFormPanel extends UIFormPanel<ModelForm>
 
         this.enabled.setEnabled(panelEnabled && boneSelected);
         this.enabled.setValue(d != null);
-
-        this.end.setEnabled(active);
-        this.targetBone.setEnabled(active);
-        this.gravity.setEnabled(active);
-        this.relativeGravity.setEnabled(active);
-        this.relativeGravityRotateX.setEnabled(active);
-        this.relativeGravityRotateY.setEnabled(active);
-        this.relativeGravityRotateZ.setEnabled(active);
-        this.stiffness.setEnabled(active);
-        this.damping.setEnabled(active);
-        this.iterations.setEnabled(active);
-        this.collisions.setEnabled(active);
-        this.radius.setEnabled(active);
 
         this.syncingUI = true;
 
@@ -507,30 +655,45 @@ public class UIModelPhysicsFormPanel extends UIFormPanel<ModelForm>
         {
             this.syncingUI = false;
         }
+
+        this.updateSectionFields(active, d != null && d.collisions);
+    }
+
+    private void updateWindFields()
+    {
+        this.syncingUI = true;
+
+        try
+        {
+            this.windStrength.setValue(this.wind.strength);
+            this.windX.setValue(this.wind.x);
+            this.windY.setValue(this.wind.y);
+            this.windZ.setValue(this.wind.z);
+            this.windTurbulence.setValue(this.wind.turbulence);
+            this.windTurbulenceSpeed.setValue(this.wind.turbulenceSpeed);
+            this.windTurbulenceScale.setValue(this.wind.turbulenceScale);
+        }
+        finally
+        {
+            this.syncingUI = false;
+        }
     }
 
     private void openEndMenu(String current, Consumer<String> callback)
     {
-        if (this.availableBones.isEmpty() || this.selectedBone.isEmpty())
+        if (this.selectedBone.isEmpty())
         {
             return;
         }
 
-        this.getContext().replaceContextMenu((menu) ->
+        List<String> candidates = this.getEndCandidates(this.selectedBone);
+
+        if (candidates.isEmpty())
         {
-            List<String> candidates = this.getEndCandidates(this.selectedBone);
+            candidates = this.bones.getBones();
+        }
 
-            if (candidates.isEmpty())
-            {
-                candidates = this.availableBones;
-            }
-
-            for (String bone : candidates)
-            {
-                boolean selected = bone.equals(current);
-                menu.action(Icons.LIMB, IKey.constant(bone), selected, () -> callback.accept(bone));
-            }
-        });
+        this.bones.openPickMenu(candidates, false, current, callback);
     }
 
     private void load()
@@ -547,6 +710,7 @@ public class UIModelPhysicsFormPanel extends UIFormPanel<ModelForm>
     private void load(ModelPhysicsConfig config)
     {
         this.data.clear();
+        this.wind.set(config == null ? ModelPhysicsConfig.Wind.NONE : config.wind());
 
         if (config == null || config.bones() == null)
         {
@@ -563,7 +727,7 @@ public class UIModelPhysicsFormPanel extends UIFormPanel<ModelForm>
                 continue;
             }
 
-            if (!this.availableBones.isEmpty() && (!this.availableBones.contains(root) || !this.availableBones.contains(bone.end())))
+            if (!this.bones.getBones().isEmpty() && (!this.bones.has(root) || !this.bones.has(bone.end())))
             {
                 continue;
             }
@@ -587,7 +751,7 @@ public class UIModelPhysicsFormPanel extends UIFormPanel<ModelForm>
             d.collisions = bone.collisions();
             d.radius = bone.radius();
 
-            if (!d.targetBone.isEmpty() && !this.availableBones.isEmpty() && !this.availableBones.contains(d.targetBone))
+            if (!d.targetBone.isEmpty() && !this.bones.getBones().isEmpty() && !this.bones.has(d.targetBone))
             {
                 d.targetBone = "";
             }
@@ -610,7 +774,7 @@ public class UIModelPhysicsFormPanel extends UIFormPanel<ModelForm>
                 continue;
             }
 
-            if (!this.availableBones.isEmpty() && (!this.availableBones.contains(root) || !this.availableBones.contains(d.end)))
+            if (!this.bones.getBones().isEmpty() && (!this.bones.has(root) || !this.bones.has(d.end)))
             {
                 continue;
             }
@@ -622,7 +786,7 @@ public class UIModelPhysicsFormPanel extends UIFormPanel<ModelForm>
 
             String target = d.targetBone == null ? "" : d.targetBone;
 
-            if (!target.isEmpty() && !this.availableBones.isEmpty() && !this.availableBones.contains(target))
+            if (!target.isEmpty() && !this.bones.getBones().isEmpty() && !this.bones.has(target))
             {
                 target = "";
             }
@@ -630,12 +794,14 @@ public class UIModelPhysicsFormPanel extends UIFormPanel<ModelForm>
             bones.put(root, new ModelPhysicsConfig.Bone(d.end, target, d.gravity, d.damping, d.stiffness, d.iterations, d.relativeGravity, d.relativeGravityRotateX, d.relativeGravityRotateY, d.relativeGravityRotateZ, d.collisions, d.radius, ModelPhysicsConfig.DEFAULT_WEIGHT));
         }
 
-        if (bones.isEmpty())
+        ModelPhysicsConfig.Wind wind = this.wind.toWind();
+
+        if (bones.isEmpty() && wind.isDefault())
         {
             return new MapType();
         }
 
-        return ModelPhysicsIO.toData(new ModelPhysicsConfig(bones));
+        return ModelPhysicsIO.toData(new ModelPhysicsConfig(bones, wind));
     }
 
     private void applyPresetData(MapType map)
@@ -643,10 +809,11 @@ public class UIModelPhysicsFormPanel extends UIFormPanel<ModelForm>
         String current = this.selectedBone;
 
         this.load(ModelPhysicsIO.fromData(map));
+        this.updateWindFields();
 
-        if (current == null || current.isEmpty() || !this.availableBones.contains(current))
+        if (!this.bones.has(current))
         {
-            current = this.availableBones.isEmpty() ? "" : this.availableBones.get(0);
+            current = this.bones.getFirstBone();
         }
 
         if (current.isEmpty())
@@ -753,14 +920,14 @@ public class UIModelPhysicsFormPanel extends UIFormPanel<ModelForm>
 
     private List<String> getEndCandidates(String rootId)
     {
-        if (rootId == null || rootId.isEmpty() || this.availableBones.isEmpty())
+        if (rootId == null || rootId.isEmpty() || this.bones.getBones().isEmpty())
         {
             return Collections.emptyList();
         }
 
         List<String> out = new ArrayList<>();
 
-        for (String bone : this.availableBones)
+        for (String bone : this.bones.getBones())
         {
             if (this.isValidChain(rootId, bone))
             {
@@ -779,16 +946,11 @@ public class UIModelPhysicsFormPanel extends UIFormPanel<ModelForm>
         return t;
     }
 
-    private String resolvePresetGroup(ModelForm form, ModelInstance model)
+    private static UITrackpad windAxisTrackpad(Consumer<Double> callback, int color)
     {
-        String group = model != null ? model.poseGroup : "";
-
-        if (group == null || group.isEmpty())
-        {
-            group = form == null ? "" : form.model.get();
-        }
-
-        return group == null ? "" : group;
+        UITrackpad t = new UITrackpad(callback).onlyNumbers().values(0.1D, 0.5D, 1D).increment(0.1D);
+        t.textbox.setColor(color);
+        return t;
     }
 
 }

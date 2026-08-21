@@ -70,13 +70,7 @@ public class CubicRenderer
     }
 
     public static record PivotFrame(Vector3f position, Quaternionf parentRotation, Quaternionf worldRotation)
-    {
-    }
-
-    public static void collectPivotFrames(Model model, Set<String> wanted, Map<String, PivotFrame> out)
-    {
-        collectPivotFrames(model, wanted, out, null);
-    }
+    {}
 
     public static void collectPivotFrames(Model model, Set<String> wanted, Map<String, PivotFrame> out, Matrix4f baseTransform)
     {
@@ -229,6 +223,7 @@ public class CubicRenderer
             eulerDeg.z = wrapDegreesNear(eulerDeg.z, rz);
 
             bone.current.rotate.set(eulerDeg);
+            bone.orient = null;
 
             parentWorld.mul(Matrices.toQuaternionZYXDegrees(eulerDeg.x, eulerDeg.y, eulerDeg.z));
         }

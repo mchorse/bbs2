@@ -1,8 +1,7 @@
 package mchorse.bbs_mod.ui.framework.elements.buttons;
 
-import mchorse.bbs_mod.BBSSettings;
+import mchorse.bbs_mod.BBSColors;
 import mchorse.bbs_mod.l10n.keys.IKey;
-import mchorse.bbs_mod.ui.dashboard.panels.UIDashboardPanels;
 import mchorse.bbs_mod.ui.framework.UIContext;
 import mchorse.bbs_mod.ui.framework.tooltips.ITooltip;
 import mchorse.bbs_mod.ui.framework.tooltips.LabelTooltip;
@@ -16,12 +15,6 @@ import mchorse.bbs_mod.utils.colors.Colors;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.function.Consumer;
-
-/**
- * A horizontal row of selectable icons — an icon-based alternative to {@link UICirculate}. Each item
- * is an icon with its own tooltip; clicking an icon selects it (the active one is highlighted), and
- * the icon currently under the cursor shows its tooltip. Items split the element width evenly.
- */
 public class UIIcons extends UIClickable<UIIcons>
 {
     protected List<Item> items = new ArrayList<>();
@@ -114,7 +107,7 @@ public class UIIcons extends UIClickable<UIIcons>
         float cellW = this.area.w / (float) count;
         int hovered = this.hover ? this.indexAt(context.mouseX) : -1;
 
-        this.area.render(context.batcher, BBSSettings.deepSurface());
+        this.area.render(context.batcher, BBSColors.inputSurface());
 
         for (int i = 0; i < count; i++)
         {
@@ -126,11 +119,11 @@ public class UIIcons extends UIClickable<UIIcons>
             if (active)
             {
                 Area.SHARED.set(x1, this.area.y, x2 - x1, this.area.h);
-                UIDashboardPanels.renderHighlight(context.batcher, Area.SHARED, Direction.BOTTOM);
+                UIIcon.renderHighlight(context.batcher, Area.SHARED, Direction.BOTTOM);
             }
             else if (cellHover)
             {
-                context.batcher.box(x1, this.area.y, x2, this.area.ey(), BBSSettings.chromeSurface());
+                context.batcher.box(x1, this.area.y, x2, this.area.ey(), BBSColors.a50());
             }
 
             int iconColor = active ? Colors.WHITE : (cellHover ? Colors.LIGHTEST_GRAY : Colors.setA(Colors.WHITE, 0.6F));

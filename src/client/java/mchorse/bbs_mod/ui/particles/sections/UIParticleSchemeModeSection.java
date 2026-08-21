@@ -7,6 +7,7 @@ import mchorse.bbs_mod.ui.framework.elements.buttons.UIIcons;
 import mchorse.bbs_mod.ui.framework.elements.utils.UILabel;
 import mchorse.bbs_mod.ui.particles.UIParticleSchemePanel;
 import mchorse.bbs_mod.ui.utils.UI;
+import mchorse.bbs_mod.ui.utils.UIConstants;
 
 public abstract class UIParticleSchemeModeSection <T extends ParticleComponentBase> extends UIParticleSchemeComponentSection<T>
 {
@@ -19,9 +20,9 @@ public abstract class UIParticleSchemeModeSection <T extends ParticleComponentBa
 
         this.mode = new UIIcons((b) -> this.updateMode(this.mode.getValue()));
         this.fillModes(this.mode);
-        this.modeLabel = UI.label(UIKeys.SNOWSTORM_MODE, 20).labelAnchor(0, 0.5F);
+        this.modeLabel = UI.label(UIKeys.SNOWSTORM_MODE, UIConstants.CONTROL_HEIGHT).labelAnchor(0, 0.5F);
 
-        this.fields.add(UI.row(5, 0, 20, this.modeLabel, this.mode));
+        this.fields.add(UI.row(5, 0, this.modeLabel, this.mode));
     }
 
     @Override

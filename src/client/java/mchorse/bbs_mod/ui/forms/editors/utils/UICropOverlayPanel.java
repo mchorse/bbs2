@@ -4,14 +4,14 @@ import mchorse.bbs_mod.BBSModClient;
 import mchorse.bbs_mod.graphics.texture.Texture;
 import mchorse.bbs_mod.resources.Link;
 import mchorse.bbs_mod.ui.UIKeys;
+import mchorse.bbs_mod.settings.values.misc.ValueVector4f;
 import mchorse.bbs_mod.ui.framework.elements.overlay.UIOverlayPanel;
-import org.joml.Vector4f;
 
 public class UICropOverlayPanel extends UIOverlayPanel
 {
     public UICropEditor cropEditor;
 
-    public UICropOverlayPanel(Link texture, Vector4f crop)
+    public UICropOverlayPanel(Link texture, ValueVector4f crop)
     {
         super(UIKeys.FORMS_CROP_TITLE);
 

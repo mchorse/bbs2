@@ -1,6 +1,5 @@
 package mchorse.bbs_mod;
 
-import java.util.HashSet;
 import mchorse.bbs_mod.data.types.MapType;
 import mchorse.bbs_mod.settings.SettingsBuilder;
 import mchorse.bbs_mod.settings.values.core.ValueLink;
@@ -10,59 +9,59 @@ import mchorse.bbs_mod.settings.values.numeric.ValueFloat;
 import mchorse.bbs_mod.settings.values.numeric.ValueInt;
 import mchorse.bbs_mod.settings.values.ui.ValueColors;
 import mchorse.bbs_mod.settings.values.ui.ValueEditorLayout;
+import mchorse.bbs_mod.settings.values.ui.ValueGizmoElements;
 import mchorse.bbs_mod.settings.values.ui.ValueLanguage;
 import mchorse.bbs_mod.settings.values.ui.ValueOnionSkin;
-import mchorse.bbs_mod.settings.values.ui.ValueOrder;
+import mchorse.bbs_mod.settings.values.ui.ValueSections;
 import mchorse.bbs_mod.settings.values.ui.ValueStringKeys;
 import mchorse.bbs_mod.ui.utils.icons.Icons;
 import mchorse.bbs_mod.utils.MathUtils;
 import mchorse.bbs_mod.utils.colors.Colors;
 import mchorse.bbs_mod.utils.keyframes.KeyframeShape;
 
-public class BBSSettings {
-
+public class BBSSettings
+{
 	public static final String DEFAULT_FFMPEG_ARGUMENTS = "-f rawvideo -pix_fmt bgr24 -s %WIDTH%x%HEIGHT% -r %FPS% -i - -vf %FILTERS% -c:v libx264 -preset ultrafast -tune zerolatency -qp 18 -pix_fmt yuv420p %NAME%.mp4";
 	public static final String DEFAULT_AUDIO_FFMPEG_ARGUMENTS = "-f rawvideo -pix_fmt bgr24 -s %WIDTH%x%HEIGHT% -r %FPS% -i - -i %AUDIO_TRACK% -vf %FILTERS% -c:v libx264 -preset ultrafast -tune zerolatency -qp 18 -pix_fmt yuv420p -c:a aac -b:a 128k -shortest %NAME%.mp4";
 
 	public static ValueColors favoriteColors;
-	public static ValueColors recentColors;
-	public static ValueStringKeys disabledSheets;
 	public static ValueStringKeys disabledMorphFormCategories;
+	public static ValueSections sectionStates;
 	public static ValueLanguage language;
 	public static ValueInt primaryColor;
+	public static ValueInt secondaryColor;
 	public static ValueInt stencilHighlightColor;
+	public static ValueBoolean hideTooltips;
+	public static ValueBoolean hideShadows;
 	public static ValueBoolean enableTrackpadIncrements;
 	public static ValueBoolean enableTrackpadScrolling;
 	public static ValueInt userIntefaceScale;
-	public static ValueInt theme;
 	public static ValueFloat fov;
-	public static ValueBoolean hsvColorPicker;
 	public static ValueBoolean forceQwerty;
 	public static ValueBoolean freezeModels;
+	public static ValueBoolean disableSmartCulling;
 	public static ValueBoolean morphingFocusSearch;
 	public static ValueFloat axesScale;
 	public static ValueFloat axesThickness;
 	public static ValueBoolean axesKeepScreenSize;
-	public static ValueBoolean rotate3dSphere;
+	public static ValueGizmoElements gizmoElements;
 	public static ValueInt rotate3dSphereMode;
-	public static ValueBoolean rotateHideRings;
 	public static ValueBoolean hideInactiveHandles;
 	public static ValueFloat snapTranslate;
 	public static ValueFloat snapRotate;
 	public static ValueFloat snapScale;
 	public static ValueBoolean uniformScale;
 	public static ValueBoolean clickSound;
+	public static ValueBoolean editorTabBar;
 	public static ValueBoolean gizmos;
 	public static ValueInt transformSpace;
-	public static ValueBoolean transformHotkeys3dRay;
 	public static ValueBoolean poseMirrorEdit;
 	public static ValueBoolean poseAlternateInvert;
 	public static ValueBoolean poseShowDisabledBones;
-	public static ValueOrder translateHotkeyOrder;
-	public static ValueOrder scaleHotkeyOrder;
-	public static ValueOrder rotateHotkeyOrder;
 	public static ValueFloat trackballSensitivity;
 
+	public static ValueBoolean helpButton;
+	public static ValueBoolean welcomeShown;
 	public static ValueBoolean enableCursorRendering;
 	public static ValueBoolean enableMouseButtonRendering;
 	public static ValueBoolean enableKeystrokeRendering;
@@ -92,6 +91,7 @@ public class BBSSettings {
 	public static ValueInt videoHeight;
 	public static ValueInt videoFrameRate;
 	public static ValueBoolean videoLimitFrameRate;
+	public static ValueBoolean videoWaitChunks;
 	public static ValueString videoExportPath;
 	public static ValueBoolean videoExportAudio;
 	public static ValueBoolean videoMuteAudioWhileRender;
@@ -112,11 +112,9 @@ public class BBSSettings {
 	public static ValueBoolean editorRuleOfThirds;
 	public static ValueBoolean editorCenterLines;
 	public static ValueBoolean editorCrosshair;
-	public static ValueBoolean editorSeconds;
 	public static ValueBoolean editorTimelineGrid;
 	public static ValueInt editorPeriodicSave;
 	public static ValueBoolean editorHorizontalFlight;
-	public static ValueBoolean editorOrbitMovementRequiresFlight;
 	public static ValueBoolean editorOrbitCenterMarker;
 	public static ValueBoolean editorOrbitTeleportOnSwitch;
 	public static ValueFloat editorCameraSmoothness;
@@ -127,21 +125,18 @@ public class BBSSettings {
 	public static ValueBoolean editorSnapToMarkers;
 	public static ValueBoolean editorClipPreview;
 	public static ValueBoolean editorRewind;
-	public static ValueBoolean editorHorizontalClipEditor;
 	public static ValueBoolean editorMinutesBackup;
-	public static ValueBoolean editorResizablePanels;
 	public static ValueInt editorTrackWidth;
 	public static ValueInt keyframeDefaultShape;
+	public static ValueBoolean keyframeTooltip;
 	public static ValueInt editorPreviewSizeMode;
 	public static ValueInt editorPreviewCustomWidth;
 	public static ValueInt editorPreviewCustomHeight;
 	public static ValueFloat editorPreviewResolutionScale;
-	public static ValueBoolean editorClipAutoName;
 
 	public static ValueFloat recordingCountdown;
 	public static ValueBoolean recordingSwipeDamage;
 	public static ValueBoolean recordingOverlays;
-	public static ValueInt recordingPoseTransformOverlays;
 	public static ValueBoolean recordingCameraPreview;
 
 	public static ValueBoolean renderAllModelBlocks;
@@ -151,10 +146,10 @@ public class BBSSettings {
 
 	public static ValueBoolean damageControl;
 
-	public static ValueFloat backgroundBrightness;
-	public static ValueBoolean interfaceShadows;
-
 	public static ValueBoolean shaderCurvesEnabled;
+	public static ValueBoolean shaderCurvesAllFloats;
+
+	public static ValueBoolean particlesDepthSorting;
 
 	public static ValueBoolean audioWaveformVisibleInPreview;
 	public static ValueBoolean audioWaveformVisibleInKeyframes;
@@ -167,152 +162,6 @@ public class BBSSettings {
 
 	public static ValueString cdnUrl;
 	public static ValueString cdnToken;
-
-	private static final int LIGHT_THEME = 0;
-	private static final int DARK_THEME = 1;
-	private static final int DEFAULT_THEME = DARK_THEME;
-	private static final float DEFAULT_BACKGROUND_BRIGHTNESS = 1F;
-	private static final float MIN_BACKGROUND_BRIGHTNESS = 0.5F;
-	private static final float MAX_BACKGROUND_BRIGHTNESS = 1.5F;
-	private static final float IDENTITY_BRIGHTNESS = 1F;
-	private static final float BRIGHTNESS_EPSILON = 0.001F;
-	private static final int DEFAULT_PRIMARY_COLOR = 0xff3242;
-	private static final int LIGHT_CHROME_SURFACE = 0xffe6e9ef;
-	private static final int DARK_CHROME_SURFACE = 0xff111316;
-	private static final int LIGHT_BASE_SURFACE = 0xfff1f4f8;
-	private static final int DARK_BASE_SURFACE = 0xff171a1f;
-	private static final int LIGHT_RAISED_SURFACE = 0xfff8fafd;
-	private static final int DARK_RAISED_SURFACE = 0xff1d2127;
-	private static final int LIGHT_DEEP_SURFACE = 0xffdee4ed;
-	private static final int DARK_DEEP_SURFACE = 0xff0f1217;
-	private static final int LIGHT_DIVIDER_COLOR = 0xffc2cbd8;
-	private static final int DARK_DIVIDER_COLOR = 0xff30353d;
-
-	public static int primaryColor()
-	{
-		return primaryColor(Colors.A50);
-	}
-
-	public static int primaryColor(int alpha)
-	{
-		return withAlpha(primaryColor.get(), alpha);
-	}
-
-	public static boolean isLightTheme()
-	{
-		return theme != null && theme.get() == LIGHT_THEME;
-	}
-
-	private static int withAlpha(int color, int alpha)
-	{
-		return (color & Colors.RGB) | alpha;
-	}
-
-	private static int getThemeColor(int lightColor, int darkColor)
-	{
-		return isLightTheme() ? lightColor : darkColor;
-	}
-
-	private static float getBackgroundBrightnessFactor()
-	{
-		return backgroundBrightness == null ? DEFAULT_BACKGROUND_BRIGHTNESS : backgroundBrightness.get();
-	}
-
-	private static int applyBackgroundBrightness(int color)
-	{
-		float brightness = MathUtils.clamp(getBackgroundBrightnessFactor(), MIN_BACKGROUND_BRIGHTNESS, MAX_BACKGROUND_BRIGHTNESS);
-
-		if (Math.abs(brightness - IDENTITY_BRIGHTNESS) < BRIGHTNESS_EPSILON)
-		{
-			return color;
-		}
-
-		int a = color & 0xff000000;
-		int r = (color >> 16) & 0xff;
-		int g = (color >> 8) & 0xff;
-		int b = color & 0xff;
-
-		if (brightness < 1F)
-		{
-			r = Math.round(r * brightness);
-			g = Math.round(g * brightness);
-			b = Math.round(b * brightness);
-		}
-		else
-		{
-			float factor = brightness - 1F;
-
-			r += Math.round((255 - r) * factor);
-			g += Math.round((255 - g) * factor);
-			b += Math.round((255 - b) * factor);
-		}
-
-		r = MathUtils.clamp(r, 0, 255);
-		g = MathUtils.clamp(g, 0, 255);
-		b = MathUtils.clamp(b, 0, 255);
-
-		return a | (r << 16) | (g << 8) | b;
-	}
-
-	private static int getThemeSurface(int lightColor, int darkColor)
-	{
-		return applyBackgroundBrightness(getThemeColor(lightColor, darkColor));
-	}
-
-	public static int chromeSurface()
-	{
-		return getThemeSurface(LIGHT_CHROME_SURFACE, DARK_CHROME_SURFACE);
-	}
-
-	public static int baseSurface()
-	{
-		return getThemeSurface(LIGHT_BASE_SURFACE, DARK_BASE_SURFACE);
-	}
-
-	public static int raisedSurface()
-	{
-		return getThemeSurface(LIGHT_RAISED_SURFACE, DARK_RAISED_SURFACE);
-	}
-
-	public static int deepSurface()
-	{
-		return getThemeSurface(LIGHT_DEEP_SURFACE, DARK_DEEP_SURFACE);
-	}
-
-	public static int dividerColor()
-	{
-		return getThemeColor(LIGHT_DIVIDER_COLOR, DARK_DIVIDER_COLOR);
-	}
-
-	public static int color(int color, int alpha)
-	{
-		return withAlpha(color, alpha);
-	}
-
-	public static int accentOverlay(int alpha)
-	{
-		return primaryColor(alpha);
-	}
-
-	/**
-	 * Render-scoped: the film editor sets this so its inputs stay light on its dark panels.
-	 */
-	public static boolean lightInputs = false;
-
-	public static int inputSurface()
-	{
-		return lightInputs ? raisedSurface() : deepSurface();
-	}
-
-	public static int panelShadowOpaqueColor()
-	{
-		return Colors.A25 | primaryColor.get();
-	}
-
-	public static int panelShadowTransparentColor()
-	{
-		return Colors.setA(primaryColor.get(), 0F);
-	}
 
 	public static int getDefaultDuration()
 	{
@@ -343,16 +192,6 @@ public class BBSSettings {
 		return 1F;
 	}
 
-	public static boolean isHorizontalClipEditorEffective()
-	{
-		return editorHorizontalClipEditor.get();
-	}
-
-	/**
-	 * Returns the user-configured default shape for newly created keyframes. Falls back to
-	 * {@link KeyframeShape#SQUARE} before settings are registered or if the stored ordinal
-	 * is out of range (e.g. after the enum shrinks in a future version).
-	 */
 	public static KeyframeShape getDefaultKeyframeShape()
 	{
 		if (keyframeDefaultShape == null)
@@ -366,125 +205,61 @@ public class BBSSettings {
 		return index >= 0 && index < values.length ? values[index] : KeyframeShape.SQUARE;
 	}
 
-	public static boolean migrateLegacySettings(MapType root)
-	{
-		MapType appearance = root.getMap("appearance");
-		MapType personalization = root.getMap("personalization");
-		boolean migrated = false;
-
-		migrated |= migrateLegacyValue(appearance, personalization, "primary_color");
-		migrated |= migrateLegacyValue(appearance, personalization, "tooltip_style", "theme");
-		migrated |= migrateLegacyValue(appearance, personalization, "track_width");
-		migrated |= migrateLegacyValue(appearance, personalization, "keyframe_default_shape");
-
-		if (migrated)
-		{
-			root.put("personalization", personalization);
-		}
-
-		return migrated;
-	}
-
-	private static boolean migrateLegacyValue(MapType oldCategory, MapType newCategory, String key)
-	{
-		return migrateLegacyValue(oldCategory, newCategory, key, key);
-	}
-
-	private static boolean migrateLegacyValue(MapType oldCategory, MapType newCategory, String oldKey, String newKey)
-	{
-		if (newCategory.has(newKey) || !oldCategory.has(oldKey))
-		{
-			return false;
-		}
-
-		newCategory.put(newKey, oldCategory.get(oldKey).copy());
-
-		return true;
-	}
-
 	public static void register(SettingsBuilder builder)
 	{
-		HashSet<String> defaultFilters = new HashSet<>();
-
-		defaultFilters.add("item_off_hand");
-		defaultFilters.add("item_head");
-		defaultFilters.add("item_chest");
-		defaultFilters.add("item_legs");
-		defaultFilters.add("item_feet");
-		defaultFilters.add("vX");
-		defaultFilters.add("vY");
-		defaultFilters.add("vZ");
-		defaultFilters.add("grounded");
-		defaultFilters.add("stick_rx");
-		defaultFilters.add("stick_ry");
-		defaultFilters.add("trigger_l");
-		defaultFilters.add("trigger_r");
-		defaultFilters.add("extra1_x");
-		defaultFilters.add("extra1_y");
-		defaultFilters.add("extra2_x");
-		defaultFilters.add("extra2_y");
-
 		builder.category("appearance", Icons.LAYOUT);
 		builder.register(language = new ValueLanguage("language"));
 		enableTrackpadIncrements = builder.getBoolean("trackpad_increments", false);
 		enableTrackpadScrolling = builder.getBoolean("trackpad_scrolling", false);
 		userIntefaceScale = builder.getInt("ui_scale", 2, 0, 4);
 		fov = builder.getFloat("fov", 40, 0, 180);
-		hsvColorPicker = builder.getBoolean("hsv_color_picker", true);
 		forceQwerty = builder.getBoolean("force_qwerty", false);
 		freezeModels = builder.getBoolean("freeze_models", false);
+		disableSmartCulling = builder.getBoolean("disable_smart_culling", false);
 		morphingFocusSearch = builder.getBoolean("morphing_focus_search", false);
 		uniformScale = builder.getBoolean("uniform_scale", false);
 		clickSound = builder.getBoolean("click_sound", false);
+		editorTabBar = builder.getBoolean("tab_bar", true);
 		favoriteColors = new ValueColors("favorite_colors");
-		recentColors = new ValueColors("recent_colors");
-		disabledSheets = new ValueStringKeys("disabled_sheets");
-		disabledSheets.set(defaultFilters);
 		builder.register(favoriteColors);
-		builder.register(recentColors);
-		builder.register(disabledSheets);
 		disabledMorphFormCategories = new ValueStringKeys("disabled_morph_form_categories");
 		builder.register(disabledMorphFormCategories);
-		editorClipAutoName = builder.getBoolean("clip_auto_name", true);
+		keyframeTooltip = builder.getBoolean("keyframe_tooltip", true);
 
 		builder.category("personalization", Icons.COLOR);
-		backgroundBrightness = builder.getFloat("background_brightness", DEFAULT_BACKGROUND_BRIGHTNESS, MIN_BACKGROUND_BRIGHTNESS, MAX_BACKGROUND_BRIGHTNESS);
-		interfaceShadows = builder.getBoolean("interface_shadows", true);
-		primaryColor = builder.getInt("primary_color", DEFAULT_PRIMARY_COLOR).color();
+		primaryColor = builder.getInt("primary_color", BBSColors.DEFAULT_PRIMARY_COLOR).color();
+		secondaryColor = builder.getInt("secondary_color", BBSColors.DEFAULT_SECONDARY_COLOR).color();
 		stencilHighlightColor = builder.getInt("stencil_highlight_color", 0x2EFFFFFF).colorAlpha();
-		theme = builder.getInt("theme", DEFAULT_THEME);
 		editorTrackWidth = builder.getInt("track_width", 2, 1, 10);
 		keyframeDefaultShape = builder.getInt("keyframe_default_shape", 0, 0, KeyframeShape.values().length - 1);
+		hideTooltips = builder.getBoolean("hide_tooltips", false);
+		hideShadows = builder.getBoolean("hide_shadows", false);
 
 		builder.category("transformation", Icons.SCALE);
 		gizmos = builder.getBoolean("gizmos", true);
 		axesScale = builder.getFloat("axes_scale", 3F, 0F, 10F);
 		axesThickness = builder.getFloat("axes_thickness", 0.5F, 0.25F, 3F);
 		axesKeepScreenSize = builder.getBoolean("axes_keep_screen_size", true);
-		rotate3dSphere = builder.getBoolean("rotate_3d_sphere", true);
-		rotate3dSphereMode = builder.getInt("rotate_3d_sphere_mode", 0);
-		rotateHideRings = builder.getBoolean("rotate_hide_rings", false);
+		gizmoElements = new ValueGizmoElements("gizmo_elements");
+		builder.register(gizmoElements);
+		rotate3dSphereMode = builder.getInt("rotate_3d_sphere_mode", 1);
 		hideInactiveHandles = builder.getBoolean("hide_inactive_handles", true);
 		snapTranslate = builder.getFloat("snap_translate", 1F, 0.001F, 100F);
 		snapRotate = builder.getFloat("snap_rotate", 5F, 0.001F, 90F);
 		snapScale = builder.getFloat("snap_scale", 0.1F, 0.001F, 10F);
 		transformSpace = builder.getInt("space", 0, 0, 2);
 		transformSpace.invisible();
-		transformHotkeys3dRay = builder.getBoolean("hotkeys_3d_ray", true);
 		poseMirrorEdit = builder.getBoolean("pose_mirror_edit", false);
 		poseMirrorEdit.invisible();
 		poseAlternateInvert = builder.getBoolean("pose_alternate_invert", false);
 		poseAlternateInvert.invisible();
 		poseShowDisabledBones = builder.getBoolean("pose_show_disabled_bones", false);
-		translateHotkeyOrder = new ValueOrder("translate_hotkey_order", "screen", "x", "y", "z");
-		builder.register(translateHotkeyOrder);
-		scaleHotkeyOrder = new ValueOrder("scale_hotkey_order", "x", "y", "z");
-		builder.register(scaleHotkeyOrder);
-		rotateHotkeyOrder = new ValueOrder("rotate_hotkey_order", "view", "sphere", "x", "y", "z");
-		builder.register(rotateHotkeyOrder);
 		trackballSensitivity = builder.getFloat("trackball_sensitivity", 1F, 0.05F, 2F);
 
 		builder.category("tutorials", Icons.HELP);
+		helpButton = builder.getBoolean("help_button", true);
+		welcomeShown = builder.getBoolean("welcome_shown", false);
+		welcomeShown.invisible();
 		enableCursorRendering = builder.getBoolean("cursor", false);
 		enableMouseButtonRendering = builder.getBoolean("mouse_buttons", false);
 		enableKeystrokeRendering = builder.getBoolean("keystrokes", false);
@@ -519,6 +294,7 @@ public class BBSSettings {
 		videoHeight = builder.getInt("height", 720, 2, 8096);
 		videoFrameRate = builder.getInt("frame_rate", 60, 10, 1000);
 		videoLimitFrameRate = builder.getBoolean("limit_frame_rate", false);
+		videoWaitChunks = builder.getBoolean("wait_chunks", true);
 		videoExportPath = builder.getString("export_path", "");
 		videoExportAudio = builder.getBoolean("audio", false);
 		videoMuteAudioWhileRender = builder.getBoolean("mute_audio_while_render", false);
@@ -534,42 +310,41 @@ public class BBSSettings {
 		builder.category("editor", Icons.EDITOR);
 		editorCameraSpeed = builder.getFloat("speed", 1F, 0.1F, 100F);
 		editorCameraAngleSpeed = builder.getFloat("angle_speed", 1F, 0.1F, 100F);
+		editorHorizontalFlight = builder.getBoolean("horizontal_flight", false);
+		editorCameraSmoothness = builder.getFloat("camera_smoothness", 0.1F, 0F, 0.95F);
+		editorCameraMode = builder.getInt("camera_mode", 0, 0, 4);
+		editorCameraMode.invisible();
+		editorPlayerFollowsCamera = builder.getBoolean("player_follows_camera", false);
 		duration = builder.getInt("duration", 30, 1, 1000);
+		editorSnapToMarkers = builder.getBoolean("snap_to_markers", false);
+		editorClipPreview = builder.getBoolean("clip_preview", true);
+
+		builder.category("film_editor", Icons.FILM);
 		editorJump = builder.getInt("jump", 5, 1, 1000);
 		editorLoop = builder.getBoolean("loop", false);
+		editorTimelineGrid = builder.getBoolean("timeline_grid", false);
+		editorPeriodicSave = builder.getInt("periodic_save", 60, 0, 3600);
+		editorMinutesBackup = builder.getBoolean("minutes_backup", true);
+		builder.register(editorLayoutSettings = new ValueEditorLayout("layout"));
+		editorRewind = builder.getBoolean("rewind", true);
+		editorOrbitCenterMarker = builder.getBoolean("orbit_center_marker", false);
+		editorOrbitTeleportOnSwitch = builder.getBoolean("orbit_teleport_on_switch", true);
+
+		builder.category("film_preview", Icons.LANDSCAPE);
 		editorGuidesColor = builder.getInt("guides_color", 0xcccc0000).colorAlpha();
 		editorRuleOfThirds = builder.getBoolean("rule_of_thirds", false);
 		editorCenterLines = builder.getBoolean("center_lines", false);
 		editorCrosshair = builder.getBoolean("crosshair", false);
-		editorSeconds = builder.getBoolean("seconds", false);
-		editorTimelineGrid = builder.getBoolean("timeline_grid", false);
-		editorPeriodicSave = builder.getInt("periodic_save", 60, 0, 3600);
-		editorHorizontalFlight = builder.getBoolean("horizontal_flight", false);
-		editorOrbitMovementRequiresFlight = builder.getBoolean("orbit_movement_requires_flight", true);
-		editorOrbitCenterMarker = builder.getBoolean("orbit_center_marker", false);
-		editorOrbitTeleportOnSwitch = builder.getBoolean("orbit_teleport_on_switch", true);
-		editorCameraSmoothness = builder.getFloat("camera_smoothness", 0.1F, 0F, 0.95F);
-		editorCameraMode = builder.getInt("camera_mode", 0, 0, 5);
-		editorCameraMode.invisible();
-		editorPlayerFollowsCamera = builder.getBoolean("player_follows_camera", false);
-		builder.register(editorLayoutSettings = new ValueEditorLayout("layout"));
 		builder.register(editorOnionSkin = new ValueOnionSkin("onion_skin"));
-		editorSnapToMarkers = builder.getBoolean("snap_to_markers", false);
-		editorClipPreview = builder.getBoolean("clip_preview", true);
-		editorRewind = builder.getBoolean("rewind", true);
-		editorHorizontalClipEditor = builder.getBoolean("horizontal_clip_editor", true);
-		editorMinutesBackup = builder.getBoolean("minutes_backup", true);
-		editorResizablePanels = builder.getBoolean("resizable_panels", true);
 		editorPreviewSizeMode = builder.getInt("preview_size_mode", 0, 0, 2);
 		editorPreviewCustomWidth = builder.getInt("preview_custom_width", 1280, 2, 16384);
 		editorPreviewCustomHeight = builder.getInt("preview_custom_height", 720, 2, 16384);
 		editorPreviewResolutionScale = builder.getFloat("preview_resolution_scale", 2F, 1F, 3F);
 
-		builder.category("recording", Icons.FILM);
+		builder.category("recording", Icons.SPHERE);
 		recordingCountdown = builder.getFloat("countdown", 1.5F, 0F, 30F);
 		recordingSwipeDamage = builder.getBoolean("swipe_damage", false);
 		recordingOverlays = builder.getBoolean("overlays", true);
-		recordingPoseTransformOverlays = builder.getInt("pose_transform_overlays", 0, 0, 42);
 		recordingCameraPreview = builder.getBoolean("camera_preview", true);
 
 		builder.category("model_blocks", Icons.BLOCK);
@@ -584,6 +359,10 @@ public class BBSSettings {
 
 		builder.category("shader_curves", Icons.CURVES);
 		shaderCurvesEnabled = builder.getBoolean("enabled", true);
+		shaderCurvesAllFloats = builder.getBoolean("all_floats", true);
+
+		builder.category("particles", Icons.PARTICLE);
+		particlesDepthSorting = builder.getBoolean("depth_sorting", false);
 
 		builder.category("audio", Icons.SOUND);
 		audioWaveformVisibleInPreview = builder.getBoolean("waveform_visible_preview", true);
@@ -598,5 +377,51 @@ public class BBSSettings {
 		builder.category("cdn", Icons.SERVER);
 		cdnUrl = builder.getString("url", "");
 		cdnToken = builder.getString("token", "");
+	}
+
+	public static void registerSections(SettingsBuilder builder)
+	{
+		builder.getSettings().invisible();
+
+		builder.category("sections", Icons.LAYOUT);
+		sectionStates = new ValueSections("states");
+		builder.register(sectionStates);
+	}
+
+	/* Migration */
+
+	public static boolean migrateLegacySettings(MapType root)
+	{
+		MapType appearance = root.getMap("appearance");
+		MapType personalization = root.getMap("personalization");
+		boolean migrated = false;
+
+		migrated |= migrateLegacyValue(appearance, personalization, "primary_color");
+		migrated |= migrateLegacyValue(appearance, personalization, "track_width");
+		migrated |= migrateLegacyValue(appearance, personalization, "keyframe_default_shape");
+
+		if (migrated)
+		{
+			root.put("personalization", personalization);
+		}
+
+		return migrated;
+	}
+
+	private static boolean migrateLegacyValue(MapType oldCategory, MapType newCategory, String key)
+	{
+		return migrateLegacyValue(oldCategory, newCategory, key, key);
+	}
+
+	private static boolean migrateLegacyValue(MapType oldCategory, MapType newCategory, String oldKey, String newKey)
+	{
+		if (newCategory.has(newKey) || !oldCategory.has(oldKey))
+		{
+			return false;
+		}
+
+		newCategory.put(newKey, oldCategory.get(oldKey).copy());
+
+		return true;
 	}
 }

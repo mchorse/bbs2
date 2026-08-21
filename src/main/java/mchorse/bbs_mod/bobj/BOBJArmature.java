@@ -3,7 +3,6 @@ package mchorse.bbs_mod.bobj;
 import org.joml.Matrix4f;
 
 import java.util.ArrayList;
-import java.util.Collections;
 import java.util.Comparator;
 import java.util.HashMap;
 import java.util.List;
@@ -73,6 +72,21 @@ public class BOBJArmature
                 }
             }
 
+            /* Cache each bone's indented bone-list label, now that the parent links exist. */
+            for (BOBJBone bone : this.bones.values())
+            {
+                int depth = 0;
+                BOBJBone parent = bone.parentBone;
+
+                while (parent != null && depth < 256)
+                {
+                    depth += 1;
+                    parent = parent.parentBone;
+                }
+
+                bone.displayName = " ".repeat(depth) + bone.name;
+            }
+
             /* Sort bones according to their index */
             this.orderedBones.sort(Comparator.comparingInt((o) -> o.index));
 
@@ -90,20 +104,5 @@ public class BOBJArmature
         {
             this.matrices[bone.index] = bone.compute();
         }
-    }
-
-    public void copyOrder(BOBJArmature armature)
-    {
-        for (BOBJBone bone : armature.orderedBones)
-        {
-            BOBJBone thisBone = this.bones.get(bone.name);
-
-            if (thisBone != null)
-            {
-                thisBone.index = bone.index;
-            }
-        }
-
-        Collections.sort(this.orderedBones, (o1, o2) -> o1.index - o2.index);
     }
 }

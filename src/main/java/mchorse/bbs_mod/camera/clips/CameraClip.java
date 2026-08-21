@@ -5,6 +5,7 @@ import mchorse.bbs_mod.camera.data.Position;
 import mchorse.bbs_mod.utils.clips.Clip;
 import mchorse.bbs_mod.utils.clips.ClipContext;
 import mchorse.bbs_mod.utils.interps.Lerps;
+import mchorse.bbs_mod.utils.keyframes.AnimationEvaluator;
 
 public abstract class CameraClip extends Clip
 {
@@ -18,6 +19,8 @@ public abstract class CameraClip extends Clip
     {
         int duration = this.duration.get();
 
+        AnimationEvaluator.evaluate(this, duration);
+
         this.applyClip(context.setup(this.tick.get() + duration, duration, 0, 0), position);
     }
 
@@ -28,9 +31,11 @@ public abstract class CameraClip extends Clip
             return;
         }
 
+        AnimationEvaluator.evaluate(this, context.relativeTick + context.transition);
+
         float factor = this.envelope.factorEnabled(this.duration.get(), context.relativeTick + context.transition);
 
-        if (factor == 1)
+        if (factor == 1F)
         {
             this.applyClip(context, position);
         }

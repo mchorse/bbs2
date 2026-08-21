@@ -8,9 +8,6 @@ import java.util.HashSet;
 import java.util.Set;
 import java.util.function.Supplier;
 
-/**
- * Folder based manager
- */
 public abstract class FolderManager <T extends ValueGroup> implements IManager<T>
 {
     protected Supplier<File> folder;
@@ -62,9 +59,6 @@ public abstract class FolderManager <T extends ValueGroup> implements IManager<T
         return file != null && file.delete();
     }
 
-    /**
-     * Add a folder.
-     */
     public boolean addFolder(String path)
     {
         File folder = this.getFolder(this.normalizePath(path));
@@ -78,7 +72,7 @@ public abstract class FolderManager <T extends ValueGroup> implements IManager<T
     }
 
     /**
-     * Rename given folder to another name. From and to arguments expect trailing slashes!
+     * From and to arguments expect trailing slashes!
      */
     public boolean renameFolder(String from, String to)
     {
@@ -99,7 +93,7 @@ public abstract class FolderManager <T extends ValueGroup> implements IManager<T
     }
 
     /**
-     * Delete given folder. It only works if the folder is empty.
+     * It only works if the folder is empty.
      */
     public boolean deleteFolder(String path)
     {

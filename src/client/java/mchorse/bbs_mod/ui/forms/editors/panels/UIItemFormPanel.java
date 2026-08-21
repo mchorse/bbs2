@@ -22,7 +22,8 @@ public class UIItemFormPanel extends UIFormPanel<ItemForm>
     {
         super(editor);
 
-        this.color = new UIColor((c) -> this.form.color.set(Color.rgba(c))).withAlpha();
+        this.color = new UIColor((c) -> this.setValue(this.form.color, Color.rgba(c))).withAlpha();
+        this.animate(this.color, () -> this.form.color);
         this.modelTransform = new UIButton(IKey.EMPTY, (b) ->
         {
             this.getContext().replaceContextMenu((menu) ->
@@ -41,7 +42,8 @@ public class UIItemFormPanel extends UIFormPanel<ItemForm>
             });
         });
 
-        this.itemStackEditor = new UIItemStack((itemStack) -> this.form.stack.set(itemStack.copy()));
+        this.itemStackEditor = new UIItemStack((itemStack) -> this.setValue(this.form.stack, itemStack.copy()));
+        this.animate(this.itemStackEditor, () -> this.form.stack, this.itemStackEditor::isOpened, this.itemStackEditor::setStack);
 
         this.options.add(this.color, UI.label(UIKeys.FORMS_EDITORS_ITEM_TRANSFORMS), this.modelTransform, this.itemStackEditor);
     }
@@ -58,8 +60,6 @@ public class UIItemFormPanel extends UIFormPanel<ItemForm>
     {
         super.startEdit(form);
 
-        this.color.setColor(form.color.get().getARGBColor());
         this.modelTransform.label = IKey.constant(form.modelTransform.get().asString());
-        this.itemStackEditor.setStack(form.stack.get());
     }
 }

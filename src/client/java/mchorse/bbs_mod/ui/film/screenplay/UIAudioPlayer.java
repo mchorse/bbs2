@@ -1,5 +1,6 @@
 package mchorse.bbs_mod.ui.film.screenplay;
 
+import mchorse.bbs_mod.BBSColors;
 import mchorse.bbs_mod.BBSSettings;
 import mchorse.bbs_mod.audio.ColorCode;
 import mchorse.bbs_mod.audio.SoundBuffer;
@@ -137,7 +138,7 @@ public class UIAudioPlayer extends UIElement implements IUITreeEventListener
 
             context.batcher.box(x, this.area.y, x + 1, this.area.ey(), Colors.CURSOR);
 
-            int color = BBSSettings.primaryColor(Colors.A50);
+            int color = BBSColors.primaryColor(Colors.A50);
             String label = String.format("%.1f/%.1f", this.player.getPlaybackPosition(), this.player.getBuffer().getDuration());
             FontRenderer font = context.batcher.getFont();
 

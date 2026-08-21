@@ -12,7 +12,6 @@ import mchorse.bbs_mod.utils.resources.MultiLinkThread;
 import mchorse.bbs_mod.utils.resources.Pixels;
 import mchorse.bbs_mod.utils.watchdog.IWatchDogListener;
 import mchorse.bbs_mod.utils.watchdog.WatchDogEvent;
-import org.lwjgl.opengl.GL11;
 
 import java.io.InputStream;
 import java.nio.file.Path;
@@ -67,7 +66,7 @@ public class TextureManager implements IWatchDogListener
                 pixels.rewindBuffer();
 
                 Texture texture = new Texture();
-                texture.setFilter(GL11.GL_NEAREST);
+                texture.setFilter(TextureFilter.NEAREST);
                 texture.uploadTexture(pixels);
                 texture.unbind();
 
@@ -138,10 +137,10 @@ public class TextureManager implements IWatchDogListener
 
     public Texture createTexture(Link link)
     {
-        return this.createTexture(link, GL11.GL_NEAREST);
+        return this.createTexture(link, TextureFilter.NEAREST);
     }
 
-    public Texture createTexture(Link link, int filter)
+    public Texture createTexture(Link link, TextureFilter filter)
     {
         Texture texture = this.textures.get(link);
 
@@ -186,15 +185,15 @@ public class TextureManager implements IWatchDogListener
 
     public Texture getTexture(Link link)
     {
-        return this.getTexture(link, GL11.GL_NEAREST);
+        return this.getTexture(link, TextureFilter.NEAREST);
     }
 
-    public Texture getTexture(Link link, int filter)
+    public Texture getTexture(Link link, TextureFilter filter)
     {
         return this.getTexture(link, filter, false);
     }
 
-    public Texture getTexture(Link link, int filter, boolean silent)
+    public Texture getTexture(Link link, TextureFilter filter, boolean silent)
     {
         Texture texture = this.get(link);
 

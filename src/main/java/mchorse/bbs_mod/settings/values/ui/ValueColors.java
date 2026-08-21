@@ -63,7 +63,7 @@ public class ValueColors extends BaseValue
             return;
         }
 
-        ListType list = (ListType) data;
+        ListType list = data.asList();
 
         for (BaseType color : list)
         {

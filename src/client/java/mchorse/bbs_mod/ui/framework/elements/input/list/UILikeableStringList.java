@@ -350,9 +350,14 @@ public class UILikeableStringList extends UIStringList
     @Override
     public void update()
     {
-        int size = this.showOnlyLiked ? this.getVisibleElementCount() : this.list.size();
-        
-        this.scroll.setSize(size);
-        this.scroll.clamp();
+        if (this.showOnlyLiked && !this.isFiltering())
+        {
+            this.scroll.setSize(this.getVisibleElementCount());
+            this.scroll.clamp();
+
+            return;
+        }
+
+        super.update();
     }
 }

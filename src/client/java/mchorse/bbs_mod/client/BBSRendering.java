@@ -6,26 +6,31 @@ import mchorse.bbs_mod.BBSModClient;
 import mchorse.bbs_mod.BBSSettings;
 import mchorse.bbs_mod.blocks.entities.ModelBlockEntity;
 import mchorse.bbs_mod.camera.clips.misc.CurveClip;
-import mchorse.bbs_mod.camera.clips.misc.SubtitleClip;
 import mchorse.bbs_mod.camera.controller.CameraWorkCameraController;
 import mchorse.bbs_mod.camera.controller.PlayCameraController;
 import mchorse.bbs_mod.events.ModelBlockEntityUpdateCallback;
+import mchorse.bbs_mod.film.BaseFilmController;
+import mchorse.bbs_mod.film.ReplayTrajectory;
+import mchorse.bbs_mod.film.WorldFilmController;
 import mchorse.bbs_mod.forms.renderers.utils.RecolorVertexConsumer;
 import mchorse.bbs_mod.graphics.texture.Texture;
+import mchorse.bbs_mod.graphics.texture.TextureFilter;
 import mchorse.bbs_mod.graphics.texture.TextureFormat;
 import mchorse.bbs_mod.ui.UIKeys;
 import mchorse.bbs_mod.ui.dashboard.UIDashboard;
+import mchorse.bbs_mod.ui.film.UIClipDataRenderer;
 import mchorse.bbs_mod.ui.film.UIFilmPanel;
-import mchorse.bbs_mod.ui.film.UISubtitleRenderer;
 import mchorse.bbs_mod.ui.framework.UIBaseMenu;
 import mchorse.bbs_mod.ui.framework.UIScreen;
 import mchorse.bbs_mod.ui.framework.elements.utils.Batcher2D;
 import mchorse.bbs_mod.ui.utils.icons.Icons;
+import mchorse.bbs_mod.utils.MathUtils;
 import mchorse.bbs_mod.utils.VideoRecorder;
 import mchorse.bbs_mod.utils.colors.Color;
 import mchorse.bbs_mod.utils.colors.Colors;
 import mchorse.bbs_mod.utils.iris.IrisUtils;
 import mchorse.bbs_mod.utils.iris.ShaderCurves;
+import mchorse.bbs_mod.utils.iris.ShaderMenu;
 import mchorse.bbs_mod.utils.sodium.SodiumUtils;
 import net.fabricmc.fabric.api.client.rendering.v1.WorldRenderContext;
 import net.fabricmc.fabric.impl.client.rendering.WorldRenderContextImpl;
@@ -38,11 +43,6 @@ import net.minecraft.client.gui.DrawContext;
 import net.minecraft.client.render.VertexConsumer;
 import net.minecraft.client.util.Window;
 import net.minecraft.client.util.math.MatrixStack;
-import org.lwjgl.opengl.GL11;
-import org.lwjgl.opengl.GL30;
-import org.slf4j.Logger;
-
-import com.mojang.logging.LogUtils;
 
 import java.io.File;
 import java.util.Collections;
@@ -54,8 +54,6 @@ import java.util.function.Function;
 
 public class BBSRendering
 {
-    private static final Logger LOGGER = LogUtils.getLogger();
-
     /**
      * Cached rendered model blocks
      */
@@ -73,6 +71,9 @@ public class BBSRendering
 
     private static int width;
     private static int height;
+
+    private static boolean chunkCullingSuspended;
+    private static boolean lastChunkCulling;
 
     private static boolean toggleFramebuffer;
     private static Framebuffer framebuffer;
@@ -148,11 +149,6 @@ public class BBSRendering
         return customSize && renderingWorld;
     }
 
-    public static boolean isCustomSize()
-    {
-        return customSize;
-    }
-
     public static void setCustomSize(boolean customSize)
     {
         setCustomSize(customSize, 0, 0);
@@ -163,18 +159,11 @@ public class BBSRendering
         int newWidth = !customSize ? 0 : w;
         int newHeight = !customSize ? 0 : h;
 
-        /* No-op when nothing actually changes. A redundant setCustomSize(false)
-         * — e.g. a film panel disappearing while custom size is already off, which
-         * happens when the dashboard is first lazily created by the teleport/record
-         * keybinds — must NOT resize the vanilla framebuffers: that stalls the GPU
-         * and freezes the screen for a frame even though the state didn't change. */
         if (BBSRendering.customSize == customSize && width == newWidth && height == newHeight)
         {
             return;
         }
 
-        LOGGER.info("[BBS film] setCustomSize customSize={} w={} h={} (stored width/height will be {})",
-            customSize, w, h, customSize ? w + "/" + h : "0/0");
         BBSRendering.customSize = customSize;
 
         width = newWidth;
@@ -192,7 +181,7 @@ public class BBSRendering
         {
             texture = new Texture();
             texture.setFormat(TextureFormat.RGB_U8);
-            texture.setFilter(GL11.GL_NEAREST);
+            texture.setFilter(TextureFilter.NEAREST);
         }
 
         return texture;
@@ -316,11 +305,10 @@ public class BBSRendering
 
             if (width != 0)
             {
-                /* When the film panel is open, the UI draws the preview texture in its block; do not
-                 * blit our framebuffer to the full window or the preview would stretch to full screen. */
                 UIBaseMenu currentMenu = UIScreen.getCurrentMenu();
                 boolean filmPanelShowing = currentMenu instanceof UIDashboard dashboard
                     && dashboard.getPanels().panel instanceof UIFilmPanel;
+
                 if (!filmPanelShowing)
                 {
                     framebuffer.draw(drawW, drawH);
@@ -336,9 +324,29 @@ public class BBSRendering
 
     /* Rendering */
 
+    private static void updateChunkCulling(MinecraftClient mc)
+    {
+        boolean suspend = BBSSettings.disableSmartCulling.get() && UIScreen.getCurrentMenu() instanceof UIDashboard;
+
+        if (suspend && !chunkCullingSuspended)
+        {
+            lastChunkCulling = mc.chunkCullingEnabled;
+            mc.chunkCullingEnabled = false;
+            chunkCullingSuspended = true;
+        }
+        else if (!suspend && chunkCullingSuspended)
+        {
+            mc.chunkCullingEnabled = lastChunkCulling;
+            chunkCullingSuspended = false;
+        }
+    }
+
     public static void onWorldRenderBegin()
     {
         MinecraftClient mc = MinecraftClient.getInstance();
+
+        updateChunkCulling(mc);
+
         BBSModClient.getFilms().startRenderFrame(mc.getTickDelta());
 
         UIBaseMenu menu = UIScreen.getCurrentMenu();
@@ -367,7 +375,7 @@ public class BBSRendering
             DrawContext drawContext = new DrawContext(mc, mc.getBufferBuilders().getEntityVertexConsumers());
             Batcher2D batcher = new Batcher2D(drawContext);
 
-            UISubtitleRenderer.renderSubtitles(batcher.getContext().getMatrices(), batcher, SubtitleClip.getSubtitles(controller.getContext()));
+            UIClipDataRenderer.renderData(batcher.getContext().getMatrices(), batcher, controller.getContext());
         }
 
         if (!customSize)
@@ -383,7 +391,7 @@ public class BBSRendering
         {
             if (dashboard.getPanels().panel instanceof UIFilmPanel panel)
             {
-                UISubtitleRenderer.renderSubtitles(currentMenu.context.batcher.getContext().getMatrices(), currentMenu.context.batcher, SubtitleClip.getSubtitles(panel.getRunner().getContext()));
+                UIClipDataRenderer.renderData(currentMenu.context.batcher.getContext().getMatrices(), currentMenu.context.batcher, panel.getRunner().getContext());
             }
         }
 
@@ -406,29 +414,15 @@ public class BBSRendering
         if (exportFramebuffer == null)
         {
             exportFramebuffer = new mchorse.bbs_mod.graphics.Framebuffer();
-            exportFramebuffer.attach(texture, GL30.GL_COLOR_ATTACHMENT0);
+            exportFramebuffer.attach(texture);
             exportFramebuffer.unbind();
         }
 
-        /* The export framebuffer is rendered at the display's native resolution, which on
-         * HiDPI screens (such as Retina) is larger than the requested video size. Downscale
-         * it into the export texture with a linear blit so the recording stays at the
-         * resolution the user asked for (and gains free supersampling). A plain
-         * glCopyTexSubImage2D can't rescale, so it would copy the full-size frame and
-         * overflow the video recorder's frame buffer (macOS crashes in storeVecColor_BGR_UB). */
-        int prevRead = GL30.glGetInteger(GL30.GL_READ_FRAMEBUFFER_BINDING);
-        int prevDraw = GL30.glGetInteger(GL30.GL_DRAW_FRAMEBUFFER_BINDING);
-
-        GL30.glBindFramebuffer(GL30.GL_READ_FRAMEBUFFER, framebuffer.fbo);
-        GL30.glBindFramebuffer(GL30.GL_DRAW_FRAMEBUFFER, exportFramebuffer.id);
-        GL30.glBlitFramebuffer(
-            0, 0, framebuffer.textureWidth, framebuffer.textureHeight,
-            0, 0, targetWidth, targetHeight,
-            GL11.GL_COLOR_BUFFER_BIT, GL11.GL_LINEAR
+        mchorse.bbs_mod.graphics.Framebuffer.blit(
+            framebuffer.fbo, exportFramebuffer.id,
+            framebuffer.textureWidth, framebuffer.textureHeight,
+            targetWidth, targetHeight
         );
-
-        GL30.glBindFramebuffer(GL30.GL_READ_FRAMEBUFFER, prevRead);
-        GL30.glBindFramebuffer(GL30.GL_DRAW_FRAMEBUFFER, prevDraw);
 
         toggleFramebuffer(false);
 
@@ -511,6 +505,8 @@ public class BBSRendering
         }
 
         BBSModClient.getFilms().render(worldRenderContext);
+
+        ReplayTrajectory.render(worldRenderContext);
     }
 
     public static boolean isOptifinePresent()
@@ -603,9 +599,29 @@ public class BBSRendering
         return IrisUtils.getShadersLanguageMap(language);
     }
 
+    public static Map<String, String> getShadersRawLanguageMap(String language)
+    {
+        if (!iris)
+        {
+            return Collections.emptyMap();
+        }
+
+        return IrisUtils.getShadersRawLanguageMap(language);
+    }
+
+    public static ShaderMenu buildShaderMenu()
+    {
+        if (!iris)
+        {
+            return null;
+        }
+
+        return IrisUtils.buildShaderMenu();
+    }
+
     /* Curves */
 
-    public static Long getTimeOfDay()
+    private static Double getCurveValue(String key)
     {
         if (!MinecraftClient.getInstance().isOnThread())
         {
@@ -615,28 +631,7 @@ public class BBSRendering
         if (BBSModClient.getCameraController().getCurrent() instanceof CameraWorkCameraController controller)
         {
             Map<String, Double> values = CurveClip.getValues(controller.getContext());
-            Double v = values != null ? values.get(ShaderCurves.SUN_ROTATION) : null;
-
-            if (v != null)
-            {
-                return (long) (v * 1000L);
-            }
-        }
-
-        return null;
-    }
-
-    public static Double getBrightness()
-    {
-        if (!MinecraftClient.getInstance().isOnThread())
-        {
-            return null;
-        }
-
-        if (BBSModClient.getCameraController().getCurrent() instanceof CameraWorkCameraController controller)
-        {
-            Map<String, Double> values = CurveClip.getValues(controller.getContext());
-            Double v = values != null ? values.get(ShaderCurves.BRIGHTNESS) : null;
+            Double v = values != null ? values.get(key) : null;
 
             if (v != null)
             {
@@ -644,31 +639,24 @@ public class BBSRendering
             }
         }
 
-        return null;
-    }
-
-    public static Double getWeather()
-    {
-        if (!MinecraftClient.getInstance().isOnThread())
+        for (BaseFilmController controller : BBSModClient.getFilms().getControllers())
         {
-            return null;
-        }
-
-        if (BBSModClient.getCameraController().getCurrent() instanceof CameraWorkCameraController controller)
-        {
-            Map<String, Double> values = CurveClip.getValues(controller.getContext());
-            Double v = values != null ? values.get(ShaderCurves.WEATHER) : null;
-
-            if (v != null)
+            if (controller instanceof WorldFilmController worldFilm)
             {
-                return v;
+                Map<String, Double> values = CurveClip.getValues(worldFilm.getContext());
+                Double v = values != null ? values.get(key) : null;
+
+                if (v != null)
+                {
+                    return v;
+                }
             }
         }
 
         return null;
     }
 
-    public static Integer getChromaSkyColorArgb()
+    private static Integer getCurveColorValue(String key)
     {
         if (!MinecraftClient.getInstance().isOnThread())
         {
@@ -678,14 +666,60 @@ public class BBSRendering
         if (BBSModClient.getCameraController().getCurrent() instanceof CameraWorkCameraController controller)
         {
             Map<String, Integer> values = CurveClip.getColorValues(controller.getContext());
+            Integer v = values != null ? values.get(key) : null;
 
-            if (values != null)
+            if (v != null)
             {
-                return values.get(CurveClip.CHROMA_SKY_COLOR);
+                return v;
+            }
+        }
+
+        for (BaseFilmController controller : BBSModClient.getFilms().getControllers())
+        {
+            if (controller instanceof WorldFilmController worldFilm)
+            {
+                Map<String, Integer> values = CurveClip.getColorValues(worldFilm.getContext());
+                Integer v = values != null ? values.get(key) : null;
+
+                if (v != null)
+                {
+                    return v;
+                }
             }
         }
 
         return null;
+    }
+
+    public static Long getTimeOfDay()
+    {
+        Double v = getCurveValue(ShaderCurves.SUN_ROTATION);
+
+        return v == null ? null : (long) (v * 1000L);
+    }
+
+    public static Double getBrightness()
+    {
+        return getCurveValue(ShaderCurves.BRIGHTNESS);
+    }
+
+    public static Double getWeather()
+    {
+        Double v = getCurveValue(ShaderCurves.WEATHER);
+
+        if (v == null)
+        {
+            return null;
+        }
+
+        /* By default Minecraft uses 0..2, higher values
+         * causes huge lag spikes, if not total game freeze */
+        return MathUtils.clamp(v, -2, 2);
+    }
+
+    public static Integer getChromaSkyColorArgb()
+    {
+        return getCurveColorValue(CurveClip.CHROMA_SKY_COLOR);
     }
 
     public static Function<VertexConsumer, VertexConsumer> getColorConsumer(Color color)

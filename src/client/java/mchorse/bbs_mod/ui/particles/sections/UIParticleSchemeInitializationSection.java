@@ -17,9 +17,9 @@ public class UIParticleSchemeInitializationSection extends UIParticleSchemeCompo
     {
         super(parent);
 
-        this.create = new UIMolangExpression(() -> this.component.creation, (b) -> this.editMoLang("initialization.create", (str) -> this.component.creation = this.parse(str, this.component.creation), this.component.creation));
+        this.create = this.editor.moLang("initialization.create", () -> this.component.creation, (m) -> this.component.creation = m);
         this.create.icon(Icons.ADD).tooltip(UIKeys.SNOWSTORM_INITIALIZATION_CREATION_TOOLTIP);
-        this.update = new UIMolangExpression(() -> this.component.update, (b) -> this.editMoLang("initialization.update", (str) -> this.component.update = this.parse(str, this.component.update), this.component.update));
+        this.update = this.editor.moLang("initialization.update", () -> this.component.update, (m) -> this.component.update = m);
         this.update.icon(Icons.REFRESH).tooltip(UIKeys.SNOWSTORM_INITIALIZATION_UPDATE_TOOLTIP);
 
         this.fields.add(this.create, this.update);

@@ -1,5 +1,6 @@
 package mchorse.bbs_mod.ui.framework.elements.input.text.utils;
 
+import mchorse.bbs_mod.BBSColors;
 import mchorse.bbs_mod.BBSSettings;
 import mchorse.bbs_mod.graphics.window.Window;
 import mchorse.bbs_mod.l10n.keys.IKey;
@@ -35,6 +36,8 @@ public class Textbox
     private boolean background = true;
     private int color = Colors.WHITE;
     private boolean border;
+    /** Surface fill override (0 = the default input surface); animatable fields pass their washed accent here. */
+    private int surface;
 
     private boolean holding;
     private int lastX;
@@ -427,6 +430,12 @@ public class Textbox
         this.color = color;
     }
 
+    /** Override the surface fill (0 restores the default input surface). */
+    public void setSurface(int surface)
+    {
+        this.surface = surface;
+    }
+
     public boolean isVisible()
     {
         return this.visible;
@@ -706,7 +715,7 @@ public class Textbox
 
         if (this.background)
         {
-            this.area.render(context.batcher, BBSSettings.inputSurface());
+            this.area.render(context.batcher, this.surface == 0 ? BBSColors.inputSurface() : this.surface);
 
             if (this.border && this.focused)
             {
@@ -731,7 +740,7 @@ public class Textbox
             int sx = x + offset;
             int sw = this.font.getWidth(text.substring(min, max));
 
-            context.batcher.box(sx, y - 2, sx + sw, y + this.font.getHeight() + 2, BBSSettings.accentOverlay(Colors.A50));
+            context.batcher.box(sx, y - 2, sx + sw, y + this.font.getHeight() + 2, BBSColors.accentOverlay(Colors.A50));
         }
 
         context.batcher.textShadow(text, x, y, color);

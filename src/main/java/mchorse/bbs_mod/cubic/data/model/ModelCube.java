@@ -3,6 +3,7 @@ package mchorse.bbs_mod.cubic.data.model;
 import mchorse.bbs_mod.data.DataStorageUtils;
 import mchorse.bbs_mod.data.IMapSerializable;
 import mchorse.bbs_mod.data.types.BaseType;
+import mchorse.bbs_mod.data.types.ListType;
 import mchorse.bbs_mod.data.types.MapType;
 import mchorse.bbs_mod.utils.Quad;
 import org.joml.Vector2f;
@@ -20,13 +21,16 @@ public class ModelCube implements IMapSerializable
     public Vector3f rotate = new Vector3f();
     public float inflate;
 
-    /* Texture mapping */
     public ModelUV front;
     public ModelUV right;
     public ModelUV back;
     public ModelUV left;
     public ModelUV top;
     public ModelUV bottom;
+
+    public boolean boxUV;
+    public Vector2f boxUVOffset = new Vector2f();
+    public boolean boxUVMirror;
 
     public void setupBoxUV(Vector2f boxUV, boolean mirror)
     {
@@ -245,6 +249,24 @@ public class ModelCube implements IMapSerializable
             data.put("rotate", DataStorageUtils.vector3fToData(this.rotate));
         }
 
+        /* Box UV layout hint (see the field docs): the per-face UVs below are still
+         * written in full, this only lets the editor keep maintaining the net on reopen. */
+        if (this.boxUV)
+        {
+            data.putBool("box_uv", true);
+
+            ListType offset = new ListType();
+
+            offset.addFloat(this.boxUVOffset.x);
+            offset.addFloat(this.boxUVOffset.y);
+            data.put("box_uv_offset", offset);
+
+            if (this.boxUVMirror)
+            {
+                data.putBool("box_uv_mirror", true);
+            }
+        }
+
         MapType uvs = new MapType();
 
         this.saveUVSide(uvs, "front", this.front);
@@ -283,6 +305,22 @@ public class ModelCube implements IMapSerializable
         if (data.has("rotate"))
         {
             this.rotate.set(DataStorageUtils.vector3fFromData(data.getList("rotate")));
+        }
+        if (data.has("box_uv"))
+        {
+            this.boxUV = data.getBool("box_uv");
+        }
+
+        if (data.has("box_uv_offset"))
+        {
+            ListType offset = data.getList("box_uv_offset");
+
+            this.boxUVOffset.set(offset.getFloat(0), offset.getFloat(1));
+        }
+
+        if (data.has("box_uv_mirror"))
+        {
+            this.boxUVMirror = data.getBool("box_uv_mirror");
         }
 
         if (data.has("uvs"))

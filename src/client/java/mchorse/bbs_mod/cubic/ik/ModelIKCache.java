@@ -10,23 +10,10 @@ import java.util.WeakHashMap;
 
 final class ModelIKCache
 {
-    private ModelIKCache()
-    {
-    }
-
-    public record CompiledChain(String tip, String target, boolean pole, String poleTarget, float poleAngle, float softness, float weight, boolean tipRotation, List<String> chainRootToEffector)
-    {
-    }
-
-    public record Compiled(List<CompiledChain> chains)
-    {
-    }
-
     private static final WeakHashMap<MapType, EmbeddedCompiled> EMBEDDED = new WeakHashMap<>();
 
-    private record EmbeddedCompiled(IModel model, List<CompiledChain> chains)
-    {
-    }
+    private ModelIKCache()
+    {}
 
     public static void clear()
     {
@@ -99,7 +86,7 @@ final class ModelIKCache
                 poleTarget = "";
             }
 
-            out.add(new CompiledChain(chain.tip(), chain.target(), chain.pole(), poleTarget, chain.poleAngle(), chain.softness(), chain.weight(), chain.tipRotation(), chainIds));
+            out.add(new CompiledChain(chain.tip(), chain.target(), chain.pole(), poleTarget, chain.poleAngle(), chain.softness(), chain.weight(), chain.tipRotation(), chain.depenetrate(), chainIds));
         }
 
         return out;
@@ -138,4 +125,13 @@ final class ModelIKCache
 
         return list;
     }
+
+    public record CompiledChain(String tip, String target, boolean pole, String poleTarget, float poleAngle, float softness, float weight, boolean tipRotation, boolean depenetrate, List<String> chainRootToEffector)
+    {}
+
+    public record Compiled(List<CompiledChain> chains)
+    {}
+
+    private record EmbeddedCompiled(IModel model, List<CompiledChain> chains)
+    {}
 }

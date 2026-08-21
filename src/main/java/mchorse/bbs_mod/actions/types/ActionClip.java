@@ -1,9 +1,10 @@
 package mchorse.bbs_mod.actions.types;
 
 import mchorse.bbs_mod.actions.SuperFakePlayer;
+import mchorse.bbs_mod.camera.data.Point;
 import mchorse.bbs_mod.film.Film;
 import mchorse.bbs_mod.film.replays.Replay;
-import mchorse.bbs_mod.film.replays.ReplayKeyframes;
+import mchorse.bbs_mod.film.replays.ReplayProperties;
 import mchorse.bbs_mod.forms.entities.IEntity;
 import mchorse.bbs_mod.settings.values.numeric.ValueInt;
 import mchorse.bbs_mod.utils.clips.Clip;
@@ -14,6 +15,8 @@ import net.minecraft.util.Hand;
 public abstract class ActionClip extends Clip
 {
     public final ValueInt frequency = new ValueInt("frequency", 0, 0, 1000);
+
+    private transient int lastClientTick = Integer.MIN_VALUE;
 
     public ActionClip()
     {
@@ -34,16 +37,19 @@ public abstract class ActionClip extends Clip
 
         int relaive = tick - this.tick.get();
         int frequency = this.frequency.get();
+        boolean fire = frequency == 0 ? relaive == 0 : relaive % frequency == 0;
 
-        if (frequency == 0)
+        if (!fire)
         {
-            if (relaive == 0)
-            {
-                this.applyClientAction(entity, film, replay, tick);
-            }
+            this.lastClientTick = Integer.MIN_VALUE;
+
+            return;
         }
-        else if (relaive % frequency == 0)
+
+        if (tick != this.lastClientTick)
         {
+            this.lastClientTick = tick;
+
             this.applyClientAction(entity, film, replay, tick);
         }
     }
@@ -77,16 +83,17 @@ public abstract class ActionClip extends Clip
     public void applyAction(LivingEntity actor, SuperFakePlayer player, Film film, Replay replay, int tick)
     {}
 
-    protected void applyPositionRotation(SuperFakePlayer player, Replay replay, int tick)
+    protected void applyPositionRotation(SuperFakePlayer player, Film film, Replay replay, int tick)
     {
-        ReplayKeyframes keyframes = replay.keyframes;
+        ReplayProperties props = replay.props;
+        Point relative = film == null ? Point.ZERO : film.relativeCoordinates.get();
 
-        player.setPosition(keyframes.x.interpolate(tick), keyframes.y.interpolate(tick), keyframes.z.interpolate(tick));
-        player.setYaw(keyframes.yaw.interpolate(tick).floatValue());
-        player.setHeadYaw(keyframes.headYaw.interpolate(tick).floatValue());
-        player.setBodyYaw(keyframes.bodyYaw.interpolate(tick).floatValue());
-        player.setPitch(keyframes.pitch.interpolate(tick).floatValue());
-        player.setStackInHand(Hand.MAIN_HAND, keyframes.mainHand.interpolate(tick, ItemStack.EMPTY).copy());
-        player.setStackInHand(Hand.OFF_HAND, keyframes.offHand.interpolate(tick, ItemStack.EMPTY).copy());
+        player.setPosition(props.x.evaluateAt(tick) + relative.x, props.y.evaluateAt(tick) + relative.y, props.z.evaluateAt(tick) + relative.z);
+        player.setYaw(props.yaw.evaluateAt(tick).floatValue());
+        player.setHeadYaw(props.headYaw.evaluateAt(tick).floatValue());
+        player.setBodyYaw(props.bodyYaw.evaluateAt(tick).floatValue());
+        player.setPitch(props.pitch.evaluateAt(tick).floatValue());
+        player.setStackInHand(Hand.MAIN_HAND, props.mainHand.evaluateAt(tick).copy());
+        player.setStackInHand(Hand.OFF_HAND, props.offHand.evaluateAt(tick).copy());
     }
 }

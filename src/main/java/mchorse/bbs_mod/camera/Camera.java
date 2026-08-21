@@ -31,12 +31,6 @@ public class Camera
         this.fov = MathUtils.toRad(degrees);
     }
 
-    public void setFarNear(float near, float far)
-    {
-        this.near = near;
-        this.far = far;
-    }
-
     public Vector3f getLookDirection()
     {
         return Matrices.rotation(this.rotation.x, MathUtils.PI - this.rotation.y);
@@ -65,11 +59,6 @@ public class Camera
     public void updatePerspectiveProjection(int width, int height)
     {
         this.projection.identity().perspective(this.fov, width / (float) height, this.near, this.far);
-    }
-
-    public void updateOrthoProjection(int width, int height)
-    {
-        this.projection.identity().ortho(-width, width, -height, height, this.near, this.far);
     }
 
     public Matrix4f updateView()

@@ -19,20 +19,17 @@ public class UIParticleSchemeRateSection extends UIParticleSchemeModeSection<Par
     {
         super(parent);
 
-        this.rate = new UIMolangExpression(() -> ((ParticleComponentRateSteady) this.component).spawnRate, (b) ->
-        {
-            ParticleComponentRateSteady comp = (ParticleComponentRateSteady) this.component;
-
-            this.editMoLang("rate.rate", (str) -> comp.spawnRate = this.parse(str, comp.spawnRate), comp.spawnRate);
-        });
+        this.rate = this.editor.moLang("rate.particles", () -> this.getAsSteady().spawnRate, (m) -> this.getAsSteady().spawnRate = m);
         this.rate.icon(Icons.SPRAY).tooltip(UIKeys.SNOWSTORM_RATE_SPAWN_RATE);
-        this.particles = new UIMolangExpression(() -> this.component.particles, (b) ->
-        {
-            this.editMoLang("rate.particles", (str) -> this.component.particles = this.parse(str, this.component.particles), this.component.particles);
-        });
+        this.particles = this.editor.moLang("rate.particles", () -> this.component.particles, (m) -> this.component.particles = m);
         this.particles.icon(Icons.PARTICLE);
 
         this.fields.add(this.particles);
+    }
+
+    private ParticleComponentRateSteady getAsSteady()
+    {
+        return (ParticleComponentRateSteady) this.component;
     }
 
     @Override

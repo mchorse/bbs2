@@ -16,9 +16,4 @@ public class UIMessageOverlayPanel extends UIOverlayPanel
 
         this.content.add(this.message);
     }
-
-    public void setMessage(IKey message)
-    {
-        this.message.text(message);
-    }
 }

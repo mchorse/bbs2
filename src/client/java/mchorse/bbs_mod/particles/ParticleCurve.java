@@ -6,8 +6,8 @@ import mchorse.bbs_mod.math.Variable;
 import mchorse.bbs_mod.math.molang.MolangException;
 import mchorse.bbs_mod.math.molang.MolangParser;
 import mchorse.bbs_mod.math.molang.expressions.MolangExpression;
-import mchorse.bbs_mod.utils.interps.Lerps;
 import mchorse.bbs_mod.utils.MathUtils;
+import mchorse.bbs_mod.utils.interps.Lerps;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -81,16 +81,7 @@ public class ParticleCurve
 
     private MolangExpression getNode(int index)
     {
-        if (index < 0)
-        {
-            return this.nodes.get(0);
-        }
-        else if (index >= this.nodes.size())
-        {
-            return this.nodes.get(this.nodes.size() - 1);
-        }
-
-        return this.nodes.get(index);
+        return this.nodes.get(MathUtils.clamp(index, 0, this.nodes.size() - 1));
     }
 
     public MapType toData()

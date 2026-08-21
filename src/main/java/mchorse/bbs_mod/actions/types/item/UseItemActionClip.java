@@ -18,7 +18,7 @@ public class UseItemActionClip extends ItemActionClip
 
         GunItem.actor = actor;
 
-        this.applyPositionRotation(player, replay, tick);
+        this.applyPositionRotation(player, film, replay, tick);
         player.setStackInHand(hand, this.itemStack.get().copy());
         this.itemStack.get().use(player.getWorld(), player, hand);
         player.setStackInHand(hand, ItemStack.EMPTY);

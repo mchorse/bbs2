@@ -165,6 +165,7 @@ public final class ModelRotationBlender
             euler.z = wrapRadiansNear(euler.z, baseZ[i]);
 
             bone.transform.rotate.set(euler);
+            bone.orient = null;
         }
     }
 
@@ -221,6 +222,7 @@ public final class ModelRotationBlender
             eulerRad.z = wrapRadiansNear(eulerRad.z, bone.transform.rotate.z);
 
             bone.transform.rotate.set(eulerRad);
+            bone.orient = null;
 
             parentWorld.mul(new Quaternionf().rotationZYX(eulerRad.z, eulerRad.y, eulerRad.x));
         }

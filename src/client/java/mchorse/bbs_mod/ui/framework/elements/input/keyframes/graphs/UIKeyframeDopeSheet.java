@@ -1,6 +1,6 @@
 package mchorse.bbs_mod.ui.framework.elements.input.keyframes.graphs;
 
-import com.mojang.blaze3d.systems.RenderSystem;
+import mchorse.bbs_mod.BBSColors;
 import mchorse.bbs_mod.BBSSettings;
 import mchorse.bbs_mod.camera.utils.TimeUtils;
 import mchorse.bbs_mod.data.types.MapType;
@@ -16,6 +16,7 @@ import mchorse.bbs_mod.ui.framework.elements.utils.FontRenderer;
 import mchorse.bbs_mod.ui.utils.Area;
 import mchorse.bbs_mod.ui.utils.Scale;
 import mchorse.bbs_mod.ui.utils.Scroll;
+import mchorse.bbs_mod.ui.utils.UIUtils;
 import mchorse.bbs_mod.ui.utils.icons.Icon;
 import mchorse.bbs_mod.ui.utils.icons.Icons;
 import mchorse.bbs_mod.ui.utils.renderers.TimelineRulerRenderer;
@@ -24,29 +25,23 @@ import mchorse.bbs_mod.utils.MathUtils;
 import mchorse.bbs_mod.utils.Pair;
 import mchorse.bbs_mod.utils.colors.Colors;
 import mchorse.bbs_mod.utils.keyframes.Keyframe;
+import mchorse.bbs_mod.utils.keyframes.KeyframeChannel;
 import mchorse.bbs_mod.utils.keyframes.KeyframeShape;
 import net.minecraft.client.render.BufferBuilder;
-import net.minecraft.client.render.BufferRenderer;
-import net.minecraft.client.render.GameRenderer;
 import net.minecraft.client.render.Tessellator;
 import net.minecraft.client.render.VertexFormat;
-import net.minecraft.client.render.VertexFormats;
 import org.joml.Matrix4f;
 
 import java.util.ArrayList;
 import java.util.HashMap;
-import java.util.HashSet;
 import java.util.List;
-import java.util.Set;
 import java.util.Map;
 
 public class UIKeyframeDopeSheet implements IUIKeyframeGraph
 {
-    private static final int POSE_TAB_BASE_INDENT = 4;
-    private static final int POSE_TAB_DEPTH_STEP = 4;
+    private static final int INDENT_DEPTH_STEP = 4;
     private static final float TRACK_BAR_ALPHA = 0.3F;
 
-    /** Track-name column layout: left text indent, right padding, right-side icon slot, text/icon gap. */
     private static final int LABEL_TEXT_LEFT = 5;
     private static final int LABEL_RIGHT_PAD = 2;
     private static final int LABEL_ICON_SIZE = 16;
@@ -57,11 +52,10 @@ public class UIKeyframeDopeSheet implements IUIKeyframeGraph
     private List<UIKeyframeElement> elements = new ArrayList<>();
     private List<UIKeyframeSheet> sheets = new ArrayList<>();
     private Map<UIKeyframeSheet, Integer> sheetYCache = new HashMap<>();
+    private Map<UIKeyframeGroup, Integer> groupYCache = new HashMap<>();
     private UIKeyframeSheet lastSheet;
-    private Map<UIKeyframeSheet, UIKeyframeSheet> poseTabRoots = new HashMap<>();
-    private Map<UIKeyframeSheet, Integer> poseTabDepths = new HashMap<>();
-    private Set<UIKeyframeSheet> poseTabParents = new HashSet<>();
-    private Set<UIKeyframeSheet> expandedPoseTabs = new HashSet<>();
+    private UIKeyframeSheet selectionAnchor;
+    private Map<UIKeyframeElement, UIKeyframeGroup> parents = new HashMap<>();
 
     private Scroll dopeSheet;
     private double trackHeight;
@@ -102,7 +96,9 @@ public class UIKeyframeDopeSheet implements IUIKeyframeGraph
     private void updateScrollSize()
     {
         this.sheetYCache.clear();
+        this.groupYCache.clear();
         this.dopeSheet.scrollSize = this.calculateLayout(this.elements, 0) + TOP_MARGIN;
+        this.dopeSheet.clamp();
     }
 
     private int calculateLayout(List<UIKeyframeElement> elements, int y)
@@ -117,6 +113,10 @@ public class UIKeyframeDopeSheet implements IUIKeyframeGraph
                 }
 
                 this.sheetYCache.put(sheet, y);
+            }
+            else if (element instanceof UIKeyframeGroup group)
+            {
+                this.groupYCache.put(group, y);
             }
 
             y += (int) this.trackHeight;
@@ -155,32 +155,44 @@ public class UIKeyframeDopeSheet implements IUIKeyframeGraph
         return (int) this.trackHeight;
     }
 
+    /** A sheet is visible when no group above it is collapsed. */
     private boolean isVisible(UIKeyframeSheet sheet)
     {
-        UIKeyframeSheet root = this.poseTabRoots.get(sheet);
+        UIKeyframeGroup group = this.parents.get(sheet);
 
-        return root == null || this.expandedPoseTabs.contains(root);
+        while (group != null)
+        {
+            if (group.collapsed)
+            {
+                return false;
+            }
+
+            group = this.parents.get(group);
+        }
+
+        return true;
     }
 
     private int getSheetIndent(UIKeyframeSheet sheet)
     {
-        if (!this.poseTabRoots.containsKey(sheet))
+        if (sheet.indent <= 0)
         {
             return 0;
         }
 
-        int depth = Math.max(0, this.poseTabDepths.getOrDefault(sheet, 0));
         int labelWidth = Math.max(1, this.keyframes.getLabelWidth());
         float scale = MathUtils.clamp(labelWidth / 120F, 0.75F, 1.5F);
-        int baseIndent = Math.max(1, Math.round(POSE_TAB_BASE_INDENT * scale));
-        int depthStep = Math.max(1, Math.round(POSE_TAB_DEPTH_STEP * scale));
+        int depthStep = Math.max(1, Math.round(INDENT_DEPTH_STEP * scale));
 
-        return baseIndent + depth * depthStep;
+        return sheet.indent * depthStep;
     }
 
-    private boolean isPoseTabParent(UIKeyframeSheet sheet)
+    /** Row index of a sheet among the laid-out rows, used to alternate its row shade. */
+    private int getSheetRow(UIKeyframeSheet sheet)
     {
-        return this.poseTabParents.contains(sheet);
+        Integer sheetY = this.sheetYCache.get(sheet);
+
+        return sheetY == null ? 0 : sheetY / Math.max(1, (int) this.trackHeight);
     }
 
     private List<UIKeyframeSheet> getInteractiveSheets()
@@ -262,54 +274,61 @@ public class UIKeyframeDopeSheet implements IUIKeyframeGraph
         return this.sheets;
     }
 
-    public void configurePoseTabs(Map<UIKeyframeSheet, List<UIKeyframeSheet>> tabs, Map<UIKeyframeSheet, Integer> depths, Set<String> expandedPoseIds)
+    /** Expand every group above the given sheet so its row is on screen. */
+    public void reveal(UIKeyframeSheet sheet)
     {
-        this.poseTabRoots.clear();
-        this.poseTabDepths.clear();
-        this.poseTabParents.clear();
-        this.expandedPoseTabs.clear();
+        UIKeyframeGroup group = this.parents.get(sheet);
 
-        for (Map.Entry<UIKeyframeSheet, List<UIKeyframeSheet>> entry : tabs.entrySet())
+        while (group != null)
         {
-            UIKeyframeSheet parent = entry.getKey();
+            group.setCollapsed(false);
+            group = this.parents.get(group);
+        }
 
-            this.poseTabParents.add(parent);
+        this.updateScrollSize();
+    }
 
-            if (expandedPoseIds.contains(parent.id))
+    /**
+     * Collapse or expand every group in the dope sheet at once, persisting each group's state
+     * the same way a manual toggle does (see {@link UIKeyframeGroup#setCollapsed}). Collapsing
+     * also drops selections that become hidden, so nothing stays selected off-screen.
+     */
+    public void setAllCollapsed(boolean collapsed)
+    {
+        this.setGroupsCollapsed(this.elements, collapsed);
+
+        if (collapsed)
+        {
+            for (UIKeyframeSheet sheet : this.sheets)
             {
-                this.expandedPoseTabs.add(parent);
-            }
-
-            for (UIKeyframeSheet child : entry.getValue())
-            {
-                this.poseTabRoots.put(child, parent);
-                this.poseTabDepths.put(child, Math.max(0, depths.getOrDefault(child, 0)));
+                if (!this.isVisible(sheet))
+                {
+                    sheet.selection.clear();
+                }
             }
         }
 
         this.updateScrollSize();
     }
 
-    public Set<String> getExpandedPoseTabIds()
+    private void setGroupsCollapsed(List<UIKeyframeElement> elements, boolean collapsed)
     {
-        Set<String> expandedIds = new HashSet<>();
-
-        for (UIKeyframeSheet sheet : this.expandedPoseTabs)
+        for (UIKeyframeElement element : elements)
         {
-            expandedIds.add(sheet.id);
+            if (element instanceof UIKeyframeGroup group)
+            {
+                group.setCollapsed(collapsed);
+                this.setGroupsCollapsed(group.children, collapsed);
+            }
         }
-
-        return expandedIds;
     }
 
     public void removeAllSheets()
     {
         this.elements.clear();
         this.sheets.clear();
-        this.poseTabRoots.clear();
-        this.poseTabDepths.clear();
-        this.poseTabParents.clear();
-        this.expandedPoseTabs.clear();
+        this.parents.clear();
+        this.selectionAnchor = null;
         this.updateScrollSize();
     }
 
@@ -323,14 +342,19 @@ public class UIKeyframeDopeSheet implements IUIKeyframeGraph
     public void addElement(UIKeyframeElement element)
     {
         this.elements.add(element);
-        this.flatten(element);
+        this.flatten(element, null);
         this.updateScrollSize();
     }
+
+    /* Clearing, removal and the selected-keyframe lookup cover ALL sheets, not just the
+     * visible ones: a collapsed group's summary keyframe can legitimately select keyframes
+     * on hidden rows, and these operations must not silently skip them. Selection that
+     * targets rows directly (select all, box select, column select) stays visible-only. */
 
     @Override
     public void clearSelection()
     {
-        for (UIKeyframeSheet sheet : this.getInteractiveSheets())
+        for (UIKeyframeSheet sheet : this.sheets)
         {
             sheet.selection.clear();
         }
@@ -363,7 +387,7 @@ public class UIKeyframeDopeSheet implements IUIKeyframeGraph
     @Override
     public Keyframe getSelected()
     {
-        for (UIKeyframeSheet sheet : this.getInteractiveSheets())
+        for (UIKeyframeSheet sheet : this.sheets)
         {
             Keyframe first = sheet.selection.getFirst();
 
@@ -379,7 +403,8 @@ public class UIKeyframeDopeSheet implements IUIKeyframeGraph
     @Override
     public UIKeyframeSheet getSheet(String id)
     {
-        for (UIKeyframeSheet sheet : this.getInteractiveSheets())
+        /* Lookup by id shouldn't depend on collapsed groups; callers reveal() when needed */
+        for (UIKeyframeSheet sheet : this.sheets)
         {
             if (sheet.id.equals(id))
             {
@@ -393,7 +418,7 @@ public class UIKeyframeDopeSheet implements IUIKeyframeGraph
     @Override
     public void removeSelected()
     {
-        for (UIKeyframeSheet sheet : this.getInteractiveSheets())
+        for (UIKeyframeSheet sheet : this.sheets)
         {
             sheet.selection.removeSelected();
         }
@@ -401,8 +426,13 @@ public class UIKeyframeDopeSheet implements IUIKeyframeGraph
         this.pickKeyframe(null);
     }
 
-    private void flatten(UIKeyframeElement element)
+    private void flatten(UIKeyframeElement element, UIKeyframeGroup parent)
     {
+        if (parent != null)
+        {
+            this.parents.put(element, parent);
+        }
+
         if (element instanceof UIKeyframeSheet sheet)
         {
             this.sheets.add(sheet);
@@ -411,7 +441,7 @@ public class UIKeyframeDopeSheet implements IUIKeyframeGraph
         {
             for (UIKeyframeElement child : group.children)
             {
-                this.flatten(child);
+                this.flatten(child, group);
             }
         }
     }
@@ -465,6 +495,23 @@ public class UIKeyframeDopeSheet implements IUIKeyframeGraph
             }
         }
 
+        /* Summary keyframes participate too: a column square caught in the box selects
+         * every keyframe of that group at its tick (the cache holds only laid-out group
+         * rows, so this covers exactly the header rows currently on the sheet) */
+        for (Map.Entry<UIKeyframeGroup, Integer> entry : this.groupYCache.entrySet())
+        {
+            UIKeyframeGroup group = entry.getKey();
+            int y = this.getDopeSheetY() + entry.getValue() + (int) this.trackHeight / 2;
+
+            for (Float tick : group.getSummaryColumns().keySet())
+            {
+                if (area.isInside(this.keyframes.toGraphX(tick), y))
+                {
+                    group.selectColumn(tick);
+                }
+            }
+        }
+
         this.pickSelected();
     }
 
@@ -487,7 +534,73 @@ public class UIKeyframeDopeSheet implements IUIKeyframeGraph
     }
 
     @Override
-    public boolean addKeyframe(int mouseX, int mouseY)
+    public UIKeyframeGroup getGroup(int mouseY)
+    {
+        int relY = mouseY - this.getDopeSheetY();
+
+        for (Map.Entry<UIKeyframeGroup, Integer> entry : this.groupYCache.entrySet())
+        {
+            int y = entry.getValue();
+
+            if (relY >= y && relY < y + this.trackHeight)
+            {
+                return entry.getKey();
+            }
+        }
+
+        return null;
+    }
+
+    public UIKeyframeGroup getHoveredGroup(int mouseY)
+    {
+        UIKeyframeGroup group = this.getGroup(mouseY);
+
+        if (group != null)
+        {
+            return group;
+        }
+
+        UIKeyframeSheet sheet = this.getSheet(mouseY);
+
+        return sheet == null ? null : this.parents.get(sheet);
+    }
+
+    private int getGroupY(UIKeyframeGroup group)
+    {
+        Integer y = this.groupYCache.get(group);
+
+        return this.getDopeSheetY() + (y == null ? 0 : y);
+    }
+
+    private int getEditStripX()
+    {
+        int scrollbar = this.dopeSheet.hasScrollbar() ? this.dopeSheet.getScrollbarWidth() : 0;
+
+        return this.keyframes.graphArea.ex() - scrollbar - KeyframeEditStrip.WIDTH;
+    }
+
+    private UIKeyframeSheet getEditStripSheet(UIContext context)
+    {
+        Area area = this.keyframes.graphArea;
+
+        if (!area.isInside(context) || !KeyframeEditStrip.isHovered(this, context, this.getEditStripX()))
+        {
+            return null;
+        }
+
+        /* The ruler band up top is a scrub-only zone (see UIKeyframes.isRulerScrubZone) */
+        if (context.mouseY < TimelineRulerRenderer.getRulerBottom(area))
+        {
+            return null;
+        }
+
+        UIKeyframeSheet sheet = this.getSheet(context.mouseY);
+
+        return sheet != null && UIKeyframes.canEditSheet(sheet) ? sheet : null;
+    }
+
+    @Override
+    public Keyframe addKeyframe(int mouseX, int mouseY)
     {
         float tick = (float) this.keyframes.fromGraphX(mouseX);
         UIKeyframeSheet sheet = this.getSheet(mouseY);
@@ -497,17 +610,36 @@ public class UIKeyframeDopeSheet implements IUIKeyframeGraph
             tick = Math.round(tick);
         }
 
-        if (sheet != null)
-        {
-            this.addKeyframe(sheet, tick, null);
-        }
-
-        return sheet != null;
+        return sheet == null ? null : this.addKeyframe(sheet, tick, null);
     }
 
     @Override
     public Pair<Keyframe, KeyframeType> findKeyframe(int mouseX, int mouseY)
     {
+        UIKeyframeGroup group = this.getGroup(mouseY);
+
+        if (group != null)
+        {
+            int y = this.getGroupY(group) + (int) this.trackHeight / 2;
+
+            for (UIKeyframeSheet sheet : group.getSheets())
+            {
+                List keyframes = sheet.channel.getKeyframes();
+
+                for (int j = 0; j < keyframes.size(); j++)
+                {
+                    Keyframe keyframe = (Keyframe) keyframes.get(j);
+
+                    if (this.isNear(this.keyframes.toGraphX(keyframe.getTick()), y, mouseX, mouseY, false))
+                    {
+                        return new Pair<>(keyframe, KeyframeType.SUMMARY);
+                    }
+                }
+            }
+
+            return null;
+        }
+
         UIKeyframeSheet sheet = this.getSheet(mouseY);
 
         if (sheet == null)
@@ -529,6 +661,14 @@ public class UIKeyframeDopeSheet implements IUIKeyframeGraph
         }
 
         return null;
+    }
+
+    @Override
+    public int getKeyframeY(Keyframe keyframe)
+    {
+        UIKeyframeSheet sheet = this.getSheet(keyframe);
+
+        return (sheet == null ? this.getDopeSheetY() : this.getDopeSheetY(sheet)) + (int) this.trackHeight / 2;
     }
 
     @Override
@@ -557,6 +697,8 @@ public class UIKeyframeDopeSheet implements IUIKeyframeGraph
 
         if (sheet != null)
         {
+            this.reveal(sheet);
+
             sheet.selection.add(keyframe);
             this.pickKeyframe(keyframe);
 
@@ -585,6 +727,19 @@ public class UIKeyframeDopeSheet implements IUIKeyframeGraph
             return true;
         }
 
+        if (context.mouseButton == 0)
+        {
+            UIKeyframeSheet sheet = this.getEditStripSheet(context);
+
+            if (sheet != null)
+            {
+                this.keyframes.editSheet(sheet);
+                UIUtils.playClick();
+
+                return true;
+            }
+        }
+
         if (context.mouseButton == 0 && this.keyframes.area.isInside(context))
         {
             if (context.mouseX > this.keyframes.area.x + this.keyframes.getLabelWidth())
@@ -602,15 +757,19 @@ public class UIKeyframeDopeSheet implements IUIKeyframeGraph
 
     private boolean clickElements(UIContext context, List<UIKeyframeElement> elements, int offset, int y)
     {
-        int labelWidth = this.keyframes.getLabelWidth();
-
         for (UIKeyframeElement element : elements)
         {
             if (element instanceof UIKeyframeGroup group)
             {
                 if (context.mouseY >= y && context.mouseY < y + this.trackHeight)
                 {
-                    group.collapsed = !group.collapsed;
+                    group.toggle();
+
+                    if (group.collapsed)
+                    {
+                        this.clearHiddenSelections(group);
+                    }
+
                     this.updateScrollSize();
 
                     return true;
@@ -633,16 +792,8 @@ public class UIKeyframeDopeSheet implements IUIKeyframeGraph
 
                 if (context.mouseY >= y && context.mouseY < y + this.trackHeight)
                 {
-                    if (this.isPoseTabParent(sheet) && this.isPoseTabArrowHit(context, y, labelWidth))
-                    {
-                        this.togglePoseTab(sheet);
-                        this.updateScrollSize();
+                    this.selectRow(sheet);
 
-                        return true;
-                    }
-
-                    this.addKeyframe(sheet, this.keyframes.getTick(), null);
-                    
                     return true;
                 }
             }
@@ -651,6 +802,62 @@ public class UIKeyframeDopeSheet implements IUIKeyframeGraph
         }
 
         return false;
+    }
+
+    private void selectRow(UIKeyframeSheet sheet)
+    {
+        boolean ctrl = Window.isCtrlPressed();
+        boolean shift = Window.isShiftPressed();
+
+        if (shift && this.selectionAnchor != null && this.isVisible(this.selectionAnchor))
+        {
+            this.selectRowRange(this.selectionAnchor, sheet);
+        }
+        else if (ctrl)
+        {
+            if (sheet.selection.hasAny())
+            {
+                sheet.selection.clear();
+            }
+            else
+            {
+                sheet.selection.all();
+            }
+
+            /* The first pick seeds the anchor; later Ctrl clicks keep it, like a UIList's. */
+            if (this.selectionAnchor == null || !this.isVisible(this.selectionAnchor))
+            {
+                this.selectionAnchor = sheet;
+            }
+        }
+        else
+        {
+            this.clearSelection();
+            sheet.selection.all();
+            this.selectionAnchor = sheet;
+        }
+
+        this.pickSelected();
+    }
+
+    /** Additively selects every visible row between the two anchors (inclusive), like a Shift-click range. */
+    private void selectRowRange(UIKeyframeSheet from, UIKeyframeSheet to)
+    {
+        List<UIKeyframeSheet> sheets = this.getInteractiveSheets();
+        int a = sheets.indexOf(from);
+        int b = sheets.indexOf(to);
+
+        if (a < 0)
+        {
+            to.selection.all();
+
+            return;
+        }
+
+        for (int i = Math.min(a, b); i <= Math.max(a, b); i++)
+        {
+            sheets.get(i).selection.all();
+        }
     }
 
     @Override
@@ -931,9 +1138,9 @@ public class UIKeyframeDopeSheet implements IUIKeyframeGraph
         Area area = this.keyframes.graphArea;
         int rulerBottom = TimelineRulerRenderer.getRulerBottom(area);
         BufferBuilder builder = Tessellator.getInstance().getBuffer();
-        Matrix4f matrix = context.batcher.getContext().getMatrices().peek().getPositionMatrix();
+        Matrix4f matrix = context.batcher.getMatrix();
 
-        context.batcher.clip(area.x, rulerBottom, area.ex(), area.ey(), context);
+        context.batcher.clip(area.x, rulerBottom, area.w, area.ey() - rulerBottom, context);
         this.renderElements(context, builder, matrix, area, this.elements, 0, this.getDopeSheetY());
         this.renderOutOfRangeShading(context, builder, matrix, area);
         context.batcher.unclip(context);
@@ -954,15 +1161,20 @@ public class UIKeyframeDopeSheet implements IUIKeyframeGraph
         {
             int leftEx = Math.min(startX, area.ex());
 
-            context.batcher.box(area.x, contentY, leftEx, area.ey(), BBSSettings.chromeSurface());
+            context.batcher.box(area.x, contentY, leftEx, area.ey(), BBSColors.color(BBSColors.a25(), Colors.A75));
         }
+        int duration = this.keyframes.getDuration();
 
-        int endX = this.keyframes.toGraphX(this.keyframes.getDuration());
-        if (endX < area.ex())
+        if (duration > 0)
         {
-            int rightX = Math.max(endX, area.x);
+            int endX = this.keyframes.toGraphX(duration);
 
-            context.batcher.box(rightX, contentY, area.ex(), area.ey(), BBSSettings.chromeSurface());
+            if (endX < area.ex())
+            {
+                int rightX = Math.max(endX, area.x);
+
+                context.batcher.box(rightX, contentY, area.ex(), area.ey(), BBSColors.color(BBSColors.a25(), Colors.A75));
+            }
         }
     }
 
@@ -971,11 +1183,13 @@ public class UIKeyframeDopeSheet implements IUIKeyframeGraph
         Area area = this.keyframes.area;
         int w = this.keyframes.getLabelWidth();
 
-        /* Render background */
-        context.batcher.box(area.x + w - 1, area.y, area.x + w, area.ey(), BBSSettings.dividerColor());
+        context.batcher.clip(area.x, area.y, w, area.h, context);
+        this.renderLabelElements(context, builder, matrix, area, elements, offset, y, w);
+        context.batcher.unclip(context);
+    }
 
-        context.batcher.clip(area.x, area.y, area.x + w, area.ey(), context);
-
+    private int renderLabelElements(UIContext context, BufferBuilder builder, Matrix4f matrix, Area area, List<UIKeyframeElement> elements, int offset, int y, int w)
+    {
         for (UIKeyframeElement element : elements)
         {
             if (element instanceof UIKeyframeSheet sheet)
@@ -990,17 +1204,16 @@ public class UIKeyframeDopeSheet implements IUIKeyframeGraph
                 this.renderGroupLabel(context, builder, matrix, area, group, offset, y, w);
             }
 
-            y += this.getElementHeight(element);
+            /* The element's own row; an expanded group's children follow in the recursion */
+            y += (int) this.trackHeight;
 
             if (element instanceof UIKeyframeGroup group && !group.collapsed)
             {
-                this.renderLabels(context, builder, matrix, group.children, offset + 10, y);
-
-                y = this.getElementHeight(group) - (int) this.trackHeight + y;
+                y = this.renderLabelElements(context, builder, matrix, area, group.children, offset + 10, y, w);
             }
         }
 
-        context.batcher.unclip(context);
+        return y;
     }
 
     private void renderGroupLabel(UIContext context, BufferBuilder builder, Matrix4f matrix, Area area, UIKeyframeGroup group, int offset, int y, int w)
@@ -1029,7 +1242,7 @@ public class UIKeyframeDopeSheet implements IUIKeyframeGraph
         String label = font.limitToWidth(group.title.get(), Math.max(0, arrowX - LABEL_TEXT_ICON_GAP - textX));
 
         context.batcher.textShadow(label, textX, my - font.getHeight() / 2, textColor);
-        context.batcher.icon(group.collapsed ? Icons.ARROW_RIGHT : Icons.ARROW_DOWN, arrowX, my - 8);
+        context.batcher.icon(group.collapsed ? Icons.ARROW_SMALL : Icons.ARROW_SMALL_DOWN, arrowX, my - 8);
     }
 
     private void renderSheetLabel(UIContext context, BufferBuilder builder, Matrix4f matrix, Area area, UIKeyframeSheet sheet, int offset, int y, int w)
@@ -1041,8 +1254,19 @@ public class UIKeyframeDopeSheet implements IUIKeyframeGraph
 
         /* Hover: whole row (label + track area) */
         boolean hover = area.isInside(context) && context.mouseY >= y && context.mouseY < y + this.trackHeight;
+        boolean highlighted = this.keyframes.isHighlighted(sheet);
         int my = y + (int) this.trackHeight / 2;
         int lx = area.x;
+
+        /* Alternating row shade so the stacked track headers read as a list; group titles keep their
+         * plain background so they stand out as section breaks. */
+        context.batcher.box(lx, y, lx + w, y + (int) this.trackHeight, this.getSheetRow(sheet) % 2 == 0 ? Colors.A25 : Colors.A12);
+
+        /* Editing highlight: the track the property panels are pointed at right now */
+        if (highlighted)
+        {
+            context.batcher.gradientHBox(lx, y, lx + w, y + (int) this.trackHeight, BBSColors.accentOverlay(Colors.A50), BBSColors.accentOverlay(Colors.A12));
+        }
 
         if (hover)
         {
@@ -1051,15 +1275,12 @@ public class UIKeyframeDopeSheet implements IUIKeyframeGraph
 
         context.batcher.box(lx, y, lx + 2, y + (int) this.trackHeight, sheet.color | Colors.A100);
 
-        boolean poseTab = this.isPoseTabParent(sheet);
-        Icon icon = poseTab
-            ? (this.expandedPoseTabs.contains(sheet) ? Icons.ARROW_DOWN : Icons.ARROW_RIGHT)
-            : sheet.getIcon();
+        Icon icon = sheet.getIcon();
         boolean hasIcon = icon != null && this.trackHeight >= 12D;
 
         int iconX = lx + w - LABEL_RIGHT_PAD - LABEL_ICON_SIZE;
         FontRenderer font = context.batcher.getFont();
-        int textColor = hover ? Colors.WHITE : Colors.setA(Colors.WHITE, 0.75F);
+        int textColor = hover || highlighted ? Colors.WHITE : Colors.setA(Colors.WHITE, 0.75F);
         int textX = lx + LABEL_TEXT_LEFT + offset + this.getSheetIndent(sheet);
         int textRight = hasIcon ? iconX - LABEL_TEXT_ICON_GAP : lx + w - LABEL_RIGHT_PAD;
         String title = font.limitToWidth(sheet.title.get(), Math.max(0, textRight - textX));
@@ -1088,7 +1309,8 @@ public class UIKeyframeDopeSheet implements IUIKeyframeGraph
                 this.renderGroup(context, builder, matrix, area, group, offset, y);
             }
 
-            y += this.getElementHeight(element);
+            /* The element's own row; an expanded group's children follow in the recursion */
+            y += (int) this.trackHeight;
 
             if (element instanceof UIKeyframeGroup group && !group.collapsed)
             {
@@ -1126,14 +1348,62 @@ public class UIKeyframeDopeSheet implements IUIKeyframeGraph
         boolean hover = area.isInside(context) && context.mouseY >= y && context.mouseY < y + this.trackHeight;
         int by = this.getTrackBodyY(y);
         int bh = this.getTrackBodyHeight();
-        int row = Math.max(0, (y - TimelineRulerRenderer.getTimelineBottom(area)) / Math.max(1, (int) this.trackHeight));
-        int surface = row % 2 == 0 ? BBSSettings.deepSurface() : BBSSettings.baseSurface();
+        /* Zebra parity must be content-relative (matching getSheetRow for sheets), not screen-relative:
+         * with the old timeline-bottom origin, scrolling shifted y and flipped the group's shading. */
+        int row = Math.max(0, (y - this.getDopeSheetY()) / Math.max(1, (int) this.trackHeight));
+        int surface = row % 2 == 0 ? BBSColors.a25() : BBSColors.a50();
 
         context.batcher.box(area.x, by, area.ex(), by + bh, surface);
 
         if (hover)
         {
-            context.batcher.box(area.x, by, area.ex(), by + bh, BBSSettings.color(BBSSettings.raisedSurface(), Colors.A25));
+            context.batcher.box(area.x, by, area.ex(), by + bh, BBSColors.color(BBSColors.a75(), Colors.A25));
+        }
+
+        builder = context.batcher.beginColorBatch(VertexFormat.DrawMode.QUADS);
+        this.renderSummary(context, builder, matrix, area, group, y);
+        context.batcher.flushColorBatch(builder);
+    }
+
+    private void renderSummary(UIContext context, BufferBuilder builder, Matrix4f matrix, Area area, UIKeyframeGroup group, int y)
+    {
+        if (y + this.trackHeight < area.y || y > area.ey())
+        {
+            return;
+        }
+
+        Map<Float, Boolean> columns = group.getSummaryColumns();
+
+        if (columns.isEmpty())
+        {
+            return;
+        }
+
+        int my = y + (int) this.trackHeight / 2;
+        IKeyframeShapeRenderer shape = KeyframeShapeRenderers.SHAPES.get(KeyframeShape.SQUARE);
+
+        for (Map.Entry<Float, Boolean> column : columns.entrySet())
+        {
+            int x = this.keyframes.toGraphX(column.getKey());
+            boolean selected = column.getValue();
+            boolean hover = this.isNear(x, my, context.mouseX, context.mouseY, false);
+            boolean toRemove = Window.isCtrlPressed() && hover;
+
+            /* Preview box selection: light up while the marquee passes over the square */
+            if (this.keyframes.isSelecting())
+            {
+                hover = hover || this.keyframes.getGrabbingArea(context).isInside(x, my);
+            }
+
+            int c = (selected || hover ? Colors.WHITE : group.color) | Colors.A100;
+
+            if (toRemove)
+            {
+                c = Colors.RED | Colors.A100;
+            }
+
+            shape.renderKeyframe(context, builder, matrix, x, my, toRemove ? 4 : 3, c);
+            shape.renderKeyframe(context, builder, matrix, x, my, 2, (selected ? Colors.ACTIVE : 0) | Colors.A100);
         }
     }
 
@@ -1155,26 +1425,44 @@ public class UIKeyframeDopeSheet implements IUIKeyframeGraph
         int my = y + (int) this.trackHeight / 2;
         int by = this.getTrackBodyY(y);
         int bh = this.getTrackBodyHeight();
-        int row = 0;
-        Integer sheetY = this.sheetYCache.get(sheet);
-
-        if (sheetY != null)
-        {
-            row = sheetY / Math.max(1, (int) this.trackHeight);
-        }
-
+        int row = this.getSheetRow(sheet);
         int trackWidth = BBSSettings.editorTrackWidth.get();
 
-        int surface = row % 2 == 0 ? BBSSettings.deepSurface() : BBSSettings.baseSurface();
+        int surface = row % 2 == 0 ? BBSColors.a25() : BBSColors.a50();
 
         context.batcher.box(area.x, by, area.ex(), by + bh, surface);
 
-        if (hover)
+        /* Editing highlight: a soft accent wash over the lane whose track the
+         * property panels are pointed at (the label cell carries the stronger tint) */
+        if (this.keyframes.isHighlighted(sheet))
         {
-            context.batcher.box(area.x, by, area.ex(), by + bh, BBSSettings.color(BBSSettings.raisedSurface(), Colors.A25));
+            context.batcher.box(area.x, by, area.ex(), by + bh, BBSColors.accentOverlay(Colors.A12));
         }
 
-        builder.begin(VertexFormat.DrawMode.QUADS, VertexFormats.POSITION_COLOR);
+        if (hover)
+        {
+            context.batcher.box(area.x, by, area.ex(), by + bh, BBSColors.color(BBSColors.a75(), Colors.A25));
+        }
+
+        builder = context.batcher.beginColorBatch(VertexFormat.DrawMode.QUADS);
+
+        /* Ghost keyframes from other animation layers (onion skin): dimmed and
+         * drawn under the primary keyframes. They live only in sheet.ghosts, never
+         * in sheet.channel, so hit-testing and selection ignore them. */
+        if (!sheet.ghosts.isEmpty())
+        {
+            int ghostColor = Colors.setA(Colors.mulRGB(sheet.color, 0.5F), 0.4F);
+
+            for (KeyframeChannel ghost : sheet.ghosts)
+            {
+                for (Object o : ghost.getKeyframes())
+                {
+                    Keyframe frame = (Keyframe) o;
+
+                    renderShape(frame, context, builder, matrix, this.keyframes.toGraphX(frame.getTick()), my, 2, ghostColor);
+                }
+            }
+        }
 
         /* Render bars indicating same values */
         for (int j = 1; j < keyframes.size(); j++)
@@ -1200,6 +1488,35 @@ public class UIKeyframeDopeSheet implements IUIKeyframeGraph
             }
         }
 
+        this.renderKeyframeHandles(context, builder, matrix, keyframes, sheet, my, true);
+
+        context.batcher.flushColorBatch(builder);
+    }
+
+    private void renderSheetKeyframeShapes(UIContext context, BufferBuilder builder, Matrix4f matrix, Area area, UIKeyframeSheet sheet, int y)
+    {
+        if (!this.isVisible(sheet))
+        {
+            return;
+        }
+
+        if (y + this.trackHeight < area.y || y > area.ey())
+        {
+            return;
+        }
+
+        List keyframes = sheet.channel.getKeyframes();
+        int my = y + (int) this.trackHeight / 2;
+        this.renderKeyframeHandles(context, builder, matrix, keyframes, sheet, my, false);
+    }
+
+    /**
+     * Draw a sheet's keyframe points: the outer point pass (with optional duration markers) followed
+     * by the inner background pass. Shared by the in-track render ({@code durationMarkers=true}) and
+     * the topmost overlay pass ({@code durationMarkers=false}).
+     */
+    private void renderKeyframeHandles(UIContext context, BufferBuilder builder, Matrix4f matrix, List keyframes, UIKeyframeSheet sheet, int my, boolean durationMarkers)
+    {
         /* Draw keyframe handles (outer) */
         int forcedIndex = 0;
 
@@ -1213,17 +1530,20 @@ public class UIKeyframeDopeSheet implements IUIKeyframeGraph
             /* Render custom duration markers */
             if (x1 != x2)
             {
-                int y1 = my - 8 + (forcedIndex % 2 == 1 ? -4 : 0);
-                int color = sheet.selection.has(j) ? Colors.WHITE :  Colors.setA(Colors.mulRGB(sheet.color, 0.9F), 0.75F);
+                if (durationMarkers)
+                {
+                    int y1 = my - 8 + (forcedIndex % 2 == 1 ? -4 : 0);
+                    int color = sheet.selection.has(j) ? Colors.WHITE :  Colors.setA(Colors.mulRGB(sheet.color, 0.9F), 0.75F);
 
-                context.batcher.fillRect(builder, matrix, x1, y1 - 2, 1, 5, color, color, color, color);
-                context.batcher.fillRect(builder, matrix, x2, y1 - 2, 1, 5, color, color, color, color);
-                context.batcher.fillRect(builder, matrix, x1 + 1, y1, x2 - x1, 1, color, color, color, color);
+                    context.batcher.fillRect(builder, matrix, x1, y1 - 2, 1, 5, color, color, color, color);
+                    context.batcher.fillRect(builder, matrix, x2, y1 - 2, 1, 5, color, color, color, color);
+                    context.batcher.fillRect(builder, matrix, x1 + 1, y1, x2 - x1, 1, color, color, color, color);
+                }
 
                 forcedIndex += 1;
             }
 
-            boolean isPointHover = this.isNear(this.keyframes.toGraphX(frame.getTick()), my, context.mouseX, context.mouseY, Window.isAltPressed() && Window.isShiftPressed());
+            boolean isPointHover = this.isNear(x1, my, context.mouseX, context.mouseY, Window.isAltPressed() && Window.isShiftPressed());
             boolean toRemove = Window.isCtrlPressed() && isPointHover;
 
             if (this.keyframes.isSelecting())
@@ -1255,71 +1575,6 @@ public class UIKeyframeDopeSheet implements IUIKeyframeGraph
 
             shapeResult.renderKeyframeBackground(context, builder, matrix, mx, my, 2, mc);
         }
-
-        RenderSystem.enableBlend();
-        RenderSystem.setShader(GameRenderer::getPositionColorProgram);
-        BufferRenderer.drawWithGlobalProgram(builder.end());
-    }
-
-    private void renderSheetKeyframeShapes(UIContext context, BufferBuilder builder, Matrix4f matrix, Area area, UIKeyframeSheet sheet, int y)
-    {
-        if (!this.isVisible(sheet))
-        {
-            return;
-        }
-
-        if (y + this.trackHeight < area.y || y > area.ey())
-        {
-            return;
-        }
-
-        List keyframes = sheet.channel.getKeyframes();
-        int my = y + (int) this.trackHeight / 2;
-        int forcedIndex = 0;
-
-        for (int j = 0; j < keyframes.size(); j++)
-        {
-            Keyframe frame = (Keyframe) keyframes.get(j);
-            float tick = frame.getTick();
-            int x1 = this.keyframes.toGraphX(tick);
-            int x2 = this.keyframes.toGraphX(tick + frame.getDuration());
-
-            if (x1 != x2)
-            {
-                forcedIndex += 1;
-            }
-
-            boolean isPointHover = this.isNear(x1, my, context.mouseX, context.mouseY, Window.isAltPressed() && Window.isShiftPressed());
-            boolean toRemove = Window.isCtrlPressed() && isPointHover;
-
-            if (this.keyframes.isSelecting())
-            {
-                isPointHover = isPointHover || this.keyframes.getGrabbingArea(context).isInside(x1, my);
-            }
-
-            int kc = frame.getColor() != null ? frame.getColor().getRGBColor() | Colors.A100 : sheet.color;
-            int c = (sheet.selection.has(j) || isPointHover ? Colors.WHITE : kc) | Colors.A100;
-
-            if (toRemove)
-            {
-                c = Colors.RED | Colors.A100;
-            }
-
-            int pointOffset = toRemove ? 4 : 3;
-
-            renderShape(frame, context, builder, matrix, x1, my, pointOffset, c);
-        }
-
-        for (int j = 0; j < keyframes.size(); j++)
-        {
-            Keyframe frame = (Keyframe) keyframes.get(j);
-            int c = sheet.selection.has(j) ? Colors.ACTIVE : 0;
-            int mx = this.keyframes.toGraphX(frame.getTick());
-            int mc = c | Colors.A100;
-            IKeyframeShapeRenderer shapeResult = renderShape(frame, context, builder, matrix, mx, my, 2, mc);
-
-            shapeResult.renderKeyframeBackground(context, builder, matrix, mx, my, 2, mc);
-        }
     }
 
     private int renderElementsTopmostKeyframes(UIContext context, BufferBuilder builder, Matrix4f matrix, Area area, List<UIKeyframeElement> elements, int y)
@@ -1330,8 +1585,13 @@ public class UIKeyframeDopeSheet implements IUIKeyframeGraph
             {
                 this.renderSheetKeyframeShapes(context, builder, matrix, area, sheet, y);
             }
+            else if (element instanceof UIKeyframeGroup group)
+            {
+                this.renderSummary(context, builder, matrix, area, group, y);
+            }
 
-            y += this.getElementHeight(element);
+            /* The element's own row; an expanded group's children follow in the recursion */
+            y += (int) this.trackHeight;
 
             if (element instanceof UIKeyframeGroup group && !group.collapsed)
             {
@@ -1352,43 +1612,25 @@ public class UIKeyframeDopeSheet implements IUIKeyframeGraph
 
         Area area = this.keyframes.graphArea;
         int rulerBottom = TimelineRulerRenderer.getRulerBottom(area);
-        BufferBuilder builder = Tessellator.getInstance().getBuffer();
-        Matrix4f matrix = context.batcher.getContext().getMatrices().peek().getPositionMatrix();
+        Matrix4f matrix = context.batcher.getMatrix();
 
-        context.batcher.clip(area.x, rulerBottom, area.ex(), area.ey(), context);
-        builder.begin(VertexFormat.DrawMode.QUADS, VertexFormats.POSITION_COLOR);
-        this.renderElementsTopmostKeyframes(context, builder, matrix, area, this.elements, this.getDopeSheetY());
-        RenderSystem.enableBlend();
-        RenderSystem.setShader(GameRenderer::getPositionColorProgram);
-        BufferRenderer.drawWithGlobalProgram(builder.end());
-        context.batcher.unclip(context);
+        context.batcher.clippedColorBatch(area.x, rulerBottom, area.w, area.ey() - rulerBottom, context, VertexFormat.DrawMode.QUADS, builder ->
+            this.renderElementsTopmostKeyframes(context, builder, matrix, area, this.elements, this.getDopeSheetY()));
     }
 
-    private boolean isPoseTabArrowHit(UIContext context, int y, int labelWidth)
+    /** Drop selections on sheets a collapse just hid, so nothing stays selected off-screen. */
+    private void clearHiddenSelections(UIKeyframeGroup group)
     {
-        int x = this.keyframes.area.x + labelWidth - LABEL_RIGHT_PAD - LABEL_ICON_SIZE;
-        int minY = y + (int) this.trackHeight / 2 - 8;
-
-        return context.mouseX >= x && context.mouseX < x + LABEL_ICON_SIZE && context.mouseY >= minY && context.mouseY < minY + LABEL_ICON_SIZE;
-    }
-
-    private void togglePoseTab(UIKeyframeSheet parent)
-    {
-        if (this.expandedPoseTabs.contains(parent))
+        for (UIKeyframeElement child : group.children)
         {
-            this.expandedPoseTabs.remove(parent);
-
-            for (Map.Entry<UIKeyframeSheet, UIKeyframeSheet> entry : this.poseTabRoots.entrySet())
+            if (child instanceof UIKeyframeSheet sheet)
             {
-                if (entry.getValue() == parent)
-                {
-                    entry.getKey().selection.clear();
-                }
+                sheet.selection.clear();
             }
-        }
-        else
-        {
-            this.expandedPoseTabs.add(parent);
+            else if (child instanceof UIKeyframeGroup childGroup)
+            {
+                this.clearHiddenSelections(childGroup);
+            }
         }
     }
 
@@ -1398,12 +1640,36 @@ public class UIKeyframeDopeSheet implements IUIKeyframeGraph
         if (!this.elements.isEmpty())
         {
             BufferBuilder builder = Tessellator.getInstance().getBuffer();
-            Matrix4f matrix = context.batcher.getContext().getMatrices().peek().getPositionMatrix();
+            Matrix4f matrix = context.batcher.getMatrix();
 
             this.renderLabels(context, builder, matrix, this.elements, 0, this.getDopeSheetY());
         }
 
+        this.renderEditStrip(context);
         this.dopeSheet.renderScrollbar(context.batcher);
+    }
+
+    /**
+     * The edit strip has no permanent visuals: it shows up only while the mouse
+     * rests on it, as a highlight bar with an edit icon over the hovered row,
+     * saying that a click there opens that row's curve editor.
+     */
+    private void renderEditStrip(UIContext context)
+    {
+        UIKeyframeSheet sheet = this.getEditStripSheet(context);
+
+        if (sheet == null)
+        {
+            return;
+        }
+
+        Area area = this.keyframes.graphArea;
+        int rulerBottom = TimelineRulerRenderer.getRulerBottom(area);
+
+        /* The hovered row can run past the content area's edges, so keep the bar inside it */
+        context.batcher.clip(area.x, rulerBottom, area.w, area.ey() - rulerBottom, context);
+        KeyframeEditStrip.render(context, this.getEditStripX(), this.getDopeSheetY(sheet), (int) this.trackHeight, Icons.EDIT);
+        context.batcher.unclip(context);
     }
 
     /* State recovery */

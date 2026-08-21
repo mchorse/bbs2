@@ -3,12 +3,6 @@ package mchorse.bbs_mod.utils.keyframes;
 import mchorse.bbs_mod.utils.MathUtils;
 import mchorse.bbs_mod.utils.keyframes.factories.IKeyframeFactory;
 
-/**
- * Keyframe segment.
- *
- * This structure contains all the necessary data to create an interpolated
- * value.
- */
 public class KeyframeSegment <T>
 {
     public Keyframe<T> a;
@@ -23,38 +17,12 @@ public class KeyframeSegment <T>
     public KeyframeSegment()
     {}
 
-    public KeyframeSegment(Keyframe<T> a, Keyframe<T> b)
-    {
-        this.fill(a, b);
-    }
-
-    public void setup(Keyframe<T> a, Keyframe<T> b, float ticks)
-    {
-        this.fill(a, b);
-        this.setup(ticks);
-    }
-
-    public void fill(Keyframe<T> a, Keyframe<T> b)
+    public void set(Keyframe<T> preA, Keyframe<T> a, Keyframe<T> b, Keyframe<T> postB)
     {
         this.a = a;
         this.b = b;
-
-        KeyframeChannel<T> channel = (KeyframeChannel<T>) a.getParent();
-        int index = channel.getKeyframes().indexOf(a);
-
-        if (index >= 0)
-        {
-            Keyframe<T> preA = channel.get(index - 1);
-            Keyframe<T> postB = channel.get(index + 2);
-
-            this.preA = preA == null ? a : preA;
-            this.postB = postB == null ? b : postB;
-        }
-        else
-        {
-            this.preA = a;
-            this.postB = b;
-        }
+        this.preA = preA == null ? a : preA;
+        this.postB = postB == null ? b : postB;
     }
 
     public void setup(float ticks)

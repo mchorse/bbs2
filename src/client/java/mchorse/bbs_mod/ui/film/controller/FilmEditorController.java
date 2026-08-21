@@ -4,13 +4,15 @@ import mchorse.bbs_mod.film.BaseFilmController;
 import mchorse.bbs_mod.film.Film;
 import mchorse.bbs_mod.film.FilmControllerContext;
 import mchorse.bbs_mod.film.replays.Replay;
+import mchorse.bbs_mod.film.replays.ReplayLayer;
+import mchorse.bbs_mod.forms.FormUtils;
+import mchorse.bbs_mod.forms.states.StateProperties;
 import mchorse.bbs_mod.forms.entities.IEntity;
-import mchorse.bbs_mod.forms.entities.MCEntity;
 import mchorse.bbs_mod.forms.entities.StubEntity;
 import mchorse.bbs_mod.forms.forms.Form;
-import mchorse.bbs_mod.settings.values.base.BaseValue;
 import mchorse.bbs_mod.settings.values.ui.ValueOnionSkin;
 import mchorse.bbs_mod.utils.CollectionUtils;
+import mchorse.bbs_mod.ui.film.replays.UIFilmFormEditor;
 import mchorse.bbs_mod.ui.utils.TransformSpace;
 import mchorse.bbs_mod.utils.Pair;
 import mchorse.bbs_mod.utils.colors.Colors;
@@ -41,10 +43,38 @@ public class FilmEditorController extends BaseFilmController
         return this.controller.getActors();
     }
 
+    /**
+     * The editor's entities share the replay's live form instance (instead of a
+     * copy) so edits to the form and its embedded animation tracks are
+     * immediately visible in the viewport.
+     */
+    @Override
+    protected Form getEntityForm(Replay replay)
+    {
+        return replay.form.get();
+    }
+
     @Override
     public int getTick()
     {
         return this.controller.panel.getCursor();
+    }
+
+    @Override
+    public void startRenderFrame(float transition)
+    {
+        super.startRenderFrame(transition);
+        this.holdEditedGizmoPose();
+    }
+
+    private void holdEditedGizmoPose()
+    {
+        UIFilmFormEditor editor = this.controller.panel.getActiveFormEditor();
+
+        if (editor != null)
+        {
+            editor.holdEditedGizmoPose();
+        }
     }
 
     @Override
@@ -61,9 +91,9 @@ public class FilmEditorController extends BaseFilmController
     protected void updateEntityAndForm(IEntity entity, int tick)
     {
         boolean isPlaying = this.controller.isPlaying();
-        boolean isActor = !(entity instanceof MCEntity);
+        boolean isControlled = entity == this.controller.getControlled();
 
-        if (isPlaying && isActor)
+        if (isPlaying && !isControlled)
         {
             super.updateEntityAndForm(entity, tick);
         }
@@ -74,23 +104,23 @@ public class FilmEditorController extends BaseFilmController
     {
         List<String> groups = this.controller.getRecordingGroups();
         boolean isPlaying = this.controller.isPlaying();
-        boolean isActor = !(entity instanceof MCEntity);
+        boolean isControlled = entity == this.controller.getControlled();
 
         if (entity != this.controller.getControlled() || (this.controller.isRecording() && this.controller.getRecordingCountdown() <= 0 && groups != null))
         {
-            replay.keyframes.apply(ticks, entity, entity == this.controller.getControlled() ? groups : null);
+            replay.props.apply(ticks, entity, entity == this.controller.getControlled() ? groups : null);
             replay.applyClientActions(ticks, entity, this.film);
         }
 
         if (entity == this.controller.getControlled() && this.controller.isRecording() && this.controller.panel.getRunner().isRunning())
         {
-            replay.keyframes.record(this.controller.panel.getCursor(), entity, groups);
+            replay.props.record(this.controller.panel.getCursor(), entity, groups);
         }
 
         ticks = this.getTick() + (this.controller.panel.getRunner().isRunning() ? 1 : 0);
 
         /* Special pausing logic */
-        if (!isPlaying && isActor)
+        if (!isPlaying && !isControlled)
         {
             entity.setPrevX(entity.getX());
             entity.setPrevY(entity.getY());
@@ -147,14 +177,9 @@ public class FilmEditorController extends BaseFilmController
         boolean isPlaying = this.controller.isPlaying();
         int ticks = replay.getTick(this.getTick());
         ValueOnionSkin onionSkin = this.controller.getOnionSkin();
-        BaseValue value = replay.properties.get(onionSkin.group.get());
+        KeyframeChannel<?> pose = this.findOnionTrack(replay, onionSkin.group.get());
 
-        if (value == null)
-        {
-            value = replay.properties.get("pose");
-        }
-
-        if (value instanceof KeyframeChannel<?> pose && entity instanceof StubEntity)
+        if (pose != null && entity instanceof StubEntity)
         {
             boolean canRender = onionSkin.enabled.get();
 
@@ -172,10 +197,10 @@ public class FilmEditorController extends BaseFilmController
                     this.renderOnion(replay, pose.getKeyframes().indexOf(segment.a), -1, pose, onionSkin.preColor.get(), onionSkin.preFrames.get(), context, isPlaying, entity);
                     this.renderOnion(replay, pose.getKeyframes().indexOf(segment.b), 1, pose, onionSkin.postColor.get(), onionSkin.postFrames.get(), context, isPlaying, entity);
 
-                    replay.keyframes.apply(ticks, entity);
+                    replay.props.apply(ticks, entity);
                     float tick = ticks + this.getTransition(entity, context.tickDelta());
-                    Form form = entity.getForm();
-                    replay.properties.applyProperties(form, tick);
+                    replay.applyAnimation(entity.getForm(), tick);
+                    this.holdEditedGizmoPose();
 
                     if (!isPlaying)
                     {
@@ -190,6 +215,48 @@ public class FilmEditorController extends BaseFilmController
                 }
             }
         }
+    }
+
+    /**
+     * The track the onion skin anchors its ghost frames to: the configured
+     * group is a property path within the replay's form; when it doesn't
+     * resolve to an animated property, the first animated pose bone is used.
+     */
+    private KeyframeChannel<?> findOnionTrack(Replay replay, String group)
+    {
+        if (replay.form.get() == null)
+        {
+            return null;
+        }
+
+        KeyframeChannel<?> channel = replay.animation.get(group);
+
+        if (channel != null && !channel.isEmpty())
+        {
+            return channel;
+        }
+
+        /* Fall back to the first animated pose bone in the base cluster, then the layers */
+        for (Map.Entry<String, KeyframeChannel> entry : replay.animation.channels.entrySet())
+        {
+            if (!entry.getValue().isEmpty() && StateProperties.parseBoneKey(entry.getKey()) != null)
+            {
+                return entry.getValue();
+            }
+        }
+
+        for (ReplayLayer layer : replay.layers.getList())
+        {
+            for (Map.Entry<String, KeyframeChannel> entry : layer.keyframes.channels.entrySet())
+            {
+                if (!entry.getValue().isEmpty() && StateProperties.parseBoneKey(entry.getKey()) != null)
+                {
+                    return entry.getValue();
+                }
+            }
+        }
+
+        return null;
     }
 
     private void renderOnion(Replay replay, int index, int direction, KeyframeChannel<?> pose, int color, int frames, WorldRenderContext context, boolean isPlaying, IEntity entity)
@@ -207,10 +274,8 @@ public class FilmEditorController extends BaseFilmController
             }
 
             int tick1 = (int) keyframe.getTick();
-            replay.keyframes.apply(tick1, entity);
-            float tick = (int) keyframe.getTick();
-            Form form = entity.getForm();
-            replay.properties.applyProperties(form, tick);
+            replay.props.apply(tick1, entity);
+            replay.applyAnimation(entity.getForm(), (int) keyframe.getTick());
 
             BaseFilmController.renderEntity(FilmControllerContext.instance
                 .setup(this.getEntities(), entity, replay, context)
@@ -248,11 +313,16 @@ public class FilmEditorController extends BaseFilmController
             && !this.controller.panel.recorder.isRecording()
             && this.controller.isAnchorGizmo();
 
+        boolean entityGizmo = this.isCurrent(entity)
+            && !this.controller.panel.recorder.isRecording()
+            && this.controller.isEntityGizmo();
+
         return super.getFilmControllerContext(context, replay, entity)
             .transition(this.getTransition(entity, context.tickDelta()))
             .bone(aBone, space)
             .bone2(aBone2, space2)
-            .anchorGizmo(anchorGizmo, this.controller.getAnchorSpace());
+            .anchorGizmo(anchorGizmo, this.controller.getAnchorSpace())
+            .entityGizmo(entityGizmo);
     }
 
     private boolean isCurrent(IEntity entity)

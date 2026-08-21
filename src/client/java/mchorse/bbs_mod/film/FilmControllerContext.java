@@ -33,9 +33,10 @@ public class FilmControllerContext
     public String bone2;
     public TransformSpace space2 = TransformSpace.PARENT;
 
-    /** Draw the editing gizmo at the entity's resolved {@code form.anchor} matrix. */
     public boolean anchorGizmo;
     public TransformSpace anchorSpace = TransformSpace.PARENT;
+
+    public boolean entityGizmo;
 
     public String nameTag = "";
     public boolean relative;
@@ -52,6 +53,7 @@ public class FilmControllerContext
         this.space = TransformSpace.PARENT;
         this.anchorGizmo = false;
         this.anchorSpace = TransformSpace.PARENT;
+        this.entityGizmo = false;
         this.nameTag = "";
         this.relative = false;
     }
@@ -67,21 +69,6 @@ public class FilmControllerContext
         this.stack = context.matrixStack();
         this.consumers = context.consumers();
         this.transition = context.tickDelta();
-
-        return this;
-    }
-
-    public FilmControllerContext setup(IntObjectMap<IEntity> entities, IEntity entity, Replay replay, Camera camera, MatrixStack stack, VertexConsumerProvider consumers, float transition)
-    {
-        this.reset();
-
-        this.entities = entities;
-        this.entity = entity;
-        this.replay = replay;
-        this.camera = camera;
-        this.stack = stack;
-        this.consumers = consumers;
-        this.transition = transition;
 
         return this;
     }
@@ -103,13 +90,6 @@ public class FilmControllerContext
     public FilmControllerContext shadow(boolean shadow, float shadowRadius)
     {
         this.shadowRadius = shadow ? shadowRadius : 0F;
-
-        return this;
-    }
-
-    public FilmControllerContext shadow(float shadowRadius)
-    {
-        this.shadowRadius = shadowRadius;
 
         return this;
     }
@@ -141,6 +121,13 @@ public class FilmControllerContext
     {
         this.anchorGizmo = anchorGizmo;
         this.anchorSpace = space;
+
+        return this;
+    }
+
+    public FilmControllerContext entityGizmo(boolean entityGizmo)
+    {
+        this.entityGizmo = entityGizmo;
 
         return this;
     }

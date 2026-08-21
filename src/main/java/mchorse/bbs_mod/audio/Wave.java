@@ -1,6 +1,5 @@
 package mchorse.bbs_mod.audio;
 
-import mchorse.bbs_mod.audio.wav.WaveCue;
 import mchorse.bbs_mod.audio.wav.WaveList;
 import mchorse.bbs_mod.utils.MathUtils;
 import org.lwjgl.openal.AL10;
@@ -22,7 +21,6 @@ public class Wave
     public byte[] data;
 
     public List<WaveList> lists = new ArrayList<>();
-    public List<WaveCue> cues = new ArrayList<>();
 
     public Wave(int audioFormat, int numChannels, int sampleRate, int bitsPerSample, byte[] data)
     {
@@ -163,24 +161,8 @@ public class Wave
         MemoryUtil.memFree(dataBuffer);
 
         wave.lists = this.lists;
-        wave.cues = this.cues;
 
         return wave;
-    }
-
-    public float[] getCues()
-    {
-        float[] cues = new float[this.cues.size()];
-        int i = 0;
-
-        for (WaveCue cue : this.cues)
-        {
-            cues[i] = cue.position / (float) this.sampleRate;
-
-            i += 1;
-        }
-
-        return cues;
     }
 
     /**
@@ -444,7 +426,6 @@ public class Wave
             Wave empty = new Wave(this.audioFormat, 1, this.sampleRate, this.byteRate, this.blockAlign, this.bitsPerSample, new byte[0]);
 
             empty.lists = this.lists;
-            empty.cues = this.cues;
 
             return empty;
         }
@@ -465,7 +446,6 @@ public class Wave
             Wave empty = new Wave(this.audioFormat, 1, this.sampleRate, this.byteRate, this.blockAlign, this.bitsPerSample, new byte[0]);
 
             empty.lists = this.lists;
-            empty.cues = this.cues;
 
             return empty;
         }
@@ -476,7 +456,6 @@ public class Wave
         System.arraycopy(this.data, startByte, out, 0, out.length);
 
         copy.lists = this.lists;
-        copy.cues = this.cues;
 
         return copy;
     }

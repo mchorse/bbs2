@@ -12,7 +12,7 @@ public class View implements IMapSerializable
     @Override
     public void toData(MapType data)
     {
-        data.putString("head_bone", this.headBone);
+        data.putString("head", this.headBone);
         data.putBool("pitch", this.pitch);
         data.putFloat("head_limit", this.constraint);
     }
@@ -20,7 +20,8 @@ public class View implements IMapSerializable
     @Override
     public void fromData(MapType data)
     {
-        this.headBone = data.getString("head", this.headBone);
+        /* "head_bone" is a legacy key that toData used to write */
+        this.headBone = data.getString("head", data.getString("head_bone", this.headBone));
         this.pitch = data.getBool("pitch", this.pitch);
         this.constraint = data.getFloat("head_limit", this.constraint);
     }

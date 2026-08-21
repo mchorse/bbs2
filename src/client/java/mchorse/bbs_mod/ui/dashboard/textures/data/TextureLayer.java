@@ -1,8 +1,8 @@
 package mchorse.bbs_mod.ui.dashboard.textures.data;
 
 import mchorse.bbs_mod.graphics.texture.Texture;
+import mchorse.bbs_mod.graphics.texture.TextureFilter;
 import mchorse.bbs_mod.utils.resources.Pixels;
-import org.lwjgl.opengl.GL11;
 
 public class TextureLayer
 {
@@ -21,7 +21,7 @@ public class TextureLayer
         this.name = name;
         this.pixels = pixels;
         this.texture = new Texture();
-        this.texture.setFilter(GL11.GL_NEAREST);
+        this.texture.setFilter(TextureFilter.NEAREST);
         
         this.updateTexture();
     }

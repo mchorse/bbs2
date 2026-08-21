@@ -1,9 +1,9 @@
 package mchorse.bbs_mod.graphics.line;
 
 import com.mojang.blaze3d.systems.RenderSystem;
+import mchorse.bbs_mod.graphics.Draw;
 import mchorse.bbs_mod.ui.framework.elements.utils.Batcher2D;
 import net.minecraft.client.render.BufferBuilder;
-import net.minecraft.client.render.BufferRenderer;
 import net.minecraft.client.render.GameRenderer;
 import net.minecraft.client.render.Tessellator;
 import net.minecraft.client.render.VertexFormat;
@@ -13,12 +13,6 @@ import org.joml.Matrix4f;
 import java.util.ArrayList;
 import java.util.List;
 
-/**
- * Line builder 2D
- *
- * This class provides a neat way to construct 2D line
- * segments that is thicker than default OpenGL3 line renderer.
- */
 public class LineBuilder <T>
 {
     public float thickness;
@@ -95,7 +89,7 @@ public class LineBuilder <T>
                 renderer.render(builder, matrix, point);
             }
 
-            BufferRenderer.drawWithGlobalProgram(builder.end());
+            Draw.drawBuffer(builder);
         }
     }
 }

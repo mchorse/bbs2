@@ -1,5 +1,6 @@
 package mchorse.bbs_mod.ui.framework.elements.utils;
 
+import mchorse.bbs_mod.BBSColors;
 import mchorse.bbs_mod.ui.framework.UIContext;
 import mchorse.bbs_mod.ui.framework.elements.UIElement;
 import mchorse.bbs_mod.ui.utils.Area;
@@ -41,12 +42,29 @@ public abstract class UICanvasEditor extends UICanvas
         this.w = w;
         this.h = h;
 
+        this.resetView();
+    }
+
+    /**
+     * Fit the whole canvas into the viewport: recenter the pan and pick a single uniform zoom &mdash; the
+     * smaller of the two axes' fits, so neither dimension is cropped &mdash; that shows the entire w&times;h
+     * frame with a small margin. This is what "view all" does, and what a resize snaps back to.
+     */
+    public void resetView()
+    {
+        if (this.w <= 0 || this.h <= 0)
+        {
+            return;
+        }
+
         int x = -this.w / 2;
         int y = -this.h / 2;
+        this.scaleX.anchor(0.5F);
+        this.scaleY.anchor(0.5F);
         this.scaleX.set(0, 2);
         this.scaleY.set(0, 2);
-        this.scaleX.viewOffset(x, x + w, 20);
-        this.scaleY.viewOffset(y, y + h, 20);
+        this.scaleX.viewOffset(x, x + this.w, 20);
+        this.scaleY.viewOffset(y, y + this.h, 20);
 
         double min = Math.min(this.scaleX.getZoom(), this.scaleY.getZoom());
 
@@ -102,7 +120,7 @@ public abstract class UICanvasEditor extends UICanvas
 
     protected void renderBackground(UIContext context)
     {
-        this.area.render(context.batcher, 0xff2f2f2f);
+        this.area.render(context.batcher, BBSColors.a75());
     }
 
     protected void renderForeground(UIContext context)

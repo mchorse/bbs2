@@ -9,12 +9,12 @@ import java.util.Map;
 
 public class MeshesOBJ implements IMeshes
 {
-    public List<MeshOBJ> meshes = new ArrayList<MeshOBJ>();
+    public List<MeshOBJ> meshes = new ArrayList<>();
     public Map<String, List<MeshOBJ>> shapes;
 
     public void mergeShape(String name, MeshesOBJ shape)
     {
-        this.shapes = this.shapes == null ? new HashMap<String, List<MeshOBJ>>() : this.shapes;
+        this.shapes = this.shapes == null ? new HashMap<>() : this.shapes;
         this.shapes.put(name, shape.meshes);
     }
 
