@@ -702,7 +702,7 @@ public class UIModelConfigEditor extends UIPanelBase<UIScrollView> implements IM
         {
             ArmorSlot slot = slots.get(i);
 
-            this.itemsList.add(i + ": " + (slot.group.isEmpty() ? "..." : slot.group));
+            this.itemsList.add((slot.group.isEmpty() ? "-" : slot.group));
         }
 
         this.itemSlot.setTarget(null, null);

@@ -496,7 +496,7 @@ public class UIModelAnimationEditor extends UIScrollView implements IModelEditor
         String bone = this.boneOf(channel);
         String name = this.channelName(id);
 
-        return IKey.constant(bone == null ? name : bone + " · " + name);
+        return IKey.constant(bone == null ? name : bone);
     }
 
     /** Which bone's animation part owns the given channel, or null. */
