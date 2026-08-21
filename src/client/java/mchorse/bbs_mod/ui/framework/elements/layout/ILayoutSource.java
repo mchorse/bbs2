@@ -1,7 +1,8 @@
 package mchorse.bbs_mod.ui.framework.elements.layout;
 
 import mchorse.bbs_mod.settings.values.base.BaseValue;
-import mchorse.bbs_mod.settings.values.ui.EditorLayoutNode;
+import mchorse.bbs_mod.settings.values.ui.layout.EditorLayoutNode;
+import mchorse.bbs_mod.settings.values.ui.layout.SplitterNode;
 
 import java.util.List;
 
@@ -19,9 +20,9 @@ public interface ILayoutSource
 
     void setRoot(EditorLayoutNode root);
 
-    List<EditorLayoutNode.SplitterNode> getSplitters();
+    List<SplitterNode> getSplitters();
 
-    List<EditorLayoutNode.SplitterNode> getSplittersForWrite();
+    List<SplitterNode> getSplittersForWrite();
 
     EditorLayoutNode getDefault();
 }

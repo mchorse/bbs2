@@ -26,6 +26,6 @@ public class UIAnimationStateList extends UIList<AnimationState>
             return s;
         }
 
-        return element.id.get();
+        return "#" + (i + 1);
     }
 }

@@ -90,6 +90,30 @@ public class KeyframeSelection
         this.selected.add(i);
     }
 
+    /**
+     * A fresh keyframe was inserted into the channel at {@code index}: shift the
+     * selected indices at and past it up by one, so the selection keeps pointing
+     * at the keyframes it pointed at before the insert (it is index-based, so an
+     * insert into the middle would otherwise re-point it at neighbors). The
+     * inserted keyframe itself is not selected by this.
+     */
+    public void shiftForInsert(int index)
+    {
+        if (this.selected.isEmpty())
+        {
+            return;
+        }
+
+        Set<Integer> shifted = new LinkedHashSet<>();
+
+        for (Integer i : this.selected)
+        {
+            shifted.add(i >= index ? i + 1 : i);
+        }
+
+        this.selected = shifted;
+    }
+
     public void add(Keyframe keyframe)
     {
         int index = this.channel.getKeyframes().indexOf(keyframe);

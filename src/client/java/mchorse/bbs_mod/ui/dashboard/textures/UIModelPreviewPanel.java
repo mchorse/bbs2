@@ -1,7 +1,7 @@
 package mchorse.bbs_mod.ui.dashboard.textures;
 
 import mchorse.bbs_mod.BBSModClient;
-import mchorse.bbs_mod.BBSSettings;
+import mchorse.bbs_mod.BBSColors;
 import mchorse.bbs_mod.forms.forms.ModelForm;
 import mchorse.bbs_mod.graphics.texture.Texture;
 import mchorse.bbs_mod.resources.Link;
@@ -10,7 +10,6 @@ import mchorse.bbs_mod.ui.framework.UIContext;
 import mchorse.bbs_mod.ui.framework.elements.UIElement;
 import mchorse.bbs_mod.ui.framework.elements.buttons.UIIcon;
 import mchorse.bbs_mod.ui.utils.icons.Icons;
-import mchorse.bbs_mod.utils.colors.Colors;
 
 import java.util.UUID;
 
@@ -35,7 +34,7 @@ public class UIModelPreviewPanel extends UIElement
 
         this.renderer = new UIFormRenderer();
         this.renderer.form = this.form;
-        this.renderer.relative(this).w(1F).h(1F);
+        this.renderer.full(this);
 
         this.close = new UIIcon(Icons.CLOSE, (b) -> this.painter.closeModelPreview());
         this.close.relative(this).x(1F, -4).y(4).w(16).h(16).anchorX(1F);
@@ -51,7 +50,7 @@ public class UIModelPreviewPanel extends UIElement
     @Override
     public void render(UIContext context)
     {
-        this.area.render(context.batcher, BBSSettings.chromeSurface());
+        this.area.render(context.batcher, BBSColors.a25());
 
         UITextureEditor editor = this.painter.getCurrentEditor();
         Texture temporary = editor != null ? editor.getTemporaryTexture() : null;

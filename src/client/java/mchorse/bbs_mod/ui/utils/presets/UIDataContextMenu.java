@@ -148,9 +148,6 @@ public class UIDataContextMenu extends UIContextMenu
     @Override
     public void render(UIContext context)
     {
-        /* The list has no real size until the menu is shown, so the scroll can
-         * only be positioned once we're actually rendering — jump to the matching
-         * entry on the first frame. */
         if (!this.scrolledToCurrent)
         {
             this.scrolledToCurrent = true;

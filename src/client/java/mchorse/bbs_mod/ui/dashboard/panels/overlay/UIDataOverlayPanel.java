@@ -55,6 +55,12 @@ public class UIDataOverlayPanel <T extends ValueGroup> extends UICRUDOverlayPane
         });
     }
 
+    @Override
+    public void applyDefaultSize()
+    {
+        this.w(200).h(0.9F);
+    }
+
     private void copy()
     {
         Window.setClipboard(this.panel.getData().toData().asMap(), "_ContentType_" + this.panel.getType().getId());
@@ -72,7 +78,7 @@ public class UIDataOverlayPanel <T extends ValueGroup> extends UICRUDOverlayPane
     {
         if (name.trim().isEmpty())
         {
-            this.getContext().notifyError(UIKeys.PANELS_MODALS_EMPTY);
+            this.panel.getContext().notifyError(UIKeys.PANELS_MODALS_EMPTY);
 
             return;
         }
@@ -96,6 +102,7 @@ public class UIDataOverlayPanel <T extends ValueGroup> extends UICRUDOverlayPane
             }
 
             this.panel.fill(data);
+            this.panel.forceSave();
         }
     }
 

@@ -76,44 +76,15 @@ public class ModelFormSection extends SubFormSection
         File file = path.toFile();
         Link link = BBSMod.getProvider().getLink(file);
 
-        if (file.isDirectory())
+        if (link == null || !link.path.startsWith(ModelManager.MODELS_PREFIX))
+        {
+            return;
+        }
+
+        if (file.isDirectory() || event == WatchDogEvent.DELETED)
         {
             this.initiate();
             this.parent.markDirty();
         }
-        else if (link.path.startsWith(ModelManager.MODELS_PREFIX))
-        {
-            String extension = this.getExtension(link);
-
-            if (extension == null)
-            {
-                return;
-            }
-
-            String key = link.path.substring(ModelManager.MODELS_PREFIX.length());
-
-            key = key.substring(0, key.length() - extension.length());
-
-            if (event == WatchDogEvent.DELETED)
-            {
-                this.remove(key);
-                this.parent.markDirty();
-            }
-            else if (event == WatchDogEvent.CREATED)
-            {
-                this.add(key);
-                this.parent.markDirty();
-            }
-        }
-    }
-
-    private String getExtension(Link link)
-    {
-        if (BBSModClient.getModels().isRelodable(link))
-        {
-            return link.path.substring(link.path.lastIndexOf('/') + 1);
-        }
-
-        return null;
     }
 }

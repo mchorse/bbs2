@@ -23,7 +23,7 @@ public class LinkKeyframeFactory implements IKeyframeFactory<Link>
     @Override
     public Link createEmpty()
     {
-        return Link.create("bbs:textures/error.png");
+        return Link.ERROR;
     }
 
     @Override

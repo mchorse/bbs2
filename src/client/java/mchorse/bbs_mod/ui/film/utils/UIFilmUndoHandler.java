@@ -38,20 +38,25 @@ public class UIFilmUndoHandler extends UIFormUndoHandler
     }
 
     @Override
+    public void submitUndo()
+    {
+        boolean changed = !this.cachedValues.isEmpty();
+
+        super.submitUndo();
+
+        if (changed && this.uiElement instanceof UIFilmPanel panel)
+        {
+            panel.markDirty();
+        }
+    }
+
+    @Override
     protected void handleValue(BaseValue value)
     {
         super.handleValue(value);
 
         if (this.isReplayActions(value))
         {
-            /* TODO: Variant A for the lazy-channel desync — if 'value' is a keyframe
-             * inside a channel, promote it to its parent KeyframeChannel here so the
-             * sync sends the whole channel ('properties/<key>') instead of an indexed
-             * keyframe path ('properties/<key>/0'). A channel created client-side by
-             * FormProperties.getOrCreate during UI building (UIReplaysEditor
-             * .collectFormPropertySheets) is never synced, so the server lacks it and
-             * the indexed path can't be resolved. Currently handled reactively by the
-             * full-film resync request (ServerNetwork.requestFilmResync). */
             this.syncData.add(value);
             this.actionsTimer.mark();
         }
@@ -79,23 +84,28 @@ public class UIFilmUndoHandler extends UIFormUndoHandler
 
         if (
             path.endsWith("/replays") ||
-            path.endsWith("/keyframes") ||
-            path.contains("/keyframes/x") ||
-            path.contains("/keyframes/y") ||
-            path.contains("/keyframes/z") ||
-            path.contains("/keyframes/item_main_hand") ||
-            path.contains("/keyframes/item_off_hand") ||
-            path.contains("/keyframes/item_head") ||
-            path.contains("/keyframes/item_chest") ||
-            path.contains("/keyframes/item_legs") ||
-            path.contains("/keyframes/item_feet") ||
-            path.contains("/properties/") ||
-            path.endsWith("/properties") ||
+            path.contains("/props/") ||
+            path.endsWith("/props") ||
+            path.contains("/form/") ||
             path.endsWith("/actor") ||
             path.endsWith("/enabled") ||
+            path.endsWith("/relative_coordinates") ||
             path.endsWith("/form")
         ) {
             return true;
+        }
+
+        /* Replay-level display properties and their embedded tracks (scoped to
+         * replays so e.g. a subtitle clip's own "shadow" doesn't match) */
+        if (path.contains("/replays/"))
+        {
+            for (String segment : new String[]{"name_tag", "shadow", "shadow_size", "shadow_offset"})
+            {
+                if (path.endsWith("/" + segment) || path.contains("/" + segment + "/"))
+                {
+                    return true;
+                }
+            }
         }
 
         /* Specifically for overwriting full replay like what's done when recording

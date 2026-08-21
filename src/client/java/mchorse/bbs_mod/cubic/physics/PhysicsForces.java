@@ -76,14 +76,6 @@ final class PhysicsForces
 
         return base * wind.strength();
     }
-
-    /**
-     * The wind acceleration felt at one point. The steady force is {@code dir × baseMagnitude}; turbulence
-     * then modulates the magnitude by a noise field sampled at the point's position and scrolled along the
-     * wind direction over time. Nearby points (along a chain) sample nearby — but not identical — values, so
-     * the chain ripples instead of moving rigidly, and the gust pattern drifts downwind as time advances.
-     * Deterministic: the noise is a pure function of position and film time, so playback and export reproduce.
-     */
     static void windForceAt(Vector3f dir, float baseMagnitude, ModelPhysicsConfig.Wind wind, float time, Vector3f pos, Vector3f out)
     {
         float turbulence = wind.turbulence();

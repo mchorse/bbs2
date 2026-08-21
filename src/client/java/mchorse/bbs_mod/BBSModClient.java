@@ -2,6 +2,7 @@ package mchorse.bbs_mod;
 
 import com.mojang.blaze3d.systems.RenderSystem;
 import mchorse.bbs_mod.actions.ActionState;
+import mchorse.bbs_mod.actions.types.chat.ChatActionClip;
 import mchorse.bbs_mod.audio.SoundManager;
 import mchorse.bbs_mod.blocks.entities.ModelProperties;
 import mchorse.bbs_mod.camera.clips.ClipFactoryData;
@@ -26,13 +27,13 @@ import mchorse.bbs_mod.film.replays.Replay;
 import mchorse.bbs_mod.forms.FormCategories;
 import mchorse.bbs_mod.forms.categories.UserFormCategory;
 import mchorse.bbs_mod.forms.forms.Form;
+import mchorse.bbs_mod.forms.structure.StructureManager;
 import mchorse.bbs_mod.graphics.Draw;
 import mchorse.bbs_mod.graphics.FramebufferManager;
 import mchorse.bbs_mod.graphics.texture.TextureManager;
 import mchorse.bbs_mod.items.GunProperties;
 import mchorse.bbs_mod.items.GunZoom;
 import mchorse.bbs_mod.l10n.L10n;
-import mchorse.bbs_mod.l10n.keys.IKey;
 import mchorse.bbs_mod.morphing.Morph;
 import mchorse.bbs_mod.network.ClientNetwork;
 import mchorse.bbs_mod.network.ServerNetwork;
@@ -46,6 +47,7 @@ import mchorse.bbs_mod.resources.packs.URLTextureErrorCallback;
 import mchorse.bbs_mod.selectors.EntitySelectors;
 import mchorse.bbs_mod.ui.UIKeys;
 import mchorse.bbs_mod.ui.dashboard.UIDashboard;
+import mchorse.bbs_mod.ui.dashboard.panels.UIDataDashboardPanel;
 import mchorse.bbs_mod.ui.film.UIFilmPanel;
 import mchorse.bbs_mod.ui.framework.UIBaseMenu;
 import mchorse.bbs_mod.ui.framework.UIScreen;
@@ -54,6 +56,7 @@ import mchorse.bbs_mod.ui.morphing.UIMorphingPanel;
 import mchorse.bbs_mod.ui.utils.icons.Icons;
 import mchorse.bbs_mod.ui.utils.keys.KeyCombo;
 import mchorse.bbs_mod.ui.utils.keys.KeybindSettings;
+import mchorse.bbs_mod.utils.FFMpegInstaller;
 import mchorse.bbs_mod.utils.MathUtils;
 import mchorse.bbs_mod.utils.ScreenshotRecorder;
 import mchorse.bbs_mod.utils.VideoRecorder;
@@ -75,7 +78,6 @@ import net.minecraft.client.MinecraftClient;
 import net.minecraft.client.network.ClientPlayerEntity;
 import net.minecraft.client.option.KeyBinding;
 import net.minecraft.client.render.BufferBuilder;
-import net.minecraft.client.render.BufferRenderer;
 import net.minecraft.client.render.GameRenderer;
 import net.minecraft.client.render.Tessellator;
 import net.minecraft.client.render.VertexFormat;
@@ -101,6 +103,7 @@ public class BBSModClient implements ClientModInitializer
     private static L10n l10n;
 
     private static ModelManager models;
+    private static StructureManager structures;
     private static FormCategories formCategories;
     private static ScreenshotRecorder screenshotRecorder;
     private static VideoRecorder videoRecorder;
@@ -181,6 +184,11 @@ public class BBSModClient implements ClientModInitializer
     public static ModelManager getModels()
     {
         return models;
+    }
+
+    public static StructureManager getStructures()
+    {
+        return structures;
     }
 
     public static FormCategories getFormCategories()
@@ -386,12 +394,27 @@ public class BBSModClient implements ClientModInitializer
         particles = new ParticleManager(() -> new File(BBSMod.getAssetsFolder(), "particles"));
 
         models = new ModelManager(provider);
+        structures = new StructureManager();
         formCategories = new FormCategories();
         screenshotRecorder = new ScreenshotRecorder(new File(parentFile, "screenshots"));
         videoRecorder = new VideoRecorder();
         selectors = new EntitySelectors();
         selectors.read();
         films = new Films();
+
+        /* Chat action clips post straight into the local chat with no message
+         * indicator, so the line shows up clean (without the system-message
+         * "white line"). Bridged here so the common clip class stays free of
+         * client-only chat classes. */
+        ChatActionClip.postMessageClient = (text) ->
+        {
+            MinecraftClient mc = MinecraftClient.getInstance();
+
+            if (mc.inGameHud != null)
+            {
+                mc.inGameHud.getChatHud().addMessage(text, null, null);
+            }
+        };
 
         BBSResources.init();
 
@@ -407,18 +430,20 @@ public class BBSModClient implements ClientModInitializer
         BBSMod.events.post(new RegisterClientSettingsEvent());
 
         BBSSettings.language.postCallback((v, f) -> reloadLanguage(getLanguageKey()));
-        BBSSettings.editorSeconds.postCallback((v, f) ->
+        BBSSettings.helpButton.postCallback((v, f) ->
         {
-            if (dashboard != null && dashboard.getPanels().panel instanceof UIFilmPanel panel)
+            if (dashboard != null)
             {
-                panel.fillData();
+                dashboard.setHelpButtonEnabled(BBSSettings.helpButton.get());
             }
         });
-
-        BBSSettings.theme.modes(
-            UIKeys.ENGINE_THEME_LIGHT,
-            UIKeys.ENGINE_THEME_DARK
-        );
+        BBSSettings.editorTabBar.postCallback((v, f) ->
+        {
+            if (dashboard != null && dashboard.getPanels().panel instanceof UIDataDashboardPanel<?> panel)
+            {
+                panel.resize();
+            }
+        });
 
         BBSSettings.keystrokeMode.modes(
             UIKeys.ENGINE_KEYSTROKES_POSITION_AUTO,
@@ -432,33 +457,6 @@ public class BBSModClient implements ClientModInitializer
             UIKeys.ENGINE_ROTATE_3D_SPHERE_MODE_TRACKBALL,
             UIKeys.ENGINE_ROTATE_3D_SPHERE_MODE_ARCBALL
         );
-
-        BBSSettings.translateHotkeyOrder
-            .labels(
-                UIKeys.TRANSFORMS_TARGET_SCREEN,
-                IKey.constant("X"),
-                IKey.constant("Y"),
-                IKey.constant("Z")
-            )
-            .colors(0, Colors.A100 | Colors.RED, Colors.A100 | Colors.GREEN, Colors.A100 | Colors.BLUE);
-
-        BBSSettings.scaleHotkeyOrder
-            .labels(
-                IKey.constant("X"),
-                IKey.constant("Y"),
-                IKey.constant("Z")
-            )
-            .colors(Colors.A100 | Colors.RED, Colors.A100 | Colors.GREEN, Colors.A100 | Colors.BLUE);
-
-        BBSSettings.rotateHotkeyOrder
-            .labels(
-                UIKeys.TRANSFORMS_TARGET_VIEW,
-                UIKeys.TRANSFORMS_TARGET_SPHERE,
-                IKey.constant("X"),
-                IKey.constant("Y"),
-                IKey.constant("Z")
-            )
-            .colors(0, 0, Colors.A100 | Colors.RED, Colors.A100 | Colors.GREEN, Colors.A100 | Colors.BLUE);
 
         UIKeys.C_KEYBIND_CATGORIES.load(KeyCombo.getCategoryKeys());
         UIKeys.C_KEYBIND_CATGORIES_TOOLTIP.load(KeyCombo.getCategoryKeys());
@@ -525,7 +523,7 @@ public class BBSModClient implements ClientModInitializer
 
                     RenderSystem.setShader(GameRenderer::getPositionColorProgram);
 
-                    { net.minecraft.client.render.BuiltBuffer __bbsBuilt = builder.endNullable(); if (__bbsBuilt != null) BufferRenderer.drawWithGlobalProgram(__bbsBuilt); }
+                    Draw.drawBuffer(builder);
                     RenderSystem.disableDepthTest();
 
                     stack.pop();
@@ -551,6 +549,7 @@ public class BBSModClient implements ClientModInitializer
             ClientNetwork.resetHandshake();
             films.reset();
             cameraController.reset();
+            structures.delete();
         });
 
         ClientTickEvents.START_CLIENT_TICK.register((client) ->
@@ -566,13 +565,20 @@ public class BBSModClient implements ClientModInitializer
             {
                 films.updateEndWorld();
             }
-
-            BBSResources.tick();
         });
 
         ClientTickEvents.END_CLIENT_TICK.register((client) ->
         {
             MinecraftClient mc = MinecraftClient.getInstance();
+
+            /* runs regardless of world/pause state, since the watch dog itself runs for the
+             * whole game session (not just while a world is loaded), and its event queue
+             * needs to keep draining even while a dashboard panel has the game paused */
+            BBSResources.tick();
+
+            /* also not pause-gated: the ffmpeg download keeps going while a dashboard
+             * panel has the game paused, and its progress notification must keep up */
+            FFMpegInstaller.update();
 
             if (mc.currentScreen instanceof UIScreen screen)
             {

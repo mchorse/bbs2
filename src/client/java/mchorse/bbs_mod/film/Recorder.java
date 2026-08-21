@@ -5,9 +5,8 @@ import mchorse.bbs_mod.BBSSettings;
 import mchorse.bbs_mod.camera.data.Position;
 import mchorse.bbs_mod.camera.utils.TimeUtils;
 import mchorse.bbs_mod.client.BBSRendering;
-import mchorse.bbs_mod.film.replays.FormProperties;
 import mchorse.bbs_mod.film.replays.Inventory;
-import mchorse.bbs_mod.film.replays.ReplayKeyframes;
+import mchorse.bbs_mod.film.replays.ReplayProperties;
 import mchorse.bbs_mod.forms.FormUtils;
 import mchorse.bbs_mod.forms.entities.MCEntity;
 import mchorse.bbs_mod.forms.forms.Form;
@@ -23,7 +22,6 @@ import net.fabricmc.fabric.api.client.rendering.v1.WorldRenderContext;
 import net.minecraft.client.MinecraftClient;
 import net.minecraft.client.network.ClientPlayerEntity;
 import net.minecraft.client.render.BufferBuilder;
-import net.minecraft.client.render.BufferRenderer;
 import net.minecraft.client.render.Camera;
 import net.minecraft.client.render.GameRenderer;
 import net.minecraft.client.render.Tessellator;
@@ -42,14 +40,9 @@ import java.util.List;
 
 public class Recorder extends WorldFilmController
 {
-    public ReplayKeyframes keyframes = new ReplayKeyframes("keyframes");
-    public FormProperties properties = new FormProperties("properties");
+    public ReplayProperties props = new ReplayProperties("props");
     public Inventory inventory = new Inventory("inventory");
 
-    /**
-     * Mobs captured within {@link Film#mobRecordingRadius} when recording started.
-     * Their base attributes are recorded each tick and turned into replays on stop.
-     */
     public final List<RecordedMob> mobs = new ArrayList<>();
 
     public float hp;
@@ -107,7 +100,7 @@ public class Recorder extends WorldFilmController
         transformFrustum(vector, matrix, 0F, 0F);
         Draw.fillBoxTo(builder, stack, x, y, z, x + vector.x, y + vector.y, z + vector.z, thickness, 0F, 0.5F, 1F, 1F);
 
-        { net.minecraft.client.render.BuiltBuffer __bbsBuilt = builder.endNullable(); if (__bbsBuilt != null) BufferRenderer.drawWithGlobalProgram(__bbsBuilt); }
+        Draw.drawBuffer(builder);
 
         RenderSystem.disableDepthTest();
     }
@@ -167,17 +160,13 @@ public class Recorder extends WorldFilmController
         {
             Morph morph = Morph.getMorph(player);
 
-            this.keyframes.record(this.tick, morph.entity, null);
+            this.props.record(this.tick, morph.entity, null, this.film.relativeCoordinates.get());
             this.recordMobs();
         }
 
         super.update();
     }
 
-    /**
-     * Snapshot every living entity (except the recording player) within
-     * {@link Film#mobRecordingRadius} into {@link #mobs}. A radius of {@code 0} disables it.
-     */
     private void captureMobs(ClientPlayerEntity player)
     {
         float radius = this.film.mobRecordingRadius.get();
@@ -207,25 +196,8 @@ public class Recorder extends WorldFilmController
         {
             if (mob.entity.getMcEntity().isAlive())
             {
-                mob.keyframes.record(this.tick, mob.entity, null);
+                mob.props.record(this.tick, mob.entity, null, this.film.relativeCoordinates.get());
             }
-        }
-    }
-
-    /**
-     * A mob captured at recording start: its snapshotted {@link MobForm} plus the
-     * keyframes recorded each tick from the live entity it wraps.
-     */
-    public static class RecordedMob
-    {
-        public final MobForm form;
-        public final MCEntity entity;
-        public final ReplayKeyframes keyframes = new ReplayKeyframes("keyframes");
-
-        public RecordedMob(MobForm form, Entity mcEntity)
-        {
-            this.form = form;
-            this.entity = new MCEntity(mcEntity);
         }
     }
 
@@ -250,5 +222,18 @@ public class Recorder extends WorldFilmController
         }
 
         super.shutdown();
+    }
+
+    public static class RecordedMob
+    {
+        public final MobForm form;
+        public final MCEntity entity;
+        public final ReplayProperties props = new ReplayProperties("props");
+
+        public RecordedMob(MobForm form, Entity mcEntity)
+        {
+            this.form = form;
+            this.entity = new MCEntity(mcEntity);
+        }
     }
 }

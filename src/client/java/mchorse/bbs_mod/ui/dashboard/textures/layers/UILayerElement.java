@@ -1,6 +1,6 @@
 package mchorse.bbs_mod.ui.dashboard.textures.layers;
 
-import mchorse.bbs_mod.BBSSettings;
+import mchorse.bbs_mod.BBSColors;
 import mchorse.bbs_mod.l10n.keys.IKey;
 import mchorse.bbs_mod.ui.UIKeys;
 import mchorse.bbs_mod.ui.dashboard.textures.data.Document;
@@ -9,12 +9,14 @@ import mchorse.bbs_mod.ui.framework.UIContext;
 import mchorse.bbs_mod.ui.framework.elements.UIElement;
 import mchorse.bbs_mod.graphics.window.ImageClipboard;
 import mchorse.bbs_mod.ui.framework.elements.buttons.UIIcon;
+import mchorse.bbs_mod.ui.framework.elements.context.UISimpleBarContextMenu;
 import mchorse.bbs_mod.ui.framework.elements.overlay.UIOverlay;
 import mchorse.bbs_mod.ui.framework.elements.overlay.UIPromptOverlayPanel;
 import mchorse.bbs_mod.ui.framework.elements.utils.UILabel;
 import mchorse.bbs_mod.ui.utils.UI;
 import mchorse.bbs_mod.ui.utils.UIUtils;
 import mchorse.bbs_mod.ui.utils.context.ContextMenuManager;
+import mchorse.bbs_mod.ui.utils.context.UICrudContextMenu;
 import mchorse.bbs_mod.ui.utils.icons.Icons;
 import mchorse.bbs_mod.utils.colors.Colors;
 import mchorse.bbs_mod.utils.resources.Pixels;
@@ -47,12 +49,13 @@ public class UILayerElement extends UIElement
         });
         this.visible.w(20);
 
-        this.name = UI.label(IKey.raw(layer.name));
+        this.name = UI.label(IKey.constant(layer.name));
         this.name.h(20);
         this.name.labelAnchor(0, 0.5F);
 
         UIElement row = UI.row(0, 0, 20, this.visible, this.name);
-        row.relative(this).w(1F).h(1F);
+
+        row.full(this);
         this.add(row);
         
         this.context(this::createContextMenu);
@@ -65,45 +68,63 @@ public class UILayerElement extends UIElement
         boolean canMoveUp = this.index < this.panel.currentEditor.getDocument().layers.size() - 1;
         boolean canMoveDown = this.index > 0;
         boolean canDelete = this.panel.currentEditor.getDocument().layers.size() > 1;
+        UISimpleBarContextMenu bar = new UISimpleBarContextMenu();
+        UICrudContextMenu crud = UICrudContextMenu.attach(bar)
+            .dupe(UIKeys.TEXTURES_LAYERS_CONTEXT_DUPE, () -> this.panel.currentEditor.recordLayerChange(null, () ->
+            {
+                Pixels newPixels = Pixels.fromSize(this.layer.pixels.width, this.layer.pixels.height);
 
-        /* Clipboard: copy merged / copy / cut / paste at the very top. */
-        menu.action(Icons.IMAGE, UIKeys.TEXTURES_LAYERS_CONTEXT_COPY_MERGED, () -> this.panel.currentEditor.copyMerged());
+                newPixels.draw(this.layer.pixels, 0, 0);
 
-        menu.action(Icons.COPY, UIKeys.TEXTURES_LAYERS_CONTEXT_COPY, () ->
+                TextureLayer duplicatedLayer = new TextureLayer(UIKeys.TEXTURES_LAYERS_DUPE_SUFFIX.format(this.layer.name).get(), newPixels);
+
+                this.panel.currentEditor.getDocument().layers.add(this.index + 1, duplicatedLayer);
+                this.panel.currentEditor.setActiveLayer(this.index + 1);
+                this.panel.updateLayers();
+                this.panel.currentEditor.dirty();
+            }));
+
+        if (canDelete)
+        {
+            crud.remove(UIKeys.TEXTURES_LAYERS_CONTEXT_REMOVE, () -> this.panel.currentEditor.recordLayerChange(null, () ->
+            {
+                this.panel.currentEditor.getDocument().layers.remove(this.index);
+                this.layer.delete();
+
+                if (this.panel.currentEditor.getDocument().activeLayerIndex >= this.panel.currentEditor.getDocument().layers.size())
+                {
+                    this.panel.currentEditor.getDocument().activeLayerIndex = this.panel.currentEditor.getDocument().layers.size() - 1;
+                }
+
+                this.panel.currentEditor.setActiveLayer(this.panel.currentEditor.getDocument().activeLayerIndex);
+                this.panel.updateLayers();
+                this.panel.currentEditor.dirty();
+            }));
+        }
+
+        bar.icon(Icons.COPY, () ->
         {
             ImageClipboard.copy(this.layer.pixels, this.layer.offsetX, this.layer.offsetY);
             UIUtils.playClick();
-        });
+        }).tooltip(UIKeys.TEXTURES_LAYERS_CONTEXT_COPY);
 
+        if (ImageClipboard.hasImage())
+        {
+            bar.icon(Icons.PASTE, () ->
+            {
+                this.panel.currentEditor.setActiveLayer(this.index);
+                this.panel.currentEditor.pasteImage();
+            }).tooltip(UIKeys.TEXTURES_LAYERS_CONTEXT_PASTE);
+        }
+
+        menu.custom(bar);
+
+        menu.action(Icons.IMAGE, UIKeys.TEXTURES_LAYERS_CONTEXT_COPY_MERGED, () -> this.panel.currentEditor.copyMerged());
         menu.action(Icons.CUT, UIKeys.TEXTURES_LAYERS_CONTEXT_CUT, () ->
         {
             this.panel.currentEditor.setActiveLayer(this.index);
             this.panel.currentEditor.cut();
         });
-
-        if (ImageClipboard.hasImage())
-        {
-            menu.action(Icons.PASTE, UIKeys.TEXTURES_LAYERS_CONTEXT_PASTE, () ->
-            {
-                this.panel.currentEditor.setActiveLayer(this.index);
-                this.panel.currentEditor.pasteImage();
-            });
-        }
-
-        /* Layer management: duplicate, rename, select. */
-        menu.action(Icons.DUPE, UIKeys.TEXTURES_LAYERS_CONTEXT_DUPE, () -> this.panel.currentEditor.recordLayerChange(null, () ->
-        {
-            Pixels newPixels = Pixels.fromSize(this.layer.pixels.width, this.layer.pixels.height);
-
-            newPixels.draw(this.layer.pixels, 0, 0);
-
-            TextureLayer duplicatedLayer = new TextureLayer(UIKeys.TEXTURES_LAYERS_DUPE_SUFFIX.format(this.layer.name).get(), newPixels);
-
-            this.panel.currentEditor.getDocument().layers.add(this.index + 1, duplicatedLayer);
-            this.panel.currentEditor.setActiveLayer(this.index + 1);
-            this.panel.updateLayers();
-            this.panel.currentEditor.dirty();
-        }));
 
         menu.action(Icons.EDIT, UIKeys.TEXTURES_LAYERS_CONTEXT_RENAME, () ->
         {
@@ -117,7 +138,7 @@ public class UILayerElement extends UIElement
                         this.panel.currentEditor.recordLayerChange(null, () ->
                         {
                             this.layer.name = str.trim();
-                            this.name.label = IKey.raw(this.layer.name);
+                            this.name.label = IKey.constant(this.layer.name);
                             this.panel.currentEditor.dirty();
                         });
                     }
@@ -136,7 +157,6 @@ public class UILayerElement extends UIElement
             this.panel.currentEditor.dirty();
         });
 
-        /* Ordering: move up/down and merge down. */
         if (canMoveUp)
         {
             menu.action(Icons.MOVE_UP, UIKeys.TEXTURES_LAYERS_CONTEXT_MOVE_UP, () -> this.panel.currentEditor.recordLayerChange(null, () ->
@@ -207,25 +227,6 @@ public class UILayerElement extends UIElement
                 this.panel.currentEditor.dirty();
             }));
         }
-
-        /* Destructive: remove at the very bottom. */
-        if (canDelete)
-        {
-            menu.action(Icons.REMOVE, UIKeys.TEXTURES_LAYERS_CONTEXT_REMOVE, Colors.NEGATIVE, () -> this.panel.currentEditor.recordLayerChange(null, () ->
-            {
-                this.panel.currentEditor.getDocument().layers.remove(this.index);
-                this.layer.delete();
-
-                if (this.panel.currentEditor.getDocument().activeLayerIndex >= this.panel.currentEditor.getDocument().layers.size())
-                {
-                    this.panel.currentEditor.getDocument().activeLayerIndex = this.panel.currentEditor.getDocument().layers.size() - 1;
-                }
-
-                this.panel.currentEditor.setActiveLayer(this.panel.currentEditor.getDocument().activeLayerIndex);
-                this.panel.updateLayers();
-                this.panel.currentEditor.dirty();
-            }));
-        }
     }
 
     @Override
@@ -251,11 +252,11 @@ public class UILayerElement extends UIElement
     public void render(UIContext context)
     {
         boolean active = this.panel.currentEditor.getDocument().activeLayerIndex == this.index;
-        int color = active ? BBSSettings.primaryColor(Colors.A50) : Colors.A25;
+        int color = active ? BBSColors.primaryColor(Colors.A50) : Colors.A25;
         
         if (this.area.isInside(context))
         {
-            color = active ? BBSSettings.primaryColor(Colors.A75): Colors.A50;
+            color = active ? BBSColors.primaryColor(Colors.A75): Colors.A50;
         }
 
         context.batcher.box(this.area.x, this.area.y, this.area.ex(), this.area.ey(), color);

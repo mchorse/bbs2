@@ -5,6 +5,7 @@ import mchorse.bbs_mod.graphics.window.Window;
 import mchorse.bbs_mod.l10n.keys.IKey;
 import mchorse.bbs_mod.ui.UIKeys;
 import mchorse.bbs_mod.ui.dashboard.list.UIDataPathList;
+import mchorse.bbs_mod.ui.framework.UIContext;
 import mchorse.bbs_mod.ui.framework.elements.buttons.UIIcon;
 import mchorse.bbs_mod.ui.framework.elements.input.list.UISearchList;
 import mchorse.bbs_mod.ui.framework.elements.overlay.UIConfirmOverlayPanel;
@@ -33,17 +34,7 @@ public abstract class UICRUDOverlayPanel extends UIOverlayPanel
 
         this.callback = callback;
 
-        this.add = new UIIcon(Icons.ADD, (b) ->
-        {
-            if (Window.isShiftPressed())
-            {
-                this.addNewData(this.getNextAutoId(), null);
-            }
-            else
-            {
-                this.addNewData(null);
-            }
-        });
+        this.add = new UIIcon(Icons.ADD, (b) -> this.createNewData(this.getContext(), Window.isShiftPressed()));
         this.add.context((menu) -> menu.action(Icons.FOLDER, UIKeys.PANELS_MODALS_ADD_FOLDER_TITLE, this::addNewFolder));
         this.dupe = new UIIcon(Icons.DUPE, this::dupeData);
         this.rename = new UIIcon(Icons.EDIT, this::renameData);
@@ -62,6 +53,23 @@ public abstract class UICRUDOverlayPanel extends UIOverlayPanel
         this.content.add(this.names);
 
         this.icons.add(this.add, this.dupe, this.rename, this.remove);
+    }
+
+    /**
+     * Create a new data entry the way the add button does: when {@code auto} is on it adds one with
+     * the next free numbered name; otherwise it prompts for a name. Exposed so other UI (e.g. the
+     * splash screen's recent list) can trigger the same add action.
+     */
+    public void createNewData(UIContext context, boolean auto)
+    {
+        if (auto)
+        {
+            this.addNewData(this.getNextAutoId(), null);
+        }
+        else
+        {
+            this.addNewData(context, (MapType) null);
+        }
     }
 
     private String getNextAutoId()
@@ -96,6 +104,11 @@ public abstract class UICRUDOverlayPanel extends UIOverlayPanel
 
     protected void addNewData(MapType data)
     {
+        this.addNewData(this.getContext(), data);
+    }
+
+    protected void addNewData(UIContext context, MapType data)
+    {
         UIPromptOverlayPanel panel = new UIPromptOverlayPanel(
             UIKeys.GENERAL_ADD,
             UIKeys.PANELS_MODALS_ADD,
@@ -104,7 +117,7 @@ public abstract class UICRUDOverlayPanel extends UIOverlayPanel
 
         panel.text.filename();
 
-        UIOverlay.addOverlay(this.getContext(), panel);
+        UIOverlay.addOverlay(context, panel);
     }
 
     protected abstract void addNewData(String name, MapType data);

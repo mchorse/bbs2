@@ -3,9 +3,10 @@ package mchorse.bbs_mod.ui.framework.elements.buttons;
 import mchorse.bbs_mod.BBSSettings;
 import mchorse.bbs_mod.l10n.keys.IKey;
 import mchorse.bbs_mod.ui.framework.UIContext;
+import mchorse.bbs_mod.ui.framework.elements.bindings.IBinding;
+import mchorse.bbs_mod.ui.framework.elements.bindings.Sync;
 import mchorse.bbs_mod.ui.framework.elements.utils.FontRenderer;
 import mchorse.bbs_mod.ui.framework.elements.utils.ITextColoring;
-import mchorse.bbs_mod.ui.utils.icons.Icons;
 import mchorse.bbs_mod.utils.colors.Colors;
 
 import java.util.function.Consumer;
@@ -69,6 +70,34 @@ public class UIToggle extends UIClickable<UIToggle> implements ITextColoring
         return this.value;
     }
 
+    /** Bind this toggle to a boolean property (see UITrackpad.bind for the contract). */
+    public UIToggle bind(IBinding<Boolean> binding)
+    {
+        return this.bind(binding, null);
+    }
+
+    public UIToggle bind(IBinding<Boolean> binding, Runnable afterCommit)
+    {
+        this.callback = (toggle) ->
+        {
+            binding.commit(toggle.getValue());
+
+            if (afterCommit != null)
+            {
+                afterCommit.run();
+            }
+        };
+
+        this.accent(binding::accent);
+
+        Sync<Boolean> display = new Sync<>(binding, () -> false, this::setValue);
+
+        this.add(display);
+        display.refresh();
+
+        return this;
+    }
+
     @Override
     protected void click(int mouseWheel)
     {
@@ -90,6 +119,9 @@ public class UIToggle extends UIClickable<UIToggle> implements ITextColoring
     @Override
     protected void renderSkin(UIContext context)
     {
+        this.renderAccentOverlay(context);
+        this.renderAccentBorder(context);
+
         FontRenderer font = context.batcher.getFont();
         String label = font.limitToWidth(this.label.get(), this.area.w - TRACK_W - 6);
 
@@ -100,23 +132,15 @@ public class UIToggle extends UIClickable<UIToggle> implements ITextColoring
         int trackLeft = trackRight - TRACK_W;
         int trackTop = my + KNOB / 2 - TRACK_H;
         int trackBottom = my + KNOB / 2;
-
         int trackFill = this.value ? Colors.A100 | BBSSettings.primaryColor.get() : 0xff3a3d41;
 
-        /* Track background: beveled fill with a 1px inner black border, no bottom shadow */
         context.batcher.bevelBox(trackLeft, trackTop, trackRight, trackBottom, trackFill, false, true);
 
-        /* Knob: 12x12, taller than the track so it pokes out the top, 1px inner black border */
         int knobLeft = trackLeft + (this.value ? TRACK_W - KNOB : 0);
         int knobTop = my - KNOB / 2;
         int knobColor = this.hover ? Colors.lerp(0xffc9cdd2, Colors.WHITE, 0.2F) : 0xffc9cdd2;
 
         context.batcher.bevelBox(knobLeft, knobTop, knobLeft + KNOB, knobTop + KNOB, knobColor, true, true);
-
-        if (!this.isEnabled())
-        {
-            context.batcher.box(knobLeft, knobTop, knobLeft + KNOB, knobTop + KNOB, Colors.A50);
-            context.batcher.outlinedIcon(Icons.LOCKED, trackLeft + TRACK_W / 2, my, 0.5F, 0.5F);
-        }
+        this.renderLockedArea(context);
     }
 }

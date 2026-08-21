@@ -8,6 +8,7 @@ import mchorse.bbs_mod.importers.Importers;
 import mchorse.bbs_mod.importers.types.IImporter;
 import mchorse.bbs_mod.mixin.client.RenderTickCounterAccessor;
 import mchorse.bbs_mod.ui.UIKeys;
+import mchorse.bbs_mod.ui.utility.UIFFMpegOverlayPanel;
 import mchorse.bbs_mod.ui.utils.IFileDropListener;
 import mchorse.bbs_mod.ui.utils.UIUtils;
 import mchorse.bbs_mod.utils.FFMpegUtils;
@@ -211,7 +212,7 @@ public class UIScreen extends Screen implements IFileDropListener
         {
             if (!FFMpegUtils.checkFFMPEG())
             {
-                this.menu.context.notifyError(UIKeys.IMPORTER_FFMPEG_NOTIFICATION);
+                UIFFMpegOverlayPanel.open(this.menu.context);
 
                 return;
             }

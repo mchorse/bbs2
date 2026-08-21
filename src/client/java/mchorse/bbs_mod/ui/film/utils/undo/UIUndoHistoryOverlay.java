@@ -23,6 +23,7 @@ public class UIUndoHistoryOverlay extends UIOverlayPanel
         {
             int index = this.list.getIndex();
             UndoManager<ValueGroup> undoManager = this.panel.getUndoHandler().getUndoManager();
+            boolean changed = undoManager.getCurrentUndoIndex() != index;
 
             while (undoManager.getCurrentUndoIndex() != index)
             {
@@ -35,13 +36,21 @@ public class UIUndoHistoryOverlay extends UIOverlayPanel
                     undoManager.redo(this.panel.getData());
                 }
             }
-
-            UIUtils.playClick();
+            if (changed)
+            {
+                UIUtils.playClick();
+            }
         });
         this.list.setList(this.panel.getUndoHandler().getUndoManager().getUndos());
         this.list.full(this.content);
         this.list.setIndex(this.panel.getUndoHandler().getUndoManager().getCurrentUndoIndex());
 
         this.content.add(this.list);
+    }
+
+    @Override
+    public void applyDefaultSize()
+    {
+        this.w(200).h(0.6F);
     }
 }

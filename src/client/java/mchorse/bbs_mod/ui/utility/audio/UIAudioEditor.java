@@ -15,10 +15,12 @@ import mchorse.bbs_mod.ui.UIKeys;
 import mchorse.bbs_mod.ui.film.UIClips;
 import mchorse.bbs_mod.ui.framework.UIContext;
 import mchorse.bbs_mod.ui.framework.elements.UIElement;
+import mchorse.bbs_mod.ui.framework.elements.context.UISimpleBarContextMenu;
 import mchorse.bbs_mod.ui.framework.elements.input.UIColor;
 import mchorse.bbs_mod.ui.utils.Area;
 import mchorse.bbs_mod.ui.utils.Scale;
 import mchorse.bbs_mod.ui.utils.ScrollDirection;
+import mchorse.bbs_mod.ui.utils.context.UICrudContextMenu;
 import mchorse.bbs_mod.ui.utils.icons.Icons;
 import mchorse.bbs_mod.utils.MathUtils;
 import mchorse.bbs_mod.utils.colors.Colors;
@@ -60,22 +62,26 @@ public class UIAudioEditor extends UIElement
                 return;
             }
 
-            menu.action(Icons.ADD, UIKeys.AUDIO_CONTEXT_ADD, () ->
-            {
-                ColorCode code = this.createNewCode();
+            UISimpleBarContextMenu bar = new UISimpleBarContextMenu();
+            UICrudContextMenu crud = UICrudContextMenu.attach(bar)
+                .add(UIKeys.AUDIO_CONTEXT_ADD, () ->
+                {
+                    ColorCode code = this.createNewCode();
 
-                this.colorCodes.add(code);
-                this.setCurrent(code);
-            });
+                    this.colorCodes.add(code);
+                    this.setCurrent(code);
+                });
 
             if (this.current != null)
             {
-                menu.action(Icons.REMOVE, UIKeys.AUDIO_CONTEXT_REMOVE, () ->
+                crud.remove(UIKeys.AUDIO_CONTEXT_REMOVE, () ->
                 {
                     this.colorCodes.remove(this.current);
                     this.setCurrent(null);
                 });
             }
+
+            menu.custom(bar);
         });
 
         this.add(this.color);

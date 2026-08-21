@@ -44,20 +44,11 @@ public class UIParticleSchemeShapeSection extends UIParticleSchemeModeSection<Pa
     {
         super(parent);
 
-        this.offsetX = new UIMolangExpression(() -> this.component.offset[0], (b) ->
-        {
-            this.editMoLang("shape.offset_x", (str) -> this.component.offset[0] = this.parse(str, this.component.offset[0]), this.component.offset[0]);
-        });
+        this.offsetX = this.editor.moLang("shape.offset_x", () -> this.component.offset[0], (m) -> this.component.offset[0] = m);
         this.offsetX.icon(Icons.X).barColor(Colors.RED).tooltip(UIKeys.GENERAL_X);
-        this.offsetY = new UIMolangExpression(() -> this.component.offset[1], (b) ->
-        {
-            this.editMoLang("shape.offset_y", (str) -> this.component.offset[1] = this.parse(str, this.component.offset[1]), this.component.offset[1]);
-        });
+        this.offsetY = this.editor.moLang("shape.offset_y", () -> this.component.offset[1], (m) -> this.component.offset[1] = m);
         this.offsetY.icon(Icons.Y).barColor(Colors.GREEN).tooltip(UIKeys.GENERAL_Y);
-        this.offsetZ = new UIMolangExpression(() -> this.component.offset[2], (b) ->
-        {
-            this.editMoLang("shape.offset_z", (str) -> this.component.offset[2] = this.parse(str, this.component.offset[2]), this.component.offset[2]);
-        });
+        this.offsetZ = this.editor.moLang("shape.offset_z", () -> this.component.offset[2], (m) -> this.component.offset[2] = m);
         this.offsetZ.icon(Icons.Z).barColor(Colors.BLUE).tooltip(UIKeys.GENERAL_Z);
         this.direction = new UIDirectionSection(this);
         this.surface = new UIToggle(UIKeys.SNOWSTORM_SHAPE_SURFACE, (b) ->
@@ -67,7 +58,8 @@ public class UIParticleSchemeShapeSection extends UIParticleSchemeModeSection<Pa
         });
         this.surface.tooltip(UIKeys.SNOWSTORM_SHAPE_SURFACE_TOOLTIP);
 
-        this.radiusLabel = UI.label(UIKeys.SNOWSTORM_SHAPE_RADIUS, 20).labelAnchor(0, 1F);
+        this.radiusLabel = UI.label(UIKeys.SNOWSTORM_SHAPE_RADIUS);
+        this.radiusLabel.marginTop(UIConstants.SCROLL_PADDING);
         this.radius = new UIMolangExpression(() -> this.component instanceof ParticleComponentShapeSphere ? ((ParticleComponentShapeSphere) this.component).radius : null, (b) ->
         {
             ParticleComponentShapeSphere sphere = (ParticleComponentShapeSphere) this.component;
@@ -76,7 +68,8 @@ public class UIParticleSchemeShapeSection extends UIParticleSchemeModeSection<Pa
         });
         this.radius.icon(Icons.OUTLINE_SPHERE).tooltip(UIKeys.SNOWSTORM_SHAPE_RADIUS);
 
-        this.label = UI.label(IKey.EMPTY, 20).labelAnchor(0, 1F);
+        this.label = UI.label(IKey.EMPTY);
+        this.label.marginTop(UIConstants.SCROLL_PADDING);
         this.x = new UIMolangExpression(() -> this.normalDimension(0), (str) -> this.updateNormalDimension(0));
         this.x.icon(Icons.X).barColor(Colors.RED).tooltip(UIKeys.GENERAL_X);
         this.y = new UIMolangExpression(() -> this.normalDimension(1), (str) -> this.updateNormalDimension(1));
@@ -89,7 +82,7 @@ public class UIParticleSchemeShapeSection extends UIParticleSchemeModeSection<Pa
 
         this.modeLabel.label = UIKeys.SNOWSTORM_SHAPE_SHAPE;
 
-        this.fields.add(UI.label(UIKeys.SNOWSTORM_SHAPE_OFFSET, 20).labelAnchor(0, 1F));
+        this.fields.add(UI.label(UIKeys.SNOWSTORM_SHAPE_OFFSET).marginTop(UIConstants.SCROLL_PADDING));
         this.fields.add(this.offsetX, this.offsetY, this.offsetZ);
         this.fields.add(this.direction, this.surface);
     }
@@ -285,7 +278,7 @@ public class UIParticleSchemeShapeSection extends UIParticleSchemeModeSection<Pa
             this.xyz.add(this.x, this.y, this.z);
 
             this.column().vertical().stretch().height(20);
-            this.add(UI.row(5, 0, 20, UI.label(UIKeys.SNOWSTORM_SHAPE_DIRECTION, 20).labelAnchor(0, 0.5F), this.mode));
+            this.add(UI.row(5, 0, UI.label(UIKeys.SNOWSTORM_SHAPE_DIRECTION, UIConstants.CONTROL_HEIGHT).labelAnchor(0, 0.5F).marginTop(UIConstants.SCROLL_PADDING), this.mode));
         }
 
         private ShapeDirectionVector getVector()

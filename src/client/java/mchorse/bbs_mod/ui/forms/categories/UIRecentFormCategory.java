@@ -28,14 +28,17 @@ public class UIRecentFormCategory extends UIFormCategory
             catch (Exception e)
             {}
 
-            if (this.selected != null)
+            if (!this.category.getDirectForms().isEmpty())
             {
                 menu.action(Icons.TRASH, UIKeys.FORMS_CATEGORIES_CONTEXT_REMOVE_ALL_FORM, Colors.RED, () ->
                 {
                     this.category.getDirectForms().clear();
                     this.select(null, false);
                 });
+            }
 
+            if (this.selected != null)
+            {
                 menu.action(Icons.REMOVE, UIKeys.FORMS_CATEGORIES_CONTEXT_REMOVE_FORM, Colors.RED, () ->
                 {
                     this.category.removeForm(this.selected);

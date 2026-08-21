@@ -46,6 +46,8 @@ public class UIContext implements IViewportStack
     public double mouseWheelHorizontal;
     public long lastScroll;
     private boolean lastScrollUpdate;
+    /** When the cursor last moved, for dwell-gated interactions (see {@link #hasNotMovedForMore}). */
+    public long lastMouseMove;
 
     /* Keyboard states */
     private int keyCode;
@@ -53,6 +55,7 @@ public class UIContext implements IViewportStack
     private KeyAction keyAction = KeyAction.RELEASED;
 
     private char inputCharacter;
+    private int keybindTypedKey = -1;
 
     /* Render states */
     private float transition;
@@ -97,6 +100,11 @@ public class UIContext implements IViewportStack
 
     public void setMouse(int mouseX, int mouseY)
     {
+        if (mouseX != this.mouseX || mouseY != this.mouseY)
+        {
+            this.lastMouseMove = System.currentTimeMillis();
+        }
+
         this.mouseX = mouseX;
         this.mouseY = mouseY;
         this.viewportStack.reset();
@@ -120,6 +128,25 @@ public class UIContext implements IViewportStack
         this.keyCode = keyCode;
         this.scanCode = scanCode;
         this.keyAction = KeyAction.get(action);
+
+        /* A held key keeps producing characters that still belong to its keybind, so the mark
+         * survives auto-repeat and only lifts once that key goes up or another one comes down */
+        if (this.keybindTypedKey != keyCode || this.keyAction == KeyAction.RELEASED)
+        {
+            this.keybindTypedKey = -1;
+        }
+    }
+
+    /** Mark the key being handled as consumed by a keybind; see {@link #keybindTypedKey}. */
+    public void markKeybindTyped()
+    {
+        this.keybindTypedKey = this.keyCode;
+    }
+
+    /** Whether the character now arriving belongs to a keybind rather than to typing. */
+    public boolean isKeybindTyped()
+    {
+        return this.keybindTypedKey != -1;
     }
 
     public void setKeyTyped(char character)
@@ -163,6 +190,15 @@ public class UIContext implements IViewportStack
         long l = System.currentTimeMillis() - this.lastScroll;
 
         return l > millis;
+    }
+
+    /**
+     * Whether the cursor has been stationary for at least {@code millis}. Used to gate wheel-to-adjust
+     * behind a dwell, so casually scrolling a panel (cursor still moving) doesn't trip a field's value.
+     */
+    public boolean hasNotMovedForMore(long millis)
+    {
+        return System.currentTimeMillis() - this.lastMouseMove > millis;
     }
 
     /* Keys */
@@ -249,6 +285,23 @@ public class UIContext implements IViewportStack
         else
         {
             this.notifications.post(message, background);
+        }
+    }
+
+    /**
+     * Immediately begin sliding out all notifications posted with the given
+     * background color, so a continuously updated notification (see
+     * {@link #notifyOrUpdate(IKey, int)}) can be taken down once its subject
+     * concluded instead of lingering for its remaining lifetime.
+     */
+    public void dismiss(int background)
+    {
+        for (Notification notification : this.notifications.notifications)
+        {
+            if (notification.background == (background | Colors.A100))
+            {
+                notification.tick = Math.min(notification.tick, 20);
+            }
         }
     }
 

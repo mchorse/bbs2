@@ -1,6 +1,6 @@
 package mchorse.bbs_mod.ui.dashboard.panels.tabs;
 
-import mchorse.bbs_mod.BBSSettings;
+import mchorse.bbs_mod.BBSColors;
 import mchorse.bbs_mod.l10n.keys.IKey;
 import mchorse.bbs_mod.ui.UIKeys;
 import mchorse.bbs_mod.ui.dashboard.panels.UIDataDashboardPanel;
@@ -36,7 +36,7 @@ public class UIDataTabElement extends UIClickable<UIDataTabElement>
 
         this.panel = panel;
         this.h(h);
-        this.label = IKey.raw("");
+        this.label = IKey.EMPTY;
         this.icon = Icons.SEARCH;
 
         this.callback = (b) -> this.panel.switchTab(this.tab);
@@ -113,11 +113,11 @@ public class UIDataTabElement extends UIClickable<UIDataTabElement>
 
         if (active)
         {
-            context.batcher.box(this.area.x, this.area.y, ex, this.area.ey(), BBSSettings.baseSurface());
+            context.batcher.box(this.area.x, this.area.y, ex, this.area.ey(), BBSColors.a50());
         }
         else if (hover)
         {
-            context.batcher.box(this.area.x, this.area.y, ex, this.area.ey(), BBSSettings.color(BBSSettings.raisedSurface(), Colors.A25));
+            context.batcher.box(this.area.x, this.area.y, ex, this.area.ey(), BBSColors.color(BBSColors.a50(), Colors.A25));
         }
 
         FontRenderer font = context.batcher.getFont();

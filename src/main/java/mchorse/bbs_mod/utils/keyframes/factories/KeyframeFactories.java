@@ -1,12 +1,14 @@
 package mchorse.bbs_mod.utils.keyframes.factories;
 
-import org.joml.Vector3f;
+import com.mojang.logging.LogUtils;
+import org.slf4j.Logger;
 
 import java.util.HashMap;
 import java.util.Map;
 
 public class KeyframeFactories
 {
+    public static final Logger LOGGER = LogUtils.getLogger();
     public static final Map<String, IKeyframeFactory> FACTORIES = new HashMap<>();
 
     public static final ColorKeyframeFactory COLOR = new ColorKeyframeFactory();
@@ -23,9 +25,9 @@ public class KeyframeFactories
     public static final IntegerKeyframeFactory INTEGER = new IntegerKeyframeFactory();
     public static final LongKeyframeFactory LONG = new LongKeyframeFactory();
     public static final LinkKeyframeFactory LINK = new LinkKeyframeFactory();
-    public static final Vector3fKeyframeFactory VECTOR3F = new Vector3fKeyframeFactory(new Vector3f());
-    public static final Vector3fKeyframeFactory VECTOR3F_SCALE = new Vector3fKeyframeFactory(new Vector3f(1F, 1F, 1F));
-    public static final Vector4fKeyframeFactory VECTOR4F = new Vector4fKeyframeFactory();
+    public static final MolangKeyframeFactory MOLANG = new MolangKeyframeFactory();
+    public static final MolangVectorKeyframeFactory MOLANG_VECTOR = new MolangVectorKeyframeFactory(0D);
+    public static final MolangVectorKeyframeFactory MOLANG_VECTOR_SCALE = new MolangVectorKeyframeFactory(1D);
     public static final AnchorKeyframeFactory ANCHOR = new AnchorKeyframeFactory();
     public static final BlockStateKeyframeFactory BLOCK_STATE = new BlockStateKeyframeFactory();
     public static final ItemStackKeyframeFactory ITEM_STACK = new ItemStackKeyframeFactory();
@@ -38,8 +40,13 @@ public class KeyframeFactories
         return factory instanceof DoubleKeyframeFactory
             || factory instanceof FloatKeyframeFactory
             || factory instanceof IntegerKeyframeFactory
-            || factory instanceof LongKeyframeFactory
-            || factory instanceof Vector3fKeyframeFactory;
+            || factory instanceof LongKeyframeFactory;
+    }
+
+    public static boolean isTransform(IKeyframeFactory factory)
+    {
+        return factory instanceof TransformKeyframeFactory
+            || factory instanceof PoseTransformKeyframeFactory;
     }
 
     static
@@ -58,9 +65,9 @@ public class KeyframeFactories
         FACTORIES.put("integer", INTEGER);
         FACTORIES.put("long", LONG);
         FACTORIES.put("link", LINK);
-        FACTORIES.put("vector3f", VECTOR3F);
-        FACTORIES.put("vector3f_scale", VECTOR3F_SCALE);
-        FACTORIES.put("vector4f", VECTOR4F);
+        FACTORIES.put("molang", MOLANG);
+        FACTORIES.put("molang_vector", MOLANG_VECTOR);
+        FACTORIES.put("molang_vector_scale", MOLANG_VECTOR_SCALE);
         FACTORIES.put("anchor", ANCHOR);
         FACTORIES.put("block_state", BLOCK_STATE);
         FACTORIES.put("item_stack", ITEM_STACK);

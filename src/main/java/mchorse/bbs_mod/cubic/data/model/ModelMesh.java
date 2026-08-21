@@ -24,6 +24,13 @@ public class ModelMesh implements IMapSerializable
      */
     public String material = "";
 
+    /**
+     * Whether this mesh's geometry came from an external file (OBJ, VOX) rather
+     * than from the model's own data. External meshes are re-injected by their
+     * loader on every load, so serialization skips them (see ModelGroup.toData).
+     */
+    public transient boolean external;
+
     @Override
     public void fromData(MapType data)
     {

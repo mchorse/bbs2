@@ -29,10 +29,8 @@ public class ActionConfig implements IMapSerializable
             return true;
         }
 
-        if (obj instanceof ActionConfig)
+        if (obj instanceof ActionConfig config)
         {
-            ActionConfig config = (ActionConfig) obj;
-
             return Objects.equals(this.name, config.name)
                 && this.loop == config.loop
                 && this.speed == config.speed

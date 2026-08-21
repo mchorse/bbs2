@@ -2,17 +2,19 @@ package mchorse.bbs_mod.ui.utils;
 
 import mchorse.bbs_mod.BBSModClient;
 import mchorse.bbs_mod.forms.forms.Form;
+import com.mojang.blaze3d.platform.GlConst;
 import mchorse.bbs_mod.graphics.Framebuffer;
+import mchorse.bbs_mod.graphics.RenderStates;
 import mchorse.bbs_mod.graphics.Renderbuffer;
 import mchorse.bbs_mod.graphics.texture.Texture;
+import mchorse.bbs_mod.graphics.texture.TextureFilter;
+import mchorse.bbs_mod.graphics.texture.TextureWrap;
 import mchorse.bbs_mod.resources.Link;
 import mchorse.bbs_mod.ui.framework.UIContext;
 import mchorse.bbs_mod.ui.framework.elements.utils.StencilMap;
 import mchorse.bbs_mod.utils.Pair;
-import org.lwjgl.opengl.GL11;
-import org.lwjgl.opengl.GL13;
-import org.lwjgl.opengl.GL30;
 import org.lwjgl.system.MemoryStack;
+import org.lwjgl.system.MemoryUtil;
 
 import java.nio.FloatBuffer;
 import java.util.HashMap;
@@ -57,14 +59,14 @@ public class StencilFormFramebuffer
             Texture texture = new Texture();
 
             texture.setSize(2, 2);
-            texture.setFilter(GL11.GL_NEAREST);
-            texture.setWrap(GL13.GL_CLAMP_TO_EDGE);
+            texture.setFilter(TextureFilter.NEAREST);
+            texture.setWrap(TextureWrap.CLAMP_TO_EDGE);
 
             Renderbuffer renderbuffer = new Renderbuffer();
 
             renderbuffer.resize(2, 2);
 
-            framebuffer.deleteTextures().attach(texture, GL30.GL_COLOR_ATTACHMENT0);
+            framebuffer.deleteTextures().attach(texture);
             framebuffer.attach(renderbuffer);
             framebuffer.unbind();
         });
@@ -111,7 +113,7 @@ public class StencilFormFramebuffer
         {
             FloatBuffer floats = stack.mallocFloat(4);
 
-            GL11.glReadPixels(x, y, 1, 1, GL11.GL_RGBA, GL11.GL_FLOAT, floats);
+            RenderStates.readPixels(x, y, 1, 1, GlConst.GL_RGBA, GlConst.GL_FLOAT, MemoryUtil.memAddress(floats));
 
             /* TODO: make other channels work */
             int r = (int) (floats.get() * 255F);

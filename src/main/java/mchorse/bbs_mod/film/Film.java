@@ -1,15 +1,20 @@
 package mchorse.bbs_mod.film;
 
 import mchorse.bbs_mod.BBSMod;
+import mchorse.bbs_mod.camera.data.Point;
+import mchorse.bbs_mod.camera.values.ValuePoint;
+import mchorse.bbs_mod.data.types.BaseType;
+import mchorse.bbs_mod.data.types.MapType;
 import mchorse.bbs_mod.film.replays.Inventory;
 import mchorse.bbs_mod.film.replays.Replay;
 import mchorse.bbs_mod.film.replays.Replays;
+import mchorse.bbs_mod.settings.values.base.BaseValue;
 import mchorse.bbs_mod.settings.values.core.ValueGroup;
 import mchorse.bbs_mod.settings.values.core.ValueString;
-import mchorse.bbs_mod.settings.values.ui.ValueStringKeys;
 import mchorse.bbs_mod.settings.values.numeric.ValueFloat;
 import mchorse.bbs_mod.settings.values.numeric.ValueInt;
 import mchorse.bbs_mod.settings.values.numeric.ValueLong;
+import mchorse.bbs_mod.settings.values.ui.ValueStringKeys;
 import mchorse.bbs_mod.utils.clips.Clips;
 
 import java.time.DateTimeException;
@@ -21,12 +26,12 @@ import java.util.Locale;
 
 public class Film extends ValueGroup
 {
+    public static final int FORMAT = 2;
+
+    public final ValueInt format = new ValueInt("bbs_format", FORMAT);
     public final Clips camera = new Clips("camera", BBSMod.getFactoryCameraClips());
     public final Replays replays = new Replays("replays");
-    /**
-     * Names of replay categories that exist even with no replay assigned (empty groups).
-     * Union with {@link Replay#category} on each replay defines all categories in the UI.
-     */
+    public final Markers markers = new Markers("markers");
     public final ValueStringKeys replayCategoryNames = new ValueStringKeys("replay_categories");
 
     public final Inventory inventory = new Inventory("inventory");
@@ -34,47 +39,52 @@ public class Film extends ValueGroup
     public final ValueFloat hunger = new ValueFloat("hunger", 20F);
     public final ValueInt xpLevel = new ValueInt("xp_level", 0);
     public final ValueFloat xpProgress = new ValueFloat("xp_progress", 0F);
-
-    /**
-     * Radius (in blocks) around the player within which nearby mobs are captured
-     * into separate replays when recording a player replay (Right Alt). {@code 0} disables it.
-     */
     public final ValueFloat mobRecordingRadius = new ValueFloat("mob_recording_radius", 0F);
+    public final ValuePoint relativeCoordinates = new ValuePoint("relative_coordinates", new Point(0, 0, 0));
 
     public final ValueString description = new ValueString("description", "");
-    /** UTC instant as ISO-8601 ({@link Instant#toString()}), set when the film is first created. */
+    /* UTC instant as ISO-8601 ({@link Instant#toString()}) */
     public final ValueString createdAt = new ValueString("created_at", "");
-    /** Time spent editing with recent input (excludes AFK idle in the film editor). */
     public final ValueLong timeSpentActive = new ValueLong("time_spent_active", 0L);
 
-    public Film()
+    public static void validateFormat(String id, BaseType data) throws UnsupportedFilmFormatException
     {
-        super("");
+        if (!(data instanceof MapType map))
+        {
+            return;
+        }
 
-        this.add(this.camera);
-        this.add(this.replays);
-        this.add(this.replayCategoryNames);
+        int format = map.getInt("bbs_format", 0);
 
-        this.add(this.inventory);
-        this.add(this.hp);
-        this.add(this.hunger);
-        this.add(this.xpLevel);
-        this.add(this.xpProgress);
-        this.add(this.mobRecordingRadius);
+        if (format > FORMAT)
+        {
+            throw new UnsupportedFilmFormatException("Film \"" + id + "\" was saved by a newer version of BBS (format " + format + ", supported up to " + FORMAT + ")!", false);
+        }
 
-        this.add(this.description);
-        this.add(this.createdAt);
-        this.add(this.timeSpentActive);
+        if (format <= 0)
+        {
+            for (BaseType replay : map.getList("replays"))
+            {
+                if (replay.isMap() && (replay.asMap().has("keyframes") || replay.asMap().has("properties")))
+                {
+                    throw new UnsupportedFilmFormatException("Film \"" + id + "\" uses the legacy channel-based keyframe format (pre bbs_format " + FORMAT + "), which can't be migrated automatically!", true);
+                }
+            }
+        }
     }
 
-    public void stampCreationTimeNow()
+    public static Film getFilm(BaseValue value)
     {
-        this.createdAt.set(Instant.now().toString());
+        return value != null && value.getRoot() instanceof Film film ? film : null;
     }
 
-    /**
-     * @return Localized date/time for UI, or {@code null} if missing/legacy films without {@link #createdAt}.
-     */
+    public static Point getRelativeCoordinates(BaseValue value)
+    {
+        Film film = getFilm(value);
+
+        return film == null ? Point.ZERO : film.relativeCoordinates.get();
+    }
+
     public static String formatCreatedAtForDisplay(String isoUtc)
     {
         if (isoUtc == null || isoUtc.isEmpty())
@@ -84,14 +94,43 @@ public class Film extends ValueGroup
 
         try
         {
-            return DateTimeFormatter.ofLocalizedDateTime(FormatStyle.MEDIUM)
-                .withLocale(Locale.getDefault())
-                .format(Instant.parse(isoUtc).atZone(ZoneId.systemDefault()));
+            return DateTimeFormatter.ofLocalizedDateTime(FormatStyle.MEDIUM, FormatStyle.SHORT)
+                    .withLocale(Locale.getDefault())
+                    .format(Instant.parse(isoUtc).atZone(ZoneId.systemDefault()));
         }
         catch (DateTimeException e)
         {
             return isoUtc;
         }
+    }
+
+    public Film()
+    {
+        super("");
+
+        this.format.invisible();
+        this.add(this.format);
+        this.add(this.camera);
+        this.add(this.replays);
+        this.add(this.markers);
+        this.add(this.replayCategoryNames);
+
+        this.add(this.inventory);
+        this.add(this.hp);
+        this.add(this.hunger);
+        this.add(this.xpLevel);
+        this.add(this.xpProgress);
+        this.add(this.mobRecordingRadius);
+        this.add(this.relativeCoordinates);
+
+        this.add(this.description);
+        this.add(this.createdAt);
+        this.add(this.timeSpentActive);
+    }
+
+    public void stampCreationTimeNow()
+    {
+        this.createdAt.set(Instant.now().toString());
     }
 
     public Replay getFirstPersonReplay()
@@ -110,5 +149,13 @@ public class Film extends ValueGroup
     public boolean hasFirstPerson()
     {
         return this.getFirstPersonReplay() != null;
+    }
+
+    @Override
+    public void fromData(BaseType data)
+    {
+        validateFormat(this.getId(), data);
+
+        super.fromData(data);
     }
 }

@@ -82,7 +82,7 @@ public class CameraClipContext extends ClipContext<CameraClip, Position>
 
             this.lastPosition.copy(position);
 
-            this.count += 1;
+            this.clipsApplied += 1;
 
             return true;
         }

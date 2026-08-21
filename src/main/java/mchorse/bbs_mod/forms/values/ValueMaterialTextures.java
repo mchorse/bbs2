@@ -1,0 +1,107 @@
+package mchorse.bbs_mod.forms.values;
+
+import mchorse.bbs_mod.data.types.BaseType;
+import mchorse.bbs_mod.data.types.MapType;
+import mchorse.bbs_mod.resources.Link;
+import mchorse.bbs_mod.settings.values.base.BaseValue;
+import mchorse.bbs_mod.settings.values.core.ValueGroup;
+import mchorse.bbs_mod.settings.values.core.ValueLink;
+public class ValueMaterialTextures extends ValueGroup
+{
+    public ValueMaterialTextures(String id)
+    {
+        super(id);
+    }
+
+    public ValueLink getTexture(String material)
+    {
+        return this.get(material) instanceof ValueLink link ? link : null;
+    }
+
+    /**
+     * The material's texture property, created on first access. Creation is a
+     * structural change and goes through pre/post notifications.
+     */
+    public ValueLink getOrCreate(String material)
+    {
+        ValueLink link = this.getTexture(material);
+
+        if (link == null)
+        {
+            this.preNotify();
+            link = new ValueLink(material, null);
+            this.add(link);
+            this.postNotify();
+        }
+
+        return link;
+    }
+
+    public ValueLink getOrCreateQuiet(String material)
+    {
+        ValueLink link = this.getTexture(material);
+
+        if (link == null)
+        {
+            link = new ValueLink(material, null);
+            this.add(link);
+        }
+
+        return link;
+    }
+
+    public Link getLink(String material)
+    {
+        ValueLink link = this.getTexture(material);
+
+        return link == null ? null : link.get();
+    }
+
+    public void setLink(String material, Link link)
+    {
+        ValueLink texture = this.getTexture(material);
+
+        if (link == null && texture != null && !texture.hasTrack())
+        {
+            this.preNotify();
+            this.remove(texture);
+            this.postNotify();
+        }
+        else if (link != null || texture != null)
+        {
+            this.getOrCreate(material).set(link);
+        }
+    }
+
+    @Override
+    protected boolean canPersist(BaseValue value)
+    {
+        if (value instanceof ValueLink link)
+        {
+            return link.isAnimated() || link.getOriginalValue() != null;
+        }
+
+        return super.canPersist(value);
+    }
+
+    @Override
+    public void fromData(BaseType data)
+    {
+        this.removeAll();
+
+        if (!data.isMap())
+        {
+            return;
+        }
+
+        MapType map = data.asMap();
+
+        for (String key : map.keys())
+        {
+            ValueLink link = new ValueLink(key, null);
+
+            link.fromData(map.get(key));
+            this.add(link);
+        }
+    }
+}

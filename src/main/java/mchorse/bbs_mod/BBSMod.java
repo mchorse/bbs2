@@ -17,31 +17,20 @@ import mchorse.bbs_mod.blocks.ModelBlock;
 import mchorse.bbs_mod.blocks.entities.ModelBlockEntity;
 import mchorse.bbs_mod.blocks.entities.ModelProperties;
 import mchorse.bbs_mod.camera.clips.ClipFactoryData;
-import mchorse.bbs_mod.camera.clips.converters.DollyToKeyframeConverter;
-import mchorse.bbs_mod.camera.clips.converters.DollyToPathConverter;
-import mchorse.bbs_mod.camera.clips.converters.IdleConverter;
-import mchorse.bbs_mod.camera.clips.converters.IdleToDollyConverter;
-import mchorse.bbs_mod.camera.clips.converters.IdleToKeyframeConverter;
-import mchorse.bbs_mod.camera.clips.converters.IdleToPathConverter;
-import mchorse.bbs_mod.camera.clips.converters.PathToDollyConverter;
-import mchorse.bbs_mod.camera.clips.converters.PathToKeyframeConverter;
 import mchorse.bbs_mod.camera.clips.misc.AudioClip;
 import mchorse.bbs_mod.camera.clips.misc.CurveClip;
+import mchorse.bbs_mod.camera.clips.misc.ImageClip;
 import mchorse.bbs_mod.camera.clips.misc.SubtitleClip;
-import mchorse.bbs_mod.camera.clips.modifiers.AngleClip;
 import mchorse.bbs_mod.camera.clips.modifiers.DollyZoomClip;
 import mchorse.bbs_mod.camera.clips.modifiers.DragClip;
+import mchorse.bbs_mod.camera.clips.modifiers.ForwardClip;
 import mchorse.bbs_mod.camera.clips.modifiers.LookClip;
 import mchorse.bbs_mod.camera.clips.modifiers.MathClip;
 import mchorse.bbs_mod.camera.clips.modifiers.OrbitClip;
 import mchorse.bbs_mod.camera.clips.modifiers.RemapperClip;
 import mchorse.bbs_mod.camera.clips.modifiers.ShakeClip;
 import mchorse.bbs_mod.camera.clips.modifiers.TrackerClip;
-import mchorse.bbs_mod.camera.clips.modifiers.TranslateClip;
-import mchorse.bbs_mod.camera.clips.overwrite.DollyClip;
-import mchorse.bbs_mod.camera.clips.overwrite.IdleClip;
-import mchorse.bbs_mod.camera.clips.overwrite.KeyframeClip;
-import mchorse.bbs_mod.camera.clips.overwrite.PathClip;
+import mchorse.bbs_mod.camera.clips.overwrite.MovementClip;
 import mchorse.bbs_mod.entity.ActorEntity;
 import mchorse.bbs_mod.entity.GunProjectileEntity;
 import mchorse.bbs_mod.events.BBSAddonMod;
@@ -54,21 +43,19 @@ import mchorse.bbs_mod.forms.forms.AnchorForm;
 import mchorse.bbs_mod.forms.forms.BillboardForm;
 import mchorse.bbs_mod.forms.forms.BlockForm;
 import mchorse.bbs_mod.forms.forms.ExtrudedForm;
-import mchorse.bbs_mod.forms.forms.FramebufferForm;
 import mchorse.bbs_mod.forms.forms.ItemForm;
 import mchorse.bbs_mod.forms.forms.LabelForm;
 import mchorse.bbs_mod.forms.forms.MobForm;
 import mchorse.bbs_mod.forms.forms.ModelForm;
 import mchorse.bbs_mod.forms.forms.ParticleForm;
+import mchorse.bbs_mod.forms.forms.StructureForm;
 import mchorse.bbs_mod.forms.forms.TrailForm;
 import mchorse.bbs_mod.forms.forms.VanillaParticleForm;
 import mchorse.bbs_mod.items.GunItem;
 import mchorse.bbs_mod.morphing.Morph;
 import mchorse.bbs_mod.network.ServerNetwork;
 import mchorse.bbs_mod.resources.AssetProvider;
-import mchorse.bbs_mod.resources.ISourcePack;
 import mchorse.bbs_mod.resources.Link;
-import mchorse.bbs_mod.resources.packs.DynamicSourcePack;
 import mchorse.bbs_mod.resources.packs.ExternalAssetsSourcePack;
 import mchorse.bbs_mod.resources.packs.InternalAssetsSourcePack;
 import mchorse.bbs_mod.settings.Settings;
@@ -76,6 +63,7 @@ import mchorse.bbs_mod.settings.SettingsBuilder;
 import mchorse.bbs_mod.settings.SettingsManager;
 import mchorse.bbs_mod.ui.utils.icons.Icon;
 import mchorse.bbs_mod.ui.utils.icons.Icons;
+import mchorse.bbs_mod.utils.RecentIds;
 import mchorse.bbs_mod.utils.clips.Clip;
 import mchorse.bbs_mod.utils.colors.Colors;
 import mchorse.bbs_mod.utils.factory.MapFactory;
@@ -95,6 +83,7 @@ import net.fabricmc.fabric.api.object.builder.v1.entity.FabricDefaultAttributeRe
 import net.fabricmc.fabric.api.object.builder.v1.entity.FabricEntityTypeBuilder;
 import net.fabricmc.loader.api.FabricLoader;
 import mchorse.bbs_mod.data.DataStorageUtils;
+import net.fabricmc.loader.api.metadata.CustomValue;
 import net.minecraft.block.Block;
 import net.minecraft.block.entity.BlockEntityType;
 import net.minecraft.component.DataComponentTypes;
@@ -137,7 +126,6 @@ public class BBSMod implements ModInitializer
 
     /* Core services */
     private static AssetProvider provider;
-    private static DynamicSourcePack dynamicSourcePack;
     private static ExternalAssetsSourcePack originalSourcePack;
 
     /* Foundation services */
@@ -146,6 +134,7 @@ public class BBSMod implements ModInitializer
 
     /* Data */
     private static FilmManager films;
+    private static RecentIds recentFilms;
 
     private static List<Runnable> runnables = new ArrayList<>();
 
@@ -234,6 +223,11 @@ public class BBSMod implements ModInitializer
 
     private static File worldFolder;
 
+    public static File getWorldFolder()
+    {
+        return worldFolder;
+    }
+
     private static Block createChromaBlock()
     {
         return new Block(FabricBlockSettings.create()
@@ -284,14 +278,7 @@ public class BBSMod implements ModInitializer
      */
     public static File getAssetsFolder()
     {
-        ISourcePack sourcePack = getDynamicSourcePack().getSourcePack();
-
-        if (sourcePack instanceof ExternalAssetsSourcePack pack)
-        {
-            return pack.getFolder();
-        }
-
-        return assetsFolder;
+        return getOriginalSourcePack().getFolder();
     }
 
     public static File getAudioFolder()
@@ -338,11 +325,6 @@ public class BBSMod implements ModInitializer
         return provider;
     }
 
-    public static DynamicSourcePack getDynamicSourcePack()
-    {
-        return dynamicSourcePack;
-    }
-
     public static ExternalAssetsSourcePack getOriginalSourcePack()
     {
         return originalSourcePack;
@@ -361,6 +343,28 @@ public class BBSMod implements ModInitializer
     public static FilmManager getFilms()
     {
         return films;
+    }
+
+    public static RecentIds getRecentFilms()
+    {
+        return recentFilms;
+    }
+
+    /* Mod version (from fabric.mod.json metadata) */
+
+    public static String getVersion()
+    {
+        return FabricLoader.getInstance().getModContainer(MOD_ID)
+            .map((container) -> container.getMetadata().getVersion().getFriendlyString())
+            .orElse("unknown");
+    }
+
+    public static String getGitCommit()
+    {
+        return FabricLoader.getInstance().getModContainer(MOD_ID)
+            .map((container) -> container.getMetadata().getCustomValue("bbs:git_commit"))
+            .map(CustomValue::getAsString)
+            .orElse("unknown");
     }
 
     public static MapFactory<Clip, ClipFactoryData> getFactoryCameraClips()
@@ -393,9 +397,8 @@ public class BBSMod implements ModInitializer
         actions = new ActionManager();
 
         originalSourcePack = new ExternalAssetsSourcePack(Link.ASSETS, assetsFolder).providesFiles();
-        dynamicSourcePack = new DynamicSourcePack(originalSourcePack);
         provider = new AssetProvider();
-        provider.register(dynamicSourcePack);
+        provider.register(originalSourcePack);
         provider.register(new InternalAssetsSourcePack());
 
         events.post(new RegisterSourcePacksEvent(provider));
@@ -414,39 +417,27 @@ public class BBSMod implements ModInitializer
             .register(Link.bbs("mob"), MobForm.class, null)
             .register(Link.bbs("vanilla_particles"), VanillaParticleForm.class, null)
             .register(Link.bbs("trail"), TrailForm.class, null)
-            .register(Link.bbs("framebuffer"), FramebufferForm.class, null);
+            .register(Link.bbs("structure"), StructureForm.class, null);
 
         films = new FilmManager(() -> new File(worldFolder, "bbs/films"));
+        recentFilms = new RecentIds(() -> new File(worldFolder, "bbs/recent_films.json"));
 
         /* Register camera clips */
         factoryCameraClips = new MapFactory<Clip, ClipFactoryData>()
-            .register(Link.bbs("idle"), IdleClip.class, new ClipFactoryData(Icons.FRUSTUM, 0x159e64)
-                .withConverter(Link.bbs("dolly"), new IdleToDollyConverter())
-                .withConverter(Link.bbs("path"), new IdleToPathConverter())
-                .withConverter(Link.bbs("keyframe"), new IdleToKeyframeConverter()))
-            .register(Link.bbs("dolly"), DollyClip.class, new ClipFactoryData(Icons.CAMERA, 0xffa500)
-                .withConverter(Link.bbs("idle"), IdleConverter.CONVERTER)
-                .withConverter(Link.bbs("path"), new DollyToPathConverter())
-                .withConverter(Link.bbs("keyframe"), new DollyToKeyframeConverter()))
-            .register(Link.bbs("path"), PathClip.class, new ClipFactoryData(Icons.GALLERY, 0x6820ad)
-                .withConverter(Link.bbs("idle"), IdleConverter.CONVERTER)
-                .withConverter(Link.bbs("dolly"), new PathToDollyConverter())
-                .withConverter(Link.bbs("keyframe"), new PathToKeyframeConverter()))
-            .register(Link.bbs("keyframe"), KeyframeClip.class, new ClipFactoryData(Icons.CURVES, 0xde2e9f)
-                .withConverter(Link.bbs("idle"), IdleConverter.CONVERTER))
-            .register(Link.bbs("translate"), TranslateClip.class, new ClipFactoryData(Icons.UPLOAD, 0x4ba03e))
-            .register(Link.bbs("angle"), AngleClip.class, new ClipFactoryData(Icons.ARC, 0xd77a0a))
-            .register(Link.bbs("drag"), DragClip.class, new ClipFactoryData(Icons.FADING, 0x4baff7))
+            .register(Link.bbs("movement"), MovementClip.class, new ClipFactoryData(Icons.FRUSTUM, 0xff9300))
+            .register(Link.bbs("audio"), AudioClip.class, new ClipFactoryData(Icons.SOUND, 0xffffff))
             .register(Link.bbs("shake"), ShakeClip.class, new ClipFactoryData(Icons.EXCHANGE, 0x159e64))
-            .register(Link.bbs("math"), MathClip.class, new ClipFactoryData(Icons.GRAPH, 0x6820ad))
+            .register(Link.bbs("tracker"), TrackerClip.class, new ClipFactoryData(Icons.USER, 0xffffff))
+            .register(Link.bbs("drag"), DragClip.class, new ClipFactoryData(Icons.FADING, 0x4baff7))
             .register(Link.bbs("look"), LookClip.class, new ClipFactoryData(Icons.VISIBLE, 0x197fff))
             .register(Link.bbs("orbit"), OrbitClip.class, new ClipFactoryData(Icons.GLOBE, 0xd82253))
-            .register(Link.bbs("remapper"), RemapperClip.class, new ClipFactoryData(Icons.TIME, 0x222222))
-            .register(Link.bbs("audio"), AudioClip.class, new ClipFactoryData(Icons.SOUND, 0xffc825))
-            .register(Link.bbs("subtitle"), SubtitleClip.class, new ClipFactoryData(Icons.FONT, 0x888899))
             .register(Link.bbs("curve"), CurveClip.class, new ClipFactoryData(Icons.ARC, 0xff1493))
-            .register(Link.bbs("tracker"), TrackerClip.class, new ClipFactoryData(Icons.USER, 0xffffff))
-            .register(Link.bbs("dolly_zoom"), DollyZoomClip.class, new ClipFactoryData(Icons.FILTER, 0x7d56c9));
+            .register(Link.bbs("forward"), ForwardClip.class, new ClipFactoryData(Icons.ACTION, 0xf861a9))
+            .register(Link.bbs("remapper"), RemapperClip.class, new ClipFactoryData(Icons.TIME, 0x222222))
+            .register(Link.bbs("subtitle"), SubtitleClip.class, new ClipFactoryData(Icons.FONT, 0x888899))
+            .register(Link.bbs("dolly_zoom"), DollyZoomClip.class, new ClipFactoryData(Icons.FILTER, 0x7d56c9))
+            .register(Link.bbs("math"), MathClip.class, new ClipFactoryData(Icons.GRAPH, 0x6820ad))
+            .register(Link.bbs("image"), ImageClip.class, new ClipFactoryData(Icons.LANDSCAPE, Colors.RED));
 
         factoryActionClips = new MapFactory<Clip, ClipFactoryData>()
             .register(Link.bbs("chat"), ChatActionClip.class, new ClipFactoryData(Icons.BUBBLE, Colors.YELLOW))
@@ -462,6 +453,7 @@ public class BBSMod implements ModInitializer
             .register(Link.bbs("swipe"), SwipeActionClip.class, new ClipFactoryData(Icons.LIMB, Colors.ORANGE));
 
         setupConfig(Icons.SETTINGS, "bbs", new File(settingsFolder, "bbs.json"), BBSSettings::register);
+        setupConfig(Icons.LAYOUT, "sections", new File(settingsFolder, "sections.json"), BBSSettings::registerSections);
 
         events.post(new RegisterSettingsEvent());
 
@@ -515,7 +507,11 @@ public class BBSMod implements ModInitializer
         });
 
         ServerLifecycleEvents.SERVER_STARTED.register((event) -> worldFolder = event.getSavePath(WorldSavePath.ROOT).toFile());
-        ServerPlayConnectionEvents.JOIN.register((a, b, c) -> ServerNetwork.sendHandshake(c, b));
+        ServerPlayConnectionEvents.JOIN.register((handler, sender, server) ->
+        {
+            ServerNetwork.sendHandshake(server, sender);
+            ServerNetwork.sendRecentFilms(server, handler.player);
+        });
 
         ActionHandler.registerHandlers(actions);
 
@@ -560,7 +556,7 @@ public class BBSMod implements ModInitializer
     public static Settings setupConfig(Icon icon, String id, File destination, Consumer<SettingsBuilder> registerer)
     {
         SettingsBuilder builder = new SettingsBuilder(icon, id, destination);
-        Settings settings = builder.getConfig();
+        Settings settings = builder.getSettings();
 
         registerer.accept(builder);
 

@@ -21,7 +21,7 @@ public class CommandActionClip extends ActionClip
     @Override
     public void applyAction(LivingEntity actor, SuperFakePlayer player, Film film, Replay replay, int tick)
     {
-        this.applyPositionRotation(player, replay, tick);
+        this.applyPositionRotation(player, film, replay, tick);
 
         String command = this.command.get();
         ServerCommandSource source = actor == null

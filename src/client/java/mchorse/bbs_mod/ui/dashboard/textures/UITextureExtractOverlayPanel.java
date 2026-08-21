@@ -52,4 +52,10 @@ public class UITextureExtractOverlayPanel extends UIOverlayPanel
         this.content.add(UI.label(UIKeys.TEXTURES_EXTRACT_FRAMES_STEP).marginTop(UIConstants.SECTION_GAP), this.frameStepX, this.frameStepY);
         this.content.add(this.extract.marginTop(UIConstants.SECTION_GAP));
     }
+
+    @Override
+    public void applyDefaultSize()
+    {
+        this.w(200).h(231);
+    }
 }

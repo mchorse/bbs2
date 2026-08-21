@@ -1,17 +1,37 @@
 package mchorse.bbs_mod.ui.forms.editors.panels;
 
 import mchorse.bbs_mod.forms.forms.Form;
+import mchorse.bbs_mod.settings.values.base.BaseKeyframeFactoryValue;
+import mchorse.bbs_mod.settings.values.base.BaseValue;
+import mchorse.bbs_mod.settings.values.base.BaseValueBasic;
+import mchorse.bbs_mod.ui.film.ICursor;
+import mchorse.bbs_mod.ui.film.utils.UIFieldBinding;
+import mchorse.bbs_mod.ui.forms.editors.IFormFieldBinding;
 import mchorse.bbs_mod.ui.forms.editors.forms.UIForm;
+import mchorse.bbs_mod.ui.framework.UIContext;
 import mchorse.bbs_mod.ui.framework.elements.UIElement;
 import mchorse.bbs_mod.ui.framework.elements.UIScrollView;
+import mchorse.bbs_mod.ui.framework.elements.bindings.IBinding;
+import mchorse.bbs_mod.ui.framework.elements.bindings.Sync;
+import mchorse.bbs_mod.ui.framework.elements.buttons.UIToggle;
+import mchorse.bbs_mod.ui.framework.elements.input.UIColor;
+import mchorse.bbs_mod.ui.framework.elements.input.UIPropTransform;
+import mchorse.bbs_mod.ui.framework.elements.input.UITrackpad;
+import mchorse.bbs_mod.ui.framework.elements.input.text.UITextbox;
 import mchorse.bbs_mod.ui.framework.elements.utils.UIDraggable;
+import mchorse.bbs_mod.ui.framework.elements.utils.UIRenderable;
 import mchorse.bbs_mod.ui.utils.UIConstants;
 import mchorse.bbs_mod.ui.utils.UI;
 import mchorse.bbs_mod.utils.MathUtils;
+import mchorse.bbs_mod.utils.colors.Color;
+import mchorse.bbs_mod.utils.pose.Transform;
+import org.joml.Vector3f;
 import org.lwjgl.glfw.GLFW;
 
 import java.util.HashMap;
 import java.util.Map;
+import java.util.function.Consumer;
+import java.util.function.Supplier;
 
 public abstract class UIFormPanel <T extends Form> extends UIElement
 {
@@ -24,6 +44,13 @@ public abstract class UIFormPanel <T extends Form> extends UIElement
 
     public UIScrollView options;
     public UIDraggable draggable;
+
+    /**
+     * Playhead proxy for decorations attached at construction time: the host
+     * (and with it the binding) is only wired in afterwards, so the cursor is
+     * resolved lazily on every read.
+     */
+    private final ICursor bindingCursor = IFormFieldBinding.cursorOf(this::getFieldBinding);
 
     public UIFormPanel(UIForm editor)
     {
@@ -48,6 +75,62 @@ public abstract class UIFormPanel <T extends Form> extends UIElement
 
         this.add(this.options, this.draggable);
     }
+    @Override
+    public UIContext getContext()
+    {
+        UIContext context = super.getContext();
+
+        return context != null ? context : this.options.getContext();
+    }
+
+    /* Animatable property plumbing: with a bound host (the film editor) edits
+     * auto-key at the playhead and fields carry the track menu, accent marker
+     * and playhead-following display; without one (the standalone editor) the
+     * same calls degrade to plain static behavior. */
+
+    /** The host's field binding, or null when the host has none (or isn't wired yet). */
+    protected IFormFieldBinding getFieldBinding()
+    {
+        return this.editor == null || this.editor.editor == null ? null : this.editor.editor.getFieldBinding();
+    }
+
+    /** Whether the property is animated in the host's store (film cluster / state channel); false in the standalone editor. */
+    protected boolean isAnimated(BaseKeyframeFactoryValue<?> property)
+    {
+        IFormFieldBinding binding = this.getFieldBinding();
+
+        return binding != null && binding.isAnimated(property);
+    }
+
+    /** Whole-value edit choke point: auto-key through the binding, static set without one. */
+    protected <V> void setValue(BaseKeyframeFactoryValue<V> property, V value)
+    {
+        IFormFieldBinding binding = this.getFieldBinding();
+
+        if (binding != null)
+        {
+            binding.set(property, value);
+        }
+        else
+        {
+            property.set(value);
+        }
+    }
+
+    /** In-place edit choke point for mutable compound values. */
+    protected <V> void editValue(BaseKeyframeFactoryValue<V> property, Consumer<V> mutator)
+    {
+        IFormFieldBinding binding = this.getFieldBinding();
+
+        if (binding != null)
+        {
+            binding.edit(property, mutator);
+        }
+        else
+        {
+            BaseValue.edit(property, (p) -> mutator.accept(p.getOriginalValue()));
+        }
+    }
 
     public void startEdit(T form)
     {
@@ -70,5 +153,243 @@ public abstract class UIFormPanel <T extends Form> extends UIElement
     public boolean pickBoneInList(String bone)
     {
         return false;
+    }
+
+    /**
+     * Whether this is a rigging/setup category (IK, physics, constraints) that the film
+     * editor hides from its inline property tabs to reduce clutter. Such panels stay
+     * available in the standalone form editor. Returns false for regular panels.
+     */
+    public boolean isAdvancedFormPanel()
+    {
+        return false;
+    }
+
+    /* Field decoration: track menu + accent (+ typed playhead display sync below).
+     * All of it resolves the binding lazily and does nothing without one. */
+
+    protected UITrackpad animate(UITrackpad field, Supplier<? extends BaseKeyframeFactoryValue<? extends Number>> property)
+    {
+        this.decorateAnimatable(field, property);
+        this.sync(field, () -> field.isDragging() || field.textbox.isFocused(), property, (value) -> field.setValue(value.doubleValue()));
+
+        return field;
+    }
+
+    protected UIToggle animate(UIToggle field, Supplier<? extends BaseKeyframeFactoryValue<Boolean>> property)
+    {
+        this.decorateAnimatable(field, property);
+        this.sync(field, () -> false, property, field::setValue);
+
+        return field;
+    }
+
+    protected UITextbox animate(UITextbox field, Supplier<? extends BaseKeyframeFactoryValue<String>> property)
+    {
+        this.decorateAnimatable(field, property);
+        this.sync(field, () -> field.textbox.isFocused(), property, field::setText);
+
+        return field;
+    }
+
+    protected UIColor animate(UIColor field, Supplier<? extends BaseKeyframeFactoryValue<Color>> property)
+    {
+        this.decorateAnimatable(field, property);
+        this.sync(field, () -> field.picker.hasParent(), property, (value) -> field.setColor(value.getARGBColor()));
+
+        return field;
+    }
+
+    protected <V, E extends UIElement> E animate(E field, Supplier<? extends BaseKeyframeFactoryValue<? extends V>> property, Supplier<Boolean> busy, Consumer<? super V> display)
+    {
+        this.decorateAnimatable(field, property);
+        this.sync(field, busy, property, display);
+
+        return field;
+    }
+
+    private <V> void sync(UIElement field, Supplier<Boolean> busy, Supplier<? extends BaseKeyframeFactoryValue<? extends V>> property, Consumer<? super V> display)
+    {
+        field.add(new Sync<>(new FormBinding<>(property), busy, display));
+    }
+
+    private class FormBinding <V> implements IBinding<V>
+    {
+        private final Supplier<? extends BaseKeyframeFactoryValue<? extends V>> property;
+
+        public FormBinding(Supplier<? extends BaseKeyframeFactoryValue<? extends V>> property)
+        {
+            this.property = property;
+        }
+
+        @Override
+        public BaseValueBasic<?> resolve()
+        {
+            return this.property.get();
+        }
+
+        @Override
+        public V read()
+        {
+            IFormFieldBinding binding = getFieldBinding();
+            BaseKeyframeFactoryValue<? extends V> resolved = this.property.get();
+
+            return binding != null ? binding.displayTarget(resolved) : resolved.getOriginalValue();
+        }
+
+        @Override
+        public void commit(V value)
+        {
+            throw new UnsupportedOperationException("Form field commits go through the panel callbacks (setValue)");
+        }
+
+        @Override
+        public float displayTick()
+        {
+            return bindingCursor.getCursor();
+        }
+    }
+
+    protected UIPropTransform animate(UIPropTransform field, Supplier<? extends BaseKeyframeFactoryValue<Transform>> property)
+    {
+        this.decorateAnimatable(field, property);
+
+        /* One write's before-state (multi-edit mode only), captured in the pre
+         * callback and diffed in the post callback to fan the write's difference
+         * onto the property's other selected keyframes */
+        Transform[] snapshot = new Transform[1];
+
+        field.callbacks(
+            () ->
+            {
+                BaseKeyframeFactoryValue<Transform> resolved = property.get();
+
+                this.retarget(field, resolved);
+                snapshot[0] = this.isMultiEditing() && field.getTransform() != null ? field.getTransform().copy() : null;
+
+                if (resolved != null)
+                {
+                    resolved.preNotify();
+                }
+            },
+            () ->
+            {
+                BaseKeyframeFactoryValue<Transform> resolved = property.get();
+
+                this.fanTransformEdit(field, resolved, snapshot[0]);
+
+                if (resolved != null)
+                {
+                    resolved.postNotify();
+                }
+            }
+        );
+        field.editStart(() -> this.retarget(field, property.get()));
+
+        /* Playhead-following display (film only): point the editor at whatever
+         * should be shown and edited at the cursor right now */
+        field.add(new UIRenderable((context) ->
+        {
+            IFormFieldBinding binding = this.getFieldBinding();
+            BaseKeyframeFactoryValue<Transform> resolved = property.get();
+
+            if (binding != null && resolved != null && !field.isEditing() && !field.isInteracting())
+            {
+                field.setTransform(binding.displayTarget(resolved));
+            }
+        }));
+
+        return field;
+    }
+
+    private void retarget(UIPropTransform field, BaseKeyframeFactoryValue<Transform> resolved)
+    {
+        IFormFieldBinding binding = this.getFieldBinding();
+
+        if (binding == null || resolved == null)
+        {
+            return;
+        }
+
+        Transform target = binding.editTarget(resolved);
+
+        if (target != null && field.getTransform() != target)
+        {
+            field.setTransform(target);
+        }
+    }
+
+    /** Whether the host's multi-edit mode is on (never for the standalone editor). */
+    private boolean isMultiEditing()
+    {
+        IFormFieldBinding binding = this.getFieldBinding();
+
+        return binding != null && binding.getCursor() != null && binding.getCursor().isMultiEdit();
+    }
+
+    /**
+     * Fan one transform write's difference onto the property's other selected
+     * keyframes (multi-edit mode): the delta between the target's before/after
+     * states nudges each keyframe's own transform, the way plain numeric fields
+     * fan through {@link mchorse.bbs_mod.ui.film.utils.MultiEdit}.
+     */
+    private void fanTransformEdit(UIPropTransform field, BaseKeyframeFactoryValue<Transform> resolved, Transform before)
+    {
+        IFormFieldBinding binding = this.getFieldBinding();
+        Transform after = field.getTransform();
+
+        if (binding == null || resolved == null || before == null || after == null)
+        {
+            return;
+        }
+
+        Vector3f translate = new Vector3f(after.translate).sub(before.translate);
+        Vector3f scale = new Vector3f(after.scale).sub(before.scale);
+        Vector3f rotate = new Vector3f(after.rotate).sub(before.rotate);
+
+        if (translate.equals(0F, 0F, 0F) && scale.equals(0F, 0F, 0F) && rotate.equals(0F, 0F, 0F))
+        {
+            return;
+        }
+
+        binding.fanEditTarget(resolved, after, (other) ->
+        {
+            other.translate.add(translate);
+            other.scale.add(scale);
+            other.rotate.add(rotate);
+        });
+    }
+
+    /** Track management context menu + Blender-style accent marker (binding hosts only). */
+    protected <E extends UIElement> E decorateAnimatable(E field, Supplier<? extends BaseKeyframeFactoryValue<?>> property)
+    {
+        field.context((menu) ->
+        {
+            IFormFieldBinding binding = this.getFieldBinding();
+            BaseKeyframeFactoryValue<?> resolved = property.get();
+
+            if (binding != null && resolved != null)
+            {
+                binding.menu(menu, resolved);
+            }
+        });
+        IFormFieldBinding.accent(field, this::getFieldBinding, property);
+        UIFieldBinding.insertTrackKey(field, this.bindingCursor, this.whenBound(property), (p) ->
+        {
+            IFormFieldBinding binding = this.getFieldBinding();
+
+            if (binding != null)
+            {
+                binding.addTrack(p);
+            }
+        });
+
+        return field;
+    }
+
+    /** Gate a property supplier on the binding, so display decorations sit idle in the standalone editor. */
+    private <P extends BaseKeyframeFactoryValue<?>> Supplier<P> whenBound(Supplier<? extends P> property)
+    {
+        return () -> this.getFieldBinding() == null ? null : property.get();
     }
 }

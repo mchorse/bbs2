@@ -4,10 +4,11 @@ import com.mojang.blaze3d.systems.RenderSystem;
 import mchorse.bbs_mod.BBSSettings;
 import mchorse.bbs_mod.camera.data.Angle;
 import mchorse.bbs_mod.utils.Axis;
-import mchorse.bbs_mod.utils.colors.Colors;
 import mchorse.bbs_mod.utils.MathUtils;
+import mchorse.bbs_mod.utils.colors.Colors;
 import net.minecraft.client.render.BufferBuilder;
 import net.minecraft.client.render.BufferRenderer;
+import net.minecraft.client.render.BuiltBuffer;
 import net.minecraft.client.render.GameRenderer;
 import net.minecraft.client.render.Tessellator;
 import net.minecraft.client.render.VertexFormat;
@@ -59,7 +60,7 @@ public class Draw
         fillBox(builder, stack, -t, -t, -t, t, t, t + fd, r, g, b, a);
         fillBox(builder, stack, -t + fw, -t, -t, t + fw, t, t + fd, r, g, b, a);
 
-        { net.minecraft.client.render.BuiltBuffer __bbsBuilt = builder.endNullable(); if (__bbsBuilt != null) BufferRenderer.drawWithGlobalProgram(__bbsBuilt); }
+        Draw.drawBuffer(builder);
 
         stack.pop();
     }
@@ -174,7 +175,7 @@ public class Draw
         RenderSystem.setShader(GameRenderer::getPositionColorProgram);
         RenderSystem.disableDepthTest();
 
-        { net.minecraft.client.render.BuiltBuffer __bbsBuilt = builder.endNullable(); if (__bbsBuilt != null) BufferRenderer.drawWithGlobalProgram(__bbsBuilt); }
+        Draw.drawBuffer(builder);
     }
 
     public static void arc3D(BufferBuilder builder, MatrixStack stack, Axis axis, float radius, float thickness, int color)
@@ -249,8 +250,8 @@ public class Draw
 
     public static void sphere(BufferBuilder builder, MatrixStack stack, float radius, int rings, int sectors, float r, float g, float b, float a)
     {
-        float constR = 1.0F / (float) (rings - 1);
-        float constS = 1.0F / (float) (sectors - 1);
+        float constR = 1F / (float) (rings - 1);
+        float constS = 1F / (float) (sectors - 1);
         
         Matrix4f mat = stack.peek().getPositionMatrix();
         
@@ -282,6 +283,16 @@ public class Draw
                 builder.vertex(mat, x2 * radius, y2 * radius, z2 * radius).color(r, g, b, a);
                 builder.vertex(mat, x3 * radius, y3 * radius, z3 * radius).color(r, g, b, a);
             }
+        }
+    }
+
+    public static void drawBuffer(BufferBuilder builder)
+    {
+        BuiltBuffer built = builder.endNullable();
+
+        if (built != null)
+        {
+            BufferRenderer.drawWithGlobalProgram(built);
         }
     }
 }

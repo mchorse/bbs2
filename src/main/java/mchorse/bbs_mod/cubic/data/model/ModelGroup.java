@@ -9,13 +9,15 @@ import mchorse.bbs_mod.utils.colors.Color;
 import mchorse.bbs_mod.utils.joml.Matrices;
 import mchorse.bbs_mod.utils.pose.Transform;
 import org.joml.Quaternionf;
+import org.joml.Vector3f;
 
 import java.util.ArrayList;
 import java.util.List;
 
 public class ModelGroup implements IMapSerializable
 {
-    public final String id;
+    /** Group name; non-final so the model editor can rename groups (the model must be re-initialized after). */
+    public String id;
     public Model owner;
     public ModelGroup parent;
     public List<ModelGroup> children = new ArrayList<>();
@@ -24,16 +26,16 @@ public class ModelGroup implements IMapSerializable
     public boolean visible = true;
     public int index = -1;
 
+    /* Cached bone-list label: the id indented one space per hierarchy level. Model.initialize()
+     * refreshes it, so renames and re-parenting keep it current. Never serialized. */
+    public String displayName;
+
     public float lighting = 0F;
     public Color color = new Color().set(1F, 1F, 1F);
     public Transform initial = new Transform();
     public Transform current = new Transform();
-
-    /* Transient full local orientation for this bone, applied raw in the render matrix IN PLACE OF the
-     * euler rotate triple — so layered rotation (IK, plus animation/pose composition) owns the whole
-     * orientation without round-tripping through euler and hitting the pole. Null when the bone has no
-     * overlay this frame, in which case the renderer falls back to the euler rotate/rotate2 triples. */
     public Quaternionf orient;
+    public Vector3f posOffset;
 
     public ModelGroup(String id)
     {
@@ -46,6 +48,7 @@ public class ModelGroup implements IMapSerializable
         this.color.set(1F, 1F, 1F);
         this.current.copy(this.initial);
         this.orient = null;
+        this.posOffset = null;
     }
 
     /**
@@ -60,11 +63,6 @@ public class ModelGroup implements IMapSerializable
         if (this.orient == null)
         {
             this.orient = Matrices.toQuaternionZYXDegrees(this.current.rotate.x, this.current.rotate.y, this.current.rotate.z);
-
-            if (this.current.rotate2.x != 0F || this.current.rotate2.y != 0F || this.current.rotate2.z != 0F)
-            {
-                this.orient.mul(Matrices.toQuaternionZYXDegrees(this.current.rotate2.x, this.current.rotate2.y, this.current.rotate2.z));
-            }
         }
         else
         {
@@ -78,6 +76,7 @@ public class ModelGroup implements IMapSerializable
         /* Setup initial transformations */
         if (data.has("origin")) this.initial.translate.set(DataStorageUtils.vector3fFromData(data.getList("origin")));
         if (data.has("rotate")) this.initial.rotate.set(DataStorageUtils.vector3fFromData(data.getList("rotate")));
+        if (data.has("scale")) this.initial.scale.set(DataStorageUtils.vector3fFromData(data.getList("scale"), new Vector3f(1F)));
 
         /* Setup cubes and meshes */
         if (data.has("cubes"))
@@ -112,6 +111,11 @@ public class ModelGroup implements IMapSerializable
         data.put("origin", DataStorageUtils.vector3fToData(this.initial.translate));
         data.put("rotate", DataStorageUtils.vector3fToData(this.initial.rotate));
 
+        if (!this.initial.scale.equals(1F, 1F, 1F))
+        {
+            data.put("scale", DataStorageUtils.vector3fToData(this.initial.scale));
+        }
+
         if (!this.cubes.isEmpty())
         {
             ListType list = new ListType();
@@ -124,15 +128,20 @@ public class ModelGroup implements IMapSerializable
             data.put("cubes", list);
         }
 
-        if (!this.meshes.isEmpty())
-        {
-            ListType list = new ListType();
+        ListType list = new ListType();
 
-            for (ModelMesh mesh : this.meshes)
+        for (ModelMesh mesh : this.meshes)
+        {
+            /* meshes injected from external files (OBJ, VOX) are re-created by
+             * their loader on every load, so they must not bake into the file */
+            if (!mesh.external)
             {
                 list.add(mesh.toData());
             }
+        }
 
+        if (!list.isEmpty())
+        {
             data.put("meshes", list);
         }
     }

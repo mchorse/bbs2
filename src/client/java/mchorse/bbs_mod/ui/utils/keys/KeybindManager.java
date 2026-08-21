@@ -105,6 +105,11 @@ public class KeybindManager
 
         if (index >= 0)
         {
+            if (!mouse)
+            {
+                context.markKeybindTyped();
+            }
+
             this.keybinds.get(index).callback.run();
 
             return true;

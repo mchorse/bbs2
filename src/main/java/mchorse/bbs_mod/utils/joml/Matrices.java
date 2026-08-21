@@ -1,8 +1,6 @@
 package mchorse.bbs_mod.utils.joml;
 
-import org.joml.Matrix3d;
 import org.joml.Matrix3f;
-import org.joml.Matrix4d;
 import org.joml.Matrix4f;
 import org.joml.Quaternionf;
 import org.joml.Vector3f;
@@ -10,15 +8,9 @@ import org.joml.Vector3f;
 public class Matrices
 {
     public static final Matrix3f EMPTY_3F = new Matrix3f();
-    public static final Matrix3d EMPTY_3D = new Matrix3d();
     public static final Matrix4f EMPTY_4F = new Matrix4f();
-    public static final Matrix4d EMPTY_4D = new Matrix4d();
-
-    /* Temporary matrices that can be used to avoid allocations */
     public static final Matrix3f TEMP_3F = new Matrix3f();
-    public static final Matrix3d TEMP_3D = new Matrix3d();
     public static final Matrix4f TEMP_4F = new Matrix4f();
-    public static final Matrix4d TEMP_4D = new Matrix4d();
 
     private static final Matrix3f rotation = new Matrix3f();
     private static final Vector3f forward = new Vector3f();
@@ -29,6 +21,10 @@ public class Matrices
     private static final Quaternionf lerpQb = new Quaternionf();
     private static final Vector3f lerpVa = new Vector3f();
     private static final Vector3f lerpVb = new Vector3f();
+    private static final Vector3f lerpSa = new Vector3f();
+    private static final Vector3f lerpSb = new Vector3f();
+
+    private static final float MIN_LERP_SCALE = 1e-5F;
 
     public static Vector3f rotate(Vector3f vector, float pitch, float yaw)
     {
@@ -79,15 +75,31 @@ public class Matrices
 
     public static Matrix4f lerp(Matrix4f a, Matrix4f b, float t, Matrix4f dest)
     {
-        Quaternionf q1 = lerpQa.setFromNormalized(lerpA.set(a));
-        Quaternionf q2 = lerpQb.setFromNormalized(lerpB.set(b));
+        Quaternionf q1 = unscaledRotation(lerpA.set(a), a.getScale(lerpSa), lerpQa);
+        Quaternionf q2 = unscaledRotation(lerpB.set(b), b.getScale(lerpSb), lerpQb);
 
         q1.slerp(q2, t);
 
-        dest.identity().rotate(q1);
-        dest.setTranslation(a.getTranslation(lerpVa).lerp(b.getTranslation(lerpVb), t));
+        Vector3f translation = a.getTranslation(lerpVa).lerp(b.getTranslation(lerpVb), t);
 
-        return dest;
+        return dest.translationRotateScale(translation, q1, lerpSa.lerp(lerpSb, t));
+    }
+
+    private static Quaternionf unscaledRotation(Matrix3f m, Vector3f scale, Quaternionf q)
+    {
+        if (m.determinant() < 0F)
+        {
+            scale.x = -scale.x;
+        }
+
+        if (Math.abs(scale.x) < MIN_LERP_SCALE || Math.abs(scale.y) < MIN_LERP_SCALE || Math.abs(scale.z) < MIN_LERP_SCALE)
+        {
+            return q.identity();
+        }
+
+        m.scale(1F / scale.x, 1F / scale.y, 1F / scale.z);
+
+        return q.setFromUnnormalized(m);
     }
 
     public static String toString(Matrix3f m)
@@ -167,19 +179,6 @@ public class Matrices
         return new Quaternionf().setFromNormalized(rot);
     }
 
-    /**
-     * The local rotation taking the rest frame {@code (restDir, restNormal)} to the
-     * target frame {@code (toDir, toNormal)}, where each frame is an orthonormal
-     * basis with its first axis along the direction and its roll fixed by the normal.
-     * Unlike {@link #fromToMirroredX} — which only aligns the directions and picks the
-     * shortest arc for the roll (so it flips at a 180° swing) — the normal pins the
-     * roll, so the result never flips and carries a defined twist (the IK bend plane).
-     *
-     * <p>Both frames are built in the cubic model's X-mirrored space and the result is
-     * conjugated back, exactly as {@link #fromToMirroredX} does, so the cubic geometry
-     * bends the correct way. With {@code toDir == restDir} and {@code toNormal} sharing
-     * {@code restNormal}'s plane the result is identity (no baseline twist at rest).
-     */
     public static Quaternionf orientMirroredX(Vector3f restDir, Vector3f restNormal, Vector3f toDir, Vector3f toNormal)
     {
         Matrix3f rest = mirroredFrame(restDir, restNormal);
@@ -220,6 +219,40 @@ public class Matrices
         m.m20 = w.x; m.m21 = w.y; m.m22 = w.z;
 
         return m;
+    }
+
+    public static void makeEulerContinuousZYX(Vector3f euler, Vector3f reference)
+    {
+        float pi = (float) Math.PI;
+
+        float x = nearestTurn(euler.x, reference.x);
+        float y = nearestTurn(euler.y, reference.y);
+        float z = nearestTurn(euler.z, reference.z);
+        float flippedX = nearestTurn(euler.x + pi, reference.x);
+        float flippedY = nearestTurn(pi - euler.y, reference.y);
+        float flippedZ = nearestTurn(euler.z + pi, reference.z);
+
+        float distance = Math.abs(x - reference.x) + Math.abs(y - reference.y) + Math.abs(z - reference.z);
+        float flippedDistance = Math.abs(flippedX - reference.x) + Math.abs(flippedY - reference.y) + Math.abs(flippedZ - reference.z);
+
+        if (flippedDistance < distance)
+        {
+            euler.set(flippedX, flippedY, flippedZ);
+        }
+        else
+        {
+            euler.set(x, y, z);
+        }
+    }
+
+    /**
+     * The angle shifted by whole turns to land nearest the reference.
+     */
+    private static float nearestTurn(float angle, float reference)
+    {
+        float turn = (float) (Math.PI * 2D);
+
+        return angle - turn * Math.round((angle - reference) / turn);
     }
 
     /**

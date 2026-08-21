@@ -42,14 +42,6 @@ public class UIText extends UIElement implements ITextColoring
         super();
     }
 
-    private int height()
-    {
-        FontRenderer font = Batcher2D.getDefaultTextRenderer();
-        int height = Math.max(this.lines, 1) * this.lineHeight - (this.lineHeight - font.getHeight());
-
-        return height + this.paddingV * 2;
-    }
-
     public IKey getText()
     {
         return this.temp;
@@ -65,6 +57,12 @@ public class UIText extends UIElement implements ITextColoring
         this.temp = text;
         this.text = null;
         this.lines = 0;
+         this.lastString = null;
+
+        if (this.area.w > 0)
+        {
+            this.requestRelayout();
+        }
 
         return this;
     }
@@ -125,11 +123,84 @@ public class UIText extends UIElement implements ITextColoring
     }
 
     @Override
+    public int getHeightForWidth(int width)
+    {
+        int own = this.getFlex().getOwnH();
+
+        if (own > 0)
+        {
+            return own;
+        }
+
+        return this.height(this.wrap(width));
+    }
+
+    @Override
     public void resize()
     {
         super.resize();
 
-        this.text = null;
+        this.reflow();
+    }
+
+    private void reflow()
+    {
+        if (this.area.w <= 0)
+        {
+            this.text = null;
+            this.lines = 0;
+
+            return;
+        }
+
+        int height = this.height(this.wrap(this.area.w));
+
+        if (this.getFlex().getOwnH() <= 0)
+        {
+            this.area.h = height;
+        }
+    }
+
+    private void requestRelayout()
+    {
+        UIElement parent = this.getParentContainer();
+
+        if (parent != null)
+        {
+            parent.resize();
+
+            return;
+        }
+
+        this.reflow();
+    }
+
+    private int wrap(int width)
+    {
+        int inner = width - this.paddingH * 2;
+
+        if (inner <= 0)
+        {
+            this.text = null;
+            this.lines = 0;
+
+            return 0;
+        }
+
+        FontRenderer font = Batcher2D.getDefaultTextRenderer();
+
+        this.text = font.wrap(this.temp.get(), inner);
+        this.lines = this.text.size();
+
+        return this.lines;
+    }
+
+    private int height(int lines)
+    {
+        FontRenderer font = Batcher2D.getDefaultTextRenderer();
+        int height = Math.max(lines, 1) * this.lineHeight - (this.lineHeight - font.getHeight());
+
+        return height + this.paddingV * 2;
     }
 
     @Override
@@ -137,34 +208,28 @@ public class UIText extends UIElement implements ITextColoring
     {
         if (this.updates)
         {
+            String current = this.temp.get();
+
             if (this.lastString == null)
             {
-                this.lastString = this.temp.get();
+                this.lastString = current;
             }
-            else if (!this.lastString.equals(this.temp.get()))
+            else if (!this.lastString.equals(current))
             {
-                this.text = null;
-                this.lastString = this.temp.get();
+                this.lastString = current;
+                this.requestRelayout();
             }
+        }
+
+        if (this.area.w > 0 && this.text == null)
+        {
+            this.reflow();
         }
 
         FontRenderer font = context.batcher.getFont();
 
-        if (this.area.w > 0)
+        if (this.text != null)
         {
-            if (this.text == null)
-            {
-                List<String> text = font.wrap(this.temp.get(), this.area.w - this.paddingH * 2);
-
-                this.lines = text.size();
-
-                this.h(this.height());
-                this.getParentContainer().resize();
-
-                this.text = text;
-                this.lines = text.size();
-            }
-
             int y = this.paddingV;
             int color = this.area.isInside(context) ? this.hoverColor : this.color;
 

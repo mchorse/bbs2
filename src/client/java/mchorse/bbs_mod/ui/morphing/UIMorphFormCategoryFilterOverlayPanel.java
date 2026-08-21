@@ -42,4 +42,10 @@ public class UIMorphFormCategoryFilterOverlayPanel extends UIOverlayPanel
             scrollView.add(toggle);
         }
     }
+
+    @Override
+    public void applyDefaultSize()
+    {
+        this.w(240).h(0.9F);
+    }
 }

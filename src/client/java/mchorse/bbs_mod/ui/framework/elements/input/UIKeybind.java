@@ -1,5 +1,6 @@
 package mchorse.bbs_mod.ui.framework.elements.input;
 
+import mchorse.bbs_mod.BBSColors;
 import mchorse.bbs_mod.BBSSettings;
 import mchorse.bbs_mod.graphics.window.Window;
 import mchorse.bbs_mod.ui.UIKeys;
@@ -192,8 +193,8 @@ public class UIKeybind extends UIElement
 
         if (this.reading)
         {
-            this.area.render(context.batcher, BBSSettings.inputSurface());
-            this.area.render(context.batcher, BBSSettings.accentOverlay(Colors.A25));
+            this.area.render(context.batcher, BBSColors.inputSurface());
+            this.area.render(context.batcher, BBSColors.accentOverlay(Colors.A25));
 
             int x = this.area.mx(w);
             int y = this.area.my() + font.getHeight() - 1;
@@ -204,7 +205,7 @@ public class UIKeybind extends UIElement
         }
         else
         {
-            this.area.render(context.batcher, BBSSettings.inputSurface());
+            this.area.render(context.batcher, BBSColors.inputSurface());
         }
 
         context.batcher.textShadow(label, this.area.mx(w), this.area.my() - font.getHeight() / 2);

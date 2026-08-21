@@ -111,7 +111,7 @@ public class UITextureEditor extends UIPixelsEditor
         
         UITextureExtractOverlayPanel panel = new UITextureExtractOverlayPanel(this.getTexture(), flattened);
         panel.onClose((e) -> flattened.delete());
-        UIOverlay.addOverlay(this.getContext(), panel, 200, 231);
+        UIOverlay.addOverlay(this.getContext(), panel);
     }
 
     public UITextureEditor saveCallback(Consumer<Link> saveCallback)

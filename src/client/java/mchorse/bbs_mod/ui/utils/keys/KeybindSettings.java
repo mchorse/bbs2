@@ -17,6 +17,12 @@ public class KeybindSettings
 {
     private static final List<Class> classes = new ArrayList<>();
     private static final Map<String, Icon> CATEGORY_ICONS = new HashMap<>();
+    private static final Map<KeyCombo, ValueKeyCombo> VALUES = new HashMap<>();
+
+    public static ValueKeyCombo getValue(KeyCombo combo)
+    {
+        return VALUES.get(combo);
+    }
 
     static
     {
@@ -27,11 +33,11 @@ public class KeybindSettings
         CATEGORY_ICONS.put("forms", Icons.MORPH);
         CATEGORY_ICONS.put("pixels", Icons.BRUSH);
         CATEGORY_ICONS.put("keyframes", Icons.CURVES);
-        CATEGORY_ICONS.put("world", Icons.GLOBE);
         CATEGORY_ICONS.put("transformations", Icons.SCALE);
         CATEGORY_ICONS.put("film_controller", Icons.FILM);
         CATEGORY_ICONS.put("replays_editor", Icons.PLAYER);
         CATEGORY_ICONS.put("recording_groups", Icons.STOPWATCH);
+        CATEGORY_ICONS.put("animation_layers", Icons.POSE);
         CATEGORY_ICONS.put("model_blocks", Icons.BLOCK);
         CATEGORY_ICONS.put("texture_picker", Icons.GALLERY);
     }
@@ -43,6 +49,8 @@ public class KeybindSettings
 
     public static void register(SettingsBuilder builder)
     {
+        VALUES.clear();
+
         Map<String, List<KeyCombo>> combos = new HashMap<>();
 
         for (Class clazz : classes)
@@ -62,7 +70,10 @@ public class KeybindSettings
 
             for (KeyCombo combo : comboList)
             {
-                builder.register(new ValueKeyCombo(combo.id, combo));
+                ValueKeyCombo value = new ValueKeyCombo(combo.id, combo);
+
+                builder.register(value);
+                VALUES.put(combo, value);
             }
         }
     }

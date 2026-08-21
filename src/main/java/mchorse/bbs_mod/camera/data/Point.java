@@ -6,6 +6,8 @@ import mchorse.bbs_mod.data.types.MapType;
 
 public class Point implements IMapSerializable
 {
+    public static final Point ZERO = new Point(0, 0, 0);
+
     public double x;
     public double y;
     public double z;
@@ -35,6 +37,23 @@ public class Point implements IMapSerializable
     public void set(Camera camera)
     {
         this.set(camera.position.x, camera.position.y, camera.position.z);
+    }
+
+    public void add(double x, double y, double z)
+    {
+        this.x += x;
+        this.y += y;
+        this.z += z;
+    }
+
+    public void add(Point point)
+    {
+        this.add(point.x, point.y, point.z);
+    }
+
+    public void subtract(Point point)
+    {
+        this.add(-point.x, -point.y, -point.z);
     }
 
     public Point copy()

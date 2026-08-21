@@ -1,7 +1,11 @@
 package mchorse.bbs_mod.ui.framework.elements.buttons;
 
+import mchorse.bbs_mod.BBSSettings;
 import mchorse.bbs_mod.ui.framework.UIContext;
+import mchorse.bbs_mod.ui.framework.elements.utils.Batcher2D;
+import mchorse.bbs_mod.ui.utils.Area;
 import mchorse.bbs_mod.ui.utils.icons.Icon;
+import mchorse.bbs_mod.utils.Direction;
 import mchorse.bbs_mod.utils.colors.Colors;
 
 import java.util.function.Consumer;
@@ -17,8 +21,48 @@ public class UIIcon extends UIClickable<UIIcon>
     public int activeColor = Colors.LIGHTEST_GRAY;
 
     public int disabledColor = 0x80404040;
-    
+
     private boolean active;
+    private Supplier<Direction> highlight;
+
+    public static void renderHighlight(Batcher2D batcher, Area area, Direction direction)
+    {
+        renderHighlight(batcher, area, direction, BBSSettings.primaryColor.get());
+    }
+
+    public static void renderHighlight(Batcher2D batcher, Area area, Direction direction, int color)
+    {
+        renderHighlight(batcher, area, direction, color, 1F);
+    }
+
+    public static void renderHighlight(Batcher2D batcher, Area area, Direction direction, int color, float alpha)
+    {
+        int rgb = color & Colors.RGB;
+        int bar = Colors.setA(rgb, alpha);
+        int near = Colors.setA(rgb, 0.75F * alpha);
+        int far = Colors.setA(rgb, 0F);
+        int t = 2;
+
+        switch (direction)
+        {
+            case TOP:
+                batcher.box(area.x, area.y, area.ex(), area.y + t, bar);
+                batcher.gradientVBox(area.x, area.y + t, area.ex(), area.ey(), near, far);
+                break;
+            case BOTTOM:
+                batcher.box(area.x, area.ey() - t, area.ex(), area.ey(), bar);
+                batcher.gradientVBox(area.x, area.y, area.ex(), area.ey() - t, far, near);
+                break;
+            case LEFT:
+                batcher.box(area.x, area.y, area.x + t, area.ey(), bar);
+                batcher.gradientHBox(area.x + t, area.y, area.ex(), area.ey(), near, far);
+                break;
+            case RIGHT:
+                batcher.box(area.ex() - t, area.y, area.ex(), area.ey(), bar);
+                batcher.gradientHBox(area.x, area.y, area.ex() - t, area.ey(), far, near);
+                break;
+        }
+    }
 
     public UIIcon(Icon icon, Consumer<UIIcon> callback)
     {
@@ -79,20 +123,6 @@ public class UIIcon extends UIClickable<UIIcon>
         return this;
     }
 
-    public UIIcon disabledColor(int color)
-    {
-        this.disabledColor = color;
-
-        return this;
-    }
-
-    public UIIcon activeColor(int color)
-    {
-        this.activeColor = color;
-
-        return this;
-    }
-
     public UIIcon active(boolean active)
     {
         this.active = active;
@@ -105,6 +135,13 @@ public class UIIcon extends UIClickable<UIIcon>
         return this.active;
     }
 
+    public UIIcon highlight(Supplier<Direction> directionSupplier)
+    {
+        this.highlight = directionSupplier;
+
+        return this;
+    }
+
     @Override
     protected UIIcon get()
     {
@@ -114,6 +151,19 @@ public class UIIcon extends UIClickable<UIIcon>
     @Override
     protected void renderSkin(UIContext context)
     {
+        if (this.highlight != null)
+        {
+            Direction direction = this.highlight.get();
+
+            if (direction != null)
+            {
+                renderHighlight(context.batcher, this.area, direction);
+            }
+        }
+
+        this.renderAccentOverlay(context);
+        this.renderAccentBorder(context);
+
         Icon icon = this.getIcon();
         int color;
         

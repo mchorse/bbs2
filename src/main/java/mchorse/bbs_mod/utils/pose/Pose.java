@@ -105,12 +105,8 @@ public class Pose implements IMapSerializable
             this.transforms.put(pair.a, r);
             this.transforms.put(pair.b, l);
 
-            r.translate.mul(-1F, 1F, 1F);
-            r.rotate.mul(1F, -1F, -1F);
-            r.rotate2.mul(1F, -1F, -1F);
-            l.translate.mul(-1F, 1F, 1F);
-            l.rotate.mul(1F, -1F, -1F);
-            l.rotate2.mul(1F, -1F, -1F);
+            r.flip();
+            l.flip();
 
             bones.remove(pair.a);
             bones.remove(pair.b);
@@ -118,19 +114,45 @@ public class Pose implements IMapSerializable
 
         for (String bone : bones)
         {
-            PoseTransform poseTransform = this.transforms.get(bone);
-
-            poseTransform.translate.mul(-1F, 1F, 1F);
-            poseTransform.rotate.mul(1F, -1F, -1F);
-            poseTransform.rotate2.mul(1F, -1F, -1F);
+            this.transforms.get(bone).flip();
         }
     }
 
-    /**
-     * The mirror (opposite-side) counterpart of a bone name via the same
-     * left/right patterns used for flipping, or the same name when it has no
-     * side (a centre/unpaired bone).
-     */
+    public static String getFlipPartner(Map<String, String> flippedParts, String name)
+    {
+        if (name == null)
+        {
+            return null;
+        }
+
+        if (flippedParts != null && !flippedParts.isEmpty())
+        {
+            String partner = flippedParts.get(name);
+
+            if (partner == null)
+            {
+                for (Map.Entry<String, String> entry : flippedParts.entrySet())
+                {
+                    if (name.equals(entry.getValue()))
+                    {
+                        partner = entry.getKey();
+
+                        break;
+                    }
+                }
+            }
+
+            if (partner != null)
+            {
+                return partner.equals(name) ? null : partner;
+            }
+        }
+
+        String mirrored = getMirrorName(name);
+
+        return mirrored.equals(name) ? null : mirrored;
+    }
+
     public static String getMirrorName(String name)
     {
         if (name == null)

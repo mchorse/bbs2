@@ -1,6 +1,6 @@
 package mchorse.bbs_mod.ui.framework.elements.overlay;
 
-import mchorse.bbs_mod.BBSSettings;
+import mchorse.bbs_mod.BBSColors;
 import mchorse.bbs_mod.graphics.window.Window;
 import mchorse.bbs_mod.l10n.keys.IKey;
 import mchorse.bbs_mod.ui.Keys;
@@ -10,14 +10,14 @@ import mchorse.bbs_mod.ui.framework.elements.buttons.UIIcon;
 import mchorse.bbs_mod.ui.framework.elements.events.UIOverlayCloseEvent;
 import mchorse.bbs_mod.ui.framework.elements.utils.EventPropagation;
 import mchorse.bbs_mod.ui.framework.elements.utils.UILabel;
+import mchorse.bbs_mod.ui.help.IUIHelpBlocker;
 import mchorse.bbs_mod.ui.utils.UI;
 import mchorse.bbs_mod.ui.utils.icons.Icons;
 import mchorse.bbs_mod.utils.colors.Colors;
-import org.lwjgl.glfw.GLFW;
 
 import java.util.function.Consumer;
 
-public class UIOverlayPanel extends UIElement
+public class UIOverlayPanel extends UIElement implements IUIHelpBlocker
 {
     public UILabel title;
     public UIElement icons;
@@ -49,6 +49,19 @@ public class UIOverlayPanel extends UIElement
         this.add(this.title, this.icons, this.content);
 
         this.mouseEventPropagataion(EventPropagation.BLOCK_INSIDE);
+    }
+
+    /**
+     * Apply this panel's default on-screen size to its own flex. Called by
+     * {@link UIOverlay#addOverlay(UIContext, UIOverlayPanel)} when the overlay is opened
+     * without an explicit size, so a panel controls how large it opens by default. The base
+     * is half the screen; subclasses override with a size that fits their content (in pixels,
+     * screen fractions, or a mix). Callers that need a runtime-computed size keep using the
+     * {@code addOverlay(..., w, h)} overloads instead.
+     */
+    public void applyDefaultSize()
+    {
+        this.wh(0.5F, 0.5F);
     }
 
     public void setInitialOffset(int x, int y)
@@ -159,9 +172,9 @@ public class UIOverlayPanel extends UIElement
 
     protected void renderBackground(UIContext context)
     {
-        context.batcher.dropShadow(this.area.x, this.area.y, this.area.ex(), this.area.ey(), 10, BBSSettings.panelShadowOpaqueColor(), BBSSettings.panelShadowTransparentColor());
-        this.area.render(context.batcher, BBSSettings.raisedSurface());
-        this.icons.area.render(context.batcher, BBSSettings.chromeSurface());
+        context.batcher.dropShadow(this.area.x, this.area.y, this.area.ex(), this.area.ey(), 10, BBSColors.panelShadowOpaqueColor(), BBSColors.panelShadowTransparentColor());
+        this.area.render(context.batcher, BBSColors.a75());
+        this.icons.area.render(context.batcher, BBSColors.a25());
 
         if (this.close.area.isInside(context))
         {

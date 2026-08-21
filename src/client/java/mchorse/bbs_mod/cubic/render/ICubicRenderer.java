@@ -17,6 +17,10 @@ public interface ICubicRenderer
         Vector3f pivot = group.initial.translate;
 
         stack.translate(-(translate.x - pivot.x) / 16F, (translate.y - pivot.y) / 16F, (translate.z - pivot.z) / 16F);
+        if (group.posOffset != null)
+        {
+            stack.translate(group.posOffset.x, group.posOffset.y, group.posOffset.z);
+        }
     }
 
     public static void moveToGroupPivot(MatrixStack stack, ModelGroup group)
@@ -38,10 +42,6 @@ public interface ICubicRenderer
         if (group.current.rotate.z != 0F) stack.multiply(RotationAxis.POSITIVE_Z.rotation(MathUtils.toRad(group.current.rotate.z)));
         if (group.current.rotate.y != 0F) stack.multiply(RotationAxis.POSITIVE_Y.rotation(MathUtils.toRad(group.current.rotate.y)));
         if (group.current.rotate.x != 0F) stack.multiply(RotationAxis.POSITIVE_X.rotation(MathUtils.toRad(group.current.rotate.x)));
-
-        if (group.current.rotate2.z != 0F) stack.multiply(RotationAxis.POSITIVE_Z.rotation(MathUtils.toRad(group.current.rotate2.z)));
-        if (group.current.rotate2.y != 0F) stack.multiply(RotationAxis.POSITIVE_Y.rotation(MathUtils.toRad(group.current.rotate2.y)));
-        if (group.current.rotate2.x != 0F) stack.multiply(RotationAxis.POSITIVE_X.rotation(MathUtils.toRad(group.current.rotate2.x)));
     }
 
     public static void scaleGroup(MatrixStack stack, ModelGroup group)

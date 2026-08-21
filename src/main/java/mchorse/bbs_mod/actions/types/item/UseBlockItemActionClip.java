@@ -38,9 +38,9 @@ public class UseBlockItemActionClip extends ItemActionClip
 
         GunItem.actor = actor;
 
-        this.applyPositionRotation(player, replay, tick);
+        this.applyPositionRotation(player, film, replay, tick);
         player.setStackInHand(hand, copy);
-        this.itemStack.get().useOnBlock(new ItemUsageContext(player.getWorld(), player, hand, copy, this.hit.getHitResult()));
+        this.itemStack.get().useOnBlock(new ItemUsageContext(player.getWorld(), player, hand, copy, this.hit.getHitResult(film)));
         player.setStackInHand(hand, ItemStack.EMPTY);
 
         GunItem.actor = null;

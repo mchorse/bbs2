@@ -4,6 +4,7 @@ import io.netty.util.collection.IntObjectMap;
 import mchorse.bbs_mod.film.replays.Replay;
 import mchorse.bbs_mod.forms.entities.IEntity;
 import mchorse.bbs_mod.ui.framework.elements.utils.StencilMap;
+import mchorse.bbs_mod.ui.utils.TransformSpace;
 import mchorse.bbs_mod.utils.colors.Colors;
 import net.fabricmc.fabric.api.client.rendering.v1.WorldRenderContext;
 import net.minecraft.client.render.Camera;
@@ -27,14 +28,15 @@ public class FilmControllerContext
     public float shadowRadius;
 
     public String bone;
-    public boolean local;
+    public TransformSpace space = TransformSpace.PARENT;
 
     public String bone2;
-    public boolean local2;
+    public TransformSpace space2 = TransformSpace.PARENT;
 
-    /** Draw the editing gizmo at the entity's resolved {@code form.anchor} matrix. */
     public boolean anchorGizmo;
-    public boolean anchorLocal;
+    public TransformSpace anchorSpace = TransformSpace.PARENT;
+
+    public boolean entityGizmo;
 
     public String nameTag = "";
     public boolean relative;
@@ -48,9 +50,10 @@ public class FilmControllerContext
         this.shadowRadius = 0F;
         this.color = Colors.WHITE;
         this.bone = null;
-        this.local = false;
+        this.space = TransformSpace.PARENT;
         this.anchorGizmo = false;
-        this.anchorLocal = false;
+        this.anchorSpace = TransformSpace.PARENT;
+        this.entityGizmo = false;
         this.nameTag = "";
         this.relative = false;
     }
@@ -66,21 +69,6 @@ public class FilmControllerContext
         this.stack = context.matrixStack();
         this.consumers = context.consumers();
         this.transition = context.tickCounter().getTickDelta(false);
-
-        return this;
-    }
-
-    public FilmControllerContext setup(IntObjectMap<IEntity> entities, IEntity entity, Replay replay, Camera camera, MatrixStack stack, VertexConsumerProvider consumers, float transition)
-    {
-        this.reset();
-
-        this.entities = entities;
-        this.entity = entity;
-        this.replay = replay;
-        this.camera = camera;
-        this.stack = stack;
-        this.consumers = consumers;
-        this.transition = transition;
 
         return this;
     }
@@ -106,13 +94,6 @@ public class FilmControllerContext
         return this;
     }
 
-    public FilmControllerContext shadow(float shadowRadius)
-    {
-        this.shadowRadius = shadowRadius;
-
-        return this;
-    }
-
     public FilmControllerContext color(int overlayColor)
     {
         this.color = overlayColor;
@@ -120,26 +101,33 @@ public class FilmControllerContext
         return this;
     }
 
-    public FilmControllerContext bone(String bone, boolean local)
+    public FilmControllerContext bone(String bone, TransformSpace space)
     {
         this.bone = bone;
-        this.local = local;
+        this.space = space;
 
         return this;
     }
 
-    public FilmControllerContext bone2(String bone, boolean local)
+    public FilmControllerContext bone2(String bone, TransformSpace space)
     {
         this.bone2 = bone;
-        this.local2 = local;
+        this.space2 = space;
 
         return this;
     }
 
-    public FilmControllerContext anchorGizmo(boolean anchorGizmo, boolean anchorLocal)
+    public FilmControllerContext anchorGizmo(boolean anchorGizmo, TransformSpace space)
     {
         this.anchorGizmo = anchorGizmo;
-        this.anchorLocal = anchorLocal;
+        this.anchorSpace = space;
+
+        return this;
+    }
+
+    public FilmControllerContext entityGizmo(boolean entityGizmo)
+    {
+        this.entityGizmo = entityGizmo;
 
         return this;
     }

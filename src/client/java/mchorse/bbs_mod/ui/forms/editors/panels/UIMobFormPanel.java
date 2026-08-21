@@ -40,6 +40,11 @@ public class UIMobFormPanel extends UIFormPanel<MobForm>
         mobIDs.sort(Comparator.comparing((a) -> a));
     }
 
+    public static List<String> getMobIDs()
+    {
+        return mobIDs;
+    }
+
     public UIMobFormPanel(UIForm editor)
     {
         super(editor);
@@ -52,9 +57,10 @@ public class UIMobFormPanel extends UIFormPanel<MobForm>
         });
         this.slim = new UIToggle(UIKeys.FORMS_EDITOR_SLIM, (b) ->
         {
-            this.form.slim.set(b.getValue());
+            this.setValue(this.form.slim, b.getValue());
         });
         this.slim.tooltip(UIKeys.FORMS_EDITOR_SLIM_TOOLTIP);
+        this.animate(this.slim, () -> this.form.slim);
 
         this.mobID = new UISearchList<>(new UIStringList((l) -> this.form.mobID.set(l.get(0))));
         this.mobID.list.background().add(mobIDs);
@@ -72,7 +78,6 @@ public class UIMobFormPanel extends UIFormPanel<MobForm>
     {
         super.startEdit(form);
 
-        this.slim.setValue(this.form.slim.get());
         this.mobID.list.setCurrentScroll(this.form.mobID.get());
         this.mobNBT.setText(this.form.mobNBT.get());
     }

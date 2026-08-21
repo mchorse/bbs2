@@ -4,13 +4,11 @@ import com.mojang.blaze3d.systems.RenderSystem;
 import io.netty.util.collection.IntObjectHashMap;
 import io.netty.util.collection.IntObjectMap;
 import mchorse.bbs_mod.BBSSettings;
-import mchorse.bbs_mod.client.BBSRendering;
 import mchorse.bbs_mod.camera.data.Point;
+import mchorse.bbs_mod.client.BBSRendering;
 import mchorse.bbs_mod.client.renderer.ModelBlockEntityRenderer;
 import mchorse.bbs_mod.cubic.physics.ModelPhysicsRuntime;
 import mchorse.bbs_mod.entity.ActorEntity;
-import mchorse.bbs_mod.film.replays.FormControlKeys;
-import mchorse.bbs_mod.film.replays.PerLimbService;
 import mchorse.bbs_mod.film.replays.Replay;
 import mchorse.bbs_mod.forms.FormUtils;
 import mchorse.bbs_mod.forms.CustomVertexConsumerProvider;
@@ -26,18 +24,32 @@ import mchorse.bbs_mod.cubic.ik.IKControls;
 import mchorse.bbs_mod.cubic.physics.PhysicsControl;
 import mchorse.bbs_mod.cubic.physics.PhysicsControls;
 import mchorse.bbs_mod.cubic.physics.WindControl;
+import mchorse.bbs_mod.entity.ActorEntity;
+import mchorse.bbs_mod.film.replays.Replay;
+import mchorse.bbs_mod.forms.FormUtils;
+import mchorse.bbs_mod.forms.FormUtilsClient;
+import mchorse.bbs_mod.forms.entities.IEntity;
+import mchorse.bbs_mod.forms.entities.MCEntity;
+import mchorse.bbs_mod.forms.entities.StubEntity;
+import mchorse.bbs_mod.forms.forms.BodyPart;
+import mchorse.bbs_mod.forms.forms.Form;
 import mchorse.bbs_mod.forms.forms.ModelForm;
 import mchorse.bbs_mod.forms.forms.utils.Anchor;
-import mchorse.bbs_mod.graphics.Draw;
 import mchorse.bbs_mod.forms.renderers.FormRenderType;
+import mchorse.bbs_mod.forms.renderers.FormRenderer;
 import mchorse.bbs_mod.forms.renderers.FormRenderingContext;
+import mchorse.bbs_mod.forms.renderers.utils.FrameMatrixCache;
 import mchorse.bbs_mod.forms.renderers.utils.MatrixCache;
 import mchorse.bbs_mod.forms.renderers.utils.MatrixCacheEntry;
+import mchorse.bbs_mod.forms.values.ValueAnchor;
+import mchorse.bbs_mod.graphics.Draw;
 import mchorse.bbs_mod.mixin.client.ClientPlayerEntityAccessor;
 import mchorse.bbs_mod.morphing.Morph;
+import mchorse.bbs_mod.settings.values.base.BaseKeyframeFactoryValue;
 import mchorse.bbs_mod.ui.framework.UIBaseMenu;
 import mchorse.bbs_mod.ui.framework.elements.utils.StencilMap;
 import mchorse.bbs_mod.ui.utils.Gizmo;
+import mchorse.bbs_mod.ui.utils.TransformSpace;
 import mchorse.bbs_mod.utils.CollectionUtils;
 import mchorse.bbs_mod.utils.MathUtils;
 import mchorse.bbs_mod.utils.MatrixStackUtils;
@@ -46,8 +58,7 @@ import mchorse.bbs_mod.utils.StringUtils;
 import mchorse.bbs_mod.utils.interps.Lerps;
 import mchorse.bbs_mod.utils.joml.Matrices;
 import mchorse.bbs_mod.utils.joml.Vectors;
-import mchorse.bbs_mod.utils.keyframes.KeyframeChannel;
-import mchorse.bbs_mod.utils.keyframes.KeyframeSegment;
+import mchorse.bbs_mod.utils.keyframes.AnimationEvaluator;
 import net.fabricmc.fabric.api.client.rendering.v1.WorldRenderContext;
 import net.minecraft.client.MinecraftClient;
 import net.minecraft.client.font.TextRenderer;
@@ -58,6 +69,7 @@ import net.minecraft.client.render.OverlayTexture;
 import net.minecraft.client.render.VertexConsumerProvider;
 import net.minecraft.client.util.math.MatrixStack;
 import net.minecraft.entity.Entity;
+import net.minecraft.entity.EntityPose;
 import net.minecraft.entity.MovementType;
 import net.minecraft.entity.player.PlayerEntity;
 import net.minecraft.text.Text;
@@ -76,6 +88,11 @@ import java.util.Objects;
 
 public abstract class BaseFilmController
 {
+    private static final FormRenderingContext RENDER_CONTEXT = new FormRenderingContext();
+
+    private static final Matrix4f IDENTITY = new Matrix4f();
+    private static final Vector3f TEMP_VECTOR = new Vector3f();
+
     public final Film film;
 
     public final IntObjectMap<IEntity> entities = new IntObjectHashMap<>();
@@ -83,10 +100,19 @@ public abstract class BaseFilmController
     public boolean paused;
     public int exception = -1;
 
-    private static final Matrix4f IDENTITY = new Matrix4f();
-    private static final Vector3f TEMP_VECTOR = new Vector3f();
-
     /* Rendering helpers */
+
+    private static Vector3d getCameraRelativeAnchor(Replay replay)
+    {
+        Vector3d anchor = new Vector3d(
+            replay.props.x.evaluateAt(0F) + replay.relativeOffset.get().x,
+            replay.props.y.evaluateAt(0F) + replay.relativeOffset.get().y,
+            replay.props.z.evaluateAt(0F) + replay.relativeOffset.get().z
+        );
+        Point filmRelative = Film.getRelativeCoordinates(replay);
+
+        return anchor.add(filmRelative.x, filmRelative.y, filmRelative.z);
+    }
 
     public static void renderEntity(FilmControllerContext context)
     {
@@ -98,8 +124,32 @@ public abstract class BaseFilmController
 
         Form form = entity.getForm();
 
+        double cx = camera.getPos().x;
+        double cy = camera.getPos().y;
+        double cz = camera.getPos().z;
+
+        boolean relative = context.replay != null && context.relative;
+
+        if (relative)
+        {
+            Vector3d anchor = getCameraRelativeAnchor(context.replay);
+
+            cx = anchor.x;
+            cy = anchor.y;
+            cz = anchor.z;
+        }
+
+        Matrix4f defaultMatrix = getMatrixForRenderWithRotation(entity, cx, cy, cz, transition);
+
         if (form == null)
         {
+            if (UIBaseMenu.shouldRenderAxes() && context.entityGizmo)
+            {
+                renderEntityGizmo(defaultMatrix, context.map, stack);
+            }
+
+            RenderSystem.enableDepthTest();
+
             return;
         }
 
@@ -109,21 +159,7 @@ public abstract class BaseFilmController
             Lerps.lerp(entity.getPrevZ(), entity.getZ(), transition)
         );
 
-        double cx = camera.getPos().x;
-        double cy = camera.getPos().y;
-        double cz = camera.getPos().z;
-
-        boolean relative = context.replay != null && context.relative;
-
-        if (relative)
-        {
-            cx = context.replay.keyframes.x.interpolate(0F) + context.replay.relativeOffset.get().x;
-            cy = context.replay.keyframes.y.interpolate(0F) + context.replay.relativeOffset.get().y;
-            cz = context.replay.keyframes.z.interpolate(0F) + context.replay.relativeOffset.get().z;
-        }
-
         Matrix4f target = null;
-        Matrix4f defaultMatrix = getMatrixForRenderWithRotation(entity, cx, cy, cz, transition);
         float opacity = 1F;
 
         if (!relative)
@@ -168,7 +204,7 @@ public abstract class BaseFilmController
         int light = LightmapTextureManager.pack(torch, sky);
         int overlay = OverlayTexture.packUv(OverlayTexture.getU(0F), OverlayTexture.getV(entity.getHurtTimer() > 0));
 
-        FormRenderingContext formContext = new FormRenderingContext()
+        FormRenderingContext formContext = RENDER_CONTEXT
             .set(FormRenderType.ENTITY, entity, stack, light, overlay, transition)
             .camera(camera)
             .stencilMap(context.map)
@@ -197,15 +233,20 @@ public abstract class BaseFilmController
 
         if (UIBaseMenu.shouldRenderAxes())
         {
-            if (context.bone != null) renderAxes(context.bone, context.local, context.map, form, entity, transition, stack);
-            if (context.bone2 != null && context.map == null) renderPreviewAxes(context.bone2, context.local2, form, entity, transition, stack);
+            if (context.bone != null) renderAxes(context.bone, context.space, context.map, form, entity, transition, stack);
+            if (context.bone2 != null && context.map == null) renderPreviewAxes(context.bone2, context.space2, form, entity, transition, stack);
         }
 
         stack.pop();
 
         if (UIBaseMenu.shouldRenderAxes() && context.anchorGizmo)
         {
-            renderAnchorGizmo(entities, entity, target, defaultMatrix, cx, cy, cz, transition, context.anchorLocal, context.map, stack);
+            renderAnchorGizmo(entities, entity, target, defaultMatrix, cx, cy, cz, transition, context.anchorSpace, context.map, stack);
+        }
+
+        if (UIBaseMenu.shouldRenderAxes() && context.entityGizmo)
+        {
+            renderEntityGizmo(defaultMatrix, context.map, stack);
         }
 
         if (!relative && context.map == null && opacity > 0F && context.shadowRadius > 0F && form.visible.get())
@@ -267,22 +308,23 @@ public abstract class BaseFilmController
         RenderSystem.enableDepthTest();
     }
 
-    private static void renderAxes(String bone, boolean local, StencilMap stencilMap, Form form, IEntity entity, float transition, MatrixStack stack)
+    private static void renderAxes(String bone, TransformSpace space, StencilMap stencilMap, Form form, IEntity entity, float transition, MatrixStack stack)
     {
-        String mapKey = bone != null && bone.contains(PerLimbService.POSE_BONES) ? bone.replace(PerLimbService.POSE_BONES, "") : bone;
+        String mapKey = bone;
         Form root = FormUtils.getRoot(form);
-        MatrixCache map = FormUtilsClient.getRenderer(root).collectMatrices(entity, transition);
-        Matrix4f matrix = local ? map.get(mapKey).matrix() : map.get(mapKey).origin();
+        MatrixCache map = FrameMatrixCache.collect(FormUtilsClient.getRenderer(root), entity, transition);
+        Matrix4f matrix = space == TransformSpace.LOCAL ? map.get(mapKey).matrix() : map.get(mapKey).origin();
 
         if (matrix != null)
         {
+            if (space == TransformSpace.LOCAL) matrix = MatrixStackUtils.stripScale(matrix);
+            else if (space == TransformSpace.WORLD) matrix = new Matrix4f().translation(matrix.getTranslation(new Vector3f()));
+
             stack.push();
             MatrixStackUtils.multiply(stack, matrix);
 
             if (stencilMap == null)
             {
-                /* The visual is drawn later, in the panel's UI pass (see
-                 * Gizmo#renderInterface) — here we only snapshot its placement. */
                 Gizmo.INSTANCE.captureVisual(stack);
             }
             else
@@ -295,18 +337,11 @@ public abstract class BaseFilmController
         }
     }
 
-    /**
-     * The replay's "axes preview" (a secondary bone): plain, non-interactive
-     * cool axes via {@link Draw#coolerAxes} — not the editing gizmo. Resolves the
-     * bone matrix exactly like {@link #renderAxes} and applies the same
-     * distance scaling the gizmo uses, so the preview keeps a constant on-screen
-     * size and matches the gizmo's axes.
-     */
-    private static void renderPreviewAxes(String bone, boolean local, Form form, IEntity entity, float transition, MatrixStack stack)
+    private static void renderPreviewAxes(String bone, TransformSpace space, Form form, IEntity entity, float transition, MatrixStack stack)
     {
-        String mapKey = bone != null && bone.contains(PerLimbService.POSE_BONES) ? bone.replace(PerLimbService.POSE_BONES, "") : bone;
+        String mapKey = bone;
         Form root = FormUtils.getRoot(form);
-        MatrixCache map = FormUtilsClient.getRenderer(root).collectMatrices(entity, transition);
+        MatrixCache map = FrameMatrixCache.collect(FormUtilsClient.getRenderer(root), entity, transition);
         MatrixCacheEntry entry = map.get(mapKey);
 
         if (entry == null)
@@ -314,14 +349,15 @@ public abstract class BaseFilmController
             return;
         }
 
-        Matrix4f matrix = local ? entry.matrix() : entry.origin();
+        Matrix4f matrix = space == TransformSpace.LOCAL ? entry.matrix() : entry.origin();
 
         if (matrix == null)
         {
             return;
         }
 
-        if (local) matrix = MatrixStackUtils.stripScale(matrix);
+        if (space == TransformSpace.LOCAL) matrix = MatrixStackUtils.stripScale(matrix);
+        else if (space == TransformSpace.WORLD) matrix = new Matrix4f().translation(matrix.getTranslation(new Vector3f()));
 
         stack.push();
         MatrixStackUtils.multiply(stack, matrix);
@@ -338,15 +374,7 @@ public abstract class BaseFilmController
         stack.pop();
     }
 
-    /**
-     * Draw the editing gizmo for the form's anchor offset. The anchor is applied
-     * as {@code parent.mul(transform)} in {@link #getTotalMatrix}, so the gizmo
-     * sits at that resolved matrix {@code full} (already computed as the entity's
-     * render target) and edits {@code form.anchor.transform}. The space toggle
-     * mirrors {@link #renderAxes}: local keeps the anchor's own orientation,
-     * otherwise the attachment's orientation at the anchor's position is used.
-     */
-    private static void renderAnchorGizmo(IntObjectMap<IEntity> entities, IEntity entity, Matrix4f full, Matrix4f defaultMatrix, double cx, double cy, double cz, float transition, boolean local, StencilMap stencilMap, MatrixStack stack)
+    private static void renderAnchorGizmo(IntObjectMap<IEntity> entities, IEntity entity, Matrix4f full, Matrix4f defaultMatrix, double cx, double cy, double cz, float transition, TransformSpace space, StencilMap stencilMap, MatrixStack stack)
     {
         Form form = entity.getForm();
 
@@ -357,16 +385,20 @@ public abstract class BaseFilmController
 
         Matrix4f matrix;
 
-        if (local)
+        if (space == TransformSpace.WORLD)
         {
-            matrix = MatrixStackUtils.stripScale(full);
+            matrix = new Matrix4f().translation(full.getTranslation(new Vector3f()));
         }
-        else
+        else if (space == TransformSpace.PARENT)
         {
             Matrix4f parent = getEntityMatrix(entities, cx, cy, cz, form.anchor.get(), defaultMatrix, transition, 0, true);
 
             matrix = MatrixStackUtils.stripScale(parent);
             matrix.setTranslation(full.getTranslation(new Vector3f()));
+        }
+        else
+        {
+            matrix = MatrixStackUtils.stripScale(full);
         }
 
         stack.push();
@@ -374,8 +406,31 @@ public abstract class BaseFilmController
 
         if (stencilMap == null)
         {
-            /* The visual is drawn later, in the panel's UI pass (see
-             * Gizmo#renderInterface) — here we only snapshot its placement. */
+            Gizmo.INSTANCE.captureVisual(stack);
+        }
+        else
+        {
+            Gizmo.INSTANCE.renderStencil(stack, stencilMap);
+        }
+
+        RenderSystem.enableDepthTest();
+        stack.pop();
+    }
+
+    private static void renderEntityGizmo(Matrix4f defaultMatrix, StencilMap stencilMap, MatrixStack stack)
+    {
+        if (defaultMatrix == null)
+        {
+            return;
+        }
+
+        Matrix4f matrix = new Matrix4f().translation(defaultMatrix.getTranslation(new Vector3f()));
+
+        stack.push();
+        MatrixStackUtils.multiply(stack, matrix);
+
+        if (stencilMap == null)
+        {
             Gizmo.INSTANCE.captureVisual(stack);
         }
         else
@@ -394,7 +449,6 @@ public abstract class BaseFilmController
 
     public static Pair<Matrix4f, Float> getTotalMatrix(IntObjectMap<IEntity> entities, Anchor value, Matrix4f defaultMatrix, double cx, double cy, double cz, float transition, int i, boolean fullMatrix)
     {
-        /* Stupid recursion stop, I don't think anyone would need more than that */
         if (i > 5)
         {
             return new Pair<>(defaultMatrix, 1F);
@@ -445,11 +499,6 @@ public abstract class BaseFilmController
         return matrix.mul(anchor.transform.createMatrix());
     }
 
-    public static Matrix4f getEntityMatrix(IntObjectMap<IEntity> entities, double cameraX, double cameraY, double cameraZ, Anchor anchor, Matrix4f defaultMatrix, float transition, int i)
-    {
-        return getEntityMatrix(entities, cameraX, cameraY, cameraZ, anchor, defaultMatrix, transition, i, false);
-    }
-
     public static Matrix4f getEntityMatrix(IntObjectMap<IEntity> entities, double cameraX, double cameraY, double cameraZ, Anchor anchor, Matrix4f defaultMatrix, float transition, int i, boolean fullMatrix)
     {
         IEntity entity = entities.get(anchor.replay);
@@ -469,7 +518,7 @@ public abstract class BaseFilmController
                     basic = totalMatrix.a;
                 }
 
-                MatrixCache map = FormUtilsClient.getRenderer(form).collectMatrices(entity, transition);
+                MatrixCache map = FrameMatrixCache.collect(FormUtilsClient.getRenderer(form), entity, transition);
                 Matrix4f matrix = map.get(anchor.attachment).matrix();
 
                 if (matrix != null)
@@ -514,7 +563,7 @@ public abstract class BaseFilmController
 
         Matrix4f matrix = new Matrix4f();
 
-        float bodyYaw = Lerps.lerp(entity.getPrevBodyYaw(), entity.getBodyYaw(), tickDelta);
+        float bodyYaw = entity.getRenderBodyYaw(tickDelta);
 
         matrix.translate((float) x, (float) y, (float) z);
         matrix.rotateY(MathUtils.toRad(-bodyYaw));
@@ -522,23 +571,6 @@ public abstract class BaseFilmController
         return matrix;
     }
 
-    /**
-     * Bone transform as composed for the film viewport: the same {@code target}
-     * that {@link #renderEntity} multiplies onto the stack before the bone
-     * matrix from {@link FormUtilsClient#getRenderer(Form)#collectMatrices},
-     * i.e. {@code target.mul(bone)}. This includes replay position, whole-entity
-     * {@code bodyYaw} from {@link #getMatrixForRenderWithRotation}, anchor
-     * chains, etc. — everything that is <em>outside</em> the form's internal
-     * {@code collectMatrices} tree but affects where the gizmo is drawn.
-     *
-     * @param cameraX camera position X (same convention as {@link #renderEntity})
-     * @param cameraY camera position Y
-     * @param cameraZ camera position Z
-     * @param bonePath path key matching {@link #renderAxes} (see pose.bones. stripping)
-     * @param useBoneMatrix if {@code true}, use the rotation-bearing bone matrix;
-     *                      if {@code false}, use the origin-only matrix (matches
-     *                      GLOBAL gizmo mode in {@link #renderAxes})
-     */
     public static Matrix4f getGizmoBoneCompositeMatrix(
         IntObjectMap<IEntity> entities,
         IEntity entity,
@@ -549,18 +581,12 @@ public abstract class BaseFilmController
         float transition,
         String bonePath,
         boolean useBoneMatrix
-    )
-    {
+    ) {
         Matrix4f matrix = getBoneCompositeMatrix(entities, entity, replay, cameraX, cameraY, cameraZ, transition, bonePath, useBoneMatrix);
 
         return matrix == null ? null : MatrixStackUtils.stripScale(matrix);
     }
 
-    /**
-     * The same composite as {@link #getGizmoBoneCompositeMatrix} but with the bone's scale kept.
-     * The gizmo drops scale on purpose (a gizmo must not inherit it); world-space transform capture
-     * needs the full matrix, so it goes through this variant instead.
-     */
     public static Matrix4f getBoneCompositeMatrix(
         IntObjectMap<IEntity> entities,
         IEntity entity,
@@ -586,9 +612,11 @@ public abstract class BaseFilmController
 
         if (relative && replay != null)
         {
-            cx = replay.keyframes.x.interpolate(0F) + replay.relativeOffset.get().x;
-            cy = replay.keyframes.y.interpolate(0F) + replay.relativeOffset.get().y;
-            cz = replay.keyframes.z.interpolate(0F) + replay.relativeOffset.get().z;
+            Vector3d anchor = getCameraRelativeAnchor(replay);
+
+            cx = anchor.x;
+            cy = anchor.y;
+            cz = anchor.z;
         }
 
         Matrix4f defaultMatrix = getMatrixForRenderWithRotation(entity, cx, cy, cz, transition);
@@ -605,10 +633,7 @@ public abstract class BaseFilmController
             target = defaultMatrix;
         }
 
-        String mapKey = bonePath.contains(PerLimbService.POSE_BONES)
-            ? bonePath.replace(PerLimbService.POSE_BONES, "")
-            : bonePath;
-
+        String mapKey = bonePath;
         Form root = FormUtils.getRoot(form);
         MatrixCache map = FormUtilsClient.getRenderer(root).collectMatrices(entity, transition);
         MatrixCacheEntry entry = map.get(mapKey);
@@ -622,14 +647,6 @@ public abstract class BaseFilmController
         return new Matrix4f(target).mul(bone);
     }
 
-    /**
-     * The anchor's resolved world matrix as composed for the film viewport — the
-     * same {@code target} {@link #renderEntity} renders the form with, i.e.
-     * {@code getTotalMatrix(form.anchor)}. Used by the gizmo drag to numerically
-     * sample how {@code form.anchor.transform} maps to world position/rotation
-     * (the counterpart of {@link #getGizmoBoneCompositeMatrix} for the anchor,
-     * with no bone multiply since the anchor moves the whole form).
-     */
     public static Matrix4f getGizmoAnchorCompositeMatrix(
         IntObjectMap<IEntity> entities,
         IEntity entity,
@@ -653,9 +670,11 @@ public abstract class BaseFilmController
 
         if (relative && replay != null)
         {
-            cx = replay.keyframes.x.interpolate(0F) + replay.relativeOffset.get().x;
-            cy = replay.keyframes.y.interpolate(0F) + replay.relativeOffset.get().y;
-            cz = replay.keyframes.z.interpolate(0F) + replay.relativeOffset.get().z;
+            Vector3d anchor = getCameraRelativeAnchor(replay);
+
+            cx = anchor.x;
+            cy = anchor.y;
+            cz = anchor.z;
         }
 
         Matrix4f defaultMatrix = getMatrixForRenderWithRotation(entity, cx, cy, cz, transition);
@@ -741,8 +760,8 @@ public abstract class BaseFilmController
                 IEntity entity = new StubEntity(world);
                 int ticks = replay.getTick(this.getTick());
 
-                entity.setForm(FormUtils.copy(replay.form.get()));
-                replay.keyframes.apply(ticks, entity);
+                entity.setForm(this.getEntityForm(replay));
+                replay.props.apply(ticks, entity);
                 entity.setPrevX(entity.getX());
                 entity.setPrevY(entity.getY());
                 entity.setPrevZ(entity.getZ());
@@ -757,6 +776,11 @@ public abstract class BaseFilmController
 
             i += 1;
         }
+    }
+
+    protected Form getEntityForm(Replay replay)
+    {
+        return FormUtils.copy(replay.form.get());
     }
 
     public abstract Map<String, Integer> getActors();
@@ -807,20 +831,20 @@ public abstract class BaseFilmController
                         if (anEntity instanceof ActorEntity actor)
                         {
                             /* Force synchronize entity angles */
-                            actor.setYaw(replay.keyframes.yaw.interpolate(ticks).floatValue());
-                            actor.setHeadYaw(replay.keyframes.headYaw.interpolate(ticks).floatValue());
-                            actor.setBodyYaw(replay.keyframes.bodyYaw.interpolate(ticks).floatValue());
-                            actor.setPitch(replay.keyframes.pitch.interpolate(ticks).floatValue());
+                            actor.setYaw(replay.props.yaw.evaluateAt(ticks).floatValue());
+                            actor.setHeadYaw(replay.props.headYaw.evaluateAt(ticks).floatValue());
+                            actor.setBodyYaw(replay.props.bodyYaw.evaluateAt(ticks).floatValue());
+                            actor.setPitch(replay.props.pitch.evaluateAt(ticks).floatValue());
                             replay.applyClientActions(ticks, new MCEntity(anEntity), this.film);
                         }
                         else if (anEntity instanceof PlayerEntity player)
                         {
-                            double x = replay.keyframes.x.interpolate(ticks);
-                            double y = replay.keyframes.y.interpolate(ticks);
-                            double z = replay.keyframes.z.interpolate(ticks);
-                            double prevX = replay.keyframes.x.interpolate(ticks - 1);
-                            double prevY = replay.keyframes.y.interpolate(ticks - 1);
-                            double prevZ = replay.keyframes.z.interpolate(ticks - 1);
+                            double x = replay.props.x.evaluateAt(ticks);
+                            double y = replay.props.y.evaluateAt(ticks);
+                            double z = replay.props.z.evaluateAt(ticks);
+                            double prevX = replay.props.x.evaluateAt(ticks - 1);
+                            double prevY = replay.props.y.evaluateAt(ticks - 1);
+                            double prevZ = replay.props.z.evaluateAt(ticks - 1);
 
                             player.setVelocity(x - prevX, y - prevY, z - prevZ);
                         }
@@ -862,11 +886,12 @@ public abstract class BaseFilmController
 
                         if (anEntity instanceof PlayerEntity player)
                         {
-                            double x = replay.keyframes.x.interpolate(ticks);
-                            double y = replay.keyframes.y.interpolate(ticks);
-                            double z = replay.keyframes.z.interpolate(ticks);
-                            boolean sneaking = replay.keyframes.sneaking.interpolate(ticks) > 0;
-                            boolean grounded = replay.keyframes.grounded.interpolate(ticks) > 0;
+                            Point relative = this.film.relativeCoordinates.get();
+                            double x = replay.props.x.evaluateAt(ticks) + relative.x;
+                            double y = replay.props.y.evaluateAt(ticks) + relative.y;
+                            double z = replay.props.z.evaluateAt(ticks) + relative.z;
+                            boolean sneaking = replay.props.sneaking.evaluateAt(ticks) > 0;
+                            boolean grounded = replay.props.grounded.evaluateAt(ticks) > 0;
 
                             Vec3d pos = player.getPos();
 
@@ -876,12 +901,6 @@ public abstract class BaseFilmController
                             player.setSneaking(sneaking);
                             player.setOnGround(grounded);
 
-                            /* First person teleports the player from keyframes instead of walking it, so vanilla's
-                             * stride distance (the view-bobbing amplitude) is computed from a zero velocity and stays
-                             * flat. Re-derive it from the actual per-tick displacement (the same source as the limb
-                             * animation) with vanilla's own easing. prevStrideDistance already holds last tick's value
-                             * (snapshotted by the player tick), so only the current one is advanced — keeping the bob
-                             * smooth between frames. */
                             float dx = (float) (player.getX() - player.prevX);
                             float dz = (float) (player.getZ() - player.prevZ);
                             float stride = grounded ? Math.min(0.1F, (float) Math.sqrt(dx * dx + dz * dz)) : 0F;
@@ -896,9 +915,20 @@ public abstract class BaseFilmController
                             if (player instanceof ClientPlayerEntity playerEntity)
                             {
                                 playerEntity.input.sneaking = sneaking;
+
+                                EntityPose pose = playerEntity.getPose();
+
+                                if (sneaking && pose == EntityPose.STANDING)
+                                {
+                                    playerEntity.setPose(EntityPose.CROUCHING);
+                                }
+                                else if (!sneaking && pose == EntityPose.CROUCHING)
+                                {
+                                    playerEntity.setPose(EntityPose.STANDING);
+                                }
                             }
 
-                            player.fallDistance = replay.keyframes.fall.interpolate(ticks).floatValue();
+                            player.fallDistance = replay.props.fall.evaluateAt(ticks).floatValue();
                         }
                     }
                 }
@@ -918,7 +948,7 @@ public abstract class BaseFilmController
 
     protected void applyReplay(Replay replay, int ticks, IEntity entity)
     {
-        replay.keyframes.apply(ticks, entity);
+        replay.props.apply(ticks, entity);
         replay.applyClientActions(ticks, entity, this.film);
     }
 
@@ -938,10 +968,14 @@ public abstract class BaseFilmController
             float delta = this.getTransition(entity, transition);
             int tick = replay.getTick(this.getTick());
 
-            /* Apply property */
             Form form1 = entity.getForm();
-            replay.properties.applyProperties(form1, tick + delta);
+            replay.applyAnimation(form1, tick + delta);
             this.applyTargetOverrides(replay, form1, tick + delta, delta);
+
+            for (BaseKeyframeFactoryValue<?> property : replay.getDisplayProperties())
+            {
+                AnimationEvaluator.evaluate(property, tick + delta);
+            }
 
             Map<String, Integer> actors = this.getActors();
 
@@ -956,7 +990,7 @@ public abstract class BaseFilmController
                     if (anEntity instanceof ActorEntity actor)
                     {
                         Form form = actor.getForm();
-                        replay.properties.applyProperties(form, tick + delta);
+                        replay.applyAnimation(form, tick + delta);
                         this.applyTargetOverrides(replay, form, tick + delta, delta);
                     }
                     else if (anEntity instanceof PlayerEntity player)
@@ -966,13 +1000,13 @@ public abstract class BaseFilmController
                         if (morph != null)
                         {
                             Form form = morph.getForm();
-                            replay.properties.applyProperties(form, tick + delta);
+                            replay.applyAnimation(form, tick + delta);
                             this.applyTargetOverrides(replay, form, tick + delta, delta);
                         }
 
-                        float yawHead = replay.keyframes.headYaw.interpolate(tick + delta).floatValue();
-                        float yawBody = replay.keyframes.bodyYaw.interpolate(tick + delta).floatValue();
-                        float pitch = replay.keyframes.pitch.interpolate(tick + delta).floatValue();
+                        float yawHead = replay.props.headYaw.evaluateAt(tick + delta).floatValue();
+                        float yawBody = replay.props.bodyYaw.evaluateAt(tick + delta).floatValue();
+                        float pitch = replay.props.pitch.evaluateAt(tick + delta).floatValue();
 
                         player.setYaw(yawHead);
                         player.setHeadYaw(yawHead);
@@ -990,6 +1024,7 @@ public abstract class BaseFilmController
 
     public void update(Replay replay, Form root, float tick, float transition)
     {
+        replay.applyAnimation(root, tick);
         this.applyTargetOverrides(replay, root, tick, transition);
     }
 
@@ -1001,179 +1036,85 @@ public abstract class BaseFilmController
         }
 
         this.clearTargetOverrides(root);
+        this.applyFormTargetOverrides(root, tick, transition);
+    }
 
-        if (replay.properties == null || replay.properties.properties == null || replay.properties.properties.isEmpty())
+    private void applyFormTargetOverrides(Form form, float tick, float transition)
+    {
+        if (form instanceof ModelForm modelForm)
         {
-            return;
+            if (modelForm.ikControls.getRuntimeValue() != null)
+            {
+                IKControls controls = modelForm.ikControls.get();
+
+                for (Map.Entry<String, IKControl> entry : controls.controls.entrySet())
+                {
+                    modelForm.ikControlOverrides.computeIfAbsent(entry.getKey(), (k) -> new IKControl()).copy(entry.getValue());
+                }
+            }
+
+            if (modelForm.physicsControls.getRuntimeValue() != null)
+            {
+                PhysicsControls controls = modelForm.physicsControls.get();
+
+                for (Map.Entry<String, PhysicsControl> entry : controls.controls.entrySet())
+                {
+                    modelForm.physicsControlOverrides.computeIfAbsent(entry.getKey(), (k) -> new PhysicsControl()).copy(entry.getValue());
+                }
+            }
+
+            if (modelForm.windControl.getRuntimeValue() != null)
+            {
+                if (modelForm.windControlOverride == null)
+                {
+                    modelForm.windControlOverride = new WindControl();
+                }
+
+                modelForm.windControlOverride.copy(modelForm.windControl.get());
+            }
+
+            for (ValueAnchor target : modelForm.ikTargets.getAnchors())
+            {
+                this.applyOverride(modelForm, target, tick, transition, TargetKind.IK);
+            }
+
+            for (ValueAnchor target : modelForm.poleTargets.getAnchors())
+            {
+                this.applyOverride(modelForm, target, tick, transition, TargetKind.POLE);
+            }
+
+            for (ValueAnchor target : modelForm.physicsTargets.getAnchors())
+            {
+                this.applyPhysicsTarget(modelForm, target, tick, transition);
+            }
         }
 
-        for (KeyframeChannel<?> channel : replay.properties.properties.values())
+        for (BodyPart part : form.parts.getAllTyped())
         {
-            if (channel == null)
+            Form child = part.getForm();
+
+            if (child != null)
             {
-                continue;
-            }
-
-            String id = channel.getId();
-
-            if (id == null || id.isEmpty())
-            {
-                continue;
-            }
-
-            if (FormControlKeys.isIKControlChannel(id))
-            {
-                this.applyIKControls(root, FormControlKeys.parseIKControlFormPath(id), channel, tick);
-                continue;
-            }
-
-            if (FormControlKeys.isPhysicsControlChannel(id))
-            {
-                this.applyPhysicsControls(root, FormControlKeys.parsePhysicsControlFormPath(id), channel, tick);
-                continue;
-            }
-
-            if (FormControlKeys.isWindControlChannel(id))
-            {
-                this.applyWindControls(root, FormControlKeys.parseWindControlFormPath(id), channel, tick);
-                continue;
-            }
-
-            PerLimbService.IKTargetPath ikPath = PerLimbService.parseIKTargetPath(id);
-
-            if (ikPath != null)
-            {
-                this.applyOverride(root, ikPath.formPath(), ikPath.controller(), channel, tick, transition, TargetKind.IK);
-                continue;
-            }
-
-            PerLimbService.PoleTargetPath polePath = PerLimbService.parsePoleTargetPath(id);
-
-            if (polePath != null)
-            {
-                this.applyOverride(root, polePath.formPath(), polePath.controller(), channel, tick, transition, TargetKind.POLE);
-                continue;
-            }
-
-            PerLimbService.PhysicsTargetPath physicsPath = PerLimbService.parsePhysicsTargetPath(id);
-
-            if (physicsPath != null)
-            {
-                this.applyPhysicsTarget(root, physicsPath.formPath(), physicsPath.rootBone(), channel, tick, transition);
+                this.applyFormTargetOverrides(child, tick, transition);
             }
         }
     }
 
-    private void applyIKControls(Form root, String formPath, KeyframeChannel<?> channel, float tick)
+    private void applyOverride(ModelForm modelForm, ValueAnchor target, float tick, float transition, TargetKind kind)
     {
-        Form form = formPath == null || formPath.isEmpty() ? root : FormUtils.getForm(root, formPath);
-
-        if (!(form instanceof ModelForm modelForm))
+        if (target.getRuntimeValue() == null)
         {
             return;
         }
 
-        KeyframeSegment<?> segment = channel.find(tick);
+        Anchor anchor = target.get();
 
-        if (segment == null)
+        if (anchor == null)
         {
             return;
         }
 
-        Object value = segment.createInterpolated();
-
-        if (!(value instanceof IKControls controls))
-        {
-            return;
-        }
-
-        for (Map.Entry<String, IKControl> entry : controls.controls.entrySet())
-        {
-            modelForm.ikControlOverrides.computeIfAbsent(entry.getKey(), (k) -> new IKControl()).copy(entry.getValue());
-        }
-    }
-
-    private void applyPhysicsControls(Form root, String formPath, KeyframeChannel<?> channel, float tick)
-    {
-        Form form = formPath == null || formPath.isEmpty() ? root : FormUtils.getForm(root, formPath);
-
-        if (!(form instanceof ModelForm modelForm))
-        {
-            return;
-        }
-
-        KeyframeSegment<?> segment = channel.find(tick);
-
-        if (segment == null)
-        {
-            return;
-        }
-
-        Object value = segment.createInterpolated();
-
-        if (!(value instanceof PhysicsControls controls))
-        {
-            return;
-        }
-
-        for (Map.Entry<String, PhysicsControl> entry : controls.controls.entrySet())
-        {
-            modelForm.physicsControlOverrides.computeIfAbsent(entry.getKey(), (k) -> new PhysicsControl()).copy(entry.getValue());
-        }
-    }
-
-    private void applyWindControls(Form root, String formPath, KeyframeChannel<?> channel, float tick)
-    {
-        Form form = formPath == null || formPath.isEmpty() ? root : FormUtils.getForm(root, formPath);
-
-        if (!(form instanceof ModelForm modelForm))
-        {
-            return;
-        }
-
-        KeyframeSegment<?> segment = channel.find(tick);
-
-        if (segment == null)
-        {
-            return;
-        }
-
-        Object value = segment.createInterpolated();
-
-        if (!(value instanceof WindControl control))
-        {
-            return;
-        }
-
-        if (modelForm.windControlOverride == null)
-        {
-            modelForm.windControlOverride = new WindControl();
-        }
-
-        modelForm.windControlOverride.copy(control);
-    }
-
-    private enum TargetKind
-    {
-        IK, POLE
-    }
-
-    private void applyOverride(Form root, String formPath, String targetId, KeyframeChannel<?> channel, float tick, float transition, TargetKind kind)
-    {
-        Form form = formPath.isEmpty() ? root : FormUtils.getForm(root, formPath);
-
-        if (!(form instanceof ModelForm modelForm))
-        {
-            return;
-        }
-
-        KeyframeSegment<?> segment = channel.find(tick);
-
-        if (segment == null || !(segment.createInterpolated() instanceof Anchor anchor))
-        {
-            return;
-        }
-
+        String targetId = target.getId();
         Map<String, Vector3f> overrides = switch (kind)
         {
             case IK -> modelForm.ikTargetOverrides;
@@ -1185,11 +1126,6 @@ public abstract class BaseFilmController
             case POLE -> modelForm.poleTargetWeights;
         };
 
-        /* Resolve the BOUND side at its full position with a 0..1 fade weight, mirroring
-         * applyPhysicsTarget: feeding the fading anchor straight to getTotalMatrix would
-         * lerp the position from world origin across a "None" key, yanking the pole/target
-         * to (0,0,0). The applier eases the override in/out from the config position by the
-         * weight instead, so a fade glides from where the bone already is. */
         Anchor resolve;
         float weight;
 
@@ -1222,28 +1158,21 @@ public abstract class BaseFilmController
         weights.put(targetId, weight);
     }
 
-    /**
-     * Physics target override with fade support. Unlike the IK/pole targets this also resolves a fade
-     * <em>weight</em>: when the binding crosses a no-target keyframe the shared anchor interpolation lerps the
-     * resolved matrix from world origin, which yanks the chain to (0,0,0). Instead we resolve the bound side at
-     * its full position and hand the physics solver a 0..1 weight so it can ease the chain in/out from its own
-     * tip (see {@link ModelPhysicsRuntime}).
-     */
-    private void applyPhysicsTarget(Form root, String formPath, String rootBone, KeyframeChannel<?> channel, float tick, float transition)
+    private void applyPhysicsTarget(ModelForm modelForm, ValueAnchor target, float tick, float transition)
     {
-        Form form = formPath.isEmpty() ? root : FormUtils.getForm(root, formPath);
-
-        if (!(form instanceof ModelForm modelForm))
+        if (target.getRuntimeValue() == null)
         {
             return;
         }
 
-        KeyframeSegment<?> segment = channel.find(tick);
+        Anchor anchor = target.get();
 
-        if (segment == null || !(segment.createInterpolated() instanceof Anchor anchor))
+        if (anchor == null)
         {
             return;
         }
+
+        String rootBone = target.getId();
 
         /* Pick the bound side and how present it is. Fade in/out blends to/from "no target"; a straight switch
          * between two real targets keeps the anchor's own lerp at full weight. */
@@ -1324,18 +1253,27 @@ public abstract class BaseFilmController
     {
         RenderSystem.enableDepthTest();
 
-        for (Map.Entry<Integer, IEntity> entry : this.entities.entrySet())
+        FrameMatrixCache.begin();
+
+        try
         {
-            int i = entry.getKey();
-            IEntity entity = entry.getValue();
-            Replay replay = this.film.replays.getList().get(i);
-
-            if (!this.canUpdate(i, replay, entity, UpdateMode.RENDER))
+            for (Map.Entry<Integer, IEntity> entry : this.entities.entrySet())
             {
-                continue;
-            }
+                int i = entry.getKey();
+                IEntity entity = entry.getValue();
+                Replay replay = this.film.replays.getList().get(i);
 
-            this.renderEntity(context, replay, entity);
+                if (!this.canUpdate(i, replay, entity, UpdateMode.RENDER))
+                {
+                    continue;
+                }
+
+                this.renderEntity(context, replay, entity);
+            }
+        }
+        finally
+        {
+            FrameMatrixCache.end();
         }
     }
 
@@ -1366,5 +1304,10 @@ public abstract class BaseFilmController
     public static enum UpdateMode
     {
         UPDATE, RENDER, PROPERTIES;
+    }
+
+    private enum TargetKind
+    {
+        IK, POLE
     }
 }

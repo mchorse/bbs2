@@ -20,10 +20,7 @@ public class UIParticleSchemeLifetimeSection extends UIParticleSchemeModeSection
     {
         super(parent);
 
-        this.active = new UIMolangExpression(() -> this.component.activeTime, (b) ->
-        {
-            this.editMoLang("lifetime.active_time", (str) -> this.component.activeTime = this.parse(str, this.component.activeTime), this.component.activeTime);
-        });
+        this.active = this.editor.moLang("lifetime.active_time", () -> this.component.activeTime, (m) -> this.component.activeTime = m);
         this.active.icon(Icons.TIME).tooltip(IKey.EMPTY);
         this.expiration = new UIMolangExpression(() -> this.component instanceof ParticleComponentLifetimeLooping
             ? ((ParticleComponentLifetimeLooping) this.component).sleepTime

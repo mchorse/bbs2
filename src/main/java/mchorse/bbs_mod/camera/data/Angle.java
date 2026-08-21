@@ -44,6 +44,7 @@ public class Angle implements IMapSerializable
     public void set(float yaw, float pitch, float roll, float fov)
     {
         this.set(yaw, pitch);
+
         this.roll = roll;
         this.fov = fov;
     }
@@ -76,7 +77,10 @@ public class Angle implements IMapSerializable
         {
             Angle angle = (Angle) obj;
 
-            return this.yaw == angle.yaw && this.pitch == angle.pitch && this.roll == angle.roll && this.fov == angle.fov;
+            return this.yaw == angle.yaw
+                && this.pitch == angle.pitch
+                && this.roll == angle.roll
+                && this.fov == angle.fov;
         }
 
         return super.equals(obj);

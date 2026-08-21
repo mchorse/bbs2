@@ -2,9 +2,9 @@ package mchorse.bbs_mod.cubic;
 
 import mchorse.bbs_mod.cubic.data.animation.Animation;
 import mchorse.bbs_mod.cubic.data.animation.AnimationPart;
+import mchorse.bbs_mod.cubic.data.animation.MolangVector;
 import mchorse.bbs_mod.cubic.data.model.Model;
 import mchorse.bbs_mod.cubic.data.model.ModelGroup;
-import mchorse.bbs_mod.math.molang.expressions.MolangExpression;
 import mchorse.bbs_mod.utils.interps.IInterp;
 import mchorse.bbs_mod.utils.interps.Interpolations;
 import mchorse.bbs_mod.utils.interps.Lerps;
@@ -21,39 +21,48 @@ public class CubicModelAnimator
     private static Vector3d s = new Vector3d();
     private static Vector3d r = new Vector3d();
 
-    public static Vector3d interpolateList(Vector3d output, KeyframeChannel<MolangExpression> x, KeyframeChannel<MolangExpression> y, KeyframeChannel<MolangExpression> z, float frame, double defaultValue)
+    public static Vector3d interpolateVector(Vector3d output, KeyframeChannel<MolangVector> channel, float frame, double defaultValue)
     {
-        output.x = interpolateSegment(x.findSegment(frame), defaultValue);
-        output.y = interpolateSegment(y.findSegment(frame), defaultValue);
-        output.z = interpolateSegment(z.findSegment(frame), defaultValue);
+        KeyframeSegment<MolangVector> segment = channel.findSegment(frame);
+
+        if (segment == null)
+        {
+            output.set(defaultValue);
+
+            return output;
+        }
+
+        output.x = interpolateComponent(segment, 0, defaultValue);
+        output.y = interpolateComponent(segment, 1, defaultValue);
+        output.z = interpolateComponent(segment, 2, defaultValue);
 
         return output;
     }
 
-    private static double interpolateSegment(KeyframeSegment<MolangExpression> segment, double defaultValue)
+    private static double interpolateComponent(KeyframeSegment<MolangVector> segment, int axis, double defaultValue)
     {
-        if (segment == null)
-        {
-            return defaultValue;
-        }
-
-        double start = segment.a.getValue().get();
-        double destination = segment.b.getValue().get();
+        double start = component(segment.a.getValue(), axis);
+        double destination = component(segment.b.getValue(), axis);
 
         if (segment.b.getInterpolation().getInterp() == Interpolations.BEZIER)
         {
             return BezierUtils.get(start, destination,
                 segment.a.getTick(), segment.b.getTick(),
-                segment.a.rx, segment.a.ry,
-                segment.b.lx, segment.b.ly,
+                segment.a.getRx(axis), segment.a.getRy(axis),
+                segment.b.getLx(axis), segment.b.getLy(axis),
                 segment.x
             );
         }
 
-        double pre = segment.preA.getValue().get();
-        double post = segment.postB.getValue().get();
+        double pre = component(segment.preA.getValue(), axis);
+        double post = component(segment.postB.getValue(), axis);
 
         return segment.b.getInterpolation().interpolate(IInterp.context.set(pre, start, destination, post, segment.x));
+    }
+
+    private static double component(MolangVector value, int axis)
+    {
+        return value == null ? 0D : value.eval(axis);
     }
 
     public static void animate(Model model, Animation animation, float frame, float blend, boolean skipInitial)
@@ -98,9 +107,9 @@ public class CubicModelAnimator
 
     private static void applyGroupAnimation(ModelGroup group, AnimationPart animation, float frame, float blend)
     {
-        Vector3d position = interpolateList(p, animation.x, animation.y, animation.z, frame, 0D);
-        Vector3d scale = interpolateList(s, animation.sx, animation.sy, animation.sz, frame, 1D);
-        Vector3d rotation = interpolateList(r, animation.rx, animation.ry, animation.rz, frame, 0D);
+        Vector3d position = interpolateVector(p, animation.translate, frame, 0D);
+        Vector3d scale = interpolateVector(s, animation.scale, frame, 1D);
+        Vector3d rotation = interpolateVector(r, animation.rotate, frame, 0D);
 
         scale.sub(1, 1, 1);
 
@@ -148,9 +157,9 @@ public class CubicModelAnimator
 
     private static void applyGroupAnimationPost(ModelGroup group, AnimationPart animation, float frame)
     {
-        Vector3d position = interpolateList(p, animation.x, animation.y, animation.z, frame, 0D);
-        Vector3d scale = interpolateList(s, animation.sx, animation.sy, animation.sz, frame, 1D);
-        Vector3d rotation = interpolateList(r, animation.rx, animation.ry, animation.rz, frame, 0D);
+        Vector3d position = interpolateVector(p, animation.translate, frame, 0D);
+        Vector3d scale = interpolateVector(s, animation.scale, frame, 1D);
+        Vector3d rotation = interpolateVector(r, animation.rotate, frame, 0D);
 
         scale.sub(1, 1, 1);
 
@@ -171,8 +180,6 @@ public class CubicModelAnimator
         current.rotate.y += (float) rotation.y;
         current.rotate.z += (float) rotation.z;
 
-        /* Compose this action's rotation into the bone's orientation quaternion (evaluated in matrices), so
-         * stacked layers don't euler-add through the pole. The euler readback above is kept for gizmo/IK. */
         group.composeOrient(Matrices.toQuaternionZYXDegrees((float) rotation.x, (float) rotation.y, (float) rotation.z));
     }
 }

@@ -1,14 +1,14 @@
 package mchorse.bbs_mod.utils;
 
+import com.mojang.blaze3d.platform.GlConst;
 import com.mojang.blaze3d.platform.GlStateManager;
-import mchorse.bbs_mod.graphics.texture.Texture;
+import mchorse.bbs_mod.graphics.RenderStates;
 import mchorse.bbs_mod.ui.utils.UIUtils;
 import mchorse.bbs_mod.utils.resources.Pixels;
 import org.lwjgl.BufferUtils;
-import org.lwjgl.opengl.GL11;
+import org.lwjgl.system.MemoryUtil;
 
-import java.awt.Image;
-import java.awt.Toolkit;
+import java.awt.*;
 import java.awt.datatransfer.Clipboard;
 import java.awt.datatransfer.ClipboardOwner;
 import java.awt.datatransfer.DataFlavor;
@@ -19,18 +19,11 @@ import java.io.File;
 import java.io.IOException;
 import java.nio.FloatBuffer;
 
-/**
- * Screenshot recorder
- *
- * This class is responsible for taking a screenshot and saving it in
- * the screenshot's directory
- */
 public class ScreenshotRecorder
 {
     public File screenshots;
 
     public boolean take;
-    public boolean toBuffer;
 
     public ScreenshotRecorder(File screenshots)
     {
@@ -43,33 +36,12 @@ public class ScreenshotRecorder
         return this.screenshots;
     }
 
-    public void takeScreenshot(File output, Texture texture)
-    {
-        this.takeScreenshot(output, texture.id, texture.width, texture.height);
-    }
-
-    /**
-     * Take a screenshot from a texture and save it to designated file
-     */
     public void takeScreenshot(File output, int texture, int width, int height)
     {
         FloatBuffer pixelData = BufferUtils.createFloatBuffer(width * height * 4);
 
         GlStateManager._bindTexture(texture);
-        GL11.glGetTexImage(GL11.GL_TEXTURE_2D, 0, GL11.GL_RGBA, GL11.GL_FLOAT, pixelData);
-        pixelData.rewind();
-
-        this.saveScreenshot(pixelData, output, width, height);
-    }
-
-    /**
-     * Take a screenshot from the screen and save it to designated file
-     */
-    public void takeScreenshot(File output, int width, int height)
-    {
-        FloatBuffer pixelData = BufferUtils.createFloatBuffer(width * height * 4);
-
-        GL11.glReadPixels(0, 0, width, height, GL11.GL_RGBA, GL11.GL_FLOAT, pixelData);
+        RenderStates.getTexImage(GlConst.GL_RGBA, GlConst.GL_FLOAT, MemoryUtil.memAddress(pixelData));
         pixelData.rewind();
 
         this.saveScreenshot(pixelData, output, width, height);

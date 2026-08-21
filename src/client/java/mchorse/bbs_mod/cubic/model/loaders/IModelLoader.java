@@ -78,11 +78,6 @@ public interface IModelLoader
         return null;
     }
 
-    /**
-     * Create an empty {@code <model>/textures/<material>/} folder so a model loaded without textures
-     * surfaces a per-material folder the user can drop textures into (picked up on the next load).
-     * No-op when the model's source can't provide files.
-     */
     public static void ensureMaterialFolder(AssetProvider provider, Link model, String material)
     {
         File folder = provider.getFile(model.combine("textures/" + material));

@@ -45,13 +45,6 @@ interface PhysicsRig
 
         return null;
     }
-
-    /**
-     * Local rest direction of the last bone's virtual tip — the point the solver simulates one segment
-     * past the chain end. This deliberately follows the rotation appliers' convention (last bone points
-     * away from its parent), which differs from {@link #restDirectionLocal}'s fallback order, so the
-     * solved tip and the reconstructed pose target agree at rest. Returns null when the bone is missing.
-     */
     static Vector3f tipRestDirectionLocal(IModel model, List<String> ids)
     {
         String last = ids.get(ids.size() - 1);

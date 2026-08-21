@@ -3,24 +3,26 @@ package mchorse.bbs_mod.ui.framework.elements.utils;
 import com.mojang.blaze3d.systems.RenderSystem;
 import mchorse.bbs_mod.BBSModClient;
 import mchorse.bbs_mod.BBSSettings;
+import mchorse.bbs_mod.graphics.Draw;
+import mchorse.bbs_mod.graphics.RenderStates;
 import mchorse.bbs_mod.graphics.texture.Texture;
 import mchorse.bbs_mod.ui.framework.UIContext;
 import mchorse.bbs_mod.ui.utils.Area;
 import mchorse.bbs_mod.ui.utils.icons.Icon;
+import mchorse.bbs_mod.utils.MathUtils;
 import mchorse.bbs_mod.utils.colors.Colors;
 import net.minecraft.client.MinecraftClient;
 import net.minecraft.client.gl.ShaderProgram;
 import net.minecraft.client.gui.DrawContext;
 import net.minecraft.client.render.BufferBuilder;
-import net.minecraft.client.render.BufferRenderer;
 import net.minecraft.client.render.GameRenderer;
 import net.minecraft.client.render.Tessellator;
 import net.minecraft.client.render.VertexFormat;
 import net.minecraft.client.render.VertexFormats;
 import org.joml.Matrix4f;
-import org.lwjgl.opengl.GL11;
 
 import java.util.List;
+import java.util.function.Consumer;
 import java.util.function.Supplier;
 
 public class Batcher2D
@@ -48,9 +50,48 @@ public class Batcher2D
         return this.context;
     }
 
+    /**
+     * The current UI transform. Widgets that build their own vertex buffers use this to
+     * place vertices, instead of reaching through {@link #getContext()} into the vanilla
+     * matrix stack.
+     */
+    public Matrix4f getMatrix()
+    {
+        return this.context.getMatrices().peek().getPositionMatrix();
+    }
+
     public FontRenderer getFont()
     {
         return this.font;
+    }
+
+    public BufferBuilder beginColorBatch(VertexFormat.DrawMode mode)
+    {
+        return Tessellator.getInstance().begin(mode, VertexFormats.POSITION_COLOR);
+    }
+
+    public void flushColorBatch(BufferBuilder builder)
+    {
+        RenderSystem.enableBlend();
+        RenderSystem.setShader(GameRenderer::getPositionColorProgram);
+        Draw.drawBuffer(builder);
+    }
+
+    public void clippedColorBatch(Area area, UIContext context, VertexFormat.DrawMode mode, Consumer<BufferBuilder> filler)
+    {
+        this.clippedColorBatch(area.x, area.y, area.w, area.h, context, mode, filler);
+    }
+
+    public void clippedColorBatch(int x, int y, int w, int h, UIContext context, VertexFormat.DrawMode mode, Consumer<BufferBuilder> filler)
+    {
+        this.clip(x, y, w, h, context);
+
+        BufferBuilder builder = this.beginColorBatch(mode);
+
+        filler.accept(builder);
+
+        this.flushColorBatch(builder);
+        this.unclip(context);
     }
 
     /* Screen space clipping */
@@ -107,16 +148,12 @@ public class Batcher2D
 
     public void box(float x, float y, float w, float h, int color1, int color2, int color3, int color4)
     {
-        Matrix4f matrix4f = this.context.getMatrices().peek().getPositionMatrix();
-
-        BufferBuilder builder = Tessellator.getInstance().begin(VertexFormat.DrawMode.QUADS, VertexFormats.POSITION_COLOR);
+        Matrix4f matrix4f = this.getMatrix();
+        BufferBuilder builder = this.beginColorBatch(VertexFormat.DrawMode.QUADS);
 
         this.fillRect(builder, matrix4f, x, y, w, h, color1, color2, color3, color4);
 
-        RenderSystem.enableBlend();
-        RenderSystem.setShader(GameRenderer::getPositionColorProgram);
-        { net.minecraft.client.render.BuiltBuffer __bbsBuilt = builder.endNullable(); if (__bbsBuilt != null) BufferRenderer.drawWithGlobalProgram(__bbsBuilt); }
-
+        this.flushColorBatch(builder);
         this.context.draw();
     }
 
@@ -129,6 +166,32 @@ public class Batcher2D
         builder.vertex(matrix4f, x, y + h, 0).color(color3);
         builder.vertex(matrix4f, x + w, y + h, 0).color(color4);
         builder.vertex(matrix4f, x + w, y, 0).color(color2);
+    }
+
+    /**
+     * Same as {@link #box(float, float, float, float, int, int, int, int)}, but the quad
+     * gets split into triangles along the top right to bottom left diagonal instead of the
+     * top left to bottom right one. With four different corner colors the split direction
+     * is visible, since color interpolation happens per triangle.
+     */
+    public void boxFlipped(float x, float y, float w, float h, int color1, int color2, int color3, int color4)
+    {
+        Matrix4f matrix4f = this.getMatrix();
+        BufferBuilder builder = this.beginColorBatch(VertexFormat.DrawMode.QUADS);
+
+        this.fillRectFlipped(builder, matrix4f, x, y, w, h, color1, color2, color3, color4);
+
+        this.flushColorBatch(builder);
+        this.context.draw();
+    }
+
+    public void fillRectFlipped(BufferBuilder builder, Matrix4f matrix4f, float x, float y, float w, float h, int color1, int color2, int color3, int color4)
+    {
+        /* Same winding as fillRect(), rotated to start at c2 so the diagonal flips */
+        builder.vertex(matrix4f, x + w, y, 0).color(color2);
+        builder.vertex(matrix4f, x, y, 0).color(color1);
+        builder.vertex(matrix4f, x, y + h, 0).color(color3);
+        builder.vertex(matrix4f, x + w, y + h, 0).color(color4);
     }
 
     public void bevelBox(int x1, int y1, int x2, int y2, int fill, boolean shadow, boolean border)
@@ -144,33 +207,22 @@ public class Batcher2D
         }
 
         this.box(x1, y1, x2, y2, fill);
-
-        if (!BBSSettings.interfaceShadows.get())
-        {
-            return;
-        }
-
-        int light = Colors.lerp(fill, Colors.WHITE, 0.35F);
-
-        this.box(x1, y1, x2, y1 + 1, light);
-        this.box(x1, y1, x1 + 1, y2, light);
-
-        if (shadow)
-        {
-            this.box(x1, y2 - 2, x2, y2, Colors.lerp(fill, Colors.A100, 0.4F));
-        }
     }
 
     public void dropShadow(int left, int top, int right, int bottom, int offset, int opaque, int shadow)
     {
+        if (BBSSettings.hideShadows != null && BBSSettings.hideShadows.get())
+        {
+            return;
+        }
+
         left -= offset;
         top -= offset;
         right += offset;
         bottom += offset;
 
-        Matrix4f matrix4f = this.context.getMatrices().peek().getPositionMatrix();
-
-        BufferBuilder builder = Tessellator.getInstance().begin(VertexFormat.DrawMode.QUADS, VertexFormats.POSITION_COLOR);
+        Matrix4f matrix4f = this.getMatrix();
+        BufferBuilder builder = this.beginColorBatch(VertexFormat.DrawMode.QUADS);
 
         /* Draw opaque part */
         builder.vertex(matrix4f, left + offset, top + offset, 0).color(opaque);
@@ -204,7 +256,7 @@ public class Batcher2D
 
         RenderSystem.enableBlend();
         RenderSystem.setShader(GameRenderer::getPositionColorProgram);
-        { net.minecraft.client.render.BuiltBuffer __bbsBuilt = builder.endNullable(); if (__bbsBuilt != null) BufferRenderer.drawWithGlobalProgram(__bbsBuilt); }
+        Draw.drawBuffer(builder);
     }
 
     /* Gradients */
@@ -221,7 +273,7 @@ public class Batcher2D
 
     public void dropCircleShadow(int x, int y, int radius, int segments, int opaque, int shadow)
     {
-        Matrix4f matrix4f = this.context.getMatrices().peek().getPositionMatrix();
+        Matrix4f matrix4f = this.getMatrix();
 
         BufferBuilder builder = Tessellator.getInstance().begin(VertexFormat.DrawMode.TRIANGLE_FAN, VertexFormats.POSITION_COLOR);
         builder.vertex(matrix4f, x, y, 0F).color(opaque);
@@ -243,7 +295,7 @@ public class Batcher2D
             return;
         }
 
-        Matrix4f matrix4f = this.context.getMatrices().peek().getPositionMatrix();
+        Matrix4f matrix4f = this.getMatrix();
 
 
         RenderSystem.enableBlend();
@@ -260,7 +312,7 @@ public class Batcher2D
             builder.vertex(matrix4f, (int) (x - Math.cos(a) * offset), (int) (y + Math.sin(a) * offset), 0F).color(opaque);
         }
 
-        { net.minecraft.client.render.BuiltBuffer __bbsBuilt = builder.endNullable(); if (__bbsBuilt != null) BufferRenderer.drawWithGlobalProgram(__bbsBuilt); }
+        Draw.drawBuffer(builder);
 
         /* Draw outer shadow */
         builder = Tessellator.getInstance().begin(VertexFormat.DrawMode.TRIANGLES, VertexFormats.POSITION_COLOR);
@@ -278,7 +330,7 @@ public class Batcher2D
             builder.vertex(matrix4f, (float) (x - Math.cos(alpha2) * radius), (float) (y + Math.sin(alpha2) * radius), 0F).color(shadow);
         }
 
-        { net.minecraft.client.render.BuiltBuffer __bbsBuilt = builder.endNullable(); if (__bbsBuilt != null) BufferRenderer.drawWithGlobalProgram(__bbsBuilt); }
+        Draw.drawBuffer(builder);
     }
 
     /* Outline methods */
@@ -311,12 +363,6 @@ public class Batcher2D
 
     /* Icon */
 
-    /** In the light theme white foreground (text/icons) becomes black; other colours pass through. */
-    private static int darkenWhite(int color)
-    {
-        return (color & 0xFFFFFF) == 0xFFFFFF ? (color & 0xFF000000) : color;
-    }
-
     public void icon(Icon icon, float x, float y)
     {
         this.icon(icon, Colors.WHITE, x, y);
@@ -339,11 +385,6 @@ public class Batcher2D
             return;
         }
 
-        if (BBSSettings.isLightTheme())
-        {
-            color = darkenWhite(color);
-        }
-
         x -= icon.w * ax;
         y -= icon.h * ay;
 
@@ -357,11 +398,6 @@ public class Batcher2D
 
     public void iconArea(Icon icon, int color, float x, float y, float w, float h)
     {
-        if (BBSSettings.isLightTheme())
-        {
-            color = darkenWhite(color);
-        }
-
         this.texturedArea(BBSModClient.getTextures().getTexture(icon.texture), color, x, y, w, h, icon.x, icon.y, icon.w, icon.h, icon.textureW, icon.textureH);
     }
 
@@ -408,14 +444,14 @@ public class Batcher2D
     {
         RenderSystem.setShaderTexture(0, texture.id);
 
-        Matrix4f matrix = this.context.getMatrices().peek().getPositionMatrix();
+        Matrix4f matrix = this.getMatrix();
 
         RenderSystem.setShader(GameRenderer::getPositionTexColorProgram);
 
         BufferBuilder builder = Tessellator.getInstance().begin(VertexFormat.DrawMode.TRIANGLES, VertexFormats.POSITION_TEXTURE_COLOR);
         this.fillTexturedBox(builder, matrix, color, x, y, w, h, u1, v1, u2, v2, textureW, textureH);
 
-        { net.minecraft.client.render.BuiltBuffer __bbsBuilt = builder.endNullable(); if (__bbsBuilt != null) BufferRenderer.drawWithGlobalProgram(__bbsBuilt); }
+        Draw.drawBuffer(builder);
     }
 
     public void texturedBox(int texture, int color, float x, float y, float w, float h, float u1, float v1, float u2, float v2, int textureW, int textureH)
@@ -427,14 +463,14 @@ public class Batcher2D
     {
         RenderSystem.setShaderTexture(0, texture);
 
-        Matrix4f matrix = this.context.getMatrices().peek().getPositionMatrix();
+        Matrix4f matrix = this.getMatrix();
 
         RenderSystem.setShader(shader);
 
         BufferBuilder builder = Tessellator.getInstance().begin(VertexFormat.DrawMode.TRIANGLES, VertexFormats.POSITION_TEXTURE_COLOR);
         this.fillTexturedBox(builder, matrix, color, x, y, w, h, u1, v1, u2, v2, textureW, textureH);
 
-        { net.minecraft.client.render.BuiltBuffer __bbsBuilt = builder.endNullable(); if (__bbsBuilt != null) BufferRenderer.drawWithGlobalProgram(__bbsBuilt); }
+        Draw.drawBuffer(builder);
     }
 
     private void fillTexturedBox(BufferBuilder builder, Matrix4f matrix, int color, float x, float y, float w, float h, float u1, float v1, float u2, float v2, int textureW, int textureH)
@@ -456,7 +492,7 @@ public class Batcher2D
         float fillerX = w - (countX - 1) * tileW;
         float fillerY = h - (countY - 1) * tileH;
 
-        Matrix4f matrix = this.context.getMatrices().peek().getPositionMatrix();
+        Matrix4f matrix = this.getMatrix();
 
         RenderSystem.setShader(GameRenderer::getPositionTexColorProgram);
         RenderSystem.setShaderTexture(0, texture.id);
@@ -475,7 +511,7 @@ public class Batcher2D
             this.fillTexturedBox(builder, matrix, color, xx, yy, xw, yh, u, v, u + xw, v + yh, tw, th);
         }
 
-        { net.minecraft.client.render.BuiltBuffer __bbsBuilt = builder.endNullable(); if (__bbsBuilt != null) BufferRenderer.drawWithGlobalProgram(__bbsBuilt); }
+        Draw.drawBuffer(builder);
     }
 
     /* Text with default font */
@@ -502,16 +538,10 @@ public class Batcher2D
 
     public void text(String label, float x, float y, int color, boolean shadow)
     {
-        if (BBSSettings.isLightTheme())
-        {
-            shadow = false;
-            color = darkenWhite(color);
-        }
-
         this.drawTextDirect(label, x, y, color, shadow);
     }
 
-    /** Actual text draw (theming is applied by the public text() before calling this). */
+    /** Actual text draw. */
     private void drawTextDirect(String label, float x, float y, int color, boolean shadow)
     {
         if (Colors.getA(color) <= 0F)
@@ -522,7 +552,7 @@ public class Batcher2D
         this.context.drawText(this.font.getRenderer(), label, (int) x, (int) y, color, shadow);
         this.context.draw();
 
-        RenderSystem.depthFunc(GL11.GL_ALWAYS);
+        RenderStates.depthAlways();
     }
 
     /* Text helpers */
@@ -583,15 +613,20 @@ public class Batcher2D
 
         if (a != 0)
         {
-            if (BBSSettings.isLightTheme() && (background & 0xFFFFFF) == 0)
-            {
-                background = (background & 0xFF000000) | 0xFFFFFF;
-            }
-
             this.box(x - offset, y - offset, x + this.font.getWidth(text) + offset - 1, y + this.font.getHeight() + offset, background);
         }
 
         this.text(text, x, y, color, shadow);
+    }
+
+    public void hoverLabel(UIContext context, Area area, String label)
+    {
+        int tw = this.font.getWidth(label);
+        int x = MathUtils.clamp(context.mouseX + 12, area.x, area.ex() - tw - 4);
+        int y = MathUtils.clamp(context.mouseY - 4, area.y, area.ey() - this.font.getHeight() - 2);
+
+        this.box(x - 3, y - 2, x + tw + 3, y + this.font.getHeight() + 1, Colors.A75);
+        this.text(label, x, y, Colors.WHITE);
     }
 
     public void flush()

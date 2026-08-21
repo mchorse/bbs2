@@ -16,6 +16,13 @@ public class RowResizer extends AutomaticResizer
     private int count;
 
     /**
+     * Sum of every child's horizontal margins. The flexible-width split subtracts
+     * this, so a child's own left/right margin is counted against the total width
+     * instead of pushing the trailing elements past the row's right edge.
+     */
+    private int margins;
+
+    /**
      * Preferred element to use in the row for the width adjustments caused by
      * integer arithmetics, -1 = to the size() / 2
      */
@@ -83,12 +90,14 @@ public class RowResizer extends AutomaticResizer
     {
         List<ChildResizer> resizers = this.getResizers();
 
-        this.i = this.x = this.w = 0;
+        this.i = this.x = this.w = this.margins = 0;
         this.count = resizers.size();
 
         for (ChildResizer resizer : resizers)
         {
             int w = Math.max(resizer.resizer == null ? 0 : resizer.resizer.getW(), 0);
+
+            this.margins += resizer.element.margin.horizontal();
 
             if (w > 0)
             {
@@ -103,7 +112,7 @@ public class RowResizer extends AutomaticResizer
     {
         List<ChildResizer> resizers = this.getResizers();
         int c = resizers.size();
-        int original = this.parent.area.w - this.padding * 2 - this.margin * (c - 1);
+        int original = this.parent.area.w - this.padding * 2 - this.margin * (c - 1) - this.margins;
         int w = this.count > 0 ? (original - this.w) / this.count : 0;
         int x = this.parent.area.x + this.padding + this.x + child.element.margin.left;
 

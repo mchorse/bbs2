@@ -15,6 +15,12 @@ public abstract class BaseValueGroup extends BaseValue
 
     public abstract BaseValue get(String key);
 
+    @Override
+    public BaseValue getChild(String id)
+    {
+        return this.get(id);
+    }
+
     public BaseValue findRecursively(DataPath path)
     {
         BaseValue value = this.get(path.size() <= 0 ? "" : path.strings.get(0));
@@ -46,20 +52,8 @@ public abstract class BaseValueGroup extends BaseValue
 
         while (current != null && i < splits.size() - 1)
         {
-            if (current instanceof BaseValueGroup)
-            {
-                i += 1;
-                current = ((BaseValueGroup) current).get(splits.strings.get(i));
-            }
-            else
-            {
-                current = null;
-            }
-        }
-
-        if (current == null)
-        {
-            return null;
+            i += 1;
+            current = current.getChild(splits.strings.get(i));
         }
 
         return current;

@@ -1,26 +1,25 @@
 package mchorse.bbs_mod.ui.film.clips.widgets;
 
-import mchorse.bbs_mod.camera.utils.TimeUtils;
+import mchorse.bbs_mod.settings.values.base.BaseValue;
+import mchorse.bbs_mod.settings.values.numeric.ValueDouble;
 import mchorse.bbs_mod.ui.UIKeys;
-import mchorse.bbs_mod.ui.film.UIClipsPanel;
 import mchorse.bbs_mod.ui.film.clips.UIClip;
-import mchorse.bbs_mod.ui.film.replays.UIReplaysEditor;
-import mchorse.bbs_mod.ui.film.utils.keyframes.UIFilmKeyframes;
+import mchorse.bbs_mod.ui.film.utils.FilmBindings;
+import mchorse.bbs_mod.ui.film.utils.UIFieldBinding;
+import mchorse.bbs_mod.ui.framework.UIContext;
 import mchorse.bbs_mod.ui.framework.elements.UIElement;
-import mchorse.bbs_mod.ui.framework.elements.buttons.UIButton;
+import mchorse.bbs_mod.ui.framework.elements.bindings.Bindings;
+import mchorse.bbs_mod.ui.framework.elements.bindings.Sync;
 import mchorse.bbs_mod.ui.framework.elements.buttons.UIIcon;
 import mchorse.bbs_mod.ui.framework.elements.buttons.UIIcons;
 import mchorse.bbs_mod.ui.framework.elements.context.UIInterpolationContextMenu;
 import mchorse.bbs_mod.ui.framework.elements.input.UITrackpad;
-import mchorse.bbs_mod.ui.framework.elements.input.keyframes.UIKeyframeEditor;
 import mchorse.bbs_mod.ui.utils.UI;
 import mchorse.bbs_mod.ui.utils.UIConstants;
 import mchorse.bbs_mod.ui.utils.icons.Icons;
-import mchorse.bbs_mod.utils.TimeUtilsClient;
 import mchorse.bbs_mod.utils.clips.Clip;
-import mchorse.bbs_mod.utils.clips.Clips;
 import mchorse.bbs_mod.utils.clips.Envelope;
-import mchorse.bbs_mod.utils.colors.Colors;
+import mchorse.bbs_mod.utils.keyframes.KeyframeChannel;
 
 public class UIEnvelope extends UIElement
 {
@@ -34,14 +33,16 @@ public class UIEnvelope extends UIElement
 
     public UIClip<? extends Clip> panel;
 
+    /* Reconcile key of the mode-dependent rows (-1 = not built yet) */
+    private int builtIndex = -1;
+
     public UIIcons mode;
     public UIIcon pre;
     public UIIcon post;
     public UITrackpad fadeIn;
     public UITrackpad fadeOut;
 
-    public UIButton editKeyframes;
-    public UIKeyframeEditor channel;
+    public UITrackpad factor;
 
     public UIEnvelope(UIClip<? extends Clip> panel)
     {
@@ -59,8 +60,6 @@ public class UIEnvelope extends UIElement
             {
                 this.panel.editor.editMultiple(this.get().mode, (value) -> value.set(MODES[index - 1]));
             }
-
-            this.rebuild();
         });
         this.mode.add(Icons.CLOSE, UIKeys.CAMERA_PANELS_ENVELOPES_DISABLED);
         this.mode.add(Icons.LEFT_HANDLE, UIKeys.CAMERA_PANELS_ENVELOPES_START_D);
@@ -80,30 +79,50 @@ public class UIEnvelope extends UIElement
 
         this.fadeIn = new UITrackpad((v) ->
         {
-            this.panel.editor.editMultiple(this.get().fadeIn, (value) -> value.set((float) TimeUtils.fromTime(v.floatValue())));
+            this.panel.editor.editMultiple(this.get().fadeIn, (value) -> value.set((float) v.intValue()));
         });
         this.fadeIn.tooltip(UIKeys.CAMERA_PANELS_ENVELOPES_START_D);
         this.fadeOut = new UITrackpad((v) ->
         {
-            this.panel.editor.editMultiple(this.get().fadeOut, (value) -> value.set((float) TimeUtils.fromTime(v.floatValue())));
+            this.panel.editor.editMultiple(this.get().fadeOut, (value) -> value.set((float) v.intValue()));
         });
         this.fadeOut.tooltip(UIKeys.CAMERA_PANELS_ENVELOPES_END_D);
 
-        this.editKeyframes = new UIButton(UIKeys.CAMERA_PANELS_EDIT_KEYFRAMES, (b) ->
-        {
-            this.panel.editor.embedView(this.channel);
-            this.channel.view.resetView();
-            this.channel.view.editSheet(this.channel.view.getGraph().getSheets().get(0));
-            this.channel.view.getGraph().clearSelection();
-        });
-        this.channel = new UIKeyframeEditor((consumer) -> new UIFilmKeyframes(this.panel.editor, consumer));
-        this.channel.view.rulerRenderer((context) ->
-        {
-            UIReplaysEditor.renderRuler(context, this.channel.view, (UIClipsPanel) this.panel.editor, (Clips) this.panel.clip.getParent(), this.panel.clip.tick.get());
-        });
-        this.channel.view.single().duration(() -> this.panel.clip.duration.get());
+        /* Fades commit through editMultiple, so they carry read-through views */
+        this.fadeIn.add(new Sync<>(Bindings.view(this.get().fadeIn, () -> (double) this.get().fadeIn.get().intValue()), () -> this.fadeIn.isDragging() || this.fadeIn.textbox.isFocused(), this.fadeIn::setValue));
+        this.fadeOut.add(new Sync<>(Bindings.view(this.get().fadeOut, () -> (double) this.get().fadeOut.get().intValue()), () -> this.fadeOut.isDragging() || this.fadeOut.textbox.isFocused(), this.fadeOut::setValue));
+
+        ValueDouble factor = this.get().factor;
+
+        this.factor = new UITrackpad();
+        this.factor.tooltip(UIKeys.CAMERA_PANELS_ENVELOPES_FACTOR);
+        this.factor.bind(FilmBindings.value(this.panel.editor, factor));
+        this.factor.context((menu) -> UIFieldBinding.actions(menu, this.panel.editor, factor));
+        UIFieldBinding.insertTrackKey(this.factor, this.panel.editor, () -> factor, (p) -> UIFieldBinding.addTrack(this.panel.editor, p));
 
         this.column().vertical().stretch();
+    }
+
+    /**
+     * The keyframes mode drives the envelope with the factor property's
+     * embedded track; make sure one exists, seeded with the classic 0→1 ramp
+     * the standalone envelope channel used to start with. The curve itself is
+     * edited through the shared dope sheet (right-click the field → edit track).
+     */
+    private void ensureFactorTrack()
+    {
+        Envelope envelope = this.get();
+
+        if (!envelope.factor.hasTrack())
+        {
+            BaseValue.edit(envelope.factor, (factor) ->
+            {
+                KeyframeChannel<Double> track = factor.createTrack();
+
+                track.insert(0, 0D);
+                track.insert(this.panel.clip.duration.get(), 1D);
+            });
+        }
     }
 
     private void rebuild()
@@ -121,7 +140,11 @@ public class UIEnvelope extends UIElement
             if (mode == 0) this.add(UI.row(0, 0, UIConstants.CONTROL_HEIGHT, this.pre, this.fadeIn), UI.row(0, 0, UIConstants.CONTROL_HEIGHT, this.post, this.fadeOut));
             else if (mode == 1) this.add(UI.row(0, 0, UIConstants.CONTROL_HEIGHT, this.pre, this.fadeIn));
             else if (mode == 2) this.add(UI.row(0, 0, UIConstants.CONTROL_HEIGHT, this.post, this.fadeOut));
-            else this.add(this.editKeyframes);
+            else
+            {
+                this.ensureFactorTrack();
+                this.add(this.factor);
+            }
         }
 
         if (this.hasParent())
@@ -137,35 +160,34 @@ public class UIEnvelope extends UIElement
 
     public void initiate()
     {
-        this.channel.view.resetView();
-
-        TimeUtilsClient.configure(this.fadeIn, 0);
-        TimeUtilsClient.configure(this.fadeOut, 0);
-
-        this.fillIntervals();
-    }
-
-    public void fillData()
-    {
-        Envelope envelope = this.get();
-
-        this.mode.setValue(envelope.enabled.get() ? MODES[envelope.mode.get()] + 1 : 0);
-        this.fillIntervals();
-        this.channel.setChannel(envelope.channel, Colors.ACTIVE);
-
-        this.rebuild();
-    }
-
-    private void fillIntervals()
-    {
-        Envelope envelope = this.get();
-
-        this.fadeIn.setValue(TimeUtils.toTime(envelope.fadeIn.get().intValue()));
-        this.fadeOut.setValue(TimeUtils.toTime(envelope.fadeOut.get().intValue()));
+        this.fadeIn.values(1.0D).limit(0, Double.POSITIVE_INFINITY, true);
+        this.fadeOut.values(1.0D).limit(0, Double.POSITIVE_INFINITY, true);
     }
 
     public Envelope get()
     {
         return this.panel.clip.envelope;
+    }
+
+    /**
+     * Reconcile the mode picker and the mode-dependent rows against the envelope
+     * values before the children render (mutating the tree mid-iteration isn't
+     * safe, so this can't live in a display view). Covers the mode callback's own
+     * edits, undo/redo and multi-clip edits alike.
+     */
+    @Override
+    public void render(UIContext context)
+    {
+        Envelope envelope = this.get();
+        int index = envelope.enabled.get() ? MODES[envelope.mode.get()] + 1 : 0;
+
+        if (index != this.builtIndex)
+        {
+            this.builtIndex = index;
+            this.mode.setValue(index);
+            this.rebuild();
+        }
+
+        super.render(context);
     }
 }

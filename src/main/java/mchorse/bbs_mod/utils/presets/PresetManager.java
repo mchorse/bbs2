@@ -4,6 +4,8 @@ import mchorse.bbs_mod.BBSMod;
 import mchorse.bbs_mod.data.DataToString;
 import mchorse.bbs_mod.data.types.BaseType;
 import mchorse.bbs_mod.data.types.MapType;
+import mchorse.bbs_mod.utils.presets.converters.IPresetConverter;
+import mchorse.bbs_mod.utils.presets.converters.PoseKeyframesConverter;
 
 import java.io.File;
 import java.io.IOException;
@@ -20,12 +22,13 @@ public class PresetManager
     public static final PresetManager PARTICLE_LAYOUTS = new PresetManager(BBSMod.getSettingsPath("presets/particle_layouts"));
     public static final PresetManager BODY_PARTS = new PresetManager(BBSMod.getSettingsPath("presets/body_parts"));
     public static final PresetManager TEXTURES = new PresetManager(BBSMod.getSettingsPath("presets/textures"));
-    public static final PresetManager KEYFRAMES = new PresetManager(BBSMod.getSettingsPath("presets/keyframes"));
+    public static final PresetManager KEYFRAMES = new PresetManager(BBSMod.getSettingsPath("presets/keyframes")).converters(new PoseKeyframesConverter());
     public static final PresetManager GUNS = new PresetManager(BBSMod.getSettingsPath("presets/guns"));
     public static final PresetManager ANIMATION_STATES = new PresetManager(BBSMod.getSettingsPath("presets/animation_states"));
 
     private final File folder;
     private final Path rootPath;
+    private final List<IPresetConverter> converters = new ArrayList<>();
 
     public PresetManager(File folder)
     {
@@ -46,9 +49,34 @@ public class PresetManager
         this.rootPath = p;
     }
 
+    public PresetManager converters(IPresetConverter... converters)
+    {
+        this.converters.addAll(Arrays.asList(converters));
+
+        return this;
+    }
+
     public File getFolder()
     {
         return this.folder;
+    }
+
+    public MapType convert(MapType data)
+    {
+        if (data == null)
+        {
+            return null;
+        }
+
+        for (IPresetConverter converter : this.converters)
+        {
+            if (converter.isOld(data))
+            {
+                data = converter.convert(data);
+            }
+        }
+
+        return data;
     }
 
     public MapType load(String id)
@@ -66,7 +94,7 @@ public class PresetManager
 
             if (read.isMap())
             {
-                return read.asMap();
+                return this.convert(read.asMap());
             }
         }
         catch (Exception e)
@@ -163,9 +191,6 @@ public class PresetManager
         return keys;
     }
 
-    /**
-     * Joins cwd and a segment with {@code /} (preset id path).
-     */
     public static String joinRelative(String cwd, String name)
     {
         return cwd.isEmpty() ? name : cwd + "/" + name;

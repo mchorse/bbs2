@@ -117,9 +117,6 @@ public class BOBJModel implements IModel
             if (transform.fix > 0F)
             {
                 bone.transform.lerp(Transform.DEFAULT, transform.fix);
-
-                /* fix blends toward rest, so a composed orientation from earlier layers no longer applies —
-                 * drop it and let composeOrient below re-seed from the fix-lerped euler. */
                 bone.orient = null;
             }
 
@@ -128,15 +125,8 @@ public class BOBJModel implements IModel
             bone.transform.translate.add(transform.translate);
             bone.transform.scale.add(transform.scale).sub(1, 1, 1);
             bone.transform.rotate.add(transform.rotate);
-            bone.transform.rotate2.add(transform.rotate2);
-
-            /* Compose the pose rotation into the orientation quaternion (radians, rotate then rotate2). */
+            /* Compose the pose rotation into the orientation quaternion (radians). */
             Quaternionf delta = Matrices.toQuaternionZYXRadians(transform.rotate.x, transform.rotate.y, transform.rotate.z);
-
-            if (transform.rotate2.x != 0F || transform.rotate2.y != 0F || transform.rotate2.z != 0F)
-            {
-                delta.mul(Matrices.toQuaternionZYXRadians(transform.rotate2.x, transform.rotate2.y, transform.rotate2.z));
-            }
 
             bone.composeOrient(delta);
         }
@@ -198,12 +188,6 @@ public class BOBJModel implements IModel
     }
 
     @Override
-    public Collection<BOBJBone> getAllBOBJBones()
-    {
-        return Collections.unmodifiableList(this.armature.orderedBones);
-    }
-
-    @Override
     public Collection<String> getAdjacentGroups(String groupName)
     {
         List<String> groups = new ArrayList<>();
@@ -256,6 +240,14 @@ public class BOBJModel implements IModel
         BOBJBone bone = this.armature.bones.get(key);
 
         return bone == null ? "" : bone.parent;
+    }
+
+    @Override
+    public String getGroupDisplayName(String key)
+    {
+        BOBJBone bone = this.armature.bones.get(key);
+
+        return bone == null || bone.displayName == null ? key : bone.displayName;
     }
 
     @Override

@@ -1,8 +1,11 @@
 package mchorse.bbs_mod.ui.framework.elements.input.text;
 
+import mchorse.bbs_mod.BBSColors;
 import mchorse.bbs_mod.graphics.window.Window;
 import mchorse.bbs_mod.l10n.keys.IKey;
 import mchorse.bbs_mod.ui.framework.UIContext;
+import mchorse.bbs_mod.ui.framework.elements.bindings.IBinding;
+import mchorse.bbs_mod.ui.framework.elements.bindings.Sync;
 import mchorse.bbs_mod.ui.framework.elements.utils.ITextColoring;
 import mchorse.bbs_mod.ui.utils.UIConstants;
 import mchorse.bbs_mod.utils.Patterns;
@@ -108,6 +111,34 @@ public class UITextbox extends UIBaseTextbox implements ITextColoring
 
         this.textbox.setText(text);
         this.textbox.moveCursorToStart();
+    }
+
+    /** Bind this textbox to a string property (see UITrackpad.bind for the contract). */
+    public UITextbox bind(IBinding<String> binding)
+    {
+        return this.bind(binding, null);
+    }
+
+    public UITextbox bind(IBinding<String> binding, Runnable afterCommit)
+    {
+        this.callback = (s) ->
+        {
+            binding.commit(s);
+
+            if (afterCommit != null)
+            {
+                afterCommit.run();
+            }
+        };
+
+        this.accent(binding::accent);
+
+        Sync<String> display = new Sync<>(binding, () -> this.textbox.isFocused(), this::setText);
+
+        this.add(display);
+        display.refresh();
+
+        return this;
     }
 
     @Override
@@ -218,7 +249,13 @@ public class UITextbox extends UIBaseTextbox implements ITextColoring
     public void render(UIContext context)
     {
         this.requestTextCursor(context);
+
+        /* Keyframe accent: wash the fill toward the bound property's state (NONE leaves it as-is). */
+        this.textbox.setSurface(this.getAccent().wash(BBSColors.inputSurface()));
         this.textbox.render(context);
+
+        /* Keyframe accent: outer border paired with the fill wash. */
+        this.renderAccentBorder(context);
 
         this.renderLockedArea(context);
 

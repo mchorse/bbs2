@@ -76,16 +76,6 @@ public class Line <T>
         return compiled;
     }
 
-    private Vector2f getClosest(Vector2f a, Vector2f b, Vector2f ref)
-    {
-        return ref.distanceSquared(a) < ref.distanceSquared(b) ? a : b;
-    }
-
-    private Vector2f getFurthest(Vector2f a, Vector2f b, Vector2f ref)
-    {
-        return ref.distanceSquared(a) > ref.distanceSquared(b) ? a : b;
-    }
-
     private LinePoint<T> getPoint(int i)
     {
         if (i < 0 || i >= points.size())

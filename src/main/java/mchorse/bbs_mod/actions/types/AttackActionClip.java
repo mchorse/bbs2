@@ -34,7 +34,7 @@ public class AttackActionClip extends ActionClip
             return;
         }
 
-        this.applyPositionRotation(player, replay, tick);
+        this.applyPositionRotation(player, film, replay, tick);
 
         double distance = 6D;
         HitResult blockHit = player.raycast(distance, 1F, false);

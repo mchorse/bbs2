@@ -68,13 +68,8 @@ public class UITextureManagerPanel extends UIDashboardPanel
 
         this.picker = new UITexturePicker(null).cantBeClosed();
         this.picker.full(this);
-        this.picker.fill(null);
+        this.picker.fill(Link.assets("textures/icons.png"));
 
         this.add(this.picker);
-    }
-
-    public Link getLink()
-    {
-        return this.picker.current;
     }
 }

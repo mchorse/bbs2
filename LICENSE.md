@@ -1,5 +1,7 @@
-Copyright 2025 McHorse
+Copyright 2025-2026 McHorse
 Copyright 2026 Wemppy
+Copyright 2026 qualet
+Copyright 2026 ElGatoPro300
 
 Permission is hereby granted, free of charge, to any person obtaining a copy of this software and associated documentation files (the “Software”), to deal in the Software without restriction, including without limitation the rights to use, copy, modify, merge, publish, distribute, sublicense, and/or sell copies of the Software, and to permit persons to whom the Software is furnished to do so, subject to the following conditions:
 

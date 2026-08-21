@@ -19,8 +19,6 @@ import mchorse.bbs_mod.graphics.window.Window;
 import mchorse.bbs_mod.settings.ui.UISettingsOverlayPanel;
 import mchorse.bbs_mod.ui.Keys;
 import mchorse.bbs_mod.ui.UIKeys;
-import mchorse.bbs_mod.ui.dashboard.panels.UIDashboardPanels;
-import mchorse.bbs_mod.ui.film.controller.UIMotionPathContextMenu;
 import mchorse.bbs_mod.ui.film.controller.UIOnionSkinContextMenu;
 import mchorse.bbs_mod.ui.film.controller.UIFilmController;
 import mchorse.bbs_mod.ui.film.utils.UICameraUtils;
@@ -32,9 +30,9 @@ import mchorse.bbs_mod.ui.framework.elements.overlay.UIMessageFolderOverlayPanel
 import mchorse.bbs_mod.ui.framework.elements.overlay.UIMessageOverlayPanel;
 import mchorse.bbs_mod.ui.framework.elements.overlay.UIOverlay;
 import mchorse.bbs_mod.ui.framework.elements.utils.EventPropagation;
+import mchorse.bbs_mod.ui.utility.UIFFMpegOverlayPanel;
 import mchorse.bbs_mod.ui.utils.Area;
 import mchorse.bbs_mod.ui.utils.UI;
-import mchorse.bbs_mod.ui.utils.UIUtils;
 import mchorse.bbs_mod.ui.utils.icons.Icons;
 import mchorse.bbs_mod.ui.utils.keys.KeyCodes;
 import mchorse.bbs_mod.utils.Direction;
@@ -65,13 +63,14 @@ public class UIFilmPreview extends UIElement
     public UIElement icons;
 
     public UIIcon onionSkin;
-    public UIIcon motionPath;
     public UIIcon plause;
     public UIIcon teleport;
     public UIIcon flight;
     public UIIcon control;
     public UIIcon perspective;
     public UIIcon recordReplay;
+    public UIIcon autoKey;
+    public UIIcon multiEdit;
     public UIIcon recordVideo;
 
     public UIFilmPreview(UIFilmPanel filmPanel)
@@ -85,8 +84,7 @@ public class UIFilmPreview extends UIElement
         /* Preview buttons */
         this.onionSkin = new UIIcon(Icons.ONION_SKIN, (b) -> this.openOnionSkin());
         this.onionSkin.tooltip(UIKeys.FILM_CONTROLLER_ONION_SKIN_TITLE);
-        this.motionPath = new UIIcon(Icons.CURVES, (b) -> this.openMotionPath());
-        this.motionPath.tooltip(UIKeys.FILM_CONTROLLER_MOTION_PATH_TITLE);
+        this.onionSkin.highlight(() -> this.panel.getController().getOnionSkin().enabled.get() ? Direction.BOTTOM : null);
         this.plause = new UIIcon(() -> this.panel.isRunning() ? Icons.PAUSE : Icons.PLAY, (b) -> this.panel.togglePlayback());
         this.plause.tooltip(UIKeys.CAMERA_EDITOR_KEYS_EDITOR_PLAUSE);
         this.plause.context((menu) ->
@@ -145,8 +143,10 @@ public class UIFilmPreview extends UIElement
         });
         this.flight = new UIIcon(Icons.PLANE, (b) -> this.panel.toggleFlight());
         this.flight.tooltip(UIKeys.CAMERA_EDITOR_KEYS_MODES_FLIGHT);
+        this.flight.highlight(() -> this.panel.isFlying() ? Direction.BOTTOM : null);
         this.control = new UIIcon(Icons.POSE, (b) -> this.panel.getController().toggleControl());
         this.control.tooltip(UIKeys.FILM_CONTROLLER_KEYS_TOGGLE_CONTROL);
+        this.control.highlight(() -> this.panel.getController().isControlling() ? Direction.BOTTOM : null);
         this.perspective = new UIIcon(this.panel.getController()::getOrbitModeIcon, (b) -> this.panel.getController().toggleOrbitMode());
         this.perspective.tooltip(UIKeys.FILM_CONTROLLER_KEYS_CHANGE_CAMERA_MODE);
         this.perspective.context((menu) ->
@@ -161,13 +161,13 @@ public class UIFilmPreview extends UIElement
         });
         this.recordReplay = new UIIcon(Icons.SPHERE, (b) -> this.panel.getController().pickRecording());
         this.recordReplay.tooltip(UIKeys.FILM_REPLAY_RECORD);
-        this.recordReplay.context((menu) ->
-        {
-            menu.action(Icons.DOWNLOAD, UIKeys.FILM_CONTROLLER_KEYS_TOGGLE_INSTANT_KEYFRAMES, this.panel.getController().isInstantKeyframes(), () ->
-            {
-                this.panel.getController().toggleInstantKeyframes();
-            });
-        });
+        this.recordReplay.highlight(() -> this.panel.getController().isRecording() ? Direction.BOTTOM : null);
+        this.autoKey = new UIIcon(Icons.DIAMOND, (b) -> this.panel.toggleAutoKey());
+        this.autoKey.tooltip(UIKeys.FILM_CONTROLLER_AUTO_KEY);
+        this.autoKey.highlight(() -> this.panel.isAutoKey() ? Direction.BOTTOM : null);
+        this.multiEdit = new UIIcon(Icons.LIST, (b) -> this.panel.toggleMultiEdit());
+        this.multiEdit.tooltip(UIKeys.FILM_CONTROLLER_MULTI_EDIT);
+        this.multiEdit.highlight(() -> this.panel.isMultiEdit() ? Direction.BOTTOM : null);
         this.recordVideo = new UIIcon(Icons.VIDEO_CAMERA, (b) ->
         {
             if (this.panel.checkShowNoCamera())
@@ -177,13 +177,7 @@ public class UIFilmPreview extends UIElement
 
             if (!FFMpegUtils.checkFFMPEG())
             {
-                UIMessageOverlayPanel panel = new UIMessageOverlayPanel(UIKeys.GENERAL_WARNING, UIKeys.GENERAL_FFMPEG_ERROR_DESCRIPTION);
-                UIIcon guide = new UIIcon(Icons.HELP, (bb) -> UIUtils.openWebLink(UIKeys.GENERAL_FFMPEG_ERROR_GUIDE_LINK.get()));
-
-                guide.tooltip(UIKeys.GENERAL_FFMPEG_ERROR_GUIDE, Direction.LEFT);
-                panel.icons.add(guide);
-
-                UIOverlay.addOverlay(this.getContext(), panel);
+                UIFFMpegOverlayPanel.open(this.getContext());
 
                 return;
             }
@@ -196,6 +190,7 @@ public class UIFilmPreview extends UIElement
             });
         });
         this.recordVideo.tooltip(UIKeys.CAMERA_TOOLTIPS_RECORD);
+        this.recordVideo.highlight(() -> this.panel.recorder.isRecording() ? Direction.BOTTOM : null);
         this.recordVideo.context((menu) ->
         {
             menu.action(Icons.CAMERA, UIKeys.FILM_SCREENSHOT, () ->
@@ -231,7 +226,7 @@ public class UIFilmPreview extends UIElement
                 UISettingsOverlayPanel panel = new UISettingsOverlayPanel();
 
                 panel.showCategory("bbs", "video");
-                UIOverlay.addOverlay(this.getContext(), panel, 430, 380);
+                UIOverlay.addOverlay(this.getContext(), panel);
             });
 
             menu.action(Icons.VIDEO_CAMERA, UIKeys.FILM_RENDER_QUEUE, this::exportQueueFromTabs);
@@ -242,18 +237,20 @@ public class UIFilmPreview extends UIElement
             });
         });
 
-        this.icons.add(this.onionSkin, this.motionPath, this.plause, this.teleport, this.flight, this.control, this.perspective, this.recordReplay, this.recordVideo);
+        /* Help entries (see UIHelp) */
+        this.onionSkin.helpKey("film.preview.onion_skin");
+        this.control.helpKey("film.preview.control");
+        this.perspective.helpKey("film.preview.camera_modes");
+        this.recordReplay.helpKey("film.preview.record_replay");
+        this.recordVideo.helpKey("film.preview.record_video");
+
+        this.icons.add(this.onionSkin, this.autoKey, this.multiEdit, this.plause, this.teleport, this.flight, this.control, this.perspective, this.recordReplay, this.recordVideo);
         this.add(this.icons);
     }
 
     public void openOnionSkin()
     {
         this.getContext().replaceContextMenu(new UIOnionSkinContextMenu(this.panel, this.panel.getController().getOnionSkin()));
-    }
-
-    public void openMotionPath()
-    {
-        this.getContext().replaceContextMenu(new UIMotionPathContextMenu(this.panel, this.panel.getController().getMotionPath()));
     }
 
     private void exportQueueFromTabs()
@@ -265,13 +262,7 @@ public class UIFilmPreview extends UIElement
 
         if (!FFMpegUtils.checkFFMPEG())
         {
-            UIMessageOverlayPanel panel = new UIMessageOverlayPanel(UIKeys.GENERAL_WARNING, UIKeys.GENERAL_FFMPEG_ERROR_DESCRIPTION);
-            UIIcon guide = new UIIcon(Icons.HELP, (bb) -> UIUtils.openWebLink(UIKeys.GENERAL_FFMPEG_ERROR_GUIDE_LINK.get()));
-
-            guide.tooltip(UIKeys.GENERAL_FFMPEG_ERROR_GUIDE, Direction.LEFT);
-            panel.icons.add(guide);
-
-            UIOverlay.addOverlay(this.getContext(), panel);
+            UIFFMpegOverlayPanel.open(this.getContext());
 
             return;
         }
@@ -413,7 +404,7 @@ public class UIFilmPreview extends UIElement
 
         this.panel.getController().renderHUD(context, area);
 
-        if (this.panel.replayEditor.isVisible() && BBSSettings.audioWaveformVisibleInPreview.get())
+        if (this.panel.isReplayMode() && BBSSettings.audioWaveformVisibleInPreview.get())
         {
             RunnerCameraController runner = this.panel.getRunner();
             int w = (int) (area.w * BBSSettings.audioWaveformWidth.get());
@@ -445,15 +436,9 @@ public class UIFilmPreview extends UIElement
         Area a = this.icons.area;
 
         /* Render icon bar */
-        int barShade = BBSSettings.isLightTheme() ? (Colors.A50 | 0xFFFFFF) : Colors.A50;
+        int barShade = Colors.A50;
         context.batcher.gradientVBox(a.x, a.y, a.ex(), a.ey(), 0, barShade);
 
-        if (this.panel.isFlying()) UIDashboardPanels.renderHighlight(context.batcher, this.flight.area, Direction.BOTTOM);
-        if (this.panel.getController().isControlling()) UIDashboardPanels.renderHighlight(context.batcher, this.control.area, Direction.BOTTOM);
-        if (this.panel.getController().isRecording()) UIDashboardPanels.renderHighlight(context.batcher, this.recordReplay.area, Direction.BOTTOM);
-        if (this.panel.recorder.isRecording()) UIDashboardPanels.renderHighlight(context.batcher, this.recordVideo.area, Direction.BOTTOM);
-        if (this.panel.getController().getOnionSkin().enabled.get()) UIDashboardPanels.renderHighlight(context.batcher, this.onionSkin.area, Direction.BOTTOM);
-        if (this.panel.getController().getMotionPath().enabled.get()) UIDashboardPanels.renderHighlight(context.batcher, this.motionPath.area, Direction.BOTTOM);
         if (this.panel.getController().isControlling())
         {
             String s = UIKeys.FILM_CONTROLLER_CONTROL_MODE_TOOLTIP.format(KeyCodes.getName(Keys.FILM_CONTROLLER_TOGGLE_CONTROL.getMainKey())).get();
@@ -475,7 +460,7 @@ public class UIFilmPreview extends UIElement
 
         stack.pushMatrix();
 
-        stack.mul(context.batcher.getContext().getMatrices().peek().getPositionMatrix());
+        stack.mul(context.batcher.getMatrix());
         stack.translate(area.x + 16, area.ey() - 12, 0F);
         stack.rotate(RotationAxis.NEGATIVE_X.rotationDegrees(mcCamera.getPitch()));
         stack.rotate(RotationAxis.POSITIVE_Y.rotationDegrees(mcCamera.getYaw()));

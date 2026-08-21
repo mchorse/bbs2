@@ -1,23 +1,21 @@
 package mchorse.bbs_mod.ui.forms.editors.panels.widgets;
 
+import mchorse.bbs_mod.BBSColors;
 import mchorse.bbs_mod.BBSSettings;
-import mchorse.bbs_mod.forms.CustomVertexConsumerProvider;
-import mchorse.bbs_mod.forms.FormUtilsClient;
 import mchorse.bbs_mod.ui.UIKeys;
 import mchorse.bbs_mod.ui.framework.UIContext;
 import mchorse.bbs_mod.ui.framework.elements.UIElement;
 import mchorse.bbs_mod.ui.framework.elements.overlay.UIOverlay;
+import mchorse.bbs_mod.ui.framework.elements.utils.KeyframeAccent;
 import mchorse.bbs_mod.ui.utils.UIConstants;
 import mchorse.bbs_mod.ui.utils.UIUtils;
 import mchorse.bbs_mod.ui.utils.icons.Icons;
 import mchorse.bbs_mod.utils.colors.Colors;
 import net.minecraft.block.BlockState;
 import net.minecraft.block.Blocks;
-import net.minecraft.client.util.math.MatrixStack;
 import net.minecraft.item.Item;
 import net.minecraft.item.ItemStack;
 import net.minecraft.item.Items;
-import com.mojang.blaze3d.systems.RenderSystem;
 
 import java.util.function.Consumer;
 
@@ -58,7 +56,7 @@ public class UIBlockStateEditor extends UIElement
             }, this.blockState);
 
             panel.onClose((a) -> this.opened = false);
-            UIOverlay.addOverlay(this.getContext(), panel, 0.5F, 0.75F);
+            UIOverlay.addOverlay(this.getContext(), panel);
             UIUtils.playClick();
 
             return true;
@@ -72,6 +70,12 @@ public class UIBlockStateEditor extends UIElement
         this.blockState = blockState == null ? Blocks.AIR.getDefaultState() : blockState;
     }
 
+    /** Whether the block picker overlay is currently open off this slot. */
+    public boolean isOpened()
+    {
+        return this.opened;
+    }
+
     private void acceptBlockState(BlockState blockState)
     {
         this.blockState = blockState == null ? Blocks.AIR.getDefaultState() : blockState;
@@ -82,28 +86,40 @@ public class UIBlockStateEditor extends UIElement
         }
     }
 
+    public static void renderBlockState(UIContext context, BlockState blockState, int x, int y)
+    {
+        if (blockState == null)
+        {
+            return;
+        }
+
+        UIItemStack.renderItemStack(context, new ItemStack(blockState.getBlock().asItem()), x, y);
+    }
+
     @Override
     public void render(UIContext context)
     {
-        int border = this.opened ? Colors.A100 | BBSSettings.primaryColor.get() : Colors.WHITE;
+        KeyframeAccent accent = this.getAccent();
 
-        context.batcher.box(this.area.x, this.area.y, this.area.ex(), this.area.ey(), border);
-        context.batcher.box(this.area.x + 1, this.area.y + 1, this.area.ex() - 1, this.area.ey() - 1, -3750202);
+        /* Match the trackpad's input styling: a flat fill of the shared input surface tone
+         * (washed by the keyframe accent), instead of the old bright vanilla-slot gray. */
+        this.area.render(context.batcher, accent.wash(BBSColors.inputSurface()));
 
-        ItemStack stack = new ItemStack(this.blockState.getBlock().asItem());
+        renderBlockState(context, this.blockState, this.area.mx() - 8, this.area.my() - 8);
 
-        if (!stack.isEmpty())
+        /* Framing outline: a soft white edge by default, brightening while hovered, and the
+         * primary color while the block picker overlay is open. */
+        if (this.opened || this.area.isInside(context))
         {
-            MatrixStack matrices = context.batcher.getContext().getMatrices();
-            CustomVertexConsumerProvider consumers = FormUtilsClient.getProvider();
+            int outline = this.opened
+                ? Colors.opaque(BBSSettings.primaryColor.get())
+                : Colors.setA(Colors.WHITE, 0.2F);
 
-            matrices.push();
-            consumers.setUI(true);
-            context.batcher.getContext().drawItem(stack, this.area.mx() - 8, this.area.my() - 8);
-            context.batcher.getContext().drawItemInSlot(context.batcher.getFont().getRenderer(), stack, this.area.mx() - 8, this.area.my() - 8);
-            consumers.setUI(false);
-            matrices.pop();
+            context.batcher.outline(this.area.x, this.area.y, this.area.ex(), this.area.ey(), outline);
         }
+
+        /* Keyframe accent: outline the slot to pair with the fill wash (blue when animated, yellow on a keyframe). */
+        this.renderAccentBorder(context);
 
         super.render(context);
     }

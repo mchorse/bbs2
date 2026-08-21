@@ -23,7 +23,7 @@ public class SettingsBuilder
         this.settings = new Settings(icon, id, file);
     }
 
-    public Settings getConfig()
+    public Settings getSettings()
     {
         return this.settings;
     }
@@ -53,7 +53,7 @@ public class SettingsBuilder
     {
         if (this.category == null)
         {
-            throw new IllegalStateException("A category must be created before any of the config options can created! Create a category by calling ConfigBuilder.category(String) method!");
+            throw new IllegalStateException("A category must be created before any of the settings options can created! Create a category by calling SettingsBuilder.category(String) method!");
         }
 
         this.category.add(value);

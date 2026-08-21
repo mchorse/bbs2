@@ -39,6 +39,12 @@ public class UIFolderOverlayPanel extends UIMessageBarOverlayPanel
     }
 
     @Override
+    public void applyDefaultSize()
+    {
+        this.w(320).h(0.8F);
+    }
+
+    @Override
     public void confirm()
     {
         if (this.callback != null)

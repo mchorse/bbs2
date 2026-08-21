@@ -7,9 +7,20 @@ import mchorse.bbs_mod.ui.utils.keys.KeyCombo;
 
 public class ValueKeyCombo extends BaseValueBasic<KeyCombo>
 {
+    private final KeyCombo defaultCombo;
+
     public ValueKeyCombo(String id, KeyCombo combo)
     {
         super(id, combo);
+
+        this.defaultCombo = new KeyCombo(combo.label);
+        this.defaultCombo.copy(combo);
+    }
+
+    @Override
+    public void reset()
+    {
+        this.set(this.defaultCombo);
     }
 
     @Override

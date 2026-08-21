@@ -48,14 +48,6 @@ public class UIButton extends UIClickable<UIButton> implements ITextColoring
         return this;
     }
 
-    public UIButton textColor(int color, boolean shadow)
-    {
-        this.textColor = color;
-        this.textShadow = shadow;
-
-        return this;
-    }
-
     public UIButton background(boolean background)
     {
         this.background = background;
@@ -90,6 +82,9 @@ public class UIButton extends UIClickable<UIButton> implements ITextColoring
         {
             context.batcher.bevelBox(this.area.x, this.area.y, this.area.ex(), this.area.ey(), color | Colors.A100, true, false);
         }
+
+        this.renderAccentOverlay(context);
+        this.renderAccentBorder(context);
 
         FontRenderer font = context.batcher.getFont();
         String label = font.limitToWidth(this.label.get(), this.area.w - 4);

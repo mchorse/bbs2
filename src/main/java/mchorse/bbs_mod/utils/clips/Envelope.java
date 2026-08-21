@@ -1,9 +1,10 @@
 package mchorse.bbs_mod.utils.clips;
 
-import mchorse.bbs_mod.BBSSettings;
 import mchorse.bbs_mod.data.types.BaseType;
 import mchorse.bbs_mod.data.types.MapType;
+import mchorse.bbs_mod.settings.values.base.BaseKeyframeFactoryValue;
 import mchorse.bbs_mod.settings.values.numeric.ValueBoolean;
+import mchorse.bbs_mod.settings.values.numeric.ValueDouble;
 import mchorse.bbs_mod.settings.values.numeric.ValueFloat;
 import mchorse.bbs_mod.settings.values.core.ValueGroup;
 import mchorse.bbs_mod.settings.values.numeric.ValueInt;
@@ -16,9 +17,13 @@ import mchorse.bbs_mod.utils.keyframes.factories.KeyframeFactories;
 
 public class Envelope extends ValueGroup
 {
+    public static final int MODE_NORMAL = 0;
+    public static final int MODE_FADE_IN = 1;
+    public static final int MODE_FADE_OUT = 2;
+    public static final int MODE_FACTOR = 3;
+
     public final ValueBoolean enabled = new ValueBoolean("enabled");
-    /** 0 = normal, 1 = fade in, 2 = fade out, 3 = keyframes */
-    public final ValueInt mode = new ValueInt("mode", 0, 0, 3);
+    public final ValueInt mode = new ValueInt("mode", 0, MODE_NORMAL, MODE_FACTOR);
 
     public final ValueFloat fadeIn = new ValueFloat("fadeIn", 10F);
     public final ValueFloat fadeOut = new ValueFloat("fadeOut", 10F);
@@ -26,7 +31,7 @@ public class Envelope extends ValueGroup
     public final Interpolation pre = new Interpolation("pre", Interpolations.MAP);
     public final Interpolation post = new Interpolation("post", Interpolations.MAP);
 
-    public final KeyframeChannel<Double> channel = new KeyframeChannel<>("channel", KeyframeFactories.DOUBLE);
+    public final ValueDouble factor = new ValueDouble("factor", 1D);
 
     public Envelope(String id)
     {
@@ -38,10 +43,7 @@ public class Envelope extends ValueGroup
         this.add(this.fadeOut);
         this.add(this.pre);
         this.add(this.post);
-        this.add(this.channel);
-
-        this.channel.insert(0, 0D);
-        this.channel.insert(BBSSettings.getDefaultDuration(), 1D);
+        this.add(this.factor);
     }
 
     public float getStartX(int duration)
@@ -51,8 +53,8 @@ public class Envelope extends ValueGroup
 
     public float getStartDuration(int duration)
     {
-        if (this.mode.get() == 1) return this.fadeIn.get() <= 0 ? duration : this.fadeIn.get();
-        else if (this.mode.get() == 2) return 0;
+        if (this.mode.get() == MODE_FADE_IN) return this.fadeIn.get() <= 0 ? duration : this.fadeIn.get();
+        else if (this.mode.get() == MODE_FADE_OUT) return 0;
 
         return this.fadeIn.get();
     }
@@ -64,8 +66,8 @@ public class Envelope extends ValueGroup
 
     public float getEndDuration(int duration)
     {
-        if (this.mode.get() == 1) return duration;
-        else if (this.mode.get() == 2) return duration - (this.fadeOut.get() <= 0 ? duration : this.fadeOut.get());
+        if (this.mode.get() == MODE_FADE_IN) return duration;
+        else if (this.mode.get() == MODE_FADE_OUT) return duration - (this.fadeOut.get() <= 0 ? duration : this.fadeOut.get());
 
         return duration - this.fadeOut.get();
     }
@@ -84,12 +86,9 @@ public class Envelope extends ValueGroup
     {
         float envelope = 0;
 
-        if (this.mode.get() == 3)
+        if (this.mode.get() == MODE_FACTOR)
         {
-            if (!this.channel.isEmpty())
-            {
-                envelope = this.channel.interpolate(tick).floatValue();
-            }
+            envelope = this.factor.evaluateAt(tick).floatValue();
         }
         else
         {
@@ -107,7 +106,10 @@ public class Envelope extends ValueGroup
         this.fadeIn.set(0F);
         original.envelope.fadeOut.set(0F);
 
-        this.channel.moveX(-offset);
+        if (this.factor.isAnimated())
+        {
+            this.factor.getTrack().moveX(-offset);
+        }
     }
 
     @Override
@@ -131,6 +133,19 @@ public class Envelope extends ValueGroup
             if (map.getBool("keyframes"))
             {
                 this.mode.set(3);
+            }
+
+            /* Migrate the old standalone keyframe channel into the factor's embedded track */
+            if (map.has("channel") && !this.factor.hasTrack())
+            {
+                KeyframeChannel<Double> track = new KeyframeChannel<>(BaseKeyframeFactoryValue.TRACK_ID, KeyframeFactories.DOUBLE);
+
+                track.fromData(map.get("channel"));
+
+                if (!track.isEmpty())
+                {
+                    this.factor.createTrack().copyKeyframes(track);
+                }
             }
         }
     }

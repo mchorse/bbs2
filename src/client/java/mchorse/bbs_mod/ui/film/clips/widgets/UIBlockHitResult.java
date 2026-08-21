@@ -1,6 +1,8 @@
 package mchorse.bbs_mod.ui.film.clips.widgets;
 
 import mchorse.bbs_mod.actions.values.ValueBlockHitResult;
+import mchorse.bbs_mod.camera.data.Point;
+import mchorse.bbs_mod.film.Film;
 import mchorse.bbs_mod.graphics.window.Window;
 import mchorse.bbs_mod.ui.UIKeys;
 import mchorse.bbs_mod.ui.film.IUIClipsDelegate;
@@ -114,11 +116,15 @@ public class UIBlockHitResult
 
                 if (result instanceof BlockHitResult bhr && result.getType() == HitResult.Type.BLOCK)
                 {
+                    /* The crosshair block is world space; the hit is stored
+                     * relative to the film's relative coordinates */
                     BlockPos pos = bhr.getBlockPos();
+                    Film film = this.editor.getFilm();
+                    Point relative = film == null ? Point.ZERO : film.relativeCoordinates.get();
 
-                    this.editor.editMultiple(this.result.x, (x) -> x.set(pos.getX()));
-                    this.editor.editMultiple(this.result.y, (y) -> y.set(pos.getY()));
-                    this.editor.editMultiple(this.result.z, (z) -> z.set(pos.getZ()));
+                    this.editor.editMultiple(this.result.x, (x) -> x.set(pos.getX() - (int) Math.round(relative.x)));
+                    this.editor.editMultiple(this.result.y, (y) -> y.set(pos.getY() - (int) Math.round(relative.y)));
+                    this.editor.editMultiple(this.result.z, (z) -> z.set(pos.getZ() - (int) Math.round(relative.z)));
                     this.editor.fillData();
                 }
             });

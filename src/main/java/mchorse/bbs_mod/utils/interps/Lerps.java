@@ -39,18 +39,21 @@ public class Lerps
         return ((a * x + b) * x + c) * x + y1;
     }
 
-//    B-Spline interpolation
+    /**
+     * B-Spline, it's kind of like Hermite, but it doesn't guarantee to pass through the
+     * control points, which makes it way smoother and timid.
+     */
     public static double bSpline(double p0, double p1, double p2, double p3, double t)
     {
         double t2 = t * t;
         double t3 = t2 * t;
 
-        double w0 = (1 - 3*t + 3*t2 - t3) / 6f;
-        double w1 = (4       - 6*t2 + 3*t3) / 6f;
-        double w2 = (1 + 3*t + 3*t2 - 3*t3) / 6f;
-        double w3 = (t3) / 6f;
+        double w0 = (1 - 3 * t + 3 * t2 - t3) / 6F;
+        double w1 = (4 - 6 * t2 + 3 * t3) / 6F;
+        double w2 = (1 + 3 * t + 3 * t2 - 3 * t3) / 6F;
+        double w3 = t3 / 6F;
 
-        return w0*p0 + w1*p1 + w2*p2 + w3*p3;
+        return w0 * p0 + w1 * p1 + w2 * p2 + w3 * p3;
     }
 
     /**

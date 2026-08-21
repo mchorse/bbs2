@@ -1,9 +1,10 @@
 package mchorse.bbs_mod.utils.clips;
 
-import mchorse.bbs_mod.settings.values.numeric.ValueBoolean;
 import mchorse.bbs_mod.settings.values.core.ValueGroup;
-import mchorse.bbs_mod.settings.values.numeric.ValueInt;
 import mchorse.bbs_mod.settings.values.core.ValueString;
+import mchorse.bbs_mod.settings.values.numeric.ValueBoolean;
+import mchorse.bbs_mod.settings.values.numeric.ValueInt;
+import mchorse.bbs_mod.utils.MathUtils;
 
 public abstract class Clip extends ValueGroup
 {
@@ -38,6 +39,18 @@ public abstract class Clip extends ValueGroup
         return tick >= offset && tick < offset + this.duration.get();
     }
 
+    public boolean isInside(Clip clip)
+    {
+        return this.isInside(clip.tick.get(), clip.duration.get());
+    }
+
+    public boolean isInside(int tick, int duration)
+    {
+        int thisTick = this.tick.get();
+
+        return MathUtils.isInside(thisTick, thisTick + this.duration.get(), tick, tick + duration);
+    }
+
     public void shift(double dx, double dy, double dz)
     {}
 
@@ -55,9 +68,6 @@ public abstract class Clip extends ValueGroup
 
     protected abstract Clip create();
 
-    /**
-     * Breakdown this fixture into another piece starting at given offset
-     */
     public Clip breakDown(int offset)
     {
         int duration = this.duration.get();

@@ -14,10 +14,6 @@ import java.text.SimpleDateFormat;
 import java.util.Date;
 import java.util.function.Supplier;
 
-/**
- * Base JSON manager which loads and saves different data
- * structures based upon Data API
- */
 public abstract class BaseManager <T extends ValueGroup> extends FolderManager<T>
 {
     protected IDataStorage storage = new JSONLikeStorage();

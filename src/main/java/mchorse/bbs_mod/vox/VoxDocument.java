@@ -16,31 +16,14 @@ import java.util.Stack;
 
 public class VoxDocument
 {
-    /**
-     * RGBA palette
-     */
     public int[] palette = VoxReader.DEFAULT_PALETTE;
 
-    /**
-     * List of all chunks
-     */
     public List<Vox> chunks = new ArrayList<>();
-
-    /**
-     * Nodes
-     */
     public List<VoxBaseNode> nodes = new ArrayList<>();
-
-    /**
-     * Nodes
-     */
     public List<VoxLayer> layers = new ArrayList<>();
 
     private int index;
 
-    /**
-     * Generate a list of nodes for easier limb generation
-     */
     public List<LimbNode> generate()
     {
         List<LimbNode> nodes = new ArrayList<>();
@@ -101,10 +84,12 @@ public class VoxDocument
             parentMat = new Matrix3f(matStack.peek());
             parentVec = new Vector3f(vecStack.peek());
 
-            Matrix3f mat = new Matrix3f(trans);
+            /* This node's translation happens within the parent's rotated frame */
+            Vector3f translation = trans.getTranslation(new Vector3f());
 
-            parentMat.mul(mat);
-            parentVec.add(new Vector3f(trans.getTranslation(new Vector3f())));
+            matStack.peek().transform(translation);
+            parentVec.add(translation);
+            parentMat.mul(new Matrix3f(trans));
         }
 
         matStack.push(parentMat);
@@ -122,16 +107,16 @@ public class VoxDocument
         }
         else if (child instanceof VoxShape)
         {
-            Matrix3f mat = matStack.pop();
-            Vector3f vec = vecStack.pop();
-
             if (!hidden)
             {
                 Vox chunk = this.chunks.get(((VoxShape) child).modelAttrs.get(0).id);
 
-                nodes.add(new LimbNode(chunk, mat, vec, name));
+                nodes.add(new LimbNode(chunk, parentMat, parentVec, name));
             }
         }
+
+        matStack.pop();
+        vecStack.pop();
     }
 
     public static class LimbNode

@@ -267,6 +267,54 @@ public class Keyframe <T> extends BaseValue
         if (keyframe.ry_m != null) this.ry_m = new ArrayList<>(keyframe.ry_m);
     }
 
+    public void swapContent(Keyframe<T> keyframe)
+    {
+        T value = this.value;
+        float duration = this.duration;
+        KeyframeShape shape = this.shape;
+        Color color = this.color;
+        float lx = this.lx;
+        float ly = this.ly;
+        float rx = this.rx;
+        float ry = this.ry;
+        List<Float> lxM = this.lx_m;
+        List<Float> lyM = this.ly_m;
+        List<Float> rxM = this.rx_m;
+        List<Float> ryM = this.ry_m;
+
+        this.value = keyframe.value;
+        this.duration = keyframe.duration;
+        this.shape = keyframe.shape;
+        this.color = keyframe.color;
+        this.lx = keyframe.lx;
+        this.ly = keyframe.ly;
+        this.rx = keyframe.rx;
+        this.ry = keyframe.ry;
+        this.lx_m = keyframe.lx_m;
+        this.ly_m = keyframe.ly_m;
+        this.rx_m = keyframe.rx_m;
+        this.ry_m = keyframe.ry_m;
+
+        keyframe.value = value;
+        keyframe.duration = duration;
+        keyframe.shape = shape;
+        keyframe.color = color;
+        keyframe.lx = lx;
+        keyframe.ly = ly;
+        keyframe.rx = rx;
+        keyframe.ry = ry;
+        keyframe.lx_m = lxM;
+        keyframe.ly_m = lyM;
+        keyframe.rx_m = rxM;
+        keyframe.ry_m = ryM;
+
+        Interpolation temp = new Interpolation("interp", Interpolations.MAP);
+
+        temp.copy(this.interp);
+        this.interp.copy(keyframe.interp);
+        keyframe.interp.copy(temp);
+    }
+
     @Override
     public boolean equals(Object obj)
     {

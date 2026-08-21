@@ -1,18 +1,24 @@
 package mchorse.bbs_mod.actions.types.chat;
 
-import mchorse.bbs_mod.actions.SuperFakePlayer;
 import mchorse.bbs_mod.actions.types.ActionClip;
 import mchorse.bbs_mod.film.Film;
 import mchorse.bbs_mod.film.replays.Replay;
+import mchorse.bbs_mod.forms.entities.IEntity;
 import mchorse.bbs_mod.settings.values.core.ValueString;
 import mchorse.bbs_mod.utils.StringUtils;
 import mchorse.bbs_mod.utils.clips.Clip;
-import net.minecraft.entity.LivingEntity;
-import net.minecraft.entity.player.PlayerEntity;
 import net.minecraft.text.Text;
+
+import java.util.function.Consumer;
 
 public class ChatActionClip extends ActionClip
 {
+    /**
+     * Callback assigned on the client side to post a message to the chat. It's
+     * done this way to avoid registering a client variant of the clip.
+     */
+    public static Consumer<Text> postMessageClient;
+
     public final ValueString message = new ValueString("message", "");
 
     public ChatActionClip()
@@ -21,11 +27,17 @@ public class ChatActionClip extends ActionClip
     }
 
     @Override
-    public void applyAction(LivingEntity actor, SuperFakePlayer player, Film film, Replay replay, int tick)
+    public boolean isClient()
     {
-        for (PlayerEntity entity : player.getWorld().getPlayers())
+        return true;
+    }
+
+    @Override
+    protected void applyClientAction(IEntity entity, Film film, Replay replay, int tick)
+    {
+        if (postMessageClient != null)
         {
-            entity.sendMessage(Text.literal(StringUtils.processColoredText(this.message.get())));
+            postMessageClient.accept(Text.literal(StringUtils.processColoredText(this.message.get())));
         }
     }
 

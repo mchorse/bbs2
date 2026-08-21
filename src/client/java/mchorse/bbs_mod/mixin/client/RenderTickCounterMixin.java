@@ -3,6 +3,7 @@ package mchorse.bbs_mod.mixin.client;
 import mchorse.bbs_mod.BBSModClient;
 import mchorse.bbs_mod.BBSSettings;
 import mchorse.bbs_mod.client.BBSRendering;
+import mchorse.bbs_mod.utils.ChunkRecordingSync;
 import mchorse.bbs_mod.utils.VideoRecorder;
 import net.minecraft.client.render.RenderTickCounter;
 import org.spongepowered.asm.mixin.Mixin;
@@ -70,6 +71,15 @@ public class RenderTickCounterMixin
                 this.tickDelta -= (float) i;
 
                 videoRecorder.serverTicks += i;
+
+                /* Wait for the server to simulate and load the chunks for the ticks we just
+                 * asked for before letting the client tick and render this frame, so terrain
+                 * is never captured while it's still streaming in. */
+                if (i > 0)
+                {
+                    ChunkRecordingSync.awaitServerChunks(videoRecorder);
+                }
+
                 BBSRendering.canRender = true;
 
                 info.setReturnValue(i);

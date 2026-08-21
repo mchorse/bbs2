@@ -7,7 +7,7 @@ import mchorse.bbs_mod.forms.entities.IEntity;
 import mchorse.bbs_mod.forms.forms.BodyPart;
 import mchorse.bbs_mod.forms.forms.Form;
 import mchorse.bbs_mod.forms.renderers.utils.MatrixCache;
-import mchorse.bbs_mod.settings.values.core.ValueTransform;
+import mchorse.bbs_mod.settings.values.base.BaseValueBasic;
 import mchorse.bbs_mod.ui.framework.UIContext;
 import mchorse.bbs_mod.ui.framework.elements.utils.FontRenderer;
 import mchorse.bbs_mod.ui.utils.keys.KeyCodes;
@@ -23,7 +23,6 @@ import net.minecraft.client.network.AbstractClientPlayerEntity;
 import net.minecraft.client.render.LightmapTextureManager;
 import net.minecraft.client.util.math.MatrixStack;
 import net.minecraft.util.Hand;
-import org.joml.Vector3f;
 import org.joml.Matrix4f;
 import org.joml.Vector3f;
 
@@ -50,6 +49,11 @@ public abstract class FormRenderer <T extends Form>
         return Collections.emptyList();
     }
 
+    public String getBoneDisplayName(String bone)
+    {
+        return bone;
+    }
+
     public final void renderUI(UIContext context, int x1, int y1, int x2, int y2)
     {
         Vector3f lightA = new Vector3f(0F, 1F, -0.2F).normalize();
@@ -57,30 +61,41 @@ public abstract class FormRenderer <T extends Form>
 
         RenderSystem.setupLevelDiffuseLighting(lightA, lightB);
 
-        this.renderInUI(context, x1, y1, x2, y2);
+        boolean previous = BaseValueBasic.isFreezingDuringUI();
 
-        FontRenderer font = context.batcher.getFont();
-        String name = this.form.name.get();
+        BaseValueBasic.setFreezeDuringUI(true);
 
-        if (!name.isEmpty())
+        try
         {
-            name = font.limitToWidth(name, x2 - x1 - 3);
+            this.renderInUI(context, x1, y1, x2, y2);
 
-            int w = font.getWidth(name);
+            FontRenderer font = context.batcher.getFont();
+            String name = this.form.name.get();
 
-            context.batcher.textCard(name, (x2 + x1 - w) / 2, y1 + 6, Colors.WHITE, Colors.ACTIVE | Colors.A50);
+            if (!name.isEmpty())
+            {
+                name = font.limitToWidth(name, x2 - x1 - 3);
+
+                int w = font.getWidth(name);
+
+                context.batcher.textCard(name, (x2 + x1 - w) / 2, y1 + 6, Colors.WHITE, Colors.ACTIVE | Colors.A50);
+            }
+
+            int keybind = this.form.hotkey.get();
+
+            if (keybind > 0)
+            {
+                name = KeyCodes.getName(keybind);
+                name = font.limitToWidth(name, x2 - x1 - 3);
+
+                int w = font.getWidth(name);
+
+                context.batcher.textCard(name, (x2 + x1 - w) / 2, y2 - 6 - font.getHeight(), Colors.WHITE, Colors.A50);
+            }
         }
-
-        int keybind = this.form.hotkey.get();
-
-        if (keybind > 0)
+        finally
         {
-            name = KeyCodes.getName(keybind);
-            name = font.limitToWidth(name, x2 - x1 - 3);
-
-            int w = font.getWidth(name);
-
-            context.batcher.textCard(name, (x2 + x1 - w) / 2, y2 - 6 - font.getHeight(), Colors.WHITE, Colors.A50);
+            BaseValueBasic.setFreezeDuringUI(previous);
         }
     }
 
@@ -172,31 +187,10 @@ public abstract class FormRenderer <T extends Form>
         Transform transform = new Transform();
 
         transform.copy(this.form.transform.get());
-        this.applyTransform(transform, this.form.transformOverlay.get());
-
-        for (ValueTransform t : this.form.additionalTransforms)
-        {
-            this.applyTransform(transform, t.get());
-        }
 
         return transform;
     }
 
-    private void applyTransform(Transform transform, Transform overlay)
-    {
-        transform.translate.add(overlay.translate);
-        transform.scale.add(overlay.scale).sub(1, 1, 1);
-        transform.rotate.add(overlay.rotate);
-        transform.rotate2.add(overlay.rotate2);
-    }
-
-    /**
-     * Form-local displacement of the form's origin from its rest pose this frame, used to drag the
-     * entity's shadow under the form's perceived position. The base form simply reports its own
-     * transform's translation (so transform keyframes shift the shadow); subclasses can override to
-     * add their own motion (e.g. {@link ModelFormRenderer} folds in anchor-bone root motion). The
-     * caller maps the result to world axes with the render target.
-     */
     public Vector3f getShadowDisplacement(IEntity entity, float transition)
     {
         MatrixStack stack = new MatrixStack();

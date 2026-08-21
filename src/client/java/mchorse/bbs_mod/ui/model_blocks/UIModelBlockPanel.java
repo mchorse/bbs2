@@ -1,11 +1,15 @@
 package mchorse.bbs_mod.ui.model_blocks;
 
 import com.mojang.blaze3d.systems.RenderSystem;
+import mchorse.bbs_mod.BBSColors;
 import mchorse.bbs_mod.BBSModClient;
 import mchorse.bbs_mod.BBSSettings;
 import mchorse.bbs_mod.blocks.entities.ModelBlockEntity;
 import mchorse.bbs_mod.blocks.entities.ModelProperties;
 import mchorse.bbs_mod.camera.CameraUtils;
+import mchorse.bbs_mod.camera.data.Angle;
+import mchorse.bbs_mod.camera.data.Point;
+import mchorse.bbs_mod.camera.data.Position;
 import mchorse.bbs_mod.client.BBSRendering;
 import mchorse.bbs_mod.client.BBSShaders;
 import mchorse.bbs_mod.forms.forms.Form;
@@ -21,16 +25,18 @@ import mchorse.bbs_mod.ui.dashboard.panels.UIDashboardPanel;
 import mchorse.bbs_mod.ui.forms.UIFormPalette;
 import mchorse.bbs_mod.ui.forms.UINestedEdit;
 import mchorse.bbs_mod.ui.forms.UIToggleEditorEvent;
+import mchorse.bbs_mod.ui.forms.editors.panels.widgets.UIItemStack;
 import mchorse.bbs_mod.ui.framework.UIBaseMenu;
 import mchorse.bbs_mod.ui.framework.UIContext;
 import mchorse.bbs_mod.ui.framework.elements.UIElement;
-import mchorse.bbs_mod.ui.framework.elements.UIScrollView;
-import mchorse.bbs_mod.ui.framework.elements.buttons.UIToggle;
+import mchorse.bbs_mod.ui.framework.elements.UISection;
+import mchorse.bbs_mod.ui.framework.elements.buttons.UIToggleIcons;
 import mchorse.bbs_mod.ui.framework.elements.events.UIRemovedEvent;
 import mchorse.bbs_mod.ui.framework.elements.input.UIPropTransform;
-import mchorse.bbs_mod.ui.framework.elements.input.list.UIStringList;
+import mchorse.bbs_mod.ui.framework.elements.input.list.UISearchList;
 import mchorse.bbs_mod.ui.framework.elements.utils.FontRenderer;
 import mchorse.bbs_mod.ui.framework.elements.utils.StencilMap;
+import mchorse.bbs_mod.ui.framework.elements.utils.UIDraggable;
 import mchorse.bbs_mod.ui.model_blocks.camera.ImmersiveModelBlockCameraController;
 import mchorse.bbs_mod.ui.utils.Area;
 import mchorse.bbs_mod.ui.utils.Gizmo;
@@ -38,10 +44,12 @@ import mchorse.bbs_mod.ui.utils.GizmoDrag;
 import mchorse.bbs_mod.ui.utils.GizmoInteraction;
 import mchorse.bbs_mod.ui.utils.GizmoViewport;
 import mchorse.bbs_mod.ui.utils.StencilFormFramebuffer;
-import mchorse.bbs_mod.ui.utils.UIConstants;
 import mchorse.bbs_mod.ui.utils.UI;
+import mchorse.bbs_mod.ui.utils.UIConstants;
 import mchorse.bbs_mod.ui.utils.UIUtils;
+import mchorse.bbs_mod.ui.utils.icons.Icons;
 import mchorse.bbs_mod.utils.AABB;
+import mchorse.bbs_mod.utils.MathUtils;
 import mchorse.bbs_mod.utils.MatrixStackUtils;
 import mchorse.bbs_mod.utils.PlayerUtils;
 import mchorse.bbs_mod.utils.RayTracing;
@@ -53,6 +61,7 @@ import net.minecraft.client.gl.GlUniform;
 import net.minecraft.client.gl.ShaderProgram;
 import net.minecraft.client.render.Camera;
 import net.minecraft.client.util.math.MatrixStack;
+import net.minecraft.item.ItemStack;
 import net.minecraft.util.hit.BlockHitResult;
 import net.minecraft.util.hit.HitResult;
 import net.minecraft.util.math.BlockPos;
@@ -60,24 +69,40 @@ import net.minecraft.util.math.Vec3d;
 import org.joml.Matrix4f;
 import org.joml.Vector3d;
 import org.joml.Vector3f;
+import org.lwjgl.glfw.GLFW;
 
 import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
+import java.util.function.BiConsumer;
 
 public class UIModelBlockPanel extends UIDashboardPanel implements IFlightSupported, GizmoViewport
 {
     public static boolean toggleRendering;
 
-    public UIScrollView scrollView;
-    public UIElement editor;
+    private static final int FLAG_ENABLED = 0b1;
+    private static final int FLAG_SHADOW = 0b10;
+    private static final int FLAG_GLOBAL = 0b100;
+    private static final int FLAG_LOOK_AT = 0b1000;
+
+    /* The sidebar width fraction the user last dragged it to (session-only). */
+    private static float sidebarWidth = 0.16F;
+
+    public UIElement sidebar;
+    public UISearchList<ModelBlockEntity> searchList;
+    public UISection editor;
     public UIModelBlockEntityList modelBlocks;
     public UINestedEdit pickEdit;
-    public UIToggle enabled;
-    public UIToggle shadow;
-    public UIToggle global;
-    public UIToggle lookAt;
+    public UIToggleIcons toggles;
     public UIPropTransform transform;
+    public UISection equipment;
+    public UIItemStack mainHand;
+    public UIItemStack offHand;
+    public UIItemStack armorHead;
+    public UIItemStack armorChest;
+    public UIItemStack armorLegs;
+    public UIItemStack armorFeet;
+    public UIDraggable draggable;
 
     private final StencilFormFramebuffer gizmoStencil = new StencilFormFramebuffer();
     private final StencilMap gizmoStencilMap = new StencilMap();
@@ -118,10 +143,14 @@ public class UIModelBlockPanel extends UIDashboardPanel implements IFlightSuppor
         this.modelBlocks = new UIModelBlockEntityList((l) -> this.fill(l.get(0), false));
         this.modelBlocks.context((menu) ->
         {
-            if (this.modelBlock != null) menu.action(UIKeys.MODEL_BLOCKS_KEYS_TELEPORT, this::teleport);
+            if (this.modelBlock != null)
+            {
+                menu.action(Icons.MOVE_TO, UIKeys.MODEL_BLOCKS_KEYS_TELEPORT, this::teleport);
+                menu.action(Icons.CAMERA, UIKeys.MODEL_BLOCKS_CONTEXT_MOVE_CAMERA, this::moveCameraToModelBlock);
+            }
         });
-        this.modelBlocks.background();
-        this.modelBlocks.h(UIStringList.DEFAULT_HEIGHT * 9);
+        this.searchList = new UISearchList<>(this.modelBlocks);
+        this.searchList.label(UIKeys.GENERAL_SEARCH);
 
         this.pickEdit = new UINestedEdit((editing) ->
         {
@@ -153,7 +182,10 @@ public class UIModelBlockPanel extends UIDashboardPanel implements IFlightSuppor
             });
             palette.getEvents().register(UIRemovedEvent.class, (e) ->
             {
-                this.scrollView.setVisible(true);
+                /* Closing the immersive editor must also drop its camera controller, or it lingers
+                 * in the controller list and the immersive camera stays stuck. */
+                this.removeCameraController();
+                this.sidebar.setVisible(true);
             });
 
             palette.resize();
@@ -163,34 +195,81 @@ public class UIModelBlockPanel extends UIDashboardPanel implements IFlightSuppor
                 this.addCameraController(palette);
             }
 
-            this.scrollView.setVisible(false);
+            this.sidebar.setVisible(false);
         });
-        this.pickEdit.keybinds();
+        this.pickEdit.alternativeKeybinds();
 
-        this.enabled = new UIToggle(UIKeys.CAMERA_PANELS_ENABLED, (b) -> this.modelBlock.getProperties().setEnabled(b.getValue()));
-        this.shadow = new UIToggle(UIKeys.MODEL_BLOCKS_SHADOW, (b) -> this.modelBlock.getProperties().setShadow(b.getValue()));
-        this.global = new UIToggle(UIKeys.MODEL_BLOCKS_GLOBAL, (b) ->
+        this.toggles = new UIToggleIcons((b) ->
         {
-            this.modelBlock.getProperties().setGlobal(b.getValue());
-            MinecraftClient.getInstance().worldRenderer.reload();
+            ModelProperties properties = this.modelBlock.getProperties();
+            int value = b.getValue();
+            boolean global = (value & FLAG_GLOBAL) != 0;
+
+            properties.setEnabled((value & FLAG_ENABLED) != 0);
+            properties.setShadow((value & FLAG_SHADOW) != 0);
+            properties.setLookAt((value & FLAG_LOOK_AT) != 0);
+
+            if (properties.isGlobal() != global)
+            {
+                properties.setGlobal(global);
+                MinecraftClient.getInstance().worldRenderer.reload();
+            }
         });
-        this.lookAt = new UIToggle(UIKeys.CAMERA_PANELS_LOOK_AT, (b) -> this.modelBlock.getProperties().setLookAt(b.getValue()));
+        this.toggles.add(Icons.VISIBLE, UIKeys.CAMERA_PANELS_ENABLED, FLAG_ENABLED);
+        this.toggles.add(Icons.SUN, UIKeys.MODEL_BLOCKS_SHADOW, FLAG_SHADOW);
+        this.toggles.add(Icons.GLOBE, UIKeys.MODEL_BLOCKS_GLOBAL, FLAG_GLOBAL);
+        this.toggles.add(Icons.LOOKING, UIKeys.CAMERA_PANELS_LOOK_AT, FLAG_LOOK_AT);
+        this.toggles.margin(0, UIConstants.MARGIN);
 
         this.transform = new UIPropTransform();
         this.transform.enableHotkeys();
         this.transform.hotkeyDrag(this::buildGizmoDrag);
 
-        this.editor = UI.column(this.pickEdit, this.enabled, this.shadow, this.global, this.lookAt, this.transform);
+        this.editor = new UISection(UIKeys.MODEL_BLOCKS_TITLE);
+        this.editor.rememberAs("model_block_editor");
+        this.editor.fields.add(this.pickEdit, this.toggles, this.transform);
 
-        this.scrollView = UI.scrollView(UIConstants.MARGIN, UIConstants.SCROLL_PADDING, this.modelBlocks, this.editor);
-        this.scrollView.scroll.opposite().cancelScrolling();
-        this.scrollView.relative(this).w(200).h(1F);
+        this.mainHand = this.item(ModelProperties::setMainHand);
+        this.offHand = this.item(ModelProperties::setOffHand);
+        this.armorHead = this.item(ModelProperties::setArmorHead);
+        this.armorChest = this.item(ModelProperties::setArmorChest);
+        this.armorLegs = this.item(ModelProperties::setArmorLegs);
+        this.armorFeet = this.item(ModelProperties::setArmorFeet);
+
+        this.equipment = new UISection(UIKeys.MODEL_BLOCKS_EQUIPMENT, false);
+        this.equipment.rememberAs("model_block_equipment");
+        this.equipment.fields.add(
+            UI.row(this.mainHand.tooltip(UIKeys.MODEL_BLOCKS_EQUIPMENT_MAIN_HAND), this.offHand.tooltip(UIKeys.MODEL_BLOCKS_EQUIPMENT_OFF_HAND)),
+            UI.row(this.armorHead.tooltip(UIKeys.MODEL_BLOCKS_EQUIPMENT_ARMOR_HEAD), this.armorChest.tooltip(UIKeys.MODEL_BLOCKS_EQUIPMENT_ARMOR_CHEST)),
+            UI.row(this.armorLegs.tooltip(UIKeys.MODEL_BLOCKS_EQUIPMENT_ARMOR_LEGS), this.armorFeet.tooltip(UIKeys.MODEL_BLOCKS_EQUIPMENT_ARMOR_FEET))
+        );
+        this.sidebar = new UIElement();
+        this.sidebar.relative(this).x(0).y(0).w(sidebarWidth).minW(200).h(1F);
+
+        UIElement sections = UI.column(UIConstants.MARGIN, UIConstants.MARGIN, this.editor, this.equipment);
+
+        sections.relative(this.sidebar).x(0).y(1F).w(1F).anchorY(1F);
+
+        this.searchList.relative(this.sidebar).xy(0, 0).w(1F).hTo(sections.getFlex());
+
+        this.draggable = new UIDraggable((context) ->
+        {
+            float w = MathUtils.clamp((context.mouseX - this.area.x) / (float) this.area.w, 0.1F, 0.5F);
+
+            sidebarWidth = w;
+            this.sidebar.w(w);
+            this.resize();
+        });
+        this.draggable.cursors(GLFW.GLFW_HRESIZE_CURSOR, GLFW.GLFW_HRESIZE_CURSOR);
+        this.draggable.relative(this.sidebar).x(1F).y(0.5F).w(6).h(40).anchor(0.5F, 0.5F);
+
+        this.sidebar.add(this.searchList, sections, this.draggable);
 
         this.fill(null, false);
 
         this.keys().register(Keys.MODEL_BLOCKS_TELEPORT, this::teleport);
 
-        this.add(this.scrollView);
+        this.add(this.sidebar);
     }
 
     private void teleport()
@@ -202,6 +281,34 @@ public class UIModelBlockPanel extends UIDashboardPanel implements IFlightSuppor
             PlayerUtils.teleport(pos.getX() + 0.5D, pos.getY() + 0.5D, pos.getZ() + 0.5D);
             UIUtils.playClick();
         }
+    }
+
+    /**
+     * Fly the editor's orbit camera to the selected model block: three blocks
+     * away on the Z axis from the block's transformed origin, angled back at it.
+     */
+    private void moveCameraToModelBlock()
+    {
+        if (this.modelBlock == null)
+        {
+            return;
+        }
+
+        BlockPos pos = this.modelBlock.getPos();
+        Transform transform = this.modelBlock.getProperties().getTransform();
+
+        Point target = new Point(
+            pos.getX() + 0.5D + transform.translate.x,
+            pos.getY() + 1D + transform.translate.y,
+            pos.getZ() + 0.5D + transform.translate.z
+        );
+        Point camera = new Point(target.x, target.y, target.z + 3D);
+        Angle angle = Angle.angle(camera, target);
+
+        angle.fov = MathUtils.toDeg(this.dashboard.orbit.fov);
+
+        this.dashboard.orbit.from(new Position(camera, angle));
+        UIUtils.playClick();
     }
 
     @Override
@@ -218,9 +325,13 @@ public class UIModelBlockPanel extends UIDashboardPanel implements IFlightSuppor
         this.getContext().menu.main.add(this.keyDude);
         this.dashboard.orbitKeysUI.setEnabled(() -> this.getChildren(UIFormPalette.class).isEmpty());
 
-        if (this.cameraController != null)
+        /* Re-establish the immersive camera only when a form is still being edited (its palette
+         * survived the tab switch as a nested child); otherwise the orbit camera stays in charge. */
+        UIFormPalette palette = this.getEditingPalette();
+
+        if (palette != null)
         {
-            BBSModClient.getCameraController().add(this.cameraController);
+            this.addCameraController(palette);
         }
     }
 
@@ -233,15 +344,10 @@ public class UIModelBlockPanel extends UIDashboardPanel implements IFlightSuppor
         this.dashboard.orbitKeysUI.setEnabled(null);
         this.gizmo.stop();
 
-        if (this.cameraController != null)
-        {
-            BBSModClient.getCameraController().remove(this.cameraController);
-        }
-    }
-
-    public ModelBlockEntity getModelBlock()
-    {
-        return this.modelBlock;
+        /* Fully drop the immersive camera controller so it can't linger in the controller list on
+         * another tab (which left the immersive camera stuck). It is re-established in appear() when
+         * the form is still being edited. */
+        this.removeCameraController();
     }
 
     /* Gizmo (editing the selected model block's transform in the world) */
@@ -257,14 +363,6 @@ public class UIModelBlockPanel extends UIDashboardPanel implements IFlightSuppor
     {
         return this.gizmoProjection;
     }
-
-    /**
-     * The screen region the gizmo actually renders into: the full UI viewport, NOT this panel's own
-     * area. The dashboard shrinks a panel by the 20px taskbar ({@code h(1F, -20)}), but the block
-     * gizmo is drawn straight onto Minecraft's full-screen world — so its on-screen projection,
-     * trackball sphere highlight and sphere pick must map against the whole screen. Using the shorter
-     * panel area squishes/shifts them by that 20px (a constant, camera-independent offset).
-     */
     @Override
     public Area getGizmoArea()
     {
@@ -291,15 +389,6 @@ public class UIModelBlockPanel extends UIDashboardPanel implements IFlightSuppor
          * so the deferred sphere-vs-form pick never resolves to a form here. */
     }
 
-    /**
-     * Ray-drag context for the model block gizmo. Translation is one world unit
-     * per local unit, so the Jacobian comes out as identity — but the rotation
-     * handles still need {@link GizmoDrag#computeRotateAxes}: the transform's
-     * Euler angles compose ({@code Rz·Ry·Rx·Rz2·Ry2·Rx2}), so {@code rotate.x/y/z}
-     * do not turn about the world axes once the block is rotated. Sampling the
-     * block's actual rotation matrix recovers the real per-component axes, which
-     * is what keeps the arcball and trackball accurate at any orientation.
-     */
     private GizmoDrag buildGizmoDrag()
     {
         if (this.modelBlock == null)
@@ -331,11 +420,6 @@ public class UIModelBlockPanel extends UIDashboardPanel implements IFlightSuppor
         return drag;
     }
 
-    /**
-     * Whether the interactive gizmo is shown for {@code entity} — the selected
-     * block, with gizmos enabled and the form palette closed. Lets the block
-     * renderer drop its plain axes in favour of the gizmo.
-     */
     public boolean isShowingGizmo(ModelBlockEntity entity)
     {
         return this.modelBlock == entity && this.canShowGizmo();
@@ -472,6 +556,23 @@ public class UIModelBlockPanel extends UIDashboardPanel implements IFlightSuppor
         }
     }
 
+    /**
+     * The immersive form-editing palette currently open on this panel, or {@code null} when no form
+     * is being edited. Drives whether the immersive camera should be (re-)established.
+     */
+    private UIFormPalette getEditingPalette()
+    {
+        for (UIFormPalette palette : this.getChildren(UIFormPalette.class))
+        {
+            if (palette.editor.isEditing())
+            {
+                return palette;
+            }
+        }
+
+        return null;
+    }
+
     @Override
     public boolean needsBackground()
     {
@@ -522,6 +623,10 @@ public class UIModelBlockPanel extends UIDashboardPanel implements IFlightSuppor
             this.modelBlocks.add(modelBlock);
         }
 
+        /* Clearing the list resets its filter, so bring it back in sync with
+         * whatever is still typed into the search field. */
+        this.searchList.filter(this.searchList.search.getText(), false);
+
         this.fill(this.modelBlock, true);
     }
 
@@ -539,7 +644,12 @@ public class UIModelBlockPanel extends UIDashboardPanel implements IFlightSuppor
             this.fillData();
         }
 
-        this.editor.setVisible(modelBlock != null);
+        if (this.editor.isVisible() != (modelBlock != null))
+        {
+            this.editor.setVisible(modelBlock != null);
+            this.equipment.setVisible(modelBlock != null);
+            this.sidebar.resize();
+        }
 
         if (select)
         {
@@ -551,12 +661,38 @@ public class UIModelBlockPanel extends UIDashboardPanel implements IFlightSuppor
     {
         ModelProperties properties = this.modelBlock.getProperties();
 
+        int value = (properties.isEnabled() ? FLAG_ENABLED : 0)
+            | (properties.isShadow() ? FLAG_SHADOW : 0)
+            | (properties.isGlobal() ? FLAG_GLOBAL : 0)
+            | (properties.isLookAt() ? FLAG_LOOK_AT : 0);
+
         this.pickEdit.setForm(properties.getForm());
         this.transform.setTransform(properties.getTransform());
-        this.enabled.setValue(properties.isEnabled());
-        this.shadow.setValue(properties.isShadow());
-        this.global.setValue(properties.isGlobal());
-        this.lookAt.setValue(properties.isLookAt());
+        this.toggles.setValue(value);
+
+        this.mainHand.setStack(properties.getMainHand());
+        this.offHand.setStack(properties.getOffHand());
+        this.armorHead.setStack(properties.getArmorHead());
+        this.armorChest.setStack(properties.getArmorChest());
+        this.armorLegs.setStack(properties.getArmorLegs());
+        this.armorFeet.setStack(properties.getArmorFeet());
+    }
+
+    /**
+     * Build an item slot widget that writes the picked stack into the selected model
+     * block's properties through {@code setter}. The edit is persisted on panel close
+     * (the block is already in {@link #toSave} from selection) and shows live because
+     * {@link ModelProperties#update} pushes the items onto the render entity each tick.
+     */
+    private UIItemStack item(BiConsumer<ModelProperties, ItemStack> setter)
+    {
+        return new UIItemStack((stack) ->
+        {
+            if (this.modelBlock != null)
+            {
+                setter.accept(this.modelBlock.getProperties(), stack);
+            }
+        });
     }
 
     private void save(ModelBlockEntity modelBlock)
@@ -632,6 +768,12 @@ public class UIModelBlockPanel extends UIDashboardPanel implements IFlightSuppor
         int y = this.area.ey() - font.getHeight() - 5;
 
         context.batcher.textCard(label, x, y, Colors.WHITE, Colors.A50);
+
+        if (this.sidebar.isVisible())
+        {
+            this.sidebar.area.render(context.batcher, BBSColors.a50());
+        }
+
         super.render(context);
 
         this.renderGizmoHover(context);
@@ -642,12 +784,6 @@ public class UIModelBlockPanel extends UIDashboardPanel implements IFlightSuppor
         }
     }
 
-    /**
-     * Highlight the gizmo handle under the cursor by painting the picking
-     * framebuffer back over the viewport through the picker-preview shader,
-     * which recolours the pixels matching the hovered stencil index — the same
-     * hover overlay the film and form editors draw.
-     */
     private void renderGizmoHover(UIContext context)
     {
         if (!this.canShowGizmo() || !this.gizmoStencil.hasPicked())

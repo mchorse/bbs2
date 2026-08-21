@@ -22,6 +22,15 @@ public class UIModelBlockEntityList extends UIList<ModelBlockEntity>
     @Override
     protected String elementToString(UIContext context, int i, ModelBlockEntity element)
     {
-        return element.getName();
+        Form form = element.getProperties().getForm();
+
+        if (form != null)
+        {
+            return form.getDisplayName();
+        }
+
+        BlockPos pos = element.getPos();
+
+        return "(" + pos.getX() + ", " + pos.getY() + ", " + pos.getZ() + ")";
     }
 }

@@ -36,6 +36,10 @@ public class VoxTransform extends VoxBaseNode
             if (dict.containsKey("_r"))
             {
                 rotation = reader.readRotation(Integer.parseInt(dict.get("_r")));
+                rotation.m01 = -rotation.m01;
+                rotation.m02 = -rotation.m02;
+                rotation.m10 = -rotation.m10;
+                rotation.m20 = -rotation.m20;
             }
 
             if (dict.containsKey("_t"))

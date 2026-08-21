@@ -2,33 +2,38 @@ package mchorse.bbs_mod.ui.utils.presets;
 
 import mchorse.bbs_mod.l10n.keys.IKey;
 import mchorse.bbs_mod.ui.UIKeys;
-import mchorse.bbs_mod.ui.framework.UIContext;
-import mchorse.bbs_mod.ui.framework.elements.UIElement;
 import mchorse.bbs_mod.ui.framework.elements.buttons.UIIcon;
-import mchorse.bbs_mod.ui.framework.elements.context.UISimpleContextMenu;
-import mchorse.bbs_mod.ui.utils.UI;
+import mchorse.bbs_mod.ui.framework.elements.context.UISimpleBarContextMenu;
 import mchorse.bbs_mod.ui.utils.icons.Icons;
-import mchorse.bbs_mod.utils.colors.Colors;
 
-public class UIPresetContextMenu extends UISimpleContextMenu
+public class UIPresetContextMenu
 {
-    public UIElement row;
-    public UIIcon copy;
-    public UIIcon paste;
+    public final UIIcon copy;
+    public final UIIcon paste;
+    public final UIIcon presets;
 
     private final UICopyPasteController controller;
+    private final UISimpleBarContextMenu menu;
     private final int mouseX;
     private final int mouseY;
 
-    public UIPresetContextMenu(UICopyPasteController controller)
+    public static UIPresetContextMenu attach(UISimpleBarContextMenu menu, UICopyPasteController controller)
     {
-        this(controller, 0, 0);
+        return attach(menu, controller, 0, 0);
     }
 
-    public UIPresetContextMenu(UICopyPasteController controller, int mouseX, int mouseY)
+    public static UIPresetContextMenu attach(UISimpleBarContextMenu menu, UICopyPasteController controller, int mouseX, int mouseY)
     {
-        super();
+        UIPresetContextMenu preset = new UIPresetContextMenu(menu, controller, mouseX, mouseY);
 
+        menu.icons(preset.copy, preset.paste, preset.presets);
+
+        return preset;
+    }
+
+    private UIPresetContextMenu(UISimpleBarContextMenu menu, UICopyPasteController controller, int mouseX, int mouseY)
+    {
+        this.menu = menu;
         this.controller = controller;
         this.mouseX = mouseX;
         this.mouseY = mouseY;
@@ -37,17 +42,9 @@ public class UIPresetContextMenu extends UISimpleContextMenu
         this.copy.setEnabled(controller.canCopy());
         this.paste = new UIIcon(Icons.PASTE, (b) -> this.paste());
         this.paste.setEnabled(controller.canPaste());
-
-        UIIcon presets = new UIIcon(Icons.MORE, (b) -> this.openPresets(this.mouseX, this.mouseY));
-
-        presets.setEnabled(controller.canPreviewPresets());
-        presets.tooltip(UIKeys.GENERAL_PRESETS);
-
-        this.row = UI.row(0, this.copy, this.paste, presets);
-        this.row.relative(this).row().resize();
-        this.actions.y(21).h(1F, -21);
-
-        this.add(this.row);
+        this.presets = new UIIcon(Icons.MORE, (b) -> this.openPresets());
+        this.presets.setEnabled(controller.canPreviewPresets());
+        this.presets.tooltip(UIKeys.GENERAL_PRESETS);
     }
 
     public UIPresetContextMenu labels(IKey copy, IKey paste)
@@ -61,41 +58,18 @@ public class UIPresetContextMenu extends UISimpleContextMenu
     private void copy()
     {
         this.controller.copy();
-        this.removeFromParent();
+        this.menu.removeFromParent();
     }
 
     private void paste()
     {
         this.controller.paste(this.mouseX, this.mouseY);
-        this.removeFromParent();
+        this.menu.removeFromParent();
     }
 
-    private void openPresets(int mouseX, int mouseY)
+    private void openPresets()
     {
-        this.controller.openPresets(this.getContext(), mouseX, mouseY);
-        this.removeFromParent();
-    }
-
-    @Override
-    public boolean isEmpty()
-    {
-        return false;
-    }
-
-    @Override
-    public void setMouse(UIContext context)
-    {
-        super.setMouse(context);
-
-        this.w(Math.max(60, this.getFlex().w.offset));
-        this.h(this.getFlex().h.offset + 21);
-    }
-
-    @Override
-    protected void renderBackground(UIContext context)
-    {
-        super.renderBackground(context);
-
-        context.batcher.box(this.area.x + 2, this.area.y + 20, this.area.ex() - 2, this.area.y + 21, Colors.mulRGB(Colors.WHITE, 0.1F));
+        this.controller.openPresets(this.menu.getContext(), this.mouseX, this.mouseY);
+        this.menu.removeFromParent();
     }
 }

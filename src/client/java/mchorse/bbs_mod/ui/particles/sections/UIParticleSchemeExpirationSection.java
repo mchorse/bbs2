@@ -2,8 +2,6 @@ package mchorse.bbs_mod.ui.particles.sections;
 
 import mchorse.bbs_mod.l10n.keys.IKey;
 import mchorse.bbs_mod.particles.ParticleScheme;
-import mchorse.bbs_mod.particles.components.expiration.ParticleComponentExpireInBlocks;
-import mchorse.bbs_mod.particles.components.expiration.ParticleComponentExpireNotInBlocks;
 import mchorse.bbs_mod.particles.components.expiration.ParticleComponentKillPlane;
 import mchorse.bbs_mod.particles.components.expiration.ParticleComponentParticleLifetime;
 import mchorse.bbs_mod.ui.UIKeys;
@@ -12,6 +10,7 @@ import mchorse.bbs_mod.ui.framework.elements.input.UITrackpad;
 import mchorse.bbs_mod.ui.particles.UIParticleSchemePanel;
 import mchorse.bbs_mod.ui.particles.utils.UIMolangExpression;
 import mchorse.bbs_mod.ui.utils.UI;
+import mchorse.bbs_mod.ui.utils.UIConstants;
 import mchorse.bbs_mod.ui.utils.icons.Icons;
 
 public class UIParticleSchemeExpirationSection extends UIParticleSchemeSection
@@ -26,8 +25,6 @@ public class UIParticleSchemeExpirationSection extends UIParticleSchemeSection
 
     private ParticleComponentParticleLifetime lifetime;
     private ParticleComponentKillPlane plane;
-    private ParticleComponentExpireInBlocks inBlocks;
-    private ParticleComponentExpireNotInBlocks notInBlocks;
 
     public UIParticleSchemeExpirationSection(UIParticleSchemePanel parent)
     {
@@ -42,41 +39,23 @@ public class UIParticleSchemeExpirationSection extends UIParticleSchemeSection
         this.mode.add(Icons.CODE, UIKeys.SNOWSTORM_EXPIRATION_EXPRESSION);
         this.mode.add(Icons.STOPWATCH, UIKeys.SNOWSTORM_EXPIRATION_MAX);
 
-        this.expression = new UIMolangExpression(() -> this.lifetime.expression, (b) ->
-        {
-            this.editMoLang("expiration.lifetime", (str) -> this.lifetime.expression = this.parse(str, this.lifetime.expression), this.lifetime.expression);
-        });
+        this.expression = this.editor.moLang("expiration.lifetime", () -> this.lifetime.expression, (m) -> this.lifetime.expression = m);
         this.expression.icon(Icons.SKULL).tooltip(IKey.EMPTY);
 
-        this.a = new UITrackpad((value) ->
-        {
-            this.plane.a = value.floatValue();
-            this.editor.dirty();
-        });
-        this.a.tooltip(IKey.constant("Ax"));
-        this.b = new UITrackpad((value) ->
-        {
-            this.plane.b = value.floatValue();
-            this.editor.dirty();
-        });
-        this.b.tooltip(IKey.constant("By"));
-        this.c = new UITrackpad((value) ->
-        {
-            this.plane.c = value.floatValue();
-            this.editor.dirty();
-        });
-        this.c.tooltip(IKey.constant("Cz"));
-        this.d = new UITrackpad((value) ->
-        {
-            this.plane.d = value.floatValue();
-            this.editor.dirty();
-        });
-        this.d.tooltip(IKey.constant("D"));
+        this.a = this.floatField((v) -> this.plane.a = v);
+        this.a.tooltip(UIKeys.SNOWSTORM_EXPIRATION_KILL_PLANE_AX);
+        this.b = this.floatField((v) -> this.plane.b = v);
+        this.b.tooltip(UIKeys.SNOWSTORM_EXPIRATION_KILL_PLANE_BY);
+        this.c = this.floatField((v) -> this.plane.c = v);
+        this.c.tooltip(UIKeys.SNOWSTORM_EXPIRATION_KILL_PLANE_CZ);
+        this.d = this.floatField((v) -> this.plane.d = v);
+        this.d.tooltip(UIKeys.SNOWSTORM_EXPIRATION_KILL_PLANE_D);
 
-        this.fields.add(UI.row(5, 0, 20, UI.label(UIKeys.SNOWSTORM_MODE, 20).labelAnchor(0, 0.5F), this.mode));
+        this.fields.add(this.modeRow(this.mode));
         this.fields.add(this.expression);
-        this.fields.add(UI.label(UIKeys.SNOWSTORM_EXPIRATION_KILL_PLANE, 20).labelAnchor(0, 1F)
-            .tooltip(UIKeys.SNOWSTORM_EXPIRATION_KILL_PLANE_TOOLTIP));
+        this.fields.add(UI.label(UIKeys.SNOWSTORM_EXPIRATION_KILL_PLANE)
+            .tooltip(UIKeys.SNOWSTORM_EXPIRATION_KILL_PLANE_TOOLTIP)
+            .marginTop(UIConstants.SCROLL_PADDING));
         this.fields.add(UI.row(5, 0, 20, this.a, this.b));
         this.fields.add(UI.row(5, 0, 20, this.c, this.d));
     }
@@ -101,8 +80,6 @@ public class UIParticleSchemeExpirationSection extends UIParticleSchemeSection
 
         this.lifetime = scheme.getOrCreate(ParticleComponentParticleLifetime.class);
         this.plane = scheme.getOrCreate(ParticleComponentKillPlane.class);
-        this.inBlocks = scheme.getOrCreate(ParticleComponentExpireInBlocks.class);
-        this.notInBlocks = scheme.getOrCreate(ParticleComponentExpireNotInBlocks.class);
 
         this.mode.setValue(this.lifetime.max ? 1 : 0);
         this.updateTooltip();
@@ -112,6 +89,4 @@ public class UIParticleSchemeExpirationSection extends UIParticleSchemeSection
         this.c.setValue(this.plane.c);
         this.d.setValue(this.plane.d);
     }
-
-    /* TODO: reimplement block selection */
 }

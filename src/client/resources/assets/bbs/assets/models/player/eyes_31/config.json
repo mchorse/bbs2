@@ -1,5 +1,8 @@
 {
 	"texture": "assets:models/player/eyes/alex.png",
 	"pose_group": "player/eyes",
-	"disabledBones": ["eye_l", "eye_r"]
+	"bones": {
+		"eye_l": {"hidden": true},
+		"eye_r": {"hidden": true}
+	}
 }

@@ -1,24 +1,18 @@
 package mchorse.bbs_mod.ui.framework.elements.input;
 
-import java.math.RoundingMode;
-import java.text.DecimalFormat;
-import java.text.DecimalFormatSymbols;
-import java.util.Locale;
-import java.util.Set;
-import java.util.function.Consumer;
-import java.util.stream.Collectors;
-
-import org.lwjgl.glfw.GLFW;
-
+import mchorse.bbs_mod.BBSColors;
 import mchorse.bbs_mod.BBSSettings;
 import mchorse.bbs_mod.graphics.window.Window;
 import mchorse.bbs_mod.l10n.keys.IKey;
 import mchorse.bbs_mod.math.MathBuilder;
+import mchorse.bbs_mod.settings.values.base.BaseValueBasic;
 import mchorse.bbs_mod.settings.values.numeric.ValueDouble;
 import mchorse.bbs_mod.settings.values.numeric.ValueFloat;
 import mchorse.bbs_mod.settings.values.numeric.ValueInt;
 import mchorse.bbs_mod.ui.UIKeys;
 import mchorse.bbs_mod.ui.framework.UIContext;
+import mchorse.bbs_mod.ui.framework.elements.bindings.IBinding;
+import mchorse.bbs_mod.ui.framework.elements.bindings.Sync;
 import mchorse.bbs_mod.ui.framework.elements.events.UITrackpadDragEndEvent;
 import mchorse.bbs_mod.ui.framework.elements.events.UITrackpadDragStartEvent;
 import mchorse.bbs_mod.ui.framework.elements.input.text.UIBaseTextbox;
@@ -31,6 +25,15 @@ import mchorse.bbs_mod.utils.MathUtils;
 import mchorse.bbs_mod.utils.Timer;
 import mchorse.bbs_mod.utils.colors.Colors;
 import net.minecraft.client.MinecraftClient;
+import org.lwjgl.glfw.GLFW;
+
+import java.math.RoundingMode;
+import java.text.DecimalFormat;
+import java.text.DecimalFormatSymbols;
+import java.util.Locale;
+import java.util.Set;
+import java.util.function.Consumer;
+import java.util.stream.Collectors;
 
 public class UITrackpad extends UIBaseTextbox
 {
@@ -63,7 +66,6 @@ public class UITrackpad extends UIBaseTextbox
     public boolean delayedInput;
     public boolean onlyNumbers;
 
-    public boolean relative;
     public boolean allowCanceling = true;
     public IKey forcedLabel;
 
@@ -152,6 +154,50 @@ public class UITrackpad extends UIBaseTextbox
         return this.limit(value.getMin(), value.getMax(), false);
     }
 
+    public UITrackpad bind(IBinding<Double> binding)
+    {
+        return this.bind(binding, null);
+    }
+
+    public UITrackpad bind(IBinding<Double> binding, Runnable afterCommit)
+    {
+        this.callback = (v) ->
+        {
+            binding.commit(v);
+
+            if (afterCommit != null)
+            {
+                afterCommit.run();
+            }
+        };
+
+        this.accent(binding::accent);
+        this.adoptLimits(binding.resolve());
+
+        Sync<Double> display = new Sync<>(binding, () -> this.isDragging() || this.textbox.isFocused(), this::setValue);
+
+        this.add(display);
+        display.refresh();
+
+        return this;
+    }
+
+    private void adoptLimits(BaseValueBasic<?> resolved)
+    {
+        if (resolved instanceof ValueInt value)
+        {
+            this.limit(value);
+        }
+        else if (resolved instanceof ValueFloat value)
+        {
+            this.limit(value);
+        }
+        else if (resolved instanceof ValueDouble value)
+        {
+            this.limit(value);
+        }
+    }
+
     public UITrackpad limit(double min, double max, boolean integer)
     {
         this.integer = integer;
@@ -205,13 +251,6 @@ public class UITrackpad extends UIBaseTextbox
         return this;
     }
 
-    public UITrackpad relative(boolean relative)
-    {
-        this.relative = relative;
-
-        return this;
-    }
-
     public UITrackpad forcedLabel(IKey label)
     {
         this.forcedLabel = label;
@@ -243,9 +282,6 @@ public class UITrackpad extends UIBaseTextbox
         return this.values(0.1D, 0.01D, 1);
     }
 
-    /**
-     * Whether this trackpad is dragging
-     */
     public boolean isDragging()
     {
         return this.dragging;
@@ -261,10 +297,6 @@ public class UITrackpad extends UIBaseTextbox
         return this.value;
     }
 
-    /**
-     * Set the value of the field. The input value would be rounded up to 3
-     * decimal places.
-     */
     public void setValue(double value)
     {
         this.setValueInternal(value);
@@ -298,23 +330,17 @@ public class UITrackpad extends UIBaseTextbox
         this.value = value;
     }
 
-    /**
-     * Set value of this field and also notify the trackpad listener so it
-     * could detect the value change.
-     */
     public void setValueAndNotify(double value)
     {
-        double oldValue = this.value;
-
         this.setValue(value);
-        this.accept(value, oldValue);
+        this.accept();
     }
 
-    private void accept(double value, double oldValue)
+    private void accept()
     {
         if (this.callback != null)
         {
-            this.callback.accept(this.relative ? value - oldValue : this.value);
+            this.callback.accept(this.value);
         }
     }
 
@@ -337,7 +363,6 @@ public class UITrackpad extends UIBaseTextbox
 
         this.textbox.setFocused(false);
 
-        /* Reset the value in case it's out of range */
         if (this.delayedInput)
         {
             this.setValueAndNotify(this.value);
@@ -348,9 +373,6 @@ public class UITrackpad extends UIBaseTextbox
         }
     }
 
-    /**
-     * Update the bounding box of this GUI field
-     */
     @Override
     public void resize()
     {
@@ -365,10 +387,6 @@ public class UITrackpad extends UIBaseTextbox
         this.plusOne.x = this.area.ex() - w;
     }
 
-    /**
-     * Delegates mouse click to text field and initiate value dragging if the
-     * cursor inside of trackpad's bounding box.
-     */
     @Override
     public boolean subMouseClicked(UIContext context)
     {
@@ -427,9 +445,6 @@ public class UITrackpad extends UIBaseTextbox
         return context.mouseButton == 0 && this.wasInside;
     }
 
-    /**
-     * Reset value dragging
-     */
     @Override
     public boolean subMouseReleased(UIContext context)
     {
@@ -498,15 +513,18 @@ public class UITrackpad extends UIBaseTextbox
 
             return true;
         }
-        else if (area.isInside(context) && context.hasNotScrolledForMore(500) && BBSSettings.enableTrackpadScrolling.get())
+
+        else if (area.isInside(context) && context.hasNotScrolledForMore(500) && context.hasNotMovedForMore(500) && BBSSettings.enableTrackpadScrolling.get())
         {
+            double step = this.getStepModifier();
+
             if (context.mouseWheel > 0)
             {
-                this.setValueAndNotify(this.value + this.getValueModifier());
+                this.setValueAndNotify(this.value + step);
             }
             else
             {
-                this.setValueAndNotify(this.value - this.getValueModifier());
+                this.setValueAndNotify(this.value - step);
             }
 
             return true;
@@ -522,13 +540,13 @@ public class UITrackpad extends UIBaseTextbox
         {
             if (context.isHeld(GLFW.GLFW_KEY_UP))
             {
-                this.setValueAndNotify(this.value + this.getValueModifier());
+                this.setValueAndNotify(this.value + this.getStepModifier());
 
                 return true;
             }
             else if (context.isHeld(GLFW.GLFW_KEY_DOWN))
             {
-                this.setValueAndNotify(this.value - this.getValueModifier());
+                this.setValueAndNotify(this.value - this.getStepModifier());
 
                 return true;
             }
@@ -567,13 +585,11 @@ public class UITrackpad extends UIBaseTextbox
         {
             try
             {
-                double oldValue = this.value;
-
                 this.setValueInternal(text.isEmpty() ? 0 : Double.parseDouble(text));
 
                 if (!this.delayedInput)
                 {
-                    this.accept(this.value, oldValue);
+                    this.accept();
                 }
             }
             catch (Exception e)
@@ -627,13 +643,11 @@ public class UITrackpad extends UIBaseTextbox
         {
             try
             {
-                double oldValue = this.value;
-
                 this.setValueInternal(text.isEmpty() ? 0 : Double.parseDouble(text));
 
                 if (!this.delayedInput)
                 {
-                    this.accept(this.value, oldValue);
+                    this.accept();
                 }
             }
             catch (Exception e)
@@ -648,12 +662,6 @@ public class UITrackpad extends UIBaseTextbox
         return Character.isDigit(character) || allowedNumberCharacters.contains(character);
     }
 
-    /**
-     * Draw the trackpad
-     *
-     * This method will not only render the text box, background and title label,
-     * but also dragging the numerical value based on the mouse input.
-     */
     @Override
     public void render(UIContext context)
     {
@@ -672,6 +680,10 @@ public class UITrackpad extends UIBaseTextbox
             context.requestCursor(GLFW.GLFW_IBEAM_CURSOR);
         }
 
+        int surface = this.getAccent().wash(BBSColors.inputSurface());
+
+        this.textbox.setSurface(surface);
+
         if (this.textbox.isFocused())
         {
             this.textbox.render(context);
@@ -679,11 +691,10 @@ public class UITrackpad extends UIBaseTextbox
         }
         else
         {
-            this.area.render(context.batcher, BBSSettings.inputSurface());
+            this.area.render(context.batcher, surface);
 
             if (dragging)
             {
-                /* Draw filling background */
                 int color = BBSSettings.primaryColor.get();
                 int fx = MathUtils.clamp(context.mouseX, this.area.x + padding, this.area.ex() - padding);
 
@@ -692,6 +703,9 @@ public class UITrackpad extends UIBaseTextbox
 
             FontRenderer font = context.batcher.getFont();
             String label = this.forcedLabel == null ? format(this.value) : this.forcedLabel.get();
+
+            label = font.limitToWidth(label, this.area.w - this.plusOne.w / 2);
+
             int lx = this.area.mx(font.getWidth(label));
             int ly = this.area.my() - font.getHeight() / 2;
 
@@ -715,8 +729,6 @@ public class UITrackpad extends UIBaseTextbox
             double factor = Math.ceil(ww / (double) context.menu.width);
             int mouseX = context.globalX(context.mouseX);
 
-            /* Mouse doesn't change immediately the next frame after Mouse.setCursorPosition(),
-             * so this is a hack that stops for double shifting */
             if (this.changed.isTime())
             {
                 final int border = 5;
@@ -777,9 +789,22 @@ public class UITrackpad extends UIBaseTextbox
             context.batcher.outlineCenter(this.initialX, this.initialY, 4, Colors.WHITE);
         }
 
+        this.renderAccentBorder(context);
         this.renderLockedArea(context);
 
         super.render(context);
+    }
+
+    private double getStepModifier()
+    {
+        double modifier = this.getValueModifier();
+
+        if (this.integer)
+        {
+            modifier = Math.max(1D, Math.round(modifier));
+        }
+
+        return modifier;
     }
 
     public double getValueModifier()

@@ -1,7 +1,9 @@
 package mchorse.bbs_mod.ui.framework.elements;
 
+import mchorse.bbs_mod.BBSColors;
 import mchorse.bbs_mod.BBSSettings;
 import mchorse.bbs_mod.l10n.keys.IKey;
+import mchorse.bbs_mod.settings.values.ui.ValueSections;
 import mchorse.bbs_mod.ui.framework.UIContext;
 import mchorse.bbs_mod.ui.framework.elements.utils.FontRenderer;
 import mchorse.bbs_mod.ui.framework.elements.utils.UILabel;
@@ -9,32 +11,12 @@ import mchorse.bbs_mod.ui.utils.Area;
 import mchorse.bbs_mod.ui.utils.UIConstants;
 import mchorse.bbs_mod.ui.utils.icons.Icons;
 import mchorse.bbs_mod.utils.colors.Colors;
-import net.minecraft.client.util.math.MatrixStack;
-import net.minecraft.util.math.RotationAxis;
-
-import java.util.HashMap;
-import java.util.Map;
-
-/**
- * A collapsible section: a clickable header bar (a fold arrow and a title sitting
- * inside a tinted card) and a body of fields that toggles open and closed. Put any
- * parameters into {@link #fields} and stack sections inside a scroll view.
- *
- * <p>Call {@link #rememberAs(String)} to make the section remember whether the user last
- * left it expanded or collapsed, so it restores that choice even after the panel is rebuilt.
- * That memory is static and session-only. Until then the state is per-instance and resets on
- * rebuild.</p>
- */
 public class UISection extends UIElement
 {
     private static final int HEADER_HEIGHT = 10;
     private static final int ARROW_SIZE = 8;
-
-    /**
-     * Remembers, keyed by section id, whether a section was last left expanded or collapsed,
-     * so a rebuilt section can restore the user's choice. Session-only (in-memory).
-     */
-    private static final Map<String, Boolean> STATES = new HashMap<>();
+    private static final float HOVER_HIGHLIGHT_ALPHA = 0.15F;
+    private static final int FIELDS_TOP_MARGIN = 5;
 
     public UILabel title;
     public UIElement fields;
@@ -64,12 +46,18 @@ public class UISection extends UIElement
             public void render(UIContext context)
             {
                 UISection.this.renderHeader(context, this);
+
+                if (this.tooltip != null && this.area.isInside(context))
+                {
+                    context.tooltip.set(context, this);
+                }
             }
         };
         this.title.h(HEADER_HEIGHT);
 
         this.fields = new UIElement();
         this.fields.column().stretch().vertical().height(20);
+        this.fields.marginTop(FIELDS_TOP_MARGIN);
 
         this.column(UIConstants.MARGIN).stretch().vertical().padding(4);
         this.add(this.title);
@@ -80,21 +68,25 @@ public class UISection extends UIElement
         }
     }
 
-    /**
-     * Remember this section's open/closed state across rebuilds, keyed by {@code id}: seed the
-     * current state from what was stored last (falling back to the present default), and persist
-     * every later toggle under that id.
-     */
     public void rememberAs(String id)
     {
         this.id = id;
 
-        this.setExpanded(STATES.getOrDefault(id, this.expanded));
+        ValueSections states = BBSSettings.sectionStates;
+
+        this.setExpanded(states == null ? this.expanded : states.get(id, this.expanded));
     }
 
     public UISection title(IKey title)
     {
         this.title.label = title;
+
+        return this;
+    }
+
+    public UISection tooltip(IKey tooltip)
+    {
+        this.title.tooltip(tooltip);
 
         return this;
     }
@@ -118,9 +110,9 @@ public class UISection extends UIElement
 
         this.expanded = expanded;
 
-        if (this.id != null)
+        if (this.id != null && BBSSettings.sectionStates != null)
         {
-            STATES.put(this.id, expanded);
+            BBSSettings.sectionStates.set(this.id, expanded);
         }
 
         if (expanded)
@@ -137,22 +129,40 @@ public class UISection extends UIElement
 
     public void resizeParent()
     {
-        if (this.getParent() != null)
+        UIElement target = this.getParentContainer();
+        UIElement current = target;
+
+        while (current != null)
         {
-            this.getParent().resize();
+            if (current instanceof UIScrollView)
+            {
+                target = current;
+
+                break;
+            }
+
+            current = current.getParent();
+        }
+
+        if (target != null)
+        {
+            target.resize();
         }
     }
 
     @Override
     public void render(UIContext context)
     {
-        context.batcher.box(this.area.x, this.area.y, this.area.ex(), this.area.ey(), BBSSettings.raisedSurface());
+        context.batcher.box(this.area.x, this.area.y, this.area.ex(), this.area.ey(), BBSColors.a75());
 
-        /* The block is the raised (light) surface, so inputs inside it drop to the deep surface to
-         * stay readable - mirroring how the film editor scopes lightInputs for its dark panels. */
-        boolean lightInputs = BBSSettings.lightInputs;
+        if (this.isHeaderHovered(context))
+        {
+            context.batcher.box(this.area.x, this.area.y, this.area.ex(), this.getHeaderBottom(), Colors.setA(Colors.WHITE, HOVER_HIGHLIGHT_ALPHA));
+        }
 
-        BBSSettings.lightInputs = false;
+        boolean lightInputs = BBSColors.lightInputs;
+
+        BBSColors.lightInputs = false;
 
         try
         {
@@ -160,7 +170,7 @@ public class UISection extends UIElement
         }
         finally
         {
-            BBSSettings.lightInputs = lightInputs;
+            BBSColors.lightInputs = lightInputs;
         }
     }
 
@@ -176,24 +186,26 @@ public class UISection extends UIElement
         context.batcher.textShadow(label, header.x, header.my() - font.getHeight() / 2, title.color);
     }
 
-    /**
-     * Draw {@link Icons#ARROW_SMALL} centred at {@code cx}/{@code cy}, rotated for the open state.
-     */
     private void renderArrow(UIContext context, float cx, float cy)
     {
-        MatrixStack matrices = context.batcher.getContext().getMatrices();
+        context.batcher.icon(this.expanded ? Icons.ARROW_SMALL_DOWN : Icons.ARROW_SMALL, Colors.WHITE, cx, cy, 0.5F, 0.5F);
+    }
 
-        matrices.push();
-        matrices.translate(cx, cy, 0F);
-        matrices.multiply(RotationAxis.POSITIVE_Z.rotationDegrees(this.expanded ? 90F : 0F), 0F, 0F, 0F);
-        context.batcher.icon(Icons.ARROW_SMALL, Colors.WHITE, 0, 0, 0.5F, 0.5F);
-        matrices.pop();
+    private boolean isHeaderHovered(UIContext context)
+    {
+        return context.mouseX >= this.area.x && context.mouseX < this.area.ex()
+            && context.mouseY >= this.area.y && context.mouseY < this.getHeaderBottom();
+    }
+
+    private int getHeaderBottom()
+    {
+        return this.title.area.ey() + UIConstants.MARGIN + 1;
     }
 
     @Override
     public boolean subMouseClicked(UIContext context)
     {
-        if (this.title.area.isInside(context))
+        if (this.isHeaderHovered(context))
         {
             this.toggle();
 

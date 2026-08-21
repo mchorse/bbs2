@@ -223,6 +223,7 @@ public class UIPickableFormRenderer extends UIFormRenderer implements GizmoViewp
         }
 
         this.gizmo.update(context);
+        this.formEditor.postFormRender(this.form);
     }
 
     private void renderAxes(UIContext context)

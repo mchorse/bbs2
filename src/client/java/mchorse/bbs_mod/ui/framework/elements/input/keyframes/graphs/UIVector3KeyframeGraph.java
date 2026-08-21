@@ -1,5 +1,7 @@
 package mchorse.bbs_mod.ui.framework.elements.input.keyframes.graphs;
 
+import mchorse.bbs_mod.graphics.Draw;
+
 import com.mojang.blaze3d.systems.RenderSystem;
 import mchorse.bbs_mod.graphics.line.LineBuilder;
 import mchorse.bbs_mod.graphics.line.SolidColorLineRenderer;
@@ -113,7 +115,7 @@ public class UIVector3KeyframeGraph extends UIKeyframeGraph
         
         RenderSystem.enableBlend();
         RenderSystem.setShader(GameRenderer::getPositionColorProgram);
-        { net.minecraft.client.render.BuiltBuffer __bbsBuilt = builder.endNullable(); if (__bbsBuilt != null) BufferRenderer.drawWithGlobalProgram(__bbsBuilt); }
+        Draw.drawBuffer(builder);
     }
 
     @Override
@@ -132,7 +134,7 @@ public class UIVector3KeyframeGraph extends UIKeyframeGraph
 
         RenderSystem.enableBlend();
         RenderSystem.setShader(GameRenderer::getPositionColorProgram);
-        { net.minecraft.client.render.BuiltBuffer __bbsBuilt = builder.endNullable(); if (__bbsBuilt != null) BufferRenderer.drawWithGlobalProgram(__bbsBuilt); }
+        Draw.drawBuffer(builder);
         context.batcher.unclip(context);
     }
 
@@ -190,7 +192,8 @@ public class UIVector3KeyframeGraph extends UIKeyframeGraph
             {
                 float a = j / steps;
 
-                segment.setup(prev, frame, prev.getTick() + a * (frame.getTick() - prev.getTick()));
+                segment.set(null, prev, frame, null);
+                segment.setup(prev.getTick() + a * (frame.getTick() - prev.getTick()));
                 float interpolate = this.toGraphY(this.getValue(segment.createInterpolated(), axis));
 
                 lineBuilder.add(Lerps.lerp(px, x, a), interpolate);
@@ -444,7 +447,7 @@ public class UIVector3KeyframeGraph extends UIKeyframeGraph
     }
 
     @Override
-    public boolean addKeyframe(int mouseX, int mouseY)
+    public Keyframe addKeyframe(int mouseX, int mouseY)
     {
         float tick = (float) this.keyframes.fromGraphX(mouseX);
         UIKeyframeSheet sheet = this.sheet;
@@ -454,27 +457,27 @@ public class UIVector3KeyframeGraph extends UIKeyframeGraph
             tick = Math.round(tick);
         }
 
-        if (sheet != null)
+        if (sheet == null)
         {
-            float y = (float) this.fromGraphY(mouseY);
-            Vector3f v = null;
-            
-            KeyframeSegment segment = sheet.channel.find(tick);
-            
-            if (segment != null)
-            {
-                v = (Vector3f) sheet.channel.getFactory().copy(segment.createInterpolated());
-                this.updateClosestAxis(v, y);
-            }
-            else
-            {
-                v = new Vector3f(y, y, y);
-            }
-            
-            this.addKeyframe(sheet, tick, v);
+            return null;
         }
 
-        return sheet != null;
+        float y = (float) this.fromGraphY(mouseY);
+        Vector3f v;
+        KeyframeSegment segment = sheet.channel.findSegment(tick);
+
+        if (segment != null)
+        {
+            segment.setup(tick);
+            v = (Vector3f) sheet.channel.getFactory().copy(segment.createInterpolated());
+            this.updateClosestAxis(v, y);
+        }
+        else
+        {
+            v = new Vector3f(y, y, y);
+        }
+
+        return this.addKeyframe(sheet, tick, v);
     }
 
     private void updateClosestAxis(Vector3f v, float y)

@@ -4,6 +4,7 @@ import mchorse.bbs_mod.bobj.BOBJBone;
 import mchorse.bbs_mod.cubic.data.animation.Animation;
 import mchorse.bbs_mod.cubic.data.model.ModelGroup;
 import mchorse.bbs_mod.forms.entities.IEntity;
+import mchorse.bbs_mod.utils.NaturalOrderComparator;
 import mchorse.bbs_mod.utils.pose.Pose;
 
 import java.util.ArrayList;
@@ -29,8 +30,6 @@ public interface IModel
 
     public Collection<ModelGroup> getAllGroups();
 
-    public Collection<BOBJBone> getAllBOBJBones();
-
     public Collection<String> getAdjacentGroups(String groupName);
 
     public Collection<String> getHierarchyGroups(String groupName);
@@ -51,6 +50,45 @@ public interface IModel
         }
 
         return out;
+    }
+
+    public default List<String> getSortedGroupKeysInHierarchyOrder()
+    {
+        List<String> out = new ArrayList<>();
+        List<String> roots = new ArrayList<>(this.getRootGroupKeys());
+
+        roots.sort((a, b) -> NaturalOrderComparator.compare(true, a, b));
+
+        for (String root : roots)
+        {
+            this.collectGroupAndDescendantsSorted(root, out);
+        }
+
+        return out;
+    }
+
+    default void collectGroupAndDescendantsSorted(String name, List<String> out)
+    {
+        out.add(name);
+
+        List<String> children = new ArrayList<>(this.getDirectChildrenKeys(name));
+
+        children.sort((a, b) -> NaturalOrderComparator.compare(true, a, b));
+
+        for (String child : children)
+        {
+            this.collectGroupAndDescendantsSorted(child, out);
+        }
+    }
+
+    /**
+     * The bone's display label for bone lists: the id indented one space per
+     * hierarchy level, so a list in {@link #getGroupKeysInHierarchyOrder} order
+     * reads as the tree it came from. Falls back to the plain id.
+     */
+    public default String getGroupDisplayName(String key)
+    {
+        return key;
     }
 
     default void collectGroupAndDescendants(String name, List<String> out)

@@ -8,13 +8,6 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Objects;
 
-/**
- * Multiple resource location class
- * 
- * This bad boy allows constructing a single texture out of several 
- * {@link Link}s. It doesn't really make sense for other
- * types of resources beside pictures.
- */
 public class MultiLink extends Link implements IWritableLink
 {
     public List<FilteredLink> children = new ArrayList<>();
@@ -23,7 +16,7 @@ public class MultiLink extends Link implements IWritableLink
     {
         ListType list = BaseType.isList(data) ? (ListType) data : null;
 
-        if (list == null || list.size() == 0)
+        if (list == null || list.isEmpty())
         {
             return null;
         }
@@ -45,13 +38,8 @@ public class MultiLink extends Link implements IWritableLink
     public MultiLink(String resourceName)
     {
         this();
-        this.children.add(new FilteredLink(LinkUtils.create(resourceName)));
-    }
 
-    public MultiLink(String resourceDomainIn, String resourcePathIn)
-    {
-        this();
-        this.children.add(new FilteredLink(LinkUtils.create(resourceDomainIn, resourcePathIn)));
+        this.children.add(new FilteredLink(LinkUtils.create(resourceName)));
     }
 
     public MultiLink()
@@ -59,9 +47,15 @@ public class MultiLink extends Link implements IWritableLink
         super("multi", "texture");
     }
 
+    /**
+     * Snapshot this multi-link's identity from its current children. A multi-link is used
+     * as a texture cache key, so this must be called after its children change for the edit
+     * to take effect (a fresh texture then gets built for the new identity). The hash is
+     * derived purely from the children, staying consistent with {@link #equals(Object)}.
+     */
     public void recalculateId()
     {
-        this.hash = MultiLinkManager.getId(this);
+        this.hash = this.children.hashCode();
     }
 
     @Override
@@ -85,7 +79,7 @@ public class MultiLink extends Link implements IWritableLink
             this.recalculateId();
         }
 
-        return super.hashCode();
+        return this.hash;
     }
 
     @Override
@@ -129,7 +123,7 @@ public class MultiLink extends Link implements IWritableLink
 
         for (FilteredLink child : this.children)
         {
-            newMulti.children.add(child.copyFiltered());
+            newMulti.children.add(child.copy());
         }
 
         return newMulti;

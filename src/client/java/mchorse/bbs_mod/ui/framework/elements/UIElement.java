@@ -1,5 +1,6 @@
 package mchorse.bbs_mod.ui.framework.elements;
 
+import mchorse.bbs_mod.BBSColors;
 import mchorse.bbs_mod.data.types.MapType;
 import mchorse.bbs_mod.l10n.keys.IKey;
 import mchorse.bbs_mod.ui.framework.UIBaseMenu;
@@ -9,10 +10,11 @@ import mchorse.bbs_mod.ui.framework.elements.events.EventManager;
 import mchorse.bbs_mod.ui.framework.elements.events.UIAddedEvent;
 import mchorse.bbs_mod.ui.framework.elements.events.UIRemovedEvent;
 import mchorse.bbs_mod.ui.framework.elements.utils.EventPropagation;
+import mchorse.bbs_mod.ui.framework.elements.utils.KeyframeAccent;
 import mchorse.bbs_mod.ui.framework.tooltips.ITooltip;
 import mchorse.bbs_mod.ui.framework.tooltips.LabelTooltip;
-import mchorse.bbs_mod.ui.utils.UIConstants;
 import mchorse.bbs_mod.ui.utils.Area;
+import mchorse.bbs_mod.ui.utils.UIConstants;
 import mchorse.bbs_mod.ui.utils.context.ContextMenuManager;
 import mchorse.bbs_mod.ui.utils.icons.Icons;
 import mchorse.bbs_mod.ui.utils.keys.KeybindManager;
@@ -49,6 +51,12 @@ public class UIElement implements IUIElement, IUndoElement
     public final Margin margin = new Margin();
 
     /**
+     * Whether this element should occupy the leftover space of its parent's
+     * layout (it's used only by layout resizers)
+     */
+    public boolean expand;
+
+    /**
      * Flex resizer of this class
      */
     protected Flex flex = new Flex();
@@ -67,6 +75,11 @@ public class UIElement implements IUIElement, IUndoElement
      * Keybind manager
      */
     private KeybindManager keybinds;
+
+    /**
+     * Help entry key of the global help repository (see mchorse.bbs_mod.ui.help.UIHelp)
+     */
+    private String helpKey;
 
     /**
      * Context menu supplier
@@ -114,9 +127,14 @@ public class UIElement implements IUIElement, IUndoElement
     protected boolean enabled = true;
 
     /**
-     * Whether this element is visible 
+     * Whether this element is visible
      */
     protected boolean visible = true;
+
+    /**
+     * Whether the disabled overlay also stamps a padlock (see {@link #lockIcon()})
+     */
+    protected boolean lockIcon;
 
     protected EventManager events = new EventManager();
 
@@ -125,9 +143,64 @@ public class UIElement implements IUIElement, IUndoElement
      */
     private Map<String, Object> customData;
 
+    /**
+     * Keyframe accent state supplier: animatable fields tint themselves by their bound
+     * property's keyframe state. Re-read every frame because the state tracks the playhead.
+     * Null (the default) means the element is not bound, so it stays untinted.
+     */
+    protected Supplier<KeyframeAccent> accent;
+
     public EventManager getEvents()
     {
         return this.events;
+    }
+
+    /* Keyframe accent (see KeyframeAccent) */
+
+    /**
+     * Hand this element a live keyframe-state supplier so it tints itself (see
+     * {@link KeyframeAccent}). Elements that don't render an accent simply ignore it.
+     */
+    public UIElement accent(Supplier<KeyframeAccent> accent)
+    {
+        this.accent = accent;
+
+        return this;
+    }
+
+    /** This element's current accent state, {@link KeyframeAccent#NONE} when unbound. */
+    public KeyframeAccent getAccent()
+    {
+        if (this.accent == null)
+        {
+            return KeyframeAccent.NONE;
+        }
+
+        KeyframeAccent accent = this.accent.get();
+
+        return accent == null ? KeyframeAccent.NONE : accent;
+    }
+
+    /** Flat translucent accent fill over this element's area, for surfaces that can't be washed (toggles, icons). */
+    protected void renderAccentOverlay(UIContext context)
+    {
+        KeyframeAccent accent = this.getAccent();
+
+        if (accent.isActive())
+        {
+            this.area.render(context.batcher, accent.overlay());
+        }
+    }
+
+    /** Accent outline hugging the outside of this element's area (1px out), paired with the fill wash/overlay. */
+    protected void renderAccentBorder(UIContext context)
+    {
+        KeyframeAccent accent = this.getAccent();
+
+        if (accent.isActive())
+        {
+            context.batcher.outline(this.area.x, this.area.y, this.area.ex(), this.area.ey(), accent.border());
+        }
     }
 
     /* Hierarchy management */
@@ -176,6 +249,23 @@ public class UIElement implements IUIElement, IUndoElement
     public boolean hasParent()
     {
         return this.parent != null;
+    }
+
+    public boolean hasAncestor(UIElement element)
+    {
+        UIElement child = this;
+
+        while (child != null)
+        {
+            child = child.getParent();
+
+            if (child == element)
+            {
+                return true;
+            }
+        }
+
+        return false;
     }
 
     public boolean isDescendant(UIElement element)
@@ -479,6 +569,20 @@ public class UIElement implements IUIElement, IUndoElement
         this.culled = false;
 
         return this;
+    }
+
+    /* Help system */
+
+    public UIElement helpKey(String helpKey)
+    {
+        this.helpKey = helpKey;
+
+        return this;
+    }
+
+    public String getHelpKey()
+    {
+        return this.helpKey;
     }
 
     /* Keybind manager */
@@ -990,6 +1094,39 @@ public class UIElement implements IUIElement, IUndoElement
         return this;
     }
 
+    public UIElement expand()
+    {
+        return this.expand(true);
+    }
+
+    public UIElement expand(boolean expand)
+    {
+        this.expand = expand;
+
+        return this;
+    }
+
+    public void expandUntil(UIElement element)
+    {
+        if (this.hasAncestor(element))
+        {
+            UIElement child = this;
+
+            child.expand();
+
+            while (child != element)
+            {
+                child = child.getParent();
+                child.expand();
+            }
+        }
+    }
+
+    public int getHeightForWidth(int width)
+    {
+        return this.flex.getH();
+    }
+
     /* Enabled methods */
 
     @Override
@@ -1001,6 +1138,18 @@ public class UIElement implements IUIElement, IUndoElement
     public void setEnabled(boolean enabled)
     {
         this.enabled = enabled;
+    }
+
+    /**
+     * Stamp a padlock in the middle of this element's disabled overlay. Reserve it for areas the
+     * user can actually unlock &mdash; a whole locked panel, say. An ordinary input field should
+     * simply fade out; see {@link #renderLockedArea}.
+     */
+    public UIElement lockIcon()
+    {
+        this.lockIcon = true;
+
+        return this;
     }
 
     @Override
@@ -1050,9 +1199,6 @@ public class UIElement implements IUIElement, IUndoElement
 
         return element instanceof UIBaseMenu.UIRootElement;
     }
-
-    /* Overriding those methods so it would be much easier to 
-     * override only needed methods in subclasses */
 
     @Override
     public void resize()
@@ -1442,14 +1588,22 @@ public class UIElement implements IUIElement, IUndoElement
 
     /**
      * Generic method for rendering locked (disabled) state of an input field
+     *
+     * The field fades toward the panel surface rather than toward black, so it sinks into the
+     * panel instead of punching a dark hole through it. The padlock is opt-in ({@link #lockIcon()}):
+     * on an ordinary field it lands right on top of that field's own label, and a panel that
+     * disables a dozen fields at once ends up with a column of padlocks reading as noise.
      */
     public void renderLockedArea(UIContext context)
     {
         if (!this.isEnabled())
         {
-            this.area.render(context.batcher, Colors.A50);
+            this.area.render(context.batcher, BBSColors.color(BBSColors.a50(), Colors.A50));
 
-            context.batcher.outlinedIcon(Icons.LOCKED, this.area.mx(), this.area.my(), 0.5F, 0.5F);
+            if (this.lockIcon)
+            {
+                context.batcher.outlinedIcon(Icons.LOCKED, this.area.mx(), this.area.my(), 0.5F, 0.5F);
+            }
         }
     }
 

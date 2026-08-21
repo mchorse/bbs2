@@ -4,12 +4,9 @@ import mchorse.bbs_mod.data.DataToString;
 import mchorse.bbs_mod.data.types.MapType;
 import mchorse.bbs_mod.l10n.keys.LangKey;
 import mchorse.bbs_mod.resources.Link;
-import mchorse.bbs_mod.utils.IOUtils;
-import mchorse.bbs_mod.utils.Pair;
 
 import java.io.File;
 import java.util.ArrayList;
-import java.util.Collections;
 import java.util.Comparator;
 import java.util.HashMap;
 import java.util.List;
@@ -228,28 +225,5 @@ public class L10nUtils
         {
             list.addAll(prefixes.get(prefix));
         }
-    }
-
-    public static List<Pair<String, String>> readAdditionalLanguages(File file)
-    {
-        if (file.isFile())
-        {
-            try
-            {
-                MapType mapType = DataToString.mapFromString(IOUtils.readText(file));
-                List<Pair<String, String>> additionalLanguages = new ArrayList<>();
-
-                for (String key : mapType.keys())
-                {
-                    additionalLanguages.add(new Pair<>(mapType.getString(key), key));
-                }
-
-                return additionalLanguages;
-            }
-            catch (Exception e)
-            {}
-        }
-
-        return Collections.emptyList();
     }
 }

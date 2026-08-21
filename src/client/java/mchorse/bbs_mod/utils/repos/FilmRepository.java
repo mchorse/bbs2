@@ -3,7 +3,14 @@ package mchorse.bbs_mod.utils.repos;
 import mchorse.bbs_mod.data.types.BaseType;
 import mchorse.bbs_mod.data.types.MapType;
 import mchorse.bbs_mod.film.Film;
+import mchorse.bbs_mod.film.UnsupportedFilmFormatException;
+import mchorse.bbs_mod.l10n.keys.IKey;
 import mchorse.bbs_mod.network.ClientNetwork;
+import mchorse.bbs_mod.ui.UIKeys;
+import mchorse.bbs_mod.ui.framework.UIBaseMenu;
+import mchorse.bbs_mod.ui.framework.UIScreen;
+import mchorse.bbs_mod.ui.framework.elements.overlay.UIMessageOverlayPanel;
+import mchorse.bbs_mod.ui.framework.elements.overlay.UIOverlay;
 
 import java.io.File;
 import java.util.ArrayList;
@@ -35,7 +42,23 @@ public class FilmRepository implements IRepository<Film>
         {
             if (data.isMap())
             {
-                callback.accept(this.create(id, data.asMap()));
+                try
+                {
+                    callback.accept(this.create(id, data.asMap()));
+                }
+                catch (UnsupportedFilmFormatException e)
+                {
+                    UIBaseMenu menu = UIScreen.getCurrentMenu();
+
+                    if (menu != null)
+                    {
+                        IKey message = e.isLegacy()
+                            ? UIKeys.FILM_FORMAT_LEGACY.format(id)
+                            : UIKeys.FILM_FORMAT_NEWER.format(id);
+
+                        UIOverlay.addOverlay(menu.context, new UIMessageOverlayPanel(UIKeys.GENERAL_ERROR, message));
+                    }
+                }
             }
         });
     }

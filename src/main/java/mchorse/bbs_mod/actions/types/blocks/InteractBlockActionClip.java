@@ -35,9 +35,9 @@ public class InteractBlockActionClip extends ActionClip
     @Override
     public void applyAction(LivingEntity actor, SuperFakePlayer player, Film film, Replay replay, int tick)
     {
-        this.applyPositionRotation(player, replay, tick);
+        this.applyPositionRotation(player, film, replay, tick);
 
-        BlockHitResult result = this.hit.getHitResult();
+        BlockHitResult result = this.hit.getHitResult(film);
 
         player.getWorld().getBlockState(result.getBlockPos()).onUse(player.getWorld(), player, result);
     }

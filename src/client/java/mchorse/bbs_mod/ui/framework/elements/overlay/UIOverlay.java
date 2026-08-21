@@ -22,7 +22,8 @@ public class UIOverlay extends UIElement
     {
         UIOverlay overlay = new UIOverlay();
 
-        panel.relative(overlay).xy(0.5F, 0.5F).wh(0.5F, 0.5F).anchor(0.5F).bounds(overlay, 0);
+        panel.relative(overlay).xy(0.5F, 0.5F).anchor(0.5F).bounds(overlay, 0);
+        panel.applyDefaultSize();
         setupPanel(context, overlay, panel);
 
         return overlay;

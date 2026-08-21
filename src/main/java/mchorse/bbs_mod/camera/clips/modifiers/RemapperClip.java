@@ -3,30 +3,31 @@ package mchorse.bbs_mod.camera.clips.modifiers;
 import mchorse.bbs_mod.BBSSettings;
 import mchorse.bbs_mod.camera.clips.CameraClip;
 import mchorse.bbs_mod.camera.data.Position;
+import mchorse.bbs_mod.settings.values.numeric.ValueDouble;
 import mchorse.bbs_mod.utils.MathUtils;
 import mchorse.bbs_mod.utils.clips.Clip;
 import mchorse.bbs_mod.utils.clips.ClipContext;
 import mchorse.bbs_mod.utils.keyframes.KeyframeChannel;
-import mchorse.bbs_mod.utils.keyframes.factories.KeyframeFactories;
-
 public class RemapperClip extends CameraClip
 {
-    public final KeyframeChannel<Double> channel = new KeyframeChannel<>("channel", KeyframeFactories.DOUBLE);
+    public final ValueDouble factor = new ValueDouble("factor", 0D);
 
     public RemapperClip()
     {
         super();
 
-        this.add(this.channel);
+        this.add(this.factor);
 
-        this.channel.insert(0, 0D);
-        this.channel.insert(BBSSettings.getDefaultDuration(), 1D);
+        KeyframeChannel<Double> track = this.factor.createTrack();
+
+        track.insert(0, 0D);
+        track.insert(BBSSettings.getDefaultDuration(), 1D);
     }
 
     @Override
     public void applyClip(ClipContext context, Position position)
     {
-        double factor = this.channel.interpolate(context.relativeTick + context.transition);
+        double factor = this.factor.evaluateAt(context.relativeTick + context.transition);
         int duration = this.duration.get();
 
         factor *= duration;
@@ -46,6 +47,9 @@ public class RemapperClip extends CameraClip
     {
         super.breakDownClip(original, offset);
 
-        this.channel.moveX(-offset);
+        if (this.factor.isAnimated())
+        {
+            this.factor.getTrack().moveX(-offset);
+        }
     }
 }

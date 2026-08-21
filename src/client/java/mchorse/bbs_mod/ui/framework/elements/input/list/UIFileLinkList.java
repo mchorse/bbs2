@@ -1,14 +1,20 @@
 package mchorse.bbs_mod.ui.framework.elements.input.list;
 
 import mchorse.bbs_mod.BBSMod;
+import mchorse.bbs_mod.graphics.texture.Texture;
+import mchorse.bbs_mod.graphics.window.Window;
 import mchorse.bbs_mod.resources.Link;
 import mchorse.bbs_mod.ui.framework.UIContext;
+import mchorse.bbs_mod.ui.framework.elements.utils.FontRenderer;
 import mchorse.bbs_mod.ui.utils.icons.Icons;
 import mchorse.bbs_mod.utils.NaturalOrderComparator;
 import mchorse.bbs_mod.utils.StringUtils;
 import mchorse.bbs_mod.utils.colors.Colors;
+import net.minecraft.client.util.math.MatrixStack;
 
+import java.util.ArrayList;
 import java.util.Collection;
+import java.util.List;
 import java.util.function.Consumer;
 import java.util.function.Predicate;
 
@@ -17,6 +23,9 @@ public class UIFileLinkList extends UIList<UIFileLinkList.FileLink>
     public Consumer<Link> fileCallback;
     public Link path = new Link("", "");
     public Predicate<Link> filter;
+
+    /** When true the list shows a flat search result (recursive/global) rendered as "filename - path". */
+    public boolean flat;
 
     public UIFileLinkList(Consumer<Link> fileCallback)
     {
@@ -50,6 +59,46 @@ public class UIFileLinkList extends UIList<UIFileLinkList.FileLink>
         return this;
     }
 
+    /** Preview sizes cycled by Ctrl+wheel / Ctrl+±: the normal list, then 16/32/64px grids. */
+    private static final int[] VIEW_SIZES = {0, 16, 24, 32, 48, 64, 96, 128};
+
+    /**
+     * Step between the list and the 16/32/64px preview grids (+1 bigger, -1 smaller), clamped at the
+     * ends.
+     */
+    public void cycleGridSize(int direction)
+    {
+        int index = 0;
+
+        for (int i = 0; i < VIEW_SIZES.length; i++)
+        {
+            if (VIEW_SIZES[i] == this.getGridSize())
+            {
+                index = i;
+
+                break;
+            }
+        }
+
+        index = Math.max(0, Math.min(VIEW_SIZES.length - 1, index + direction));
+
+        this.setGridSize(VIEW_SIZES[index]);
+    }
+
+    @Override
+    public boolean subMouseScrolled(UIContext context)
+    {
+        /* Ctrl + wheel over the list cycles the preview grid instead of scrolling */
+        if (Window.isCtrlPressed() && this.area.isInside(context))
+        {
+            this.cycleGridSize(context.mouseWheel > 0 ? 1 : -1);
+
+            return true;
+        }
+
+        return super.subMouseScrolled(context);
+    }
+
     public void setPath(Link link)
     {
         this.setPath(link, true);
@@ -60,6 +109,8 @@ public class UIFileLinkList extends UIList<UIFileLinkList.FileLink>
      */
     public void setPath(Link link, boolean fastForward)
     {
+        this.flat = false;
+
         if (link == null || link.source.isEmpty())
         {
             this.clear();
@@ -110,6 +161,50 @@ public class UIFileLinkList extends UIList<UIFileLinkList.FileLink>
         }
     }
 
+    /**
+     * Re-read the current folder from disk, keeping the selected entry and scroll position.
+     * Used to reflect filesystem changes reported by the watch dog.
+     */
+    public void reload()
+    {
+        FileLink selected = this.getCurrentFirst();
+        double scroll = this.scroll.getScroll();
+
+        this.setPath(this.path, false);
+
+        if (selected != null)
+        {
+            this.setCurrent(selected.link);
+        }
+
+        this.scroll.setScroll(scroll);
+    }
+
+    /**
+     * Show a flat list of result links (recursive or global search) instead of a folder listing.
+     * Entries carry no parent ".." and render as "filename - path"; used by the texture picker's
+     * Ctrl+E (recursive) and Ctrl+F (global) search modes.
+     */
+    public void setResults(Collection<Link> links)
+    {
+        this.flat = true;
+
+        this.clear();
+
+        List<FileLink> result = new ArrayList<>();
+
+        for (Link link : links)
+        {
+            if (this.filter == null || this.filter.test(link))
+            {
+                result.add(new FileLink(StringUtils.fileName(link.path).replaceAll("/", ""), link, false));
+            }
+        }
+
+        this.add(result);
+        this.sort();
+    }
+
     public void setCurrent(Link link)
     {
         this.setCurrent(link, false);
@@ -157,6 +252,68 @@ public class UIFileLinkList extends UIList<UIFileLinkList.FileLink>
     {
         context.batcher.icon(element.folder ? Icons.FOLDER : Icons.IMAGE, Colors.setA(Colors.WHITE, hover ? 0.75F : 0.6F), x + 2, y);
         context.batcher.textShadow(element.title, x + 20, y + 4, hover ? Colors.HIGHLIGHT : Colors.WHITE);
+
+        /* In flat search mode append the containing path after the filename, in a dimmer color */
+        if (this.flat && element.link != null)
+        {
+            FontRenderer font = context.batcher.getFont();
+            int nameW = font.getWidth(element.title);
+            String path = font.limitToWidth(" - " + element.link.path, this.area.w - 20 - nameW - 6);
+
+            context.batcher.textShadow(path, x + 20 + nameW, y + 4, Colors.setA(Colors.WHITE, 0.4F));
+        }
+    }
+
+    @Override
+    protected void renderGridCellPart(UIContext context, FileLink element, int i, int x, int y, int w, int h, boolean hover, boolean selected)
+    {
+        int preview = this.gridSize;
+        int boxX = x + (w - preview) / 2;
+        int boxY = y + GRID_CELL_PADDING;
+
+        if (element.folder)
+        {
+            /* Magnify the folder icon to fill the preview box with a scaled matrix (drawing it at its
+             * native size), so it grows with the grid instead of tiling across the cell */
+            MatrixStack matrices = context.batcher.getContext().getMatrices();
+            float scale = preview / (float) Icons.FOLDER.w;
+
+            matrices.push();
+            matrices.translate(boxX, boxY, 0F);
+            matrices.scale(scale, scale, 1F);
+            context.batcher.icon(Icons.FOLDER, Colors.setA(Colors.WHITE, hover ? 0.9F : 0.7F), 0, 0);
+            matrices.pop();
+        }
+        else
+        {
+            /* Checkered backdrop, the texture scaled to fit, and an outline framing the cell */
+            context.batcher.iconArea(Icons.CHECKBOARD, Colors.setA(Colors.WHITE, 0.7F), boxX, boxY, preview, preview);
+
+            Texture texture = context.render.getTextures().getTexture(element.link);
+
+            if (texture != null)
+            {
+                float scale = Math.min(preview / (float) texture.width, preview / (float) texture.height);
+                int dw = Math.max(1, Math.round(texture.width * scale));
+                int dh = Math.max(1, Math.round(texture.height * scale));
+
+                context.batcher.fullTexturedBox(texture, boxX + (preview - dw) / 2, boxY + (preview - dh) / 2, dw, dh);
+            }
+
+            context.batcher.outline(boxX, boxY, boxX + preview, boxY + preview, hover ? Colors.HIGHLIGHT : Colors.A25);
+        }
+
+        /* Filename underneath, clipped to the cell width and centered */
+        FontRenderer font = context.batcher.getFont();
+        String label = font.limitToWidth(element.title, w - 4);
+
+        context.batcher.textShadow(label, x + (w - font.getWidth(label)) / 2, boxY + preview + 2, hover ? Colors.HIGHLIGHT : Colors.WHITE);
+    }
+
+    @Override
+    protected String elementToString(UIContext context, int i, FileLink element)
+    {
+        return this.flat && element.link != null ? element.link.toString() : element.title;
     }
 
     public static class FileLink

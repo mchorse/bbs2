@@ -32,25 +32,9 @@ public class UserFormCategory extends FormCategory
     }
 
     @Override
-    public void addForm(Form form)
+    protected void modified()
     {
-        super.addForm(form);
-
-        this.section.writeUserCategories(this);
-    }
-
-    @Override
-    public void replaceForm(int index, Form form)
-    {
-        super.replaceForm(index, form);
-
-        this.section.writeUserCategories(this);
-    }
-
-    @Override
-    public void removeForm(Form form)
-    {
-        super.removeForm(form);
+        super.modified();
 
         this.section.writeUserCategories(this);
     }

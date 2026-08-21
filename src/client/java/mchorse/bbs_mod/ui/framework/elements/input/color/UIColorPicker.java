@@ -1,52 +1,42 @@
 package mchorse.bbs_mod.ui.framework.elements.input.color;
 
-import com.mojang.blaze3d.systems.RenderSystem;
+import mchorse.bbs_mod.BBSColors;
 import mchorse.bbs_mod.BBSSettings;
-import mchorse.bbs_mod.settings.values.ui.ValueColors;
+import mchorse.bbs_mod.l10n.keys.IKey;
 import mchorse.bbs_mod.ui.UIKeys;
 import mchorse.bbs_mod.ui.framework.UIContext;
 import mchorse.bbs_mod.ui.framework.elements.UIElement;
 import mchorse.bbs_mod.ui.framework.elements.input.text.UITextbox;
 import mchorse.bbs_mod.ui.framework.elements.utils.Batcher2D;
 import mchorse.bbs_mod.ui.framework.elements.utils.EventPropagation;
+import mchorse.bbs_mod.ui.framework.tooltips.LabelTooltip;
 import mchorse.bbs_mod.ui.utils.Area;
 import mchorse.bbs_mod.ui.utils.icons.Icons;
+import mchorse.bbs_mod.utils.Direction;
 import mchorse.bbs_mod.utils.MathUtils;
 import mchorse.bbs_mod.utils.colors.Color;
 import mchorse.bbs_mod.utils.colors.Colors;
 import net.minecraft.client.render.BufferBuilder;
-import net.minecraft.client.render.BufferRenderer;
-import net.minecraft.client.render.GameRenderer;
-import net.minecraft.client.render.Tessellator;
 import net.minecraft.client.render.VertexFormat;
-import net.minecraft.client.render.VertexFormats;
 import org.joml.Matrix4f;
 import org.lwjgl.glfw.GLFW;
 
+import java.util.ArrayList;
+import java.util.List;
 import java.util.function.Consumer;
 
-/**
- * Color picker element
- *
- * This is the one that is responsible for picking colors
- */
 public class UIColorPicker extends UIElement
 {
     private static final int DRAG_HSV_PICKER = 1;
     private static final int DRAG_HUE = 2;
-    private static final int DRAG_HSV_ALPHA = 3;
-    private static final int DRAG_RGB_RED = 1;
-    private static final int DRAG_RGB_GREEN = 2;
-    private static final int DRAG_RGB_BLUE = 3;
-    private static final int DRAG_RGB_ALPHA = 4;
+    private static final int DRAG_SATURATION = 3;
+    private static final int DRAG_VALUE = 4;
+    private static final int DRAG_HSV_ALPHA = 5;
 
     private static final int POPUP_PADDING = 5;
     private static final int INPUT_HEIGHT = 20;
     private static final int PREVIEW_SIZE = 20;
     private static final int HEADER_HEIGHT = 30;
-    private static final int DEFAULT_WIDTH = 200;
-    private static final int RGB_SLIDER_HEIGHT = 50;
-    private static final int RGB_SECTION_GAP = 15;
     private static final int HSV_PICKER_SIZE = 132;
     private static final int HSV_SLIDER_WIDTH = 12;
     private static final int HSV_SLIDER_GAP = 6;
@@ -54,7 +44,7 @@ public class UIColorPicker extends UIElement
     private static final int PALETTE_GAP = 15;
     private static final int WINDOW_BOTTOM_GAP = 4;
 
-    private static final ValueColors RECENT_COLORS_FALLBACK = new ValueColors("recent");
+    public static final List<Color> recentColors = new ArrayList<>();
 
     public Color color = new Color();
     public Consumer<Integer> callback;
@@ -67,9 +57,8 @@ public class UIColorPicker extends UIElement
 
     public Area picker = new Area();
     public Area hue = new Area();
-    public Area red = new Area();
-    public Area green = new Area();
-    public Area blue = new Area();
+    public Area saturation = new Area();
+    public Area value = new Area();
     public Area alpha = new Area();
     public Area preview = new Area();
 
@@ -77,14 +66,12 @@ public class UIColorPicker extends UIElement
     private final Color hsv = new Color();
     private final Color tempColor = new Color();
     private final Color tempColor2 = new Color();
+    private final LabelTooltip sliderTooltip = new LabelTooltip(IKey.EMPTY, Direction.RIGHT);
 
     public static void renderAlphaPreviewQuad(Batcher2D batcher, int x1, int y1, int x2, int y2, Color color)
     {
-        Matrix4f matrix4f = batcher.getContext().getMatrices().peek().getPositionMatrix();
-
-        RenderSystem.setShader(GameRenderer::getPositionColorProgram);
-        RenderSystem.enableBlend();
-        BufferBuilder builder = Tessellator.getInstance().begin(VertexFormat.DrawMode.TRIANGLES, VertexFormats.POSITION_COLOR);
+        Matrix4f matrix4f = batcher.getMatrix();
+        BufferBuilder builder = batcher.beginColorBatch(VertexFormat.DrawMode.TRIANGLES);
 
         builder.vertex(matrix4f, x1, y1, 0F).color(color.r, color.g, color.b, 1);
         builder.vertex(matrix4f, x1, y2, 0F).color(color.r, color.g, color.b, 1);
@@ -93,7 +80,7 @@ public class UIColorPicker extends UIElement
         builder.vertex(matrix4f, x1, y2, 0F).color(color.r, color.g, color.b, color.a);
         builder.vertex(matrix4f, x2, y2, 0F).color(color.r, color.g, color.b, color.a);
 
-        { net.minecraft.client.render.BuiltBuffer __bbsBuilt = builder.endNullable(); if (__bbsBuilt != null) BufferRenderer.drawWithGlobalProgram(__bbsBuilt); }
+        batcher.flushColorBatch(builder);
     }
 
     public UIColorPicker(Consumer<Integer> callback)
@@ -118,7 +105,7 @@ public class UIColorPicker extends UIElement
         {
             this.setColor(color.getARGBColor());
             this.notifyColorChanged();
-        }).colors(this.getRecentColors().getCurrentColors());
+        }).colors(recentColors);
 
         this.recent.context((menu) ->
         {
@@ -243,16 +230,14 @@ public class UIColorPicker extends UIElement
         this.color.a = this.hsv.a;
     }
 
-    private ValueColors getRecentColors()
-    {
-        return BBSSettings.recentColors == null ? RECENT_COLORS_FALLBACK : BBSSettings.recentColors;
-    }
-
     /* Managing recent and favorite colors */
 
     private void addToRecent()
     {
-        this.getRecentColors().addColor(this.color);
+        if (!recentColors.contains(this.color))
+        {
+            recentColors.add(this.color.copy());
+        }
     }
 
     private void addToFavorites(Color color)
@@ -305,13 +290,12 @@ public class UIColorPicker extends UIElement
     {
         PickerLayout layout = new PickerLayout();
 
-        layout.hsv = this.isHsvPicker();
-        layout.width = layout.hsv ? this.getHsvWidth() : DEFAULT_WIDTH;
+        layout.width = this.getHsvWidth();
         layout.paletteWidth = layout.width - POPUP_PADDING * 2;
         layout.favoriteHeight = this.favorite.colors.isEmpty() ? 0 : this.favorite.getHeight(layout.paletteWidth);
         layout.recentHeight = this.recent.colors.isEmpty() ? 0 : this.recent.getHeight(layout.paletteWidth);
         layout.contentY = HEADER_HEIGHT;
-        layout.paletteY = layout.contentY + (layout.hsv ? HSV_PICKER_SIZE + HSV_SECTION_GAP : RGB_SLIDER_HEIGHT + RGB_SECTION_GAP);
+        layout.paletteY = layout.contentY + HSV_PICKER_SIZE + HSV_SECTION_GAP;
         layout.height = layout.paletteY;
 
         if (layout.favoriteHeight > 0)
@@ -344,82 +328,59 @@ public class UIColorPicker extends UIElement
 
         this.preview.set(previewX, this.area.y + POPUP_PADDING, PREVIEW_SIZE, PREVIEW_SIZE);
         this.input.set(contentX, this.area.y + POPUP_PADDING, layout.paletteWidth - PREVIEW_SIZE - POPUP_PADDING, INPUT_HEIGHT);
-
-        if (layout.hsv)
-        {
-            this.layoutHsv(contentX, contentY);
-        }
-        else
-        {
-            this.layoutRgb(contentX, contentY, layout.paletteWidth);
-        }
+        this.layoutHsv(contentX, contentY);
 
         this.favorite.set(contentX, this.area.y + layout.paletteY, layout.paletteWidth, layout.favoriteHeight);
 
+        int recentY = this.area.y + layout.paletteY;
+
         if (layout.favoriteHeight > 0 && layout.recentHeight > 0)
         {
-            this.recent.set(contentX, this.favorite.area.ey() + PALETTE_GAP, layout.paletteWidth, layout.recentHeight);
+            recentY += layout.favoriteHeight + PALETTE_GAP;
         }
-        else
-        {
-            this.recent.set(contentX, this.area.y + layout.paletteY, layout.paletteWidth, layout.recentHeight);
-        }
+
+        this.recent.set(contentX, recentY, layout.paletteWidth, layout.recentHeight);
     }
 
     private void layoutHsv(int x, int y)
     {
-        this.picker.set(x, y, HSV_PICKER_SIZE, HSV_PICKER_SIZE);
+        this.picker.set(x, y, this.getHsvPickerWidth(), HSV_PICKER_SIZE);
         this.hue.set(this.picker.ex() + HSV_SLIDER_GAP, y, HSV_SLIDER_WIDTH, HSV_PICKER_SIZE);
+        this.saturation.set(this.hue.ex(), y, HSV_SLIDER_WIDTH, HSV_PICKER_SIZE);
+        this.value.set(this.saturation.ex(), y, HSV_SLIDER_WIDTH, HSV_PICKER_SIZE);
 
         if (this.editAlpha)
         {
-            this.alpha.set(this.hue.ex() + HSV_SLIDER_GAP, y, HSV_SLIDER_WIDTH, HSV_PICKER_SIZE);
+            this.alpha.set(this.value.ex(), y, HSV_SLIDER_WIDTH, HSV_PICKER_SIZE);
         }
         else
         {
             this.alpha.set(0, 0, 0, 0);
         }
-
-        this.red.set(0, 0, 0, 0);
-        this.green.set(0, 0, 0, 0);
-        this.blue.set(0, 0, 0, 0);
-    }
-
-    private void layoutRgb(int x, int y, int width)
-    {
-        int components = this.editAlpha ? 4 : 3;
-        int sliderHeight = RGB_SLIDER_HEIGHT / components;
-        int remainder = RGB_SLIDER_HEIGHT - sliderHeight * components;
-
-        this.red.set(x, y, width, sliderHeight);
-
-        if (this.editAlpha)
-        {
-            this.green.set(x, y + sliderHeight, width, sliderHeight);
-            this.blue.set(x, y + sliderHeight * 2, width, sliderHeight + remainder);
-            this.alpha.set(x, y + RGB_SLIDER_HEIGHT - sliderHeight, width, sliderHeight);
-        }
-        else
-        {
-            this.green.set(x, y + sliderHeight, width, sliderHeight + remainder);
-            this.blue.set(x, y + RGB_SLIDER_HEIGHT - sliderHeight, width, sliderHeight);
-            this.alpha.set(0, 0, 0, 0);
-        }
-
-        this.picker.set(0, 0, 0, 0);
-        this.hue.set(0, 0, 0, 0);
     }
 
     private int getHsvWidth()
     {
-        int width = POPUP_PADDING * 2 + HSV_PICKER_SIZE + HSV_SLIDER_GAP + HSV_SLIDER_WIDTH;
+        return POPUP_PADDING * 2 + this.getHsvPaletteWidth();
+    }
 
-        if (this.editAlpha)
-        {
-            width += HSV_SLIDER_GAP + HSV_SLIDER_WIDTH;
-        }
+    private int getHsvPaletteWidth()
+    {
+        int cell = this.recent.cellSize;
+        int min = HSV_PICKER_SIZE + HSV_SLIDER_GAP + this.getHsvSliderStripWidth();
+        int extra = min % cell;
 
-        return width;
+        return extra == 0 ? min : min + cell - extra;
+    }
+
+    private int getHsvPickerWidth()
+    {
+        return this.getHsvPaletteWidth() - HSV_SLIDER_GAP - this.getHsvSliderStripWidth();
+    }
+
+    private int getHsvSliderStripWidth()
+    {
+        return (this.editAlpha ? 4 : 3) * HSV_SLIDER_WIDTH;
     }
 
     @Override
@@ -464,76 +425,51 @@ public class UIColorPicker extends UIElement
     {
         this.handleDragging(context);
 
-        this.area.render(context.batcher, Colors.LIGHTEST_GRAY);
+        context.batcher.dropShadow(this.area.x, this.area.y, this.area.ex(), this.area.ey(), 10, BBSColors.panelShadowOpaqueColor(), BBSColors.panelShadowTransparentColor());
+
+        this.area.render(context.batcher, BBSColors.a75());
         this.renderRect(context.batcher, this.preview.x, this.preview.y, this.preview.ex(), this.preview.ey());
         context.batcher.outline(this.preview.x, this.preview.y, this.preview.ex(), this.preview.ey(), Colors.A25);
-
-        if (this.isHsvPicker())
-        {
-            this.renderHsv(context);
-        }
-        else
-        {
-            this.renderRgb(context);
-        }
-
+        this.renderHsv(context);
         this.renderPaletteLabels(context);
 
         super.render(context);
+        this.updateSliderTooltip(context);
     }
 
     private boolean beginDragging(UIContext context)
     {
-        if (this.isHsvPicker())
+        if (this.picker.isInside(context))
         {
-            if (this.picker.isInside(context))
-            {
-                this.dragging = DRAG_HSV_PICKER;
-
-                return true;
-            }
-
-            if (this.hue.isInside(context))
-            {
-                this.dragging = DRAG_HUE;
-
-                return true;
-            }
-
-            if (this.editAlpha && this.alpha.isInside(context))
-            {
-                this.dragging = DRAG_HSV_ALPHA;
-
-                return true;
-            }
-
-            return false;
-        }
-
-        if (this.red.isInside(context))
-        {
-            this.dragging = DRAG_RGB_RED;
+            this.dragging = DRAG_HSV_PICKER;
 
             return true;
         }
 
-        if (this.green.isInside(context))
+        if (this.hue.isInside(context))
         {
-            this.dragging = DRAG_RGB_GREEN;
+            this.dragging = DRAG_HUE;
 
             return true;
         }
 
-        if (this.blue.isInside(context))
+        if (this.saturation.isInside(context))
         {
-            this.dragging = DRAG_RGB_BLUE;
+            this.dragging = DRAG_SATURATION;
+
+            return true;
+        }
+
+        if (this.value.isInside(context))
+        {
+            this.dragging = DRAG_VALUE;
 
             return true;
         }
 
         if (this.editAlpha && this.alpha.isInside(context))
         {
-            this.dragging = DRAG_RGB_ALPHA;
+            this.dragging = DRAG_HSV_ALPHA;
 
             return true;
         }
@@ -548,14 +484,7 @@ public class UIColorPicker extends UIElement
             return;
         }
 
-        if (this.isHsvPicker())
-        {
-            this.handleHsvDragging(context);
-        }
-        else
-        {
-            this.handleRgbDragging(context);
-        }
+        this.handleHsvDragging(context);
     }
 
     private void handleHsvDragging(UIContext context)
@@ -567,36 +496,31 @@ public class UIColorPicker extends UIElement
         }
         else if (this.dragging == DRAG_HUE)
         {
-            this.hsv.r = MathUtils.clamp((context.mouseY - this.hue.y) / (float) this.hue.h, 0F, 1F);
+            this.hsv.r = this.verticalFactor(context, this.hue);
+        }
+        else if (this.dragging == DRAG_SATURATION)
+        {
+            this.hsv.g = 1F - this.verticalFactor(context, this.saturation);
+        }
+        else if (this.dragging == DRAG_VALUE)
+        {
+            this.hsv.b = 1F - this.verticalFactor(context, this.value);
         }
         else if (this.dragging == DRAG_HSV_ALPHA && this.editAlpha)
         {
-            this.hsv.a = 1F - MathUtils.clamp((context.mouseY - this.alpha.y) / (float) this.alpha.h, 0F, 1F);
+            this.hsv.a = 1F - this.verticalFactor(context, this.alpha);
         }
 
         this.syncColorFromHsv();
         this.notifyColorChanged();
     }
 
-    private void handleRgbDragging(UIContext context)
-    {
-        float factor = (context.mouseX - (this.red.x + 7)) / (float) (this.red.w - 14);
-
-        this.color.set(MathUtils.clamp(factor, 0, 1), this.dragging);
-        this.syncHsvFromColor();
-        this.notifyColorChanged();
-    }
-
-    private boolean isHsvPicker()
-    {
-        return BBSSettings.hsvColorPicker.get();
-    }
-
     private void renderHsv(UIContext context)
     {
-        this.renderSliderBackdrop(context.batcher, this.picker, this.editAlpha ? this.alpha.ex() : this.hue.ex());
         this.renderHsvSquare(context.batcher);
         this.renderHueSlider(context.batcher);
+        this.renderSaturationSlider(context.batcher);
+        this.renderValueSlider(context.batcher);
 
         if (this.editAlpha)
         {
@@ -604,47 +528,16 @@ public class UIColorPicker extends UIElement
         }
 
         context.batcher.outline(this.picker.x, this.picker.y, this.picker.ex(), this.picker.ey(), Colors.A25);
-        context.batcher.outline(this.hue.x, this.hue.y, this.hue.ex(), this.hue.ey(), Colors.A25);
-
-        if (this.editAlpha)
-        {
-            context.batcher.outline(this.alpha.x, this.alpha.y, this.alpha.ex(), this.alpha.ey(), Colors.A25);
-        }
+        context.batcher.outline(this.hue.x, this.hue.y, this.editAlpha ? this.alpha.ex() : this.value.ex(), this.hue.ey(), Colors.A25);
 
         this.renderSquareMarker(context.batcher, this.picker.x + (int) ((this.picker.w - 1) * this.hsv.g), this.picker.y + (int) ((this.picker.h - 1) * (1F - this.hsv.b)));
-        this.renderMarker(context.batcher, this.hue.mx(), this.hue.y + (int) ((this.hue.h - 1) * this.hsv.r));
+        this.renderMarker(context.batcher, this.hue.mx(), this.sliderMarkerY(this.hue, this.hsv.r));
+        this.renderMarker(context.batcher, this.saturation.mx(), this.sliderMarkerY(this.saturation, 1F - this.hsv.g));
+        this.renderMarker(context.batcher, this.value.mx(), this.sliderMarkerY(this.value, 1F - this.hsv.b));
 
         if (this.editAlpha)
         {
-            this.renderMarker(context.batcher, this.alpha.mx(), this.alpha.y + (int) ((this.alpha.h - 1) * (1F - this.hsv.a)));
-        }
-    }
-
-    private void renderRgb(UIContext context)
-    {
-        if (this.editAlpha)
-        {
-            context.batcher.iconArea(Icons.CHECKBOARD, this.alpha.x, this.red.y, this.alpha.w, this.alpha.ey() - this.red.y);
-        }
-
-        this.renderRgbSlider(context.batcher, this.red, this.tempColor.copy(this.color).set(0F, DRAG_RGB_RED).getARGBColor(), this.tempColor2.copy(this.color).set(1F, DRAG_RGB_RED).getARGBColor());
-        this.renderRgbSlider(context.batcher, this.green, this.tempColor.copy(this.color).set(0F, DRAG_RGB_GREEN).getARGBColor(), this.tempColor2.copy(this.color).set(1F, DRAG_RGB_GREEN).getARGBColor());
-        this.renderRgbSlider(context.batcher, this.blue, this.tempColor.copy(this.color).set(0F, DRAG_RGB_BLUE).getARGBColor(), this.tempColor2.copy(this.color).set(1F, DRAG_RGB_BLUE).getARGBColor());
-
-        if (this.editAlpha)
-        {
-            this.renderRgbSlider(context.batcher, this.alpha, this.tempColor.copy(this.color).set(0F, DRAG_RGB_ALPHA).getARGBColor(), this.tempColor2.copy(this.color).set(1F, DRAG_RGB_ALPHA).getARGBColor());
-        }
-
-        context.batcher.outline(this.red.x, this.red.y, this.red.ex(), this.editAlpha ? this.alpha.ey() : this.blue.ey(), Colors.A25);
-
-        this.renderMarker(context.batcher, this.red.x + 7 + (int) ((this.red.w - 14) * this.color.r), this.red.my());
-        this.renderMarker(context.batcher, this.green.x + 7 + (int) ((this.green.w - 14) * this.color.g), this.green.my());
-        this.renderMarker(context.batcher, this.blue.x + 7 + (int) ((this.blue.w - 14) * this.color.b), this.blue.my());
-
-        if (this.editAlpha)
-        {
-            this.renderMarker(context.batcher, this.alpha.x + 7 + (int) ((this.alpha.w - 14) * this.color.a), this.alpha.my());
+            this.renderMarker(context.batcher, this.alpha.mx(), this.sliderMarkerY(this.alpha, 1F - this.hsv.a));
         }
     }
 
@@ -682,6 +575,22 @@ public class UIColorPicker extends UIElement
         }
     }
 
+    private void renderSaturationSlider(Batcher2D batcher)
+    {
+        int top = Colors.HSVtoRGB(this.tempColor, this.hsv.r, 1F, 1F).getARGBColor();
+        int bottom = Colors.HSVtoRGB(this.tempColor2, this.hsv.r, 0F, 1F).getARGBColor();
+
+        batcher.gradientVBox(this.saturation.x, this.saturation.y, this.saturation.ex(), this.saturation.ey(), top, bottom);
+    }
+
+    private void renderValueSlider(Batcher2D batcher)
+    {
+        int top = Colors.HSVtoRGB(this.tempColor, this.hsv.r, this.hsv.g, 1F).getARGBColor();
+        int bottom = Colors.HSVtoRGB(this.tempColor2, this.hsv.r, this.hsv.g, 0F).getARGBColor();
+
+        batcher.gradientVBox(this.value.x, this.value.y, this.value.ex(), this.value.ey(), top, bottom);
+    }
+
     private void renderAlphaSlider(Batcher2D batcher)
     {
         int opaque = Colors.HSVtoRGB(this.tempColor, this.hsv.r, this.hsv.g, this.hsv.b).getARGBColor();
@@ -690,16 +599,6 @@ public class UIColorPicker extends UIElement
 
         batcher.iconArea(Icons.CHECKBOARD, this.alpha.x, this.alpha.y, this.alpha.w, this.alpha.h);
         batcher.gradientVBox(this.alpha.x, this.alpha.y, this.alpha.ex(), this.alpha.ey(), opaque, this.tempColor2.getARGBColor());
-    }
-
-    private void renderRgbSlider(Batcher2D batcher, Area area, int left, int right)
-    {
-        batcher.gradientHBox(area.x, area.y, area.ex(), area.ey(), left, right);
-    }
-
-    private void renderSliderBackdrop(Batcher2D batcher, Area picker, int right)
-    {
-        batcher.box(picker.x - 1, picker.y - 1, right + 1, picker.ey() + 1, Colors.A6);
     }
 
     public void renderRect(Batcher2D batcher, int x1, int y1, int x2, int y2)
@@ -728,9 +627,95 @@ public class UIColorPicker extends UIElement
         batcher.outlineCenter(x, y, 3, Colors.WHITE);
     }
 
+    private int sliderMarkerY(Area slider, float factor)
+    {
+        return slider.y + (int) ((slider.h - 1) * factor);
+    }
+
+    private float verticalFactor(UIContext context, Area slider)
+    {
+        return MathUtils.clamp((context.mouseY - slider.y) / (float) slider.h, 0F, 1F);
+    }
+
+    private void updateSliderTooltip(UIContext context)
+    {
+        Area slider = this.getDraggedHsvSlider();
+
+        if (slider == null)
+        {
+            return;
+        }
+
+        this.sliderTooltip.label = this.getDraggedSliderLabel();
+        context.tooltip.set(context, this);
+        context.tooltip.area.set(context.globalX(slider.x), context.globalY(slider.y), slider.w, slider.h);
+    }
+
+    private Area getDraggedHsvSlider()
+    {
+        if (this.dragging == DRAG_HUE)
+        {
+            return this.hue;
+        }
+
+        if (this.dragging == DRAG_SATURATION)
+        {
+            return this.saturation;
+        }
+
+        if (this.dragging == DRAG_VALUE)
+        {
+            return this.value;
+        }
+
+        if (this.dragging == DRAG_HSV_ALPHA)
+        {
+            return this.alpha;
+        }
+
+        return null;
+    }
+
+    private IKey getDraggedSliderLabel()
+    {
+        if (this.dragging == DRAG_HUE)
+        {
+            return UIKeys.COLOR_TOOLTIP_HUE.format(Math.round(this.hsv.r * 360F));
+        }
+
+        if (this.dragging == DRAG_SATURATION)
+        {
+            return UIKeys.COLOR_TOOLTIP_SATURATION.format(Math.round(this.hsv.g * 100F));
+        }
+
+        if (this.dragging == DRAG_VALUE)
+        {
+            return UIKeys.COLOR_TOOLTIP_VALUE.format(Math.round(this.hsv.b * 100F));
+        }
+
+        if (this.dragging == DRAG_HSV_ALPHA)
+        {
+            return UIKeys.COLOR_TOOLTIP_ALPHA.format(Math.round(this.hsv.a * 100F));
+        }
+
+        return IKey.EMPTY;
+    }
+
+    @Override
+    public void renderTooltip(UIContext context, Area area)
+    {
+        if (this.getDraggedHsvSlider() != null)
+        {
+            this.sliderTooltip.renderTooltip(context);
+
+            return;
+        }
+
+        super.renderTooltip(context, area);
+    }
+
     private static class PickerLayout
     {
-        public boolean hsv;
         public int width;
         public int height;
         public int paletteWidth;

@@ -70,6 +70,8 @@ public class BodyPart extends ValueGroup
 
     public void update(IEntity target)
     {
+        this.entity.setWorld(target == null ? null : target.getWorld());
+
         if (this.form != null)
         {
             this.form.update(this.useTarget.get() ? target : this.entity);

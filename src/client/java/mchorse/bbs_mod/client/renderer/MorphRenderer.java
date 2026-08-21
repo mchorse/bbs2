@@ -1,6 +1,7 @@
 package mchorse.bbs_mod.client.renderer;
 
 import com.mojang.blaze3d.systems.RenderSystem;
+import mchorse.bbs_mod.client.BBSRendering;
 import mchorse.bbs_mod.forms.FormUtilsClient;
 import mchorse.bbs_mod.forms.forms.Form;
 import mchorse.bbs_mod.forms.forms.MobForm;
@@ -14,7 +15,6 @@ import mchorse.bbs_mod.ui.dashboard.panels.UIDashboardPanel;
 import mchorse.bbs_mod.ui.framework.UIBaseMenu;
 import mchorse.bbs_mod.ui.framework.UIScreen;
 import mchorse.bbs_mod.ui.morphing.UIMorphingPanel;
-import mchorse.bbs_mod.utils.interps.Lerps;
 import net.minecraft.client.MinecraftClient;
 import net.minecraft.client.network.AbstractClientPlayerEntity;
 import net.minecraft.client.render.VertexConsumerProvider;
@@ -31,6 +31,11 @@ public class MorphRenderer
     {
         if (hidePlayer)
         {
+            if (BBSRendering.isIrisShadowPass())
+            {
+                return true;
+            }
+
             if (FormUtilsClient.getCurrentForm() instanceof MobForm form && !form.isPlayer())
             {
                 return true;
@@ -45,7 +50,7 @@ public class MorphRenderer
             {
                 RenderSystem.enableDepthTest();
 
-                float bodyYaw = Lerps.lerp(player.prevBodyYaw, player.bodyYaw, g);
+                float bodyYaw = morph.entity.getRenderBodyYaw(g);
                 int overlay = LivingEntityRenderer.getOverlay(player, 0F);
 
                 matrixStack.push();
@@ -100,7 +105,7 @@ public class MorphRenderer
         {
             RenderSystem.enableDepthTest();
 
-            float bodyYaw = Lerps.lerp(livingEntity.prevBodyYaw, livingEntity.bodyYaw, g);
+            float bodyYaw = owner.entity.getRenderBodyYaw(g);
 
             matrixStack.push();
             matrixStack.multiply(RotationAxis.POSITIVE_Y.rotationDegrees(-bodyYaw));

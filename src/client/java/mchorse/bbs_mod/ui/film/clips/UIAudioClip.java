@@ -81,9 +81,10 @@ public class UIAudioClip extends UIClip<AudioClip>
 
         this.offset = new UITrackpad((v) -> this.clip.offset.set(v.intValue()));
         this.offset.integer();
+        this.view(this.offset, this.clip.offset, () -> (double) this.clip.offset.get());
 
-        this.volume = new UITrackpad((v) -> this.clip.volume.set(v.floatValue()));
-        this.volume.limit(this.clip.volume).values(0.05F, 0.01F, 0.2F).increment(0.1F).tooltip(UIKeys.CAMERA_PANELS_AUDIO_VOLUME);
+        this.volume = this.bind(new UITrackpad(), this.clip.volume);
+        this.volume.values(0.05F, 0.01F, 0.2F).increment(0.1F).tooltip(UIKeys.CAMERA_PANELS_AUDIO_VOLUME);
     }
 
     @Override
@@ -98,12 +99,4 @@ public class UIAudioClip extends UIClip<AudioClip>
         ));
     }
 
-    @Override
-    public void fillData()
-    {
-        super.fillData();
-
-        this.offset.setValue(this.clip.offset.get());
-        this.volume.setValue(this.clip.volume.get());
-    }
 }

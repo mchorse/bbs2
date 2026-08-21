@@ -1,5 +1,6 @@
 package mchorse.bbs_mod.utils.resources;
 
+import mchorse.bbs_mod.data.IDataSerializable;
 import mchorse.bbs_mod.data.types.BaseType;
 import mchorse.bbs_mod.data.types.MapType;
 import mchorse.bbs_mod.resources.Link;
@@ -7,7 +8,7 @@ import mchorse.bbs_mod.utils.colors.Colors;
 
 import java.util.Objects;
 
-public class FilteredLink implements IWritableLink
+public class FilteredLink implements IDataSerializable<BaseType>
 {
     public Link path;
 
@@ -106,7 +107,7 @@ public class FilteredLink implements IWritableLink
     @Override
     public int hashCode()
     {
-        int hashCode = this.path.hashCode();
+        int hashCode = Objects.hashCode(this.path);
 
         hashCode = 31 * hashCode + (this.autoSize ? 1 : 0);
         hashCode = 31 * hashCode + this.sizeW;
@@ -174,13 +175,7 @@ public class FilteredLink implements IWritableLink
         if (map.has("sizeH")) this.sizeH = map.getInt("sizeH");
     }
 
-    @Override
-    public Link copy()
-    {
-        return LinkUtils.copy(this.path);
-    }
-
-    public FilteredLink copyFiltered()
+    public FilteredLink copy()
     {
         return FilteredLink.from(this.toData());
     }

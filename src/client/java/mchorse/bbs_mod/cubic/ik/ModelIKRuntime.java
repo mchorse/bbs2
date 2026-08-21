@@ -18,17 +18,11 @@ import java.util.Set;
 public final class ModelIKRuntime
 {
     private ModelIKRuntime()
-    {
-    }
+    {}
 
     public static void clearCache()
     {
         ModelIKCache.clear();
-    }
-
-    public static void invalidate(String modelId)
-    {
-        clearCache();
     }
 
     public static void apply(ModelInstance instance, Map<String, Vector3f> controllerTargets, Map<String, Vector3f> poleTargets)
@@ -106,7 +100,6 @@ public final class ModelIKRuntime
         return unique.isEmpty() ? Collections.emptyList() : new ArrayList<>(unique);
     }
 
-    /** The pole-target bones of all enabled chains that have one — the film keys a pole anchor sheet off each. */
     public static List<String> getPoleControllers(ModelInstance instance)
     {
         if (instance == null || instance.model == null)
@@ -115,8 +108,8 @@ public final class ModelIKRuntime
         }
 
         IModel model = instance.model;
-
         ModelIKCache.Compiled compiled = null;
+
         if (instance.form instanceof ModelForm form && form.ik.get() instanceof MapType map)
         {
             compiled = ModelIKCache.getFromData(model, map);

@@ -1,6 +1,6 @@
 package mchorse.bbs_mod.ui.dashboard.panels.tabs;
 
-import mchorse.bbs_mod.BBSSettings;
+import mchorse.bbs_mod.BBSColors;
 import mchorse.bbs_mod.l10n.keys.IKey;
 import mchorse.bbs_mod.ui.dashboard.panels.UIDataDashboardPanel;
 import mchorse.bbs_mod.ui.framework.UIContext;
@@ -12,7 +12,6 @@ import mchorse.bbs_mod.ui.framework.elements.utils.FontRenderer;
 import mchorse.bbs_mod.ui.framework.elements.utils.UIRenderable;
 import mchorse.bbs_mod.ui.utils.ScrollDirection;
 import mchorse.bbs_mod.ui.utils.icons.Icons;
-import mchorse.bbs_mod.utils.colors.Colors;
 
 import java.util.ArrayList;
 
@@ -29,6 +28,10 @@ public class UIDataTabs extends UIElement
     public final UIIcon add;
     private final ArrayList<UIDataTabElement> tabs = new ArrayList<>();
     private int rightInsetPx;
+
+    /** Set when {@link #sync()} was skipped because the bar was hidden, meaning the tab strip
+     * no longer matches the panel's tabs and must be rebuilt once the bar is shown again. */
+    private boolean dirty = true;
 
     public UIDataTabs(UIDataDashboardPanel<?> panel)
     {
@@ -56,15 +59,35 @@ public class UIDataTabs extends UIElement
         this.scroll.relative(this).x(TABS_GAP).w(1F, -TABS_GAP * 2 - this.rightInsetPx).h(TABS_HEIGHT_PX);
     }
 
+    /**
+     * Apply the bar's visibility from the panel's current state (layout pass entry point).
+     * If tab changes were skipped while the bar was hidden, rebuild the strip on re-show
+     * so the bar doesn't come back empty or stale.
+     */
+    public void updateVisibility()
+    {
+        if (this.panel.isTabBarVisible() && this.dirty)
+        {
+            this.sync();
+        }
+        else
+        {
+            this.setVisible(this.panel.isTabBarVisible());
+        }
+    }
+
     public void sync()
     {
-        if (!this.panel.areTabsEnabled())
+        if (!this.panel.isTabBarVisible())
         {
             this.setVisible(false);
+            this.dirty = true;
+
             return;
         }
 
         this.setVisible(true);
+        this.dirty = false;
 
         double scrollPos = this.scroll.scroll.getScroll();
         int count = this.panel.tabs.size();
@@ -92,7 +115,7 @@ public class UIDataTabs extends UIElement
         for (int i = 0; i < count; i++)
         {
             DataTab tab = this.panel.tabs.get(i);
-            IKey label = tab.dataId == null ? this.panel.getNewTabLabel() : IKey.raw(tab.dataId);
+            IKey label = tab.dataId == null ? this.panel.getNewTabLabel() : IKey.constant(tab.dataId);
             int w = UIDataTabElement.measureWidth(font, label);
 
             w = Math.max(baseMin, Math.min(TAB_MAX_WIDTH, w));
@@ -116,6 +139,6 @@ public class UIDataTabs extends UIElement
 
     private void renderBackground(UIContext context)
     {
-        context.batcher.box(this.area.x, this.area.y, this.area.ex(), this.area.ey(), BBSSettings.chromeSurface());
+        context.batcher.box(this.area.x, this.area.y, this.area.ex(), this.area.ey(), BBSColors.a25());
     }
 }

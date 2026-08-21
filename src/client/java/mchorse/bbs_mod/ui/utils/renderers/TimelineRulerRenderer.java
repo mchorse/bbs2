@@ -1,6 +1,6 @@
 package mchorse.bbs_mod.ui.utils.renderers;
 
-import mchorse.bbs_mod.BBSSettings;
+import mchorse.bbs_mod.BBSColors;
 import mchorse.bbs_mod.ui.framework.UIContext;
 import mchorse.bbs_mod.ui.framework.elements.utils.FontRenderer;
 import mchorse.bbs_mod.ui.utils.Area;
@@ -15,23 +15,11 @@ public class TimelineRulerRenderer
     public static final int TIMELINE_BLOCK_HEIGHT = 21;
     public static final int RULER_BLOCK_HEIGHT = 21;
 
-    /** Ticks per second in BBS, mirrors {@link mchorse.bbs_mod.camera.utils.TimeUtils}. */
-    private static final int FPS = 20;
-
-    /** "Nice" 1-2-5 steps in raw ticks, used when the ruler labels ticks. */
+    /** "Nice" 1-2-5 steps in raw ticks the ruler snaps its major label spacing to. */
     private static final int[] STEPS_TICKS =
     {
         1, 2, 5, 10, 20, 50, 100, 200, 500,
         1000, 2000, 5000, 10000, 20000, 50000, 100000
-    };
-
-    /** "Nice" steps that land on round (sub)seconds, used when the ruler labels seconds. */
-    private static final int[] STEPS_SECONDS =
-    {
-        1, 2, 5, 10,
-        FPS, FPS * 2, FPS * 5, FPS * 10, FPS * 20,
-        FPS * 50, FPS * 100, FPS * 200,
-        FPS * 500, FPS * 1000, FPS * 2000, FPS * 5000
     };
 
     private static final int MIN_LABEL_PADDING = 18;
@@ -83,12 +71,7 @@ public class TimelineRulerRenderer
         int visibleEx = Math.min(area.ex(), timelineEndX);
 
         context.batcher.clip(area, context);
-        context.batcher.box(area.x, area.y, area.ex(), rulerBottom, BBSSettings.chromeSurface());
-
-        if (visibleEx < area.ex())
-        {
-            context.batcher.box(Math.max(area.x, visibleEx), area.y, area.ex(), rulerBottom, BBSSettings.chromeSurface());
-        }
+        context.batcher.box(area.x, area.y, area.ex(), rulerBottom, BBSColors.a0());
 
         if (rulerDecorator != null)
         {
@@ -99,10 +82,9 @@ public class TimelineRulerRenderer
 
         if (timelineBottom < rulerBottom)
         {
-            context.batcher.box(area.x, timelineBottom - 1, area.ex(), timelineBottom, BBSSettings.color(BBSSettings.dividerColor(), Colors.A50));
+            context.batcher.box(area.x, timelineBottom - 1, area.ex(), timelineBottom, BBSColors.color(BBSColors.a100(), Colors.A50));
         }
 
-        context.batcher.box(area.x, rulerBottom - 1, area.ex(), rulerBottom, BBSSettings.color(BBSSettings.dividerColor(), Colors.A75));
         context.batcher.unclip(context);
     }
 
@@ -127,8 +109,8 @@ public class TimelineRulerRenderer
         int minor = minorStep(step, pxPerTick);
         int labelMargin = (int) Math.ceil(step * pxPerTick);
 
-        int majorColor = Colors.setA(BBSSettings.dividerColor(), MAJOR_ALPHA);
-        int minorColor = Colors.setA(BBSSettings.dividerColor(), MINOR_ALPHA);
+        int majorColor = Colors.setA(BBSColors.a100(), MAJOR_ALPHA);
+        int minorColor = Colors.setA(BBSColors.a100(), MINOR_ALPHA);
         int labelColor = Colors.setA(Colors.WHITE, LABEL_ALPHA);
 
         int lineBottom = timelineBottom - 1;
@@ -187,10 +169,10 @@ public class TimelineRulerRenderer
         int timelineEndX = durationTick > 0 ? toGraphX.applyAsInt(durationTick) : Integer.MAX_VALUE;
         int visibleEx = Math.min(area.ex(), timelineEndX);
 
-        int majorColor = Colors.setA(BBSSettings.dividerColor(), GRID_MAJOR_ALPHA);
-        int minorColor = Colors.setA(BBSSettings.dividerColor(), GRID_MINOR_ALPHA);
+        int majorColor = Colors.setA(BBSColors.a100(), GRID_MAJOR_ALPHA);
+        int minorColor = Colors.setA(BBSColors.a100(), GRID_MINOR_ALPHA);
 
-        context.batcher.clip(area.x, top, area.ex(), area.ey(), context);
+        context.batcher.clip(area.x, top, area.w, area.ey() - top, context);
 
         long first = Math.max(0, (long) Math.floor(startTick / (double) minor) * minor);
 
@@ -241,7 +223,7 @@ public class TimelineRulerRenderer
 
     private static int niceStep(double desired)
     {
-        int[] steps = BBSSettings.editorSeconds.get() ? STEPS_SECONDS : STEPS_TICKS;
+        int[] steps = STEPS_TICKS;
 
         for (int step : steps)
         {

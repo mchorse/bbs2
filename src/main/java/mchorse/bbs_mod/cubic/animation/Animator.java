@@ -25,6 +25,12 @@ public class Animator implements IAnimator
     public ActionPlayback sprinting;
     public ActionPlayback crouching;
     public ActionPlayback crouchingIdle;
+    public ActionPlayback swimming;
+    public ActionPlayback swimmingIdle;
+    public ActionPlayback riding;
+    public ActionPlayback ridingIdle;
+    public ActionPlayback flying;
+    public ActionPlayback flyingIdle;
     public ActionPlayback dying;
     public ActionPlayback falling;
 
@@ -59,7 +65,9 @@ public class Animator implements IAnimator
     public List<String> getActions()
     {
         return Arrays.asList(
-            "idle", "running", "sprinting", "crouching", "crouching_idle", "dying", "falling",
+            "idle", "running", "sprinting", "crouching", "crouching_idle",
+            "swimming", "swimming_idle", "riding", "riding_idle", "flying", "flying_idle",
+            "dying", "falling",
             "swipe", "jump", "hurt", "land", "shoot", "consume", "base_pre", "base_post"
         );
     }
@@ -74,6 +82,12 @@ public class Animator implements IAnimator
         this.sprinting = this.createAction(this.sprinting, actions.getConfig("sprinting"), true);
         this.crouching = this.createAction(this.crouching, actions.getConfig("crouching"), true);
         this.crouchingIdle = this.createAction(this.crouchingIdle, actions.getConfig("crouching_idle"), true);
+        this.swimming = this.createAction(this.swimming, actions.getConfig("swimming"), true);
+        this.swimmingIdle = this.createAction(this.swimmingIdle, actions.getConfig("swimming_idle"), true);
+        this.riding = this.createAction(this.riding, actions.getConfig("riding"), true);
+        this.ridingIdle = this.createAction(this.ridingIdle, actions.getConfig("riding_idle"), true);
+        this.flying = this.createAction(this.flying, actions.getConfig("flying"), true);
+        this.flyingIdle = this.createAction(this.flyingIdle, actions.getConfig("flying_idle"), true);
         this.dying = this.createAction(this.dying, actions.getConfig("dying"), false);
         this.falling = this.createAction(this.falling, actions.getConfig("falling"), true);
 
@@ -208,35 +222,22 @@ public class Animator implements IAnimator
         double dz = target.getZ() - this.prevZ;
         final float threshold = 0.01F;
         boolean moves = Math.abs(dx) > threshold || Math.abs(dz) > threshold;
+        boolean moves3d = moves || Math.abs(velocity.y) > threshold;
+        boolean riding = target.isRiding();
+        boolean swimming = target.isSwimming();
+        boolean flying = target.isFlying();
 
-        /* if (target.getHealth() <= 0)
+        if (riding)
         {
-            this.setActiveAction(this.dying);
-        }
-        else if (target.isPlayerSleeping())
-        {
-            this.setActiveAction(this.sleeping);
-        }
-        else if (wet)
-        {
-            this.setActiveAction(!moves ? this.swimmingIdle : this.swimming);
-        }
-        else if (target.isRiding())
-        {
-            Entity riding = target.getRidingEntity();
-            moves = Math.abs(riding.posX - this.prevX) > threshold || Math.abs(riding.posZ - this.prevZ) > threshold;
-
-            this.prevX = riding.posX;
-            this.prevZ = riding.posZ;
             this.setActiveAction(!moves ? this.ridingIdle : this.riding);
         }
-        else if (creativeFlying || target.isElytraFlying())
+        else if (swimming)
         {
-            this.setActiveAction(!moves ? this.flyingIdle : this.flying);
-        } */
-        if (false)
+            this.setActiveAction(!moves3d ? this.swimmingIdle : this.swimming);
+        }
+        else if (flying)
         {
-            // TODO: implement more actions?
+            this.setActiveAction(!moves3d ? this.flyingIdle : this.flying);
         }
         else
         {
@@ -257,13 +258,13 @@ public class Animator implements IAnimator
                 this.setActiveAction(!moves ? this.idle : this.running);
             }
 
-            if (target.isOnGround() && !this.wasOnGround && /* !target.isSprinting() && */ this.prevMY < -0.5)
+            if (target.isOnGround() && !this.wasOnGround && this.prevMY < -0.5)
             {
                 this.addAction(this.land);
             }
         }
 
-        if (!target.isOnGround() && this.wasOnGround && Math.abs(velocity.y) > 0.2F)
+        if (!riding && !swimming && !flying && !target.isOnGround() && this.wasOnGround && Math.abs(velocity.y) > 0.2F)
         {
             ActionPlayback jump = this.jump1;
 
@@ -329,7 +330,7 @@ public class Animator implements IAnimator
     }
 
     /**
-     * Add an additional secondary action to the playback 
+     * Add another secondary action to the playback
      */
     public void addAction(ActionPlayback action, boolean rewind)
     {

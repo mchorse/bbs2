@@ -1,6 +1,7 @@
 package mchorse.bbs_mod.data.types;
 
-import mchorse.bbs_mod.data.DataStorageContext;
+import mchorse.bbs_mod.data.storage.DataStorageReadContext;
+import mchorse.bbs_mod.data.storage.DataStorageWriteContext;
 
 import java.io.IOException;
 import java.util.Arrays;
@@ -33,7 +34,7 @@ public class LongArrayType extends BaseType
     }
 
     @Override
-    public void read(DataStorageContext context) throws IOException
+    public void read(DataStorageReadContext context) throws IOException
     {
         int c = context.in.readInt();
         this.value = new long[c];
@@ -60,7 +61,7 @@ public class LongArrayType extends BaseType
     }
 
     @Override
-    public void write(DataStorageContext context) throws IOException
+    public void write(DataStorageWriteContext context) throws IOException
     {
         int c = this.value.length;
         byte[] bytes = new byte[c * 8];

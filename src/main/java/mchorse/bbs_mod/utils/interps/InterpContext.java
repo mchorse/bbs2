@@ -54,16 +54,6 @@ public class InterpContext
         return this;
     }
 
-    public InterpContext extra(double v1, double v2, double v3, double v4)
-    {
-        this.args.v1 = v1;
-        this.args.v2 = v2;
-        this.args.v3 = v3;
-        this.args.v4 = v4;
-
-        return this;
-    }
-
     public EasingArgs getArgs()
     {
         return this.args;

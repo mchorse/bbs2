@@ -8,12 +8,6 @@ import java.util.HashSet;
 import java.util.Map;
 import java.util.Set;
 
-/**
- * Keyframe value holding the per-chain {@link PhysicsControl} scalars, keyed by the
- * chain's root bone. Mirrors {@link mchorse.bbs_mod.cubic.ik.IKControls}, so the
- * ordinary keyframe-track path handles the physics track with the same
- * union-of-keys interpolation as the IK and pose tracks.
- */
 public class PhysicsControls implements IMapSerializable
 {
     private static Set<String> keys = new HashSet<>();
@@ -102,7 +96,6 @@ public class PhysicsControls implements IMapSerializable
         return this.controls.isEmpty();
     }
 
-    /** Value equality over the union of chains, a chain absent on one side counting as default — so two keyframes the user means as identical are marked identical even when one dropped its default entries. */
     @Override
     public boolean equals(Object obj)
     {

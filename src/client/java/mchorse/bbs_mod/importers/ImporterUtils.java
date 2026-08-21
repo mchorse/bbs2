@@ -1,6 +1,6 @@
 package mchorse.bbs_mod.importers;
 
-import mchorse.bbs_mod.utils.IOUtils;
+import mchorse.bbs_mod.utils.FIOUtils;
 
 import java.io.File;
 import java.util.List;
@@ -33,6 +33,6 @@ public class ImporterUtils
 
     public static String getName(File directory, String name)
     {
-        return IOUtils.findNonExistingFile(new File(directory, name)).getName();
+        return FIOUtils.findNonExistingFile(new File(directory, name)).getName();
     }
 }

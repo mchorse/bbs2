@@ -5,15 +5,8 @@ import mchorse.bbs_mod.data.types.MapType;
 import mchorse.bbs_mod.utils.interps.AutoBezier;
 import mchorse.bbs_mod.utils.interps.IInterp;
 
-/**
- * The animatable global wind properties, layered over the form's physics wind config at playback
- * (the whole wind is replaced wholesale when this track has a keyframe). Mirrors {@link PhysicsControl};
- * lives in the main source set, while the {@code ModelPhysicsConfig.Wind} config record is client-only,
- * so the defaults are duplicated here. Every field interpolates.
- */
 public class WindControl implements IMapSerializable
 {
-    /* Mirror ModelPhysicsConfig.Wind.NONE; duplicated because that config record lives in the client source set. */
     public static final float DEFAULT_STRENGTH = 0F;
     public static final float DEFAULT_X = 1F;
     public static final float DEFAULT_Y = 0F;

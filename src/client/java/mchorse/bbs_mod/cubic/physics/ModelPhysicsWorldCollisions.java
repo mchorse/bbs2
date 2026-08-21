@@ -50,9 +50,6 @@ public final class ModelPhysicsWorldCollisions
 
         for (int relax = 0; relax < RELAXATIONS; relax++)
         {
-            /* Friction is a velocity change, so it must land once per solve, not once per relaxation —
-             * applying it every pass would compound (1-friction) and stick contacts far harder than the
-             * coefficient asks. Depenetration runs every pass; friction only on the last. */
             boolean applyFriction = relax == RELAXATIONS - 1;
 
             for (int i = from; i < to; i++)

@@ -42,6 +42,14 @@ public class CubicModelLoader implements IModelLoader
         Map<String, MeshesOBJ> compile = this.tryLoadingOBJMeshes(models, model, IModelLoader.getLinks(links, ".obj"));
         Model theModel = null;
 
+        /* a folder whose geometry is a .vox belongs to the vox loader (which merges
+         * an editor-saved model.bbs.json itself); claiming it here would load the
+         * hierarchy but lose the voxel meshes */
+        if (compile.isEmpty() && !IModelLoader.getLinks(links, ".vox").isEmpty())
+        {
+            return null;
+        }
+
         try (InputStream stream = models.provider.getAsset(modelBBS))
         {
             CubicLoader loader = new CubicLoader();
@@ -96,6 +104,7 @@ public class CubicModelLoader implements IModelLoader
                     ModelMesh modelMesh = new ModelMesh();
 
                     modelMesh.material = mesh.material == null ? "" : mesh.material.name;
+                    modelMesh.external = true;
                     modelMesh.baseData.fill(mesh, theModel.textureWidth, theModel.textureHeight);
                     group.meshes.add(modelMesh);
                 }

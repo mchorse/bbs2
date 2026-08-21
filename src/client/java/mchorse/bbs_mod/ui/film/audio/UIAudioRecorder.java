@@ -12,7 +12,6 @@ import mchorse.bbs_mod.ui.film.UIFilmPanel;
 import mchorse.bbs_mod.ui.framework.UIContext;
 import mchorse.bbs_mod.ui.framework.elements.UIElement;
 import mchorse.bbs_mod.ui.framework.elements.overlay.UIOverlay;
-import mchorse.bbs_mod.ui.framework.elements.overlay.UIPromptOverlayPanel;
 import mchorse.bbs_mod.ui.framework.elements.utils.EventPropagation;
 import mchorse.bbs_mod.ui.utils.context.ContextMenuManager;
 import mchorse.bbs_mod.ui.utils.icons.Icons;
@@ -70,7 +69,7 @@ public class UIAudioRecorder extends UIElement
 
         menu.action(Icons.SOUND, UIKeys.CAMERA_TIMELINE_CONTEXT_RECORD_MICROPHONE, () ->
         {
-            UIPromptOverlayPanel panel = new UIPromptOverlayPanel(
+            UIAudioRecordingOverlayPanel panel = new UIAudioRecordingOverlayPanel(
                 UIKeys.CAMERA_TIMELINE_CONTEXT_RECORD_MICROPHONE_TITLE,
                 UIKeys.CAMERA_TIMELINE_CONTEXT_RECORD_MICROPHONE_DESCRIPTION,
                 (t) ->
@@ -79,10 +78,8 @@ public class UIAudioRecorder extends UIElement
                     int origin = filmPanel.getCursor();
                     UIElement overlay = context.menu.overlay;
 
-                    /* The wave is delivered on the recorder thread once it stops (and only when
-                     * finished, not cancelled), so bounce the clip placement onto the main thread. */
-                    OpenALRecorder recorder = new OpenALRecorder((wave) ->
-                        MinecraftClient.getInstance().execute(() -> saveRecording(filmPanel, newT, value, origin, wave))
+                    OpenALRecorder recorder = new OpenALRecorder(UIAudioRecordingOverlayPanel.currentDevice,
+                        (wave) -> MinecraftClient.getInstance().execute(() -> saveRecording(filmPanel, newT, value, origin, wave))
                     );
 
                     UIAudioRecorder audioRecorder = new UIAudioRecorder(filmPanel, recorder, origin);
@@ -364,8 +361,6 @@ public class UIAudioRecorder extends UIElement
             int idx = Math.min(n - 1, (int) (px / (float) w * n));
             int cx = x + px;
 
-            /* Bright peak envelope, then the darker mean amplitude on top as an inner core,
-             * matching mchorse.bbs_mod.audio.Waveform's max/average layering. */
             int peakAmp = (int) (Interpolations.EXP_OUT.interpolate(0F, 1F, Math.min(1F, peak[idx])) * half);
             int avgAmp = (int) (Interpolations.EXP_OUT.interpolate(0F, 1F, Math.min(1F, average[idx])) * half);
 

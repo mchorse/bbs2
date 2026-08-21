@@ -9,6 +9,8 @@ import org.joml.Vector3d;
 import org.joml.Vector3f;
 import org.joml.Vector3i;
 
+import java.util.Map;
+
 import mchorse.bbs_mod.BBSSettings;
 import mchorse.bbs_mod.camera.Camera;
 import mchorse.bbs_mod.camera.controller.ICameraController;
@@ -25,6 +27,7 @@ import mchorse.bbs_mod.forms.renderers.ModelFormRenderer;
 import mchorse.bbs_mod.forms.renderers.utils.MatrixCache;
 import mchorse.bbs_mod.graphics.window.Window;
 import mchorse.bbs_mod.ui.Keys;
+import mchorse.bbs_mod.ui.film.replays.UIFilmFormEditor;
 import mchorse.bbs_mod.ui.framework.UIContext;
 import mchorse.bbs_mod.ui.utils.Area;
 import mchorse.bbs_mod.ui.utils.keys.KeyAction;
@@ -32,7 +35,6 @@ import mchorse.bbs_mod.ui.utils.keys.KeyCombo;
 import mchorse.bbs_mod.utils.MathUtils;
 import mchorse.bbs_mod.utils.Pair;
 import mchorse.bbs_mod.utils.interps.Lerps;
-import mchorse.bbs_mod.utils.joml.Vectors;
 import net.minecraft.client.MinecraftClient;
 
 public class OrbitFilmCameraController implements ICameraController
@@ -111,6 +113,30 @@ public class OrbitFilmCameraController implements ICameraController
         return this.dragged;
     }
 
+    /**
+     * Whether the rig is currently standing aside for free flight: in orbit mode, flight
+     * detaches the camera from the pivot and moves and rotates it around its own centre
+     * (see {@link UIFilmController#handleCamera(Camera, float)}). Pivot input is off for
+     * the duration, and {@link #endFlight(Camera)} re-places the pivot afterwards.
+     */
+    public boolean isFlying()
+    {
+        return this.controller.getPovMode() == UIFilmController.CAMERA_MODE_ORBIT && this.controller.panel.isFlying();
+    }
+
+    /**
+     * Put the pivot back in front of the camera when flight ends, keeping the orbit
+     * distance, so the rig reproduces the flight's last view without a jump.
+     */
+    public void endFlight(Camera camera)
+    {
+        this.stop();
+        this.velocityPosition.set(0, 0, 0);
+        this.updateAnchor(this.getCurrentTransition());
+        this.seedPivotFromCamera(camera);
+        this.positioned = true;
+    }
+
     public void stop()
     {
         this.orbiting = false;
@@ -124,9 +150,16 @@ public class OrbitFilmCameraController implements ICameraController
             return false;
         }
 
+        /* The flight camera moves instead of the pivot, and it only gets the flight keys
+         * if they go unconsumed here (see UIOrbitCameraKeys#keyPressed) */
+        if (this.isFlying())
+        {
+            return false;
+        }
+
         if (area.isInside(context) || (!this.velocityPosition.equals(0, 0, 0) && context.getKeyAction() == KeyAction.RELEASED))
         {
-            if (BBSSettings.editorOrbitMovementRequiresFlight.get() && !this.controller.panel.isFlying())
+            if (!this.controller.panel.isFlying())
             {
                 return false;
             }
@@ -217,12 +250,21 @@ public class OrbitFilmCameraController implements ICameraController
 
         this.applySmoothing();
 
+        /* Flight drives the camera itself, so the pivot stays put (and any velocity left
+         * over from before flight began must not carry it along) */
+        if (this.isFlying())
+        {
+            this.velocityPosition.set(0, 0, 0);
+
+            return false;
+        }
+
         if (context.isFocused())
         {
             return false;
         }
 
-        if (BBSSettings.editorOrbitMovementRequiresFlight.get() && !this.controller.panel.isFlying())
+        if (!this.controller.panel.isFlying())
         {
             this.velocityPosition.set(0, 0, 0);
 
@@ -367,6 +409,24 @@ public class OrbitFilmCameraController implements ICameraController
         }
     }
 
+    public void viewFromReplay(float yawOffset, float pitch)
+    {
+        IEntity entity = this.controller.getCurrentEntity();
+        float frontYaw = 0F;
+
+        if (entity != null)
+        {
+            float transition = this.getCurrentTransition();
+
+            frontYaw = MathUtils.toRad(-Lerps.lerp(entity.getPrevBodyYaw(), entity.getBodyYaw(), transition));
+        }
+
+        float yaw = frontYaw + yawOffset - this.anchorYaw;
+
+        this.targetRotation.x = pitch;
+        this.targetRotation.y += MathUtils.normalizeRadians(yaw - this.targetRotation.y);
+    }
+
     public boolean isAttached()
     {
         return this.attached;
@@ -499,18 +559,24 @@ public class OrbitFilmCameraController implements ICameraController
     }
 
     /**
-     * When there is nothing to focus on, place the orbit center in front of the
-     * current camera (keeping its position and rotation), instead of leaving it at
-     * the world origin which could be nowhere near the view.
+     * Place the orbit center in front of the given camera at the current orbit distance,
+     * keeping the camera's position and rotation, so {@link #setup(Camera, float)} reproduces
+     * that very view. It runs when there is nothing to focus on (instead of leaving the pivot
+     * at the world origin, which could be nowhere near the view) and when flight hands the
+     * camera back. Both the rendered and the target state are written, so the camera doesn't
+     * glide afterwards, and the anchor is folded in so an attached rig keeps storing the pivot
+     * in the subject's space.
      */
     private void seedPivotFromCamera(Camera camera)
     {
-        this.targetRotation.set(-camera.rotation.x, -camera.rotation.y);
+        this.distance = this.targetDistance;
+        this.targetRotation.set(-camera.rotation.x, -camera.rotation.y - this.anchorYaw);
         this.rotation.set(this.targetRotation);
 
-        Vector3f forward = this.rotateVector(0F, 0F, -1F, this.rotation.y, this.rotation.x, false).mul(this.distance);
+        Vector3f forward = this.rotateVector(0F, 0F, -1F, this.rotation.y + this.anchorYaw, this.rotation.x, false).mul(this.distance);
 
         this.pivot.set((float) camera.position.x, (float) camera.position.y, (float) camera.position.z).add(forward);
+        this.toLocal(this.pivot);
         this.targetPivot.set(this.pivot);
     }
 
@@ -522,6 +588,7 @@ public class OrbitFilmCameraController implements ICameraController
         {
             return null;
         }
+        this.applyReplayAnimationAtPlayhead(entity, transition);
 
         float renderYaw = MathUtils.toRad(-Lerps.lerp(entity.getPrevBodyYaw(), entity.getBodyYaw(), transition) + 180F);
         Form form = entity.getForm();
@@ -532,6 +599,23 @@ public class OrbitFilmCameraController implements ICameraController
 
         if (form != null)
         {
+            /* Compose the form's anchored world matrix the way the renderer/gizmo do
+             * (getTotalMatrix around the entity's world matrix), with the camera at the origin so
+             * the translation reads out directly as a world position. The film-anchor shift is
+             * applied UNCONDITIONALLY: the earlier version nested it inside the anchor-bone lookup,
+             * so a form whose model exposes no resolvable anchor bone framed its un-shifted world
+             * position instead of where the anchor (static or a track) moved it. */
+            Anchor v = form.anchor.get();
+            Matrix4f composite = BaseFilmController.getMatrixForRenderWithRotation(entity, 0D, 0D, 0D, transition);
+            Pair<Matrix4f, Float> totalMatrix = BaseFilmController.getTotalMatrix(this.controller.getEntities(), v, composite, 0D, 0D, 0D, transition, 0);
+
+            if (totalMatrix.a != null)
+            {
+                composite = totalMatrix.a;
+            }
+
+            /* Center on the model's own anchor bone when it resolves; otherwise fall back to the
+             * anchored base raised by half the hitbox (the form's rough vertical center). */
             MatrixCache map = FormUtilsClient.getRenderer(form).collectMatrices(entity, transition);
             String group = "anchor";
 
@@ -547,34 +631,69 @@ public class OrbitFilmCameraController implements ICameraController
                 }
             }
 
-            Matrix4f anchor = map.get(group).matrix();
+            Matrix4f bone = map.get(group) == null ? null : map.get(group).matrix();
+            Vector3f position = new Vector3f();
 
-            if (anchor != null)
+            if (bone != null)
             {
-                Anchor v = form.anchor.get();
-                Matrix4f defaultMatrix = BaseFilmController.getMatrixForRenderWithRotation(entity, x, y, z, transition);
-                Pair<Matrix4f, Float> totalMatrix = BaseFilmController.getTotalMatrix(this.controller.getEntities(), v, defaultMatrix, x, y, z, transition, 0);
-
-                if (totalMatrix.a != null)
-                {
-                    defaultMatrix = totalMatrix.a;
-                }
-
-                defaultMatrix.mul(anchor);
-
-                Vector3f translate = defaultMatrix.getTranslation(Vectors.TEMP_3F);
-
-                x += translate.x;
-                y += translate.y;
-                z += translate.z;
+                composite.mul(bone).getTranslation(position);
             }
+            else
+            {
+                composite.getTranslation(position);
+                position.y += (float) h;
+            }
+
+            x = position.x;
+            y = position.y;
+            z = position.z;
         }
 
         return new OrbitTarget(new Vector3d(x, y, z), renderYaw);
     }
 
+    private void applyReplayAnimationAtPlayhead(IEntity entity, float transition)
+    {
+        Film film = this.controller.panel.getData();
+        Form form = entity.getForm();
+
+        if (film == null || form == null)
+        {
+            return;
+        }
+
+        /* Resolve the replay by locating this exact entity in the controller's map, so the
+         * animation lands on the form we are about to read regardless of which replay is selected. */
+        for (Map.Entry<Integer, IEntity> entry : this.controller.getEntities().entrySet())
+        {
+            if (entry.getValue() == entity)
+            {
+                Replay replay = film.replays.getList().get(entry.getKey());
+                float delta = this.controller.isPlaying() ? transition : 0F;
+
+                replay.applyAnimation(form, replay.getTick(this.controller.panel.getCursor()) + delta);
+
+                UIFilmFormEditor editor = this.controller.panel.getActiveFormEditor();
+
+                if (editor != null)
+                {
+                    editor.holdEditedGizmoPose();
+                }
+
+                return;
+            }
+        }
+    }
+
     private boolean canStart(UIContext context)
     {
+        /* Nothing to drag while flying: the rig isn't driving the camera, and the mouse
+         * belongs to the cursor-locked look */
+        if (this.isFlying())
+        {
+            return false;
+        }
+
         if (this.controller.panel.isFlying())
         {
             return context.mouseButton == 0;

@@ -1,7 +1,6 @@
 package mchorse.bbs_mod.forms.forms;
 
 import mchorse.bbs_mod.BBSMod;
-import mchorse.bbs_mod.BBSSettings;
 import mchorse.bbs_mod.data.types.BaseType;
 import mchorse.bbs_mod.data.types.MapType;
 import mchorse.bbs_mod.forms.FormUtils;
@@ -19,8 +18,6 @@ import mchorse.bbs_mod.settings.values.core.ValueTransform;
 import mchorse.bbs_mod.settings.values.numeric.ValueBoolean;
 import mchorse.bbs_mod.settings.values.numeric.ValueFloat;
 import mchorse.bbs_mod.settings.values.numeric.ValueInt;
-import mchorse.bbs_mod.settings.values.ui.ValueStringKeys;
-import mchorse.bbs_mod.utils.StringUtils;
 import mchorse.bbs_mod.utils.pose.Transform;
 import net.minecraft.entity.LivingEntity;
 import net.minecraft.entity.attribute.EntityAttributes;
@@ -31,22 +28,14 @@ import java.util.List;
 
 public abstract class Form extends ValueGroup
 {
-    /** Sentinel in {@link #disabledTracks} meaning every track of this form is hidden on the timeline. */
-    public static final String DISABLED_ALL = "*";
-
     public final ValueBoolean visible = new ValueBoolean("visible", true);
-    public final ValueStringKeys disabledTracks = new ValueStringKeys("disabled_tracks");
-    public final ValueString trackName = new ValueString("track_name", "");
     public final ValueFloat lighting = new ValueFloat("lighting", 1F);
     public final ValueString name = new ValueString("name", "");
     public final ValueTransform transform = new ValueTransform("transform", new Transform());
-    public final ValueTransform transformOverlay = new ValueTransform("transform_overlay", new Transform());
     public final ValueFloat uiScale = new ValueFloat("uiScale", 1F);
     public final ValueAnchor anchor = new ValueAnchor("anchor", new Anchor());
     public final ValueBoolean shaderShadow = new ValueBoolean("shaderShadow", true);
     public final ValueBoolean additiveColor = new ValueBoolean("additive_color", false);
-
-    public final List<ValueTransform> additionalTransforms = new ArrayList<>();
 
     /* Hitbox properties */
     public final ValueBoolean hitbox = new ValueBoolean("hitbox", false);
@@ -74,29 +63,15 @@ public abstract class Form extends ValueGroup
     {
         super("");
 
-        this.disabledTracks.invisible();
-        this.trackName.invisible();
         this.name.invisible();
         this.uiScale.invisible();
         this.shaderShadow.invisible();
         this.additiveColor.invisible();
 
         this.add(this.visible);
-        this.add(this.disabledTracks);
-        this.add(this.trackName);
         this.add(this.lighting);
         this.add(this.name);
         this.add(this.transform);
-        this.add(this.transformOverlay);
-
-        for (int i = 0; i < BBSSettings.recordingPoseTransformOverlays.get(); i++)
-        {
-            ValueTransform valueTransform = new ValueTransform("transform_overlay" + i, new Transform());
-
-            this.additionalTransforms.add(valueTransform);
-            this.add(valueTransform);
-        }
-
         this.add(this.uiScale);
         this.add(this.anchor);
         this.add(this.shaderShadow);
@@ -293,26 +268,6 @@ public abstract class Form extends ValueGroup
         return this.getFormId();
     }
 
-    public String getTrackName(String property)
-    {
-        String s = this.trackName.get();
-
-        if (!s.isEmpty())
-        {
-            if (property.isEmpty())
-            {
-                return s;
-            }
-
-            int slash = property.lastIndexOf('/');
-            String last = slash == -1 ? property : property.substring(slash + 1);
-
-            return s + (StringUtils.isInteger(last) ? "" : "/" + last);
-        }
-
-        return property;
-    }
-
     /* Update */
 
     public void update(IEntity entity)
@@ -365,13 +320,6 @@ public abstract class Form extends ValueGroup
         {
             /* Compatibility with state triggers */
             FormUtils.readOldStateTriggers(this, map);
-
-            /* The "animatable" toggle was removed; a disabled one meant the form had no tracks,
-             * which is now expressed by hiding every track of the form on the timeline. */
-            if (map.has("animatable") && !map.getBool("animatable", true))
-            {
-                this.disabledTracks.get().add(DISABLED_ALL);
-            }
         }
     }
 

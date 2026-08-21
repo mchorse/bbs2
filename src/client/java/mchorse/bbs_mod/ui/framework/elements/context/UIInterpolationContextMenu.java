@@ -6,7 +6,6 @@ import mchorse.bbs_mod.graphics.window.Window;
 import mchorse.bbs_mod.l10n.keys.IKey;
 import mchorse.bbs_mod.settings.values.base.BaseValue;
 import mchorse.bbs_mod.ui.UIKeys;
-import mchorse.bbs_mod.ui.dashboard.panels.UIDashboardPanels;
 import mchorse.bbs_mod.ui.framework.UIContext;
 import mchorse.bbs_mod.ui.framework.elements.UIElement;
 import mchorse.bbs_mod.ui.framework.elements.buttons.UIIcon;
@@ -241,7 +240,7 @@ public class UIInterpolationContextMenu extends UIContextMenu
 
         if (icon != null)
         {
-            UIDashboardPanels.renderHighlight(context.batcher, icon.area, Direction.BOTTOM);
+            UIIcon.renderHighlight(context.batcher, icon.area, Direction.BOTTOM);
         }
     }
 }
