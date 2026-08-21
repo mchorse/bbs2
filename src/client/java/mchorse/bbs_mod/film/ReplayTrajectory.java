@@ -35,7 +35,7 @@ public class ReplayTrajectory
     {
         MinecraftClient mc = MinecraftClient.getInstance();
 
-        if (mc.world == null || !mc.getDebugHud().shouldShowDebugHud() || mc.currentScreen instanceof UIScreen)
+        if (mc.world == null || !mc.options.debugEnabled || mc.currentScreen instanceof UIScreen)
         {
             return;
         }

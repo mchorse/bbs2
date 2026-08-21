@@ -18,7 +18,6 @@ import net.minecraft.client.render.item.ItemRenderer;
 import net.minecraft.client.render.model.BakedModelManager;
 import net.minecraft.client.texture.Sprite;
 import net.minecraft.client.texture.SpriteAtlasTexture;
-import net.minecraft.client.util.SkinTextures;
 import net.minecraft.client.util.math.MatrixStack;
 import net.minecraft.entity.EquipmentSlot;
 import net.minecraft.entity.LivingEntity;
@@ -140,16 +139,18 @@ public class ArmorRenderer
     {
         if (entity instanceof MCEntity mc && mc.getMcEntity() instanceof AbstractClientPlayerEntity player)
         {
-            SkinTextures textures = player.getSkinTextures();
+            Identifier elytraTexture = player.getElytraTexture();
 
-            if (textures.elytraTexture() != null)
+            if (elytraTexture != null)
             {
-                return textures.elytraTexture();
+                return elytraTexture;
             }
 
-            if (textures.capeTexture() != null && player.isPartVisible(PlayerModelPart.CAPE))
+            Identifier capeTexture = player.getCapeTexture();
+
+            if (capeTexture != null && player.isPartVisible(PlayerModelPart.CAPE))
             {
-                return textures.capeTexture();
+                return capeTexture;
             }
         }
 

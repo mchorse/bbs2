@@ -3,9 +3,9 @@ package mchorse.bbs_mod.utils;
 import mchorse.bbs_mod.BBSModClient;
 import mchorse.bbs_mod.BBSSettings;
 import mchorse.bbs_mod.client.BBSRendering;
-import mchorse.bbs_mod.mixin.client.ChunkRenderingDataPreparerAccessor;
 import mchorse.bbs_mod.mixin.client.ClientWorldAccessor;
 import mchorse.bbs_mod.mixin.client.WorldRendererAccessor;
+import mchorse.bbs_mod.mixin.client.WorldRendererChunkInfoAccessor;
 import net.minecraft.client.MinecraftClient;
 import net.minecraft.client.render.Camera;
 import net.minecraft.client.render.Frustum;
@@ -24,8 +24,6 @@ import net.minecraft.world.chunk.WorldChunk;
 import net.minecraft.world.chunk.light.LightingProvider;
 
 import java.util.Deque;
-import java.util.concurrent.Future;
-import java.util.concurrent.TimeUnit;
 import java.util.concurrent.locks.LockSupport;
 
 public class ChunkRecordingSync
@@ -98,7 +96,6 @@ public class ChunkRecordingSync
         }
 
         WorldRendererAccessor worldRenderer = (WorldRendererAccessor) renderer;
-        ChunkRenderingDataPreparerAccessor preparer = (ChunkRenderingDataPreparerAccessor) worldRenderer.bbs$getChunkDataPreparer();
         ChunkBuilder builder = renderer.getChunkBuilder();
         Frustum frustum = worldRenderer.bbs$getFrustum();
 
@@ -114,8 +111,6 @@ public class ChunkRecordingSync
         for (int pass = 0; pass < MAX_PASSES && System.nanoTime() < deadline; pass++)
         {
             int applied = drainQueuedChunkUpdates(client.world);
-            Future<?> update = preparer.bbs$getFullUpdateFuture();
-            boolean joined = joinFullGraphUpdate(update);
             int visibleBefore = worldRenderer.bbs$getVisibleChunks().size();
 
             worldRenderer.bbs$setupTerrain(camera, frustum, forcedFrustum, spectator);
@@ -124,9 +119,7 @@ public class ChunkRecordingSync
 
             builder.upload();
 
-            boolean graphChanged = joined
-                || preparer.bbs$getFullUpdateFuture() != update
-                || worldRenderer.bbs$getVisibleChunks().size() != visibleBefore;
+            boolean graphChanged = worldRenderer.bbs$getVisibleChunks().size() != visibleBefore;
 
             if (applied == 0 && built == 0 && !graphChanged)
             {
@@ -151,33 +144,16 @@ public class ChunkRecordingSync
         return applied;
     }
 
-    private static boolean joinFullGraphUpdate(Future<?> update)
-    {
-        if (update == null || update.isDone())
-        {
-            return false;
-        }
-
-        try
-        {
-            update.get(MAX_BAKE_WAIT_NANOS, TimeUnit.NANOSECONDS);
-        }
-        catch (Exception e)
-        {
-            e.printStackTrace();
-        }
-
-        return true;
-    }
-
     private static int buildDirtyVisibleChunks(WorldRendererAccessor worldRenderer, ChunkBuilder builder, ClientWorld world)
     {
         LightingProvider lightingProvider = world.getLightingProvider();
         ChunkRendererRegionBuilder regionBuilder = new ChunkRendererRegionBuilder();
         int built = 0;
 
-        for (ChunkBuilder.BuiltChunk chunk : worldRenderer.bbs$getVisibleChunks())
+        for (Object info : worldRenderer.bbs$getVisibleChunks())
         {
+            ChunkBuilder.BuiltChunk chunk = ((WorldRendererChunkInfoAccessor) info).bbs$getChunk();
+
             if (!chunk.needsRebuild() || !chunk.shouldBuild())
             {
                 continue;

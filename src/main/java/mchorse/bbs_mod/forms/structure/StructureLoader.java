@@ -3,7 +3,6 @@ package mchorse.bbs_mod.forms.structure;
 import mchorse.bbs_mod.BBSMod;
 import net.minecraft.nbt.NbtCompound;
 import net.minecraft.nbt.NbtIo;
-import net.minecraft.nbt.NbtTagSizeTracker;
 import net.minecraft.util.Identifier;
 
 import java.io.File;
@@ -118,7 +117,7 @@ public final class StructureLoader
     {
         try
         {
-            return NbtIo.readCompressed(file.toPath(), NbtTagSizeTracker.ofUnlimitedBytes());
+            return NbtIo.readCompressed(file);
         }
         catch (Exception e)
         {
@@ -146,7 +145,7 @@ public final class StructureLoader
                 return null;
             }
 
-            return NbtIo.readCompressed(stream, NbtTagSizeTracker.ofUnlimitedBytes());
+            return NbtIo.readCompressed(stream);
         }
         catch (Exception e)
         {

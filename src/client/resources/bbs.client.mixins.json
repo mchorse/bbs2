@@ -13,7 +13,7 @@
         "WindowMixin",
         "WorldRendererMixin",
         "WorldRendererAccessor",
-        "ChunkRenderingDataPreparerAccessor",
+        "WorldRendererChunkInfoAccessor",
         "ClientWorldAccessor",
         "LanguageManagerMixin",
         "LightmapTextureManagerAccessor",
