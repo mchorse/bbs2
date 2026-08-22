@@ -242,7 +242,7 @@ public class BBSSettings
 		axesKeepScreenSize = builder.getBoolean("axes_keep_screen_size", true);
 		gizmoElements = new ValueGizmoElements("gizmo_elements");
 		builder.register(gizmoElements);
-		rotate3dSphereMode = builder.getInt("rotate_3d_sphere_mode", 1);
+		rotate3dSphereMode = builder.getInt("rotate_3d_sphere_mode", 0);
 		hideInactiveHandles = builder.getBoolean("hide_inactive_handles", true);
 		snapTranslate = builder.getFloat("snap_translate", 1F, 0.001F, 100F);
 		snapRotate = builder.getFloat("snap_rotate", 5F, 0.001F, 90F);
