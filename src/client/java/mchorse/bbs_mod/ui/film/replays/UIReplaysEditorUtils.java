@@ -909,7 +909,7 @@ public class UIReplaysEditorUtils
 
     /**
      * Attach a form-animation channel for the property on the replay, seeded at the
-     * film cursor (from the supplier, else the property's current value) so the track
+     * film cursor (from the supplier, else the cluster's seed value) so the track
      * appears without visibly changing anything. The cluster counterpart of
      * {@link UIFieldBinding#attachTrack} for a replay's form properties.
      */
@@ -936,7 +936,9 @@ public class UIReplaysEditorUtils
             {
                 Object value = seed == null ? null : seed.get();
 
-                c.insert(tick, c.getFactory().copy(value == null ? property.getOriginalValue() : value));
+                Object seedValue = value == null ? panel.getEditorState().seedKeyframe(property) : value;
+
+                c.insert(tick, c.getFactory().copy(seedValue));
 
                 /* Auto-key keys a fresh pose bone at every column its siblings already
                  * key, so the whole pose stays keyed together */

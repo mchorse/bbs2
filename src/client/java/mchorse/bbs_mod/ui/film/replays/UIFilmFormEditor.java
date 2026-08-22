@@ -3,6 +3,7 @@ package mchorse.bbs_mod.ui.film.replays;
 import mchorse.bbs_mod.camera.Camera;
 import mchorse.bbs_mod.film.BaseFilmController;
 import mchorse.bbs_mod.film.replays.Replay;
+import mchorse.bbs_mod.film.replays.ReplayLayer;
 import mchorse.bbs_mod.forms.FormUtils;
 import mchorse.bbs_mod.forms.entities.IEntity;
 import mchorse.bbs_mod.forms.forms.Form;
@@ -26,6 +27,7 @@ import mchorse.bbs_mod.utils.Pair;
 import org.joml.Matrix4f;
 import org.joml.Vector3f;
 
+import java.util.List;
 import java.util.function.Supplier;
 public class UIFilmFormEditor implements IFormEditorHost
 {
@@ -141,6 +143,9 @@ public class UIFilmFormEditor implements IFormEditorHost
     /**
      * Pin the edited property's runtime to the gizmo transform. Apply would
      * otherwise interpolate toward later keys and pull the limb off the gizmo.
+     * The live value is folded into the composite (live base plus layers, or
+     * interpolated base plus the live layer offset) so the rest of the pose
+     * is not dropped.
      */
     public void holdEditedGizmoPose()
     {
@@ -152,7 +157,7 @@ public class UIFilmFormEditor implements IFormEditorHost
             return;
         }
 
-        pointRuntimeAt(property, transform.getTransform());
+        this.pinRuntime(property, transform.getTransform());
     }
 
     /** Whether the anchor editor tab is the active form tab, so the gizmo drives its offset transform. */
@@ -357,10 +362,18 @@ public class UIFilmFormEditor implements IFormEditorHost
             return drag;
         }
 
-        /* Static form edits reach the bone matrices through collectMatrices re-applying
-         * the live form state, so sampling the composite directly sees the perturbation. */
+        BaseKeyframeFactoryValue<?> gizmoProperty = general ? this.editor.form.transform : this.editor.getGizmoProperty();
+
+        /* Each sample pins the live offset onto the rest of the composite
+         * (static pose, base animation, other layers). Pointing runtime at the
+         * offset itself would drop that composite. */
         Supplier<Matrix4f> matrixSampler = () ->
         {
+            if (gizmoProperty != null)
+            {
+                this.pinRuntime(gizmoProperty, transform.getTransform());
+            }
+
             Matrix4f m = BaseFilmController.getGizmoBoneCompositeMatrix(
                 this.filmPanel.getController().getEntities(),
                 entity,
@@ -375,14 +388,6 @@ public class UIFilmFormEditor implements IFormEditorHost
 
             return m == null ? new Matrix4f() : m;
         };
-        BaseKeyframeFactoryValue<?> gizmoProperty = general ? this.editor.form.transform : this.editor.getGizmoProperty();
-
-        /* Any cluster driving this bone (base or an additive layer) leaves a composite
-         * runtime value on the leaf, so gate on that rather than a single cluster. */
-        if (gizmoProperty != null && gizmoProperty.getRuntimeValue() != null)
-        {
-            pointRuntimeAt(gizmoProperty, transform.getTransform());
-        }
 
         drag.setRotateAxes(GizmoDrag.computeRotateAxes(transform.getTransform(), matrixSampler));
         drag.setJacobian(GizmoDrag.computeTranslateJacobian(
@@ -390,7 +395,31 @@ public class UIFilmFormEditor implements IFormEditorHost
             () -> matrixSampler.get().getTranslation(new Vector3f())
         ));
 
+        if (gizmoProperty != null)
+        {
+            this.pinRuntime(gizmoProperty, transform.getTransform());
+        }
+
         return drag;
+    }
+
+    @SuppressWarnings({"unchecked", "rawtypes"})
+    private void pinRuntime(BaseKeyframeFactoryValue property, Object live)
+    {
+        Replay replay = this.filmPanel.getEditorState().getReplay();
+
+        if (replay == null)
+        {
+            pointRuntimeAt(property, live);
+
+            return;
+        }
+
+        List<ReplayLayer> layers = replay.layers.getList();
+        int index = this.filmPanel.getEditorState().getActiveLayer();
+        ReplayLayer layer = index >= 0 && index < layers.size() ? layers.get(index) : null;
+
+        replay.layers.applyLive(property, FormUtils.getPropertyPath(property), this.getApplyTick(), replay.animation, layer, live);
     }
 
     @SuppressWarnings({"unchecked", "rawtypes"})
@@ -416,7 +445,16 @@ public class UIFilmFormEditor implements IFormEditorHost
     @Override
     public float getSamplingTick()
     {
-        return this.filmPanel.getCursor() + this.getTransition();
+        return this.getApplyTick();
+    }
+
+    private float getApplyTick()
+    {
+        Replay replay = this.filmPanel.getEditorState().getReplay();
+        float delta = this.getTransition();
+        int tick = this.filmPanel.getCursor();
+
+        return (replay == null ? tick : replay.getTick(tick)) + delta;
     }
 
     private float getTransition()

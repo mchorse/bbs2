@@ -160,6 +160,33 @@ public class FilmEditorContext
         return this.getActiveAnimation();
     }
 
+    /**
+     * Whether the given property's edits on the active cluster are additive offsets
+     * (an additive factory while a layer is selected). Those must never write the
+     * form's static pose, and a fresh key is identity rather than the composite.
+     */
+    public boolean isLayerOffset(BaseKeyframeFactoryValue<?> property)
+    {
+        return this.activeLayer >= 0 && property != null && property.getFactory().isAdditive();
+    }
+
+    /**
+     * The value a fresh keyframe on the active cluster should hold. Additive layers
+     * store offsets, so a new layer key is identity; the base cluster copies the
+     * current value so inserting a key does not pop.
+     */
+    public <T> T seedKeyframe(BaseKeyframeFactoryValue<T> property)
+    {
+        IKeyframeFactory<T> factory = property.getFactory();
+
+        if (this.isLayerOffset(property))
+        {
+            return factory.createEmpty();
+        }
+
+        return factory.copy(property.get());
+    }
+
     public Clip getCameraClip()
     {
         return this.cameraClip;
