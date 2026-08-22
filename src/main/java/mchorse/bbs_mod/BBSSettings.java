@@ -325,7 +325,7 @@ public class BBSSettings
 		editorTimelineGrid = builder.getBoolean("timeline_grid", false);
 		editorPeriodicSave = builder.getInt("periodic_save", 60, 0, 3600);
 		editorMinutesBackup = builder.getBoolean("minutes_backup", true);
-		builder.register(editorLayoutSettings = new ValueEditorLayout("layout"));
+		builder.register(editorLayoutSettings = new ValueEditorLayout("editor_layout"));
 		editorRewind = builder.getBoolean("rewind", true);
 		editorOrbitCenterMarker = builder.getBoolean("orbit_center_marker", false);
 		editorOrbitTeleportOnSwitch = builder.getBoolean("orbit_teleport_on_switch", true);
