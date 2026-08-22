@@ -39,11 +39,6 @@ public class KeybindManager
 
         UIKeybinds keybinds = context.keybinds;
 
-        if (!keybinds.hasParent())
-        {
-            return;
-        }
-
         for (Keybind keybind : this.keybinds)
         {
             if (keybind.isActive() && (!keybind.inside || inside))

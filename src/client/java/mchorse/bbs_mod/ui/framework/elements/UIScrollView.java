@@ -160,6 +160,14 @@ public class UIScrollView extends UIElement implements IViewport
     }
 
     @Override
+    public void collectKeybinds(UIContext context)
+    {
+        this.apply(context);
+        super.collectKeybinds(context);
+        this.unapply(context);
+    }
+
+    @Override
     public void render(UIContext context)
     {
         UIElement lastTooltip = context.tooltip.element;
