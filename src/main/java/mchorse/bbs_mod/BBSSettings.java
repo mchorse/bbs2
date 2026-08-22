@@ -39,6 +39,7 @@ public class BBSSettings
 	public static ValueFloat fov;
 	public static ValueBoolean forceQwerty;
 	public static ValueBoolean freezeModels;
+	public static ValueBoolean cacheFormThumbnails;
 	public static ValueBoolean disableSmartCulling;
 	public static ValueBoolean morphingFocusSearch;
 	public static ValueFloat axesScale;
@@ -215,6 +216,7 @@ public class BBSSettings
 		fov = builder.getFloat("fov", 40, 0, 180);
 		forceQwerty = builder.getBoolean("force_qwerty", false);
 		freezeModels = builder.getBoolean("freeze_models", false);
+		cacheFormThumbnails = builder.getBoolean("cache_form_thumbnails", true);
 		disableSmartCulling = builder.getBoolean("disable_smart_culling", false);
 		morphingFocusSearch = builder.getBoolean("morphing_focus_search", false);
 		uniformScale = builder.getBoolean("uniform_scale", false);
