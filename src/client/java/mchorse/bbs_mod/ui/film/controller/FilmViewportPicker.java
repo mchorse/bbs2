@@ -62,6 +62,7 @@ import java.util.function.Supplier;
 public class FilmViewportPicker implements GizmoViewport
 {
     private static final int REPLAY_STENCIL_OFFSET = Gizmo.STENCIL_MAX + 1;
+    private static final int PICK_INTERVAL = 3;
 
     private final UIFilmController controller;
 
@@ -70,6 +71,7 @@ public class FilmViewportPicker implements GizmoViewport
     private final GizmoInteraction gizmo = new GizmoInteraction(this);
 
     private int hoveredReplayIndex = -1;
+    private int pickFrame;
     private WorldRenderContext worldRenderContext;
     private final Matrix4f overlayProjection = new Matrix4f();
 
@@ -352,12 +354,29 @@ public class FilmViewportPicker implements GizmoViewport
             return;
         }
 
+        if (!area.isInside(context) || this.controller.getControlled() != null)
+        {
+            this.pickFrame = 0;
+            this.hoveredReplayIndex = -1;
+            this.stencil.clearPicking();
+
+            return;
+        }
+
+        boolean pick = this.pickFrame % PICK_INTERVAL == 0;
+
+        this.pickFrame += 1;
+
         boolean altPressed = Window.isAltPressed();
         boolean overlay = this.isOverlayGizmo() && !altPressed;
 
         if (overlay)
         {
-            this.renderOverlayStencil(context, area);
+            if (pick)
+            {
+                this.renderOverlayStencil(context, area);
+            }
+
             this.renderPickingOverlay(context, area);
 
             return;
@@ -368,27 +387,30 @@ public class FilmViewportPicker implements GizmoViewport
             return;
         }
 
-        RenderStates.depthLess();
+        if (pick)
+        {
+            RenderStates.depthLess();
 
-        /* Cache the global stuff */
-        MatrixStackUtils.cacheMatrices();
+            /* Cache the global stuff */
+            MatrixStackUtils.cacheMatrices();
 
-        RenderSystem.setProjectionMatrix(this.controller.panel.lastProjection, VertexSorter.BY_Z);
-        RenderSystem.setInverseViewRotationMatrix(new Matrix3f(this.controller.panel.lastView).invert());
+            RenderSystem.setProjectionMatrix(this.controller.panel.lastProjection, VertexSorter.BY_Z);
+            RenderSystem.setInverseViewRotationMatrix(new Matrix3f(this.controller.panel.lastView).invert());
 
-        /* Render the stencil */
-        MatrixStack worldStack = this.worldRenderContext.matrixStack();
+            /* Render the stencil */
+            MatrixStack worldStack = this.worldRenderContext.matrixStack();
 
-        worldStack.push();
-        worldStack.loadIdentity();
-        MatrixStackUtils.multiply(worldStack, this.controller.panel.lastView);
-        this.renderStencil(this.worldRenderContext, this.controller.getContext(), altPressed);
-        worldStack.pop();
+            worldStack.push();
+            worldStack.loadIdentity();
+            MatrixStackUtils.multiply(worldStack, this.controller.panel.lastView);
+            this.renderStencil(this.worldRenderContext, this.controller.getContext(), altPressed);
+            worldStack.pop();
 
-        /* Return back to orthographic projection */
-        MatrixStackUtils.restoreMatrices();
+            /* Return back to orthographic projection */
+            MatrixStackUtils.restoreMatrices();
 
-        RenderStates.depthAlways();
+            RenderStates.depthAlways();
+        }
 
         this.hoveredReplayIndex = -1;
 
