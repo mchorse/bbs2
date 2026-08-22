@@ -278,7 +278,7 @@ public class UIParticleSchemeShapeSection extends UIParticleSchemeModeSection<Pa
             this.xyz.add(this.x, this.y, this.z);
 
             this.column().vertical().stretch().height(20);
-            this.add(UI.row(5, 0, UI.label(UIKeys.SNOWSTORM_SHAPE_DIRECTION, UIConstants.CONTROL_HEIGHT).labelAnchor(0, 0.5F).marginTop(UIConstants.SCROLL_PADDING), this.mode));
+            this.add(UI.row(5, 0, UI.label(UIKeys.SNOWSTORM_SHAPE_DIRECTION, UIConstants.CONTROL_HEIGHT).labelAnchor(0, 0.5F), this.mode).marginTop(UIConstants.SCROLL_PADDING));
         }
 
         private ShapeDirectionVector getVector()
