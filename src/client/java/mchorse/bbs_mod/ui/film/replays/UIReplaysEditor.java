@@ -1215,7 +1215,7 @@ public class UIReplaysEditor extends UIElement
     /**
      * Keep the curve editor open across a rebuild: when the outgoing dope sheet was
      * editing a track and the fresh one has a row with the same id, reopen it there
-     * and carry the graph's own view (the value axis, the transform component)
+     * and carry the graph's own view (the value axis, the component switch)
      * along. Rebuilds fire on every undo (see {@link UIFilmPanel#undo()}), so
      * without this the curve editor would fall back to the dope sheet on each one.
      * A track the rebuild dropped stays on the dope sheet.

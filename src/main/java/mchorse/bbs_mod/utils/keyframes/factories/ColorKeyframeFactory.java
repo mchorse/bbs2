@@ -5,11 +5,29 @@ import mchorse.bbs_mod.data.types.IntType;
 import mchorse.bbs_mod.utils.MathUtils;
 import mchorse.bbs_mod.utils.colors.Color;
 import mchorse.bbs_mod.utils.colors.Colors;
+import mchorse.bbs_mod.utils.interps.AutoBezier;
 import mchorse.bbs_mod.utils.interps.IInterp;
+import mchorse.bbs_mod.utils.interps.Interpolations;
+import mchorse.bbs_mod.utils.keyframes.BezierUtils;
+import mchorse.bbs_mod.utils.keyframes.Keyframe;
 
 public class ColorKeyframeFactory implements IKeyframeFactory<Color>
 {
     private Color i = new Color();
+
+    private static void bezierLerp(Color target, Keyframe<Color> a, Keyframe<Color> b, float x)
+    {
+        for (int i = 0; i < Color.COMPONENTS; i++)
+        {
+            target.setComponent(i, MathUtils.clamp((float) BezierUtils.get(
+                a.getValue().getComponent(i), b.getValue().getComponent(i),
+                a.getTick(), b.getTick(),
+                a.getRx(i), a.getRy(i),
+                b.getLx(i), b.getLy(i),
+                x
+            ), 0F, 1F));
+        }
+    }
 
     @Override
     public Color fromData(BaseType data)
@@ -38,6 +56,36 @@ public class ColorKeyframeFactory implements IKeyframeFactory<Color>
     public Color copy(Color value)
     {
         return value.copy();
+    }
+
+    @Override
+    public Color interpolate(Keyframe<Color> preA, Keyframe<Color> a, Keyframe<Color> b, Keyframe<Color> postB, IInterp interpolation, float x)
+    {
+        if (interpolation.has(Interpolations.BEZIER))
+        {
+            bezierLerp(this.i, a, b, x);
+
+            return this.i;
+        }
+
+        if (interpolation.has(Interpolations.AUTO) || interpolation.has(Interpolations.AUTO_CLAMPED))
+        {
+            boolean clamped = interpolation.has(Interpolations.AUTO_CLAMPED);
+
+            for (int i = 0; i < Color.COMPONENTS; i++)
+            {
+                this.i.setComponent(i, MathUtils.clamp((float) AutoBezier.get(
+                    preA.getValue().getComponent(i), a.getValue().getComponent(i),
+                    b.getValue().getComponent(i), postB.getValue().getComponent(i),
+                    preA.getTick(), a.getTick(), b.getTick(), postB.getTick(),
+                    clamped, x
+                ), 0F, 1F));
+            }
+
+            return this.i;
+        }
+
+        return IKeyframeFactory.super.interpolate(preA, a, b, postB, interpolation, x);
     }
 
     @Override

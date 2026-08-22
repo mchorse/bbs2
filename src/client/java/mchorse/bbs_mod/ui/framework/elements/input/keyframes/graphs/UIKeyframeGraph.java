@@ -110,7 +110,7 @@ public class UIKeyframeGraph implements IUIKeyframeGraph
     }
 
     /**
-     * Color of the curve line. The transform graph tints it by the edited
+     * Color of the curve line. Component graphs tint it by the edited
      * component instead of the track color.
      */
     protected int graphColor()
