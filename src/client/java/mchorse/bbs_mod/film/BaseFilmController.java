@@ -4,6 +4,7 @@ import com.mojang.blaze3d.systems.RenderSystem;
 import io.netty.util.collection.IntObjectHashMap;
 import io.netty.util.collection.IntObjectMap;
 import mchorse.bbs_mod.BBSSettings;
+import mchorse.bbs_mod.camera.CameraUtils;
 import mchorse.bbs_mod.camera.data.Point;
 import mchorse.bbs_mod.client.BBSRendering;
 import mchorse.bbs_mod.client.renderer.ModelBlockEntityRenderer;
@@ -346,7 +347,8 @@ public abstract class BaseFilmController
 
         Vector3f cameraRelative = stack.peek().getPositionMatrix().getTranslation(new Vector3f());
         Matrix4f proj = RenderSystem.getProjectionMatrix();
-        float fov = proj.m33() == 0 ? (float) (2.0 * Math.atan(1.0 / proj.m11())) : BBSSettings.getFov();
+        float yScale = CameraUtils.getVerticalProjectionScale(proj);
+        float fov = proj.m33() == 0 ? (float) (2.0 * Math.atan(1.0 / yScale)) : BBSSettings.getFov();
         float distanceScale = BBSSettings.getAxesDistanceScale(cameraRelative.length(), fov);
 
         stack.scale(distanceScale, distanceScale, distanceScale);
