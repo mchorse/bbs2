@@ -58,7 +58,7 @@ public class UISubtitleClip extends UIClip<SubtitleClip>
         this.backgroundOffset = this.bind(new UITrackpad(), this.clip.backgroundOffset);
         this.shadow = this.bind(new UITrackpad(), this.clip.shadow).limit(0);
         this.shadowOpaque = this.bind(new UIToggle(UIKeys.CAMERA_PANELS_SUBTITLE_OPAQUE, null), this.clip.shadowOpaque);
-        this.transform = this.bind(new UIPropTransform(), this.clip.transform);
+        this.transform = this.bindOverlayGizmo(this.bind(new UIPropTransform(), this.clip.transform));
         this.lineHeight = this.bind(new UITrackpad(), this.clip.lineHeight).limit(0).integer();
         this.lineHeight.tooltip(UIKeys.CAMERA_PANELS_SUBTITLE_LINE_HEIGHT, Direction.BOTTOM);
         this.maxWidth = this.bind(new UITrackpad(), this.clip.maxWidth).limit(0).integer();

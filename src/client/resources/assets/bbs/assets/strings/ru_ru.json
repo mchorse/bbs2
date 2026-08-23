@@ -1,4 +1,6 @@
 {
+	"bbs.config.appearance.cache_form_thumbnails": "Кэшировать миниатюры форм",
+	"bbs.config.appearance.cache_form_thumbnails-comment": "Улучшает отрисовку миниатюр форм ценой живого движения",
 	"bbs.config.appearance.click_sound": "Звуки кликов",
 	"bbs.config.appearance.click_sound-comment": "Нажатие по кнопкам будет проигрывать звуковой эффект из ББС Студии",
 	"bbs.config.appearance.disable_smart_culling": "Отключить умное отсечение",

@@ -339,6 +339,10 @@ public class Gizmo
 
         this.sphereHighlight.apply();
 
+        MatrixStackUtils.cacheMatrices();
+        RenderSystem.setProjectionMatrix(projection, VertexSorter.BY_Z);
+        this.applyAreaViewport(context, area);
+
         RenderSystem.disableDepthTest();
         RenderSystem.setShaderColor(STENCIL_TRACKBALL / 255F, 0F, 0F, 1F);
         this.rotateSphereVbo.bind();
@@ -346,6 +350,9 @@ public class Gizmo
         VertexBuffer.unbind();
         RenderSystem.setShaderColor(1F, 1F, 1F, 1F);
         RenderSystem.enableDepthTest();
+
+        this.restoreAreaViewport();
+        MatrixStackUtils.restoreMatrices();
 
         this.sphereHighlight.unbind();
         mc.getFramebuffer().beginWrite(true);
@@ -368,7 +375,9 @@ public class Gizmo
         }
 
         RenderSystem.enableBlend();
-        context.batcher.texturedBox(BBSShaders::getPickerPreviewProgram, texture.id, Colors.WHITE, area.x, area.y, area.w, area.h, 0, texture.height, texture.width, 0, texture.width, texture.height);
+        context.batcher.clip(area, context);
+        context.batcher.texturedBox(BBSShaders::getPickerPreviewProgram, texture.id, Colors.WHITE, 0, 0, context.menu.width, context.menu.height, 0, texture.height, texture.width, 0, texture.width, texture.height);
+        context.batcher.unclip(context);
     }
 
     public boolean start(int index, int mouseX, int mouseY, UIGizmoTransformEditor transform, GizmoDrag drag)
@@ -488,18 +497,32 @@ public class Gizmo
             return;
         }
 
-        MinecraftClient mc = MinecraftClient.getInstance();
-
         this.setViewportScale(context.menu.height / (float) area.h);
 
         context.batcher.flush();
 
         MatrixStackUtils.cacheMatrices();
         RenderSystem.setProjectionMatrix(projection, VertexSorter.BY_Z);
+        this.applyAreaViewport(context, area);
 
-        /* Map the UI area to a framebuffer-pixel viewport, exactly as the form
-         * editor's model pass does, so the gizmo renders into the preview and is
-         * clipped to it by the view frustum. */
+        MatrixStack stack = new MatrixStack();
+        MatrixStackUtils.multiply(stack, this.lastRenderMatrix);
+
+        RenderSystem.disableDepthTest();
+        this.drawGizmo(stack);
+        RenderSystem.enableDepthTest();
+
+        this.restoreAreaViewport();
+        MatrixStackUtils.restoreMatrices();
+
+        /* Leave the depth state the UI expects after a 3D interlude (always-pass),
+         * the same exit state as the form editor's model pass. */
+        RenderStates.depthAlways();
+    }
+
+    private void applyAreaViewport(UIContext context, Area area)
+    {
+        MinecraftClient mc = MinecraftClient.getInstance();
         float rx = (float) Math.round(mc.getWindow().getWidth() / (double) context.menu.width);
         float ry = (float) Math.round(mc.getWindow().getHeight() / (double) context.menu.height);
         float size = BBSModClient.getOriginalFramebufferScale();
@@ -509,20 +532,13 @@ public class Gizmo
         int vh = (int) (area.h * ry);
 
         RenderSystem.viewport((int) (vx * size), (int) (vy * size), (int) (vw * size), (int) (vh * size));
+    }
 
-        MatrixStack stack = new MatrixStack();
-        MatrixStackUtils.multiply(stack, this.lastRenderMatrix);
-
-        RenderSystem.disableDepthTest();
-        this.drawGizmo(stack);
-        RenderSystem.enableDepthTest();
+    private void restoreAreaViewport()
+    {
+        MinecraftClient mc = MinecraftClient.getInstance();
 
         RenderSystem.viewport(0, 0, mc.getWindow().getFramebufferWidth(), mc.getWindow().getFramebufferHeight());
-        MatrixStackUtils.restoreMatrices();
-
-        /* Leave the depth state the UI expects after a 3D interlude (always-pass),
-         * the same exit state as the form editor's model pass. */
-        RenderStates.depthAlways();
     }
 
     private void drawGizmo(MatrixStack stack)
@@ -561,9 +577,17 @@ public class Gizmo
 
     private float getAxesDistanceScale(MatrixStack stack)
     {
-        Vector3f cameraRelative = stack.peek().getPositionMatrix().getTranslation(new Vector3f());
         Matrix4f proj = RenderSystem.getProjectionMatrix();
-        float fov = proj.m33() == 0 ? (float) (2.0 * Math.atan(1.0 / proj.m11())) : BBSSettings.getFov();
+
+        if (Math.abs(proj.m33()) > 1.0E-5F)
+        {
+            float viewHeight = 2F / Math.max(1.0E-6F, Math.abs(proj.m11()));
+
+            return (viewHeight / 5F) * this.viewportScale;
+        }
+
+        Vector3f cameraRelative = stack.peek().getPositionMatrix().getTranslation(new Vector3f());
+        float fov = (float) (2.0 * Math.atan(1.0 / proj.m11()));
 
         return BBSSettings.getAxesDistanceScale(cameraRelative.length(), fov) * this.viewportScale;
     }
@@ -699,6 +723,13 @@ public class Gizmo
         Matrix4f matrix = stack.peek().getPositionMatrix();
         Vector3f toCamera = matrix.getTranslation(new Vector3f()).negate();
         Matrix3f basis = matrix.get3x3(new Matrix3f());
+        Matrix4f proj = RenderSystem.getProjectionMatrix();
+
+        /* Ortho has no camera point; face view-space +Z so the ring stays in the screen plane. */
+        if (Math.abs(proj.m33()) > 1.0E-5F)
+        {
+            toCamera.set(0F, 0F, 1F);
+        }
 
         if (Math.abs(basis.determinant()) > 1.0E-8F)
         {
@@ -930,12 +961,13 @@ public class Gizmo
     {
         boolean showRings = BBSSettings.gizmoElements.has(ValueGizmoElements.ROTATE);
         boolean showCircle = BBSSettings.gizmoElements.has(ValueGizmoElements.CIRCLE);
+        boolean showSphere = BBSSettings.gizmoElements.has(ValueGizmoElements.SPHERE);
         boolean rotating = editing && activeOp == Op.ROTATE.modeOrdinal;
         Axis activeAxis = rotating ? this.currentTransform.getAxis() : null;
 
         /* The rotation pie stays even with the rings toggled off, so a
          * keybind-started rotation keeps its sweep feedback. */
-        if (!showRings && !showCircle && !rotating)
+        if (!showRings && !showCircle && !showSphere && !rotating)
         {
             return;
         }
@@ -956,6 +988,17 @@ public class Gizmo
             int color = Colors.LIGHTEST_GRAY;
 
             this.drawCachedRingBillboard(stack, this.rotateRingVbo, Colors.getR(color), Colors.getG(color), Colors.getB(color), Colors.getA(color));
+        }
+
+        if (showSphere && this.rotateSphereVbo != null && (active == null || active == Handle.TRACKBALL))
+        {
+            RenderSystem.enableBlend();
+            RenderSystem.defaultBlendFunc();
+            RenderSystem.setShaderColor(1F, 1F, 1F, 0.12F);
+            this.rotateSphereVbo.bind();
+            this.rotateSphereVbo.draw(stack.peek().getPositionMatrix(), RenderSystem.getProjectionMatrix(), GameRenderer.getPositionColorProgram());
+            VertexBuffer.unbind();
+            RenderSystem.setShaderColor(1F, 1F, 1F, 1F);
         }
 
         if (rotating && activeAxis != null)
@@ -1116,33 +1159,18 @@ public class Gizmo
             return;
         }
 
-        MinecraftClient mc = MinecraftClient.getInstance();
-
         this.setViewportScale(context.menu.height / (float) area.h);
 
         MatrixStackUtils.cacheMatrices();
         RenderSystem.setProjectionMatrix(projection, VertexSorter.BY_Z);
-
-        /* Map the UI area to a framebuffer-pixel viewport, exactly as
-         * renderInterface does, so the stencil matches the drawn visual pixel for
-         * pixel. The pick framebuffer is sized to the window, so the same mapping
-         * applies. */
-        float rx = (float) Math.round(mc.getWindow().getWidth() / (double) context.menu.width);
-        float ry = (float) Math.round(mc.getWindow().getHeight() / (double) context.menu.height);
-        float size = BBSModClient.getOriginalFramebufferScale();
-        int vx = (int) (area.x * rx);
-        int vy = (int) (mc.getWindow().getHeight() - (area.y + area.h) * ry);
-        int vw = (int) (area.w * rx);
-        int vh = (int) (area.h * ry);
-
-        RenderSystem.viewport((int) (vx * size), (int) (vy * size), (int) (vw * size), (int) (vh * size));
+        this.applyAreaViewport(context, area);
 
         MatrixStack stack = new MatrixStack();
         MatrixStackUtils.multiply(stack, this.lastRenderMatrix);
 
         this.drawStencilAxes(stack, map);
 
-        RenderSystem.viewport(0, 0, mc.getWindow().getFramebufferWidth(), mc.getWindow().getFramebufferHeight());
+        this.restoreAreaViewport();
         MatrixStackUtils.restoreMatrices();
     }
 

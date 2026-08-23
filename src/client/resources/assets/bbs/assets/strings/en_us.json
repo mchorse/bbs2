@@ -1,4 +1,6 @@
 {
+	"bbs.config.appearance.cache_form_thumbnails": "Cache form thumbnails",
+	"bbs.config.appearance.cache_form_thumbnails-comment": "Improves the rendering of form thumbnails at the cost of live motion",
 	"bbs.config.appearance.click_sound": "Click sounds",
 	"bbs.config.appearance.click_sound-comment": "Button clicks will play BBS Studio's custom clicking sound effect",
 	"bbs.config.appearance.disable_smart_culling": "Disable smart culling",

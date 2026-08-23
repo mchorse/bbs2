@@ -40,6 +40,7 @@ import mchorse.bbs_mod.settings.values.base.BaseValueGroup;
 import mchorse.bbs_mod.settings.values.core.ValuePoseTransform;
 import mchorse.bbs_mod.settings.values.core.ValueTransform;
 import mchorse.bbs_mod.ui.film.ICursor;
+import mchorse.bbs_mod.ui.film.OverlayGizmo;
 import mchorse.bbs_mod.ui.film.UIFilmPanel;
 import mchorse.bbs_mod.ui.film.utils.AutoKey;
 import mchorse.bbs_mod.ui.film.utils.UIFieldBinding;
@@ -908,7 +909,7 @@ public class UIReplaysEditorUtils
 
     /**
      * Attach a form-animation channel for the property on the replay, seeded at the
-     * film cursor (from the supplier, else the property's current value) so the track
+     * film cursor (from the supplier, else the cluster's seed value) so the track
      * appears without visibly changing anything. The cluster counterpart of
      * {@link UIFieldBinding#attachTrack} for a replay's form properties.
      */
@@ -935,7 +936,9 @@ public class UIReplaysEditorUtils
             {
                 Object value = seed == null ? null : seed.get();
 
-                c.insert(tick, c.getFactory().copy(value == null ? property.getOriginalValue() : value));
+                Object seedValue = value == null ? panel.getEditorState().seedKeyframe(property) : value;
+
+                c.insert(tick, c.getFactory().copy(seedValue));
 
                 /* Auto-key keys a fresh pose bone at every column its siblings already
                  * key, so the whole pose stays keyed together */
@@ -972,6 +975,22 @@ public class UIReplaysEditorUtils
         if (panel.getController().isControlling())
         {
             panel.getController().toggleControl();
+        }
+
+        if (!panel.isReplayMode() && OverlayGizmo.isOverlayClip(panel.cameraEditor.getClip()))
+        {
+            UIPropTransform overlay = OverlayGizmo.transformOf(panel.parameters.getClipPanel());
+
+            if (overlay == null)
+            {
+                return false;
+            }
+
+            overlay.prepareEditStart();
+
+            GizmoDrag overlayDrag = OverlayGizmo.buildDrag(panel.cameraEditor.getClip(), overlay, panel.preview.getViewport());
+
+            return Gizmo.INSTANCE.start(stencilIndex, context.mouseX, context.mouseY, overlay, overlayDrag);
         }
 
         if (panel.getController().isEntityGizmo())

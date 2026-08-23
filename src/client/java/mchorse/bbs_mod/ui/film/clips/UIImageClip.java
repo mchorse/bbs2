@@ -35,7 +35,7 @@ public class UIImageClip extends UIClip<ImageClip>
         {
             UITexturePicker.open(this.getContext(), this.clip.texture.evaluateAt(UIFieldBinding.cursorTick(this.editor, this.clip.texture)), (l) -> UIFieldBinding.set(this.editor, this.clip.texture, l));
         }), this.clip.texture);
-        this.transform = this.bind(new UIPropTransform(), this.clip.transform);
+        this.transform = this.bindOverlayGizmo(this.bind(new UIPropTransform(), this.clip.transform));
         this.color = this.bind(new UIColor(), this.clip.color);
         this.color.withAlpha();
         this.anchorX = this.bind(new UITrackpad(), this.clip.anchorX);

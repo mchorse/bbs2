@@ -1555,14 +1555,28 @@ public class UIElement implements IUIElement, IUndoElement
         return !this.culled || viewport.intersects(this.area);
     }
 
-    @Override
-    public void render(UIContext context)
+    /**
+     * Snapshot this element's active keybinds into the F9 overlay. Called once when the overlay opens.
+     */
+    public void collectKeybinds(UIContext context)
     {
         if (this.keybinds != null && this.isEnabled())
         {
             this.keybinds.add(context, this.area.isInside(context));
         }
 
+        for (IUIElement element : this.children)
+        {
+            if (element.isVisible() && element.canBeRendered(context.getViewport()) && element instanceof UIElement uiElement)
+            {
+                uiElement.collectKeybinds(context);
+            }
+        }
+    }
+
+    @Override
+    public void render(UIContext context)
+    {
         if (this.tooltip != null && this.area.isInside(context))
         {
             context.tooltip.set(context, this);

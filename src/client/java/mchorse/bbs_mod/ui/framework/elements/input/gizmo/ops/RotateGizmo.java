@@ -173,6 +173,11 @@ public class RotateGizmo implements GizmoGesture
             (float) (drag.gizmoOrigin.z - drag.cameraOrigin.z)
         );
 
+        if (intoScreen.lengthSquared() < 1.0E-8F)
+        {
+            drag.towardCamera(intoScreen).negate();
+        }
+
         this.dragRotateSign = Math.signum(axisDir.dot(intoScreen));
 
         if (this.dragRotateSign == 0F)
@@ -430,11 +435,7 @@ public class RotateGizmo implements GizmoGesture
             return;
         }
 
-        Vector3f view = new Vector3f(
-            (float) (drag.cameraOrigin.x - drag.gizmoOrigin.x),
-            (float) (drag.cameraOrigin.y - drag.gizmoOrigin.y),
-            (float) (drag.cameraOrigin.z - drag.gizmoOrigin.z)
-        );
+        Vector3f view = drag.towardCamera(new Vector3f());
 
         if (view.lengthSquared() < 1.0E-8F)
         {
@@ -443,7 +444,7 @@ public class RotateGizmo implements GizmoGesture
             return;
         }
 
-        this.arcballViewWorld.set(view.normalize());
+        this.arcballViewWorld.set(view);
         this.arcballRadius = radius;
         this.arcballParentInverse.set(parentInverse);
         Matrix3f invView = drag.view.get3x3(new Matrix3f()).invert();
@@ -559,11 +560,7 @@ public class RotateGizmo implements GizmoGesture
         GizmoDrag drag = ctx.getDrag();
         GizmoDragState state = ctx.dragState();
 
-        Vector3f viewAxis = new Vector3f(
-            (float) (drag.cameraOrigin.x - drag.gizmoOrigin.x),
-            (float) (drag.cameraOrigin.y - drag.gizmoOrigin.y),
-            (float) (drag.cameraOrigin.z - drag.gizmoOrigin.z)
-        );
+        Vector3f viewAxis = drag.towardCamera(new Vector3f());
 
         if (viewAxis.lengthSquared() < 1.0E-8F || !drag.projectToScreen(drag.gizmoOrigin, state.dragScreenCenter))
         {
@@ -574,7 +571,8 @@ public class RotateGizmo implements GizmoGesture
 
         state.dragAxisDir.set(viewAxis.normalize());
         this.dragLastScreenAngle = this.screenAngle(ctx, mouseX, mouseY);
-        this.dragRotateSign = -1F;
+        /* Overlay ortho is Y-down, so +Z is clockwise on screen; perspective stays inverted. */
+        this.dragRotateSign = drag.isOrtho() ? 1F : -1F;
         state.accumulatedRotateDeg = 0;
 
         /* Express the view axis once in the bone's parent frame; it stays constant for the whole drag. */
