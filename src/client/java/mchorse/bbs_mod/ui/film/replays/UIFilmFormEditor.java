@@ -8,7 +8,9 @@ import mchorse.bbs_mod.forms.FormUtils;
 import mchorse.bbs_mod.forms.entities.IEntity;
 import mchorse.bbs_mod.forms.forms.Form;
 import mchorse.bbs_mod.forms.forms.ModelForm;
+import mchorse.bbs_mod.forms.forms.utils.Anchor;
 import mchorse.bbs_mod.forms.states.StateProperties;
+import mchorse.bbs_mod.forms.values.ValueAnchor;
 import mchorse.bbs_mod.settings.values.base.BaseKeyframeFactoryValue;
 import mchorse.bbs_mod.ui.film.UIFilmPanel;
 import mchorse.bbs_mod.ui.forms.editors.IFormEditorHost;
@@ -155,6 +157,22 @@ public class UIFilmFormEditor implements IFormEditorHost
         if (transform == null || !transform.isEditing() || property == null || transform.getTransform() == null)
         {
             return;
+        }
+
+        /* The gizmo writes a Transform. The anchor property is the wrapping
+         * Anchor that owns that transform; pin the Anchor so render still
+         * sees an Anchor (not the nested Transform). */
+        if (property instanceof ValueAnchor valueAnchor)
+        {
+            IFormFieldBinding binding = this.getFieldBinding();
+            Anchor anchor = binding == null ? valueAnchor.getOriginalValue() : binding.editTarget(valueAnchor);
+
+            if (anchor != null)
+            {
+                this.pinRuntime(valueAnchor, anchor);
+
+                return;
+            }
         }
 
         this.pinRuntime(property, transform.getTransform());
