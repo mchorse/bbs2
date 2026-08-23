@@ -215,7 +215,7 @@ public class BBSSettings
 		userIntefaceScale = builder.getInt("ui_scale", 2, 0, 4);
 		fov = builder.getFloat("fov", 40, 0, 180);
 		forceQwerty = builder.getBoolean("force_qwerty", false);
-		freezeModels = builder.getBoolean("freeze_models", false);
+		freezeModels = builder.getBoolean("freeze_models", true);
 		cacheFormThumbnails = builder.getBoolean("cache_form_thumbnails", true);
 		disableSmartCulling = builder.getBoolean("disable_smart_culling", false);
 		morphingFocusSearch = builder.getBoolean("morphing_focus_search", false);
