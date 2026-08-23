@@ -87,20 +87,32 @@ public class UIMultiLinkEditor extends UICanvasEditor
         this.editor.add(UI.label(UIKeys.TEXTURE_EDITOR_CUSTOM_SIZE).background(), this.autoSize, this.sizeW, this.sizeH);
     }
 
+    @Override
     public void resetView()
     {
         int w = 0;
         int h = 0;
 
-        for (FilteredLink child : this.picker.multiLink.children)
+        if (this.picker.multiLink != null)
         {
-            Texture texture = BBSModClient.getTextures().getTexture(child.path);
+            for (FilteredLink child : this.picker.multiLink.children)
+            {
+                try
+                {
+                    Texture texture = BBSModClient.getTextures().getTexture(child.path);
 
-            w = Math.max(w, child.getWidth(texture.width));
-            h = Math.max(h, child.getHeight(texture.height));
+                    w = Math.max(w, child.getWidth(texture.width));
+                    h = Math.max(h, child.getHeight(texture.height));
+                }
+                catch (Exception e)
+                {}
+            }
         }
 
-        this.setSize(w, h);
+        /* Assign size directly: setSize() calls resetView() and would recurse. */
+        this.w = w;
+        this.h = h;
+        super.resetView();
         this.color.picker.removeFromParent();
     }
 
