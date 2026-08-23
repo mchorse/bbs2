@@ -214,6 +214,11 @@ public class FilmViewportPicker implements GizmoViewport
 
     public boolean mouseClicked(UIContext context)
     {
+        if (!this.isViewportInteractive(context))
+        {
+            return false;
+        }
+
         boolean gizmoShown = this.canShowGizmo();
         if (gizmoShown && this.gizmo.mouseClickedHandle(context))
         {
@@ -229,6 +234,20 @@ public class FilmViewportPicker implements GizmoViewport
         }
 
         return gizmoShown && this.gizmo.mouseClickedSphere(context);
+    }
+
+    /**
+     * Handle and sphere clicks only count inside the letterboxed film
+     * viewport, and never while flying or puppeteering.
+     */
+    private boolean isViewportInteractive(UIContext context)
+    {
+        Area area = this.getGizmoArea();
+
+        return area != null
+            && area.isInside(context)
+            && !this.controller.panel.isFlying()
+            && this.controller.getControlled() == null;
     }
 
     /** The gizmo fragment of the viewport release; returns true when the gizmo consumed it. */
@@ -352,6 +371,10 @@ public class FilmViewportPicker implements GizmoViewport
     {
         if (this.controller.panel.isFlying())
         {
+            this.hoveredReplayIndex = -1;
+            this.stencil.clearPicking();
+            this.gizmo.clearHover();
+
             return;
         }
 
@@ -360,6 +383,7 @@ public class FilmViewportPicker implements GizmoViewport
             this.pickFrame = 0;
             this.hoveredReplayIndex = -1;
             this.stencil.clearPicking();
+            this.gizmo.update(context);
 
             return;
         }

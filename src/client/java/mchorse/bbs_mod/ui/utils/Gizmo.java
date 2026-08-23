@@ -5,6 +5,7 @@ import com.mojang.blaze3d.systems.VertexSorter;
 import mchorse.bbs_mod.BBSModClient;
 import mchorse.bbs_mod.BBSSettings;
 import mchorse.bbs_mod.camera.Camera;
+import mchorse.bbs_mod.camera.CameraUtils;
 import mchorse.bbs_mod.client.BBSRendering;
 import mchorse.bbs_mod.client.BBSShaders;
 import mchorse.bbs_mod.graphics.Draw;
@@ -578,16 +579,17 @@ public class Gizmo
     private float getAxesDistanceScale(MatrixStack stack)
     {
         Matrix4f proj = RenderSystem.getProjectionMatrix();
+        float yScale = CameraUtils.getVerticalProjectionScale(proj);
 
         if (Math.abs(proj.m33()) > 1.0E-5F)
         {
-            float viewHeight = 2F / Math.max(1.0E-6F, Math.abs(proj.m11()));
+            float viewHeight = 2F / yScale;
 
             return (viewHeight / 5F) * this.viewportScale;
         }
 
         Vector3f cameraRelative = stack.peek().getPositionMatrix().getTranslation(new Vector3f());
-        float fov = (float) (2.0 * Math.atan(1.0 / proj.m11()));
+        float fov = (float) (2.0 * Math.atan(1.0 / yScale));
 
         return BBSSettings.getAxesDistanceScale(cameraRelative.length(), fov) * this.viewportScale;
     }

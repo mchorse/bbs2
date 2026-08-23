@@ -6,6 +6,20 @@ import org.joml.Vector4f;
 
 public class CameraUtils
 {
+    /**
+     * Vertical scale of a projection (perspective: {@code 1/tan(fov/2)};
+     * ortho: {@code 2/viewHeight}). Minecraft bakes camera roll into the
+     * projection as a post-multiplied Z rotation ({@code P * Rz}), so
+     * {@code m11} becomes {@code cos(roll) * yScale}. The clip-Y row length
+     * is invariant under that rotation.
+     */
+    public static float getVerticalProjectionScale(Matrix4f projection)
+    {
+        float y = (float) Math.sqrt(projection.m01() * projection.m01() + projection.m11() * projection.m11());
+
+        return Math.max(1.0E-6F, y);
+    }
+
     public static Vector3f getMouseDirection(Matrix4f projection, Matrix4f view, int mx, int my, int vx, int vy, int vw, int vh)
     {
         mx -= vx;
