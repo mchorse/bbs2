@@ -187,6 +187,12 @@ public class GizmoInteraction
         this.clearPending();
     }
 
+    public void clearHover()
+    {
+        this.sphereHovered = false;
+        Gizmo.INSTANCE.setSphereHovered(false);
+    }
+
     private boolean startGizmo(UIContext context, int index)
     {
         if (this.viewport.startGizmo(context, index))

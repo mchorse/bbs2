@@ -59,6 +59,7 @@ public class UISelectorsEditor extends UIElement
             {
                 this.current.form = FormUtils.copy(form);
 
+                this.form.setForm(this.current.form);
                 BBSModClient.getSelectors().update();
             });
         });
