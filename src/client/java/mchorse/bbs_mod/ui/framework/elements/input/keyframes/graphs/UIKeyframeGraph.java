@@ -110,7 +110,7 @@ public class UIKeyframeGraph implements IUIKeyframeGraph
     }
 
     /**
-     * Color of the curve line. The transform graph tints it by the edited
+     * Color of the curve line. Component graphs tint it by the edited
      * component instead of the track color.
      */
     protected int graphColor()
@@ -681,11 +681,16 @@ public class UIKeyframeGraph implements IUIKeyframeGraph
         List keyframes = sheet.channel.getKeyframes();
         KeyframeSegment segment = new KeyframeSegment();
         int axis = this.handleAxis();
+        Area area = this.keyframes.graphArea;
+        float minTick = (float) this.keyframes.fromGraphX(area.x - IUIKeyframeGraph.CULL_PAD);
+        float maxTick = (float) this.keyframes.fromGraphX(area.ex() + IUIKeyframeGraph.CULL_PAD);
+        int first = IUIKeyframeGraph.firstVisibleKeyframe(keyframes, minTick);
+        int last = IUIKeyframeGraph.lastVisibleKeyframe(keyframes, maxTick);
 
         /* Render graph */
         LineBuilder lineBuilder = new LineBuilder(0.7F);
 
-        for (int i = 0; i < keyframes.size(); i++)
+        for (int i = first; i <= last; i++)
         {
             Keyframe frame = (Keyframe) keyframes.get(i);
             Keyframe prev = i > 0 ? (Keyframe) keyframes.get(i - 1) : null;
@@ -776,11 +781,19 @@ public class UIKeyframeGraph implements IUIKeyframeGraph
 
     protected void renderGraphPointShapes(UIContext context, BufferBuilder builder, Matrix4f matrix, List keyframes)
     {
+        Area area = this.keyframes.graphArea;
+        float minTick = (float) this.keyframes.fromGraphX(area.x - IUIKeyframeGraph.CULL_PAD);
+        float maxTick = (float) this.keyframes.fromGraphX(area.ex() + IUIKeyframeGraph.CULL_PAD);
+        int first = IUIKeyframeGraph.firstVisibleKeyframe(keyframes, minTick);
+        int last = IUIKeyframeGraph.lastVisibleKeyframe(keyframes, maxTick);
+        int yMin = area.y - IUIKeyframeGraph.CULL_PAD;
+        int yMax = area.ey() + IUIKeyframeGraph.CULL_PAD;
+
         /* Draw keyframe handles (outer) */
         int forcedIndex = 0;
         int axis = this.handleAxis();
 
-        for (int i = 0; i < keyframes.size(); i++)
+        for (int i = first; i <= last; i++)
         {
             Keyframe frame = (Keyframe) keyframes.get(i);
             Keyframe prev = i > 0 ? (Keyframe) keyframes.get(i - 1) : null;
@@ -788,6 +801,11 @@ public class UIKeyframeGraph implements IUIKeyframeGraph
             int x1 = this.keyframes.toGraphX(tick);
             int x2 = this.keyframes.toGraphX(tick + frame.getDuration());
             int y = this.toGraphY(this.valueY(frame.getValue()));
+
+            if (y < yMin || y > yMax)
+            {
+                continue;
+            }
 
             /* Render custom duration markers */
             if (x1 != x2)
@@ -834,11 +852,16 @@ public class UIKeyframeGraph implements IUIKeyframeGraph
         }
 
         /* Render keyframe handles (inner) */
-        for (int j = 0; j < keyframes.size(); j++)
+        for (int j = first; j <= last; j++)
         {
             Keyframe frame = (Keyframe) keyframes.get(j);
             Keyframe prev = j > 0 ? (Keyframe) keyframes.get(j - 1) : null;
             int y = this.toGraphY(this.valueY(frame.getValue()));
+
+            if (y < yMin || y > yMax)
+            {
+                continue;
+            }
 
             int c = sheet.selection.has(j) ? Colors.ACTIVE : 0;
             int mx = this.keyframes.toGraphX(frame.getTick());

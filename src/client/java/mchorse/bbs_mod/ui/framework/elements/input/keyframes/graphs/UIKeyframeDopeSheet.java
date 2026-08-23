@@ -1192,6 +1192,11 @@ public class UIKeyframeDopeSheet implements IUIKeyframeGraph
     {
         for (UIKeyframeElement element : elements)
         {
+            if (y > area.ey())
+            {
+                break;
+            }
+
             if (element instanceof UIKeyframeSheet sheet)
             {
                 if (this.isVisible(sheet))
@@ -1297,6 +1302,11 @@ public class UIKeyframeDopeSheet implements IUIKeyframeGraph
     {
         for (UIKeyframeElement element : elements)
         {
+            if (y > area.ey())
+            {
+                break;
+            }
+
             if (element instanceof UIKeyframeSheet sheet)
             {
                 if (this.isVisible(sheet))
@@ -1381,10 +1391,18 @@ public class UIKeyframeDopeSheet implements IUIKeyframeGraph
 
         int my = y + (int) this.trackHeight / 2;
         IKeyframeShapeRenderer shape = KeyframeShapeRenderers.SHAPES.get(KeyframeShape.SQUARE);
+        int xMin = area.x - IUIKeyframeGraph.CULL_PAD;
+        int xMax = area.ex() + IUIKeyframeGraph.CULL_PAD;
 
         for (Map.Entry<Float, Boolean> column : columns.entrySet())
         {
             int x = this.keyframes.toGraphX(column.getKey());
+
+            if (x < xMin || x > xMax)
+            {
+                continue;
+            }
+
             boolean selected = column.getValue();
             boolean hover = this.isNear(x, my, context.mouseX, context.mouseY, false);
             boolean toRemove = Window.isCtrlPressed() && hover;
@@ -1446,6 +1464,9 @@ public class UIKeyframeDopeSheet implements IUIKeyframeGraph
 
         builder = context.batcher.beginColorBatch(VertexFormat.DrawMode.QUADS);
 
+        float minTick = (float) this.keyframes.fromGraphX(area.x - IUIKeyframeGraph.CULL_PAD);
+        float maxTick = (float) this.keyframes.fromGraphX(area.ex() + IUIKeyframeGraph.CULL_PAD);
+
         /* Ghost keyframes from other animation layers (onion skin): dimmed and
          * drawn under the primary keyframes. They live only in sheet.ghosts, never
          * in sheet.channel, so hit-testing and selection ignore them. */
@@ -1455,17 +1476,24 @@ public class UIKeyframeDopeSheet implements IUIKeyframeGraph
 
             for (KeyframeChannel ghost : sheet.ghosts)
             {
-                for (Object o : ghost.getKeyframes())
+                List ghostKeys = ghost.getKeyframes();
+                int ghostFirst = IUIKeyframeGraph.firstVisibleKeyframe(ghostKeys, minTick);
+                int ghostLast = IUIKeyframeGraph.lastVisibleKeyframe(ghostKeys, maxTick);
+
+                for (int i = ghostFirst; i <= ghostLast; i++)
                 {
-                    Keyframe frame = (Keyframe) o;
+                    Keyframe frame = (Keyframe) ghostKeys.get(i);
 
                     renderShape(frame, context, builder, matrix, this.keyframes.toGraphX(frame.getTick()), my, 2, ghostColor);
                 }
             }
         }
 
+        int first = IUIKeyframeGraph.firstVisibleKeyframe(keyframes, minTick);
+        int last = IUIKeyframeGraph.lastVisibleKeyframe(keyframes, maxTick);
+
         /* Render bars indicating same values */
-        for (int j = 1; j < keyframes.size(); j++)
+        for (int j = first + 1; j <= last; j++)
         {
             Keyframe previous = (Keyframe) keyframes.get(j - 1);
             Keyframe frame = (Keyframe) keyframes.get(j);
@@ -1517,10 +1545,16 @@ public class UIKeyframeDopeSheet implements IUIKeyframeGraph
      */
     private void renderKeyframeHandles(UIContext context, BufferBuilder builder, Matrix4f matrix, List keyframes, UIKeyframeSheet sheet, int my, boolean durationMarkers)
     {
+        Area area = this.keyframes.graphArea;
+        float minTick = (float) this.keyframes.fromGraphX(area.x - IUIKeyframeGraph.CULL_PAD);
+        float maxTick = (float) this.keyframes.fromGraphX(area.ex() + IUIKeyframeGraph.CULL_PAD);
+        int first = IUIKeyframeGraph.firstVisibleKeyframe(keyframes, minTick);
+        int last = IUIKeyframeGraph.lastVisibleKeyframe(keyframes, maxTick);
+
         /* Draw keyframe handles (outer) */
         int forcedIndex = 0;
 
-        for (int j = 0; j < keyframes.size(); j++)
+        for (int j = first; j <= last; j++)
         {
             Keyframe frame = (Keyframe) keyframes.get(j);
             float tick = frame.getTick();
@@ -1565,7 +1599,7 @@ public class UIKeyframeDopeSheet implements IUIKeyframeGraph
         }
 
         /* Render keyframe handles (inner) */
-        for (int j = 0; j < keyframes.size(); j++)
+        for (int j = first; j <= last; j++)
         {
             Keyframe frame = (Keyframe) keyframes.get(j);
             int c = sheet.selection.has(j) ? Colors.ACTIVE : 0;
@@ -1581,6 +1615,11 @@ public class UIKeyframeDopeSheet implements IUIKeyframeGraph
     {
         for (UIKeyframeElement element : elements)
         {
+            if (y > area.ey())
+            {
+                break;
+            }
+
             if (element instanceof UIKeyframeSheet sheet)
             {
                 this.renderSheetKeyframeShapes(context, builder, matrix, area, sheet, y);

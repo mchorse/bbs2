@@ -21,6 +21,7 @@ import mchorse.bbs_mod.ui.framework.elements.input.keyframes.graphs.IUIKeyframeG
 import mchorse.bbs_mod.ui.framework.elements.input.keyframes.graphs.KeyframeType;
 import mchorse.bbs_mod.ui.framework.elements.input.keyframes.graphs.UIKeyframeDopeSheet;
 import mchorse.bbs_mod.ui.framework.elements.input.keyframes.graphs.UIKeyframeGraph;
+import mchorse.bbs_mod.ui.framework.elements.input.keyframes.graphs.UIColorKeyframeGraph;
 import mchorse.bbs_mod.ui.framework.elements.input.keyframes.graphs.UITransformKeyframeGraph;
 import mchorse.bbs_mod.ui.framework.elements.input.keyframes.preview.KeyframePreviewRenderers;
 import mchorse.bbs_mod.ui.framework.elements.input.keyframes.shapes.IKeyframeShapeRenderer;
@@ -902,13 +903,13 @@ public class UIKeyframes extends UIElement
 
     /**
      * Whether a track can be opened in the vertical graph editor: scalar tracks
-     * get the plain graph, transform tracks the per-component one.
+     * get the plain graph, transform and color tracks the per-component one.
      */
     public static boolean canEditSheet(UIKeyframeSheet sheet)
     {
         IKeyframeFactory factory = sheet.channel.getFactory();
 
-        return KeyframeFactories.isNumeric(factory) || KeyframeFactories.isTransform(factory);
+        return KeyframeFactories.isNumeric(factory) || KeyframeFactories.isTransform(factory) || KeyframeFactories.isColor(factory);
     }
 
     public void editSheet(UIKeyframeSheet sheet)
@@ -922,9 +923,20 @@ public class UIKeyframes extends UIElement
             this.dopeSheet.clearSelection();
             this.dopeSheet.pickSelected();
 
-            this.currentGraph = KeyframeFactories.isTransform(sheet.channel.getFactory())
-                ? new UITransformKeyframeGraph(this, sheet)
-                : new UIKeyframeGraph(this, sheet);
+            IKeyframeFactory factory = sheet.channel.getFactory();
+
+            if (KeyframeFactories.isTransform(factory))
+            {
+                this.currentGraph = new UITransformKeyframeGraph(this, sheet);
+            }
+            else if (KeyframeFactories.isColor(factory))
+            {
+                this.currentGraph = new UIColorKeyframeGraph(this, sheet);
+            }
+            else
+            {
+                this.currentGraph = new UIKeyframeGraph(this, sheet);
+            }
 
             this.resetView();
         }

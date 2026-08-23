@@ -39,6 +39,7 @@ public class BBSSettings
 	public static ValueFloat fov;
 	public static ValueBoolean forceQwerty;
 	public static ValueBoolean freezeModels;
+	public static ValueBoolean cacheFormThumbnails;
 	public static ValueBoolean disableSmartCulling;
 	public static ValueBoolean morphingFocusSearch;
 	public static ValueFloat axesScale;
@@ -214,7 +215,8 @@ public class BBSSettings
 		userIntefaceScale = builder.getInt("ui_scale", 2, 0, 4);
 		fov = builder.getFloat("fov", 40, 0, 180);
 		forceQwerty = builder.getBoolean("force_qwerty", false);
-		freezeModels = builder.getBoolean("freeze_models", false);
+		freezeModels = builder.getBoolean("freeze_models", true);
+		cacheFormThumbnails = builder.getBoolean("cache_form_thumbnails", true);
 		disableSmartCulling = builder.getBoolean("disable_smart_culling", false);
 		morphingFocusSearch = builder.getBoolean("morphing_focus_search", false);
 		uniformScale = builder.getBoolean("uniform_scale", false);
@@ -242,7 +244,7 @@ public class BBSSettings
 		axesKeepScreenSize = builder.getBoolean("axes_keep_screen_size", true);
 		gizmoElements = new ValueGizmoElements("gizmo_elements");
 		builder.register(gizmoElements);
-		rotate3dSphereMode = builder.getInt("rotate_3d_sphere_mode", 1);
+		rotate3dSphereMode = builder.getInt("rotate_3d_sphere_mode", 0);
 		hideInactiveHandles = builder.getBoolean("hide_inactive_handles", true);
 		snapTranslate = builder.getFloat("snap_translate", 1F, 0.001F, 100F);
 		snapRotate = builder.getFloat("snap_rotate", 5F, 0.001F, 90F);
@@ -325,7 +327,7 @@ public class BBSSettings
 		editorTimelineGrid = builder.getBoolean("timeline_grid", false);
 		editorPeriodicSave = builder.getInt("periodic_save", 60, 0, 3600);
 		editorMinutesBackup = builder.getBoolean("minutes_backup", true);
-		builder.register(editorLayoutSettings = new ValueEditorLayout("layout"));
+		builder.register(editorLayoutSettings = new ValueEditorLayout("editor_layout"));
 		editorRewind = builder.getBoolean("rewind", true);
 		editorOrbitCenterMarker = builder.getBoolean("orbit_center_marker", false);
 		editorOrbitTeleportOnSwitch = builder.getBoolean("orbit_teleport_on_switch", true);

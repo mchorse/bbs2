@@ -261,9 +261,14 @@ public class UIContext implements IViewportStack
         if (this.keybinds.hasParent())
         {
             this.keybinds.removeFromParent();
+            this.keybinds.clear();
         }
         else
         {
+            this.keybinds.clear();
+            this.pushViewport(this.menu.viewport);
+            this.menu.getRoot().collectKeybinds(this);
+            this.popViewport();
             this.menu.overlay.add(this.keybinds);
             this.keybinds.resize();
         }

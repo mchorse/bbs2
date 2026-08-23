@@ -22,8 +22,7 @@ public class UIKeybinds extends UIScrollView
 
     /**
      * Clickable rows recorded during the last render, in this scroll view's content space (i.e. the
-     * same coordinates {@link #preRender(UIContext)} draws with, mouse included). Rebuilt every frame
-     * since the keybind list itself is repopulated every frame.
+     * same coordinates {@link #preRender(UIContext)} draws with, mouse included).
      */
     private final List<KeybindRegion> regions = new ArrayList<>();
 
@@ -48,6 +47,12 @@ public class UIKeybinds extends UIScrollView
         }
 
         category.add(keybind);
+    }
+
+    public void clear()
+    {
+        this.keybinds.clear();
+        this.regions.clear();
     }
 
     /**
@@ -133,7 +138,6 @@ public class UIKeybinds extends UIScrollView
             }
         }
 
-        this.keybinds.clear();
         this.scroll.scrollSize = i + 3;
         this.scroll.clamp();
     }

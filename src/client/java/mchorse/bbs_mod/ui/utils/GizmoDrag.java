@@ -120,11 +120,87 @@ public class GizmoDrag
         return this;
     }
 
+    /**
+     * Direction from the gizmo toward the viewer. Perspective uses the true
+     * camera offset; ortho uses view-space +Z because the camera sits at infinity.
+     */
+    public Vector3f towardCamera(Vector3f out)
+    {
+        if (this.isOrtho())
+        {
+            Matrix3f invView = this.view.get3x3(new Matrix3f());
+
+            if (Math.abs(invView.determinant()) > PARALLEL_EPSILON)
+            {
+                invView.invert();
+            }
+
+            return invView.getColumn(2, out).normalize();
+        }
+
+        out.set(
+            (float) (this.cameraOrigin.x - this.gizmoOrigin.x),
+            (float) (this.cameraOrigin.y - this.gizmoOrigin.y),
+            (float) (this.cameraOrigin.z - this.gizmoOrigin.z)
+        );
+
+        return out.normalize();
+    }
+
     public Vector3f rayDirection(int mouseX, int mouseY, Vector3f out)
     {
+        if (this.isOrtho())
+        {
+            Vector3f near = new Vector3f();
+            Vector3f far = new Vector3f();
+
+            this.unproject(mouseX, mouseY, -1F, near);
+            this.unproject(mouseX, mouseY, 1F, far);
+
+            return far.sub(near, out).normalize();
+        }
+
         Vector3f dir = CameraUtils.getMouseDirection(this.projection, this.view, mouseX, mouseY, this.viewportX, this.viewportY, this.viewportW, this.viewportH);
 
         return out.set(dir).normalize();
+    }
+
+    public boolean isOrtho()
+    {
+        return Math.abs(this.projection.m33()) > PARALLEL_EPSILON;
+    }
+
+    private void unproject(int mouseX, int mouseY, float ndcZ, Vector3f out)
+    {
+        float mx = mouseX - this.viewportX;
+        float my = mouseY - this.viewportY;
+        float ndcX = (mx - this.viewportW / 2F) / (this.viewportW / 2F);
+        float ndcY = (-my + this.viewportH / 2F) / (this.viewportH / 2F);
+        Matrix4f inverse = new Matrix4f(this.projection).mul(this.view).invert();
+        Vector4f clip = new Vector4f(ndcX, ndcY, ndcZ, 1F);
+
+        inverse.transform(clip);
+
+        if (Math.abs(clip.w) > PARALLEL_EPSILON)
+        {
+            clip.div(clip.w);
+        }
+
+        out.set(clip.x, clip.y, clip.z);
+    }
+
+    private Vector3d rayOrigin(int mouseX, int mouseY, Vector3d out)
+    {
+        if (this.isOrtho())
+        {
+            Vector3f near = new Vector3f();
+
+            this.unproject(mouseX, mouseY, -1F, near);
+
+            return out.set(near.x, near.y, near.z);
+        }
+
+        return out.set(this.cameraOrigin);
     }
 
     public boolean projectToScreen(Vector3d world, Vector2f out)
@@ -177,6 +253,7 @@ public class GizmoDrag
     public boolean intersectPlane(int mouseX, int mouseY, Vector3f planeNormal, Vector3d out)
     {
         Vector3f dir = this.rayDirection(mouseX, mouseY, new Vector3f());
+        Vector3d origin = this.rayOrigin(mouseX, mouseY, new Vector3d());
         double denom = dir.x * planeNormal.x + dir.y * planeNormal.y + dir.z * planeNormal.z;
 
         if (Math.abs(denom) < PARALLEL_EPSILON)
@@ -184,16 +261,16 @@ public class GizmoDrag
             return false;
         }
 
-        double t = ((this.gizmoOrigin.x - this.cameraOrigin.x) * planeNormal.x
-            + (this.gizmoOrigin.y - this.cameraOrigin.y) * planeNormal.y
-            + (this.gizmoOrigin.z - this.cameraOrigin.z) * planeNormal.z) / denom;
+        double t = ((this.gizmoOrigin.x - origin.x) * planeNormal.x
+            + (this.gizmoOrigin.y - origin.y) * planeNormal.y
+            + (this.gizmoOrigin.z - origin.z) * planeNormal.z) / denom;
 
         if (t <= 0D)
         {
             return false;
         }
 
-        out.set(this.cameraOrigin.x + dir.x * t, this.cameraOrigin.y + dir.y * t, this.cameraOrigin.z + dir.z * t);
+        out.set(origin.x + dir.x * t, origin.y + dir.y * t, origin.z + dir.z * t);
 
         return true;
     }

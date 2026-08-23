@@ -5,6 +5,8 @@ import mchorse.bbs_mod.utils.StringUtils;
 
 public class Color
 {
+    public static final int COMPONENTS = 4;
+
     public float r;
     public float g;
     public float b;
@@ -79,6 +81,28 @@ public class Color
         }
 
         return this;
+    }
+
+    public float getComponent(int component)
+    {
+        return switch (component)
+        {
+            case 0 -> this.r;
+            case 1 -> this.g;
+            case 2 -> this.b;
+            default -> this.a;
+        };
+    }
+
+    public void setComponent(int component, float value)
+    {
+        switch (component)
+        {
+            case 0 -> this.r = value;
+            case 1 -> this.g = value;
+            case 2 -> this.b = value;
+            default -> this.a = value;
+        }
     }
 
     public Color set(int color)

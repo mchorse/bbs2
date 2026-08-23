@@ -156,6 +156,75 @@ public class ReplayLayers extends ValueList<ReplayLayer>
     }
 
     /**
+     * Write the composite for one property from a live gizmo value. If
+     * {@code liveLayer} is set, {@code overlay} is that layer's offset and the
+     * base is interpolated; if it is null, {@code overlay} is the live base and
+     * every unmuted layer is still folded on top. Either way the rest of the
+     * composite stays, instead of runtime being replaced by the edited value.
+     */
+    public <T> void applyLive(BaseKeyframeFactoryValue<T> leaf, String path, float tick, ReplayKeyframes base, ReplayLayer liveLayer, T overlay)
+    {
+        IKeyframeFactory<T> factory = leaf.getFactory();
+
+        if (!factory.isAdditive())
+        {
+            leaf.setRuntimeValue(overlay);
+
+            return;
+        }
+
+        T value = liveLayer == null ? factory.copy(overlay) : this.baseValue(leaf, path, tick, base);
+        boolean folded = false;
+
+        for (ReplayLayer layer : this.list)
+        {
+            if (layer.isMuted())
+            {
+                continue;
+            }
+
+            T delta = null;
+
+            if (layer == liveLayer)
+            {
+                delta = overlay;
+            }
+            else
+            {
+                KeyframeChannel<T> channel = layer.keyframes.get(path);
+
+                if (channel != null && !channel.isEmpty() && channel.getFactory() == factory)
+                {
+                    delta = channel.interpolate(tick, factory.createEmpty());
+                }
+            }
+
+            if (delta != null)
+            {
+                value = factory.add(value, delta, layer.getWeight());
+                folded = true;
+            }
+        }
+
+        /* No layers to fold: keep the live object itself so a static base edit
+         * is not trapped behind a stale runtime copy. */
+        leaf.setRuntimeValue(liveLayer == null && !folded ? overlay : value);
+    }
+
+    private <T> T baseValue(BaseKeyframeFactoryValue<T> leaf, String path, float tick, ReplayKeyframes base)
+    {
+        IKeyframeFactory<T> factory = leaf.getFactory();
+        KeyframeChannel<T> channel = base.get(path);
+
+        if (channel != null && !channel.isEmpty() && channel.getFactory() == factory)
+        {
+            return factory.copy(channel.interpolate(tick, leaf.getOriginalValue()));
+        }
+
+        return factory.copy(leaf.getOriginalValue());
+    }
+
+    /**
      * Revert properties this stack drove last frame but no longer does. The base
      * cluster manages its own paths, so those are left alone.
      */

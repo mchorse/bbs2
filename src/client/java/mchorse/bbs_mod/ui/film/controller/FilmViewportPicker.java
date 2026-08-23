@@ -3,6 +3,7 @@ package mchorse.bbs_mod.ui.film.controller;
 import com.mojang.blaze3d.systems.RenderSystem;
 import com.mojang.blaze3d.systems.VertexSorter;
 import mchorse.bbs_mod.BBSSettings;
+import mchorse.bbs_mod.camera.Camera;
 import mchorse.bbs_mod.client.BBSRendering;
 import mchorse.bbs_mod.client.BBSShaders;
 import mchorse.bbs_mod.film.BaseFilmController;
@@ -15,8 +16,12 @@ import mchorse.bbs_mod.graphics.RenderStates;
 import mchorse.bbs_mod.graphics.texture.Texture;
 import mchorse.bbs_mod.graphics.window.Window;
 import mchorse.bbs_mod.resources.Link;
+import mchorse.bbs_mod.ui.film.OverlayGizmo;
+import mchorse.bbs_mod.ui.film.clips.UIClip;
 import mchorse.bbs_mod.ui.film.replays.UIFilmFormEditor;
 import mchorse.bbs_mod.ui.film.replays.UIReplaysEditorUtils;
+import mchorse.bbs_mod.ui.framework.elements.input.UIPropTransform;
+import mchorse.bbs_mod.utils.clips.Clip;
 import mchorse.bbs_mod.ui.framework.UIBaseMenu;
 import mchorse.bbs_mod.ui.framework.UIContext;
 import mchorse.bbs_mod.ui.framework.elements.utils.StencilMap;
@@ -57,6 +62,7 @@ import java.util.function.Supplier;
 public class FilmViewportPicker implements GizmoViewport
 {
     private static final int REPLAY_STENCIL_OFFSET = Gizmo.STENCIL_MAX + 1;
+    private static final int PICK_INTERVAL = 3;
 
     private final UIFilmController controller;
 
@@ -65,7 +71,9 @@ public class FilmViewportPicker implements GizmoViewport
     private final GizmoInteraction gizmo = new GizmoInteraction(this);
 
     private int hoveredReplayIndex = -1;
+    private int pickFrame;
     private WorldRenderContext worldRenderContext;
+    private final Matrix4f overlayProjection = new Matrix4f();
 
     public FilmViewportPicker(UIFilmController controller)
     {
@@ -94,7 +102,7 @@ public class FilmViewportPicker implements GizmoViewport
     @Override
     public Matrix4f getGizmoProjection()
     {
-        return this.controller.panel.lastProjection;
+        return this.isOverlayGizmo() ? this.overlayProjection : this.controller.panel.lastProjection;
     }
 
     @Override
@@ -166,9 +174,39 @@ public class FilmViewportPicker implements GizmoViewport
         return formEditor != null ? formEditor.getAnchorSpace() : TransformSpace.PARENT;
     }
 
+    public boolean isOverlayGizmo()
+    {
+        return !this.controller.panel.isReplayMode()
+            && OverlayGizmo.isOverlayClip(this.controller.panel.cameraEditor.getClip())
+            && this.getOverlayTransform() != null;
+    }
+
+    public UIPropTransform getOverlayTransform()
+    {
+        UIClip panel = this.controller.panel.parameters.getClipPanel();
+
+        return OverlayGizmo.transformOf(panel);
+    }
+
     private boolean canShowGizmo()
     {
-        return UIBaseMenu.shouldRenderAxes() && !this.controller.isRecording() && (this.getBone() != null || this.isAnchorGizmo() || this.isEntityGizmo());
+        return UIBaseMenu.shouldRenderAxes() && !this.controller.isRecording()
+            && (this.getBone() != null || this.isAnchorGizmo() || this.isEntityGizmo() || this.isOverlayGizmo());
+    }
+
+    private void captureOverlayGizmo()
+    {
+        Clip clip = this.controller.panel.cameraEditor.getClip();
+        UIPropTransform transform = this.getOverlayTransform();
+
+        if (clip == null || transform == null || transform.getTransform() == null)
+        {
+            return;
+        }
+
+        Camera camera = OverlayGizmo.capture(clip, transform.getTransform(), transform.isLocal());
+
+        this.overlayProjection.set(camera.projection);
     }
 
     /* Input */
@@ -222,42 +260,157 @@ public class FilmViewportPicker implements GizmoViewport
     /** Draw the visual gizmo, before the picking preview, so hover highlights composite on top. */
     public void renderGizmo(UIContext context)
     {
-        if (this.canShowGizmo())
-        {
-            this.gizmo.renderGizmo(context);
-        }
-    }
-
-    public void renderPickingPreview(UIContext context, Area area)
-    {
-        if (this.controller.panel.isFlying() || this.worldRenderContext == null)
+        if (!this.canShowGizmo())
         {
             return;
         }
 
+        if (this.isOverlayGizmo())
+        {
+            this.captureOverlayGizmo();
+        }
+
+        this.gizmo.renderGizmo(context);
+    }
+
+    private void renderOverlayStencil(UIContext context, Area area)
+    {
+        if (!area.isInside(context) || this.controller.getControlled() != null)
+        {
+            this.stencil.clearPicking();
+
+            return;
+        }
+
+        MinecraftClient mc = MinecraftClient.getInstance();
+
+        this.stencil.setup(Link.bbs("stencil_film"));
+
+        int w = mc.getWindow().getWidth();
+        int h = mc.getWindow().getHeight();
+        Texture mainTexture = this.stencil.getFramebuffer().getMainTexture();
+
+        if (mainTexture.width != w || mainTexture.height != h)
+        {
+            this.stencil.resize(w, h);
+        }
+
+        this.stencilMap.setup();
+        context.batcher.flush();
+        this.stencil.apply();
+        Gizmo.INSTANCE.setViewportScale(context.menu.height / (float) area.h);
+        Gizmo.INSTANCE.renderStencilInterface(context, this.getGizmoProjection(), area, this.stencilMap);
+        this.stencil.pick((int) mc.mouse.getX(), (int) (h - mc.mouse.getY()));
+        this.stencil.unbind(this.stencilMap);
+        mc.getFramebuffer().beginWrite(true);
+    }
+
+    private void renderPickingOverlay(UIContext context, Area area)
+    {
+        this.hoveredReplayIndex = -1;
+
+        if (this.canShowGizmo())
+        {
+            this.gizmo.update(context);
+            this.gizmo.renderSphereHighlight(context);
+        }
+
+        if (!this.stencil.hasPicked())
+        {
+            return;
+        }
+
+        int index = this.stencil.getIndex();
+        Texture texture = this.stencil.getFramebuffer().getMainTexture();
+        int tw = texture.width;
+        int th = texture.height;
+        ShaderProgram previewProgram = BBSShaders.getPickerPreviewProgram();
+        GlUniform target = previewProgram.getUniform("Target");
+
+        if (target != null)
+        {
+            target.set(index);
+        }
+
+        GlUniform highlight = previewProgram.getUniform("HighlightColor");
+
+        if (highlight != null)
+        {
+            int color = BBSSettings.stencilHighlightColor.get();
+
+            highlight.set(Colors.getR(color), Colors.getG(color), Colors.getB(color), Colors.getA(color));
+        }
+
+        RenderSystem.enableBlend();
+        context.batcher.clip(area, context);
+        context.batcher.texturedBox(BBSShaders::getPickerPreviewProgram, texture.id, Colors.WHITE, 0, 0, context.menu.width, context.menu.height, 0, th, tw, 0, tw, th);
+        context.batcher.unclip(context);
+    }
+
+    public void renderPickingPreview(UIContext context, Area area)
+    {
+        if (this.controller.panel.isFlying())
+        {
+            return;
+        }
+
+        if (!area.isInside(context) || this.controller.getControlled() != null)
+        {
+            this.pickFrame = 0;
+            this.hoveredReplayIndex = -1;
+            this.stencil.clearPicking();
+
+            return;
+        }
+
+        boolean pick = this.pickFrame % PICK_INTERVAL == 0;
+
+        this.pickFrame += 1;
+
         boolean altPressed = Window.isAltPressed();
+        boolean overlay = this.isOverlayGizmo() && !altPressed;
 
-        RenderStates.depthLess();
+        if (overlay)
+        {
+            if (pick)
+            {
+                this.renderOverlayStencil(context, area);
+            }
 
-        /* Cache the global stuff */
-        MatrixStackUtils.cacheMatrices();
+            this.renderPickingOverlay(context, area);
 
-        RenderSystem.setProjectionMatrix(this.controller.panel.lastProjection, VertexSorter.BY_Z);
-        RenderSystem.setInverseViewRotationMatrix(new Matrix3f(this.controller.panel.lastView).invert());
+            return;
+        }
 
-        /* Render the stencil */
-        MatrixStack worldStack = this.worldRenderContext.matrixStack();
+        if (this.worldRenderContext == null)
+        {
+            return;
+        }
 
-        worldStack.push();
-        worldStack.loadIdentity();
-        MatrixStackUtils.multiply(worldStack, this.controller.panel.lastView);
-        this.renderStencil(this.worldRenderContext, this.controller.getContext(), altPressed);
-        worldStack.pop();
+        if (pick)
+        {
+            RenderStates.depthLess();
 
-        /* Return back to orthographic projection */
-        MatrixStackUtils.restoreMatrices();
+            /* Cache the global stuff */
+            MatrixStackUtils.cacheMatrices();
 
-        RenderStates.depthAlways();
+            RenderSystem.setProjectionMatrix(this.controller.panel.lastProjection, VertexSorter.BY_Z);
+            RenderSystem.setInverseViewRotationMatrix(new Matrix3f(this.controller.panel.lastView).invert());
+
+            /* Render the stencil */
+            MatrixStack worldStack = this.worldRenderContext.matrixStack();
+
+            worldStack.push();
+            worldStack.loadIdentity();
+            MatrixStackUtils.multiply(worldStack, this.controller.panel.lastView);
+            this.renderStencil(this.worldRenderContext, this.controller.getContext(), altPressed);
+            worldStack.pop();
+
+            /* Return back to orthographic projection */
+            MatrixStackUtils.restoreMatrices();
+
+            RenderStates.depthAlways();
+        }
 
         this.hoveredReplayIndex = -1;
 

@@ -19,6 +19,84 @@ public interface IUIKeyframeGraph
 {
     public static final int TOP_MARGIN = 25;
 
+    /** Extra pixels around the graph so diamonds and duration ticks at the edge still draw. */
+    public static final int CULL_PAD = 16;
+
+    /**
+     * First index with {@code tick >= t}, or {@code keyframes.size()} if every
+     * keyframe is earlier. Keyframes are sorted by tick.
+     */
+    public static int indexAtOrAfter(List<?> keyframes, float tick)
+    {
+        int lo = 0;
+        int hi = keyframes.size();
+
+        while (lo < hi)
+        {
+            int mid = (lo + hi) >>> 1;
+
+            if (((Keyframe) keyframes.get(mid)).getTick() < tick)
+            {
+                lo = mid + 1;
+            }
+            else
+            {
+                hi = mid;
+            }
+        }
+
+        return lo;
+    }
+
+    /**
+     * Inclusive start of the render range: one keyframe before the first whose
+     * tick is in view, plus any earlier key whose duration bar still overlaps.
+     */
+    public static int firstVisibleKeyframe(List<?> keyframes, float minTick)
+    {
+        if (keyframes.isEmpty())
+        {
+            return 0;
+        }
+
+        int first = Math.max(0, indexAtOrAfter(keyframes, minTick) - 1);
+
+        while (first > 0)
+        {
+            Keyframe prev = (Keyframe) keyframes.get(first - 1);
+
+            if (prev.getTick() + prev.getDuration() < minTick)
+            {
+                break;
+            }
+
+            first -= 1;
+        }
+
+        return first;
+    }
+
+    /**
+     * Inclusive end of the render range: the last in-view keyframe plus the next
+     * one, so connecting curves and equal-value bars still reach the edge.
+     */
+    public static int lastVisibleKeyframe(List<?> keyframes, float maxTick)
+    {
+        if (keyframes.isEmpty())
+        {
+            return -1;
+        }
+
+        int after = indexAtOrAfter(keyframes, maxTick);
+
+        if (after < keyframes.size() && ((Keyframe) keyframes.get(after)).getTick() <= maxTick)
+        {
+            after += 1;
+        }
+
+        return Math.min(keyframes.size() - 1, after);
+    }
+
     public void resetView();
 
     public UIKeyframeSheet getLastSheet();

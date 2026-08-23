@@ -39,6 +39,10 @@ import mchorse.bbs_mod.settings.values.numeric.ValueFloat;
 import mchorse.bbs_mod.settings.values.numeric.ValueInt;
 import mchorse.bbs_mod.ui.UIKeys;
 import mchorse.bbs_mod.ui.film.IUIClipsDelegate;
+import mchorse.bbs_mod.ui.film.OverlayGizmo;
+import mchorse.bbs_mod.ui.film.UIClipsPanel;
+import mchorse.bbs_mod.ui.framework.UIBaseMenu;
+import mchorse.bbs_mod.ui.utils.GizmoDrag;
 import mchorse.bbs_mod.ui.film.clips.actions.UIAttackActionClip;
 import mchorse.bbs_mod.ui.film.clips.actions.UIBreakBlockActionClip;
 import mchorse.bbs_mod.ui.film.clips.actions.UIChatActionClip;
@@ -260,6 +264,39 @@ public abstract class UIClip <T extends Clip> extends UIElement
         display.refresh();
 
         return this.decorateBound(field, property);
+    }
+
+    protected UIPropTransform bindOverlayGizmo(UIPropTransform field)
+    {
+        field.enableHotkeys(this::overlayGizmoActive);
+        field.hotkeyDrag(this::overlayGizmoDrag);
+
+        return field;
+    }
+
+    private boolean overlayGizmoActive()
+    {
+        if (!(this.editor instanceof UIClipsPanel panel))
+        {
+            return false;
+        }
+
+        return this.editor.canUseKeybinds()
+            && !panel.filmPanel.isReplayMode()
+            && this.editor.getClip() == this.clip
+            && UIBaseMenu.shouldRenderAxes();
+    }
+
+    private GizmoDrag overlayGizmoDrag()
+    {
+        if (!(this.editor instanceof UIClipsPanel panel))
+        {
+            return null;
+        }
+
+        UIPropTransform field = OverlayGizmo.transformOf(this);
+
+        return OverlayGizmo.buildDrag(this.clip, field, panel.filmPanel.preview.getViewport());
     }
 
     protected <E extends UIElement> E decorateBound(E field, BaseKeyframeFactoryValue<?> property)

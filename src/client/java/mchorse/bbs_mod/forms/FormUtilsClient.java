@@ -1,6 +1,7 @@
 package mchorse.bbs_mod.forms;
 
 import it.unimi.dsi.fastutil.objects.Object2ObjectLinkedOpenHashMap;
+import mchorse.bbs_mod.BBSSettings;
 import mchorse.bbs_mod.forms.forms.AnchorForm;
 import mchorse.bbs_mod.forms.forms.BillboardForm;
 import mchorse.bbs_mod.forms.forms.BlockForm;
@@ -142,6 +143,19 @@ public class FormUtilsClient
     }
 
     public static void renderUI(Form form, UIContext context, int x1, int y1, int x2, int y2)
+    {
+        if (BBSSettings.cacheFormThumbnails != null && BBSSettings.cacheFormThumbnails.get())
+        {
+            FormThumbnails.render(form, context, x1, y1, x2, y2);
+
+            return;
+        }
+
+        FormThumbnails.clear();
+        renderUILive(form, context, x1, y1, x2, y2);
+    }
+
+    static void renderUILive(Form form, UIContext context, int x1, int y1, int x2, int y2)
     {
         FormRenderer renderer = getRenderer(form);
 
