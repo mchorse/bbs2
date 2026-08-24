@@ -1,16 +1,6 @@
 package mchorse.bbs_mod.ui.film.controller;
 
-import java.util.List;
-import java.util.Map;
-import java.util.function.Supplier;
-
-import org.joml.Vector2i;
-import org.joml.Vector3d;
-import org.joml.Vector3f;
-import org.lwjgl.glfw.GLFW;
-
 import com.mojang.blaze3d.systems.RenderSystem;
-
 import io.netty.util.collection.IntObjectHashMap;
 import io.netty.util.collection.IntObjectMap;
 import mchorse.bbs_mod.BBSSettings;
@@ -51,6 +41,14 @@ import net.minecraft.client.Mouse;
 import net.minecraft.client.util.math.MatrixStack;
 import net.minecraft.util.hit.HitResult;
 import net.minecraft.world.World;
+import org.joml.Vector2i;
+import org.joml.Vector3d;
+import org.joml.Vector3f;
+import org.lwjgl.glfw.GLFW;
+
+import java.util.List;
+import java.util.Map;
+import java.util.function.Supplier;
 
 public class UIFilmController extends UIElement
 {
@@ -786,11 +784,17 @@ public class UIFilmController extends UIElement
                 float dx = (float) ((x - this.lastMouse.x) / scale);
                 float dy = (float) ((y - this.lastMouse.y) / scale);
 
-                /* Roll and FOV belong to the camera work: orbit flight is pure navigation,
-                 * and the orbit rig has nowhere to put either, so both buttons stay inert */
-                int button = this.getPovMode() != CAMERA_MODE_CAMERA ? -1
-                    : (Window.isMouseButtonPressed(GLFW.GLFW_MOUSE_BUTTON_RIGHT) ? 1
-                    : (Window.isMouseButtonPressed(GLFW.GLFW_MOUSE_BUTTON_MIDDLE) ? 2 : -1));
+                int button = -1;
+
+                if (this.getPovMode() == CAMERA_MODE_CAMERA)
+                {
+                    if (Window.isMouseButtonPressed(GLFW.GLFW_MOUSE_BUTTON_RIGHT)) button = 1;
+                    else if (Window.isMouseButtonPressed(GLFW.GLFW_MOUSE_BUTTON_MIDDLE)) button = 2;
+                }
+                else
+                {
+                    if (Window.isMouseButtonPressed(GLFW.GLFW_MOUSE_BUTTON_MIDDLE)) button = 2;
+                }
 
                 this.panel.dashboard.orbit.lockedLook(dx, dy, button);
             }
