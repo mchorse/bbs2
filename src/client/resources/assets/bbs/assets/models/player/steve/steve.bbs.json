@@ -12,7 +12,7 @@
 				"parent": "left_arm"
 			},
 			"armor_left_arm": {
-				"origin": [-6, 21, 1],
+				"origin": [-6, 22, 0],
 				"parent": "left_arm"
 			},
 			"left_arm": {
@@ -57,7 +57,7 @@
 				"parent": "right_arm"
 			},
 			"armor_right_arm": {
-				"origin": [6, 21, 1],
+				"origin": [6, 22, 0],
 				"parent": "right_arm"
 			},
 			"right_arm": {
@@ -94,11 +94,11 @@
 				]
 			},
 			"armor_chest": {
-				"origin": [0, 23, 1],
+				"origin": [0, 24, 0],
 				"parent": "torso"
 			},
 			"armor_leggings": {
-				"origin": [0, 23, 1],
+				"origin": [0, 24, 0],
 				"parent": "torso"
 			},
 			"torso": {
@@ -159,7 +159,7 @@
 				]
 			},
 			"armor_helmet": {
-				"origin": [0, 23, 1],
+				"origin": [0, 24, 0],
 				"parent": "head"
 			},
 			"head": {
@@ -190,11 +190,11 @@
 				"parent": "hip"
 			},
 			"armor_right_leg": {
-				"origin": [2, 11, 1],
+				"origin": [2, 12, 0],
 				"parent": "right_leg"
 			},
 			"armor_right_boot": {
-				"origin": [2, 11, 1],
+				"origin": [2, 12, 0],
 				"parent": "right_leg"
 			},
 			"right_leg_end": {
@@ -235,11 +235,11 @@
 				]
 			},
 			"armor_left_leg": {
-				"origin": [-2, 11, 1],
+				"origin": [-2, 12, 0],
 				"parent": "left_leg"
 			},
 			"armor_left_boot": {
-				"origin": [-2, 11, 1],
+				"origin": [-2, 12, 0],
 				"parent": "left_leg"
 			},
 			"left_leg_end": {
