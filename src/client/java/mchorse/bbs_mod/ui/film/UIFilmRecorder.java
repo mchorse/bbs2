@@ -35,6 +35,8 @@ public class UIFilmRecorder extends UIElement
 
     private boolean preparing;
     private long startRecordingAtMs;
+    private int totalFrames;
+    private long recordingBeganAtMs;
     private File pendingAudioFile;
     private int pendingTextureId;
     private int pendingWidth;
@@ -127,7 +129,10 @@ public class UIFilmRecorder extends UIElement
 
         this.end = looping && min != max ? Math.max(min, max) : duration;
 
-        this.editor.setCursor(looping ? Math.min(min, max) : 0);
+        int startTick = looping ? Math.min(min, max) : 0;
+
+        this.totalFrames = Math.max(1, Math.round(Math.max(0, this.end - startTick) * (float) BBSRendering.getVideoFrameRate() / 20F));
+        this.editor.setCursor(startTick);
         this.editor.notifyServer(ActionState.RESTART);
 
         if (this.resetReplays)
@@ -208,6 +213,7 @@ public class UIFilmRecorder extends UIElement
             return;
         }
 
+        this.recordingBeganAtMs = System.currentTimeMillis();
         this.editor.getController().setPaused(false);
         this.editor.togglePlayback();
     }
@@ -220,6 +226,8 @@ public class UIFilmRecorder extends UIElement
 
         this.preparing = false;
         this.startRecordingAtMs = 0L;
+        this.totalFrames = 0;
+        this.recordingBeganAtMs = 0L;
 
         if (this.getRecorder().isRecording())
         {
@@ -294,10 +302,50 @@ public class UIFilmRecorder extends UIElement
             return;
         }
 
+        this.renderRecordingProgress(context);
+
         if (!this.isRunning() || ticks >= this.end)
         {
             this.stop();
         }
+    }
+
+    private void renderRecordingProgress(UIContext context)
+    {
+        int recorded = this.getRecorder().getCounter();
+        String label;
+
+        if (recorded > 0 && this.recordingBeganAtMs > 0L && recorded < this.totalFrames)
+        {
+            long elapsedMs = System.currentTimeMillis() - this.recordingBeganAtMs;
+            double averageMs = elapsedMs / (double) recorded;
+            long remainingMs = (long) (averageMs * (this.totalFrames - recorded));
+
+            label = UIKeys.FILM_VIDEO_RECORDING_ETA.format(recorded, this.totalFrames, this.formatEta(remainingMs)).get();
+        }
+        else
+        {
+            label = UIKeys.FILM_VIDEO_RECORDING_FRAMES.format(recorded, this.totalFrames).get();
+        }
+
+        Area previewArea = this.editor.preview.getViewport();
+
+        BBSRendering.renderRecordingTimerOverlay(context.batcher, label, previewArea.x + 5, previewArea.y + 5);
+    }
+
+    private String formatEta(long remainingMs)
+    {
+        long totalSeconds = Math.max(0L, (remainingMs + 500L) / 1000L);
+        long hours = totalSeconds / 3600L;
+        long minutes = (totalSeconds % 3600L) / 60L;
+        long seconds = totalSeconds % 60L;
+
+        if (hours > 0L)
+        {
+            return String.format("%d:%02d:%02d", hours, minutes, seconds);
+        }
+
+        return String.format("%d:%02d", minutes, seconds);
     }
 
     public static class UIExit extends UIElement

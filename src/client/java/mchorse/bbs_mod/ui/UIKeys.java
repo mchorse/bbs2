@@ -428,9 +428,9 @@ public class UIKeys
     public static final IKey FILM_REPLAY_PROPS_POS_X = L10n.lang("bbs.ui.film.replay.props.pos_x");
     public static final IKey FILM_REPLAY_PROPS_POS_Y = L10n.lang("bbs.ui.film.replay.props.pos_y");
     public static final IKey FILM_REPLAY_PROPS_POS_Z = L10n.lang("bbs.ui.film.replay.props.pos_z");
+    public static final IKey FILM_REPLAY_PROPS_RIDING = L10n.lang("bbs.ui.film.replay.props.riding");
     public static final IKey FILM_REPLAY_PROPS_ROTATION = L10n.lang("bbs.ui.film.replay.props.rotation");
     public static final IKey FILM_REPLAY_PROPS_ROTATION_TOOLTIP = L10n.lang("bbs.ui.film.replay.props.rotation_tooltip");
-    public static final IKey FILM_REPLAY_PROPS_RIDING = L10n.lang("bbs.ui.film.replay.props.riding");
     public static final IKey FILM_REPLAY_PROPS_SELECTED_SLOT = L10n.lang("bbs.ui.film.replay.props.selected_slot");
     public static final IKey FILM_REPLAY_PROPS_SNEAKING = L10n.lang("bbs.ui.film.replay.props.sneaking");
     public static final IKey FILM_REPLAY_PROPS_SPRINTING = L10n.lang("bbs.ui.film.replay.props.sprinting");
@@ -468,6 +468,8 @@ public class UIKeys
     public static final IKey FILM_TELEPORT_TITLE = L10n.lang("bbs.ui.film.teleport-title");
     public static final IKey FILM_TITLE = L10n.lang("bbs.ui.film.title");
     public static final IKey FILM_VIDEO_RECORDING = L10n.lang("bbs.ui.film.video_recording");
+    public static final IKey FILM_VIDEO_RECORDING_ETA = L10n.lang("bbs.ui.film.video_recording.eta");
+    public static final IKey FILM_VIDEO_RECORDING_FRAMES = L10n.lang("bbs.ui.film.video_recording.frames");
     public static final IKey FORMS_CATEGORIES_ADD_CATEGORY_DESCRIPTION = L10n.lang("bbs.ui.forms.categories.add_category-description");
     public static final IKey FORMS_CATEGORIES_ADD_CATEGORY_TITLE = L10n.lang("bbs.ui.forms.categories.add_category-title");
     public static final IKey FORMS_CATEGORIES_CONTEXT_ADD_CATEGORY = L10n.lang("bbs.ui.forms.categories.context.add_category");
