@@ -6,12 +6,14 @@ import mchorse.bbs_mod.data.types.MapType;
 
 import java.util.List;
 
-public class StackNode extends EditorLayoutNode {
+public class StackNode extends EditorLayoutNode
+{
     private final List<String> panelIds;
     private final String activePanelId;
 
-    public StackNode(List<String> panelIds, String activePanelId) {
-        this.panelIds = normalizePanelIds(panelIds);
+    public StackNode(List<String> panelIds, String activePanelId)
+    {
+        this.panelIds = EditorLayoutUtils.normalizePanelIds(panelIds);
 
         String active = activePanelId;
 
@@ -22,28 +24,34 @@ public class StackNode extends EditorLayoutNode {
         this.activePanelId = active;
     }
 
-    public List<String> getPanelIds() {
+    public List<String> getPanelIds()
+    {
         return this.panelIds;
     }
 
-    public String getActivePanelId() {
+    public String getActivePanelId()
+    {
         return this.activePanelId;
     }
 
-    public boolean containsPanel(String panelId) {
+    public boolean containsPanel(String panelId)
+    {
         return this.panelIds.contains(panelId);
     }
 
-    public StackNode copyWithActivePanel(String panelId) {
+    public StackNode copyWithActivePanel(String panelId)
+    {
         return new StackNode(this.panelIds, panelId);
     }
 
     @Override
-    public BaseType toData() {
+    public BaseType toData()
+    {
         MapType map = new MapType();
         ListType ids = new ListType();
 
-        for (String id : this.panelIds) {
+        for (String id : this.panelIds)
+        {
             ids.addString(id);
         }
 

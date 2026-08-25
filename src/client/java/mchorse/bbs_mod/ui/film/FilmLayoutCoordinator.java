@@ -4,6 +4,7 @@ import mchorse.bbs_mod.BBSSettings;
 import mchorse.bbs_mod.data.types.MapType;
 import mchorse.bbs_mod.settings.values.base.BaseValue;
 import mchorse.bbs_mod.settings.values.ui.layout.EditorLayoutNode;
+import mchorse.bbs_mod.settings.values.ui.layout.EditorLayoutUtils;
 import mchorse.bbs_mod.settings.values.ui.ValueEditorLayout;
 import mchorse.bbs_mod.settings.values.ui.layout.PanelNode;
 import mchorse.bbs_mod.settings.values.ui.layout.SplitterNode;
@@ -158,8 +159,8 @@ public class FilmLayoutCoordinator
             public EditorLayoutNode getDefault()
             {
                 return FilmLayoutCoordinator.this.getCurrentFilmLayoutEditor() == ValueEditorLayout.FilmEditor.REPLAY
-                    ? EditorLayoutNode.defaultFilmReplayLayout()
-                    : EditorLayoutNode.defaultFilmCameraLayout();
+                    ? EditorLayoutUtils.defaultFilmReplayLayout()
+                    : EditorLayoutUtils.defaultFilmCameraLayout();
             }
         };
     }
@@ -236,22 +237,22 @@ public class FilmLayoutCoordinator
 
         if (!ids.contains(PANEL_PROPERTIES_ID))
         {
-            out = EditorLayoutNode.copyWithInsertSplitAt(out, PANEL_PREVIEW_ID, PANEL_PROPERTIES_ID, EditorLayoutNode.EDGE_LEFT);
+            out = EditorLayoutUtils.copyWithInsertSplitAt(out, PANEL_PREVIEW_ID, PANEL_PROPERTIES_ID, EditorLayoutUtils.EDGE_LEFT);
         }
 
         if (!ids.contains(PANEL_REPLAYS_LIST_ID))
         {
-            out = EditorLayoutNode.copyWithInsertSplitAt(out, PANEL_PROPERTIES_ID, PANEL_REPLAYS_LIST_ID, EditorLayoutNode.EDGE_BOTTOM);
+            out = EditorLayoutUtils.copyWithInsertSplitAt(out, PANEL_PROPERTIES_ID, PANEL_REPLAYS_LIST_ID, EditorLayoutUtils.EDGE_BOTTOM);
         }
 
         if (!ids.contains(PANEL_CLIP_EDITOR_ID))
         {
-            out = EditorLayoutNode.copyWithInsertSplitAt(out, PANEL_PREVIEW_ID, PANEL_CLIP_EDITOR_ID, EditorLayoutNode.EDGE_BOTTOM);
+            out = EditorLayoutUtils.copyWithInsertSplitAt(out, PANEL_PREVIEW_ID, PANEL_CLIP_EDITOR_ID, EditorLayoutUtils.EDGE_BOTTOM);
         }
 
         if (!ids.contains(PANEL_DOPESHEET_ID))
         {
-            out = EditorLayoutNode.copyWithInsertStackAt(out, PANEL_CLIP_EDITOR_ID, PANEL_DOPESHEET_ID);
+            out = EditorLayoutUtils.copyWithInsertStackAt(out, PANEL_CLIP_EDITOR_ID, PANEL_DOPESHEET_ID);
         }
 
         return out;

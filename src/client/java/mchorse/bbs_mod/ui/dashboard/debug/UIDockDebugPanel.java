@@ -7,6 +7,7 @@ import mchorse.bbs_mod.l10n.keys.IKey;
 import mchorse.bbs_mod.settings.values.base.BaseValue;
 import mchorse.bbs_mod.settings.values.numeric.ValueBoolean;
 import mchorse.bbs_mod.settings.values.ui.layout.EditorLayoutNode;
+import mchorse.bbs_mod.settings.values.ui.layout.EditorLayoutUtils;
 import mchorse.bbs_mod.settings.values.ui.layout.StackNode;
 import mchorse.bbs_mod.settings.values.ui.layout.SplitterNode;
 import mchorse.bbs_mod.ui.Keys;
@@ -114,7 +115,7 @@ public class UIDockDebugPanel extends UIElement
             return;
         }
 
-        this.layoutCoordinator.applyLayoutRoot(EditorLayoutNode.fromData(layoutData));
+        this.layoutCoordinator.applyLayoutRoot(EditorLayoutUtils.fromData(layoutData));
     }
 
     private void resetLayout()
@@ -149,7 +150,7 @@ public class UIDockDebugPanel extends UIElement
         }
 
         {
-            EditorLayoutNode.collectSplitters(this.root, this.splitters);
+            EditorLayoutUtils.collectSplitters(this.root, this.splitters);
         }
 
         @Override
@@ -169,7 +170,7 @@ public class UIDockDebugPanel extends UIElement
         {
             this.root = root == null ? defaultRoot() : root;
             this.splitters.clear();
-            EditorLayoutNode.collectSplitters(this.root, this.splitters);
+            EditorLayoutUtils.collectSplitters(this.root, this.splitters);
         }
 
         @Override

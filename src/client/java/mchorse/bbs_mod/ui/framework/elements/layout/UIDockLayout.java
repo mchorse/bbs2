@@ -4,6 +4,8 @@ import mchorse.bbs_mod.BBSColors;
 import mchorse.bbs_mod.l10n.keys.IKey;
 import mchorse.bbs_mod.settings.values.base.BaseValue;
 import mchorse.bbs_mod.settings.values.ui.layout.EditorLayoutNode;
+import mchorse.bbs_mod.settings.values.ui.layout.EditorLayoutUtils;
+import mchorse.bbs_mod.settings.values.ui.layout.EditorLayoutUtils.SplitterHandleInfo;
 import mchorse.bbs_mod.settings.values.ui.layout.PanelNode;
 import mchorse.bbs_mod.settings.values.ui.layout.SplitterNode;
 import mchorse.bbs_mod.settings.values.ui.layout.StackNode;
@@ -72,7 +74,7 @@ public class UIDockLayout extends UIElement
     private final Map<String, IKey> labelById = new HashMap<>();
     private final Map<String, UIDraggable> dragHandlesById = new LinkedHashMap<>();
     private final List<UIDraggable> splitterHandles = new ArrayList<>();
-    private final List<EditorLayoutNode.SplitterHandleInfo> splitterHandleInfos = new ArrayList<>();
+    private final List<SplitterHandleInfo> splitterHandleInfos = new ArrayList<>();
     private final List<UIDockStackTabs> dockStackTabs = new ArrayList<>();
     private final Map<String, DockStackInfo> dockStackByPanelId = new HashMap<>();
     private final List<DockStackInfo> currentStacks = new ArrayList<>();
@@ -86,7 +88,7 @@ public class UIDockLayout extends UIElement
     private long splitterGrabTime;
     private String draggingPanelId;
     private DockStackInfo dropCell;
-    private int dropZone = EditorLayoutNode.ZONE_NONE;
+    private int dropZone = EditorLayoutUtils.ZONE_NONE;
     /** Insertion slot among the target cell's visible tabs (0..count), only meaningful for the tab zone. */
     private int dropTabSlot = -1;
     private boolean dropOverTabStrip;
@@ -386,7 +388,7 @@ public class UIDockLayout extends UIElement
         }
 
         EditorLayoutNode root = this.layoutRoot();
-        EditorLayoutNode next = EditorLayoutNode.copyWithStackActivePanel(root, stackPanelId, panelId);
+        EditorLayoutNode next = EditorLayoutUtils.copyWithStackActivePanel(root, stackPanelId, panelId);
 
         if (next != root)
         {
@@ -422,7 +424,7 @@ public class UIDockLayout extends UIElement
                 }
                 else
                 {
-                    out = EditorLayoutNode.copyWithInsertSplitAt(out, anchor, id, EditorLayoutNode.EDGE_RIGHT);
+                    out = EditorLayoutUtils.copyWithInsertSplitAt(out, anchor, id, EditorLayoutUtils.EDGE_RIGHT);
                 }
             }
         }
@@ -505,7 +507,7 @@ public class UIDockLayout extends UIElement
         this.rebuildDockStackTabs(stackInfos);
 
         this.splitterHandleInfos.clear();
-        EditorLayoutNode.computeSplitterHandles(root, 0F, 0F, 1F, 1F, this.splitterHandleInfos);
+        EditorLayoutUtils.computeSplitterHandles(root, 0F, 0F, 1F, 1F, this.splitterHandleInfos);
 
         for (int i = 0; i < splitters.size(); i++)
         {
@@ -548,7 +550,7 @@ public class UIDockLayout extends UIElement
         }
 
         this.splitterHandleInfos.clear();
-        EditorLayoutNode.computeSplitterHandles(root, 0F, 0F, 1F, 1F, this.splitterHandleInfos);
+        EditorLayoutUtils.computeSplitterHandles(root, 0F, 0F, 1F, 1F, this.splitterHandleInfos);
         this.syncSplitterHandleBounds();
         this.applyDragHandleBoundsFromStacks(stackInfos);
         this.updateTabVisibility();
@@ -591,7 +593,7 @@ public class UIDockLayout extends UIElement
 
     /* Splitter handles */
 
-    private void applySplitterHandleBounds(UIDraggable handle, EditorLayoutNode.SplitterHandleInfo info)
+    private void applySplitterHandleBounds(UIDraggable handle, SplitterHandleInfo info)
     {
         int ew = this.area.w;
         int eh = this.area.h;
@@ -749,7 +751,7 @@ public class UIDockLayout extends UIElement
             return -1F;
         }
 
-        EditorLayoutNode.SplitterHandleInfo info = this.splitterHandleInfos.get(index);
+        SplitterHandleInfo info = this.splitterHandleInfos.get(index);
         int ex = this.area.x;
         int ey = this.area.y;
         int ew = Math.max(1, this.area.w);
@@ -770,7 +772,7 @@ public class UIDockLayout extends UIElement
             return new Vector2i(this.area.x, this.area.y);
         }
 
-        EditorLayoutNode.SplitterHandleInfo info = this.splitterHandleInfos.get(index);
+        SplitterHandleInfo info = this.splitterHandleInfos.get(index);
         float r = splitters.get(index).getRatio();
         int ex = this.area.x;
         int ey = this.area.y;
@@ -790,7 +792,7 @@ public class UIDockLayout extends UIElement
         }
 
         UIDraggable splitter = this.splitterHandles.get(index);
-        EditorLayoutNode.SplitterHandleInfo info = this.splitterHandleInfos.get(index);
+        SplitterHandleInfo info = this.splitterHandleInfos.get(index);
         int lineColor = BBSColors.primaryColor(Colors.A100);
 
         if (splitter.isDragging() || splitter.area.isInside(context))
@@ -824,7 +826,7 @@ public class UIDockLayout extends UIElement
             return GLFW.GLFW_ARROW_CURSOR;
         }
 
-        EditorLayoutNode.SplitterHandleInfo info = this.splitterHandleInfos.get(index);
+        SplitterHandleInfo info = this.splitterHandleInfos.get(index);
 
         return this.isInsideSplitterIntersection(index, mouseX, mouseY)
             ? GLFW.GLFW_CROSSHAIR_CURSOR
@@ -1041,7 +1043,7 @@ public class UIDockLayout extends UIElement
         this.draggingPanelId = null;
         this.armedPanelId = null;
         this.dropCell = null;
-        this.dropZone = EditorLayoutNode.ZONE_NONE;
+        this.dropZone = EditorLayoutUtils.ZONE_NONE;
         this.dropTabSlot = -1;
         this.dropOverTabStrip = false;
     }
@@ -1060,7 +1062,7 @@ public class UIDockLayout extends UIElement
 
         this.draggingPanelId = panelId;
         this.dropCell = null;
-        this.dropZone = EditorLayoutNode.ZONE_NONE;
+        this.dropZone = EditorLayoutUtils.ZONE_NONE;
         this.dropTabSlot = -1;
         this.dropOverTabStrip = false;
         this.dropAnimStart = 0;
@@ -1111,7 +1113,7 @@ public class UIDockLayout extends UIElement
     private void updatePanelDrag(int mouseX, int mouseY)
     {
         this.dropCell = null;
-        this.dropZone = EditorLayoutNode.ZONE_NONE;
+        this.dropZone = EditorLayoutUtils.ZONE_NONE;
         this.dropTabSlot = -1;
         this.dropOverTabStrip = false;
 
@@ -1138,9 +1140,9 @@ public class UIDockLayout extends UIElement
             float band = DROP_EDGE_BAND * Math.min(w, h);
 
             this.dropCell = info;
-            this.dropZone = EditorLayoutNode.resolveDropZone(mouseX - x, mouseY - y, w, h, strip, band);
+            this.dropZone = EditorLayoutUtils.resolveDropZone(mouseX - x, mouseY - y, w, h, strip, band);
 
-            if (this.dropZone == EditorLayoutNode.ZONE_CENTER)
+            if (this.dropZone == EditorLayoutUtils.ZONE_CENTER)
             {
                 this.dropOverTabStrip = mouseY - y < strip;
                 this.dropTabSlot = this.computeDropTabSlot(info, x, mouseX, this.dropOverTabStrip);
@@ -1186,7 +1188,7 @@ public class UIDockLayout extends UIElement
 
         boolean noop = this.dropCell.panelIds.size() == 1;
 
-        if (!noop && this.dropZone == EditorLayoutNode.ZONE_CENTER)
+        if (!noop && this.dropZone == EditorLayoutUtils.ZONE_CENTER)
         {
             if (!this.dropOverTabStrip)
             {
@@ -1206,7 +1208,7 @@ public class UIDockLayout extends UIElement
         if (noop)
         {
             this.dropCell = null;
-            this.dropZone = EditorLayoutNode.ZONE_NONE;
+            this.dropZone = EditorLayoutUtils.ZONE_NONE;
             this.dropTabSlot = -1;
         }
     }
@@ -1230,25 +1232,25 @@ public class UIDockLayout extends UIElement
             return;
         }
 
-        if (cell != null && zone != EditorLayoutNode.ZONE_NONE)
+        if (cell != null && zone != EditorLayoutUtils.ZONE_NONE)
         {
             /* Any member id identifies the cell; the mutations re-anchor self-targeted drops themselves */
             String targetId = cell.getAnchorPanelId();
             EditorLayoutNode root = this.layoutRoot();
             EditorLayoutNode newRoot;
 
-            if (zone == EditorLayoutNode.ZONE_CENTER)
+            if (zone == EditorLayoutUtils.ZONE_CENTER)
             {
                 /* Visible tab slots count the dragged tab too when it lives in this cell; the mutation
                  * indexes tabs with the dragged panel excluded */
                 int dragIndex = cell.panelIds.indexOf(dragId);
                 int index = dragIndex >= 0 && slot > dragIndex ? slot - 1 : slot;
 
-                newRoot = EditorLayoutNode.copyWithInsertTabAt(root, targetId, dragId, index);
+                newRoot = EditorLayoutUtils.copyWithInsertTabAt(root, targetId, dragId, index);
             }
             else
             {
-                newRoot = EditorLayoutNode.copyWithInsertSplitAt(root, targetId, dragId, zone);
+                newRoot = EditorLayoutUtils.copyWithInsertSplitAt(root, targetId, dragId, zone);
             }
 
             if (newRoot != null && newRoot != root)
@@ -1372,20 +1374,20 @@ public class UIDockLayout extends UIElement
             context.batcher.box(this.cellX1(source), this.cellY1(source), this.cellX2(source), this.cellY2(source), Colors.setA(Colors.A100, 0.25F));
         }
 
-        if (this.dropCell != null && this.dropZone != EditorLayoutNode.ZONE_NONE)
+        if (this.dropCell != null && this.dropZone != EditorLayoutUtils.ZONE_NONE)
         {
             int x = this.cellX1(this.dropCell);
             int y = this.cellY1(this.dropCell);
             int ex = this.cellX2(this.dropCell);
             int ey = this.cellY2(this.dropCell);
 
-            if (this.dropZone == EditorLayoutNode.ZONE_CENTER)
+            if (this.dropZone == EditorLayoutUtils.ZONE_CENTER)
             {
                 this.renderTabDropPreview(context, x, y, ex, ey);
             }
             else
             {
-                float[] rect = EditorLayoutNode.dropPreviewRect(this.dropZone);
+                float[] rect = EditorLayoutUtils.dropPreviewRect(this.dropZone);
                 int w = ex - x;
                 int h = ey - y;
                 int px = x + Math.round(rect[0] * w);
@@ -1473,13 +1475,13 @@ public class UIDockLayout extends UIElement
     {
         switch (this.dropZone)
         {
-            case EditorLayoutNode.EDGE_LEFT:
-            case EditorLayoutNode.EDGE_RIGHT:
+            case EditorLayoutUtils.EDGE_LEFT:
+            case EditorLayoutUtils.EDGE_RIGHT:
                 return GLFW.GLFW_HRESIZE_CURSOR;
-            case EditorLayoutNode.EDGE_TOP:
-            case EditorLayoutNode.EDGE_BOTTOM:
+            case EditorLayoutUtils.EDGE_TOP:
+            case EditorLayoutUtils.EDGE_BOTTOM:
                 return GLFW.GLFW_VRESIZE_CURSOR;
-            case EditorLayoutNode.ZONE_CENTER:
+            case EditorLayoutUtils.ZONE_CENTER:
                 return GLFW.GLFW_HAND_CURSOR;
             default:
                 return GLFW.GLFW_ARROW_CURSOR;

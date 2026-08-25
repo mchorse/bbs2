@@ -4,6 +4,7 @@ import mchorse.bbs_mod.data.types.BaseType;
 import mchorse.bbs_mod.data.types.MapType;
 import mchorse.bbs_mod.settings.values.base.BaseValue;
 import mchorse.bbs_mod.settings.values.ui.layout.EditorLayoutNode;
+import mchorse.bbs_mod.settings.values.ui.layout.EditorLayoutUtils;
 import mchorse.bbs_mod.settings.values.ui.layout.SplitterNode;
 import mchorse.bbs_mod.utils.MathUtils;
 
@@ -14,10 +15,10 @@ import java.util.function.Supplier;
 
 public class ValueEditorLayout extends BaseValue
 {
-    private final LayoutState filmLayout = new LayoutState(EditorLayoutNode.defaultFilmLayout(), EditorLayoutNode::defaultFilmLayout);
+    private final LayoutState filmLayout = new LayoutState(EditorLayoutUtils.defaultFilmLayout(), EditorLayoutUtils::defaultFilmLayout);
     private final EnumMap<FilmEditor, LayoutState> filmEditorLayouts = new EnumMap<>(FilmEditor.class);
     private boolean separateFilmLayouts;
-    private final LayoutState particleLayout = new LayoutState(EditorLayoutNode.defaultParticleLayout(), EditorLayoutNode::defaultParticleLayout);
+    private final LayoutState particleLayout = new LayoutState(EditorLayoutUtils.defaultParticleLayout(), EditorLayoutUtils::defaultParticleLayout);
     private float stateEditorSizeV = 0.25F;
 
     public ValueEditorLayout(String id)
@@ -161,7 +162,7 @@ public class ValueEditorLayout extends BaseValue
     public void fromData(BaseType data)
     {
         this.resetFilmLayouts();
-        this.particleLayout.setRoot(EditorLayoutNode.defaultParticleLayout());
+        this.particleLayout.setRoot(EditorLayoutUtils.defaultParticleLayout());
 
         if (data.isMap())
         {
@@ -169,7 +170,7 @@ public class ValueEditorLayout extends BaseValue
 
             if (map.has("particle_layout"))
             {
-                this.particleLayout.setRoot(EditorLayoutNode.fromData(map.get("particle_layout")));
+                this.particleLayout.setRoot(EditorLayoutUtils.fromData(map.get("particle_layout")));
             }
 
             this.readFilmLayoutData(map);
@@ -184,11 +185,11 @@ public class ValueEditorLayout extends BaseValue
 
         if (map.has("film_layout"))
         {
-            EditorLayoutNode filmLayoutRoot = EditorLayoutNode.fromData(map.get("film_layout"));
+            EditorLayoutNode filmLayoutRoot = EditorLayoutUtils.fromData(map.get("film_layout"));
 
             if (filmLayoutRoot == null)
             {
-                filmLayoutRoot = EditorLayoutNode.defaultFilmLayout();
+                filmLayoutRoot = EditorLayoutUtils.defaultFilmLayout();
             }
 
             this.filmLayout.setRoot(filmLayoutRoot);
@@ -197,7 +198,7 @@ public class ValueEditorLayout extends BaseValue
         {
             float mainV = map.getFloat("main_size_v", 0.66F);
             float editorV = map.getFloat("editor_size_v", 0.5F);
-            EditorLayoutNode filmLayoutRoot = EditorLayoutNode.defaultFilmLayout();
+            EditorLayoutNode filmLayoutRoot = EditorLayoutUtils.defaultFilmLayout();
 
             if (filmLayoutRoot instanceof SplitterNode)
             {
@@ -222,11 +223,11 @@ public class ValueEditorLayout extends BaseValue
                 continue;
             }
 
-            EditorLayoutNode root = EditorLayoutNode.fromData(filmEditorLayouts.get(editor.id));
+            EditorLayoutNode root = EditorLayoutUtils.fromData(filmEditorLayouts.get(editor.id));
 
             if (root != null)
             {
-                this.filmEditorLayouts.put(editor, new LayoutState(root, EditorLayoutNode::defaultFilmLayout));
+                this.filmEditorLayouts.put(editor, new LayoutState(root, EditorLayoutUtils::defaultFilmLayout));
             }
         }
 
@@ -266,7 +267,7 @@ public class ValueEditorLayout extends BaseValue
 
         if (state == null && forWrite)
         {
-            state = new LayoutState(copyFilmLayoutRoot(this.filmLayout.getRoot()), EditorLayoutNode::defaultFilmLayout);
+            state = new LayoutState(copyFilmLayoutRoot(this.filmLayout.getRoot()), EditorLayoutUtils::defaultFilmLayout);
             this.filmEditorLayouts.put(editor, state);
         }
 
@@ -275,7 +276,7 @@ public class ValueEditorLayout extends BaseValue
 
     private void resetFilmLayouts()
     {
-        this.filmLayout.setRoot(EditorLayoutNode.defaultFilmLayout());
+        this.filmLayout.setRoot(EditorLayoutUtils.defaultFilmLayout());
         this.filmEditorLayouts.clear();
         this.separateFilmLayouts = false;
     }
@@ -287,18 +288,18 @@ public class ValueEditorLayout extends BaseValue
 
     private void installDefaultFilmLayouts()
     {
-        this.filmLayout.setRoot(EditorLayoutNode.defaultFilmLayout());
+        this.filmLayout.setRoot(EditorLayoutUtils.defaultFilmLayout());
         this.filmEditorLayouts.clear();
-        this.filmEditorLayouts.put(FilmEditor.CAMERA, new LayoutState(EditorLayoutNode.defaultFilmCameraLayout(), EditorLayoutNode::defaultFilmCameraLayout));
-        this.filmEditorLayouts.put(FilmEditor.REPLAY, new LayoutState(EditorLayoutNode.defaultFilmReplayLayout(), EditorLayoutNode::defaultFilmReplayLayout));
+        this.filmEditorLayouts.put(FilmEditor.CAMERA, new LayoutState(EditorLayoutUtils.defaultFilmCameraLayout(), EditorLayoutUtils::defaultFilmCameraLayout));
+        this.filmEditorLayouts.put(FilmEditor.REPLAY, new LayoutState(EditorLayoutUtils.defaultFilmReplayLayout(), EditorLayoutUtils::defaultFilmReplayLayout));
         this.separateFilmLayouts = true;
     }
 
     private static EditorLayoutNode copyFilmLayoutRoot(EditorLayoutNode root)
     {
-        EditorLayoutNode copy = EditorLayoutNode.fromData((root == null ? EditorLayoutNode.defaultFilmLayout() : root).toData());
+        EditorLayoutNode copy = EditorLayoutUtils.fromData((root == null ? EditorLayoutUtils.defaultFilmLayout() : root).toData());
 
-        return copy == null ? EditorLayoutNode.defaultFilmLayout() : copy;
+        return copy == null ? EditorLayoutUtils.defaultFilmLayout() : copy;
     }
 
     public enum FilmEditor
@@ -340,7 +341,7 @@ public class ValueEditorLayout extends BaseValue
         {
             this.root = root == null ? this.defaultSupplier.get() : root;
             this.splitters.clear();
-            EditorLayoutNode.collectSplitters(this.root, this.splitters);
+            EditorLayoutUtils.collectSplitters(this.root, this.splitters);
         }
     }
 }
