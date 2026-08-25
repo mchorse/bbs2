@@ -32,7 +32,6 @@ import java.util.function.IntPredicate;
 
 public abstract class UIDataDashboardPanel <T extends ValueGroup> extends UICRUDDashboardPanel
 {
-    protected static final int TOP_BAR_BUTTON_SIZE = UIDataTabs.TABS_HEIGHT_PX;
     protected static final int TOP_BAR_SEPARATOR_WIDTH = 8;
 
     /** How long (ms) the "just saved" highlight flash behind the save icon lasts. */
@@ -43,9 +42,7 @@ public abstract class UIDataDashboardPanel <T extends ValueGroup> extends UICRUD
     /** The launcher-style start screen shown while no data is open; wired via {@link #setupSplash}. */
     public UISplashScreen splash;
 
-    /** The action-icon strip docked into the dashboard's task bar, and its single divider, both
-     * built by {@link #setupTopBarActions}. Null until a subclass opts in by calling it. */
-    protected UIElement topBarActions;
+    /** Divider between icon groups in the docked action strip; positioned by {@link #setupTopBarActions}. */
     protected UIElement topBarSeparator;
 
     public final List<DataTab> tabs = new ArrayList<>();
@@ -78,7 +75,7 @@ public abstract class UIDataDashboardPanel <T extends ValueGroup> extends UICRUD
 
         /* The divider between icon groups in the docked action strip; positioned by setupTopBarActions. */
         this.topBarSeparator = new UIElement();
-        this.topBarSeparator.wh(TOP_BAR_SEPARATOR_WIDTH, UIDataTabs.TABS_HEIGHT_PX);
+        this.topBarSeparator.wh(TOP_BAR_SEPARATOR_WIDTH, TOP_BAR_BUTTON_SIZE);
 
         /* A separate element is needed to make save keybind a more priority than other keybinds, because
          * the keybinds are processed afterwards. */
@@ -659,37 +656,17 @@ public abstract class UIDataDashboardPanel <T extends ValueGroup> extends UICRUD
         }
     }
 
-    /**
-     * Build this panel's action strip, docked into the right end of the dashboard's bottom task bar
-     * (away from the window's close button). Pass the icon buttons in display order, including
-     * {@link #topBarSeparator} wherever the divider should sit; the strip's width is derived from
-     * them. {@link UIDashboardPanels} shows/hides the strip with this panel (via {@link #getTaskbarActions()}),
-     * so it's only visible while the panel is active.
-     */
+    @Override
     protected void setupTopBarActions(UIElement... elements)
     {
-        int width = 0;
-
-        for (UIElement element : elements)
-        {
-            width += element == this.topBarSeparator ? TOP_BAR_SEPARATOR_WIDTH : TOP_BAR_BUTTON_SIZE;
-        }
-
-        this.topBarActions = new UIElement();
-        this.topBarActions.relative(this.dashboard.getPanels().taskBar).x(1F).y(0.5F).anchor(1F, 0.5F).wh(width, TOP_BAR_BUTTON_SIZE).row(0).resize();
-        this.topBarActions.add(new UIRenderable(this::renderTopBarActions));
-        this.topBarActions.add(elements);
+        super.setupTopBarActions(elements);
+        this.topBarActions.prepend(new UIRenderable(this::renderTopBarActions));
     }
 
-    /**
-     * Style an icon for the top action strip: fixed square size + a top-anchored tooltip. The tooltip
-     * is an {@link IKey}, so a lambda works for dynamic captions (e.g. lock/unlock).
-     */
-    protected UIIcon topBarIcon(UIIcon icon, IKey tooltip)
+    @Override
+    protected int getTopBarActionWidth(UIElement element)
     {
-        icon.wh(TOP_BAR_BUTTON_SIZE, TOP_BAR_BUTTON_SIZE).tooltip(tooltip, Direction.TOP);
-
-        return icon;
+        return element == this.topBarSeparator ? TOP_BAR_SEPARATOR_WIDTH : TOP_BAR_BUTTON_SIZE;
     }
 
     /**
@@ -703,12 +680,6 @@ public abstract class UIDataDashboardPanel <T extends ValueGroup> extends UICRUD
 
         this.topBarIcon(this.openOverlay, UIKeys.PANELS_KEYS_OPEN_DATA_MANAGER);
         this.topBarIcon(this.saveIcon, UIKeys.GENERAL_SAVE);
-    }
-
-    @Override
-    public UIElement getTaskbarActions()
-    {
-        return this.topBarActions;
     }
 
     private void renderTopBarActions(UIContext context)

@@ -365,9 +365,11 @@ public abstract class UITransform extends UIGizmoTransformEditor
 
         if (BBSSettings.uniformScale.get())
         {
+            boolean uScale = !this.sy.hasParent();
+
             if (
-                (minScale == maxScale && !this.isUniformScale()) ||
-                (minScale != maxScale && this.isUniformScale())
+                (minScale == maxScale && !uScale) ||
+                (minScale != maxScale && uScale)
             ) {
                 this.toggleUniformScale();
             }

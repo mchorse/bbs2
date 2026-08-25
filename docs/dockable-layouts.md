@@ -12,6 +12,7 @@ Primary references:
 | `ui/framework/elements/layout/UIDockLayout` | Dock engine (splitters, tabs, drag/drop, lock) |
 | `settings/values/ui/ValueEditorLayout` | Persistent layout trees + splitter ratios |
 | `settings/values/ui/layout/EditorLayoutNode` | Tree model: splitter / panel / stack |
+| `settings/values/ui/layout/EditorLayoutUtils` | Defaults, tree edits, drop zones, splitter handles |
 
 ---
 
@@ -101,7 +102,7 @@ Two children and a ratio in `[0.05, 0.95]`.
 
 ### Defaults
 
-Built in `EditorLayoutNode`:
+Built in `EditorLayoutUtils`:
 
 - `defaultFilmLayout()` / `defaultFilmCameraLayout()` / `defaultFilmReplayLayout()`
 - `defaultParticleLayout()`
@@ -143,7 +144,7 @@ Today both film and particles store state on **`BBSSettings.editorLayoutSettings
 | `getFilmLayoutRoot(FilmEditor)` / `setFilmLayoutRoot` | Film (shared or per camera/replay) |
 | `isFilmLayoutsSeparate` / `setFilmLayoutsSeparate` | Film dual-layout flag |
 
-When you `setRoot`, the layout state rebuilds its **splitter list** by walking the tree (`EditorLayoutNode.collectSplitters`). Dragging a handle writes `ratio` on those live `SplitterNode` objects and persists through `BaseValue.edit`.
+When you `setRoot`, the layout state rebuilds its **splitter list** by walking the tree (`EditorLayoutUtils.collectSplitters`). Dragging a handle writes `ratio` on those live `SplitterNode` objects and persists through `BaseValue.edit`.
 
 **New editor:** either add a new root slot on `ValueEditorLayout`, or another `BaseValue` that implements the same shape and return it from `ILayoutSource.value()`.
 
@@ -228,7 +229,7 @@ this.keys().register(Keys.FILM_CONTROLLER_CYCLE_TABS, () -> {
 Presets:
 
 - **Supplier** serializes `layoutCoordinator.getLayoutRoot().toData()` (optionally wrapped in a map key).
-- **Consumer** does `applyLayoutRoot(EditorLayoutNode.fromData(…))` or `refresh()` after writing settings.
+- **Consumer** does `applyLayoutRoot(EditorLayoutUtils.fromData(…))` or `refresh()` after writing settings.
 
 Film presets go through `ValueEditorLayout.toFilmLayoutData` / `applyFilmLayoutData` so dual-layout state travels with the preset.
 
@@ -370,7 +371,7 @@ ILayoutSource source = new ILayoutSource() {
     public void setRoot(EditorLayoutNode root) { …; }
     public List<SplitterNode> getSplitters() { return …; }
     public List<SplitterNode> getSplittersForWrite() { return …; }
-    public EditorLayoutNode getDefault() { return EditorLayoutNode.…; }
+    public EditorLayoutNode getDefault() { return EditorLayoutUtils.…; }
 };
 
 // 3) coordinator
@@ -381,7 +382,7 @@ this.layout = new UILayoutCoordinator(this, this.editor)
     .addPanel("tools", tools, Icons.GEAR, UIKeys.…)
     .presets(new UICopyPasteController(PresetManager.…, "_CopyMyLayout")
         .supplier(() -> { MapType m = new MapType(); m.put("layout", this.layout.getLayoutRoot().toData()); return m; })
-        .consumer((data, x, y) -> this.layout.applyLayoutRoot(EditorLayoutNode.fromData(data.get("layout")))))
+        .consumer((data, x, y) -> this.layout.applyLayoutRoot(EditorLayoutUtils.fromData(data.get("layout")))))
     .reset(() -> this.layout.resetLayout());
 this.layout.mount();
 

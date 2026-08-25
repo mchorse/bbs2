@@ -37,6 +37,7 @@ public class ActorEntity extends LivingEntity implements IEntityFormProvider
     private boolean despawn;
     private MCEntity entity = new MCEntity(this);
     private Form form;
+    private String nameTag = "";
 
     private Map<EquipmentSlot, ItemStack> equipment = new HashMap<>();
 
@@ -60,6 +61,16 @@ public class ActorEntity extends LivingEntity implements IEntityFormProvider
     public Form getForm()
     {
         return this.form;
+    }
+
+    public String getNameTag()
+    {
+        return this.nameTag;
+    }
+
+    public void setNameTag(String nameTag)
+    {
+        this.nameTag = nameTag == null ? "" : nameTag;
     }
 
     @Override

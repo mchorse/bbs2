@@ -3,9 +3,11 @@ package mchorse.bbs_mod.client.renderer.entity;
 import com.mojang.blaze3d.systems.RenderSystem;
 import mchorse.bbs_mod.cubic.render.vanilla.ArmorRenderer;
 import mchorse.bbs_mod.entity.ActorEntity;
+import mchorse.bbs_mod.film.BaseFilmController;
 import mchorse.bbs_mod.forms.FormUtilsClient;
 import mchorse.bbs_mod.forms.renderers.FormRenderType;
 import mchorse.bbs_mod.forms.renderers.FormRenderingContext;
+import mchorse.bbs_mod.utils.StringUtils;
 import net.minecraft.client.MinecraftClient;
 import net.minecraft.client.render.VertexConsumerProvider;
 import net.minecraft.client.render.entity.EntityRenderer;
@@ -15,6 +17,7 @@ import net.minecraft.client.render.entity.model.ArmorEntityModel;
 import net.minecraft.client.render.entity.model.EntityModelLayers;
 import net.minecraft.client.util.math.MatrixStack;
 import net.minecraft.entity.EntityPose;
+import net.minecraft.text.Text;
 import net.minecraft.util.Identifier;
 import net.minecraft.util.math.MathHelper;
 import net.minecraft.util.math.RotationAxis;
@@ -64,6 +67,20 @@ public class ActorEntityRenderer extends EntityRenderer<ActorEntity>
         matrices.pop();
 
         super.render(livingEntity, yaw, tickDelta, matrices, vertexConsumers, light);
+
+        String nameTag = livingEntity.getNameTag();
+
+        if (!nameTag.isEmpty())
+        {
+            RenderSystem.enableDepthTest();
+            BaseFilmController.renderNameTag(
+                livingEntity.getEntity(),
+                Text.literal(StringUtils.processColoredText(nameTag)),
+                matrices,
+                vertexConsumers,
+                light
+            );
+        }
     }
 
     protected boolean isVisible(ActorEntity entity)

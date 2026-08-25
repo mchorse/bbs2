@@ -1575,6 +1575,14 @@ public class UIKeyframes extends UIElement
             {
                 float tick = pair.a.getTick();
 
+                if (shift && group.isColumnSelected(tick))
+                {
+                    group.deselectColumn(tick);
+                    this.pickKeyframe(this.currentGraph.getSelected());
+
+                    return;
+                }
+
                 if (!shift && !group.isColumnSelected(tick))
                 {
                     this.currentGraph.clearSelection();
@@ -1590,6 +1598,14 @@ public class UIKeyframes extends UIElement
         else if (found != null)
         {
             UIKeyframeSheet sheet = this.currentGraph.getSheet(found);
+
+            if (shift && sheet.selection.has(found))
+            {
+                sheet.selection.remove(found);
+                this.pickKeyframe(this.currentGraph.getSelected());
+
+                return;
+            }
 
             if (!shift && !sheet.selection.has(found))
             {
@@ -1630,7 +1646,16 @@ public class UIKeyframes extends UIElement
 
         if (this.selecting)
         {
-            this.currentGraph.selectInArea(this.getGrabbingArea(context));
+            boolean mouseHasMoved = Math.abs(context.mouseX - this.originalX) > 2 || Math.abs(context.mouseY - this.originalY) > 2;
+
+            if (mouseHasMoved)
+            {
+                this.currentGraph.selectInArea(this.getGrabbingArea(context));
+            }
+            else
+            {
+                this.currentGraph.clearSelection();
+            }
         }
 
         if (this.dragging > 0)

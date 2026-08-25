@@ -34,7 +34,7 @@ public abstract class Form extends ValueGroup
     public final ValueTransform transform = new ValueTransform("transform", new Transform());
     public final ValueFloat uiScale = new ValueFloat("uiScale", 1F);
     public final ValueAnchor anchor = new ValueAnchor("anchor", new Anchor());
-    public final ValueBoolean shaderShadow = new ValueBoolean("shaderShadow", true);
+    public final ValueBoolean shaderShadow = new ValueBoolean("shader_shadow", true);
     public final ValueBoolean additiveColor = new ValueBoolean("additive_color", false);
 
     /* Hitbox properties */
@@ -65,8 +65,6 @@ public abstract class Form extends ValueGroup
 
         this.name.invisible();
         this.uiScale.invisible();
-        this.shaderShadow.invisible();
-        this.additiveColor.invisible();
 
         this.add(this.visible);
         this.add(this.lighting);
