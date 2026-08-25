@@ -157,7 +157,9 @@ public class FilmLayoutCoordinator
             @Override
             public EditorLayoutNode getDefault()
             {
-                return EditorLayoutNode.defaultFilmLayout();
+                return FilmLayoutCoordinator.this.getCurrentFilmLayoutEditor() == ValueEditorLayout.FilmEditor.REPLAY
+                    ? EditorLayoutNode.defaultFilmReplayLayout()
+                    : EditorLayoutNode.defaultFilmCameraLayout();
             }
         };
     }

@@ -23,6 +23,8 @@ public class ValueEditorLayout extends BaseValue
     public ValueEditorLayout(String id)
     {
         super(id);
+
+        this.installDefaultFilmLayouts();
     }
 
     public EditorLayoutNode getFilmLayoutRoot(FilmEditor editor)
@@ -287,8 +289,8 @@ public class ValueEditorLayout extends BaseValue
     {
         this.filmLayout.setRoot(EditorLayoutNode.defaultFilmLayout());
         this.filmEditorLayouts.clear();
-        this.filmEditorLayouts.put(FilmEditor.CAMERA, new LayoutState(EditorLayoutNode.defaultFilmCameraLayout(), EditorLayoutNode::defaultFilmLayout));
-        this.filmEditorLayouts.put(FilmEditor.REPLAY, new LayoutState(EditorLayoutNode.defaultFilmReplayLayout(), EditorLayoutNode::defaultFilmLayout));
+        this.filmEditorLayouts.put(FilmEditor.CAMERA, new LayoutState(EditorLayoutNode.defaultFilmCameraLayout(), EditorLayoutNode::defaultFilmCameraLayout));
+        this.filmEditorLayouts.put(FilmEditor.REPLAY, new LayoutState(EditorLayoutNode.defaultFilmReplayLayout(), EditorLayoutNode::defaultFilmReplayLayout));
         this.separateFilmLayouts = true;
     }
 
