@@ -14,6 +14,7 @@ import mchorse.bbs_mod.particles.ParticleScheme;
 import mchorse.bbs_mod.resources.Link;
 import mchorse.bbs_mod.settings.values.base.BaseValue;
 import mchorse.bbs_mod.settings.values.ui.layout.EditorLayoutNode;
+import mchorse.bbs_mod.settings.values.ui.layout.EditorLayoutUtils;
 import mchorse.bbs_mod.settings.values.ui.ValueEditorLayout;
 import mchorse.bbs_mod.settings.values.ui.layout.SplitterNode;
 import mchorse.bbs_mod.ui.ContentType;
@@ -273,7 +274,7 @@ public class UIParticleSchemePanel extends UIDataDashboardPanel<ParticleScheme>
             return;
         }
 
-        this.layoutCoordinator.applyLayoutRoot(EditorLayoutNode.fromData(layoutData));
+        this.layoutCoordinator.applyLayoutRoot(EditorLayoutUtils.fromData(layoutData));
     }
 
     private ILayoutSource createLayoutSource()
@@ -315,7 +316,7 @@ public class UIParticleSchemePanel extends UIDataDashboardPanel<ParticleScheme>
             @Override
             public EditorLayoutNode getDefault()
             {
-                return EditorLayoutNode.defaultParticleLayout();
+                return EditorLayoutUtils.defaultParticleLayout();
             }
         };
     }

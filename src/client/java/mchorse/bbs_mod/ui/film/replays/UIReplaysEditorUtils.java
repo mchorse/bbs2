@@ -1025,62 +1025,6 @@ public class UIReplaysEditorUtils
         return false;
     }
 
-    /**
-     * Numeric Jacobian / rotate-axes for the anchor gizmo: the sampler returns
-     * the form's resolved anchor matrix ({@link BaseFilmController#getGizmoAnchorCompositeMatrix},
-     * the same {@code target} the form renders with), so perturbing the keyframe's
-     * {@code anchor.transform} reveals how it moves the form in world space.
-     */
-    public static void buildAnchorGizmoDrag(
-        UIFilmPanel panel,
-        Camera camera,
-        GizmoDrag drag,
-        UIPropTransform transform,
-        Replay replay,
-        IEntity entity,
-        float transition
-    )
-    {
-        Supplier<Matrix4f> matrixSampler = () ->
-        {
-            Form form = entity.getForm();
-            float tick = panel.getCursor() + (panel.getRunner().isRunning() ? transition : 0F);
-
-            if (form != null)
-            {
-                /* Push the perturbed keyframe state onto the form so the resolved
-                 * anchor matrix reflects this sample. */
-                replay.applyAnimation(form, tick);
-            }
-
-            Matrix4f m = BaseFilmController.getGizmoAnchorCompositeMatrix(
-                panel.getController().getEntities(),
-                entity,
-                replay,
-                camera.position.x,
-                camera.position.y,
-                camera.position.z,
-                transition
-            );
-
-            return m == null ? new Matrix4f() : m;
-        };
-
-        drag.setRotateAxes(GizmoDrag.computeRotateAxes(transform.getTransform(), matrixSampler));
-        drag.setJacobian(GizmoDrag.computeTranslateJacobian(
-            transform.getTransform(),
-            () -> matrixSampler.get().getTranslation(new Vector3f())
-        ));
-
-        /* Restore the form to its unperturbed state */
-        Form form = entity.getForm();
-        if (form != null)
-        {
-            float tick = panel.getCursor() + (panel.getRunner().isRunning() ? transition : 0F);
-            replay.applyAnimation(form, tick);
-        }
-    }
-
     /* Picking form and form properties */
 
     public static void pickForm(UIKeyframeEditor keyframeEditor, ICursor cursor, Form form, String bone, boolean insert)

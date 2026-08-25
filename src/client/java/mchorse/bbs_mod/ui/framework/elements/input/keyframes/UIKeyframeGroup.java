@@ -111,6 +111,22 @@ public class UIKeyframeGroup extends UIKeyframeElement
         }
     }
 
+    public void deselectColumn(float tick)
+    {
+        for (UIKeyframeSheet sheet : this.getSheets())
+        {
+            List keyframes = sheet.channel.getKeyframes();
+
+            for (int i = 0; i < keyframes.size(); i++)
+            {
+                if (((Keyframe) keyframes.get(i)).getTick() == tick)
+                {
+                    sheet.selection.remove(i);
+                }
+            }
+        }
+    }
+
     public void selectAll()
     {
         for (UIKeyframeSheet sheet : this.getSheets())

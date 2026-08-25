@@ -160,16 +160,16 @@ public class UIFilmFormEditor implements IFormEditorHost
         }
 
         /* The gizmo writes a Transform. The anchor property is the wrapping
-         * Anchor that owns that transform; pin the Anchor so render still
+         * Anchor that owns that transform; pin that same Anchor so render still
          * sees an Anchor (not the nested Transform). */
         if (property instanceof ValueAnchor valueAnchor)
         {
-            IFormFieldBinding binding = this.getFieldBinding();
-            Anchor anchor = binding == null ? valueAnchor.getOriginalValue() : binding.editTarget(valueAnchor);
+            Anchor live = this.editor != null && this.editor.anchorPanel != null
+                ? this.editor.anchorPanel.getEditAnchor() : null;
 
-            if (anchor != null)
+            if (live != null)
             {
-                this.pinRuntime(valueAnchor, anchor);
+                this.pinRuntime(valueAnchor, live);
 
                 return;
             }
@@ -363,11 +363,44 @@ public class UIFilmFormEditor implements IFormEditorHost
 
         /* The anchor tab moves the whole form: point the transform at the playhead
          * anchor keyframe and sample the form's resolved anchor matrix instead of a
-         * bone (mirrors the dope sheet anchor track's gizmo in UIReplaysEditorUtils). */
+         * bone. Pin the live Anchor the gizmo writes; applying the animation cluster
+         * here would replace runtime with a copy and freeze the drag. */
         if (this.isAnchorPanelActive() && replay != null && entity != null)
         {
             this.editor.anchorPanel.prepareForGizmo();
-            UIReplaysEditorUtils.buildAnchorGizmoDrag(this.filmPanel, camera, drag, transform, replay, entity, transition);
+
+            ValueAnchor property = this.editor.form.anchor;
+            Anchor live = this.editor.anchorPanel.getEditAnchor();
+            Supplier<Matrix4f> matrixSampler = () ->
+            {
+                if (live != null)
+                {
+                    this.pinRuntime(property, live);
+                }
+
+                Matrix4f m = BaseFilmController.getGizmoAnchorCompositeMatrix(
+                    this.filmPanel.getController().getEntities(),
+                    entity,
+                    replay,
+                    camera.position.x,
+                    camera.position.y,
+                    camera.position.z,
+                    transition
+                );
+
+                return m == null ? new Matrix4f() : m;
+            };
+
+            drag.setRotateAxes(GizmoDrag.computeRotateAxes(transform.getTransform(), matrixSampler));
+            drag.setJacobian(GizmoDrag.computeTranslateJacobian(
+                transform.getTransform(),
+                () -> matrixSampler.get().getTranslation(new Vector3f())
+            ));
+
+            if (live != null)
+            {
+                this.pinRuntime(property, live);
+            }
 
             return drag;
         }

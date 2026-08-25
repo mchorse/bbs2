@@ -674,7 +674,7 @@ public abstract class BaseFilmController
         return MatrixStackUtils.stripScale(full);
     }
 
-    private static void renderNameTag(IEntity entity, Text text, MatrixStack matrices, VertexConsumerProvider vertexConsumers, int light)
+    public static void renderNameTag(IEntity entity, Text text, MatrixStack matrices, VertexConsumerProvider vertexConsumers, int light)
     {
         boolean sneaking = !entity.isSneaking();
         float hitboxH = (float) entity.getPickingHitbox().h + 0.5F;
@@ -969,6 +969,7 @@ public abstract class BaseFilmController
                         Form form = actor.getForm();
                         replay.applyAnimation(form, tick + delta);
                         this.applyTargetOverrides(replay, form, tick + delta, delta);
+                        actor.setNameTag(replay.relative.get() ? "" : replay.nameTag.get());
                     }
                     else if (anEntity instanceof PlayerEntity player)
                     {

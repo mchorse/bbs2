@@ -15,6 +15,7 @@ import mchorse.bbs_mod.ui.framework.elements.input.UIPropTransform;
 import mchorse.bbs_mod.ui.utils.AnchorPickers;
 import mchorse.bbs_mod.ui.framework.elements.utils.UIRenderable;
 import mchorse.bbs_mod.ui.utils.UI;
+import mchorse.bbs_mod.utils.pose.Transform;
 
 import java.util.List;
 public class UIAnchorFormPanel extends UIFormPanel<Form>
@@ -24,6 +25,8 @@ public class UIAnchorFormPanel extends UIFormPanel<Form>
     public UIToggle translate;
     public UIToggle scale;
     public UIPropTransform transform;
+
+    private Anchor editAnchor;
 
     public UIAnchorFormPanel(UIForm editor)
     {
@@ -48,9 +51,10 @@ public class UIAnchorFormPanel extends UIFormPanel<Form>
                 this.retargetTransform();
                 this.form.anchor.preNotify();
             },
-            () -> this.form.anchor.postNotify()
+            this::commitTransform
         );
         this.transform.editStart(this::retargetTransform);
+        this.transform.editEnd(this::finishGizmo);
 
         /* Playhead-following display: point the editor at whatever the anchor's
          * transform is at the cursor right now, unless the user is editing it */
@@ -96,20 +100,60 @@ public class UIAnchorFormPanel extends UIFormPanel<Form>
         this.retargetTransform();
     }
 
+    public Anchor getEditAnchor()
+    {
+        return this.editAnchor;
+    }
+
     private void retargetTransform()
     {
         IFormFieldBinding binding = this.getFieldBinding();
 
-        if (binding == null)
+        if (binding == null || this.form == null)
         {
             return;
         }
 
-        Anchor anchor = binding.editTarget(this.form.anchor);
+        this.editAnchor = binding.editTarget(this.form.anchor);
 
-        if (anchor != null && this.transform.getTransform() != anchor.transform)
+        if (this.editAnchor != null)
         {
-            this.transform.setTransform(anchor.transform);
+            this.transform.setTransform(this.editAnchor.transform);
+        }
+    }
+
+    private void commitTransform()
+    {
+        if (this.form == null)
+        {
+            return;
+        }
+
+        Transform live = this.transform.getTransform();
+
+        if (live == null)
+        {
+            this.form.anchor.postNotify();
+
+            return;
+        }
+
+        this.editValue(this.form.anchor, (anchor) ->
+        {
+            if (anchor != null && anchor.transform != live)
+            {
+                anchor.transform.copy(live);
+            }
+        });
+    }
+
+    private void finishGizmo()
+    {
+        this.commitTransform();
+
+        if (this.form != null)
+        {
+            this.form.anchor.setRuntimeValue(null);
         }
     }
 

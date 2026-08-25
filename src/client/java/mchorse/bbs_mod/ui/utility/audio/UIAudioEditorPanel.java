@@ -5,14 +5,15 @@ import mchorse.bbs_mod.audio.SoundManager;
 import mchorse.bbs_mod.audio.SoundPlayer;
 import mchorse.bbs_mod.resources.Link;
 import mchorse.bbs_mod.ui.Keys;
+import mchorse.bbs_mod.ui.UIKeys;
 import mchorse.bbs_mod.ui.dashboard.UIDashboard;
-import mchorse.bbs_mod.ui.dashboard.panels.UISidebarDashboardPanel;
+import mchorse.bbs_mod.ui.dashboard.panels.UIDashboardPanel;
 import mchorse.bbs_mod.ui.framework.elements.buttons.UIIcon;
 import mchorse.bbs_mod.ui.framework.elements.overlay.UIOverlay;
 import mchorse.bbs_mod.ui.framework.elements.overlay.UISoundOverlayPanel;
 import mchorse.bbs_mod.ui.utils.icons.Icons;
 
-public class UIAudioEditorPanel extends UISidebarDashboardPanel
+public class UIAudioEditorPanel extends UIDashboardPanel
 {
     public UIIcon pickAudio;
     public UIIcon plause;
@@ -37,9 +38,13 @@ public class UIAudioEditorPanel extends UISidebarDashboardPanel
         }, (b) -> this.audioEditor.togglePlayback());
         this.saveColors = new UIIcon(Icons.SAVED, (b) -> this.saveColors());
         this.audioEditor = new UIAudioEditor();
-        this.audioEditor.full(this.editor);
+        this.audioEditor.full(this);
 
-        this.iconBar.add(this.pickAudio, this.plause, this.saveColors);
+        this.topBarIcon(this.pickAudio, UIKeys.CAMERA_PANELS_AUDIO_PICK_AUDIO);
+        this.topBarIcon(this.plause, UIKeys.CAMERA_EDITOR_KEYS_EDITOR_PLAUSE);
+        this.topBarIcon(this.saveColors, UIKeys.GENERAL_SAVE);
+        this.setupTopBarActions(this.plause, this.saveColors, this.pickAudio);
+
         this.add(this.audioEditor);
 
         this.openAudio(null);
@@ -48,10 +53,6 @@ public class UIAudioEditorPanel extends UISidebarDashboardPanel
         this.keys().register(Keys.SAVE, this::saveColors);
         this.keys().register(Keys.OPEN_DATA_MANAGER, this.pickAudio::clickItself);
     }
-
-    @Override
-    public void requestNames()
-    {}
 
     private void openAudio(Link link)
     {

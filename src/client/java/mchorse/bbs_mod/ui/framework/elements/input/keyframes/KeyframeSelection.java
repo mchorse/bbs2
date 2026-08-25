@@ -124,6 +124,16 @@ public class KeyframeSelection
         }
     }
 
+    public void remove(Keyframe keyframe)
+    {
+        int index = this.channel.getKeyframes().indexOf(keyframe);
+
+        if (index >= 0)
+        {
+            this.remove(index);
+        }
+    }
+
     public void addAll(Collection<Integer> selected)
     {
         this.selected.addAll(selected);

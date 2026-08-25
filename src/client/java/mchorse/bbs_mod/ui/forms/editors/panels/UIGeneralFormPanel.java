@@ -57,7 +57,6 @@ public class UIGeneralFormPanel extends UIFormPanel<Form>
         this.animate(this.additiveColor, () -> this.form.additiveColor);
         this.uiScale = new UITrackpad((v) -> this.setValue(this.form.uiScale, v.floatValue()));
         this.uiScale.limit(0.01D, 100D);
-        this.animate(this.uiScale, () -> this.form.uiScale);
         this.name = new UITextbox(120, (t) -> this.form.name.set(t));
 
         this.transform = new UIPropTransform();
