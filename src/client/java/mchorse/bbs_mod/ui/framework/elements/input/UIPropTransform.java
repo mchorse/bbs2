@@ -56,6 +56,14 @@ public class UIPropTransform extends UITransform
     }
 
     @Override
+    public UIPropTransform editEnd(Runnable callback)
+    {
+        super.editEnd(callback);
+
+        return this;
+    }
+
+    @Override
     public UIPropTransform enableHotkeys()
     {
         super.enableHotkeys();

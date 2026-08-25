@@ -47,6 +47,7 @@ public class UIGizmoTransformEditor extends UIElement implements GizmoContext
     private Runnable preCallback;
     private Runnable postCallback;
     private Runnable editStartCallback;
+    private Runnable editEndCallback;
 
     private final GizmoEditSession session = new GizmoEditSession();
     private Timer checker = new Timer(30);
@@ -118,6 +119,13 @@ public class UIGizmoTransformEditor extends UIElement implements GizmoContext
     public UIGizmoTransformEditor editStart(Runnable callback)
     {
         this.editStartCallback = callback;
+
+        return this;
+    }
+
+    public UIGizmoTransformEditor editEnd(Runnable callback)
+    {
+        this.editEndCallback = callback;
 
         return this;
     }
@@ -805,6 +813,11 @@ public class UIGizmoTransformEditor extends UIElement implements GizmoContext
 
     public void acceptChanges()
     {
+        if (this.editEndCallback != null)
+        {
+            this.editEndCallback.run();
+        }
+
         this.disable();
         this.setTransform(this.transform);
     }
@@ -820,6 +833,11 @@ public class UIGizmoTransformEditor extends UIElement implements GizmoContext
 
         this.restore(true);
         this.setTransform(this.transform);
+
+        if (this.editEndCallback != null)
+        {
+            this.editEndCallback.run();
+        }
     }
 
     /* Numeric (keyboard) input for hotkey-driven transforms */
