@@ -27,6 +27,7 @@ import mchorse.bbs_mod.ui.framework.elements.input.text.UITextbox;
 import mchorse.bbs_mod.ui.framework.elements.overlay.UIConfirmOverlayPanel;
 import mchorse.bbs_mod.ui.framework.elements.overlay.UIListOverlayPanel;
 import mchorse.bbs_mod.ui.framework.elements.overlay.UIOverlay;
+
 import mchorse.bbs_mod.ui.framework.elements.utils.EventPropagation;
 import mchorse.bbs_mod.ui.framework.elements.utils.FontRenderer;
 import mchorse.bbs_mod.ui.help.IUIHelpBlocker;
@@ -85,7 +86,8 @@ public class UITexturePicker extends UIElement implements IImportPathProvider, I
     public UILinkFolderTree tree;
     public UIFilteredLinkList multiList;
 
-    /* Bottom info bar */
+    /* Right column: info bar, grid, optional URL field */
+    public UIElement right;
     public UIElement infoBar;
     public UIIcon pixelEdit;
     public UIIcon folder;
@@ -95,6 +97,7 @@ public class UITexturePicker extends UIElement implements IImportPathProvider, I
     /* Center file navigator */
     public UIElement navigator;
     public UIFileLinkList picker;
+    public UITextbox url;
 
     /* Overlays over the navigator */
     public UIMultiLinkEditor editor;
@@ -206,7 +209,7 @@ public class UITexturePicker extends UIElement implements IImportPathProvider, I
 
         this.layout();
 
-        this.add(this.close, this.search, this.breadcrumb, this.infoBar, this.sidebar, this.navigator, this.editor, this.editorBack);
+        this.add(this.close, this.search, this.breadcrumb, this.sidebar, this.right, this.editor, this.editorBack);
 
         this.keys().ignoreFocus();
         this.keys().register(Keys.TEXTURE_PICKER_EDIT, this::togglePixelEditor);
@@ -306,7 +309,28 @@ public class UITexturePicker extends UIElement implements IImportPathProvider, I
                 }
             }
         };
-        this.picker.filter((l) -> l.path.endsWith("/") || l.path.endsWith(".png")).parentEntry(false).cancelScrolling();
+        this.picker.filter((l) ->
+        {
+            if (l.source.equals("http") || l.source.equals("https"))
+            {
+                return true;
+            }
+
+            String path = l.path;
+            int query = path.indexOf('?');
+
+            if (query >= 0)
+            {
+                path = path.substring(0, query);
+            }
+
+            return path.endsWith("/") || path.endsWith(".png");
+        }).parentEntry(false).cancelScrolling();
+
+        this.url = new UITextbox(10000, (text) -> this.applyUrl(text, this.picker.path.source));
+        this.url.delayedInput();
+        this.url.placeholder(UIKeys.TEXTURES_DOWNLOAD_URL);
+        this.url.h(BAR);
     }
 
     private void createSidebar()
@@ -360,13 +384,13 @@ public class UITexturePicker extends UIElement implements IImportPathProvider, I
         this.tree.relative(this.sidebar).x(0).y(0).w(1F).h(1F);
         this.multiList.relative(this.sidebar).x(0).y(1F).w(1F).h(MULTI_LIST).anchorY(1F);
 
-        this.infoBar.relative(this).x(rightX).y(columnsTop).w(1F, rightW).h(BAR);
+        this.infoBar.h(BAR);
         this.barIcons.relative(this.infoBar).x(1F).y(0).w(60).h(BAR).anchorX(1F);
-
-        this.navigator.relative(this).x(rightX).y(columnsTop + BAR + GAP).w(1F, rightW).h(1F, -(columnsTop + BAR + GAP + PAD));
-
         this.picker.full(this.navigator);
         this.navigator.add(this.picker);
+
+        this.right = UI.column(GAP, 0, this.infoBar, this.navigator.expand());
+        this.right.relative(this).x(rightX).y(columnsTop).w(1F, rightW).h(1F, -columnsTop - PAD);
 
         this.editor.full(this.navigator).x(0, 0);
         this.editorBack.relative(this.navigator).x(PAD).y(PAD).wh(BAR, BAR);
@@ -413,6 +437,41 @@ public class UITexturePicker extends UIElement implements IImportPathProvider, I
     private void pasteLink(Link location)
     {
         this.setValue(location, true);
+    }
+
+    private boolean isUrlSource(Link link)
+    {
+        return link != null && (link.source.equals("http") || link.source.equals("https"));
+    }
+
+    private void applyUrl(String text, String source)
+    {
+        text = text.trim();
+
+        if (text.isEmpty())
+        {
+            return;
+        }
+
+        if (source == null || source.isEmpty())
+        {
+            source = "https";
+        }
+
+        if (!text.startsWith("http://") && !text.startsWith("https://"))
+        {
+            text = source + "://" + text.replaceFirst("^/+", "");
+        }
+
+        Link link = Link.create(text);
+
+        this.selectLink(link);
+
+        if (link.equals(this.current))
+        {
+            this.picker.setPath(new Link(link.source, ""), false);
+            this.picker.setCurrent(link, true);
+        }
     }
 
     private void download(String inputUrl)
@@ -610,9 +669,9 @@ public class UITexturePicker extends UIElement implements IImportPathProvider, I
         boolean browsing = this.pixelEditor == null;
 
         this.sidebar.setVisible(browsing);
-        this.infoBar.setVisible(browsing);
-        this.navigator.setVisible(browsing && !this.editor.isVisible());
+        this.right.setVisible(browsing);
         this.editorBack.setVisible(browsing && this.editor.isVisible());
+        this.updateUrlField();
     }
 
     public void updateFolderButton()
@@ -639,6 +698,41 @@ public class UITexturePicker extends UIElement implements IImportPathProvider, I
 
         this.applySearchFilter();
         this.updateFolderButton();
+        this.updateUrlField();
+    }
+
+    private void updateUrlField()
+    {
+        boolean browsing = this.pixelEditor == null && (this.editor == null || !this.editor.isVisible());
+        boolean show = browsing && this.isUrlSource(this.picker.path);
+        boolean wasAdded = this.url.hasParent();
+
+        if (show)
+        {
+            if (!wasAdded)
+            {
+                this.right.add(this.url);
+            }
+        }
+        else if (wasAdded)
+        {
+            this.url.removeFromParent();
+        }
+
+        if (this.right.hasParent())
+        {
+            this.right.resize();
+        }
+
+        if (show && !wasAdded)
+        {
+            UIContext context = this.getContext();
+
+            if (context != null)
+            {
+                context.focus(this.url);
+            }
+        }
     }
 
     private void applySearchFilter()
@@ -719,14 +813,14 @@ public class UITexturePicker extends UIElement implements IImportPathProvider, I
         this.editor.setVisible(true);
         this.editor.resetView();
         this.editorBack.setVisible(true);
-        this.navigator.setVisible(false);
+        this.updateUrlField();
     }
 
     private void hideEditor()
     {
         this.editor.setVisible(false);
         this.editorBack.setVisible(false);
-        this.navigator.setVisible(this.pixelEditor == null);
+        this.updateUrlField();
     }
 
     protected void showLink(Link link)
@@ -921,6 +1015,11 @@ public class UITexturePicker extends UIElement implements IImportPathProvider, I
         }
         else if (context.isPressed(GLFW.GLFW_KEY_ENTER))
         {
+            if (this.url.isVisible() && this.url.isFocused())
+            {
+                return super.subKeyPressed(context);
+            }
+
             UIFileLinkList.FileLink link = this.picker.getCurrentFirst();
 
             if (link != null && link.folder)
@@ -962,6 +1061,11 @@ public class UITexturePicker extends UIElement implements IImportPathProvider, I
         }
         else if (context.isPressed(Keys.PASTE.getMainKey()) && Window.isCtrlPressed())
         {
+            if (this.url.isVisible() && this.url.isFocused())
+            {
+                return super.subKeyPressed(context);
+            }
+
             this.download(Window.getClipboard());
 
             return true;
@@ -1041,6 +1145,12 @@ public class UITexturePicker extends UIElement implements IImportPathProvider, I
         x += 18;
 
         String name = StringUtils.fileName(link.path).replace("/", "");
+        int query = name.indexOf('?');
+
+        if (query >= 0)
+        {
+            name = name.substring(0, query);
+        }
 
         if (name.isEmpty())
         {
