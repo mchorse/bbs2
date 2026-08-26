@@ -40,6 +40,12 @@ public class UITextureSaveOverlayPanel extends UIOverlayPanel
                 this.picker.setPath(link, false);
             }
         });
+        this.tree.fileCallback = (link) ->
+        {
+            this.picker.setPath(link.parent(), false);
+            this.filename.setText(StringUtils.fileName(link.path).replace("/", ""));
+            this.filename.textbox.selectFilename();
+        };
         this.tree.rebuild(Link.ASSETS);
         this.tree.background();
 
@@ -60,6 +66,15 @@ public class UITextureSaveOverlayPanel extends UIOverlayPanel
         };
         this.picker.filter((l) -> l.path.endsWith("/") || l.path.endsWith(".png")).parentEntry(false).cancelScrolling();
         this.picker.background();
+        this.picker.context((menu) ->
+        {
+            UIFileLinkList.FileLink hover = this.picker.getHoverLink(this.getContext());
+
+            if (hover != null)
+            {
+                this.tree.favoriteMenu(menu, hover.link);
+            }
+        });
 
         this.filename = new UITextbox(1000, null);
         this.save = new UIButton(UIKeys.GENERAL_SAVE, (b) -> this.save());

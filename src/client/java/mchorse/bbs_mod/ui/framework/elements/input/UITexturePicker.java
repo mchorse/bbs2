@@ -246,6 +246,19 @@ public class UITexturePicker extends UIElement implements IImportPathProvider, I
             }
 
             menu.action(Icons.DOWNLOAD, UIKeys.TEXTURES_DOWNLOAD, () -> this.download(""));
+
+            UIFileLinkList.FileLink hover = this.picker.area.isInside(this.getContext())
+                ? this.picker.getHoverLink(this.getContext())
+                : null;
+
+            if (hover != null)
+            {
+                this.tree.favoriteMenu(menu, hover.link);
+            }
+            else if (this.current != null)
+            {
+                this.tree.favoriteMenu(menu, this.current);
+            }
         });
     }
 
@@ -306,6 +319,7 @@ public class UITexturePicker extends UIElement implements IImportPathProvider, I
                 this.picker.setPath(link, false);
             }
         });
+        this.tree.fileCallback = (link) -> this.showLink(link, true);
         this.multiList = new UIFilteredLinkList((list) ->
         {
             this.selectLayer(list.get(0));

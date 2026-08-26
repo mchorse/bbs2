@@ -1309,6 +1309,9 @@ public class UIKeys
     public static final IKey TEXTURE_EDITOR_SHIFT = L10n.lang("bbs.ui.texture.editor.shift");
     public static final IKey TEXTURE_EDITOR_SIZE_H = L10n.lang("bbs.ui.texture.editor.size_h");
     public static final IKey TEXTURE_EDITOR_SIZE_W = L10n.lang("bbs.ui.texture.editor.size_w");
+    public static final IKey TEXTURE_FAVORITES = L10n.lang("bbs.ui.texture.favorites");
+    public static final IKey TEXTURE_FAVORITES_ADD = L10n.lang("bbs.ui.texture.favorites.add");
+    public static final IKey TEXTURE_FAVORITES_REMOVE = L10n.lang("bbs.ui.texture.favorites.remove");
     public static final IKey TEXTURE_FIND_TITLE = L10n.lang("bbs.ui.texture.find-title");
     public static final IKey TEXTURE_KEYS_EDIT = L10n.lang("bbs.ui.texture.keys.edit");
     public static final IKey TEXTURE_KEYS_FIND_ALL = L10n.lang("bbs.ui.texture.keys.find_all");

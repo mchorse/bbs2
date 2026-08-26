@@ -71,6 +71,18 @@ public class UIFileLinkList extends UIList<UIFileLinkList.FileLink>
         return this;
     }
 
+    public FileLink getHoverLink(UIContext context)
+    {
+        if (this.isGrid())
+        {
+            return this.getElementAt(this.getGridIndexAt(context.mouseX, context.mouseY));
+        }
+
+        int index = this.getIndexAtCursor(context);
+
+        return this.exists(index) ? this.list.get(index) : null;
+    }
+
     /**
      * Step between the list and the 16/32/64px preview grids (+1 bigger, -1 smaller), clamped at the
      * ends.

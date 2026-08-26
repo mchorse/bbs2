@@ -1,9 +1,13 @@
 package mchorse.bbs_mod.ui.framework.elements.input.list;
 
 import mchorse.bbs_mod.BBSMod;
+import mchorse.bbs_mod.BBSSettings;
 import mchorse.bbs_mod.resources.Link;
+import mchorse.bbs_mod.settings.values.base.BaseValue;
+import mchorse.bbs_mod.ui.UIKeys;
 import mchorse.bbs_mod.ui.framework.UIContext;
 import mchorse.bbs_mod.ui.framework.elements.utils.FontRenderer;
+import mchorse.bbs_mod.ui.utils.context.ContextMenuManager;
 import mchorse.bbs_mod.ui.utils.icons.Icon;
 import mchorse.bbs_mod.ui.utils.icons.Icons;
 import mchorse.bbs_mod.utils.NaturalOrderComparator;
@@ -28,6 +32,7 @@ public class UILinkFolderTree extends UIList<UILinkFolderTree.Node>
     private static final int STRIPE = 3;
 
     public Consumer<Link> folderCallback;
+    public Consumer<Link> fileCallback;
 
     private final List<Node> roots = new ArrayList<>();
 
@@ -39,6 +44,26 @@ public class UILinkFolderTree extends UIList<UILinkFolderTree.Node>
         this.callback = (list) ->
         {
             Node node = list.get(0);
+
+            if (node.favoriteRoot)
+            {
+                if (!node.expanded)
+                {
+                    this.setExpanded(node, true);
+                }
+
+                return;
+            }
+
+            if (node.file)
+            {
+                if (this.fileCallback != null)
+                {
+                    this.fileCallback.accept(node.link);
+                }
+
+                return;
+            }
 
             if (!node.expanded)
             {
@@ -53,6 +78,22 @@ public class UILinkFolderTree extends UIList<UILinkFolderTree.Node>
         this.scroll.scrollItemSize = 16;
         this.scroll.scrollSpeed = 16;
         this.cancelScrolling();
+        this.context((menu) ->
+        {
+            int index = this.getIndexAtCursor(this.getContext());
+
+            if (!this.exists(index))
+            {
+                return;
+            }
+
+            Node node = this.list.get(index);
+
+            if (!node.favoriteRoot)
+            {
+                this.favoriteMenu(menu, node.link);
+            }
+        });
         this.rebuild();
     }
 
@@ -98,7 +139,15 @@ public class UILinkFolderTree extends UIList<UILinkFolderTree.Node>
 
     public Link firstRootLink()
     {
-        return this.roots.isEmpty() ? null : this.roots.get(0).link;
+        for (Node node : this.roots)
+        {
+            if (!node.favoriteRoot)
+            {
+                return node.link;
+            }
+        }
+
+        return null;
     }
 
     public void rebuild()
@@ -122,12 +171,74 @@ public class UILinkFolderTree extends UIList<UILinkFolderTree.Node>
             keys.add(source);
         }
 
+        this.roots.add(this.createFavoritesRoot());
+
         for (String key : keys)
         {
             this.roots.add(new Node(new Link(key, ""), key, 0, colorFor(key), null));
         }
 
         this.flatten(null);
+    }
+
+    public void favoriteMenu(ContextMenuManager menu, Link link)
+    {
+        if (link == null)
+        {
+            return;
+        }
+
+        if (this.hasFavorite(link))
+        {
+            menu.action(Icons.REMOVE, UIKeys.TEXTURE_FAVORITES_REMOVE, () -> this.removeFavorite(link));
+        }
+        else
+        {
+            menu.action(Icons.FAVORITE, UIKeys.TEXTURE_FAVORITES_ADD, () -> this.addFavorite(link));
+        }
+    }
+
+    public void addFavorite(Link link)
+    {
+        if (link == null || this.hasFavorite(link))
+        {
+            return;
+        }
+
+        BaseValue.edit(BBSSettings.textureFavorites, (v) -> v.get().add(link.toString()));
+        this.reloadFavorites(true);
+    }
+
+    public void removeFavorite(Link link)
+    {
+        if (link == null)
+        {
+            return;
+        }
+
+        BaseValue.edit(BBSSettings.textureFavorites, (v) ->
+        {
+            v.get().removeIf((entry) -> this.matchesFavorite(Link.create(entry), link));
+        });
+        this.reloadFavorites(false);
+    }
+
+    public boolean hasFavorite(Link link)
+    {
+        if (link == null || BBSSettings.textureFavorites == null)
+        {
+            return false;
+        }
+
+        for (String entry : BBSSettings.textureFavorites.get())
+        {
+            if (this.matchesFavorite(Link.create(entry), link))
+            {
+                return true;
+            }
+        }
+
+        return false;
     }
 
     public void selectPath(Link folder)
@@ -296,7 +407,22 @@ public class UILinkFolderTree extends UIList<UILinkFolderTree.Node>
     {
         Node node = this.getCurrentFirst();
 
-        if (node != null && this.folderCallback != null)
+        if (node == null || node.favoriteRoot)
+        {
+            return;
+        }
+
+        if (node.file)
+        {
+            if (this.fileCallback != null)
+            {
+                this.fileCallback.accept(node.link);
+            }
+
+            return;
+        }
+
+        if (this.folderCallback != null)
         {
             this.folderCallback.accept(node.link);
         }
@@ -379,8 +505,18 @@ public class UILinkFolderTree extends UIList<UILinkFolderTree.Node>
 
     private void load(Node node)
     {
-        if (node.loaded)
+        if (node.loaded || node.file)
         {
+            node.loaded = true;
+
+            return;
+        }
+
+        if (node.favoriteRoot)
+        {
+            node.loaded = true;
+            this.fillFavorites(node);
+
             return;
         }
 
@@ -416,7 +552,7 @@ public class UILinkFolderTree extends UIList<UILinkFolderTree.Node>
 
         for (Node node : this.roots)
         {
-            if (node.link.source.equals(folder.source))
+            if (!node.favoriteRoot && node.link.source.equals(folder.source))
             {
                 root = node;
 
@@ -617,8 +753,106 @@ public class UILinkFolderTree extends UIList<UILinkFolderTree.Node>
         return Colors.HSVtoRGB(hue, 0.55F, 0.9F).getRGBColor();
     }
 
+    private Node createFavoritesRoot()
+    {
+        Node node = new Node(new Link("", ""), UIKeys.TEXTURE_FAVORITES.get(), 0, Colors.YELLOW, null);
+
+        node.favoriteRoot = true;
+        node.loaded = true;
+        this.fillFavorites(node);
+        node.expanded = !node.children.isEmpty();
+
+        return node;
+    }
+
+    private void fillFavorites(Node root)
+    {
+        root.children.clear();
+
+        if (BBSSettings.textureFavorites == null)
+        {
+            return;
+        }
+
+        for (String entry : BBSSettings.textureFavorites.get())
+        {
+            Link link = Link.create(entry);
+            String title = folderTitle(link);
+
+            if (title.isEmpty())
+            {
+                title = link.source.isEmpty() ? entry : link.source;
+            }
+
+            Node child = new Node(link, title, 1, Colors.YELLOW, root);
+
+            child.file = isFileLink(link);
+            child.loaded = true;
+            root.children.add(child);
+        }
+    }
+
+    private void reloadFavorites(boolean expand)
+    {
+        Node keep = this.getCurrentFirst();
+        Node favorites = null;
+
+        for (Node node : this.roots)
+        {
+            if (node.favoriteRoot)
+            {
+                favorites = node;
+
+                break;
+            }
+        }
+
+        if (favorites == null)
+        {
+            return;
+        }
+
+        this.fillFavorites(favorites);
+
+        if (expand)
+        {
+            favorites.expanded = !favorites.children.isEmpty();
+        }
+        else
+        {
+            favorites.expanded = favorites.expanded && !favorites.children.isEmpty();
+        }
+
+        this.flatten(keep);
+    }
+
+    private boolean matchesFavorite(Link a, Link b)
+    {
+        if (a.equals(b))
+        {
+            return true;
+        }
+
+        return !isFileLink(a) && !isFileLink(b) && sameFolder(a, b);
+    }
+
+    private static boolean isFileLink(Link link)
+    {
+        return link.path.endsWith(".png");
+    }
+
     private static Icon iconFor(Node node)
     {
+        if (node.favoriteRoot)
+        {
+            return Icons.FAVORITE;
+        }
+
+        if (node.file)
+        {
+            return Icons.FILE;
+        }
+
         if (node.depth != 0)
         {
             return Icons.FOLDER;
@@ -652,6 +886,8 @@ public class UILinkFolderTree extends UIList<UILinkFolderTree.Node>
         public final List<Node> children = new ArrayList<>();
         public boolean expanded;
         public boolean loaded;
+        public boolean favoriteRoot;
+        public boolean file;
 
         public Node(Link link, String title, int depth, int color, Node parent)
         {
