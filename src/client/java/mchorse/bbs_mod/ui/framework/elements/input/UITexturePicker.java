@@ -1093,29 +1093,29 @@ public class UITexturePicker extends UIElement implements IImportPathProvider, I
     {
         context.batcher.box(this.area.x, this.area.y, this.area.ex(), this.area.ey(), BBSColors.a75());
 
-        if (this.sidebar.isVisible())
+        if (this.sidebar.canBeSeen())
         {
             context.batcher.box(this.sidebar.area.x, this.sidebar.area.y, this.sidebar.area.ex(), this.sidebar.area.ey(), BBSColors.a50());
         }
 
-        if (this.navigator.isVisible())
+        if (this.navigator.canBeSeen())
         {
             context.batcher.box(this.navigator.area.x, this.navigator.area.y, this.navigator.area.ex(), this.navigator.area.ey(), BBSColors.a50());
         }
 
-        if (this.infoBar.isVisible())
+        if (this.infoBar.canBeSeen())
         {
             context.batcher.box(this.infoBar.area.x, this.infoBar.area.y, this.infoBar.area.ex(), this.infoBar.area.ey(), BBSColors.a25());
         }
 
         super.render(context);
 
-        if (this.infoBar.isVisible())
+        if (this.infoBar.canBeSeen())
         {
             this.renderFileInfo(context);
         }
 
-        if (this.navigator.isVisible() && this.picker.getList().isEmpty())
+        if (this.navigator.canBeSeen() && this.picker.getList().isEmpty())
         {
             FontRenderer font = context.batcher.getFont();
             String label = UIKeys.TEXTURE_NO_DATA.get();
