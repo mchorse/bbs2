@@ -1534,6 +1534,7 @@
 	"bbs.ui.splash.wiki": "Вики",
 	"bbs.ui.splash.youtube": "YouTube канал",
 	"bbs.ui.success": "Успех",
+	"bbs.ui.texture.animated": "Анимированная",
 	"bbs.ui.texture.editor.auto_size": "Автоматический размер",
 	"bbs.ui.texture.editor.auto_size_tooltip": "При включении будет использоваться исходный размер текстуры, в противном случае пользовательский размер, указанный ниже",
 	"bbs.ui.texture.editor.color": "С помощью этого элемента Вы можете настроить цветовые (RGB) каналы. Лучше всего работает с белыми/серыми оттенками",

@@ -34,6 +34,7 @@ import mchorse.bbs_mod.ui.utils.UI;
 import mchorse.bbs_mod.ui.utils.UIConstants;
 import mchorse.bbs_mod.ui.utils.UIUtils;
 import mchorse.bbs_mod.ui.utils.icons.Icons;
+import mchorse.bbs_mod.ui.utils.context.UICrudContextMenu;
 import mchorse.bbs_mod.ui.utils.presets.UICopyPasteController;
 import mchorse.bbs_mod.ui.utils.presets.UIPresetContextMenu;
 import mchorse.bbs_mod.utils.Direction;
@@ -66,10 +67,9 @@ public class UITexturePicker extends UIElement implements IImportPathProvider, I
     private static final int PAD = UIConstants.MARGIN;
     private static final int GAP = UIConstants.MARGIN;
     private static final int BAR = 20;
-    private static final int PREVIEW = 128;
-    private static final int COLUMN = PREVIEW + PAD * 2;
     private static final int TREE = 160;
     private static final int BREADCRUMB = 16;
+    private static final int MULTI_LIST = 16 * 6;
 
     private static final int SEARCH_NONE = 0;
     private static final int SEARCH_RECURSIVE = 1;
@@ -81,16 +81,16 @@ public class UITexturePicker extends UIElement implements IImportPathProvider, I
     public UILinkBreadcrumb breadcrumb;
 
     /* Left folder tree */
+    public UIElement sidebar;
     public UILinkFolderTree tree;
+    public UIFilteredLinkList multiList;
 
-    /* Right preview column */
-    public UIElement preview;
+    /* Bottom info bar */
+    public UIElement infoBar;
     public UIIcon pixelEdit;
     public UIIcon folder;
     public UIIcon multiToggle;
-    public UIIcon add;
-    public UIIcon remove;
-    public UIFilteredLinkList multiList;
+    private UIElement barIcons;
 
     /* Center file navigator */
     public UIElement navigator;
@@ -194,9 +194,9 @@ public class UITexturePicker extends UIElement implements IImportPathProvider, I
 
         this.callback = callback;
 
-        this.createPreviewColumn();
         this.createNavigator();
-        this.createTree();
+        this.createSidebar();
+        this.createInfoBar();
         this.createTopBar();
 
         this.editor = new UIMultiLinkEditor(this);
@@ -206,7 +206,7 @@ public class UITexturePicker extends UIElement implements IImportPathProvider, I
 
         this.layout();
 
-        this.add(this.close, this.search, this.breadcrumb, this.tree, this.preview, this.navigator, this.editor, this.editorBack);
+        this.add(this.close, this.search, this.breadcrumb, this.infoBar, this.sidebar, this.navigator, this.editor, this.editorBack);
 
         this.keys().ignoreFocus();
         this.keys().register(Keys.TEXTURE_PICKER_EDIT, this::togglePixelEditor);
@@ -249,9 +249,9 @@ public class UITexturePicker extends UIElement implements IImportPathProvider, I
         });
     }
 
-    private void createPreviewColumn()
+    private void createInfoBar()
     {
-        this.preview = new UIElement();
+        this.infoBar = new UIElement();
 
         this.pixelEdit = new UIIcon(Icons.EDIT, (b) -> this.togglePixelEditor());
         this.folder = new UIIcon(Icons.FOLDER, (b) -> this.openFolder());
@@ -259,20 +259,11 @@ public class UITexturePicker extends UIElement implements IImportPathProvider, I
 
         this.multiToggle = new UIIcon(Icons.MATERIAL, (b) -> this.toggleMulti());
         this.multiToggle.tooltip(UIKeys.TEXTURE_MULTISKIN, Direction.BOTTOM);
-        /* Highlight the multi-skin toggle while a multi-skin is being edited (only shown with the preview) */
-        this.multiToggle.highlight(() -> this.preview.isVisible() && this.multiLink != null ? Direction.BOTTOM : null);
+        this.multiToggle.highlight(() -> this.multiLink != null ? Direction.BOTTOM : null);
 
-        this.add = new UIIcon(Icons.ADD, (b) -> this.addLayer());
-        this.add.tooltip(UIKeys.GENERAL_ADD, Direction.BOTTOM);
-        this.remove = new UIIcon(Icons.REMOVE, (b) -> this.removeLayer());
-        this.remove.tooltip(UIKeys.GENERAL_REMOVE, Direction.BOTTOM);
-
-        this.multiList = new UIFilteredLinkList((list) ->
-        {
-            this.selectLayer(list.get(0));
-            this.showEditor();
-        });
-        this.multiList.sorting();
+        this.barIcons = UI.row(0, this.pixelEdit, this.folder, this.multiToggle);
+        this.barIcons.row().preferred(0);
+        this.infoBar.add(this.barIcons);
     }
 
     private void createNavigator()
@@ -305,8 +296,9 @@ public class UITexturePicker extends UIElement implements IImportPathProvider, I
         this.picker.filter((l) -> l.path.endsWith("/") || l.path.endsWith(".png")).parentEntry(false).cancelScrolling();
     }
 
-    private void createTree()
+    private void createSidebar()
     {
+        this.sidebar = new UIElement();
         this.tree = new UILinkFolderTree((link) ->
         {
             if (this.searchMode != SEARCH_NONE || this.picker.flat || !UILinkFolderTree.sameFolder(this.picker.path, link))
@@ -314,6 +306,29 @@ public class UITexturePicker extends UIElement implements IImportPathProvider, I
                 this.picker.setPath(link, false);
             }
         });
+        this.multiList = new UIFilteredLinkList((list) ->
+        {
+            this.selectLayer(list.get(0));
+            this.showEditor();
+        });
+        this.multiList.sorting();
+        this.multiList.setVisible(false);
+        this.multiList.context((menu) ->
+        {
+            if (this.multiLink == null)
+            {
+                return;
+            }
+
+            UISimpleBarContextMenu bar = new UISimpleBarContextMenu();
+            UICrudContextMenu crud = UICrudContextMenu.attach(bar)
+                .add(UIKeys.GENERAL_ADD, this::addLayer)
+                .remove(UIKeys.GENERAL_REMOVE, this::removeLayer);
+
+            crud.remove.setEnabled(this.multiList.getList().size() > 1);
+            menu.custom(bar);
+        });
+        this.sidebar.add(this.multiList, this.tree);
     }
 
     private void layout()
@@ -324,23 +339,17 @@ public class UITexturePicker extends UIElement implements IImportPathProvider, I
         this.search.relative(this).x(PAD).y(PAD).wTo(this.close.area).h(BAR);
         this.breadcrumb.relative(this).x(PAD + 4).y(PAD + BAR).w(1F, -PAD * 2 - 4).h(BREADCRUMB);
 
-        this.tree.relative(this).x(PAD).y(columnsTop).w(TREE).h(1F, -columnsTop - PAD);
-        this.preview.relative(this).x(1F, -PAD).y(columnsTop).w(COLUMN).h(1F, -columnsTop - PAD).anchorX(1F);
-        this.navigator.relative(this).x(PAD + TREE + GAP).y(columnsTop).wTo(this.preview.area, -GAP).h(1F, -columnsTop - PAD);
+        int rightX = PAD + TREE + GAP;
+        int rightW = -(PAD * 2 + TREE + GAP);
 
-        int barTop = PAD + PREVIEW;
-        int listTop = barTop + BAR;
+        this.sidebar.relative(this).x(PAD).y(columnsTop).w(TREE).h(1F, -columnsTop - PAD);
+        this.tree.relative(this.sidebar).x(0).y(0).w(1F).h(1F);
+        this.multiList.relative(this.sidebar).x(0).y(1F).w(1F).h(MULTI_LIST).anchorY(1F);
 
-        UIElement leftIcons = UI.row(0, this.pixelEdit, this.folder, this.multiToggle);
-        UIElement rightIcons = UI.row(0, this.add, this.remove);
+        this.infoBar.relative(this).x(rightX).y(columnsTop).w(1F, rightW).h(BAR);
+        this.barIcons.relative(this.infoBar).x(1F).y(0).w(60).h(BAR).anchorX(1F);
 
-        leftIcons.row().preferred(0);
-        rightIcons.row().preferred(0);
-        leftIcons.relative(this.preview).x(PAD).y(barTop).w(60).h(BAR);
-        rightIcons.relative(this.preview).x(1F, -PAD).y(barTop).w(40).h(BAR).anchorX(1F);
-        this.multiList.relative(this.preview).x(PAD).y(listTop).w(1F, -PAD * 2).h(1F, -listTop - PAD);
-
-        this.preview.add(leftIcons, rightIcons, this.multiList);
+        this.navigator.relative(this).x(rightX).y(columnsTop + BAR + GAP).w(1F, rightW).h(1F, -(columnsTop + BAR + GAP + PAD));
 
         this.picker.full(this.navigator);
         this.navigator.add(this.picker);
@@ -586,9 +595,9 @@ public class UITexturePicker extends UIElement implements IImportPathProvider, I
 
         boolean browsing = this.pixelEditor == null;
 
-        this.preview.setVisible(browsing);
+        this.sidebar.setVisible(browsing);
+        this.infoBar.setVisible(browsing);
         this.navigator.setVisible(browsing && !this.editor.isVisible());
-        this.tree.setVisible(browsing);
         this.editorBack.setVisible(browsing && this.editor.isVisible());
     }
 
@@ -629,6 +638,22 @@ public class UITexturePicker extends UIElement implements IImportPathProvider, I
     public void fill(Link link)
     {
         this.setValue(link, false, true);
+    }
+
+    private void updateMultiList()
+    {
+        boolean multi = this.multiLink != null;
+
+        this.multiList.setVisible(multi);
+
+        if (multi)
+        {
+            this.tree.hTo(this.multiList.area);
+        }
+        else
+        {
+            this.tree.h(1F);
+        }
     }
 
     /* Multi-skin layer management */
@@ -848,9 +873,7 @@ public class UITexturePicker extends UIElement implements IImportPathProvider, I
             }
         }
 
-        this.add.setEnabled(multi);
-        this.remove.setEnabled(multi);
-
+        this.updateMultiList();
         this.resize();
         this.updateFolderButton();
     }
@@ -952,9 +975,9 @@ public class UITexturePicker extends UIElement implements IImportPathProvider, I
     {
         context.batcher.box(this.area.x, this.area.y, this.area.ex(), this.area.ey(), BBSColors.a75());
 
-        if (this.tree.isVisible())
+        if (this.sidebar.isVisible())
         {
-            context.batcher.box(this.tree.area.x, this.tree.area.y, this.tree.area.ex(), this.tree.area.ey(), BBSColors.a50());
+            context.batcher.box(this.sidebar.area.x, this.sidebar.area.y, this.sidebar.area.ex(), this.sidebar.area.ey(), BBSColors.a50());
         }
 
         if (this.navigator.isVisible())
@@ -962,19 +985,17 @@ public class UITexturePicker extends UIElement implements IImportPathProvider, I
             context.batcher.box(this.navigator.area.x, this.navigator.area.y, this.navigator.area.ex(), this.navigator.area.ey(), BBSColors.a50());
         }
 
-        if (this.preview.isVisible())
+        if (this.infoBar.isVisible())
         {
-            context.batcher.box(this.preview.area.x, this.preview.area.y, this.preview.area.ex(), this.preview.area.ey(), BBSColors.a50());
-            this.renderPreview(context);
-
-            /* Backdrop for the icon bar, matching UIPropTransform's spaces bar */
-            int barX = this.preview.area.x + (this.preview.area.w - PREVIEW) / 2;
-            int barY = this.preview.area.y + PAD + PREVIEW;
-
-            context.batcher.box(barX, barY, barX + PREVIEW, barY + BAR, Colors.A50);
+            context.batcher.box(this.infoBar.area.x, this.infoBar.area.y, this.infoBar.area.ex(), this.infoBar.area.ey(), BBSColors.a25());
         }
 
         super.render(context);
+
+        if (this.infoBar.isVisible())
+        {
+            this.renderFileInfo(context);
+        }
 
         if (this.navigator.isVisible() && this.picker.getList().isEmpty())
         {
@@ -985,53 +1006,69 @@ public class UITexturePicker extends UIElement implements IImportPathProvider, I
         }
     }
 
-    private void renderPreview(UIContext context)
+    private void renderFileInfo(UIContext context)
     {
-        int boxX = this.preview.area.x + (this.preview.area.w - PREVIEW) / 2;
-        int boxY = this.preview.area.y + PAD;
-        int inner = PREVIEW - 4;
-        int innerX = boxX + 2;
-        int innerY = boxY + 2;
-
-        /* Dimmed checker (white at 0.7) so bright textures don't blend into the backdrop */
-        context.batcher.box(boxX, boxY, boxX + PREVIEW, boxY + PREVIEW, BBSColors.a25());
-        context.batcher.iconArea(Icons.CHECKBOARD, Colors.setA(Colors.WHITE, 0.7F), innerX, innerY, inner, inner);
-
-        Link link = this.multiLink != null ? this.multiLink : this.current;
+        Link link = this.current;
 
         if (link == null)
         {
             return;
         }
 
-        Texture texture = context.render.getTextures().getTexture(link);
-        int fw = texture.width;
-        int fh = texture.height;
+        int clipW = Math.max(0, this.barIcons.area.x - 4 - this.infoBar.area.x);
 
-        if (fw > inner || fh > inner)
+        context.batcher.clip(this.infoBar.area.x, this.infoBar.area.y, clipW, this.infoBar.area.h, context);
+
+        FontRenderer font = context.batcher.getFont();
+        int my = this.infoBar.area.my();
+        int x = this.infoBar.area.x + 2;
+
+        context.batcher.icon(Icons.FILE, Colors.setA(Colors.WHITE, 0.75F), x, my - 8);
+        x += 18;
+
+        String name = StringUtils.fileName(link.path).replace("/", "");
+
+        if (name.isEmpty())
         {
-            if (fw >= fh)
-            {
-                fh = Math.round(fh / (float) fw * inner);
-                fw = inner;
-            }
-            else
-            {
-                fw = Math.round(fw / (float) fh * inner);
-                fh = inner;
-            }
+            name = link.toString();
         }
 
-        int tx = boxX + (PREVIEW - fw) / 2;
-        int ty = boxY + (PREVIEW - fh) / 2;
-        int innerEX = innerX + inner;
-        int innerEY = innerY + inner;
+        int textY = my - font.getHeight() / 2;
 
-        if (ty > innerY) context.batcher.box(innerX, innerY, innerEX, ty, Colors.A50);
-        if (ty + fh < innerEY) context.batcher.box(innerX, ty + fh, innerEX, innerEY, Colors.A50);
-        if (tx > innerX) context.batcher.box(innerX, ty, tx, ty + fh, Colors.A50);
-        if (tx + fw < innerEX) context.batcher.box(tx + fw, ty, innerEX, ty + fh, Colors.A50);
+        context.batcher.textShadow(name, x, textY, Colors.WHITE);
+        x += font.getWidth(name);
 
-        context.batcher.fullTexturedBox(texture, tx, ty, fw, fh);
+        StringBuilder extra = new StringBuilder();
+
+        if (BBSModClient.getTextures().has(link))
+        {
+            Texture texture = context.render.getTextures().getTexture(link);
+
+            extra.append(" (").append(texture.width).append("x").append(texture.height).append(")");
+        }
+
+        if (this.isAnimated(link))
+        {
+            extra.append(", ").append(UIKeys.TEXTURE_ANIMATED.get());
+        }
+
+        if (extra.length() > 0)
+        {
+            context.batcher.textShadow(extra.toString(), x, textY, Colors.setA(Colors.WHITE, 0.5F));
+        }
+
+        context.batcher.unclip(context);
+    }
+
+    private boolean isAnimated(Link link)
+    {
+        if (BBSModClient.getTextures().animatedTextures.containsKey(link))
+        {
+            return true;
+        }
+
+        File file = BBSMod.getProvider().getFile(new Link(link.source, link.path + ".mcmeta"));
+
+        return file != null && file.isFile();
     }
 }

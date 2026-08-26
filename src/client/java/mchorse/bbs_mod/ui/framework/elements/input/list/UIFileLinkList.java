@@ -21,7 +21,6 @@ import java.util.function.Predicate;
 
 public class UIFileLinkList extends UIList<UIFileLinkList.FileLink>
 {
-    /** Preview sizes cycled by Ctrl+wheel / Ctrl+±: the normal list, then 16/32/64px grids. */
     private static final int[] VIEW_SIZES = {0, 16, 24, 32, 48, 64, 96, 128};
 
     public Consumer<Link> fileCallback;
@@ -29,7 +28,6 @@ public class UIFileLinkList extends UIList<UIFileLinkList.FileLink>
     public Predicate<Link> filter;
     public boolean parentEntry = true;
 
-    /** When true the list shows a flat search result (recursive/global) rendered as "filename - path". */
     public boolean flat;
 
     public UIFileLinkList(Consumer<Link> fileCallback)
@@ -56,7 +54,7 @@ public class UIFileLinkList extends UIList<UIFileLinkList.FileLink>
         this.scroll.scrollItemSize = 16;
         this.scroll.scrollSpeed = 16;
 
-        this.setGridSize(32);
+        this.setGridSize(VIEW_SIZES[4]);
     }
 
     public UIFileLinkList filter(Predicate<Link> filter)
@@ -194,12 +192,7 @@ public class UIFileLinkList extends UIList<UIFileLinkList.FileLink>
 
         this.scroll.setScroll(scroll);
     }
-
-    /**
-     * Show a flat list of result links (recursive or global search) instead of a folder listing.
-     * Entries carry no parent ".." and render as "filename - path"; used by the texture picker's
-     * Ctrl+E (recursive) and Ctrl+F (global) search modes.
-     */
+    
     public void setResults(Collection<Link> links)
     {
         this.flat = true;

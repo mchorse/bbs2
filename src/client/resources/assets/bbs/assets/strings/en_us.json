@@ -1534,6 +1534,7 @@
 	"bbs.ui.splash.wiki": "Wiki",
 	"bbs.ui.splash.youtube": "YouTube channel",
 	"bbs.ui.success": "Success",
+	"bbs.ui.texture.animated": "Animated",
 	"bbs.ui.texture.editor.auto_size": "Auto size",
 	"bbs.ui.texture.editor.auto_size_tooltip": "When enabled, it will use the texture's original size, otherwise a custom size is provided below",
 	"bbs.ui.texture.editor.color": "With this color element, you can adjust color (RGB) channels. It works best with white/grayscale images",

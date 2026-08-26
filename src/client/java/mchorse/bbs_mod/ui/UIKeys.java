@@ -1294,6 +1294,7 @@ public class UIKeys
     public static final IKey TEXTURES_TOOLTIP = L10n.lang("bbs.ui.textures.tooltip");
     public static final IKey TEXTURES_VIEWER_BRIGHTNESS = L10n.lang("bbs.ui.textures.viewer.brightness");
     public static final IKey TEXTURES_VIEWER_CONTEXT_COPY_HEX = L10n.lang("bbs.ui.textures.viewer.context.copy_hex");
+    public static final IKey TEXTURE_ANIMATED = L10n.lang("bbs.ui.texture.animated");
     public static final IKey TEXTURE_EDITOR_AUTO_SIZE = L10n.lang("bbs.ui.texture.editor.auto_size");
     public static final IKey TEXTURE_EDITOR_AUTO_SIZE_TOOLTIP = L10n.lang("bbs.ui.texture.editor.auto_size_tooltip");
     public static final IKey TEXTURE_EDITOR_COLOR = L10n.lang("bbs.ui.texture.editor.color");
