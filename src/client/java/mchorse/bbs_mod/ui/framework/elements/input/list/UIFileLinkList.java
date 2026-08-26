@@ -7,6 +7,7 @@ import mchorse.bbs_mod.resources.Link;
 import mchorse.bbs_mod.ui.framework.UIContext;
 import mchorse.bbs_mod.ui.framework.elements.utils.FontRenderer;
 import mchorse.bbs_mod.ui.utils.icons.Icons;
+import mchorse.bbs_mod.utils.MathUtils;
 import mchorse.bbs_mod.utils.NaturalOrderComparator;
 import mchorse.bbs_mod.utils.StringUtils;
 import mchorse.bbs_mod.utils.colors.Colors;
@@ -20,6 +21,9 @@ import java.util.function.Predicate;
 
 public class UIFileLinkList extends UIList<UIFileLinkList.FileLink>
 {
+    /** Preview sizes cycled by Ctrl+wheel / Ctrl+±: the normal list, then 16/32/64px grids. */
+    private static final int[] VIEW_SIZES = {0, 16, 24, 32, 48, 64, 96, 128};
+
     public Consumer<Link> fileCallback;
     public Link path = new Link("", "");
     public Predicate<Link> filter;
@@ -51,6 +55,8 @@ public class UIFileLinkList extends UIList<UIFileLinkList.FileLink>
         this.fileCallback = fileCallback;
         this.scroll.scrollItemSize = 16;
         this.scroll.scrollSpeed = 16;
+
+        this.setGridSize(32);
     }
 
     public UIFileLinkList filter(Predicate<Link> filter)
@@ -66,9 +72,6 @@ public class UIFileLinkList extends UIList<UIFileLinkList.FileLink>
 
         return this;
     }
-
-    /** Preview sizes cycled by Ctrl+wheel / Ctrl+±: the normal list, then 16/32/64px grids. */
-    private static final int[] VIEW_SIZES = {0, 16, 24, 32, 48, 64, 96, 128};
 
     /**
      * Step between the list and the 16/32/64px preview grids (+1 bigger, -1 smaller), clamped at the
@@ -88,7 +91,7 @@ public class UIFileLinkList extends UIList<UIFileLinkList.FileLink>
             }
         }
 
-        index = Math.max(0, Math.min(VIEW_SIZES.length - 1, index + direction));
+        index = MathUtils.clamp(index + direction, 0, VIEW_SIZES.length - 1);
 
         this.setGridSize(VIEW_SIZES[index]);
     }

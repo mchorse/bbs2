@@ -318,11 +318,11 @@ public class UITexturePicker extends UIElement implements IImportPathProvider, I
 
     private void layout()
     {
-        int columnsTop = PAD + BAR + BREADCRUMB;
+        int columnsTop = PAD + BAR + BREADCRUMB + 1;
 
         this.close.relative(this).x(1F, -PAD).y(PAD).wh(BAR, BAR).anchorX(1F);
         this.search.relative(this).x(PAD).y(PAD).wTo(this.close.area).h(BAR);
-        this.breadcrumb.relative(this).x(PAD).y(PAD + BAR).w(1F, -PAD * 2).h(BREADCRUMB);
+        this.breadcrumb.relative(this).x(PAD + 4).y(PAD + BAR).w(1F, -PAD * 2 - 4).h(BREADCRUMB);
 
         this.tree.relative(this).x(PAD).y(columnsTop).w(TREE).h(1F, -columnsTop - PAD);
         this.preview.relative(this).x(1F, -PAD).y(columnsTop).w(COLUMN).h(1F, -columnsTop - PAD).anchorX(1F);
