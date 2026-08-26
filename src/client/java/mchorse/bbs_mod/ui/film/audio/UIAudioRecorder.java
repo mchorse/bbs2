@@ -24,6 +24,8 @@ import net.minecraft.client.MinecraftClient;
 import org.lwjgl.glfw.GLFW;
 
 import java.io.File;
+import java.util.function.BiConsumer;
+import java.util.function.Consumer;
 
 public class UIAudioRecorder extends UIElement
 {
@@ -37,9 +39,8 @@ public class UIAudioRecorder extends UIElement
     private static final int HOLD_SQUARE = 60;
 
     private final OpenALRecorder recorder;
-    private final UIFilmPanel filmPanel;
-    /** Cursor tick the recording was started from; the scene returns here when it ends. */
-    private final int originCursor;
+    private final Runnable onStart;
+    private final Consumer<Boolean> onEnd;
 
     private float volume;
     private float[][] waveform;
@@ -52,49 +53,139 @@ public class UIAudioRecorder extends UIElement
     private int holdButton = -1;
     private long holdStart;
 
-    public UIAudioRecorder(UIFilmPanel filmPanel, OpenALRecorder recorder, int originCursor)
+    public UIAudioRecorder(OpenALRecorder recorder, Runnable onStart, Consumer<Boolean> onEnd)
     {
-        this.filmPanel = filmPanel;
         this.recorder = recorder;
-        this.originCursor = originCursor;
+        this.onStart = onStart;
+        this.onEnd = onEnd;
 
         this.eventPropagataion(EventPropagation.BLOCK);
     }
 
     public static void addOption(UIFilmPanel filmPanel, ContextMenuManager menu)
     {
-        UIContext context = filmPanel.getContext();
-        String suggestion = suggestAudioName(filmPanel);
-        String value = lastInput.isEmpty() ? suggestion : lastInput;
-
-        menu.action(Icons.SOUND, UIKeys.CAMERA_TIMELINE_CONTEXT_RECORD_MICROPHONE, () ->
+        menu.action(Icons.MICROPHONE, UIKeys.CAMERA_TIMELINE_CONTEXT_RECORD_MICROPHONE, () ->
         {
-            UIAudioRecordingOverlayPanel panel = new UIAudioRecordingOverlayPanel(
-                UIKeys.CAMERA_TIMELINE_CONTEXT_RECORD_MICROPHONE_TITLE,
-                UIKeys.CAMERA_TIMELINE_CONTEXT_RECORD_MICROPHONE_DESCRIPTION,
-                (t) ->
+            int[] origin = new int[] {filmPanel.getCursor()};
+
+            start(filmPanel.getContext(), suggestAudioName(filmPanel),
+                (name, wave) -> addClip(filmPanel, name, wave, origin[0]),
+                () ->
                 {
-                    String newT = t.isEmpty() ? suggestion : t;
-                    int origin = filmPanel.getCursor();
-                    UIElement overlay = context.menu.overlay;
+                    origin[0] = filmPanel.getCursor();
 
-                    OpenALRecorder recorder = new OpenALRecorder(UIAudioRecordingOverlayPanel.currentDevice,
-                        (wave) -> MinecraftClient.getInstance().execute(() -> saveRecording(filmPanel, newT, value, origin, wave))
-                    );
+                    if (!filmPanel.isRunning())
+                    {
+                        filmPanel.togglePlayback();
+                    }
+                },
+                (cancel) ->
+                {
+                    if (filmPanel.isRunning())
+                    {
+                        filmPanel.togglePlayback();
+                    }
 
-                    UIAudioRecorder audioRecorder = new UIAudioRecorder(filmPanel, recorder, origin);
-
-                    audioRecorder.full(overlay);
-                    audioRecorder.resize();
-                    overlay.add(audioRecorder);
+                    filmPanel.setCursor(origin[0]);
                 }
             );
-
-            panel.text.setText(value);
-            panel.text.path();
-
-            UIOverlay.addOverlay(context, panel);
         });
+    }
+
+    public static void start(UIContext context, String suggestion, BiConsumer<String, Wave> onSaved)
+    {
+        start(context, suggestion, onSaved, null, null);
+    }
+
+    public static void start(UIContext context, String suggestion, BiConsumer<String, Wave> onSaved, Runnable onStart, Consumer<Boolean> onEnd)
+    {
+        String value = lastInput.isEmpty() ? suggestion : lastInput;
+
+        UIAudioRecordingOverlayPanel panel = new UIAudioRecordingOverlayPanel(
+            UIKeys.CAMERA_TIMELINE_CONTEXT_RECORD_MICROPHONE_TITLE,
+            UIKeys.CAMERA_TIMELINE_CONTEXT_RECORD_MICROPHONE_DESCRIPTION,
+            (t) ->
+            {
+                String name = t.isEmpty() ? suggestion : t;
+
+                record(context, (wave) ->
+                {
+                    try
+                    {
+                        saveWave(name, wave);
+
+                        lastInput = name.equals(value) ? "" : name;
+
+                        if (onSaved != null)
+                        {
+                            onSaved.accept(name, wave);
+                        }
+                    }
+                    catch (Exception e)
+                    {}
+                }, onStart, onEnd);
+            }
+        );
+
+        panel.text.setText(value);
+        panel.text.path();
+
+        UIOverlay.addOverlay(context, panel);
+    }
+
+    public static void start(UIContext context, Consumer<Wave> onWave)
+    {
+        start(context, onWave, null, null);
+    }
+
+    public static void start(UIContext context, Consumer<Wave> onWave, Runnable onStart, Consumer<Boolean> onEnd)
+    {
+        UIAudioRecordingOverlayPanel panel = new UIAudioRecordingOverlayPanel(
+            UIKeys.CAMERA_TIMELINE_CONTEXT_RECORD_MICROPHONE_TITLE,
+            () -> record(context, onWave, onStart, onEnd)
+        );
+
+        UIOverlay.addOverlay(context, panel);
+    }
+
+    public static void record(UIContext context, Consumer<Wave> onWave, Runnable onStart, Consumer<Boolean> onEnd)
+    {
+        OpenALRecorder recorder = new OpenALRecorder(UIAudioRecordingOverlayPanel.currentDevice, (wave) ->
+            MinecraftClient.getInstance().execute(() ->
+            {
+                if (onWave != null)
+                {
+                    onWave.accept(wave);
+                }
+            })
+        );
+
+        attach(context, recorder, onStart, onEnd);
+    }
+
+    public static void attach(UIContext context, OpenALRecorder recorder, Runnable onStart, Consumer<Boolean> onEnd)
+    {
+        UIElement overlay = context.menu.overlay;
+        UIAudioRecorder element = new UIAudioRecorder(recorder, onStart, onEnd);
+
+        element.full(overlay);
+        element.resize();
+        overlay.add(element);
+    }
+
+    public static File saveWave(String name, Wave wave) throws Exception
+    {
+        File file = new File(BBSMod.getAudioFolder(), name + ".wav");
+
+        file.getParentFile().mkdirs();
+        WaveWriter.write(file, wave);
+
+        return file;
+    }
+
+    public static Link toAudioLink(String name)
+    {
+        return Link.assets("audio/" + name + ".wav");
     }
 
     /**
@@ -123,54 +214,33 @@ public class UIAudioRecorder extends UIElement
         return base + "/" + number;
     }
 
-    /**
-     * Write the recorded wave and drop an audio clip onto the timeline at the tick the
-     * recording started from, on a fresh top layer. Runs on the main thread.
-     */
-    private static void saveRecording(UIFilmPanel filmPanel, String name, String defaultName, int tick, Wave wave)
+    private static void addClip(UIFilmPanel filmPanel, String name, Wave wave, int tick)
     {
-        try
-        {
-            File file = new File(BBSMod.getAudioFolder(), name + ".wav");
-            Clips clips = filmPanel.cameraEditor.clips.getClips();
-            AudioClientClip clip = new AudioClientClip();
+        Clips clips = filmPanel.cameraEditor.clips.getClips();
+        AudioClientClip clip = new AudioClientClip();
 
-            file.getParentFile().mkdirs();
-            WaveWriter.write(file, wave);
+        clip.audio.set(toAudioLink(name));
+        clip.tick.set(tick);
+        clip.duration.set((int) (wave.getDuration() * 20));
+        clip.layer.set(clips.getTopLayer() + 1);
 
-            clip.audio.set(Link.assets("audio/" + name + ".wav"));
-            clip.tick.set(tick);
-            clip.duration.set((int) (wave.getDuration() * 20));
-            clip.layer.set(clips.getTopLayer() + 1);
-
-            clips.addClip(clip);
-            filmPanel.cameraEditor.clips.clearSelection();
-            filmPanel.cameraEditor.clips.pickClip(clip);
-
-            lastInput = name.equals(defaultName) ? "" : name;
-        }
-        catch (Exception e)
-        {}
+        clips.addClip(clip);
+        filmPanel.cameraEditor.clips.clearSelection();
+        filmPanel.cameraEditor.clips.pickClip(clip);
     }
 
-    /** After the count-in: begin capturing the microphone and play the scene from the cursor. */
     private void startRecording()
     {
         this.recording = true;
 
         new Thread(this.recorder, "BBS microphone recorder").start();
 
-        if (!this.filmPanel.isRunning())
+        if (this.onStart != null)
         {
-            this.filmPanel.togglePlayback();
+            this.onStart.run();
         }
     }
 
-    /**
-     * End the take. {@code cancel} discards it (no file, no clip); otherwise the recorder
-     * delivers the wave and {@link #saveRecording} places the clip. Either way playback stops
-     * and the cursor snaps back to where the recording began.
-     */
     private void end(UIContext context, boolean cancel)
     {
         if (this.ended)
@@ -190,12 +260,10 @@ public class UIAudioRecorder extends UIElement
             this.recorder.cancel();
         }
 
-        if (this.filmPanel.isRunning())
+        if (this.onEnd != null)
         {
-            this.filmPanel.togglePlayback();
+            this.onEnd.accept(cancel);
         }
-
-        this.filmPanel.setCursor(this.originCursor);
 
         context.render.postRunnable(this::removeFromParent);
     }

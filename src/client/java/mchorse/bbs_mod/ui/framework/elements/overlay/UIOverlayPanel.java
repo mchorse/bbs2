@@ -160,7 +160,7 @@ public class UIOverlayPanel extends UIElement implements IUIHelpBlocker
 
             this.flex.x.offset += this.area.x - lastX - dx;
             this.flex.y.offset += this.area.y - lastY - dy;
-            
+
             this.lastX = context.mouseX;
             this.lastY = context.mouseY;
         }

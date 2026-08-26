@@ -459,4 +459,111 @@ public class Wave
 
         return copy;
     }
+
+    public Wave insert(Wave other, float time)
+    {
+        Wave dest = this.getBytesPerSample() == 2 ? this : this.convertTo16();
+        Wave source = dest.convert(other);
+        int frame = dest.numChannels * dest.getBytesPerSample();
+        int at = ((int) (MathUtils.clamp(time, 0F, dest.getDuration()) * dest.sampleRate)) * frame;
+
+        at = MathUtils.clamp(at, 0, dest.data.length);
+
+        byte[] data = new byte[dest.data.length + source.data.length];
+
+        System.arraycopy(dest.data, 0, data, 0, at);
+        System.arraycopy(source.data, 0, data, at, source.data.length);
+        System.arraycopy(dest.data, at, data, at + source.data.length, dest.data.length - at);
+
+        Wave wave = new Wave(dest.audioFormat, dest.numChannels, dest.sampleRate, dest.byteRate, dest.blockAlign, dest.bitsPerSample, data);
+
+        wave.lists = dest.lists;
+
+        return wave;
+    }
+
+    private Wave convert(Wave other)
+    {
+        Wave in = other.getBytesPerSample() == 2 ? other : other.convertTo16();
+        int inFrame = in.numChannels * in.getBytesPerSample();
+        int inSamples = inFrame <= 0 ? 0 : in.data.length / inFrame;
+
+        if (inSamples <= 0)
+        {
+            return new Wave(this.audioFormat, this.numChannels, this.sampleRate, this.byteRate, this.blockAlign, this.bitsPerSample, new byte[0]);
+        }
+
+        if (in.sampleRate == this.sampleRate && in.numChannels == this.numChannels && in.getBytesPerSample() == this.getBytesPerSample())
+        {
+            return in;
+        }
+
+        int outSamples = Math.max(0, Math.round(inSamples * (this.sampleRate / (float) in.sampleRate)));
+        int outFrame = this.numChannels * 2;
+        byte[] data = new byte[outSamples * outFrame];
+        float ratio = in.sampleRate / (float) this.sampleRate;
+
+        for (int i = 0; i < outSamples; i++)
+        {
+            float srcIndex = i * ratio;
+            int i0 = MathUtils.clamp((int) srcIndex, 0, inSamples - 1);
+            int i1 = Math.min(i0 + 1, inSamples - 1);
+            float frac = srcIndex - (int) srcIndex;
+
+            if (this.numChannels == 1 && in.numChannels > 1)
+            {
+                this.write16(data, i, 0, this.mixSample(in, i0, frac, i1));
+            }
+            else
+            {
+                for (int ch = 0; ch < this.numChannels; ch++)
+                {
+                    int inCh = in.numChannels == 1 ? 0 : Math.min(ch, in.numChannels - 1);
+                    short s0 = this.read16(in, i0, inCh);
+                    short s1 = this.read16(in, i1, inCh);
+
+                    this.write16(data, i, ch, (short) (s0 + (s1 - s0) * frac));
+                }
+            }
+        }
+
+        return new Wave(this.audioFormat, this.numChannels, this.sampleRate, this.byteRate, this.blockAlign, this.bitsPerSample, data);
+    }
+
+    private short mixSample(Wave wave, int i0, float frac, int i1)
+    {
+        int sum0 = 0;
+        int sum1 = 0;
+
+        for (int ch = 0; ch < wave.numChannels; ch++)
+        {
+            sum0 += this.read16(wave, i0, ch);
+            sum1 += this.read16(wave, i1, ch);
+        }
+
+        float s0 = sum0 / (float) wave.numChannels;
+        float s1 = sum1 / (float) wave.numChannels;
+
+        return (short) (s0 + (s1 - s0) * frac);
+    }
+
+    private short read16(Wave wave, int sample, int channel)
+    {
+        int index = (sample * wave.numChannels + channel) * 2;
+
+        if (index < 0 || index + 1 >= wave.data.length)
+        {
+            return 0;
+        }
+
+        return (short) ((wave.data[index] & 0xFF) | (wave.data[index + 1] << 8));
+    }
+
+    private void write16(byte[] data, int sample, int channel, short value)
+    {
+        int index = (sample * this.numChannels + channel) * 2;
+
+        data[index] = (byte) (value & 0xFF);
+        data[index + 1] = (byte) (value >> 8);
+    }
 }

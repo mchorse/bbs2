@@ -9,10 +9,12 @@ import mchorse.bbs_mod.audio.SoundBuffer;
 import mchorse.bbs_mod.audio.SoundPlayer;
 import mchorse.bbs_mod.audio.Wave;
 import mchorse.bbs_mod.audio.Waveform;
+import mchorse.bbs_mod.audio.wav.WaveWriter;
 import mchorse.bbs_mod.graphics.window.Window;
 import mchorse.bbs_mod.resources.Link;
 import mchorse.bbs_mod.ui.UIKeys;
 import mchorse.bbs_mod.ui.film.UIClips;
+import mchorse.bbs_mod.ui.film.audio.UIAudioRecorder;
 import mchorse.bbs_mod.ui.framework.UIContext;
 import mchorse.bbs_mod.ui.framework.elements.UIElement;
 import mchorse.bbs_mod.ui.framework.elements.context.UISimpleBarContextMenu;
@@ -23,8 +25,10 @@ import mchorse.bbs_mod.ui.utils.ScrollDirection;
 import mchorse.bbs_mod.ui.utils.context.UICrudContextMenu;
 import mchorse.bbs_mod.ui.utils.icons.Icons;
 import mchorse.bbs_mod.utils.MathUtils;
+import mchorse.bbs_mod.utils.StringUtils;
 import mchorse.bbs_mod.utils.colors.Colors;
 
+import java.io.File;
 import java.util.ArrayList;
 import java.util.List;
 
@@ -35,8 +39,10 @@ public class UIAudioEditor extends UIElement
     public UIColor color;
 
     private Link audio;
+    private Wave wave;
     private Waveform waveform;
     private List<ColorCode> colorCodes = new ArrayList<>();
+    private float insertAt;
 
     private SoundBuffer buffer;
     private SoundPlayer player;
@@ -61,6 +67,8 @@ public class UIAudioEditor extends UIElement
             {
                 return;
             }
+
+            menu.action(Icons.MICROPHONE, UIKeys.CAMERA_TIMELINE_CONTEXT_RECORD_MICROPHONE, this::record);
 
             UISimpleBarContextMenu bar = new UISimpleBarContextMenu();
             UICrudContextMenu crud = UICrudContextMenu.attach(bar)
@@ -152,12 +160,11 @@ public class UIAudioEditor extends UIElement
     {
         this.colorCodes.clear();
         this.setCurrent(null);
+        this.delete();
 
         if (audio == null)
         {
             this.audio = null;
-
-            this.delete();
 
             return;
         }
@@ -179,23 +186,119 @@ public class UIAudioEditor extends UIElement
             }
 
             this.audio = audio;
-            this.waveform = new Waveform();
-            this.waveform.generate(wave, null, BBSSettings.audioWaveformDensity.get(), BBSSettings.audioWaveformHeight.get());
+            this.loadWave(wave, 0F, true);
             this.colorCodes.addAll(colorCodes);
-            this.scale.viewOffset(0F, wave.getDuration(), 20);
-
-            this.buffer = new SoundBuffer(null, wave, this.waveform);
-            this.player = new SoundPlayer(this.buffer);
-
-            this.player.setRelative(true);
-            this.player.play();
-            this.player.pause();
 
             this.setCurrent(null);
         }
         catch (Exception e)
         {
             e.printStackTrace();
+        }
+    }
+
+    private void record()
+    {
+        if (this.player != null && this.player.isPlaying())
+        {
+            this.togglePlayback();
+        }
+
+        this.insertAt = this.player == null ? 0F : this.player.getPlaybackPosition();
+
+        UIAudioRecorder.start(this.getContext(), this::insertRecording);
+    }
+
+    private void insertRecording(Wave recorded)
+    {
+        if (this.wave == null || this.audio == null)
+        {
+            return;
+        }
+
+        float oldDuration = this.wave.getDuration();
+        Wave result = this.wave.insert(recorded, this.insertAt);
+        float inserted = result.getDuration() - oldDuration;
+
+        try
+        {
+            this.writeWave(result);
+        }
+        catch (Exception e)
+        {
+            e.printStackTrace();
+
+            return;
+        }
+
+        this.shiftColorCodes(this.insertAt, inserted);
+        this.loadWave(result, this.insertAt + inserted, false);
+        BBSModClient.getSounds().deleteSound(this.audio);
+    }
+
+    private void shiftColorCodes(float cursor, float duration)
+    {
+        for (ColorCode code : this.colorCodes)
+        {
+            if (code.start >= cursor)
+            {
+                code.start += duration;
+                code.end += duration;
+            }
+            else if (code.end > cursor)
+            {
+                code.end += duration;
+            }
+        }
+    }
+
+    private void writeWave(Wave wave) throws Exception
+    {
+        File file = BBSMod.getProvider().getFile(this.audio);
+
+        if (file == null)
+        {
+            throw new Exception();
+        }
+
+        Link audio = this.audio;
+
+        if (!file.getName().toLowerCase().endsWith(".wav"))
+        {
+            file = new File(file.getParentFile(), StringUtils.replaceExtension(file.getName(), "wav"));
+            audio = new Link(this.audio.source, StringUtils.replaceExtension(this.audio.path, "wav"));
+        }
+
+        WaveWriter.write(file, wave);
+        this.audio = audio;
+    }
+
+    private void loadWave(Wave wave, float cursor, boolean fit)
+    {
+        double zoom = this.scale.getZoom();
+        double shift = this.scale.getShift();
+
+        this.delete();
+
+        this.wave = wave;
+        this.waveform = new Waveform();
+        this.waveform.generate(wave, null, BBSSettings.audioWaveformDensity.get(), BBSSettings.audioWaveformHeight.get());
+        this.buffer = new SoundBuffer(null, wave, this.waveform);
+        this.player = new SoundPlayer(this.buffer);
+
+        this.player.setRelative(true);
+        this.player.play();
+        this.player.pause();
+        this.player.setPlaybackPosition(cursor);
+
+        if (fit)
+        {
+            this.scale.viewOffset(0F, wave.getDuration(), 20);
+        }
+        else
+        {
+            this.scale.setZoom(zoom);
+            this.scale.setShift(shift);
         }
     }
 
@@ -218,6 +321,8 @@ public class UIAudioEditor extends UIElement
             this.buffer.delete();
             this.buffer = null;
         }
+
+        this.wave = null;
     }
 
     @Override
