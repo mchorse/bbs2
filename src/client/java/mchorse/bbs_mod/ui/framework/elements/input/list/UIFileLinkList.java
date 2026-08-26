@@ -192,7 +192,7 @@ public class UIFileLinkList extends UIList<UIFileLinkList.FileLink>
 
         this.scroll.setScroll(scroll);
     }
-    
+
     public void setResults(Collection<Link> links)
     {
         this.flat = true;

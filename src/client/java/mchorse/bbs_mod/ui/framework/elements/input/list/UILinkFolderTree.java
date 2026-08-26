@@ -103,15 +103,28 @@ public class UILinkFolderTree extends UIList<UILinkFolderTree.Node>
 
     public void rebuild()
     {
+        this.rebuild(null);
+    }
+
+    public void rebuild(String source)
+    {
         this.roots.clear();
 
-        List<String> keys = new ArrayList<>(BBSMod.getProvider().getSourceKeys());
+        List<String> keys = new ArrayList<>();
 
-        keys.sort((a, b) -> NaturalOrderComparator.compare(true, a, b));
-
-        for (String source : keys)
+        if (source == null || source.isEmpty())
         {
-            this.roots.add(new Node(new Link(source, ""), source, 0, colorFor(source), null));
+            keys.addAll(BBSMod.getProvider().getSourceKeys());
+            keys.sort((a, b) -> NaturalOrderComparator.compare(true, a, b));
+        }
+        else
+        {
+            keys.add(source);
+        }
+
+        for (String key : keys)
+        {
+            this.roots.add(new Node(new Link(key, ""), key, 0, colorFor(key), null));
         }
 
         this.flatten(null);
