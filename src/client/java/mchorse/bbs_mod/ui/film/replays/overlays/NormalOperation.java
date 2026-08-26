@@ -24,7 +24,8 @@ enum NormalOperation {
     public final IKey hint;
     public final Icon icon;
 
-    NormalOperation(ReplayBatchProcessor.Operation op, IKey title, IKey hint, Icon icon) {
+    NormalOperation(ReplayBatchProcessor.Operation op, IKey title, IKey hint, Icon icon)
+    {
         this.op = op;
         this.title = title;
         this.hint = hint;

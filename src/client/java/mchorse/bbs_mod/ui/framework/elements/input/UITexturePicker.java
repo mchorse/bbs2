@@ -21,6 +21,7 @@ import mchorse.bbs_mod.ui.framework.elements.context.UISimpleBarContextMenu;
 import mchorse.bbs_mod.ui.framework.elements.input.list.UIFileLinkList;
 import mchorse.bbs_mod.ui.framework.elements.input.list.UIFilteredLinkList;
 import mchorse.bbs_mod.ui.framework.elements.input.list.UILinkBreadcrumb;
+import mchorse.bbs_mod.ui.framework.elements.input.list.UILinkFolderTree;
 import mchorse.bbs_mod.ui.framework.elements.input.multilink.UIMultiLinkEditor;
 import mchorse.bbs_mod.ui.framework.elements.input.text.UITextbox;
 import mchorse.bbs_mod.ui.framework.elements.overlay.UIConfirmOverlayPanel;
@@ -62,34 +63,37 @@ import java.util.function.Consumer;
 
 public class UITexturePicker extends UIElement implements IImportPathProvider, IUIHelpBlocker, IWatchDogListener
 {
-    private static final int PAD = UIConstants.SCROLL_PADDING;
+    private static final int PAD = UIConstants.MARGIN;
     private static final int GAP = UIConstants.MARGIN;
     private static final int BAR = 20;
     private static final int PREVIEW = 128;
     private static final int COLUMN = PREVIEW + PAD * 2;
+    private static final int TREE = 160;
+    private static final int BREADCRUMB = 16;
 
     private static final int SEARCH_NONE = 0;
     private static final int SEARCH_RECURSIVE = 1;
     private static final int SEARCH_GLOBAL = 2;
 
     /* Top bar */
-    public UITextbox text;
+    public UITextbox search;
+    public UIIcon close;
+    public UILinkBreadcrumb breadcrumb;
+
+    /* Left folder tree */
+    public UILinkFolderTree tree;
+
+    /* Right preview column */
+    public UIElement preview;
     public UIIcon pixelEdit;
     public UIIcon folder;
-    public UIIcon close;
-
-    /* Left preview column */
-    public UIElement preview;
     public UIIcon multiToggle;
     public UIIcon add;
     public UIIcon remove;
     public UIFilteredLinkList multiList;
 
-    /* Right file navigator */
+    /* Center file navigator */
     public UIElement navigator;
-    public UILinkBreadcrumb breadcrumb;
-    public UITextbox search;
-    public UIIcon recursive;
     public UIFileLinkList picker;
 
     /* Overlays over the navigator */
@@ -190,9 +194,10 @@ public class UITexturePicker extends UIElement implements IImportPathProvider, I
 
         this.callback = callback;
 
-        this.createTopBar();
         this.createPreviewColumn();
         this.createNavigator();
+        this.createTree();
+        this.createTopBar();
 
         this.editor = new UIMultiLinkEditor(this);
         this.editor.setVisible(false);
@@ -201,7 +206,7 @@ public class UITexturePicker extends UIElement implements IImportPathProvider, I
 
         this.layout();
 
-        this.add(this.text, this.preview, this.navigator, this.editor, this.editorBack);
+        this.add(this.close, this.search, this.breadcrumb, this.tree, this.preview, this.navigator, this.editor, this.editorBack);
 
         this.keys().ignoreFocus();
         this.keys().register(Keys.TEXTURE_PICKER_EDIT, this::togglePixelEditor);
@@ -213,8 +218,11 @@ public class UITexturePicker extends UIElement implements IImportPathProvider, I
 
     private void createTopBar()
     {
-        this.text = new UITextbox(1000, (str) -> this.selectLink(str.isEmpty() ? null : LinkUtils.create(str)));
-        this.text.delayedInput().context((menu) ->
+        this.search = new UITextbox(1000, (str) -> this.picker.filter(str));
+        this.search.placeholder(UIKeys.GENERAL_SEARCH);
+        this.close = new UIIcon(Icons.CLOSE, (b) -> this.close());
+
+        this.context((menu) ->
         {
             UISimpleBarContextMenu bar = new UISimpleBarContextMenu();
 
@@ -239,16 +247,15 @@ public class UITexturePicker extends UIElement implements IImportPathProvider, I
 
             menu.action(Icons.DOWNLOAD, UIKeys.TEXTURES_DOWNLOAD, () -> this.download(""));
         });
-
-        this.pixelEdit = new UIIcon(Icons.EDIT, (b) -> this.togglePixelEditor());
-        this.folder = new UIIcon(Icons.FOLDER, (b) -> this.openFolder());
-        this.folder.tooltip(UIKeys.TEXTURE_OPEN_FOLDER, Direction.BOTTOM);
-        this.close = new UIIcon(Icons.CLOSE, (b) -> this.close());
     }
 
     private void createPreviewColumn()
     {
         this.preview = new UIElement();
+
+        this.pixelEdit = new UIIcon(Icons.EDIT, (b) -> this.togglePixelEditor());
+        this.folder = new UIIcon(Icons.FOLDER, (b) -> this.openFolder());
+        this.folder.tooltip(UIKeys.TEXTURE_OPEN_FOLDER, Direction.BOTTOM);
 
         this.multiToggle = new UIIcon(Icons.MATERIAL, (b) -> this.toggleMulti());
         this.multiToggle.tooltip(UIKeys.TEXTURE_MULTISKIN, Direction.BOTTOM);
@@ -271,17 +278,7 @@ public class UITexturePicker extends UIElement implements IImportPathProvider, I
     private void createNavigator()
     {
         this.navigator = new UIElement();
-
         this.breadcrumb = new UILinkBreadcrumb((link) -> this.picker.setPath(link));
-
-        this.search = new UITextbox(1000, (str) -> this.picker.filter(str));
-        this.search.placeholder(UIKeys.GENERAL_SEARCH);
-
-        this.recursive = new UIIcon(Icons.SEARCH, (b) -> this.toggleRecursive());
-        this.recursive.tooltip(UIKeys.TEXTURE_FIND_TITLE, Direction.BOTTOM);
-        /* Highlight the search icon while a recursive/global search is active */
-        this.recursive.highlight(() -> this.navigator.isVisible() && this.searchMode != SEARCH_NONE ? Direction.BOTTOM : null);
-
         this.picker = new UIFileLinkList(this::selectLink)
         {
             @Override
@@ -305,26 +302,32 @@ public class UITexturePicker extends UIElement implements IImportPathProvider, I
                 }
             }
         };
-        this.picker.filter((l) -> l.path.endsWith("/") || l.path.endsWith(".png")).cancelScrolling();
+        this.picker.filter((l) -> l.path.endsWith("/") || l.path.endsWith(".png")).parentEntry(false).cancelScrolling();
+    }
+
+    private void createTree()
+    {
+        this.tree = new UILinkFolderTree((link) ->
+        {
+            if (this.searchMode != SEARCH_NONE || this.picker.flat || !UILinkFolderTree.sameFolder(this.picker.path, link))
+            {
+                this.picker.setPath(link, false);
+            }
+        });
     }
 
     private void layout()
     {
-        int columnsTop = PAD + BAR + GAP;
+        int columnsTop = PAD + BAR + BREADCRUMB;
 
-        /* Top bar: path box spanning the width, with the close icon on the right */
-        UIElement topIcons = UI.row(0, this.close);
+        this.close.relative(this).x(1F, -PAD).y(PAD).wh(BAR, BAR).anchorX(1F);
+        this.search.relative(this).x(PAD).y(PAD).wTo(this.close.area).h(BAR);
+        this.breadcrumb.relative(this).x(PAD).y(PAD + BAR).w(1F, -PAD * 2).h(BREADCRUMB);
 
-        topIcons.row().preferred(0);
-        topIcons.relative(this).x(1F, -PAD).y(PAD).w(BAR).h(BAR).anchorX(1F);
-        this.text.relative(this).x(PAD).y(PAD).wTo(topIcons.area).h(BAR);
-        this.add(topIcons);
+        this.tree.relative(this).x(PAD).y(columnsTop).w(TREE).h(1F, -columnsTop - PAD);
+        this.preview.relative(this).x(1F, -PAD).y(columnsTop).w(COLUMN).h(1F, -columnsTop - PAD).anchorX(1F);
+        this.navigator.relative(this).x(PAD + TREE + GAP).y(columnsTop).wTo(this.preview.area, -GAP).h(1F, -columnsTop - PAD);
 
-        /* Left preview column */
-        this.preview.relative(this).x(PAD).y(columnsTop).w(COLUMN).h(1F, -columnsTop - PAD);
-
-        /* Icon bar sits flush under the preview box (no gap): edit / open-folder / multi-skin on
-         * the left, the layer add/remove on the right */
         int barTop = PAD + PREVIEW;
         int listTop = barTop + BAR;
 
@@ -339,26 +342,9 @@ public class UITexturePicker extends UIElement implements IImportPathProvider, I
 
         this.preview.add(leftIcons, rightIcons, this.multiList);
 
-        /* Right file navigator */
-        int navX = PAD + COLUMN + GAP;
+        this.picker.full(this.navigator);
+        this.navigator.add(this.picker);
 
-        this.navigator.relative(this).x(navX).y(columnsTop).w(1F, -navX - PAD).h(1F, -columnsTop - PAD);
-
-        /* Breadcrumb starts PAD down so it lines up with the top of the preview box opposite it */
-        int bcTop = PAD;
-        int searchTop = bcTop + 16 + GAP;
-        int pickerTop = searchTop + BAR + GAP;
-
-        /* +2 so the breadcrumb text lines up with the file list's icons below it */
-        this.breadcrumb.relative(this.navigator).x(4).y(bcTop).w(1F, -4).h(16);
-        this.recursive.relative(this.navigator).x(1F).y(searchTop).wh(BAR, BAR).anchorX(1F);
-        this.search.relative(this.navigator).x(0).y(searchTop).wTo(this.recursive.area).h(BAR);
-        this.picker.relative(this.navigator).x(0).y(pickerTop).w(1F).h(1F, -pickerTop);
-
-        /* recursive must be added before search: search.wTo(recursive.area) needs it resolved first */
-        this.navigator.add(this.breadcrumb, this.recursive, this.search, this.picker);
-
-        /* The multi-skin layer editor opens over the navigator, with a back icon top-left */
         this.editor.full(this.navigator).x(0, 0);
         this.editorBack.relative(this.navigator).x(PAD).y(PAD).wh(BAR, BAR);
     }
@@ -373,7 +359,7 @@ public class UITexturePicker extends UIElement implements IImportPathProvider, I
     {
         this.close.removeFromParent();
         this.eventPropagataion(EventPropagation.PASS);
-        this.text.wTo(this.area, 1F, -PAD);
+        this.search.wTo(this.area, 1F, -PAD);
 
         this.canBeClosed = false;
 
@@ -527,21 +513,28 @@ public class UITexturePicker extends UIElement implements IImportPathProvider, I
     @Override
     public void accept(Path path, WatchDogEvent event)
     {
+        Link link = BBSMod.getProvider().getLink(path.toFile());
+
+        if (link == null)
+        {
+            return;
+        }
+
+        this.tree.reloadParent(link);
+
         if (this.picker.flat)
         {
             return;
         }
 
-        File folder = BBSMod.getProvider().getFile(this.picker.path);
-
-        if (folder == null)
+        if (event == WatchDogEvent.DELETED && UILinkFolderTree.contains(link, this.picker.path))
         {
+            this.picker.setPath(link.parent(), false);
+
             return;
         }
 
-        File changed = path.toFile();
-
-        if (folder.equals(changed) || folder.equals(changed.getParentFile()))
+        if (UILinkFolderTree.sameFolder(this.picker.path, link) || UILinkFolderTree.sameFolder(this.picker.path, link.parent()))
         {
             this.picker.reload();
         }
@@ -595,6 +588,7 @@ public class UITexturePicker extends UIElement implements IImportPathProvider, I
 
         this.preview.setVisible(browsing);
         this.navigator.setVisible(browsing && !this.editor.isVisible());
+        this.tree.setVisible(browsing);
         this.editorBack.setVisible(browsing && this.editor.isVisible());
     }
 
@@ -613,6 +607,11 @@ public class UITexturePicker extends UIElement implements IImportPathProvider, I
         if (this.breadcrumb != null)
         {
             this.breadcrumb.setPath(this.picker.path);
+        }
+
+        if (this.tree != null)
+        {
+            this.tree.selectPath(this.picker.path);
         }
 
         this.applySearchFilter();
@@ -700,11 +699,17 @@ public class UITexturePicker extends UIElement implements IImportPathProvider, I
     {
         this.current = link;
 
-        this.text.setText(link == null ? "" : link.toString());
-        this.text.textbox.moveCursorToStart();
+        if (link == null)
+        {
+            Link root = this.tree == null ? null : this.tree.firstRootLink();
 
-        this.picker.setPath(link == null ? null : link.parent());
-        this.picker.setCurrent(link, scroll);
+            this.picker.setPath(root, false);
+        }
+        else
+        {
+            this.picker.setPath(link.parent());
+            this.picker.setCurrent(link, scroll);
+        }
     }
 
     protected void selectLink(Link link)
@@ -746,13 +751,11 @@ public class UITexturePicker extends UIElement implements IImportPathProvider, I
         else
         {
             this.picker.setCurrent(link);
-            this.text.setText(link == null ? "" : link.toString());
         }
     }
 
-    /* Search modes: the search icon is highlighted while the list shows a flat result (recursive or
-     * global). Ctrl+E toggles recursive on/off, Ctrl+F toggles global on/off; browsing a folder
-     * leaves either. */
+    /* Search modes: Ctrl+E toggles recursive on/off, Ctrl+F toggles global on/off. Browsing a
+     * folder leaves either. */
 
     private void toggleRecursive()
     {
@@ -894,6 +897,10 @@ public class UITexturePicker extends UIElement implements IImportPathProvider, I
 
             return true;
         }
+        else if (this.tree.isVisible() && this.tree.area.isInside(context) && this.tree.navigateArrows(context))
+        {
+            return true;
+        }
         else if (this.picker.navigateArrows(context))
         {
             return true;
@@ -945,7 +952,11 @@ public class UITexturePicker extends UIElement implements IImportPathProvider, I
     {
         context.batcher.box(this.area.x, this.area.y, this.area.ex(), this.area.ey(), BBSColors.a75());
 
-        /* Both columns are raised panels on the base backdrop, for contrast/structure */
+        if (this.tree.isVisible())
+        {
+            context.batcher.box(this.tree.area.x, this.tree.area.y, this.tree.area.ex(), this.tree.area.ey(), BBSColors.a50());
+        }
+
         if (this.navigator.isVisible())
         {
             context.batcher.box(this.navigator.area.x, this.navigator.area.y, this.navigator.area.ex(), this.navigator.area.ey(), BBSColors.a50());

@@ -23,6 +23,7 @@ public class UIFileLinkList extends UIList<UIFileLinkList.FileLink>
     public Consumer<Link> fileCallback;
     public Link path = new Link("", "");
     public Predicate<Link> filter;
+    public boolean parentEntry = true;
 
     /** When true the list shows a flat search result (recursive/global) rendered as "filename - path". */
     public boolean flat;
@@ -55,6 +56,13 @@ public class UIFileLinkList extends UIList<UIFileLinkList.FileLink>
     public UIFileLinkList filter(Predicate<Link> filter)
     {
         this.filter = filter;
+
+        return this;
+    }
+
+    public UIFileLinkList parentEntry(boolean parentEntry)
+    {
+        this.parentEntry = parentEntry;
 
         return this;
     }
@@ -142,12 +150,16 @@ public class UIFileLinkList extends UIList<UIFileLinkList.FileLink>
 
             this.path = link;
 
-            FileLink parent = link.path.isEmpty()
-                ? new FileLink("..", new Link("", ""), true)
-                : new FileLink("..", new Link(link.source, StringUtils.parentPath(link.path)), true);
-
             this.clear();
-            this.add(parent);
+
+            if (this.parentEntry)
+            {
+                FileLink parent = link.path.isEmpty()
+                    ? new FileLink("..", new Link("", ""), true)
+                    : new FileLink("..", new Link(link.source, StringUtils.parentPath(link.path)), true);
+
+                this.add(parent);
+            }
 
             for (Link l : links)
             {
