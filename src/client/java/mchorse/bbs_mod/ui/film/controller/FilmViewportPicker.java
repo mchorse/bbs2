@@ -129,7 +129,7 @@ public class FilmViewportPicker implements GizmoViewport
 
     /**
      * Whether the film viewport gizmo edits the replay's own placement (position + yaw)
-     * rather than a form bone/anchor: the Entity properties tab is up, we're in replay
+     * rather than a form bone/anchor: the replay properties tab is up, we're in replay
      * mode, and a scene entity exists. It takes priority over the form gizmo.
      */
     public boolean isEntityGizmo()

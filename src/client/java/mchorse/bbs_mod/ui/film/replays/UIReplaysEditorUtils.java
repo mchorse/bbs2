@@ -991,7 +991,7 @@ public class UIReplaysEditorUtils
 
         if (panel.getController().isEntityGizmo())
         {
-            UIPropTransform entityTransform = panel.parameters.entityProperties.getGizmoTransform();
+            UIPropTransform entityTransform = panel.parameters.replayProperties.getGizmoTransform();
             GizmoDrag entityDrag = GizmoDrag.fromRenderedGizmo(panel.getCamera(), panel.preview.getViewport());
 
             return Gizmo.INSTANCE.start(stencilIndex, context.mouseX, context.mouseY, entityTransform, entityDrag);

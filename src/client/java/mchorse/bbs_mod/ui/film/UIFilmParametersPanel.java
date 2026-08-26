@@ -8,7 +8,6 @@ import mchorse.bbs_mod.ui.UIKeys;
 import mchorse.bbs_mod.ui.framework.elements.input.keyframes.UIKeyframeSheet;
 import mchorse.bbs_mod.ui.film.clips.UIClip;
 import mchorse.bbs_mod.ui.film.replays.UIFilmFormEditor;
-import mchorse.bbs_mod.ui.film.replays.UIReplayEntityProperties;
 import mchorse.bbs_mod.ui.film.replays.UIReplayPropertiesPanel;
 import mchorse.bbs_mod.ui.forms.editors.UIForms;
 import mchorse.bbs_mod.ui.forms.editors.forms.UIForm;
@@ -30,7 +29,6 @@ public class UIFilmParametersPanel extends UIElement
 
     public UIFilmPropertiesPanel filmProperties;
     public UIReplayPropertiesPanel replayProperties;
-    public UIReplayEntityProperties entityProperties;
     public UIFilmFormEditor formEditor;
 
     /** Body-part hierarchy navigator (surfaces as a tab when the form has parts). */
@@ -57,7 +55,6 @@ public class UIFilmParametersPanel extends UIElement
         this.filmPanel = filmPanel;
         this.filmProperties = filmProperties;
         this.replayProperties = replayProperties;
-        this.entityProperties = new UIReplayEntityProperties(filmPanel);
         this.formEditor = new UIFilmFormEditor(filmPanel);
         this.partsList = new UIForms((entries) ->
         {
@@ -256,7 +253,7 @@ public class UIFilmParametersPanel extends UIElement
         this.reconcile();
         this.filmPanel.activatePropertiesPanel();
 
-        this.tabs.setPanel(replay.getDisplayProperties().contains(sheet.property) ? this.replayProperties : this.entityProperties);
+        this.tabs.setPanel(this.replayProperties);
         this.resize();
     }
 
@@ -269,7 +266,7 @@ public class UIFilmParametersPanel extends UIElement
 
     public boolean isEntityTabActive()
     {
-        return this.tabs.view == this.entityProperties;
+        return this.tabs.view == this.replayProperties;
     }
 
     @Override
@@ -324,7 +321,6 @@ public class UIFilmParametersPanel extends UIElement
         if (this.replayMode && this.replay != null)
         {
             this.tabs.registerPanel(this.replayProperties, UIKeys.FILM_PROPERTIES_TAB_REPLAY, Icons.PROPERTIES);
-            this.tabs.registerPanel(this.entityProperties, UIKeys.FILM_PROPERTIES_TAB_ENTITY, Icons.PLAYER);
 
             /* Body-part navigator: the form hierarchy as a tab, so any sub-form can be
              * dived into (viewport picking only reaches visible, pickable geometry) */
