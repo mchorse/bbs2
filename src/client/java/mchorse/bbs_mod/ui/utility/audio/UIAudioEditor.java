@@ -22,11 +22,13 @@ import mchorse.bbs_mod.ui.framework.elements.input.UIColor;
 import mchorse.bbs_mod.ui.utils.Area;
 import mchorse.bbs_mod.ui.utils.Scale;
 import mchorse.bbs_mod.ui.utils.ScrollDirection;
+import mchorse.bbs_mod.ui.utils.UIUtils;
 import mchorse.bbs_mod.ui.utils.context.UICrudContextMenu;
 import mchorse.bbs_mod.ui.utils.icons.Icons;
 import mchorse.bbs_mod.utils.MathUtils;
 import mchorse.bbs_mod.utils.StringUtils;
 import mchorse.bbs_mod.utils.colors.Colors;
+import mchorse.bbs_mod.utils.undo.UndoManager;
 
 import java.io.File;
 import java.util.ArrayList;
@@ -56,9 +58,22 @@ public class UIAudioEditor extends UIElement
     private ColorCode dragged;
     private ColorCode current;
 
+    private UndoManager<UIAudioEditor> undos = new UndoManager<>();
+    private AudioEditorUndo.State pending;
+
     public UIAudioEditor()
     {
-        this.color = new UIColor((c) -> this.current.color = c);
+        this.color = new UIColor((c) ->
+        {
+            if (this.current == null)
+            {
+                return;
+            }
+
+            this.beginEdit();
+            this.current.color = c;
+            this.endEdit(true);
+        });
         this.color.relative(this).x(1F, -10).y(1F, -10).wh(80, 20).anchor(1F, 1F);
 
         this.context((menu) ->
@@ -74,18 +89,22 @@ public class UIAudioEditor extends UIElement
             UICrudContextMenu crud = UICrudContextMenu.attach(bar)
                 .add(UIKeys.AUDIO_CONTEXT_ADD, () ->
                 {
+                    this.beginEdit();
                     ColorCode code = this.createNewCode();
 
                     this.colorCodes.add(code);
                     this.setCurrent(code);
+                    this.endEdit(false);
                 });
 
             if (this.current != null)
             {
                 crud.remove(UIKeys.AUDIO_CONTEXT_REMOVE, () ->
                 {
+                    this.beginEdit();
                     this.colorCodes.remove(this.current);
                     this.setCurrent(null);
+                    this.endEdit(false);
                 });
             }
 
@@ -156,8 +175,111 @@ public class UIAudioEditor extends UIElement
         }
     }
 
+    public void undo()
+    {
+        if (!this.isEditing())
+        {
+            return;
+        }
+
+        this.endEdit(false);
+
+        if (this.undos.undo(this))
+        {
+            UIUtils.playClick();
+        }
+    }
+
+    public void redo()
+    {
+        if (!this.isEditing())
+        {
+            return;
+        }
+
+        this.endEdit(false);
+
+        if (this.undos.redo(this))
+        {
+            UIUtils.playClick();
+        }
+    }
+
+    public void applyUndo(AudioEditorUndo undo, boolean redo)
+    {
+        AudioEditorUndo.State state = undo.getState(redo);
+
+        this.colorCodes.clear();
+
+        for (ColorCode code : state.codes)
+        {
+            this.colorCodes.add(code.copy());
+        }
+
+        this.setCurrent(state.current >= 0 && state.current < this.colorCodes.size() ? this.colorCodes.get(state.current) : null);
+
+        if (state.wave != null && state.wave != this.wave)
+        {
+            try
+            {
+                this.writeWave(state.wave);
+            }
+            catch (Exception e)
+            {
+                e.printStackTrace();
+            }
+
+            this.loadWave(state.wave, state.cursor, false);
+            BBSModClient.getSounds().deleteSound(this.audio);
+        }
+    }
+
+    private void beginEdit()
+    {
+        if (this.pending == null)
+        {
+            this.pending = this.capture();
+        }
+    }
+
+    private void endEdit(boolean mergeable)
+    {
+        if (this.pending == null)
+        {
+            return;
+        }
+
+        AudioEditorUndo undo = new AudioEditorUndo(this.pending, this.capture(), mergeable);
+
+        this.pending = null;
+
+        if (!undo.isEmpty())
+        {
+            this.undos.pushUndo(undo);
+        }
+    }
+
+    private AudioEditorUndo.State capture()
+    {
+        List<ColorCode> codes = new ArrayList<>();
+
+        for (ColorCode code : this.colorCodes)
+        {
+            codes.add(code.copy());
+        }
+
+        return new AudioEditorUndo.State(
+            codes,
+            this.wave,
+            this.player == null ? 0F : this.player.getPlaybackPosition(),
+            this.colorCodes.indexOf(this.current)
+        );
+    }
+
     public void setup(Link audio)
     {
+        this.undos = new UndoManager<>();
+        this.pending = null;
         this.colorCodes.clear();
         this.setCurrent(null);
         this.delete();
@@ -220,12 +342,15 @@ public class UIAudioEditor extends UIElement
         Wave result = this.wave.insert(recorded, this.insertAt);
         float inserted = result.getDuration() - oldDuration;
 
+        this.beginEdit();
+
         try
         {
             this.writeWave(result);
         }
         catch (Exception e)
         {
+            this.pending = null;
             e.printStackTrace();
 
             return;
@@ -234,6 +359,7 @@ public class UIAudioEditor extends UIElement
         this.shiftColorCodes(this.insertAt, inserted);
         this.loadWave(result, this.insertAt + inserted, false);
         BBSModClient.getSounds().deleteSound(this.audio);
+        this.endEdit(false);
     }
 
     private void shiftColorCodes(float cursor, float duration)
@@ -334,6 +460,7 @@ public class UIAudioEditor extends UIElement
             {
                 if (Window.isCtrlPressed())
                 {
+                    this.beginEdit();
                     this.dragged = this.createNewCode();
 
                     this.colorCodes.add(this.dragged);
@@ -348,6 +475,7 @@ public class UIAudioEditor extends UIElement
 
                     if (codeArea.isInside(context))
                     {
+                        this.beginEdit();
                         this.dragging = this.getColorCodeHandle(context, codeArea);
 
                         return true;
@@ -361,7 +489,7 @@ public class UIAudioEditor extends UIElement
                     if (codeArea.isInside(context))
                     {
                         this.setCurrent(code);
-
+                        this.beginEdit();
                         this.dragging = this.getColorCodeHandle(context, codeArea);
 
                         return true;
@@ -392,6 +520,7 @@ public class UIAudioEditor extends UIElement
         this.dragged = null;
         this.navigating = false;
         this.dragging = -2;
+        this.endEdit(false);
 
         return super.subMouseReleased(context);
     }

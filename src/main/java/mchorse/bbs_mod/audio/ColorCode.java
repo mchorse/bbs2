@@ -12,6 +12,17 @@ public class ColorCode implements IDataSerializable<ListType>
     public ColorCode()
     {}
 
+    public ColorCode copy()
+    {
+        ColorCode code = new ColorCode();
+
+        code.start = this.start;
+        code.end = this.end;
+        code.color = this.color;
+
+        return code;
+    }
+
     public boolean isInside(float time)
     {
         return time >= this.start && time < this.end;

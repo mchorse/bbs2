@@ -12,8 +12,10 @@ import mchorse.bbs_mod.ui.framework.elements.buttons.UIIcon;
 import mchorse.bbs_mod.ui.framework.elements.overlay.UIOverlay;
 import mchorse.bbs_mod.ui.framework.elements.overlay.UISoundOverlayPanel;
 import mchorse.bbs_mod.ui.utils.icons.Icons;
+import mchorse.bbs_mod.ui.utils.undo.IUIUndoProvider;
+import mchorse.bbs_mod.ui.utils.undo.UIUndoKeys;
 
-public class UIAudioEditorPanel extends UIDashboardPanel
+public class UIAudioEditorPanel extends UIDashboardPanel implements IUIUndoProvider
 {
     public UIIcon pickAudio;
     public UIIcon plause;
@@ -46,12 +48,25 @@ public class UIAudioEditorPanel extends UIDashboardPanel
         this.setupTopBarActions(this.plause, this.saveColors, this.pickAudio);
 
         this.add(this.audioEditor);
+        this.add(new UIUndoKeys(this, UIKeys.AUDIO_TITLE).full(this));
 
         this.openAudio(null);
 
         this.keys().register(Keys.PLAUSE, this.audioEditor::togglePlayback);
         this.keys().register(Keys.SAVE, this::saveColors);
         this.keys().register(Keys.OPEN_DATA_MANAGER, this.pickAudio::clickItself);
+    }
+
+    @Override
+    public void undo()
+    {
+        this.audioEditor.undo();
+    }
+
+    @Override
+    public void redo()
+    {
+        this.audioEditor.redo();
     }
 
     private void openAudio(Link link)
