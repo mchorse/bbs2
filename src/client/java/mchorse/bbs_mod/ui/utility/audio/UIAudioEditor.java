@@ -221,10 +221,6 @@ public class UIAudioEditor extends UIElement
             this.player.play();
             this.player.pause();
         }
-        else if (this.player.isPlaying())
-        {
-            this.player.pause();
-        }
 
         this.player.setPlaybackPosition(time);
     }

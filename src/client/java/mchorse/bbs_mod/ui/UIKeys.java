@@ -687,7 +687,6 @@ public class UIKeys
     public static final IKey GENERAL_DUPE = L10n.lang("bbs.ui.dupe");
     public static final IKey GENERAL_EDIT = L10n.lang("bbs.ui.edit");
     public static final IKey GENERAL_ERROR = L10n.lang("bbs.ui.error");
-    public static final IKey GENERAL_EXPORT = L10n.lang("bbs.ui.export");
     public static final IKey GENERAL_FFMPEG_CHECKSUM = L10n.lang("bbs.ui.ffmpeg.checksum");
     public static final IKey GENERAL_FFMPEG_DESCRIPTION = L10n.lang("bbs.ui.ffmpeg.description");
     public static final IKey GENERAL_FFMPEG_DESCRIPTION_UNIX = L10n.lang("bbs.ui.ffmpeg.description_unix");
@@ -1241,9 +1240,6 @@ public class UIKeys
     public static final IKey TEXTURES_DOWNLOAD_URL = L10n.lang("bbs.ui.textures.download.url");
     public static final IKey TEXTURES_ERASER_OPACITY = L10n.lang("bbs.ui.textures.eraser_opacity");
     public static final IKey TEXTURES_EXPORT_OVERLAY_ERROR = L10n.lang("bbs.ui.textures.export_overlay.error");
-    public static final IKey TEXTURES_EXPORT_OVERLAY_OPEN_FOLDER = L10n.lang("bbs.ui.textures.export_overlay.open_folder");
-    public static final IKey TEXTURES_EXPORT_OVERLAY_SUCCESS = L10n.lang("bbs.ui.textures.export_overlay.success");
-    public static final IKey TEXTURES_EXPORT_OVERLAY_TITLE = L10n.lang("bbs.ui.textures.export_overlay.title");
     public static final IKey TEXTURES_EXTRACT_FRAMES_EXTRACT = L10n.lang("bbs.ui.textures.export_frames.extract");
     public static final IKey TEXTURES_EXTRACT_FRAMES_FRAMES = L10n.lang("bbs.ui.textures.export_frames.frames");
     public static final IKey TEXTURES_EXTRACT_FRAMES_RESOLUTION = L10n.lang("bbs.ui.textures.export_frames.resolution");
