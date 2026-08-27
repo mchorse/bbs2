@@ -20,8 +20,10 @@ import mchorse.bbs_mod.ui.film.UIClips;
 import mchorse.bbs_mod.ui.film.audio.UIAudioRecorder;
 import mchorse.bbs_mod.ui.framework.UIContext;
 import mchorse.bbs_mod.ui.framework.elements.UIElement;
+import mchorse.bbs_mod.ui.framework.elements.context.UIColorContextMenu;
 import mchorse.bbs_mod.ui.framework.elements.context.UISimpleBarContextMenu;
-import mchorse.bbs_mod.ui.framework.elements.input.UIColor;
+import mchorse.bbs_mod.ui.framework.elements.events.UIRemovedEvent;
+import mchorse.bbs_mod.ui.framework.elements.input.color.UIColorPicker;
 import mchorse.bbs_mod.ui.framework.elements.overlay.UINumberOverlayPanel;
 import mchorse.bbs_mod.ui.framework.elements.overlay.UIOverlay;
 import mchorse.bbs_mod.ui.utils.Area;
@@ -40,11 +42,10 @@ import java.io.File;
 public class UIAudioEditor extends UIElement
 {
     private static final Area AREA = new Area();
+    private static final Area COLOR_ICON = new Area();
 
     private static Wave clipboard;
     private static double lastGain = 0D;
-
-    public UIColor color;
 
     private Link audio;
     private Wave wave;
@@ -68,6 +69,7 @@ public class UIAudioEditor extends UIElement
 
     private ColorCode dragged;
     private ColorCode current;
+    private UIColorPicker picker;
 
     private UndoManager<UIAudioEditor> undos = new UndoManager<>();
     private AudioEditorUndo.State pending;
@@ -75,18 +77,6 @@ public class UIAudioEditor extends UIElement
     public UIAudioEditor()
     {
         this.waveformHeight = BBSSettings.audioWaveformHeight.get() * 2;
-        this.color = new UIColor((c) ->
-        {
-            if (this.current == null)
-            {
-                return;
-            }
-
-            this.beginEdit();
-            this.current.color = c;
-            this.endEdit(true);
-        });
-        this.color.relative(this).x(1F, -10).y(1F, -10).wh(80, 20).anchor(1F, 1F);
 
         this.context((menu) ->
         {
@@ -128,6 +118,7 @@ public class UIAudioEditor extends UIElement
 
             if (this.current != null)
             {
+                bar.icon(Icons.COLOR, this::openColorMenu).tooltip(UIKeys.AUDIO_CONTEXT_COLOR);
                 crud.remove(UIKeys.AUDIO_CONTEXT_REMOVE, () ->
                 {
                     this.beginEdit();
@@ -147,8 +138,6 @@ public class UIAudioEditor extends UIElement
         this.keys().register(Keys.AUDIO_GAIN, this::promptGain).inside().active(this::hasSelection).category(UIKeys.AUDIO_TITLE);
         this.keys().register(Keys.AUDIO_FADE_IN, () -> this.fade(true)).inside().active(this::hasSelection).category(UIKeys.AUDIO_TITLE);
         this.keys().register(Keys.AUDIO_FADE_OUT, () -> this.fade(false)).inside().active(this::hasSelection).category(UIKeys.AUDIO_TITLE);
-
-        this.add(this.color);
     }
 
     public boolean isEditing()
@@ -434,16 +423,79 @@ public class UIAudioEditor extends UIElement
         return true;
     }
 
+    private void openColorMenu()
+    {
+        if (this.current == null)
+        {
+            return;
+        }
+
+        this.closeColorPicker();
+        this.beginEdit();
+
+        UIColorContextMenu menu = new UIColorContextMenu(UIColorContextMenu.PRESETS, this.current.color, (color) ->
+        {
+            if (this.current == null || color == null)
+            {
+                return;
+            }
+
+            this.current.color = color.getRGBColor();
+        });
+
+        menu.getEvents().register(UIRemovedEvent.class, (e) -> this.endEdit(false));
+        this.getContext().replaceContextMenu(menu);
+    }
+
+    private void openColorPicker(ColorCode code)
+    {
+        if (code == null)
+        {
+            return;
+        }
+
+        this.closeColorPicker();
+        this.setCurrent(code);
+        this.beginEdit();
+
+        UIContext context = this.getContext();
+
+        this.picker = new UIColorPicker((c) ->
+        {
+            if (this.current != null)
+            {
+                this.current.color = c;
+            }
+        });
+        this.picker.setColor(code.color);
+        this.picker.getEvents().register(UIRemovedEvent.class, (e) ->
+        {
+            this.endEdit(false);
+            this.picker = null;
+        });
+
+        context.menu.overlay.add(this.picker);
+        this.picker.setup(context.mouseX(), context.mouseY());
+        this.picker.bounds(context.menu.main, 2);
+        this.picker.resize();
+    }
+
+    private void closeColorPicker()
+    {
+        if (this.picker != null)
+        {
+            this.picker.removeFromParent();
+        }
+    }
+
     private void setCurrent(ColorCode code)
     {
-        this.current = code;
-
-        this.color.setVisible(code != null);
-
-        if (code != null)
+        if (this.current != code)
         {
-            this.color.setColor(code.color);
+            this.closeColorPicker();
         }
+
+        this.current = code;
     }
 
     public void undo()
@@ -708,6 +760,13 @@ public class UIAudioEditor extends UIElement
                     {
                         Area codeArea = this.getColorCodeArea(this.current);
 
+                        if (this.getColorIconArea(codeArea).isInside(context))
+                        {
+                            this.openColorPicker(this.current);
+
+                            return true;
+                        }
+
                         if (codeArea.isInside(context))
                         {
                             this.beginEdit();
@@ -947,6 +1006,14 @@ public class UIAudioEditor extends UIElement
             {
                 context.batcher.icon(Icons.CLIP_HANLDE_RIGHT, Colors.WHITE, codeArea.ex(), codeArea.y + 10, 1F, 0.5F);
             }
+
+            if (this.dragging == -2 && this.dragged == null && !Window.isShiftPressed() && !Window.isCtrlPressed() && codeArea.isInside(context))
+            {
+                Area icon = this.getColorIconArea(codeArea);
+                float iconAlpha = icon.isInside(context) ? 0.75F : 0.5F;
+
+                context.batcher.icon(Icons.COLOR, Colors.setA(Colors.WHITE, iconAlpha), icon.x, icon.y);
+            }
         }
     }
 
@@ -960,6 +1027,18 @@ public class UIAudioEditor extends UIElement
         );
 
         return AREA;
+    }
+
+    private Area getColorIconArea(Area codeArea)
+    {
+        COLOR_ICON.set(
+            codeArea.mx() - Icons.COLOR.w / 2,
+            codeArea.my() - Icons.COLOR.h / 2,
+            Icons.COLOR.w,
+            Icons.COLOR.h
+        );
+
+        return COLOR_ICON;
     }
 
     private int getColorCodeHandle(UIContext context, Area area)

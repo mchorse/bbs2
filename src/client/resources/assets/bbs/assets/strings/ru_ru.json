@@ -307,6 +307,7 @@
 	"bbs.ui.actions.item.velocity": "Скорость предмета",
 	"bbs.ui.add": "Добавить",
 	"bbs.ui.audio_editor.context.add": "Добавить цветовой код",
+	"bbs.ui.audio_editor.context.color": "Цвет",
 	"bbs.ui.audio_editor.context.delete": "Удалить сэмплы",
 	"bbs.ui.audio_editor.context.fade_in": "Плавное появление",
 	"bbs.ui.audio_editor.context.fade_out": "Плавное затухание",
