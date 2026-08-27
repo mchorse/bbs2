@@ -42,6 +42,7 @@ public class UIAudioEditor extends UIElement
     private static final Area AREA = new Area();
 
     private static Wave clipboard;
+    private static double lastGain = 0D;
 
     public UIColor color;
 
@@ -99,6 +100,9 @@ public class UIAudioEditor extends UIElement
 
             if (this.hasSelection())
             {
+                menu.action(Icons.GRAPH, UIKeys.AUDIO_CONTEXT_GAIN, this::promptGain);
+                menu.action(Icons.IN, UIKeys.AUDIO_CONTEXT_FADE_IN, () -> this.fade(true));
+                menu.action(Icons.OUT, UIKeys.AUDIO_CONTEXT_FADE_OUT, () -> this.fade(false));
                 menu.action(Icons.REMOVE, UIKeys.AUDIO_CONTEXT_DELETE, Colors.RED, this::deleteSelection);
             }
 
@@ -140,6 +144,9 @@ public class UIAudioEditor extends UIElement
         this.keys().register(Keys.PASTE, this::paste).inside().active(() -> clipboard != null && this.isEditing()).category(UIKeys.AUDIO_TITLE);
         this.keys().register(Keys.DELETE, this::deleteSelection).inside().active(this::hasSelection).category(UIKeys.AUDIO_TITLE);
         this.keys().register(Keys.DESELECT, this::clearSelection).inside().active(this::hasSelection).category(UIKeys.AUDIO_TITLE);
+        this.keys().register(Keys.AUDIO_GAIN, this::promptGain).inside().active(this::hasSelection).category(UIKeys.AUDIO_TITLE);
+        this.keys().register(Keys.AUDIO_FADE_IN, () -> this.fade(true)).inside().active(this::hasSelection).category(UIKeys.AUDIO_TITLE);
+        this.keys().register(Keys.AUDIO_FADE_OUT, () -> this.fade(false)).inside().active(this::hasSelection).category(UIKeys.AUDIO_TITLE);
 
         this.add(this.color);
     }
@@ -275,6 +282,53 @@ public class UIAudioEditor extends UIElement
         this.colorCodes.shift(at, inserted);
         this.selectStart = at;
         this.selectEnd = at + inserted;
+        this.endEdit(false);
+    }
+
+    private void promptGain()
+    {
+        if (this.wave == null || this.audio == null || !this.hasSelection())
+        {
+            return;
+        }
+
+        UINumberOverlayPanel panel = new UINumberOverlayPanel(UIKeys.AUDIO_CONTEXT_GAIN, UIKeys.AUDIO_CONTEXT_GAIN_DESCRIPTION, (n) ->
+        {
+            lastGain = n;
+
+            float linear = (float) Math.pow(10D, n / 20D);
+
+            this.applySelection(this.wave.gain(this.selectionFrom(), this.selectionTo(), linear, linear));
+        });
+
+        panel.value.limit(-60D, 24D).values(1D, 0.1D, 6D).setValue(lastGain);
+        UIOverlay.addOverlay(this.getContext(), panel);
+    }
+
+    private void fade(boolean fadeIn)
+    {
+        if (this.wave == null || this.audio == null || !this.hasSelection())
+        {
+            return;
+        }
+
+        float from = this.selectionFrom();
+        float to = this.selectionTo();
+
+        this.applySelection(fadeIn ? this.wave.gain(from, to, 0F, 1F) : this.wave.gain(from, to, 1F, 0F));
+    }
+
+    private void applySelection(Wave result)
+    {
+        float cursor = this.player == null ? 0F : this.player.getPlaybackPosition();
+
+        this.beginEdit();
+
+        if (!this.writeAndReload(result, cursor))
+        {
+            return;
+        }
+
         this.endEdit(false);
     }
 

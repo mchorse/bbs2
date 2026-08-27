@@ -38,6 +38,10 @@ public class UIKeys
     public static final IKey ACTIONS_ITEM_VELOCITY = L10n.lang("bbs.ui.actions.item.velocity");
     public static final IKey AUDIO_CONTEXT_ADD = L10n.lang("bbs.ui.audio_editor.context.add");
     public static final IKey AUDIO_CONTEXT_DELETE = L10n.lang("bbs.ui.audio_editor.context.delete");
+    public static final IKey AUDIO_CONTEXT_FADE_IN = L10n.lang("bbs.ui.audio_editor.context.fade_in");
+    public static final IKey AUDIO_CONTEXT_FADE_OUT = L10n.lang("bbs.ui.audio_editor.context.fade_out");
+    public static final IKey AUDIO_CONTEXT_GAIN = L10n.lang("bbs.ui.audio_editor.context.gain");
+    public static final IKey AUDIO_CONTEXT_GAIN_DESCRIPTION = L10n.lang("bbs.ui.audio_editor.context.gain-description");
     public static final IKey AUDIO_CONTEXT_INSERT_SILENCE = L10n.lang("bbs.ui.audio_editor.context.insert_silence");
     public static final IKey AUDIO_CONTEXT_INSERT_SILENCE_DESCRIPTION = L10n.lang("bbs.ui.audio_editor.context.insert_silence-description");
     public static final IKey AUDIO_CONTEXT_REMOVE = L10n.lang("bbs.ui.audio_editor.context.remove");

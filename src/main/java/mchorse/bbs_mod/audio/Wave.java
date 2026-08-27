@@ -548,6 +548,61 @@ public class Wave
         return wave;
     }
 
+    public Wave gain(float fromSeconds, float toSeconds, float startGain, float endGain)
+    {
+        Wave dest = this.getBytesPerSample() == 2 ? this : this.convertTo16();
+        int start = dest.bytesAt(fromSeconds);
+        int end = dest.bytesAt(toSeconds);
+
+        if (end < start)
+        {
+            int tmp = start;
+
+            start = end;
+            end = tmp;
+        }
+
+        if (end <= start)
+        {
+            return dest;
+        }
+
+        byte[] data = new byte[dest.data.length];
+        int frame = dest.numChannels * dest.getBytesPerSample();
+        int span = end - start;
+
+        System.arraycopy(dest.data, 0, data, 0, dest.data.length);
+
+        for (int i = start; i < end; i += frame)
+        {
+            float t = span <= frame ? 0F : (i - start) / (float) span;
+            float g = startGain + (endGain - startGain) * t;
+
+            for (int c = 0; c < dest.numChannels; c++)
+            {
+                int idx = i + c * 2;
+
+                if (idx + 1 >= end)
+                {
+                    break;
+                }
+
+                int sample = (short) ((data[idx] & 0xFF) | (data[idx + 1] << 8));
+                int scaled = Math.round(sample * g);
+
+                scaled = MathUtils.clamp(scaled, Short.MIN_VALUE, Short.MAX_VALUE);
+                data[idx] = (byte) scaled;
+                data[idx + 1] = (byte) (scaled >> 8);
+            }
+        }
+
+        Wave wave = new Wave(dest.audioFormat, dest.numChannels, dest.sampleRate, dest.byteRate, dest.blockAlign, dest.bitsPerSample, data);
+
+        wave.lists = dest.lists;
+
+        return wave;
+    }
+
     private int bytesAt(float time)
     {
         int frame = this.numChannels * this.getBytesPerSample();
