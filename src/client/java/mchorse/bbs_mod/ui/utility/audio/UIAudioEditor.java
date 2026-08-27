@@ -74,7 +74,7 @@ public class UIAudioEditor extends UIElement
 
     public UIAudioEditor()
     {
-        this.waveformHeight = BBSSettings.audioWaveformHeight.get();
+        this.waveformHeight = BBSSettings.audioWaveformHeight.get() * 2;
         this.color = new UIColor((c) ->
         {
             if (this.current == null)
@@ -795,7 +795,7 @@ public class UIAudioEditor extends UIElement
             {
                 if (Window.isCtrlPressed())
                 {
-                    int step = Window.isShiftPressed() ? 10 : 4;
+                    int step = Window.isShiftPressed() ? 20 : 8;
                     int max = Math.max(8, this.area.h);
 
                     this.waveformHeight = MathUtils.clamp(this.waveformHeight + (int) Math.copySign(step, context.mouseWheel), 8, max);
