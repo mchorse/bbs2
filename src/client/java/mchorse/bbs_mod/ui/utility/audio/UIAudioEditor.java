@@ -1,5 +1,6 @@
 package mchorse.bbs_mod.ui.utility.audio;
 
+import mchorse.bbs_mod.BBSColors;
 import mchorse.bbs_mod.BBSMod;
 import mchorse.bbs_mod.BBSModClient;
 import mchorse.bbs_mod.BBSSettings;
@@ -58,6 +59,7 @@ public class UIAudioEditor extends UIElement
     private SoundPlayer player;
 
     private Scale scale = new Scale(this.area, ScrollDirection.HORIZONTAL);
+    private int waveformHeight;
 
     private boolean navigating;
     private int dragging = -2;
@@ -71,6 +73,7 @@ public class UIAudioEditor extends UIElement
 
     public UIAudioEditor()
     {
+        this.waveformHeight = BBSSettings.audioWaveformHeight.get();
         this.color = new UIColor((c) ->
         {
             if (this.current == null)
@@ -590,7 +593,7 @@ public class UIAudioEditor extends UIElement
 
         this.wave = wave;
         this.waveform = new Waveform();
-        this.waveform.generate(wave, null, BBSSettings.audioWaveformDensity.get(), BBSSettings.audioWaveformHeight.get());
+        this.waveform.populateEditor(wave, BBSSettings.audioWaveformHeight.get());
         this.buffer = new SoundBuffer(null, wave, this.waveform);
         this.player = new SoundPlayer(this.buffer);
 
@@ -736,7 +739,17 @@ public class UIAudioEditor extends UIElement
         {
             if (context.mouseWheel != 0D)
             {
-                this.scale.zoomAnchor(Scale.getAnchorX(context, this.area), Math.copySign(this.scale.getZoomFactor(), context.mouseWheel));
+                if (Window.isCtrlPressed())
+                {
+                    int step = Window.isShiftPressed() ? 10 : 4;
+                    int max = Math.max(8, this.area.h);
+
+                    this.waveformHeight = MathUtils.clamp(this.waveformHeight + (int) Math.copySign(step, context.mouseWheel), 8, max);
+                }
+                else
+                {
+                    this.scale.zoomAnchor(Scale.getAnchorX(context, this.area), Math.copySign(this.scale.getZoomFactor(), context.mouseWheel));
+                }
             }
 
             return true;
@@ -802,20 +815,39 @@ public class UIAudioEditor extends UIElement
 
     private void renderAudio(UIContext context)
     {
+        context.batcher.clip(this.area, context);
+        this.area.render(context.batcher, BBSColors.a75());
+
+        int leftEdge = (int) this.scale.to(0D);
+        int rightEdge = this.wave == null ? leftEdge : (int) this.scale.to(this.wave.getDuration());
+
+        if (leftEdge > this.area.x)
+        {
+            context.batcher.box(this.area.x, this.area.y, Math.min(leftEdge, this.area.ex()), this.area.ey(), BBSColors.a50());
+        }
+
+        if (rightEdge < this.area.ex())
+        {
+            context.batcher.box(Math.max(rightEdge, this.area.x), this.area.y, this.area.ex(), this.area.ey(), BBSColors.a50());
+        }
+
         if (this.waveform == null)
         {
+            context.batcher.unclip(context);
+
             return;
         }
 
         float time = this.player.getPlaybackPosition();
         int cursorX = (int) this.scale.to(time);
-        int x = (int) this.scale.to(0D);
-        int y = this.area.my(this.waveform.getHeight());
-        int x2 = (int) this.scale.to(this.waveform.getDuration());
+        int y = this.area.my(this.waveformHeight);
+        int x1 = Math.max(this.area.x, leftEdge);
+        int x2 = Math.min(this.area.ex(), rightEdge);
 
-        context.batcher.clip(this.area, context);
-
-        this.waveform.render(context.batcher, Colors.WHITE, x, y, x2 - x, this.waveform.getHeight(), 0F, this.waveform.getDuration());
+        if (x2 > x1)
+        {
+            this.waveform.renderView(context.batcher, this.wave, Colors.WHITE, x1, y, x2 - x1, this.waveformHeight, (float) this.scale.from(x1), (float) this.scale.from(x2));
+        }
 
         if (this.hasSelection())
         {
@@ -870,11 +902,11 @@ public class UIAudioEditor extends UIElement
 
     private Area getColorCodeArea(ColorCode code)
     {
-        int y = this.area.my(this.waveform.getHeight());
+        int y = this.area.my(this.waveformHeight);
 
         AREA.set(
             (int) this.scale.to(code.start), y,
-            (int) (this.scale.to(code.end) - this.scale.to(code.start)), this.waveform.getHeight()
+            (int) (this.scale.to(code.end) - this.scale.to(code.start)), this.waveformHeight
         );
 
         return AREA;
