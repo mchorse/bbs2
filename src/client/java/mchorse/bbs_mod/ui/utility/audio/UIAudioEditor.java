@@ -13,6 +13,7 @@ import mchorse.bbs_mod.audio.Waveform;
 import mchorse.bbs_mod.audio.wav.WaveWriter;
 import mchorse.bbs_mod.graphics.window.Window;
 import mchorse.bbs_mod.resources.Link;
+import mchorse.bbs_mod.ui.Keys;
 import mchorse.bbs_mod.ui.UIKeys;
 import mchorse.bbs_mod.ui.film.UIClips;
 import mchorse.bbs_mod.ui.film.audio.UIAudioRecorder;
@@ -20,6 +21,8 @@ import mchorse.bbs_mod.ui.framework.UIContext;
 import mchorse.bbs_mod.ui.framework.elements.UIElement;
 import mchorse.bbs_mod.ui.framework.elements.context.UISimpleBarContextMenu;
 import mchorse.bbs_mod.ui.framework.elements.input.UIColor;
+import mchorse.bbs_mod.ui.framework.elements.overlay.UINumberOverlayPanel;
+import mchorse.bbs_mod.ui.framework.elements.overlay.UIOverlay;
 import mchorse.bbs_mod.ui.utils.Area;
 import mchorse.bbs_mod.ui.utils.Scale;
 import mchorse.bbs_mod.ui.utils.ScrollDirection;
@@ -37,6 +40,8 @@ public class UIAudioEditor extends UIElement
 {
     private static final Area AREA = new Area();
 
+    private static Wave clipboard;
+
     public UIColor color;
 
     private Link audio;
@@ -44,6 +49,10 @@ public class UIAudioEditor extends UIElement
     private Waveform waveform;
     private ColorCodes colorCodes = new ColorCodes();
     private float insertAt;
+    private float selectAnchor;
+    private float selectStart = -1F;
+    private float selectEnd = -1F;
+    private int selectClickX;
 
     private SoundBuffer buffer;
     private SoundPlayer player;
@@ -83,8 +92,25 @@ public class UIAudioEditor extends UIElement
             }
 
             menu.action(Icons.MICROPHONE, UIKeys.CAMERA_TIMELINE_CONTEXT_RECORD_MICROPHONE, this::record);
+            menu.action(Icons.SOUND, UIKeys.AUDIO_CONTEXT_INSERT_SILENCE, this::insertSilence);
+
+            if (this.hasSelection())
+            {
+                menu.action(Icons.REMOVE, UIKeys.AUDIO_CONTEXT_DELETE, Colors.RED, this::deleteSelection);
+            }
 
             UISimpleBarContextMenu bar = new UISimpleBarContextMenu();
+
+            if (this.hasSelection())
+            {
+                bar.icon(Icons.COPY, this::copy).tooltip(UIKeys.GENERAL_COPY);
+            }
+
+            if (clipboard != null)
+            {
+                bar.icon(Icons.PASTE, this::paste).tooltip(UIKeys.GENERAL_PASTE);
+            }
+
             UICrudContextMenu crud = UICrudContextMenu.attach(bar)
                 .add(UIKeys.AUDIO_CONTEXT_ADD, () ->
                 {
@@ -106,6 +132,11 @@ public class UIAudioEditor extends UIElement
 
             menu.custom(bar);
         });
+
+        this.keys().register(Keys.COPY, this::copy).inside().active(this::hasSelection).category(UIKeys.AUDIO_TITLE);
+        this.keys().register(Keys.PASTE, this::paste).inside().active(() -> clipboard != null && this.isEditing()).category(UIKeys.AUDIO_TITLE);
+        this.keys().register(Keys.DELETE, this::deleteSelection).inside().active(this::hasSelection).category(UIKeys.AUDIO_TITLE);
+        this.keys().register(Keys.DESELECT, this::clearSelection).inside().active(this::hasSelection).category(UIKeys.AUDIO_TITLE);
 
         this.add(this.color);
     }
@@ -145,6 +176,209 @@ public class UIAudioEditor extends UIElement
     public ColorCodes getColorCodes()
     {
         return this.colorCodes;
+    }
+
+    private boolean hasSelection()
+    {
+        return this.selectStart >= 0F && Math.abs(this.selectEnd - this.selectStart) > 0.001F;
+    }
+
+    private float selectionFrom()
+    {
+        return Math.min(this.selectStart, this.selectEnd);
+    }
+
+    private float selectionTo()
+    {
+        return Math.max(this.selectStart, this.selectEnd);
+    }
+
+    private void clearSelection()
+    {
+        this.selectStart = -1F;
+        this.selectEnd = -1F;
+    }
+
+    private void scrubTo(float time)
+    {
+        if (this.player == null)
+        {
+            return;
+        }
+
+        if (this.player.isStopped())
+        {
+            this.player.play();
+            this.player.pause();
+        }
+        else if (this.player.isPlaying())
+        {
+            this.player.pause();
+        }
+
+        this.player.setPlaybackPosition(time);
+    }
+
+    private void copy()
+    {
+        if (this.wave == null || !this.hasSelection())
+        {
+            return;
+        }
+
+        Wave excerpt = this.wave.excerpt(this.selectionFrom(), this.selectionTo());
+
+        if (excerpt.data.length > 0)
+        {
+            clipboard = excerpt;
+        }
+    }
+
+    private void paste()
+    {
+        if (this.wave == null || this.audio == null || clipboard == null || clipboard.data.length == 0)
+        {
+            return;
+        }
+
+        float at = this.hasSelection() ? this.selectionFrom() : (this.player == null ? 0F : this.player.getPlaybackPosition());
+        float to = this.hasSelection() ? this.selectionTo() : at;
+        boolean replace = this.hasSelection();
+        Wave result = this.wave;
+
+        this.beginEdit();
+
+        if (replace)
+        {
+            result = result.remove(at, to);
+        }
+
+        float oldDuration = result.getDuration();
+
+        result = result.insert(clipboard, at);
+
+        float inserted = result.getDuration() - oldDuration;
+
+        if (!this.writeAndReload(result, at + inserted))
+        {
+            return;
+        }
+
+        if (replace)
+        {
+            this.colorCodes.delete(at, to);
+        }
+
+        this.colorCodes.shift(at, inserted);
+        this.selectStart = at;
+        this.selectEnd = at + inserted;
+        this.endEdit(false);
+    }
+
+    private void deleteSelection()
+    {
+        if (this.wave == null || this.audio == null || !this.hasSelection())
+        {
+            return;
+        }
+
+        float from = this.selectionFrom();
+        float to = this.selectionTo();
+
+        this.beginEdit();
+
+        if (!this.writeAndReload(this.wave.remove(from, to), from))
+        {
+            return;
+        }
+
+        this.colorCodes.delete(from, to);
+        this.clearSelection();
+        this.endEdit(false);
+    }
+
+    private void insertSilence()
+    {
+        if (this.wave == null || this.audio == null)
+        {
+            return;
+        }
+
+        if (this.hasSelection())
+        {
+            this.replaceSelectionWithSilence();
+
+            return;
+        }
+
+        UINumberOverlayPanel panel = new UINumberOverlayPanel(UIKeys.AUDIO_CONTEXT_INSERT_SILENCE, UIKeys.AUDIO_CONTEXT_INSERT_SILENCE_DESCRIPTION, (n) ->
+        {
+            this.insertSilenceAt(this.player == null ? 0F : this.player.getPlaybackPosition(), n.floatValue());
+        });
+
+        panel.value.limit(0.01D, 3600D).values(1D, 0.1D, 0.5D).setValue(1D);
+        UIOverlay.addOverlay(this.getContext(), panel);
+    }
+
+    private void replaceSelectionWithSilence()
+    {
+        float from = this.selectionFrom();
+        float to = this.selectionTo();
+        float duration = to - from;
+
+        if (duration <= 0F)
+        {
+            return;
+        }
+
+        this.beginEdit();
+
+        Wave result = this.wave.remove(from, to).insert(this.wave.silence(duration), from);
+
+        if (!this.writeAndReload(result, from))
+        {
+            return;
+        }
+
+        this.endEdit(false);
+    }
+
+    private void insertSilenceAt(float at, float duration)
+    {
+        if (this.wave == null || this.audio == null || duration <= 0F)
+        {
+            return;
+        }
+
+        this.beginEdit();
+
+        if (!this.writeAndReload(this.wave.insert(this.wave.silence(duration), at), at))
+        {
+            return;
+        }
+
+        this.colorCodes.shift(at, duration);
+        this.endEdit(false);
+    }
+
+    private boolean writeAndReload(Wave result, float cursor)
+    {
+        try
+        {
+            this.writeWave(result);
+        }
+        catch (Exception e)
+        {
+            this.pending = null;
+            e.printStackTrace();
+
+            return false;
+        }
+
+        this.loadWave(result, cursor, false);
+        BBSModClient.getSounds().deleteSound(this.audio);
+
+        return true;
     }
 
     private void setCurrent(ColorCode code)
@@ -195,6 +429,7 @@ public class UIAudioEditor extends UIElement
 
         this.colorCodes.set(state.codes);
         this.setCurrent(state.current >= 0 && state.current < this.colorCodes.size() ? this.colorCodes.get(state.current) : null);
+        this.clearSelection();
 
         if (state.wave != null && state.wave != this.wave)
         {
@@ -253,6 +488,7 @@ public class UIAudioEditor extends UIElement
         this.pending = null;
         this.colorCodes.clear();
         this.setCurrent(null);
+        this.clearSelection();
         this.delete();
 
         if (audio == null)
@@ -314,21 +550,13 @@ public class UIAudioEditor extends UIElement
 
         this.beginEdit();
 
-        try
+        if (!this.writeAndReload(result, this.insertAt + inserted))
         {
-            this.writeWave(result);
-        }
-        catch (Exception e)
-        {
-            this.pending = null;
-            e.printStackTrace();
-
             return;
         }
 
         this.colorCodes.shift(this.insertAt, inserted);
-        this.loadWave(result, this.insertAt + inserted, false);
-        BBSModClient.getSounds().deleteSound(this.audio);
+        this.clearSelection();
         this.endEdit(false);
     }
 
@@ -421,38 +649,51 @@ public class UIAudioEditor extends UIElement
                     return true;
                 }
 
-                if (this.current != null)
+                if (!Window.isShiftPressed())
                 {
-                    Area codeArea = this.getColorCodeArea(this.current);
-
-                    if (codeArea.isInside(context))
+                    if (this.current != null)
                     {
-                        this.beginEdit();
-                        this.dragging = this.getColorCodeHandle(context, codeArea);
+                        Area codeArea = this.getColorCodeArea(this.current);
 
-                        return true;
+                        if (codeArea.isInside(context))
+                        {
+                            this.beginEdit();
+                            this.dragging = this.getColorCodeHandle(context, codeArea);
+
+                            return true;
+                        }
+                    }
+
+                    for (ColorCode code : this.colorCodes)
+                    {
+                        Area codeArea = this.getColorCodeArea(code);
+
+                        if (codeArea.isInside(context))
+                        {
+                            this.setCurrent(code);
+                            this.beginEdit();
+                            this.dragging = this.getColorCodeHandle(context, codeArea);
+
+                            return true;
+                        }
                     }
                 }
 
-                for (ColorCode code : this.colorCodes)
+                float time = (float) this.scale.from(context.mouseX);
+
+                this.setCurrent(null);
+
+                if (Window.isShiftPressed())
                 {
-                    Area codeArea = this.getColorCodeArea(code);
-
-                    if (codeArea.isInside(context))
-                    {
-                        this.setCurrent(code);
-                        this.beginEdit();
-                        this.dragging = this.getColorCodeHandle(context, codeArea);
-
-                        return true;
-                    }
+                    this.dragging = -3;
+                    this.selectAnchor = time;
+                    this.selectClickX = context.mouseX;
+                    this.scrubTo(time);
                 }
-
-                this.dragging = -1;
-
-                if (this.player != null)
+                else
                 {
-                    this.player.setPlaybackPosition((float) this.scale.from(context.mouseX));
+                    this.dragging = -1;
+                    this.scrubTo(time);
                 }
             }
             else if (context.mouseButton == 2)
@@ -469,6 +710,17 @@ public class UIAudioEditor extends UIElement
     @Override
     protected boolean subMouseReleased(UIContext context)
     {
+        if (this.dragging == -3)
+        {
+            float min = 2F / (float) this.scale.getZoom();
+            boolean noMove = Math.abs(context.mouseX - this.selectClickX) < 2;
+
+            if (noMove || !this.hasSelection() || Math.abs(this.selectEnd - this.selectStart) < min)
+            {
+                this.clearSelection();
+            }
+        }
+
         this.dragged = null;
         this.navigating = false;
         this.dragging = -2;
@@ -527,9 +779,21 @@ public class UIAudioEditor extends UIElement
                 if (this.dragging == 0 || this.dragging == 1) this.current.start = MathUtils.clamp(this.current.start + offset, 0, this.current.end - 6F / zoom);
                 if (this.dragging == 0 || this.dragging == 2) this.current.end = MathUtils.clamp(this.current.end + offset, this.current.start + 6F / zoom, Float.MAX_VALUE);
             }
-            else if (this.dragging == -1 && this.player != null)
+            else if (this.dragging == -1)
             {
-                this.player.setPlaybackPosition((float) this.scale.from(context.mouseX));
+                this.scrubTo((float) this.scale.from(context.mouseX));
+            }
+            else if (this.dragging == -3)
+            {
+                float time = (float) this.scale.from(context.mouseX);
+
+                if (this.wave != null)
+                {
+                    time = MathUtils.clamp(time, 0F, this.wave.getDuration());
+                }
+
+                this.selectStart = this.selectAnchor;
+                this.selectEnd = time;
             }
         }
 
@@ -552,6 +816,11 @@ public class UIAudioEditor extends UIElement
         context.batcher.clip(this.area, context);
 
         this.waveform.render(context.batcher, Colors.WHITE, x, y, x2 - x, this.waveform.getHeight(), 0F, this.waveform.getDuration());
+
+        if (this.hasSelection())
+        {
+            UIClips.renderLoopingRegion(context, (int) this.scale.to(this.selectionFrom()), (int) this.scale.to(this.selectionTo()), this.area.y, this.area.ey(), this.area, 1F);
+        }
 
         for (ColorCode code : this.colorCodes)
         {

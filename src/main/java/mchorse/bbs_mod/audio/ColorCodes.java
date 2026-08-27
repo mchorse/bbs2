@@ -81,6 +81,60 @@ public class ColorCodes implements IDataSerializable<ListType>, Iterable<ColorCo
         }
     }
 
+    public void delete(float from, float to)
+    {
+        float start = Math.min(from, to);
+        float end = Math.max(from, to);
+        float duration = end - start;
+
+        if (duration <= 0F)
+        {
+            return;
+        }
+
+        Iterator<ColorCode> it = this.codes.iterator();
+
+        while (it.hasNext())
+        {
+            ColorCode code = it.next();
+
+            if (code.end <= start)
+            {
+                continue;
+            }
+
+            if (code.start >= end)
+            {
+                code.start -= duration;
+                code.end -= duration;
+            }
+            else if (code.start >= start && code.end <= end)
+            {
+                it.remove();
+
+                continue;
+            }
+            else if (code.start < start && code.end > end)
+            {
+                code.end -= duration;
+            }
+            else if (code.start < start)
+            {
+                code.end = start;
+            }
+            else
+            {
+                code.start = start;
+                code.end -= duration;
+            }
+
+            if (code.end <= code.start)
+            {
+                it.remove();
+            }
+        }
+    }
+
     public ColorCode add(ColorCode code)
     {
         this.codes.add(code);
