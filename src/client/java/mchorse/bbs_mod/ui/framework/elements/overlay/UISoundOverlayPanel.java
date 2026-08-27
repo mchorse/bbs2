@@ -6,7 +6,7 @@ import mchorse.bbs_mod.BBSColors;
 import mchorse.bbs_mod.BBSSettings;
 import mchorse.bbs_mod.audio.AudioCacheManager;
 import mchorse.bbs_mod.audio.AudioReader;
-import mchorse.bbs_mod.audio.ColorCode;
+import mchorse.bbs_mod.audio.ColorCodes;
 import mchorse.bbs_mod.audio.SoundLikeManager;
 import mchorse.bbs_mod.audio.SoundLikeManager.LikedSound;
 import mchorse.bbs_mod.audio.SoundManager;
@@ -427,7 +427,7 @@ public class UISoundOverlayPanel extends UIStringOverlayPanel
 
             if (wave != null)
             {
-                List<ColorCode> colorCodes = link != null ? sounds.readColorCodes(link) : new ArrayList<>();
+                ColorCodes colorCodes = link != null ? sounds.readColorCodes(link) : new ColorCodes();
 
                 if (wave.getBytesPerSample() > 2)
                 {

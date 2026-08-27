@@ -5,6 +5,7 @@ import mchorse.bbs_mod.BBSModClient;
 import mchorse.bbs_mod.BBSSettings;
 import mchorse.bbs_mod.audio.AudioReader;
 import mchorse.bbs_mod.audio.ColorCode;
+import mchorse.bbs_mod.audio.ColorCodes;
 import mchorse.bbs_mod.audio.SoundBuffer;
 import mchorse.bbs_mod.audio.SoundPlayer;
 import mchorse.bbs_mod.audio.Wave;
@@ -31,8 +32,6 @@ import mchorse.bbs_mod.utils.colors.Colors;
 import mchorse.bbs_mod.utils.undo.UndoManager;
 
 import java.io.File;
-import java.util.ArrayList;
-import java.util.List;
 
 public class UIAudioEditor extends UIElement
 {
@@ -43,7 +42,7 @@ public class UIAudioEditor extends UIElement
     private Link audio;
     private Wave wave;
     private Waveform waveform;
-    private List<ColorCode> colorCodes = new ArrayList<>();
+    private ColorCodes colorCodes = new ColorCodes();
     private float insertAt;
 
     private SoundBuffer buffer;
@@ -90,10 +89,7 @@ public class UIAudioEditor extends UIElement
                 .add(UIKeys.AUDIO_CONTEXT_ADD, () ->
                 {
                     this.beginEdit();
-                    ColorCode code = this.createNewCode();
-
-                    this.colorCodes.add(code);
-                    this.setCurrent(code);
+                    this.setCurrent(this.colorCodes.add((float) this.scale.from(this.getContext().mouseX)));
                     this.endEdit(false);
                 });
 
@@ -112,18 +108,6 @@ public class UIAudioEditor extends UIElement
         });
 
         this.add(this.color);
-    }
-
-    private ColorCode createNewCode()
-    {
-        float time = (float) this.scale.from(this.getContext().mouseX);
-        ColorCode code = new ColorCode();
-
-        code.start = time;
-        code.end = time + 0.3F;
-        code.color = Colors.HSVtoRGB((float) Math.random(), 1F, 1F).getRGBColor();
-
-        return code;
     }
 
     public boolean isEditing()
@@ -158,7 +142,7 @@ public class UIAudioEditor extends UIElement
         return this.audio;
     }
 
-    public List<ColorCode> getColorCodes()
+    public ColorCodes getColorCodes()
     {
         return this.colorCodes;
     }
@@ -209,13 +193,7 @@ public class UIAudioEditor extends UIElement
     {
         AudioEditorUndo.State state = undo.getState(redo);
 
-        this.colorCodes.clear();
-
-        for (ColorCode code : state.codes)
-        {
-            this.colorCodes.add(code.copy());
-        }
-
+        this.colorCodes.set(state.codes);
         this.setCurrent(state.current >= 0 && state.current < this.colorCodes.size() ? this.colorCodes.get(state.current) : null);
 
         if (state.wave != null && state.wave != this.wave)
@@ -261,15 +239,8 @@ public class UIAudioEditor extends UIElement
 
     private AudioEditorUndo.State capture()
     {
-        List<ColorCode> codes = new ArrayList<>();
-
-        for (ColorCode code : this.colorCodes)
-        {
-            codes.add(code.copy());
-        }
-
         return new AudioEditorUndo.State(
-            codes,
+            this.colorCodes.copy(),
             this.wave,
             this.player == null ? 0F : this.player.getPlaybackPosition(),
             this.colorCodes.indexOf(this.current)
@@ -300,16 +271,15 @@ public class UIAudioEditor extends UIElement
                 wave = wave.convertTo16();
             }
 
-            List<ColorCode> colorCodes = BBSModClient.getSounds().readColorCodes(audio);
-
-            if (colorCodes == null)
-            {
-                colorCodes = new ArrayList<>();
-            }
+            ColorCodes colorCodes = BBSModClient.getSounds().readColorCodes(audio);
 
             this.audio = audio;
             this.loadWave(wave, 0F, true);
-            this.colorCodes.addAll(colorCodes);
+
+            if (colorCodes != null)
+            {
+                this.colorCodes.set(colorCodes);
+            }
 
             this.setCurrent(null);
         }
@@ -356,26 +326,10 @@ public class UIAudioEditor extends UIElement
             return;
         }
 
-        this.shiftColorCodes(this.insertAt, inserted);
+        this.colorCodes.shift(this.insertAt, inserted);
         this.loadWave(result, this.insertAt + inserted, false);
         BBSModClient.getSounds().deleteSound(this.audio);
         this.endEdit(false);
-    }
-
-    private void shiftColorCodes(float cursor, float duration)
-    {
-        for (ColorCode code : this.colorCodes)
-        {
-            if (code.start >= cursor)
-            {
-                code.start += duration;
-                code.end += duration;
-            }
-            else if (code.end > cursor)
-            {
-                code.end += duration;
-            }
-        }
     }
 
     private void writeWave(Wave wave) throws Exception
@@ -461,9 +415,7 @@ public class UIAudioEditor extends UIElement
                 if (Window.isCtrlPressed())
                 {
                     this.beginEdit();
-                    this.dragged = this.createNewCode();
-
-                    this.colorCodes.add(this.dragged);
+                    this.dragged = this.colorCodes.add((float) this.scale.from(this.getContext().mouseX));
                     this.setCurrent(this.dragged);
 
                     return true;

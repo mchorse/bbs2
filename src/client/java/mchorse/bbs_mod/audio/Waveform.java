@@ -23,7 +23,7 @@ public class Waveform
     private int pixelsPerSecond;
     private float duration;
 
-    public void generate(Wave data, List<ColorCode> colorCodes, int pixelsPerSecond, int height)
+    public void generate(Wave data, ColorCodes colorCodes, int pixelsPerSecond, int height)
     {
         if (data.getBytesPerSample() != 2)
         {
@@ -34,7 +34,7 @@ public class Waveform
         this.render(colorCodes);
     }
 
-    public void render(List<ColorCode> colorCodes)
+    public void render(ColorCodes colorCodes)
     {
         this.delete();
 
@@ -42,7 +42,7 @@ public class Waveform
         int count = (int) Math.ceil(this.w / (double) maxTextureSize);
         int offset = 0;
         float time = 0;
-        ColorCode code = this.getColorCode(colorCodes, time);
+        ColorCode code = colorCodes == null ? null : colorCodes.at(time);
         Color tmp = new Color();
 
         for (int t = 0; t < count; t++)
@@ -64,7 +64,7 @@ public class Waveform
                 boolean background = false;
 
                 if (code != null && !code.isInside(time)) code = null;
-                if (code == null) code = this.getColorCode(colorCodes, time);
+                if (code == null && colorCodes != null) code = colorCodes.at(time);
                 if (code != null)
                 {
                     color = Colors.setA(code.color, 1F);
@@ -104,24 +104,6 @@ public class Waveform
 
             offset += maxTextureSize;
         }
-    }
-
-    private ColorCode getColorCode(List<ColorCode> colorCodes, float time)
-    {
-        if (colorCodes == null)
-        {
-            return null;
-        }
-
-        for (ColorCode colorCode : colorCodes)
-        {
-            if (colorCode.isInside(time))
-            {
-                return colorCode;
-            }
-        }
-
-        return null;
     }
 
     public void populate(Wave data, int pixelsPerSecond, int height)

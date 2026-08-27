@@ -1,10 +1,8 @@
 package mchorse.bbs_mod.ui.utility.audio;
 
-import mchorse.bbs_mod.audio.ColorCode;
+import mchorse.bbs_mod.audio.ColorCodes;
 import mchorse.bbs_mod.audio.Wave;
 import mchorse.bbs_mod.utils.undo.IUndo;
-
-import java.util.List;
 
 public class AudioEditorUndo implements IUndo<UIAudioEditor>
 {
@@ -21,33 +19,12 @@ public class AudioEditorUndo implements IUndo<UIAudioEditor>
 
     public boolean isEmpty()
     {
-        return this.before.wave == this.after.wave && sameCodes(this.before.codes, this.after.codes);
+        return this.before.wave == this.after.wave && this.before.codes.matches(this.after.codes);
     }
 
     public State getState(boolean redo)
     {
         return redo ? this.after : this.before;
-    }
-
-    private static boolean sameCodes(List<ColorCode> a, List<ColorCode> b)
-    {
-        if (a.size() != b.size())
-        {
-            return false;
-        }
-
-        for (int i = 0; i < a.size(); i++)
-        {
-            ColorCode left = a.get(i);
-            ColorCode right = b.get(i);
-
-            if (left.start != right.start || left.end != right.end || left.color != right.color)
-            {
-                return false;
-            }
-        }
-
-        return true;
     }
 
     @Override
@@ -91,12 +68,12 @@ public class AudioEditorUndo implements IUndo<UIAudioEditor>
 
     public static class State
     {
-        public final List<ColorCode> codes;
+        public final ColorCodes codes;
         public final Wave wave;
         public final float cursor;
         public final int current;
 
-        public State(List<ColorCode> codes, Wave wave, float cursor, int current)
+        public State(ColorCodes codes, Wave wave, float cursor, int current)
         {
             this.codes = codes;
             this.wave = wave;
