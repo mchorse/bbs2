@@ -59,8 +59,11 @@ public class DamageControl
 
     public void restore()
     {
-        for (BlockCapture block : this.blocks)
+        /* Indexed: setBlockState/entity.remove can re-enter addBlock/addEntity. */
+        for (int i = 0; i < this.blocks.size(); i++)
         {
+            BlockCapture block = this.blocks.get(i);
+
             this.world.setBlockState(block.pos, block.lastState, 2);
 
             if (block.blockEntity != null)
@@ -71,8 +74,10 @@ public class DamageControl
             }
         }
 
-        for (Entity entity : this.entities)
+        for (int i = 0; i < this.entities.size(); i++)
         {
+            Entity entity = this.entities.get(i);
+
             if (!entity.isRemoved())
             {
                 entity.remove(Entity.RemovalReason.DISCARDED);
