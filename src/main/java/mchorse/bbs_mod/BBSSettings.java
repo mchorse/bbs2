@@ -244,8 +244,8 @@ public class BBSSettings
 
 		builder.category("transformation", Icons.SCALE);
 		gizmos = builder.getBoolean("gizmos", true);
-		axesScale = builder.getFloat("axes_scale", 3F, 0F, 10F);
-		axesThickness = builder.getFloat("axes_thickness", 0.5F, 0.25F, 3F);
+		axesScale = builder.getFloat("axes_scale", 1.5F, 0F, 10F);
+		axesThickness = builder.getFloat("axes_thickness", 0.6F, 0.25F, 3F);
 		axesKeepScreenSize = builder.getBoolean("axes_keep_screen_size", true);
 		gizmoElements = new ValueGizmoElements("gizmo_elements");
 		builder.register(gizmoElements);
