@@ -11,7 +11,8 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 @Mixin(RenderLayer.class)
 public class RenderLayerMixin
 {
-    @Inject(method = "draw", at = @At("HEAD"))
+    /* Before drawWithGlobalProgram: startDrawing() already bound the layer shader. */
+    @Inject(method = "draw", at = @At(value = "INVOKE", target = "Lnet/minecraft/client/render/BufferRenderer;drawWithGlobalProgram(Lnet/minecraft/client/render/BuiltBuffer;)V"))
     public void onDraw(BuiltBuffer buffer, CallbackInfo info)
     {
         CustomVertexConsumerProvider.drawLayer((RenderLayer) (Object) this);

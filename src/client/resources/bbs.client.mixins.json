@@ -24,6 +24,7 @@
         "KeyboardMixin",
         "ResourceReloadLoggerMixin",
         "RenderLayerMixin",
+        "BufferRendererMixin",
         "ClientWorldPropertiesMixin",
         "sodium.ColorAttributeMixin",
         "iris.EntityVertexMixin",
