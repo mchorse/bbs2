@@ -1,5 +1,8 @@
 package mchorse.bbs_mod.settings.values.misc;
 
+import mchorse.bbs_mod.data.DataStorageUtils;
+import mchorse.bbs_mod.data.types.BaseType;
+import mchorse.bbs_mod.data.types.ListType;
 import mchorse.bbs_mod.settings.values.core.ValueGroup;
 import mchorse.bbs_mod.settings.values.numeric.ValueFloat;
 import org.joml.Vector3f;
@@ -52,5 +55,35 @@ public class ValueVector3f extends ValueGroup
         this.x.resetToDefault();
         this.y.resetToDefault();
         this.z.resetToDefault();
+    }
+
+    /**
+     * Model config.json stores scale as {@code [x, y, z]}. Maps ({@code {x, y, z}})
+     * are still accepted so a group-shaped save still loads.
+     */
+    @Override
+    public BaseType toData()
+    {
+        return DataStorageUtils.vector3fToData(this.get());
+    }
+
+    @Override
+    public void fromData(BaseType data)
+    {
+        if (data.isList())
+        {
+            ListType list = data.asList();
+
+            if (list.size() >= 3)
+            {
+                this.x.fromData(list.get(0));
+                this.y.fromData(list.get(1));
+                this.z.fromData(list.get(2));
+            }
+
+            return;
+        }
+
+        super.fromData(data);
     }
 }

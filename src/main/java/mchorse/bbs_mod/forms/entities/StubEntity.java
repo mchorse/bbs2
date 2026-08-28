@@ -167,7 +167,14 @@ public class StubEntity implements IEntity
     @Override
     public float getHandSwingProgress(float tickDelta)
     {
-        return this.armSwing <= 0 ? 0F : 1F - (this.armSwing - tickDelta) / 6F;
+        if (this.armSwing <= 0)
+        {
+            return 0F;
+        }
+
+        /* Same tick as swingArm, including paused film (tickDelta 0), must already be > 0
+         * or procedural swipe / Animator detection never start. */
+        return MathHelper.clamp(1F - (this.armSwing - 1F - tickDelta) / 6F, 0F, 1F);
     }
 
     @Override

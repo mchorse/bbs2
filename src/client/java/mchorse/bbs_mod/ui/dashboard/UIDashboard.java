@@ -78,14 +78,20 @@ public class UIDashboard extends UIBaseMenu
         this.panels = new UIDashboardPanels();
         this.panels.getEvents().register(UIDashboardPanels.PanelEvent.class, (e) ->
         {
-            this.orbitUI.setControl(this.panels.isFlightSupported());
+            boolean flight = false;
 
             if (this.panels.panel instanceof IFlightSupported panel)
             {
                 this.orbit.setFovRoll(panel.supportsRollFOVControl());
+                flight = panel.startsInFlight();
             }
 
-            this.copyCurrentEntityCamera();
+            this.orbitUI.setControl(flight);
+
+            if (!(this.panels.panel instanceof UIFilmPanel))
+            {
+                this.copyCurrentEntityCamera();
+            }
         });
         this.panels.full(this.viewport);
         this.registerPanels();
