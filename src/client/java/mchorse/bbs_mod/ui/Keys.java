@@ -73,6 +73,11 @@ public class Keys
     public static final KeyCombo TOGGLE_DEBUG = new KeyCombo("toggle_debug", UIKeys.DASHBOARD_KEYS_TOGGLE_DEBUG, GLFW.GLFW_KEY_F5).categoryKey("dashboard");
     public static final KeyCombo TOGGLE_VISIBILITY = new KeyCombo("toggle", UIKeys.DASHBOARD_CONTEXT_TOGGLE_VISIBILITY, GLFW.GLFW_KEY_F1).categoryKey("dashboard");
 
+    /* Audio editor */
+    public static final KeyCombo AUDIO_GAIN = new KeyCombo("audio_gain", UIKeys.AUDIO_CONTEXT_GAIN, GLFW.GLFW_KEY_G, GLFW.GLFW_KEY_LEFT_CONTROL).categoryKey("audio");
+    public static final KeyCombo AUDIO_FADE_IN = new KeyCombo("audio_fade_in", UIKeys.AUDIO_CONTEXT_FADE_IN, GLFW.GLFW_KEY_F, GLFW.GLFW_KEY_LEFT_CONTROL).categoryKey("audio");
+    public static final KeyCombo AUDIO_FADE_OUT = new KeyCombo("audio_fade_out", UIKeys.AUDIO_CONTEXT_FADE_OUT, GLFW.GLFW_KEY_F, GLFW.GLFW_KEY_LEFT_SHIFT, GLFW.GLFW_KEY_LEFT_CONTROL).categoryKey("audio");
+
     /* Forms */
     public static final KeyCombo FORMS_FOCUS = new KeyCombo("focus", UIKeys.FORMS_LIST_CONTEXT_FOCUS, GLFW.GLFW_KEY_F, GLFW.GLFW_KEY_LEFT_CONTROL).categoryKey("forms");
     public static final KeyCombo FORMS_PICK = new KeyCombo("pick", UIKeys.GENERAL_PICK, GLFW.GLFW_KEY_P).categoryKey("forms");

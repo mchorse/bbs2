@@ -3,7 +3,6 @@ package mchorse.bbs_mod.audio;
 import mchorse.bbs_mod.BBSMod;
 import mchorse.bbs_mod.BBSSettings;
 import mchorse.bbs_mod.data.DataToString;
-import mchorse.bbs_mod.data.types.BaseType;
 import mchorse.bbs_mod.data.types.ListType;
 import mchorse.bbs_mod.resources.AssetProvider;
 import mchorse.bbs_mod.resources.Link;
@@ -72,7 +71,7 @@ public class SoundManager implements IWatchDogListener
         return null;
     }
 
-    public List<ColorCode> readColorCodes(Link link)
+    public ColorCodes readColorCodes(Link link)
     {
         try (InputStream stream = this.provider.getAsset(new Link(link.source, link.path + ".json")))
         {
@@ -81,20 +80,9 @@ public class SoundManager implements IWatchDogListener
 
             if (data != null && !data.isEmpty())
             {
-                List<ColorCode> colorCodes = new ArrayList<>();
+                ColorCodes colorCodes = new ColorCodes();
 
-                for (BaseType type : data)
-                {
-                    if (!type.isList())
-                    {
-                        continue;
-                    }
-
-                    ColorCode colorCode = new ColorCode();
-
-                    colorCode.fromData(type.asList());
-                    colorCodes.add(colorCode);
-                }
+                colorCodes.fromData(data);
 
                 if (!colorCodes.isEmpty())
                 {
@@ -108,22 +96,15 @@ public class SoundManager implements IWatchDogListener
         return null;
     }
 
-    public void saveColorCodes(Link link, List<ColorCode> colorCodes)
+    public void saveColorCodes(Link link, ColorCodes colorCodes)
     {
         File file = this.provider.getFile(link);
 
         if (file != null)
         {
-            ListType data = new ListType();
-
-            for (ColorCode color : colorCodes)
-            {
-                data.add(color.toData());
-            }
-
             try
             {
-                FIOUtils.writeText(file, DataToString.toString(data, true));
+                FIOUtils.writeText(file, DataToString.toString(colorCodes.toData(), true));
             }
             catch (IOException e)
             {

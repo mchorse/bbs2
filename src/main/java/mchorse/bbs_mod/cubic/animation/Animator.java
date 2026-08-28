@@ -279,22 +279,9 @@ public class Animator implements IAnimator
             this.jumpingCounter += 1;
         }
 
-        float handSwingProgress = target.getHandSwingProgress(0F);
-
-        if (handSwingProgress < this.prevHandSwing)
-        {
-            this.prevHandSwing = 0;
-        }
-
-        if (handSwingProgress > 0 && this.prevHandSwing == 0)
-        {
-            this.addAction(this.swipe);
-        }
-
         this.prevX = target.getX();
         this.prevZ = target.getZ();
         this.prevMY = velocity.y;
-        this.prevHandSwing = handSwingProgress;
 
         this.wasOnGround = target.isOnGround();
     }
@@ -360,6 +347,8 @@ public class Animator implements IAnimator
     @Override
     public void applyActions(IEntity target, IModelInstance armature, float transition)
     {
+        this.detectHandSwing(target);
+
         if (this.basePre != null)
         {
             this.basePre.apply(target, armature.getModel(), transition, 1F, false);
@@ -401,5 +390,27 @@ public class Animator implements IAnimator
         Animation animation = this.model.getAnimations().get(name);
 
         this.addAction(new ActionPlayback(animation, new ActionConfig(), false, -1));
+    }
+
+    private void detectHandSwing(IEntity target)
+    {
+        if (target == null)
+        {
+            return;
+        }
+
+        float handSwingProgress = target.getHandSwingProgress(0F);
+
+        if (handSwingProgress < this.prevHandSwing)
+        {
+            this.prevHandSwing = 0;
+        }
+
+        if (handSwingProgress > 0 && this.prevHandSwing == 0)
+        {
+            this.addAction(this.swipe);
+        }
+
+        this.prevHandSwing = handSwingProgress;
     }
 }

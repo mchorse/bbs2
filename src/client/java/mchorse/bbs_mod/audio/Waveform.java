@@ -14,6 +14,9 @@ import java.util.List;
 
 public class Waveform
 {
+    private static final int EDITOR_PEAK_RATE = 1000;
+    private static final int EDITOR_PEAK_MAX = 500000;
+
     public float[] average;
     public float[] maximum;
 
@@ -22,8 +25,9 @@ public class Waveform
     private int h;
     private int pixelsPerSecond;
     private float duration;
+    private final float[] range = new float[2];
 
-    public void generate(Wave data, List<ColorCode> colorCodes, int pixelsPerSecond, int height)
+    public void generate(Wave data, ColorCodes colorCodes, int pixelsPerSecond, int height)
     {
         if (data.getBytesPerSample() != 2)
         {
@@ -34,7 +38,7 @@ public class Waveform
         this.render(colorCodes);
     }
 
-    public void render(List<ColorCode> colorCodes)
+    public void render(ColorCodes colorCodes)
     {
         this.delete();
 
@@ -42,7 +46,7 @@ public class Waveform
         int count = (int) Math.ceil(this.w / (double) maxTextureSize);
         int offset = 0;
         float time = 0;
-        ColorCode code = this.getColorCode(colorCodes, time);
+        ColorCode code = colorCodes == null ? null : colorCodes.at(time);
         Color tmp = new Color();
 
         for (int t = 0; t < count; t++)
@@ -64,7 +68,7 @@ public class Waveform
                 boolean background = false;
 
                 if (code != null && !code.isInside(time)) code = null;
-                if (code == null) code = this.getColorCode(colorCodes, time);
+                if (code == null && colorCodes != null) code = colorCodes.at(time);
                 if (code != null)
                 {
                     color = Colors.setA(code.color, 1F);
@@ -106,22 +110,135 @@ public class Waveform
         }
     }
 
-    private ColorCode getColorCode(List<ColorCode> colorCodes, float time)
+    public void populateEditor(Wave data, int height)
     {
-        if (colorCodes == null)
+        float duration = data.getDuration();
+        int rate = EDITOR_PEAK_RATE;
+
+        if (duration > 0F && duration * rate > EDITOR_PEAK_MAX)
         {
-            return null;
+            rate = Math.max(20, (int) (EDITOR_PEAK_MAX / duration));
         }
 
-        for (ColorCode colorCode : colorCodes)
+        this.populate(data, rate, height);
+    }
+
+    public void renderView(Batcher2D batcher, Wave wave, int color, int x, int y, int w, int h, float startTime, float endTime)
+    {
+        if (w <= 0 || h <= 0 || this.average == null || this.w <= 0 || endTime <= startTime)
         {
-            if (colorCode.isInside(time))
+            return;
+        }
+
+        int mid = y + h / 2;
+        int avgColor = Colors.mulRGB(color, 0.8F);
+        float dt = (endTime - startTime) / w;
+        float bin = this.pixelsPerSecond > 0 ? 1F / this.pixelsPerSecond : dt;
+
+        for (int i = 0; i < w; i++)
+        {
+            float t0 = startTime + i * dt;
+            float t1 = t0 + dt;
+
+            if (t1 <= 0F || t0 >= this.duration)
             {
-                return colorCode;
+                continue;
+            }
+
+            t0 = Math.max(0F, t0);
+            t1 = Math.min(this.duration, t1);
+
+            if (wave != null && dt <= bin * 2F)
+            {
+                this.sampleWave(wave, t0, t1, this.range);
+            }
+            else
+            {
+                this.samplePeaks(t0, t1, this.range);
+            }
+
+            int maxHeight = (int) (this.range[1] * h);
+            int avgHeight = (int) (this.range[0] * (h - 1)) + 1;
+            int cx = x + i;
+
+            if (maxHeight > 0)
+            {
+                batcher.box(cx, mid - maxHeight / 2, cx + 1, mid + maxHeight / 2 + 1, color);
+            }
+
+            if (avgHeight > 0)
+            {
+                batcher.box(cx, mid - avgHeight / 2, cx + 1, mid + avgHeight / 2 + 1, avgColor);
             }
         }
+    }
 
-        return null;
+    private void samplePeaks(float t0, float t1, float[] out)
+    {
+        int b0 = Math.max(0, (int) (t0 * this.pixelsPerSecond));
+        int b1 = Math.min(this.w, (int) Math.ceil(t1 * this.pixelsPerSecond));
+
+        if (b1 <= b0)
+        {
+            b0 = Math.min(b0, this.w - 1);
+            b1 = b0 + 1;
+        }
+
+        float average = 0F;
+        float maximum = 0F;
+        int count = 0;
+
+        for (int i = b0; i < b1; i++)
+        {
+            average += this.average[i];
+            maximum = Math.max(maximum, this.maximum[i]);
+            count++;
+        }
+
+        out[0] = count > 0 ? average / count : 0F;
+        out[1] = maximum;
+    }
+
+    private void sampleWave(Wave data, float t0, float t1, float[] out)
+    {
+        int frame = data.numChannels * data.getBytesPerSample();
+        int start = (int) (t0 * data.sampleRate) * frame;
+        int end = (int) Math.ceil(t1 * data.sampleRate) * frame;
+
+        start = Math.max(0, Math.min(start, data.data.length));
+        end = Math.max(0, Math.min(end, data.data.length));
+
+        if (end <= start + 1)
+        {
+            end = Math.min(data.data.length, start + frame);
+        }
+
+        float average = 0F;
+        float maximum = 0F;
+        int count = 0;
+        int step = 2 * data.numChannels;
+
+        for (int j = start; j + 1 < end; j += step)
+        {
+            byte a = data.data[j];
+            byte b = data.data[j + 1];
+            float sample = a + (b << 8);
+
+            maximum = Math.max(maximum, Math.abs(sample));
+            average += Math.abs(sample);
+            count++;
+        }
+
+        if (count == 0)
+        {
+            out[0] = 0F;
+            out[1] = 0F;
+
+            return;
+        }
+
+        out[0] = average / count / (0xffff / 2);
+        out[1] = maximum / (0xffff / 2);
     }
 
     public void populate(Wave data, int pixelsPerSecond, int height)

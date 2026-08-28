@@ -1,6 +1,5 @@
 package mchorse.bbs_mod.ui.film.replays;
 
-import mchorse.bbs_mod.camera.Camera;
 import mchorse.bbs_mod.cubic.IModel;
 import mchorse.bbs_mod.cubic.ModelInstance;
 import mchorse.bbs_mod.cubic.data.animation.Animation;
@@ -17,7 +16,6 @@ import mchorse.bbs_mod.cubic.physics.PhysicsControl;
 import mchorse.bbs_mod.cubic.physics.PhysicsControls;
 import mchorse.bbs_mod.cubic.physics.WindControl;
 import mchorse.bbs_mod.data.types.MapType;
-import mchorse.bbs_mod.film.BaseFilmController;
 import mchorse.bbs_mod.film.Film;
 import mchorse.bbs_mod.film.replays.Replay;
 import mchorse.bbs_mod.film.replays.ReplayKeyframes;
@@ -69,8 +67,6 @@ import mchorse.bbs_mod.utils.keyframes.factories.KeyframeFactories;
 import mchorse.bbs_mod.utils.pose.Pose;
 import mchorse.bbs_mod.utils.pose.PoseTransform;
 import mchorse.bbs_mod.utils.pose.Transform;
-import org.joml.Matrix4f;
-import org.joml.Vector3f;
 
 import java.util.ArrayList;
 import java.util.Collections;
@@ -995,7 +991,7 @@ public class UIReplaysEditorUtils
 
         if (panel.getController().isEntityGizmo())
         {
-            UIPropTransform entityTransform = panel.parameters.entityProperties.getGizmoTransform();
+            UIPropTransform entityTransform = panel.parameters.replayProperties.getGizmoTransform();
             GizmoDrag entityDrag = GizmoDrag.fromRenderedGizmo(panel.getCamera(), panel.preview.getViewport());
 
             return Gizmo.INSTANCE.start(stencilIndex, context.mouseX, context.mouseY, entityTransform, entityDrag);
@@ -1226,11 +1222,8 @@ public class UIReplaysEditorUtils
      * Bake a model animation into the pose tree's per-bone tracks: every
      * sampled tick inserts a keyframe on each visible bone's track.
      */
-    public static void animationToBoneKeyframes(
-        UIKeyframeEditor keyframeEditor, Replay replay,
-        ModelForm modelForm, IEntity entity,
-        int tick, String animationKey, boolean onlyKeyframes, int length, int step
-    ) {
+    public static void animationToBoneKeyframes(UIKeyframeEditor keyframeEditor, Replay replay, ModelForm modelForm, IEntity entity, int tick, String animationKey, boolean onlyKeyframes, int length, int step)
+    {
         ModelInstance model = ModelFormRenderer.getModel(modelForm);
         Animation animation = model.animations.get(animationKey);
 
@@ -1294,39 +1287,6 @@ public class UIReplaysEditorUtils
         }
 
         keyframeEditor.view.getDopeSheet().pickSelected();
-    }
-
-    public static void animationToPoseKeyframes(
-        UIKeyframeEditor keyframeEditor, UIKeyframeSheet sheet,
-        ModelForm modelForm, IEntity entity,
-        int tick, String animationKey, boolean onlyKeyframes, int length, int step
-    ) {
-        ModelInstance model = ModelFormRenderer.getModel(modelForm);
-        Animation animation = model.animations.get(animationKey);
-
-        if (animation != null)
-        {
-            keyframeEditor.view.getDopeSheet().clearSelection();
-
-            if (onlyKeyframes)
-            {
-                List<Float> list = getTicks(animation);
-
-                for (float i : list)
-                {
-                    fillAnimationPose(sheet, i, model, entity, animation, tick);
-                }
-            }
-            else
-            {
-                for (int i = 0; i < length; i += step)
-                {
-                    fillAnimationPose(sheet, i, model, entity, animation, tick);
-                }
-            }
-
-            keyframeEditor.view.getDopeSheet().pickSelected();
-        }
     }
 
     private static List<Float> getTicks(Animation animation)

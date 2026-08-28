@@ -4,6 +4,7 @@ import mchorse.bbs_mod.data.types.MapType;
 import mchorse.bbs_mod.settings.SettingsBuilder;
 import mchorse.bbs_mod.settings.values.core.ValueLink;
 import mchorse.bbs_mod.settings.values.core.ValueString;
+import mchorse.bbs_mod.settings.values.core.ValueStringList;
 import mchorse.bbs_mod.settings.values.numeric.ValueBoolean;
 import mchorse.bbs_mod.settings.values.numeric.ValueFloat;
 import mchorse.bbs_mod.settings.values.numeric.ValueInt;
@@ -25,6 +26,7 @@ public class BBSSettings
 	public static final String DEFAULT_AUDIO_FFMPEG_ARGUMENTS = "-f rawvideo -pix_fmt bgr24 -s %WIDTH%x%HEIGHT% -r %FPS% -i - -i %AUDIO_TRACK% -vf %FILTERS% -c:v libx264 -preset ultrafast -tune zerolatency -qp 18 -pix_fmt yuv420p -c:a aac -b:a 128k -shortest %NAME%.mp4";
 
 	public static ValueColors favoriteColors;
+	public static ValueStringList textureFavorites;
 	public static ValueStringKeys disabledMorphFormCategories;
 	public static ValueSections sectionStates;
 	public static ValueLanguage language;
@@ -224,6 +226,9 @@ public class BBSSettings
 		editorTabBar = builder.getBoolean("tab_bar", true);
 		favoriteColors = new ValueColors("favorite_colors");
 		builder.register(favoriteColors);
+		textureFavorites = new ValueStringList("texture_favorites");
+		textureFavorites.invisible();
+		builder.register(textureFavorites);
 		disabledMorphFormCategories = new ValueStringKeys("disabled_morph_form_categories");
 		builder.register(disabledMorphFormCategories);
 		keyframeTooltip = builder.getBoolean("keyframe_tooltip", true);
@@ -239,8 +244,8 @@ public class BBSSettings
 
 		builder.category("transformation", Icons.SCALE);
 		gizmos = builder.getBoolean("gizmos", true);
-		axesScale = builder.getFloat("axes_scale", 3F, 0F, 10F);
-		axesThickness = builder.getFloat("axes_thickness", 0.5F, 0.25F, 3F);
+		axesScale = builder.getFloat("axes_scale", 1.5F, 0F, 10F);
+		axesThickness = builder.getFloat("axes_thickness", 0.6F, 0.25F, 3F);
 		axesKeepScreenSize = builder.getBoolean("axes_keep_screen_size", true);
 		gizmoElements = new ValueGizmoElements("gizmo_elements");
 		builder.register(gizmoElements);

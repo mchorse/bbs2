@@ -2093,18 +2093,32 @@ public class UIClips extends UIElement
         int minX = this.toGraphX(min);
         int maxX = this.toGraphX(max);
 
-        if (maxX >= this.area.x + 1 && minX < this.area.ex() - 1)
+        renderLoopingRegion(context, minX, maxX, y, this.area.ey(), this.area, BBSSettings.editorLoop.get() ? 1F : 0.4F);
+    }
+
+    public static void renderLoopingRegion(UIContext context, int minX, int maxX, int y, int ey, Area area, float alpha)
+    {
+        if (maxX < minX)
         {
-            minX = MathUtils.clamp(minX, this.area.x + 1, this.area.ex() - 1);
-            maxX = MathUtils.clamp(maxX, this.area.x + 1, this.area.ex() - 1);
+            int tmp = minX;
 
-            float alpha = BBSSettings.editorLoop.get() ? 1 : 0.4F;
-            int color = Colors.mulRGB(0xff88ffff, alpha);
-
-            context.batcher.gradientVBox(minX, y, maxX, this.area.ey(), Colors.mulRGB(0x0000ffff, alpha), Colors.mulRGB(0xaa0088ff, alpha));
-            context.batcher.box(minX, y, minX + 1, this.area.ey(), color);
-            context.batcher.box(maxX - 1, y, maxX, this.area.ey(), color);
+            minX = maxX;
+            maxX = tmp;
         }
+
+        if (maxX < area.x + 1 || minX >= area.ex() - 1)
+        {
+            return;
+        }
+
+        minX = MathUtils.clamp(minX, area.x + 1, area.ex() - 1);
+        maxX = MathUtils.clamp(maxX, area.x + 1, area.ex() - 1);
+
+        int color = Colors.mulRGB(0xff88ffff, alpha);
+
+        context.batcher.gradientVBox(minX, y, maxX, ey, Colors.mulRGB(0x0000ffff, alpha), Colors.mulRGB(0xaa0088ff, alpha));
+        context.batcher.box(minX, y, minX + 1, ey, color);
+        context.batcher.box(maxX - 1, y, maxX, ey, color);
     }
 
     private interface ClipTransformStrategy

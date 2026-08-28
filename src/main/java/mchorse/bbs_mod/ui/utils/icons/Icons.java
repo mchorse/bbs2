@@ -195,6 +195,7 @@ public class Icons
     public static final Icon ANCHOR = register(new Icon(ATLAS, "anchor", 128, 160));
     public static final Icon DISCORD = register(new Icon(ATLAS, "discord", 144, 160));
     public static final Icon COLLAPSE = register(new Icon(ATLAS, "collapse", 160, 160));
+    public static final Icon MICROPHONE = register(new Icon(ATLAS, "microphone", 176, 160));
 
     public static final Icon INTERP_LINEAR = register(new Icon(ATLAS, "interp_linear", 0, 192));
     public static final Icon INTERP_CONST = register(new Icon(ATLAS, "interp_const", 16, 192));

@@ -51,7 +51,8 @@ public class UIProcessReplaysOverlayPanel extends UIConfirmOverlayPanel
     private final UIStringList properties = new UIStringList(null)
     {
         @Override
-        protected void renderElementPart(UIContext context, String element, int i, int x, int y, boolean hover, boolean selected) {
+        protected void renderElementPart(UIContext context, String element, int i, int x, int y, boolean hover, boolean selected)
+        {
             int h = this.scroll.scrollItemSize;
             int color = UIReplaysEditor.getColor(element);
             Icon icon = UIReplaysEditor.getIcon(element);

@@ -17,7 +17,8 @@ public class StackNode extends EditorLayoutNode
 
         String active = activePanelId;
 
-        if (active == null || active.isEmpty() || !this.panelIds.contains(active)) {
+        if (active == null || active.isEmpty() || !this.panelIds.contains(active))
+        {
             active = this.panelIds.isEmpty() ? "" : this.panelIds.get(0);
         }
 

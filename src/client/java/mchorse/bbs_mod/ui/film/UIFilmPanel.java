@@ -811,6 +811,12 @@ public class UIFilmPanel extends UIDataDashboardPanel<Film> implements IFlightSu
     }
 
     @Override
+    public boolean startsInFlight()
+    {
+        return false;
+    }
+
+    @Override
     public void appear()
     {
         super.appear();

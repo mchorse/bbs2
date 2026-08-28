@@ -1533,7 +1533,7 @@ public class UIReplayList extends UIList<ReplayListEntry>
 
         if (form != null)
         {
-            int formX = this.area.x + this.area.w - 30;
+            int formX = x + this.area.w - 30;
 
             context.batcher.clip(formX, y, 40, 20, context);
 

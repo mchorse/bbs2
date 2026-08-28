@@ -8,10 +8,7 @@ import mchorse.bbs_mod.ui.UIKeys;
 import mchorse.bbs_mod.ui.dashboard.textures.data.Document;
 import mchorse.bbs_mod.ui.dashboard.textures.undo.PixelsUndo;
 import mchorse.bbs_mod.ui.framework.UIContext;
-import mchorse.bbs_mod.ui.framework.elements.overlay.UIMessageFolderOverlayPanel;
 import mchorse.bbs_mod.ui.framework.elements.overlay.UIOverlay;
-import mchorse.bbs_mod.ui.framework.elements.overlay.UIPromptOverlayPanel;
-import mchorse.bbs_mod.utils.Direction;
 import mchorse.bbs_mod.utils.MathUtils;
 import mchorse.bbs_mod.utils.PNGEncoder;
 import mchorse.bbs_mod.utils.colors.Color;
@@ -36,8 +33,8 @@ public class UITextureEditor extends UIPixelsEditor
     }
 
     /**
-     * Saves the document straight to its current path with a success notification and no
-     * dialog. Bound to the save icon's left click in {@link UITexturePainter}.
+     * Overwrites the document at its current path. Bound to Shift+click on the save icon
+     * in {@link UITexturePainter}.
      */
     public void saveCurrentTexture()
     {
@@ -57,21 +54,33 @@ public class UITextureEditor extends UIPixelsEditor
     }
 
     /**
-     * Opens the "save as" path prompt, letting the user write the document under a different
-     * path. Bound to the save icon's context menu in {@link UITexturePainter}.
+     * Opens the save overlay (folder tree + filename). Bound to a plain click on the save
+     * icon in {@link UITexturePainter}.
      */
     public void openSaveOverlay()
     {
-        UIPromptOverlayPanel panel = new UIPromptOverlayPanel(
-            UIKeys.GENERAL_EXPORT,
-            UIKeys.TEXTURES_SAVE,
-            this::saveTextureAs
-        );
+        Link current = this.getTexture();
+
+        if (current == null)
+        {
+            return;
+        }
+
+        UITextureSaveOverlayPanel panel = new UITextureSaveOverlayPanel(current, (link) ->
+        {
+            File file = this.writeTexture(link);
+
+            if (file == null)
+            {
+                return false;
+            }
+
+            this.getContext().notifySuccess(UIKeys.TEXTURES_SAVE_NOTIFICATION.format(file.getName()));
+
+            return true;
+        });
 
         UIOverlay.addOverlay(this.getContext(), panel);
-
-        panel.text.setText(this.getTexture().toString());
-        panel.text.textbox.selectFilename();
     }
 
     /** Called from UITexturePainter resize icon. Opens the resize overlay. */
@@ -279,26 +288,6 @@ public class UITextureEditor extends UIPixelsEditor
             queue.add(new Vector2i(px, py + 1));
             queue.add(new Vector2i(px, py - 1));
         }
-    }
-
-    private void saveTextureAs(String path)
-    {
-        File file = this.writeTexture(Link.create(path));
-
-        if (file == null)
-        {
-            return;
-        }
-
-        UIMessageFolderOverlayPanel panel = new UIMessageFolderOverlayPanel(
-            UIKeys.TEXTURES_EXPORT_OVERLAY_TITLE,
-            UIKeys.TEXTURES_EXPORT_OVERLAY_SUCCESS.format(file.getName()),
-            file.getParentFile()
-        );
-
-        panel.folder.tooltip(UIKeys.TEXTURES_EXPORT_OVERLAY_OPEN_FOLDER, Direction.LEFT);
-
-        UIOverlay.addOverlay(this.getContext(), panel);
     }
 
     /**
