@@ -1034,11 +1034,8 @@ public class UIGizmoTransformEditor extends UIElement implements GizmoContext
         Vector3f source = this.session.cache.rotate;
         Vector3f live = this.transform.rotate;
 
-        Matrix3f rotation = new Matrix3f()
-            .rotation(MathUtils.toRad((float) degrees), parentAxis)
-            .mul(new Matrix3f().rotationZ(source.z).rotateY(source.y).rotateX(source.x));
-
-        Vector3f euler = GizmoRotationMath.continuousEulerZYXDeg(rotation, live);
+        Matrix3f deltaLocal = new Matrix3f().rotation(MathUtils.toRad((float) degrees), parentAxis);
+        Vector3f euler = GizmoRotationMath.applyLocalDeltaDeg(deltaLocal, source, live);
 
         this.setR(null, euler.x, euler.y, euler.z);
     }
@@ -1059,7 +1056,7 @@ public class UIGizmoTransformEditor extends UIElement implements GizmoContext
         }
 
         Vector3f live = this.transform.rotate;
-        Vector3f euler = GizmoRotationMath.continuousEulerZYXDeg(rotation, live);
+        Vector3f euler = GizmoRotationMath.continuousEulerZYXDeg(rotation, baseRotate, live);
 
         this.setR(null, euler.x, euler.y, euler.z);
     }
