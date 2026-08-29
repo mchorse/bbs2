@@ -4,6 +4,8 @@ import mchorse.bbs_mod.forms.entities.MCEntity;
 import mchorse.bbs_mod.forms.forms.Form;
 import mchorse.bbs_mod.network.ServerNetwork;
 import net.minecraft.entity.Entity;
+import net.minecraft.entity.EntityDimensions;
+import net.minecraft.entity.EntityPose;
 import net.minecraft.entity.EntityType;
 import net.minecraft.entity.EquipmentSlot;
 import net.minecraft.entity.ItemEntity;
@@ -85,6 +87,40 @@ public class ActorEntity extends LivingEntity implements IEntityFormProvider
             if (lastForm != null) lastForm.onDemorph(this);
             if (form != null) form.onMorph(this);
         }
+
+        this.calculateDimensions();
+    }
+
+    @Override
+    public EntityDimensions getDimensions(EntityPose pose)
+    {
+        if (this.form != null && this.form.hitbox.get())
+        {
+            float height = this.form.hitboxHeight.get() * (this.isSneaking() ? this.form.hitboxSneakMultiplier.get() : 1F);
+            EntityDimensions dimensions = super.getDimensions(pose);
+
+            if (dimensions.fixed)
+            {
+                return EntityDimensions.fixed(this.form.hitboxWidth.get(), height);
+            }
+
+            return EntityDimensions.changing(this.form.hitboxWidth.get(), height);
+        }
+
+        return super.getDimensions(pose);
+    }
+
+    @Override
+    protected float getActiveEyeHeight(EntityPose pose, EntityDimensions dimensions)
+    {
+        if (this.form != null && this.form.hitbox.get())
+        {
+            float height = this.form.hitboxHeight.get() * (this.isSneaking() ? this.form.hitboxSneakMultiplier.get() : 1F);
+
+            return this.form.hitboxEyeHeight.get() * height;
+        }
+
+        return super.getActiveEyeHeight(pose, dimensions);
     }
 
     @Override
