@@ -19,9 +19,9 @@ import mchorse.bbs_mod.ui.framework.elements.context.UIInterpolationContextMenu;
 import mchorse.bbs_mod.ui.framework.elements.context.UISimpleBarContextMenu;
 import mchorse.bbs_mod.ui.framework.elements.input.keyframes.graphs.IUIKeyframeGraph;
 import mchorse.bbs_mod.ui.framework.elements.input.keyframes.graphs.KeyframeType;
+import mchorse.bbs_mod.ui.framework.elements.input.keyframes.graphs.UIColorKeyframeGraph;
 import mchorse.bbs_mod.ui.framework.elements.input.keyframes.graphs.UIKeyframeDopeSheet;
 import mchorse.bbs_mod.ui.framework.elements.input.keyframes.graphs.UIKeyframeGraph;
-import mchorse.bbs_mod.ui.framework.elements.input.keyframes.graphs.UIColorKeyframeGraph;
 import mchorse.bbs_mod.ui.framework.elements.input.keyframes.graphs.UITransformKeyframeGraph;
 import mchorse.bbs_mod.ui.framework.elements.input.keyframes.preview.KeyframePreviewRenderers;
 import mchorse.bbs_mod.ui.framework.elements.input.keyframes.shapes.IKeyframeShapeRenderer;
@@ -1469,6 +1469,10 @@ public class UIKeyframes extends UIElement
                     this.cacheKeyframes();
                 }
             }
+            else if (Window.isCtrlPressed() && Window.isAltPressed() && context.mouseButton == 0)
+            {
+                this.insertKeyframeColumnAtMouse(context);
+            }
             else if (Window.isCtrlPressed() && context.mouseButton == 0)
             {
                 this.removeOrCreateKeyframe(context);
@@ -1495,6 +1499,64 @@ public class UIKeyframes extends UIElement
     private boolean isRulerScrubZone(UIContext context)
     {
         return context.mouseY < TimelineRulerRenderer.getRulerBottom(this.graphArea);
+    }
+
+    private void insertKeyframeColumnAtMouse(UIContext context)
+    {
+        float tick = (float) this.fromGraphX(context.mouseX);
+
+        if (!Window.isShiftPressed())
+        {
+            tick = Math.round(tick);
+        }
+
+        this.insertKeyframeColumn(tick, context.mouseY);
+    }
+
+    public void insertKeyframeColumn(float tick, int mouseY)
+    {
+        IUIKeyframeGraph graph = this.currentGraph;
+        UIKeyframeGroup group = graph == this.dopeSheet ? this.dopeSheet.getHoveredGroup(mouseY) : null;
+        List<UIKeyframeSheet> sheets = group == null ? graph.getSheets() : group.getSheets();
+
+        for (UIKeyframeSheet sheet : sheets)
+        {
+            if (this.findKeyframeAt(sheet.channel, tick) == null)
+            {
+                graph.addKeyframe(sheet, tick, null);
+            }
+        }
+
+        graph.clearSelection();
+
+        for (UIKeyframeSheet sheet : sheets)
+        {
+            Keyframe keyframe = this.findKeyframeAt(sheet.channel, tick);
+
+            if (keyframe != null)
+            {
+                sheet.selection.add(keyframe);
+            }
+        }
+
+        graph.pickSelected();
+    }
+
+    private Keyframe findKeyframeAt(KeyframeChannel channel, float tick)
+    {
+        List keyframes = channel.getKeyframes();
+
+        for (int i = 0; i < keyframes.size(); i++)
+        {
+            Keyframe keyframe = (Keyframe) keyframes.get(i);
+
+            if (keyframe.getTick() == tick)
+            {
+                return keyframe;
+            }
+        }
+
+        return null;
     }
 
     private void removeOrCreateKeyframe(UIContext context)

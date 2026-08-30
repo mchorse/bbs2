@@ -821,7 +821,7 @@ public class UIKeyframeGraph implements IUIKeyframeGraph
             }
 
             boolean isPointHover = this.isNear(this.keyframes.toGraphX(frame.getTick()), y, context.mouseX, context.mouseY);
-            boolean toRemove = Window.isCtrlPressed() && isPointHover;
+            boolean toRemove = Window.isCtrlPressed() && !Window.isAltPressed() && isPointHover;
 
             if (this.keyframes.isSelecting())
             {

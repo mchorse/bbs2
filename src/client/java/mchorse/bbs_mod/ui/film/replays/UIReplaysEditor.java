@@ -839,36 +839,8 @@ public class UIReplaysEditor extends UIElement
         }
 
         UIKeyframes view = this.keyframeEditor.view;
-        IUIKeyframeGraph graph = view.getGraph();
-        /* The group rows only exist in the dope sheet; the curve editor shows one track, and
-         * whatever it shows is the column */
-        UIKeyframeGroup group = graph == view.getDopeSheet() ? view.getDopeSheet().getHoveredGroup(this.getContext().mouseY) : null;
-        List<UIKeyframeSheet> sheets = group == null ? graph.getSheets() : group.getSheets();
-        float tick = view.getTick();
 
-        /* Insert first, select after: adding a keyframe clears the selection and takes it for
-         * itself, so the column can only be gathered once every row has one */
-        for (UIKeyframeSheet sheet : sheets)
-        {
-            if (AutoKey.findKeyframe(sheet.channel, tick) == null)
-            {
-                graph.addKeyframe(sheet, tick, null);
-            }
-        }
-
-        graph.clearSelection();
-
-        for (UIKeyframeSheet sheet : sheets)
-        {
-            Keyframe keyframe = AutoKey.findKeyframe(sheet.channel, tick);
-
-            if (keyframe != null)
-            {
-                sheet.selection.add(keyframe);
-            }
-        }
-
-        graph.pickSelected();
+        view.insertKeyframeColumn(view.getTick(), this.getContext().mouseY);
     }
 
     /**
