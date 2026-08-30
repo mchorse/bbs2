@@ -1394,12 +1394,21 @@ public class UIReplaysEditor extends UIElement
             }
         });
 
+        UIKeyframeGroup group = new UIKeyframeGroup(UIKeys.FILM_REPLAY_ORBIT_CAMERA, Colors.GARFIELD);
+
         for (BaseKeyframeFactoryValue<?> v : UIFieldBinding.collectTracked(clip))
         {
             String label = relativeKey(clip, v);
             UIKeyframeSheet sheet = new UIKeyframeSheet(label, IKey.constant(label), getColor(label), false, v.getTrack(), v);
 
-            editor.view.addSheet(sheet.icon(getIcon(label)));
+            group.add(sheet.icon(getIcon(label)));
+        }
+
+        if (!group.children.isEmpty())
+        {
+            group.collapsed = false;
+            group.rememberAs("replays_editor_camera");
+            editor.view.addElement(group);
         }
 
         this.clipSheets = this.replaceSheets(previous, editor);
