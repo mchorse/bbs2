@@ -244,6 +244,7 @@ public class UIKeys
     public static final IKey FILM_APPLY_PLAYER_SETTINGS_TO_PLAYER = L10n.lang("bbs.ui.film.apply_player_settings_to_player");
     public static final IKey FILM_CONTROLLER_AUTO_KEY = L10n.lang("bbs.ui.film.controller.auto_key");
     public static final IKey FILM_CONTROLLER_CONTROL_MODE_TOOLTIP = L10n.lang("bbs.ui.film.controller.control_mode-tooltip");
+    public static final IKey FILM_CONTROLLER_FLIGHT_MODE_TOOLTIP = L10n.lang("bbs.ui.film.controller.flight_mode-tooltip");
     public static final IKey FILM_CONTROLLER_INSERT_FRAME_DESCRIPTION = L10n.lang("bbs.ui.film.controller.insert_frame-description");
     public static final IKey FILM_CONTROLLER_INSERT_FRAME_TITLE = L10n.lang("bbs.ui.film.controller.insert_frame-title");
     public static final IKey FILM_CONTROLLER_KEYS_ATTACH_ORBIT = L10n.lang("bbs.ui.film.controller.keys.attach_orbit");

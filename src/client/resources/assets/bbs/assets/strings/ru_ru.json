@@ -548,6 +548,7 @@
 	"bbs.ui.film.apply_player_settings_to_player": "Применить на игрока",
 	"bbs.ui.film.controller.auto_key": "Авто-ключ",
 	"bbs.ui.film.controller.control_mode-tooltip": "Нажмите на %s чтобы отключить контроль...",
+	"bbs.ui.film.controller.flight_mode-tooltip": "Нажмите на %s чтобы выйти из режима полёта...",
 	"bbs.ui.film.controller.insert_frame-description": "Выберите ключевую группу которую Вы хотите вставить:",
 	"bbs.ui.film.controller.insert_frame-title": "Вставить ключевой кадр",
 	"bbs.ui.film.controller.keys.attach_orbit": "Привязать орбиту к записи",

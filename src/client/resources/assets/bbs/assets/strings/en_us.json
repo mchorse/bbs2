@@ -548,6 +548,7 @@
 	"bbs.ui.film.apply_player_settings_to_player": "Apply to player",
 	"bbs.ui.film.controller.auto_key": "Auto-key",
 	"bbs.ui.film.controller.control_mode-tooltip": "Press %s to exit control mode...",
+	"bbs.ui.film.controller.flight_mode-tooltip": "Press %s to exit flight mode...",
 	"bbs.ui.film.controller.insert_frame-description": "Pick a keyframe group that you want to insert:",
 	"bbs.ui.film.controller.insert_frame-title": "Insert keyframe",
 	"bbs.ui.film.controller.keys.attach_orbit": "Attach orbit to replay",
