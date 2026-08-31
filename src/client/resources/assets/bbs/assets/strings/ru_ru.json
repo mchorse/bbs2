@@ -1581,7 +1581,7 @@
 	"bbs.ui.textures.copy": "Скопировать путь текстуры в буфер обмена",
 	"bbs.ui.textures.copy_image": "Скопировать картинку в буфер обмена",
 	"bbs.ui.textures.create_mcmeta": "Создать .mcmeta файл",
-	"bbs.ui.textures.deselect": "Снять выделение (%s)",
+	"bbs.ui.textures.deselect": "Снять выделение",
 	"bbs.ui.textures.download": "Скачать текстуру по URL...",
 	"bbs.ui.textures.download-description": "Введите URL текстуры которую вы хотите скачать:",
 	"bbs.ui.textures.download-title": "Скачать по URL",

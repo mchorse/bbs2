@@ -9,7 +9,6 @@ import mchorse.bbs_mod.forms.entities.IEntity;
 import mchorse.bbs_mod.settings.values.numeric.ValueInt;
 import mchorse.bbs_mod.utils.clips.Clip;
 import net.minecraft.entity.LivingEntity;
-import net.minecraft.item.ItemStack;
 import net.minecraft.util.Hand;
 
 public abstract class ActionClip extends Clip
@@ -35,23 +34,35 @@ public abstract class ActionClip extends Clip
             return;
         }
 
-        int relaive = tick - this.tick.get();
+        int relative = tick - this.tick.get();
         int frequency = this.frequency.get();
-        boolean fire = frequency == 0 ? relaive == 0 : relaive % frequency == 0;
+        boolean fire = frequency == 0 ? relative == 0 : relative % frequency == 0;
 
-        if (!fire)
+        if (this.needsClientCheck())
         {
-            this.lastClientTick = Integer.MIN_VALUE;
+            if (!fire)
+            {
+                this.lastClientTick = Integer.MIN_VALUE;
 
-            return;
+                return;
+            }
+
+            if (tick != this.lastClientTick)
+            {
+                this.lastClientTick = tick;
+
+                this.applyClientAction(entity, film, replay, tick);
+            }
         }
-
-        if (tick != this.lastClientTick)
+        else if (fire)
         {
-            this.lastClientTick = tick;
-
             this.applyClientAction(entity, film, replay, tick);
         }
+    }
+
+    protected boolean needsClientCheck()
+    {
+        return true;
     }
 
     protected void applyClientAction(IEntity entity, Film film, Replay replay, int tick)

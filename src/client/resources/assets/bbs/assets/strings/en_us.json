@@ -1581,7 +1581,7 @@
 	"bbs.ui.textures.copy": "Copy texture's path to clipboard",
 	"bbs.ui.textures.copy_image": "Copy image to clipboard",
 	"bbs.ui.textures.create_mcmeta": "Create .mcmeta file",
-	"bbs.ui.textures.deselect": "Deselect (%s)",
+	"bbs.ui.textures.deselect": "Deselect",
 	"bbs.ui.textures.download": "Download texture from URL...",
 	"bbs.ui.textures.download-description": "Input the URL to the texture you want to download:",
 	"bbs.ui.textures.download-title": "Download from URL",
