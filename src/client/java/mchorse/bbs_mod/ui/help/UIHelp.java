@@ -34,6 +34,7 @@ public class UIHelp
         register("dashboard.audio", Icons.SOUND, UIKeys.AUDIO_TITLE, "https://www.youtube.com/watch?v=69MLxvALupg&t=519s");
         register("dashboard.film", Icons.FILM, UIKeys.FILM_TITLE, "https://www.youtube.com/watch?v=69MLxvALupg&t=375s");
         register("dashboard.model_blocks", Icons.BLOCK, UIKeys.MODEL_BLOCKS_TITLE, "https://www.youtube.com/watch?v=69MLxvALupg&t=5207s");
+        register("dashboard.model_editor", Icons.POSE, UIKeys.MODEL_EDITOR_TITLE, "");
         register("dashboard.morphing", Icons.MORPH, UIKeys.MORPHING_TITLE, "");
         register("dashboard.particles", Icons.PARTICLE, UIKeys.PANELS_PARTICLES, "");
         register("dashboard.textures", Icons.MATERIAL, UIKeys.TEXTURES_TOOLTIP, "");

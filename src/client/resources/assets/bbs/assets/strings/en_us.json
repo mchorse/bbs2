@@ -1036,6 +1036,7 @@
 	"bbs.ui.help.dashboard.audio": "This editor allows you to do simple edits to the audio, record from a microphone, and color-code the audio for easier animation.",
 	"bbs.ui.help.dashboard.film": "This is where the movie magic happens! The film editor hosts the entire workflow for creating animations in the BBS mod.",
 	"bbs.ui.help.dashboard.model_blocks": "Here you can edit model blocks, special items that place blocks and let you place static decorations or configure custom items.",
+	"bbs.ui.help.dashboard.model_editor": "Here you can create and edit BBS models, their configuration, hierarchy and animations.",
 	"bbs.ui.help.dashboard.morphing": "Click any form in the list to turn yourself (morph) into it.",
 	"bbs.ui.help.dashboard.particles": "Here you can edit custom particle effects based on the Snowstorm and Bedrock particle format.",
 	"bbs.ui.help.dashboard.textures": "An alternative texture picker in which you can edit textures.",
