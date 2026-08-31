@@ -47,6 +47,7 @@ import mchorse.bbs_mod.utils.keyframes.KeyframeChannel;
 import mchorse.bbs_mod.utils.keyframes.KeyframeSegment;
 import mchorse.bbs_mod.utils.keyframes.KeyframeShape;
 import mchorse.bbs_mod.utils.keyframes.factories.IKeyframeFactory;
+import mchorse.bbs_mod.utils.keyframes.factories.IKeyframeFlippable;
 import mchorse.bbs_mod.utils.keyframes.factories.KeyframeFactories;
 import mchorse.bbs_mod.utils.presets.PresetManager;
 import org.lwjgl.glfw.GLFW;
@@ -61,6 +62,7 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.function.BooleanSupplier;
 import java.util.function.Consumer;
 import java.util.function.Predicate;
 import java.util.function.Supplier;
@@ -105,6 +107,7 @@ public class UIKeyframes extends UIElement
 
     private final Consumer<Keyframe> callback;
     private Consumer<Keyframe> clickCallback;
+    private BooleanSupplier extraValueFlip;
     private Consumer<UIContext> backgroundRender;
     private Consumer<UIContext> rulerRender;
     private Supplier<Integer> duration;
@@ -216,6 +219,12 @@ public class UIKeyframes extends UIElement
             if (hasSelected)
             {
                 menu.action(Icons.EXCHANGE, UIKeys.KEYFRAMES_CONTEXT_FLIP, this::flipKeyframes);
+
+                if (this.hasFlippableSelection())
+                {
+                    menu.action(Icons.CONVERT, UIKeys.FILM_FLIP_POSE_KEYFRAMES, this::flipValueKeyframes);
+                }
+
                 menu.action(Icons.CONVERT, UIKeys.KEYFRAMES_CONTEXT_SPREAD, this::spreadKeyframes);
                 menu.action(Icons.OUTLINE_SPHERE, UIKeys.KEYFRAMES_CONTEXT_ROUND, () ->
                 {
@@ -292,6 +301,7 @@ public class UIKeyframes extends UIElement
         this.keys().register(Keys.KEYFRAMES_SELECT_NEXT, () -> this.selectNextKeyframe(1)).category(category);
         this.keys().register(Keys.KEYFRAMES_SPREAD, this::spreadKeyframes).category(category);
         this.keys().register(Keys.KEYFRAMES_FLIP, this::flipKeyframes).category(category).active(canModify);
+        this.keys().register(Keys.KEYFRAMES_FLIP_POSE, this::flipValueKeyframes).category(category).active(canModify);
         this.keys().register(Keys.KEYFRAMES_SHIFT, this::shiftToCursor).inside().category(category).active(canModify);
         this.keys().register(Keys.KEYFRAMES_ADJUST_VALUES, this::adjustValues).category(category);
         this.keys().register(Keys.KEYFRAMES_INTERP, this::openInterpolationMenu).inside().category(category).active(canModify);
@@ -790,6 +800,69 @@ public class UIKeyframes extends UIElement
         }
 
         this.getGraph().pickSelected();
+    }
+
+    /**
+     * Invert the selected keyframes' values in place through {@link IKeyframeFlippable}.
+     * Pose pairing is supplied by {@link #extraValueFlip} when the film replay editor
+     * is hosting this view.
+     */
+    public void flipValueKeyframes()
+    {
+        boolean any = this.flipFlippableKeyframeValues();
+
+        if (this.extraValueFlip != null)
+        {
+            any |= this.extraValueFlip.getAsBoolean();
+        }
+
+        if (any)
+        {
+            UIUtils.playClick();
+        }
+    }
+
+    public boolean hasFlippableSelection()
+    {
+        for (UIKeyframeSheet sheet : this.getGraph().getSheets())
+        {
+            if (sheet.isBoneTrack || !sheet.selection.hasAny())
+            {
+                continue;
+            }
+
+            if (sheet.channel.getFactory() instanceof IKeyframeFlippable)
+            {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    private boolean flipFlippableKeyframeValues()
+    {
+        boolean any = false;
+
+        for (UIKeyframeSheet sheet : this.getGraph().getSheets())
+        {
+            if (sheet.isBoneTrack || !(sheet.channel.getFactory() instanceof IKeyframeFlippable flippable) || !sheet.selection.hasAny())
+            {
+                continue;
+            }
+
+            sheet.channel.preNotify();
+
+            for (Keyframe keyframe : sheet.selection.getSelected())
+            {
+                flippable.flip(keyframe);
+            }
+
+            sheet.channel.postNotify();
+            any = true;
+        }
+
+        return any;
     }
 
     /**
@@ -1301,6 +1374,13 @@ public class UIKeyframes extends UIElement
     public UIKeyframes onClick(Consumer<Keyframe> clickCallback)
     {
         this.clickCallback = clickCallback;
+
+        return this;
+    }
+
+    public UIKeyframes extraValueFlip(BooleanSupplier extraValueFlip)
+    {
+        this.extraValueFlip = extraValueFlip;
 
         return this;
     }

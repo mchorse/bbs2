@@ -205,27 +205,6 @@ public class UIReplaysEditorUtils
         return partner;
     }
 
-    /**
-     * Mirror one pose keyframe in place: the transform mirrors like {@link Pose#flip},
-     * and the value offsets of the per-axis bezier handles follow the components
-     * that changed sign (the time offsets stay).
-     */
-    public static void flipPoseKeyframe(Keyframe<?> keyframe)
-    {
-        if (keyframe.getValue() instanceof Transform transform)
-        {
-            transform.flip();
-        }
-
-        for (int axis : Transform.FLIPPED_COMPONENTS)
-        {
-            float ly = keyframe.getLy(axis);
-            float ry = keyframe.getRy(axis);
-            if (ly != 0F) keyframe.setLy(axis, -ly);
-            if (ry != 0F) keyframe.setRy(axis, -ry);
-        }
-    }
-
     /** Whether any selected keyframe sits on a pose bone track. */
     public static boolean hasSelectedPoseKeyframes(IUIKeyframeGraph graph)
     {
