@@ -69,10 +69,12 @@ public class ReplayKeyframes extends ValueGroup
 
         if (channel == null)
         {
+            this.preNotify();
             channel = new KeyframeChannel(path, factory);
 
             this.channels.put(path, channel);
             this.add(channel);
+            this.postNotify();
         }
 
         return channel;
