@@ -346,11 +346,6 @@ public class UIKeyframeDopeSheet implements IUIKeyframeGraph
         this.updateScrollSize();
     }
 
-    /* Clearing, removal and the selected-keyframe lookup cover ALL sheets, not just the
-     * visible ones: a collapsed group's summary keyframe can legitimately select keyframes
-     * on hidden rows, and these operations must not silently skip them. Selection that
-     * targets rows directly (select all, box select, column select) stays visible-only. */
-
     @Override
     public void clearSelection()
     {
@@ -360,17 +355,6 @@ public class UIKeyframeDopeSheet implements IUIKeyframeGraph
         }
 
         this.pickKeyframe(null);
-    }
-
-    @Override
-    public void selectAll()
-    {
-        for (UIKeyframeSheet sheet : this.getInteractiveSheets())
-        {
-            sheet.selection.all();
-        }
-
-        this.pickSelected();
     }
 
     @Override
