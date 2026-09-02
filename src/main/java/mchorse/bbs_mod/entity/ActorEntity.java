@@ -92,35 +92,23 @@ public class ActorEntity extends LivingEntity implements IEntityFormProvider
     }
 
     @Override
-    public EntityDimensions getDimensions(EntityPose pose)
+    protected EntityDimensions getBaseDimensions(EntityPose pose)
     {
         if (this.form != null && this.form.hitbox.get())
         {
             float height = this.form.hitboxHeight.get() * (this.isSneaking() ? this.form.hitboxSneakMultiplier.get() : 1F);
-            EntityDimensions dimensions = super.getDimensions(pose);
+            float eyeHeight = this.form.hitboxEyeHeight.get() * height;
+            EntityDimensions dimensions = super.getBaseDimensions(pose);
 
-            if (dimensions.fixed)
+            if (dimensions.fixed())
             {
-                return EntityDimensions.fixed(this.form.hitboxWidth.get(), height);
+                return EntityDimensions.fixed(this.form.hitboxWidth.get(), height).withEyeHeight(eyeHeight);
             }
 
-            return EntityDimensions.changing(this.form.hitboxWidth.get(), height);
+            return EntityDimensions.changing(this.form.hitboxWidth.get(), height).withEyeHeight(eyeHeight);
         }
 
-        return super.getDimensions(pose);
-    }
-
-    @Override
-    protected float getActiveEyeHeight(EntityPose pose, EntityDimensions dimensions)
-    {
-        if (this.form != null && this.form.hitbox.get())
-        {
-            float height = this.form.hitboxHeight.get() * (this.isSneaking() ? this.form.hitboxSneakMultiplier.get() : 1F);
-
-            return this.form.hitboxEyeHeight.get() * height;
-        }
-
-        return super.getActiveEyeHeight(pose, dimensions);
+        return super.getBaseDimensions(pose);
     }
 
     @Override
