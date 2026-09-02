@@ -5,10 +5,11 @@ import mchorse.bbs_mod.utils.interps.IInterp;
 import mchorse.bbs_mod.utils.interps.Interpolations;
 import mchorse.bbs_mod.utils.keyframes.Keyframe;
 import mchorse.bbs_mod.utils.pose.PoseTransform;
+import mchorse.bbs_mod.utils.pose.Transform;
 
 import java.util.List;
 
-public class PoseTransformKeyframeFactory implements IKeyframeFactory<PoseTransform>
+public class PoseTransformKeyframeFactory implements IKeyframeFactory<PoseTransform>, IKeyframeFlippable<PoseTransform>
 {
     private PoseTransform i = new PoseTransform();
 
@@ -41,6 +42,26 @@ public class PoseTransformKeyframeFactory implements IKeyframeFactory<PoseTransf
     public PoseTransform copy(PoseTransform value)
     {
         return (PoseTransform) value.copy();
+    }
+
+    @Override
+    public void flip(Keyframe<PoseTransform> keyframe)
+    {
+        PoseTransform transform = keyframe.getValue();
+
+        if (transform != null)
+        {
+            transform.flip();
+        }
+
+        for (int axis : Transform.FLIPPED_COMPONENTS)
+        {
+            float ly = keyframe.getLy(axis);
+            float ry = keyframe.getRy(axis);
+
+            if (ly != 0F) keyframe.setLy(axis, -ly);
+            if (ry != 0F) keyframe.setRy(axis, -ry);
+        }
     }
 
     @Override

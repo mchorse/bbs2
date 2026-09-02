@@ -973,7 +973,7 @@ public abstract class UIList <T> extends UIElement
 
         if (Colors.getA(this.background) > 0)
         {
-            this.area.render(context.batcher, this.background);
+            this.area.render(context.batcher, this.getAccent().wash(this.background));
         }
 
         context.batcher.clip(this.area, context);
@@ -981,6 +981,7 @@ public abstract class UIList <T> extends UIElement
         this.scroll.renderScrollbar(context.batcher);
         context.batcher.unclip(context);
 
+        this.renderAccentBorder(context);
         this.renderLockedArea(context);
 
         super.render(context);

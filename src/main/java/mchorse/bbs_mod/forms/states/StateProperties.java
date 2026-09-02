@@ -156,10 +156,12 @@ public class StateProperties extends ValueGroup
 
         if (channel == null)
         {
+            this.preNotify();
             channel = new KeyframeChannel(key, factory);
 
             this.properties.put(key, channel);
             this.add(channel);
+            this.postNotify();
         }
 
         return channel;

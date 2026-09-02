@@ -2,13 +2,14 @@ package mchorse.bbs_mod.utils.keyframes.factories;
 
 import mchorse.bbs_mod.data.types.BaseType;
 import mchorse.bbs_mod.data.types.DoubleType;
+import mchorse.bbs_mod.math.Operation;
 import mchorse.bbs_mod.utils.interps.AutoBezier;
 import mchorse.bbs_mod.utils.interps.IInterp;
 import mchorse.bbs_mod.utils.interps.Interpolations;
 import mchorse.bbs_mod.utils.keyframes.BezierUtils;
 import mchorse.bbs_mod.utils.keyframes.Keyframe;
 
-public class DoubleKeyframeFactory implements IKeyframeFactory<Double>
+public class DoubleKeyframeFactory implements IKeyframeFactory<Double>, IKeyframeFlippable<Double>
 {
     @Override
     public Double fromData(BaseType data)
@@ -32,6 +33,12 @@ public class DoubleKeyframeFactory implements IKeyframeFactory<Double>
     public Double copy(Double value)
     {
         return value;
+    }
+
+    @Override
+    public void flip(Keyframe<Double> keyframe)
+    {
+        keyframe.setValue(Operation.equals(keyframe.getValue(), 0D) ? 1D : 0D);
     }
 
     @Override

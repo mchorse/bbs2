@@ -76,6 +76,8 @@ public class UITexturePicker extends UIElement implements IImportPathProvider, I
     private static final int SEARCH_RECURSIVE = 1;
     private static final int SEARCH_GLOBAL = 2;
 
+    private static int lastGridSize = 48;
+
     /* Top bar */
     public UITextbox search;
     public UIIcon close;
@@ -296,6 +298,13 @@ public class UITexturePicker extends UIElement implements IImportPathProvider, I
             }
 
             @Override
+            public void cycleGridSize(int direction)
+            {
+                super.cycleGridSize(direction);
+                lastGridSize = this.getGridSize();
+            }
+
+            @Override
             protected void onSelectionMoved()
             {
                 /* Auto-pick the newly highlighted entry so arrow navigation commits the texture
@@ -309,6 +318,7 @@ public class UITexturePicker extends UIElement implements IImportPathProvider, I
                 }
             }
         };
+        this.picker.setGridSize(lastGridSize);
         this.picker.filter((l) ->
         {
             if (l.source.equals("http") || l.source.equals("https"))

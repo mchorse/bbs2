@@ -17,6 +17,12 @@ public class SwipeActionClip extends ActionClip
     }
 
     @Override
+    protected boolean needsClientCheck()
+    {
+        return false;
+    }
+
+    @Override
     protected void applyClientAction(IEntity entity, Film film, Replay replay, int tick)
     {
         entity.swingArm();

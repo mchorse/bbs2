@@ -8,7 +8,7 @@ import mchorse.bbs_mod.utils.interps.Interpolations;
 import mchorse.bbs_mod.utils.keyframes.BezierUtils;
 import mchorse.bbs_mod.utils.keyframes.Keyframe;
 
-public class IntegerKeyframeFactory implements IKeyframeFactory<Integer>
+public class IntegerKeyframeFactory implements IKeyframeFactory<Integer>, IKeyframeFlippable<Integer>
 {
     @Override
     public Integer fromData(BaseType data)
@@ -32,6 +32,12 @@ public class IntegerKeyframeFactory implements IKeyframeFactory<Integer>
     public Integer copy(Integer value)
     {
         return value;
+    }
+
+    @Override
+    public void flip(Keyframe<Integer> keyframe)
+    {
+        keyframe.setValue(keyframe.getValue() == 0 ? 1 : 0);
     }
 
     @Override

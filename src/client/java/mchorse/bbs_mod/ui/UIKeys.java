@@ -244,6 +244,7 @@ public class UIKeys
     public static final IKey FILM_APPLY_PLAYER_SETTINGS_TO_PLAYER = L10n.lang("bbs.ui.film.apply_player_settings_to_player");
     public static final IKey FILM_CONTROLLER_AUTO_KEY = L10n.lang("bbs.ui.film.controller.auto_key");
     public static final IKey FILM_CONTROLLER_CONTROL_MODE_TOOLTIP = L10n.lang("bbs.ui.film.controller.control_mode-tooltip");
+    public static final IKey FILM_CONTROLLER_FLIGHT_MODE_TOOLTIP = L10n.lang("bbs.ui.film.controller.flight_mode-tooltip");
     public static final IKey FILM_CONTROLLER_INSERT_FRAME_DESCRIPTION = L10n.lang("bbs.ui.film.controller.insert_frame-description");
     public static final IKey FILM_CONTROLLER_INSERT_FRAME_TITLE = L10n.lang("bbs.ui.film.controller.insert_frame-title");
     public static final IKey FILM_CONTROLLER_KEYS_ATTACH_ORBIT = L10n.lang("bbs.ui.film.controller.keys.attach_orbit");
@@ -260,7 +261,9 @@ public class UIKeys
     public static final IKey FILM_CONTROLLER_KEYS_RESTART_ACTIONS = L10n.lang("bbs.ui.film.controller.keys.restart_actions");
     public static final IKey FILM_CONTROLLER_KEYS_START_RECORDING = L10n.lang("bbs.ui.film.controller.keys.start_recording");
     public static final IKey FILM_CONTROLLER_KEYS_TELEPORT_ORBIT = L10n.lang("bbs.ui.film.controller.keys.teleport_orbit");
+    public static final IKey FILM_CONTROLLER_KEYS_TOGGLE_AUTO_KEY = L10n.lang("bbs.ui.film.controller.keys.toggle_auto_key");
     public static final IKey FILM_CONTROLLER_KEYS_TOGGLE_CONTROL = L10n.lang("bbs.ui.film.controller.keys.toggle_control");
+    public static final IKey FILM_CONTROLLER_KEYS_TOGGLE_MULTI_EDIT = L10n.lang("bbs.ui.film.controller.keys.toggle_multi_edit");
     public static final IKey FILM_CONTROLLER_MULTI_EDIT = L10n.lang("bbs.ui.film.controller.multi_edit");
     public static final IKey FILM_CONTROLLER_ONION_SKIN_ALL_DESCRIPTION = L10n.lang("bbs.ui.film.controller.onion_skin.all-description");
     public static final IKey FILM_CONTROLLER_ONION_SKIN_GROUP = L10n.lang("bbs.ui.film.controller.onion_skin.group");

@@ -275,8 +275,8 @@ public class UIGizmoTransformEditor extends UIElement implements GizmoContext
         Supplier<Boolean> active = () -> enabled.get() && this.session.editing;
 
         this.keys().register(Keys.TRANSFORMATIONS_TRANSLATE, () -> this.enableMode(0)).strict().active(enabled).category(category);
-        this.keys().register(Keys.TRANSFORMATIONS_SCALE, () -> this.enableMode(1)).active(enabled).category(category);
-        this.keys().register(Keys.TRANSFORMATIONS_ROTATE, () -> this.enableMode(2)).active(enabled).category(category);
+        this.keys().register(Keys.TRANSFORMATIONS_SCALE, () -> this.enableMode(1)).strict().active(enabled).category(category);
+        this.keys().register(Keys.TRANSFORMATIONS_ROTATE, () -> this.enableMode(2)).strict().active(enabled).category(category);
         this.keys().register(Keys.TRANSFORMATIONS_X, () -> this.setEditingAxis(Axis.X)).active(active).category(category);
         this.keys().register(Keys.TRANSFORMATIONS_Y, () -> this.setEditingAxis(Axis.Y)).active(active).category(category);
         this.keys().register(Keys.TRANSFORMATIONS_Z, () -> this.setEditingAxis(Axis.Z)).active(active).category(category);
@@ -1034,11 +1034,8 @@ public class UIGizmoTransformEditor extends UIElement implements GizmoContext
         Vector3f source = this.session.cache.rotate;
         Vector3f live = this.transform.rotate;
 
-        Matrix3f rotation = new Matrix3f()
-            .rotation(MathUtils.toRad((float) degrees), parentAxis)
-            .mul(new Matrix3f().rotationZ(source.z).rotateY(source.y).rotateX(source.x));
-
-        Vector3f euler = GizmoRotationMath.continuousEulerZYXDeg(rotation, live);
+        Matrix3f deltaLocal = new Matrix3f().rotation(MathUtils.toRad((float) degrees), parentAxis);
+        Vector3f euler = GizmoRotationMath.applyLocalDeltaDeg(deltaLocal, source, live);
 
         this.setR(null, euler.x, euler.y, euler.z);
     }
@@ -1059,7 +1056,7 @@ public class UIGizmoTransformEditor extends UIElement implements GizmoContext
         }
 
         Vector3f live = this.transform.rotate;
-        Vector3f euler = GizmoRotationMath.continuousEulerZYXDeg(rotation, live);
+        Vector3f euler = GizmoRotationMath.continuousEulerZYXDeg(rotation, baseRotate, live);
 
         this.setR(null, euler.x, euler.y, euler.z);
     }

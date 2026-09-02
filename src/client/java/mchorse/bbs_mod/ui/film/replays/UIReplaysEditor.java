@@ -76,6 +76,7 @@ import mchorse.bbs_mod.utils.clips.Clips;
 import mchorse.bbs_mod.utils.colors.Colors;
 import mchorse.bbs_mod.utils.keyframes.Keyframe;
 import mchorse.bbs_mod.utils.keyframes.KeyframeChannel;
+import mchorse.bbs_mod.utils.keyframes.factories.IKeyframeFlippable;
 import net.minecraft.client.MinecraftClient;
 import net.minecraft.client.network.ClientPlayerEntity;
 import net.minecraft.util.hit.BlockHitResult;
@@ -839,36 +840,8 @@ public class UIReplaysEditor extends UIElement
         }
 
         UIKeyframes view = this.keyframeEditor.view;
-        IUIKeyframeGraph graph = view.getGraph();
-        /* The group rows only exist in the dope sheet; the curve editor shows one track, and
-         * whatever it shows is the column */
-        UIKeyframeGroup group = graph == view.getDopeSheet() ? view.getDopeSheet().getHoveredGroup(this.getContext().mouseY) : null;
-        List<UIKeyframeSheet> sheets = group == null ? graph.getSheets() : group.getSheets();
-        float tick = view.getTick();
 
-        /* Insert first, select after: adding a keyframe clears the selection and takes it for
-         * itself, so the column can only be gathered once every row has one */
-        for (UIKeyframeSheet sheet : sheets)
-        {
-            if (AutoKey.findKeyframe(sheet.channel, tick) == null)
-            {
-                graph.addKeyframe(sheet, tick, null);
-            }
-        }
-
-        graph.clearSelection();
-
-        for (UIKeyframeSheet sheet : sheets)
-        {
-            Keyframe keyframe = AutoKey.findKeyframe(sheet.channel, tick);
-
-            if (keyframe != null)
-            {
-                sheet.selection.add(keyframe);
-            }
-        }
-
-        graph.pickSelected();
+        view.insertKeyframeColumn(view.getTick(), this.getContext().mouseY);
     }
 
     /**
@@ -881,13 +854,13 @@ public class UIReplaysEditor extends UIElement
      * keyframes swap contents and mirror. A counterpart track that doesn't exist yet is
      * attached on the spot, the same way the add-keyframe picker attaches one.
      */
-    private void flipPoseKeyframes()
+    private boolean flipPoseKeyframes()
     {
         Replay replay = this.getReplay();
 
         if (this.keyframeEditor == null || replay == null)
         {
-            return;
+            return false;
         }
 
         /* The dope sheet owns every row in both views, so the flip sees the partner
@@ -897,7 +870,7 @@ public class UIReplaysEditor extends UIElement
 
         if (ops.isEmpty())
         {
-            return;
+            return false;
         }
 
         /* Attach the counterpart tracks that don't exist yet, and rebuild the rows so
@@ -941,9 +914,9 @@ public class UIReplaysEditor extends UIElement
                 {
                     Keyframe keyframe = AutoKey.findKeyframe(sheet.channel, tick);
 
-                    if (keyframe != null)
+                    if (keyframe != null && keyframe.getFactory() instanceof IKeyframeFlippable flippable)
                     {
-                        UIReplaysEditorUtils.flipPoseKeyframe(keyframe);
+                        flippable.flip(keyframe);
                     }
                 }
 
@@ -973,8 +946,12 @@ public class UIReplaysEditor extends UIElement
                     }
 
                     a.swapContent(b);
-                    UIReplaysEditorUtils.flipPoseKeyframe(a);
-                    UIReplaysEditorUtils.flipPoseKeyframe(b);
+
+                    if (a.getFactory() instanceof IKeyframeFlippable flippable)
+                    {
+                        flippable.flip(a);
+                        flippable.flip(b);
+                    }
                 }
 
                 sheet.channel.postNotify();
@@ -983,6 +960,8 @@ public class UIReplaysEditor extends UIElement
         }
 
         graph.pickSelected();
+
+        return true;
     }
 
     /** Find or create (self-notified) the keyframe at the tick, and join it to the row's selection. */
@@ -1394,12 +1373,21 @@ public class UIReplaysEditor extends UIElement
             }
         });
 
+        UIKeyframeGroup group = new UIKeyframeGroup(UIKeys.FILM_REPLAY_ORBIT_CAMERA, Colors.GARFIELD);
+
         for (BaseKeyframeFactoryValue<?> v : UIFieldBinding.collectTracked(clip))
         {
             String label = relativeKey(clip, v);
             UIKeyframeSheet sheet = new UIKeyframeSheet(label, IKey.constant(label), getColor(label), false, v.getTrack(), v);
 
-            editor.view.addSheet(sheet.icon(getIcon(label)));
+            group.add(sheet.icon(getIcon(label)));
+        }
+
+        if (!group.children.isEmpty())
+        {
+            group.collapsed = false;
+            group.rememberAs("replays_editor_camera");
+            editor.view.addElement(group);
         }
 
         this.clipSheets = this.replaceSheets(previous, editor);
@@ -1497,11 +1485,11 @@ public class UIReplaysEditor extends UIElement
 
                 if (UIReplaysEditorUtils.hasSelectedPoseKeyframes(editor.view.getDopeSheet()))
                 {
-                    menu.action(Icons.CONVERT, UIKeys.FILM_FLIP_POSE_KEYFRAMES, this::flipPoseKeyframes);
+                    menu.action(Icons.CONVERT, UIKeys.FILM_FLIP_POSE_KEYFRAMES, editor.view::flipValueKeyframes);
                 }
             });
 
-            editor.view.keys().register(Keys.KEYFRAMES_FLIP_POSE, this::flipPoseKeyframes).category(UIKeys.KEYFRAMES_KEYS_CATEGORY);
+            editor.view.extraValueFlip(this::flipPoseKeyframes);
 
             for (Map.Entry<TimelineSection, List<UIKeyframeSheet>> entry : sections.entrySet())
             {

@@ -16,6 +16,7 @@ import mchorse.bbs_mod.ui.framework.UIScreen;
 import mchorse.bbs_mod.film.Films;
 import mchorse.bbs_mod.graphics.texture.Texture;
 import mchorse.bbs_mod.graphics.window.Window;
+import mchorse.bbs_mod.l10n.keys.IKey;
 import mchorse.bbs_mod.settings.ui.UISettingsOverlayPanel;
 import mchorse.bbs_mod.ui.Keys;
 import mchorse.bbs_mod.ui.UIKeys;
@@ -441,16 +442,26 @@ public class UIFilmPreview extends UIElement
 
         if (this.panel.getController().isControlling())
         {
-            String s = UIKeys.FILM_CONTROLLER_CONTROL_MODE_TOOLTIP.format(KeyCodes.getName(Keys.FILM_CONTROLLER_TOGGLE_CONTROL.getMainKey())).get();
-            int w = context.batcher.getFont().getWidth(s);
-            int height = context.batcher.getFont().getHeight();
-
-            context.batcher.textCard(s, a.mx(w), a.y - height - 5);
+            this.renderModeHint(context, UIKeys.FILM_CONTROLLER_CONTROL_MODE_TOOLTIP, Keys.FILM_CONTROLLER_TOGGLE_CONTROL.getMainKey());
+        }
+        else if (this.panel.isFlying())
+        {
+            this.renderModeHint(context, UIKeys.FILM_CONTROLLER_FLIGHT_MODE_TOOLTIP, Keys.FLIGHT.getMainKey());
         }
 
         context.batcher.clip(this.area, context);
         super.render(context);
         context.batcher.unclip(context);
+    }
+
+    private void renderModeHint(UIContext context, IKey tooltip, int key)
+    {
+        Area a = this.icons.area;
+        String s = tooltip.format(KeyCodes.getName(key)).get();
+        int w = context.batcher.getFont().getWidth(s);
+        int height = context.batcher.getFont().getHeight();
+
+        context.batcher.textCard(s, a.mx(w), a.y - height - 5);
     }
 
     private void renderCursor(UIContext context)

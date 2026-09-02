@@ -135,6 +135,16 @@ public class UIFilmController extends UIElement
 
             UIUtils.playClick();
         }).category(category);
+        this.keys().register(Keys.FILM_CONTROLLER_TOGGLE_AUTO_KEY, () ->
+        {
+            this.panel.toggleAutoKey();
+            UIUtils.playClick();
+        }).strict().category(category);
+        this.keys().register(Keys.FILM_CONTROLLER_TOGGLE_MULTI_EDIT, () ->
+        {
+            this.panel.toggleMultiEdit();
+            UIUtils.playClick();
+        }).category(category);
         this.keys().register(Keys.FILM_CONTROLLER_PREV_REPLAY, () -> this.switchReplay(-1)).active(hasTwoOrMoreReplays).category(category);
         this.keys().register(Keys.FILM_CONTROLLER_NEXT_REPLAY, () -> this.switchReplay(1)).active(hasTwoOrMoreReplays).category(category);
 

@@ -16,7 +16,7 @@ public class UIStructureForm extends UIForm<StructureForm>
         this.formPanel = new UIStructureFormPanel(this);
         this.defaultPanel = this.formPanel;
 
-        this.registerPanel(this.formPanel, UIKeys.FORMS_EDITORS_STRUCTURE_TITLE, Icons.STRUCTURE);
+        this.registerPanel(this.formPanel, UIKeys.FORMS_EDITORS_STRUCTURE_TITLE, Icons.STRUCTURE).helpKey("form_editor.structure");
         this.registerDefaultPanels();
     }
 }

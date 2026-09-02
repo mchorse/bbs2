@@ -2,13 +2,14 @@ package mchorse.bbs_mod.utils.keyframes.factories;
 
 import mchorse.bbs_mod.data.types.BaseType;
 import mchorse.bbs_mod.data.types.FloatType;
+import mchorse.bbs_mod.math.Operation;
 import mchorse.bbs_mod.utils.interps.AutoBezier;
 import mchorse.bbs_mod.utils.interps.IInterp;
 import mchorse.bbs_mod.utils.interps.Interpolations;
 import mchorse.bbs_mod.utils.keyframes.BezierUtils;
 import mchorse.bbs_mod.utils.keyframes.Keyframe;
 
-public class FloatKeyframeFactory implements IKeyframeFactory<Float>
+public class FloatKeyframeFactory implements IKeyframeFactory<Float>, IKeyframeFlippable<Float>
 {
     @Override
     public Float fromData(BaseType data)
@@ -32,6 +33,12 @@ public class FloatKeyframeFactory implements IKeyframeFactory<Float>
     public Float copy(Float value)
     {
         return value;
+    }
+
+    @Override
+    public void flip(Keyframe<Float> keyframe)
+    {
+        keyframe.setValue(Operation.equals(keyframe.getValue(), 0F) ? 1F : 0F);
     }
 
     @Override

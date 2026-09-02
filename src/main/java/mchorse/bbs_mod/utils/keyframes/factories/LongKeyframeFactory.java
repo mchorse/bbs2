@@ -8,7 +8,7 @@ import mchorse.bbs_mod.utils.interps.Interpolations;
 import mchorse.bbs_mod.utils.keyframes.BezierUtils;
 import mchorse.bbs_mod.utils.keyframes.Keyframe;
 
-public class LongKeyframeFactory implements IKeyframeFactory<Long>
+public class LongKeyframeFactory implements IKeyframeFactory<Long>, IKeyframeFlippable<Long>
 {
     @Override
     public Long fromData(BaseType data)
@@ -32,6 +32,12 @@ public class LongKeyframeFactory implements IKeyframeFactory<Long>
     public Long copy(Long value)
     {
         return value;
+    }
+
+    @Override
+    public void flip(Keyframe<Long> keyframe)
+    {
+        keyframe.setValue(keyframe.getValue() == 0L ? 1L : 0L);
     }
 
     @Override

@@ -730,7 +730,7 @@ public class UILinkFolderTree extends UIList<UILinkFolderTree.Node>
     {
         if (source.equals(Link.ASSETS))
         {
-            return 0xff9300;
+            return Colors.GARFIELD;
         }
 
         if (source.equals("http"))
