@@ -174,7 +174,11 @@ public class BaseKeyframeFactoryValue <T> extends BaseValueBasic<T>
     @Override
     public void fromData(BaseType data)
     {
-        this.track = null;
+        if (this.track != null)
+        {
+            this.track.setParent(null);
+            this.track = null;
+        }
 
         if (data.isMap() && data.asMap().has(ANIMATED_KEY))
         {

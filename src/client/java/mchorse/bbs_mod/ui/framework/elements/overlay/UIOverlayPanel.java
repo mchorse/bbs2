@@ -158,8 +158,8 @@ public class UIOverlayPanel extends UIElement implements IUIHelpBlocker
 
             this.getParent().resize();
 
-            if (lastX == this.area.x) this.flex.x.offset -= dx;
-            if (lastY == this.area.y) this.flex.y.offset -= dy;
+            this.flex.x.offset += this.area.x - lastX - dx;
+            this.flex.y.offset += this.area.y - lastY - dy;
 
             this.lastX = context.mouseX;
             this.lastY = context.mouseY;

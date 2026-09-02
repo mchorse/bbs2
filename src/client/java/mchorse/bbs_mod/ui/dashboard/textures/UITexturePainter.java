@@ -183,9 +183,18 @@ public class UITexturePainter extends UIElement
             UITextureEditor ed = this.getCurrentEditor();
 
             return ed != null && ed.isDirty() ? Icons.SAVE : Icons.SAVED;
-        }, (b) -> this.withEditor(UITextureEditor::saveCurrentTexture));
+        }, (b) -> this.withEditor((ed) ->
+        {
+            if (Window.isShiftPressed())
+            {
+                ed.saveCurrentTexture();
+            }
+            else
+            {
+                ed.openSaveOverlay();
+            }
+        }));
         this.saveIcon.tooltip(UIKeys.GENERAL_SAVE, Direction.LEFT);
-        this.saveIcon.context((menu) -> menu.action(Icons.SAVED, UIKeys.TEXTURES_SAVE_AS, () -> this.withEditor(UITextureEditor::openSaveOverlay)));
 
         this.resizeIcon = new UIIcon(Icons.FULLSCREEN, (b) -> this.withEditor(UITextureEditor::openResizeOverlay));
         this.resizeIcon.tooltip(UIKeys.TEXTURES_RESIZE, Direction.LEFT);

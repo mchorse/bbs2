@@ -7,6 +7,7 @@ import java.util.Map;
 import java.util.Objects;
 
 import com.mojang.blaze3d.systems.RenderSystem;
+import mchorse.bbs_mod.client.BBSRendering;
 import mchorse.bbs_mod.forms.forms.StructureForm;
 import mchorse.bbs_mod.mixin.client.LightmapTextureManagerAccessor;
 import mchorse.bbs_mod.resources.Link;
@@ -40,10 +41,14 @@ import net.minecraft.util.math.Vec3i;
 import net.minecraft.util.math.random.Random;
 import net.minecraft.world.biome.Biome;
 import org.joml.Matrix4f;
+import org.lwjgl.opengl.GL20;
+import org.lwjgl.opengl.GL30;
 
 @Environment(EnvType.CLIENT)
 public class StructureRenderer
 {
+    private static final int LIGHTMAP_ATTRIBUTE = 3;
+
     public static int renderTimes = 0;
 
     public StructureStatus status = StructureStatus.UNLOADED;
@@ -93,7 +98,9 @@ public class StructureRenderer
         float previousB = previous[2];
         float previousA = previous[3];
 
-        this.applyDrawLight(light);
+        boolean shaders = BBSRendering.isIrisShadersEnabled();
+
+        this.applyDrawLight(light, shaders);
 
         try
         {
@@ -118,8 +125,17 @@ public class StructureRenderer
                 if (shader != null)
                 {
                     buffer.bind();
-                    buffer.draw(modelView, projection, shader);
-                    VertexBuffer.unbind();
+
+                    try
+                    {
+                        this.bindDrawLight(light, shaders);
+                        buffer.draw(modelView, projection, shader);
+                    }
+                    finally
+                    {
+                        this.unbindDrawLight(shaders);
+                        VertexBuffer.unbind();
+                    }
                 }
 
                 layer.endDrawing();
@@ -335,9 +351,9 @@ public class StructureRenderer
         this.bakedBiome = form.getBiome();
     }
 
-    private void applyDrawLight(int light)
+    private void applyDrawLight(int light, boolean shaders)
     {
-        if (light == LightmapTextureManager.MAX_LIGHT_COORDINATE)
+        if (shaders || light == LightmapTextureManager.MAX_LIGHT_COORDINATE)
         {
             RenderSystem.setShaderColor(1F, 1F, 1F, 1F);
 
@@ -357,6 +373,28 @@ public class StructureRenderer
         float fullB = Math.max((full >> 16 & 255) / 255F, 1F / 255F);
 
         RenderSystem.setShaderColor(wantR / fullR, wantG / fullG, wantB / fullB, 1F);
+    }
+
+    private void bindDrawLight(int light, boolean shaders)
+    {
+        if (!shaders)
+        {
+            return;
+        }
+
+        /* Iris samples the lightmap from UV2. The mesh is baked fullbright. */
+        GL20.glDisableVertexAttribArray(LIGHTMAP_ATTRIBUTE);
+        GL30.glVertexAttribI2i(LIGHTMAP_ATTRIBUTE, light & '\uffff', light >> 16 & '\uffff');
+    }
+
+    private void unbindDrawLight(boolean shaders)
+    {
+        if (!shaders)
+        {
+            return;
+        }
+
+        GL20.glEnableVertexAttribArray(LIGHTMAP_ATTRIBUTE);
     }
 
     private void emitBlocks(MatrixStack matrices, BlockRenderManager dispatcher, LayerBuffer source)

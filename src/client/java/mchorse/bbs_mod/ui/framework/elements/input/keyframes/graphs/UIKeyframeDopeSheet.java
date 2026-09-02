@@ -346,11 +346,6 @@ public class UIKeyframeDopeSheet implements IUIKeyframeGraph
         this.updateScrollSize();
     }
 
-    /* Clearing, removal and the selected-keyframe lookup cover ALL sheets, not just the
-     * visible ones: a collapsed group's summary keyframe can legitimately select keyframes
-     * on hidden rows, and these operations must not silently skip them. Selection that
-     * targets rows directly (select all, box select, column select) stays visible-only. */
-
     @Override
     public void clearSelection()
     {
@@ -360,17 +355,6 @@ public class UIKeyframeDopeSheet implements IUIKeyframeGraph
         }
 
         this.pickKeyframe(null);
-    }
-
-    @Override
-    public void selectAll()
-    {
-        for (UIKeyframeSheet sheet : this.getInteractiveSheets())
-        {
-            sheet.selection.all();
-        }
-
-        this.pickSelected();
     }
 
     @Override
@@ -1035,6 +1019,13 @@ public class UIKeyframeDopeSheet implements IUIKeyframeGraph
                 }
             }
         }
+        else if (Window.isCtrlPressed() && Window.isAltPressed())
+        {
+            if (context.mouseY >= TimelineRulerRenderer.getRulerBottom(area))
+            {
+                this.renderColumnPreview(context);
+            }
+        }
         else if (Window.isCtrlPressed())
         {
             UIKeyframeSheet sheet = this.getSheet(context.mouseY);
@@ -1112,10 +1103,56 @@ public class UIKeyframeDopeSheet implements IUIKeyframeGraph
         }
     }
 
+    private void renderColumnPreview(UIContext context)
+    {
+        float tick = (float) this.keyframes.fromGraphX(context.mouseX);
+
+        if (!Window.isShiftPressed())
+        {
+            tick = Math.round(tick);
+        }
+
+        UIKeyframeGroup group = this.getHoveredGroup(context.mouseY);
+
+        if (group != null)
+        {
+            this.renderPreviewKeyframeAt(context, this.getGroupY(group) + (int) this.trackHeight / 2, tick, Colors.WHITE);
+
+            if (!group.collapsed)
+            {
+                for (UIKeyframeSheet sheet : group.getSheets())
+                {
+                    if (this.isVisible(sheet))
+                    {
+                        this.renderPreviewKeyframe(context, sheet, tick, Colors.WHITE);
+                    }
+                }
+            }
+
+            return;
+        }
+
+        List<UIKeyframeSheet> sheets = this.getInteractiveSheets();
+
+        if (sheets.isEmpty())
+        {
+            return;
+        }
+
+        for (UIKeyframeSheet sheet : sheets)
+        {
+            this.renderPreviewKeyframe(context, sheet, tick, Colors.WHITE);
+        }
+    }
+
     private void renderPreviewKeyframe(UIContext context, UIKeyframeSheet sheet, double tick, int color)
     {
+        this.renderPreviewKeyframeAt(context, this.getDopeSheetY(sheet) + (int) this.trackHeight / 2, tick, color);
+    }
+
+    private void renderPreviewKeyframeAt(UIContext context, int y, double tick, int color)
+    {
         int x = this.keyframes.toGraphX(tick);
-        int y = this.getDopeSheetY(sheet) + (int) this.trackHeight / 2;
         float a = (float) Math.sin(context.getTickTransition() / 2D) * 0.1F + 0.5F;
         int r = 4;
 
@@ -1405,7 +1442,7 @@ public class UIKeyframeDopeSheet implements IUIKeyframeGraph
 
             boolean selected = column.getValue();
             boolean hover = this.isNear(x, my, context.mouseX, context.mouseY, false);
-            boolean toRemove = Window.isCtrlPressed() && hover;
+            boolean toRemove = Window.isCtrlPressed() && !Window.isAltPressed() && hover;
 
             /* Preview box selection: light up while the marquee passes over the square */
             if (this.keyframes.isSelecting())
@@ -1578,7 +1615,7 @@ public class UIKeyframeDopeSheet implements IUIKeyframeGraph
             }
 
             boolean isPointHover = this.isNear(x1, my, context.mouseX, context.mouseY, Window.isAltPressed() && Window.isShiftPressed());
-            boolean toRemove = Window.isCtrlPressed() && isPointHover;
+            boolean toRemove = Window.isCtrlPressed() && !Window.isAltPressed() && isPointHover;
 
             if (this.keyframes.isSelecting())
             {

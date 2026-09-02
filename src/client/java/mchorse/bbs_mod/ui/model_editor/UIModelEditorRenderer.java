@@ -275,6 +275,7 @@ public class UIModelEditorRenderer extends UIModelRenderer implements GizmoViewp
             : GameRenderer::getRenderTypeEntityTranslucentCullProgram;
 
         stack.push();
+        this.applyConfigScale(stack);
         stack.multiply(RotationAxis.POSITIVE_Y.rotation(MathUtils.PI));
 
         this.drawModel(stack, shader, null);
@@ -340,6 +341,7 @@ public class UIModelEditorRenderer extends UIModelRenderer implements GizmoViewp
 
         stack.push();
         this.applyFirstPersonArmPlacement(stack, this.firstPersonMainHand.get());
+        this.applyConfigScale(stack);
         stack.multiply(RotationAxis.POSITIVE_Y.rotation(MathUtils.PI));
         MatrixStackUtils.applyTransform(stack, slot.transform);
 
@@ -422,6 +424,13 @@ public class UIModelEditorRenderer extends UIModelRenderer implements GizmoViewp
         String hint = UIKeys.MODEL_EDITOR_CONFIG_FIRST_PERSON_HINT.get();
 
         context.batcher.text(hint, this.area.mx() - font.getWidth(hint) / 2, this.area.my() - font.getHeight() / 2, Colors.setA(Colors.WHITE, 0.5F));
+    }
+
+    private void applyConfigScale(MatrixStack stack)
+    {
+        Vector3f scale = this.model.getScale();
+
+        stack.scale(scale.x, scale.y, scale.z);
     }
 
     private void drawModel(MatrixStack stack, Supplier<ShaderProgram> shader, StencilMap stencilMap)
@@ -854,6 +863,7 @@ public class UIModelEditorRenderer extends UIModelRenderer implements GizmoViewp
 
         MatrixStackUtils.multiply(stack, this.camera.view);
         stack.translate(-this.camera.position.x, -this.camera.position.y, -this.camera.position.z);
+        this.applyConfigScale(stack);
         stack.multiply(RotationAxis.POSITIVE_Y.rotation(MathUtils.PI));
 
         return stack;

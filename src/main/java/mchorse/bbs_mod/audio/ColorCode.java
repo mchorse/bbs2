@@ -2,6 +2,7 @@ package mchorse.bbs_mod.audio;
 
 import mchorse.bbs_mod.data.IDataSerializable;
 import mchorse.bbs_mod.data.types.ListType;
+import mchorse.bbs_mod.utils.colors.Colors;
 
 public class ColorCode implements IDataSerializable<ListType>
 {
@@ -9,8 +10,35 @@ public class ColorCode implements IDataSerializable<ListType>
     public float end;
     public int color;
 
+    public static ColorCode create(float time)
+    {
+        ColorCode code = new ColorCode();
+
+        code.start = time;
+        code.end = time + 0.3F;
+        code.color = Colors.HSVtoRGB((float) Math.random(), 1F, 1F).getRGBColor();
+
+        return code;
+    }
+
     public ColorCode()
     {}
+
+    public ColorCode copy()
+    {
+        ColorCode code = new ColorCode();
+
+        code.start = this.start;
+        code.end = this.end;
+        code.color = this.color;
+
+        return code;
+    }
+
+    public boolean matches(ColorCode other)
+    {
+        return other != null && this.start == other.start && this.end == other.end && this.color == other.color;
+    }
 
     public boolean isInside(float time)
     {

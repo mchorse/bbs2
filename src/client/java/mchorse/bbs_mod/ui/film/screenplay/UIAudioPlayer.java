@@ -2,7 +2,7 @@ package mchorse.bbs_mod.ui.film.screenplay;
 
 import mchorse.bbs_mod.BBSColors;
 import mchorse.bbs_mod.BBSSettings;
-import mchorse.bbs_mod.audio.ColorCode;
+import mchorse.bbs_mod.audio.ColorCodes;
 import mchorse.bbs_mod.audio.SoundBuffer;
 import mchorse.bbs_mod.audio.SoundPlayer;
 import mchorse.bbs_mod.audio.Wave;
@@ -15,8 +15,6 @@ import mchorse.bbs_mod.ui.framework.elements.utils.FontRenderer;
 import mchorse.bbs_mod.ui.utils.Area;
 import mchorse.bbs_mod.ui.utils.icons.Icons;
 import mchorse.bbs_mod.utils.colors.Colors;
-
-import java.util.List;
 
 public class UIAudioPlayer extends UIElement implements IUITreeEventListener
 {
@@ -71,7 +69,7 @@ public class UIAudioPlayer extends UIElement implements IUITreeEventListener
         this.player = null;
     }
 
-    public void loadAudio(Wave wave, List<ColorCode> colorCodes)
+    public void loadAudio(Wave wave, ColorCodes colorCodes)
     {
         this.wave = wave;
         this.waveform = new Waveform();

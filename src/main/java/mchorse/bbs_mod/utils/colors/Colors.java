@@ -35,6 +35,7 @@ public class Colors
     public static final int DEEP_PINK = 0xff1493;
     public static final int PINK = 0xff9da1;
     public static final int ORANGE = 0xff8822;
+    public static final int GARFIELD = 0xff9300;
 
     /* General purpose colors */
     public static final int ACTIVE = 0x0088ff;

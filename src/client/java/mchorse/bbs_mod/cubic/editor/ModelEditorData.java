@@ -150,7 +150,8 @@ public class ModelEditorData extends ValueGroup
 
     public MapType snapshot(Scope scope)
     {
-        return switch (scope) {
+        return switch (scope)
+        {
             case CONFIG -> (MapType) this.config.toData();
             case GEOMETRY -> this.model != null && this.model.getModel() instanceof IMapSerializable serializable ? serializable.toData() : null;
             case ANIMATION -> this.model == null ? null : this.model.getAnimations().toData();

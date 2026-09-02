@@ -253,6 +253,11 @@ public class MobFormRenderer extends FormRenderer<MobForm> implements ITickable
     {
         this.ensureEntity();
 
+        if (this.entity instanceof LivingEntity livingEntity)
+        {
+            this.applyHandSwing(context.entity, livingEntity);
+        }
+
         if (this.entity != null)
         {
             CustomVertexConsumerProvider consumers = FormUtilsClient.getProvider();
@@ -359,20 +364,7 @@ public class MobFormRenderer extends FormRenderer<MobForm> implements ITickable
                     a.setPos(b.getPos());
                 }
 
-                /* Arm swing */
-                float handSwingProgress = entity.getHandSwingProgress(0F);
-
-                if (handSwingProgress < this.prevHandSwing)
-                {
-                    this.prevHandSwing = 0;
-                }
-
-                if (handSwingProgress > 0 && this.prevHandSwing == 0)
-                {
-                    livingEntity.swingHand(Hand.MAIN_HAND);
-                }
-
-                this.prevHandSwing = handSwingProgress;
+                this.applyHandSwing(entity, livingEntity);
             }
 
             this.entity.setYaw(0F);
@@ -397,6 +389,23 @@ public class MobFormRenderer extends FormRenderer<MobForm> implements ITickable
             this.prevYawHead = entity.getHeadYaw() - entity.getBodyYaw();
             this.prevPitch = entity.getPitch();
         }
+    }
+
+    private void applyHandSwing(IEntity entity, LivingEntity livingEntity)
+    {
+        float handSwingProgress = entity.getHandSwingProgress(0F);
+
+        if (handSwingProgress < this.prevHandSwing)
+        {
+            this.prevHandSwing = 0;
+        }
+
+        if (handSwingProgress > 0 && this.prevHandSwing == 0)
+        {
+            livingEntity.swingHand(Hand.MAIN_HAND);
+        }
+
+        this.prevHandSwing = handSwingProgress;
     }
 
     private static class BooleanHolder

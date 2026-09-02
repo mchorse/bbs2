@@ -73,6 +73,11 @@ public class Keys
     public static final KeyCombo TOGGLE_DEBUG = new KeyCombo("toggle_debug", UIKeys.DASHBOARD_KEYS_TOGGLE_DEBUG, GLFW.GLFW_KEY_F5).categoryKey("dashboard");
     public static final KeyCombo TOGGLE_VISIBILITY = new KeyCombo("toggle", UIKeys.DASHBOARD_CONTEXT_TOGGLE_VISIBILITY, GLFW.GLFW_KEY_F1).categoryKey("dashboard");
 
+    /* Audio editor */
+    public static final KeyCombo AUDIO_GAIN = new KeyCombo("audio_gain", UIKeys.AUDIO_CONTEXT_GAIN, GLFW.GLFW_KEY_G, GLFW.GLFW_KEY_LEFT_CONTROL).categoryKey("audio");
+    public static final KeyCombo AUDIO_FADE_IN = new KeyCombo("audio_fade_in", UIKeys.AUDIO_CONTEXT_FADE_IN, GLFW.GLFW_KEY_F, GLFW.GLFW_KEY_LEFT_CONTROL).categoryKey("audio");
+    public static final KeyCombo AUDIO_FADE_OUT = new KeyCombo("audio_fade_out", UIKeys.AUDIO_CONTEXT_FADE_OUT, GLFW.GLFW_KEY_F, GLFW.GLFW_KEY_LEFT_SHIFT, GLFW.GLFW_KEY_LEFT_CONTROL).categoryKey("audio");
+
     /* Forms */
     public static final KeyCombo FORMS_FOCUS = new KeyCombo("focus", UIKeys.FORMS_LIST_CONTEXT_FOCUS, GLFW.GLFW_KEY_F, GLFW.GLFW_KEY_LEFT_CONTROL).categoryKey("forms");
     public static final KeyCombo FORMS_PICK = new KeyCombo("pick", UIKeys.GENERAL_PICK, GLFW.GLFW_KEY_P).categoryKey("forms");
@@ -145,6 +150,8 @@ public class Keys
     public static final KeyCombo FILM_CONTROLLER_MOVE_REPLAY_TO_CURSOR = new KeyCombo("move_replay_to_cursor", UIKeys.FILM_CONTROLLER_KEYS_MOVE_REPLAY_TO_CURSOR, GLFW.GLFW_KEY_G, GLFW.GLFW_KEY_LEFT_CONTROL).categoryKey("film_controller");
     public static final KeyCombo FILM_CONTROLLER_RESTART_ACTIONS = new KeyCombo("restart_actions", UIKeys.FILM_CONTROLLER_KEYS_RESTART_ACTIONS, GLFW.GLFW_KEY_R, GLFW.GLFW_KEY_LEFT_ALT).categoryKey("film_controller");
     public static final KeyCombo FILM_CONTROLLER_TOGGLE_ONION_SKIN = new KeyCombo("toggle_onion_skin", UIKeys.FILM_CONTROLLER_ONION_SKIN_KEYS_TOGGLE, GLFW.GLFW_KEY_O).categoryKey("film_controller");
+    public static final KeyCombo FILM_CONTROLLER_TOGGLE_AUTO_KEY = new KeyCombo("toggle_auto_key", UIKeys.FILM_CONTROLLER_KEYS_TOGGLE_AUTO_KEY, GLFW.GLFW_KEY_T).categoryKey("film_controller");
+    public static final KeyCombo FILM_CONTROLLER_TOGGLE_MULTI_EDIT = new KeyCombo("toggle_multi_edit", UIKeys.FILM_CONTROLLER_KEYS_TOGGLE_MULTI_EDIT, GLFW.GLFW_KEY_T, GLFW.GLFW_KEY_LEFT_ALT).categoryKey("film_controller");
     public static final KeyCombo FILM_CONTROLLER_CYCLE_EDITORS = new KeyCombo("cycle_editors", UIKeys.FILM_CONTROLLER_KEYS_CYCLE_EDITORS, GLFW.GLFW_KEY_GRAVE_ACCENT).categoryKey("film_controller");
     public static final KeyCombo FILM_CONTROLLER_CYCLE_TABS = new KeyCombo("cycle_tabs", UIKeys.FILM_CONTROLLER_KEYS_CYCLE_TABS, GLFW.GLFW_KEY_TAB, GLFW.GLFW_KEY_LEFT_CONTROL).categoryKey("film_controller");
     public static final KeyCombo FILM_CONTROLLER_PREV_REPLAY = new KeyCombo("prev_replay", UIKeys.FILM_CONTROLLER_KEYS_PREV_REPLAY, GLFW.GLFW_KEY_PAGE_UP).categoryKey("film_controller");

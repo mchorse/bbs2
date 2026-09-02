@@ -129,6 +129,11 @@ public class UIDashboardPanels extends UIElement
         button.tooltip(tooltip, Direction.TOP);
         button.highlight(() -> this.panel == panel ? Direction.BOTTOM : null);
 
+        if (panel.getHelpKey() != null)
+        {
+            button.helpKey(panel.getHelpKey());
+        }
+
         this.panels.add(panel);
         this.panelButtons.add(button);
 

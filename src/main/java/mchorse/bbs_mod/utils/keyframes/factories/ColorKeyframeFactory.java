@@ -11,7 +11,7 @@ import mchorse.bbs_mod.utils.interps.Interpolations;
 import mchorse.bbs_mod.utils.keyframes.BezierUtils;
 import mchorse.bbs_mod.utils.keyframes.Keyframe;
 
-public class ColorKeyframeFactory implements IKeyframeFactory<Color>
+public class ColorKeyframeFactory implements IKeyframeFactory<Color>, IKeyframeFlippable<Color>
 {
     private Color i = new Color();
 
@@ -56,6 +56,25 @@ public class ColorKeyframeFactory implements IKeyframeFactory<Color>
     public Color copy(Color value)
     {
         return value.copy();
+    }
+
+    @Override
+    public void flip(Keyframe<Color> keyframe)
+    {
+        Color color = keyframe.getValue();
+
+        color.r = 1F - color.r;
+        color.g = 1F - color.g;
+        color.b = 1F - color.b;
+
+        for (int axis = 0; axis < 3; axis++)
+        {
+            float ly = keyframe.getLy(axis);
+            float ry = keyframe.getRy(axis);
+
+            if (ly != 0F) keyframe.setLy(axis, -ly);
+            if (ry != 0F) keyframe.setRy(axis, -ry);
+        }
     }
 
     @Override

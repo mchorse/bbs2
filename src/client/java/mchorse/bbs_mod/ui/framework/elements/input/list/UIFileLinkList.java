@@ -7,6 +7,7 @@ import mchorse.bbs_mod.resources.Link;
 import mchorse.bbs_mod.ui.framework.UIContext;
 import mchorse.bbs_mod.ui.framework.elements.utils.FontRenderer;
 import mchorse.bbs_mod.ui.utils.icons.Icons;
+import mchorse.bbs_mod.utils.MathUtils;
 import mchorse.bbs_mod.utils.NaturalOrderComparator;
 import mchorse.bbs_mod.utils.StringUtils;
 import mchorse.bbs_mod.utils.colors.Colors;
@@ -20,11 +21,13 @@ import java.util.function.Predicate;
 
 public class UIFileLinkList extends UIList<UIFileLinkList.FileLink>
 {
+    private static final int[] VIEW_SIZES = {0, 16, 24, 32, 48, 64, 96, 128};
+
     public Consumer<Link> fileCallback;
     public Link path = new Link("", "");
     public Predicate<Link> filter;
+    public boolean parentEntry = true;
 
-    /** When true the list shows a flat search result (recursive/global) rendered as "filename - path". */
     public boolean flat;
 
     public UIFileLinkList(Consumer<Link> fileCallback)
@@ -50,6 +53,8 @@ public class UIFileLinkList extends UIList<UIFileLinkList.FileLink>
         this.fileCallback = fileCallback;
         this.scroll.scrollItemSize = 16;
         this.scroll.scrollSpeed = 16;
+
+        this.setGridSize(VIEW_SIZES[4]);
     }
 
     public UIFileLinkList filter(Predicate<Link> filter)
@@ -59,8 +64,24 @@ public class UIFileLinkList extends UIList<UIFileLinkList.FileLink>
         return this;
     }
 
-    /** Preview sizes cycled by Ctrl+wheel / Ctrl+±: the normal list, then 16/32/64px grids. */
-    private static final int[] VIEW_SIZES = {0, 16, 24, 32, 48, 64, 96, 128};
+    public UIFileLinkList parentEntry(boolean parentEntry)
+    {
+        this.parentEntry = parentEntry;
+
+        return this;
+    }
+
+    public FileLink getHoverLink(UIContext context)
+    {
+        if (this.isGrid())
+        {
+            return this.getElementAt(this.getGridIndexAt(context.mouseX, context.mouseY));
+        }
+
+        int index = this.getIndexAtCursor(context);
+
+        return this.exists(index) ? this.list.get(index) : null;
+    }
 
     /**
      * Step between the list and the 16/32/64px preview grids (+1 bigger, -1 smaller), clamped at the
@@ -80,7 +101,7 @@ public class UIFileLinkList extends UIList<UIFileLinkList.FileLink>
             }
         }
 
-        index = Math.max(0, Math.min(VIEW_SIZES.length - 1, index + direction));
+        index = MathUtils.clamp(index + direction, 0, VIEW_SIZES.length - 1);
 
         this.setGridSize(VIEW_SIZES[index]);
     }
@@ -142,12 +163,16 @@ public class UIFileLinkList extends UIList<UIFileLinkList.FileLink>
 
             this.path = link;
 
-            FileLink parent = link.path.isEmpty()
-                ? new FileLink("..", new Link("", ""), true)
-                : new FileLink("..", new Link(link.source, StringUtils.parentPath(link.path)), true);
-
             this.clear();
-            this.add(parent);
+
+            if (this.parentEntry)
+            {
+                FileLink parent = link.path.isEmpty()
+                    ? new FileLink("..", new Link("", ""), true)
+                    : new FileLink("..", new Link(link.source, StringUtils.parentPath(link.path)), true);
+
+                this.add(parent);
+            }
 
             for (Link l : links)
             {
@@ -180,11 +205,6 @@ public class UIFileLinkList extends UIList<UIFileLinkList.FileLink>
         this.scroll.setScroll(scroll);
     }
 
-    /**
-     * Show a flat list of result links (recursive or global search) instead of a folder listing.
-     * Entries carry no parent ".." and render as "filename - path"; used by the texture picker's
-     * Ctrl+E (recursive) and Ctrl+F (global) search modes.
-     */
     public void setResults(Collection<Link> links)
     {
         this.flat = true;

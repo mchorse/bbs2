@@ -106,7 +106,9 @@ public class UIItemStack extends UIElement
             UIUtils.playClick();
 
             return true;
-        } else {
+        }
+        else
+        {
             return super.subMouseClicked(context);
         }
     }

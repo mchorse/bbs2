@@ -29,6 +29,8 @@ import java.util.Map;
 
 public class ActionPlayer
 {
+    private static final int REFRESH_DELAY_MS = 100;
+
     public Film film;
     public int tick;
     public boolean playing = true;
@@ -39,6 +41,7 @@ public class ActionPlayer
     public boolean syncing;
     public boolean stopDamage = true;
     private boolean requestRefresh;
+    private long refreshAt;
 
     private ServerPlayerEntity serverPlayer;
     private ServerWorld world;
@@ -228,6 +231,30 @@ public class ActionPlayer
             return false;
         }
 
+        boolean refreshed = false;
+
+        if (this.refreshAt != 0)
+        {
+            if (System.currentTimeMillis() < this.refreshAt)
+            {
+                for (Map.Entry<String, LivingEntity> entry : this.actors.entrySet())
+                {
+                    Replay replay = (Replay) this.film.replays.get(entry.getKey());
+
+                    if (replay != null)
+                    {
+                        this.apply(entry.getValue(), replay, this.tick, true);
+                    }
+                }
+
+                return false;
+            }
+
+            this.refreshAt = 0;
+            this.refresh();
+            refreshed = true;
+        }
+
         for (Map.Entry<String, LivingEntity> entry : this.actors.entrySet())
         {
             Replay replay = (Replay) this.film.replays.get(entry.getKey());
@@ -243,7 +270,7 @@ public class ActionPlayer
             return false;
         }
 
-        if (this.tick >= 0)
+        if (!refreshed && this.tick >= 0)
         {
             this.applyAction();
         }
@@ -308,6 +335,25 @@ public class ActionPlayer
 
     public void goTo(int from, int tick)
     {
+        if (this.type != PlayerType.RECORDING && (tick < from || this.refreshAt != 0))
+        {
+            /* Delay restart so timeline scrub does not rebuild every tick. */
+            this.refreshAt = System.currentTimeMillis() + REFRESH_DELAY_MS;
+            this.tick = tick;
+
+            for (Map.Entry<String, LivingEntity> entry : this.actors.entrySet())
+            {
+                Replay replay = (Replay) this.film.replays.get(entry.getKey());
+
+                if (replay != null)
+                {
+                    this.apply(entry.getValue(), replay, this.tick, false);
+                }
+            }
+
+            return;
+        }
+
         for (Map.Entry<String, LivingEntity> entry : this.actors.entrySet())
         {
             Replay replay = (Replay) this.film.replays.get(entry.getKey());
@@ -324,10 +370,28 @@ public class ActionPlayer
 
             while (this.tick != tick)
             {
-                this.tick += this.tick > tick ? -1 : 1;
+                this.tick += 1;
 
                 this.applyAction();
             }
+        }
+    }
+
+    private void refresh()
+    {
+        ActionManager actions = BBSMod.getActions();
+
+        actions.stopDamage(this.world);
+        actions.trackDamage(this.world);
+        this.updateReplayEntities();
+
+        int t = this.tick;
+
+        this.tick = 0;
+
+        if (t != 0)
+        {
+            this.goTo(0, t);
         }
     }
 

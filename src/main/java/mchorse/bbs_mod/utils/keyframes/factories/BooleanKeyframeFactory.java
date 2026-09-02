@@ -3,8 +3,9 @@ package mchorse.bbs_mod.utils.keyframes.factories;
 import mchorse.bbs_mod.data.types.BaseType;
 import mchorse.bbs_mod.data.types.ByteType;
 import mchorse.bbs_mod.utils.interps.IInterp;
+import mchorse.bbs_mod.utils.keyframes.Keyframe;
 
-public class BooleanKeyframeFactory implements IKeyframeFactory<Boolean>
+public class BooleanKeyframeFactory implements IKeyframeFactory<Boolean>, IKeyframeFlippable<Boolean>
 {
     @Override
     public Boolean fromData(BaseType data)
@@ -28,6 +29,12 @@ public class BooleanKeyframeFactory implements IKeyframeFactory<Boolean>
     public Boolean copy(Boolean value)
     {
         return value;
+    }
+
+    @Override
+    public void flip(Keyframe<Boolean> keyframe)
+    {
+        keyframe.setValue(!keyframe.getValue());
     }
 
     @Override

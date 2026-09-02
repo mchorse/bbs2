@@ -387,22 +387,16 @@ public class RotateGizmo implements GizmoGesture
         GizmoDragState state = ctx.dragState();
         Vector3f source = ctx.getCache().rotate;
 
-        Matrix3f startRotation = new Matrix3f()
-            .rotationZ(source.z)
-            .rotateY(source.y)
-            .rotateX(source.x);
-
         float sensitivity = BBSSettings.trackballSensitivity.get();
         float yaw = MathUtils.toRad(this.trackballAccumX * sensitivity);
         float pitch = MathUtils.toRad(this.trackballAccumY * sensitivity);
         float roll = MathUtils.toRad(this.trackballRollDeg);
 
-        Matrix3f rotation = new Matrix3f()
+        Matrix3f deltaLocal = new Matrix3f()
             .rotation(roll, this.trackballViewLocal)
             .rotate(yaw, state.trackballUpLocal.x, state.trackballUpLocal.y, state.trackballUpLocal.z)
-            .rotate(pitch, state.trackballRightLocal.x, state.trackballRightLocal.y, state.trackballRightLocal.z)
-            .mul(startRotation);
-        Vector3f euler = GizmoRotationMath.continuousEulerZYXDeg(rotation, source);
+            .rotate(pitch, state.trackballRightLocal.x, state.trackballRightLocal.y, state.trackballRightLocal.z);
+        Vector3f euler = GizmoRotationMath.applyLocalDeltaDeg(deltaLocal, source, ctx.getTransform().rotate);
 
         ctx.setR(null, euler.x, euler.y, euler.z);
     }
@@ -530,20 +524,14 @@ public class RotateGizmo implements GizmoGesture
     {
         Vector3f source = ctx.getCache().rotate;
 
-        Matrix3f startRotation = new Matrix3f()
-            .rotationZ(source.z)
-            .rotateY(source.y)
-            .rotateX(source.x);
-
         Quaternionf arc = new Quaternionf()
             .rotationTo(this.arcballStartLocal, this.arcballCurrentLocal)
             .mul(this.arcballAccum);
 
-        Matrix3f rotation = new Matrix3f()
+        Matrix3f deltaLocal = new Matrix3f()
             .rotation(MathUtils.toRad(this.trackballRollDeg), this.trackballViewLocal)
-            .rotate(arc)
-            .mul(startRotation);
-        Vector3f euler = GizmoRotationMath.continuousEulerZYXDeg(rotation, source);
+            .rotate(arc);
+        Vector3f euler = GizmoRotationMath.applyLocalDeltaDeg(deltaLocal, source, ctx.getTransform().rotate);
 
         ctx.setR(null, euler.x, euler.y, euler.z);
     }
@@ -599,9 +587,8 @@ public class RotateGizmo implements GizmoGesture
     }
 
     /**
-     * Turn the edited rotation by the angle swept around the screen center, about the view axis. It
-     * premultiplies the live rotation matrix by the spin and reads the Euler angles back out, so the
-     * orientation stays continuous through gimbal; only its Euler representation jumps, which is invisible.
+     * Turn about the view axis from the grab pose plus the total sweep. Euler family is the grab;
+     * winding follows the live channels.
      */
     private void applyView(GizmoContext ctx, int mouseX, int mouseY)
     {
@@ -623,13 +610,8 @@ public class RotateGizmo implements GizmoGesture
 
         state.accumulatedRotateDeg += MathUtils.toDeg(angle);
 
-        Vector3f source = ctx.getTransform().rotate;
-
-        Matrix3f rotation = new Matrix3f()
-            .rotation(angle, state.rotateParentAxis)
-            .mul(new Matrix3f().rotationZ(source.z).rotateY(source.y).rotateX(source.x));
-
-        Vector3f euler = GizmoRotationMath.continuousEulerZYXDeg(rotation, source);
+        Matrix3f deltaLocal = new Matrix3f().rotation(MathUtils.toRad(state.accumulatedRotateDeg), state.rotateParentAxis);
+        Vector3f euler = GizmoRotationMath.applyLocalDeltaDeg(deltaLocal, ctx.getCache().rotate, ctx.getTransform().rotate);
 
         ctx.setR(null, euler.x, euler.y, euler.z);
     }

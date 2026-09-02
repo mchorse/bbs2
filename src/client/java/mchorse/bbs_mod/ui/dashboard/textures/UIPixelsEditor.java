@@ -1333,8 +1333,9 @@ public class UIPixelsEditor extends UICanvasEditor
     /**
      * Ctrl+V (and the layers panel's "paste as layer"): paste a clipboard image as a new layer above
      * the active one. When the clipboard remembers where the image was copied from, it is placed back
-     * at that on-canvas position; otherwise it is centered. Clipped to the canvas. No-op when the
-     * clipboard holds no image. Recorded as a single undo step; refreshes the layers list.
+     * at that on-canvas position; otherwise it is centered. Origin is clamped so the paste stays on
+     * the canvas (a copy from a larger texture into a smaller one would otherwise land off-canvas).
+     * No-op when the clipboard holds no image. Recorded as a single undo step; refreshes the layers list.
      */
     public void pasteImage()
     {
@@ -1358,6 +1359,9 @@ public class UIPixelsEditor extends UICanvasEditor
 
             int px = ImageClipboard.hasOrigin() ? ImageClipboard.getOriginX() : (w - pasted.width) / 2;
             int py = ImageClipboard.hasOrigin() ? ImageClipboard.getOriginY() : (h - pasted.height) / 2;
+
+            px = MathUtils.clamp(px, 0, Math.max(0, w - pasted.width));
+            py = MathUtils.clamp(py, 0, Math.max(0, h - pasted.height));
 
             layerPixels.draw(pasted, px, py);
             layerPixels.rewindBuffer();

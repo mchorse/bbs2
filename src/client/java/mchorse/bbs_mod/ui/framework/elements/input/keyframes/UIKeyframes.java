@@ -19,9 +19,9 @@ import mchorse.bbs_mod.ui.framework.elements.context.UIInterpolationContextMenu;
 import mchorse.bbs_mod.ui.framework.elements.context.UISimpleBarContextMenu;
 import mchorse.bbs_mod.ui.framework.elements.input.keyframes.graphs.IUIKeyframeGraph;
 import mchorse.bbs_mod.ui.framework.elements.input.keyframes.graphs.KeyframeType;
+import mchorse.bbs_mod.ui.framework.elements.input.keyframes.graphs.UIColorKeyframeGraph;
 import mchorse.bbs_mod.ui.framework.elements.input.keyframes.graphs.UIKeyframeDopeSheet;
 import mchorse.bbs_mod.ui.framework.elements.input.keyframes.graphs.UIKeyframeGraph;
-import mchorse.bbs_mod.ui.framework.elements.input.keyframes.graphs.UIColorKeyframeGraph;
 import mchorse.bbs_mod.ui.framework.elements.input.keyframes.graphs.UITransformKeyframeGraph;
 import mchorse.bbs_mod.ui.framework.elements.input.keyframes.preview.KeyframePreviewRenderers;
 import mchorse.bbs_mod.ui.framework.elements.input.keyframes.shapes.IKeyframeShapeRenderer;
@@ -47,6 +47,7 @@ import mchorse.bbs_mod.utils.keyframes.KeyframeChannel;
 import mchorse.bbs_mod.utils.keyframes.KeyframeSegment;
 import mchorse.bbs_mod.utils.keyframes.KeyframeShape;
 import mchorse.bbs_mod.utils.keyframes.factories.IKeyframeFactory;
+import mchorse.bbs_mod.utils.keyframes.factories.IKeyframeFlippable;
 import mchorse.bbs_mod.utils.keyframes.factories.KeyframeFactories;
 import mchorse.bbs_mod.utils.presets.PresetManager;
 import org.lwjgl.glfw.GLFW;
@@ -61,6 +62,7 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.function.BooleanSupplier;
 import java.util.function.Consumer;
 import java.util.function.Predicate;
 import java.util.function.Supplier;
@@ -105,6 +107,7 @@ public class UIKeyframes extends UIElement
 
     private final Consumer<Keyframe> callback;
     private Consumer<Keyframe> clickCallback;
+    private BooleanSupplier extraValueFlip;
     private Consumer<UIContext> backgroundRender;
     private Consumer<UIContext> rulerRender;
     private Supplier<Integer> duration;
@@ -216,6 +219,12 @@ public class UIKeyframes extends UIElement
             if (hasSelected)
             {
                 menu.action(Icons.EXCHANGE, UIKeys.KEYFRAMES_CONTEXT_FLIP, this::flipKeyframes);
+
+                if (this.hasFlippableSelection())
+                {
+                    menu.action(Icons.CONVERT, UIKeys.FILM_FLIP_POSE_KEYFRAMES, this::flipValueKeyframes);
+                }
+
                 menu.action(Icons.CONVERT, UIKeys.KEYFRAMES_CONTEXT_SPREAD, this::spreadKeyframes);
                 menu.action(Icons.OUTLINE_SPHERE, UIKeys.KEYFRAMES_CONTEXT_ROUND, () ->
                 {
@@ -292,6 +301,7 @@ public class UIKeyframes extends UIElement
         this.keys().register(Keys.KEYFRAMES_SELECT_NEXT, () -> this.selectNextKeyframe(1)).category(category);
         this.keys().register(Keys.KEYFRAMES_SPREAD, this::spreadKeyframes).category(category);
         this.keys().register(Keys.KEYFRAMES_FLIP, this::flipKeyframes).category(category).active(canModify);
+        this.keys().register(Keys.KEYFRAMES_FLIP_POSE, this::flipValueKeyframes).category(category).active(canModify);
         this.keys().register(Keys.KEYFRAMES_SHIFT, this::shiftToCursor).inside().category(category).active(canModify);
         this.keys().register(Keys.KEYFRAMES_ADJUST_VALUES, this::adjustValues).category(category);
         this.keys().register(Keys.KEYFRAMES_INTERP, this::openInterpolationMenu).inside().category(category).active(canModify);
@@ -790,6 +800,69 @@ public class UIKeyframes extends UIElement
         }
 
         this.getGraph().pickSelected();
+    }
+
+    /**
+     * Invert the selected keyframes' values in place through {@link IKeyframeFlippable}.
+     * Pose pairing is supplied by {@link #extraValueFlip} when the film replay editor
+     * is hosting this view.
+     */
+    public void flipValueKeyframes()
+    {
+        boolean any = this.flipFlippableKeyframeValues();
+
+        if (this.extraValueFlip != null)
+        {
+            any |= this.extraValueFlip.getAsBoolean();
+        }
+
+        if (any)
+        {
+            UIUtils.playClick();
+        }
+    }
+
+    public boolean hasFlippableSelection()
+    {
+        for (UIKeyframeSheet sheet : this.getGraph().getSheets())
+        {
+            if (sheet.isBoneTrack || !sheet.selection.hasAny())
+            {
+                continue;
+            }
+
+            if (sheet.channel.getFactory() instanceof IKeyframeFlippable)
+            {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    private boolean flipFlippableKeyframeValues()
+    {
+        boolean any = false;
+
+        for (UIKeyframeSheet sheet : this.getGraph().getSheets())
+        {
+            if (sheet.isBoneTrack || !(sheet.channel.getFactory() instanceof IKeyframeFlippable flippable) || !sheet.selection.hasAny())
+            {
+                continue;
+            }
+
+            sheet.channel.preNotify();
+
+            for (Keyframe keyframe : sheet.selection.getSelected())
+            {
+                flippable.flip(keyframe);
+            }
+
+            sheet.channel.postNotify();
+            any = true;
+        }
+
+        return any;
     }
 
     /**
@@ -1305,6 +1378,13 @@ public class UIKeyframes extends UIElement
         return this;
     }
 
+    public UIKeyframes extraValueFlip(BooleanSupplier extraValueFlip)
+    {
+        this.extraValueFlip = extraValueFlip;
+
+        return this;
+    }
+
     public UIKeyframes highlighted(Predicate<UIKeyframeSheet> highlighted)
     {
         this.highlighted = highlighted;
@@ -1469,6 +1549,10 @@ public class UIKeyframes extends UIElement
                     this.cacheKeyframes();
                 }
             }
+            else if (Window.isCtrlPressed() && Window.isAltPressed() && context.mouseButton == 0)
+            {
+                this.insertKeyframeColumnAtMouse(context);
+            }
             else if (Window.isCtrlPressed() && context.mouseButton == 0)
             {
                 this.removeOrCreateKeyframe(context);
@@ -1495,6 +1579,64 @@ public class UIKeyframes extends UIElement
     private boolean isRulerScrubZone(UIContext context)
     {
         return context.mouseY < TimelineRulerRenderer.getRulerBottom(this.graphArea);
+    }
+
+    private void insertKeyframeColumnAtMouse(UIContext context)
+    {
+        float tick = (float) this.fromGraphX(context.mouseX);
+
+        if (!Window.isShiftPressed())
+        {
+            tick = Math.round(tick);
+        }
+
+        this.insertKeyframeColumn(tick, context.mouseY);
+    }
+
+    public void insertKeyframeColumn(float tick, int mouseY)
+    {
+        IUIKeyframeGraph graph = this.currentGraph;
+        UIKeyframeGroup group = graph == this.dopeSheet ? this.dopeSheet.getHoveredGroup(mouseY) : null;
+        List<UIKeyframeSheet> sheets = group == null ? graph.getSheets() : group.getSheets();
+
+        for (UIKeyframeSheet sheet : sheets)
+        {
+            if (this.findKeyframeAt(sheet.channel, tick) == null)
+            {
+                graph.addKeyframe(sheet, tick, null);
+            }
+        }
+
+        graph.clearSelection();
+
+        for (UIKeyframeSheet sheet : sheets)
+        {
+            Keyframe keyframe = this.findKeyframeAt(sheet.channel, tick);
+
+            if (keyframe != null)
+            {
+                sheet.selection.add(keyframe);
+            }
+        }
+
+        graph.pickSelected();
+    }
+
+    private Keyframe findKeyframeAt(KeyframeChannel channel, float tick)
+    {
+        List keyframes = channel.getKeyframes();
+
+        for (int i = 0; i < keyframes.size(); i++)
+        {
+            Keyframe keyframe = (Keyframe) keyframes.get(i);
+
+            if (keyframe.getTick() == tick)
+            {
+                return keyframe;
+            }
+        }
+
+        return null;
     }
 
     private void removeOrCreateKeyframe(UIContext context)

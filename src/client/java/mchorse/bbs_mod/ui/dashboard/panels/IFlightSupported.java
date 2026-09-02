@@ -6,4 +6,9 @@ public interface IFlightSupported
     {
         return true;
     }
+
+    public default boolean startsInFlight()
+    {
+        return true;
+    }
 }

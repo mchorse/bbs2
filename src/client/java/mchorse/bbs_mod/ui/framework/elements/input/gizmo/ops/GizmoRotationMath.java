@@ -7,73 +7,121 @@ import org.joml.Vector3f;
 
 public class GizmoRotationMath
 {
-    /** Below this |cos Y| the X/Z elements of a composed matrix are float noise (Blender's pole band). */
-    private static final float POLE_EPSILON = 16F * Math.ulp(1F);
+    /** Below this |cos Y| the matrix is treated as the exact gimbal pole. */
+    private static final float POLE_EPSILON = 1.0E-4F;
 
     /**
-     * Decompose {@code matrix} into ZYX Euler degrees, returning whichever of the two equivalent Euler
-     * solutions sits nearest the reference angles. At the Y=&plusmn;90 gimbal pole
-     * {@link Matrix3f#getEulerAnglesZYX} pours the whole turn into X and Z (both near &plusmn;180); the
-     * dual solution {@code (x+180, 180-y, z+180)} keeps them near the reference instead. Both rebuild the
-     * identical rotation, so this never changes the orientation &mdash; it only keeps the Euler channels
-     * continuous frame to frame, which stops keyframes from landing on alternating branches and tearing.
-     *
-     * <p>The choice of {@code reference} decides the winding behaviour, and the two are deliberate:
-     * single-axis sweeps pass the LIVE angles (their own previous output) so a deliberate multi-turn
-     * accumulates, while the free sphere rotations pass the FIXED drag-start angles so the result is a
-     * pure function of the orientation &mdash; a closed drag cannot wind any channel past &plusmn;180
-     * of where it began.
+     * Decompose {@code matrix} into ZYX Euler degrees continuous with {@code reference}.
+     * Same as {@link #continuousEulerZYXDeg(Matrix3f, Vector3f, Vector3f)} with one anchor
+     * for both the euler family and the whole-turn winding.
      */
     public static Vector3f continuousEulerZYXDeg(Matrix3f matrix, Vector3f reference)
     {
-        float refX = MathUtils.toDeg(reference.x);
-        float refY = MathUtils.toDeg(reference.y);
-        float refZ = MathUtils.toDeg(reference.z);
-
-        Vector3f euler = eulerZYX(matrix);
-        float ax = MathUtils.toDeg(euler.x);
-        float ay = MathUtils.toDeg(euler.y);
-        float az = MathUtils.toDeg(euler.z);
-
-        float px = unwrapDeg(ax, refX);
-        float py = unwrapDeg(ay, refY);
-        float pz = unwrapDeg(az, refZ);
-
-        float dx = unwrapDeg(ax + 180F, refX);
-        float dy = unwrapDeg(180F - ay, refY);
-        float dz = unwrapDeg(az + 180F, refZ);
-
-        float primary = Math.abs(px - refX) + Math.abs(py - refY) + Math.abs(pz - refZ);
-        float dual = Math.abs(dx - refX) + Math.abs(dy - refY) + Math.abs(dz - refZ);
-        boolean useDual = dual < primary;
-
-        return useDual ? new Vector3f(dx, dy, dz) : new Vector3f(px, py, pz);
-    }
-
-    private static float unwrapDeg(float valueDeg, float referenceDeg)
-    {
-        return valueDeg + Math.round((referenceDeg - valueDeg) / 360F) * 360F;
+        return continuousEulerZYXDeg(matrix, reference, reference);
     }
 
     /**
-     * ZYX Euler extraction (radians) that stays exact at the Y=&plusmn;90 pole. The naive per-element
-     * form ({@link Matrix3f#getEulerAnglesZYX}) reads X and Z there from two independent atan2 calls
-     * whose arguments are pure round-off noise &mdash; but the matrix at the pole determines only their
-     * combination, so decoupled answers rebuild a wrong orientation (off by up to 180&deg;, e.g. an
-     * exact {@code (0, -90, 0)} turning into {@code (180, -90, 0)} on the sign of a zero). Inside the
-     * pole band the whole combination goes to X (Z = 0) via elements that stay well-conditioned.
+     * ZYX Euler degrees of {@code matrix}. {@code branchRef} (radians) picks the euler family
+     * (principal vs {@code x+180, 180-y, z+180}) so a pole passage self-recovers; {@code windingRef}
+     * (radians) picks whole turns so a sweep past 180 stays a growing number. Grab pose for the
+     * branch, live channels for the winding.
      */
-    private static Vector3f eulerZYX(Matrix3f m)
+    public static Vector3f continuousEulerZYXDeg(Matrix3f matrix, Vector3f branchRef, Vector3f windingRef)
     {
-        float cy = (float) Math.hypot(m.m00, m.m01);
-        float y = (float) Math.atan2(-m.m02, cy);
+        Vector3f raw = eulerZYXRaw(matrix, branchRef, new Vector3f());
+        Vector3f rad = compatibleEulerZYX(raw, branchRef, windingRef, new Vector3f());
+
+        return new Vector3f(MathUtils.toDeg(rad.x), MathUtils.toDeg(rad.y), MathUtils.toDeg(rad.z));
+    }
+
+    /**
+     * Premultiply {@code deltaLocal} onto {@code Rz·Ry·Rx(baseEuler)} and read ZYX degrees back
+     * with the grab as the branch and {@code liveEuler} as the winding.
+     */
+    public static Vector3f applyLocalDeltaDeg(Matrix3f deltaLocal, Vector3f baseEuler, Vector3f liveEuler)
+    {
+        Matrix3f rotation = new Matrix3f(deltaLocal).mul(eulerZYX(baseEuler));
+
+        return continuousEulerZYXDeg(rotation, baseEuler, liveEuler);
+    }
+
+    public static Matrix3f eulerZYX(Vector3f radians)
+    {
+        return new Matrix3f().rotationZ(radians.z).rotateY(radians.y).rotateX(radians.x);
+    }
+
+    /**
+     * Principal ZYX (radians). At the exact pole the matrix only determines {@code x±z};
+     * the leftover freedom is split from {@code reference} so the readback stays continuous.
+     */
+    private static Vector3f eulerZYXRaw(Matrix3f m, Vector3f reference, Vector3f dest)
+    {
+        float sy = Math.max(-1F, Math.min(1F, -m.m02));
+        float cy = (float) Math.sqrt(1F - sy * sy);
 
         if (cy > POLE_EPSILON)
         {
-            return new Vector3f((float) Math.atan2(m.m12, m.m22), y, (float) Math.atan2(m.m01, m.m00));
+            return dest.set(
+                (float) Math.atan2(m.m12, m.m22),
+                (float) Math.atan2(sy, cy),
+                (float) Math.atan2(m.m01, m.m00)
+            );
         }
 
-        return new Vector3f((float) Math.atan2(-m.m21, m.m11), y, 0F);
+        boolean north = sy > 0F;
+        float determined = north
+            ? (float) Math.atan2(m.m10, m.m20)
+            : (float) Math.atan2(-m.m10, -m.m20);
+        float combo = north ? reference.x - reference.z : reference.x + reference.z;
+        float residual = wrapHalfTurn(determined - combo);
+
+        return dest.set(
+            reference.x + residual / 2F,
+            north ? MathUtils.PI / 2F : -MathUtils.PI / 2F,
+            north ? reference.z - residual / 2F : reference.z + residual / 2F
+        );
+    }
+
+    private static Vector3f compatibleEulerZYX(Vector3f raw, Vector3f branchReference, Vector3f windingReference, Vector3f dest)
+    {
+        float halfTurn = MathUtils.PI;
+        float fullTurn = halfTurn * 2F;
+
+        float ax = unwrapNear(raw.x, branchReference.x, fullTurn);
+        float ay = unwrapNear(raw.y, branchReference.y, fullTurn);
+        float az = unwrapNear(raw.z, branchReference.z, fullTurn);
+
+        float bx = unwrapNear(raw.x + halfTurn, branchReference.x, fullTurn);
+        float by = unwrapNear(halfTurn - raw.y, branchReference.y, fullTurn);
+        float bz = unwrapNear(raw.z + halfTurn, branchReference.z, fullTurn);
+
+        boolean flip = offsetL1(bx, by, bz, branchReference) < offsetL1(ax, ay, az, branchReference);
+        float x = flip ? raw.x + halfTurn : raw.x;
+        float y = flip ? halfTurn - raw.y : raw.y;
+        float z = flip ? raw.z + halfTurn : raw.z;
+
+        return dest.set(
+            unwrapNear(x, windingReference.x, fullTurn),
+            unwrapNear(y, windingReference.y, fullTurn),
+            unwrapNear(z, windingReference.z, fullTurn)
+        );
+    }
+
+    private static float unwrapNear(float value, float reference, float period)
+    {
+        return value + Math.round((reference - value) / period) * period;
+    }
+
+    private static float wrapHalfTurn(float angle)
+    {
+        float fullTurn = MathUtils.PI * 2F;
+
+        return angle - Math.round(angle / fullTurn) * fullTurn;
+    }
+
+    private static float offsetL1(float x, float y, float z, Vector3f reference)
+    {
+        return Math.abs(x - reference.x) + Math.abs(y - reference.y) + Math.abs(z - reference.z);
     }
 
     /**
