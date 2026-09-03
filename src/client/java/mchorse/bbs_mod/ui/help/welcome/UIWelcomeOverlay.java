@@ -270,6 +270,13 @@ public class UIWelcomeOverlay extends UIElement implements IUIHelpBlocker
 
             return true;
         }
+        else if (context.isPressed(GLFW.GLFW_KEY_ESCAPE))
+        {
+            this.finish();
+            UIUtils.playClick();
+
+            return true;
+        }
 
         return super.subKeyPressed(context);
     }
