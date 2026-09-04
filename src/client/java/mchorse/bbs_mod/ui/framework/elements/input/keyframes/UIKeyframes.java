@@ -17,6 +17,9 @@ import mchorse.bbs_mod.ui.framework.elements.buttons.UIIcon;
 import mchorse.bbs_mod.ui.framework.elements.context.UIColorContextMenu;
 import mchorse.bbs_mod.ui.framework.elements.context.UIInterpolationContextMenu;
 import mchorse.bbs_mod.ui.framework.elements.context.UISimpleBarContextMenu;
+import mchorse.bbs_mod.ui.framework.elements.events.UITrackpadDragEndEvent;
+import mchorse.bbs_mod.ui.framework.elements.events.UITrackpadDragStartEvent;
+import mchorse.bbs_mod.ui.framework.elements.input.UITrackpad;
 import mchorse.bbs_mod.ui.framework.elements.input.keyframes.graphs.IUIKeyframeGraph;
 import mchorse.bbs_mod.ui.framework.elements.input.keyframes.graphs.KeyframeType;
 import mchorse.bbs_mod.ui.framework.elements.input.keyframes.graphs.UIColorKeyframeGraph;
@@ -31,6 +34,8 @@ import mchorse.bbs_mod.ui.utils.Area;
 import mchorse.bbs_mod.ui.utils.Scale;
 import mchorse.bbs_mod.ui.utils.Scroll;
 import mchorse.bbs_mod.ui.utils.ScrollDirection;
+import mchorse.bbs_mod.ui.utils.UI;
+import mchorse.bbs_mod.ui.utils.UIConstants;
 import mchorse.bbs_mod.ui.utils.UIUtils;
 import mchorse.bbs_mod.ui.utils.icons.Icons;
 import mchorse.bbs_mod.ui.utils.presets.UICopyPasteController;
@@ -119,6 +124,10 @@ public class UIKeyframes extends UIElement
     private IMissingTrackPaste missingTrack;
 
     private UIDraggable labelResizer;
+    private UIElement editorRow;
+    private UIIcon interp;
+    private UITrackpad tick;
+    private UITrackpad forcedDuration;
 
     /* The keyframe hovered for the value preview tooltip, and its point's screen-space anchor */
     private Keyframe previewKeyframe;
@@ -154,6 +163,28 @@ public class UIKeyframes extends UIElement
         });
         this.labelResizer.hoverOnly().cursors(GLFW.GLFW_HRESIZE_CURSOR, GLFW.GLFW_HRESIZE_CURSOR);
         this.add(this.labelResizer);
+
+        this.interp = new UIIcon(Icons.GRAPH, (b) -> this.openInterpolationMenu());
+        this.interp.wh(UIConstants.CONTROL_HEIGHT, UIConstants.CONTROL_HEIGHT);
+        this.interp.tooltip(UIKeys.KEYFRAMES_CONTEXT_INTERPOLATION);
+
+        this.tick = new UITrackpad((v) -> this.currentGraph.setTick(v.floatValue(), !this.tick.isDragging()));
+        this.tick.w(50);
+        this.tick.tooltip(UIKeys.KEYFRAMES_TICK);
+        this.tick.getEvents().register(UITrackpadDragStartEvent.class, (e) -> this.cacheKeyframes());
+        this.tick.getEvents().register(UITrackpadDragEndEvent.class, (e) -> this.submitKeyframes());
+
+        this.forcedDuration = new UITrackpad((v) -> this.currentGraph.setDuration(v.floatValue(), !this.forcedDuration.isDragging()));
+        this.forcedDuration.w(50);
+        this.forcedDuration.limit(0, Float.MAX_VALUE).tooltip(UIKeys.KEYFRAMES_FORCED_DURATION);
+        this.forcedDuration.getEvents().register(UITrackpadDragStartEvent.class, (e) -> this.cacheKeyframes());
+        this.forcedDuration.getEvents().register(UITrackpadDragEndEvent.class, (e) -> this.submitKeyframes());
+
+        this.editorRow = UI.row(UIConstants.MARGIN, 2, UIConstants.CONTROL_HEIGHT, this.interp, this.tick, this.forcedDuration);
+        this.editorRow.row().resize();
+        this.editorRow.relative(this).x(1F).y(0).anchorX(1F);
+        this.editorRow.setVisible(false);
+        this.add(this.editorRow);
 
         this.copyPasteController = new UICopyPasteController(PresetManager.KEYFRAMES, "_CopyKeyframes")
             .supplier(this::serializeKeyframes)
@@ -247,7 +278,8 @@ public class UIKeyframes extends UIElement
                         sheet.channel.postNotify();
                     }
                 });
-                menu.action(Icons.REMOVE, UIKeys.KEYFRAMES_CONTEXT_REMOVE, () -> this.currentGraph.removeSelected());
+
+                menu.action(Icons.REMOVE, UIKeys.KEYFRAMES_CONTEXT_REMOVE, Colors.RED, () -> this.currentGraph.removeSelected()).order(100500);
             }
         });
 
@@ -481,10 +513,11 @@ public class UIKeyframes extends UIElement
 
     public void triggerChange()
     {
+        this.refreshEditorRow();
+
         if (this.changeCallback != null)
         {
             this.changeCallback.run();
-
         }
     }
 
@@ -1405,6 +1438,31 @@ public class UIKeyframes extends UIElement
         {
             this.callback.accept(keyframe);
         }
+
+        this.refreshEditorRow();
+    }
+
+    private void refreshEditorRow()
+    {
+        Keyframe keyframe = this.currentGraph.getSelected();
+        boolean hasSelected = keyframe != null;
+
+        this.editorRow.setVisible(hasSelected);
+
+        if (!hasSelected)
+        {
+            return;
+        }
+
+        if (!this.tick.isDragging() && !this.tick.isFocused())
+        {
+            this.tick.setValue(keyframe.getTick());
+        }
+
+        if (!this.forcedDuration.isDragging() && !this.forcedDuration.isFocused())
+        {
+            this.forcedDuration.setValue(keyframe.getDuration());
+        }
     }
 
     /* Graphing */
@@ -1909,6 +1967,23 @@ public class UIKeyframes extends UIElement
     {
         this.currentGraph.renderTopmostKeyframes(context);
         this.renderOperationCard(context);
+
+        if (this.editorRow.isVisible())
+        {
+            boolean lightInputs = BBSColors.lightInputs;
+
+            BBSColors.lightInputs = false;
+
+            try
+            {
+                this.editorRow.area.render(context.batcher, BBSColors.a0());
+                this.editorRow.render(context);
+            }
+            finally
+            {
+                BBSColors.lightInputs = lightInputs;
+            }
+        }
     }
 
     private void updateKeyframeTooltip(UIContext context)
