@@ -60,17 +60,6 @@ public class Film extends ValueGroup
         {
             throw new UnsupportedFilmFormatException("Film \"" + id + "\" was saved by a newer version of BBS (format " + format + ", supported up to " + FORMAT + ")!", false);
         }
-
-        if (format <= 0)
-        {
-            for (BaseType replay : map.getList("replays"))
-            {
-                if (replay.isMap() && (replay.asMap().has("keyframes") || replay.asMap().has("properties")))
-                {
-                    throw new UnsupportedFilmFormatException("Film \"" + id + "\" uses the legacy channel-based keyframe format (pre bbs_format " + FORMAT + "), which can't be migrated automatically!", true);
-                }
-            }
-        }
     }
 
     public static Film getFilm(BaseValue value)
@@ -156,6 +145,10 @@ public class Film extends ValueGroup
     {
         validateFormat(this.getId(), data);
 
+        FilmLegacy.migrateClips(data);
+
         super.fromData(data);
+
+        FilmLegacy.migrate(this, data);
     }
 }

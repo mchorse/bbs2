@@ -4,6 +4,7 @@ import mchorse.bbs_mod.data.types.BaseType;
 import mchorse.bbs_mod.data.types.MapType;
 import mchorse.bbs_mod.forms.FormUtils;
 import mchorse.bbs_mod.forms.forms.Form;
+import mchorse.bbs_mod.forms.states.StateProperties;
 import mchorse.bbs_mod.settings.values.base.BaseKeyframeFactoryValue;
 import mchorse.bbs_mod.settings.values.base.BaseValue;
 import mchorse.bbs_mod.settings.values.base.BaseValueGroup;
@@ -12,15 +13,30 @@ import mchorse.bbs_mod.utils.keyframes.Keyframe;
 import mchorse.bbs_mod.utils.keyframes.KeyframeChannel;
 import mchorse.bbs_mod.utils.keyframes.factories.IKeyframeFactory;
 import mchorse.bbs_mod.utils.keyframes.factories.KeyframeFactories;
+import mchorse.bbs_mod.utils.pose.PoseTransform;
+import mchorse.bbs_mod.utils.pose.Transform;
 
 import java.util.HashMap;
 import java.util.Map;
 
 public class ReplayKeyframes extends ValueGroup
 {
+    private static final String LEGACY_POSE_BONES = "pose.bones.";
+    private static final String LEGACY_MATERIAL_TEXTURES = "texture.materials.";
+    private static final String LEGACY_WIND_CONTROLS = "wind_controls";
+
     private final Map<String, String[]> segmentCache = new HashMap<>();
 
     public final Map<String, KeyframeChannel> channels = new HashMap<>();
+
+    private static String normalizeKey(String key)
+    {
+        key = key.replace(LEGACY_POSE_BONES, "pose" + FormUtils.PATH_SEPARATOR);
+        key = key.replace(LEGACY_MATERIAL_TEXTURES, "material_textures" + FormUtils.PATH_SEPARATOR);
+        key = key.replace(LEGACY_WIND_CONTROLS, "wind_control");
+
+        return key;
+    }
 
     public ReplayKeyframes(String id)
     {
@@ -219,13 +235,57 @@ public class ReplayKeyframes extends ValueGroup
                 continue;
             }
 
-            KeyframeChannel channel = new KeyframeChannel(key, null);
+            String normalized = normalizeKey(key);
+            KeyframeChannel channel = new KeyframeChannel(normalized, null);
 
             channel.fromData(channelData);
 
+            if (normalized.endsWith("lighting") && channel.getFactory() == KeyframeFactories.BOOLEAN)
+            {
+                KeyframeChannel converted = new KeyframeChannel(normalized, KeyframeFactories.FLOAT);
+
+                for (Object o : channel.getKeyframes())
+                {
+                    Keyframe kf = (Keyframe) o;
+                    Boolean value = (Boolean) kf.getValue();
+                    Keyframe newKf = new Keyframe(kf.getId(), KeyframeFactories.FLOAT, kf.getTick(), value ? 1F : 0F);
+
+                    newKf.copyOverExtra(kf);
+                    converted.add(newKf);
+                }
+
+                converted.sort();
+                channel = converted;
+            }
+
+            if (channel.getFactory() == KeyframeFactories.TRANSFORM && StateProperties.parseBoneKey(normalized) != null)
+            {
+                KeyframeChannel converted = new KeyframeChannel(normalized, KeyframeFactories.POSE_TRANSFORM);
+
+                for (Object o : channel.getKeyframes())
+                {
+                    Keyframe kf = (Keyframe) o;
+                    Object value = kf.getValue();
+                    PoseTransform poseTransform = new PoseTransform();
+
+                    if (value instanceof Transform transform)
+                    {
+                        poseTransform.copy(transform);
+                    }
+
+                    Keyframe newKf = new Keyframe(kf.getId(), KeyframeFactories.POSE_TRANSFORM, kf.getTick(), poseTransform);
+
+                    newKf.copyOverExtra(kf);
+                    converted.add(newKf);
+                }
+
+                converted.sort();
+                channel = converted;
+            }
+
             if (channel.getFactory() != null)
             {
-                this.channels.put(key, channel);
+                this.channels.put(normalized, channel);
                 this.add(channel);
             }
         }
