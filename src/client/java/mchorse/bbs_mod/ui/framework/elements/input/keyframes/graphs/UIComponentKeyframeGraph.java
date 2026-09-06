@@ -219,7 +219,7 @@ public abstract class UIComponentKeyframeGraph extends UIKeyframeGraph
 
         Keyframe keyframe = this.addKeyframe(this.sheet, tick, value);
 
-        if (segment != null)
+        if (keyframe != null && segment != null)
         {
             keyframe.copyOverExtra(segment.a);
         }

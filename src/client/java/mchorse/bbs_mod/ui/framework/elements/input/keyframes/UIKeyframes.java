@@ -268,23 +268,15 @@ public class UIKeyframes extends UIElement
                 if (section != null)
                 {
                     menu.action(Icons.SHIFT_FORWARD, UIKeys.KEYFRAMES_CONTEXT_SECTION_BAKE, () -> KeyframeLoop.bake(section));
-                    menu.action(Icons.REMOVE, UIKeys.KEYFRAMES_CONTEXT_SECTION_REMOVE, () ->
+                    menu.action(Icons.REMOVE, UIKeys.KEYFRAMES_CONTEXT_SECTION_REMOVE, Colors.RED, () ->
                     {
                         if (section.getParent() instanceof KeyframeSections host)
                         {
                             BaseValue owner = host.getParent();
 
-                            if (owner != null)
-                            {
-                                owner.preNotify();
-                            }
-
+                            if (owner != null) owner.preNotify();
                             host.removeSection(section);
-
-                            if (owner != null)
-                            {
-                                owner.postNotify();
-                            }
+                            if (owner != null) owner.postNotify();
                         }
                     });
                 }

@@ -1778,27 +1778,29 @@ public class UIKeyframeDopeSheet implements IUIKeyframeGraph
             return null;
         }
 
-        KeyframeSection section = KeyframeLoop.findSectionForChannel(sheet.channel);
-
-        if (section == null)
+        for (KeyframeSection section : KeyframeLoop.sectionsForChannel(sheet.channel))
         {
-            return null;
+            int x = this.keyframes.toGraphX(section.getOutputEnd(this.sectionRepeats(section)));
+
+            if (Math.abs(mouseX - x) <= 4)
+            {
+                return section;
+            }
         }
 
-        int x = this.keyframes.toGraphX(section.getOutputEnd(this.sectionRepeats(section)));
-
-        return Math.abs(mouseX - x) <= 4 ? section : null;
+        return null;
     }
 
     private void renderSection(UIContext context, Area area, UIKeyframeSheet sheet, int by, int bh)
     {
-        KeyframeSection section = KeyframeLoop.findSectionForChannel(sheet.channel);
-
-        if (section == null)
+        for (KeyframeSection section : KeyframeLoop.sectionsForChannel(sheet.channel))
         {
-            return;
+            this.renderSection(context, area, sheet, by, bh, section);
         }
+    }
 
+    private void renderSection(UIContext context, Area area, UIKeyframeSheet sheet, int by, int bh, KeyframeSection section)
+    {
         int repeats = this.sectionRepeats(section);
         float start = section.getStart();
         float duration = section.getDuration();
@@ -1845,13 +1847,14 @@ public class UIKeyframeDopeSheet implements IUIKeyframeGraph
 
     private void renderSectionLoopGhosts(UIContext context, BufferBuilder builder, Matrix4f matrix, UIKeyframeSheet sheet, int my)
     {
-        KeyframeSection section = KeyframeLoop.findSectionForChannel(sheet.channel);
-
-        if (section == null)
+        for (KeyframeSection section : KeyframeLoop.sectionsForChannel(sheet.channel))
         {
-            return;
+            this.renderSectionLoopGhosts(context, builder, matrix, sheet, my, section);
         }
+    }
 
+    private void renderSectionLoopGhosts(UIContext context, BufferBuilder builder, Matrix4f matrix, UIKeyframeSheet sheet, int my, KeyframeSection section)
+    {
         int repeats = this.sectionRepeats(section);
 
         if (repeats <= 1)

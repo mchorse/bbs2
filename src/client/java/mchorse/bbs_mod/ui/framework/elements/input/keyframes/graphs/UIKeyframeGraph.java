@@ -750,9 +750,10 @@ public class UIKeyframeGraph implements IUIKeyframeGraph
 
             if (i == keyframes.size() - 1 && x < this.keyframes.area.ex())
             {
-                KeyframeSection section = KeyframeLoop.findSectionForChannel(sheet.channel);
+                boolean repeated = KeyframeLoop.sectionsForChannel(sheet.channel).stream()
+                    .anyMatch(section -> section.getRepeats() > 1 && section.getOutputEnd() > frame.getTick());
 
-                if (section == null || section.getRepeats() <= 1)
+                if (!repeated)
                 {
                     lineBuilder.add(this.keyframes.area.ex(), y);
                 }
@@ -920,9 +921,26 @@ public class UIKeyframeGraph implements IUIKeyframeGraph
 
     protected double[] loopedYRange()
     {
-        KeyframeSection section = KeyframeLoop.findSectionForChannel(this.sheet.channel);
+        double min = Double.POSITIVE_INFINITY;
+        double max = Double.NEGATIVE_INFINITY;
 
-        if (section == null || section.getRepeats() <= 1)
+        for (KeyframeSection section : KeyframeLoop.sectionsForChannel(this.sheet.channel))
+        {
+            double[] range = this.loopedYRange(section);
+
+            if (range != null)
+            {
+                min = Math.min(min, range[0]);
+                max = Math.max(max, range[1]);
+            }
+        }
+
+        return min == Double.POSITIVE_INFINITY ? null : new double[]{min, max};
+    }
+
+    private double[] loopedYRange(KeyframeSection section)
+    {
+        if (section.getRepeats() <= 1)
         {
             return null;
         }
@@ -966,9 +984,15 @@ public class UIKeyframeGraph implements IUIKeyframeGraph
 
     private void renderSectionCurves(UIContext context)
     {
-        KeyframeSection section = KeyframeLoop.findSectionForChannel(this.sheet.channel);
+        for (KeyframeSection section : KeyframeLoop.sectionsForChannel(this.sheet.channel))
+        {
+            this.renderSectionCurves(context, section);
+        }
+    }
 
-        if (section == null || section.getRepeats() <= 1)
+    private void renderSectionCurves(UIContext context, KeyframeSection section)
+    {
+        if (section.getRepeats() <= 1)
         {
             return;
         }
@@ -1044,17 +1068,31 @@ public class UIKeyframeGraph implements IUIKeyframeGraph
             ghostLine.push();
         }
 
-        if (last != null)
-        {
-            Object endValue = this.loopedValue(last.getValue(), first, last, repeats - 1);
-            int x = this.keyframes.toGraphX(last.getTick() + (repeats - 1) * duration);
-            int y = this.toGraphY(this.valueY(endValue));
+        float tailEnd = (float) this.keyframes.fromGraphX(this.keyframes.area.ex());
 
-            if (x < this.keyframes.area.ex())
+        for (KeyframeSection next : KeyframeLoop.sectionsForChannel(this.sheet.channel))
+        {
+            if (next.getStart() >= section.getOutputEnd())
             {
-                ghostLine.add(x, y);
-                ghostLine.add(this.keyframes.area.ex(), y);
+                tailEnd = Math.min(tailEnd, next.getStart());
             }
+        }
+
+        Keyframe next = KeyframeLoop.firstAtOrAfter(this.sheet.channel, section.getOutputEnd());
+
+        if (next != null)
+        {
+            tailEnd = Math.min(tailEnd, next.getTick());
+        }
+
+        int tailStartX = Math.max(this.keyframes.graphArea.x, this.keyframes.toGraphX(section.getOutputEnd()));
+        int tailEndX = this.keyframes.toGraphX(tailEnd);
+
+        for (int x = tailStartX; x <= tailEndX; x++)
+        {
+            Object value = this.sheet.channel.interpolate((float) this.keyframes.fromGraphX(x));
+
+            ghostLine.add(x, this.toGraphY(this.valueY(value)));
         }
 
         ghostLine.render(context.batcher, SolidColorLineRenderer.get(Colors.COLOR.set(Colors.setA(this.graphColor(), 0.35F))));
@@ -1062,9 +1100,15 @@ public class UIKeyframeGraph implements IUIKeyframeGraph
 
     private void renderSectionGhosts(UIContext context, BufferBuilder builder, Matrix4f matrix, List keyframes)
     {
-        KeyframeSection section = KeyframeLoop.findSectionForChannel(this.sheet.channel);
+        for (KeyframeSection section : KeyframeLoop.sectionsForChannel(this.sheet.channel))
+        {
+            this.renderSectionGhosts(context, builder, matrix, keyframes, section);
+        }
+    }
 
-        if (section == null || section.getRepeats() <= 1)
+    private void renderSectionGhosts(UIContext context, BufferBuilder builder, Matrix4f matrix, List keyframes, KeyframeSection section)
+    {
+        if (section.getRepeats() <= 1)
         {
             return;
         }

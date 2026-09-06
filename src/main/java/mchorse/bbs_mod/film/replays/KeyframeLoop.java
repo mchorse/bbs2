@@ -4,7 +4,7 @@ import mchorse.bbs_mod.settings.values.base.BaseKeyframeFactoryValue;
 import mchorse.bbs_mod.settings.values.base.BaseValue;
 import mchorse.bbs_mod.utils.keyframes.Keyframe;
 import mchorse.bbs_mod.utils.keyframes.KeyframeChannel;
-import mchorse.bbs_mod.utils.keyframes.factories.IKeyframeFactory;
+import mchorse.bbs_mod.utils.keyframes.KeyframeSegment;
 import mchorse.bbs_mod.utils.pose.Transform;
 import org.joml.Vector3f;
 
@@ -86,13 +86,14 @@ public class KeyframeLoop
         return null;
     }
 
-    public static KeyframeSection findSectionForChannel(KeyframeChannel<?> channel)
+    public static List<KeyframeSection> sectionsForChannel(KeyframeChannel<?> channel)
     {
         KeyframeSections sections = sectionsOf(channel);
+        List<KeyframeSection> result = new ArrayList<>();
 
         if (sections == null)
         {
-            return null;
+            return result;
         }
 
         String id = channelId(channel);
@@ -101,11 +102,11 @@ public class KeyframeLoop
         {
             if (section.hasChannel(id))
             {
-                return section;
+                result.add(section);
             }
         }
 
-        return null;
+        return result;
     }
 
     public static boolean isGhostTick(KeyframeChannel<?> channel, float tick)
@@ -207,7 +208,7 @@ public class KeyframeLoop
     private static <T> T interpolateAfter(KeyframeChannel<T> channel, KeyframeSection section, float ticks, T orDefault)
     {
         float outputEnd = section.getOutputEnd();
-        T endValue = interpolateInside(channel, section, outputEnd - 0.0001F, orDefault);
+        T endValue = interpolateInside(channel, section, outputEnd, orDefault);
         Keyframe<T> next = firstAtOrAfter(channel, outputEnd);
 
         if (next == null)
@@ -220,17 +221,48 @@ public class KeyframeLoop
             return channel.interpolateUnmapped(ticks, orDefault);
         }
 
-        float span = next.getTick() - outputEnd;
+        Keyframe<T> last = lastInSource(channel, section);
 
-        if (span <= 0F)
+        if (last == null)
         {
             return endValue;
         }
 
-        float x = (ticks - outputEnd) / span;
-        IKeyframeFactory<T> factory = channel.getFactory();
+        Keyframe<T> first = firstInSource(channel, section);
+        Keyframe<T> end = repeatedKeyframe(last, section, first, last, section.getRepeats() - 1);
 
-        return factory.copy(factory.interpolate(endValue, endValue, next.getValue(), next.getValue(), next.getInterpolation(), x));
+        end.setTick(outputEnd);
+        end.setValue(endValue);
+
+        Keyframe<T> previous = null;
+        Keyframe<T> following = null;
+
+        for (Keyframe<T> keyframe : channel.getKeyframes())
+        {
+            if (keyframe.getTick() >= section.getStart() && keyframe.getTick() < last.getTick())
+            {
+                previous = keyframe;
+            }
+
+            if (keyframe.getTick() > next.getTick())
+            {
+                following = keyframe;
+
+                break;
+            }
+        }
+
+        KeyframeSegment<T> segment = new KeyframeSegment<>();
+
+        if (previous != null)
+        {
+            previous = repeatedKeyframe(previous, section, first, last, section.getRepeats() - 1);
+        }
+
+        segment.set(previous, end, next, following);
+        segment.setup(ticks);
+
+        return segment.createInterpolated();
     }
 
     public static <T> Keyframe<T> firstInSource(KeyframeChannel<T> channel, KeyframeSection section)
@@ -414,16 +446,42 @@ public class KeyframeLoop
         return null;
     }
 
+    @SuppressWarnings("unchecked")
+    private static <T> Keyframe<T> repeatedKeyframe(Keyframe<T> source, KeyframeSection section, Keyframe<T> first, Keyframe<T> last, int loop)
+    {
+        Keyframe<T> copy = new Keyframe<>("", source.getFactory());
+
+        copy.copy(source);
+        copy.setTick(source.getTick() + loop * section.getDuration());
+
+        if (first != null && last != null && first != last)
+        {
+            copy.setValue(source.getFactory().copy((T) offset(source.getValue(), first.getValue(), last.getValue(), loop)));
+        }
+
+        return copy;
+    }
+
     private static <T> void bakeChannel(KeyframeChannel<T> channel, KeyframeSection section)
     {
         float start = section.getStart();
         float duration = section.getDuration();
         int repeats = section.getRepeats();
-        Keyframe<T> first = firstInSource(channel, section);
-        Keyframe<T> last = lastInSource(channel, section);
+
+        if (duration <= 0F || repeats <= 1 || channel.isEmpty())
+        {
+            return;
+        }
+
+        KeyframeChannel<T> snapshot = new KeyframeChannel<>("", channel.getFactory());
+
+        snapshot.copyKeyframes(channel);
+
+        Keyframe<T> first = firstInSource(snapshot, section);
+        Keyframe<T> last = lastInSource(snapshot, section);
         List<Keyframe<T>> source = new ArrayList<>();
 
-        for (Keyframe<T> keyframe : channel.getKeyframes())
+        for (Keyframe<T> keyframe : snapshot.getKeyframes())
         {
             float tick = keyframe.getTick();
 
@@ -433,28 +491,49 @@ public class KeyframeLoop
             }
         }
 
+        for (int i = channel.getKeyframes().size() - 1; i >= 0; i--)
+        {
+            float tick = channel.get(i).getTick();
+
+            if (tick > start + duration && tick < section.getOutputEnd())
+            {
+                channel.remove(i);
+            }
+        }
+
         for (int i = 1; i < repeats; i++)
         {
             for (Keyframe<T> keyframe : source)
             {
-                T value = keyframe.getValue();
+                Keyframe<T> copy = repeatedKeyframe(keyframe, section, first, last, i);
+                float tick = copy.getTick();
+                Keyframe<T> existing = firstAtOrAfter(channel, tick);
 
-                if (first != null && last != null && first != last)
+                if (existing != null && existing.getTick() == tick)
                 {
-                    value = (T) offset(value, first.getValue(), last.getValue(), i);
-                }
-                else
-                {
-                    value = channel.getFactory().copy(value);
+                    if (tick == section.getOutputEnd())
+                    {
+                        continue;
+                    }
+
+                    if (channel.getFactory().compare(existing.getValue(), copy.getValue()))
+                    {
+                        copy.lx = existing.lx;
+                        copy.ly = existing.ly;
+                        copy.lx_m = existing.lx_m == null ? null : new ArrayList<>(existing.lx_m);
+                        copy.ly_m = existing.ly_m == null ? null : new ArrayList<>(existing.ly_m);
+                    }
+                    else
+                    {
+                        /* Separate the incoming endpoint from a discontinuous loop restart. */
+                        existing.setTick(Math.nextDown(tick));
+                        channel.sort();
+                    }
                 }
 
-                float tick = keyframe.getTick() + i * duration;
-                int index = channel.insert(tick, value);
-                Keyframe<T> inserted = channel.get(index);
+                int index = channel.insert(tick, copy.getValue());
 
-                inserted.copy(keyframe);
-                inserted.setTick(tick);
-                inserted.setValue(value);
+                channel.get(index).copy(copy);
             }
         }
     }
