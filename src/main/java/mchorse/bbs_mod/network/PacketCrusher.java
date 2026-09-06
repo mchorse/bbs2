@@ -87,20 +87,27 @@ public abstract class PacketCrusher
             PacketByteBuf buf = PacketByteBufs.create();
             int size = Math.min(BUFFER_SIZE, bytes.length - offset);
 
-            buf.writeInt(counter);
-            buf.writeInt(index);
-            buf.writeInt(total);
-            buf.writeInt(size);
-            buf.writeBytes(bytes, offset, size);
-
-            if (consumer != null && index == total - 1)
+            try
             {
-                consumer.accept(buf);
+                buf.writeInt(counter);
+                buf.writeInt(index);
+                buf.writeInt(total);
+                buf.writeInt(size);
+                buf.writeBytes(bytes, offset, size);
+
+                if (consumer != null && index == total - 1)
+                {
+                    consumer.accept(buf);
+                }
+
+                for (PlayerEntity playerEntity : entities)
+                {
+                    this.sendBuffer(playerEntity, identifier, new PacketByteBuf(buf.copy()));
+                }
             }
-
-            for (PlayerEntity playerEntity : entities)
+            finally
             {
-                this.sendBuffer(playerEntity, identifier, buf);
+                buf.release();
             }
         }
 

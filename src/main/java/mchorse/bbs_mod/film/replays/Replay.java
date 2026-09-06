@@ -5,10 +5,12 @@ import mchorse.bbs_mod.actions.SuperFakePlayer;
 import mchorse.bbs_mod.actions.types.ActionClip;
 import mchorse.bbs_mod.camera.data.Point;
 import mchorse.bbs_mod.camera.values.ValuePoint;
+import mchorse.bbs_mod.data.types.BaseType;
 import mchorse.bbs_mod.film.Film;
 import mchorse.bbs_mod.forms.entities.IEntity;
 import mchorse.bbs_mod.forms.forms.Form;
 import mchorse.bbs_mod.settings.values.base.BaseKeyframeFactoryValue;
+import mchorse.bbs_mod.settings.values.base.BaseValue;
 import mchorse.bbs_mod.settings.values.core.ValueForm;
 import mchorse.bbs_mod.settings.values.core.ValueGroup;
 import mchorse.bbs_mod.settings.values.core.ValueString;
@@ -18,15 +20,20 @@ import mchorse.bbs_mod.settings.values.numeric.ValueInt;
 import mchorse.bbs_mod.utils.clips.Clip;
 import mchorse.bbs_mod.utils.clips.Clips;
 import mchorse.bbs_mod.utils.keyframes.Keyframe;
+import mchorse.bbs_mod.utils.keyframes.KeyframeChannel;
 import net.minecraft.entity.LivingEntity;
 
+import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.HashSet;
 import java.util.List;
+import java.util.Set;
 
 public class Replay extends ValueGroup
 {
     public final ValueForm form = new ValueForm("form");
     public final ReplayProperties props = new ReplayProperties("props");
+    public final KeyframeSections sections = new KeyframeSections("sections");
     public final Clips actions = new Clips("actions", BBSMod.getFactoryActionClips());
 
     public final ReplayKeyframes animation = new ReplayKeyframes("animation");
@@ -55,6 +62,7 @@ public class Replay extends ValueGroup
 
         this.add(this.form);
         this.add(this.props);
+        this.add(this.sections);
         this.add(this.actions);
         this.add(this.animation);
         this.add(this.layers);
@@ -149,6 +157,11 @@ public class Replay extends ValueGroup
         {
             layer.keyframes.shift(tick);
         }
+
+        for (KeyframeSection section : this.sections.getList())
+        {
+            section.start.set(section.getStart() + tick);
+        }
     }
 
     public void applyAnimation(Form form, float tick)
@@ -185,5 +198,108 @@ public class Replay extends ValueGroup
     public int getTick(int tick)
     {
         return this.looping.get() > 0 ? tick % this.looping.get() : tick;
+    }
+
+    public KeyframeChannel<?> getKeyframeChannel(String id)
+    {
+        KeyframeChannel<?> channel = this.animation.get(id);
+
+        if (channel != null)
+        {
+            return channel;
+        }
+
+        for (ReplayLayer layer : this.layers.getList())
+        {
+            channel = layer.keyframes.get(id);
+
+            if (channel != null)
+            {
+                return channel;
+            }
+        }
+
+        BaseValue value = this.props.get(id);
+
+        if (value instanceof BaseKeyframeFactoryValue<?> property && property.hasTrack())
+        {
+            return property.getTrack();
+        }
+
+        return null;
+    }
+
+    @Override
+    public void fromData(BaseType data)
+    {
+        super.fromData(data);
+        this.migrateSections();
+    }
+
+    private boolean isReplaySectionChannel(String id)
+    {
+        if (this.props.get(id) instanceof BaseKeyframeFactoryValue<?>)
+        {
+            return true;
+        }
+
+        for (BaseKeyframeFactoryValue<?> property : this.getDisplayProperties())
+        {
+            if (property.getId().equals(id))
+            {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    private void migrateSections()
+    {
+        List<KeyframeSection> remove = new ArrayList<>();
+
+        for (KeyframeSection section : new ArrayList<>(this.sections.getList()))
+        {
+            Set<String> cluster = new HashSet<>();
+            Set<String> props = new HashSet<>();
+
+            for (String id : section.getChannels())
+            {
+                if (this.isReplaySectionChannel(id))
+                {
+                    props.add(id);
+                }
+                else
+                {
+                    cluster.add(id);
+                }
+            }
+
+            if (!cluster.isEmpty())
+            {
+                KeyframeSection copy = new KeyframeSection("");
+
+                copy.start.set(section.getStart());
+                copy.duration.set(section.getDuration());
+                copy.repeats.set(section.getRepeats());
+                copy.channels.set(new HashSet<>(cluster));
+                this.animation.sections.add(copy);
+                this.animation.sections.sync();
+            }
+
+            if (props.isEmpty())
+            {
+                remove.add(section);
+            }
+            else
+            {
+                section.channels.set(new HashSet<>(props));
+            }
+        }
+
+        for (KeyframeSection section : remove)
+        {
+            this.sections.removeSection(section);
+        }
     }
 }

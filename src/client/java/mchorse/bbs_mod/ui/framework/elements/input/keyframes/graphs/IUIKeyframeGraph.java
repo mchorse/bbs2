@@ -1,6 +1,7 @@
 package mchorse.bbs_mod.ui.framework.elements.input.keyframes.graphs;
 
 import mchorse.bbs_mod.data.types.MapType;
+import mchorse.bbs_mod.film.replays.KeyframeLoop;
 import mchorse.bbs_mod.settings.values.base.BaseValueBasic;
 import mchorse.bbs_mod.ui.framework.UIContext;
 import mchorse.bbs_mod.ui.framework.elements.input.keyframes.UIKeyframeGroup;
@@ -209,6 +210,11 @@ public interface IUIKeyframeGraph
 
     public default Keyframe addKeyframe(UIKeyframeSheet sheet, float tick, Object value)
     {
+        if (KeyframeLoop.isGhostTick(sheet.channel, tick))
+        {
+            return null;
+        }
+
         /* findSegment already returns a fully set-up segment */
         KeyframeSegment segment = sheet.channel.findSegment(tick);
         Keyframe extra = null;
@@ -218,7 +224,9 @@ public interface IUIKeyframeGraph
         {
             if (segment != null)
             {
-                value = segment.createInterpolated();
+                Object sampled = sheet.channel.interpolate(tick);
+
+                value = sampled == null ? segment.createInterpolated() : sheet.channel.getFactory().copy(sampled);
                 extra = segment.a;
             }
             else if (property != null)
@@ -311,9 +319,14 @@ public interface IUIKeyframeGraph
 
     public default void setDuration(float duration)
     {
+        this.setDuration(duration, true);
+    }
+
+    public default void setDuration(float duration, boolean dirty)
+    {
         for (UIKeyframeSheet sheet : this.getSheets())
         {
-            sheet.setDuration(duration);
+            sheet.setDuration(duration, dirty);
         }
     }
 

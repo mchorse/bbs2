@@ -161,6 +161,14 @@ public abstract class UIComponentKeyframeGraph extends UIKeyframeGraph
                 minY = Math.min(minY, value);
                 maxY = Math.max(maxY, value);
             }
+
+            double[] range = this.loopedYRange();
+
+            if (range != null)
+            {
+                minY = Math.min(minY, range[0]);
+                maxY = Math.max(maxY, range[1]);
+            }
         }
 
         if (Math.abs(maxY - minY) < 0.01F)
@@ -190,7 +198,9 @@ public abstract class UIComponentKeyframeGraph extends UIKeyframeGraph
 
         if (segment != null)
         {
-            value = factory.copy(segment.createInterpolated());
+            Object sampled = this.sheet.channel.interpolate(tick);
+
+            value = factory.copy(sampled == null ? segment.createInterpolated() : sampled);
         }
         else if (this.sheet.property != null)
         {
@@ -209,7 +219,7 @@ public abstract class UIComponentKeyframeGraph extends UIKeyframeGraph
 
         Keyframe keyframe = this.addKeyframe(this.sheet, tick, value);
 
-        if (segment != null)
+        if (keyframe != null && segment != null)
         {
             keyframe.copyOverExtra(segment.a);
         }

@@ -5,10 +5,15 @@ import mchorse.bbs_mod.BBSSettings;
 import mchorse.bbs_mod.data.types.BaseType;
 import mchorse.bbs_mod.data.types.ListType;
 import mchorse.bbs_mod.data.types.MapType;
+import mchorse.bbs_mod.film.replays.KeyframeLoop;
+import mchorse.bbs_mod.film.replays.KeyframeSection;
+import mchorse.bbs_mod.film.replays.KeyframeSections;
+import mchorse.bbs_mod.film.replays.Replay;
 import mchorse.bbs_mod.graphics.window.Window;
 import mchorse.bbs_mod.l10n.keys.IKey;
 import mchorse.bbs_mod.math.Operation;
 import mchorse.bbs_mod.settings.values.IValueListener;
+import mchorse.bbs_mod.settings.values.base.BaseValue;
 import mchorse.bbs_mod.ui.Keys;
 import mchorse.bbs_mod.ui.UIKeys;
 import mchorse.bbs_mod.ui.framework.UIContext;
@@ -17,6 +22,9 @@ import mchorse.bbs_mod.ui.framework.elements.buttons.UIIcon;
 import mchorse.bbs_mod.ui.framework.elements.context.UIColorContextMenu;
 import mchorse.bbs_mod.ui.framework.elements.context.UIInterpolationContextMenu;
 import mchorse.bbs_mod.ui.framework.elements.context.UISimpleBarContextMenu;
+import mchorse.bbs_mod.ui.framework.elements.events.UITrackpadDragEndEvent;
+import mchorse.bbs_mod.ui.framework.elements.events.UITrackpadDragStartEvent;
+import mchorse.bbs_mod.ui.framework.elements.input.UITrackpad;
 import mchorse.bbs_mod.ui.framework.elements.input.keyframes.graphs.IUIKeyframeGraph;
 import mchorse.bbs_mod.ui.framework.elements.input.keyframes.graphs.KeyframeType;
 import mchorse.bbs_mod.ui.framework.elements.input.keyframes.graphs.UIColorKeyframeGraph;
@@ -31,6 +39,8 @@ import mchorse.bbs_mod.ui.utils.Area;
 import mchorse.bbs_mod.ui.utils.Scale;
 import mchorse.bbs_mod.ui.utils.Scroll;
 import mchorse.bbs_mod.ui.utils.ScrollDirection;
+import mchorse.bbs_mod.ui.utils.UI;
+import mchorse.bbs_mod.ui.utils.UIConstants;
 import mchorse.bbs_mod.ui.utils.UIUtils;
 import mchorse.bbs_mod.ui.utils.icons.Icons;
 import mchorse.bbs_mod.ui.utils.presets.UICopyPasteController;
@@ -59,9 +69,12 @@ import java.util.ArrayList;
 import java.util.Collection;
 import java.util.Collections;
 import java.util.HashMap;
+import java.util.HashSet;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.Set;
 import java.util.function.BooleanSupplier;
 import java.util.function.Consumer;
 import java.util.function.Predicate;
@@ -119,11 +132,16 @@ public class UIKeyframes extends UIElement
     private IMissingTrackPaste missingTrack;
 
     private UIDraggable labelResizer;
+    private UIElement editorRow;
+    private UIIcon interp;
+    private UITrackpad tick;
+    private UITrackpad forcedDuration;
 
     /* The keyframe hovered for the value preview tooltip, and its point's screen-space anchor */
     private Keyframe previewKeyframe;
     private final Area previewArea = new Area();
     private int labelsWidth = 120;
+    private Replay replay;
 
     private static DecimalFormat createCardFormat()
     {
@@ -154,6 +172,28 @@ public class UIKeyframes extends UIElement
         });
         this.labelResizer.hoverOnly().cursors(GLFW.GLFW_HRESIZE_CURSOR, GLFW.GLFW_HRESIZE_CURSOR);
         this.add(this.labelResizer);
+
+        this.interp = new UIIcon(Icons.GRAPH, (b) -> this.openInterpolationMenu());
+        this.interp.wh(UIConstants.CONTROL_HEIGHT, UIConstants.CONTROL_HEIGHT);
+        this.interp.tooltip(UIKeys.KEYFRAMES_CONTEXT_INTERPOLATION);
+
+        this.tick = new UITrackpad((v) -> this.currentGraph.setTick(v.floatValue(), !this.tick.isDragging()));
+        this.tick.w(50);
+        this.tick.tooltip(UIKeys.KEYFRAMES_TICK);
+        this.tick.getEvents().register(UITrackpadDragStartEvent.class, (e) -> this.cacheKeyframes());
+        this.tick.getEvents().register(UITrackpadDragEndEvent.class, (e) -> this.submitKeyframes());
+
+        this.forcedDuration = new UITrackpad((v) -> this.currentGraph.setDuration(v.floatValue(), !this.forcedDuration.isDragging()));
+        this.forcedDuration.w(50);
+        this.forcedDuration.limit(0, Float.MAX_VALUE).tooltip(UIKeys.KEYFRAMES_FORCED_DURATION);
+        this.forcedDuration.getEvents().register(UITrackpadDragStartEvent.class, (e) -> this.cacheKeyframes());
+        this.forcedDuration.getEvents().register(UITrackpadDragEndEvent.class, (e) -> this.submitKeyframes());
+
+        this.editorRow = UI.row(UIConstants.MARGIN, 2, UIConstants.CONTROL_HEIGHT, this.interp, this.tick, this.forcedDuration);
+        this.editorRow.row().resize();
+        this.editorRow.relative(this).x(1F).y(0).anchorX(1F);
+        this.editorRow.setVisible(false);
+        this.add(this.editorRow);
 
         this.copyPasteController = new UICopyPasteController(PresetManager.KEYFRAMES, "_CopyKeyframes")
             .supplier(this::serializeKeyframes)
@@ -216,6 +256,28 @@ public class UIKeyframes extends UIElement
             menu.action(Icons.FULLSCREEN, UIKeys.KEYFRAMES_CONTEXT_SELECT_ALL, () -> this.currentGraph.selectAll());
             menu.action(Icons.MINIMIZE, UIKeys.KEYFRAMES_CONTEXT_SIMPLIFY, this::simplifyKeyframes);
 
+            if (this.replay != null)
+            {
+                if (hasSelected)
+                {
+                    menu.action(Icons.REFRESH, UIKeys.KEYFRAMES_CONTEXT_SECTION_CREATE, this::createLoopSection);
+                }
+
+                KeyframeSection section = this.getSectionUnderMouse(mouseX, mouseY);
+
+                if (section != null)
+                {
+                    menu.action(Icons.SHIFT_FORWARD, UIKeys.KEYFRAMES_CONTEXT_SECTION_BAKE, () -> KeyframeLoop.bake(section));
+                    menu.action(Icons.REMOVE, UIKeys.KEYFRAMES_CONTEXT_SECTION_REMOVE, Colors.RED, () ->
+                    {
+                        if (section.getParent() instanceof KeyframeSections host)
+                        {
+                            BaseValue.edit(host, IValueListener.FLAG_UNMERGEABLE, list -> list.removeSection(section));
+                        }
+                    });
+                }
+            }
+
             if (hasSelected)
             {
                 menu.action(Icons.EXCHANGE, UIKeys.KEYFRAMES_CONTEXT_FLIP, this::flipKeyframes);
@@ -247,7 +309,8 @@ public class UIKeyframes extends UIElement
                         sheet.channel.postNotify();
                     }
                 });
-                menu.action(Icons.REMOVE, UIKeys.KEYFRAMES_CONTEXT_REMOVE, () -> this.currentGraph.removeSelected());
+
+                menu.action(Icons.REMOVE, UIKeys.KEYFRAMES_CONTEXT_REMOVE, Colors.RED, () -> this.currentGraph.removeSelected()).order(100500);
             }
         });
 
@@ -481,16 +544,103 @@ public class UIKeyframes extends UIElement
 
     public void triggerChange()
     {
+        this.refreshEditorRow();
+
         if (this.changeCallback != null)
         {
             this.changeCallback.run();
-
         }
     }
 
     public UIKeyframeDopeSheet getDopeSheet()
     {
         return this.dopeSheet;
+    }
+
+    public UIKeyframes replay(Replay replay)
+    {
+        this.replay = replay;
+
+        return this;
+    }
+
+    public Replay getReplay()
+    {
+        return this.replay;
+    }
+
+    public KeyframeSection getSectionUnderMouse(int mouseX, int mouseY)
+    {
+        UIKeyframeSheet sheet = this.currentGraph.getSheet(mouseY);
+
+        if (sheet == null)
+        {
+            return null;
+        }
+
+        return KeyframeLoop.findSection(sheet.channel, (float) this.fromGraphX(mouseX));
+    }
+
+    private void createLoopSection()
+    {
+        Map<KeyframeSections, Set<String>> hosts = new LinkedHashMap<>();
+        Map<KeyframeSections, float[]> ranges = new HashMap<>();
+
+        for (UIKeyframeSheet sheet : this.currentGraph.getSheets())
+        {
+            List<Keyframe> selected = sheet.selection.getSelected();
+
+            if (selected.isEmpty())
+            {
+                continue;
+            }
+
+            KeyframeSections host = KeyframeLoop.sectionsOf(sheet.channel);
+
+            if (host == null)
+            {
+                continue;
+            }
+
+            hosts.computeIfAbsent(host, (k) -> new HashSet<>()).add(sheet.id);
+
+            float[] range = ranges.computeIfAbsent(host, (k) -> new float[]{Float.MAX_VALUE, -Float.MAX_VALUE});
+
+            for (Keyframe keyframe : selected)
+            {
+                range[0] = Math.min(range[0], keyframe.getTick());
+                range[1] = Math.max(range[1], keyframe.getTick());
+            }
+        }
+
+        for (Map.Entry<KeyframeSections, Set<String>> entry : hosts.entrySet())
+        {
+            KeyframeSections host = entry.getKey();
+            float[] range = ranges.get(host);
+
+            if (range[1] <= range[0])
+            {
+                continue;
+            }
+
+            KeyframeSection section = new KeyframeSection("");
+
+            section.start.set(range[0]);
+            section.duration.set(range[1] - range[0]);
+            section.channels.set(entry.getValue());
+            section.repeats.set(Math.min(2, section.maxRepeats(host)));
+
+            if (KeyframeLoop.overlaps(host, section))
+            {
+                continue;
+            }
+
+            BaseValue.edit(host, IValueListener.FLAG_UNMERGEABLE, (list) ->
+            {
+                list.add(section);
+                list.sync();
+            });
+        }
     }
 
     private void selectAllOnTrackUnderCursor()
@@ -721,6 +871,12 @@ public class UIKeyframes extends UIElement
                         for (Keyframe keyframe : selected)
                         {
                             float tick = mMax + this.getStackOffset() + (keyframe.getTick() - mMin) + x;
+
+                            if (KeyframeLoop.isGhostTick(current.channel, tick))
+                            {
+                                continue;
+                            }
+
                             int index = current.channel.insert(tick, keyframe.getFactory().copy(keyframe.getValue()));
                             Keyframe kf = current.channel.get(index);
                             
@@ -1271,6 +1427,11 @@ public class UIKeyframes extends UIElement
         {
             keyframe.setTick(keyframe.getTick() - firstX + offset);
 
+            if (KeyframeLoop.isGhostTick(channel, keyframe.getTick()))
+            {
+                continue;
+            }
+
             int index = channel.insert(keyframe.getTick(), keyframe.getValue());
             Keyframe inserted = channel.get(index);
 
@@ -1404,6 +1565,31 @@ public class UIKeyframes extends UIElement
         if (this.callback != null)
         {
             this.callback.accept(keyframe);
+        }
+
+        this.refreshEditorRow();
+    }
+
+    private void refreshEditorRow()
+    {
+        Keyframe keyframe = this.currentGraph.getSelected();
+        boolean hasSelected = keyframe != null;
+
+        this.editorRow.setVisible(hasSelected);
+
+        if (!hasSelected)
+        {
+            return;
+        }
+
+        if (!this.tick.isDragging() && !this.tick.isFocused())
+        {
+            this.tick.setValue(keyframe.getTick());
+        }
+
+        if (!this.forcedDuration.isDragging() && !this.forcedDuration.isFocused())
+        {
+            this.forcedDuration.setValue(keyframe.getDuration());
         }
     }
 
@@ -1756,8 +1942,6 @@ public class UIKeyframes extends UIElement
 
             sheet.selection.add(found);
 
-            found = this.currentGraph.getSelected();
-
             this.pickKeyframe(found);
         }
 
@@ -1909,6 +2093,23 @@ public class UIKeyframes extends UIElement
     {
         this.currentGraph.renderTopmostKeyframes(context);
         this.renderOperationCard(context);
+
+        if (this.editorRow.isVisible())
+        {
+            boolean lightInputs = BBSColors.lightInputs;
+
+            BBSColors.lightInputs = false;
+
+            try
+            {
+                this.editorRow.area.render(context.batcher, BBSColors.a0());
+                this.editorRow.render(context);
+            }
+            finally
+            {
+                BBSColors.lightInputs = lightInputs;
+            }
+        }
     }
 
     private void updateKeyframeTooltip(UIContext context)
@@ -2180,6 +2381,13 @@ public class UIKeyframes extends UIElement
 
         state.extra.putDouble("x_min", this.xAxis.getMinValue());
         state.extra.putDouble("x_max", this.xAxis.getMaxValue());
+        UIKeyframeSheet selectedSheet = this.currentGraph.getSheet(this.currentGraph.getSelected());
+
+        if (selectedSheet != null)
+        {
+            state.extra.putString("selected_sheet", selectedSheet.id);
+        }
+
         if (this.isEditing())
         {
             UIKeyframeSheet sheet = this.currentGraph.getLastSheet();
@@ -2220,7 +2428,10 @@ public class UIKeyframes extends UIElement
             }
         }
 
-        this.currentGraph.pickSelected();
+        UIKeyframeSheet selectedSheet = this.currentGraph.getSheet(state.extra.getString("selected_sheet"));
+        Keyframe selected = selectedSheet == null ? null : selectedSheet.selection.getFirst();
+
+        this.currentGraph.pickKeyframe(selected == null ? this.currentGraph.getSelected() : selected);
     }
 
     /**

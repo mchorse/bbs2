@@ -1029,6 +1029,7 @@ public class UIFilmPanel extends UIDataDashboardPanel<Film> implements IFlightSu
             this.state.markTracksChanged();
             this.markDirty();
             this.closeMarkerPanels(true);
+            this.replayEditor.focusSelectedKeyframe();
             UIUtils.playClick();
         }
     }
@@ -1041,6 +1042,7 @@ public class UIFilmPanel extends UIDataDashboardPanel<Film> implements IFlightSu
             this.state.markTracksChanged();
             this.markDirty();
             this.closeMarkerPanels(true);
+            this.replayEditor.focusSelectedKeyframe();
             UIUtils.playClick();
         }
     }
