@@ -1,6 +1,7 @@
 package mchorse.bbs_mod.film.replays;
 
 import mchorse.bbs_mod.data.types.BaseType;
+import mchorse.bbs_mod.data.types.ListType;
 import mchorse.bbs_mod.data.types.MapType;
 import mchorse.bbs_mod.forms.FormUtils;
 import mchorse.bbs_mod.forms.forms.Form;
@@ -28,6 +29,7 @@ public class ReplayKeyframes extends ValueGroup
     private final Map<String, String[]> segmentCache = new HashMap<>();
 
     public final Map<String, KeyframeChannel> channels = new HashMap<>();
+    public final KeyframeSections sections = new KeyframeSections("sections");
 
     private static String normalizeKey(String key)
     {
@@ -41,6 +43,8 @@ public class ReplayKeyframes extends ValueGroup
     public ReplayKeyframes(String id)
     {
         super(id);
+
+        this.add(this.sections);
     }
 
     /* Channels */
@@ -188,6 +192,11 @@ public class ReplayKeyframes extends ValueGroup
                 keyframe.setTick(keyframe.getTick() + tick);
             }
         }
+
+        for (KeyframeSection section : this.sections.getList())
+        {
+            section.start.set(section.getStart() + tick);
+        }
     }
 
     /* Serialization */
@@ -209,6 +218,11 @@ public class ReplayKeyframes extends ValueGroup
             return !channel.isEmpty();
         }
 
+        if (value instanceof KeyframeSections list)
+        {
+            return !list.getList().isEmpty();
+        }
+
         return super.canPersist(value);
     }
 
@@ -218,16 +232,33 @@ public class ReplayKeyframes extends ValueGroup
         this.removeAll();
         this.channels.clear();
         this.segmentCache.clear();
+        this.add(this.sections);
 
         if (!data.isMap())
         {
+            this.sections.fromData(new ListType());
+
             return;
         }
 
         MapType map = data.asMap();
 
+        if (map.has("sections"))
+        {
+            this.sections.fromData(map.get("sections"));
+        }
+        else
+        {
+            this.sections.fromData(new ListType());
+        }
+
         for (String key : map.keys())
         {
+            if (key.equals("sections"))
+            {
+                continue;
+            }
+
             MapType channelData = map.getMap(key);
 
             if (channelData.isEmpty())

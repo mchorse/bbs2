@@ -30,6 +30,28 @@ public class KeyframeLoop
         return null;
     }
 
+    public static KeyframeSections sectionsOf(KeyframeChannel<?> channel)
+    {
+        BaseValue value = channel.getParent();
+
+        while (value != null)
+        {
+            if (value instanceof ReplayKeyframes cluster)
+            {
+                return cluster.sections;
+            }
+
+            if (value instanceof Replay replay)
+            {
+                return replay.sections;
+            }
+
+            value = value.getParent();
+        }
+
+        return null;
+    }
+
     public static String channelId(KeyframeChannel<?> channel)
     {
         BaseValue parent = channel.getParent();
@@ -44,16 +66,16 @@ public class KeyframeLoop
 
     public static KeyframeSection findSection(KeyframeChannel<?> channel, float tick)
     {
-        Replay replay = getReplay(channel);
+        KeyframeSections sections = sectionsOf(channel);
 
-        if (replay == null)
+        if (sections == null)
         {
             return null;
         }
 
         String id = channelId(channel);
 
-        for (KeyframeSection section : replay.sections.getList())
+        for (KeyframeSection section : sections.getList())
         {
             if (section.hasChannel(id) && section.containsTick(tick))
             {
@@ -66,16 +88,16 @@ public class KeyframeLoop
 
     public static KeyframeSection findSectionForChannel(KeyframeChannel<?> channel)
     {
-        Replay replay = getReplay(channel);
+        KeyframeSections sections = sectionsOf(channel);
 
-        if (replay == null)
+        if (sections == null)
         {
             return null;
         }
 
         String id = channelId(channel);
 
-        for (KeyframeSection section : replay.sections.getList())
+        for (KeyframeSection section : sections.getList())
         {
             if (section.hasChannel(id))
             {
@@ -96,9 +118,9 @@ public class KeyframeLoop
     @SuppressWarnings("unchecked")
     public static <T> T interpolate(KeyframeChannel<T> channel, float ticks, T orDefault)
     {
-        Replay replay = getReplay(channel);
+        KeyframeSections sections = sectionsOf(channel);
 
-        if (replay == null)
+        if (sections == null)
         {
             return channel.interpolateUnmapped(ticks, orDefault);
         }
@@ -108,7 +130,7 @@ public class KeyframeLoop
         KeyframeSection after = null;
         float afterEnd = Float.NEGATIVE_INFINITY;
 
-        for (KeyframeSection section : replay.sections.getList())
+        for (KeyframeSection section : sections.getList())
         {
             if (!section.hasChannel(id))
             {
@@ -311,9 +333,14 @@ public class KeyframeLoop
         return value;
     }
 
-    public static boolean overlaps(Replay replay, KeyframeSection candidate)
+    public static boolean overlaps(KeyframeSections host, KeyframeSection candidate)
     {
-        for (KeyframeSection section : replay.sections.getList())
+        if (host == null)
+        {
+            return false;
+        }
+
+        for (KeyframeSection section : host.getList())
         {
             if (candidate.overlaps(section))
             {
@@ -325,13 +352,23 @@ public class KeyframeLoop
     }
 
     @SuppressWarnings({"rawtypes", "unchecked"})
-    public static void bake(Replay replay, KeyframeSection section)
+    public static void bake(KeyframeSection section)
     {
-        replay.preNotify();
+        if (!(section.getParent() instanceof KeyframeSections host))
+        {
+            return;
+        }
+
+        BaseValue owner = host.getParent();
+
+        if (owner != null)
+        {
+            owner.preNotify();
+        }
 
         for (String id : new ArrayList<>(section.getChannels()))
         {
-            KeyframeChannel channel = replay.getKeyframeChannel(id);
+            KeyframeChannel channel = channelOf(host, id);
 
             if (channel != null)
             {
@@ -339,8 +376,42 @@ public class KeyframeLoop
             }
         }
 
-        replay.sections.removeSection(section);
-        replay.postNotify();
+        host.removeSection(section);
+
+        if (owner != null)
+        {
+            owner.postNotify();
+        }
+    }
+
+    public static KeyframeChannel<?> channelOf(KeyframeSections host, String id)
+    {
+        BaseValue parent = host.getParent();
+
+        if (parent instanceof ReplayKeyframes cluster)
+        {
+            return cluster.get(id);
+        }
+
+        if (parent instanceof Replay replay)
+        {
+            BaseValue value = replay.props.get(id);
+
+            if (value instanceof BaseKeyframeFactoryValue<?> property && property.hasTrack())
+            {
+                return property.getTrack();
+            }
+
+            for (BaseKeyframeFactoryValue<?> property : replay.getDisplayProperties())
+            {
+                if (property.getId().equals(id) && property.hasTrack())
+                {
+                    return property.getTrack();
+                }
+            }
+        }
+
+        return null;
     }
 
     private static <T> void bakeChannel(KeyframeChannel<T> channel, KeyframeSection section)

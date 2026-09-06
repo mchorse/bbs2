@@ -7,6 +7,7 @@ import mchorse.bbs_mod.data.types.ListType;
 import mchorse.bbs_mod.data.types.MapType;
 import mchorse.bbs_mod.film.replays.KeyframeLoop;
 import mchorse.bbs_mod.film.replays.KeyframeSection;
+import mchorse.bbs_mod.film.replays.KeyframeSections;
 import mchorse.bbs_mod.film.replays.Replay;
 import mchorse.bbs_mod.graphics.window.Window;
 import mchorse.bbs_mod.l10n.keys.IKey;
@@ -69,6 +70,7 @@ import java.util.Collection;
 import java.util.Collections;
 import java.util.HashMap;
 import java.util.HashSet;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
@@ -265,12 +267,25 @@ public class UIKeyframes extends UIElement
 
                 if (section != null)
                 {
-                    menu.action(Icons.SHIFT_FORWARD, UIKeys.KEYFRAMES_CONTEXT_SECTION_BAKE, () -> KeyframeLoop.bake(this.replay, section));
+                    menu.action(Icons.SHIFT_FORWARD, UIKeys.KEYFRAMES_CONTEXT_SECTION_BAKE, () -> KeyframeLoop.bake(section));
                     menu.action(Icons.REMOVE, UIKeys.KEYFRAMES_CONTEXT_SECTION_REMOVE, () ->
                     {
-                        this.replay.preNotify();
-                        this.replay.sections.removeSection(section);
-                        this.replay.postNotify();
+                        if (section.getParent() instanceof KeyframeSections host)
+                        {
+                            BaseValue owner = host.getParent();
+
+                            if (owner != null)
+                            {
+                                owner.preNotify();
+                            }
+
+                            host.removeSection(section);
+
+                            if (owner != null)
+                            {
+                                owner.postNotify();
+                            }
+                        }
                     });
                 }
             }
@@ -568,11 +583,6 @@ public class UIKeyframes extends UIElement
 
     public KeyframeSection getSectionUnderMouse(int mouseX, int mouseY)
     {
-        if (this.replay == null)
-        {
-            return null;
-        }
-
         UIKeyframeSheet sheet = this.currentGraph.getSheet(mouseY);
 
         if (sheet == null)
@@ -585,14 +595,8 @@ public class UIKeyframes extends UIElement
 
     private void createLoopSection()
     {
-        if (this.replay == null)
-        {
-            return;
-        }
-
-        Set<String> channels = new HashSet<>();
-        float min = Float.MAX_VALUE;
-        float max = -Float.MAX_VALUE;
+        Map<KeyframeSections, Set<String>> hosts = new LinkedHashMap<>();
+        Map<KeyframeSections, float[]> ranges = new HashMap<>();
 
         for (UIKeyframeSheet sheet : this.currentGraph.getSheets())
         {
@@ -603,37 +607,52 @@ public class UIKeyframes extends UIElement
                 continue;
             }
 
-            channels.add(sheet.id);
+            KeyframeSections host = KeyframeLoop.sectionsOf(sheet.channel);
+
+            if (host == null)
+            {
+                continue;
+            }
+
+            hosts.computeIfAbsent(host, (k) -> new HashSet<>()).add(sheet.id);
+
+            float[] range = ranges.computeIfAbsent(host, (k) -> new float[]{Float.MAX_VALUE, -Float.MAX_VALUE});
 
             for (Keyframe keyframe : selected)
             {
-                min = Math.min(min, keyframe.getTick());
-                max = Math.max(max, keyframe.getTick());
+                range[0] = Math.min(range[0], keyframe.getTick());
+                range[1] = Math.max(range[1], keyframe.getTick());
             }
         }
 
-        if (channels.isEmpty() || max <= min)
+        for (Map.Entry<KeyframeSections, Set<String>> entry : hosts.entrySet())
         {
-            return;
+            KeyframeSections host = entry.getKey();
+            float[] range = ranges.get(host);
+
+            if (range[1] <= range[0])
+            {
+                continue;
+            }
+
+            KeyframeSection section = new KeyframeSection("");
+
+            section.start.set(range[0]);
+            section.duration.set(range[1] - range[0]);
+            section.channels.set(entry.getValue());
+            section.repeats.set(Math.min(2, section.maxRepeats(host)));
+
+            if (KeyframeLoop.overlaps(host, section))
+            {
+                continue;
+            }
+
+            BaseValue.edit(host, (list) ->
+            {
+                list.add(section);
+                list.sync();
+            });
         }
-
-        KeyframeSection section = new KeyframeSection("");
-
-        section.start.set(min);
-        section.duration.set(max - min);
-        section.channels.set(channels);
-        section.repeats.set(Math.min(2, section.maxRepeats(this.replay)));
-
-        if (KeyframeLoop.overlaps(this.replay, section))
-        {
-            return;
-        }
-
-        BaseValue.edit(this.replay.sections, (list) ->
-        {
-            list.add(section);
-            list.sync();
-        });
     }
 
     private void selectAllOnTrackUnderCursor()

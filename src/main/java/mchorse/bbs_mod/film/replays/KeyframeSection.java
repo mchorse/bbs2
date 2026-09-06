@@ -125,19 +125,24 @@ public class KeyframeSection extends ValueGroup
         return a1 < b2 && b1 < a2;
     }
 
-    public int maxRepeats(Replay replay)
+    public int maxRepeats()
+    {
+        return this.getParent() instanceof KeyframeSections host ? this.maxRepeats(host) : 1;
+    }
+
+    public int maxRepeats(KeyframeSections host)
     {
         float start = this.getStart();
         float duration = this.getDuration();
 
-        if (duration <= 0F)
+        if (duration <= 0F || host == null)
         {
             return 1;
         }
 
         float limit = Float.POSITIVE_INFINITY;
 
-        for (KeyframeSection other : replay.sections.getList())
+        for (KeyframeSection other : host.getList())
         {
             if (other == this)
             {

@@ -6,7 +6,6 @@ import mchorse.bbs_mod.camera.utils.TimeUtils;
 import mchorse.bbs_mod.data.types.MapType;
 import mchorse.bbs_mod.film.replays.KeyframeLoop;
 import mchorse.bbs_mod.film.replays.KeyframeSection;
-import mchorse.bbs_mod.film.replays.Replay;
 import mchorse.bbs_mod.graphics.window.Window;
 import mchorse.bbs_mod.ui.framework.UIContext;
 import mchorse.bbs_mod.ui.framework.elements.input.keyframes.UIKeyframeElement;
@@ -914,17 +913,12 @@ public class UIKeyframeDopeSheet implements IUIKeyframeGraph
 
         if (this.stretchingSection != null)
         {
-            Replay replay = this.keyframes.getReplay();
             float start = this.stretchingSection.getStart();
             float duration = this.stretchingSection.getDuration();
             float tick = (float) this.keyframes.fromGraphX(context.mouseX);
             int repeats = duration <= 0F ? 1 : Math.max(1, Math.round((tick - start) / duration));
 
-            if (replay != null)
-            {
-                repeats = Math.min(repeats, this.stretchingSection.maxRepeats(replay));
-            }
-
+            repeats = Math.min(repeats, this.stretchingSection.maxRepeats());
             this.stretchingRepeats = Math.min(KeyframeSection.MAX_REPEATS, repeats);
         }
 
