@@ -161,6 +161,14 @@ public abstract class UIComponentKeyframeGraph extends UIKeyframeGraph
                 minY = Math.min(minY, value);
                 maxY = Math.max(maxY, value);
             }
+
+            double[] range = this.loopedYRange();
+
+            if (range != null)
+            {
+                minY = Math.min(minY, range[0]);
+                maxY = Math.max(maxY, range[1]);
+            }
         }
 
         if (Math.abs(maxY - minY) < 0.01F)

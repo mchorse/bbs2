@@ -148,6 +148,14 @@ public class UIKeyframeGraph implements IUIKeyframeGraph
                 minY = Math.min(minY, value);
                 maxY = Math.max(maxY, value);
             }
+
+            double[] range = this.loopedYRange();
+
+            if (range != null)
+            {
+                minY = Math.min(minY, range[0]);
+                maxY = Math.max(maxY, range[1]);
+            }
         }
         else
         {
@@ -778,6 +786,7 @@ public class UIKeyframeGraph implements IUIKeyframeGraph
         }
 
         lineBuilder.render(context.batcher, SolidColorLineRenderer.get(Colors.COLOR.set(Colors.setA(this.graphColor(), 1F))));
+        this.renderSectionCurves(context);
 
         /* Render track bars (horizontal lines) */
         BufferBuilder builder = context.batcher.beginColorBatch(VertexFormat.DrawMode.QUADS);
@@ -899,6 +908,158 @@ public class UIKeyframeGraph implements IUIKeyframeGraph
         this.renderSectionGhosts(context, builder, matrix, keyframes);
     }
 
+    private Object loopedValue(Object value, Keyframe first, Keyframe last, int loopIndex)
+    {
+        if (loopIndex <= 0 || first == null || last == null || first == last)
+        {
+            return value;
+        }
+
+        return KeyframeLoop.offset(value, first.getValue(), last.getValue(), loopIndex);
+    }
+
+    protected double[] loopedYRange()
+    {
+        KeyframeSection section = KeyframeLoop.findSectionForChannel(this.sheet.channel);
+
+        if (section == null || section.getRepeats() <= 1)
+        {
+            return null;
+        }
+
+        Keyframe first = KeyframeLoop.firstInSource(this.sheet.channel, section);
+        Keyframe last = KeyframeLoop.lastInSource(this.sheet.channel, section);
+
+        if (first == null || last == null || first == last)
+        {
+            return null;
+        }
+
+        float start = section.getStart();
+        float duration = section.getDuration();
+        int repeats = section.getRepeats();
+        double minY = Double.POSITIVE_INFINITY;
+        double maxY = Double.NEGATIVE_INFINITY;
+
+        List keyframes = this.sheet.channel.getKeyframes();
+
+        for (int i = 1; i < repeats; i++)
+        {
+            for (int j = 0; j < keyframes.size(); j++)
+            {
+                Keyframe keyframe = (Keyframe) keyframes.get(j);
+
+                if (keyframe.getTick() < start || keyframe.getTick() > start + duration)
+                {
+                    continue;
+                }
+
+                double y = this.valueY(this.loopedValue(keyframe.getValue(), first, last, i));
+
+                minY = Math.min(minY, y);
+                maxY = Math.max(maxY, y);
+            }
+        }
+
+        return minY == Double.POSITIVE_INFINITY ? null : new double[]{minY, maxY};
+    }
+
+    private void renderSectionCurves(UIContext context)
+    {
+        KeyframeSection section = KeyframeLoop.findSectionForChannel(this.sheet.channel);
+
+        if (section == null || section.getRepeats() <= 1)
+        {
+            return;
+        }
+
+        List keyframes = this.sheet.channel.getKeyframes();
+        Keyframe first = KeyframeLoop.firstInSource(this.sheet.channel, section);
+        Keyframe last = KeyframeLoop.lastInSource(this.sheet.channel, section);
+        float start = section.getStart();
+        float duration = section.getDuration();
+        int repeats = section.getRepeats();
+        LineBuilder ghostLine = new LineBuilder(0.7F);
+        KeyframeSegment segment = new KeyframeSegment();
+
+        for (int loop = 1; loop < repeats; loop++)
+        {
+            Keyframe prev = null;
+            int prevIndex = -1;
+
+            for (int i = 0; i < keyframes.size(); i++)
+            {
+                Keyframe frame = (Keyframe) keyframes.get(i);
+                float tick = frame.getTick();
+
+                if (tick < start || tick > start + duration)
+                {
+                    continue;
+                }
+
+                Object value = this.loopedValue(frame.getValue(), first, last, loop);
+                int x = this.keyframes.toGraphX(tick + loop * duration);
+                int y = this.toGraphY(this.valueY(value));
+
+                if (prev != null)
+                {
+                    IInterp interp = prev.getInterpolation().getInterp();
+                    Object prevValue = this.loopedValue(prev.getValue(), first, last, loop);
+                    int px = this.keyframes.toGraphX(prev.getTick() + loop * duration);
+                    int py = this.toGraphY(this.valueY(prevValue));
+
+                    if (interp == Interpolations.CONST)
+                    {
+                        ghostLine.add(x, py);
+                        ghostLine.push();
+                    }
+                    else if (interp != Interpolations.LINEAR)
+                    {
+                        Keyframe preA = prevIndex > 0 ? (Keyframe) keyframes.get(prevIndex - 1) : null;
+                        Keyframe postB = i + 1 < keyframes.size() ? (Keyframe) keyframes.get(i + 1) : null;
+
+                        segment.set(preA, prev, frame, postB);
+
+                        float steps = 50F;
+
+                        for (int j = 1; j <= steps; j++)
+                        {
+                            float a = j / steps;
+
+                            segment.setup(prev.getTick() + a * (frame.getTick() - prev.getTick()));
+
+                            Object sampled = this.loopedValue(segment.createInterpolated(), first, last, loop);
+                            float iy = this.toGraphY(this.valueY(sampled));
+
+                            ghostLine.add(Lerps.lerp(px, x, a), iy);
+                        }
+                    }
+                }
+
+                ghostLine.add(x, y);
+                prev = frame;
+                prevIndex = i;
+            }
+
+            ghostLine.push();
+        }
+
+        if (last != null)
+        {
+            Object endValue = this.loopedValue(last.getValue(), first, last, repeats - 1);
+            int x = this.keyframes.toGraphX(last.getTick() + (repeats - 1) * duration);
+            int y = this.toGraphY(this.valueY(endValue));
+
+            if (x < this.keyframes.area.ex())
+            {
+                ghostLine.add(x, y);
+                ghostLine.add(this.keyframes.area.ex(), y);
+            }
+        }
+
+        ghostLine.render(context.batcher, SolidColorLineRenderer.get(Colors.COLOR.set(Colors.setA(this.graphColor(), 0.35F))));
+    }
+
     private void renderSectionGhosts(UIContext context, BufferBuilder builder, Matrix4f matrix, List keyframes)
     {
         KeyframeSection section = KeyframeLoop.findSectionForChannel(this.sheet.channel);
@@ -913,7 +1074,10 @@ public class UIKeyframeGraph implements IUIKeyframeGraph
         int repeats = section.getRepeats();
         Keyframe first = KeyframeLoop.firstInSource(this.sheet.channel, section);
         Keyframe last = KeyframeLoop.lastInSource(this.sheet.channel, section);
-        int ghost = Colors.setA(this.sheet.color, 0.35F);
+        int ghost = Colors.setA(this.graphColor(), 0.35F);
+        Area area = this.keyframes.graphArea;
+        int yMin = area.y - IUIKeyframeGraph.CULL_PAD;
+        int yMax = area.ey() + IUIKeyframeGraph.CULL_PAD;
 
         for (int i = 1; i < repeats; i++)
         {
@@ -927,15 +1091,14 @@ public class UIKeyframeGraph implements IUIKeyframeGraph
                     continue;
                 }
 
-                Object value = frame.getValue();
-
-                if (first != null && last != null && first != last)
-                {
-                    value = KeyframeLoop.offset(value, first.getValue(), last.getValue(), i);
-                }
-
+                Object value = this.loopedValue(frame.getValue(), first, last, i);
                 int x = this.keyframes.toGraphX(tick + i * duration);
-                int y = this.toGraphY(frame.getFactory().getY(value));
+                int y = this.toGraphY(this.valueY(value));
+
+                if (y < yMin || y > yMax)
+                {
+                    continue;
+                }
 
                 UIKeyframeDopeSheet.renderShape(frame, context, builder, matrix, x, y, 3, ghost);
             }
