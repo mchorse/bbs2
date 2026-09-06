@@ -2,6 +2,7 @@ package mchorse.bbs_mod.utils.keyframes;
 
 import mchorse.bbs_mod.data.types.BaseType;
 import mchorse.bbs_mod.data.types.MapType;
+import mchorse.bbs_mod.film.replays.KeyframeLoop;
 import mchorse.bbs_mod.settings.values.base.BaseValue;
 import mchorse.bbs_mod.settings.values.core.ValueList;
 import mchorse.bbs_mod.utils.CollectionUtils;
@@ -67,6 +68,11 @@ public class KeyframeChannel <T> extends ValueList<Keyframe<T>>
     }
 
     public T interpolate(float ticks, T orDefault)
+    {
+        return KeyframeLoop.interpolate(this, ticks, orDefault);
+    }
+
+    public T interpolateUnmapped(float ticks, T orDefault)
     {
         KeyframeSegment<T> segment = this.findSegment(ticks);
 

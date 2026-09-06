@@ -1428,7 +1428,7 @@ public class UIReplaysEditor extends UIElement
         }
 
         {
-            UIKeyframeEditor editor = new UIKeyframeEditor((consumer) -> new UIFilmKeyframes(this.filmPanel.cameraEditor, consumer).absolute(), this::focusPickedKeyframe);
+            UIKeyframeEditor editor = new UIKeyframeEditor((consumer) -> new UIFilmKeyframes(this.filmPanel.cameraEditor, consumer).absolute().replay(this.getReplay()), this::focusPickedKeyframe);
 
             editor.relative(this).x(LAYER_BAR_WIDTH).y(0).w(1F, -LAYER_BAR_WIDTH).h(1F);
             editor.setUndoId("replay_keyframe_editor");

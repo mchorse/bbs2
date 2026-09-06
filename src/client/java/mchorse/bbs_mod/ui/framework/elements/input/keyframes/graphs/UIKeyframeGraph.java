@@ -3,6 +3,8 @@ package mchorse.bbs_mod.ui.framework.elements.input.keyframes.graphs;
 import mchorse.bbs_mod.BBSSettings;
 import mchorse.bbs_mod.camera.utils.TimeUtils;
 import mchorse.bbs_mod.data.types.MapType;
+import mchorse.bbs_mod.film.replays.KeyframeLoop;
+import mchorse.bbs_mod.film.replays.KeyframeSection;
 import mchorse.bbs_mod.graphics.line.LineBuilder;
 import mchorse.bbs_mod.graphics.line.SolidColorLineRenderer;
 import mchorse.bbs_mod.graphics.window.Window;
@@ -740,7 +742,12 @@ public class UIKeyframeGraph implements IUIKeyframeGraph
 
             if (i == keyframes.size() - 1 && x < this.keyframes.area.ex())
             {
-                lineBuilder.add(this.keyframes.area.ex(), y);
+                KeyframeSection section = KeyframeLoop.findSectionForChannel(sheet.channel);
+
+                if (section == null || section.getRepeats() <= 1)
+                {
+                    lineBuilder.add(this.keyframes.area.ex(), y);
+                }
             }
 
             boolean add = false;
@@ -886,6 +893,51 @@ public class UIKeyframeGraph implements IUIKeyframeGraph
 
                 shapeResult = UIKeyframeDopeSheet.renderShape(frame, context, builder, matrix, lx, ly, 2, c | Colors.A100);
                 shapeResult.renderKeyframeBackground(context, builder, matrix, lx, ly, 2, c | Colors.A100);
+            }
+        }
+
+        this.renderSectionGhosts(context, builder, matrix, keyframes);
+    }
+
+    private void renderSectionGhosts(UIContext context, BufferBuilder builder, Matrix4f matrix, List keyframes)
+    {
+        KeyframeSection section = KeyframeLoop.findSectionForChannel(this.sheet.channel);
+
+        if (section == null || section.getRepeats() <= 1)
+        {
+            return;
+        }
+
+        float start = section.getStart();
+        float duration = section.getDuration();
+        int repeats = section.getRepeats();
+        Keyframe first = KeyframeLoop.firstInSource(this.sheet.channel, section);
+        Keyframe last = KeyframeLoop.lastInSource(this.sheet.channel, section);
+        int ghost = Colors.setA(this.sheet.color, 0.35F);
+
+        for (int i = 1; i < repeats; i++)
+        {
+            for (int j = 0; j < keyframes.size(); j++)
+            {
+                Keyframe frame = (Keyframe) keyframes.get(j);
+                float tick = frame.getTick();
+
+                if (tick < start || tick > start + duration)
+                {
+                    continue;
+                }
+
+                Object value = frame.getValue();
+
+                if (first != null && last != null && first != last)
+                {
+                    value = KeyframeLoop.offset(value, first.getValue(), last.getValue(), i);
+                }
+
+                int x = this.keyframes.toGraphX(tick + i * duration);
+                int y = this.toGraphY(frame.getFactory().getY(value));
+
+                UIKeyframeDopeSheet.renderShape(frame, context, builder, matrix, x, y, 3, ghost);
             }
         }
     }

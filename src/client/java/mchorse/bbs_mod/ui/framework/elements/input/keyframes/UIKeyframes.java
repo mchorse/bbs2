@@ -5,10 +5,14 @@ import mchorse.bbs_mod.BBSSettings;
 import mchorse.bbs_mod.data.types.BaseType;
 import mchorse.bbs_mod.data.types.ListType;
 import mchorse.bbs_mod.data.types.MapType;
+import mchorse.bbs_mod.film.replays.KeyframeLoop;
+import mchorse.bbs_mod.film.replays.KeyframeSection;
+import mchorse.bbs_mod.film.replays.Replay;
 import mchorse.bbs_mod.graphics.window.Window;
 import mchorse.bbs_mod.l10n.keys.IKey;
 import mchorse.bbs_mod.math.Operation;
 import mchorse.bbs_mod.settings.values.IValueListener;
+import mchorse.bbs_mod.settings.values.base.BaseValue;
 import mchorse.bbs_mod.ui.Keys;
 import mchorse.bbs_mod.ui.UIKeys;
 import mchorse.bbs_mod.ui.framework.UIContext;
@@ -64,9 +68,11 @@ import java.util.ArrayList;
 import java.util.Collection;
 import java.util.Collections;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.Set;
 import java.util.function.BooleanSupplier;
 import java.util.function.Consumer;
 import java.util.function.Predicate;
@@ -133,6 +139,7 @@ public class UIKeyframes extends UIElement
     private Keyframe previewKeyframe;
     private final Area previewArea = new Area();
     private int labelsWidth = 120;
+    private Replay replay;
 
     private static DecimalFormat createCardFormat()
     {
@@ -246,6 +253,27 @@ public class UIKeyframes extends UIElement
             menu.action(Icons.MAXIMIZE, UIKeys.KEYFRAMES_CONTEXT_MAXIMIZE, this::resetView);
             menu.action(Icons.FULLSCREEN, UIKeys.KEYFRAMES_CONTEXT_SELECT_ALL, () -> this.currentGraph.selectAll());
             menu.action(Icons.MINIMIZE, UIKeys.KEYFRAMES_CONTEXT_SIMPLIFY, this::simplifyKeyframes);
+
+            if (this.replay != null)
+            {
+                if (hasSelected)
+                {
+                    menu.action(Icons.REFRESH, UIKeys.KEYFRAMES_CONTEXT_SECTION_CREATE, this::createLoopSection);
+                }
+
+                KeyframeSection section = this.getSectionUnderMouse(mouseX, mouseY);
+
+                if (section != null)
+                {
+                    menu.action(Icons.SHIFT_FORWARD, UIKeys.KEYFRAMES_CONTEXT_SECTION_BAKE, () -> KeyframeLoop.bake(this.replay, section));
+                    menu.action(Icons.REMOVE, UIKeys.KEYFRAMES_CONTEXT_SECTION_REMOVE, () ->
+                    {
+                        this.replay.preNotify();
+                        this.replay.sections.removeSection(section);
+                        this.replay.postNotify();
+                    });
+                }
+            }
 
             if (hasSelected)
             {
@@ -526,6 +554,88 @@ public class UIKeyframes extends UIElement
         return this.dopeSheet;
     }
 
+    public UIKeyframes replay(Replay replay)
+    {
+        this.replay = replay;
+
+        return this;
+    }
+
+    public Replay getReplay()
+    {
+        return this.replay;
+    }
+
+    public KeyframeSection getSectionUnderMouse(int mouseX, int mouseY)
+    {
+        if (this.replay == null)
+        {
+            return null;
+        }
+
+        UIKeyframeSheet sheet = this.currentGraph.getSheet(mouseY);
+
+        if (sheet == null)
+        {
+            return null;
+        }
+
+        return KeyframeLoop.findSection(sheet.channel, (float) this.fromGraphX(mouseX));
+    }
+
+    private void createLoopSection()
+    {
+        if (this.replay == null)
+        {
+            return;
+        }
+
+        Set<String> channels = new HashSet<>();
+        float min = Float.MAX_VALUE;
+        float max = -Float.MAX_VALUE;
+
+        for (UIKeyframeSheet sheet : this.currentGraph.getSheets())
+        {
+            List<Keyframe> selected = sheet.selection.getSelected();
+
+            if (selected.isEmpty())
+            {
+                continue;
+            }
+
+            channels.add(sheet.id);
+
+            for (Keyframe keyframe : selected)
+            {
+                min = Math.min(min, keyframe.getTick());
+                max = Math.max(max, keyframe.getTick());
+            }
+        }
+
+        if (channels.isEmpty() || max <= min)
+        {
+            return;
+        }
+
+        KeyframeSection section = new KeyframeSection("");
+
+        section.start.set(min);
+        section.duration.set(max - min);
+        section.channels.set(channels);
+        section.repeats.set(Math.min(2, section.maxRepeats(this.replay)));
+
+        if (KeyframeLoop.overlaps(this.replay, section))
+        {
+            return;
+        }
+
+        BaseValue.edit(this.replay.sections, (list) ->
+        {
+            list.add(section);
+            list.sync();
+        });
+    }
+
     private void selectAllOnTrackUnderCursor()
     {
         UIContext context = this.getContext();
@@ -754,6 +864,12 @@ public class UIKeyframes extends UIElement
                         for (Keyframe keyframe : selected)
                         {
                             float tick = mMax + this.getStackOffset() + (keyframe.getTick() - mMin) + x;
+
+                            if (KeyframeLoop.isGhostTick(current.channel, tick))
+                            {
+                                continue;
+                            }
+
                             int index = current.channel.insert(tick, keyframe.getFactory().copy(keyframe.getValue()));
                             Keyframe kf = current.channel.get(index);
                             
@@ -1303,6 +1419,11 @@ public class UIKeyframes extends UIElement
         for (Keyframe keyframe : pastedKeyframes.keyframes)
         {
             keyframe.setTick(keyframe.getTick() - firstX + offset);
+
+            if (KeyframeLoop.isGhostTick(channel, keyframe.getTick()))
+            {
+                continue;
+            }
 
             int index = channel.insert(keyframe.getTick(), keyframe.getValue());
             Keyframe inserted = channel.get(index);

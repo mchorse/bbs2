@@ -9,6 +9,7 @@ import mchorse.bbs_mod.film.Film;
 import mchorse.bbs_mod.forms.entities.IEntity;
 import mchorse.bbs_mod.forms.forms.Form;
 import mchorse.bbs_mod.settings.values.base.BaseKeyframeFactoryValue;
+import mchorse.bbs_mod.settings.values.base.BaseValue;
 import mchorse.bbs_mod.settings.values.core.ValueForm;
 import mchorse.bbs_mod.settings.values.core.ValueGroup;
 import mchorse.bbs_mod.settings.values.core.ValueString;
@@ -18,6 +19,7 @@ import mchorse.bbs_mod.settings.values.numeric.ValueInt;
 import mchorse.bbs_mod.utils.clips.Clip;
 import mchorse.bbs_mod.utils.clips.Clips;
 import mchorse.bbs_mod.utils.keyframes.Keyframe;
+import mchorse.bbs_mod.utils.keyframes.KeyframeChannel;
 import net.minecraft.entity.LivingEntity;
 
 import java.util.Arrays;
@@ -27,6 +29,7 @@ public class Replay extends ValueGroup
 {
     public final ValueForm form = new ValueForm("form");
     public final ReplayProperties props = new ReplayProperties("props");
+    public final KeyframeSections sections = new KeyframeSections("sections");
     public final Clips actions = new Clips("actions", BBSMod.getFactoryActionClips());
 
     public final ReplayKeyframes animation = new ReplayKeyframes("animation");
@@ -55,6 +58,7 @@ public class Replay extends ValueGroup
 
         this.add(this.form);
         this.add(this.props);
+        this.add(this.sections);
         this.add(this.actions);
         this.add(this.animation);
         this.add(this.layers);
@@ -185,5 +189,34 @@ public class Replay extends ValueGroup
     public int getTick(int tick)
     {
         return this.looping.get() > 0 ? tick % this.looping.get() : tick;
+    }
+
+    public KeyframeChannel<?> getKeyframeChannel(String id)
+    {
+        KeyframeChannel<?> channel = this.animation.get(id);
+
+        if (channel != null)
+        {
+            return channel;
+        }
+
+        for (ReplayLayer layer : this.layers.getList())
+        {
+            channel = layer.keyframes.get(id);
+
+            if (channel != null)
+            {
+                return channel;
+            }
+        }
+
+        BaseValue value = this.props.get(id);
+
+        if (value instanceof BaseKeyframeFactoryValue<?> property && property.hasTrack())
+        {
+            return property.getTrack();
+        }
+
+        return null;
     }
 }

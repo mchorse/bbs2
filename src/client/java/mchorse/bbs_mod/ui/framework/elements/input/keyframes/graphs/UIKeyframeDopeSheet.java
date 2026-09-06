@@ -4,6 +4,9 @@ import mchorse.bbs_mod.BBSColors;
 import mchorse.bbs_mod.BBSSettings;
 import mchorse.bbs_mod.camera.utils.TimeUtils;
 import mchorse.bbs_mod.data.types.MapType;
+import mchorse.bbs_mod.film.replays.KeyframeLoop;
+import mchorse.bbs_mod.film.replays.KeyframeSection;
+import mchorse.bbs_mod.film.replays.Replay;
 import mchorse.bbs_mod.graphics.window.Window;
 import mchorse.bbs_mod.ui.framework.UIContext;
 import mchorse.bbs_mod.ui.framework.elements.input.keyframes.UIKeyframeElement;
@@ -31,6 +34,7 @@ import net.minecraft.client.render.BufferBuilder;
 import net.minecraft.client.render.Tessellator;
 import net.minecraft.client.render.VertexFormat;
 import org.joml.Matrix4f;
+import org.lwjgl.glfw.GLFW;
 
 import java.util.ArrayList;
 import java.util.HashMap;
@@ -59,6 +63,9 @@ public class UIKeyframeDopeSheet implements IUIKeyframeGraph
 
     private Scroll dopeSheet;
     private double trackHeight;
+
+    private KeyframeSection stretchingSection;
+    private int stretchingRepeats;
 
     public static IKeyframeShapeRenderer renderShape(Keyframe frame, UIContext context, BufferBuilder builder, Matrix4f matrix, int x, int y, int offset, int c)
     {
@@ -711,6 +718,19 @@ public class UIKeyframeDopeSheet implements IUIKeyframeGraph
             return true;
         }
 
+        if (context.mouseButton == 0 && this.keyframes.graphArea.isInside(context))
+        {
+            KeyframeSection handle = this.findSectionHandle(context.mouseX, context.mouseY);
+
+            if (handle != null)
+            {
+                this.stretchingSection = handle;
+                this.stretchingRepeats = handle.getRepeats();
+
+                return true;
+            }
+        }
+
         if (context.mouseButton == 0)
         {
             UIKeyframeSheet sheet = this.getEditStripSheet(context);
@@ -847,6 +867,12 @@ public class UIKeyframeDopeSheet implements IUIKeyframeGraph
     @Override
     public void mouseReleased(UIContext context)
     {
+        if (this.stretchingSection != null)
+        {
+            this.stretchingSection.repeats.set(this.stretchingRepeats);
+            this.stretchingSection = null;
+        }
+
         this.dopeSheet.mouseReleased(context);
     }
 
@@ -885,6 +911,22 @@ public class UIKeyframeDopeSheet implements IUIKeyframeGraph
     public void handleMouse(UIContext context, int lastX, int lastY)
     {
         this.dopeSheet.drag(context);
+
+        if (this.stretchingSection != null)
+        {
+            Replay replay = this.keyframes.getReplay();
+            float start = this.stretchingSection.getStart();
+            float duration = this.stretchingSection.getDuration();
+            float tick = (float) this.keyframes.fromGraphX(context.mouseX);
+            int repeats = duration <= 0F ? 1 : Math.max(1, Math.round((tick - start) / duration));
+
+            if (replay != null)
+            {
+                repeats = Math.min(repeats, this.stretchingSection.maxRepeats(replay));
+            }
+
+            this.stretchingRepeats = Math.min(KeyframeSection.MAX_REPEATS, repeats);
+        }
 
         if (this.keyframes.isNavigating())
         {
@@ -1499,6 +1541,8 @@ public class UIKeyframeDopeSheet implements IUIKeyframeGraph
             context.batcher.box(area.x, by, area.ex(), by + bh, BBSColors.color(BBSColors.a75(), Colors.A25));
         }
 
+        this.renderSection(context, area, sheet, by, bh);
+
         builder = context.batcher.beginColorBatch(VertexFormat.DrawMode.QUADS);
 
         float minTick = (float) this.keyframes.fromGraphX(area.x - IUIKeyframeGraph.CULL_PAD);
@@ -1554,6 +1598,7 @@ public class UIKeyframeDopeSheet implements IUIKeyframeGraph
         }
 
         this.renderKeyframeHandles(context, builder, matrix, keyframes, sheet, my, true);
+        this.renderSectionLoopGhosts(context, builder, matrix, sheet, my);
 
         context.batcher.flushColorBatch(builder);
     }
@@ -1723,6 +1768,125 @@ public class UIKeyframeDopeSheet implements IUIKeyframeGraph
 
         this.renderEditStrip(context);
         this.dopeSheet.renderScrollbar(context.batcher);
+    }
+
+    private int sectionRepeats(KeyframeSection section)
+    {
+        return section == this.stretchingSection ? this.stretchingRepeats : section.getRepeats();
+    }
+
+    private KeyframeSection findSectionHandle(int mouseX, int mouseY)
+    {
+        UIKeyframeSheet sheet = this.getSheet(mouseY);
+
+        if (sheet == null)
+        {
+            return null;
+        }
+
+        KeyframeSection section = KeyframeLoop.findSectionForChannel(sheet.channel);
+
+        if (section == null)
+        {
+            return null;
+        }
+
+        int x = this.keyframes.toGraphX(section.getOutputEnd(this.sectionRepeats(section)));
+
+        return Math.abs(mouseX - x) <= 4 ? section : null;
+    }
+
+    private void renderSection(UIContext context, Area area, UIKeyframeSheet sheet, int by, int bh)
+    {
+        KeyframeSection section = KeyframeLoop.findSectionForChannel(sheet.channel);
+
+        if (section == null)
+        {
+            return;
+        }
+
+        int repeats = this.sectionRepeats(section);
+        float start = section.getStart();
+        float duration = section.getDuration();
+        float outputEnd = section.getOutputEnd(repeats);
+        int x1 = Math.max(area.x, this.keyframes.toGraphX(start));
+        int xSource = this.keyframes.toGraphX(start + duration);
+        int x2 = Math.min(area.ex(), this.keyframes.toGraphX(outputEnd));
+
+        if (x2 <= area.x || x1 >= area.ex())
+        {
+            return;
+        }
+
+        context.batcher.box(x1, by, x2, by + bh, Colors.setA(sheet.color, 0.12F));
+
+        int sourceEx = Math.min(x2, Math.max(x1, xSource));
+
+        if (sourceEx > x1)
+        {
+            context.batcher.box(x1, by, sourceEx, by + bh, Colors.setA(sheet.color, 0.22F));
+        }
+
+        int hx = this.keyframes.toGraphX(outputEnd);
+
+        if (hx >= area.x && hx <= area.ex())
+        {
+            boolean hover = this.stretchingSection == section
+                || (this.keyframes.graphArea.isInside(context)
+                    && Math.abs(context.mouseX - hx) <= 4
+                    && context.mouseY >= by
+                    && context.mouseY < by + bh);
+
+            if (hover)
+            {
+                context.requestCursor(GLFW.GLFW_HRESIZE_CURSOR);
+                context.batcher.box(hx - 1, by, hx + 1, by + bh, Colors.WHITE);
+            }
+            else
+            {
+                context.batcher.box(hx - 1, by, hx + 1, by + bh, Colors.setA(Colors.WHITE, 0.7F));
+            }
+        }
+    }
+
+    private void renderSectionLoopGhosts(UIContext context, BufferBuilder builder, Matrix4f matrix, UIKeyframeSheet sheet, int my)
+    {
+        KeyframeSection section = KeyframeLoop.findSectionForChannel(sheet.channel);
+
+        if (section == null)
+        {
+            return;
+        }
+
+        int repeats = this.sectionRepeats(section);
+
+        if (repeats <= 1)
+        {
+            return;
+        }
+
+        float start = section.getStart();
+        float duration = section.getDuration();
+        List keyframes = sheet.channel.getKeyframes();
+        int ghost = Colors.setA(sheet.color, 0.35F);
+
+        for (int i = 1; i < repeats; i++)
+        {
+            for (int j = 0; j < keyframes.size(); j++)
+            {
+                Keyframe frame = (Keyframe) keyframes.get(j);
+                float tick = frame.getTick();
+
+                if (tick < start || tick > start + duration)
+                {
+                    continue;
+                }
+
+                int x = this.keyframes.toGraphX(tick + i * duration);
+
+                renderShape(frame, context, builder, matrix, x, my, 3, ghost);
+            }
+        }
     }
 
     /**
