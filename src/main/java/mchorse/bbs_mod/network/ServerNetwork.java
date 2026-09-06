@@ -505,22 +505,31 @@ public class ServerNetwork
 
     private static void handleAnimationStateTriggerPacket(MinecraftServer server, ServerPlayerEntity player, PacketByteBuf buf)
     {
-        String string = buf.readString();
+        String triggerId = buf.readString();
         int type = buf.readInt();
-        PacketByteBuf newBuf = PacketByteBufs.create();
 
-        newBuf.writeInt(player.getId());
-        newBuf.writeString(string);
-        newBuf.writeInt(type);
-
-        for (ServerPlayerEntity otherPlayer : PlayerLookup.tracking(player))
+        if (type != STATE_TRIGGER_MORPH && type != STATE_TRIGGER_MAIN_HAND_ITEM && type != STATE_TRIGGER_OFF_HAND_ITEM)
         {
-            ServerPlayNetworking.send(otherPlayer, CLIENT_ANIMATION_STATE_TRIGGER, newBuf);
+            return;
         }
 
         server.execute(() ->
         {
-            /* TODO: State Triggers */
+            for (ServerPlayerEntity otherPlayer : PlayerLookup.tracking(player))
+            {
+                if (otherPlayer == player)
+                {
+                    continue;
+                }
+
+                PacketByteBuf newBuf = PacketByteBufs.create();
+
+                newBuf.writeInt(player.getId());
+                newBuf.writeString(triggerId);
+                newBuf.writeInt(type);
+
+                ServerPlayNetworking.send(otherPlayer, CLIENT_ANIMATION_STATE_TRIGGER, newBuf);
+            }
         });
     }
 
