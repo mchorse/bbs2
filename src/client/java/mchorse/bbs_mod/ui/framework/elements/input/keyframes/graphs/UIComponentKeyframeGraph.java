@@ -190,7 +190,9 @@ public abstract class UIComponentKeyframeGraph extends UIKeyframeGraph
 
         if (segment != null)
         {
-            value = factory.copy(segment.createInterpolated());
+            Object sampled = this.sheet.channel.interpolate(tick);
+
+            value = factory.copy(sampled == null ? segment.createInterpolated() : sampled);
         }
         else if (this.sheet.property != null)
         {

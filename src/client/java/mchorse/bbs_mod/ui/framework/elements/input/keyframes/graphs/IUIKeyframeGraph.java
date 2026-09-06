@@ -224,7 +224,9 @@ public interface IUIKeyframeGraph
         {
             if (segment != null)
             {
-                value = segment.createInterpolated();
+                Object sampled = sheet.channel.interpolate(tick);
+
+                value = sampled == null ? segment.createInterpolated() : sheet.channel.getFactory().copy(sampled);
                 extra = segment.a;
             }
             else if (property != null)
