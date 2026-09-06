@@ -1186,6 +1186,17 @@ public class UIReplaysEditor extends UIElement
         {
             this.add(editor);
             this.restoreSelection(editor);
+
+            if (previous != null)
+            {
+                UIKeyframeSheet selected = previous.view.getGraph().getSheet(previous.view.getGraph().getSelected());
+                UIKeyframeSheet restored = selected == null ? null : editor.view.getGraph().getSheet(selected.id);
+
+                if (restored != null)
+                {
+                    editor.view.getGraph().onCallback(restored.selection.getFirst());
+                }
+            }
         }
 
         return editor;
@@ -1813,11 +1824,14 @@ public class UIReplaysEditor extends UIElement
         }
     }
 
-    /**
-     * Clicking a keyframe in the dope sheet (without dragging it) brings up the form
-     * properties tab that edits the clicked track - the bone's pose, the anchor, IK,
-     * physics, and so on - so the timeline and the property editor stay in sync.
-     */
+    public void focusSelectedKeyframe()
+    {
+        if (this.keyframeEditor != null && this.filmPanel.isReplayMode())
+        {
+            this.focusPickedKeyframe(this.keyframeEditor.view.getGraph().getSelected());
+        }
+    }
+
     private void focusPickedKeyframe(Keyframe keyframe)
     {
         if (keyframe == null || this.keyframeEditor == null)

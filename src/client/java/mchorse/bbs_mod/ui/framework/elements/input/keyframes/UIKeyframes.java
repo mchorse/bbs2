@@ -272,11 +272,7 @@ public class UIKeyframes extends UIElement
                     {
                         if (section.getParent() instanceof KeyframeSections host)
                         {
-                            BaseValue owner = host.getParent();
-
-                            if (owner != null) owner.preNotify();
-                            host.removeSection(section);
-                            if (owner != null) owner.postNotify();
+                            BaseValue.edit(host, IValueListener.FLAG_UNMERGEABLE, list -> list.removeSection(section));
                         }
                     });
                 }
@@ -639,7 +635,7 @@ public class UIKeyframes extends UIElement
                 continue;
             }
 
-            BaseValue.edit(host, (list) ->
+            BaseValue.edit(host, IValueListener.FLAG_UNMERGEABLE, (list) ->
             {
                 list.add(section);
                 list.sync();
@@ -1946,8 +1942,6 @@ public class UIKeyframes extends UIElement
 
             sheet.selection.add(found);
 
-            found = this.currentGraph.getSelected();
-
             this.pickKeyframe(found);
         }
 
@@ -2387,6 +2381,13 @@ public class UIKeyframes extends UIElement
 
         state.extra.putDouble("x_min", this.xAxis.getMinValue());
         state.extra.putDouble("x_max", this.xAxis.getMaxValue());
+        UIKeyframeSheet selectedSheet = this.currentGraph.getSheet(this.currentGraph.getSelected());
+
+        if (selectedSheet != null)
+        {
+            state.extra.putString("selected_sheet", selectedSheet.id);
+        }
+
         if (this.isEditing())
         {
             UIKeyframeSheet sheet = this.currentGraph.getLastSheet();
@@ -2427,7 +2428,10 @@ public class UIKeyframes extends UIElement
             }
         }
 
-        this.currentGraph.pickSelected();
+        UIKeyframeSheet selectedSheet = this.currentGraph.getSheet(state.extra.getString("selected_sheet"));
+        Keyframe selected = selectedSheet == null ? null : selectedSheet.selection.getFirst();
+
+        this.currentGraph.pickKeyframe(selected == null ? this.currentGraph.getSelected() : selected);
     }
 
     /**

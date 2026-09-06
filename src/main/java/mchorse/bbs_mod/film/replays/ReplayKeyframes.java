@@ -54,6 +54,12 @@ public class ReplayKeyframes extends ValueGroup
         return this.channels.get(path);
     }
 
+    @Override
+    public BaseValue getChild(String id)
+    {
+        return this.sections.getId().equals(id) ? this.sections : super.getChild(id);
+    }
+
     public boolean has(String path)
     {
         return this.channels.containsKey(path);

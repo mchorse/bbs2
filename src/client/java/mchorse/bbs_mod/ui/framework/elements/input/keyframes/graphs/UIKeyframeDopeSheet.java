@@ -7,6 +7,7 @@ import mchorse.bbs_mod.data.types.MapType;
 import mchorse.bbs_mod.film.replays.KeyframeLoop;
 import mchorse.bbs_mod.film.replays.KeyframeSection;
 import mchorse.bbs_mod.graphics.window.Window;
+import mchorse.bbs_mod.settings.values.IValueListener;
 import mchorse.bbs_mod.ui.framework.UIContext;
 import mchorse.bbs_mod.ui.framework.elements.input.keyframes.UIKeyframeElement;
 import mchorse.bbs_mod.ui.framework.elements.input.keyframes.UIKeyframeGroup;
@@ -377,6 +378,16 @@ public class UIKeyframeDopeSheet implements IUIKeyframeGraph
     @Override
     public Keyframe getSelected()
     {
+        if (this.lastSheet != null && this.sheets.contains(this.lastSheet))
+        {
+            Keyframe selected = this.lastSheet.selection.getFirst();
+
+            if (selected != null)
+            {
+                return selected;
+            }
+        }
+
         for (UIKeyframeSheet sheet : this.sheets)
         {
             Keyframe first = sheet.selection.getFirst();
@@ -868,7 +879,10 @@ public class UIKeyframeDopeSheet implements IUIKeyframeGraph
     {
         if (this.stretchingSection != null)
         {
-            this.stretchingSection.repeats.set(this.stretchingRepeats);
+            if (this.stretchingSection.getRepeats() != this.stretchingRepeats)
+            {
+                this.stretchingSection.repeats.set(this.stretchingRepeats, IValueListener.FLAG_UNMERGEABLE);
+            }
             this.stretchingSection = null;
         }
 
