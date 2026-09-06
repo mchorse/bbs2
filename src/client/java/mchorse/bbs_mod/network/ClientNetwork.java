@@ -275,17 +275,22 @@ public class ClientNetwork
 
         client.execute(() ->
         {
+            if (client.world == null)
+            {
+                return;
+            }
+
             Entity entity = client.world.getEntityById(id);
             Morph morph = Morph.getMorph(entity);
 
-            if (morph != null && morph.getForm() != null)
+            if (type == ServerNetwork.STATE_TRIGGER_MORPH && morph != null && morph.getForm() != null)
             {
                 morph.getForm().playState(triggerId);
             }
 
-            if (entity instanceof LivingEntity livingEntity && type > 0)
+            if (entity instanceof LivingEntity livingEntity && (type == ServerNetwork.STATE_TRIGGER_MAIN_HAND_ITEM || type == ServerNetwork.STATE_TRIGGER_OFF_HAND_ITEM))
             {
-                ItemStack stackInHand = livingEntity.getStackInHand(type == 1 ? Hand.MAIN_HAND : Hand.OFF_HAND);
+                ItemStack stackInHand = livingEntity.getStackInHand(type == ServerNetwork.STATE_TRIGGER_MAIN_HAND_ITEM ? Hand.MAIN_HAND : Hand.OFF_HAND);
                 ModelProperties properties = BBSModClient.getItemStackProperties(stackInHand);
 
                 if (properties != null && properties.getForm() != null)

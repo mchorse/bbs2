@@ -814,9 +814,13 @@ public class UIKeys
     public static final IKey KEYFRAMES_CONTEXT_REMOVE = L10n.lang("bbs.ui.keyframes.context.remove");
     public static final IKey KEYFRAMES_CONTEXT_ROUND = L10n.lang("bbs.ui.keyframes.context.round");
     public static final IKey KEYFRAMES_CONTEXT_SELECT_ALL = L10n.lang("bbs.ui.keyframes.context.select_all");
+    public static final IKey KEYFRAMES_CONTEXT_SECTION_BAKE = L10n.lang("bbs.ui.keyframes.context.section_bake");
+    public static final IKey KEYFRAMES_CONTEXT_SECTION_CREATE = L10n.lang("bbs.ui.keyframes.context.section_create");
+    public static final IKey KEYFRAMES_CONTEXT_SECTION_REMOVE = L10n.lang("bbs.ui.keyframes.context.section_remove");
     public static final IKey KEYFRAMES_CONTEXT_SHAPE = L10n.lang("bbs.ui.keyframes.context.shape");
     public static final IKey KEYFRAMES_CONTEXT_SIMPLIFY = L10n.lang("bbs.ui.keyframes.context.simplify");
     public static final IKey KEYFRAMES_CONTEXT_SPREAD = L10n.lang("bbs.ui.keyframes.context.spread");
+    public static final IKey KEYFRAMES_FORCED_DURATION = L10n.lang("bbs.ui.keyframes.forced_duration");
     public static final IKey KEYFRAMES_KEYS_CATEGORY = L10n.lang("bbs.ui.keyframes.keys.category");
     public static final IKey KEYFRAMES_KEYS_DESELECT = L10n.lang("bbs.ui.keyframes.keys.deselect");
     public static final IKey KEYFRAMES_KEYS_SCALE_TIME = L10n.lang("bbs.ui.keyframes.keys.scale_time");
@@ -839,6 +843,7 @@ public class UIKeys
     public static final IKey KEYFRAMES_SHAPES_SQUARE = L10n.lang("bbs.ui.keyframes.shapes.square");
     public static final IKey KEYFRAMES_SHAPES_TRIANGLE = L10n.lang("bbs.ui.keyframes.shapes.triangle");
     public static final IKey KEYFRAMES_SHAPES_TRI_STAR = L10n.lang("bbs.ui.keyframes.shapes.tri_star");
+    public static final IKey KEYFRAMES_TICK = L10n.lang("bbs.ui.keyframes.tick");
     public static final IKey KEYS_EDITOR_HINT = L10n.lang("bbs.ui.keys.editor.hint");
     public static final IKey KEYS_EDITOR_PRESS = L10n.lang("bbs.ui.keys.editor.press");
     public static final IKey KEYS_LIST = L10n.lang("bbs.ui.keys.list");

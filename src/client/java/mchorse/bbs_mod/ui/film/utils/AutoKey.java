@@ -51,8 +51,9 @@ public class AutoKey
 
         if (segment != null)
         {
-            /* Factories may interpolate into a shared buffer, so copy the seed */
-            value = channel.getFactory().copy(segment.createInterpolated());
+            T sampled = channel.interpolate(tick);
+
+            value = sampled == null ? channel.getFactory().copy(segment.createInterpolated()) : channel.getFactory().copy(sampled);
             template = segment.a;
         }
         else

@@ -12,13 +12,14 @@ import mchorse.bbs_mod.utils.Direction;
 
 /**
  * Development-only dashboard host: {@link UIPanelBase} switches between the gizmo
- * sandbox and the dockable-layout sandbox.
+ * sandbox, the dockable-layout sandbox, and the form-in-scroll sandbox.
  */
 public class UIDebugPanel extends UIDashboardPanel
 {
     public final UIPanelBase<UIElement> tabs;
     public final UIGizmoDebugPanel gizmo;
     public final UIDockDebugPanel dock;
+    public final UIFormScrollDebugPanel formScroll;
 
     public UIDebugPanel(UIDashboard dashboard)
     {
@@ -26,6 +27,7 @@ public class UIDebugPanel extends UIDashboardPanel
 
         this.gizmo = new UIGizmoDebugPanel();
         this.dock = new UIDockDebugPanel();
+        this.formScroll = new UIFormScrollDebugPanel();
 
         this.tabs = new UIPanelBase<>(Direction.TOP)
         {
@@ -38,6 +40,7 @@ public class UIDebugPanel extends UIDashboardPanel
         this.tabs.full(this);
         this.tabs.registerPanel(this.gizmo, IKey.constant("Gizmo"), Icons.ALL_DIRECTIONS);
         this.tabs.registerPanel(this.dock, IKey.constant("Dock layout"), Icons.LAYOUT);
+        this.tabs.registerPanel(this.formScroll, IKey.constant("Form scroll"), Icons.BLOCK);
         this.tabs.setPanel(this.gizmo);
 
         this.add(this.tabs);

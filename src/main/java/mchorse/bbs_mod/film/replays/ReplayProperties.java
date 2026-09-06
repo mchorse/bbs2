@@ -480,45 +480,54 @@ public class ReplayProperties extends ValueGroup
             return new Vector2d(value, value);
         }
 
-        KeyframeChannel<Double> track = property.getTrack();
-
-        return this.getPrev(track.findSegment(tick), track.interpolate(tick - 1), tick);
+        return this.getPrev(property.getTrack(), tick);
     }
 
     /**
      * Force teleportation for the previous keyframe being constant
      */
-    private Vector2d getPrev(KeyframeSegment<Double> frame, double prev, int tick)
+    private Vector2d getPrev(KeyframeChannel<Double> channel, int tick)
     {
+        double value = channel.interpolate(tick);
+        double prev = channel.interpolate(tick - 1);
+        KeyframeSection section = KeyframeLoop.findSection(channel, tick);
+        float sourceTick = tick;
+
+        if (section != null)
+        {
+            float start = section.getStart();
+            float duration = section.getDuration();
+
+            if (duration > 0F)
+            {
+                float local = tick - start;
+                int loopIndex = (int) Math.floor(local / duration);
+
+                loopIndex = Math.max(0, Math.min(section.getRepeats() - 1, loopIndex));
+                sourceTick = start + (local - loopIndex * duration);
+            }
+        }
+
+        KeyframeSegment<Double> frame = channel.findSegment(sourceTick);
+
         if (frame == null)
         {
-            return new Vector2d(prev, prev);
+            return new Vector2d(value, prev);
         }
 
         IInterp interp = frame.a.getInterpolation().getInterp();
-        Double interpolated = frame.createInterpolated();
 
         if (interp == Interpolations.CONST || interp == Interpolations.STEP)
         {
-            if (interpolated != null)
-            {
-                prev = interpolated;
-            }
-
-            return new Vector2d(prev, prev);
+            return new Vector2d(value, value);
         }
 
-        if (frame.preA != frame.a && frame.a.getTick() == tick && (frame.preA.getInterpolation().getInterp() == Interpolations.CONST || frame.preA.getInterpolation().getInterp() == Interpolations.STEP))
+        if (frame.preA != frame.a && frame.a.getTick() == sourceTick && (frame.preA.getInterpolation().getInterp() == Interpolations.CONST || frame.preA.getInterpolation().getInterp() == Interpolations.STEP))
         {
-            if (interpolated != null)
-            {
-                prev = interpolated;
-            }
-
-            return new Vector2d(prev, prev);
+            return new Vector2d(value, value);
         }
 
-        return new Vector2d(interpolated == null ? prev : interpolated, prev);
+        return new Vector2d(value, prev);
     }
 
     /**

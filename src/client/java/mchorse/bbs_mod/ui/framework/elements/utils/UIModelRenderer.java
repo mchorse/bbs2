@@ -217,6 +217,8 @@ public abstract class UIModelRenderer extends UIElement
 
         /* Rendering begins... */
         stack.push();
+        /* UIScrollView.shiftY() translates this stack. Drop that so the camera stays put. */
+        stack.loadIdentity();
         MatrixStackUtils.multiply(stack, this.camera.view);
         stack.translate(-this.camera.position.x, -this.camera.position.y, -this.camera.position.z);
         MatrixStackUtils.multiply(stack, this.transform);
@@ -324,8 +326,8 @@ public abstract class UIModelRenderer extends UIElement
         float ry = (float) Math.round(mc.getWindow().getHeight() / (double) context.menu.height);
         float size = BBSModClient.getOriginalFramebufferScale();
 
-        int vx = (int) (this.area.x * rx);
-        int vy = (int) (mc.getWindow().getHeight() - (this.area.y + this.area.h) * ry);
+        int vx = (int) (context.globalX(this.area.x) * rx);
+        int vy = (int) (mc.getWindow().getHeight() - (context.globalY(this.area.y) + this.area.h) * ry);
         int vw = (int) (this.area.w * rx);
         int vh = (int) (this.area.h * ry);
 
