@@ -141,10 +141,9 @@ public class BaseKeyframeFactoryValue <T> extends BaseValueBasic<T>
                 return false;
             }
 
-            /* ValueList.equals can't take null, so compare track presence first */
-            if (this.track == null || property.track == null)
+            if (!this.isAnimated() || !property.isAnimated())
             {
-                return this.track == property.track;
+                return this.isAnimated() == property.isAnimated();
             }
 
             return this.track.equals(property.track);
