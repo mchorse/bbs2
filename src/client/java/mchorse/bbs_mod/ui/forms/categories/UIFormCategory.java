@@ -316,7 +316,9 @@ public class UIFormCategory extends UIElement
 
                 if (context.mouseButton == 0)
                 {
-                    this.list.beginDrag(this, form, context);
+                    this.list.clickForm(this, form, context);
+
+                    return true;
                 }
             }
             else

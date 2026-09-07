@@ -35,6 +35,7 @@ import java.util.Set;
 public class UIFormList extends UIElement
 {
     public IUIFormList palette;
+    public Runnable doubleClick;
 
     public UIScrollView forms;
 
@@ -64,6 +65,7 @@ public class UIFormList extends UIElement
     public UIFormList(IUIFormList palette)
     {
         this.palette = palette;
+        this.doubleClick = palette::exit;
 
         int margin = UIConstants.MARGIN;
 
@@ -131,8 +133,16 @@ public class UIFormList extends UIElement
         return this.dragging && this.draggedCategory == category && this.draggedForm == form;
     }
 
-    public void beginDrag(UIFormCategory category, Form form, UIContext context)
+    public void clickForm(UIFormCategory category, Form form, UIContext context)
     {
+        if (context.isDoubleClick())
+        {
+            this.clearDrag();
+            this.doubleClick.run();
+
+            return;
+        }
+
         this.dragX = context.mouseX();
         this.dragY = context.mouseY();
         this.draggedCategory = category;
