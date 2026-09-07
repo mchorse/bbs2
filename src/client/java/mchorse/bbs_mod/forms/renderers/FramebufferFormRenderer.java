@@ -104,6 +104,11 @@ public class FramebufferFormRenderer extends FormRenderer<FramebufferForm>
         int w = MathUtils.clamp(this.form.width.get(), 2, 4096);
         int h = MathUtils.clamp(this.form.height.get(), 2, 4096);
         int cullFace = GL11.glGetInteger(GL11.GL_CULL_FACE_MODE);
+        boolean scissorEnabled = GL11.glIsEnabled(GL11.GL_SCISSOR_TEST);
+        int[] scissorBox = new int[4];
+
+        GL11.glGetIntegerv(GL11.GL_SCISSOR_BOX, scissorBox);
+
         Vector3f light0 = RenderSystem.shaderLightDirections[0];
         Vector3f light1 = RenderSystem.shaderLightDirections[1];
         Matrix4f projectionMatrix = new Matrix4f(RenderSystem.getProjectionMatrix());
@@ -122,8 +127,6 @@ public class FramebufferFormRenderer extends FormRenderer<FramebufferForm>
             framebuffer.resize(w, h);
         }
 
-        framebuffer.applyClear();
-
         context.stack.push();
         context.stack.peek().getPositionMatrix().identity();
         context.stack.peek().getNormalMatrix().identity();
@@ -131,6 +134,8 @@ public class FramebufferFormRenderer extends FormRenderer<FramebufferForm>
         try
         {
             framebufferDepth++;
+            RenderSystem.disableScissor();
+            framebuffer.applyClear();
             super.renderBodyParts(context);
         }
         finally
@@ -141,6 +146,15 @@ public class FramebufferFormRenderer extends FormRenderer<FramebufferForm>
             RenderStates.bindDrawFramebuffer(prevDraw);
             RenderStates.bindReadFramebuffer(prevRead);
             RenderSystem.viewport(x, y, width, height);
+
+            if (scissorEnabled)
+            {
+                RenderSystem.enableScissor(scissorBox[0], scissorBox[1], scissorBox[2], scissorBox[3]);
+            }
+            else
+            {
+                RenderSystem.disableScissor();
+            }
 
             RenderSystem.setShaderLights(light0, light1);
             RenderSystem.getModelViewStack().pop();
