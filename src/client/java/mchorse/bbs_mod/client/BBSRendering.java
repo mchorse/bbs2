@@ -715,6 +715,13 @@ public class BBSRendering
         return v == null ? null : (long) (v * 1000L);
     }
 
+    public static float getSunHorizontalRotation()
+    {
+        Double rotation = getCurveValue(ShaderCurves.SUN_HORIZONTAL_ROTATION);
+
+        return rotation == null ? 0F : rotation.floatValue();
+    }
+
     public static Double getBrightness()
     {
         return getCurveValue(ShaderCurves.BRIGHTNESS);
