@@ -16,6 +16,7 @@ import mchorse.bbs_mod.graphics.FramebufferPool;
 import mchorse.bbs_mod.graphics.RenderStates;
 import mchorse.bbs_mod.graphics.texture.Texture;
 import mchorse.bbs_mod.ui.framework.UIContext;
+import mchorse.bbs_mod.ui.utils.icons.Icons;
 import mchorse.bbs_mod.utils.MathUtils;
 import mchorse.bbs_mod.utils.MatrixStackUtils;
 import mchorse.bbs_mod.utils.Quad;
@@ -55,7 +56,9 @@ public class FramebufferFormRenderer extends FormRenderer<FramebufferForm>
 
     @Override
     protected void renderInUI(UIContext context, int x1, int y1, int x2, int y2)
-    {}
+    {
+        context.batcher.icon(Icons.CAMERA, (x1 + x2) / 2F, (y1 + y2) / 2F, 0.5F, 0.5F);
+    }
 
     @Override
     public void renderBodyParts(FormRenderingContext context)
