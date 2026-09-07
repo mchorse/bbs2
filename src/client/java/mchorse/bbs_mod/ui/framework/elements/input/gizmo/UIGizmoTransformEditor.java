@@ -23,6 +23,7 @@ import mchorse.bbs_mod.ui.framework.elements.utils.FontRenderer;
 import mchorse.bbs_mod.ui.utils.Area;
 import mchorse.bbs_mod.ui.utils.Gizmo;
 import mchorse.bbs_mod.ui.utils.GizmoDrag;
+import mchorse.bbs_mod.ui.utils.GizmoJacobian;
 import mchorse.bbs_mod.ui.utils.TransformSpace;
 import mchorse.bbs_mod.ui.utils.keys.KeyAction;
 import mchorse.bbs_mod.utils.Axis;
@@ -254,14 +255,7 @@ public class UIGizmoTransformEditor extends UIElement implements GizmoContext
             return;
         }
 
-        Matrix3f inverse = new Matrix3f(drag.translateJacobian);
-
-        if (Math.abs(inverse.determinant()) < 1.0E-8F)
-        {
-            return;
-        }
-
-        inverse.invert().getColumn(axis.ordinal(), dir);
+        GizmoJacobian.inverse(drag.translateJacobian).getColumn(axis.ordinal(), dir);
     }
 
     public UIGizmoTransformEditor enableHotkeys()
