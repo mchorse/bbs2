@@ -44,6 +44,7 @@ import mchorse.bbs_mod.utils.StringUtils;
 import mchorse.bbs_mod.utils.colors.Colors;
 import mchorse.bbs_mod.utils.presets.PresetManager;
 import mchorse.bbs_mod.utils.resources.FilteredLink;
+import mchorse.bbs_mod.utils.resources.GifFrames;
 import mchorse.bbs_mod.utils.resources.LinkUtils;
 import mchorse.bbs_mod.utils.resources.MultiLink;
 import mchorse.bbs_mod.utils.watchdog.IWatchDogListener;
@@ -150,17 +151,17 @@ public class UITexturePicker extends UIElement implements IImportPathProvider, I
         {
             String string = link.toString();
 
-            if (string.endsWith(".png") && !string.contains(":textures/banners/")) links.add(link);
+            if ((string.endsWith(".png") || GifFrames.isGif(link)) && !string.contains(":textures/banners/")) links.add(link);
         }
 
         for (Link link : BBSMod.getProvider().getLinksFromPath(new Link("http", "")))
         {
-            if (link.toString().contains(".png")) links.add(link);
+            if (link.toString().contains(".png") || link.toString().contains(GifFrames.EXTENSION)) links.add(link);
         }
 
         for (Link link : BBSMod.getProvider().getLinksFromPath(new Link("https", "")))
         {
-            if (link.toString().contains(".png")) links.add(link);
+            if (link.toString().contains(".png") || link.toString().contains(GifFrames.EXTENSION)) links.add(link);
         }
 
         return new ArrayList<>(links);
@@ -334,7 +335,7 @@ public class UITexturePicker extends UIElement implements IImportPathProvider, I
                 path = path.substring(0, query);
             }
 
-            return path.endsWith("/") || path.endsWith(".png");
+            return path.endsWith("/") || path.endsWith(".png") || GifFrames.isGif(path);
         }).parentEntry(false).cancelScrolling();
 
         this.url = new UITextbox(10000, (text) -> this.applyUrl(text, this.picker.path.source));
@@ -1196,7 +1197,7 @@ public class UITexturePicker extends UIElement implements IImportPathProvider, I
 
     private boolean isAnimated(Link link)
     {
-        if (BBSModClient.getTextures().animatedTextures.containsKey(link))
+        if (GifFrames.isGif(link) || BBSModClient.getTextures().animatedTextures.containsKey(link))
         {
             return true;
         }
