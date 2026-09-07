@@ -180,7 +180,7 @@ public class BaseKeyframeFactoryValue <T> extends BaseValueBasic<T>
             this.track = null;
         }
 
-        if (data.isMap() && data.asMap().has(ANIMATED_KEY))
+        if (BaseType.isMap(data) && data.asMap().has(ANIMATED_KEY))
         {
             MapType anim = data.asMap().getMap(ANIMATED_KEY);
 
