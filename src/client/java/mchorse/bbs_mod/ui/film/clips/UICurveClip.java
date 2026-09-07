@@ -42,11 +42,6 @@ public class UICurveClip extends UIClip<CurveClip>
 
     private List<String> builtCurves = new ArrayList<>();
 
-    public UICurveClip(CurveClip clip, IUIClipsDelegate editor)
-    {
-        super(clip, editor);
-    }
-
     /** Human readable label for a curve id (translated shader option, or the built-in name). */
     public static IKey curveLabel(String id)
     {
@@ -91,6 +86,33 @@ public class UICurveClip extends UIClip<CurveClip>
         context.replaceContextMenu(menu);
     }
 
+    /**
+     * A freshly added curve applies its static value immediately, so seed it
+     * with a neutral default: the shader variable's own default for shader
+     * curves, or a sensible constant for the built-ins.
+     */
+    private static double defaultCurveValue(String id)
+    {
+        if (id.equals(ShaderCurves.BRIGHTNESS)) return 1D;
+
+        if (id.startsWith(CurveClip.SHADER_CURVES_PREFIX))
+        {
+            ShaderCurves.ShaderVariable variable = ShaderCurves.variableMap.get(id.substring(CurveClip.SHADER_CURVES_PREFIX.length()));
+
+            if (variable != null)
+            {
+                return variable.defaultValue;
+            }
+        }
+
+        return 0D;
+    }
+
+    public UICurveClip(CurveClip clip, IUIClipsDelegate editor)
+    {
+        super(clip, editor);
+    }
+
     @Override
     protected void registerUI()
     {
@@ -100,6 +122,7 @@ public class UICurveClip extends UIClip<CurveClip>
 
         this.rows = new UIElement();
         this.rows.column(UIConstants.MARGIN).vertical().stretch();
+        this.rows.setVisible(false);
     }
 
     @Override
@@ -177,28 +200,6 @@ public class UICurveClip extends UIClip<CurveClip>
         this.rebuildRows();
     }
 
-    /**
-     * A freshly added curve applies its static value immediately, so seed it
-     * with a neutral default: the shader variable's own default for shader
-     * curves, or a sensible constant for the built-ins.
-     */
-    private static double defaultCurveValue(String id)
-    {
-        if (id.equals(ShaderCurves.BRIGHTNESS)) return 1D;
-
-        if (id.startsWith(CurveClip.SHADER_CURVES_PREFIX))
-        {
-            ShaderCurves.ShaderVariable variable = ShaderCurves.variableMap.get(id.substring(CurveClip.SHADER_CURVES_PREFIX.length()));
-
-            if (variable != null)
-            {
-                return variable.defaultValue;
-            }
-        }
-
-        return 0D;
-    }
-
     @Override
     public void fillData()
     {
@@ -237,6 +238,7 @@ public class UICurveClip extends UIClip<CurveClip>
         }
 
         this.builtCurves = this.currentCurveIds();
+        this.rows.setVisible(!this.builtCurves.isEmpty());
 
         this.panels.resize();
     }
@@ -262,12 +264,11 @@ public class UICurveClip extends UIClip<CurveClip>
             field = this.bind(new UITrackpad(), (ValueDouble) curve);
         }
 
-        /* Curve name as a heading above the field (the field itself shows the
-         * live value), with the remove button trailing the value row */
         UIElement row = new UIElement();
 
-        row.column(2).vertical().stretch();
-        row.add(UI.label(curveLabel(curve.getId())), UI.row(field, remove.w(20)));
+        row.column(UIConstants.MARGIN).vertical().stretch();
+        row.marginTop(UIConstants.SECTION_GAP);
+        row.add(UI.label(curveLabel(curve.getId())), UI.row(field, remove.wh(UIConstants.CONTROL_HEIGHT, UIConstants.CONTROL_HEIGHT)));
 
         return row;
     }
