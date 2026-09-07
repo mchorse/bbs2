@@ -519,6 +519,23 @@ public class BBSRendering
         return renderingWorld;
     }
 
+    public static void renderOffscreen(Runnable render)
+    {
+        if (iris)
+        {
+            IrisUtils.renderOffscreen(render);
+        }
+        else
+        {
+            render.run();
+        }
+    }
+
+    public static boolean isIrisWorldShadersEnabled()
+    {
+        return iris && renderingWorld && IrisUtils.shouldOverrideShaders();
+    }
+
     public static boolean isIrisShadersEnabled()
     {
         if (!iris)

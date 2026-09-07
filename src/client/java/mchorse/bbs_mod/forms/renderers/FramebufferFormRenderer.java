@@ -3,6 +3,7 @@ package mchorse.bbs_mod.forms.renderers;
 import com.mojang.blaze3d.systems.RenderSystem;
 import com.mojang.blaze3d.systems.VertexSorter;
 import mchorse.bbs_mod.BBSModClient;
+import mchorse.bbs_mod.client.BBSRendering;
 import mchorse.bbs_mod.forms.FormUtilsClient;
 import mchorse.bbs_mod.forms.entities.IEntity;
 import mchorse.bbs_mod.forms.forms.BodyPart;
@@ -136,7 +137,7 @@ public class FramebufferFormRenderer extends FormRenderer<FramebufferForm>
             framebufferDepth++;
             RenderSystem.disableScissor();
             framebuffer.applyClear();
-            super.renderBodyParts(context);
+            BBSRendering.renderOffscreen(() -> super.renderBodyParts(context));
         }
         finally
         {
