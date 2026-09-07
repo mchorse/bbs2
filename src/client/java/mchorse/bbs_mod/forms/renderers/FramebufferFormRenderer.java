@@ -12,12 +12,9 @@ import mchorse.bbs_mod.forms.forms.FramebufferForm;
 import mchorse.bbs_mod.forms.renderers.utils.MatrixCache;
 import mchorse.bbs_mod.forms.renderers.utils.MatrixCacheEntry;
 import mchorse.bbs_mod.graphics.Framebuffer;
+import mchorse.bbs_mod.graphics.FramebufferPool;
 import mchorse.bbs_mod.graphics.RenderStates;
-import mchorse.bbs_mod.graphics.Renderbuffer;
 import mchorse.bbs_mod.graphics.texture.Texture;
-import mchorse.bbs_mod.graphics.texture.TextureFilter;
-import mchorse.bbs_mod.graphics.texture.TextureWrap;
-import mchorse.bbs_mod.resources.Link;
 import mchorse.bbs_mod.ui.framework.UIContext;
 import mchorse.bbs_mod.utils.MathUtils;
 import mchorse.bbs_mod.utils.MatrixStackUtils;
@@ -51,8 +48,6 @@ public class FramebufferFormRenderer extends FormRenderer<FramebufferForm>
     private static final Quad quad = new Quad();
     private static final Quad uvQuad = new Quad();
 
-    private static int framebufferDepth;
-
     public FramebufferFormRenderer(FramebufferForm form)
     {
         super(form);
@@ -65,24 +60,25 @@ public class FramebufferFormRenderer extends FormRenderer<FramebufferForm>
     @Override
     public void renderBodyParts(FormRenderingContext context)
     {
+        int width = MathUtils.clamp(this.form.width.get(), 2, 4096);
+        int height = MathUtils.clamp(this.form.height.get(), 2, 4096);
+        FramebufferPool pool = BBSModClient.getFramebuffers().getFormFramebuffers();
+        Framebuffer framebuffer = pool.get(width, height);
+
+        try
+        {
+            this.renderFramebuffer(context, framebuffer);
+        }
+        finally
+        {
+            pool.release(framebuffer);
+        }
+    }
+
+    private void renderFramebuffer(FormRenderingContext context, Framebuffer framebuffer)
+    {
         int prevDraw = GL30.glGetInteger(GL30.GL_DRAW_FRAMEBUFFER_BINDING);
         int prevRead = GL30.glGetInteger(GL30.GL_READ_FRAMEBUFFER_BINDING);
-        Framebuffer framebuffer = BBSModClient.getFramebuffers().getFramebuffer(Link.bbs("framebuffer_form/" + framebufferDepth), (f) ->
-        {
-            Texture texture = new Texture();
-
-            texture.setSize(2, 2);
-            texture.setFilter(TextureFilter.NEAREST);
-            texture.setWrap(TextureWrap.CLAMP_TO_EDGE);
-
-            Renderbuffer renderbuffer = new Renderbuffer();
-
-            renderbuffer.resize(2, 2);
-
-            f.deleteTextures().attach(texture, GL30.GL_COLOR_ATTACHMENT0);
-            f.attach(renderbuffer);
-            f.unbind();
-        });
 
         int x;
         int y;
@@ -101,9 +97,6 @@ public class FramebufferFormRenderer extends FormRenderer<FramebufferForm>
             height = viewport.get(3);
         }
 
-        Texture mainTexture = framebuffer.getMainTexture();
-        int w = MathUtils.clamp(this.form.width.get(), 2, 4096);
-        int h = MathUtils.clamp(this.form.height.get(), 2, 4096);
         int cullFace = GL11.glGetInteger(GL11.GL_CULL_FACE_MODE);
         boolean scissorEnabled = GL11.glIsEnabled(GL11.GL_SCISSOR_TEST);
         int[] scissorBox = new int[4];
@@ -123,25 +116,18 @@ public class FramebufferFormRenderer extends FormRenderer<FramebufferForm>
         RenderSystem.getModelViewStack().peek().getNormalMatrix().identity();
         RenderSystem.applyModelViewMatrix();
 
-        if (w != mainTexture.width || h != mainTexture.height)
-        {
-            framebuffer.resize(w, h);
-        }
-
         context.stack.push();
         context.stack.peek().getPositionMatrix().identity();
         context.stack.peek().getNormalMatrix().identity();
 
         try
         {
-            framebufferDepth++;
             RenderSystem.disableScissor();
             framebuffer.applyClear();
             BBSRendering.renderOffscreen(() -> super.renderBodyParts(context));
         }
         finally
         {
-            framebufferDepth--;
             context.stack.pop();
 
             RenderStates.bindDrawFramebuffer(prevDraw);
@@ -221,7 +207,6 @@ public class FramebufferFormRenderer extends FormRenderer<FramebufferForm>
         RenderSystem.setShader(shader);
 
         texture.bind();
-        texture.setFilterMipmap(false, false);
         builder.begin(VertexFormat.DrawMode.TRIANGLES, format);
 
         this.fill(format, builder, matrix, quad.p3.x, quad.p3.y, color, uvQuad.p3.x, uvQuad.p3.y, overlay, light, normal, 1F).next();

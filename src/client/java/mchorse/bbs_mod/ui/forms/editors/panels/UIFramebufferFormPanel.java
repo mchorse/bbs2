@@ -16,12 +16,10 @@ public class UIFramebufferFormPanel extends UIFormPanel<FramebufferForm>
     {
         super(editor);
 
-        this.width = new UITrackpad((v) -> this.setValue(this.form.width, v.intValue()));
+        this.width = new UITrackpad((v) -> this.form.width.set(v.intValue()));
         this.width.limit(2, 4096, true).tooltip(UIKeys.FORMS_EDITORS_FRAMEBUFFER_WIDTH);
-        this.animate(this.width, () -> this.form.width);
-        this.height = new UITrackpad((v) -> this.setValue(this.form.height, v.intValue()));
+        this.height = new UITrackpad((v) -> this.form.height.set(v.intValue()));
         this.height.limit(2, 4096, true).tooltip(UIKeys.FORMS_EDITORS_FRAMEBUFFER_HEIGHT);
-        this.animate(this.height, () -> this.form.height);
         this.scale = new UITrackpad((v) -> this.setValue(this.form.scale, v.floatValue()));
         this.scale.tooltip(UIKeys.TRANSFORMS_SCALE);
         this.animate(this.scale, () -> this.form.scale);
