@@ -292,6 +292,20 @@ public class UITexturePicker extends UIElement implements IImportPathProvider, I
         this.picker = new UIFileLinkList(this::selectLink)
         {
             @Override
+            public boolean subMouseClicked(UIContext context)
+            {
+                FileLink link = this.area.isInside(context) && context.mouseButton == 0 ? this.getHoverLink(context) : null;
+                boolean result = super.subMouseClicked(context);
+
+                if (result && link != null && !link.folder && context.isDoubleClick())
+                {
+                    UITexturePicker.this.togglePixelEditor();
+                }
+
+                return result;
+            }
+
+            @Override
             public void setPath(Link folder, boolean fastForward)
             {
                 super.setPath(folder, fastForward);
