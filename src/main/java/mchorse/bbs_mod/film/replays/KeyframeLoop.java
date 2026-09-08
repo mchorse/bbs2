@@ -2,6 +2,8 @@ package mchorse.bbs_mod.film.replays;
 
 import mchorse.bbs_mod.settings.values.base.BaseKeyframeFactoryValue;
 import mchorse.bbs_mod.settings.values.base.BaseValue;
+import mchorse.bbs_mod.utils.interps.Interpolation;
+import mchorse.bbs_mod.utils.interps.Interpolations;
 import mchorse.bbs_mod.utils.keyframes.Keyframe;
 import mchorse.bbs_mod.utils.keyframes.KeyframeChannel;
 import mchorse.bbs_mod.utils.keyframes.KeyframeSegment;
@@ -116,7 +118,6 @@ public class KeyframeLoop
         return section != null && section.isGhostTick(tick);
     }
 
-    @SuppressWarnings("unchecked")
     public static <T> T interpolate(KeyframeChannel<T> channel, float ticks, T orDefault)
     {
         KeyframeSections sections = sectionsOf(channel);
@@ -167,9 +168,12 @@ public class KeyframeLoop
             return interpolateAfter(channel, after, ticks, orDefault);
         }
 
-        return channel.interpolateUnmapped(ticks, orDefault);
+        KeyframeSegment<T> segment = channel.findSegment(ticks);
+
+        return segment == null ? orDefault : interpolateSegment(channel, segment, ticks);
     }
 
+    @SuppressWarnings("unchecked")
     private static <T> T interpolateInside(KeyframeChannel<T> channel, KeyframeSection section, float ticks, T orDefault)
     {
         float start = section.getStart();
@@ -187,11 +191,11 @@ public class KeyframeLoop
         loopIndex = Math.max(0, Math.min(repeats - 1, loopIndex));
 
         float sourceTick = start + (local - loopIndex * duration);
-        T raw = channel.interpolateUnmapped(sourceTick, orDefault);
+        KeyframeSegment<T> segment = channel.findSegment(sourceTick);
 
-        if (loopIndex == 0 || raw == null)
+        if (segment == null)
         {
-            return raw;
+            return orDefault;
         }
 
         Keyframe<T> first = firstInSource(channel, section);
@@ -199,10 +203,120 @@ public class KeyframeLoop
 
         if (first == null || last == null || first == last)
         {
-            return raw;
+            return segment.createInterpolated();
         }
 
-        return (T) offset(raw, first.getValue(), last.getValue(), loopIndex);
+        if (!needsNeighbors(segment))
+        {
+            return (T) offset(segment.createInterpolated(), first.getValue(), last.getValue(), loopIndex);
+        }
+
+        if (loopIndex > 0)
+        {
+            Keyframe<T> a = repeatedKeyframe(segment.a, section, first, last, loopIndex);
+            Keyframe<T> b = repeatedKeyframe(segment.b, section, first, last, loopIndex);
+
+            segment.set(null, a, b, null);
+        }
+
+        return interpolateSegment(channel, segment, ticks);
+    }
+
+    private static boolean needsNeighbors(KeyframeSegment<?> segment)
+    {
+        Interpolation interpolation = segment.a.getInterpolation();
+
+        return !segment.isSame()
+            && (interpolation.has(Interpolations.AUTO)
+            || interpolation.has(Interpolations.HERMITE)
+            || interpolation.has(Interpolations.AUTO_CLAMPED));
+    }
+
+    public static <T> T interpolateSegment(KeyframeChannel<T> channel, KeyframeSegment<T> segment, float ticks)
+    {
+        KeyframeSections sections = sectionsOf(channel);
+
+        if (sections != null && !sections.getList().isEmpty() && needsNeighbors(segment))
+        {
+            segment.set(neighbor(channel, segment.a.getTick(), false), segment.a, segment.b, neighbor(channel, segment.b.getTick(), true));
+        }
+
+        segment.setup(ticks);
+
+        return segment.createInterpolated();
+    }
+
+    private static <T> Keyframe<T> neighbor(KeyframeChannel<T> channel, float tick, boolean next)
+    {
+        List<KeyframeSection> sections = sectionsForChannel(channel);
+        Keyframe<T> result = null;
+        KeyframeSection repeated = null;
+        int repeat = 0;
+        float closest = next ? Float.POSITIVE_INFINITY : Float.NEGATIVE_INFINITY;
+
+        for (Keyframe<T> keyframe : channel.getKeyframes())
+        {
+            float candidate = keyframe.getTick();
+            boolean hidden = false;
+
+            for (KeyframeSection section : sections)
+            {
+                if (section.containsTick(candidate) && section.isGhostTick(candidate))
+                {
+                    hidden = true;
+
+                    break;
+                }
+            }
+
+            if (!hidden && (next ? candidate > tick && candidate < closest : candidate < tick && candidate > closest))
+            {
+                result = keyframe;
+                closest = candidate;
+            }
+        }
+
+        for (KeyframeSection section : sections)
+        {
+            float duration = section.getDuration();
+
+            if (duration <= 0F || section.getRepeats() <= 1)
+            {
+                continue;
+            }
+
+            for (Keyframe<T> keyframe : channel.getKeyframes())
+            {
+                float source = keyframe.getTick();
+
+                if (source < section.getStart() || source > section.getStart() + duration)
+                {
+                    continue;
+                }
+
+                float position = (tick - source) / duration;
+                int loop = next ? (int) Math.floor(position) + 1 : (int) Math.ceil(position) - 1;
+
+                loop = next ? Math.max(0, loop) : Math.min(section.getRepeats() - 1, loop);
+
+                if (loop < 0 || loop >= section.getRepeats())
+                {
+                    continue;
+                }
+
+                float candidate = source + loop * duration;
+
+                if (next ? candidate > tick && candidate < closest : candidate < tick && candidate > closest)
+                {
+                    result = keyframe;
+                    closest = candidate;
+                    repeated = section;
+                    repeat = loop;
+                }
+            }
+        }
+
+        return repeated == null ? result : repeatedKeyframe(result, repeated, firstInSource(channel, repeated), lastInSource(channel, repeated), repeat);
     }
 
     private static <T> T interpolateAfter(KeyframeChannel<T> channel, KeyframeSection section, float ticks, T orDefault)
@@ -218,7 +332,9 @@ public class KeyframeLoop
 
         if (ticks >= next.getTick())
         {
-            return channel.interpolateUnmapped(ticks, orDefault);
+            KeyframeSegment<T> segment = channel.findSegment(ticks);
+
+            return segment == null ? orDefault : interpolateSegment(channel, segment, ticks);
         }
 
         Keyframe<T> last = lastInSource(channel, section);
@@ -234,35 +350,11 @@ public class KeyframeLoop
         end.setTick(outputEnd);
         end.setValue(endValue);
 
-        Keyframe<T> previous = null;
-        Keyframe<T> following = null;
-
-        for (Keyframe<T> keyframe : channel.getKeyframes())
-        {
-            if (keyframe.getTick() >= section.getStart() && keyframe.getTick() < last.getTick())
-            {
-                previous = keyframe;
-            }
-
-            if (keyframe.getTick() > next.getTick())
-            {
-                following = keyframe;
-
-                break;
-            }
-        }
-
         KeyframeSegment<T> segment = new KeyframeSegment<>();
 
-        if (previous != null)
-        {
-            previous = repeatedKeyframe(previous, section, first, last, section.getRepeats() - 1);
-        }
+        segment.set(null, end, next, null);
 
-        segment.set(previous, end, next, following);
-        segment.setup(ticks);
-
-        return segment.createInterpolated();
+        return interpolateSegment(channel, segment, ticks);
     }
 
     public static <T> Keyframe<T> firstInSource(KeyframeChannel<T> channel, KeyframeSection section)
