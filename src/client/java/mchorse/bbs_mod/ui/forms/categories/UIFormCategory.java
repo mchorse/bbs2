@@ -1,7 +1,6 @@
 package mchorse.bbs_mod.ui.forms.categories;
 
 import mchorse.bbs_mod.BBSMod;
-import mchorse.bbs_mod.BBSColors;
 import mchorse.bbs_mod.BBSModClient;
 import mchorse.bbs_mod.BBSSettings;
 import mchorse.bbs_mod.cubic.model.ModelManager;
@@ -42,7 +41,7 @@ import java.util.UUID;
 
 public class UIFormCategory extends UIElement
 {
-    public static final int HEADER_WIDTH = 20;
+    public static final int HEADER_HEIGHT = 20;
     public static final int CELL_WIDTH = 60;
     public static final int CELL_HEIGHT = 80;
 
@@ -52,11 +51,10 @@ public class UIFormCategory extends UIElement
 
     private String search = "";
     private List<Form> searched = new ArrayList<>();
-    private String hoveredLabel = "";
 
     public static int getFormsPerRow(int width)
     {
-        return Math.max(1, (width - HEADER_WIDTH) / CELL_WIDTH);
+        return Math.max(1, width / CELL_WIDTH);
     }
 
     public static void renderCell(UIContext context, int x, int y, Form form, Form selected)
@@ -198,30 +196,8 @@ public class UIFormCategory extends UIElement
         this.setVisible(!this.searched.isEmpty());
     }
 
-    public int computeContentWidth(int availableWidth)
-    {
-        if (!this.isVisible() || availableWidth <= 0)
-        {
-            return 0;
-        }
-
-        if (!this.category.visible.get())
-        {
-            return Math.min(availableWidth, HEADER_WIDTH);
-        }
-
-        int count = Math.max(1, this.getForms().size());
-        int perRow = getFormsPerRow(availableWidth);
-
-        if (count >= perRow)
-        {
-            return availableWidth;
-        }
-
-        return HEADER_WIDTH + count * CELL_WIDTH;
-    }
-
-    public int computeContentHeight(int columnWidth)
+    @Override
+    public int getHeightForWidth(int columnWidth)
     {
         if (!this.isVisible() || columnWidth <= 0)
         {
@@ -232,12 +208,12 @@ public class UIFormCategory extends UIElement
 
         if (forms.isEmpty() || !this.category.visible.get())
         {
-            return CELL_HEIGHT;
+            return HEADER_HEIGHT;
         }
 
         int perRow = getFormsPerRow(columnWidth);
 
-        return ((forms.size() + perRow - 1) / perRow) * CELL_HEIGHT;
+        return HEADER_HEIGHT + ((forms.size() + perRow - 1) / perRow) * CELL_HEIGHT;
     }
 
     public List<Form> getForms()
@@ -289,11 +265,11 @@ public class UIFormCategory extends UIElement
     {
         if (this.area.isInside(context))
         {
-            int x = context.mouseX - this.area.x;
+            int y = context.mouseY - this.area.y;
 
-            if (!this.category.visible.get() || x < HEADER_WIDTH)
+            if (!this.category.visible.get() || y < HEADER_HEIGHT)
             {
-                if (context.mouseButton == 0)
+                if (context.mouseButton == 0 && context.mouseX - this.area.x < this.getHeaderWidth(context))
                 {
                     this.category.visible.set(!this.category.visible.get());
 
@@ -343,12 +319,12 @@ public class UIFormCategory extends UIElement
                 return -1;
             }
 
-            if (!this.category.visible.get() || x < HEADER_WIDTH)
+            if (!this.category.visible.get() || y < HEADER_HEIGHT)
             {
                 return outOfBounds ? 0 : -1;
             }
 
-            x -= HEADER_WIDTH;
+            y -= HEADER_HEIGHT;
 
             List<Form> forms = this.getForms();
             int column = x / CELL_WIDTH;
@@ -413,45 +389,37 @@ public class UIFormCategory extends UIElement
         this.selected = form;
     }
 
-    private void renderHeader(UIContext context)
+    private int getHeaderWidth(UIContext context)
     {
-        boolean expanded = this.category.visible.get();
-        int width = Math.min(HEADER_WIDTH, this.area.w);
-        boolean hovered = this.area.isInside(context) && context.mouseX < this.area.x + width;
-        int height = this.area.h;
-
-        context.batcher.clip(this.area.x, this.area.y, width, height, context);
-        context.batcher.box(this.area.x, this.area.y, this.area.x + width, this.area.ey(), BBSColors.a25());
-
-        if (hovered || (!expanded && this.selected != null))
-        {
-            context.batcher.gradientVBox(this.area.x, this.area.y, this.area.x + width, this.area.y + height, BBSColors.primaryColor(Colors.A50), 0);
-            context.batcher.box(this.area.x, this.area.y, this.area.x + width, this.area.y + 2, BBSColors.primaryColor(Colors.A100));
-        }
-
-        int centerX = this.area.x + width / 2;
-
-        context.batcher.icon(expanded ? Icons.ARROW_SMALL_DOWN : Icons.ARROW_SMALL, centerX, this.area.y + 8, 0.5F, 0.5F);
-        context.batcher.icon(this.getIcon(), centerX, this.area.y + 22, 0.5F, 0.5F);
-
-        context.batcher.unclip(context);
+        return Math.min(this.area.w, 44 + context.batcher.getFont().getWidth(this.category.getProcessedTitle()));
     }
 
-    @Override
-    public void renderTooltip(UIContext context, Area area)
+    private void renderHeader(UIContext context)
     {
-        if (!this.hoveredLabel.isEmpty() && !BBSSettings.hideTooltips.get())
-        {
-            String label = context.batcher.getFont().limitToWidth(this.hoveredLabel, context.menu.width - 32);
+        int width = this.getHeaderWidth(context);
+        int centerY = this.area.y + HEADER_HEIGHT / 2;
+        boolean hovered = this.area.isInside(context) && context.mouseX < this.area.x + width && context.mouseY < this.area.y + HEADER_HEIGHT;
 
-            Area.SHARED.set(4, 4, context.menu.width - 8, context.menu.height - 8);
-            context.batcher.hoverLabel(context, Area.SHARED, label);
+        context.batcher.clip(this.area.x, this.area.y, width, HEADER_HEIGHT, context);
+        context.batcher.box(this.area.x, this.area.y, this.area.x + width, this.area.y + HEADER_HEIGHT, Colors.A50);
+
+        if (this.selected != null || hovered)
+        {
+            int alpha = this.selected != null ? Colors.A50 : Colors.A25;
+
+            context.batcher.box(this.area.x, this.area.y, this.area.x + width, this.area.y + HEADER_HEIGHT, alpha | BBSSettings.primaryColor.get());
         }
+
+        context.batcher.icon(this.category.visible.get() ? Icons.ARROW_SMALL_DOWN : Icons.ARROW_SMALL, this.area.x + 10, centerY, 0.5F, 0.5F);
+        context.batcher.icon(this.getIcon(), this.area.x + 26, centerY, 0.5F, 0.5F);
+        context.batcher.textShadow(this.category.getProcessedTitle(), this.area.x + 40, centerY - context.batcher.getFont().getHeight() / 2);
+        context.batcher.unclip(context);
     }
 
     @Override
     public void render(UIContext context)
     {
+        int layoutWidth = Math.max(CELL_WIDTH, this.area.w);
         List<Form> forms = this.getForms();
 
         if (!this.isVisible() || this.area.w <= 0 || this.area.h <= 0)
@@ -462,44 +430,18 @@ public class UIFormCategory extends UIElement
         int draggedIndex = this.list.isDragging() ? this.getIndex(context, true) : -1;
         boolean renderForms = !forms.isEmpty() && this.category.visible.get();
 
-        if (this.category.visible.get() && this.area.w > HEADER_WIDTH)
-        {
-            context.batcher.box(this.area.x + HEADER_WIDTH, this.area.y, this.area.ex(), this.area.ey(), BBSColors.a75());
-        }
-
         super.render(context);
 
-        this.hoveredLabel = "";
-
-        if (this.area.isInside(context) && !this.list.isDragging() && !context.hasContextMenu())
+        if (!renderForms && draggedIndex == 0)
         {
-            int hoveredIndex = this.getIndex(context, false);
-
-            if (!this.category.visible.get() || context.mouseX < this.area.x + HEADER_WIDTH)
-            {
-                this.hoveredLabel = this.category.getProcessedTitle();
-            }
-            else if (hoveredIndex >= 0 && hoveredIndex < forms.size())
-            {
-                this.hoveredLabel = forms.get(hoveredIndex).getDisplayName();
-            }
-
-            if (!this.hoveredLabel.isEmpty())
-            {
-                context.tooltip.set(context, this);
-            }
+            this.area.render(context.batcher, Colors.A100 | BBSSettings.primaryColor.get());
         }
 
         this.renderHeader(context);
 
-        if (!renderForms && draggedIndex >= 0)
-        {
-            this.area.render(context.batcher, BBSColors.primaryColor(Colors.A50));
-        }
-
         if (renderForms)
         {
-            int perRow = getFormsPerRow(this.area.w);
+            int perRow = Math.max(1, layoutWidth / CELL_WIDTH);
             int rows = (forms.size() + perRow - 1) / perRow;
             int first = 0;
             int last = rows - 1;
@@ -507,7 +449,7 @@ public class UIFormCategory extends UIElement
 
             if (viewport != null)
             {
-                int gridY = this.area.y;
+                int gridY = this.area.y + HEADER_HEIGHT;
 
                 first = Math.max(0, (viewport.y - gridY) / CELL_HEIGHT - 1);
                 last = Math.min(rows - 1, (viewport.ey() - gridY) / CELL_HEIGHT);
@@ -515,7 +457,7 @@ public class UIFormCategory extends UIElement
 
             for (int row = first; row <= last; row++)
             {
-                int y = this.area.y + row * CELL_HEIGHT;
+                int y = this.area.y + HEADER_HEIGHT + row * CELL_HEIGHT;
                 int start = row * perRow;
                 int end = Math.min(start + perRow, forms.size());
                 int index = start;
@@ -523,7 +465,7 @@ public class UIFormCategory extends UIElement
                 for (; index < end; index++)
                 {
                     Form form = forms.get(index);
-                    int x = this.area.x + HEADER_WIDTH + (index - start) * CELL_WIDTH;
+                    int x = this.area.x + (index - start) * CELL_WIDTH;
 
                     if (draggedIndex == index)
                     {
@@ -540,7 +482,7 @@ public class UIFormCategory extends UIElement
 
                 if (draggedIndex >= end && (draggedIndex < start + perRow || (draggedIndex >= forms.size() && row == rows - 1)))
                 {
-                    int x = this.area.x + HEADER_WIDTH + (end - start) * CELL_WIDTH;
+                    int x = this.area.x + (end - start) * CELL_WIDTH;
 
                     context.batcher.box(x, y, x + 2, y + CELL_HEIGHT, Colors.A100 | BBSSettings.primaryColor.get());
                 }

@@ -11,19 +11,14 @@ import mchorse.bbs_mod.ui.UIKeys;
 import mchorse.bbs_mod.ui.forms.categories.UIFormCategory;
 import mchorse.bbs_mod.ui.forms.categories.UIRecentFormCategory;
 import mchorse.bbs_mod.ui.framework.UIContext;
-import mchorse.bbs_mod.ui.framework.elements.IUIElement;
 import mchorse.bbs_mod.ui.framework.elements.UIElement;
 import mchorse.bbs_mod.ui.framework.elements.UIScrollView;
 import mchorse.bbs_mod.ui.framework.elements.buttons.UIIcon;
 import mchorse.bbs_mod.ui.framework.elements.input.text.UITextbox;
 import mchorse.bbs_mod.ui.framework.elements.overlay.UIOverlay;
 import mchorse.bbs_mod.ui.morphing.UIMorphFormCategoryFilterOverlayPanel;
-import mchorse.bbs_mod.ui.utils.Area;
 import mchorse.bbs_mod.ui.utils.UIConstants;
 import mchorse.bbs_mod.ui.utils.icons.Icons;
-import mchorse.bbs_mod.ui.utils.resizers.AutomaticResizer;
-import mchorse.bbs_mod.ui.utils.resizers.ChildResizer;
-import mchorse.bbs_mod.ui.utils.resizers.IResizer;
 import mchorse.bbs_mod.utils.CollectionUtils;
 import mchorse.bbs_mod.utils.Direction;
 import net.minecraft.client.render.DiffuseLighting;
@@ -49,7 +44,6 @@ public class UIFormList extends UIElement
 
     private UIFormCategory recent;
     private List<UIFormCategory> categories = new ArrayList<>();
-    private CategoryLayout categoryLayout;
 
     private long lastUpdate;
     private int lastScroll;
@@ -70,8 +64,7 @@ public class UIFormList extends UIElement
         int margin = UIConstants.MARGIN;
 
         this.forms = new UIScrollView();
-        this.categoryLayout = new CategoryLayout(this.forms);
-        this.forms.post(this.categoryLayout);
+        this.forms.column(UIConstants.MARGIN).vertical().stretch().scroll();
         this.forms.scroll.cancelScrolling();
         this.bar = new UIElement();
         this.search = new UITextbox(100, this::onSearchQuery).placeholder(UIKeys.FORMS_LIST_SEARCH);
@@ -334,14 +327,15 @@ public class UIFormList extends UIElement
         this.forms.resize();
 
         int contentY = category.area.y - this.forms.area.y;
-        int itemHeight = UIFormCategory.CELL_HEIGHT;
+        int itemHeight = UIFormCategory.HEADER_HEIGHT;
         int index = category.getForms().indexOf(category.selected);
 
         if (category.category.visible.get() && index >= 0)
         {
             int perRow = UIFormCategory.getFormsPerRow(category.area.w);
 
-            contentY += (index / perRow) * UIFormCategory.CELL_HEIGHT;
+            contentY += UIFormCategory.HEADER_HEIGHT + (index / perRow) * UIFormCategory.CELL_HEIGHT;
+            itemHeight = UIFormCategory.CELL_HEIGHT;
         }
 
         this.forms.scroll.setScroll(contentY - (this.forms.area.h - itemHeight) / 2);
@@ -441,7 +435,7 @@ public class UIFormList extends UIElement
             this.setSelected(selected);
         }
 
-        this.categoryLayout.refresh();
+        this.refreshCategoryLayout();
 
         DiffuseLighting.enableGuiDepthLighting();
 
@@ -485,74 +479,16 @@ public class UIFormList extends UIElement
         }
     }
 
-    private static class CategoryLayout extends AutomaticResizer
+    private void refreshCategoryLayout()
     {
-        private int x;
-        private int y;
-        private int rowHeight;
-
-        public CategoryLayout(UIElement parent)
+        for (UIFormCategory category : this.categories)
         {
-            super(parent, UIConstants.MARGIN);
-        }
-
-        public void refresh()
-        {
-            for (IUIElement element : this.parent.getChildren())
+            if (category.area.h != category.getHeightForWidth(this.forms.area.w))
             {
-                UIFormCategory category = (UIFormCategory) element;
-                int width = category.computeContentWidth(this.parent.area.w);
-                int height = category.computeContentHeight(width);
-
-                if (category.area.w != width || category.area.h != height)
-                {
-                    this.parent.resize();
-
-                    return;
-                }
-            }
-        }
-
-        @Override
-        public void apply(Area area)
-        {
-            this.x = 0;
-            this.y = 0;
-            this.rowHeight = 0;
-        }
-
-        @Override
-        public void apply(Area area, IResizer resizer, ChildResizer child)
-        {
-            UIFormCategory category = (UIFormCategory) child.element;
-            int width = category.computeContentWidth(this.parent.area.w);
-            int height = category.computeContentHeight(width);
-
-            if (height == 0)
-            {
-                area.set(this.parent.area.x, this.parent.area.y, 0, 0);
+                this.forms.resize();
 
                 return;
             }
-
-            if (this.x > 0 && this.x + width > this.parent.area.w)
-            {
-                this.x = 0;
-                this.y += this.rowHeight + this.margin;
-                this.rowHeight = 0;
-            }
-
-            area.set(this.parent.area.x + this.x, this.parent.area.y + this.y, width, height);
-
-            this.x += width + this.margin;
-            this.rowHeight = Math.max(this.rowHeight, height);
-        }
-
-        @Override
-        public void postApply(Area area)
-        {
-            area.scroll.scrollSize = this.y + this.rowHeight;
-            area.scroll.clamp();
         }
     }
 }
