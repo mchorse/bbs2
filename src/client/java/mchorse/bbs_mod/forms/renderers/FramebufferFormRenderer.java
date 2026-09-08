@@ -27,6 +27,7 @@ import net.minecraft.client.gl.ShaderProgram;
 import net.minecraft.client.render.BufferBuilder;
 import net.minecraft.client.render.BufferRenderer;
 import net.minecraft.client.render.GameRenderer;
+import net.minecraft.client.render.LightmapTextureManager;
 import net.minecraft.client.render.Tessellator;
 import net.minecraft.client.render.VertexConsumer;
 import net.minecraft.client.render.VertexFormat;
@@ -110,6 +111,7 @@ public class FramebufferFormRenderer extends FormRenderer<FramebufferForm>
         Vector3f light1 = RenderSystem.shaderLightDirections[1];
         Matrix4f projectionMatrix = new Matrix4f(RenderSystem.getProjectionMatrix());
         VertexSorter vertexSorter = RenderSystem.getVertexSorting();
+        int light = context.light;
 
         GL30.glCullFace(GL30.GL_FRONT);
         RenderSystem.setShaderLights(new Vector3f(0F, 0F, 1F), new Vector3f(0F, 0F, 1F));
@@ -127,10 +129,12 @@ public class FramebufferFormRenderer extends FormRenderer<FramebufferForm>
         {
             RenderSystem.disableScissor();
             framebuffer.applyClear();
+            context.light = LightmapTextureManager.MAX_LIGHT_COORDINATE;
             BBSRendering.renderOffscreen(() -> super.renderBodyParts(context));
         }
         finally
         {
+            context.light = light;
             context.stack.pop();
 
             RenderStates.bindDrawFramebuffer(prevDraw);
@@ -153,9 +157,9 @@ public class FramebufferFormRenderer extends FormRenderer<FramebufferForm>
             GL11.glCullFace(cullFace);
         }
 
-        boolean shading = !context.isPicking() && BBSRendering.isIrisWorldShadersEnabled();
-        VertexFormat format = shading ? VertexFormats.POSITION_COLOR_TEXTURE_OVERLAY_LIGHT_NORMAL : VertexFormats.POSITION_TEXTURE_COLOR;
-        Supplier<ShaderProgram> shader = shading ? GameRenderer::getRenderTypeEntityTranslucentProgram : GameRenderer::getPositionTexColorProgram;
+        boolean shading = !context.isPicking();
+        VertexFormat format = shading ? VertexFormats.POSITION_COLOR_TEXTURE_OVERLAY_LIGHT_NORMAL : VertexFormats.POSITION_TEXTURE_LIGHT_COLOR;
+        Supplier<ShaderProgram> shader = shading ? GameRenderer::getRenderTypeEntityTranslucentProgram : GameRenderer::getPositionTexLightmapColorProgram;
 
         this.renderModel(framebuffer.getMainTexture(), format, shader, context.stack, context.overlay, context.light, context.color, context.getTransition());
     }
@@ -238,9 +242,9 @@ public class FramebufferFormRenderer extends FormRenderer<FramebufferForm>
 
     private VertexConsumer fill(VertexFormat format, VertexConsumer consumer, Matrix4f matrix, float x, float y, Color color, float u, float v, int overlay, int light, Matrix3f normal, float nz)
     {
-        if (format == VertexFormats.POSITION_TEXTURE_COLOR)
+        if (format == VertexFormats.POSITION_TEXTURE_LIGHT_COLOR)
         {
-            return consumer.vertex(matrix, x, y, 0F).texture(u, v).color(color.r, color.g, color.b, color.a);
+            return consumer.vertex(matrix, x, y, 0F).texture(u, v).light(light).color(color.r, color.g, color.b, color.a);
         }
 
         return consumer.vertex(matrix, x, y, 0F).color(color.r, color.g, color.b, color.a).texture(u, v).overlay(overlay).light(light).normal(normal, 0F, 0F, nz);
