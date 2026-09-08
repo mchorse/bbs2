@@ -416,12 +416,12 @@ public class KeyframeLoop
 
         if (value instanceof Double)
         {
-            return (Double) value + loops * ((Double) last - (Double) first);
+            return offsetComponent((Double) value, (Double) first, (Double) last, loops);
         }
 
         if (value instanceof Float)
         {
-            return (Float) value + loops * ((Float) last - (Float) first);
+            return offsetComponent((Float) value, (Float) first, (Float) last, loops);
         }
 
         if (value instanceof Integer)
@@ -436,10 +436,7 @@ public class KeyframeLoop
 
         if (value instanceof Vector3f vector)
         {
-            Vector3f a = (Vector3f) first;
-            Vector3f b = (Vector3f) last;
-
-            return new Vector3f(vector).add((b.x - a.x) * loops, (b.y - a.y) * loops, (b.z - a.z) * loops);
+            return offsetVector(new Vector3f(vector), (Vector3f) first, (Vector3f) last, loops);
         }
 
         if (value instanceof Transform transform)
@@ -448,13 +445,28 @@ public class KeyframeLoop
             Transform a = (Transform) first;
             Transform b = (Transform) last;
 
-            out.translate.add((b.translate.x - a.translate.x) * loops, (b.translate.y - a.translate.y) * loops, (b.translate.z - a.translate.z) * loops);
-            out.rotate.add((b.rotate.x - a.rotate.x) * loops, (b.rotate.y - a.rotate.y) * loops, (b.rotate.z - a.rotate.z) * loops);
+            offsetVector(out.translate, a.translate, b.translate, loops);
+            offsetVector(out.rotate, a.rotate, b.rotate, loops);
 
             return out;
         }
 
         return value;
+    }
+
+    private static double offsetComponent(double value, double first, double last, int loops)
+    {
+        return value == first ? last + (loops - 1) * (last - first) : value + loops * (last - first);
+    }
+
+    private static float offsetComponent(float value, float first, float last, int loops)
+    {
+        return value == first ? last + (loops - 1) * (last - first) : value + loops * (last - first);
+    }
+
+    private static Vector3f offsetVector(Vector3f value, Vector3f first, Vector3f last, int loops)
+    {
+        return value.set(offsetComponent(value.x, first.x, last.x, loops), offsetComponent(value.y, first.y, last.y, loops), offsetComponent(value.z, first.z, last.z, loops));
     }
 
     public static boolean overlaps(KeyframeSections host, KeyframeSection candidate)
@@ -542,9 +554,22 @@ public class KeyframeLoop
     private static <T> Keyframe<T> repeatedKeyframe(Keyframe<T> source, KeyframeSection section, Keyframe<T> first, Keyframe<T> last, int loop)
     {
         Keyframe<T> copy = new Keyframe<>("", source.getFactory());
+        float tick = source.getTick();
 
         copy.copy(source);
-        copy.setTick(source.getTick() + loop * section.getDuration());
+
+        if (tick == section.getStart())
+        {
+            copy.setTick(section.getOutputEnd(loop));
+        }
+        else if (tick == section.getOutputEnd(1))
+        {
+            copy.setTick(section.getOutputEnd(loop + 1));
+        }
+        else
+        {
+            copy.setTick(tick + loop * section.getDuration());
+        }
 
         if (first != null && last != null && first != last)
         {
