@@ -731,6 +731,7 @@ public class UIKeys
     public static final IKey GENERAL_NONE = L10n.lang("bbs.ui.none");
     public static final IKey GENERAL_OK = L10n.lang("bbs.ui.ok");
     public static final IKey GENERAL_PASTE = L10n.lang("bbs.ui.paste");
+    public static final IKey GENERAL_PERCENTAGE = IKey.constant("%s%%");
     public static final IKey GENERAL_PICK = L10n.lang("bbs.ui.pick");
     public static final IKey GENERAL_PICK_BONE = L10n.lang("bbs.ui.pick_bone");
     public static final IKey GENERAL_PRESETS = L10n.lang("bbs.ui.presets");
@@ -854,6 +855,7 @@ public class UIKeys
     public static final IKey KEYFRAMES_KEYS_SHIFT = L10n.lang("bbs.ui.keyframes.keys.shift");
     public static final IKey KEYFRAMES_KEYS_STACK_KEYFRAMES = L10n.lang("bbs.ui.keyframes.keys.stack_keyframes");
     public static final IKey KEYFRAMES_KEYS_TOGGLE_INTERP = L10n.lang("bbs.ui.keyframes.keys.toggle_interp");
+    public static final IKey KEYFRAMES_KEYS_TOGGLE_VIRTUAL = L10n.lang("bbs.ui.keyframes.keys.toggle_virtual");
     public static final IKey KEYFRAMES_SHAPES_CIRCLE = L10n.lang("bbs.ui.keyframes.shapes.circle");
     public static final IKey KEYFRAMES_SHAPES_DIAMOND = L10n.lang("bbs.ui.keyframes.shapes.diamond");
     public static final IKey KEYFRAMES_SHAPES_FIVE_STAR = L10n.lang("bbs.ui.keyframes.shapes.five_star");

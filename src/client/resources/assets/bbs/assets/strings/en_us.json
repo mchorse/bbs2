@@ -1155,6 +1155,7 @@
 	"bbs.ui.keyframes.keys.shift": "Shift keyframe(s) to cursor",
 	"bbs.ui.keyframes.keys.stack_keyframes": "Stack keyframes",
 	"bbs.ui.keyframes.keys.toggle_interp": "Toggle interpolation selection",
+	"bbs.ui.keyframes.keys.toggle_virtual": "Toggle virtual keyframes",
 	"bbs.ui.keyframes.shapes.circle": "Circle",
 	"bbs.ui.keyframes.shapes.diamond": "Diamond",
 	"bbs.ui.keyframes.shapes.five_star": "Five-star",

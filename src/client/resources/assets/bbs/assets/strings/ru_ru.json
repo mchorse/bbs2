@@ -1155,6 +1155,7 @@
 	"bbs.ui.keyframes.keys.shift": "Переместить ключевые кадры к курсору",
 	"bbs.ui.keyframes.keys.stack_keyframes": "Продублировать ключевые кадры",
 	"bbs.ui.keyframes.keys.toggle_interp": "Включить выбор интерполяции",
+	"bbs.ui.keyframes.keys.toggle_virtual": "Добавить/удалить виртуальные ключевые кадры",
 	"bbs.ui.keyframes.shapes.circle": "Круг",
 	"bbs.ui.keyframes.shapes.diamond": "Ромб",
 	"bbs.ui.keyframes.shapes.five_star": "Пятиугольная звезда",

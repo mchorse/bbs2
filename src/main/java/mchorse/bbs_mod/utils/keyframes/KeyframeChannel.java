@@ -96,6 +96,8 @@ public class KeyframeChannel <T> extends ValueList<Keyframe<T>>
         Keyframe<T> first = this.list.get(0);
         KeyframeSegment<T> segment = new KeyframeSegment<>();
 
+        segment.channel = this;
+
         /* Outside the channel's range: hold the first / single keyframe */
         if (size == 1 || ticks < first.getTick())
         {
@@ -149,6 +151,29 @@ public class KeyframeChannel <T> extends ValueList<Keyframe<T>>
         segment.setup(ticks);
 
         return segment;
+    }
+
+    public Keyframe<T> neighbor(float tick, boolean next)
+    {
+        int low = 0;
+        int high = this.list.size();
+
+        while (low < high)
+        {
+            int mid = (low + high) / 2;
+            float candidate = this.list.get(mid).getTick();
+
+            if (next ? candidate <= tick : candidate < tick)
+            {
+                low = mid + 1;
+            }
+            else
+            {
+                high = mid;
+            }
+        }
+
+        return this.get(next ? low : low - 1);
     }
 
     /* Write only */

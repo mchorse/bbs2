@@ -5,6 +5,7 @@ import mchorse.bbs_mod.utils.keyframes.factories.IKeyframeFactory;
 
 public class KeyframeSegment <T>
 {
+    public KeyframeChannel<T> channel;
     public Keyframe<T> a;
     public Keyframe<T> b;
 
@@ -43,7 +44,9 @@ public class KeyframeSegment <T>
             return factory.copy(this.a.getValue());
         }
 
-        return factory.copy(factory.interpolate(this.preA, this.a, this.b, this.postB, this.a.getInterpolation(), this.x));
+        KeyframeSegment<T> segment = VirtualKeyframes.resolve(this);
+
+        return factory.copy(factory.interpolate(segment.preA, segment.a, segment.b, segment.postB, segment.a.getInterpolation(), segment.x));
     }
 
     public boolean isSame()
