@@ -1,6 +1,7 @@
 package mchorse.bbs_mod.ui.film;
 
 import com.mojang.blaze3d.systems.RenderSystem;
+import mchorse.bbs_mod.BBSMod;
 import mchorse.bbs_mod.BBSModClient;
 import mchorse.bbs_mod.BBSSettings;
 import mchorse.bbs_mod.audio.AudioRenderer;
@@ -27,6 +28,7 @@ import mchorse.bbs_mod.ui.framework.UIBaseMenu;
 import mchorse.bbs_mod.ui.framework.UIContext;
 import mchorse.bbs_mod.ui.framework.elements.UIElement;
 import mchorse.bbs_mod.ui.framework.elements.buttons.UIIcon;
+import mchorse.bbs_mod.ui.framework.elements.context.UISearchListContextMenu;
 import mchorse.bbs_mod.ui.framework.elements.overlay.UIMessageFolderOverlayPanel;
 import mchorse.bbs_mod.ui.framework.elements.overlay.UIMessageOverlayPanel;
 import mchorse.bbs_mod.ui.framework.elements.overlay.UIOverlay;
@@ -34,6 +36,7 @@ import mchorse.bbs_mod.ui.framework.elements.utils.EventPropagation;
 import mchorse.bbs_mod.ui.utility.UIFFMpegOverlayPanel;
 import mchorse.bbs_mod.ui.utils.Area;
 import mchorse.bbs_mod.ui.utils.UI;
+import mchorse.bbs_mod.ui.utils.UIUtils;
 import mchorse.bbs_mod.ui.utils.icons.Icons;
 import mchorse.bbs_mod.ui.utils.keys.KeyCodes;
 import mchorse.bbs_mod.utils.Direction;
@@ -43,6 +46,7 @@ import mchorse.bbs_mod.utils.StringUtils;
 import mchorse.bbs_mod.utils.clips.Clip;
 import mchorse.bbs_mod.utils.clips.Clips;
 import mchorse.bbs_mod.utils.colors.Colors;
+import mchorse.bbs_mod.utils.iris.IrisUtils;
 import mchorse.bbs_mod.utils.joml.Vectors;
 import net.minecraft.client.MinecraftClient;
 import net.minecraft.client.util.math.MatrixStack;
@@ -50,6 +54,7 @@ import net.minecraft.util.math.RotationAxis;
 import org.joml.Vector2i;
 
 import java.io.File;
+import java.io.IOException;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -72,6 +77,7 @@ public class UIFilmPreview extends UIElement
     public UIIcon autoKey;
     public UIIcon multiEdit;
     public UIIcon recordVideo;
+    public UIIcon shaders;
 
     public UIFilmPreview(UIFilmPanel filmPanel)
     {
@@ -245,7 +251,45 @@ public class UIFilmPreview extends UIElement
         this.recordVideo.helpKey("film.preview.record_video");
 
         this.icons.add(this.onionSkin, this.autoKey, this.multiEdit, this.plause, this.teleport, this.flight, this.control, this.perspective, this.recordReplay, this.recordVideo);
+
+        if (BBSRendering.isIrisPresent())
+        {
+            this.shaders = new UIIcon(Icons.LIGHT, (b) -> IrisUtils.toggleShaderPack());
+            this.shaders.tooltip(UIKeys.FILM_SHADERS);
+            this.shaders.highlight(() -> BBSRendering.isIrisShadersEnabled() ? Direction.BOTTOM : null);
+            this.shaders.context((menu) ->
+            {
+                menu.action(Icons.LIGHT, UIKeys.FILM_SHADERS_CHANGE, this::pickShaderPack);
+                menu.action(Icons.FOLDER, UIKeys.FILM_SHADERS_FOLDER, () -> UIUtils.openFolder(BBSMod.getGamePath("shaderpacks")));
+            });
+            this.icons.add(this.shaders);
+        }
+
         this.add(this.icons);
+    }
+
+    private void pickShaderPack()
+    {
+        try
+        {
+            List<String> packs = IrisUtils.getShaderPacks();
+
+            if (packs.isEmpty())
+            {
+                UIOverlay.addOverlay(this.getContext(), new UIMessageOverlayPanel(UIKeys.FILM_SHADERS_PICK, UIKeys.FILM_SHADERS_EMPTY));
+
+                return;
+            }
+
+            UISearchListContextMenu<String> picker = UISearchListContextMenu.strings(UIKeys.FILM_SHADERS_PICK, false, packs, IrisUtils::selectShaderPack);
+
+            picker.set(IrisUtils.getShaderPackName());
+            this.getContext().replaceContextMenu(picker);
+        }
+        catch (IOException e)
+        {
+            UIOverlay.addOverlay(this.getContext(), new UIMessageOverlayPanel(UIKeys.GENERAL_ERROR, UIKeys.FILM_SHADERS_ERROR.format(e.getMessage())));
+        }
     }
 
     public void openOnionSkin()

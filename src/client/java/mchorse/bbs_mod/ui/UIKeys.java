@@ -474,6 +474,12 @@ public class UIKeys
     public static final IKey FILM_SCREENSHOT = L10n.lang("bbs.ui.film.screenshot");
     public static final IKey FILM_SCREENSHOT_DESCRIPTION = L10n.lang("bbs.ui.film.screenshot-description");
     public static final IKey FILM_SCREENSHOT_TITLE = L10n.lang("bbs.ui.film.screenshot-title");
+    public static final IKey FILM_SHADERS = L10n.lang("bbs.ui.film.shaders");
+    public static final IKey FILM_SHADERS_CHANGE = L10n.lang("bbs.ui.film.shaders.change");
+    public static final IKey FILM_SHADERS_EMPTY = L10n.lang("bbs.ui.film.shaders.empty");
+    public static final IKey FILM_SHADERS_ERROR = L10n.lang("bbs.ui.film.shaders.error");
+    public static final IKey FILM_SHADERS_FOLDER = L10n.lang("bbs.ui.film.shaders.folder");
+    public static final IKey FILM_SHADERS_PICK = L10n.lang("bbs.ui.film.shaders.pick");
     public static final IKey FILM_TABS_NEW_TAB = L10n.lang("bbs.ui.film.tabs.new_tab");
     public static final IKey FILM_TELEPORT_CONTEXT_PLAYER = L10n.lang("bbs.ui.film.teleport.context.player");
     public static final IKey FILM_TELEPORT_DESCRIPTION = L10n.lang("bbs.ui.film.teleport-description");
