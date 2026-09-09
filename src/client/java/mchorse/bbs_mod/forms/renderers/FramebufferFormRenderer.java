@@ -104,8 +104,10 @@ public class FramebufferFormRenderer extends FormRenderer<FramebufferForm>
         int cullFace = GL11.glGetInteger(GL11.GL_CULL_FACE_MODE);
         boolean scissorEnabled = GL11.glIsEnabled(GL11.GL_SCISSOR_TEST);
         int[] scissorBox = new int[4];
+        float[] clearColor = new float[4];
 
         GL11.glGetIntegerv(GL11.GL_SCISSOR_BOX, scissorBox);
+        GL11.glGetFloatv(GL11.GL_COLOR_CLEAR_VALUE, clearColor);
 
         Vector3f light0 = RenderSystem.shaderLightDirections[0];
         Vector3f light1 = RenderSystem.shaderLightDirections[1];
@@ -128,12 +130,14 @@ public class FramebufferFormRenderer extends FormRenderer<FramebufferForm>
         try
         {
             RenderSystem.disableScissor();
+            RenderSystem.clearColor(0F, 0F, 0F, 0F);
             framebuffer.applyClear();
             context.light = LightmapTextureManager.MAX_LIGHT_COORDINATE;
             BBSRendering.renderOffscreen(() -> super.renderBodyParts(context));
         }
         finally
         {
+            RenderSystem.clearColor(clearColor[0], clearColor[1], clearColor[2], clearColor[3]);
             context.light = light;
             context.stack.pop();
 
