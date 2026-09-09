@@ -321,13 +321,25 @@ public class Pixels
     {
         Pixels pixels = fromSize(w, h);
 
+        if (x == 0 && w == this.width && this.bits == 4 && y >= 0 && y + h <= this.height)
+        {
+            long row = (long) w * 4;
+
+            MemoryUtil.memCopy(MemoryUtil.memAddress(this.buffer, 0) + y * row, MemoryUtil.memAddress(pixels.buffer, 0), h * row);
+
+            return pixels;
+        }
+
         for (int i = 0; i < w; i++)
         {
             for (int j = 0; j < h; j++)
             {
                 Color color = this.getColor(x + i, y + j);
 
-                pixels.setColor(i, j, color);
+                if (color != null)
+                {
+                    pixels.setColor(i, j, color);
+                }
             }
         }
 

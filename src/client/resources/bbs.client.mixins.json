@@ -20,6 +20,8 @@
         "LivingEntityMixin",
         "LivingEntityUpdateMixin",
         "iris.SystemTimeUniformsTimerMixin",
+        "iris.CelestialUniformsMixin",
+        "iris.ShadowMatricesMixin",
         "InGameHudMixin",
         "KeyboardMixin",
         "ResourceReloadLoggerMixin",

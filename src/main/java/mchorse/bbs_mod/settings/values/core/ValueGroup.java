@@ -77,16 +77,40 @@ public class ValueGroup extends BaseValueGroup
     @Override
     public boolean equals(Object obj)
     {
-        boolean equals = super.equals(obj);
-
-        if (equals)
+        if (this == obj)
         {
-            return equals;
+            return true;
         }
 
-        if (obj instanceof ValueGroup group)
+        if (obj instanceof ValueGroup other)
         {
-            return this.children.equals(group.children);
+            for (BaseValue value : this.children.values())
+            {
+                if (this.canPersist(value))
+                {
+                    BaseValue otherValue = other.get(value.getId());
+
+                    if (otherValue == null || !other.canPersist(otherValue) || !value.equals(otherValue))
+                    {
+                        return false;
+                    }
+                }
+            }
+
+            for (BaseValue value : other.children.values())
+            {
+                if (other.canPersist(value))
+                {
+                    BaseValue thisValue = this.get(value.getId());
+
+                    if (thisValue == null || !this.canPersist(thisValue))
+                    {
+                        return false;
+                    }
+                }
+            }
+
+            return true;
         }
 
         return false;

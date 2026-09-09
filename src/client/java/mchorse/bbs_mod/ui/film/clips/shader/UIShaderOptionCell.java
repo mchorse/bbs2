@@ -30,15 +30,6 @@ public class UIShaderOptionCell extends UIElement
     private boolean added;
     private boolean hover;
 
-    public UIShaderOptionCell(ShaderMenu.Cell cell, Consumer<UIShaderOptionCell> callback)
-    {
-        this.cell = cell;
-        this.callback = callback;
-        this.numericValue = parseNumeric(cell.currentValue);
-
-        this.h(CELL_HEIGHT);
-    }
-
     private static Double parseNumeric(String value)
     {
         if (value == null)
@@ -54,6 +45,20 @@ public class UIShaderOptionCell extends UIElement
         {
             return null;
         }
+    }
+
+    private static int addedBorderColor()
+    {
+        return Colors.lerp(BBSColors.primaryColor(Colors.A100), Colors.WHITE, ADDED_BORDER_LIGHTEN);
+    }
+
+    public UIShaderOptionCell(ShaderMenu.Cell cell, Consumer<UIShaderOptionCell> callback)
+    {
+        this.cell = cell;
+        this.callback = callback;
+        this.numericValue = parseNumeric(cell.currentValue);
+
+        this.h(CELL_HEIGHT);
     }
 
     public UIShaderOptionCell label(String label)
@@ -163,7 +168,7 @@ public class UIShaderOptionCell extends UIElement
         int textY = a.my(font.getHeight());
         int valueWidth = 0;
 
-        if (this.cell.type == ShaderMenu.CellType.OPTION || this.cell.type == ShaderMenu.CellType.PROFILE)
+        if ((this.cell.type == ShaderMenu.CellType.OPTION || this.cell.type == ShaderMenu.CellType.PROFILE) && !this.value.isEmpty())
         {
             valueWidth = Math.max(MIN_VALUE_WIDTH, font.getWidth(this.value) + 8);
             valueWidth = Math.min(valueWidth, a.w - LABEL_PADDING * 2);
@@ -199,11 +204,5 @@ public class UIShaderOptionCell extends UIElement
 
             batcher.text(font.limitToWidth(this.label, labelWidth), a.x + LABEL_PADDING, textY, nonCurvableOption ? Colors.GRAY : Colors.WHITE, true);
         }
-    }
-
-    /** Added-ring color: the user's BBS primary colour, lightened ~40% toward white. */
-    private static int addedBorderColor()
-    {
-        return Colors.lerp(BBSColors.primaryColor(Colors.A100), Colors.WHITE, ADDED_BORDER_LIGHTEN);
     }
 }

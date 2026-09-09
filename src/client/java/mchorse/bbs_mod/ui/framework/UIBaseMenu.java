@@ -128,7 +128,7 @@ public abstract class UIBaseMenu
     {
         boolean result = false;
 
-        this.context.setMouse(mouseX, mouseY, mouseButton);
+        this.context.setMouseClick(mouseX, mouseY, mouseButton);
 
         if (this.root.isEnabled())
         {

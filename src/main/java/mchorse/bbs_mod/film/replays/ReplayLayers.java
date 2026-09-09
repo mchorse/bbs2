@@ -26,9 +26,21 @@ public class ReplayLayers extends ValueList<ReplayLayer>
         super(id);
     }
 
-    public ReplayLayer addLayer()
+    public ReplayLayer addLayer(ReplayKeyframes base, float tick)
     {
         ReplayLayer layer = new ReplayLayer(String.valueOf(this.list.size()));
+
+        for (Map.Entry<String, KeyframeChannel> entry : base.channels.entrySet())
+        {
+            IKeyframeFactory factory = entry.getValue().getFactory();
+
+            if (factory.isAdditive())
+            {
+                KeyframeChannel channel = layer.keyframes.registerChannel(entry.getKey(), factory);
+
+                channel.insert(tick, factory.createEmpty());
+            }
+        }
 
         this.preNotify();
         this.add(layer);

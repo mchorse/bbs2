@@ -10,7 +10,7 @@ public class ReplayLayer extends ValueGroup
     public final ValueString name = new ValueString("name", "");
     public final ValueFloat weight = new ValueFloat("weight", 1F);
     public final ValueBoolean mute = new ValueBoolean("mute", false);
-    public final ReplayKeyframes keyframes = new ReplayKeyframes("keyframes");
+    public final ReplayKeyframes keyframes = new ReplayKeyframes("keyframes", true);
 
     public ReplayLayer(String id)
     {
