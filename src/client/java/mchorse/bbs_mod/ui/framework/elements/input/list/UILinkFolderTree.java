@@ -13,6 +13,7 @@ import mchorse.bbs_mod.ui.utils.icons.Icons;
 import mchorse.bbs_mod.utils.NaturalOrderComparator;
 import mchorse.bbs_mod.utils.StringUtils;
 import mchorse.bbs_mod.utils.colors.Colors;
+import mchorse.bbs_mod.utils.resources.GifFrames;
 import org.lwjgl.glfw.GLFW;
 
 import java.util.ArrayList;
@@ -838,7 +839,7 @@ public class UILinkFolderTree extends UIList<UILinkFolderTree.Node>
 
     private static boolean isFileLink(Link link)
     {
-        return link.path.endsWith(".png");
+        return link.path.endsWith(".png") || GifFrames.isGif(link);
     }
 
     private static Icon iconFor(Node node)
