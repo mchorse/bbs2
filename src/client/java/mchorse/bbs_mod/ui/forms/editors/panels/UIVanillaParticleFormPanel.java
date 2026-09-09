@@ -27,7 +27,8 @@ public class UIVanillaParticleFormPanel extends UIFormPanel<VanillaParticleForm>
     {
         super(editor);
 
-        this.settings = new UIParticleSettings();
+        this.settings = new UIParticleSettings((settings) -> this.setValue(this.form.settings, settings));
+        this.animate(this.settings, () -> this.form.settings, () -> this.settings.arguments.textbox.isFocused(), this.settings::setSettings);
         this.paused = new UIToggle(UIKeys.FORMS_EDITORS_VANILLA_PARTICLE_PAUSED, (b) -> this.setValue(this.form.paused, b.getValue()));
         this.animate(this.paused, () -> this.form.paused);
         this.local = new UIToggle(UIKeys.FORMS_EDITORS_VANILLA_PARTICLE_LOCAL, (b) -> this.setValue(this.form.local, b.getValue()));
@@ -67,7 +68,6 @@ public class UIVanillaParticleFormPanel extends UIFormPanel<VanillaParticleForm>
     {
         super.startEdit(form);
 
-        /* The animated fields keep themselves fresh through their bindings */
-        this.settings.setSettings(form.settings.get());
+        this.settings.setSettings(this.getValue(form.settings));
     }
 }

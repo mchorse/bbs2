@@ -3,7 +3,6 @@ package mchorse.bbs_mod.ui.forms.editors.panels;
 import mchorse.bbs_mod.BBSModClient;
 import mchorse.bbs_mod.cubic.ModelInstance;
 import mchorse.bbs_mod.forms.forms.ModelForm;
-import mchorse.bbs_mod.forms.renderers.ModelFormRenderer;
 import mchorse.bbs_mod.graphics.window.Window;
 import mchorse.bbs_mod.l10n.keys.IKey;
 import mchorse.bbs_mod.resources.Link;
@@ -47,15 +46,15 @@ public class UIModelFormPanel extends UIFormPanel<ModelForm>
         {
             UIListOverlayPanel list = new UIListOverlayPanel(UIKeys.FORMS_EDITOR_MODEL_MODELS, (l) ->
             {
-                this.form.model.set(l);
+                this.setValue(this.form.model, l);
 
                 if (Window.isCtrlPressed())
                 {
-                    ModelInstance model = ModelFormRenderer.getModel(this.form);
+                    ModelInstance model = this.getModel();
 
                     if (model != null)
                     {
-                        this.form.texture.set(model.getTexture());
+                        this.setValue(this.form.texture, model.getTexture());
                     }
                 }
 
@@ -64,26 +63,28 @@ public class UIModelFormPanel extends UIFormPanel<ModelForm>
 
             list.addValues(BBSModClient.getModels().getAvailableKeys());
             list.list.list.sort();
-            list.setValue(this.form.model.get());
+            list.setValue(this.getValue(this.form.model));
 
             UIOverlay.addOverlay(this.getContext(), list);
         });
         this.pickModel.tooltip(UIKeys.FORMS_EDITOR_MODEL_PICK_MODEL);
         this.pickModel.h(UIConstants.CONTROL_HEIGHT);
+        this.decorateAnimatable(this.pickModel, () -> this.form.model);
         this.color = new UIColor((c) -> this.setValue(this.form.color, new Color().set(c))).withAlpha();
         this.color.direction(Direction.LEFT);
         this.animate(this.color, () -> this.form.color);
         this.poseEditor = new UIModelPoseEditor(this::getFieldBinding);
         this.poseEditor.groups.list.expandUntil(this.poseEditor);
-        this.shapeKeys = new UIShapeKeys();
+        this.shapeKeys = new UIShapeKeys((keys) -> this.setValue(this.form.shapeKeys, keys));
         this.shapeKeys.title.removeFromParent();
+        this.animate(this.shapeKeys, () -> this.form.shapeKeys, () -> this.shapeKeys.value.isDragging() || this.shapeKeys.value.textbox.isFocused(), this.shapeKeys::setShapeKeys);
         this.shapeKeysSection = new UISection(UIKeys.SHAPE_KEYS_TITLE);
         this.shapeKeysSection.fields.add(this.shapeKeys);
         this.shapeKeysSection.setExpanded(false);
         this.shapeKeysSection.rememberAs("form_model_shape_keys");
         this.pick = new UIIcon(Icons.MATERIAL, (b) ->
         {
-            ModelInstance model = ModelFormRenderer.getModel(this.form);
+            ModelInstance model = this.getModel();
             List<String> materials = model == null ? Collections.emptyList() : model.materials;
 
             /* At most one material (a single global texture, e.g. cubic, or one unambiguous material):
@@ -112,6 +113,11 @@ public class UIModelFormPanel extends UIFormPanel<ModelForm>
         this.options.add(UI.row(this.pickModel, this.pick, this.color), this.poseEditor);
     }
 
+    private ModelInstance getModel()
+    {
+        return BBSModClient.getModels().getModel(this.getValue(this.form.model));
+    }
+
     /**
      * Open the texture picker for either the form's default texture ({@code material == null}) or a
      * specific material's static texture. The picker starts at the texture currently in effect, so it
@@ -119,13 +125,13 @@ public class UIModelFormPanel extends UIFormPanel<ModelForm>
      */
     private void openTexturePicker(String material)
     {
-        ModelInstance model = ModelFormRenderer.getModel(this.form);
+        ModelInstance model = this.getModel();
         Link link;
         Consumer<Link> callback;
 
         if (material == null)
         {
-            link = this.form.texture.get();
+            link = this.getValue(this.form.texture);
 
             if (model != null && link == null)
             {
@@ -138,13 +144,15 @@ public class UIModelFormPanel extends UIFormPanel<ModelForm>
         }
         else
         {
-            link = this.form.materialTextures.getLink(material);
+            ValueLink texture = this.form.materialTextures.getTexture(material);
+
+            link = texture == null ? null : this.getValue(texture);
 
             if (link == null && model != null)
             {
-                Link fallback = this.form.texture.get() != null ? this.form.texture.get() : model.getTexture();
+                Link fallback = this.getValue(this.form.texture);
 
-                link = model.getMaterialTexture(material, fallback);
+                link = model.getMaterialTexture(material, fallback == null ? model.getTexture() : fallback);
             }
 
             callback = (l) ->
@@ -166,9 +174,11 @@ public class UIModelFormPanel extends UIFormPanel<ModelForm>
 
         UITexturePicker picker = UITexturePicker.open(this.getContext(), link, callback);
 
-        if (picker != null && this.form.model.get() != null && !this.form.model.get().isEmpty())
+        String modelId = this.getValue(this.form.model);
+
+        if (picker != null && modelId != null && !modelId.isEmpty())
         {
-            picker.withModelPreview(this.form.model.get());
+            picker.withModelPreview(modelId);
         }
     }
 
@@ -182,10 +192,10 @@ public class UIModelFormPanel extends UIFormPanel<ModelForm>
     {
         super.startEdit(form);
 
-        ModelInstance model = ModelFormRenderer.getModel(this.form);
+        ModelInstance model = this.getModel();
 
         this.poseEditor.setPoseTree(form.pose);
-        this.poseEditor.setPose(form.pose.buildStaticPose(), model == null ? this.form.model.get() : model.getPoseGroup());
+        this.poseEditor.setPose(form.pose.buildStaticPose(), model == null ? this.getValue(this.form.model) : model.getPoseGroup());
         this.poseEditor.fillGroups(model == null ? null : model.model, model == null ? null : model.getFlippedParts(), true, model == null ? null : model.config.bones);
 
         Set<String> modelShapeKeys = model == null ? Collections.emptySet() : model.model.getShapeKeys();
@@ -196,7 +206,7 @@ public class UIModelFormPanel extends UIFormPanel<ModelForm>
         if (!modelShapeKeys.isEmpty())
         {
             this.options.add(this.shapeKeysSection);
-            this.shapeKeys.setShapeKeys(model.getPoseGroup(), modelShapeKeys, this.form.shapeKeys.get());
+            this.shapeKeys.setShapeKeys(model.getPoseGroup(), modelShapeKeys, this.getValue(this.form.shapeKeys));
         }
 
         this.options.resize();

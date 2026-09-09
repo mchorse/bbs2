@@ -51,10 +51,11 @@ public class UIMobFormPanel extends UIFormPanel<MobForm>
 
         this.pick = new UIButton(UIKeys.FORMS_EDITOR_MODEL_PICK_TEXTURE, (b) ->
         {
-            Link link = this.form.texture.get();
+            Link link = this.getValue(this.form.texture);
 
-            UITexturePicker.open(this.getContext(), link, (l) -> this.form.texture.set(l));
+            UITexturePicker.open(this.getContext(), link, (l) -> this.setValue(this.form.texture, l));
         });
+        this.decorateAnimatable(this.pick, () -> this.form.texture);
         this.slim = new UIToggle(UIKeys.FORMS_EDITOR_SLIM, (b) ->
         {
             this.setValue(this.form.slim, b.getValue());
@@ -62,13 +63,15 @@ public class UIMobFormPanel extends UIFormPanel<MobForm>
         this.slim.tooltip(UIKeys.FORMS_EDITOR_SLIM_TOOLTIP);
         this.animate(this.slim, () -> this.form.slim);
 
-        this.mobID = new UISearchList<>(new UIStringList((l) -> this.form.mobID.set(l.get(0))));
+        this.mobID = new UISearchList<>(new UIStringList((l) -> this.setValue(this.form.mobID, l.get(0))));
         this.mobID.list.background().add(mobIDs);
         this.mobID.h(20 + 16 * 8);
+        this.animate(this.mobID, () -> this.form.mobID, () -> this.mobID.search.textbox.isFocused(), this.mobID.list::setCurrentScroll);
 
-        this.mobNBT = new UITextarea<>((t) -> this.form.mobNBT.set(t));
+        this.mobNBT = new UITextarea<>((t) -> this.setValue(this.form.mobNBT, t));
         this.mobNBT.background().h(160);
         this.mobNBT.wrap();
+        this.animate(this.mobNBT, () -> this.form.mobNBT, this.mobNBT::isFocused, this.mobNBT::setText);
 
         this.options.add(this.pick, this.slim, this.mobID, this.mobNBT);
     }
@@ -78,7 +81,7 @@ public class UIMobFormPanel extends UIFormPanel<MobForm>
     {
         super.startEdit(form);
 
-        this.mobID.list.setCurrentScroll(this.form.mobID.get());
-        this.mobNBT.setText(this.form.mobNBT.get());
+        this.mobID.list.setCurrentScroll(this.getValue(this.form.mobID));
+        this.mobNBT.setText(this.getValue(this.form.mobNBT));
     }
 }
