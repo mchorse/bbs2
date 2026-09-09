@@ -49,6 +49,7 @@ import mchorse.bbs_mod.ui.framework.elements.input.keyframes.UIKeyframeEditor;
 import mchorse.bbs_mod.ui.framework.elements.input.keyframes.UIKeyframeGroup;
 import mchorse.bbs_mod.ui.framework.elements.input.keyframes.UIKeyframeSheet;
 import mchorse.bbs_mod.ui.framework.elements.input.keyframes.UIKeyframes;
+import mchorse.bbs_mod.ui.framework.elements.input.keyframes.UIKeyframes.ContextGroup;
 import mchorse.bbs_mod.ui.framework.elements.input.keyframes.graphs.IUIKeyframeGraph;
 import mchorse.bbs_mod.ui.framework.elements.input.keyframes.graphs.UIKeyframeGraph;
 import mchorse.bbs_mod.ui.framework.elements.overlay.UINumberOverlayPanel;
@@ -1374,13 +1375,13 @@ public class UIReplaysEditor extends UIElement
         editor.view.duration(() -> clip.duration.get());
         editor.view.context((menu) ->
         {
-            menu.action(Icons.ADD, UIKeys.FILM_ADD_KEYFRAME, this::openAddKeyframeMenu).order(-2);
+            menu.action(Icons.ADD, UIKeys.FILM_ADD_KEYFRAME, this::openAddKeyframeMenu).group(ContextGroup.CREATE.ordinal()).order(-2);
 
             UIKeyframeSheet sheet = editor.view.getGraph().getSheet(this.getContext().mouseY);
 
             if (sheet != null)
             {
-                menu.action(Icons.REMOVE, UIKeys.FILM_PROPERTY_TRACK_REMOVE, Colors.NEGATIVE, () -> this.removeTrack(sheet)).order(-2);
+                menu.action(Icons.REMOVE, UIKeys.FILM_PROPERTY_TRACK_REMOVE, Colors.NEGATIVE, () -> this.removeTrack(sheet)).group(ContextGroup.REMOVE.ordinal()).order(1);
             }
         });
 
@@ -1461,14 +1462,14 @@ public class UIReplaysEditor extends UIElement
             {
                 UIKeyframeSheet sheet = editor.view.getGraph().getSheet(this.getContext().mouseY);
 
-                menu.action(Icons.ADD, UIKeys.FILM_ADD_KEYFRAME, this::openAddKeyframeMenu).order(-2);
+                menu.action(Icons.ADD, UIKeys.FILM_ADD_KEYFRAME, this::openAddKeyframeMenu).group(ContextGroup.CREATE.ordinal()).order(-2);
 
                 if (sheet != null)
                 {
-                    menu.action(Icons.REMOVE, UIKeys.FILM_PROPERTY_TRACK_REMOVE, Colors.NEGATIVE, () -> this.removeTrack(sheet)).order(-2);
+                    menu.action(Icons.REMOVE, UIKeys.FILM_PROPERTY_TRACK_REMOVE, Colors.NEGATIVE, () -> this.removeTrack(sheet)).group(ContextGroup.REMOVE.ordinal()).order(1);
                 }
 
-                menu.action(Icons.SHIFT_FORWARD, UIKeys.FILM_INSERT_SPACE_TITLE, this::openInsertSpaceOverlay).order(-2);
+                menu.action(Icons.SHIFT_FORWARD, UIKeys.FILM_INSERT_SPACE_TITLE, this::openInsertSpaceOverlay).group(ContextGroup.TIME.ordinal()).order(-2);
 
                 if (this.getReplay().form.get() instanceof ModelForm modelForm)
                 {
@@ -1496,13 +1497,13 @@ public class UIReplaysEditor extends UIElement
                                     poseModelForm, sheet), 200, 197
                                 );
                             }
-                        });
+                        }).group(ContextGroup.CREATE.ordinal());
                     }
                 }
 
                 if (UIReplaysEditorUtils.hasSelectedPoseKeyframes(editor.view.getDopeSheet()))
                 {
-                    menu.action(Icons.CONVERT, UIKeys.FILM_FLIP_POSE_KEYFRAMES, editor.view::flipValueKeyframes);
+                    menu.action(Icons.CONVERT, UIKeys.FILM_FLIP_POSE_KEYFRAMES, editor.view::flipValueKeyframes).group(ContextGroup.VALUE.ordinal());
                 }
             });
 

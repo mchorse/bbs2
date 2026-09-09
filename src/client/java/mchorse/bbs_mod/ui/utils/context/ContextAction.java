@@ -1,5 +1,6 @@
 package mchorse.bbs_mod.ui.utils.context;
 
+import mchorse.bbs_mod.BBSColors;
 import mchorse.bbs_mod.BBSSettings;
 import mchorse.bbs_mod.l10n.keys.IKey;
 import mchorse.bbs_mod.ui.framework.UIContext;
@@ -15,7 +16,9 @@ public class ContextAction
 
     public IKey keyCategory;
     public int[] keys;
+    public int group;
     public int order = -1;
+    public boolean separator;
 
     public ContextAction(Icon icon, IKey label, Runnable runnable)
     {
@@ -38,6 +41,13 @@ public class ContextAction
         return this;
     }
 
+    public ContextAction group(int group)
+    {
+        this.group = group;
+
+        return this;
+    }
+
     public ContextAction order(int order)
     {
         this.order = order;
@@ -53,6 +63,11 @@ public class ContextAction
     public void render(UIContext context, FontRenderer font, int x, int y, int w, int h, boolean hover, boolean selected)
     {
         this.renderBackground(context, x, y, w, h, hover, selected);
+
+        if (this.separator)
+        {
+            context.batcher.box(x + 2, y, x + w - 2, y + 1, BBSColors.a100());
+        }
 
         context.batcher.icon(this.icon, x + 2, y + h / 2, 0, 0.5F);
         context.batcher.text(this.label.get(), x + 22, y + (h - font.getHeight()) / 2 + 1, Colors.WHITE, false);

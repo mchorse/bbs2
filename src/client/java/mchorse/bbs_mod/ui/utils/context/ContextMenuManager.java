@@ -95,7 +95,14 @@ public class ContextMenuManager
     {
         UISimpleContextMenu contextMenu = this.menu == null ? new UISimpleContextMenu() : this.menu;
 
-        this.actions.sort(Comparator.comparingInt((a) -> a.order));
+        this.actions.sort(Comparator.comparingInt((ContextAction action) -> action.group).thenComparingInt(action -> action.order));
+
+        for (int i = 0; i < this.actions.size(); i++)
+        {
+            ContextAction action = this.actions.get(i);
+
+            action.separator = i > 0 && action.group != this.actions.get(i - 1).group;
+        }
 
         contextMenu.actions.add(this.actions);
         contextMenu.getEvents().register(UIRemovedEvent.class, this.onClose);

@@ -235,7 +235,7 @@ public class UIKeyframes extends UIElement
             {
                 if (this.isEditing())
                 {
-                    menu.action(Icons.CLOSE, UIKeys.KEYFRAMES_CONTEXT_EXIT_TRACK, () -> this.editSheet(null));
+                    menu.action(Icons.CLOSE, UIKeys.KEYFRAMES_CONTEXT_EXIT_TRACK, () -> this.editSheet(null)).group(ContextGroup.VIEW.ordinal());
                 }
                 else
                 {
@@ -243,51 +243,52 @@ public class UIKeyframes extends UIElement
 
                     if (sheet != null && canEditSheet(sheet))
                     {
-                        menu.action(Icons.EDIT, UIKeys.KEYFRAMES_CONTEXT_EDIT_TRACK.format(sheet.id), () -> this.editSheet(sheet));
+                        menu.action(Icons.EDIT, UIKeys.KEYFRAMES_CONTEXT_EDIT_TRACK.format(sheet.id), () -> this.editSheet(sheet)).group(ContextGroup.VIEW.ordinal());
                     }
                 }
             }
 
-            menu.action(Icons.SEARCH, UIKeys.KEYFRAMES_CONTEXT_ADJUST_VALUES, () -> this.adjustValues());
-            menu.action(Icons.ARROW_LEFT, UIKeys.KEYFRAMES_KEYS_SELECT_LEFT, () -> this.selectAfter(mouseX, mouseY, -1));
-            menu.action(Icons.ARROW_RIGHT, UIKeys.KEYFRAMES_KEYS_SELECT_RIGHT, () -> this.selectAfter(mouseX, mouseY, 1));
+            menu.action(Icons.MAXIMIZE, UIKeys.KEYFRAMES_CONTEXT_MAXIMIZE, this::resetView).group(ContextGroup.VIEW.ordinal());
 
-            menu.action(Icons.MAXIMIZE, UIKeys.KEYFRAMES_CONTEXT_MAXIMIZE, this::resetView);
-            menu.action(Icons.FULLSCREEN, UIKeys.KEYFRAMES_CONTEXT_SELECT_ALL, () -> this.currentGraph.selectAll());
-            menu.action(Icons.MINIMIZE, UIKeys.KEYFRAMES_CONTEXT_SIMPLIFY, this::simplifyKeyframes);
+            menu.action(Icons.FULLSCREEN, UIKeys.KEYFRAMES_CONTEXT_SELECT_ALL, () -> this.currentGraph.selectAll()).group(ContextGroup.SELECT.ordinal());
+            menu.action(Icons.ARROW_LEFT, UIKeys.KEYFRAMES_KEYS_SELECT_LEFT, () -> this.selectAfter(mouseX, mouseY, -1)).group(ContextGroup.SELECT.ordinal());
+            menu.action(Icons.ARROW_RIGHT, UIKeys.KEYFRAMES_KEYS_SELECT_RIGHT, () -> this.selectAfter(mouseX, mouseY, 1)).group(ContextGroup.SELECT.ordinal());
+
+            menu.action(Icons.SEARCH, UIKeys.KEYFRAMES_CONTEXT_ADJUST_VALUES, () -> this.adjustValues()).group(ContextGroup.VALUE.ordinal());
+            menu.action(Icons.MINIMIZE, UIKeys.KEYFRAMES_CONTEXT_SIMPLIFY, this::simplifyKeyframes).group(ContextGroup.VALUE.ordinal());
 
             if (this.replay != null)
             {
                 if (hasSelected)
                 {
-                    menu.action(Icons.REFRESH, UIKeys.KEYFRAMES_CONTEXT_SECTION_CREATE, this::createLoopSection);
+                    menu.action(Icons.REFRESH, UIKeys.KEYFRAMES_CONTEXT_SECTION_CREATE, this::createLoopSection).group(ContextGroup.LOOP.ordinal());
                 }
 
                 KeyframeSection section = this.getSectionUnderMouse(mouseX, mouseY);
 
                 if (section != null)
                 {
-                    menu.action(Icons.SHIFT_FORWARD, UIKeys.KEYFRAMES_CONTEXT_SECTION_BAKE, () -> KeyframeLoop.bake(section));
+                    menu.action(Icons.SHIFT_FORWARD, UIKeys.KEYFRAMES_CONTEXT_SECTION_BAKE, () -> KeyframeLoop.bake(section)).group(ContextGroup.LOOP.ordinal());
                     menu.action(Icons.REMOVE, UIKeys.KEYFRAMES_CONTEXT_SECTION_REMOVE, Colors.RED, () ->
                     {
                         if (section.getParent() instanceof KeyframeSections host)
                         {
                             BaseValue.edit(host, IValueListener.FLAG_UNMERGEABLE, list -> list.removeSection(section));
                         }
-                    });
+                    }).group(ContextGroup.LOOP.ordinal());
                 }
             }
 
             if (hasSelected)
             {
-                menu.action(Icons.EXCHANGE, UIKeys.KEYFRAMES_CONTEXT_FLIP, this::flipKeyframes);
+                menu.action(Icons.EXCHANGE, UIKeys.KEYFRAMES_CONTEXT_FLIP, this::flipKeyframes).group(ContextGroup.TIME.ordinal());
 
                 if (this.hasFlippableSelection())
                 {
-                    menu.action(Icons.CONVERT, UIKeys.FILM_FLIP_POSE_KEYFRAMES, this::flipValueKeyframes);
+                    menu.action(Icons.CONVERT, UIKeys.FILM_FLIP_POSE_KEYFRAMES, this::flipValueKeyframes).group(ContextGroup.VALUE.ordinal());
                 }
 
-                menu.action(Icons.CONVERT, UIKeys.KEYFRAMES_CONTEXT_SPREAD, this::spreadKeyframes);
+                menu.action(Icons.CONVERT, UIKeys.KEYFRAMES_CONTEXT_SPREAD, this::spreadKeyframes).group(ContextGroup.TIME.ordinal());
                 menu.action(Icons.OUTLINE_SPHERE, UIKeys.KEYFRAMES_CONTEXT_ROUND, () ->
                 {
                     for (UIKeyframeSheet sheet : this.getGraph().getSheets())
@@ -308,9 +309,9 @@ public class UIKeyframes extends UIElement
 
                         sheet.channel.postNotify();
                     }
-                });
+                }).group(ContextGroup.TIME.ordinal());
 
-                menu.action(Icons.REMOVE, UIKeys.KEYFRAMES_CONTEXT_REMOVE, Colors.RED, () -> this.currentGraph.removeSelected()).order(100500);
+                menu.action(Icons.REMOVE, UIKeys.KEYFRAMES_CONTEXT_REMOVE, Colors.RED, () -> this.currentGraph.removeSelected()).group(ContextGroup.REMOVE.ordinal());
             }
         });
 
@@ -2455,6 +2456,11 @@ public class UIKeyframes extends UIElement
         this.getDopeSheet().setTrackHeight(lastEditor.getDopeSheet().getTrackHeight());
         this.getXAxis().copy(lastEditor.getXAxis());
         this.getDopeSheet().getYAxis().copy(lastEditor.getDopeSheet().getYAxis());
+    }
+
+    public enum ContextGroup
+    {
+        CREATE, VIEW, SELECT, TIME, VALUE, LOOP, REMOVE
     }
 
     public static class PastedKeyframes
