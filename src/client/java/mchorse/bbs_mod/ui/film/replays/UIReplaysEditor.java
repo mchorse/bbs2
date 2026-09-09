@@ -101,6 +101,11 @@ public class UIReplaysEditor extends UIElement
 
     private static final Map<String, Integer> COLORS = new HashMap<>();
     private static final Map<String, Icon> ICONS = new HashMap<>();
+    private static final Set<String> POSITION_ROTATION_PROPERTIES = new HashSet<>(Arrays.asList("x", "y", "z", "vX", "vY", "vZ", "yaw", "pitch", "headYaw", "bodyYaw"));
+    private static final Set<String> INPUT_PROPERTIES = new HashSet<>(Arrays.asList("stick_lx", "stick_ly", "stick_rx", "stick_ry", "trigger_l", "trigger_r", "extra1_x", "extra1_y", "extra2_x", "extra2_y"));
+    private static final Set<String> EQUIPMENT_PROPERTIES = new HashSet<>(Arrays.asList("item_main_hand", "item_off_hand", "item_head", "item_chest", "item_legs", "item_feet", "selected_slot"));
+    private static final Set<String> DISPLAY_PROPERTIES = new HashSet<>(Arrays.asList("name_tag", "shadow", "shadow_size", "shadow_offset"));
+
     private static String lastFilm = "";
     private static int lastReplay;
 
@@ -135,11 +140,6 @@ public class UIReplaysEditor extends UIElement
 
     private final Map<KeyframeChannel, List<Keyframe>> savedSelection = new HashMap<>();
     private BaseKeyframeFactoryValue<?> pendingReveal;
-
-    private static final Set<String> POSITION_ROTATION_PROPERTIES = new HashSet<>(Arrays.asList("x", "y", "z", "vX", "vY", "vZ", "yaw", "pitch", "headYaw", "bodyYaw"));
-    private static final Set<String> INPUT_PROPERTIES = new HashSet<>(Arrays.asList("stick_lx", "stick_ly", "stick_rx", "stick_ry", "trigger_l", "trigger_r", "extra1_x", "extra1_y", "extra2_x", "extra2_y"));
-    private static final Set<String> EQUIPMENT_PROPERTIES = new HashSet<>(Arrays.asList("item_main_hand", "item_off_hand", "item_head", "item_chest", "item_legs", "item_feet", "selected_slot"));
-    private static final Set<String> DISPLAY_PROPERTIES = new HashSet<>(Arrays.asList("name_tag", "shadow", "shadow_size", "shadow_offset"));
 
     static
     {
@@ -406,6 +406,14 @@ public class UIReplaysEditor extends UIElement
         context.batcher.box(left, Math.max(top, bottom - 2), right, bottom, Colors.setA(color, 0.92F));
     }
 
+    /** A layer's display name: its own name, or a default "Layer N". */
+    private static String layerName(ReplayLayer layer, int index)
+    {
+        String name = layer.name.get();
+
+        return name == null || name.isEmpty() ? "Layer " + (index + 1) : name;
+    }
+
     public UIReplaysEditor(UIFilmPanel filmPanel)
     {
         this.filmPanel = filmPanel;
@@ -656,7 +664,7 @@ public class UIReplaysEditor extends UIElement
 
         menu.action(Icons.ADD, UIKeys.FILM_LAYERS_ADD, () ->
         {
-            ReplayLayer layer = replay.layers.addLayer();
+            ReplayLayer layer = replay.layers.addLayer(replay.animation, this.filmPanel.getCursor());
 
             state.setActiveLayer(replay.layers.getList().indexOf(layer));
         });
@@ -766,14 +774,6 @@ public class UIReplaysEditor extends UIElement
         {
             this.keyframeEditor.view.getDopeSheet().setAllCollapsed(collapsed);
         }
-    }
-
-    /** A layer's display name: its own name, or a default "Layer N". */
-    private static String layerName(ReplayLayer layer, int index)
-    {
-        String name = layer.name.get();
-
-        return name == null || name.isEmpty() ? "Layer " + (index + 1) : name;
     }
 
     /**
@@ -983,18 +983,18 @@ public class UIReplaysEditor extends UIElement
         UIAddKeyframeMenu.open(this.getContext(), this.filmPanel);
     }
 
-    /**
-     * Make the given layer active on the dope sheet: {@code -1} is the base cluster, {@code 0..N}
-     * an additive layer. Slots past the last layer are ignored so pressing 4 with only two layers
-     * is a no-op rather than an error.
-     */
     private void switchToLayer(int index)
     {
         Replay replay = this.getReplay();
 
-        if (replay == null || index >= replay.layers.getList().size())
+        if (replay == null)
         {
             return;
+        }
+
+        while (index >= replay.layers.getList().size())
+        {
+            replay.layers.addLayer(replay.animation, this.filmPanel.getCursor());
         }
 
         FilmEditorContext state = this.filmPanel.getEditorState();
