@@ -1390,6 +1390,8 @@ public class UIKeys
     public static final IKey UTILITY_OPEN_FOLDER = L10n.lang("bbs.ui.utility.open_folder");
     public static final IKey UTILITY_OPEN_GAME_FOLDER = L10n.lang("bbs.ui.utility.open_game_folder");
     public static final IKey UTILITY_OPEN_MODELS_FOLDER = L10n.lang("bbs.ui.utility.open_models_folder");
+    public static final IKey UTILITY_OPEN_MOVIES_FOLDER = L10n.lang("bbs.ui.utility.open_movies_folder");
+    public static final IKey UTILITY_OPEN_SCREENSHOTS_FOLDER = L10n.lang("bbs.ui.utility.open_screenshots_folder");
     public static final IKey UTILITY_RELOAD_LABEL = L10n.lang("bbs.ui.utility.reload");
     public static final IKey UTILITY_RELOAD_LANG = L10n.lang("bbs.ui.utility.reload_lang");
     public static final IKey UTILITY_RELOAD_MODELS = L10n.lang("bbs.ui.utility.reload_models");

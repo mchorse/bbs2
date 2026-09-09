@@ -1710,6 +1710,8 @@
 	"bbs.ui.utility.open_folder": "Open folder...",
 	"bbs.ui.utility.open_game_folder": "Game",
 	"bbs.ui.utility.open_models_folder": "Models",
+	"bbs.ui.utility.open_movies_folder": "Movies",
+	"bbs.ui.utility.open_screenshots_folder": "Screenshots",
 	"bbs.ui.utility.reload": "Reload",
 	"bbs.ui.utility.reload_lang": "Language",
 	"bbs.ui.utility.reload_models": "Models",

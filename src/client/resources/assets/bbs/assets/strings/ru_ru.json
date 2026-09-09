@@ -1710,6 +1710,8 @@
 	"bbs.ui.utility.open_folder": "Открыть папку...",
 	"bbs.ui.utility.open_game_folder": "Игра",
 	"bbs.ui.utility.open_models_folder": "Модели",
+	"bbs.ui.utility.open_movies_folder": "Видео",
+	"bbs.ui.utility.open_screenshots_folder": "Скриншоты",
 	"bbs.ui.utility.reload": "Перезагрузить",
 	"bbs.ui.utility.reload_lang": "Язык",
 	"bbs.ui.utility.reload_models": "Модели",
