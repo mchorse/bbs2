@@ -105,6 +105,7 @@ public class UIKeys
     public static final IKey CAMERA_PANELS_CURVES_SUN_HORIZONTAL_ROTATION = L10n.lang("bbs.ui.camera.panels.curves.sun_horizontal_rotation");
     public static final IKey CAMERA_PANELS_CURVES_WEATHER = L10n.lang("bbs.ui.camera.panels.curves.weather");
     public static final IKey CAMERA_PANELS_CURVE_ADD = L10n.lang("bbs.ui.camera.panels.curve.add");
+    public static final IKey CAMERA_PANELS_CURVE_BUILT_IN = L10n.lang("bbs.ui.camera.panels.curve.built_in");
     public static final IKey CAMERA_PANELS_CURVE_REMOVE = L10n.lang("bbs.ui.camera.panels.curve.remove");
     public static final IKey CAMERA_PANELS_CURVE_SHADER_BACK = L10n.lang("bbs.ui.camera.panels.curve.shader.back");
     public static final IKey CAMERA_PANELS_CURVE_SHADER_LEGACY = L10n.lang("bbs.ui.camera.panels.curve.shader.legacy");

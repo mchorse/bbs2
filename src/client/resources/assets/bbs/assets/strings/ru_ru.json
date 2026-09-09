@@ -395,6 +395,7 @@
 	"bbs.ui.camera.panels.copy_entity": "Скопировать сущность",
 	"bbs.ui.camera.panels.copy_entity_tooltip": "Скопировать ориентацию головы сущности, как у GoPro",
 	"bbs.ui.camera.panels.curve.add": "Добавить кривую...",
+	"bbs.ui.camera.panels.curve.built_in": "Встроенные кривые",
 	"bbs.ui.camera.panels.curve.remove": "Удалить кривую",
 	"bbs.ui.camera.panels.curve.shader.back": "Назад",
 	"bbs.ui.camera.panels.curve.shader.legacy": "Старый список",

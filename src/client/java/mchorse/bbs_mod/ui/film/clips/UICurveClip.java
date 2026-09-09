@@ -32,11 +32,12 @@ import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
-import java.util.Set;
 import java.util.function.Consumer;
 
 public class UICurveClip extends UIClip<CurveClip>
 {
+    public static final List<String> BUILT_IN_CURVES = List.of(ShaderCurves.BRIGHTNESS, ShaderCurves.SUN_ROTATION, ShaderCurves.SUN_HORIZONTAL_ROTATION, ShaderCurves.WEATHER, CurveClip.CHROMA_SKY_COLOR);
+
     public UIButton addCurve;
     public UIElement rows;
 
@@ -77,11 +78,13 @@ public class UICurveClip extends UIClip<CurveClip>
             }
         }
 
-        if (!existing.contains(ShaderCurves.BRIGHTNESS)) list.add(new Label<>(UIKeys.CAMERA_PANELS_CURVES_BRIGHTNESS, ShaderCurves.BRIGHTNESS));
-        if (!existing.contains(ShaderCurves.SUN_ROTATION)) list.add(new Label<>(UIKeys.CAMERA_PANELS_CURVES_SUN_ROTATION, ShaderCurves.SUN_ROTATION));
-        if (!existing.contains(ShaderCurves.SUN_HORIZONTAL_ROTATION)) list.add(new Label<>(UIKeys.CAMERA_PANELS_CURVES_SUN_HORIZONTAL_ROTATION, ShaderCurves.SUN_HORIZONTAL_ROTATION));
-        if (!existing.contains(ShaderCurves.WEATHER)) list.add(new Label<>(UIKeys.CAMERA_PANELS_CURVES_WEATHER, ShaderCurves.WEATHER));
-        if (!existing.contains(CurveClip.CHROMA_SKY_COLOR)) list.add(new Label<>(UIKeys.CAMERA_PANELS_CURVES_CHROMA_SKY_COLOR, CurveClip.CHROMA_SKY_COLOR));
+        for (String id : BUILT_IN_CURVES)
+        {
+            if (!existing.contains(id))
+            {
+                list.add(new Label<>(curveLabel(id), id));
+            }
+        }
 
         UISearchListContextMenu<String> menu = new UISearchListContextMenu<>(UIKeys.CAMERA_PANELS_PICK_KEY, list, (label) -> callback.accept(label.value));
 
@@ -137,46 +140,13 @@ public class UICurveClip extends UIClip<CurveClip>
 
     private void pickCurve()
     {
-        if (!this.openShaderPicker())
-        {
-            offerCurveKeys(this.getContext(), this.currentCurveIds(), this::addCurveById);
-        }
-    }
-
-    private boolean openShaderPicker()
-    {
         ShaderMenu menu = BBSRendering.buildShaderMenu();
-
-        if (menu == null)
-        {
-            return false;
-        }
-
         Map<String, String> languageMap = BBSRendering.getShadersRawLanguageMap(BBSModClient.getLanguageKey());
-        Consumer<String> onAdd = (optionId) -> this.addCurveById(CurveClip.SHADER_CURVES_PREFIX + optionId);
         Runnable openLegacy = () -> offerCurveKeys(this.getContext(), this.currentCurveIds(), this::addCurveById);
 
-        UIShaderOptionPicker picker = new UIShaderOptionPicker(menu, languageMap, this.addedShaderOptionIds(), onAdd, openLegacy);
+        UIShaderOptionPicker picker = new UIShaderOptionPicker(menu, languageMap, new HashSet<>(this.currentCurveIds()), this::addCurveById, openLegacy);
 
         UIOverlay.addOverlay(this.getContext(), picker, picker.preferredWidth(), picker.preferredHeight());
-
-        return true;
-    }
-
-    /** Bare option ids (prefix stripped) of the shader curves already present, so the picker can mark them added. */
-    private Set<String> addedShaderOptionIds()
-    {
-        Set<String> added = new HashSet<>();
-
-        for (String id : this.currentCurveIds())
-        {
-            if (id.startsWith(CurveClip.SHADER_CURVES_PREFIX))
-            {
-                added.add(id.substring(CurveClip.SHADER_CURVES_PREFIX.length()));
-            }
-        }
-
-        return added;
     }
 
     private void addCurveById(String id)
