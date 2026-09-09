@@ -1426,6 +1426,7 @@ public class UIReplaysEditor extends UIElement
         this.collectPhysicsSheets(sheets);
         this.attachGhosts(sheets);
 
+        ReplayLayer layer = this.activeLayer();
         Map<TimelineSection, List<UIKeyframeSheet>> sections = new LinkedHashMap<>();
 
         for (TimelineSection section : TimelineSection.values())
@@ -1435,6 +1436,11 @@ public class UIReplaysEditor extends UIElement
 
         for (UIKeyframeSheet sheet : sheets)
         {
+            if (layer != null && sheet.channel.getParent() == layer.keyframes && sheet.channel.getFactory().isAdditive())
+            {
+                sheet.seed(sheet.channel.getFactory()::createEmpty);
+            }
+
             sections.get(sectionOf(sheet)).add(sheet);
         }
 

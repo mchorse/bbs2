@@ -202,13 +202,13 @@ public abstract class UIComponentKeyframeGraph extends UIKeyframeGraph
 
             value = factory.copy(sampled == null ? segment.createInterpolated() : sampled);
         }
-        else if (this.sheet.property != null)
-        {
-            value = factory.copy(this.sheet.property.get());
-        }
         else if (this.sheet.seed != null)
         {
             value = factory.copy(this.sheet.seed.get());
+        }
+        else if (this.sheet.property != null)
+        {
+            value = factory.copy(this.sheet.property.get());
         }
         else
         {

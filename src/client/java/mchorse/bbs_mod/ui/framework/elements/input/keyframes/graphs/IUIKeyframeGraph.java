@@ -229,13 +229,13 @@ public interface IUIKeyframeGraph
                 value = sampled == null ? segment.createInterpolated() : sheet.channel.getFactory().copy(sampled);
                 extra = segment.a;
             }
-            else if (property != null)
-            {
-                value = sheet.channel.getFactory().copy(property.get());
-            }
             else if (sheet.seed != null)
             {
                 value = sheet.seed.get();
+            }
+            else if (property != null)
+            {
+                value = sheet.channel.getFactory().copy(property.get());
             }
             else
             {
