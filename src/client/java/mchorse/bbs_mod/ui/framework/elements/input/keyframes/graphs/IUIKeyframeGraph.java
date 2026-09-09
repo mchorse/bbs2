@@ -229,13 +229,13 @@ public interface IUIKeyframeGraph
                 value = sampled == null ? segment.createInterpolated() : sheet.channel.getFactory().copy(sampled);
                 extra = segment.a;
             }
-            else if (property != null)
-            {
-                value = sheet.channel.getFactory().copy(property.get());
-            }
             else if (sheet.seed != null)
             {
                 value = sheet.seed.get();
+            }
+            else if (property != null)
+            {
+                value = sheet.channel.getFactory().copy(property.get());
             }
             else
             {
@@ -340,7 +340,11 @@ public interface IUIKeyframeGraph
 
     public default void setValue(Object value, boolean unmergeable)
     {
-        Keyframe selected = this.getSelected();
+        this.setValue(this.getSelected(), value, unmergeable);
+    }
+
+    public default void setValue(Keyframe selected, Object value, boolean unmergeable)
+    {
         IKeyframeFactory factory = selected.getFactory();
         Object keyframe = factory.copy(selected.getValue());
 

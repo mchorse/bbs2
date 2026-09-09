@@ -11,6 +11,7 @@ import mchorse.bbs_mod.ui.framework.elements.input.text.UITextbox;
 import mchorse.bbs_mod.ui.framework.elements.overlay.UIOverlayPanel;
 import mchorse.bbs_mod.ui.utils.UIConstants;
 import mchorse.bbs_mod.utils.StringUtils;
+import mchorse.bbs_mod.utils.resources.GifFrames;
 
 import java.util.function.Predicate;
 
@@ -64,7 +65,7 @@ public class UITextureSaveOverlayPanel extends UIOverlayPanel
                 UITextureSaveOverlayPanel.this.tree.selectPath(this.path);
             }
         };
-        this.picker.filter((l) -> l.path.endsWith("/") || l.path.endsWith(".png")).parentEntry(false).cancelScrolling();
+        this.picker.filter((l) -> l.path.endsWith("/") || l.path.endsWith(".png") || GifFrames.isGif(l)).parentEntry(false).cancelScrolling();
         this.picker.background();
         this.picker.context((menu) ->
         {

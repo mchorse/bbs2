@@ -102,8 +102,10 @@ public class UIKeys
     public static final IKey CAMERA_PANELS_CURVES_BRIGHTNESS = L10n.lang("bbs.ui.camera.panels.curves.brightness");
     public static final IKey CAMERA_PANELS_CURVES_CHROMA_SKY_COLOR = L10n.lang("bbs.ui.camera.panels.curves.chroma_sky_color");
     public static final IKey CAMERA_PANELS_CURVES_SUN_ROTATION = L10n.lang("bbs.ui.camera.panels.curves.sun_rotation");
+    public static final IKey CAMERA_PANELS_CURVES_SUN_HORIZONTAL_ROTATION = L10n.lang("bbs.ui.camera.panels.curves.sun_horizontal_rotation");
     public static final IKey CAMERA_PANELS_CURVES_WEATHER = L10n.lang("bbs.ui.camera.panels.curves.weather");
     public static final IKey CAMERA_PANELS_CURVE_ADD = L10n.lang("bbs.ui.camera.panels.curve.add");
+    public static final IKey CAMERA_PANELS_CURVE_BUILT_IN = L10n.lang("bbs.ui.camera.panels.curve.built_in");
     public static final IKey CAMERA_PANELS_CURVE_REMOVE = L10n.lang("bbs.ui.camera.panels.curve.remove");
     public static final IKey CAMERA_PANELS_CURVE_SHADER_BACK = L10n.lang("bbs.ui.camera.panels.curve.shader.back");
     public static final IKey CAMERA_PANELS_CURVE_SHADER_LEGACY = L10n.lang("bbs.ui.camera.panels.curve.shader.legacy");
@@ -521,6 +523,10 @@ public class UIKeys
     public static final IKey FORMS_EDITORS_ACTIONS_TICK = L10n.lang("bbs.ui.forms.editors.actions.tick");
     public static final IKey FORMS_EDITORS_ACTIONS_TITLE = L10n.lang("bbs.ui.forms.editors.actions.title");
     public static final IKey FORMS_EDITORS_ADDITIVE_COLOR = L10n.lang("bbs.ui.forms.editors.additive_color");
+    public static final IKey FORMS_EDITORS_FRAMEBUFFER_HEIGHT = L10n.lang("bbs.ui.forms.editors.framebuffer.height");
+    public static final IKey FORMS_EDITORS_FRAMEBUFFER_RESOLUTION = L10n.lang("bbs.ui.forms.editors.framebuffer.resolution");
+    public static final IKey FORMS_EDITORS_FRAMEBUFFER_WIDTH = L10n.lang("bbs.ui.forms.editors.framebuffer.width");
+    public static final IKey FORMS_EDITORS_FRAMEBUFFER_TITLE = L10n.lang("bbs.ui.forms.editors.framebuffer.title");
     public static final IKey FORMS_EDITORS_BILLBOARD_CROP = L10n.lang("bbs.ui.forms.editors.billboard.crop");
     public static final IKey FORMS_EDITORS_BILLBOARD_EDIT_CROP = L10n.lang("bbs.ui.forms.editors.billboard.edit_crop");
     public static final IKey FORMS_EDITORS_BILLBOARD_OFFSET_X = L10n.lang("bbs.ui.forms.editors.billboard.offset_x");
@@ -650,6 +656,11 @@ public class UIKeys
     public static final IKey FORMS_EDITOR_BODY_PART_GIZMO = L10n.lang("bbs.ui.forms.editor.body_part_gizmo");
     public static final IKey FORMS_EDITOR_BODY_PART_TITLE = L10n.lang("bbs.ui.forms.editor.body_part_title");
     public static final IKey FORMS_EDITOR_BONE = L10n.lang("bbs.ui.forms.editor.bone");
+    public static final IKey FORMS_EDITOR_CONTEXT_SETUP_FACE = L10n.lang("bbs.ui.forms.editor.context.setup_face");
+    public static final IKey FORMS_EDITOR_SETUP_FACE_TITLE = L10n.lang("bbs.ui.forms.editor.setup_face.title");
+    public static final IKey FORMS_EDITOR_SETUP_FACE_EYES_RIG = L10n.lang("bbs.ui.forms.editor.setup_face.eyes_rig");
+    public static final IKey FORMS_EDITOR_SETUP_FACE_VERTICAL_OFFSET = L10n.lang("bbs.ui.forms.editor.setup_face.vertical_offset");
+    public static final IKey FORMS_EDITOR_SETUP_FACE_VERTICAL_OFFSET_HINT = L10n.lang("bbs.ui.forms.editor.setup_face.vertical_offset_hint");
     public static final IKey FORMS_EDITOR_CONTEXT_ADD = L10n.lang("bbs.ui.forms.editor.context.add");
     public static final IKey FORMS_EDITOR_CONTEXT_COPY = L10n.lang("bbs.ui.forms.editor.context.copy");
     public static final IKey FORMS_EDITOR_CONTEXT_MOVE_DOWN = L10n.lang("bbs.ui.forms.editor.context.move_down");
@@ -677,7 +688,9 @@ public class UIKeys
     public static final IKey FORMS_EDITOR_STATES_TOGGLE = L10n.lang("bbs.ui.forms.editor.states.toggle");
     public static final IKey FORMS_EDITOR_USE_TARGET = L10n.lang("bbs.ui.forms.editor.use_target");
     public static final IKey FORMS_LIST_CONTEXT_FOCUS = L10n.lang("bbs.ui.forms.list.context.focus");
+    public static final IKey FORMS_LIST_COLLAPSE_ALL = L10n.lang("bbs.ui.forms.list.collapse_all");
     public static final IKey FORMS_LIST_EDIT = L10n.lang("bbs.ui.forms.list.edit");
+    public static final IKey FORMS_LIST_EXPAND_ALL = L10n.lang("bbs.ui.forms.list.expand_all");
     public static final IKey FORMS_LIST_SEARCH = L10n.lang("bbs.ui.forms.list.search");
     public static final IKey FORMS_SHARED_NOTIFICATION = L10n.lang("bbs.ui.forms.categories.shared-notification");
     public static final IKey GENERAL_ADD = L10n.lang("bbs.ui.add");

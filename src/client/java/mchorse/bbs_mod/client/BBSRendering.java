@@ -539,6 +539,23 @@ public class BBSRendering
         return renderingWorld;
     }
 
+    public static void renderOffscreen(Runnable render)
+    {
+        if (iris)
+        {
+            IrisUtils.renderOffscreen(render);
+        }
+        else
+        {
+            render.run();
+        }
+    }
+
+    public static boolean isIrisWorldShadersEnabled()
+    {
+        return iris && renderingWorld && IrisUtils.shouldOverrideShaders();
+    }
+
     public static boolean isIrisShadersEnabled()
     {
         if (!iris)
@@ -716,6 +733,13 @@ public class BBSRendering
         Double v = getCurveValue(ShaderCurves.SUN_ROTATION);
 
         return v == null ? null : (long) (v * 1000L);
+    }
+
+    public static float getSunHorizontalRotation()
+    {
+        Double rotation = getCurveValue(ShaderCurves.SUN_HORIZONTAL_ROTATION);
+
+        return rotation == null ? 0F : rotation.floatValue();
     }
 
     public static Double getBrightness()

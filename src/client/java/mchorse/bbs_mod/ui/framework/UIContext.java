@@ -27,6 +27,8 @@ import java.util.function.Consumer;
 
 public class UIContext implements IViewportStack
 {
+    private static final long DOUBLE_CLICK_DELAY = 250L;
+
     public UIRenderingContext render;
     public Batcher2D batcher;
 
@@ -48,6 +50,9 @@ public class UIContext implements IViewportStack
     private boolean lastScrollUpdate;
     /** When the cursor last moved, for dwell-gated interactions (see {@link #hasNotMovedForMore}). */
     public long lastMouseMove;
+    private long lastClickTime;
+    private int lastClickButton = -1;
+    private boolean doubleClick;
 
     /* Keyboard states */
     private int keyCode;
@@ -121,6 +126,22 @@ public class UIContext implements IViewportStack
         this.setMouse(mouseX, mouseY);
         this.mouseWheel = mouseWheel;
         this.mouseWheelHorizontal = mouseWheelHorizontal;
+    }
+
+    public void setMouseClick(int mouseX, int mouseY, int mouseButton)
+    {
+        this.setMouse(mouseX, mouseY, mouseButton);
+
+        long now = System.currentTimeMillis();
+
+        this.doubleClick = this.lastClickButton == mouseButton && now - this.lastClickTime <= DOUBLE_CLICK_DELAY;
+        this.lastClickTime = now;
+        this.lastClickButton = mouseButton;
+    }
+
+    public boolean isDoubleClick()
+    {
+        return this.doubleClick;
     }
 
     public void setKeyEvent(int keyCode, int scanCode, int action)

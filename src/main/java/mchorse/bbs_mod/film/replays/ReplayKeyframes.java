@@ -26,6 +26,7 @@ public class ReplayKeyframes extends ValueGroup
     private static final String LEGACY_MATERIAL_TEXTURES = "texture.materials.";
     private static final String LEGACY_WIND_CONTROLS = "wind_controls";
 
+    private final boolean persistEmptyChannels;
     private final Map<String, String[]> segmentCache = new HashMap<>();
 
     public final Map<String, KeyframeChannel> channels = new HashMap<>();
@@ -42,8 +43,14 @@ public class ReplayKeyframes extends ValueGroup
 
     public ReplayKeyframes(String id)
     {
+        this(id, false);
+    }
+
+    public ReplayKeyframes(String id, boolean persistEmptyChannels)
+    {
         super(id);
 
+        this.persistEmptyChannels = persistEmptyChannels;
         this.add(this.sections);
     }
 
@@ -221,7 +228,7 @@ public class ReplayKeyframes extends ValueGroup
     {
         if (value instanceof KeyframeChannel<?> channel)
         {
-            return !channel.isEmpty();
+            return this.persistEmptyChannels || !channel.isEmpty();
         }
 
         if (value instanceof KeyframeSections list)

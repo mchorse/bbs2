@@ -4,6 +4,7 @@ import mchorse.bbs_mod.ui.framework.UIContext;
 import mchorse.bbs_mod.ui.framework.elements.input.gizmo.data.GizmoContext;
 import mchorse.bbs_mod.ui.framework.elements.input.gizmo.data.GizmoDragState;
 import mchorse.bbs_mod.ui.utils.GizmoDrag;
+import mchorse.bbs_mod.ui.utils.GizmoJacobian;
 import mchorse.bbs_mod.utils.Axis;
 import mchorse.bbs_mod.utils.pose.Transform;
 import org.joml.Matrix3f;
@@ -39,16 +40,7 @@ public class TranslateGizmo implements GizmoGesture
 
         GizmoDrag drag = ctx.getDrag();
         GizmoDragState state = ctx.dragState();
-        Matrix3f inverse = new Matrix3f(drag.translateJacobian);
-
-        if (Math.abs(inverse.determinant()) < 1.0E-8F)
-        {
-            inverse.identity();
-        }
-        else
-        {
-            inverse.invert();
-        }
+        Matrix3f inverse = GizmoJacobian.inverse(drag.translateJacobian);
 
         state.dragTranslateBasis.set(inverse).mul(drag.gizmoWorldAxes);
         state.dragWorldBasis.set(drag.gizmoWorldAxes);
@@ -114,16 +106,7 @@ public class TranslateGizmo implements GizmoGesture
         cameraBasis.setColumn(1, up);
         cameraBasis.setColumn(2, forward);
 
-        Matrix3f inverse = new Matrix3f(drag.translateJacobian);
-
-        if (Math.abs(inverse.determinant()) < 1.0E-8F)
-        {
-            inverse.identity();
-        }
-        else
-        {
-            inverse.invert();
-        }
+        Matrix3f inverse = GizmoJacobian.inverse(drag.translateJacobian);
 
         state.dragTranslateBasis.set(inverse).mul(cameraBasis);
         this.dragScreenInverseJacobian.set(inverse);

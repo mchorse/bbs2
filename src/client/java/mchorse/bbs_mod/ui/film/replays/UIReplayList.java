@@ -26,6 +26,7 @@ import mchorse.bbs_mod.l10n.keys.IKey;
 import mchorse.bbs_mod.math.IExpression;
 import mchorse.bbs_mod.math.MathBuilder;
 import mchorse.bbs_mod.resources.Link;
+import mchorse.bbs_mod.utils.resources.GifFrames;
 import mchorse.bbs_mod.settings.values.IValueListener;
 import mchorse.bbs_mod.settings.values.base.BaseKeyframeFactoryValue;
 import mchorse.bbs_mod.settings.values.base.BaseValue;
@@ -1062,7 +1063,7 @@ public class UIReplayList extends UIList<ReplayListEntry>
 
         for (Link link : BBSMod.getProvider().getLinksFromPath(folder, false))
         {
-            if (!link.path.endsWith("/") && link.path.endsWith(".png"))
+            if (!link.path.endsWith("/") && (link.path.endsWith(".png") || GifFrames.isGif(link)))
             {
                 textures.add(link);
             }

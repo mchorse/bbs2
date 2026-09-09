@@ -49,6 +49,7 @@ import mchorse.bbs_mod.ui.framework.elements.input.keyframes.UIKeyframeEditor;
 import mchorse.bbs_mod.ui.framework.elements.input.keyframes.UIKeyframeGroup;
 import mchorse.bbs_mod.ui.framework.elements.input.keyframes.UIKeyframeSheet;
 import mchorse.bbs_mod.ui.framework.elements.input.keyframes.UIKeyframes;
+import mchorse.bbs_mod.ui.framework.elements.input.keyframes.UIKeyframes.ContextGroup;
 import mchorse.bbs_mod.ui.framework.elements.input.keyframes.graphs.IUIKeyframeGraph;
 import mchorse.bbs_mod.ui.framework.elements.input.keyframes.graphs.UIKeyframeGraph;
 import mchorse.bbs_mod.ui.framework.elements.overlay.UINumberOverlayPanel;
@@ -101,6 +102,11 @@ public class UIReplaysEditor extends UIElement
 
     private static final Map<String, Integer> COLORS = new HashMap<>();
     private static final Map<String, Icon> ICONS = new HashMap<>();
+    private static final Set<String> POSITION_ROTATION_PROPERTIES = new HashSet<>(Arrays.asList("x", "y", "z", "vX", "vY", "vZ", "yaw", "pitch", "headYaw", "bodyYaw"));
+    private static final Set<String> INPUT_PROPERTIES = new HashSet<>(Arrays.asList("stick_lx", "stick_ly", "stick_rx", "stick_ry", "trigger_l", "trigger_r", "extra1_x", "extra1_y", "extra2_x", "extra2_y"));
+    private static final Set<String> EQUIPMENT_PROPERTIES = new HashSet<>(Arrays.asList("item_main_hand", "item_off_hand", "item_head", "item_chest", "item_legs", "item_feet", "selected_slot"));
+    private static final Set<String> DISPLAY_PROPERTIES = new HashSet<>(Arrays.asList("name_tag", "shadow", "shadow_size", "shadow_offset"));
+
     private static String lastFilm = "";
     private static int lastReplay;
 
@@ -135,11 +141,6 @@ public class UIReplaysEditor extends UIElement
 
     private final Map<KeyframeChannel, List<Keyframe>> savedSelection = new HashMap<>();
     private BaseKeyframeFactoryValue<?> pendingReveal;
-
-    private static final Set<String> POSITION_ROTATION_PROPERTIES = new HashSet<>(Arrays.asList("x", "y", "z", "vX", "vY", "vZ", "yaw", "pitch", "headYaw", "bodyYaw"));
-    private static final Set<String> INPUT_PROPERTIES = new HashSet<>(Arrays.asList("stick_lx", "stick_ly", "stick_rx", "stick_ry", "trigger_l", "trigger_r", "extra1_x", "extra1_y", "extra2_x", "extra2_y"));
-    private static final Set<String> EQUIPMENT_PROPERTIES = new HashSet<>(Arrays.asList("item_main_hand", "item_off_hand", "item_head", "item_chest", "item_legs", "item_feet", "selected_slot"));
-    private static final Set<String> DISPLAY_PROPERTIES = new HashSet<>(Arrays.asList("name_tag", "shadow", "shadow_size", "shadow_offset"));
 
     static
     {
@@ -406,6 +407,14 @@ public class UIReplaysEditor extends UIElement
         context.batcher.box(left, Math.max(top, bottom - 2), right, bottom, Colors.setA(color, 0.92F));
     }
 
+    /** A layer's display name: its own name, or a default "Layer N". */
+    private static String layerName(ReplayLayer layer, int index)
+    {
+        String name = layer.name.get();
+
+        return name == null || name.isEmpty() ? "Layer " + (index + 1) : name;
+    }
+
     public UIReplaysEditor(UIFilmPanel filmPanel)
     {
         this.filmPanel = filmPanel;
@@ -656,7 +665,7 @@ public class UIReplaysEditor extends UIElement
 
         menu.action(Icons.ADD, UIKeys.FILM_LAYERS_ADD, () ->
         {
-            ReplayLayer layer = replay.layers.addLayer();
+            ReplayLayer layer = replay.layers.addLayer(replay.animation, this.filmPanel.getCursor());
 
             state.setActiveLayer(replay.layers.getList().indexOf(layer));
         });
@@ -766,14 +775,6 @@ public class UIReplaysEditor extends UIElement
         {
             this.keyframeEditor.view.getDopeSheet().setAllCollapsed(collapsed);
         }
-    }
-
-    /** A layer's display name: its own name, or a default "Layer N". */
-    private static String layerName(ReplayLayer layer, int index)
-    {
-        String name = layer.name.get();
-
-        return name == null || name.isEmpty() ? "Layer " + (index + 1) : name;
     }
 
     /**
@@ -983,18 +984,18 @@ public class UIReplaysEditor extends UIElement
         UIAddKeyframeMenu.open(this.getContext(), this.filmPanel);
     }
 
-    /**
-     * Make the given layer active on the dope sheet: {@code -1} is the base cluster, {@code 0..N}
-     * an additive layer. Slots past the last layer are ignored so pressing 4 with only two layers
-     * is a no-op rather than an error.
-     */
     private void switchToLayer(int index)
     {
         Replay replay = this.getReplay();
 
-        if (replay == null || index >= replay.layers.getList().size())
+        if (replay == null)
         {
             return;
+        }
+
+        while (index >= replay.layers.getList().size())
+        {
+            replay.layers.addLayer(replay.animation, this.filmPanel.getCursor());
         }
 
         FilmEditorContext state = this.filmPanel.getEditorState();
@@ -1374,13 +1375,13 @@ public class UIReplaysEditor extends UIElement
         editor.view.duration(() -> clip.duration.get());
         editor.view.context((menu) ->
         {
-            menu.action(Icons.ADD, UIKeys.FILM_ADD_KEYFRAME, this::openAddKeyframeMenu).order(-2);
+            menu.action(Icons.ADD, UIKeys.FILM_ADD_KEYFRAME, this::openAddKeyframeMenu).group(ContextGroup.CREATE.ordinal()).order(-2);
 
             UIKeyframeSheet sheet = editor.view.getGraph().getSheet(this.getContext().mouseY);
 
             if (sheet != null)
             {
-                menu.action(Icons.REMOVE, UIKeys.FILM_PROPERTY_TRACK_REMOVE, Colors.NEGATIVE, () -> this.removeTrack(sheet)).order(-2);
+                menu.action(Icons.REMOVE, UIKeys.FILM_PROPERTY_TRACK_REMOVE, Colors.NEGATIVE, () -> this.removeTrack(sheet)).group(ContextGroup.REMOVE.ordinal()).order(1);
             }
         });
 
@@ -1426,6 +1427,7 @@ public class UIReplaysEditor extends UIElement
         this.collectPhysicsSheets(sheets);
         this.attachGhosts(sheets);
 
+        ReplayLayer layer = this.activeLayer();
         Map<TimelineSection, List<UIKeyframeSheet>> sections = new LinkedHashMap<>();
 
         for (TimelineSection section : TimelineSection.values())
@@ -1435,6 +1437,11 @@ public class UIReplaysEditor extends UIElement
 
         for (UIKeyframeSheet sheet : sheets)
         {
+            if (layer != null && sheet.channel.getParent() == layer.keyframes && sheet.channel.getFactory().isAdditive())
+            {
+                sheet.seed(sheet.channel.getFactory()::createEmpty);
+            }
+
             sections.get(sectionOf(sheet)).add(sheet);
         }
 
@@ -1455,14 +1462,14 @@ public class UIReplaysEditor extends UIElement
             {
                 UIKeyframeSheet sheet = editor.view.getGraph().getSheet(this.getContext().mouseY);
 
-                menu.action(Icons.ADD, UIKeys.FILM_ADD_KEYFRAME, this::openAddKeyframeMenu).order(-2);
+                menu.action(Icons.ADD, UIKeys.FILM_ADD_KEYFRAME, this::openAddKeyframeMenu).group(ContextGroup.CREATE.ordinal()).order(-2);
 
                 if (sheet != null)
                 {
-                    menu.action(Icons.REMOVE, UIKeys.FILM_PROPERTY_TRACK_REMOVE, Colors.NEGATIVE, () -> this.removeTrack(sheet)).order(-2);
+                    menu.action(Icons.REMOVE, UIKeys.FILM_PROPERTY_TRACK_REMOVE, Colors.NEGATIVE, () -> this.removeTrack(sheet)).group(ContextGroup.REMOVE.ordinal()).order(1);
                 }
 
-                menu.action(Icons.SHIFT_FORWARD, UIKeys.FILM_INSERT_SPACE_TITLE, this::openInsertSpaceOverlay).order(-2);
+                menu.action(Icons.SHIFT_FORWARD, UIKeys.FILM_INSERT_SPACE_TITLE, this::openInsertSpaceOverlay).group(ContextGroup.TIME.ordinal()).order(-2);
 
                 if (this.getReplay().form.get() instanceof ModelForm modelForm)
                 {
@@ -1490,13 +1497,13 @@ public class UIReplaysEditor extends UIElement
                                     poseModelForm, sheet), 200, 197
                                 );
                             }
-                        });
+                        }).group(ContextGroup.CREATE.ordinal());
                     }
                 }
 
                 if (UIReplaysEditorUtils.hasSelectedPoseKeyframes(editor.view.getDopeSheet()))
                 {
-                    menu.action(Icons.CONVERT, UIKeys.FILM_FLIP_POSE_KEYFRAMES, editor.view::flipValueKeyframes);
+                    menu.action(Icons.CONVERT, UIKeys.FILM_FLIP_POSE_KEYFRAMES, editor.view::flipValueKeyframes).group(ContextGroup.VALUE.ordinal());
                 }
             });
 

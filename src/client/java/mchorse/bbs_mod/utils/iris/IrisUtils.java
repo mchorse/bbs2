@@ -2,6 +2,7 @@ package mchorse.bbs_mod.utils.iris;
 
 import joptsimple.internal.Strings;
 import mchorse.bbs_mod.BBSModClient;
+import mchorse.bbs_mod.client.BBSRendering;
 import mchorse.bbs_mod.graphics.texture.Texture;
 import mchorse.bbs_mod.graphics.texture.TextureManager;
 import mchorse.bbs_mod.resources.Link;
@@ -10,6 +11,9 @@ import mchorse.bbs_mod.utils.DataPath;
 import net.irisshaders.iris.Iris;
 import net.irisshaders.iris.api.v0.IrisApi;
 import net.irisshaders.iris.gl.uniform.UniformUpdateFrequency;
+import net.irisshaders.iris.pipeline.ShaderRenderingPipeline;
+import net.irisshaders.iris.pipeline.WorldRenderingPipeline;
+import net.irisshaders.iris.shadows.ShadowRenderer;
 import net.irisshaders.iris.shaderpack.LanguageMap;
 import net.irisshaders.iris.shaderpack.ShaderPack;
 import net.irisshaders.iris.shaderpack.option.ProfileSet;
@@ -46,6 +50,40 @@ public class IrisUtils
 {
     private static Set<Texture> textureSet = new HashSet<>();
     private static ShaderProperties properties;
+
+    public static boolean shouldOverrideShaders()
+    {
+        WorldRenderingPipeline pipeline = Iris.getPipelineManager().getPipelineNullable();
+
+        return pipeline instanceof ShaderRenderingPipeline shaders && shaders.shouldOverrideShaders();
+    }
+
+    public static void renderOffscreen(Runnable render)
+    {
+        WorldRenderingPipeline pipeline = Iris.getPipelineManager().getPipelineNullable();
+        boolean override = pipeline instanceof ShaderRenderingPipeline shaders && shaders.shouldOverrideShaders();
+        boolean shadow = ShadowRenderer.ACTIVE;
+
+        try
+        {
+            if (override)
+            {
+                pipeline.setIsMainBound(false);
+            }
+
+            ShadowRenderer.ACTIVE = false;
+            render.run();
+        }
+        finally
+        {
+            ShadowRenderer.ACTIVE = shadow;
+
+            if (override)
+            {
+                pipeline.setIsMainBound(true);
+            }
+        }
+    }
 
     public static void setShaderProperties(ShaderProperties shaderProperties)
     {
@@ -339,6 +377,8 @@ public class IrisUtils
 
     public static void addUniforms(List<CachedUniform> list, Map<String, ShaderCurves.ShaderVariable> variableMap)
     {
+        list.add(new FloatCachedUniform(ShaderSunRotation.UNIFORM, UniformUpdateFrequency.PER_FRAME, BBSRendering::getSunHorizontalRotation));
+
         for (ShaderCurves.ShaderVariable value : variableMap.values())
         {
             if (value.integer)

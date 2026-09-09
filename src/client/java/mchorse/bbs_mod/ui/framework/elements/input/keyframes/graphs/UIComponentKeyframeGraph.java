@@ -202,13 +202,13 @@ public abstract class UIComponentKeyframeGraph extends UIKeyframeGraph
 
             value = factory.copy(sampled == null ? segment.createInterpolated() : sampled);
         }
-        else if (this.sheet.property != null)
-        {
-            value = factory.copy(this.sheet.property.get());
-        }
         else if (this.sheet.seed != null)
         {
             value = factory.copy(this.sheet.seed.get());
+        }
+        else if (this.sheet.property != null)
+        {
+            value = factory.copy(this.sheet.property.get());
         }
         else
         {
@@ -228,16 +228,14 @@ public abstract class UIComponentKeyframeGraph extends UIKeyframeGraph
     }
 
     @Override
-    public void setValue(Object value, boolean unmergeable)
+    public void setValue(Keyframe selected, Object value, boolean unmergeable)
     {
         if (!(value instanceof Number number))
         {
-            super.setValue(value, unmergeable);
+            super.setValue(selected, value, unmergeable);
 
             return;
         }
-
-        Keyframe selected = this.getSelected();
 
         if (selected == null)
         {
