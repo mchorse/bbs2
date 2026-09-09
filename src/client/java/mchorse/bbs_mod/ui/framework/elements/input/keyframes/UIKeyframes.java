@@ -1950,7 +1950,7 @@ public class UIKeyframes extends UIElement
             this.dragging = 0;
             this.draggingData = pair;
 
-            if (pair != null && (pair.b == KeyframeType.LEFT_HANDLE || pair.b == KeyframeType.RIGHT_HANDLE))
+            if (pair != null)
             {
                 found = pair.a;
             }
@@ -2191,14 +2191,7 @@ public class UIKeyframes extends UIElement
         }
         else if (this.dragging == 1 && this.draggingData != null && (this.draggingData.b == KeyframeType.REGULAR || this.draggingData.b == KeyframeType.SUMMARY))
         {
-            /* The drag anchors on the first selected keyframe (see setTick), so its
-             * moved distance is the whole selection's offset */
-            Keyframe anchor = this.currentGraph.getSelected();
-
-            if (anchor != null)
-            {
-                label = formatSigned(anchor.getTick() - this.originalT);
-            }
+            label = formatSigned(this.draggingData.a.getTick() - this.originalT);
         }
         else if (this.dragging == -1 && !this.selecting && this.graphArea.isInside(context) && Window.isAltPressed() && !Window.isShiftPressed())
         {

@@ -958,7 +958,7 @@ public class UIKeyframeDopeSheet implements IUIKeyframeGraph
             tick = Math.round(this.keyframes.fromGraphX(context.mouseX) - offset);
         }
 
-        this.setTick(tick, false);
+        this.moveSelectedBy(tick - type.a.getTick(), false);
         this.keyframes.triggerChange();
     }
 

@@ -470,8 +470,8 @@ public class UIKeyframeGraph implements IUIKeyframeGraph
                 fx = Math.round(this.keyframes.fromGraphX(context.mouseX) - offsetX);
             }
 
-            this.setTick(fx, false);
-            this.setValue(fy, false);
+            this.moveSelectedBy(fx - keyframe.getTick(), false);
+            this.setValue(keyframe, fy, false);
         }
         else if (type.b == KeyframeType.LEFT_HANDLE)
         {

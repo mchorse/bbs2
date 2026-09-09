@@ -340,7 +340,11 @@ public interface IUIKeyframeGraph
 
     public default void setValue(Object value, boolean unmergeable)
     {
-        Keyframe selected = this.getSelected();
+        this.setValue(this.getSelected(), value, unmergeable);
+    }
+
+    public default void setValue(Keyframe selected, Object value, boolean unmergeable)
+    {
         IKeyframeFactory factory = selected.getFactory();
         Object keyframe = factory.copy(selected.getValue());
 
