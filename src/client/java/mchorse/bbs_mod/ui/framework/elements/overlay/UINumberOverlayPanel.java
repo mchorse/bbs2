@@ -33,7 +33,7 @@ public class UINumberOverlayPanel extends UIMessageBarOverlayPanel
     @Override
     public void applyDefaultSize()
     {
-        this.w(280).h(110);
+        this.w(280);
     }
 
     @Override

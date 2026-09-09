@@ -5,11 +5,13 @@ import mchorse.bbs_mod.graphics.window.Window;
 import mchorse.bbs_mod.l10n.keys.IKey;
 import mchorse.bbs_mod.ui.Keys;
 import mchorse.bbs_mod.ui.framework.UIContext;
+import mchorse.bbs_mod.ui.framework.elements.IUIElement;
 import mchorse.bbs_mod.ui.framework.elements.UIElement;
 import mchorse.bbs_mod.ui.framework.elements.buttons.UIIcon;
 import mchorse.bbs_mod.ui.framework.elements.events.UIOverlayCloseEvent;
 import mchorse.bbs_mod.ui.framework.elements.utils.EventPropagation;
 import mchorse.bbs_mod.ui.framework.elements.utils.UILabel;
+import mchorse.bbs_mod.ui.framework.elements.utils.UIText;
 import mchorse.bbs_mod.ui.help.IUIHelpBlocker;
 import mchorse.bbs_mod.ui.utils.UI;
 import mchorse.bbs_mod.ui.utils.icons.Icons;
@@ -62,6 +64,49 @@ public class UIOverlayPanel extends UIElement implements IUIHelpBlocker
     public void applyDefaultSize()
     {
         this.wh(0.5F, 0.5F);
+    }
+
+    /**
+     * Fits a top-anchored message above controls anchored to the content's bottom.
+     * Call after laying out the children so wrapped text and control sizes are available.
+     */
+    protected void fitMessageHeight(UIText message)
+    {
+        if (this.content.area.w <= 0)
+        {
+            return;
+        }
+
+        int controlsTop = this.content.area.ey();
+
+        for (IUIElement child : this.content.getChildren())
+        {
+            if (child instanceof UIElement element && element != message && element.isVisible())
+            {
+                controlsTop = Math.min(controlsTop, element.area.y);
+            }
+        }
+
+        int messageBottom = message.isVisible() ? message.area.ey() + 12 : this.content.area.y + 6;
+        int height = messageBottom - this.area.y + this.content.area.ey() - controlsTop;
+        int iconsHeight = 0;
+
+        for (IUIElement child : this.icons.getChildren())
+        {
+            if (child instanceof UIElement element && element.isVisible())
+            {
+                iconsHeight += element.getHeightForWidth(this.icons.area.w) + element.margin.vertical();
+            }
+        }
+
+        height = Math.max(height, iconsHeight);
+
+        if (this.area.h != height)
+        {
+            this.h(height);
+
+            super.resize();
+        }
     }
 
     public void setInitialOffset(int x, int y)
@@ -153,8 +198,8 @@ public class UIOverlayPanel extends UIElement implements IUIHelpBlocker
             int lastX = this.area.x;
             int lastY = this.area.y;
 
-            this.flex.x.offset += dx;
-            this.flex.y.offset += dy;
+            this.flex.x.offset += lastX - this.flex.getX() + dx;
+            this.flex.y.offset += lastY - this.flex.getY() + dy;
 
             this.getParent().resize();
 

@@ -7,6 +7,8 @@ public class UIMessageOverlayPanel extends UIOverlayPanel
 {
     public UIText message;
 
+    protected boolean autoHeight = true;
+
     public UIMessageOverlayPanel(IKey title, IKey message)
     {
         super(title);
@@ -15,5 +17,27 @@ public class UIMessageOverlayPanel extends UIOverlayPanel
         this.message.relative(this.content).x(0.5F).y(12).w(0.7F).anchorX(0.5F);
 
         this.content.add(this.message);
+    }
+
+    @Override
+    public void applyDefaultSize()
+    {
+        super.applyDefaultSize();
+
+        if (this.autoHeight)
+        {
+            this.w(280);
+        }
+    }
+
+    @Override
+    public void resize()
+    {
+        super.resize();
+
+        if (this.autoHeight)
+        {
+            this.fitMessageHeight(this.message);
+        }
     }
 }
