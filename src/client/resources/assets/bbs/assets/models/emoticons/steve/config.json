@@ -21,7 +21,6 @@
 		}
 	],
 	"bones": {
-		"body": {"hidden": true},
 		"misc_bone_1": {"hidden": true},
 		"misc_bone_2": {"hidden": true},
 		"misc_bone_3": {"hidden": true},
