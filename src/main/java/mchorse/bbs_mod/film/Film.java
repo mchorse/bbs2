@@ -149,6 +149,7 @@ public class Film extends ValueGroup
 
         super.fromData(data);
 
+        FilmLegacy.migratePostProcessing(this, data);
         FilmLegacy.migrate(this, data);
     }
 }

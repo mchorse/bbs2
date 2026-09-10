@@ -24,6 +24,8 @@ import net.minecraft.client.network.ClientPlayerEntity;
 import java.util.function.Consumer;
 public class UIFilmPropertiesPanel extends UIElement
 {
+    private static final int DETAIL_MARGIN = 3;
+
     private Film film;
 
     public UIElement properties;
@@ -43,8 +45,6 @@ public class UIFilmPropertiesPanel extends UIElement
     public UITrackpad relativeZ;
 
     /* Details */
-    private static final int DETAIL_MARGIN = 3;
-
     public UITextarea<TextLine> description;
     public UILabel createdValue;
     public UILabel timeValue;
@@ -53,11 +53,7 @@ public class UIFilmPropertiesPanel extends UIElement
 
     public UIFilmPropertiesPanel()
     {
-        this.properties = UI.scrollView(UIConstants.MARGIN, UIConstants.SCROLL_PADDING,
-            this.createDetailsSection(),
-            this.createRelativeSection(),
-            this.createPlayerSection()
-        );
+        this.properties = UI.scrollView(UIConstants.MARGIN, UIConstants.SCROLL_PADDING, this.createDetailsSection(), this.createRelativeSection(), this.createPlayerSection());
 
         this.properties.full(this);
         this.add(this.properties);

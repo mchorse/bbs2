@@ -18,6 +18,7 @@ public class BBSShaders
     private static ShaderProgram multiLink;
     private static ShaderProgram subtitles;
     private static ShaderProgram selection;
+    private static ShaderProgram filmColor;
 
     private static ShaderProgram pickerPreview;
     private static ShaderProgram pickerBillboard;
@@ -33,9 +34,13 @@ public class BBSShaders
 
     public static void setup()
     {
+        BBSRendering.closePostProcessing();
+
         if (model != null) model.close();
         if (subtitles != null) subtitles.close();
         if (selection != null) selection.close();
+        if (filmColor != null) filmColor.close();
+        filmColor = null;
 
         if (pickerPreview != null) pickerPreview.close();
         if (pickerBillboard != null) pickerBillboard.close();
@@ -52,6 +57,7 @@ public class BBSShaders
             multiLink = new ShaderProgram(factory, "multilink", VertexFormats.POSITION_TEXTURE_COLOR);
             subtitles = new ShaderProgram(factory, "subtitles", VertexFormats.POSITION_TEXTURE_COLOR);
             selection = new ShaderProgram(factory, "selection", VertexFormats.POSITION_TEXTURE_COLOR);
+            filmColor = new ShaderProgram(factory, "film_color", VertexFormats.POSITION_TEXTURE);
 
             pickerPreview = new ShaderProgram(factory, "picker_preview", VertexFormats.POSITION_TEXTURE_COLOR);
             pickerBillboard = new ShaderProgram(factory, "picker_billboard", VertexFormats.POSITION_COLOR_TEXTURE_OVERLAY_LIGHT_NORMAL);
@@ -84,6 +90,11 @@ public class BBSShaders
     public static ShaderProgram getSelectionProgram()
     {
         return selection;
+    }
+
+    public static ShaderProgram getFilmColorProgram()
+    {
+        return filmColor;
     }
 
     public static ShaderProgram getPickerPreviewProgram()
