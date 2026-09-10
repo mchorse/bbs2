@@ -27,14 +27,15 @@ import mchorse.bbs_mod.ui.film.utils.UICameraUtils;
 import mchorse.bbs_mod.ui.framework.UIBaseMenu;
 import mchorse.bbs_mod.ui.framework.UIContext;
 import mchorse.bbs_mod.ui.framework.elements.UIElement;
+import mchorse.bbs_mod.ui.framework.elements.UIScrollView;
 import mchorse.bbs_mod.ui.framework.elements.buttons.UIIcon;
 import mchorse.bbs_mod.ui.framework.elements.context.UISearchListContextMenu;
 import mchorse.bbs_mod.ui.framework.elements.overlay.UIMessageFolderOverlayPanel;
 import mchorse.bbs_mod.ui.framework.elements.overlay.UIMessageOverlayPanel;
 import mchorse.bbs_mod.ui.framework.elements.overlay.UIOverlay;
-import mchorse.bbs_mod.ui.framework.elements.utils.EventPropagation;
 import mchorse.bbs_mod.ui.utility.UIFFMpegOverlayPanel;
 import mchorse.bbs_mod.ui.utils.Area;
+import mchorse.bbs_mod.ui.utils.ScrollDirection;
 import mchorse.bbs_mod.ui.utils.UI;
 import mchorse.bbs_mod.ui.utils.UIUtils;
 import mchorse.bbs_mod.ui.utils.icons.Icons;
@@ -64,6 +65,7 @@ public class UIFilmPreview extends UIElement
 {
     private List<AudioClip> clips = new ArrayList<>();
     private UIFilmPanel panel;
+    private UIScrollView iconBar;
 
     public UIElement icons;
 
@@ -85,7 +87,10 @@ public class UIFilmPreview extends UIElement
 
         this.icons = UI.row(0, 0);
         this.icons.row().resize();
-        this.icons.relative(this).x(0.5F).y(1F).anchor(0.5F, 1F);
+        this.iconBar = new UIScrollView(ScrollDirection.HORIZONTAL);
+        this.iconBar.relative(this).x(0.5F).y(1F).anchor(0.5F, 1F).column(0).scroll();
+        this.iconBar.scroll.cancelScrolling().noScrollbar();
+        this.iconBar.add(this.icons);
 
         /* Preview buttons */
         this.onionSkin = new UIIcon(Icons.ONION_SKIN, (b) -> this.openOnionSkin());
@@ -265,7 +270,7 @@ public class UIFilmPreview extends UIElement
             this.icons.add(this.shaders);
         }
 
-        this.add(this.icons);
+        this.add(this.iconBar);
     }
 
     private void pickShaderPack()
@@ -356,6 +361,14 @@ public class UIFilmPreview extends UIElement
     }
 
     @Override
+    protected void afterResizeApplied()
+    {
+        super.afterResizeApplied();
+
+        this.iconBar.wh(Math.max(0, Math.min(this.area.w, this.icons.getFlex().getW())), this.icons.getFlex().getH());
+    }
+
+    @Override
     protected boolean subMouseClicked(UIContext context)
     {
         Area area = this.getViewport();
@@ -436,16 +449,6 @@ public class UIFilmPreview extends UIElement
             }
         }
 
-        /* Current window resolution label (bottom-right, same style as replay name) */
-        int resW = BBSRendering.getVideoWidth();
-        int resH = BBSRendering.getVideoHeight();
-        String resLabel = resW + " × " + resH;
-        int resLabelW = context.batcher.getFont().getWidth(resLabel);
-        int resLabelH = context.batcher.getFont().getHeight();
-        int resX = area.ex() - 4;
-        int resY = area.ey() - resLabelH - 5;
-        context.batcher.textCard(resLabel, resX - resLabelW, resY, Colors.WHITE, Colors.A50);
-
         this.panel.getController().renderHUD(context, area);
 
         if (this.panel.isReplayMode() && BBSSettings.audioWaveformVisibleInPreview.get())
@@ -477,34 +480,57 @@ public class UIFilmPreview extends UIElement
             }
         }
 
-        Area a = this.icons.area;
+        context.batcher.clip(this.area, context);
+
+        Area a = this.iconBar.area;
 
         /* Render icon bar */
         int barShade = Colors.A50;
         context.batcher.gradientVBox(a.x, a.y, a.ex(), a.ey(), 0, barShade);
 
+        int resW = BBSRendering.getVideoWidth();
+        int resH = BBSRendering.getVideoHeight();
+        String resLabel = resW + " × " + resH;
+        int resLabelW = context.batcher.getFont().getWidth(resLabel);
+        int resLabelH = context.batcher.getFont().getHeight();
+        int resX = area.ex() - 4;
+        int resY = area.ey() - resLabelH - 5;
+        boolean resolutionAboveIcons = resX - resLabelW - 3 < a.ex()
+            && resX + 2 > a.x
+            && resY - 3 < a.ey()
+            && resY + resLabelH + 3 > a.y;
+
+        if (resolutionAboveIcons)
+        {
+            resX = a.ex() - 4;
+            resY = a.y - resLabelH - 5;
+        }
+
+        context.batcher.textCard(resLabel, resX - resLabelW, resY, Colors.WHITE, Colors.A50);
+
+        int hintY = resolutionAboveIcons ? resY - 3 : a.y;
+
         if (this.panel.getController().isControlling())
         {
-            this.renderModeHint(context, UIKeys.FILM_CONTROLLER_CONTROL_MODE_TOOLTIP, Keys.FILM_CONTROLLER_TOGGLE_CONTROL.getMainKey());
+            this.renderModeHint(context, UIKeys.FILM_CONTROLLER_CONTROL_MODE_TOOLTIP, Keys.FILM_CONTROLLER_TOGGLE_CONTROL.getMainKey(), hintY);
         }
         else if (this.panel.isFlying())
         {
-            this.renderModeHint(context, UIKeys.FILM_CONTROLLER_FLIGHT_MODE_TOOLTIP, Keys.FLIGHT.getMainKey());
+            this.renderModeHint(context, UIKeys.FILM_CONTROLLER_FLIGHT_MODE_TOOLTIP, Keys.FLIGHT.getMainKey(), hintY);
         }
 
-        context.batcher.clip(this.area, context);
         super.render(context);
         context.batcher.unclip(context);
     }
 
-    private void renderModeHint(UIContext context, IKey tooltip, int key)
+    private void renderModeHint(UIContext context, IKey tooltip, int key, int y)
     {
-        Area a = this.icons.area;
+        Area a = this.iconBar.area;
         String s = tooltip.format(KeyCodes.getName(key)).get();
         int w = context.batcher.getFont().getWidth(s);
         int height = context.batcher.getFont().getHeight();
 
-        context.batcher.textCard(s, a.mx(w), a.y - height - 5);
+        context.batcher.textCard(s, a.mx(w), y - height - 5);
     }
 
     private void renderCursor(UIContext context)
