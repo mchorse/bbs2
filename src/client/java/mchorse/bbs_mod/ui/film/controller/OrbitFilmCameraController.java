@@ -671,7 +671,7 @@ public class OrbitFilmCameraController implements ICameraController
                 Replay replay = film.replays.getList().get(entry.getKey());
                 float delta = this.controller.isPlaying() ? transition : 0F;
 
-                replay.applyAnimation(form, replay.getTick(this.controller.panel.getCursor()) + delta);
+                replay.applyAnimation(form, this.controller.panel.getCursor() + delta);
 
                 UIFilmFormEditor editor = this.controller.panel.getActiveFormEditor();
 

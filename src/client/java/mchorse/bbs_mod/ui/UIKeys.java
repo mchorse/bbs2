@@ -409,7 +409,12 @@ public class UIKeys
     public static final IKey FILM_REPLAY_CONTEXT_ADD = L10n.lang("bbs.ui.film.replay.context.add");
     public static final IKey FILM_REPLAY_CONTEXT_ANIMATION_TO_KEYFRAMES = L10n.lang("bbs.ui.film.replay.context.animation_to_keyframes");
     public static final IKey FILM_REPLAY_CONTEXT_MOVE_HERE = L10n.lang("bbs.ui.film.replay.context.move_here");
+    public static final IKey FILM_REPLAY_CONTEXT_PASTE_CURSOR_TICK = L10n.lang("bbs.ui.film.replay.context.paste_cursor_tick");
     public static final IKey FILM_REPLAY_FP = L10n.lang("bbs.ui.film.replay.fp");
+    public static final IKey FILM_REPLAY_ENABLED_REGION = L10n.lang("bbs.ui.film.replay.enabled_region");
+    public static final IKey FILM_REPLAY_ENABLED_REGION_TOOLTIP = L10n.lang("bbs.ui.film.replay.enabled_region-tooltip");
+    public static final IKey FILM_REPLAY_ENABLED_START = L10n.lang("bbs.ui.film.replay.enabled_start");
+    public static final IKey FILM_REPLAY_ENABLED_END = L10n.lang("bbs.ui.film.replay.enabled_end");
     public static final IKey FILM_REPLAY_LABEL = L10n.lang("bbs.ui.film.replay.label");
     public static final IKey FILM_REPLAY_LOOPING_TOOLTIP = L10n.lang("bbs.ui.film.replay.looping-tooltip");
     public static final IKey FILM_REPLAY_NAME_TAG = L10n.lang("bbs.ui.film.replay.name_tag");
