@@ -17,7 +17,9 @@ import mchorse.bbs_mod.utils.watchdog.WatchDogEvent;
 import java.io.InputStream;
 import java.nio.file.Path;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.Map;
+import java.util.Set;
 
 public class TextureManager implements IWatchDogListener
 {
@@ -123,7 +125,7 @@ public class TextureManager implements IWatchDogListener
     {
         Texture texture = this.textures.remove(link);
 
-        if (texture != null)
+        if (texture != null && texture != this.error)
         {
             texture.delete();
         }
@@ -293,18 +295,24 @@ public class TextureManager implements IWatchDogListener
 
     public void delete()
     {
-        for (Texture texture : this.textures.values())
+        Set<Texture> textures = new HashSet<>(this.textures.values());
+        Set<AnimatedTexture> animatedTextures = new HashSet<>(this.animatedTextures.values());
+
+        /* Iris can delete companion textures through this manager while a texture is released. */
+        this.textures.clear();
+        this.animatedTextures.clear();
+        textures.remove(this.error);
+
+        for (Texture texture : textures)
         {
             texture.delete();
         }
 
-        for (AnimatedTexture animatedTexture : this.animatedTextures.values())
+        for (AnimatedTexture animatedTexture : animatedTextures)
         {
             animatedTexture.delete();
         }
 
-        this.textures.clear();
-        this.animatedTextures.clear();
         this.extruder.deleteAll();
     }
 
@@ -332,20 +340,7 @@ public class TextureManager implements IWatchDogListener
             link = new Link(link.source, StringUtils.removeExtension(link.path));
         }
 
-        Texture texture = this.textures.remove(link);
-
-        if (texture != null)
-        {
-            texture.delete();
-        }
-
-        AnimatedTexture remove = this.animatedTextures.remove(link);
-
-        if (remove != null)
-        {
-            remove.delete();
-        }
-
+        this.delete(link);
         this.extruder.delete(link);
     }
 }
