@@ -18,6 +18,7 @@ public class UIGeneralFormPanel extends UIFormPanel<Form>
     public UIKeybind hotkey;
 
     public UIToggle visible;
+    public UIToggle pickable;
 
     public UIToggle lighting;
     public UIToggle shaderShadow;
@@ -48,6 +49,9 @@ public class UIGeneralFormPanel extends UIFormPanel<Form>
 
         this.visible = new UIToggle(UIKeys.FORMS_EDITORS_GENERAL_VISIBLE, (b) -> this.setValue(this.form.visible, b.getValue()));
         this.animate(this.visible, () -> this.form.visible);
+        this.pickable = new UIToggle(UIKeys.FORMS_EDITORS_GENERAL_PICKABLE, (b) -> this.setValue(this.form.pickable, b.getValue()));
+        this.pickable.tooltip(UIKeys.FORMS_EDITORS_GENERAL_PICKABLE_TOOLTIP);
+        this.animate(this.pickable, () -> this.form.pickable);
         this.lighting = new UIToggle(UIKeys.FORMS_EDITORS_GENERAL_LIGHTING, (b) -> this.setValue(this.form.lighting, b.getValue() ? 1F : 0F));
         this.lighting.tooltip(UIKeys.FORMS_EDITORS_GENERAL_LIGHTING_TOOLTIP);
         this.animate(this.lighting, () -> this.form.lighting, () -> false, (value) -> this.lighting.setValue(value.floatValue() > 0F));
@@ -83,12 +87,7 @@ public class UIGeneralFormPanel extends UIFormPanel<Form>
         UISection display = new UISection(UIKeys.FORMS_EDITORS_GENERAL_SECTION_DISPLAY);
 
         display.setExpanded(false);
-        display.fields.add(
-            UI.label(UIKeys.FORMS_EDITORS_GENERAL_DISPLAY), this.name,
-            this.hotkey, this.visible,
-            this.lighting, this.shaderShadow, this.additiveColor,
-            UI.label(UIKeys.FORMS_EDITORS_GENERAL_UI_SCALE), this.uiScale
-        );
+        display.fields.add(UI.label(UIKeys.FORMS_EDITORS_GENERAL_DISPLAY), this.name, this.hotkey, this.visible, this.pickable, this.lighting, this.shaderShadow, this.additiveColor, UI.label(UIKeys.FORMS_EDITORS_GENERAL_UI_SCALE), this.uiScale);
         display.rememberAs("form_general_display");
 
         UISection transform = new UISection(UIKeys.FORMS_EDITORS_GENERAL_SECTION_TRANSFORM);
