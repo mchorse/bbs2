@@ -709,7 +709,7 @@ public abstract class BaseFilmController
             if (replay.enabled.get())
             {
                 World world = MinecraftClient.getInstance().world;
-                IEntity entity = new StubEntity(world);
+                IEntity entity = new ReplayEntity(world, replay);
                 int ticks = replay.getTick(this.getTick());
 
                 entity.setForm(this.getEntityForm(replay));
@@ -1285,6 +1285,26 @@ public abstract class BaseFilmController
 
     public void shutdown()
     {}
+
+    private class ReplayEntity extends StubEntity
+    {
+        private final Replay replay;
+
+        public ReplayEntity(World world, Replay replay)
+        {
+            super(world);
+
+            this.replay = replay;
+        }
+
+        @Override
+        public boolean isVisible(float transition)
+        {
+            BaseFilmController controller = BaseFilmController.this;
+
+            return this.replay.isEnabled(controller.getTick() + controller.getTransition(this, transition));
+        }
+    }
 
     public static enum UpdateMode
     {

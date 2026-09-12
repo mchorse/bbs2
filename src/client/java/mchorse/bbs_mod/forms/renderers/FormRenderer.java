@@ -102,6 +102,11 @@ public abstract class FormRenderer <T extends Form>
 
     public final void render(FormRenderingContext context)
     {
+        if (!context.ui && context.entity != null && !context.entity.isVisible(context.transition))
+        {
+            return;
+        }
+
         if (!this.form.shaderShadow.get() && BBSRendering.isIrisShadowPass())
         {
             return;
