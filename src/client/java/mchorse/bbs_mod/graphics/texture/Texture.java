@@ -20,6 +20,7 @@ public class Texture
     public int height;
 
     private boolean mipmap;
+    private boolean mipmapEnabled;
 
     private AnimatedTexture parent;
     private TextureFormat format = TextureFormat.RGBA_U8;
@@ -80,6 +81,11 @@ public class Texture
         return this.mipmap;
     }
 
+    public boolean isMipmapEnabled()
+    {
+        return this.mipmapEnabled;
+    }
+
     public boolean isValid()
     {
         return this.id >= 0;
@@ -124,22 +130,25 @@ public class Texture
 
     public void setFilterMipmap(boolean linear, boolean mipmap)
     {
-        this.setFilter(linear ? TextureFilter.LINEAR : TextureFilter.NEAREST);
+        this.mipmapEnabled = mipmap;
+        this.setParameter(GL30.GL_TEXTURE_MAX_LEVEL, mipmap ? 4 : 0);
 
-        if (!this.isMipmap())
+        if (mipmap && !this.isMipmap())
         {
             this.generateMipmap();
         }
 
-        this.setParameter(GL30.GL_TEXTURE_MAX_LEVEL, mipmap ? 4 : 0);
+        this.setFilter(linear ? TextureFilter.LINEAR : TextureFilter.NEAREST);
     }
 
     public void setFilter(TextureFilter filter)
     {
         this.filter = filter;
 
+        int minFilter = this.mipmapEnabled ? (filter.isLinear() ? GL30.GL_LINEAR_MIPMAP_NEAREST : GL30.GL_NEAREST_MIPMAP_NEAREST) : filter.gl;
+
         this.setParameter(GlConst.GL_TEXTURE_MAG_FILTER, filter.gl);
-        this.setParameter(GlConst.GL_TEXTURE_MIN_FILTER, filter.gl);
+        this.setParameter(GlConst.GL_TEXTURE_MIN_FILTER, minFilter);
     }
 
     public void setWrap(TextureWrap wrap)
