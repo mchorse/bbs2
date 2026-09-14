@@ -143,14 +143,14 @@ public class BBSRendering
         File movies = new File(BBSMod.getSettingsFolder().getParentFile(), "movies");
         File exportPath = new File(BBSSettings.videoExportPath.get());
 
-        if (exportPath.isDirectory())
+        if (!exportPath.getPath().isEmpty() && exportPath.isDirectory())
         {
             movies = exportPath;
         }
 
         movies.mkdirs();
 
-        return movies;
+        return movies.getAbsoluteFile();
     }
 
     public static boolean canReplaceFramebuffer()

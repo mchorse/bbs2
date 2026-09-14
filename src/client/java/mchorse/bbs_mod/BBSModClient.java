@@ -87,6 +87,7 @@ import net.minecraft.client.util.Window;
 import net.minecraft.client.util.math.MatrixStack;
 import net.minecraft.entity.EquipmentSlot;
 import net.minecraft.item.ItemStack;
+import net.minecraft.text.Text;
 import net.minecraft.util.Hand;
 import org.lwjgl.glfw.GLFW;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
@@ -837,7 +838,11 @@ public class BBSModClient implements ClientModInitializer
         playFilmAndRecordFilmId = film.getId();
 
         this.applyWorldExportWindowSize(videoSize);
-        this.startVideoRecording(videoSize.width, videoSize.height, true);
+
+        if (!this.startVideoRecording(videoSize.width, videoSize.height, true))
+        {
+            return;
+        }
 
         Films.playFilm(film.getId(), false);
         getFilms().setStopVideoRecordingWhenFilmFinished(film.getId());
@@ -850,10 +855,7 @@ public class BBSModClient implements ClientModInitializer
 
         if (delayMs <= 0L)
         {
-            videoRecorder.startRecording(null, BBSRendering.getTexture().id, width, height);
-            BBSRendering.setCustomSize(videoRecorder.isRecording(), width, height);
-
-            return false;
+            return this.beginVideoRecording(width, height);
         }
 
         this.clearPendingVideoRecording();
@@ -867,6 +869,28 @@ public class BBSModClient implements ClientModInitializer
         BBSRendering.setCustomSize(true, width, height);
 
         return true;
+    }
+
+    private boolean beginVideoRecording(int width, int height)
+    {
+        try
+        {
+            videoRecorder.startRecording(null, BBSRendering.getTexture().id, width, height);
+            BBSRendering.setCustomSize(videoRecorder.isRecording(), width, height);
+
+            return true;
+        }
+        catch (Exception e)
+        {
+            e.printStackTrace();
+            this.stopPlayFilmAndRecordSession(true);
+
+            String message = e.getMessage();
+
+            MinecraftClient.getInstance().inGameHud.getChatHud().addMessage(Text.literal(UIKeys.GENERAL_ERROR.get() + ": " + (message == null ? e.toString() : message)));
+
+            return false;
+        }
     }
 
     private void updatePendingVideoRecording()
@@ -897,13 +921,10 @@ public class BBSModClient implements ClientModInitializer
 
         this.clearPendingVideoRecording();
 
-        if (previousState == PendingVideoExportState.FILM_DELAY_PAUSED)
+        if (this.beginVideoRecording(width, height) && previousState == PendingVideoExportState.FILM_DELAY_PAUSED)
         {
             this.resumePlayFilmAndRecordAfterDelay();
         }
-
-        videoRecorder.startRecording(null, BBSRendering.getTexture().id, width, height);
-        BBSRendering.setCustomSize(videoRecorder.isRecording(), width, height);
     }
 
     private boolean pausePlayFilmAndRecordAfterFirstTick()

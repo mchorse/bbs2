@@ -22,7 +22,6 @@ import java.nio.ByteBuffer;
 import java.nio.channels.Channels;
 import java.nio.channels.WritableByteChannel;
 import java.nio.file.Path;
-import java.nio.file.Paths;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
@@ -49,6 +48,9 @@ public class VideoRecorder
      */
     public volatile int serverReadyTicks;
 
+    private int[] pbos;
+    private int pboIndex;
+
     public boolean isRecording()
     {
         return this.recording;
@@ -59,10 +61,7 @@ public class VideoRecorder
         return this.counter;
     }
 
-    private int[] pbos;
-    private int pboIndex;
-
-    public void startRecording(File audioFile, int textureId, int width, int height)
+    public void startRecording(File audioFile, int textureId, int width, int height) throws IOException
     {
         if (this.recording)
         {
@@ -71,13 +70,7 @@ public class VideoRecorder
 
         this.counter = 0;
         this.textureId = textureId;
-
-        int size = width * height * 3;
-
-        if (this.buffer == null)
-        {
-            this.buffer = MemoryUtil.memAlloc(size);
-        }
+        this.serverTicks = this.lastServerTicks = this.serverReadyTicks = 0;
 
         try
         {
@@ -85,7 +78,7 @@ public class VideoRecorder
 
             movies.mkdirs();
 
-            Path path = Paths.get(movies.toString());
+            Path path = movies.toPath();
             String movieName = StringUtils.createTimestampFilename();
             String params = audioFile == null
                 ? BBSSettings.videoArguments.get()
@@ -119,6 +112,24 @@ public class VideoRecorder
 
             System.out.println("Recording video with following arguments: " + args);
 
+            ProcessBuilder builder = new ProcessBuilder(args);
+            File log = path.resolve(movieName.concat(".log")).toFile();
+
+            if (!BBSSettings.videoEncoderLog.get())
+            {
+                log = BBSMod.getSettingsPath("video.log");
+            }
+
+            builder.directory(movies);
+            builder.redirectErrorStream(true);
+            builder.redirectOutput(log);
+
+            this.process = builder.start();
+
+            int size = width * height * 3;
+
+            this.buffer = MemoryUtil.memAlloc(size);
+
             if (OS.CURRENT == OS.MACOS)
             {
                 this.pbos = null;
@@ -139,21 +150,7 @@ public class VideoRecorder
                 GL30.glBindBuffer(GL30.GL_PIXEL_PACK_BUFFER, 0);
             }
 
-            ProcessBuilder builder = new ProcessBuilder(args);
-            File log = path.resolve(movieName.concat(".log")).toFile();
-
-            if (!BBSSettings.videoEncoderLog.get())
-            {
-                log = BBSMod.getSettingsPath("video.log");
-            }
-
-            builder.directory(path.toFile());
-            builder.redirectErrorStream(true);
-            builder.redirectOutput(log);
-
-            this.process = builder.start();
-
-            /**
+            /*
              * Java wraps the process output stream into a BufferedOutputStream,
              *
              * but its little buffer is just slowing everything down with the
@@ -182,12 +179,12 @@ public class VideoRecorder
 
             UIUtils.playClick(2F);
         }
-        catch (Exception e)
+        catch (IOException | RuntimeException e)
         {
-            e.printStackTrace();
-        }
+            this.releaseResources(false);
 
-        this.serverTicks = this.lastServerTicks = this.serverReadyTicks = 0;
+            throw e;
+        }
     }
 
     public void stopRecording()
@@ -196,6 +193,25 @@ public class VideoRecorder
         {
             return;
         }
+
+        this.releaseResources(true);
+
+        if (BBSSettings.videoPlaySoundAfterExport.get())
+        {
+            MinecraftClient.getInstance().getSoundManager().play(PositionedSoundInstance.master(SoundEvents.BLOCK_BELL_USE, 1F));
+        }
+
+        if (BBSSettings.videoOpenFolderAfterExport.get())
+        {
+            File folder = BBSRendering.getVideoFolder();
+            MinecraftClient.getInstance().execute(() -> UIUtils.openFolder(folder));
+        }
+    }
+
+    private void releaseResources(boolean finish)
+    {
+        this.recording = false;
+        this.serverTicks = this.lastServerTicks = this.serverReadyTicks = 0;
 
         if (this.pbos != null)
         {
@@ -221,43 +237,37 @@ public class VideoRecorder
             {
                 this.channel.close();
             }
-
-            this.channel = null;
         }
         catch (IOException ex)
         {
             ex.printStackTrace();
         }
+        finally
+        {
+            this.channel = null;
+        }
 
         try
         {
-            if (this.process != null)
+            if (finish && this.process != null)
             {
                 this.process.waitFor(1, TimeUnit.MINUTES);
+            }
+        }
+        catch (InterruptedException ex)
+        {
+            Thread.currentThread().interrupt();
+            ex.printStackTrace();
+        }
+        finally
+        {
+            if (this.process != null)
+            {
                 this.process.destroy();
             }
 
             this.process = null;
         }
-        catch (InterruptedException ex)
-        {
-            ex.printStackTrace();
-        }
-
-        this.recording = false;
-
-        if (BBSSettings.videoPlaySoundAfterExport.get())
-        {
-            MinecraftClient.getInstance().getSoundManager().play(PositionedSoundInstance.master(SoundEvents.BLOCK_BELL_USE, 1F));
-        }
-
-        if (BBSSettings.videoOpenFolderAfterExport.get())
-        {
-            File folder = BBSRendering.getVideoFolder();
-            MinecraftClient.getInstance().execute(() -> UIUtils.openFolder(folder));
-        }
-
-        this.serverTicks = this.lastServerTicks = this.serverReadyTicks = 0;
     }
 
     /**
