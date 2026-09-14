@@ -1,6 +1,5 @@
 package mchorse.bbs_mod.film;
 
-import mchorse.bbs_mod.camera.clips.misc.FilterClip;
 import mchorse.bbs_mod.camera.clips.overwrite.MovementClip;
 import mchorse.bbs_mod.camera.data.Position;
 import mchorse.bbs_mod.data.types.BaseType;
@@ -89,29 +88,6 @@ public class FilmLegacy
         {
             migrateReplay(replays.get(i), replaysData.get(i));
         }
-    }
-
-    public static void migratePostProcessing(Film film, BaseType data)
-    {
-        if (!BaseType.isMap(data) || !data.asMap().has("post_processing"))
-        {
-            return;
-        }
-
-        MapType processing = data.asMap().getMap("post_processing");
-
-        if (processing.getList("filters").isEmpty())
-        {
-            return;
-        }
-
-        FilterClip clip = new FilterClip();
-
-        clip.filters.fromData(processing.get("filters"));
-        clip.enabled.set(processing.getBool("enabled", true));
-        clip.duration.set(Math.max(film.camera.calculateDuration(), 1));
-        clip.layer.set(film.camera.findFreeLayer(clip));
-        film.camera.addClip(clip);
     }
 
     private static void migrateReplay(Replay replay, BaseType replayData)
