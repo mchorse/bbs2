@@ -56,9 +56,16 @@ public class UIUtilityOverlayPanel extends UIOverlayPanel
         this.view = UI.scrollView(5, 10, 140);
         this.view.full(this.content);
 
-        UIButton openGameDirectory = new UIButton(UIKeys.UTILITY_OPEN_GAME_FOLDER, (b) -> this.openFolder(BBSMod.getGameFolder()));
-        UIButton openAudioDirectory = new UIButton(UIKeys.UTILITY_OPEN_AUDIO_FOLDER, (b) -> this.openFolder(BBSMod.getAudioFolder()));
-        UIButton openModelsDirectory = new UIButton(UIKeys.UTILITY_OPEN_MODELS_FOLDER, (b) -> this.openFolder(BBSMod.getAssetsPath("models")));
+        UIIcon openGameDirectory = new UIIcon(Icons.FOLDER, (b) -> this.openFolder(BBSMod.getGameFolder()));
+        openGameDirectory.w(0).tooltip(UIKeys.UTILITY_OPEN_GAME_FOLDER);
+        UIIcon openAudioDirectory = new UIIcon(Icons.SOUND, (b) -> this.openFolder(BBSMod.getAudioFolder()));
+        openAudioDirectory.w(0).tooltip(UIKeys.UTILITY_OPEN_AUDIO_FOLDER);
+        UIIcon openModelsDirectory = new UIIcon(Icons.POSE, (b) -> this.openFolder(BBSMod.getAssetsPath("models")));
+        openModelsDirectory.w(0).tooltip(UIKeys.UTILITY_OPEN_MODELS_FOLDER);
+        UIIcon openScreenshotsDirectory = new UIIcon(Icons.CAMERA, (b) -> this.openFolder(BBSMod.getGamePath("config/bbs/screenshots")));
+        openScreenshotsDirectory.w(0).tooltip(UIKeys.UTILITY_OPEN_SCREENSHOTS_FOLDER);
+        UIIcon openMoviesDirectory = new UIIcon(Icons.FILM, (b) -> this.openFolder(BBSMod.getGamePath("config/bbs/movies")));
+        openMoviesDirectory.w(0).tooltip(UIKeys.UTILITY_OPEN_MOVIES_FOLDER);
 
         UIIcon textures = new UIIcon(Icons.MATERIAL, (b) ->
         {
@@ -180,7 +187,7 @@ public class UIUtilityOverlayPanel extends UIOverlayPanel
             thread.start();
         });
 
-        this.view.add(UI.label(UIKeys.UTILITY_OPEN_FOLDER), UI.row(openGameDirectory, openModelsDirectory, openAudioDirectory).marginBottom(UIConstants.SECTION_GAP));
+        this.view.add(UI.label(UIKeys.UTILITY_OPEN_FOLDER), UI.row(openGameDirectory, openModelsDirectory, openAudioDirectory, openScreenshotsDirectory, openMoviesDirectory).marginBottom(UIConstants.SECTION_GAP));
         this.view.add(UI.label(UIKeys.UTILITY_RELOAD_LABEL), UI.row(textures, language, models, sounds, terrain));
         this.view.add(defaultCommands.marginBottom(UIConstants.SECTION_GAP));
         this.view.add(UI.column(UI.label(UIKeys.UTILITY_RESIZE_WINDOW), UI.row(this.width, this.height)).marginBottom(UIConstants.SECTION_GAP));

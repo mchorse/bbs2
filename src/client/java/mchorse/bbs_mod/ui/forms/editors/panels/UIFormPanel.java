@@ -102,6 +102,13 @@ public abstract class UIFormPanel <T extends Form> extends UIElement
         return binding != null && binding.isAnimated(property);
     }
 
+    protected <V> V getValue(BaseKeyframeFactoryValue<V> property)
+    {
+        IFormFieldBinding binding = this.getFieldBinding();
+
+        return binding == null ? property.getOriginalValue() : binding.displayTarget(property);
+    }
+
     /** Whole-value edit choke point: auto-key through the binding, static set without one. */
     protected <V> void setValue(BaseKeyframeFactoryValue<V> property, V value)
     {
@@ -211,43 +218,6 @@ public abstract class UIFormPanel <T extends Form> extends UIElement
     private <V> void sync(UIElement field, Supplier<Boolean> busy, Supplier<? extends BaseKeyframeFactoryValue<? extends V>> property, Consumer<? super V> display)
     {
         field.add(new Sync<>(new FormBinding<>(property), busy, display));
-    }
-
-    private class FormBinding <V> implements IBinding<V>
-    {
-        private final Supplier<? extends BaseKeyframeFactoryValue<? extends V>> property;
-
-        public FormBinding(Supplier<? extends BaseKeyframeFactoryValue<? extends V>> property)
-        {
-            this.property = property;
-        }
-
-        @Override
-        public BaseValueBasic<?> resolve()
-        {
-            return this.property.get();
-        }
-
-        @Override
-        public V read()
-        {
-            IFormFieldBinding binding = getFieldBinding();
-            BaseKeyframeFactoryValue<? extends V> resolved = this.property.get();
-
-            return binding != null ? binding.displayTarget(resolved) : resolved.getOriginalValue();
-        }
-
-        @Override
-        public void commit(V value)
-        {
-            throw new UnsupportedOperationException("Form field commits go through the panel callbacks (setValue)");
-        }
-
-        @Override
-        public float displayTick()
-        {
-            return bindingCursor.getCursor();
-        }
     }
 
     protected UIPropTransform animate(UIPropTransform field, Supplier<? extends BaseKeyframeFactoryValue<Transform>> property)
@@ -391,5 +361,39 @@ public abstract class UIFormPanel <T extends Form> extends UIElement
     private <P extends BaseKeyframeFactoryValue<?>> Supplier<P> whenBound(Supplier<? extends P> property)
     {
         return () -> this.getFieldBinding() == null ? null : property.get();
+    }
+
+    private class FormBinding <V> implements IBinding<V>
+    {
+        private final Supplier<? extends BaseKeyframeFactoryValue<? extends V>> property;
+
+        public FormBinding(Supplier<? extends BaseKeyframeFactoryValue<? extends V>> property)
+        {
+            this.property = property;
+        }
+
+        @Override
+        public BaseValueBasic<?> resolve()
+        {
+            return this.property.get();
+        }
+
+        @Override
+        public V read()
+        {
+            return getValue(this.property.get());
+        }
+
+        @Override
+        public void commit(V value)
+        {
+            throw new UnsupportedOperationException("Form field commits go through the panel callbacks (setValue)");
+        }
+
+        @Override
+        public float displayTick()
+        {
+            return bindingCursor.getCursor();
+        }
     }
 }

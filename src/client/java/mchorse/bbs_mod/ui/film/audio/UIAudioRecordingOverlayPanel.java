@@ -23,29 +23,6 @@ public class UIAudioRecordingOverlayPanel extends UIMessageBarOverlayPanel
     private final Consumer<String> filenameCallback;
     private final Runnable confirmCallback;
 
-    public UIAudioRecordingOverlayPanel(IKey title, IKey message, Consumer<String> callback)
-    {
-        super(title, message);
-
-        this.filenameCallback = callback;
-        this.confirmCallback = null;
-        this.text = new UITextbox(null);
-        this.bar.prepend(this.text);
-
-        this.addDeviceButton();
-    }
-
-    public UIAudioRecordingOverlayPanel(IKey title, Runnable callback)
-    {
-        super(title, IKey.EMPTY);
-
-        this.filenameCallback = null;
-        this.confirmCallback = callback;
-        this.message.setVisible(false);
-
-        this.addDeviceButton();
-    }
-
     public static UIButton createDeviceButton()
     {
         if (currentDevice == null)
@@ -78,12 +55,35 @@ public class UIAudioRecordingOverlayPanel extends UIMessageBarOverlayPanel
         return button;
     }
 
+    public UIAudioRecordingOverlayPanel(IKey title, IKey message, Consumer<String> callback)
+    {
+        super(title, message);
+
+        this.filenameCallback = callback;
+        this.confirmCallback = null;
+        this.text = new UITextbox(null);
+        this.bar.prepend(this.text);
+
+        this.addDeviceButton();
+    }
+
+    public UIAudioRecordingOverlayPanel(IKey title, Runnable callback)
+    {
+        super(title, IKey.EMPTY);
+
+        this.filenameCallback = null;
+        this.confirmCallback = callback;
+        this.message.setVisible(false);
+
+        this.addDeviceButton();
+    }
+
     private void addDeviceButton()
     {
         UIButton button = createDeviceButton();
 
         button.relative(this.bar).y(-UIConstants.MARGIN).w(1F).anchorY(1F);
-        this.add(button);
+        this.content.add(button);
     }
 
     @Override
@@ -101,7 +101,7 @@ public class UIAudioRecordingOverlayPanel extends UIMessageBarOverlayPanel
     @Override
     public void applyDefaultSize()
     {
-        this.w(260).h(this.text != null ? 120 : 80);
+        this.w(260);
     }
 
     @Override

@@ -5,6 +5,7 @@ import mchorse.bbs_mod.film.replays.ReplayProperties;
 import mchorse.bbs_mod.forms.forms.Form;
 import mchorse.bbs_mod.l10n.keys.IKey;
 import mchorse.bbs_mod.settings.values.base.BaseKeyframeFactoryValue;
+import mchorse.bbs_mod.settings.values.base.BaseValueBasic;
 import mchorse.bbs_mod.settings.values.mc.ValueItemStack;
 import mchorse.bbs_mod.settings.values.numeric.ValueDouble;
 import mchorse.bbs_mod.settings.values.numeric.ValueInt;
@@ -17,6 +18,7 @@ import mchorse.bbs_mod.ui.forms.editors.panels.widgets.UIItemStack;
 import mchorse.bbs_mod.ui.framework.UIContext;
 import mchorse.bbs_mod.ui.framework.elements.UIElement;
 import mchorse.bbs_mod.ui.framework.elements.UISection;
+import mchorse.bbs_mod.ui.framework.elements.bindings.IBinding;
 import mchorse.bbs_mod.ui.framework.elements.buttons.UIButton;
 import mchorse.bbs_mod.ui.framework.elements.buttons.UIToggle;
 import mchorse.bbs_mod.ui.framework.elements.input.UIPropTransform;
@@ -25,6 +27,7 @@ import mchorse.bbs_mod.ui.utils.AnchorPickers;
 import mchorse.bbs_mod.ui.utils.GizmoDrag;
 import mchorse.bbs_mod.ui.utils.UI;
 import mchorse.bbs_mod.ui.utils.UIConstants;
+import mchorse.bbs_mod.ui.utils.icons.Icons;
 import mchorse.bbs_mod.utils.MathUtils;
 import mchorse.bbs_mod.utils.pose.Transform;
 
@@ -43,6 +46,8 @@ public class UIReplayPropertiesPanel extends UIElement
     public UITrackpad shadowOffsetY;
     public UITrackpad shadowOffsetZ;
     public UITrackpad looping;
+    public UITrackpad enabledStart;
+    public UITrackpad enabledEnd;
     public UIToggle actor;
     public UIToggle fp;
     public UIToggle relative;
@@ -87,6 +92,8 @@ public class UIReplayPropertiesPanel extends UIElement
         this.shadowOffsetZ = this.offsetField((replay) -> replay.shadowOffset.z);
         this.looping = new UITrackpad((v) -> this.edit((replay) -> replay.looping.set(v.intValue())));
         this.looping.limit(0).integer().tooltip(UIKeys.FILM_REPLAY_LOOPING_TOOLTIP);
+        this.enabledStart = this.regionField((replay) -> replay.enabledStart, UIKeys.FILM_REPLAY_ENABLED_START);
+        this.enabledEnd = this.regionField((replay) -> replay.enabledEnd, UIKeys.FILM_REPLAY_ENABLED_END);
         this.actor = new UIToggle(UIKeys.FILM_REPLAY_ACTOR, (b) -> this.edit((replay) -> replay.actor.set(b.getValue())));
         this.actor.tooltip(UIKeys.FILM_REPLAY_ACTOR_TOOLTIP);
         this.fp = new UIToggle(UIKeys.FILM_REPLAY_FP, (b) ->
@@ -135,11 +142,7 @@ public class UIReplayPropertiesPanel extends UIElement
         );
 
         this.other = new UISection(UIKeys.FILM_REPLAY_SECTION_OTHER);
-        this.other.fields.add(
-            this.looping, this.actor, this.fp,
-            this.relative, UI.row(this.relativeOffsetX, this.relativeOffsetY, this.relativeOffsetZ),
-            this.axesPreview, this.pickAxesPreviewBone
-        );
+        this.other.fields.add(UI.label(UIKeys.FILM_REPLAY_ENABLED_REGION).tooltip(UIKeys.FILM_REPLAY_ENABLED_REGION_TOOLTIP), UI.row(this.enabledStart, this.enabledEnd), this.looping, this.actor, this.fp, this.relative, UI.row(this.relativeOffsetX, this.relativeOffsetY, this.relativeOffsetZ), this.axesPreview, this.pickAxesPreviewBone);
 
         this.shadowSection.setExpanded(false);
         this.other.setExpanded(false);
@@ -191,6 +194,36 @@ public class UIReplayPropertiesPanel extends UIElement
         field.bind(new ReplayPropertyBinding<>(this.filmPanel, () -> this.replay, this::edit, property, Function.identity(), Function.identity()));
 
         return this.decorate(field, property::apply);
+    }
+
+    private UITrackpad regionField(Function<Replay, ValueInt> property, IKey label)
+    {
+        UITrackpad field = new UITrackpad();
+
+        field.limit(0, Integer.MAX_VALUE).integer().tooltip(label);
+        field.bind(new IBinding<Double>()
+        {
+            @Override
+            public BaseValueBasic<?> resolve()
+            {
+                return UIReplayPropertiesPanel.this.replay == null ? null : property.apply(UIReplayPropertiesPanel.this.replay);
+            }
+
+            @Override
+            public Double read()
+            {
+                return property.apply(UIReplayPropertiesPanel.this.replay).getOriginalValue().doubleValue();
+            }
+
+            @Override
+            public void commit(Double value)
+            {
+                UIReplayPropertiesPanel.this.edit((replay) -> property.apply(replay).set(value.intValue()));
+            }
+        });
+        field.context((menu) -> menu.action(Icons.PASTE, UIKeys.FILM_REPLAY_CONTEXT_PASTE_CURSOR_TICK, () -> field.setValueAndNotify(this.filmPanel.getCursor())));
+
+        return field;
     }
 
     private <E extends UIElement> E decorate(E field, Function<Replay, BaseKeyframeFactoryValue<?>> property)

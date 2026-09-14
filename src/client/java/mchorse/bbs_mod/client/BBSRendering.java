@@ -8,11 +8,15 @@ import mchorse.bbs_mod.BBSMod;
 import mchorse.bbs_mod.BBSModClient;
 import mchorse.bbs_mod.BBSSettings;
 import mchorse.bbs_mod.blocks.entities.ModelBlockEntity;
+import mchorse.bbs_mod.camera.clips.CameraClipContext;
 import mchorse.bbs_mod.camera.clips.misc.CurveClip;
+import mchorse.bbs_mod.camera.clips.misc.FilterClip;
 import mchorse.bbs_mod.camera.controller.CameraWorkCameraController;
 import mchorse.bbs_mod.camera.controller.PlayCameraController;
 import mchorse.bbs_mod.events.ModelBlockEntityUpdateCallback;
 import mchorse.bbs_mod.film.BaseFilmController;
+import mchorse.bbs_mod.film.FilmPostProcessingRenderer;
+import mchorse.bbs_mod.film.FirstPersonFilmController;
 import mchorse.bbs_mod.film.ReplayTrajectory;
 import mchorse.bbs_mod.film.WorldFilmController;
 import mchorse.bbs_mod.forms.renderers.utils.RecolorVertexConsumer;
@@ -35,6 +39,7 @@ import mchorse.bbs_mod.utils.iris.IrisUtils;
 import mchorse.bbs_mod.utils.iris.ShaderCurves;
 import mchorse.bbs_mod.utils.iris.ShaderMenu;
 import mchorse.bbs_mod.utils.sodium.SodiumUtils;
+import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientLifecycleEvents;
 import net.fabricmc.fabric.api.client.rendering.v1.WorldRenderContext;
 import net.fabricmc.fabric.impl.client.rendering.WorldRenderContextImpl;
 import net.fabricmc.loader.api.FabricLoader;
@@ -57,6 +62,8 @@ import java.util.function.Function;
 
 public class BBSRendering
 {
+    private static final FilmPostProcessingRenderer POST_PROCESSING = new FilmPostProcessingRenderer();
+
     /**
      * Cached rendered model blocks
      */
@@ -83,10 +90,12 @@ public class BBSRendering
     private static boolean toggleFramebuffer;
     private static Framebuffer framebuffer;
     private static Framebuffer clientFramebuffer;
+    private static Framebuffer pendingCaptureFramebuffer;
     private static Texture texture;
     private static mchorse.bbs_mod.graphics.Framebuffer /* NECESSARY */ exportFramebuffer;
 
     private static Runnable pendingExportResolutionAction;
+    private static boolean postProcessingPending;
 
     public static int getMotionBlur()
     {
@@ -139,14 +148,14 @@ public class BBSRendering
         File movies = new File(BBSMod.getSettingsFolder().getParentFile(), "movies");
         File exportPath = new File(BBSSettings.videoExportPath.get());
 
-        if (exportPath.isDirectory())
+        if (!exportPath.getPath().isEmpty() && exportPath.isDirectory())
         {
             movies = exportPath;
         }
 
         movies.mkdirs();
 
-        return movies;
+        return movies.getAbsoluteFile();
     }
 
     public static boolean canReplaceFramebuffer()
@@ -199,6 +208,8 @@ public class BBSRendering
 
     public static void setup()
     {
+        ClientLifecycleEvents.CLIENT_STOPPING.register((client) -> closePostProcessing());
+
         iris = FabricLoader.getInstance().isModLoaded("iris");
         sodium = FabricLoader.getInstance().isModLoaded("sodium");
         optifine = FabricLoader.getInstance().isModLoaded("optifabric");
@@ -361,49 +372,97 @@ public class BBSRendering
         }
 
         renderingWorld = true;
+        postProcessingPending = true;
 
-        if (!customSize)
+        if (customSize)
         {
-            return;
+            toggleFramebuffer(true);
         }
 
-        toggleFramebuffer(true);
+        pendingCaptureFramebuffer = mc.getFramebuffer();
     }
 
     public static void onWorldRenderEnd()
     {
-        MinecraftClient mc = MinecraftClient.getInstance();
+        renderingWorld = false;
+    }
 
-        if (BBSModClient.getCameraController().getCurrent() instanceof PlayCameraController controller)
+    public static void closePostProcessing()
+    {
+        POST_PROCESSING.close();
+    }
+
+    private static CameraClipContext getViewedClipContext()
+    {
+        UIBaseMenu menu = UIScreen.getCurrentMenu();
+
+        if (menu instanceof UIDashboard dashboard && dashboard.getPanels().panel instanceof UIFilmPanel panel)
+        {
+            return panel.getRunner().getContext();
+        }
+
+        if (BBSModClient.getCameraController().getCurrent() instanceof CameraWorkCameraController controller)
+        {
+            return controller.getContext();
+        }
+
+        List<BaseFilmController> controllers = BBSModClient.getFilms().getControllers();
+
+        for (int i = controllers.size() - 1; i >= 0; i--)
+        {
+            BaseFilmController controller = controllers.get(i);
+
+            if (controller instanceof FirstPersonFilmController firstPerson && controller.film.hasFirstPerson())
+            {
+                return firstPerson.getContext();
+            }
+        }
+
+        return null;
+    }
+
+    public static void onRenderPostProcessing()
+    {
+        if (!postProcessingPending)
+        {
+            return;
+        }
+
+        postProcessingPending = false;
+
+        MinecraftClient mc = MinecraftClient.getInstance();
+        UIBaseMenu currentMenu = UIScreen.getCurrentMenu();
+        CameraClipContext context = getViewedClipContext();
+
+        if (context != null && context.clips != null)
+        {
+            POST_PROCESSING.render(FilterClip.getFilters(context), mc.getFramebuffer(), BBSShaders.getFilmColorProgram());
+        }
+
+        if (customSize && currentMenu instanceof UIDashboard dashboard && dashboard.getPanels().panel instanceof UIFilmPanel panel)
+        {
+            UIClipDataRenderer.renderData(currentMenu.context.batcher.getContext().getMatrices(), currentMenu.context.batcher, panel.getRunner().getContext());
+        }
+        else if (BBSModClient.getCameraController().getCurrent() instanceof PlayCameraController controller)
         {
             DrawContext drawContext = new DrawContext(mc, mc.getBufferBuilders().getEntityVertexConsumers());
             Batcher2D batcher = new Batcher2D(drawContext);
 
             UIClipDataRenderer.renderData(batcher.getContext().getMatrices(), batcher, controller.getContext());
         }
-
-        if (!customSize)
-        {
-            renderingWorld = false;
-
-            return;
-        }
-
-        UIBaseMenu currentMenu = UIScreen.getCurrentMenu();
-
-        if (currentMenu instanceof UIDashboard dashboard)
-        {
-            if (dashboard.getPanels().panel instanceof UIFilmPanel panel)
-            {
-                UIClipDataRenderer.renderData(currentMenu.context.batcher.getContext().getMatrices(), currentMenu.context.batcher, panel.getRunner().getContext());
-            }
-        }
-
-        renderingWorld = false;
     }
 
     public static void onRenderBeforeScreen()
     {
+        Framebuffer source = pendingCaptureFramebuffer;
+
+        if (source == null)
+        {
+            return;
+        }
+
+        pendingCaptureFramebuffer = null;
+
         Texture texture = getTexture();
         int targetWidth = getVideoWidth();
         int targetHeight = getVideoHeight();
@@ -422,11 +481,7 @@ public class BBSRendering
             exportFramebuffer.unbind();
         }
 
-        mchorse.bbs_mod.graphics.Framebuffer.blit(
-            framebuffer.fbo, exportFramebuffer.id,
-            framebuffer.textureWidth, framebuffer.textureHeight,
-            targetWidth, targetHeight
-        );
+        mchorse.bbs_mod.graphics.Framebuffer.blit(source.fbo, exportFramebuffer.id, source.textureWidth, source.textureHeight, targetWidth, targetHeight);
 
         toggleFramebuffer(false);
 
@@ -532,6 +587,11 @@ public class BBSRendering
     public static boolean isOptifinePresent()
     {
         return optifine;
+    }
+
+    public static boolean isIrisPresent()
+    {
+        return iris;
     }
 
     public static boolean isRenderingWorld()

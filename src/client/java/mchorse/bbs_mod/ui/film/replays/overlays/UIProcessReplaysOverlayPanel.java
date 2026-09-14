@@ -104,6 +104,7 @@ public class UIProcessReplaysOverlayPanel extends UIConfirmOverlayPanel
     {
         super(UIKeys.SCENE_REPLAYS_CONTEXT_PROCESS_TITLE, IKey.EMPTY, null);
 
+        this.autoHeight = false;
         this.uiReplayList = uiReplayList;
 
         this.message.setVisible(false);

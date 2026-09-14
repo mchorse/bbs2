@@ -33,6 +33,7 @@ public class UIFilmRecorder extends UIElement
 
     public boolean resetReplays = true;
 
+    private boolean exporting;
     private boolean preparing;
     private long startRecordingAtMs;
     private int totalFrames;
@@ -62,7 +63,7 @@ public class UIFilmRecorder extends UIElement
 
     public boolean isExporting()
     {
-        return this.preparing || this.isRecording();
+        return this.exporting;
     }
 
     /**
@@ -116,7 +117,7 @@ public class UIFilmRecorder extends UIElement
         VideoRecorder recorder = this.getRecorder();
         UIContext context = this.getUIContext();
 
-        if (this.isRunning() || this.preparing || recorder.isRecording() || duration <= 0)
+        if (this.isRunning() || this.isExporting() || recorder.isRecording() || duration <= 0)
         {
             return;
         }
@@ -140,6 +141,7 @@ public class UIFilmRecorder extends UIElement
             this.editor.getController().createEntities();
         }
 
+        this.exporting = true;
         context.menu.main.setEnabled(false);
         context.menu.overlay.add(this);
         context.menu.getRoot().add(this.exit);
@@ -165,9 +167,7 @@ public class UIFilmRecorder extends UIElement
         }
         catch (Exception e)
         {
-            UIOverlay.addOverlay(context, new UIMessageOverlayPanel(UIKeys.GENERAL_ERROR, IKey.constant(e.getMessage())));
-            this.stopCancelled = true;
-            this.stop();
+            this.fail(context, e);
             return;
         }
 
@@ -207,9 +207,7 @@ public class UIFilmRecorder extends UIElement
         }
         catch (Exception e)
         {
-            UIOverlay.addOverlay(context, new UIMessageOverlayPanel(UIKeys.GENERAL_ERROR, IKey.constant(e.getMessage())));
-            this.stopCancelled = true;
-            this.stop();
+            this.fail(context, e);
             return;
         }
 
@@ -218,8 +216,24 @@ public class UIFilmRecorder extends UIElement
         this.editor.togglePlayback();
     }
 
+    private void fail(UIContext context, Exception e)
+    {
+        e.printStackTrace();
+        this.stopCancelled = true;
+        this.stop();
+
+        String message = e.getMessage();
+
+        UIOverlay.addOverlay(context, new UIMessageOverlayPanel(UIKeys.GENERAL_ERROR, IKey.constant(message == null ? e.toString() : message)));
+    }
+
     public void stop()
     {
+        if (!this.isExporting())
+        {
+            return;
+        }
+
         UIContext context = this.getUIContext();
 
         context.render.postRunnable(this.exit::removeFromParent);
@@ -236,9 +250,12 @@ public class UIFilmRecorder extends UIElement
                 this.getRecorder().stopRecording();
             }
             catch (Exception e)
-            {}
+            {
+                e.printStackTrace();
+            }
         }
 
+        this.exporting = false;
         this.pendingAudioFile = null;
         this.pendingTextureId = 0;
         this.pendingWidth = 0;
@@ -299,6 +316,8 @@ public class UIFilmRecorder extends UIElement
 
         if (!this.isRecording())
         {
+            this.cancel();
+
             return;
         }
 

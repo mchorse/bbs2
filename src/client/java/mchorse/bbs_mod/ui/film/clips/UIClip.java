@@ -13,6 +13,7 @@ import mchorse.bbs_mod.actions.types.item.UseBlockItemActionClip;
 import mchorse.bbs_mod.actions.types.item.UseItemActionClip;
 import mchorse.bbs_mod.camera.clips.misc.AudioClientClip;
 import mchorse.bbs_mod.camera.clips.misc.CurveClientClip;
+import mchorse.bbs_mod.camera.clips.misc.FilterClip;
 import mchorse.bbs_mod.camera.clips.misc.ImageClip;
 import mchorse.bbs_mod.camera.clips.misc.SubtitleClip;
 import mchorse.bbs_mod.camera.clips.misc.TrackerClientClip;
@@ -25,6 +26,7 @@ import mchorse.bbs_mod.camera.clips.modifiers.OrbitClip;
 import mchorse.bbs_mod.camera.clips.modifiers.RemapperClip;
 import mchorse.bbs_mod.camera.clips.modifiers.ShakeClip;
 import mchorse.bbs_mod.camera.clips.overwrite.MovementClip;
+import mchorse.bbs_mod.camera.clips.overwrite.PathClip;
 import mchorse.bbs_mod.camera.data.Position;
 import mchorse.bbs_mod.l10n.keys.IKey;
 import mchorse.bbs_mod.settings.values.base.BaseKeyframeFactoryValue;
@@ -102,6 +104,7 @@ public abstract class UIClip <T extends Clip> extends UIElement
     static
     {
         register(MovementClip.class, UIMovementClip::new);
+        register(PathClip.class, UIPathClip::new);
         register(DragClip.class, UIDragClip::new);
         register(ShakeClip.class, UIShakeClip::new);
         register(MathClip.class, UIMathClip::new);
@@ -115,6 +118,7 @@ public abstract class UIClip <T extends Clip> extends UIElement
         register(CurveClientClip.class, UICurveClip::new);
         register(DollyZoomClip.class, UIDollyZoomClip::new);
         register(ImageClip.class, UIImageClip::new);
+        register(FilterClip.class, UIFilterClip::new);
 
         register(ChatActionClip.class, UIChatActionClip::new);
         register(CommandActionClip.class, UICommandActionClip::new);
@@ -140,11 +144,6 @@ public abstract class UIClip <T extends Clip> extends UIElement
         {
             SCROLLS.put(editor.clip.getClass(), (int) editor.panels.scroll.getScroll());
         }
-    }
-
-    public void restoreScroll()
-    {
-        this.panels.scroll.setScroll(SCROLLS.getOrDefault(this.clip.getClass(), 0));
     }
 
     public static UIClip createPanel(Clip clip, IUIClipsDelegate delegate)
@@ -200,6 +199,11 @@ public abstract class UIClip <T extends Clip> extends UIElement
 
     protected void registerUI()
     {}
+
+    public void restoreScroll()
+    {
+        this.panels.scroll.setScroll(SCROLLS.getOrDefault(this.clip.getClass(), 0));
+    }
 
     protected UIColor bind(UIColor field, ValueColor property)
     {

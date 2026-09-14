@@ -146,7 +146,15 @@ public class UIFFMpegOverlayPanel extends UIOverlayPanel
     @Override
     public void applyDefaultSize()
     {
-        this.wh(280, 150);
+        this.w(280);
+    }
+
+    @Override
+    public void resize()
+    {
+        super.resize();
+
+        this.fitMessageHeight(this.message);
     }
 
     private void setIdle()

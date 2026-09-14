@@ -7,6 +7,7 @@ import mchorse.bbs_mod.ui.framework.elements.buttons.UIButton;
 import mchorse.bbs_mod.ui.framework.elements.input.text.UITextbox;
 import mchorse.bbs_mod.ui.framework.elements.overlay.UIListOverlayPanel;
 import mchorse.bbs_mod.ui.framework.elements.overlay.UIOverlay;
+import mchorse.bbs_mod.utils.keyframes.factories.KeyframeFactories;
 import net.minecraft.particle.ParticleType;
 import net.minecraft.registry.Registries;
 import net.minecraft.registry.RegistryKey;
@@ -14,6 +15,7 @@ import net.minecraft.util.Identifier;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.function.Consumer;
 
 public class UIParticleSettings extends UIElement
 {
@@ -21,9 +23,17 @@ public class UIParticleSettings extends UIElement
     public UITextbox arguments;
 
     private ParticleSettings settings;
+    private final Consumer<ParticleSettings> callback;
 
     public UIParticleSettings()
     {
+        this(null);
+    }
+
+    public UIParticleSettings(Consumer<ParticleSettings> callback)
+    {
+        this.callback = callback;
+
         this.particle = new UIButton(UIKeys.FORMS_EDITORS_VANILLA_PARTICLE_EDITOR_PICK, (b) ->
         {
             UIListOverlayPanel overlayPanel = new UIListOverlayPanel(UIKeys.FORMS_EDITORS_VANILLA_PARTICLE_EDITOR_TITLE, (l) -> this.setParticle(Identifier.of(l)));
@@ -56,11 +66,26 @@ public class UIParticleSettings extends UIElement
 
     protected void setParticle(Identifier id)
     {
-        this.settings.particle = id;
+        this.editSettings((settings) -> settings.particle = id);
     }
 
     protected void setArguments(String args)
     {
-        this.settings.arguments = args;
+        this.editSettings((settings) -> settings.arguments = args);
+    }
+
+    private void editSettings(Consumer<ParticleSettings> edit)
+    {
+        if (this.callback != null)
+        {
+            this.settings = KeyframeFactories.PARTICLE_SETTINGS.copy(this.settings);
+        }
+
+        edit.accept(this.settings);
+
+        if (this.callback != null)
+        {
+            this.callback.accept(this.settings);
+        }
     }
 }

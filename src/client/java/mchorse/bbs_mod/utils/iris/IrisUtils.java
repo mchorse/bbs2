@@ -36,6 +36,7 @@ import net.irisshaders.iris.vertices.NormI8;
 import net.irisshaders.iris.vertices.NormalHelper;
 import net.irisshaders.iris.vertices.views.TriView;
 
+import java.io.IOException;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.HashMap;
@@ -311,6 +312,32 @@ public class IrisUtils
     public static boolean isShaderPackEnabled()
     {
         return IrisApi.getInstance().isShaderPackInUse();
+    }
+
+    public static void toggleShaderPack()
+    {
+        IrisApi.getInstance().getConfig().setShadersEnabledAndApply(!Iris.getIrisConfig().areShadersEnabled());
+    }
+
+    public static List<String> getShaderPacks() throws IOException
+    {
+        return Iris.getShaderpacksDirectoryManager().enumerate();
+    }
+
+    public static String getShaderPackName()
+    {
+        return Iris.getIrisConfig().getShaderPackName().orElse("");
+    }
+
+    public static void selectShaderPack(String name)
+    {
+        if (!name.equals(getShaderPackName()))
+        {
+            Iris.clearShaderPackOptionQueue();
+        }
+
+        Iris.getIrisConfig().setShaderPackName(name);
+        IrisApi.getInstance().getConfig().setShadersEnabledAndApply(true);
     }
 
     public static boolean isShadowPass()

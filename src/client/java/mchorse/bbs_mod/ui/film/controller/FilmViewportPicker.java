@@ -527,6 +527,19 @@ public class FilmViewportPicker implements GizmoViewport
 
         IEntity entity = this.controller.getCurrentEntity();
 
+        if (!altPressed)
+        {
+            Replay replay = this.controller.panel.replayEditor.getReplay();
+            float tick = this.controller.panel.getCursor() + (this.controller.isPlaying() ? renderContext.tickCounter().getTickDelta(false) : 0F);
+
+            if (replay == null || !replay.isEnabled(tick))
+            {
+                this.stencil.clearPicking();
+
+                return;
+            }
+        }
+
         if ((entity == null || (this.controller.getPovMode() == UIFilmController.CAMERA_MODE_FIRST_PERSON && entity == this.controller.getCurrentEntity())) && !altPressed)
         {
             return;
@@ -559,7 +572,7 @@ public class FilmViewportPicker implements GizmoViewport
                 {
                     Replay replay = CollectionUtils.getSafe(replays, entry.getKey());
 
-                    if (replay == null)
+                    if (replay == null || !replay.isEnabled(this.controller.panel.getCursor() + (isPlaying ? renderContext.tickCounter().getTickDelta(false) : 0F)))
                     {
                         continue;
                     }

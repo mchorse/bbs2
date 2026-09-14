@@ -24,6 +24,11 @@ public interface IEntity
 
     public void setForm(Form form);
 
+    public default boolean isVisible(float transition)
+    {
+        return true;
+    }
+
     public ItemStack getEquipmentStack(EquipmentSlot slot);
 
     public void setEquipmentStack(EquipmentSlot slot, ItemStack stack);

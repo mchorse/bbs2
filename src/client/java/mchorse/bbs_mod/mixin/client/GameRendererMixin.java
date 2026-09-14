@@ -95,12 +95,16 @@ public class GameRendererMixin
         BBSRendering.onWorldRenderEnd();
     }
 
+    @Inject(method = "render", at = @At(value = "INVOKE", target = "Lnet/minecraft/client/gl/Framebuffer;beginWrite(Z)V", ordinal = 0, shift = At.Shift.AFTER))
+    private void onWorldPostProcessingEnd(RenderTickCounter tickCounter, boolean tick, CallbackInfo info)
+    {
+        BBSRendering.onRenderPostProcessing();
+    }
+
     @Inject(method = "render", at = @At(value = "FIELD", target = "Lnet/minecraft/client/option/GameOptions;hudHidden:Z", opcode = Opcodes.GETFIELD, ordinal = 0), require = 0)
     private void onBeforeHudRendering(RenderTickCounter tickCounter, boolean tick, CallbackInfo info)
     {
-        ICameraController current = BBSModClient.getCameraController().getCurrent();
-
-        if (MinecraftClient.getInstance().options.hudHidden && current == null)
+        if (MinecraftClient.getInstance().options.hudHidden)
         {
             BBSRendering.onRenderBeforeScreen();
         }

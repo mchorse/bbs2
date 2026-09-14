@@ -92,6 +92,8 @@ public class UITexturePicker extends UIElement implements IImportPathProvider, I
     /* Right column: info bar, grid, optional URL field */
     public UIElement right;
     public UIElement infoBar;
+    public UIIcon linear;
+    public UIIcon mipmap;
     public UIIcon pixelEdit;
     public UIIcon folder;
     public UIIcon multiToggle;
@@ -272,6 +274,13 @@ public class UITexturePicker extends UIElement implements IImportPathProvider, I
     {
         this.infoBar = new UIElement();
 
+        this.linear = new UIIcon(Icons.FADING, (b) -> this.setTextureFilter(!b.isActive(), this.mipmap.isActive()));
+        this.linear.tooltip(UIKeys.TEXTURES_LINEAR, Direction.BOTTOM);
+        this.linear.highlight(() -> this.linear.isActive() ? Direction.BOTTOM : null);
+        this.mipmap = new UIIcon(Icons.GALLERY, (b) -> this.setTextureFilter(this.linear.isActive(), !b.isActive()));
+        this.mipmap.tooltip(UIKeys.TEXTURES_MIPMAP, Direction.BOTTOM);
+        this.mipmap.highlight(() -> this.mipmap.isActive() ? Direction.BOTTOM : null);
+
         this.pixelEdit = new UIIcon(Icons.EDIT, (b) -> this.togglePixelEditor());
         this.folder = new UIIcon(Icons.FOLDER, (b) -> this.openFolder());
         this.folder.tooltip(UIKeys.TEXTURE_OPEN_FOLDER, Direction.BOTTOM);
@@ -280,7 +289,7 @@ public class UITexturePicker extends UIElement implements IImportPathProvider, I
         this.multiToggle.tooltip(UIKeys.TEXTURE_MULTISKIN, Direction.BOTTOM);
         this.multiToggle.highlight(() -> this.multiLink != null ? Direction.BOTTOM : null);
 
-        this.barIcons = UI.row(0, this.pixelEdit, this.folder, this.multiToggle);
+        this.barIcons = UI.row(0, this.linear, this.mipmap, this.pixelEdit, this.folder, this.multiToggle);
         this.barIcons.row().preferred(0);
         this.infoBar.add(this.barIcons);
     }
@@ -410,7 +419,7 @@ public class UITexturePicker extends UIElement implements IImportPathProvider, I
         this.multiList.relative(this.sidebar).x(0).y(1F).w(1F).h(MULTI_LIST).anchorY(1F);
 
         this.infoBar.h(BAR);
-        this.barIcons.relative(this.infoBar).x(1F).y(0).w(60).h(BAR).anchorX(1F);
+        this.barIcons.relative(this.infoBar).x(1F).y(0).w(BAR * 5).h(BAR).anchorX(1F);
         this.picker.full(this.navigator);
         this.navigator.add(this.picker);
 
@@ -706,6 +715,54 @@ public class UITexturePicker extends UIElement implements IImportPathProvider, I
         this.folder.setEnabled(target != null && target.isDirectory());
     }
 
+    private Texture getCurrentTexture()
+    {
+        if (this.current == null)
+        {
+            return null;
+        }
+
+        Texture texture = BBSModClient.getTextures().getTexture(this.current);
+
+        return texture == BBSModClient.getTextures().getError() ? null : texture;
+    }
+
+    private void updateTextureButtons()
+    {
+        Texture texture = this.getCurrentTexture();
+
+        this.linear.setEnabled(texture != null);
+        this.mipmap.setEnabled(texture != null);
+        this.linear.active(texture != null && texture.isLinear());
+        this.mipmap.active(texture != null && texture.isMipmapEnabled());
+    }
+
+    private void setTextureFilter(boolean linear, boolean mipmap)
+    {
+        Texture texture = this.getCurrentTexture();
+
+        if (texture == null)
+        {
+            return;
+        }
+
+        if (texture.getParent() == null)
+        {
+            texture.bind();
+            texture.setFilterMipmap(linear, mipmap);
+        }
+        else
+        {
+            for (Texture frame : texture.getParent().textures)
+            {
+                frame.bind();
+                frame.setFilterMipmap(linear, mipmap);
+            }
+        }
+
+        this.updateTextureButtons();
+    }
+
     private void onFolderChanged()
     {
         /* Browsing a real folder always leaves any recursive/global search behind */
@@ -856,6 +913,7 @@ public class UITexturePicker extends UIElement implements IImportPathProvider, I
     protected void showLink(Link link, boolean scroll)
     {
         this.current = link;
+        this.updateTextureButtons();
 
         if (link == null)
         {
@@ -883,6 +941,7 @@ public class UITexturePicker extends UIElement implements IImportPathProvider, I
         }
 
         this.current = link;
+        this.updateTextureButtons();
 
         if (this.multiLink != null)
         {
@@ -1116,6 +1175,8 @@ public class UITexturePicker extends UIElement implements IImportPathProvider, I
     @Override
     public void render(UIContext context)
     {
+        this.updateTextureButtons();
+
         context.batcher.box(this.area.x, this.area.y, this.area.ex(), this.area.ey(), BBSColors.a75());
 
         if (this.sidebar.canBeSeen())

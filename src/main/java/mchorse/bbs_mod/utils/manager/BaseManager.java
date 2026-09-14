@@ -3,13 +3,15 @@ package mchorse.bbs_mod.utils.manager;
 import mchorse.bbs_mod.BBSSettings;
 import mchorse.bbs_mod.data.types.MapType;
 import mchorse.bbs_mod.settings.values.core.ValueGroup;
+import mchorse.bbs_mod.utils.AtomicFileWriter;
 import mchorse.bbs_mod.utils.StringUtils;
 import mchorse.bbs_mod.utils.manager.storage.IDataStorage;
 import mchorse.bbs_mod.utils.manager.storage.JSONLikeStorage;
 
 import java.io.File;
+import java.io.IOException;
+import java.io.OutputStream;
 import java.nio.file.Files;
-import java.nio.file.StandardCopyOption;
 import java.text.SimpleDateFormat;
 import java.util.Date;
 import java.util.function.Supplier;
@@ -42,6 +44,12 @@ public abstract class BaseManager <T extends ValueGroup> extends FolderManager<T
         try
         {
             MapType mapType = this.storage.load(this.getFile(id));
+
+            if (mapType == null)
+            {
+                throw new IOException("Invalid data in " + this.getFile(id));
+            }
+
             T data = this.create(id, mapType);
 
             return data;
@@ -78,11 +86,9 @@ public abstract class BaseManager <T extends ValueGroup> extends FolderManager<T
                 String filename = StringUtils.fileName(id);
                 File backupFile = new File(path, "_" + filename + "/" + filename + "." + backupFileName + this.getExtension());
 
-                backupFile.getParentFile().mkdirs();
-
                 if (file.exists())
                 {
-                    Files.copy(file.toPath(), backupFile.toPath(), StandardCopyOption.REPLACE_EXISTING);
+                    AtomicFileWriter.write(backupFile, (OutputStream stream) -> Files.copy(file.toPath(), stream));
                 }
             }
         }

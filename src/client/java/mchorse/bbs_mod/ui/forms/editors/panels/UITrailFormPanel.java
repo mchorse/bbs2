@@ -22,8 +22,9 @@ public class UITrailFormPanel extends UIFormPanel<TrailForm>
 
         this.pick = new UIButton(UIKeys.FORMS_EDITORS_BILLBOARD_PICK_TEXTURE, (b) ->
         {
-            UITexturePicker.open(this.getContext(), this.form.texture.get(), (l) -> this.form.texture.set(l));
+            UITexturePicker.open(this.getContext(), this.getValue(this.form.texture), (l) -> this.setValue(this.form.texture, l));
         });
+        this.decorateAnimatable(this.pick, () -> this.form.texture);
         this.length = new UITrackpad((v) -> this.setValue(this.form.length, v.floatValue()));
         this.animate(this.length, () -> this.form.length);
         this.loop = new UIToggle(UIKeys.FORMS_EDITORS_TRAIL_LOOP, (b) -> this.setValue(this.form.loop, b.getValue()));

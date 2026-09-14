@@ -49,6 +49,11 @@ public class ActorEntityRenderer extends EntityRenderer<ActorEntity>
     @Override
     public void render(ActorEntity livingEntity, float yaw, float tickDelta, MatrixStack matrices, VertexConsumerProvider vertexConsumers, int light)
     {
+        if (!this.isVisible(livingEntity))
+        {
+            return;
+        }
+
         matrices.push();
 
         float bodyYaw = livingEntity.getEntity().getRenderBodyYaw(tickDelta);

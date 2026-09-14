@@ -29,6 +29,7 @@ import java.util.List;
 public abstract class Form extends ValueGroup
 {
     public final ValueBoolean visible = new ValueBoolean("visible", true);
+    public final ValueBoolean pickable = new ValueBoolean("pickable", true);
     public final ValueFloat lighting = new ValueFloat("lighting", 1F);
     public final ValueString name = new ValueString("name", "");
     public final ValueTransform transform = new ValueTransform("transform", new Transform());
@@ -67,6 +68,7 @@ public abstract class Form extends ValueGroup
         this.uiScale.invisible();
 
         this.add(this.visible);
+        this.add(this.pickable);
         this.add(this.lighting);
         this.add(this.name);
         this.add(this.transform);

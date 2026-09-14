@@ -89,6 +89,13 @@ public class UIOverlay extends UIElement
         return overlay;
     }
 
+    private static String getOffsetKey(UIOverlayPanel panel)
+    {
+        Flex flex = panel.getFlex();
+
+        return panel.getClass().getName() + ":" + flex.x.value + ":" + flex.y.value + ":" + flex.x.anchor + ":" + flex.y.anchor;
+    }
+
     public static void setupPanel(UIContext context, UIOverlay overlay, UIOverlayPanel panel)
     {
         if (panel.hasParent())
@@ -97,7 +104,7 @@ public class UIOverlay extends UIElement
         }
 
         Flex flex = panel.getFlex();
-        Vector2i offset = offsets.get(panel.getClass().getSimpleName());
+        Vector2i offset = offsets.get(getOffsetKey(panel));
 
         panel.setInitialOffset(flex.x.offset, flex.y.offset);
 
@@ -148,7 +155,7 @@ public class UIOverlay extends UIElement
             /* Save offset */
             Vector2i offset = new Vector2i(element.getFlex().x.offset, element.getFlex().y.offset);
 
-            offsets.put(element.getClass().getSimpleName(), offset);
+            offsets.put(getOffsetKey(element), offset);
         }
     }
 

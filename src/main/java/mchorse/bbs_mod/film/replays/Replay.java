@@ -39,6 +39,8 @@ public class Replay extends ValueGroup
     public final ReplayKeyframes animation = new ReplayKeyframes("animation");
     public final ReplayLayers layers = new ReplayLayers("layers");
     public final ValueBoolean enabled = new ValueBoolean("enabled", true);
+    public final ValueInt enabledStart = new ValueInt("enabled_start", 0, 0, Integer.MAX_VALUE);
+    public final ValueInt enabledEnd = new ValueInt("enabled_end", 0, 0, Integer.MAX_VALUE);
     public final ValueString category = new ValueString("category", "");
     public final ValueString label = new ValueString("label", "");
     public final ValueString nameTag = new ValueString("name_tag", "");
@@ -55,41 +57,6 @@ public class Replay extends ValueGroup
 
     public final ValueBoolean axesPreview = new ValueBoolean("axes_preview", false);
     public final ValueString axesPreviewBone = new ValueString("axes_preview_bone", "");
-
-    public Replay(String id)
-    {
-        super(id);
-
-        this.add(this.form);
-        this.add(this.props);
-        this.add(this.sections);
-        this.add(this.actions);
-        this.add(this.animation);
-        this.add(this.layers);
-
-        this.add(this.enabled);
-        this.add(this.category);
-        this.add(this.label);
-        this.add(this.nameTag);
-        this.add(this.shadow);
-        this.add(this.shadowSize);
-        this.add(this.shadowFollow);
-        this.add(this.shadowOffset);
-        this.add(this.looping);
-
-        this.add(this.actor);
-        this.add(this.fp);
-        this.add(this.relative);
-        this.add(this.relativeOffset);
-
-        this.add(this.axesPreview);
-        this.add(this.axesPreviewBone);
-    }
-
-    public List<BaseKeyframeFactoryValue<?>> getDisplayProperties()
-    {
-        return Arrays.asList(this.nameTag, this.shadow, this.shadowSize, this.shadowOffset.x, this.shadowOffset.y, this.shadowOffset.z);
-    }
 
     public static String normalizeCategory(String raw)
     {
@@ -113,6 +80,52 @@ public class Replay extends ValueGroup
         }
 
         return s.isEmpty() ? "" : s;
+    }
+
+    public Replay(String id)
+    {
+        super(id);
+
+        this.add(this.form);
+        this.add(this.props);
+        this.add(this.sections);
+        this.add(this.actions);
+        this.add(this.animation);
+        this.add(this.layers);
+
+        this.add(this.enabled);
+        this.add(this.enabledStart);
+        this.add(this.enabledEnd);
+        this.add(this.category);
+        this.add(this.label);
+        this.add(this.nameTag);
+        this.add(this.shadow);
+        this.add(this.shadowSize);
+        this.add(this.shadowFollow);
+        this.add(this.shadowOffset);
+        this.add(this.looping);
+
+        this.add(this.actor);
+        this.add(this.fp);
+        this.add(this.relative);
+        this.add(this.relativeOffset);
+
+        this.add(this.axesPreview);
+        this.add(this.axesPreviewBone);
+    }
+
+    public List<BaseKeyframeFactoryValue<?>> getDisplayProperties()
+    {
+        return Arrays.asList(this.nameTag, this.shadow, this.shadowSize, this.shadowOffset.x, this.shadowOffset.y, this.shadowOffset.z);
+    }
+
+    public boolean isEnabled(float tick)
+    {
+        int start = this.enabledStart.get();
+        int end = this.enabledEnd.get();
+
+        return this.enabled.get()
+            && ((start == 0 && end == 0) || (tick >= start && tick < end));
     }
 
     public String getName()
@@ -166,12 +179,26 @@ public class Replay extends ValueGroup
 
     public void applyAnimation(Form form, float tick)
     {
+        if (!this.isEnabled(tick))
+        {
+            return;
+        }
+
+        tick = this.getTick(tick);
+
         this.animation.apply(form, tick);
         this.layers.apply(form, tick, this.animation);
     }
 
     public void applyActions(LivingEntity actor, SuperFakePlayer fakePlayer, Film film, int tick)
     {
+        if (!this.isEnabled(tick))
+        {
+            return;
+        }
+
+        tick = this.getTick(tick);
+
         List<Clip> clips = this.actions.getClips(tick);
 
         for (Clip clip : clips)
@@ -182,6 +209,11 @@ public class Replay extends ValueGroup
 
     public void applyClientActions(int tick, IEntity entity, Film film)
     {
+        if (!this.isEnabled(tick))
+        {
+            return;
+        }
+
         tick = this.getTick(tick);
 
         List<Clip> clips = this.actions.getClips(tick);
@@ -196,6 +228,11 @@ public class Replay extends ValueGroup
     }
 
     public int getTick(int tick)
+    {
+        return this.looping.get() > 0 ? tick % this.looping.get() : tick;
+    }
+
+    public float getTick(float tick)
     {
         return this.looping.get() > 0 ? tick % this.looping.get() : tick;
     }

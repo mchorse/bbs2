@@ -9,10 +9,10 @@ import mchorse.bbs_mod.forms.forms.Form;
 import mchorse.bbs_mod.forms.forms.ModelForm;
 import mchorse.bbs_mod.forms.renderers.ModelFormRenderer;
 import mchorse.bbs_mod.forms.states.AnimationState;
-import mchorse.bbs_mod.forms.states.StateProperties;
 import mchorse.bbs_mod.l10n.keys.IKey;
 import mchorse.bbs_mod.settings.values.base.BaseKeyframeFactoryValue;
 import mchorse.bbs_mod.settings.values.base.BaseValue;
+import mchorse.bbs_mod.ui.Keys;
 import mchorse.bbs_mod.ui.UIKeys;
 import mchorse.bbs_mod.ui.film.replays.UIReplaysEditor;
 import mchorse.bbs_mod.ui.film.replays.UIReplaysEditorUtils;
@@ -20,13 +20,13 @@ import mchorse.bbs_mod.ui.forms.editors.IFormFieldBinding;
 import mchorse.bbs_mod.ui.forms.editors.UIFormEditor;
 import mchorse.bbs_mod.ui.framework.UIContext;
 import mchorse.bbs_mod.ui.framework.elements.UIElement;
+import mchorse.bbs_mod.ui.framework.elements.input.keyframes.UIAddKeyframeUtils;
 import mchorse.bbs_mod.ui.framework.elements.input.keyframes.UIKeyframeEditor;
 import mchorse.bbs_mod.ui.framework.elements.input.keyframes.UIKeyframeGroup;
 import mchorse.bbs_mod.ui.framework.elements.input.keyframes.UIKeyframeSheet;
 import mchorse.bbs_mod.ui.framework.elements.input.keyframes.UIKeyframes;
-import mchorse.bbs_mod.ui.framework.elements.overlay.UIListOverlayPanel;
-import mchorse.bbs_mod.ui.framework.elements.overlay.UIOverlay;
 import mchorse.bbs_mod.ui.framework.elements.utils.UIDraggable;
+import mchorse.bbs_mod.ui.utils.Gizmo;
 import mchorse.bbs_mod.ui.utils.icons.Icons;
 import mchorse.bbs_mod.ui.utils.pose.PoseBones;
 import mchorse.bbs_mod.utils.MathUtils;
@@ -49,9 +49,48 @@ public class UIAnimationStateEditor extends UIElement
     private AnimationState state;
     private int builtTracksRevision = -1;
 
+    /** Re-select, on the freshly built rows, the keyframes that were selected before the rebuild. */
+    private static void restoreSelection(Map<KeyframeChannel, List<Keyframe>> selection, List<UIKeyframeSheet> sheets)
+    {
+        for (UIKeyframeSheet sheet : sheets)
+        {
+            List<Keyframe> keyframes = selection.get(sheet.channel);
+
+            if (keyframes != null)
+            {
+                for (Keyframe keyframe : keyframes)
+                {
+                    sheet.selection.add(keyframe);
+                }
+            }
+        }
+    }
+
+    /** Separate different forms' runs of tracks within a group with a divider line. */
+    private static void markFormSeparators(List<UIKeyframeSheet> sheets)
+    {
+        Form lastForm = null;
+        boolean first = true;
+
+        for (UIKeyframeSheet sheet : sheets)
+        {
+            Form form = UIReplaysEditor.getSheetForm(sheet);
+
+            if (!first && !Objects.equals(lastForm, form))
+            {
+                sheet.separator = true;
+            }
+
+            lastForm = form;
+            first = false;
+        }
+    }
+
     public UIAnimationStateEditor(UIFormEditor editor)
     {
         this.editor = editor;
+
+        this.keys().register(Keys.KEYFRAMES_ADD_KEYFRAME, this::openAddKeyframeMenu).inside().active(() -> this.keyframeEditor != null && !Gizmo.INSTANCE.isEditing()).category(UIKeys.KEYFRAMES_KEYS_CATEGORY);
 
         /* Drag the strip's top edge to resize its height */
         UIDraggable draggable = new UIDraggable((context) ->
@@ -156,9 +195,7 @@ public class UIAnimationStateEditor extends UIElement
         }
 
         this.keyframeEditor.view.duration(() -> this.state.duration.get());
-        this.keyframeEditor.view.context((menu) ->
-            menu.action(Icons.ADD, UIKeys.FILM_PROPERTY_TRACK_ADD, this::openAddTrackOverlay).order(-2)
-        );
+        this.keyframeEditor.view.context((menu) -> menu.action(Icons.ADD, UIKeys.FILM_ADD_KEYFRAME, this::openAddKeyframeMenu).order(-2));
 
         this.addGroup(UIReplaysEditor.TimelineSection.POSE.label, UIReplaysEditor.TimelineSection.POSE.color, "state_timeline_pose", poseSheets);
         this.addGroup(UIReplaysEditor.TimelineSection.FORM.label, UIReplaysEditor.TimelineSection.FORM.color, "state_timeline_form", formSheets);
@@ -258,88 +295,41 @@ public class UIAnimationStateEditor extends UIElement
         return selection;
     }
 
-    /** Re-select, on the freshly built rows, the keyframes that were selected before the rebuild. */
-    private static void restoreSelection(Map<KeyframeChannel, List<Keyframe>> selection, List<UIKeyframeSheet> sheets)
+    private void openAddKeyframeMenu()
     {
-        for (UIKeyframeSheet sheet : sheets)
-        {
-            List<Keyframe> keyframes = selection.get(sheet.channel);
-
-            if (keyframes != null)
-            {
-                for (Keyframe keyframe : keyframes)
-                {
-                    sheet.selection.add(keyframe);
-                }
-            }
-        }
-    }
-
-    /** Separate different forms' runs of tracks within a group with a divider line. */
-    private static void markFormSeparators(List<UIKeyframeSheet> sheets)
-    {
-        Form lastForm = null;
-        boolean first = true;
-
-        for (UIKeyframeSheet sheet : sheets)
-        {
-            Form form = UIReplaysEditor.getSheetForm(sheet);
-
-            if (!first && !Objects.equals(lastForm, form))
-            {
-                sheet.separator = true;
-            }
-
-            lastForm = form;
-            first = false;
-        }
-    }
-
-    /**
-     * Offer every property the state could animate but doesn't yet; picking one
-     * inserts a keyframe track (seeded at the playhead so nothing visibly changes)
-     * and its row appears on the next rebuild.
-     */
-    private void openAddTrackOverlay()
-    {
-        IFormFieldBinding binding = this.editor.getFieldBinding();
-
-        if (this.state == null || binding == null)
+        if (this.state == null || this.editor.getFieldBinding() == null)
         {
             return;
         }
 
         Map<String, Runnable> candidates = new LinkedHashMap<>();
 
-        this.collectCandidates(this.editor.form, binding, candidates);
+        this.collectCandidates(this.editor.form, candidates);
+        UIAddKeyframeUtils.openMenu(this.getContext(), candidates.entrySet(), Map.Entry::getKey, (candidate) -> candidate.getValue().run());
+    }
 
-        if (candidates.isEmpty())
+    private void addKeyframe(BaseKeyframeFactoryValue<?> property)
+    {
+        IFormFieldBinding binding = this.editor.getFieldBinding();
+
+        if (this.state == null || binding == null || property == null)
         {
             return;
         }
 
-        UIListOverlayPanel overlay = new UIListOverlayPanel(UIKeys.FILM_PROPERTY_TRACK_ADD, (label) ->
+        if (!binding.isAnimated(property))
         {
-            Runnable add = candidates.get(label);
+            binding.addTrack(property);
+        }
 
-            if (add != null)
-            {
-                add.run();
-            }
-        });
+        this.reconcile();
 
-        overlay.addValues(candidates.keySet());
-        overlay.list.list.sort();
+        Keyframe keyframe = UIAddKeyframeUtils.insertAndReveal(this.keyframeEditor, FormUtils.getPropertyPath(property), this.editor.getCursor());
 
-        UIOverlay.addOverlay(this.getContext(), overlay);
+        this.focusPickedKeyframe(keyframe);
     }
 
-    /**
-     * Every not-yet-animated animatable property in the form tree, keyed by its
-     * label. Bones are listed by name and materialized only when picked, so merely
-     * opening the overlay doesn't create leaves.
-     */
-    private void collectCandidates(Form form, IFormFieldBinding binding, Map<String, Runnable> out)
+    private void collectCandidates(Form form, Map<String, Runnable> out)
     {
         if (form == null)
         {
@@ -355,9 +345,9 @@ public class UIAnimationStateEditor extends UIElement
                 continue;
             }
 
-            if (value instanceof BaseKeyframeFactoryValue<?> property && !binding.isAnimated(property))
+            if (value instanceof BaseKeyframeFactoryValue<?> property)
             {
-                out.put(FormUtils.getPropertyPath(property), () -> binding.addTrack(property));
+                out.put(FormUtils.getPropertyPath(property), () -> this.addKeyframe(property));
             }
         }
 
@@ -376,21 +366,16 @@ public class UIAnimationStateEditor extends UIElement
                         continue;
                     }
 
-                    String boneKey = StateProperties.toBoneKey(path, bone);
+                    String label = path.isEmpty() ? "pose/" + bone : path + "/pose/" + bone;
 
-                    if (!this.state.properties.isAnimated(boneKey))
-                    {
-                        String label = path.isEmpty() ? "pose/" + bone : path + "/pose/" + bone;
-
-                        out.put(label, () -> binding.addTrack(modelForm.pose.getOrCreateQuiet(bone)));
-                    }
+                    out.put(label, () -> this.addKeyframe(modelForm.pose.getOrCreateQuiet(bone)));
                 }
             }
         }
 
         for (BodyPart part : form.parts.getAllTyped())
         {
-            this.collectCandidates(part.getForm(), binding, out);
+            this.collectCandidates(part.getForm(), out);
         }
     }
 }

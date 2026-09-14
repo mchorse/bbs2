@@ -72,6 +72,9 @@ public class WorldFilmController extends BaseFilmController
         int tick = Math.max(this.tick, 0);
         List<Clip> clips = this.context.clips.getClips(tick);
 
+        this.context.clipData.clear();
+        this.context.setup(tick, context.tickCounter().getTickDelta(false));
+
         if (clips.isEmpty())
         {
             return;
@@ -82,8 +85,6 @@ public class WorldFilmController extends BaseFilmController
         Point relative = this.film.relativeCoordinates.get();
 
         this.position.point.subtract(relative);
-        this.context.clipData.clear();
-        this.context.setup(tick, context.tickCounter().getTickDelta(false));
 
         for (Clip clip : clips)
         {

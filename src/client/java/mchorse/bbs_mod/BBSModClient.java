@@ -87,6 +87,7 @@ import net.minecraft.client.util.Window;
 import net.minecraft.client.util.math.MatrixStack;
 import net.minecraft.entity.EquipmentSlot;
 import net.minecraft.item.ItemStack;
+import net.minecraft.text.Text;
 import net.minecraft.util.Hand;
 import org.lwjgl.glfw.GLFW;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
@@ -97,6 +98,8 @@ import java.util.List;
 
 public class BBSModClient implements ClientModInitializer
 {
+    private static final WorldExportWindowSession worldExportWindowSession = new WorldExportWindowSession();
+
     private static TextureManager textures;
     private static FramebufferManager framebuffers;
     private static SoundManager sounds;
@@ -137,29 +140,8 @@ public class BBSModClient implements ClientModInitializer
     private static long pendingVideoExportStartAtMs;
     private static int pendingVideoExportWidth;
     private static int pendingVideoExportHeight;
-    private static final WorldExportWindowSession worldExportWindowSession = new WorldExportWindowSession();
 
     private static float originalFramebufferScale;
-
-    private enum PendingVideoExportState
-    {
-        NONE,
-        VIDEO_DELAY,
-        FILM_WAIT_FIRST_TICK,
-        FILM_DELAY_PAUSED
-    }
-
-    private static class VideoSize
-    {
-        private final int width;
-        private final int height;
-
-        private VideoSize(int width, int height)
-        {
-            this.width = width;
-            this.height = height;
-        }
-    }
 
     public static TextureManager getTextures()
     {
@@ -375,6 +357,26 @@ public class BBSModClient implements ClientModInitializer
         }
     }
 
+    public static String getLanguageKey()
+    {
+        return getLanguageKey(BBSSettings.language.get());
+    }
+
+    public static String getLanguageKey(String key)
+    {
+        if (key.isEmpty())
+        {
+            key = MinecraftClient.getInstance().options.language;
+        }
+
+        return key;
+    }
+
+    public static void reloadLanguage(String language)
+    {
+        l10n.reload(language, BBSMod.getProvider());
+    }
+
     @Override
     public void onInitializeClient()
     {
@@ -539,7 +541,7 @@ public class BBSModClient implements ClientModInitializer
             }
         });
 
-        ClientPlayConnectionEvents.DISCONNECT.register((handler, client) ->
+        ClientPlayConnectionEvents.DISCONNECT.register((handler, client) -> client.execute(() ->
         {
             dashboard = null;
             films = new Films();
@@ -550,7 +552,7 @@ public class BBSModClient implements ClientModInitializer
             films.reset();
             cameraController.reset();
             structures.delete();
-        });
+        }));
 
         ClientTickEvents.START_CLIENT_TICK.register((client) ->
         {
@@ -835,7 +837,11 @@ public class BBSModClient implements ClientModInitializer
         playFilmAndRecordFilmId = film.getId();
 
         this.applyWorldExportWindowSize(videoSize);
-        this.startVideoRecording(videoSize.width, videoSize.height, true);
+
+        if (!this.startVideoRecording(videoSize.width, videoSize.height, true))
+        {
+            return;
+        }
 
         Films.playFilm(film.getId(), false);
         getFilms().setStopVideoRecordingWhenFilmFinished(film.getId());
@@ -848,10 +854,7 @@ public class BBSModClient implements ClientModInitializer
 
         if (delayMs <= 0L)
         {
-            videoRecorder.startRecording(null, BBSRendering.getTexture().id, width, height);
-            BBSRendering.setCustomSize(videoRecorder.isRecording(), width, height);
-
-            return false;
+            return this.beginVideoRecording(width, height);
         }
 
         this.clearPendingVideoRecording();
@@ -865,6 +868,28 @@ public class BBSModClient implements ClientModInitializer
         BBSRendering.setCustomSize(true, width, height);
 
         return true;
+    }
+
+    private boolean beginVideoRecording(int width, int height)
+    {
+        try
+        {
+            videoRecorder.startRecording(null, BBSRendering.getTexture().id, width, height);
+            BBSRendering.setCustomSize(videoRecorder.isRecording(), width, height);
+
+            return true;
+        }
+        catch (Exception e)
+        {
+            e.printStackTrace();
+            this.stopPlayFilmAndRecordSession(true);
+
+            String message = e.getMessage();
+
+            MinecraftClient.getInstance().inGameHud.getChatHud().addMessage(Text.literal(UIKeys.GENERAL_ERROR.get() + ": " + (message == null ? e.toString() : message)));
+
+            return false;
+        }
     }
 
     private void updatePendingVideoRecording()
@@ -895,13 +920,10 @@ public class BBSModClient implements ClientModInitializer
 
         this.clearPendingVideoRecording();
 
-        if (previousState == PendingVideoExportState.FILM_DELAY_PAUSED)
+        if (this.beginVideoRecording(width, height) && previousState == PendingVideoExportState.FILM_DELAY_PAUSED)
         {
             this.resumePlayFilmAndRecordAfterDelay();
         }
-
-        videoRecorder.startRecording(null, BBSRendering.getTexture().id, width, height);
-        BBSRendering.setCustomSize(videoRecorder.isRecording(), width, height);
     }
 
     private boolean pausePlayFilmAndRecordAfterFirstTick()
@@ -1120,23 +1142,23 @@ public class BBSModClient implements ClientModInitializer
         }
     }
 
-    public static String getLanguageKey()
+    private enum PendingVideoExportState
     {
-        return getLanguageKey(BBSSettings.language.get());
+        NONE,
+        VIDEO_DELAY,
+        FILM_WAIT_FIRST_TICK,
+        FILM_DELAY_PAUSED
     }
 
-    public static String getLanguageKey(String key)
+    private static class VideoSize
     {
-        if (key.isEmpty())
+        private final int width;
+        private final int height;
+
+        private VideoSize(int width, int height)
         {
-            key = MinecraftClient.getInstance().options.language;
+            this.width = width;
+            this.height = height;
         }
-
-        return key;
-    }
-
-    public static void reloadLanguage(String language)
-    {
-        l10n.reload(language, BBSMod.getProvider());
     }
 }

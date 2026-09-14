@@ -42,13 +42,6 @@ public class FilmQueueExporter
     private int currentIndex = -1;
     private long waitStartedAtMs;
 
-    private FilmQueueExporter(UIFilmPanel panel, List<String> filmIds, String returnToFilmId)
-    {
-        this.panel = panel;
-        this.filmIds = filmIds;
-        this.returnToFilmId = returnToFilmId;
-    }
-
     /**
      * Build a queue from the currently-open tabs in the panel. Tabs without
      * a bound film id (the "new tab" placeholders) are ignored. Returns
@@ -75,6 +68,13 @@ public class FilmQueueExporter
         String returnTo = current == null ? null : current.getId();
 
         return new FilmQueueExporter(panel, ids, returnTo);
+    }
+
+    private FilmQueueExporter(UIFilmPanel panel, List<String> filmIds, String returnToFilmId)
+    {
+        this.panel = panel;
+        this.filmIds = filmIds;
+        this.returnToFilmId = returnToFilmId;
     }
 
     public boolean isActive()
@@ -221,7 +221,7 @@ public class FilmQueueExporter
             /* startRecording can decline silently (e.g. concurrent recording).
              * In that case our finished listener never fires, so we bail out
              * here instead of stalling the queue. */
-            if (!recorder.isExporting())
+            if (this.state == State.RECORDING && !recorder.isExporting())
             {
                 recorder.setFinishedListener(null);
                 this.notify(this.panel.getContext(), UIKeys.FILM_RENDER_QUEUE_CANCELLED, true);

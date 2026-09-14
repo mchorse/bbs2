@@ -108,7 +108,7 @@ public class FilmEditorController extends BaseFilmController
 
         if (entity != this.controller.getControlled() || (this.controller.isRecording() && this.controller.getRecordingCountdown() <= 0 && groups != null))
         {
-            replay.props.apply(ticks, entity, entity == this.controller.getControlled() ? groups : null);
+            replay.props.apply(replay.getTick(ticks), entity, entity == this.controller.getControlled() ? groups : null);
             replay.applyClientActions(ticks, entity, this.film);
         }
 
@@ -198,7 +198,7 @@ public class FilmEditorController extends BaseFilmController
                     this.renderOnion(replay, pose.getKeyframes().indexOf(segment.b), 1, pose, onionSkin.postColor.get(), onionSkin.postFrames.get(), context, isPlaying, entity);
 
                     replay.props.apply(ticks, entity);
-                    float tick = ticks + this.getTransition(entity, context.tickCounter().getTickDelta(false));
+                    float tick = this.getTick() + this.getTransition(entity, context.tickCounter().getTickDelta(false));
                     replay.applyAnimation(entity.getForm(), tick);
                     this.holdEditedGizmoPose();
 
@@ -274,8 +274,15 @@ public class FilmEditorController extends BaseFilmController
             }
 
             int tick1 = (int) keyframe.getTick();
+            float filmTick = this.getTick() - replay.getTick(this.getTick()) + keyframe.getTick();
+
+            if (!replay.isEnabled(filmTick))
+            {
+                continue;
+            }
+
             replay.props.apply(tick1, entity);
-            replay.applyAnimation(entity.getForm(), (int) keyframe.getTick());
+            replay.applyAnimation(entity.getForm(), filmTick);
 
             BaseFilmController.renderEntity(FilmControllerContext.instance
                 .setup(this.getEntities(), entity, replay, context)

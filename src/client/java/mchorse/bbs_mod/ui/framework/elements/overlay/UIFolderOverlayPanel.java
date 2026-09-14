@@ -17,6 +17,7 @@ public class UIFolderOverlayPanel extends UIMessageBarOverlayPanel
     {
         super(title, message);
 
+        this.autoHeight = false;
         this.callback = callback;
 
         this.list = new UIFileLinkList((l) -> {});
