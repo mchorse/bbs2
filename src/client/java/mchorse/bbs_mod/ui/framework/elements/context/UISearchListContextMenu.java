@@ -6,15 +6,18 @@ import mchorse.bbs_mod.ui.framework.UIContext;
 import mchorse.bbs_mod.ui.framework.elements.UIElement;
 import mchorse.bbs_mod.ui.framework.elements.input.list.UILabelList;
 import mchorse.bbs_mod.ui.framework.elements.input.list.UISearchList;
+import mchorse.bbs_mod.ui.framework.elements.overlay.UILabelOverlayPanel;
 import mchorse.bbs_mod.ui.utils.Label;
 
 import java.util.ArrayList;
 import java.util.Collection;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.function.Consumer;
 
 /**
- * A compact context menu counterpart of {@link mchorse.bbs_mod.ui.framework.elements.overlay.UILabelOverlayPanel}:
+ * A compact context menu counterpart of {@link UILabelOverlayPanel}:
  * a searchable list of labels shown as a popup right at the mouse instead of a
  * half-screen overlay panel. The list never grows taller than {@link #MAX_ROWS}
  * rows before it starts scrolling.
@@ -27,9 +30,12 @@ public class UISearchListContextMenu <T> extends UIContextMenu
     /** Height of the search textbox, mirrors {@link UISearchList}'s layout. */
     private static final int SEARCH_HEIGHT = 20;
 
+    private static final Map<String, CachedState> STATES = new HashMap<>();
+
     public UISearchList<Label<T>> labels;
 
     private Consumer<Label<T>> callback;
+    private String cacheKey;
 
     /**
      * The common case of picking one string out of a collection of plain string keys,
@@ -73,6 +79,13 @@ public class UISearchListContextMenu <T> extends UIContextMenu
         this.add(this.labels);
     }
 
+    public UISearchListContextMenu<T> rememberAs(String key)
+    {
+        this.cacheKey = key;
+
+        return this;
+    }
+
     /**
      * Pre-select and scroll to the label that matches the given value.
      */
@@ -108,8 +121,40 @@ public class UISearchListContextMenu <T> extends UIContextMenu
     {
         super.onAdd(parent);
 
+        CachedState state = STATES.get(this.cacheKey);
+
+        if (state != null)
+        {
+            this.labels.filter(state.search, true);
+            this.labels.list.deselect();
+
+            for (Label<T> label : this.labels.list.getList())
+            {
+                if (label.title.get().equals(state.selected))
+                {
+                    this.labels.list.setCurrent(label);
+                    this.labels.list.scrollCurrentIntoView();
+
+                    break;
+                }
+            }
+        }
+
         /* Focus the search box so the user can start typing immediately */
         this.getContext().focus(this.labels.search);
+    }
+
+    @Override
+    protected void onRemove(UIElement parent)
+    {
+        if (this.cacheKey != null)
+        {
+            Label<T> selected = this.labels.list.getCurrentFirst();
+
+            STATES.put(this.cacheKey, new CachedState(this.labels.search.textbox.getText(), selected == null ? null : selected.title.get()));
+        }
+
+        super.onRemove(parent);
     }
 
     @Override
@@ -133,5 +178,17 @@ public class UISearchListContextMenu <T> extends UIContextMenu
 
         /* 5px padding on every side, exactly like UIDataContextMenu */
         this.set(context.mouseX(), context.mouseY(), 10 + Math.min(w, 250), 10 + content).bounds(context.menu.overlay, 5);
+    }
+
+    private static class CachedState
+    {
+        public final String search;
+        public final String selected;
+
+        public CachedState(String search, String selected)
+        {
+            this.search = search;
+            this.selected = selected;
+        }
     }
 }
