@@ -91,10 +91,12 @@ public class UIKeys
     public static final IKey CAMERA_PANELS_AUDIO_PICK_AUDIO = L10n.lang("bbs.ui.camera.panels.audio.pick_audio");
     public static final IKey CAMERA_PANELS_AUDIO_VOLUME = L10n.lang("bbs.ui.camera.panels.audio.volume");
     public static final IKey CAMERA_PANELS_BLOCK = L10n.lang("bbs.ui.camera.panels.block");
+    public static final IKey CAMERA_PANELS_CONTEXT_COPY_ANGLE = L10n.lang("bbs.ui.camera.panels.context.copy_angle");
     public static final IKey CAMERA_PANELS_CONTEXT_COPY_POINT = L10n.lang("bbs.ui.camera.panels.context.copy_point");
     public static final IKey CAMERA_PANELS_CONTEXT_COPY_POSITION = L10n.lang("bbs.ui.camera.panels.context.copy_position");
     public static final IKey CAMERA_PANELS_CONTEXT_LOOK_BLOCK = L10n.lang("bbs.ui.camera.panels.context.look_block");
     public static final IKey CAMERA_PANELS_CONTEXT_LOOK_COORDS = L10n.lang("bbs.ui.camera.panels.context.look_coords");
+    public static final IKey CAMERA_PANELS_CONTEXT_PASTE_ANGLE = L10n.lang("bbs.ui.camera.panels.context.paste_angle");
     public static final IKey CAMERA_PANELS_CONTEXT_PASTE_POINT = L10n.lang("bbs.ui.camera.panels.context.paste_point");
     public static final IKey CAMERA_PANELS_CONTEXT_PASTE_POSITION = L10n.lang("bbs.ui.camera.panels.context.paste_position");
     public static final IKey CAMERA_PANELS_COPY_ENTITY = L10n.lang("bbs.ui.camera.panels.copy_entity");
@@ -148,8 +150,14 @@ public class UIKeys
     public static final IKey CAMERA_PANELS_METRICS = L10n.lang("bbs.ui.camera.panels.metrics");
     public static final IKey CAMERA_PANELS_MOVEMENT = L10n.lang("bbs.ui.camera.panels.movement");
     public static final IKey CAMERA_PANELS_OFFSET = L10n.lang("bbs.ui.camera.panels.offset");
+    public static final IKey CAMERA_PANELS_PATH_POINTS = L10n.lang("bbs.ui.camera.panels.path_points");
     public static final IKey CAMERA_PANELS_PICK_KEY = L10n.lang("bbs.ui.camera.panels.pick_key");
     public static final IKey CAMERA_PANELS_PITCH = L10n.lang("bbs.ui.camera.panels.pitch");
+    public static final IKey CAMERA_PANELS_POINT = L10n.lang("bbs.ui.camera.panels.point");
+    public static final IKey CAMERA_PANELS_POINTS_CONTEXT_ADD = L10n.lang("bbs.ui.camera.panels.points.context.add");
+    public static final IKey CAMERA_PANELS_POINTS_CONTEXT_MOVE_BACK = L10n.lang("bbs.ui.camera.panels.points.context.move_back");
+    public static final IKey CAMERA_PANELS_POINTS_CONTEXT_MOVE_FORWARD = L10n.lang("bbs.ui.camera.panels.points.context.move_forward");
+    public static final IKey CAMERA_PANELS_POINTS_CONTEXT_REMOVE = L10n.lang("bbs.ui.camera.panels.points.context.remove");
     public static final IKey CAMERA_PANELS_POSITION = L10n.lang("bbs.ui.camera.panels.position");
     public static final IKey CAMERA_PANELS_RATE_TOOLTIP = L10n.lang("bbs.ui.camera.panels.rate_tooltip");
     public static final IKey CAMERA_PANELS_RELATIVE = L10n.lang("bbs.ui.camera.panels.relative");

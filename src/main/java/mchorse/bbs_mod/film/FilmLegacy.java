@@ -29,7 +29,7 @@ import java.util.List;
 
 /**
  * Reads BBS FS films into the current format: replay channels become
- * property tracks, and idle/path/dolly/keyframe camera clips become movement clips.
+ * property tracks, and idle/dolly/keyframe camera clips become movement clips.
  */
 public class FilmLegacy
 {
@@ -296,6 +296,14 @@ public class FilmLegacy
     private static MapType convertCameraClip(MapType map)
     {
         String kind = clipKind(map.getString("type"));
+
+        if (kind.equals("path"))
+        {
+            map.putString("type", Link.bbs("path").toString());
+
+            return map;
+        }
+
         MovementClip clip = new MovementClip();
 
         copyClipBasics(clip, map);
@@ -307,10 +315,6 @@ public class FilmLegacy
         else if (kind.equals("dolly"))
         {
             convertDolly(clip, map);
-        }
-        else if (kind.equals("path"))
-        {
-            convertPath(clip, map);
         }
         else if (kind.equals("keyframe"))
         {
@@ -396,35 +400,6 @@ public class FilmLegacy
         insertDouble(clip.fov, duration, start.angle.fov, null);
     }
 
-    private static void convertPath(MovementClip clip, MapType map)
-    {
-        List<Position> points = readPositions(map.getList("points"));
-
-        if (points.isEmpty())
-        {
-            return;
-        }
-
-        Interpolation pointInterp = readInterp(map, "interpPoint", Interpolations.HERMITE);
-        Interpolation angleInterp = readInterp(map, "interpAngle", Interpolations.HERMITE);
-        int duration = clip.duration.get();
-        int count = points.size();
-
-        for (int i = 0; i < count; i++)
-        {
-            float tick = count == 1 ? 0 : Math.round(i / (count - 1F) * duration);
-            Position point = points.get(i);
-
-            insertDouble(clip.x, tick, point.point.x, pointInterp);
-            insertDouble(clip.y, tick, point.point.y, pointInterp);
-            insertDouble(clip.z, tick, point.point.z, pointInterp);
-            insertDouble(clip.yaw, tick, point.angle.yaw, angleInterp);
-            insertDouble(clip.pitch, tick, point.angle.pitch, angleInterp);
-            insertDouble(clip.roll, tick, point.angle.roll, angleInterp);
-            insertDouble(clip.fov, tick, point.angle.fov, angleInterp);
-        }
-    }
-
     private static void convertKeyframe(MovementClip clip, MapType map)
     {
         copyDoubleChannel(clip.x, map, "x");
@@ -447,26 +422,6 @@ public class FilmLegacy
         }
 
         return position;
-    }
-
-    private static List<Position> readPositions(ListType list)
-    {
-        List<Position> positions = new ArrayList<>();
-
-        for (BaseType type : list)
-        {
-            if (!type.isMap())
-            {
-                continue;
-            }
-
-            Position position = new Position();
-
-            position.fromData(type.asMap());
-            positions.add(position);
-        }
-
-        return positions;
     }
 
     private static Interpolation readInterp(MapType map, String key, IInterp fallback)
