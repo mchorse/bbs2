@@ -1122,12 +1122,20 @@ public abstract class UIList <T> extends UIElement
      */
     public void renderListElement(UIContext context, T element, int i, int x, int y, boolean hover, boolean selected)
     {
+        this.renderElementBackground(context, x, y, this.area.w, this.scroll.scrollItemSize, hover, selected);
+        this.renderElementPart(context, element, i, x, y, hover, selected);
+    }
+
+    protected void renderElementBackground(UIContext context, int x, int y, int w, int h, boolean hover, boolean selected)
+    {
         if (selected)
         {
-            context.batcher.box(x, y, x + this.area.w, y + this.scroll.scrollItemSize, Colors.A50 | BBSSettings.primaryColor.get());
+            context.batcher.box(x, y, x + w, y + h, Colors.A50 | BBSSettings.primaryColor.get());
         }
-
-        this.renderElementPart(context, element, i, x, y, hover, selected);
+        else if (hover)
+        {
+            context.batcher.box(x, y, x + w, y + h, Colors.A12 | BBSSettings.primaryColor.get());
+        }
     }
 
     /**
@@ -1188,9 +1196,9 @@ public abstract class UIList <T> extends UIElement
      */
     public void renderGridCell(UIContext context, T element, int i, int x, int y, int w, int h, boolean hover, boolean selected)
     {
-        if (selected)
+        if (selected || hover)
         {
-            context.batcher.box(x, y, x + w, y + h, Colors.A50 | BBSSettings.primaryColor.get());
+            context.batcher.box(x, y, x + w, y + h, (selected ? Colors.A50 : Colors.A12) | BBSSettings.primaryColor.get());
         }
 
         this.renderGridCellPart(context, element, i, x, y, w, h, hover, selected);
