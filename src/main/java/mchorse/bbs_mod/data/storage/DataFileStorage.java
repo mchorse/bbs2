@@ -1,11 +1,11 @@
 package mchorse.bbs_mod.data.storage;
 
+import mchorse.bbs_mod.utils.AtomicFileWriter;
+
 import java.io.File;
 import java.io.FileInputStream;
-import java.io.FileOutputStream;
 import java.io.IOException;
 import java.io.InputStream;
-import java.io.OutputStream;
 
 public class DataFileStorage extends DataStorage
 {
@@ -28,8 +28,8 @@ public class DataFileStorage extends DataStorage
     }
 
     @Override
-    protected OutputStream getOutputStream() throws IOException
+    protected void writeStream(AtomicFileWriter.Writer writer) throws IOException
     {
-        return new FileOutputStream(this.file);
+        AtomicFileWriter.write(this.file, writer);
     }
 }

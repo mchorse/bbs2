@@ -40,10 +40,11 @@ public class UIBillboardFormPanel extends UIFormPanel<BillboardForm>
 
         this.pick = new UIIcon(Icons.MATERIAL, (b) ->
         {
-            UITexturePicker.open(this.getContext(), this.form.texture.get(), (l) -> this.form.texture.set(l));
+            UITexturePicker.open(this.getContext(), this.getValue(this.form.texture), (l) -> this.setValue(this.form.texture, l));
         });
         this.pick.tooltip(UIKeys.FORMS_EDITORS_BILLBOARD_PICK_TEXTURE);
         this.pick.h(UIConstants.CONTROL_HEIGHT);
+        this.decorateAnimatable(this.pick, () -> this.form.texture);
         this.billboard = new UIToggle(UIKeys.FORMS_EDITORS_BILLBOARD_TITLE, false, (b) -> this.setValue(this.form.billboard, b.getValue()));
         this.animate(this.billboard, () -> this.form.billboard);
         this.linear = new UIToggle(UIKeys.TEXTURES_LINEAR, false, (b) -> this.setValue(this.form.linear, b.getValue()));
@@ -52,7 +53,7 @@ public class UIBillboardFormPanel extends UIFormPanel<BillboardForm>
         this.animate(this.mipmap, () -> this.form.mipmap);
         this.openCrop = new UIButton(UIKeys.FORMS_EDITORS_BILLBOARD_EDIT_CROP, (b) ->
         {
-            UIOverlay.addOverlay(this.getContext(), new UICropOverlayPanel(this.form.texture.get(), this.form.crop));
+            UIOverlay.addOverlay(this.getContext(), new UICropOverlayPanel(this.getValue(this.form.texture), this.form.crop));
         });
         this.resizeCrop = new UIToggle(UIKeys.FORMS_EDITORS_BILLBOARD_RESIZE_CROP, false, (b) -> this.form.resizeCrop.set(b.getValue()));
         this.color = new UIColor((value) -> this.setValue(this.form.color, Color.rgba(value))).direction(Direction.LEFT).withAlpha();

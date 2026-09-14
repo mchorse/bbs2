@@ -45,6 +45,7 @@ import mchorse.bbs_mod.ui.framework.UIContext;
 import mchorse.bbs_mod.ui.framework.elements.UIElement;
 import mchorse.bbs_mod.ui.framework.elements.buttons.UIIcon;
 import mchorse.bbs_mod.ui.framework.elements.context.UIContextMenu;
+import mchorse.bbs_mod.ui.framework.elements.input.keyframes.UIAddKeyframeUtils;
 import mchorse.bbs_mod.ui.framework.elements.input.keyframes.UIKeyframeEditor;
 import mchorse.bbs_mod.ui.framework.elements.input.keyframes.UIKeyframeGroup;
 import mchorse.bbs_mod.ui.framework.elements.input.keyframes.UIKeyframeSheet;
@@ -574,34 +575,7 @@ public class UIReplaysEditor extends UIElement
     {
         this.reconcile();
 
-        if (this.keyframeEditor == null)
-        {
-            return;
-        }
-
-        IUIKeyframeGraph graph = this.keyframeEditor.view.getGraph();
-        UIKeyframeSheet sheet = graph.getSheet(sheetId);
-
-        if (sheet == null)
-        {
-            return;
-        }
-
-        Keyframe keyframe = AutoKey.findKeyframe(sheet.channel, tick);
-
-        if (keyframe == null)
-        {
-            /* addKeyframe clears the selection and picks what it created on its own */
-            keyframe = graph.addKeyframe(sheet, tick, null);
-        }
-        else
-        {
-            graph.clearSelection();
-            sheet.selection.add(keyframe);
-            graph.pickKeyframe(keyframe);
-        }
-
-        this.keyframeEditor.view.getDopeSheet().reveal(sheet);
+        Keyframe keyframe = UIAddKeyframeUtils.insertAndReveal(this.keyframeEditor, sheetId, tick);
 
         /* Picking alone doesn't reach the click callback, and that is what points the properties
          * panel at the track's tab. Replay rows only: the clip dope sheet carries no such callback

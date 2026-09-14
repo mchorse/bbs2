@@ -26,6 +26,7 @@ public class UIParticleFormPanel extends UIFormPanel<ParticleForm>
         super(editor);
 
         this.pick = new UIButton(UIKeys.FORMS_EDITORS_BILLBOARD_PICK_TEXTURE, (b) -> this.pickTexture());
+        this.decorateAnimatable(this.pick, () -> this.form.texture);
 
         this.paused = new UIToggle(UIKeys.FORMS_EDITORS_PARTICLE_PAUSED, (b) -> this.setValue(this.form.paused, b.getValue()));
         this.animate(this.paused, () -> this.form.paused);
@@ -67,7 +68,7 @@ public class UIParticleFormPanel extends UIFormPanel<ParticleForm>
 
     private void pickTexture()
     {
-        Link texture = this.form.texture.get();
+        Link texture = this.getValue(this.form.texture);
         ParticleEmitter emitter = ((ParticleFormRenderer) FormUtilsClient.getRenderer(this.form)).getEmitter();
 
         /* Open the picker on the effect's own texture when no override was chosen yet,
@@ -77,7 +78,7 @@ public class UIParticleFormPanel extends UIFormPanel<ParticleForm>
             texture = emitter.scheme.texture;
         }
 
-        UITexturePicker.open(this.getContext(), texture, (l) -> this.form.texture.set(l));
+        UITexturePicker.open(this.getContext(), texture, (l) -> this.setValue(this.form.texture, l));
     }
 
 }

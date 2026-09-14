@@ -57,6 +57,14 @@ public class ActionPlayer
     private int cacheXpLevel;
     private float cacheXpProgress;
 
+    public static void applyFilmPlayerSettingsTo(ServerPlayerEntity player, float hp, float hunger, int xpLevel, float xpProgress)
+    {
+        player.setHealth(hp);
+        player.getHungerManager().setFoodLevel((int) hunger);
+        player.setExperienceLevel(xpLevel);
+        player.experienceProgress = xpProgress;
+    }
+
     public ActionPlayer(ServerPlayerEntity serverPlayer, ServerWorld world, Film film, int tick, int countdown, int exception, PlayerType type)
     {
         this.world = world;
@@ -97,14 +105,6 @@ public class ActionPlayer
 
             applyFilmPlayerSettingsTo(this.serverPlayer, this.film.hp.get(), this.film.hunger.get(), this.film.xpLevel.get(), this.film.xpProgress.get());
         }
-    }
-
-    public static void applyFilmPlayerSettingsTo(ServerPlayerEntity player, float hp, float hunger, int xpLevel, float xpProgress)
-    {
-        player.setHealth(hp);
-        player.getHungerManager().setFoodLevel((int) hunger);
-        player.setExperienceLevel(xpLevel);
-        player.experienceProgress = xpProgress;
     }
 
     public void updateReplayEntities()
@@ -163,6 +163,22 @@ public class ActionPlayer
 
     public void apply(LivingEntity actor, Replay replay, float tick, boolean ticking)
     {
+        boolean enabled = replay.isEnabled(tick);
+
+        if (actor instanceof ActorEntity)
+        {
+            actor.setInvisible(!enabled);
+        }
+
+        if (!enabled)
+        {
+            actor.setVelocity(Vec3d.ZERO);
+
+            return;
+        }
+
+        tick = replay.getTick(tick);
+
         Point relative = this.film.relativeCoordinates.get();
         double x = replay.props.x.evaluateAt(tick) + relative.x;
         double y = replay.props.y.evaluateAt(tick) + relative.y;
@@ -194,7 +210,7 @@ public class ActionPlayer
         if (actor instanceof ServerPlayerEntity player)
         {
             int selectedSlot = player.getInventory().selectedSlot;
-            int slot = MathUtils.clamp(replay.props.selectedSlot.evaluateAt(this.tick), 0, 8);
+            int slot = MathUtils.clamp(replay.props.selectedSlot.evaluateAt(tick), 0, 8);
 
             if (selectedSlot != slot)
             {
@@ -294,7 +310,7 @@ public class ActionPlayer
 
             Replay replay = list.get(i);
 
-            if (!replay.enabled.get())
+            if (!replay.isEnabled(this.tick))
             {
                 continue;
             }

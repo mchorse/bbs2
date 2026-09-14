@@ -1,6 +1,7 @@
 package mchorse.bbs_mod.data.storage;
 
 import mchorse.bbs_mod.data.types.BaseType;
+import mchorse.bbs_mod.utils.AtomicFileWriter;
 
 import java.io.DataInputStream;
 import java.io.DataOutputStream;
@@ -34,6 +35,12 @@ public abstract class DataStorage implements IDataStorage
         context.read();
 
         BaseType type = BaseType.fromData(context);
+
+        /* Reading through EOF also verifies the gzip checksum and trailer. */
+        if (dataInput.read() != -1)
+        {
+            throw new IOException("Unexpected trailing data in BBS storage");
+        }
 
         stream.close();
 
@@ -79,11 +86,8 @@ public abstract class DataStorage implements IDataStorage
     @Override
     public void write(BaseType type) throws IOException
     {
-        try (OutputStream outputStream = this.getOutputStream())
-        {
-            writeToStream(outputStream, type);
-        }
+        this.writeStream((OutputStream stream) -> writeToStream(stream, type));
     }
 
-    protected abstract OutputStream getOutputStream() throws IOException;
+    protected abstract void writeStream(AtomicFileWriter.Writer writer) throws IOException;
 }

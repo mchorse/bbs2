@@ -28,11 +28,11 @@ public class UIHelpOverlayPanel extends UIOverlayPanel
         /* Place the card on the opposite side of the helped element */
         if (target.element.area.mx() < context.menu.viewport.mx())
         {
-            panel.relative(overlay).x(1F, -10).y(0.5F).w(240).h(200).anchor(1F, 0.5F).bounds(overlay, 0);
+            panel.relative(overlay).x(1F, -10).y(0.5F).w(240).anchor(1F, 0.5F).bounds(overlay, 0);
         }
         else
         {
-            panel.relative(overlay).x(10).y(0.5F).w(240).h(200).anchor(0F, 0.5F).bounds(overlay, 0);
+            panel.relative(overlay).x(10).y(0.5F).w(240).anchor(0F, 0.5F).bounds(overlay, 0);
         }
 
         UIOverlay.setupPanel(context, overlay, panel);
@@ -50,6 +50,14 @@ public class UIHelpOverlayPanel extends UIOverlayPanel
         this.guide.setEnabled(entry.hasUrl());
 
         this.content.add(this.description, this.guide);
+    }
+
+    @Override
+    public void resize()
+    {
+        super.resize();
+
+        this.fitMessageHeight(this.description);
     }
 
     public static class UIHelpOverlay extends UIOverlay

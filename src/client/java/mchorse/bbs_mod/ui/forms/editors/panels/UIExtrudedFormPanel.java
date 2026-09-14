@@ -26,10 +26,11 @@ public class UIExtrudedFormPanel extends UIFormPanel<ExtrudedForm>
 
         this.pick = new UIIcon(Icons.MATERIAL, (b) ->
         {
-            UITexturePicker.open(this.getContext(), this.form.texture.get(), (l) -> this.form.texture.set(l));
+            UITexturePicker.open(this.getContext(), this.getValue(this.form.texture), (l) -> this.setValue(this.form.texture, l));
         });
         this.pick.tooltip(UIKeys.FORMS_EDITORS_BILLBOARD_PICK_TEXTURE);
         this.pick.h(UIConstants.CONTROL_HEIGHT);
+        this.decorateAnimatable(this.pick, () -> this.form.texture);
         this.color = new UIColor((c) -> this.setValue(this.form.color, Color.rgba(c)));
         this.color.direction(Direction.LEFT).withAlpha();
         this.animate(this.color, () -> this.form.color);

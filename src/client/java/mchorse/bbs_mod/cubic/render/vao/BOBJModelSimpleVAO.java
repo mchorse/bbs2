@@ -4,6 +4,8 @@ import mchorse.bbs_mod.bobj.BOBJArmature;
 import mchorse.bbs_mod.bobj.BOBJBone;
 import mchorse.bbs_mod.bobj.BOBJLoader;
 import mchorse.bbs_mod.utils.MathUtils;
+import org.joml.Quaternionf;
+import org.joml.Vector3f;
 import org.joml.Vector4f;
 
 import java.util.ArrayList;
@@ -131,12 +133,29 @@ public class BOBJModelSimpleVAO extends BOBJModelVAO
         {
             final float pi = (float) Math.PI;
 
-            float rotation = this.joint.transform.rotate.x;
+            float rotation = this.getBendRotation();
             float frontFactor = MathUtils.clamp((rotation + pi / 2F) / pi, 0, 1);
             float backFactor = 1 - frontFactor;
 
             this.processSide(data, armature, this.front, posData, normalData, frontFactor);
             this.processSide(data, armature, this.back, posData, normalData, backFactor);
+        }
+
+        private float getBendRotation()
+        {
+            Quaternionf rotation = this.joint.orient;
+
+            if (rotation == null)
+            {
+                Vector3f angles = this.joint.transform.rotate;
+
+                rotation = new Quaternionf().rotationZYX(angles.z, angles.y, angles.x);
+            }
+
+            Vector3f direction = rotation.transformPositiveY(new Vector3f());
+            float bend = (float) Math.sqrt(direction.x * direction.x + direction.z * direction.z);
+
+            return bend < 1.0e-6F ? 0F : (float) Math.atan2(bend, direction.y) * direction.z / bend;
         }
 
         protected void processSide(BOBJLoader.CompiledData data, BOBJArmature armature, List<Integer> indices, float[] posData, float[] normalData, float factor)

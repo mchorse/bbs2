@@ -709,11 +709,16 @@ public abstract class BaseFilmController
             if (replay.enabled.get())
             {
                 World world = MinecraftClient.getInstance().world;
-                IEntity entity = new StubEntity(world);
+                IEntity entity = new ReplayEntity(world, replay);
                 int ticks = replay.getTick(this.getTick());
 
                 entity.setForm(this.getEntityForm(replay));
-                replay.props.apply(ticks, entity);
+
+                if (replay.isEnabled(this.getTick()))
+                {
+                    replay.props.apply(ticks, entity);
+                }
+
                 entity.setPrevX(entity.getX());
                 entity.setPrevY(entity.getY());
                 entity.setPrevZ(entity.getZ());
@@ -758,16 +763,16 @@ public abstract class BaseFilmController
             List<Replay> replays = this.film.replays.getList();
             Replay replay = CollectionUtils.getSafe(replays, i);
 
-            if (!this.canUpdate(i, replay, entity, UpdateMode.UPDATE))
+            if (replay == null || !replay.isEnabled(ticks) || !this.canUpdate(i, replay, entity, UpdateMode.UPDATE))
             {
                 continue;
             }
 
             if (replay != null)
             {
-                ticks = replay.getTick(ticks);
+                int replayTick = replay.getTick(ticks);
 
-                this.updateEntityAndForm(entity, ticks);
+                this.updateEntityAndForm(entity, replayTick);
                 this.applyReplay(replay, ticks, entity);
 
                 Map<String, Integer> actors = this.getActors();
@@ -783,20 +788,20 @@ public abstract class BaseFilmController
                         if (anEntity instanceof ActorEntity actor)
                         {
                             /* Force synchronize entity angles */
-                            actor.setYaw(replay.props.yaw.evaluateAt(ticks).floatValue());
-                            actor.setHeadYaw(replay.props.headYaw.evaluateAt(ticks).floatValue());
-                            actor.setBodyYaw(replay.props.bodyYaw.evaluateAt(ticks).floatValue());
-                            actor.setPitch(replay.props.pitch.evaluateAt(ticks).floatValue());
+                            actor.setYaw(replay.props.yaw.evaluateAt(replayTick).floatValue());
+                            actor.setHeadYaw(replay.props.headYaw.evaluateAt(replayTick).floatValue());
+                            actor.setBodyYaw(replay.props.bodyYaw.evaluateAt(replayTick).floatValue());
+                            actor.setPitch(replay.props.pitch.evaluateAt(replayTick).floatValue());
                             replay.applyClientActions(ticks, new MCEntity(anEntity), this.film);
                         }
                         else if (anEntity instanceof PlayerEntity player)
                         {
-                            double x = replay.props.x.evaluateAt(ticks);
-                            double y = replay.props.y.evaluateAt(ticks);
-                            double z = replay.props.z.evaluateAt(ticks);
-                            double prevX = replay.props.x.evaluateAt(ticks - 1);
-                            double prevY = replay.props.y.evaluateAt(ticks - 1);
-                            double prevZ = replay.props.z.evaluateAt(ticks - 1);
+                            double x = replay.props.x.evaluateAt(replayTick);
+                            double y = replay.props.y.evaluateAt(replayTick);
+                            double z = replay.props.z.evaluateAt(replayTick);
+                            double prevX = replay.props.x.evaluateAt(replayTick - 1);
+                            double prevY = replay.props.y.evaluateAt(replayTick - 1);
+                            double prevZ = replay.props.z.evaluateAt(replayTick - 1);
 
                             player.setVelocity(x - prevX, y - prevY, z - prevZ);
                         }
@@ -817,14 +822,14 @@ public abstract class BaseFilmController
             List<Replay> replays = this.film.replays.getList();
             Replay replay = CollectionUtils.getSafe(replays, i);
 
-            if (!this.canUpdate(i, replay, entity, UpdateMode.UPDATE))
+            if (replay == null || !replay.isEnabled(ticks) || !this.canUpdate(i, replay, entity, UpdateMode.UPDATE))
             {
                 continue;
             }
 
             if (replay != null)
             {
-                ticks = replay.getTick(ticks);
+                int replayTick = replay.getTick(ticks);
 
                 Map<String, Integer> actors = this.getActors();
 
@@ -839,11 +844,11 @@ public abstract class BaseFilmController
                         if (anEntity instanceof PlayerEntity player)
                         {
                             Point relative = this.film.relativeCoordinates.get();
-                            double x = replay.props.x.evaluateAt(ticks) + relative.x;
-                            double y = replay.props.y.evaluateAt(ticks) + relative.y;
-                            double z = replay.props.z.evaluateAt(ticks) + relative.z;
-                            boolean sneaking = replay.props.sneaking.evaluateAt(ticks) > 0;
-                            boolean grounded = replay.props.grounded.evaluateAt(ticks) > 0;
+                            double x = replay.props.x.evaluateAt(replayTick) + relative.x;
+                            double y = replay.props.y.evaluateAt(replayTick) + relative.y;
+                            double z = replay.props.z.evaluateAt(replayTick) + relative.z;
+                            boolean sneaking = replay.props.sneaking.evaluateAt(replayTick) > 0;
+                            boolean grounded = replay.props.grounded.evaluateAt(replayTick) > 0;
 
                             Vec3d pos = player.getPos();
 
@@ -880,7 +885,7 @@ public abstract class BaseFilmController
                                 }
                             }
 
-                            player.fallDistance = replay.props.fall.evaluateAt(ticks).floatValue();
+                            player.fallDistance = replay.props.fall.evaluateAt(replayTick).floatValue();
                         }
                     }
                 }
@@ -900,7 +905,7 @@ public abstract class BaseFilmController
 
     protected void applyReplay(Replay replay, int ticks, IEntity entity)
     {
-        replay.props.apply(ticks, entity);
+        replay.props.apply(replay.getTick(ticks), entity);
         replay.applyClientActions(ticks, entity, this.film);
     }
 
@@ -912,16 +917,21 @@ public abstract class BaseFilmController
             IEntity entity = entry.getValue();
             Replay replay = this.film.replays.getList().get(i);
 
-            if (!this.canUpdate(i, replay, entity, UpdateMode.PROPERTIES))
+            float delta = this.getTransition(entity, transition);
+            float filmTick = this.getTick() + delta;
+            boolean enabled = replay.isEnabled(filmTick);
+
+            this.updateActorVisibility(replay, enabled);
+
+            if (!enabled || !this.canUpdate(i, replay, entity, UpdateMode.PROPERTIES))
             {
                 continue;
             }
 
-            float delta = this.getTransition(entity, transition);
             int tick = replay.getTick(this.getTick());
 
             Form form1 = entity.getForm();
-            replay.applyAnimation(form1, tick + delta);
+            replay.applyAnimation(form1, filmTick);
             this.applyTargetOverrides(replay, form1, tick + delta, delta);
 
             for (BaseKeyframeFactoryValue<?> property : replay.getDisplayProperties())
@@ -942,7 +952,7 @@ public abstract class BaseFilmController
                     if (anEntity instanceof ActorEntity actor)
                     {
                         Form form = actor.getForm();
-                        replay.applyAnimation(form, tick + delta);
+                        replay.applyAnimation(form, filmTick);
                         this.applyTargetOverrides(replay, form, tick + delta, delta);
                         actor.setNameTag(replay.relative.get() ? "" : replay.nameTag.get());
                     }
@@ -953,7 +963,7 @@ public abstract class BaseFilmController
                         if (morph != null)
                         {
                             Form form = morph.getForm();
-                            replay.applyAnimation(form, tick + delta);
+                            replay.applyAnimation(form, filmTick);
                             this.applyTargetOverrides(replay, form, tick + delta, delta);
                         }
 
@@ -975,10 +985,32 @@ public abstract class BaseFilmController
         }
     }
 
+    private void updateActorVisibility(Replay replay, boolean enabled)
+    {
+        Map<String, Integer> actors = this.getActors();
+
+        if (actors == null)
+        {
+            return;
+        }
+
+        Integer entityId = actors.get(replay.getId());
+
+        if (entityId != null && MinecraftClient.getInstance().world.getEntityById(entityId) instanceof ActorEntity actor)
+        {
+            actor.setInvisible(!enabled);
+        }
+    }
+
     public void update(Replay replay, Form root, float tick, float transition)
     {
+        if (!replay.isEnabled(tick))
+        {
+            return;
+        }
+
         replay.applyAnimation(root, tick);
-        this.applyTargetOverrides(replay, root, tick, transition);
+        this.applyTargetOverrides(replay, root, replay.getTick(tick), transition);
     }
 
     private void applyTargetOverrides(Replay replay, Form root, float tick, float transition)
@@ -1216,7 +1248,7 @@ public abstract class BaseFilmController
                 IEntity entity = entry.getValue();
                 Replay replay = this.film.replays.getList().get(i);
 
-                if (!this.canUpdate(i, replay, entity, UpdateMode.RENDER))
+                if (!replay.isEnabled(this.getTick() + this.getTransition(entity, context.tickDelta())) || !this.canUpdate(i, replay, entity, UpdateMode.RENDER))
                 {
                     continue;
                 }
@@ -1253,6 +1285,26 @@ public abstract class BaseFilmController
 
     public void shutdown()
     {}
+
+    private class ReplayEntity extends StubEntity
+    {
+        private final Replay replay;
+
+        public ReplayEntity(World world, Replay replay)
+        {
+            super(world);
+
+            this.replay = replay;
+        }
+
+        @Override
+        public boolean isVisible(float transition)
+        {
+            BaseFilmController controller = BaseFilmController.this;
+
+            return this.replay.isEnabled(controller.getTick() + controller.getTransition(this, transition));
+        }
+    }
 
     public static enum UpdateMode
     {

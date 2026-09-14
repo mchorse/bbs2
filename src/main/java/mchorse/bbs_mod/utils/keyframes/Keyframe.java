@@ -5,6 +5,7 @@ import mchorse.bbs_mod.data.types.BaseType;
 import mchorse.bbs_mod.data.types.ListType;
 import mchorse.bbs_mod.data.types.MapType;
 import mchorse.bbs_mod.settings.values.base.BaseValue;
+import mchorse.bbs_mod.utils.MathUtils;
 import mchorse.bbs_mod.utils.colors.Color;
 import mchorse.bbs_mod.utils.interps.Interpolation;
 import mchorse.bbs_mod.utils.interps.Interpolations;
@@ -37,6 +38,9 @@ public class Keyframe <T> extends BaseValue
      * between two keyframes, if not 0
      */
     private float duration;
+    private boolean virtualEnabled;
+    private float virtualSource = 0.5F;
+    private float virtualTarget = 0.5F;
     private final Interpolation interp = new Interpolation("interp", Interpolations.MAP);
 
     private final IKeyframeFactory<T> factory;
@@ -95,6 +99,48 @@ public class Keyframe <T> extends BaseValue
         if (dirty) this.preNotify();
 
         this.duration = Math.max(0, duration);
+
+        if (dirty) this.postNotify();
+    }
+
+    public float getVirtualSource()
+    {
+        return this.virtualSource > 0F && this.virtualSource < 1F ? this.virtualSource : 0.5F;
+    }
+
+    public void setVirtualSource(float source, boolean dirty)
+    {
+        if (dirty) this.preNotify();
+
+        this.virtualSource = Float.isFinite(source) ? MathUtils.clamp(source, 0.0001F, 0.9999F) : 0.5F;
+
+        if (dirty) this.postNotify();
+    }
+
+    public float getVirtualTarget()
+    {
+        return this.virtualTarget > 0F && this.virtualTarget < 1F ? this.virtualTarget : 0.5F;
+    }
+
+    public void setVirtualTarget(float target, boolean dirty)
+    {
+        if (dirty) this.preNotify();
+
+        this.virtualTarget = Float.isFinite(target) ? MathUtils.clamp(target, 0.0001F, 0.9999F) : 0.5F;
+
+        if (dirty) this.postNotify();
+    }
+
+    public boolean hasVirtualKeyframe()
+    {
+        return this.virtualEnabled;
+    }
+
+    public void setVirtualKeyframe(boolean enabled, boolean dirty)
+    {
+        if (dirty) this.preNotify();
+
+        this.virtualEnabled = enabled;
 
         if (dirty) this.postNotify();
     }
@@ -258,6 +304,9 @@ public class Keyframe <T> extends BaseValue
     {
         this.tick = keyframe.tick;
         this.duration = keyframe.duration;
+        this.virtualEnabled = keyframe.virtualEnabled;
+        this.virtualSource = keyframe.getVirtualSource();
+        this.virtualTarget = keyframe.getVirtualTarget();
         this.value = this.factory.copy(keyframe.value);
         this.interp.copy(keyframe.interp);
         this.shape = keyframe.shape;
@@ -278,6 +327,9 @@ public class Keyframe <T> extends BaseValue
     {
         T value = this.value;
         float duration = this.duration;
+        boolean virtualEnabled = this.virtualEnabled;
+        float virtualSource = this.getVirtualSource();
+        float virtualTarget = this.getVirtualTarget();
         KeyframeShape shape = this.shape;
         Color color = this.color;
         float lx = this.lx;
@@ -291,6 +343,9 @@ public class Keyframe <T> extends BaseValue
 
         this.value = keyframe.value;
         this.duration = keyframe.duration;
+        this.virtualEnabled = keyframe.virtualEnabled;
+        this.virtualSource = keyframe.getVirtualSource();
+        this.virtualTarget = keyframe.getVirtualTarget();
         this.shape = keyframe.shape;
         this.color = keyframe.color;
         this.lx = keyframe.lx;
@@ -304,6 +359,9 @@ public class Keyframe <T> extends BaseValue
 
         keyframe.value = value;
         keyframe.duration = duration;
+        keyframe.virtualEnabled = virtualEnabled;
+        keyframe.virtualSource = virtualSource;
+        keyframe.virtualTarget = virtualTarget;
         keyframe.shape = shape;
         keyframe.color = color;
         keyframe.lx = lx;
@@ -343,6 +401,9 @@ public class Keyframe <T> extends BaseValue
                 && Objects.equals(this.rx_m, kf.rx_m)
                 && Objects.equals(this.ry_m, kf.ry_m)
                 && this.duration == kf.duration
+                && this.virtualEnabled == kf.virtualEnabled
+                && this.getVirtualSource() == kf.getVirtualSource()
+                && this.getVirtualTarget() == kf.getVirtualTarget()
                 && Objects.equals(this.interp, kf.interp);
         }
 
@@ -358,6 +419,9 @@ public class Keyframe <T> extends BaseValue
         data.put("value", this.factory.toData(this.value));
 
         if (this.duration != 0F) data.putFloat("duration", this.duration);
+        if (this.virtualEnabled) data.putBool("virtualEnabled", true);
+        if (this.getVirtualSource() != 0.5F) data.putFloat("virtualSource", this.getVirtualSource());
+        if (this.getVirtualTarget() != 0.5F) data.putFloat("virtualTarget", this.getVirtualTarget());
         if (this.interp.getInterp() != Interpolations.LINEAR) data.put("interp", this.interp.toData());
         if (this.lx != 5F) data.putFloat("lx", this.lx);
         if (this.ly != 0F) data.putFloat("ly", this.ly);
@@ -399,6 +463,9 @@ public class Keyframe <T> extends BaseValue
 
         this.shape = KeyframeShape.SQUARE;
         this.color = null;
+        this.virtualEnabled = map.getBool("virtualEnabled");
+        this.setVirtualSource(map.has("virtualSource") ? map.getFloat("virtualSource") : 0.5F, false);
+        this.setVirtualTarget(map.has("virtualTarget") ? map.getFloat("virtualTarget") : 0.5F, false);
 
         if (map.has("tick")) this.tick = map.getFloat("tick");
         if (map.has("duration")) this.duration = map.getFloat("duration");
@@ -436,6 +503,9 @@ public class Keyframe <T> extends BaseValue
         this.setShape(a.getShape());
         this.setColor(a.getColor() != null ? a.getColor().copy() : null);
         this.setDuration(a.getDuration());
+        this.setVirtualKeyframe(a.hasVirtualKeyframe(), true);
+        this.setVirtualSource(a.getVirtualSource(), true);
+        this.setVirtualTarget(a.getVirtualTarget(), true);
 
         this.lx = a.lx;
         this.ly = a.ly;

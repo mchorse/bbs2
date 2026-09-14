@@ -11,6 +11,7 @@ import mchorse.bbs_mod.ui.utils.presets.UIDataContextMenu;
 import mchorse.bbs_mod.utils.pose.ShapeKeysManager;
 
 import java.util.Set;
+import java.util.function.Consumer;
 
 public class UIShapeKeys extends UIElement
 {
@@ -20,9 +21,17 @@ public class UIShapeKeys extends UIElement
 
     private String group = "";
     private ShapeKeys shapeKeys;
+    private final Consumer<ShapeKeys> callback;
 
     public UIShapeKeys()
     {
+        this(null);
+    }
+
+    public UIShapeKeys(Consumer<ShapeKeys> callback)
+    {
+        this.callback = callback;
+
         this.list = new UIStringList((l) -> this.pick(l.get(0), false));
         this.list.background().h(this.list.scroll.scrollItemSize * 6);
         this.list.cancelScrolling();
@@ -66,22 +75,44 @@ public class UIShapeKeys extends UIElement
         }
     }
 
+    public void setShapeKeys(ShapeKeys shapeKeys)
+    {
+        this.shapeKeys = shapeKeys;
+
+        String current = this.list.getCurrentFirst();
+
+        if (current != null)
+        {
+            this.pick(current, false);
+        }
+    }
+
     protected void changedShapeKeys(Runnable runnable)
     {
         if (runnable != null)
         {
+            if (this.callback != null)
+            {
+                this.shapeKeys = this.shapeKeys.copy();
+            }
+
             runnable.run();
+
+            if (this.callback != null)
+            {
+                this.callback.accept(this.shapeKeys);
+            }
         }
     }
 
     protected void setValue(float v)
     {
-        this.shapeKeys.shapeKeys.put(this.list.getCurrentFirst(), v);
+        this.changedShapeKeys(() -> this.shapeKeys.shapeKeys.put(this.list.getCurrentFirst(), v));
     }
 
     private void pick(String key, boolean select)
     {
-        this.value.setValue(this.shapeKeys.shapeKeys.computeIfAbsent(key, (k) -> 0F));
+        this.value.setValue(this.shapeKeys.shapeKeys.getOrDefault(key, 0F));
 
         if (select)
         {

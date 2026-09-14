@@ -1,0 +1,42 @@
+package mchorse.bbs_mod.film.filters;
+
+import java.util.List;
+
+public enum ColorFilterType
+{
+    EXPOSURE("exposure", 0, new Parameter("exposure", 0F)),
+    BRIGHTNESS_CONTRAST("brightness_contrast", 1, new Parameter("brightness", 0F), new Parameter("contrast", 1F)),
+    HUE_SATURATION("hue_saturation", 2, new Parameter("hue", 0F), new Parameter("saturation", 1F)),
+    TEMPERATURE_TINT("temperature_tint", 3, new Parameter("temperature", 0F), new Parameter("tint", 0F)),
+    LEVELS("levels", 4, new Parameter("black_point", 0F), new Parameter("white_point", 1F), new Parameter("gamma", 1F)),
+    VIBRANCE("vibrance", 5, new Parameter("vibrance", 0F));
+
+    private static final List<ColorFilterType> TYPES = List.of(values());
+
+    public final String id;
+    public final int shaderId;
+    public final List<Parameter> parameters;
+
+    public static ColorFilterType fromId(String id)
+    {
+        for (ColorFilterType type : TYPES)
+        {
+            if (type.id.equals(id))
+            {
+                return type;
+            }
+        }
+
+        return null;
+    }
+
+    ColorFilterType(String id, int shaderId, Parameter... parameters)
+    {
+        this.id = id;
+        this.shaderId = shaderId;
+        this.parameters = List.of(parameters);
+    }
+
+    public record Parameter(String id, float neutral)
+    {}
+}

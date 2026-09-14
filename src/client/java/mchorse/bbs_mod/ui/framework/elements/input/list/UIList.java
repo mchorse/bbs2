@@ -930,6 +930,13 @@ public abstract class UIList <T> extends UIElement
         return this.scroll.mouseScroll(context);
     }
 
+    protected int getSortingIndex(UIContext context)
+    {
+        int index = this.isGrid() ? this.getGridIndexAt(context.mouseX, context.mouseY) : this.scroll.getIndex(context.mouseX, context.mouseY);
+
+        return index == -2 ? this.list.size() - 1 : index;
+    }
+
     @Override
     public boolean subMouseReleased(UIContext context)
     {
@@ -937,12 +944,7 @@ public abstract class UIList <T> extends UIElement
         {
             if (this.isDragging())
             {
-                int index = this.scroll.getIndex(context.mouseX, context.mouseY);
-
-                if (index == -2)
-                {
-                    index = this.getList().size() - 1;
-                }
+                int index = this.getSortingIndex(context);
 
                 if (index != this.dragging && this.exists(index))
                 {
@@ -978,6 +980,7 @@ public abstract class UIList <T> extends UIElement
 
         context.batcher.clip(this.area, context);
         this.renderList(context);
+        this.renderSortingHighlight(context);
         this.scroll.renderScrollbar(context.batcher);
         context.batcher.unclip(context);
 
@@ -989,6 +992,45 @@ public abstract class UIList <T> extends UIElement
         if (this.exists(this.dragging) && this.isDragging())
         {
             this.renderListElement(context, this.list.get(this.dragging), this.dragging, context.mouseX + 6, context.mouseY - this.scroll.scrollItemSize / 2, true, true);
+        }
+    }
+
+    protected void renderSortingHighlight(UIContext context)
+    {
+        if (!this.sorting || this.isFiltering() || !this.isDragging() || !this.area.isInside(context))
+        {
+            return;
+        }
+
+        int index = this.getSortingIndex(context);
+
+        if (!this.exists(index) || index == this.dragging)
+        {
+            return;
+        }
+
+        int color = Colors.A100 | BBSSettings.primaryColor.get();
+        int scroll = (int) this.scroll.getScroll();
+        int right = this.area.ex() - (this.scroll.scrollbar && this.scroll.hasScrollbar() ? this.scroll.getScrollbarWidth() : 0);
+        int offset = index > this.dragging ? 1 : 0;
+
+        if (this.isGrid())
+        {
+            int x = Math.min(this.area.x + (index % this.gridColumns + offset) * this.gridCellW, right - 2);
+            int y = this.area.y + index / this.gridColumns * this.gridCellH - scroll;
+
+            context.batcher.box(x, y, x + 2, y + this.gridCellH, color);
+        }
+        else
+        {
+            int y = this.area.y + (index + offset) * this.scroll.scrollItemSize - scroll;
+
+            if (y >= this.area.y && y <= this.area.ey())
+            {
+                y = Math.min(y, this.area.ey() - 2);
+
+                context.batcher.box(this.area.x, y, right, y + 2, color);
+            }
         }
     }
 
@@ -1080,12 +1122,20 @@ public abstract class UIList <T> extends UIElement
      */
     public void renderListElement(UIContext context, T element, int i, int x, int y, boolean hover, boolean selected)
     {
+        this.renderElementBackground(context, x, y, this.area.w, this.scroll.scrollItemSize, hover, selected);
+        this.renderElementPart(context, element, i, x, y, hover, selected);
+    }
+
+    protected void renderElementBackground(UIContext context, int x, int y, int w, int h, boolean hover, boolean selected)
+    {
         if (selected)
         {
-            context.batcher.box(x, y, x + this.area.w, y + this.scroll.scrollItemSize, Colors.A50 | BBSSettings.primaryColor.get());
+            context.batcher.box(x, y, x + w, y + h, Colors.A50 | BBSSettings.primaryColor.get());
         }
-
-        this.renderElementPart(context, element, i, x, y, hover, selected);
+        else if (hover)
+        {
+            context.batcher.box(x, y, x + w, y + h, Colors.A12 | BBSSettings.primaryColor.get());
+        }
     }
 
     /**
@@ -1146,9 +1196,9 @@ public abstract class UIList <T> extends UIElement
      */
     public void renderGridCell(UIContext context, T element, int i, int x, int y, int w, int h, boolean hover, boolean selected)
     {
-        if (selected)
+        if (selected || hover)
         {
-            context.batcher.box(x, y, x + w, y + h, Colors.A50 | BBSSettings.primaryColor.get());
+            context.batcher.box(x, y, x + w, y + h, (selected ? Colors.A50 : Colors.A12) | BBSSettings.primaryColor.get());
         }
 
         this.renderGridCellPart(context, element, i, x, y, w, h, hover, selected);
