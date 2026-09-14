@@ -1,5 +1,7 @@
 package mchorse.bbs_mod.data.storage;
 
+import mchorse.bbs_mod.utils.AtomicFileWriter;
+
 import java.io.IOException;
 import java.io.InputStream;
 import java.io.OutputStream;
@@ -18,12 +20,36 @@ public class DataGzipStorage extends DataStorage
     @Override
     protected InputStream getInputStream() throws IOException
     {
-        return new GZIPInputStream(this.storage.getInputStream());
+        InputStream stream = this.storage.getInputStream();
+
+        try
+        {
+            return new GZIPInputStream(stream);
+        }
+        catch (IOException | RuntimeException e)
+        {
+            try
+            {
+                stream.close();
+            }
+            catch (IOException suppressed)
+            {
+                e.addSuppressed(suppressed);
+            }
+
+            throw e;
+        }
     }
 
     @Override
-    protected OutputStream getOutputStream() throws IOException
+    protected void writeStream(AtomicFileWriter.Writer writer) throws IOException
     {
-        return new GZIPOutputStream(this.storage.getOutputStream());
+        this.storage.writeStream((OutputStream stream) ->
+        {
+            try (GZIPOutputStream gzip = new GZIPOutputStream(stream))
+            {
+                writer.write(gzip);
+            }
+        });
     }
 }

@@ -8,10 +8,10 @@ import java.io.ByteArrayOutputStream;
 import java.io.File;
 import java.io.FileInputStream;
 import java.io.FileNotFoundException;
-import java.io.FileOutputStream;
 import java.io.IOException;
 import java.io.InputStream;
 import java.io.InputStreamReader;
+import java.io.OutputStream;
 import java.io.OutputStreamWriter;
 import java.nio.Buffer;
 import java.nio.ByteBuffer;
@@ -32,12 +32,10 @@ public class FIOUtils
      */
     public static String readText(InputStream in)
     {
-        Scanner scanner = new Scanner(new InputStreamReader(in, StandardCharsets.UTF_8));
-        String result = scanner.useDelimiter("\\A").next();
-
-        scanner.close();
-
-        return result;
+        try (Scanner scanner = new Scanner(new InputStreamReader(in, StandardCharsets.UTF_8)))
+        {
+            return scanner.useDelimiter("\\A").hasNext() ? scanner.next() : "";
+        }
     }
 
     public static boolean writeTextSilently(File file, String string)
@@ -58,10 +56,13 @@ public class FIOUtils
 
     public static void writeText(File file, String string) throws IOException
     {
-        BufferedWriter writer = new BufferedWriter(new OutputStreamWriter(new FileOutputStream(file), StandardCharsets.UTF_8));
-
-        writer.write(string);
-        writer.close();
+        AtomicFileWriter.write(file, (OutputStream stream) ->
+        {
+            try (BufferedWriter writer = new BufferedWriter(new OutputStreamWriter(stream, StandardCharsets.UTF_8)))
+            {
+                writer.write(string);
+            }
+        });
     }
 
     /**
