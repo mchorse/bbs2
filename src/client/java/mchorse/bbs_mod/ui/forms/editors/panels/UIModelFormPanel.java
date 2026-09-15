@@ -15,10 +15,9 @@ import mchorse.bbs_mod.ui.forms.editors.forms.UIForm;
 import mchorse.bbs_mod.ui.forms.editors.panels.widgets.UIModelPoseEditor;
 import mchorse.bbs_mod.ui.framework.elements.UISection;
 import mchorse.bbs_mod.ui.framework.elements.buttons.UIIcon;
+import mchorse.bbs_mod.ui.framework.elements.context.UISearchListContextMenu;
 import mchorse.bbs_mod.ui.framework.elements.input.UIColor;
 import mchorse.bbs_mod.ui.framework.elements.input.UITexturePicker;
-import mchorse.bbs_mod.ui.framework.elements.overlay.UIListOverlayPanel;
-import mchorse.bbs_mod.ui.framework.elements.overlay.UIOverlay;
 import mchorse.bbs_mod.ui.utils.shapes.UIShapeKeys;
 import mchorse.bbs_mod.utils.Direction;
 import mchorse.bbs_mod.utils.colors.Color;
@@ -44,7 +43,7 @@ public class UIModelFormPanel extends UIFormPanel<ModelForm>
 
         this.pickModel = new UIIcon(Icons.POSE, (b) ->
         {
-            UIListOverlayPanel list = new UIListOverlayPanel(UIKeys.FORMS_EDITOR_MODEL_MODELS, (l) ->
+            UISearchListContextMenu<String> menu = UISearchListContextMenu.strings(UIKeys.FORMS_EDITOR_MODEL_MODELS, false, BBSModClient.getModels().getAvailableKeys(), (l) ->
             {
                 this.setValue(this.form.model, l);
 
@@ -61,11 +60,9 @@ public class UIModelFormPanel extends UIFormPanel<ModelForm>
                 this.editor.startEdit(this.form);
             });
 
-            list.addValues(BBSModClient.getModels().getAvailableKeys());
-            list.list.list.sort();
-            list.setValue(this.getValue(this.form.model));
+            menu.set(this.getValue(this.form.model));
 
-            UIOverlay.addOverlay(this.getContext(), list);
+            this.getContext().replaceContextMenu(menu);
         });
         this.pickModel.tooltip(UIKeys.FORMS_EDITOR_MODEL_PICK_MODEL);
         this.pickModel.h(UIConstants.CONTROL_HEIGHT);

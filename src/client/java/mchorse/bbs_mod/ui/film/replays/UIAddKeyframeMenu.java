@@ -34,7 +34,7 @@ public class UIAddKeyframeMenu
             return;
         }
 
-        UIAddKeyframeUtils.openMenu(context, UIReplaysEditorUtils.collectReplayTrackCandidates(replay), (candidate) -> candidate.label, (candidate) -> addReplayKeyframe(panel, replay, candidate));
+        UIAddKeyframeUtils.openMenu(context, "film_replay_add_keyframe", UIReplaysEditorUtils.collectReplayTrackCandidates(replay), (candidate) -> candidate.label, (candidate) -> addReplayKeyframe(panel, replay, candidate));
     }
 
     private static void openClip(UIContext context, UIFilmPanel panel, Clip clip)
@@ -44,7 +44,7 @@ public class UIAddKeyframeMenu
             return;
         }
 
-        UIAddKeyframeUtils.openMenu(context, UIReplaysEditorUtils.collectClipTrackCandidates(clip), (candidate) -> candidate.label, (candidate) -> addClipKeyframe(panel, candidate));
+        UIAddKeyframeUtils.openMenu(context, "film_clip_add_keyframe", UIReplaysEditorUtils.collectClipTrackCandidates(clip), (candidate) -> candidate.label, (candidate) -> addClipKeyframe(panel, candidate));
     }
 
     private static void addReplayKeyframe(UIFilmPanel panel, Replay replay, TrackCandidate candidate)
