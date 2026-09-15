@@ -116,6 +116,7 @@ public class UITexturePicker extends UIElement implements IImportPathProvider, I
     public Link current;
 
     private String initialModelPreview;
+    private String initialModelMaterial;
     private boolean canBeClosed = true;
 
     private int searchMode;
@@ -432,7 +433,14 @@ public class UITexturePicker extends UIElement implements IImportPathProvider, I
 
     public UITexturePicker withModelPreview(String model)
     {
+        return this.withModelPreview(model, null);
+    }
+
+    public UITexturePicker withModelPreview(String model, String material)
+    {
         this.initialModelPreview = model;
+        this.initialModelMaterial = material;
+
         return this;
     }
 
@@ -616,6 +624,12 @@ public class UITexturePicker extends UIElement implements IImportPathProvider, I
     @Override
     protected void onRemove(UIElement parent)
     {
+        if (this.pixelEditor != null)
+        {
+            this.pixelEditor.removeFromParent();
+            this.pixelEditor = null;
+        }
+
         super.onRemove(parent);
 
         WatchDog watchDog = BBSResources.getWatchDog();
@@ -691,7 +705,7 @@ public class UITexturePicker extends UIElement implements IImportPathProvider, I
 
             if (this.initialModelPreview != null && !this.initialModelPreview.isEmpty())
             {
-                this.pixelEditor.openModelPreview(this.initialModelPreview);
+                this.pixelEditor.openModelPreview(this.initialModelPreview, this.initialModelMaterial);
             }
         }
         else

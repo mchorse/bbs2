@@ -1345,6 +1345,14 @@ public class UIKeys
     public static final IKey TEXTURES_MIPMAP = L10n.lang("bbs.ui.textures.mipmap");
     public static final IKey TEXTURES_PASTE_IMAGE = L10n.lang("bbs.ui.textures.paste_image");
     public static final IKey TEXTURES_PREVIEW_MODEL = L10n.lang("bbs.ui.textures.preview_model");
+    public static final IKey TEXTURES_MODEL_BRUSH_SIZE = L10n.lang("bbs.ui.textures.model_brush_size");
+    public static final IKey TEXTURES_MODEL_MATERIAL = L10n.lang("bbs.ui.textures.model_material");
+    public static final IKey TEXTURES_MODEL_PARTS = L10n.lang("bbs.ui.textures.model_parts");
+    public static final IKey TEXTURES_MODEL_PARTS_HINT = L10n.lang("bbs.ui.textures.model_parts_hint");
+    public static final IKey TEXTURES_MODEL_SHOW_ALL = L10n.lang("bbs.ui.textures.model_show_all");
+    public static final IKey TEXTURES_MODEL_HIDE_ALL = L10n.lang("bbs.ui.textures.model_hide_all");
+    public static final IKey TEXTURES_MODEL_CANVAS = L10n.lang("bbs.ui.textures.model_canvas");
+    public static final IKey TEXTURES_MODEL_CONTROLS = L10n.lang("bbs.ui.textures.model_controls");
     public static final IKey TEXTURES_RESIZE = L10n.lang("bbs.ui.textures.resize");
     public static final IKey TEXTURES_RESIZE_DESCRIPTION = L10n.lang("bbs.ui.textures.resize-description");
     public static final IKey TEXTURES_RESIZE_TITLE = L10n.lang("bbs.ui.textures.resize-title");

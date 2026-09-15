@@ -26,6 +26,8 @@ public class BBSShaders
     private static ShaderProgram pickerParticles;
     private static ShaderProgram pickerModels;
     private static ShaderProgram pickerBlock;
+    private static ShaderProgram textureModelPick;
+    private static ShaderProgram textureModelBrush;
 
     static
     {
@@ -48,6 +50,10 @@ public class BBSShaders
         if (pickerParticles != null) pickerParticles.close();
         if (pickerModels != null) pickerModels.close();
         if (pickerBlock != null) pickerBlock.close();
+        if (textureModelPick != null) textureModelPick.close();
+        if (textureModelBrush != null) textureModelBrush.close();
+        textureModelPick = null;
+        textureModelBrush = null;
 
         try
         {
@@ -65,6 +71,8 @@ public class BBSShaders
             pickerParticles = new ShaderProgram(factory, "picker_particles", VertexFormats.POSITION_COLOR_TEXTURE_LIGHT);
             pickerModels = new ShaderProgram(factory, "picker_models", VertexFormats.POSITION_COLOR_TEXTURE_OVERLAY_LIGHT_NORMAL);
             pickerBlock = new ShaderProgram(factory, "picker_block", VertexFormats.POSITION_COLOR_TEXTURE_LIGHT_NORMAL);
+            textureModelPick = new ShaderProgram(factory, "texture_model_pick", VertexFormats.POSITION_COLOR_TEXTURE_OVERLAY_LIGHT_NORMAL);
+            textureModelBrush = new ShaderProgram(factory, "texture_model_brush", VertexFormats.POSITION_COLOR_TEXTURE_OVERLAY_LIGHT_NORMAL);
         }
         catch (IOException e)
         {
@@ -125,6 +133,16 @@ public class BBSShaders
     public static ShaderProgram getPickerBlockProgram()
     {
         return pickerBlock;
+    }
+
+    public static ShaderProgram getTextureModelPick()
+    {
+        return textureModelPick;
+    }
+
+    public static ShaderProgram getTextureModelBrush()
+    {
+        return textureModelBrush;
     }
 
     private static class ProxyResourceFactory implements ResourceFactory

@@ -1,5 +1,6 @@
 package mchorse.bbs_mod.ui.forms.editors.utils;
 
+import mchorse.bbs_mod.cubic.render.IModelRenderPass;
 import mchorse.bbs_mod.forms.FormUtilsClient;
 import mchorse.bbs_mod.forms.forms.Form;
 import mchorse.bbs_mod.forms.renderers.FormRenderType;
@@ -12,6 +13,7 @@ import net.minecraft.client.render.OverlayTexture;
 public class UIFormRenderer extends UIModelRenderer
 {
     public Form form;
+    public IModelRenderPass modelPass;
 
     @Override
     protected void renderUserModel(UIContext context)
@@ -24,7 +26,8 @@ public class UIFormRenderer extends UIModelRenderer
         FormRenderingContext formContext = new FormRenderingContext()
             .set(FormRenderType.PREVIEW, this.entity, context.batcher.getContext().getMatrices(), LightmapTextureManager.pack(15, 15), OverlayTexture.DEFAULT_UV, context.getTransition())
             .camera(this.camera)
-            .modelRenderer();
+            .modelRenderer()
+            .modelPass(this.modelPass);
 
         FormUtilsClient.render(this.form, formContext);
     }
