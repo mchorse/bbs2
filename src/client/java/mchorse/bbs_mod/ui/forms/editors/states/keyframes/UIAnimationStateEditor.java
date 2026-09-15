@@ -305,7 +305,7 @@ public class UIAnimationStateEditor extends UIElement
         Map<String, Runnable> candidates = new LinkedHashMap<>();
 
         this.collectCandidates(this.editor.form, candidates);
-        UIAddKeyframeUtils.openMenu(this.getContext(), candidates.entrySet(), Map.Entry::getKey, (candidate) -> candidate.getValue().run());
+        UIAddKeyframeUtils.openMenu(this.getContext(), "animation_state_add_keyframe", candidates.entrySet(), Map.Entry::getKey, (candidate) -> candidate.getValue().run());
     }
 
     private void addKeyframe(BaseKeyframeFactoryValue<?> property)

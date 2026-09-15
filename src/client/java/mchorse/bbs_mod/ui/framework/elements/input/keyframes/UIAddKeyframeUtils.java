@@ -17,7 +17,7 @@ import java.util.function.Function;
 
 public class UIAddKeyframeUtils
 {
-    public static <T> void openMenu(UIContext context, Collection<T> candidates, Function<T, String> label, Consumer<T> callback)
+    public static <T> void openMenu(UIContext context, String cacheKey, Collection<T> candidates, Function<T, String> label, Consumer<T> callback)
     {
         if (candidates.isEmpty())
         {
@@ -31,7 +31,7 @@ public class UIAddKeyframeUtils
             labels.add(new Label<>(IKey.constant(label.apply(candidate)), candidate));
         }
 
-        context.replaceContextMenu(new UISearchListContextMenu<>(UIKeys.FILM_ADD_KEYFRAME, labels, (picked) -> callback.accept(picked.value)));
+        context.replaceContextMenu(new UISearchListContextMenu<>(UIKeys.FILM_ADD_KEYFRAME, labels, (picked) -> callback.accept(picked.value)).rememberAs(cacheKey));
     }
 
     public static Keyframe insertAndReveal(UIKeyframeEditor editor, String sheetId, float tick)
