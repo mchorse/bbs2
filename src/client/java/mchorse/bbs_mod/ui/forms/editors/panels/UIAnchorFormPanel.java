@@ -1,5 +1,10 @@
 package mchorse.bbs_mod.ui.forms.editors.panels;
 
+import io.netty.util.collection.IntObjectMap;
+import mchorse.bbs_mod.BBSSettings;
+import mchorse.bbs_mod.film.AnchorRebase;
+import mchorse.bbs_mod.film.replays.Replay;
+import mchorse.bbs_mod.forms.entities.IEntity;
 import mchorse.bbs_mod.forms.forms.Form;
 import mchorse.bbs_mod.forms.forms.utils.Anchor;
 import mchorse.bbs_mod.ui.UIKeys;
@@ -18,10 +23,12 @@ import mchorse.bbs_mod.ui.utils.UI;
 import mchorse.bbs_mod.utils.pose.Transform;
 
 import java.util.List;
+import java.util.function.Consumer;
 public class UIAnchorFormPanel extends UIFormPanel<Form>
 {
     public UIButton actor;
     public UIButton attachment;
+    public UIToggle keepTransform;
     public UIToggle translate;
     public UIToggle scale;
     public UIPropTransform transform;
@@ -37,9 +44,12 @@ public class UIAnchorFormPanel extends UIFormPanel<Form>
         this.attachment = new UIButton(UIKeys.GENERIC_KEYFRAMES_ANCHOR_PICK_ATTACHMENT, (b) -> this.displayAttachments());
         this.decorateAnimatable(this.attachment, () -> this.form.anchor);
 
-        this.translate = new UIToggle(UIKeys.TRANSFORMS_TRANSLATE, (b) -> this.editValue(this.form.anchor, (anchor) -> anchor.translate = b.getValue()));
+        this.keepTransform = new UIToggle(UIKeys.GENERIC_KEYFRAMES_ANCHOR_KEEP_TRANSFORM, BBSSettings.anchorKeepTransform.get(), (b) -> BBSSettings.anchorKeepTransform.set(b.getValue()));
+        this.keepTransform.tooltip(UIKeys.GENERIC_KEYFRAMES_ANCHOR_KEEP_TRANSFORM_TOOLTIP);
+
+        this.translate = new UIToggle(UIKeys.TRANSFORMS_TRANSLATE, (b) -> this.retarget((anchor) -> anchor.translate = b.getValue()));
         this.animate(this.translate, () -> this.form.anchor, () -> false, (Anchor anchor) -> this.translate.setValue(anchor.translate));
-        this.scale = new UIToggle(UIKeys.TRANSFORMS_SCALE, (b) -> this.editValue(this.form.anchor, (anchor) -> anchor.scale = b.getValue()));
+        this.scale = new UIToggle(UIKeys.TRANSFORMS_SCALE, (b) -> this.retarget((anchor) -> anchor.scale = b.getValue()));
         this.animate(this.scale, () -> this.form.anchor, () -> false, (Anchor anchor) -> this.scale.setValue(anchor.scale));
 
         this.transform = new UIPropTransform();
@@ -84,7 +94,7 @@ public class UIAnchorFormPanel extends UIFormPanel<Form>
 
         UISection target = new UISection(UIKeys.GENERIC_KEYFRAMES_ANCHOR_TITLE);
 
-        target.fields.add(this.actor, this.attachment, this.translate, this.scale);
+        target.fields.add(this.actor, this.attachment, this.keepTransform, this.translate, this.scale);
         target.rememberAs("form_anchor_target");
 
         UISection transform = new UISection(UIKeys.FORMS_EDITORS_GENERAL_SECTION_TRANSFORM);
@@ -181,12 +191,53 @@ public class UIAnchorFormPanel extends UIFormPanel<Form>
 
     private void setActor(int actor)
     {
-        this.editValue(this.form.anchor, (anchor) -> anchor.replay = actor);
+        this.retarget((anchor) -> anchor.replay = actor);
     }
 
     private void setAttachment(String attachment)
     {
-        this.editValue(this.form.anchor, (anchor) -> anchor.attachment = attachment);
+        this.retarget((anchor) -> anchor.attachment = attachment);
+    }
+
+    private void retarget(Consumer<Anchor> change)
+    {
+        Anchor from = this.currentAnchor().copy();
+        Anchor to = from.copy();
+
+        change.accept(to);
+
+        boolean rebased = BBSSettings.anchorKeepTransform.get() && !from.hasSameTarget(to) && this.rebase(from, to);
+
+        this.editValue(this.form.anchor, (anchor) ->
+        {
+            change.accept(anchor);
+
+            if (rebased)
+            {
+                anchor.transform.copy(to.transform);
+            }
+        });
+
+        if (rebased)
+        {
+            this.transform.setTransform(this.currentAnchor().transform);
+        }
+    }
+
+    private boolean rebase(Anchor from, Anchor to)
+    {
+        UIFilmPanel panel = this.getFilmPanel();
+        Replay replay = panel == null ? null : panel.getEditorState().getReplay();
+
+        if (replay == null)
+        {
+            return false;
+        }
+
+        IntObjectMap<IEntity> entities = panel.getController().getEntities();
+        IEntity entity = entities.get(panel.getData().replays.getList().indexOf(replay));
+
+        return AnchorRebase.keepWorldTransform(entities, entity, replay, 0F, from, to);
     }
 
     private Anchor currentAnchor()

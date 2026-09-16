@@ -8,6 +8,7 @@ import mchorse.bbs_mod.utils.interps.IInterp;
 import mchorse.bbs_mod.utils.joml.Matrices;
 import org.joml.Matrix3f;
 import org.joml.Matrix4f;
+import org.joml.Quaternionf;
 import org.joml.Vector3f;
 
 public class Transform implements IMapSerializable
@@ -16,12 +17,11 @@ public class Transform implements IMapSerializable
 
     public static final int COMPONENTS = 9;
     public static final int[] FLIPPED_COMPONENTS = {0, 7, 8};
+    public static final Transform DEFAULT = new Transform();
 
     public final Vector3f translate = new Vector3f();
     public final Vector3f scale = new Vector3f(DEFAULT_SCALE);
     public final Vector3f rotate = new Vector3f();
-
-    public static final Transform DEFAULT = new Transform();
 
     public transient boolean combinedR2;
 
@@ -142,6 +142,58 @@ public class Transform implements IMapSerializable
         matrix.scale(this.scale);
 
         return matrix;
+    }
+
+    /** Matrices with shear can only be approximated by translation, rotation and scale. */
+    public void fromMatrix(Matrix4f matrix)
+    {
+        Matrix3f basis = matrix.get3x3(new Matrix3f());
+        Vector3f axis = new Vector3f();
+
+        matrix.getTranslation(this.translate);
+        matrix.getScale(this.scale);
+
+        if (basis.determinant() < 0F)
+        {
+            this.scale.x = -this.scale.x;
+        }
+
+        for (int i = 0; i < 3; i++)
+        {
+            float length = i == 0 ? this.scale.x : (i == 1 ? this.scale.y : this.scale.z);
+
+            if (Math.abs(length) < 1E-6F)
+            {
+                axis.set(i == 0 ? 1F : 0F, i == 1 ? 1F : 0F, i == 2 ? 1F : 0F);
+            }
+            else
+            {
+                basis.getColumn(i, axis).div(length);
+            }
+
+            basis.setColumn(i, axis);
+        }
+
+        new Quaternionf().setFromNormalized(basis).normalize().get(basis);
+
+        double cosineY = Math.hypot(basis.m00(), basis.m01());
+        Vector3f rotation = new Vector3f();
+
+        rotation.y = (float) Math.atan2(-basis.m02(), cosineY);
+
+        if (cosineY > 1E-6D)
+        {
+            rotation.x = (float) Math.atan2(basis.m12(), basis.m22());
+            rotation.z = (float) Math.atan2(basis.m01(), basis.m00());
+        }
+        else
+        {
+            rotation.x = this.rotate.x;
+            rotation.z = (float) Math.atan2(-basis.m10(), basis.m11()) + Math.copySign(1F, -basis.m02()) * rotation.x;
+        }
+
+        Matrices.makeEulerContinuousZYX(rotation, this.rotate);
+        this.rotate.set(rotation);
     }
 
     @Override

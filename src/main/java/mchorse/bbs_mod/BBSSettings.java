@@ -110,6 +110,7 @@ public class BBSSettings
 	public static ValueFloat editorCameraAngleSpeed;
 	public static ValueInt duration;
 	public static ValueBoolean editorLoop;
+	public static ValueBoolean anchorKeepTransform;
 	public static ValueInt editorJump;
 	public static ValueInt editorGuidesColor;
 	public static ValueBoolean editorRuleOfThirds;
@@ -327,6 +328,7 @@ public class BBSSettings
 		editorClipPreview = builder.getBoolean("clip_preview", true);
 
 		builder.category("film_editor", Icons.FILM);
+		anchorKeepTransform = builder.getBoolean("anchor_keep_transform", true);
 		editorJump = builder.getInt("jump", 5, 1, 1000);
 		editorLoop = builder.getBoolean("loop", false);
 		editorTimelineGrid = builder.getBoolean("timeline_grid", false);
