@@ -137,7 +137,7 @@ public class UIPlacementGizmo
         {
             if (this.isNear(mouseX, mouseY, this.points[i], handle))
             {
-                return MODE_SCALE;
+                return this.isScaleHandleDisabled(box, i) ? MODE_MOVE : MODE_SCALE;
             }
         }
 
@@ -145,6 +145,11 @@ public class UIPlacementGizmo
         {
             if (this.isNear(mouseX, mouseY, this.points[i], handle))
             {
+                if (this.isScaleHandleDisabled(box, i))
+                {
+                    return MODE_MOVE;
+                }
+
                 return i == 3 || i == 7 ? MODE_SCALE_X : MODE_SCALE_Y;
             }
         }
@@ -165,6 +170,28 @@ public class UIPlacementGizmo
         }
 
         return MODE_NONE;
+    }
+
+    private boolean isScaleHandleDisabled(OverlayBox box, int index)
+    {
+        if (index == 1 || index == 5)
+        {
+            float y = box.y + (index == 5 ? box.h : 0F);
+
+            return Math.abs(y - box.pivotY) < 0.001F;
+        }
+
+        if (index == 3 || index == 7)
+        {
+            float x = box.x + (index == 3 ? box.w : 0F);
+
+            return Math.abs(x - box.pivotX) < 0.001F;
+        }
+
+        float x = box.x + (index == 2 || index == 4 ? box.w : 0F);
+        float y = box.y + (index == 4 || index == 6 ? box.h : 0F);
+
+        return Math.abs(x - box.pivotX) < 0.001F && Math.abs(y - box.pivotY) < 0.001F;
     }
 
     private boolean isNear(float mouseX, float mouseY, Vector2f point, int distance)
@@ -428,9 +455,14 @@ public class UIPlacementGizmo
             this.renderRotationHandle(context, i, hover == MODE_ROTATE || this.mode == MODE_ROTATE);
         }
 
-        for (Vector2f point : this.points)
+        for (int i = 0; i < this.points.length; i++)
         {
-            this.renderHandle(context, point.x, point.y);
+            if (!this.isScaleHandleDisabled(box, i))
+            {
+                Vector2f point = this.points[i];
+
+                this.renderHandle(context, point.x, point.y);
+            }
         }
 
         float ax = this.toScreenX(box.pivotX, viewport, box.unitWidth);
