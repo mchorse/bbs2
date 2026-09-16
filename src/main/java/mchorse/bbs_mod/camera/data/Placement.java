@@ -18,6 +18,7 @@ public class Placement implements IDataSerializable<BaseType>
     public float offsetY;
     public float scaleX = 1F;
     public float scaleY = 1F;
+    public float rotation;
 
     public Placement()
     {}
@@ -47,6 +48,7 @@ public class Placement implements IDataSerializable<BaseType>
         this.offsetY = placement.offsetY;
         this.scaleX = placement.scaleX;
         this.scaleY = placement.scaleY;
+        this.rotation = placement.rotation;
     }
 
     @Override
@@ -61,7 +63,8 @@ public class Placement implements IDataSerializable<BaseType>
                 && this.offsetX == placement.offsetX
                 && this.offsetY == placement.offsetY
                 && this.scaleX == placement.scaleX
-                && this.scaleY == placement.scaleY;
+                && this.scaleY == placement.scaleY
+                && this.rotation == placement.rotation;
         }
 
         return super.equals(obj);
@@ -70,7 +73,7 @@ public class Placement implements IDataSerializable<BaseType>
     @Override
     public int hashCode()
     {
-        return Objects.hash(this.windowX, this.windowY, this.anchorX, this.anchorY, this.offsetX, this.offsetY, this.scaleX, this.scaleY);
+        return Objects.hash(this.windowX, this.windowY, this.anchorX, this.anchorY, this.offsetX, this.offsetY, this.scaleX, this.scaleY, this.rotation);
     }
 
     @Override
@@ -86,6 +89,7 @@ public class Placement implements IDataSerializable<BaseType>
         data.putFloat("offsetY", this.offsetY);
         data.putFloat("scaleX", this.scaleX);
         data.putFloat("scaleY", this.scaleY);
+        data.putFloat("rotation", this.rotation);
 
         return data;
     }
@@ -110,5 +114,6 @@ public class Placement implements IDataSerializable<BaseType>
 
         this.scaleX = map.getFloat("scaleX", scale);
         this.scaleY = map.getFloat("scaleY", scale);
+        this.rotation = map.getFloat("rotation", 0F);
     }
 }

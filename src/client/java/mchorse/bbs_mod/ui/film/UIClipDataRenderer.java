@@ -25,6 +25,7 @@ import net.minecraft.client.MinecraftClient;
 import net.minecraft.client.gl.GlUniform;
 import net.minecraft.client.gl.ShaderProgram;
 import net.minecraft.client.util.math.MatrixStack;
+import net.minecraft.util.math.RotationAxis;
 import org.joml.Matrix4f;
 
 import java.util.Arrays;
@@ -136,15 +137,23 @@ public class UIClipDataRenderer
             return;
         }
 
-        image.box.set(x, y, w, h, width);
+        float pivotX = image.fullscreen ? width / 2F : width * placement.windowX + placement.offsetX;
+        float pivotY = image.fullscreen ? height / 2F : height * placement.windowY + placement.offsetY;
+        float rotation = image.fullscreen ? 0F : placement.rotation;
+
+        image.box.set(x, y, w, h, width, pivotX, pivotY, rotation);
 
         TextureFilter filter = texture.getFilter();
 
         batcher.flush();
         texture.bind();
         texture.setFilter(image.smooth ? TextureFilter.LINEAR : TextureFilter.NEAREST);
-        batcher.texturedBox(texture, image.color, x, y, w, h, 0F, 0F, texture.width, texture.height, texture.width, texture.height);
+        stack.push();
+        stack.translate(pivotX, pivotY, 0F);
+        stack.multiply(RotationAxis.POSITIVE_Z.rotationDegrees(rotation));
+        batcher.texturedBox(texture, image.color, x - pivotX, y - pivotY, w, h, 0F, 0F, texture.width, texture.height, texture.width, texture.height);
         batcher.flush();
+        stack.pop();
         texture.bind();
         texture.setFilter(filter);
     }
@@ -251,10 +260,11 @@ public class UIClipDataRenderer
 
         RenderSystem.setProjectionMatrix(new Matrix4f().ortho(0, width, height, 0, -10000F, 10000F), VertexSorter.BY_Z);
 
-        subtitle.box.set(x - overlayWidth * placement.anchorX, y - overlayHeight * placement.anchorY, overlayWidth, overlayHeight, width);
+        subtitle.box.set(x - overlayWidth * placement.anchorX, y - overlayHeight * placement.anchorY, overlayWidth, overlayHeight, width, x, y, placement.rotation);
 
         stack.push();
         stack.translate(x, y, 0F);
+        stack.multiply(RotationAxis.POSITIVE_Z.rotationDegrees(placement.rotation));
 
         if (blur != null)
         {

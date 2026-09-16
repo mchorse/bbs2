@@ -13,6 +13,7 @@ public class ValuePlacement extends ValueGroup
     public final ValueFloat offsetY;
     public final ValueFloat scaleX;
     public final ValueFloat scaleY;
+    public final ValueFloat rotation;
 
     private final Placement placement = new Placement();
 
@@ -28,6 +29,7 @@ public class ValuePlacement extends ValueGroup
         this.offsetY = new ValueFloat("offsetY", value.offsetY);
         this.scaleX = new ValueFloat("scaleX", value.scaleX);
         this.scaleY = new ValueFloat("scaleY", value.scaleY);
+        this.rotation = new ValueFloat("rotation", value.rotation);
 
         this.add(this.windowX);
         this.add(this.windowY);
@@ -37,6 +39,7 @@ public class ValuePlacement extends ValueGroup
         this.add(this.offsetY);
         this.add(this.scaleX);
         this.add(this.scaleY);
+        this.add(this.rotation);
     }
 
     public Placement get()
@@ -49,6 +52,7 @@ public class ValuePlacement extends ValueGroup
         this.placement.offsetY = this.offsetY.get();
         this.placement.scaleX = this.scaleX.get();
         this.placement.scaleY = this.scaleY.get();
+        this.placement.rotation = this.rotation.get();
 
         return this.placement;
     }
@@ -63,6 +67,7 @@ public class ValuePlacement extends ValueGroup
         this.placement.offsetY = this.offsetY.evaluateAt(tick);
         this.placement.scaleX = this.scaleX.evaluateAt(tick);
         this.placement.scaleY = this.scaleY.evaluateAt(tick);
+        this.placement.rotation = this.rotation.evaluateAt(tick);
 
         return this.placement;
     }

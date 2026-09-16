@@ -27,6 +27,7 @@ public class UIPlacement
     public UITrackpad anchorY;
     public UITrackpad scaleX;
     public UITrackpad scaleY;
+    public UITrackpad rotation;
 
     private final IUIClipsDelegate editor;
     private final ValuePlacement value;
@@ -54,6 +55,7 @@ public class UIPlacement
             set(editor, p.offsetY, before.offsetY, after.offsetY);
             set(editor, p.scaleX, before.scaleX, after.scaleX);
             set(editor, p.scaleY, before.scaleY, after.scaleY);
+            set(editor, p.rotation, before.rotation, after.rotation);
         }));
     }
 
@@ -95,6 +97,8 @@ public class UIPlacement
         this.scaleY.callback = (v) -> this.setScale(v.floatValue(), false);
         this.scaleX.tooltip(UIKeys.CAMERA_PANELS_PLACEMENT_SCALE_SHIFT, Direction.BOTTOM);
         this.scaleY.tooltip(UIKeys.CAMERA_PANELS_PLACEMENT_SCALE_SHIFT, Direction.BOTTOM);
+        this.rotation = this.trackpad(value.rotation).degrees();
+        this.rotation.tooltip(UIKeys.CAMERA_PANELS_PLACEMENT_ROTATION_HINT, Direction.BOTTOM);
     }
 
     private UITrackpad trackpad(ValueFloat property)
@@ -137,7 +141,8 @@ public class UIPlacement
             UI.label(UIKeys.CAMERA_PANELS_PLACEMENT_POSITION), UI.row(this.windowX, this.windowY),
             UI.label(UIKeys.CAMERA_PANELS_PLACEMENT_OFFSET), UI.row(this.offsetX, this.offsetY),
             UI.label(UIKeys.CAMERA_PANELS_PLACEMENT_ANCHOR), UI.row(this.anchorX, this.anchorY),
-            UI.label(UIKeys.CAMERA_PANELS_PLACEMENT_SCALE), UI.row(this.scaleX, this.scaleY)
+            UI.label(UIKeys.CAMERA_PANELS_PLACEMENT_SCALE), UI.row(this.scaleX, this.scaleY),
+            UI.label(UIKeys.CAMERA_PANELS_PLACEMENT_ROTATION), this.rotation
         };
     }
 

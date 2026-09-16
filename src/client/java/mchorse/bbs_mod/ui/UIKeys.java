@@ -173,6 +173,8 @@ public class UIKeys
     public static final IKey CAMERA_PANELS_PLACEMENT = L10n.lang("bbs.ui.camera.panels.placement.title");
     public static final IKey CAMERA_PANELS_PLACEMENT_POSITION = L10n.lang("bbs.ui.camera.panels.placement.position");
     public static final IKey CAMERA_PANELS_PLACEMENT_RESET = L10n.lang("bbs.ui.camera.panels.placement.reset");
+    public static final IKey CAMERA_PANELS_PLACEMENT_ROTATION = L10n.lang("bbs.ui.camera.panels.placement.rotation");
+    public static final IKey CAMERA_PANELS_PLACEMENT_ROTATION_HINT = L10n.lang("bbs.ui.camera.panels.placement.rotation-hint");
     public static final IKey CAMERA_PANELS_PLACEMENT_OFFSET = L10n.lang("bbs.ui.camera.panels.placement.offset");
     public static final IKey CAMERA_PANELS_PLACEMENT_ANCHOR = L10n.lang("bbs.ui.camera.panels.placement.anchor");
     public static final IKey CAMERA_PANELS_PLACEMENT_SCALE = L10n.lang("bbs.ui.camera.panels.placement.scale");
