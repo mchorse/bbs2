@@ -5,6 +5,8 @@
 	"bbs.config.appearance.click_sound-comment": "Button clicks will play BBS Studio's custom clicking sound effect",
 	"bbs.config.appearance.disable_smart_culling": "Disable smart culling",
 	"bbs.config.appearance.disable_smart_culling-comment": "Minecraft's smart culling (aka cave culling) is turned off while the dashboard is open, so chunks don't disappear when the editor camera flies inside blocks or far away from the player. May reduce performance while the dashboard is open",
+	"bbs.config.appearance.fix_core_shader_opacity": "Fix core shader opacity",
+	"bbs.config.appearance.fix_core_shader_opacity-comment": "Removes low-opacity cutoffs in Minecraft's core shaders that support partial transparency. Fully transparent pixels are still discarded, and cutout textures keep their masks. Core shaders reload automatically when this option changes. Does not affect Iris shader packs",
 	"bbs.config.appearance.force_qwerty": "Force QWERTY",
 	"bbs.config.appearance.force_qwerty-comment": "For key codes display, force displaying of QWERTY layout instead of currently used layout (like AZERTY, QWERTZ or ЙЦУКЕ)",
 	"bbs.config.appearance.fov": "FOV",

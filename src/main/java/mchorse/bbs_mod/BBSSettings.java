@@ -43,6 +43,7 @@ public class BBSSettings
 	public static ValueBoolean freezeModels;
 	public static ValueBoolean cacheFormThumbnails;
 	public static ValueBoolean disableSmartCulling;
+	public static ValueBoolean fixCoreShaderOpacity;
 	public static ValueBoolean morphingFocusSearch;
 	public static ValueFloat axesScale;
 	public static ValueFloat axesThickness;
@@ -221,6 +222,7 @@ public class BBSSettings
 		freezeModels = builder.getBoolean("freeze_models", true);
 		cacheFormThumbnails = builder.getBoolean("cache_form_thumbnails", true);
 		disableSmartCulling = builder.getBoolean("disable_smart_culling", false);
+		fixCoreShaderOpacity = builder.getBoolean("fix_core_shader_opacity", false);
 		morphingFocusSearch = builder.getBoolean("morphing_focus_search", false);
 		uniformScale = builder.getBoolean("uniform_scale", false);
 		clickSound = builder.getBoolean("click_sound", false);
