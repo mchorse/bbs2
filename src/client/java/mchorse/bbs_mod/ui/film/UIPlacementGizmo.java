@@ -201,7 +201,7 @@ public class UIPlacementGizmo
 
     public boolean mouseClicked(UIContext context, Area viewport)
     {
-        if (context.mouseButton != 0 || Window.isAltPressed() || viewport.w <= 0 || viewport.h <= 0)
+        if (context.mouseButton != 0 || viewport.w <= 0 || viewport.h <= 0)
         {
             return false;
         }
@@ -218,7 +218,7 @@ public class UIPlacementGizmo
 
         int mode = this.getMode(context.mouseX, context.mouseY, box, viewport);
 
-        if (mode == MODE_NONE)
+        if (mode == MODE_NONE || (Window.isAltPressed() && mode != MODE_MOVE))
         {
             return false;
         }
@@ -280,6 +280,19 @@ public class UIPlacementGizmo
         if (Window.isCtrlPressed())
         {
             this.snapPlacement(edited, chained);
+        }
+
+        if (this.mode == MODE_MOVE)
+        {
+            if (Window.isShiftPressed())
+            {
+                edited.offsetX = this.startPlacement.offsetX;
+            }
+
+            if (Window.isAltPressed())
+            {
+                edited.offsetY = this.startPlacement.offsetY;
+            }
         }
 
         if (!current.equals(edited))
