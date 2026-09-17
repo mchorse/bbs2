@@ -19,6 +19,7 @@
         "LanguageManagerMixin",
         "LightmapTextureManagerAccessor",
         "LivingEntityMixin",
+        "ClientPlayerEntityFilmSneakMixin",
         "LivingEntityUpdateMixin",
         "iris.SystemTimeUniformsTimerMixin",
         "iris.CelestialUniformsMixin",
