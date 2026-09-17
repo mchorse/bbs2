@@ -64,7 +64,7 @@ public class UIPhysicsFormPanel extends UIModelAnimationFormPanel
         this.chains.background().cancelScrolling().h(UIConstants.LIST_ITEM_HEIGHT * 6);
 
         this.weight = new UITrackpad((v) -> this.editControl((c) -> c.weight = v.floatValue()));
-        this.weight.limit(0D, 1D).increment(0.1D).values(0.1D, 0.05D, 0.2D);
+        this.weight.limit(0D, 1D).increment(1D).values(0.1D, 0.05D, 0.2D);
         this.animate(this.weight, this::physicsControls, () -> this.weight.isDragging() || this.weight.textbox.isFocused(), (PhysicsControls c) -> this.weight.setValue(this.displayControl(c).weight));
 
         this.gravity = new UITrackpad((v) -> this.editControl((c) -> c.gravity = v.floatValue()));

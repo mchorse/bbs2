@@ -74,7 +74,7 @@ public class UIIKFormPanel extends UIModelAnimationFormPanel
         this.chains.background().h(UIConstants.LIST_ITEM_HEIGHT * 6);
 
         this.weight = new UITrackpad((v) -> this.editControl((c) -> c.weight = v.floatValue()));
-        this.weight.limit(0D, 1D).increment(0.1D).values(0.1D, 0.05D, 0.2D);
+        this.weight.limit(0D, 1D).increment(1D).values(0.1D, 0.05D, 0.2D);
         this.animate(this.weight, this::ikControls, () -> this.weight.isDragging() || this.weight.textbox.isFocused(), (IKControls c) -> this.weight.setValue(this.displayControl(c).weight));
 
         this.softness = new UITrackpad((v) -> this.editControl((c) -> c.softness = v.floatValue()));
