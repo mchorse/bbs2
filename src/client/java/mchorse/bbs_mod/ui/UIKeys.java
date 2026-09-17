@@ -957,6 +957,8 @@ public class UIKeys
     public static final IKey MODEL_EDITOR_CONFIG_ENABLED = L10n.lang("bbs.ui.model_editor.config.enabled");
     public static final IKey MODEL_EDITOR_CONFIG_FIRST_PERSON = L10n.lang("bbs.ui.model_editor.config.first_person");
     public static final IKey MODEL_EDITOR_CONFIG_FIRST_PERSON_HINT = L10n.lang("bbs.ui.model_editor.config.first_person_hint");
+    public static final IKey MODEL_EDITOR_CONFIG_FIRST_PERSON_ORBIT = L10n.lang("bbs.ui.model_editor.config.first_person_orbit");
+    public static final IKey MODEL_EDITOR_CONFIG_FIRST_PERSON_POV = L10n.lang("bbs.ui.model_editor.config.first_person_pov");
     public static final IKey MODEL_EDITOR_CONFIG_GENERAL = L10n.lang("bbs.ui.model_editor.config.general");
     public static final IKey MODEL_EDITOR_CONFIG_ITEMS = L10n.lang("bbs.ui.model_editor.config.items");
     public static final IKey MODEL_EDITOR_CONFIG_LOOK_AT = L10n.lang("bbs.ui.model_editor.config.look_at");

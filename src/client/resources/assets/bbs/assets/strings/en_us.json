@@ -1280,6 +1280,8 @@
 	"bbs.ui.model_editor.config.enabled": "Enabled",
 	"bbs.ui.model_editor.config.first_person": "First person",
 	"bbs.ui.model_editor.config.first_person_hint": "Enable this hand and pick its arm bone to preview it here...",
+	"bbs.ui.model_editor.config.first_person_orbit": "3D view (orbit)",
+	"bbs.ui.model_editor.config.first_person_pov": "POV",
 	"bbs.ui.model_editor.config.general": "General",
 	"bbs.ui.model_editor.config.items": "Held items",
 	"bbs.ui.model_editor.config.look_at": "Look at",
