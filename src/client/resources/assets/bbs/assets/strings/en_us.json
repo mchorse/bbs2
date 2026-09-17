@@ -210,6 +210,8 @@
 	"bbs.config.transformation.gizmo_elements.scale": "Scale",
 	"bbs.config.transformation.gizmo_elements.sphere": "Rotation sphere",
 	"bbs.config.transformation.gizmo_elements.translate": "Translate",
+	"bbs.config.transformation.gizmo_opacity": "Gizmo opacity",
+	"bbs.config.transformation.gizmo_opacity-comment": "Opacity of gizmo handles",
 	"bbs.config.transformation.gizmos": "Gizmos",
 	"bbs.config.transformation.gizmos-comment": "Whether grab-able 3D transform elements are enabled",
 	"bbs.config.transformation.hide_inactive_handles": "Hide inactive handles",

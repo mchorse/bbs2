@@ -210,6 +210,8 @@
 	"bbs.config.transformation.gizmo_elements.scale": "Масштаб",
 	"bbs.config.transformation.gizmo_elements.sphere": "Сфера вращения",
 	"bbs.config.transformation.gizmo_elements.translate": "Перемещение",
+	"bbs.config.transformation.gizmo_opacity": "Непрозрачность гизмо",
+	"bbs.config.transformation.gizmo_opacity-comment": "Непрозрачность элементов гизмо",
 	"bbs.config.transformation.gizmos": "Гизмо",
 	"bbs.config.transformation.gizmos-comment": "Определяет если хватабельные 3Д элементы трансформаций включены",
 	"bbs.config.transformation.hide_inactive_handles": "Скрывать неактивные элементы",
