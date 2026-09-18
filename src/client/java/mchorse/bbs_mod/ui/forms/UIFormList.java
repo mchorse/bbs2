@@ -16,11 +16,15 @@ import mchorse.bbs_mod.ui.framework.elements.UIScrollView;
 import mchorse.bbs_mod.ui.framework.elements.buttons.UIIcon;
 import mchorse.bbs_mod.ui.framework.elements.input.text.UITextbox;
 import mchorse.bbs_mod.ui.framework.elements.overlay.UIOverlay;
+import mchorse.bbs_mod.ui.framework.elements.utils.FontRenderer;
 import mchorse.bbs_mod.ui.morphing.UIMorphFormCategoryFilterOverlayPanel;
+import mchorse.bbs_mod.ui.utils.Area;
 import mchorse.bbs_mod.ui.utils.UIConstants;
 import mchorse.bbs_mod.ui.utils.icons.Icons;
 import mchorse.bbs_mod.utils.CollectionUtils;
 import mchorse.bbs_mod.utils.Direction;
+import mchorse.bbs_mod.utils.MathUtils;
+import mchorse.bbs_mod.utils.colors.Colors;
 import net.minecraft.client.render.DiffuseLighting;
 
 import java.util.ArrayList;
@@ -44,6 +48,7 @@ public class UIFormList extends UIElement
 
     private UIFormCategory recent;
     private List<UIFormCategory> categories = new ArrayList<>();
+    private Form hoveredForm;
 
     private long lastUpdate;
     private int lastScroll;
@@ -477,6 +482,62 @@ public class UIFormList extends UIElement
                 DiffuseLighting.disableGuiDepthLighting();
             }
         }
+
+        this.updateFormTooltip(context);
+    }
+
+    private void updateFormTooltip(UIContext context)
+    {
+        this.hoveredForm = null;
+
+        if (this.dragging || context.hasContextMenu() || !this.forms.area.isInside(context))
+        {
+            return;
+        }
+
+        this.forms.apply(context);
+
+        try
+        {
+            for (UIFormCategory category : this.categories)
+            {
+                int index = category.getIndex(context, false);
+
+                if (index >= 0)
+                {
+                    this.hoveredForm = category.getForms().get(index);
+                    context.tooltip.set(context, this);
+
+                    return;
+                }
+            }
+        }
+        finally
+        {
+            this.forms.unapply(context);
+        }
+    }
+
+    @Override
+    public void renderTooltip(UIContext context, Area area)
+    {
+        if (this.hoveredForm == null || BBSSettings.hideTooltips.get())
+        {
+            return;
+        }
+
+        FontRenderer font = context.batcher.getFont();
+        String name = this.hoveredForm.getDisplayName();
+        String id = this.hoveredForm.getFormId();
+        int width = Math.max(font.getWidth(name), font.getWidth(id));
+        int lineHeight = font.getHeight() + 4;
+        int height = lineHeight + font.getHeight();
+        int x = MathUtils.clamp(context.mouseX() + 12, 3, Math.max(3, context.menu.width - width - 3));
+        int y = MathUtils.clamp(context.mouseY() + 12, 3, Math.max(3, context.menu.height - height - 3));
+
+        context.batcher.box(x - 3, y - 3, x + width + 2, y + height + 3, Colors.A50);
+        context.batcher.textShadow(name, x, y, Colors.WHITE);
+        context.batcher.textShadow(id, x, y + lineHeight, Colors.LIGHTER_GRAY);
     }
 
     private void refreshCategoryLayout()

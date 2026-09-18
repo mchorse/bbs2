@@ -1158,7 +1158,7 @@ public abstract class UIList <T> extends UIElement
         }
         else if (hover)
         {
-            context.batcher.box(x, y, x + w, y + h, Colors.A12 | BBSSettings.primaryColor.get());
+            context.batcher.box(x, y, x + w, y + h, Colors.A25 | BBSSettings.primaryColor.get());
         }
     }
 
