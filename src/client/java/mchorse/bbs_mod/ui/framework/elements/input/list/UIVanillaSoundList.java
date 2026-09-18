@@ -50,8 +50,8 @@ public class UIVanillaSoundList extends UIStringList
         super(callback);
 
         this.likeManager = likeManager;
-        this.action(this::getLikeIcon, null, UIConstants.MARGIN, this::toggleLikeWithDownload);
-        this.action((sound) -> this.findDownloadedSound(sound) == null ? Icons.DOWNLOAD : null, UIKeys.GENERAL_DOWNLOAD, UIConstants.MARGIN, this::downloadSound);
+        this.actions.action(this::getLikeIcon, null, UIConstants.MARGIN, this::toggleLikeWithDownload);
+        this.actions.action((sound) -> this.findDownloadedSound(sound) == null ? Icons.DOWNLOAD : null, UIKeys.GENERAL_DOWNLOAD, UIConstants.MARGIN, this::downloadSound);
     }
 
     /**

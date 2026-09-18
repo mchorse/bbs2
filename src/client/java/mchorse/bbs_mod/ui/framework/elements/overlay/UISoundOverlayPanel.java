@@ -97,9 +97,9 @@ public class UISoundOverlayPanel extends UIStringOverlayPanel
 
             return display == null ? sound : display;
         });
-        soundList.action((sound) -> sound.equals(UIKeys.GENERAL_NONE.get()) ? null : Icons.EDIT, UIKeys.GENERAL_RENAME, UIConstants.MARGIN, this::openRenameAudio);
-        soundList.action((sound) -> sound.equals(UIKeys.GENERAL_NONE.get()) ? null : Icons.REMOVE, UIKeys.GENERAL_REMOVE, UIConstants.MARGIN, this::openDeleteAudio);
-        soundList.action(this::getLikeIcon, null, UIConstants.MARGIN, (sound) ->
+        soundList.actions.action((sound) -> sound.equals(UIKeys.GENERAL_NONE.get()) ? null : Icons.EDIT, UIKeys.GENERAL_RENAME, UIConstants.MARGIN, this::openRenameAudio);
+        soundList.actions.action((sound) -> sound.equals(UIKeys.GENERAL_NONE.get()) ? null : Icons.REMOVE, UIKeys.GENERAL_REMOVE, UIConstants.MARGIN, this::openDeleteAudio);
+        soundList.actions.action(this::getLikeIcon, null, UIConstants.MARGIN, (sound) ->
         {
             this.likeManager.toggleSoundLiked(sound);
             this.refreshLikedList();
@@ -140,7 +140,7 @@ public class UISoundOverlayPanel extends UIStringOverlayPanel
                 this.pickAudio(list.get(0).getPath());
             }
         });
-        this.likedSoundList.action(Icons.DISLIKE, null, UIConstants.MARGIN, (sound) ->
+        this.likedSoundList.actions.action(Icons.DISLIKE, null, UIConstants.MARGIN, (sound) ->
         {
             this.likeManager.setSoundLiked(sound.getPath(), sound.getDisplayName(), false);
             this.refreshLikedList();

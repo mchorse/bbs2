@@ -304,7 +304,7 @@ public class UITexturePicker extends UIElement implements IImportPathProvider, I
             @Override
             public boolean subMouseClicked(UIContext context)
             {
-                FileLink link = this.area.isInside(context) && context.mouseButton == 0 ? this.getHoverLink(context) : null;
+                FileLink link = this.area.isInside(context) && context.mouseButton == 0 && !this.actions.isActionAtCursor(context) ? this.getHoverLink(context) : null;
                 boolean result = super.subMouseClicked(context);
 
                 if (result && link != null && !link.folder && context.isDoubleClick())
@@ -343,6 +343,10 @@ public class UITexturePicker extends UIElement implements IImportPathProvider, I
                 }
             }
         };
+        this.picker.actions.hoverOnly().backgroundGradient();
+        this.picker.actions.action((entry) -> this.tree.hasFavorite(entry.link) ? null : Icons.FAVORITE, UIKeys.TEXTURE_FAVORITES_ADD, (entry) -> this.tree.addFavorite(entry.link));
+        this.picker.actions.action((entry) -> this.tree.hasFavorite(entry.link) ? Icons.REMOVE : null, UIKeys.TEXTURE_FAVORITES_REMOVE, (entry) -> this.tree.removeFavorite(entry.link));
+        this.picker.actions.action((entry) -> entry.folder || this.multiLink != null ? null : Icons.EDIT, UIKeys.TEXTURE_KEYS_EDIT, (entry) -> this.togglePixelEditor(entry.link));
         this.picker.setGridSize(lastGridSize);
         this.picker.filter((l) ->
         {
@@ -682,7 +686,12 @@ public class UITexturePicker extends UIElement implements IImportPathProvider, I
 
     public void togglePixelEditor()
     {
-        if (this.current == null || this.multiLink != null)
+        this.togglePixelEditor(this.current);
+    }
+
+    private void togglePixelEditor(Link link)
+    {
+        if (link == null || this.multiLink != null)
         {
             return;
         }
@@ -701,7 +710,7 @@ public class UITexturePicker extends UIElement implements IImportPathProvider, I
              * until the editor is reopened. */
             this.add(this.pixelEditor);
             this.pixelEditor.resize();
-            this.pixelEditor.fillTexture(this.current);
+            this.pixelEditor.fillTexture(link);
 
             if (this.initialModelPreview != null && !this.initialModelPreview.isEmpty())
             {

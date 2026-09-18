@@ -27,7 +27,7 @@ public class UILayerList extends UIList<TextureLayer>
         this.panel = panel;
         this.callback = (selection) -> this.panel.selectLayer(selection.get(0));
         this.sorting().cancelScrolling();
-        this.action((layer) -> layer.visible ? Icons.VISIBLE : Icons.INVISIBLE, UIKeys.DASHBOARD_CONTEXT_TOGGLE_VISIBILITY, UIConstants.MARGIN, this::toggleVisibility);
+        this.actions.action((layer) -> layer.visible ? Icons.VISIBLE : Icons.INVISIBLE, UIKeys.DASHBOARD_CONTEXT_TOGGLE_VISIBILITY, UIConstants.MARGIN, this::toggleVisibility);
         this.context(this::createContextMenu);
     }
 
