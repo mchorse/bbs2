@@ -20,7 +20,6 @@ import mchorse.bbs_mod.ui.framework.elements.input.UIColor;
 import mchorse.bbs_mod.ui.framework.elements.input.UITexturePicker;
 import mchorse.bbs_mod.ui.framework.elements.input.UITrackpad;
 import mchorse.bbs_mod.ui.framework.elements.utils.FontRenderer;
-import mchorse.bbs_mod.ui.framework.elements.utils.UIDraggable;
 import mchorse.bbs_mod.ui.framework.elements.utils.UIRenderable;
 import mchorse.bbs_mod.ui.utils.Area;
 import mchorse.bbs_mod.ui.utils.ScrollDirection;
@@ -36,13 +35,10 @@ import mchorse.bbs_mod.utils.colors.Color;
 import mchorse.bbs_mod.utils.colors.Colors;
 import mchorse.bbs_mod.utils.resources.Pixels;
 import org.joml.Vector2i;
-import org.lwjgl.glfw.GLFW;
 
 import java.io.File;
 import java.util.ArrayList;
-import java.util.HashMap;
 import java.util.List;
-import java.util.Map;
 import java.util.function.Consumer;
 
 public class UITexturePainter extends UIElement
@@ -51,10 +47,8 @@ public class UITexturePainter extends UIElement
     private static final int OPTIONS_BAR_HEIGHT = 24;
     private static final int OPTIONS_CONTROL_HEIGHT = 20;
     private static final int TOOL_SEPARATOR_GAP = 9;
-    private static final float DEFAULT_LAYERS_WIDTH = 0F;
-    private static final int MIN_LAYERS_WIDTH = 140;
+    private static final int DEFAULT_LAYERS_WIDTH = 160;
     private static final int MAX_BRUSH_SIZE = 1024;
-    private static final Map<Class, Float> widths = new HashMap<>();
 
     private List<UITextureEditor> editors = new ArrayList<>();
     private int currentIndex = -1;
@@ -90,7 +84,6 @@ public class UITexturePainter extends UIElement
     private UIScrollView toolBar;
     private UIElement editorHost;
     private UIScrollView options;
-    private UIDraggable layersDraggable;
 
     private UIElement layersHost;
     private UILayersPanel layersPanel;
@@ -139,7 +132,7 @@ public class UITexturePainter extends UIElement
         this.modelPreviewPanel.partsPanel.setVisible(false);
         this.layersHost.add(this.modelPreviewPanel.partsPanel);
 
-        this.content.add(new UIRenderable(this::renderPanelBackground), this.iconBar, this.options, this.layersHost, this.editorHost, this.layersDraggable);
+        this.content.add(new UIRenderable(this::renderPanelBackground), this.iconBar, this.options, this.layersHost, this.editorHost);
         this.add(this.tabs, this.content);
 
         this.syncTabs();
@@ -270,7 +263,7 @@ public class UITexturePainter extends UIElement
 
     private UIElement createTrackpadOption(Icon icon, IKey tooltip, UITrackpad trackpad)
     {
-        trackpad.wh(60, OPTIONS_CONTROL_HEIGHT).maxW(60).maxH(OPTIONS_CONTROL_HEIGHT).marginRight(UIConstants.SCROLL_PADDING);
+        trackpad.wh(60, UIConstants.CONTROL_HEIGHT).maxW(60).maxH(UIConstants.CONTROL_HEIGHT).marginTop((OPTIONS_CONTROL_HEIGHT - UIConstants.CONTROL_HEIGHT) / 2).marginRight(UIConstants.SCROLL_PADDING);
 
         UIIcon label = new UIIcon(icon, null);
 
@@ -288,25 +281,12 @@ public class UITexturePainter extends UIElement
     private void buildLayers()
     {
         this.layersHost = new UIElement();
-        this.layersHost.relative(this.options).y(1F).w(widths.getOrDefault(this.getClass(), DEFAULT_LAYERS_WIDTH)).minW(MIN_LAYERS_WIDTH).hTo(this.content.area, 1F);
+        this.layersHost.relative(this.options).y(1F).w(DEFAULT_LAYERS_WIDTH).hTo(this.content.area, 1F);
         this.layersHost.column(UIConstants.MARGIN).vertical().stretch().padding(UIConstants.MARGIN);
 
         this.layersPanel = new UILayersPanel(this);
         this.layersPanel.expand();
         this.layersHost.add(this.layersPanel);
-
-        this.layersDraggable = new UIDraggable((context) ->
-        {
-            float f = (context.mouseX - this.layersHost.area.x) / (float) this.content.area.w;
-            float w = MathUtils.clamp(f, 0F, 0.5F);
-
-            this.layersHost.w(w);
-            widths.put(this.getClass(), w);
-            this.content.resize();
-            this.layersDraggable.resize();
-        });
-        this.layersDraggable.cursors(GLFW.GLFW_HRESIZE_CURSOR, GLFW.GLFW_HRESIZE_CURSOR);
-        this.layersDraggable.relative(this.layersHost).x(1F).y(0.5F).w(6).h(40).anchor(0.5F, 0.5F);
     }
 
     private void buildEditorHost()
