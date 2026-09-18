@@ -9,7 +9,6 @@ import mchorse.bbs_mod.ui.dashboard.textures.UITextureEditor;
 import mchorse.bbs_mod.ui.dashboard.textures.UITexturePainter;
 import mchorse.bbs_mod.ui.dashboard.textures.data.TextureLayer;
 import mchorse.bbs_mod.ui.framework.elements.UIElement;
-import mchorse.bbs_mod.ui.framework.elements.UIScrollView;
 import mchorse.bbs_mod.ui.framework.elements.input.UITrackpad;
 import mchorse.bbs_mod.ui.framework.elements.buttons.UIIcon;
 import mchorse.bbs_mod.ui.framework.elements.input.UITexturePicker;
@@ -19,10 +18,13 @@ import mchorse.bbs_mod.ui.utils.UIConstants;
 import mchorse.bbs_mod.utils.StringUtils;
 import mchorse.bbs_mod.utils.resources.Pixels;
 
+import java.util.ArrayList;
+import java.util.List;
+
 public class UILayersPanel extends UIElement
 {
     private UITexturePainter painter;
-    private UIScrollView list;
+    private UILayerList list;
     private UIIcon addLayer;
     private UITrackpad opacity;
     
@@ -32,8 +34,7 @@ public class UILayersPanel extends UIElement
     {
         this.painter = painter;
 
-        this.list = UI.scrollView(5, 0);
-        this.list.scroll.cancelScrolling();
+        this.list = new UILayerList(this);
         this.list.relative(this).y(UIConstants.CONTROL_HEIGHT + UIConstants.MARGIN * 2).w(1F).h(1F, -UIConstants.CONTROL_HEIGHT - UIConstants.MARGIN * 2);
 
         this.addLayer = new UIIcon(Icons.ADD, (b) -> this.openAddLayerMenu());
@@ -68,6 +69,18 @@ public class UILayersPanel extends UIElement
     {
         this.currentEditor = editor;
         this.updateLayers();
+    }
+
+    public void selectLayer(TextureLayer layer)
+    {
+        Document document = this.document();
+        int index = document == null ? -1 : document.layers.indexOf(layer);
+
+        if (index >= 0)
+        {
+            this.currentEditor.setActiveLayer(index);
+            this.updateLayers();
+        }
     }
 
     private Document document()
@@ -171,15 +184,14 @@ public class UILayersPanel extends UIElement
 
     public void updateLayers()
     {
-        this.list.removeAll();
-
         Document document = this.document();
+        List<TextureLayer> layers = new ArrayList<>();
 
         if (document != null)
         {
             for (int i = document.layers.size() - 1; i >= 0; i--)
             {
-                this.list.add(new UILayerElement(this, document.layers.get(i), i));
+                layers.add(document.layers.get(i));
             }
 
             TextureLayer active = document.getActiveLayer();
@@ -190,6 +202,8 @@ public class UILayersPanel extends UIElement
             }
         }
 
+        this.list.setList(layers);
+        this.list.setCurrentDirect(document == null ? null : document.getActiveLayer());
         this.list.resize();
     }
 }

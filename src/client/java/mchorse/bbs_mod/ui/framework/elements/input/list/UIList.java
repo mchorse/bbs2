@@ -2,9 +2,13 @@ package mchorse.bbs_mod.ui.framework.elements.input.list;
 
 import mchorse.bbs_mod.BBSSettings;
 import mchorse.bbs_mod.graphics.window.Window;
+import mchorse.bbs_mod.l10n.keys.IKey;
 import mchorse.bbs_mod.ui.framework.UIContext;
 import mchorse.bbs_mod.ui.framework.elements.UIElement;
+import mchorse.bbs_mod.ui.utils.Area;
 import mchorse.bbs_mod.ui.utils.Scroll;
+import mchorse.bbs_mod.ui.utils.UIUtils;
+import mchorse.bbs_mod.ui.utils.icons.Icon;
 import mchorse.bbs_mod.ui.utils.keys.KeyCodes;
 import mchorse.bbs_mod.utils.Pair;
 import mchorse.bbs_mod.utils.colors.Colors;
@@ -14,6 +18,7 @@ import java.util.ArrayList;
 import java.util.Collection;
 import java.util.List;
 import java.util.function.Consumer;
+import java.util.function.Function;
 
 /**
  * Abstract GUI list element
@@ -22,6 +27,8 @@ import java.util.function.Consumer;
  */
 public abstract class UIList <T> extends UIElement
 {
+    private static final int ACTION_SIZE = 16;
+
     /** Padding around the preview inside a grid cell. */
     protected static final int GRID_CELL_PADDING = 4;
     /** Room reserved under the preview for the label line in a grid cell. */
@@ -85,6 +92,9 @@ public abstract class UIList <T> extends UIElement
     protected int dragging = -1;
     protected long dragTime;
 
+    private final List<Action<T>> actions = new ArrayList<>();
+    private final Area actionArea = new Area();
+
     public UIList(Consumer<List<T>> callback)
     {
         super();
@@ -117,6 +127,38 @@ public abstract class UIList <T> extends UIElement
     public UIList<T> sorting()
     {
         this.sorting = true;
+
+        return this;
+    }
+
+    public UIList<T> action(Icon icon, Consumer<T> callback)
+    {
+        return this.action((element) -> icon, null, callback);
+    }
+
+    public UIList<T> action(Function<T, Icon> icon, Consumer<T> callback)
+    {
+        return this.action(icon, null, callback);
+    }
+
+    public UIList<T> action(Icon icon, IKey tooltip, Consumer<T> callback)
+    {
+        return this.action((element) -> icon, tooltip, callback);
+    }
+
+    public UIList<T> action(Function<T, Icon> icon, IKey tooltip, Consumer<T> callback)
+    {
+        return this.action(icon, tooltip, 0, callback);
+    }
+
+    public UIList<T> action(Icon icon, IKey tooltip, int marginRight, Consumer<T> callback)
+    {
+        return this.action((element) -> icon, tooltip, marginRight, callback);
+    }
+
+    public UIList<T> action(Function<T, Icon> icon, IKey tooltip, int marginRight, Consumer<T> callback)
+    {
+        this.actions.add(new Action<>(icon, tooltip, marginRight, callback));
 
         return this;
     }
@@ -767,6 +809,17 @@ public abstract class UIList <T> extends UIElement
 
         if (this.area.isInside(context) && context.mouseButton == 0)
         {
+            Pair<Action<T>, T> action = this.getActionAtCursor(context);
+
+            if (action != null)
+            {
+                this.dragging = -1;
+                UIUtils.playClick();
+                action.a.callback.accept(action.b);
+
+                return true;
+            }
+
             int index = this.isGrid()
                 ? this.getGridIndexAt(context.mouseX, context.mouseY)
                 : this.scroll.getIndex(context.mouseX, context.mouseY);
@@ -989,6 +1042,22 @@ public abstract class UIList <T> extends UIElement
 
         super.render(context);
 
+        if (this.isEnabled() && !this.isDragging())
+        {
+            Pair<Action<T>, T> action = this.getActionAtCursor(context);
+
+            if (action != null)
+            {
+                context.requestCursor(GLFW.GLFW_HAND_CURSOR);
+
+                if (action.a.tooltipElement.tooltip != null)
+                {
+                    action.a.tooltipElement.area.copy(this.actionArea);
+                    context.tooltip.set(context, action.a.tooltipElement);
+                }
+            }
+        }
+
         if (this.exists(this.dragging) && this.isDragging())
         {
             this.renderListElement(context, this.list.get(this.dragging), this.dragging, context.mouseX + 6, context.mouseY - this.scroll.scrollItemSize / 2, true, true);
@@ -1123,7 +1192,21 @@ public abstract class UIList <T> extends UIElement
     public void renderListElement(UIContext context, T element, int i, int x, int y, boolean hover, boolean selected)
     {
         this.renderElementBackground(context, x, y, this.area.w, this.scroll.scrollItemSize, hover, selected);
-        this.renderElementPart(context, element, i, x, y, hover, selected);
+
+        if (this.actions.isEmpty())
+        {
+            this.renderElementPart(context, element, i, x, y, hover, selected);
+        }
+        else
+        {
+            int width = this.getRowWidth();
+            Area content = new Area(x, y, Math.max(0, width - this.getActionsWidth()), this.scroll.scrollItemSize);
+
+            context.batcher.clip(content, context);
+            this.renderElementPart(context, element, i, x, y, hover, selected);
+            context.batcher.unclip(context);
+            this.renderActions(context, element, x, y, width, this.scroll.scrollItemSize);
+        }
     }
 
     protected void renderElementBackground(UIContext context, int x, int y, int w, int h, boolean hover, boolean selected)
@@ -1143,7 +1226,14 @@ public abstract class UIList <T> extends UIElement
      */
     protected void renderElementPart(UIContext context, T element, int i, int x, int y, boolean hover, boolean selected)
     {
-        context.batcher.textShadow(this.elementToString(context, i, element), x + 4, y + (this.scroll.scrollItemSize - context.batcher.getFont().getHeight()) / 2, hover ? Colors.HIGHLIGHT : Colors.WHITE);
+        String label = this.elementToString(context, i, element);
+
+        if (!this.actions.isEmpty())
+        {
+            label = context.batcher.getFont().limitToWidth(label, Math.max(0, this.getRowWidth() - this.getActionsWidth() - 8));
+        }
+
+        context.batcher.textShadow(label, x + 4, y + (this.scroll.scrollItemSize - context.batcher.getFont().getHeight()) / 2, hover ? Colors.HIGHLIGHT : Colors.WHITE);
     }
 
     /* Grid rendering */
@@ -1201,7 +1291,109 @@ public abstract class UIList <T> extends UIElement
             context.batcher.box(x, y, x + w, y + h, (selected ? Colors.A50 : Colors.A12) | BBSSettings.primaryColor.get());
         }
 
-        this.renderGridCellPart(context, element, i, x, y, w, h, hover, selected);
+        if (this.actions.isEmpty())
+        {
+            this.renderGridCellPart(context, element, i, x, y, w, h, hover, selected);
+        }
+        else
+        {
+            int width = Math.max(0, w - this.getActionsWidth());
+            Area content = new Area(x, y, width, h);
+
+            context.batcher.clip(content, context);
+            this.renderGridCellPart(context, element, i, x, y, width, h, hover, selected);
+            context.batcher.unclip(context);
+            this.renderActions(context, element, x, y, w, h);
+        }
+    }
+
+    private int getRowWidth()
+    {
+        return this.area.w - (this.scroll.scrollbar && this.scroll.hasScrollbar() && !this.scroll.opposite ? this.scroll.getScrollbarWidth() : 0);
+    }
+
+    private int getActionsWidth()
+    {
+        int width = 0;
+
+        for (Action<T> action : this.actions)
+        {
+            width += ACTION_SIZE + action.marginRight;
+        }
+
+        return width;
+    }
+
+    private Pair<Action<T>, T> getActionAtCursor(UIContext context)
+    {
+        if (this.actions.isEmpty() || !this.area.isInside(context))
+        {
+            return null;
+        }
+
+        int visible = this.isGrid() ? this.getGridIndexAt(context.mouseX, context.mouseY) : this.getHoveredIndex(context);
+        T element = this.getElementAt(visible);
+
+        if (element == null)
+        {
+            return null;
+        }
+
+        int x = this.area.x + (this.isGrid() ? visible % this.gridColumns * this.gridCellW : 0);
+        int h = this.isGrid() ? this.gridCellH : this.scroll.scrollItemSize;
+        int y = this.area.y + (this.isGrid() ? visible / this.gridColumns : visible) * h - (int) this.scroll.getScroll();
+        int width = this.isGrid() ? this.gridCellW : this.getRowWidth();
+        int left = x + width - this.getActionsWidth();
+
+        if (context.mouseX < Math.max(x, left) || context.mouseX >= x + width)
+        {
+            return null;
+        }
+
+        for (Action<T> action : this.actions)
+        {
+            if (context.mouseX >= left && context.mouseX < left + ACTION_SIZE)
+            {
+                if (action.icon.apply(element) == null)
+                {
+                    return null;
+                }
+
+                this.actionArea.set(left, y, ACTION_SIZE, h);
+
+                return new Pair<>(action, element);
+            }
+
+            left += ACTION_SIZE + action.marginRight;
+        }
+
+        return null;
+    }
+
+    private void renderActions(UIContext context, T element, int x, int y, int w, int h)
+    {
+        int actionX = x + w - this.getActionsWidth();
+        Area bounds = new Area(x, y, Math.max(0, w), h);
+
+        context.batcher.clip(bounds, context);
+
+        for (Action<T> action : this.actions)
+        {
+            Icon icon = action.icon.apply(element);
+
+            if (icon != null)
+            {
+                boolean hover = this.isEnabled() && !this.isDragging() && this.area.isInside(context)
+                    && context.mouseX >= Math.max(x, actionX) && context.mouseX < actionX + ACTION_SIZE
+                    && context.mouseY >= y && context.mouseY < y + h;
+
+                context.batcher.icon(icon, hover ? Colors.LIGHTEST_GRAY : Colors.WHITE, actionX + ACTION_SIZE / 2, y + h / 2, 0.5F, 0.5F);
+            }
+
+            actionX += ACTION_SIZE + action.marginRight;
+        }
+
+        context.batcher.unclip(context);
     }
 
     /**
@@ -1223,5 +1415,25 @@ public abstract class UIList <T> extends UIElement
     protected String elementToString(UIContext context, int i, T element)
     {
         return element.toString();
+    }
+
+    private static class Action<T>
+    {
+        private final Function<T, Icon> icon;
+        private final Consumer<T> callback;
+        private final UIElement tooltipElement = new UIElement();
+        private final int marginRight;
+
+        private Action(Function<T, Icon> icon, IKey tooltip, int marginRight, Consumer<T> callback)
+        {
+            this.icon = icon;
+            this.callback = callback;
+            this.marginRight = Math.max(0, marginRight);
+
+            if (tooltip != null)
+            {
+                this.tooltipElement.tooltip(tooltip);
+            }
+        }
     }
 }
