@@ -619,7 +619,7 @@ public class UIPixelsEditor extends UICanvasEditor
             color = this.blendColorOver(destination, source);
         }
 
-        if (this.isAlphaLockEnabled())
+        if (this.isAlphaLockEnabled() && this.getActivePaintTool() != TexturePaintTool.ERASER)
         {
             Color destination;
 
