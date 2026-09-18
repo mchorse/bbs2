@@ -14,7 +14,6 @@ import mchorse.bbs_mod.ui.framework.elements.input.UITrackpad;
 import mchorse.bbs_mod.ui.framework.elements.buttons.UIIcon;
 import mchorse.bbs_mod.ui.framework.elements.input.UITexturePicker;
 import mchorse.bbs_mod.ui.utils.icons.Icons;
-import mchorse.bbs_mod.ui.framework.elements.utils.UILabel;
 import mchorse.bbs_mod.ui.utils.UI;
 import mchorse.bbs_mod.ui.utils.UIConstants;
 import mchorse.bbs_mod.utils.StringUtils;
@@ -33,13 +32,9 @@ public class UILayersPanel extends UIElement
     {
         this.painter = painter;
 
-        this.list = UI.scrollView(5, 5);
+        this.list = UI.scrollView(5, 0);
         this.list.scroll.cancelScrolling();
-        this.list.relative(this).y(20).w(1F).h(1F, -UIConstants.CONTROL_HEIGHT * 2 - 25);
-
-        UILabel label = UI.label(UIKeys.TEXTURES_LAYERS).background();
-        label.relative(this).w(1F).h(20);
-        label.labelAnchor(0.5F, 0.5F);
+        this.list.relative(this).y(UIConstants.CONTROL_HEIGHT + UIConstants.MARGIN * 2).w(1F).h(1F, -UIConstants.CONTROL_HEIGHT - UIConstants.MARGIN * 2);
 
         this.addLayer = new UIIcon(Icons.ADD, (b) -> this.openAddLayerMenu());
         this.addLayer.tooltip(UIKeys.TEXTURES_LAYERS_ADD);
@@ -64,9 +59,9 @@ public class UILayersPanel extends UIElement
         this.opacity.tooltip(UIKeys.TEXTURES_LAYERS_OPACITY);
 
         UIElement controls = UI.row(this.addLayer, this.opacity);
-        controls.relative(this).x(UIConstants.MARGIN).y(1F, -UIConstants.CONTROL_HEIGHT - 5).w(1F, -UIConstants.MARGIN * 2).h(UIConstants.CONTROL_HEIGHT);
+        controls.relative(this).xy(UIConstants.MARGIN, UIConstants.MARGIN).w(1F, -UIConstants.MARGIN * 2).h(UIConstants.CONTROL_HEIGHT);
 
-        this.add(label, this.list, controls);
+        this.add(this.list, controls);
     }
 
     public void setEditor(UITextureEditor editor)

@@ -9,11 +9,8 @@ import mchorse.bbs_mod.resources.Link;
 import mchorse.bbs_mod.ui.UIKeys;
 import mchorse.bbs_mod.ui.framework.UIContext;
 import mchorse.bbs_mod.ui.framework.elements.UIElement;
-import mchorse.bbs_mod.ui.framework.elements.buttons.UIIcon;
 import mchorse.bbs_mod.ui.framework.elements.buttons.UIButton;
 import mchorse.bbs_mod.ui.framework.elements.context.UISearchListContextMenu;
-import mchorse.bbs_mod.ui.utils.UI;
-import mchorse.bbs_mod.ui.utils.icons.Icons;
 
 import java.util.HashMap;
 import java.util.Map;
@@ -24,6 +21,7 @@ public class UIModelPreviewPanel extends UIElement
     public final UITexturePainter painter;
     public final UIModelPaintRenderer renderer;
     public final UIModelVisibilityList parts;
+    public final UIElement partsPanel;
     private final ModelForm form = new ModelForm();
     private final Link textureLink = Link.create("bbs_mod:temp_model_preview_" + UUID.randomUUID());
     private final Map<String, String> materials = new HashMap<>();
@@ -36,30 +34,21 @@ public class UIModelPreviewPanel extends UIElement
         this.painter = painter;
         this.renderer = new UIModelPaintRenderer(this);
         this.renderer.form = this.form;
-        this.renderer.relative(this).y(24).w(1F, -164).h(1F, -24);
+        this.renderer.relative(this).y(24).w(1F).h(1F, -24);
+        this.partsPanel = new UIElement();
         this.parts = new UIModelVisibilityList(() ->
         {
             this.renderer.finishStroke();
             this.renderer.invalidate();
         });
-        this.parts.relative(this).x(1F, -160).y(46).w(160).h(1F, -46);
+        this.parts.full(this.partsPanel);
         this.renderer.modelPass = this.parts;
 
-        UIElement title = UI.label(UIKeys.TEXTURES_MODEL_PARTS);
-        title.relative(this).x(1F, -156).y(29).w(136).h(12);
-
-        UIIcon visibility = new UIIcon(() -> this.parts.hasHiddenParts() ? Icons.INVISIBLE : Icons.VISIBLE, (button) -> this.parts.toggleAll());
-        visibility.relative(this).x(1F, -20).y(24).wh(18, 20);
-        visibility.tooltip(() -> (this.parts.hasHiddenParts() ? UIKeys.TEXTURES_MODEL_SHOW_ALL : UIKeys.TEXTURES_MODEL_HIDE_ALL).get());
-
         this.materialButton = new UIButton(UIKeys.TEXTURES_MODEL_MATERIAL, (button) -> this.pickMaterial());
-        this.materialButton.relative(this).x(4).y(2).w(0.5F, -20).h(20);
+        this.materialButton.relative(this).x(4).y(2).w(1F, -8).h(20);
 
-        UIIcon close = new UIIcon(Icons.CLOSE, (button) -> painter.closeModelPreview());
-        close.relative(this).x(1F, -20).y(2).wh(18, 20);
-        close.tooltip(UIKeys.TEXTURES_MODEL_CANVAS);
-
-        this.add(this.renderer, this.materialButton, close, title, visibility, this.parts);
+        this.partsPanel.add(this.parts);
+        this.add(this.renderer, this.materialButton);
     }
 
     public String getModelId()

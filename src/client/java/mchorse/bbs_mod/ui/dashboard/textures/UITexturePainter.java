@@ -22,6 +22,7 @@ import mchorse.bbs_mod.ui.framework.elements.context.UISearchListContextMenu;
 import mchorse.bbs_mod.ui.framework.elements.utils.FontRenderer;
 import mchorse.bbs_mod.ui.framework.elements.utils.UIDraggable;
 import mchorse.bbs_mod.ui.framework.elements.utils.UIRenderable;
+import mchorse.bbs_mod.ui.utils.Area;
 import mchorse.bbs_mod.ui.utils.ScrollDirection;
 import mchorse.bbs_mod.ui.utils.UI;
 import mchorse.bbs_mod.ui.utils.UIConstants;
@@ -132,7 +133,10 @@ public class UITexturePainter extends UIElement
         this.buildLayers();
         this.buildEditorHost();
         this.modelPreviewPanel = new UIModelPreviewPanel(this);
-        this.modelPreviewPanel.full(this.editorHost);
+        this.modelPreviewPanel.relative(this.editorHost).x(0.5F).wTo(this.editorHost.area, 1F).h(1F);
+        this.modelPreviewPanel.partsPanel.expand();
+        this.modelPreviewPanel.partsPanel.setVisible(false);
+        this.layersHost.add(this.modelPreviewPanel.partsPanel);
 
         this.content.add(new UIRenderable(this::renderPanelBackground), this.iconBar, this.options, this.layersHost, this.editorHost, this.layersDraggable);
         this.add(this.tabs, this.content);
@@ -275,9 +279,10 @@ public class UITexturePainter extends UIElement
     {
         this.layersHost = new UIElement();
         this.layersHost.relative(this.options).y(1F).w(widths.getOrDefault(this.getClass(), DEFAULT_LAYERS_WIDTH)).minW(MIN_LAYERS_WIDTH).hTo(this.content.area, 1F);
+        this.layersHost.column(UIConstants.MARGIN).vertical().stretch().padding(UIConstants.MARGIN);
 
         this.layersPanel = new UILayersPanel(this);
-        this.layersPanel.full(this.layersHost);
+        this.layersPanel.expand();
         this.layersHost.add(this.layersPanel);
 
         this.layersDraggable = new UIDraggable((context) ->
@@ -297,7 +302,7 @@ public class UITexturePainter extends UIElement
     private void buildEditorHost()
     {
         this.editorHost = new UIElement();
-        this.editorHost.relative(this.layersHost).x(1F, UIConstants.MARGIN).h(1F).wTo(this.content.area, 1F, -UIConstants.MARGIN);
+        this.editorHost.relative(this.layersHost).x(1F).h(1F).wTo(this.content.area, 1F, -UIConstants.MARGIN);
     }
 
     private void registerShortcuts()
@@ -320,7 +325,12 @@ public class UITexturePainter extends UIElement
         this.content.area.render(context.batcher, BBSColors.a50());
         this.iconBar.area.render(context.batcher, BBSColors.a75());
         this.options.area.render(context.batcher, BBSColors.a25());
-        this.layersHost.area.render(context.batcher, BBSColors.a25());
+        this.layersPanel.area.render(context.batcher, BBSColors.a25());
+
+        if (this.modelPreviewPanel.partsPanel.isVisible())
+        {
+            this.modelPreviewPanel.partsPanel.area.render(context.batcher, BBSColors.a25());
+        }
     }
 
     public void openModelPreview()
@@ -371,11 +381,7 @@ public class UITexturePainter extends UIElement
         this.finishModelStroke();
         this.modelView = modelView;
         this.modelPickerIcon.setVisible(modelView);
-
-        if (modelView && (this.activeTool == TexturePaintTool.MOVE || this.activeTool == TexturePaintTool.SELECTION))
-        {
-            this.userSelectTool(TexturePaintTool.BRUSH);
-        }
+        this.modelPreviewPanel.partsPanel.setVisible(modelView);
 
         this.showCurrentEditor();
         this.refreshToolUi();
@@ -463,11 +469,6 @@ public class UITexturePainter extends UIElement
      */
     private void userSelectTool(TexturePaintTool tool)
     {
-        if (this.modelView && (tool == TexturePaintTool.MOVE || tool == TexturePaintTool.SELECTION))
-        {
-            return;
-        }
-
         this.finishModelStroke();
         this.toolBeforeAltPipette = null;
         this.toolBeforeSecondaryEraser = null;
@@ -521,8 +522,6 @@ public class UITexturePainter extends UIElement
 
     private void refreshToolUi()
     {
-        this.toolIconMove.setEnabled(!this.modelView);
-        this.toolIconSelection.setEnabled(!this.modelView);
         this.brushSizeOption.tooltip(this.modelView ? UIKeys.TEXTURES_MODEL_BRUSH_SIZE : UIKeys.TEXTURES_BRUSH_SIZE, Direction.BOTTOM);
         boolean strokeTool = this.activeTool == TexturePaintTool.BRUSH || this.activeTool == TexturePaintTool.ERASER;
         boolean eraserTool = this.activeTool == TexturePaintTool.ERASER;
@@ -675,10 +674,8 @@ public class UITexturePainter extends UIElement
 
         toShow.removeFromParent();
         this.editorHost.prepend(toShow);
-        toShow.full(this.editorHost);
+        toShow.full(this.editorHost).w(this.modelView ? 0.5F : 1F);
         toShow.setBrushSize((int) this.brushSize.getValue());
-        toShow.setVisible(!this.modelView);
-        toShow.setEnabled(!this.modelView);
         toShow.externalHover(this.modelView ? this.modelPreviewPanel.renderer::getHoverPixel : null);
 
         if (this.modelView)
@@ -927,15 +924,22 @@ public class UITexturePainter extends UIElement
 
         UITextureEditor editor = this.getCurrentEditor();
 
-        Vector2i hover = editor == null ? null : this.modelView ? this.modelPreviewPanel.renderer.getHoverPixel() : editor.getHoverPixel(context.mouseX, context.mouseY);
-
-        if (editor != null && editor.area.isInside(context) && editor.getPixels() != null && hover != null)
+        if (editor == null || editor.getPixels() == null)
         {
-            this.renderHoverInfo(context, editor, hover);
+            return;
+        }
+
+        boolean modelHover = this.modelView && this.modelPreviewPanel.renderer.area.isInside(context);
+        Area hoverArea = modelHover ? this.modelPreviewPanel.renderer.area : editor.area;
+        Vector2i hover = modelHover ? this.modelPreviewPanel.renderer.getHoverPixel() : editor.getHoverPixel(context.mouseX, context.mouseY);
+
+        if (hoverArea.isInside(context) && hover != null)
+        {
+            this.renderHoverInfo(context, editor, hover, hoverArea);
         }
     }
 
-    private void renderHoverInfo(UIContext context, UITextureEditor editor, Vector2i hover)
+    private void renderHoverInfo(UIContext context, UITextureEditor editor, Vector2i hover, Area area)
     {
         Pixels pixels = editor.getPixels();
         int tw = pixels.width;
@@ -965,11 +969,11 @@ public class UITexturePainter extends UIElement
 
         FontRenderer font = context.batcher.getFont();
         int margin = 10;
-        int ty = (this.modelView ? this.modelPreviewPanel.renderer.area.y : this.editorHost.area.y) + margin;
+        int ty = area.y + margin;
 
         for (String line : lines)
         {
-            context.batcher.textShadow(line, this.editorHost.area.ex() - margin - font.getWidth(line), ty);
+            context.batcher.textShadow(line, area.ex() - margin - font.getWidth(line), ty);
 
             ty += font.getHeight() + 2;
         }

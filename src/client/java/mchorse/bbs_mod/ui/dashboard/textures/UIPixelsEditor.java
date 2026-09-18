@@ -1507,7 +1507,7 @@ public class UIPixelsEditor extends UICanvasEditor
     private void copyPixel()
     {
         UIContext context = this.getContext();
-        Vector2i pixel = this.externalHover == null ? this.getHoverPixel(context.mouseX, context.mouseY) : this.externalHover.get();
+        Vector2i pixel = this.externalHover == null || this.area.isInside(context) ? this.getHoverPixel(context.mouseX, context.mouseY) : this.externalHover.get();
         Color color = pixel == null ? null : this.getMergedColor(pixel.x, pixel.y);
 
         if (color != null)

@@ -35,6 +35,7 @@ public class UIModelVisibilityList extends UIList<UIModelVisibilityList.Row> imp
 
         this.changed = changed;
         this.callback = (selection) -> this.clickRow(selection.get(0));
+        this.scroll.scrollItemSize = 16;
         this.background();
         this.tooltip(UIKeys.TEXTURES_MODEL_PARTS_HINT);
         this.context((menu) -> menu.action(Icons.VISIBLE, UIKeys.TEXTURES_MODEL_SHOW_ALL, this::showAll));
@@ -66,8 +67,26 @@ public class UIModelVisibilityList extends UIList<UIModelVisibilityList.Row> imp
             }
         }
 
+        this.removeEmptyGroups(this.roots);
         this.fill();
         this.scroll.setScroll(0);
+    }
+
+    private void removeEmptyGroups(List<Row> rows)
+    {
+        rows.removeIf((row) ->
+        {
+            this.removeEmptyGroups(row.children);
+
+            if (row.isGroup() && row.children.isEmpty())
+            {
+                this.rows.remove(row.part);
+
+                return true;
+            }
+
+            return false;
+        });
     }
 
     private void addGroup(ModelGroup group, Row parent)

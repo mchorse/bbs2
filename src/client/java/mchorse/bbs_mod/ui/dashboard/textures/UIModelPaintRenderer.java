@@ -374,7 +374,7 @@ public class UIModelPaintRenderer extends UIFormRenderer
 
         UITextureEditor editor = this.panel.painter.getCurrentEditor();
 
-        return editor != null && editor.keyPressed(context) != null;
+        return editor != null && (editor.keyPressed(context) != null || editor.keys().check(context, true));
     }
 
     public void cleanUp()

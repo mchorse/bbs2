@@ -1320,7 +1320,6 @@ public class UIKeys
     public static final IKey TEXTURES_KEYS_TOOL_FILL = L10n.lang("bbs.ui.textures.keys.tool_fill");
     public static final IKey TEXTURES_KEYS_TOOL_MOVE = L10n.lang("bbs.ui.textures.keys.tool_move");
     public static final IKey TEXTURES_KEYS_VIEW_ALL = L10n.lang("bbs.ui.textures.keys.view_all");
-    public static final IKey TEXTURES_LAYERS = L10n.lang("bbs.ui.textures.layers");
     public static final IKey TEXTURES_LAYERS_ADD = L10n.lang("bbs.ui.textures.layers.add");
     public static final IKey TEXTURES_LAYERS_ADD_EMPTY = L10n.lang("bbs.ui.textures.layers.add_empty");
     public static final IKey TEXTURES_LAYERS_ADD_IMAGE = L10n.lang("bbs.ui.textures.layers.add_image");
@@ -1347,11 +1346,8 @@ public class UIKeys
     public static final IKey TEXTURES_PREVIEW_MODEL = L10n.lang("bbs.ui.textures.preview_model");
     public static final IKey TEXTURES_MODEL_BRUSH_SIZE = L10n.lang("bbs.ui.textures.model_brush_size");
     public static final IKey TEXTURES_MODEL_MATERIAL = L10n.lang("bbs.ui.textures.model_material");
-    public static final IKey TEXTURES_MODEL_PARTS = L10n.lang("bbs.ui.textures.model_parts");
     public static final IKey TEXTURES_MODEL_PARTS_HINT = L10n.lang("bbs.ui.textures.model_parts_hint");
     public static final IKey TEXTURES_MODEL_SHOW_ALL = L10n.lang("bbs.ui.textures.model_show_all");
-    public static final IKey TEXTURES_MODEL_HIDE_ALL = L10n.lang("bbs.ui.textures.model_hide_all");
-    public static final IKey TEXTURES_MODEL_CANVAS = L10n.lang("bbs.ui.textures.model_canvas");
     public static final IKey TEXTURES_MODEL_CONTROLS = L10n.lang("bbs.ui.textures.model_controls");
     public static final IKey TEXTURES_RESIZE = L10n.lang("bbs.ui.textures.resize");
     public static final IKey TEXTURES_RESIZE_DESCRIPTION = L10n.lang("bbs.ui.textures.resize-description");
