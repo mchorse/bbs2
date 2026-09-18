@@ -1314,6 +1314,7 @@ public class UIKeys
     public static final IKey TEXTURES_KEYS_BRUSH_DEC = L10n.lang("bbs.ui.textures.keys.brush_dec");
     public static final IKey TEXTURES_KEYS_BRUSH_INC = L10n.lang("bbs.ui.textures.keys.brush_inc");
     public static final IKey TEXTURES_KEYS_CATEGORY = L10n.lang("bbs.ui.textures.keys.category");
+    public static final IKey TEXTURES_KEYS_MODEL_ISOLATE = L10n.lang("bbs.ui.textures.keys.model_isolate");
     public static final IKey TEXTURES_KEYS_SWAP = L10n.lang("bbs.ui.textures.keys.swap");
     public static final IKey TEXTURES_KEYS_TOOL_BRUSH = L10n.lang("bbs.ui.textures.keys.tool_brush");
     public static final IKey TEXTURES_KEYS_TOOL_ERASER = L10n.lang("bbs.ui.textures.keys.tool_eraser");

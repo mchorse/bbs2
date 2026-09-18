@@ -1,8 +1,8 @@
 package mchorse.bbs_mod.ui.dashboard.textures;
 
+import mchorse.bbs_mod.BBSColors;
 import mchorse.bbs_mod.BBSMod;
 import mchorse.bbs_mod.BBSModClient;
-import mchorse.bbs_mod.BBSColors;
 import mchorse.bbs_mod.graphics.texture.Texture;
 import mchorse.bbs_mod.graphics.window.Window;
 import mchorse.bbs_mod.l10n.keys.IKey;
@@ -15,10 +15,10 @@ import mchorse.bbs_mod.ui.framework.UIContext;
 import mchorse.bbs_mod.ui.framework.elements.UIElement;
 import mchorse.bbs_mod.ui.framework.elements.UIScrollView;
 import mchorse.bbs_mod.ui.framework.elements.buttons.UIIcon;
+import mchorse.bbs_mod.ui.framework.elements.context.UISearchListContextMenu;
 import mchorse.bbs_mod.ui.framework.elements.input.UIColor;
 import mchorse.bbs_mod.ui.framework.elements.input.UITexturePicker;
 import mchorse.bbs_mod.ui.framework.elements.input.UITrackpad;
-import mchorse.bbs_mod.ui.framework.elements.context.UISearchListContextMenu;
 import mchorse.bbs_mod.ui.framework.elements.utils.FontRenderer;
 import mchorse.bbs_mod.ui.framework.elements.utils.UIDraggable;
 import mchorse.bbs_mod.ui.framework.elements.utils.UIRenderable;
@@ -48,7 +48,8 @@ import java.util.function.Consumer;
 public class UITexturePainter extends UIElement
 {
     private static final int ICON_BAR_HEIGHT = 20;
-    private static final int OPTIONS_BAR_HEIGHT = 20;
+    private static final int OPTIONS_BAR_HEIGHT = 24;
+    private static final int OPTIONS_CONTROL_HEIGHT = 20;
     private static final int TOOL_SEPARATOR_GAP = 9;
     private static final float DEFAULT_LAYERS_WIDTH = 0F;
     private static final int MIN_LAYERS_WIDTH = 140;
@@ -187,7 +188,10 @@ public class UITexturePainter extends UIElement
         this.toolIconPipette = this.createToolIcon(Icons.EYEDROPPER, UIKeys.TEXTURES_TOOLS_EYEDROPPER, TexturePaintTool.PIPETTE);
         this.toolIconSelection = this.createToolIcon(Icons.OUTLINE, UIKeys.TEXTURES_TOOLS_SELECTION, TexturePaintTool.SELECTION);
         this.modelPreviewIcon = new UIIcon(Icons.POSE, (b) -> this.toggleModelPreview());
-        this.modelPreviewIcon.tooltip(IKey.comp(List.of(UIKeys.TEXTURES_PREVIEW_MODEL, IKey.constant("\n\n"), UIKeys.TEXTURES_MODEL_CONTROLS)), Direction.BOTTOM);
+
+        IKey modelControls = () -> UIKeys.TEXTURES_MODEL_CONTROLS.format(Keys.PIXEL_MODEL_ISOLATE.getKeyCombo()).get();
+
+        this.modelPreviewIcon.tooltip(IKey.comp(List.of(UIKeys.TEXTURES_PREVIEW_MODEL, IKey.constant("\n\n"), modelControls)), Direction.BOTTOM);
         this.modelPreviewIcon.highlight(() -> this.modelView ? Direction.BOTTOM : null);
         this.modelPickerIcon = new UIIcon(Icons.MORE, (b) -> this.openModelPreview());
         this.modelPickerIcon.tooltip(UIKeys.FORMS_EDITOR_MODEL_PICK_MODEL, Direction.BOTTOM);
@@ -219,23 +223,24 @@ public class UITexturePainter extends UIElement
     {
         this.options = new UIScrollView(ScrollDirection.HORIZONTAL);
         this.options.scroll.cancelScrolling().noScrollbar();
-        this.options.relative(this.iconBar).y(1F).w(1F).h(OPTIONS_BAR_HEIGHT).column(0).scroll().padding((OPTIONS_BAR_HEIGHT - UIConstants.CONTROL_HEIGHT) / 2);
+        this.options.relative(this.iconBar).y(1F).w(1F).h(OPTIONS_BAR_HEIGHT).column(0).scroll().padding(2).height(OPTIONS_CONTROL_HEIGHT);
 
         this.primary = new UIColor((c) -> {}).noLabel().withAlpha();
-        this.primary.direction(Direction.BOTTOM).wh(UIConstants.CONTROL_HEIGHT, UIConstants.CONTROL_HEIGHT);
+        this.primary.direction(Direction.BOTTOM).wh(OPTIONS_CONTROL_HEIGHT, OPTIONS_CONTROL_HEIGHT).maxH(OPTIONS_CONTROL_HEIGHT);
         this.primary.setColor(Colors.A100);
         this.primary.tooltip(UIKeys.TEXTURES_COLOR_PRIMARY);
         this.secondary = new UIColor((c) -> {}).noLabel().withAlpha();
-        this.secondary.direction(Direction.BOTTOM).wh(UIConstants.CONTROL_HEIGHT, UIConstants.CONTROL_HEIGHT);
+        this.secondary.direction(Direction.BOTTOM).wh(OPTIONS_CONTROL_HEIGHT, OPTIONS_CONTROL_HEIGHT).maxH(OPTIONS_CONTROL_HEIGHT);
         this.secondary.setColor(Colors.WHITE);
         this.secondary.tooltip(UIKeys.TEXTURES_COLOR_SECONDARY);
         this.colorPickersRow = UI.row(0, this.primary, this.secondary);
-        this.colorPickersRow.row().resize().height(UIConstants.CONTROL_HEIGHT);
+        this.colorPickersRow.row().resize().height(OPTIONS_CONTROL_HEIGHT);
 
         this.alphaLockToggle = new UIIcon(Icons.LOCKED, (b) -> b.active(!b.isActive()));
-        this.alphaLockToggle.wh(UIConstants.CONTROL_HEIGHT, UIConstants.CONTROL_HEIGHT);
+        this.alphaLockToggle.wh(OPTIONS_CONTROL_HEIGHT, OPTIONS_CONTROL_HEIGHT).maxH(OPTIONS_CONTROL_HEIGHT);
         this.alphaLockToggle.tooltip(UIKeys.TEXTURES_ALPHA_LOCK, Direction.BOTTOM);
         this.alphaLockToggle.highlight(() -> this.alphaLockToggle.isActive() ? Direction.BOTTOM : null);
+        this.alphaLockToggle.marginRight(UIConstants.SCROLL_PADDING);
 
         this.brightness = new UITrackpad();
         this.brightness.limit(0, 1).setValue(0.7);
@@ -248,11 +253,11 @@ public class UITexturePainter extends UIElement
         this.brushSizeOption = this.createTrackpadOption(Icons.SCALE, UIKeys.TEXTURES_BRUSH_SIZE, this.brushSize);
         this.brushSoftnessOption = this.createTrackpadOption(Icons.FADING, UIKeys.TEXTURES_BRUSH_SOFTNESS, this.brushSoftness);
         this.roundBrushToggle = new UIIcon(Icons.CIRCLE, (b) -> this.setRoundBrushEnabled(this.activeStrokeShape != TextureStrokeShape.CIRCLE));
-        this.roundBrushToggle.wh(UIConstants.CONTROL_HEIGHT, UIConstants.CONTROL_HEIGHT);
+        this.roundBrushToggle.wh(OPTIONS_CONTROL_HEIGHT, OPTIONS_CONTROL_HEIGHT).maxH(OPTIONS_CONTROL_HEIGHT);
         this.roundBrushToggle.tooltip(UIKeys.TEXTURES_BRUSH_SHAPE_CIRCLE, Direction.BOTTOM);
         this.roundBrushToggle.highlight(() -> this.activeStrokeShape == TextureStrokeShape.CIRCLE ? Direction.BOTTOM : null);
         this.brushBuildUpToggle = new UIIcon(Icons.GALLERY, (b) -> this.brushBuildUp = !this.brushBuildUp);
-        this.brushBuildUpToggle.wh(UIConstants.CONTROL_HEIGHT, UIConstants.CONTROL_HEIGHT);
+        this.brushBuildUpToggle.wh(OPTIONS_CONTROL_HEIGHT, OPTIONS_CONTROL_HEIGHT).maxH(OPTIONS_CONTROL_HEIGHT);
         this.brushBuildUpToggle.tooltip(UIKeys.TEXTURES_BRUSH_ACCUMULATIVE, Direction.BOTTOM);
         this.brushBuildUpToggle.highlight(() -> this.brushBuildUp ? Direction.BOTTOM : null);
 
@@ -265,11 +270,16 @@ public class UITexturePainter extends UIElement
 
     private UIElement createTrackpadOption(Icon icon, IKey tooltip, UITrackpad trackpad)
     {
-        trackpad.wh(60, UIConstants.CONTROL_HEIGHT).maxW(60);
+        trackpad.wh(60, OPTIONS_CONTROL_HEIGHT).maxW(60).maxH(OPTIONS_CONTROL_HEIGHT).marginRight(UIConstants.SCROLL_PADDING);
 
-        UIElement option = UI.row(0, new UIIcon(icon, null).wh(UIConstants.CONTROL_HEIGHT, UIConstants.CONTROL_HEIGHT), trackpad);
+        UIIcon label = new UIIcon(icon, null);
 
-        option.row().resize().height(UIConstants.CONTROL_HEIGHT);
+        label.wh(OPTIONS_CONTROL_HEIGHT, OPTIONS_CONTROL_HEIGHT).maxH(OPTIONS_CONTROL_HEIGHT);
+        label.hoverColor(label.activeColor);
+
+        UIElement option = UI.row(0, label, trackpad);
+
+        option.row().resize().height(OPTIONS_CONTROL_HEIGHT);
         option.tooltip(tooltip, Direction.BOTTOM);
 
         return option;
@@ -374,12 +384,25 @@ public class UITexturePainter extends UIElement
     private void setModelView(boolean modelView)
     {
         this.finishModelStroke();
+        boolean changed = this.modelView != modelView;
+
         this.modelView = modelView;
         this.modelPickerIcon.setVisible(modelView);
         this.modelPreviewPanel.partsPanel.setVisible(modelView);
 
         this.showCurrentEditor();
         this.refreshToolUi();
+
+        if (changed)
+        {
+            this.modelPreviewPanel.renderer.reset();
+            UITextureEditor editor = this.getCurrentEditor();
+
+            if (editor != null)
+            {
+                editor.resetView();
+            }
+        }
     }
 
     public void finishModelStroke()

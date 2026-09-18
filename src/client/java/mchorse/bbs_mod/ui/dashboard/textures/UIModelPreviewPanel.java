@@ -2,15 +2,22 @@ package mchorse.bbs_mod.ui.dashboard.textures;
 
 import mchorse.bbs_mod.BBSModClient;
 import mchorse.bbs_mod.cubic.ModelInstance;
+import mchorse.bbs_mod.data.types.MapType;
 import mchorse.bbs_mod.forms.forms.ModelForm;
 import mchorse.bbs_mod.graphics.texture.Texture;
 import mchorse.bbs_mod.l10n.keys.IKey;
 import mchorse.bbs_mod.resources.Link;
+import mchorse.bbs_mod.settings.values.base.BaseValue;
 import mchorse.bbs_mod.ui.UIKeys;
 import mchorse.bbs_mod.ui.framework.UIContext;
 import mchorse.bbs_mod.ui.framework.elements.UIElement;
 import mchorse.bbs_mod.ui.framework.elements.buttons.UIButton;
+import mchorse.bbs_mod.ui.framework.elements.buttons.UIIcon;
 import mchorse.bbs_mod.ui.framework.elements.context.UISearchListContextMenu;
+import mchorse.bbs_mod.ui.utils.icons.Icons;
+import mchorse.bbs_mod.ui.utils.presets.UIDataContextMenu;
+import mchorse.bbs_mod.utils.pose.Pose;
+import mchorse.bbs_mod.utils.pose.PoseManager;
 
 import java.util.HashMap;
 import java.util.Map;
@@ -35,6 +42,7 @@ public class UIModelPreviewPanel extends UIElement
         this.renderer = new UIModelPaintRenderer(this);
         this.renderer.form = this.form;
         this.renderer.full(this);
+        this.renderer.context(this::createPoseMenu);
         this.partsPanel = new UIElement();
         this.parts = new UIModelVisibilityList(() ->
         {
@@ -83,9 +91,49 @@ public class UIModelPreviewPanel extends UIElement
     public void setModel(String model, String material)
     {
         this.renderer.finishStroke();
+
+        if (!this.form.model.get().equals(model))
+        {
+            this.form.pose.removeAll();
+        }
+
         this.form.model.set(model);
         this.material = material == null ? this.materials.get(model) : material;
         this.updateMaterial();
+        this.renderer.invalidate();
+    }
+
+    private UIDataContextMenu createPoseMenu()
+    {
+        ModelInstance model = this.getModel();
+
+        if (model == null)
+        {
+            return null;
+        }
+
+        this.renderer.finishStroke();
+
+        UIDataContextMenu menu = new UIDataContextMenu(PoseManager.INSTANCE, model.getPoseGroup(), () -> this.form.pose.get().toData(), this::pastePose);
+        UIIcon flip = new UIIcon(Icons.CONVERT, (button) ->
+        {
+            Pose pose = this.form.pose.get();
+
+            pose.flip(model.getFlippedParts());
+            this.pastePose(pose.toData());
+        });
+
+        flip.tooltip(UIKeys.POSE_CONTEXT_FLIP_POSE);
+        menu.row.addBefore(menu.save, flip);
+
+        return menu;
+    }
+
+    private void pastePose(MapType data)
+    {
+        this.renderer.finishStroke();
+        this.form.pose.fromData(data.getMap("pose"));
+        BaseValue.bumpRevision();
         this.renderer.invalidate();
     }
 

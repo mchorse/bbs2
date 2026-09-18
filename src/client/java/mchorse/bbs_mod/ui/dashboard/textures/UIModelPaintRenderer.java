@@ -1,6 +1,7 @@
 package mchorse.bbs_mod.ui.dashboard.textures;
 
 import com.mojang.blaze3d.systems.RenderSystem;
+import mchorse.bbs_mod.BBSColors;
 import mchorse.bbs_mod.client.BBSShaders;
 import mchorse.bbs_mod.cubic.render.IModelRenderPass;
 import mchorse.bbs_mod.forms.FormUtilsClient;
@@ -9,6 +10,7 @@ import mchorse.bbs_mod.forms.renderers.FormRenderingContext;
 import mchorse.bbs_mod.graphics.RenderState;
 import mchorse.bbs_mod.graphics.window.Window;
 import mchorse.bbs_mod.ui.Keys;
+import mchorse.bbs_mod.ui.UIKeys;
 import mchorse.bbs_mod.ui.forms.editors.utils.UIFormRenderer;
 import mchorse.bbs_mod.ui.framework.UIContext;
 import net.minecraft.client.gl.ShaderProgram;
@@ -19,7 +21,6 @@ import org.joml.Matrix3f;
 import org.joml.Matrix4f;
 import org.joml.Vector2d;
 import org.joml.Vector2i;
-import org.lwjgl.glfw.GLFW;
 import org.lwjgl.opengl.GL11;
 import org.lwjgl.opengl.GL14;
 
@@ -46,6 +47,22 @@ public class UIModelPaintRenderer extends UIFormRenderer
     public UIModelPaintRenderer(UIModelPreviewPanel panel)
     {
         this.panel = panel;
+
+        this.keys().register(Keys.PIXEL_MODEL_ISOLATE, () ->
+        {
+            this.finishStroke();
+            this.panel.parts.toggleIsolation();
+        }).inside().active(() -> !this.isDragging()).category(UIKeys.TEXTURES_KEYS_CATEGORY);
+    }
+
+    @Override
+    protected void update()
+    {}
+
+    @Override
+    protected float getTransition(UIContext context)
+    {
+        return 0F;
     }
 
     public Vector2i getHoverPixel()
@@ -77,6 +94,14 @@ public class UIModelPaintRenderer extends UIFormRenderer
     }
 
     @Override
+    public void render(UIContext context)
+    {
+        this.area.render(context.batcher, BBSColors.a75());
+
+        super.render(context);
+    }
+
+    @Override
     protected void renderUserModel(UIContext context)
     {
         UITextureEditor editor = this.panel.painter.getCurrentEditor();
@@ -94,7 +119,7 @@ public class UIModelPaintRenderer extends UIFormRenderer
         this.viewMatrix.set(RenderSystem.getModelViewMatrix()).mul(stack.peek().getPositionMatrix());
         this.normalMatrix.set(stack.peek().getNormalMatrix());
         this.projectionMatrix.set(this.camera.projection);
-        this.transition = context.getTransition();
+        this.transition = this.getTransition(context);
         GL11.glGetIntegerv(GL11.GL_VIEWPORT, this.viewport);
 
         try (RenderState state = new RenderState())
@@ -218,11 +243,8 @@ public class UIModelPaintRenderer extends UIFormRenderer
             return true;
         }
 
-        if (context.mouseButton == GLFW.GLFW_MOUSE_BUTTON_4)
+        if (this.keybindsMouseClicked(context))
         {
-            this.finishStroke();
-            this.panel.parts.toggleIsolation();
-
             return true;
         }
 
@@ -235,7 +257,7 @@ public class UIModelPaintRenderer extends UIFormRenderer
 
         if (!this.ready)
         {
-            return true;
+            return context.mouseButton != 1;
         }
 
         try (RenderState state = new RenderState())
@@ -245,9 +267,17 @@ public class UIModelPaintRenderer extends UIFormRenderer
 
             if (pixel == null)
             {
-                if (context.mouseButton == 0 && this.strokeEditor == null && !this.projection.isOverModel(context.mouseX - this.area.x, context.mouseY - this.area.y, this.area.w, this.area.h))
+                if (!this.projection.isOverModel(context.mouseX - this.area.x, context.mouseY - this.area.y, this.area.w, this.area.h))
                 {
-                    this.startCameraDrag(context, Window.isShiftPressed());
+                    if (context.mouseButton == 1)
+                    {
+                        return false;
+                    }
+
+                    if (context.mouseButton == 0 && this.strokeEditor == null)
+                    {
+                        this.startCameraDrag(context, Window.isShiftPressed());
+                    }
                 }
 
                 return true;
@@ -361,6 +391,11 @@ public class UIModelPaintRenderer extends UIFormRenderer
         if (!this.area.isInside(context))
         {
             return false;
+        }
+
+        if (this.keybindsKeyPressed(context))
+        {
+            return true;
         }
 
         if (context.isPressed(Keys.PIXEL_VIEW_ALL))

@@ -15,6 +15,11 @@ public class UIFormRenderer extends UIModelRenderer
     public Form form;
     public IModelRenderPass modelPass;
 
+    protected float getTransition(UIContext context)
+    {
+        return context.getTransition();
+    }
+
     @Override
     protected void renderUserModel(UIContext context)
     {
@@ -23,11 +28,7 @@ public class UIFormRenderer extends UIModelRenderer
             return;
         }
 
-        FormRenderingContext formContext = new FormRenderingContext()
-            .set(FormRenderType.PREVIEW, this.entity, context.batcher.getContext().getMatrices(), LightmapTextureManager.pack(15, 15), OverlayTexture.DEFAULT_UV, context.getTransition())
-            .camera(this.camera)
-            .modelRenderer()
-            .modelPass(this.modelPass);
+        FormRenderingContext formContext = new FormRenderingContext().set(FormRenderType.PREVIEW, this.entity, context.batcher.getContext().getMatrices(), LightmapTextureManager.pack(15, 15), OverlayTexture.DEFAULT_UV, this.getTransition(context)).camera(this.camera).modelRenderer().modelPass(this.modelPass);
 
         FormUtilsClient.render(this.form, formContext);
     }
