@@ -1717,7 +1717,7 @@
 	"bbs.ui.textures.preview_model": "Toggle model painting",
 	"bbs.ui.textures.model_brush_size": "Brush size (texture pixels)",
 	"bbs.ui.textures.model_material": "Choose material",
-	"bbs.ui.textures.model_parts_hint": "Click a bone's eye to toggle its child cubes and meshes. Click the bone to expand or collapse it.",
+	"bbs.ui.textures.model_parts_hint": "Click a part or its eye to toggle visibility. Groups also toggle their descendants.",
 	"bbs.ui.textures.model_show_all": "Show all parts",
 	"bbs.ui.textures.model_controls": "Left on model: paint. Right on model with brush: erase. Mouse Button 4: isolate the last painted cube/mesh, or show all if it is already isolated. Left outside model: rotate. Shift + left outside model or middle: pan. Scroll: zoom.",
 	"bbs.ui.textures.resize": "Resize",

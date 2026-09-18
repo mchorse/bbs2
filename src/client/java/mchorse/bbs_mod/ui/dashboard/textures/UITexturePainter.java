@@ -326,11 +326,6 @@ public class UITexturePainter extends UIElement
         this.iconBar.area.render(context.batcher, BBSColors.a75());
         this.options.area.render(context.batcher, BBSColors.a25());
         this.layersPanel.area.render(context.batcher, BBSColors.a25());
-
-        if (this.modelPreviewPanel.partsPanel.isVisible())
-        {
-            this.modelPreviewPanel.partsPanel.area.render(context.batcher, BBSColors.a25());
-        }
     }
 
     public void openModelPreview()

@@ -34,7 +34,7 @@ public class UIModelPreviewPanel extends UIElement
         this.painter = painter;
         this.renderer = new UIModelPaintRenderer(this);
         this.renderer.form = this.form;
-        this.renderer.relative(this).y(24).w(1F).h(1F, -24);
+        this.renderer.full(this);
         this.partsPanel = new UIElement();
         this.parts = new UIModelVisibilityList(() ->
         {
@@ -140,6 +140,10 @@ public class UIModelPreviewPanel extends UIElement
         this.materialButton.setVisible(model != null && model.materials.size() > 1);
         this.materialButton.setEnabled(model != null && model.materials.size() > 1);
         this.materialButton.label = this.material == null ? UIKeys.TEXTURES_MODEL_MATERIAL : IKey.constant(this.material);
+
+        int top = this.materialButton.isVisible() ? 24 : 0;
+
+        this.renderer.y(top).h(1F, -top).resize();
     }
 
     public void updateTexture()
