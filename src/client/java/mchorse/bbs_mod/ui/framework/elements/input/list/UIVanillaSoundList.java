@@ -4,11 +4,11 @@ import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
 import mchorse.bbs_mod.audio.AudioCacheManager;
 import mchorse.bbs_mod.audio.SoundLikeManager;
-import mchorse.bbs_mod.ui.framework.UIContext;
-import mchorse.bbs_mod.ui.framework.elements.buttons.UIIcon;
+import mchorse.bbs_mod.ui.UIKeys;
+import mchorse.bbs_mod.ui.utils.UIConstants;
+import mchorse.bbs_mod.ui.utils.icons.Icon;
 import mchorse.bbs_mod.ui.utils.icons.Icons;
 import mchorse.bbs_mod.utils.FIOUtils;
-import mchorse.bbs_mod.utils.colors.Colors;
 import net.fabricmc.loader.api.FabricLoader;
 import net.minecraft.client.MinecraftClient;
 import net.minecraft.registry.Registries;
@@ -39,8 +39,6 @@ import java.util.regex.Pattern;
 public class UIVanillaSoundList extends UIStringList
 {
     private final Map<String, VanillaSoundAsset> soundAssetMap = new HashMap<>();
-    private UIIcon likeButton;
-    private UIIcon downloadButton;
     private Consumer<String> downloadCallback;
     private Runnable likeToggleCallback;
     private SoundLikeManager likeManager;
@@ -50,9 +48,10 @@ public class UIVanillaSoundList extends UIStringList
     public UIVanillaSoundList(Consumer<List<String>> callback, SoundLikeManager likeManager)
     {
         super(callback);
-        this.likeButton = new UIIcon(Icons.LIKE, null);
-        this.downloadButton = new UIIcon(Icons.DOWNLOAD, null);
+
         this.likeManager = likeManager;
+        this.action(this::getLikeIcon, null, UIConstants.MARGIN, this::toggleLikeWithDownload);
+        this.action((sound) -> this.findDownloadedSound(sound) == null ? Icons.DOWNLOAD : null, UIKeys.GENERAL_DOWNLOAD, UIConstants.MARGIN, this::downloadSound);
     }
 
     /**
@@ -324,102 +323,11 @@ public class UIVanillaSoundList extends UIStringList
         this.update();
     }
 
-    @Override
-    protected void renderElementPart(UIContext context, String element, int i, int x, int y, boolean hover, boolean selected)
+    private Icon getLikeIcon(String sound)
     {
-        int textWidth = context.batcher.getFont().getWidth(element);
-        int buttonSpace = 40;
-        int maxWidth = this.area.w - 8 - buttonSpace;
+        String downloadedPath = this.findDownloadedSound(sound);
 
-        String displayText = element;
-
-        if (textWidth > maxWidth)
-        {
-            displayText = context.batcher.getFont().limitToWidth(element, maxWidth);
-        }
-
-        context.batcher.textShadow(displayText, x + 4, y + (this.scroll.scrollItemSize - context.batcher.getFont().getHeight()) / 2, hover ? Colors.HIGHLIGHT : Colors.WHITE);
-
-        String downloadedPath = this.findDownloadedSound(element);
-        boolean isDownloaded = downloadedPath != null;
-
-        int currentIconX = this.area.x + this.area.w - 20;
-        int iconY = y + (this.scroll.scrollItemSize - 16) / 2;
-
-        if (!isDownloaded)
-        {
-            boolean isHoverOnDownload = this.area.isInside(context) && context.mouseX >= currentIconX && context.mouseX < currentIconX + 16 &&
-                    context.mouseY >= iconY && context.mouseY < iconY + 16;
-
-            this.downloadButton.iconColor(isHoverOnDownload ? Colors.WHITE : Colors.GRAY);
-            this.downloadButton.area.set(currentIconX, iconY, 16, 16);
-            this.downloadButton.render(context);
-
-            currentIconX -= 20;
-        }
-
-        boolean isHoverOnLike = this.area.isInside(context)
-            && context.mouseX >= currentIconX
-            && context.mouseX < currentIconX + 16
-            && context.mouseY >= iconY
-            && context.mouseY < iconY + 16;
-        boolean isLiked = isDownloaded && this.likeManager.isSoundLiked(downloadedPath);
-
-        this.likeButton.both(isLiked ? Icons.DISLIKE : Icons.LIKE);
-        this.likeButton.iconColor(isHoverOnLike || isLiked ? Colors.WHITE : Colors.GRAY);
-        this.likeButton.area.set(currentIconX, iconY, 16, 16);
-        this.likeButton.render(context);
-    }
-
-    @Override
-    public boolean subMouseClicked(UIContext context)
-    {
-        if (this.area.isInside(context) && context.mouseButton == 0)
-        {
-            int scrollIndex = this.scroll.getIndex(context.mouseX, context.mouseY);
-
-            String element = this.getElementAt(scrollIndex);
-
-            if (element != null)
-            {
-                int y = this.area.y + scrollIndex * this.scroll.scrollItemSize - (int) this.scroll.getScroll();
-                int iconY = y + (this.scroll.scrollItemSize - 16) / 2;
-
-                String downloadedPath = this.findDownloadedSound(element);
-                boolean isDownloaded = downloadedPath != null;
-
-                int currentIconX = this.area.x + this.area.w - 20;
-
-                if (!isDownloaded)
-                {
-                    if (
-                        context.mouseX >= currentIconX &&
-                        context.mouseX < currentIconX + 16 &&
-                        context.mouseY >= iconY &&
-                        context.mouseY < iconY + 16
-                    ) {
-                        this.downloadSound(element);
-
-                        return true;
-                    }
-
-                    currentIconX -= 20;
-                }
-
-                if (
-                    context.mouseX >= currentIconX &&
-                    context.mouseX < currentIconX + 16 &&
-                    context.mouseY >= iconY &&
-                    context.mouseY < iconY + 16
-                ) {
-                    this.toggleLikeWithDownload(element);
-
-                    return true;
-                }
-            }
-        }
-
-        return super.subMouseClicked(context);
+        return downloadedPath != null && this.likeManager.isSoundLiked(downloadedPath) ? Icons.DISLIKE : Icons.LIKE;
     }
 
     /**

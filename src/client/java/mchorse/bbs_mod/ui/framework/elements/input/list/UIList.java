@@ -1200,7 +1200,7 @@ public abstract class UIList <T> extends UIElement
         else
         {
             int width = this.getRowWidth();
-            Area content = new Area(x, y, Math.max(0, width - this.getActionsWidth()), this.scroll.scrollItemSize);
+            Area content = new Area(x, y, Math.max(0, width - this.getActionsWidth(element)), this.scroll.scrollItemSize);
 
             context.batcher.clip(content, context);
             this.renderElementPart(context, element, i, x, y, hover, selected);
@@ -1230,7 +1230,7 @@ public abstract class UIList <T> extends UIElement
 
         if (!this.actions.isEmpty())
         {
-            label = context.batcher.getFont().limitToWidth(label, Math.max(0, this.getRowWidth() - this.getActionsWidth() - 8));
+            label = context.batcher.getFont().limitToWidth(label, this.getElementTextWidth(element));
         }
 
         context.batcher.textShadow(label, x + 4, y + (this.scroll.scrollItemSize - context.batcher.getFont().getHeight()) / 2, hover ? Colors.HIGHLIGHT : Colors.WHITE);
@@ -1297,7 +1297,7 @@ public abstract class UIList <T> extends UIElement
         }
         else
         {
-            int width = Math.max(0, w - this.getActionsWidth());
+            int width = Math.max(0, w - this.getActionsWidth(element));
             Area content = new Area(x, y, width, h);
 
             context.batcher.clip(content, context);
@@ -1312,13 +1312,21 @@ public abstract class UIList <T> extends UIElement
         return this.area.w - (this.scroll.scrollbar && this.scroll.hasScrollbar() && !this.scroll.opposite ? this.scroll.getScrollbarWidth() : 0);
     }
 
-    private int getActionsWidth()
+    protected int getElementTextWidth(T element)
+    {
+        return Math.max(0, this.getRowWidth() - this.getActionsWidth(element) - 8);
+    }
+
+    private int getActionsWidth(T element)
     {
         int width = 0;
 
         for (Action<T> action : this.actions)
         {
-            width += ACTION_SIZE + action.marginRight;
+            if (action.icon.apply(element) != null)
+            {
+                width += ACTION_SIZE + action.marginRight;
+            }
         }
 
         return width;
@@ -1343,7 +1351,7 @@ public abstract class UIList <T> extends UIElement
         int h = this.isGrid() ? this.gridCellH : this.scroll.scrollItemSize;
         int y = this.area.y + (this.isGrid() ? visible / this.gridColumns : visible) * h - (int) this.scroll.getScroll();
         int width = this.isGrid() ? this.gridCellW : this.getRowWidth();
-        int left = x + width - this.getActionsWidth();
+        int left = x + width - this.getActionsWidth(element);
 
         if (context.mouseX < Math.max(x, left) || context.mouseX >= x + width)
         {
@@ -1352,13 +1360,13 @@ public abstract class UIList <T> extends UIElement
 
         for (Action<T> action : this.actions)
         {
+            if (action.icon.apply(element) == null)
+            {
+                continue;
+            }
+
             if (context.mouseX >= left && context.mouseX < left + ACTION_SIZE)
             {
-                if (action.icon.apply(element) == null)
-                {
-                    return null;
-                }
-
                 this.actionArea.set(left, y, ACTION_SIZE, h);
 
                 return new Pair<>(action, element);
@@ -1372,7 +1380,7 @@ public abstract class UIList <T> extends UIElement
 
     private void renderActions(UIContext context, T element, int x, int y, int w, int h)
     {
-        int actionX = x + w - this.getActionsWidth();
+        int actionX = x + w - this.getActionsWidth(element);
         Area bounds = new Area(x, y, Math.max(0, w), h);
 
         context.batcher.clip(bounds, context);
@@ -1381,15 +1389,16 @@ public abstract class UIList <T> extends UIElement
         {
             Icon icon = action.icon.apply(element);
 
-            if (icon != null)
+            if (icon == null)
             {
-                boolean hover = this.isEnabled() && !this.isDragging() && this.area.isInside(context)
-                    && context.mouseX >= Math.max(x, actionX) && context.mouseX < actionX + ACTION_SIZE
-                    && context.mouseY >= y && context.mouseY < y + h;
-
-                context.batcher.icon(icon, hover ? Colors.LIGHTEST_GRAY : Colors.WHITE, actionX + ACTION_SIZE / 2, y + h / 2, 0.5F, 0.5F);
+                continue;
             }
 
+            boolean hover = this.isEnabled() && !this.isDragging() && this.area.isInside(context)
+                && context.mouseX >= Math.max(x, actionX) && context.mouseX < actionX + ACTION_SIZE
+                && context.mouseY >= y && context.mouseY < y + h;
+
+            context.batcher.icon(icon, hover ? Colors.LIGHTEST_GRAY : Colors.WHITE, actionX + ACTION_SIZE / 2, y + h / 2, 0.5F, 0.5F);
             actionX += ACTION_SIZE + action.marginRight;
         }
 

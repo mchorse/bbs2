@@ -3,7 +3,6 @@ package mchorse.bbs_mod.ui.framework.elements.overlay;
 import mchorse.bbs_mod.BBSMod;
 import mchorse.bbs_mod.BBSModClient;
 import mchorse.bbs_mod.BBSColors;
-import mchorse.bbs_mod.BBSSettings;
 import mchorse.bbs_mod.audio.AudioCacheManager;
 import mchorse.bbs_mod.audio.AudioReader;
 import mchorse.bbs_mod.audio.ColorCodes;
@@ -19,10 +18,12 @@ import mchorse.bbs_mod.ui.UIKeys;
 import mchorse.bbs_mod.ui.film.screenplay.UIAudioPlayer;
 import mchorse.bbs_mod.ui.framework.UIContext;
 import mchorse.bbs_mod.ui.framework.elements.buttons.UIIcon;
-import mchorse.bbs_mod.ui.framework.elements.input.list.UILikeableStringList;
 import mchorse.bbs_mod.ui.framework.elements.input.list.UILikedSoundList;
 import mchorse.bbs_mod.ui.framework.elements.input.list.UISearchList;
+import mchorse.bbs_mod.ui.framework.elements.input.list.UIStringList;
 import mchorse.bbs_mod.ui.framework.elements.input.list.UIVanillaSoundList;
+import mchorse.bbs_mod.ui.utils.UIConstants;
+import mchorse.bbs_mod.ui.utils.icons.Icon;
 import mchorse.bbs_mod.ui.utils.icons.Icons;
 import mchorse.bbs_mod.utils.colors.Colors;
 
@@ -55,6 +56,24 @@ public class UISoundOverlayPanel extends UIStringOverlayPanel
     private final Consumer<Link> originalCallback;
     private String selectedSound;
 
+    private static Set<String> getSoundEvents()
+    {
+        Set<String> locations = new HashSet<>();
+
+        for (Link link : BBSMod.getProvider().getLinksFromPath(Link.assets("audio")))
+        {
+            String pathLower = link.path.toLowerCase();
+            boolean supported = pathLower.endsWith(".wav") || pathLower.endsWith(".ogg");
+
+            if (supported)
+            {
+                locations.add(link.toString());
+            }
+        }
+
+        return locations;
+    }
+
     public UISoundOverlayPanel(Consumer<Link> callback)
     {
         this(callback, null);
@@ -70,62 +89,21 @@ public class UISoundOverlayPanel extends UIStringOverlayPanel
         this.originalCallback = callback;
         this.likeManager = new SoundLikeManager();
 
-        /* Replace the default list with the like-aware list */
-        this.content.remove(this.strings);
+        UIStringList soundList = (UIStringList) this.strings.list;
 
-        UILikeableStringList likeableList = new UILikeableStringList((list) ->
+        soundList.displayNames((sound) ->
         {
-            if (!list.isEmpty())
-            {
-                this.pickAudio(list.get(0));
-            }
-        }, this.likeManager);
+            String display = this.likeManager.getDisplayName(sound);
 
-        likeableList.scroll.scrollSpeed *= 2;
-        likeableList.setEditCallback((soundName) -> {
-            if (this.context == null)
-            {
-                return;
-            }
-            
-            UIPromptOverlayPanel renamePanel = new UIPromptOverlayPanel(
-                UIKeys.GENERAL_RENAME,
-                UIKeys.GENERAL_RENAME,
-                (newName) -> this.renameAudio(soundName, newName)
-            );
-            renamePanel.text.setText(soundName);
-            renamePanel.text.filename();
-            
-            UIOverlay.addOverlay(this.context, renamePanel);
+            return display == null ? sound : display;
         });
-        
-        likeableList.setRemoveCallback((soundName) ->
+        soundList.action((sound) -> sound.equals(UIKeys.GENERAL_NONE.get()) ? null : Icons.EDIT, UIKeys.GENERAL_RENAME, UIConstants.MARGIN, this::openRenameAudio);
+        soundList.action((sound) -> sound.equals(UIKeys.GENERAL_NONE.get()) ? null : Icons.REMOVE, UIKeys.GENERAL_REMOVE, UIConstants.MARGIN, this::openDeleteAudio);
+        soundList.action(this::getLikeIcon, null, UIConstants.MARGIN, (sound) ->
         {
-            if (this.context == null)
-            {
-                return;
-            }
-            
-            UIConfirmOverlayPanel confirmPanel = new UIConfirmOverlayPanel(
-                UIKeys.GENERAL_REMOVE,
-                UIKeys.GENERAL_REMOVE,
-                (confirmed) ->
-                {
-                    if (confirmed)
-                    {
-                        this.deleteAudio(soundName);
-                    }
-                }
-            );
-            
-            UIOverlay.addOverlay(this.context, confirmPanel);
+            this.likeManager.toggleSoundLiked(sound);
+            this.refreshLikedList();
         });
-
-        likeableList.setRefreshCallback(this::refreshLikedList);
-
-        this.strings = new UISearchList<>(likeableList);
-        this.strings.label(UIKeys.GENERAL_SEARCH).full(this.content).x(6).w(1F, -12);
-        this.content.add(this.strings);
 
         this.player = new UIAudioPlayer();
         this.content.add(this.player);
@@ -162,7 +140,7 @@ public class UISoundOverlayPanel extends UIStringOverlayPanel
                 this.pickAudio(list.get(0).getPath());
             }
         });
-        this.likedSoundList.setUnlikeCallback((sound) ->
+        this.likedSoundList.action(Icons.DISLIKE, null, UIConstants.MARGIN, (sound) ->
         {
             this.likeManager.setSoundLiked(sound.getPath(), sound.getDisplayName(), false);
             this.refreshLikedList();
@@ -195,22 +173,36 @@ public class UISoundOverlayPanel extends UIStringOverlayPanel
         this.switchToMode(ViewMode.FOLDER);
     }
 
-    private static Set<String> getSoundEvents()
+    private Icon getLikeIcon(String sound)
     {
-        Set<String> locations = new HashSet<>();
-
-        for (Link link : BBSMod.getProvider().getLinksFromPath(Link.assets("audio")))
+        if (sound.equals(UIKeys.GENERAL_NONE.get()))
         {
-            String pathLower = link.path.toLowerCase();
-            boolean supported = pathLower.endsWith(".wav") || pathLower.endsWith(".ogg");
-
-            if (supported)
-            {
-                locations.add(link.toString());
-            }
+            return null;
         }
 
-        return locations;
+        return this.likeManager.isSoundLiked(sound) ? Icons.DISLIKE : Icons.LIKE;
+    }
+
+    private void openRenameAudio(String sound)
+    {
+        UIPromptOverlayPanel panel = new UIPromptOverlayPanel(UIKeys.GENERAL_RENAME, UIKeys.GENERAL_RENAME, (newName) -> this.renameAudio(sound, newName));
+
+        panel.text.setText(sound);
+        panel.text.filename();
+        UIOverlay.addOverlay(this.context == null ? this.getContext() : this.context, panel);
+    }
+
+    private void openDeleteAudio(String sound)
+    {
+        UIConfirmOverlayPanel panel = new UIConfirmOverlayPanel(UIKeys.GENERAL_REMOVE, UIKeys.GENERAL_REMOVE, (confirmed) ->
+        {
+            if (confirmed)
+            {
+                this.deleteAudio(sound);
+            }
+        });
+
+        UIOverlay.addOverlay(this.context == null ? this.getContext() : this.context, panel);
     }
 
     private void switchToMode(ViewMode mode)
@@ -254,13 +246,7 @@ public class UISoundOverlayPanel extends UIStringOverlayPanel
             this.likedSounds.setVisible(false);
         }
 
-        UILikeableStringList list = (UILikeableStringList) this.strings.list;
-
-        list.setShowOnlyLiked(false);
-        list.setShowEditRemoveButtons(true);
-
         this.refreshSoundList();
-        list.update();
     }
 
     private void showAddMode()
@@ -289,13 +275,7 @@ public class UISoundOverlayPanel extends UIStringOverlayPanel
             this.likedSounds.setVisible(true);
         }
 
-        UILikeableStringList list = (UILikeableStringList) this.strings.list;
-
-        list.setShowOnlyLiked(true);
-        list.setShowEditRemoveButtons(false);
-
         this.refreshLikedList();
-        list.update();
     }
 
     private void updateButtonStates()
@@ -325,41 +305,32 @@ public class UISoundOverlayPanel extends UIStringOverlayPanel
 
     private void refreshLikedList()
     {
-        if (this.likedSoundList == null)
+        if (this.likedSoundList == null || this.likedSounds == null)
         {
             return;
         }
 
-        this.likedSoundList.setSounds(this.likeManager.getLikedSounds());
+        String filter = this.likedSounds.search.getText();
 
-        if (this.likedSounds != null)
-        {
-            String filter = this.likedSounds.search.getText();
-
-            this.likedSounds.filter(filter, true);
-            this.likedSounds.resize();
-        }
+        this.likedSoundList.filter("");
+        this.likedSoundList.setList(this.likeManager.getLikedSounds());
+        this.likedSounds.filter(filter, true);
+        this.likedSounds.resize();
+        this.updateListSelections();
     }
 
     public void refreshSoundList()
     {
-        Set<String> soundEvents = getSoundEvents();
-
-        UILikeableStringList list = (UILikeableStringList) this.strings.list;
-        list.getList().clear();
-
-        List<String> sorted = new ArrayList<>(soundEvents);
-
-        sorted.sort(null);
-        list.getList().addAll(sorted);
-        list.getList().add(0, UIKeys.GENERAL_NONE.get());
-        list.update();
-        list.sort();
-
         String filter = this.strings.search.getText();
 
+        this.strings.list.filter("");
+        this.strings.list.setList(new ArrayList<>(getSoundEvents()));
+        this.strings.list.sort();
+        this.strings.list.getList().add(0, UIKeys.GENERAL_NONE.get());
+        this.strings.list.update();
         this.strings.filter(filter, true);
         this.strings.resize();
+        this.updateListSelections();
         this.refreshLikedList();
     }
 
@@ -477,15 +448,7 @@ public class UISoundOverlayPanel extends UIStringOverlayPanel
             return;
         }
 
-        if (this.strings.list instanceof UILikeableStringList list)
-        {
-            int index = list.getList().indexOf(this.selectedSound);
-
-            if (index >= 0)
-            {
-                list.setIndex(index);
-            }
-        }
+        this.strings.list.setCurrent(this.selectedSound);
 
         if (this.vanillaSoundList != null)
         {
@@ -499,7 +462,9 @@ public class UISoundOverlayPanel extends UIStringOverlayPanel
 
         if (this.likedSoundList != null)
         {
-            List<LikedSound> liked = this.likedSoundList.getSounds();
+            List<LikedSound> liked = this.likedSoundList.getList();
+
+            this.likedSoundList.setIndex(-1);
 
             for (int i = 0; i < liked.size(); i++)
             {
