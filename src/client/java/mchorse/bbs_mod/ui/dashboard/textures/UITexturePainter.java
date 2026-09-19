@@ -188,9 +188,7 @@ public class UITexturePainter extends UIElement
         this.toolIconSelection = this.createToolIcon(Icons.OUTLINE, UIKeys.TEXTURES_TOOLS_SELECTION, TexturePaintTool.SELECTION);
         this.modelPreviewIcon = new UIIcon(Icons.POSE, (b) -> this.toggleModelPreview());
 
-        IKey modelControls = () -> UIKeys.TEXTURES_MODEL_CONTROLS.format(Keys.PIXEL_MODEL_ISOLATE.getKeyCombo()).get();
-
-        this.modelPreviewIcon.tooltip(IKey.comp(List.of(UIKeys.TEXTURES_PREVIEW_MODEL, IKey.constant("\n\n"), modelControls)), Direction.BOTTOM);
+        this.modelPreviewIcon.tooltip(UIKeys.TEXTURES_PREVIEW_MODEL, Direction.BOTTOM);
         this.modelPreviewIcon.highlight(() -> this.modelView ? Direction.BOTTOM : null);
         this.modelPickerIcon = new UIIcon(Icons.MORE, (b) -> this.openModelPreview());
         this.modelPickerIcon.tooltip(UIKeys.FORMS_EDITOR_MODEL_PICK_MODEL, Direction.BOTTOM);
