@@ -83,6 +83,31 @@ public class Document implements IMapSerializable
         return document;
     }
 
+    private static int[] toARGB(Pixels pixels)
+    {
+        int count = pixels.getCount();
+        int[] argb = new int[count];
+
+        for (int i = 0; i < count; i++)
+        {
+            Color color = pixels.getColor(i);
+
+            argb[i] = color == null ? 0 : color.getARGBColor();
+        }
+
+        return argb;
+    }
+
+    private static int[] readARGB(BaseType type, int count)
+    {
+        if (type instanceof IntArrayType array && array.value.length >= count)
+        {
+            return array.value;
+        }
+
+        return new int[count];
+    }
+
     public Document(Link link)
     {
         this.link = link;
@@ -95,24 +120,49 @@ public class Document implements IMapSerializable
             : null;
     }
 
-    /** Resize every layer to {@code w}x{@code h}, preserving the existing content in the top-left. */
-    public void resize(int w, int h)
+    public void resize(int w, int h, boolean scale)
     {
-        this.width = w;
-        this.height = h;
+        if (this.width == w && this.height == h)
+        {
+            return;
+        }
 
         for (TextureLayer layer : this.layers)
         {
-            if (layer.pixels != null && (layer.pixels.width != w || layer.pixels.height != h))
+            if (layer.pixels != null)
             {
                 Pixels newPixels = Pixels.fromSize(w, h);
 
-                newPixels.draw(layer.pixels, 0, 0);
+                for (int y = 0; y < h; y++)
+                {
+                    int sy = (scale ? (int) ((long) y * this.height / h) : y) - layer.offsetY;
+
+                    if (sy < 0 || sy >= layer.pixels.height)
+                    {
+                        continue;
+                    }
+
+                    for (int x = 0; x < w; x++)
+                    {
+                        int sx = (scale ? (int) ((long) x * this.width / w) : x) - layer.offsetX;
+
+                        if (sx >= 0 && sx < layer.pixels.width)
+                        {
+                            newPixels.setColor(x, y, layer.pixels.getColor(sx, sy));
+                        }
+                    }
+                }
+
                 layer.pixels.delete();
                 layer.pixels = newPixels;
+                layer.offsetX = 0;
+                layer.offsetY = 0;
                 layer.updateTexture();
             }
         }
+
+        this.width = w;
+        this.height = h;
     }
 
     /**
@@ -296,30 +346,5 @@ public class Document implements IMapSerializable
         this.activeLayerIndex = this.layers.isEmpty()
             ? -1
             : MathUtils.clamp(data.getInt("active", 0), 0, this.layers.size() - 1);
-    }
-
-    private static int[] toARGB(Pixels pixels)
-    {
-        int count = pixels.getCount();
-        int[] argb = new int[count];
-
-        for (int i = 0; i < count; i++)
-        {
-            Color color = pixels.getColor(i);
-
-            argb[i] = color == null ? 0 : color.getARGBColor();
-        }
-
-        return argb;
-    }
-
-    private static int[] readARGB(BaseType type, int count)
-    {
-        if (type instanceof IntArrayType array && array.value.length >= count)
-        {
-            return array.value;
-        }
-
-        return new int[count];
     }
 }

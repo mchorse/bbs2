@@ -1216,6 +1216,11 @@ public class UIPixelsEditor extends UICanvasEditor
             return;
         }
 
+        if (this.w != this.document.width || this.h != this.document.height)
+        {
+            this.setSize(this.document.width, this.document.height);
+        }
+
         /* A structural undo (LayerStateUndo) may have rebuilt the layer list, invalidating the
          * cached active layer; re-sync it, refresh every layer's GPU texture and notify the UI. */
         if (this.document.layers.isEmpty())
@@ -1618,14 +1623,25 @@ public class UIPixelsEditor extends UICanvasEditor
     @Override
     public void setSize(int w, int h)
     {
+        this.setSize(w, h, false);
+    }
+
+    public void setSize(int w, int h, boolean scale)
+    {
         this.beforeDocumentChange.run();
         this.finishStroke();
+
+        if (this.w != w || this.h != h)
+        {
+            this.clearSelection();
+            this.invalidateSelectionMask();
+        }
 
         super.setSize(w, h);
 
         if (this.document != null)
         {
-            this.document.resize(w, h);
+            this.document.resize(w, h, scale);
 
             TextureLayer active = this.document.getActiveLayer();
 
@@ -1635,6 +1651,8 @@ public class UIPixelsEditor extends UICanvasEditor
                 this.temporary = active.texture;
             }
         }
+
+        this.brushPreviewRevision++;
     }
 
     @Override

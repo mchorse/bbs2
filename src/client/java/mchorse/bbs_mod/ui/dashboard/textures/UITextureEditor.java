@@ -91,15 +91,21 @@ public class UITextureEditor extends UIPixelsEditor
         {
             return;
         }
-        UIResizeTextureOverlayPanel overlayPanel = new UIResizeTextureOverlayPanel(this.w, this.h, (size) ->
+        UIResizeTextureOverlayPanel overlayPanel = new UIResizeTextureOverlayPanel(this.w, this.h, (size, scale) ->
         {
-            boolean editing = this.isEditing();
             int newW = MathUtils.clamp(size.x, 1, 4096);
             int newH = MathUtils.clamp(size.y, 1, 4096);
 
-            this.setSize(newW, newH);
-            this.setDirty(true);
-            this.setEditing(editing);
+            if (newW == this.w && newH == this.h)
+            {
+                return;
+            }
+
+            this.recordLayerChange(null, () ->
+            {
+                this.setSize(newW, newH, scale);
+                this.setDirty(true);
+            });
         });
 
         UIOverlay.addOverlay(this.getContext(), overlayPanel);
