@@ -1721,6 +1721,7 @@
 	"bbs.ui.textures.paste_image": "Paste image",
 	"bbs.ui.textures.preview_model": "Toggle model painting",
 	"bbs.ui.textures.model_brush_size": "Brush size (texture pixels)",
+	"bbs.ui.textures.model_mirror": "Mirror (cubes only)",
 	"bbs.ui.textures.model_material": "Choose material",
 	"bbs.ui.textures.model_parts_hint": "Click a part or its eye to toggle visibility. Groups also toggle their descendants.",
 	"bbs.ui.textures.model_show_all": "Show all parts",

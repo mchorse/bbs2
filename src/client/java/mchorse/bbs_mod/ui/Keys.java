@@ -90,6 +90,7 @@ public class Keys
 
     /* Pixel editor */
     public static final KeyCombo PIXEL_ALPHA_LOCK = new KeyCombo("alpha_lock", UIKeys.TEXTURES_ALPHA_LOCK, GLFW.GLFW_KEY_T).categoryKey("pixels");
+    public static final KeyCombo PIXEL_MIRROR = new KeyCombo("mirror", UIKeys.TEXTURES_MODEL_MIRROR, GLFW.GLFW_KEY_F, GLFW.GLFW_KEY_LEFT_SHIFT).categoryKey("pixels");
     public static final KeyCombo PIXEL_SWAP = new KeyCombo("swap", UIKeys.TEXTURES_KEYS_SWAP, GLFW.GLFW_KEY_X).categoryKey("pixels");
     public static final KeyCombo PIXEL_TOOL_BRUSH = new KeyCombo("tool_brush", UIKeys.TEXTURES_KEYS_TOOL_BRUSH, GLFW.GLFW_KEY_B).categoryKey("pixels");
     public static final KeyCombo PIXEL_TOOL_ERASER = new KeyCombo("tool_eraser", UIKeys.TEXTURES_KEYS_TOOL_ERASER, GLFW.GLFW_KEY_E).categoryKey("pixels");

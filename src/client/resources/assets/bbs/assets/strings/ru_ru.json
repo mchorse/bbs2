@@ -1721,6 +1721,7 @@
 	"bbs.ui.textures.paste_image": "Вставить картинку",
 	"bbs.ui.textures.preview_model": "Переключить рисование на модели",
 	"bbs.ui.textures.model_brush_size": "Размер кисти (пиксели текстуры)",
+	"bbs.ui.textures.model_mirror": "Симметрия (только кубы)",
 	"bbs.ui.textures.model_material": "Выбрать материал",
 	"bbs.ui.textures.model_parts_hint": "Нажмите на часть модели или её глаз, чтобы переключить видимость. Группы также переключают видимость всех дочерних элементов.",
 	"bbs.ui.textures.model_show_all": "Показать все части",

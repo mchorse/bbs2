@@ -3,6 +3,8 @@ package mchorse.bbs_mod.ui.dashboard.textures;
 import com.mojang.blaze3d.systems.RenderSystem;
 import mchorse.bbs_mod.BBSColors;
 import mchorse.bbs_mod.client.BBSShaders;
+import mchorse.bbs_mod.cubic.ModelInstance;
+import mchorse.bbs_mod.cubic.data.model.Model;
 import mchorse.bbs_mod.cubic.data.model.ModelCube;
 import mchorse.bbs_mod.cubic.data.model.ModelQuad;
 import mchorse.bbs_mod.cubic.render.IModelRenderPass;
@@ -39,6 +41,7 @@ public class UIModelPaintRenderer extends UIFormRenderer
     private final Matrix4f projectionMatrix = new Matrix4f();
     private final int[] viewport = new int[4];
     private final List<Object> pickedParts = new ArrayList<>();
+    private ModelPaintMirror mirror;
     private UITextureEditor strokeEditor;
     private int strokeButton = -1;
     private int cameraButton = -1;
@@ -76,6 +79,7 @@ public class UIModelPaintRenderer extends UIFormRenderer
     public void invalidate()
     {
         this.ready = false;
+        this.mirror = null;
         this.projection.invalidatePreview();
         this.hover = null;
         this.previous = null;
@@ -124,6 +128,7 @@ public class UIModelPaintRenderer extends UIFormRenderer
         this.projectionMatrix.set(this.camera.projection);
         this.transition = this.getTransition(context);
         GL11.glGetIntegerv(GL11.GL_VIEWPORT, this.viewport);
+        ModelPaintProjection.MirrorBrush mirroredBrush = null;
 
         try (RenderState state = new RenderState())
         {
@@ -132,6 +137,11 @@ public class UIModelPaintRenderer extends UIFormRenderer
             this.projection.pick(() -> this.drawPass(BBSShaders.getTextureModelPick(), false));
             this.ready = true;
             this.hover = this.area.isInside(context) && !this.isDragging() ? this.projection.hover(context.mouseX - this.area.x, context.mouseY - this.area.y, this.area.w, this.area.h) : null;
+
+            if (this.hover != null && this.panel.painter.isMirrorEnabled())
+            {
+                mirroredBrush = this.projection.getMirroredBrush(context.mouseX - this.area.x, context.mouseY - this.area.y, this.area.w, this.area.h, this::getMirroredFace);
+            }
 
             if (this.strokeEditor != null)
             {
@@ -160,7 +170,7 @@ public class UIModelPaintRenderer extends UIFormRenderer
             try (RenderState state = new RenderState())
             {
                 this.prepareModelPainting();
-                this.projection.preview(editor, this.hover, (shader) -> this.drawPass(shader, true));
+                this.projection.preview(editor, this.hover, mirroredBrush, (shader) -> this.drawPass(shader, true));
             }
         }
     }
@@ -220,7 +230,7 @@ public class UIModelPaintRenderer extends UIFormRenderer
 
         double fromX = this.previous == null ? x : this.previous.x;
         double fromY = this.previous == null ? y : this.previous.y;
-        int drawId = this.projection.paint(this.strokeEditor, fromX, fromY, x, y, this.area.w, this.area.h);
+        int drawId = this.projection.paint(this.strokeEditor, fromX, fromY, x, y, this.area.w, this.area.h, this.panel.painter.isMirrorEnabled() ? this::getMirroredFace : null);
         this.recordPaintedPart(drawId);
         this.previous = new Vector2d(x, y);
     }
@@ -231,6 +241,28 @@ public class UIModelPaintRenderer extends UIFormRenderer
         {
             this.panel.parts.setLastPaintedPart(this.pickedParts.get(drawId - 1));
         }
+    }
+
+    private ModelPaintMirror.Face getMirroredFace(int drawId, int primitive)
+    {
+        if (drawId <= 0 || drawId > this.pickedParts.size())
+        {
+            return null;
+        }
+
+        if (this.mirror == null)
+        {
+            ModelInstance instance = this.panel.getModel();
+
+            if (instance == null || !(instance.model instanceof Model model))
+            {
+                return null;
+            }
+
+            this.mirror = new ModelPaintMirror(model, instance.getFlippedParts());
+        }
+
+        return this.mirror.getFace(this.pickedParts.get(drawId - 1), primitive);
     }
 
     @Override

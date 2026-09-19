@@ -108,6 +108,7 @@ public class UITexturePainter extends UIElement
     private UIElement brushSoftnessOption;
     private UIIcon roundBrushToggle;
     private UIIcon brushBuildUpToggle;
+    private UIIcon mirrorToggle;
     private UIIcon alphaLockToggle;
     private UIElement eraserOpacityOption;
     private UITrackpad eraserOpacity;
@@ -260,6 +261,16 @@ public class UITexturePainter extends UIElement
         this.brushBuildUpToggle.tooltip(UIKeys.TEXTURES_BRUSH_ACCUMULATIVE, Direction.BOTTOM);
         this.brushBuildUpToggle.highlight(() -> this.brushBuildUp ? Direction.BOTTOM : null);
 
+        this.mirrorToggle = new UIIcon(Icons.X, (b) ->
+        {
+            this.finishModelStroke();
+            b.active(!b.isActive());
+        });
+        this.mirrorToggle.wh(OPTIONS_CONTROL_HEIGHT, OPTIONS_CONTROL_HEIGHT).maxH(OPTIONS_CONTROL_HEIGHT);
+        this.mirrorToggle.tooltip(UIKeys.TEXTURES_MODEL_MIRROR, Direction.BOTTOM);
+        this.mirrorToggle.highlight(() -> this.mirrorToggle.isActive() ? Direction.BOTTOM : null);
+        this.mirrorToggle.keys().register(Keys.PIXEL_MIRROR, this.mirrorToggle::clickItself).strict().category(UIKeys.TEXTURES_KEYS_CATEGORY);
+
         this.eraserOpacity = new UITrackpad((v) -> {});
         this.eraserOpacity.limit(0, 100).setValue(100);
         this.eraserOpacityOption = this.createTrackpadOption(Icons.DROP, UIKeys.TEXTURES_ERASER_OPACITY, this.eraserOpacity);
@@ -268,7 +279,7 @@ public class UITexturePainter extends UIElement
         this.fillMode.wh(OPTIONS_CONTROL_HEIGHT, OPTIONS_CONTROL_HEIGHT).maxH(OPTIONS_CONTROL_HEIGHT);
         this.fillMode.tooltip(UIKeys.TEXTURES_FILL_MODE, Direction.BOTTOM);
 
-        this.options.add(this.colorPickersRow, this.alphaLockToggle, this.createTrackpadOption(Icons.SUN, UIKeys.TEXTURES_VIEWER_BRIGHTNESS, this.brightness), this.brushSizeOption, this.brushSoftnessOption, this.roundBrushToggle, this.brushBuildUpToggle, this.eraserOpacityOption, this.fillMode);
+        this.options.add(this.colorPickersRow, this.alphaLockToggle, this.createTrackpadOption(Icons.SUN, UIKeys.TEXTURES_VIEWER_BRIGHTNESS, this.brightness), this.brushSizeOption, this.brushSoftnessOption, this.roundBrushToggle, this.brushBuildUpToggle, this.mirrorToggle, this.eraserOpacityOption, this.fillMode);
     }
 
     private UIElement createTrackpadOption(Icon icon, IKey tooltip, UITrackpad trackpad)
@@ -314,7 +325,7 @@ public class UITexturePainter extends UIElement
         this.keys().register(Keys.PIXEL_TOOL_BRUSH, () -> this.userSelectTool(TexturePaintTool.BRUSH)).inside().category(category);
         this.keys().register(Keys.PIXEL_TOOL_ERASER, () -> this.userSelectTool(TexturePaintTool.ERASER)).inside().category(category);
         this.keys().register(Keys.PIXEL_TOOL_MOVE, () -> this.userSelectTool(TexturePaintTool.MOVE)).inside().category(category);
-        this.keys().register(Keys.PIXEL_TOOL_FILL, () -> this.userSelectTool(TexturePaintTool.FILL)).inside().category(category);
+        this.keys().register(Keys.PIXEL_TOOL_FILL, () -> this.userSelectTool(TexturePaintTool.FILL)).inside().strict().category(category);
         this.keys().register(Keys.PIXEL_TOOL_SELECTION, () -> this.userSelectTool(TexturePaintTool.SELECTION)).inside().category(category);
         this.keys().register(Keys.PIXEL_BRUSH_DEC, () -> this.adjustBrushSize(-1)).inside().category(category);
         this.keys().register(Keys.PIXEL_BRUSH_INC, () -> this.adjustBrushSize(1)).inside().category(category);
@@ -502,6 +513,11 @@ public class UITexturePainter extends UIElement
         return this.brushBuildUp;
     }
 
+    public boolean isMirrorEnabled()
+    {
+        return this.mirrorToggle.isActive();
+    }
+
     private void setActiveTool(TexturePaintTool tool)
     {
         if (this.activeTool == tool)
@@ -582,6 +598,7 @@ public class UITexturePainter extends UIElement
         this.brushSoftnessOption.setVisible(strokeTool);
         this.roundBrushToggle.setVisible(strokeTool);
         this.brushBuildUpToggle.setVisible(strokeTool);
+        this.mirrorToggle.setVisible(this.modelView && strokeTool && model != null && model.model instanceof Model);
         this.eraserOpacityOption.setVisible(eraserTool);
         this.fillMode.setVisible(this.modelView && this.activeTool == TexturePaintTool.FILL && model != null && model.model instanceof Model);
 

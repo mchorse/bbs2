@@ -1350,6 +1350,7 @@ public class UIKeys
     public static final IKey TEXTURES_PASTE_IMAGE = L10n.lang("bbs.ui.textures.paste_image");
     public static final IKey TEXTURES_PREVIEW_MODEL = L10n.lang("bbs.ui.textures.preview_model");
     public static final IKey TEXTURES_MODEL_BRUSH_SIZE = L10n.lang("bbs.ui.textures.model_brush_size");
+    public static final IKey TEXTURES_MODEL_MIRROR = L10n.lang("bbs.ui.textures.model_mirror");
     public static final IKey TEXTURES_MODEL_MATERIAL = L10n.lang("bbs.ui.textures.model_material");
     public static final IKey TEXTURES_MODEL_PARTS_HINT = L10n.lang("bbs.ui.textures.model_parts_hint");
     public static final IKey TEXTURES_MODEL_SHOW_ALL = L10n.lang("bbs.ui.textures.model_show_all");

@@ -510,9 +510,14 @@ public class UIPixelsEditor extends UICanvasEditor
 
     public float getBrushPreviewStrength(int x, int y, int centerX, int centerY)
     {
+        return this.canPreviewPixel(x, y) ? this.getBrushStrengthAt(x, y, centerX, centerY) : 0F;
+    }
+
+    public boolean canPreviewPixel(int x, int y)
+    {
         if (!this.editing || this.pixels == null || x < 0 || y < 0 || x >= this.w || y >= this.h || !this.isInsideSelection(x, y))
         {
-            return 0F;
+            return false;
         }
 
         int lx = x - this.getActiveOffsetX();
@@ -520,9 +525,14 @@ public class UIPixelsEditor extends UICanvasEditor
 
         if (lx < 0 || ly < 0 || lx >= this.pixels.width || ly >= this.pixels.height || this.isAlphaLockEnabled() && this.pixels.getColor(lx, ly).a <= 0F)
         {
-            return 0F;
+            return false;
         }
 
+        return true;
+    }
+
+    public float getBrushStrengthAt(int x, int y, int centerX, int centerY)
+    {
         int left = (this.brushSize - 1) / 2;
         int right = this.brushSize / 2;
         int dx = x - centerX;
