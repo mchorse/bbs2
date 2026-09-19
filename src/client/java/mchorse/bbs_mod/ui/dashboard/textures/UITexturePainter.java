@@ -239,6 +239,7 @@ public class UITexturePainter extends UIElement
         this.alphaLockToggle.tooltip(UIKeys.TEXTURES_ALPHA_LOCK, Direction.BOTTOM);
         this.alphaLockToggle.highlight(() -> this.alphaLockToggle.isActive() ? Direction.BOTTOM : null);
         this.alphaLockToggle.marginRight(UIConstants.SCROLL_PADDING);
+        this.alphaLockToggle.keys().register(Keys.PIXEL_ALPHA_LOCK, this.alphaLockToggle::clickItself).strict().category(UIKeys.TEXTURES_KEYS_CATEGORY);
 
         this.brightness = new UITrackpad();
         this.brightness.limit(0, 1).setValue(0.7);
