@@ -192,6 +192,7 @@ public class UIModelPreviewPanel extends UIElement
         int top = this.materialButton.isVisible() ? 24 : 0;
 
         this.renderer.y(top).h(1F, -top).resize();
+        this.painter.refreshToolUi();
     }
 
     public void updateTexture()

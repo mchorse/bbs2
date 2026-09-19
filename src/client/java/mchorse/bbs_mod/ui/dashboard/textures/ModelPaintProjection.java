@@ -116,6 +116,16 @@ public class ModelPaintProjection
         }
     }
 
+    public int getPrimitiveId(double x, double y, int viewWidth, int viewHeight)
+    {
+        try (MemoryStack stack = MemoryStack.stackPush())
+        {
+            FloatBuffer pixel = stack.mallocFloat(4);
+
+            return this.readPixel(x, y, viewWidth, viewHeight, pixel) ? Math.round(pixel.get(2)) - 1 : -1;
+        }
+    }
+
     private int screenX(double x, int viewWidth)
     {
         return Math.max(0, Math.min(this.width - 1, (int) ((x + 0.5) * this.width / viewWidth)));

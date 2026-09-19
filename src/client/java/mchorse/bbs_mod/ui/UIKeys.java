@@ -1292,6 +1292,10 @@ public class UIKeys
     public static final IKey TEXTURES_BRUSH_SHAPE_CIRCLE = L10n.lang("bbs.ui.textures.brush_shape.circle");
     public static final IKey TEXTURES_BRUSH_SIZE = L10n.lang("bbs.ui.textures.brush_size");
     public static final IKey TEXTURES_BRUSH_SOFTNESS = L10n.lang("bbs.ui.textures.brush_softness");
+    public static final IKey TEXTURES_FILL_MODE = L10n.lang("bbs.ui.textures.fill_mode");
+    public static final IKey TEXTURES_FILL_MODE_ELEMENT = L10n.lang("bbs.ui.textures.fill_mode.element");
+    public static final IKey TEXTURES_FILL_MODE_FACE = L10n.lang("bbs.ui.textures.fill_mode.face");
+    public static final IKey TEXTURES_FILL_MODE_CONNECTED_COLORS = L10n.lang("bbs.ui.textures.fill_mode.connected_colors");
     public static final IKey TEXTURES_COLOR_PRIMARY = L10n.lang("bbs.ui.textures.color.primary");
     public static final IKey TEXTURES_COLOR_SECONDARY = L10n.lang("bbs.ui.textures.color.secondary");
     public static final IKey TEXTURES_COPY = L10n.lang("bbs.ui.textures.copy");

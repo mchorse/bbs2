@@ -3,6 +3,8 @@ package mchorse.bbs_mod.ui.dashboard.textures;
 import com.mojang.blaze3d.systems.RenderSystem;
 import mchorse.bbs_mod.BBSColors;
 import mchorse.bbs_mod.client.BBSShaders;
+import mchorse.bbs_mod.cubic.data.model.ModelCube;
+import mchorse.bbs_mod.cubic.data.model.ModelQuad;
 import mchorse.bbs_mod.cubic.render.IModelRenderPass;
 import mchorse.bbs_mod.forms.FormUtilsClient;
 import mchorse.bbs_mod.forms.renderers.FormRenderType;
@@ -25,6 +27,7 @@ import org.lwjgl.opengl.GL11;
 import org.lwjgl.opengl.GL14;
 
 import java.util.ArrayList;
+import java.util.BitSet;
 import java.util.List;
 
 public class UIModelPaintRenderer extends UIFormRenderer
@@ -302,14 +305,43 @@ public class UIModelPaintRenderer extends UIFormRenderer
                     this.paintAt(context);
                 }
             }
+            else if (tool == TexturePaintTool.FILL)
+            {
+                int drawId = this.projection.getDrawId(context.mouseX - this.area.x, context.mouseY - this.area.y, this.area.w, this.area.h);
+
+                if (drawId > 0 && drawId <= this.pickedParts.size() && this.pickedParts.get(drawId - 1) instanceof ModelCube cube)
+                {
+                    int primitive = this.projection.getPrimitiveId(context.mouseX - this.area.x, context.mouseY - this.area.y, this.area.w, this.area.h);
+                    ModelQuad face = ModelPaintFill.getFace(cube, primitive);
+
+                    if (face != null)
+                    {
+                        ModelFillMode mode = this.panel.painter.getModelFillMode();
+                        BitSet mask = ModelPaintFill.createMask(mode == ModelFillMode.ELEMENT ? cube.quads : List.of(face), editor.getWidth(), editor.getHeight());
+
+                        if (mode == ModelFillMode.CONNECTED_COLORS)
+                        {
+                            editor.fillColor(pixel, editor.getActiveDrawColor(), Window.isShiftPressed(), mask);
+                        }
+                        else
+                        {
+                            editor.fillRegion(mask);
+                        }
+                    }
+                }
+                else
+                {
+                    editor.useToolAt(pixel);
+                }
+
+                if (editor.isEditing())
+                {
+                    this.recordPaintedPart(drawId);
+                }
+            }
             else
             {
                 editor.useToolAt(pixel);
-
-                if (tool == TexturePaintTool.FILL && editor.isEditing())
-                {
-                    this.recordPaintedPart(this.projection.getDrawId(context.mouseX - this.area.x, context.mouseY - this.area.y, this.area.w, this.area.h));
-                }
             }
         }
 

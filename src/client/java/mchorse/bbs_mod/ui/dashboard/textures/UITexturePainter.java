@@ -3,6 +3,8 @@ package mchorse.bbs_mod.ui.dashboard.textures;
 import mchorse.bbs_mod.BBSColors;
 import mchorse.bbs_mod.BBSMod;
 import mchorse.bbs_mod.BBSModClient;
+import mchorse.bbs_mod.cubic.ModelInstance;
+import mchorse.bbs_mod.cubic.data.model.Model;
 import mchorse.bbs_mod.graphics.texture.Texture;
 import mchorse.bbs_mod.graphics.window.Window;
 import mchorse.bbs_mod.l10n.keys.IKey;
@@ -67,6 +69,7 @@ public class UITexturePainter extends UIElement
 
     private TexturePaintTool activeTool = TexturePaintTool.BRUSH;
     private TextureStrokeShape activeStrokeShape = TextureStrokeShape.SQUARE;
+    private ModelFillMode activeFillMode = ModelFillMode.CONNECTED_COLORS;
     private boolean brushBuildUp;
 
     /**
@@ -108,6 +111,7 @@ public class UITexturePainter extends UIElement
     private UIIcon alphaLockToggle;
     private UIElement eraserOpacityOption;
     private UITrackpad eraserOpacity;
+    private UIIcon fillMode;
 
     private UITextureTabs tabs;
     private UIElement content;
@@ -259,7 +263,11 @@ public class UITexturePainter extends UIElement
         this.eraserOpacity.limit(0, 100).setValue(100);
         this.eraserOpacityOption = this.createTrackpadOption(Icons.DROP, UIKeys.TEXTURES_ERASER_OPACITY, this.eraserOpacity);
 
-        this.options.add(this.colorPickersRow, this.alphaLockToggle, this.createTrackpadOption(Icons.SUN, UIKeys.TEXTURES_VIEWER_BRIGHTNESS, this.brightness), this.brushSizeOption, this.brushSoftnessOption, this.roundBrushToggle, this.brushBuildUpToggle, this.eraserOpacityOption);
+        this.fillMode = new UIIcon(this::getModelFillModeIcon, (b) -> this.openFillModeMenu());
+        this.fillMode.wh(OPTIONS_CONTROL_HEIGHT, OPTIONS_CONTROL_HEIGHT).maxH(OPTIONS_CONTROL_HEIGHT);
+        this.fillMode.tooltip(UIKeys.TEXTURES_FILL_MODE, Direction.BOTTOM);
+
+        this.options.add(this.colorPickersRow, this.alphaLockToggle, this.createTrackpadOption(Icons.SUN, UIKeys.TEXTURES_VIEWER_BRIGHTNESS, this.brightness), this.brushSizeOption, this.brushSoftnessOption, this.roundBrushToggle, this.brushBuildUpToggle, this.eraserOpacityOption, this.fillMode);
     }
 
     private UIElement createTrackpadOption(Icon icon, IKey tooltip, UITrackpad trackpad)
@@ -456,6 +464,37 @@ public class UITexturePainter extends UIElement
         return this.activeStrokeShape;
     }
 
+    public ModelFillMode getModelFillMode()
+    {
+        return this.activeFillMode;
+    }
+
+    private Icon getModelFillModeIcon()
+    {
+        return switch (this.activeFillMode)
+        {
+            case ELEMENT -> Icons.BLOCK;
+            case FACE -> Icons.SQUARE;
+            case CONNECTED_COLORS -> Icons.MATERIAL;
+        };
+    }
+
+    private void openFillModeMenu()
+    {
+        this.getContext().replaceContextMenu((menu) ->
+        {
+            menu.action(Icons.BLOCK, UIKeys.TEXTURES_FILL_MODE_ELEMENT, this.activeFillMode == ModelFillMode.ELEMENT, () -> this.setModelFillMode(ModelFillMode.ELEMENT));
+            menu.action(Icons.SQUARE, UIKeys.TEXTURES_FILL_MODE_FACE, this.activeFillMode == ModelFillMode.FACE, () -> this.setModelFillMode(ModelFillMode.FACE));
+            menu.action(Icons.MATERIAL, UIKeys.TEXTURES_FILL_MODE_CONNECTED_COLORS, this.activeFillMode == ModelFillMode.CONNECTED_COLORS, () -> this.setModelFillMode(ModelFillMode.CONNECTED_COLORS));
+        });
+    }
+
+    private void setModelFillMode(ModelFillMode mode)
+    {
+        this.finishModelStroke();
+        this.activeFillMode = mode;
+    }
+
     public boolean isBrushBuildUpEnabled()
     {
         return this.brushBuildUp;
@@ -530,17 +569,19 @@ public class UITexturePainter extends UIElement
         }
     }
 
-    private void refreshToolUi()
+    void refreshToolUi()
     {
         this.brushSizeOption.tooltip(this.modelView ? UIKeys.TEXTURES_MODEL_BRUSH_SIZE : UIKeys.TEXTURES_BRUSH_SIZE, Direction.BOTTOM);
         boolean strokeTool = this.activeTool == TexturePaintTool.BRUSH || this.activeTool == TexturePaintTool.ERASER;
         boolean eraserTool = this.activeTool == TexturePaintTool.ERASER;
+        ModelInstance model = this.modelPreviewPanel.getModel();
 
         this.brushSizeOption.setVisible(strokeTool);
         this.brushSoftnessOption.setVisible(strokeTool);
         this.roundBrushToggle.setVisible(strokeTool);
         this.brushBuildUpToggle.setVisible(strokeTool);
         this.eraserOpacityOption.setVisible(eraserTool);
+        this.fillMode.setVisible(this.modelView && this.activeTool == TexturePaintTool.FILL && model != null && model.model instanceof Model);
 
         this.toolBar.resize();
         this.options.resize();
