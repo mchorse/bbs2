@@ -308,6 +308,7 @@ public class UITexturePainter extends UIElement
     {
         IKey category = UIKeys.TEXTURES_KEYS_CATEGORY;
 
+        this.keys().register(Keys.SAVE, this.saveIcon::clickItself).inside().category(category);
         this.keys().register(Keys.PIXEL_SWAP, this::swapColors).inside().category(category);
         this.keys().register(Keys.PIXEL_TOOL_BRUSH, () -> this.userSelectTool(TexturePaintTool.BRUSH)).inside().category(category);
         this.keys().register(Keys.PIXEL_TOOL_ERASER, () -> this.userSelectTool(TexturePaintTool.ERASER)).inside().category(category);
