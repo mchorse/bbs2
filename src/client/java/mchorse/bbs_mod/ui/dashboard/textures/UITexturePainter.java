@@ -17,6 +17,7 @@ import mchorse.bbs_mod.ui.framework.UIContext;
 import mchorse.bbs_mod.ui.framework.elements.IUIElement;
 import mchorse.bbs_mod.ui.framework.elements.UIElement;
 import mchorse.bbs_mod.ui.framework.elements.UIScrollView;
+import mchorse.bbs_mod.ui.framework.elements.UISeparator;
 import mchorse.bbs_mod.ui.framework.elements.buttons.UIIcon;
 import mchorse.bbs_mod.ui.framework.elements.context.UISearchListContextMenu;
 import mchorse.bbs_mod.ui.framework.elements.input.UIColor;
@@ -49,7 +50,6 @@ public class UITexturePainter extends UIElement
     private static final int ICON_BAR_HEIGHT = 20;
     private static final int OPTIONS_BAR_HEIGHT = 24;
     private static final int OPTIONS_CONTROL_HEIGHT = 20;
-    private static final int TOOL_SEPARATOR_GAP = 9;
     private static final int DEFAULT_LAYERS_WIDTH = 160;
     private static final int MAX_BRUSH_SIZE = 1024;
 
@@ -104,6 +104,9 @@ public class UITexturePainter extends UIElement
     private UIModelPreviewPanel modelPreviewPanel;
     private boolean modelView;
 
+    private UIElement trackpadOptions;
+    private UISeparator toolOptionsSeparator;
+    private UIElement brightnessOption;
     private UIElement brushSizeOption;
     private UIElement brushSoftnessOption;
     private UIIcon roundBrushToggle;
@@ -155,7 +158,7 @@ public class UITexturePainter extends UIElement
         this.toolBar = new UIScrollView(ScrollDirection.HORIZONTAL);
         this.toolBar.scroll.cancelScrolling().noScrollbar();
         this.toolBar.scroll.scrollSpeed = 5;
-        this.toolBar.relative(this.iconBar).w(1F, -ICON_BAR_HEIGHT * 3).h(ICON_BAR_HEIGHT).column(0).scroll();
+        this.toolBar.relative(this.iconBar).w(1F).h(ICON_BAR_HEIGHT).column(0).scroll().height(ICON_BAR_HEIGHT);
 
         this.saveIcon = new UIIcon(() ->
         {
@@ -194,12 +197,8 @@ public class UITexturePainter extends UIElement
         this.modelPickerIcon.tooltip(UIKeys.FORMS_EDITOR_MODEL_PICK_MODEL, Direction.BOTTOM);
         this.modelPickerIcon.setVisible(false);
 
-        this.toolBar.add(this.toolIconBrush, this.toolIconEraser, this.toolIconMove, this.toolIconFill, this.toolIconPipette, this.toolIconSelection, this.modelPreviewIcon.marginLeft(TOOL_SEPARATOR_GAP), this.modelPickerIcon);
-
-        UIElement actions = UI.row(0, this.saveIcon, this.resizeIcon, this.extractIcon);
-
-        actions.relative(this.iconBar).x(1F).anchorX(1F).h(ICON_BAR_HEIGHT).row(0).resize();
-        this.iconBar.add(this.toolBar, actions);
+        this.toolBar.add(this.saveIcon, this.resizeIcon, this.extractIcon, new UISeparator().margin(UIConstants.MARGIN, 0), this.toolIconBrush, this.toolIconEraser, this.toolIconMove, this.toolIconFill, this.toolIconPipette, this.toolIconSelection, new UISeparator().margin(UIConstants.MARGIN, 0), this.modelPreviewIcon, this.modelPickerIcon);
+        this.iconBar.add(this.toolBar);
     }
 
     private UIIcon createToolIcon(Icon icon, IKey tooltip, TexturePaintTool tool)
@@ -237,11 +236,11 @@ public class UITexturePainter extends UIElement
         this.alphaLockToggle.wh(OPTIONS_CONTROL_HEIGHT, OPTIONS_CONTROL_HEIGHT).maxH(OPTIONS_CONTROL_HEIGHT);
         this.alphaLockToggle.tooltip(UIKeys.TEXTURES_ALPHA_LOCK, Direction.BOTTOM);
         this.alphaLockToggle.highlight(() -> this.alphaLockToggle.isActive() ? Direction.BOTTOM : null);
-        this.alphaLockToggle.marginRight(UIConstants.SCROLL_PADDING);
         this.alphaLockToggle.keys().register(Keys.PIXEL_ALPHA_LOCK, this.alphaLockToggle::clickItself).strict().category(UIKeys.TEXTURES_KEYS_CATEGORY);
 
         this.brightness = new UITrackpad();
         this.brightness.limit(0, 1).setValue(0.7);
+        this.brightnessOption = this.createTrackpadOption(Icons.SUN, UIKeys.TEXTURES_VIEWER_BRIGHTNESS, this.brightness);
 
         this.brushSize = new UITrackpad((v) -> this.setBrushSize(v.intValue()));
         this.brushSize.integer().limit(1, MAX_BRUSH_SIZE, true).setValue(1);
@@ -277,22 +276,29 @@ public class UITexturePainter extends UIElement
         this.fillMode.wh(OPTIONS_CONTROL_HEIGHT, OPTIONS_CONTROL_HEIGHT).maxH(OPTIONS_CONTROL_HEIGHT);
         this.fillMode.tooltip(UIKeys.TEXTURES_FILL_MODE, Direction.BOTTOM);
 
-        this.options.add(this.colorPickersRow, this.alphaLockToggle, this.createTrackpadOption(Icons.SUN, UIKeys.TEXTURES_VIEWER_BRIGHTNESS, this.brightness), this.brushSizeOption, this.brushSoftnessOption, this.roundBrushToggle, this.brushBuildUpToggle, this.mirrorToggle, this.eraserOpacityOption, this.fillMode);
+        this.trackpadOptions = UI.row(UIConstants.SCROLL_PADDING);
+        this.trackpadOptions.row().resize().height(OPTIONS_CONTROL_HEIGHT);
+        this.toolOptionsSeparator = new UISeparator();
+        this.toolOptionsSeparator.margin(UIConstants.MARGIN, 0);
+
+        this.options.add(this.colorPickersRow, this.alphaLockToggle, new UISeparator().margin(UIConstants.MARGIN, 0), this.trackpadOptions, this.toolOptionsSeparator, this.roundBrushToggle, this.brushBuildUpToggle, this.mirrorToggle, this.fillMode);
     }
 
     private UIElement createTrackpadOption(Icon icon, IKey tooltip, UITrackpad trackpad)
     {
-        trackpad.wh(60, UIConstants.CONTROL_HEIGHT).maxW(60).maxH(UIConstants.CONTROL_HEIGHT).marginTop((OPTIONS_CONTROL_HEIGHT - UIConstants.CONTROL_HEIGHT) / 2).marginRight(UIConstants.SCROLL_PADDING);
+        UIElement option = new UIElement();
+
+        option.wh(OPTIONS_CONTROL_HEIGHT + 60, OPTIONS_CONTROL_HEIGHT);
+        option.tooltip(tooltip, Direction.BOTTOM);
+
+        trackpad.relative(option).x(OPTIONS_CONTROL_HEIGHT).y(0.5F).anchorY(0.5F).wh(60, UIConstants.CONTROL_HEIGHT).maxW(60).maxH(UIConstants.CONTROL_HEIGHT);
 
         UIIcon label = new UIIcon(icon, null);
 
-        label.wh(OPTIONS_CONTROL_HEIGHT, OPTIONS_CONTROL_HEIGHT).maxH(OPTIONS_CONTROL_HEIGHT);
+        label.relative(option).wh(OPTIONS_CONTROL_HEIGHT, OPTIONS_CONTROL_HEIGHT).maxH(OPTIONS_CONTROL_HEIGHT);
         label.hoverColor(label.activeColor);
 
-        UIElement option = UI.row(0, label, trackpad);
-
-        option.row().resize().height(OPTIONS_CONTROL_HEIGHT);
-        option.tooltip(tooltip, Direction.BOTTOM);
+        option.add(label, trackpad);
 
         return option;
     }
@@ -592,13 +598,24 @@ public class UITexturePainter extends UIElement
         boolean eraserTool = this.activeTool == TexturePaintTool.ERASER;
         ModelInstance model = this.modelPreviewPanel.getModel();
 
-        this.brushSizeOption.setVisible(strokeTool);
-        this.brushSoftnessOption.setVisible(strokeTool);
+        this.trackpadOptions.removeAll();
+        this.trackpadOptions.add(this.brightnessOption);
+
+        if (strokeTool)
+        {
+            this.trackpadOptions.add(this.brushSizeOption, this.brushSoftnessOption);
+        }
+
+        if (eraserTool)
+        {
+            this.trackpadOptions.add(this.eraserOpacityOption);
+        }
+
         this.roundBrushToggle.setVisible(strokeTool);
         this.brushBuildUpToggle.setVisible(strokeTool);
         this.mirrorToggle.setVisible(this.modelView && strokeTool && model != null && model.model instanceof Model);
-        this.eraserOpacityOption.setVisible(eraserTool);
         this.fillMode.setVisible(this.modelView && this.activeTool == TexturePaintTool.FILL && model != null && model.model instanceof Model);
+        this.toolOptionsSeparator.setVisible(strokeTool || this.fillMode.isVisible());
 
         this.toolBar.resize();
         this.options.resize();
