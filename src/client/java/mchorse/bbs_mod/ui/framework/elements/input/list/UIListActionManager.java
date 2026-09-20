@@ -253,13 +253,8 @@ public class UIListActionManager<T>
             left = Math.min(left, action.area.x);
         }
 
-        context.batcher.box(left, bounds.y, bounds.ex(), bottom, Colors.A75);
-        context.batcher.gradientHBox(left - GRADIENT_SIZE, bounds.y, left, bottom, 0, Colors.A75);
-
-        if (grid)
-        {
-            context.batcher.gradientVBox(left, bottom, bounds.ex(), bottom + GRADIENT_SIZE, Colors.A75, 0);
-        }
+        context.batcher.box(left + GRADIENT_SIZE, bounds.y, bounds.ex(), bottom, Colors.A75);
+        context.batcher.gradientHBox(left, bounds.y, left + GRADIENT_SIZE, bottom, 0, Colors.A75);
     }
 
     void renderTooltip(UIContext context)

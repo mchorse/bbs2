@@ -344,9 +344,9 @@ public class UITexturePicker extends UIElement implements IImportPathProvider, I
             }
         };
         this.picker.actions.hoverOnly().backgroundGradient();
+        this.picker.actions.action((entry) -> entry.folder || this.multiLink != null ? null : Icons.EDIT, UIKeys.TEXTURE_KEYS_EDIT, (entry) -> this.togglePixelEditor(entry.link));
         this.picker.actions.action((entry) -> this.tree.hasFavorite(entry.link) ? null : Icons.FAVORITE, UIKeys.TEXTURE_FAVORITES_ADD, (entry) -> this.tree.addFavorite(entry.link));
         this.picker.actions.action((entry) -> this.tree.hasFavorite(entry.link) ? Icons.REMOVE : null, UIKeys.TEXTURE_FAVORITES_REMOVE, (entry) -> this.tree.removeFavorite(entry.link));
-        this.picker.actions.action((entry) -> entry.folder || this.multiLink != null ? null : Icons.EDIT, UIKeys.TEXTURE_KEYS_EDIT, (entry) -> this.togglePixelEditor(entry.link));
         this.picker.setGridSize(lastGridSize);
         this.picker.filter((l) ->
         {
