@@ -102,6 +102,7 @@ public class Keys
     public static final KeyCombo PIXEL_BRUSH_DEC = new KeyCombo("brush_dec", UIKeys.TEXTURES_KEYS_BRUSH_DEC, GLFW.GLFW_KEY_LEFT_BRACKET).repeatable().categoryKey("pixels");
     public static final KeyCombo PIXEL_BRUSH_INC = new KeyCombo("brush_inc", UIKeys.TEXTURES_KEYS_BRUSH_INC, GLFW.GLFW_KEY_RIGHT_BRACKET).repeatable().categoryKey("pixels");
     public static final KeyCombo PIXEL_VIEW_ALL = new KeyCombo("view_all", UIKeys.TEXTURES_KEYS_VIEW_ALL, GLFW.GLFW_KEY_HOME).categoryKey("pixels");
+    public static final KeyCombo PIXEL_MODEL_HIDE = new KeyCombo("model_hide", UIKeys.TEXTURES_KEYS_MODEL_HIDE, -GLFW.GLFW_MOUSE_BUTTON_4).categoryKey("pixels");
     public static final KeyCombo PIXEL_MODEL_ISOLATE = new KeyCombo("model_isolate", UIKeys.TEXTURES_KEYS_MODEL_ISOLATE, -GLFW.GLFW_MOUSE_BUTTON_5).categoryKey("pixels");
 
     /* Keyframes */

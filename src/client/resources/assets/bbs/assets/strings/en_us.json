@@ -1689,6 +1689,7 @@
 	"bbs.ui.textures.keys.brush_dec": "Decrease brush size",
 	"bbs.ui.textures.keys.brush_inc": "Increase brush size",
 	"bbs.ui.textures.keys.category": "Texture editor",
+	"bbs.ui.textures.keys.model_hide": "Hide cube under cursor",
 	"bbs.ui.textures.keys.model_isolate": "Toggle isolation of the last painted part",
 	"bbs.ui.textures.keys.swap": "Swap colors",
 	"bbs.ui.textures.keys.tool_brush": "Select brush tool",

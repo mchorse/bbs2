@@ -252,6 +252,17 @@ public class UIModelVisibilityList extends UIList<UIModelVisibilityList.Row> imp
         }
     }
 
+    public void hidePart(Object part)
+    {
+        Row row = this.rows.get(part);
+
+        if (row != null && !row.isGroup() && row.visible)
+        {
+            row.visible = false;
+            this.changed.run();
+        }
+    }
+
     public void toggleIsolation()
     {
         if (this.lastPainted == null)

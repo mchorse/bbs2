@@ -54,6 +54,7 @@ public class UIModelPaintRenderer extends UIFormRenderer
     {
         this.panel = panel;
 
+        this.keys().register(Keys.PIXEL_MODEL_HIDE, this::hideHoveredCube).inside().active(() -> this.ready && !this.isDragging()).category(UIKeys.TEXTURES_KEYS_CATEGORY);
         this.keys().register(Keys.PIXEL_MODEL_ISOLATE, () ->
         {
             this.finishStroke();
@@ -240,6 +241,27 @@ public class UIModelPaintRenderer extends UIFormRenderer
         if (drawId > 0 && drawId <= this.pickedParts.size())
         {
             this.panel.parts.setLastPaintedPart(this.pickedParts.get(drawId - 1));
+        }
+    }
+
+    private void hideHoveredCube()
+    {
+        this.finishStroke();
+
+        UIContext context = this.getContext();
+
+        try (RenderState state = new RenderState())
+        {
+            this.panel.updateTexture();
+            this.prepareModelPainting();
+            this.projection.pick(() -> this.drawPass(BBSShaders.getTextureModelPick(), false));
+
+            int drawId = this.projection.getDrawId(context.mouseX - this.area.x, context.mouseY - this.area.y, this.area.w, this.area.h);
+
+            if (drawId > 0 && drawId <= this.pickedParts.size() && this.pickedParts.get(drawId - 1) instanceof ModelCube cube)
+            {
+                this.panel.parts.hidePart(cube);
+            }
         }
     }
 

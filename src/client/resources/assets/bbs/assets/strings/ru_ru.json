@@ -1689,6 +1689,7 @@
 	"bbs.ui.textures.keys.brush_dec": "Уменьшить размер кисти",
 	"bbs.ui.textures.keys.brush_inc": "Увеличить размер кисти",
 	"bbs.ui.textures.keys.category": "Редактор текстур",
+	"bbs.ui.textures.keys.model_hide": "Скрыть куб под курсором",
 	"bbs.ui.textures.keys.model_isolate": "Переключить изоляцию последней окрашенной части",
 	"bbs.ui.textures.keys.swap": "Поменять цвета местами",
 	"bbs.ui.textures.keys.tool_brush": "Выбрать кисть",
