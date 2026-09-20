@@ -333,6 +333,7 @@ public class UITexturePainter extends UIElement
         this.keys().register(Keys.PIXEL_TOOL_SELECTION, () -> this.userSelectTool(TexturePaintTool.SELECTION)).inside().category(category);
         this.keys().register(Keys.PIXEL_BRUSH_DEC, () -> this.adjustBrushSize(-1)).inside().category(category);
         this.keys().register(Keys.PIXEL_BRUSH_INC, () -> this.adjustBrushSize(1)).inside().category(category);
+        this.keys().register(Keys.PIXEL_MODEL_SHOW_ALL, this.modelPreviewPanel.parts::showAll).inside().strict().active(() -> this.modelView).category(category);
         this.keys().register(Keys.CYCLE_PANELS, this::cycleTabs).inside().category(category);
     }
 
