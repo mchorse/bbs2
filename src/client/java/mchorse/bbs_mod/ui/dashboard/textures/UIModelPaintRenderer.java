@@ -46,6 +46,7 @@ public class UIModelPaintRenderer extends UIFormRenderer
     private int strokeButton = -1;
     private int cameraButton = -1;
     private Vector2d previous;
+    private Vector2d lastStrokeEnd;
     private Vector2i hover;
     private float transition;
     private boolean ready;
@@ -84,6 +85,7 @@ public class UIModelPaintRenderer extends UIFormRenderer
         this.projection.invalidatePreview();
         this.hover = null;
         this.previous = null;
+        this.lastStrokeEnd = null;
         this.projection.resetStroke();
     }
 
@@ -419,7 +421,15 @@ public class UIModelPaintRenderer extends UIFormRenderer
             try (RenderState state = new RenderState())
             {
                 this.prepareModelPainting();
+
+                if (Window.isShiftPressed() && this.lastStrokeEnd != null)
+                {
+                    this.previous = this.lastStrokeEnd;
+                    this.projection.resetStroke();
+                }
+
                 this.paintAt(context);
+                this.lastStrokeEnd = this.previous;
                 this.finishStroke();
             }
 
