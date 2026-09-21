@@ -106,7 +106,7 @@ public class UIModelBlockEditorMenu extends UIBaseMenu
         OrbitDistanceCamera orbit = new OrbitDistanceCamera();
 
         this.mobForm = morph != null && morph.getForm() instanceof MobForm;
-        
+
         orbit.distance.setX(14);
         orbit.setFovRoll(false);
         this.uiOrbitCamera = new UIOrbitCamera();

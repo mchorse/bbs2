@@ -164,9 +164,8 @@ public abstract class UIList <T> extends UIElement
         for (int i = 0; i < this.list.size(); i ++)
         {
             T element = this.list.get(i);
-            String target = this.elementToString(this.getContext(), i, element).toLowerCase();
 
-            if (target.contains(filter) || target.contains(qwerty))
+            if (this.matchesFilter(element, i, filter, qwerty))
             {
                 this.filtered.add(new Pair<>(element, i));
             }
@@ -174,6 +173,13 @@ public abstract class UIList <T> extends UIElement
 
         this.update();
         this.scroll.updateTarget();
+    }
+
+    protected boolean matchesFilter(T element, int index, String filter, String qwerty)
+    {
+        String target = this.elementToString(this.getContext(), index, element).toLowerCase();
+
+        return target.contains(filter) || target.contains(qwerty);
     }
 
     public boolean isFiltering()
