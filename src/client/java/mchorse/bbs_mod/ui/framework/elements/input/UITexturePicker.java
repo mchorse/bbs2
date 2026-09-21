@@ -344,6 +344,7 @@ public class UITexturePicker extends UIElement implements IImportPathProvider, I
         };
         this.picker.actions.hoverOnly().backgroundGradient();
         this.picker.actions.action((entry) -> entry.folder || this.multiLink != null ? null : Icons.EDIT, UIKeys.TEXTURE_KEYS_EDIT, (entry) -> this.togglePixelEditor(entry.link));
+        this.picker.actions.action((entry) -> entry.folder && this.getFolder(entry.link) != null ? Icons.FOLDER : null, UIKeys.TEXTURE_OPEN_FOLDER, (entry) -> this.openFolder(entry.link));
         this.picker.actions.action((entry) -> entry.isParent() || this.tree.hasFavorite(entry.link) ? null : Icons.FAVORITE, UIKeys.TEXTURE_FAVORITES_ADD, (entry) -> this.tree.addFavorite(entry.link));
         this.picker.actions.action((entry) -> !entry.isParent() && this.tree.hasFavorite(entry.link) ? Icons.REMOVE : null, UIKeys.TEXTURE_FAVORITES_REMOVE, (entry) -> this.tree.removeFavorite(entry.link));
         this.picker.setGridSize(lastGridSize);
@@ -675,9 +676,21 @@ public class UITexturePicker extends UIElement implements IImportPathProvider, I
 
     public void openFolder()
     {
-        File target = BBSMod.getProvider().getFile(this.picker.path);
+        this.openFolder(this.picker.path);
+    }
 
-        if (target != null && target.isDirectory())
+    private File getFolder(Link link)
+    {
+        File target = BBSMod.getProvider().getFile(link);
+
+        return target != null && target.isDirectory() ? target : null;
+    }
+
+    private void openFolder(Link link)
+    {
+        File target = this.getFolder(link);
+
+        if (target != null)
         {
             UIUtils.openFolder(target);
         }
@@ -732,9 +745,7 @@ public class UITexturePicker extends UIElement implements IImportPathProvider, I
 
     public void updateFolderButton()
     {
-        File target = BBSMod.getProvider().getFile(this.picker.path);
-
-        this.folder.setEnabled(target != null && target.isDirectory());
+        this.folder.setEnabled(this.getFolder(this.picker.path) != null);
     }
 
     private Texture getCurrentTexture()
