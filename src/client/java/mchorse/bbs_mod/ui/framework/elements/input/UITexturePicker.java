@@ -16,6 +16,7 @@ import mchorse.bbs_mod.ui.UIKeys;
 import mchorse.bbs_mod.ui.dashboard.textures.UITexturePainter;
 import mchorse.bbs_mod.ui.framework.UIContext;
 import mchorse.bbs_mod.ui.framework.elements.UIElement;
+import mchorse.bbs_mod.ui.framework.elements.UISeparator;
 import mchorse.bbs_mod.ui.framework.elements.buttons.UIIcon;
 import mchorse.bbs_mod.ui.framework.elements.context.UISimpleBarContextMenu;
 import mchorse.bbs_mod.ui.framework.elements.input.list.UIFileLinkList;
@@ -94,7 +95,6 @@ public class UITexturePicker extends UIElement implements IImportPathProvider, I
     public UIElement infoBar;
     public UIIcon linear;
     public UIIcon mipmap;
-    public UIIcon pixelEdit;
     public UIIcon folder;
     public UIIcon multiToggle;
     private UIElement barIcons;
@@ -282,7 +282,6 @@ public class UITexturePicker extends UIElement implements IImportPathProvider, I
         this.mipmap.tooltip(UIKeys.TEXTURES_MIPMAP, Direction.BOTTOM);
         this.mipmap.highlight(() -> this.mipmap.isActive() ? Direction.BOTTOM : null);
 
-        this.pixelEdit = new UIIcon(Icons.EDIT, (b) -> this.togglePixelEditor());
         this.folder = new UIIcon(Icons.FOLDER, (b) -> this.openFolder());
         this.folder.tooltip(UIKeys.TEXTURE_OPEN_FOLDER, Direction.BOTTOM);
 
@@ -290,8 +289,8 @@ public class UITexturePicker extends UIElement implements IImportPathProvider, I
         this.multiToggle.tooltip(UIKeys.TEXTURE_MULTISKIN, Direction.BOTTOM);
         this.multiToggle.highlight(() -> this.multiLink != null ? Direction.BOTTOM : null);
 
-        this.barIcons = UI.row(0, this.linear, this.mipmap, this.pixelEdit, this.folder, this.multiToggle);
-        this.barIcons.row().preferred(0);
+        this.barIcons = UI.row(0, this.linear, this.mipmap, this.folder, this.multiToggle, new UISeparator().margin(GAP, 0));
+        this.barIcons.row().resize();
         this.infoBar.add(this.barIcons);
     }
 
@@ -424,7 +423,7 @@ public class UITexturePicker extends UIElement implements IImportPathProvider, I
         this.multiList.relative(this.sidebar).x(0).y(1F).w(1F).h(MULTI_LIST).anchorY(1F);
 
         this.infoBar.h(BAR);
-        this.barIcons.relative(this.infoBar).x(1F).y(0).w(BAR * 5).h(BAR).anchorX(1F);
+        this.barIcons.relative(this.infoBar).x(0).y(0).h(BAR);
         this.picker.full(this.navigator);
         this.navigator.add(this.picker);
 
@@ -1242,13 +1241,13 @@ public class UITexturePicker extends UIElement implements IImportPathProvider, I
             return;
         }
 
-        int clipW = Math.max(0, this.barIcons.area.x - 4 - this.infoBar.area.x);
+        int x = this.barIcons.area.ex() + 2;
+        int clipW = Math.max(0, this.infoBar.area.ex() - x);
 
-        context.batcher.clip(this.infoBar.area.x, this.infoBar.area.y, clipW, this.infoBar.area.h, context);
+        context.batcher.clip(x, this.infoBar.area.y, clipW, this.infoBar.area.h, context);
 
         FontRenderer font = context.batcher.getFont();
         int my = this.infoBar.area.my();
-        int x = this.infoBar.area.x + 2;
 
         context.batcher.icon(Icons.FILE, Colors.setA(Colors.WHITE, 0.75F), x, my - 8);
         x += 18;
