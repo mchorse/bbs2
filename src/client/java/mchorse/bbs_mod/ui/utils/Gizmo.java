@@ -152,6 +152,20 @@ public class Gizmo
      *  pass so the drawn gizmo and its pick hitbox scale together. */
     private float viewportScale = 1F;
 
+    private static Vector3f handleFacing(Matrix4f modelView, boolean orthographic)
+    {
+        Vector3f toCamera = new Vector3f(0F, 0F, 1F);
+
+        if (!orthographic)
+        {
+            modelView.getTranslation(toCamera).negate();
+        }
+
+        modelView.get3x3(new Matrix3f()).transpose().transform(toCamera);
+
+        return toCamera.set(toCamera.x < 0F ? -1F : 1F, toCamera.y < 0F ? -1F : 1F, toCamera.z < 0F ? -1F : 1F);
+    }
+
     private Gizmo()
     {}
 
@@ -1072,6 +1086,18 @@ public class Gizmo
         return Math.max(0F, axisSize - clearance);
     }
 
+    private void drawFacingBox(BufferBuilder builder, MatrixStack stack, Vector3f facing, float x1, float y1, float z1, float x2, float y2, float z2, int color)
+    {
+        x1 *= facing.x;
+        x2 *= facing.x;
+        y1 *= facing.y;
+        y2 *= facing.y;
+        z1 *= facing.z;
+        z2 *= facing.z;
+
+        Draw.fillBox(builder, stack, Math.min(x1, x2), Math.min(y1, y2), Math.min(z1, z2), Math.max(x1, x2), Math.max(y1, y2), Math.max(z1, z2), color);
+    }
+
     private void drawAxes(MatrixStack stack, float axisSize, float axisOffset)
     {
         float scale = BBSSettings.axesScale.get();
@@ -1088,6 +1114,7 @@ public class Gizmo
         axisOffset *= scale * thickness;
 
         float barLength = this.getAxisBarLength(axisSize, showMove && showScale);
+        Vector3f facing = handleFacing(stack.peek().getPositionMatrix(), Math.abs(RenderSystem.getProjectionMatrix().m33()) > 1.0E-5F);
 
         BufferBuilder builder = Tessellator.getInstance().getBuffer();
         boolean building = false;
@@ -1105,9 +1132,9 @@ public class Gizmo
             builder.begin(VertexFormat.DrawMode.TRIANGLES, VertexFormats.POSITION_COLOR);
             building = true;
 
-            if (active == null || active == barX) Draw.fillBox(builder, stack, 0, -axisOffset, -axisOffset, barLength, axisOffset, axisOffset, Colors.RED);
-            if (active == null || active == barY) Draw.fillBox(builder, stack, -axisOffset, 0, -axisOffset, axisOffset, barLength, axisOffset, Colors.GREEN);
-            if (active == null || active == barZ) Draw.fillBox(builder, stack, -axisOffset, -axisOffset, 0, axisOffset, axisOffset, barLength, Colors.BLUE);
+            if (active == null || active == barX) this.drawFacingBox(builder, stack, facing, 0, -axisOffset, -axisOffset, barLength, axisOffset, axisOffset, facing.x < 0F ? Colors.mulRGB(Colors.RED, 0.5F) : Colors.RED);
+            if (active == null || active == barY) this.drawFacingBox(builder, stack, facing, -axisOffset, 0, -axisOffset, axisOffset, barLength, axisOffset, facing.y < 0F ? Colors.mulRGB(Colors.GREEN, 0.5F) : Colors.GREEN);
+            if (active == null || active == barZ) this.drawFacingBox(builder, stack, facing, -axisOffset, -axisOffset, 0, axisOffset, axisOffset, barLength, facing.z < 0F ? Colors.mulRGB(Colors.BLUE, 0.5F) : Colors.BLUE);
         }
         if (active == null || active == Handle.SCREEN)
         {
@@ -1128,17 +1155,17 @@ public class Gizmo
             float planeEnd = planeStart + axisSize * 0.4F * thickness;
             float planeThickness = axisOffset * 0.5F;
 
-            if (active == null || active == planeXZ) Draw.fillBox(builder, stack, planeStart, -planeThickness, planeStart, planeEnd, planeThickness, planeEnd, Colors.PLANE_XZ);
-            if (active == null || active == planeXY) Draw.fillBox(builder, stack, planeStart, planeStart, -planeThickness, planeEnd, planeEnd, planeThickness, Colors.PLANE_XY);
-            if (active == null || active == planeZY) Draw.fillBox(builder, stack, -planeThickness, planeStart, planeStart, planeThickness, planeEnd, planeEnd, Colors.PLANE_ZY);
+            if (active == null || active == planeXZ) this.drawFacingBox(builder, stack, facing, planeStart, -planeThickness, planeStart, planeEnd, planeThickness, planeEnd, Colors.PLANE_XZ);
+            if (active == null || active == planeXY) this.drawFacingBox(builder, stack, facing, planeStart, planeStart, -planeThickness, planeEnd, planeEnd, planeThickness, Colors.PLANE_XY);
+            if (active == null || active == planeZY) this.drawFacingBox(builder, stack, facing, -planeThickness, planeStart, planeStart, planeThickness, planeEnd, planeEnd, Colors.PLANE_ZY);
 
             if (showScale)
             {
                 float cubeHalf = SCALE_CUBE_HALF * scale * thickness;
 
-                if (active == null || active == Handle.SCALE_X) Draw.fillBox(builder, stack, axisSize - cubeHalf, -cubeHalf, -cubeHalf, axisSize + cubeHalf, cubeHalf, cubeHalf, Colors.RED);
-                if (active == null || active == Handle.SCALE_Y) Draw.fillBox(builder, stack, -cubeHalf, axisSize - cubeHalf, -cubeHalf, cubeHalf, axisSize + cubeHalf, cubeHalf, Colors.GREEN);
-                if (active == null || active == Handle.SCALE_Z) Draw.fillBox(builder, stack, -cubeHalf, -cubeHalf, axisSize - cubeHalf, cubeHalf, cubeHalf, axisSize + cubeHalf, Colors.BLUE);
+                if (active == null || active == Handle.SCALE_X) this.drawFacingBox(builder, stack, facing, axisSize - cubeHalf, -cubeHalf, -cubeHalf, axisSize + cubeHalf, cubeHalf, cubeHalf, facing.x < 0F ? Colors.mulRGB(Colors.RED, 0.5F) : Colors.RED);
+                if (active == null || active == Handle.SCALE_Y) this.drawFacingBox(builder, stack, facing, -cubeHalf, axisSize - cubeHalf, -cubeHalf, cubeHalf, axisSize + cubeHalf, cubeHalf, facing.y < 0F ? Colors.mulRGB(Colors.GREEN, 0.5F) : Colors.GREEN);
+                if (active == null || active == Handle.SCALE_Z) this.drawFacingBox(builder, stack, facing, -cubeHalf, -cubeHalf, axisSize - cubeHalf, cubeHalf, cubeHalf, axisSize + cubeHalf, facing.z < 0F ? Colors.mulRGB(Colors.BLUE, 0.5F) : Colors.BLUE);
             }
         }
 
@@ -1285,6 +1312,7 @@ public class Gizmo
         axisOffset *= scale * thickness;
 
         float barLength = this.getAxisBarLength(axisSize, showMove && showScale);
+        Vector3f facing = handleFacing(stack.peek().getPositionMatrix(), Math.abs(RenderSystem.getProjectionMatrix().m33()) > 1.0E-5F);
 
         RenderSystem.disableDepthTest();
 
@@ -1320,9 +1348,9 @@ public class Gizmo
             builder.begin(VertexFormat.DrawMode.TRIANGLES, VertexFormats.POSITION_COLOR);
             building = true;
 
-            if (active == null || active == barX) Draw.fillBox(builder, stack, 0, -axisOffset, -axisOffset, barLength, axisOffset, axisOffset, barX.index / 255F, 0F, 0F);
-            if (active == null || active == barY) Draw.fillBox(builder, stack, -axisOffset, 0, -axisOffset, axisOffset, barLength, axisOffset, barY.index / 255F, 0F, 0F);
-            if (active == null || active == barZ) Draw.fillBox(builder, stack, -axisOffset, -axisOffset, 0, axisOffset, axisOffset, barLength, barZ.index / 255F, 0F, 0F);
+            if (active == null || active == barX) this.drawFacingBox(builder, stack, facing, 0, -axisOffset, -axisOffset, barLength, axisOffset, axisOffset, barX.index << 16);
+            if (active == null || active == barY) this.drawFacingBox(builder, stack, facing, -axisOffset, 0, -axisOffset, axisOffset, barLength, axisOffset, barY.index << 16);
+            if (active == null || active == barZ) this.drawFacingBox(builder, stack, facing, -axisOffset, -axisOffset, 0, axisOffset, axisOffset, barLength, barZ.index << 16);
             Draw.fillBox(builder, stack, -axisOffset, -axisOffset, -axisOffset, axisOffset, axisOffset, axisOffset, 0F, 0F, 0F);
         }
 
@@ -1348,17 +1376,17 @@ public class Gizmo
             float planeEnd = planeStart + axisSize * 0.4F * thickness;
             float planeThickness = axisOffset * 0.5F;
 
-            if (active == null || active == planeXZ) Draw.fillBox(builder, stack, planeStart, -planeThickness, planeStart, planeEnd, planeThickness, planeEnd, planeXZ.index / 255F, 0F, 0F);
-            if (active == null || active == planeXY) Draw.fillBox(builder, stack, planeStart, planeStart, -planeThickness, planeEnd, planeEnd, planeThickness, planeXY.index / 255F, 0F, 0F);
-            if (active == null || active == planeZY) Draw.fillBox(builder, stack, -planeThickness, planeStart, planeStart, planeThickness, planeEnd, planeEnd, planeZY.index / 255F, 0F, 0F);
+            if (active == null || active == planeXZ) this.drawFacingBox(builder, stack, facing, planeStart, -planeThickness, planeStart, planeEnd, planeThickness, planeEnd, planeXZ.index << 16);
+            if (active == null || active == planeXY) this.drawFacingBox(builder, stack, facing, planeStart, planeStart, -planeThickness, planeEnd, planeEnd, planeThickness, planeXY.index << 16);
+            if (active == null || active == planeZY) this.drawFacingBox(builder, stack, facing, -planeThickness, planeStart, planeStart, planeThickness, planeEnd, planeEnd, planeZY.index << 16);
 
             if (showScale)
             {
                 float cubeHalf = SCALE_CUBE_HALF * scale * thickness;
 
-                if (active == null || active == Handle.SCALE_X) Draw.fillBox(builder, stack, axisSize - cubeHalf, -cubeHalf, -cubeHalf, axisSize + cubeHalf, cubeHalf, cubeHalf, STENCIL_SCALE_X / 255F, 0F, 0F);
-                if (active == null || active == Handle.SCALE_Y) Draw.fillBox(builder, stack, -cubeHalf, axisSize - cubeHalf, -cubeHalf, cubeHalf, axisSize + cubeHalf, cubeHalf, STENCIL_SCALE_Y / 255F, 0F, 0F);
-                if (active == null || active == Handle.SCALE_Z) Draw.fillBox(builder, stack, -cubeHalf, -cubeHalf, axisSize - cubeHalf, cubeHalf, cubeHalf, axisSize + cubeHalf, STENCIL_SCALE_Z / 255F, 0F, 0F);
+                if (active == null || active == Handle.SCALE_X) this.drawFacingBox(builder, stack, facing, axisSize - cubeHalf, -cubeHalf, -cubeHalf, axisSize + cubeHalf, cubeHalf, cubeHalf, STENCIL_SCALE_X << 16);
+                if (active == null || active == Handle.SCALE_Y) this.drawFacingBox(builder, stack, facing, -cubeHalf, axisSize - cubeHalf, -cubeHalf, cubeHalf, axisSize + cubeHalf, cubeHalf, STENCIL_SCALE_Y << 16);
+                if (active == null || active == Handle.SCALE_Z) this.drawFacingBox(builder, stack, facing, -cubeHalf, -cubeHalf, axisSize - cubeHalf, cubeHalf, cubeHalf, axisSize + cubeHalf, STENCIL_SCALE_Z << 16);
             }
         }
 
