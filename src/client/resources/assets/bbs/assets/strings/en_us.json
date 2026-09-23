@@ -672,7 +672,7 @@
 	"bbs.ui.film.layers.select_4": "Select layer 4",
 	"bbs.ui.film.layers.select_base": "Select base animation",
 	"bbs.ui.film.layers.weight": "Set weight...",
-	"bbs.ui.film.layers.weight-description": "Set the layer's influence (0 - 1):",
+	"bbs.ui.film.layers.weight-description": "Set the layer's influence:",
 	"bbs.ui.film.layers.weight-title": "Layer weight",
 	"bbs.ui.film.layout_lock": "Lock layout",
 	"bbs.ui.film.layout_presets": "Layout presets",
