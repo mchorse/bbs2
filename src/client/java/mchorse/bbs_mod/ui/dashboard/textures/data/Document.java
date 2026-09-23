@@ -15,38 +15,25 @@ import mchorse.bbs_mod.utils.colors.Color;
 import mchorse.bbs_mod.utils.resources.Pixels;
 
 import java.io.File;
+import java.io.IOException;
 import java.util.ArrayList;
 import java.util.List;
 
-/**
- * Editable texture document: the model the texture painter edits and persists.
- *
- * <p>It owns the layer stack (CPU {@link Pixels} plus their GPU {@link mchorse.bbs_mod.graphics.texture.Texture}
- * via {@link TextureLayer}), the active layer index and the canvas size. {@link UITextureEditor}
- * operates on a {@code Document} instead of holding the layers itself.</p>
- *
- * <p>A document is persisted next to its texture as {@code NAME_INCLUDING_EXTENSION.dat} (e.g.
- * {@code skin.png.dat}) through the BBS {@link mchorse.bbs_mod.data data library}: layer pixels are
- * stored as ARGB {@link IntArrayType} arrays, the rest as plain map entries. When a texture is
- * opened and no {@code .dat} exists, a single-layer document is built from the texture's pixels.</p>
- */
 public class Document implements IMapSerializable
 {
-    /** Runtime association with the texture file; not serialized (it is implied by the .dat location). */
     public Link link;
 
     public final List<TextureLayer> layers = new ArrayList<>();
+    public final ColorAnalysis colorAnalysis = new ColorAnalysis();
     public int activeLayerIndex = -1;
     public int width;
     public int height;
 
-    /** The {@code .dat} sidecar file for a given texture file (e.g. {@code skin.png} -> {@code skin.png.dat}). */
     public static File datFile(File textureFile)
     {
         return new File(textureFile.getParentFile(), textureFile.getName() + ".dat");
     }
 
-    /** Deserialize a document from its {@code .dat} sidecar, or {@code null} when it can't be read. */
     public static Document read(Link link, File file)
     {
         try
@@ -70,7 +57,6 @@ public class Document implements IMapSerializable
         return null;
     }
 
-    /** Build a fresh single-layer document from a texture's pixels (used when no {@code .dat} exists). */
     public static Document fromPixels(Link link, Pixels pixels)
     {
         Document document = new Document(link);
@@ -263,24 +249,18 @@ public class Document implements IMapSerializable
 
         this.layers.clear();
         this.activeLayerIndex = -1;
+        this.colorAnalysis.invalidate();
     }
 
     /** Write this document to its {@code .dat} sidecar through the data library. */
-    public void write(File file)
+    public void write(File file) throws IOException
     {
-        try
+        if (file.getParentFile() != null)
         {
-            if (file.getParentFile() != null)
-            {
-                file.getParentFile().mkdirs();
-            }
+            file.getParentFile().mkdirs();
+        }
 
-            new DataGzipStorage(new DataFileStorage(file)).write(this.toData());
-        }
-        catch (Exception e)
-        {
-            e.printStackTrace();
-        }
+        new DataGzipStorage(new DataFileStorage(file)).write(this.toData());
     }
 
     @Override
@@ -307,6 +287,7 @@ public class Document implements IMapSerializable
         }
 
         data.put("layers", layersData);
+        data.put("palette", this.colorAnalysis.toData());
     }
 
     @Override
@@ -316,6 +297,7 @@ public class Document implements IMapSerializable
 
         this.width = data.getInt("width");
         this.height = data.getInt("height");
+        this.colorAnalysis.fromData(data.getMap("palette"));
 
         int count = this.width * this.height;
         ListType layersData = data.getList("layers");

@@ -9,9 +9,11 @@ import mchorse.bbs_mod.ui.dashboard.textures.data.Document;
 import mchorse.bbs_mod.ui.dashboard.textures.undo.PixelsUndo;
 import mchorse.bbs_mod.ui.framework.UIContext;
 import mchorse.bbs_mod.ui.framework.elements.overlay.UIOverlay;
+import mchorse.bbs_mod.ui.utils.Area;
 import mchorse.bbs_mod.utils.MathUtils;
 import mchorse.bbs_mod.utils.PNGEncoder;
 import mchorse.bbs_mod.utils.colors.Color;
+import mchorse.bbs_mod.utils.colors.Colors;
 import mchorse.bbs_mod.utils.resources.Pixels;
 import org.joml.Vector2i;
 
@@ -27,6 +29,11 @@ public class UITextureEditor extends UIPixelsEditor
 
     private Consumer<Link> saveCallback;
     private Consumer<Link> renameCallback;
+    private Runnable changedCallback = () -> {};
+    private Runnable paletteChangedCallback = () -> {};
+    private Consumer<Vector2i> analyzerSelectionCallback;
+    private Texture analyzerOverlay;
+    private float analyzerDarkness;
 
     public UITextureEditor()
     {
@@ -166,6 +173,66 @@ public class UITextureEditor extends UIPixelsEditor
     public void setDirty(boolean dirty)
     {
         this.dirty = dirty;
+
+        if (dirty)
+        {
+            this.changedCallback.run();
+        }
+    }
+
+    public void changedCallback(Runnable callback)
+    {
+        this.changedCallback = callback;
+    }
+
+    public void paletteChangedCallback(Runnable callback)
+    {
+        this.paletteChangedCallback = callback;
+    }
+
+    public void analyzerSelectionCallback(Consumer<Vector2i> callback)
+    {
+        this.analyzerSelectionCallback = callback;
+    }
+
+    @Override
+    public boolean subMouseClicked(UIContext context)
+    {
+        if (this.analyzerSelectionCallback != null && context.mouseButton == 0 && Window.isCtrlPressed() && this.area.isInside(context))
+        {
+            this.finishStroke();
+            this.analyzerSelectionCallback.accept(this.getHoverPixel(context.mouseX, context.mouseY));
+
+            return true;
+        }
+
+        return super.subMouseClicked(context);
+    }
+
+    @Override
+    protected void paletteWasChanged()
+    {
+        this.dirty = true;
+        this.paletteChangedCallback.run();
+    }
+
+    public void setAnalyzerOverlay(Texture texture, float darkness)
+    {
+        this.analyzerOverlay = texture;
+        this.analyzerDarkness = darkness;
+    }
+
+    @Override
+    protected void renderCanvasOverlay(UIContext context)
+    {
+        if (this.analyzerOverlay != null && this.analyzerDarkness > 0)
+        {
+            int x = -this.w / 2;
+            int y = -this.h / 2;
+            Area area = this.calculate(x, y, x + this.w, y + this.h);
+
+            context.batcher.fullTexturedBox(this.analyzerOverlay, Colors.setA(Colors.WHITE, this.analyzerDarkness), area.x, area.y, area.w, area.h);
+        }
     }
 
     @Override
@@ -397,6 +464,7 @@ public class UITextureEditor extends UIPixelsEditor
         try
         {
             PNGEncoder.writeToFile(pixels, file);
+            this.document.write(Document.datFile(file));
 
             this.setDirty(false);
 
@@ -409,10 +477,6 @@ public class UITextureEditor extends UIPixelsEditor
                     this.renameCallback.accept(link);
                 }
             }
-
-            /* Persist the editable document (layers, opacity, etc.) next to the texture as
-             * NAME_INCLUDING_EXTENSION.dat so re-opening restores the full layer stack. */
-            this.document.write(Document.datFile(file));
 
             if (this.saveCallback != null)
             {
@@ -449,6 +513,7 @@ public class UITextureEditor extends UIPixelsEditor
 
         this.setDirty(false);
         this.setEditing(true);
+        this.changedCallback.run();
     }
 
     @Override

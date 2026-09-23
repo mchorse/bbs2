@@ -12,6 +12,7 @@ import mchorse.bbs_mod.ui.UIKeys;
 import mchorse.bbs_mod.data.types.MapType;
 import mchorse.bbs_mod.ui.dashboard.textures.data.Document;
 import mchorse.bbs_mod.ui.dashboard.textures.undo.LayerStateUndo;
+import mchorse.bbs_mod.ui.dashboard.textures.undo.PaletteUndo;
 import mchorse.bbs_mod.ui.dashboard.textures.undo.PixelsUndo;
 import mchorse.bbs_mod.ui.framework.UIContext;
 import mchorse.bbs_mod.ui.framework.elements.UIElement;
@@ -1182,6 +1183,9 @@ public class UIPixelsEditor extends UICanvasEditor
     protected void wasChanged()
     {}
 
+    protected void paletteWasChanged()
+    {}
+
     public boolean isEditing()
     {
         return this.editing;
@@ -1216,6 +1220,13 @@ public class UIPixelsEditor extends UICanvasEditor
             return;
         }
 
+        if (undo instanceof PaletteUndo)
+        {
+            this.paletteWasChanged();
+
+            return;
+        }
+
         if (this.w != this.document.width || this.h != this.document.height)
         {
             this.setSize(this.document.width, this.document.height);
@@ -1240,6 +1251,11 @@ public class UIPixelsEditor extends UICanvasEditor
 
         this.wasChanged();
         this.layersChangedCallback.run();
+
+        if (undo instanceof LayerStateUndo)
+        {
+            this.paletteWasChanged();
+        }
     }
 
     public UIPixelsEditor layersChangedCallback(Runnable callback)
@@ -1271,6 +1287,33 @@ public class UIPixelsEditor extends UICanvasEditor
         mutation.run();
 
         this.undoManager.pushUndo(new LayerStateUndo(before, this.document.toData(), mergeTag));
+    }
+
+    public void recordPaletteChange(Runnable mutation)
+    {
+        this.beforeDocumentChange.run();
+        this.finishStroke();
+
+        if (this.document == null)
+        {
+            return;
+        }
+
+        MapType before = this.document.colorAnalysis.toData();
+
+        mutation.run();
+
+        MapType after = this.document.colorAnalysis.toData();
+
+        if (!before.equals(after))
+        {
+            if (this.undoManager != null)
+            {
+                this.undoManager.pushUndo(new PaletteUndo(before, after));
+            }
+
+            this.paletteWasChanged();
+        }
     }
 
     /**
@@ -1875,6 +1918,8 @@ public class UIPixelsEditor extends UICanvasEditor
             }
         }
 
+        this.renderCanvasOverlay(context);
+
         /* Draw brush preview for stroke tools */
         if (this.isStrokePaintTool())
         {
@@ -1947,6 +1992,9 @@ public class UIPixelsEditor extends UICanvasEditor
             }
         }
     }
+
+    protected void renderCanvasOverlay(UIContext context)
+    {}
 
     public Pixels flattenLayers()
     {
