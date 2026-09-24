@@ -126,4 +126,24 @@ public class FolderManagerRepository <T extends ValueGroup> implements IReposito
             callback.accept(this.manager.deleteFolder(path));
         }
     }
+
+    @Override
+    public void requestBackupKeys(String id, Consumer<Collection<String>> callback)
+    {
+        if (callback != null)
+        {
+            callback.accept(this.manager.getBackupKeys(id));
+        }
+    }
+
+    @Override
+    public void loadBackup(String id, String backup, Consumer<T> callback)
+    {
+        T load = this.manager.loadBackup(id, backup);
+
+        if (callback != null)
+        {
+            callback.accept(load);
+        }
+    }
 }

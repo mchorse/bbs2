@@ -68,7 +68,7 @@ public abstract class UICRUDOverlayPanel extends UIOverlayPanel
         }
         else
         {
-            this.addNewData(context, (MapType) null);
+            this.addNewData(context, null);
         }
     }
 

@@ -41,13 +41,18 @@ public abstract class BaseManager <T extends ValueGroup> extends FolderManager<T
     @Override
     public T load(String id)
     {
+        return this.loadFile(this.getFile(id), id);
+    }
+
+    protected T loadFile(File file, String id)
+    {
         try
         {
-            MapType mapType = this.storage.load(this.getFile(id));
+            MapType mapType = this.storage.load(file);
 
             if (mapType == null)
             {
-                throw new IOException("Invalid data in " + this.getFile(id));
+                throw new IOException("Invalid data in " + file);
             }
 
             T data = this.create(id, mapType);
@@ -84,7 +89,7 @@ public abstract class BaseManager <T extends ValueGroup> extends FolderManager<T
                 }
 
                 String filename = StringUtils.fileName(id);
-                File backupFile = new File(path, "_" + filename + "/" + filename + "." + backupFileName + this.getExtension());
+                File backupFile = new File(path, "_" + filename + File.separator + filename + "." + backupFileName + this.getExtension());
 
                 if (file.exists())
                 {
@@ -109,5 +114,14 @@ public abstract class BaseManager <T extends ValueGroup> extends FolderManager<T
         }
 
         return false;
+    }
+
+    @Override
+    public T loadBackup(String id, String backup)
+    {
+        File file = this.getFile(id);
+        File folder = new File(file.getParentFile(), "_" + StringUtils.fileName(id) + File.separator + backup + this.getExtension());
+
+        return this.loadFile(folder, backup);
     }
 }

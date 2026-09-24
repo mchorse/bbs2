@@ -293,6 +293,22 @@ public class ServerNetwork
             {
                 sendManagerData(player, callbackId, op, new ByteType(films.deleteFolder(data.getString("folder"))));
             }
+            else if (op == RepositoryOperation.BACKUP_KEYS)
+            {
+                String id = data.getString("id");
+                ListType list = DataStorageUtils.stringListToData(films.getBackupKeys(id));
+
+                sendManagerData(player, callbackId, op, list);
+            }
+            else if (op == RepositoryOperation.BACKUP_LOAD)
+            {
+                String id = data.getString("id");
+                String backup = data.getString("backup");
+
+                Film film = films.loadBackup(id, backup);
+
+                sendManagerData(player, callbackId, op, film == null ? new ByteType(false) : film.toData());
+            }
         });
     }
 

@@ -420,4 +420,12 @@ public class ModelRepository implements IRepository<ModelEditorData>
             callback.accept(result);
         }
     }
+
+    @Override
+    public void requestBackupKeys(String id, Consumer<Collection<String>> callback)
+    {}
+
+    @Override
+    public void loadBackup(String id, String backup, Consumer<ModelEditorData> callback)
+    {}
 }

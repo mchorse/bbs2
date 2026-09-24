@@ -7,9 +7,9 @@ import mchorse.bbs_mod.ui.utils.UIUtils;
 import mchorse.bbs_mod.ui.utils.resizers.Flex;
 import mchorse.bbs_mod.utils.colors.Colors;
 import org.joml.Vector2i;
-import org.lwjgl.glfw.GLFW;
 
 import java.util.HashMap;
+import java.util.List;
 import java.util.Map;
 
 public class UIOverlay extends UIElement
@@ -123,6 +123,16 @@ public class UIOverlay extends UIElement
     public static boolean has(UIContext context)
     {
         return !context.menu.getRoot().getChildren(UIOverlayPanel.class).isEmpty();
+    }
+
+    public static void closeLastOverlay(UIContext context)
+    {
+        List<UIOverlayPanel> children = context.menu.getRoot().getChildren(UIOverlayPanel.class);
+
+        if (!children.isEmpty())
+        {
+            children.get(children.size() - 1).close();
+        }
     }
 
     public UIOverlay()

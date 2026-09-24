@@ -1,10 +1,14 @@
 package mchorse.bbs_mod.utils.manager;
 
 import mchorse.bbs_mod.settings.values.core.ValueGroup;
+import mchorse.bbs_mod.utils.StringUtils;
 
 import java.io.File;
+import java.util.ArrayList;
 import java.util.Collection;
+import java.util.Collections;
 import java.util.HashSet;
+import java.util.List;
 import java.util.Set;
 import java.util.function.Supplier;
 
@@ -154,6 +158,27 @@ public abstract class FolderManager <T extends ValueGroup> implements IManager<T
                 }
             }
         }
+    }
+
+    @Override
+    public Collection<String> getBackupKeys(String id)
+    {
+        File file = this.getFile(id);
+        File folder = new File(file.getParentFile(), "_" + StringUtils.fileName(id));
+
+        if (folder.isDirectory())
+        {
+            List<String> keys = new ArrayList<>();
+
+            for (File listFile : folder.listFiles())
+            {
+                keys.add(StringUtils.removeExtension(listFile.getName()));
+            }
+
+            return keys;
+        }
+
+        return Collections.emptyList();
     }
 
     protected boolean isData(File file)
