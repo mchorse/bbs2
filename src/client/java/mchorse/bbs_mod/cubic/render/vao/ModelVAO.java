@@ -5,11 +5,20 @@ import net.minecraft.client.render.VertexFormat;
 import net.minecraft.client.render.VertexFormats;
 import org.lwjgl.opengl.GL30;
 
+import java.util.ArrayList;
+import java.util.List;
+
 public class ModelVAO implements IModelVAO
 {
     private int vao;
     private int vao2;
     private int count;
+    private final List<Part> parts = new ArrayList<>();
+
+    public static boolean isShadersEnabled()
+    {
+        return BBSRendering.isIrisShadersEnabled();
+    }
 
     public ModelVAO(ModelVAOData data)
     {
@@ -24,6 +33,19 @@ public class ModelVAO implements IModelVAO
     {
         GL30.glDeleteVertexArrays(this.vao);
         GL30.glDeleteVertexArrays(this.vao2);
+    }
+
+    public List<Part> getParts()
+    {
+        return this.parts;
+    }
+
+    public void addPart(Object element, int first, int count)
+    {
+        if (count > 0)
+        {
+            this.parts.add(new Part(element, first, count));
+        }
     }
 
     public void upload(ModelVAOData data)
@@ -89,6 +111,11 @@ public class ModelVAO implements IModelVAO
     @Override
     public void render(VertexFormat format, float r, float g, float b, float a, int light, int overlay)
     {
+        this.render(format, r, g, b, a, light, overlay, 0, this.count);
+    }
+
+    private void render(VertexFormat format, float r, float g, float b, float a, int light, int overlay, int first, int count)
+    {
         boolean hasShaders = isShadersEnabled();
         int vao = hasShaders || format == VertexFormats.POSITION_COLOR_TEXTURE_OVERLAY_LIGHT_NORMAL ? this.vao : this.vao2;
 
@@ -112,12 +139,27 @@ public class ModelVAO implements IModelVAO
         if (hasShaders) GL30.glEnableVertexAttribArray(Attributes.TANGENTS);
         else GL30.glDisableVertexAttribArray(Attributes.TANGENTS);
 
-        GL30.glDrawArrays(GL30.GL_TRIANGLES, 0, this.count);
+        GL30.glDrawArrays(GL30.GL_TRIANGLES, first, count);
         GL30.glBindVertexArray(0);
     }
 
-    public static boolean isShadersEnabled()
+    public class Part implements IModelVAO
     {
-        return BBSRendering.isIrisShadersEnabled();
+        public final Object element;
+        private final int first;
+        private final int count;
+
+        private Part(Object element, int first, int count)
+        {
+            this.element = element;
+            this.first = first;
+            this.count = count;
+        }
+
+        @Override
+        public void render(VertexFormat format, float r, float g, float b, float a, int light, int overlay)
+        {
+            ModelVAO.this.render(format, r, g, b, a, light, overlay, this.first, this.count);
+        }
     }
 }

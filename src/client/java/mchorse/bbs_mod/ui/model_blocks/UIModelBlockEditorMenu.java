@@ -8,8 +8,10 @@ import mchorse.bbs_mod.camera.OrbitDistanceCamera;
 import mchorse.bbs_mod.camera.controller.OrbitCameraController;
 import mchorse.bbs_mod.forms.FormUtils;
 import mchorse.bbs_mod.forms.forms.Form;
+import mchorse.bbs_mod.forms.forms.MobForm;
 import mchorse.bbs_mod.graphics.window.Window;
 import mchorse.bbs_mod.items.GunProperties;
+import mchorse.bbs_mod.morphing.Morph;
 import mchorse.bbs_mod.network.ClientNetwork;
 import mchorse.bbs_mod.ui.Keys;
 import mchorse.bbs_mod.ui.UIKeys;
@@ -82,6 +84,7 @@ public class UIModelBlockEditorMenu extends UIBaseMenu
     /* Data */
     private ModelProperties properties;
     private GunProperties gunProperties;
+    private final boolean mobForm;
 
     /* Camera */
     private UIOrbitCamera uiOrbitCamera;
@@ -99,7 +102,10 @@ public class UIModelBlockEditorMenu extends UIBaseMenu
         }
 
         ClientPlayerEntity player = MinecraftClient.getInstance().player;
+        Morph morph = Morph.getMorph(player);
         OrbitDistanceCamera orbit = new OrbitDistanceCamera();
+
+        this.mobForm = morph != null && morph.getForm() instanceof MobForm;
 
         orbit.distance.setX(14);
         orbit.setFovRoll(false);
@@ -373,18 +379,23 @@ public class UIModelBlockEditorMenu extends UIBaseMenu
         this.inventory.tooltip(UIKeys.MODEL_BLOCKS_TRANSFORM_INVENTORY);
 
         this.sections.put(this.sectionDefault, this.def);
-        this.sections.put(this.sectionTp, this.thirdPerson);
+
+        if (!this.mobForm)
+        {
+            this.sections.put(this.sectionTp, this.thirdPerson);
+        }
+
         this.sections.put(this.sectionFp, this.firstPerson);
         this.sections.put(this.sectionInventory, this.inventory);
 
         this.help = UIHelp.createButton(Direction.BOTTOM);
 
-        this.iconBar = UI.row(0, this.def, this.thirdPerson, this.firstPerson, this.inventory, this.gun, this.projectile, this.impact, this.zoom, this.commands, this.help);
+        this.iconBar = UI.row(0, this.def, this.mobForm ? null : this.thirdPerson, this.firstPerson, this.inventory, this.gun, this.projectile, this.impact, this.zoom, this.commands, this.help);
         this.iconBar.row().resize();
         this.iconBar.relative(this.viewport).x(0.5F).h(20).anchor(0.5F, 0F);
 
         this.main.add(this.uiOrbitCamera, this.iconBar);
-        this.main.add(this.sectionDefault, this.sectionTp, this.sectionFp, this.sectionInventory);
+        this.main.add(this.sectionDefault, this.mobForm ? null : this.sectionTp, this.sectionFp, this.sectionInventory);
 
         if (gun != null)
         {
@@ -397,7 +408,9 @@ public class UIModelBlockEditorMenu extends UIBaseMenu
             this.main.add(this.sectionGun, this.sectionProjectile, this.sectionImpact, this.sectionZoom, this.sectionCommands);
         }
 
-        int index = Math.min(lastSection, this.sections.size() - 1);
+        int index = this.mobForm && lastSection > 0 ? lastSection - 1 : lastSection;
+
+        index = Math.min(index, this.sections.size() - 1);
 
         this.setSection(CollectionUtils.getKey(this.sections, (UIIcon) this.iconBar.getChildren().get(index)));
         this.main.keys().register(Keys.FILM_CONTROLLER_CYCLE_EDITORS, () ->
@@ -454,15 +467,22 @@ public class UIModelBlockEditorMenu extends UIBaseMenu
     private void saveSection()
     {
         lastSection = this.iconBar.getChildren().indexOf(this.sections.get(this.currentSection));
+
+        if (this.mobForm && lastSection > 0)
+        {
+            lastSection += 1;
+        }
     }
 
     private void setSection(UIElement element)
     {
         if (element != this.currentSection)
         {
-            this.uiOrbitCamera.setEnabled(element == this.sectionTp);
+            boolean thirdPerson = element == this.sectionTp || this.mobForm && element == this.sectionDefault;
 
-            if (element == this.sectionTp)
+            this.uiOrbitCamera.setEnabled(thirdPerson);
+
+            if (thirdPerson)
             {
                 MinecraftClient.getInstance().options.setPerspective(Perspective.THIRD_PERSON_FRONT);
                 BBSModClient.getCameraController().add(this.orbitCameraController);

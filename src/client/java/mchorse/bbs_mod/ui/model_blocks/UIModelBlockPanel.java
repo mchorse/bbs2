@@ -12,6 +12,7 @@ import mchorse.bbs_mod.camera.data.Point;
 import mchorse.bbs_mod.camera.data.Position;
 import mchorse.bbs_mod.client.BBSRendering;
 import mchorse.bbs_mod.client.BBSShaders;
+import mchorse.bbs_mod.data.types.MapType;
 import mchorse.bbs_mod.forms.forms.Form;
 import mchorse.bbs_mod.graphics.Draw;
 import mchorse.bbs_mod.graphics.texture.Texture;
@@ -48,6 +49,8 @@ import mchorse.bbs_mod.ui.utils.UI;
 import mchorse.bbs_mod.ui.utils.UIConstants;
 import mchorse.bbs_mod.ui.utils.UIUtils;
 import mchorse.bbs_mod.ui.utils.icons.Icons;
+import mchorse.bbs_mod.ui.utils.undo.IUIUndoProvider;
+import mchorse.bbs_mod.ui.utils.undo.UIUndoKeys;
 import mchorse.bbs_mod.utils.AABB;
 import mchorse.bbs_mod.utils.MathUtils;
 import mchorse.bbs_mod.utils.MatrixStackUtils;
@@ -55,6 +58,8 @@ import mchorse.bbs_mod.utils.PlayerUtils;
 import mchorse.bbs_mod.utils.RayTracing;
 import mchorse.bbs_mod.utils.colors.Colors;
 import mchorse.bbs_mod.utils.pose.Transform;
+import mchorse.bbs_mod.utils.undo.IUndo;
+import mchorse.bbs_mod.utils.undo.UndoManager;
 import net.fabricmc.fabric.api.client.rendering.v1.WorldRenderContext;
 import net.minecraft.client.MinecraftClient;
 import net.minecraft.client.gl.GlUniform;
@@ -76,14 +81,16 @@ import java.util.List;
 import java.util.Set;
 import java.util.function.BiConsumer;
 
-public class UIModelBlockPanel extends UIDashboardPanel implements IFlightSupported, GizmoViewport
+public class UIModelBlockPanel extends UIDashboardPanel implements IFlightSupported, GizmoViewport, IUIUndoProvider
 {
-    public static boolean toggleRendering;
-
     private static final int FLAG_ENABLED = 0b1;
     private static final int FLAG_SHADOW = 0b10;
     private static final int FLAG_GLOBAL = 0b100;
     private static final int FLAG_LOOK_AT = 0b1000;
+    private static final int UNDO_HISTORY_LIMIT = 100;
+    private static final long UNDO_MERGE_WINDOW = 250;
+
+    public static boolean toggleRendering;
 
     /* The sidebar width fraction the user last dragged it to (session-only). */
     private static float sidebarWidth = 0.16F;
@@ -119,6 +126,12 @@ public class UIModelBlockPanel extends UIDashboardPanel implements IFlightSuppor
     private ImmersiveModelBlockCameraController cameraController;
     private UIElement keyDude;
 
+    private UndoManager<UIModelBlockPanel> undoManager = new UndoManager<>(UNDO_HISTORY_LIMIT);
+    private MapType lastSnapshot;
+    private long lastEditTime;
+    private boolean transforming;
+    private boolean applyingUndo;
+
     public UIModelBlockPanel(UIDashboard dashboard)
     {
         super(dashboard);
@@ -136,6 +149,7 @@ public class UIModelBlockPanel extends UIDashboardPanel implements IFlightSuppor
                 BlockPos pos = this.modelBlock.getPos();
 
                 this.modelBlock.getProperties().getTransform().translate.set(hit.x - pos.getX() - 0.5F, hit.y - pos.getY(), hit.z - pos.getZ() - 0.5F);
+                this.recordUndo(false);
                 this.fillData();
             }
         }).active(() -> this.modelBlock != null);
@@ -161,6 +175,7 @@ public class UIModelBlockPanel extends UIDashboardPanel implements IFlightSuppor
                 if (this.modelBlock != null)
                 {
                     this.modelBlock.getProperties().setForm(f);
+                    this.recordUndo(false);
                 }
             });
 
@@ -186,6 +201,7 @@ public class UIModelBlockPanel extends UIDashboardPanel implements IFlightSuppor
                  * in the controller list and the immersive camera stays stuck. */
                 this.removeCameraController();
                 this.sidebar.setVisible(true);
+                this.recordUndo(false);
             });
 
             palette.resize();
@@ -214,6 +230,8 @@ public class UIModelBlockPanel extends UIDashboardPanel implements IFlightSuppor
                 properties.setGlobal(global);
                 MinecraftClient.getInstance().worldRenderer.reload();
             }
+
+            this.recordUndo(false);
         });
         this.toggles.add(Icons.VISIBLE, UIKeys.CAMERA_PANELS_ENABLED, FLAG_ENABLED);
         this.toggles.add(Icons.SUN, UIKeys.MODEL_BLOCKS_SHADOW, FLAG_SHADOW);
@@ -222,6 +240,9 @@ public class UIModelBlockPanel extends UIDashboardPanel implements IFlightSuppor
         this.toggles.margin(0, UIConstants.MARGIN);
 
         this.transform = new UIPropTransform();
+        this.transform.callbacks(null, () -> this.recordUndo(true));
+        this.transform.editStart(this::beginTransformEdit);
+        this.transform.editEnd(this::endTransformEdit);
         this.transform.enableHotkeys();
         this.transform.hotkeyDrag(this::buildGizmoDrag);
 
@@ -270,6 +291,112 @@ public class UIModelBlockPanel extends UIDashboardPanel implements IFlightSuppor
         this.keys().register(Keys.MODEL_BLOCKS_TELEPORT, this::teleport);
 
         this.add(this.sidebar);
+        this.add(new UIUndoKeys(this, UIKeys.MODEL_BLOCKS_TITLE).full(this));
+    }
+
+    private void beginTransformEdit()
+    {
+        this.recordUndo(false);
+        this.transforming = true;
+    }
+
+    private void endTransformEdit()
+    {
+        this.transforming = false;
+        this.recordUndo(false);
+    }
+
+    private void finishTransformEdit()
+    {
+        if (this.transform.isEditing())
+        {
+            this.transform.acceptChanges();
+        }
+
+        this.gizmo.stop();
+    }
+
+    private void recordUndo(boolean merge)
+    {
+        if (this.applyingUndo || this.transforming || this.modelBlock == null || this.modelBlock.isRemoved())
+        {
+            return;
+        }
+
+        MapType snapshot = (MapType) this.modelBlock.getProperties().toData().copy();
+
+        if (this.lastSnapshot != null && !this.lastSnapshot.equals(snapshot))
+        {
+            long now = System.currentTimeMillis();
+
+            if (now - this.lastEditTime > UNDO_MERGE_WINDOW)
+            {
+                this.undoManager.markLastUndoNoMerging();
+            }
+
+            this.undoManager.pushUndo(new ModelBlockUndo(this.modelBlock, this.lastSnapshot, snapshot, merge));
+            this.toSave.add(this.modelBlock);
+            this.lastEditTime = now;
+        }
+
+        this.lastSnapshot = snapshot;
+    }
+
+    @Override
+    public void undo()
+    {
+        this.finishTransformEdit();
+        this.recordUndo(false);
+
+        if (this.undoManager.undo(this))
+        {
+            this.undoManager.markLastUndoNoMerging();
+        }
+    }
+
+    @Override
+    public void redo()
+    {
+        this.finishTransformEdit();
+        this.recordUndo(false);
+
+        if (this.undoManager.redo(this))
+        {
+            this.undoManager.markLastUndoNoMerging();
+        }
+    }
+
+    private void restore(ModelBlockEntity modelBlock, MapType snapshot)
+    {
+        MinecraftClient mc = MinecraftClient.getInstance();
+
+        if (modelBlock.isRemoved() || modelBlock.getWorld() != mc.world)
+        {
+            return;
+        }
+
+        this.applyingUndo = true;
+
+        try
+        {
+            ModelProperties properties = modelBlock.getProperties();
+            boolean global = properties.isGlobal();
+
+            properties.fromData((MapType) snapshot.copy());
+            modelBlock.resetLookYaw();
+            this.fill(modelBlock, true);
+
+            if (global != properties.isGlobal())
+            {
+                mc.worldRenderer.reload();
+            }
+
+            UIUtils.playClick();
+        }
+        finally
+        {
+            this.applyingUndo = false;
+        }
     }
 
     private void teleport()
@@ -338,6 +465,9 @@ public class UIModelBlockPanel extends UIDashboardPanel implements IFlightSuppor
     @Override
     public void disappear()
     {
+        this.finishTransformEdit();
+        this.recordUndo(false);
+
         super.disappear();
 
         this.keyDude.removeFromParent();
@@ -590,6 +720,8 @@ public class UIModelBlockPanel extends UIDashboardPanel implements IFlightSuppor
     {
         super.open();
 
+        this.undoManager = new UndoManager<>(UNDO_HISTORY_LIMIT);
+        this.lastSnapshot = null;
         this.updateList();
 
         if (this.modelBlock != null && this.modelBlock.isRemoved())
@@ -601,6 +733,9 @@ public class UIModelBlockPanel extends UIDashboardPanel implements IFlightSuppor
     @Override
     public void close()
     {
+        this.finishTransformEdit();
+        this.recordUndo(false);
+
         super.close();
 
         this.gizmo.stop();
@@ -632,12 +767,20 @@ public class UIModelBlockPanel extends UIDashboardPanel implements IFlightSuppor
 
     public void fill(ModelBlockEntity modelBlock, boolean select)
     {
+        if (this.modelBlock != modelBlock)
+        {
+            this.finishTransformEdit();
+            this.recordUndo(false);
+            this.undoManager.markLastUndoNoMerging();
+        }
+
         if (modelBlock != null)
         {
             this.toSave.add(modelBlock);
         }
 
         this.modelBlock = modelBlock;
+        this.lastSnapshot = modelBlock == null ? null : (MapType) modelBlock.getProperties().toData().copy();
 
         if (modelBlock != null)
         {
@@ -691,6 +834,7 @@ public class UIModelBlockPanel extends UIDashboardPanel implements IFlightSuppor
             if (this.modelBlock != null)
             {
                 setter.accept(this.modelBlock.getProperties(), stack);
+                this.recordUndo(false);
             }
         });
     }
@@ -912,5 +1056,56 @@ public class UIModelBlockPanel extends UIDashboardPanel implements IFlightSuppor
         }
 
         return false;
+    }
+
+    private static class ModelBlockUndo implements IUndo<UIModelBlockPanel>
+    {
+        private final ModelBlockEntity modelBlock;
+        private final MapType before;
+        private MapType after;
+        private boolean mergeable;
+
+        public ModelBlockUndo(ModelBlockEntity modelBlock, MapType before, MapType after, boolean mergeable)
+        {
+            this.modelBlock = modelBlock;
+            this.before = before;
+            this.after = after;
+            this.mergeable = mergeable;
+        }
+
+        @Override
+        public IUndo<UIModelBlockPanel> noMerging()
+        {
+            this.mergeable = false;
+
+            return this;
+        }
+
+        @Override
+        public boolean isMergeable(IUndo<UIModelBlockPanel> undo)
+        {
+            return this.mergeable && undo instanceof ModelBlockUndo other && other.mergeable && other.modelBlock == this.modelBlock;
+        }
+
+        @Override
+        public void merge(IUndo<UIModelBlockPanel> undo)
+        {
+            if (undo instanceof ModelBlockUndo other)
+            {
+                this.after = other.after;
+            }
+        }
+
+        @Override
+        public void undo(UIModelBlockPanel context)
+        {
+            context.restore(this.modelBlock, this.before);
+        }
+
+        @Override
+        public void redo(UIModelBlockPanel context)
+        {
+            context.restore(this.modelBlock, this.after);
+        }
     }
 }

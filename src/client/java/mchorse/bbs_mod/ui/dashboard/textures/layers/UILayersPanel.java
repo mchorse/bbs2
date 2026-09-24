@@ -9,21 +9,22 @@ import mchorse.bbs_mod.ui.dashboard.textures.UITextureEditor;
 import mchorse.bbs_mod.ui.dashboard.textures.UITexturePainter;
 import mchorse.bbs_mod.ui.dashboard.textures.data.TextureLayer;
 import mchorse.bbs_mod.ui.framework.elements.UIElement;
-import mchorse.bbs_mod.ui.framework.elements.UIScrollView;
 import mchorse.bbs_mod.ui.framework.elements.input.UITrackpad;
 import mchorse.bbs_mod.ui.framework.elements.buttons.UIIcon;
 import mchorse.bbs_mod.ui.framework.elements.input.UITexturePicker;
 import mchorse.bbs_mod.ui.utils.icons.Icons;
-import mchorse.bbs_mod.ui.framework.elements.utils.UILabel;
 import mchorse.bbs_mod.ui.utils.UI;
 import mchorse.bbs_mod.ui.utils.UIConstants;
 import mchorse.bbs_mod.utils.StringUtils;
 import mchorse.bbs_mod.utils.resources.Pixels;
 
+import java.util.ArrayList;
+import java.util.List;
+
 public class UILayersPanel extends UIElement
 {
     private UITexturePainter painter;
-    private UIScrollView list;
+    private UILayerList list;
     private UIIcon addLayer;
     private UITrackpad opacity;
     
@@ -33,13 +34,8 @@ public class UILayersPanel extends UIElement
     {
         this.painter = painter;
 
-        this.list = UI.scrollView(5, 5);
-        this.list.scroll.cancelScrolling();
-        this.list.relative(this).y(20).w(1F).h(1F, -UIConstants.CONTROL_HEIGHT * 2 - 25);
-
-        UILabel label = UI.label(UIKeys.TEXTURES_LAYERS).background();
-        label.relative(this).w(1F).h(20);
-        label.labelAnchor(0.5F, 0.5F);
+        this.list = new UILayerList(this);
+        this.list.relative(this).y(UIConstants.CONTROL_HEIGHT + UIConstants.MARGIN * 2).w(1F).h(1F, -UIConstants.CONTROL_HEIGHT - UIConstants.MARGIN * 2);
 
         this.addLayer = new UIIcon(Icons.ADD, (b) -> this.openAddLayerMenu());
         this.addLayer.tooltip(UIKeys.TEXTURES_LAYERS_ADD);
@@ -64,15 +60,27 @@ public class UILayersPanel extends UIElement
         this.opacity.tooltip(UIKeys.TEXTURES_LAYERS_OPACITY);
 
         UIElement controls = UI.row(this.addLayer, this.opacity);
-        controls.relative(this).x(UIConstants.MARGIN).y(1F, -UIConstants.CONTROL_HEIGHT - 5).w(1F, -UIConstants.MARGIN * 2).h(UIConstants.CONTROL_HEIGHT);
+        controls.relative(this).xy(UIConstants.MARGIN, UIConstants.MARGIN).w(1F, -UIConstants.MARGIN * 2).h(UIConstants.CONTROL_HEIGHT);
 
-        this.add(label, this.list, controls);
+        this.add(this.list, controls);
     }
 
     public void setEditor(UITextureEditor editor)
     {
         this.currentEditor = editor;
         this.updateLayers();
+    }
+
+    public void selectLayer(TextureLayer layer)
+    {
+        Document document = this.document();
+        int index = document == null ? -1 : document.layers.indexOf(layer);
+
+        if (index >= 0)
+        {
+            this.currentEditor.setActiveLayer(index);
+            this.updateLayers();
+        }
     }
 
     private Document document()
@@ -176,15 +184,14 @@ public class UILayersPanel extends UIElement
 
     public void updateLayers()
     {
-        this.list.removeAll();
-
         Document document = this.document();
+        List<TextureLayer> layers = new ArrayList<>();
 
         if (document != null)
         {
             for (int i = document.layers.size() - 1; i >= 0; i--)
             {
-                this.list.add(new UILayerElement(this, document.layers.get(i), i));
+                layers.add(document.layers.get(i));
             }
 
             TextureLayer active = document.getActiveLayer();
@@ -195,6 +202,8 @@ public class UILayersPanel extends UIElement
             }
         }
 
+        this.list.setList(layers);
+        this.list.setCurrentDirect(document == null ? null : document.getActiveLayer());
         this.list.resize();
     }
 }

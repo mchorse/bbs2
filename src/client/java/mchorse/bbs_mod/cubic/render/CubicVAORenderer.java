@@ -14,7 +14,6 @@ import mchorse.bbs_mod.utils.interps.Lerps;
 import net.minecraft.client.gl.ShaderProgram;
 import net.minecraft.client.render.BufferBuilder;
 import net.minecraft.client.render.LightmapTextureManager;
-import net.minecraft.client.render.VertexFormats;
 import net.minecraft.client.util.math.MatrixStack;
 
 import java.util.Map;
@@ -25,14 +24,21 @@ public class CubicVAORenderer extends CubicCubeRenderer
     private ShaderProgram program;
     private ModelInstance model;
     private Function<String, Link> textureResolver;
+    private IModelRenderPass pass;
 
     public CubicVAORenderer(ShaderProgram program, ModelInstance model, int light, int overlay, StencilMap stencilMap, ShapeKeys shapeKeys, Function<String, Link> textureResolver)
+    {
+        this(program, model, light, overlay, stencilMap, shapeKeys, textureResolver, null);
+    }
+
+    public CubicVAORenderer(ShaderProgram program, ModelInstance model, int light, int overlay, StencilMap stencilMap, ShapeKeys shapeKeys, Function<String, Link> textureResolver, IModelRenderPass pass)
     {
         super(light, overlay, stencilMap, shapeKeys);
 
         this.program = program;
         this.model = model;
         this.textureResolver = textureResolver;
+        this.pass = pass;
     }
 
     @Override
@@ -40,7 +46,7 @@ public class CubicVAORenderer extends CubicCubeRenderer
     {
         Map<String, ModelVAO> groupVaos = this.model.getVaos().get(group);
 
-        if (groupVaos == null || groupVaos.isEmpty() || !group.visible)
+        if (groupVaos == null || groupVaos.isEmpty() || !group.visible || this.pass != null && !this.pass.isVisible(group))
         {
             return false;
         }
@@ -76,7 +82,22 @@ public class CubicVAORenderer extends CubicCubeRenderer
                 }
             }
 
-            ModelVAORenderer.render(this.program, entry.getValue(), stack, r, g, b, a, light, this.overlay);
+            ModelVAO vao = entry.getValue();
+
+            if (this.pass != null && !vao.getParts().isEmpty())
+            {
+                for (ModelVAO.Part part : vao.getParts())
+                {
+                    if (this.pass.isVisible(part.element) && this.pass.prepare(entry.getKey(), part.element))
+                    {
+                        ModelVAORenderer.render(this.program, part, stack, r, g, b, a, light, this.overlay);
+                    }
+                }
+            }
+            else if (this.pass == null || this.pass.prepare(entry.getKey(), group))
+            {
+                ModelVAORenderer.render(this.program, vao, stack, r, g, b, a, light, this.overlay);
+            }
         }
 
         return false;

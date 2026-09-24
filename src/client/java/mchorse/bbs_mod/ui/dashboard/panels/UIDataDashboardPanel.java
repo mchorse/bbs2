@@ -1,6 +1,5 @@
 package mchorse.bbs_mod.ui.dashboard.panels;
 
-import mchorse.bbs_mod.BBSColors;
 import mchorse.bbs_mod.BBSSettings;
 import mchorse.bbs_mod.l10n.keys.IKey;
 import mchorse.bbs_mod.settings.values.core.ValueGroup;
@@ -14,9 +13,9 @@ import mchorse.bbs_mod.ui.dashboard.panels.tabs.DataTab;
 import mchorse.bbs_mod.ui.dashboard.panels.tabs.UIDataTabs;
 import mchorse.bbs_mod.ui.framework.UIContext;
 import mchorse.bbs_mod.ui.framework.elements.UIElement;
+import mchorse.bbs_mod.ui.framework.elements.UISeparator;
 import mchorse.bbs_mod.ui.framework.elements.buttons.UIIcon;
 import mchorse.bbs_mod.ui.framework.elements.utils.UIRenderable;
-import mchorse.bbs_mod.ui.utils.Area;
 import mchorse.bbs_mod.ui.utils.UIUtils;
 import mchorse.bbs_mod.ui.utils.icons.Icon;
 import mchorse.bbs_mod.ui.utils.icons.Icons;
@@ -42,8 +41,7 @@ public abstract class UIDataDashboardPanel <T extends ValueGroup> extends UICRUD
     /** The launcher-style start screen shown while no data is open; wired via {@link #setupSplash}. */
     public UISplashScreen splash;
 
-    /** Divider between icon groups in the docked action strip; positioned by {@link #setupTopBarActions}. */
-    protected UIElement topBarSeparator;
+    protected UISeparator topBarSeparator;
 
     public final List<DataTab> tabs = new ArrayList<>();
     public int currentTab = -1;
@@ -73,8 +71,7 @@ public abstract class UIDataDashboardPanel <T extends ValueGroup> extends UICRUD
 
         this.iconBar.add(this.saveIcon);
 
-        /* The divider between icon groups in the docked action strip; positioned by setupTopBarActions. */
-        this.topBarSeparator = new UIElement();
+        this.topBarSeparator = new UISeparator();
         this.topBarSeparator.wh(TOP_BAR_SEPARATOR_WIDTH, TOP_BAR_BUTTON_SIZE);
 
         /* A separate element is needed to make save keybind a more priority than other keybinds, because
@@ -660,13 +657,7 @@ public abstract class UIDataDashboardPanel <T extends ValueGroup> extends UICRUD
     protected void setupTopBarActions(UIElement... elements)
     {
         super.setupTopBarActions(elements);
-        this.topBarActions.prepend(new UIRenderable(this::renderTopBarActions));
-    }
-
-    @Override
-    protected int getTopBarActionWidth(UIElement element)
-    {
-        return element == this.topBarSeparator ? TOP_BAR_SEPARATOR_WIDTH : TOP_BAR_BUTTON_SIZE;
+        this.topBarActions.prepend(new UIRenderable(this::renderSaveFlash));
     }
 
     /**
@@ -680,30 +671,6 @@ public abstract class UIDataDashboardPanel <T extends ValueGroup> extends UICRUD
 
         this.topBarIcon(this.openOverlay, UIKeys.PANELS_KEYS_OPEN_DATA_MANAGER);
         this.topBarIcon(this.saveIcon, UIKeys.GENERAL_SAVE);
-    }
-
-    private void renderTopBarActions(UIContext context)
-    {
-        if (this.topBarActions == null || !this.topBarActions.isVisible())
-        {
-            return;
-        }
-
-        this.renderTopBarSeparator(context, this.topBarSeparator);
-        this.renderSaveFlash(context);
-    }
-
-    protected void renderTopBarSeparator(UIContext context, UIElement separator)
-    {
-        if (separator == null || !separator.isVisible())
-        {
-            return;
-        }
-
-        Area area = separator.area;
-        int x = area.mx();
-
-        context.batcher.box(x, area.y + 3, x + 1, area.ey() - 3, BBSColors.a100());
     }
 
     /**
@@ -848,17 +815,6 @@ public abstract class UIDataDashboardPanel <T extends ValueGroup> extends UICRUD
     @Override
     public void render(UIContext context)
     {
-        if (this.data == null)
-        {
-            double ticks = context.getTickTransition() % 15D;
-            double factor = Math.abs(ticks / 15D * 2 - 1F);
-
-            int x = this.openOverlay.area.x - 10 + (int) Interpolations.SINE_INOUT.interpolate(-10, 0, factor);
-            int y = this.openOverlay.area.my();
-
-            context.batcher.icon(Icons.ARROW_RIGHT, x, y, 0.5F, 0.5F);
-        }
-
         super.render(context);
 
         if (!this.editor.isEnabled() && this.data != null)

@@ -39,21 +39,9 @@ public class UIDashboardPanel extends UIElement
      */
     protected void setupTopBarActions(UIElement... elements)
     {
-        int width = 0;
-
-        for (UIElement element : elements)
-        {
-            width += this.getTopBarActionWidth(element);
-        }
-
         this.topBarActions = new UIElement();
-        this.topBarActions.relative(this.dashboard.getPanels().taskBar).x(1F).y(0.5F).anchor(1F, 0.5F).wh(width, TOP_BAR_BUTTON_SIZE).row(0).resize();
+        this.topBarActions.relative(this.dashboard.getPanels().taskBar).x(1F).y(0.5F).anchor(1F, 0.5F).h(TOP_BAR_BUTTON_SIZE).row(0).resize();
         this.topBarActions.add(elements);
-    }
-
-    protected int getTopBarActionWidth(UIElement element)
-    {
-        return TOP_BAR_BUTTON_SIZE;
     }
 
     /**

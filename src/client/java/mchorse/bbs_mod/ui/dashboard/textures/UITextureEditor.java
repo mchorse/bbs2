@@ -9,14 +9,17 @@ import mchorse.bbs_mod.ui.dashboard.textures.data.Document;
 import mchorse.bbs_mod.ui.dashboard.textures.undo.PixelsUndo;
 import mchorse.bbs_mod.ui.framework.UIContext;
 import mchorse.bbs_mod.ui.framework.elements.overlay.UIOverlay;
+import mchorse.bbs_mod.ui.utils.Area;
 import mchorse.bbs_mod.utils.MathUtils;
 import mchorse.bbs_mod.utils.PNGEncoder;
 import mchorse.bbs_mod.utils.colors.Color;
+import mchorse.bbs_mod.utils.colors.Colors;
 import mchorse.bbs_mod.utils.resources.Pixels;
 import org.joml.Vector2i;
 
 import java.io.File;
 import java.util.ArrayDeque;
+import java.util.BitSet;
 import java.util.Deque;
 import java.util.function.Consumer;
 
@@ -26,6 +29,11 @@ public class UITextureEditor extends UIPixelsEditor
 
     private Consumer<Link> saveCallback;
     private Consumer<Link> renameCallback;
+    private Runnable changedCallback = () -> {};
+    private Runnable paletteChangedCallback = () -> {};
+    private Consumer<Vector2i> analyzerSelectionCallback;
+    private Texture analyzerOverlay;
+    private float analyzerDarkness;
 
     public UITextureEditor()
     {
@@ -90,15 +98,21 @@ public class UITextureEditor extends UIPixelsEditor
         {
             return;
         }
-        UIResizeTextureOverlayPanel overlayPanel = new UIResizeTextureOverlayPanel(this.w, this.h, (size) ->
+        UIResizeTextureOverlayPanel overlayPanel = new UIResizeTextureOverlayPanel(this.w, this.h, (size, scale) ->
         {
-            boolean editing = this.isEditing();
             int newW = MathUtils.clamp(size.x, 1, 4096);
             int newH = MathUtils.clamp(size.y, 1, 4096);
 
-            this.setSize(newW, newH);
-            this.setDirty(true);
-            this.setEditing(editing);
+            if (newW == this.w && newH == this.h)
+            {
+                return;
+            }
+
+            this.recordLayerChange(null, () ->
+            {
+                this.setSize(newW, newH, scale);
+                this.setDirty(true);
+            });
         });
 
         UIOverlay.addOverlay(this.getContext(), overlayPanel);
@@ -159,6 +173,66 @@ public class UITextureEditor extends UIPixelsEditor
     public void setDirty(boolean dirty)
     {
         this.dirty = dirty;
+
+        if (dirty)
+        {
+            this.changedCallback.run();
+        }
+    }
+
+    public void changedCallback(Runnable callback)
+    {
+        this.changedCallback = callback;
+    }
+
+    public void paletteChangedCallback(Runnable callback)
+    {
+        this.paletteChangedCallback = callback;
+    }
+
+    public void analyzerSelectionCallback(Consumer<Vector2i> callback)
+    {
+        this.analyzerSelectionCallback = callback;
+    }
+
+    @Override
+    public boolean subMouseClicked(UIContext context)
+    {
+        if (this.analyzerSelectionCallback != null && context.mouseButton == 0 && Window.isCtrlPressed() && this.area.isInside(context))
+        {
+            this.finishStroke();
+            this.analyzerSelectionCallback.accept(this.getHoverPixel(context.mouseX, context.mouseY));
+
+            return true;
+        }
+
+        return super.subMouseClicked(context);
+    }
+
+    @Override
+    protected void paletteWasChanged()
+    {
+        this.dirty = true;
+        this.paletteChangedCallback.run();
+    }
+
+    public void setAnalyzerOverlay(Texture texture, float darkness)
+    {
+        this.analyzerOverlay = texture;
+        this.analyzerDarkness = darkness;
+    }
+
+    @Override
+    protected void renderCanvasOverlay(UIContext context)
+    {
+        if (this.analyzerOverlay != null && this.analyzerDarkness > 0)
+        {
+            int x = -this.w / 2;
+            int y = -this.h / 2;
+            Area area = this.calculate(x, y, x + this.w, y + this.h);
+
+            context.batcher.fullTexturedBox(this.analyzerOverlay, Colors.setA(Colors.WHITE, this.analyzerDarkness), area.x, area.y, area.w, area.h);
+        }
     }
 
     @Override
@@ -180,6 +254,16 @@ public class UITextureEditor extends UIPixelsEditor
 
     public void fillColor(Vector2i pixel, Color color, boolean colorReplace)
     {
+        this.fillColor(pixel, color, colorReplace, null);
+    }
+
+    public void fillColor(Vector2i pixel, Color color, boolean colorReplace, BitSet mask)
+    {
+        if (!this.isEditing() || this.getPixels() == null || this.undoManager == null)
+        {
+            return;
+        }
+
         /* pixel is in document space; the active layer's buffer is shifted by its move-tool offset,
          * so subtract the offset to index the layer and add it back for document-space checks. */
         int ox = this.getActiveOffsetX();
@@ -188,6 +272,12 @@ public class UITextureEditor extends UIPixelsEditor
         PixelsUndo pixelsUndo = new PixelsUndo();
         pixelsUndo.layerIndex = this.document == null ? -1 : this.document.activeLayerIndex;
         Pixels pixels = this.getPixels();
+
+        if (pixel.x < ox || pixel.y < oy || pixel.x - ox >= pixels.width || pixel.y - oy >= pixels.height)
+        {
+            return;
+        }
+
         Color target = pixels.getColor(pixel.x - ox, pixel.y - oy);
 
         if (target == null)
@@ -203,7 +293,7 @@ public class UITextureEditor extends UIPixelsEditor
             {
                 for (int y = 0; y < pixels.height; y++)
                 {
-                    if (!this.isInsideSelection(x + ox, y + oy))
+                    if (!this.isInsideFillRegion(x + ox, y + oy, mask))
                     {
                         continue;
                     }
@@ -212,35 +302,99 @@ public class UITextureEditor extends UIPixelsEditor
 
                     if (current.getARGBColor() == target.getARGBColor())
                     {
-                        if (this.isAlphaLockEnabled() && current.a <= 0F)
-                        {
-                            continue;
-                        }
-
-                        Color c = color;
-                        if (this.isAlphaLockEnabled())
-                        {
-                            c = color.copy();
-                            c.a = current.a;
-                        }
-
-                        pixelsUndo.setColor(pixels, x, y, c);
+                        this.fillPixel(pixelsUndo, pixels, x, y, color);
                     }
                 }
             }
         }
         else
         {
-            this.floodFill(pixelsUndo, pixels, pixel.x - ox, pixel.y - oy, target.getARGBColor(), color.getARGBColor(), ox, oy);
+            this.floodFill(pixelsUndo, pixels, pixel.x - ox, pixel.y - oy, target.getARGBColor(), color.getARGBColor(), ox, oy, mask);
         }
 
-        this.undoManager.pushUndo(pixelsUndo);
-        this.updateTexture();
+        this.finishFill(pixelsUndo);
     }
 
-    private void floodFill(PixelsUndo undo, Pixels pixels, int x, int y, int targetColor, int replacementColor, int ox, int oy)
+    public void fillRegion(BitSet mask)
     {
-        if (targetColor == replacementColor)
+        if (!this.isEditing() || this.getPixels() == null || this.undoManager == null)
+        {
+            return;
+        }
+
+        PixelsUndo undo = new PixelsUndo();
+        undo.layerIndex = this.document == null ? -1 : this.document.activeLayerIndex;
+        Pixels pixels = this.getPixels();
+        Color color = this.getActiveDrawColor();
+        int ox = this.getActiveOffsetX();
+        int oy = this.getActiveOffsetY();
+
+        for (int index = mask.nextSetBit(0); index >= 0 && index < this.w * this.h; index = mask.nextSetBit(index + 1))
+        {
+            int x = index % this.w;
+            int y = index / this.w;
+
+            if (this.isInsideSelection(x, y))
+            {
+                this.fillPixel(undo, pixels, x - ox, y - oy, color);
+            }
+        }
+
+        this.finishFill(undo);
+    }
+
+    private boolean isInsideFillRegion(int x, int y, BitSet mask)
+    {
+        return this.isInsideSelection(x, y)
+            && (mask == null || x >= 0 && y >= 0 && x < this.w && y < this.h && mask.get(y * this.w + x));
+    }
+
+    private void fillPixel(PixelsUndo undo, Pixels pixels, int x, int y, Color color)
+    {
+        if (x < 0 || y < 0 || x >= pixels.width || y >= pixels.height)
+        {
+            return;
+        }
+
+        Color current = pixels.getColor(x, y);
+
+        if (current == null || this.isAlphaLockEnabled() && current.a <= 0F)
+        {
+            return;
+        }
+
+        if (this.isAlphaLockEnabled())
+        {
+            color = color.copy();
+            color.a = current.a;
+        }
+
+        if (current.getARGBColor() != color.getARGBColor())
+        {
+            undo.setColor(pixels, x, y, color);
+        }
+    }
+
+    private void finishFill(PixelsUndo undo)
+    {
+        if (!undo.pixels.isEmpty())
+        {
+            this.undoManager.pushUndo(undo);
+            this.updateTexture();
+            this.wasChanged();
+        }
+    }
+
+    private void floodFill(PixelsUndo undo, Pixels pixels, int x, int y, int targetColor, int replacementColor, int ox, int oy, BitSet mask)
+    {
+        Color color = new Color().set(replacementColor, true);
+
+        if (this.isAlphaLockEnabled())
+        {
+            color.a = (targetColor >>> 24) / 255F;
+        }
+
+        if (targetColor == color.getARGBColor())
         {
             return;
         }
@@ -259,7 +413,7 @@ public class UITextureEditor extends UIPixelsEditor
                 continue;
             }
 
-            if (!this.isInsideSelection(px + ox, py + oy))
+            if (!this.isInsideFillRegion(px + ox, py + oy, mask))
             {
                 continue;
             }
@@ -275,13 +429,7 @@ public class UITextureEditor extends UIPixelsEditor
                 continue;
             }
 
-            Color c = new Color().set(replacementColor, true);
-            if (this.isAlphaLockEnabled())
-            {
-                c.a = current.a;
-            }
-
-            undo.setColor(pixels, px, py, c);
+            undo.setColor(pixels, px, py, color);
 
             queue.add(new Vector2i(px + 1, py));
             queue.add(new Vector2i(px - 1, py));
@@ -316,6 +464,7 @@ public class UITextureEditor extends UIPixelsEditor
         try
         {
             PNGEncoder.writeToFile(pixels, file);
+            this.document.write(Document.datFile(file));
 
             this.setDirty(false);
 
@@ -328,10 +477,6 @@ public class UITextureEditor extends UIPixelsEditor
                     this.renameCallback.accept(link);
                 }
             }
-
-            /* Persist the editable document (layers, opacity, etc.) next to the texture as
-             * NAME_INCLUDING_EXTENSION.dat so re-opening restores the full layer stack. */
-            this.document.write(Document.datFile(file));
 
             if (this.saveCallback != null)
             {
@@ -368,6 +513,7 @@ public class UITextureEditor extends UIPixelsEditor
 
         this.setDirty(false);
         this.setEditing(true);
+        this.changedCallback.run();
     }
 
     @Override

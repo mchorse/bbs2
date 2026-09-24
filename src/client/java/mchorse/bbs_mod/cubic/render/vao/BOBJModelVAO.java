@@ -3,6 +3,7 @@ package mchorse.bbs_mod.cubic.render.vao;
 import mchorse.bbs_mod.bobj.BOBJArmature;
 import mchorse.bbs_mod.bobj.BOBJLoader;
 import mchorse.bbs_mod.client.BBSRendering;
+import mchorse.bbs_mod.cubic.render.IModelRenderPass;
 import mchorse.bbs_mod.ui.framework.elements.utils.StencilMap;
 import mchorse.bbs_mod.utils.joml.Matrices;
 import net.minecraft.client.gl.ShaderProgram;
@@ -12,6 +13,8 @@ import org.joml.Vector3f;
 import org.joml.Vector4f;
 import org.lwjgl.opengl.GL15;
 import org.lwjgl.opengl.GL30;
+
+import java.util.Arrays;
 
 public class BOBJModelVAO
 {
@@ -33,6 +36,7 @@ public class BOBJModelVAO
     private float[] tmpNormals;
     private int[] tmpLight;
     private float[] tmpTangents;
+    private boolean[] hiddenTriangles;
 
     public BOBJModelVAO(BOBJLoader.CompiledData data)
     {
@@ -65,6 +69,7 @@ public class BOBJModelVAO
         this.tmpNormals = new float[this.data.normData.length];
         this.tmpLight = new int[this.data.posData.length];
         this.tmpTangents = new float[this.count * 4];
+        this.hiddenTriangles = new boolean[this.count / 3];
 
         GL30.glBindBuffer(GL30.GL_ARRAY_BUFFER, this.vertexBuffer);
         GL30.glBufferData(GL30.GL_ARRAY_BUFFER, this.data.posData, GL30.GL_DYNAMIC_DRAW);
@@ -113,6 +118,16 @@ public class BOBJModelVAO
      */
     public void updateMesh(StencilMap stencilMap)
     {
+        this.updateMesh(stencilMap, null);
+    }
+
+    public void updateMesh(StencilMap stencilMap, IModelRenderPass pass)
+    {
+        if (pass != null)
+        {
+            Arrays.fill(this.hiddenTriangles, false);
+        }
+
         Vector4f sum = new Vector4f();
         Vector4f result = new Vector4f(0F, 0F, 0F, 0F);
         Vector3f sumNormal = new Vector3f();
@@ -178,6 +193,11 @@ public class BOBJModelVAO
             result.set(0F, 0F, 0F, 0F);
             resultNormal.set(0F, 0F, 0F);
 
+            if (pass != null && lightBone >= 0 && !pass.isVisible(this.armature.orderedBones.get(lightBone)))
+            {
+                this.hiddenTriangles[i / 3] = true;
+            }
+
             if (stencilMap != null)
             {
                 this.tmpLight[i * 2] = Math.max(0, stencilMap.increment ? lightBone : 0);
@@ -186,6 +206,17 @@ public class BOBJModelVAO
         }
 
         this.processData(newVertices, newNormals);
+
+        if (pass != null)
+        {
+            for (int i = 0; i < this.hiddenTriangles.length; i++)
+            {
+                if (this.hiddenTriangles[i])
+                {
+                    Arrays.fill(newVertices, i * 9, i * 9 + 9, 0F);
+                }
+            }
+        }
 
         GL15.glBindBuffer(GL15.GL_ARRAY_BUFFER, this.vertexBuffer);
         GL15.glBufferData(GL15.GL_ARRAY_BUFFER, newVertices, GL15.GL_DYNAMIC_DRAW);

@@ -175,7 +175,7 @@ public class UIModelFormPanel extends UIFormPanel<ModelForm>
 
         if (picker != null && modelId != null && !modelId.isEmpty())
         {
-            picker.withModelPreview(modelId);
+            picker.withModelPreview(modelId, material);
         }
     }
 

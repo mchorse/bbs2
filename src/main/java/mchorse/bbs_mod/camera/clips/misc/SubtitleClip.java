@@ -1,10 +1,12 @@
 package mchorse.bbs_mod.camera.clips.misc;
 
 import mchorse.bbs_mod.camera.clips.CameraClip;
+import mchorse.bbs_mod.camera.clips.IPlaceableClip;
+import mchorse.bbs_mod.camera.data.Placement;
 import mchorse.bbs_mod.camera.data.Position;
 import mchorse.bbs_mod.settings.values.core.ValueColor;
 import mchorse.bbs_mod.settings.values.core.ValueLink;
-import mchorse.bbs_mod.settings.values.core.ValueTransform;
+import mchorse.bbs_mod.settings.values.core.ValuePlacement;
 import mchorse.bbs_mod.settings.values.numeric.ValueBoolean;
 import mchorse.bbs_mod.settings.values.numeric.ValueFloat;
 import mchorse.bbs_mod.settings.values.numeric.ValueInt;
@@ -12,24 +14,18 @@ import mchorse.bbs_mod.utils.clips.Clip;
 import mchorse.bbs_mod.utils.clips.ClipContext;
 import mchorse.bbs_mod.utils.colors.Color;
 import mchorse.bbs_mod.utils.colors.Colors;
-import mchorse.bbs_mod.utils.pose.Transform;
 
-public class SubtitleClip extends CameraClip
+public class SubtitleClip extends CameraClip implements IPlaceableClip
 {
-    public ValueInt x = new ValueInt("x", 0);
-    public ValueInt y = new ValueInt("y", 0);
-    public ValueFloat size = new ValueFloat("size", 10F);
-    public ValueFloat anchorX = new ValueFloat("anchorX", 0.5F);
-    public ValueFloat anchorY = new ValueFloat("anchorY", 0.5F);
+    public static final float DEFAULT_SCALE = 20F;
+
+    public ValuePlacement placement = new ValuePlacement("placement", new Placement(DEFAULT_SCALE));
     public ValueColor color = new ValueColor("color", Color.white());
     public ValueBoolean textShadow = new ValueBoolean("textShadow", true);
-    public ValueFloat windowX = new ValueFloat("windowX", 0.5F);
-    public ValueFloat windowY = new ValueFloat("windowY", 0.5F);
     public ValueColor background = new ValueColor("background", new Color(0F, 0F, 0F, 0F));
     public ValueFloat backgroundOffset = new ValueFloat("backgroundOffset", 2F);
     public ValueFloat shadow = new ValueFloat("shadow", 0F);
     public ValueBoolean shadowOpaque = new ValueBoolean("shadowOpaque", false);
-    public ValueTransform transform = new ValueTransform("transform", new Transform());
     public ValueInt lineHeight = new ValueInt("lineHeight", 12);
     public ValueInt maxWidth = new ValueInt("maxWidth", 0);
     public ValueLink image = new ValueLink("image", null);
@@ -40,25 +36,30 @@ public class SubtitleClip extends CameraClip
 
     public SubtitleClip()
     {
-        this.add(this.x);
-        this.add(this.y);
-        this.add(this.size);
-        this.add(this.anchorX);
-        this.add(this.anchorY);
+        this.add(this.placement);
         this.add(this.color);
         this.add(this.textShadow);
-        this.add(this.windowX);
-        this.add(this.windowY);
         this.add(this.background);
         this.add(this.backgroundOffset);
         this.add(this.shadow);
         this.add(this.shadowOpaque);
-        this.add(this.transform);
         this.add(this.lineHeight);
         this.add(this.maxWidth);
         this.add(this.image);
         this.add(this.imageRight);
         this.add(this.imageScale);
+    }
+
+    @Override
+    public ValuePlacement getPlacement()
+    {
+        return this.placement;
+    }
+
+    @Override
+    public OverlayBox getOverlayBox()
+    {
+        return this.subtitle.box;
     }
 
     @Override
@@ -68,10 +69,8 @@ public class SubtitleClip extends CameraClip
         Color color = this.color.get();
         int argb = Colors.setA(color.getARGBColor(), factor * color.a);
 
-        this.subtitle.update(this.title.get(), this.x.get(), this.y.get(), this.size.get(), this.anchorX.get(), this.anchorY.get(), argb, this.textShadow.get());
-        this.subtitle.updateWindow(this.windowX.get(), this.windowY.get());
+        this.subtitle.update(this.title.get(), this.placement.get(), argb, this.textShadow.get());
         this.subtitle.updateBackground(this.background.get().getARGBColor(), this.backgroundOffset.get(), this.shadow.get(), this.shadowOpaque.get());
-        this.subtitle.updateTransform(this.transform.get());
         this.subtitle.updateConstraints(this.lineHeight.get(), this.maxWidth.get());
         this.subtitle.updateImage(this.image.get(), this.imageRight.get(), this.imageScale.get());
         Overlay.get(context).add(this.subtitle);

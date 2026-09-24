@@ -25,4 +25,8 @@ public interface IManager <T extends IDataSerializable>
     public boolean delete(String name);
 
     public Collection<String> getKeys();
+
+    public Collection<String> getBackupKeys(String id);
+
+    public T loadBackup(String id, String backup);
 }

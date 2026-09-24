@@ -2,6 +2,7 @@ package mchorse.bbs_mod.ui.framework;
 
 import mchorse.bbs_mod.BBSModClient;
 import mchorse.bbs_mod.client.BBSRendering;
+import mchorse.bbs_mod.graphics.window.Window;
 import mchorse.bbs_mod.importers.IImportPathProvider;
 import mchorse.bbs_mod.importers.ImporterContext;
 import mchorse.bbs_mod.importers.Importers;
@@ -98,6 +99,8 @@ public class UIScreen extends Screen implements IFileDropListener
     @Override
     public void removed()
     {
+        Window.resetCursor();
+
         MinecraftClient.getInstance().options.getGuiScale().setValue(this.lastGuiScale);
         MinecraftClient.getInstance().onResolutionChanged();
 

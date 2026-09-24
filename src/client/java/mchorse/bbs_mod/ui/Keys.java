@@ -89,6 +89,8 @@ public class Keys
     public static final KeyCombo FORMS_TOGGLE_BODY_PART_GIZMO = new KeyCombo("toggle_body_part_gizmo", UIKeys.FORMS_EDITOR_BODY_PART_GIZMO, GLFW.GLFW_KEY_Q, GLFW.GLFW_KEY_LEFT_CONTROL).categoryKey("forms");
 
     /* Pixel editor */
+    public static final KeyCombo PIXEL_ALPHA_LOCK = new KeyCombo("alpha_lock", UIKeys.TEXTURES_ALPHA_LOCK, GLFW.GLFW_KEY_T).categoryKey("pixels");
+    public static final KeyCombo PIXEL_MIRROR = new KeyCombo("mirror", UIKeys.TEXTURES_MODEL_MIRROR, GLFW.GLFW_KEY_F, GLFW.GLFW_KEY_LEFT_SHIFT).categoryKey("pixels");
     public static final KeyCombo PIXEL_SWAP = new KeyCombo("swap", UIKeys.TEXTURES_KEYS_SWAP, GLFW.GLFW_KEY_X).categoryKey("pixels");
     public static final KeyCombo PIXEL_TOOL_BRUSH = new KeyCombo("tool_brush", UIKeys.TEXTURES_KEYS_TOOL_BRUSH, GLFW.GLFW_KEY_B).categoryKey("pixels");
     public static final KeyCombo PIXEL_TOOL_ERASER = new KeyCombo("tool_eraser", UIKeys.TEXTURES_KEYS_TOOL_ERASER, GLFW.GLFW_KEY_E).categoryKey("pixels");
@@ -100,6 +102,9 @@ public class Keys
     public static final KeyCombo PIXEL_BRUSH_DEC = new KeyCombo("brush_dec", UIKeys.TEXTURES_KEYS_BRUSH_DEC, GLFW.GLFW_KEY_LEFT_BRACKET).repeatable().categoryKey("pixels");
     public static final KeyCombo PIXEL_BRUSH_INC = new KeyCombo("brush_inc", UIKeys.TEXTURES_KEYS_BRUSH_INC, GLFW.GLFW_KEY_RIGHT_BRACKET).repeatable().categoryKey("pixels");
     public static final KeyCombo PIXEL_VIEW_ALL = new KeyCombo("view_all", UIKeys.TEXTURES_KEYS_VIEW_ALL, GLFW.GLFW_KEY_HOME).categoryKey("pixels");
+    public static final KeyCombo PIXEL_MODEL_HIDE = new KeyCombo("model_hide", UIKeys.TEXTURES_KEYS_MODEL_HIDE, -GLFW.GLFW_MOUSE_BUTTON_4).categoryKey("pixels");
+    public static final KeyCombo PIXEL_MODEL_ISOLATE = new KeyCombo("model_isolate", UIKeys.TEXTURES_KEYS_MODEL_ISOLATE, -GLFW.GLFW_MOUSE_BUTTON_5).categoryKey("pixels");
+    public static final KeyCombo PIXEL_MODEL_SHOW_ALL = new KeyCombo("model_show_all", UIKeys.TEXTURES_MODEL_SHOW_ALL, GLFW.GLFW_KEY_H, GLFW.GLFW_KEY_LEFT_ALT).categoryKey("pixels");
 
     /* Keyframes */
     public static final KeyCombo KEYFRAMES_MAXIMIZE = new KeyCombo("maximize", UIKeys.KEYFRAMES_CONTEXT_MAXIMIZE, GLFW.GLFW_KEY_HOME).categoryKey("keyframes");

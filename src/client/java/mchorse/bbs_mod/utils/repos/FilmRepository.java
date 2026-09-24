@@ -172,4 +172,66 @@ public class FilmRepository implements IRepository<Film>
             }
         });
     }
+
+    @Override
+    public void requestBackupKeys(String id, Consumer<Collection<String>> callback)
+    {
+        MapType mapType = new MapType();
+
+        mapType.putString("id", id);
+
+        ClientNetwork.sendManagerData(RepositoryOperation.BACKUP_KEYS, mapType, (data) ->
+        {
+            if (!data.isList())
+            {
+                return;
+            }
+
+            List<String> list = new ArrayList<>();
+
+            for (BaseType element : data.asList())
+            {
+                list.add(element.asString());
+            }
+
+            callback.accept(list);
+        });
+    }
+
+    @Override
+    public void loadBackup(String id, String backup, Consumer<Film> callback)
+    {
+        MapType mapType = new MapType();
+
+        mapType.putString("id", id);
+        mapType.putString("backup", backup);
+
+        ClientNetwork.sendManagerData(RepositoryOperation.BACKUP_LOAD, mapType, (data) ->
+        {
+            if (data.isMap())
+            {
+                try
+                {
+                    callback.accept(this.create(id, data.asMap()));
+                }
+                catch (UnsupportedFilmFormatException e)
+                {
+                    UIBaseMenu menu = UIScreen.getCurrentMenu();
+
+                    if (menu != null)
+                    {
+                        IKey message = e.isLegacy()
+                            ? UIKeys.FILM_FORMAT_LEGACY.format(id)
+                            : UIKeys.FILM_FORMAT_NEWER.format(id);
+
+                        UIOverlay.addOverlay(menu.context, new UIMessageOverlayPanel(UIKeys.GENERAL_ERROR, message));
+                    }
+                }
+            }
+            else
+            {
+                callback.accept(null);
+            }
+        });
+    }
 }

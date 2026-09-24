@@ -43,10 +43,12 @@ public class BBSSettings
 	public static ValueBoolean freezeModels;
 	public static ValueBoolean cacheFormThumbnails;
 	public static ValueBoolean disableSmartCulling;
+	public static ValueBoolean fixCoreShaderOpacity;
 	public static ValueBoolean morphingFocusSearch;
 	public static ValueFloat axesScale;
 	public static ValueFloat axesThickness;
 	public static ValueBoolean axesKeepScreenSize;
+	public static ValueFloat gizmoOpacity;
 	public static ValueGizmoElements gizmoElements;
 	public static ValueInt rotate3dSphereMode;
 	public static ValueBoolean hideInactiveHandles;
@@ -110,6 +112,7 @@ public class BBSSettings
 	public static ValueFloat editorCameraAngleSpeed;
 	public static ValueInt duration;
 	public static ValueBoolean editorLoop;
+	public static ValueBoolean anchorKeepTransform;
 	public static ValueInt editorJump;
 	public static ValueInt editorGuidesColor;
 	public static ValueBoolean editorRuleOfThirds;
@@ -220,6 +223,7 @@ public class BBSSettings
 		freezeModels = builder.getBoolean("freeze_models", true);
 		cacheFormThumbnails = builder.getBoolean("cache_form_thumbnails", true);
 		disableSmartCulling = builder.getBoolean("disable_smart_culling", false);
+		fixCoreShaderOpacity = builder.getBoolean("fix_core_shader_opacity", false);
 		morphingFocusSearch = builder.getBoolean("morphing_focus_search", false);
 		uniformScale = builder.getBoolean("uniform_scale", false);
 		clickSound = builder.getBoolean("click_sound", false);
@@ -244,6 +248,7 @@ public class BBSSettings
 
 		builder.category("transformation", Icons.SCALE);
 		gizmos = builder.getBoolean("gizmos", true);
+		gizmoOpacity = builder.getFloat("gizmo_opacity", 1F, 0.1F, 1F);
 		axesScale = builder.getFloat("axes_scale", 1.5F, 0F, 10F);
 		axesThickness = builder.getFloat("axes_thickness", 0.6F, 0.25F, 3F);
 		axesKeepScreenSize = builder.getBoolean("axes_keep_screen_size", true);
@@ -327,6 +332,7 @@ public class BBSSettings
 		editorClipPreview = builder.getBoolean("clip_preview", true);
 
 		builder.category("film_editor", Icons.FILM);
+		anchorKeepTransform = builder.getBoolean("anchor_keep_transform", true);
 		editorJump = builder.getInt("jump", 5, 1, 1000);
 		editorLoop = builder.getBoolean("loop", false);
 		editorTimelineGrid = builder.getBoolean("timeline_grid", false);

@@ -15,38 +15,25 @@ import mchorse.bbs_mod.utils.colors.Color;
 import mchorse.bbs_mod.utils.resources.Pixels;
 
 import java.io.File;
+import java.io.IOException;
 import java.util.ArrayList;
 import java.util.List;
 
-/**
- * Editable texture document: the model the texture painter edits and persists.
- *
- * <p>It owns the layer stack (CPU {@link Pixels} plus their GPU {@link mchorse.bbs_mod.graphics.texture.Texture}
- * via {@link TextureLayer}), the active layer index and the canvas size. {@link UITextureEditor}
- * operates on a {@code Document} instead of holding the layers itself.</p>
- *
- * <p>A document is persisted next to its texture as {@code NAME_INCLUDING_EXTENSION.dat} (e.g.
- * {@code skin.png.dat}) through the BBS {@link mchorse.bbs_mod.data data library}: layer pixels are
- * stored as ARGB {@link IntArrayType} arrays, the rest as plain map entries. When a texture is
- * opened and no {@code .dat} exists, a single-layer document is built from the texture's pixels.</p>
- */
 public class Document implements IMapSerializable
 {
-    /** Runtime association with the texture file; not serialized (it is implied by the .dat location). */
     public Link link;
 
     public final List<TextureLayer> layers = new ArrayList<>();
+    public final ColorAnalysis colorAnalysis = new ColorAnalysis();
     public int activeLayerIndex = -1;
     public int width;
     public int height;
 
-    /** The {@code .dat} sidecar file for a given texture file (e.g. {@code skin.png} -> {@code skin.png.dat}). */
     public static File datFile(File textureFile)
     {
         return new File(textureFile.getParentFile(), textureFile.getName() + ".dat");
     }
 
-    /** Deserialize a document from its {@code .dat} sidecar, or {@code null} when it can't be read. */
     public static Document read(Link link, File file)
     {
         try
@@ -70,7 +57,6 @@ public class Document implements IMapSerializable
         return null;
     }
 
-    /** Build a fresh single-layer document from a texture's pixels (used when no {@code .dat} exists). */
     public static Document fromPixels(Link link, Pixels pixels)
     {
         Document document = new Document(link);
@@ -81,6 +67,31 @@ public class Document implements IMapSerializable
         document.activeLayerIndex = 0;
 
         return document;
+    }
+
+    private static int[] toARGB(Pixels pixels)
+    {
+        int count = pixels.getCount();
+        int[] argb = new int[count];
+
+        for (int i = 0; i < count; i++)
+        {
+            Color color = pixels.getColor(i);
+
+            argb[i] = color == null ? 0 : color.getARGBColor();
+        }
+
+        return argb;
+    }
+
+    private static int[] readARGB(BaseType type, int count)
+    {
+        if (type instanceof IntArrayType array && array.value.length >= count)
+        {
+            return array.value;
+        }
+
+        return new int[count];
     }
 
     public Document(Link link)
@@ -95,24 +106,49 @@ public class Document implements IMapSerializable
             : null;
     }
 
-    /** Resize every layer to {@code w}x{@code h}, preserving the existing content in the top-left. */
-    public void resize(int w, int h)
+    public void resize(int w, int h, boolean scale)
     {
-        this.width = w;
-        this.height = h;
+        if (this.width == w && this.height == h)
+        {
+            return;
+        }
 
         for (TextureLayer layer : this.layers)
         {
-            if (layer.pixels != null && (layer.pixels.width != w || layer.pixels.height != h))
+            if (layer.pixels != null)
             {
                 Pixels newPixels = Pixels.fromSize(w, h);
 
-                newPixels.draw(layer.pixels, 0, 0);
+                for (int y = 0; y < h; y++)
+                {
+                    int sy = (scale ? (int) ((long) y * this.height / h) : y) - layer.offsetY;
+
+                    if (sy < 0 || sy >= layer.pixels.height)
+                    {
+                        continue;
+                    }
+
+                    for (int x = 0; x < w; x++)
+                    {
+                        int sx = (scale ? (int) ((long) x * this.width / w) : x) - layer.offsetX;
+
+                        if (sx >= 0 && sx < layer.pixels.width)
+                        {
+                            newPixels.setColor(x, y, layer.pixels.getColor(sx, sy));
+                        }
+                    }
+                }
+
                 layer.pixels.delete();
                 layer.pixels = newPixels;
+                layer.offsetX = 0;
+                layer.offsetY = 0;
                 layer.updateTexture();
             }
         }
+
+        this.width = w;
+        this.height = h;
     }
 
     /**
@@ -213,24 +249,18 @@ public class Document implements IMapSerializable
 
         this.layers.clear();
         this.activeLayerIndex = -1;
+        this.colorAnalysis.invalidate();
     }
 
     /** Write this document to its {@code .dat} sidecar through the data library. */
-    public void write(File file)
+    public void write(File file) throws IOException
     {
-        try
+        if (file.getParentFile() != null)
         {
-            if (file.getParentFile() != null)
-            {
-                file.getParentFile().mkdirs();
-            }
+            file.getParentFile().mkdirs();
+        }
 
-            new DataGzipStorage(new DataFileStorage(file)).write(this.toData());
-        }
-        catch (Exception e)
-        {
-            e.printStackTrace();
-        }
+        new DataGzipStorage(new DataFileStorage(file)).write(this.toData());
     }
 
     @Override
@@ -257,6 +287,7 @@ public class Document implements IMapSerializable
         }
 
         data.put("layers", layersData);
+        data.put("palette", this.colorAnalysis.toData());
     }
 
     @Override
@@ -266,6 +297,7 @@ public class Document implements IMapSerializable
 
         this.width = data.getInt("width");
         this.height = data.getInt("height");
+        this.colorAnalysis.fromData(data.getMap("palette"));
 
         int count = this.width * this.height;
         ListType layersData = data.getList("layers");
@@ -296,30 +328,5 @@ public class Document implements IMapSerializable
         this.activeLayerIndex = this.layers.isEmpty()
             ? -1
             : MathUtils.clamp(data.getInt("active", 0), 0, this.layers.size() - 1);
-    }
-
-    private static int[] toARGB(Pixels pixels)
-    {
-        int count = pixels.getCount();
-        int[] argb = new int[count];
-
-        for (int i = 0; i < count; i++)
-        {
-            Color color = pixels.getColor(i);
-
-            argb[i] = color == null ? 0 : color.getARGBColor();
-        }
-
-        return argb;
-    }
-
-    private static int[] readARGB(BaseType type, int count)
-    {
-        if (type instanceof IntArrayType array && array.value.length >= count)
-        {
-            return array.value;
-        }
-
-        return new int[count];
     }
 }

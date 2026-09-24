@@ -6,6 +6,7 @@ import mchorse.bbs_mod.graphics.window.Window;
 import mchorse.bbs_mod.resources.Link;
 import mchorse.bbs_mod.ui.framework.UIContext;
 import mchorse.bbs_mod.ui.framework.elements.utils.FontRenderer;
+import mchorse.bbs_mod.ui.utils.icons.Icon;
 import mchorse.bbs_mod.ui.utils.icons.Icons;
 import mchorse.bbs_mod.utils.MathUtils;
 import mchorse.bbs_mod.utils.NaturalOrderComparator;
@@ -47,7 +48,7 @@ public class UIFileLinkList extends UIList<UIFileLinkList.FileLink>
             }
             else
             {
-                this.setPath(fileLink.link, !fileLink.title.equals(".."));
+                this.setPath(fileLink.link, !fileLink.isParent());
             }
         };
         this.fileCallback = fileCallback;
@@ -164,15 +165,7 @@ public class UIFileLinkList extends UIList<UIFileLinkList.FileLink>
             this.path = link;
 
             this.clear();
-
-            if (this.parentEntry)
-            {
-                FileLink parent = link.path.isEmpty()
-                    ? new FileLink("..", new Link("", ""), true)
-                    : new FileLink("..", new Link(link.source, StringUtils.parentPath(link.path)), true);
-
-                this.add(parent);
-            }
+            this.addParentEntry();
 
             for (Link l : links)
             {
@@ -183,6 +176,16 @@ public class UIFileLinkList extends UIList<UIFileLinkList.FileLink>
             }
 
             this.sort();
+        }
+    }
+
+    private void addParentEntry()
+    {
+        if (this.parentEntry && (this.flat || !this.path.source.isEmpty()))
+        {
+            Link parent = this.flat ? this.path : this.path.path.isEmpty() ? new Link("", "") : this.path.parent();
+
+            this.add(new FileLink("../", parent, true));
         }
     }
 
@@ -210,6 +213,7 @@ public class UIFileLinkList extends UIList<UIFileLinkList.FileLink>
         this.flat = true;
 
         this.clear();
+        this.addParentEntry();
 
         List<FileLink> result = new ArrayList<>();
 
@@ -252,10 +256,21 @@ public class UIFileLinkList extends UIList<UIFileLinkList.FileLink>
     }
 
     @Override
+    protected boolean matchesFilter(FileLink element, int index, String filter, String qwerty)
+    {
+        return element.isParent() || super.matchesFilter(element, index, filter, qwerty);
+    }
+
+    @Override
     protected boolean sortElements()
     {
         this.list.sort((a, b) ->
         {
+            if (a.isParent() != b.isParent())
+            {
+                return a.isParent() ? -1 : 1;
+            }
+
             if (a.folder != b.folder)
             {
                 return a.folder ? -1 : 1;
@@ -270,11 +285,11 @@ public class UIFileLinkList extends UIList<UIFileLinkList.FileLink>
     @Override
     protected void renderElementPart(UIContext context, FileLink element, int i, int x, int y, boolean hover, boolean selected)
     {
-        context.batcher.icon(element.folder ? Icons.FOLDER : Icons.IMAGE, Colors.setA(Colors.WHITE, hover ? 0.75F : 0.6F), x + 2, y);
+        context.batcher.icon(element.isParent() ? Icons.IN : element.folder ? Icons.FOLDER : Icons.IMAGE, Colors.setA(Colors.WHITE, hover ? 0.75F : 0.6F), x + 2, y);
         context.batcher.textShadow(element.title, x + 20, y + 4, hover ? Colors.HIGHLIGHT : Colors.WHITE);
 
         /* In flat search mode append the containing path after the filename, in a dimmer color */
-        if (this.flat && element.link != null)
+        if (this.flat && element.link != null && !element.isParent())
         {
             FontRenderer font = context.batcher.getFont();
             int nameW = font.getWidth(element.title);
@@ -296,12 +311,13 @@ public class UIFileLinkList extends UIList<UIFileLinkList.FileLink>
             /* Magnify the folder icon to fill the preview box with a scaled matrix (drawing it at its
              * native size), so it grows with the grid instead of tiling across the cell */
             MatrixStack matrices = context.batcher.getContext().getMatrices();
-            float scale = preview / (float) Icons.FOLDER.w;
+            Icon icon = element.isParent() ? Icons.IN : Icons.FOLDER;
+            float scale = preview / (float) icon.w;
 
             matrices.push();
             matrices.translate(boxX, boxY, 0F);
             matrices.scale(scale, scale, 1F);
-            context.batcher.icon(Icons.FOLDER, Colors.setA(Colors.WHITE, hover ? 0.9F : 0.7F), 0, 0);
+            context.batcher.icon(icon, Colors.setA(Colors.WHITE, hover ? 0.9F : 0.7F), 0, 0);
             matrices.pop();
         }
         else
@@ -347,6 +363,11 @@ public class UIFileLinkList extends UIList<UIFileLinkList.FileLink>
             this.title = title;
             this.link = link;
             this.folder = folder;
+        }
+
+        public boolean isParent()
+        {
+            return this.folder && this.title.equals("../");
         }
     }
 }

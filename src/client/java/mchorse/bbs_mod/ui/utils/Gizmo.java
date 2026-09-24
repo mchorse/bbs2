@@ -74,13 +74,17 @@ public class Gizmo
     /** Radius of the view-plane ring relative to the per-axis rings. */
     private final static float VIEW_RING_SCALE = 1.2F;
 
+    private static final float ROTATION_ARC_FRACTION = 0.6F;
+
     /** Move/scale handles shrink to nest inside the rotation rings when those are shown. */
     private final static float NESTED_INNER_SCALE = 0.6F;
 
     /** Half-size of the scale handle's end cube, in gizmo-local units (× axes scale × thickness).
      *  Based on scale/thickness rather than the per-pass line offset, so the cube is the same
      *  size in the visual and stencil passes and its hitbox matches the drawn cube exactly. */
-    private final static float SCALE_CUBE_HALF = 0.032F;
+    private final static float SCALE_CUBE_HALF = 0.0272F;
+
+    private static final float TRANSLATE_SCALE_GAP = 0.008F;
 
     /** Half-size of the screen-space (centre) translate cube, in gizmo-local units
      *  (× axes scale × thickness). Twice the translate bars' half-thickness (the visual
@@ -108,10 +112,13 @@ public class Gizmo
 
     /* VBO caching for rotation rings to save resources */
     private VertexBuffer rotateRingVbo;
+    private VertexBuffer rotateFrontRingVbo;
     private VertexBuffer rotateStencilRingVbo;
+    private VertexBuffer rotateFrontStencilRingVbo;
     private VertexBuffer rotateSphereVbo;
     private float lastScale = -1F;
     private float lastThickness = -1F;
+    private float lastArcFraction = -1F;
     /** World-space radius the sphere is drawn at, expressed in
      *  the local coordinate frame {@link #lastRenderMatrix} describes
      *  (i.e. already includes axesScale and the per-frame distanceScale).
@@ -144,6 +151,28 @@ public class Gizmo
      *  sets it via {@link #setViewportScale} before BOTH its visual and stencil
      *  pass so the drawn gizmo and its pick hitbox scale together. */
     private float viewportScale = 1F;
+
+    private static Vector3f handleFacing(Matrix4f modelView, boolean orthographic)
+    {
+        Vector3f toCamera = new Vector3f(0F, 0F, 1F);
+
+        if (!orthographic)
+        {
+            modelView.getTranslation(toCamera).negate();
+        }
+
+        modelView.get3x3(new Matrix3f()).transpose().transform(toCamera);
+
+        return toCamera.set(toCamera.x < 0F ? -1F : 1F, toCamera.y < 0F ? -1F : 1F, toCamera.z < 0F ? -1F : 1F);
+    }
+
+    /**
+     * Cached VBO draws must include the global model-view that carries the world camera.
+     */
+    private static Matrix4f modelView(MatrixStack stack)
+    {
+        return new Matrix4f(RenderSystem.getModelViewMatrix()).mul(stack.peek().getPositionMatrix());
+    }
 
     private Gizmo()
     {}
@@ -630,8 +659,17 @@ public class Gizmo
 
         RenderSystem.setShader(GameRenderer::getPositionColorProgram);
         RenderStates.depthAlways();
-        Draw.drawBuffer(builder);
+        this.drawGizmoBuffer(builder);
         RenderStates.depthLequal();
+    }
+
+    private void drawGizmoBuffer(BufferBuilder builder)
+    {
+        RenderSystem.enableBlend();
+        RenderSystem.defaultBlendFunc();
+        RenderSystem.setShaderColor(1F, 1F, 1F, BBSSettings.gizmoOpacity.get());
+        Draw.drawBuffer(builder);
+        RenderSystem.setShaderColor(1F, 1F, 1F, 1F);
     }
 
     private void updateVbos()
@@ -639,7 +677,7 @@ public class Gizmo
         float scale = BBSSettings.axesScale.get();
         float thickness = BBSSettings.axesThickness.get();
 
-        if (this.rotateRingVbo == null || scale != this.lastScale || thickness != this.lastThickness)
+        if (this.rotateRingVbo == null || this.rotateFrontRingVbo == null || scale != this.lastScale || thickness != this.lastThickness || ROTATION_ARC_FRACTION != this.lastArcFraction)
         {
             if (this.rotateRingVbo != null)
             {
@@ -648,8 +686,16 @@ public class Gizmo
                 this.rotateSphereVbo.close();
             }
 
+            if (this.rotateFrontRingVbo != null)
+            {
+                this.rotateFrontRingVbo.close();
+                this.rotateFrontStencilRingVbo.close();
+            }
+
             this.rotateRingVbo = new VertexBuffer(VertexBuffer.Usage.STATIC);
+            this.rotateFrontRingVbo = new VertexBuffer(VertexBuffer.Usage.STATIC);
             this.rotateStencilRingVbo = new VertexBuffer(VertexBuffer.Usage.STATIC);
+            this.rotateFrontStencilRingVbo = new VertexBuffer(VertexBuffer.Usage.STATIC);
             this.rotateSphereVbo = new VertexBuffer(VertexBuffer.Usage.STATIC);
 
 
@@ -657,6 +703,8 @@ public class Gizmo
             float thicknessRing = 0.02F * scale * thickness;
             float outlinePad = 0.015F * scale * thickness;
             float thicknessStencil = 0.05F * scale * thickness + outlinePad;
+            float arcSweep = 360F * ROTATION_ARC_FRACTION;
+            float arcStart = -arcSweep * 0.5F;
 
             BufferBuilder builder = Tessellator.getInstance().begin(VertexFormat.DrawMode.TRIANGLES, VertexFormats.POSITION_COLOR);
             Draw.arc3D(builder, new MatrixStack(), Axis.Y, radius, thicknessRing, 1F, 1F, 1F, 0F, 360F);
@@ -664,9 +712,19 @@ public class Gizmo
             this.rotateRingVbo.upload(builder.end());
 
             builder = Tessellator.getInstance().begin(VertexFormat.DrawMode.TRIANGLES, VertexFormats.POSITION_COLOR);
+            Draw.arc3D(builder, new MatrixStack(), Axis.Y, radius, thicknessRing, 1F, 1F, 1F, arcStart, arcSweep, true);
+            this.rotateFrontRingVbo.bind();
+            this.rotateFrontRingVbo.upload(builder.end());
+
+            builder = Tessellator.getInstance().begin(VertexFormat.DrawMode.TRIANGLES, VertexFormats.POSITION_COLOR);
             Draw.arc3D(builder, new MatrixStack(), Axis.Y, radius, thicknessStencil, 1F, 1F, 1F, 0F, 360F);
             this.rotateStencilRingVbo.bind();
             this.rotateStencilRingVbo.upload(builder.end());
+
+            builder = Tessellator.getInstance().begin(VertexFormat.DrawMode.TRIANGLES, VertexFormats.POSITION_COLOR);
+            Draw.arc3D(builder, new MatrixStack(), Axis.Y, radius, thicknessStencil, 1F, 1F, 1F, arcStart, arcSweep, true);
+            this.rotateFrontStencilRingVbo.bind();
+            this.rotateFrontStencilRingVbo.upload(builder.end());
 
             builder = Tessellator.getInstance().begin(VertexFormat.DrawMode.TRIANGLES, VertexFormats.POSITION_COLOR);
             Draw.sphere(builder, new MatrixStack(), radius, 24, 24, 1F, 1F, 1F, 1F);
@@ -677,17 +735,8 @@ public class Gizmo
 
             this.lastScale = scale;
             this.lastThickness = thickness;
+            this.lastArcFraction = ROTATION_ARC_FRACTION;
         }
-    }
-
-    /* Cached gizmo geometry is uploaded as VBOs, so unlike the immediate-mode
-     * handles (which inherit the global model-view) the cached draws must fold
-     * in {@link RenderSystem#getModelViewMatrix()} themselves. In the form editor
-     * that matrix is identity (the camera lives in the stack), but in the film
-     * editor it carries the world camera, so omitting it left the rings adrift. */
-    private static Matrix4f modelView(MatrixStack stack)
-    {
-        return new Matrix4f(RenderSystem.getModelViewMatrix()).mul(stack.peek().getPositionMatrix());
     }
 
     private void drawCachedRing(MatrixStack stack, VertexBuffer vbo, Axis axis, int color)
@@ -699,7 +748,7 @@ public class Gizmo
             alpha = 1F;
         }
 
-        this.drawCachedRing(stack, vbo, axis, Colors.getR(color), Colors.getG(color), Colors.getB(color), alpha);
+        this.drawCachedRing(stack, vbo, axis, Colors.getR(color), Colors.getG(color), Colors.getB(color), alpha * BBSSettings.gizmoOpacity.get());
     }
 
     private void drawCachedRing(MatrixStack stack, VertexBuffer vbo, Axis axis, float r, float g, float b, float a)
@@ -708,6 +757,23 @@ public class Gizmo
         
         if (axis == Axis.X) stack.multiply(RotationAxis.POSITIVE_Z.rotation(MathUtils.PI / 2F));
         if (axis == Axis.Z) stack.multiply(RotationAxis.POSITIVE_X.rotation(MathUtils.PI / 2F));
+
+        Matrix4f matrix = modelView(stack);
+        Vector3f toCamera = new Vector3f(0F, 0F, 1F);
+
+        if (Math.abs(RenderSystem.getProjectionMatrix().m33()) <= 1.0E-5F)
+        {
+            matrix.getTranslation(toCamera).negate();
+        }
+
+        matrix.get3x3(new Matrix3f()).transpose().transform(toCamera);
+
+        /* A face-on ring has no far half. */
+        if (toCamera.x * toCamera.x + toCamera.z * toCamera.z > toCamera.lengthSquared() * 1.0E-8F)
+        {
+            stack.multiply(RotationAxis.POSITIVE_Y.rotation((float) -Math.atan2(toCamera.z, toCamera.x)));
+            vbo = vbo == this.rotateRingVbo ? this.rotateFrontRingVbo : this.rotateFrontStencilRingVbo;
+        }
 
         RenderSystem.setShaderColor(r, g, b, a);
         vbo.bind();
@@ -847,8 +913,8 @@ public class Gizmo
                 builder.vertex(mat, x1, 0, z1).color(r, g, b, a);
             }
         }
-        
-        Draw.drawBuffer(builder);
+
+        this.drawGizmoBuffer(builder);
 
         float lineThickness = 0.005F * scale;
         builder = Tessellator.getInstance().begin(VertexFormat.DrawMode.TRIANGLES, VertexFormats.POSITION_COLOR);
@@ -879,7 +945,7 @@ public class Gizmo
         builder.vertex(mat, ex - p2.x, 0, ez - p2.z).color(r, g, b, 1F);
         builder.vertex(mat, ex + p2.x, 0, ez + p2.z).color(r, g, b, 1F);
 
-        Draw.drawBuffer(builder);
+        this.drawGizmoBuffer(builder);
 
         RenderSystem.enableCull();
         RenderStates.depthLequal();
@@ -976,6 +1042,8 @@ public class Gizmo
 
         this.updateVbos();
 
+        RenderSystem.enableBlend();
+        RenderSystem.defaultBlendFunc();
         RenderStates.depthAlways();
 
         if (showRings)
@@ -989,14 +1057,14 @@ public class Gizmo
         {
             int color = Colors.LIGHTEST_GRAY;
 
-            this.drawCachedRingBillboard(stack, this.rotateRingVbo, Colors.getR(color), Colors.getG(color), Colors.getB(color), Colors.getA(color));
+            this.drawCachedRingBillboard(stack, this.rotateRingVbo, Colors.getR(color), Colors.getG(color), Colors.getB(color), Colors.getA(color) * BBSSettings.gizmoOpacity.get());
         }
 
         if (showSphere && this.rotateSphereVbo != null && (active == null || active == Handle.TRACKBALL))
         {
             RenderSystem.enableBlend();
             RenderSystem.defaultBlendFunc();
-            RenderSystem.setShaderColor(1F, 1F, 1F, 0.12F);
+            RenderSystem.setShaderColor(1F, 1F, 1F, 0.12F * BBSSettings.gizmoOpacity.get());
             this.rotateSphereVbo.bind();
             this.rotateSphereVbo.draw(stack.peek().getPositionMatrix(), RenderSystem.getProjectionMatrix(), GameRenderer.getPositionColorProgram());
             VertexBuffer.unbind();
@@ -1009,6 +1077,30 @@ public class Gizmo
         }
 
         RenderStates.depthLequal();
+    }
+
+    private float getAxisBarLength(float axisSize, boolean separateHandles)
+    {
+        if (!separateHandles)
+        {
+            return axisSize;
+        }
+
+        float clearance = (SCALE_CUBE_HALF + TRANSLATE_SCALE_GAP) * BBSSettings.axesScale.get() * BBSSettings.axesThickness.get();
+
+        return Math.max(0F, axisSize - clearance);
+    }
+
+    private void drawFacingBox(BufferBuilder builder, MatrixStack stack, Vector3f facing, float x1, float y1, float z1, float x2, float y2, float z2, int color)
+    {
+        x1 *= facing.x;
+        x2 *= facing.x;
+        y1 *= facing.y;
+        y2 *= facing.y;
+        z1 *= facing.z;
+        z2 *= facing.z;
+
+        Draw.fillBox(builder, stack, Math.min(x1, x2), Math.min(y1, y2), Math.min(z1, z2), Math.max(x1, x2), Math.max(y1, y2), Math.max(z1, z2), color);
     }
 
     private void drawAxes(MatrixStack stack, float axisSize, float axisOffset)
@@ -1027,6 +1119,9 @@ public class Gizmo
         axisSize *= scale * this.innerScale();
         axisOffset *= scale * thickness;
 
+        float barLength = this.getAxisBarLength(axisSize, showMove && showScale);
+        Vector3f facing = handleFacing(modelView(stack), Math.abs(RenderSystem.getProjectionMatrix().m33()) > 1.0E-5F);
+
         boolean building = false;
         BufferBuilder builder = null;
 
@@ -1043,9 +1138,9 @@ public class Gizmo
             builder = Tessellator.getInstance().begin(VertexFormat.DrawMode.TRIANGLES, VertexFormats.POSITION_COLOR);
             building = true;
 
-            if (active == null || active == barX) Draw.fillBox(builder, stack, 0, -axisOffset, -axisOffset, axisSize, axisOffset, axisOffset, Colors.RED);
-            if (active == null || active == barY) Draw.fillBox(builder, stack, -axisOffset, 0, -axisOffset, axisOffset, axisSize, axisOffset, Colors.GREEN);
-            if (active == null || active == barZ) Draw.fillBox(builder, stack, -axisOffset, -axisOffset, 0, axisOffset, axisOffset, axisSize, Colors.BLUE);
+            if (active == null || active == barX) this.drawFacingBox(builder, stack, facing, 0, -axisOffset, -axisOffset, barLength, axisOffset, axisOffset, facing.x < 0F ? Colors.mulRGB(Colors.RED, 0.5F) : Colors.RED);
+            if (active == null || active == barY) this.drawFacingBox(builder, stack, facing, -axisOffset, 0, -axisOffset, axisOffset, barLength, axisOffset, facing.y < 0F ? Colors.mulRGB(Colors.GREEN, 0.5F) : Colors.GREEN);
+            if (active == null || active == barZ) this.drawFacingBox(builder, stack, facing, -axisOffset, -axisOffset, 0, axisOffset, axisOffset, barLength, facing.z < 0F ? Colors.mulRGB(Colors.BLUE, 0.5F) : Colors.BLUE);
         }
         if (active == null || active == Handle.SCREEN)
         {
@@ -1066,17 +1161,17 @@ public class Gizmo
             float planeEnd = planeStart + axisSize * 0.4F * thickness;
             float planeThickness = axisOffset * 0.5F;
 
-            if (active == null || active == planeXZ) Draw.fillBox(builder, stack, planeStart, -planeThickness, planeStart, planeEnd, planeThickness, planeEnd, Colors.PLANE_XZ);
-            if (active == null || active == planeXY) Draw.fillBox(builder, stack, planeStart, planeStart, -planeThickness, planeEnd, planeEnd, planeThickness, Colors.PLANE_XY);
-            if (active == null || active == planeZY) Draw.fillBox(builder, stack, -planeThickness, planeStart, planeStart, planeThickness, planeEnd, planeEnd, Colors.PLANE_ZY);
+            if (active == null || active == planeXZ) this.drawFacingBox(builder, stack, facing, planeStart, -planeThickness, planeStart, planeEnd, planeThickness, planeEnd, Colors.PLANE_XZ);
+            if (active == null || active == planeXY) this.drawFacingBox(builder, stack, facing, planeStart, planeStart, -planeThickness, planeEnd, planeEnd, planeThickness, Colors.PLANE_XY);
+            if (active == null || active == planeZY) this.drawFacingBox(builder, stack, facing, -planeThickness, planeStart, planeStart, planeThickness, planeEnd, planeEnd, Colors.PLANE_ZY);
 
             if (showScale)
             {
                 float cubeHalf = SCALE_CUBE_HALF * scale * thickness;
 
-                if (active == null || active == Handle.SCALE_X) Draw.fillBox(builder, stack, axisSize - cubeHalf, -cubeHalf, -cubeHalf, axisSize + cubeHalf, cubeHalf, cubeHalf, Colors.RED);
-                if (active == null || active == Handle.SCALE_Y) Draw.fillBox(builder, stack, -cubeHalf, axisSize - cubeHalf, -cubeHalf, cubeHalf, axisSize + cubeHalf, cubeHalf, Colors.GREEN);
-                if (active == null || active == Handle.SCALE_Z) Draw.fillBox(builder, stack, -cubeHalf, -cubeHalf, axisSize - cubeHalf, cubeHalf, cubeHalf, axisSize + cubeHalf, Colors.BLUE);
+                if (active == null || active == Handle.SCALE_X) this.drawFacingBox(builder, stack, facing, axisSize - cubeHalf, -cubeHalf, -cubeHalf, axisSize + cubeHalf, cubeHalf, cubeHalf, facing.x < 0F ? Colors.mulRGB(Colors.RED, 0.5F) : Colors.RED);
+                if (active == null || active == Handle.SCALE_Y) this.drawFacingBox(builder, stack, facing, -cubeHalf, axisSize - cubeHalf, -cubeHalf, cubeHalf, axisSize + cubeHalf, cubeHalf, facing.y < 0F ? Colors.mulRGB(Colors.GREEN, 0.5F) : Colors.GREEN);
+                if (active == null || active == Handle.SCALE_Z) this.drawFacingBox(builder, stack, facing, -cubeHalf, -cubeHalf, axisSize - cubeHalf, cubeHalf, cubeHalf, axisSize + cubeHalf, facing.z < 0F ? Colors.mulRGB(Colors.BLUE, 0.5F) : Colors.BLUE);
             }
         }
 
@@ -1097,7 +1192,7 @@ public class Gizmo
             RenderSystem.setShader(GameRenderer::getPositionColorProgram);
             RenderStates.depthAlways();
 
-            Draw.drawBuffer(builder);
+            this.drawGizmoBuffer(builder);
 
             RenderStates.depthLequal();
         }
@@ -1253,6 +1348,9 @@ public class Gizmo
         axisSize *= scale * this.innerScale();
         axisOffset *= scale * thickness;
 
+        float barLength = this.getAxisBarLength(axisSize, showMove && showScale);
+        Vector3f facing = handleFacing(modelView(stack), Math.abs(RenderSystem.getProjectionMatrix().m33()) > 1.0E-5F);
+
         RenderSystem.disableDepthTest();
 
         if (showRings || showCircle)
@@ -1287,9 +1385,9 @@ public class Gizmo
             builder = Tessellator.getInstance().begin(VertexFormat.DrawMode.TRIANGLES, VertexFormats.POSITION_COLOR);
             building = true;
 
-            if (active == null || active == barX) Draw.fillBox(builder, stack, 0, -axisOffset, -axisOffset, axisSize, axisOffset, axisOffset, barX.index / 255F, 0F, 0F);
-            if (active == null || active == barY) Draw.fillBox(builder, stack, -axisOffset, 0, -axisOffset, axisOffset, axisSize, axisOffset, barY.index / 255F, 0F, 0F);
-            if (active == null || active == barZ) Draw.fillBox(builder, stack, -axisOffset, -axisOffset, 0, axisOffset, axisOffset, axisSize, barZ.index / 255F, 0F, 0F);
+            if (active == null || active == barX) this.drawFacingBox(builder, stack, facing, 0, -axisOffset, -axisOffset, barLength, axisOffset, axisOffset, barX.index << 16);
+            if (active == null || active == barY) this.drawFacingBox(builder, stack, facing, -axisOffset, 0, -axisOffset, axisOffset, barLength, axisOffset, barY.index << 16);
+            if (active == null || active == barZ) this.drawFacingBox(builder, stack, facing, -axisOffset, -axisOffset, 0, axisOffset, axisOffset, barLength, barZ.index << 16);
             Draw.fillBox(builder, stack, -axisOffset, -axisOffset, -axisOffset, axisOffset, axisOffset, axisOffset, 0F, 0F, 0F);
         }
 
@@ -1315,17 +1413,17 @@ public class Gizmo
             float planeEnd = planeStart + axisSize * 0.4F * thickness;
             float planeThickness = axisOffset * 0.5F;
 
-            if (active == null || active == planeXZ) Draw.fillBox(builder, stack, planeStart, -planeThickness, planeStart, planeEnd, planeThickness, planeEnd, planeXZ.index / 255F, 0F, 0F);
-            if (active == null || active == planeXY) Draw.fillBox(builder, stack, planeStart, planeStart, -planeThickness, planeEnd, planeEnd, planeThickness, planeXY.index / 255F, 0F, 0F);
-            if (active == null || active == planeZY) Draw.fillBox(builder, stack, -planeThickness, planeStart, planeStart, planeThickness, planeEnd, planeEnd, planeZY.index / 255F, 0F, 0F);
+            if (active == null || active == planeXZ) this.drawFacingBox(builder, stack, facing, planeStart, -planeThickness, planeStart, planeEnd, planeThickness, planeEnd, planeXZ.index << 16);
+            if (active == null || active == planeXY) this.drawFacingBox(builder, stack, facing, planeStart, planeStart, -planeThickness, planeEnd, planeEnd, planeThickness, planeXY.index << 16);
+            if (active == null || active == planeZY) this.drawFacingBox(builder, stack, facing, -planeThickness, planeStart, planeStart, planeThickness, planeEnd, planeEnd, planeZY.index << 16);
 
             if (showScale)
             {
                 float cubeHalf = SCALE_CUBE_HALF * scale * thickness;
 
-                if (active == null || active == Handle.SCALE_X) Draw.fillBox(builder, stack, axisSize - cubeHalf, -cubeHalf, -cubeHalf, axisSize + cubeHalf, cubeHalf, cubeHalf, STENCIL_SCALE_X / 255F, 0F, 0F);
-                if (active == null || active == Handle.SCALE_Y) Draw.fillBox(builder, stack, -cubeHalf, axisSize - cubeHalf, -cubeHalf, cubeHalf, axisSize + cubeHalf, cubeHalf, STENCIL_SCALE_Y / 255F, 0F, 0F);
-                if (active == null || active == Handle.SCALE_Z) Draw.fillBox(builder, stack, -cubeHalf, -cubeHalf, axisSize - cubeHalf, cubeHalf, cubeHalf, axisSize + cubeHalf, STENCIL_SCALE_Z / 255F, 0F, 0F);
+                if (active == null || active == Handle.SCALE_X) this.drawFacingBox(builder, stack, facing, axisSize - cubeHalf, -cubeHalf, -cubeHalf, axisSize + cubeHalf, cubeHalf, cubeHalf, STENCIL_SCALE_X << 16);
+                if (active == null || active == Handle.SCALE_Y) this.drawFacingBox(builder, stack, facing, -cubeHalf, axisSize - cubeHalf, -cubeHalf, cubeHalf, axisSize + cubeHalf, cubeHalf, STENCIL_SCALE_Y << 16);
+                if (active == null || active == Handle.SCALE_Z) this.drawFacingBox(builder, stack, facing, -cubeHalf, -cubeHalf, axisSize - cubeHalf, cubeHalf, cubeHalf, axisSize + cubeHalf, STENCIL_SCALE_Z << 16);
             }
         }
 

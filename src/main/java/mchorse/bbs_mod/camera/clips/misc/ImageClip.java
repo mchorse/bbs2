@@ -1,26 +1,25 @@
 package mchorse.bbs_mod.camera.clips.misc;
 
 import mchorse.bbs_mod.camera.clips.CameraClip;
+import mchorse.bbs_mod.camera.clips.IPlaceableClip;
+import mchorse.bbs_mod.camera.data.Placement;
 import mchorse.bbs_mod.camera.data.Position;
 import mchorse.bbs_mod.settings.values.core.ValueColor;
 import mchorse.bbs_mod.settings.values.core.ValueLink;
-import mchorse.bbs_mod.settings.values.core.ValueTransform;
-import mchorse.bbs_mod.settings.values.numeric.ValueFloat;
+import mchorse.bbs_mod.settings.values.core.ValuePlacement;
+import mchorse.bbs_mod.settings.values.numeric.ValueBoolean;
 import mchorse.bbs_mod.utils.clips.Clip;
 import mchorse.bbs_mod.utils.clips.ClipContext;
 import mchorse.bbs_mod.utils.colors.Color;
 import mchorse.bbs_mod.utils.colors.Colors;
-import mchorse.bbs_mod.utils.pose.Transform;
 
-public class ImageClip extends CameraClip
+public class ImageClip extends CameraClip implements IPlaceableClip
 {
     public ValueLink texture = new ValueLink("texture", null);
     public ValueColor color = new ValueColor("color", Color.white());
-    public ValueTransform transform = new ValueTransform("transform", new Transform());
-    public ValueFloat anchorX = new ValueFloat("anchorX", 0.5F);
-    public ValueFloat anchorY = new ValueFloat("anchorY", 0.5F);
-    public ValueFloat windowX = new ValueFloat("windowX", 0.5F);
-    public ValueFloat windowY = new ValueFloat("windowY", 0.5F);
+    public ValuePlacement placement = new ValuePlacement("placement", new Placement());
+    public ValueBoolean fullscreen = new ValueBoolean("fullscreen", false);
+    public ValueBoolean smooth = new ValueBoolean("smooth", true);
 
     private Image image = new Image();
 
@@ -28,11 +27,21 @@ public class ImageClip extends CameraClip
     {
         this.add(this.texture);
         this.add(this.color);
-        this.add(this.transform);
-        this.add(this.anchorX);
-        this.add(this.anchorY);
-        this.add(this.windowX);
-        this.add(this.windowY);
+        this.add(this.placement);
+        this.add(this.fullscreen);
+        this.add(this.smooth);
+    }
+
+    @Override
+    public ValuePlacement getPlacement()
+    {
+        return this.image.fullscreen ? null : this.placement;
+    }
+
+    @Override
+    public OverlayBox getOverlayBox()
+    {
+        return this.image.box;
     }
 
     @Override
@@ -42,11 +51,7 @@ public class ImageClip extends CameraClip
         int c = this.color.get().getARGBColor();
         int color = Colors.setA(c, factor * Colors.getA(c));
 
-        this.image.update(
-            this.texture.get(), color, this.transform.get(),
-            this.anchorX.get(), this.anchorY.get(),
-            this.windowX.get(), this.windowY.get()
-        );
+        this.image.update(this.texture.get(), this.placement.get(), color, this.fullscreen.get(), this.smooth.get());
 
         Overlay.get(context).add(this.image);
     }

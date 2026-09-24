@@ -1,8 +1,10 @@
 package mchorse.bbs_mod.ui.dashboard.textures;
 
+import mchorse.bbs_mod.BBSColors;
 import mchorse.bbs_mod.BBSMod;
 import mchorse.bbs_mod.BBSModClient;
-import mchorse.bbs_mod.BBSColors;
+import mchorse.bbs_mod.cubic.ModelInstance;
+import mchorse.bbs_mod.cubic.data.model.Model;
 import mchorse.bbs_mod.graphics.texture.Texture;
 import mchorse.bbs_mod.graphics.window.Window;
 import mchorse.bbs_mod.l10n.keys.IKey;
@@ -15,18 +17,16 @@ import mchorse.bbs_mod.ui.framework.UIContext;
 import mchorse.bbs_mod.ui.framework.elements.IUIElement;
 import mchorse.bbs_mod.ui.framework.elements.UIElement;
 import mchorse.bbs_mod.ui.framework.elements.UIScrollView;
+import mchorse.bbs_mod.ui.framework.elements.UISeparator;
 import mchorse.bbs_mod.ui.framework.elements.buttons.UIIcon;
-import mchorse.bbs_mod.ui.framework.elements.buttons.UIToggle;
+import mchorse.bbs_mod.ui.framework.elements.context.UISearchListContextMenu;
 import mchorse.bbs_mod.ui.framework.elements.input.UIColor;
 import mchorse.bbs_mod.ui.framework.elements.input.UITexturePicker;
 import mchorse.bbs_mod.ui.framework.elements.input.UITrackpad;
-import mchorse.bbs_mod.ui.framework.elements.overlay.UIListOverlayPanel;
-import mchorse.bbs_mod.ui.framework.elements.overlay.UIOverlay;
 import mchorse.bbs_mod.ui.framework.elements.utils.FontRenderer;
-import mchorse.bbs_mod.ui.framework.elements.utils.UIDraggable;
-import mchorse.bbs_mod.ui.framework.elements.utils.UILabel;
 import mchorse.bbs_mod.ui.framework.elements.utils.UIRenderable;
 import mchorse.bbs_mod.ui.utils.Area;
+import mchorse.bbs_mod.ui.utils.ScrollDirection;
 import mchorse.bbs_mod.ui.utils.UI;
 import mchorse.bbs_mod.ui.utils.UIConstants;
 import mchorse.bbs_mod.ui.utils.UIUtils;
@@ -39,48 +39,22 @@ import mchorse.bbs_mod.utils.colors.Color;
 import mchorse.bbs_mod.utils.colors.Colors;
 import mchorse.bbs_mod.utils.resources.Pixels;
 import org.joml.Vector2i;
-import org.lwjgl.glfw.GLFW;
 
 import java.io.File;
 import java.util.ArrayList;
-import java.util.HashMap;
 import java.util.List;
-import java.util.Map;
 import java.util.function.Consumer;
 
-/**
- * Root texture editor panel.
- *
- * <p>Layout mirrors the mod's film editor (see
- * {@link mchorse.bbs_mod.ui.dashboard.panels.UISidebarDashboardPanel} and
- * {@link mchorse.bbs_mod.ui.film.UIFilmPanel}):</p>
- * <pre>
- *   ┌──────────────── tabs ─────────────────┐
- *   │ options ║ canvas                │ ico │
- *   │  (left) ║                       │ 20  │
- *   └─────────────────────────────────┴─────┘
- * </pre>
- * The 20px icon strip on the right combines action icons (save/resize/extract) and
- * tool icons (brush/eraser/fill/eyedropper) separated by a small gap, styled via
- * {@link mchorse.bbs_mod.ui.framework.elements.buttons.UIIcon#renderHighlight} with {@link mchorse.bbs_mod.utils.Direction#RIGHT}.
- * The left options column is a {@link UIScrollView} with a draggable splitter whose
- * width is persisted per panel class. Closing is handled by Escape in
- * {@link mchorse.bbs_mod.ui.framework.elements.input.UITexturePicker}.
- */
 public class UITexturePainter extends UIElement
 {
-    private List<UITextureEditor> editors = new ArrayList<>();
-    private int currentIndex = -1;
-
-    /** Persisted fractional width of the tool options column, keyed by panel class. */
-    private static final Map<Class, Float> widths = new HashMap<>();
-
-    private static final int ICON_BAR_W = 20;
-    private static final int TOOL_SEPARATOR_GAP = 9;
-    private static final float DEFAULT_OPTIONS_WIDTH = 0F;
-    private static final int MIN_OPTIONS_WIDTH = 140;
+    private static final int ICON_BAR_HEIGHT = 20;
+    private static final int OPTIONS_BAR_HEIGHT = 24;
+    private static final int OPTIONS_CONTROL_HEIGHT = 20;
+    private static final int DEFAULT_LAYERS_WIDTH = 160;
     private static final int MAX_BRUSH_SIZE = 1024;
 
+    private List<UITextureEditor> editors = new ArrayList<>();
+    private int currentIndex = -1;
     public UITrackpad brightness;
     public UITrackpad brushSize;
     public UITrackpad brushSoftness;
@@ -92,9 +66,11 @@ public class UITexturePainter extends UIElement
     public UIIcon saveIcon;
     public UIIcon resizeIcon;
     public UIIcon extractIcon;
+    public UIIcon analyzeIcon;
 
     private TexturePaintTool activeTool = TexturePaintTool.BRUSH;
     private TextureStrokeShape activeStrokeShape = TextureStrokeShape.SQUARE;
+    private ModelFillMode activeFillMode = ModelFillMode.CONNECTED_COLORS;
     private boolean brushBuildUp;
 
     /**
@@ -109,12 +85,12 @@ public class UITexturePainter extends UIElement
      */
     private TexturePaintTool toolBeforeSecondaryEraser;
 
-    private UIScrollView iconBar;
+    private UIElement iconBar;
+    private UIScrollView toolBar;
     private UIElement editorHost;
     private UIScrollView options;
-    private UIDraggable optionsDraggable;
 
-    private UIElement optionsHost;
+    private UIElement layersHost;
     private UILayersPanel layersPanel;
 
     private UIIcon toolIconBrush;
@@ -124,18 +100,24 @@ public class UITexturePainter extends UIElement
     private UIIcon toolIconPipette;
     private UIIcon toolIconSelection;
     private UIIcon modelPreviewIcon;
+    private UIIcon modelPickerIcon;
     
-    private UIElement modelPreviewHost;
-    private UIDraggable modelPreviewDraggable;
     private UIModelPreviewPanel modelPreviewPanel;
+    private UITextureColorAnalyzer colorAnalyzer;
+    private UIElement currentSideView;
 
-    private UILabel brushSizeLabel;
-    private UILabel brushSoftnessLabel;
-    private UIToggle roundBrushToggle;
-    private UIToggle brushBuildUpToggle;
-    private UIToggle alphaLockToggle;
-    private UILabel eraserOpacityLabel;
+    private UIElement trackpadOptions;
+    private UISeparator toolOptionsSeparator;
+    private UIElement brightnessOption;
+    private UIElement brushSizeOption;
+    private UIElement brushSoftnessOption;
+    private UIIcon roundBrushToggle;
+    private UIIcon brushBuildUpToggle;
+    private UIIcon mirrorToggle;
+    private UIIcon alphaLockToggle;
+    private UIElement eraserOpacityOption;
     private UITrackpad eraserOpacity;
+    private UIIcon fillMode;
 
     private UITextureTabs tabs;
     private UIElement content;
@@ -153,14 +135,17 @@ public class UITexturePainter extends UIElement
 
         this.buildIconBar();
         this.buildOptions();
-        this.buildModelPreviewHost();
+        this.buildLayers();
         this.buildEditorHost();
+        this.modelPreviewPanel = new UIModelPreviewPanel(this);
+        this.modelPreviewPanel.relative(this.editorHost).x(0.5F).wTo(this.editorHost.area, 1F).h(1F);
+        this.modelPreviewPanel.partsPanel.expand();
+        this.modelPreviewPanel.partsPanel.setVisible(false);
+        this.layersHost.add(this.modelPreviewPanel.partsPanel);
+        this.colorAnalyzer = new UITextureColorAnalyzer(this);
+        this.colorAnalyzer.relative(this.editorHost).x(0.5F).wTo(this.editorHost.area, 1F).h(1F);
 
-        /* modelPreviewHost must be added (and thus resized) before editorHost: when the preview
-         * is open editorHost.wTo(modelPreviewHost.area), so the canvas width is computed from the
-         * preview's area, which has to be up to date by the time editorHost resizes. */
-        this.content.add(new UIRenderable(this::renderPanelBackground),
-            this.iconBar, this.optionsHost, this.modelPreviewHost, this.editorHost, this.optionsDraggable, this.modelPreviewDraggable);
+        this.content.add(new UIRenderable(this::renderPanelBackground), this.iconBar, this.options, this.layersHost, this.editorHost);
         this.add(this.tabs, this.content);
 
         this.syncTabs();
@@ -171,12 +156,13 @@ public class UITexturePainter extends UIElement
 
     private void buildIconBar()
     {
-        this.iconBar = new UIScrollView();
-        this.iconBar.scroll.cancelScrolling().noScrollbar();
-        this.iconBar.scroll.scrollSpeed = 5;
-        this.iconBar.relative(this.content).x(1F).w(ICON_BAR_W).h(1F).anchorX(1F)
-            .column(0).scroll().vertical();
-        this.iconBar.preRender(this::renderActiveToolHighlight);
+        this.iconBar = new UIElement();
+        this.iconBar.relative(this.content).w(1F).h(ICON_BAR_HEIGHT);
+
+        this.toolBar = new UIScrollView(ScrollDirection.HORIZONTAL);
+        this.toolBar.scroll.cancelScrolling().noScrollbar();
+        this.toolBar.scroll.scrollSpeed = 5;
+        this.toolBar.relative(this.iconBar).w(1F).h(ICON_BAR_HEIGHT).column(0).scroll().height(ICON_BAR_HEIGHT);
 
         this.saveIcon = new UIIcon(() ->
         {
@@ -194,12 +180,15 @@ public class UITexturePainter extends UIElement
                 ed.openSaveOverlay();
             }
         }));
-        this.saveIcon.tooltip(UIKeys.GENERAL_SAVE, Direction.LEFT);
+        this.saveIcon.tooltip(UIKeys.GENERAL_SAVE, Direction.BOTTOM);
 
         this.resizeIcon = new UIIcon(Icons.FULLSCREEN, (b) -> this.withEditor(UITextureEditor::openResizeOverlay));
-        this.resizeIcon.tooltip(UIKeys.TEXTURES_RESIZE, Direction.LEFT);
+        this.resizeIcon.tooltip(UIKeys.TEXTURES_RESIZE, Direction.BOTTOM);
         this.extractIcon = new UIIcon(Icons.UPLOAD, (b) -> this.withEditor(UITextureEditor::openExtractOverlay));
-        this.extractIcon.tooltip(UIKeys.TEXTURES_EXTRACT_FRAMES_TITLE, Direction.LEFT);
+        this.extractIcon.tooltip(UIKeys.TEXTURES_EXTRACT_FRAMES_TITLE, Direction.BOTTOM);
+        this.analyzeIcon = new UIIcon(Icons.GALLERY, (b) -> this.toggleColorAnalyzer());
+        this.analyzeIcon.tooltip(UIKeys.TEXTURES_ANALYZER_TITLE, Direction.BOTTOM);
+        this.analyzeIcon.highlight(() -> this.isAnalyzerView() ? Direction.BOTTOM : null);
 
         this.toolIconBrush = this.createToolIcon(Icons.BRUSH, UIKeys.TEXTURES_TOOLS_BRUSH, TexturePaintTool.BRUSH);
         this.toolIconEraser = this.createToolIcon(Icons.ERASER, UIKeys.TEXTURES_TOOLS_ERASER, TexturePaintTool.ERASER);
@@ -207,25 +196,27 @@ public class UITexturePainter extends UIElement
         this.toolIconFill = this.createToolIcon(Icons.BUCKET, UIKeys.TEXTURES_TOOLS_FILL, TexturePaintTool.FILL);
         this.toolIconPipette = this.createToolIcon(Icons.EYEDROPPER, UIKeys.TEXTURES_TOOLS_EYEDROPPER, TexturePaintTool.PIPETTE);
         this.toolIconSelection = this.createToolIcon(Icons.OUTLINE, UIKeys.TEXTURES_TOOLS_SELECTION, TexturePaintTool.SELECTION);
-        this.modelPreviewIcon = new UIIcon(Icons.POSE, (b) -> this.openModelPreview());
-        this.modelPreviewIcon.tooltip(UIKeys.TEXTURES_PREVIEW_MODEL, Direction.LEFT);
+        this.modelPreviewIcon = new UIIcon(Icons.POSE, (b) -> this.toggleModelPreview());
 
-        this.iconBar.add(
-            this.saveIcon, this.resizeIcon, this.extractIcon,
-            this.toolIconBrush.marginTop(TOOL_SEPARATOR_GAP),
-            this.toolIconEraser, this.toolIconMove, this.toolIconFill, this.toolIconPipette,
-            this.toolIconSelection,
-            this.modelPreviewIcon.marginTop(TOOL_SEPARATOR_GAP)
-        );
+        this.modelPreviewIcon.tooltip(UIKeys.TEXTURES_PREVIEW_MODEL, Direction.BOTTOM);
+        this.modelPreviewIcon.highlight(() -> this.isModelView() ? Direction.BOTTOM : null);
+        this.modelPickerIcon = new UIIcon(Icons.MORE, (b) -> this.openModelPreview());
+        this.modelPickerIcon.tooltip(UIKeys.FORMS_EDITOR_MODEL_PICK_MODEL, Direction.BOTTOM);
+        this.modelPickerIcon.setVisible(false);
+
+        this.toolBar.add(this.saveIcon, this.resizeIcon, this.extractIcon, this.analyzeIcon, new UISeparator().margin(UIConstants.MARGIN, 0), this.toolIconBrush, this.toolIconEraser, this.toolIconMove, this.toolIconFill, this.toolIconPipette, this.toolIconSelection, new UISeparator().margin(UIConstants.MARGIN, 0), this.modelPreviewIcon, this.modelPickerIcon);
+        this.iconBar.add(this.toolBar);
     }
 
     private UIIcon createToolIcon(Icon icon, IKey tooltip, TexturePaintTool tool)
     {
         UIIcon button = new UIIcon(icon, (b) -> this.userSelectTool(tool));
 
+        button.highlight(() -> this.activeTool == tool ? Direction.BOTTOM : null);
+
         if (tooltip != null)
         {
-            button.tooltip(tooltip, Direction.LEFT);
+            button.tooltip(tooltip, Direction.BOTTOM);
         }
 
         return button;
@@ -233,195 +224,262 @@ public class UITexturePainter extends UIElement
 
     private void buildOptions()
     {
-        this.optionsHost = new UIElement();
-        this.optionsHost.relative(this.content).x(0F)
-            .w(widths.getOrDefault(this.getClass(), DEFAULT_OPTIONS_WIDTH))
-            .minW(MIN_OPTIONS_WIDTH).h(1F);
-
-        this.options = UI.scrollView(UIConstants.MARGIN, UIConstants.SCROLL_PADDING);
-        this.options.scroll.cancelScrolling();
-        this.options.relative(this.optionsHost).w(1F).h(0.5F);
-
-        this.layersPanel = new UILayersPanel(this);
-        this.layersPanel.relative(this.optionsHost).y(0.5F).w(1F).h(0.5F);
-        
-        this.optionsHost.add(this.options, this.layersPanel);
-
-        this.optionsDraggable = new UIDraggable((context) ->
-        {
-            float f = (context.mouseX - this.optionsHost.area.x) / (float) this.content.area.w;
-            float w = MathUtils.clamp(f, 0F, 0.5F);
-
-            this.optionsHost.w(w);
-            widths.put(this.getClass(), w);
-            this.content.resize();
-            this.optionsDraggable.resize();
-        });
-        this.optionsDraggable.cursors(GLFW.GLFW_HRESIZE_CURSOR, GLFW.GLFW_HRESIZE_CURSOR);
-        this.optionsDraggable.relative(this.optionsHost).x(1F).y(0.5F).w(6).h(40).anchor(0.5F, 0.5F);
+        this.options = new UIScrollView(ScrollDirection.HORIZONTAL);
+        this.options.scroll.cancelScrolling().noScrollbar();
+        this.options.relative(this.iconBar).y(1F).w(1F).h(OPTIONS_BAR_HEIGHT).column(0).scroll().padding(2).height(OPTIONS_CONTROL_HEIGHT);
 
         this.primary = new UIColor((c) -> {}).noLabel().withAlpha();
-        this.primary.direction(Direction.LEFT).h(UIConstants.CONTROL_HEIGHT);
+        this.primary.direction(Direction.BOTTOM).wh(OPTIONS_CONTROL_HEIGHT, OPTIONS_CONTROL_HEIGHT).maxH(OPTIONS_CONTROL_HEIGHT);
         this.primary.setColor(Colors.A100);
         this.primary.tooltip(UIKeys.TEXTURES_COLOR_PRIMARY);
         this.secondary = new UIColor((c) -> {}).noLabel().withAlpha();
-        this.secondary.direction(Direction.LEFT).h(UIConstants.CONTROL_HEIGHT);
+        this.secondary.direction(Direction.BOTTOM).wh(OPTIONS_CONTROL_HEIGHT, OPTIONS_CONTROL_HEIGHT).maxH(OPTIONS_CONTROL_HEIGHT);
         this.secondary.setColor(Colors.WHITE);
         this.secondary.tooltip(UIKeys.TEXTURES_COLOR_SECONDARY);
-        this.colorPickersRow = UI.row(UIConstants.MARGIN, this.primary, this.secondary);
-        this.colorPickersRow.row().preferred(0).height(UIConstants.CONTROL_HEIGHT);
+        this.colorPickersRow = UI.row(0, this.primary, this.secondary);
+        this.colorPickersRow.row().resize().height(OPTIONS_CONTROL_HEIGHT);
 
-        this.alphaLockToggle = new UIToggle(UIKeys.TEXTURES_ALPHA_LOCK, false, (b) -> {});
-        this.alphaLockToggle.h(UIConstants.CONTROL_HEIGHT);
+        this.alphaLockToggle = new UIIcon(Icons.LOCKED, (b) -> b.active(!b.isActive()));
+        this.alphaLockToggle.wh(OPTIONS_CONTROL_HEIGHT, OPTIONS_CONTROL_HEIGHT).maxH(OPTIONS_CONTROL_HEIGHT);
+        this.alphaLockToggle.tooltip(UIKeys.TEXTURES_ALPHA_LOCK, Direction.BOTTOM);
+        this.alphaLockToggle.highlight(() -> this.alphaLockToggle.isActive() ? Direction.BOTTOM : null);
+        this.alphaLockToggle.keys().register(Keys.PIXEL_ALPHA_LOCK, this.alphaLockToggle::clickItself).strict().category(UIKeys.TEXTURES_KEYS_CATEGORY);
 
         this.brightness = new UITrackpad();
         this.brightness.limit(0, 1).setValue(0.7);
-        this.brightness.tooltip(UIKeys.TEXTURES_VIEWER_BRIGHTNESS);
+        this.brightnessOption = this.createTrackpadOption(Icons.SUN, UIKeys.TEXTURES_VIEWER_BRIGHTNESS, this.brightness);
 
         this.brushSize = new UITrackpad((v) -> this.setBrushSize(v.intValue()));
         this.brushSize.integer().limit(1, MAX_BRUSH_SIZE, true).setValue(1);
         this.brushSoftness = new UITrackpad((v) -> {});
         this.brushSoftness.integer().limit(0, 100, true).setValue(0);
 
-        this.brushSizeLabel = UI.label(UIKeys.TEXTURES_BRUSH_SIZE);
-        this.brushSoftnessLabel = UI.label(UIKeys.TEXTURES_BRUSH_SOFTNESS);
-        this.roundBrushToggle = new UIToggle(UIKeys.TEXTURES_BRUSH_SHAPE_CIRCLE, this.activeStrokeShape == TextureStrokeShape.CIRCLE, (b) -> this.setRoundBrushEnabled(b.getValue()));
-        this.roundBrushToggle.h(UIConstants.CONTROL_HEIGHT);
-        this.brushBuildUpToggle = new UIToggle(UIKeys.TEXTURES_BRUSH_ACCUMULATIVE, this.brushBuildUp, (b) -> this.brushBuildUp = b.getValue());
-        this.brushBuildUpToggle.h(UIConstants.CONTROL_HEIGHT);
+        this.brushSizeOption = this.createTrackpadOption(Icons.SCALE, UIKeys.TEXTURES_BRUSH_SIZE, this.brushSize);
+        this.brushSoftnessOption = this.createTrackpadOption(Icons.FADING, UIKeys.TEXTURES_BRUSH_SOFTNESS, this.brushSoftness);
+        this.roundBrushToggle = new UIIcon(Icons.CIRCLE, (b) -> this.setRoundBrushEnabled(this.activeStrokeShape != TextureStrokeShape.CIRCLE));
+        this.roundBrushToggle.wh(OPTIONS_CONTROL_HEIGHT, OPTIONS_CONTROL_HEIGHT).maxH(OPTIONS_CONTROL_HEIGHT);
+        this.roundBrushToggle.tooltip(UIKeys.TEXTURES_BRUSH_SHAPE_CIRCLE, Direction.BOTTOM);
+        this.roundBrushToggle.highlight(() -> this.activeStrokeShape == TextureStrokeShape.CIRCLE ? Direction.BOTTOM : null);
+        this.brushBuildUpToggle = new UIIcon(Icons.GALLERY, (b) -> this.brushBuildUp = !this.brushBuildUp);
+        this.brushBuildUpToggle.wh(OPTIONS_CONTROL_HEIGHT, OPTIONS_CONTROL_HEIGHT).maxH(OPTIONS_CONTROL_HEIGHT);
+        this.brushBuildUpToggle.tooltip(UIKeys.TEXTURES_BRUSH_ACCUMULATIVE, Direction.BOTTOM);
+        this.brushBuildUpToggle.highlight(() -> this.brushBuildUp ? Direction.BOTTOM : null);
 
-        this.eraserOpacityLabel = UI.label(UIKeys.TEXTURES_ERASER_OPACITY);
+        this.mirrorToggle = new UIIcon(Icons.X, (b) ->
+        {
+            this.finishModelStroke();
+            b.active(!b.isActive());
+        });
+        this.mirrorToggle.wh(OPTIONS_CONTROL_HEIGHT, OPTIONS_CONTROL_HEIGHT).maxH(OPTIONS_CONTROL_HEIGHT);
+        this.mirrorToggle.tooltip(UIKeys.TEXTURES_MODEL_MIRROR, Direction.BOTTOM);
+        this.mirrorToggle.highlight(() -> this.mirrorToggle.isActive() ? Direction.BOTTOM : null);
+        this.mirrorToggle.keys().register(Keys.PIXEL_MIRROR, this.mirrorToggle::clickItself).strict().category(UIKeys.TEXTURES_KEYS_CATEGORY);
+
         this.eraserOpacity = new UITrackpad((v) -> {});
         this.eraserOpacity.limit(0, 100).setValue(100);
+        this.eraserOpacityOption = this.createTrackpadOption(Icons.DROP, UIKeys.TEXTURES_ERASER_OPACITY, this.eraserOpacity);
 
-        this.options.add(
-            this.colorPickersRow,
-            this.alphaLockToggle,
-            this.brightness,
-            this.brushSizeLabel, this.brushSize,
-            this.brushSoftnessLabel, this.brushSoftness,
-            this.roundBrushToggle,
-            this.brushBuildUpToggle,
-            this.eraserOpacityLabel, this.eraserOpacity
-        );
+        this.fillMode = new UIIcon(this::getModelFillModeIcon, (b) -> this.openFillModeMenu());
+        this.fillMode.wh(OPTIONS_CONTROL_HEIGHT, OPTIONS_CONTROL_HEIGHT).maxH(OPTIONS_CONTROL_HEIGHT);
+        this.fillMode.tooltip(UIKeys.TEXTURES_FILL_MODE, Direction.BOTTOM);
+
+        this.trackpadOptions = UI.row(UIConstants.SCROLL_PADDING);
+        this.trackpadOptions.row().resize().height(OPTIONS_CONTROL_HEIGHT);
+        this.toolOptionsSeparator = new UISeparator();
+        this.toolOptionsSeparator.margin(UIConstants.MARGIN, 0);
+
+        this.options.add(this.colorPickersRow, this.alphaLockToggle, new UISeparator().margin(UIConstants.MARGIN, 0), this.trackpadOptions, this.toolOptionsSeparator, this.roundBrushToggle, this.brushBuildUpToggle, this.mirrorToggle, this.fillMode);
     }
 
-    private void buildModelPreviewHost()
+    private UIElement createTrackpadOption(Icon icon, IKey tooltip, UITrackpad trackpad)
     {
-        this.modelPreviewHost = new UIElement();
-        this.modelPreviewHost.relative(this.content).x(1F, -ICON_BAR_W).h(1F).w(0).anchorX(1F);
-        this.modelPreviewHost.setVisible(false);
+        UIElement option = new UIElement();
 
-        this.modelPreviewPanel = new UIModelPreviewPanel(this);
-        this.modelPreviewPanel.full(this.modelPreviewHost);
+        option.wh(OPTIONS_CONTROL_HEIGHT + 60, OPTIONS_CONTROL_HEIGHT);
+        option.tooltip(tooltip, Direction.BOTTOM);
 
-        this.modelPreviewDraggable = new UIDraggable((context) ->
-        {
-            float f = (this.iconBar.area.x - context.mouseX) / (float) this.content.area.w;
-            float w = MathUtils.clamp(f, 0.1F, 0.8F);
+        trackpad.relative(option).x(OPTIONS_CONTROL_HEIGHT).y(0.5F).anchorY(0.5F).wh(60, UIConstants.CONTROL_HEIGHT).maxW(60).maxH(UIConstants.CONTROL_HEIGHT);
 
-            this.modelPreviewHost.w(w);
-            this.content.resize();
-            this.modelPreviewDraggable.resize();
-        });
-        this.modelPreviewDraggable.cursors(GLFW.GLFW_HRESIZE_CURSOR, GLFW.GLFW_HRESIZE_CURSOR);
-        this.modelPreviewDraggable.relative(this.modelPreviewHost).x(0F).y(0.5F).w(6).h(40).anchor(0.5F, 0.5F);
-        this.modelPreviewDraggable.setVisible(false);
+        UIIcon label = new UIIcon(icon, null);
+
+        label.relative(option).wh(OPTIONS_CONTROL_HEIGHT, OPTIONS_CONTROL_HEIGHT).maxH(OPTIONS_CONTROL_HEIGHT);
+        label.hoverColor(label.activeColor);
+
+        option.add(label, trackpad);
+
+        return option;
+    }
+
+    private void buildLayers()
+    {
+        this.layersHost = new UIElement();
+        this.layersHost.relative(this.options).y(1F).w(DEFAULT_LAYERS_WIDTH).hTo(this.content.area, 1F);
+        this.layersHost.column(UIConstants.MARGIN).vertical().stretch().padding(UIConstants.MARGIN);
+
+        this.layersPanel = new UILayersPanel(this);
+        this.layersPanel.expand();
+        this.layersHost.add(this.layersPanel);
     }
 
     private void buildEditorHost()
     {
         this.editorHost = new UIElement();
-        this.editorHost.relative(this.optionsHost).x(1F, UIConstants.MARGIN).h(1F)
-            .wTo(this.iconBar.area, 0F, -UIConstants.MARGIN);
+        this.editorHost.relative(this.layersHost).x(1F).h(1F).wTo(this.content.area, 1F, -UIConstants.MARGIN);
     }
 
     private void registerShortcuts()
     {
         IKey category = UIKeys.TEXTURES_KEYS_CATEGORY;
 
+        this.keys().register(Keys.SAVE, this.saveIcon::clickItself).inside().category(category);
         this.keys().register(Keys.PIXEL_SWAP, this::swapColors).inside().category(category);
         this.keys().register(Keys.PIXEL_TOOL_BRUSH, () -> this.userSelectTool(TexturePaintTool.BRUSH)).inside().category(category);
         this.keys().register(Keys.PIXEL_TOOL_ERASER, () -> this.userSelectTool(TexturePaintTool.ERASER)).inside().category(category);
         this.keys().register(Keys.PIXEL_TOOL_MOVE, () -> this.userSelectTool(TexturePaintTool.MOVE)).inside().category(category);
-        this.keys().register(Keys.PIXEL_TOOL_FILL, () -> this.userSelectTool(TexturePaintTool.FILL)).inside().category(category);
+        this.keys().register(Keys.PIXEL_TOOL_FILL, () -> this.userSelectTool(TexturePaintTool.FILL)).inside().strict().category(category);
         this.keys().register(Keys.PIXEL_TOOL_SELECTION, () -> this.userSelectTool(TexturePaintTool.SELECTION)).inside().category(category);
         this.keys().register(Keys.PIXEL_BRUSH_DEC, () -> this.adjustBrushSize(-1)).inside().category(category);
         this.keys().register(Keys.PIXEL_BRUSH_INC, () -> this.adjustBrushSize(1)).inside().category(category);
+        this.keys().register(Keys.PIXEL_MODEL_SHOW_ALL, this.modelPreviewPanel.parts::showAll).inside().strict().active(this::isModelView).category(category);
         this.keys().register(Keys.CYCLE_PANELS, this::cycleTabs).inside().category(category);
     }
 
     private void renderPanelBackground(UIContext context)
     {
-        /* The base surface is the canvas backdrop spanning the whole editor; the chrome
-         * surface tints the tool/layer columns and the icon bar to group the editing
-         * controls, matching the surfaces used across the dashboard (see UIFilmPanel). A
-         * soft fade still spills off the icon bar onto the canvas, anchoring it visually. */
         this.content.area.render(context.batcher, BBSColors.a50());
-
-        this.renderChromeSurface(context, this.optionsHost.area);
-    }
-
-    private void renderChromeSurface(UIContext context, Area area)
-    {
-        area.render(context.batcher, BBSColors.a25());
-    }
-
-    private void renderActiveToolHighlight(UIContext context)
-    {
-        UIIcon active = this.getActiveToolIcon();
-
-        if (active != null)
-        {
-            UIIcon.renderHighlight(context.batcher, active.area, Direction.RIGHT);
-        }
-    }
-
-    private UIIcon getActiveToolIcon()
-    {
-        return switch (this.activeTool)
-        {
-            case BRUSH -> this.toolIconBrush;
-            case ERASER -> this.toolIconEraser;
-            case MOVE -> this.toolIconMove;
-            case FILL -> this.toolIconFill;
-            case PIPETTE -> this.toolIconPipette;
-            case SELECTION -> this.toolIconSelection;
-        };
+        this.iconBar.area.render(context.batcher, BBSColors.a75());
+        this.options.area.render(context.batcher, BBSColors.a25());
+        this.layersPanel.area.render(context.batcher, BBSColors.a25());
     }
 
     public void openModelPreview()
     {
-        UIListOverlayPanel list = new UIListOverlayPanel(UIKeys.FORMS_EDITOR_MODEL_MODELS, this::openModelPreview);
+        this.finishModelStroke();
 
-        list.addValues(BBSModClient.getModels().getAvailableKeys());
-        list.list.list.sort();
+        UISearchListContextMenu<String> menu = UISearchListContextMenu.strings(UIKeys.FORMS_EDITOR_MODEL_MODELS, false, BBSModClient.getModels().getAvailableKeys(), this::openModelPreview);
 
-        UIOverlay.addOverlay(this.getContext(), list);
+        menu.set(this.modelPreviewPanel.getModelId());
+        this.getContext().replaceContextMenu(menu);
     }
 
     public void openModelPreview(String model)
     {
-        this.modelPreviewPanel.setModel(model);
-        this.modelPreviewHost.add(this.modelPreviewPanel);
-        this.modelPreviewHost.w(0.3F);
-        this.modelPreviewHost.setVisible(true);
-        this.modelPreviewDraggable.setVisible(true);
-        
-        this.editorHost.wTo(this.modelPreviewHost.area, 0F, -UIConstants.MARGIN);
-        this.resize();
+        this.openModelPreview(model, null);
+    }
+
+    public void openModelPreview(String model, String material)
+    {
+        this.finishModelStroke();
+        this.modelPreviewPanel.setModel(model, material);
+        this.setSideView(this.modelPreviewPanel);
+    }
+
+    private void toggleModelPreview()
+    {
+        if (this.isModelView())
+        {
+            this.closeModelPreview();
+        }
+        else if (this.modelPreviewPanel.hasModel())
+        {
+            this.setSideView(this.modelPreviewPanel);
+        }
+        else
+        {
+            this.openModelPreview();
+        }
     }
 
     public void closeModelPreview()
     {
-        this.modelPreviewPanel.removeFromParent();
+        if (this.isModelView())
+        {
+            this.setSideView(null);
+        }
+    }
+
+    private boolean isModelView()
+    {
+        return this.currentSideView == this.modelPreviewPanel;
+    }
+
+    private boolean isAnalyzerView()
+    {
+        return this.currentSideView == this.colorAnalyzer;
+    }
+
+    private void setSideView(UIElement sideView)
+    {
+        this.finishModelStroke();
+        this.withEditor(UITextureEditor::finishStroke);
+
+        boolean changed = this.currentSideView != sideView;
+
+        if (this.isAnalyzerView() && changed)
+        {
+            this.colorAnalyzer.setEditor(null);
+        }
+
+        this.currentSideView = sideView;
+
+        boolean modelView = this.isModelView();
+
+        this.modelPickerIcon.setVisible(modelView);
+        this.modelPreviewPanel.partsPanel.setVisible(modelView);
+
+        this.showCurrentEditor();
+        this.refreshToolUi();
+
+        if (changed)
+        {
+            this.modelPreviewPanel.renderer.reset();
+            this.withEditor(UITextureEditor::resetView);
+        }
+    }
+
+    public void toggleColorAnalyzer()
+    {
+        if (this.getCurrentEditor() == null)
+        {
+            return;
+        }
+
+        this.setSideView(this.isAnalyzerView() ? null : this.colorAnalyzer);
+    }
+
+    public void finishModelStroke()
+    {
+        if (this.modelPreviewPanel != null)
+        {
+            this.modelPreviewPanel.renderer.finishStroke();
+            this.modelPreviewPanel.renderer.invalidate();
+        }
+    }
+
+    @Override
+    protected IUIElement childrenMouseClicked(UIContext context)
+    {
+        if (this.editorHost.area.isInside(context))
+        {
+            context.unfocus();
+        }
+
+        return super.childrenMouseClicked(context);
+    }
+
+    @Override
+    protected void onRemove(UIElement parent)
+    {
+        this.finishModelStroke();
         this.modelPreviewPanel.cleanUp();
-        this.modelPreviewHost.w(0);
-        this.modelPreviewHost.setVisible(false);
-        this.modelPreviewDraggable.setVisible(false);
-        
-        this.editorHost.wTo(this.iconBar.area, 0F, -UIConstants.MARGIN);
-        this.content.resize();
+        this.colorAnalyzer.cleanUp();
+
+        for (UITextureEditor editor : this.editors)
+        {
+            editor.deleteTexture();
+        }
+
+        super.onRemove(parent);
     }
 
     private void withEditor(Consumer<UITextureEditor> action)
@@ -460,9 +518,45 @@ public class UITexturePainter extends UIElement
         return this.activeStrokeShape;
     }
 
+    public ModelFillMode getModelFillMode()
+    {
+        return this.activeFillMode;
+    }
+
+    private Icon getModelFillModeIcon()
+    {
+        return switch (this.activeFillMode)
+        {
+            case ELEMENT -> Icons.BLOCK;
+            case FACE -> Icons.SQUARE;
+            case CONNECTED_COLORS -> Icons.MATERIAL;
+        };
+    }
+
+    private void openFillModeMenu()
+    {
+        this.getContext().replaceContextMenu((menu) ->
+        {
+            menu.action(Icons.BLOCK, UIKeys.TEXTURES_FILL_MODE_ELEMENT, this.activeFillMode == ModelFillMode.ELEMENT, () -> this.setModelFillMode(ModelFillMode.ELEMENT));
+            menu.action(Icons.SQUARE, UIKeys.TEXTURES_FILL_MODE_FACE, this.activeFillMode == ModelFillMode.FACE, () -> this.setModelFillMode(ModelFillMode.FACE));
+            menu.action(Icons.MATERIAL, UIKeys.TEXTURES_FILL_MODE_CONNECTED_COLORS, this.activeFillMode == ModelFillMode.CONNECTED_COLORS, () -> this.setModelFillMode(ModelFillMode.CONNECTED_COLORS));
+        });
+    }
+
+    private void setModelFillMode(ModelFillMode mode)
+    {
+        this.finishModelStroke();
+        this.activeFillMode = mode;
+    }
+
     public boolean isBrushBuildUpEnabled()
     {
         return this.brushBuildUp;
+    }
+
+    public boolean isMirrorEnabled()
+    {
+        return this.mirrorToggle.isActive();
     }
 
     private void setActiveTool(TexturePaintTool tool)
@@ -483,6 +577,7 @@ public class UITexturePainter extends UIElement
      */
     private void userSelectTool(TexturePaintTool tool)
     {
+        this.finishModelStroke();
         this.toolBeforeAltPipette = null;
         this.toolBeforeSecondaryEraser = null;
         this.setActiveTool(tool);
@@ -499,6 +594,7 @@ public class UITexturePainter extends UIElement
 
         if (alt && this.toolBeforeAltPipette == null && this.toolBeforeSecondaryEraser == null && this.activeTool != TexturePaintTool.PIPETTE)
         {
+            this.finishModelStroke();
             this.toolBeforeAltPipette = this.activeTool;
             this.setActiveTool(TexturePaintTool.PIPETTE);
         }
@@ -532,21 +628,36 @@ public class UITexturePainter extends UIElement
         }
     }
 
-    private void refreshToolUi()
+    void refreshToolUi()
     {
+        boolean modelView = this.isModelView();
+
+        this.brushSizeOption.tooltip(modelView ? UIKeys.TEXTURES_MODEL_BRUSH_SIZE : UIKeys.TEXTURES_BRUSH_SIZE, Direction.BOTTOM);
         boolean strokeTool = this.activeTool == TexturePaintTool.BRUSH || this.activeTool == TexturePaintTool.ERASER;
         boolean eraserTool = this.activeTool == TexturePaintTool.ERASER;
+        ModelInstance model = this.modelPreviewPanel.getModel();
 
-        this.brushSizeLabel.setVisible(strokeTool);
-        this.brushSize.setVisible(strokeTool);
-        this.brushSoftnessLabel.setVisible(strokeTool);
-        this.brushSoftness.setVisible(strokeTool);
+        this.trackpadOptions.removeAll();
+        this.trackpadOptions.add(this.brightnessOption);
+
+        if (strokeTool)
+        {
+            this.trackpadOptions.add(this.brushSizeOption, this.brushSoftnessOption);
+        }
+
+        if (eraserTool)
+        {
+            this.trackpadOptions.add(this.eraserOpacityOption);
+        }
+
         this.roundBrushToggle.setVisible(strokeTool);
         this.brushBuildUpToggle.setVisible(strokeTool);
-        this.eraserOpacityLabel.setVisible(eraserTool);
-        this.eraserOpacity.setVisible(eraserTool);
+        this.mirrorToggle.setVisible(modelView && strokeTool && model != null && model.model instanceof Model);
+        this.fillMode.setVisible(modelView && this.activeTool == TexturePaintTool.FILL && model != null && model.model instanceof Model);
+        this.toolOptionsSeparator.setVisible(strokeTool || this.fillMode.isVisible());
 
-        this.optionsHost.resize();
+        this.toolBar.resize();
+        this.options.resize();
     }
 
     private void cycleTabs()
@@ -598,6 +709,8 @@ public class UITexturePainter extends UIElement
             return;
         }
 
+        this.finishModelStroke();
+        this.withEditor(UITextureEditor::finishStroke);
         currentIndex = index;
         this.showCurrentEditor();
         this.syncTabs();
@@ -611,6 +724,8 @@ public class UITexturePainter extends UIElement
     private UITextureEditor createEditor(Document document)
     {
         UITextureEditor editor = new UITextureEditor().saveCallback(this.saveCallback);
+        editor.changedCallback(() -> this.colorAnalyzer.sourceChanged(editor));
+        editor.paletteChangedCallback(() -> this.colorAnalyzer.paletteChanged(editor));
         editor.renameCallback((newLink) -> this.renameDocument(editor, newLink));
         editor.colorSupplier(() -> this.primary.picker.color);
         editor.pickColorConsumer((color) -> this.primary.setColor(color.getARGBColor()));
@@ -618,7 +733,7 @@ public class UITexturePainter extends UIElement
         editor.toolSupplier(this::getActiveTexturePaintTool);
         editor.strokeShapeSupplier(this::getActiveTextureStrokeShape);
         editor.strokeBuildUpSupplier(this::isBrushBuildUpEnabled);
-        editor.alphaLockSupplier(() -> this.alphaLockToggle.getValue());
+        editor.alphaLockSupplier(() -> this.alphaLockToggle.isActive());
         editor.brushSoftnessSupplier(() -> (float) this.brushSoftness.getValue() / 100.0F);
         editor.eraserOpacitySupplier(() -> (float) this.eraserOpacity.getValue() / 100.0F);
         editor.secondaryEraserToggle(this::setSecondaryEraser);
@@ -631,6 +746,7 @@ public class UITexturePainter extends UIElement
         });
         editor.setBrushSize((int) this.brushSize.getValue());
         editor.setDocument(document);
+        editor.beforeDocumentChange(this::finishModelStroke);
         editor.full(this.editorHost);
         return editor;
     }
@@ -679,19 +795,25 @@ public class UITexturePainter extends UIElement
             return;
         }
 
-        List<IUIElement> hostChildren = this.editorHost.getChildren();
-
-        if (!hostChildren.isEmpty() && hostChildren.get(0) instanceof UITextureEditor currentInHost)
-        {
-            this.editorHost.remove(currentInHost);
-        }
+        this.editorHost.removeAll();
 
         UITextureEditor toShow = editors.get(currentIndex);
 
         toShow.removeFromParent();
         this.editorHost.prepend(toShow);
-        toShow.full(this.editorHost);
+        toShow.full(this.editorHost).w(this.currentSideView != null ? 0.5F : 1F);
         toShow.setBrushSize((int) this.brushSize.getValue());
+        toShow.externalHover(this.isModelView() ? this.modelPreviewPanel.renderer::getHoverPixel : null);
+
+        if (this.currentSideView != null)
+        {
+            this.editorHost.add(this.currentSideView);
+        }
+
+        if (this.isAnalyzerView())
+        {
+            this.colorAnalyzer.setEditor(toShow);
+        }
 
         this.resize();
     }
@@ -705,7 +827,7 @@ public class UITexturePainter extends UIElement
 
     private void addTabFromPath(String path)
     {
-        this.openOrAddDocument(Link.create(path), false);
+        this.openOrAddDocument(Link.create(path), true);
     }
 
     public void closeTab(int index)
@@ -782,8 +904,10 @@ public class UITexturePainter extends UIElement
             return;
         }
 
+        this.finishModelStroke();
         UITextureEditor editor = editors.remove(index);
 
+        this.colorAnalyzer.forget(editor);
         editor.removeFromParent();
         editor.deleteTexture();
 
@@ -863,7 +987,7 @@ public class UITexturePainter extends UIElement
             {
                 this.switchTab(i);
 
-                if (setEditing)
+                if (setEditing && !this.getCurrentEditor().isEditing())
                 {
                     this.getCurrentEditor().setEditing(true);
                 }
@@ -920,6 +1044,11 @@ public class UITexturePainter extends UIElement
     {
         this.updateAltPipetteHold();
 
+        if (this.isAnalyzerView())
+        {
+            this.colorAnalyzer.updateSpotlight(context);
+        }
+
         BBSColors.lightInputs = true;
 
         try
@@ -933,16 +1062,24 @@ public class UITexturePainter extends UIElement
 
         UITextureEditor editor = this.getCurrentEditor();
 
-        if (editor != null && editor.area.isInside(context) && editor.getPixels() != null)
+        if (editor == null || editor.getPixels() == null)
         {
-            this.renderHoverInfo(context, editor);
+            return;
+        }
+
+        boolean modelHover = this.isModelView() && this.modelPreviewPanel.renderer.area.isInside(context);
+        Area hoverArea = modelHover ? this.modelPreviewPanel.renderer.area : editor.area;
+        Vector2i hover = modelHover ? this.modelPreviewPanel.renderer.getHoverPixel() : editor.getHoverPixel(context.mouseX, context.mouseY);
+
+        if (hoverArea.isInside(context) && hover != null)
+        {
+            this.renderHoverInfo(context, editor, hover, hoverArea);
         }
     }
 
-    private void renderHoverInfo(UIContext context, UITextureEditor editor)
+    private void renderHoverInfo(UIContext context, UITextureEditor editor, Vector2i hover, Area area)
     {
         Pixels pixels = editor.getPixels();
-        Vector2i hover = editor.getHoverPixel(context.mouseX, context.mouseY);
         int tw = pixels.width;
         int th = pixels.height;
         int px = tw <= 0 ? 0 : MathUtils.clamp(hover.x, 0, tw - 1);
@@ -970,11 +1107,11 @@ public class UITexturePainter extends UIElement
 
         FontRenderer font = context.batcher.getFont();
         int margin = 10;
-        int ty = this.editorHost.area.y + margin;
+        int ty = area.y + margin;
 
         for (String line : lines)
         {
-            context.batcher.textShadow(line, this.editorHost.area.ex() - margin - font.getWidth(line), ty);
+            context.batcher.textShadow(line, area.ex() - margin - font.getWidth(line), ty);
 
             ty += font.getHeight() + 2;
         }

@@ -190,7 +190,7 @@ public class UIModelIKFormPanel extends UIFormPanel<ModelForm> implements IUITre
             data.weight = v.floatValue();
             this.commitChanges();
         });
-        this.weight.limit(0D, 1D).increment(0.1D).values(0.1D, 0.05D, 0.2D);
+        this.weight.limit(0D, 1D).increment(1D).values(0.1D, 0.05D, 0.2D);
         this.weight.tooltip(UIKeys.FORMS_EDITORS_MODEL_IK_WEIGHT);
 
         this.tipRotation = new UIToggle(UIKeys.FORMS_EDITORS_MODEL_IK_TIP_ROTATION, (b) ->

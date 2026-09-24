@@ -6,6 +6,7 @@ import mchorse.bbs_mod.camera.data.Angle;
 import mchorse.bbs_mod.utils.Axis;
 import mchorse.bbs_mod.utils.MathUtils;
 import mchorse.bbs_mod.utils.colors.Colors;
+import mchorse.bbs_mod.utils.interps.Interpolations;
 import net.minecraft.client.render.BufferBuilder;
 import net.minecraft.client.render.BufferRenderer;
 import net.minecraft.client.render.BuiltBuffer;
@@ -19,6 +20,13 @@ import org.joml.Matrix4f;
 
 public class Draw
 {
+    private static final double ARC_TAPER_FRACTION = 0.7D;
+
+    private static double interpolateArcTaper(double factor)
+    {
+        return MathUtils.clamp(Interpolations.QUAD_OUT.interpolate(0D, 1D, factor), 0D, 1D);
+    }
+
     public static void renderBox(MatrixStack stack, double x, double y, double z, double w, double h, double d)
     {
         renderBox(stack, x, y, z, w, h, d, 1, 1, 1);
@@ -193,8 +201,14 @@ public class Draw
      */
     public static void arc3D(BufferBuilder builder, MatrixStack stack, Axis axis, float radius, float thickness, float r, float g, float b, float startDeg, float sweepDeg)
     {
+        arc3D(builder, stack, axis, radius, thickness, r, g, b, startDeg, sweepDeg, false);
+    }
+
+    public static void arc3D(BufferBuilder builder, MatrixStack stack, Axis axis, float radius, float thickness, float r, float g, float b, float startDeg, float sweepDeg, boolean taperEnds)
+    {
         int segU = 96;
         int segV = 24;
+        double taperSegments = segU * 0.5D * ARC_TAPER_FRACTION;
         double u0 = Math.toRadians(startDeg);
         double uStep = Math.toRadians(sweepDeg / (double) segU);
         double vStep = Math.PI * 2D / (double) segV;
@@ -211,29 +225,35 @@ public class Draw
         {
             double u1 = u0 + uStep * iu;
             double u2 = u0 + uStep * (iu + 1);
+            double taper1 = Math.min(1D, Math.min(iu, segU - iu) / taperSegments);
+            double taper2 = Math.min(1D, Math.min(iu + 1, segU - iu - 1) / taperSegments);
+            double tubeR1 = tubeR * (taperEnds ? interpolateArcTaper(taper1) : 1D);
+            double tubeR2 = tubeR * (taperEnds ? interpolateArcTaper(taper2) : 1D);
 
             for (int iv = 0; iv < segV; iv++)
             {
                 double v1 = vStep * iv;
                 double v2 = vStep * (iv + 1);
-                double cos1 = radius + tubeR * Math.cos(v1);
-                double cos2 = radius + tubeR * Math.cos(v2);
+                double cos11 = radius + tubeR1 * Math.cos(v1);
+                double cos12 = radius + tubeR1 * Math.cos(v2);
+                double cos21 = radius + tubeR2 * Math.cos(v1);
+                double cos22 = radius + tubeR2 * Math.cos(v2);
 
-                float x11 = (float) (cos1 * Math.cos(u1));
-                float z11 = (float) (cos1 * Math.sin(u1));
-                float y11 = (float) (tubeR * Math.sin(v1));
+                float x11 = (float) (cos11 * Math.cos(u1));
+                float z11 = (float) (cos11 * Math.sin(u1));
+                float y11 = (float) (tubeR1 * Math.sin(v1));
 
-                float x12 = (float) (cos2 * Math.cos(u1));
-                float z12 = (float) (cos2 * Math.sin(u1));
-                float y12 = (float) (tubeR * Math.sin(v2));
+                float x12 = (float) (cos12 * Math.cos(u1));
+                float z12 = (float) (cos12 * Math.sin(u1));
+                float y12 = (float) (tubeR1 * Math.sin(v2));
 
-                float x21 = (float) (cos1 * Math.cos(u2));
-                float z21 = (float) (cos1 * Math.sin(u2));
-                float y21 = (float) (tubeR * Math.sin(v1));
+                float x21 = (float) (cos21 * Math.cos(u2));
+                float z21 = (float) (cos21 * Math.sin(u2));
+                float y21 = (float) (tubeR2 * Math.sin(v1));
 
-                float x22 = (float) (cos2 * Math.cos(u2));
-                float z22 = (float) (cos2 * Math.sin(u2));
-                float y22 = (float) (tubeR * Math.sin(v2));
+                float x22 = (float) (cos22 * Math.cos(u2));
+                float z22 = (float) (cos22 * Math.sin(u2));
+                float y22 = (float) (tubeR2 * Math.sin(v2));
 
                 builder.vertex(mat, x11, y11, z11).color(r, g, b, 1F);
                 builder.vertex(mat, x12, y12, z12).color(r, g, b, 1F);

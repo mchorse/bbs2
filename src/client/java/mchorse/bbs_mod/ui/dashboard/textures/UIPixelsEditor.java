@@ -12,6 +12,7 @@ import mchorse.bbs_mod.ui.UIKeys;
 import mchorse.bbs_mod.data.types.MapType;
 import mchorse.bbs_mod.ui.dashboard.textures.data.Document;
 import mchorse.bbs_mod.ui.dashboard.textures.undo.LayerStateUndo;
+import mchorse.bbs_mod.ui.dashboard.textures.undo.PaletteUndo;
 import mchorse.bbs_mod.ui.dashboard.textures.undo.PixelsUndo;
 import mchorse.bbs_mod.ui.framework.UIContext;
 import mchorse.bbs_mod.ui.framework.elements.UIElement;
@@ -62,36 +63,19 @@ public class UIPixelsEditor extends UICanvasEditor
     private final Color weightedStrokeColor = new Color();
     private final Map<Integer, Float> strokeStrengths = new HashMap<>();
     private Vector2i lastPixel;
+    private boolean strokeChanged;
+    private Supplier<Vector2i> externalHover;
+    private Runnable beforeDocumentChange = () -> {};
+    private Texture temporaryFlat;
+    private Texture selectionMaskTexture;
+    private Pixels selectionMaskPixels;
+    private boolean selectionMaskDirty = true;
+    private long brushPreviewRevision;
 
     private boolean hasSelection;
     private List<SelectionRect> selections = new ArrayList<>();
     private SelectionRect currentSelection;
     private boolean currentSelectionSubtract;
-
-    public static class SelectionRect
-    {
-        public int x1, y1, x2, y2;
-
-        public SelectionRect(int x1, int y1, int x2, int y2)
-        {
-            this.x1 = x1;
-            this.y1 = y1;
-            this.x2 = x2;
-            this.y2 = y2;
-        }
-
-        public boolean isInside(int x, int y)
-        {
-            int minX = Math.min(this.x1, this.x2);
-            int maxX = Math.max(this.x1, this.x2);
-            int minY = Math.min(this.y1, this.y2);
-            int maxY = Math.max(this.y1, this.y2);
-
-            int i = 0;
-
-            return x >= minX && x <= maxX && y >= minY && y <= maxY;
-        }
-    }
 
     protected UndoManager<Document> undoManager;
     private PixelsUndo pixelsUndo;
@@ -149,6 +133,9 @@ public class UIPixelsEditor extends UICanvasEditor
 
     public void clearSelection()
     {
+        this.beforeDocumentChange.run();
+        this.finishStroke();
+
         if (this.hasSelection)
         {
             this.hasSelection = false;
@@ -329,6 +316,9 @@ public class UIPixelsEditor extends UICanvasEditor
 
     public void setActiveLayer(int index)
     {
+        this.beforeDocumentChange.run();
+        this.finishStroke();
+
         if (this.document != null && index >= 0 && index < this.document.layers.size())
         {
             this.document.activeLayerIndex = index;
@@ -494,7 +484,7 @@ public class UIPixelsEditor extends UICanvasEditor
         return layer == null ? 0 : layer.offsetY;
     }
 
-    private void paint(int x, int y)
+    public void paintBrush(int x, int y)
     {
         int left = (this.brushSize - 1) / 2;
         int right = this.brushSize / 2;
@@ -514,9 +504,47 @@ public class UIPixelsEditor extends UICanvasEditor
         }
     }
 
-    private void paintPixel(int x, int y, float strength)
+    public long getBrushPreviewRevision()
     {
-        if (strength <= 0F)
+        return this.brushPreviewRevision;
+    }
+
+    public float getBrushPreviewStrength(int x, int y, int centerX, int centerY)
+    {
+        return this.canPreviewPixel(x, y) ? this.getBrushStrengthAt(x, y, centerX, centerY) : 0F;
+    }
+
+    public boolean canPreviewPixel(int x, int y)
+    {
+        if (!this.editing || this.pixels == null || x < 0 || y < 0 || x >= this.w || y >= this.h || !this.isInsideSelection(x, y))
+        {
+            return false;
+        }
+
+        int lx = x - this.getActiveOffsetX();
+        int ly = y - this.getActiveOffsetY();
+
+        if (lx < 0 || ly < 0 || lx >= this.pixels.width || ly >= this.pixels.height || this.isAlphaLockEnabled() && this.pixels.getColor(lx, ly).a <= 0F)
+        {
+            return false;
+        }
+
+        return true;
+    }
+
+    public float getBrushStrengthAt(int x, int y, int centerX, int centerY)
+    {
+        int left = (this.brushSize - 1) / 2;
+        int right = this.brushSize / 2;
+        int dx = x - centerX;
+        int dy = y - centerY;
+
+        return dx < -left || dy < -left || dx > right || dy > right ? 0F : this.getBrushStrength(dx, dy, left, this.getActiveStrokeShape());
+    }
+
+    public void paintPixel(int x, int y, float strength)
+    {
+        if (this.pixelsUndo == null || this.pixels == null || strength <= 0F || x < 0 || y < 0 || x >= this.w || y >= this.h)
         {
             return;
         }
@@ -602,7 +630,7 @@ public class UIPixelsEditor extends UICanvasEditor
             color = this.blendColorOver(destination, source);
         }
 
-        if (this.isAlphaLockEnabled())
+        if (this.isAlphaLockEnabled() && this.getActivePaintTool() != TexturePaintTool.ERASER)
         {
             Color destination;
 
@@ -633,7 +661,102 @@ public class UIPixelsEditor extends UICanvasEditor
             color.a = destination.a;
         }
 
-        this.pixelsUndo.setColor(this.pixels, lx, ly, color);
+        if (this.pixels.getColor(lx, ly).getARGBColor() != color.getARGBColor())
+        {
+            this.pixelsUndo.setColor(this.pixels, lx, ly, color);
+            this.strokeChanged = true;
+        }
+    }
+
+    public void beforeDocumentChange(Runnable callback)
+    {
+        this.beforeDocumentChange = callback;
+    }
+
+    public void externalHover(Supplier<Vector2i> hover)
+    {
+        this.externalHover = hover;
+    }
+
+    public boolean beginStroke(boolean erase)
+    {
+        if (!this.editing || this.pixels == null || this.undoManager == null || this.pixelsUndo != null)
+        {
+            return false;
+        }
+
+        if (erase && this.getActivePaintTool() == TexturePaintTool.BRUSH)
+        {
+            this.secondaryEraser = true;
+            this.secondaryEraserToggle.accept(true);
+        }
+
+        if (!this.isStrokePaintTool())
+        {
+            return false;
+        }
+
+        this.pixelsUndo = new PixelsUndo();
+        this.pixelsUndo.layerIndex = this.document == null ? -1 : this.document.activeLayerIndex;
+        this.strokeStrengths.clear();
+        this.blendStroke = this.getActivePaintTool() == TexturePaintTool.BRUSH;
+        this.drawColor = this.blendStroke ? this.colorSupplier.get().copy() : new Color(0, 0, 0, 0);
+
+        return true;
+    }
+
+    public void flushStroke()
+    {
+        if (this.strokeChanged)
+        {
+            this.updateTexture();
+            this.wasChanged();
+            this.strokeChanged = false;
+        }
+    }
+
+    public void finishStroke()
+    {
+        this.flushStroke();
+
+        if (this.pixelsUndo != null)
+        {
+            if (this.undoManager != null && !this.pixelsUndo.pixels.isEmpty())
+            {
+                this.undoManager.pushUndo(this.pixelsUndo);
+            }
+
+            this.pixelsUndo = null;
+            this.strokeStrengths.clear();
+        }
+
+        if (this.secondaryEraser)
+        {
+            this.secondaryEraser = false;
+            this.secondaryEraserToggle.accept(false);
+        }
+    }
+
+    public void useToolAt(Vector2i pixel)
+    {
+        if (pixel == null || !this.editing || this.pixels == null)
+        {
+            return;
+        }
+
+        if (this.getActivePaintTool() == TexturePaintTool.FILL)
+        {
+            this.onFillAt(pixel);
+        }
+        else if (this.getActivePaintTool() == TexturePaintTool.PIPETTE)
+        {
+            Color color = this.getMergedColor(pixel.x, pixel.y);
+
+            if (color != null)
+            {
+                this.pickColorConsumer.accept(color.copy());
+            }
+        }
     }
 
     private Color getWeightedStrokeColor(Color source, float strength)
@@ -948,6 +1071,7 @@ public class UIPixelsEditor extends UICanvasEditor
     private void invalidateSelectionMask()
     {
         this.selectionMaskDirty = true;
+        this.brushPreviewRevision++;
     }
 
     /**
@@ -1059,6 +1183,9 @@ public class UIPixelsEditor extends UICanvasEditor
     protected void wasChanged()
     {}
 
+    protected void paletteWasChanged()
+    {}
+
     public boolean isEditing()
     {
         return this.editing;
@@ -1066,6 +1193,9 @@ public class UIPixelsEditor extends UICanvasEditor
 
     public void setEditing(boolean editing)
     {
+        this.beforeDocumentChange.run();
+        this.finishStroke();
+
         this.editing = editing;
 
         this.toolbar.setVisible(editing);
@@ -1090,6 +1220,18 @@ public class UIPixelsEditor extends UICanvasEditor
             return;
         }
 
+        if (undo instanceof PaletteUndo)
+        {
+            this.paletteWasChanged();
+
+            return;
+        }
+
+        if (this.w != this.document.width || this.h != this.document.height)
+        {
+            this.setSize(this.document.width, this.document.height);
+        }
+
         /* A structural undo (LayerStateUndo) may have rebuilt the layer list, invalidating the
          * cached active layer; re-sync it, refresh every layer's GPU texture and notify the UI. */
         if (this.document.layers.isEmpty())
@@ -1109,6 +1251,11 @@ public class UIPixelsEditor extends UICanvasEditor
 
         this.wasChanged();
         this.layersChangedCallback.run();
+
+        if (undo instanceof LayerStateUndo)
+        {
+            this.paletteWasChanged();
+        }
     }
 
     public UIPixelsEditor layersChangedCallback(Runnable callback)
@@ -1125,6 +1272,9 @@ public class UIPixelsEditor extends UICanvasEditor
      */
     public void recordLayerChange(String mergeTag, Runnable mutation)
     {
+        this.beforeDocumentChange.run();
+        this.finishStroke();
+
         if (this.undoManager == null || this.document == null)
         {
             mutation.run();
@@ -1137,6 +1287,33 @@ public class UIPixelsEditor extends UICanvasEditor
         mutation.run();
 
         this.undoManager.pushUndo(new LayerStateUndo(before, this.document.toData(), mergeTag));
+    }
+
+    public void recordPaletteChange(Runnable mutation)
+    {
+        this.beforeDocumentChange.run();
+        this.finishStroke();
+
+        if (this.document == null)
+        {
+            return;
+        }
+
+        MapType before = this.document.colorAnalysis.toData();
+
+        mutation.run();
+
+        MapType after = this.document.colorAnalysis.toData();
+
+        if (!before.equals(after))
+        {
+            if (this.undoManager != null)
+            {
+                this.undoManager.pushUndo(new PaletteUndo(before, after));
+            }
+
+            this.paletteWasChanged();
+        }
     }
 
     /**
@@ -1388,9 +1565,8 @@ public class UIPixelsEditor extends UICanvasEditor
     private void copyPixel()
     {
         UIContext context = this.getContext();
-        int pixelX = (int) Math.floor(this.scaleX.from(context.mouseX)) + this.w / 2;
-        int pixelY = (int) Math.floor(this.scaleY.from(context.mouseY)) + this.h / 2;
-        Color color = this.getMergedColor(pixelX, pixelY);
+        Vector2i pixel = this.externalHover == null || this.area.isInside(context) ? this.getHoverPixel(context.mouseX, context.mouseY) : this.externalHover.get();
+        Color color = pixel == null ? null : this.getMergedColor(pixel.x, pixel.y);
 
         if (color != null)
         {
@@ -1402,6 +1578,7 @@ public class UIPixelsEditor extends UICanvasEditor
 
     protected void updateTexture()
     {
+        this.brushPreviewRevision++;
         TextureLayer active = this.document == null ? null : this.document.getActiveLayer();
 
         if (active != null)
@@ -1412,6 +1589,9 @@ public class UIPixelsEditor extends UICanvasEditor
 
     public void undo()
     {
+        this.beforeDocumentChange.run();
+        this.finishStroke();
+
         if (this.undoManager != null && this.undoManager.undo(this.document))
         {
             UIUtils.playClick();
@@ -1420,6 +1600,9 @@ public class UIPixelsEditor extends UICanvasEditor
 
     public void redo()
     {
+        this.beforeDocumentChange.run();
+        this.finishStroke();
+
         if (this.undoManager != null && this.undoManager.redo(this.document))
         {
             UIUtils.playClick();
@@ -1428,6 +1611,9 @@ public class UIPixelsEditor extends UICanvasEditor
 
     public void deleteTexture()
     {
+        this.beforeDocumentChange.run();
+        this.finishStroke();
+
         if (this.document != null)
         {
             this.document.delete();
@@ -1480,11 +1666,25 @@ public class UIPixelsEditor extends UICanvasEditor
     @Override
     public void setSize(int w, int h)
     {
+        this.setSize(w, h, false);
+    }
+
+    public void setSize(int w, int h, boolean scale)
+    {
+        this.beforeDocumentChange.run();
+        this.finishStroke();
+
+        if (this.w != w || this.h != h)
+        {
+            this.clearSelection();
+            this.invalidateSelectionMask();
+        }
+
         super.setSize(w, h);
 
         if (this.document != null)
         {
-            this.document.resize(w, h);
+            this.document.resize(w, h, scale);
 
             TextureLayer active = this.document.getActiveLayer();
 
@@ -1494,6 +1694,8 @@ public class UIPixelsEditor extends UICanvasEditor
                 this.temporary = active.texture;
             }
         }
+
+        this.brushPreviewRevision++;
     }
 
     @Override
@@ -1578,7 +1780,7 @@ public class UIPixelsEditor extends UICanvasEditor
         {
             Vector2i pixel = this.getHoverPixel(context.mouseX, context.mouseY);
 
-            this.onFillAt(pixel);
+            this.useToolAt(pixel);
 
             return;
         }
@@ -1586,14 +1788,7 @@ public class UIPixelsEditor extends UICanvasEditor
         if (tool == TexturePaintTool.PIPETTE)
         {
             Vector2i pixel = this.getHoverPixel(context.mouseX, context.mouseY);
-            /* Pick the merged colour across all layers (the colour the user sees),
-             * not just the active layer. */
-            Color color = this.getMergedColor(pixel.x, pixel.y);
-
-            if (color != null)
-            {
-                this.pickColorConsumer.accept(color);
-            }
+            this.useToolAt(pixel);
 
             return;
         }
@@ -1619,18 +1814,12 @@ public class UIPixelsEditor extends UICanvasEditor
 
         if (this.isStrokePaintTool())
         {
-            this.pixelsUndo = new PixelsUndo();
-            this.pixelsUndo.layerIndex = this.document == null ? -1 : this.document.activeLayerIndex;
-            this.strokeStrengths.clear();
-            this.blendStroke = tool == TexturePaintTool.BRUSH;
-            this.drawColor = tool == TexturePaintTool.ERASER ? new Color(0, 0, 0, 0) : this.colorSupplier.get();
+            this.beginStroke(false);
 
             Vector2i pixel = this.getHoverPixel(context.mouseX, context.mouseY);
 
-            this.paint(pixel.x, pixel.y);
-            this.updateTexture();
-
-            this.wasChanged();
+            this.paintBrush(pixel.x, pixel.y);
+            this.flushStroke();
         }
     }
 
@@ -1663,16 +1852,13 @@ public class UIPixelsEditor extends UICanvasEditor
 
                 for (Vector2i pixel : pixels)
                 {
-                    this.paint(pixel.x, pixel.y);
+                    this.paintBrush(pixel.x, pixel.y);
                 }
 
                 this.updateTexture();
             }
 
-            this.undoManager.pushUndo(this.pixelsUndo);
-
-            this.pixelsUndo = null;
-            this.strokeStrengths.clear();
+            this.finishStroke();
             this.lastPixel = hoverPixel;
         }
 
@@ -1731,6 +1917,8 @@ public class UIPixelsEditor extends UICanvasEditor
                 }
             }
         }
+
+        this.renderCanvasOverlay(context);
 
         /* Draw brush preview for stroke tools */
         if (this.isStrokePaintTool())
@@ -1794,11 +1982,10 @@ public class UIPixelsEditor extends UICanvasEditor
                     int xx = (int) Lerps.lerp(last.x, current.x, i / distance);
                     int yy = (int) Lerps.lerp(last.y, current.y, i / distance);
 
-                    this.paint(xx, yy);
+                    this.paintBrush(xx, yy);
                 }
 
-                this.wasChanged();
-                this.updateTexture();
+                this.flushStroke();
 
                 this.lastX = context.mouseX;
                 this.lastY = context.mouseY;
@@ -1806,18 +1993,13 @@ public class UIPixelsEditor extends UICanvasEditor
         }
     }
 
+    protected void renderCanvasOverlay(UIContext context)
+    {}
+
     public Pixels flattenLayers()
     {
         return this.document == null ? null : this.document.flatten();
     }
-
-    private Texture temporaryFlat;
-
-    /** GPU mask of the current selection (white = selected); the outline shader reads it. Rebuilt only
-     * when the selection changes (or every frame during an active drag), not on every render. */
-    private Texture selectionMaskTexture;
-    private Pixels selectionMaskPixels;
-    private boolean selectionMaskDirty = true;
 
     protected Texture getRenderTexture(UIContext context)
     {
@@ -1842,5 +2024,23 @@ public class UIPixelsEditor extends UICanvasEditor
     protected void renderForeground(UIContext context)
     {
         super.renderForeground(context);
+    }
+
+    public static class SelectionRect
+    {
+        public int x1, y1, x2, y2;
+
+        public SelectionRect(int x1, int y1, int x2, int y2)
+        {
+            this.x1 = x1;
+            this.y1 = y1;
+            this.x2 = x2;
+            this.y2 = y2;
+        }
+
+        public boolean isInside(int x, int y)
+        {
+            return x >= Math.min(this.x1, this.x2) && x <= Math.max(this.x1, this.x2) && y >= Math.min(this.y1, this.y2) && y <= Math.max(this.y1, this.y2);
+        }
     }
 }

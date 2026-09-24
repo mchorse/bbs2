@@ -61,10 +61,19 @@ public class UIFormCategory extends UIElement
     {
         context.batcher.clip(x, y, CELL_WIDTH, CELL_HEIGHT, context);
 
+        Area viewport = context.getViewport();
+        boolean hover = (viewport == null || viewport.isInside(context))
+            && context.mouseX >= x && context.mouseX < x + CELL_WIDTH
+            && context.mouseY >= y && context.mouseY < y + CELL_HEIGHT;
+
         if (selected == form)
         {
             context.batcher.box(x, y, x + CELL_WIDTH, y + CELL_HEIGHT, Colors.A50 | BBSSettings.primaryColor.get());
             context.batcher.outline(x, y, x + CELL_WIDTH, y + CELL_HEIGHT, Colors.A50 | BBSSettings.primaryColor.get(), 2);
+        }
+        else if (hover)
+        {
+            context.batcher.box(x, y, x + CELL_WIDTH, y + CELL_HEIGHT, Colors.A25 | BBSSettings.primaryColor.get());
         }
 
         FormUtilsClient.renderUI(form, context, x, y, x + CELL_WIDTH, y + CELL_HEIGHT);
