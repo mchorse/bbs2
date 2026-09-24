@@ -115,19 +115,24 @@ public abstract class UIModelRenderer extends UIElement
     {
         if (!this.isDragging() && this.area.isInside(context) && (context.mouseButton == 0 || context.mouseButton == 2))
         {
-            this.dragging = Window.isShiftPressed() || context.mouseButton == 2 ? 2 : 1;
-            this.lastX = context.mouseX;
-            this.lastY = context.mouseY;
-
-            this.cachedPos.set(this.pos);
-            this.cachedCamera.copy(this.camera);
-            this.plane.set(0, 0, 1);
-            this.rotateVector(this.plane);
-
-            this.cachedPlaneIntersection = this.calculateOnPlane(context);
+            this.startCameraDrag(context, Window.isShiftPressed() || context.mouseButton == 2);
         }
 
         return false;
+    }
+
+    protected void startCameraDrag(UIContext context, boolean pan)
+    {
+        this.dragging = pan ? 2 : 1;
+        this.lastX = context.mouseX;
+        this.lastY = context.mouseY;
+
+        this.cachedPos.set(this.pos);
+        this.cachedCamera.copy(this.camera);
+        this.plane.set(0, 0, 1);
+        this.rotateVector(this.plane);
+
+        this.cachedPlaneIntersection = this.calculateOnPlane(context);
     }
 
     @Override

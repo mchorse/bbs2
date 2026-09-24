@@ -4,12 +4,10 @@ import mchorse.bbs_mod.BBSColors;
 import mchorse.bbs_mod.l10n.keys.IKey;
 import mchorse.bbs_mod.ui.framework.UIContext;
 import mchorse.bbs_mod.ui.framework.elements.UIElement;
-import mchorse.bbs_mod.ui.framework.elements.UIScrollView;
+import mchorse.bbs_mod.ui.framework.elements.UISeparator;
 import mchorse.bbs_mod.ui.framework.elements.buttons.UIIcon;
 import mchorse.bbs_mod.ui.framework.elements.events.UIEvent;
-import mchorse.bbs_mod.ui.framework.elements.utils.UIRenderable;
-import mchorse.bbs_mod.ui.utils.Area;
-import mchorse.bbs_mod.ui.utils.ScrollDirection;
+import mchorse.bbs_mod.ui.utils.UI;
 import mchorse.bbs_mod.ui.utils.icons.Icon;
 import mchorse.bbs_mod.utils.Direction;
 
@@ -23,20 +21,27 @@ public class UIDashboardPanels extends UIElement
 
     public UIElement taskBar;
     public UIElement pinned;
-    public UIScrollView panelButtons;
+    public UIElement panelButtons;
 
     public UIDashboardPanels()
     {
-        this.taskBar = new UIElement();
-        this.taskBar.relative(this).y(1F, -20).w(1F).h(20);
-        this.pinned = new UIElement();
-        this.pinned.relative(this.taskBar).h(20).row(0).resize();
-        this.panelButtons = new UIScrollView(ScrollDirection.HORIZONTAL);
-        this.panelButtons.relative(this.pinned).x(1F, 5).h(20).wTo(this.taskBar.area, 1F).column(0).scroll();
-        this.panelButtons.scroll.cancelScrolling().noScrollbar();
-        this.panelButtons.scroll.scrollSpeed = 5;
+        this.taskBar = new UIElement()
+        {
+            @Override
+            public void render(UIContext context)
+            {
+                this.area.render(context.batcher, BBSColors.a25());
 
-        this.taskBar.add(new UIRenderable(this::renderBackground), this.pinned, this.panelButtons);
+                super.render(context);
+            }
+        };
+        this.taskBar.relative(this).y(1F, -20).w(1F).h(20);
+        this.pinned = UI.row(0);
+        this.pinned.h(20).row().resize();
+        this.panelButtons = UI.row(0, this.pinned, new UISeparator());
+        this.panelButtons.relative(this.taskBar).h(20).row().resize();
+
+        this.taskBar.add(this.panelButtons);
         this.add(this.taskBar);
     }
 
@@ -138,15 +143,6 @@ public class UIDashboardPanels extends UIElement
         this.panelButtons.add(button);
 
         return button;
-    }
-
-    protected void renderBackground(UIContext context)
-    {
-        Area area = this.taskBar.area;
-        Area a = this.pinned.area;
-
-        context.batcher.box(area.x, area.y, area.ex(), area.ey(), BBSColors.a25());
-        context.batcher.box(a.ex() + 2, a.y + 3, a.ex() + 3, a.ey() - 3, BBSColors.a100());
     }
 
     public static class PanelEvent extends UIEvent<UIDashboardPanels>

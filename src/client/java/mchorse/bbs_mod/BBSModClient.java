@@ -11,6 +11,7 @@ import mchorse.bbs_mod.camera.clips.misc.CurveClientClip;
 import mchorse.bbs_mod.camera.clips.misc.TrackerClientClip;
 import mchorse.bbs_mod.camera.controller.CameraController;
 import mchorse.bbs_mod.client.BBSRendering;
+import mchorse.bbs_mod.client.CoreShaderOpacity;
 import mchorse.bbs_mod.client.renderer.ModelBlockEntityRenderer;
 import mchorse.bbs_mod.client.renderer.entity.ActorEntityRenderer;
 import mchorse.bbs_mod.client.renderer.entity.GunProjectileEntityRenderer;
@@ -432,6 +433,7 @@ public class BBSModClient implements ClientModInitializer
         BBSMod.events.post(new RegisterClientSettingsEvent());
 
         BBSSettings.language.postCallback((v, f) -> reloadLanguage(getLanguageKey()));
+        BBSSettings.fixCoreShaderOpacity.postCallback((v, f) -> CoreShaderOpacity.requestReload());
         BBSSettings.helpButton.postCallback((v, f) ->
         {
             if (dashboard != null)
@@ -557,6 +559,7 @@ public class BBSModClient implements ClientModInitializer
 
         ClientTickEvents.START_CLIENT_TICK.register((client) ->
         {
+            CoreShaderOpacity.reloadIfRequested(client);
             BBSRendering.startTick();
         });
 

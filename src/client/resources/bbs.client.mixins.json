@@ -5,6 +5,7 @@
     "client": [
         "CameraMixin",
         "GameRendererMixin",
+        "GameRendererInvoker",
         "MouseMixin",
         "EntityRendererDispatcherInvoker",
         "PlayerEntityRendererMixin",
@@ -18,6 +19,7 @@
         "LanguageManagerMixin",
         "LightmapTextureManagerAccessor",
         "LivingEntityMixin",
+        "ClientPlayerEntityFilmSneakMixin",
         "LivingEntityUpdateMixin",
         "iris.SystemTimeUniformsTimerMixin",
         "iris.CelestialUniformsMixin",
@@ -26,6 +28,7 @@
         "KeyboardMixin",
         "ResourceReloadLoggerMixin",
         "RenderLayerMixin",
+        "RenderPhaseMixin",
         "ClientWorldPropertiesMixin",
         "sodium.SodiumBufferBuilderAccessor",
         "sodium.ColorAttributeMixin",

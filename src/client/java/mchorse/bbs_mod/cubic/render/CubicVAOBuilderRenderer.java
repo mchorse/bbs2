@@ -49,14 +49,6 @@ public class CubicVAOBuilderRenderer implements ICubicRenderer
         this.model = model;
     }
 
-    /** Accumulated triangle data for a single material within a group. */
-    private static class MaterialBucket
-    {
-        private final List<Float> vertices = new ArrayList<>();
-        private final List<Float> normals = new ArrayList<>();
-        private final List<Float> uvs = new ArrayList<>();
-    }
-
     @Override
     public void applyGroupTransformations(MatrixStack stack, ModelGroup group)
     {}
@@ -70,14 +62,22 @@ public class CubicVAOBuilderRenderer implements ICubicRenderer
 
         for (ModelCube cube : group.cubes)
         {
-            this.renderCube(buckets.computeIfAbsent("", (k) -> new MaterialBucket()), stack, group, cube);
+            MaterialBucket bucket = buckets.computeIfAbsent("", (k) -> new MaterialBucket());
+            int first = bucket.vertices.size() / 3;
+
+            this.renderCube(bucket, stack, group, cube);
+            bucket.parts.add(new Part(cube, first, bucket.vertices.size() / 3 - first));
         }
 
         for (ModelMesh mesh : group.meshes)
         {
             String material = mesh.material == null ? "" : mesh.material;
 
-            this.renderMesh(buckets.computeIfAbsent(material, (k) -> new MaterialBucket()), stack, model, group, mesh);
+            MaterialBucket bucket = buckets.computeIfAbsent(material, (k) -> new MaterialBucket());
+            int first = bucket.vertices.size() / 3;
+
+            this.renderMesh(bucket, stack, model, group, mesh);
+            bucket.parts.add(new Part(mesh, first, bucket.vertices.size() / 3 - first));
         }
 
         Map<String, ModelVAO> groupVaos = new HashMap<>();
@@ -96,7 +96,14 @@ public class CubicVAOBuilderRenderer implements ICubicRenderer
             float[] u = CollectionUtils.toArray(bucket.uvs);
             float[] t = BBSRendering.calculateTangents(v, n, u);
 
-            groupVaos.put(entry.getKey(), new ModelVAO(new ModelVAOData(v, n, t, u)));
+            ModelVAO vao = new ModelVAO(new ModelVAOData(v, n, t, u));
+
+            for (Part part : bucket.parts)
+            {
+                vao.addPart(part.element, part.first, part.count);
+            }
+
+            groupVaos.put(entry.getKey(), vao);
         }
 
         if (!groupVaos.isEmpty())
@@ -190,4 +197,15 @@ public class CubicVAOBuilderRenderer implements ICubicRenderer
         bucket.uvs.add(vertex.uv.x);
         bucket.uvs.add(vertex.uv.y);
     }
+
+    private static class MaterialBucket
+    {
+        private final List<Float> vertices = new ArrayList<>();
+        private final List<Float> normals = new ArrayList<>();
+        private final List<Float> uvs = new ArrayList<>();
+        private final List<Part> parts = new ArrayList<>();
+    }
+
+    private record Part(Object element, int first, int count)
+    {}
 }

@@ -1,26 +1,19 @@
 package mchorse.bbs_mod.camera.clips.misc;
 
+import mchorse.bbs_mod.camera.data.Placement;
 import mchorse.bbs_mod.resources.Link;
-import mchorse.bbs_mod.utils.pose.Transform;
 
 public class Subtitle implements Overlay
 {
     public String label = "";
-    public int x;
-    public int y;
-    public float size;
-    public float anchorX;
-    public float anchorY;
-    public float windowX;
-    public float windowY;
+    public Placement placement = new Placement();
+    public OverlayBox box = new OverlayBox();
     public int color;
     public boolean textShadow;
     public int backgroundColor;
     public float backgroundOffset;
     public float shadow;
     public boolean shadowOpaque;
-
-    public Transform transform = new Transform();
 
     public int lineHeight;
     public int maxWidth;
@@ -29,22 +22,12 @@ public class Subtitle implements Overlay
     public boolean imageRight;
     public float imageScale;
 
-    public void update(String label, int x, int y, float size, float anchorX, float anchorY, int color, boolean textShadow)
+    public void update(String label, Placement placement, int color, boolean textShadow)
     {
         this.label = label;
-        this.x = x;
-        this.y = y;
-        this.size = size;
-        this.anchorX = anchorX;
-        this.anchorY = anchorY;
+        this.placement.set(placement);
         this.color = color;
         this.textShadow = textShadow;
-    }
-
-    public void updateWindow(float x, float y)
-    {
-        this.windowX = x;
-        this.windowY = y;
     }
 
     public void updateBackground(int backgroundColor, float backgroundOffset, float shadow, boolean shadowOpaque)
@@ -53,11 +36,6 @@ public class Subtitle implements Overlay
         this.backgroundOffset = backgroundOffset;
         this.shadow = shadow;
         this.shadowOpaque = shadowOpaque;
-    }
-
-    public void updateTransform(Transform transform)
-    {
-        this.transform.copy(transform);
     }
 
     public void updateConstraints(int lineHeight, int maxWidth)

@@ -4,6 +4,7 @@ import mchorse.bbs_mod.BBSSettings;
 import mchorse.bbs_mod.graphics.window.Window;
 import mchorse.bbs_mod.ui.framework.UIContext;
 import mchorse.bbs_mod.ui.framework.elements.UIElement;
+import mchorse.bbs_mod.ui.utils.Area;
 import mchorse.bbs_mod.ui.utils.Scroll;
 import mchorse.bbs_mod.ui.utils.keys.KeyCodes;
 import mchorse.bbs_mod.utils.Pair;
@@ -85,6 +86,8 @@ public abstract class UIList <T> extends UIElement
     protected int dragging = -1;
     protected long dragTime;
 
+    public final UIListActionManager<T> actions = new UIListActionManager<>(this);
+
     public UIList(Consumer<List<T>> callback)
     {
         super();
@@ -161,9 +164,8 @@ public abstract class UIList <T> extends UIElement
         for (int i = 0; i < this.list.size(); i ++)
         {
             T element = this.list.get(i);
-            String target = this.elementToString(this.getContext(), i, element).toLowerCase();
 
-            if (target.contains(filter) || target.contains(qwerty))
+            if (this.matchesFilter(element, i, filter, qwerty))
             {
                 this.filtered.add(new Pair<>(element, i));
             }
@@ -171,6 +173,13 @@ public abstract class UIList <T> extends UIElement
 
         this.update();
         this.scroll.updateTarget();
+    }
+
+    protected boolean matchesFilter(T element, int index, String filter, String qwerty)
+    {
+        String target = this.elementToString(this.getContext(), index, element).toLowerCase();
+
+        return target.contains(filter) || target.contains(qwerty);
     }
 
     public boolean isFiltering()
@@ -767,6 +776,11 @@ public abstract class UIList <T> extends UIElement
 
         if (this.area.isInside(context) && context.mouseButton == 0)
         {
+            if (this.actions.mouseClicked(context))
+            {
+                return true;
+            }
+
             int index = this.isGrid()
                 ? this.getGridIndexAt(context.mouseX, context.mouseY)
                 : this.scroll.getIndex(context.mouseX, context.mouseY);
@@ -989,6 +1003,8 @@ public abstract class UIList <T> extends UIElement
 
         super.render(context);
 
+        this.actions.renderTooltip(context);
+
         if (this.exists(this.dragging) && this.isDragging())
         {
             this.renderListElement(context, this.list.get(this.dragging), this.dragging, context.mouseX + 6, context.mouseY - this.scroll.scrollItemSize / 2, true, true);
@@ -1123,7 +1139,21 @@ public abstract class UIList <T> extends UIElement
     public void renderListElement(UIContext context, T element, int i, int x, int y, boolean hover, boolean selected)
     {
         this.renderElementBackground(context, x, y, this.area.w, this.scroll.scrollItemSize, hover, selected);
-        this.renderElementPart(context, element, i, x, y, hover, selected);
+
+        if (this.actions.isEmpty())
+        {
+            this.renderElementPart(context, element, i, x, y, hover, selected);
+        }
+        else
+        {
+            int width = this.getRowWidth();
+            Area content = new Area(x, y, Math.max(0, width - this.actions.getWidth(element)), this.scroll.scrollItemSize);
+
+            context.batcher.clip(content, context);
+            this.renderElementPart(context, element, i, x, y, hover, selected);
+            context.batcher.unclip(context);
+            this.actions.render(context, element, new Area(x, y, width, this.scroll.scrollItemSize), false);
+        }
     }
 
     protected void renderElementBackground(UIContext context, int x, int y, int w, int h, boolean hover, boolean selected)
@@ -1134,7 +1164,7 @@ public abstract class UIList <T> extends UIElement
         }
         else if (hover)
         {
-            context.batcher.box(x, y, x + w, y + h, Colors.A12 | BBSSettings.primaryColor.get());
+            context.batcher.box(x, y, x + w, y + h, Colors.A25 | BBSSettings.primaryColor.get());
         }
     }
 
@@ -1143,7 +1173,14 @@ public abstract class UIList <T> extends UIElement
      */
     protected void renderElementPart(UIContext context, T element, int i, int x, int y, boolean hover, boolean selected)
     {
-        context.batcher.textShadow(this.elementToString(context, i, element), x + 4, y + (this.scroll.scrollItemSize - context.batcher.getFont().getHeight()) / 2, hover ? Colors.HIGHLIGHT : Colors.WHITE);
+        String label = this.elementToString(context, i, element);
+
+        if (!this.actions.isEmpty())
+        {
+            label = context.batcher.getFont().limitToWidth(label, this.getElementTextWidth(element));
+        }
+
+        context.batcher.textShadow(label, x + 4, y + (this.scroll.scrollItemSize - context.batcher.getFont().getHeight()) / 2, hover ? Colors.HIGHLIGHT : Colors.WHITE);
     }
 
     /* Grid rendering */
@@ -1202,6 +1239,32 @@ public abstract class UIList <T> extends UIElement
         }
 
         this.renderGridCellPart(context, element, i, x, y, w, h, hover, selected);
+
+        if (!this.actions.isEmpty())
+        {
+            this.actions.render(context, element, new Area(x, y, w, h), true);
+        }
+    }
+
+    private int getRowWidth()
+    {
+        return this.area.w - (this.scroll.scrollbar && this.scroll.hasScrollbar() && !this.scroll.opposite ? this.scroll.getScrollbarWidth() : 0);
+    }
+
+    protected int getElementTextWidth(T element)
+    {
+        return Math.max(0, this.getRowWidth() - this.actions.getWidth(element) - 8);
+    }
+
+    void getElementArea(int visible, Area area)
+    {
+        boolean grid = this.isGrid();
+        int x = this.area.x + (grid ? visible % this.gridColumns * this.gridCellW : 0);
+        int h = grid ? this.gridCellH : this.scroll.scrollItemSize;
+        int y = this.area.y + (grid ? visible / this.gridColumns : visible) * h - (int) this.scroll.getScroll();
+        int width = grid ? this.gridCellW : this.getRowWidth();
+
+        area.set(x, y, width, h);
     }
 
     /**

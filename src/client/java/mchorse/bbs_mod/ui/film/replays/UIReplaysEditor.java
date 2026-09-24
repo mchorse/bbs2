@@ -727,8 +727,7 @@ public class UIReplaysEditor extends UIElement
 
         UINumberOverlayPanel panel = new UINumberOverlayPanel(UIKeys.FILM_LAYERS_WEIGHT_TITLE, UIKeys.FILM_LAYERS_WEIGHT_DESCRIPTION, (n) -> layer.weight.set(n.floatValue()));
 
-        panel.value.limit(0, 1, false);
-        panel.value.setValue((double) layer.getWeight());
+        panel.value.setValue(layer.getWeight());
         UIOverlay.addOverlay(this.getContext(), panel);
     }
 

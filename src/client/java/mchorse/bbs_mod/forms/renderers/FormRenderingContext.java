@@ -1,6 +1,7 @@
 package mchorse.bbs_mod.forms.renderers;
 
 import mchorse.bbs_mod.camera.Camera;
+import mchorse.bbs_mod.cubic.render.IModelRenderPass;
 import mchorse.bbs_mod.forms.entities.IEntity;
 import mchorse.bbs_mod.ui.framework.elements.utils.StencilMap;
 import mchorse.bbs_mod.utils.MathUtils;
@@ -23,6 +24,7 @@ public class FormRenderingContext
     public boolean ui;
     public int color;
     public boolean modelRenderer;
+    public IModelRenderPass modelPass;
 
     public FormRenderingContext()
     {}
@@ -39,6 +41,7 @@ public class FormRenderingContext
         this.stencilMap = null;
         this.ui = false;
         this.color = 0xffffffff;
+        this.modelPass = null;
 
         if (entity != null && (this.type == FormRenderType.ENTITY || this.type == FormRenderType.MODEL_BLOCK))
         {
@@ -97,6 +100,13 @@ public class FormRenderingContext
     public FormRenderingContext modelRenderer()
     {
         this.modelRenderer = true;
+
+        return this;
+    }
+
+    public FormRenderingContext modelPass(IModelRenderPass pass)
+    {
+        this.modelPass = pass;
 
         return this;
     }

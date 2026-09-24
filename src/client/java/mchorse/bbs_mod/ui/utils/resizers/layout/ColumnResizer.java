@@ -199,7 +199,7 @@ public class ColumnResizer extends AutomaticResizer
 
         if (!this.vertical && this.y + h + marginTop > this.parent.area.h - this.padding * 2)
         {
-            this.x += (this.w + this.padding) * (this.flip ? -1 : 1);
+            this.x += (this.w + this.margin) * (this.flip ? -1 : 1);
             this.y = this.w = 0;
 
             marginTop = 0;

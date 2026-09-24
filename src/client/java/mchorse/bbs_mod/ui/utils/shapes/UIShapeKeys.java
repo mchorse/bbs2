@@ -19,22 +19,19 @@ public class UIShapeKeys extends UIElement
     public UIStringList list;
     public UITrackpad value;
 
+    private String lastKey = "";
     private String group = "";
     private ShapeKeys shapeKeys;
     private final Consumer<ShapeKeys> callback;
-
-    public UIShapeKeys()
-    {
-        this(null);
-    }
 
     public UIShapeKeys(Consumer<ShapeKeys> callback)
     {
         this.callback = callback;
 
-        this.list = new UIStringList((l) -> this.pick(l.get(0), false));
+        this.list = new UIStringList((l) -> this.pick(l.isEmpty() ? null : l.get(0), false));
         this.list.background().h(this.list.scroll.scrollItemSize * 6);
         this.list.cancelScrolling();
+        this.list.multi();
         this.list.context(() -> new UIDataContextMenu(ShapeKeysManager.INSTANCE, group, () -> this.shapeKeys.toData(), (data) ->
         {
             String current = this.list.getCurrentFirst();
@@ -107,11 +104,31 @@ public class UIShapeKeys extends UIElement
 
     protected void setValue(float v)
     {
-        this.changedShapeKeys(() -> this.shapeKeys.shapeKeys.put(this.list.getCurrentFirst(), v));
+        this.changedShapeKeys(() ->
+        {
+            Float original = this.shapeKeys.shapeKeys.getOrDefault(this.lastKey, 0F);
+            float delta = v - original;
+
+            for (String s : this.list.getCurrent())
+            {
+                Float value = this.shapeKeys.shapeKeys.getOrDefault(s, 0F);
+
+                this.shapeKeys.shapeKeys.put(s, value + delta);
+            }
+        });
     }
 
     private void pick(String key, boolean select)
     {
+        this.lastKey = key;
+
+        this.value.setEnabled(key != null);
+
+        if (key == null)
+        {
+            return;
+        }
+
         this.value.setValue(this.shapeKeys.shapeKeys.getOrDefault(key, 0F));
 
         if (select)

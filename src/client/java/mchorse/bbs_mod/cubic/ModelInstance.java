@@ -13,6 +13,8 @@ import mchorse.bbs_mod.cubic.model.bobj.BOBJModel;
 import mchorse.bbs_mod.cubic.model.config.BoneConfig;
 import mchorse.bbs_mod.cubic.model.config.ValueModelConfig;
 import mchorse.bbs_mod.cubic.render.CubicCubeRenderer;
+import mchorse.bbs_mod.cubic.render.CubicMaterialRenderer;
+import mchorse.bbs_mod.cubic.render.IModelRenderPass;
 import mchorse.bbs_mod.cubic.render.CubicMatrixRenderer;
 import mchorse.bbs_mod.cubic.render.CubicRenderer;
 import mchorse.bbs_mod.cubic.render.CubicVAOBuilderRenderer;
@@ -316,20 +318,41 @@ public class ModelInstance implements IModelInstance
 
     public void render(MatrixStack stack, Supplier<ShaderProgram> program, Color color, int light, int overlay, StencilMap stencilMap, ShapeKeys keys, Function<String, Link> textureResolver)
     {
-        ShaderProgram shader = program.get();
+        this.render(stack, program, color, light, overlay, stencilMap, keys, textureResolver, null);
+    }
+
+    public void render(MatrixStack stack, Supplier<ShaderProgram> program, Color color, int light, int overlay, StencilMap stencilMap, ShapeKeys keys, Function<String, Link> textureResolver, IModelRenderPass pass)
+    {
+        ShaderProgram customShader = pass == null ? null : pass.getShader();
+        ShaderProgram shader = customShader == null ? program.get() : customShader;
 
         if (this.model instanceof Model model)
         {
             boolean isVao = this.isVAORendered();
-            CubicCubeRenderer renderProcessor = isVao
-                ? new CubicVAORenderer(shader, this, light, overlay, stencilMap, keys, textureResolver)
-                : new CubicCubeRenderer(light, overlay, stencilMap, keys);
+            CubicCubeRenderer renderProcessor;
+
+            if (isVao)
+            {
+                renderProcessor = new CubicVAORenderer(shader, this, light, overlay, stencilMap, keys, textureResolver, pass);
+            }
+            else if (pass != null)
+            {
+                renderProcessor = new CubicMaterialRenderer(shader, light, overlay, stencilMap, keys, textureResolver, pass);
+            }
+            else
+            {
+                renderProcessor = new CubicCubeRenderer(light, overlay, stencilMap, keys);
+            }
 
             renderProcessor.setColor(color.r, color.g, color.b, color.a);
 
             if (isVao)
             {
                 CubicRenderer.processRenderModel(renderProcessor, null, stack, model);
+            }
+            else if (pass != null)
+            {
+                CubicRenderer.processRenderModel(renderProcessor, Tessellator.getInstance().getBuffer(), stack, model);
             }
             else
             {
@@ -356,6 +379,11 @@ public class ModelInstance implements IModelInstance
                 /* One draw per mesh; bind that mesh's resolved texture (mesh name = material). */
                 for (BOBJModelVAO vao : vaos)
                 {
+                    if (pass != null && (!pass.isVisible(vao.data.mesh) || !pass.prepare(vao.data.mesh.name, vao.data.mesh)))
+                    {
+                        continue;
+                    }
+
                     if (textureResolver != null)
                     {
                         Link link = textureResolver.apply(vao.data.mesh.name);
@@ -366,7 +394,7 @@ public class ModelInstance implements IModelInstance
                         }
                     }
 
-                    vao.updateMesh(stencilMap);
+                    vao.updateMesh(stencilMap, pass);
                     vao.render(shader, stack, color.r, color.g, color.b, color.a, stencilMap, light, overlay);
                 }
 

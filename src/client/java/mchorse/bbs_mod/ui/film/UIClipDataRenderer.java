@@ -8,6 +8,7 @@ import mchorse.bbs_mod.camera.clips.CameraClipContext;
 import mchorse.bbs_mod.camera.clips.misc.Image;
 import mchorse.bbs_mod.camera.clips.misc.Overlay;
 import mchorse.bbs_mod.camera.clips.misc.Subtitle;
+import mchorse.bbs_mod.camera.data.Placement;
 import mchorse.bbs_mod.client.BBSShaders;
 import mchorse.bbs_mod.graphics.Framebuffer;
 import mchorse.bbs_mod.graphics.RenderStates;
@@ -20,11 +21,11 @@ import mchorse.bbs_mod.ui.framework.elements.utils.FontRenderer;
 import mchorse.bbs_mod.utils.MatrixStackUtils;
 import mchorse.bbs_mod.utils.StringUtils;
 import mchorse.bbs_mod.utils.colors.Colors;
-import mchorse.bbs_mod.utils.pose.Transform;
 import net.minecraft.client.MinecraftClient;
 import net.minecraft.client.gl.GlUniform;
 import net.minecraft.client.gl.ShaderProgram;
 import net.minecraft.client.util.math.MatrixStack;
+import net.minecraft.util.math.RotationAxis;
 import org.joml.Matrix4f;
 
 import java.util.Arrays;
@@ -33,8 +34,6 @@ import java.util.function.Supplier;
 
 public class UIClipDataRenderer
 {
-    private static Matrix4f TEMP = new Matrix4f();
-
     private static Framebuffer getTextFramebuffer()
     {
         return BBSModClient.getFramebuffers().getFramebuffer(Link.bbs("camera_subtitles"), (f) ->
@@ -68,8 +67,8 @@ public class UIClipDataRenderer
         RenderSystem.blendFuncSeparate(GlStateManager.SrcFactor.SRC_ALPHA, GlStateManager.DstFactor.ONE_MINUS_SRC_ALPHA, GlStateManager.SrcFactor.ONE, GlStateManager.DstFactor.ONE_MINUS_SRC_ALPHA);
 
         net.minecraft.client.gl.Framebuffer fb = MinecraftClient.getInstance().getFramebuffer();
-        int width = fb.textureWidth;
-        int height = fb.textureHeight;
+        float width = fb.textureWidth * Placement.HEIGHT / Math.max(1, fb.textureHeight);
+        float height = Placement.HEIGHT;
         Matrix4f cache = new Matrix4f(RenderSystem.getProjectionMatrix());
         ShaderProgram program = null;
         GlUniform blur = null;
@@ -99,7 +98,7 @@ public class UIClipDataRenderer
                     font = Batcher2D.getDefaultTextRenderer();
                 }
 
-                renderSubtitle(stack, batcher, subtitle, fb, framebuffer, subtitleTexture, font, blur, textureSize, supplier, width / 2, height / 2);
+                renderSubtitle(stack, batcher, subtitle, fb, framebuffer, subtitleTexture, font, blur, textureSize, supplier, width, height);
             }
         }
 
@@ -109,44 +108,64 @@ public class UIClipDataRenderer
         MatrixStackUtils.restoreMatrices();
     }
 
-    private static void renderImage(MatrixStack stack, Batcher2D batcher, Image image, int width, int height)
+    private static void renderImage(MatrixStack stack, Batcher2D batcher, Image image, float width, float height)
     {
-        if (image.texture == null)
+        image.box.unitWidth = 0F;
+
+        if (image.texture == null || Colors.getA(image.color) <= 0F)
         {
             return;
         }
 
         RenderSystem.setProjectionMatrix(new Matrix4f().ortho(0, width, height, 0, -10000F, 10000F), VertexSorter.BY_Z);
 
-        float anchorX = width * image.windowX + image.transform.translate.x;
-        float anchorY = height * image.windowY + image.transform.translate.y;
-
         Texture texture = BBSModClient.getTextures().getTexture(image.texture);
-        float x = -texture.width * image.anchorX;
-        float y = -texture.height * image.anchorY;
-        float w = texture.width;
-        float h = texture.height;
 
-        TEMP.identity();
-        TEMP.rotateZ(image.transform.rotate.z);
-        TEMP.rotateY(image.transform.rotate.y);
-        TEMP.rotateX(image.transform.rotate.x);
+        if (texture == BBSModClient.getTextures().getError())
+        {
+            return;
+        }
 
+        Placement placement = image.placement;
+        float w = image.fullscreen ? width : texture.width * placement.scaleX;
+        float h = image.fullscreen ? height : texture.height * placement.scaleY;
+        float x = image.fullscreen ? 0F : width * placement.windowX + placement.offsetX - w * placement.anchorX;
+        float y = image.fullscreen ? 0F : height * placement.windowY + placement.offsetY - h * placement.anchorY;
+
+        if (w <= 0F || h <= 0F)
+        {
+            return;
+        }
+
+        float pivotX = image.fullscreen ? width / 2F : width * placement.windowX + placement.offsetX;
+        float pivotY = image.fullscreen ? height / 2F : height * placement.windowY + placement.offsetY;
+        float rotation = image.fullscreen ? 0F : placement.rotation;
+
+        image.box.set(x, y, w, h, width, pivotX, pivotY, rotation);
+
+        TextureFilter filter = texture.getFilter();
+
+        batcher.flush();
+        texture.bind();
+        texture.setFilter(image.smooth ? TextureFilter.LINEAR : TextureFilter.NEAREST);
         stack.push();
-        stack.translate(anchorX, anchorY, 0F);
-        stack.scale(image.transform.scale.x, image.transform.scale.y, image.transform.scale.z);
-        stack.multiplyPositionMatrix(TEMP);
-
-        batcher.texturedBox(texture, image.color, x, y, w, h, 0F, 0F);
-
+        stack.translate(pivotX, pivotY, 0F);
+        stack.multiply(RotationAxis.POSITIVE_Z.rotationDegrees(rotation));
+        batcher.texturedBox(texture, image.color, x - pivotX, y - pivotY, w, h, 0F, 0F, texture.width, texture.height, texture.width, texture.height);
+        batcher.flush();
         stack.pop();
+        texture.bind();
+        texture.setFilter(filter);
     }
 
-    private static void renderSubtitle(MatrixStack stack, Batcher2D batcher, Subtitle subtitle, net.minecraft.client.gl.Framebuffer fb, Framebuffer framebuffer, Texture texture, FontRenderer font, GlUniform blur, GlUniform textureSize, Supplier<ShaderProgram> supplier, int width, int height)
+    private static void renderSubtitle(MatrixStack stack, Batcher2D batcher, Subtitle subtitle, net.minecraft.client.gl.Framebuffer fb, Framebuffer framebuffer, Texture texture, FontRenderer font, GlUniform blur, GlUniform textureSize, Supplier<ShaderProgram> supplier, float width, float height)
     {
-        float alpha = Colors.getA(subtitle.color);
+        subtitle.box.unitWidth = 0F;
 
-        if (alpha <= 0)
+        float alpha = Colors.getA(subtitle.color);
+        Placement placement = subtitle.placement;
+
+        if (alpha <= 0F || placement.scaleX <= 0F || placement.scaleY <= 0F)
         {
             return;
         }
@@ -154,9 +173,8 @@ public class UIClipDataRenderer
         String label = StringUtils.processColoredText(subtitle.label);
         int w = 0;
         int h = 0;
-        int x = (int) (width * subtitle.windowX + subtitle.x);
-        int y = (int) (height * subtitle.windowY + subtitle.y);
-        float scale = subtitle.size;
+        float x = width * placement.windowX + placement.offsetX;
+        float y = height * placement.windowY + placement.offsetY;
         int subColor = subtitle.color;
 
         List<String> strings = subtitle.maxWidth <= 10 ? Arrays.asList(label) : font.wrap(label, subtitle.maxWidth);
@@ -192,8 +210,10 @@ public class UIClipDataRenderer
         float contentW = w + (imgTex != null && imgH > 0 ? (gap + imgW) : 0);
         float contentH = Math.max(h, imgH);
 
-        int fw = (int) ((contentW + 10) * scale);
-        int fh = (int) ((contentH + 10) * scale);
+        float overlayWidth = (contentW + 10) * placement.scaleX;
+        float overlayHeight = (contentH + 10) * placement.scaleY;
+        int fw = Math.max(1, (int) Math.ceil(overlayWidth));
+        int fh = Math.max(1, (int) Math.ceil(overlayHeight));
 
         RenderSystem.setProjectionMatrix(new Matrix4f().ortho(0, contentW + 10, 0, contentH + 10, -100, 100), VertexSorter.BY_Z);
 
@@ -240,19 +260,11 @@ public class UIClipDataRenderer
 
         RenderSystem.setProjectionMatrix(new Matrix4f().ortho(0, width, height, 0, -10000F, 10000F), VertexSorter.BY_Z);
 
-        Transform transform = subtitle.transform;
-        float px = x + transform.translate.x;
-        float py = y + transform.translate.y;
-
-        TEMP.identity();
-        TEMP.rotateZ(transform.rotate.z);
-        TEMP.rotateY(transform.rotate.y);
-        TEMP.rotateX(transform.rotate.x);
+        subtitle.box.set(x - overlayWidth * placement.anchorX, y - overlayHeight * placement.anchorY, overlayWidth, overlayHeight, width, x, y, placement.rotation);
 
         stack.push();
-        stack.translate(px, py, 0F);
-        stack.scale(transform.scale.x, transform.scale.y, transform.scale.z);
-        stack.multiplyPositionMatrix(TEMP);
+        stack.translate(x, y, 0F);
+        stack.multiply(RotationAxis.POSITIVE_Z.rotationDegrees(placement.rotation));
 
         if (blur != null)
         {
@@ -267,7 +279,7 @@ public class UIClipDataRenderer
         RenderSystem.enableBlend();
         RenderSystem.blendFuncSeparate(GlStateManager.SrcFactor.SRC_ALPHA, GlStateManager.DstFactor.ONE_MINUS_SRC_ALPHA, GlStateManager.SrcFactor.ONE, GlStateManager.DstFactor.ONE_MINUS_SRC_ALPHA);
 
-        batcher.texturedBox(supplier, texture.id, Colors.setA(Colors.WHITE, alpha), -fw * subtitle.anchorX, -fh * subtitle.anchorY, texture.width, texture.height, 0, 0, texture.width, texture.height, texture.width, texture.height);
+        batcher.texturedBox(supplier, texture.id, Colors.setA(Colors.WHITE, alpha), -overlayWidth * placement.anchorX, -overlayHeight * placement.anchorY, overlayWidth, overlayHeight, 0, 0, texture.width, texture.height, texture.width, texture.height);
 
         stack.pop();
     }

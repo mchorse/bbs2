@@ -16,6 +16,7 @@ import mchorse.bbs_mod.ui.UIKeys;
 import mchorse.bbs_mod.ui.dashboard.textures.UITexturePainter;
 import mchorse.bbs_mod.ui.framework.UIContext;
 import mchorse.bbs_mod.ui.framework.elements.UIElement;
+import mchorse.bbs_mod.ui.framework.elements.UISeparator;
 import mchorse.bbs_mod.ui.framework.elements.buttons.UIIcon;
 import mchorse.bbs_mod.ui.framework.elements.context.UISimpleBarContextMenu;
 import mchorse.bbs_mod.ui.framework.elements.input.list.UIFileLinkList;
@@ -94,7 +95,6 @@ public class UITexturePicker extends UIElement implements IImportPathProvider, I
     public UIElement infoBar;
     public UIIcon linear;
     public UIIcon mipmap;
-    public UIIcon pixelEdit;
     public UIIcon folder;
     public UIIcon multiToggle;
     private UIElement barIcons;
@@ -116,6 +116,7 @@ public class UITexturePicker extends UIElement implements IImportPathProvider, I
     public Link current;
 
     private String initialModelPreview;
+    private String initialModelMaterial;
     private boolean canBeClosed = true;
 
     private int searchMode;
@@ -259,11 +260,11 @@ public class UITexturePicker extends UIElement implements IImportPathProvider, I
                 ? this.picker.getHoverLink(this.getContext())
                 : null;
 
-            if (hover != null)
+            if (hover != null && !hover.isParent())
             {
                 this.tree.favoriteMenu(menu, hover.link);
             }
-            else if (this.current != null)
+            else if (hover == null && this.current != null)
             {
                 this.tree.favoriteMenu(menu, this.current);
             }
@@ -281,7 +282,6 @@ public class UITexturePicker extends UIElement implements IImportPathProvider, I
         this.mipmap.tooltip(UIKeys.TEXTURES_MIPMAP, Direction.BOTTOM);
         this.mipmap.highlight(() -> this.mipmap.isActive() ? Direction.BOTTOM : null);
 
-        this.pixelEdit = new UIIcon(Icons.EDIT, (b) -> this.togglePixelEditor());
         this.folder = new UIIcon(Icons.FOLDER, (b) -> this.openFolder());
         this.folder.tooltip(UIKeys.TEXTURE_OPEN_FOLDER, Direction.BOTTOM);
 
@@ -289,8 +289,8 @@ public class UITexturePicker extends UIElement implements IImportPathProvider, I
         this.multiToggle.tooltip(UIKeys.TEXTURE_MULTISKIN, Direction.BOTTOM);
         this.multiToggle.highlight(() -> this.multiLink != null ? Direction.BOTTOM : null);
 
-        this.barIcons = UI.row(0, this.linear, this.mipmap, this.pixelEdit, this.folder, this.multiToggle);
-        this.barIcons.row().preferred(0);
+        this.barIcons = UI.row(0, this.linear, this.mipmap, this.folder, this.multiToggle, new UISeparator().margin(GAP, 0));
+        this.barIcons.row().resize();
         this.infoBar.add(this.barIcons);
     }
 
@@ -303,7 +303,7 @@ public class UITexturePicker extends UIElement implements IImportPathProvider, I
             @Override
             public boolean subMouseClicked(UIContext context)
             {
-                FileLink link = this.area.isInside(context) && context.mouseButton == 0 ? this.getHoverLink(context) : null;
+                FileLink link = this.area.isInside(context) && context.mouseButton == 0 && !this.actions.isActionAtCursor(context) ? this.getHoverLink(context) : null;
                 boolean result = super.subMouseClicked(context);
 
                 if (result && link != null && !link.folder && context.isDoubleClick())
@@ -342,6 +342,11 @@ public class UITexturePicker extends UIElement implements IImportPathProvider, I
                 }
             }
         };
+        this.picker.actions.hoverOnly().backgroundGradient();
+        this.picker.actions.action((entry) -> entry.folder || this.multiLink != null ? null : Icons.EDIT, UIKeys.TEXTURE_KEYS_EDIT, (entry) -> this.togglePixelEditor(entry.link));
+        this.picker.actions.action((entry) -> entry.folder && this.getFolder(entry.link) != null ? Icons.FOLDER : null, UIKeys.TEXTURE_OPEN_FOLDER, (entry) -> this.openFolder(entry.link));
+        this.picker.actions.action((entry) -> entry.isParent() || this.tree.hasFavorite(entry.link) ? null : Icons.FAVORITE, UIKeys.TEXTURE_FAVORITES_ADD, (entry) -> this.tree.addFavorite(entry.link));
+        this.picker.actions.action((entry) -> !entry.isParent() && this.tree.hasFavorite(entry.link) ? Icons.REMOVE : null, UIKeys.TEXTURE_FAVORITES_REMOVE, (entry) -> this.tree.removeFavorite(entry.link));
         this.picker.setGridSize(lastGridSize);
         this.picker.filter((l) ->
         {
@@ -359,7 +364,7 @@ public class UITexturePicker extends UIElement implements IImportPathProvider, I
             }
 
             return path.endsWith("/") || path.endsWith(".png") || GifFrames.isGif(path);
-        }).parentEntry(false).cancelScrolling();
+        }).cancelScrolling();
 
         this.url = new UITextbox(10000, (text) -> this.applyUrl(text, this.picker.path.source));
         this.url.delayedInput();
@@ -419,7 +424,7 @@ public class UITexturePicker extends UIElement implements IImportPathProvider, I
         this.multiList.relative(this.sidebar).x(0).y(1F).w(1F).h(MULTI_LIST).anchorY(1F);
 
         this.infoBar.h(BAR);
-        this.barIcons.relative(this.infoBar).x(1F).y(0).w(BAR * 5).h(BAR).anchorX(1F);
+        this.barIcons.relative(this.infoBar).x(0).y(0).h(BAR);
         this.picker.full(this.navigator);
         this.navigator.add(this.picker);
 
@@ -432,7 +437,14 @@ public class UITexturePicker extends UIElement implements IImportPathProvider, I
 
     public UITexturePicker withModelPreview(String model)
     {
+        return this.withModelPreview(model, null);
+    }
+
+    public UITexturePicker withModelPreview(String model, String material)
+    {
         this.initialModelPreview = model;
+        this.initialModelMaterial = material;
+
         return this;
     }
 
@@ -616,6 +628,12 @@ public class UITexturePicker extends UIElement implements IImportPathProvider, I
     @Override
     protected void onRemove(UIElement parent)
     {
+        if (this.pixelEditor != null)
+        {
+            this.pixelEditor.removeFromParent();
+            this.pixelEditor = null;
+        }
+
         super.onRemove(parent);
 
         WatchDog watchDog = BBSResources.getWatchDog();
@@ -658,9 +676,21 @@ public class UITexturePicker extends UIElement implements IImportPathProvider, I
 
     public void openFolder()
     {
-        File target = BBSMod.getProvider().getFile(this.picker.path);
+        this.openFolder(this.picker.path);
+    }
 
-        if (target != null && target.isDirectory())
+    private File getFolder(Link link)
+    {
+        File target = BBSMod.getProvider().getFile(link);
+
+        return target != null && target.isDirectory() ? target : null;
+    }
+
+    private void openFolder(Link link)
+    {
+        File target = this.getFolder(link);
+
+        if (target != null)
         {
             UIUtils.openFolder(target);
         }
@@ -668,7 +698,12 @@ public class UITexturePicker extends UIElement implements IImportPathProvider, I
 
     public void togglePixelEditor()
     {
-        if (this.current == null || this.multiLink != null)
+        this.togglePixelEditor(this.current);
+    }
+
+    private void togglePixelEditor(Link link)
+    {
+        if (link == null || this.multiLink != null)
         {
             return;
         }
@@ -687,11 +722,11 @@ public class UITexturePicker extends UIElement implements IImportPathProvider, I
              * until the editor is reopened. */
             this.add(this.pixelEditor);
             this.pixelEditor.resize();
-            this.pixelEditor.fillTexture(this.current);
+            this.pixelEditor.fillTexture(link);
 
             if (this.initialModelPreview != null && !this.initialModelPreview.isEmpty())
             {
-                this.pixelEditor.openModelPreview(this.initialModelPreview);
+                this.pixelEditor.openModelPreview(this.initialModelPreview, this.initialModelMaterial);
             }
         }
         else
@@ -710,9 +745,7 @@ public class UITexturePicker extends UIElement implements IImportPathProvider, I
 
     public void updateFolderButton()
     {
-        File target = BBSMod.getProvider().getFile(this.picker.path);
-
-        this.folder.setEnabled(target != null && target.isDirectory());
+        this.folder.setEnabled(this.getFolder(this.picker.path) != null);
     }
 
     private Texture getCurrentTexture()
@@ -1018,7 +1051,7 @@ public class UITexturePicker extends UIElement implements IImportPathProvider, I
         {
             UIFileLinkList.FileLink link = this.picker.getCurrentFirst();
 
-            if (link != null)
+            if (link != null && !link.folder)
             {
                 this.setValue(link.link, true);
             }
@@ -1108,7 +1141,7 @@ public class UITexturePicker extends UIElement implements IImportPathProvider, I
 
             if (link != null && link.folder)
             {
-                this.picker.setPath(link.link);
+                this.picker.setPath(link.link, !link.isParent());
             }
             else if (link != null)
             {
@@ -1219,13 +1252,13 @@ public class UITexturePicker extends UIElement implements IImportPathProvider, I
             return;
         }
 
-        int clipW = Math.max(0, this.barIcons.area.x - 4 - this.infoBar.area.x);
+        int x = this.barIcons.area.ex() + 2;
+        int clipW = Math.max(0, this.infoBar.area.ex() - x);
 
-        context.batcher.clip(this.infoBar.area.x, this.infoBar.area.y, clipW, this.infoBar.area.h, context);
+        context.batcher.clip(x, this.infoBar.area.y, clipW, this.infoBar.area.h, context);
 
         FontRenderer font = context.batcher.getFont();
         int my = this.infoBar.area.my();
-        int x = this.infoBar.area.x + 2;
 
         context.batcher.icon(Icons.FILE, Colors.setA(Colors.WHITE, 0.75F), x, my - 8);
         x += 18;

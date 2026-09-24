@@ -39,6 +39,7 @@ public class UIClipsPanel extends UIElement implements IUIClipsDelegate
     {
         this.filmPanel = panel;
         this.clips = new UIClips(this, factory);
+        this.clips.setVisible(false);
 
         this.add(this.clips.full(this));
     }
@@ -60,6 +61,8 @@ public class UIClipsPanel extends UIElement implements IUIClipsDelegate
     {
         Clips source = this.source == null ? null : this.source.get();
 
+        this.clips.setVisible(source != null);
+
         if (this.currentSource == source)
         {
             return;
@@ -67,7 +70,6 @@ public class UIClipsPanel extends UIElement implements IUIClipsDelegate
 
         this.currentSource = source;
         this.clips.setClips(source);
-        this.clips.setVisible(source != null);
     }
 
     /** The picked clip's fields panel, hosted by the unified properties panel's Clip tab. */

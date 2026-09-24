@@ -5,6 +5,7 @@ Sources (code only, no running game):
   - BBSSettings.register   -> bbs.config.* (module / category / values)
   - Keys + KeybindSettings -> keybinds.config.* title/tooltip
   - Clip factories         -> bbs.ui.camera.clips.bbs:*
+  - ColorFilterType        -> camera filter / parameter labels
   - Interpolations         -> interpolations.*
   - Particle enums         -> snowstorm direction / facing / curve types
   - UIHelp.register        -> bbs.ui.help.*
@@ -34,6 +35,7 @@ CAMERA_FACING = (
     SRC / "client/java/mchorse/bbs_mod/particles/components/appearance/CameraFacing.java"
 )
 PARTICLE_CURVE = SRC / "client/java/mchorse/bbs_mod/particles/ParticleCurveType.java"
+COLOR_FILTER_TYPE = SRC / "main/java/mchorse/bbs_mod/film/filters/ColorFilterType.java"
 
 # Value* types with no config label/comment UI (no UIValueMap factory, or uses UIKeys).
 SETTINGS_SKIP_VALUE_TYPES = frozenset(
@@ -59,6 +61,8 @@ CLIP_REGISTER_RE = re.compile(
 INTERP_KEY_RE = re.compile(r"new (?:EasingInterp|BaseInterp)\(\s*\"([^\"]+)\"")
 # Enum constants may share a line: A("a"), B("b");
 ENUM_CONST_RE = re.compile(r"\b[A-Z][A-Z0-9_]*\(\s*\"([^\"]+)\"\s*\)")
+COLOR_FILTER_RE = re.compile(r"\b[A-Z][A-Z0-9_]*\(\s*\"([^\"]+)\"\s*,")
+FILTER_PARAMETER_RE = re.compile(r"new Parameter\(\s*\"([^\"]+)\"")
 HELP_REGISTER_RE = re.compile(
     r"register\(\s*\"([^\"]+)\"\s*,\s*(?:Icons\.|UIKeys\.)"
 )
@@ -199,6 +203,16 @@ def extract_clips(catalog: DynamicCatalog) -> None:
         catalog.add("camera clips", f"bbs.ui.camera.clips.bbs:{p}")
 
 
+def extract_color_filters(catalog: DynamicCatalog) -> None:
+    text = _read(COLOR_FILTER_TYPE)
+
+    for filter_id in COLOR_FILTER_RE.findall(text):
+        catalog.add("camera filters", f"bbs.ui.camera.panels.filter.filters.{filter_id}")
+
+    for parameter_id in FILTER_PARAMETER_RE.findall(text):
+        catalog.add("camera filter parameters", f"bbs.ui.camera.panels.filter.parameters.{parameter_id}")
+
+
 def extract_interpolations(catalog: DynamicCatalog) -> None:
     for key in INTERP_KEY_RE.findall(_read(INTERPOLATIONS)):
         catalog.add("interpolations", f"interpolations.{key}")
@@ -237,6 +251,7 @@ def collect_dynamic_catalog() -> DynamicCatalog:
     extract_bbs_settings(catalog)
     extract_keybind_categories(catalog)
     extract_clips(catalog)
+    extract_color_filters(catalog)
     extract_interpolations(catalog)
     extract_particle_enums(catalog)
     extract_help(catalog)

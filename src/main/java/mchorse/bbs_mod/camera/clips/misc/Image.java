@@ -1,26 +1,23 @@
 package mchorse.bbs_mod.camera.clips.misc;
 
+import mchorse.bbs_mod.camera.data.Placement;
 import mchorse.bbs_mod.resources.Link;
-import mchorse.bbs_mod.utils.pose.Transform;
 
 public class Image implements Overlay
 {
     public Link texture;
     public int color;
-    public Transform transform = new Transform();
-    public float anchorX;
-    public float anchorY;
-    public float windowX;
-    public float windowY;
+    public Placement placement = new Placement();
+    public OverlayBox box = new OverlayBox();
+    public boolean fullscreen;
+    public boolean smooth;
 
-    public void update(Link texture, int color, Transform transform, float anchorX, float anchorY, float windowX, float windowY)
+    public void update(Link texture, Placement placement, int color, boolean fullscreen, boolean smooth)
     {
         this.texture = texture;
         this.color = color;
-        this.transform.copy(transform);
-        this.anchorX = anchorX;
-        this.anchorY = anchorY;
-        this.windowX = windowX;
-        this.windowY = windowY;
+        this.placement.set(placement);
+        this.fullscreen = fullscreen;
+        this.smooth = smooth;
     }
 }

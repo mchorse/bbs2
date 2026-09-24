@@ -25,6 +25,7 @@ import mchorse.bbs_mod.ui.utils.Gizmo;
 import mchorse.bbs_mod.ui.utils.GizmoDrag;
 import mchorse.bbs_mod.ui.utils.GizmoJacobian;
 import mchorse.bbs_mod.ui.utils.TransformSpace;
+import mchorse.bbs_mod.ui.utils.UIUtils;
 import mchorse.bbs_mod.ui.utils.keys.KeyAction;
 import mchorse.bbs_mod.utils.Axis;
 import mchorse.bbs_mod.utils.MathUtils;
@@ -43,6 +44,9 @@ public class UIGizmoTransformEditor extends UIElement implements GizmoContext
 {
     private static final double[] CURSOR_X = new double[1];
     private static final double[] CURSOR_Y = new double[1];
+
+    /** Fine-snapping grid step, in the operation's own units (0.1 units, or 0.1°). */
+    public static final double FINE_SNAP = 0.1D;
 
     private Transform transform;
     private Runnable preCallback;
@@ -68,6 +72,32 @@ public class UIGizmoTransformEditor extends UIElement implements GizmoContext
     private UITransformHandler handler;
 
     private boolean ctrlUniformScale = true;
+
+    private static TransformSpace nextHotkeySpace(TransformSpace space)
+    {
+        if (space == TransformSpace.WORLD) return TransformSpace.LOCAL;
+        if (space == TransformSpace.LOCAL) return TransformSpace.PARENT;
+
+        return TransformSpace.WORLD;
+    }
+
+    /** The active grid step for a gesture: Alt forces the fine grid, else the configured coarse one. */
+    private static double snapStep(float coarse)
+    {
+        return Window.isAltPressed() ? FINE_SNAP : coarse;
+    }
+
+    private static double snap(double value, double step)
+    {
+        if (step <= 0D)
+        {
+            return value;
+        }
+
+        /* round onto the grid, then strip binary round-off so a 0.1 grid lands on
+         * 0.3 rather than 0.30000000004 (the step widens to a double either way) */
+        return Math.round(Math.round(value / step) * step * 1_000_000D) / 1_000_000D;
+    }
 
     public UIGizmoTransformEditor()
     {
@@ -161,6 +191,16 @@ public class UIGizmoTransformEditor extends UIElement implements GizmoContext
         return values[MathUtils.clamp(BBSSettings.transformSpace.get(), 0, values.length - 1)];
     }
 
+    protected IKey getSpaceLabel()
+    {
+        return switch (this.getSpace())
+        {
+            case PARENT -> UIKeys.TRANSFORMS_SPACE_GLOBAL;
+            case LOCAL -> UIKeys.TRANSFORMS_SPACE_LOCAL;
+            case WORLD -> UIKeys.TRANSFORMS_SPACE_WORLD;
+        };
+    }
+
     protected void setSpace(TransformSpace space)
     {
         BBSSettings.transformSpace.set(space.ordinal());
@@ -169,6 +209,7 @@ public class UIGizmoTransformEditor extends UIElement implements GizmoContext
     protected void toggleSpace()
     {
         this.setSpace(this.getSpace().next());
+        this.pendingSpaceReanchor = this.session.editing;
     }
 
     private void pushHotkeySpace()
@@ -199,14 +240,6 @@ public class UIGizmoTransformEditor extends UIElement implements GizmoContext
             this.setSpace(space);
             this.pendingSpaceReanchor = true;
         }
-    }
-
-    private static TransformSpace nextHotkeySpace(TransformSpace space)
-    {
-        if (space == TransformSpace.WORLD) return TransformSpace.LOCAL;
-        if (space == TransformSpace.LOCAL) return TransformSpace.PARENT;
-
-        return TransformSpace.WORLD;
     }
 
     private Vector3f spaceTranslateDir(Axis axis)
@@ -271,6 +304,11 @@ public class UIGizmoTransformEditor extends UIElement implements GizmoContext
         this.keys().register(Keys.TRANSFORMATIONS_TRANSLATE, () -> this.enableMode(0)).strict().active(enabled).category(category);
         this.keys().register(Keys.TRANSFORMATIONS_SCALE, () -> this.enableMode(1)).strict().active(enabled).category(category);
         this.keys().register(Keys.TRANSFORMATIONS_ROTATE, () -> this.enableMode(2)).strict().active(enabled).category(category);
+        this.keys().register(Keys.TRANSFORMATIONS_TOGGLE_SPACE, () ->
+        {
+            this.toggleSpace();
+            UIUtils.playClick();
+        }).strict().active(enabled).category(category);
         this.keys().register(Keys.TRANSFORMATIONS_X, () -> this.setEditingAxis(Axis.X)).active(active).category(category);
         this.keys().register(Keys.TRANSFORMATIONS_Y, () -> this.setEditingAxis(Axis.Y)).active(active).category(category);
         this.keys().register(Keys.TRANSFORMATIONS_Z, () -> this.setEditingAxis(Axis.Z)).active(active).category(category);
@@ -1075,31 +1113,10 @@ public class UIGizmoTransformEditor extends UIElement implements GizmoContext
         return this.session.scaleAll || (this.ctrlUniformScale && Window.isCtrlPressed());
     }
 
-    /** Fine-snapping grid step, in the operation's own units (0.1 units, or 0.1°). */
-    public static final double FINE_SNAP = 0.1D;
-
     private boolean shouldSnap(int mode)
     {
         return this.session.editing && this.session.mode == mode && !this.numeric.isActive()
             && (Window.isCtrlPressed() || Window.isAltPressed());
-    }
-
-    /** The active grid step for a gesture: Alt forces the fine grid, else the configured coarse one. */
-    private static double snapStep(float coarse)
-    {
-        return Window.isAltPressed() ? FINE_SNAP : coarse;
-    }
-
-    private static double snap(double value, double step)
-    {
-        if (step <= 0D)
-        {
-            return value;
-        }
-
-        /* round onto the grid, then strip binary round-off so a 0.1 grid lands on
-         * 0.3 rather than 0.30000000004 (the step widens to a double either way) */
-        return Math.round(Math.round(value / step) * step * 1_000_000D) / 1_000_000D;
     }
 
     public double snapGizmoValue(double value)
@@ -1236,12 +1253,7 @@ public class UIGizmoTransformEditor extends UIElement implements GizmoContext
             return null;
         }
 
-        TransformSpace space = this.getSpace();
-        IKey label = space == TransformSpace.LOCAL ? UIKeys.TRANSFORMS_SPACE_LOCAL
-            : space == TransformSpace.WORLD ? UIKeys.TRANSFORMS_SPACE_WORLD
-            : UIKeys.TRANSFORMS_SPACE_GLOBAL;
-
-        return label.get();
+        return this.getSpaceLabel().get();
     }
 
     @Override

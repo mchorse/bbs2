@@ -104,7 +104,8 @@ public abstract class UITransform extends UIGizmoTransformEditor
 
         this.column().stretch().vertical();
 
-        this.iconT = new UIIcon(Icons.ALL_DIRECTIONS, null);
+        this.iconT = new UIIcon(Icons.ALL_DIRECTIONS, (b) -> this.toggleSpace());
+        this.iconT.tooltip((IKey) () -> UIKeys.GENERAL_FORMAT_DUO_PARENT.format(UIKeys.TRANSFORMS_KEYS_TOGGLE_SPACE, this.getSpaceLabel()).get());
         this.iconS = new UIIcon(Icons.SCALE, (b) -> this.toggleUniformScale());
         this.iconS.tooltip(UIKeys.TRANSFORMS_UNIFORM_SCALE);
         this.iconR = new UIIcon(Icons.REFRESH, null);
@@ -117,7 +118,6 @@ public abstract class UITransform extends UIGizmoTransformEditor
         this.iconT.disabledColor = this.iconS.disabledColor = this.iconR.disabledColor = Colors.WHITE;
         this.iconT.hoverColor = this.iconS.hoverColor = this.iconR.hoverColor = Colors.WHITE;
 
-        this.iconT.setEnabled(false);
         this.iconR.setEnabled(false);
 
         this.add(UI.row(UIConstants.MARGIN, 0, UIConstants.CONTROL_HEIGHT, this.iconT, this.tx, this.ty, this.tz));

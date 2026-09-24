@@ -21,6 +21,7 @@ import mchorse.bbs_mod.ui.framework.elements.UIScrollView;
 import mchorse.bbs_mod.ui.framework.elements.UISection;
 import mchorse.bbs_mod.ui.framework.elements.buttons.UIButton;
 import mchorse.bbs_mod.ui.framework.elements.buttons.UICirculate;
+import mchorse.bbs_mod.ui.framework.elements.buttons.UIIcon;
 import mchorse.bbs_mod.ui.framework.elements.buttons.UIToggle;
 import mchorse.bbs_mod.ui.framework.elements.context.UISearchListContextMenu;
 import mchorse.bbs_mod.ui.framework.elements.context.UISimpleBarContextMenu;
@@ -78,6 +79,8 @@ public class UIModelConfigEditor extends UIPanelBase<UIScrollView> implements IM
 
     /* First person */
     private UIScrollView fpView;
+    private UIIcon fpMode;
+    private boolean fpPov = true;
     private UICirculate fpHand;
     private UISlotEditor fpSlot;
 
@@ -140,12 +143,24 @@ public class UIModelConfigEditor extends UIPanelBase<UIScrollView> implements IM
         }
     }
 
+    @Override
+    public void setPanel(UIScrollView panel)
+    {
+        super.setPanel(panel);
+
+        this.fpMode.setVisible(this.data != null && this.isFirstPersonSelected());
+    }
+
     /* Mode lifecycle */
 
     @Override
     public void activate()
     {
         this.setVisible(true);
+        this.fpMode.removeFromParent();
+        this.panel.getEditorArea().add(this.fpMode);
+        this.fpMode.setVisible(this.data != null && this.isFirstPersonSelected());
+        this.fpMode.resize();
 
         /* Configuration mode drives the viewport gizmo onto the armor/held-items
          * slot or the sneaking pose bone, previews sample gear on the armor/items
@@ -157,7 +172,7 @@ public class UIModelConfigEditor extends UIPanelBase<UIScrollView> implements IM
         renderer.setupGizmo(() -> this.data != null, this::getGizmoGroup, this::getGizmoTransform, this::selectViewportBone, () -> true);
         renderer.setupArmorSlotGizmo(this::isSlotGizmoActive, this::isItemsSelected);
         renderer.setupEquipmentPreview(this::isArmorSelected, this::isItemsSelected);
-        renderer.setupFirstPersonPreview(this::isFirstPersonSelected, this::getFirstPersonSlot, this::isFirstPersonMainHand);
+        renderer.setupFirstPersonPreview(this::isFirstPersonSelected, () -> this.fpPov, this::getFirstPersonSlot, this::isFirstPersonMainHand);
         renderer.setPosePreparer(this::preparePose);
     }
 
@@ -165,6 +180,7 @@ public class UIModelConfigEditor extends UIPanelBase<UIScrollView> implements IM
     public void deactivate()
     {
         this.setVisible(false);
+        this.fpMode.removeFromParent();
     }
 
     private ModelGroup getGizmoGroup()
@@ -187,7 +203,7 @@ public class UIModelConfigEditor extends UIPanelBase<UIScrollView> implements IM
      */
     private void selectViewportBone(String bone)
     {
-        if (this.isArmorSelected() || this.isItemsSelected())
+        if (this.getActiveSlotEditor() != null)
         {
             this.selectSlotBone(bone);
         }
@@ -408,6 +424,12 @@ public class UIModelConfigEditor extends UIPanelBase<UIScrollView> implements IM
 
     private void createFirstPerson()
     {
+        this.fpMode = new UIIcon(Icons.CAMERA, (b) -> this.fpPov = !this.fpPov);
+        this.fpMode.highlight(() -> this.fpPov ? Direction.RIGHT : null);
+        this.fpMode.tooltip((IKey) () -> (this.fpPov ? UIKeys.MODEL_EDITOR_CONFIG_FIRST_PERSON_POV : UIKeys.MODEL_EDITOR_CONFIG_FIRST_PERSON_ORBIT).get(), Direction.LEFT);
+        this.fpMode.relative(this.panel.renderer).x(1F, -6).y(6).anchor(1F, 0F);
+        this.fpMode.setVisible(false);
+
         this.fpHand = new UICirculate((b) -> this.fillFirstPerson());
         this.fpHand.addLabel(UIKeys.MODEL_EDITOR_CONFIG_MAIN_HAND);
         this.fpHand.addLabel(UIKeys.MODEL_EDITOR_CONFIG_OFF_HAND);
@@ -541,10 +563,6 @@ public class UIModelConfigEditor extends UIPanelBase<UIScrollView> implements IM
         return this.fpHand.getValue() == 0;
     }
 
-    /**
-     * The slot editor whose gizmo the viewport drives: the armor or held-items tab's
-     * (both preview sample gear the gizmo can drag), or null off those tabs.
-     */
     public UISlotEditor getActiveSlotEditor()
     {
         if (this.isArmorSelected())
@@ -555,6 +573,11 @@ public class UIModelConfigEditor extends UIPanelBase<UIScrollView> implements IM
         if (this.isItemsSelected())
         {
             return this.itemSlot;
+        }
+
+        if (this.isFirstPersonSelected())
+        {
+            return this.fpSlot;
         }
 
         return null;

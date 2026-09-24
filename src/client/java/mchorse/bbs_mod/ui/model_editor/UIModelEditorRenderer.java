@@ -21,6 +21,7 @@ import mchorse.bbs_mod.forms.forms.Form;
 import mchorse.bbs_mod.forms.forms.ModelForm;
 import mchorse.bbs_mod.forms.renderers.ModelEquipmentRenderer;
 import mchorse.bbs_mod.forms.renderers.utils.MatrixCache;
+import mchorse.bbs_mod.graphics.Draw;
 import mchorse.bbs_mod.graphics.RenderStates;
 import mchorse.bbs_mod.graphics.texture.Texture;
 import mchorse.bbs_mod.graphics.window.Window;
@@ -54,6 +55,9 @@ import net.minecraft.client.render.BufferBuilder;
 import net.minecraft.client.render.GameRenderer;
 import net.minecraft.client.render.LightmapTextureManager;
 import net.minecraft.client.render.OverlayTexture;
+import net.minecraft.client.render.Tessellator;
+import net.minecraft.client.render.VertexFormat;
+import net.minecraft.client.render.VertexFormats;
 import net.minecraft.client.render.model.json.ModelTransformationMode;
 import net.minecraft.client.util.math.MatrixStack;
 import net.minecraft.entity.EquipmentSlot;
@@ -92,6 +96,7 @@ public class UIModelEditorRenderer extends UIModelRenderer implements GizmoViewp
     private Supplier<Boolean> showArmor = () -> false;
     private Supplier<Boolean> showItems = () -> false;
     private Supplier<Boolean> firstPerson = () -> false;
+    private Supplier<Boolean> firstPersonPov = () -> true;
     private Supplier<ArmorSlot> firstPersonSlot = () -> null;
     private Supplier<Boolean> firstPersonMainHand = () -> true;
 
@@ -131,11 +136,17 @@ public class UIModelEditorRenderer extends UIModelRenderer implements GizmoViewp
         this.showItems = showItems;
     }
 
-    public void setupFirstPersonPreview(Supplier<Boolean> active, Supplier<ArmorSlot> slot, Supplier<Boolean> mainHand)
+    public void setupFirstPersonPreview(Supplier<Boolean> active, Supplier<Boolean> pov, Supplier<ArmorSlot> slot, Supplier<Boolean> mainHand)
     {
         this.firstPerson = active;
+        this.firstPersonPov = pov;
         this.firstPersonSlot = slot;
         this.firstPersonMainHand = mainHand;
+    }
+
+    private boolean isFirstPersonPov()
+    {
+        return this.firstPerson.get() && this.firstPersonPov.get();
     }
 
     public void setModel(ModelInstance model)
@@ -227,6 +238,7 @@ public class UIModelEditorRenderer extends UIModelRenderer implements GizmoViewp
         this.showArmor = () -> false;
         this.showItems = () -> false;
         this.firstPerson = () -> false;
+        this.firstPersonPov = () -> true;
         this.firstPersonSlot = () -> null;
         this.firstPersonMainHand = () -> true;
         this.elementPickable = () -> false;
@@ -248,6 +260,11 @@ public class UIModelEditorRenderer extends UIModelRenderer implements GizmoViewp
 
         if (this.firstPerson.get())
         {
+            if (!this.isFirstPersonPov())
+            {
+                this.renderFirstPersonFrustum(context);
+            }
+
             this.renderFirstPersonArm(context, model);
 
             return;
@@ -299,11 +316,39 @@ public class UIModelEditorRenderer extends UIModelRenderer implements GizmoViewp
     {
         super.setupViewport(context);
 
-        if (this.firstPerson.get())
+        if (this.isFirstPersonPov())
         {
             this.camera.view.identity();
             this.camera.position.set(0, 0, 0);
         }
+    }
+
+    private void renderFirstPersonFrustum(UIContext context)
+    {
+        float depth = 2F;
+        float halfWidth = depth / this.camera.projection.m00();
+        float halfHeight = depth / this.camera.projection.m11();
+        Matrix4f matrix = context.batcher.getMatrix();
+        BufferBuilder builder = Tessellator.getInstance().getBuffer();
+
+        RenderSystem.setShader(GameRenderer::getPositionColorProgram);
+        builder.begin(VertexFormat.DrawMode.DEBUG_LINES, VertexFormats.POSITION_COLOR);
+
+        for (int x = -1; x <= 1; x += 2)
+        {
+            for (int y = -1; y <= 1; y += 2)
+            {
+                builder.vertex(matrix, 0F, 0F, 0F).color(Colors.WHITE).next();
+                builder.vertex(matrix, x * halfWidth, y * halfHeight, -depth).color(Colors.WHITE).next();
+            }
+
+            builder.vertex(matrix, x * halfWidth, -halfHeight, -depth).color(Colors.WHITE).next();
+            builder.vertex(matrix, x * halfWidth, halfHeight, -depth).color(Colors.WHITE).next();
+            builder.vertex(matrix, -halfWidth, x * halfHeight, -depth).color(Colors.WHITE).next();
+            builder.vertex(matrix, halfWidth, x * halfHeight, -depth).color(Colors.WHITE).next();
+        }
+
+        Draw.drawBuffer(builder);
     }
 
     private void renderFirstPersonArm(UIContext context, ModelInstance model)
@@ -340,9 +385,8 @@ public class UIModelEditorRenderer extends UIModelRenderer implements GizmoViewp
         this.setArmVisibility(model, slot.group);
 
         stack.push();
-        this.applyFirstPersonArmPlacement(stack, this.firstPersonMainHand.get());
-        this.applyConfigScale(stack);
-        stack.multiply(RotationAxis.POSITIVE_Y.rotation(MathUtils.PI));
+        this.captureGizmo(stack);
+        this.applyFirstPersonFrame(stack);
         MatrixStackUtils.applyTransform(stack, slot.transform);
 
         this.drawModel(stack, shader, null);
@@ -359,6 +403,13 @@ public class UIModelEditorRenderer extends UIModelRenderer implements GizmoViewp
         {
             RenderSystem.enableCull();
         }
+    }
+
+    private void applyFirstPersonFrame(MatrixStack stack)
+    {
+        this.applyFirstPersonArmPlacement(stack, this.firstPersonMainHand.get());
+        this.applyConfigScale(stack);
+        stack.multiply(RotationAxis.POSITIVE_Y.rotation(MathUtils.PI));
     }
 
     private void applyFirstPersonArmPlacement(MatrixStack stack, boolean mainHand)
@@ -502,7 +553,8 @@ public class UIModelEditorRenderer extends UIModelRenderer implements GizmoViewp
     /**
      * Snapshot this frame's camera and the gizmo's model-view at the selected
      * group's pivot, so the UI-pass visual, stencil and drag math all share
-     * one coordinate frame. Must run inside the model's Y-flipped stack.
+     * one coordinate frame. First-person uses the camera stack; other modes use
+     * the model's Y-flipped stack.
      */
     private void captureGizmo(MatrixStack stack)
     {
@@ -514,7 +566,11 @@ public class UIModelEditorRenderer extends UIModelRenderer implements GizmoViewp
         ModelGroup group = this.gizmoGroup.get();
         Matrix4f origin;
 
-        if (this.gizmoArmorSlot.get())
+        if (this.firstPerson.get())
+        {
+            origin = this.computeFirstPersonSlotMatrix();
+        }
+        else if (this.gizmoArmorSlot.get())
         {
             origin = this.computeArmorSlotMatrix(group);
         }
@@ -538,6 +594,30 @@ public class UIModelEditorRenderer extends UIModelRenderer implements GizmoViewp
         MatrixStackUtils.multiply(stack, origin);
         Gizmo.INSTANCE.captureVisual(stack);
         stack.pop();
+    }
+
+    private Matrix4f computeFirstPersonSlotMatrix()
+    {
+        ArmorSlot slot = this.firstPersonSlot.get();
+
+        if (slot == null)
+        {
+            return null;
+        }
+
+        MatrixStack stack = new MatrixStack();
+
+        this.applyFirstPersonFrame(stack);
+
+        Matrix4f origin = new Matrix4f(stack.peek().getPositionMatrix()).translate(slot.transform.translate);
+        UIGizmoTransformEditor editor = this.gizmoTransform.get();
+
+        if (editor != null && editor.getSpace() == TransformSpace.WORLD)
+        {
+            return new Matrix4f().translation(origin.getTranslation(new Vector3f()));
+        }
+
+        return this.gizmoCubeLocalSpace() ? this.cubeWorldRotation(origin, slot.transform) : origin;
     }
 
     /** Reset the model to the bind pose, layer this frame's previewed pose on top, and walk the matrices. */
@@ -676,17 +756,13 @@ public class UIModelEditorRenderer extends UIModelRenderer implements GizmoViewp
     {
         boolean firstPerson = this.firstPerson.get();
 
-        /* the first-person preview has no ground grid */
-        this.grid = !firstPerson;
+        this.grid = !this.isFirstPersonPov();
 
         super.render(context);
 
         if (firstPerson)
         {
-            this.gizmoStencil.clearPicking();
             this.renderFirstPersonHint(context);
-
-            return;
         }
 
         this.renderPickingStencil(context);
@@ -863,8 +939,17 @@ public class UIModelEditorRenderer extends UIModelRenderer implements GizmoViewp
 
         MatrixStackUtils.multiply(stack, this.camera.view);
         stack.translate(-this.camera.position.x, -this.camera.position.y, -this.camera.position.z);
-        this.applyConfigScale(stack);
-        stack.multiply(RotationAxis.POSITIVE_Y.rotation(MathUtils.PI));
+
+        if (this.firstPerson.get())
+        {
+            this.applyFirstPersonFrame(stack);
+            MatrixStackUtils.applyTransform(stack, this.firstPersonSlot.get().transform);
+        }
+        else
+        {
+            this.applyConfigScale(stack);
+            stack.multiply(RotationAxis.POSITIVE_Y.rotation(MathUtils.PI));
+        }
 
         return stack;
     }
@@ -880,6 +965,18 @@ public class UIModelEditorRenderer extends UIModelRenderer implements GizmoViewp
 
     private void renderStencilModel(UIContext context, int pickingBase)
     {
+        if (this.firstPerson.get())
+        {
+            ArmorSlot slot = this.firstPersonSlot.get();
+
+            if (slot == null || slot.group == null || slot.group.isEmpty())
+            {
+                return;
+            }
+
+            this.setArmVisibility(this.model, slot.group);
+        }
+
         MatrixStack stack = this.beginStencilPass(context);
 
         ShaderProgram picker = BBSShaders.getPickerModelsProgram();
@@ -893,6 +990,11 @@ public class UIModelEditorRenderer extends UIModelRenderer implements GizmoViewp
         this.drawModel(stack, () -> picker, this.gizmoStencilMap);
 
         this.endStencilPass();
+
+        if (this.firstPerson.get())
+        {
+            this.restoreArmVisibility(this.model);
+        }
     }
 
     /**
@@ -944,11 +1046,6 @@ public class UIModelEditorRenderer extends UIModelRenderer implements GizmoViewp
     @Override
     public boolean subMouseClicked(UIContext context)
     {
-        if (this.firstPerson.get())
-        {
-            return false;
-        }
-
         if (this.area.isInside(context) && this.interactive.get())
         {
             /* Clicking the viewport blurs any focused sidebar field. Like the
@@ -984,7 +1081,26 @@ public class UIModelEditorRenderer extends UIModelRenderer implements GizmoViewp
             }
         }
 
-        return super.subMouseClicked(context);
+        return !this.isFirstPersonPov() && super.subMouseClicked(context);
+    }
+
+    @Override
+    public boolean subMouseScrolled(UIContext context)
+    {
+        return !this.isFirstPersonPov() && super.subMouseScrolled(context);
+    }
+
+    @Override
+    protected void processInputs(UIContext context)
+    {
+        if (this.isFirstPersonPov())
+        {
+            this.dragging = 0;
+
+            return;
+        }
+
+        super.processInputs(context);
     }
 
     @Override
@@ -1073,6 +1189,11 @@ public class UIModelEditorRenderer extends UIModelRenderer implements GizmoViewp
             return null;
         }
 
+        if (this.firstPerson.get())
+        {
+            return this.buildFirstPersonGizmoDrag(drag);
+        }
+
         if (this.gizmoArmorSlot.get())
         {
             return this.buildArmorSlotGizmoDrag(drag, group);
@@ -1091,6 +1212,30 @@ public class UIModelEditorRenderer extends UIModelRenderer implements GizmoViewp
             group.initial,
             () -> MatrixStackUtils.stripScale(this.sampleGroupPose(group))
         ));
+
+        return drag;
+    }
+
+    private GizmoDrag buildFirstPersonGizmoDrag(GizmoDrag drag)
+    {
+        ArmorSlot slot = this.firstPersonSlot.get();
+
+        if (slot == null)
+        {
+            return null;
+        }
+
+        MatrixStack stack = new MatrixStack();
+
+        this.applyFirstPersonFrame(stack);
+
+        Transform transform = slot.transform;
+        Matrix4f world = stack.peek().getPositionMatrix();
+        Matrix4f oriented = this.computeFirstPersonSlotMatrix();
+
+        this.setNormalizedAxes(drag.gizmoWorldAxes, oriented);
+        drag.setJacobian(GizmoDrag.computeTranslateJacobian(transform, () -> world.transformPosition(new Vector3f(transform.translate))));
+        drag.setRotateAxes(GizmoDrag.computeRotateAxes(transform, () -> MatrixStackUtils.stripScale(this.cubeWorldRotation(world, transform))));
 
         return drag;
     }
