@@ -60,7 +60,7 @@ public class UIPlacementGizmo
         if (
             this.panel.isReplayMode() || this.panel.isFlying() || this.panel.isRunning() ||
             this.panel.getController().isControlling() || this.panel.getController().isRecording() ||
-            !UIBaseMenu.shouldRenderAxes()
+            !UIBaseMenu.renderAxes || (!this.isDragging() && UIBaseMenu.isHideGizmoHeld())
         ) {
             return null;
         }
