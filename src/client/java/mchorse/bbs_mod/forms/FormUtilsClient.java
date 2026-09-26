@@ -1,7 +1,8 @@
 package mchorse.bbs_mod.forms;
 
-import it.unimi.dsi.fastutil.objects.Object2ObjectLinkedOpenHashMap;
 import mchorse.bbs_mod.BBSSettings;
+import mchorse.bbs_mod.cubic.IBoneHierarchy;
+import mchorse.bbs_mod.cubic.ModelInstance;
 import mchorse.bbs_mod.forms.forms.AnchorForm;
 import mchorse.bbs_mod.forms.forms.BillboardForm;
 import mchorse.bbs_mod.forms.forms.BlockForm;
@@ -33,16 +34,11 @@ import mchorse.bbs_mod.forms.renderers.TrailFormRenderer;
 import mchorse.bbs_mod.forms.renderers.VanillaParticleFormRenderer;
 import mchorse.bbs_mod.ui.framework.UIContext;
 import net.minecraft.client.MinecraftClient;
-import net.minecraft.client.render.RenderLayer;
-import net.minecraft.client.render.TexturedRenderLayers;
-import net.minecraft.client.render.model.ModelLoader;
-import net.minecraft.util.Util;
 
 import java.util.Collections;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
-import java.util.SortedMap;
 import java.util.Stack;
 
 public class FormUtilsClient
@@ -66,6 +62,23 @@ public class FormUtilsClient
         register(TrailForm.class, TrailFormRenderer::new);
         register(StructureForm.class, StructureFormRenderer::new);
         register(FramebufferForm.class, FramebufferFormRenderer::new);
+    }
+
+    public static IBoneHierarchy getBoneHierarchy(Form form)
+    {
+        if (form instanceof MobForm mob)
+        {
+            return MobFormRenderer.getRig(mob);
+        }
+
+        if (form instanceof ModelForm model)
+        {
+            ModelInstance instance = ModelFormRenderer.getModel(model);
+
+            return instance == null ? null : instance.model;
+        }
+
+        return null;
     }
 
     public static CustomVertexConsumerProvider getProvider()

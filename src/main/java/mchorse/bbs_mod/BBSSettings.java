@@ -47,6 +47,7 @@ public class BBSSettings
 	public static ValueBoolean morphingFocusSearch;
 	public static ValueFloat axesScale;
 	public static ValueFloat axesThickness;
+	public static ValueFloat planeSize;
 	public static ValueBoolean axesKeepScreenSize;
 	public static ValueFloat gizmoOpacity;
 	public static ValueGizmoElements gizmoElements;
@@ -251,6 +252,7 @@ public class BBSSettings
 		gizmoOpacity = builder.getFloat("gizmo_opacity", 1F, 0.1F, 1F);
 		axesScale = builder.getFloat("axes_scale", 1.5F, 0F, 10F);
 		axesThickness = builder.getFloat("axes_thickness", 0.6F, 0.25F, 3F);
+		planeSize = builder.getFloat("plane_size", 1F, 0.1F, 3F);
 		axesKeepScreenSize = builder.getBoolean("axes_keep_screen_size", true);
 		gizmoElements = new ValueGizmoElements("gizmo_elements");
 		builder.register(gizmoElements);

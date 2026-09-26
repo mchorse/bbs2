@@ -22,6 +22,7 @@ import mchorse.bbs_mod.forms.FormUtils;
 import mchorse.bbs_mod.forms.entities.IEntity;
 import mchorse.bbs_mod.forms.forms.BodyPart;
 import mchorse.bbs_mod.forms.forms.Form;
+import mchorse.bbs_mod.forms.forms.IPosedForm;
 import mchorse.bbs_mod.forms.forms.ModelForm;
 import mchorse.bbs_mod.forms.renderers.ModelFormRenderer;
 import mchorse.bbs_mod.graphics.window.Window;
@@ -49,8 +50,8 @@ import mchorse.bbs_mod.ui.framework.elements.input.keyframes.UIAddKeyframeUtils;
 import mchorse.bbs_mod.ui.framework.elements.input.keyframes.UIKeyframeEditor;
 import mchorse.bbs_mod.ui.framework.elements.input.keyframes.UIKeyframeGroup;
 import mchorse.bbs_mod.ui.framework.elements.input.keyframes.UIKeyframeSheet;
-import mchorse.bbs_mod.ui.framework.elements.input.keyframes.UIKeyframes;
 import mchorse.bbs_mod.ui.framework.elements.input.keyframes.UIKeyframes.ContextGroup;
+import mchorse.bbs_mod.ui.framework.elements.input.keyframes.UIKeyframes;
 import mchorse.bbs_mod.ui.framework.elements.input.keyframes.graphs.IUIKeyframeGraph;
 import mchorse.bbs_mod.ui.framework.elements.input.keyframes.graphs.UIKeyframeGraph;
 import mchorse.bbs_mod.ui.framework.elements.overlay.UINumberOverlayPanel;
@@ -855,7 +856,7 @@ public class UIReplaysEditor extends UIElement
         {
             if (op.partnerSheetId != null && graph.getSheet(op.partnerSheetId) == null)
             {
-                UIReplaysEditorUtils.attachFormTrack(this.filmPanel, replay, op.modelForm.pose.getOrCreateQuiet(op.partnerBone), null);
+                UIReplaysEditorUtils.attachFormTrack(this.filmPanel, replay, FormUtils.getPose(op.modelForm).getOrCreateQuiet(op.partnerBone), null);
 
                 attached = true;
             }
@@ -1446,7 +1447,7 @@ public class UIReplaysEditor extends UIElement
 
                 if (this.getReplay().form.get() instanceof ModelForm modelForm)
                 {
-                    if (sheet != null && sheet.property != null && sheet.property.getParent() instanceof ValuePoseTree)
+                    if (sheet != null && sheet.property != null && sheet.property.getParent() instanceof ValuePoseTree && FormUtils.getForm(sheet.property) instanceof ModelForm)
                     {
                         Form sheetForm = FormUtils.getForm(sheet.property);
                         ModelForm poseModelForm = sheetForm instanceof ModelForm m ? m : modelForm;
@@ -1735,9 +1736,13 @@ public class UIReplaysEditor extends UIElement
             UIReplaysEditorUtils.addMaterialTextureSheets(modelForm, this.activeAnimation(), materialSheets);
             orderedFormSheets.addAll(materialSheets);
 
+        }
+
+        if (form instanceof IPosedForm)
+        {
             List<UIKeyframeSheet> boneSheets = new ArrayList<>();
             Map<String, Integer> depthBySheetId = new HashMap<>();
-            UIReplaysEditorUtils.addBoneTrackSheets(modelForm, this.activeAnimation(), boneSheets, depthBySheetId);
+            UIReplaysEditorUtils.addBoneTrackSheets(form, this.activeAnimation(), boneSheets, depthBySheetId);
 
             /* Bone rows keep their hierarchy depth as label indentation */
             for (UIKeyframeSheet boneSheet : boneSheets)
@@ -1764,13 +1769,13 @@ public class UIReplaysEditor extends UIElement
      */
     private void pickFormBone(Form form, String bone, boolean insert)
     {
-        if (form instanceof ModelForm modelForm && bone != null && !bone.isEmpty())
+        if (form instanceof IPosedForm posedForm && bone != null && !bone.isEmpty())
         {
             /* Tracks are opt-in: an insert-click on a bone without one attaches
              * it (seeded at the playhead), making the bone's row appear */
             if (insert)
             {
-                ValuePoseTransform property = modelForm.pose.getOrCreateBone(bone);
+                ValuePoseTransform property = posedForm.getPose().getOrCreateBone(bone);
                 Replay replay = this.getReplay();
                 String key = FormUtils.getPropertyPath(property);
 
@@ -1780,7 +1785,7 @@ public class UIReplaysEditor extends UIElement
                     this.filmPanel.getEditorState().markTracksChanged();
                 }
             }
-            ValuePoseTransform boneProperty = modelForm.pose.getBone(bone);
+            ValuePoseTransform boneProperty = posedForm.getPose().getBone(bone);
 
             if (boneProperty != null)
             {

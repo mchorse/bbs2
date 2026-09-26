@@ -9,6 +9,7 @@
         "MouseMixin",
         "EntityRendererDispatcherInvoker",
         "PlayerEntityRendererMixin",
+        "PlayerEntityRendererInvoker",
         "RenderTickCounterMixin",
         "IntegratedServerMixin",
         "WindowMixin",
@@ -47,6 +48,8 @@
         "BlockEntityRenderDispatcherMixin",
         "WorldMixin",
         "LivingEntityRendererInvoker",
+        "LivingEntityRendererMixin",
+        "ModelPartMixin",
         "EntityRenderDispatcherMixin",
         "RenderTickCounterAccessor"
     ],

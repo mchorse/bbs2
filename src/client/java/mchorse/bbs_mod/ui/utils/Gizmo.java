@@ -1158,7 +1158,7 @@ public class Gizmo
         if (showMove || showScale)
         {
             float planeStart = axisSize * 0.2F;
-            float planeEnd = planeStart + axisSize * 0.4F * thickness;
+            float planeEnd = planeStart + axisSize * 0.4F * thickness * BBSSettings.planeSize.get();
             float planeThickness = axisOffset * 0.5F;
 
             if (active == null || active == planeXZ) this.drawFacingBox(builder, stack, facing, planeStart, -planeThickness, planeStart, planeEnd, planeThickness, planeEnd, Colors.PLANE_XZ);
@@ -1410,7 +1410,7 @@ public class Gizmo
         if (showMove || showScale)
         {
             float planeStart = axisSize * 0.2F;
-            float planeEnd = planeStart + axisSize * 0.4F * thickness;
+            float planeEnd = planeStart + axisSize * 0.4F * thickness * BBSSettings.planeSize.get();
             float planeThickness = axisOffset * 0.5F;
 
             if (active == null || active == planeXZ) this.drawFacingBox(builder, stack, facing, planeStart, -planeThickness, planeStart, planeEnd, planeThickness, planeEnd, planeXZ.index << 16);

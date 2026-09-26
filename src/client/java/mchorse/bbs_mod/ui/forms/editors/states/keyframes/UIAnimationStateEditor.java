@@ -2,10 +2,13 @@ package mchorse.bbs_mod.ui.forms.editors.states.keyframes;
 
 import mchorse.bbs_mod.BBSColors;
 import mchorse.bbs_mod.BBSSettings;
+import mchorse.bbs_mod.cubic.IBoneHierarchy;
 import mchorse.bbs_mod.cubic.ModelInstance;
 import mchorse.bbs_mod.forms.FormUtils;
+import mchorse.bbs_mod.forms.FormUtilsClient;
 import mchorse.bbs_mod.forms.forms.BodyPart;
 import mchorse.bbs_mod.forms.forms.Form;
+import mchorse.bbs_mod.forms.forms.IPosedForm;
 import mchorse.bbs_mod.forms.forms.ModelForm;
 import mchorse.bbs_mod.forms.renderers.ModelFormRenderer;
 import mchorse.bbs_mod.forms.states.AnimationState;
@@ -265,9 +268,9 @@ public class UIAnimationStateEditor extends UIElement
             }
         }
 
-        if (form instanceof ModelForm modelForm)
+        if (form instanceof IPosedForm)
         {
-            UIReplaysEditorUtils.addBoneTrackSheets(modelForm, this.state.properties, poseSheets);
+            UIReplaysEditorUtils.addBoneTrackSheets(form, this.state.properties, poseSheets);
         }
 
         for (BodyPart part : form.parts.getAllTyped())
@@ -351,24 +354,25 @@ public class UIAnimationStateEditor extends UIElement
             }
         }
 
-        if (form instanceof ModelForm modelForm)
+        if (form instanceof IPosedForm posedForm)
         {
-            ModelInstance model = ModelFormRenderer.getModel(modelForm);
+            ModelInstance model = form instanceof ModelForm modelForm ? ModelFormRenderer.getModel(modelForm) : null;
+            IBoneHierarchy hierarchy = FormUtilsClient.getBoneHierarchy(form);
 
-            if (model != null)
+            if (hierarchy != null)
             {
-                String path = FormUtils.getPath(modelForm);
+                String path = FormUtils.getPath(form);
 
-                for (String bone : model.model.getGroupKeysInHierarchyOrder())
+                for (String bone : hierarchy.getGroupKeysInHierarchyOrder())
                 {
-                    if (PoseBones.isHidden(model.config.bones, bone))
+                    if (PoseBones.isHidden(model == null ? null : model.config.bones, bone))
                     {
                         continue;
                     }
 
                     String label = path.isEmpty() ? "pose/" + bone : path + "/pose/" + bone;
 
-                    out.put(label, () -> this.addKeyframe(modelForm.pose.getOrCreateQuiet(bone)));
+                    out.put(label, () -> this.addKeyframe(posedForm.getPose().getOrCreateQuiet(bone)));
                 }
             }
         }
