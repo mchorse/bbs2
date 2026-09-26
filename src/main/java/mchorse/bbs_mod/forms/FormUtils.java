@@ -6,6 +6,7 @@ import mchorse.bbs_mod.data.types.ListType;
 import mchorse.bbs_mod.data.types.MapType;
 import mchorse.bbs_mod.forms.forms.BodyPart;
 import mchorse.bbs_mod.forms.forms.Form;
+import mchorse.bbs_mod.forms.forms.IPosedForm;
 import mchorse.bbs_mod.forms.states.AnimationState;
 import mchorse.bbs_mod.forms.values.ValueMaterialTextures;
 import mchorse.bbs_mod.forms.values.ValueTargetAnchors;
@@ -26,6 +27,11 @@ public class FormUtils
     public static final String PATH_SEPARATOR = "/";
 
     private static final List<String> path = new ArrayList<>();
+
+    public static ValuePoseTree getPose(Form form)
+    {
+        return form instanceof IPosedForm posed ? posed.getPose() : null;
+    }
 
     public static Form fromData(BaseType data)
     {

@@ -2,6 +2,8 @@ package mchorse.bbs_mod.forms;
 
 import it.unimi.dsi.fastutil.objects.Object2ObjectLinkedOpenHashMap;
 import mchorse.bbs_mod.BBSSettings;
+import mchorse.bbs_mod.cubic.IBoneHierarchy;
+import mchorse.bbs_mod.cubic.ModelInstance;
 import mchorse.bbs_mod.forms.forms.AnchorForm;
 import mchorse.bbs_mod.forms.forms.BillboardForm;
 import mchorse.bbs_mod.forms.forms.BlockForm;
@@ -102,6 +104,23 @@ public class FormUtilsClient
     private static void assignBufferBuilder(Object2ObjectLinkedOpenHashMap<RenderLayer, BufferBuilder> builderStorage, RenderLayer layer)
     {
         builderStorage.put(layer, new BufferBuilder(layer.getExpectedBufferSize()));
+    }
+
+    public static IBoneHierarchy getBoneHierarchy(Form form)
+    {
+        if (form instanceof MobForm mob)
+        {
+            return MobFormRenderer.getRig(mob);
+        }
+
+        if (form instanceof ModelForm model)
+        {
+            ModelInstance instance = ModelFormRenderer.getModel(model);
+
+            return instance == null ? null : instance.model;
+        }
+
+        return null;
     }
 
     public static CustomVertexConsumerProvider getProvider()

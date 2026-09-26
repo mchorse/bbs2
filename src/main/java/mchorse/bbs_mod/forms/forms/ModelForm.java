@@ -25,7 +25,7 @@ import org.joml.Vector3f;
 import java.util.HashMap;
 import java.util.Map;
 
-public class ModelForm extends Form
+public class ModelForm extends Form implements IPosedForm
 {
     public final ValueLink texture = new ValueLink("texture", null);
     public final ValueMaterialTextures materialTextures = new ValueMaterialTextures("material_textures");
@@ -99,6 +99,12 @@ public class ModelForm extends Form
         this.add(this.ikControls);
         this.add(this.physicsControls);
         this.add(this.windControl);
+    }
+
+    @Override
+    public ValuePoseTree getPose()
+    {
+        return this.pose;
     }
 
     @Override

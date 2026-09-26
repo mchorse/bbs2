@@ -1,6 +1,6 @@
 package mchorse.bbs_mod.ui.utils.pose;
 
-import mchorse.bbs_mod.cubic.IModel;
+import mchorse.bbs_mod.cubic.IBoneHierarchy;
 import mchorse.bbs_mod.cubic.model.config.ValueBoneConfigs;
 import mchorse.bbs_mod.data.types.MapType;
 import mchorse.bbs_mod.settings.values.base.BaseValue;
@@ -50,7 +50,7 @@ public class UIPoseEditor extends UIElement
 
     private String group = "";
     private Pose pose;
-    protected IModel model;
+    protected IBoneHierarchy model;
     protected Map<String, String> flippedParts;
 
     /** Mirror of the primary bone's lighting flag, so the lighting icon can render its
@@ -270,12 +270,12 @@ public class UIPoseEditor extends UIElement
         this.group = group;
     }
 
-    public void fillGroups(IModel model, Map<String, String> flippedParts, boolean reset)
+    public void fillGroups(IBoneHierarchy model, Map<String, String> flippedParts, boolean reset)
     {
         this.fillGroups(model, flippedParts, reset, null);
     }
 
-    public void fillGroups(IModel model, Map<String, String> flippedParts, boolean reset, ValueBoneConfigs bones)
+    public void fillGroups(IBoneHierarchy model, Map<String, String> flippedParts, boolean reset, ValueBoneConfigs bones)
     {
         this.model = model;
         this.flippedParts = flippedParts;
