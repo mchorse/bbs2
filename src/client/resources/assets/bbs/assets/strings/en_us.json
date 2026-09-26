@@ -216,6 +216,8 @@
 	"bbs.config.transformation.gizmos-comment": "Whether grab-able 3D transform elements are enabled",
 	"bbs.config.transformation.hide_inactive_handles": "Hide inactive handles",
 	"bbs.config.transformation.hide_inactive_handles-comment": "Grabbing a gizmo handle hides all the other handles for the duration of the drag",
+	"bbs.config.transformation.plane_size": "Plane size",
+	"bbs.config.transformation.plane_size-comment": "Size multiplier for dual-axis gizmo handles",
 	"bbs.config.transformation.pose_show_disabled_bones": "Show disabled bones",
 	"bbs.config.transformation.pose_show_disabled_bones-comment": "List all bones, including disabled by model's config",
 	"bbs.config.transformation.rotate_3d_sphere_mode": "3D sphere rotation mode",

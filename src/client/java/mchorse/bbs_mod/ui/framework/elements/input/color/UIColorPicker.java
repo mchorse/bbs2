@@ -6,11 +6,13 @@ import mchorse.bbs_mod.l10n.keys.IKey;
 import mchorse.bbs_mod.ui.UIKeys;
 import mchorse.bbs_mod.ui.framework.UIContext;
 import mchorse.bbs_mod.ui.framework.elements.UIElement;
+import mchorse.bbs_mod.ui.framework.elements.input.UITrackpad;
 import mchorse.bbs_mod.ui.framework.elements.input.text.UITextbox;
 import mchorse.bbs_mod.ui.framework.elements.utils.Batcher2D;
 import mchorse.bbs_mod.ui.framework.elements.utils.EventPropagation;
 import mchorse.bbs_mod.ui.framework.tooltips.LabelTooltip;
 import mchorse.bbs_mod.ui.utils.Area;
+import mchorse.bbs_mod.ui.utils.UIConstants;
 import mchorse.bbs_mod.ui.utils.icons.Icons;
 import mchorse.bbs_mod.utils.Direction;
 import mchorse.bbs_mod.utils.MathUtils;
@@ -37,12 +39,10 @@ public class UIColorPicker extends UIElement
     private static final int INPUT_HEIGHT = 20;
     private static final int PREVIEW_SIZE = 20;
     private static final int HEADER_HEIGHT = 30;
-    private static final int HSV_PICKER_SIZE = 132;
-    private static final int HSV_SLIDER_WIDTH = 12;
-    private static final int HSV_SLIDER_GAP = 6;
-    private static final int HSV_SECTION_GAP = 15;
+    private static final int HSV_PICKER_SIZE = 165;
+    private static final int HSV_SLIDER_WIDTH = 15;
+    private static final int HSV_SLIDER_GAP = 8;
     private static final int PALETTE_GAP = 15;
-    private static final int WINDOW_BOTTOM_GAP = 4;
 
     public static final List<Color> recentColors = new ArrayList<>();
 
@@ -50,6 +50,9 @@ public class UIColorPicker extends UIElement
     public Consumer<Integer> callback;
 
     public UITextbox input;
+    public UITrackpad hueInput;
+    public UITrackpad saturationInput;
+    public UITrackpad valueInput;
     public UIColorPalette recent;
     public UIColorPalette favorite;
 
@@ -101,6 +104,30 @@ public class UIColorPicker extends UIElement
         };
         this.input.context((menu) -> menu.action(Icons.FAVORITE, UIKeys.COLOR_CONTEXT_FAVORITES_ADD, () -> this.addToFavorites(this.color)));
 
+        this.hueInput = new UITrackpad((value) ->
+        {
+            this.hsv.r = value.floatValue() / 360F;
+            this.syncColorFromHsv();
+            this.notifyColorChanged();
+        }).limit(0, 360).values(1D);
+        this.hueInput.tooltip(() -> UIKeys.COLOR_TOOLTIP_HUE.format(Math.round(this.hsv.r * 360F)).get());
+
+        this.saturationInput = new UITrackpad((value) ->
+        {
+            this.hsv.g = value.floatValue() / 100F;
+            this.syncColorFromHsv();
+            this.notifyColorChanged();
+        }).limit(0, 100).values(1D);
+        this.saturationInput.tooltip(() -> UIKeys.COLOR_TOOLTIP_SATURATION.format(Math.round(this.hsv.g * 100F)).get());
+
+        this.valueInput = new UITrackpad((value) ->
+        {
+            this.hsv.b = value.floatValue() / 100F;
+            this.syncColorFromHsv();
+            this.notifyColorChanged();
+        }).limit(0, 100).values(1D);
+        this.valueInput.tooltip(() -> UIKeys.COLOR_TOOLTIP_VALUE.format(Math.round(this.hsv.b * 100F)).get());
+
         this.recent = new UIColorPalette((color) ->
         {
             this.setColor(color.getARGBColor());
@@ -133,7 +160,7 @@ public class UIColorPicker extends UIElement
             }
         });
 
-        this.eventPropagataion(EventPropagation.BLOCK_INSIDE).add(this.input, this.favorite, this.recent);
+        this.eventPropagataion(EventPropagation.BLOCK_INSIDE).add(this.input, this.hueInput, this.saturationInput, this.valueInput, this.favorite, this.recent);
     }
 
     public UIColorPicker editAlpha()
@@ -222,12 +249,21 @@ public class UIColorPicker extends UIElement
     {
         Colors.RGBtoHSV(this.hsv, this.color.r, this.color.g, this.color.b);
         this.hsv.a = this.color.a;
+        this.syncHsvInputs();
     }
 
     private void syncColorFromHsv()
     {
         Colors.HSVtoRGB(this.color, this.hsv.r, this.hsv.g, this.hsv.b);
         this.color.a = this.hsv.a;
+        this.syncHsvInputs();
+    }
+
+    private void syncHsvInputs()
+    {
+        this.hueInput.setValue(this.hsv.r * 360D);
+        this.saturationInput.setValue(this.hsv.g * 100D);
+        this.valueInput.setValue(this.hsv.b * 100D);
     }
 
     /* Managing recent and favorite colors */
@@ -277,6 +313,9 @@ public class UIColorPicker extends UIElement
         this.applyLayout(layout);
 
         this.input.resize();
+        this.hueInput.resize();
+        this.saturationInput.resize();
+        this.valueInput.resize();
         this.favorite.resize();
         this.recent.resize();
 
@@ -295,27 +334,22 @@ public class UIColorPicker extends UIElement
         layout.favoriteHeight = this.favorite.colors.isEmpty() ? 0 : this.favorite.getHeight(layout.paletteWidth);
         layout.recentHeight = this.recent.colors.isEmpty() ? 0 : this.recent.getHeight(layout.paletteWidth);
         layout.contentY = HEADER_HEIGHT;
-        layout.paletteY = layout.contentY + HSV_PICKER_SIZE + HSV_SECTION_GAP;
-        layout.height = layout.paletteY;
+        layout.inputY = layout.contentY + HSV_PICKER_SIZE + POPUP_PADDING;
+        layout.height = layout.inputY + UIConstants.CONTROL_HEIGHT;
 
         if (layout.favoriteHeight > 0)
         {
-            layout.height += layout.favoriteHeight;
-        }
-
-        if (layout.favoriteHeight > 0 && layout.recentHeight > 0)
-        {
-            layout.height += PALETTE_GAP;
+            layout.favoriteY = layout.height + PALETTE_GAP;
+            layout.height = layout.favoriteY + layout.favoriteHeight;
         }
 
         if (layout.recentHeight > 0)
         {
-            layout.height += layout.recentHeight + WINDOW_BOTTOM_GAP;
+            layout.recentY = layout.height + PALETTE_GAP;
+            layout.height = layout.recentY + layout.recentHeight;
         }
-        else if (layout.favoriteHeight > 0)
-        {
-            layout.height += PALETTE_GAP;
-        }
+
+        layout.height += POPUP_PADDING;
 
         return layout;
     }
@@ -330,16 +364,15 @@ public class UIColorPicker extends UIElement
         this.input.set(contentX, this.area.y + POPUP_PADDING, layout.paletteWidth - PREVIEW_SIZE - POPUP_PADDING, INPUT_HEIGHT);
         this.layoutHsv(contentX, contentY);
 
-        this.favorite.set(contentX, this.area.y + layout.paletteY, layout.paletteWidth, layout.favoriteHeight);
+        int inputY = this.area.y + layout.inputY;
+        int inputWidth = (layout.paletteWidth - POPUP_PADDING * 2) / 3;
 
-        int recentY = this.area.y + layout.paletteY;
+        this.hueInput.set(contentX, inputY, inputWidth, UIConstants.CONTROL_HEIGHT);
+        this.saturationInput.set(contentX + inputWidth + POPUP_PADDING, inputY, inputWidth, UIConstants.CONTROL_HEIGHT);
+        this.valueInput.set(contentX + (inputWidth + POPUP_PADDING) * 2, inputY, layout.paletteWidth - (inputWidth + POPUP_PADDING) * 2, UIConstants.CONTROL_HEIGHT);
 
-        if (layout.favoriteHeight > 0 && layout.recentHeight > 0)
-        {
-            recentY += layout.favoriteHeight + PALETTE_GAP;
-        }
-
-        this.recent.set(contentX, recentY, layout.paletteWidth, layout.recentHeight);
+        this.favorite.set(contentX, this.area.y + layout.favoriteY, layout.paletteWidth, layout.favoriteHeight);
+        this.recent.set(contentX, this.area.y + layout.recentY, layout.paletteWidth, layout.recentHeight);
     }
 
     private void layoutHsv(int x, int y)
@@ -720,7 +753,9 @@ public class UIColorPicker extends UIElement
         public int height;
         public int paletteWidth;
         public int contentY;
-        public int paletteY;
+        public int inputY;
+        public int favoriteY;
+        public int recentY;
         public int recentHeight;
         public int favoriteHeight;
     }

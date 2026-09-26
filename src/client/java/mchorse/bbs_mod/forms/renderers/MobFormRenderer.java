@@ -9,7 +9,16 @@ import mchorse.bbs_mod.forms.CustomVertexConsumerProvider;
 import mchorse.bbs_mod.forms.FormUtilsClient;
 import mchorse.bbs_mod.forms.ITickable;
 import mchorse.bbs_mod.forms.entities.IEntity;
+import mchorse.bbs_mod.forms.forms.BodyPart;
+import mchorse.bbs_mod.forms.forms.Form;
 import mchorse.bbs_mod.forms.forms.MobForm;
+import mchorse.bbs_mod.forms.renderers.mob.MobPickerVertexConsumer;
+import mchorse.bbs_mod.forms.renderers.mob.MobRenderContext;
+import mchorse.bbs_mod.forms.renderers.mob.MobRig;
+import mchorse.bbs_mod.forms.renderers.mob.MobRigMatrices;
+import mchorse.bbs_mod.forms.renderers.mob.MobRigs;
+import mchorse.bbs_mod.forms.renderers.utils.MatrixCache;
+import mchorse.bbs_mod.forms.renderers.utils.MatrixCacheEntry;
 import mchorse.bbs_mod.graphics.RenderStates;
 import mchorse.bbs_mod.mixin.LimbAnimatorAccessor;
 import mchorse.bbs_mod.resources.Link;
@@ -17,14 +26,13 @@ import mchorse.bbs_mod.ui.framework.UIContext;
 import mchorse.bbs_mod.utils.MathUtils;
 import mchorse.bbs_mod.utils.MatrixStackUtils;
 import mchorse.bbs_mod.utils.PlayerUtils;
+import mchorse.bbs_mod.utils.StringUtils;
 import mchorse.bbs_mod.utils.joml.Vectors;
-import mchorse.bbs_mod.utils.pose.Transform;
 import net.minecraft.client.MinecraftClient;
 import net.minecraft.client.model.ModelPart;
 import net.minecraft.client.network.OtherClientPlayerEntity;
 import net.minecraft.client.render.LightmapTextureManager;
 import net.minecraft.client.render.entity.LivingEntityRenderer;
-import net.minecraft.client.render.entity.model.EntityModel;
 import net.minecraft.client.util.math.MatrixStack;
 import net.minecraft.entity.Entity;
 import net.minecraft.entity.EntityPose;
@@ -38,22 +46,16 @@ import net.minecraft.util.Identifier;
 import net.minecraft.util.math.RotationAxis;
 import org.joml.Matrix4f;
 
-import java.lang.reflect.Field;
-import java.util.ArrayList;
-import java.util.HashMap;
-import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
-import java.util.Set;
 import java.util.UUID;
 
 public class MobFormRenderer extends FormRenderer<MobForm> implements ITickable
 {
-    private static final Map<Class, Map<String, ModelPart>> parts = new HashMap<>();
-    private static final Map<ModelPart, Transform> cache = new HashMap<>();
-
     public static final GameProfile WIDE = new GameProfile(UUID.fromString("b99a2400-28a8-4288-92dc-924beafbf756"), "McHorseYT");
     public static final GameProfile SLIM = new GameProfile(UUID.fromString("e82e37da-2a5e-4925-a032-680bc05596ae"), "Lanostry");
+
+    private final MatrixCache bones = new MatrixCache();
 
     private Entity entity;
 
@@ -65,14 +67,9 @@ public class MobFormRenderer extends FormRenderer<MobForm> implements ITickable
     private float prevYawHead;
     private float prevPitch;
 
-    public static Map<Class, Map<String, ModelPart>> getParts()
+    public static MobRig getRig(MobForm form)
     {
-        return parts;
-    }
-
-    public static Map<ModelPart, Transform> getCache()
-    {
-        return cache;
+        return FormUtilsClient.getRenderer(form) instanceof MobFormRenderer renderer ? renderer.getRig() : null;
     }
 
     public MobFormRenderer(MobForm form)
@@ -83,59 +80,156 @@ public class MobFormRenderer extends FormRenderer<MobForm> implements ITickable
     @Override
     public List<String> getBones()
     {
+        MobRig rig = this.getRig();
+
+        return rig == null ? super.getBones() : rig.getGroupKeysInHierarchyOrder();
+    }
+
+    public MobRig getRig()
+    {
         this.ensureEntity();
 
-        if (this.entity != null)
+        if (this.entity != null && MinecraftClient.getInstance().getEntityRenderDispatcher().getRenderer(this.entity) instanceof LivingEntityRenderer renderer)
         {
-            Map<String, ModelPart> stringModelPartMap = parts.get(this.entity.getClass());
-
-            if (stringModelPartMap == null)
-            {
-                stringModelPartMap = new HashMap<>();
-
-                if (MinecraftClient.getInstance().getEntityRenderDispatcher().getRenderer(this.entity) instanceof LivingEntityRenderer renderer)
-                {
-                    EntityModel model = renderer.getModel();
-                    Set<Field> fields = new HashSet<>();
-                    Class aClass = model.getClass();
-
-                    while (aClass != Object.class)
-                    {
-                        for (Field field : aClass.getDeclaredFields())
-                        {
-                            fields.add(field);
-                        }
-
-                        aClass = aClass.getSuperclass();
-                    }
-
-                    for (Field declaredField : fields)
-                    {
-                        if (declaredField.getType().equals(ModelPart.class))
-                        {
-                            try
-                            {
-                                declaredField.setAccessible(true);
-
-                                ModelPart part = (ModelPart) declaredField.get(model);
-
-                                stringModelPartMap.put(declaredField.getName(), part);
-                            }
-                            catch (Exception e)
-                            {
-                                e.printStackTrace();
-                            }
-                        }
-                    }
-                }
-
-                parts.put(this.entity.getClass(), stringModelPartMap);
-            }
-
-            return new ArrayList<>(stringModelPartMap.keySet());
+            return MobRigs.of(renderer.getModel());
         }
 
-        return super.getBones();
+        return null;
+    }
+
+    @Override
+    protected void updateStencilMap(FormRenderingContext context)
+    {
+        MobRig rig = this.getRig();
+
+        context.stencilMap.addPicking(this.form, "");
+
+        if (rig != null)
+        {
+            for (ModelPart part : rig.ordered())
+            {
+                context.stencilMap.addPicking(this.form, rig.name(part));
+            }
+        }
+    }
+
+    private boolean hasBoundBodyParts()
+    {
+        for (BodyPart part : this.form.parts.getAllTyped())
+        {
+            if (!part.bone.get().isEmpty())
+            {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    @Override
+    public void renderBodyParts(FormRenderingContext context)
+    {
+        for (BodyPart part : this.form.parts.getAllTyped())
+        {
+            Matrix4f matrix = this.bones.get(part.bone.get()).matrix();
+
+            if (matrix == null)
+            {
+                this.renderBodyPart(part, context);
+
+                continue;
+            }
+
+            context.stack.push();
+            if (context.world != null)
+            {
+                context.world.push();
+            }
+
+            MatrixStackUtils.multiply(context.stack, matrix);
+            if (context.world != null)
+            {
+                MatrixStackUtils.multiply(context.world, matrix);
+            }
+
+            this.renderBodyPart(part, context);
+
+            context.stack.pop();
+            if (context.world != null)
+            {
+                context.world.pop();
+            }
+        }
+
+        this.bones.clear();
+    }
+
+    @Override
+    public void collectMatrices(IEntity entity, MatrixStack stack, MatrixCache matrices, String prefix, float transition)
+    {
+        this.ensureEntity();
+
+        Matrix4f mm = new Matrix4f();
+        Matrix4f oo = new Matrix4f();
+
+        stack.push();
+        this.applyTransforms(stack, true, transition);
+        oo.set(stack.peek().getPositionMatrix());
+        stack.pop();
+
+        stack.push();
+        this.applyTransforms(stack, false, transition);
+        mm.set(stack.peek().getPositionMatrix());
+
+        matrices.put(prefix, mm, oo);
+
+        MatrixCache collected = new MatrixCache();
+
+        MobRigMatrices.evaluate(this.entity, this.getRig(), this.form.pose.get(), transition, collected);
+
+        for (Map.Entry<String, MatrixCacheEntry> entry : collected.entrySet())
+        {
+            Matrix4f matrix = new Matrix4f();
+            Matrix4f o = new Matrix4f();
+
+            stack.push();
+            MatrixStackUtils.multiply(stack, entry.getValue().matrix());
+            matrix.set(stack.peek().getPositionMatrix());
+            stack.pop();
+
+            stack.push();
+            MatrixStackUtils.multiply(stack, entry.getValue().origin());
+            o.set(stack.peek().getPositionMatrix());
+            stack.pop();
+
+            matrices.put(StringUtils.combinePaths(prefix, entry.getKey()), matrix, o);
+        }
+
+        for (BodyPart part : this.form.parts.getAllTyped())
+        {
+            Form form = part.getForm();
+
+            if (form == null)
+            {
+                continue;
+            }
+
+            Matrix4f matrix = collected.get(part.bone.get()).matrix();
+
+            stack.push();
+
+            if (matrix != null)
+            {
+                MatrixStackUtils.multiply(stack, matrix);
+            }
+
+            MatrixStackUtils.applyTransform(stack, part.transform.get());
+            FormUtilsClient.getRenderer(form).collectMatrices(part.useTarget.get() ? entity : part.getEntity(), stack, matrices, StringUtils.combinePaths(prefix, String.valueOf(this.form.parts.getAllTyped().indexOf(part))), transition);
+
+            stack.pop();
+        }
+
+        stack.pop();
     }
 
     private void bindTexture()
@@ -176,7 +270,14 @@ public class MobFormRenderer extends FormRenderer<MobForm> implements ITickable
         catch (Exception e)
         {}
 
-        this.entity = Registries.ENTITY_TYPE.get(new Identifier(id)).create(MinecraftClient.getInstance().world);
+        Identifier identifier = Identifier.tryParse(id);
+
+        if (identifier == null || MinecraftClient.getInstance().world == null)
+        {
+            return;
+        }
+
+        this.entity = Registries.ENTITY_TYPE.get(identifier).create(MinecraftClient.getInstance().world);
 
         if (this.entity == null && this.form.isPlayer())
         {
@@ -235,12 +336,27 @@ public class MobFormRenderer extends FormRenderer<MobForm> implements ITickable
                 }
             });
 
-            consumers.setUI(true);
-            MinecraftClient.getInstance().getEntityRenderDispatcher().render(this.entity, 0D, 0D, 0D, 0F, context.getTransition(), stack, consumers, LightmapTextureManager.MAX_BLOCK_LIGHT_COORDINATE);
-            consumers.draw();
-            consumers.setUI(false);
+            MobRenderContext mob = MobRenderContext.push(this.entity, this.getRig(), this.form.pose.get());
 
-            CustomVertexConsumerProvider.clearRunnables();
+            consumers.setUI(true);
+
+            if (mob.needsPartRendering())
+            {
+                consumers.setSubstitute(MobPickerVertexConsumer::new);
+            }
+
+            try
+            {
+                MinecraftClient.getInstance().getEntityRenderDispatcher().render(this.entity, 0D, 0D, 0D, 0F, context.getTransition(), stack, consumers, LightmapTextureManager.MAX_BLOCK_LIGHT_COORDINATE);
+                consumers.draw();
+            }
+            finally
+            {
+                mob.pop();
+                consumers.setSubstitute(null);
+                consumers.setUI(false);
+                CustomVertexConsumerProvider.clearRunnables();
+            }
 
             stack.pop();
 
@@ -323,7 +439,29 @@ public class MobFormRenderer extends FormRenderer<MobForm> implements ITickable
                 entity.hurtTime = v != 10 ? 100 : 0;
             }
 
-            MinecraftClient.getInstance().getEntityRenderDispatcher().render(this.entity, 0D, 0D, 0D, 0F, context.getTransition(), context.stack, consumers, light);
+            this.bones.clear();
+
+            if (this.hasBoundBodyParts())
+            {
+                MobRigMatrices.evaluate(this.entity, this.getRig(), this.form.pose.get(), context.getTransition(), this.bones);
+            }
+
+            MobRenderContext mob = MobRenderContext.push(this.entity, this.getRig(), this.form.pose.get()).picking(context.stencilMap);
+
+            if (mob.needsPartRendering())
+            {
+                consumers.setSubstitute(MobPickerVertexConsumer::new);
+            }
+
+            try
+            {
+                MinecraftClient.getInstance().getEntityRenderDispatcher().render(this.entity, 0D, 0D, 0D, 0F, context.getTransition(), context.stack, consumers, light);
+            }
+            finally
+            {
+                mob.pop();
+                consumers.setSubstitute(null);
+            }
 
             consumers.draw();
             CustomVertexConsumerProvider.clearRunnables();

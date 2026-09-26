@@ -1,6 +1,6 @@
 package mchorse.bbs_mod.ui.film.replays;
 
-import mchorse.bbs_mod.cubic.IModel;
+import mchorse.bbs_mod.cubic.IBoneHierarchy;
 import mchorse.bbs_mod.cubic.ModelInstance;
 import mchorse.bbs_mod.cubic.data.animation.Animation;
 import mchorse.bbs_mod.cubic.data.animation.AnimationPart;
@@ -22,9 +22,12 @@ import mchorse.bbs_mod.film.replays.ReplayKeyframes;
 import mchorse.bbs_mod.film.replays.ReplayLayer;
 import mchorse.bbs_mod.film.replays.ReplayProperties;
 import mchorse.bbs_mod.forms.FormUtils;
+import mchorse.bbs_mod.forms.FormUtilsClient;
 import mchorse.bbs_mod.forms.entities.IEntity;
 import mchorse.bbs_mod.forms.forms.BodyPart;
 import mchorse.bbs_mod.forms.forms.Form;
+import mchorse.bbs_mod.forms.forms.IPosedForm;
+import mchorse.bbs_mod.forms.forms.MobForm;
 import mchorse.bbs_mod.forms.forms.ModelForm;
 import mchorse.bbs_mod.forms.renderers.ModelFormRenderer;
 import mchorse.bbs_mod.forms.states.StateProperties;
@@ -44,6 +47,7 @@ import mchorse.bbs_mod.ui.film.utils.UIFieldBinding;
 import mchorse.bbs_mod.ui.forms.editors.panels.UIAnchorFormPanel;
 import mchorse.bbs_mod.ui.forms.editors.panels.UIGeneralFormPanel;
 import mchorse.bbs_mod.ui.forms.editors.panels.UIIKFormPanel;
+import mchorse.bbs_mod.ui.forms.editors.panels.UIMobFormPanel;
 import mchorse.bbs_mod.ui.forms.editors.panels.UIModelFormPanel;
 import mchorse.bbs_mod.ui.forms.editors.panels.UIPhysicsFormPanel;
 import mchorse.bbs_mod.ui.framework.UIContext;
@@ -91,16 +95,17 @@ public class UIReplaysEditorUtils
         return formPath.isEmpty() ? tail : formPath + FormUtils.PATH_SEPARATOR + tail;
     }
 
-    public static void addBoneTrackSheets(ModelForm modelForm, ReplayKeyframes animation, List<UIKeyframeSheet> out, Map<String, Integer> depthBySheetId)
+    public static void addBoneTrackSheets(Form modelForm, ReplayKeyframes animation, List<UIKeyframeSheet> out, Map<String, Integer> depthBySheetId)
     {
-        ModelInstance model = ModelFormRenderer.getModel(modelForm);
+        ModelInstance model = modelForm instanceof ModelForm form ? ModelFormRenderer.getModel(form) : null;
 
-        if (model == null)
+        IBoneHierarchy iModel = FormUtilsClient.getBoneHierarchy(modelForm);
+
+        if (iModel == null)
         {
             return;
         }
 
-        IModel iModel = model.model;
         List<String> bones = iModel.getGroupKeysInHierarchyOrder();
         String path = FormUtils.getPath(modelForm);
         boolean bodyPart = !path.isEmpty();
@@ -109,7 +114,7 @@ public class UIReplaysEditorUtils
 
         for (String bone : bones)
         {
-            if (PoseBones.isHidden(model.config.bones, bone))
+            if (PoseBones.isHidden(model == null ? null : model.config.bones, bone))
             {
                 continue;
             }
@@ -129,7 +134,7 @@ public class UIReplaysEditorUtils
 
             /* The bone leaf carries the sheet's factory/value metadata; its own
              * track is gone (animation lives in the cluster channel above) */
-            ValuePoseTransform property = modelForm.pose.getBone(bone);
+            ValuePoseTransform property = FormUtils.getPose(modelForm).getBone(bone);
             String title = path.isEmpty() ? bone : path + "/" + bone;
 
             out.add(new UIKeyframeSheet(boneKey, IKey.constant(title), color, false, channel, property, true).form(modelForm));
@@ -154,7 +159,9 @@ public class UIReplaysEditorUtils
 
             StateProperties.ParsedPath path = StateProperties.parseBoneKey(sheet.id);
 
-            if (path == null || !(UIReplaysEditor.getSheetForm(sheet) instanceof ModelForm modelForm))
+            Form modelForm = UIReplaysEditor.getSheetForm(sheet);
+
+            if (path == null || !(modelForm instanceof IPosedForm))
             {
                 continue;
             }
@@ -183,20 +190,22 @@ public class UIReplaysEditorUtils
      * null when it has none: a centre bone, no loaded model, or a counterpart
      * name that isn't an actual (or is a hidden) bone of the model.
      */
-    public static String resolveFlipPartner(ModelForm modelForm, String bone)
+    public static String resolveFlipPartner(Form modelForm, String bone)
     {
-        ModelInstance model = ModelFormRenderer.getModel(modelForm);
+        ModelInstance model = modelForm instanceof ModelForm form ? ModelFormRenderer.getModel(form) : null;
 
-        if (model == null)
+        IBoneHierarchy iModel = FormUtilsClient.getBoneHierarchy(modelForm);
+
+        if (iModel == null)
         {
             return null;
         }
 
-        String partner = Pose.getFlipPartner(model.getFlippedParts(), bone);
+        String partner = Pose.getFlipPartner(model == null ? null : model.getFlippedParts(), bone);
 
         if (partner == null
-            || !model.model.getGroupKeysInHierarchyOrder().contains(partner)
-            || PoseBones.isHidden(model.config.bones, partner))
+            || !iModel.getGroupKeysInHierarchyOrder().contains(partner)
+            || PoseBones.isHidden(model == null ? null : model.config.bones, partner))
         {
             return null;
         }
@@ -218,23 +227,24 @@ public class UIReplaysEditorUtils
         return false;
     }
 
-    public static void addBoneTrackSheets(ModelForm modelForm, StateProperties properties, List<UIKeyframeSheet> out)
+    public static void addBoneTrackSheets(Form modelForm, StateProperties properties, List<UIKeyframeSheet> out)
     {
-        ModelInstance model = ModelFormRenderer.getModel(modelForm);
+        ModelInstance model = modelForm instanceof ModelForm form ? ModelFormRenderer.getModel(form) : null;
 
-        if (model == null)
+        IBoneHierarchy iModel = FormUtilsClient.getBoneHierarchy(modelForm);
+
+        if (iModel == null)
         {
             return;
         }
 
-        IModel iModel = model.model;
         List<String> bones = iModel.getGroupKeysInHierarchyOrder();
         Map<String, Integer> parentToColor = new HashMap<>();
         int[] hueIndex = {0};
 
         for (String bone : bones)
         {
-            if (PoseBones.isHidden(model.config.bones, bone))
+            if (PoseBones.isHidden(model == null ? null : model.config.bones, bone))
             {
                 continue;
             }
@@ -264,7 +274,7 @@ public class UIReplaysEditorUtils
     {
         if (StateProperties.isWholePoseKey(id) || StateProperties.parseMaterialKey(id) != null)
         {
-            return UIModelFormPanel.class;
+            return form instanceof MobForm ? UIMobFormPanel.class : UIModelFormPanel.class;
         }
 
         if (form instanceof ModelForm model)
@@ -732,6 +742,11 @@ public class UIReplaysEditorUtils
             }
         }
 
+        if (form instanceof IPosedForm)
+        {
+            collectBoneTrackCandidates(form, candidates);
+        }
+
         if (form instanceof ModelForm modelForm)
         {
             collectModelTrackCandidates(modelForm, candidates);
@@ -746,20 +761,21 @@ public class UIReplaysEditorUtils
         }
     }
 
-    private static void collectModelTrackCandidates(ModelForm modelForm, List<TrackCandidate> candidates)
+    private static void collectBoneTrackCandidates(Form modelForm, List<TrackCandidate> candidates)
     {
-        ModelInstance model = ModelFormRenderer.getModel(modelForm);
+        ModelInstance model = modelForm instanceof ModelForm form ? ModelFormRenderer.getModel(form) : null;
         String path = FormUtils.getPath(modelForm);
 
-        if (model != null)
+        IBoneHierarchy iModel = FormUtilsClient.getBoneHierarchy(modelForm);
+
+        if (iModel != null)
         {
-            IModel iModel = model.model;
             Map<String, Integer> parentToColor = new HashMap<>();
             int[] hueIndex = {0};
 
             for (String bone : iModel.getGroupKeysInHierarchyOrder())
             {
-                if (PoseBones.isHidden(model.config.bones, bone))
+                if (PoseBones.isHidden(model == null ? null : model.config.bones, bone))
                 {
                     continue;
                 }
@@ -770,9 +786,15 @@ public class UIReplaysEditorUtils
                 );
                 String key = boneSheetId(path, bone);
 
-                candidates.add(new TrackCandidate(key, key, color, true, KeyframeFactories.POSE_TRANSFORM, () -> modelForm.pose.getBone(bone), () -> modelForm.pose.getOrCreateBone(bone), null));
+                candidates.add(new TrackCandidate(key, key, color, true, KeyframeFactories.POSE_TRANSFORM, () -> FormUtils.getPose(modelForm).getBone(bone), () -> FormUtils.getPose(modelForm).getOrCreateBone(bone), null));
             }
         }
+    }
+
+    private static void collectModelTrackCandidates(ModelForm modelForm, List<TrackCandidate> candidates)
+    {
+        ModelInstance model = ModelFormRenderer.getModel(modelForm);
+        String path = FormUtils.getPath(modelForm);
 
         if (model != null && model.materials.size() > 1)
         {
@@ -921,7 +943,7 @@ public class UIReplaysEditorUtils
         });
     }
 
-    private static int getBoneDepth(IModel model, String bone)
+    private static int getBoneDepth(IBoneHierarchy model, String bone)
     {
         int depth = 0;
         String current = bone;
@@ -1377,20 +1399,21 @@ public class UIReplaysEditorUtils
             return;
         }
 
-        if (!bone.isEmpty() && form instanceof ModelForm modelForm)
+        if (!bone.isEmpty() && form instanceof IPosedForm)
         {
-            ModelInstance model = ModelFormRenderer.getModel(modelForm);
+            ModelInstance model = form instanceof ModelForm modelForm ? ModelFormRenderer.getModel(modelForm) : null;
+            IBoneHierarchy hierarchy = FormUtilsClient.getBoneHierarchy(form);
 
-            if (model == null)
+            if (hierarchy == null)
             {
                 return;
             }
 
             context.replaceContextMenu((menu) ->
             {
-                for (String modelGroup : model.model.getAdjacentGroups(bone))
+                for (String modelGroup : hierarchy.getAdjacentGroups(bone))
                 {
-                    if (PoseBones.isHidden(model.config.bones, modelGroup))
+                    if (PoseBones.isHidden(model == null ? null : model.config.bones, modelGroup))
                     {
                         continue;
                     }
@@ -1410,20 +1433,21 @@ public class UIReplaysEditorUtils
             return;
         }
 
-        if (!bone.isEmpty() && form instanceof ModelForm modelForm)
+        if (!bone.isEmpty() && form instanceof IPosedForm)
         {
-            ModelInstance model = ModelFormRenderer.getModel(modelForm);
+            ModelInstance model = form instanceof ModelForm modelForm ? ModelFormRenderer.getModel(modelForm) : null;
+            IBoneHierarchy hierarchy = FormUtilsClient.getBoneHierarchy(form);
 
-            if (model == null)
+            if (hierarchy == null)
             {
                 return;
             }
 
             context.replaceContextMenu((menu) ->
             {
-                for (String modelGroup : model.model.getHierarchyGroups(bone))
+                for (String modelGroup : hierarchy.getHierarchyGroups(bone))
                 {
-                    if (PoseBones.isHidden(model.config.bones, modelGroup))
+                    if (PoseBones.isHidden(model == null ? null : model.config.bones, modelGroup))
                     {
                         continue;
                     }
@@ -1479,12 +1503,12 @@ public class UIReplaysEditorUtils
         public final String sheetId;
         /** The partner track's sheet id, or null when the bone flips in place. */
         public final String partnerSheetId;
-        public final ModelForm modelForm;
+        public final Form modelForm;
         /** The partner bone's name, for attaching its track when it doesn't exist yet. */
         public final String partnerBone;
         public final Set<Float> ticks = new TreeSet<>();
 
-        public PoseFlipOp(String sheetId, String partnerSheetId, ModelForm modelForm, String partnerBone)
+        public PoseFlipOp(String sheetId, String partnerSheetId, Form modelForm, String partnerBone)
         {
             this.sheetId = sheetId;
             this.partnerSheetId = partnerSheetId;

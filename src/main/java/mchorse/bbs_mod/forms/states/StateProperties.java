@@ -4,6 +4,7 @@ import mchorse.bbs_mod.data.types.BaseType;
 import mchorse.bbs_mod.data.types.MapType;
 import mchorse.bbs_mod.forms.FormUtils;
 import mchorse.bbs_mod.forms.forms.Form;
+import mchorse.bbs_mod.forms.forms.IPosedForm;
 import mchorse.bbs_mod.forms.forms.ModelForm;
 import mchorse.bbs_mod.resources.Link;
 import mchorse.bbs_mod.settings.values.base.BaseKeyframeFactoryValue;
@@ -239,16 +240,16 @@ public class StateProperties extends ValueGroup
         {
             String formPath = id.equals(POSE) ? "" : id.substring(0, id.length() - (FormUtils.PATH_SEPARATOR + POSE).length());
 
-            if (this.hasFactory(value, KeyframeFactories.POSE) && resolveForm(form, formPath) instanceof ModelForm modelForm)
+            if (this.hasFactory(value, KeyframeFactories.POSE) && resolveForm(form, formPath) instanceof IPosedForm modelForm)
             {
                 /* findSegment already returns a fully set-up segment */
                 KeyframeSegment segment = value.findSegment(tick);
 
                 if (segment != null)
                 {
-                    Pose interpolated = (Pose) this.interpolateValue(value, modelForm.pose.getUnderlying(), segment, blend);
+                    Pose interpolated = (Pose) this.interpolateValue(value, modelForm.getPose().getUnderlying(), segment, blend);
 
-                    modelForm.pose.setStatePose(interpolated.copy());
+                    modelForm.getPose().setStatePose(interpolated.copy());
                 }
             }
 
@@ -259,14 +260,14 @@ public class StateProperties extends ValueGroup
 
         if (bonePath != null)
         {
-            if (this.hasFactory(value, KeyframeFactories.POSE_TRANSFORM) && resolveForm(form, bonePath.formPath()) instanceof ModelForm modelForm)
+            if (this.hasFactory(value, KeyframeFactories.POSE_TRANSFORM) && resolveForm(form, bonePath.formPath()) instanceof IPosedForm modelForm)
             {
                 /* Bone tracks override the bone leaf's runtime value, exactly like the
                  * film's per-bone channels (see ReplayKeyframes): the preview reads the
                  * result through pose.get(), and the pose editor's gizmo can point that
                  * runtime straight at the transform it perturbs while sampling its axes.
                  * Materialize the leaf quietly so a fresh form is driven without dirtying. */
-                ValuePoseTransform bone = modelForm.pose.getOrCreateQuiet(bonePath.name());
+                ValuePoseTransform bone = modelForm.getPose().getOrCreateQuiet(bonePath.name());
                 KeyframeSegment segment = value.findSegment(tick);
 
                 if (segment != null)
@@ -381,9 +382,9 @@ public class StateProperties extends ValueGroup
         {
             String formPath = id.equals(POSE) ? "" : id.substring(0, id.length() - (FormUtils.PATH_SEPARATOR + POSE).length());
 
-            if (resolveForm(form, formPath) instanceof ModelForm modelForm)
+            if (resolveForm(form, formPath) instanceof IPosedForm modelForm)
             {
-                modelForm.pose.setStatePose(null);
+                modelForm.getPose().setStatePose(null);
             }
 
             return;
@@ -393,9 +394,9 @@ public class StateProperties extends ValueGroup
 
         if (bonePath != null)
         {
-            if (resolveForm(form, bonePath.formPath()) instanceof ModelForm modelForm)
+            if (resolveForm(form, bonePath.formPath()) instanceof IPosedForm modelForm)
             {
-                ValuePoseTransform bone = modelForm.pose.getBone(bonePath.name());
+                ValuePoseTransform bone = modelForm.getPose().getBone(bonePath.name());
 
                 if (bone != null)
                 {
