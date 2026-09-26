@@ -15,6 +15,7 @@ import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Shadow;
 import org.spongepowered.asm.mixin.Unique;
 import org.spongepowered.asm.mixin.injection.At;
+import org.spongepowered.asm.mixin.injection.Desc;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.ModifyArgs;
 import org.spongepowered.asm.mixin.injection.ModifyVariable;
@@ -65,7 +66,7 @@ public abstract class ModelPartMixin implements IBBSModelPart
         return this.children;
     }
 
-    @Inject(method = "render(Lnet/minecraft/client/util/math/MatrixStack;Lnet/minecraft/client/render/VertexConsumer;III)V", at = @At("HEAD"), cancellable = true)
+    @Inject(target = @Desc(value = "render", args = {MatrixStack.class, VertexConsumer.class, int.class, int.class, int.class}), at = @At("HEAD"), cancellable = true)
     private void bbs$captureMatrices(MatrixStack stack, VertexConsumer consumer, int light, int overlay, int color, CallbackInfo info)
     {
         if (MobRigMatrices.capture((ModelPart) (Object) this, stack))
@@ -74,7 +75,7 @@ public abstract class ModelPartMixin implements IBBSModelPart
         }
     }
 
-    @ModifyVariable(method = "render(Lnet/minecraft/client/util/math/MatrixStack;Lnet/minecraft/client/render/VertexConsumer;III)V", at = @At("HEAD"), ordinal = 0, argsOnly = true)
+    @ModifyVariable(target = @Desc(value = "render", args = {MatrixStack.class, VertexConsumer.class, int.class, int.class, int.class}), at = @At("HEAD"), ordinal = 0, argsOnly = true)
     private int bbs$pickingLight(int light)
     {
         MobRenderContext context = MobRenderContext.current();
@@ -82,7 +83,7 @@ public abstract class ModelPartMixin implements IBBSModelPart
         return context == null || !context.isPicking() ? light : context.partLight((ModelPart) (Object) this);
     }
 
-    @ModifyArgs(method = "render(Lnet/minecraft/client/util/math/MatrixStack;Lnet/minecraft/client/render/VertexConsumer;III)V", at = @At(value = "INVOKE", target = "Lnet/minecraft/client/model/ModelPart;renderCuboids(Lnet/minecraft/client/util/math/MatrixStack$Entry;Lnet/minecraft/client/render/VertexConsumer;III)V"))
+    @ModifyArgs(target = @Desc(value = "render", args = {MatrixStack.class, VertexConsumer.class, int.class, int.class, int.class}), at = @At(value = "INVOKE", target = "Lnet/minecraft/client/model/ModelPart;renderCuboids(Lnet/minecraft/client/util/math/MatrixStack$Entry;Lnet/minecraft/client/render/VertexConsumer;III)V"))
     private void bbs$poseColor(Args args)
     {
         MobRenderContext context = MobRenderContext.current();
