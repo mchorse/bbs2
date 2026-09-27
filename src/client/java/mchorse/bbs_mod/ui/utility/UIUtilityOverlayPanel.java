@@ -4,30 +4,26 @@ import mchorse.bbs_mod.BBSMod;
 import mchorse.bbs_mod.BBSModClient;
 import mchorse.bbs_mod.BBSResources;
 import mchorse.bbs_mod.BBSSettings;
-import mchorse.bbs_mod.client.BBSShaders;
-import mchorse.bbs_mod.l10n.L10nUtils;
 import mchorse.bbs_mod.l10n.keys.IKey;
 import mchorse.bbs_mod.ui.UIKeys;
-import mchorse.bbs_mod.ui.dashboard.panels.UIDashboardPanels;
-import mchorse.bbs_mod.ui.framework.UIContext;
+import mchorse.bbs_mod.ui.framework.elements.UIElement;
 import mchorse.bbs_mod.ui.framework.elements.UIScrollView;
+import mchorse.bbs_mod.ui.framework.elements.UISeparator;
 import mchorse.bbs_mod.ui.framework.elements.buttons.UIButton;
 import mchorse.bbs_mod.ui.framework.elements.buttons.UIIcon;
-import mchorse.bbs_mod.ui.framework.elements.input.UITrackpad;
-import mchorse.bbs_mod.ui.framework.elements.overlay.UIMessageFolderOverlayPanel;
 import mchorse.bbs_mod.ui.framework.elements.overlay.UIOverlay;
 import mchorse.bbs_mod.ui.framework.elements.overlay.UIOverlayPanel;
 import mchorse.bbs_mod.ui.framework.elements.overlay.UIStatusLogOverlayPanel;
-import mchorse.bbs_mod.ui.utility.audio.UIAudioEditorPanel;
 import mchorse.bbs_mod.ui.utils.UIConstants;
 import mchorse.bbs_mod.ui.utils.UI;
 import mchorse.bbs_mod.ui.utils.UIUtils;
+import mchorse.bbs_mod.ui.utils.icons.Icon;
 import mchorse.bbs_mod.ui.utils.icons.Icons;
+import mchorse.bbs_mod.utils.Direction;
 import mchorse.bbs_mod.utils.Pair;
 import mchorse.bbs_mod.utils.StringUtils;
 import mchorse.bbs_mod.utils.resources.CDNAssetSyncService;
 import net.minecraft.client.MinecraftClient;
-import net.minecraft.client.util.Window;
 
 import java.io.File;
 import java.util.Arrays;
@@ -38,10 +34,6 @@ public class UIUtilityOverlayPanel extends UIOverlayPanel
     public Runnable callback;
 
     public UIScrollView view;
-    public UITrackpad width;
-    public UITrackpad height;
-
-    private Window window;
 
     /** Last content height the panel was fitted to, so {@link #resize()} only re-lays out on a change. */
     private int lastScrollSize = -1;
@@ -50,77 +42,34 @@ public class UIUtilityOverlayPanel extends UIOverlayPanel
     {
         super(title);
 
-        this.window = MinecraftClient.getInstance().getWindow();
         this.callback = callback;
 
-        this.view = UI.scrollView(5, 10, 140);
+        this.view = UI.scrollView(0, 10, 140);
         this.view.full(this.content);
 
-        UIIcon openGameDirectory = new UIIcon(Icons.FOLDER, (b) -> this.openFolder(BBSMod.getGameFolder()));
-        openGameDirectory.w(0).tooltip(UIKeys.UTILITY_OPEN_GAME_FOLDER);
-        UIIcon openAudioDirectory = new UIIcon(Icons.SOUND, (b) -> this.openFolder(BBSMod.getAudioFolder()));
-        openAudioDirectory.w(0).tooltip(UIKeys.UTILITY_OPEN_AUDIO_FOLDER);
-        UIIcon openModelsDirectory = new UIIcon(Icons.POSE, (b) -> this.openFolder(BBSMod.getAssetsPath("models")));
-        openModelsDirectory.w(0).tooltip(UIKeys.UTILITY_OPEN_MODELS_FOLDER);
-        UIIcon openScreenshotsDirectory = new UIIcon(Icons.CAMERA, (b) -> this.openFolder(BBSMod.getGamePath("config/bbs/screenshots")));
-        openScreenshotsDirectory.w(0).tooltip(UIKeys.UTILITY_OPEN_SCREENSHOTS_FOLDER);
-        UIIcon openMoviesDirectory = new UIIcon(Icons.FILM, (b) -> this.openFolder(BBSMod.getGamePath("config/bbs/movies")));
-        openMoviesDirectory.w(0).tooltip(UIKeys.UTILITY_OPEN_MOVIES_FOLDER);
-
-        UIIcon textures = new UIIcon(Icons.MATERIAL, (b) ->
+        this.addResourceRow(Icons.FOLDER, UIKeys.UTILITY_OPEN_GAME_FOLDER, BBSMod.getGameFolder(), null);
+        this.addResourceRow(Icons.MATERIAL, UIKeys.UTILITY_RELOAD_TEXTURES, BBSMod.getAssetsPath("textures"), () ->
         {
             this.print("Reloading textures!");
             BBSModClient.getTextures().delete();
             this.close();
         });
-        textures.w(0).tooltip(UIKeys.UTILITY_RELOAD_TEXTURES);
-        UIIcon language = new UIIcon(Icons.GLOBE, (b) ->
-        {
-            this.print("Reloading languages!");
-            BBSModClient.getL10n().reload();
-            this.close();
-        });
-        language.w(0).tooltip(UIKeys.UTILITY_RELOAD_LANG);
-        UIIcon models = new UIIcon(Icons.POSE, (b) ->
+        this.addResourceRow(Icons.POSE, UIKeys.UTILITY_OPEN_MODELS_FOLDER, BBSMod.getAssetsPath("models"), () ->
         {
             this.print("Reloading models");
             BBSModClient.getModels().reload();
             BBSModClient.getStructures().delete();
             this.close();
         });
-        models.w(0).tooltip(UIKeys.UTILITY_RELOAD_MODELS);
-        UIIcon sounds = new UIIcon(Icons.SOUND, (b) ->
+        this.addResourceRow(Icons.SOUND, UIKeys.UTILITY_AUDIO, BBSMod.getAudioFolder(), () ->
         {
             this.print("Reloading sounds");
             BBSModClient.getSounds().deleteSounds();
             this.close();
         });
-        sounds.w(0).tooltip(UIKeys.UTILITY_RELOAD_SOUNDS);
-        UIIcon terrain = new UIIcon(Icons.TREE, (b) ->
-        {
-            this.print("Forcing chunk loader");
-            // TODO: this.getContext().menu.bridge.get(IBridgeWorld.class).getWorld().chunks.buildChunks(BBS.getRender(), true);
-            BBSShaders.setup();
-            this.close();
-        });
-        terrain.w(0).tooltip(UIKeys.UTILITY_RELOAD_TERRAIN);
+        this.addResourceRow(Icons.CAMERA, UIKeys.UTILITY_OPEN_SCREENSHOTS_FOLDER, BBSMod.getGamePath("config/bbs/screenshots"), null);
+        this.addResourceRow(Icons.FILM, UIKeys.UTILITY_OPEN_MOVIES_FOLDER, BBSMod.getGamePath("config/bbs/movies"), null);
 
-        this.width = new UITrackpad((v) ->
-        {
-            this.window.setWindowedSize((int) this.width.getValue(), (int) this.height.getValue());
-        });
-        this.height = new UITrackpad((v) ->
-        {
-            this.window.setWindowedSize((int) this.width.getValue(), (int) this.height.getValue());
-        });
-
-        this.width.delayedInput().limit(2, 4096, true).values(2, 1, 10).setValue(this.window.getWidth());
-        this.height.delayedInput().limit(2, 4096, true).values(2, 1, 10).setValue(this.window.getHeight());
-
-        UIButton analyze = new UIButton(UIKeys.UTILITY_ANALYZE_LANG, (b) -> this.analyzeLanguageStrings());
-        UIButton compile = new UIButton(UIKeys.UTILITY_COMPILE_LANG, (b) -> this.compileLanguageStrings());
-        UIButton langEditor = new UIButton(UIKeys.UTILITY_LANG_EDITOR, (b) -> this.openLangEditor());
-        UIButton openAudioEditor = new UIButton(UIKeys.UTILITY_OPEN_AUDIO_EDITOR, (b) -> this.openAudioEditor());
         UIButton defaultCommands = new UIButton(UIKeys.UTILITY_EXECUTE_DEFAULT_COMMANDS, (b) -> this.executeDefaultCommands());
 
         UIButton cdnDownload = new UIButton(UIKeys.GENERAL_DOWNLOAD, (b) ->
@@ -187,14 +136,36 @@ public class UIUtilityOverlayPanel extends UIOverlayPanel
             thread.start();
         });
 
-        this.view.add(UI.label(UIKeys.UTILITY_OPEN_FOLDER), UI.row(openGameDirectory, openModelsDirectory, openAudioDirectory, openScreenshotsDirectory, openMoviesDirectory).marginBottom(UIConstants.SECTION_GAP));
-        this.view.add(UI.label(UIKeys.UTILITY_RELOAD_LABEL), UI.row(textures, language, models, sounds, terrain));
-        this.view.add(defaultCommands.marginBottom(UIConstants.SECTION_GAP));
-        this.view.add(UI.column(UI.label(UIKeys.UTILITY_RESIZE_WINDOW), UI.row(this.width, this.height)).marginBottom(UIConstants.SECTION_GAP));
-        this.view.add(UI.label(UIKeys.UTILITY_LANG_LABEL), UI.row(analyze, compile), langEditor.marginBottom(UIConstants.SECTION_GAP));
-        this.view.add(UI.label(UIKeys.UTILITY_AUDIO), openAudioEditor.marginBottom(UIConstants.SECTION_GAP));
-        this.view.add(UI.label(UIKeys.CDN), UI.row(cdnDownload, cdnUpload));
+        this.view.add(defaultCommands.marginTop(5).marginBottom(5 + UIConstants.SECTION_GAP));
+        this.view.add(UI.label(UIKeys.CDN).marginBottom(5), UI.row(cdnDownload, cdnUpload));
         this.content.add(this.view);
+    }
+
+    private void addResourceRow(Icon icon, IKey label, File folder, Runnable reload)
+    {
+        UIIcon section = new UIIcon(icon, null);
+        UIElement openFolder = new UIElement().wh(20, 20);
+        UIElement reloadResources = new UIElement().wh(20, 20);
+
+        section.setEnabled(false);
+        section.disabledColor = section.iconColor;
+
+        if (folder != null)
+        {
+            openFolder = new UIIcon(Icons.FOLDER, (b) -> this.openFolder(folder)).tooltip(UIKeys.UTILITY_OPEN_FOLDER);
+        }
+
+        if (reload != null)
+        {
+            reloadResources = new UIIcon(Icons.REFRESH, (b) -> reload.run()).tooltip(UIKeys.UTILITY_RELOAD_LABEL);
+        }
+
+        if (!this.view.getChildren().isEmpty())
+        {
+            this.view.add(new UISeparator(Direction.RIGHT).h(1));
+        }
+
+        this.view.add(UI.row(0, 0, 20, section, UI.label(label, 20).labelAnchor(0F, 0.5F), reloadResources, openFolder));
     }
 
     private void executeDefaultCommands()
@@ -219,40 +190,6 @@ public class UIUtilityOverlayPanel extends UIOverlayPanel
         gameFolder.mkdirs();
 
         UIUtils.openFolder(gameFolder);
-    }
-
-    private void openLangEditor()
-    {
-        UIContext context = this.getContext();
-
-        this.close();
-
-        UIOverlay.addOverlay(context, new UILanguageEditorOverlayPanel());
-    }
-
-    private void openAudioEditor()
-    {
-        UIContext context = this.getContext();
-
-        this.close();
-
-        for (UIDashboardPanels child : context.menu.getRoot().getChildren(UIDashboardPanels.class))
-        {
-            child.setPanel(child.getPanel(UIAudioEditorPanel.class));
-        }
-    }
-
-    private void analyzeLanguageStrings()
-    {
-        this.print(L10nUtils.analyzeStrings(BBSModClient.getL10n()));
-    }
-
-    private void compileLanguageStrings()
-    {
-        L10nUtils.compile(BBSMod.getExportFolder(), BBSModClient.getL10n().getStrings());
-
-        UIMessageFolderOverlayPanel panel = new UIMessageFolderOverlayPanel(UIKeys.GENERAL_SUCCESS, UIKeys.UTILITY_COMPILE_LANG_DESCRIPTION, BBSMod.getExportFolder());
-        UIOverlay.addOverlay(this.getContext(), panel);
     }
 
     private void print(String string)
@@ -288,9 +225,6 @@ public class UIUtilityOverlayPanel extends UIOverlayPanel
     public void resize()
     {
         super.resize();
-
-        this.width.setValue(this.window.getWidth());
-        this.height.setValue(this.window.getHeight());
 
         /* Fit the panel to its content so it doesn't scroll: title bar (20px) plus the scroll
          * view's full content height, whose own bottom padding (10px) becomes the margin below
