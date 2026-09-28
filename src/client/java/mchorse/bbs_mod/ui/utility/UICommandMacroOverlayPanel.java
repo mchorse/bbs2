@@ -13,6 +13,7 @@ import mchorse.bbs_mod.ui.framework.elements.overlay.UIMessageOverlayPanel;
 import mchorse.bbs_mod.ui.framework.elements.overlay.UIOverlay;
 import mchorse.bbs_mod.ui.framework.elements.overlay.UIOverlayPanel;
 import mchorse.bbs_mod.ui.utils.UI;
+import mchorse.bbs_mod.ui.utils.UIConstants;
 import mchorse.bbs_mod.ui.utils.icons.Icons;
 
 import java.util.function.Predicate;
@@ -49,10 +50,10 @@ public class UICommandMacroOverlayPanel extends UIOverlayPanel
         this.color.h(20).tooltip(UIKeys.UTILITY_MACROS_COLOR);
 
         UIElement appearance = UI.row(5, this.icon, this.color);
-        appearance.relative(this.content).xy(10, 10).w(1F, -20).h(20);
+        appearance.relative(this.content).xy(UIConstants.SCROLL_PADDING, UIConstants.SCROLL_PADDING).w(1F, -UIConstants.SCROLL_PADDING * 2).h(20);
 
         this.save = new UIButton(UIKeys.GENERAL_SAVE, (b) -> this.save());
-        this.save.relative(this.content).x(10).y(1F, -10).w(1F, -20).anchorY(1F);
+        this.save.relative(this.content).x(UIConstants.SCROLL_PADDING).y(1F, -UIConstants.SCROLL_PADDING).w(1F, -UIConstants.SCROLL_PADDING * 2).anchorY(1F);
 
         this.commands = new UITextarea<TextLine>(null).background();
         this.commands.setText(this.draft.commands);

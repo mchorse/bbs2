@@ -12,6 +12,7 @@ import mchorse.bbs_mod.ui.framework.elements.overlay.UIConfirmOverlayPanel;
 import mchorse.bbs_mod.ui.framework.elements.overlay.UIOverlay;
 import mchorse.bbs_mod.ui.framework.elements.overlay.UIOverlayPanel;
 import mchorse.bbs_mod.ui.framework.elements.overlay.UIPromptOverlayPanel;
+import mchorse.bbs_mod.ui.utils.UIConstants;
 import mchorse.bbs_mod.ui.utils.icons.Icons;
 import mchorse.bbs_mod.utils.DataPath;
 
@@ -47,8 +48,9 @@ public abstract class UICRUDOverlayPanel extends UIOverlayPanel
                 this.callback.accept(list.get(0).toString());
             }
         }));
-        this.names.full(this.content).x(6).w(1F, -12);
+        this.names.relative(this.content).xy(UIConstants.SCROLL_PADDING, UIConstants.SCROLL_PADDING).w(1F, -UIConstants.SCROLL_PADDING * 2).h(1F, -UIConstants.SCROLL_PADDING * 2);
         this.namesList = (UIDataPathList) this.names.list;
+        this.namesList.background();
         this.names.label(UIKeys.GENERAL_SEARCH);
         this.content.add(this.names);
 

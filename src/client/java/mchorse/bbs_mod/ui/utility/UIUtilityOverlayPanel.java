@@ -51,7 +51,7 @@ public class UIUtilityOverlayPanel extends UIOverlayPanel
 
         this.callback = callback;
 
-        this.view = UI.scrollView(0, 10, 140);
+        this.view = UI.scrollView(0, UIConstants.SCROLL_PADDING, 140);
         this.view.full(this.content);
 
         this.addResourceRow(Icons.FOLDER, UIKeys.UTILITY_OPEN_GAME_FOLDER, BBSMod.getGameFolder(), null);
@@ -330,7 +330,7 @@ public class UIUtilityOverlayPanel extends UIOverlayPanel
         super.resize();
 
         /* Fit the panel to its content so it doesn't scroll: title bar (20px) plus the scroll
-         * view's full content height, whose own bottom padding (10px) becomes the margin below
+         * view's full content height, whose own bottom padding becomes the margin below
          * the last widget. Only re-lay out when the content height actually changed, so this
          * doesn't loop even when the ideal height gets clamped by the screen. */
         int scrollSize = this.view.scroll.scrollSize;

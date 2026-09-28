@@ -1411,7 +1411,6 @@
 	"bbs.ui.scene.replays.context.edit_form": "Отредактировать форму...",
 	"bbs.ui.scene.replays.context.from_camera": "Из камеры...",
 	"bbs.ui.scene.replays.context.from_model_block": "Из блок-модели...",
-	"bbs.ui.scene.replays.context.from_model_block-description": "Выберите блок-модель из списка который хотите превратить в запись:",
 	"bbs.ui.scene.replays.context.from_model_block-title": "Из блок-модели...",
 	"bbs.ui.scene.replays.context.move_to_category": "Переместить в категорию...",
 	"bbs.ui.scene.replays.context.offset_time": "Сместить время записи(-ей)",

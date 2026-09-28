@@ -7,6 +7,7 @@ import mchorse.bbs_mod.ui.framework.elements.buttons.UIButton;
 import mchorse.bbs_mod.ui.framework.elements.overlay.UIOverlay;
 import mchorse.bbs_mod.ui.framework.elements.overlay.UIOverlayPanel;
 import mchorse.bbs_mod.ui.framework.elements.utils.UIText;
+import mchorse.bbs_mod.ui.utils.UIConstants;
 import mchorse.bbs_mod.ui.utils.UIUtils;
 
 /**
@@ -43,10 +44,10 @@ public class UIHelpOverlayPanel extends UIOverlayPanel
         super(entry.title);
 
         this.description = new UIText().text(entry.description);
-        this.description.relative(this.content).xy(6, 6).w(1F, -12);
+        this.description.relative(this.content).xy(UIConstants.SCROLL_PADDING, UIConstants.SCROLL_PADDING).w(1F, -UIConstants.SCROLL_PADDING * 2);
 
         this.guide = new UIButton(UIKeys.HELP_OPEN_GUIDE, (b) -> UIUtils.openWebLink(entry.url));
-        this.guide.relative(this.content).x(6).y(1F, -6).w(1F, -12).anchorY(1F);
+        this.guide.relative(this.content).x(UIConstants.SCROLL_PADDING).y(1F, -UIConstants.SCROLL_PADDING).w(1F, -UIConstants.SCROLL_PADDING * 2).anchorY(1F);
         this.guide.setEnabled(entry.hasUrl());
 
         this.content.add(this.description, this.guide);

@@ -44,7 +44,7 @@ public class UISetupFaceOverlayPanel extends UIOverlayPanel
     @Override
     public void applyDefaultSize()
     {
-        this.w(240).h(170);
+        this.w(240).h(20 + this.content.getFlex().getH());
     }
 
     private void pickModel()

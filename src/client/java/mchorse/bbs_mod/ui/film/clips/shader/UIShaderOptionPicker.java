@@ -7,6 +7,7 @@ import mchorse.bbs_mod.ui.film.clips.UICurveClip;
 import mchorse.bbs_mod.ui.framework.elements.UIScrollView;
 import mchorse.bbs_mod.ui.framework.elements.buttons.UIIcon;
 import mchorse.bbs_mod.ui.framework.elements.overlay.UIOverlayPanel;
+import mchorse.bbs_mod.ui.utils.UIConstants;
 import mchorse.bbs_mod.ui.utils.icons.Icons;
 import mchorse.bbs_mod.ui.utils.resizers.layout.GridResizer;
 import mchorse.bbs_mod.utils.iris.ShaderMenu;
@@ -23,7 +24,7 @@ import java.util.function.Consumer;
 public class UIShaderOptionPicker extends UIOverlayPanel
 {
     private static final int GRID_MARGIN = 4;
-    private static final int GRID_PADDING = 6;
+    private static final int GRID_PADDING = UIConstants.SCROLL_PADDING;
     private static final int COLUMN_WIDTH = 210;
     private static final int ICONS_WIDTH = 20;
     private static final int TITLE_HEIGHT = 20;

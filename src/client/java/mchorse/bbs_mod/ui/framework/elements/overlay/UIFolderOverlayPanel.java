@@ -6,6 +6,7 @@ import mchorse.bbs_mod.ui.UIKeys;
 import mchorse.bbs_mod.ui.framework.elements.input.list.UIFileLinkList;
 
 import java.util.function.Consumer;
+import mchorse.bbs_mod.ui.utils.UIConstants;
 
 public class UIFolderOverlayPanel extends UIMessageBarOverlayPanel
 {
@@ -23,7 +24,7 @@ public class UIFolderOverlayPanel extends UIMessageBarOverlayPanel
         this.list = new UIFileLinkList((l) -> {});
         this.list.filter((l) -> l.path.endsWith("/"));
         this.list.background();
-        this.list.relative(this.content).xy(6, 36).w(1F, -12).h(1F, -70);
+        this.list.relative(this.message).y(1F, UIConstants.SCROLL_PADDING).w(1F).hTo(this.bar.area, -UIConstants.SCROLL_PADDING);
         this.list.setPath(null);
 
         this.confirm.label = UIKeys.GENERAL_PICK;

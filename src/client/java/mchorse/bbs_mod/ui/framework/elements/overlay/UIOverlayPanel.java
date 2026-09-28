@@ -14,6 +14,7 @@ import mchorse.bbs_mod.ui.framework.elements.utils.UILabel;
 import mchorse.bbs_mod.ui.framework.elements.utils.UIText;
 import mchorse.bbs_mod.ui.help.IUIHelpBlocker;
 import mchorse.bbs_mod.ui.utils.UI;
+import mchorse.bbs_mod.ui.utils.UIConstants;
 import mchorse.bbs_mod.ui.utils.icons.Icons;
 import mchorse.bbs_mod.utils.colors.Colors;
 
@@ -42,7 +43,7 @@ public class UIOverlayPanel extends UIElement implements IUIHelpBlocker
         this.content = new UIElement();
         this.icons = new UIElement();
 
-        this.title.labelAnchor(0, 0.5F).relative(this).xy(6, 0).w(0.6F).h(20);
+        this.title.labelAnchor(0, 0.5F).relative(this).xy(UIConstants.SCROLL_PADDING, 0).w(0.6F).h(20);
         this.icons.relative(this).x(1F, -20).y(0).w(20).h(1F).column(0).stretch();
         this.content.relative(this).xy(0, 20).w(1F, -20).h(1F, -20);
 
@@ -87,7 +88,7 @@ public class UIOverlayPanel extends UIElement implements IUIHelpBlocker
             }
         }
 
-        int messageBottom = message.isVisible() ? message.area.ey() + 12 : this.content.area.y + 6;
+        int messageBottom = message.isVisible() ? message.area.ey() + UIConstants.SCROLL_PADDING : this.content.area.y + UIConstants.SCROLL_PADDING;
         int height = messageBottom - this.area.y + this.content.area.ey() - controlsTop;
         int iconsHeight = 0;
 
@@ -220,6 +221,7 @@ public class UIOverlayPanel extends UIElement implements IUIHelpBlocker
         context.batcher.dropShadow(this.area.x, this.area.y, this.area.ex(), this.area.ey(), 10, BBSColors.panelShadowOpaqueColor(), BBSColors.panelShadowTransparentColor());
         this.area.render(context.batcher, BBSColors.a75());
         this.icons.area.render(context.batcher, BBSColors.a25());
+        context.batcher.box(this.area.x, this.area.y, this.area.ex() - 20, this.area.y + 20, BBSColors.a50());
 
         if (this.close.area.isInside(context))
         {

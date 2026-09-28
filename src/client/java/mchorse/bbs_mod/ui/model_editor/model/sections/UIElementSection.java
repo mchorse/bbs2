@@ -5,7 +5,8 @@ import mchorse.bbs_mod.ui.framework.elements.UISection;
 import mchorse.bbs_mod.ui.framework.elements.input.gizmo.UIGizmoTransformEditor;
 import mchorse.bbs_mod.ui.model_editor.model.UIModelModeEditor;
 import mchorse.bbs_mod.utils.pose.Transform;
-public abstract class UIElementSection<T>
+
+public abstract class UIElementSection <T>
 {
     protected final UIModelModeEditor editor;
     protected final UISection section;

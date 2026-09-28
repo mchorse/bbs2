@@ -3,6 +3,7 @@ package mchorse.bbs_mod.ui.framework.elements.overlay;
 import mchorse.bbs_mod.l10n.keys.IKey;
 import mchorse.bbs_mod.ui.framework.UIContext;
 import mchorse.bbs_mod.ui.framework.elements.input.list.UIList;
+import mchorse.bbs_mod.ui.utils.UIConstants;
 import mchorse.bbs_mod.utils.Pair;
 import mchorse.bbs_mod.utils.colors.Colors;
 
@@ -18,7 +19,7 @@ public class UIStatusLogOverlayPanel extends UIOverlayPanel
         super(title);
 
         this.list = new UIStatusList(null);
-        this.list.full(this.content);
+        this.list.relative(this.content).xy(UIConstants.SCROLL_PADDING, UIConstants.SCROLL_PADDING).w(1F, -UIConstants.SCROLL_PADDING * 2).h(1F, -UIConstants.SCROLL_PADDING * 2);
 
         this.content.add(this.list);
     }

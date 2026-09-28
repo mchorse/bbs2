@@ -9,6 +9,7 @@ import mchorse.bbs_mod.ui.framework.elements.input.list.UIStringList;
 import java.util.Collection;
 import java.util.function.Consumer;
 import java.util.stream.Collectors;
+import mchorse.bbs_mod.ui.utils.UIConstants;
 
 public class UIStringOverlayPanel extends UIOverlayPanel
 {
@@ -49,7 +50,7 @@ public class UIStringOverlayPanel extends UIOverlayPanel
         this.callback = callback;
 
         this.strings = new UISearchList<>(new UIStringList((list) -> this.accept(list.get(0))));
-        this.strings.label(UIKeys.GENERAL_SEARCH).full(this.content).x(6).w(1F, -12);
+        this.strings.label(UIKeys.GENERAL_SEARCH).relative(this.content).xy(UIConstants.SCROLL_PADDING, UIConstants.SCROLL_PADDING).w(1F, -UIConstants.SCROLL_PADDING * 2).h(1F, -UIConstants.SCROLL_PADDING * 2);
 
         this.strings.list.add(strings);
         this.strings.list.sort();
