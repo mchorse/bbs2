@@ -11,7 +11,6 @@ import mchorse.bbs_mod.data.types.BaseType;
 import mchorse.bbs_mod.data.types.ListType;
 import mchorse.bbs_mod.data.types.MapType;
 import mchorse.bbs_mod.film.Film;
-import mchorse.bbs_mod.film.Marker;
 import mchorse.bbs_mod.film.replays.Replay;
 import mchorse.bbs_mod.forms.forms.Form;
 import mchorse.bbs_mod.graphics.window.Window;
@@ -113,6 +112,7 @@ public class UIClips extends UIElement
     private int layerHeight = 20;
 
     private Supplier<Integer> duration;
+    private final UITimelineMarkers markers = new UITimelineMarkers(() -> this.delegate == null ? null : this.delegate.getFilm(), this.scale);
 
     public static void renderCursor(UIContext context, String label, Area area, int x)
     {
@@ -131,23 +131,6 @@ public class UIClips extends UIElement
 
         /* Draw the tick label */
         context.batcher.textCard(label, x + 3, area.ey() - 2 - font.getHeight(), Colors.WHITE, Colors.setA(color, 0.78F), 2);
-    }
-
-    public static void renderMarker(UIContext context, String label, Area area, int x, int color)
-    {
-        FontRenderer font = context.batcher.getFont();
-        int width = font.getWidth(label) + 3;
-        int rgb = color | Colors.A100;
-
-        context.batcher.box(x, area.y, x + 1, area.ey(), rgb);
-
-        /* Move the label left, so it won't overflow the timeline */
-        if (x + 1 + width > area.ex())
-        {
-            x -= width + 1;
-        }
-
-        context.batcher.textCard(label, x + 3, area.y + 2, Colors.WHITE, Colors.setA(rgb, 0.78F), 2);
     }
 
     public UIClips(IUIClipsDelegate delegate, IFactory<Clip, ClipFactoryData> factory)
@@ -1133,6 +1116,11 @@ public class UIClips extends UIElement
     @Override
     protected boolean subMouseClicked(UIContext context)
     {
+        if (this.markers.mouseClicked(context))
+        {
+            return true;
+        }
+
         if (this.vertical.mouseClicked(context))
         {
             return true;
@@ -1382,6 +1370,11 @@ public class UIClips extends UIElement
     @Override
     public boolean subMouseReleased(UIContext context)
     {
+        if (this.markers.mouseReleased(context))
+        {
+            return true;
+        }
+
         this.vertical.mouseReleased(context);
 
         if (this.selecting)
@@ -1423,6 +1416,7 @@ public class UIClips extends UIElement
 
         if (this.clips != null)
         {
+            this.markers.drag(context);
             this.vertical.drag(context);
             this.handleInput(context.mouseX, context.mouseY);
             this.handleScrolling(context.mouseX, context.mouseY);
@@ -1843,7 +1837,7 @@ public class UIClips extends UIElement
         batcher.unclip(context);
         batcher.clip(this.area, context);
 
-        this.renderMarkers(context);
+        this.markers.render(context);
 
         String label = TimeUtils.formatTime(this.delegate.getCursor()) + "/" + TimeUtils.formatTime(this.getDuration());
 
@@ -1856,30 +1850,6 @@ public class UIClips extends UIElement
         this.vertical.renderScrollbar(batcher);
 
         batcher.unclip(context);
-    }
-
-    /**
-     * The film's timeline markers, in absolute film ticks (both the camera and
-     * the action editor run on the film's absolute time axis).
-     */
-    private void renderMarkers(UIContext context)
-    {
-        Film film = this.delegate == null ? null : this.delegate.getFilm();
-
-        if (film == null)
-        {
-            return;
-        }
-
-        for (Marker marker : film.markers.getList())
-        {
-            int x = this.toGraphX(marker.tick.get());
-
-            if (x >= this.area.x - 2 && x <= this.area.ex() + 2)
-            {
-                renderMarker(context, marker.getDisplayLabel(), this.area, x, marker.color.get());
-            }
-        }
     }
 
     private Area getClipArea(Clip clip, Area area, int h)
