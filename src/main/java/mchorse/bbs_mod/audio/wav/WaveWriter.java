@@ -16,9 +16,11 @@ public class WaveWriter
 
     public static void write(OutputStream stream, Wave wave) throws IOException
     {
+        int padding = wave.data.length & 1;
+
         writeString(stream, "RIFF");
         /* RIFF chunk size calculation */
-        writeInt(stream, 36 + wave.data.length);
+        writeInt(stream, 36 + wave.data.length + padding);
         writeString(stream, "WAVE");
 
         writeString(stream, "fmt ");
@@ -35,6 +37,11 @@ public class WaveWriter
         writeString(stream, "data");
         writeInt(stream, wave.data.length);
         stream.write(wave.data);
+
+        if (padding != 0)
+        {
+            stream.write(0);
+        }
 
         stream.close();
     }
