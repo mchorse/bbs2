@@ -44,12 +44,12 @@ import mchorse.bbs_mod.ui.framework.elements.context.UISimpleBarContextMenu;
 import mchorse.bbs_mod.ui.framework.elements.input.keyframes.UIKeyframes;
 import mchorse.bbs_mod.ui.framework.elements.input.list.UIList;
 import mchorse.bbs_mod.ui.framework.elements.input.list.UISearchList;
-import mchorse.bbs_mod.ui.framework.elements.input.list.UIStringList;
 import mchorse.bbs_mod.ui.framework.elements.input.text.UITextbox;
 import mchorse.bbs_mod.ui.framework.elements.overlay.UIConfirmOverlayPanel;
 import mchorse.bbs_mod.ui.framework.elements.overlay.UIFolderOverlayPanel;
 import mchorse.bbs_mod.ui.framework.elements.overlay.UINumberOverlayPanel;
 import mchorse.bbs_mod.ui.framework.elements.overlay.UIOverlay;
+import mchorse.bbs_mod.ui.model_blocks.UIModelBlockEntityList;
 import mchorse.bbs_mod.ui.utils.UIConstants;
 import mchorse.bbs_mod.ui.utils.context.UICrudContextMenu;
 import mchorse.bbs_mod.ui.utils.icons.Icons;
@@ -1300,14 +1300,20 @@ public class UIReplayList extends UIList<ReplayListEntry>
     private void fromModelBlock()
     {
         ArrayList<ModelBlockEntity> modelBlocks = new ArrayList<>(BBSRendering.capturedModelBlocks);
-        UISearchList<String> search = new UISearchList<>(new UIStringList(null));
-        UIList<String> list = search.list;
+        UIModelBlockEntityList list = new UIModelBlockEntityList(null)
+        {
+            @Override
+            protected String elementToString(UIContext context, int i, ModelBlockEntity element)
+            {
+                return element.getName();
+            }
+        };
+        UISearchList<ModelBlockEntity> search = new UISearchList<>(list);
         UIConfirmOverlayPanel panel = new UIConfirmOverlayPanel(UIKeys.SCENE_REPLAYS_CONTEXT_FROM_MODEL_BLOCK_TITLE, IKey.EMPTY, (b) ->
         {
             if (b)
             {
-                int index = list.getIndex();
-                ModelBlockEntity modelBlock = CollectionUtils.getSafe(modelBlocks, index);
+                ModelBlockEntity modelBlock = list.getCurrentFirst();
 
                 if (modelBlock != null)
                 {
@@ -1320,7 +1326,7 @@ public class UIReplayList extends UIList<ReplayListEntry>
 
         for (ModelBlockEntity modelBlock : modelBlocks)
         {
-            list.add(modelBlock.getName());
+            list.add(modelBlock);
         }
 
         list.background();
