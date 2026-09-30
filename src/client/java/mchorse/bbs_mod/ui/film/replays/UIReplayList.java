@@ -25,6 +25,7 @@ import mchorse.bbs_mod.graphics.window.Window;
 import mchorse.bbs_mod.l10n.keys.IKey;
 import mchorse.bbs_mod.math.IExpression;
 import mchorse.bbs_mod.math.MathBuilder;
+import mchorse.bbs_mod.network.ClientNetwork;
 import mchorse.bbs_mod.resources.Link;
 import mchorse.bbs_mod.utils.resources.GifFrames;
 import mchorse.bbs_mod.settings.values.IValueListener;
@@ -1322,6 +1323,7 @@ public class UIReplayList extends UIList<ReplayListEntry>
             }
         });
 
+        modelBlocks.removeIf((modelBlock) -> !modelBlock.getProperties().isEnabled());
         modelBlocks.sort(Comparator.comparing(ModelBlockEntity::getName));
 
         for (ModelBlockEntity modelBlock : modelBlocks)
@@ -1341,6 +1343,11 @@ public class UIReplayList extends UIList<ReplayListEntry>
 
     private void fromModelBlock(ModelBlockEntity modelBlock)
     {
+        if (!modelBlock.getProperties().isEnabled())
+        {
+            return;
+        }
+
         Film film = this.panel.getData();
         Replay replay = film.replays.addReplay();
 
@@ -1392,6 +1399,9 @@ public class UIReplayList extends UIList<ReplayListEntry>
         this.panel.replayEditor.setReplay(replay);
         this.scrollToReplay(replay);
         this.updateFilmEditor();
+
+        properties.setEnabled(false);
+        ClientNetwork.sendModelBlockForm(blockPos, modelBlock);
     }
 
     public void addReplay(Vector3d position, float pitch, float yaw)
