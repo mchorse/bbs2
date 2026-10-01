@@ -32,6 +32,8 @@ public class FramebufferPool
     {
         int previousDraw = GL11.glGetInteger(GL30.GL_DRAW_FRAMEBUFFER_BINDING);
         int previousRead = RenderStates.getReadFramebufferBinding();
+        int previousTexture = GL11.glGetInteger(GL11.GL_TEXTURE_BINDING_2D);
+        int previousRenderbuffer = GL11.glGetInteger(GL30.GL_RENDERBUFFER_BINDING);
         Framebuffer framebuffer = new Framebuffer();
 
         try
@@ -42,13 +44,23 @@ public class FramebufferPool
             texture.setSize(width, height);
             texture.setFilter(TextureFilter.NEAREST);
             texture.setWrap(TextureWrap.CLAMP_TO_EDGE);
+            RenderSystem.texParameter(texture.target, GL30.GL_TEXTURE_BASE_LEVEL, 0);
             RenderSystem.texParameter(texture.target, GL30.GL_TEXTURE_MAX_LEVEL, 0);
 
             Renderbuffer depth = new Renderbuffer();
 
             framebuffer.attach(depth);
             depth.resize(width, height);
-            depth.unbind();
+
+            GL11.glDrawBuffer(GL30.GL_COLOR_ATTACHMENT0);
+            GL11.glReadBuffer(GL30.GL_COLOR_ATTACHMENT0);
+
+            int status = GL30.glCheckFramebufferStatus(GL30.GL_FRAMEBUFFER);
+
+            if (status != GL30.GL_FRAMEBUFFER_COMPLETE)
+            {
+                throw new IllegalStateException("Framebuffer form " + width + "x" + height + " is incomplete: 0x" + Integer.toHexString(status) + " (" + GL11.glGetString(GL11.GL_RENDERER) + ")");
+            }
 
             return framebuffer;
         }
@@ -60,6 +72,8 @@ public class FramebufferPool
         }
         finally
         {
+            RenderSystem.bindTextureForSetup(previousTexture);
+            GL30.glBindRenderbuffer(GL30.GL_RENDERBUFFER, previousRenderbuffer);
             RenderStates.bindDrawFramebuffer(previousDraw);
             RenderStates.bindReadFramebuffer(previousRead);
         }
