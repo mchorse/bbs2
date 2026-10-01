@@ -54,7 +54,6 @@ import mchorse.bbs_mod.ui.model_blocks.UIModelBlockEntityList;
 import mchorse.bbs_mod.ui.utils.UIConstants;
 import mchorse.bbs_mod.ui.utils.context.UICrudContextMenu;
 import mchorse.bbs_mod.ui.utils.icons.Icons;
-import mchorse.bbs_mod.utils.CollectionUtils;
 import mchorse.bbs_mod.utils.MathUtils;
 import mchorse.bbs_mod.utils.NaturalOrderComparator;
 import mchorse.bbs_mod.utils.RayTracing;
@@ -864,14 +863,25 @@ public class UIReplayList extends UIList<ReplayListEntry>
 
         for (Replay replay : replays.getList())
         {
+            Anchor anchor = replay.anchor.getOriginalValue();
+
+            anchor.replay = MathUtils.remapIndex(anchor.replay, globalFrom, globalTo);
+
+            if (replay.anchor.hasTrack())
+            {
+                for (Keyframe<Anchor> keyframe : replay.anchor.getTrack().getKeyframes())
+                {
+                    keyframe.getValue().replay = MathUtils.remapIndex(keyframe.getValue().replay, globalFrom, globalTo);
+                }
+            }
+
+            replay.anchor.setRuntimeValue(null);
+
             if (replay.form.get() == null)
             {
                 continue;
             }
 
-            /* Remap the replay indices held by every animated anchor-typed
-             * property (form anchors, IK/pole/physics targets): the cluster
-             * channel's keyframes plus the form leaf's own static value */
             for (Map.Entry<String, KeyframeChannel> entry : replay.animation.channels.entrySet())
             {
                 KeyframeChannel<Anchor> keyframeChannel = (KeyframeChannel<Anchor>) (KeyframeChannel) entry.getValue();
@@ -886,9 +896,9 @@ public class UIReplayList extends UIList<ReplayListEntry>
                     keyframe.getValue().replay = MathUtils.remapIndex(keyframe.getValue().replay, globalFrom, globalTo);
                 }
 
-                if (FormUtils.getValue(replay.form.get(), entry.getKey()) instanceof BaseKeyframeFactoryValue<?> leaf && leaf.getOriginalValue() instanceof Anchor anchor)
+                if (FormUtils.getValue(replay.form.get(), entry.getKey()) instanceof BaseKeyframeFactoryValue<?> leaf && leaf.getOriginalValue() instanceof Anchor target)
                 {
-                    anchor.replay = MathUtils.remapIndex(anchor.replay, globalFrom, globalTo);
+                    target.replay = MathUtils.remapIndex(target.replay, globalFrom, globalTo);
                 }
             }
         }

@@ -11,7 +11,7 @@ public class AnchorRebase
 {
     public static boolean keepWorldTransform(IntObjectMap<IEntity> entities, IEntity entity, Replay replay, float transition, Anchor from, Anchor to)
     {
-        if (entity == null || entity.getForm() == null || (replay != null && replay.relative.get()))
+        if (entity == null || (replay != null && replay.relative.get()))
         {
             return false;
         }

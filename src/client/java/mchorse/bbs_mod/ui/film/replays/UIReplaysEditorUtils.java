@@ -44,7 +44,6 @@ import mchorse.bbs_mod.ui.film.ICursor;
 import mchorse.bbs_mod.ui.film.UIFilmPanel;
 import mchorse.bbs_mod.ui.film.utils.AutoKey;
 import mchorse.bbs_mod.ui.film.utils.UIFieldBinding;
-import mchorse.bbs_mod.ui.forms.editors.panels.UIAnchorFormPanel;
 import mchorse.bbs_mod.ui.forms.editors.panels.UIGeneralFormPanel;
 import mchorse.bbs_mod.ui.forms.editors.panels.UIIKFormPanel;
 import mchorse.bbs_mod.ui.forms.editors.panels.UIMobFormPanel;
@@ -69,7 +68,6 @@ import mchorse.bbs_mod.utils.keyframes.factories.IKeyframeFactory;
 import mchorse.bbs_mod.utils.keyframes.factories.KeyframeFactories;
 import mchorse.bbs_mod.utils.pose.Pose;
 import mchorse.bbs_mod.utils.pose.PoseTransform;
-import mchorse.bbs_mod.utils.pose.Transform;
 
 import java.util.ArrayList;
 import java.util.Collections;
@@ -288,11 +286,6 @@ public class UIReplaysEditorUtils
             {
                 return UIPhysicsFormPanel.class;
             }
-        }
-
-        if (id.equals(FormUtils.getPropertyPath(form.anchor)))
-        {
-            return UIAnchorFormPanel.class;
         }
 
         if (isGeneralFormProperty(form, id))
@@ -725,11 +718,9 @@ public class UIReplaysEditorUtils
             return;
         }
 
-        boolean nested = form.getParentForm() != null;
-
         for (BaseValue property : form.getAll())
         {
-            if (!property.isVisible() || (nested && property.getId().equals("anchor")))
+            if (!property.isVisible())
             {
                 continue;
             }
@@ -979,6 +970,18 @@ public class UIReplaysEditorUtils
             GizmoDrag entityDrag = GizmoDrag.fromRenderedGizmo(panel.getCamera(), panel.preview.getViewport());
 
             return Gizmo.INSTANCE.start(stencilIndex, context.mouseX, context.mouseY, entityTransform, entityDrag);
+        }
+
+        if (panel.getController().isAnchorGizmo())
+        {
+            UIReplayAnchorPanel anchorPanel = panel.parameters.anchorProperties;
+            UIPropTransform anchorTransform = anchorPanel.transform;
+
+            anchorTransform.prepareEditStart();
+
+            GizmoDrag anchorDrag = anchorPanel.buildGizmoDrag(gizmoTransition);
+
+            return Gizmo.INSTANCE.start(stencilIndex, context.mouseX, context.mouseY, anchorTransform, anchorDrag);
         }
 
         /* In replay mode the gizmo drags the inline form editor's transform (pose

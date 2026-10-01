@@ -4,10 +4,12 @@ import mchorse.bbs_mod.BBSColors;
 import mchorse.bbs_mod.film.replays.Replay;
 import mchorse.bbs_mod.forms.FormUtils;
 import mchorse.bbs_mod.forms.forms.Form;
+import mchorse.bbs_mod.settings.values.base.BaseKeyframeFactoryValue;
 import mchorse.bbs_mod.ui.UIKeys;
 import mchorse.bbs_mod.ui.framework.elements.input.keyframes.UIKeyframeSheet;
 import mchorse.bbs_mod.ui.film.clips.UIClip;
 import mchorse.bbs_mod.ui.film.replays.UIFilmFormEditor;
+import mchorse.bbs_mod.ui.film.replays.UIReplayAnchorPanel;
 import mchorse.bbs_mod.ui.film.replays.UIReplayPropertiesPanel;
 import mchorse.bbs_mod.ui.forms.editors.UIForms;
 import mchorse.bbs_mod.ui.forms.editors.forms.UIForm;
@@ -29,6 +31,7 @@ public class UIFilmParametersPanel extends UIElement
 
     public UIFilmPropertiesPanel filmProperties;
     public UIReplayPropertiesPanel replayProperties;
+    public UIReplayAnchorPanel anchorProperties;
     public UIFilmFormEditor formEditor;
 
     /** Body-part hierarchy navigator (surfaces as a tab when the form has parts). */
@@ -55,6 +58,7 @@ public class UIFilmParametersPanel extends UIElement
         this.filmPanel = filmPanel;
         this.filmProperties = filmProperties;
         this.replayProperties = replayProperties;
+        this.anchorProperties = new UIReplayAnchorPanel(filmPanel);
         this.formEditor = new UIFilmFormEditor(filmPanel);
         this.partsList = new UIForms((entries) ->
         {
@@ -163,6 +167,7 @@ public class UIFilmParametersPanel extends UIElement
         this.replay = replay;
         this.clip = clip;
         this.builtFormEditor = formEditorUI;
+        this.anchorProperties.setReplay(replayMode ? replay : null);
 
         this.rebuildTabs(active, preferred, preferredFormPanel);
 
@@ -253,7 +258,7 @@ public class UIFilmParametersPanel extends UIElement
         this.reconcile();
         this.filmPanel.activatePropertiesPanel();
 
-        this.tabs.setPanel(this.replayProperties);
+        this.tabs.setPanel(sheet.property == replay.anchor ? this.anchorProperties : this.replayProperties);
         this.resize();
     }
 
@@ -267,6 +272,35 @@ public class UIFilmParametersPanel extends UIElement
     public boolean isEntityTabActive()
     {
         return this.tabs.view == this.replayProperties;
+    }
+
+    public boolean isAnchorTabActive()
+    {
+        return this.tabs.view == this.anchorProperties;
+    }
+
+    public BaseKeyframeFactoryValue<?> getEditedProperty()
+    {
+        Replay replay = this.filmPanel.getEditorState().getReplay();
+
+        if (!this.filmPanel.isReplayMode() || replay == null)
+        {
+            return null;
+        }
+
+        return this.isAnchorTabActive() ? replay.anchor : this.formEditor.getEditedProperty();
+    }
+
+    public void holdEditedGizmoPose()
+    {
+        if (this.isAnchorTabActive())
+        {
+            this.anchorProperties.holdEditedGizmoPose();
+        }
+        else if (this.getActiveFormEditor() != null)
+        {
+            this.formEditor.holdEditedGizmoPose();
+        }
     }
 
     @Override
@@ -360,6 +394,11 @@ public class UIFilmParametersPanel extends UIElement
         if (this.clipPanel != null)
         {
             this.tabs.registerPanel(this.clipPanel, UIKeys.FILM_PROPERTIES_TAB_CLIP, Icons.EDITOR);
+        }
+
+        if (this.replayMode && this.replay != null)
+        {
+            this.tabs.registerPanel(this.anchorProperties, UIKeys.FILM_PROPERTIES_TAB_ANCHOR, Icons.ANCHOR);
         }
 
         UIElement panel = this.filmProperties;

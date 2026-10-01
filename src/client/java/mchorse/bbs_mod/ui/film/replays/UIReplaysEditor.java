@@ -104,7 +104,7 @@ public class UIReplaysEditor extends UIElement
 
     private static final Map<String, Integer> COLORS = new HashMap<>();
     private static final Map<String, Icon> ICONS = new HashMap<>();
-    private static final Set<String> POSITION_ROTATION_PROPERTIES = new HashSet<>(Arrays.asList("x", "y", "z", "vX", "vY", "vZ", "yaw", "pitch", "headYaw", "bodyYaw"));
+    private static final Set<String> POSITION_ROTATION_PROPERTIES = new HashSet<>(Arrays.asList("x", "y", "z", "vX", "vY", "vZ", "yaw", "pitch", "headYaw", "bodyYaw", "anchor"));
     private static final Set<String> INPUT_PROPERTIES = new HashSet<>(Arrays.asList("stick_lx", "stick_ly", "stick_rx", "stick_ry", "trigger_l", "trigger_r", "extra1_x", "extra1_y", "extra2_x", "extra2_y"));
     private static final Set<String> EQUIPMENT_PROPERTIES = new HashSet<>(Arrays.asList("item_main_hand", "item_off_hand", "item_head", "item_chest", "item_legs", "item_feet", "selected_slot"));
     private static final Set<String> DISPLAY_PROPERTIES = new HashSet<>(Arrays.asList("name_tag", "shadow", "shadow_size", "shadow_offset"));
@@ -191,6 +191,7 @@ public class UIReplaysEditor extends UIElement
         ICONS.put("texture", Icons.MATERIAL);
         ICONS.put("pose", Icons.POSE);
         ICONS.put("transform", Icons.ALL_DIRECTIONS);
+        ICONS.put("anchor", Icons.ANCHOR);
         ICONS.put("color", Icons.BUCKET);
         ICONS.put("lighting", Icons.LIGHT);
         ICONS.put("actions", Icons.CONVERT);
@@ -1268,9 +1269,7 @@ public class UIReplaysEditor extends UIElement
             return false;
         }
 
-        UIFilmFormEditor formEditor = this.filmPanel.getActiveFormEditor();
-
-        return formEditor != null && sheet.property == formEditor.getEditedProperty();
+        return sheet.property == this.filmPanel.parameters.getEditedProperty();
     }
 
     public void addEditedKeyframeToSelection(KeyframeChannel<?> channel, Keyframe<?> keyframe, boolean inserted)
@@ -1643,12 +1642,10 @@ public class UIReplaysEditor extends UIElement
         }
 
         List<UIKeyframeSheet> formSheets = new ArrayList<>();
-        boolean nested = form.getParentForm() != null;
 
         for (BaseValue value : form.getAll())
         {
-            /* There is no need to animate body part anchor properties */
-            if (!value.isVisible() || (nested && value.getId().equals("anchor")))
+            if (!value.isVisible())
             {
                 continue;
             }

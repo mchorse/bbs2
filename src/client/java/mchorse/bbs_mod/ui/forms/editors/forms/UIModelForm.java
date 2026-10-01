@@ -1,7 +1,6 @@
 package mchorse.bbs_mod.ui.forms.editors.forms;
 
 import mchorse.bbs_mod.forms.FormUtils;
-import mchorse.bbs_mod.forms.forms.Form;
 import mchorse.bbs_mod.forms.forms.ModelForm;
 import mchorse.bbs_mod.settings.values.base.BaseKeyframeFactoryValue;
 import mchorse.bbs_mod.ui.Keys;
@@ -50,10 +49,8 @@ public class UIModelForm extends UIForm<ModelForm>
     }
 
     @Override
-    public void registerFilmPanels(Form form)
+    public void registerFilmPanels()
     {
-        super.registerFilmPanels(form);
-
         this.registerFilmIKPanel();
         this.registerFilmPhysicsPanel();
     }

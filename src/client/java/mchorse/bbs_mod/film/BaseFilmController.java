@@ -34,7 +34,6 @@ import mchorse.bbs_mod.forms.values.ValueAnchor;
 import mchorse.bbs_mod.graphics.Draw;
 import mchorse.bbs_mod.mixin.client.ClientPlayerEntityAccessor;
 import mchorse.bbs_mod.morphing.Morph;
-import mchorse.bbs_mod.settings.values.base.BaseKeyframeFactoryValue;
 import mchorse.bbs_mod.ui.framework.UIBaseMenu;
 import mchorse.bbs_mod.ui.framework.elements.utils.StencilMap;
 import mchorse.bbs_mod.ui.utils.Gizmo;
@@ -47,7 +46,6 @@ import mchorse.bbs_mod.utils.StringUtils;
 import mchorse.bbs_mod.utils.interps.Lerps;
 import mchorse.bbs_mod.utils.joml.Matrices;
 import mchorse.bbs_mod.utils.joml.Vectors;
-import mchorse.bbs_mod.utils.keyframes.AnimationEvaluator;
 import net.fabricmc.fabric.api.client.rendering.v1.WorldRenderContext;
 import net.minecraft.client.MinecraftClient;
 import net.minecraft.client.font.TextRenderer;
@@ -91,6 +89,11 @@ public abstract class BaseFilmController
 
     /* Rendering helpers */
 
+    public static Anchor getAnchor(IEntity entity)
+    {
+        return entity instanceof ReplayEntity replayEntity ? replayEntity.replay.anchor.get() : null;
+    }
+
     private static Vector3d getCameraRelativeAnchor(Replay replay)
     {
         Vector3d anchor = new Vector3d(
@@ -112,6 +115,7 @@ public abstract class BaseFilmController
         float transition = context.transition;
 
         Form form = entity.getForm();
+        Anchor anchor = context.replay == null ? getAnchor(entity) : context.replay.anchor.get();
 
         double cx = camera.getPos().x;
         double cy = camera.getPos().y;
@@ -121,26 +125,14 @@ public abstract class BaseFilmController
 
         if (relative)
         {
-            Vector3d anchor = getCameraRelativeAnchor(context.replay);
+            Vector3d cameraAnchor = getCameraRelativeAnchor(context.replay);
 
-            cx = anchor.x;
-            cy = anchor.y;
-            cz = anchor.z;
+            cx = cameraAnchor.x;
+            cy = cameraAnchor.y;
+            cz = cameraAnchor.z;
         }
 
         Matrix4f defaultMatrix = getMatrixForRenderWithRotation(entity, cx, cy, cz, transition);
-
-        if (form == null)
-        {
-            if (UIBaseMenu.shouldRenderAxes() && context.entityGizmo)
-            {
-                renderEntityGizmo(defaultMatrix, context.map, stack);
-            }
-
-            RenderSystem.enableDepthTest();
-
-            return;
-        }
 
         Vector3d position = Vectors.TEMP_3D.set(
             Lerps.lerp(entity.getPrevX(), entity.getX(), transition),
@@ -153,7 +145,7 @@ public abstract class BaseFilmController
 
         if (!relative)
         {
-            Pair<Matrix4f, Float> pair = getTotalMatrix(entities, form.anchor.get(), defaultMatrix, cx, cy, cz, transition, 0);
+            Pair<Matrix4f, Float> pair = getTotalMatrix(entities, anchor, defaultMatrix, cx, cy, cz, transition, 0);
 
             target = pair.a;
             opacity = pair.b;
@@ -173,6 +165,23 @@ public abstract class BaseFilmController
             target = defaultMatrix;
         }
 
+        if (form == null)
+        {
+            if (UIBaseMenu.shouldRenderAxes() && context.anchorGizmo)
+            {
+                renderAnchorGizmo(entities, anchor, target, defaultMatrix, cx, cy, cz, transition, context.anchorSpace, context.map, stack);
+            }
+
+            if (UIBaseMenu.shouldRenderAxes() && context.entityGizmo)
+            {
+                renderEntityGizmo(defaultMatrix, context.map, stack);
+            }
+
+            RenderSystem.enableDepthTest();
+
+            return;
+        }
+
         Matrix4f targetWorld;
 
         if (relative)
@@ -182,7 +191,7 @@ public abstract class BaseFilmController
         else
         {
             Matrix4f defaultWorldMatrix = getMatrixForRenderWithRotation(entity, 0D, 0D, 0D, transition);
-            Pair<Matrix4f, Float> pairWorld = getTotalMatrix(entities, form.anchor.get(), defaultWorldMatrix, 0D, 0D, 0D, transition, 0);
+            Pair<Matrix4f, Float> pairWorld = getTotalMatrix(entities, anchor, defaultWorldMatrix, 0D, 0D, 0D, transition, 0);
 
             targetWorld = pairWorld.a != null ? pairWorld.a : defaultWorldMatrix;
         }
@@ -224,7 +233,7 @@ public abstract class BaseFilmController
 
         if (UIBaseMenu.shouldRenderAxes() && context.anchorGizmo)
         {
-            renderAnchorGizmo(entities, entity, target, defaultMatrix, cx, cy, cz, transition, context.anchorSpace, context.map, stack);
+            renderAnchorGizmo(entities, anchor, target, defaultMatrix, cx, cy, cz, transition, context.anchorSpace, context.map, stack);
         }
 
         if (UIBaseMenu.shouldRenderAxes() && context.entityGizmo)
@@ -358,11 +367,9 @@ public abstract class BaseFilmController
         stack.pop();
     }
 
-    private static void renderAnchorGizmo(IntObjectMap<IEntity> entities, IEntity entity, Matrix4f full, Matrix4f defaultMatrix, double cx, double cy, double cz, float transition, TransformSpace space, StencilMap stencilMap, MatrixStack stack)
+    private static void renderAnchorGizmo(IntObjectMap<IEntity> entities, Anchor anchor, Matrix4f full, Matrix4f defaultMatrix, double cx, double cy, double cz, float transition, TransformSpace space, StencilMap stencilMap, MatrixStack stack)
     {
-        Form form = entity.getForm();
-
-        if (form == null || full == null)
+        if (anchor == null || full == null)
         {
             return;
         }
@@ -375,7 +382,7 @@ public abstract class BaseFilmController
         }
         else if (space == TransformSpace.PARENT)
         {
-            Matrix4f parent = getEntityMatrix(entities, cx, cy, cz, form.anchor.get(), defaultMatrix, transition, 0, true);
+            Matrix4f parent = getEntityMatrix(entities, cx, cy, cz, anchor, defaultMatrix, transition, 0, true);
 
             matrix = MatrixStackUtils.stripScale(parent);
             matrix.setTranslation(full.getTranslation(new Vector3f()));
@@ -433,6 +440,11 @@ public abstract class BaseFilmController
 
     public static Pair<Matrix4f, Float> getTotalMatrix(IntObjectMap<IEntity> entities, Anchor value, Matrix4f defaultMatrix, double cx, double cy, double cz, float transition, int i, boolean fullMatrix)
     {
+        if (value == null)
+        {
+            return new Pair<>(null, 1F);
+        }
+
         if (i > 5)
         {
             return new Pair<>(defaultMatrix, 1F);
@@ -490,18 +502,17 @@ public abstract class BaseFilmController
         if (entity != null)
         {
             Matrix4f basic = getMatrixForRenderWithRotation(entity, cameraX, cameraY, cameraZ, transition);
+            Pair<Matrix4f, Float> totalMatrix = getTotalMatrix(entities, getAnchor(entity), basic, cameraX, cameraY, cameraZ, transition, i + 1, fullMatrix);
+
+            if (totalMatrix.a != null)
+            {
+                basic = totalMatrix.a;
+            }
 
             Form form = entity.getForm();
 
             if (form != null)
             {
-                Pair<Matrix4f, Float> totalMatrix = getTotalMatrix(entities, form.anchor.get(), basic, cameraX, cameraY, cameraZ, transition, i + 1, fullMatrix);
-
-                if (totalMatrix.a != null)
-                {
-                    basic = totalMatrix.a;
-                }
-
                 MatrixCache map = FrameMatrixCache.collect(FormUtilsClient.getRenderer(form), entity, transition);
                 Matrix4f matrix = map.get(anchor.attachment).matrix();
 
@@ -590,7 +601,7 @@ public abstract class BaseFilmController
 
         if (!relative)
         {
-            Pair<Matrix4f, Float> pair = getTotalMatrix(entities, form.anchor.get(), defaultMatrix, cx, cy, cz, transition, 0);
+            Pair<Matrix4f, Float> pair = getTotalMatrix(entities, replay == null ? getAnchor(entity) : replay.anchor.get(), defaultMatrix, cx, cy, cz, transition, 0);
 
             target = pair.a != null ? pair.a : defaultMatrix;
         }
@@ -615,12 +626,11 @@ public abstract class BaseFilmController
 
     public static Matrix4f getGizmoAnchorCompositeMatrix(IntObjectMap<IEntity> entities, IEntity entity, Replay replay, double cameraX, double cameraY, double cameraZ, float transition)
     {
-        if (entity == null || entity.getForm() == null)
+        if (entity == null)
         {
             return null;
         }
 
-        Form form = entity.getForm();
         boolean relative = replay != null && replay.relative.get();
 
         double cx = cameraX;
@@ -641,7 +651,7 @@ public abstract class BaseFilmController
 
         if (!relative)
         {
-            Pair<Matrix4f, Float> pair = getTotalMatrix(entities, form.anchor.get(), defaultMatrix, cx, cy, cz, transition, 0);
+            Pair<Matrix4f, Float> pair = getTotalMatrix(entities, replay == null ? getAnchor(entity) : replay.anchor.get(), defaultMatrix, cx, cy, cz, transition, 0);
 
             full = pair.a != null ? pair.a : defaultMatrix;
         }
@@ -933,11 +943,6 @@ public abstract class BaseFilmController
             Form form1 = entity.getForm();
             replay.applyAnimation(form1, filmTick);
             this.applyTargetOverrides(replay, form1, tick + delta, delta);
-
-            for (BaseKeyframeFactoryValue<?> property : replay.getDisplayProperties())
-            {
-                AnimationEvaluator.evaluate(property, tick + delta);
-            }
 
             Map<String, Integer> actors = this.getActors();
 

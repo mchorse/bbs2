@@ -7,17 +7,13 @@ import mchorse.bbs_mod.film.replays.ReplayLayer;
 import mchorse.bbs_mod.forms.FormUtils;
 import mchorse.bbs_mod.forms.entities.IEntity;
 import mchorse.bbs_mod.forms.forms.Form;
-import mchorse.bbs_mod.forms.forms.ModelForm;
-import mchorse.bbs_mod.forms.forms.utils.Anchor;
 import mchorse.bbs_mod.forms.states.StateProperties;
-import mchorse.bbs_mod.forms.values.ValueAnchor;
 import mchorse.bbs_mod.settings.values.base.BaseKeyframeFactoryValue;
 import mchorse.bbs_mod.ui.film.UIFilmPanel;
 import mchorse.bbs_mod.ui.forms.editors.IFormEditorHost;
 import mchorse.bbs_mod.ui.forms.editors.IFormFieldBinding;
 import mchorse.bbs_mod.ui.forms.editors.UIFormEditor;
 import mchorse.bbs_mod.ui.forms.editors.forms.UIForm;
-import mchorse.bbs_mod.ui.forms.editors.panels.UIAnchorFormPanel;
 import mchorse.bbs_mod.ui.forms.editors.panels.UIGeneralFormPanel;
 import mchorse.bbs_mod.ui.framework.UIContext;
 import mchorse.bbs_mod.ui.framework.elements.input.UIPropTransform;
@@ -37,6 +33,12 @@ public class UIFilmFormEditor implements IFormEditorHost
     private final FilmFormFieldBinding fieldBinding;
 
     public UIForm editor;
+
+    @SuppressWarnings({"unchecked", "rawtypes"})
+    private static void pointRuntimeAt(BaseKeyframeFactoryValue property, Object value)
+    {
+        property.setRuntimeValue(value);
+    }
 
     public UIFilmFormEditor(UIFilmPanel filmPanel)
     {
@@ -63,14 +65,7 @@ public class UIFilmFormEditor implements IFormEditorHost
     {
         this.syncEditor();
 
-        if (this.editor == null)
-        {
-            return null;
-        }
-
-        /* The anchor tab has no model bone: its transform parents the whole form, so
-         * the gizmo goes through the anchor path instead (see isAnchorGizmoActive) */
-        if (this.isAnchorPanelActive())
+        if (this.editor == null || this.filmPanel.parameters.getActiveFormPanel() == null)
         {
             return null;
         }
@@ -97,14 +92,9 @@ public class UIFilmFormEditor implements IFormEditorHost
     {
         this.syncEditor();
 
-        if (this.editor == null)
+        if (this.editor == null || this.filmPanel.parameters.getActiveFormPanel() == null)
         {
             return null;
-        }
-
-        if (this.isAnchorPanelActive())
-        {
-            return this.editor.anchorPanel.transform;
         }
 
         if (this.isGeneralPanelActive())
@@ -127,11 +117,6 @@ public class UIFilmFormEditor implements IFormEditorHost
         if (active == null)
         {
             return null;
-        }
-
-        if (active instanceof UIAnchorFormPanel)
-        {
-            return this.editor.form.anchor;
         }
 
         if (active instanceof UIGeneralFormPanel)
@@ -159,38 +144,7 @@ public class UIFilmFormEditor implements IFormEditorHost
             return;
         }
 
-        /* The gizmo writes a Transform. The anchor property is the wrapping
-         * Anchor that owns that transform; pin that same Anchor so render still
-         * sees an Anchor (not the nested Transform). */
-        if (property instanceof ValueAnchor valueAnchor)
-        {
-            Anchor live = this.editor != null && this.editor.anchorPanel != null
-                ? this.editor.anchorPanel.getEditAnchor() : null;
-
-            if (live != null)
-            {
-                this.pinRuntime(valueAnchor, live);
-
-                return;
-            }
-        }
-
         this.pinRuntime(property, transform.getTransform());
-    }
-
-    /** Whether the anchor editor tab is the active form tab, so the gizmo drives its offset transform. */
-    public boolean isAnchorPanelActive()
-    {
-        this.syncEditor();
-
-        if (this.editor == null || this.editor.anchorPanel == null)
-        {
-            return false;
-        }
-
-        UIFormPanel<?> active = this.filmPanel.parameters.getActiveFormPanel();
-
-        return active instanceof UIAnchorFormPanel;
     }
 
     public boolean isGeneralPanelActive()
@@ -205,12 +159,6 @@ public class UIFilmFormEditor implements IFormEditorHost
         UIFormPanel<?> active = this.filmPanel.parameters.getActiveFormPanel();
 
         return active instanceof UIGeneralFormPanel;
-    }
-
-    /** The transform space the anchor gizmo should be oriented in (mirrors the anchor tab's toggle). */
-    public TransformSpace getAnchorSpace()
-    {
-        return this.isAnchorPanelActive() ? this.editor.anchorPanel.transform.getSpace() : TransformSpace.PARENT;
     }
 
     /**
@@ -248,7 +196,7 @@ public class UIFilmFormEditor implements IFormEditorHost
      * Focus the form properties tab that edits the given dope sheet track: switch the
      * inline editor onto the track's owning (sub)form, then bring up the matching
      * category tab - the pose editor (with the bone selected) for a per-bone or whole
-     * pose track, the anchor / IK / physics tabs for those clusters, the model tab for
+     * pose track, the IK / physics tabs for those clusters, the model tab for
      * material tracks, and the form's default tab for anything else. Replay-level tracks
      * (entity transform, curated props) have no owning form and are ignored.
      */
@@ -257,6 +205,7 @@ public class UIFilmFormEditor implements IFormEditorHost
         this.syncEditor();
 
         Form root = this.getRootForm();
+
         /* Property-backed tracks resolve their form from the leaf; property-less
          * tracks (IK/physics controls, material) carry it on the sheet directly. */
         Form form = sheet.property != null ? FormUtils.getForm(sheet.property) : sheet.form;
@@ -325,7 +274,7 @@ public class UIFilmFormEditor implements IFormEditorHost
         {
             this.editor = editor;
             editor.setEditor(this);
-            editor.registerFilmPanels(form);
+            editor.registerFilmPanels();
             editor.startEdit(form, preferredPanel);
         }
     }
@@ -360,50 +309,6 @@ public class UIFilmFormEditor implements IFormEditorHost
 
         Replay replay = this.filmPanel.getEditorState().getReplay();
         IEntity entity = this.getTargetEntity();
-
-        /* The anchor tab moves the whole form: point the transform at the playhead
-         * anchor keyframe and sample the form's resolved anchor matrix instead of a
-         * bone. Pin the live Anchor the gizmo writes; applying the animation cluster
-         * here would replace runtime with a copy and freeze the drag. */
-        if (this.isAnchorPanelActive() && replay != null && entity != null)
-        {
-            this.editor.anchorPanel.prepareForGizmo();
-
-            ValueAnchor property = this.editor.form.anchor;
-            Anchor live = this.editor.anchorPanel.getEditAnchor();
-            Supplier<Matrix4f> matrixSampler = () ->
-            {
-                if (live != null)
-                {
-                    this.pinRuntime(property, live);
-                }
-
-                Matrix4f m = BaseFilmController.getGizmoAnchorCompositeMatrix(
-                    this.filmPanel.getController().getEntities(),
-                    entity,
-                    replay,
-                    camera.position.x,
-                    camera.position.y,
-                    camera.position.z,
-                    transition
-                );
-
-                return m == null ? new Matrix4f() : m;
-            };
-
-            drag.setRotateAxes(GizmoDrag.computeRotateAxes(transform.getTransform(), matrixSampler));
-            drag.setJacobian(GizmoDrag.computeTranslateJacobian(
-                transform.getTransform(),
-                () -> matrixSampler.get().getTranslation(new Vector3f())
-            ));
-
-            if (live != null)
-            {
-                this.pinRuntime(property, live);
-            }
-
-            return drag;
-        }
 
         boolean general = this.isGeneralPanelActive();
         String bonePath = this.editor == null ? null : (general ? FormUtils.getPath(this.editor.form) : this.editor.getGizmoBonePath());
@@ -471,12 +376,6 @@ public class UIFilmFormEditor implements IFormEditorHost
         ReplayLayer layer = index >= 0 && index < layers.size() ? layers.get(index) : null;
 
         replay.layers.applyLive(property, FormUtils.getPropertyPath(property), this.getApplyTick(), replay.animation, layer, live);
-    }
-
-    @SuppressWarnings({"unchecked", "rawtypes"})
-    private static void pointRuntimeAt(BaseKeyframeFactoryValue property, Object value)
-    {
-        property.setRuntimeValue(value);
     }
 
     /* IFormEditorHost implementation */
