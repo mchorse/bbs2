@@ -1060,6 +1060,8 @@
 	"bbs.ui.forms.list.edit": "Редактировать",
 	"bbs.ui.forms.list.expand_all": "Развернуть все категории",
 	"bbs.ui.forms.list.search": "Поиск...",
+	"bbs.ui.generic_keyframes.anchor.detach": "Отвязать",
+	"bbs.ui.generic_keyframes.anchor.detach_tooltip": "Отвязать запись в её текущей позиции в мире",
 	"bbs.ui.generic_keyframes.anchor.keep_transform": "Сохранять вид",
 	"bbs.ui.generic_keyframes.anchor.keep_transform_tooltip": "Сохранять вид формы при смене записи или кости",
 	"bbs.ui.generic_keyframes.anchor.pick_actor": "Выбрать актёра...",

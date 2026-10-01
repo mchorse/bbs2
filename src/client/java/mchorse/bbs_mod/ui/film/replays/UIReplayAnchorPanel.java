@@ -3,12 +3,16 @@ package mchorse.bbs_mod.ui.film.replays;
 import io.netty.util.collection.IntObjectMap;
 import mchorse.bbs_mod.BBSSettings;
 import mchorse.bbs_mod.camera.Camera;
+import mchorse.bbs_mod.camera.data.Point;
 import mchorse.bbs_mod.film.AnchorRebase;
 import mchorse.bbs_mod.film.BaseFilmController;
+import mchorse.bbs_mod.film.Film;
 import mchorse.bbs_mod.film.replays.Replay;
 import mchorse.bbs_mod.forms.entities.IEntity;
 import mchorse.bbs_mod.forms.forms.utils.Anchor;
 import mchorse.bbs_mod.forms.values.ValueAnchor;
+import mchorse.bbs_mod.settings.values.IValueListener;
+import mchorse.bbs_mod.settings.values.base.BaseKeyframeFactoryValue;
 import mchorse.bbs_mod.settings.values.base.BaseValue;
 import mchorse.bbs_mod.ui.UIKeys;
 import mchorse.bbs_mod.ui.film.UIFilmPanel;
@@ -28,6 +32,7 @@ import mchorse.bbs_mod.utils.keyframes.Keyframe;
 import mchorse.bbs_mod.utils.keyframes.KeyframeChannel;
 import mchorse.bbs_mod.utils.pose.Transform;
 import org.joml.Matrix4f;
+import org.joml.Vector3d;
 import org.joml.Vector3f;
 
 import java.util.function.Consumer;
@@ -40,6 +45,7 @@ public class UIReplayAnchorPanel extends UIElement
     public UIElement properties;
     public UIButton actor;
     public UIButton attachment;
+    public UIButton detach;
     public UIToggle keepTransform;
     public UIToggle translate;
     public UIToggle scale;
@@ -56,6 +62,8 @@ public class UIReplayAnchorPanel extends UIElement
         this.decorate(this.actor);
         this.attachment = new UIButton(UIKeys.GENERIC_KEYFRAMES_ANCHOR_PICK_ATTACHMENT, (b) -> this.displayAttachments());
         this.decorate(this.attachment);
+        this.detach = new UIButton(UIKeys.GENERIC_KEYFRAMES_ANCHOR_DETACH, (b) -> this.detach());
+        this.detach.tooltip(UIKeys.GENERIC_KEYFRAMES_ANCHOR_DETACH_TOOLTIP);
 
         this.keepTransform = new UIToggle(UIKeys.GENERIC_KEYFRAMES_ANCHOR_KEEP_TRANSFORM, BBSSettings.anchorKeepTransform.get(), (b) -> BBSSettings.anchorKeepTransform.set(b.getValue()));
         this.keepTransform.tooltip(UIKeys.GENERIC_KEYFRAMES_ANCHOR_KEEP_TRANSFORM_TOOLTIP);
@@ -83,7 +91,7 @@ public class UIReplayAnchorPanel extends UIElement
 
         UISection target = new UISection(UIKeys.GENERIC_KEYFRAMES_ANCHOR_TITLE);
 
-        target.fields.add(this.actor, this.attachment, this.keepTransform, this.translate, this.scale);
+        target.fields.add(this.actor, this.attachment, this.detach, this.keepTransform, this.translate, this.scale);
         target.rememberAs("form_anchor_target");
 
         UISection transform = new UISection(UIKeys.FORMS_EDITORS_GENERAL_SECTION_TRANSFORM);
@@ -313,6 +321,57 @@ public class UIReplayAnchorPanel extends UIElement
         }
     }
 
+    private void detach()
+    {
+        if (this.replay == null)
+        {
+            return;
+        }
+
+        if (this.transform.isEditing())
+        {
+            this.transform.acceptChanges();
+        }
+
+        IntObjectMap<IEntity> entities = this.filmPanel.getController().getEntities();
+        IEntity entity = entities.get(this.filmPanel.getData().replays.getList().indexOf(this.replay));
+        int tick = this.filmPanel.getCursor();
+        float transition = this.getTransition();
+        Anchor from = this.replay.anchor.evaluateAt(this.replay.getTick(tick + transition));
+        Vector3d position = new Vector3d();
+        Anchor anchor = AnchorRebase.detach(entities, entity, this.replay, transition, from, position);
+
+        if (anchor == null)
+        {
+            return;
+        }
+
+        Point relative = Film.getRelativeCoordinates(this.replay);
+
+        BaseValue.edit(this.replay, IValueListener.FLAG_UNMERGEABLE, (replay) ->
+        {
+            this.insertKeyframe(replay.props.x, tick, position.x - relative.x);
+            this.insertKeyframe(replay.props.y, tick, position.y - relative.y);
+            this.insertKeyframe(replay.props.z, tick, position.z - relative.z);
+            this.insertKeyframe(replay.anchor, tick, anchor);
+        });
+
+        this.replay.anchor.setRuntimeValue(null);
+        this.editAnchor = null;
+        this.transform.setTransform(anchor.transform);
+        this.filmPanel.getEditorState().markTracksChanged();
+    }
+
+    private <T> void insertKeyframe(BaseKeyframeFactoryValue<T> property, int tick, T value)
+    {
+        KeyframeChannel<T> channel = property.createTrack();
+        boolean inserted = AutoKey.findKeyframe(channel, tick) == null;
+        Keyframe<T> keyframe = AutoKey.ensureKeyframe(channel, tick);
+
+        keyframe.setValue(value);
+        this.filmPanel.replayEditor.addEditedKeyframeToSelection(channel, keyframe, inserted);
+    }
+
     private boolean rebase(Anchor from, Anchor to)
     {
         IntObjectMap<IEntity> entities = this.filmPanel.getController().getEntities();
@@ -359,6 +418,8 @@ public class UIReplayAnchorPanel extends UIElement
     @Override
     public void render(UIContext context)
     {
+        this.detach.setEnabled(this.replay != null && !this.replay.relative.get());
+
         if (this.replay != null)
         {
             Anchor anchor = this.currentAnchor();

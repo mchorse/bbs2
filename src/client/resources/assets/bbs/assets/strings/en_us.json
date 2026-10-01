@@ -1060,6 +1060,8 @@
 	"bbs.ui.forms.list.edit": "Edit",
 	"bbs.ui.forms.list.expand_all": "Expand all categories",
 	"bbs.ui.forms.list.search": "Search...",
+	"bbs.ui.generic_keyframes.anchor.detach": "Detach",
+	"bbs.ui.generic_keyframes.anchor.detach_tooltip": "Detach the replay at its current world position",
 	"bbs.ui.generic_keyframes.anchor.keep_transform": "Keep transform",
 	"bbs.ui.generic_keyframes.anchor.keep_transform_tooltip": "Keep the form's appearance when changing its replay or attachment",
 	"bbs.ui.generic_keyframes.anchor.pick_actor": "Pick actor...",
