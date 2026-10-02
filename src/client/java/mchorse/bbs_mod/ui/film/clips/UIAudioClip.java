@@ -16,6 +16,8 @@ import mchorse.bbs_mod.ui.utils.UIConstants;
 import mchorse.bbs_mod.ui.utils.UI;
 import mchorse.bbs_mod.ui.utils.UIUtils;
 import mchorse.bbs_mod.ui.utils.icons.Icons;
+import mchorse.bbs_mod.utils.clips.Clip;
+import mchorse.bbs_mod.utils.clips.Clips;
 
 import java.io.File;
 
@@ -39,7 +41,7 @@ public class UIAudioClip extends UIClip<AudioClip>
 
         this.pickAudio = new UIButton(UIKeys.CAMERA_PANELS_AUDIO_PICK_AUDIO, (b) ->
         {
-            UISoundOverlayPanel panel = new UISoundOverlayPanel((l) -> this.clip.audio.set(l), this.getContext());
+            UISoundOverlayPanel panel = new UISoundOverlayPanel(this::setAudio, this.getContext());
 
             UIOverlay.addOverlay(this.getContext(), panel.set(this.clip.audio.get()));
         });
@@ -62,21 +64,7 @@ public class UIAudioClip extends UIClip<AudioClip>
             UIUtils.openFolder(file);
         });
 
-        this.extendDuration = new UIIcon(Icons.RIGHTLOAD, (b) ->
-        {
-            Link link = this.clip.audio.get();
-
-            if (link != null)
-            {
-                SoundBuffer buffer = BBSModClient.getSounds().get(link, true);
-
-                if (buffer != null)
-                {
-                    this.clip.duration.set((int) ((buffer.getDuration() * 20) - this.clip.offset.get()));
-                    this.fillData();
-                }
-            }
-        });
+        this.extendDuration = new UIIcon(Icons.RIGHTLOAD, (b) -> this.resizeToAudio(false));
         this.extendDuration.tooltip(UIKeys.CAMERA_PANELS_AUDIO_EXTEND_DURATION);
 
         this.offset = new UITrackpad((v) -> this.clip.offset.set(v.intValue()));
@@ -99,4 +87,41 @@ public class UIAudioClip extends UIClip<AudioClip>
         ));
     }
 
+    private void setAudio(Link link)
+    {
+        this.clip.audio.set(link);
+        this.resizeToAudio(true);
+    }
+
+    private void resizeToAudio(boolean avoidOverlap)
+    {
+        Link link = this.clip.audio.get();
+
+        if (link != null)
+        {
+            SoundBuffer buffer = BBSModClient.getSounds().get(link, true);
+
+            if (buffer != null)
+            {
+                int duration = (int) ((buffer.getDuration() * 20) - this.clip.offset.get());
+
+                if (avoidOverlap && this.clip.getParent() instanceof Clips clips)
+                {
+                    int tick = this.clip.tick.get();
+                    int layer = this.clip.layer.get();
+
+                    for (Clip clip : clips.get())
+                    {
+                        if (clip.layer.get() == layer && clip.tick.get() > tick)
+                        {
+                            duration = Math.min(duration, clip.tick.get() - tick);
+                        }
+                    }
+                }
+
+                this.clip.duration.set(duration);
+                this.fillData();
+            }
+        }
+    }
 }
