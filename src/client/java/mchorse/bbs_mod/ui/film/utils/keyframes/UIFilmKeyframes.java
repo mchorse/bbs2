@@ -1,10 +1,9 @@
 package mchorse.bbs_mod.ui.film.utils.keyframes;
 
 import mchorse.bbs_mod.camera.utils.TimeUtils;
-import mchorse.bbs_mod.film.Film;
-import mchorse.bbs_mod.film.Marker;
 import mchorse.bbs_mod.ui.film.IUIClipsDelegate;
 import mchorse.bbs_mod.ui.film.UIClips;
+import mchorse.bbs_mod.ui.film.UITimelineMarkers;
 import mchorse.bbs_mod.ui.framework.UIContext;
 import mchorse.bbs_mod.ui.framework.elements.input.keyframes.UIKeyframes;
 import mchorse.bbs_mod.utils.keyframes.Keyframe;
@@ -15,6 +14,8 @@ public class UIFilmKeyframes extends UIKeyframes
 {
     public IUIClipsDelegate editor;
     public boolean absolute;
+
+    private final UITimelineMarkers markers = new UITimelineMarkers(() -> this.editor == null ? null : this.editor.getFilm(), this.getXAxis(), this::getClipOffset);
 
     public UIFilmKeyframes(IUIClipsDelegate delegate, Consumer<Keyframe> callback)
     {
@@ -86,6 +87,31 @@ public class UIFilmKeyframes extends UIKeyframes
     }
 
     @Override
+    protected boolean subMouseClicked(UIContext context)
+    {
+        return this.markers.mouseClicked(context) || super.subMouseClicked(context);
+    }
+
+    @Override
+    protected boolean subMouseReleased(UIContext context)
+    {
+        return this.markers.mouseReleased(context) || super.subMouseReleased(context);
+    }
+
+    @Override
+    protected void handleMouse(UIContext context)
+    {
+        if (this.markers.isDragging())
+        {
+            this.markers.drag(context);
+
+            return;
+        }
+
+        super.handleMouse(context);
+    }
+
+    @Override
     protected void renderOverlay(UIContext context)
     {
         if (this.editor != null)
@@ -94,38 +120,11 @@ public class UIFilmKeyframes extends UIKeyframes
             String label = TimeUtils.formatTime(this.getOffset()) + "/" + TimeUtils.formatTime(this.getDuration());
 
             context.batcher.clip(this.graphArea, context);
-            this.renderMarkers(context);
+            this.markers.render(context);
             UIClips.renderCursor(context, label, this.area, cx - 1);
             context.batcher.unclip(context);
         }
 
         super.renderOverlay(context);
-    }
-
-    /**
-     * The film's timeline markers, shifted into this sheet's time space the same
-     * way the playhead is (absolute for the replay dope sheet, clip-local for a
-     * camera clip's keyframe sheet).
-     */
-    private void renderMarkers(UIContext context)
-    {
-        Film film = this.editor.getFilm();
-
-        if (film == null)
-        {
-            return;
-        }
-
-        long offset = this.getClipOffset();
-
-        for (Marker marker : film.markers.getList())
-        {
-            int x = this.toGraphX(marker.tick.get() - offset);
-
-            if (x >= this.graphArea.x - 2 && x <= this.graphArea.ex() + 2)
-            {
-                UIClips.renderMarker(context, marker.getDisplayLabel(), this.area, x, marker.color.get());
-            }
-        }
     }
 }

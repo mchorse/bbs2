@@ -26,6 +26,7 @@ import mchorse.bbs_mod.ui.framework.elements.utils.UILabel;
 import mchorse.bbs_mod.ui.framework.elements.utils.UIRenderable;
 import mchorse.bbs_mod.ui.utils.Label;
 import mchorse.bbs_mod.ui.utils.UI;
+import mchorse.bbs_mod.ui.utils.UIConstants;
 import mchorse.bbs_mod.ui.utils.UIUtils;
 import mchorse.bbs_mod.ui.utils.icons.Icons;
 import mchorse.bbs_mod.utils.FIOUtils;
@@ -96,11 +97,11 @@ public class UILanguageEditorOverlayPanel extends UIOverlayPanel
         this.missing.tooltip(UIKeys.LANGUAGE_EDITOR_MISSING);
         this.search = new UITextbox(this::search);
         this.search.placeholder(UIKeys.GENERAL_SEARCH);
-        this.keysView = UI.scrollView(10, 6);
+        this.keysView = UI.scrollView(10, UIConstants.SCROLL_PADDING);
 
-        this.missing.relative(this.content).x(1F, -26);
-        this.search.relative(this.content).x(6).w(1F, -12);
-        this.keysView.relative(this.content).y(20).w(1F).h(1F, -20);
+        this.missing.relative(this.content).x(1F, -20 - UIConstants.SCROLL_PADDING).y(UIConstants.SCROLL_PADDING);
+        this.search.relative(this.content).xy(UIConstants.SCROLL_PADDING, UIConstants.SCROLL_PADDING).w(1F, -UIConstants.SCROLL_PADDING * 2);
+        this.keysView.relative(this.content).y(20 + UIConstants.SCROLL_PADDING).w(1F).h(1F, -20 - UIConstants.SCROLL_PADDING);
 
         this.icons.add(this.save, this.folder, this.changeReference, this.paste, this.copy);
         this.content.add(this.search, new UIRenderable(this::renderMissingBackground), this.missing, this.keysView);

@@ -181,6 +181,7 @@ public class UITexturePicker extends UIElement implements IImportPathProvider, I
 
         UIListOverlayPanel panel = new UIListOverlayPanel(UIKeys.TEXTURE_FIND_TITLE, callback);
 
+        panel.list.list.background();
         panel.addValues(list);
         panel.list.list.sort();
 

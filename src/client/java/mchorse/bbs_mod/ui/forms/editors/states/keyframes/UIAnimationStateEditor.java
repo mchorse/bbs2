@@ -246,12 +246,9 @@ public class UIAnimationStateEditor extends UIElement
             return;
         }
 
-        boolean nested = form.getParentForm() != null;
-
         for (BaseValue value : form.getAll())
         {
-            /* There is no need to animate body part anchor properties */
-            if (!value.isVisible() || (nested && value.getId().equals("anchor")))
+            if (!value.isVisible())
             {
                 continue;
             }
@@ -339,11 +336,9 @@ public class UIAnimationStateEditor extends UIElement
             return;
         }
 
-        boolean nested = form.getParentForm() != null;
-
         for (BaseValue value : form.getAll())
         {
-            if (!value.isVisible() || (nested && value.getId().equals("anchor")))
+            if (!value.isVisible())
             {
                 continue;
             }

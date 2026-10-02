@@ -5,6 +5,7 @@ import mchorse.bbs_mod.ui.framework.elements.UIElement;
 import mchorse.bbs_mod.ui.framework.elements.input.text.UITextarea;
 
 import java.util.function.Consumer;
+import mchorse.bbs_mod.ui.utils.UIConstants;
 
 public class UITextareaOverlayPanel extends UIMessageBarOverlayPanel
 {
@@ -24,7 +25,7 @@ public class UITextareaOverlayPanel extends UIMessageBarOverlayPanel
         this.autoHeight = false;
         this.callback = callback;
         this.text = new UITextarea(null).background();
-        this.text.relative(this.message).w(1F).y(1F, 5).hTo(this.bar.area, -5);
+        this.text.relative(this.message).w(1F).y(1F, UIConstants.SCROLL_PADDING).hTo(this.bar.area, -UIConstants.SCROLL_PADDING);
 
         this.content.add(this.text);
     }

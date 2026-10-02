@@ -1,5 +1,6 @@
 package mchorse.bbs_mod.ui.framework.elements.input.list;
 
+import mchorse.bbs_mod.BBSColors;
 import mchorse.bbs_mod.BBSSettings;
 import mchorse.bbs_mod.graphics.window.Window;
 import mchorse.bbs_mod.ui.framework.UIContext;
@@ -100,7 +101,7 @@ public abstract class UIList <T> extends UIElement
 
     public UIList<T> background()
     {
-        return this.background(Colors.A50);
+        return this.background(BBSColors.a50());
     }
 
     public UIList<T> background(int color)

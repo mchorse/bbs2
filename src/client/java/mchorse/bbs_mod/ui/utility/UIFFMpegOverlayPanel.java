@@ -14,6 +14,7 @@ import mchorse.bbs_mod.ui.framework.elements.overlay.UIOverlay;
 import mchorse.bbs_mod.ui.framework.elements.overlay.UIOverlayPanel;
 import mchorse.bbs_mod.ui.framework.elements.utils.UIText;
 import mchorse.bbs_mod.ui.utils.UI;
+import mchorse.bbs_mod.ui.utils.UIConstants;
 import mchorse.bbs_mod.ui.utils.UIUtils;
 import mchorse.bbs_mod.ui.utils.icons.Icons;
 import mchorse.bbs_mod.utils.Direction;
@@ -114,7 +115,7 @@ public class UIFFMpegOverlayPanel extends UIOverlayPanel
         super(UIKeys.GENERAL_FFMPEG_TITLE);
 
         this.message = new UIText().textAnchorX(0.5F);
-        this.message.relative(this.content).x(0.5F).y(10).w(0.9F).anchorX(0.5F);
+        this.message.relative(this.content).xy(UIConstants.SCROLL_PADDING, UIConstants.SCROLL_PADDING).w(1F, -UIConstants.SCROLL_PADDING * 2);
 
         this.download = new UIButton(UIKeys.GENERAL_DOWNLOAD, (b) -> this.attach(FFMpegInstaller.start()));
         this.settings = new UIButton(UIKeys.GENERAL_FFMPEG_SETTINGS, (b) -> this.openSettings());
@@ -122,7 +123,7 @@ public class UIFFMpegOverlayPanel extends UIOverlayPanel
         this.done = new UIButton(UIKeys.GENERAL_CLOSE, (b) -> this.close());
 
         this.buttons = UI.row();
-        this.buttons.relative(this.content).x(0.5F).y(1F, -10).w(0.9F).h(20).anchor(0.5F, 1F);
+        this.buttons.relative(this.content).x(0.5F).y(1F, -UIConstants.SCROLL_PADDING).w(1F, -UIConstants.SCROLL_PADDING * 2).h(20).anchor(0.5F, 1F);
 
         UIIcon guide = new UIIcon(Icons.HELP, (b) -> UIUtils.openWebLink(UIKeys.GENERAL_FFMPEG_ERROR_GUIDE_LINK.get()));
 

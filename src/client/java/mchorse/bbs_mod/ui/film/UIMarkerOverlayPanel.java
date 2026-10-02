@@ -88,7 +88,7 @@ public class UIMarkerOverlayPanel extends UIOverlayPanel
     @Override
     public void applyDefaultSize()
     {
-        this.w(200).h(164);
+        this.w(200).h(20 + this.content.getFlex().getH());
     }
 
     @Override

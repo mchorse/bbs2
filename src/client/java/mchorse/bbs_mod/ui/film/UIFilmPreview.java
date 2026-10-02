@@ -222,6 +222,7 @@ public class UIFilmPreview extends UIElement
                     this.panel.restorePreviewSize();
 
                     UIBaseMenu currentMenu = UIScreen.getCurrentMenu();
+
                     if (currentMenu != null)
                     {
                         UIMessageFolderOverlayPanel overlayPanel = new UIMessageFolderOverlayPanel(

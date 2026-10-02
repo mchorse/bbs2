@@ -17,7 +17,7 @@ public class UIMorphFormCategoryFilterOverlayPanel extends UIOverlayPanel
     {
         super(UIKeys.MORPHING_FILTER_CATEGORIES_TITLE);
 
-        UIScrollView scrollView = UI.scrollView(4, 6);
+        UIScrollView scrollView = UI.scrollView(4, UIConstants.SCROLL_PADDING);
 
         scrollView.full(this.content);
         this.content.add(scrollView);

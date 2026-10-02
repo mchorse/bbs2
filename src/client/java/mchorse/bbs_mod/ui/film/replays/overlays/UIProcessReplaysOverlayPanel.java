@@ -134,13 +134,13 @@ public class UIProcessReplaysOverlayPanel extends UIConfirmOverlayPanel
         this.modes.setPanel(PROCESS_STATE.advanced ? this.advanced : this.normal);
 
         UIElement body = new UIElement();
-        body.relative(this.content).xy(6, 6).w(1F, -12).h(1F, -40);
+        body.relative(this.content).xy(UIConstants.SCROLL_PADDING, UIConstants.SCROLL_PADDING).w(1F, -UIConstants.SCROLL_PADDING * 2).hTo(this.confirm.area, -UIConstants.SCROLL_PADDING);
 
-        this.modes.relative(body).x(0).y(0).w(1F, -126).h(1F);
+        this.modes.relative(body).x(0).y(0).w(1F, -120 - UIConstants.SCROLL_PADDING).h(1F);
 
         this.properties.relative(body).x(1F, -120).y(20).w(120).h(1F, -20);
 
-        this.confirm.w(1F, -10);
+        this.confirm.w(1F, -UIConstants.SCROLL_PADDING * 2);
         this.content.add(body);
         body.add(this.modes, this.properties);
     }

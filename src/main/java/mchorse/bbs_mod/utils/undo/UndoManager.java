@@ -5,7 +5,7 @@ import mchorse.bbs_mod.settings.values.base.BaseValue;
 import java.util.LinkedList;
 import java.util.List;
 
-public class UndoManager<T>
+public class UndoManager <T>
 {
     private List<IUndo<T>> undos = new LinkedList<>();
     private int position = -1;

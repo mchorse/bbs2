@@ -11,7 +11,6 @@ import mchorse.bbs_mod.settings.values.base.BaseKeyframeFactoryValue;
 import mchorse.bbs_mod.ui.Keys;
 import mchorse.bbs_mod.ui.UIKeys;
 import mchorse.bbs_mod.ui.forms.editors.IFormEditorHost;
-import mchorse.bbs_mod.ui.forms.editors.panels.UIAnchorFormPanel;
 import mchorse.bbs_mod.ui.forms.editors.panels.UIFormPanel;
 import mchorse.bbs_mod.ui.forms.editors.panels.UIGeneralFormPanel;
 import mchorse.bbs_mod.ui.framework.UIContext;
@@ -34,9 +33,6 @@ public abstract class UIForm <T extends Form> extends UIPanelBase<UIFormPanel<T>
     public T form;
     public UIFormPanel<T> defaultPanel;
     public UIGeneralFormPanel generalPanel;
-
-    /** Film-only anchor editor tab, registered by {@link #registerFilmAnchorPanel()} for the root form. */
-    public UIAnchorFormPanel anchorPanel;
 
     private UIPropTransform general;
 
@@ -134,21 +130,8 @@ public abstract class UIForm <T extends Form> extends UIPanelBase<UIFormPanel<T>
         this.general.hotkeyDrag(() -> this.editor == null ? null : this.editor.buildHotkeyDrag(this.general));
     }
 
-    public void registerFilmPanels(Form form)
-    {
-        if (FormUtils.getRoot(form) == form)
-        {
-            this.registerFilmAnchorPanel();
-        }
-    }
-
-    public void registerFilmAnchorPanel()
-    {
-        UIAnchorFormPanel panel = new UIAnchorFormPanel(this);
-
-        this.registerPanel((UIFormPanel<T>) panel, UIKeys.FILM_PROPERTIES_TAB_ANCHOR, Icons.ANCHOR);
-        this.anchorPanel = panel;
-    }
+    public void registerFilmPanels()
+    {}
 
     public void setEditor(IFormEditorHost editor)
     {

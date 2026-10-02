@@ -20,6 +20,7 @@ import mchorse.bbs_mod.ui.framework.elements.input.text.UITextarea;
 import mchorse.bbs_mod.ui.framework.elements.input.text.UITextbox;
 import mchorse.bbs_mod.ui.framework.elements.overlay.UIOverlayPanel;
 import mchorse.bbs_mod.ui.utils.UI;
+import mchorse.bbs_mod.ui.utils.UIConstants;
 import mchorse.bbs_mod.ui.utils.context.ContextAction;
 import mchorse.bbs_mod.ui.utils.icons.Icons;
 import mchorse.bbs_mod.utils.colors.Colors;
@@ -51,7 +52,7 @@ import java.util.function.Consumer;
 
 public class UIUnifiedPickOverlayPanel extends UIOverlayPanel
 {
-    private static final int PADDING = 6;
+    private static final int PADDING = UIConstants.SCROLL_PADDING;
     private static final int GAP = 6;
     private static final int HEADER_HEIGHT = 20;
     private static final int HOTBAR_HEIGHT = 24;
@@ -296,7 +297,7 @@ public class UIUnifiedPickOverlayPanel extends UIOverlayPanel
 
         if (mode == PickerMode.ITEM)
         {
-            UIElement fields = UI.column(5, 6, this.itemName, this.itemCount);
+            UIElement fields = UI.column(5, UIConstants.SCROLL_PADDING, this.itemName, this.itemCount);
 
             fields.relative(this.itemPanel).y(1F).w(0.5F, -GAP).anchorY(1F);
             this.hotbar.relative(this.itemPanel).x(0.5F, GAP).y(1F, -HOTBAR_HEIGHT).w(0.5F, -GAP).h(HOTBAR_HEIGHT);

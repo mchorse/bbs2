@@ -25,17 +25,12 @@ import mchorse.bbs_mod.utils.colors.Colors;
 import java.util.List;
 import java.util.function.Supplier;
 
-/**
- * Blender-like splash screen for data editor panels (film editor, particle
- * editor). It shows the mod's logo, version, useful links, and data that was
- * recently opened in the panel's editor.
- */
 public class UISplashScreen extends UICardScreen
 {
     private static final Link BANNER = Link.assets("textures/banners/bg.png");
     private static final Link LOGO = Link.assets("textures/banners/logo.png");
 
-    private static final String TUTORIAL_URL = "https://www.youtube.com/watch?v=X7bTb7QI-V8";
+    private static final String TUTORIAL_URL = "https://www.youtube.com/watch?v=69MLxvALupg";
     private static final String WIKI_URL = "https://github.com/mchorse/bbs-mod-wiki/wiki/";
     private static final String YOUTUBE_URL = "https://www.youtube.com/@McHorsesCreations";
     private static final String PATREON_URL = "https://patreon.com/McHorse/";

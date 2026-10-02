@@ -27,7 +27,6 @@ import mchorse.bbs_mod.forms.renderers.ModelFormRenderer;
 import mchorse.bbs_mod.forms.renderers.utils.MatrixCache;
 import mchorse.bbs_mod.graphics.window.Window;
 import mchorse.bbs_mod.ui.Keys;
-import mchorse.bbs_mod.ui.film.replays.UIFilmFormEditor;
 import mchorse.bbs_mod.ui.framework.UIContext;
 import mchorse.bbs_mod.ui.utils.Area;
 import mchorse.bbs_mod.ui.utils.keys.KeyAction;
@@ -605,7 +604,7 @@ public class OrbitFilmCameraController implements ICameraController
              * applied UNCONDITIONALLY: the earlier version nested it inside the anchor-bone lookup,
              * so a form whose model exposes no resolvable anchor bone framed its un-shifted world
              * position instead of where the anchor (static or a track) moved it. */
-            Anchor v = form.anchor.get();
+            Anchor v = BaseFilmController.getAnchor(entity);
             Matrix4f composite = BaseFilmController.getMatrixForRenderWithRotation(entity, 0D, 0D, 0D, transition);
             Pair<Matrix4f, Float> totalMatrix = BaseFilmController.getTotalMatrix(this.controller.getEntities(), v, composite, 0D, 0D, 0D, transition, 0);
 
@@ -673,12 +672,7 @@ public class OrbitFilmCameraController implements ICameraController
 
                 replay.applyAnimation(form, this.controller.panel.getCursor() + delta);
 
-                UIFilmFormEditor editor = this.controller.panel.getActiveFormEditor();
-
-                if (editor != null)
-                {
-                    editor.holdEditedGizmoPose();
-                }
+                this.controller.panel.parameters.holdEditedGizmoPose();
 
                 return;
             }

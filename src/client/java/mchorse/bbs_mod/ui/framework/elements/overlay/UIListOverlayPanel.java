@@ -8,6 +8,7 @@ import mchorse.bbs_mod.ui.framework.elements.input.list.UIStringList;
 import java.util.Collection;
 import java.util.List;
 import java.util.function.Consumer;
+import mchorse.bbs_mod.ui.utils.UIConstants;
 
 public class UIListOverlayPanel extends UIOverlayPanel
 {
@@ -31,7 +32,7 @@ public class UIListOverlayPanel extends UIOverlayPanel
                 this.callback.accept(l);
             }
         }));
-        this.list.relative(this.content).xy(6, 6).w(1F, -12).h(1F, -6);
+        this.list.relative(this.content).xy(UIConstants.SCROLL_PADDING, UIConstants.SCROLL_PADDING).w(1F, -UIConstants.SCROLL_PADDING * 2).h(1F, -UIConstants.SCROLL_PADDING * 2);
 
         this.content.add(this.list);
     }

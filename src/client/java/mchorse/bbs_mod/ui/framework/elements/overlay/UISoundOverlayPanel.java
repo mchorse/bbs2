@@ -91,6 +91,7 @@ public class UISoundOverlayPanel extends UIStringOverlayPanel
 
         UIStringList soundList = (UIStringList) this.strings.list;
 
+        soundList.background();
         soundList.displayNames((sound) ->
         {
             String display = this.likeManager.getDisplayName(sound);
@@ -107,7 +108,7 @@ public class UISoundOverlayPanel extends UIStringOverlayPanel
 
         this.player = new UIAudioPlayer();
         this.content.add(this.player);
-        this.player.relative(this.content).x(6).w(1F, -12).h(PLAYER_HEIGHT).y(0);
+        this.player.relative(this.content).xy(UIConstants.SCROLL_PADDING, UIConstants.SCROLL_PADDING).w(1F, -UIConstants.SCROLL_PADDING * 2).h(PLAYER_HEIGHT);
 
         this.vanillaSoundList = new UIVanillaSoundList((list) ->
         {
@@ -128,8 +129,9 @@ public class UISoundOverlayPanel extends UIStringOverlayPanel
             this.refreshLikedList();
         });
 
+        this.vanillaSoundList.background();
         this.vanillaSounds = new UISearchList<>(this.vanillaSoundList);
-        this.vanillaSounds.label(UIKeys.GENERAL_SEARCH).full(this.content).x(6).w(1F, -12);
+        this.vanillaSounds.label(UIKeys.GENERAL_SEARCH).relative(this.content).xy(UIConstants.SCROLL_PADDING, UIConstants.SCROLL_PADDING).w(1F, -UIConstants.SCROLL_PADDING * 2).h(1F, -UIConstants.SCROLL_PADDING * 2);
         this.vanillaSounds.setVisible(false);
         this.content.add(this.vanillaSounds);
 
@@ -145,14 +147,15 @@ public class UISoundOverlayPanel extends UIStringOverlayPanel
             this.likeManager.setSoundLiked(sound.getPath(), sound.getDisplayName(), false);
             this.refreshLikedList();
         });
+        this.likedSoundList.background();
         this.likedSounds = new UISearchList<>(this.likedSoundList);
-        this.likedSounds.label(UIKeys.GENERAL_SEARCH).full(this.content).x(6).w(1F, -12);
+        this.likedSounds.label(UIKeys.GENERAL_SEARCH).relative(this.content).xy(UIConstants.SCROLL_PADDING, UIConstants.SCROLL_PADDING).w(1F, -UIConstants.SCROLL_PADDING * 2).h(1F, -UIConstants.SCROLL_PADDING * 2);
         this.likedSounds.setVisible(false);
         this.content.add(this.likedSounds);
 
-        this.strings.y(PLAYER_HEIGHT).h(1F, -PLAYER_HEIGHT);
-        this.vanillaSounds.y(PLAYER_HEIGHT).h(1F, -PLAYER_HEIGHT);
-        this.likedSounds.y(PLAYER_HEIGHT).h(1F, -PLAYER_HEIGHT);
+        this.strings.y(PLAYER_HEIGHT + UIConstants.SCROLL_PADDING * 2).h(1F, -PLAYER_HEIGHT - UIConstants.SCROLL_PADDING * 3);
+        this.vanillaSounds.y(PLAYER_HEIGHT + UIConstants.SCROLL_PADDING * 2).h(1F, -PLAYER_HEIGHT - UIConstants.SCROLL_PADDING * 3);
+        this.likedSounds.y(PLAYER_HEIGHT + UIConstants.SCROLL_PADDING * 2).h(1F, -PLAYER_HEIGHT - UIConstants.SCROLL_PADDING * 3);
 
         this.folderButton = new UIIcon(Icons.FOLDER, (b) -> this.switchToMode(ViewMode.FOLDER));
         this.folderButton.tooltip(UIKeys.OVERLAYS_SOUNDS_FOLDER_MODE);
