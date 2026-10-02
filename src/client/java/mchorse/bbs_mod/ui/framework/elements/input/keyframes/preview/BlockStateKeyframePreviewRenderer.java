@@ -2,8 +2,8 @@ package mchorse.bbs_mod.ui.framework.elements.input.keyframes.preview;
 
 import mchorse.bbs_mod.ui.forms.editors.panels.widgets.UIBlockStateEditor;
 import mchorse.bbs_mod.ui.framework.UIContext;
-import net.minecraft.block.BlockState;
-import net.minecraft.item.Items;
+import net.minecraft.world.item.Items;
+import net.minecraft.world.level.block.state.BlockState;
 
 public class BlockStateKeyframePreviewRenderer implements IKeyframePreviewRenderer<BlockState>
 {

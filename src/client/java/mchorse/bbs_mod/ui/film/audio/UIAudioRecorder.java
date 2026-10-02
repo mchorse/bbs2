@@ -20,7 +20,7 @@ import mchorse.bbs_mod.utils.clips.Clips;
 import mchorse.bbs_mod.utils.colors.Colors;
 import mchorse.bbs_mod.utils.interps.Interpolations;
 import mchorse.bbs_mod.utils.interps.Lerps;
-import net.minecraft.client.MinecraftClient;
+import net.minecraft.client.Minecraft;
 import org.lwjgl.glfw.GLFW;
 
 import java.io.File;
@@ -151,7 +151,7 @@ public class UIAudioRecorder extends UIElement
     public static void record(UIContext context, Consumer<Wave> onWave, Runnable onStart, Consumer<Boolean> onEnd)
     {
         OpenALRecorder recorder = new OpenALRecorder(UIAudioRecordingOverlayPanel.currentDevice, (wave) ->
-            MinecraftClient.getInstance().execute(() ->
+            Minecraft.getInstance().execute(() ->
             {
                 if (onWave != null)
                 {

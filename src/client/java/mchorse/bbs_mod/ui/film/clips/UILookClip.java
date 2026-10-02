@@ -14,12 +14,12 @@ import mchorse.bbs_mod.ui.film.utils.UIFieldBinding;
 import mchorse.bbs_mod.ui.utils.context.ContextMenuManager;
 import mchorse.bbs_mod.ui.utils.icons.Icons;
 import mchorse.bbs_mod.utils.RayTracing;
-import net.minecraft.client.MinecraftClient;
-import net.minecraft.util.hit.BlockHitResult;
-import net.minecraft.util.hit.HitResult;
-import net.minecraft.util.math.BlockPos;
-import net.minecraft.util.math.Vec3d;
-import net.minecraft.world.World;
+import net.minecraft.client.Minecraft;
+import net.minecraft.core.BlockPos;
+import net.minecraft.world.level.Level;
+import net.minecraft.world.phys.BlockHitResult;
+import net.minecraft.world.phys.HitResult;
+import net.minecraft.world.phys.Vec3;
 import org.joml.Vector3f;
 
 public class UILookClip extends UIClip<LookClip>
@@ -67,7 +67,7 @@ public class UILookClip extends UIClip<LookClip>
     private void rayTrace(boolean center, float u, float v)
     {
         Camera camera = this.editor.getCamera();
-        World world = MinecraftClient.getInstance().world;
+        Level world = Minecraft.getInstance().level;
 
         Vector3f direction = camera.getMouseDirectionNormalized(2F * u - 1F, 1F - 2F * v);
         HitResult result = RayTracing.rayTraceEntity(world, RayTracing.fromVector3d(camera.position), RayTracing.fromVector3f(direction), 128);
@@ -84,7 +84,7 @@ public class UILookClip extends UIClip<LookClip>
         }
         else if (!center && result != null && result.getType() != HitResult.Type.MISS)
         {
-            Vec3d vec = result.getPos();
+            Vec3 vec = result.getLocation();
 
             UIFieldBinding.set(this.editor, this.clip.x, vec.x - relative.x);
             UIFieldBinding.set(this.editor, this.clip.y, vec.y - relative.y);

@@ -1,6 +1,11 @@
 package mchorse.bbs_mod.film;
 
 import com.mojang.blaze3d.systems.RenderSystem;
+import com.mojang.blaze3d.vertex.BufferBuilder;
+import com.mojang.blaze3d.vertex.DefaultVertexFormat;
+import com.mojang.blaze3d.vertex.PoseStack;
+import com.mojang.blaze3d.vertex.Tesselator;
+import com.mojang.blaze3d.vertex.VertexFormat;
 import mchorse.bbs_mod.BBSModClient;
 import mchorse.bbs_mod.camera.data.Point;
 import mchorse.bbs_mod.film.replays.Replay;
@@ -10,14 +15,9 @@ import mchorse.bbs_mod.ui.framework.UIScreen;
 import mchorse.bbs_mod.utils.colors.Colors;
 import mchorse.bbs_mod.utils.keyframes.KeyframeChannel;
 import net.fabricmc.fabric.api.client.rendering.v1.WorldRenderContext;
-import net.minecraft.client.MinecraftClient;
-import net.minecraft.client.render.BufferBuilder;
-import net.minecraft.client.render.Camera;
-import net.minecraft.client.render.GameRenderer;
-import net.minecraft.client.render.Tessellator;
-import net.minecraft.client.render.VertexFormat;
-import net.minecraft.client.render.VertexFormats;
-import net.minecraft.client.util.math.MatrixStack;
+import net.minecraft.client.Camera;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.renderer.GameRenderer;
 import org.joml.Matrix4f;
 import org.joml.Vector3d;
 
@@ -33,9 +33,9 @@ public class ReplayTrajectory
 
     public static void render(WorldRenderContext context)
     {
-        MinecraftClient mc = MinecraftClient.getInstance();
+        Minecraft mc = Minecraft.getInstance();
 
-        if (mc.world == null || !mc.getDebugHud().shouldShowDebugHud() || mc.currentScreen instanceof UIScreen)
+        if (mc.level == null || !mc.getDebugOverlay().showDebugScreen() || mc.screen instanceof UIScreen)
         {
             return;
         }
@@ -48,18 +48,18 @@ public class ReplayTrajectory
         }
 
         Camera camera = context.camera();
-        MatrixStack stack = context.matrixStack();
-        double cx = camera.getPos().x;
-        double cy = camera.getPos().y;
-        double cz = camera.getPos().z;
-        Matrix4f matrix = stack.peek().getPositionMatrix();
+        PoseStack stack = context.matrixStack();
+        double cx = camera.getPosition().x;
+        double cy = camera.getPosition().y;
+        double cz = camera.getPosition().z;
+        Matrix4f matrix = stack.last().pose();
 
-        BufferBuilder builder = Tessellator.getInstance().getBuffer();
+        BufferBuilder builder = Tesselator.getInstance().getBuilder();
 
-        RenderSystem.setShader(GameRenderer::getPositionColorProgram);
+        RenderSystem.setShader(GameRenderer::getPositionColorShader);
         RenderSystem.disableDepthTest();
 
-        builder.begin(VertexFormat.DrawMode.DEBUG_LINES, VertexFormats.POSITION_COLOR);
+        builder.begin(VertexFormat.Mode.DEBUG_LINES, DefaultVertexFormat.POSITION_COLOR);
 
         int index = 0;
 
@@ -114,8 +114,8 @@ public class ReplayTrajectory
         {
             sample(replay, tick, relative, halfHeight, POINT_B).sub(cx, cy, cz);
 
-            builder.vertex(matrix, (float) POINT_A.x, (float) POINT_A.y, (float) POINT_A.z).color(r, g, b, 1F).next();
-            builder.vertex(matrix, (float) POINT_B.x, (float) POINT_B.y, (float) POINT_B.z).color(r, g, b, 1F).next();
+            builder.vertex(matrix, (float) POINT_A.x, (float) POINT_A.y, (float) POINT_A.z).color(r, g, b, 1F).endVertex();
+            builder.vertex(matrix, (float) POINT_B.x, (float) POINT_B.y, (float) POINT_B.z).color(r, g, b, 1F).endVertex();
 
             POINT_A.set(POINT_B);
         }

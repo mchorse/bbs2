@@ -8,8 +8,8 @@ import mchorse.bbs_mod.settings.values.numeric.ValueBoolean;
 import mchorse.bbs_mod.settings.values.numeric.ValueDouble;
 import mchorse.bbs_mod.settings.values.numeric.ValueFloat;
 import mchorse.bbs_mod.utils.clips.Clip;
-import net.minecraft.entity.ItemEntity;
-import net.minecraft.entity.LivingEntity;
+import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.entity.item.ItemEntity;
 
 public class ItemDropActionClip extends ItemActionClip
 {
@@ -52,17 +52,17 @@ public class ItemDropActionClip extends ItemActionClip
         this.applyPositionRotation(player, film, replay, tick);
 
         Point offset = film == null ? Point.ZERO : film.relativeCoordinates.get();
-        double x = this.relative.get() ? this.posX.get() + player.getPos().x : this.posX.get() + offset.x;
-        double y = this.relative.get() ? this.posY.get() + player.getPos().y : this.posY.get() + offset.y;
-        double z = this.relative.get() ? this.posZ.get() + player.getPos().z : this.posZ.get() + offset.z;
+        double x = this.relative.get() ? this.posX.get() + player.position().x : this.posX.get() + offset.x;
+        double y = this.relative.get() ? this.posY.get() + player.position().y : this.posY.get() + offset.y;
+        double z = this.relative.get() ? this.posZ.get() + player.position().z : this.posZ.get() + offset.z;
         ItemEntity entity = new ItemEntity(
-            player.getServerWorld(),
+            player.level(),
             x, y, z, this.itemStack.get().copy(),
             this.velocityX.get(), this.velocityY.get(), this.velocityZ.get()
         );
 
-        entity.setToDefaultPickupDelay();
-        player.getWorld().spawnEntity(entity);
+        entity.setDefaultPickUpDelay();
+        player.level().addFreshEntity(entity);
     }
 
     @Override

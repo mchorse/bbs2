@@ -7,9 +7,11 @@ import mchorse.bbs_mod.film.Film;
 import mchorse.bbs_mod.film.replays.Replay;
 import mchorse.bbs_mod.settings.values.numeric.ValueBoolean;
 import mchorse.bbs_mod.utils.clips.Clip;
-import net.minecraft.entity.LivingEntity;
-import net.minecraft.util.Hand;
-import net.minecraft.util.hit.BlockHitResult;
+import net.minecraft.world.InteractionHand;
+import net.minecraft.world.InteractionResult;
+import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.phys.BlockHitResult;
 
 public class InteractBlockActionClip extends ActionClip
 {
@@ -39,7 +41,14 @@ public class InteractBlockActionClip extends ActionClip
 
         BlockHitResult result = this.hit.getHitResult(film);
 
-        player.getWorld().getBlockState(result.getBlockPos()).onUse(player.getWorld(), player, this.hand.get() ? Hand.MAIN_HAND : Hand.OFF_HAND, result);
+        InteractionHand hand = this.hand.get() ? InteractionHand.MAIN_HAND : InteractionHand.OFF_HAND;
+        BlockState state = player.level().getBlockState(result.getBlockPos());
+        InteractionResult interaction = state.useItemOn(player.getItemInHand(hand), player.level(), player, hand, result);
+
+        if (interaction instanceof InteractionResult.TryEmptyHandInteraction && hand == InteractionHand.MAIN_HAND)
+        {
+            state.useWithoutItem(player.level(), player, result);
+        }
     }
 
     @Override

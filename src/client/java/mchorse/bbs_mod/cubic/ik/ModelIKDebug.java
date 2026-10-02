@@ -1,6 +1,12 @@
 package mchorse.bbs_mod.cubic.ik;
 
 import com.mojang.blaze3d.systems.RenderSystem;
+import com.mojang.blaze3d.vertex.BufferBuilder;
+import com.mojang.blaze3d.vertex.DefaultVertexFormat;
+import com.mojang.blaze3d.vertex.PoseStack;
+import com.mojang.blaze3d.vertex.Tesselator;
+import com.mojang.blaze3d.vertex.VertexFormat;
+import com.mojang.math.Axis;
 import mchorse.bbs_mod.cubic.IModel;
 import mchorse.bbs_mod.cubic.model.bobj.BOBJModel;
 import mchorse.bbs_mod.cubic.render.CubicRenderer.PivotFrame;
@@ -11,13 +17,7 @@ import mchorse.bbs_mod.graphics.Draw;
 import mchorse.bbs_mod.graphics.UnitSphere;
 import mchorse.bbs_mod.ui.framework.elements.utils.StencilMap;
 import mchorse.bbs_mod.utils.MathUtils;
-import net.minecraft.client.render.BufferBuilder;
-import net.minecraft.client.render.GameRenderer;
-import net.minecraft.client.render.Tessellator;
-import net.minecraft.client.render.VertexFormat;
-import net.minecraft.client.render.VertexFormats;
-import net.minecraft.client.util.math.MatrixStack;
-import net.minecraft.util.math.RotationAxis;
+import net.minecraft.client.renderer.GameRenderer;
 import org.joml.Matrix4f;
 import org.joml.Vector3f;
 
@@ -55,7 +55,7 @@ public final class ModelIKDebug
     private ModelIKDebug()
     {}
 
-    public static void render(MatrixStack stack, IModel model, MapType ikData, String selectedTip)
+    public static void render(PoseStack stack, IModel model, MapType ikData, String selectedTip)
     {
         if (!enabled || model == null || ikData == null)
         {
@@ -74,13 +74,13 @@ public final class ModelIKDebug
         RenderSystem.disableDepthTest();
         RenderSystem.disableCull();
         RenderSystem.enableBlend();
-        RenderSystem.setShader(GameRenderer::getPositionColorProgram);
+        RenderSystem.setShader(GameRenderer::getPositionColorShader);
 
-        stack.push();
+        stack.pushPose();
 
         if (model instanceof BOBJModel)
         {
-            stack.multiply(RotationAxis.POSITIVE_Y.rotation(MathUtils.PI));
+            stack.mulPose(Axis.YP.rotation(MathUtils.PI));
         }
 
         boolean controllersOnly = !editing;
@@ -90,7 +90,7 @@ public final class ModelIKDebug
             drawChain(stack, frames, chain, selectedTip, controllersOnly);
         }
 
-        stack.pop();
+        stack.popPose();
 
         RenderSystem.enableCull();
         RenderSystem.enableDepthTest();
@@ -117,7 +117,7 @@ public final class ModelIKDebug
         return frames;
     }
 
-    public static void renderStencil(MatrixStack stack, IModel model, MapType ikData, StencilMap stencilMap, Form form)
+    public static void renderStencil(PoseStack stack, IModel model, MapType ikData, StencilMap stencilMap, Form form)
     {
         if (!enabled || model == null || ikData == null || stencilMap == null)
         {
@@ -135,11 +135,11 @@ public final class ModelIKDebug
 
         RenderSystem.disableDepthTest();
 
-        stack.push();
+        stack.pushPose();
 
         if (model instanceof BOBJModel)
         {
-            stack.multiply(RotationAxis.POSITIVE_Y.rotation(MathUtils.PI));
+            stack.mulPose(Axis.YP.rotation(MathUtils.PI));
         }
 
         for (ModelIKCache.CompiledChain chain : compiled.chains())
@@ -163,13 +163,13 @@ public final class ModelIKDebug
             }
         }
 
-        stack.pop();
+        stack.popPose();
 
         RenderSystem.enableDepthTest();
     }
 
     /** Draws one pickable sphere in the next stencil id's colour and claims it for {@code bone}, so a click selects that bone. */
-    private static void pickMarker(MatrixStack stack, StencilMap stencilMap, Form form, Vector3f p, float s, String bone)
+    private static void pickMarker(PoseStack stack, StencilMap stencilMap, Form form, Vector3f p, float s, String bone)
     {
         int id = stencilMap.objectIndex;
 
@@ -209,7 +209,7 @@ public final class ModelIKDebug
         return total / (n - 1);
     }
 
-    private static void drawChain(MatrixStack stack, Map<String, PivotFrame> frames, ModelIKCache.CompiledChain chain, String selectedTip, boolean controllersOnly)
+    private static void drawChain(PoseStack stack, Map<String, PivotFrame> frames, ModelIKCache.CompiledChain chain, String selectedTip, boolean controllersOnly)
     {
         List<String> ids = chain.chainRootToEffector();
         int n = ids.size();
@@ -248,10 +248,10 @@ public final class ModelIKDebug
         float a = sel ? 1F : 0.4F;
         if (!controllersOnly)
         {
-            Matrix4f matrix = stack.peek().getPositionMatrix();
+            Matrix4f matrix = stack.last().pose();
 
-            BufferBuilder lines = Tessellator.getInstance().getBuffer();
-            lines.begin(VertexFormat.DrawMode.DEBUG_LINES, VertexFormats.POSITION_COLOR);
+            BufferBuilder lines = Tesselator.getInstance().getBuilder();
+            lines.begin(VertexFormat.Mode.DEBUG_LINES, DefaultVertexFormat.POSITION_COLOR);
 
             for (int i = 0; i < n - 1; i++)
             {
@@ -285,7 +285,7 @@ public final class ModelIKDebug
         }
     }
 
-    private static void orb(MatrixStack stack, Vector3f p, float radius, float[] col, float a)
+    private static void orb(PoseStack stack, Vector3f p, float radius, float[] col, float a)
     {
         UnitSphere.draw(stack, p.x, p.y, p.z, radius, col[0], col[1], col[2], a);
     }
@@ -299,7 +299,7 @@ public final class ModelIKDebug
 
     private static void addLine(BufferBuilder builder, Matrix4f matrix, Vector3f p1, Vector3f p2, float[] col, float a)
     {
-        builder.vertex(matrix, p1.x, p1.y, p1.z).color(col[0], col[1], col[2], a).next();
-        builder.vertex(matrix, p2.x, p2.y, p2.z).color(col[0], col[1], col[2], a).next();
+        builder.vertex(matrix, p1.x, p1.y, p1.z).color(col[0], col[1], col[2], a).endVertex();
+        builder.vertex(matrix, p2.x, p2.y, p2.z).color(col[0], col[1], col[2], a).endVertex();
     }
 }

@@ -2,21 +2,21 @@ package mchorse.bbs_mod.forms.structure;
 
 import net.fabricmc.api.EnvType;
 import net.fabricmc.api.Environment;
-import net.minecraft.block.BlockState;
-import net.minecraft.block.Blocks;
-import net.minecraft.block.entity.BlockEntity;
-import net.minecraft.client.render.LightmapTextureManager;
-import net.minecraft.fluid.FluidState;
-import net.minecraft.util.math.BlockPos;
-import net.minecraft.util.math.Direction;
-import net.minecraft.world.BlockRenderView;
-import net.minecraft.world.LightType;
-import net.minecraft.world.biome.Biome;
-import net.minecraft.world.biome.ColorResolver;
-import net.minecraft.world.chunk.light.LightingProvider;
+import net.minecraft.client.renderer.LightTexture;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
+import net.minecraft.world.level.BlockAndTintGetter;
+import net.minecraft.world.level.ColorResolver;
+import net.minecraft.world.level.LightLayer;
+import net.minecraft.world.level.biome.Biome;
+import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.entity.BlockEntity;
+import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.level.lighting.LevelLightEngine;
+import net.minecraft.world.level.material.FluidState;
 
 @Environment(EnvType.CLIENT)
-public class FakeBlockRenderView implements BlockRenderView
+public class FakeBlockRenderView implements BlockAndTintGetter
 {
     private StructureData data;
 
@@ -38,8 +38,8 @@ public class FakeBlockRenderView implements BlockRenderView
 
     public void setLight(int packedLight)
     {
-        this.blockLight = LightmapTextureManager.getBlockLightCoordinates(packedLight);
-        this.skyLight = LightmapTextureManager.getSkyLightCoordinates(packedLight);
+        this.blockLight = LightTexture.block(packedLight);
+        this.skyLight = LightTexture.sky(packedLight);
     }
 
     @Override
@@ -53,16 +53,16 @@ public class FakeBlockRenderView implements BlockRenderView
     {
         if (this.data == null)
         {
-            return Blocks.AIR.getDefaultState();
+            return Blocks.AIR.defaultBlockState();
         }
 
-        BlockState state = this.data.blocks.get(pos.toImmutable());
+        BlockState state = this.data.blocks.get(pos.immutable());
 
         /* C&B blocks look solid but have an empty shape without a real BE.
          * Neighbor cull and AO must see air or faces go missing / turn dark. */
         if (state == null || ChiseledStructureMesher.isChiseled(state))
         {
-            return Blocks.AIR.getDefaultState();
+            return Blocks.AIR.defaultBlockState();
         }
 
         return state;
@@ -75,7 +75,7 @@ public class FakeBlockRenderView implements BlockRenderView
     }
 
     @Override
-    public float getBrightness(Direction direction, boolean shaded)
+    public float getShade(Direction direction, boolean shaded)
     {
         if (!shaded)
         {
@@ -97,25 +97,25 @@ public class FakeBlockRenderView implements BlockRenderView
     }
 
     @Override
-    public LightingProvider getLightingProvider()
+    public LevelLightEngine getLightEngine()
     {
         return null;
     }
 
     @Override
-    public int getColor(BlockPos pos, ColorResolver resolver)
+    public int getBlockTint(BlockPos pos, ColorResolver resolver)
     {
         return this.biome != null ? resolver.getColor(this.biome, pos.getX(), pos.getZ()) : 0xFFFFFFFF;
     }
 
     @Override
-    public int getLightLevel(LightType type, BlockPos pos)
+    public int getBrightness(LightLayer type, BlockPos pos)
     {
-        return type == LightType.SKY ? this.skyLight : this.blockLight;
+        return type == LightLayer.SKY ? this.skyLight : this.blockLight;
     }
 
     @Override
-    public int getBaseLightLevel(BlockPos pos, int ambientDarkness)
+    public int getRawBrightness(BlockPos pos, int ambientDarkness)
     {
         return 15;
     }
@@ -127,7 +127,7 @@ public class FakeBlockRenderView implements BlockRenderView
     }
 
     @Override
-    public int getBottomY()
+    public int getMinBuildHeight()
     {
         return -64;
     }

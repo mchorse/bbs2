@@ -5,9 +5,8 @@ import mchorse.bbs_mod.graphics.texture.Texture;
 import mchorse.bbs_mod.graphics.texture.TextureFilter;
 import mchorse.bbs_mod.resources.Link;
 import mchorse.bbs_mod.utils.CollectionUtils;
-import net.minecraft.client.texture.AbstractTexture;
-import net.minecraft.resource.ResourceManager;
-
+import net.minecraft.client.renderer.texture.AbstractTexture;
+import net.minecraft.server.packs.resources.ResourceManager;
 import java.io.IOException;
 
 public class IrisTextureWrapper extends AbstractTexture
@@ -33,13 +32,13 @@ public class IrisTextureWrapper extends AbstractTexture
     {}
 
     @Override
-    public int getGlId()
+    public int getId()
     {
         Texture texture = BBSModClient.getTextures().getTexture(this.texture, TextureFilter.NEAREST, true);
 
         if (texture == null || texture == BBSModClient.getTextures().getError())
         {
-            return this.fallback == null ? -1 : this.fallback.getGlId();
+            return this.fallback == null ? -1 : this.fallback.getId();
         }
 
         if (this.index >= 0 && texture.getParent() != null)

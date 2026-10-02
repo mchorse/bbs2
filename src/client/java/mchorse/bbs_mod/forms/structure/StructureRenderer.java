@@ -5,41 +5,40 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
-
+import com.mojang.blaze3d.platform.NativeImage;
 import com.mojang.blaze3d.systems.RenderSystem;
+import com.mojang.blaze3d.vertex.BufferBuilder;
+import com.mojang.blaze3d.vertex.PoseStack;
+import com.mojang.blaze3d.vertex.VertexBuffer;
+import com.mojang.blaze3d.vertex.VertexConsumer;
 import mchorse.bbs_mod.client.BBSRendering;
 import mchorse.bbs_mod.forms.forms.StructureForm;
 import mchorse.bbs_mod.mixin.client.LightmapTextureManagerAccessor;
 import mchorse.bbs_mod.resources.Link;
 import net.fabricmc.api.EnvType;
 import net.fabricmc.api.Environment;
-import net.minecraft.block.BlockRenderType;
-import net.minecraft.block.BlockState;
-import net.minecraft.block.entity.BlockEntity;
-import net.minecraft.client.MinecraftClient;
-import net.minecraft.client.gl.ShaderProgram;
-import net.minecraft.client.gl.VertexBuffer;
-import net.minecraft.client.render.BufferBuilder;
-import net.minecraft.client.render.LightmapTextureManager;
-import net.minecraft.client.render.RenderLayer;
-import net.minecraft.client.render.RenderLayers;
-import net.minecraft.client.render.VertexConsumer;
-import net.minecraft.client.render.VertexConsumerProvider;
-import net.minecraft.client.render.block.BlockRenderManager;
-import net.minecraft.client.render.block.entity.BlockEntityRenderDispatcher;
-import net.minecraft.client.render.block.entity.BlockEntityRenderer;
-import net.minecraft.client.texture.NativeImage;
-import net.minecraft.client.util.math.MatrixStack;
-import net.minecraft.fluid.FluidState;
-import net.minecraft.nbt.NbtCompound;
-import net.minecraft.registry.Registry;
-import net.minecraft.registry.RegistryKeys;
-import net.minecraft.util.Identifier;
-import net.minecraft.util.math.BlockPos;
-import net.minecraft.util.math.MathHelper;
-import net.minecraft.util.math.Vec3i;
-import net.minecraft.util.math.random.Random;
-import net.minecraft.world.biome.Biome;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.renderer.ItemBlockRenderTypes;
+import net.minecraft.client.renderer.LightTexture;
+import net.minecraft.client.renderer.MultiBufferSource;
+import net.minecraft.client.renderer.RenderType;
+import net.minecraft.client.renderer.ShaderInstance;
+import net.minecraft.client.renderer.block.BlockRenderDispatcher;
+import net.minecraft.client.renderer.blockentity.BlockEntityRenderDispatcher;
+import net.minecraft.client.renderer.blockentity.BlockEntityRenderer;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.Registry;
+import net.minecraft.core.Vec3i;
+import net.minecraft.core.registries.Registries;
+import net.minecraft.nbt.CompoundTag;
+import net.minecraft.resources.Identifier;
+import net.minecraft.util.Mth;
+import net.minecraft.util.RandomSource;
+import net.minecraft.world.level.biome.Biome;
+import net.minecraft.world.level.block.RenderShape;
+import net.minecraft.world.level.block.entity.BlockEntity;
+import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.level.material.FluidState;
 import org.joml.Matrix4f;
 import org.lwjgl.opengl.GL20;
 import org.lwjgl.opengl.GL30;
@@ -58,8 +57,8 @@ public class StructureRenderer
     public long lastModified;
 
     private final Map<BlockPos, BlockEntity> blockEntities = new LinkedHashMap<>();
-    private final Map<RenderLayer, VertexBuffer> bakedLayers = new LinkedHashMap<>();
-    private final Random random = Random.create();
+    private final Map<RenderType, VertexBuffer> bakedLayers = new LinkedHashMap<>();
+    private final RandomSource random = RandomSource.create();
     private Link bakedBiome;
     private boolean baked;
 
@@ -73,12 +72,12 @@ public class StructureRenderer
         this.status = StructureStatus.LOADED;
     }
 
-    public void render(MatrixStack matrices, StructureForm form, int light)
+    public void render(PoseStack matrices, StructureForm form, int light)
     {
         this.render(matrices, form, light, null);
     }
 
-    public void render(MatrixStack matrices, StructureForm form, int light, Runnable afterLayerStart)
+    public void render(PoseStack matrices, StructureForm form, int light, Runnable afterLayerStart)
     {
         if (this.status != StructureStatus.LOADED || this.data == null)
         {
@@ -104,16 +103,16 @@ public class StructureRenderer
 
         try
         {
-            Matrix4f modelView = new Matrix4f(RenderSystem.getModelViewMatrix()).mul(matrices.peek().getPositionMatrix());
+            Matrix4f modelView = new Matrix4f(RenderSystem.getModelViewMatrix()).mul(matrices.last().pose());
             Matrix4f projection = RenderSystem.getProjectionMatrix();
 
-            for (Map.Entry<RenderLayer, VertexBuffer> entry : this.bakedLayers.entrySet())
+            for (Map.Entry<RenderType, VertexBuffer> entry : this.bakedLayers.entrySet())
             {
-                RenderLayer layer = entry.getKey();
+                RenderType layer = entry.getKey();
                 VertexBuffer buffer = entry.getValue();
-                ShaderProgram shader;
+                ShaderInstance shader;
 
-                layer.startDrawing();
+                layer.setupRenderState();
 
                 if (afterLayerStart != null)
                 {
@@ -129,7 +128,7 @@ public class StructureRenderer
                     try
                     {
                         this.bindDrawLight(light, shaders);
-                        buffer.draw(modelView, projection, shader);
+                        buffer.drawWithShader(modelView, projection, shader);
                     }
                     finally
                     {
@@ -138,7 +137,7 @@ public class StructureRenderer
                     }
                 }
 
-                layer.endDrawing();
+                layer.clearRenderState();
             }
         }
         finally
@@ -147,7 +146,7 @@ public class StructureRenderer
         }
     }
 
-    public void renderTEs(MatrixStack matrices, VertexConsumerProvider consumers, StructureForm form, float tickDelta, int light, int overlay)
+    public void renderTEs(PoseStack matrices, MultiBufferSource consumers, StructureForm form, float tickDelta, int light, int overlay)
     {
         if (renderTimes >= 10 || this.data == null || this.data.blockEntities.isEmpty())
         {
@@ -158,13 +157,13 @@ public class StructureRenderer
 
         try
         {
-            MinecraftClient mc = MinecraftClient.getInstance();
+            Minecraft mc = Minecraft.getInstance();
 
-            if (mc.world == null)
+            if (mc.level == null)
             {
                 for (BlockEntity te : this.blockEntities.values())
                 {
-                    te.setWorld(null);
+                    te.setLevel(null);
                 }
 
                 return;
@@ -174,7 +173,7 @@ public class StructureRenderer
             int d = this.size.getZ();
             BlockEntityRenderDispatcher dispatcher = mc.getBlockEntityRenderDispatcher();
 
-            for (Map.Entry<BlockPos, NbtCompound> entry : this.data.blockEntities.entrySet())
+            for (Map.Entry<BlockPos, CompoundTag> entry : this.data.blockEntities.entrySet())
             {
                 BlockPos pos = entry.getKey();
                 BlockState state = this.data.blocks.get(pos);
@@ -188,7 +187,7 @@ public class StructureRenderer
 
                 if (te == null)
                 {
-                    te = BlockEntity.createFromNbt(pos, state, entry.getValue());
+                    te = BlockEntity.loadStatic(pos, state, entry.getValue());
 
                     if (te == null)
                     {
@@ -198,19 +197,19 @@ public class StructureRenderer
                     this.blockEntities.put(pos, te);
                 }
 
-                BlockEntityRenderer<BlockEntity> renderer = dispatcher.get(te);
+                BlockEntityRenderer<BlockEntity> renderer = dispatcher.getRenderer(te);
 
                 if (renderer == null)
                 {
                     continue;
                 }
 
-                if (te.getWorld() != mc.world)
+                if (te.getLevel() != mc.level)
                 {
-                    te.setWorld(mc.world);
+                    te.setLevel(mc.level);
                 }
 
-                matrices.push();
+                matrices.pushPose();
                 matrices.translate(pos.getX() - w / 2.0, pos.getY(), pos.getZ() - d / 2.0);
 
                 try
@@ -220,7 +219,7 @@ public class StructureRenderer
                 catch (Exception ignored)
                 {}
 
-                matrices.pop();
+                matrices.popPose();
             }
         }
         finally
@@ -249,8 +248,8 @@ public class StructureRenderer
     {
         for (BlockEntity te : this.blockEntities.values())
         {
-            te.markRemoved();
-            te.setWorld(null);
+            te.setRemoved();
+            te.setLevel(null);
         }
 
         this.blockEntities.clear();
@@ -280,12 +279,12 @@ public class StructureRenderer
             return;
         }
 
-        this.world.setLight(LightmapTextureManager.MAX_LIGHT_COORDINATE);
+        this.world.setLight(LightTexture.FULL_BRIGHT);
         this.world.biome = resolveBiome(form);
 
-        BlockRenderManager dispatcher = MinecraftClient.getInstance().getBlockRenderManager();
-        Map<RenderLayer, BufferBuilder> builders = new LinkedHashMap<>();
-        MatrixStack matrices = new MatrixStack();
+        BlockRenderDispatcher dispatcher = Minecraft.getInstance().getBlockRenderer();
+        Map<RenderType, BufferBuilder> builders = new LinkedHashMap<>();
+        PoseStack matrices = new PoseStack();
         int w = this.size.getX();
         int d = this.size.getZ();
         int bufferSize = Math.max(786432, this.data.blocks.size() * 512);
@@ -298,16 +297,16 @@ public class StructureRenderer
             if (builder == null)
             {
                 builder = new BufferBuilder(bufferSize);
-                builder.begin(layer.getDrawMode(), layer.getVertexFormat());
+                builder.begin(layer.mode(), layer.format());
                 builders.put(layer, builder);
             }
 
             return builder;
         });
 
-        for (Map.Entry<RenderLayer, BufferBuilder> entry : builders.entrySet())
+        for (Map.Entry<RenderType, BufferBuilder> entry : builders.entrySet())
         {
-            BufferBuilder.BuiltBuffer built;
+            BufferBuilder.RenderedBuffer built;
 
             try
             {
@@ -353,18 +352,18 @@ public class StructureRenderer
 
     private void applyDrawLight(int light, boolean shaders)
     {
-        if (shaders || light == LightmapTextureManager.MAX_LIGHT_COORDINATE)
+        if (shaders || light == LightTexture.FULL_BRIGHT)
         {
             RenderSystem.setShaderColor(1F, 1F, 1F, 1F);
 
             return;
         }
 
-        NativeImage image = ((LightmapTextureManagerAccessor) MinecraftClient.getInstance().gameRenderer.getLightmapTextureManager()).bbs$getImage();
-        int block = MathHelper.clamp(LightmapTextureManager.getBlockLightCoordinates(light), 0, 15);
-        int sky = MathHelper.clamp(LightmapTextureManager.getSkyLightCoordinates(light), 0, 15);
-        int want = image.getColor(block, sky);
-        int full = image.getColor(15, 15);
+        NativeImage image = ((LightmapTextureManagerAccessor) Minecraft.getInstance().gameRenderer.lightTexture()).bbs$getImage();
+        int block = Mth.clamp(LightTexture.block(light), 0, 15);
+        int sky = Mth.clamp(LightTexture.sky(light), 0, 15);
+        int want = image.getPixelRGBA(block, sky);
+        int full = image.getPixelRGBA(15, 15);
         float wantR = (want & 255) / 255F;
         float wantG = (want >> 8 & 255) / 255F;
         float wantB = (want >> 16 & 255) / 255F;
@@ -397,7 +396,7 @@ public class StructureRenderer
         GL20.glEnableVertexAttribArray(LIGHTMAP_ATTRIBUTE);
     }
 
-    private void emitBlocks(MatrixStack matrices, BlockRenderManager dispatcher, LayerBuffer source)
+    private void emitBlocks(PoseStack matrices, BlockRenderDispatcher dispatcher, LayerBuffer source)
     {
         for (Map.Entry<BlockPos, BlockState> entry : this.data.blocks.entrySet())
         {
@@ -421,26 +420,26 @@ public class StructureRenderer
 
             if (!fluid.isEmpty())
             {
-                RenderLayer layer = RenderLayers.getFluidLayer(fluid);
+                RenderType layer = ItemBlockRenderTypes.getRenderLayer(fluid);
 
-                matrices.push();
+                matrices.pushPose();
                 matrices.translate(pos.getX() & ~15, pos.getY() & ~15, pos.getZ() & ~15);
-                dispatcher.renderFluid(pos, this.world, new MatrixVertexConsumer(source.get(layer), matrices.peek()), state, fluid);
-                matrices.pop();
+                dispatcher.renderLiquid(pos, this.world, new MatrixVertexConsumer(source.get(layer), matrices.last()), state, fluid);
+                matrices.popPose();
             }
 
-            if (state.getRenderType() == BlockRenderType.INVISIBLE)
+            if (state.getRenderShape() == RenderShape.INVISIBLE)
             {
                 continue;
             }
 
-            RenderLayer layer = RenderLayers.getBlockLayer(state);
+            RenderType layer = ItemBlockRenderTypes.getChunkRenderType(state);
             VertexConsumer consumer = source.get(layer);
 
-            matrices.push();
+            matrices.pushPose();
             matrices.translate(pos.getX(), pos.getY(), pos.getZ());
-            dispatcher.renderBlock(state, pos, this.world, matrices, consumer, true, this.random);
-            matrices.pop();
+            dispatcher.renderBatched(state, pos, this.world, matrices, consumer, true, this.random);
+            matrices.popPose();
         }
     }
 
@@ -451,17 +450,17 @@ public class StructureRenderer
             return;
         }
 
-        List<RenderLayer> preferred = new ArrayList<>();
+        List<RenderType> preferred = new ArrayList<>();
 
-        preferred.add(RenderLayer.getSolid());
-        preferred.add(RenderLayer.getCutoutMipped());
-        preferred.add(RenderLayer.getCutout());
-        preferred.add(RenderLayer.getTripwire());
-        preferred.add(RenderLayer.getTranslucent());
+        preferred.add(RenderType.solid());
+        preferred.add(RenderType.cutoutMipped());
+        preferred.add(RenderType.cutout());
+        preferred.add(RenderType.tripwire());
+        preferred.add(RenderType.translucent());
 
-        Map<RenderLayer, VertexBuffer> sorted = new LinkedHashMap<>();
+        Map<RenderType, VertexBuffer> sorted = new LinkedHashMap<>();
 
-        for (RenderLayer layer : preferred)
+        for (RenderType layer : preferred)
         {
             VertexBuffer buffer = this.bakedLayers.remove(layer);
 
@@ -480,7 +479,7 @@ public class StructureRenderer
     {
         for (VertexBuffer buffer : this.bakedLayers.values())
         {
-            if (!buffer.isClosed())
+            if (!buffer.isInvalid())
             {
                 buffer.close();
             }
@@ -493,23 +492,23 @@ public class StructureRenderer
 
     private static Biome resolveBiome(StructureForm form)
     {
-        MinecraftClient mc = MinecraftClient.getInstance();
+        Minecraft mc = Minecraft.getInstance();
 
-        if (mc == null || mc.world == null)
+        if (mc == null || mc.level == null)
         {
             return null;
         }
 
-        Registry<Biome> registry = mc.world.getRegistryManager().get(RegistryKeys.BIOME);
+        Registry<Biome> registry = mc.level.registryAccess().registryOrThrow(Registries.BIOME);
         Link link = form.getBiome();
-        Identifier id = link == null ? null : new Identifier(link.source, link.path);
+        Identifier id = link == null ? null : Identifier.fromNamespaceAndPath(link.source, link.path);
         Biome biome = id == null ? null : registry.get(id);
 
         if (biome == null)
         {
             Link fallback = StructureForm.DEFAULT_BIOME;
 
-            biome = registry.get(new Identifier(fallback.source, fallback.path));
+            biome = registry.get(Identifier.fromNamespaceAndPath(fallback.source, fallback.path));
         }
 
         return biome;
@@ -518,6 +517,6 @@ public class StructureRenderer
     @FunctionalInterface
     private interface LayerBuffer
     {
-        VertexConsumer get(RenderLayer layer);
+        VertexConsumer get(RenderType layer);
     }
 }

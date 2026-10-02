@@ -1,6 +1,11 @@
 package mchorse.bbs_mod.film;
 
 import com.mojang.blaze3d.systems.RenderSystem;
+import com.mojang.blaze3d.vertex.BufferBuilder;
+import com.mojang.blaze3d.vertex.BufferUploader;
+import com.mojang.blaze3d.vertex.DefaultVertexFormat;
+import com.mojang.blaze3d.vertex.Tesselator;
+import com.mojang.blaze3d.vertex.VertexFormat;
 import mchorse.bbs_mod.camera.clips.misc.FilterClip.FilterPass;
 import mchorse.bbs_mod.graphics.Framebuffer;
 import mchorse.bbs_mod.graphics.RenderState;
@@ -8,12 +13,7 @@ import mchorse.bbs_mod.graphics.texture.Texture;
 import mchorse.bbs_mod.graphics.texture.TextureFilter;
 import mchorse.bbs_mod.graphics.texture.TextureFormat;
 import mchorse.bbs_mod.graphics.texture.TextureWrap;
-import net.minecraft.client.gl.ShaderProgram;
-import net.minecraft.client.render.BufferBuilder;
-import net.minecraft.client.render.BufferRenderer;
-import net.minecraft.client.render.Tessellator;
-import net.minecraft.client.render.VertexFormat;
-import net.minecraft.client.render.VertexFormats;
+import net.minecraft.client.renderer.ShaderInstance;
 import org.lwjgl.opengl.GL11;
 import org.lwjgl.opengl.GL13;
 import org.lwjgl.opengl.GL30;
@@ -25,9 +25,9 @@ public class FilmPostProcessingRenderer
     private Framebuffer first;
     private Framebuffer second;
 
-    public void render(List<FilterPass> filters, net.minecraft.client.gl.Framebuffer target, ShaderProgram shader)
+    public void render(List<FilterPass> filters, com.mojang.blaze3d.pipeline.RenderTarget target, ShaderInstance shader)
     {
-        if (filters.isEmpty() || shader == null || target.textureWidth <= 0 || target.textureHeight <= 0)
+        if (filters.isEmpty() || shader == null || target.width <= 0 || target.height <= 0)
         {
             return;
         }
@@ -35,7 +35,7 @@ public class FilmPostProcessingRenderer
         try (RenderState state = new RenderState())
         {
             RenderSystem.activeTexture(GL13.GL_TEXTURE0);
-            this.resize(target.textureWidth, target.textureHeight);
+            this.resize(target.width, target.height);
             RenderSystem.disableDepthTest();
             RenderSystem.depthMask(false);
             RenderSystem.disableBlend();
@@ -45,7 +45,7 @@ public class FilmPostProcessingRenderer
             GL11.glDisable(GL11.GL_STENCIL_TEST);
             GL11.glDisable(GL30.GL_FRAMEBUFFER_SRGB);
 
-            Framebuffer.blit(target.fbo, this.first.id, target.textureWidth, target.textureHeight, target.textureWidth, target.textureHeight);
+            Framebuffer.blit(target.frameBufferId, this.first.id, target.width, target.height, target.width, target.height);
 
             Framebuffer source = this.first;
             Framebuffer destination = this.second;
@@ -66,7 +66,7 @@ public class FilmPostProcessingRenderer
                 destination = swap;
             }
 
-            Framebuffer.blit(source.id, target.fbo, target.textureWidth, target.textureHeight, target.textureWidth, target.textureHeight);
+            Framebuffer.blit(source.id, target.frameBufferId, target.width, target.height, target.width, target.height);
         }
     }
 
@@ -103,14 +103,14 @@ public class FilmPostProcessingRenderer
 
     private void draw()
     {
-        BufferBuilder builder = Tessellator.getInstance().getBuffer();
+        BufferBuilder builder = Tesselator.getInstance().getBuilder();
 
-        builder.begin(VertexFormat.DrawMode.QUADS, VertexFormats.POSITION_TEXTURE);
-        builder.vertex(-1D, -1D, 0D).texture(0F, 0F).next();
-        builder.vertex(1D, -1D, 0D).texture(1F, 0F).next();
-        builder.vertex(1D, 1D, 0D).texture(1F, 1F).next();
-        builder.vertex(-1D, 1D, 0D).texture(0F, 1F).next();
-        BufferRenderer.drawWithGlobalProgram(builder.end());
+        builder.begin(VertexFormat.Mode.QUADS, DefaultVertexFormat.POSITION_TEX);
+        builder.vertex(-1D, -1D, 0D).uv(0F, 0F).endVertex();
+        builder.vertex(1D, -1D, 0D).uv(1F, 0F).endVertex();
+        builder.vertex(1D, 1D, 0D).uv(1F, 1F).endVertex();
+        builder.vertex(-1D, 1D, 0D).uv(0F, 1F).endVertex();
+        BufferUploader.drawWithShader(builder.end());
     }
 
     public void close()

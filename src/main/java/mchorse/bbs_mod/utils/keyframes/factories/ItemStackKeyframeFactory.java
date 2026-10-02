@@ -1,34 +1,22 @@
 package mchorse.bbs_mod.utils.keyframes.factories;
 
-import com.mojang.datafixers.util.Pair;
-import com.mojang.serialization.DataResult;
-import mchorse.bbs_mod.data.DataStorageUtils;
+import mchorse.bbs_mod.data.MinecraftData;
 import mchorse.bbs_mod.data.types.BaseType;
-import mchorse.bbs_mod.data.types.MapType;
 import mchorse.bbs_mod.utils.interps.IInterp;
-import net.minecraft.item.ItemStack;
-import net.minecraft.nbt.NbtElement;
-import net.minecraft.nbt.NbtOps;
-
-import java.util.Optional;
+import net.minecraft.world.item.ItemStack;
 
 public class ItemStackKeyframeFactory implements IKeyframeFactory<ItemStack>
 {
     @Override
     public ItemStack fromData(BaseType data)
     {
-        DataResult<Pair<ItemStack, NbtElement>> decode = ItemStack.CODEC.decode(NbtOps.INSTANCE, DataStorageUtils.toNbt(data));
-        Optional<Pair<ItemStack, NbtElement>> result = decode.result();
-
-        return result.map(Pair::getFirst).orElse(ItemStack.EMPTY);
+        return MinecraftData.readItem(data);
     }
 
     @Override
     public BaseType toData(ItemStack value)
     {
-        Optional<NbtElement> result = ItemStack.CODEC.encodeStart(NbtOps.INSTANCE, value).result();
-
-        return result.map(DataStorageUtils::fromNbt).orElse(new MapType());
+        return MinecraftData.writeItem(value);
     }
 
     @Override
@@ -42,7 +30,7 @@ public class ItemStackKeyframeFactory implements IKeyframeFactory<ItemStack>
     {
         if (a instanceof ItemStack itemA && b instanceof ItemStack itemB)
         {
-            return ItemStack.areEqual(itemA, itemB);
+            return ItemStack.matches(itemA, itemB);
         }
 
         return false;

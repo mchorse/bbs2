@@ -4,8 +4,7 @@ import mchorse.bbs_mod.l10n.keys.IKey;
 import mchorse.bbs_mod.ui.framework.UIContext;
 import mchorse.bbs_mod.ui.framework.elements.UIElement;
 import mchorse.bbs_mod.utils.colors.Colors;
-import net.minecraft.client.util.math.MatrixStack;
-
+import com.mojang.blaze3d.vertex.PoseStack;
 import java.util.function.Supplier;
 
 public class UILabel extends UIElement implements ITextColoring
@@ -121,13 +120,13 @@ public class UILabel extends UIElement implements ITextColoring
         }
         else
         {
-            MatrixStack matrices = context.batcher.getContext().getMatrices();
+            PoseStack matrices = context.batcher.getContext().pose();
 
-            matrices.push();
+            matrices.pushPose();
             matrices.translate(x, y, 0F);
             matrices.scale(scale, scale, 1F);
             context.batcher.textCard(label, 0, 0, color, background, 1, this.textShadow);
-            matrices.pop();
+            matrices.popPose();
         }
 
         super.render(context);

@@ -32,7 +32,7 @@ import mchorse.bbs_mod.utils.MathUtils;
 import mchorse.bbs_mod.utils.Timer;
 import mchorse.bbs_mod.utils.colors.Colors;
 import mchorse.bbs_mod.utils.pose.Transform;
-import net.minecraft.client.MinecraftClient;
+import net.minecraft.client.Minecraft;
 import org.joml.Matrix3f;
 import org.joml.Vector3f;
 import org.lwjgl.glfw.GLFW;
@@ -1296,8 +1296,8 @@ public class UIGizmoTransformEditor extends UIElement implements GizmoContext
              * being held! */
             GLFW.glfwGetCursorPos(Window.getWindow(), CURSOR_X, CURSOR_Y);
 
-            MinecraftClient mc = MinecraftClient.getInstance();
-            int w = mc.getWindow().getWidth();
+            Minecraft mc = Minecraft.getInstance();
+            int w = mc.getWindow().getScreenWidth();
 
             double rawX = CURSOR_X[0];
             double fx = Math.ceil(w / (double) context.menu.width);
@@ -1308,7 +1308,7 @@ public class UIGizmoTransformEditor extends UIElement implements GizmoContext
 
             if (rawX <= border)
             {
-                Window.moveCursor(w - borderPadding, (int) mc.mouse.getY());
+                Window.moveCursor(w - borderPadding, (int) mc.mouseHandler.ypos());
 
                 this.session.lastX = context.menu.width - (int) (borderPadding / fx);
                 this.checker.mark();
@@ -1318,7 +1318,7 @@ public class UIGizmoTransformEditor extends UIElement implements GizmoContext
             }
             else if (rawX >= w - border)
             {
-                Window.moveCursor(borderPadding, (int) mc.mouse.getY());
+                Window.moveCursor(borderPadding, (int) mc.mouseHandler.ypos());
 
                 this.session.lastX = (int) (borderPadding / fx);
                 this.checker.mark();

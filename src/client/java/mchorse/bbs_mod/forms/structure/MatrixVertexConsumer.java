@@ -1,17 +1,17 @@
 package mchorse.bbs_mod.forms.structure;
 
+import com.mojang.blaze3d.vertex.PoseStack;
+import com.mojang.blaze3d.vertex.VertexConsumer;
 import net.fabricmc.api.EnvType;
 import net.fabricmc.api.Environment;
-import net.minecraft.client.render.VertexConsumer;
-import net.minecraft.client.util.math.MatrixStack;
 
 @Environment(EnvType.CLIENT)
 public class MatrixVertexConsumer implements VertexConsumer
 {
     private final VertexConsumer delegate;
-    private final MatrixStack.Entry entry;
+    private final PoseStack.Pose entry;
 
-    public MatrixVertexConsumer(VertexConsumer delegate, MatrixStack.Entry entry)
+    public MatrixVertexConsumer(VertexConsumer delegate, PoseStack.Pose entry)
     {
         this.delegate = delegate;
         this.entry = entry;
@@ -20,7 +20,7 @@ public class MatrixVertexConsumer implements VertexConsumer
     @Override
     public VertexConsumer vertex(double x, double y, double z)
     {
-        this.delegate.vertex(this.entry.getPositionMatrix(), (float) x, (float) y, (float) z);
+        this.delegate.vertex(this.entry.pose(), (float) x, (float) y, (float) z);
 
         return this;
     }
@@ -34,25 +34,25 @@ public class MatrixVertexConsumer implements VertexConsumer
     }
 
     @Override
-    public VertexConsumer texture(float u, float v)
+    public VertexConsumer uv(float u, float v)
     {
-        this.delegate.texture(u, v);
+        this.delegate.uv(u, v);
 
         return this;
     }
 
     @Override
-    public VertexConsumer overlay(int u, int v)
+    public VertexConsumer overlayCoords(int u, int v)
     {
-        this.delegate.overlay(u, v);
+        this.delegate.overlayCoords(u, v);
 
         return this;
     }
 
     @Override
-    public VertexConsumer light(int u, int v)
+    public VertexConsumer uv2(int u, int v)
     {
-        this.delegate.light(u, v);
+        this.delegate.uv2(u, v);
 
         return this;
     }
@@ -60,26 +60,26 @@ public class MatrixVertexConsumer implements VertexConsumer
     @Override
     public VertexConsumer normal(float x, float y, float z)
     {
-        this.delegate.normal(this.entry.getNormalMatrix(), x, y, z);
+        this.delegate.normal(this.entry.normal(), x, y, z);
 
         return this;
     }
 
     @Override
-    public void next()
+    public void endVertex()
     {
-        this.delegate.next();
+        this.delegate.endVertex();
     }
 
     @Override
-    public void fixedColor(int red, int green, int blue, int alpha)
+    public void defaultColor(int red, int green, int blue, int alpha)
     {
-        this.delegate.fixedColor(red, green, blue, alpha);
+        this.delegate.defaultColor(red, green, blue, alpha);
     }
 
     @Override
-    public void unfixColor()
+    public void unsetDefaultColor()
     {
-        this.delegate.unfixColor();
+        this.delegate.unsetDefaultColor();
     }
 }

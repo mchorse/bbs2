@@ -4,7 +4,7 @@ import mchorse.bbs_mod.BBSModClient;
 import mchorse.bbs_mod.film.BaseFilmController;
 import mchorse.bbs_mod.film.Films;
 import mchorse.bbs_mod.film.replays.Replay;
-import net.minecraft.client.network.ClientPlayerEntity;
+import net.minecraft.client.player.LocalPlayer;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Unique;
 import org.spongepowered.asm.mixin.injection.At;
@@ -18,7 +18,7 @@ import java.util.Map;
  * Keyboard input overwrites the replay's sneak state before the player updates its pose.
  * Read the replay directly to keep the pose and movement packets consistent throughout the tick.
  */
-@Mixin(ClientPlayerEntity.class)
+@Mixin(LocalPlayer.class)
 public class ClientPlayerEntityFilmSneakMixin
 {
     @Unique
@@ -60,10 +60,10 @@ public class ClientPlayerEntityFilmSneakMixin
         return null;
     }
 
-    @Inject(method = "isSneaking", at = @At("HEAD"), cancellable = true)
+    @Inject(method = "isShiftKeyDown", at = @At("HEAD"), cancellable = true)
     private void bbsFilmIsSneaking(CallbackInfoReturnable<Boolean> info)
     {
-        Boolean sneaking = getFilmSneaking(((ClientPlayerEntity) (Object) this).getId());
+        Boolean sneaking = getFilmSneaking(((LocalPlayer) (Object) this).getId());
 
         if (sneaking != null)
         {

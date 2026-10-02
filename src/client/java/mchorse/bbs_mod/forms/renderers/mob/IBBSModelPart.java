@@ -1,8 +1,7 @@
 package mchorse.bbs_mod.forms.renderers.mob;
 
-import net.minecraft.client.model.ModelPart;
-
 import java.util.Map;
+import net.minecraft.client.model.geom.ModelPart;
 
 public interface IBBSModelPart
 {

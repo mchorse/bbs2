@@ -25,7 +25,7 @@
     "key.bbs.zoom": "Zoom (BBS gun)",
     "category.bbs.main": "BBS mod",
 
-    "gamerule.bbsEditing": "BBS mod's editing permission",
+    "gamerule.bbs.editing": "BBS mod's editing permission",
 
     "commands.bbs.structure.save.success": "Structure %s was saved!"
 }

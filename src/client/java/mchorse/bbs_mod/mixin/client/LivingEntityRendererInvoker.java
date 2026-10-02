@@ -1,23 +1,23 @@
 package mchorse.bbs_mod.mixin.client;
 
-import net.minecraft.client.render.entity.LivingEntityRenderer;
-import net.minecraft.client.util.math.MatrixStack;
-import net.minecraft.entity.LivingEntity;
+import com.mojang.blaze3d.vertex.PoseStack;
+import net.minecraft.client.renderer.entity.LivingEntityRenderer;
+import net.minecraft.world.entity.LivingEntity;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.gen.Invoker;
 
 @Mixin(LivingEntityRenderer.class)
 public interface LivingEntityRendererInvoker
 {
-    @Invoker("getAnimationCounter")
+    @Invoker("getWhiteOverlayProgress")
     public float bbs$getAnimationCounter(LivingEntity entity, float tickDelta);
 
-    @Invoker("getHandSwingProgress")
+    @Invoker("getAttackAnim")
     public float bbs$getHandSwingProgress(LivingEntity entity, float tickDelta);
 
-    @Invoker("setupTransforms")
-    public void bbs$setupTransforms(LivingEntity entity, MatrixStack stack, float animationProgress, float bodyYaw, float tickDelta);
+    @Invoker("setupRotations")
+    public void bbs$setupTransforms(LivingEntity entity, PoseStack stack, float animationProgress, float bodyYaw, float tickDelta);
 
     @Invoker("scale")
-    public void bbs$scale(LivingEntity entity, MatrixStack stack, float tickDelta);
+    public void bbs$scale(LivingEntity entity, PoseStack stack, float tickDelta);
 }

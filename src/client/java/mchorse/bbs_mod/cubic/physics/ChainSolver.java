@@ -3,9 +3,9 @@ package mchorse.bbs_mod.cubic.physics;
 import mchorse.bbs_mod.cubic.IModel;
 import mchorse.bbs_mod.cubic.constraints.ModelConstraintsConfig;
 import mchorse.bbs_mod.cubic.render.CubicRenderer.PivotFrame;
-import net.minecraft.util.math.BlockPos;
-import net.minecraft.util.math.MathHelper;
-import net.minecraft.world.World;
+import net.minecraft.core.BlockPos;
+import net.minecraft.util.Mth;
+import net.minecraft.world.level.Level;
 import org.joml.Quaternionf;
 import org.joml.Vector3f;
 
@@ -179,7 +179,7 @@ final class ChainSolver
         }
     }
 
-    static void step(World world, int age, float transition, IModel model, List<String> ids, ModelPhysicsCache.CompiledChain chain, float gravityMul, float dampingValue, float stiffnessValue, ModelPhysicsConfig.Wind wind, Map<String, ModelConstraintsConfig.BoneConstraint> constraints, Vector3f anchorPosition, Quaternionf anchorRotation, Quaternionf parentRotation, Vector3f targetPosition, List<PivotFrame> chainFrames, ChainState state)
+    static void step(Level world, int age, float transition, IModel model, List<String> ids, ModelPhysicsCache.CompiledChain chain, float gravityMul, float dampingValue, float stiffnessValue, ModelPhysicsConfig.Wind wind, Map<String, ModelConstraintsConfig.BoneConstraint> constraints, Vector3f anchorPosition, Quaternionf anchorRotation, Quaternionf parentRotation, Vector3f targetPosition, List<PivotFrame> chainFrames, ChainState state)
     {
         Vector3f newAnchor = anchorPosition;
         Quaternionf newAnchorRotation = anchorRotation;
@@ -271,7 +271,7 @@ final class ChainSolver
         Vector3f poseDir = new Vector3f();
         Vector3f curDir = new Vector3f();
 
-        BlockPos.Mutable mutable = collisions ? new BlockPos.Mutable() : null;
+        BlockPos.MutableBlockPos mutable = collisions ? new BlockPos.MutableBlockPos() : null;
 
         /* Roll the settled snapshots: the previous tick's shape keeps its own anchor frame, the new
          * tick's shape is snapshot after the sub-steps in its. renderInterpolate blends the two local
@@ -412,7 +412,7 @@ final class ChainSolver
         }
     }
 
-    private static void resolveCollisions(World world, Vector3f[] pos, Vector3f[] prev, Vector3f anchor, Vector3f target, int last, float radius)
+    private static void resolveCollisions(Level world, Vector3f[] pos, Vector3f[] prev, Vector3f anchor, Vector3f target, int last, float radius)
     {
         int to = target != null ? last : pos.length;
 
@@ -443,7 +443,7 @@ final class ChainSolver
         return out;
     }
 
-    private static void clampTunnelStep(World world, BlockPos.Mutable mutable, Vector3f p, Vector3f prev, float radius)
+    private static void clampTunnelStep(Level world, BlockPos.MutableBlockPos mutable, Vector3f p, Vector3f prev, float radius)
     {
         float dx = p.x - prev.x;
         float dy = p.y - prev.y;
@@ -457,12 +457,12 @@ final class ChainSolver
             return;
         }
 
-        int minBX = MathHelper.floor(Math.min(prev.x, p.x) - radius);
-        int minBY = MathHelper.floor(Math.min(prev.y, p.y) - radius);
-        int minBZ = MathHelper.floor(Math.min(prev.z, p.z) - radius);
-        int maxBX = MathHelper.floor(Math.max(prev.x, p.x) + radius);
-        int maxBY = MathHelper.floor(Math.max(prev.y, p.y) + radius);
-        int maxBZ = MathHelper.floor(Math.max(prev.z, p.z) + radius);
+        int minBX = Mth.floor(Math.min(prev.x, p.x) - radius);
+        int minBY = Mth.floor(Math.min(prev.y, p.y) - radius);
+        int minBZ = Mth.floor(Math.min(prev.z, p.z) - radius);
+        int maxBX = Mth.floor(Math.max(prev.x, p.x) + radius);
+        int maxBY = Mth.floor(Math.max(prev.y, p.y) + radius);
+        int maxBZ = Mth.floor(Math.max(prev.z, p.z) + radius);
 
         if (!ModelPhysicsWorldCollisions.hasFullCubeInAabb(world, mutable, minBX, minBY, minBZ, maxBX, maxBY, maxBZ))
         {

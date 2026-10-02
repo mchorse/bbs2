@@ -1,5 +1,6 @@
 package mchorse.bbs_mod.ui.framework.elements.input;
 
+import com.mojang.blaze3d.vertex.PoseStack;
 import mchorse.bbs_mod.BBSColors;
 import mchorse.bbs_mod.settings.value.ValueKeyCombo;
 import mchorse.bbs_mod.ui.UIKeys;
@@ -9,7 +10,6 @@ import mchorse.bbs_mod.ui.framework.elements.utils.EventPropagation;
 import mchorse.bbs_mod.ui.framework.elements.utils.FontRenderer;
 import mchorse.bbs_mod.ui.utils.keys.KeyCombo;
 import mchorse.bbs_mod.utils.colors.Colors;
-import net.minecraft.client.util.math.MatrixStack;
 
 /**
  * Full-screen modal for rebinding a keybind. It dims the screen, prompts the user to press a key
@@ -114,13 +114,13 @@ public class UIKeybindEditorOverlay extends UIElement
      */
     private void renderCombo(UIContext context, String combo, int cx, int y, int color)
     {
-        MatrixStack matrices = context.batcher.getContext().getMatrices();
+        PoseStack matrices = context.batcher.getContext().pose();
         int width = context.batcher.getFont().getWidth(combo);
 
-        matrices.push();
+        matrices.pushPose();
         matrices.translate((float) (cx - width), (float) y, 0F);
         matrices.scale(COMBO_SCALE, COMBO_SCALE, 1F);
         context.batcher.textShadow(combo, 0, 0, color);
-        matrices.pop();
+        matrices.popPose();
     }
 }

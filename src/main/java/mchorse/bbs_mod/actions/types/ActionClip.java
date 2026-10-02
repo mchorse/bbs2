@@ -8,8 +8,8 @@ import mchorse.bbs_mod.film.replays.ReplayProperties;
 import mchorse.bbs_mod.forms.entities.IEntity;
 import mchorse.bbs_mod.settings.values.numeric.ValueInt;
 import mchorse.bbs_mod.utils.clips.Clip;
-import net.minecraft.entity.LivingEntity;
-import net.minecraft.util.Hand;
+import net.minecraft.world.InteractionHand;
+import net.minecraft.world.entity.LivingEntity;
 
 public abstract class ActionClip extends Clip
 {
@@ -99,12 +99,12 @@ public abstract class ActionClip extends Clip
         ReplayProperties props = replay.props;
         Point relative = film == null ? Point.ZERO : film.relativeCoordinates.get();
 
-        player.setPosition(props.x.evaluateAt(tick) + relative.x, props.y.evaluateAt(tick) + relative.y, props.z.evaluateAt(tick) + relative.z);
-        player.setYaw(props.yaw.evaluateAt(tick).floatValue());
-        player.setHeadYaw(props.headYaw.evaluateAt(tick).floatValue());
-        player.setBodyYaw(props.bodyYaw.evaluateAt(tick).floatValue());
-        player.setPitch(props.pitch.evaluateAt(tick).floatValue());
-        player.setStackInHand(Hand.MAIN_HAND, props.mainHand.evaluateAt(tick).copy());
-        player.setStackInHand(Hand.OFF_HAND, props.offHand.evaluateAt(tick).copy());
+        player.setPos(props.x.evaluateAt(tick) + relative.x, props.y.evaluateAt(tick) + relative.y, props.z.evaluateAt(tick) + relative.z);
+        player.setYRot(props.yaw.evaluateAt(tick).floatValue());
+        player.setYHeadRot(props.headYaw.evaluateAt(tick).floatValue());
+        player.setYBodyRot(props.bodyYaw.evaluateAt(tick).floatValue());
+        player.setXRot(props.pitch.evaluateAt(tick).floatValue());
+        player.setItemInHand(InteractionHand.MAIN_HAND, props.mainHand.evaluateAt(tick).copy());
+        player.setItemInHand(InteractionHand.OFF_HAND, props.offHand.evaluateAt(tick).copy());
     }
 }

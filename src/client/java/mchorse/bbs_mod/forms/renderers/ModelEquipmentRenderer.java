@@ -1,6 +1,8 @@
 package mchorse.bbs_mod.forms.renderers;
 
 import com.mojang.blaze3d.systems.RenderSystem;
+import com.mojang.blaze3d.vertex.PoseStack;
+import com.mojang.math.Axis;
 import mchorse.bbs_mod.client.BBSRendering;
 import mchorse.bbs_mod.client.renderer.entity.ActorEntityRenderer;
 import mchorse.bbs_mod.cubic.ModelInstance;
@@ -13,20 +15,18 @@ import mchorse.bbs_mod.forms.entities.IEntity;
 import mchorse.bbs_mod.forms.renderers.utils.MatrixCache;
 import mchorse.bbs_mod.utils.MatrixStackUtils;
 import mchorse.bbs_mod.utils.colors.Color;
-import net.minecraft.client.MinecraftClient;
-import net.minecraft.client.render.model.json.ModelTransformationMode;
-import net.minecraft.client.util.math.MatrixStack;
-import net.minecraft.entity.EquipmentSlot;
-import net.minecraft.item.ItemStack;
-import net.minecraft.item.Items;
-import net.minecraft.util.math.RotationAxis;
+import net.minecraft.client.Minecraft;
+import net.minecraft.world.entity.EquipmentSlot;
+import net.minecraft.world.item.ItemDisplayContext;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.Items;
 import org.joml.Matrix4f;
 
 import java.util.List;
 
 public class ModelEquipmentRenderer
 {
-    public static void renderArmor(MatrixCache bones, MatrixStack stack, IEntity target, ArmorType type, ArmorSlot armorSlot, int light)
+    public static void renderArmor(MatrixCache bones, PoseStack stack, IEntity target, ArmorType type, ArmorSlot armorSlot, int light)
     {
         Matrix4f matrix = bones.get(armorSlot.group).matrix();
 
@@ -34,26 +34,26 @@ public class ModelEquipmentRenderer
         {
             CustomVertexConsumerProvider consumers = FormUtilsClient.getProvider();
 
-            stack.push();
+            stack.pushPose();
             MatrixStackUtils.multiply(stack, matrix);
             MatrixStackUtils.applyTransform(stack, armorSlot.transform);
-            stack.multiply(RotationAxis.POSITIVE_X.rotationDegrees(180F));
+            stack.mulPose(Axis.XP.rotationDegrees(180F));
 
             CustomVertexConsumerProvider.hijackVertexFormat((l) -> RenderSystem.enableBlend());
 
             ActorEntityRenderer.armorRenderer.renderArmorSlot(stack, consumers, target, type.slot, type, light);
-            consumers.draw();
+            consumers.endBatch();
 
             CustomVertexConsumerProvider.clearRunnables();
 
-            stack.pop();
+            stack.popPose();
 
             RenderSystem.enableBlend();
             RenderSystem.enableDepthTest();
         }
     }
 
-    public static void renderItems(MatrixCache bones, MatrixStack stack, IEntity target, ModelInstance model, EquipmentSlot slot, ModelTransformationMode mode, List<ArmorSlot> items, Color color, int overlay, int light)
+    public static void renderItems(MatrixCache bones, PoseStack stack, IEntity target, ModelInstance model, EquipmentSlot slot, ItemDisplayContext mode, List<ArmorSlot> items, Color color, int overlay, int light)
     {
         ItemStack itemStack = target.getEquipmentStack(slot);
 
@@ -70,10 +70,10 @@ public class ModelEquipmentRenderer
             {
                 CustomVertexConsumerProvider consumers = FormUtilsClient.getProvider();
 
-                stack.push();
+                stack.pushPose();
                 MatrixStackUtils.multiply(stack, matrix);
-                stack.multiply(RotationAxis.POSITIVE_X.rotationDegrees(90F));
-                stack.multiply(RotationAxis.POSITIVE_Y.rotationDegrees(180F));
+                stack.mulPose(Axis.XP.rotationDegrees(90F));
+                stack.mulPose(Axis.YP.rotationDegrees(180F));
                 stack.translate(0F, 0.125F, 0F);
                 MatrixStackUtils.applyTransform(stack, armorSlot.transform);
 
@@ -86,20 +86,20 @@ public class ModelEquipmentRenderer
                  * So, I render a 0 size oak button to circumvent that bug! */
                 if (model.model instanceof BOBJModel)
                 {
-                    stack.push();
+                    stack.pushPose();
                     stack.scale(0F, 0F, 0F);
-                    MinecraftClient.getInstance().getItemRenderer().renderItem(null, new ItemStack(Items.OAK_BUTTON), mode, mode == ModelTransformationMode.THIRD_PERSON_LEFT_HAND, stack, consumers, target.getWorld(), light, overlay, 0);
-                    consumers.draw();
-                    stack.pop();
+                    Minecraft.getInstance().getItemRenderer().renderStatic(null, new ItemStack(Items.OAK_BUTTON), mode, mode == ItemDisplayContext.THIRD_PERSON_LEFT_HAND, stack, consumers, target.getWorld(), light, overlay, 0);
+                    consumers.endBatch();
+                    stack.popPose();
                 }
 
-                MinecraftClient.getInstance().getItemRenderer().renderItem(null, itemStack, mode, mode == ModelTransformationMode.THIRD_PERSON_LEFT_HAND, stack, consumers, target.getWorld(), light, overlay, 0);
-                consumers.draw();
+                Minecraft.getInstance().getItemRenderer().renderStatic(null, itemStack, mode, mode == ItemDisplayContext.THIRD_PERSON_LEFT_HAND, stack, consumers, target.getWorld(), light, overlay, 0);
+                consumers.endBatch();
                 consumers.setSubstitute(null);
 
                 CustomVertexConsumerProvider.clearRunnables();
 
-                stack.pop();
+                stack.popPose();
 
                 RenderSystem.enableDepthTest();
             }

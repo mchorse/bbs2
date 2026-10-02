@@ -2,11 +2,10 @@ package mchorse.bbs_mod.client;
 
 import mchorse.bbs_mod.BBSSettings;
 import mchorse.bbs_mod.mixin.client.GameRendererInvoker;
-import net.minecraft.client.MinecraftClient;
-import net.minecraft.resource.Resource;
-import net.minecraft.resource.ResourceFactory;
-import net.minecraft.util.Identifier;
-
+import net.minecraft.client.Minecraft;
+import net.minecraft.resources.Identifier;
+import net.minecraft.server.packs.resources.Resource;
+import net.minecraft.server.packs.resources.ResourceProvider;
 import java.io.ByteArrayInputStream;
 import java.io.InputStream;
 import java.nio.charset.StandardCharsets;
@@ -24,7 +23,7 @@ public class CoreShaderOpacity
         reloadRequested = true;
     }
 
-    public static void reloadIfRequested(MinecraftClient client)
+    public static void reloadIfRequested(Minecraft client)
     {
         if (reloadRequested && client.getOverlay() == null)
         {
@@ -34,7 +33,7 @@ public class CoreShaderOpacity
         }
     }
 
-    public static ResourceFactory wrapFactory(ResourceFactory factory)
+    public static ResourceProvider wrapFactory(ResourceProvider factory)
     {
         if (BBSSettings.fixCoreShaderOpacity == null || !BBSSettings.fixCoreShaderOpacity.get())
         {
@@ -47,15 +46,15 @@ public class CoreShaderOpacity
 
             if (isOpacityShader(id))
             {
-                return resource.map((original) -> new Resource(original.getPack(), () ->
+                return resource.map((original) -> new Resource(original.source(), () ->
                 {
-                    try (InputStream stream = original.getInputStream())
+                    try (InputStream stream = original.open())
                     {
                         String source = new String(stream.readAllBytes(), StandardCharsets.UTF_8);
 
                         return new ByteArrayInputStream(fixOpacity(source).getBytes(StandardCharsets.UTF_8));
                     }
-                }, original::getMetadata));
+                }, original::metadata));
             }
 
             return resource;

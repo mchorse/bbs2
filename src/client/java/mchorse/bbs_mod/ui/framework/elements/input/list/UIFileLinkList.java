@@ -12,8 +12,7 @@ import mchorse.bbs_mod.utils.MathUtils;
 import mchorse.bbs_mod.utils.NaturalOrderComparator;
 import mchorse.bbs_mod.utils.StringUtils;
 import mchorse.bbs_mod.utils.colors.Colors;
-import net.minecraft.client.util.math.MatrixStack;
-
+import com.mojang.blaze3d.vertex.PoseStack;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.List;
@@ -310,15 +309,15 @@ public class UIFileLinkList extends UIList<UIFileLinkList.FileLink>
         {
             /* Magnify the folder icon to fill the preview box with a scaled matrix (drawing it at its
              * native size), so it grows with the grid instead of tiling across the cell */
-            MatrixStack matrices = context.batcher.getContext().getMatrices();
+            PoseStack matrices = context.batcher.getContext().pose();
             Icon icon = element.isParent() ? Icons.IN : Icons.FOLDER;
             float scale = preview / (float) icon.w;
 
-            matrices.push();
+            matrices.pushPose();
             matrices.translate(boxX, boxY, 0F);
             matrices.scale(scale, scale, 1F);
             context.batcher.icon(icon, Colors.setA(Colors.WHITE, hover ? 0.9F : 0.7F), 0, 0);
-            matrices.pop();
+            matrices.popPose();
         }
         else
         {

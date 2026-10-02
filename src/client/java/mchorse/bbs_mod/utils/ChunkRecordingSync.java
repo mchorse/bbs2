@@ -6,23 +6,22 @@ import mchorse.bbs_mod.client.BBSRendering;
 import mchorse.bbs_mod.mixin.client.ChunkRenderingDataPreparerAccessor;
 import mchorse.bbs_mod.mixin.client.ClientWorldAccessor;
 import mchorse.bbs_mod.mixin.client.WorldRendererAccessor;
-import net.minecraft.client.MinecraftClient;
-import net.minecraft.client.render.Camera;
-import net.minecraft.client.render.Frustum;
-import net.minecraft.client.render.WorldRenderer;
-import net.minecraft.client.render.chunk.ChunkBuilder;
-import net.minecraft.client.render.chunk.ChunkRendererRegionBuilder;
-import net.minecraft.client.world.ClientWorld;
-import net.minecraft.network.packet.s2c.play.ChunkDataS2CPacket;
+import net.minecraft.client.Camera;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.multiplayer.ClientLevel;
+import net.minecraft.client.renderer.LevelRenderer;
+import net.minecraft.client.renderer.chunk.RenderRegionCache;
+import net.minecraft.client.renderer.chunk.SectionRenderDispatcher;
+import net.minecraft.client.renderer.culling.Frustum;
+import net.minecraft.core.SectionPos;
+import net.minecraft.network.protocol.game.ClientboundLevelChunkWithLightPacket;
 import net.minecraft.server.MinecraftServer;
-import net.minecraft.server.network.ServerPlayerEntity;
-import net.minecraft.server.world.ServerWorld;
-import net.minecraft.util.math.ChunkPos;
-import net.minecraft.util.math.ChunkSectionPos;
-import net.minecraft.world.chunk.ChunkStatus;
-import net.minecraft.world.chunk.WorldChunk;
-import net.minecraft.world.chunk.light.LightingProvider;
-
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.level.ChunkPos;
+import net.minecraft.world.level.chunk.ChunkStatus;
+import net.minecraft.world.level.chunk.LevelChunk;
+import net.minecraft.world.level.lighting.LevelLightEngine;
 import java.util.Deque;
 import java.util.concurrent.Future;
 import java.util.concurrent.TimeUnit;
@@ -47,12 +46,12 @@ public class ChunkRecordingSync
             return;
         }
 
-        int viewDistance = server.getPlayerManager().getViewDistance();
+        int viewDistance = server.getPlayerList().getViewDistance();
 
-        for (ServerPlayerEntity player : server.getPlayerManager().getPlayerList())
+        for (ServerPlayer player : server.getPlayerList().getPlayers())
         {
-            ServerWorld world = player.getServerWorld();
-            ChunkPos center = player.getChunkPos();
+            ServerLevel world = player.level();
+            ChunkPos center = player.chunkPosition();
 
             for (int x = -viewDistance; x <= viewDistance; x++)
             {
@@ -65,9 +64,9 @@ public class ChunkRecordingSync
                         continue;
                     }
 
-                    WorldChunk chunk = world.getChunk(chunkX, chunkZ);
+                    LevelChunk chunk = world.getChunk(chunkX, chunkZ);
 
-                    player.networkHandler.sendPacket(new ChunkDataS2CPacket(chunk, world.getLightingProvider(), null, null));
+                    player.connection.send(new ClientboundLevelChunkWithLightPacket(chunk, world.getLightEngine(), null, null));
                 }
             }
         }
@@ -88,18 +87,18 @@ public class ChunkRecordingSync
         }
     }
 
-    public static void forceBakeVisibleChunks(WorldRenderer renderer, Camera camera)
+    public static void forceBakeVisibleChunks(LevelRenderer renderer, Camera camera)
     {
-        MinecraftClient client = MinecraftClient.getInstance();
+        Minecraft client = Minecraft.getInstance();
 
-        if (!isSynchronizing() || client.world == null || client.player == null)
+        if (!isSynchronizing() || client.level == null || client.player == null)
         {
             return;
         }
 
         WorldRendererAccessor worldRenderer = (WorldRendererAccessor) renderer;
         ChunkRenderingDataPreparerAccessor preparer = (ChunkRenderingDataPreparerAccessor) worldRenderer.bbs$getChunkDataPreparer();
-        ChunkBuilder builder = renderer.getChunkBuilder();
+        SectionRenderDispatcher builder = renderer.getSectionRenderDispatcher();
         Frustum frustum = worldRenderer.bbs$getFrustum();
 
         if (frustum == null)
@@ -113,16 +112,16 @@ public class ChunkRecordingSync
 
         for (int pass = 0; pass < MAX_PASSES && System.nanoTime() < deadline; pass++)
         {
-            int applied = drainQueuedChunkUpdates(client.world);
+            int applied = drainQueuedChunkUpdates(client.level);
             Future<?> update = preparer.bbs$getFullUpdateFuture();
             boolean joined = joinFullGraphUpdate(update);
             int visibleBefore = worldRenderer.bbs$getVisibleChunks().size();
 
             worldRenderer.bbs$setupTerrain(camera, frustum, forcedFrustum, spectator);
 
-            int built = buildDirtyVisibleChunks(worldRenderer, builder, client.world);
+            int built = buildDirtyVisibleChunks(worldRenderer, builder, client.level);
 
-            builder.upload();
+            builder.uploadAllPendingUploads();
 
             boolean graphChanged = joined
                 || preparer.bbs$getFullUpdateFuture() != update
@@ -135,7 +134,7 @@ public class ChunkRecordingSync
         }
     }
 
-    private static int drainQueuedChunkUpdates(ClientWorld world)
+    private static int drainQueuedChunkUpdates(ClientLevel world)
     {
         Deque<Runnable> updates = ((ClientWorldAccessor) world).bbs$getChunkUpdaters();
         int applied = 0;
@@ -170,26 +169,26 @@ public class ChunkRecordingSync
         return true;
     }
 
-    private static int buildDirtyVisibleChunks(WorldRendererAccessor worldRenderer, ChunkBuilder builder, ClientWorld world)
+    private static int buildDirtyVisibleChunks(WorldRendererAccessor worldRenderer, SectionRenderDispatcher builder, ClientLevel world)
     {
-        LightingProvider lightingProvider = world.getLightingProvider();
-        ChunkRendererRegionBuilder regionBuilder = new ChunkRendererRegionBuilder();
+        LevelLightEngine lightingProvider = world.getLightEngine();
+        RenderRegionCache regionBuilder = new RenderRegionCache();
         int built = 0;
 
-        for (ChunkBuilder.BuiltChunk chunk : worldRenderer.bbs$getVisibleChunks())
+        for (SectionRenderDispatcher.RenderSection chunk : worldRenderer.bbs$getVisibleChunks())
         {
-            if (!chunk.needsRebuild() || !chunk.shouldBuild())
+            if (!chunk.isDirty() || !chunk.hasAllNeighbors())
             {
                 continue;
             }
 
-            if (!lightingProvider.isLightingEnabled(ChunkSectionPos.from(chunk.getOrigin())))
+            if (!lightingProvider.lightOnInSection(SectionPos.of(chunk.getOrigin())))
             {
                 continue;
             }
 
-            builder.rebuild(chunk, regionBuilder);
-            chunk.cancelRebuild();
+            builder.rebuildSectionSync(chunk, regionBuilder);
+            chunk.setNotDirty();
 
             built += 1;
         }

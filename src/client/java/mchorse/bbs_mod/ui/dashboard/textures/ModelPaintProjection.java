@@ -10,7 +10,7 @@ import mchorse.bbs_mod.graphics.texture.TextureFormat;
 import mchorse.bbs_mod.graphics.texture.TextureWrap;
 import mchorse.bbs_mod.utils.colors.Color;
 import mchorse.bbs_mod.utils.resources.Pixels;
-import net.minecraft.client.gl.ShaderProgram;
+import net.minecraft.client.renderer.ShaderInstance;
 import org.joml.Vector2i;
 import org.lwjgl.opengl.GL11;
 import org.lwjgl.system.MemoryStack;
@@ -317,7 +317,7 @@ public class ModelPaintProjection
         this.previewKey = null;
     }
 
-    public void preview(UITextureEditor editor, Vector2i pixel, MirrorBrush mirror, Consumer<ShaderProgram> draw)
+    public void preview(UITextureEditor editor, Vector2i pixel, MirrorBrush mirror, Consumer<ShaderInstance> draw)
     {
         BrushPreviewKey key = new BrushPreviewKey(editor, editor.getPixels(), editor.getBrushPreviewRevision(), pixel.x, pixel.y, editor.getBrushSize(), editor.getBrushSoftness(), editor.getActiveStrokeShape(), editor.isAlphaLockEnabled(), editor.isEditing(), editor.getActiveOffsetX(), editor.getActiveOffsetY(), mirror);
 
@@ -327,13 +327,13 @@ public class ModelPaintProjection
             this.previewKey = key;
         }
 
-        ShaderProgram shader = BBSShaders.getTextureModelBrush();
+        ShaderInstance shader = BBSShaders.getTextureModelBrush();
         Color color = editor.getActiveDrawColor();
-        shader.addSampler("BrushMask", this.brushMask.id);
-        shader.addSampler("SurfaceDepth", this.surface.textures.get(1).id);
+        shader.setSampler("BrushMask", this.brushMask.id);
+        shader.setSampler("SurfaceDepth", this.surface.textures.get(1).id);
         shader.getUniform("TextureSize").set((float) this.textureWidth, (float) this.textureHeight);
         shader.getUniform("BrushOrigin").set((float) this.brushX, (float) this.brushY);
-        shader.getUniform("BrushColor").set(color.r, color.g, color.b, color.a);
+        shader.getUniform("BrushColor").setMat2x2(color.r, color.g, color.b, color.a);
         draw.accept(shader);
         this.mirrorPreview.render(shader, draw);
     }
@@ -510,11 +510,11 @@ public class ModelPaintProjection
             this.mask.updateTexture(this.pixels);
         }
 
-        public void render(ShaderProgram shader, Consumer<ShaderProgram> draw)
+        public void render(ShaderInstance shader, Consumer<ShaderInstance> draw)
         {
             if (this.active)
             {
-                shader.addSampler("BrushMask", this.mask.id);
+                shader.setSampler("BrushMask", this.mask.id);
                 shader.getUniform("BrushOrigin").set((float) this.x, (float) this.y);
                 draw.accept(shader);
             }

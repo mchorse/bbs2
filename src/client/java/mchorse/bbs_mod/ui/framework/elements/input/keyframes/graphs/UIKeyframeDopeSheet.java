@@ -30,12 +30,11 @@ import mchorse.bbs_mod.utils.colors.Colors;
 import mchorse.bbs_mod.utils.keyframes.Keyframe;
 import mchorse.bbs_mod.utils.keyframes.KeyframeChannel;
 import mchorse.bbs_mod.utils.keyframes.KeyframeShape;
-import net.minecraft.client.render.BufferBuilder;
-import net.minecraft.client.render.Tessellator;
-import net.minecraft.client.render.VertexFormat;
 import org.joml.Matrix4f;
 import org.lwjgl.glfw.GLFW;
-
+import com.mojang.blaze3d.vertex.BufferBuilder;
+import com.mojang.blaze3d.vertex.Tesselator;
+import com.mojang.blaze3d.vertex.VertexFormat;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
@@ -1224,7 +1223,7 @@ public class UIKeyframeDopeSheet implements IUIKeyframeGraph
 
         Area area = this.keyframes.graphArea;
         int rulerBottom = TimelineRulerRenderer.getRulerBottom(area);
-        BufferBuilder builder = Tessellator.getInstance().getBuffer();
+        BufferBuilder builder = Tesselator.getInstance().getBuilder();
         Matrix4f matrix = context.batcher.getMatrix();
 
         context.batcher.clip(area.x, rulerBottom, area.w, area.ey() - rulerBottom, context);
@@ -1457,7 +1456,7 @@ public class UIKeyframeDopeSheet implements IUIKeyframeGraph
             context.batcher.box(area.x, by, area.ex(), by + bh, BBSColors.color(BBSColors.a75(), Colors.A25));
         }
 
-        builder = context.batcher.beginColorBatch(VertexFormat.DrawMode.QUADS);
+        builder = context.batcher.beginColorBatch(VertexFormat.Mode.QUADS);
         this.renderSummary(context, builder, matrix, area, group, y);
         context.batcher.flushColorBatch(builder);
     }
@@ -1551,7 +1550,7 @@ public class UIKeyframeDopeSheet implements IUIKeyframeGraph
 
         this.renderSection(context, area, sheet, by, bh);
 
-        builder = context.batcher.beginColorBatch(VertexFormat.DrawMode.QUADS);
+        builder = context.batcher.beginColorBatch(VertexFormat.Mode.QUADS);
 
         float minTick = (float) this.keyframes.fromGraphX(area.x - IUIKeyframeGraph.CULL_PAD);
         float maxTick = (float) this.keyframes.fromGraphX(area.ex() + IUIKeyframeGraph.CULL_PAD);
@@ -1743,7 +1742,7 @@ public class UIKeyframeDopeSheet implements IUIKeyframeGraph
         int rulerBottom = TimelineRulerRenderer.getRulerBottom(area);
         Matrix4f matrix = context.batcher.getMatrix();
 
-        context.batcher.clippedColorBatch(area.x, rulerBottom, area.w, area.ey() - rulerBottom, context, VertexFormat.DrawMode.QUADS, builder ->
+        context.batcher.clippedColorBatch(area.x, rulerBottom, area.w, area.ey() - rulerBottom, context, VertexFormat.Mode.QUADS, builder ->
             this.renderElementsTopmostKeyframes(context, builder, matrix, area, this.elements, this.getDopeSheetY()));
     }
 
@@ -1768,7 +1767,7 @@ public class UIKeyframeDopeSheet implements IUIKeyframeGraph
     {
         if (!this.elements.isEmpty())
         {
-            BufferBuilder builder = Tessellator.getInstance().getBuffer();
+            BufferBuilder builder = Tesselator.getInstance().getBuilder();
             Matrix4f matrix = context.batcher.getMatrix();
 
             this.renderLabels(context, builder, matrix, this.elements, 0, this.getDopeSheetY());

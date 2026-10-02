@@ -11,10 +11,9 @@ import mchorse.bbs_mod.ui.utils.renderers.TimelineRulerRenderer;
 import mchorse.bbs_mod.utils.colors.Colors;
 import mchorse.bbs_mod.utils.keyframes.Keyframe;
 import mchorse.bbs_mod.utils.keyframes.VirtualKeyframes;
-import net.minecraft.client.render.VertexFormat;
 import org.joml.Matrix4f;
 import org.lwjgl.glfw.GLFW;
-
+import com.mojang.blaze3d.vertex.VertexFormat;
 import java.util.ArrayList;
 import java.util.List;
 
@@ -264,7 +263,7 @@ public class VirtualKeyframeHandles
         Handle hovered = context.hasContextMenu() ? null : this.find(context, handles);
         Matrix4f matrix = context.batcher.getMatrix();
 
-        context.batcher.clippedColorBatch(area.x, rulerBottom, area.w, area.ey() - rulerBottom, context, VertexFormat.DrawMode.QUADS, builder ->
+        context.batcher.clippedColorBatch(area.x, rulerBottom, area.w, area.ey() - rulerBottom, context, VertexFormat.Mode.QUADS, builder ->
         {
             for (Handle handle : handles)
             {

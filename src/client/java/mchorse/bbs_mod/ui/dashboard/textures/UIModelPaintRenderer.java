@@ -1,6 +1,7 @@
 package mchorse.bbs_mod.ui.dashboard.textures;
 
 import com.mojang.blaze3d.systems.RenderSystem;
+import com.mojang.blaze3d.vertex.PoseStack;
 import mchorse.bbs_mod.BBSColors;
 import mchorse.bbs_mod.client.BBSShaders;
 import mchorse.bbs_mod.cubic.ModelInstance;
@@ -17,10 +18,9 @@ import mchorse.bbs_mod.ui.Keys;
 import mchorse.bbs_mod.ui.UIKeys;
 import mchorse.bbs_mod.ui.forms.editors.utils.UIFormRenderer;
 import mchorse.bbs_mod.ui.framework.UIContext;
-import net.minecraft.client.gl.ShaderProgram;
-import net.minecraft.client.render.LightmapTextureManager;
-import net.minecraft.client.render.OverlayTexture;
-import net.minecraft.client.util.math.MatrixStack;
+import net.minecraft.client.renderer.LightTexture;
+import net.minecraft.client.renderer.ShaderInstance;
+import net.minecraft.client.renderer.texture.OverlayTexture;
 import org.joml.Matrix3f;
 import org.joml.Matrix4f;
 import org.joml.Vector2d;
@@ -125,9 +125,9 @@ public class UIModelPaintRenderer extends UIFormRenderer
             return;
         }
 
-        MatrixStack stack = context.batcher.getContext().getMatrices();
-        this.viewMatrix.set(RenderSystem.getModelViewMatrix()).mul(stack.peek().getPositionMatrix());
-        this.normalMatrix.set(stack.peek().getNormalMatrix());
+        PoseStack stack = context.batcher.getContext().pose();
+        this.viewMatrix.set(RenderSystem.getModelViewMatrix()).mul(stack.last().pose());
+        this.normalMatrix.set(stack.last().normal());
         this.projectionMatrix.set(this.camera.projection);
         this.transition = this.getTransition(context);
         GL11.glGetIntegerv(GL11.GL_VIEWPORT, this.viewport);
@@ -183,11 +183,11 @@ public class UIModelPaintRenderer extends UIFormRenderer
         RenderSystem.disableScissor();
         RenderSystem.depthMask(true);
         RenderSystem.clearColor(0F, 0F, 0F, 0F);
-        RenderSystem.getModelViewStack().loadIdentity();
+        RenderSystem.getModelViewStack().setIdentity();
         RenderSystem.applyModelViewMatrix();
     }
 
-    private void drawPass(ShaderProgram shader, boolean preview)
+    private void drawPass(ShaderInstance shader, boolean preview)
     {
         shader.getUniform("CameraProjection").set(this.projectionMatrix);
 
@@ -199,10 +199,10 @@ public class UIModelPaintRenderer extends UIFormRenderer
             shader.getUniform("AlphaLock").set(editor != null && editor.isAlphaLockEnabled() ? 1 : 0);
         }
 
-        MatrixStack stack = new MatrixStack();
-        stack.peek().getPositionMatrix().set(this.viewMatrix);
-        stack.peek().getNormalMatrix().set(this.normalMatrix);
-        FormRenderingContext context = new FormRenderingContext().set(FormRenderType.PREVIEW, this.entity, stack, LightmapTextureManager.pack(15, 15), OverlayTexture.DEFAULT_UV, this.transition).camera(this.camera).modelRenderer().modelPass(new PaintPass(shader, preview));
+        PoseStack stack = new PoseStack();
+        stack.last().pose().set(this.viewMatrix);
+        stack.last().normal().set(this.normalMatrix);
+        FormRenderingContext context = new FormRenderingContext().set(FormRenderType.PREVIEW, this.entity, stack, LightTexture.pack(15, 15), OverlayTexture.NO_OVERLAY, this.transition).camera(this.camera).modelRenderer().modelPass(new PaintPass(shader, preview));
         FormUtilsClient.render(this.form, context);
     }
 
@@ -526,17 +526,17 @@ public class UIModelPaintRenderer extends UIFormRenderer
 
     private class PaintPass implements IModelRenderPass
     {
-        private final ShaderProgram shader;
+        private final ShaderInstance shader;
         private final boolean preview;
 
-        public PaintPass(ShaderProgram shader, boolean preview)
+        public PaintPass(ShaderInstance shader, boolean preview)
         {
             this.shader = shader;
             this.preview = preview;
         }
 
         @Override
-        public ShaderProgram getShader()
+        public ShaderInstance getShader()
         {
             return this.shader;
         }

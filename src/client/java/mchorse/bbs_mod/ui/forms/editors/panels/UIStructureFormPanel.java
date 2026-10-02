@@ -10,12 +10,11 @@ import mchorse.bbs_mod.ui.framework.elements.context.UISearchListContextMenu;
 import mchorse.bbs_mod.ui.framework.elements.input.UITrackpad;
 import mchorse.bbs_mod.ui.utils.UI;
 import mchorse.bbs_mod.utils.colors.Colors;
-import net.minecraft.client.MinecraftClient;
-import net.minecraft.registry.Registry;
-import net.minecraft.registry.RegistryKeys;
-import net.minecraft.util.Identifier;
-import net.minecraft.world.biome.Biome;
-
+import net.minecraft.client.Minecraft;
+import net.minecraft.core.Registry;
+import net.minecraft.core.registries.Registries;
+import net.minecraft.resources.Identifier;
+import net.minecraft.world.level.biome.Biome;
 import java.util.ArrayList;
 import java.util.List;
 
@@ -29,9 +28,9 @@ public class UIStructureFormPanel extends UIFormPanel<StructureForm>
     public UITrackpad centerY;
     public UITrackpad centerZ;
 
-    private static Registry<Biome> biomeRegistry(MinecraftClient mc)
+    private static Registry<Biome> biomeRegistry(Minecraft mc)
     {
-        return mc != null && mc.world != null ? mc.world.getRegistryManager().get(RegistryKeys.BIOME) : null;
+        return mc != null && mc.level != null ? mc.level.registryAccess().registryOrThrow(Registries.BIOME) : null;
     }
 
     public UIStructureFormPanel(UIForm editor)
@@ -40,12 +39,12 @@ public class UIStructureFormPanel extends UIFormPanel<StructureForm>
 
         if (biomes == null)
         {
-            Registry<Biome> registry = biomeRegistry(MinecraftClient.getInstance());
+            Registry<Biome> registry = biomeRegistry(Minecraft.getInstance());
             biomes = new ArrayList<>();
 
             if (registry != null)
             {
-                for (Identifier id : registry.getIds())
+                for (Identifier id : registry.keySet())
                 {
                     biomes.add(id.toString());
                 }

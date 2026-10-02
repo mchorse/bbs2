@@ -1,33 +1,32 @@
 package mchorse.bbs_mod.client;
 
 import mchorse.bbs_mod.BBSMod;
-import net.minecraft.client.MinecraftClient;
-import net.minecraft.client.gl.ShaderProgram;
-import net.minecraft.client.render.VertexFormats;
-import net.minecraft.resource.Resource;
-import net.minecraft.resource.ResourceFactory;
-import net.minecraft.resource.ResourceManager;
-import net.minecraft.util.Identifier;
-
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.renderer.ShaderInstance;
+import net.minecraft.resources.Identifier;
+import net.minecraft.server.packs.resources.Resource;
+import net.minecraft.server.packs.resources.ResourceManager;
+import net.minecraft.server.packs.resources.ResourceProvider;
+import com.mojang.blaze3d.vertex.DefaultVertexFormat;
 import java.io.IOException;
 import java.util.Optional;
 
 public class BBSShaders
 {
-    private static ShaderProgram model;
-    private static ShaderProgram multiLink;
-    private static ShaderProgram subtitles;
-    private static ShaderProgram selection;
-    private static ShaderProgram filmColor;
+    private static ShaderInstance model;
+    private static ShaderInstance multiLink;
+    private static ShaderInstance subtitles;
+    private static ShaderInstance selection;
+    private static ShaderInstance filmColor;
 
-    private static ShaderProgram pickerPreview;
-    private static ShaderProgram pickerBillboard;
-    private static ShaderProgram pickerBillboardNoShading;
-    private static ShaderProgram pickerParticles;
-    private static ShaderProgram pickerModels;
-    private static ShaderProgram pickerBlock;
-    private static ShaderProgram textureModelPick;
-    private static ShaderProgram textureModelBrush;
+    private static ShaderInstance pickerPreview;
+    private static ShaderInstance pickerBillboard;
+    private static ShaderInstance pickerBillboardNoShading;
+    private static ShaderInstance pickerParticles;
+    private static ShaderInstance pickerModels;
+    private static ShaderInstance pickerBlock;
+    private static ShaderInstance textureModelPick;
+    private static ShaderInstance textureModelBrush;
 
     static
     {
@@ -57,22 +56,22 @@ public class BBSShaders
 
         try
         {
-            ResourceFactory factory = new ProxyResourceFactory(MinecraftClient.getInstance().getResourceManager());
+            ResourceProvider factory = new ProxyResourceFactory(Minecraft.getInstance().getResourceManager());
 
-            model = new ShaderProgram(factory, "model", VertexFormats.POSITION_COLOR_TEXTURE_OVERLAY_LIGHT_NORMAL);
-            multiLink = new ShaderProgram(factory, "multilink", VertexFormats.POSITION_TEXTURE_COLOR);
-            subtitles = new ShaderProgram(factory, "subtitles", VertexFormats.POSITION_TEXTURE_COLOR);
-            selection = new ShaderProgram(factory, "selection", VertexFormats.POSITION_TEXTURE_COLOR);
-            filmColor = new ShaderProgram(factory, "film_color", VertexFormats.POSITION_TEXTURE);
+            model = new ShaderInstance(factory, "model", DefaultVertexFormat.NEW_ENTITY);
+            multiLink = new ShaderInstance(factory, "multilink", DefaultVertexFormat.POSITION_TEX_COLOR);
+            subtitles = new ShaderInstance(factory, "subtitles", DefaultVertexFormat.POSITION_TEX_COLOR);
+            selection = new ShaderInstance(factory, "selection", DefaultVertexFormat.POSITION_TEX_COLOR);
+            filmColor = new ShaderInstance(factory, "film_color", DefaultVertexFormat.POSITION_TEX);
 
-            pickerPreview = new ShaderProgram(factory, "picker_preview", VertexFormats.POSITION_TEXTURE_COLOR);
-            pickerBillboard = new ShaderProgram(factory, "picker_billboard", VertexFormats.POSITION_COLOR_TEXTURE_OVERLAY_LIGHT_NORMAL);
-            pickerBillboardNoShading = new ShaderProgram(factory, "picker_billboard_no_shading", VertexFormats.POSITION_TEXTURE_LIGHT_COLOR);
-            pickerParticles = new ShaderProgram(factory, "picker_particles", VertexFormats.POSITION_COLOR_TEXTURE_LIGHT);
-            pickerModels = new ShaderProgram(factory, "picker_models", VertexFormats.POSITION_COLOR_TEXTURE_OVERLAY_LIGHT_NORMAL);
-            pickerBlock = new ShaderProgram(factory, "picker_block", VertexFormats.POSITION_COLOR_TEXTURE_LIGHT_NORMAL);
-            textureModelPick = new ShaderProgram(factory, "texture_model_pick", VertexFormats.POSITION_COLOR_TEXTURE_OVERLAY_LIGHT_NORMAL);
-            textureModelBrush = new ShaderProgram(factory, "texture_model_brush", VertexFormats.POSITION_COLOR_TEXTURE_OVERLAY_LIGHT_NORMAL);
+            pickerPreview = new ShaderInstance(factory, "picker_preview", DefaultVertexFormat.POSITION_TEX_COLOR);
+            pickerBillboard = new ShaderInstance(factory, "picker_billboard", DefaultVertexFormat.NEW_ENTITY);
+            pickerBillboardNoShading = new ShaderInstance(factory, "picker_billboard_no_shading", DefaultVertexFormat.POSITION_TEX_LIGHTMAP_COLOR);
+            pickerParticles = new ShaderInstance(factory, "picker_particles", DefaultVertexFormat.POSITION_COLOR_TEX_LIGHTMAP);
+            pickerModels = new ShaderInstance(factory, "picker_models", DefaultVertexFormat.NEW_ENTITY);
+            pickerBlock = new ShaderInstance(factory, "picker_block", DefaultVertexFormat.BLOCK);
+            textureModelPick = new ShaderInstance(factory, "texture_model_pick", DefaultVertexFormat.NEW_ENTITY);
+            textureModelBrush = new ShaderInstance(factory, "texture_model_brush", DefaultVertexFormat.NEW_ENTITY);
         }
         catch (IOException e)
         {
@@ -80,72 +79,72 @@ public class BBSShaders
         }
     }
 
-    public static ShaderProgram getModel()
+    public static ShaderInstance getModel()
     {
         return model;
     }
 
-    public static ShaderProgram getMultilinkProgram()
+    public static ShaderInstance getMultilinkProgram()
     {
         return multiLink;
     }
 
-    public static ShaderProgram getSubtitlesProgram()
+    public static ShaderInstance getSubtitlesProgram()
     {
         return subtitles;
     }
 
-    public static ShaderProgram getSelectionProgram()
+    public static ShaderInstance getSelectionProgram()
     {
         return selection;
     }
 
-    public static ShaderProgram getFilmColorProgram()
+    public static ShaderInstance getFilmColorProgram()
     {
         return filmColor;
     }
 
-    public static ShaderProgram getPickerPreviewProgram()
+    public static ShaderInstance getPickerPreviewProgram()
     {
         return pickerPreview;
     }
 
-    public static ShaderProgram getPickerBillboardProgram()
+    public static ShaderInstance getPickerBillboardProgram()
     {
         return pickerBillboard;
     }
 
-    public static ShaderProgram getPickerBillboardNoShadingProgram()
+    public static ShaderInstance getPickerBillboardNoShadingProgram()
     {
         return pickerBillboardNoShading;
     }
 
-    public static ShaderProgram getPickerParticlesProgram()
+    public static ShaderInstance getPickerParticlesProgram()
     {
         return pickerParticles;
     }
 
-    public static ShaderProgram getPickerModelsProgram()
+    public static ShaderInstance getPickerModelsProgram()
     {
         return pickerModels;
     }
 
-    public static ShaderProgram getPickerBlockProgram()
+    public static ShaderInstance getPickerBlockProgram()
     {
         return pickerBlock;
     }
 
-    public static ShaderProgram getTextureModelPick()
+    public static ShaderInstance getTextureModelPick()
     {
         return textureModelPick;
     }
 
-    public static ShaderProgram getTextureModelBrush()
+    public static ShaderInstance getTextureModelBrush()
     {
         return textureModelBrush;
     }
 
-    private static class ProxyResourceFactory implements ResourceFactory
+    private static class ProxyResourceFactory implements ResourceProvider
     {
         private ResourceManager manager;
 
@@ -159,7 +158,7 @@ public class BBSShaders
         {
             if (id.getPath().contains("/core/"))
             {
-                return this.manager.getResource(new Identifier(BBSMod.MOD_ID, id.getPath()));
+                return this.manager.getResource(Identifier.fromNamespaceAndPath(BBSMod.MOD_ID, id.getPath()));
             }
 
             return this.manager.getResource(id);

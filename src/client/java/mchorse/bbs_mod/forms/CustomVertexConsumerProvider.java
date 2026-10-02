@@ -2,23 +2,22 @@ package mchorse.bbs_mod.forms;
 
 import mchorse.bbs_mod.forms.renderers.utils.RecolorVertexConsumer;
 import mchorse.bbs_mod.graphics.RenderStates;
-import net.minecraft.client.render.BufferBuilder;
-import net.minecraft.client.render.RenderLayer;
-import net.minecraft.client.render.VertexConsumer;
-import net.minecraft.client.render.VertexConsumerProvider;
-
+import net.minecraft.client.renderer.MultiBufferSource;
+import net.minecraft.client.renderer.RenderType;
+import com.mojang.blaze3d.vertex.BufferBuilder;
+import com.mojang.blaze3d.vertex.VertexConsumer;
 import java.util.Map;
 import java.util.function.Consumer;
 import java.util.function.Function;
 
-public class CustomVertexConsumerProvider extends VertexConsumerProvider.Immediate
+public class CustomVertexConsumerProvider extends MultiBufferSource.BufferSource
 {
-    private static Consumer<RenderLayer> runnables;
+    private static Consumer<RenderType> runnables;
 
     private Function<VertexConsumer, VertexConsumer> substitute;
     private boolean ui;
 
-    public static void drawLayer(RenderLayer layer)
+    public static void drawLayer(RenderType layer)
     {
         if (runnables != null)
         {
@@ -26,7 +25,7 @@ public class CustomVertexConsumerProvider extends VertexConsumerProvider.Immedia
         }
     }
 
-    public static void hijackVertexFormat(Consumer<RenderLayer> runnable)
+    public static void hijackVertexFormat(Consumer<RenderType> runnable)
     {
         runnables = runnable;
     }
@@ -36,7 +35,7 @@ public class CustomVertexConsumerProvider extends VertexConsumerProvider.Immedia
         runnables = null;
     }
 
-    public CustomVertexConsumerProvider(BufferBuilder fallback, Map<RenderLayer, BufferBuilder> layers)
+    public CustomVertexConsumerProvider(BufferBuilder fallback, Map<RenderType, BufferBuilder> layers)
     {
         super(fallback, layers);
     }
@@ -57,7 +56,7 @@ public class CustomVertexConsumerProvider extends VertexConsumerProvider.Immedia
     }
 
     @Override
-    public VertexConsumer getBuffer(RenderLayer renderLayer)
+    public VertexConsumer getBuffer(RenderType renderLayer)
     {
         VertexConsumer buffer = super.getBuffer(renderLayer);
 
@@ -74,9 +73,9 @@ public class CustomVertexConsumerProvider extends VertexConsumerProvider.Immedia
         return buffer;
     }
 
-    public void draw()
+    public void endBatch()
     {
-        super.draw();
+        super.endBatch();
 
         if (this.ui)
         {

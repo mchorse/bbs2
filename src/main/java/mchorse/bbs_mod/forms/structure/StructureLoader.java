@@ -1,11 +1,10 @@
 package mchorse.bbs_mod.forms.structure;
 
 import mchorse.bbs_mod.BBSMod;
-import net.minecraft.nbt.NbtCompound;
+import net.minecraft.nbt.CompoundTag;
+import net.minecraft.nbt.NbtAccounter;
 import net.minecraft.nbt.NbtIo;
-import net.minecraft.nbt.NbtTagSizeTracker;
-import net.minecraft.util.Identifier;
-
+import net.minecraft.resources.Identifier;
 import java.io.File;
 import java.io.InputStream;
 import java.util.ArrayList;
@@ -32,12 +31,12 @@ public final class StructureLoader
 
         if (file != null)
         {
-            NbtCompound tag = readNbt(file);
+            CompoundTag tag = readNbt(file);
 
             return tag == null ? null : StructureData.parse(tag);
         }
 
-        NbtCompound builtin = readBuiltinNbt(name);
+        CompoundTag builtin = readBuiltinNbt(name);
 
         return builtin == null ? null : StructureData.parse(builtin);
     }
@@ -114,11 +113,11 @@ public final class StructureLoader
         return name != null && BUILTIN.contains(normalizeBuiltinName(name));
     }
 
-    public static NbtCompound readNbt(File file)
+    public static CompoundTag readNbt(File file)
     {
         try
         {
-            return NbtIo.readCompressed(file.toPath(), NbtTagSizeTracker.ofUnlimitedBytes());
+            return NbtIo.readCompressed(file.toPath(), NbtAccounter.unlimitedHeap());
         }
         catch (Exception e)
         {
@@ -128,7 +127,7 @@ public final class StructureLoader
         }
     }
 
-    private static NbtCompound readBuiltinNbt(String name)
+    private static CompoundTag readBuiltinNbt(String name)
     {
         String key = normalizeBuiltinName(name);
 
@@ -146,7 +145,7 @@ public final class StructureLoader
                 return null;
             }
 
-            return NbtIo.readCompressed(stream, NbtTagSizeTracker.ofUnlimitedBytes());
+            return NbtIo.readCompressed(stream, NbtAccounter.unlimitedHeap());
         }
         catch (Exception e)
         {
@@ -211,7 +210,7 @@ public final class StructureLoader
 
         if (id == null)
         {
-            id = new Identifier(DEFAULT_NAMESPACE, name);
+            id = Identifier.fromNamespaceAndPath(DEFAULT_NAMESPACE, name);
         }
 
         return new File(worldRoot, "generated/" + id.getNamespace() + "/structures/" + id.getPath() + ".nbt");

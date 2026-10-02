@@ -1,6 +1,7 @@
 package mchorse.bbs_mod.ui.forms.editors.panels.widgets;
 
 import com.mojang.blaze3d.systems.RenderSystem;
+import com.mojang.blaze3d.vertex.PoseStack;
 import mchorse.bbs_mod.BBSColors;
 import mchorse.bbs_mod.BBSSettings;
 import mchorse.bbs_mod.forms.CustomVertexConsumerProvider;
@@ -17,13 +18,11 @@ import mchorse.bbs_mod.ui.utils.UIConstants;
 import mchorse.bbs_mod.ui.utils.UIUtils;
 import mchorse.bbs_mod.ui.utils.icons.Icons;
 import mchorse.bbs_mod.utils.colors.Colors;
-import net.minecraft.client.MinecraftClient;
-import net.minecraft.client.util.math.MatrixStack;
-import net.minecraft.item.ItemStack;
-import net.minecraft.nbt.NbtCompound;
-import net.minecraft.registry.Registries;
-import net.minecraft.util.Identifier;
-
+import net.minecraft.client.Minecraft;
+import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.nbt.CompoundTag;
+import net.minecraft.resources.Identifier;
+import net.minecraft.world.item.ItemStack;
 import java.util.function.Consumer;
 
 public class UIItemStack extends UIElement
@@ -152,15 +151,15 @@ public class UIItemStack extends UIElement
             return;
         }
 
-        MatrixStack matrices = context.batcher.getContext().getMatrices();
+        PoseStack matrices = context.batcher.getContext().pose();
         CustomVertexConsumerProvider consumers = FormUtilsClient.getProvider();
 
-        matrices.push();
+        matrices.pushPose();
         consumers.setUI(true);
-        context.batcher.getContext().drawItem(stack, x, y);
-        context.batcher.getContext().drawItemInSlot(context.batcher.getFont().getRenderer(), stack, x, y);
+        context.batcher.getContext().renderItem(stack, x, y);
+        context.batcher.getContext().renderItemDecorations(context.batcher.getFont().getRenderer(), stack, x, y);
         consumers.setUI(false);
-        matrices.pop();
+        matrices.popPose();
 
         RenderStates.depthAlways();
     }
@@ -178,16 +177,16 @@ public class UIItemStack extends UIElement
             return;
         }
 
-        MinecraftClient mc = MinecraftClient.getInstance();
+        Minecraft mc = Minecraft.getInstance();
 
-        if (mc.player == null || mc.player.networkHandler == null)
+        if (mc.player == null || mc.player.connection == null)
         {
             return;
         }
 
-        Identifier id = Registries.ITEM.getId(stack.getItem());
+        Identifier id = BuiltInRegistries.ITEM.getKey(stack.getItem());
         StringBuilder command = new StringBuilder("give @s ").append(id);
-        NbtCompound tag = stack.getNbt();
+        CompoundTag tag = stack.getTag();
 
         if (tag != null && !tag.isEmpty())
         {
@@ -196,6 +195,6 @@ public class UIItemStack extends UIElement
 
         command.append(' ').append(stack.getCount());
 
-        mc.player.networkHandler.sendChatCommand(command.toString());
+        mc.player.connection.sendCommand(command.toString());
     }
 }

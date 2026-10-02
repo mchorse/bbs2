@@ -21,9 +21,8 @@ import mchorse.bbs_mod.ui.framework.elements.overlay.UIStringOverlayPanel;
 import mchorse.bbs_mod.ui.utils.UI;
 import mchorse.bbs_mod.ui.utils.UIConstants;
 import mchorse.bbs_mod.ui.utils.context.UICrudContextMenu;
-import net.minecraft.nbt.StringNbtReader;
-import net.minecraft.util.Identifier;
-
+import net.minecraft.nbt.TagParser;
+import net.minecraft.resources.Identifier;
 import java.util.List;
 
 public class UISelectorsEditor extends UIElement
@@ -67,7 +66,7 @@ public class UISelectorsEditor extends UIElement
         {
             UIStringOverlayPanel panel = new UIStringOverlayPanel(UIKeys.SELECTORS_ENTITY_ID, UIMobFormPanel.getMobIDs(), (id) ->
             {
-                this.current.entity = id.isEmpty() ? null : new Identifier(id);
+                this.current.entity = id.isEmpty() ? null : Identifier.parse(id);
                 this.updateEntityLabel();
 
                 BBSModClient.getSelectors().update();
@@ -92,7 +91,7 @@ public class UISelectorsEditor extends UIElement
                 }
                 else
                 {
-                    this.current.nbt = (new StringNbtReader(new StringReader(t))).parseCompound();
+                    this.current.nbt = (new TagParser(new StringReader(t))).readStruct();
                 }
 
                 BBSModClient.getSelectors().update();

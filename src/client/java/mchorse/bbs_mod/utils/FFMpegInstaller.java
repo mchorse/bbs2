@@ -6,8 +6,7 @@ import mchorse.bbs_mod.ui.UIKeys;
 import mchorse.bbs_mod.ui.framework.UIBaseMenu;
 import mchorse.bbs_mod.ui.framework.UIScreen;
 import mchorse.bbs_mod.utils.colors.Colors;
-import net.minecraft.client.MinecraftClient;
-
+import net.minecraft.client.Minecraft;
 import java.io.File;
 import java.io.FileOutputStream;
 import java.io.IOException;
@@ -176,7 +175,7 @@ public class FFMpegInstaller implements Runnable
 
             String path = target.getAbsolutePath();
 
-            MinecraftClient.getInstance().execute(() -> BBSSettings.videoEncoderPath.set(path));
+            Minecraft.getInstance().execute(() -> BBSSettings.videoEncoderPath.set(path));
 
             this.phase = Phase.DONE;
         }

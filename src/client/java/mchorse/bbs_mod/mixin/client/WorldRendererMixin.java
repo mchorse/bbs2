@@ -2,22 +2,22 @@ package mchorse.bbs_mod.mixin.client;
 
 import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
 import com.llamalad7.mixinextras.injector.wrapoperation.WrapOperation;
+import com.mojang.blaze3d.pipeline.RenderTarget;
 import com.mojang.blaze3d.systems.RenderSystem;
+import com.mojang.blaze3d.vertex.PoseStack;
 import mchorse.bbs_mod.BBSSettings;
 import mchorse.bbs_mod.client.BBSRendering;
 import mchorse.bbs_mod.graphics.DepthPicker;
 import mchorse.bbs_mod.graphics.RenderStates;
 import mchorse.bbs_mod.utils.ChunkRecordingSync;
 import mchorse.bbs_mod.utils.colors.Color;
-import net.minecraft.client.gl.Framebuffer;
-import net.minecraft.client.render.Camera;
-import net.minecraft.client.render.GameRenderer;
-import net.minecraft.client.render.LightmapTextureManager;
-import net.minecraft.client.render.RenderLayer;
-import net.minecraft.client.render.WorldRenderer;
-import net.minecraft.client.render.chunk.ChunkBuilder;
-import net.minecraft.client.render.chunk.ChunkRendererRegionBuilder;
-import net.minecraft.client.util.math.MatrixStack;
+import net.minecraft.client.Camera;
+import net.minecraft.client.renderer.GameRenderer;
+import net.minecraft.client.renderer.LevelRenderer;
+import net.minecraft.client.renderer.LightTexture;
+import net.minecraft.client.renderer.RenderType;
+import net.minecraft.client.renderer.chunk.RenderRegionCache;
+import net.minecraft.client.renderer.chunk.SectionRenderDispatcher;
 import org.joml.Matrix4f;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Shadow;
@@ -27,19 +27,19 @@ import org.spongepowered.asm.mixin.injection.Constant;
 import org.spongepowered.asm.mixin.injection.ModifyConstant;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
-@Mixin(WorldRenderer.class)
+@Mixin(LevelRenderer.class)
 public class WorldRendererMixin
 {
     @Shadow
-    public Framebuffer entityOutlinesFramebuffer;
+    public RenderTarget entityTarget;
 
-    @ModifyConstant(method = "renderSky(Lnet/minecraft/client/util/math/MatrixStack;Lorg/joml/Matrix4f;FLnet/minecraft/client/render/Camera;ZLjava/lang/Runnable;)V", constant = @Constant(floatValue = -90F))
+    @ModifyConstant(method = "renderSky(Lcom/mojang/blaze3d/vertex/PoseStack;Lorg/joml/Matrix4f;FLnet/minecraft/client/Camera;ZLjava/lang/Runnable;)V", constant = @Constant(floatValue = -90F))
     private float rotateSunHorizontally(float rotation)
     {
         return rotation + BBSRendering.getSunHorizontalRotation();
     }
 
-    @Inject(method = "renderSky(Lnet/minecraft/client/util/math/MatrixStack;Lorg/joml/Matrix4f;FLnet/minecraft/client/render/Camera;ZLjava/lang/Runnable;)V", at = @At("HEAD"), cancellable = true)
+    @Inject(method = "renderSky(Lcom/mojang/blaze3d/vertex/PoseStack;Lorg/joml/Matrix4f;FLnet/minecraft/client/Camera;ZLjava/lang/Runnable;)V", at = @At("HEAD"), cancellable = true)
     public void onRenderSky(CallbackInfo info)
     {
         if (BBSSettings.chromaSkyEnabled.get())
@@ -56,8 +56,8 @@ public class WorldRendererMixin
         }
     }
 
-    @Inject(method = "renderLayer", at = @At("HEAD"), cancellable = true)
-    public void onRenderLayer(RenderLayer renderLayer, MatrixStack matrices, double cameraX, double cameraY, double cameraZ, Matrix4f positionMatrix, CallbackInfo info)
+    @Inject(method = "renderSectionLayer", at = @At("HEAD"), cancellable = true)
+    public void onRenderLayer(RenderType renderLayer, PoseStack matrices, double cameraX, double cameraY, double cameraZ, Matrix4f positionMatrix, CallbackInfo info)
     {
         if (BBSSettings.chromaSkyEnabled.get() && !BBSSettings.chromaSkyTerrain.get())
         {
@@ -67,10 +67,10 @@ public class WorldRendererMixin
         }
     }
 
-    @Inject(method = "renderLayer", at = @At("TAIL"))
-    public void onRenderChunkLayer(RenderLayer layer, MatrixStack stack, double x, double y, double z, Matrix4f positionMatrix, CallbackInfo info)
+    @Inject(method = "renderSectionLayer", at = @At("TAIL"))
+    public void onRenderChunkLayer(RenderType layer, PoseStack stack, double x, double y, double z, Matrix4f positionMatrix, CallbackInfo info)
     {
-        if (layer == RenderLayer.getSolid())
+        if (layer == RenderType.solid())
         {
             BBSRendering.onRenderChunkLayer(stack);
         }
@@ -82,8 +82,8 @@ public class WorldRendererMixin
      * redirects the framebuffers, but both still run (and hook into) WorldRenderer#render, whose
      * positionMatrix parameter is the world projection.
      */
-    @Inject(method = "render", at = @At("HEAD"))
-    public void onWorldRender(MatrixStack matrices, float tickDelta, long limitTime, boolean renderBlockOutline, Camera camera, GameRenderer gameRenderer, LightmapTextureManager lightmapTextureManager, Matrix4f positionMatrix, CallbackInfo info)
+    @Inject(method = "renderLevel", at = @At("HEAD"))
+    public void onWorldRender(PoseStack matrices, float tickDelta, long limitTime, boolean renderBlockOutline, Camera camera, GameRenderer gameRenderer, LightTexture lightmapTextureManager, Matrix4f positionMatrix, CallbackInfo info)
     {
         DepthPicker.INSTANCE.snapshotProjection(positionMatrix);
     }
@@ -94,8 +94,8 @@ public class WorldRendererMixin
      * (so the hand never z-fights the world), which wipes the scene depth we want to sample.
      * By this point all world geometry, translucents included, has been drawn.
      */
-    @Inject(method = "render", at = @At("RETURN"))
-    public void onWorldRenderReturn(MatrixStack matrices, float tickDelta, long limitTime, boolean renderBlockOutline, Camera camera, GameRenderer gameRenderer, LightmapTextureManager lightmapTextureManager, Matrix4f positionMatrix, CallbackInfo info)
+    @Inject(method = "renderLevel", at = @At("RETURN"))
+    public void onWorldRenderReturn(PoseStack matrices, float tickDelta, long limitTime, boolean renderBlockOutline, Camera camera, GameRenderer gameRenderer, LightTexture lightmapTextureManager, Matrix4f positionMatrix, CallbackInfo info)
     {
         DepthPicker.INSTANCE.fulfill();
     }
@@ -105,12 +105,12 @@ public class WorldRendererMixin
      * handing them to the asynchronous chunk builder queue, so a recorded frame never races the
      * builder's worker threads.
      */
-    @WrapOperation(method = "updateChunks", at = @At(value = "INVOKE", target = "Lnet/minecraft/client/render/chunk/ChunkBuilder$BuiltChunk;scheduleRebuild(Lnet/minecraft/client/render/chunk/ChunkBuilder;Lnet/minecraft/client/render/chunk/ChunkRendererRegionBuilder;)V"))
-    public void onScheduleRebuild(ChunkBuilder.BuiltChunk chunk, ChunkBuilder chunkBuilder, ChunkRendererRegionBuilder regionBuilder, Operation<Void> original)
+    @WrapOperation(method = "compileSections", at = @At(value = "INVOKE", target = "Lnet/minecraft/client/renderer/chunk/SectionRenderDispatcher$RenderSection;rebuildSectionAsync(Lnet/minecraft/client/renderer/chunk/SectionRenderDispatcher;Lnet/minecraft/client/renderer/chunk/RenderRegionCache;)V"))
+    public void onScheduleRebuild(SectionRenderDispatcher.RenderSection chunk, SectionRenderDispatcher chunkBuilder, RenderRegionCache regionBuilder, Operation<Void> original)
     {
         if (ChunkRecordingSync.isSynchronizing())
         {
-            chunkBuilder.rebuild(chunk, regionBuilder);
+            chunkBuilder.rebuildSectionSync(chunk, regionBuilder);
         }
         else
         {
@@ -123,22 +123,22 @@ public class WorldRendererMixin
      * before it draws the terrain, run the chunk pipeline to a fixpoint so a recorded frame never
      * shows terrain that is still streaming in.
      */
-    @Inject(method = "render", at = @At(value = "INVOKE", target = "Lnet/minecraft/client/render/WorldRenderer;updateChunks(Lnet/minecraft/client/render/Camera;)V", shift = At.Shift.AFTER))
-    public void onUpdateChunks(MatrixStack matrices, float tickDelta, long limitTime, boolean renderBlockOutline, Camera camera, GameRenderer gameRenderer, LightmapTextureManager lightmapTextureManager, Matrix4f positionMatrix, CallbackInfo info)
+    @Inject(method = "renderLevel", at = @At(value = "INVOKE", target = "Lnet/minecraft/client/renderer/LevelRenderer;compileSections(Lnet/minecraft/client/Camera;)V", shift = At.Shift.AFTER))
+    public void onUpdateChunks(PoseStack matrices, float tickDelta, long limitTime, boolean renderBlockOutline, Camera camera, GameRenderer gameRenderer, LightTexture lightmapTextureManager, Matrix4f positionMatrix, CallbackInfo info)
     {
-        ChunkRecordingSync.forceBakeVisibleChunks((WorldRenderer) (Object) this, camera);
+        ChunkRecordingSync.forceBakeVisibleChunks((LevelRenderer) (Object) this, camera);
     }
 
-    @Inject(at = @At("RETURN"), method = "loadEntityOutlinePostProcessor")
+    @Inject(at = @At("RETURN"), method = "initOutline")
     private void onLoadEntityOutlineShader(CallbackInfo info)
     {
         BBSRendering.resizeExtraFramebuffers();
     }
 
-    @Inject(at = @At("RETURN"), method = "onResized")
+    @Inject(at = @At("RETURN"), method = "resize")
     private void onResized(CallbackInfo info)
     {
-        if (this.entityOutlinesFramebuffer == null)
+        if (this.entityTarget == null)
         {
             return;
         }

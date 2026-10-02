@@ -1,7 +1,14 @@
 package mchorse.bbs_mod.ui.utils;
 
+import com.mojang.blaze3d.shaders.Uniform;
 import com.mojang.blaze3d.systems.RenderSystem;
-import com.mojang.blaze3d.systems.VertexSorter;
+import com.mojang.blaze3d.vertex.BufferBuilder;
+import com.mojang.blaze3d.vertex.DefaultVertexFormat;
+import com.mojang.blaze3d.vertex.PoseStack;
+import com.mojang.blaze3d.vertex.Tesselator;
+import com.mojang.blaze3d.vertex.VertexBuffer;
+import com.mojang.blaze3d.vertex.VertexFormat;
+import com.mojang.blaze3d.vertex.VertexSorting;
 import mchorse.bbs_mod.BBSModClient;
 import mchorse.bbs_mod.BBSSettings;
 import mchorse.bbs_mod.camera.Camera;
@@ -21,17 +28,9 @@ import mchorse.bbs_mod.utils.Axis;
 import mchorse.bbs_mod.utils.MathUtils;
 import mchorse.bbs_mod.utils.MatrixStackUtils;
 import mchorse.bbs_mod.utils.colors.Colors;
-import net.minecraft.client.MinecraftClient;
-import net.minecraft.client.gl.GlUniform;
-import net.minecraft.client.gl.ShaderProgram;
-import net.minecraft.client.gl.VertexBuffer;
-import net.minecraft.client.render.BufferBuilder;
-import net.minecraft.client.render.GameRenderer;
-import net.minecraft.client.render.Tessellator;
-import net.minecraft.client.render.VertexFormat;
-import net.minecraft.client.render.VertexFormats;
-import net.minecraft.client.util.math.MatrixStack;
-import net.minecraft.util.math.RotationAxis;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.renderer.GameRenderer;
+import net.minecraft.client.renderer.ShaderInstance;
 import org.joml.Matrix3f;
 import org.joml.Matrix4f;
 import org.joml.Quaternionf;
@@ -346,12 +345,12 @@ public class Gizmo
             return;
         }
 
-        MinecraftClient mc = MinecraftClient.getInstance();
+        Minecraft mc = Minecraft.getInstance();
 
         this.sphereHighlight.setup(Link.bbs("gizmo_sphere_highlight"));
 
-        int w = mc.getWindow().getWidth();
-        int h = mc.getWindow().getHeight();
+        int w = mc.getWindow().getScreenWidth();
+        int h = mc.getWindow().getScreenHeight();
         Texture texture = this.sphereHighlight.getFramebuffer().getMainTexture();
 
         if (texture.width != w || texture.height != h)
@@ -362,13 +361,13 @@ public class Gizmo
         this.sphereHighlight.apply();
 
         MatrixStackUtils.cacheMatrices();
-        RenderSystem.setProjectionMatrix(projection, VertexSorter.BY_Z);
+        RenderSystem.setProjectionMatrix(projection, VertexSorting.ORTHOGRAPHIC_Z);
         this.applyAreaViewport(context, area);
 
         RenderSystem.disableDepthTest();
         RenderSystem.setShaderColor(STENCIL_TRACKBALL / 255F, 0F, 0F, 1F);
         this.rotateSphereVbo.bind();
-        this.rotateSphereVbo.draw(this.lastSphereMatrix, projection, GameRenderer.getPositionColorProgram());
+        this.rotateSphereVbo.drawWithShader(this.lastSphereMatrix, projection, GameRenderer.getPositionColorShader());
         VertexBuffer.unbind();
         RenderSystem.setShaderColor(1F, 1F, 1F, 1F);
         RenderSystem.enableDepthTest();
@@ -377,23 +376,23 @@ public class Gizmo
         MatrixStackUtils.restoreMatrices();
 
         this.sphereHighlight.unbind();
-        mc.getFramebuffer().beginWrite(true);
+        mc.getMainRenderTarget().bindWrite(true);
 
-        ShaderProgram previewProgram = BBSShaders.getPickerPreviewProgram();
-        GlUniform target = previewProgram.getUniform("Target");
+        ShaderInstance previewProgram = BBSShaders.getPickerPreviewProgram();
+        Uniform target = previewProgram.getUniform("Target");
 
         if (target != null)
         {
             target.set(STENCIL_TRACKBALL);
         }
 
-        GlUniform highlight = previewProgram.getUniform("HighlightColor");
+        Uniform highlight = previewProgram.getUniform("HighlightColor");
 
         if (highlight != null)
         {
             int color = BBSSettings.stencilHighlightColor.get();
 
-            highlight.set(Colors.getR(color), Colors.getG(color), Colors.getB(color), Colors.getA(color));
+            highlight.setMat2x2(Colors.getR(color), Colors.getG(color), Colors.getB(color), Colors.getA(color));
         }
 
         RenderSystem.enableBlend();
@@ -477,18 +476,18 @@ public class Gizmo
         this.currentTransform = null;
     }
 
-    public void render(MatrixStack stack)
+    public void render(PoseStack stack)
     {
         if (BBSRendering.isIrisShadowPass())
         {
             return;
         }
 
-        stack.push();
+        stack.pushPose();
         MatrixStackUtils.scaleBack(stack);
         this.captureRenderMatrix(stack);
         this.drawGizmo(stack);
-        stack.pop();
+        stack.popPose();
     }
 
     /**
@@ -498,17 +497,17 @@ public class Gizmo
      * (the rotation sphere, the sweep pie, the view ring) composite through the
      * UI pipeline instead of the world shaders, which did not blend them.
      */
-    public void captureVisual(MatrixStack stack)
+    public void captureVisual(PoseStack stack)
     {
         if (BBSRendering.isIrisShadowPass())
         {
             return;
         }
 
-        stack.push();
+        stack.pushPose();
         MatrixStackUtils.scaleBack(stack);
         this.captureRenderMatrix(stack);
-        stack.pop();
+        stack.popPose();
     }
 
     public void renderInterface(UIContext context, Matrix4f projection, Area area)
@@ -524,10 +523,10 @@ public class Gizmo
         context.batcher.flush();
 
         MatrixStackUtils.cacheMatrices();
-        RenderSystem.setProjectionMatrix(projection, VertexSorter.BY_Z);
+        RenderSystem.setProjectionMatrix(projection, VertexSorting.ORTHOGRAPHIC_Z);
         this.applyAreaViewport(context, area);
 
-        MatrixStack stack = new MatrixStack();
+        PoseStack stack = new PoseStack();
         MatrixStackUtils.multiply(stack, this.lastRenderMatrix);
 
         RenderSystem.disableDepthTest();
@@ -544,12 +543,12 @@ public class Gizmo
 
     private void applyAreaViewport(UIContext context, Area area)
     {
-        MinecraftClient mc = MinecraftClient.getInstance();
-        float rx = (float) Math.round(mc.getWindow().getWidth() / (double) context.menu.width);
-        float ry = (float) Math.round(mc.getWindow().getHeight() / (double) context.menu.height);
+        Minecraft mc = Minecraft.getInstance();
+        float rx = (float) Math.round(mc.getWindow().getScreenWidth() / (double) context.menu.width);
+        float ry = (float) Math.round(mc.getWindow().getScreenHeight() / (double) context.menu.height);
         float size = BBSModClient.getOriginalFramebufferScale();
         int vx = (int) (area.x * rx);
-        int vy = (int) (mc.getWindow().getHeight() - (area.y + area.h) * ry);
+        int vy = (int) (mc.getWindow().getScreenHeight() - (area.y + area.h) * ry);
         int vw = (int) (area.w * rx);
         int vh = (int) (area.h * ry);
 
@@ -558,12 +557,12 @@ public class Gizmo
 
     private void restoreAreaViewport()
     {
-        MinecraftClient mc = MinecraftClient.getInstance();
+        Minecraft mc = Minecraft.getInstance();
 
-        RenderSystem.viewport(0, 0, mc.getWindow().getFramebufferWidth(), mc.getWindow().getFramebufferHeight());
+        RenderSystem.viewport(0, 0, mc.getWindow().getWidth(), mc.getWindow().getHeight());
     }
 
-    private void drawGizmo(MatrixStack stack)
+    private void drawGizmo(PoseStack stack)
     {
         this.applyBakedRotation(stack);
 
@@ -577,27 +576,27 @@ public class Gizmo
              * pixel size for hover/pick distance checks. */
             this.lastSphereLocalRadius = 0.22F * BBSSettings.axesScale.get() * distanceScale;
 
-            stack.push();
+            stack.pushPose();
             stack.scale(distanceScale, distanceScale, distanceScale);
-            this.lastSphereMatrix.set(stack.peek().getPositionMatrix());
+            this.lastSphereMatrix.set(stack.last().pose());
             this.hasLastSphereMatrix = true;
             this.drawAxes(stack, 0.25F, 0.008F);
-            stack.pop();
+            stack.popPose();
         }
         else
         {
             float distanceScale = this.getAxesDistanceScale(stack);
 
-            stack.push();
+            stack.pushPose();
             stack.scale(distanceScale, distanceScale, distanceScale);
             Draw.coolerAxes(stack, 0.25F, 0.008F);
-            stack.pop();
+            stack.popPose();
         }
 
         this.drawInfiniteLine(stack);
     }
 
-    private float getAxesDistanceScale(MatrixStack stack)
+    private float getAxesDistanceScale(PoseStack stack)
     {
         Matrix4f proj = RenderSystem.getProjectionMatrix();
         float yScale = CameraUtils.getVerticalProjectionScale(proj);
@@ -609,13 +608,13 @@ public class Gizmo
             return (viewHeight / 5F) * this.viewportScale;
         }
 
-        Vector3f cameraRelative = stack.peek().getPositionMatrix().getTranslation(new Vector3f());
+        Vector3f cameraRelative = stack.last().pose().getTranslation(new Vector3f());
         float fov = (float) (2.0 * Math.atan(1.0 / yScale));
 
         return BBSSettings.getAxesDistanceScale(cameraRelative.length(), fov) * this.viewportScale;
     }
 
-    private void drawInfiniteLine(MatrixStack stack)
+    private void drawInfiniteLine(PoseStack stack)
     {
         int debugIndex = this.index;
 
@@ -629,8 +628,8 @@ public class Gizmo
             return;
         }
 
-        BufferBuilder builder = Tessellator.getInstance().getBuffer();
-        builder.begin(VertexFormat.DrawMode.TRIANGLES, VertexFormats.POSITION_COLOR);
+        BufferBuilder builder = Tesselator.getInstance().getBuilder();
+        builder.begin(VertexFormat.Mode.TRIANGLES, DefaultVertexFormat.POSITION_COLOR);
 
         float size = 10000F;
         float t = 0.005F;
@@ -650,7 +649,7 @@ public class Gizmo
             Draw.fillBox(builder, stack, -t, -t, -size, t, t, size, Colors.BLUE);
         }
 
-        RenderSystem.setShader(GameRenderer::getPositionColorProgram);
+        RenderSystem.setShader(GameRenderer::getPositionColorShader);
         RenderStates.depthAlways();
         this.drawGizmoBuffer(builder);
         RenderStates.depthLequal();
@@ -691,7 +690,7 @@ public class Gizmo
             this.rotateFrontStencilRingVbo = new VertexBuffer(VertexBuffer.Usage.STATIC);
             this.rotateSphereVbo = new VertexBuffer(VertexBuffer.Usage.STATIC);
 
-            BufferBuilder builder = Tessellator.getInstance().getBuffer();
+            BufferBuilder builder = Tesselator.getInstance().getBuilder();
 
             float radius = 0.22F * scale;
             float thicknessRing = 0.02F * scale * thickness;
@@ -700,28 +699,28 @@ public class Gizmo
             float arcSweep = 360F * ROTATION_ARC_FRACTION;
             float arcStart = -arcSweep * 0.5F;
 
-            builder.begin(VertexFormat.DrawMode.TRIANGLES, VertexFormats.POSITION_COLOR);
-            Draw.arc3D(builder, new MatrixStack(), Axis.Y, radius, thicknessRing, 1F, 1F, 1F, 0F, 360F);
+            builder.begin(VertexFormat.Mode.TRIANGLES, DefaultVertexFormat.POSITION_COLOR);
+            Draw.arc3D(builder, new PoseStack(), Axis.Y, radius, thicknessRing, 1F, 1F, 1F, 0F, 360F);
             this.rotateRingVbo.bind();
             this.rotateRingVbo.upload(builder.end());
 
-            builder.begin(VertexFormat.DrawMode.TRIANGLES, VertexFormats.POSITION_COLOR);
-            Draw.arc3D(builder, new MatrixStack(), Axis.Y, radius, thicknessRing, 1F, 1F, 1F, arcStart, arcSweep, true);
+            builder.begin(VertexFormat.Mode.TRIANGLES, DefaultVertexFormat.POSITION_COLOR);
+            Draw.arc3D(builder, new PoseStack(), Axis.Y, radius, thicknessRing, 1F, 1F, 1F, arcStart, arcSweep, true);
             this.rotateFrontRingVbo.bind();
             this.rotateFrontRingVbo.upload(builder.end());
 
-            builder.begin(VertexFormat.DrawMode.TRIANGLES, VertexFormats.POSITION_COLOR);
-            Draw.arc3D(builder, new MatrixStack(), Axis.Y, radius, thicknessStencil, 1F, 1F, 1F, 0F, 360F);
+            builder.begin(VertexFormat.Mode.TRIANGLES, DefaultVertexFormat.POSITION_COLOR);
+            Draw.arc3D(builder, new PoseStack(), Axis.Y, radius, thicknessStencil, 1F, 1F, 1F, 0F, 360F);
             this.rotateStencilRingVbo.bind();
             this.rotateStencilRingVbo.upload(builder.end());
 
-            builder.begin(VertexFormat.DrawMode.TRIANGLES, VertexFormats.POSITION_COLOR);
-            Draw.arc3D(builder, new MatrixStack(), Axis.Y, radius, thicknessStencil, 1F, 1F, 1F, arcStart, arcSweep, true);
+            builder.begin(VertexFormat.Mode.TRIANGLES, DefaultVertexFormat.POSITION_COLOR);
+            Draw.arc3D(builder, new PoseStack(), Axis.Y, radius, thicknessStencil, 1F, 1F, 1F, arcStart, arcSweep, true);
             this.rotateFrontStencilRingVbo.bind();
             this.rotateFrontStencilRingVbo.upload(builder.end());
 
-            builder.begin(VertexFormat.DrawMode.TRIANGLES, VertexFormats.POSITION_COLOR);
-            Draw.sphere(builder, new MatrixStack(), radius, 24, 24, 1F, 1F, 1F, 1F);
+            builder.begin(VertexFormat.Mode.TRIANGLES, DefaultVertexFormat.POSITION_COLOR);
+            Draw.sphere(builder, new PoseStack(), radius, 24, 24, 1F, 1F, 1F, 1F);
             this.rotateSphereVbo.bind();
             this.rotateSphereVbo.upload(builder.end());
 
@@ -733,7 +732,7 @@ public class Gizmo
         }
     }
 
-    private void drawCachedRing(MatrixStack stack, VertexBuffer vbo, Axis axis, int color)
+    private void drawCachedRing(PoseStack stack, VertexBuffer vbo, Axis axis, int color)
     {
         float alpha = Colors.getA(color);
 
@@ -745,14 +744,14 @@ public class Gizmo
         this.drawCachedRing(stack, vbo, axis, Colors.getR(color), Colors.getG(color), Colors.getB(color), alpha * BBSSettings.gizmoOpacity.get());
     }
 
-    private void drawCachedRing(MatrixStack stack, VertexBuffer vbo, Axis axis, float r, float g, float b, float a)
+    private void drawCachedRing(PoseStack stack, VertexBuffer vbo, Axis axis, float r, float g, float b, float a)
     {
-        stack.push();
+        stack.pushPose();
         
-        if (axis == Axis.X) stack.multiply(RotationAxis.POSITIVE_Z.rotation(MathUtils.PI / 2F));
-        if (axis == Axis.Z) stack.multiply(RotationAxis.POSITIVE_X.rotation(MathUtils.PI / 2F));
+        if (axis == Axis.X) stack.mulPose(com.mojang.math.Axis.ZP.rotation(MathUtils.PI / 2F));
+        if (axis == Axis.Z) stack.mulPose(com.mojang.math.Axis.XP.rotation(MathUtils.PI / 2F));
 
-        Matrix4f matrix = stack.peek().getPositionMatrix();
+        Matrix4f matrix = stack.last().pose();
         Vector3f toCamera = new Vector3f(0F, 0F, 1F);
 
         if (Math.abs(RenderSystem.getProjectionMatrix().m33()) <= 1.0E-5F)
@@ -765,24 +764,24 @@ public class Gizmo
         /* A face-on ring has no far half. */
         if (toCamera.x * toCamera.x + toCamera.z * toCamera.z > toCamera.lengthSquared() * 1.0E-8F)
         {
-            stack.multiply(RotationAxis.POSITIVE_Y.rotation((float) -Math.atan2(toCamera.z, toCamera.x)));
+            stack.mulPose(com.mojang.math.Axis.YP.rotation((float) -Math.atan2(toCamera.z, toCamera.x)));
             vbo = vbo == this.rotateRingVbo ? this.rotateFrontRingVbo : this.rotateFrontStencilRingVbo;
         }
 
         RenderSystem.setShaderColor(r, g, b, a);
         vbo.bind();
-        vbo.draw(stack.peek().getPositionMatrix(), RenderSystem.getProjectionMatrix(), GameRenderer.getPositionColorProgram());
+        vbo.drawWithShader(stack.last().pose(), RenderSystem.getProjectionMatrix(), GameRenderer.getPositionColorShader());
         VertexBuffer.unbind();
         RenderSystem.setShaderColor(1F, 1F, 1F, 1F);
         
-        stack.pop();
+        stack.popPose();
     }
 
-    private void drawCachedRingBillboard(MatrixStack stack, VertexBuffer vbo, float r, float g, float b, float a)
+    private void drawCachedRingBillboard(PoseStack stack, VertexBuffer vbo, float r, float g, float b, float a)
     {
-        stack.push();
+        stack.pushPose();
 
-        Matrix4f matrix = stack.peek().getPositionMatrix();
+        Matrix4f matrix = stack.last().pose();
         Vector3f toCamera = matrix.getTranslation(new Vector3f()).negate();
         Matrix3f basis = matrix.get3x3(new Matrix3f());
         Matrix4f proj = RenderSystem.getProjectionMatrix();
@@ -801,21 +800,21 @@ public class Gizmo
         if (toCamera.lengthSquared() > 1.0E-8F)
         {
             toCamera.normalize();
-            stack.multiply(new Quaternionf().rotationTo(0F, 1F, 0F, toCamera.x, toCamera.y, toCamera.z));
+            stack.mulPose(new Quaternionf().rotationTo(0F, 1F, 0F, toCamera.x, toCamera.y, toCamera.z));
         }
 
         stack.scale(VIEW_RING_SCALE, VIEW_RING_SCALE, VIEW_RING_SCALE);
 
         RenderSystem.setShaderColor(r, g, b, a);
         vbo.bind();
-        vbo.draw(stack.peek().getPositionMatrix(), RenderSystem.getProjectionMatrix(), GameRenderer.getPositionColorProgram());
+        vbo.drawWithShader(stack.last().pose(), RenderSystem.getProjectionMatrix(), GameRenderer.getPositionColorShader());
         VertexBuffer.unbind();
         RenderSystem.setShaderColor(1F, 1F, 1F, 1F);
 
-        stack.pop();
+        stack.popPose();
     }
 
-    private void drawRotatePie(MatrixStack stack, Axis axis)
+    private void drawRotatePie(PoseStack stack, Axis axis)
     {
         if (this.currentTransform == null || this.currentTransform.getDrag() == null) return;
 
@@ -860,10 +859,10 @@ public class Gizmo
         float startDeg = MathUtils.toDeg((float) Math.atan2(pz, px));
         float sweepDeg = this.currentTransform.getAccumulatedRotateDeg() * sweepDir;
 
-        stack.push();
+        stack.pushPose();
         
-        if (axis == Axis.X) stack.multiply(RotationAxis.POSITIVE_Z.rotation(MathUtils.PI / 2F));
-        if (axis == Axis.Z) stack.multiply(RotationAxis.POSITIVE_X.rotation(MathUtils.PI / 2F));
+        if (axis == Axis.X) stack.mulPose(com.mojang.math.Axis.ZP.rotation(MathUtils.PI / 2F));
+        if (axis == Axis.Z) stack.mulPose(com.mojang.math.Axis.XP.rotation(MathUtils.PI / 2F));
 
         int color = axis == Axis.X ? Colors.RED : (axis == Axis.Y ? Colors.GREEN : Colors.BLUE);
         float r = Colors.getR(color);
@@ -871,16 +870,16 @@ public class Gizmo
         float b = Colors.getB(color);
         float a = 0.25F;
 
-        BufferBuilder builder = Tessellator.getInstance().getBuffer();
-        Matrix4f mat = stack.peek().getPositionMatrix();
+        BufferBuilder builder = Tesselator.getInstance().getBuilder();
+        Matrix4f mat = stack.last().pose();
 
         RenderSystem.enableBlend();
         RenderSystem.defaultBlendFunc();
-        RenderSystem.setShader(GameRenderer::getPositionColorProgram);
+        RenderSystem.setShader(GameRenderer::getPositionColorShader);
         RenderStates.depthAlways();
         RenderSystem.disableCull();
 
-        builder.begin(VertexFormat.DrawMode.TRIANGLES, VertexFormats.POSITION_COLOR);
+        builder.begin(VertexFormat.Mode.TRIANGLES, DefaultVertexFormat.POSITION_COLOR);
 
         int segments = Math.max(12, (int) (Math.abs(sweepDeg) / 360F * 64F));
         float step = sweepDeg / segments;
@@ -895,24 +894,24 @@ public class Gizmo
             float x2 = (float) Math.cos(a2) * radius;
             float z2 = (float) Math.sin(a2) * radius;
 
-            builder.vertex(mat, 0, 0, 0).color(r, g, b, a).next();
+            builder.vertex(mat, 0, 0, 0).color(r, g, b, a).endVertex();
             
             if (sweepDeg > 0)
             {
-                builder.vertex(mat, x1, 0, z1).color(r, g, b, a).next();
-                builder.vertex(mat, x2, 0, z2).color(r, g, b, a).next();
+                builder.vertex(mat, x1, 0, z1).color(r, g, b, a).endVertex();
+                builder.vertex(mat, x2, 0, z2).color(r, g, b, a).endVertex();
             }
             else
             {
-                builder.vertex(mat, x2, 0, z2).color(r, g, b, a).next();
-                builder.vertex(mat, x1, 0, z1).color(r, g, b, a).next();
+                builder.vertex(mat, x2, 0, z2).color(r, g, b, a).endVertex();
+                builder.vertex(mat, x1, 0, z1).color(r, g, b, a).endVertex();
             }
         }
 
         this.drawGizmoBuffer(builder);
 
         float lineThickness = 0.005F * scale;
-        builder.begin(VertexFormat.DrawMode.TRIANGLES, VertexFormats.POSITION_COLOR);
+        builder.begin(VertexFormat.Mode.TRIANGLES, DefaultVertexFormat.POSITION_COLOR);
         
         float endDeg = startDeg + sweepDeg;
         
@@ -923,22 +922,22 @@ public class Gizmo
         
         Vector3f p1 = new Vector3f(-sz, 0, sx).normalize().mul(lineThickness);
         
-        builder.vertex(mat, p1.x, 0, p1.z).color(r, g, b, 1F).next();
-        builder.vertex(mat, -p1.x, 0, -p1.z).color(r, g, b, 1F).next();
-        builder.vertex(mat, sx - p1.x, 0, sz - p1.z).color(r, g, b, 1F).next();
+        builder.vertex(mat, p1.x, 0, p1.z).color(r, g, b, 1F).endVertex();
+        builder.vertex(mat, -p1.x, 0, -p1.z).color(r, g, b, 1F).endVertex();
+        builder.vertex(mat, sx - p1.x, 0, sz - p1.z).color(r, g, b, 1F).endVertex();
         
-        builder.vertex(mat, p1.x, 0, p1.z).color(r, g, b, 1F).next();
-        builder.vertex(mat, sx - p1.x, 0, sz - p1.z).color(r, g, b, 1F).next();
-        builder.vertex(mat, sx + p1.x, 0, sz + p1.z).color(r, g, b, 1F).next();
+        builder.vertex(mat, p1.x, 0, p1.z).color(r, g, b, 1F).endVertex();
+        builder.vertex(mat, sx - p1.x, 0, sz - p1.z).color(r, g, b, 1F).endVertex();
+        builder.vertex(mat, sx + p1.x, 0, sz + p1.z).color(r, g, b, 1F).endVertex();
         
         Vector3f p2 = new Vector3f(-ez, 0, ex).normalize().mul(lineThickness);
-        builder.vertex(mat, p2.x, 0, p2.z).color(r, g, b, 1F).next();
-        builder.vertex(mat, -p2.x, 0, -p2.z).color(r, g, b, 1F).next();
-        builder.vertex(mat, ex - p2.x, 0, ez - p2.z).color(r, g, b, 1F).next();
+        builder.vertex(mat, p2.x, 0, p2.z).color(r, g, b, 1F).endVertex();
+        builder.vertex(mat, -p2.x, 0, -p2.z).color(r, g, b, 1F).endVertex();
+        builder.vertex(mat, ex - p2.x, 0, ez - p2.z).color(r, g, b, 1F).endVertex();
         
-        builder.vertex(mat, p2.x, 0, p2.z).color(r, g, b, 1F).next();
-        builder.vertex(mat, ex - p2.x, 0, ez - p2.z).color(r, g, b, 1F).next();
-        builder.vertex(mat, ex + p2.x, 0, ez + p2.z).color(r, g, b, 1F).next();
+        builder.vertex(mat, p2.x, 0, p2.z).color(r, g, b, 1F).endVertex();
+        builder.vertex(mat, ex - p2.x, 0, ez - p2.z).color(r, g, b, 1F).endVertex();
+        builder.vertex(mat, ex + p2.x, 0, ez + p2.z).color(r, g, b, 1F).endVertex();
 
         this.drawGizmoBuffer(builder);
 
@@ -946,7 +945,7 @@ public class Gizmo
         RenderStates.depthLequal();
         RenderSystem.disableBlend();
         
-        stack.pop();
+        stack.popPose();
     }
 
     /**
@@ -1020,7 +1019,7 @@ public class Gizmo
         return BBSSettings.gizmoElements.has(ValueGizmoElements.ROTATE) ? NESTED_INNER_SCALE : 1F;
     }
 
-    private void drawRotateHandles(MatrixStack stack, boolean editing, int activeOp, Handle active)
+    private void drawRotateHandles(PoseStack stack, boolean editing, int activeOp, Handle active)
     {
         boolean showRings = BBSSettings.gizmoElements.has(ValueGizmoElements.ROTATE);
         boolean showCircle = BBSSettings.gizmoElements.has(ValueGizmoElements.CIRCLE);
@@ -1061,7 +1060,7 @@ public class Gizmo
             RenderSystem.defaultBlendFunc();
             RenderSystem.setShaderColor(1F, 1F, 1F, 0.12F * BBSSettings.gizmoOpacity.get());
             this.rotateSphereVbo.bind();
-            this.rotateSphereVbo.draw(stack.peek().getPositionMatrix(), RenderSystem.getProjectionMatrix(), GameRenderer.getPositionColorProgram());
+            this.rotateSphereVbo.drawWithShader(stack.last().pose(), RenderSystem.getProjectionMatrix(), GameRenderer.getPositionColorShader());
             VertexBuffer.unbind();
             RenderSystem.setShaderColor(1F, 1F, 1F, 1F);
         }
@@ -1086,7 +1085,7 @@ public class Gizmo
         return Math.max(0F, axisSize - clearance);
     }
 
-    private void drawFacingBox(BufferBuilder builder, MatrixStack stack, Vector3f facing, float x1, float y1, float z1, float x2, float y2, float z2, int color)
+    private void drawFacingBox(BufferBuilder builder, PoseStack stack, Vector3f facing, float x1, float y1, float z1, float x2, float y2, float z2, int color)
     {
         x1 *= facing.x;
         x2 *= facing.x;
@@ -1098,7 +1097,7 @@ public class Gizmo
         Draw.fillBox(builder, stack, Math.min(x1, x2), Math.min(y1, y2), Math.min(z1, z2), Math.max(x1, x2), Math.max(y1, y2), Math.max(z1, z2), color);
     }
 
-    private void drawAxes(MatrixStack stack, float axisSize, float axisOffset)
+    private void drawAxes(PoseStack stack, float axisSize, float axisOffset)
     {
         float scale = BBSSettings.axesScale.get();
         float thickness = BBSSettings.axesThickness.get();
@@ -1114,9 +1113,9 @@ public class Gizmo
         axisOffset *= scale * thickness;
 
         float barLength = this.getAxisBarLength(axisSize, showMove && showScale);
-        Vector3f facing = handleFacing(stack.peek().getPositionMatrix(), Math.abs(RenderSystem.getProjectionMatrix().m33()) > 1.0E-5F);
+        Vector3f facing = handleFacing(stack.last().pose(), Math.abs(RenderSystem.getProjectionMatrix().m33()) > 1.0E-5F);
 
-        BufferBuilder builder = Tessellator.getInstance().getBuffer();
+        BufferBuilder builder = Tesselator.getInstance().getBuilder();
         boolean building = false;
 
         this.drawRotateHandles(stack, editing, activeOp, active);
@@ -1129,7 +1128,7 @@ public class Gizmo
 
         if (showMove || showScale)
         {
-            builder.begin(VertexFormat.DrawMode.TRIANGLES, VertexFormats.POSITION_COLOR);
+            builder.begin(VertexFormat.Mode.TRIANGLES, DefaultVertexFormat.POSITION_COLOR);
             building = true;
 
             if (active == null || active == barX) this.drawFacingBox(builder, stack, facing, 0, -axisOffset, -axisOffset, barLength, axisOffset, axisOffset, facing.x < 0F ? Colors.mulRGB(Colors.RED, 0.5F) : Colors.RED);
@@ -1140,7 +1139,7 @@ public class Gizmo
         {
             if (!building)
             {
-                builder.begin(VertexFormat.DrawMode.TRIANGLES, VertexFormats.POSITION_COLOR);
+                builder.begin(VertexFormat.Mode.TRIANGLES, DefaultVertexFormat.POSITION_COLOR);
                 building = true;
             }
 
@@ -1171,7 +1170,7 @@ public class Gizmo
 
         if (building)
         {
-            RenderSystem.setShader(GameRenderer::getPositionColorProgram);
+            RenderSystem.setShader(GameRenderer::getPositionColorShader);
             RenderStates.depthAlways();
 
             this.drawGizmoBuffer(builder);
@@ -1180,7 +1179,7 @@ public class Gizmo
         }
     }
 
-    public void renderStencil(MatrixStack stack, StencilMap map)
+    public void renderStencil(PoseStack stack, StencilMap map)
     {
         if (BBSRendering.isIrisShadowPass())
         {
@@ -1192,11 +1191,11 @@ public class Gizmo
             return;
         }
 
-        stack.push();
+        stack.pushPose();
         MatrixStackUtils.scaleBack(stack);
         this.captureRenderMatrix(stack);
         this.drawStencilAxes(stack, map);
-        stack.pop();
+        stack.popPose();
     }
 
     /**
@@ -1205,16 +1204,16 @@ public class Gizmo
      * the world-pass {@link #renderStencil} and the UI-pass
      * {@link #renderStencilInterface}.
      */
-    private void drawStencilAxes(MatrixStack stack, StencilMap map)
+    private void drawStencilAxes(PoseStack stack, StencilMap map)
     {
         this.applyBakedRotation(stack);
 
         float distanceScale = this.getAxesDistanceScale(stack);
 
-        stack.push();
+        stack.pushPose();
         stack.scale(distanceScale, distanceScale, distanceScale);
         this.drawAxes(stack, map, 0.25F, 0.025F);
-        stack.pop();
+        stack.popPose();
     }
 
     /**
@@ -1241,10 +1240,10 @@ public class Gizmo
         this.setViewportScale(context.menu.height / (float) area.h);
 
         MatrixStackUtils.cacheMatrices();
-        RenderSystem.setProjectionMatrix(projection, VertexSorter.BY_Z);
+        RenderSystem.setProjectionMatrix(projection, VertexSorting.ORTHOGRAPHIC_Z);
         this.applyAreaViewport(context, area);
 
-        MatrixStack stack = new MatrixStack();
+        PoseStack stack = new PoseStack();
         MatrixStackUtils.multiply(stack, this.lastRenderMatrix);
 
         this.drawStencilAxes(stack, map);
@@ -1253,9 +1252,9 @@ public class Gizmo
         MatrixStackUtils.restoreMatrices();
     }
 
-    private void captureRenderMatrix(MatrixStack stack)
+    private void captureRenderMatrix(PoseStack stack)
     {
-        this.lastRenderMatrix.set(stack.peek().getPositionMatrix());
+        this.lastRenderMatrix.set(stack.last().pose());
         this.hasLastRenderMatrix = true;
     }
 
@@ -1265,11 +1264,11 @@ public class Gizmo
      * {@link #lastRenderMatrix} is left untouched for pick/projection helpers).
      * The origin is unchanged by a rotation, so only the orientation is pinned.
      */
-    private void applyBakedRotation(MatrixStack stack)
+    private void applyBakedRotation(PoseStack stack)
     {
         if (this.isBakingRotation())
         {
-            stack.peek().getPositionMatrix().set(this.bakedRotationMatrix);
+            stack.last().pose().set(this.bakedRotationMatrix);
         }
     }
 
@@ -1296,7 +1295,7 @@ public class Gizmo
             && !this.currentTransform.isViewRotate();
     }
 
-    private void drawAxes(MatrixStack stack, StencilMap map, float axisSize, float axisOffset)
+    private void drawAxes(PoseStack stack, StencilMap map, float axisSize, float axisOffset)
     {
         float scale = BBSSettings.axesScale.get();
         float thickness = BBSSettings.axesThickness.get();
@@ -1312,7 +1311,7 @@ public class Gizmo
         axisOffset *= scale * thickness;
 
         float barLength = this.getAxisBarLength(axisSize, showMove && showScale);
-        Vector3f facing = handleFacing(stack.peek().getPositionMatrix(), Math.abs(RenderSystem.getProjectionMatrix().m33()) > 1.0E-5F);
+        Vector3f facing = handleFacing(stack.last().pose(), Math.abs(RenderSystem.getProjectionMatrix().m33()) > 1.0E-5F);
 
         RenderSystem.disableDepthTest();
 
@@ -1330,7 +1329,7 @@ public class Gizmo
             if (showCircle && (active == null || active == Handle.VIEW)) this.drawCachedRingBillboard(stack, this.rotateStencilRingVbo, STENCIL_VIEW / 255F, 0F, 0F, 1F);
         }
 
-        BufferBuilder builder = Tessellator.getInstance().getBuffer();
+        BufferBuilder builder = Tesselator.getInstance().getBuilder();
         boolean building = false;
 
         /* The bar reads as move when move is on screen and as scale only when
@@ -1345,7 +1344,7 @@ public class Gizmo
 
         if (showMove || showScale)
         {
-            builder.begin(VertexFormat.DrawMode.TRIANGLES, VertexFormats.POSITION_COLOR);
+            builder.begin(VertexFormat.Mode.TRIANGLES, DefaultVertexFormat.POSITION_COLOR);
             building = true;
 
             if (active == null || active == barX) this.drawFacingBox(builder, stack, facing, 0, -axisOffset, -axisOffset, barLength, axisOffset, axisOffset, barX.index << 16);
@@ -1361,7 +1360,7 @@ public class Gizmo
         {
             if (!building)
             {
-                builder.begin(VertexFormat.DrawMode.TRIANGLES, VertexFormats.POSITION_COLOR);
+                builder.begin(VertexFormat.Mode.TRIANGLES, DefaultVertexFormat.POSITION_COLOR);
                 building = true;
             }
 
@@ -1392,7 +1391,7 @@ public class Gizmo
 
         if (building)
         {
-            RenderSystem.setShader(GameRenderer::getPositionColorProgram);
+            RenderSystem.setShader(GameRenderer::getPositionColorShader);
 
             Draw.drawBuffer(builder);
         }

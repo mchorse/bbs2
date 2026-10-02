@@ -19,8 +19,7 @@ import mchorse.bbs_mod.utils.repos.FilmFolderRepository;
 import mchorse.bbs_mod.utils.repos.FilmRepository;
 import mchorse.bbs_mod.utils.repos.FolderManagerRepository;
 import mchorse.bbs_mod.utils.repos.IRepository;
-import net.minecraft.client.MinecraftClient;
-
+import net.minecraft.client.Minecraft;
 import java.io.File;
 import java.util.List;
 import java.util.function.Function;
@@ -43,7 +42,7 @@ public class ContentType
 
     private static IRepository<? extends ValueGroup> getFilmsRepository()
     {
-        if (MinecraftClient.getInstance().isIntegratedServerRunning())
+        if (Minecraft.getInstance().hasSingleplayerServer())
         {
             return FILMS_REPOSITORY;
         }
@@ -58,7 +57,7 @@ public class ContentType
      */
     public static List<String> getRecentFilms()
     {
-        if (MinecraftClient.getInstance().isIntegratedServerRunning())
+        if (Minecraft.getInstance().hasSingleplayerServer())
         {
             return BBSMod.getRecentFilms().getRecent();
         }

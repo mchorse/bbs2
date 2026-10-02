@@ -1,6 +1,10 @@
 package mchorse.bbs_mod.cubic.render;
 
 import com.mojang.blaze3d.systems.RenderSystem;
+import com.mojang.blaze3d.vertex.BufferBuilder;
+import com.mojang.blaze3d.vertex.DefaultVertexFormat;
+import com.mojang.blaze3d.vertex.PoseStack;
+import com.mojang.blaze3d.vertex.VertexFormat;
 import mchorse.bbs_mod.BBSModClient;
 import mchorse.bbs_mod.cubic.data.model.Model;
 import mchorse.bbs_mod.cubic.data.model.ModelCube;
@@ -10,21 +14,16 @@ import mchorse.bbs_mod.graphics.Draw;
 import mchorse.bbs_mod.obj.shapes.ShapeKeys;
 import mchorse.bbs_mod.resources.Link;
 import mchorse.bbs_mod.ui.framework.elements.utils.StencilMap;
-import net.minecraft.client.gl.ShaderProgram;
-import net.minecraft.client.render.BufferBuilder;
-import net.minecraft.client.render.VertexFormat;
-import net.minecraft.client.render.VertexFormats;
-import net.minecraft.client.util.math.MatrixStack;
-
+import net.minecraft.client.renderer.ShaderInstance;
 import java.util.function.Function;
 
 public class CubicMaterialRenderer extends CubicCubeRenderer
 {
-    private final ShaderProgram shader;
+    private final ShaderInstance shader;
     private final Function<String, Link> textureResolver;
     private final IModelRenderPass pass;
 
-    public CubicMaterialRenderer(ShaderProgram shader, int light, int overlay, StencilMap stencilMap, ShapeKeys shapeKeys, Function<String, Link> textureResolver, IModelRenderPass pass)
+    public CubicMaterialRenderer(ShaderInstance shader, int light, int overlay, StencilMap stencilMap, ShapeKeys shapeKeys, Function<String, Link> textureResolver, IModelRenderPass pass)
     {
         super(light, overlay, stencilMap, shapeKeys);
 
@@ -34,7 +33,7 @@ public class CubicMaterialRenderer extends CubicCubeRenderer
     }
 
     @Override
-    public boolean renderGroup(BufferBuilder builder, MatrixStack stack, ModelGroup group, Model model)
+    public boolean renderGroup(BufferBuilder builder, PoseStack stack, ModelGroup group, Model model)
     {
         if (!this.pass.isVisible(group))
         {
@@ -77,7 +76,7 @@ public class CubicMaterialRenderer extends CubicCubeRenderer
         }
 
         RenderSystem.setShader(() -> this.shader);
-        builder.begin(VertexFormat.DrawMode.TRIANGLES, VertexFormats.POSITION_COLOR_TEXTURE_OVERLAY_LIGHT_NORMAL);
+        builder.begin(VertexFormat.Mode.TRIANGLES, DefaultVertexFormat.NEW_ENTITY);
 
         return true;
     }

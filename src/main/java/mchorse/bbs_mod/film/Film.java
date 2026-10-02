@@ -26,7 +26,7 @@ import java.util.Locale;
 
 public class Film extends ValueGroup
 {
-    public static final int FORMAT = 3;
+    public static final int FORMAT = 4;
 
     public final ValueInt format = new ValueInt("bbs_format", FORMAT);
     public final Clips camera = new Clips("camera", BBSMod.getFactoryCameraClips());

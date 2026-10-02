@@ -3,8 +3,8 @@ package mchorse.bbs_mod.mixin.client;
 import com.llamalad7.mixinextras.injector.ModifyExpressionValue;
 import mchorse.bbs_mod.BBSModClient;
 import mchorse.bbs_mod.utils.VideoRecorder;
-import net.minecraft.client.MinecraftClient;
-import net.minecraft.client.render.RenderPhase;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.renderer.RenderStateShard;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Unique;
 import org.spongepowered.asm.mixin.injection.At;
@@ -13,7 +13,7 @@ import org.spongepowered.asm.mixin.injection.At;
  * Recording advances the world by fixed ticks per frame, so wall-clock glint animation drifts.
  * Anchor the recording clock to wall time when the glint first renders during recording.
  */
-@Mixin(RenderPhase.class)
+@Mixin(RenderStateShard.class)
 public abstract class RenderPhaseMixin
 {
     @Unique
@@ -22,7 +22,7 @@ public abstract class RenderPhaseMixin
     @Unique
     private static long recordingGlintAnchor;
 
-    @ModifyExpressionValue(method = "setupGlintTexturing", at = @At(value = "INVOKE", target = "Lnet/minecraft/util/Util;getMeasuringTimeMs()J"))
+    @ModifyExpressionValue(method = "setupGlintTexturing", at = @At(value = "INVOKE", target = "Lnet/minecraft/Util;getMillis()J"))
     private static long onSetupGlintTexturing(long timeMs)
     {
         VideoRecorder videoRecorder = BBSModClient.getVideoRecorder();
@@ -40,7 +40,7 @@ public abstract class RenderPhaseMixin
             recordingGlintAnchor = timeMs;
         }
 
-        double ticks = videoRecorder.serverTicks + MinecraftClient.getInstance().getTickDelta();
+        double ticks = videoRecorder.serverTicks + Minecraft.getInstance().getFrameTime();
 
         return recordingGlintAnchor + (long) (ticks * 50D);
     }

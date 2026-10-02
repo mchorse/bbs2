@@ -26,8 +26,7 @@ import mchorse.bbs_mod.utils.Direction;
 import mchorse.bbs_mod.utils.Pair;
 import mchorse.bbs_mod.utils.StringUtils;
 import mchorse.bbs_mod.utils.resources.CDNAssetSyncService;
-import net.minecraft.client.MinecraftClient;
-
+import net.minecraft.client.Minecraft;
 import java.io.File;
 import java.io.IOException;
 import java.util.ArrayList;
@@ -106,7 +105,7 @@ public class UIUtilityOverlayPanel extends UIOverlayPanel
                 {
                     CDNAssetSyncService syncService = new CDNAssetSyncService(BBSSettings.cdnUrl.get(), BBSMod.getAssetsFolder().toPath(), (p) ->
                     {
-                        MinecraftClient.getInstance().execute(() -> panel.list.add(new Pair<>(p.a.color, p.b)));
+                        Minecraft.getInstance().execute(() -> panel.list.add(new Pair<>(p.a.color, p.b)));
                     });
 
                     syncService.syncOnce();
@@ -118,7 +117,7 @@ public class UIUtilityOverlayPanel extends UIOverlayPanel
 
                 BBSResources.setupWatchdog();
                 
-                MinecraftClient.getInstance().execute(() ->
+                Minecraft.getInstance().execute(() ->
                 {
                     BBSModClient.getTextures().delete();
                     BBSModClient.getSounds().deleteSounds();
@@ -142,7 +141,7 @@ public class UIUtilityOverlayPanel extends UIOverlayPanel
                 {
                     CDNAssetSyncService syncService = new CDNAssetSyncService(BBSSettings.cdnUrl.get(), BBSMod.getAssetsFolder().toPath(), (p) ->
                     {
-                        MinecraftClient.getInstance().execute(() -> panel.list.add(new Pair<>(p.a.color, p.b)));
+                        Minecraft.getInstance().execute(() -> panel.list.add(new Pair<>(p.a.color, p.b)));
                     });
 
                     syncService.pushChangedFiles(BBSSettings.cdnToken.get());
@@ -275,7 +274,7 @@ public class UIUtilityOverlayPanel extends UIOverlayPanel
 
     private void executeMacro(CommandMacros.Macro macro)
     {
-        MinecraftClient client = MinecraftClient.getInstance();
+        Minecraft client = Minecraft.getInstance();
 
         if (client.player == null)
         {
@@ -284,7 +283,7 @@ public class UIUtilityOverlayPanel extends UIOverlayPanel
 
         for (String command : macro.getCommands())
         {
-            client.player.networkHandler.sendCommand(command);
+            client.player.connection.sendUnsignedCommand(command);
         }
     }
 

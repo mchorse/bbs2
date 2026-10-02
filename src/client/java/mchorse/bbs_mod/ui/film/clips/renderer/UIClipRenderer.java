@@ -1,5 +1,7 @@
 package mchorse.bbs_mod.ui.film.clips.renderer;
 
+import com.mojang.blaze3d.vertex.BufferBuilder;
+import com.mojang.blaze3d.vertex.VertexFormat;
 import mchorse.bbs_mod.BBSSettings;
 import mchorse.bbs_mod.camera.clips.ClipFactoryData;
 import mchorse.bbs_mod.resources.Link;
@@ -18,8 +20,6 @@ import mchorse.bbs_mod.utils.interps.Interpolation;
 import mchorse.bbs_mod.utils.interps.Lerps;
 import mchorse.bbs_mod.utils.keyframes.Keyframe;
 import mchorse.bbs_mod.utils.keyframes.KeyframeChannel;
-import net.minecraft.client.render.BufferBuilder;
-import net.minecraft.client.render.VertexFormat;
 import org.joml.Matrix4f;
 import org.joml.Vector2f;
 
@@ -91,7 +91,7 @@ public class UIClipRenderer <T extends Clip> implements IUIClipRenderer<T>
 
     private void renderEnvelope(UIContext context, Envelope envelope, int duration, int x1, int y1, int x2, int y2)
     {
-        BufferBuilder builder = context.batcher.beginColorBatch(VertexFormat.DrawMode.TRIANGLES);
+        BufferBuilder builder = context.batcher.beginColorBatch(VertexFormat.Mode.TRIANGLES);
         Matrix4f matrix = context.batcher.getMatrix();
 
         if (envelope.mode.get() == Envelope.MODE_FACTOR)
@@ -150,13 +150,13 @@ public class UIClipRenderer <T extends Clip> implements IUIClipRenderer<T>
         {
             Vector2f point = this.calculateEnvelopePoint(vector, (int) prevKeyframe.getTick(), prevKeyframe.getValue().floatValue(), duration, x1, y1, x2, y2);
 
-            builder.vertex(matrix, point.x, y2, 0F).color(c).next();
-            builder.vertex(matrix, x2, point.y, 0F).color(c).next();
-            builder.vertex(matrix, point.x, point.y, 0F).color(c).next();
+            builder.vertex(matrix, point.x, y2, 0F).color(c).endVertex();
+            builder.vertex(matrix, x2, point.y, 0F).color(c).endVertex();
+            builder.vertex(matrix, point.x, point.y, 0F).color(c).endVertex();
 
-            builder.vertex(matrix, x2, y2, 0F).color(c).next();
-            builder.vertex(matrix, x2, point.y, 0F).color(c).next();
-            builder.vertex(matrix, point.x, y2, 0F).color(c).next();
+            builder.vertex(matrix, x2, y2, 0F).color(c).endVertex();
+            builder.vertex(matrix, x2, point.y, 0F).color(c).endVertex();
+            builder.vertex(matrix, point.x, y2, 0F).color(c).endVertex();
         }
     }
 
@@ -179,13 +179,13 @@ public class UIClipRenderer <T extends Clip> implements IUIClipRenderer<T>
 
     private void renderEnvelopeSegment(BufferBuilder builder, Matrix4f matrix, Vector2f prevPoint, Vector2f point, int y2, int color)
     {
-        builder.vertex(matrix, prevPoint.x, y2, 0F).color(color).next();
-        builder.vertex(matrix, point.x, point.y, 0F).color(color).next();
-        builder.vertex(matrix, prevPoint.x, prevPoint.y, 0F).color(color).next();
+        builder.vertex(matrix, prevPoint.x, y2, 0F).color(color).endVertex();
+        builder.vertex(matrix, point.x, point.y, 0F).color(color).endVertex();
+        builder.vertex(matrix, prevPoint.x, prevPoint.y, 0F).color(color).endVertex();
 
-        builder.vertex(matrix, point.x, y2, 0F).color(color).next();
-        builder.vertex(matrix, point.x, point.y, 0F).color(color).next();
-        builder.vertex(matrix, prevPoint.x, y2, 0F).color(color).next();
+        builder.vertex(matrix, point.x, y2, 0F).color(color).endVertex();
+        builder.vertex(matrix, point.x, point.y, 0F).color(color).endVertex();
+        builder.vertex(matrix, prevPoint.x, y2, 0F).color(color).endVertex();
     }
 
     protected Vector2f calculateEnvelopePoint(Vector2f vector, float tick, float value, int duration, int x1, int y1, int x2, int y2)

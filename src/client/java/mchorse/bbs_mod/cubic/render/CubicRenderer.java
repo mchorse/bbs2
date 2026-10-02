@@ -3,12 +3,11 @@ package mchorse.bbs_mod.cubic.render;
 import mchorse.bbs_mod.cubic.data.model.Model;
 import mchorse.bbs_mod.cubic.data.model.ModelGroup;
 import mchorse.bbs_mod.utils.joml.Matrices;
-import net.minecraft.client.render.BufferBuilder;
-import net.minecraft.client.util.math.MatrixStack;
 import org.joml.Matrix4f;
 import org.joml.Quaternionf;
 import org.joml.Vector3f;
-
+import com.mojang.blaze3d.vertex.BufferBuilder;
+import com.mojang.blaze3d.vertex.PoseStack;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
@@ -23,7 +22,7 @@ public class CubicRenderer
      * applies given render processor. Processor may return true from its
      * sole method which means that iteration should be halted.
      */
-    public static boolean processRenderModel(ICubicRenderer renderProcessor, BufferBuilder builder, MatrixStack stack, Model model)
+    public static boolean processRenderModel(ICubicRenderer renderProcessor, BufferBuilder builder, PoseStack stack, Model model)
     {
         for (ModelGroup group : model.topGroups)
         {
@@ -39,16 +38,16 @@ public class CubicRenderer
     /**
      * Apply the render processor, recursively
      */
-    private static boolean processRenderRecursively(ICubicRenderer renderProcessor, BufferBuilder builder, MatrixStack stack, Model model, ModelGroup group)
+    private static boolean processRenderRecursively(ICubicRenderer renderProcessor, BufferBuilder builder, PoseStack stack, Model model, ModelGroup group)
     {
-        stack.push();
+        stack.pushPose();
         renderProcessor.applyGroupTransformations(stack, group);
 
         if (group.visible)
         {
             if (renderProcessor.renderGroup(builder, stack, group, model))
             {
-                stack.pop();
+                stack.popPose();
 
                 return true;
             }
@@ -58,13 +57,13 @@ public class CubicRenderer
         {
             if (processRenderRecursively(renderProcessor, builder, stack, model, childGroup))
             {
-                stack.pop();
+                stack.popPose();
 
                 return true;
             }
         }
 
-        stack.pop();
+        stack.popPose();
 
         return false;
     }
@@ -79,14 +78,14 @@ public class CubicRenderer
             return;
         }
 
-        MatrixStack stack = new MatrixStack();
+        PoseStack stack = new PoseStack();
 
         if (baseTransform != null)
         {
             Vector3f t = baseTransform.getTranslation(new Vector3f());
             Quaternionf r = baseTransform.getNormalizedRotation(new Quaternionf());
             Matrix4f rigid = new Matrix4f().rotation(r).setTranslation(t);
-            stack.peek().getPositionMatrix().set(rigid);
+            stack.last().pose().set(rigid);
         }
 
         for (ModelGroup group : model.topGroups)
@@ -95,9 +94,9 @@ public class CubicRenderer
         }
     }
 
-    private static void collectPivotFramesRec(MatrixStack stack, ModelGroup group, Set<String> wanted, Map<String, PivotFrame> out)
+    private static void collectPivotFramesRec(PoseStack stack, ModelGroup group, Set<String> wanted, Map<String, PivotFrame> out)
     {
-        stack.push();
+        stack.pushPose();
 
         ICubicRenderer.translateGroup(stack, group);
         ICubicRenderer.moveToGroupPivot(stack, group);
@@ -108,7 +107,7 @@ public class CubicRenderer
 
         if (store)
         {
-            Matrix4f mat = stack.peek().getPositionMatrix();
+            Matrix4f mat = stack.last().pose();
             pos = mat.getTranslation(new Vector3f());
             parentRot = mat.getNormalizedRotation(new Quaternionf());
         }
@@ -122,7 +121,7 @@ public class CubicRenderer
 
         if (store)
         {
-            Matrix4f mat = stack.peek().getPositionMatrix();
+            Matrix4f mat = stack.last().pose();
             Quaternionf worldRot = mat.getNormalizedRotation(new Quaternionf());
             out.put(group.id, new PivotFrame(pos, parentRot, worldRot));
         }
@@ -135,7 +134,7 @@ public class CubicRenderer
             collectPivotFramesRec(stack, child, wanted, out);
         }
 
-        stack.pop();
+        stack.popPose();
     }
 
     public static void applyRotations(Model model, Quaternionf rootParentRotation, List<String> ids, Vector3f[] positions)

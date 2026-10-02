@@ -17,8 +17,7 @@ import mchorse.bbs_mod.ui.framework.elements.bindings.IBinding;
 import mchorse.bbs_mod.ui.framework.elements.utils.KeyframeAccent;
 import mchorse.bbs_mod.utils.colors.Color;
 import mchorse.bbs_mod.utils.pose.Transform;
-import net.minecraft.item.ItemStack;
-
+import net.minecraft.world.item.ItemStack;
 import java.util.function.Function;
 import java.util.function.Supplier;
 

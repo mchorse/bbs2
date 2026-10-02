@@ -2,13 +2,13 @@ package mchorse.bbs_mod.forms.renderers.mob;
 
 import mchorse.bbs_mod.mixin.client.LivingEntityRendererInvoker;
 import mchorse.bbs_mod.mixin.client.PlayerEntityRendererInvoker;
-import net.minecraft.client.MinecraftClient;
-import net.minecraft.client.network.AbstractClientPlayerEntity;
-import net.minecraft.client.render.entity.LivingEntityRenderer;
-import net.minecraft.client.render.entity.model.EntityModel;
-import net.minecraft.entity.Entity;
-import net.minecraft.entity.LivingEntity;
-import net.minecraft.util.math.MathHelper;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.model.EntityModel;
+import net.minecraft.client.player.AbstractClientPlayer;
+import net.minecraft.client.renderer.entity.LivingEntityRenderer;
+import net.minecraft.util.Mth;
+import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.LivingEntity;
 
 public class VanillaPose
 {
@@ -19,7 +19,7 @@ public class VanillaPose
             return null;
         }
 
-        return MinecraftClient.getInstance().getEntityRenderDispatcher().getRenderer(entity) instanceof LivingEntityRenderer renderer ? renderer : null;
+        return Minecraft.getInstance().getEntityRenderDispatcher().getRenderer(entity) instanceof LivingEntityRenderer renderer ? renderer : null;
     }
 
     public static void animate(LivingEntityRenderer renderer, LivingEntity living, float transition)
@@ -27,29 +27,29 @@ public class VanillaPose
         EntityModel model = renderer.getModel();
         LivingEntityRendererInvoker invoker = (LivingEntityRendererInvoker) renderer;
 
-        if (renderer instanceof PlayerEntityRendererInvoker playerRenderer && living instanceof AbstractClientPlayerEntity player)
+        if (renderer instanceof PlayerEntityRendererInvoker playerRenderer && living instanceof AbstractClientPlayer player)
         {
             playerRenderer.bbs$setModelPose(player);
         }
 
-        model.handSwingProgress = invoker.bbs$getHandSwingProgress(living, transition);
-        model.riding = living.hasVehicle();
-        model.child = living.isBaby();
+        model.attackTime = invoker.bbs$getHandSwingProgress(living, transition);
+        model.riding = living.isPassenger();
+        model.young = living.isBaby();
 
-        float bodyYaw = MathHelper.lerpAngleDegrees(transition, living.prevBodyYaw, living.bodyYaw);
-        float headYaw = MathHelper.lerpAngleDegrees(transition, living.prevHeadYaw, living.headYaw);
-        float pitch = MathHelper.lerp(transition, living.prevPitch, living.getPitch());
+        float bodyYaw = Mth.rotLerp(transition, living.yBodyRotO, living.yBodyRot);
+        float headYaw = Mth.rotLerp(transition, living.yHeadRotO, living.yHeadRot);
+        float pitch = Mth.lerp(transition, living.xRotO, living.getXRot());
         float animationProgress = invoker.bbs$getAnimationCounter(living, transition);
         float limbDistance = 0F;
         float limbAngle = 0F;
 
-        if (!living.hasVehicle() && living.isAlive())
+        if (!living.isPassenger() && living.isAlive())
         {
-            limbDistance = Math.min(living.limbAnimator.getSpeed(transition), 1F);
-            limbAngle = living.limbAnimator.getPos(transition) * (living.isBaby() ? 3F : 1F);
+            limbDistance = Math.min(living.walkAnimation.speed(transition), 1F);
+            limbAngle = living.walkAnimation.position(transition) * (living.isBaby() ? 3F : 1F);
         }
 
-        model.animateModel(living, limbAngle, limbDistance, transition);
-        model.setAngles(living, limbAngle, limbDistance, animationProgress, headYaw - bodyYaw, pitch);
+        model.prepareMobModel(living, limbAngle, limbDistance, transition);
+        model.setupAnim(living, limbAngle, limbDistance, animationProgress, headYaw - bodyYaw, pitch);
     }
 }

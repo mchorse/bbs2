@@ -33,7 +33,7 @@ import mchorse.bbs_mod.utils.MathUtils;
 import mchorse.bbs_mod.utils.keyframes.Keyframe;
 import mchorse.bbs_mod.utils.keyframes.KeyframeChannel;
 import mchorse.bbs_mod.utils.pose.Transform;
-import net.minecraft.client.MinecraftClient;
+import net.minecraft.client.Minecraft;
 import org.joml.Vector3d;
 
 import java.util.Map;
@@ -399,7 +399,7 @@ public class UIModelAnimationEditor extends UIScrollView implements IModelEditor
             return;
         }
 
-        float transition = this.playing ? MinecraftClient.getInstance().getTickDelta() : 0F;
+        float transition = this.playing ? Minecraft.getInstance().getFrameTime() : 0F;
 
         instance.getModel().apply(this.panel.renderer.getEntity(), animation, this.tick + transition, 1F, transition, false);
     }

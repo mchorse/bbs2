@@ -2,7 +2,8 @@ package mchorse.bbs_mod.forms;
 
 import com.mojang.blaze3d.platform.GlStateManager;
 import com.mojang.blaze3d.systems.RenderSystem;
-import com.mojang.blaze3d.systems.VertexSorter;
+import com.mojang.blaze3d.vertex.PoseStack;
+import com.mojang.blaze3d.vertex.VertexSorting;
 import mchorse.bbs_mod.BBSModClient;
 import mchorse.bbs_mod.forms.forms.Form;
 import mchorse.bbs_mod.graphics.Framebuffer;
@@ -13,8 +14,7 @@ import mchorse.bbs_mod.graphics.texture.TextureWrap;
 import mchorse.bbs_mod.ui.framework.UIContext;
 import mchorse.bbs_mod.utils.MatrixStackUtils;
 import mchorse.bbs_mod.utils.colors.Colors;
-import net.minecraft.client.MinecraftClient;
-import net.minecraft.client.util.math.MatrixStack;
+import net.minecraft.client.Minecraft;
 import org.joml.Matrix4f;
 import org.lwjgl.opengl.GL11;
 
@@ -132,12 +132,12 @@ public class FormThumbnails
 
         int mouseX = context.mouseX;
         int mouseY = context.mouseY;
-        MatrixStack matrices = context.batcher.getContext().getMatrices();
+        PoseStack matrices = context.batcher.getContext().pose();
         boolean scissor = GL11.glIsEnabled(GL11.GL_SCISSOR_TEST);
 
         MatrixStackUtils.cacheMatrices();
-        matrices.push();
-        matrices.loadIdentity();
+        matrices.pushPose();
+        matrices.setIdentity();
         context.mouseX = mouseX - x1;
         context.mouseY = mouseY - y1;
 
@@ -150,7 +150,7 @@ public class FormThumbnails
         {
             RenderSystem.clearColor(0F, 0F, 0F, 0F);
             entry.framebuffer.applyClear();
-            RenderSystem.setProjectionMatrix(new Matrix4f().ortho(0, w, h, 0, -10000F, 10000F), VertexSorter.BY_Z);
+            RenderSystem.setProjectionMatrix(new Matrix4f().ortho(0, w, h, 0, -10000F, 10000F), VertexSorting.ORTHOGRAPHIC_Z);
             FormUtilsClient.renderUILive(form, context, 0, 0, w, h);
             context.batcher.flush();
             entry.ready = true;
@@ -159,9 +159,9 @@ public class FormThumbnails
         }
         finally
         {
-            MinecraftClient.getInstance().getFramebuffer().beginWrite(true);
+            Minecraft.getInstance().getMainRenderTarget().bindWrite(true);
             MatrixStackUtils.restoreMatrices();
-            matrices.pop();
+            matrices.popPose();
             context.mouseX = mouseX;
             context.mouseY = mouseY;
 

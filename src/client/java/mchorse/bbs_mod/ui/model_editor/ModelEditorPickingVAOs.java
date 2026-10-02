@@ -14,12 +14,11 @@ import mchorse.bbs_mod.cubic.render.ICubicRenderer;
 import mchorse.bbs_mod.cubic.render.vao.ModelVAO;
 import mchorse.bbs_mod.cubic.render.vao.ModelVAOData;
 import mchorse.bbs_mod.utils.CollectionUtils;
-import net.minecraft.client.render.BufferBuilder;
-import net.minecraft.client.util.math.MatrixStack;
 import org.joml.Vector2f;
 import org.joml.Vector3f;
 import org.joml.Vector4f;
-
+import com.mojang.blaze3d.vertex.BufferBuilder;
+import com.mojang.blaze3d.vertex.PoseStack;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.HashMap;
@@ -62,7 +61,7 @@ public class ModelEditorPickingVAOs
     {
         this.delete();
 
-        CubicRenderer.processRenderModel(new Builder(), null, new MatrixStack(), model);
+        CubicRenderer.processRenderModel(new Builder(), null, new PoseStack(), model);
     }
 
     /** Free all GPU buffers and forget the elements. */
@@ -102,13 +101,13 @@ public class ModelEditorPickingVAOs
         private final ModelVertex modelVertex = new ModelVertex();
 
         @Override
-        public void applyGroupTransformations(MatrixStack stack, ModelGroup group)
+        public void applyGroupTransformations(PoseStack stack, ModelGroup group)
         {
             /* Bake in group-local space; the group transform is applied at render time. */
         }
 
         @Override
-        public boolean renderGroup(BufferBuilder builder, MatrixStack stack, ModelGroup group, Model model)
+        public boolean renderGroup(BufferBuilder builder, PoseStack stack, ModelGroup group, Model model)
         {
             for (ModelCube cube : group.cubes)
             {
@@ -123,13 +122,13 @@ public class ModelEditorPickingVAOs
             return false;
         }
 
-        private void bakeCube(MatrixStack stack, ModelGroup group, ModelCube cube)
+        private void bakeCube(PoseStack stack, ModelGroup group, ModelCube cube)
         {
             List<Float> vertices = new ArrayList<>();
             List<Float> normals = new ArrayList<>();
             List<Float> uvs = new ArrayList<>();
 
-            stack.push();
+            stack.pushPose();
             CubicCubeRenderer.moveToPivot(stack, cube.pivot);
             CubicCubeRenderer.rotate(stack, cube.rotate);
             CubicCubeRenderer.moveBackFromPivot(stack, cube.pivot);
@@ -137,7 +136,7 @@ public class ModelEditorPickingVAOs
             for (ModelQuad quad : cube.quads)
             {
                 this.normal.set(quad.normal.x, quad.normal.y, quad.normal.z);
-                stack.peek().getNormalMatrix().transform(this.normal);
+                stack.last().normal().transform(this.normal);
 
                 if (quad.vertices.size() == 4)
                 {
@@ -150,18 +149,18 @@ public class ModelEditorPickingVAOs
                 }
             }
 
-            stack.pop();
+            stack.popPose();
 
             ModelEditorPickingVAOs.this.add(group, cube, null, vertices, normals, uvs);
         }
 
-        private void bakeMesh(MatrixStack stack, ModelGroup group, Model model, ModelMesh mesh)
+        private void bakeMesh(PoseStack stack, ModelGroup group, Model model, ModelMesh mesh)
         {
             List<Float> vertices = new ArrayList<>();
             List<Float> normals = new ArrayList<>();
             List<Float> uvs = new ArrayList<>();
 
-            stack.push();
+            stack.pushPose();
             CubicCubeRenderer.moveToPivot(stack, mesh.origin);
             CubicCubeRenderer.rotate(stack, mesh.rotate);
             CubicCubeRenderer.moveBackFromPivot(stack, mesh.origin);
@@ -175,20 +174,20 @@ public class ModelEditorPickingVAOs
                 Vector2f uv = baseData.uvs.get(i);
 
                 this.normal.set(n.x, n.y, n.z);
-                stack.peek().getNormalMatrix().transform(this.normal);
+                stack.last().normal().transform(this.normal);
                 this.modelVertex.set(v, uv, model);
                 this.write(stack, vertices, normals, uvs, this.modelVertex, this.normal);
             }
 
-            stack.pop();
+            stack.popPose();
 
             ModelEditorPickingVAOs.this.add(group, null, mesh, vertices, normals, uvs);
         }
 
-        private void write(MatrixStack stack, List<Float> vertices, List<Float> normals, List<Float> uvs, ModelVertex vertex, Vector3f normal)
+        private void write(PoseStack stack, List<Float> vertices, List<Float> normals, List<Float> uvs, ModelVertex vertex, Vector3f normal)
         {
             this.vertex.set(vertex.vertex.x, vertex.vertex.y, vertex.vertex.z, 1F);
-            stack.peek().getPositionMatrix().transform(this.vertex);
+            stack.last().pose().transform(this.vertex);
 
             vertices.add(this.vertex.x);
             vertices.add(this.vertex.y);

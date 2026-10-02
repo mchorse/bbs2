@@ -2,31 +2,29 @@ package mchorse.bbs_mod.forms.structure;
 
 import java.util.LinkedHashMap;
 import java.util.Map;
-
-import net.minecraft.block.Block;
-import net.minecraft.block.BlockState;
-import net.minecraft.nbt.NbtCompound;
-import net.minecraft.nbt.NbtElement;
-import net.minecraft.nbt.NbtHelper;
-import net.minecraft.nbt.NbtList;
-import net.minecraft.registry.Registries;
-import net.minecraft.registry.RegistryEntryLookup;
-import net.minecraft.structure.StructureTemplate;
-import net.minecraft.util.math.BlockPos;
-import net.minecraft.util.math.Vec3i;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.HolderGetter;
+import net.minecraft.core.Vec3i;
+import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.nbt.CompoundTag;
+import net.minecraft.nbt.ListTag;
+import net.minecraft.nbt.NbtUtils;
+import net.minecraft.world.level.block.Block;
+import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.level.levelgen.structure.templatesystem.StructureTemplate;
 
 public class StructureData
 {
     public Vec3i size = Vec3i.ZERO;
     public final Map<BlockPos, BlockState> blocks = new LinkedHashMap<>();
-    public final Map<BlockPos, NbtCompound> blockEntities = new LinkedHashMap<>();
+    public final Map<BlockPos, CompoundTag> blockEntities = new LinkedHashMap<>();
 
-    public static StructureData parse(NbtCompound template)
+    public static StructureData parse(CompoundTag template)
     {
-        return parse(template, Registries.BLOCK.getReadOnlyWrapper());
+        return parse(template, BuiltInRegistries.BLOCK);
     }
 
-    public static StructureData parse(NbtCompound template, RegistryEntryLookup<Block> lookup)
+    public static StructureData parse(CompoundTag template, HolderGetter<Block> lookup)
     {
         StructureData data = new StructureData();
 
@@ -35,28 +33,28 @@ public class StructureData
             return data;
         }
 
-        data.size = readVec3i(template.getList(StructureTemplate.SIZE_KEY, NbtElement.INT_TYPE));
+        data.size = readVec3i(template.getListOrEmpty(StructureTemplate.SIZE_TAG));
 
-        NbtList palette = pickPalette(template);
+        ListTag palette = pickPalette(template);
         BlockState[] states = new BlockState[palette.size()];
 
         for (int i = 0; i < palette.size(); i++)
         {
-            states[i] = NbtHelper.toBlockState(lookup, palette.getCompound(i));
+            states[i] = NbtUtils.readBlockState(lookup, palette.getCompoundOrEmpty(i));
         }
 
-        NbtList blocks = template.getList(StructureTemplate.BLOCKS_KEY, NbtElement.COMPOUND_TYPE);
+        ListTag blocks = template.getListOrEmpty(StructureTemplate.BLOCKS_TAG);
 
         for (int i = 0; i < blocks.size(); i++)
         {
-            NbtCompound entry = blocks.getCompound(i);
+            CompoundTag entry = blocks.getCompoundOrEmpty(i);
 
-            if (!entry.contains(StructureTemplate.BLOCKS_STATE_KEY) || !entry.contains(StructureTemplate.BLOCKS_POS_KEY, NbtElement.LIST_TYPE))
+            if (!entry.contains(StructureTemplate.BLOCK_TAG_STATE) || !entry.getList(StructureTemplate.BLOCK_TAG_POS).isPresent())
             {
                 continue;
             }
 
-            int index = entry.getInt(StructureTemplate.BLOCKS_STATE_KEY);
+            int index = entry.getIntOr(StructureTemplate.BLOCK_TAG_STATE, -1);
 
             if (index < 0 || index >= states.length)
             {
@@ -70,56 +68,56 @@ public class StructureData
                 continue;
             }
 
-            BlockPos pos = readPos(entry.getList(StructureTemplate.BLOCKS_POS_KEY, NbtElement.INT_TYPE));
+            BlockPos pos = readPos(entry.getListOrEmpty(StructureTemplate.BLOCK_TAG_POS));
 
             data.blocks.put(pos, state);
 
-            if (entry.contains(StructureTemplate.BLOCKS_NBT_KEY, NbtElement.COMPOUND_TYPE))
+            if (entry.getCompound(StructureTemplate.BLOCK_TAG_NBT).isPresent())
             {
-                data.blockEntities.put(pos, entry.getCompound(StructureTemplate.BLOCKS_NBT_KEY));
+                data.blockEntities.put(pos, entry.getCompoundOrEmpty(StructureTemplate.BLOCK_TAG_NBT));
             }
         }
 
         return data;
     }
 
-    private static NbtList pickPalette(NbtCompound template)
+    private static ListTag pickPalette(CompoundTag template)
     {
-        if (template.contains(StructureTemplate.PALETTE_KEY, NbtElement.LIST_TYPE))
+        if (template.getList(StructureTemplate.PALETTE_TAG).isPresent())
         {
-            return template.getList(StructureTemplate.PALETTE_KEY, NbtElement.COMPOUND_TYPE);
+            return template.getListOrEmpty(StructureTemplate.PALETTE_TAG);
         }
 
-        if (template.contains(StructureTemplate.PALETTES_KEY, NbtElement.LIST_TYPE))
+        if (template.getList(StructureTemplate.PALETTE_LIST_TAG).isPresent())
         {
-            NbtList palettes = template.getList(StructureTemplate.PALETTES_KEY, NbtElement.LIST_TYPE);
+            ListTag palettes = template.getListOrEmpty(StructureTemplate.PALETTE_LIST_TAG);
 
             if (!palettes.isEmpty())
             {
-                return palettes.getList(0);
+                return palettes.getListOrEmpty(0);
             }
         }
 
-        return new NbtList();
+        return new ListTag();
     }
 
-    private static Vec3i readVec3i(NbtList list)
+    private static Vec3i readVec3i(ListTag list)
     {
         if (list.size() < 3)
         {
             return Vec3i.ZERO;
         }
 
-        return new Vec3i(list.getInt(0), list.getInt(1), list.getInt(2));
+        return new Vec3i(list.getIntOr(0, 0), list.getIntOr(1, 0), list.getIntOr(2, 0));
     }
 
-    private static BlockPos readPos(NbtList list)
+    private static BlockPos readPos(ListTag list)
     {
         if (list.size() < 3)
         {
-            return BlockPos.ORIGIN;
+            return BlockPos.ZERO;
         }
 
-        return new BlockPos(list.getInt(0), list.getInt(1), list.getInt(2));
+        return new BlockPos(list.getIntOr(0, 0), list.getIntOr(1, 0), list.getIntOr(2, 0));
     }
 }

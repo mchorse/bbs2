@@ -1,10 +1,7 @@
-accessWidener v2 named
+accessWidener v2 official
 
-accessible field com/mojang/blaze3d/systems/RenderSystem shaderLightDirections [Lorg/joml/Vector3f;
+accessible field com/mojang/blaze3d/systems/RenderSystem shaderLightDirections Lcom/mojang/renderpearl/api/buffers/GpuBufferSlice;
 
-accessible field com/mojang/blaze3d/platform/GlStateManager TEXTURES [Lcom/mojang/blaze3d/platform/GlStateManager$Texture2DState;
-accessible field com/mojang/blaze3d/platform/GlStateManager activeTexture I
-accessible class com/mojang/blaze3d/platform/GlStateManager$Texture2DState
-
-accessible field net/minecraft/client/MinecraftClient framebuffer Lnet/minecraft/client/gl/Framebuffer;
-mutable field net/minecraft/client/MinecraftClient framebuffer Lnet/minecraft/client/gl/Framebuffer;
+accessible field com/mojang/renderpearl/backend/opengl/GlStateManager TEXTURES [Lcom/mojang/renderpearl/backend/opengl/GlStateManager$TextureState;
+accessible field com/mojang/renderpearl/backend/opengl/GlStateManager activeTexture I
+accessible class com/mojang/renderpearl/backend/opengl/GlStateManager$TextureState

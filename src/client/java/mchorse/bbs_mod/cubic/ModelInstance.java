@@ -1,6 +1,12 @@
 package mchorse.bbs_mod.cubic;
 
 import com.mojang.blaze3d.systems.RenderSystem;
+import com.mojang.blaze3d.vertex.BufferBuilder;
+import com.mojang.blaze3d.vertex.DefaultVertexFormat;
+import com.mojang.blaze3d.vertex.PoseStack;
+import com.mojang.blaze3d.vertex.Tesselator;
+import com.mojang.blaze3d.vertex.VertexFormat;
+import com.mojang.math.Axis;
 import mchorse.bbs_mod.BBSModClient;
 import mchorse.bbs_mod.bobj.BOBJBone;
 import mchorse.bbs_mod.cubic.data.animation.Animations;
@@ -32,14 +38,8 @@ import mchorse.bbs_mod.ui.framework.elements.utils.StencilMap;
 import mchorse.bbs_mod.utils.MathUtils;
 import mchorse.bbs_mod.utils.colors.Color;
 import mchorse.bbs_mod.utils.pose.Pose;
-import net.minecraft.client.MinecraftClient;
-import net.minecraft.client.gl.ShaderProgram;
-import net.minecraft.client.render.BufferBuilder;
-import net.minecraft.client.render.Tessellator;
-import net.minecraft.client.render.VertexFormat;
-import net.minecraft.client.render.VertexFormats;
-import net.minecraft.client.util.math.MatrixStack;
-import net.minecraft.util.math.RotationAxis;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.renderer.ShaderInstance;
 import org.joml.Matrix4f;
 import org.joml.Vector3f;
 
@@ -187,7 +187,7 @@ public class ModelInstance implements IModelInstance
     {
         if (this.model instanceof BOBJModel model)
         {
-            MinecraftClient.getInstance().execute(model::setup);
+            Minecraft.getInstance().execute(model::setup);
         }
 
         if (!this.model.getShapeKeys().isEmpty())
@@ -197,10 +197,10 @@ public class ModelInstance implements IModelInstance
 
         if (this.model instanceof Model model && !this.config.onCpu.get())
         {
-            MinecraftClient.getInstance().execute(() ->
+            Minecraft.getInstance().execute(() ->
             {
                 CubicVAOBuilderRenderer builder = new CubicVAOBuilderRenderer(this.vaos);
-                MatrixStack stack = new MatrixStack();
+                PoseStack stack = new PoseStack();
 
                 for (ModelGroup group : model.getAllGroups())
                 {
@@ -275,7 +275,7 @@ public class ModelInstance implements IModelInstance
     {
         if (this.model instanceof Model model)
         {
-            MatrixStack stack = new MatrixStack();
+            PoseStack stack = new PoseStack();
             CubicMatrixRenderer renderer = new CubicMatrixRenderer(model);
 
             CubicRenderer.processRenderModel(renderer, null, stack, model);
@@ -316,15 +316,15 @@ public class ModelInstance implements IModelInstance
         }
     }
 
-    public void render(MatrixStack stack, Supplier<ShaderProgram> program, Color color, int light, int overlay, StencilMap stencilMap, ShapeKeys keys, Function<String, Link> textureResolver)
+    public void render(PoseStack stack, Supplier<ShaderInstance> program, Color color, int light, int overlay, StencilMap stencilMap, ShapeKeys keys, Function<String, Link> textureResolver)
     {
         this.render(stack, program, color, light, overlay, stencilMap, keys, textureResolver, null);
     }
 
-    public void render(MatrixStack stack, Supplier<ShaderProgram> program, Color color, int light, int overlay, StencilMap stencilMap, ShapeKeys keys, Function<String, Link> textureResolver, IModelRenderPass pass)
+    public void render(PoseStack stack, Supplier<ShaderInstance> program, Color color, int light, int overlay, StencilMap stencilMap, ShapeKeys keys, Function<String, Link> textureResolver, IModelRenderPass pass)
     {
-        ShaderProgram customShader = pass == null ? null : pass.getShader();
-        ShaderProgram shader = customShader == null ? program.get() : customShader;
+        ShaderInstance customShader = pass == null ? null : pass.getShader();
+        ShaderInstance shader = customShader == null ? program.get() : customShader;
 
         if (this.model instanceof Model model)
         {
@@ -352,15 +352,15 @@ public class ModelInstance implements IModelInstance
             }
             else if (pass != null)
             {
-                CubicRenderer.processRenderModel(renderProcessor, Tessellator.getInstance().getBuffer(), stack, model);
+                CubicRenderer.processRenderModel(renderProcessor, Tesselator.getInstance().getBuilder(), stack, model);
             }
             else
             {
                 RenderSystem.setShader(() -> shader);
 
-                BufferBuilder builder = Tessellator.getInstance().getBuffer();
+                BufferBuilder builder = Tesselator.getInstance().getBuilder();
 
-                builder.begin(VertexFormat.DrawMode.TRIANGLES, VertexFormats.POSITION_COLOR_TEXTURE_OVERLAY_LIGHT_NORMAL);
+                builder.begin(VertexFormat.Mode.TRIANGLES, DefaultVertexFormat.NEW_ENTITY);
                 CubicRenderer.processRenderModel(renderProcessor, builder, stack, model);
                 Draw.drawBuffer(builder);
             }
@@ -371,8 +371,8 @@ public class ModelInstance implements IModelInstance
 
             if (!vaos.isEmpty())
             {
-                stack.push();
-                stack.multiply(RotationAxis.POSITIVE_Y.rotationDegrees(180F));
+                stack.pushPose();
+                stack.mulPose(Axis.YP.rotationDegrees(180F));
 
                 model.getArmature().setupMatrices();
 
@@ -398,7 +398,7 @@ public class ModelInstance implements IModelInstance
                     vao.render(shader, stack, color.r, color.g, color.b, color.a, stencilMap, light, overlay);
                 }
 
-                stack.pop();
+                stack.popPose();
             }
         }
     }

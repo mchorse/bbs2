@@ -1,6 +1,8 @@
 package mchorse.bbs_mod.ui.model_blocks;
 
+import com.mojang.blaze3d.shaders.Uniform;
 import com.mojang.blaze3d.systems.RenderSystem;
+import com.mojang.blaze3d.vertex.PoseStack;
 import mchorse.bbs_mod.BBSColors;
 import mchorse.bbs_mod.BBSModClient;
 import mchorse.bbs_mod.BBSSettings;
@@ -61,16 +63,14 @@ import mchorse.bbs_mod.utils.pose.Transform;
 import mchorse.bbs_mod.utils.undo.IUndo;
 import mchorse.bbs_mod.utils.undo.UndoManager;
 import net.fabricmc.fabric.api.client.rendering.v1.WorldRenderContext;
-import net.minecraft.client.MinecraftClient;
-import net.minecraft.client.gl.GlUniform;
-import net.minecraft.client.gl.ShaderProgram;
-import net.minecraft.client.render.Camera;
-import net.minecraft.client.util.math.MatrixStack;
-import net.minecraft.item.ItemStack;
-import net.minecraft.util.hit.BlockHitResult;
-import net.minecraft.util.hit.HitResult;
-import net.minecraft.util.math.BlockPos;
-import net.minecraft.util.math.Vec3d;
+import net.minecraft.client.Camera;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.renderer.ShaderInstance;
+import net.minecraft.core.BlockPos;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.phys.BlockHitResult;
+import net.minecraft.world.phys.HitResult;
+import net.minecraft.world.phys.Vec3;
 import org.joml.Matrix4f;
 import org.joml.Vector3d;
 import org.joml.Vector3f;
@@ -139,14 +139,14 @@ public class UIModelBlockPanel extends UIDashboardPanel implements IFlightSuppor
         this.keyDude = new UIElement().noCulling();
         this.keyDude.keys().register(Keys.MODEL_BLOCKS_MOVE_TO, () ->
         {
-            MinecraftClient mc = MinecraftClient.getInstance();
-            Camera camera = mc.gameRenderer.getCamera();
-            BlockHitResult blockHitResult = RayTracing.rayTrace(mc.world, camera.getPos(), RayTracing.fromVector3f(this.mouseDirection), 512F);
+            Minecraft mc = Minecraft.getInstance();
+            Camera camera = mc.gameRenderer.getMainCamera();
+            BlockHitResult blockHitResult = RayTracing.rayTrace(mc.level, camera.getPosition(), RayTracing.fromVector3f(this.mouseDirection), 512F);
 
             if (blockHitResult.getType() != HitResult.Type.MISS)
             {
-                Vec3d hit = blockHitResult.getPos();
-                BlockPos pos = this.modelBlock.getPos();
+                Vec3 hit = blockHitResult.getLocation();
+                BlockPos pos = this.modelBlock.getBlockPos();
 
                 this.modelBlock.getProperties().getTransform().translate.set(hit.x - pos.getX() - 0.5F, hit.y - pos.getY(), hit.z - pos.getZ() - 0.5F);
                 this.recordUndo(false);
@@ -228,7 +228,7 @@ public class UIModelBlockPanel extends UIDashboardPanel implements IFlightSuppor
             if (properties.isGlobal() != global)
             {
                 properties.setGlobal(global);
-                MinecraftClient.getInstance().worldRenderer.reload();
+                Minecraft.getInstance().levelRenderer.allChanged();
             }
 
             this.recordUndo(false);
@@ -368,9 +368,9 @@ public class UIModelBlockPanel extends UIDashboardPanel implements IFlightSuppor
 
     private void restore(ModelBlockEntity modelBlock, MapType snapshot)
     {
-        MinecraftClient mc = MinecraftClient.getInstance();
+        Minecraft mc = Minecraft.getInstance();
 
-        if (modelBlock.isRemoved() || modelBlock.getWorld() != mc.world)
+        if (modelBlock.isRemoved() || modelBlock.getLevel() != mc.level)
         {
             return;
         }
@@ -388,7 +388,7 @@ public class UIModelBlockPanel extends UIDashboardPanel implements IFlightSuppor
 
             if (global != properties.isGlobal())
             {
-                mc.worldRenderer.reload();
+                mc.levelRenderer.allChanged();
             }
 
             UIUtils.playClick();
@@ -403,7 +403,7 @@ public class UIModelBlockPanel extends UIDashboardPanel implements IFlightSuppor
     {
         if (this.modelBlock != null)
         {
-            BlockPos pos = this.modelBlock.getPos();
+            BlockPos pos = this.modelBlock.getBlockPos();
 
             PlayerUtils.teleport(pos.getX() + 0.5D, pos.getY() + 0.5D, pos.getZ() + 0.5D);
             UIUtils.playClick();
@@ -421,7 +421,7 @@ public class UIModelBlockPanel extends UIDashboardPanel implements IFlightSuppor
             return;
         }
 
-        BlockPos pos = this.modelBlock.getPos();
+        BlockPos pos = this.modelBlock.getBlockPos();
         Transform transform = this.modelBlock.getProperties().getTransform();
 
         Point target = new Point(
@@ -531,7 +531,7 @@ public class UIModelBlockPanel extends UIDashboardPanel implements IFlightSuppor
 
         if (drag != null && transform != null)
         {
-            BlockPos pos = this.modelBlock.getPos();
+            BlockPos pos = this.modelBlock.getBlockPos();
 
             drag.setJacobian(GizmoDrag.computeTranslateJacobian(
                 transform,
@@ -563,14 +563,14 @@ public class UIModelBlockPanel extends UIDashboardPanel implements IFlightSuppor
             && this.getChildren(UIFormPalette.class).isEmpty();
     }
 
-    private void renderGizmo(WorldRenderContext context, Vec3d cameraPos)
+    private void renderGizmo(WorldRenderContext context, Vec3 cameraPos)
     {
         if (!this.canShowGizmo())
         {
             return;
         }
 
-        MatrixStack stack = context.matrixStack();
+        PoseStack stack = context.matrixStack();
 
         /* Capture the on-screen camera frame for the drag math and the deferred UI
          * passes: the gizmo's visual and its pick stencil are both drawn later in
@@ -579,15 +579,15 @@ public class UIModelBlockPanel extends UIDashboardPanel implements IFlightSuppor
          * frame. */
         this.gizmoProjection.set(RenderSystem.getProjectionMatrix());
         this.gizmoCamera.projection.set(this.gizmoProjection);
-        this.gizmoCamera.view.set(stack.peek().getPositionMatrix());
+        this.gizmoCamera.view.set(stack.last().pose());
         this.gizmoCamera.position.set(cameraPos.x, cameraPos.y, cameraPos.z);
 
         /* Record the model-view at the block's gizmo origin so the UI-pass visual
          * and stencil (both read Gizmo#lastRenderMatrix) draw at the right place. */
-        stack.push();
+        stack.pushPose();
         this.applyGizmoOrigin(stack, cameraPos);
         Gizmo.INSTANCE.captureVisual(stack);
-        stack.pop();
+        stack.popPose();
     }
 
     /**
@@ -597,9 +597,9 @@ public class UIModelBlockPanel extends UIDashboardPanel implements IFlightSuppor
      * rotation, matching how the form editor's {@code getOrigin} behaves.
      * Caller owns the surrounding {@code push}/{@code pop}.
      */
-    private void applyGizmoOrigin(MatrixStack stack, Vec3d cameraPos)
+    private void applyGizmoOrigin(PoseStack stack, Vec3 cameraPos)
     {
-        BlockPos pos = this.modelBlock.getPos();
+        BlockPos pos = this.modelBlock.getBlockPos();
         Transform transform = this.modelBlock.getProperties().getTransform();
 
         stack.translate(
@@ -630,12 +630,12 @@ public class UIModelBlockPanel extends UIDashboardPanel implements IFlightSuppor
             return;
         }
 
-        MinecraftClient mc = MinecraftClient.getInstance();
+        Minecraft mc = Minecraft.getInstance();
 
         this.gizmoStencil.setup(Link.bbs("stencil_model_block"));
 
-        int w = mc.getWindow().getWidth();
-        int h = mc.getWindow().getHeight();
+        int w = mc.getWindow().getScreenWidth();
+        int h = mc.getWindow().getScreenHeight();
         Texture texture = this.gizmoStencil.getFramebuffer().getMainTexture();
 
         if (texture.width != w || texture.height != h)
@@ -652,10 +652,10 @@ public class UIModelBlockPanel extends UIDashboardPanel implements IFlightSuppor
 
         Gizmo.INSTANCE.renderStencilInterface(context, this.gizmoProjection, this.getGizmoArea(), this.gizmoStencilMap);
 
-        this.gizmoStencil.pick((int) mc.mouse.getX(), (int) (h - mc.mouse.getY()));
+        this.gizmoStencil.pick((int) mc.mouseHandler.xpos(), (int) (h - mc.mouseHandler.ypos()));
         this.gizmoStencil.unbind(this.gizmoStencilMap);
 
-        mc.getFramebuffer().beginWrite(true);
+        mc.getMainRenderTarget().bindWrite(true);
     }
 
     private void addCameraController(UIFormPalette palette)
@@ -840,7 +840,7 @@ public class UIModelBlockPanel extends UIDashboardPanel implements IFlightSuppor
     {
         if (modelBlock != null)
         {
-            ClientNetwork.sendModelBlockForm(modelBlock.getPos(), modelBlock);
+            ClientNetwork.sendModelBlockForm(modelBlock.getBlockPos(), modelBlock);
         }
     }
 
@@ -936,21 +936,21 @@ public class UIModelBlockPanel extends UIDashboardPanel implements IFlightSuppor
         int w = texture.width;
         int h = texture.height;
 
-        ShaderProgram previewProgram = BBSShaders.getPickerPreviewProgram();
-        GlUniform target = previewProgram.getUniform("Target");
+        ShaderInstance previewProgram = BBSShaders.getPickerPreviewProgram();
+        Uniform target = previewProgram.getUniform("Target");
 
         if (target != null)
         {
             target.set(this.gizmoStencil.getIndex());
         }
 
-        GlUniform highlight = previewProgram.getUniform("HighlightColor");
+        Uniform highlight = previewProgram.getUniform("HighlightColor");
 
         if (highlight != null)
         {
             int color = BBSSettings.stencilHighlightColor.get();
 
-            highlight.set(Colors.getR(color), Colors.getG(color), Colors.getB(color), Colors.getA(color));
+            highlight.setMat2x2(Colors.getR(color), Colors.getG(color), Colors.getB(color), Colors.getA(color));
         }
 
         RenderSystem.enableBlend();
@@ -963,16 +963,16 @@ public class UIModelBlockPanel extends UIDashboardPanel implements IFlightSuppor
         super.renderInWorld(context);
 
         Camera camera = context.camera();
-        Vec3d pos = camera.getPos();
+        Vec3 pos = camera.getPosition();
 
-        MinecraftClient mc = MinecraftClient.getInstance();
-        double x = mc.mouse.getX();
-        double y = mc.mouse.getY();
+        Minecraft mc = Minecraft.getInstance();
+        double x = mc.mouseHandler.xpos();
+        double y = mc.mouseHandler.ypos();
 
         this.mouseDirection.set(CameraUtils.getMouseDirection(
             RenderSystem.getProjectionMatrix(),
-            context.matrixStack().peek().getPositionMatrix(),
-            (int) x, (int) y, 0, 0, mc.getWindow().getWidth(), mc.getWindow().getHeight()
+            context.matrixStack().last().pose(),
+            (int) x, (int) y, 0, 0, mc.getWindow().getScreenWidth(), mc.getWindow().getScreenHeight()
         ));
         this.hovered = this.getClosestObject(new Vector3d(pos.x, pos.y, pos.z), this.mouseDirection);
 
@@ -980,11 +980,11 @@ public class UIModelBlockPanel extends UIDashboardPanel implements IFlightSuppor
 
         for (ModelBlockEntity entity : this.modelBlocks.getList())
         {
-            BlockPos blockPos = entity.getPos();
+            BlockPos blockPos = entity.getBlockPos();
 
             if (!this.isEditing(entity))
             {
-                context.matrixStack().push();
+                context.matrixStack().pushPose();
                 context.matrixStack().translate(blockPos.getX() - pos.x, blockPos.getY() - pos.y, blockPos.getZ() - pos.z);
 
                 if (this.hovered == entity || entity == this.modelBlock)
@@ -996,7 +996,7 @@ public class UIModelBlockPanel extends UIDashboardPanel implements IFlightSuppor
                     Draw.renderBox(context.matrixStack(), 0D, 0D, 0D, 1D, 1D, 1D);
                 }
 
-                context.matrixStack().pop();
+                context.matrixStack().popPose();
             }
         }
 
@@ -1035,7 +1035,7 @@ public class UIModelBlockPanel extends UIDashboardPanel implements IFlightSuppor
 
     private AABB getHitbox(ModelBlockEntity closest)
     {
-        BlockPos pos = closest.getPos();
+        BlockPos pos = closest.getBlockPos();
 
         return new AABB(pos.getX(), pos.getY(), pos.getZ(), 1D, 1D, 1D);
     }

@@ -2,7 +2,7 @@ package mchorse.bbs_mod.ui.framework.elements.input.keyframes.preview;
 
 import mchorse.bbs_mod.ui.forms.editors.panels.widgets.UIItemStack;
 import mchorse.bbs_mod.ui.framework.UIContext;
-import net.minecraft.item.ItemStack;
+import net.minecraft.world.item.ItemStack;
 
 public class ItemStackKeyframePreviewRenderer implements IKeyframePreviewRenderer<ItemStack>
 {

@@ -4,20 +4,19 @@ import mchorse.bbs_mod.forms.renderers.utils.MatrixCache;
 import mchorse.bbs_mod.mixin.client.LivingEntityRendererInvoker;
 import mchorse.bbs_mod.utils.pose.Pose;
 import mchorse.bbs_mod.utils.pose.Transform;
-import net.minecraft.client.model.ModelPart;
-import net.minecraft.client.render.VertexConsumer;
-import net.minecraft.client.render.entity.LivingEntityRenderer;
-import net.minecraft.client.render.entity.model.BipedEntityModel.ArmPose;
-import net.minecraft.client.render.entity.model.BipedEntityModel;
-import net.minecraft.client.render.entity.model.EntityModel;
-import net.minecraft.client.util.math.MatrixStack;
-import net.minecraft.entity.Entity;
-import net.minecraft.entity.LivingEntity;
-import net.minecraft.util.math.MathHelper;
-import net.minecraft.util.math.Vec3d;
+import net.minecraft.client.model.EntityModel;
+import net.minecraft.client.model.HumanoidModel;
+import net.minecraft.client.model.HumanoidModel.ArmPose;
+import net.minecraft.client.model.geom.ModelPart;
+import net.minecraft.client.renderer.entity.LivingEntityRenderer;
+import net.minecraft.util.Mth;
+import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.phys.Vec3;
 import org.joml.Matrix4f;
 import org.joml.Quaternionf;
-
+import com.mojang.blaze3d.vertex.PoseStack;
+import com.mojang.blaze3d.vertex.VertexConsumer;
 import java.util.IdentityHashMap;
 import java.util.Map;
 
@@ -27,7 +26,7 @@ public class MobRigMatrices
 
     private static Capture current;
 
-    public static boolean capture(ModelPart part, MatrixStack stack)
+    public static boolean capture(ModelPart part, PoseStack stack)
     {
         if (current == null)
         {
@@ -43,13 +42,13 @@ public class MobRigMatrices
     {
         Matrix4f origin = new Matrix4f(baseInverse).mul(parent);
 
-        origin.translate(part.pivotX / 16F, part.pivotY / 16F, part.pivotZ / 16F);
+        origin.translate(part.x / 16F, part.y / 16F, part.z / 16F);
 
         Matrix4f matrix = new Matrix4f(origin);
 
-        if (part.pitch != 0F || part.yaw != 0F || part.roll != 0F)
+        if (part.xRot != 0F || part.yRot != 0F || part.zRot != 0F)
         {
-            matrix.rotate(new Quaternionf().rotationZYX(part.roll, part.yaw, part.pitch));
+            matrix.rotate(new Quaternionf().rotationZYX(part.zRot, part.yRot, part.xRot));
         }
 
         if (part.xScale != 1F || part.yScale != 1F || part.zScale != 1F)
@@ -76,16 +75,16 @@ public class MobRigMatrices
         EntityModel model = renderer.getModel();
         LivingEntityRendererInvoker invoker = (LivingEntityRendererInvoker) renderer;
         Map<ModelPart, Transform> saved = new IdentityHashMap<>();
-        boolean child = model.child;
+        boolean child = model.young;
         boolean riding = model.riding;
-        float handSwingProgress = model.handSwingProgress;
-        BipedEntityModel biped = model instanceof BipedEntityModel bipedModel ? bipedModel : null;
-        boolean sneaking = biped != null && biped.sneaking;
-        float leaningPitch = biped == null ? 0F : biped.leaningPitch;
+        float handSwingProgress = model.attackTime;
+        HumanoidModel biped = model instanceof HumanoidModel bipedModel ? bipedModel : null;
+        boolean sneaking = biped != null && biped.crouching;
+        float leaningPitch = biped == null ? 0F : biped.swimAmount;
         ArmPose leftArmPose = biped == null ? null : biped.leftArmPose;
         ArmPose rightArmPose = biped == null ? null : biped.rightArmPose;
         Capture previous = current;
-        float bodyYaw = MathHelper.lerpAngleDegrees(transition, living.prevBodyYaw, living.bodyYaw);
+        float bodyYaw = Mth.rotLerp(transition, living.yBodyRotO, living.yBodyRot);
         float animationProgress = invoker.bbs$getAnimationCounter(living, transition);
 
         MobPoseApplier.save(rig, saved);
@@ -96,8 +95,8 @@ public class MobRigMatrices
 
             MobPoseApplier.apply(rig, pose, saved);
 
-            MatrixStack stack = new MatrixStack();
-            Vec3d offset = renderer.getPositionOffset(living, transition);
+            PoseStack stack = new PoseStack();
+            Vec3 offset = renderer.getRenderOffset(living, transition);
 
             stack.translate(offset.x, offset.y, offset.z);
             invoker.bbs$setupTransforms(living, stack, animationProgress, bodyYaw, transition);
@@ -106,19 +105,19 @@ public class MobRigMatrices
             stack.translate(0F, -1.501F, 0F);
 
             current = new Capture(rig, cache);
-            model.render(stack, DISCARD, 0, 0, 1F, 1F, 1F, 1F);
+            model.renderToBuffer(stack, DISCARD, 0, 0, 1F, 1F, 1F, 1F);
         }
         finally
         {
             current = previous;
-            model.child = child;
+            model.young = child;
             model.riding = riding;
-            model.handSwingProgress = handSwingProgress;
+            model.attackTime = handSwingProgress;
 
             if (biped != null)
             {
-                biped.sneaking = sneaking;
-                biped.leaningPitch = leaningPitch;
+                biped.crouching = sneaking;
+                biped.swimAmount = leaningPitch;
                 biped.leftArmPose = leftArmPose;
                 biped.rightArmPose = rightArmPose;
             }
@@ -127,7 +126,7 @@ public class MobRigMatrices
         }
     }
 
-    private static void walk(MatrixCache cache, Matrix4f baseInverse, MobRig rig, MatrixStack stack, ModelPart part)
+    private static void walk(MatrixCache cache, Matrix4f baseInverse, MobRig rig, PoseStack stack, ModelPart part)
     {
         if (part == null || !part.visible)
         {
@@ -145,18 +144,18 @@ public class MobRigMatrices
 
         if (bone != null)
         {
-            put(cache, baseInverse, bone, part, stack.peek().getPositionMatrix());
+            put(cache, baseInverse, bone, part, stack.last().pose());
         }
 
-        stack.push();
-        part.rotate(stack);
+        stack.pushPose();
+        part.translateAndRotate(stack);
 
         for (ModelPart child : children.values())
         {
             walk(cache, baseInverse, rig, stack, child);
         }
 
-        stack.pop();
+        stack.popPose();
     }
 
     private record Capture(MobRig rig, MatrixCache cache)

@@ -1,7 +1,9 @@
 package mchorse.bbs_mod.ui.film.controller;
 
+import com.mojang.blaze3d.shaders.Uniform;
 import com.mojang.blaze3d.systems.RenderSystem;
-import com.mojang.blaze3d.systems.VertexSorter;
+import com.mojang.blaze3d.vertex.PoseStack;
+import com.mojang.blaze3d.vertex.VertexSorting;
 import mchorse.bbs_mod.BBSSettings;
 import mchorse.bbs_mod.client.BBSRendering;
 import mchorse.bbs_mod.client.BBSShaders;
@@ -31,10 +33,8 @@ import mchorse.bbs_mod.utils.MatrixStackUtils;
 import mchorse.bbs_mod.utils.Pair;
 import mchorse.bbs_mod.utils.colors.Colors;
 import net.fabricmc.fabric.api.client.rendering.v1.WorldRenderContext;
-import net.minecraft.client.MinecraftClient;
-import net.minecraft.client.gl.GlUniform;
-import net.minecraft.client.gl.ShaderProgram;
-import net.minecraft.client.util.math.MatrixStack;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.renderer.ShaderInstance;
 import org.joml.Matrix3f;
 import org.joml.Matrix4f;
 
@@ -280,17 +280,17 @@ public class FilmViewportPicker implements GizmoViewport
             /* Cache the global stuff */
             MatrixStackUtils.cacheMatrices();
 
-            RenderSystem.setProjectionMatrix(this.controller.panel.lastProjection, VertexSorter.BY_Z);
+            RenderSystem.setProjectionMatrix(this.controller.panel.lastProjection, VertexSorting.ORTHOGRAPHIC_Z);
             RenderSystem.setInverseViewRotationMatrix(new Matrix3f(this.controller.panel.lastView).invert());
 
             /* Render the stencil */
-            MatrixStack worldStack = this.worldRenderContext.matrixStack();
+            PoseStack worldStack = this.worldRenderContext.matrixStack();
 
-            worldStack.push();
-            worldStack.loadIdentity();
+            worldStack.pushPose();
+            worldStack.setIdentity();
             MatrixStackUtils.multiply(worldStack, this.controller.panel.lastView);
             this.renderStencil(this.worldRenderContext, this.controller.getContext(), altPressed);
-            worldStack.pop();
+            worldStack.popPose();
 
             /* Return back to orthographic projection */
             MatrixStackUtils.restoreMatrices();
@@ -317,21 +317,21 @@ public class FilmViewportPicker implements GizmoViewport
         int w = texture.width;
         int h = texture.height;
 
-        ShaderProgram previewProgram = BBSShaders.getPickerPreviewProgram();
-        Supplier<ShaderProgram> getPickerPreviewProgram = BBSShaders::getPickerPreviewProgram;
-        GlUniform target = previewProgram.getUniform("Target");
+        ShaderInstance previewProgram = BBSShaders.getPickerPreviewProgram();
+        Supplier<ShaderInstance> getPickerPreviewProgram = BBSShaders::getPickerPreviewProgram;
+        Uniform target = previewProgram.getUniform("Target");
 
         if (target != null)
         {
             target.set(index);
         }
 
-        GlUniform highlight = previewProgram.getUniform("HighlightColor");
+        Uniform highlight = previewProgram.getUniform("HighlightColor");
 
         if (highlight != null)
         {
             int color = BBSSettings.stencilHighlightColor.get();
-            highlight.set(Colors.getR(color), Colors.getG(color), Colors.getB(color), Colors.getA(color));
+            highlight.setMat2x2(Colors.getR(color), Colors.getG(color), Colors.getB(color), Colors.getA(color));
         }
 
         RenderSystem.enableBlend();
@@ -491,7 +491,7 @@ public class FilmViewportPicker implements GizmoViewport
         this.stencil.pick(x, y);
         this.stencil.unbind(this.stencilMap);
 
-        MinecraftClient.getInstance().getFramebuffer().beginWrite(true);
+        Minecraft.getInstance().getMainRenderTarget().bindWrite(true);
     }
 
     private void ensureStencilFramebuffer()

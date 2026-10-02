@@ -1,10 +1,10 @@
 package mchorse.bbs_mod.cubic.render;
 
-import net.minecraft.client.gl.ShaderProgram;
+import net.minecraft.client.renderer.ShaderInstance;
 
 public interface IModelRenderPass
 {
-    public default ShaderProgram getShader()
+    public default ShaderInstance getShader()
     {
         return null;
     }

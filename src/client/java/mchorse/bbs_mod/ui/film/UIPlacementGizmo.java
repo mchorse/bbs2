@@ -1,5 +1,7 @@
 package mchorse.bbs_mod.ui.film;
 
+import com.mojang.blaze3d.vertex.PoseStack;
+import com.mojang.math.Axis;
 import mchorse.bbs_mod.camera.clips.IPlaceableClip;
 import mchorse.bbs_mod.camera.clips.misc.OverlayBox;
 import mchorse.bbs_mod.camera.data.Placement;
@@ -11,8 +13,6 @@ import mchorse.bbs_mod.ui.framework.UIContext;
 import mchorse.bbs_mod.ui.utils.Area;
 import mchorse.bbs_mod.utils.clips.Clip;
 import mchorse.bbs_mod.utils.colors.Colors;
-import net.minecraft.client.util.math.MatrixStack;
-import net.minecraft.util.math.RotationAxis;
 import org.joml.Vector2f;
 import org.lwjgl.glfw.GLFW;
 
@@ -519,13 +519,13 @@ public class UIPlacementGizmo
     {
         float dx = x2 - x1;
         float dy = y2 - y1;
-        MatrixStack stack = context.batcher.getContext().getMatrices();
+        PoseStack stack = context.batcher.getContext().pose();
 
-        stack.push();
+        stack.pushPose();
         stack.translate(x1, y1, 0F);
-        stack.multiply(RotationAxis.POSITIVE_Z.rotation((float) Math.atan2(dy, dx)));
+        stack.mulPose(Axis.ZP.rotation((float) Math.atan2(dy, dx)));
         context.batcher.box(0F, -0.5F, (float) Math.hypot(dx, dy), 0.5F, color);
-        stack.pop();
+        stack.popPose();
     }
 
     private void renderHandle(UIContext context, float x, float y)

@@ -1,6 +1,11 @@
 package mchorse.bbs_mod.cubic.ik;
 
 import com.mojang.blaze3d.systems.RenderSystem;
+import com.mojang.blaze3d.vertex.BufferBuilder;
+import com.mojang.blaze3d.vertex.DefaultVertexFormat;
+import com.mojang.blaze3d.vertex.PoseStack;
+import com.mojang.blaze3d.vertex.Tesselator;
+import com.mojang.blaze3d.vertex.VertexFormat;
 import mchorse.bbs_mod.cubic.ModelInstance;
 import mchorse.bbs_mod.cubic.data.model.Model;
 import mchorse.bbs_mod.cubic.data.model.ModelGroup;
@@ -12,12 +17,7 @@ import mchorse.bbs_mod.forms.forms.Form;
 import mchorse.bbs_mod.graphics.Draw;
 import mchorse.bbs_mod.obj.shapes.ShapeKeys;
 import mchorse.bbs_mod.ui.framework.elements.utils.StencilMap;
-import net.minecraft.client.render.BufferBuilder;
-import net.minecraft.client.render.GameRenderer;
-import net.minecraft.client.render.Tessellator;
-import net.minecraft.client.render.VertexFormat;
-import net.minecraft.client.render.VertexFormats;
-import net.minecraft.client.util.math.MatrixStack;
+import net.minecraft.client.renderer.GameRenderer;
 import org.joml.Vector3f;
 
 import java.util.HashMap;
@@ -27,7 +27,7 @@ public final class ModelIKPhantoms
     private ModelIKPhantoms()
     {}
 
-    public static void render(MatrixStack stack, ModelInstance instance)
+    public static void render(PoseStack stack, ModelInstance instance)
     {
         if (!ModelIKDebug.enabled || instance == null || !(instance.model instanceof Model model))
         {
@@ -51,7 +51,7 @@ public final class ModelIKPhantoms
         draw(stack, instance, model, colors);
     }
 
-    public static void renderStencil(MatrixStack stack, ModelInstance instance, StencilMap stencilMap, Form form)
+    public static void renderStencil(PoseStack stack, ModelInstance instance, StencilMap stencilMap, Form form)
     {
         if (!ModelIKDebug.enabled || instance == null || stencilMap == null || !(instance.model instanceof Model model))
         {
@@ -95,15 +95,15 @@ public final class ModelIKPhantoms
     }
 
     /** One flat-colored draw of the phantom groups: flip them visible for the walk, emit through the position-color shader, hide them again. */
-    private static void draw(MatrixStack stack, ModelInstance instance, Model model, Map<String, float[]> colors)
+    private static void draw(PoseStack stack, ModelInstance instance, Model model, Map<String, float[]> colors)
     {
         instance.setPhantomGroupsVisible(true);
 
-        RenderSystem.setShader(GameRenderer::getPositionColorProgram);
+        RenderSystem.setShader(GameRenderer::getPositionColorShader);
 
-        BufferBuilder builder = Tessellator.getInstance().getBuffer();
+        BufferBuilder builder = Tesselator.getInstance().getBuilder();
 
-        builder.begin(VertexFormat.DrawMode.TRIANGLES, VertexFormats.POSITION_COLOR);
+        builder.begin(VertexFormat.Mode.TRIANGLES, DefaultVertexFormat.POSITION_COLOR);
         CubicRenderer.processRenderModel(new PhantomRenderer(colors), builder, stack, model);
         Draw.drawBuffer(builder);
 
@@ -167,7 +167,7 @@ public final class ModelIKPhantoms
         }
 
         @Override
-        public boolean renderGroup(BufferBuilder builder, MatrixStack stack, ModelGroup group, Model model)
+        public boolean renderGroup(BufferBuilder builder, PoseStack stack, ModelGroup group, Model model)
         {
             this.color = this.colors.get(group.id);
 
@@ -180,12 +180,12 @@ public final class ModelIKPhantoms
         }
 
         @Override
-        protected void writeVertex(BufferBuilder builder, MatrixStack stack, ModelGroup group, ModelVertex vertex, Vector3f normal)
+        protected void writeVertex(BufferBuilder builder, PoseStack stack, ModelGroup group, ModelVertex vertex, Vector3f normal)
         {
             this.vertex.set(vertex.vertex.x, vertex.vertex.y, vertex.vertex.z, 1);
-            stack.peek().getPositionMatrix().transform(this.vertex);
+            stack.last().pose().transform(this.vertex);
 
-            builder.vertex(this.vertex.x, this.vertex.y, this.vertex.z).color(this.color[0], this.color[1], this.color[2], 1F).next();
+            builder.vertex(this.vertex.x, this.vertex.y, this.vertex.z).color(this.color[0], this.color[1], this.color[2], 1F).endVertex();
         }
     }
 }

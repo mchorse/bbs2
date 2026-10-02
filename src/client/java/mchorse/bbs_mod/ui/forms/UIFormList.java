@@ -25,8 +25,7 @@ import mchorse.bbs_mod.utils.CollectionUtils;
 import mchorse.bbs_mod.utils.Direction;
 import mchorse.bbs_mod.utils.MathUtils;
 import mchorse.bbs_mod.utils.colors.Colors;
-import net.minecraft.client.render.DiffuseLighting;
-
+import com.mojang.blaze3d.platform.Lighting;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Set;
@@ -442,11 +441,11 @@ public class UIFormList extends UIElement
 
         this.refreshCategoryLayout();
 
-        DiffuseLighting.enableGuiDepthLighting();
+        Lighting.setupFor3DItems();
 
         super.render(context);
 
-        DiffuseLighting.disableGuiDepthLighting();
+        Lighting.setupForFlatItems();
 
         if (this.pendingScrollToSelected && this.forms.area.w > 0)
         {
@@ -477,9 +476,9 @@ public class UIFormList extends UIElement
 
             if (this.dragging)
             {
-                DiffuseLighting.enableGuiDepthLighting();
+                Lighting.setupFor3DItems();
                 UIFormCategory.renderCell(context, context.mouseX() - UIFormCategory.CELL_WIDTH / 2, context.mouseY() - UIFormCategory.CELL_HEIGHT / 2, this.draggedForm, this.draggedForm);
-                DiffuseLighting.disableGuiDepthLighting();
+                Lighting.setupForFlatItems();
             }
         }
 

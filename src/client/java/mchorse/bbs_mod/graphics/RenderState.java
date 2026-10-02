@@ -2,7 +2,7 @@ package mchorse.bbs_mod.graphics;
 
 import com.mojang.blaze3d.platform.GlStateManager;
 import com.mojang.blaze3d.systems.RenderSystem;
-import net.minecraft.client.gl.ShaderProgram;
+import net.minecraft.client.renderer.ShaderInstance;
 import org.lwjgl.opengl.GL11;
 import org.lwjgl.opengl.GL13;
 import org.lwjgl.opengl.GL14;
@@ -39,7 +39,7 @@ public class RenderState implements AutoCloseable
     private final int unpackSkipRows = GL11.glGetInteger(GL11.GL_UNPACK_SKIP_ROWS);
     private final int[] shaderTextures = new int[12];
     private final int[] textures = new int[12];
-    private final ShaderProgram shader = RenderSystem.getShader();
+    private final ShaderInstance shader = RenderSystem.getShader();
     private final int program = GL11.glGetInteger(GL20.GL_CURRENT_PROGRAM);
 
     public RenderState()
@@ -57,7 +57,7 @@ public class RenderState implements AutoCloseable
         }
 
         RenderSystem.activeTexture(this.activeTexture);
-        RenderSystem.getModelViewStack().push();
+        RenderSystem.getModelViewStack().pushPose();
     }
 
     @Override
@@ -66,7 +66,7 @@ public class RenderState implements AutoCloseable
         RenderStates.bindDrawFramebuffer(this.drawFramebuffer);
         RenderStates.bindReadFramebuffer(this.readFramebuffer);
         RenderSystem.viewport(this.viewport[0], this.viewport[1], this.viewport[2], this.viewport[3]);
-        RenderSystem.getModelViewStack().pop();
+        RenderSystem.getModelViewStack().popPose();
         RenderSystem.applyModelViewMatrix();
         this.restoreShader();
 
@@ -106,15 +106,15 @@ public class RenderState implements AutoCloseable
 
     private void restoreShader()
     {
-        ShaderProgram current = RenderSystem.getShader();
+        ShaderInstance current = RenderSystem.getShader();
 
         if (current != null)
         {
-            current.unbind();
+            current.clear();
         }
         else if (this.shader != null)
         {
-            this.shader.unbind();
+            this.shader.clear();
         }
 
         for (int i = 0; i < this.shaderTextures.length; i++)
@@ -124,9 +124,9 @@ public class RenderState implements AutoCloseable
 
         RenderSystem.setShader(() -> this.shader);
 
-        if (this.shader != null && this.shader.getGlRef() == this.program)
+        if (this.shader != null && this.shader.getId() == this.program)
         {
-            this.shader.bind();
+            this.shader.apply();
         }
         else
         {

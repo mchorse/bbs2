@@ -1,14 +1,13 @@
 package mchorse.bbs_mod.utils;
 
-import net.minecraft.text.OrderedText;
-
 import java.text.SimpleDateFormat;
 import java.util.Date;
 import java.util.List;
+import net.minecraft.util.FormattedCharSequence;
 
 public class StringUtils
 {
-    public static String plainText(OrderedText text)
+    public static String plainText(FormattedCharSequence text)
     {
         StringBuilder builder = new StringBuilder();
 

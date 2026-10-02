@@ -18,9 +18,8 @@ import mchorse.bbs_mod.ui.utils.UI;
 import mchorse.bbs_mod.ui.utils.UIConstants;
 import mchorse.bbs_mod.ui.utils.icons.Icons;
 import mchorse.bbs_mod.utils.colors.Colors;
-import net.minecraft.client.MinecraftClient;
-import net.minecraft.client.network.ClientPlayerEntity;
-
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.player.LocalPlayer;
 import java.util.function.Consumer;
 public class UIFilmPropertiesPanel extends UIElement
 {
@@ -79,7 +78,7 @@ public class UIFilmPropertiesPanel extends UIElement
         this.mobRecordingRadius.tooltip(UIKeys.FILM_PLAYER_SETTINGS_MOB_RECORDING_RADIUS_TOOLTIP);
 
         this.replaceInventory = new UIButton(UIKeys.FILM_REPLACE_INVENTORY, (b) ->
-            this.edit((f) -> BaseValue.edit(f.inventory, (inv) -> inv.fromPlayer(MinecraftClient.getInstance().player))));
+            this.edit((f) -> BaseValue.edit(f.inventory, (inv) -> inv.fromPlayer(Minecraft.getInstance().player))));
         this.replaceInventory.w(1F);
 
         this.applyToPlayer = new UIButton(UIKeys.FILM_APPLY_PLAYER_SETTINGS_TO_PLAYER, (b) ->
@@ -209,7 +208,7 @@ public class UIFilmPropertiesPanel extends UIElement
 
     private void fillRelativeToPlayer()
     {
-        ClientPlayerEntity player = MinecraftClient.getInstance().player;
+        LocalPlayer player = Minecraft.getInstance().player;
 
         if (player == null || this.film == null)
         {
@@ -229,7 +228,7 @@ public class UIFilmPropertiesPanel extends UIElement
 
     private void updatePlayerButtons()
     {
-        boolean hasPlayer = MinecraftClient.getInstance().player != null;
+        boolean hasPlayer = Minecraft.getInstance().player != null;
 
         this.replaceInventory.setEnabled(hasPlayer);
         this.applyToPlayer.setEnabled(hasPlayer);

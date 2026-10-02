@@ -80,11 +80,11 @@ import mchorse.bbs_mod.utils.colors.Colors;
 import mchorse.bbs_mod.utils.keyframes.Keyframe;
 import mchorse.bbs_mod.utils.keyframes.KeyframeChannel;
 import mchorse.bbs_mod.utils.keyframes.factories.IKeyframeFlippable;
-import net.minecraft.client.MinecraftClient;
-import net.minecraft.client.network.ClientPlayerEntity;
-import net.minecraft.util.hit.BlockHitResult;
-import net.minecraft.util.hit.HitResult;
-import net.minecraft.world.World;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.player.LocalPlayer;
+import net.minecraft.world.level.Level;
+import net.minecraft.world.phys.BlockHitResult;
+import net.minecraft.world.phys.HitResult;
 import org.joml.Vector3d;
 
 import java.util.ArrayList;
@@ -1947,7 +1947,7 @@ public class UIReplaysEditor extends UIElement
      */
     private void fillReplayPlacementActions(ContextMenuManager menu, UIContext context, Area area)
     {
-        World world = MinecraftClient.getInstance().world;
+        Level world = Minecraft.getInstance().level;
         Camera camera = this.filmPanel.getCamera();
 
         BlockHitResult blockHitResult = RayTracing.rayTrace(
@@ -1964,7 +1964,7 @@ public class UIReplaysEditor extends UIElement
             return;
         }
 
-        Vector3d vec = new Vector3d(blockHitResult.getPos().x, blockHitResult.getPos().y, blockHitResult.getPos().z);
+        Vector3d vec = new Vector3d(blockHitResult.getLocation().x, blockHitResult.getLocation().y, blockHitResult.getLocation().z);
         boolean shift = Window.isShiftPressed();
 
         if (shift)
@@ -2030,13 +2030,13 @@ public class UIReplaysEditor extends UIElement
             float headYaw = replay.props.headYaw.evaluateAt(tick).floatValue();
             float bodyYaw = replay.props.bodyYaw.evaluateAt(tick).floatValue();
             float pitch = replay.props.pitch.evaluateAt(tick).floatValue();
-            ClientPlayerEntity player = MinecraftClient.getInstance().player;
+            LocalPlayer player = Minecraft.getInstance().player;
 
             PlayerUtils.teleport(x, y, z, headYaw, pitch);
-            player.setYaw(yaw);
-            player.setHeadYaw(headYaw);
-            player.setBodyYaw(bodyYaw);
-            player.setPitch(pitch);
+            player.setYRot(yaw);
+            player.setYHeadRot(headYaw);
+            player.setYBodyRot(bodyYaw);
+            player.setXRot(pitch);
         }
     }
 

@@ -1,6 +1,7 @@
 package mchorse.bbs_mod.forms;
 
 import mchorse.bbs_mod.BBSMod;
+import mchorse.bbs_mod.data.MinecraftDataException;
 import mchorse.bbs_mod.data.types.BaseType;
 import mchorse.bbs_mod.data.types.ListType;
 import mchorse.bbs_mod.data.types.MapType;
@@ -48,6 +49,10 @@ public class FormUtils
         try
         {
             return data == null ? null : BBSMod.getForms().fromData(data);
+        }
+        catch (MinecraftDataException e)
+        {
+            throw e;
         }
         catch (Exception e)
         {}

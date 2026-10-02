@@ -1,12 +1,12 @@
 package mchorse.bbs_mod.graphics;
 
 import com.mojang.blaze3d.systems.RenderSystem;
-import net.minecraft.client.gl.VertexBuffer;
-import net.minecraft.client.render.BufferBuilder;
-import net.minecraft.client.render.GameRenderer;
-import net.minecraft.client.render.VertexFormat;
-import net.minecraft.client.render.VertexFormats;
-import net.minecraft.client.util.math.MatrixStack;
+import com.mojang.blaze3d.vertex.BufferBuilder;
+import com.mojang.blaze3d.vertex.DefaultVertexFormat;
+import com.mojang.blaze3d.vertex.PoseStack;
+import com.mojang.blaze3d.vertex.VertexBuffer;
+import com.mojang.blaze3d.vertex.VertexFormat;
+import net.minecraft.client.renderer.GameRenderer;
 import org.joml.Matrix4f;
 
 public final class UnitSphere
@@ -19,11 +19,11 @@ public final class UnitSphere
     private UnitSphere()
     {}
 
-    public static void draw(MatrixStack stack, float x, float y, float z, float radius, float r, float g, float b, float a)
+    public static void draw(PoseStack stack, float x, float y, float z, float radius, float r, float g, float b, float a)
     {
         VertexBuffer buffer = get();
 
-        Matrix4f matrix = new Matrix4f(RenderSystem.getModelViewMatrix()).mul(stack.peek().getPositionMatrix());
+        Matrix4f matrix = new Matrix4f(RenderSystem.getModelViewMatrix()).mul(stack.last().pose());
 
         matrix.translate(x, y, z);
         matrix.scale(radius);
@@ -31,7 +31,7 @@ public final class UnitSphere
         RenderSystem.setShaderColor(r, g, b, a);
 
         buffer.bind();
-        buffer.draw(matrix, RenderSystem.getProjectionMatrix(), GameRenderer.getPositionColorProgram());
+        buffer.drawWithShader(matrix, RenderSystem.getProjectionMatrix(), GameRenderer.getPositionColorShader());
         VertexBuffer.unbind();
 
         RenderSystem.setShaderColor(1F, 1F, 1F, 1F);
@@ -43,10 +43,10 @@ public final class UnitSphere
         {
             vbo = new VertexBuffer(VertexBuffer.Usage.STATIC);
 
-            BufferBuilder builder = new BufferBuilder(RINGS * SECTORS * 6 * VertexFormats.POSITION_COLOR.getVertexSizeByte());
+            BufferBuilder builder = new BufferBuilder(RINGS * SECTORS * 6 * DefaultVertexFormat.POSITION_COLOR.getVertexSize());
 
-            builder.begin(VertexFormat.DrawMode.TRIANGLES, VertexFormats.POSITION_COLOR);
-            Draw.sphere(builder, new MatrixStack(), 1F, RINGS, SECTORS, 1F, 1F, 1F, 1F);
+            builder.begin(VertexFormat.Mode.TRIANGLES, DefaultVertexFormat.POSITION_COLOR);
+            Draw.sphere(builder, new PoseStack(), 1F, RINGS, SECTORS, 1F, 1F, 1F, 1F);
 
             vbo.bind();
             vbo.upload(builder.end());

@@ -2,13 +2,13 @@ package mchorse.bbs_mod.forms.entities;
 
 import mchorse.bbs_mod.forms.forms.Form;
 import mchorse.bbs_mod.utils.AABB;
-import net.minecraft.entity.EntityPose;
-import net.minecraft.entity.EquipmentSlot;
-import net.minecraft.entity.LimbAnimator;
-import net.minecraft.item.ItemStack;
-import net.minecraft.util.math.MathHelper;
-import net.minecraft.util.math.Vec3d;
-import net.minecraft.world.World;
+import net.minecraft.util.Mth;
+import net.minecraft.world.entity.EquipmentSlot;
+import net.minecraft.world.entity.Pose;
+import net.minecraft.world.entity.WalkAnimationState;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.level.Level;
+import net.minecraft.world.phys.Vec3;
 
 /**
  * Interface that provides access to an "Entity" within forms for rendering
@@ -16,9 +16,9 @@ import net.minecraft.world.World;
  */
 public interface IEntity
 {
-    public void setWorld(World world);
+    public void setWorld(Level world);
 
-    public World getWorld();
+    public Level getWorld();
 
     public Form getForm();
 
@@ -85,11 +85,11 @@ public interface IEntity
 
     public double getEyeHeight();
 
-    public Vec3d getVelocity();
+    public Vec3 getVelocity();
 
     public void setVelocity(float x, float y, float z);
 
-    public Vec3d getPrevVelocity();
+    public Vec3 getPrevVelocity();
 
     public void setPrevVelocity(float x, float y, float z);
 
@@ -190,13 +190,13 @@ public interface IEntity
         this.setPitch(entity.getPitch());
         this.setBodyYaw(entity.getBodyYaw());
 
-        Vec3d prevVelocity = entity.getPrevVelocity();
+        Vec3 prevVelocity = entity.getPrevVelocity();
 
         this.setPrevVelocity((float) prevVelocity.x, (float) prevVelocity.y, (float) prevVelocity.z);
         this.setVelocity((float) entity.getVelocity().x, (float) entity.getVelocity().y, (float) entity.getVelocity().z);
     }
 
-    public LimbAnimator getLimbAnimator();
+    public WalkAnimationState getLimbAnimator();
 
     public float getLimbPos(float tickDelta);
 
@@ -235,15 +235,15 @@ public interface IEntity
      */
     public default float getRenderBodyYaw(float tickDelta)
     {
-        float bodyYaw = MathHelper.lerpAngleDegrees(tickDelta, this.getPrevBodyYaw(), this.getBodyYaw());
-        float headYaw = MathHelper.lerpAngleDegrees(tickDelta, this.getPrevHeadYaw(), this.getHeadYaw());
+        float bodyYaw = Mth.rotLerp(tickDelta, this.getPrevBodyYaw(), this.getBodyYaw());
+        float headYaw = Mth.rotLerp(tickDelta, this.getPrevHeadYaw(), this.getHeadYaw());
 
         if (this.hasLivingVehicle())
         {
-            bodyYaw = MathHelper.lerpAngleDegrees(tickDelta, this.getPrevVehicleBodyYaw(), this.getVehicleBodyYaw());
+            bodyYaw = Mth.rotLerp(tickDelta, this.getPrevVehicleBodyYaw(), this.getVehicleBodyYaw());
 
             float netHead = headYaw - bodyYaw;
-            float clamped = MathHelper.wrapDegrees(netHead);
+            float clamped = Mth.wrapDegrees(netHead);
 
             if (clamped < -85F)
             {
@@ -268,7 +268,7 @@ public interface IEntity
 
     public default float getRenderNetHeadYaw(float tickDelta)
     {
-        float headYaw = MathHelper.lerpAngleDegrees(tickDelta, this.getPrevHeadYaw(), this.getHeadYaw());
+        float headYaw = Mth.rotLerp(tickDelta, this.getPrevHeadYaw(), this.getHeadYaw());
 
         return headYaw - this.getRenderBodyYaw(tickDelta);
     }
@@ -277,7 +277,7 @@ public interface IEntity
 
     public void setFlying(boolean flying);
 
-    public EntityPose getEntityPose();
+    public Pose getEntityPose();
 
     public int getRoll();
 
@@ -287,9 +287,9 @@ public interface IEntity
 
     public void setFallFlying(boolean fallFlying);
 
-    public Vec3d getRotationVec(float transition);
+    public Vec3 getRotationVec(float transition);
 
-    public Vec3d lerpVelocity(float transition);
+    public Vec3 lerpVelocity(float transition);
 
     public boolean isUsingRiptide();
 }

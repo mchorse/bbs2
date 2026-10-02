@@ -1,6 +1,8 @@
 package mchorse.bbs_mod.ui.dashboard.debug;
 
+import com.mojang.blaze3d.shaders.Uniform;
 import com.mojang.blaze3d.systems.RenderSystem;
+import com.mojang.blaze3d.vertex.PoseStack;
 import mchorse.bbs_mod.BBSSettings;
 import mchorse.bbs_mod.client.BBSShaders;
 import mchorse.bbs_mod.forms.CustomVertexConsumerProvider;
@@ -23,14 +25,12 @@ import mchorse.bbs_mod.utils.MatrixStackUtils;
 import mchorse.bbs_mod.utils.Pair;
 import mchorse.bbs_mod.utils.colors.Colors;
 import mchorse.bbs_mod.utils.pose.Transform;
-import net.minecraft.block.BlockState;
-import net.minecraft.block.Blocks;
-import net.minecraft.client.MinecraftClient;
-import net.minecraft.client.gl.GlUniform;
-import net.minecraft.client.gl.ShaderProgram;
-import net.minecraft.client.render.LightmapTextureManager;
-import net.minecraft.client.render.OverlayTexture;
-import net.minecraft.client.util.math.MatrixStack;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.renderer.LightTexture;
+import net.minecraft.client.renderer.ShaderInstance;
+import net.minecraft.client.renderer.texture.OverlayTexture;
+import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.state.BlockState;
 import org.joml.Matrix4f;
 import org.joml.Vector3f;
 
@@ -50,8 +50,8 @@ import java.util.function.IntConsumer;
 public class UIGizmoDebugRenderer extends UIModelRenderer implements GizmoViewport
 {
     private static final BlockState[] BLOCK_STATES = {
-        Blocks.GRASS_BLOCK.getDefaultState(),
-        Blocks.OAK_LOG.getDefaultState()
+        Blocks.GRASS_BLOCK.defaultBlockState(),
+        Blocks.OAK_LOG.defaultBlockState()
     };
 
     private final UIPropTransform transformEditor;
@@ -193,19 +193,19 @@ public class UIGizmoDebugRenderer extends UIModelRenderer implements GizmoViewpo
     @Override
     protected void renderUserModel(UIContext context)
     {
-        MatrixStack stack = context.batcher.getContext().getMatrices();
+        PoseStack stack = context.batcher.getContext().pose();
 
         for (int i = 0; i < this.transforms.length; i++)
         {
-            stack.push();
+            stack.pushPose();
             MatrixStackUtils.multiply(stack, new Matrix4f(this.transforms[i].createMatrix()));
             this.renderBlock(stack, BLOCK_STATES[i], false, 0);
-            stack.pop();
+            stack.popPose();
         }
 
         Gizmo.INSTANCE.setViewportScale(context.menu.height / (float) this.area.h);
 
-        stack.push();
+        stack.pushPose();
         this.applyGizmoOrigin(stack, this.getSelectedTransform());
 
         if (this.canShowGizmo() && UIBaseMenu.shouldRenderAxes())
@@ -219,7 +219,7 @@ public class UIGizmoDebugRenderer extends UIModelRenderer implements GizmoViewpo
             Gizmo.INSTANCE.captureVisual(stack);
         }
 
-        stack.pop();
+        stack.popPose();
 
         if (this.area.isInside(context))
         {
@@ -241,19 +241,19 @@ public class UIGizmoDebugRenderer extends UIModelRenderer implements GizmoViewpo
         return BBSSettings.gizmos.get() && !UIBaseMenu.isHideGizmoHeld();
     }
 
-    private void renderBlock(MatrixStack stack, BlockState state, boolean picking, int pickIndex)
+    private void renderBlock(PoseStack stack, BlockState state, boolean picking, int pickIndex)
     {
         CustomVertexConsumerProvider consumers = FormUtilsClient.getProvider();
 
-        stack.push();
+        stack.pushPose();
         stack.translate(-0.5F, 0F, -0.5F);
 
         if (picking)
         {
             CustomVertexConsumerProvider.hijackVertexFormat((layer) ->
             {
-                ShaderProgram program = BBSShaders.getPickerModelsProgram();
-                GlUniform target = program.getUniform("Target");
+                ShaderInstance program = BBSShaders.getPickerModelsProgram();
+                Uniform target = program.getUniform("Target");
 
                 if (target != null)
                 {
@@ -265,14 +265,14 @@ public class UIGizmoDebugRenderer extends UIModelRenderer implements GizmoViewpo
         }
 
         consumers.setUI(true);
-        MinecraftClient.getInstance().getBlockRenderManager().renderBlockAsEntity(
+        Minecraft.getInstance().getBlockRenderer().renderSingleBlock(
             state,
             stack,
             consumers,
-            picking ? 0 : LightmapTextureManager.MAX_BLOCK_LIGHT_COORDINATE,
-            OverlayTexture.DEFAULT_UV
+            picking ? 0 : LightTexture.FULL_BLOCK,
+            OverlayTexture.NO_OVERLAY
         );
-        consumers.draw();
+        consumers.endBatch();
         consumers.setUI(false);
 
         if (picking)
@@ -280,12 +280,12 @@ public class UIGizmoDebugRenderer extends UIModelRenderer implements GizmoViewpo
             CustomVertexConsumerProvider.clearRunnables();
         }
 
-        stack.pop();
+        stack.popPose();
 
         RenderSystem.enableDepthTest();
     }
 
-    private void applyGizmoOrigin(MatrixStack stack, Transform transform)
+    private void applyGizmoOrigin(PoseStack stack, Transform transform)
     {
         stack.translate(transform.translate.x, transform.translate.y, transform.translate.z);
 
@@ -297,7 +297,7 @@ public class UIGizmoDebugRenderer extends UIModelRenderer implements GizmoViewpo
 
     private void renderPickingStencil(UIContext context)
     {
-        MatrixStack stack = context.batcher.getContext().getMatrices();
+        PoseStack stack = context.batcher.getContext().pose();
 
         this.stencilMap.setup();
         context.batcher.flush();
@@ -308,10 +308,10 @@ public class UIGizmoDebugRenderer extends UIModelRenderer implements GizmoViewpo
         {
             int pickIndex = this.stencilMap.objectIndex;
 
-            stack.push();
+            stack.pushPose();
             MatrixStackUtils.multiply(stack, new Matrix4f(this.transforms[i].createMatrix()));
             this.renderBlock(stack, BLOCK_STATES[i], true, pickIndex);
-            stack.pop();
+            stack.popPose();
 
             /* Same order as FormRenderer: Target = objectIndex, then register. */
             this.stencilMap.addPicking(null, String.valueOf(i));
@@ -319,16 +319,16 @@ public class UIGizmoDebugRenderer extends UIModelRenderer implements GizmoViewpo
 
         if (this.canShowGizmo())
         {
-            stack.push();
+            stack.pushPose();
             this.applyGizmoOrigin(stack, this.getSelectedTransform());
             Gizmo.INSTANCE.renderStencil(stack, this.stencilMap);
-            stack.pop();
+            stack.popPose();
         }
 
         this.stencil.pickGUI(context, this.area);
         this.stencil.unbind(this.stencilMap);
 
-        MinecraftClient.getInstance().getFramebuffer().beginWrite(true);
+        Minecraft.getInstance().getMainRenderTarget().bindWrite(true);
     }
 
     @Override
@@ -356,21 +356,21 @@ public class UIGizmoDebugRenderer extends UIModelRenderer implements GizmoViewpo
         int w = texture.width;
         int h = texture.height;
 
-        ShaderProgram previewProgram = BBSShaders.getPickerPreviewProgram();
-        GlUniform target = previewProgram.getUniform("Target");
+        ShaderInstance previewProgram = BBSShaders.getPickerPreviewProgram();
+        Uniform target = previewProgram.getUniform("Target");
 
         if (target != null)
         {
             target.set(index);
         }
 
-        GlUniform highlight = previewProgram.getUniform("HighlightColor");
+        Uniform highlight = previewProgram.getUniform("HighlightColor");
 
         if (highlight != null)
         {
             int color = BBSSettings.stencilHighlightColor.get();
 
-            highlight.set(Colors.getR(color), Colors.getG(color), Colors.getB(color), Colors.getA(color));
+            highlight.setMat2x2(Colors.getR(color), Colors.getG(color), Colors.getB(color), Colors.getA(color));
         }
 
         RenderSystem.enableBlend();

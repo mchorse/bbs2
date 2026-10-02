@@ -34,7 +34,7 @@ import mchorse.bbs_mod.ui.utils.keys.KeyCombo;
 import mchorse.bbs_mod.utils.MathUtils;
 import mchorse.bbs_mod.utils.Pair;
 import mchorse.bbs_mod.utils.interps.Lerps;
-import net.minecraft.client.MinecraftClient;
+import net.minecraft.client.Minecraft;
 
 public class OrbitFilmCameraController implements ICameraController
 {
@@ -295,7 +295,7 @@ public class OrbitFilmCameraController implements ICameraController
             return;
         }
 
-        float dt = MinecraftClient.getInstance().getLastFrameDuration();
+        float dt = Minecraft.getInstance().getDeltaFrameTime();
         float factor = MathUtils.clamp(1F - (float) Math.pow(Math.min(smoothness, 0.99F), dt), 0F, 1F);
 
         this.rotation.lerp(this.targetRotation, factor);

@@ -1,10 +1,10 @@
 package mchorse.bbs_mod.graphics;
 
+import com.mojang.blaze3d.pipeline.RenderTarget;
 import com.mojang.blaze3d.platform.GlConst;
 import com.mojang.logging.LogUtils;
 import mchorse.bbs_mod.utils.MathUtils;
-import net.minecraft.client.MinecraftClient;
-import net.minecraft.client.gl.Framebuffer;
+import net.minecraft.client.Minecraft;
 import org.joml.Matrix4f;
 import org.joml.Vector4f;
 import org.lwjgl.system.MemoryStack;
@@ -77,7 +77,7 @@ public class DepthPicker
 
     private Float read()
     {
-        Framebuffer framebuffer = MinecraftClient.getInstance().getFramebuffer();
+        RenderTarget framebuffer = Minecraft.getInstance().getMainRenderTarget();
 
         if (framebuffer == null)
         {
@@ -86,8 +86,8 @@ public class DepthPicker
             return null;
         }
 
-        int w = framebuffer.textureWidth;
-        int h = framebuffer.textureHeight;
+        int w = framebuffer.width;
+        int h = framebuffer.height;
 
         if (w <= 0 || h <= 0)
         {
@@ -113,7 +113,7 @@ public class DepthPicker
         {
             FloatBuffer buffer = stack.mallocFloat(rw * rh);
 
-            RenderStates.bindReadFramebuffer(framebuffer.fbo);
+            RenderStates.bindReadFramebuffer(framebuffer.frameBufferId);
             RenderStates.readPixels(x0, y0, rw, rh, GlConst.GL_DEPTH_COMPONENT, GlConst.GL_FLOAT, MemoryUtil.memAddress(buffer));
             RenderStates.bindReadFramebuffer(previous);
 
@@ -123,7 +123,7 @@ public class DepthPicker
         /* Nothing but sky / the far plane across the whole patch */
         if (depth >= 1F)
         {
-            LOGGER.warn("BBS depth pick: nothing but sky at ({}, {}) in {}x{} (fbo {})", px, py, w, h, framebuffer.fbo);
+            LOGGER.warn("BBS depth pick: nothing but sky at ({}, {}) in {}x{} (fbo {})", px, py, w, h, framebuffer.frameBufferId);
 
             return null;
         }

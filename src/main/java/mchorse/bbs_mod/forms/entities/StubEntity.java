@@ -2,20 +2,19 @@ package mchorse.bbs_mod.forms.entities;
 
 import mchorse.bbs_mod.forms.forms.Form;
 import mchorse.bbs_mod.utils.AABB;
-import net.minecraft.entity.EntityPose;
-import net.minecraft.entity.EquipmentSlot;
-import net.minecraft.entity.LimbAnimator;
-import net.minecraft.item.ItemStack;
-import net.minecraft.util.math.MathHelper;
-import net.minecraft.util.math.Vec3d;
-import net.minecraft.world.World;
-
+import net.minecraft.util.Mth;
+import net.minecraft.world.entity.EquipmentSlot;
+import net.minecraft.world.entity.Pose;
+import net.minecraft.world.entity.WalkAnimationState;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.level.Level;
+import net.minecraft.world.phys.Vec3;
 import java.util.HashMap;
 import java.util.Map;
 
 public class StubEntity implements IEntity
 {
-    private World world;
+    private Level world;
     private int age;
 
     private Form form;
@@ -53,16 +52,16 @@ public class StubEntity implements IEntity
 
     private int armSwing;
 
-    private Vec3d velocity = Vec3d.ZERO;
-    private Vec3d prevVelocity = Vec3d.ZERO;
+    private Vec3 velocity = Vec3.ZERO;
+    private Vec3 prevVelocity = Vec3.ZERO;
 
     private float[] extraVariables = new float[10];
     private float[] prevExtraVariables = new float[10];
 
-    private LimbAnimator limbAnimator = new LimbAnimator();
+    private WalkAnimationState limbAnimator = new WalkAnimationState();
     private final Map<EquipmentSlot, ItemStack> items = new HashMap<>();
 
-    public StubEntity(World world)
+    public StubEntity(Level world)
     {
         this.world = world;
     }
@@ -76,13 +75,13 @@ public class StubEntity implements IEntity
     }
 
     @Override
-    public void setWorld(World world)
+    public void setWorld(Level world)
     {
         this.world = world;
     }
 
     @Override
-    public World getWorld()
+    public Level getWorld()
     {
         return this.world;
     }
@@ -174,7 +173,7 @@ public class StubEntity implements IEntity
 
         /* Same tick as swingArm, including paused film (tickDelta 0), must already be > 0
          * or procedural swipe / Animator detection never start. */
-        return MathHelper.clamp(1F - (this.armSwing - 1F - tickDelta) / 6F, 0F, 1F);
+        return Mth.clamp(1F - (this.armSwing - 1F - tickDelta) / 6F, 0F, 1F);
     }
 
     @Override
@@ -282,7 +281,7 @@ public class StubEntity implements IEntity
     }
 
     @Override
-    public Vec3d getVelocity()
+    public Vec3 getVelocity()
     {
         return this.velocity;
     }
@@ -290,11 +289,11 @@ public class StubEntity implements IEntity
     @Override
     public void setVelocity(float x, float y, float z)
     {
-        this.velocity = new Vec3d(x, y, z);
+        this.velocity = new Vec3(x, y, z);
     }
 
     @Override
-    public Vec3d getPrevVelocity()
+    public Vec3 getPrevVelocity()
     {
         return this.prevVelocity;
     }
@@ -302,7 +301,7 @@ public class StubEntity implements IEntity
     @Override
     public void setPrevVelocity(float x, float y, float z)
     {
-        this.prevVelocity = new Vec3d(x, y, z);
+        this.prevVelocity = new Vec3(x, y, z);
     }
 
     @Override
@@ -447,10 +446,10 @@ public class StubEntity implements IEntity
     @Override
     public void update()
     {
-        float delta = (float) MathHelper.magnitude(this.x - this.prevX, 0D, this.z - this.prevZ);
+        float delta = (float) Mth.length(this.x - this.prevX, 0D, this.z - this.prevZ);
         float speed = Math.min(delta * 4F, 1F);
 
-        this.limbAnimator.updateLimbs(speed, 0.4F);
+        this.limbAnimator.update(speed, 0.4F, 1F);
 
         this.armSwing -= 1;
         this.age += 1;
@@ -473,7 +472,7 @@ public class StubEntity implements IEntity
     }
 
     @Override
-    public LimbAnimator getLimbAnimator()
+    public WalkAnimationState getLimbAnimator()
     {
         return this.limbAnimator;
     }
@@ -481,13 +480,13 @@ public class StubEntity implements IEntity
     @Override
     public float getLimbPos(float tickDelta)
     {
-        return this.limbAnimator.getPos(tickDelta);
+        return this.limbAnimator.position(tickDelta);
     }
 
     @Override
     public float getLimbSpeed(float tickDelta)
     {
-        return this.limbAnimator.getSpeed(tickDelta);
+        return this.limbAnimator.speed(tickDelta);
     }
 
     @Override
@@ -575,24 +574,24 @@ public class StubEntity implements IEntity
     }
 
     @Override
-    public EntityPose getEntityPose()
+    public Pose getEntityPose()
     {
         if (this.fallFlying)
         {
-            return EntityPose.FALL_FLYING;
+            return Pose.FALL_FLYING;
         }
 
         if (this.swimming)
         {
-            return EntityPose.SWIMMING;
+            return Pose.SWIMMING;
         }
 
         if (this.sneaking)
         {
-            return EntityPose.CROUCHING;
+            return Pose.CROUCHING;
         }
 
-        return EntityPose.STANDING;
+        return Pose.STANDING;
     }
 
     @Override
@@ -620,20 +619,20 @@ public class StubEntity implements IEntity
     }
 
     @Override
-    public Vec3d getRotationVec(float transition)
+    public Vec3 getRotationVec(float transition)
     {
-        float pitch = MathHelper.lerp(transition, this.prevPitch, this.pitch) * MathHelper.RADIANS_PER_DEGREE;
-        float yaw = -MathHelper.lerp(transition, this.prevYaw, this.yaw) * MathHelper.RADIANS_PER_DEGREE;
-        float cosYaw = MathHelper.cos(yaw);
-        float sinYaw = MathHelper.sin(yaw);
-        float cosPitch = MathHelper.cos(pitch);
-        float sinPitch = MathHelper.sin(pitch);
+        float pitch = Mth.lerp(transition, this.prevPitch, this.pitch) * Mth.DEG_TO_RAD;
+        float yaw = -Mth.lerp(transition, this.prevYaw, this.yaw) * Mth.DEG_TO_RAD;
+        float cosYaw = Mth.cos(yaw);
+        float sinYaw = Mth.sin(yaw);
+        float cosPitch = Mth.cos(pitch);
+        float sinPitch = Mth.sin(pitch);
 
-        return new Vec3d(sinYaw * cosPitch, -sinPitch, cosYaw * cosPitch);
+        return new Vec3(sinYaw * cosPitch, -sinPitch, cosYaw * cosPitch);
     }
 
     @Override
-    public Vec3d lerpVelocity(float transition)
+    public Vec3 lerpVelocity(float transition)
     {
         return this.prevVelocity.lerp(this.velocity, transition);
     }

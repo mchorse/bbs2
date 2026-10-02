@@ -1,6 +1,12 @@
 package mchorse.bbs_mod.cubic.physics;
 
 import com.mojang.blaze3d.systems.RenderSystem;
+import com.mojang.blaze3d.vertex.BufferBuilder;
+import com.mojang.blaze3d.vertex.DefaultVertexFormat;
+import com.mojang.blaze3d.vertex.PoseStack;
+import com.mojang.blaze3d.vertex.Tesselator;
+import com.mojang.blaze3d.vertex.VertexFormat;
+import com.mojang.math.Axis;
 import mchorse.bbs_mod.cubic.IModel;
 import mchorse.bbs_mod.cubic.model.bobj.BOBJModel;
 import mchorse.bbs_mod.cubic.render.CubicRenderer.PivotFrame;
@@ -10,13 +16,7 @@ import mchorse.bbs_mod.forms.forms.Form;
 import mchorse.bbs_mod.graphics.Draw;
 import mchorse.bbs_mod.ui.framework.elements.utils.StencilMap;
 import mchorse.bbs_mod.utils.MathUtils;
-import net.minecraft.client.render.BufferBuilder;
-import net.minecraft.client.render.GameRenderer;
-import net.minecraft.client.render.Tessellator;
-import net.minecraft.client.render.VertexFormat;
-import net.minecraft.client.render.VertexFormats;
-import net.minecraft.client.util.math.MatrixStack;
-import net.minecraft.util.math.RotationAxis;
+import net.minecraft.client.renderer.GameRenderer;
 import org.joml.Matrix4f;
 import org.joml.Quaternionf;
 import org.joml.Vector3f;
@@ -46,7 +46,7 @@ public final class ModelPhysicsDebug
     {
     }
 
-    public static void render(MatrixStack stack, IModel model, MapType physicsData, int age, String selectedRoot)
+    public static void render(PoseStack stack, IModel model, MapType physicsData, int age, String selectedRoot)
     {
         if (!enabled || model == null || physicsData == null)
         {
@@ -65,13 +65,13 @@ public final class ModelPhysicsDebug
         RenderSystem.disableDepthTest();
         RenderSystem.disableCull();
         RenderSystem.enableBlend();
-        RenderSystem.setShader(GameRenderer::getPositionColorProgram);
+        RenderSystem.setShader(GameRenderer::getPositionColorShader);
 
-        stack.push();
+        stack.pushPose();
 
         if (model instanceof BOBJModel)
         {
-            stack.multiply(RotationAxis.POSITIVE_Y.rotation(MathUtils.PI));
+            stack.mulPose(Axis.YP.rotation(MathUtils.PI));
         }
 
         /* The wind is one field for the whole model: resolve its world direction and base magnitude once,
@@ -79,7 +79,7 @@ public final class ModelPhysicsDebug
          * overlay's local drawing space for each arrow. */
         Vector3f windDir = new Vector3f();
         float windMagnitude = PhysicsForces.prepareWind(compiled.wind(), 1F, windDir);
-        Matrix4f matrix = new Matrix4f(stack.peek().getPositionMatrix());
+        Matrix4f matrix = new Matrix4f(stack.last().pose());
         Matrix4f inverse = windMagnitude > 0F ? new Matrix4f(matrix).invert() : null;
 
         for (ModelPhysicsCache.CompiledChain chain : compiled.chains())
@@ -92,7 +92,7 @@ public final class ModelPhysicsDebug
             }
         }
 
-        stack.pop();
+        stack.popPose();
 
         RenderSystem.enableCull();
         RenderSystem.enableDepthTest();
@@ -118,7 +118,7 @@ public final class ModelPhysicsDebug
         return frames;
     }
 
-    public static void renderStencil(MatrixStack stack, IModel model, MapType physicsData, StencilMap stencilMap, Form form)
+    public static void renderStencil(PoseStack stack, IModel model, MapType physicsData, StencilMap stencilMap, Form form)
     {
         if (!enabled || model == null || physicsData == null || stencilMap == null)
         {
@@ -135,17 +135,17 @@ public final class ModelPhysicsDebug
         Map<String, PivotFrame> frames = collectFrames(model, compiled);
 
         RenderSystem.disableDepthTest();
-        RenderSystem.setShader(GameRenderer::getPositionColorProgram);
+        RenderSystem.setShader(GameRenderer::getPositionColorShader);
 
-        stack.push();
+        stack.pushPose();
 
         if (model instanceof BOBJModel)
         {
-            stack.multiply(RotationAxis.POSITIVE_Y.rotation(MathUtils.PI));
+            stack.mulPose(Axis.YP.rotation(MathUtils.PI));
         }
 
-        BufferBuilder builder = Tessellator.getInstance().getBuffer();
-        builder.begin(VertexFormat.DrawMode.TRIANGLES, VertexFormats.POSITION_COLOR);
+        BufferBuilder builder = Tesselator.getInstance().getBuilder();
+        builder.begin(VertexFormat.Mode.TRIANGLES, DefaultVertexFormat.POSITION_COLOR);
 
         for (ModelPhysicsCache.CompiledChain chain : compiled.chains())
         {
@@ -166,13 +166,13 @@ public final class ModelPhysicsDebug
 
         Draw.drawBuffer(builder);
 
-        stack.pop();
+        stack.popPose();
 
         RenderSystem.enableDepthTest();
     }
 
     /** Draws one pickable cube encoding the next stencil id and claims it for {@code bone}, so a click selects that bone. */
-    private static void pickMarker(BufferBuilder builder, MatrixStack stack, StencilMap stencilMap, Form form, Vector3f p, float s, String bone)
+    private static void pickMarker(BufferBuilder builder, PoseStack stack, StencilMap stencilMap, Form form, Vector3f p, float s, String bone)
     {
         int id = stencilMap.objectIndex;
 
@@ -235,7 +235,7 @@ public final class ModelPhysicsDebug
         return pts;
     }
 
-    private static void drawChain(MatrixStack stack, IModel model, Map<String, PivotFrame> frames, ModelPhysicsCache.CompiledChain chain, String selectedRoot)
+    private static void drawChain(PoseStack stack, IModel model, Map<String, PivotFrame> frames, ModelPhysicsCache.CompiledChain chain, String selectedRoot)
     {
         List<Vector3f> pts = chainPoints(model, frames, chain);
 
@@ -252,11 +252,11 @@ public final class ModelPhysicsDebug
         boolean sel = selectedRoot == null || selectedRoot.isEmpty() || chain.attach().equals(selectedRoot);
         float a = sel ? 1F : 0.4F;
 
-        Matrix4f matrix = stack.peek().getPositionMatrix();
+        Matrix4f matrix = stack.last().pose();
 
         /* Lines: the bone chain plus a faint bridge to the attach bone. */
-        BufferBuilder lines = Tessellator.getInstance().getBuffer();
-        lines.begin(VertexFormat.DrawMode.DEBUG_LINES, VertexFormats.POSITION_COLOR);
+        BufferBuilder lines = Tesselator.getInstance().getBuilder();
+        lines.begin(VertexFormat.Mode.DEBUG_LINES, DefaultVertexFormat.POSITION_COLOR);
 
         for (int i = 0; i < pts.size() - 1; i++)
         {
@@ -271,8 +271,8 @@ public final class ModelPhysicsDebug
         Draw.drawBuffer(lines);
 
         /* Solid spheres: the pinned anchor, joints, the simulated tip and the attach bone. */
-        BufferBuilder dots = Tessellator.getInstance().getBuffer();
-        dots.begin(VertexFormat.DrawMode.TRIANGLES, VertexFormats.POSITION_COLOR);
+        BufferBuilder dots = Tesselator.getInstance().getBuilder();
+        dots.begin(VertexFormat.Mode.TRIANGLES, DefaultVertexFormat.POSITION_COLOR);
 
         orb(dots, stack, pts.get(0), unit * 0.1F, ANCHOR, a);
 
@@ -297,7 +297,7 @@ public final class ModelPhysicsDebug
      * Each arrow points in the displayed-world wind direction. The pinned anchor (point 0) feels no wind, so
      * it is skipped. Length is proportional to the force, scaled to the chain's segment length.
      */
-    private static void drawWind(MatrixStack stack, IModel model, Map<String, PivotFrame> frames, ModelPhysicsCache.CompiledChain chain, String selectedRoot, ModelPhysicsConfig.Wind wind, Vector3f windDir, float windMagnitude, int age, Matrix4f matrix, Matrix4f inverse)
+    private static void drawWind(PoseStack stack, IModel model, Map<String, PivotFrame> frames, ModelPhysicsCache.CompiledChain chain, String selectedRoot, ModelPhysicsConfig.Wind wind, Vector3f windDir, float windMagnitude, int age, Matrix4f matrix, Matrix4f inverse)
     {
         List<Vector3f> pts = chainPoints(model, frames, chain);
 
@@ -314,8 +314,8 @@ public final class ModelPhysicsDebug
         Vector3f force = new Vector3f();
         List<Vector3f> tips = new ArrayList<>(pts.size());
 
-        BufferBuilder lines = Tessellator.getInstance().getBuffer();
-        lines.begin(VertexFormat.DrawMode.DEBUG_LINES, VertexFormats.POSITION_COLOR);
+        BufferBuilder lines = Tesselator.getInstance().getBuilder();
+        lines.begin(VertexFormat.Mode.DEBUG_LINES, DefaultVertexFormat.POSITION_COLOR);
 
         for (int i = 1; i < pts.size(); i++)
         {
@@ -335,8 +335,8 @@ public final class ModelPhysicsDebug
 
         Draw.drawBuffer(lines);
 
-        BufferBuilder dots = Tessellator.getInstance().getBuffer();
-        dots.begin(VertexFormat.DrawMode.TRIANGLES, VertexFormats.POSITION_COLOR);
+        BufferBuilder dots = Tesselator.getInstance().getBuilder();
+        dots.begin(VertexFormat.Mode.TRIANGLES, DefaultVertexFormat.POSITION_COLOR);
 
         for (Vector3f end : tips)
         {
@@ -375,12 +375,12 @@ public final class ModelPhysicsDebug
         return new Vector3f(frame.position()).add(dir);
     }
 
-    private static void orb(BufferBuilder builder, MatrixStack stack, Vector3f p, float radius, float[] col, float a)
+    private static void orb(BufferBuilder builder, PoseStack stack, Vector3f p, float radius, float[] col, float a)
     {
-        stack.push();
+        stack.pushPose();
         stack.translate(p.x, p.y, p.z);
         Draw.sphere(builder, stack, radius, 9, 9, col[0], col[1], col[2], a);
-        stack.pop();
+        stack.popPose();
     }
 
     private static Vector3f position(Map<String, PivotFrame> frames, String bone)
@@ -392,7 +392,7 @@ public final class ModelPhysicsDebug
 
     private static void addLine(BufferBuilder builder, Matrix4f matrix, Vector3f p1, Vector3f p2, float[] col, float a)
     {
-        builder.vertex(matrix, p1.x, p1.y, p1.z).color(col[0], col[1], col[2], a).next();
-        builder.vertex(matrix, p2.x, p2.y, p2.z).color(col[0], col[1], col[2], a).next();
+        builder.vertex(matrix, p1.x, p1.y, p1.z).color(col[0], col[1], col[2], a).endVertex();
+        builder.vertex(matrix, p2.x, p2.y, p2.z).color(col[0], col[1], col[2], a).endVertex();
     }
 }

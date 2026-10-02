@@ -21,7 +21,7 @@ import mchorse.bbs_mod.utils.keyframes.Keyframe;
 import mchorse.bbs_mod.utils.keyframes.KeyframeChannel;
 import mchorse.bbs_mod.utils.keyframes.factories.KeyframeFactories;
 import mchorse.bbs_mod.utils.presets.converters.PoseKeyframesConverter;
-import net.minecraft.item.ItemStack;
+import net.minecraft.world.item.ItemStack;
 import org.joml.Vector3f;
 
 import java.util.ArrayList;
@@ -257,7 +257,7 @@ public class FilmLegacy
             KeyframeChannel<ItemStack> channel = slots.get(slot);
             ItemStack stack = channel == null ? ItemStack.EMPTY : channel.interpolate(tick, ItemStack.EMPTY);
 
-            if (previous == null || !ItemStack.areEqual(previous, stack))
+            if (previous == null || !ItemStack.matches(previous, stack))
             {
                 hand.insert(tick, stack.copy());
                 previous = stack;

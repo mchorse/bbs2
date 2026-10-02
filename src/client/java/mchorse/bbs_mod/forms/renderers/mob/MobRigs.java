@@ -1,9 +1,8 @@
 package mchorse.bbs_mod.forms.renderers.mob;
 
-import net.minecraft.client.render.entity.model.EntityModel;
-
 import java.util.Map;
 import java.util.WeakHashMap;
+import net.minecraft.client.model.EntityModel;
 
 public class MobRigs
 {
