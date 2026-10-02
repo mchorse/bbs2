@@ -5,6 +5,7 @@ import mchorse.bbs_mod.camera.data.Position;
 import mchorse.bbs_mod.data.types.BaseType;
 import mchorse.bbs_mod.data.types.ListType;
 import mchorse.bbs_mod.data.types.MapType;
+import mchorse.bbs_mod.film.replays.KeyframeSection;
 import mchorse.bbs_mod.film.replays.Replay;
 import mchorse.bbs_mod.resources.Link;
 import mchorse.bbs_mod.settings.values.base.BaseKeyframeFactoryValue;
@@ -24,7 +25,9 @@ import net.minecraft.item.ItemStack;
 import org.joml.Vector3f;
 
 import java.util.ArrayList;
+import java.util.HashSet;
 import java.util.List;
+import java.util.Set;
 
 /**
  * Reads BBS FS films into the current format: replay channels become
@@ -107,7 +110,69 @@ public class FilmLegacy
         if (map.has(PROPERTIES) && !map.has(ANIMATION))
         {
             migrateProperties(replay, map.getMap(PROPERTIES));
+            migrateAnchor(replay, map);
         }
+    }
+
+    public static void migrateAnchor(Replay replay, BaseType data)
+    {
+        if (!(data instanceof MapType map))
+        {
+            return;
+        }
+
+        String id = replay.anchor.getId();
+        boolean migrate = !map.has(id);
+        MapType form = map.getMap(replay.form.getId());
+
+        if (migrate && form.has(id))
+        {
+            replay.anchor.fromData(form.get(id));
+        }
+
+        KeyframeChannel<?> channel = replay.animation.get(id);
+
+        if (channel != null)
+        {
+            if (migrate && !channel.isEmpty() && channel.getFactory() == KeyframeFactories.ANCHOR)
+            {
+                replay.anchor.createTrack().fromData(channel.toData());
+            }
+
+            replay.animation.removeChannel(replay.form.get(), id);
+        }
+
+        for (KeyframeSection section : new ArrayList<>(replay.animation.sections.getList()))
+        {
+            if (!section.hasChannel(id))
+            {
+                continue;
+            }
+
+            if (migrate)
+            {
+                KeyframeSection copy = new KeyframeSection("");
+
+                copy.copy(section);
+                copy.channels.set(new HashSet<>(Set.of(id)));
+                replay.sections.add(copy);
+            }
+
+            Set<String> channels = new HashSet<>(section.getChannels());
+
+            channels.remove(id);
+
+            if (channels.isEmpty())
+            {
+                replay.animation.sections.removeSection(section);
+            }
+            else
+            {
+                section.channels.set(channels);
+            }
+        }
+
+        replay.sections.sync();
     }
 
     private static void migrateKeyframes(Replay replay, MapType keyframes)

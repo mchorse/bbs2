@@ -15,7 +15,7 @@ import java.util.List;
 import java.util.function.Consumer;
 import java.util.function.Function;
 
-public class UIListActionManager<T>
+public class UIListActionManager <T>
 {
     private static final int ACTION_SIZE = 16;
     private static final int GRADIENT_SIZE = 8;
@@ -277,7 +277,7 @@ public class UIListActionManager<T>
         }
     }
 
-    private static class Action<T>
+    private static class Action <T>
     {
         private final Function<T, Icon> icon;
         private final Consumer<T> callback;
@@ -297,7 +297,7 @@ public class UIListActionManager<T>
         }
     }
 
-    private static class PositionedAction<T>
+    private static class PositionedAction <T>
     {
         private final Action<T> action;
         private final Icon icon;

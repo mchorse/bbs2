@@ -17,7 +17,7 @@ import java.util.function.Predicate;
 
 public class UITextureSaveOverlayPanel extends UIOverlayPanel
 {
-    private static final int PAD = UIConstants.MARGIN;
+    private static final int PAD = UIConstants.SCROLL_PADDING;
     private static final int GAP = UIConstants.MARGIN;
     private static final int TREE = 160;
 

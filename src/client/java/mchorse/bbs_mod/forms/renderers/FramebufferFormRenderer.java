@@ -104,10 +104,17 @@ public class FramebufferFormRenderer extends FormRenderer<FramebufferForm>
 
         int cullFace = GL11.glGetInteger(GL11.GL_CULL_FACE_MODE);
         boolean scissorEnabled = GL11.glIsEnabled(GL11.GL_SCISSOR_TEST);
+        boolean stencilEnabled = GL11.glIsEnabled(GL11.GL_STENCIL_TEST);
+        boolean depthEnabled = GL11.glIsEnabled(GL11.GL_DEPTH_TEST);
+        boolean depthMask = GL11.glGetBoolean(GL11.GL_DEPTH_WRITEMASK);
+        int depthFunction = GL11.glGetInteger(GL11.GL_DEPTH_FUNC);
+        double clearDepth = GL11.glGetDouble(GL11.GL_DEPTH_CLEAR_VALUE);
         int[] scissorBox = new int[4];
+        int[] colorMask = new int[4];
         float[] clearColor = new float[4];
 
         GL11.glGetIntegerv(GL11.GL_SCISSOR_BOX, scissorBox);
+        GL11.glGetIntegerv(GL11.GL_COLOR_WRITEMASK, colorMask);
         GL11.glGetFloatv(GL11.GL_COLOR_CLEAR_VALUE, clearColor);
 
         Vector3f light0 = RenderSystem.shaderLightDirections[0];
@@ -151,6 +158,16 @@ public class FramebufferFormRenderer extends FormRenderer<FramebufferForm>
         try
         {
             RenderSystem.disableScissor();
+            GL11.glDisable(GL11.GL_STENCIL_TEST);
+            RenderSystem.enableDepthTest();
+            RenderSystem.depthFunc(GL11.GL_LEQUAL);
+
+            /* glClear obeys write masks; force both GL and Minecraft's cache to allow the clear. */
+            GL11.glDepthMask(true);
+            GL11.glColorMask(true, true, true, true);
+            RenderSystem.depthMask(true);
+            RenderSystem.colorMask(true, true, true, true);
+            RenderSystem.clearDepth(1D);
             RenderSystem.clearColor(0F, 0F, 0F, 0F);
             framebuffer.applyClear();
             context.light = LightmapTextureManager.MAX_LIGHT_COORDINATE;
@@ -158,7 +175,30 @@ public class FramebufferFormRenderer extends FormRenderer<FramebufferForm>
         }
         finally
         {
+            RenderSystem.clearDepth(clearDepth);
             RenderSystem.clearColor(clearColor[0], clearColor[1], clearColor[2], clearColor[3]);
+            RenderSystem.depthMask(depthMask);
+            RenderSystem.depthFunc(depthFunction);
+            RenderSystem.colorMask(colorMask[0] != 0, colorMask[1] != 0, colorMask[2] != 0, colorMask[3] != 0);
+
+            if (depthEnabled)
+            {
+                RenderSystem.enableDepthTest();
+            }
+            else
+            {
+                RenderSystem.disableDepthTest();
+            }
+
+            if (stencilEnabled)
+            {
+                GL11.glEnable(GL11.GL_STENCIL_TEST);
+            }
+            else
+            {
+                GL11.glDisable(GL11.GL_STENCIL_TEST);
+            }
+
             context.light = light;
             context.stack.pop();
 

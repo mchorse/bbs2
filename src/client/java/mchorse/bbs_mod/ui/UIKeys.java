@@ -775,6 +775,8 @@ public class UIKeys
     public static final IKey GENERAL_X = IKey.constant("X");
     public static final IKey GENERAL_Y = IKey.constant("Y");
     public static final IKey GENERAL_Z = IKey.constant("Z");
+    public static final IKey GENERIC_KEYFRAMES_ANCHOR_DETACH = L10n.lang("bbs.ui.generic_keyframes.anchor.detach");
+    public static final IKey GENERIC_KEYFRAMES_ANCHOR_DETACH_TOOLTIP = L10n.lang("bbs.ui.generic_keyframes.anchor.detach_tooltip");
     public static final IKey GENERIC_KEYFRAMES_ANCHOR_KEEP_TRANSFORM = L10n.lang("bbs.ui.generic_keyframes.anchor.keep_transform");
     public static final IKey GENERIC_KEYFRAMES_ANCHOR_KEEP_TRANSFORM_TOOLTIP = L10n.lang("bbs.ui.generic_keyframes.anchor.keep_transform_tooltip");
     public static final IKey GENERIC_KEYFRAMES_ANCHOR_PICK_ACTOR = L10n.lang("bbs.ui.generic_keyframes.anchor.pick_actor");
@@ -1082,7 +1084,6 @@ public class UIKeys
     public static final IKey SCENE_REPLAYS_CONTEXT_EDIT_FORM = L10n.lang("bbs.ui.scene.replays.context.edit_form");
     public static final IKey SCENE_REPLAYS_CONTEXT_FROM_CAMERA = L10n.lang("bbs.ui.scene.replays.context.from_camera");
     public static final IKey SCENE_REPLAYS_CONTEXT_FROM_MODEL_BLOCK = L10n.lang("bbs.ui.scene.replays.context.from_model_block");
-    public static final IKey SCENE_REPLAYS_CONTEXT_FROM_MODEL_BLOCK_DESCRIPTION = L10n.lang("bbs.ui.scene.replays.context.from_model_block-description");
     public static final IKey SCENE_REPLAYS_CONTEXT_FROM_MODEL_BLOCK_TITLE = L10n.lang("bbs.ui.scene.replays.context.from_model_block-title");
     public static final IKey SCENE_REPLAYS_CONTEXT_MOVE_TO_CATEGORY = L10n.lang("bbs.ui.scene.replays.context.move_to_category");
     public static final IKey SCENE_REPLAYS_CONTEXT_OFFSET_TIME = L10n.lang("bbs.ui.scene.replays.context.offset_time");
@@ -1471,6 +1472,18 @@ public class UIKeys
     public static final IKey UTILITY_EXECUTE_DEFAULT_COMMANDS = L10n.lang("bbs.ui.utility.execute_default_commands");
     public static final IKey UTILITY_LANG_EDITOR = L10n.lang("bbs.ui.utility.lang_editor");
     public static final IKey UTILITY_LANG_LABEL = L10n.lang("bbs.ui.utility.lang");
+    public static final IKey UTILITY_MACROS_ADD = L10n.lang("bbs.ui.utility.macros.add");
+    public static final IKey UTILITY_MACROS_COLOR = L10n.lang("bbs.ui.utility.macros.color");
+    public static final IKey UTILITY_MACROS_COMMANDS = L10n.lang("bbs.ui.utility.macros.commands");
+    public static final IKey UTILITY_MACROS_DELETE = L10n.lang("bbs.ui.utility.macros.delete");
+    public static final IKey UTILITY_MACROS_EDIT = L10n.lang("bbs.ui.utility.macros.edit");
+    public static final IKey UTILITY_MACROS_EMPTY = L10n.lang("bbs.ui.utility.macros.empty");
+    public static final IKey UTILITY_MACROS_GAMERULES = L10n.lang("bbs.ui.utility.macros.gamerules");
+    public static final IKey UTILITY_MACROS_ICON = L10n.lang("bbs.ui.utility.macros.icon");
+    public static final IKey UTILITY_MACROS_KILL = L10n.lang("bbs.ui.utility.macros.kill");
+    public static final IKey UTILITY_MACROS_LOAD_ERROR = L10n.lang("bbs.ui.utility.macros.load_error");
+    public static final IKey UTILITY_MACROS_SAVE_ERROR = L10n.lang("bbs.ui.utility.macros.save_error");
+    public static final IKey UTILITY_MACROS_TITLE = L10n.lang("bbs.ui.utility.macros.title");
     public static final IKey UTILITY_OPEN_AUDIO_EDITOR = L10n.lang("bbs.ui.utility.open_audio_editor");
     public static final IKey UTILITY_OPEN_AUDIO_FOLDER = L10n.lang("bbs.ui.utility.open_audio_folder");
     public static final IKey UTILITY_OPEN_FOLDER = L10n.lang("bbs.ui.utility.open_folder");

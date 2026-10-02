@@ -8,6 +8,7 @@ import mchorse.bbs_mod.ui.utils.Label;
 
 import java.util.Collection;
 import java.util.function.Consumer;
+import mchorse.bbs_mod.ui.utils.UIConstants;
 
 public class UILabelOverlayPanel <T> extends UIOverlayPanel
 {
@@ -23,7 +24,7 @@ public class UILabelOverlayPanel <T> extends UIOverlayPanel
 
         this.labels = new UISearchList<>(new UILabelList<>((list) -> this.accept(list.get(0))));
         this.labels.label(UIKeys.GENERAL_SEARCH);
-        this.labels.full(this.content).x(6).w(1F, -12);
+        this.labels.relative(this.content).xy(UIConstants.SCROLL_PADDING, UIConstants.SCROLL_PADDING).w(1F, -UIConstants.SCROLL_PADDING * 2).h(1F, -UIConstants.SCROLL_PADDING * 2);
 
         for (Label<T> location : keys)
         {

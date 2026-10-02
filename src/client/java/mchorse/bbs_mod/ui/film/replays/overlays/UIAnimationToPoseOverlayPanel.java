@@ -13,6 +13,7 @@ import mchorse.bbs_mod.ui.framework.elements.input.keyframes.UIKeyframeSheet;
 import mchorse.bbs_mod.ui.framework.elements.input.list.UIStringList;
 import mchorse.bbs_mod.ui.framework.elements.overlay.UIOverlayPanel;
 import mchorse.bbs_mod.ui.utils.UI;
+import mchorse.bbs_mod.ui.utils.UIConstants;
 
 public class UIAnimationToPoseOverlayPanel extends UIOverlayPanel
 {
@@ -62,7 +63,7 @@ public class UIAnimationToPoseOverlayPanel extends UIOverlayPanel
             this.close();
         });
 
-        UIScrollView scroll = UI.scrollView(5, 6, this.list, this.onlyKeyframes, UI.row(this.length, this.step), this.generate);
+        UIScrollView scroll = UI.scrollView(5, UIConstants.SCROLL_PADDING, this.list, this.onlyKeyframes, UI.row(this.length, this.step), this.generate);
 
         scroll.full(this.content);
         this.content.add(scroll);

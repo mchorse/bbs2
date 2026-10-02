@@ -25,6 +25,7 @@ import mchorse.bbs_mod.graphics.window.Window;
 import mchorse.bbs_mod.l10n.keys.IKey;
 import mchorse.bbs_mod.math.IExpression;
 import mchorse.bbs_mod.math.MathBuilder;
+import mchorse.bbs_mod.network.ClientNetwork;
 import mchorse.bbs_mod.resources.Link;
 import mchorse.bbs_mod.utils.resources.GifFrames;
 import mchorse.bbs_mod.settings.values.IValueListener;
@@ -44,15 +45,15 @@ import mchorse.bbs_mod.ui.framework.elements.context.UISimpleBarContextMenu;
 import mchorse.bbs_mod.ui.framework.elements.input.keyframes.UIKeyframes;
 import mchorse.bbs_mod.ui.framework.elements.input.list.UIList;
 import mchorse.bbs_mod.ui.framework.elements.input.list.UISearchList;
-import mchorse.bbs_mod.ui.framework.elements.input.list.UIStringList;
 import mchorse.bbs_mod.ui.framework.elements.input.text.UITextbox;
 import mchorse.bbs_mod.ui.framework.elements.overlay.UIConfirmOverlayPanel;
 import mchorse.bbs_mod.ui.framework.elements.overlay.UIFolderOverlayPanel;
 import mchorse.bbs_mod.ui.framework.elements.overlay.UINumberOverlayPanel;
 import mchorse.bbs_mod.ui.framework.elements.overlay.UIOverlay;
+import mchorse.bbs_mod.ui.model_blocks.UIModelBlockEntityList;
+import mchorse.bbs_mod.ui.utils.UIConstants;
 import mchorse.bbs_mod.ui.utils.context.UICrudContextMenu;
 import mchorse.bbs_mod.ui.utils.icons.Icons;
-import mchorse.bbs_mod.utils.CollectionUtils;
 import mchorse.bbs_mod.utils.MathUtils;
 import mchorse.bbs_mod.utils.NaturalOrderComparator;
 import mchorse.bbs_mod.utils.RayTracing;
@@ -862,14 +863,25 @@ public class UIReplayList extends UIList<ReplayListEntry>
 
         for (Replay replay : replays.getList())
         {
+            Anchor anchor = replay.anchor.getOriginalValue();
+
+            anchor.replay = MathUtils.remapIndex(anchor.replay, globalFrom, globalTo);
+
+            if (replay.anchor.hasTrack())
+            {
+                for (Keyframe<Anchor> keyframe : replay.anchor.getTrack().getKeyframes())
+                {
+                    keyframe.getValue().replay = MathUtils.remapIndex(keyframe.getValue().replay, globalFrom, globalTo);
+                }
+            }
+
+            replay.anchor.setRuntimeValue(null);
+
             if (replay.form.get() == null)
             {
                 continue;
             }
 
-            /* Remap the replay indices held by every animated anchor-typed
-             * property (form anchors, IK/pole/physics targets): the cluster
-             * channel's keyframes plus the form leaf's own static value */
             for (Map.Entry<String, KeyframeChannel> entry : replay.animation.channels.entrySet())
             {
                 KeyframeChannel<Anchor> keyframeChannel = (KeyframeChannel<Anchor>) (KeyframeChannel) entry.getValue();
@@ -884,9 +896,9 @@ public class UIReplayList extends UIList<ReplayListEntry>
                     keyframe.getValue().replay = MathUtils.remapIndex(keyframe.getValue().replay, globalFrom, globalTo);
                 }
 
-                if (FormUtils.getValue(replay.form.get(), entry.getKey()) instanceof BaseKeyframeFactoryValue<?> leaf && leaf.getOriginalValue() instanceof Anchor anchor)
+                if (FormUtils.getValue(replay.form.get(), entry.getKey()) instanceof BaseKeyframeFactoryValue<?> leaf && leaf.getOriginalValue() instanceof Anchor target)
                 {
-                    anchor.replay = MathUtils.remapIndex(anchor.replay, globalFrom, globalTo);
+                    target.replay = MathUtils.remapIndex(target.replay, globalFrom, globalTo);
                 }
             }
         }
@@ -1299,14 +1311,20 @@ public class UIReplayList extends UIList<ReplayListEntry>
     private void fromModelBlock()
     {
         ArrayList<ModelBlockEntity> modelBlocks = new ArrayList<>(BBSRendering.capturedModelBlocks);
-        UISearchList<String> search = new UISearchList<>(new UIStringList(null));
-        UIList<String> list = search.list;
-        UIConfirmOverlayPanel panel = new UIConfirmOverlayPanel(UIKeys.SCENE_REPLAYS_CONTEXT_FROM_MODEL_BLOCK_TITLE, UIKeys.SCENE_REPLAYS_CONTEXT_FROM_MODEL_BLOCK_DESCRIPTION, (b) ->
+        UIModelBlockEntityList list = new UIModelBlockEntityList(null)
+        {
+            @Override
+            protected String elementToString(UIContext context, int i, ModelBlockEntity element)
+            {
+                return element.getName();
+            }
+        };
+        UISearchList<ModelBlockEntity> search = new UISearchList<>(list);
+        UIConfirmOverlayPanel panel = new UIConfirmOverlayPanel(UIKeys.SCENE_REPLAYS_CONTEXT_FROM_MODEL_BLOCK_TITLE, IKey.EMPTY, (b) ->
         {
             if (b)
             {
-                int index = list.getIndex();
-                ModelBlockEntity modelBlock = CollectionUtils.getSafe(modelBlocks, index);
+                ModelBlockEntity modelBlock = list.getCurrentFirst();
 
                 if (modelBlock != null)
                 {
@@ -1315,17 +1333,19 @@ public class UIReplayList extends UIList<ReplayListEntry>
             }
         });
 
+        modelBlocks.removeIf((modelBlock) -> !modelBlock.getProperties().isEnabled());
         modelBlocks.sort(Comparator.comparing(ModelBlockEntity::getName));
 
         for (ModelBlockEntity modelBlock : modelBlocks)
         {
-            list.add(modelBlock.getName());
+            list.add(modelBlock);
         }
 
         list.background();
-        search.relative(panel.confirm).y(-5).w(1F).h(16 * 9 + 20).anchor(0F, 1F);
-
-        panel.confirm.w(1F, -10);
+        panel.autoHeight(false);
+        panel.message.setVisible(false);
+        panel.confirm.w(1F, -UIConstants.SCROLL_PADDING * 2);
+        search.relative(panel.content).xy(UIConstants.SCROLL_PADDING, UIConstants.SCROLL_PADDING).w(1F, -UIConstants.SCROLL_PADDING * 2).hTo(panel.confirm.area, -UIConstants.SCROLL_PADDING);
         panel.content.add(search);
 
         UIOverlay.addOverlay(this.getContext(), panel, 240, 300);
@@ -1333,6 +1353,11 @@ public class UIReplayList extends UIList<ReplayListEntry>
 
     private void fromModelBlock(ModelBlockEntity modelBlock)
     {
+        if (!modelBlock.getProperties().isEnabled())
+        {
+            return;
+        }
+
         Film film = this.panel.getData();
         Replay replay = film.replays.addReplay();
 
@@ -1384,6 +1409,9 @@ public class UIReplayList extends UIList<ReplayListEntry>
         this.panel.replayEditor.setReplay(replay);
         this.scrollToReplay(replay);
         this.updateFilmEditor();
+
+        properties.setEnabled(false);
+        ClientNetwork.sendModelBlockForm(blockPos, modelBlock);
     }
 
     public void addReplay(Vector3d position, float pitch, float yaw)

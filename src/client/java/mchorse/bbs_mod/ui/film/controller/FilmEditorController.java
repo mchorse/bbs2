@@ -5,14 +5,12 @@ import mchorse.bbs_mod.film.Film;
 import mchorse.bbs_mod.film.FilmControllerContext;
 import mchorse.bbs_mod.film.replays.Replay;
 import mchorse.bbs_mod.film.replays.ReplayLayer;
-import mchorse.bbs_mod.forms.FormUtils;
 import mchorse.bbs_mod.forms.states.StateProperties;
 import mchorse.bbs_mod.forms.entities.IEntity;
 import mchorse.bbs_mod.forms.entities.StubEntity;
 import mchorse.bbs_mod.forms.forms.Form;
 import mchorse.bbs_mod.settings.values.ui.ValueOnionSkin;
 import mchorse.bbs_mod.utils.CollectionUtils;
-import mchorse.bbs_mod.ui.film.replays.UIFilmFormEditor;
 import mchorse.bbs_mod.ui.utils.TransformSpace;
 import mchorse.bbs_mod.utils.Pair;
 import mchorse.bbs_mod.utils.colors.Colors;
@@ -69,12 +67,7 @@ public class FilmEditorController extends BaseFilmController
 
     private void holdEditedGizmoPose()
     {
-        UIFilmFormEditor editor = this.controller.panel.getActiveFormEditor();
-
-        if (editor != null)
-        {
-            editor.holdEditedGizmoPose();
-        }
+        this.controller.panel.parameters.holdEditedGizmoPose();
     }
 
     @Override
@@ -229,7 +222,7 @@ public class FilmEditorController extends BaseFilmController
             return null;
         }
 
-        KeyframeChannel<?> channel = replay.animation.get(group);
+        KeyframeChannel<?> channel = replay.getKeyframeChannel(group);
 
         if (channel != null && !channel.isEmpty())
         {

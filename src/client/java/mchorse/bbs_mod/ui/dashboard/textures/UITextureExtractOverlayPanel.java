@@ -56,6 +56,6 @@ public class UITextureExtractOverlayPanel extends UIOverlayPanel
     @Override
     public void applyDefaultSize()
     {
-        this.w(200).h(231);
+        this.w(200).h(20 + this.content.getFlex().getH());
     }
 }

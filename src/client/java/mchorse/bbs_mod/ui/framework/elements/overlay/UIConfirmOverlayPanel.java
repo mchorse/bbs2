@@ -5,6 +5,7 @@ import mchorse.bbs_mod.ui.UIKeys;
 import mchorse.bbs_mod.ui.framework.elements.buttons.UIButton;
 
 import java.util.function.Consumer;
+import mchorse.bbs_mod.ui.utils.UIConstants;
 
 public class UIConfirmOverlayPanel extends UIMessageOverlayPanel
 {
@@ -22,7 +23,7 @@ public class UIConfirmOverlayPanel extends UIMessageOverlayPanel
 
         this.confirm = new UIButton(UIKeys.GENERAL_OK, (b) -> this.confirm());
 
-        this.confirm.relative(this.content).x(0.5F).y(1F, -10).w(80).anchor(0.5F, 1F);
+        this.confirm.relative(this.content).x(0.5F).y(1F, -UIConstants.SCROLL_PADDING).w(80).anchor(0.5F, 1F);
         this.content.add(this.confirm);
     }
 

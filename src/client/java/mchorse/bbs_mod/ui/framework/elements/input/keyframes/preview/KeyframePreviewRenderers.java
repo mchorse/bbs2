@@ -110,6 +110,7 @@ public class KeyframePreviewRenderers
         RENDERERS.put(KeyframeFactories.COLOR, new ColorKeyframePreviewRenderer());
         RENDERERS.put(KeyframeFactories.TRANSFORM, transform);
         RENDERERS.put(KeyframeFactories.POSE_TRANSFORM, transform);
+        RENDERERS.put(KeyframeFactories.ANCHOR, new AnchorKeyframePreviewRenderer());
         RENDERERS.put(KeyframeFactories.BOOLEAN, new BooleanKeyframePreviewRenderer());
         RENDERERS.put(KeyframeFactories.STRING, new StringKeyframePreviewRenderer());
         RENDERERS.put(KeyframeFactories.FLOAT, new NumberKeyframePreviewRenderer("F"));

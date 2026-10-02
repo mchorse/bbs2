@@ -7,8 +7,11 @@ import mchorse.bbs_mod.camera.data.Point;
 import mchorse.bbs_mod.camera.values.ValuePoint;
 import mchorse.bbs_mod.data.types.BaseType;
 import mchorse.bbs_mod.film.Film;
+import mchorse.bbs_mod.film.FilmLegacy;
 import mchorse.bbs_mod.forms.entities.IEntity;
 import mchorse.bbs_mod.forms.forms.Form;
+import mchorse.bbs_mod.forms.forms.utils.Anchor;
+import mchorse.bbs_mod.forms.values.ValueAnchor;
 import mchorse.bbs_mod.settings.values.base.BaseKeyframeFactoryValue;
 import mchorse.bbs_mod.settings.values.base.BaseValue;
 import mchorse.bbs_mod.settings.values.core.ValueForm;
@@ -19,6 +22,7 @@ import mchorse.bbs_mod.settings.values.numeric.ValueFloat;
 import mchorse.bbs_mod.settings.values.numeric.ValueInt;
 import mchorse.bbs_mod.utils.clips.Clip;
 import mchorse.bbs_mod.utils.clips.Clips;
+import mchorse.bbs_mod.utils.keyframes.AnimationEvaluator;
 import mchorse.bbs_mod.utils.keyframes.Keyframe;
 import mchorse.bbs_mod.utils.keyframes.KeyframeChannel;
 import net.minecraft.entity.LivingEntity;
@@ -32,6 +36,7 @@ import java.util.Set;
 public class Replay extends ValueGroup
 {
     public final ValueForm form = new ValueForm("form");
+    public final ValueAnchor anchor = new ValueAnchor("anchor", new Anchor());
     public final ReplayProperties props = new ReplayProperties("props");
     public final KeyframeSections sections = new KeyframeSections("sections");
     public final Clips actions = new Clips("actions", BBSMod.getFactoryActionClips());
@@ -87,6 +92,7 @@ public class Replay extends ValueGroup
         super(id);
 
         this.add(this.form);
+        this.add(this.anchor);
         this.add(this.props);
         this.add(this.sections);
         this.add(this.actions);
@@ -116,7 +122,7 @@ public class Replay extends ValueGroup
 
     public List<BaseKeyframeFactoryValue<?>> getDisplayProperties()
     {
-        return Arrays.asList(this.nameTag, this.shadow, this.shadowSize, this.shadowOffset.x, this.shadowOffset.y, this.shadowOffset.z);
+        return Arrays.asList(this.anchor, this.nameTag, this.shadow, this.shadowSize, this.shadowOffset.x, this.shadowOffset.y, this.shadowOffset.z);
     }
 
     public boolean isEnabled(float tick)
@@ -185,6 +191,11 @@ public class Replay extends ValueGroup
         }
 
         tick = this.getTick(tick);
+
+        for (BaseKeyframeFactoryValue<?> property : this.getDisplayProperties())
+        {
+            AnimationEvaluator.evaluate(property, tick);
+        }
 
         this.animation.apply(form, tick);
         this.layers.apply(form, tick, this.animation);
@@ -263,6 +274,14 @@ public class Replay extends ValueGroup
             return property.getTrack();
         }
 
+        for (BaseKeyframeFactoryValue<?> property : this.getDisplayProperties())
+        {
+            if (property.getId().equals(id) && property.hasTrack())
+            {
+                return property.getTrack();
+            }
+        }
+
         return null;
     }
 
@@ -270,6 +289,7 @@ public class Replay extends ValueGroup
     public void fromData(BaseType data)
     {
         super.fromData(data);
+        FilmLegacy.migrateAnchor(this, data);
         this.migrateSections();
     }
 

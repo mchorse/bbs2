@@ -7,7 +7,7 @@ import java.util.Collection;
 import java.util.Map;
 import java.util.Set;
 
-public class QueueMap<K, V> implements Map<K, V>
+public class QueueMap <K, V> implements Map<K, V>
 {
     private Map<K, V> map;
 

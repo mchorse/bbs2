@@ -135,7 +135,7 @@ public class FilmViewportPicker implements GizmoViewport
 
     public Pair<String, TransformSpace> getBone()
     {
-        if (this.isEntityGizmo())
+        if (this.isEntityGizmo() || this.isAnchorGizmo())
         {
             return null;
         }
@@ -145,27 +145,16 @@ public class FilmViewportPicker implements GizmoViewport
         return formEditor != null ? formEditor.getBone() : null;
     }
 
-    /** Whether the selected keyframe is the form's anchor track, so its transform gets a gizmo. */
     public boolean isAnchorGizmo()
     {
-        /* The entity gizmo is a distinct mode; it's not the anchor */
-        if (this.isEntityGizmo())
-        {
-            return false;
-        }
-
-        /* In replay mode the inline form editor drives the gizmo: its anchor tab (when
-         * active) uses the anchor path, every other tab a bone/form transform */
-        UIFilmFormEditor formEditor = this.controller.panel.getActiveFormEditor();
-
-        return formEditor != null && formEditor.isAnchorPanelActive();
+        return this.controller.panel.parameters.isAnchorTabActive()
+            && this.controller.panel.isReplayMode()
+            && this.controller.getCurrentEntity() != null;
     }
 
     public TransformSpace getAnchorSpace()
     {
-        UIFilmFormEditor formEditor = this.controller.panel.getActiveFormEditor();
-
-        return formEditor != null ? formEditor.getAnchorSpace() : TransformSpace.PARENT;
+        return this.isAnchorGizmo() ? this.controller.panel.parameters.anchorProperties.transform.getSpace() : TransformSpace.PARENT;
     }
 
     private boolean canShowGizmo()

@@ -1,5 +1,6 @@
 package mchorse.bbs_mod.ui.forms.editors.states;
 
+import mchorse.bbs_mod.BBSColors;
 import mchorse.bbs_mod.data.types.MapType;
 import mchorse.bbs_mod.forms.states.AnimationState;
 import mchorse.bbs_mod.forms.states.AnimationStates;
@@ -93,7 +94,7 @@ public class UIAnimationStatesOverlayPanel extends UIOverlayPanel
                 .labels(UIKeys.FORMS_EDITOR_STATES_MANAGER_CONTEXT_COPY, UIKeys.FORMS_EDITOR_STATES_MANAGER_CONTEXT_PASTE);
             menu.custom(bar);
         });
-        this.list.background();
+        this.list.background(BBSColors.a25());
 
         this.id = new UITextbox((t) -> this.state.customId.set(t));
         this.main = new UIToggle(UIKeys.FORMS_EDITOR_STATES_MANAGER_MAIN, (b) -> this.state.main.set(b.getValue()));

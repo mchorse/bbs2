@@ -4,7 +4,7 @@ import mchorse.bbs_mod.l10n.keys.IKey;
 
 import java.util.Objects;
 
-public class Label<T>
+public class Label <T>
 {
     public IKey title;
     public T value;

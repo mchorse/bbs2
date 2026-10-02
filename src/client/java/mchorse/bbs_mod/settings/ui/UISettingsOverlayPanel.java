@@ -23,6 +23,7 @@ import mchorse.bbs_mod.ui.framework.elements.utils.FontRenderer;
 import mchorse.bbs_mod.ui.selectors.UISelectorsEditor;
 import mchorse.bbs_mod.ui.utils.ScrollDirection;
 import mchorse.bbs_mod.ui.utils.UI;
+import mchorse.bbs_mod.ui.utils.UIConstants;
 import mchorse.bbs_mod.ui.utils.icons.Icon;
 import mchorse.bbs_mod.ui.utils.icons.Icons;
 import mchorse.bbs_mod.utils.Direction;
@@ -58,16 +59,16 @@ public class UISettingsOverlayPanel extends UIOverlayPanel
             this.refresh();
         });
         this.search.placeholder(UIKeys.GENERAL_SEARCH);
-        this.search.relative(this.content).xy(6, 6).w(SIDE_WIDTH - 12).h(20);
+        this.search.relative(this.content).xy(UIConstants.SCROLL_PADDING, UIConstants.SCROLL_PADDING).w(SIDE_WIDTH - UIConstants.SCROLL_PADDING * 2).h(20);
 
         this.sections = new UIScrollView(ScrollDirection.VERTICAL);
-        this.sections.relative(this.content).x(4).y(34).w(SIDE_WIDTH - 8).h(1F, -38);
-        this.sections.column(2).vertical().stretch().scroll().padding(2).height(16);
+        this.sections.relative(this.content).y(20 + UIConstants.SCROLL_PADDING).w(SIDE_WIDTH).h(1F, -20 - UIConstants.SCROLL_PADDING);
+        this.sections.column(2).vertical().stretch().scroll().padding(UIConstants.SCROLL_PADDING).height(16);
 
         this.options = new UIScrollView(ScrollDirection.VERTICAL);
         this.options.scroll.scrollSpeed = 51;
         this.options.relative(this.content).x(SIDE_WIDTH).y(0).w(1F, -SIDE_WIDTH).h(1F);
-        this.options.column().scroll().vertical().stretch().padding(8).height(20);
+        this.options.column().scroll().vertical().stretch().padding(UIConstants.SCROLL_PADDING).height(20);
 
         UIIcon defaultButton = null;
         String defaultMod = null;

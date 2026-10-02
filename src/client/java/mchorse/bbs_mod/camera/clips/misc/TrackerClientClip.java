@@ -57,7 +57,7 @@ public class TrackerClientClip extends TrackerClip
         double refZ = position.point.z + filmRelative.z;
 
         Matrix4f formTransform = BaseFilmController.getMatrixForRenderWithRotation(entity, refX, refY, refZ, context.transition);
-        Pair<Matrix4f, Float> totalMatrix = BaseFilmController.getTotalMatrix(((CameraClipContext) context).entities, form.anchor.get(), formTransform, refX, refY, refZ, context.transition, 0);
+        Pair<Matrix4f, Float> totalMatrix = BaseFilmController.getTotalMatrix(((CameraClipContext) context).entities, BaseFilmController.getAnchor(entity), formTransform, refX, refY, refZ, context.transition, 0);
 
         if (totalMatrix.a != null)
         {

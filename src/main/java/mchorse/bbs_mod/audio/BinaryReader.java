@@ -1,8 +1,8 @@
 package mchorse.bbs_mod.audio;
 
 import java.io.EOFException;
-import java.io.IOException;
 import java.io.InputStream;
+import java.nio.charset.StandardCharsets;
 
 public abstract class BinaryReader
 {
@@ -32,26 +32,23 @@ public abstract class BinaryReader
 
     public String readFourString(InputStream stream) throws Exception
     {
-        stream.read(this.buf);
+        this.readFully(stream, this.buf);
 
-        return new String(this.buf);
+        return new String(this.buf, StandardCharsets.US_ASCII);
     }
 
     public int readInt(InputStream stream) throws Exception
     {
-        if (stream.read(this.buf) < 4)
-        {
-            throw new EOFException();
-        }
+        this.readFully(stream, this.buf);
 
         return b2i(this.buf[0], this.buf[1], this.buf[2], this.buf[3]);
     }
 
     public int readShort(InputStream stream) throws Exception
     {
-        if (stream.read(this.buf, 0, 2) < 2)
+        if (stream.readNBytes(this.buf, 0, 2) != 2)
         {
-            throw new IOException();
+            throw new EOFException("Incomplete binary short");
         }
 
         return b2i(this.buf[0], this.buf[1], (byte) 0, (byte) 0);
@@ -59,9 +56,31 @@ public abstract class BinaryReader
 
     public void skip(InputStream stream, long bytes) throws Exception
     {
+        if (bytes <= 0)
+        {
+            return;
+        }
+
+        byte[] buffer = new byte[(int) Math.min(bytes, 8192)];
+
         while (bytes > 0)
         {
-            bytes -= stream.skip(bytes);
+            int length = (int) Math.min(bytes, buffer.length);
+
+            if (stream.readNBytes(buffer, 0, length) != length)
+            {
+                throw new EOFException("Incomplete binary data while skipping");
+            }
+
+            bytes -= length;
+        }
+    }
+
+    public void readFully(InputStream stream, byte[] bytes) throws Exception
+    {
+        if (stream.readNBytes(bytes, 0, bytes.length) != bytes.length)
+        {
+            throw new EOFException("Incomplete binary data");
         }
     }
 }

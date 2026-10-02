@@ -26,7 +26,13 @@ public class UIAudioEditorPanel extends UIDashboardPanel implements IUIUndoProvi
     {
         super(dashboard);
 
-        this.pickAudio = new UIIcon(Icons.MORE, (b) -> UIOverlay.addOverlay(this.getContext(), new UISoundOverlayPanel(this::openAudio)));
+        this.pickAudio = new UIIcon(Icons.MORE, (b) ->
+        {
+            UISoundOverlayPanel panel = new UISoundOverlayPanel(this::openAudio);
+
+            UIOverlay.addOverlay(this.getContext(), panel);
+            panel.set(this.audioEditor.getAudio());
+        });
         this.plause = new UIIcon(() ->
         {
             SoundPlayer player = this.audioEditor.getPlayer();

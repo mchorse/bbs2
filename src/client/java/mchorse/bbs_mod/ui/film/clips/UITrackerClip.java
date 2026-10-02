@@ -132,7 +132,7 @@ public class UITrackerClip extends UIClip<TrackerClip>
         double refZ = filmRelative.z;
 
         Matrix4f formTransform = BaseFilmController.getMatrixForRenderWithRotation(entity, refX, refY, refZ, 0F);
-        Pair<Matrix4f, Float> totalMatrix = BaseFilmController.getTotalMatrix(entities, form.anchor.get(), formTransform, refX, refY, refZ, 0F, 0);
+        Pair<Matrix4f, Float> totalMatrix = BaseFilmController.getTotalMatrix(entities, BaseFilmController.getAnchor(entity), formTransform, refX, refY, refZ, 0F, 0);
 
         if (totalMatrix.a != null)
         {
