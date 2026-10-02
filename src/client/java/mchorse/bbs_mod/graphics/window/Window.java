@@ -1,39 +1,28 @@
 package mchorse.bbs_mod.graphics.window;
 
+import com.mojang.blaze3d.platform.InputConstants;
+import com.mojang.blaze3d.platform.cursor.CursorType;
+import com.mojang.blaze3d.platform.cursor.CursorTypes;
 import mchorse.bbs_mod.data.DataToString;
 import mchorse.bbs_mod.data.types.BaseType;
 import mchorse.bbs_mod.data.types.ListType;
 import mchorse.bbs_mod.data.types.MapType;
 import net.minecraft.client.Minecraft;
-import net.minecraft.client.gui.screens.Screen;
-import org.lwjgl.glfw.GLFW;
-import org.lwjgl.glfw.GLFWErrorCallback;
-import org.lwjgl.system.MemoryUtil;
-import com.mojang.blaze3d.platform.InputConstants;
-import java.nio.ByteBuffer;
-import java.nio.charset.StandardCharsets;
-import java.util.HashMap;
-import java.util.Map;
+import net.minecraft.client.input.InputQuirks;
+import org.lwjgl.sdl.SDLKeyboard;
+import org.lwjgl.sdl.SDLMouse;
+import org.lwjgl.system.MemoryStack;
+
+import java.nio.FloatBuffer;
 
 public class Window
 {
     private static int verticalScroll;
     private static long lastScroll;
-    private static final Map<Integer, Long> standardCursors = new HashMap<>();
-    private static int currentCursorShape = -1;
-
-    private static final GLFWErrorCallback clipboardErrorPrint = GLFWErrorCallback.createPrint(System.err);
-    private static final GLFWErrorCallback clipboardErrorCallback = GLFWErrorCallback.create((error, description) ->
-    {
-        if (error != GLFW.GLFW_FORMAT_UNAVAILABLE)
-        {
-            clipboardErrorPrint.invoke(error, description);
-        }
-    });
 
     public static long getWindow()
     {
-        return Minecraft.getInstance().getWindow().getWindow();
+        return Minecraft.getInstance().getWindow().handle();
     }
 
     public static void setVerticalScroll(int scroll)
@@ -54,47 +43,36 @@ public class Window
 
     public static boolean isMouseButtonPressed(int mouse)
     {
-        return GLFW.glfwGetMouseButton(getWindow(), mouse) == GLFW.GLFW_PRESS;
+        int button = BBSInput.toNativeMouseButton(mouse);
+
+        return button != 0 && (SDLMouse.SDL_GetMouseState(null, null) & (1 << (button - 1))) != 0;
     }
 
     public static boolean isCtrlPressed()
     {
-        return Screen.hasControlDown();
+        return (SDLKeyboard.SDL_GetModState() & InputQuirks.EDIT_SHORTCUT_KEY_MODIFIER) != 0;
     }
 
     public static boolean isShiftPressed()
     {
-        return Screen.hasShiftDown();
+        return (SDLKeyboard.SDL_GetModState() & InputConstants.MOD_SHIFT) != 0;
     }
 
     public static boolean isAltPressed()
     {
-        return Screen.hasAltDown();
+        return (SDLKeyboard.SDL_GetModState() & InputConstants.MOD_ALT) != 0;
     }
 
     public static boolean isKeyPressed(int key)
     {
-        return InputConstants.isKeyDown(getWindow(), key);
+        int scancode = BBSInput.toNativeKey(key);
+
+        return scancode != 0 && InputConstants.isKeyDown(scancode);
     }
 
     public static String getClipboard()
     {
-        GLFWErrorCallback previous = GLFW.glfwSetErrorCallback(clipboardErrorCallback);
-
-        try
-        {
-            String string = GLFW.glfwGetClipboardString(getWindow());
-
-            return string == null ? "" : string;
-        }
-        catch (Exception e)
-        {}
-        finally
-        {
-            GLFW.glfwSetErrorCallback(previous);
-        }
-
-        return "";
+        return Minecraft.getInstance().keyboardHandler.getClipboard();
     }
 
     public static MapType getClipboardMap()
@@ -119,23 +97,7 @@ public class Window
 
     public static void setClipboard(String string)
     {
-        if (string.length() > 1024)
-        {
-            byte[] bytes = string.getBytes(StandardCharsets.UTF_8);
-            ByteBuffer buffer = MemoryUtil.memAlloc(bytes.length + 1);
-
-            buffer.put(bytes);
-            buffer.put((byte) 0);
-            buffer.flip();
-
-            GLFW.glfwSetClipboardString(getWindow(), buffer);
-
-            MemoryUtil.memFree(buffer);
-        }
-        else
-        {
-            GLFW.glfwSetClipboardString(getWindow(), string);
-        }
+        Minecraft.getInstance().keyboardHandler.setClipboard(string);
     }
 
     public static void setClipboard(BaseType data)
@@ -162,33 +124,48 @@ public class Window
 
     public static void moveCursor(int x, int y)
     {
-        GLFW.glfwSetCursorPos(getWindow(), x, y);
+        SDLMouse.SDL_WarpMouseInWindow(getWindow(), x, y);
+    }
+
+    public static double getCursorX()
+    {
+        try (MemoryStack stack = MemoryStack.stackPush())
+        {
+            FloatBuffer x = stack.mallocFloat(1);
+
+            SDLMouse.SDL_GetMouseState(x, null);
+
+            return x.get(0);
+        }
+    }
+
+    public static void setCursorDisabled(boolean disabled)
+    {
+        SDLMouse.SDL_SetWindowRelativeMouseMode(getWindow(), disabled);
     }
 
     public static void setStandardCursor(int shape)
     {
-        long window = getWindow();
-
-        if (GLFW.glfwGetInputMode(window, GLFW.GLFW_CURSOR) == GLFW.GLFW_CURSOR_DISABLED)
-        {
-            currentCursorShape = -1;
-
-            return;
-        }
-
-        if (currentCursorShape == shape)
+        if (SDLMouse.SDL_GetWindowRelativeMouseMode(getWindow()))
         {
             return;
         }
 
-        long cursor = standardCursors.computeIfAbsent(shape, GLFW::glfwCreateStandardCursor);
+        CursorType cursor = switch (shape)
+        {
+            case BBSInput.IBEAM_CURSOR -> CursorTypes.IBEAM;
+            case BBSInput.CROSSHAIR_CURSOR -> CursorTypes.CROSSHAIR;
+            case BBSInput.HAND_CURSOR -> CursorTypes.POINTING_HAND;
+            case BBSInput.HRESIZE_CURSOR -> CursorTypes.RESIZE_EW;
+            case BBSInput.VRESIZE_CURSOR -> CursorTypes.RESIZE_NS;
+            default -> CursorTypes.ARROW;
+        };
 
-        GLFW.glfwSetCursor(window, cursor);
-        currentCursorShape = shape;
+        Minecraft.getInstance().getWindow().selectCursor(cursor);
     }
 
     public static void resetCursor()
     {
-        setStandardCursor(GLFW.GLFW_ARROW_CURSOR);
+        setStandardCursor(BBSInput.ARROW_CURSOR);
     }
 }

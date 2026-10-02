@@ -10,7 +10,7 @@ import mchorse.bbs_mod.ui.utils.Scroll;
 import mchorse.bbs_mod.ui.utils.keys.KeyCodes;
 import mchorse.bbs_mod.utils.Pair;
 import mchorse.bbs_mod.utils.colors.Colors;
-import org.lwjgl.glfw.GLFW;
+import mchorse.bbs_mod.graphics.window.BBSInput;
 
 import java.util.ArrayList;
 import java.util.Collection;
@@ -834,7 +834,7 @@ public abstract class UIList <T> extends UIElement
             return true;
         }
 
-        if (context.isPressed(GLFW.GLFW_KEY_ENTER))
+        if (context.isPressed(BBSInput.KEY_ENTER))
         {
             return this.keyNavigateEnter();
         }
@@ -850,19 +850,19 @@ public abstract class UIList <T> extends UIElement
      */
     public boolean navigateArrows(UIContext context)
     {
-        if (context.isHeld(GLFW.GLFW_KEY_UP))
+        if (context.isHeld(BBSInput.KEY_UP))
         {
             return this.moveSelection(0, -1, Window.isShiftPressed());
         }
-        else if (context.isHeld(GLFW.GLFW_KEY_DOWN))
+        else if (context.isHeld(BBSInput.KEY_DOWN))
         {
             return this.moveSelection(0, 1, Window.isShiftPressed());
         }
-        else if (this.isGrid() && context.isHeld(GLFW.GLFW_KEY_LEFT))
+        else if (this.isGrid() && context.isHeld(BBSInput.KEY_LEFT))
         {
             return this.moveSelection(-1, 0, false);
         }
-        else if (this.isGrid() && context.isHeld(GLFW.GLFW_KEY_RIGHT))
+        else if (this.isGrid() && context.isHeld(BBSInput.KEY_RIGHT))
         {
             return this.moveSelection(1, 0, false);
         }

@@ -5,7 +5,8 @@ import com.mojang.blaze3d.vertex.BufferBuilder;
 import com.mojang.blaze3d.vertex.DefaultVertexFormat;
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.Tesselator;
-import com.mojang.blaze3d.vertex.VertexFormat;
+import com.mojang.renderpearl.api.vertex.VertexFormat;
+import com.mojang.renderpearl.api.pipeline.PrimitiveTopology;
 import mchorse.bbs_mod.BBSModClient;
 import mchorse.bbs_mod.BBSSettings;
 import mchorse.bbs_mod.camera.Camera;
@@ -79,7 +80,7 @@ public class TrailFormRenderer extends FormRenderer<TrailForm> implements ITicka
 
             BufferBuilder builder = Tesselator.getInstance().getBuilder();
 
-            builder.begin(VertexFormat.Mode.TRIANGLES, DefaultVertexFormat.POSITION_COLOR);
+            builder.begin(PrimitiveTopology.TRIANGLES, DefaultVertexFormat.POSITION_COLOR);
 
             Draw.fillBox(builder, stack, -outlineOffset, -outlineSize, -outlineOffset, outlineOffset, outlineSize, outlineOffset, 0, 0, 0);
             Draw.fillBox(builder, stack, -axisOffset, -axisSize, -axisOffset, axisOffset, axisSize, axisOffset, 0, 1, 0);
@@ -172,7 +173,7 @@ public class TrailFormRenderer extends FormRenderer<TrailForm> implements ITicka
         m.set(camInverse);
         m.invert();
 
-        builder.begin(VertexFormat.Mode.QUADS, DefaultVertexFormat.POSITION_TEX);
+        builder.begin(PrimitiveTopology.QUADS, DefaultVertexFormat.POSITION_TEX);
 
         for (it = trails.iterator(); it.hasNext(); last = trail)
         {
@@ -200,30 +201,30 @@ public class TrailFormRenderer extends FormRenderer<TrailForm> implements ITicka
                     float u1 = trail.tick / length;
                     float u2 = last.tick / length;
 
-                    builder.vertex(m, (float) x1, (float) y1, (float) z1).uv(u1, 0F).endVertex();
-                    builder.vertex(m, (float) x2, (float) y2, (float) z2).uv(u1, 1F).endVertex();
-                    builder.vertex(m, (float) x3, (float) y3, (float) z3).uv(u2, 1F).endVertex();
-                    builder.vertex(m, (float) x4, (float) y4, (float) z4).uv(u2, 0F).endVertex();
+                    builder.addVertex(m, (float) x1, (float) y1, (float) z1).setUv(u1, 0F);
+                    builder.addVertex(m, (float) x2, (float) y2, (float) z2).setUv(u1, 1F);
+                    builder.addVertex(m, (float) x3, (float) y3, (float) z3).setUv(u2, 1F);
+                    builder.addVertex(m, (float) x4, (float) y4, (float) z4).setUv(u2, 0F);
                     /* Other side */
-                    builder.vertex(m, (float) x4, (float) y4, (float) z4).uv(u2, 0F).endVertex();
-                    builder.vertex(m, (float) x3, (float) y3, (float) z3).uv(u2, 1F).endVertex();
-                    builder.vertex(m, (float) x2, (float) y2, (float) z2).uv(u1, 1F).endVertex();
-                    builder.vertex(m, (float) x1, (float) y1, (float) z1).uv(u1, 0F).endVertex();
+                    builder.addVertex(m, (float) x4, (float) y4, (float) z4).setUv(u2, 0F);
+                    builder.addVertex(m, (float) x3, (float) y3, (float) z3).setUv(u2, 1F);
+                    builder.addVertex(m, (float) x2, (float) y2, (float) z2).setUv(u1, 1F);
+                    builder.addVertex(m, (float) x1, (float) y1, (float) z1).setUv(u1, 0F);
                 }
                 else
                 {
                     float u1 = (current - trail.tick) / length;
                     float u2 = (current - last.tick) / length;
 
-                    builder.vertex(m, (float) x1, (float) y1, (float) z1).uv(u1, 0F).endVertex();
-                    builder.vertex(m, (float) x2, (float) y2, (float) z2).uv(u1, 1F).endVertex();
-                    builder.vertex(m, (float) x3, (float) y3, (float) z3).uv(u2, 1F).endVertex();
-                    builder.vertex(m, (float) x4, (float) y4, (float) z4).uv(u2, 0F).endVertex();
+                    builder.addVertex(m, (float) x1, (float) y1, (float) z1).setUv(u1, 0F);
+                    builder.addVertex(m, (float) x2, (float) y2, (float) z2).setUv(u1, 1F);
+                    builder.addVertex(m, (float) x3, (float) y3, (float) z3).setUv(u2, 1F);
+                    builder.addVertex(m, (float) x4, (float) y4, (float) z4).setUv(u2, 0F);
                     /* Other side */
-                    builder.vertex(m, (float) x4, (float) y4, (float) z4).uv(u2, 0F).endVertex();
-                    builder.vertex(m, (float) x3, (float) y3, (float) z3).uv(u2, 1F).endVertex();
-                    builder.vertex(m, (float) x2, (float) y2, (float) z2).uv(u1, 1F).endVertex();
-                    builder.vertex(m, (float) x1, (float) y1, (float) z1).uv(u1, 0F).endVertex();
+                    builder.addVertex(m, (float) x4, (float) y4, (float) z4).setUv(u2, 0F);
+                    builder.addVertex(m, (float) x3, (float) y3, (float) z3).setUv(u2, 1F);
+                    builder.addVertex(m, (float) x2, (float) y2, (float) z2).setUv(u1, 1F);
+                    builder.addVertex(m, (float) x1, (float) y1, (float) z1).setUv(u1, 0F);
                 }
             }
             else

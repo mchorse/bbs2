@@ -5,21 +5,21 @@ import mchorse.bbs_mod.BBSSettings;
 import mchorse.bbs_mod.client.BBSRendering;
 import mchorse.bbs_mod.utils.ChunkRecordingSync;
 import mchorse.bbs_mod.utils.VideoRecorder;
-import net.minecraft.client.Timer;
+import net.minecraft.client.DeltaTracker;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Shadow;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 
-@Mixin(Timer.class)
+@Mixin(DeltaTracker.Timer.class)
 public class RenderTickCounterMixin
 {
     @Shadow
-    public float partialTick;
+    private float deltaTickResidual;
 
     @Shadow
-    public float tickDelta;
+    private float deltaTicks;
 
     @Shadow
     private long lastMs;
@@ -28,7 +28,7 @@ public class RenderTickCounterMixin
 
     private long lastFrameTime;
 
-    @Inject(method = "advanceTime", at = @At("HEAD"), cancellable = true)
+    @Inject(method = "advanceGameTime", at = @At("HEAD"), cancellable = true)
     public void onBeginRenderTick(long timeMillis, CallbackInfoReturnable<Integer> info)
     {
         VideoRecorder videoRecorder = BBSModClient.getVideoRecorder();
@@ -37,7 +37,7 @@ public class RenderTickCounterMixin
         {
             if (videoRecorder.getCounter() == 0)
             {
-                this.partialTick = 0;
+                this.deltaTickResidual = 0;
             }
 
             if (this.heldFrames == 0)
@@ -62,13 +62,13 @@ public class RenderTickCounterMixin
                     this.lastFrameTime = timeMillis;
                 }
 
-                this.tickDelta = 20F / (float) BBSRendering.getVideoFrameRate();
+                this.deltaTicks = 20F / (float) BBSRendering.getVideoFrameRate();
                 this.lastMs = timeMillis;
-                this.partialTick += this.tickDelta;
+                this.deltaTickResidual += this.deltaTicks;
 
-                int i = (int) this.partialTick;
+                int i = (int) this.deltaTickResidual;
 
-                this.partialTick -= (float) i;
+                this.deltaTickResidual -= (float) i;
 
                 videoRecorder.serverTicks += i;
 

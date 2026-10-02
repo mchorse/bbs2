@@ -1,10 +1,10 @@
 package mchorse.bbs_mod.ui.film;
 
-import com.mojang.blaze3d.platform.InputConstants;
+import mchorse.bbs_mod.graphics.window.Window;
 import mchorse.bbs_mod.ui.framework.UIContext;
 import mchorse.bbs_mod.ui.utils.keys.KeyAction;
 import net.minecraft.client.Minecraft;
-import org.lwjgl.glfw.GLFW;
+import mchorse.bbs_mod.graphics.window.BBSInput;
 
 /**
  * Tracks whether the user is actively editing (not AFK) for the film's {@code time_spent_active} counter.
@@ -40,12 +40,12 @@ public final class FilmEditorUserActivity
      */
     public boolean shouldAccumulateActiveTime(Minecraft mc, UIContext context, long nowMs)
     {
-        if (!mc.isWindowActive() || mc.isPaused())
+        if (!mc.getWindow().isFocused() || mc.isPaused())
         {
             return false;
         }
 
-        if (this.detectActivity(mc, context))
+        if (this.detectActivity(context))
         {
             this.lastActivityMs = nowMs;
         }
@@ -53,7 +53,7 @@ public final class FilmEditorUserActivity
         return nowMs - this.lastActivityMs < AFK_IDLE_MS;
     }
 
-    private boolean detectActivity(Minecraft mc, UIContext context)
+    private boolean detectActivity(UIContext context)
     {
         if (context.mouseX != this.lastMouseX || context.mouseY != this.lastMouseY)
         {
@@ -67,41 +67,24 @@ public final class FilmEditorUserActivity
             return true;
         }
 
-        long handle = mc.getWindow().getWindow();
-
-        for (int b = 0; b <= GLFW.GLFW_MOUSE_BUTTON_LAST; b++)
+        for (int b = 0; b <= BBSInput.MOUSE_BUTTON_LAST; b++)
         {
-            if (GLFW.glfwGetMouseButton(handle, b) == GLFW.GLFW_PRESS)
+            if (Window.isMouseButtonPressed(b))
             {
                 return true;
             }
         }
 
-        if (context.getKeyAction() != KeyAction.RELEASED && context.getKeyCode() != GLFW.GLFW_KEY_UNKNOWN)
+        if (context.getKeyAction() != KeyAction.RELEASED && context.getKeyCode() != BBSInput.KEY_UNKNOWN)
         {
             return true;
         }
 
-        for (int key = GLFW.GLFW_KEY_SPACE; key <= GLFW.GLFW_KEY_LAST; key++)
+        for (int key = BBSInput.KEY_SPACE; key <= BBSInput.KEY_LAST; key++)
         {
-            if (key == GLFW.GLFW_KEY_UNKNOWN)
+            if (Window.isKeyPressed(key))
             {
-                continue;
-            }
-
-            try
-            {
-                if (InputConstants.isKeyDown(handle, key))
-                {
-                    return true;
-                }
-            }
-            catch (IndexOutOfBoundsException ignored)
-            {
-                /* PojavLauncher (Android) uses a GLFW implementation with a smaller
-                   key-state buffer than GLFW_KEY_LAST; once an index is out of range,
-                   all higher key codes will fail too, so stop polling. */
-                break;
+                return true;
             }
         }
 

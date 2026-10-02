@@ -1,9 +1,8 @@
 package mchorse.bbs_mod.forms;
 
-import mchorse.bbs_mod.forms.renderers.utils.RecolorVertexConsumer;
 import mchorse.bbs_mod.graphics.RenderStates;
 import net.minecraft.client.renderer.MultiBufferSource;
-import net.minecraft.client.renderer.RenderType;
+import net.minecraft.client.renderer.rendertype.RenderType;
 import com.mojang.blaze3d.vertex.BufferBuilder;
 import com.mojang.blaze3d.vertex.VertexConsumer;
 import java.util.Map;
@@ -44,10 +43,6 @@ public class CustomVertexConsumerProvider extends MultiBufferSource.BufferSource
     {
         this.substitute = substitute;
 
-        if (this.substitute == null)
-        {
-            RecolorVertexConsumer.newColor = null;
-        }
     }
 
     public void setUI(boolean ui)

@@ -1,7 +1,7 @@
 package mchorse.bbs_mod.graphics;
 
 import com.mojang.blaze3d.pipeline.RenderTarget;
-import com.mojang.blaze3d.platform.GlConst;
+import com.mojang.renderpearl.backend.opengl.GlConst;
 import com.mojang.logging.LogUtils;
 import mchorse.bbs_mod.utils.MathUtils;
 import net.minecraft.client.Minecraft;

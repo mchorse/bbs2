@@ -5,7 +5,8 @@ import com.mojang.blaze3d.vertex.BufferBuilder;
 import com.mojang.blaze3d.vertex.DefaultVertexFormat;
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.Tesselator;
-import com.mojang.blaze3d.vertex.VertexFormat;
+import com.mojang.renderpearl.api.vertex.VertexFormat;
+import com.mojang.renderpearl.api.pipeline.PrimitiveTopology;
 import com.mojang.math.Axis;
 import mchorse.bbs_mod.BBSModClient;
 import mchorse.bbs_mod.bobj.BOBJBone;
@@ -360,7 +361,7 @@ public class ModelInstance implements IModelInstance
 
                 BufferBuilder builder = Tesselator.getInstance().getBuilder();
 
-                builder.begin(VertexFormat.Mode.TRIANGLES, DefaultVertexFormat.NEW_ENTITY);
+                builder.begin(PrimitiveTopology.TRIANGLES, DefaultVertexFormat.ENTITY);
                 CubicRenderer.processRenderModel(renderProcessor, builder, stack, model);
                 Draw.drawBuffer(builder);
             }
@@ -372,7 +373,7 @@ public class ModelInstance implements IModelInstance
             if (!vaos.isEmpty())
             {
                 stack.pushPose();
-                stack.mulPose(Axis.YP.rotationDegrees(180F));
+                stack.rotate(Axis.YP.rotationDegrees(180F));
 
                 model.getArmature().setupMatrices();
 

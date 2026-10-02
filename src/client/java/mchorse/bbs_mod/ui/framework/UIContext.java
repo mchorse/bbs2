@@ -1,5 +1,6 @@
 package mchorse.bbs_mod.ui.framework;
 
+import com.mojang.blaze3d.platform.TextInputManager;
 import mchorse.bbs_mod.graphics.window.Window;
 import mchorse.bbs_mod.l10n.keys.IKey;
 import mchorse.bbs_mod.ui.framework.elements.IFocusedUIElement;
@@ -20,7 +21,8 @@ import mchorse.bbs_mod.ui.utils.keys.KeyAction;
 import mchorse.bbs_mod.ui.utils.keys.KeyCombo;
 import mchorse.bbs_mod.utils.MathUtils;
 import mchorse.bbs_mod.utils.colors.Colors;
-import org.lwjgl.glfw.GLFW;
+import mchorse.bbs_mod.graphics.window.BBSInput;
+import net.minecraft.client.Minecraft;
 
 import java.util.List;
 import java.util.function.Consumer;
@@ -59,13 +61,13 @@ public class UIContext implements IViewportStack
     private int scanCode;
     private KeyAction keyAction = KeyAction.RELEASED;
 
-    private char inputCharacter;
+    private int inputCharacter;
     private int keybindTypedKey = -1;
 
     /* Render states */
     private float transition;
     private long tick;
-    private int cursorShape = GLFW.GLFW_ARROW_CURSOR;
+    private int cursorShape = BBSInput.ARROW_CURSOR;
 
     public UIViewportStack viewportStack = new UIViewportStack();
 
@@ -170,7 +172,7 @@ public class UIContext implements IViewportStack
         return this.keybindTypedKey != -1;
     }
 
-    public void setKeyTyped(char character)
+    public void setKeyTyped(int character)
     {
         this.inputCharacter = character;
     }
@@ -239,7 +241,7 @@ public class UIContext implements IViewportStack
         return this.keyAction;
     }
 
-    public char getInputCharacter()
+    public int getInputCharacter()
     {
         return this.inputCharacter;
     }
@@ -371,12 +373,13 @@ public class UIContext implements IViewportStack
 
     public void resetCursor()
     {
-        this.cursorShape = GLFW.GLFW_ARROW_CURSOR;
+        this.cursorShape = BBSInput.ARROW_CURSOR;
     }
 
     public void applyCursor()
     {
         Window.setStandardCursor(this.cursorShape);
+        this.updateTextInputFocus();
     }
 
     /* Element focusing */
@@ -420,6 +423,28 @@ public class UIContext implements IViewportStack
                 this.activeElement.selectAll(this);
             }
         }
+
+        this.updateTextInputFocus();
+    }
+
+    public void updateTextInputFocus()
+    {
+        TextInputManager manager = Minecraft.getInstance().textInputManager();
+        boolean acceptsText = UIScreen.getCurrentMenu() == this.menu && this.activeElement != null && this.activeElement.acceptsTextInput();
+
+        manager.onTextInputFocusChange(this, acceptsText);
+
+        if (acceptsText && this.activeElement instanceof UIElement element)
+        {
+            Area area = element.area;
+
+            manager.setTextInputArea(area.x, area.y, area.x + area.w, area.y + area.h);
+        }
+    }
+
+    public void stopTextInput()
+    {
+        Minecraft.getInstance().textInputManager().stopTextInput(this);
     }
 
     private void adjustScroll(UIElement element)

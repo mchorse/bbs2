@@ -5,7 +5,8 @@ import com.mojang.blaze3d.vertex.BufferBuilder;
 import com.mojang.blaze3d.vertex.DefaultVertexFormat;
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.Tesselator;
-import com.mojang.blaze3d.vertex.VertexFormat;
+import com.mojang.renderpearl.api.vertex.VertexFormat;
+import com.mojang.renderpearl.api.pipeline.PrimitiveTopology;
 import mchorse.bbs_mod.client.BBSShaders;
 import mchorse.bbs_mod.forms.CustomVertexConsumerProvider;
 import mchorse.bbs_mod.forms.FormUtilsClient;
@@ -33,12 +34,12 @@ public class LabelFormRenderer extends FormRenderer<LabelForm>
         Matrix4f matrix4f = stack.last().pose();
 
         /* 1 - BR, 2 - BL, 3 - TL, 4 - TR */
-        builder.vertex(matrix4f, x1, y1, z1).color(r, g, b, a).uv(0F, 0F).endVertex();
-        builder.vertex(matrix4f, x2, y2, z2).color(r, g, b, a).uv(0F, 0F).endVertex();
-        builder.vertex(matrix4f, x3, y3, z3).color(r, g, b, a).uv(0F, 0F).endVertex();
-        builder.vertex(matrix4f, x1, y1, z1).color(r, g, b, a).uv(0F, 0F).endVertex();
-        builder.vertex(matrix4f, x3, y3, z3).color(r, g, b, a).uv(0F, 0F).endVertex();
-        builder.vertex(matrix4f, x4, y4, z4).color(r, g, b, a).uv(0F, 0F).endVertex();
+        builder.addVertex(matrix4f, x1, y1, z1).setColor(r, g, b, a).setUv(0F, 0F);
+        builder.addVertex(matrix4f, x2, y2, z2).setColor(r, g, b, a).setUv(0F, 0F);
+        builder.addVertex(matrix4f, x3, y3, z3).setColor(r, g, b, a).setUv(0F, 0F);
+        builder.addVertex(matrix4f, x1, y1, z1).setColor(r, g, b, a).setUv(0F, 0F);
+        builder.addVertex(matrix4f, x3, y3, z3).setColor(r, g, b, a).setUv(0F, 0F);
+        builder.addVertex(matrix4f, x4, y4, z4).setColor(r, g, b, a).setUv(0F, 0F);
     }
 
     public LabelFormRenderer(LabelForm form)
@@ -248,7 +249,7 @@ public class LabelFormRenderer extends FormRenderer<LabelForm>
 
         BufferBuilder builder = Tesselator.getInstance().getBuilder();
 
-        builder.begin(VertexFormat.Mode.TRIANGLES, DefaultVertexFormat.POSITION_COLOR_TEX);
+        builder.begin(PrimitiveTopology.TRIANGLES, DefaultVertexFormat.POSITION_COLOR_TEX);
 
         fillQuad(
             builder, context.stack,

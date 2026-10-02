@@ -5,7 +5,8 @@ import com.mojang.blaze3d.vertex.BufferBuilder;
 import com.mojang.blaze3d.vertex.DefaultVertexFormat;
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.Tesselator;
-import com.mojang.blaze3d.vertex.VertexFormat;
+import com.mojang.renderpearl.api.vertex.VertexFormat;
+import com.mojang.renderpearl.api.pipeline.PrimitiveTopology;
 import com.mojang.math.Axis;
 import mchorse.bbs_mod.cubic.IModel;
 import mchorse.bbs_mod.cubic.model.bobj.BOBJModel;
@@ -80,7 +81,7 @@ public final class ModelIKDebug
 
         if (model instanceof BOBJModel)
         {
-            stack.mulPose(Axis.YP.rotation(MathUtils.PI));
+            stack.rotate(Axis.YP.rotation(MathUtils.PI));
         }
 
         boolean controllersOnly = !editing;
@@ -139,7 +140,7 @@ public final class ModelIKDebug
 
         if (model instanceof BOBJModel)
         {
-            stack.mulPose(Axis.YP.rotation(MathUtils.PI));
+            stack.rotate(Axis.YP.rotation(MathUtils.PI));
         }
 
         for (ModelIKCache.CompiledChain chain : compiled.chains())
@@ -251,7 +252,7 @@ public final class ModelIKDebug
             Matrix4f matrix = stack.last().pose();
 
             BufferBuilder lines = Tesselator.getInstance().getBuilder();
-            lines.begin(VertexFormat.Mode.DEBUG_LINES, DefaultVertexFormat.POSITION_COLOR);
+            lines.begin(PrimitiveTopology.DEBUG_LINES, DefaultVertexFormat.POSITION_COLOR);
 
             for (int i = 0; i < n - 1; i++)
             {
@@ -299,7 +300,7 @@ public final class ModelIKDebug
 
     private static void addLine(BufferBuilder builder, Matrix4f matrix, Vector3f p1, Vector3f p2, float[] col, float a)
     {
-        builder.vertex(matrix, p1.x, p1.y, p1.z).color(col[0], col[1], col[2], a).endVertex();
-        builder.vertex(matrix, p2.x, p2.y, p2.z).color(col[0], col[1], col[2], a).endVertex();
+        builder.addVertex(matrix, p1.x, p1.y, p1.z).setColor(col[0], col[1], col[2], a);
+        builder.addVertex(matrix, p2.x, p2.y, p2.z).setColor(col[0], col[1], col[2], a);
     }
 }

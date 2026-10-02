@@ -58,20 +58,20 @@ public class BBSShaders
         {
             ResourceProvider factory = new ProxyResourceFactory(Minecraft.getInstance().getResourceManager());
 
-            model = new ShaderInstance(factory, "model", DefaultVertexFormat.NEW_ENTITY);
+            model = new ShaderInstance(factory, "model", DefaultVertexFormat.ENTITY);
             multiLink = new ShaderInstance(factory, "multilink", DefaultVertexFormat.POSITION_TEX_COLOR);
             subtitles = new ShaderInstance(factory, "subtitles", DefaultVertexFormat.POSITION_TEX_COLOR);
             selection = new ShaderInstance(factory, "selection", DefaultVertexFormat.POSITION_TEX_COLOR);
             filmColor = new ShaderInstance(factory, "film_color", DefaultVertexFormat.POSITION_TEX);
 
             pickerPreview = new ShaderInstance(factory, "picker_preview", DefaultVertexFormat.POSITION_TEX_COLOR);
-            pickerBillboard = new ShaderInstance(factory, "picker_billboard", DefaultVertexFormat.NEW_ENTITY);
+            pickerBillboard = new ShaderInstance(factory, "picker_billboard", DefaultVertexFormat.ENTITY);
             pickerBillboardNoShading = new ShaderInstance(factory, "picker_billboard_no_shading", DefaultVertexFormat.POSITION_TEX_LIGHTMAP_COLOR);
             pickerParticles = new ShaderInstance(factory, "picker_particles", DefaultVertexFormat.POSITION_COLOR_TEX_LIGHTMAP);
-            pickerModels = new ShaderInstance(factory, "picker_models", DefaultVertexFormat.NEW_ENTITY);
+            pickerModels = new ShaderInstance(factory, "picker_models", DefaultVertexFormat.ENTITY);
             pickerBlock = new ShaderInstance(factory, "picker_block", DefaultVertexFormat.BLOCK);
-            textureModelPick = new ShaderInstance(factory, "texture_model_pick", DefaultVertexFormat.NEW_ENTITY);
-            textureModelBrush = new ShaderInstance(factory, "texture_model_brush", DefaultVertexFormat.NEW_ENTITY);
+            textureModelPick = new ShaderInstance(factory, "texture_model_pick", DefaultVertexFormat.ENTITY);
+            textureModelBrush = new ShaderInstance(factory, "texture_model_brush", DefaultVertexFormat.ENTITY);
         }
         catch (IOException e)
         {

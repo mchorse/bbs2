@@ -6,7 +6,8 @@ import com.mojang.blaze3d.vertex.BufferUploader;
 import com.mojang.blaze3d.vertex.DefaultVertexFormat;
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.Tesselator;
-import com.mojang.blaze3d.vertex.VertexFormat;
+import com.mojang.renderpearl.api.vertex.VertexFormat;
+import com.mojang.renderpearl.api.pipeline.PrimitiveTopology;
 import mchorse.bbs_mod.BBSSettings;
 import mchorse.bbs_mod.camera.data.Angle;
 import mchorse.bbs_mod.utils.Axis;
@@ -47,7 +48,7 @@ public class Draw
         BufferBuilder builder = Tesselator.getInstance().getBuilder();
         RenderSystem.setShader(GameRenderer::getPositionColorShader);
 
-        builder.begin(VertexFormat.Mode.TRIANGLES, DefaultVertexFormat.POSITION_COLOR);
+        builder.begin(PrimitiveTopology.TRIANGLES, DefaultVertexFormat.POSITION_COLOR);
 
         /* Pillars: fillBox(builder, -t, -t, -t, t, t, t, r, g, b, a); */
         fillBox(builder, stack, -t, -t, -t, t, t + fh, t, r, g, b, a);
@@ -76,12 +77,12 @@ public class Draw
         Matrix4f matrix4f = stack.last().pose();
 
         /* 1 - BR, 2 - BL, 3 - TL, 4 - TR */
-        builder.vertex(matrix4f, x1, y1, z1).color(r, g, b, a).endVertex();
-        builder.vertex(matrix4f, x2, y2, z2).color(r, g, b, a).endVertex();
-        builder.vertex(matrix4f, x3, y3, z3).color(r, g, b, a).endVertex();
-        builder.vertex(matrix4f, x1, y1, z1).color(r, g, b, a).endVertex();
-        builder.vertex(matrix4f, x3, y3, z3).color(r, g, b, a).endVertex();
-        builder.vertex(matrix4f, x4, y4, z4).color(r, g, b, a).endVertex();
+        builder.addVertex(matrix4f, x1, y1, z1).setColor(r, g, b, a);
+        builder.addVertex(matrix4f, x2, y2, z2).setColor(r, g, b, a);
+        builder.addVertex(matrix4f, x3, y3, z3).setColor(r, g, b, a);
+        builder.addVertex(matrix4f, x1, y1, z1).setColor(r, g, b, a);
+        builder.addVertex(matrix4f, x3, y3, z3).setColor(r, g, b, a);
+        builder.addVertex(matrix4f, x4, y4, z4).setColor(r, g, b, a);
     }
 
     public static void fillBoxTo(BufferBuilder builder, PoseStack stack, float x1, float y1, float z1, float x2, float y2, float z2, float thickness, float r, float g, float b, float a)
@@ -95,8 +96,8 @@ public class Draw
         stack.pushPose();
 
         stack.translate(x1, y1, z1);
-        stack.mulPose(com.mojang.math.Axis.YP.rotationDegrees(angle.yaw));
-        stack.mulPose(com.mojang.math.Axis.XP.rotationDegrees(angle.pitch));
+        stack.rotate(com.mojang.math.Axis.YP.rotationDegrees(angle.yaw));
+        stack.rotate(com.mojang.math.Axis.XP.rotationDegrees(angle.pitch));
 
         fillBox(builder, stack, -thickness / 2, -thickness / 2, 0, thickness / 2, thickness / 2, (float) distance, r, g, b, a);
 
@@ -145,7 +146,7 @@ public class Draw
 
         BufferBuilder builder = Tesselator.getInstance().getBuilder();
 
-        builder.begin(VertexFormat.Mode.TRIANGLES, DefaultVertexFormat.POSITION_COLOR);
+        builder.begin(PrimitiveTopology.TRIANGLES, DefaultVertexFormat.POSITION_COLOR);
 
         fillBox(builder, stack, 0, -axisOffset, -axisOffset, axisSize, axisOffset, axisOffset, Colors.RED);
         fillBox(builder, stack, -axisOffset, 0, -axisOffset, axisOffset, axisSize, axisOffset, Colors.GREEN);
@@ -177,8 +178,8 @@ public class Draw
 
         stack.pushPose();
 
-        if (axis == Axis.X) stack.mulPose(com.mojang.math.Axis.ZP.rotation(MathUtils.PI / 2F));
-        if (axis == Axis.Z) stack.mulPose(com.mojang.math.Axis.XP.rotation(MathUtils.PI / 2F));
+        if (axis == Axis.X) stack.rotate(com.mojang.math.Axis.ZP.rotation(MathUtils.PI / 2F));
+        if (axis == Axis.Z) stack.rotate(com.mojang.math.Axis.XP.rotation(MathUtils.PI / 2F));
 
         float tubeR = thickness * 0.5F;
         Matrix4f mat = stack.last().pose();
@@ -217,13 +218,13 @@ public class Draw
                 float z22 = (float) (cos22 * Math.sin(u2));
                 float y22 = (float) (tubeR2 * Math.sin(v2));
 
-                builder.vertex(mat, x11, y11, z11).color(r, g, b, 1F).endVertex();
-                builder.vertex(mat, x12, y12, z12).color(r, g, b, 1F).endVertex();
-                builder.vertex(mat, x22, y22, z22).color(r, g, b, 1F).endVertex();
+                builder.addVertex(mat, x11, y11, z11).setColor(r, g, b, 1F);
+                builder.addVertex(mat, x12, y12, z12).setColor(r, g, b, 1F);
+                builder.addVertex(mat, x22, y22, z22).setColor(r, g, b, 1F);
 
-                builder.vertex(mat, x11, y11, z11).color(r, g, b, 1F).endVertex();
-                builder.vertex(mat, x22, y22, z22).color(r, g, b, 1F).endVertex();
-                builder.vertex(mat, x21, y21, z21).color(r, g, b, 1F).endVertex();
+                builder.addVertex(mat, x11, y11, z11).setColor(r, g, b, 1F);
+                builder.addVertex(mat, x22, y22, z22).setColor(r, g, b, 1F);
+                builder.addVertex(mat, x21, y21, z21).setColor(r, g, b, 1F);
             }
         }
 
@@ -257,13 +258,13 @@ public class Draw
                 float x3 = (float) Math.cos(2 * Math.PI * (j + 1) * constS) * (float) Math.sin(Math.PI * i * constR);
                 float z3 = (float) Math.sin(2 * Math.PI * (j + 1) * constS) * (float) Math.sin(Math.PI * i * constR);
                 
-                builder.vertex(mat, x0 * radius, y0 * radius, z0 * radius).color(r, g, b, a).endVertex();
-                builder.vertex(mat, x1 * radius, y1 * radius, z1 * radius).color(r, g, b, a).endVertex();
-                builder.vertex(mat, x2 * radius, y2 * radius, z2 * radius).color(r, g, b, a).endVertex();
+                builder.addVertex(mat, x0 * radius, y0 * radius, z0 * radius).setColor(r, g, b, a);
+                builder.addVertex(mat, x1 * radius, y1 * radius, z1 * radius).setColor(r, g, b, a);
+                builder.addVertex(mat, x2 * radius, y2 * radius, z2 * radius).setColor(r, g, b, a);
                 
-                builder.vertex(mat, x0 * radius, y0 * radius, z0 * radius).color(r, g, b, a).endVertex();
-                builder.vertex(mat, x2 * radius, y2 * radius, z2 * radius).color(r, g, b, a).endVertex();
-                builder.vertex(mat, x3 * radius, y3 * radius, z3 * radius).color(r, g, b, a).endVertex();
+                builder.addVertex(mat, x0 * radius, y0 * radius, z0 * radius).setColor(r, g, b, a);
+                builder.addVertex(mat, x2 * radius, y2 * radius, z2 * radius).setColor(r, g, b, a);
+                builder.addVertex(mat, x3 * radius, y3 * radius, z3 * radius).setColor(r, g, b, a);
             }
         }
     }

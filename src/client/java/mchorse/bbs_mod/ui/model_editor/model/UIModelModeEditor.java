@@ -29,7 +29,7 @@ import mchorse.bbs_mod.ui.utils.icons.Icons;
 import mchorse.bbs_mod.utils.Direction;
 import mchorse.bbs_mod.utils.MathUtils;
 import org.joml.Vector3f;
-import org.lwjgl.glfw.GLFW;
+import mchorse.bbs_mod.graphics.window.BBSInput;
 public class UIModelModeEditor extends UIScrollView implements IModelEditor
 {
     /**
@@ -128,7 +128,7 @@ public class UIModelModeEditor extends UIScrollView implements IModelEditor
             this.uvSidebar.w(w);
             editor.resize();
         });
-        this.uvDraggable.cursors(GLFW.GLFW_HRESIZE_CURSOR, GLFW.GLFW_HRESIZE_CURSOR);
+        this.uvDraggable.cursors(BBSInput.HRESIZE_CURSOR, BBSInput.HRESIZE_CURSOR);
         this.uvDraggable.relative(this.uvSidebar).x(0F).y(0.5F).w(6).h(40).anchor(0.5F, 0.5F);
         this.uvDraggable.setVisible(false);
     }

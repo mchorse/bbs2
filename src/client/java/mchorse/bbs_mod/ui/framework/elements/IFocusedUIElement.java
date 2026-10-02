@@ -4,6 +4,11 @@ import mchorse.bbs_mod.ui.framework.UIContext;
 
 public interface IFocusedUIElement
 {
+    public default boolean acceptsTextInput()
+    {
+        return false;
+    }
+
     public boolean isFocused();
 
     public void focus(UIContext context);

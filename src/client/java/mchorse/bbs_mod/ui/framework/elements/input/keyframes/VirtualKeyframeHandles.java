@@ -12,8 +12,9 @@ import mchorse.bbs_mod.utils.colors.Colors;
 import mchorse.bbs_mod.utils.keyframes.Keyframe;
 import mchorse.bbs_mod.utils.keyframes.VirtualKeyframes;
 import org.joml.Matrix4f;
-import org.lwjgl.glfw.GLFW;
-import com.mojang.blaze3d.vertex.VertexFormat;
+import mchorse.bbs_mod.graphics.window.BBSInput;
+import com.mojang.renderpearl.api.vertex.VertexFormat;
+import com.mojang.renderpearl.api.pipeline.PrimitiveTopology;
 import java.util.ArrayList;
 import java.util.List;
 
@@ -263,7 +264,7 @@ public class VirtualKeyframeHandles
         Handle hovered = context.hasContextMenu() ? null : this.find(context, handles);
         Matrix4f matrix = context.batcher.getMatrix();
 
-        context.batcher.clippedColorBatch(area.x, rulerBottom, area.w, area.ey() - rulerBottom, context, VertexFormat.Mode.QUADS, builder ->
+        context.batcher.clippedColorBatch(area.x, rulerBottom, area.w, area.ey() - rulerBottom, context, PrimitiveTopology.QUADS, builder ->
         {
             for (Handle handle : handles)
             {
@@ -276,7 +277,7 @@ public class VirtualKeyframeHandles
             }
         });
 
-        if (hovered != null || this.isDragging()) context.requestCursor(GLFW.GLFW_HRESIZE_CURSOR);
+        if (hovered != null || this.isDragging()) context.requestCursor(BBSInput.HRESIZE_CURSOR);
 
         if (this.isDragging() && this.moved)
         {

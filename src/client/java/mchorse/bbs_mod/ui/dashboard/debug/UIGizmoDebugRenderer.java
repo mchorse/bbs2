@@ -26,7 +26,7 @@ import mchorse.bbs_mod.utils.Pair;
 import mchorse.bbs_mod.utils.colors.Colors;
 import mchorse.bbs_mod.utils.pose.Transform;
 import net.minecraft.client.Minecraft;
-import net.minecraft.client.renderer.LightTexture;
+import net.minecraft.util.LightCoordsUtil;
 import net.minecraft.client.renderer.ShaderInstance;
 import net.minecraft.client.renderer.texture.OverlayTexture;
 import net.minecraft.world.level.block.Blocks;
@@ -269,7 +269,7 @@ public class UIGizmoDebugRenderer extends UIModelRenderer implements GizmoViewpo
             state,
             stack,
             consumers,
-            picking ? 0 : LightTexture.FULL_BLOCK,
+            picking ? 0 : LightCoordsUtil.pack(15, 0),
             OverlayTexture.NO_OVERLAY
         );
         consumers.endBatch();

@@ -26,7 +26,7 @@ import mchorse.bbs_mod.utils.MathUtils;
 import mchorse.bbs_mod.utils.colors.Color;
 import mchorse.bbs_mod.utils.pose.Transform;
 import org.joml.Vector3f;
-import org.lwjgl.glfw.GLFW;
+import mchorse.bbs_mod.graphics.window.BBSInput;
 
 import java.util.HashMap;
 import java.util.Map;
@@ -69,7 +69,7 @@ public abstract class UIFormPanel <T extends Form> extends UIElement
             widths.put(this.getClass(), w);
             this.draggable.resize();
         });
-        this.draggable.cursors(GLFW.GLFW_HRESIZE_CURSOR, GLFW.GLFW_HRESIZE_CURSOR);
+        this.draggable.cursors(BBSInput.HRESIZE_CURSOR, BBSInput.HRESIZE_CURSOR);
 
         this.draggable.relative(this.options).x(0F).y(0.5F).w(6).h(40).anchor(0.5F, 0.5F);
 

@@ -18,7 +18,7 @@ import mchorse.bbs_mod.ui.Keys;
 import mchorse.bbs_mod.ui.UIKeys;
 import mchorse.bbs_mod.ui.forms.editors.utils.UIFormRenderer;
 import mchorse.bbs_mod.ui.framework.UIContext;
-import net.minecraft.client.renderer.LightTexture;
+import net.minecraft.util.LightCoordsUtil;
 import net.minecraft.client.renderer.ShaderInstance;
 import net.minecraft.client.renderer.texture.OverlayTexture;
 import org.joml.Matrix3f;
@@ -202,7 +202,7 @@ public class UIModelPaintRenderer extends UIFormRenderer
         PoseStack stack = new PoseStack();
         stack.last().pose().set(this.viewMatrix);
         stack.last().normal().set(this.normalMatrix);
-        FormRenderingContext context = new FormRenderingContext().set(FormRenderType.PREVIEW, this.entity, stack, LightTexture.pack(15, 15), OverlayTexture.NO_OVERLAY, this.transition).camera(this.camera).modelRenderer().modelPass(new PaintPass(shader, preview));
+        FormRenderingContext context = new FormRenderingContext().set(FormRenderType.PREVIEW, this.entity, stack, LightCoordsUtil.pack(15, 15), OverlayTexture.NO_OVERLAY, this.transition).camera(this.camera).modelRenderer().modelPass(new PaintPass(shader, preview));
         FormUtilsClient.render(this.form, context);
     }
 

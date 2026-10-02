@@ -1,6 +1,6 @@
 package mchorse.bbs_mod.graphics.texture;
 
-import com.mojang.blaze3d.platform.GlConst;
+import com.mojang.renderpearl.backend.opengl.GlConst;
 import com.mojang.blaze3d.platform.TextureUtil;
 import com.mojang.blaze3d.systems.RenderSystem;
 import mchorse.bbs_mod.graphics.RenderStates;

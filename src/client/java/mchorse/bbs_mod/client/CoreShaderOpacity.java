@@ -25,7 +25,7 @@ public class CoreShaderOpacity
 
     public static void reloadIfRequested(Minecraft client)
     {
-        if (reloadRequested && client.getOverlay() == null)
+        if (reloadRequested && client.gui.overlay() == null)
         {
             reloadRequested = false;
 

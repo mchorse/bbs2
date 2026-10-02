@@ -13,7 +13,7 @@ import mchorse.bbs_mod.ui.utils.renderers.InputRenderer;
 import mchorse.bbs_mod.utils.colors.Colors;
 import net.fabricmc.fabric.api.client.rendering.v1.WorldRenderContext;
 import net.minecraft.client.Minecraft;
-import org.lwjgl.glfw.GLFW;
+import mchorse.bbs_mod.graphics.window.BBSInput;
 
 /**
  * Base class for GUI screens using this framework
@@ -188,7 +188,7 @@ public abstract class UIBaseMenu
 
     public boolean handleKey(int key, int scanCode, int action, int mods)
     {
-        if (action == GLFW.GLFW_PRESS)
+        if (action == BBSInput.PRESS)
         {
             inputRenderer.keyPressed(this.context, key);
         }
@@ -202,7 +202,7 @@ public abstract class UIBaseMenu
             return true;
         }
 
-        if (this.context.isPressed(GLFW.GLFW_KEY_ESCAPE))
+        if (this.context.isPressed(BBSInput.KEY_ESCAPE))
         {
             this.closeMenu();
 
@@ -221,7 +221,7 @@ public abstract class UIBaseMenu
             return;
         }
 
-        this.context.setKeyTyped((char) key);
+        this.context.setKeyTyped(key);
 
         if (this.root.isEnabled())
         {
@@ -234,7 +234,7 @@ public abstract class UIBaseMenu
      */
     protected void closeMenu()
     {
-        Minecraft.getInstance().setScreen(null);
+        Minecraft.getInstance().gui.setScreen(null);
     }
 
     public void closeThisMenu()

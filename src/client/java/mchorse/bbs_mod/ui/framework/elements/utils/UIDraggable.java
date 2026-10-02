@@ -5,7 +5,7 @@ import mchorse.bbs_mod.ui.framework.elements.UIElement;
 import mchorse.bbs_mod.ui.utils.Scroll;
 import mchorse.bbs_mod.utils.colors.Colors;
 import org.joml.Vector2i;
-import org.lwjgl.glfw.GLFW;
+import mchorse.bbs_mod.graphics.window.BBSInput;
 
 import java.util.function.Consumer;
 import java.util.function.Supplier;
@@ -20,8 +20,8 @@ public class UIDraggable extends UIElement
     private boolean hover;
     private boolean referenceX = true;
     private boolean referenceY = true;
-    private int hoverCursor = GLFW.GLFW_HAND_CURSOR;
-    private int dragCursor = GLFW.GLFW_HAND_CURSOR;
+    private int hoverCursor = BBSInput.HAND_CURSOR;
+    private int dragCursor = BBSInput.HAND_CURSOR;
     private Supplier<Boolean> enabled = () -> true;
 
     private int mouseX;

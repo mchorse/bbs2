@@ -2,7 +2,7 @@ package mchorse.bbs_mod.ui.utils;
 
 import mchorse.bbs_mod.BBSModClient;
 import mchorse.bbs_mod.forms.forms.Form;
-import com.mojang.blaze3d.platform.GlConst;
+import com.mojang.renderpearl.backend.opengl.GlConst;
 import mchorse.bbs_mod.graphics.Framebuffer;
 import mchorse.bbs_mod.graphics.RenderStates;
 import mchorse.bbs_mod.graphics.Renderbuffer;

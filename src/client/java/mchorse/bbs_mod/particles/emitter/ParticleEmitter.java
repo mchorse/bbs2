@@ -5,7 +5,8 @@ import com.mojang.blaze3d.vertex.BufferBuilder;
 import com.mojang.blaze3d.vertex.DefaultVertexFormat;
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.Tesselator;
-import com.mojang.blaze3d.vertex.VertexFormat;
+import com.mojang.renderpearl.api.vertex.VertexFormat;
+import com.mojang.renderpearl.api.pipeline.PrimitiveTopology;
 import mchorse.bbs_mod.BBSModClient;
 import mchorse.bbs_mod.BBSSettings;
 import mchorse.bbs_mod.camera.Camera;
@@ -460,7 +461,7 @@ public class ParticleEmitter
             Matrix4f matrix = stack.last().pose();
             BufferBuilder builder = Tesselator.getInstance().getBuilder();
 
-            builder.begin(VertexFormat.Mode.TRIANGLES, DefaultVertexFormat.POSITION_TEX_COLOR);
+            builder.begin(PrimitiveTopology.TRIANGLES, DefaultVertexFormat.POSITION_TEX_COLOR);
 
             for (IComponentParticleRender render : list)
             {
@@ -522,7 +523,7 @@ public class ParticleEmitter
             BufferBuilder builder = Tesselator.getInstance().getBuilder();
 
             this.bindTexture();
-            builder.begin(VertexFormat.Mode.TRIANGLES, format);
+            builder.begin(PrimitiveTopology.TRIANGLES, format);
 
             for (Particle particle : this.particles)
             {

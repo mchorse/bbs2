@@ -1,6 +1,5 @@
 package mchorse.bbs_mod.selectors;
 
-import com.mojang.brigadier.StringReader;
 import com.mojang.brigadier.exceptions.CommandSyntaxException;
 import mchorse.bbs_mod.data.IMapSerializable;
 import mchorse.bbs_mod.data.types.MapType;
@@ -14,6 +13,8 @@ import net.minecraft.nbt.TagParser;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.Identifier;
 import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.level.storage.TagValueOutput;
+import net.minecraft.util.ProblemReporter;
 import java.util.Objects;
 
 public class EntitySelector implements IMapSerializable
@@ -42,7 +43,17 @@ public class EntitySelector implements IMapSerializable
 
         if (this.nbt != null)
         {
-            CompoundTag entityCompound = mcEntity.saveWithoutId(new CompoundTag());
+            ProblemReporter.Collector problems = new ProblemReporter.Collector();
+            TagValueOutput output = TagValueOutput.createWithContext(problems, mcEntity.registryAccess());
+
+            mcEntity.saveWithoutId(output);
+
+            if (!problems.isEmpty())
+            {
+                throw new IllegalStateException("Cannot match entity data: " + problems.getReport());
+            }
+
+            CompoundTag entityCompound = output.buildResult();
 
             if (!this.compare(this.nbt, entityCompound))
             {
@@ -62,14 +73,17 @@ public class EntitySelector implements IMapSerializable
 
     private boolean compare(CompoundTag source, CompoundTag base)
     {
-        for (String key : source.getAllKeys())
+        for (String key : source.keySet())
         {
             Tag a = source.get(key);
             Tag b = base.get(key);
 
             if (a instanceof CompoundTag aCompound && b instanceof CompoundTag bCompound)
             {
-                return this.compare(aCompound, bCompound);
+                if (!this.compare(aCompound, bCompound))
+                {
+                    return false;
+                }
             }
             else if (!Objects.equals(a, b))
             {
@@ -93,7 +107,7 @@ public class EntitySelector implements IMapSerializable
         {
             try
             {
-                this.nbt = (new TagParser(new StringReader(data.getString("nbt")))).readStruct();
+                this.nbt = TagParser.parseCompoundFully(data.getString("nbt"));
             }
             catch (CommandSyntaxException e)
             {

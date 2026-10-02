@@ -52,7 +52,7 @@ import net.minecraft.client.Camera;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.Font;
 import net.minecraft.client.player.LocalPlayer;
-import net.minecraft.client.renderer.LightTexture;
+import net.minecraft.util.LightCoordsUtil;
 import net.minecraft.client.renderer.MultiBufferSource;
 import net.minecraft.client.renderer.texture.OverlayTexture;
 import net.minecraft.core.BlockPos;
@@ -117,9 +117,9 @@ public abstract class BaseFilmController
         Form form = entity.getForm();
         Anchor anchor = context.replay == null ? getAnchor(entity) : context.replay.anchor.get();
 
-        double cx = camera.getPosition().x;
-        double cy = camera.getPosition().y;
-        double cz = camera.getPosition().z;
+        double cx = camera.position().x;
+        double cy = camera.position().y;
+        double cz = camera.position().z;
 
         boolean relative = context.replay != null && context.relative;
 
@@ -199,7 +199,7 @@ public abstract class BaseFilmController
         BlockPos pos = BlockPos.containing(position.x, position.y + 0.5D, position.z);
         int sky = entity.getWorld().getBrightness(LightLayer.SKY, pos);
         int torch = entity.getWorld().getBrightness(LightLayer.BLOCK, pos);
-        int light = LightTexture.pack(torch, sky);
+        int light = LightCoordsUtil.pack(torch, sky);
         int overlay = OverlayTexture.pack(OverlayTexture.u(0F), OverlayTexture.v(entity.getHurtTimer() > 0));
 
         FormRenderingContext formContext = RENDER_CONTEXT

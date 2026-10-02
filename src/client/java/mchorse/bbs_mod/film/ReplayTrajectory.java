@@ -5,7 +5,8 @@ import com.mojang.blaze3d.vertex.BufferBuilder;
 import com.mojang.blaze3d.vertex.DefaultVertexFormat;
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.Tesselator;
-import com.mojang.blaze3d.vertex.VertexFormat;
+import com.mojang.renderpearl.api.vertex.VertexFormat;
+import com.mojang.renderpearl.api.pipeline.PrimitiveTopology;
 import mchorse.bbs_mod.BBSModClient;
 import mchorse.bbs_mod.camera.data.Point;
 import mchorse.bbs_mod.film.replays.Replay;
@@ -35,7 +36,7 @@ public class ReplayTrajectory
     {
         Minecraft mc = Minecraft.getInstance();
 
-        if (mc.level == null || !mc.getDebugOverlay().showDebugScreen() || mc.screen instanceof UIScreen)
+        if (mc.level == null || !mc.getDebugOverlay().showDebugScreen() || mc.gui.screen() instanceof UIScreen)
         {
             return;
         }
@@ -49,9 +50,9 @@ public class ReplayTrajectory
 
         Camera camera = context.camera();
         PoseStack stack = context.matrixStack();
-        double cx = camera.getPosition().x;
-        double cy = camera.getPosition().y;
-        double cz = camera.getPosition().z;
+        double cx = camera.position().x;
+        double cy = camera.position().y;
+        double cz = camera.position().z;
         Matrix4f matrix = stack.last().pose();
 
         BufferBuilder builder = Tesselator.getInstance().getBuilder();
@@ -59,7 +60,7 @@ public class ReplayTrajectory
         RenderSystem.setShader(GameRenderer::getPositionColorShader);
         RenderSystem.disableDepthTest();
 
-        builder.begin(VertexFormat.Mode.DEBUG_LINES, DefaultVertexFormat.POSITION_COLOR);
+        builder.begin(PrimitiveTopology.DEBUG_LINES, DefaultVertexFormat.POSITION_COLOR);
 
         int index = 0;
 
@@ -114,8 +115,8 @@ public class ReplayTrajectory
         {
             sample(replay, tick, relative, halfHeight, POINT_B).sub(cx, cy, cz);
 
-            builder.vertex(matrix, (float) POINT_A.x, (float) POINT_A.y, (float) POINT_A.z).color(r, g, b, 1F).endVertex();
-            builder.vertex(matrix, (float) POINT_B.x, (float) POINT_B.y, (float) POINT_B.z).color(r, g, b, 1F).endVertex();
+            builder.addVertex(matrix, (float) POINT_A.x, (float) POINT_A.y, (float) POINT_A.z).setColor(r, g, b, 1F);
+            builder.addVertex(matrix, (float) POINT_B.x, (float) POINT_B.y, (float) POINT_B.z).setColor(r, g, b, 1F);
 
             POINT_A.set(POINT_B);
         }

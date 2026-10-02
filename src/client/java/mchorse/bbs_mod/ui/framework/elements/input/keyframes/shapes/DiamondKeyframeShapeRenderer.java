@@ -27,9 +27,9 @@ public class DiamondKeyframeShapeRenderer implements IKeyframeShapeRenderer
     {
         float fOffset = offset * 1.3F;
 
-        builder.vertex(matrix, x, y - fOffset, 0F).color(c).endVertex();
-        builder.vertex(matrix, x - fOffset, y, 0F).color(c).endVertex();
-        builder.vertex(matrix, x, y + fOffset, 0F).color(c).endVertex();
-        builder.vertex(matrix, x + fOffset, y, 0F).color(c).endVertex();
+        builder.addVertex(matrix, x, y - fOffset, 0F).setColor(c);
+        builder.addVertex(matrix, x - fOffset, y, 0F).setColor(c);
+        builder.addVertex(matrix, x, y + fOffset, 0F).setColor(c);
+        builder.addVertex(matrix, x + fOffset, y, 0F).setColor(c);
     }
 }

@@ -5,7 +5,8 @@ import com.mojang.blaze3d.vertex.BufferBuilder;
 import com.mojang.blaze3d.vertex.BufferUploader;
 import com.mojang.blaze3d.vertex.DefaultVertexFormat;
 import com.mojang.blaze3d.vertex.Tesselator;
-import com.mojang.blaze3d.vertex.VertexFormat;
+import com.mojang.renderpearl.api.vertex.VertexFormat;
+import com.mojang.renderpearl.api.pipeline.PrimitiveTopology;
 import mchorse.bbs_mod.camera.clips.misc.FilterClip.FilterPass;
 import mchorse.bbs_mod.graphics.Framebuffer;
 import mchorse.bbs_mod.graphics.RenderState;
@@ -105,11 +106,11 @@ public class FilmPostProcessingRenderer
     {
         BufferBuilder builder = Tesselator.getInstance().getBuilder();
 
-        builder.begin(VertexFormat.Mode.QUADS, DefaultVertexFormat.POSITION_TEX);
-        builder.vertex(-1D, -1D, 0D).uv(0F, 0F).endVertex();
-        builder.vertex(1D, -1D, 0D).uv(1F, 0F).endVertex();
-        builder.vertex(1D, 1D, 0D).uv(1F, 1F).endVertex();
-        builder.vertex(-1D, 1D, 0D).uv(0F, 1F).endVertex();
+        builder.begin(PrimitiveTopology.QUADS, DefaultVertexFormat.POSITION_TEX);
+        builder.addVertex(-1D, -1D, 0D).setUv(0F, 0F);
+        builder.addVertex(1D, -1D, 0D).setUv(1F, 0F);
+        builder.addVertex(1D, 1D, 0D).setUv(1F, 1F);
+        builder.addVertex(-1D, 1D, 0D).setUv(0F, 1F);
         BufferUploader.drawWithShader(builder.end());
     }
 

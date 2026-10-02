@@ -3,7 +3,6 @@ package mchorse.bbs_mod.forms.renderers;
 import com.mojang.authlib.GameProfile;
 import com.mojang.blaze3d.systems.RenderSystem;
 import com.mojang.blaze3d.vertex.PoseStack;
-import com.mojang.brigadier.StringReader;
 import com.mojang.math.Axis;
 import mchorse.bbs_mod.BBSModClient;
 import mchorse.bbs_mod.client.BBSShaders;
@@ -33,7 +32,7 @@ import mchorse.bbs_mod.utils.joml.Vectors;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.model.geom.ModelPart;
 import net.minecraft.client.player.RemotePlayer;
-import net.minecraft.client.renderer.LightTexture;
+import net.minecraft.util.LightCoordsUtil;
 import net.minecraft.client.renderer.entity.LivingEntityRenderer;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.nbt.CompoundTag;
@@ -265,7 +264,7 @@ public class MobFormRenderer extends FormRenderer<MobForm> implements ITickable
 
         try
         {
-            compound = (new TagParser(new StringReader(nbt))).readStruct();
+            compound = TagParser.parseCompoundFully(nbt);
         }
         catch (Exception e)
         {}
@@ -318,7 +317,7 @@ public class MobFormRenderer extends FormRenderer<MobForm> implements ITickable
 
             if (!this.form.mobID.get().equals("minecraft:ender_dragon"))
             {
-                stack.mulPose(Axis.YP.rotation(MathUtils.PI));
+                stack.rotate(Axis.YP.rotation(MathUtils.PI));
             }
 
             stack.last().normal().getScale(Vectors.EMPTY_3F);
@@ -347,7 +346,7 @@ public class MobFormRenderer extends FormRenderer<MobForm> implements ITickable
 
             try
             {
-                Minecraft.getInstance().getEntityRenderDispatcher().render(this.entity, 0D, 0D, 0D, 0F, context.getTransition(), stack, consumers, LightTexture.FULL_BLOCK);
+                Minecraft.getInstance().getEntityRenderDispatcher().render(this.entity, 0D, 0D, 0D, 0F, context.getTransition(), stack, consumers, LightCoordsUtil.pack(15, 0));
                 consumers.endBatch();
             }
             finally
@@ -424,10 +423,10 @@ public class MobFormRenderer extends FormRenderer<MobForm> implements ITickable
 
             if (this.form.mobID.get().equals("minecraft:ender_dragon"))
             {
-                context.stack.mulPose(Axis.YP.rotation(MathUtils.PI));
+                context.stack.rotate(Axis.YP.rotation(MathUtils.PI));
                 if (context.world != null)
                 {
-                    context.world.mulPose(Axis.YP.rotation(MathUtils.PI));
+                    context.world.rotate(Axis.YP.rotation(MathUtils.PI));
                 }
             }
 

@@ -386,9 +386,9 @@ public class UIProcessReplaysOverlayPanel extends UIConfirmOverlayPanel
                 return cached;
             }
 
-            double top = world.getMaxBuildHeight() + 5;
+            double top = world.getMaxY() + 1 + 5;
             Vec3 pos = new Vec3(x, top, z);
-            BlockHitResult result = RayTracing.rayTrace(world, pos, new Vec3(0D, -1D, 0D), top - world.getMinBuildHeight() + 5D);
+            BlockHitResult result = RayTracing.rayTrace(world, pos, new Vec3(0D, -1D, 0D), top - world.getMinY() + 5D);
 
             double y = Double.NaN;
 

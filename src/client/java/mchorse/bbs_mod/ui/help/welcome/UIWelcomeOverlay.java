@@ -24,7 +24,7 @@ import mchorse.bbs_mod.utils.FFMpegUtils;
 import mchorse.bbs_mod.utils.OS;
 import mchorse.bbs_mod.utils.colors.Colors;
 import mchorse.bbs_mod.utils.interps.Interpolations;
-import org.lwjgl.glfw.GLFW;
+import mchorse.bbs_mod.graphics.window.BBSInput;
 
 public class UIWelcomeOverlay extends UIElement implements IUIHelpBlocker
 {
@@ -258,19 +258,19 @@ public class UIWelcomeOverlay extends UIElement implements IUIHelpBlocker
     @Override
     protected boolean subKeyPressed(UIContext context)
     {
-        if (context.isPressed(GLFW.GLFW_KEY_LEFT) && this.setPage(this.page - 1))
+        if (context.isPressed(BBSInput.KEY_LEFT) && this.setPage(this.page - 1))
         {
             UIUtils.playClick();
 
             return true;
         }
-        else if (context.isPressed(GLFW.GLFW_KEY_RIGHT) && this.setPage(this.page + 1))
+        else if (context.isPressed(BBSInput.KEY_RIGHT) && this.setPage(this.page + 1))
         {
             UIUtils.playClick();
 
             return true;
         }
-        else if (context.isPressed(GLFW.GLFW_KEY_ESCAPE))
+        else if (context.isPressed(BBSInput.KEY_ESCAPE))
         {
             this.finish();
             UIUtils.playClick();

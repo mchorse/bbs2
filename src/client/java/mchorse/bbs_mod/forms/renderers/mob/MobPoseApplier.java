@@ -46,12 +46,12 @@ public class MobPoseApplier
             PartPose initial = part.getInitialPose();
             float fix = transform.fix;
 
-            part.x = Mth.lerp(fix, part.x, initial.x) + transform.translate.x;
-            part.y = Mth.lerp(fix, part.y, initial.y) + transform.translate.y;
-            part.z = Mth.lerp(fix, part.z, initial.z) + transform.translate.z;
-            part.xRot = Mth.lerp(fix, part.xRot, initial.xRot) + transform.rotate.x;
-            part.yRot = Mth.lerp(fix, part.yRot, initial.yRot) + transform.rotate.y;
-            part.zRot = Mth.lerp(fix, part.zRot, initial.zRot) + transform.rotate.z;
+            part.x = Mth.lerp(fix, part.x, initial.x()) + transform.translate.x;
+            part.y = Mth.lerp(fix, part.y, initial.y()) + transform.translate.y;
+            part.z = Mth.lerp(fix, part.z, initial.z()) + transform.translate.z;
+            part.xRot = Mth.lerp(fix, part.xRot, initial.xRot()) + transform.rotate.x;
+            part.yRot = Mth.lerp(fix, part.yRot, initial.yRot()) + transform.rotate.y;
+            part.zRot = Mth.lerp(fix, part.zRot, initial.zRot()) + transform.rotate.z;
             part.xScale = Mth.lerp(fix, part.xScale, 1F) + transform.scale.x - 1F;
             part.yScale = Mth.lerp(fix, part.yScale, 1F) + transform.scale.y - 1F;
             part.zScale = Mth.lerp(fix, part.zScale, 1F) + transform.scale.z - 1F;

@@ -14,7 +14,7 @@ import mchorse.bbs_mod.utils.NaturalOrderComparator;
 import mchorse.bbs_mod.utils.StringUtils;
 import mchorse.bbs_mod.utils.colors.Colors;
 import mchorse.bbs_mod.utils.resources.GifFrames;
-import org.lwjgl.glfw.GLFW;
+import mchorse.bbs_mod.graphics.window.BBSInput;
 
 import java.util.ArrayList;
 import java.util.Collection;
@@ -372,7 +372,7 @@ public class UILinkFolderTree extends UIList<UILinkFolderTree.Node>
     {
         Node node = this.getCurrentFirst();
 
-        if (node != null && context.isPressed(GLFW.GLFW_KEY_LEFT))
+        if (node != null && context.isPressed(BBSInput.KEY_LEFT))
         {
             if (node.expanded)
             {
@@ -388,7 +388,7 @@ public class UILinkFolderTree extends UIList<UILinkFolderTree.Node>
             return true;
         }
 
-        if (node != null && context.isPressed(GLFW.GLFW_KEY_RIGHT))
+        if (node != null && context.isPressed(BBSInput.KEY_RIGHT))
         {
             this.load(node);
 

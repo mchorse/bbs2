@@ -6,7 +6,8 @@ import com.mojang.blaze3d.vertex.BufferBuilder;
 import com.mojang.blaze3d.vertex.DefaultVertexFormat;
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.Tesselator;
-import com.mojang.blaze3d.vertex.VertexFormat;
+import com.mojang.renderpearl.api.vertex.VertexFormat;
+import com.mojang.renderpearl.api.pipeline.PrimitiveTopology;
 import com.mojang.blaze3d.vertex.VertexSorting;
 import com.mojang.math.Axis;
 import mchorse.bbs_mod.BBSModClient;
@@ -57,7 +58,7 @@ import mchorse.bbs_mod.utils.colors.Colors;
 import mchorse.bbs_mod.utils.pose.Transform;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.renderer.GameRenderer;
-import net.minecraft.client.renderer.LightTexture;
+import net.minecraft.util.LightCoordsUtil;
 import net.minecraft.client.renderer.ShaderInstance;
 import net.minecraft.client.renderer.texture.OverlayTexture;
 import net.minecraft.world.entity.EquipmentSlot;
@@ -293,7 +294,7 @@ public class UIModelEditorRenderer extends UIModelRenderer implements GizmoViewp
 
         stack.pushPose();
         this.applyConfigScale(stack);
-        stack.mulPose(Axis.YP.rotation(MathUtils.PI));
+        stack.rotate(Axis.YP.rotation(MathUtils.PI));
 
         this.drawModel(stack, shader, null);
         this.captureGizmo(stack);
@@ -332,20 +333,20 @@ public class UIModelEditorRenderer extends UIModelRenderer implements GizmoViewp
         BufferBuilder builder = Tesselator.getInstance().getBuilder();
 
         RenderSystem.setShader(GameRenderer::getPositionColorShader);
-        builder.begin(VertexFormat.Mode.DEBUG_LINES, DefaultVertexFormat.POSITION_COLOR);
+        builder.begin(PrimitiveTopology.DEBUG_LINES, DefaultVertexFormat.POSITION_COLOR);
 
         for (int x = -1; x <= 1; x += 2)
         {
             for (int y = -1; y <= 1; y += 2)
             {
-                builder.vertex(matrix, 0F, 0F, 0F).color(Colors.WHITE).endVertex();
-                builder.vertex(matrix, x * halfWidth, y * halfHeight, -depth).color(Colors.WHITE).endVertex();
+                builder.addVertex(matrix, 0F, 0F, 0F).setColor(Colors.WHITE);
+                builder.addVertex(matrix, x * halfWidth, y * halfHeight, -depth).setColor(Colors.WHITE);
             }
 
-            builder.vertex(matrix, x * halfWidth, -halfHeight, -depth).color(Colors.WHITE).endVertex();
-            builder.vertex(matrix, x * halfWidth, halfHeight, -depth).color(Colors.WHITE).endVertex();
-            builder.vertex(matrix, -halfWidth, x * halfHeight, -depth).color(Colors.WHITE).endVertex();
-            builder.vertex(matrix, halfWidth, x * halfHeight, -depth).color(Colors.WHITE).endVertex();
+            builder.addVertex(matrix, x * halfWidth, -halfHeight, -depth).setColor(Colors.WHITE);
+            builder.addVertex(matrix, x * halfWidth, halfHeight, -depth).setColor(Colors.WHITE);
+            builder.addVertex(matrix, -halfWidth, x * halfHeight, -depth).setColor(Colors.WHITE);
+            builder.addVertex(matrix, halfWidth, x * halfHeight, -depth).setColor(Colors.WHITE);
         }
 
         Draw.drawBuffer(builder);
@@ -409,7 +410,7 @@ public class UIModelEditorRenderer extends UIModelRenderer implements GizmoViewp
     {
         this.applyFirstPersonArmPlacement(stack, this.firstPersonMainHand.get());
         this.applyConfigScale(stack);
-        stack.mulPose(Axis.YP.rotation(MathUtils.PI));
+        stack.rotate(Axis.YP.rotation(MathUtils.PI));
     }
 
     private void applyFirstPersonArmPlacement(PoseStack stack, boolean mainHand)
@@ -417,11 +418,11 @@ public class UIModelEditorRenderer extends UIModelRenderer implements GizmoViewp
         float f = mainHand ? 1F : -1F;
 
         stack.translate(f * 0.64000005F, -0.6F, -0.72F);
-        stack.mulPose(Axis.YP.rotationDegrees(f * 45F));
+        stack.rotate(Axis.YP.rotationDegrees(f * 45F));
         stack.translate(f * -1F, 3.6F, 3.5F);
-        stack.mulPose(Axis.ZP.rotationDegrees(f * 120F));
-        stack.mulPose(Axis.XP.rotationDegrees(200F));
-        stack.mulPose(Axis.YP.rotationDegrees(f * -135F));
+        stack.rotate(Axis.ZP.rotationDegrees(f * 120F));
+        stack.rotate(Axis.XP.rotationDegrees(200F));
+        stack.rotate(Axis.YP.rotationDegrees(f * -135F));
         stack.translate(f * 5.6F, 0F, 0F);
     }
 
@@ -503,7 +504,7 @@ public class UIModelEditorRenderer extends UIModelRenderer implements GizmoViewp
         final Link fallback = model.getTexture();
         final boolean ignoreMaterials = model.materials.size() <= 1;
 
-        model.render(newStack, shader, Color.white(), LightTexture.pack(15, 15), OverlayTexture.NO_OVERLAY, stencilMap, new ShapeKeys(), (material) ->
+        model.render(newStack, shader, Color.white(), LightCoordsUtil.pack(15, 15), OverlayTexture.NO_OVERLAY, stencilMap, new ShapeKeys(), (material) ->
         {
             return ignoreMaterials ? fallback : model.getMaterialTexture(material, fallback);
         });
@@ -529,7 +530,7 @@ public class UIModelEditorRenderer extends UIModelRenderer implements GizmoViewp
 
         this.equipmentEntity.setWorld(mc.level);
 
-        int light = LightTexture.pack(15, 15);
+        int light = LightCoordsUtil.pack(15, 15);
 
         model.captureMatrices(this.equipmentBones);
 
@@ -948,7 +949,7 @@ public class UIModelEditorRenderer extends UIModelRenderer implements GizmoViewp
         else
         {
             this.applyConfigScale(stack);
-            stack.mulPose(Axis.YP.rotation(MathUtils.PI));
+            stack.rotate(Axis.YP.rotation(MathUtils.PI));
         }
 
         return stack;

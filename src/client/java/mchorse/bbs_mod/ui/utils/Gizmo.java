@@ -7,7 +7,8 @@ import com.mojang.blaze3d.vertex.DefaultVertexFormat;
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.Tesselator;
 import com.mojang.blaze3d.vertex.VertexBuffer;
-import com.mojang.blaze3d.vertex.VertexFormat;
+import com.mojang.renderpearl.api.vertex.VertexFormat;
+import com.mojang.renderpearl.api.pipeline.PrimitiveTopology;
 import com.mojang.blaze3d.vertex.VertexSorting;
 import mchorse.bbs_mod.BBSModClient;
 import mchorse.bbs_mod.BBSSettings;
@@ -629,7 +630,7 @@ public class Gizmo
         }
 
         BufferBuilder builder = Tesselator.getInstance().getBuilder();
-        builder.begin(VertexFormat.Mode.TRIANGLES, DefaultVertexFormat.POSITION_COLOR);
+        builder.begin(PrimitiveTopology.TRIANGLES, DefaultVertexFormat.POSITION_COLOR);
 
         float size = 10000F;
         float t = 0.005F;
@@ -699,27 +700,27 @@ public class Gizmo
             float arcSweep = 360F * ROTATION_ARC_FRACTION;
             float arcStart = -arcSweep * 0.5F;
 
-            builder.begin(VertexFormat.Mode.TRIANGLES, DefaultVertexFormat.POSITION_COLOR);
+            builder.begin(PrimitiveTopology.TRIANGLES, DefaultVertexFormat.POSITION_COLOR);
             Draw.arc3D(builder, new PoseStack(), Axis.Y, radius, thicknessRing, 1F, 1F, 1F, 0F, 360F);
             this.rotateRingVbo.bind();
             this.rotateRingVbo.upload(builder.end());
 
-            builder.begin(VertexFormat.Mode.TRIANGLES, DefaultVertexFormat.POSITION_COLOR);
+            builder.begin(PrimitiveTopology.TRIANGLES, DefaultVertexFormat.POSITION_COLOR);
             Draw.arc3D(builder, new PoseStack(), Axis.Y, radius, thicknessRing, 1F, 1F, 1F, arcStart, arcSweep, true);
             this.rotateFrontRingVbo.bind();
             this.rotateFrontRingVbo.upload(builder.end());
 
-            builder.begin(VertexFormat.Mode.TRIANGLES, DefaultVertexFormat.POSITION_COLOR);
+            builder.begin(PrimitiveTopology.TRIANGLES, DefaultVertexFormat.POSITION_COLOR);
             Draw.arc3D(builder, new PoseStack(), Axis.Y, radius, thicknessStencil, 1F, 1F, 1F, 0F, 360F);
             this.rotateStencilRingVbo.bind();
             this.rotateStencilRingVbo.upload(builder.end());
 
-            builder.begin(VertexFormat.Mode.TRIANGLES, DefaultVertexFormat.POSITION_COLOR);
+            builder.begin(PrimitiveTopology.TRIANGLES, DefaultVertexFormat.POSITION_COLOR);
             Draw.arc3D(builder, new PoseStack(), Axis.Y, radius, thicknessStencil, 1F, 1F, 1F, arcStart, arcSweep, true);
             this.rotateFrontStencilRingVbo.bind();
             this.rotateFrontStencilRingVbo.upload(builder.end());
 
-            builder.begin(VertexFormat.Mode.TRIANGLES, DefaultVertexFormat.POSITION_COLOR);
+            builder.begin(PrimitiveTopology.TRIANGLES, DefaultVertexFormat.POSITION_COLOR);
             Draw.sphere(builder, new PoseStack(), radius, 24, 24, 1F, 1F, 1F, 1F);
             this.rotateSphereVbo.bind();
             this.rotateSphereVbo.upload(builder.end());
@@ -748,8 +749,8 @@ public class Gizmo
     {
         stack.pushPose();
         
-        if (axis == Axis.X) stack.mulPose(com.mojang.math.Axis.ZP.rotation(MathUtils.PI / 2F));
-        if (axis == Axis.Z) stack.mulPose(com.mojang.math.Axis.XP.rotation(MathUtils.PI / 2F));
+        if (axis == Axis.X) stack.rotate(com.mojang.math.Axis.ZP.rotation(MathUtils.PI / 2F));
+        if (axis == Axis.Z) stack.rotate(com.mojang.math.Axis.XP.rotation(MathUtils.PI / 2F));
 
         Matrix4f matrix = stack.last().pose();
         Vector3f toCamera = new Vector3f(0F, 0F, 1F);
@@ -764,7 +765,7 @@ public class Gizmo
         /* A face-on ring has no far half. */
         if (toCamera.x * toCamera.x + toCamera.z * toCamera.z > toCamera.lengthSquared() * 1.0E-8F)
         {
-            stack.mulPose(com.mojang.math.Axis.YP.rotation((float) -Math.atan2(toCamera.z, toCamera.x)));
+            stack.rotate(com.mojang.math.Axis.YP.rotation((float) -Math.atan2(toCamera.z, toCamera.x)));
             vbo = vbo == this.rotateRingVbo ? this.rotateFrontRingVbo : this.rotateFrontStencilRingVbo;
         }
 
@@ -800,7 +801,7 @@ public class Gizmo
         if (toCamera.lengthSquared() > 1.0E-8F)
         {
             toCamera.normalize();
-            stack.mulPose(new Quaternionf().rotationTo(0F, 1F, 0F, toCamera.x, toCamera.y, toCamera.z));
+            stack.rotate(new Quaternionf().rotationTo(0F, 1F, 0F, toCamera.x, toCamera.y, toCamera.z));
         }
 
         stack.scale(VIEW_RING_SCALE, VIEW_RING_SCALE, VIEW_RING_SCALE);
@@ -861,8 +862,8 @@ public class Gizmo
 
         stack.pushPose();
         
-        if (axis == Axis.X) stack.mulPose(com.mojang.math.Axis.ZP.rotation(MathUtils.PI / 2F));
-        if (axis == Axis.Z) stack.mulPose(com.mojang.math.Axis.XP.rotation(MathUtils.PI / 2F));
+        if (axis == Axis.X) stack.rotate(com.mojang.math.Axis.ZP.rotation(MathUtils.PI / 2F));
+        if (axis == Axis.Z) stack.rotate(com.mojang.math.Axis.XP.rotation(MathUtils.PI / 2F));
 
         int color = axis == Axis.X ? Colors.RED : (axis == Axis.Y ? Colors.GREEN : Colors.BLUE);
         float r = Colors.getR(color);
@@ -879,7 +880,7 @@ public class Gizmo
         RenderStates.depthAlways();
         RenderSystem.disableCull();
 
-        builder.begin(VertexFormat.Mode.TRIANGLES, DefaultVertexFormat.POSITION_COLOR);
+        builder.begin(PrimitiveTopology.TRIANGLES, DefaultVertexFormat.POSITION_COLOR);
 
         int segments = Math.max(12, (int) (Math.abs(sweepDeg) / 360F * 64F));
         float step = sweepDeg / segments;
@@ -894,24 +895,24 @@ public class Gizmo
             float x2 = (float) Math.cos(a2) * radius;
             float z2 = (float) Math.sin(a2) * radius;
 
-            builder.vertex(mat, 0, 0, 0).color(r, g, b, a).endVertex();
+            builder.addVertex(mat, 0, 0, 0).setColor(r, g, b, a);
             
             if (sweepDeg > 0)
             {
-                builder.vertex(mat, x1, 0, z1).color(r, g, b, a).endVertex();
-                builder.vertex(mat, x2, 0, z2).color(r, g, b, a).endVertex();
+                builder.addVertex(mat, x1, 0, z1).setColor(r, g, b, a);
+                builder.addVertex(mat, x2, 0, z2).setColor(r, g, b, a);
             }
             else
             {
-                builder.vertex(mat, x2, 0, z2).color(r, g, b, a).endVertex();
-                builder.vertex(mat, x1, 0, z1).color(r, g, b, a).endVertex();
+                builder.addVertex(mat, x2, 0, z2).setColor(r, g, b, a);
+                builder.addVertex(mat, x1, 0, z1).setColor(r, g, b, a);
             }
         }
 
         this.drawGizmoBuffer(builder);
 
         float lineThickness = 0.005F * scale;
-        builder.begin(VertexFormat.Mode.TRIANGLES, DefaultVertexFormat.POSITION_COLOR);
+        builder.begin(PrimitiveTopology.TRIANGLES, DefaultVertexFormat.POSITION_COLOR);
         
         float endDeg = startDeg + sweepDeg;
         
@@ -922,22 +923,22 @@ public class Gizmo
         
         Vector3f p1 = new Vector3f(-sz, 0, sx).normalize().mul(lineThickness);
         
-        builder.vertex(mat, p1.x, 0, p1.z).color(r, g, b, 1F).endVertex();
-        builder.vertex(mat, -p1.x, 0, -p1.z).color(r, g, b, 1F).endVertex();
-        builder.vertex(mat, sx - p1.x, 0, sz - p1.z).color(r, g, b, 1F).endVertex();
+        builder.addVertex(mat, p1.x, 0, p1.z).setColor(r, g, b, 1F);
+        builder.addVertex(mat, -p1.x, 0, -p1.z).setColor(r, g, b, 1F);
+        builder.addVertex(mat, sx - p1.x, 0, sz - p1.z).setColor(r, g, b, 1F);
         
-        builder.vertex(mat, p1.x, 0, p1.z).color(r, g, b, 1F).endVertex();
-        builder.vertex(mat, sx - p1.x, 0, sz - p1.z).color(r, g, b, 1F).endVertex();
-        builder.vertex(mat, sx + p1.x, 0, sz + p1.z).color(r, g, b, 1F).endVertex();
+        builder.addVertex(mat, p1.x, 0, p1.z).setColor(r, g, b, 1F);
+        builder.addVertex(mat, sx - p1.x, 0, sz - p1.z).setColor(r, g, b, 1F);
+        builder.addVertex(mat, sx + p1.x, 0, sz + p1.z).setColor(r, g, b, 1F);
         
         Vector3f p2 = new Vector3f(-ez, 0, ex).normalize().mul(lineThickness);
-        builder.vertex(mat, p2.x, 0, p2.z).color(r, g, b, 1F).endVertex();
-        builder.vertex(mat, -p2.x, 0, -p2.z).color(r, g, b, 1F).endVertex();
-        builder.vertex(mat, ex - p2.x, 0, ez - p2.z).color(r, g, b, 1F).endVertex();
+        builder.addVertex(mat, p2.x, 0, p2.z).setColor(r, g, b, 1F);
+        builder.addVertex(mat, -p2.x, 0, -p2.z).setColor(r, g, b, 1F);
+        builder.addVertex(mat, ex - p2.x, 0, ez - p2.z).setColor(r, g, b, 1F);
         
-        builder.vertex(mat, p2.x, 0, p2.z).color(r, g, b, 1F).endVertex();
-        builder.vertex(mat, ex - p2.x, 0, ez - p2.z).color(r, g, b, 1F).endVertex();
-        builder.vertex(mat, ex + p2.x, 0, ez + p2.z).color(r, g, b, 1F).endVertex();
+        builder.addVertex(mat, p2.x, 0, p2.z).setColor(r, g, b, 1F);
+        builder.addVertex(mat, ex - p2.x, 0, ez - p2.z).setColor(r, g, b, 1F);
+        builder.addVertex(mat, ex + p2.x, 0, ez + p2.z).setColor(r, g, b, 1F);
 
         this.drawGizmoBuffer(builder);
 
@@ -1128,7 +1129,7 @@ public class Gizmo
 
         if (showMove || showScale)
         {
-            builder.begin(VertexFormat.Mode.TRIANGLES, DefaultVertexFormat.POSITION_COLOR);
+            builder.begin(PrimitiveTopology.TRIANGLES, DefaultVertexFormat.POSITION_COLOR);
             building = true;
 
             if (active == null || active == barX) this.drawFacingBox(builder, stack, facing, 0, -axisOffset, -axisOffset, barLength, axisOffset, axisOffset, facing.x < 0F ? Colors.mulRGB(Colors.RED, 0.5F) : Colors.RED);
@@ -1139,7 +1140,7 @@ public class Gizmo
         {
             if (!building)
             {
-                builder.begin(VertexFormat.Mode.TRIANGLES, DefaultVertexFormat.POSITION_COLOR);
+                builder.begin(PrimitiveTopology.TRIANGLES, DefaultVertexFormat.POSITION_COLOR);
                 building = true;
             }
 
@@ -1344,7 +1345,7 @@ public class Gizmo
 
         if (showMove || showScale)
         {
-            builder.begin(VertexFormat.Mode.TRIANGLES, DefaultVertexFormat.POSITION_COLOR);
+            builder.begin(PrimitiveTopology.TRIANGLES, DefaultVertexFormat.POSITION_COLOR);
             building = true;
 
             if (active == null || active == barX) this.drawFacingBox(builder, stack, facing, 0, -axisOffset, -axisOffset, barLength, axisOffset, axisOffset, barX.index << 16);
@@ -1360,7 +1361,7 @@ public class Gizmo
         {
             if (!building)
             {
-                builder.begin(VertexFormat.Mode.TRIANGLES, DefaultVertexFormat.POSITION_COLOR);
+                builder.begin(PrimitiveTopology.TRIANGLES, DefaultVertexFormat.POSITION_COLOR);
                 building = true;
             }
 

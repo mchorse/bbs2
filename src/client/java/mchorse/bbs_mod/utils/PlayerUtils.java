@@ -8,6 +8,7 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.network.syncher.EntityDataAccessor;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.level.Level;
+import net.minecraft.world.level.GameType;
 
 public class PlayerUtils
 {
@@ -22,9 +23,9 @@ public class PlayerUtils
 
         if (!ClientNetwork.isIsBBSModOnServer())
         {
-            String command = "tp " + player.getGameProfile().getName() + " " + x + " " + y + " " + z + " " + yaw + " " + pitch;
+            String command = "tp " + player.getGameProfile().name() + " " + x + " " + y + " " + z + " " + yaw + " " + pitch;
 
-            player.connection.sendUnsignedCommand(command);
+            player.connection.sendCommand(command);
         }
         else
         {
@@ -42,7 +43,7 @@ public class PlayerUtils
 
         if (!ClientNetwork.isIsBBSModOnServer())
         {
-            player.connection.sendUnsignedCommand("tp " + player.getGameProfile().getName() + " " + x + " " + y + " " + z);
+            player.connection.sendCommand("tp " + player.getGameProfile().name() + " " + x + " " + y + " " + z);
         }
         else
         {
@@ -59,19 +60,15 @@ public class PlayerUtils
 
         public ProtectedAccess(Level world, BlockPos pos, float yaw, GameProfile gameProfile)
         {
-            super(world, pos, yaw, gameProfile);
+            super(world, gameProfile);
+
+            this.snapTo(pos, yaw, 0F);
         }
 
         @Override
-        public boolean isSpectator()
+        public GameType gameMode()
         {
-            return false;
-        }
-
-        @Override
-        public boolean isCreative()
-        {
-            return false;
+            return GameType.SURVIVAL;
         }
     }
 }

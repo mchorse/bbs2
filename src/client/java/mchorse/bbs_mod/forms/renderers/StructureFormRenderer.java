@@ -13,7 +13,7 @@ import mchorse.bbs_mod.ui.framework.UIContext;
 import mchorse.bbs_mod.utils.MatrixStackUtils;
 import mchorse.bbs_mod.utils.joml.Vectors;
 import net.minecraft.client.Minecraft;
-import net.minecraft.client.renderer.LightTexture;
+import net.minecraft.util.LightCoordsUtil;
 import net.minecraft.client.renderer.texture.OverlayTexture;
 import org.joml.Matrix4f;
 
@@ -42,9 +42,9 @@ public class StructureFormRenderer extends FormRenderer<StructureForm>
         PoseStack matrices = context.batcher.getContext().pose();
         Matrix4f uiMatrix = ModelFormRenderer.getUIMatrix(context, x1, y1, x2, y2);
         float fit = this.form.uiScale.get() / (GUI_FIT * largestDimension(renderer));
-        int light = LightTexture.FULL_BRIGHT;
+        int light = LightCoordsUtil.FULL_BRIGHT;
         int overlay = OverlayTexture.NO_OVERLAY;
-        float tickDelta = Minecraft.getInstance().getFrameTime();
+        float tickDelta = Minecraft.getInstance().getDeltaTracker().getGameTimeDeltaPartialTick(false);
 
         matrices.pushPose();
         MatrixStackUtils.multiply(matrices, uiMatrix);

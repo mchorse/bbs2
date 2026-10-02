@@ -283,7 +283,7 @@ public class UIUtilityOverlayPanel extends UIOverlayPanel
 
         for (String command : macro.getCommands())
         {
-            client.player.connection.sendUnsignedCommand(command);
+            client.player.connection.sendCommand(command);
         }
     }
 

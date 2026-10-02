@@ -19,9 +19,10 @@ import mchorse.bbs_mod.utils.MathUtils;
 import mchorse.bbs_mod.utils.colors.Color;
 import mchorse.bbs_mod.utils.colors.Colors;
 import org.joml.Matrix4f;
-import org.lwjgl.glfw.GLFW;
+import mchorse.bbs_mod.graphics.window.BBSInput;
 import com.mojang.blaze3d.vertex.BufferBuilder;
-import com.mojang.blaze3d.vertex.VertexFormat;
+import com.mojang.renderpearl.api.vertex.VertexFormat;
+import com.mojang.renderpearl.api.pipeline.PrimitiveTopology;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.function.Consumer;
@@ -73,14 +74,14 @@ public class UIColorPicker extends UIElement
     public static void renderAlphaPreviewQuad(Batcher2D batcher, int x1, int y1, int x2, int y2, Color color)
     {
         Matrix4f matrix4f = batcher.getMatrix();
-        BufferBuilder builder = batcher.beginColorBatch(VertexFormat.Mode.TRIANGLES);
+        BufferBuilder builder = batcher.beginColorBatch(PrimitiveTopology.TRIANGLES);
 
-        builder.vertex(matrix4f, x1, y1, 0F).color(color.r, color.g, color.b, 1).endVertex();
-        builder.vertex(matrix4f, x1, y2, 0F).color(color.r, color.g, color.b, 1).endVertex();
-        builder.vertex(matrix4f, x2, y1, 0F).color(color.r, color.g, color.b, 1).endVertex();
-        builder.vertex(matrix4f, x2, y1, 0F).color(color.r, color.g, color.b, color.a).endVertex();
-        builder.vertex(matrix4f, x1, y2, 0F).color(color.r, color.g, color.b, color.a).endVertex();
-        builder.vertex(matrix4f, x2, y2, 0F).color(color.r, color.g, color.b, color.a).endVertex();
+        builder.addVertex(matrix4f, x1, y1, 0F).setColor(color.r, color.g, color.b, 1);
+        builder.addVertex(matrix4f, x1, y2, 0F).setColor(color.r, color.g, color.b, 1);
+        builder.addVertex(matrix4f, x2, y1, 0F).setColor(color.r, color.g, color.b, 1);
+        builder.addVertex(matrix4f, x2, y1, 0F).setColor(color.r, color.g, color.b, color.a);
+        builder.addVertex(matrix4f, x1, y2, 0F).setColor(color.r, color.g, color.b, color.a);
+        builder.addVertex(matrix4f, x2, y2, 0F).setColor(color.r, color.g, color.b, color.a);
 
         batcher.flushColorBatch(builder);
     }
@@ -442,7 +443,7 @@ public class UIColorPicker extends UIElement
     @Override
     protected boolean subKeyPressed(UIContext context)
     {
-        if (context.isPressed(GLFW.GLFW_KEY_ESCAPE))
+        if (context.isPressed(BBSInput.KEY_ESCAPE))
         {
             this.closePicker();
 

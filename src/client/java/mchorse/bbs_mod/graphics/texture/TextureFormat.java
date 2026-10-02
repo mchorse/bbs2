@@ -1,6 +1,6 @@
 package mchorse.bbs_mod.graphics.texture;
 
-import com.mojang.blaze3d.platform.GlConst;
+import com.mojang.renderpearl.backend.opengl.GlConst;
 import org.lwjgl.opengl.GL11;
 import org.lwjgl.opengl.GL30;
 

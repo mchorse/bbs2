@@ -11,7 +11,7 @@ import mchorse.bbs_mod.ui.utils.UIConstants;
 import mchorse.bbs_mod.ui.utils.keys.KeyAction;
 import mchorse.bbs_mod.ui.utils.keys.KeyCombo;
 import mchorse.bbs_mod.utils.colors.Colors;
-import org.lwjgl.glfw.GLFW;
+import mchorse.bbs_mod.graphics.window.BBSInput;
 
 import java.util.function.Consumer;
 
@@ -132,7 +132,7 @@ public class UIKeybind extends UIElement
     {
         if (this.reading)
         {
-            if (!this.escape && context.isPressed(GLFW.GLFW_KEY_ESCAPE))
+            if (!this.escape && context.isPressed(BBSInput.KEY_ESCAPE))
             {
                 this.combo.keys.clear();
                 this.finish();

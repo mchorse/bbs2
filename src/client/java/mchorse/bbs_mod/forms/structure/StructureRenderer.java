@@ -19,9 +19,9 @@ import net.fabricmc.api.EnvType;
 import net.fabricmc.api.Environment;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.renderer.ItemBlockRenderTypes;
-import net.minecraft.client.renderer.LightTexture;
+import net.minecraft.util.LightCoordsUtil;
 import net.minecraft.client.renderer.MultiBufferSource;
-import net.minecraft.client.renderer.RenderType;
+import net.minecraft.client.renderer.rendertype.RenderType;
 import net.minecraft.client.renderer.ShaderInstance;
 import net.minecraft.client.renderer.block.BlockRenderDispatcher;
 import net.minecraft.client.renderer.blockentity.BlockEntityRenderDispatcher;
@@ -279,7 +279,7 @@ public class StructureRenderer
             return;
         }
 
-        this.world.setLight(LightTexture.FULL_BRIGHT);
+        this.world.setLight(LightCoordsUtil.FULL_BRIGHT);
         this.world.biome = resolveBiome(form);
 
         BlockRenderDispatcher dispatcher = Minecraft.getInstance().getBlockRenderer();
@@ -352,7 +352,7 @@ public class StructureRenderer
 
     private void applyDrawLight(int light, boolean shaders)
     {
-        if (shaders || light == LightTexture.FULL_BRIGHT)
+        if (shaders || light == LightCoordsUtil.FULL_BRIGHT)
         {
             RenderSystem.setShaderColor(1F, 1F, 1F, 1F);
 
@@ -360,8 +360,8 @@ public class StructureRenderer
         }
 
         NativeImage image = ((LightmapTextureManagerAccessor) Minecraft.getInstance().gameRenderer.lightTexture()).bbs$getImage();
-        int block = Mth.clamp(LightTexture.block(light), 0, 15);
-        int sky = Mth.clamp(LightTexture.sky(light), 0, 15);
+        int block = Mth.clamp(LightCoordsUtil.block(light), 0, 15);
+        int sky = Mth.clamp(LightCoordsUtil.sky(light), 0, 15);
         int want = image.getPixelRGBA(block, sky);
         int full = image.getPixelRGBA(15, 15);
         float wantR = (want & 255) / 255F;
@@ -499,7 +499,7 @@ public class StructureRenderer
             return null;
         }
 
-        Registry<Biome> registry = mc.level.registryAccess().registryOrThrow(Registries.BIOME);
+        Registry<Biome> registry = mc.level.registryAccess().lookupOrThrow(Registries.BIOME);
         Link link = form.getBiome();
         Identifier id = link == null ? null : Identifier.fromNamespaceAndPath(link.source, link.path);
         Biome biome = id == null ? null : registry.get(id);

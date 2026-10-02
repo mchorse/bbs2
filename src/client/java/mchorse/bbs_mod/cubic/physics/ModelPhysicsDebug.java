@@ -5,7 +5,8 @@ import com.mojang.blaze3d.vertex.BufferBuilder;
 import com.mojang.blaze3d.vertex.DefaultVertexFormat;
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.Tesselator;
-import com.mojang.blaze3d.vertex.VertexFormat;
+import com.mojang.renderpearl.api.vertex.VertexFormat;
+import com.mojang.renderpearl.api.pipeline.PrimitiveTopology;
 import com.mojang.math.Axis;
 import mchorse.bbs_mod.cubic.IModel;
 import mchorse.bbs_mod.cubic.model.bobj.BOBJModel;
@@ -71,7 +72,7 @@ public final class ModelPhysicsDebug
 
         if (model instanceof BOBJModel)
         {
-            stack.mulPose(Axis.YP.rotation(MathUtils.PI));
+            stack.rotate(Axis.YP.rotation(MathUtils.PI));
         }
 
         /* The wind is one field for the whole model: resolve its world direction and base magnitude once,
@@ -141,11 +142,11 @@ public final class ModelPhysicsDebug
 
         if (model instanceof BOBJModel)
         {
-            stack.mulPose(Axis.YP.rotation(MathUtils.PI));
+            stack.rotate(Axis.YP.rotation(MathUtils.PI));
         }
 
         BufferBuilder builder = Tesselator.getInstance().getBuilder();
-        builder.begin(VertexFormat.Mode.TRIANGLES, DefaultVertexFormat.POSITION_COLOR);
+        builder.begin(PrimitiveTopology.TRIANGLES, DefaultVertexFormat.POSITION_COLOR);
 
         for (ModelPhysicsCache.CompiledChain chain : compiled.chains())
         {
@@ -256,7 +257,7 @@ public final class ModelPhysicsDebug
 
         /* Lines: the bone chain plus a faint bridge to the attach bone. */
         BufferBuilder lines = Tesselator.getInstance().getBuilder();
-        lines.begin(VertexFormat.Mode.DEBUG_LINES, DefaultVertexFormat.POSITION_COLOR);
+        lines.begin(PrimitiveTopology.DEBUG_LINES, DefaultVertexFormat.POSITION_COLOR);
 
         for (int i = 0; i < pts.size() - 1; i++)
         {
@@ -272,7 +273,7 @@ public final class ModelPhysicsDebug
 
         /* Solid spheres: the pinned anchor, joints, the simulated tip and the attach bone. */
         BufferBuilder dots = Tesselator.getInstance().getBuilder();
-        dots.begin(VertexFormat.Mode.TRIANGLES, DefaultVertexFormat.POSITION_COLOR);
+        dots.begin(PrimitiveTopology.TRIANGLES, DefaultVertexFormat.POSITION_COLOR);
 
         orb(dots, stack, pts.get(0), unit * 0.1F, ANCHOR, a);
 
@@ -315,7 +316,7 @@ public final class ModelPhysicsDebug
         List<Vector3f> tips = new ArrayList<>(pts.size());
 
         BufferBuilder lines = Tesselator.getInstance().getBuilder();
-        lines.begin(VertexFormat.Mode.DEBUG_LINES, DefaultVertexFormat.POSITION_COLOR);
+        lines.begin(PrimitiveTopology.DEBUG_LINES, DefaultVertexFormat.POSITION_COLOR);
 
         for (int i = 1; i < pts.size(); i++)
         {
@@ -336,7 +337,7 @@ public final class ModelPhysicsDebug
         Draw.drawBuffer(lines);
 
         BufferBuilder dots = Tesselator.getInstance().getBuilder();
-        dots.begin(VertexFormat.Mode.TRIANGLES, DefaultVertexFormat.POSITION_COLOR);
+        dots.begin(PrimitiveTopology.TRIANGLES, DefaultVertexFormat.POSITION_COLOR);
 
         for (Vector3f end : tips)
         {
@@ -392,7 +393,7 @@ public final class ModelPhysicsDebug
 
     private static void addLine(BufferBuilder builder, Matrix4f matrix, Vector3f p1, Vector3f p2, float[] col, float a)
     {
-        builder.vertex(matrix, p1.x, p1.y, p1.z).color(col[0], col[1], col[2], a).endVertex();
-        builder.vertex(matrix, p2.x, p2.y, p2.z).color(col[0], col[1], col[2], a).endVertex();
+        builder.addVertex(matrix, p1.x, p1.y, p1.z).setColor(col[0], col[1], col[2], a);
+        builder.addVertex(matrix, p2.x, p2.y, p2.z).setColor(col[0], col[1], col[2], a);
     }
 }

@@ -2,7 +2,7 @@ package mchorse.bbs_mod.ui.utils.keys;
 
 import mchorse.bbs_mod.graphics.window.Window;
 import mchorse.bbs_mod.l10n.keys.IKey;
-import org.lwjgl.glfw.GLFW;
+import mchorse.bbs_mod.graphics.window.BBSInput;
 
 import java.util.Objects;
 import java.util.function.Supplier;
@@ -123,17 +123,17 @@ public class Keybind
 
     private boolean hasExtraModifier()
     {
-        if (Window.isShiftPressed() && !this.comboHas(GLFW.GLFW_KEY_LEFT_SHIFT, GLFW.GLFW_KEY_RIGHT_SHIFT))
+        if (Window.isShiftPressed() && !this.comboHas(BBSInput.KEY_LEFT_SHIFT, BBSInput.KEY_RIGHT_SHIFT))
         {
             return true;
         }
 
-        if (Window.isCtrlPressed() && !this.comboHas(GLFW.GLFW_KEY_LEFT_CONTROL, GLFW.GLFW_KEY_RIGHT_CONTROL))
+        if (Window.isCtrlPressed() && !this.comboHas(BBSInput.KEY_LEFT_CONTROL, BBSInput.KEY_RIGHT_CONTROL))
         {
             return true;
         }
 
-        return Window.isAltPressed() && !this.comboHas(GLFW.GLFW_KEY_LEFT_ALT, GLFW.GLFW_KEY_RIGHT_ALT);
+        return Window.isAltPressed() && !this.comboHas(BBSInput.KEY_LEFT_ALT, BBSInput.KEY_RIGHT_ALT);
     }
 
     private boolean comboHas(int left, int right)

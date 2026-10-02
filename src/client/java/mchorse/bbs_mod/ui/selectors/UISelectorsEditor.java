@@ -1,6 +1,5 @@
 package mchorse.bbs_mod.ui.selectors;
 
-import com.mojang.brigadier.StringReader;
 import mchorse.bbs_mod.BBSModClient;
 import mchorse.bbs_mod.forms.FormUtils;
 import mchorse.bbs_mod.l10n.keys.IKey;
@@ -91,7 +90,7 @@ public class UISelectorsEditor extends UIElement
                 }
                 else
                 {
-                    this.current.nbt = (new TagParser(new StringReader(t))).readStruct();
+                    this.current.nbt = TagParser.parseCompoundFully(t);
                 }
 
                 BBSModClient.getSelectors().update();

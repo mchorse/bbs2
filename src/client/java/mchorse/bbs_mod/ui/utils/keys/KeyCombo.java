@@ -2,7 +2,7 @@ package mchorse.bbs_mod.ui.utils.keys;
 
 import mchorse.bbs_mod.graphics.window.Window;
 import mchorse.bbs_mod.l10n.keys.IKey;
-import org.lwjgl.glfw.GLFW;
+import mchorse.bbs_mod.graphics.window.BBSInput;
 
 import java.util.ArrayList;
 import java.util.HashSet;
@@ -23,6 +23,45 @@ public class KeyCombo
     public static Set<String> getCategoryKeys()
     {
         return categoryKeys;
+    }
+
+    /**
+     * Whether a single combo key is down right now. Negative ids are mouse buttons; the shift/ctrl/alt
+     * modifiers map to the left/right-agnostic checks so either side counts. Shared by {@link #isHeld()}
+     * and {@link Keybind} so the held-key logic lives in one place.
+     */
+    public static boolean isKeyDown(int key)
+    {
+        if (key < 0)
+        {
+            return Window.isMouseButtonPressed(-key);
+        }
+
+        if (key == BBSInput.KEY_LEFT_SHIFT || key == BBSInput.KEY_RIGHT_SHIFT)
+        {
+            return Window.isShiftPressed();
+        }
+        else if (key == BBSInput.KEY_LEFT_CONTROL || key == BBSInput.KEY_RIGHT_CONTROL)
+        {
+            return Window.isCtrlPressed();
+        }
+        else if (key == BBSInput.KEY_LEFT_ALT || key == BBSInput.KEY_RIGHT_ALT)
+        {
+            return Window.isAltPressed();
+        }
+
+        return Window.isKeyPressed(key);
+    }
+
+    /**
+     * Whether a key is a modifier (either side of ctrl/shift/alt/meta).
+     */
+    public static boolean isModifier(int key)
+    {
+        return key == BBSInput.KEY_LEFT_CONTROL || key == BBSInput.KEY_RIGHT_CONTROL
+            || key == BBSInput.KEY_LEFT_SHIFT || key == BBSInput.KEY_RIGHT_SHIFT
+            || key == BBSInput.KEY_LEFT_ALT || key == BBSInput.KEY_RIGHT_ALT
+            || key == BBSInput.KEY_LEFT_SUPER || key == BBSInput.KEY_RIGHT_SUPER;
     }
 
     public KeyCombo(String id, IKey label, int... keys)
@@ -97,34 +136,6 @@ public class KeyCombo
         return true;
     }
 
-    /**
-     * Whether a single combo key is down right now. Negative ids are mouse buttons; the shift/ctrl/alt
-     * modifiers map to the left/right-agnostic checks so either side counts. Shared by {@link #isHeld()}
-     * and {@link Keybind} so the held-key logic lives in one place.
-     */
-    public static boolean isKeyDown(int key)
-    {
-        if (key < 0)
-        {
-            return Window.isMouseButtonPressed(-key);
-        }
-
-        if (key == GLFW.GLFW_KEY_LEFT_SHIFT || key == GLFW.GLFW_KEY_RIGHT_SHIFT)
-        {
-            return Window.isShiftPressed();
-        }
-        else if (key == GLFW.GLFW_KEY_LEFT_CONTROL || key == GLFW.GLFW_KEY_RIGHT_CONTROL)
-        {
-            return Window.isCtrlPressed();
-        }
-        else if (key == GLFW.GLFW_KEY_LEFT_ALT || key == GLFW.GLFW_KEY_RIGHT_ALT)
-        {
-            return Window.isAltPressed();
-        }
-
-        return Window.isKeyPressed(key);
-    }
-
     public String getKeyCombo()
     {
         StringBuilder label = new StringBuilder(KeyCodes.getName(this.getMainKey()));
@@ -141,17 +152,6 @@ public class KeyCombo
     {
         this.keys.clear();
         this.keys.addAll(combo.keys);
-    }
-
-    /**
-     * Whether a key is a modifier (either side of ctrl/shift/alt/meta).
-     */
-    public static boolean isModifier(int key)
-    {
-        return key == GLFW.GLFW_KEY_LEFT_CONTROL || key == GLFW.GLFW_KEY_RIGHT_CONTROL
-            || key == GLFW.GLFW_KEY_LEFT_SHIFT || key == GLFW.GLFW_KEY_RIGHT_SHIFT
-            || key == GLFW.GLFW_KEY_LEFT_ALT || key == GLFW.GLFW_KEY_RIGHT_ALT
-            || key == GLFW.GLFW_KEY_LEFT_SUPER || key == GLFW.GLFW_KEY_RIGHT_SUPER;
     }
 
     /**

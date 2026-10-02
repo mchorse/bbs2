@@ -10,6 +10,8 @@ import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.Tag;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.level.Level;
+import net.minecraft.world.level.storage.TagValueOutput;
+import net.minecraft.util.ProblemReporter;
 import java.util.HashSet;
 import java.util.Objects;
 import java.util.Set;
@@ -63,7 +65,17 @@ public class SelectorOwner
             this.nbtCheck = 10;
 
             Set<String> keys = createWhitelist();
-            CompoundTag compound = this.mcEntity.saveWithoutId(new CompoundTag());
+            ProblemReporter.Collector problems = new ProblemReporter.Collector();
+            TagValueOutput output = TagValueOutput.createWithContext(problems, this.mcEntity.registryAccess());
+
+            this.mcEntity.saveWithoutId(output);
+
+            if (!problems.isEmpty())
+            {
+                throw new IllegalStateException("Cannot refresh entity selector data: " + problems.getReport());
+            }
+
+            CompoundTag compound = output.buildResult();
             CompoundTag newCompound = new CompoundTag();
 
             for (String key : keys)

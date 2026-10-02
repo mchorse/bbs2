@@ -357,13 +357,13 @@ public class BBSRendering
 
         updateChunkCulling(mc);
 
-        BBSModClient.getFilms().startRenderFrame(mc.getFrameTime());
+        BBSModClient.getFilms().startRenderFrame(mc.getDeltaTracker().getGameTimeDeltaPartialTick(false));
 
         UIBaseMenu menu = UIScreen.getCurrentMenu();
 
         if (menu != null)
         {
-            menu.startRenderFrame(mc.getFrameTime());
+            menu.startRenderFrame(mc.getDeltaTracker().getGameTimeDeltaPartialTick(false));
         }
 
         renderingWorld = true;
@@ -499,8 +499,8 @@ public class BBSRendering
         Minecraft mc = Minecraft.getInstance();
 
         worldRenderContext.prepare(
-            mc.levelRenderer, stack, mc.getFrameTime(), mc.getFrameTimeNs(), false,
-            mc.gameRenderer.getMainCamera(), mc.gameRenderer, mc.gameRenderer.lightTexture(),
+            mc.levelRenderer, stack, mc.getDeltaTracker().getGameTimeDeltaPartialTick(false), mc.getFrameTimeNs(), false,
+            mc.gameRenderer.mainCamera(), mc.gameRenderer, mc.gameRenderer.lightTexture(),
             RenderSystem.getProjectionMatrix(), mc.renderBuffers().bufferSource(), null, false, mc.level
         );
 
@@ -553,7 +553,7 @@ public class BBSRendering
 
     public static void renderCoolStuff(WorldRenderContext worldRenderContext)
     {
-        if (Minecraft.getInstance().screen instanceof UIScreen screen)
+        if (Minecraft.getInstance().gui.screen() instanceof UIScreen screen)
         {
             screen.renderInWorld(worldRenderContext);
         }

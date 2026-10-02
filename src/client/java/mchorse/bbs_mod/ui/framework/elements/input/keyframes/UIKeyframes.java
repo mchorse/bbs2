@@ -60,7 +60,7 @@ import mchorse.bbs_mod.utils.keyframes.factories.IKeyframeFactory;
 import mchorse.bbs_mod.utils.keyframes.factories.IKeyframeFlippable;
 import mchorse.bbs_mod.utils.keyframes.factories.KeyframeFactories;
 import mchorse.bbs_mod.utils.presets.PresetManager;
-import org.lwjgl.glfw.GLFW;
+import mchorse.bbs_mod.graphics.window.BBSInput;
 
 import java.math.RoundingMode;
 import java.text.DecimalFormat;
@@ -172,7 +172,7 @@ public class UIKeyframes extends UIElement
                 p.resize();
             }
         });
-        this.labelResizer.hoverOnly().cursors(GLFW.GLFW_HRESIZE_CURSOR, GLFW.GLFW_HRESIZE_CURSOR);
+        this.labelResizer.hoverOnly().cursors(BBSInput.HRESIZE_CURSOR, BBSInput.HRESIZE_CURSOR);
         this.add(this.labelResizer);
 
         this.interp = new UIIcon(Icons.GRAPH, (b) -> this.openInterpolationMenu());
@@ -2050,19 +2050,19 @@ public class UIKeyframes extends UIElement
     {
         if (this.virtualHandles.isDragging())
         {
-            if (context.isPressed(GLFW.GLFW_KEY_ESCAPE)) this.virtualHandles.cancel();
+            if (context.isPressed(BBSInput.KEY_ESCAPE)) this.virtualHandles.cancel();
 
             return true;
         }
 
-        if (this.currentGraph != this.dopeSheet && context.isPressed(GLFW.GLFW_KEY_ESCAPE) && !this.single)
+        if (this.currentGraph != this.dopeSheet && context.isPressed(BBSInput.KEY_ESCAPE) && !this.single)
         {
             this.editSheet(null);
 
             return true;
         }
 
-        if ((this.scaling || this.stacking) && context.isPressed(GLFW.GLFW_KEY_ESCAPE))
+        if ((this.scaling || this.stacking) && context.isPressed(BBSInput.KEY_ESCAPE))
         {
             /* Reset scaling */
             this.scaling = false;

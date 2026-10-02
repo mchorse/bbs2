@@ -3,7 +3,7 @@ package mchorse.bbs_mod.cubic.render.vao;
 import mchorse.bbs_mod.client.BBSRendering;
 import org.lwjgl.opengl.GL30;
 import com.mojang.blaze3d.vertex.DefaultVertexFormat;
-import com.mojang.blaze3d.vertex.VertexFormat;
+import com.mojang.renderpearl.api.vertex.VertexFormat;
 import java.util.ArrayList;
 import java.util.List;
 
@@ -116,7 +116,7 @@ public class ModelVAO implements IModelVAO
     private void render(VertexFormat format, float r, float g, float b, float a, int light, int overlay, int first, int count)
     {
         boolean hasShaders = isShadersEnabled();
-        int vao = hasShaders || format == DefaultVertexFormat.NEW_ENTITY ? this.vao : this.vao2;
+        int vao = hasShaders || format == DefaultVertexFormat.ENTITY ? this.vao : this.vao2;
 
         GL30.glBindVertexArray(vao);
 

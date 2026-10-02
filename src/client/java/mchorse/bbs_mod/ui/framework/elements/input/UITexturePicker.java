@@ -52,7 +52,7 @@ import mchorse.bbs_mod.utils.watchdog.IWatchDogListener;
 import mchorse.bbs_mod.utils.watchdog.WatchDog;
 import mchorse.bbs_mod.utils.watchdog.WatchDogEvent;
 import org.apache.commons.io.IOUtils;
-import org.lwjgl.glfw.GLFW;
+import mchorse.bbs_mod.graphics.window.BBSInput;
 
 import java.io.File;
 import java.io.FileOutputStream;
@@ -1107,31 +1107,31 @@ public class UITexturePicker extends UIElement implements IImportPathProvider, I
     @Override
     public boolean subKeyPressed(UIContext context)
     {
-        if (Window.isCtrlPressed() && context.isPressed(GLFW.GLFW_KEY_F))
+        if (Window.isCtrlPressed() && context.isPressed(BBSInput.KEY_F))
         {
             this.toggleGlobal();
 
             return true;
         }
-        else if (Window.isCtrlPressed() && context.isPressed(GLFW.GLFW_KEY_E))
+        else if (Window.isCtrlPressed() && context.isPressed(BBSInput.KEY_E))
         {
             this.toggleRecursive();
 
             return true;
         }
-        else if (Window.isCtrlPressed() && (context.isPressed(GLFW.GLFW_KEY_EQUAL) || context.isPressed(GLFW.GLFW_KEY_KP_ADD)))
+        else if (Window.isCtrlPressed() && (context.isPressed(BBSInput.KEY_EQUAL) || context.isPressed(BBSInput.KEY_KP_ADD)))
         {
             this.picker.cycleGridSize(1);
 
             return true;
         }
-        else if (Window.isCtrlPressed() && (context.isPressed(GLFW.GLFW_KEY_MINUS) || context.isPressed(GLFW.GLFW_KEY_KP_SUBTRACT)))
+        else if (Window.isCtrlPressed() && (context.isPressed(BBSInput.KEY_MINUS) || context.isPressed(BBSInput.KEY_KP_SUBTRACT)))
         {
             this.picker.cycleGridSize(-1);
 
             return true;
         }
-        else if (context.isPressed(GLFW.GLFW_KEY_ENTER))
+        else if (context.isPressed(BBSInput.KEY_ENTER))
         {
             if (this.url.isVisible() && this.url.isFocused())
             {
@@ -1159,7 +1159,7 @@ public class UITexturePicker extends UIElement implements IImportPathProvider, I
         {
             return true;
         }
-        else if (context.isPressed(GLFW.GLFW_KEY_ESCAPE))
+        else if (context.isPressed(BBSInput.KEY_ESCAPE))
         {
             if (this.pixelEditor != null)
             {

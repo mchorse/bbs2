@@ -8,7 +8,7 @@ import mchorse.bbs_mod.ui.utils.UIUtils;
 import mchorse.bbs_mod.ui.utils.icons.Icon;
 import mchorse.bbs_mod.utils.Pair;
 import mchorse.bbs_mod.utils.colors.Colors;
-import org.lwjgl.glfw.GLFW;
+import mchorse.bbs_mod.graphics.window.BBSInput;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -266,7 +266,7 @@ public class UIListActionManager <T>
             return;
         }
 
-        context.requestCursor(GLFW.GLFW_HAND_CURSOR);
+        context.requestCursor(BBSInput.HAND_CURSOR);
 
         UIElement tooltip = action.a.action.tooltipElement;
 

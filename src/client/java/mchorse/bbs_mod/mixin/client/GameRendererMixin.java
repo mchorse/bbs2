@@ -8,9 +8,9 @@ import mchorse.bbs_mod.camera.controller.ICameraController;
 import mchorse.bbs_mod.camera.controller.PlayCameraController;
 import mchorse.bbs_mod.client.BBSRendering;
 import mchorse.bbs_mod.client.CoreShaderOpacity;
-import mchorse.bbs_mod.items.GunZoom;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.renderer.GameRenderer;
+import net.minecraft.client.renderer.state.level.CameraRenderState;
 import net.minecraft.server.packs.resources.ResourceProvider;
 import org.objectweb.asm.Opcodes;
 import org.spongepowered.asm.mixin.Mixin;
@@ -18,7 +18,6 @@ import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.ModifyVariable;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
-import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 
 @Mixin(GameRenderer.class)
 public class GameRendererMixin
@@ -42,39 +41,16 @@ public class GameRendererMixin
     }
 
     /**
-     * This injection replaces the camera FOV when camera controller takes over
-     */
-    @Inject(method = "getFov", at = @At("RETURN"), cancellable = true)
-    public void onGetFov(CallbackInfoReturnable<Double> info)
-    {
-        GunZoom gunZoom = BBSModClient.getGunZoom();
-
-        if (gunZoom != null)
-        {
-            info.setReturnValue((double) gunZoom.getFOV(info.getReturnValue().floatValue()));
-
-            return;
-        }
-
-        CameraController controller = BBSModClient.getCameraController();
-
-        if (controller.getCurrent() != null && !BBSRendering.isIrisShadowPass())
-        {
-            info.setReturnValue(controller.getFOV());
-        }
-    }
-
-    /**
      * This injection replaces the camera roll when camera controller takes over
      */
     @Inject(method = "bobHurt", at = @At("HEAD"), cancellable = true)
-    public void onTiltViewWhenHurt(PoseStack matrices, float tickDelta, CallbackInfo info)
+    public void onTiltViewWhenHurt(CameraRenderState cameraState, PoseStack matrices, CallbackInfo info)
     {
         CameraController controller = BBSModClient.getCameraController();
 
         if (controller.getCurrent() != null && !BBSRendering.isIrisShadowPass())
         {
-            matrices.mulPose(Axis.ZP.rotationDegrees(controller.getRoll()));
+            matrices.rotate(Axis.ZP.rotationDegrees(controller.getRoll()));
 
             info.cancel();
         }

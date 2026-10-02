@@ -107,15 +107,18 @@ public class UIFormCategory extends UIElement
 
             menu.action(Icons.ADD, UIKeys.FORMS_CATEGORIES_CONTEXT_ADD_CATEGORY, () ->
             {
-                UIOverlay.addOverlay(this.getContext(), new UIPromptOverlayPanel(
-                    UIKeys.FORMS_CATEGORIES_ADD_CATEGORY_TITLE,
-                    UIKeys.FORMS_CATEGORIES_ADD_CATEGORY_DESCRIPTION,
-                    (str) ->
+                if (!userForms.checkWritable())
+                {
+                    return;
+                }
+
+                UIOverlay.addOverlay(this.getContext(), new UIPromptOverlayPanel(UIKeys.FORMS_CATEGORIES_ADD_CATEGORY_TITLE, UIKeys.FORMS_CATEGORIES_ADD_CATEGORY_DESCRIPTION, (str) ->
+                {
+                    if (userForms.addUserCategory(new UserFormCategory(IKey.constant(str), formCategories.visibility.get(UUID.randomUUID().toString()), userForms)))
                     {
-                        userForms.addUserCategory(new UserFormCategory(IKey.constant(str), formCategories.visibility.get(UUID.randomUUID().toString()), userForms));
                         list.setupForms(formCategories);
                     }
-                ));
+                }));
             });
 
             if (this.selected != null)
@@ -143,7 +146,7 @@ public class UIFormCategory extends UIElement
                 {
                     MapType data = FormUtils.toData(this.selected);
                     DataStringifier stringifier = new DataStringifier();
-                    String name = Minecraft.getInstance().player.getGameProfile().getName();
+                    String name = Minecraft.getInstance().player.getGameProfile().name();
 
                     stringifier.jsonLike();
                     stringifier.indent = "";
@@ -161,14 +164,14 @@ public class UIFormCategory extends UIElement
                         {
                             for (PlayerInfo entry : playerList)
                             {
-                                if (entry.getProfile().getId().equals(Minecraft.getInstance().player.getGameProfile().getId()))
+                                if (entry.getProfile().id().equals(Minecraft.getInstance().player.getGameProfile().id()))
                                 {
                                     continue;
                                 }
 
-                                newMenu.action(Icons.ARROW_RIGHT, IKey.constant(entry.getProfile().getName()), () ->
+                                newMenu.action(Icons.ARROW_RIGHT, IKey.constant(entry.getProfile().name()), () ->
                                 {
-                                    ClientNetwork.sendSharedForm(this.selected, entry.getProfile().getId());
+                                    ClientNetwork.sendSharedForm(this.selected, entry.getProfile().id());
                                 });
                             }
                         });

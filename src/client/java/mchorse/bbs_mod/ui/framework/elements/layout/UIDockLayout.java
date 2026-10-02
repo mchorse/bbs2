@@ -25,7 +25,7 @@ import mchorse.bbs_mod.utils.MathUtils;
 import mchorse.bbs_mod.utils.colors.Colors;
 
 import org.joml.Vector2i;
-import org.lwjgl.glfw.GLFW;
+import mchorse.bbs_mod.graphics.window.BBSInput;
 
 import java.util.ArrayList;
 import java.util.HashMap;
@@ -823,16 +823,16 @@ public class UIDockLayout extends UIElement
     {
         if (index < 0 || index >= this.splitterHandleInfos.size())
         {
-            return GLFW.GLFW_ARROW_CURSOR;
+            return BBSInput.ARROW_CURSOR;
         }
 
         SplitterHandleInfo info = this.splitterHandleInfos.get(index);
 
         return this.isInsideSplitterIntersection(index, mouseX, mouseY)
-            ? GLFW.GLFW_CROSSHAIR_CURSOR
+            ? BBSInput.CROSSHAIR_CURSOR
             : info.horizontal
-            ? GLFW.GLFW_VRESIZE_CURSOR
-            : GLFW.GLFW_HRESIZE_CURSOR;
+            ? BBSInput.VRESIZE_CURSOR
+            : BBSInput.HRESIZE_CURSOR;
     }
 
     private boolean isInsideSplitterIntersection(int index, int mouseX, int mouseY)
@@ -1289,7 +1289,7 @@ public class UIDockLayout extends UIElement
         UIDraggable handle = new UIDraggable((context) -> this.handlePanelDragTick(panelId, context));
 
         handle.dragEnd(this::finishPanelDrag);
-        handle.hoverOnly().cursors(GLFW.GLFW_HAND_CURSOR, GLFW.GLFW_HAND_CURSOR).rendering((context) -> {});
+        handle.hoverOnly().cursors(BBSInput.HAND_CURSOR, BBSInput.HAND_CURSOR).rendering((context) -> {});
 
         return handle;
     }
@@ -1477,14 +1477,14 @@ public class UIDockLayout extends UIElement
         {
             case EditorLayoutUtils.EDGE_LEFT:
             case EditorLayoutUtils.EDGE_RIGHT:
-                return GLFW.GLFW_HRESIZE_CURSOR;
+                return BBSInput.HRESIZE_CURSOR;
             case EditorLayoutUtils.EDGE_TOP:
             case EditorLayoutUtils.EDGE_BOTTOM:
-                return GLFW.GLFW_VRESIZE_CURSOR;
+                return BBSInput.VRESIZE_CURSOR;
             case EditorLayoutUtils.ZONE_CENTER:
-                return GLFW.GLFW_HAND_CURSOR;
+                return BBSInput.HAND_CURSOR;
             default:
-                return GLFW.GLFW_ARROW_CURSOR;
+                return BBSInput.ARROW_CURSOR;
         }
     }
 
@@ -1638,7 +1638,7 @@ public class UIDockLayout extends UIElement
 
             if (inside)
             {
-                context.requestCursor(GLFW.GLFW_HAND_CURSOR);
+                context.requestCursor(BBSInput.HAND_CURSOR);
             }
 
             /* Point the tooltip at the hovered tab's panel name (or clear it between tabs). */

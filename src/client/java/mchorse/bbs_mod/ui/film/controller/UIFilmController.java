@@ -44,7 +44,7 @@ import net.minecraft.world.phys.HitResult;
 import org.joml.Vector2i;
 import org.joml.Vector3d;
 import org.joml.Vector3f;
-import org.lwjgl.glfw.GLFW;
+import mchorse.bbs_mod.graphics.window.BBSInput;
 
 import java.util.List;
 import java.util.Map;
@@ -196,16 +196,7 @@ public class UIFilmController extends UIElement
     /** Package-visible: the actor controller (control/recording) toggles the pointer too. */
     void toggleMousePointer(boolean disable)
     {
-        com.mojang.blaze3d.platform.Window window = Minecraft.getInstance().getWindow();
-
-        if (disable)
-        {
-            GLFW.glfwSetInputMode(window.getWindow(), GLFW.GLFW_CURSOR, GLFW.GLFW_CURSOR_DISABLED);
-        }
-        else
-        {
-            GLFW.glfwSetInputMode(window.getWindow(), GLFW.GLFW_CURSOR, GLFW.GLFW_CURSOR_NORMAL);
-        }
+        Window.setCursorDisabled(disable);
     }
 
     public ValueOnionSkin getOnionSkin()
@@ -798,12 +789,12 @@ public class UIFilmController extends UIElement
 
                 if (this.getPovMode() == CAMERA_MODE_CAMERA)
                 {
-                    if (Window.isMouseButtonPressed(GLFW.GLFW_MOUSE_BUTTON_RIGHT)) button = 1;
-                    else if (Window.isMouseButtonPressed(GLFW.GLFW_MOUSE_BUTTON_MIDDLE)) button = 2;
+                    if (Window.isMouseButtonPressed(BBSInput.MOUSE_BUTTON_RIGHT)) button = 1;
+                    else if (Window.isMouseButtonPressed(BBSInput.MOUSE_BUTTON_MIDDLE)) button = 2;
                 }
                 else
                 {
-                    if (Window.isMouseButtonPressed(GLFW.GLFW_MOUSE_BUTTON_MIDDLE)) button = 2;
+                    if (Window.isMouseButtonPressed(BBSInput.MOUSE_BUTTON_MIDDLE)) button = 2;
                 }
 
                 this.panel.dashboard.orbit.lockedLook(dx, dy, button);
@@ -834,9 +825,9 @@ public class UIFilmController extends UIElement
         }
 
         net.minecraft.client.Camera camera = context.camera();
-        double x = center.x - camera.getPosition().x;
-        double y = center.y - camera.getPosition().y;
-        double z = center.z - camera.getPosition().z;
+        double x = center.x - camera.position().x;
+        double y = center.y - camera.position().y;
+        double z = center.z - camera.position().z;
         float distanceScale = BBSSettings.getAxesDistanceScale((float) Math.sqrt(x * x + y * y + z * z));
         PoseStack stack = context.matrixStack();
 

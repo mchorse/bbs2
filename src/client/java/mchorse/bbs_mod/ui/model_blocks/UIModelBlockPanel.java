@@ -74,7 +74,7 @@ import net.minecraft.world.phys.Vec3;
 import org.joml.Matrix4f;
 import org.joml.Vector3d;
 import org.joml.Vector3f;
-import org.lwjgl.glfw.GLFW;
+import mchorse.bbs_mod.graphics.window.BBSInput;
 
 import java.util.HashSet;
 import java.util.List;
@@ -140,8 +140,8 @@ public class UIModelBlockPanel extends UIDashboardPanel implements IFlightSuppor
         this.keyDude.keys().register(Keys.MODEL_BLOCKS_MOVE_TO, () ->
         {
             Minecraft mc = Minecraft.getInstance();
-            Camera camera = mc.gameRenderer.getMainCamera();
-            BlockHitResult blockHitResult = RayTracing.rayTrace(mc.level, camera.getPosition(), RayTracing.fromVector3f(this.mouseDirection), 512F);
+            Camera camera = mc.gameRenderer.mainCamera();
+            BlockHitResult blockHitResult = RayTracing.rayTrace(mc.level, camera.position(), RayTracing.fromVector3f(this.mouseDirection), 512F);
 
             if (blockHitResult.getType() != HitResult.Type.MISS)
             {
@@ -281,7 +281,7 @@ public class UIModelBlockPanel extends UIDashboardPanel implements IFlightSuppor
             this.sidebar.w(w);
             this.resize();
         });
-        this.draggable.cursors(GLFW.GLFW_HRESIZE_CURSOR, GLFW.GLFW_HRESIZE_CURSOR);
+        this.draggable.cursors(BBSInput.HRESIZE_CURSOR, BBSInput.HRESIZE_CURSOR);
         this.draggable.relative(this.sidebar).x(1F).y(0.5F).w(6).h(40).anchor(0.5F, 0.5F);
 
         this.sidebar.add(this.searchList, sections, this.draggable);
@@ -963,7 +963,7 @@ public class UIModelBlockPanel extends UIDashboardPanel implements IFlightSuppor
         super.renderInWorld(context);
 
         Camera camera = context.camera();
-        Vec3 pos = camera.getPosition();
+        Vec3 pos = camera.position();
 
         Minecraft mc = Minecraft.getInstance();
         double x = mc.mouseHandler.xpos();

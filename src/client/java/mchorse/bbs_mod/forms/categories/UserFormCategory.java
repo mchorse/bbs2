@@ -22,7 +22,43 @@ public class UserFormCategory extends FormCategory
     @Override
     public boolean canModify(Form form)
     {
-        return true;
+        return this.section.isWritable();
+    }
+
+    @Override
+    public void addForm(Form form)
+    {
+        if (this.section.checkWritable())
+        {
+            super.addForm(form);
+        }
+    }
+
+    @Override
+    public void addForm(int index, Form form)
+    {
+        if (this.section.checkWritable())
+        {
+            super.addForm(index, form);
+        }
+    }
+
+    @Override
+    public void replaceForm(int index, Form form)
+    {
+        if (this.section.checkWritable())
+        {
+            super.replaceForm(index, form);
+        }
+    }
+
+    @Override
+    public void removeForm(Form form)
+    {
+        if (this.section.checkWritable())
+        {
+            super.removeForm(form);
+        }
     }
 
     @Override

@@ -19,7 +19,7 @@ import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.level.ChunkPos;
-import net.minecraft.world.level.chunk.ChunkStatus;
+import net.minecraft.world.level.chunk.status.ChunkStatus;
 import net.minecraft.world.level.chunk.LevelChunk;
 import net.minecraft.world.level.lighting.LevelLightEngine;
 import java.util.Deque;
@@ -57,8 +57,8 @@ public class ChunkRecordingSync
             {
                 for (int z = -viewDistance; z <= viewDistance; z++)
                 {
-                    int chunkX = center.x + x;
-                    int chunkZ = center.z + z;
+                    int chunkX = center.x() + x;
+                    int chunkZ = center.z() + z;
                     if (world.getChunk(chunkX, chunkZ, ChunkStatus.FULL, false) != null)
                     {
                         continue;

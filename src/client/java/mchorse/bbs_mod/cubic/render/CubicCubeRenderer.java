@@ -11,7 +11,7 @@ import mchorse.bbs_mod.obj.shapes.ShapeKeys;
 import mchorse.bbs_mod.ui.framework.elements.utils.StencilMap;
 import mchorse.bbs_mod.utils.MathUtils;
 import mchorse.bbs_mod.utils.interps.Lerps;
-import net.minecraft.client.renderer.LightTexture;
+import net.minecraft.util.LightCoordsUtil;
 import org.joml.Matrix3f;
 import org.joml.Matrix4f;
 import org.joml.Vector2f;
@@ -239,10 +239,10 @@ public class CubicCubeRenderer implements ICubicRenderer
         this.vertex.set(vertex.vertex.x, vertex.vertex.y, vertex.vertex.z, 1);
         stack.last().pose().transform(this.vertex);
 
-        builder.vertex(this.vertex.x, this.vertex.y, this.vertex.z)
-            .color(this.r * group.color.r, this.g * group.color.g, this.b * group.color.b, this.a * group.color.a)
-            .uv(vertex.uv.x, vertex.uv.y)
-            .overlayCoords(this.overlay);
+        builder.addVertex(this.vertex.x, this.vertex.y, this.vertex.z)
+            .setColor(this.r * group.color.r, this.g * group.color.g, this.b * group.color.b, this.a * group.color.a)
+            .setUv(vertex.uv.x, vertex.uv.y)
+            .setOverlay(this.overlay);
 
         if (this.stencilMap != null)
         {
@@ -250,12 +250,12 @@ public class CubicCubeRenderer implements ICubicRenderer
         }
         else
         {
-            int u = (int) Lerps.lerp(this.light & '\uffff', LightTexture.FULL_BLOCK, MathUtils.clamp(group.lighting, 0F, 1F));
+            int u = (int) Lerps.lerp(this.light & '\uffff', LightCoordsUtil.pack(15, 0), MathUtils.clamp(group.lighting, 0F, 1F));
             int v = this.light >> 16 & '\uffff';
 
             builder.uv2(u, v);
         }
 
-        builder.normal(normal.x, normal.y, normal.z).endVertex();
+        builder.normal(normal.x, normal.y, normal.z);
     }
 }

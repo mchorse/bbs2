@@ -30,7 +30,7 @@ public class UIStructureFormPanel extends UIFormPanel<StructureForm>
 
     private static Registry<Biome> biomeRegistry(Minecraft mc)
     {
-        return mc != null && mc.level != null ? mc.level.registryAccess().registryOrThrow(Registries.BIOME) : null;
+        return mc != null && mc.level != null ? mc.level.registryAccess().lookupOrThrow(Registries.BIOME) : null;
     }
 
     public UIStructureFormPanel(UIForm editor)

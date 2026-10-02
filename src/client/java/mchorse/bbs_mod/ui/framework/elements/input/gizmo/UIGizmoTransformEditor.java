@@ -35,15 +35,13 @@ import mchorse.bbs_mod.utils.pose.Transform;
 import net.minecraft.client.Minecraft;
 import org.joml.Matrix3f;
 import org.joml.Vector3f;
-import org.lwjgl.glfw.GLFW;
+import mchorse.bbs_mod.graphics.window.BBSInput;
 
 import java.util.Locale;
 import java.util.function.Supplier;
 
 public class UIGizmoTransformEditor extends UIElement implements GizmoContext
 {
-    private static final double[] CURSOR_X = new double[1];
-    private static final double[] CURSOR_Y = new double[1];
 
     /** Fine-snapping grid step, in the operation's own units (0.1 units, or 0.1°). */
     public static final double FINE_SNAP = 0.1D;
@@ -909,9 +907,9 @@ public class UIGizmoTransformEditor extends UIElement implements GizmoContext
 
         int key = context.getKeyCode();
         if (this.session.mode == 2 && this.isSphereRotate() && this.numeric.isActive()
-            && (key == GLFW.GLFW_KEY_X || key == GLFW.GLFW_KEY_Y))
+            && (key == BBSInput.KEY_X || key == BBSInput.KEY_Y))
         {
-            this.session.trackballAxis = key == GLFW.GLFW_KEY_Y ? Axis.Y : Axis.X;
+            this.session.trackballAxis = key == BBSInput.KEY_Y ? Axis.Y : Axis.X;
             this.applyNumericInput();
 
             return true;
@@ -1173,13 +1171,13 @@ public class UIGizmoTransformEditor extends UIElement implements GizmoContext
     {
         if (this.session.editing)
         {
-            if (context.isPressed(GLFW.GLFW_KEY_ENTER))
+            if (context.isPressed(BBSInput.KEY_ENTER))
             {
                 this.acceptChanges();
 
                 return true;
             }
-            else if (context.isPressed(GLFW.GLFW_KEY_ESCAPE))
+            else if (context.isPressed(BBSInput.KEY_ESCAPE))
             {
                 this.rejectChanges();
 
@@ -1288,18 +1286,10 @@ public class UIGizmoTransformEditor extends UIElement implements GizmoContext
 
         if (this.session.editing && !this.numeric.isActive() && this.checker.isTime())
         {
-            /* UIContext.mouseX can't be used because when cursor is outside of window
-             * its position stops being updated. That's why it has to be queried manually
-             * through GLFW...
-             *
-             * It gets updated outside the window only when one of mouse buttons is
-             * being held! */
-            GLFW.glfwGetCursorPos(Window.getWindow(), CURSOR_X, CURSOR_Y);
-
             Minecraft mc = Minecraft.getInstance();
             int w = mc.getWindow().getScreenWidth();
 
-            double rawX = CURSOR_X[0];
+            double rawX = Window.getCursorX();
             double fx = Math.ceil(w / (double) context.menu.width);
             int border = 5;
             int borderPadding = border + 1;

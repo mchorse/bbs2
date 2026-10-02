@@ -14,7 +14,7 @@ import mchorse.bbs_mod.ui.utils.Area;
 import mchorse.bbs_mod.utils.clips.Clip;
 import mchorse.bbs_mod.utils.colors.Colors;
 import org.joml.Vector2f;
-import org.lwjgl.glfw.GLFW;
+import mchorse.bbs_mod.graphics.window.BBSInput;
 
 public class UIPlacementGizmo
 {
@@ -454,7 +454,7 @@ public class UIPlacementGizmo
 
         if (this.mode == MODE_ROTATE || hover == MODE_ROTATE)
         {
-            context.requestCursor(GLFW.GLFW_HAND_CURSOR);
+            context.requestCursor(BBSInput.HAND_CURSOR);
         }
 
         context.batcher.clip(viewport.x, viewport.y, viewport.w, viewport.h, context.menu.width, context.menu.height);
@@ -523,7 +523,7 @@ public class UIPlacementGizmo
 
         stack.pushPose();
         stack.translate(x1, y1, 0F);
-        stack.mulPose(Axis.ZP.rotation((float) Math.atan2(dy, dx)));
+        stack.rotate(Axis.ZP.rotation((float) Math.atan2(dy, dx)));
         context.batcher.box(0F, -0.5F, (float) Math.hypot(dx, dy), 0.5F, color);
         stack.popPose();
     }

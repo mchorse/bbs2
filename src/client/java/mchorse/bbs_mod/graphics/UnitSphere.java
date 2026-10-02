@@ -5,7 +5,8 @@ import com.mojang.blaze3d.vertex.BufferBuilder;
 import com.mojang.blaze3d.vertex.DefaultVertexFormat;
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.VertexBuffer;
-import com.mojang.blaze3d.vertex.VertexFormat;
+import com.mojang.renderpearl.api.vertex.VertexFormat;
+import com.mojang.renderpearl.api.pipeline.PrimitiveTopology;
 import net.minecraft.client.renderer.GameRenderer;
 import org.joml.Matrix4f;
 
@@ -45,7 +46,7 @@ public final class UnitSphere
 
             BufferBuilder builder = new BufferBuilder(RINGS * SECTORS * 6 * DefaultVertexFormat.POSITION_COLOR.getVertexSize());
 
-            builder.begin(VertexFormat.Mode.TRIANGLES, DefaultVertexFormat.POSITION_COLOR);
+            builder.begin(PrimitiveTopology.TRIANGLES, DefaultVertexFormat.POSITION_COLOR);
             Draw.sphere(builder, new PoseStack(), 1F, RINGS, SECTORS, 1F, 1F, 1F, 1F);
 
             vbo.bind();

@@ -23,7 +23,7 @@ import mchorse.bbs_mod.utils.colors.Colors;
 import mchorse.bbs_mod.utils.pose.Transform;
 import org.joml.Matrix4f;
 import org.joml.Vector3d;
-import org.lwjgl.glfw.GLFW;
+import mchorse.bbs_mod.graphics.window.BBSInput;
 
 import java.util.function.Supplier;
 
@@ -225,7 +225,7 @@ public abstract class UITransform extends UIGizmoTransformEditor
 
     protected boolean isUniformScale()
     {
-        return this.uniformDrag || Window.isKeyPressed(GLFW.GLFW_KEY_SPACE);
+        return this.uniformDrag || Window.isKeyPressed(BBSInput.KEY_SPACE);
     }
 
     private void syncScale(double value)
@@ -545,7 +545,7 @@ public abstract class UITransform extends UIGizmoTransformEditor
     {
         if (this.sx.isDragging() || this.sy.isDragging() || this.sz.isDragging())
         {
-            if (context.isHeld(GLFW.GLFW_KEY_SPACE))
+            if (context.isHeld(BBSInput.KEY_SPACE))
             {
                 return true;
             }

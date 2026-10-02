@@ -61,14 +61,14 @@ public class VanillaParticleFormRenderer extends FormRenderer<VanillaParticleFor
     {
         super.render3D(context);
 
-        Camera camera = Minecraft.getInstance().gameRenderer.getMainCamera();
+        Camera camera = Minecraft.getInstance().gameRenderer.mainCamera();
         Matrix4f matrix = new Matrix4f(RenderSystem.getInverseViewRotationMatrix());
 
         matrix.mul(context.stack.last().pose());
 
         Vector3d translation = new Vector3d(matrix.getTranslation(Vectors.TEMP_3F));
 
-        translation.add(camera.getPosition().x, camera.getPosition().y, camera.getPosition().z);
+        translation.add(camera.position().x, camera.position().y, camera.position().z);
         context.stack.pushPose();
         context.stack.setIdentity();
         context.stack.mulPoseMatrix(new Matrix4f(RenderSystem.getInverseViewRotationMatrix()).invert());

@@ -27,9 +27,9 @@ public class TriangleKeyframeShapeRenderer implements IKeyframeShapeRenderer
     {
         float fOffset = offset * 1.75F;
 
-        builder.vertex(matrix, x, y - fOffset, 0).color(c).endVertex();
-        builder.vertex(matrix, x - fOffset, y + fOffset, 0).color(c).endVertex();
-        builder.vertex(matrix, x + fOffset, y + fOffset, 0).color(c).endVertex();
-        builder.vertex(matrix, x + fOffset, y + fOffset, 0).color(c).endVertex();
+        builder.addVertex(matrix, x, y - fOffset, 0).setColor(c);
+        builder.addVertex(matrix, x - fOffset, y + fOffset, 0).setColor(c);
+        builder.addVertex(matrix, x + fOffset, y + fOffset, 0).setColor(c);
+        builder.addVertex(matrix, x + fOffset, y + fOffset, 0).setColor(c);
     }
 }

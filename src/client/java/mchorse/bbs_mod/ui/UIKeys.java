@@ -542,6 +542,7 @@ public class UIKeys
     public static final IKey FORMS_CATEGORIES_MODELS = L10n.lang("bbs.ui.forms.categories.models");
     public static final IKey FORMS_CATEGORIES_PARTICLES = L10n.lang("bbs.ui.forms.categories.particles");
     public static final IKey FORMS_CATEGORIES_RECENT = L10n.lang("bbs.ui.forms.categories.recent");
+    public static final IKey FORMS_CATEGORIES_READ_ONLY = L10n.lang("bbs.ui.forms.categories.read_only");
     public static final IKey FORMS_CATEGORIES_REMOVE_CATEGORY_DESCRIPTION = L10n.lang("bbs.ui.forms.categories.remove_category-description");
     public static final IKey FORMS_CATEGORIES_REMOVE_CATEGORY_TITLE = L10n.lang("bbs.ui.forms.categories.remove_category-title");
     public static final IKey FORMS_CATEGORIES_RENAME_CATEGORY_DESCRIPTION = L10n.lang("bbs.ui.forms.categories.rename_category-description");

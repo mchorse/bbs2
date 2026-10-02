@@ -33,7 +33,7 @@ import net.minecraft.client.Options;
 import net.minecraft.world.level.Level;
 import org.joml.Vector2f;
 import org.joml.Vector2i;
-import org.lwjgl.glfw.GLFW;
+import mchorse.bbs_mod.graphics.window.BBSInput;
 import com.mojang.blaze3d.platform.InputConstants;
 import java.util.Arrays;
 import java.util.Collections;
@@ -158,7 +158,7 @@ public class FilmActorController
         Level world = Minecraft.getInstance().level;
 
         this.puppet = new PuppetActorEntity(world);
-        this.puppet.moveTo(actor.getX(), actor.getY(), actor.getZ(), actor.getYaw(), actor.getPitch());
+        this.puppet.snapTo(actor.getX(), actor.getY(), actor.getZ(), actor.getYaw(), actor.getPitch());
         this.puppet.setYHeadRot(actor.getHeadYaw());
         this.puppet.setYBodyRot(actor.getBodyYaw());
         this.puppet.setDeltaMovement(actor.getVelocity());
@@ -192,13 +192,13 @@ public class FilmActorController
             return;
         }
 
-        boolean w = Window.isKeyPressed(GLFW.GLFW_KEY_W);
-        boolean s = Window.isKeyPressed(GLFW.GLFW_KEY_S);
-        boolean a = Window.isKeyPressed(GLFW.GLFW_KEY_A);
-        boolean d = Window.isKeyPressed(GLFW.GLFW_KEY_D);
-        boolean jump = Window.isKeyPressed(GLFW.GLFW_KEY_SPACE);
-        boolean sneak = Window.isKeyPressed(GLFW.GLFW_KEY_LEFT_SHIFT);
-        boolean sprintKey = Window.isKeyPressed(GLFW.GLFW_KEY_LEFT_CONTROL);
+        boolean w = Window.isKeyPressed(BBSInput.KEY_W);
+        boolean s = Window.isKeyPressed(BBSInput.KEY_S);
+        boolean a = Window.isKeyPressed(BBSInput.KEY_A);
+        boolean d = Window.isKeyPressed(BBSInput.KEY_D);
+        boolean jump = Window.isKeyPressed(BBSInput.KEY_SPACE);
+        boolean sneak = Window.isKeyPressed(BBSInput.KEY_LEFT_SHIFT);
+        boolean sprintKey = Window.isKeyPressed(BBSInput.KEY_LEFT_CONTROL);
 
         /* Sideways is positive to the left, matching vanilla's KeyboardInput */
         float forward = w == s ? 0F : (w ? 1F : -1F);
@@ -231,7 +231,7 @@ public class FilmActorController
 
         float speed = Math.min((float) Math.sqrt(dx * dx + dz * dz) * 4F, 1F);
 
-        this.controlled.getLimbAnimator().update(speed, 0.4F);
+        this.controlled.getLimbAnimator().update(speed, 0.4F, 1F);
         this.controlled.setAge(this.controlled.getAge() + 1);
 
         Form form = this.controlled.getForm();
@@ -270,7 +270,7 @@ public class FilmActorController
     {
         if (groups != null && groups.contains("outside"))
         {
-            Minecraft.getInstance().setScreen(null);
+            Minecraft.getInstance().gui.setScreen(null);
 
             Replay replay = this.controller.panel.replayEditor.getReplay();
             int index = this.controller.panel.getData().replays.getList().indexOf(replay);
@@ -569,22 +569,22 @@ public class FilmActorController
     {
         if (this.canControl())
         {
-            if (this.isControlling() && context.isPressed(GLFW.GLFW_KEY_ESCAPE))
+            if (this.isControlling() && context.isPressed(BBSInput.KEY_ESCAPE))
             {
                 this.toggleControl();
                 UIUtils.playClick();
 
                 return true;
             }
-            else if (context.getKeyAction() == KeyAction.PRESSED && context.getKeyCode() >= GLFW.GLFW_KEY_1 && context.getKeyCode() <= GLFW.GLFW_KEY_6)
+            else if (context.getKeyAction() == KeyAction.PRESSED && context.getKeyCode() >= BBSInput.KEY_1 && context.getKeyCode() <= BBSInput.KEY_6)
             {
                 /* Switch mouse input mode */
-                this.setMouseMode(context.getKeyCode() - GLFW.GLFW_KEY_1);
+                this.setMouseMode(context.getKeyCode() - BBSInput.KEY_1);
 
                 return true;
             }
 
-            InputConstants.Key utilKey = InputConstants.getKey(context.getKeyCode(), context.getScanCode());
+            InputConstants.Key utilKey = InputConstants.Type.KEYBOARD.getOrCreate(BBSInput.toNativeKey(context.getKeyCode()));
 
             if (this.canControlWithKeyboard(utilKey))
             {

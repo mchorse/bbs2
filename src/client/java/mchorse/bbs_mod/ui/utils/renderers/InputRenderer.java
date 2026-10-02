@@ -12,7 +12,7 @@ import mchorse.bbs_mod.utils.colors.Colors;
 import mchorse.bbs_mod.utils.interps.Interpolations;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.Font;
-import org.lwjgl.glfw.GLFW;
+import mchorse.bbs_mod.graphics.window.BBSInput;
 
 import java.util.ArrayList;
 import java.util.Iterator;
@@ -124,9 +124,9 @@ public class InputRenderer
 
         if (BBSSettings.enableMouseButtonRendering.get())
         {
-            boolean left = Window.isMouseButtonPressed(GLFW.GLFW_MOUSE_BUTTON_LEFT);
-            boolean right = Window.isMouseButtonPressed(GLFW.GLFW_MOUSE_BUTTON_RIGHT);
-            boolean middle = Window.isMouseButtonPressed(GLFW.GLFW_MOUSE_BUTTON_MIDDLE);
+            boolean left = Window.isMouseButtonPressed(BBSInput.MOUSE_BUTTON_LEFT);
+            boolean right = Window.isMouseButtonPressed(BBSInput.MOUSE_BUTTON_RIGHT);
+            boolean middle = Window.isMouseButtonPressed(BBSInput.MOUSE_BUTTON_MIDDLE);
 
             int scroll = Window.getVerticalScroll();
             long current = System.currentTimeMillis();

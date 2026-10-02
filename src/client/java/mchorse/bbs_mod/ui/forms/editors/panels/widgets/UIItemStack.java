@@ -18,10 +18,8 @@ import mchorse.bbs_mod.ui.utils.UIConstants;
 import mchorse.bbs_mod.ui.utils.UIUtils;
 import mchorse.bbs_mod.ui.utils.icons.Icons;
 import mchorse.bbs_mod.utils.colors.Colors;
+import mchorse.bbs_mod.utils.ItemDataUtils;
 import net.minecraft.client.Minecraft;
-import net.minecraft.core.registries.BuiltInRegistries;
-import net.minecraft.nbt.CompoundTag;
-import net.minecraft.resources.Identifier;
 import net.minecraft.world.item.ItemStack;
 import java.util.function.Consumer;
 
@@ -166,7 +164,7 @@ public class UIItemStack extends UIElement
 
     /**
      * Delivers {@code stack} to the local player via the vanilla {@code /give} command,
-     * preserving count and NBT (custom name, enchantments, etc.). Silently ignored if the
+     * preserving count and components (custom name, enchantments, etc.). Silently ignored if the
      * stack is empty or the player has no active network connection. Requires the player
      * to have sufficient permissions for {@code /give}.
      */
@@ -184,17 +182,6 @@ public class UIItemStack extends UIElement
             return;
         }
 
-        Identifier id = BuiltInRegistries.ITEM.getKey(stack.getItem());
-        StringBuilder command = new StringBuilder("give @s ").append(id);
-        CompoundTag tag = stack.getTag();
-
-        if (tag != null && !tag.isEmpty())
-        {
-            command.append(tag);
-        }
-
-        command.append(' ').append(stack.getCount());
-
-        mc.player.connection.sendCommand(command.toString());
+        mc.player.connection.sendCommand("give @s " + ItemDataUtils.getItemArgument(stack) + " " + stack.getCount());
     }
 }

@@ -7,7 +7,8 @@ import com.mojang.blaze3d.vertex.BufferBuilder;
 import com.mojang.blaze3d.vertex.DefaultVertexFormat;
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.Tesselator;
-import com.mojang.blaze3d.vertex.VertexFormat;
+import com.mojang.renderpearl.api.vertex.VertexFormat;
+import com.mojang.renderpearl.api.pipeline.PrimitiveTopology;
 import mchorse.bbs_mod.actions.ActionState;
 import mchorse.bbs_mod.data.MinecraftData;
 import mchorse.bbs_mod.actions.types.chat.ChatActionClip;
@@ -76,7 +77,7 @@ import mchorse.bbs_mod.utils.resources.MinecraftSourcePack;
 import net.fabricmc.api.ClientModInitializer;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientLifecycleEvents;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
-import net.fabricmc.fabric.api.client.keybinding.v1.KeyBindingHelper;
+import net.fabricmc.fabric.api.client.keymapping.v1.KeyMappingHelper;
 import net.fabricmc.fabric.api.client.networking.v1.ClientPlayConnectionEvents;
 import net.fabricmc.fabric.api.client.rendering.v1.BuiltinItemRendererRegistry;
 import net.fabricmc.fabric.api.client.rendering.v1.EntityRendererRegistry;
@@ -88,10 +89,11 @@ import net.minecraft.client.Minecraft;
 import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.client.renderer.GameRenderer;
 import net.minecraft.network.chat.Component;
+import net.minecraft.resources.Identifier;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.entity.EquipmentSlot;
 import net.minecraft.world.item.ItemStack;
-import org.lwjgl.glfw.GLFW;
+import mchorse.bbs_mod.graphics.window.BBSInput;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
 import java.io.File;
@@ -100,6 +102,7 @@ import java.util.List;
 
 public class BBSModClient implements ClientModInitializer
 {
+    private static final KeyMapping.Category KEY_CATEGORY = KeyMapping.Category.register(Identifier.fromNamespaceAndPath(BBSMod.MOD_ID, "main"));
     private static final WorldExportWindowSession worldExportWindowSession = new WorldExportWindowSession();
 
     private static TextureManager textures;
@@ -294,14 +297,14 @@ public class BBSModClient implements ClientModInitializer
 
     public static void onEndKey(long window, int key, int scancode, int action, int modifiers, CallbackInfo info)
     {
-        if (action != GLFW.GLFW_PRESS)
+        if (action != BBSInput.PRESS || key == BBSInput.KEY_UNKNOWN)
         {
             return;
         }
 
         LocalPlayer player = Minecraft.getInstance().player;
 
-        if (player == null || Minecraft.getInstance().screen != null)
+        if (player == null || Minecraft.getInstance().gui.screen() != null)
         {
             return;
         }
@@ -423,7 +426,7 @@ public class BBSModClient implements ClientModInitializer
 
             if (mc.gui != null)
             {
-                mc.gui.getChat().addMessage(text, null, null);
+                mc.gui.hud.getChat().addMessage(text, null, null);
             }
         };
 
@@ -480,17 +483,17 @@ public class BBSModClient implements ClientModInitializer
             .register(Link.bbs("curve"), CurveClientClip.class, new ClipFactoryData(Icons.ARC, 0xff1493));
 
         /* Keybinds */
-        keyDashboard = this.createKey("dashboard", GLFW.GLFW_KEY_0);
-        keyItemEditor = this.createKey("item_editor", GLFW.GLFW_KEY_HOME);
-        keyPlayFilm = this.createKey("play_film", GLFW.GLFW_KEY_RIGHT_CONTROL);
-        keyPauseFilm = this.createKey("pause_film", GLFW.GLFW_KEY_BACKSLASH);
-        keyRecordReplay = this.createKey("record_replay", GLFW.GLFW_KEY_RIGHT_ALT);
-        keyRecordVideo = this.createKey("record_video", GLFW.GLFW_KEY_F4);
-        keyPlayFilmAndRecord = this.createKey("play_film_and_record", GLFW.GLFW_KEY_F6);
-        keyOpenReplays = this.createKey("open_replays", GLFW.GLFW_KEY_RIGHT_SHIFT);
-        keyOpenMorphing = this.createKey("open_morphing", GLFW.GLFW_KEY_B);
-        keyDemorph = this.createKey("demorph", GLFW.GLFW_KEY_PERIOD);
-        keyTeleport = this.createKey("teleport", GLFW.GLFW_KEY_Y);
+        keyDashboard = this.createKey("dashboard", BBSInput.KEY_0);
+        keyItemEditor = this.createKey("item_editor", BBSInput.KEY_HOME);
+        keyPlayFilm = this.createKey("play_film", BBSInput.KEY_RIGHT_CONTROL);
+        keyPauseFilm = this.createKey("pause_film", BBSInput.KEY_BACKSLASH);
+        keyRecordReplay = this.createKey("record_replay", BBSInput.KEY_RIGHT_ALT);
+        keyRecordVideo = this.createKey("record_video", BBSInput.KEY_F4);
+        keyPlayFilmAndRecord = this.createKey("play_film_and_record", BBSInput.KEY_F6);
+        keyOpenReplays = this.createKey("open_replays", BBSInput.KEY_RIGHT_SHIFT);
+        keyOpenMorphing = this.createKey("open_morphing", BBSInput.KEY_B);
+        keyDemorph = this.createKey("demorph", BBSInput.KEY_PERIOD);
+        keyTeleport = this.createKey("teleport", BBSInput.KEY_Y);
         keyZoom = this.createKeyMouse("zoom", 2);
 
         WorldRenderEvents.AFTER_ENTITIES.register((context) ->
@@ -521,7 +524,7 @@ public class BBSModClient implements ClientModInitializer
                     RenderSystem.enableDepthTest();
                     BufferBuilder builder = Tesselator.getInstance().getBuilder();
 
-                    builder.begin(VertexFormat.Mode.TRIANGLES, DefaultVertexFormat.POSITION_COLOR);
+                    builder.begin(PrimitiveTopology.TRIANGLES, DefaultVertexFormat.POSITION_COLOR);
 
                     float fov = Minecraft.getInstance().options.fov().get();
                     float dd = d * (float) Math.pow(fov / 40F, 2F);
@@ -594,7 +597,7 @@ public class BBSModClient implements ClientModInitializer
              * panel has the game paused, and its progress notification must keep up */
             FFMpegInstaller.update();
 
-            if (mc.screen instanceof UIScreen screen)
+            if (mc.gui.screen() instanceof UIScreen screen)
             {
                 screen.update();
             }
@@ -662,7 +665,7 @@ public class BBSModClient implements ClientModInitializer
 
             if (gunZoom != null)
             {
-                gunZoom.update(keyZoom.isDown(), Minecraft.getInstance().getDeltaFrameTime());
+                gunZoom.update(keyZoom.isDown(), Minecraft.getInstance().getDeltaTracker().getRealtimeDeltaTicks());
 
                 if (gunZoom.canBeRemoved())
                 {
@@ -763,22 +766,12 @@ public class BBSModClient implements ClientModInitializer
 
     private KeyMapping createKey(String id, int key)
     {
-        return KeyBindingHelper.registerKeyBinding(new KeyMapping(
-            "key." + BBSMod.MOD_ID + "." + id,
-            InputConstants.Type.KEYSYM,
-            key,
-            "category." + BBSMod.MOD_ID + ".main"
-        ));
+        return KeyMappingHelper.registerKeyMapping(new KeyMapping("key." + BBSMod.MOD_ID + "." + id, InputConstants.Type.KEYBOARD, BBSInput.toNativeKey(key), KEY_CATEGORY));
     }
 
     private KeyMapping createKeyMouse(String id, int button)
     {
-        return KeyBindingHelper.registerKeyBinding(new KeyMapping(
-            "key." + BBSMod.MOD_ID + "." + id,
-            InputConstants.Type.MOUSE,
-            button,
-            "category." + BBSMod.MOD_ID + ".main"
-        ));
+        return KeyMappingHelper.registerKeyMapping(new KeyMapping("key." + BBSMod.MOD_ID + "." + id, InputConstants.Type.MOUSE, BBSInput.toNativeMouseButton(button), KEY_CATEGORY));
     }
 
     private void keyOpenModelBlockEditor(Minecraft mc)
@@ -898,7 +891,7 @@ public class BBSModClient implements ClientModInitializer
 
             String message = e.getMessage();
 
-            Minecraft.getInstance().gui.getChat().addMessage(Component.literal(UIKeys.GENERAL_ERROR.get() + ": " + (message == null ? e.toString() : message)));
+            Minecraft.getInstance().gui.hud.getChat().addMessage(Component.literal(UIKeys.GENERAL_ERROR.get() + ": " + (message == null ? e.toString() : message)));
 
             return false;
         }

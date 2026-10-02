@@ -14,10 +14,13 @@ import mchorse.bbs_mod.ui.utils.UIUtils;
 import mchorse.bbs_mod.utils.FFMpegUtils;
 import net.fabricmc.fabric.api.client.rendering.v1.WorldRenderContext;
 import net.minecraft.client.Minecraft;
+import net.minecraft.client.input.CharacterEvent;
+import net.minecraft.client.input.KeyEvent;
+import net.minecraft.client.input.MouseButtonEvent;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.network.chat.Component;
-import org.lwjgl.glfw.GLFW;
+import mchorse.bbs_mod.graphics.window.BBSInput;
 
 import java.io.File;
 import java.nio.file.Path;
@@ -30,15 +33,16 @@ public class UIScreen extends Screen implements IFileDropListener
     private UIRenderingContext context;
 
     private int lastGuiScale;
+    private boolean lastHudHidden;
 
     public static void open(UIBaseMenu menu)
     {
-        Minecraft.getInstance().setScreen(new UIScreen(Component.empty(), menu));
+        Minecraft.getInstance().gui.setScreen(new UIScreen(Component.empty(), menu));
     }
 
     public static UIBaseMenu getCurrentMenu()
     {
-        Screen currentScreen = Minecraft.getInstance().screen;
+        Screen currentScreen = Minecraft.getInstance().gui.screen();
 
         if (currentScreen instanceof UIScreen uiScreen)
         {
@@ -96,18 +100,19 @@ public class UIScreen extends Screen implements IFileDropListener
     @Override
     public void removed()
     {
+        this.menu.context.stopTextInput();
         Window.resetCursor();
 
         Minecraft.getInstance().options.guiScale().set(this.lastGuiScale);
-        Minecraft.getInstance().resizeDisplay();
+        Minecraft.getInstance().resizeGui();
 
         super.removed();
 
         this.menu.onClose(null);
 
-        if (this.menu.canHideHUD())
+        if (this.menu.canHideHUD() && Minecraft.getInstance().gui.hud.isHidden() != this.lastHudHidden)
         {
-            Minecraft.getInstance().options.hideGui = false;
+            Minecraft.getInstance().gui.hud.toggle();
         }
     }
 
@@ -115,17 +120,19 @@ public class UIScreen extends Screen implements IFileDropListener
     public void added()
     {
         this.lastGuiScale = Minecraft.getInstance().options.guiScale().get();
+        this.lastHudHidden = Minecraft.getInstance().gui.hud.isHidden();
 
         Minecraft.getInstance().options.guiScale().set(BBSModClient.getGUIScale());
-        Minecraft.getInstance().resizeDisplay();
+        Minecraft.getInstance().resizeGui();
 
         super.added();
 
         this.menu.onOpen(null);
+        this.menu.context.updateTextInputFocus();
 
-        if (this.menu.canHideHUD())
+        if (this.menu.canHideHUD() && !Minecraft.getInstance().gui.hud.isHidden())
         {
-            Minecraft.getInstance().options.hideGui = true;
+            Minecraft.getInstance().gui.hud.toggle();
         }
     }
 
@@ -144,17 +151,17 @@ public class UIScreen extends Screen implements IFileDropListener
     }
 
     @Override
-    public void resize(Minecraft client, int width, int height)
+    public void resize(int width, int height)
     {
-        super.resize(client, width, height);
+        super.resize(width, height);
 
         this.menu.resize(width, height);
     }
 
     @Override
-    public boolean mouseClicked(double mouseX, double mouseY, int button)
+    public boolean mouseClicked(MouseButtonEvent event, boolean doubleClick)
     {
-        return this.menu.mouseClicked((int) mouseX, (int) mouseY, button);
+        return this.menu.mouseClicked((int) event.x(), (int) event.y(), BBSInput.fromNativeMouseButton(event.button()));
     }
 
     @Override
@@ -164,27 +171,27 @@ public class UIScreen extends Screen implements IFileDropListener
     }
 
     @Override
-    public boolean mouseReleased(double mouseX, double mouseY, int button)
+    public boolean mouseReleased(MouseButtonEvent event)
     {
-        return this.menu.mouseReleased((int) mouseX, (int) mouseY, button);
+        return this.menu.mouseReleased((int) event.x(), (int) event.y(), BBSInput.fromNativeMouseButton(event.button()));
     }
 
     @Override
-    public boolean keyPressed(int keyCode, int scanCode, int modifiers)
+    public boolean keyPressed(KeyEvent event)
     {
-        return this.menu.handleKey(keyCode, scanCode, BBSRendering.lastAction, modifiers);
+        return this.menu.handleKey(BBSInput.fromNativeKey(event.key()), event.key(), BBSRendering.lastAction, event.modifiers());
     }
 
     @Override
-    public boolean keyReleased(int keyCode, int scanCode, int modifiers)
+    public boolean keyReleased(KeyEvent event)
     {
-        return this.menu.handleKey(keyCode, scanCode, GLFW.GLFW_RELEASE, modifiers);
+        return this.menu.handleKey(BBSInput.fromNativeKey(event.key()), event.key(), BBSInput.RELEASE, event.modifiers());
     }
 
     @Override
-    public boolean charTyped(char chr, int modifiers)
+    public boolean charTyped(CharacterEvent event)
     {
-        this.menu.handleTextInput(chr);
+        this.menu.handleTextInput(event.codepoint());
 
         return true;
     }
@@ -198,7 +205,7 @@ public class UIScreen extends Screen implements IFileDropListener
     {
         super.render(context, mouseX, mouseY, delta);
 
-        this.menu.context.setTransition(this.minecraft.getFrameTime());
+        this.menu.context.setTransition(this.minecraft.getDeltaTracker().getGameTimeDeltaPartialTick(false));
         this.menu.renderMenu(this.context, mouseX, mouseY);
         this.menu.context.render.executeRunnables();
     }

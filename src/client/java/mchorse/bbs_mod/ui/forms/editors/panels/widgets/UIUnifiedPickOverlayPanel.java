@@ -2,8 +2,9 @@ package mchorse.bbs_mod.ui.forms.editors.panels.widgets;
 
 import com.mojang.blaze3d.systems.RenderSystem;
 import com.mojang.blaze3d.vertex.PoseStack;
-import com.mojang.brigadier.StringReader;
 import mchorse.bbs_mod.BBSSettings;
+import mchorse.bbs_mod.data.DataStorageUtils;
+import mchorse.bbs_mod.data.MinecraftData;
 import mchorse.bbs_mod.forms.CustomVertexConsumerProvider;
 import mchorse.bbs_mod.forms.FormUtilsClient;
 import mchorse.bbs_mod.graphics.RenderStates;
@@ -27,8 +28,8 @@ import mchorse.bbs_mod.ui.utils.icons.Icons;
 import mchorse.bbs_mod.utils.colors.Colors;
 import net.minecraft.client.Minecraft;
 import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.core.component.DataComponents;
 import net.minecraft.nbt.CompoundTag;
-import net.minecraft.nbt.NbtOps;
 import net.minecraft.nbt.TagParser;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceKey;
@@ -70,16 +71,35 @@ public class UIUnifiedPickOverlayPanel extends UIOverlayPanel
 
     private static final Map<String, ItemStack> PREVIEW_STACK_CACHE = new HashMap<>();
 
+    private final PickerMode mode;
+    private final Consumer<ItemStack> itemCallback;
+    private final Consumer<BlockState> blockCallback;
+
+    private final UISearchList<String> list;
+    private final UIElement itemPanel;
+    private final UIElement itemDetailsWrap;
+    private final UIElement blockPanel;
+    private final UIElement blockPropertiesWrap;
+    private final UIElement blockProperties;
+    private final UIItemHotbar hotbar;
+    private final UITrackpad itemCount;
+    private final UITextbox itemName;
+    private final UITextarea itemNbt;
+
+    private ItemStack itemStack = ItemStack.EMPTY;
+    private BlockState blockState = Blocks.AIR.defaultBlockState();
+    private String selectedId = "";
+
     static
     {
         for (ResourceKey<Item> key : BuiltInRegistries.ITEM.registryKeySet())
         {
-            ITEM_IDS.add(key.location().toString());
+            ITEM_IDS.add(key.identifier().toString());
         }
 
         for (ResourceKey<Block> key : BuiltInRegistries.BLOCK.registryKeySet())
         {
-            BLOCK_IDS.add(key.location().toString());
+            BLOCK_IDS.add(key.identifier().toString());
         }
 
         ITEM_IDS.sort(String::compareToIgnoreCase);
@@ -112,7 +132,7 @@ public class UIUnifiedPickOverlayPanel extends UIOverlayPanel
         {
             try
             {
-                Item item = BuiltInRegistries.ITEM.get(Identifier.parse(id));
+                Item item = BuiltInRegistries.ITEM.getValue(Identifier.parse(id));
 
                 return new ItemStack(item).getHoverName().getString();
             }
@@ -131,7 +151,7 @@ public class UIUnifiedPickOverlayPanel extends UIOverlayPanel
         {
             try
             {
-                return BuiltInRegistries.BLOCK.get(Identifier.parse(id)).getName().getString();
+                return BuiltInRegistries.BLOCK.getValue(Identifier.parse(id)).getName().getString();
             }
             catch (Exception e)
             {
@@ -150,10 +170,10 @@ public class UIUnifiedPickOverlayPanel extends UIOverlayPanel
 
                 if (mode == PickerMode.ITEM)
                 {
-                    return new ItemStack(BuiltInRegistries.ITEM.get(rid));
+                    return new ItemStack(BuiltInRegistries.ITEM.getValue(rid));
                 }
 
-                Block block = BuiltInRegistries.BLOCK.get(rid);
+                Block block = BuiltInRegistries.BLOCK.getValue(rid);
                 Item item = block.asItem();
 
                 return item == Items.AIR ? ItemStack.EMPTY : new ItemStack(item);
@@ -164,31 +184,6 @@ public class UIUnifiedPickOverlayPanel extends UIOverlayPanel
             }
         });
     }
-
-    public enum PickerMode
-    {
-        ITEM,
-        BLOCK
-    }
-
-    private final PickerMode mode;
-    private final Consumer<ItemStack> itemCallback;
-    private final Consumer<BlockState> blockCallback;
-
-    private final UISearchList<String> list;
-    private final UIElement itemPanel;
-    private final UIElement itemDetailsWrap;
-    private final UIElement blockPanel;
-    private final UIElement blockPropertiesWrap;
-    private final UIElement blockProperties;
-    private final UIItemHotbar hotbar;
-    private final UITrackpad itemCount;
-    private final UITextbox itemName;
-    private final UITextarea itemNbt;
-
-    private ItemStack itemStack = ItemStack.EMPTY;
-    private BlockState blockState = Blocks.AIR.defaultBlockState();
-    private String selectedId = "";
 
     public static UIUnifiedPickOverlayPanel forItem(Consumer<ItemStack> callback, ItemStack current)
     {
@@ -203,6 +198,9 @@ public class UIUnifiedPickOverlayPanel extends UIOverlayPanel
     private UIUnifiedPickOverlayPanel(PickerMode mode, Consumer<ItemStack> itemCallback, Consumer<BlockState> blockCallback, ItemStack itemStack, BlockState blockState)
     {
         super(mode == PickerMode.ITEM ? UIKeys.ACTIONS_ITEM_STACK : UIKeys.FORMS_EDITORS_BLOCK_TITLE);
+
+        PREVIEW_STACK_CACHE.clear();
+        ITEM_LABEL_CACHE.clear();
 
         this.mode = mode;
         this.itemCallback = itemCallback;
@@ -246,7 +244,14 @@ public class UIUnifiedPickOverlayPanel extends UIOverlayPanel
                 return;
             }
 
-            this.itemStack.setHoverName(value.isEmpty() ? null : Component.literal(value));
+            if (value.isEmpty())
+            {
+                this.itemStack.remove(DataComponents.CUSTOM_NAME);
+            }
+            else
+            {
+                this.itemStack.set(DataComponents.CUSTOM_NAME, Component.literal(value));
+            }
             this.acceptItem(this.itemStack.copy());
             this.updateItemNbt();
         });
@@ -271,14 +276,17 @@ public class UIUnifiedPickOverlayPanel extends UIOverlayPanel
 
             try
             {
-                CompoundTag nbt = new TagParser(new StringReader(v.toString())).readStruct();
-                ItemStack parsed = ItemStack.of(nbt);
+                CompoundTag nbt = TagParser.parseCompoundFully(v.toString());
+                ItemStack parsed = MinecraftData.readItem(nbt, MinecraftData.registries());
 
                 this.acceptItem(parsed);
                 this.selectId(BuiltInRegistries.ITEM.getKey(parsed.getItem()).toString());
+                this.itemNbt.tooltip(IKey.EMPTY);
             }
             catch (Exception e)
-            {}
+            {
+                this.itemNbt.tooltip(IKey.constant(e.getMessage() == null ? e.toString() : e.getMessage()));
+            }
         }).background();
         this.itemNbt.wrap();
 
@@ -365,7 +373,7 @@ public class UIUnifiedPickOverlayPanel extends UIOverlayPanel
 
         if (this.mode == PickerMode.ITEM)
         {
-            Item item = BuiltInRegistries.ITEM.get(Identifier.parse(id));
+            Item item = BuiltInRegistries.ITEM.getValue(Identifier.parse(id));
             ItemStack selected;
 
             if (this.itemStack != null && !this.itemStack.isEmpty() && this.itemStack.getItem() == item)
@@ -378,9 +386,9 @@ public class UIUnifiedPickOverlayPanel extends UIOverlayPanel
 
                 selected.setCount(Math.max(1, this.itemStack.getCount()));
 
-                if (this.itemStack.hasCustomHoverName())
+                if (this.itemStack.has(DataComponents.CUSTOM_NAME))
                 {
-                    selected.setHoverName(this.itemStack.getHoverName());
+                    selected.set(DataComponents.CUSTOM_NAME, this.itemStack.get(DataComponents.CUSTOM_NAME));
                 }
             }
 
@@ -391,7 +399,7 @@ public class UIUnifiedPickOverlayPanel extends UIOverlayPanel
         }
         else
         {
-            Block block = BuiltInRegistries.BLOCK.get(Identifier.parse(id));
+            Block block = BuiltInRegistries.BLOCK.getValue(Identifier.parse(id));
             BlockState selectedState = block.defaultBlockState();
 
             if (this.blockState != null && this.blockState.getBlock() == block)
@@ -426,7 +434,7 @@ public class UIUnifiedPickOverlayPanel extends UIOverlayPanel
 
     private void updateItemNbt()
     {
-        this.itemNbt.setText(ItemStack.CODEC.encodeStart(NbtOps.INSTANCE, this.itemStack).result().map(Object::toString).orElse("{}"));
+        this.itemNbt.setText(DataStorageUtils.toNbt(MinecraftData.writeItem(this.itemStack)).toString());
     }
 
     private void fillBlockProperties(BlockState state)
@@ -583,7 +591,7 @@ public class UIUnifiedPickOverlayPanel extends UIOverlayPanel
             {
                 int x = startX + i * (SLOT_SIZE + SLOT_GAP);
                 ItemStack stack = inventory.getItem(i);
-                int border = i == inventory.selected ? Colors.A100 | BBSSettings.primaryColor.get() : Colors.LIGHTER_GRAY;
+                int border = i == inventory.getSelectedSlot() ? Colors.A100 | BBSSettings.primaryColor.get() : Colors.LIGHTER_GRAY;
 
                 context.batcher.box(x, y, x + SLOT_SIZE, y + SLOT_SIZE, border);
                 context.batcher.box(x + 1, y + 1, x + SLOT_SIZE - 1, y + SLOT_SIZE - 1, Colors.A50);
@@ -684,5 +692,10 @@ public class UIUnifiedPickOverlayPanel extends UIOverlayPanel
 
             RenderStates.depthAlways();
         }
+    }
+    public enum PickerMode
+    {
+        ITEM,
+        BLOCK
     }
 }

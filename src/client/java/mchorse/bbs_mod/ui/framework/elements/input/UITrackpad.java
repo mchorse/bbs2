@@ -25,7 +25,7 @@ import mchorse.bbs_mod.utils.MathUtils;
 import mchorse.bbs_mod.utils.Timer;
 import mchorse.bbs_mod.utils.colors.Colors;
 import net.minecraft.client.Minecraft;
-import org.lwjgl.glfw.GLFW;
+import mchorse.bbs_mod.graphics.window.BBSInput;
 
 import java.math.RoundingMode;
 import java.text.DecimalFormat;
@@ -538,38 +538,38 @@ public class UITrackpad extends UIBaseTextbox
     {
         if (this.isFocused())
         {
-            if (context.isHeld(GLFW.GLFW_KEY_UP))
+            if (context.isHeld(BBSInput.KEY_UP))
             {
                 this.setValueAndNotify(this.value + this.getStepModifier());
 
                 return true;
             }
-            else if (context.isHeld(GLFW.GLFW_KEY_DOWN))
+            else if (context.isHeld(BBSInput.KEY_DOWN))
             {
                 this.setValueAndNotify(this.value - this.getStepModifier());
 
                 return true;
             }
-            else if (context.isPressed(GLFW.GLFW_KEY_TAB))
+            else if (context.isPressed(BBSInput.KEY_TAB))
             {
                 context.focus(this, Window.isShiftPressed() ? -1 : 1);
 
                 return true;
             }
-            else if (context.isPressed(GLFW.GLFW_KEY_ESCAPE))
+            else if (context.isPressed(BBSInput.KEY_ESCAPE))
             {
                 context.unfocus();
 
                 return true;
             }
-            else if (context.isPressed(GLFW.GLFW_KEY_ENTER))
+            else if (context.isPressed(BBSInput.KEY_ENTER))
             {
                 context.focus(null);
             }
         }
         else if (this.area.isInside(context))
         {
-            if (!context.isFocused() && (context.isPressed(GLFW.GLFW_KEY_MINUS) || context.isPressed(GLFW.GLFW_KEY_KP_SUBTRACT)))
+            if (!context.isFocused() && (context.isPressed(BBSInput.KEY_MINUS) || context.isPressed(BBSInput.KEY_KP_SUBTRACT)))
             {
                 this.setValueAndNotify(-this.value);
 
@@ -626,7 +626,7 @@ public class UITrackpad extends UIBaseTextbox
     @Override
     public boolean subTextInput(UIContext context)
     {
-        char inputCharacter = context.getInputCharacter();
+        int inputCharacter = context.getInputCharacter();
 
         if (this.onlyNumbers && this.isFocused() && !this.numberCharacterAllowed(inputCharacter))
         {
@@ -657,9 +657,9 @@ public class UITrackpad extends UIBaseTextbox
         return result;
     }
 
-    private boolean numberCharacterAllowed(char character)
+    private boolean numberCharacterAllowed(int character)
     {
-        return Character.isDigit(character) || allowedNumberCharacters.contains(character);
+        return Character.isDigit(character) || (Character.isBmpCodePoint(character) && allowedNumberCharacters.contains((char) character));
     }
 
     @Override
@@ -677,7 +677,7 @@ public class UITrackpad extends UIBaseTextbox
 
         if (this.isEnabled() && (this.textbox.isFocused() || (!dragging && this.area.isInside(context))))
         {
-            context.requestCursor(GLFW.GLFW_IBEAM_CURSOR);
+            context.requestCursor(BBSInput.IBEAM_CURSOR);
         }
 
         int surface = this.getAccent().wash(BBSColors.inputSurface());

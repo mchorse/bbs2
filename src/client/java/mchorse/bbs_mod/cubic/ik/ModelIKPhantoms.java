@@ -5,7 +5,8 @@ import com.mojang.blaze3d.vertex.BufferBuilder;
 import com.mojang.blaze3d.vertex.DefaultVertexFormat;
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.Tesselator;
-import com.mojang.blaze3d.vertex.VertexFormat;
+import com.mojang.renderpearl.api.vertex.VertexFormat;
+import com.mojang.renderpearl.api.pipeline.PrimitiveTopology;
 import mchorse.bbs_mod.cubic.ModelInstance;
 import mchorse.bbs_mod.cubic.data.model.Model;
 import mchorse.bbs_mod.cubic.data.model.ModelGroup;
@@ -103,7 +104,7 @@ public final class ModelIKPhantoms
 
         BufferBuilder builder = Tesselator.getInstance().getBuilder();
 
-        builder.begin(VertexFormat.Mode.TRIANGLES, DefaultVertexFormat.POSITION_COLOR);
+        builder.begin(PrimitiveTopology.TRIANGLES, DefaultVertexFormat.POSITION_COLOR);
         CubicRenderer.processRenderModel(new PhantomRenderer(colors), builder, stack, model);
         Draw.drawBuffer(builder);
 
@@ -185,7 +186,7 @@ public final class ModelIKPhantoms
             this.vertex.set(vertex.vertex.x, vertex.vertex.y, vertex.vertex.z, 1);
             stack.last().pose().transform(this.vertex);
 
-            builder.vertex(this.vertex.x, this.vertex.y, this.vertex.z).color(this.color[0], this.color[1], this.color[2], 1F).endVertex();
+            builder.addVertex(this.vertex.x, this.vertex.y, this.vertex.z).setColor(this.color[0], this.color[1], this.color[2], 1F);
         }
     }
 }

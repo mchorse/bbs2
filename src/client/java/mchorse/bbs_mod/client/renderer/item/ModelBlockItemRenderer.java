@@ -1,5 +1,8 @@
 package mchorse.bbs_mod.client.renderer.item;
 
+import mchorse.bbs_mod.data.DataStorageUtils;
+import mchorse.bbs_mod.data.types.MapType;
+import mchorse.bbs_mod.utils.ItemDataUtils;
 import com.mojang.blaze3d.systems.RenderSystem;
 import com.mojang.blaze3d.vertex.PoseStack;
 import mchorse.bbs_mod.BBSMod;
@@ -69,8 +72,8 @@ public class ModelBlockItemRenderer implements BuiltinItemRendererRegistry.Dynam
 
                 RenderSystem.enableDepthTest();
                 FormUtilsClient.render(form, new FormRenderingContext()
-                    .set(FormRenderType.fromModelMode(mode), item.formEntity, matrices, light, overlay, Minecraft.getInstance().getFrameTime())
-                    .camera(Minecraft.getInstance().gameRenderer.getMainCamera()));
+                    .set(FormRenderType.fromModelMode(mode), item.formEntity, matrices, light, overlay, Minecraft.getInstance().getDeltaTracker().getGameTimeDeltaPartialTick(false))
+                    .camera(Minecraft.getInstance().gameRenderer.mainCamera()));
                 RenderSystem.disableDepthTest();
 
                 matrices.popPose();
@@ -90,18 +93,13 @@ public class ModelBlockItemRenderer implements BuiltinItemRendererRegistry.Dynam
             return this.map.get(stack);
         }
 
-        CompoundTag nbt = stack.getTag();
+        CompoundTag nbt = ItemDataUtils.getModelData(stack);
         ModelBlockEntity entity = new ModelBlockEntity(BlockPos.ZERO, BBSMod.MODEL_BLOCK.defaultBlockState());
         Item item = new Item(entity);
 
         this.map.put(stack, item);
 
-        if (nbt == null)
-        {
-            return item;
-        }
-
-        entity.load(nbt.getCompound("BlockEntityTag"));
+        entity.getProperties().fromData((MapType) DataStorageUtils.fromNbt(nbt.getCompoundOrEmpty("Properties")));
 
         return item;
     }

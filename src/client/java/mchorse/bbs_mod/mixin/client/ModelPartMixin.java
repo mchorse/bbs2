@@ -5,7 +5,7 @@ import mchorse.bbs_mod.forms.renderers.mob.MobRenderContext;
 import mchorse.bbs_mod.forms.renderers.mob.MobRigMatrices;
 import mchorse.bbs_mod.utils.pose.PoseTransform;
 import net.minecraft.client.model.geom.ModelPart;
-import net.minecraft.client.renderer.LightTexture;
+import net.minecraft.util.LightCoordsUtil;
 import net.minecraft.util.Mth;
 import org.spongepowered.asm.mixin.Final;
 import org.spongepowered.asm.mixin.Mixin;
@@ -96,7 +96,7 @@ public abstract class ModelPartMixin implements IBBSModelPart
             if (!context.isPicking() && transform.lighting != 0F)
             {
                 int light = args.get(2);
-                int blockLight = (int) Mth.lerpInt(Mth.clamp(transform.lighting, 0F, 1F), light & 65535, LightTexture.FULL_BLOCK);
+                int blockLight = (int) Mth.lerpInt(Mth.clamp(transform.lighting, 0F, 1F), light & 65535, LightCoordsUtil.pack(15, 0));
 
                 args.set(2, blockLight | (light & -65536));
             }

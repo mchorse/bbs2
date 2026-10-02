@@ -295,7 +295,7 @@ public class OrbitFilmCameraController implements ICameraController
             return;
         }
 
-        float dt = Minecraft.getInstance().getDeltaFrameTime();
+        float dt = Minecraft.getInstance().getDeltaTracker().getRealtimeDeltaTicks();
         float factor = MathUtils.clamp(1F - (float) Math.pow(Math.min(smoothness, 0.99F), dt), 0F, 1F);
 
         this.rotation.lerp(this.targetRotation, factor);

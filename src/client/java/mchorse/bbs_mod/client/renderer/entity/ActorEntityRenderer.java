@@ -65,7 +65,7 @@ public class ActorEntityRenderer extends EntityRenderer<ActorEntity>
         RenderSystem.enableDepthTest();
         FormUtilsClient.render(livingEntity.getForm(), new FormRenderingContext()
             .set(FormRenderType.ENTITY, livingEntity.getEntity(), matrices, light, overlay, tickDelta)
-            .camera(Minecraft.getInstance().gameRenderer.getMainCamera()));
+            .camera(Minecraft.getInstance().gameRenderer.mainCamera()));
         RenderSystem.disableDepthTest();
         RenderSystem.disableBlend();
 
@@ -97,14 +97,14 @@ public class ActorEntityRenderer extends EntityRenderer<ActorEntity>
     {
         if (!entity.hasPose(Pose.SLEEPING))
         {
-            matrices.mulPose(Axis.YP.rotationDegrees(-bodyYaw));
+            matrices.rotate(Axis.YP.rotationDegrees(-bodyYaw));
         }
 
         if (entity.deathTime > 0)
         {
             float deathAngle = (entity.deathTime + tickDelta - 1F) / 20F * 1.6F;
 
-            matrices.mulPose(Axis.ZP.rotationDegrees(Math.min(Mth.sqrt(deathAngle), 1F) * 90F));
+            matrices.rotate(Axis.ZP.rotationDegrees(Math.min(Mth.sqrt(deathAngle), 1F) * 90F));
         }
     }
 }

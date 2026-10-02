@@ -2,6 +2,7 @@ package mchorse.bbs_mod.entity;
 
 import mchorse.bbs_mod.BBSMod;
 import net.minecraft.world.damagesource.DamageSource;
+import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.entity.ai.attributes.Attributes;
 import net.minecraft.world.level.Level;
 
@@ -19,7 +20,13 @@ public class PuppetActorEntity extends ActorEntity
     }
 
     @Override
-    public boolean hurt(DamageSource source, float amount)
+    public boolean hurtServer(ServerLevel level, DamageSource source, float amount)
+    {
+        return false;
+    }
+
+    @Override
+    public boolean hurtClient(DamageSource source)
     {
         return false;
     }

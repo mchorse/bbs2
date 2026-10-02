@@ -13,25 +13,7 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 public class WindowMixin
 {
     @Shadow
-    private int width;
-
-    @Shadow
-    private int height;
-
-    @Shadow
-    private int framebufferWidth;
-
-    @Shadow
-    private int framebufferHeight;
-
-    @Shadow
-    private int guiScaledWidth;
-
-    @Shadow
-    private int guiScaledHeight;
-
-    @Shadow
-    private double guiScale;
+    private int guiScale;
 
     @Inject(method = "getScreenWidth", at = @At("HEAD"), cancellable = true)
     public void onGetWidth(CallbackInfoReturnable<Integer> info)
@@ -74,7 +56,7 @@ public class WindowMixin
     {
         if (BBSRendering.canReplaceFramebuffer())
         {
-            info.setReturnValue((int) (BBSRendering.getVideoWidth() / this.guiScale * BBSModClient.getOriginalFramebufferScale()));
+            info.setReturnValue((int) (BBSRendering.getVideoWidth() / (double) this.guiScale * BBSModClient.getOriginalFramebufferScale()));
         }
     }
 
@@ -83,7 +65,7 @@ public class WindowMixin
     {
         if (BBSRendering.canReplaceFramebuffer())
         {
-            info.setReturnValue((int) (BBSRendering.getVideoHeight() / this.guiScale * BBSModClient.getOriginalFramebufferScale()));
+            info.setReturnValue((int) (BBSRendering.getVideoHeight() / (double) this.guiScale * BBSModClient.getOriginalFramebufferScale()));
         }
     }
 }

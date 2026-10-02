@@ -94,7 +94,7 @@ import mchorse.bbs_mod.utils.resources.MultiLink;
 import org.joml.Matrix4f;
 import org.joml.Vector3f;
 import org.joml.Vector4f;
-import org.lwjgl.glfw.GLFW;
+import mchorse.bbs_mod.graphics.window.BBSInput;
 
 import java.util.HashMap;
 import java.util.List;
@@ -303,7 +303,7 @@ public class UIFormEditor extends UIElement implements IUIFormList, ICursor, IFo
 
             this.forms.w(treeWidth).resize();
         });
-        draggable.cursors(GLFW.GLFW_HRESIZE_CURSOR, GLFW.GLFW_HRESIZE_CURSOR);
+        draggable.cursors(BBSInput.HRESIZE_CURSOR, BBSInput.HRESIZE_CURSOR);
         draggable.relative(this.forms).x(1F).y(0.5F).w(6).h(40).anchor(0.5F, 0.5F);
 
         UIElement column = UI.column(0, 0, this.formsList.expand(), this.bodyPartEditorSection);

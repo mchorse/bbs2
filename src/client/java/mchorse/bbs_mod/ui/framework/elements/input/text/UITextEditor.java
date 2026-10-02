@@ -127,7 +127,7 @@ public class UITextEditor extends UITextarea<HighlightedTextLine>
     /* Change input behavior */
 
     @Override
-    protected String getFromChar(char typedChar)
+    protected String getFromChar(int typedChar)
     {
         if (
             this.wasDoubleInsert(typedChar, ')', '(') ||
@@ -166,7 +166,7 @@ public class UITextEditor extends UITextarea<HighlightedTextLine>
         return super.getFromChar(typedChar);
     }
 
-    private boolean wasDoubleInsert(char input, char target, char supplementary)
+    private boolean wasDoubleInsert(int input, char target, char supplementary)
     {
         if (input != target)
         {

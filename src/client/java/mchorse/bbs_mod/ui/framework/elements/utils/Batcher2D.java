@@ -4,7 +4,8 @@ import com.mojang.blaze3d.systems.RenderSystem;
 import com.mojang.blaze3d.vertex.BufferBuilder;
 import com.mojang.blaze3d.vertex.DefaultVertexFormat;
 import com.mojang.blaze3d.vertex.Tesselator;
-import com.mojang.blaze3d.vertex.VertexFormat;
+import com.mojang.renderpearl.api.vertex.VertexFormat;
+import com.mojang.renderpearl.api.pipeline.PrimitiveTopology;
 import mchorse.bbs_mod.BBSModClient;
 import mchorse.bbs_mod.BBSSettings;
 import mchorse.bbs_mod.graphics.Draw;
@@ -120,7 +121,7 @@ public class Batcher2D
     public void box(float x, float y, float w, float h, int color1, int color2, int color3, int color4)
     {
         Matrix4f matrix4f = this.getMatrix();
-        BufferBuilder builder = this.beginColorBatch(VertexFormat.Mode.QUADS);
+        BufferBuilder builder = this.beginColorBatch(PrimitiveTopology.QUADS);
 
         this.fillRect(builder, matrix4f, x, y, w, h, color1, color2, color3, color4);
 
@@ -133,10 +134,10 @@ public class Batcher2D
         /* c1 ---- c2
          * |        |
          * c3 ---- c4 */
-        builder.vertex(matrix4f, x, y, 0).color(color1).endVertex();
-        builder.vertex(matrix4f, x, y + h, 0).color(color3).endVertex();
-        builder.vertex(matrix4f, x + w, y + h, 0).color(color4).endVertex();
-        builder.vertex(matrix4f, x + w, y, 0).color(color2).endVertex();
+        builder.addVertex(matrix4f, x, y, 0).setColor(color1);
+        builder.addVertex(matrix4f, x, y + h, 0).setColor(color3);
+        builder.addVertex(matrix4f, x + w, y + h, 0).setColor(color4);
+        builder.addVertex(matrix4f, x + w, y, 0).setColor(color2);
     }
 
     /**
@@ -148,7 +149,7 @@ public class Batcher2D
     public void boxFlipped(float x, float y, float w, float h, int color1, int color2, int color3, int color4)
     {
         Matrix4f matrix4f = this.getMatrix();
-        BufferBuilder builder = this.beginColorBatch(VertexFormat.Mode.QUADS);
+        BufferBuilder builder = this.beginColorBatch(PrimitiveTopology.QUADS);
 
         this.fillRectFlipped(builder, matrix4f, x, y, w, h, color1, color2, color3, color4);
 
@@ -159,10 +160,10 @@ public class Batcher2D
     public void fillRectFlipped(BufferBuilder builder, Matrix4f matrix4f, float x, float y, float w, float h, int color1, int color2, int color3, int color4)
     {
         /* Same winding as fillRect(), rotated to start at c2 so the diagonal flips */
-        builder.vertex(matrix4f, x + w, y, 0).color(color2).endVertex();
-        builder.vertex(matrix4f, x, y, 0).color(color1).endVertex();
-        builder.vertex(matrix4f, x, y + h, 0).color(color3).endVertex();
-        builder.vertex(matrix4f, x + w, y + h, 0).color(color4).endVertex();
+        builder.addVertex(matrix4f, x + w, y, 0).setColor(color2);
+        builder.addVertex(matrix4f, x, y, 0).setColor(color1);
+        builder.addVertex(matrix4f, x, y + h, 0).setColor(color3);
+        builder.addVertex(matrix4f, x + w, y + h, 0).setColor(color4);
     }
 
     /* Batched POSITION_COLOR drawing */
@@ -173,7 +174,7 @@ public class Batcher2D
      * is the shared envelope for widgets that draw many colored quads/triangles in one
      * pass, so they don't hand-roll the Tessellator/shader dance themselves.
      */
-    public BufferBuilder beginColorBatch(VertexFormat.Mode mode)
+    public BufferBuilder beginColorBatch(PrimitiveTopology mode)
     {
         BufferBuilder builder = Tesselator.getInstance().getBuilder();
 
@@ -196,12 +197,12 @@ public class Batcher2D
      * {@link #beginColorBatch}/{@link #flushColorBatch}, scissored to the given area for
      * the duration of the fill.
      */
-    public void clippedColorBatch(Area area, UIContext context, VertexFormat.Mode mode, Consumer<BufferBuilder> filler)
+    public void clippedColorBatch(Area area, UIContext context, PrimitiveTopology mode, Consumer<BufferBuilder> filler)
     {
         this.clippedColorBatch(area.x, area.y, area.w, area.h, context, mode, filler);
     }
 
-    public void clippedColorBatch(int x, int y, int w, int h, UIContext context, VertexFormat.Mode mode, Consumer<BufferBuilder> filler)
+    public void clippedColorBatch(int x, int y, int w, int h, UIContext context, PrimitiveTopology mode, Consumer<BufferBuilder> filler)
     {
         this.clip(x, y, w, h, context);
 
@@ -241,37 +242,37 @@ public class Batcher2D
         bottom += offset;
 
         Matrix4f matrix4f = this.getMatrix();
-        BufferBuilder builder = this.beginColorBatch(VertexFormat.Mode.QUADS);
+        BufferBuilder builder = this.beginColorBatch(PrimitiveTopology.QUADS);
 
         /* Draw opaque part */
-        builder.vertex(matrix4f, left + offset, top + offset, 0).color(opaque).endVertex();
-        builder.vertex(matrix4f,left + offset, bottom - offset, 0).color(opaque).endVertex();
-        builder.vertex(matrix4f, right - offset, bottom - offset, 0).color(opaque).endVertex();
-        builder.vertex(matrix4f, right - offset, top + offset, 0).color(opaque).endVertex();
+        builder.addVertex(matrix4f, left + offset, top + offset, 0).setColor(opaque);
+        builder.addVertex(matrix4f,left + offset, bottom - offset, 0).setColor(opaque);
+        builder.addVertex(matrix4f, right - offset, bottom - offset, 0).setColor(opaque);
+        builder.addVertex(matrix4f, right - offset, top + offset, 0).setColor(opaque);
 
         /* Draw top shadow */
-        builder.vertex(matrix4f, left, top, 0).color(shadow).endVertex();
-        builder.vertex(matrix4f,left + offset, top + offset, 0).color(opaque).endVertex();
-        builder.vertex(matrix4f, right - offset, top + offset, 0).color(opaque).endVertex();
-        builder.vertex(matrix4f, right, top, 0).color(shadow).endVertex();
+        builder.addVertex(matrix4f, left, top, 0).setColor(shadow);
+        builder.addVertex(matrix4f,left + offset, top + offset, 0).setColor(opaque);
+        builder.addVertex(matrix4f, right - offset, top + offset, 0).setColor(opaque);
+        builder.addVertex(matrix4f, right, top, 0).setColor(shadow);
 
         /* Draw bottom shadow */
-        builder.vertex(matrix4f, left + offset, bottom - offset, 0).color(opaque).endVertex();
-        builder.vertex(matrix4f,left, bottom, 0).color(shadow).endVertex();
-        builder.vertex(matrix4f, right, bottom, 0).color(shadow).endVertex();
-        builder.vertex(matrix4f, right - offset, bottom - offset, 0).color(opaque).endVertex();
+        builder.addVertex(matrix4f, left + offset, bottom - offset, 0).setColor(opaque);
+        builder.addVertex(matrix4f,left, bottom, 0).setColor(shadow);
+        builder.addVertex(matrix4f, right, bottom, 0).setColor(shadow);
+        builder.addVertex(matrix4f, right - offset, bottom - offset, 0).setColor(opaque);
 
         /* Draw left shadow */
-        builder.vertex(matrix4f, left, top, 0).color(shadow).endVertex();
-        builder.vertex(matrix4f, left, bottom, 0).color(shadow).endVertex();
-        builder.vertex(matrix4f, left + offset, bottom - offset, 0).color(opaque).endVertex();
-        builder.vertex(matrix4f,left + offset, top + offset, 0).color(opaque).endVertex();
+        builder.addVertex(matrix4f, left, top, 0).setColor(shadow);
+        builder.addVertex(matrix4f, left, bottom, 0).setColor(shadow);
+        builder.addVertex(matrix4f, left + offset, bottom - offset, 0).setColor(opaque);
+        builder.addVertex(matrix4f,left + offset, top + offset, 0).setColor(opaque);
 
         /* Draw right shadow */
-        builder.vertex(matrix4f, right - offset, top + offset, 0).color(opaque).endVertex();
-        builder.vertex(matrix4f, right - offset, bottom - offset, 0).color(opaque).endVertex();
-        builder.vertex(matrix4f, right, bottom, 0).color(shadow).endVertex();
-        builder.vertex(matrix4f,right, top, 0).color(shadow).endVertex();
+        builder.addVertex(matrix4f, right - offset, top + offset, 0).setColor(opaque);
+        builder.addVertex(matrix4f, right - offset, bottom - offset, 0).setColor(opaque);
+        builder.addVertex(matrix4f, right, bottom, 0).setColor(shadow);
+        builder.addVertex(matrix4f,right, top, 0).setColor(shadow);
 
         this.flushColorBatch(builder);
     }
@@ -293,14 +294,14 @@ public class Batcher2D
         Matrix4f matrix4f = this.getMatrix();
         BufferBuilder builder = Tesselator.getInstance().getBuilder();
 
-        builder.begin(VertexFormat.Mode.TRIANGLE_FAN, DefaultVertexFormat.POSITION_COLOR);
-        builder.vertex(matrix4f, x, y, 0F).color(opaque).endVertex();
+        builder.begin(PrimitiveTopology.TRIANGLE_FAN, DefaultVertexFormat.POSITION_COLOR);
+        builder.addVertex(matrix4f, x, y, 0F).setColor(opaque);
 
         for (int i = 0; i <= segments; i ++)
         {
             double a = i / (double) segments * Math.PI * 2 - Math.PI / 2;
 
-            builder.vertex(matrix4f, (float) (x - Math.cos(a) * radius), (float) (y + Math.sin(a) * radius), 0F).color(shadow).endVertex();
+            builder.addVertex(matrix4f, (float) (x - Math.cos(a) * radius), (float) (y + Math.sin(a) * radius), 0F).setColor(shadow);
         }
     }
 
@@ -321,32 +322,32 @@ public class Batcher2D
         RenderSystem.setShader(GameRenderer::getPositionColorShader);
 
         /* Draw opaque base */
-        builder.begin(VertexFormat.Mode.TRIANGLE_FAN, DefaultVertexFormat.POSITION_COLOR);
-        builder.vertex(matrix4f, x, y, 0F).color(opaque).endVertex();
+        builder.begin(PrimitiveTopology.TRIANGLE_FAN, DefaultVertexFormat.POSITION_COLOR);
+        builder.addVertex(matrix4f, x, y, 0F).setColor(opaque);
 
         for (int i = 0; i <= segments; i ++)
         {
             double a = i / (double) segments * Math.PI * 2 - Math.PI / 2;
 
-            builder.vertex(matrix4f, (int) (x - Math.cos(a) * offset), (int) (y + Math.sin(a) * offset), 0F).color(opaque).endVertex();
+            builder.addVertex(matrix4f, (int) (x - Math.cos(a) * offset), (int) (y + Math.sin(a) * offset), 0F).setColor(opaque);
         }
 
         Draw.drawBuffer(builder);
 
         /* Draw outer shadow */
-        builder.begin(VertexFormat.Mode.TRIANGLES, DefaultVertexFormat.POSITION_COLOR);
+        builder.begin(PrimitiveTopology.TRIANGLES, DefaultVertexFormat.POSITION_COLOR);
 
         for (int i = 0; i < segments; i ++)
         {
             double alpha1 = i / (double) segments * Math.PI * 2 - Math.PI / 2;
             double alpha2 = (i + 1) / (double) segments * Math.PI * 2 - Math.PI / 2;
 
-            builder.vertex(matrix4f, (float) (x - Math.cos(alpha2) * offset), (float) (y + Math.sin(alpha2) * offset), 0F).color(opaque).endVertex();
-            builder.vertex(matrix4f, (float) (x - Math.cos(alpha1) * offset), (float) (y + Math.sin(alpha1) * offset), 0F).color(opaque).endVertex();
-            builder.vertex(matrix4f, (float) (x - Math.cos(alpha1) * radius), (float) (y + Math.sin(alpha1) * radius), 0F).color(shadow).endVertex();
-            builder.vertex(matrix4f, (float) (x - Math.cos(alpha2) * offset), (float) (y + Math.sin(alpha2) * offset), 0F).color(opaque).endVertex();
-            builder.vertex(matrix4f, (float) (x - Math.cos(alpha1) * radius), (float) (y + Math.sin(alpha1) * radius), 0F).color(shadow).endVertex();
-            builder.vertex(matrix4f, (float) (x - Math.cos(alpha2) * radius), (float) (y + Math.sin(alpha2) * radius), 0F).color(shadow).endVertex();
+            builder.addVertex(matrix4f, (float) (x - Math.cos(alpha2) * offset), (float) (y + Math.sin(alpha2) * offset), 0F).setColor(opaque);
+            builder.addVertex(matrix4f, (float) (x - Math.cos(alpha1) * offset), (float) (y + Math.sin(alpha1) * offset), 0F).setColor(opaque);
+            builder.addVertex(matrix4f, (float) (x - Math.cos(alpha1) * radius), (float) (y + Math.sin(alpha1) * radius), 0F).setColor(shadow);
+            builder.addVertex(matrix4f, (float) (x - Math.cos(alpha2) * offset), (float) (y + Math.sin(alpha2) * offset), 0F).setColor(opaque);
+            builder.addVertex(matrix4f, (float) (x - Math.cos(alpha1) * radius), (float) (y + Math.sin(alpha1) * radius), 0F).setColor(shadow);
+            builder.addVertex(matrix4f, (float) (x - Math.cos(alpha2) * radius), (float) (y + Math.sin(alpha2) * radius), 0F).setColor(shadow);
         }
 
         Draw.drawBuffer(builder);
@@ -470,7 +471,7 @@ public class Batcher2D
 
         RenderSystem.setShader(GameRenderer::getPositionTexColorShader);
 
-        builder.begin(VertexFormat.Mode.TRIANGLES, DefaultVertexFormat.POSITION_TEX_COLOR);
+        builder.begin(PrimitiveTopology.TRIANGLES, DefaultVertexFormat.POSITION_TEX_COLOR);
         this.fillTexturedBox(builder, matrix, color, x, y, w, h, u1, v1, u2, v2, textureW, textureH);
 
         Draw.drawBuffer(builder);
@@ -492,7 +493,7 @@ public class Batcher2D
 
         RenderSystem.setShader(shader);
 
-        builder.begin(VertexFormat.Mode.TRIANGLES, DefaultVertexFormat.POSITION_TEX_COLOR);
+        builder.begin(PrimitiveTopology.TRIANGLES, DefaultVertexFormat.POSITION_TEX_COLOR);
         this.fillTexturedBox(builder, matrix, color, x, y, w, h, u1, v1, u2, v2, textureW, textureH);
 
         Draw.drawBuffer(builder);
@@ -500,12 +501,12 @@ public class Batcher2D
 
     private void fillTexturedBox(BufferBuilder builder, Matrix4f matrix, int color, float x, float y, float w, float h, float u1, float v1, float u2, float v2, int textureW, int textureH)
     {
-        builder.vertex(matrix, x, y + h, 0F).uv(u1 / (float) textureW, v2 / (float) textureH).color(color).endVertex();
-        builder.vertex(matrix, x + w, y + h, 0F).uv(u2 / (float) textureW, v2 / (float) textureH).color(color).endVertex();
-        builder.vertex(matrix, x + w, y, 0F).uv(u2 / (float) textureW, v1 / (float) textureH).color(color).endVertex();
-        builder.vertex(matrix, x, y + h, 0F).uv(u1 / (float) textureW, v2 / (float) textureH).color(color).endVertex();
-        builder.vertex(matrix, x + w, y, 0F).uv(u2 / (float) textureW, v1 / (float) textureH).color(color).endVertex();
-        builder.vertex(matrix, x, y, 0F).uv(u1 / (float) textureW, v1 / (float) textureH).color(color).endVertex();
+        builder.addVertex(matrix, x, y + h, 0F).setUv(u1 / (float) textureW, v2 / (float) textureH).setColor(color);
+        builder.addVertex(matrix, x + w, y + h, 0F).setUv(u2 / (float) textureW, v2 / (float) textureH).setColor(color);
+        builder.addVertex(matrix, x + w, y, 0F).setUv(u2 / (float) textureW, v1 / (float) textureH).setColor(color);
+        builder.addVertex(matrix, x, y + h, 0F).setUv(u1 / (float) textureW, v2 / (float) textureH).setColor(color);
+        builder.addVertex(matrix, x + w, y, 0F).setUv(u2 / (float) textureW, v1 / (float) textureH).setColor(color);
+        builder.addVertex(matrix, x, y, 0F).setUv(u1 / (float) textureW, v1 / (float) textureH).setColor(color);
     }
 
     /* Repeatable textured box */
@@ -525,7 +526,7 @@ public class Batcher2D
         RenderSystem.setShader(GameRenderer::getPositionTexColorShader);
         RenderSystem.setShaderTexture(0, texture.id);
 
-        builder.begin(VertexFormat.Mode.TRIANGLES, DefaultVertexFormat.POSITION_TEX_COLOR);
+        builder.begin(PrimitiveTopology.TRIANGLES, DefaultVertexFormat.POSITION_TEX_COLOR);
 
         for (int i = 0, c = countX * countY; i < c; i ++)
         {

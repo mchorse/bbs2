@@ -8,10 +8,11 @@ import mchorse.bbs_mod.forms.categories.FormCategory;
 import mchorse.bbs_mod.forms.categories.RecentFormCategory;
 import mchorse.bbs_mod.forms.categories.UserFormCategory;
 import mchorse.bbs_mod.l10n.keys.IKey;
-import mchorse.bbs_mod.utils.watchdog.WatchDogEvent;
+import mchorse.bbs_mod.ui.UIKeys;
+import mchorse.bbs_mod.ui.framework.UIBaseMenu;
+import mchorse.bbs_mod.ui.framework.UIScreen;
 
 import java.io.File;
-import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.UUID;
@@ -19,6 +20,8 @@ import java.util.UUID;
 public class UserFormSection extends FormSection
 {
     public List<UserFormCategory> categories = new ArrayList<>();
+    private boolean writable;
+    private String loadError;
 
     public static File getUserCategoriesFile(int index)
     {
@@ -33,7 +36,7 @@ public class UserFormSection extends FormSection
     @Override
     public void initiate()
     {
-        this.categories.clear();
+        this.releaseWorld();
 
         File folder = getUserCategoriesFile(0).getParentFile();
 
@@ -41,6 +44,8 @@ public class UserFormSection extends FormSection
         {
             this.loadNewCategories();
         }
+
+        this.writable = this.loadError == null;
     }
 
     private void loadNewCategories()
@@ -66,10 +71,49 @@ public class UserFormSection extends FormSection
             }
             catch (Exception e)
             {
+                if (this.loadError == null)
+                {
+                    this.loadError = file.getAbsolutePath();
+                }
+
                 System.err.println("Failed to load user form category: " + file.getAbsolutePath());
                 e.printStackTrace();
             }
         }
+    }
+
+    public void releaseWorld()
+    {
+        this.categories.clear();
+        this.writable = false;
+        this.loadError = null;
+    }
+
+    public boolean isWritable()
+    {
+        return this.writable;
+    }
+
+    public boolean checkWritable()
+    {
+        if (this.writable)
+        {
+            return true;
+        }
+
+        UIBaseMenu menu = UIScreen.getCurrentMenu();
+        IKey error = UIKeys.FORMS_CATEGORIES_READ_ONLY.format(this.loadError == null ? getUserCategoriesFile(0).getParent() : this.loadError);
+
+        if (menu != null)
+        {
+            menu.context.notifyError(error);
+        }
+        else
+        {
+            System.err.println(error.get());
+        }
+
+        return false;
     }
 
     @Override
@@ -87,6 +131,11 @@ public class UserFormSection extends FormSection
 
     public void writeUserCategories()
     {
+        if (!this.checkWritable())
+        {
+            return;
+        }
+
         for (int i = 0; i < this.categories.size(); i++)
         {
             this.writeUserCategory(i, this.categories.get(i));
@@ -97,7 +146,7 @@ public class UserFormSection extends FormSection
     {
         int index = this.categories.indexOf(formCategory);
 
-        if (formCategory != null)
+        if (index >= 0 && this.checkWritable())
         {
             this.writeUserCategory(index, formCategory);
         }
@@ -120,8 +169,13 @@ public class UserFormSection extends FormSection
         }
     }
 
-    public void addUserCategory(UserFormCategory category)
+    public boolean addUserCategory(UserFormCategory category)
     {
+        if (!this.checkWritable())
+        {
+            return false;
+        }
+
         int index = 0;
 
         for (FormCategory formCat : this.categories)
@@ -139,10 +193,17 @@ public class UserFormSection extends FormSection
         this.categories.add(index, category);
         this.parent.markDirty();
         this.writeUserCategories();
+
+        return true;
     }
 
-    public void removeUserCategory(UserFormCategory category)
+    public boolean removeUserCategory(UserFormCategory category)
     {
+        if (!this.categories.contains(category) || !this.checkWritable())
+        {
+            return false;
+        }
+
         File lastFile = getUserCategoriesFile(this.categories.size() - 1);
 
         if (lastFile.isFile())
@@ -155,5 +216,7 @@ public class UserFormSection extends FormSection
         this.parent.visibility.remove(category.visible.getId());
 
         this.writeUserCategories();
+
+        return true;
     }
 }

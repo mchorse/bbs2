@@ -399,7 +399,7 @@ public class UIModelAnimationEditor extends UIScrollView implements IModelEditor
             return;
         }
 
-        float transition = this.playing ? Minecraft.getInstance().getFrameTime() : 0F;
+        float transition = this.playing ? Minecraft.getInstance().getDeltaTracker().getGameTimeDeltaPartialTick(false) : 0F;
 
         instance.getModel().apply(this.panel.renderer.getEntity(), animation, this.tick + transition, 1F, transition, false);
     }

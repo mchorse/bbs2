@@ -1,6 +1,6 @@
 package mchorse.bbs_mod.ui.film;
 
-import com.mojang.blaze3d.platform.GlStateManager;
+import com.mojang.renderpearl.backend.opengl.GlStateManager;
 import com.mojang.blaze3d.shaders.Uniform;
 import com.mojang.blaze3d.systems.RenderSystem;
 import com.mojang.blaze3d.vertex.PoseStack;
@@ -150,7 +150,7 @@ public class UIClipDataRenderer
         texture.setFilter(image.smooth ? TextureFilter.LINEAR : TextureFilter.NEAREST);
         stack.pushPose();
         stack.translate(pivotX, pivotY, 0F);
-        stack.mulPose(Axis.ZP.rotationDegrees(rotation));
+        stack.rotate(Axis.ZP.rotationDegrees(rotation));
         batcher.texturedBox(texture, image.color, x - pivotX, y - pivotY, w, h, 0F, 0F, texture.width, texture.height, texture.width, texture.height);
         batcher.flush();
         stack.popPose();
@@ -264,7 +264,7 @@ public class UIClipDataRenderer
 
         stack.pushPose();
         stack.translate(x, y, 0F);
-        stack.mulPose(Axis.ZP.rotationDegrees(placement.rotation));
+        stack.rotate(Axis.ZP.rotationDegrees(placement.rotation));
 
         if (blur != null)
         {

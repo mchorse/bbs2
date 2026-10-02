@@ -14,6 +14,11 @@ public class VisibilityManager
 {
     private final List<ValueBoolean> visibility = new ArrayList<>();
 
+    public void clear()
+    {
+        this.visibility.clear();
+    }
+
     public ValueBoolean get(String id)
     {
         return this.get(id, true);

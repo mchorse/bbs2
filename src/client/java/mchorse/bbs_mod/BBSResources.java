@@ -1,6 +1,8 @@
 package mchorse.bbs_mod;
 
 import mchorse.bbs_mod.utils.watchdog.WatchDog;
+import mchorse.bbs_mod.data.MinecraftData;
+import net.fabricmc.fabric.api.client.networking.v1.ClientPlayConnectionEvents;
 import net.minecraft.client.Minecraft;
 import java.io.File;
 
@@ -12,7 +14,8 @@ public class BBSResources
     {
         setupWatchdog();
 
-        BBSModClient.getFormCategories().setup();
+        ClientPlayConnectionEvents.JOIN.register((handler, sender, client) -> MinecraftData.withRegistries(handler.registryAccess(), () -> BBSModClient.getFormCategories().setup()));
+        ClientPlayConnectionEvents.DISCONNECT.register((handler, client) -> MinecraftData.withRegistries(handler.registryAccess(), () -> BBSModClient.getFormCategories().releaseWorld()));
     }
 
     public static void setupWatchdog()

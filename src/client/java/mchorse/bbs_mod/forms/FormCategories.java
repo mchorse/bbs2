@@ -1,5 +1,6 @@
 package mchorse.bbs_mod.forms;
 
+import mchorse.bbs_mod.data.types.MapType;
 import mchorse.bbs_mod.forms.categories.FormCategory;
 import mchorse.bbs_mod.forms.sections.ExtraFormSection;
 import mchorse.bbs_mod.forms.sections.FormSection;
@@ -23,11 +24,13 @@ public class FormCategories implements IWatchDogListener
     private UserFormSection userForms = new UserFormSection(this);
 
     private long lastUpdate;
+    private MapType recentData;
 
     /* Setup */
 
     public void setup()
     {
+        this.visibility.clear();
         this.sections.clear();
         this.sections.add(this.recentForms);
         this.sections.add(this.userForms);
@@ -40,8 +43,28 @@ public class FormCategories implements IWatchDogListener
             section.initiate();
         }
 
+        if (this.recentData != null)
+        {
+            this.recentForms.getCategories().getFirst().fromData(this.recentData);
+            this.recentData = null;
+        }
+
         this.markDirty();
         this.visibility.read();
+    }
+
+    public void releaseWorld()
+    {
+        if (this.sections.isEmpty())
+        {
+            return;
+        }
+
+        this.recentData = this.recentForms.getCategories().getFirst().toData();
+        this.recentForms.getCategories().getFirst().getDirectForms().clear();
+        this.userForms.releaseWorld();
+        this.sections.clear();
+        this.markDirty();
     }
 
     public long getLastUpdate()

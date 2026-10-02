@@ -31,10 +31,11 @@ import mchorse.bbs_mod.utils.keyframes.Keyframe;
 import mchorse.bbs_mod.utils.keyframes.KeyframeChannel;
 import mchorse.bbs_mod.utils.keyframes.KeyframeShape;
 import org.joml.Matrix4f;
-import org.lwjgl.glfw.GLFW;
+import mchorse.bbs_mod.graphics.window.BBSInput;
 import com.mojang.blaze3d.vertex.BufferBuilder;
 import com.mojang.blaze3d.vertex.Tesselator;
-import com.mojang.blaze3d.vertex.VertexFormat;
+import com.mojang.renderpearl.api.vertex.VertexFormat;
+import com.mojang.renderpearl.api.pipeline.PrimitiveTopology;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
@@ -1456,7 +1457,7 @@ public class UIKeyframeDopeSheet implements IUIKeyframeGraph
             context.batcher.box(area.x, by, area.ex(), by + bh, BBSColors.color(BBSColors.a75(), Colors.A25));
         }
 
-        builder = context.batcher.beginColorBatch(VertexFormat.Mode.QUADS);
+        builder = context.batcher.beginColorBatch(PrimitiveTopology.QUADS);
         this.renderSummary(context, builder, matrix, area, group, y);
         context.batcher.flushColorBatch(builder);
     }
@@ -1550,7 +1551,7 @@ public class UIKeyframeDopeSheet implements IUIKeyframeGraph
 
         this.renderSection(context, area, sheet, by, bh);
 
-        builder = context.batcher.beginColorBatch(VertexFormat.Mode.QUADS);
+        builder = context.batcher.beginColorBatch(PrimitiveTopology.QUADS);
 
         float minTick = (float) this.keyframes.fromGraphX(area.x - IUIKeyframeGraph.CULL_PAD);
         float maxTick = (float) this.keyframes.fromGraphX(area.ex() + IUIKeyframeGraph.CULL_PAD);
@@ -1742,7 +1743,7 @@ public class UIKeyframeDopeSheet implements IUIKeyframeGraph
         int rulerBottom = TimelineRulerRenderer.getRulerBottom(area);
         Matrix4f matrix = context.batcher.getMatrix();
 
-        context.batcher.clippedColorBatch(area.x, rulerBottom, area.w, area.ey() - rulerBottom, context, VertexFormat.Mode.QUADS, builder ->
+        context.batcher.clippedColorBatch(area.x, rulerBottom, area.w, area.ey() - rulerBottom, context, PrimitiveTopology.QUADS, builder ->
             this.renderElementsTopmostKeyframes(context, builder, matrix, area, this.elements, this.getDopeSheetY()));
     }
 
@@ -1848,7 +1849,7 @@ public class UIKeyframeDopeSheet implements IUIKeyframeGraph
 
             if (hover)
             {
-                context.requestCursor(GLFW.GLFW_HRESIZE_CURSOR);
+                context.requestCursor(BBSInput.HRESIZE_CURSOR);
                 context.batcher.box(hx - 1, by, hx + 1, by + bh, Colors.WHITE);
             }
             else

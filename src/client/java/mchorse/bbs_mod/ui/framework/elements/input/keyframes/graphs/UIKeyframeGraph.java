@@ -29,7 +29,8 @@ import mchorse.bbs_mod.utils.keyframes.KeyframeSegment;
 import mchorse.bbs_mod.utils.keyframes.factories.KeyframeFactories;
 import org.joml.Matrix4f;
 import com.mojang.blaze3d.vertex.BufferBuilder;
-import com.mojang.blaze3d.vertex.VertexFormat;
+import com.mojang.renderpearl.api.vertex.VertexFormat;
+import com.mojang.renderpearl.api.pipeline.PrimitiveTopology;
 import java.util.Collections;
 import java.util.List;
 
@@ -787,7 +788,7 @@ public class UIKeyframeGraph implements IUIKeyframeGraph
         this.renderSectionCurves(context);
 
         /* Render track bars (horizontal lines) */
-        BufferBuilder builder = context.batcher.beginColorBatch(VertexFormat.Mode.QUADS);
+        BufferBuilder builder = context.batcher.beginColorBatch(PrimitiveTopology.QUADS);
         this.renderGraphPointShapes(context, builder, matrix, keyframes);
 
         context.batcher.flushColorBatch(builder);
@@ -1145,7 +1146,7 @@ public class UIKeyframeGraph implements IUIKeyframeGraph
         List keyframes = this.sheet.channel.getKeyframes();
         int rulerBottom = TimelineRulerRenderer.getRulerBottom(area);
 
-        context.batcher.clippedColorBatch(area.x, rulerBottom, area.w, area.ey() - rulerBottom, context, VertexFormat.Mode.QUADS, builder ->
+        context.batcher.clippedColorBatch(area.x, rulerBottom, area.w, area.ey() - rulerBottom, context, PrimitiveTopology.QUADS, builder ->
             this.renderGraphPointShapes(context, builder, matrix, keyframes));
     }
 

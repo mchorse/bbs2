@@ -2,10 +2,10 @@ package mchorse.bbs_mod.forms.structure;
 
 import net.fabricmc.api.EnvType;
 import net.fabricmc.api.Environment;
-import net.minecraft.client.renderer.LightTexture;
+import net.minecraft.util.LightCoordsUtil;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
-import net.minecraft.world.level.BlockAndTintGetter;
+import net.minecraft.client.renderer.block.BlockAndTintGetter;
 import net.minecraft.world.level.ColorResolver;
 import net.minecraft.world.level.LightLayer;
 import net.minecraft.world.level.biome.Biome;
@@ -38,8 +38,8 @@ public class FakeBlockRenderView implements BlockAndTintGetter
 
     public void setLight(int packedLight)
     {
-        this.blockLight = LightTexture.block(packedLight);
-        this.skyLight = LightTexture.sky(packedLight);
+        this.blockLight = LightCoordsUtil.block(packedLight);
+        this.skyLight = LightCoordsUtil.sky(packedLight);
     }
 
     @Override

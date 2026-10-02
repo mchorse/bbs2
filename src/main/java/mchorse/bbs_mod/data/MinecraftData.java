@@ -20,6 +20,7 @@ import java.util.function.Supplier;
 public class MinecraftData
 {
     public static final int LEGACY_DATA_VERSION = 3700;
+    private static final ThreadLocal<HolderLookup.Provider> CONTEXT = new ThreadLocal<>();
 
     private static volatile MinecraftServer server;
     private static Supplier<HolderLookup.Provider> clientRegistries;
@@ -36,6 +37,13 @@ public class MinecraftData
 
     public static HolderLookup.Provider registries()
     {
+        HolderLookup.Provider context = CONTEXT.get();
+
+        if (context != null)
+        {
+            return context;
+        }
+
         MinecraftServer server = MinecraftData.server;
 
         if (server != null && (server.isSameThread() || clientRegistries == null))
@@ -51,6 +59,29 @@ public class MinecraftData
         }
 
         return registries;
+    }
+
+    public static void withRegistries(HolderLookup.Provider registries, Runnable action)
+    {
+        HolderLookup.Provider previous = CONTEXT.get();
+
+        CONTEXT.set(registries);
+
+        try
+        {
+            action.run();
+        }
+        finally
+        {
+            if (previous == null)
+            {
+                CONTEXT.remove();
+            }
+            else
+            {
+                CONTEXT.set(previous);
+            }
+        }
     }
 
     public static int currentVersion()

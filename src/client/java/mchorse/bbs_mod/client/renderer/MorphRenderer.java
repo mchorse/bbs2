@@ -54,11 +54,11 @@ public class MorphRenderer
                 int overlay = LivingEntityRenderer.getOverlayCoords(player, 0F);
 
                 matrixStack.pushPose();
-                matrixStack.mulPose(Axis.YP.rotationDegrees(-bodyYaw));
+                matrixStack.rotate(Axis.YP.rotationDegrees(-bodyYaw));
 
                 FormUtilsClient.render(morph.getForm(), new FormRenderingContext()
                     .set(FormRenderType.ENTITY, morph.entity, matrixStack, i, overlay, g)
-                    .camera(Minecraft.getInstance().gameRenderer.getMainCamera()));
+                    .camera(Minecraft.getInstance().gameRenderer.mainCamera()));
 
                 matrixStack.popPose();
 
@@ -108,11 +108,11 @@ public class MorphRenderer
             float bodyYaw = owner.entity.getRenderBodyYaw(g);
 
             matrixStack.pushPose();
-            matrixStack.mulPose(Axis.YP.rotationDegrees(-bodyYaw));
+            matrixStack.rotate(Axis.YP.rotationDegrees(-bodyYaw));
 
             FormUtilsClient.render(form, new FormRenderingContext()
                 .set(FormRenderType.ENTITY, owner.entity, matrixStack, i, o, g)
-                .camera(Minecraft.getInstance().gameRenderer.getMainCamera()));
+                .camera(Minecraft.getInstance().gameRenderer.mainCamera()));
 
             matrixStack.popPose();
 

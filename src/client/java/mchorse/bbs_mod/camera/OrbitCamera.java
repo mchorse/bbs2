@@ -334,7 +334,7 @@ public class OrbitCamera
 
         if (this.velocityPosition.lengthSquared() > 0)
         {
-            float lastFrameDuration = Minecraft.getInstance().getDeltaFrameTime() * 5F;
+            float lastFrameDuration = Minecraft.getInstance().getDeltaTracker().getRealtimeDeltaTicks() * 5F;
 
             this.targetPosition.add(this.rotateVector(this.velocityPosition.x, 0, this.velocityPosition.z)
                 .add(0, this.velocityPosition.y, 0)
@@ -373,7 +373,7 @@ public class OrbitCamera
             return;
         }
 
-        float dt = Minecraft.getInstance().getDeltaFrameTime();
+        float dt = Minecraft.getInstance().getDeltaTracker().getRealtimeDeltaTicks();
         float factor = MathUtils.clamp(1F - (float) Math.pow(Math.min(smoothness, 0.99F), dt), 0F, 1F);
 
         this.position.lerp(this.targetPosition, factor);

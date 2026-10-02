@@ -40,7 +40,7 @@ public abstract class RenderPhaseMixin
             recordingGlintAnchor = timeMs;
         }
 
-        double ticks = videoRecorder.serverTicks + Minecraft.getInstance().getFrameTime();
+        double ticks = videoRecorder.serverTicks + Minecraft.getInstance().getDeltaTracker().getGameTimeDeltaPartialTick(false);
 
         return recordingGlintAnchor + (long) (ticks * 50D);
     }

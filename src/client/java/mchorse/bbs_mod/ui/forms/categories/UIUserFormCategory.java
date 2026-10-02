@@ -27,20 +27,23 @@ public class UIUserFormCategory extends UIFormCategory
         {
             UserFormSection userForms = BBSModClient.getFormCategories().getUserForms();
 
+            if (!userForms.checkWritable())
+            {
+                return;
+            }
+
             menu.action(Icons.EDIT, UIKeys.FORMS_CATEGORIES_CONTEXT_RENAME_CATEGORY, () ->
             {
-                UIPromptOverlayPanel panel = new UIPromptOverlayPanel(
-                    UIKeys.FORMS_CATEGORIES_RENAME_CATEGORY_TITLE,
-                    UIKeys.FORMS_CATEGORIES_RENAME_CATEGORY_DESCRIPTION,
-                    (str) ->
+                UIPromptOverlayPanel panel = new UIPromptOverlayPanel(UIKeys.FORMS_CATEGORIES_RENAME_CATEGORY_TITLE, UIKeys.FORMS_CATEGORIES_RENAME_CATEGORY_DESCRIPTION, (str) ->
+                {
+                    if (userForms.checkWritable())
                     {
                         this.getCategory().title = IKey.constant(str);
                         userForms.writeUserCategories();
                     }
-                );
+                });
 
                 panel.text.setText(this.getCategory().title.get());
-
                 UIOverlay.addOverlay(this.getContext(), panel);
             });
 
@@ -66,22 +69,16 @@ public class UIUserFormCategory extends UIFormCategory
             {
                 menu.action(Icons.TRASH, UIKeys.FORMS_CATEGORIES_CONTEXT_REMOVE_CATEGORY, () ->
                 {
-                    UIConfirmOverlayPanel panel = new UIConfirmOverlayPanel(
-                        UIKeys.FORMS_CATEGORIES_REMOVE_CATEGORY_TITLE.format(this.category.getProcessedTitle()),
-                        UIKeys.FORMS_CATEGORIES_REMOVE_CATEGORY_DESCRIPTION,
-                        (confirm) ->
+                    UIConfirmOverlayPanel panel = new UIConfirmOverlayPanel(UIKeys.FORMS_CATEGORIES_REMOVE_CATEGORY_TITLE.format(this.category.getProcessedTitle()), UIKeys.FORMS_CATEGORIES_REMOVE_CATEGORY_DESCRIPTION, (confirm) ->
+                    {
+                        if (confirm && userForms.removeUserCategory((UserFormCategory) this.category))
                         {
-                            if (confirm)
-                            {
-                                userForms.removeUserCategory((UserFormCategory) this.category);
+                            UIElement parent = this.getParentContainer();
 
-                                UIElement parent = this.getParentContainer();
-
-                                this.removeFromParent();
-                                parent.resize();
-                            }
+                            this.removeFromParent();
+                            parent.resize();
                         }
-                    );
+                    });
 
                     UIOverlay.addOverlay(this.getContext(), panel);
                 });
