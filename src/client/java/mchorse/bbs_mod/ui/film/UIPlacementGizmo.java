@@ -519,7 +519,7 @@ public class UIPlacementGizmo
     {
         float dx = x2 - x1;
         float dy = y2 - y1;
-        PoseStack stack = context.batcher.getContext().pose();
+        PoseStack stack = context.batcher.getPoseStack();
 
         stack.pushPose();
         stack.translate(x1, y1, 0F);

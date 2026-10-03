@@ -56,17 +56,14 @@ public class Camera
         return this.relative.set((float) (x - this.position.x), (float) (y - this.position.y), (float) (z - this.position.z));
     }
 
-    public void updatePerspectiveProjection(int width, int height)
+    public void updatePerspectiveProjection(int width, int height, boolean zZeroToOne)
     {
-        this.projection.identity().perspective(this.fov, width / (float) height, this.near, this.far);
+        this.projection.setPerspective(this.fov, width / (float) height, this.far, this.near, zZeroToOne);
     }
 
     public Matrix4f updateView()
     {
-        return this.view.identity()
-            .rotateZ(this.rotation.z)
-            .rotateX(this.rotation.x)
-            .rotateY(this.rotation.y);
+        return this.view.identity().rotateZ(this.rotation.z).rotateX(this.rotation.x).rotateY(this.rotation.y);
     }
 
     public void copy(Camera camera)

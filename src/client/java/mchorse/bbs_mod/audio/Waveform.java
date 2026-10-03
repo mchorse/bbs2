@@ -42,7 +42,7 @@ public class Waveform
     {
         this.delete();
 
-        int maxTextureSize = RenderSystem.maxSupportedTextureSize() / 2;
+        int maxTextureSize = RenderSystem.getDevice().getDeviceInfo().limits().maxTextureSize() / 2;
         int count = (int) Math.ceil(this.w / (double) maxTextureSize);
         int offset = 0;
         float time = 0;
@@ -98,11 +98,9 @@ public class Waveform
 
             pixels.rewindBuffer();
 
-            texture.bind();
             texture.uploadTexture(pixels);
             texture.setFilter(TextureFilter.NEAREST);
             texture.setWrapS(TextureWrap.CLAMP_TO_BORDER);
-            texture.unbind();
 
             this.sprites.add(texture);
 

@@ -12,8 +12,8 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 @Mixin(ShadowMatrices.class)
 public class ShadowMatricesMixin
 {
-    @Inject(method = "createBaselineModelViewMatrix", at = @At("RETURN"), remap = false)
-    private static void rotateSunHorizontally(PoseStack matrices, float shadowAngle, float sunPathRotation, CallbackInfo info)
+    @Inject(method = "createBaselineModelViewMatrix(Lcom/mojang/blaze3d/vertex/PoseStack;FFFF)V", at = @At("RETURN"), remap = false)
+    private static void rotateSunHorizontally(PoseStack matrices, float shadowAngle, float sunPathRotation, float nearPlane, float farPlane, CallbackInfo info)
     {
         float rotation = BBSRendering.getSunHorizontalRotation();
 

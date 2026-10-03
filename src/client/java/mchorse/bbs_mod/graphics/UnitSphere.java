@@ -1,13 +1,11 @@
 package mchorse.bbs_mod.graphics;
 
-import com.mojang.blaze3d.systems.RenderSystem;
-import com.mojang.blaze3d.vertex.BufferBuilder;
 import com.mojang.blaze3d.vertex.DefaultVertexFormat;
 import com.mojang.blaze3d.vertex.PoseStack;
-import com.mojang.blaze3d.vertex.VertexBuffer;
-import com.mojang.renderpearl.api.vertex.VertexFormat;
 import com.mojang.renderpearl.api.pipeline.PrimitiveTopology;
-import net.minecraft.client.renderer.GameRenderer;
+import mchorse.bbs_mod.client.BBSShaders;
+import mchorse.bbs_mod.graphics.shader.BBSGeometry;
+import org.joml.Matrix3f;
 import org.joml.Matrix4f;
 
 public final class UnitSphere
@@ -15,45 +13,30 @@ public final class UnitSphere
     private static final int RINGS = 16;
     private static final int SECTORS = 16;
 
-    private static VertexBuffer vbo;
-
-    private UnitSphere()
-    {}
+    private static BBSGeometry geometry;
 
     public static void draw(PoseStack stack, float x, float y, float z, float radius, float r, float g, float b, float a)
     {
-        VertexBuffer buffer = get();
+        BBSRenderContext context = BBSRenderContext.current();
+        Matrix4f matrix = new Matrix4f(context.getModelViewStack().last().pose()).mul(stack.last().pose()).translate(x, y, z).scale(radius);
 
-        Matrix4f matrix = new Matrix4f(RenderSystem.getModelViewMatrix()).mul(stack.last().pose());
-
-        matrix.translate(x, y, z);
-        matrix.scale(radius);
-
-        RenderSystem.setShaderColor(r, g, b, a);
-
-        buffer.bind();
-        buffer.drawWithShader(matrix, RenderSystem.getProjectionMatrix(), GameRenderer.getPositionColorShader());
-        VertexBuffer.unbind();
-
-        RenderSystem.setShaderColor(1F, 1F, 1F, 1F);
+        try (RenderState state = new RenderState())
+        {
+            context.setColor(r, g, b, a);
+            context.capture(get(), BBSShaders.getColor(), matrix, new Matrix3f());
+        }
     }
 
-    private static VertexBuffer get()
+    private static BBSGeometry get()
     {
-        if (vbo == null)
+        if (geometry == null)
         {
-            vbo = new VertexBuffer(VertexBuffer.Usage.STATIC);
-
-            BufferBuilder builder = new BufferBuilder(RINGS * SECTORS * 6 * DefaultVertexFormat.POSITION_COLOR.getVertexSize());
-
-            builder.begin(PrimitiveTopology.TRIANGLES, DefaultVertexFormat.POSITION_COLOR);
-            Draw.sphere(builder, new PoseStack(), 1F, RINGS, SECTORS, 1F, 1F, 1F, 1F);
-
-            vbo.bind();
-            vbo.upload(builder.end());
-            VertexBuffer.unbind();
+            geometry = BBSGeometry.create(PrimitiveTopology.TRIANGLES, DefaultVertexFormat.POSITION_COLOR, builder -> Draw.sphere(builder, new PoseStack(), 1F, RINGS, SECTORS, 1F, 1F, 1F, 1F));
         }
 
-        return vbo;
+        return geometry;
     }
+
+    private UnitSphere()
+    {}
 }

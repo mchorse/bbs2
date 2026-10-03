@@ -1,20 +1,23 @@
-#version 150
+#version 450
+
+#include <bbs:texture_model_brush_uniforms.glsl>
 
 uniform sampler2D BrushMask;
 uniform sampler2D SurfaceDepth;
-uniform vec2 TextureSize;
-uniform vec2 BrushOrigin;
-uniform vec4 BrushColor;
 
-in vec2 texCoord;
-in vec4 projected;
-out vec4 fragColor;
+layout(location = 0) in vec2 texCoord;
+layout(location = 1) in vec4 projected;
+layout(location = 0) out vec4 fragColor;
 
 void main()
 {
     vec3 ndc = projected.xyz / projected.w;
     vec2 screen = ndc.xy * 0.5 + 0.5;
+#ifdef RENDERPEARL_DEPTH_IS_ZERO_TO_ONE
+    float depth = ndc.z;
+#else
     float depth = ndc.z * 0.5 + 0.5;
+#endif
     float surfaceDepth = texture(SurfaceDepth, screen).r;
     vec2 texel = fract(texCoord) * TextureSize;
     vec2 maskPixel = floor(texel) - BrushOrigin;

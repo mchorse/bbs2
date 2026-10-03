@@ -246,16 +246,16 @@ public class CubicCubeRenderer implements ICubicRenderer
 
         if (this.stencilMap != null)
         {
-            builder.uv2(stencilMap.increment ? group.index : 0, 0);
+            builder.setUv2(stencilMap.increment ? group.index : 0, 0);
         }
         else
         {
             int u = (int) Lerps.lerp(this.light & '\uffff', LightCoordsUtil.pack(15, 0), MathUtils.clamp(group.lighting, 0F, 1F));
             int v = this.light >> 16 & '\uffff';
 
-            builder.uv2(u, v);
+            builder.setUv2(u, v);
         }
 
-        builder.normal(normal.x, normal.y, normal.z);
+        builder.setNormal(normal.x, normal.y, normal.z);
     }
 }

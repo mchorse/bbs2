@@ -1,5 +1,8 @@
 package mchorse.bbs_mod.mixin.client;
 
+import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
+import com.llamalad7.mixinextras.injector.wrapoperation.WrapOperation;
+import com.mojang.blaze3d.platform.Window;
 import mchorse.bbs_mod.BBSModClient;
 import mchorse.bbs_mod.camera.controller.CameraController;
 import net.minecraft.client.Camera;
@@ -18,6 +21,18 @@ public abstract class CameraMixin
 {
     @Shadow protected abstract void setRotation(float yaw, float pitch);
     @Shadow protected abstract void setPosition(double x, double y, double z);
+
+    @WrapOperation(method = {"update", "createProjectionMatrixForCulling"}, at = @At(value = "INVOKE", target = "Lcom/mojang/blaze3d/platform/Window;getWidth()I"))
+    private int bbs$worldWidth(Window window, Operation<Integer> original)
+    {
+        return BBSRendering.getWorldWidth(original.call(window));
+    }
+
+    @WrapOperation(method = {"update", "createProjectionMatrixForCulling"}, at = @At(value = "INVOKE", target = "Lcom/mojang/blaze3d/platform/Window;getHeight()I"))
+    private int bbs$worldHeight(Window window, Operation<Integer> original)
+    {
+        return BBSRendering.getWorldHeight(original.call(window));
+    }
 
     @Inject(method = "alignWithEntity", at = @At(value = "RETURN"))
     public void onUpdate(float tickDelta, CallbackInfo ci)

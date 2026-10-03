@@ -28,6 +28,11 @@ public class BBSMixinPlugin implements IMixinConfigPlugin
             return FabricLoader.getInstance().isModLoaded("iris");
         }
 
+        if (mixinClassName.startsWith("mchorse.bbs_mod.mixin.client.sodium."))
+        {
+            return FabricLoader.getInstance().isModLoaded("sodium");
+        }
+
         return true;
     }
 

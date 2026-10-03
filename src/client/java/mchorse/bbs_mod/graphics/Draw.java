@@ -1,11 +1,8 @@
 package mchorse.bbs_mod.graphics;
 
-import com.mojang.blaze3d.systems.RenderSystem;
 import com.mojang.blaze3d.vertex.BufferBuilder;
-import com.mojang.blaze3d.vertex.BufferUploader;
 import com.mojang.blaze3d.vertex.DefaultVertexFormat;
 import com.mojang.blaze3d.vertex.PoseStack;
-import com.mojang.blaze3d.vertex.Tesselator;
 import com.mojang.renderpearl.api.vertex.VertexFormat;
 import com.mojang.renderpearl.api.pipeline.PrimitiveTopology;
 import mchorse.bbs_mod.BBSSettings;
@@ -14,7 +11,7 @@ import mchorse.bbs_mod.utils.Axis;
 import mchorse.bbs_mod.utils.MathUtils;
 import mchorse.bbs_mod.utils.colors.Colors;
 import mchorse.bbs_mod.utils.interps.Interpolations;
-import net.minecraft.client.renderer.GameRenderer;
+import mchorse.bbs_mod.client.BBSShaders;
 import org.joml.Matrix4f;
 
 public class Draw
@@ -45,10 +42,9 @@ public class Draw
         float fd = (float) d;
         float t = 1 / 96F + (float) (Math.sqrt(w * w + h + h + d + d) / 2000);
 
-        BufferBuilder builder = Tesselator.getInstance().getBuilder();
-        RenderSystem.setShader(GameRenderer::getPositionColorShader);
+        BufferBuilder builder = BBSRenderContext.current().begin(PrimitiveTopology.TRIANGLES, DefaultVertexFormat.POSITION_COLOR);
+        BBSRenderContext.current().setShader(BBSShaders.getColor());
 
-        builder.begin(PrimitiveTopology.TRIANGLES, DefaultVertexFormat.POSITION_COLOR);
 
         /* Pillars: fillBox(builder, -t, -t, -t, t, t, t, r, g, b, a); */
         fillBox(builder, stack, -t, -t, -t, t, t + fh, t, r, g, b, a);
@@ -144,17 +140,16 @@ public class Draw
         axisSize *= scale;
         axisOffset *= scale * thickness;
 
-        BufferBuilder builder = Tesselator.getInstance().getBuilder();
+        BufferBuilder builder = BBSRenderContext.current().begin(PrimitiveTopology.TRIANGLES, DefaultVertexFormat.POSITION_COLOR);
 
-        builder.begin(PrimitiveTopology.TRIANGLES, DefaultVertexFormat.POSITION_COLOR);
 
         fillBox(builder, stack, 0, -axisOffset, -axisOffset, axisSize, axisOffset, axisOffset, Colors.RED);
         fillBox(builder, stack, -axisOffset, 0, -axisOffset, axisOffset, axisSize, axisOffset, Colors.GREEN);
         fillBox(builder, stack, -axisOffset, -axisOffset, 0, axisOffset, axisOffset, axisSize, Colors.BLUE);
         fillBox(builder, stack, -axisOffset, -axisOffset, -axisOffset, axisOffset, axisOffset, axisOffset, Colors.WHITE);
 
-        RenderSystem.setShader(GameRenderer::getPositionColorShader);
-        RenderSystem.disableDepthTest();
+        BBSRenderContext.current().setShader(BBSShaders.getColor());
+        BBSRenderContext.current().setDepthTest(false);
 
         Draw.drawBuffer(builder);
     }
@@ -269,9 +264,8 @@ public class Draw
         }
     }
 
-    /* Proxy for 1.21.1 to avoid placing endNullable() in every place */
     public static void drawBuffer(BufferBuilder builder)
     {
-        BufferUploader.drawWithShader(builder.end());
+        BBSRenderContext.current().draw(builder);
     }
 }

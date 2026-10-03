@@ -1,17 +1,16 @@
 package mchorse.bbs_mod.ui.framework;
 
-import com.mojang.blaze3d.systems.RenderSystem;
+import mchorse.bbs_mod.client.BBSRendering;
 import mchorse.bbs_mod.ui.Keys;
 import mchorse.bbs_mod.ui.framework.elements.IUIElement;
 import mchorse.bbs_mod.ui.framework.elements.IViewport;
 import mchorse.bbs_mod.ui.framework.elements.UIElement;
 import mchorse.bbs_mod.ui.framework.elements.utils.IViewportStack;
 import mchorse.bbs_mod.ui.utils.Area;
-import mchorse.bbs_mod.graphics.RenderStates;
 import mchorse.bbs_mod.ui.utils.Gizmo;
 import mchorse.bbs_mod.ui.utils.renderers.InputRenderer;
 import mchorse.bbs_mod.utils.colors.Colors;
-import net.fabricmc.fabric.api.client.rendering.v1.WorldRenderContext;
+import mchorse.bbs_mod.client.BBSWorldRenderContext;
 import net.minecraft.client.Minecraft;
 import mchorse.bbs_mod.graphics.window.BBSInput;
 
@@ -35,7 +34,7 @@ public abstract class UIBaseMenu
      */
     public static boolean shouldRenderAxes()
     {
-        return renderAxes && !isHideGizmoHeld();
+        return renderAxes && !isHideGizmoHeld() && !BBSRendering.isIrisShadowPass();
     }
 
     /** Whether the hold-to-hide gizmo key ({@link Keys#TRANSFORMATIONS_HIDE_GIZMO}) is currently held.
@@ -249,8 +248,6 @@ public abstract class UIBaseMenu
 
     public void renderMenu(UIRenderingContext context, int mouseX, int mouseY)
     {
-        RenderStates.depthAlways();
-
         this.context.resetMatrix();
         this.context.setMouse(mouseX, mouseY);
         this.context.resetCursor();
@@ -275,7 +272,6 @@ public abstract class UIBaseMenu
 
         this.context.applyCursor();
 
-        RenderStates.depthLequal();
     }
 
     protected void preRenderMenu(UIRenderingContext context)
@@ -284,7 +280,7 @@ public abstract class UIBaseMenu
     public void startRenderFrame(float tickDelta)
     {}
 
-    public void renderInWorld(WorldRenderContext context)
+    public void renderInWorld(BBSWorldRenderContext context)
     {}
 
     public static class UIRootElement extends UIElement implements IViewport

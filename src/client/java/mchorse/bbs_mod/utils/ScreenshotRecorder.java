@@ -1,11 +1,9 @@
 package mchorse.bbs_mod.utils;
 
-import com.mojang.renderpearl.backend.opengl.GlConst;
-import com.mojang.renderpearl.backend.opengl.GlStateManager;
-import mchorse.bbs_mod.graphics.RenderStates;
+import mchorse.bbs_mod.graphics.texture.OpenGLTextures;
+import mchorse.bbs_mod.graphics.texture.Texture;
 import mchorse.bbs_mod.ui.utils.UIUtils;
 import mchorse.bbs_mod.utils.resources.Pixels;
-import org.lwjgl.BufferUtils;
 import org.lwjgl.system.MemoryUtil;
 
 import java.awt.*;
@@ -36,15 +34,21 @@ public class ScreenshotRecorder
         return this.screenshots;
     }
 
-    public void takeScreenshot(File output, int texture, int width, int height)
+    public void takeScreenshot(File output, Texture texture)
     {
-        FloatBuffer pixelData = BufferUtils.createFloatBuffer(width * height * 4);
+        int width = texture.width;
+        int height = texture.height;
+        FloatBuffer pixelData = MemoryUtil.memAllocFloat(Math.multiplyExact(Math.multiplyExact(width, height), 4));
 
-        GlStateManager._bindTexture(texture);
-        RenderStates.getTexImage(GlConst.GL_RGBA, GlConst.GL_FLOAT, MemoryUtil.memAddress(pixelData));
-        pixelData.rewind();
-
-        this.saveScreenshot(pixelData, output, width, height);
+        try
+        {
+            OpenGLTextures.readColor(texture.getTexture(), 0, 0, width, height, pixelData);
+            this.saveScreenshot(pixelData, output, width, height);
+        }
+        finally
+        {
+            MemoryUtil.memFree(pixelData);
+        }
     }
 
     private void saveScreenshot(FloatBuffer pixelData, File output, int width, int height)

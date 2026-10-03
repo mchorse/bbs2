@@ -389,9 +389,7 @@ public class UITextureColorAnalyzer extends UIElement
                     this.mask.setWrap(TextureWrap.CLAMP_TO_EDGE);
                 }
 
-                this.mask.bind();
                 this.mask.updateTexture(pixels);
-                this.mask.unbind();
                 this.maskColors = active;
             }
             finally

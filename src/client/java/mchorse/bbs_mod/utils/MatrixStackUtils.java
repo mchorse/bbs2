@@ -1,21 +1,21 @@
 package mchorse.bbs_mod.utils;
 
-import com.mojang.blaze3d.systems.RenderSystem;
+import mchorse.bbs_mod.graphics.BBSRenderContext;
 import com.mojang.blaze3d.vertex.PoseStack;
-import com.mojang.blaze3d.vertex.VertexSorting;
 import com.mojang.math.Axis;
 import mchorse.bbs_mod.utils.joml.Vectors;
 import mchorse.bbs_mod.utils.pose.Transform;
 import org.joml.Matrix3f;
 import org.joml.Matrix4f;
 
+import java.util.ArrayDeque;
+import java.util.Deque;
+
 public class MatrixStackUtils
 {
-    private static Matrix3f normal = new Matrix3f();
+    private static final ThreadLocal<Deque<SavedMatrices>> SAVED = ThreadLocal.withInitial(ArrayDeque::new);
 
-    private static Matrix4f oldProjection = new Matrix4f();
-    private static Matrix4f oldMV = new Matrix4f();
-    private static Matrix3f oldInverse = new Matrix3f();
+    private static Matrix3f normal = new Matrix3f();
 
     public static void scaleStack(PoseStack stack, float x, float y, float z)
     {
@@ -25,30 +25,33 @@ public class MatrixStackUtils
 
     public static void cacheMatrices()
     {
-        /* Cache the global stuff */
-        oldProjection.set(RenderSystem.getProjectionMatrix());
-        oldMV.set(RenderSystem.getModelViewMatrix());
-        oldInverse.set(RenderSystem.getInverseViewRotationMatrix());
+        BBSRenderContext context = BBSRenderContext.current();
 
-        PoseStack renderStack = RenderSystem.getModelViewStack();
-
-        renderStack.pushPose();
-        renderStack.setIdentity();
-        RenderSystem.applyModelViewMatrix();
+        SAVED.get().addLast(new SavedMatrices(context, context.getProjectionMatrix(), context.getInverseViewRotation()));
+        context.getModelViewStack().pushPose();
+        context.getModelViewStack().setIdentity();
     }
 
     public static void restoreMatrices()
     {
-        /* Return back to orthographic projection */
-        RenderSystem.setProjectionMatrix(oldProjection, VertexSorting.ORTHOGRAPHIC_Z);
-        RenderSystem.setInverseViewRotationMatrix(oldInverse);
+        Deque<SavedMatrices> saved = SAVED.get();
+        SavedMatrices matrices = saved.peekLast();
+        BBSRenderContext context = BBSRenderContext.current();
 
-        PoseStack renderStack = RenderSystem.getModelViewStack();
+        if (matrices == null || matrices.context != context)
+        {
+            throw new IllegalStateException("Matrix scopes must be restored in their original render context");
+        }
 
-        renderStack.setIdentity();
-        MatrixStackUtils.multiply(renderStack, oldMV);
-        RenderSystem.applyModelViewMatrix();
-        renderStack.popPose();
+        context.setProjectionMatrix(matrices.projection);
+        context.setInverseViewRotation(matrices.inverseViewRotation);
+        context.getModelViewStack().popPose();
+        saved.removeLast();
+
+        if (saved.isEmpty())
+        {
+            SAVED.remove();
+        }
     }
 
     public static void applyTransform(PoseStack stack, Transform transform)
@@ -129,4 +132,6 @@ public class MatrixStackUtils
 
         return m;
     }
+    private record SavedMatrices(BBSRenderContext context, Matrix4f projection, Matrix3f inverseViewRotation)
+    {}
 }

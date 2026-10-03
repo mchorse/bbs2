@@ -1,6 +1,6 @@
 package mchorse.bbs_mod.graphics.texture;
 
-import com.mojang.blaze3d.systems.RenderSystem;
+import mchorse.bbs_mod.graphics.BBSRenderContext;
 import mchorse.bbs_mod.BBSMod;
 import mchorse.bbs_mod.client.BBSRendering;
 import mchorse.bbs_mod.resources.AssetProvider;
@@ -71,7 +71,6 @@ public class TextureManager implements IWatchDogListener
                 Texture texture = new Texture();
                 texture.setFilter(TextureFilter.NEAREST);
                 texture.uploadTexture(pixels);
-                texture.unbind();
 
                 this.error = texture;
             }
@@ -103,7 +102,7 @@ public class TextureManager implements IWatchDogListener
     {
         BBSRendering.trackTexture(texture);
 
-        RenderSystem.setShaderTexture(unit, texture.id);
+        BBSRenderContext.current().setTexture(unit, texture);
     }
 
     public void bind(Link texture)

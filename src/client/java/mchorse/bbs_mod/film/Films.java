@@ -1,6 +1,7 @@
 package mchorse.bbs_mod.film;
 
-import com.mojang.blaze3d.systems.RenderSystem;
+import mchorse.bbs_mod.graphics.BBSRenderContext;
+import mchorse.bbs_mod.graphics.RenderState;
 import mchorse.bbs_mod.BBSModClient;
 import mchorse.bbs_mod.BBSSettings;
 import mchorse.bbs_mod.audio.AudioRenderer;
@@ -21,7 +22,7 @@ import mchorse.bbs_mod.utils.CollectionUtils;
 import mchorse.bbs_mod.utils.clips.Clip;
 import mchorse.bbs_mod.utils.colors.Colors;
 import mchorse.bbs_mod.utils.keyframes.KeyframeChannel;
-import net.fabricmc.fabric.api.client.rendering.v1.WorldRenderContext;
+import mchorse.bbs_mod.client.BBSWorldRenderContext;
 import net.minecraft.client.Minecraft;
 import java.util.ArrayList;
 import java.util.HashMap;
@@ -292,21 +293,23 @@ public class Films
         }
     }
 
-    public void render(WorldRenderContext context)
+    public void render(BBSWorldRenderContext context)
     {
-        RenderSystem.enableDepthTest();
-
-        for (BaseFilmController controller : this.controllers)
+        try (RenderState state = new RenderState())
         {
-            controller.render(context);
-        }
+            BBSRenderContext.current().setDepthTest(true);
 
-        if (this.recorder != null)
-        {
-            this.recorder.render(context);
-        }
+            for (BaseFilmController controller : this.controllers)
+            {
+                controller.render(context);
+            }
 
-        RenderSystem.disableDepthTest();
+            if (this.recorder != null)
+            {
+                this.recorder.render(context);
+            }
+
+        }
     }
 
     public void renderHud(Batcher2D batcher2D, float tickDelta)

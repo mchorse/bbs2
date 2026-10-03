@@ -1,10 +1,11 @@
 package mchorse.bbs_mod.forms.renderers;
 
-import com.mojang.blaze3d.systems.RenderSystem;
+import mchorse.bbs_mod.graphics.BBSRenderContext;
+import mchorse.bbs_mod.graphics.RenderState;
+import com.mojang.renderpearl.api.pipeline.BlendFunction;
 import com.mojang.blaze3d.vertex.BufferBuilder;
 import com.mojang.blaze3d.vertex.DefaultVertexFormat;
 import com.mojang.blaze3d.vertex.PoseStack;
-import com.mojang.blaze3d.vertex.Tesselator;
 import com.mojang.blaze3d.vertex.VertexConsumer;
 import com.mojang.renderpearl.api.vertex.VertexFormat;
 import com.mojang.renderpearl.api.pipeline.PrimitiveTopology;
@@ -23,10 +24,8 @@ import mchorse.bbs_mod.utils.Quad;
 import mchorse.bbs_mod.utils.colors.Color;
 import mchorse.bbs_mod.utils.colors.Colors;
 import mchorse.bbs_mod.utils.joml.Vectors;
-import net.minecraft.client.Minecraft;
-import net.minecraft.client.renderer.GameRenderer;
 import net.minecraft.util.LightCoordsUtil;
-import net.minecraft.client.renderer.ShaderInstance;
+import mchorse.bbs_mod.graphics.shader.BBSShader;
 import net.minecraft.client.renderer.texture.OverlayTexture;
 import org.joml.Matrix3f;
 import org.joml.Matrix4f;
@@ -50,7 +49,7 @@ public class BillboardFormRenderer extends FormRenderer<BillboardForm>
     @Override
     public void renderInUI(UIContext context, int x1, int y1, int x2, int y2)
     {
-        PoseStack stack = context.batcher.getContext().pose();
+        PoseStack stack = context.batcher.getPoseStack();
 
         stack.pushPose();
 
@@ -64,11 +63,7 @@ public class BillboardFormRenderer extends FormRenderer<BillboardForm>
 
         VertexFormat format = DefaultVertexFormat.ENTITY;
 
-        this.renderModel(format, GameRenderer::getRendertypeEntityTranslucentShader,
-            stack,
-            OverlayTexture.NO_OVERLAY, LightCoordsUtil.FULL_BRIGHT, Colors.WHITE,
-            context.getTransition()
-        );
+        this.renderModel(format, BBSShaders::getModel, stack, OverlayTexture.NO_OVERLAY, LightCoordsUtil.FULL_BRIGHT, Colors.WHITE, context.getTransition());
 
         stack.popPose();
     }
@@ -84,15 +79,12 @@ public class BillboardFormRenderer extends FormRenderer<BillboardForm>
         }
 
         VertexFormat format = shading ? DefaultVertexFormat.ENTITY : DefaultVertexFormat.POSITION_TEX_LIGHTMAP_COLOR;
-        Supplier<ShaderInstance> shader = this.getShader(context,
-            shading ? GameRenderer::getRendertypeEntityTranslucentShader : GameRenderer::getPositionTexLightmapColorShader,
-            shading ? BBSShaders::getPickerBillboardProgram : BBSShaders::getPickerBillboardNoShadingProgram
-        );
+        Supplier<BBSShader> shader = this.getShader(context, shading ? BBSShaders::getModel : BBSShaders::getUnlit, shading ? BBSShaders::getPickerBillboardProgram : BBSShaders::getPickerBillboardNoShadingProgram);
 
         this.renderModel(format, shader, context.stack, context.overlay, context.light, context.color, context.getTransition());
     }
 
-    private void renderModel(VertexFormat format, Supplier<ShaderInstance> shader, PoseStack matrices, int overlay, int light, int overlayColor, float transition)
+    private void renderModel(VertexFormat format, Supplier<BBSShader> shader, PoseStack matrices, int overlay, int light, int overlayColor, float transition)
     {
         Link t = this.form.texture.get();
 
@@ -168,9 +160,8 @@ public class BillboardFormRenderer extends FormRenderer<BillboardForm>
         this.renderQuad(format, texture, shader, matrices, overlay, light, overlayColor, transition);
     }
 
-    private void renderQuad(VertexFormat format, Texture texture, Supplier<ShaderInstance> shader, PoseStack matrices, int overlay, int light, int overlayColor, float transition)
+    private void renderQuad(VertexFormat format, Texture texture, Supplier<BBSShader> shader, PoseStack matrices, int overlay, int light, int overlayColor, float transition)
     {
-        BufferBuilder builder = Tesselator.getInstance().getBuilder();
         Color color = new Color().set(overlayColor, true);
         Matrix4f matrix = matrices.last().pose();
         Matrix3f normal = matrices.last().normal();
@@ -193,19 +184,14 @@ public class BillboardFormRenderer extends FormRenderer<BillboardForm>
             matrices.last().normal().identity();
         }
 
-        GameRenderer gameRenderer = Minecraft.getInstance().gameRenderer;
 
-        gameRenderer.lightTexture().turnOnLightLayer();
-        gameRenderer.overlayTexture().setupOverlayColor();
 
-        ShaderInstance finalShader = shader.get();
+        BBSShader finalShader = shader.get();
 
         BBSModClient.getTextures().bindTexture(texture);
-        RenderSystem.setShader(() -> finalShader);
 
-        texture.bind();
         texture.setFilterMipmap(this.form.linear.get(), this.form.mipmap.get());
-        builder.begin(PrimitiveTopology.TRIANGLES, format);
+        BufferBuilder builder = BBSRenderContext.current().begin(PrimitiveTopology.TRIANGLES, format);
 
         /* Front */
         this.fill(format, builder, matrix, quad.p3.x, quad.p3.y, color, uvQuad.p3.x, uvQuad.p3.y, overlay, light, normal, 1F);
@@ -225,14 +211,16 @@ public class BillboardFormRenderer extends FormRenderer<BillboardForm>
         this.fill(format, builder, matrix, quad.p4.x, quad.p4.y, color, uvQuad.p4.x, uvQuad.p4.y, overlay, light, normal, -1F);
         this.fill(format, builder, matrix, quad.p3.x, quad.p3.y, color, uvQuad.p3.x, uvQuad.p3.y, overlay, light, normal, -1F);
 
-        RenderSystem.defaultBlendFunc();
-        RenderSystem.enableBlend();
-        Draw.drawBuffer(builder);
+        try (RenderState state = new RenderState())
+        {
+            BBSRenderContext.current().setBlend(BlendFunction.TRANSLUCENT);
+            BBSRenderContext.current().draw(builder, finalShader);
+        }
+        finally
+        {
+            texture.setFilterMipmap(false, false);
+        }
 
-        texture.setFilterMipmap(false, false);
-
-        gameRenderer.lightTexture().turnOffLightLayer();
-        gameRenderer.overlayTexture().teardownOverlayColor();
     }
 
     private VertexConsumer fill(VertexFormat format, VertexConsumer consumer, Matrix4f matrix, float x, float y, Color color, float u, float v, int overlay, int light, Matrix3f normal, float nz)

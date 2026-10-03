@@ -1,46 +1,55 @@
 package mchorse.bbs_mod.forms.renderers.mob;
 
-import mchorse.bbs_mod.ui.framework.elements.utils.StencilMap;
+import com.mojang.blaze3d.vertex.VertexConsumer;
+import mchorse.bbs_mod.graphics.BBSNativeDraw;
 import mchorse.bbs_mod.utils.pose.Pose;
 import mchorse.bbs_mod.utils.pose.PoseTransform;
 import mchorse.bbs_mod.utils.pose.Transform;
+import net.minecraft.client.model.EntityModel;
+import net.minecraft.client.model.Model;
 import net.minecraft.client.model.geom.ModelPart;
-import net.minecraft.world.entity.Entity;
+import net.minecraft.client.renderer.entity.state.EntityRenderState;
+
 import java.util.IdentityHashMap;
 import java.util.Map;
 
-public class MobRenderContext
+public class MobRenderContext implements BBSNativeDraw.Scope
 {
     private static MobRenderContext current;
 
     private final MobRig rig;
     private final Pose pose;
-    private final Entity entity;
+    private final EntityRenderState state;
+    private final boolean picking;
+    private final boolean increment;
     private final Map<ModelPart, Transform> saved = new IdentityHashMap<>();
-
-    private StencilMap stencilMap;
-    private MobRenderContext previous;
+    private final MobRenderContext previous;
+    private MobRig activeRig;
+    private ModelPart activePart;
+    private boolean closed;
 
     public static MobRenderContext current()
     {
         return current;
     }
 
-    public static MobRenderContext push(Entity entity, MobRig rig, Pose pose)
+    public static MobRenderContext push(EntityRenderState state, MobRig rig, Pose pose, boolean picking, boolean increment)
     {
-        MobRenderContext context = new MobRenderContext(entity, rig, pose);
+        MobRenderContext context = new MobRenderContext(state, rig, pose, picking, increment);
 
-        context.previous = current;
         current = context;
 
         return context;
     }
 
-    private MobRenderContext(Entity entity, MobRig rig, Pose pose)
+    private MobRenderContext(EntityRenderState state, MobRig rig, Pose pose, boolean picking, boolean increment)
     {
-        this.entity = entity;
+        this.state = state;
         this.rig = rig;
         this.pose = pose;
+        this.picking = picking;
+        this.increment = increment;
+        this.previous = current;
     }
 
     public MobRig rig()
@@ -48,76 +57,77 @@ public class MobRenderContext
         return this.rig;
     }
 
-    public MobRenderContext picking(StencilMap stencilMap)
-    {
-        this.stencilMap = stencilMap;
-
-        return this;
-    }
-
     public boolean isPicking()
     {
-        return this.stencilMap != null;
+        return this.picking;
+    }
+
+    public ModelPart selectPart(ModelPart part)
+    {
+        ModelPart previous = this.activePart;
+
+        this.activePart = part;
+
+        return previous;
     }
 
     public PoseTransform getTransform(ModelPart part)
     {
-        return this.rig == null || this.pose == null ? null : this.rig.resolve(this.pose, this.rig.name(part));
+        return this.activeRig == null || this.pose == null ? null : this.activeRig.resolve(this.pose, this.activeRig.name(part));
     }
 
-    public boolean needsPartRendering()
+    public int partLight()
     {
-        if (this.isPicking())
-        {
-            return true;
-        }
-
-        for (PoseTransform transform : this.pose.transforms.values())
-        {
-            if (transform.color.getARGBColor() != -1 || transform.lighting != 0F)
-            {
-                return true;
-            }
-        }
-
-        return false;
-    }
-
-    public int partLight(ModelPart part)
-    {
-        if (this.rig == null || this.stencilMap == null || !this.stencilMap.increment)
+        if (this.rig == null || this.activeRig == null || !this.increment || this.activePart == null)
         {
             return 0;
         }
 
-        int index = this.rig.index(part);
+        String bone = this.activeRig.name(this.activePart);
+        int index = this.rig.index(this.rig.part(bone));
 
         return index < 0 ? 0 : index + 1;
     }
 
-    public void applyPose(Entity entity)
+    public void applyPose(Model<?> model, Object state)
     {
-        if (this.entity != entity || this.rig == null || this.pose == null || !this.saved.isEmpty())
+        this.restorePose();
+
+        if (this.state == state && model instanceof EntityModel<?> entityModel)
+        {
+            this.activeRig = MobRigs.of(entityModel);
+            MobPoseApplier.apply(this.activeRig, this.pose, this.saved);
+        }
+    }
+
+    public void restorePose()
+    {
+        MobPoseApplier.restore(this.saved);
+        this.activeRig = null;
+        this.activePart = null;
+    }
+
+    @Override
+    public VertexConsumer wrap(VertexConsumer consumer)
+    {
+        return new MobPickerVertexConsumer(consumer);
+    }
+
+    @Override
+    public void close()
+    {
+        if (this.closed)
         {
             return;
         }
 
-        MobPoseApplier.apply(this.rig, this.pose, this.saved);
-    }
-
-    public void restorePose(Entity entity)
-    {
-        if (this.entity == entity)
+        if (current != this)
         {
-            MobPoseApplier.restore(this.saved);
+            throw new IllegalStateException("Mob render scopes must close in nesting order");
         }
-    }
 
-    public void pop()
-    {
-        MobPoseApplier.restore(this.saved);
-
+        this.restorePose();
+        this.closed = true;
         current = this.previous;
-        this.previous = null;
     }
 }

@@ -1,96 +1,76 @@
 package mchorse.bbs_mod.client.renderer.entity;
 
-import com.mojang.blaze3d.systems.RenderSystem;
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.math.Axis;
 import mchorse.bbs_mod.cubic.render.vanilla.ArmorRenderer;
 import mchorse.bbs_mod.entity.ActorEntity;
-import mchorse.bbs_mod.film.BaseFilmController;
 import mchorse.bbs_mod.forms.FormUtilsClient;
 import mchorse.bbs_mod.forms.renderers.FormRenderType;
 import mchorse.bbs_mod.forms.renderers.FormRenderingContext;
 import mchorse.bbs_mod.utils.StringUtils;
 import net.minecraft.client.Minecraft;
-import net.minecraft.client.model.HumanoidArmorModel;
-import net.minecraft.client.model.geom.ModelLayers;
-import net.minecraft.client.renderer.MultiBufferSource;
 import net.minecraft.client.renderer.entity.EntityRenderer;
 import net.minecraft.client.renderer.entity.EntityRendererProvider;
-import net.minecraft.client.renderer.entity.LivingEntityRenderer;
 import net.minecraft.network.chat.Component;
-import net.minecraft.resources.Identifier;
 import net.minecraft.util.Mth;
+import mchorse.bbs_mod.client.BBSWorldRendering;
+import mchorse.bbs_mod.graphics.BBSScene;
+import net.minecraft.client.renderer.SubmitNodeCollector;
+import net.minecraft.client.renderer.entity.state.EntityRenderState;
+import net.minecraft.client.renderer.state.level.CameraRenderState;
+import net.minecraft.client.renderer.texture.OverlayTexture;
+import net.minecraft.world.phys.Vec3;
 import net.minecraft.world.entity.Pose;
 
-public class ActorEntityRenderer extends EntityRenderer<ActorEntity>
+public class ActorEntityRenderer extends EntityRenderer<ActorEntity, ActorEntityRenderer.State>
 {
     public static ArmorRenderer armorRenderer;
+    public static BBSShadowRenderer shadowRenderer;
 
     public ActorEntityRenderer(EntityRendererProvider.Context ctx)
     {
         super(ctx);
 
-        armorRenderer = new ArmorRenderer(
-            new HumanoidArmorModel(ctx.bakeLayer(ModelLayers.PLAYER_INNER_ARMOR)),
-            new HumanoidArmorModel(ctx.bakeLayer(ModelLayers.PLAYER_OUTER_ARMOR)),
-            ctx.bakeLayer(ModelLayers.ELYTRA),
-            ctx.getModelManager()
-        );
+        armorRenderer = new ArmorRenderer(ctx);
+        shadowRenderer = new BBSShadowRenderer(ctx);
 
         this.shadowRadius = 0.5F;
     }
 
     @Override
-    public Identifier getTexture(ActorEntity entity)
+    public State createRenderState()
     {
-        return Identifier.parse("minecraft:textures/entity/player/wide/steve.png");
+        return new State();
     }
 
     @Override
-    public void render(ActorEntity livingEntity, float yaw, float tickDelta, PoseStack matrices, MultiBufferSource vertexConsumers, int light)
+    public void extractRenderState(ActorEntity entity, State state, float tickDelta)
     {
-        if (!this.isVisible(livingEntity))
+        super.extractRenderState(entity, state, tickDelta);
+
+        state.form = entity.isInvisible() ? BBSScene.EMPTY : BBSScene.capture(state.x, state.y, state.z, (PoseStack matrices) ->
         {
-            return;
-        }
+            this.setupTransforms(entity, matrices, entity.getEntity().getRenderBodyYaw(tickDelta), tickDelta);
 
-        matrices.pushPose();
+            int overlay = OverlayTexture.pack(0F, entity.hurtTime > 0 || entity.deathTime > 0);
 
-        float bodyYaw = livingEntity.getEntity().getRenderBodyYaw(tickDelta);
-        int overlay = LivingEntityRenderer.getOverlayCoords(livingEntity, 0F);
+            FormUtilsClient.render(entity.getForm(), new FormRenderingContext().set(FormRenderType.ENTITY, entity.getEntity(), matrices, state.lightCoords, overlay, tickDelta).camera(Minecraft.getInstance().gameRenderer.mainCamera()));
+        });
 
-        this.setupTransforms(livingEntity, matrices, bodyYaw, tickDelta);
+        String nameTag = entity.getNameTag();
 
-        RenderSystem.enableBlend();
-        RenderSystem.enableDepthTest();
-        FormUtilsClient.render(livingEntity.getForm(), new FormRenderingContext()
-            .set(FormRenderType.ENTITY, livingEntity.getEntity(), matrices, light, overlay, tickDelta)
-            .camera(Minecraft.getInstance().gameRenderer.mainCamera()));
-        RenderSystem.disableDepthTest();
-        RenderSystem.disableBlend();
-
-        matrices.popPose();
-
-        super.render(livingEntity, yaw, tickDelta, matrices, vertexConsumers, light);
-
-        String nameTag = livingEntity.getNameTag();
-
-        if (!nameTag.isEmpty())
+        if (!entity.isInvisible() && !nameTag.isEmpty())
         {
-            RenderSystem.enableDepthTest();
-            BaseFilmController.renderNameTag(
-                livingEntity.getEntity(),
-                Component.literal(StringUtils.processColoredText(nameTag)),
-                matrices,
-                vertexConsumers,
-                light
-            );
+            state.nameTag = Component.literal(StringUtils.processColoredText(nameTag));
+            state.nameTagAttachment = new Vec3(0D, entity.getBbHeight() + 0.5D, 0D);
         }
     }
 
-    protected boolean isVisible(ActorEntity entity)
+    @Override
+    public void submit(State state, PoseStack matrices, SubmitNodeCollector collector, CameraRenderState camera)
     {
-        return !entity.isInvisible();
+        BBSWorldRendering.submit(state.form, matrices);
+        super.submit(state, matrices, collector, camera);
     }
 
     protected void setupTransforms(ActorEntity entity, PoseStack matrices, float bodyYaw, float tickDelta)
@@ -106,5 +86,10 @@ public class ActorEntityRenderer extends EntityRenderer<ActorEntity>
 
             matrices.rotate(Axis.ZP.rotationDegrees(Math.min(Mth.sqrt(deathAngle), 1F) * 90F));
         }
+    }
+
+    public static class State extends EntityRenderState
+    {
+        public BBSScene form = BBSScene.EMPTY;
     }
 }

@@ -1,26 +1,44 @@
 package mchorse.bbs_mod.forms.renderers;
 
 import com.mojang.authlib.GameProfile;
-import com.mojang.blaze3d.systems.RenderSystem;
+import com.mojang.brigadier.exceptions.CommandSyntaxException;
+import com.mojang.logging.LogUtils;
+import org.slf4j.Logger;
+import net.minecraft.client.multiplayer.ClientLevel;
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.math.Axis;
 import mchorse.bbs_mod.BBSModClient;
-import mchorse.bbs_mod.client.BBSShaders;
-import mchorse.bbs_mod.forms.CustomVertexConsumerProvider;
 import mchorse.bbs_mod.forms.FormUtilsClient;
 import mchorse.bbs_mod.forms.ITickable;
 import mchorse.bbs_mod.forms.entities.IEntity;
 import mchorse.bbs_mod.forms.forms.BodyPart;
 import mchorse.bbs_mod.forms.forms.Form;
 import mchorse.bbs_mod.forms.forms.MobForm;
-import mchorse.bbs_mod.forms.renderers.mob.MobPickerVertexConsumer;
 import mchorse.bbs_mod.forms.renderers.mob.MobRenderContext;
 import mchorse.bbs_mod.forms.renderers.mob.MobRig;
 import mchorse.bbs_mod.forms.renderers.mob.MobRigMatrices;
 import mchorse.bbs_mod.forms.renderers.mob.MobRigs;
+import mchorse.bbs_mod.forms.renderers.mob.VanillaPose;
+import mchorse.bbs_mod.data.MinecraftData;
+import mchorse.bbs_mod.graphics.BBSRenderContext;
+import mchorse.bbs_mod.graphics.BBSNativeDraw;
+import mchorse.bbs_mod.graphics.texture.Texture;
+import mchorse.bbs_mod.utils.colors.Color;
+import com.mojang.renderpearl.util.TextureViewAndSampler;
+import com.mojang.renderpearl.api.textures.GpuTextureView;
+import net.minecraft.client.model.EntityModel;
+import net.minecraft.client.renderer.entity.EntityRenderDispatcher;
+import net.minecraft.client.renderer.entity.state.EntityRenderState;
+import net.minecraft.client.renderer.entity.state.LivingEntityRenderState;
+import net.minecraft.client.renderer.state.level.CameraRenderState;
+import net.minecraft.util.ProblemReporter;
+import net.minecraft.util.datafix.fixes.References;
+import net.minecraft.world.entity.EntitySpawnReason;
+import net.minecraft.world.entity.EntityType;
+import net.minecraft.world.item.component.SwingAnimation;
+import net.minecraft.world.level.storage.TagValueInput;
 import mchorse.bbs_mod.forms.renderers.utils.MatrixCache;
 import mchorse.bbs_mod.forms.renderers.utils.MatrixCacheEntry;
-import mchorse.bbs_mod.graphics.RenderStates;
 import mchorse.bbs_mod.mixin.LimbAnimatorAccessor;
 import mchorse.bbs_mod.resources.Link;
 import mchorse.bbs_mod.ui.framework.UIContext;
@@ -51,12 +69,16 @@ import java.util.UUID;
 
 public class MobFormRenderer extends FormRenderer<MobForm> implements ITickable
 {
+    private static final Logger LOGGER = LogUtils.getLogger();
+
     public static final GameProfile WIDE = new GameProfile(UUID.fromString("b99a2400-28a8-4288-92dc-924beafbf756"), "McHorseYT");
     public static final GameProfile SLIM = new GameProfile(UUID.fromString("e82e37da-2a5e-4925-a032-680bc05596ae"), "Lanostry");
 
     private final MatrixCache bones = new MatrixCache();
 
     private Entity entity;
+    private ClientLevel lastWorld;
+    private boolean invalidData;
 
     private String lastId = "";
     private String lastNBT = "";
@@ -90,7 +112,9 @@ public class MobFormRenderer extends FormRenderer<MobForm> implements ITickable
 
         if (this.entity != null && Minecraft.getInstance().getEntityRenderDispatcher().getRenderer(this.entity) instanceof LivingEntityRenderer renderer)
         {
-            return MobRigs.of(renderer.getModel());
+            LivingEntityRenderState state = (LivingEntityRenderState) renderer.createRenderState((LivingEntity) this.entity, 0F);
+
+            return MobRigs.of(VanillaPose.selectModel(renderer, state));
         }
 
         return null;
@@ -231,64 +255,64 @@ public class MobFormRenderer extends FormRenderer<MobForm> implements ITickable
         stack.popPose();
     }
 
-    private void bindTexture()
-    {
-        Link link = this.form.texture.get();
-
-        if (link != null)
-        {
-            BBSModClient.getTextures().bindTexture(link);
-        }
-    }
-
     private void ensureEntity()
     {
         String id = this.form.mobID.get();
         String nbt = this.form.mobNBT.get();
         boolean slim = this.form.slim.get();
+        ClientLevel world = Minecraft.getInstance().level;
 
-        if (!this.lastId.equals(id) || !this.lastNBT.equals(nbt) || slim != this.lastSlim)
+        if (!this.lastId.equals(id) || !this.lastNBT.equals(nbt) || slim != this.lastSlim || world != this.lastWorld)
         {
             this.lastId = id;
             this.lastNBT = nbt;
             this.lastSlim = slim;
+            this.lastWorld = world;
             this.entity = null;
+            this.invalidData = false;
         }
 
-        if (this.entity != null)
+        if (this.entity != null || this.invalidData || world == null)
         {
             return;
         }
-
-        CompoundTag compound = new CompoundTag();
 
         try
         {
-            compound = TagParser.parseCompoundFully(nbt);
-        }
-        catch (Exception e)
-        {}
+            CompoundTag compound = nbt.isBlank() ? new CompoundTag() : TagParser.parseCompoundFully(nbt);
+            Identifier identifier = Identifier.parse(id);
+            EntityType<?> type = BuiltInRegistries.ENTITY_TYPE.getOptional(identifier).orElse(null);
+            Entity entity = type == null ? null : type.create(world, EntitySpawnReason.LOAD);
 
-        Identifier identifier = Identifier.tryParse(id);
+            if (entity == null && this.form.isPlayer())
+            {
+                entity = new RemotePlayer(world, slim ? SLIM : WIDE);
+                entity.getEntityData().set(PlayerUtils.ProtectedAccess.getModelParts(), (byte) 0b1111111);
+            }
 
-        if (identifier == null || Minecraft.getInstance().level == null)
-        {
-            return;
-        }
+            if (entity == null)
+            {
+                throw new IllegalArgumentException("Unknown or unavailable entity type " + id);
+            }
 
-        this.entity = BuiltInRegistries.ENTITY_TYPE.get(identifier).create(Minecraft.getInstance().level);
-
-        if (this.entity == null && this.form.isPlayer())
-        {
-            this.entity = new RemotePlayer(Minecraft.getInstance().level, slim ? SLIM : WIDE);
-            this.entity.getEntityData().set(PlayerUtils.ProtectedAccess.getModelParts(), (byte) 0b1111111);
-        }
-
-        if (this.entity != null)
-        {
             compound.putString("id", id);
-            this.entity.load(compound);
-            this.entity.noPhysics = true;
+
+            ProblemReporter.Collector problems = new ProblemReporter.Collector();
+
+            entity.load(TagValueInput.create(problems, entity.registryAccess(), MinecraftData.upgrade(compound, References.ENTITY)));
+
+            if (!problems.isEmpty())
+            {
+                throw new IllegalArgumentException(problems.getReport());
+            }
+
+            entity.noPhysics = true;
+            this.entity = entity;
+        }
+        catch (CommandSyntaxException | RuntimeException e)
+        {
+            this.invalidData = true;
+            LOGGER.warn("Cannot load mob form {}", id, e);
         }
     }
 
@@ -297,22 +321,23 @@ public class MobFormRenderer extends FormRenderer<MobForm> implements ITickable
     {
         this.ensureEntity();
 
-        if (this.entity != null)
+        if (this.entity == null)
         {
-            PoseStack stack = context.batcher.getContext().pose();
+            return;
+        }
 
-            stack.pushPose();
+        context.batcher.flush();
 
-            Matrix4f uiMatrix = ModelFormRenderer.getUIMatrix(context, x1, y1, x2, y2);
-            CustomVertexConsumerProvider consumers = FormUtilsClient.getProvider();
-            float scale = this.form.uiScale.get();
-            float width = this.entity.getBbWidth();
-            float height = this.entity.getBbHeight();
+        PoseStack stack = context.batcher.getPoseStack();
+        Matrix4f matrix = ModelFormRenderer.getUIMatrix(context, x1, y1, x2, y2);
+        float scale = this.form.uiScale.get() * Math.min(1.8F / Math.max(this.entity.getBbWidth(), this.entity.getBbHeight()), 1F);
 
-            scale = scale * Math.min(1.8F / Math.max(width, height), 1F);
+        stack.pushPose();
 
-            this.applyTransforms(uiMatrix, context.getTransition());
-            MatrixStackUtils.multiply(stack, uiMatrix);
+        try
+        {
+            this.applyTransforms(matrix, context.getTransition());
+            MatrixStackUtils.multiply(stack, matrix);
             stack.scale(scale, scale, scale);
 
             if (!this.form.mobID.get().equals("minecraft:ender_dragon"))
@@ -322,44 +347,11 @@ public class MobFormRenderer extends FormRenderer<MobForm> implements ITickable
 
             stack.last().normal().getScale(Vectors.EMPTY_3F);
             stack.last().normal().scale(1F / Vectors.EMPTY_3F.x, -1F / Vectors.EMPTY_3F.y, 1F / Vectors.EMPTY_3F.z);
-
-            BooleanHolder first = new BooleanHolder();
-
-            CustomVertexConsumerProvider.hijackVertexFormat((layer) ->
-            {
-                if (!first.bool)
-                {
-                    this.bindTexture();
-
-                    first.bool = true;
-                }
-            });
-
-            MobRenderContext mob = MobRenderContext.push(this.entity, this.getRig(), this.form.pose.get());
-
-            consumers.setUI(true);
-
-            if (mob.needsPartRendering())
-            {
-                consumers.setSubstitute(MobPickerVertexConsumer::new);
-            }
-
-            try
-            {
-                Minecraft.getInstance().getEntityRenderDispatcher().render(this.entity, 0D, 0D, 0D, 0F, context.getTransition(), stack, consumers, LightCoordsUtil.pack(15, 0));
-                consumers.endBatch();
-            }
-            finally
-            {
-                mob.pop();
-                consumers.setSubstitute(null);
-                consumers.setUI(false);
-                CustomVertexConsumerProvider.clearRunnables();
-            }
-
+            this.submitMob(stack, context.getTransition(), LightCoordsUtil.pack(15, 0), -1, false, true);
+        }
+        finally
+        {
             stack.popPose();
-
-            RenderStates.depthAlways();
         }
     }
 
@@ -368,74 +360,34 @@ public class MobFormRenderer extends FormRenderer<MobForm> implements ITickable
     {
         this.ensureEntity();
 
+        if (this.entity == null)
+        {
+            return;
+        }
+
         if (this.entity instanceof LivingEntity livingEntity)
         {
             this.applyHandSwing(context.entity, livingEntity);
+            livingEntity.hurtTime = (context.overlay >> 16 & 65535) != 10 ? 100 : 0;
         }
 
-        if (this.entity != null)
+        context.stack.pushPose();
+
+        if (context.world != null)
         {
-            CustomVertexConsumerProvider consumers = FormUtilsClient.getProvider();
-            int light = context.light;
-            BooleanHolder first = new BooleanHolder();
+            context.world.pushPose();
+        }
 
-            if (context.isPicking())
-            {
-                CustomVertexConsumerProvider.hijackVertexFormat((layer) ->
-                {
-                    if (!first.bool)
-                    {
-                        this.bindTexture();
-
-                        first.bool = true;
-                    }
-
-                    /* The picker shader must be (re)applied for every layer, not just the
-                     * first one. Entities like the piglin render held items (e.g. the golden
-                     * sword) through Minecraft's own item rendering, which adds extra render
-                     * layers. If those layers aren't forced onto the picker shader, they get
-                     * drawn with vanilla item shaders, leaking GL/shader state that breaks the
-                     * picking of any subsequent entity rendered into the stencil framebuffer. */
-                    this.setupTarget(context, BBSShaders.getPickerModelsProgram());
-                    RenderSystem.setShader(BBSShaders::getPickerModelsProgram);
-                });
-
-                light = 0;
-            }
-            else
-            {
-                CustomVertexConsumerProvider.hijackVertexFormat((layer) ->
-                {
-                    if (!first.bool)
-                    {
-                        this.bindTexture();
-
-                        first.bool = true;
-                    }
-                });
-            }
-
-            context.stack.pushPose();
-            if (context.world != null)
-            {
-                context.world.pushPose();
-            }
-
+        try
+        {
             if (this.form.mobID.get().equals("minecraft:ender_dragon"))
             {
                 context.stack.rotate(Axis.YP.rotation(MathUtils.PI));
+
                 if (context.world != null)
                 {
                     context.world.rotate(Axis.YP.rotation(MathUtils.PI));
                 }
-            }
-
-            if (this.entity instanceof LivingEntity entity)
-            {
-                int u = context.overlay & '\uffff';
-                int v = context.overlay >> 16 & '\uffff';
-
-                entity.hurtTime = v != 10 ? 100 : 0;
             }
 
             this.bones.clear();
@@ -445,35 +397,66 @@ public class MobFormRenderer extends FormRenderer<MobForm> implements ITickable
                 MobRigMatrices.evaluate(this.entity, this.getRig(), this.form.pose.get(), context.getTransition(), this.bones);
             }
 
-            MobRenderContext mob = MobRenderContext.push(this.entity, this.getRig(), this.form.pose.get()).picking(context.stencilMap);
-
-            if (mob.needsPartRendering())
-            {
-                consumers.setSubstitute(MobPickerVertexConsumer::new);
-            }
-
-            try
-            {
-                Minecraft.getInstance().getEntityRenderDispatcher().render(this.entity, 0D, 0D, 0D, 0F, context.getTransition(), context.stack, consumers, light);
-            }
-            finally
-            {
-                mob.pop();
-                consumers.setSubstitute(null);
-            }
-
-            consumers.endBatch();
-            CustomVertexConsumerProvider.clearRunnables();
-
+            this.submitMob(context.stack, context.getTransition(), context.light, context.isPicking() ? context.getPickingIndex() : -1, context.isPicking() && context.stencilMap.increment, context.ui);
+        }
+        finally
+        {
             context.stack.popPose();
 
             if (context.world != null)
             {
                 context.world.popPose();
             }
-
-            RenderSystem.enableDepthTest();
         }
+    }
+
+    private void submitMob(PoseStack stack, float transition, int light, int target, boolean increment, boolean ui)
+    {
+        Minecraft minecraft = Minecraft.getInstance();
+        EntityRenderDispatcher dispatcher = minecraft.getEntityRenderDispatcher();
+        EntityRenderState state = dispatcher.extractEntity(this.entity, transition);
+        MobRig rig = null;
+        GpuTextureView sourceTexture = null;
+
+        if (state instanceof LivingEntityRenderState living && dispatcher.getRenderer(state) instanceof LivingEntityRenderer renderer)
+        {
+            EntityModel<?> model = VanillaPose.selectModel(renderer, living);
+
+            rig = MobRigs.of(model);
+
+            if (this.form.texture.get() != null)
+            {
+                sourceTexture = minecraft.getTextureManager().getTexture(renderer.getTextureLocation(living)).getTextureView();
+            }
+        }
+
+        state.lightCoords = light;
+
+        if (this.form.isPlayer())
+        {
+            state.nameTag = null;
+            state.scoreText = null;
+        }
+
+        if (ui || target >= 0)
+        {
+            state.shadowPieces.clear();
+        }
+
+        BBSRenderContext render = BBSRenderContext.current();
+        CameraRenderState camera = new CameraRenderState();
+        MobRig capturedRig = rig;
+        mchorse.bbs_mod.utils.pose.Pose pose = this.form.pose.get().copy();
+        Link link = this.form.texture.get();
+        Texture texture = link == null ? null : BBSModClient.getTextures().getTexture(link);
+        TextureViewAndSampler skin = texture == null ? null : new TextureViewAndSampler(texture.getTextureView(), texture.getSampler());
+        BBSNativeDraw.Settings settings = new BBSNativeDraw.Settings(() -> MobRenderContext.push(state, capturedRig, pose, target >= 0, increment), target >= 0, skin, sourceTexture);
+
+        camera.orientation.setFromNormalized(render.getInverseViewRotation());
+        float radius = Math.max(state.boundingBoxWidth, state.boundingBoxHeight * 0.5F);
+
+        render.includeBounds(stack, -radius, -radius * 0.25F, -radius, radius, state.boundingBoxHeight + radius * 0.25F, radius);
+        render.captureNative(stack, (matrices, collector) -> dispatcher.submit(state, camera, 0D, 0D, 0D, matrices, collector), Color.white(), target, settings);
     }
 
     @Override
@@ -496,9 +479,9 @@ public class MobFormRenderer extends FormRenderer<MobForm> implements ITickable
                 /* Limb swing is so ugly */
                 if (livingEntity.walkAnimation instanceof LimbAnimatorAccessor a && entity.getLimbAnimator() instanceof LimbAnimatorAccessor b)
                 {
-                    a.setPrevSpeed(b.getPrevSpeed());
+                    a.setSpeedOld(b.getSpeedOld());
                     a.setSpeed(b.getSpeed());
-                    a.setPos(b.getPos());
+                    a.setPosition(b.getPosition());
                 }
 
                 this.applyHandSwing(entity, livingEntity);
@@ -514,12 +497,13 @@ public class MobFormRenderer extends FormRenderer<MobForm> implements ITickable
             this.entity.setShiftKeyDown(entity.isSneaking());
             this.entity.setSprinting(entity.isSprinting());
             this.entity.setPose(entity.isSneaking() ? Pose.CROUCHING : Pose.STANDING);
-            this.entity.setItemSlot(EquipmentSlot.MAINHAND, entity.getEquipmentStack(EquipmentSlot.MAINHAND));
-            this.entity.setItemSlot(EquipmentSlot.OFFHAND, entity.getEquipmentStack(EquipmentSlot.OFFHAND));
-            this.entity.setItemSlot(EquipmentSlot.HEAD, entity.getEquipmentStack(EquipmentSlot.HEAD));
-            this.entity.setItemSlot(EquipmentSlot.CHEST, entity.getEquipmentStack(EquipmentSlot.CHEST));
-            this.entity.setItemSlot(EquipmentSlot.LEGS, entity.getEquipmentStack(EquipmentSlot.LEGS));
-            this.entity.setItemSlot(EquipmentSlot.FEET, entity.getEquipmentStack(EquipmentSlot.FEET));
+            if (this.entity instanceof LivingEntity living)
+            {
+                for (EquipmentSlot slot : EquipmentSlot.values())
+                {
+                    living.setItemSlot(slot, entity.getEquipmentStack(slot));
+                }
+            }
             this.entity.tickCount = entity.getAge();
             this.entity.noPhysics = true;
 
@@ -539,14 +523,9 @@ public class MobFormRenderer extends FormRenderer<MobForm> implements ITickable
 
         if (handSwingProgress > 0 && this.prevHandSwing == 0)
         {
-            livingEntity.swing(InteractionHand.MAIN_HAND);
+            livingEntity.swing(InteractionHand.MAIN_HAND, SwingAnimation.DEFAULT, false);
         }
 
         this.prevHandSwing = handSwingProgress;
-    }
-
-    private static class BooleanHolder
-    {
-        public boolean bool;
     }
 }

@@ -1,12 +1,8 @@
 package mchorse.bbs_mod.ui.forms.editors.panels.widgets;
 
 import com.mojang.blaze3d.systems.RenderSystem;
-import com.mojang.blaze3d.vertex.PoseStack;
 import mchorse.bbs_mod.BBSColors;
 import mchorse.bbs_mod.BBSSettings;
-import mchorse.bbs_mod.forms.CustomVertexConsumerProvider;
-import mchorse.bbs_mod.forms.FormUtilsClient;
-import mchorse.bbs_mod.graphics.RenderStates;
 import mchorse.bbs_mod.ui.UIKeys;
 import mchorse.bbs_mod.ui.framework.UIContext;
 import mchorse.bbs_mod.ui.framework.elements.UIElement;
@@ -149,17 +145,7 @@ public class UIItemStack extends UIElement
             return;
         }
 
-        PoseStack matrices = context.batcher.getContext().pose();
-        CustomVertexConsumerProvider consumers = FormUtilsClient.getProvider();
-
-        matrices.pushPose();
-        consumers.setUI(true);
-        context.batcher.getContext().renderItem(stack, x, y);
-        context.batcher.getContext().renderItemDecorations(context.batcher.getFont().getRenderer(), stack, x, y);
-        consumers.setUI(false);
-        matrices.popPose();
-
-        RenderStates.depthAlways();
+        context.batcher.item(stack, x, y);
     }
 
     /**

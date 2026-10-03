@@ -1,23 +1,25 @@
 package mchorse.bbs_mod.forms.renderers;
 
-import com.mojang.blaze3d.systems.RenderSystem;
 import com.mojang.blaze3d.vertex.BufferBuilder;
 import com.mojang.blaze3d.vertex.DefaultVertexFormat;
 import com.mojang.blaze3d.vertex.PoseStack;
-import com.mojang.blaze3d.vertex.Tesselator;
-import com.mojang.renderpearl.api.vertex.VertexFormat;
 import com.mojang.renderpearl.api.pipeline.PrimitiveTopology;
 import mchorse.bbs_mod.BBSModClient;
 import mchorse.bbs_mod.BBSSettings;
 import mchorse.bbs_mod.camera.Camera;
 import mchorse.bbs_mod.client.BBSRendering;
+import mchorse.bbs_mod.client.BBSShaders;
+import mchorse.bbs_mod.graphics.BBSRenderContext;
+import mchorse.bbs_mod.graphics.RenderState;
+import mchorse.bbs_mod.graphics.shader.BBSNativePicker;
+import mchorse.bbs_mod.graphics.shader.BBSShader;
+import com.mojang.renderpearl.api.pipeline.BlendFunction;
 import mchorse.bbs_mod.forms.ITickable;
 import mchorse.bbs_mod.forms.entities.IEntity;
 import mchorse.bbs_mod.forms.forms.TrailForm;
 import mchorse.bbs_mod.graphics.Draw;
 import mchorse.bbs_mod.graphics.texture.Texture;
 import mchorse.bbs_mod.ui.framework.UIContext;
-import net.minecraft.client.renderer.GameRenderer;
 import org.joml.Matrix4f;
 import org.joml.Vector3d;
 import org.joml.Vector3f;
@@ -78,17 +80,20 @@ public class TrailFormRenderer extends FormRenderer<TrailForm> implements ITicka
             axisOffset *= scale;
             outlineOffset *= scale;
 
-            BufferBuilder builder = Tesselator.getInstance().getBuilder();
-
-            builder.begin(PrimitiveTopology.TRIANGLES, DefaultVertexFormat.POSITION_COLOR);
+            BBSRenderContext render = BBSRenderContext.current();
+            BufferBuilder builder = render.begin(PrimitiveTopology.TRIANGLES, DefaultVertexFormat.POSITION_COLOR);
 
             Draw.fillBox(builder, stack, -outlineOffset, -outlineSize, -outlineOffset, outlineOffset, outlineSize, outlineOffset, 0, 0, 0);
             Draw.fillBox(builder, stack, -axisOffset, -axisSize, -axisOffset, axisOffset, axisSize, axisOffset, 0, 1, 0);
 
-            RenderSystem.setShader(GameRenderer::getPositionColorShader);
-            RenderSystem.disableDepthTest();
+            try (RenderState ignored = new RenderState())
+            {
+                render.setDepthTest(false);
 
-            Draw.drawBuffer(builder);
+                BBSShader shader = this.getShader(context, BBSShaders::getColor, () -> BBSNativePicker.get(DefaultVertexFormat.POSITION_COLOR, false)).get();
+
+                render.draw(builder, shader);
+            }
 
             return;
         }
@@ -99,7 +104,7 @@ public class TrailFormRenderer extends FormRenderer<TrailForm> implements ITicka
         }
 
         PoseStack stack = context.stack;
-        Matrix4f camInverse = new Matrix4f(RenderSystem.getInverseViewRotationMatrix());
+        Matrix4f camInverse = new Matrix4f(BBSRenderContext.current().getInverseViewRotation());
 
         Camera camera = context.camera;
         double baseX = camera.position.x;
@@ -161,85 +166,80 @@ public class TrailFormRenderer extends FormRenderer<TrailForm> implements ITicka
             return;
         }
 
-        BBSModClient.getTextures().bindTexture(this.form.texture.get());
+        BBSRenderContext renderContext = BBSRenderContext.current();
 
-        stack.pushPose();
-
-        Trail last = null;
-        Trail trail;
-        BufferBuilder builder = Tesselator.getInstance().getBuilder();
-        Matrix4f m = stack.last().pose();
-
-        m.set(camInverse);
-        m.invert();
-
-        builder.begin(PrimitiveTopology.QUADS, DefaultVertexFormat.POSITION_TEX);
-
-        for (it = trails.iterator(); it.hasNext(); last = trail)
+        try (RenderState ignored = new RenderState())
         {
-            trail = it.next();
+            BBSModClient.getTextures().bindTexture(this.form.texture.get());
 
-            if (last != null && !last.stop && !trail.stop)
+            Trail last = null;
+            Trail trail;
+            BufferBuilder builder = renderContext.begin(PrimitiveTopology.QUADS, DefaultVertexFormat.POSITION_TEX_COLOR);
+            Matrix4f m = new Matrix4f(camInverse).invert();
+
+            for (it = trails.iterator(); it.hasNext(); last = trail)
             {
-                double x1 = trail.top.x - baseX;
-                double x2 = trail.bottom.x - baseX;
-                double x3 = last.bottom.x - baseX;
-                double x4 = last.top.x - baseX;
+                trail = it.next();
 
-                double y1 = trail.top.y - baseY;
-                double y2 = trail.bottom.y - baseY;
-                double y3 = last.bottom.y - baseY;
-                double y4 = last.top.y - baseY;
-
-                double z1 = trail.top.z - baseZ;
-                double z2 = trail.bottom.z - baseZ;
-                double z3 = last.bottom.z - baseZ;
-                double z4 = last.top.z - baseZ;
-
-                if (loop)
+                if (last != null && !last.stop && !trail.stop)
                 {
-                    float u1 = trail.tick / length;
-                    float u2 = last.tick / length;
+                    double x1 = trail.top.x - baseX;
+                    double x2 = trail.bottom.x - baseX;
+                    double x3 = last.bottom.x - baseX;
+                    double x4 = last.top.x - baseX;
 
-                    builder.addVertex(m, (float) x1, (float) y1, (float) z1).setUv(u1, 0F);
-                    builder.addVertex(m, (float) x2, (float) y2, (float) z2).setUv(u1, 1F);
-                    builder.addVertex(m, (float) x3, (float) y3, (float) z3).setUv(u2, 1F);
-                    builder.addVertex(m, (float) x4, (float) y4, (float) z4).setUv(u2, 0F);
-                    /* Other side */
-                    builder.addVertex(m, (float) x4, (float) y4, (float) z4).setUv(u2, 0F);
-                    builder.addVertex(m, (float) x3, (float) y3, (float) z3).setUv(u2, 1F);
-                    builder.addVertex(m, (float) x2, (float) y2, (float) z2).setUv(u1, 1F);
-                    builder.addVertex(m, (float) x1, (float) y1, (float) z1).setUv(u1, 0F);
+                    double y1 = trail.top.y - baseY;
+                    double y2 = trail.bottom.y - baseY;
+                    double y3 = last.bottom.y - baseY;
+                    double y4 = last.top.y - baseY;
+
+                    double z1 = trail.top.z - baseZ;
+                    double z2 = trail.bottom.z - baseZ;
+                    double z3 = last.bottom.z - baseZ;
+                    double z4 = last.top.z - baseZ;
+
+                    if (loop)
+                    {
+                        float u1 = trail.tick / length;
+                        float u2 = last.tick / length;
+
+                        builder.addVertex(m, (float) x1, (float) y1, (float) z1).setUv(u1, 0F).setColor(-1);
+                        builder.addVertex(m, (float) x2, (float) y2, (float) z2).setUv(u1, 1F).setColor(-1);
+                        builder.addVertex(m, (float) x3, (float) y3, (float) z3).setUv(u2, 1F).setColor(-1);
+                        builder.addVertex(m, (float) x4, (float) y4, (float) z4).setUv(u2, 0F).setColor(-1);
+                        /* Other side */
+                        builder.addVertex(m, (float) x4, (float) y4, (float) z4).setUv(u2, 0F).setColor(-1);
+                        builder.addVertex(m, (float) x3, (float) y3, (float) z3).setUv(u2, 1F).setColor(-1);
+                        builder.addVertex(m, (float) x2, (float) y2, (float) z2).setUv(u1, 1F).setColor(-1);
+                        builder.addVertex(m, (float) x1, (float) y1, (float) z1).setUv(u1, 0F).setColor(-1);
+                    }
+                    else
+                    {
+                        float u1 = (current - trail.tick) / length;
+                        float u2 = (current - last.tick) / length;
+
+                        builder.addVertex(m, (float) x1, (float) y1, (float) z1).setUv(u1, 0F).setColor(-1);
+                        builder.addVertex(m, (float) x2, (float) y2, (float) z2).setUv(u1, 1F).setColor(-1);
+                        builder.addVertex(m, (float) x3, (float) y3, (float) z3).setUv(u2, 1F).setColor(-1);
+                        builder.addVertex(m, (float) x4, (float) y4, (float) z4).setUv(u2, 0F).setColor(-1);
+                        /* Other side */
+                        builder.addVertex(m, (float) x4, (float) y4, (float) z4).setUv(u2, 0F).setColor(-1);
+                        builder.addVertex(m, (float) x3, (float) y3, (float) z3).setUv(u2, 1F).setColor(-1);
+                        builder.addVertex(m, (float) x2, (float) y2, (float) z2).setUv(u1, 1F).setColor(-1);
+                        builder.addVertex(m, (float) x1, (float) y1, (float) z1).setUv(u1, 0F).setColor(-1);
+                    }
                 }
                 else
                 {
-                    float u1 = (current - trail.tick) / length;
-                    float u2 = (current - last.tick) / length;
-
-                    builder.addVertex(m, (float) x1, (float) y1, (float) z1).setUv(u1, 0F);
-                    builder.addVertex(m, (float) x2, (float) y2, (float) z2).setUv(u1, 1F);
-                    builder.addVertex(m, (float) x3, (float) y3, (float) z3).setUv(u2, 1F);
-                    builder.addVertex(m, (float) x4, (float) y4, (float) z4).setUv(u2, 0F);
-                    /* Other side */
-                    builder.addVertex(m, (float) x4, (float) y4, (float) z4).setUv(u2, 0F);
-                    builder.addVertex(m, (float) x3, (float) y3, (float) z3).setUv(u2, 1F);
-                    builder.addVertex(m, (float) x2, (float) y2, (float) z2).setUv(u1, 1F);
-                    builder.addVertex(m, (float) x1, (float) y1, (float) z1).setUv(u1, 0F);
+                    length = current - trail.tick;
                 }
             }
-            else
-            {
-                length = current - trail.tick;
-            }
+
+            BBSShader shader = this.getShader(context, BBSShaders::getTexture, () -> BBSNativePicker.get(DefaultVertexFormat.POSITION_TEX_COLOR, false)).get();
+
+            renderContext.setBlend(context.isPicking() ? null : BlendFunction.TRANSLUCENT);
+            renderContext.draw(builder, shader);
         }
-
-        RenderSystem.setShader(GameRenderer::getPositionTexShader);
-        RenderSystem.defaultBlendFunc();
-        RenderSystem.enableBlend();
-        Draw.drawBuffer(builder);
-        RenderSystem.enableDepthTest();
-
-        stack.popPose();
     }
 
     @Override

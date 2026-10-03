@@ -1,5 +1,7 @@
 package mchorse.bbs_mod.forms.structure;
 
+import mchorse.bbs_mod.data.MinecraftData;
+import net.minecraft.util.datafix.fixes.References;
 import java.util.LinkedHashMap;
 import java.util.Map;
 import net.minecraft.core.BlockPos;
@@ -33,6 +35,7 @@ public class StructureData
             return data;
         }
 
+        template = MinecraftData.upgrade(template, References.STRUCTURE);
         data.size = readVec3i(template.getListOrEmpty(StructureTemplate.SIZE_TAG));
 
         ListTag palette = pickPalette(template);

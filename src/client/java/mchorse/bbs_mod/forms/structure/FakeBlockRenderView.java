@@ -4,7 +4,7 @@ import net.fabricmc.api.EnvType;
 import net.fabricmc.api.Environment;
 import net.minecraft.util.LightCoordsUtil;
 import net.minecraft.core.BlockPos;
-import net.minecraft.core.Direction;
+import net.minecraft.world.level.CardinalLighting;
 import net.minecraft.client.renderer.block.BlockAndTintGetter;
 import net.minecraft.world.level.ColorResolver;
 import net.minecraft.world.level.LightLayer;
@@ -75,25 +75,9 @@ public class FakeBlockRenderView implements BlockAndTintGetter
     }
 
     @Override
-    public float getShade(Direction direction, boolean shaded)
+    public CardinalLighting cardinalLighting()
     {
-        if (!shaded)
-        {
-            return 1.0F;
-        }
-
-        switch (direction)
-        {
-            case DOWN:
-                return 0.5F;
-            case UP:
-                return 1.0F;
-            case NORTH:
-            case SOUTH:
-                return 0.8F;
-            default:
-                return 0.6F;
-        }
+        return CardinalLighting.DEFAULT;
     }
 
     @Override
@@ -127,7 +111,7 @@ public class FakeBlockRenderView implements BlockAndTintGetter
     }
 
     @Override
-    public int getMinBuildHeight()
+    public int getMinY()
     {
         return -64;
     }

@@ -1,12 +1,15 @@
 package mchorse.bbs_mod.ui.dashboard.debug;
 
-import com.mojang.blaze3d.shaders.Uniform;
-import com.mojang.blaze3d.systems.RenderSystem;
+import mchorse.bbs_mod.graphics.shader.BBSUniform;
 import com.mojang.blaze3d.vertex.PoseStack;
 import mchorse.bbs_mod.BBSSettings;
 import mchorse.bbs_mod.client.BBSShaders;
-import mchorse.bbs_mod.forms.CustomVertexConsumerProvider;
-import mchorse.bbs_mod.forms.FormUtilsClient;
+import mchorse.bbs_mod.graphics.BBSRenderContext;
+import mchorse.bbs_mod.graphics.RenderState;
+import mchorse.bbs_mod.utils.colors.Color;
+import net.minecraft.client.renderer.block.BlockModelRenderState;
+import net.minecraft.client.renderer.block.BlockModelResolver;
+import net.minecraft.client.renderer.block.model.BlockDisplayContext;
 import mchorse.bbs_mod.forms.forms.Form;
 import mchorse.bbs_mod.graphics.texture.Texture;
 import mchorse.bbs_mod.resources.Link;
@@ -27,7 +30,7 @@ import mchorse.bbs_mod.utils.colors.Colors;
 import mchorse.bbs_mod.utils.pose.Transform;
 import net.minecraft.client.Minecraft;
 import net.minecraft.util.LightCoordsUtil;
-import net.minecraft.client.renderer.ShaderInstance;
+import mchorse.bbs_mod.graphics.shader.BBSShader;
 import net.minecraft.client.renderer.texture.OverlayTexture;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.state.BlockState;
@@ -193,7 +196,7 @@ public class UIGizmoDebugRenderer extends UIModelRenderer implements GizmoViewpo
     @Override
     protected void renderUserModel(UIContext context)
     {
-        PoseStack stack = context.batcher.getContext().pose();
+        PoseStack stack = context.batcher.getPoseStack();
 
         for (int i = 0; i < this.transforms.length; i++)
         {
@@ -210,9 +213,11 @@ public class UIGizmoDebugRenderer extends UIModelRenderer implements GizmoViewpo
 
         if (this.canShowGizmo() && UIBaseMenu.shouldRenderAxes())
         {
-            RenderSystem.disableDepthTest();
-            Gizmo.INSTANCE.render(stack);
-            RenderSystem.enableDepthTest();
+            try (RenderState ignored = new RenderState())
+            {
+                BBSRenderContext.current().setDepthTest(false);
+                Gizmo.INSTANCE.render(stack);
+            }
         }
         else
         {
@@ -243,46 +248,20 @@ public class UIGizmoDebugRenderer extends UIModelRenderer implements GizmoViewpo
 
     private void renderBlock(PoseStack stack, BlockState state, boolean picking, int pickIndex)
     {
-        CustomVertexConsumerProvider consumers = FormUtilsClient.getProvider();
+        BlockModelRenderState model = new BlockModelRenderState();
 
+        new BlockModelResolver(Minecraft.getInstance().getModelManager()).update(model, state, BlockDisplayContext.create());
         stack.pushPose();
-        stack.translate(-0.5F, 0F, -0.5F);
 
-        if (picking)
+        try
         {
-            CustomVertexConsumerProvider.hijackVertexFormat((layer) ->
-            {
-                ShaderInstance program = BBSShaders.getPickerModelsProgram();
-                Uniform target = program.getUniform("Target");
-
-                if (target != null)
-                {
-                    target.set(pickIndex);
-                }
-
-                RenderSystem.setShader(BBSShaders::getPickerModelsProgram);
-            });
+            stack.translate(-0.5F, 0F, -0.5F);
+            BBSRenderContext.current().captureNative(stack, (pose, collector) -> model.submit(pose, collector, LightCoordsUtil.pack(15, 0), OverlayTexture.NO_OVERLAY, 0), Color.white(), picking ? pickIndex : -1);
         }
-
-        consumers.setUI(true);
-        Minecraft.getInstance().getBlockRenderer().renderSingleBlock(
-            state,
-            stack,
-            consumers,
-            picking ? 0 : LightCoordsUtil.pack(15, 0),
-            OverlayTexture.NO_OVERLAY
-        );
-        consumers.endBatch();
-        consumers.setUI(false);
-
-        if (picking)
+        finally
         {
-            CustomVertexConsumerProvider.clearRunnables();
+            stack.popPose();
         }
-
-        stack.popPose();
-
-        RenderSystem.enableDepthTest();
     }
 
     private void applyGizmoOrigin(PoseStack stack, Transform transform)
@@ -297,38 +276,49 @@ public class UIGizmoDebugRenderer extends UIModelRenderer implements GizmoViewpo
 
     private void renderPickingStencil(UIContext context)
     {
-        PoseStack stack = context.batcher.getContext().pose();
+        PoseStack stack = context.batcher.getPoseStack();
 
         this.stencilMap.setup();
         context.batcher.flush();
-        this.stencil.apply();
-
-        /* Blocks first: ids start after STENCIL_MAX (seeded by setup()). */
-        for (int i = 0; i < this.transforms.length; i++)
+        this.stencil.clear();
+        this.stencil.render(this.camera.projection, () ->
         {
-            int pickIndex = this.stencilMap.objectIndex;
+            for (int i = 0; i < this.transforms.length; i++)
+            {
+                int pickIndex = this.stencilMap.objectIndex;
 
-            stack.pushPose();
-            MatrixStackUtils.multiply(stack, new Matrix4f(this.transforms[i].createMatrix()));
-            this.renderBlock(stack, BLOCK_STATES[i], true, pickIndex);
-            stack.popPose();
+                stack.pushPose();
 
-            /* Same order as FormRenderer: Target = objectIndex, then register. */
-            this.stencilMap.addPicking(null, String.valueOf(i));
-        }
+                try
+                {
+                    MatrixStackUtils.multiply(stack, new Matrix4f(this.transforms[i].createMatrix()));
+                    this.renderBlock(stack, BLOCK_STATES[i], true, pickIndex);
+                }
+                finally
+                {
+                    stack.popPose();
+                }
 
-        if (this.canShowGizmo())
-        {
-            stack.pushPose();
-            this.applyGizmoOrigin(stack, this.getSelectedTransform());
-            Gizmo.INSTANCE.renderStencil(stack, this.stencilMap);
-            stack.popPose();
-        }
+                this.stencilMap.addPicking(null, String.valueOf(i));
+            }
 
+            if (this.canShowGizmo())
+            {
+                stack.pushPose();
+
+                try
+                {
+                    this.applyGizmoOrigin(stack, this.getSelectedTransform());
+                    Gizmo.INSTANCE.renderStencil(stack, this.stencilMap);
+                }
+                finally
+                {
+                    stack.popPose();
+                }
+            }
+        });
+        this.stencil.setMap(this.stencilMap);
         this.stencil.pickGUI(context, this.area);
-        this.stencil.unbind(this.stencilMap);
-
-        Minecraft.getInstance().getMainRenderTarget().bindWrite(true);
     }
 
     @Override
@@ -356,27 +346,26 @@ public class UIGizmoDebugRenderer extends UIModelRenderer implements GizmoViewpo
         int w = texture.width;
         int h = texture.height;
 
-        ShaderInstance previewProgram = BBSShaders.getPickerPreviewProgram();
-        Uniform target = previewProgram.getUniform("Target");
+        BBSShader previewProgram = BBSShaders.getPickerPreviewProgram();
+        BBSUniform target = previewProgram.getUniform("Target");
 
         if (target != null)
         {
             target.set(index);
         }
 
-        Uniform highlight = previewProgram.getUniform("HighlightColor");
+        BBSUniform highlight = previewProgram.getUniform("HighlightColor");
 
         if (highlight != null)
         {
             int color = BBSSettings.stencilHighlightColor.get();
 
-            highlight.setMat2x2(Colors.getR(color), Colors.getG(color), Colors.getB(color), Colors.getA(color));
+            highlight.set(Colors.getR(color), Colors.getG(color), Colors.getB(color), Colors.getA(color));
         }
 
-        RenderSystem.enableBlend();
         context.batcher.texturedBox(
             BBSShaders::getPickerPreviewProgram,
-            texture.id,
+            texture,
             Colors.WHITE,
             this.area.x, this.area.y, this.area.w, this.area.h,
             0, h, w, 0, w, h

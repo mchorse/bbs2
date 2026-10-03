@@ -1,18 +1,20 @@
 package mchorse.bbs_mod.ui.dashboard.textures;
 
+import mchorse.bbs_mod.client.BBSRendering;
 import com.mojang.blaze3d.systems.RenderSystem;
 import mchorse.bbs_mod.client.BBSShaders;
 import mchorse.bbs_mod.graphics.Framebuffer;
-import mchorse.bbs_mod.graphics.RenderStates;
+import mchorse.bbs_mod.graphics.BBSRenderContext;
+import mchorse.bbs_mod.graphics.texture.OpenGLTextures;
 import mchorse.bbs_mod.graphics.texture.Texture;
 import mchorse.bbs_mod.graphics.texture.TextureFilter;
 import mchorse.bbs_mod.graphics.texture.TextureFormat;
 import mchorse.bbs_mod.graphics.texture.TextureWrap;
 import mchorse.bbs_mod.utils.colors.Color;
 import mchorse.bbs_mod.utils.resources.Pixels;
-import net.minecraft.client.renderer.ShaderInstance;
+import mchorse.bbs_mod.graphics.shader.BBSShader;
 import org.joml.Vector2i;
-import org.lwjgl.opengl.GL11;
+import org.joml.Matrix4f;
 import org.lwjgl.system.MemoryStack;
 import org.lwjgl.system.MemoryUtil;
 
@@ -79,14 +81,19 @@ public class ModelPaintProjection
         this.textureHeight = textureHeight;
     }
 
-    public void pick(Runnable draw)
+    public void pick(Matrix4f projection, Runnable draw)
     {
-        this.surface.applyClear();
-        RenderSystem.enableDepthTest();
-        RenderSystem.depthFunc(GL11.GL_LEQUAL);
-        RenderSystem.enableCull();
-        RenderSystem.disableBlend();
-        draw.run();
+        BBSRendering.renderOffscreen(() ->
+        {
+            this.surface.clear();
+
+            try (BBSRenderContext render = new BBSRenderContext(projection, new Matrix4f(), this.surface.getMainTexture().getTexture().getFormat(), true))
+            {
+                render.setBlend(null);
+                draw.run();
+                BBSRenderContext.render(render.snapshot(), RenderSystem.getDevice().createCommandEncoder(), this.surface.getMainTexture().getTextureView(), this.surface.getDepthTexture().getTextureView(), null);
+            }
+        });
     }
 
     public Vector2i hover(double x, double y, int viewWidth, int viewHeight)
@@ -166,8 +173,7 @@ public class ModelPaintProjection
             return false;
         }
 
-        this.surface.bind();
-        RenderStates.readPixels(this.screenX(x, viewWidth), this.screenY(y, viewHeight), 1, 1, GL11.GL_RGBA, GL11.GL_FLOAT, MemoryUtil.memAddress(pixel));
+        OpenGLTextures.readColor(this.surface.getMainTexture().getTexture(), this.screenX(x, viewWidth), this.screenY(y, viewHeight), 1, 1, pixel);
 
         return true;
     }
@@ -299,7 +305,7 @@ public class ModelPaintProjection
 
     private void readSurface(int x, int y, int width, int height)
     {
-        int count = width * height * 4;
+        int count = Math.multiplyExact(Math.multiplyExact(width, height), 4);
 
         if (this.samples == null || this.samples.capacity() < count)
         {
@@ -308,8 +314,7 @@ public class ModelPaintProjection
         }
 
         this.samples.clear();
-        this.surface.bind();
-        RenderStates.readPixels(x, y, width, height, GL11.GL_RGBA, GL11.GL_FLOAT, MemoryUtil.memAddress(this.samples));
+        OpenGLTextures.readColor(this.surface.getMainTexture().getTexture(), x, y, width, height, this.samples);
     }
 
     public void invalidatePreview()
@@ -317,7 +322,7 @@ public class ModelPaintProjection
         this.previewKey = null;
     }
 
-    public void preview(UITextureEditor editor, Vector2i pixel, MirrorBrush mirror, Consumer<ShaderInstance> draw)
+    public void preview(UITextureEditor editor, Vector2i pixel, MirrorBrush mirror, Consumer<BBSShader> draw)
     {
         BrushPreviewKey key = new BrushPreviewKey(editor, editor.getPixels(), editor.getBrushPreviewRevision(), pixel.x, pixel.y, editor.getBrushSize(), editor.getBrushSoftness(), editor.getActiveStrokeShape(), editor.isAlphaLockEnabled(), editor.isEditing(), editor.getActiveOffsetX(), editor.getActiveOffsetY(), mirror);
 
@@ -327,13 +332,13 @@ public class ModelPaintProjection
             this.previewKey = key;
         }
 
-        ShaderInstance shader = BBSShaders.getTextureModelBrush();
+        BBSShader shader = BBSShaders.getTextureModelBrush();
         Color color = editor.getActiveDrawColor();
-        shader.setSampler("BrushMask", this.brushMask.id);
-        shader.setSampler("SurfaceDepth", this.surface.textures.get(1).id);
+        BBSRenderContext.current().setTexture("BrushMask", this.brushMask.getSamplerBinding());
+        BBSRenderContext.current().setTexture("SurfaceDepth", this.surface.getDepthTexture().getSamplerBinding());
         shader.getUniform("TextureSize").set((float) this.textureWidth, (float) this.textureHeight);
         shader.getUniform("BrushOrigin").set((float) this.brushX, (float) this.brushY);
-        shader.getUniform("BrushColor").setMat2x2(color.r, color.g, color.b, color.a);
+        shader.getUniform("BrushColor").set(color.r, color.g, color.b, color.a);
         draw.accept(shader);
         this.mirrorPreview.render(shader, draw);
     }
@@ -388,7 +393,6 @@ public class ModelPaintProjection
             this.brushMask = texture(TextureFormat.RGBA_U8, width, height);
         }
 
-        this.brushMask.bind();
         this.brushPixels.rewindBuffer();
         this.brushMask.updateTexture(this.brushPixels);
         this.mirrorPreview.update(this.brushStrengths, this.textureWidth);
@@ -505,16 +509,15 @@ public class ModelPaintProjection
                 this.mask = texture(TextureFormat.RGBA_U8, width, height);
             }
 
-            this.mask.bind();
             this.pixels.rewindBuffer();
             this.mask.updateTexture(this.pixels);
         }
 
-        public void render(ShaderInstance shader, Consumer<ShaderInstance> draw)
+        public void render(BBSShader shader, Consumer<BBSShader> draw)
         {
             if (this.active)
             {
-                shader.setSampler("BrushMask", this.mask.id);
+                BBSRenderContext.current().setTexture("BrushMask", this.mask.getSamplerBinding());
                 shader.getUniform("BrushOrigin").set((float) this.x, (float) this.y);
                 draw.accept(shader);
             }

@@ -1,8 +1,9 @@
 package mchorse.bbs_mod.ui.dashboard.textures;
 
-import com.mojang.blaze3d.systems.RenderSystem;
+import com.mojang.renderpearl.api.pipeline.BlendFunction;
 import com.mojang.blaze3d.vertex.PoseStack;
 import mchorse.bbs_mod.BBSColors;
+import mchorse.bbs_mod.BBSModClient;
 import mchorse.bbs_mod.client.BBSShaders;
 import mchorse.bbs_mod.cubic.ModelInstance;
 import mchorse.bbs_mod.cubic.data.model.Model;
@@ -13,20 +14,19 @@ import mchorse.bbs_mod.forms.FormUtilsClient;
 import mchorse.bbs_mod.forms.renderers.FormRenderType;
 import mchorse.bbs_mod.forms.renderers.FormRenderingContext;
 import mchorse.bbs_mod.graphics.RenderState;
+import mchorse.bbs_mod.graphics.BBSRenderContext;
 import mchorse.bbs_mod.graphics.window.Window;
 import mchorse.bbs_mod.ui.Keys;
 import mchorse.bbs_mod.ui.UIKeys;
 import mchorse.bbs_mod.ui.forms.editors.utils.UIFormRenderer;
 import mchorse.bbs_mod.ui.framework.UIContext;
 import net.minecraft.util.LightCoordsUtil;
-import net.minecraft.client.renderer.ShaderInstance;
+import mchorse.bbs_mod.graphics.shader.BBSShader;
 import net.minecraft.client.renderer.texture.OverlayTexture;
 import org.joml.Matrix3f;
 import org.joml.Matrix4f;
 import org.joml.Vector2d;
 import org.joml.Vector2i;
-import org.lwjgl.opengl.GL11;
-import org.lwjgl.opengl.GL14;
 
 import java.util.ArrayList;
 import java.util.BitSet;
@@ -39,7 +39,6 @@ public class UIModelPaintRenderer extends UIFormRenderer
     private final Matrix4f viewMatrix = new Matrix4f();
     private final Matrix3f normalMatrix = new Matrix3f();
     private final Matrix4f projectionMatrix = new Matrix4f();
-    private final int[] viewport = new int[4];
     private final List<Object> pickedParts = new ArrayList<>();
     private ModelPaintMirror mirror;
     private UITextureEditor strokeEditor;
@@ -125,19 +124,19 @@ public class UIModelPaintRenderer extends UIFormRenderer
             return;
         }
 
-        PoseStack stack = context.batcher.getContext().pose();
-        this.viewMatrix.set(RenderSystem.getModelViewMatrix()).mul(stack.last().pose());
+        PoseStack stack = context.batcher.getPoseStack();
+        this.viewMatrix.set(stack.last().pose());
         this.normalMatrix.set(stack.last().normal());
         this.projectionMatrix.set(this.camera.projection);
         this.transition = this.getTransition(context);
-        GL11.glGetIntegerv(GL11.GL_VIEWPORT, this.viewport);
         ModelPaintProjection.MirrorBrush mirroredBrush = null;
 
         try (RenderState state = new RenderState())
         {
-            this.prepareModelPainting();
-            this.projection.resize(Math.max(1, this.viewport[2]), Math.max(1, this.viewport[3]), editor.getWidth(), editor.getHeight());
-            this.projection.pick(() -> this.drawPass(BBSShaders.getTextureModelPick(), false));
+            int scale = BBSModClient.getGUIScale();
+
+            this.projection.resize(this.area.w * scale, this.area.h * scale, editor.getWidth(), editor.getHeight());
+            this.projection.pick(this.projectionMatrix, () -> this.drawPass(BBSShaders.getTextureModelPick(), false));
             this.ready = true;
             this.hover = this.area.isInside(context) && !this.isDragging() ? this.projection.hover(context.mouseX - this.area.x, context.mouseY - this.area.y, this.area.w, this.area.h) : null;
 
@@ -172,22 +171,12 @@ public class UIModelPaintRenderer extends UIFormRenderer
         {
             try (RenderState state = new RenderState())
             {
-                this.prepareModelPainting();
-                this.projection.preview(editor, this.hover, mirroredBrush, (shader) -> this.drawPass(shader, true));
+                this.projection.preview(editor, this.hover, mirroredBrush, (BBSShader shader) -> this.drawPass(shader, true));
             }
         }
     }
 
-    private void prepareModelPainting()
-    {
-        RenderSystem.disableScissor();
-        RenderSystem.depthMask(true);
-        RenderSystem.clearColor(0F, 0F, 0F, 0F);
-        RenderSystem.getModelViewStack().setIdentity();
-        RenderSystem.applyModelViewMatrix();
-    }
-
-    private void drawPass(ShaderInstance shader, boolean preview)
+    private void drawPass(BBSShader shader, boolean preview)
     {
         shader.getUniform("CameraProjection").set(this.projectionMatrix);
 
@@ -252,18 +241,14 @@ public class UIModelPaintRenderer extends UIFormRenderer
 
         UIContext context = this.getContext();
 
-        try (RenderState state = new RenderState())
+        this.panel.updateTexture();
+        this.projection.pick(this.projectionMatrix, () -> this.drawPass(BBSShaders.getTextureModelPick(), false));
+
+        int drawId = this.projection.getDrawId(context.mouseX - this.area.x, context.mouseY - this.area.y, this.area.w, this.area.h);
+
+        if (drawId > 0 && drawId <= this.pickedParts.size() && this.pickedParts.get(drawId - 1) instanceof ModelCube cube)
         {
-            this.panel.updateTexture();
-            this.prepareModelPainting();
-            this.projection.pick(() -> this.drawPass(BBSShaders.getTextureModelPick(), false));
-
-            int drawId = this.projection.getDrawId(context.mouseX - this.area.x, context.mouseY - this.area.y, this.area.w, this.area.h);
-
-            if (drawId > 0 && drawId <= this.pickedParts.size() && this.pickedParts.get(drawId - 1) instanceof ModelCube cube)
-            {
-                this.panel.parts.hidePart(cube);
-            }
+            this.panel.parts.hidePart(cube);
         }
     }
 
@@ -319,86 +304,82 @@ public class UIModelPaintRenderer extends UIFormRenderer
             return context.mouseButton != 1;
         }
 
-        try (RenderState state = new RenderState())
+        Vector2i pixel = this.projection.hover(context.mouseX - this.area.x, context.mouseY - this.area.y, this.area.w, this.area.h);
+
+        if (pixel == null)
         {
-            this.prepareModelPainting();
-            Vector2i pixel = this.projection.hover(context.mouseX - this.area.x, context.mouseY - this.area.y, this.area.w, this.area.h);
-
-            if (pixel == null)
+            if (!this.projection.isOverModel(context.mouseX - this.area.x, context.mouseY - this.area.y, this.area.w, this.area.h))
             {
-                if (!this.projection.isOverModel(context.mouseX - this.area.x, context.mouseY - this.area.y, this.area.w, this.area.h))
+                if (context.mouseButton == 1)
                 {
-                    if (context.mouseButton == 1)
-                    {
-                        return false;
-                    }
-
-                    if (context.mouseButton == 0 && this.strokeEditor == null)
-                    {
-                        this.startCameraDrag(context, Window.isShiftPressed());
-                    }
+                    return false;
                 }
 
-                return true;
-            }
-
-            UITextureEditor editor = this.panel.painter.getCurrentEditor();
-            TexturePaintTool tool = this.panel.painter.getActiveTexturePaintTool();
-
-            if (!this.panel.canPaint() || editor == null || context.mouseButton != 0 && (context.mouseButton != 1 || tool != TexturePaintTool.BRUSH))
-            {
-                return true;
-            }
-
-            if (tool == TexturePaintTool.BRUSH || tool == TexturePaintTool.ERASER)
-            {
-                this.finishStroke();
-
-                if (editor.beginStroke(context.mouseButton == 1))
+                if (context.mouseButton == 0 && this.strokeEditor == null)
                 {
-                    this.strokeEditor = editor;
-                    this.strokeButton = context.mouseButton;
-                    this.paintAt(context);
+                    this.startCameraDrag(context, Window.isShiftPressed());
                 }
             }
-            else if (tool == TexturePaintTool.FILL)
+
+            return true;
+        }
+
+        UITextureEditor editor = this.panel.painter.getCurrentEditor();
+        TexturePaintTool tool = this.panel.painter.getActiveTexturePaintTool();
+
+        if (!this.panel.canPaint() || editor == null || context.mouseButton != 0 && (context.mouseButton != 1 || tool != TexturePaintTool.BRUSH))
+        {
+            return true;
+        }
+
+        if (tool == TexturePaintTool.BRUSH || tool == TexturePaintTool.ERASER)
+        {
+            this.finishStroke();
+
+            if (editor.beginStroke(context.mouseButton == 1))
             {
-                int drawId = this.projection.getDrawId(context.mouseX - this.area.x, context.mouseY - this.area.y, this.area.w, this.area.h);
+                this.strokeEditor = editor;
+                this.strokeButton = context.mouseButton;
+                this.paintAt(context);
+            }
+        }
+        else if (tool == TexturePaintTool.FILL)
+        {
+            int drawId = this.projection.getDrawId(context.mouseX - this.area.x, context.mouseY - this.area.y, this.area.w, this.area.h);
 
-                if (drawId > 0 && drawId <= this.pickedParts.size() && this.pickedParts.get(drawId - 1) instanceof ModelCube cube)
+            if (drawId > 0 && drawId <= this.pickedParts.size() && this.pickedParts.get(drawId - 1) instanceof ModelCube cube)
+            {
+                int primitive = this.projection.getPrimitiveId(context.mouseX - this.area.x, context.mouseY - this.area.y, this.area.w, this.area.h);
+                ModelQuad face = ModelPaintFill.getFace(cube, primitive);
+
+                if (face != null)
                 {
-                    int primitive = this.projection.getPrimitiveId(context.mouseX - this.area.x, context.mouseY - this.area.y, this.area.w, this.area.h);
-                    ModelQuad face = ModelPaintFill.getFace(cube, primitive);
+                    ModelFillMode mode = this.panel.painter.getModelFillMode();
+                    BitSet mask = ModelPaintFill.createMask(mode == ModelFillMode.ELEMENT ? cube.quads : List.of(face), editor.getWidth(), editor.getHeight());
 
-                    if (face != null)
+                    if (mode == ModelFillMode.CONNECTED_COLORS)
                     {
-                        ModelFillMode mode = this.panel.painter.getModelFillMode();
-                        BitSet mask = ModelPaintFill.createMask(mode == ModelFillMode.ELEMENT ? cube.quads : List.of(face), editor.getWidth(), editor.getHeight());
-
-                        if (mode == ModelFillMode.CONNECTED_COLORS)
-                        {
-                            editor.fillColor(pixel, editor.getActiveDrawColor(), Window.isShiftPressed(), mask);
-                        }
-                        else
-                        {
-                            editor.fillRegion(mask);
-                        }
+                        editor.fillColor(pixel, editor.getActiveDrawColor(), Window.isShiftPressed(), mask);
                     }
-                }
-                else
-                {
-                    editor.useToolAt(pixel);
-                }
-
-                if (editor.isEditing())
-                {
-                    this.recordPaintedPart(drawId);
+                    else
+                    {
+                        editor.fillRegion(mask);
+                    }
                 }
             }
             else
             {
                 editor.useToolAt(pixel);
             }
+
+            if (editor.isEditing())
+            {
+                this.recordPaintedPart(drawId);
+            }
+        }
+        else
+        {
+            editor.useToolAt(pixel);
         }
 
         return true;
@@ -418,20 +399,15 @@ public class UIModelPaintRenderer extends UIFormRenderer
     {
         if (context.mouseButton == this.strokeButton)
         {
-            try (RenderState state = new RenderState())
+            if (Window.isShiftPressed() && this.lastStrokeEnd != null)
             {
-                this.prepareModelPainting();
-
-                if (Window.isShiftPressed() && this.lastStrokeEnd != null)
-                {
-                    this.previous = this.lastStrokeEnd;
-                    this.projection.resetStroke();
-                }
-
-                this.paintAt(context);
-                this.lastStrokeEnd = this.previous;
-                this.finishStroke();
+                this.previous = this.lastStrokeEnd;
+                this.projection.resetStroke();
             }
+
+            this.paintAt(context);
+            this.lastStrokeEnd = this.previous;
+            this.finishStroke();
 
             return true;
         }
@@ -526,17 +502,17 @@ public class UIModelPaintRenderer extends UIFormRenderer
 
     private class PaintPass implements IModelRenderPass
     {
-        private final ShaderInstance shader;
+        private final BBSShader shader;
         private final boolean preview;
 
-        public PaintPass(ShaderInstance shader, boolean preview)
+        public PaintPass(BBSShader shader, boolean preview)
         {
             this.shader = shader;
             this.preview = preview;
         }
 
         @Override
-        public ShaderInstance getShader()
+        public BBSShader getShader()
         {
             return this.shader;
         }
@@ -554,17 +530,15 @@ public class UIModelPaintRenderer extends UIFormRenderer
 
             if (this.preview)
             {
-                RenderSystem.disableCull();
-                RenderSystem.disableDepthTest();
-                RenderSystem.depthMask(false);
-                RenderSystem.enableBlend();
-                RenderSystem.blendEquation(GL14.GL_FUNC_ADD);
-                RenderSystem.defaultBlendFunc();
+                BBSRenderContext.current().setCull(false);
+                BBSRenderContext.current().setDepthTest(false);
+                BBSRenderContext.current().setDepthWrite(false);
+                BBSRenderContext.current().setBlend(BlendFunction.TRANSLUCENT);
 
                 return selected;
             }
 
-            RenderSystem.disableBlend();
+            BBSRenderContext.current().setBlend(null);
             UIModelPaintRenderer.this.pickedParts.add(part);
             this.shader.getUniform("Material").set(selected ? 1F : 0F);
             this.shader.getUniform("DrawId").set((float) UIModelPaintRenderer.this.pickedParts.size());

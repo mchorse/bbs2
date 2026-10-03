@@ -1,8 +1,6 @@
 package mchorse.bbs_mod.ui.forms.editors.utils;
 
-import com.mojang.renderpearl.backend.opengl.GlStateManager;
-import com.mojang.blaze3d.shaders.Uniform;
-import com.mojang.blaze3d.systems.RenderSystem;
+import mchorse.bbs_mod.graphics.shader.BBSUniform;
 import com.mojang.blaze3d.vertex.PoseStack;
 import mchorse.bbs_mod.BBSSettings;
 import mchorse.bbs_mod.client.BBSShaders;
@@ -12,6 +10,8 @@ import mchorse.bbs_mod.forms.forms.Form;
 import mchorse.bbs_mod.forms.renderers.FormRenderType;
 import mchorse.bbs_mod.forms.renderers.FormRenderingContext;
 import mchorse.bbs_mod.graphics.Draw;
+import mchorse.bbs_mod.graphics.BBSRenderContext;
+import mchorse.bbs_mod.graphics.RenderState;
 import mchorse.bbs_mod.graphics.texture.Texture;
 import mchorse.bbs_mod.resources.Link;
 import mchorse.bbs_mod.ui.forms.editors.UIFormEditor;
@@ -26,9 +26,8 @@ import mchorse.bbs_mod.ui.utils.StencilFormFramebuffer;
 import mchorse.bbs_mod.utils.MatrixStackUtils;
 import mchorse.bbs_mod.utils.Pair;
 import mchorse.bbs_mod.utils.colors.Colors;
-import net.minecraft.client.Minecraft;
 import net.minecraft.util.LightCoordsUtil;
-import net.minecraft.client.renderer.ShaderInstance;
+import mchorse.bbs_mod.graphics.shader.BBSShader;
 import net.minecraft.client.renderer.texture.OverlayTexture;
 import org.joml.Matrix4f;
 
@@ -159,8 +158,21 @@ public class UIPickableFormRenderer extends UIFormRenderer implements GizmoViewp
 
         this.formEditor.preFormRender(context, this.form);
 
+        try
+        {
+            this.renderFormAndPicking(context);
+        }
+        finally
+        {
+            this.formEditor.postFormRender(this.form);
+        }
+    }
+
+    private void renderFormAndPicking(UIContext context)
+    {
+
         FormRenderingContext formContext = new FormRenderingContext()
-            .set(FormRenderType.PREVIEW, this.target == null ? this.entity : this.target, context.batcher.getContext().pose(), LightCoordsUtil.pack(15, 15), OverlayTexture.NO_OVERLAY, context.getTransition())
+            .set(FormRenderType.PREVIEW, this.target == null ? this.entity : this.target, context.batcher.getPoseStack(), LightCoordsUtil.pack(15, 15), OverlayTexture.NO_OVERLAY, context.getTransition())
             .camera(this.camera)
             .modelRenderer();
 
@@ -183,39 +195,37 @@ public class UIPickableFormRenderer extends UIFormRenderer implements GizmoViewp
 
         if (this.area.isInside(context))
         {
-            GlStateManager._disableScissorTest();
-
             this.stencilMap.setup();
-            this.stencil.apply();
-
-            FormUtilsClient.render(this.form, formContext.stencilMap(this.stencilMap));
-
-            Matrix4f matrix = this.formEditor.getOrigin(context.getTransition());
-            PoseStack stack = context.render.batcher.getContext().pose();
-
-            stack.pushPose();
-
-            if (matrix != null)
+            this.stencil.clear();
+            this.stencil.render(this.camera.projection, () ->
             {
-                MatrixStackUtils.multiply(stack, MatrixStackUtils.stripScale(matrix));
-            }
+                FormUtilsClient.render(this.form, formContext.stencilMap(this.stencilMap));
 
-            /* Skip the gizmo's pick stencil while the hide-gizmo key is held, so its handles can't be
-             * clicked when hidden. Form-part picking (the stencil rendered above) is left intact, and
-             * the F8 axes toggle is untouched here on purpose. */
-            if (!UIBaseMenu.isHideGizmoHeld())
-            {
-                Gizmo.INSTANCE.renderStencil(context.batcher.getContext().pose(), this.stencilMap);
-            }
+                Matrix4f matrix = this.formEditor.getOrigin(context.getTransition());
+                PoseStack stack = context.batcher.getPoseStack();
 
-            stack.popPose();
+                stack.pushPose();
+
+                try
+                {
+                    if (matrix != null)
+                    {
+                        MatrixStackUtils.multiply(stack, MatrixStackUtils.stripScale(matrix));
+                    }
+
+                    if (!UIBaseMenu.isHideGizmoHeld())
+                    {
+                        Gizmo.INSTANCE.renderStencil(stack, this.stencilMap);
+                    }
+                }
+                finally
+                {
+                    stack.popPose();
+                }
+            });
 
             this.stencil.pickGUI(context, this.area);
-            this.stencil.unbind(this.stencilMap);
-
-            Minecraft.getInstance().getMainRenderTarget().bindWrite(true);
-
-            GlStateManager._enableScissorTest();
+            this.stencil.setMap(this.stencilMap);
         }
         else
         {
@@ -223,30 +233,32 @@ public class UIPickableFormRenderer extends UIFormRenderer implements GizmoViewp
         }
 
         this.gizmo.update(context);
-        this.formEditor.postFormRender(this.form);
     }
 
     private void renderAxes(UIContext context)
     {
         Matrix4f matrix = this.formEditor.getOrigin(context.getTransition());
-        PoseStack stack = context.render.batcher.getContext().pose();
+        PoseStack stack = context.render.batcher.getPoseStack();
 
         stack.pushPose();
 
-        if (matrix != null)
+        try (RenderState state = new RenderState())
         {
-            MatrixStackUtils.multiply(stack, MatrixStackUtils.stripScale(matrix));
-        }
+            if (matrix != null)
+            {
+                MatrixStackUtils.multiply(stack, MatrixStackUtils.stripScale(matrix));
+            }
 
-        /* Draw axes */
-        if (UIBaseMenu.shouldRenderAxes())
+            if (UIBaseMenu.shouldRenderAxes())
+            {
+                BBSRenderContext.current().setDepthTest(false);
+                Gizmo.INSTANCE.render(stack);
+            }
+        }
+        finally
         {
-            RenderSystem.disableDepthTest();
-            Gizmo.INSTANCE.render(stack);
-            RenderSystem.enableDepthTest();
+            stack.popPose();
         }
-
-        stack.popPose();
     }
 
     private void renderFormHitbox(UIContext context)
@@ -257,10 +269,10 @@ public class UIPickableFormRenderer extends UIFormRenderer implements GizmoViewp
 
         /* Draw look vector */
         final float thickness = 0.01F;
-        Draw.renderBox(context.batcher.getContext().pose(), -thickness, -thickness + eyeHeight, -thickness, thickness, thickness, 2F, 1F, 0F, 0F);
+        Draw.renderBox(context.batcher.getPoseStack(), -thickness, -thickness + eyeHeight, -thickness, thickness, thickness, 2F, 1F, 0F, 0F);
 
         /* Draw hitbox */
-        Draw.renderBox(context.batcher.getContext().pose(), -hitboxW / 2, 0, -hitboxW / 2, hitboxW, hitboxH, hitboxW);
+        Draw.renderBox(context.batcher.getPoseStack(), -hitboxW / 2, 0, -hitboxW / 2, hitboxW, hitboxH, hitboxW);
     }
 
     @Override
@@ -292,24 +304,23 @@ public class UIPickableFormRenderer extends UIFormRenderer implements GizmoViewp
         int w = texture.width;
         int h = texture.height;
 
-        ShaderInstance previewProgram = BBSShaders.getPickerPreviewProgram();
-        Uniform target = previewProgram.getUniform("Target");
+        BBSShader previewProgram = BBSShaders.getPickerPreviewProgram();
+        BBSUniform target = previewProgram.getUniform("Target");
 
         if (target != null)
         {
             target.set(index);
         }
 
-        Uniform highlight = previewProgram.getUniform("HighlightColor");
+        BBSUniform highlight = previewProgram.getUniform("HighlightColor");
 
         if (highlight != null)
         {
             int color = BBSSettings.stencilHighlightColor.get();
-            highlight.setMat2x2(Colors.getR(color), Colors.getG(color), Colors.getB(color), Colors.getA(color));
+            highlight.set(Colors.getR(color), Colors.getG(color), Colors.getB(color), Colors.getA(color));
         }
 
-        RenderSystem.enableBlend();
-        context.batcher.texturedBox(BBSShaders::getPickerPreviewProgram, texture.id, Colors.WHITE, this.area.x, this.area.y, this.area.w, this.area.h, 0, h, w, 0, w, h);
+        context.batcher.texturedBox(BBSShaders::getPickerPreviewProgram, texture, Colors.WHITE, this.area.x, this.area.y, this.area.w, this.area.h, 0, h, w, 0, w, h);
 
         if (pair != null && pair.a != null)
         {

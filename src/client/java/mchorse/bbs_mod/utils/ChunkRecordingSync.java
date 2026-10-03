@@ -5,14 +5,18 @@ import mchorse.bbs_mod.BBSSettings;
 import mchorse.bbs_mod.client.BBSRendering;
 import mchorse.bbs_mod.mixin.client.ChunkRenderingDataPreparerAccessor;
 import mchorse.bbs_mod.mixin.client.ClientWorldAccessor;
-import mchorse.bbs_mod.mixin.client.WorldRendererAccessor;
-import net.minecraft.client.Camera;
 import net.minecraft.client.Minecraft;
+import net.fabricmc.loader.api.FabricLoader;
+import net.minecraft.client.SectionUpdateTracker;
+import net.minecraft.client.renderer.state.level.LevelRenderState;
+import net.minecraft.client.renderer.state.level.CameraRenderState;
+import net.minecraft.client.renderer.state.level.SectionUpdateRenderState;
+import net.minecraft.client.renderer.SectionOcclusionGraph;
+import net.minecraft.client.renderer.chunk.CompiledSectionMesh;
 import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.client.renderer.LevelRenderer;
 import net.minecraft.client.renderer.chunk.RenderRegionCache;
 import net.minecraft.client.renderer.chunk.SectionRenderDispatcher;
-import net.minecraft.client.renderer.culling.Frustum;
 import net.minecraft.core.SectionPos;
 import net.minecraft.network.protocol.game.ClientboundLevelChunkWithLightPacket;
 import net.minecraft.server.MinecraftServer;
@@ -87,50 +91,77 @@ public class ChunkRecordingSync
         }
     }
 
-    public static void forceBakeVisibleChunks(LevelRenderer renderer, Camera camera)
+    public static void prepareExtraction()
     {
         Minecraft client = Minecraft.getInstance();
 
-        if (!isSynchronizing() || client.level == null || client.player == null)
+        if (isSynchronizing() && client.level != null)
+        {
+            drainQueuedChunkUpdates(client.level);
+        }
+    }
+
+    public static void forceBakeVisibleChunks(LevelRenderer renderer, SectionUpdateTracker tracker, LevelRenderState state)
+    {
+        Minecraft client = Minecraft.getInstance();
+
+        if (!isSynchronizing() || FabricLoader.getInstance().isModLoaded("sodium") || client.level == null || client.player == null || tracker == null || renderer.viewArea() == null)
         {
             return;
         }
 
-        WorldRendererAccessor worldRenderer = (WorldRendererAccessor) renderer;
-        ChunkRenderingDataPreparerAccessor preparer = (ChunkRenderingDataPreparerAccessor) worldRenderer.bbs$getChunkDataPreparer();
-        SectionRenderDispatcher builder = renderer.getSectionRenderDispatcher();
-        Frustum frustum = worldRenderer.bbs$getFrustum();
-
-        if (frustum == null)
-        {
-            return;
-        }
-
+        SectionRenderDispatcher builder = renderer.sectionRenderDispatcher();
+        CameraRenderState camera = state.cameraRenderState;
+        SectionOcclusionGraph graph = renderer.sectionOcclusionGraph();
+        ChunkRenderingDataPreparerAccessor preparer = (ChunkRenderingDataPreparerAccessor) graph;
         long deadline = System.nanoTime() + MAX_BAKE_WAIT_NANOS;
-        boolean forcedFrustum = worldRenderer.bbs$getCapturedFrustum() != null;
-        boolean spectator = client.player.isSpectator();
+
+        renderer.viewArea().repositionCamera(SectionPos.of(camera.pos));
+        builder.setCameraPosition(camera.pos);
+
+        for (SectionUpdateRenderState update : state.sectionUpdateRenderStates)
+        {
+            SectionRenderDispatcher.RenderSection section = renderer.viewArea().getRenderSectionAt(SectionPos.of(update.sectionNode()).origin());
+
+            if (section != null)
+            {
+                section.compileSync(update.region());
+            }
+        }
+
+        state.sectionUpdateRenderStates.clear();
+        upload(builder);
 
         for (int pass = 0; pass < MAX_PASSES && System.nanoTime() < deadline; pass++)
         {
-            int applied = drainQueuedChunkUpdates(client.level);
-            Future<?> update = preparer.bbs$getFullUpdateFuture();
-            boolean joined = joinFullGraphUpdate(update);
-            int visibleBefore = worldRenderer.bbs$getVisibleChunks().size();
+            graph.update(camera, client.options.fov().get(), state.chunkLoadingRenderState);
+            boolean joined = joinFullGraphUpdate(preparer.bbs$getFullUpdateFuture(), deadline);
 
-            worldRenderer.bbs$setupTerrain(camera, frustum, forcedFrustum, spectator);
+            renderer.clearVisibleSections();
+            graph.addSectionsInFrustum(camera.cullFrustum, renderer.visibleSections(), renderer.nearbyVisibleSections());
 
-            int built = buildDirtyVisibleChunks(worldRenderer, builder, client.level);
+            int built = buildDirtyVisibleChunks(renderer, tracker, client.level);
 
-            builder.uploadAllPendingUploads();
+            upload(builder);
 
-            boolean graphChanged = joined
-                || preparer.bbs$getFullUpdateFuture() != update
-                || worldRenderer.bbs$getVisibleChunks().size() != visibleBefore;
-
-            if (applied == 0 && built == 0 && !graphChanged)
+            if (built == 0 && !joined)
             {
                 break;
             }
+        }
+    }
+
+    private static void upload(SectionRenderDispatcher builder)
+    {
+        builder.lock();
+
+        try
+        {
+            builder.uploadTerrainBuffersToGpu();
+        }
+        finally
+        {
+            builder.unlock();
         }
     }
 
@@ -150,7 +181,7 @@ public class ChunkRecordingSync
         return applied;
     }
 
-    private static boolean joinFullGraphUpdate(Future<?> update)
+    private static boolean joinFullGraphUpdate(Future<?> update, long deadline)
     {
         if (update == null || update.isDone())
         {
@@ -159,7 +190,11 @@ public class ChunkRecordingSync
 
         try
         {
-            update.get(MAX_BAKE_WAIT_NANOS, TimeUnit.NANOSECONDS);
+            update.get(Math.max(1L, deadline - System.nanoTime()), TimeUnit.NANOSECONDS);
+        }
+        catch (InterruptedException e)
+        {
+            Thread.currentThread().interrupt();
         }
         catch (Exception e)
         {
@@ -169,26 +204,31 @@ public class ChunkRecordingSync
         return true;
     }
 
-    private static int buildDirtyVisibleChunks(WorldRendererAccessor worldRenderer, SectionRenderDispatcher builder, ClientLevel world)
+    private static int buildDirtyVisibleChunks(LevelRenderer renderer, SectionUpdateTracker tracker, ClientLevel world)
     {
         LevelLightEngine lightingProvider = world.getLightEngine();
         RenderRegionCache regionBuilder = new RenderRegionCache();
         int built = 0;
 
-        for (SectionRenderDispatcher.RenderSection chunk : worldRenderer.bbs$getVisibleChunks())
+        for (SectionRenderDispatcher.RenderSection chunk : renderer.visibleSections())
         {
-            if (!chunk.isDirty() || !chunk.hasAllNeighbors())
+            long sectionNode = chunk.getSectionNode();
+            SectionUpdateTracker.SectionDirtyState dirty = tracker.getDirtyState(sectionNode);
+            boolean uncompiled = chunk.getSectionMesh() == CompiledSectionMesh.UNCOMPILED;
+            boolean pending = ((RenderSectionBuildState) chunk).bbs$isCompiling();
+
+            if (dirty == null || (!dirty.isDirty() && !uncompiled && !pending) || !tracker.hasAllNeighbors(world, sectionNode))
             {
                 continue;
             }
 
-            if (!lightingProvider.lightOnInSection(SectionPos.of(chunk.getOrigin())))
+            if (!lightingProvider.lightOnInColumn(SectionPos.getZeroNode(sectionNode)))
             {
                 continue;
             }
 
-            builder.rebuildSectionSync(chunk, regionBuilder);
-            chunk.setNotDirty();
+            chunk.compileSync(regionBuilder.createRegion(world, sectionNode));
+            dirty.setNotDirty();
 
             built += 1;
         }

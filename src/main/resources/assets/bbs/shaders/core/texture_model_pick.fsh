@@ -1,11 +1,10 @@
-#version 150
+#version 450
+
+#include <bbs:texture_model_pick_uniforms.glsl>
 
 uniform sampler2D Sampler0;
-uniform int AlphaLock;
-uniform float Material;
-uniform float DrawId;
-in vec2 texCoord;
-out vec4 fragColor;
+layout(location = 0) in vec2 texCoord;
+layout(location = 0) out vec4 fragColor;
 
 void main()
 {

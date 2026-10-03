@@ -7,9 +7,8 @@ import mchorse.bbs_mod.forms.entities.IEntity;
 import mchorse.bbs_mod.ui.framework.elements.utils.StencilMap;
 import mchorse.bbs_mod.ui.utils.TransformSpace;
 import mchorse.bbs_mod.utils.colors.Colors;
-import net.fabricmc.fabric.api.client.rendering.v1.WorldRenderContext;
+import mchorse.bbs_mod.client.BBSWorldRenderContext;
 import net.minecraft.client.Camera;
-import net.minecraft.client.renderer.MultiBufferSource;
 
 public class FilmControllerContext
 {
@@ -20,7 +19,6 @@ public class FilmControllerContext
     public Replay replay;
     public Camera camera;
     public PoseStack stack;
-    public MultiBufferSource consumers;
     public StencilMap map;
 
     public float transition;
@@ -58,7 +56,7 @@ public class FilmControllerContext
         this.relative = false;
     }
 
-    public FilmControllerContext setup(IntObjectMap<IEntity> entities, IEntity entity, Replay replay, WorldRenderContext context)
+    public FilmControllerContext setup(IntObjectMap<IEntity> entities, IEntity entity, Replay replay, BBSWorldRenderContext context)
     {
         this.reset();
 
@@ -67,7 +65,6 @@ public class FilmControllerContext
         this.replay = replay;
         this.camera = context.camera();
         this.stack = context.matrixStack();
-        this.consumers = context.consumers();
         this.transition = context.tickDelta();
 
         return this;

@@ -1,11 +1,9 @@
 package mchorse.bbs_mod.graphics;
 
-import com.mojang.blaze3d.systems.RenderSystem;
 import mchorse.bbs_mod.graphics.texture.Texture;
 import mchorse.bbs_mod.graphics.texture.TextureFilter;
+import mchorse.bbs_mod.graphics.texture.TextureFormat;
 import mchorse.bbs_mod.graphics.texture.TextureWrap;
-import org.lwjgl.opengl.GL11;
-import org.lwjgl.opengl.GL30;
 
 import java.util.HashSet;
 import java.util.Iterator;
@@ -23,44 +21,34 @@ public class FramebufferPool
 
     private static long getBytes(Framebuffer framebuffer)
     {
-        Texture texture = framebuffer.getMainTexture();
+        long bytes = 0L;
 
-        return (long) texture.width * texture.height * 8L;
+        for (Texture texture : framebuffer.textures)
+        {
+            bytes += (long) texture.width * texture.height * texture.getFormat().gpu.blockSize();
+        }
+
+        return bytes;
     }
 
     private static Framebuffer create(int width, int height)
     {
-        int previousDraw = GL11.glGetInteger(GL30.GL_DRAW_FRAMEBUFFER_BINDING);
-        int previousRead = RenderStates.getReadFramebufferBinding();
-        int previousTexture = GL11.glGetInteger(GL11.GL_TEXTURE_BINDING_2D);
-        int previousRenderbuffer = GL11.glGetInteger(GL30.GL_RENDERBUFFER_BINDING);
-        Framebuffer framebuffer = new Framebuffer();
+        Framebuffer framebuffer = new Framebuffer().deleteTextures();
 
         try
         {
             Texture texture = new Texture();
 
-            framebuffer.deleteTextures().attach(texture);
+            framebuffer.attach(texture);
             texture.setSize(width, height);
             texture.setFilter(TextureFilter.NEAREST);
             texture.setWrap(TextureWrap.CLAMP_TO_EDGE);
-            RenderSystem.texParameter(texture.target, GL30.GL_TEXTURE_BASE_LEVEL, 0);
-            RenderSystem.texParameter(texture.target, GL30.GL_TEXTURE_MAX_LEVEL, 0);
 
-            Renderbuffer depth = new Renderbuffer();
+            Texture depth = new Texture();
 
+            depth.setFormat(TextureFormat.DEPTH_STENCIL);
             framebuffer.attach(depth);
-            depth.resize(width, height);
-
-            GL11.glDrawBuffer(GL30.GL_COLOR_ATTACHMENT0);
-            GL11.glReadBuffer(GL30.GL_COLOR_ATTACHMENT0);
-
-            int status = GL30.glCheckFramebufferStatus(GL30.GL_FRAMEBUFFER);
-
-            if (status != GL30.GL_FRAMEBUFFER_COMPLETE)
-            {
-                throw new IllegalStateException("Framebuffer form " + width + "x" + height + " is incomplete: 0x" + Integer.toHexString(status) + " (" + GL11.glGetString(GL11.GL_RENDERER) + ")");
-            }
+            depth.setSize(width, height);
 
             return framebuffer;
         }
@@ -69,13 +57,6 @@ public class FramebufferPool
             framebuffer.delete();
 
             throw e;
-        }
-        finally
-        {
-            RenderSystem.bindTextureForSetup(previousTexture);
-            GL30.glBindRenderbuffer(GL30.GL_RENDERBUFFER, previousRenderbuffer);
-            RenderStates.bindDrawFramebuffer(previousDraw);
-            RenderStates.bindReadFramebuffer(previousRead);
         }
     }
 

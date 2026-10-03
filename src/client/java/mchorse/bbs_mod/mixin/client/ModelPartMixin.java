@@ -14,7 +14,9 @@ import org.spongepowered.asm.mixin.Unique;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.ModifyArgs;
-import org.spongepowered.asm.mixin.injection.ModifyVariable;
+import com.llamalad7.mixinextras.injector.wrapmethod.WrapMethod;
+import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
+import mchorse.bbs_mod.utils.colors.Color;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 import org.spongepowered.asm.mixin.injection.invoke.arg.Args;
 import com.mojang.blaze3d.vertex.PoseStack;
@@ -63,24 +65,33 @@ public abstract class ModelPartMixin implements IBBSModelPart
         return this.children;
     }
 
-    @Inject(method = "render(Lcom/mojang/blaze3d/vertex/PoseStack;Lcom/mojang/blaze3d/vertex/VertexConsumer;IIFFFF)V", at = @At("HEAD"), cancellable = true)
-    private void bbs$captureMatrices(PoseStack stack, VertexConsumer consumer, int light, int overlay, float red, float green, float blue, float alpha, CallbackInfo info)
+    @WrapMethod(method = "render(Lcom/mojang/blaze3d/vertex/PoseStack;Lcom/mojang/blaze3d/vertex/VertexConsumer;III)V")
+    private void bbs$renderPart(PoseStack stack, VertexConsumer consumer, int light, int overlay, int color, Operation<Void> original)
     {
-        if (MobRigMatrices.capture((ModelPart) (Object) this, stack))
+        ModelPart part = (ModelPart) (Object) this;
+
+        if (MobRigMatrices.capture(part, stack))
         {
-            info.cancel();
+            return;
+        }
+
+        MobRenderContext context = MobRenderContext.current();
+        ModelPart previous = context == null ? null : context.selectPart(part);
+
+        try
+        {
+            original.call(stack, consumer, light, overlay, color);
+        }
+        finally
+        {
+            if (context != null)
+            {
+                context.selectPart(previous);
+            }
         }
     }
 
-    @ModifyVariable(method = "render(Lcom/mojang/blaze3d/vertex/PoseStack;Lcom/mojang/blaze3d/vertex/VertexConsumer;IIFFFF)V", at = @At("HEAD"), ordinal = 0, argsOnly = true)
-    private int bbs$pickingLight(int light)
-    {
-        MobRenderContext context = MobRenderContext.current();
-
-        return context == null || !context.isPicking() ? light : context.partLight((ModelPart) (Object) this);
-    }
-
-    @ModifyArgs(method = "render(Lnet/minecraft/client/util/math/MatrixStack;Lnet/minecraft/client/render/VertexConsumer;IIFFFF)V", at = @At(value = "INVOKE", target = "Lnet/minecraft/client/model/ModelPart;renderCuboids(Lnet/minecraft/client/util/math/MatrixStack$Entry;Lnet/minecraft/client/render/VertexConsumer;IIFFFF)V"))
+    @ModifyArgs(method = "render(Lcom/mojang/blaze3d/vertex/PoseStack;Lcom/mojang/blaze3d/vertex/VertexConsumer;III)V", at = @At(value = "INVOKE", target = "Lnet/minecraft/client/model/geom/ModelPart;compile(Lcom/mojang/blaze3d/vertex/PoseStack$Pose;Lcom/mojang/blaze3d/vertex/VertexConsumer;III)V"))
     private void bbs$poseColor(Args args)
     {
         MobRenderContext context = MobRenderContext.current();
@@ -88,15 +99,15 @@ public abstract class ModelPartMixin implements IBBSModelPart
 
         if (transform != null)
         {
-            args.set(4, (float) args.get(4) * transform.color.r);
-            args.set(5, (float) args.get(5) * transform.color.g);
-            args.set(6, (float) args.get(6) * transform.color.b);
-            args.set(7, (float) args.get(7) * transform.color.a);
+            Color color = new Color().set((int) args.get(4));
+
+            color.mul(transform.color);
+            args.set(4, color.getARGBColor());
 
             if (!context.isPicking() && transform.lighting != 0F)
             {
                 int light = args.get(2);
-                int blockLight = (int) Mth.lerpInt(Mth.clamp(transform.lighting, 0F, 1F), light & 65535, LightCoordsUtil.pack(15, 0));
+                int blockLight = Mth.lerpInt(Mth.clamp(transform.lighting, 0F, 1F), light & 65535, LightCoordsUtil.pack(15, 0));
 
                 args.set(2, blockLight | (light & -65536));
             }

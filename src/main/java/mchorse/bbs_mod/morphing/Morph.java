@@ -11,6 +11,7 @@ import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.world.level.storage.TagValueOutput;
 import net.minecraft.util.ProblemReporter;
+import mchorse.bbs_mod.data.MinecraftData;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EntityType;
@@ -66,6 +67,7 @@ public class Morph
             compound.remove(s);
         }
 
+        compound.putInt("DataVersion", MinecraftData.currentVersion());
         form.mobID.set(key.get().identifier().toString());
         form.mobNBT.set(compound.toString());
 

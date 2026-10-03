@@ -1,6 +1,8 @@
 package mchorse.bbs_mod.ui.film.controller;
 
-import com.mojang.blaze3d.systems.RenderSystem;
+import mchorse.bbs_mod.client.BBSRendering;
+import mchorse.bbs_mod.graphics.BBSRenderContext;
+import mchorse.bbs_mod.graphics.RenderState;
 import com.mojang.blaze3d.vertex.PoseStack;
 import io.netty.util.collection.IntObjectHashMap;
 import io.netty.util.collection.IntObjectMap;
@@ -36,7 +38,7 @@ import mchorse.bbs_mod.utils.Pair;
 import mchorse.bbs_mod.utils.RayTracing;
 import mchorse.bbs_mod.utils.colors.Colors;
 import mchorse.bbs_mod.utils.joml.Matrices;
-import net.fabricmc.fabric.api.client.rendering.v1.WorldRenderContext;
+import mchorse.bbs_mod.client.BBSWorldRenderContext;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.MouseHandler;
 import net.minecraft.world.level.Level;
@@ -745,28 +747,41 @@ public class UIFilmController extends UIElement
         }
     }
 
-    public void renderFrame(WorldRenderContext context)
+    public void renderFrame(BBSWorldRenderContext context)
     {
-        this.picker.setWorldRenderContext(context);
+        if (BBSRendering.isIrisShadowPass())
+        {
+            if (this.editorController != null)
+            {
+                this.editorController.render(context);
+            }
+
+            return;
+        }
+
+        this.picker.setBBSWorldRenderContext(context);
 
         /* Keep the cursor lock in step with flight, control and overlay state */
         this.updateFlightCursorLock();
 
-        RenderSystem.enableDepthTest();
-
-        if (this.editorController != null)
+        try (RenderState state = new RenderState())
         {
-            this.editorController.render(context);
+            BBSRenderContext.current().setDepthTest(true);
 
-            int povMode = this.panel.getController().getPovMode();
-
-            if (povMode != UIFilmController.CAMERA_MODE_CAMERA && BBSSettings.recordingCameraPreview.get())
+            if (this.editorController != null)
             {
-                Recorder.renderCameraPreview(this.panel.getRunner().getPosition(), context.camera(), context.matrixStack());
-            }
-        }
+                this.editorController.render(context);
 
-        this.renderOrbitCenterMarker(context);
+                int povMode = this.panel.getController().getPovMode();
+
+                if (povMode != UIFilmController.CAMERA_MODE_CAMERA && BBSSettings.recordingCameraPreview.get())
+                {
+                    Recorder.renderCameraPreview(this.panel.getRunner().getPosition(), context.camera(), context.matrixStack());
+                }
+            }
+
+            this.renderOrbitCenterMarker(context);
+        }
 
         MouseHandler mouse = Minecraft.getInstance().mouseHandler;
         int x = (int) mouse.xpos();
@@ -804,11 +819,9 @@ public class UIFilmController extends UIElement
         }
 
         this.lastMouse.set(x, y);
-
-        RenderSystem.disableDepthTest();
     }
 
-    private void renderOrbitCenterMarker(WorldRenderContext context)
+    private void renderOrbitCenterMarker(BBSWorldRenderContext context)
     {
         /* The pivot is left behind during flight and gets recomputed when it ends, so its
          * marker would only point at a stale spot */
@@ -836,8 +849,6 @@ public class UIFilmController extends UIElement
         stack.scale(distanceScale, distanceScale, distanceScale);
         Draw.coolerAxes(stack, 0.12F, 0.007F);
         stack.popPose();
-
-        RenderSystem.enableDepthTest();
     }
 
     private float getCurrentTransition()

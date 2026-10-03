@@ -1,10 +1,9 @@
 package mchorse.bbs_mod.cubic;
 
-import com.mojang.blaze3d.systems.RenderSystem;
+import mchorse.bbs_mod.graphics.BBSRenderContext;
 import com.mojang.blaze3d.vertex.BufferBuilder;
 import com.mojang.blaze3d.vertex.DefaultVertexFormat;
 import com.mojang.blaze3d.vertex.PoseStack;
-import com.mojang.blaze3d.vertex.Tesselator;
 import com.mojang.renderpearl.api.vertex.VertexFormat;
 import com.mojang.renderpearl.api.pipeline.PrimitiveTopology;
 import com.mojang.math.Axis;
@@ -40,7 +39,7 @@ import mchorse.bbs_mod.utils.MathUtils;
 import mchorse.bbs_mod.utils.colors.Color;
 import mchorse.bbs_mod.utils.pose.Pose;
 import net.minecraft.client.Minecraft;
-import net.minecraft.client.renderer.ShaderInstance;
+import mchorse.bbs_mod.graphics.shader.BBSShader;
 import org.joml.Matrix4f;
 import org.joml.Vector3f;
 
@@ -317,15 +316,15 @@ public class ModelInstance implements IModelInstance
         }
     }
 
-    public void render(PoseStack stack, Supplier<ShaderInstance> program, Color color, int light, int overlay, StencilMap stencilMap, ShapeKeys keys, Function<String, Link> textureResolver)
+    public void render(PoseStack stack, Supplier<BBSShader> program, Color color, int light, int overlay, StencilMap stencilMap, ShapeKeys keys, Function<String, Link> textureResolver)
     {
         this.render(stack, program, color, light, overlay, stencilMap, keys, textureResolver, null);
     }
 
-    public void render(PoseStack stack, Supplier<ShaderInstance> program, Color color, int light, int overlay, StencilMap stencilMap, ShapeKeys keys, Function<String, Link> textureResolver, IModelRenderPass pass)
+    public void render(PoseStack stack, Supplier<BBSShader> program, Color color, int light, int overlay, StencilMap stencilMap, ShapeKeys keys, Function<String, Link> textureResolver, IModelRenderPass pass)
     {
-        ShaderInstance customShader = pass == null ? null : pass.getShader();
-        ShaderInstance shader = customShader == null ? program.get() : customShader;
+        BBSShader customShader = pass == null ? null : pass.getShader();
+        BBSShader shader = customShader == null ? program.get() : customShader;
 
         if (this.model instanceof Model model)
         {
@@ -353,15 +352,13 @@ public class ModelInstance implements IModelInstance
             }
             else if (pass != null)
             {
-                CubicRenderer.processRenderModel(renderProcessor, Tesselator.getInstance().getBuilder(), stack, model);
+                CubicRenderer.processRenderModel(renderProcessor, null, stack, model);
             }
             else
             {
-                RenderSystem.setShader(() -> shader);
+                BBSRenderContext.current().setShader(shader);
 
-                BufferBuilder builder = Tesselator.getInstance().getBuilder();
-
-                builder.begin(PrimitiveTopology.TRIANGLES, DefaultVertexFormat.ENTITY);
+                BufferBuilder builder = BBSRenderContext.current().begin(PrimitiveTopology.TRIANGLES, shader.getVertexFormat());
                 CubicRenderer.processRenderModel(renderProcessor, builder, stack, model);
                 Draw.drawBuffer(builder);
             }

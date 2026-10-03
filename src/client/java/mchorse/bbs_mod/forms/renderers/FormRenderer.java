@@ -18,11 +18,15 @@ import mchorse.bbs_mod.utils.interps.Lerps;
 import mchorse.bbs_mod.utils.pose.Transform;
 import net.minecraft.client.player.AbstractClientPlayer;
 import net.minecraft.util.LightCoordsUtil;
-import net.minecraft.client.renderer.ShaderInstance;
+import mchorse.bbs_mod.graphics.shader.BBSShader;
+import mchorse.bbs_mod.graphics.BBSRenderContext;
+import mchorse.bbs_mod.graphics.gui.BBSGuiRenderState;
+import com.mojang.blaze3d.systems.RenderSystem;
+import com.mojang.renderpearl.api.GpuFormat;
 import net.minecraft.world.InteractionHand;
 import org.joml.Matrix4f;
 import org.joml.Vector3f;
-import com.mojang.blaze3d.shaders.Uniform;
+import mchorse.bbs_mod.graphics.shader.BBSUniform;
 import com.mojang.blaze3d.vertex.PoseStack;
 import java.util.Collections;
 import java.util.List;
@@ -60,7 +64,7 @@ public abstract class FormRenderer <T extends Form>
 
         try
         {
-            this.renderInUI(context, x1, y1, x2, y2);
+            this.renderUIPreview(context, x1, y1, x2, y2);
 
             FontRenderer font = context.batcher.getFont();
             String name = this.form.name.get();
@@ -94,6 +98,33 @@ public abstract class FormRenderer <T extends Form>
 
     protected abstract void renderInUI(UIContext context, int x1, int y1, int x2, int y2);
 
+    private void renderUIPreview(UIContext context, int x1, int y1, int x2, int y2)
+    {
+        if (x2 <= x1 || y2 <= y1)
+        {
+            return;
+        }
+
+        context.batcher.flush();
+
+        int x = context.globalX(x1);
+        int y = context.globalY(y1);
+        int width = x2 - x1;
+        int height = y2 - y1;
+        Matrix4f projection = new Matrix4f().setOrtho(x, x + width, y + height, y, 1000F, -1000F, RenderSystem.getDevice().getDeviceInfo().isZZeroToOne());
+
+        try (BBSRenderContext render = new BBSRenderContext(projection, new Matrix4f(), GpuFormat.RGBA8_UNORM, true))
+        {
+            this.renderInUI(context, x1, y1, x2, y2);
+            context.batcher.flush();
+
+            if (!render.snapshot().isEmpty())
+            {
+                context.batcher.getContext().guiRenderState.addPicturesInPictureState(new BBSGuiRenderState(render.snapshot(), x, y, x + width, y + height, context.batcher.getContext().scissorStack.peek()));
+            }
+        }
+    }
+
     public boolean renderArm(PoseStack matrices, int light, AbstractClientPlayer player, InteractionHand hand)
     {
         return false;
@@ -113,53 +144,62 @@ public abstract class FormRenderer <T extends Form>
 
         this.form.applyStates(context.transition);
 
-        int light = context.light;
-        boolean visible = this.form.visible.get();
-        boolean isPicking = context.isPicking();
+        try
+        {
+            boolean picking = context.isPicking();
 
-        if (!visible || (isPicking && !this.form.pickable.get()))
+            if (!this.form.visible.get() || (picking && !this.form.pickable.get()))
+            {
+                return;
+            }
+
+            int light = context.light;
+
+            context.stack.pushPose();
+
+            if (context.world != null)
+            {
+                context.world.pushPose();
+            }
+
+            try
+            {
+                this.applyTransforms(context.stack, false, context.getTransition());
+
+                if (context.world != null)
+                {
+                    this.applyTransforms(context.world, false, context.getTransition());
+                }
+
+                float lighting = 1F - MathUtils.clamp(this.form.lighting.get(), 0F, 1F);
+                int block = (int) Lerps.lerp(light & 65535, LightCoordsUtil.pack(15, 0), lighting);
+
+                context.light = block | light & 0xFFFF0000;
+                this.render3D(context);
+
+                if (picking)
+                {
+                    this.updateStencilMap(context);
+                }
+
+                this.renderBodyParts(context);
+            }
+            finally
+            {
+                context.stack.popPose();
+
+                if (context.world != null)
+                {
+                    context.world.popPose();
+                }
+
+                context.light = light;
+            }
+        }
+        finally
         {
             this.form.unapplyStates();
-
-            return;
         }
-
-        context.stack.pushPose();
-        if (context.world != null)
-        {
-            context.world.pushPose();
-        }
-        this.applyTransforms(context.stack, false, context.getTransition());
-        if (context.world != null)
-        {
-            this.applyTransforms(context.world, false, context.getTransition());
-        }
-
-        float lf = 1F - MathUtils.clamp(this.form.lighting.get(), 0F, 1F);
-        int u = context.light & '\uffff';
-        int v = context.light >> 16 & '\uffff';
-
-        u = (int) Lerps.lerp(u, LightCoordsUtil.pack(15, 0), lf);
-        context.light = u | v << 16;
-
-        this.render3D(context);
-
-        if (isPicking)
-        {
-            this.updateStencilMap(context);
-        }
-
-        this.renderBodyParts(context);
-
-        context.stack.popPose();
-        if (context.world != null)
-        {
-            context.world.popPose();
-        }
-
-        context.light = light;
-
-        this.form.unapplyStates();
     }
 
     protected void applyTransforms(PoseStack stack, boolean origin, float transition)
@@ -204,7 +244,7 @@ public abstract class FormRenderer <T extends Form>
         return displacement;
     }
 
-    protected Supplier<ShaderInstance> getShader(FormRenderingContext context, Supplier<ShaderInstance> normal, Supplier<ShaderInstance> picking)
+    protected Supplier<BBSShader> getShader(FormRenderingContext context, Supplier<BBSShader> normal, Supplier<BBSShader> picking)
     {
         if (context.isPicking())
         {
@@ -216,9 +256,9 @@ public abstract class FormRenderer <T extends Form>
         return normal;
     }
 
-    protected void setupTarget(FormRenderingContext context, ShaderInstance program)
+    protected void setupTarget(FormRenderingContext context, BBSShader program)
     {
-        Uniform target = program.getUniform("Target");
+        BBSUniform target = program.getUniform("Target");
 
         if (target != null)
         {
@@ -246,33 +286,44 @@ public abstract class FormRenderer <T extends Form>
 
     protected void renderBodyPart(BodyPart part, FormRenderingContext context)
     {
+        Form form = part.getForm();
+
+        if (form == null)
+        {
+            return;
+        }
+
         IEntity oldEntity = context.entity;
 
         context.entity = part.useTarget.get() ? oldEntity : part.getEntity();
+        context.stack.pushPose();
 
-        if (part.getForm() != null)
+        if (context.world != null)
         {
-            context.stack.pushPose();
-            if (context.world != null)
-            {
-                context.world.pushPose();
-            }
+            context.world.pushPose();
+        }
+
+        try
+        {
             MatrixStackUtils.applyTransform(context.stack, part.transform.get());
+
             if (context.world != null)
             {
                 MatrixStackUtils.applyTransform(context.world, part.transform.get());
             }
 
-            FormUtilsClient.render(part.getForm(), context);
-
+            FormUtilsClient.render(form, context);
+        }
+        finally
+        {
+            context.entity = oldEntity;
             context.stack.popPose();
+
             if (context.world != null)
             {
                 context.world.popPose();
             }
         }
-
-        context.entity = oldEntity;
     }
 
     public MatrixCache collectMatrices(IEntity entity, float transition)

@@ -1,12 +1,14 @@
 package mchorse.bbs_mod.ui.particles;
 
-import com.mojang.blaze3d.platform.NativeImage;
-import com.mojang.blaze3d.systems.RenderSystem;
+import mchorse.bbs_mod.BBSModClient;
+import mchorse.bbs_mod.graphics.BBSRenderContext;
+import mchorse.bbs_mod.graphics.RenderState;
+import mchorse.bbs_mod.client.BBSShaders;
+import mchorse.bbs_mod.resources.Link;
+import com.mojang.renderpearl.api.pipeline.BlendFunction;
 import com.mojang.blaze3d.vertex.BufferBuilder;
 import com.mojang.blaze3d.vertex.DefaultVertexFormat;
 import com.mojang.blaze3d.vertex.PoseStack;
-import com.mojang.blaze3d.vertex.Tesselator;
-import com.mojang.renderpearl.api.vertex.VertexFormat;
 import com.mojang.renderpearl.api.pipeline.PrimitiveTopology;
 import mchorse.bbs_mod.graphics.Draw;
 import mchorse.bbs_mod.particles.ParticleScheme;
@@ -15,45 +17,17 @@ import mchorse.bbs_mod.particles.emitter.ParticleEmitter;
 import mchorse.bbs_mod.ui.framework.UIBaseMenu;
 import mchorse.bbs_mod.ui.framework.UIContext;
 import mchorse.bbs_mod.ui.framework.elements.utils.UIModelRenderer;
-import net.minecraft.client.renderer.GameRenderer;
-import net.minecraft.client.renderer.texture.DynamicTexture;
 import net.minecraft.client.renderer.texture.OverlayTexture;
 import org.joml.Matrix4f;
 import org.joml.Vector3f;
 
 public class UIParticleSchemeRenderer extends UIModelRenderer
 {
+    private static final Link WHITE_LIGHTMAP = new Link(Link.COLOR, "ffffffff");
+
     public ParticleEmitter emitter;
 
-    /**
-     * A 16x16 fully white texture bound to the particle shader's light map slot
-     * (Sampler2) when previewing particles in the editor. See {@link #renderUserModel}.
-     */
-    private static DynamicTexture whiteLightmapTexture;
-
     private Vector3f vector = new Vector3f(0, 0, 0);
-
-    private static int getWhiteLightmapTextureId()
-    {
-        if (whiteLightmapTexture == null)
-        {
-            whiteLightmapTexture = new DynamicTexture(16, 16, false);
-
-            NativeImage image = whiteLightmapTexture.getPixels();
-
-            for (int y = 0; y < 16; y++)
-            {
-                for (int x = 0; x < 16; x++)
-                {
-                    image.setPixelRGBA(x, y, -1);
-                }
-            }
-
-            whiteLightmapTexture.upload();
-        }
-
-        return whiteLightmapTexture.getId();
-    }
 
     public UIParticleSchemeRenderer()
     {
@@ -105,23 +79,26 @@ public class UIParticleSchemeRenderer extends UIModelRenderer
         this.emitter.setupCameraProperties(this.camera);
         this.emitter.rotation.identity();
 
-        PoseStack stack = context.batcher.getContext().pose();
+        PoseStack stack = context.batcher.getPoseStack();
 
         stack.pushPose();
-        stack.setIdentity();
-        stack.mulPoseMatrix(new Matrix4f(RenderSystem.getInverseViewRotationMatrix()).invert());
 
-        RenderSystem.enableBlend();
-        RenderSystem.enableDepthTest();
+        try (RenderState state = new RenderState())
+        {
+            BBSRenderContext render = BBSRenderContext.current();
 
-        RenderSystem.setShaderColor(1F, 1F, 1F, 1F);
-        RenderSystem.setShaderTexture(2, getWhiteLightmapTextureId());
-
-        this.emitter.render(DefaultVertexFormat.PARTICLE, GameRenderer::getParticleShader, stack, OverlayTexture.NO_OVERLAY, context.getTransition());
-        RenderSystem.disableDepthTest();
-        RenderSystem.disableBlend();
-
-        stack.popPose();
+            stack.setIdentity();
+            stack.mulPose(new Matrix4f(render.getInverseViewRotation()).invert());
+            render.setBlend(BlendFunction.TRANSLUCENT);
+            render.setDepthTest(true);
+            render.setColor(1F, 1F, 1F, 1F);
+            render.setTexture(2, BBSModClient.getTextures().getTexture(WHITE_LIGHTMAP));
+            this.emitter.render(DefaultVertexFormat.PARTICLE, BBSShaders::getParticles, stack, OverlayTexture.NO_OVERLAY, context.getTransition());
+        }
+        finally
+        {
+            stack.popPose();
+        }
 
         ParticleComponentKillPlane plane = this.emitter.scheme.get(ParticleComponentKillPlane.class);
 
@@ -134,10 +111,9 @@ public class UIParticleSchemeRenderer extends UIModelRenderer
     private void renderPlane(UIContext context, float a, float b, float c, float d)
     {
         Matrix4f matrix = context.batcher.getMatrix();
-        BufferBuilder builder = Tesselator.getInstance().getBuilder();
+        BufferBuilder builder = BBSRenderContext.current().begin(PrimitiveTopology.TRIANGLES, DefaultVertexFormat.POSITION_COLOR);
         final float alpha = 0.5F;
 
-        builder.begin(PrimitiveTopology.TRIANGLES, DefaultVertexFormat.POSITION_COLOR);
 
         this.calculate(0, 0, a, b, c, d);
         builder.addVertex(matrix, this.vector.x, this.vector.y, this.vector.z).setColor(0, 1, 0, alpha);
@@ -153,10 +129,11 @@ public class UIParticleSchemeRenderer extends UIModelRenderer
         this.calculate(1, 1, a, b, c, d);
         builder.addVertex(matrix, this.vector.x, this.vector.y, this.vector.z).setColor(0, 1, 0, alpha);
 
-        RenderSystem.setShader(GameRenderer::getPositionColorShader);
-        RenderSystem.disableCull();
-        Draw.drawBuffer(builder);
-        RenderSystem.enableCull();
+        try (RenderState state = new RenderState())
+        {
+            BBSRenderContext.current().setCull(false);
+            BBSRenderContext.current().draw(builder, BBSShaders.getColor());
+        }
     }
 
     private void calculate(float i, float j, float a, float b, float c, float d)
@@ -190,7 +167,7 @@ public class UIParticleSchemeRenderer extends UIModelRenderer
 
         if (UIBaseMenu.shouldRenderAxes())
         {
-            Draw.coolerAxes(context.batcher.getContext().pose(), 1F, 0.005F);
+            Draw.coolerAxes(context.batcher.getPoseStack(), 1F, 0.005F);
         }
     }
 }

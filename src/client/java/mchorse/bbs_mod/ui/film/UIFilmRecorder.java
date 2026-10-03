@@ -1,5 +1,7 @@
 package mchorse.bbs_mod.ui.film;
 
+import mchorse.bbs_mod.graphics.texture.Texture;
+
 import mchorse.bbs_mod.BBSModClient;
 import mchorse.bbs_mod.BBSSettings;
 import mchorse.bbs_mod.actions.ActionState;
@@ -39,7 +41,7 @@ public class UIFilmRecorder extends UIElement
     private int totalFrames;
     private long recordingBeganAtMs;
     private File pendingAudioFile;
-    private int pendingTextureId;
+    private Texture pendingTexture;
     private int pendingWidth;
     private int pendingHeight;
     private boolean restorePaused;
@@ -112,7 +114,7 @@ public class UIFilmRecorder extends UIElement
         UIUtils.openFolder(BBSRendering.getVideoFolder());
     }
 
-    public void startRecording(int duration, int id, int w, int h)
+    public void startRecording(int duration, Texture texture, int w, int h)
     {
         VideoRecorder recorder = this.getRecorder();
         UIContext context = this.getUIContext();
@@ -172,7 +174,7 @@ public class UIFilmRecorder extends UIElement
         }
 
         this.pendingAudioFile = audioFile;
-        this.pendingTextureId = id;
+        this.pendingTexture = texture;
         this.pendingWidth = w;
         this.pendingHeight = h;
 
@@ -203,7 +205,7 @@ public class UIFilmRecorder extends UIElement
 
         try
         {
-            recorder.startRecording(this.pendingAudioFile, this.pendingTextureId, this.pendingWidth, this.pendingHeight);
+            recorder.startRecording(this.pendingAudioFile, this.pendingTexture, this.pendingWidth, this.pendingHeight);
         }
         catch (Exception e)
         {
@@ -257,7 +259,7 @@ public class UIFilmRecorder extends UIElement
 
         this.exporting = false;
         this.pendingAudioFile = null;
-        this.pendingTextureId = 0;
+        this.pendingTexture = null;
         this.pendingWidth = 0;
         this.pendingHeight = 0;
 

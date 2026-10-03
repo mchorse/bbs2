@@ -1,14 +1,14 @@
 package mchorse.bbs_mod.client.renderer;
 
-import com.mojang.blaze3d.systems.RenderSystem;
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.math.Axis;
 import mchorse.bbs_mod.client.BBSRendering;
 import mchorse.bbs_mod.forms.FormUtilsClient;
+import mchorse.bbs_mod.forms.entities.IEntity;
 import mchorse.bbs_mod.forms.forms.Form;
-import mchorse.bbs_mod.forms.forms.MobForm;
 import mchorse.bbs_mod.forms.renderers.FormRenderType;
 import mchorse.bbs_mod.forms.renderers.FormRenderingContext;
+import mchorse.bbs_mod.graphics.BBSScene;
 import mchorse.bbs_mod.morphing.Morph;
 import mchorse.bbs_mod.selectors.ISelectorOwnerProvider;
 import mchorse.bbs_mod.selectors.SelectorOwner;
@@ -17,64 +17,71 @@ import mchorse.bbs_mod.ui.dashboard.panels.UIDashboardPanel;
 import mchorse.bbs_mod.ui.framework.UIBaseMenu;
 import mchorse.bbs_mod.ui.framework.UIScreen;
 import mchorse.bbs_mod.ui.morphing.UIMorphingPanel;
+import net.fabricmc.fabric.api.client.rendering.v1.RenderStateDataKey;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.player.AbstractClientPlayer;
-import net.minecraft.client.renderer.MultiBufferSource;
 import net.minecraft.client.renderer.entity.LivingEntityRenderer;
+import net.minecraft.client.renderer.entity.state.LivingEntityRenderState;
 import net.minecraft.world.entity.LivingEntity;
 
 public class MorphRenderer
 {
-    public static boolean hidePlayer = false;
+    public static final RenderStateDataKey<BBSScene> FORM = RenderStateDataKey.create(() -> "BBS morph");
 
-    public static boolean renderPlayer(AbstractClientPlayer player, float f, float g, PoseStack matrixStack, MultiBufferSource vertexConsumerProvider, int i)
+    public static boolean hidePlayer;
+
+    public static BBSScene extract(LivingEntity entity, LivingEntityRenderState state, float transition, float whiteOverlay)
     {
-        if (hidePlayer)
+        if (FormUtilsClient.getCurrentForm() != null)
         {
-            if (BBSRendering.isIrisShadowPass())
-            {
-                return true;
-            }
+            return null;
+        }
 
-            if (FormUtilsClient.getCurrentForm() instanceof MobForm form && !form.isPlayer())
+        if (entity instanceof ISelectorOwnerProvider provider)
+        {
+            SelectorOwner owner = provider.getOwner();
+
+            owner.check();
+
+            if (owner.getForm() != null)
             {
-                return true;
+                return capture(owner.getForm(), owner.entity, state, transition, whiteOverlay);
             }
         }
 
-        Morph morph = Morph.getMorph(player);
-
-        if (morph != null && morph.getForm() != null)
+        if (entity instanceof AbstractClientPlayer player)
         {
-            if (canRender())
+            if (hidePlayer && BBSRendering.isIrisShadowPass())
             {
-                RenderSystem.enableDepthTest();
-
-                float bodyYaw = morph.entity.getRenderBodyYaw(g);
-                int overlay = LivingEntityRenderer.getOverlayCoords(player, 0F);
-
-                matrixStack.pushPose();
-                matrixStack.rotate(Axis.YP.rotationDegrees(-bodyYaw));
-
-                FormUtilsClient.render(morph.getForm(), new FormRenderingContext()
-                    .set(FormRenderType.ENTITY, morph.entity, matrixStack, i, overlay, g)
-                    .camera(Minecraft.getInstance().gameRenderer.mainCamera()));
-
-                matrixStack.popPose();
-
-                RenderSystem.disableDepthTest();
+                return BBSScene.EMPTY;
             }
 
-            return true;
+            Morph morph = Morph.getMorph(player);
+
+            if (morph != null && morph.getForm() != null)
+            {
+                return canRender() ? capture(morph.getForm(), morph.entity, state, transition, whiteOverlay) : BBSScene.EMPTY;
+            }
         }
 
-        return false;
+        return null;
+    }
+
+    private static BBSScene capture(Form form, IEntity entity, LivingEntityRenderState state, float transition, float whiteOverlay)
+    {
+        int overlay = LivingEntityRenderer.getOverlayCoords(state, whiteOverlay);
+
+        return BBSScene.capture(state.x, state.y, state.z, (PoseStack stack) ->
+        {
+            stack.rotate(Axis.YP.rotationDegrees(-entity.getRenderBodyYaw(transition)));
+            FormUtilsClient.render(form, new FormRenderingContext().set(FormRenderType.ENTITY, entity, stack, state.lightCoords, overlay, transition).camera(Minecraft.getInstance().gameRenderer.mainCamera()));
+        });
     }
 
     private static boolean canRender()
     {
         UIBaseMenu menu = UIScreen.getCurrentMenu();
-        
+
         if (menu instanceof UIDashboard dashboard)
         {
             UIDashboardPanel panel = dashboard.getPanels().panel;
@@ -86,41 +93,5 @@ public class MorphRenderer
         }
 
         return true;
-    }
-
-    public static boolean renderLivingEntity(LivingEntity livingEntity, float f, float g, PoseStack matrixStack, MultiBufferSource vertexConsumerProvider, int i, int o)
-    {
-        if (!(livingEntity instanceof ISelectorOwnerProvider))
-        {
-            return false;
-        }
-
-        SelectorOwner owner = ((ISelectorOwnerProvider) livingEntity).getOwner();
-
-        owner.check();
-
-        Form form = owner.getForm();
-
-        if (form != null)
-        {
-            RenderSystem.enableDepthTest();
-
-            float bodyYaw = owner.entity.getRenderBodyYaw(g);
-
-            matrixStack.pushPose();
-            matrixStack.rotate(Axis.YP.rotationDegrees(-bodyYaw));
-
-            FormUtilsClient.render(form, new FormRenderingContext()
-                .set(FormRenderType.ENTITY, owner.entity, matrixStack, i, o, g)
-                .camera(Minecraft.getInstance().gameRenderer.mainCamera()));
-
-            matrixStack.popPose();
-
-            RenderSystem.disableDepthTest();
-
-            return true;
-        }
-
-        return false;
     }
 }

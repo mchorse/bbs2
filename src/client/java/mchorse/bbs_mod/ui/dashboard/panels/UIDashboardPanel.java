@@ -6,7 +6,7 @@ import mchorse.bbs_mod.ui.framework.UIContext;
 import mchorse.bbs_mod.ui.framework.elements.UIElement;
 import mchorse.bbs_mod.ui.framework.elements.buttons.UIIcon;
 import mchorse.bbs_mod.utils.Direction;
-import net.fabricmc.fabric.api.client.rendering.v1.WorldRenderContext;
+import mchorse.bbs_mod.client.BBSWorldRenderContext;
 
 public class UIDashboardPanel extends UIElement
 {
@@ -98,7 +98,7 @@ public class UIDashboardPanel extends UIElement
     public void startRenderFrame(float tickDelta)
     {}
 
-    public void renderInWorld(WorldRenderContext context)
+    public void renderInWorld(BBSWorldRenderContext context)
     {}
 
     public void renderPanelBackground(UIContext context)

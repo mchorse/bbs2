@@ -1,11 +1,15 @@
 package mchorse.bbs_mod.ui.utils;
 
+import mchorse.bbs_mod.client.BBSRendering;
+import com.mojang.blaze3d.systems.RenderSystem;
 import mchorse.bbs_mod.BBSModClient;
+import mchorse.bbs_mod.graphics.BBSRenderContext;
+import mchorse.bbs_mod.graphics.texture.OpenGLTextures;
+import net.minecraft.client.gui.navigation.ScreenRectangle;
+import org.joml.Matrix4f;
 import mchorse.bbs_mod.forms.forms.Form;
-import com.mojang.renderpearl.backend.opengl.GlConst;
 import mchorse.bbs_mod.graphics.Framebuffer;
-import mchorse.bbs_mod.graphics.RenderStates;
-import mchorse.bbs_mod.graphics.Renderbuffer;
+import mchorse.bbs_mod.graphics.texture.TextureFormat;
 import mchorse.bbs_mod.graphics.texture.Texture;
 import mchorse.bbs_mod.graphics.texture.TextureFilter;
 import mchorse.bbs_mod.graphics.texture.TextureWrap;
@@ -13,10 +17,7 @@ import mchorse.bbs_mod.resources.Link;
 import mchorse.bbs_mod.ui.framework.UIContext;
 import mchorse.bbs_mod.ui.framework.elements.utils.StencilMap;
 import mchorse.bbs_mod.utils.Pair;
-import org.lwjgl.system.MemoryStack;
-import org.lwjgl.system.MemoryUtil;
 
-import java.nio.FloatBuffer;
 import java.util.HashMap;
 import java.util.Map;
 
@@ -62,13 +63,14 @@ public class StencilFormFramebuffer
             texture.setFilter(TextureFilter.NEAREST);
             texture.setWrap(TextureWrap.CLAMP_TO_EDGE);
 
-            Renderbuffer renderbuffer = new Renderbuffer();
+            Texture renderbuffer = new Texture();
 
-            renderbuffer.resize(2, 2);
+            renderbuffer.setFormat(TextureFormat.DEPTH_STENCIL);
+
+            renderbuffer.setSize(2, 2);
 
             framebuffer.deleteTextures().attach(texture);
             framebuffer.attach(renderbuffer);
-            framebuffer.unbind();
         });
     }
 
@@ -90,6 +92,63 @@ public class StencilFormFramebuffer
         }
     }
 
+    public void clear()
+    {
+        this.framebuffer.clear();
+    }
+
+    public void render(Matrix4f projection, Runnable renderer)
+    {
+        this.render(projection, new Matrix4f(), null, renderer);
+    }
+
+    public void render(UIContext context, Area area, Matrix4f projection, Runnable renderer)
+    {
+        if (area.w <= 0 || area.h <= 0)
+        {
+            return;
+        }
+
+        int x = context.globalX(area.x);
+        int y = context.globalY(area.y);
+        Texture texture = this.framebuffer.getMainTexture();
+        float scaleX = texture.width / (float) context.menu.width;
+        float scaleY = texture.height / (float) context.menu.height;
+        int left = Math.max(0, (int) Math.floor(x * scaleX));
+        int bottom = Math.max(0, (int) Math.floor((context.menu.height - y - area.h) * scaleY));
+        int right = Math.min(texture.width, (int) Math.ceil((x + area.w) * scaleX));
+        int top = Math.min(texture.height, (int) Math.ceil((context.menu.height - y) * scaleY));
+
+        if (right <= left || top <= bottom)
+        {
+            return;
+        }
+
+        Matrix4f transform = new Matrix4f().translation((2F * x + area.w) / context.menu.width - 1F, 1F - (2F * y + area.h) / context.menu.height, 0F).scale(area.w / (float) context.menu.width, area.h / (float) context.menu.height, 1F);
+
+        this.render(projection, transform, new ScreenRectangle(left, bottom, right - left, top - bottom), renderer);
+    }
+
+    private void render(Matrix4f projection, Matrix4f transform, ScreenRectangle scissor, Runnable renderer)
+    {
+        BBSRendering.renderOffscreen(() ->
+        {
+            try (BBSRenderContext render = new BBSRenderContext(projection, new Matrix4f(), this.framebuffer.getMainTexture().getTexture().getFormat(), true))
+            {
+                render.setProjectionTransform(transform);
+                render.setBlend(null);
+                renderer.run();
+                BBSRenderContext.render(render.snapshot(), RenderSystem.getDevice().createCommandEncoder(), this.framebuffer.getMainTexture().getTextureView(), this.framebuffer.getDepthTexture().getTextureView(), scissor);
+            }
+        });
+    }
+
+    public void setMap(StencilMap map)
+    {
+        this.indexMap.clear();
+        this.indexMap.putAll(map.indexMap);
+    }
+
     public void apply()
     {
         this.framebuffer.applyClear();
@@ -97,7 +156,11 @@ public class StencilFormFramebuffer
 
     public void pickGUI(UIContext context, Area area)
     {
-        this.pickGUI(context.mouseX - area.x, area.h - context.mouseY + area.y);
+        Texture texture = this.framebuffer.getMainTexture();
+        int x = (int) Math.floor((context.mouseX - area.x) * texture.width / (double) area.w);
+        int y = texture.height - 1 - (int) Math.floor((context.mouseY - area.y) * texture.height / (double) area.h);
+
+        this.pick(x, y);
     }
 
     public void pickGUI(int x, int y)
@@ -107,30 +170,36 @@ public class StencilFormFramebuffer
         this.pick(x * scale, y * scale);
     }
 
+    public void pickScreen(UIContext context)
+    {
+        Texture texture = this.framebuffer.getMainTexture();
+        int x = (int) Math.floor(context.globalX(context.mouseX) * texture.width / (double) context.menu.width);
+        int y = texture.height - 1 - (int) Math.floor(context.globalY(context.mouseY) * texture.height / (double) context.menu.height);
+
+        this.pick(x, y);
+    }
+
     public void pick(int x, int y)
     {
-        try (MemoryStack stack = MemoryStack.stackPush())
+        Texture texture = this.framebuffer.getMainTexture();
+
+        if (x < 0 || y < 0 || x >= texture.width || y >= texture.height)
         {
-            FloatBuffer floats = stack.mallocFloat(4);
+            this.index = 0;
 
-            RenderStates.readPixels(x, y, 1, 1, GlConst.GL_RGBA, GlConst.GL_FLOAT, MemoryUtil.memAddress(floats));
-
-            /* TODO: make other channels work */
-            int r = (int) (floats.get() * 255F);
-            int g = (int) (floats.get() * 255F);
-            int b = (int) (floats.get() * 255F);
-            int a = (int) (floats.get() * 255F);
-
-            this.index = a < 1F ? 0 : r | (g << 8) | (b << 16);
+            return;
         }
+
+        int color = OpenGLTextures.readColor(texture.getTexture(), x, y);
+
+        this.index = color >>> 24 == 255 ? (color >> 16 & 255) | (color & 0xFF00) | (color & 255) << 16 : 0;
     }
 
     public void unbind(StencilMap map)
     {
         this.unbind();
 
-        this.indexMap.clear();
-        this.indexMap.putAll(map.indexMap);
+        this.setMap(map);
     }
 
     public void unbind()

@@ -1,38 +1,35 @@
 package mchorse.bbs_mod.forms.structure;
 
-import com.mojang.blaze3d.vertex.PoseStack;
-import com.mojang.blaze3d.vertex.VertexConsumer;
 import java.lang.reflect.Method;
 import java.lang.reflect.Proxy;
 import java.util.ArrayList;
 import java.util.EnumMap;
 import java.util.List;
 import java.util.Map;
-import java.util.function.Function;
 import java.util.stream.Stream;
 
 import net.fabricmc.api.EnvType;
 import net.fabricmc.api.Environment;
-import net.minecraft.client.renderer.ItemBlockRenderTypes;
-import net.minecraft.client.renderer.rendertype.RenderType;
-import net.minecraft.client.renderer.block.BlockRenderDispatcher;
-import net.minecraft.client.renderer.block.model.BakedQuad;
-import net.minecraft.client.renderer.block.model.ItemOverrides;
-import net.minecraft.client.renderer.block.model.ItemTransforms;
-import net.minecraft.client.renderer.texture.OverlayTexture;
-import net.minecraft.client.resources.model.BakedModel;
-import net.minecraft.client.resources.model.SimpleBakedModel;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.nbt.CompoundTag;
-import net.minecraft.nbt.Tag;
 import net.minecraft.resources.Identifier;
 import net.minecraft.util.RandomSource;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.client.renderer.block.BlockAndTintGetter;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.renderer.block.BlockQuadOutput;
+import net.minecraft.client.renderer.block.ModelBlockRenderer;
+import net.minecraft.client.renderer.block.dispatch.BlockStateModel;
+import net.minecraft.client.renderer.block.dispatch.BlockStateModelPart;
+import net.minecraft.client.renderer.chunk.ChunkSectionLayer;
+import net.minecraft.client.resources.model.geometry.BakedQuad;
+import net.minecraft.client.resources.model.sprite.Material;
+import net.minecraft.core.component.DataComponents;
+import net.minecraft.world.item.component.CustomData;
 import net.minecraft.world.level.block.RenderShape;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.Vec3;
@@ -59,9 +56,6 @@ public final class ChiseledStructureMesher
     private static final Method GET_BLOCK_STATE = apiMethod("mod.chiselsandbits.api.blockinformation.IBlockInformation", "getBlockState");
     private static final Method GENERATE_QUADS = findGenerateQuads();
 
-    private ChiseledStructureMesher()
-    {}
-
     public static boolean isChiseled(BlockState state)
     {
         if (state == null)
@@ -81,15 +75,7 @@ public final class ChiseledStructureMesher
         return path.equals("chiseled") || (path.startsWith("chiseled") && !path.contains("printer"));
     }
 
-    public static boolean tryEmit(
-        BlockState state,
-        BlockPos pos,
-        CompoundTag blockEntityNbt,
-        BlockAndTintGetter world,
-        BlockRenderDispatcher dispatcher,
-        PoseStack matrices,
-        Function<RenderType, VertexConsumer> source,
-        RandomSource random)
+    public static boolean tryEmit(BlockState state, BlockPos pos, CompoundTag blockEntityNbt, BlockAndTintGetter world, ModelBlockRenderer renderer, BlockQuadOutput output)
     {
         if (!isChiseled(state))
         {
@@ -112,19 +98,14 @@ public final class ChiseledStructureMesher
 
         if (stack.isEmpty())
         {
-            System.out.println("[C&B structure] " + pos.toShortString() + " could not build item stack. nbt keys=" + blockEntityNbt.getAllKeys());
+            System.out.println("[C&B structure] " + pos.toShortString() + " could not build item stack. nbt keys=" + blockEntityNbt.keySet());
 
             return false;
         }
 
         Object multiState = createMultiState(stack);
 
-        matrices.pushPose();
-        matrices.translate(pos.getX(), pos.getY(), pos.getZ());
-
-        int faces = emitGreedyMesh(multiState, matrices, source, world, pos, state, dispatcher, random);
-
-        matrices.popPose();
+        int faces = emitGreedyMesh(multiState, output, world, pos, state, renderer);
 
         return faces > 0;
     }
@@ -135,10 +116,10 @@ public final class ChiseledStructureMesher
 
         if (item == Items.AIR)
         {
-            item = BuiltInRegistries.ITEM.get(CHISELED_ITEM);
+            item = BuiltInRegistries.ITEM.getValue(CHISELED_ITEM);
         }
 
-        if (item == Items.AIR)
+        if (item == null || item == Items.AIR)
         {
             return ItemStack.EMPTY;
         }
@@ -152,26 +133,29 @@ public final class ChiseledStructureMesher
 
         ItemStack stack = new ItemStack(item);
 
-        stack.getOrCreateTag().put(CHISELED_DATA, payload);
+        CompoundTag custom = new CompoundTag();
+
+        custom.put(CHISELED_DATA, payload);
+        stack.set(DataComponents.CUSTOM_DATA, CustomData.of(custom));
 
         return stack;
     }
 
     private static CompoundTag payloadFromBlockEntity(CompoundTag nbt)
     {
-        if (nbt.contains("version", Tag.TAG_INT) && nbt.contains("data", Tag.TAG_COMPOUND))
+        if (nbt.getInt("version").isPresent() && nbt.getCompound("data").isPresent())
         {
             CompoundTag payload = new CompoundTag();
 
-            payload.putInt("version", nbt.getInt("version"));
-            payload.put("data", nbt.getCompound("data"));
+            payload.putInt("version", nbt.getIntOr("version", 0));
+            payload.put("data", nbt.getCompoundOrEmpty("data").copy());
 
             return payload;
         }
 
-        if (nbt.contains(CHISELED_DATA, Tag.TAG_COMPOUND))
+        if (nbt.getCompound(CHISELED_DATA).isPresent())
         {
-            return nbt.getCompound(CHISELED_DATA);
+            return nbt.getCompoundOrEmpty(CHISELED_DATA).copy();
         }
 
         CompoundTag payload = nbt.copy();
@@ -204,7 +188,7 @@ public final class ChiseledStructureMesher
         }
     }
 
-    private static int emitGreedyMesh(Object multiState, PoseStack matrices, Function<RenderType, VertexConsumer> source, BlockAndTintGetter world, BlockPos pos, BlockState chiseledState, BlockRenderDispatcher dispatcher, RandomSource random)
+    private static int emitGreedyMesh(Object multiState, BlockQuadOutput output, BlockAndTintGetter world, BlockPos pos, BlockState chiseledState, ModelBlockRenderer renderer)
     {
         if (multiState == null || STREAM == null || GENERATE_QUADS == null)
         {
@@ -245,23 +229,13 @@ public final class ChiseledStructureMesher
                 Vector3f from = (Vector3f) face.getClass().getMethod("lowerLeft").invoke(face);
                 Vector3f to = (Vector3f) face.getClass().getMethod("upperRight").invoke(face);
                 List<BakedQuad> faceQuads = new ArrayList<>();
-                RenderType layer = bitState == null ? RenderType.solid() : ItemBlockRenderTypes.getChunkRenderType(bitState);
+                ChunkSectionLayer layer = layerFor(bitState);
 
                 GENERATE_QUADS.invoke(null, faceQuads, 0L, layer, info, direction, from, to);
 
                 if (!faceQuads.isEmpty())
                 {
-                    dispatcher.getModelRenderer().tesselateBlock(
-                        world,
-                        modelFor(faceQuads),
-                        chiseledState,
-                        pos,
-                        matrices,
-                        source.apply(layer),
-                        true,
-                        random,
-                        0L,
-                        OverlayTexture.NO_OVERLAY);
+                    renderer.tesselateBlock(output, pos.getX(), pos.getY(), pos.getZ(), world, pos, chiseledState, new QuadModel(faceQuads), 0L);
                 }
             }
 
@@ -373,7 +347,7 @@ public final class ChiseledStructureMesher
                 "generateQuads",
                 List.class,
                 long.class,
-                RenderType.class,
+                ChunkSectionLayer.class,
                 information,
                 Direction.class,
                 Vector3f.class,
@@ -425,30 +399,82 @@ public final class ChiseledStructureMesher
         }
     }
 
-    private static BakedModel modelFor(List<BakedQuad> quads)
+    private static ChunkSectionLayer layerFor(BlockState state)
     {
-        Map<Direction, List<BakedQuad>> faces = new EnumMap<>(Direction.class);
-        List<BakedQuad> general = new ArrayList<>();
-
-        for (Direction direction : Direction.values())
+        if (state != null)
         {
-            faces.put(direction, new ArrayList<>());
+            List<BlockStateModelPart> parts = new ArrayList<>();
+
+            Minecraft.getInstance().getModelManager().getBlockStateModelSet().get(state).collectParts(RandomSource.create(0L), parts);
+
+            for (BlockStateModelPart part : parts)
+            {
+                for (Direction face : Direction.values())
+                {
+                    if (!part.getQuads(face).isEmpty())
+                    {
+                        return part.getQuads(face).getFirst().materialInfo().layer();
+                    }
+                }
+
+                if (!part.getQuads(null).isEmpty())
+                {
+                    return part.getQuads(null).getFirst().materialInfo().layer();
+                }
+            }
         }
 
-        for (BakedQuad quad : quads)
-        {
-            Direction face = quad.getDirection();
+        return ChunkSectionLayer.SOLID;
+    }
 
-            if (face == null)
+    private ChiseledStructureMesher()
+    {}
+
+    private static class QuadModel implements BlockStateModel, BlockStateModelPart
+    {
+        private final Map<Direction, List<BakedQuad>> faces = new EnumMap<>(Direction.class);
+        private final Material.Baked material;
+        private final int flags;
+
+        private QuadModel(List<BakedQuad> quads)
+        {
+            this.material = new Material.Baked(quads.getFirst().materialInfo().sprite(), false);
+            this.flags = quads.stream().mapToInt(quad -> quad.materialInfo().flags()).reduce(0, (left, right) -> left | right);
+
+            for (BakedQuad quad : quads)
             {
-                general.add(quad);
-            }
-            else
-            {
-                faces.get(face).add(quad);
+                this.faces.computeIfAbsent(quad.direction(), direction -> new ArrayList<>()).add(quad);
             }
         }
 
-        return new SimpleBakedModel(general, faces, true, true, false, quads.get(0).getSprite(), ItemTransforms.NO_TRANSFORMS, ItemOverrides.EMPTY);
+        @Override
+        public void collectParts(RandomSource random, List<BlockStateModelPart> parts)
+        {
+            parts.add(this);
+        }
+
+        @Override
+        public Material.Baked particleMaterial()
+        {
+            return this.material;
+        }
+
+        @Override
+        public int materialFlags()
+        {
+            return this.flags;
+        }
+
+        @Override
+        public List<BakedQuad> getQuads(Direction direction)
+        {
+            return this.faces.getOrDefault(direction, List.of());
+        }
+
+        @Override
+        public boolean useAmbientOcclusion()
+        {
+            return true;
+        }
     }
 }

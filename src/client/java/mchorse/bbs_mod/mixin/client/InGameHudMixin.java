@@ -1,35 +1,27 @@
 package mchorse.bbs_mod.mixin.client;
 
-import mchorse.bbs_mod.BBSModClient;
-import mchorse.bbs_mod.camera.controller.ICameraController;
-import mchorse.bbs_mod.camera.controller.PlayCameraController;
-import mchorse.bbs_mod.client.BBSRendering;
+import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
+import com.llamalad7.mixinextras.injector.wrapoperation.WrapOperation;
+import mchorse.bbs_mod.client.BBSHudRendering;
+import net.minecraft.client.DeltaTracker;
 import net.minecraft.client.gui.Gui;
-import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
+import net.minecraft.client.gui.Hud;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.injection.At;
-import org.spongepowered.asm.mixin.injection.Inject;
-import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
 @Mixin(Gui.class)
 public class InGameHudMixin
 {
-    @Inject(method = "render", at = @At(value = "HEAD"), cancellable = true)
-    public void render(GuiGraphics drawContext, float tickDelta, CallbackInfo info)
+    @WrapOperation(method = "extractRenderState", at = @At(value = "INVOKE", target = "Lnet/minecraft/client/gui/Hud;extractRenderState(Lnet/minecraft/client/gui/GuiGraphicsExtractor;Lnet/minecraft/client/DeltaTracker;)V"))
+    private void bbs$extractHud(Hud hud, GuiGraphicsExtractor graphics, DeltaTracker delta, Operation<Void> original)
     {
-        ICameraController current = BBSModClient.getCameraController().getCurrent();
-
-        if (current instanceof PlayCameraController)
-        {
-            BBSRendering.onRenderBeforeScreen();
-
-            info.cancel();
-        }
+        BBSHudRendering.extract((GuiGraphicsExtractor target) -> original.call(hud, target, delta));
     }
 
-    @Inject(method = "render", at = @At("TAIL"))
-    public void onRenderEnd(CallbackInfo info)
+    @WrapOperation(method = "extractRenderState", at = @At(value = "INVOKE", target = "Lnet/minecraft/client/gui/Hud;extractDeferredSubtitles()V"))
+    private void bbs$subtitles(Hud hud, Operation<Void> original)
     {
-        BBSRendering.onRenderBeforeScreen();
+        BBSHudRendering.withDimensions(() -> original.call(hud));
     }
 }

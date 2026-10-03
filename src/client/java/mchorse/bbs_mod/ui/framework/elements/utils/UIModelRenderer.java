@@ -1,20 +1,19 @@
 package mchorse.bbs_mod.ui.framework.elements.utils;
 
-import com.mojang.blaze3d.platform.Lighting;
 import com.mojang.blaze3d.systems.RenderSystem;
 import com.mojang.blaze3d.vertex.BufferBuilder;
 import com.mojang.blaze3d.vertex.DefaultVertexFormat;
 import com.mojang.blaze3d.vertex.PoseStack;
-import com.mojang.blaze3d.vertex.Tesselator;
-import com.mojang.renderpearl.api.vertex.VertexFormat;
 import com.mojang.renderpearl.api.pipeline.PrimitiveTopology;
-import com.mojang.blaze3d.vertex.VertexSorting;
 import mchorse.bbs_mod.BBSModClient;
 import mchorse.bbs_mod.camera.Camera;
 import mchorse.bbs_mod.forms.entities.IEntity;
 import mchorse.bbs_mod.forms.entities.StubEntity;
+import mchorse.bbs_mod.client.BBSShaders;
 import mchorse.bbs_mod.graphics.Draw;
-import mchorse.bbs_mod.graphics.RenderStates;
+import mchorse.bbs_mod.graphics.BBSRenderContext;
+import mchorse.bbs_mod.graphics.gui.BBSGuiRenderState;
+import com.mojang.renderpearl.api.GpuFormat;
 import mchorse.bbs_mod.graphics.window.Window;
 import mchorse.bbs_mod.ui.framework.UIContext;
 import mchorse.bbs_mod.ui.framework.elements.UIElement;
@@ -22,7 +21,6 @@ import mchorse.bbs_mod.utils.Factor;
 import mchorse.bbs_mod.utils.MathUtils;
 import mchorse.bbs_mod.utils.MatrixStackUtils;
 import net.minecraft.client.Minecraft;
-import net.minecraft.client.renderer.GameRenderer;
 import org.joml.Intersectiond;
 import org.joml.Matrix3d;
 import org.joml.Matrix3f;
@@ -207,51 +205,43 @@ public abstract class UIModelRenderer extends UIElement
      */
     private void renderModel(UIContext context)
     {
-        RenderStates.depthLequal();
+        if (this.area.w <= 0 || this.area.h <= 0)
+        {
+            return;
+        }
 
         this.setupPosition();
         this.setupViewport(context);
 
-        PoseStack stack = context.render.batcher.getContext().pose();
+        PoseStack stack = context.batcher.getPoseStack();
 
-        /* Cache the global stuff */
-        MatrixStackUtils.cacheMatrices();
-
-        RenderSystem.setProjectionMatrix(this.camera.projection, VertexSorting.ORTHOGRAPHIC_Z);
-        RenderSystem.setInverseViewRotationMatrix(new Matrix3f(this.camera.view).invert());
-
-        /* Rendering begins... */
         stack.pushPose();
-        /* UIScrollView.shiftY() translates this stack. Drop that so the camera stays put. */
-        stack.setIdentity();
-        MatrixStackUtils.multiply(stack, this.camera.view);
-        stack.translate(-this.camera.position.x, -this.camera.position.y, -this.camera.position.z);
-        MatrixStackUtils.multiply(stack, this.transform);
 
-        RenderSystem.setupLevelDiffuseLighting(
-            new Vector3f(0, 0.85F, -1).normalize(),
-            new Vector3f(0, 0.85F, 1).normalize(),
-            this.camera.view
-        );
-
-        if (this.grid)
+        try (BBSRenderContext render = new BBSRenderContext(this.camera.projection, new Matrix4f(), GpuFormat.RGBA8_UNORM, true))
         {
-            this.renderGrid(context);
+            stack.setIdentity();
+            MatrixStackUtils.multiply(stack, this.camera.view);
+            stack.translate(-this.camera.position.x, -this.camera.position.y, -this.camera.position.z);
+            MatrixStackUtils.multiply(stack, this.transform);
+            render.setInverseViewRotation(new Matrix3f(this.camera.view).invert());
+            render.setLights(new Vector3f(0F, 0.85F, -1F).normalize().mulDirection(this.camera.view), new Vector3f(0F, 0.85F, 1F).normalize().mulDirection(this.camera.view));
+
+            if (this.grid)
+            {
+                this.renderGrid(context);
+            }
+
+            this.renderUserModel(context);
+
+            int x = context.globalX(this.area.x);
+            int y = context.globalY(this.area.y);
+
+            context.batcher.getContext().guiRenderState.addPicturesInPictureState(new BBSGuiRenderState(render.snapshot(), x, y, x + this.area.w, y + this.area.h, context.batcher.getContext().scissorStack.peek()));
         }
-
-        this.renderUserModel(context);
-
-        Lighting.setupForFlatItems();
-
-        stack.popPose();
-
-        /* Return back to orthographic projection */
-        Minecraft mc = Minecraft.getInstance();
-
-        RenderSystem.viewport(0, 0, mc.getWindow().getWidth(), mc.getWindow().getHeight());
-        MatrixStackUtils.restoreMatrices();
-
-        RenderStates.depthAlways();
+        finally
+        {
+            stack.popPose();
+        }
 
         this.processInputs(context);
     }
@@ -320,21 +310,7 @@ public abstract class UIModelRenderer extends UIElement
 
     protected void setupViewport(UIContext context)
     {
-        RenderStates.clearDepth();
-
-        Minecraft mc = Minecraft.getInstance();
-
-        float rx = (float) Math.round(mc.getWindow().getScreenWidth() / (double) context.menu.width);
-        float ry = (float) Math.round(mc.getWindow().getScreenHeight() / (double) context.menu.height);
-        float size = BBSModClient.getOriginalFramebufferScale();
-
-        int vx = (int) (context.globalX(this.area.x) * rx);
-        int vy = (int) (mc.getWindow().getScreenHeight() - (context.globalY(this.area.y) + this.area.h) * ry);
-        int vw = (int) (this.area.w * rx);
-        int vh = (int) (this.area.h * ry);
-
-        RenderSystem.viewport((int) (vx * size), (int) (vy * size), (int) (vw * size), (int) (vh * size));
-        this.camera.updatePerspectiveProjection(vw, vh);
+        this.camera.updatePerspectiveProjection(Math.max(1, this.area.w), Math.max(1, this.area.h), RenderSystem.getDevice().getDeviceInfo().isZZeroToOne());
         this.camera.updateView();
     }
 
@@ -350,10 +326,10 @@ public abstract class UIModelRenderer extends UIElement
     protected void renderGrid(UIContext context)
     {
         Matrix4f matrix4f = context.batcher.getMatrix();
-        BufferBuilder builder = Tesselator.getInstance().getBuilder();
+        BBSRenderContext render = BBSRenderContext.current();
+        BufferBuilder builder = render.begin(PrimitiveTopology.DEBUG_LINES, DefaultVertexFormat.POSITION_COLOR);
 
-        RenderSystem.setShader(GameRenderer::getPositionColorShader);
-        builder.begin(PrimitiveTopology.DEBUG_LINES, DefaultVertexFormat.POSITION_COLOR);
+        render.setShader(BBSShaders.getColor());
 
         for (int x = 0; x <= 10; x ++)
         {

@@ -3,36 +3,53 @@ package mchorse.bbs_mod.client.renderer.item;
 import mchorse.bbs_mod.data.DataStorageUtils;
 import mchorse.bbs_mod.data.types.MapType;
 import mchorse.bbs_mod.utils.ItemDataUtils;
-import com.mojang.blaze3d.systems.RenderSystem;
-import com.mojang.blaze3d.vertex.PoseStack;
 import mchorse.bbs_mod.BBSMod;
 import mchorse.bbs_mod.blocks.entities.ModelBlockEntity;
 import mchorse.bbs_mod.blocks.entities.ModelProperties;
-import mchorse.bbs_mod.forms.FormUtilsClient;
 import mchorse.bbs_mod.forms.entities.IEntity;
 import mchorse.bbs_mod.forms.entities.StubEntity;
 import mchorse.bbs_mod.forms.forms.Form;
-import mchorse.bbs_mod.forms.renderers.FormRenderType;
-import mchorse.bbs_mod.forms.renderers.FormRenderingContext;
-import mchorse.bbs_mod.utils.MatrixStackUtils;
 import mchorse.bbs_mod.utils.pose.Transform;
-import net.fabricmc.fabric.api.client.rendering.v1.BuiltinItemRendererRegistry;
 import net.minecraft.client.Minecraft;
-import net.minecraft.client.renderer.MultiBufferSource;
+import net.minecraft.client.multiplayer.ClientLevel;
+import net.minecraft.core.component.DataComponents;
 import net.minecraft.core.BlockPos;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.world.item.ItemDisplayContext;
 import net.minecraft.world.item.ItemStack;
-import java.util.HashMap;
+import net.minecraft.world.item.component.TypedEntityData;
+import net.minecraft.world.level.block.entity.BlockEntityType;
+import java.util.IdentityHashMap;
 import java.util.Iterator;
 import java.util.Map;
+import java.util.Objects;
 
-public class ModelBlockItemRenderer implements BuiltinItemRendererRegistry.DynamicItemRenderer
+public class ModelBlockItemRenderer extends FormItemRenderer
 {
-    private Map<ItemStack, Item> map = new HashMap<>();
+    private final Map<ItemStack, Item> map = new IdentityHashMap<>();
+    private ClientLevel level;
+
+    public void clear()
+    {
+        this.map.clear();
+        this.level = null;
+    }
+
+    private void checkLevel()
+    {
+        ClientLevel level = Minecraft.getInstance().level;
+
+        if (this.level != level)
+        {
+            this.clear();
+            this.level = level;
+        }
+    }
 
     public void update()
     {
+        this.checkLevel();
+
         Iterator<Item> it = this.map.values().iterator();
 
         while (it.hasNext())
@@ -42,6 +59,7 @@ public class ModelBlockItemRenderer implements BuiltinItemRendererRegistry.Dynam
             if (item.expiration <= 0)
             {
                 it.remove();
+                continue;
             }
 
             item.expiration -= 1;
@@ -51,34 +69,21 @@ public class ModelBlockItemRenderer implements BuiltinItemRendererRegistry.Dynam
     }
 
     @Override
-    public void render(ItemStack stack, ItemDisplayContext mode, PoseStack matrices, MultiBufferSource vertexConsumers, int light, int overlay)
+    public State extract(ItemStack stack, ItemDisplayContext mode)
     {
         Item item = this.get(stack);
 
-        if (item != null)
+        if (item == null)
         {
-            ModelProperties properties = item.entity.getProperties();
-            Form form = properties.getForm(mode);
-
-            if (form != null)
-            {
-                item.expiration = 20;
-
-                Transform transform = properties.getTransform(mode);
-
-                matrices.pushPose();
-                matrices.translate(0.5F, 0F, 0.5F);
-                MatrixStackUtils.applyTransform(matrices, transform);
-
-                RenderSystem.enableDepthTest();
-                FormUtilsClient.render(form, new FormRenderingContext()
-                    .set(FormRenderType.fromModelMode(mode), item.formEntity, matrices, light, overlay, Minecraft.getInstance().getDeltaTracker().getGameTimeDeltaPartialTick(false))
-                    .camera(Minecraft.getInstance().gameRenderer.mainCamera()));
-                RenderSystem.disableDepthTest();
-
-                matrices.popPose();
-            }
+            return null;
         }
+
+        ModelProperties properties = item.entity.getProperties();
+        Form form = properties.getForm(mode);
+
+        item.expiration = 20;
+
+        return form == null ? null : new State(form, item.formEntity, properties.getTransform(mode), mode, Minecraft.getInstance().getDeltaTracker().getGameTimeDeltaPartialTick(false));
     }
 
     public Item get(ItemStack stack)
@@ -88,30 +93,34 @@ public class ModelBlockItemRenderer implements BuiltinItemRendererRegistry.Dynam
             return null;
         }
 
-        if (this.map.containsKey(stack))
+        this.checkLevel();
+
+        TypedEntityData<BlockEntityType<?>> data = stack.get(DataComponents.BLOCK_ENTITY_DATA);
+        Item item = this.map.get(stack);
+
+        if (item == null || !Objects.equals(item.data, data))
         {
-            return this.map.get(stack);
+            CompoundTag nbt = ItemDataUtils.getModelData(stack);
+            ModelBlockEntity entity = new ModelBlockEntity(BlockPos.ZERO, BBSMod.MODEL_BLOCK.defaultBlockState());
+
+            entity.getProperties().fromData((MapType) DataStorageUtils.fromNbt(nbt.getCompoundOrEmpty("Properties")));
+            item = new Item(entity, data);
+            this.map.put(stack, item);
         }
-
-        CompoundTag nbt = ItemDataUtils.getModelData(stack);
-        ModelBlockEntity entity = new ModelBlockEntity(BlockPos.ZERO, BBSMod.MODEL_BLOCK.defaultBlockState());
-        Item item = new Item(entity);
-
-        this.map.put(stack, item);
-
-        entity.getProperties().fromData((MapType) DataStorageUtils.fromNbt(nbt.getCompoundOrEmpty("Properties")));
 
         return item;
     }
 
     public static class Item
     {
+        private final TypedEntityData<BlockEntityType<?>> data;
         public ModelBlockEntity entity;
         public IEntity formEntity;
         public int expiration = 20;
 
-        public Item(ModelBlockEntity entity)
+        public Item(ModelBlockEntity entity, TypedEntityData<BlockEntityType<?>> data)
         {
+            this.data = data;
             this.entity = entity;
             this.formEntity = new StubEntity(Minecraft.getInstance().level);
         }

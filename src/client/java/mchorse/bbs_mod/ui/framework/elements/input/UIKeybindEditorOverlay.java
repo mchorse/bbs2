@@ -114,7 +114,7 @@ public class UIKeybindEditorOverlay extends UIElement
      */
     private void renderCombo(UIContext context, String combo, int cx, int y, int color)
     {
-        PoseStack matrices = context.batcher.getContext().pose();
+        PoseStack matrices = context.batcher.getPoseStack();
         int width = context.batcher.getFont().getWidth(combo);
 
         matrices.pushPose();

@@ -1,6 +1,8 @@
 package mchorse.bbs_mod.forms.renderers;
 
-import com.mojang.blaze3d.systems.RenderSystem;
+import mchorse.bbs_mod.graphics.BBSRenderContext;
+import mchorse.bbs_mod.graphics.RenderState;
+import com.mojang.renderpearl.api.pipeline.BlendFunction;
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.math.Axis;
 import mchorse.bbs_mod.BBSModClient;
@@ -44,11 +46,13 @@ import mchorse.bbs_mod.utils.StringUtils;
 import mchorse.bbs_mod.utils.colors.Color;
 import mchorse.bbs_mod.utils.joml.Vectors;
 import mchorse.bbs_mod.utils.pose.Pose;
+import mchorse.bbs_mod.utils.pose.Transform;
+import org.joml.Quaternionf;
+import java.util.IdentityHashMap;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.player.AbstractClientPlayer;
-import net.minecraft.client.renderer.GameRenderer;
 import net.minecraft.util.LightCoordsUtil;
-import net.minecraft.client.renderer.ShaderInstance;
+import mchorse.bbs_mod.graphics.shader.BBSShader;
 import net.minecraft.client.renderer.texture.OverlayTexture;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.entity.EquipmentSlot;
@@ -225,7 +229,7 @@ public class ModelFormRenderer extends FormRenderer<ModelForm> implements ITicka
 
         if (this.animator != null && model != null)
         {
-            PoseStack stack = context.batcher.getContext().pose();
+            PoseStack stack = context.batcher.getPoseStack();
 
             stack.pushPose();
 
@@ -248,11 +252,9 @@ public class ModelFormRenderer extends FormRenderer<ModelForm> implements ITicka
             stack.scale(scale, scale, scale);
 
             BBSModClient.getTextures().bindTexture(texture);
-            RenderStates.depthLequal();
+            RenderStates.depthCloserOrEqual();
 
-            Supplier<ShaderInstance> mainShader = BBSRendering.isIrisWorldShadersEnabled() || !model.isVAORendered()
-                ? GameRenderer::getRendertypeEntityTranslucentCullShader
-                : BBSShaders::getModel;
+            Supplier<BBSShader> mainShader = BBSShaders::getModel;
 
             boolean additive = this.form.additiveColor.get();
             this.renderModel(this.entity, mainShader, stack, model, LightCoordsUtil.pack(15, 15), OverlayTexture.NO_OVERLAY, contextColor, formColor, additive, true, null, context.getTransition(), null);
@@ -273,12 +275,12 @@ public class ModelFormRenderer extends FormRenderer<ModelForm> implements ITicka
         }
     }
 
-    private void renderModel(IEntity target, Supplier<ShaderInstance> program, PoseStack stack, ModelInstance model, int light, int overlay, Color contextColor, Color formColor, boolean additive, boolean ui, StencilMap stencilMap, float transition, PoseStack world)
+    private void renderModel(IEntity target, Supplier<BBSShader> program, PoseStack stack, ModelInstance model, int light, int overlay, Color contextColor, Color formColor, boolean additive, boolean ui, StencilMap stencilMap, float transition, PoseStack world)
     {
         this.renderModel(target, program, stack, model, light, overlay, contextColor, formColor, additive, ui, stencilMap, transition, world, null);
     }
 
-    private void renderModel(IEntity target, Supplier<ShaderInstance> program, PoseStack stack, ModelInstance model, int light, int overlay, Color contextColor, Color formColor, boolean additive, boolean ui, StencilMap stencilMap, float transition, PoseStack world, IModelRenderPass pass)
+    private void renderModel(IEntity target, Supplier<BBSShader> program, PoseStack stack, ModelInstance model, int light, int overlay, Color contextColor, Color formColor, boolean additive, boolean ui, StencilMap stencilMap, float transition, PoseStack world, IModelRenderPass pass)
     {
         this.ikAppliedThisRender = false;
         this.physicsAppliedThisRender = false;
@@ -288,109 +290,100 @@ public class ModelFormRenderer extends FormRenderer<ModelForm> implements ITicka
         FormColorBlend.BlendMode blendMode = additive ? FormColorBlend.BlendMode.BRIGHTEN : FormColorBlend.BlendMode.MULTIPLY;
         FormColorBlend.blend(finalColor, formColor, blendMode);
 
-        if (!model.config.culling.get())
+        try (RenderState state = new RenderState())
         {
-            RenderSystem.disableCull();
-        }
-
-        if (pass == null || pass.getShader() == null)
-        {
-            RenderSystem.enableBlend();
-            RenderSystem.defaultBlendFunc();
-        }
-        GameRenderer gameRenderer = Minecraft.getInstance().gameRenderer;
-
-        gameRenderer.lightTexture().turnOnLightLayer();
-        gameRenderer.overlayTexture().setupOverlayColor();
-
-        PoseStack newStack = new PoseStack();
-
-        MatrixStackUtils.multiply(newStack, stack.last().pose());
-        newStack.last().normal().set(stack.last().normal());
-
-        if (ui)
-        {
-            newStack.last().normal().getScale(Vectors.EMPTY_3F);
-            newStack.last().normal().scale(1F / Vectors.EMPTY_3F.x, -1F / Vectors.EMPTY_3F.y, 1F / Vectors.EMPTY_3F.z);
-        }
-
-        Matrix4f baseTransform = ui ? null : new Matrix4f((world != null ? world : stack).last().pose());
-
-        this.applyIKOnce(model, baseTransform);
-        this.applyPhysicsOnce(target, model, transition, baseTransform);
-        this.applyConstraintsOnce(model);
-
-        /* Default texture for materials without their own: the form's texture override, else the
-         * model's default. Per-material textures (folder defaults now, animation tracks later)
-         * layer on top via the resolver. */
-        Link defaultTexture = this.form.texture.get();
-
-        if (defaultTexture == null)
-        {
-            defaultTexture = model.getTexture();
-        }
-
-        final Link resolvedDefault = defaultTexture;
-
-        /* A model with at most one material ignores the material system entirely: a single texture
-         * (form.texture, else the model's base texture) covers the whole model, regardless of any
-         * per-material folder/Kd default, editor pick, or animation track. Only with multiple materials
-         * is the Default ambiguous - it's hidden in the editor then and must not affect them here either,
-         * so they fall back to the model base texture. */
-        final boolean ignoreMaterials = model.materials.size() <= 1;
-        final Link materialFallback = ignoreMaterials ? resolvedDefault : model.getTexture();
-        model.setPhantomGroupsVisible(false);
-
-        model.render(newStack, program, finalColor, light, overlay, stencilMap, this.form.shapeKeys.get(), (material) ->
-        {
-            if (ignoreMaterials)
+            if (!model.config.culling.get())
             {
-                return resolvedDefault;
+                BBSRenderContext.current().setCull(false);
             }
 
-            /* Resolution order: animation state override > the per-material texture property
-             * (its animated track's value at the playhead, else the editor-picked static one)
-             * > the material's loaded default (folder/Kd) > the model base texture. */
-            Link override = this.form.materialTextureOverrides.get(material);
-
-            if (override != null)
+            if (pass == null || pass.getShader() == null)
             {
-                return override;
+                BBSRenderContext.current().setBlend(BlendFunction.TRANSLUCENT);
             }
 
-            Link picked = this.form.materialTextures.getLink(material);
 
-            if (picked != null)
+            PoseStack newStack = new PoseStack();
+
+            MatrixStackUtils.multiply(newStack, stack.last().pose());
+            newStack.last().normal().set(stack.last().normal());
+
+            if (ui)
             {
-                return picked;
+                newStack.last().normal().getScale(Vectors.EMPTY_3F);
+                newStack.last().normal().scale(1F / Vectors.EMPTY_3F.x, -1F / Vectors.EMPTY_3F.y, 1F / Vectors.EMPTY_3F.z);
             }
 
-            return model.getMaterialTexture(material, materialFallback);
-        }, pass);
+            Matrix4f baseTransform = ui ? null : new Matrix4f((world != null ? world : stack).last().pose());
 
-        /* Before the IK wires: phantoms are depth-tested geometry, the wires draw on top. */
-        if (pass == null && stencilMap == null && !this.renderingArm && ModelIKDebug.enabled)
-        {
-            ModelIKPhantoms.render(newStack, model);
-        }
+            this.applyIKOnce(model, baseTransform);
+            this.applyPhysicsOnce(target, model, transition, baseTransform);
+            this.applyConstraintsOnce(model);
 
-        if (pass == null && stencilMap == null && !this.renderingArm && ModelIKDebug.enabled && this.form != null && this.form.ik.get() instanceof MapType ikMap)
-        {
-            ModelIKDebug.render(newStack, model.model, ikMap, "");
-        }
+            /* Default texture for materials without their own: the form's texture override, else the
+             * model's default. Per-material textures (folder defaults now, animation tracks later)
+             * layer on top via the resolver. */
+            Link defaultTexture = this.form.texture.get();
 
-        if (pass == null && stencilMap == null && !this.renderingArm && ModelPhysicsDebug.enabled && this.form != null && this.form.physics.get() instanceof MapType physicsMap)
-        {
-            ModelPhysicsDebug.render(newStack, model.model, physicsMap, target.getAge(), "");
-        }
+            if (defaultTexture == null)
+            {
+                defaultTexture = model.getTexture();
+            }
 
-        gameRenderer.lightTexture().turnOffLightLayer();
-        gameRenderer.overlayTexture().teardownOverlayColor();
-        RenderSystem.disableBlend();
+            final Link resolvedDefault = defaultTexture;
 
-        if (!model.config.culling.get())
-        {
-            RenderSystem.enableCull();
+            /* A model with at most one material ignores the material system entirely: a single texture
+             * (form.texture, else the model's base texture) covers the whole model, regardless of any
+             * per-material folder/Kd default, editor pick, or animation track. Only with multiple materials
+             * is the Default ambiguous - it's hidden in the editor then and must not affect them here either,
+             * so they fall back to the model base texture. */
+            final boolean ignoreMaterials = model.materials.size() <= 1;
+            final Link materialFallback = ignoreMaterials ? resolvedDefault : model.getTexture();
+            model.setPhantomGroupsVisible(false);
+
+            model.render(newStack, program, finalColor, light, overlay, stencilMap, this.form.shapeKeys.get(), (material) ->
+            {
+                if (ignoreMaterials)
+                {
+                    return resolvedDefault;
+                }
+
+                /* Resolution order: animation state override > the per-material texture property
+                 * (its animated track's value at the playhead, else the editor-picked static one)
+                 * > the material's loaded default (folder/Kd) > the model base texture. */
+                Link override = this.form.materialTextureOverrides.get(material);
+
+                if (override != null)
+                {
+                    return override;
+                }
+
+                Link picked = this.form.materialTextures.getLink(material);
+
+                if (picked != null)
+                {
+                    return picked;
+                }
+
+                return model.getMaterialTexture(material, materialFallback);
+            }, pass);
+
+            /* Before the IK wires: phantoms are depth-tested geometry, the wires draw on top. */
+            if (pass == null && stencilMap == null && !this.renderingArm && ModelIKDebug.enabled)
+            {
+                ModelIKPhantoms.render(newStack, model);
+            }
+
+            if (pass == null && stencilMap == null && !this.renderingArm && ModelIKDebug.enabled && this.form != null && this.form.ik.get() instanceof MapType ikMap)
+            {
+                ModelIKDebug.render(newStack, model.model, ikMap, "");
+            }
+
+            if (pass == null && stencilMap == null && !this.renderingArm && ModelPhysicsDebug.enabled && this.form != null && this.form.physics.get() instanceof MapType physicsMap)
+            {
+                ModelPhysicsDebug.render(newStack, model.model, physicsMap, target.getAge(), "");
+            }
+
         }
 
         /* Render items */
@@ -492,79 +485,80 @@ public class ModelFormRenderer extends FormRenderer<ModelForm> implements ITicka
     {
         ModelInstance model = this.getModel();
 
-        if (this.animator != null && model != null)
+        if (this.animator == null || model == null)
         {
-            ArmorSlot slot = hand == InteractionHand.MAIN_HAND ? model.config.fpMain.get() : model.config.fpOffhand.get();
+            return super.renderArm(matrices, light, player, hand);
+        }
 
-            if (slot == null)
+        ArmorSlot slot = hand == InteractionHand.MAIN_HAND ? model.config.fpMain.get() : model.config.fpOffhand.get();
+
+        if (slot == null)
+        {
+            return false;
+        }
+
+        Link link = this.form.texture.get();
+        Link texture = link == null ? model.getTexture() : link;
+        Map<ModelGroup, ArmGroupState> groups = new IdentityHashMap<>();
+        MatrixCache previousBones = this.bones;
+        boolean previousArm = this.renderingArm;
+
+        for (ModelGroup group : model.getModel().getAllGroups())
+        {
+            groups.put(group, new ArmGroupState(group.visible, group.lighting, group.color.copy(), group.current.copy(), group.orient == null ? null : new Quaternionf(group.orient), group.posOffset == null ? null : new Vector3f(group.posOffset)));
+        }
+
+        matrices.pushPose();
+
+        try (RenderState state = new RenderState())
+        {
+            this.bones = new MatrixCache();
+            this.renderingArm = true;
+            model.model.resetPose();
+
+            for (ModelGroup group : groups.keySet())
             {
-                return false;
-            }
+                group.visible = false;
 
-            Link link = this.form.texture.get();
-            Link texture = link == null ? model.getTexture() : link;
-            Color contextColor = Color.white();
-            Color formColor = this.form.color.get();
-
-            for (ModelGroup group : model.getModel().getAllGroups())
-            {
-                ModelGroup g = group;
-                boolean visible = false;
-
-                while (g != null)
+                for (ModelGroup parent = group; parent != null; parent = parent.parent)
                 {
-                    if (g.id.equals(slot.group))
+                    if (parent.id.equals(slot.group))
                     {
-                        visible = true;
+                        group.visible = true;
 
                         break;
                     }
-
-                    g = g.parent;
                 }
-
-                group.visible = visible;
             }
 
-            model.model.resetPose();
-
-            matrices.pushPose();
             matrices.rotate(Axis.YP.rotation(MathUtils.PI));
             MatrixStackUtils.applyTransform(matrices, slot.transform);
-
             BBSModClient.getTextures().bindTexture(texture);
-
-            Supplier<ShaderInstance> mainShader = BBSRendering.isIrisWorldShadersEnabled() || !model.isVAORendered()
-                ? GameRenderer::getRendertypeEntityTranslucentCullShader
-                : BBSShaders::getModel;
-
-            RenderSystem.enableDepthTest();
-            RenderSystem.enableBlend();
-
-            boolean additive = this.form.additiveColor.get();
-
-            this.renderingArm = true;
-
-            try
-            {
-                this.renderModel(this.entity, mainShader, matrices, model, light, OverlayTexture.NO_OVERLAY, contextColor, formColor, additive, false, null, 0F, null);
-            }
-            finally
-            {
-                this.renderingArm = false;
-            }
-
-            for (ModelGroup group : model.getModel().getAllGroups())
-            {
-                group.visible = true;
-            }
-
-            matrices.popPose();
+            BBSRenderContext.current().setDepthTest(true);
+            BBSRenderContext.current().setBlend(BlendFunction.TRANSLUCENT);
+            this.renderModel(this.entity, BBSShaders::getModel, matrices, model, light, OverlayTexture.NO_OVERLAY, Color.white(), this.form.color.get(), this.form.additiveColor.get(), false, null, 0F, null);
 
             return true;
         }
+        finally
+        {
+            this.renderingArm = previousArm;
+            this.bones = previousBones;
+            matrices.popPose();
 
-        return super.renderArm(matrices, light, player, hand);
+            for (Map.Entry<ModelGroup, ArmGroupState> entry : groups.entrySet())
+            {
+                ModelGroup group = entry.getKey();
+                ArmGroupState saved = entry.getValue();
+
+                group.visible = saved.visible();
+                group.lighting = saved.lighting();
+                group.color.copy(saved.color());
+                group.current.copy(saved.transform());
+                group.orient = saved.orient();
+                group.posOffset = saved.offset();
+            }
+        }
     }
 
     @Override
@@ -601,10 +595,8 @@ public class ModelFormRenderer extends FormRenderer<ModelForm> implements ITicka
 
             BBSModClient.getTextures().bindTexture(texture);
 
-            Supplier<ShaderInstance> mainShader = BBSRendering.isIrisWorldShadersEnabled() || !model.isVAORendered()
-                ? GameRenderer::getRendertypeEntityTranslucentCullShader
-                : BBSShaders::getModel;
-            Supplier<ShaderInstance> shader = this.getShader(context, mainShader, BBSShaders::getPickerModelsProgram);
+            Supplier<BBSShader> mainShader = BBSShaders::getModel;
+            Supplier<BBSShader> shader = this.getShader(context, mainShader, BBSShaders::getPickerModelsProgram);
 
             this.renderModel(context.entity, shader, context.stack, model, context.light, context.overlay, contextColor, formColor, additive, false, context.stencilMap, context.getTransition(), context.world, context.modelPass);
         }
@@ -875,4 +867,6 @@ public class ModelFormRenderer extends FormRenderer<ModelForm> implements ITicka
             this.animator.update(entity);
         }
     }
+    private record ArmGroupState(boolean visible, float lighting, Color color, Transform transform, Quaternionf orient, Vector3f offset)
+    {}
 }

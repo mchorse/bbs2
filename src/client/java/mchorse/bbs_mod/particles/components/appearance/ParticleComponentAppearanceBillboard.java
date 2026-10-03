@@ -17,7 +17,6 @@ import mchorse.bbs_mod.utils.MathUtils;
 import mchorse.bbs_mod.utils.interps.Lerps;
 import mchorse.bbs_mod.utils.joml.Matrices;
 import mchorse.bbs_mod.utils.joml.Vectors;
-import net.minecraft.client.renderer.LevelRenderer;
 import net.minecraft.util.LightCoordsUtil;
 import net.minecraft.core.BlockPos;
 import org.joml.Matrix4f;
@@ -647,7 +646,7 @@ public class ParticleComponentAppearanceBillboard extends ParticleComponentBase 
         {
             Vector3d pos = particle.getGlobalPosition(emitter);
             BlockPos blockPos = new BlockPos((int) pos.x, (int) pos.y, (int) pos.z);
-            int lightLevel = LevelRenderer.getLightColor(emitter.world, blockPos);
+            int lightLevel = LightCoordsUtil.getLightCoords(emitter.world, blockPos);
 
             this.light = lightLevel;
         }

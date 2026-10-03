@@ -22,7 +22,7 @@ import java.util.Map;
 public class ClientPlayerEntityFilmSneakMixin
 {
     @Unique
-    private static Boolean getFilmSneaking(int entityId)
+    private static Boolean getFilmSneaking(LocalPlayer player)
     {
         Films films = BBSModClient.getFilms();
 
@@ -36,7 +36,7 @@ public class ClientPlayerEntityFilmSneakMixin
             BaseFilmController controller = films.getController(filmId);
             Map<String, Integer> actors = controller == null ? null : controller.getActors();
 
-            if (actors == null || !actors.containsValue(entityId))
+            if (actors == null)
             {
                 continue;
             }
@@ -48,7 +48,7 @@ public class ClientPlayerEntityFilmSneakMixin
                 Replay replay = replays.get(i);
                 Integer actorId = actors.get(replay.getId());
 
-                if (actorId != null && actorId == entityId && i != controller.exception)
+                if (actorId != null && i != controller.exception && player.level().getEntity(actorId) == player)
                 {
                     int tick = replay.getTick(controller.getTick());
 
@@ -63,7 +63,7 @@ public class ClientPlayerEntityFilmSneakMixin
     @Inject(method = "isShiftKeyDown", at = @At("HEAD"), cancellable = true)
     private void bbsFilmIsSneaking(CallbackInfoReturnable<Boolean> info)
     {
-        Boolean sneaking = getFilmSneaking(((LocalPlayer) (Object) this).getId());
+        Boolean sneaking = getFilmSneaking((LocalPlayer) (Object) this);
 
         if (sneaking != null)
         {

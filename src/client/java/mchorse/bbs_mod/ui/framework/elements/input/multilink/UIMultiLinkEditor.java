@@ -1,7 +1,6 @@
 package mchorse.bbs_mod.ui.framework.elements.input.multilink;
 
-import com.mojang.blaze3d.shaders.Uniform;
-import com.mojang.blaze3d.systems.RenderSystem;
+import mchorse.bbs_mod.graphics.shader.BBSUniform;
 import mchorse.bbs_mod.BBSModClient;
 import mchorse.bbs_mod.client.BBSShaders;
 import mchorse.bbs_mod.graphics.texture.Texture;
@@ -19,8 +18,7 @@ import mchorse.bbs_mod.ui.utils.icons.Icons;
 import mchorse.bbs_mod.utils.Direction;
 import mchorse.bbs_mod.utils.colors.Colors;
 import mchorse.bbs_mod.utils.resources.FilteredLink;
-import net.minecraft.client.renderer.GameRenderer;
-import net.minecraft.client.renderer.ShaderInstance;
+import mchorse.bbs_mod.graphics.shader.BBSShader;
 
 public class UIMultiLinkEditor extends UICanvasEditor
 {
@@ -235,24 +233,24 @@ public class UIMultiLinkEditor extends UICanvasEditor
                     context.batcher.box(area.x, area.y, area.ex(), area.ey(), Colors.setA(Colors.RED, 0.25F));
                 }
 
-                ShaderInstance shader = GameRenderer.getPositionTexColorShader();
+                BBSShader shader = BBSShaders.getTexture();
 
                 if (needsMultLinkShader)
                 {
                     shader = BBSShaders.getMultilinkProgram();
 
-                    Uniform size = shader.getUniform("Size");
-                    Uniform filters = shader.getUniform("Filters");
+                    BBSUniform size = shader.getUniform("Size");
+                    BBSUniform filters = shader.getUniform("Filters");
 
                     size.set((float) ow, (float) oh);
-                    filters.setMat2x2((float) child.pixelate, child.erase ? 1F : 0F, 0F, 0F);
+                    filters.set((float) child.pixelate, child.erase ? 1F : 0F, 0F, 0F);
                 }
 
-                RenderSystem.setShaderTexture(3, context.render.getTextures().getTexture(Icons.ATLAS).id);
+                context.batcher.setTexture(3, context.render.getTextures().getTexture(Icons.ATLAS));
 
-                final ShaderInstance finalProgram = shader;
+                final BBSShader finalProgram = shader;
 
-                context.batcher.texturedBox(() -> finalProgram, texture.id, child.color, area.x, area.y, area.w, area.h, 0, 0, texture.width, texture.height, texture.width, texture.height);
+                context.batcher.texturedBox(() -> finalProgram, texture, child.color, area.x, area.y, area.w, area.h, 0, 0, texture.width, texture.height, texture.width, texture.height);
             }
         }
     }

@@ -1,31 +1,30 @@
 package mchorse.bbs_mod.forms.renderers;
 
-import com.mojang.blaze3d.systems.RenderSystem;
 import com.mojang.blaze3d.vertex.BufferBuilder;
 import com.mojang.blaze3d.vertex.DefaultVertexFormat;
 import com.mojang.blaze3d.vertex.PoseStack;
-import com.mojang.blaze3d.vertex.Tesselator;
-import com.mojang.renderpearl.api.vertex.VertexFormat;
 import com.mojang.renderpearl.api.pipeline.PrimitiveTopology;
 import mchorse.bbs_mod.client.BBSShaders;
-import mchorse.bbs_mod.forms.CustomVertexConsumerProvider;
-import mchorse.bbs_mod.forms.FormUtilsClient;
 import mchorse.bbs_mod.forms.forms.LabelForm;
 import mchorse.bbs_mod.forms.renderers.utils.FormColorBlend;
-import mchorse.bbs_mod.graphics.Draw;
+import mchorse.bbs_mod.graphics.BBSRenderContext;
+import mchorse.bbs_mod.graphics.RenderState;
+import mchorse.bbs_mod.graphics.shader.BBSShader;
+import mchorse.bbs_mod.graphics.shader.BBSNativePicker;
+import net.minecraft.network.chat.Component;
+import net.minecraft.util.FormattedCharSequence;
 import mchorse.bbs_mod.ui.framework.UIContext;
 import mchorse.bbs_mod.ui.framework.elements.utils.FontRenderer;
 import mchorse.bbs_mod.utils.MatrixStackUtils;
 import mchorse.bbs_mod.utils.StringUtils;
 import mchorse.bbs_mod.utils.colors.Color;
-import mchorse.bbs_mod.utils.joml.Vectors;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.Font;
-import net.minecraft.client.renderer.GameRenderer;
 import org.joml.Matrix4f;
 import org.joml.Vector3f;
 
 import java.util.List;
+import java.util.ArrayList;
 
 public class LabelFormRenderer extends FormRenderer<LabelForm>
 {
@@ -72,60 +71,42 @@ public class LabelFormRenderer extends FormRenderer<LabelForm>
     {
         context.stack.pushPose();
 
-        if (this.form.billboard.get())
+        try (RenderState saved = new RenderState())
         {
-            Matrix4f modelMatrix = context.stack.last().pose();
-            Vector3f scale = Vectors.TEMP_3F;
-
-            modelMatrix.getScale(scale);
-
-            modelMatrix.m00(1).m01(0).m02(0);
-            modelMatrix.m10(0).m11(1).m12(0);
-            modelMatrix.m20(0).m21(0).m22(1);
-
-            modelMatrix.scale(scale);
-
-            context.stack.last().normal().identity();
-        }
-
-        Font renderer = Minecraft.getInstance().font;
-        CustomVertexConsumerProvider consumers = FormUtilsClient.getProvider();
-        float scale = 1F / 16F;
-        int light = context.light;
-
-        MatrixStackUtils.scaleStack(context.stack, scale, -scale, scale);
-
-        RenderSystem.disableCull();
-
-        if (context.isPicking())
-        {
-            CustomVertexConsumerProvider.hijackVertexFormat((layer) ->
+            if (this.form.billboard.get())
             {
-                this.setupTarget(context, BBSShaders.getPickerModelsProgram());
-                RenderSystem.setShader(BBSShaders::getPickerModelsProgram);
-            });
+                Matrix4f modelMatrix = context.stack.last().pose();
+                Vector3f scale = modelMatrix.getScale(new Vector3f());
 
-            light = 0;
+                modelMatrix.m00(1).m01(0).m02(0);
+                modelMatrix.m10(0).m11(1).m12(0);
+                modelMatrix.m20(0).m21(0).m22(1);
+                modelMatrix.scale(scale);
+                context.stack.last().normal().identity();
+            }
+
+            Font renderer = Minecraft.getInstance().font;
+            List<TextLine> lines = new ArrayList<>();
+
+            MatrixStackUtils.scaleStack(context.stack, 1F / 16F, -1F / 16F, 1F / 16F);
+            BBSRenderContext.current().setCull(false);
+
+            if (this.form.max.get() <= 10)
+            {
+                this.renderString(context, lines, renderer);
+            }
+            else
+            {
+                this.renderLimitedString(context, lines, renderer);
+            }
         }
-
-        if (this.form.max.get() <= 10)
+        finally
         {
-            this.renderString(context, consumers, renderer, light);
+            context.stack.popPose();
         }
-        else
-        {
-            this.renderLimitedString(context, consumers, renderer, light);
-        }
-
-        CustomVertexConsumerProvider.clearRunnables();
-
-        RenderSystem.enableDepthTest();
-        RenderSystem.enableCull();
-
-        context.stack.popPose();
     }
 
-    private void renderString(FormRenderingContext context, CustomVertexConsumerProvider consumers, Font renderer, int light)
+    private void renderString(FormRenderingContext context, List<TextLine> textLines, Font renderer)
     {
         String content = StringUtils.processColoredText(this.form.text.get());
         int w = renderer.width(content) - 1;
@@ -141,22 +122,17 @@ public class LabelFormRenderer extends FormRenderer<LabelForm>
 
         if (shadowColor.a > 0)
         {
-            context.stack.pushPose();
-            context.stack.translate(0F, 0F, -0.1F);
-            renderer.drawInBatch(content, x + this.form.shadowX.get(), y + this.form.shadowY.get(), shadowColor.getARGBColor(), false, context.stack.last().pose(), consumers, Font.DisplayMode.NORMAL, 0, light);
-            context.stack.popPose();
+            textLines.add(new TextLine(content, x + this.form.shadowX.get(), y + this.form.shadowY.get(), -0.1F, shadowColor.getARGBColor()));
         }
 
-        renderer.drawInBatch(content, x, y, color.getARGBColor(), false, context.stack.last().pose(), consumers, Font.DisplayMode.NORMAL, 0, light);
+        textLines.add(new TextLine(content, x, y, 0F, color.getARGBColor()));
 
-        RenderSystem.enableDepthTest();
-
-        consumers.endBatch();
+        this.submitText(context, textLines);
 
         this.renderShadow(context, x, y, w, h);
     }
 
-    private void renderLimitedString(FormRenderingContext context, CustomVertexConsumerProvider consumers, Font renderer, int light)
+    private void renderLimitedString(FormRenderingContext context, List<TextLine> textLines, Font renderer)
     {
         int w = 0;
         int h = renderer.lineHeight - 2;
@@ -165,7 +141,7 @@ public class LabelFormRenderer extends FormRenderer<LabelForm>
 
         if (lines.size() <= 1)
         {
-            this.renderString(context, consumers, renderer, light);
+            this.renderString(context, textLines, renderer);
 
             return;
         }
@@ -193,19 +169,14 @@ public class LabelFormRenderer extends FormRenderer<LabelForm>
 
         if (shadowColor.a > 0)
         {
-            context.stack.pushPose();
-            context.stack.translate(0F, 0F, -0.1F);
-
             for (String line : lines)
             {
                 int x2 = x + (this.form.anchorLines.get() ? (int) ((w - renderer.width(line)) * this.form.anchorX.get()) : 0);
 
-                renderer.drawInBatch(line, x2 + this.form.shadowX.get(), y2 + this.form.shadowY.get(), shadowColor.getARGBColor(), false, context.stack.last().pose(), consumers, Font.DisplayMode.NORMAL, 0, light);
+                textLines.add(new TextLine(line, x2 + this.form.shadowX.get(), y2 + this.form.shadowY.get(), -0.1F, shadowColor.getARGBColor()));
 
                 y2 += 12;
             }
-
-            context.stack.popPose();
 
             y2 = y;
         }
@@ -220,14 +191,12 @@ public class LabelFormRenderer extends FormRenderer<LabelForm>
         {
             int x2 = x + (this.form.anchorLines.get() ? (int) ((w - renderer.width(line)) * this.form.anchorX.get()) : 0);
 
-            renderer.drawInBatch(line, x2, y2, color, false, context.stack.last().pose(), consumers, Font.DisplayMode.NORMAL, 0, light);
+            textLines.add(new TextLine(line, x2, y2, 0F, color));
 
             y2 += 12;
         }
 
-        consumers.endBatch();
-
-        RenderSystem.enableDepthTest();
+        this.submitText(context, textLines);
 
         this.renderShadow(context, x, y, w, h);
     }
@@ -247,23 +216,55 @@ public class LabelFormRenderer extends FormRenderer<LabelForm>
         context.stack.pushPose();
         context.stack.translate(0, 0, -0.2F);
 
-        BufferBuilder builder = Tesselator.getInstance().getBuilder();
+        try
+        {
+            BBSRenderContext render = BBSRenderContext.current();
+            BBSShader shader = context.isPicking() ? BBSNativePicker.get(DefaultVertexFormat.POSITION_COLOR, false) : BBSShaders.getColor();
+            BufferBuilder builder = render.begin(PrimitiveTopology.TRIANGLES, DefaultVertexFormat.POSITION_COLOR);
 
-        builder.begin(PrimitiveTopology.TRIANGLES, DefaultVertexFormat.POSITION_COLOR_TEX);
+            if (context.isPicking())
+            {
+                this.setupTarget(context, shader);
+            }
 
-        fillQuad(
-            builder, context.stack,
-            x + w + offset, y - offset, 0,
-            x - offset, y - offset, 0,
-            x - offset, y + h + offset, 0,
-            x + w + offset, y + h + offset, 0,
-            color.r, color.g, color.b, color.a
-        );
+            fillQuad(builder, context.stack, x + w + offset, y - offset, 0, x - offset, y - offset, 0, x - offset, y + h + offset, 0, x + w + offset, y + h + offset, 0, color.r, color.g, color.b, color.a);
+            render.draw(builder, shader);
+        }
+        finally
+        {
+            context.stack.popPose();
+        }
+    }
+    private void submitText(FormRenderingContext context, List<TextLine> lines)
+    {
+        List<TextLine> text = List.copyOf(lines);
+        int light = context.light;
+        int target = context.isPicking() ? context.getPickingIndex() : -1;
 
-        RenderSystem.enableBlend();
-        RenderSystem.enableDepthTest();
-        RenderSystem.setShader(GameRenderer::getPositionColorShader);
-        Draw.drawBuffer(builder);
-        context.stack.popPose();
+        for (TextLine line : text)
+        {
+            BBSRenderContext.current().includeBounds(context.stack, line.x() - 1F, line.y() - 1F, line.z(), line.x() + Minecraft.getInstance().font.width(line.content()) + 1F, line.y() + Minecraft.getInstance().font.lineHeight + 1F, line.z());
+        }
+
+        BBSRenderContext.current().captureNative(context.stack, (pose, collector) ->
+        {
+            for (int i = 0; i < text.size(); i++)
+            {
+                TextLine line = text.get(i);
+
+                pose.pushPose();
+                pose.translate(0F, 0F, line.z());
+                collector.order(i).submitText(pose, line.x(), line.y(), line.content(), false, Font.DisplayMode.NORMAL, light, line.color(), 0, 0);
+                pose.popPose();
+            }
+        }, Color.white(), target);
+    }
+
+    private record TextLine(FormattedCharSequence content, float x, float y, float z, int color)
+    {
+        private TextLine(String content, float x, float y, float z, int color)
+        {
+            this(Component.literal(content).getVisualOrderText(), x, y, z, color);
+        }
     }
 }

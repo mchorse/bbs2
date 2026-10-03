@@ -1,6 +1,8 @@
 package mchorse.bbs_mod.forms.renderers;
 
-import com.mojang.blaze3d.systems.RenderSystem;
+import mchorse.bbs_mod.graphics.BBSRenderContext;
+import mchorse.bbs_mod.graphics.RenderState;
+import com.mojang.renderpearl.api.pipeline.BlendFunction;
 import com.mojang.blaze3d.vertex.PoseStack;
 import mchorse.bbs_mod.BBSModClient;
 import mchorse.bbs_mod.client.BBSRendering;
@@ -16,10 +18,8 @@ import mchorse.bbs_mod.utils.MatrixStackUtils;
 import mchorse.bbs_mod.utils.colors.Color;
 import mchorse.bbs_mod.utils.colors.Colors;
 import mchorse.bbs_mod.utils.joml.Vectors;
-import net.minecraft.client.Minecraft;
-import net.minecraft.client.renderer.GameRenderer;
 import net.minecraft.util.LightCoordsUtil;
-import net.minecraft.client.renderer.ShaderInstance;
+import mchorse.bbs_mod.graphics.shader.BBSShader;
 import net.minecraft.client.renderer.texture.OverlayTexture;
 import org.joml.Matrix4f;
 import org.joml.Vector3f;
@@ -36,7 +36,7 @@ public class ExtrudedFormRenderer extends FormRenderer<ExtrudedForm>
     @Override
     public void renderInUI(UIContext context, int x1, int y1, int x2, int y2)
     {
-        PoseStack stack = context.batcher.getContext().pose();
+        PoseStack stack = context.batcher.getPoseStack();
 
         stack.pushPose();
 
@@ -52,12 +52,8 @@ public class ExtrudedFormRenderer extends FormRenderer<ExtrudedForm>
         stack.last().normal().getScale(Vectors.EMPTY_3F);
         stack.last().normal().scale(1F / Vectors.EMPTY_3F.x, -1F / Vectors.EMPTY_3F.y, 1F / Vectors.EMPTY_3F.z);
 
-        RenderStates.depthLequal();
-        this.renderModel(BBSShaders::getModel,
-            stack,
-            OverlayTexture.NO_OVERLAY, LightCoordsUtil.FULL_BRIGHT, Colors.WHITE,
-            context.getTransition()
-        );
+        RenderStates.depthCloserOrEqual();
+        this.renderModel(BBSShaders::getModel, stack, OverlayTexture.NO_OVERLAY, LightCoordsUtil.FULL_BRIGHT, Colors.WHITE, context.getTransition());
         RenderStates.depthAlways();
 
         stack.popPose();
@@ -73,18 +69,13 @@ public class ExtrudedFormRenderer extends FormRenderer<ExtrudedForm>
             shading = true;
         }
 
-        Supplier<ShaderInstance> normal = shading && !BBSRendering.isIrisShadersEnabled()
-            ? BBSShaders::getModel
-            : (shading ? GameRenderer::getRendertypeEntityTranslucentShader : GameRenderer::getPositionTexLightmapColorShader);
-        Supplier<ShaderInstance> shader = this.getShader(context,
-            normal,
-            shading ? BBSShaders::getPickerBillboardProgram : BBSShaders::getPickerBillboardNoShadingProgram
-        );
+        Supplier<BBSShader> normal = shading ? BBSShaders::getModel : BBSShaders::getUnlit;
+        Supplier<BBSShader> shader = this.getShader(context, normal, shading ? BBSShaders::getPickerBillboardProgram : BBSShaders::getPickerBillboardNoShadingProgram);
 
         this.renderModel(shader, context.stack, context.overlay, context.light, context.color, context.getTransition());
     }
 
-    private void renderModel(Supplier<ShaderInstance> shader, PoseStack matrices, int overlay, int light, int overlayColor, float transition)
+    private void renderModel(Supplier<BBSShader> shader, PoseStack matrices, int overlay, int light, int overlayColor, float transition)
     {
         Link texture = this.form.texture.get();
         ModelVAO data = BBSModClient.getTextures().getExtruder().get(texture);
@@ -108,26 +99,17 @@ public class ExtrudedFormRenderer extends FormRenderer<ExtrudedForm>
             }
 
             Color color = Colors.COLOR.set(overlayColor, true);
-            GameRenderer gameRenderer = Minecraft.getInstance().gameRenderer;
             Color formColor = this.form.color.get();
 
             FormColorBlend.blend(color, formColor, this.form.additiveColor.get());
 
             BBSModClient.getTextures().bindTexture(texture);
 
-            RenderSystem.enableBlend();
-            RenderSystem.defaultBlendFunc();
-
-            gameRenderer.lightTexture().turnOnLightLayer();
-            gameRenderer.overlayTexture().setupOverlayColor();
-
-            ShaderInstance finalShader = shader.get();
-            ModelVAORenderer.render(finalShader, data, matrices, color.r, color.g, color.b, color.a, light, overlay);
-
-            RenderSystem.disableBlend();
-
-            gameRenderer.lightTexture().turnOffLightLayer();
-            gameRenderer.overlayTexture().teardownOverlayColor();
+            try (RenderState state = new RenderState())
+            {
+                BBSRenderContext.current().setBlend(BlendFunction.TRANSLUCENT);
+                ModelVAORenderer.render(shader.get(), data, matrices, color.r, color.g, color.b, color.a, light, overlay);
+            }
         }
     }
 }

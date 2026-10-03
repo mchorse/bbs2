@@ -1,17 +1,19 @@
 package mchorse.bbs_mod.forms.renderers.mob;
 
-import mchorse.bbs_mod.mixin.client.LivingEntityRendererInvoker;
-import mchorse.bbs_mod.mixin.client.PlayerEntityRendererInvoker;
+import com.mojang.blaze3d.vertex.PoseStack;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.model.EntityModel;
-import net.minecraft.client.player.AbstractClientPlayer;
+import net.minecraft.client.renderer.SubmitNodeStorage;
 import net.minecraft.client.renderer.entity.LivingEntityRenderer;
-import net.minecraft.util.Mth;
+import net.minecraft.client.renderer.entity.state.LivingEntityRenderState;
+import net.minecraft.client.renderer.state.level.CameraRenderState;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.LivingEntity;
 
 public class VanillaPose
 {
+    private static Selection selection;
+
     public static LivingEntityRenderer renderer(Entity entity)
     {
         if (MobRenderContext.current() != null || !(entity instanceof LivingEntity))
@@ -22,34 +24,38 @@ public class VanillaPose
         return Minecraft.getInstance().getEntityRenderDispatcher().getRenderer(entity) instanceof LivingEntityRenderer renderer ? renderer : null;
     }
 
-    public static void animate(LivingEntityRenderer renderer, LivingEntity living, float transition)
+    public static boolean select(EntityModel<?> model)
     {
-        EntityModel model = renderer.getModel();
-        LivingEntityRendererInvoker invoker = (LivingEntityRendererInvoker) renderer;
-
-        if (renderer instanceof PlayerEntityRendererInvoker playerRenderer && living instanceof AbstractClientPlayer player)
+        if (selection == null)
         {
-            playerRenderer.bbs$setModelPose(player);
+            return false;
         }
 
-        model.attackTime = invoker.bbs$getHandSwingProgress(living, transition);
-        model.riding = living.isPassenger();
-        model.young = living.isBaby();
+        selection.model = model;
 
-        float bodyYaw = Mth.rotLerp(transition, living.yBodyRotO, living.yBodyRot);
-        float headYaw = Mth.rotLerp(transition, living.yHeadRotO, living.yHeadRot);
-        float pitch = Mth.lerp(transition, living.xRotO, living.getXRot());
-        float animationProgress = invoker.bbs$getAnimationCounter(living, transition);
-        float limbDistance = 0F;
-        float limbAngle = 0F;
+        return true;
+    }
 
-        if (!living.isPassenger() && living.isAlive())
+    public static EntityModel<?> selectModel(LivingEntityRenderer renderer, LivingEntityRenderState state)
+    {
+        Selection previous = selection;
+
+        selection = new Selection();
+
+        try
         {
-            limbDistance = Math.min(living.walkAnimation.speed(transition), 1F);
-            limbAngle = living.walkAnimation.position(transition) * (living.isBaby() ? 3F : 1F);
-        }
+            renderer.submit(state, new PoseStack(), new SubmitNodeStorage(), new CameraRenderState());
 
-        model.prepareMobModel(living, limbAngle, limbDistance, transition);
-        model.setupAnim(living, limbAngle, limbDistance, animationProgress, headYaw - bodyYaw, pitch);
+            return selection.model == null ? renderer.getModel() : selection.model;
+        }
+        finally
+        {
+            selection = previous;
+        }
+    }
+
+    private static class Selection
+    {
+        private EntityModel<?> model;
     }
 }

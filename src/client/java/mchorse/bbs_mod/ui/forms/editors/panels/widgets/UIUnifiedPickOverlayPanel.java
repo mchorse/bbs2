@@ -1,16 +1,13 @@
 package mchorse.bbs_mod.ui.forms.editors.panels.widgets;
 
 import com.mojang.blaze3d.systems.RenderSystem;
-import com.mojang.blaze3d.vertex.PoseStack;
 import mchorse.bbs_mod.BBSSettings;
 import mchorse.bbs_mod.data.DataStorageUtils;
 import mchorse.bbs_mod.data.MinecraftData;
-import mchorse.bbs_mod.forms.CustomVertexConsumerProvider;
-import mchorse.bbs_mod.forms.FormUtilsClient;
-import mchorse.bbs_mod.graphics.RenderStates;
 import mchorse.bbs_mod.l10n.keys.IKey;
 import mchorse.bbs_mod.ui.UIKeys;
 import mchorse.bbs_mod.ui.framework.UIContext;
+import mchorse.bbs_mod.ui.framework.elements.utils.FontRenderer;
 import mchorse.bbs_mod.ui.framework.elements.UIElement;
 import mchorse.bbs_mod.ui.framework.elements.buttons.UIButton;
 import mchorse.bbs_mod.ui.framework.elements.context.UISimpleContextMenu;
@@ -84,7 +81,7 @@ public class UIUnifiedPickOverlayPanel extends UIOverlayPanel
     private final UIItemHotbar hotbar;
     private final UITrackpad itemCount;
     private final UITextbox itemName;
-    private final UITextarea itemNbt;
+    private final UITextarea<?> itemNbt;
 
     private ItemStack itemStack = ItemStack.EMPTY;
     private BlockState blockState = Blocks.AIR.defaultBlockState();
@@ -267,27 +264,7 @@ public class UIUnifiedPickOverlayPanel extends UIOverlayPanel
             this.updateItemNbt();
         });
         this.itemCount.integer().limit(1, 64, true);
-        this.itemNbt = new UITextarea((v) ->
-        {
-            if (this.mode != PickerMode.ITEM)
-            {
-                return;
-            }
-
-            try
-            {
-                CompoundTag nbt = TagParser.parseCompoundFully(v.toString());
-                ItemStack parsed = MinecraftData.readItem(nbt, MinecraftData.registries());
-
-                this.acceptItem(parsed);
-                this.selectId(BuiltInRegistries.ITEM.getKey(parsed.getItem()).toString());
-                this.itemNbt.tooltip(IKey.EMPTY);
-            }
-            catch (Exception e)
-            {
-                this.itemNbt.tooltip(IKey.constant(e.getMessage() == null ? e.toString() : e.getMessage()));
-            }
-        }).background();
+        this.itemNbt = new UITextarea<>(this::parseItemNbt).background();
         this.itemNbt.wrap();
 
         this.blockProperties = UI.scrollView(4, 0);
@@ -343,6 +320,28 @@ public class UIUnifiedPickOverlayPanel extends UIOverlayPanel
     public void applyDefaultSize()
     {
         this.wh(0.5F, 0.75F);
+    }
+
+    private void parseItemNbt(String text)
+    {
+        if (this.mode != PickerMode.ITEM)
+        {
+            return;
+        }
+
+        try
+        {
+            CompoundTag nbt = TagParser.parseCompoundFully(text);
+            ItemStack parsed = MinecraftData.readItem(nbt, MinecraftData.registries());
+
+            this.acceptItem(parsed);
+            this.selectId(BuiltInRegistries.ITEM.getKey(parsed.getItem()).toString());
+            this.itemNbt.tooltip(IKey.EMPTY);
+        }
+        catch (Exception e)
+        {
+            this.itemNbt.tooltip(IKey.constant(e.getMessage() == null ? e.toString() : e.getMessage()));
+        }
     }
 
     private void refreshEntries()
@@ -598,19 +597,9 @@ public class UIUnifiedPickOverlayPanel extends UIOverlayPanel
 
                 if (!stack.isEmpty())
                 {
-                    PoseStack matrices = context.batcher.getContext().pose();
-                    CustomVertexConsumerProvider consumers = FormUtilsClient.getProvider();
-
-                    matrices.pushPose();
-                    consumers.setUI(true);
-                    context.batcher.getContext().renderItem(stack, x + 2, y + 2);
-                    context.batcher.getContext().renderItemDecorations(context.batcher.getFont().getRenderer(), stack, x + 2, y + 2);
-                    consumers.setUI(false);
-                    matrices.popPose();
+                    context.batcher.item(stack, x + 2, y + 2);
                 }
             }
-
-            RenderStates.depthAlways();
         }
     }
 
@@ -644,7 +633,7 @@ public class UIUnifiedPickOverlayPanel extends UIOverlayPanel
         @Override
         protected void renderElementPart(UIContext context, String element, int i, int x, int y, boolean hover, boolean selected)
         {
-            var font = context.batcher.getFont();
+            FontRenderer font = context.batcher.getFont();
             int lineH = font.getHeight();
 
             int iconLeft = x + LIST_ICON_GAP;
@@ -657,15 +646,7 @@ public class UIUnifiedPickOverlayPanel extends UIOverlayPanel
 
             if (!stack.isEmpty())
             {
-                PoseStack matrices = context.batcher.getContext().pose();
-                CustomVertexConsumerProvider consumers = FormUtilsClient.getProvider();
-
-                matrices.pushPose();
-                consumers.setUI(true);
-                context.batcher.getContext().renderItem(stack, iconLeft + 1, iconTop + 1);
-                context.batcher.getContext().renderItemDecorations(context.batcher.getFont().getRenderer(), stack, iconLeft + 1, iconTop + 1);
-                consumers.setUI(false);
-                matrices.popPose();
+                context.batcher.item(stack, iconLeft + 1, iconTop + 1);
             }
 
             int textX = iconLeft + LIST_ICON_SLOT + LIST_ICON_GAP;
@@ -689,8 +670,6 @@ public class UIUnifiedPickOverlayPanel extends UIOverlayPanel
 
             context.batcher.textShadow(title, textX, y + padY, colorTitle);
             context.batcher.textShadow(idLine, textX, y + padY + lineH + 1, colorId);
-
-            RenderStates.depthAlways();
         }
     }
     public enum PickerMode

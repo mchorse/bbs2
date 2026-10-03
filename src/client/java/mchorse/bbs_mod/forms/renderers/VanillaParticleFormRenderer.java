@@ -1,8 +1,12 @@
 package mchorse.bbs_mod.forms.renderers;
 
-import com.mojang.blaze3d.systems.RenderSystem;
-import com.mojang.brigadier.StringReader;
+import com.mojang.logging.LogUtils;
+import mchorse.bbs_mod.data.MinecraftParticleData;
 import mchorse.bbs_mod.forms.ITickable;
+import mchorse.bbs_mod.graphics.BBSRenderContext;
+import net.minecraft.resources.Identifier;
+import org.slf4j.Logger;
+import java.util.Objects;
 import mchorse.bbs_mod.forms.entities.IEntity;
 import mchorse.bbs_mod.forms.forms.VanillaParticleForm;
 import mchorse.bbs_mod.forms.forms.utils.ParticleSettings;
@@ -15,9 +19,6 @@ import mchorse.bbs_mod.utils.joml.Vectors;
 import net.minecraft.client.Camera;
 import net.minecraft.client.Minecraft;
 import net.minecraft.core.particles.ParticleOptions;
-import net.minecraft.core.particles.ParticleType;
-import net.minecraft.core.particles.ParticleTypes;
-import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.world.level.Level;
 import org.joml.Matrix3f;
 import org.joml.Matrix4f;
@@ -28,6 +29,12 @@ public class VanillaParticleFormRenderer extends FormRenderer<VanillaParticleFor
 {
     public static final Link PARTICLE_PREVIEW = new Link("minecraft", "textures/particle/flame.png");
 
+    private static final Logger LOGGER = LogUtils.getLogger();
+
+    private Identifier lastParticle;
+    private String lastArguments;
+    private Level lastWorld;
+    private ParticleOptions effect;
     private Vector3d pos = new Vector3d();
     private Vector3f vel = new Vector3f();
     private Matrix3f rot = new Matrix3f();
@@ -62,22 +69,18 @@ public class VanillaParticleFormRenderer extends FormRenderer<VanillaParticleFor
         super.render3D(context);
 
         Camera camera = Minecraft.getInstance().gameRenderer.mainCamera();
-        Matrix4f matrix = new Matrix4f(RenderSystem.getInverseViewRotationMatrix());
+        Matrix4f matrix = new Matrix4f(BBSRenderContext.current().getInverseViewRotation());
 
         matrix.mul(context.stack.last().pose());
 
         Vector3d translation = new Vector3d(matrix.getTranslation(Vectors.TEMP_3F));
 
         translation.add(camera.position().x, camera.position().y, camera.position().z);
-        context.stack.pushPose();
-        context.stack.setIdentity();
-        context.stack.mulPoseMatrix(new Matrix4f(RenderSystem.getInverseViewRotationMatrix()).invert());
 
         this.pos.set(translation);
         this.vel.set(0F, 0F, 1F);
         this.rot.set(matrix).transform(this.vel);
 
-        context.stack.popPose();
     }
 
     @Override
@@ -97,19 +100,14 @@ public class VanillaParticleFormRenderer extends FormRenderer<VanillaParticleFor
             {
                 Matrix3f m = Matrices.TEMP_3F;
                 Vector3f v = Vectors.TEMP_3F;
-                ParticleSettings settings = this.form.settings.get();
-                ParticleType type = BuiltInRegistries.PARTICLE_TYPE.get(settings.particle);
-                ParticleOptions effect = ParticleTypes.FLAME;
+                ParticleOptions effect = this.getEffect(world);
 
-                try
+                if (effect == null)
                 {
-                    if (type != null)
-                    {
-                        effect = type.getDeserializer().fromCommand(type, new StringReader(" " + settings.arguments));
-                    }
+                    this.tick = frequency;
+
+                    return;
                 }
-                catch (Exception e)
-                {}
 
                 for (int i = 0; i < count; i++)
                 {
@@ -139,7 +137,7 @@ public class VanillaParticleFormRenderer extends FormRenderer<VanillaParticleFor
                     double y = this.pos.y + temp3f.y;
                     double z = this.pos.z + temp3f.z;
 
-                    world.addParticle(effect, true, x, y, z, v.x, v.y, v.z);
+                    world.addParticle(effect, true, false, x, y, z, v.x, v.y, v.z);
                 }
 
                 this.tick = frequency;
@@ -148,4 +146,28 @@ public class VanillaParticleFormRenderer extends FormRenderer<VanillaParticleFor
             this.tick -= 1;
         }
     }
+    private ParticleOptions getEffect(Level world)
+    {
+        ParticleSettings settings = this.form.settings.get();
+
+        if (world != this.lastWorld || !Objects.equals(settings.particle, this.lastParticle) || !Objects.equals(settings.arguments, this.lastArguments))
+        {
+            this.lastWorld = world;
+            this.lastParticle = settings.particle;
+            this.lastArguments = settings.arguments;
+            this.effect = null;
+
+            try
+            {
+                this.effect = MinecraftParticleData.read(settings.particle, settings.arguments, world.registryAccess());
+            }
+            catch (RuntimeException e)
+            {
+                LOGGER.warn("Cannot load particle {} with arguments {}", settings.particle, settings.arguments, e);
+            }
+        }
+
+        return this.effect;
+    }
+
 }

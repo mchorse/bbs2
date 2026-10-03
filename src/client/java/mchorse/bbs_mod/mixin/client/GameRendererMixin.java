@@ -1,5 +1,7 @@
 package mchorse.bbs_mod.mixin.client;
 
+import com.llamalad7.mixinextras.injector.wrapmethod.WrapMethod;
+import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.math.Axis;
 import mchorse.bbs_mod.BBSModClient;
@@ -7,25 +9,33 @@ import mchorse.bbs_mod.camera.controller.CameraController;
 import mchorse.bbs_mod.camera.controller.ICameraController;
 import mchorse.bbs_mod.camera.controller.PlayCameraController;
 import mchorse.bbs_mod.client.BBSRendering;
-import mchorse.bbs_mod.client.CoreShaderOpacity;
-import net.minecraft.client.Minecraft;
+import mchorse.bbs_mod.client.BBSWorldRendering;
+import mchorse.bbs_mod.client.BBSWorldEnvironment;
+import org.joml.Matrix4f;
+import org.spongepowered.asm.mixin.injection.ModifyArg;
 import net.minecraft.client.renderer.GameRenderer;
 import net.minecraft.client.renderer.state.level.CameraRenderState;
-import net.minecraft.server.packs.resources.ResourceProvider;
-import org.objectweb.asm.Opcodes;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
-import org.spongepowered.asm.mixin.injection.ModifyVariable;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
 @Mixin(GameRenderer.class)
 public class GameRendererMixin
 {
-    @ModifyVariable(method = "reloadShaders", at = @At("HEAD"), argsOnly = true)
-    private ResourceProvider onLoadPrograms(ResourceProvider factory)
+    @Inject(method = "extract", at = @At(value = "INVOKE", target = "Lnet/minecraft/client/renderer/LightmapRenderStateExtractor;extract(Lnet/minecraft/client/renderer/state/LightmapRenderState;F)V"))
+    private void bbs$prepareWorld(CallbackInfo info)
     {
-        return CoreShaderOpacity.wrapFactory(factory);
+        BBSRendering.onWorldExtractBegin();
+        BBSWorldEnvironment.prepareCamera();
+    }
+
+    @ModifyArg(method = "renderLevel", at = @At(value = "INVOKE", target = "Lnet/minecraft/client/renderer/ProjectionMatrixBuffer;getBuffer(Lorg/joml/Matrix4f;)Lcom/mojang/renderpearl/api/buffers/GpuBufferSlice;"), index = 0)
+    private Matrix4f bbs$worldProjection(Matrix4f projection)
+    {
+        BBSWorldRendering.projection(projection);
+
+        return projection;
     }
 
     /**
@@ -67,30 +77,44 @@ public class GameRendererMixin
         }
     }
 
-    @Inject(at = @At("HEAD"), method = "renderLevel")
-    private void onWorldRenderBegin(CallbackInfo callbackInfo)
+    @Inject(method = "extract", at = @At("HEAD"))
+    private void bbs$beginExtraction(CallbackInfo info)
+    {
+        BBSRendering.beginExtraction();
+    }
+
+    @WrapMethod(method = "render")
+    private void bbs$frame(Operation<Void> original)
+    {
+        try
+        {
+            BBSRendering.beginRender();
+            original.call();
+        }
+        finally
+        {
+            BBSRendering.endRender();
+        }
+    }
+
+    @WrapMethod(method = "renderLevel")
+    private void bbs$world(Operation<Void> original)
     {
         BBSRendering.onWorldRenderBegin();
-    }
 
-    @Inject(at = @At("RETURN"), method = "renderLevel")
-    private void onWorldRenderEnd(CallbackInfo callbackInfo)
-    {
-        BBSRendering.onWorldRenderEnd();
-    }
-
-    @Inject(method = "render", at = @At(value = "INVOKE", target = "Lcom/mojang/blaze3d/pipeline/RenderTarget;bindWrite(Z)V", ordinal = 0, shift = At.Shift.AFTER))
-    private void onWorldPostProcessingEnd(float tickDelta, long startTime, boolean tick, CallbackInfo info)
-    {
-        BBSRendering.onRenderPostProcessing();
-    }
-
-    @Inject(method = "render", at = @At(value = "FIELD", target = "Lnet/minecraft/client/Options;hideGui:Z", opcode = Opcodes.GETFIELD, ordinal = 0))
-    private void onBeforeHudRendering(float tickDelta, long startTime, boolean tick, CallbackInfo info)
-    {
-        if (Minecraft.getInstance().options.hideGui)
+        try
         {
-            BBSRendering.onRenderBeforeScreen();
+            original.call();
         }
+        finally
+        {
+            BBSRendering.onWorldRenderEnd();
+        }
+    }
+
+    @Inject(method = "render", at = @At(value = "INVOKE", target = "Lnet/minecraft/client/renderer/GameRenderer;applyPostEffects()V", shift = At.Shift.AFTER))
+    private void bbs$captureWorld(CallbackInfo info)
+    {
+        BBSRendering.completeWorld();
     }
 }

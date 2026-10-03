@@ -1,12 +1,8 @@
 package mchorse.bbs_mod.ui.particles.utils;
 
 import com.mojang.blaze3d.vertex.BufferBuilder;
-import com.mojang.blaze3d.vertex.DefaultVertexFormat;
-import com.mojang.blaze3d.vertex.Tesselator;
-import com.mojang.renderpearl.api.vertex.VertexFormat;
 import com.mojang.renderpearl.api.pipeline.PrimitiveTopology;
 import mchorse.bbs_mod.BBSSettings;
-import mchorse.bbs_mod.graphics.Draw;
 import mchorse.bbs_mod.graphics.line.LineBuilder;
 import mchorse.bbs_mod.graphics.line.SolidColorLineRenderer;
 import mchorse.bbs_mod.math.Constant;
@@ -265,9 +261,7 @@ public class UICurve extends UIElement
         Matrix4f matrix = context.batcher.getMatrix();
         int c = this.curve.nodes.size();
 
-        BufferBuilder builder = Tesselator.getInstance().getBuilder();
-
-        builder.begin(PrimitiveTopology.DEBUG_LINES, DefaultVertexFormat.POSITION_COLOR);
+        BufferBuilder builder = context.batcher.beginColorBatch(PrimitiveTopology.DEBUG_LINES);
 
         /* Top and bottom */
         builder.addVertex(matrix, this.area.x, this.graph.y, 0F).setColor(0.5F, 0.5F, 0.5F, 0.5F);
@@ -296,7 +290,7 @@ public class UICurve extends UIElement
             builder.addVertex(matrix, (float) last.x, this.graph.ey(), 0F).setColor(0.25F, 0.25F, 0.25F, 0.5F);
         }
 
-        Draw.drawBuffer(builder);
+        context.batcher.flushColorBatch(builder);
 
         Color color = Colors.COLOR;
         LineBuilder line = new LineBuilder(0.75F);

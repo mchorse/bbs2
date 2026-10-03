@@ -9,6 +9,12 @@ import java.util.Set;
 @Mixin(IrisRenderingPipeline.class)
 public interface IrisRenderingPipelineAccessor
 {
+    @Accessor(value = "isMainBound", remap = false)
+    boolean bbs$isMainBound();
+
+    @Accessor(value = "isMainBound", remap = false)
+    void bbs$setMainBound(boolean mainBound);
+
     @Accessor(value = "loadedShaders", remap = false)
     public Set bbs$loadedShaders();
 }

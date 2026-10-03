@@ -1,35 +1,51 @@
 package mchorse.bbs_mod.client.renderer.item;
 
-import com.mojang.blaze3d.systems.RenderSystem;
-import com.mojang.blaze3d.vertex.PoseStack;
 import mchorse.bbs_mod.BBSMod;
 import mchorse.bbs_mod.BBSModClient;
-import mchorse.bbs_mod.forms.FormUtilsClient;
 import mchorse.bbs_mod.forms.entities.IEntity;
 import mchorse.bbs_mod.forms.entities.StubEntity;
 import mchorse.bbs_mod.forms.forms.Form;
-import mchorse.bbs_mod.forms.renderers.FormRenderType;
-import mchorse.bbs_mod.forms.renderers.FormRenderingContext;
 import mchorse.bbs_mod.items.GunProperties;
 import mchorse.bbs_mod.ui.framework.UIScreen;
 import mchorse.bbs_mod.ui.model_blocks.UIModelBlockEditorMenu;
-import mchorse.bbs_mod.utils.MatrixStackUtils;
 import mchorse.bbs_mod.utils.pose.Transform;
-import net.fabricmc.fabric.api.client.rendering.v1.BuiltinItemRendererRegistry;
 import net.minecraft.client.Minecraft;
-import net.minecraft.client.renderer.MultiBufferSource;
+import net.minecraft.client.multiplayer.ClientLevel;
+import net.minecraft.core.component.DataComponents;
+import net.minecraft.world.item.component.CustomData;
 import net.minecraft.world.item.ItemDisplayContext;
 import net.minecraft.world.item.ItemStack;
-import java.util.HashMap;
+import java.util.IdentityHashMap;
 import java.util.Iterator;
 import java.util.Map;
+import java.util.Objects;
 
-public class GunItemRenderer implements BuiltinItemRendererRegistry.DynamicItemRenderer
+public class GunItemRenderer extends FormItemRenderer
 {
-    private Map<ItemStack, Item> map = new HashMap<>();
+    private final Map<ItemStack, Item> map = new IdentityHashMap<>();
+    private ClientLevel level;
+
+    public void clear()
+    {
+        this.map.clear();
+        this.level = null;
+    }
+
+    private void checkLevel()
+    {
+        ClientLevel level = Minecraft.getInstance().level;
+
+        if (this.level != level)
+        {
+            this.clear();
+            this.level = level;
+        }
+    }
 
     public void update()
     {
+        this.checkLevel();
+
         Iterator<Item> it = this.map.values().iterator();
 
         while (it.hasNext())
@@ -39,6 +55,7 @@ public class GunItemRenderer implements BuiltinItemRendererRegistry.DynamicItemR
             if (item.expiration <= 0)
             {
                 it.remove();
+                continue;
             }
 
             item.expiration -= 1;
@@ -48,47 +65,34 @@ public class GunItemRenderer implements BuiltinItemRendererRegistry.DynamicItemR
     }
 
     @Override
-    public void render(ItemStack stack, ItemDisplayContext mode, PoseStack matrices, MultiBufferSource vertexConsumers, int light, int overlay)
+    public State extract(ItemStack stack, ItemDisplayContext mode)
     {
         Item item = this.get(stack);
 
-        if (item != null)
+        if (item == null)
         {
-            GunProperties properties = item.properties;
-            Form form = properties.getForm(mode);
-            Transform transform = properties.getTransform(mode);
-            boolean zoom = mode.firstPerson() && BBSModClient.getGunZoom() != null && properties.getZoomForm() != null;
-
-            if (zoom)
-            {
-                form = properties.getZoomForm();
-                transform = properties.zoomTransform;
-            }
-
-            /* Preview zoom form */
-            if (UIScreen.getCurrentMenu() instanceof UIModelBlockEditorMenu editorMenu && editorMenu.currentSection == editorMenu.sectionZoom)
-            {
-                form = editorMenu.getGunProperties().getZoomForm();
-                transform = editorMenu.getGunProperties().zoomTransform;
-            }
-
-            if (form != null)
-            {
-                item.expiration = 20;
-
-                matrices.pushPose();
-                matrices.translate(0.5F, 0F, 0.5F);
-                MatrixStackUtils.applyTransform(matrices, transform);
-
-                RenderSystem.enableDepthTest();
-                FormUtilsClient.render(form, new FormRenderingContext()
-                    .set(FormRenderType.fromModelMode(mode), item.formEntity, matrices, light, overlay, Minecraft.getInstance().getDeltaTracker().getGameTimeDeltaPartialTick(false))
-                    .camera(Minecraft.getInstance().gameRenderer.mainCamera()));
-                RenderSystem.disableDepthTest();
-
-                matrices.popPose();
-            }
+            return null;
         }
+
+        GunProperties properties = item.properties;
+        Form form = properties.getForm(mode);
+        Transform transform = properties.getTransform(mode);
+
+        if (mode.firstPerson() && BBSModClient.getGunZoom() != null && properties.getZoomForm() != null)
+        {
+            form = properties.getZoomForm();
+            transform = properties.zoomTransform;
+        }
+
+        if (UIScreen.getCurrentMenu() instanceof UIModelBlockEditorMenu editorMenu && editorMenu.currentSection == editorMenu.sectionZoom)
+        {
+            form = editorMenu.getGunProperties().getZoomForm();
+            transform = editorMenu.getGunProperties().zoomTransform;
+        }
+
+        item.expiration = 20;
+
+        return form == null ? null : new State(form, item.formEntity, transform, mode, Minecraft.getInstance().getDeltaTracker().getGameTimeDeltaPartialTick(false));
     }
 
     public Item get(ItemStack stack)
@@ -98,26 +102,30 @@ public class GunItemRenderer implements BuiltinItemRendererRegistry.DynamicItemR
             return null;
         }
 
-        if (this.map.containsKey(stack))
+        this.checkLevel();
+
+        CustomData data = stack.get(DataComponents.CUSTOM_DATA);
+        Item item = this.map.get(stack);
+
+        if (item == null || !Objects.equals(item.data, data))
         {
-            return this.map.get(stack);
+            item = new Item(GunProperties.get(stack), data);
+            this.map.put(stack, item);
         }
-
-        Item item = new Item(GunProperties.get(stack));
-
-        this.map.put(stack, item);
 
         return item;
     }
 
     public static class Item
     {
+        private final CustomData data;
         public GunProperties properties;
         public IEntity formEntity;
         public int expiration = 20;
 
-        public Item(GunProperties properties)
+        public Item(GunProperties properties, CustomData data)
         {
+            this.data = data;
             this.properties = properties;
             this.formEntity = new StubEntity(Minecraft.getInstance().level);
         }

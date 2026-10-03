@@ -1,10 +1,11 @@
 package mchorse.bbs_mod.particles.emitter;
 
-import com.mojang.blaze3d.systems.RenderSystem;
+import mchorse.bbs_mod.graphics.BBSRenderContext;
+import mchorse.bbs_mod.graphics.RenderState;
+import mchorse.bbs_mod.client.BBSShaders;
 import com.mojang.blaze3d.vertex.BufferBuilder;
 import com.mojang.blaze3d.vertex.DefaultVertexFormat;
 import com.mojang.blaze3d.vertex.PoseStack;
-import com.mojang.blaze3d.vertex.Tesselator;
 import com.mojang.renderpearl.api.vertex.VertexFormat;
 import com.mojang.renderpearl.api.pipeline.PrimitiveTopology;
 import mchorse.bbs_mod.BBSModClient;
@@ -23,8 +24,7 @@ import mchorse.bbs_mod.particles.components.IComponentParticleUpdate;
 import mchorse.bbs_mod.resources.Link;
 import mchorse.bbs_mod.utils.MathUtils;
 import mchorse.bbs_mod.utils.interps.Lerps;
-import net.minecraft.client.renderer.GameRenderer;
-import net.minecraft.client.renderer.ShaderInstance;
+import mchorse.bbs_mod.graphics.shader.BBSShader;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.level.Level;
 import org.joml.Matrix3f;
@@ -459,19 +459,18 @@ public class ParticleEmitter
             this.setParticleVariables(this.uiParticle, transition);
 
             Matrix4f matrix = stack.last().pose();
-            BufferBuilder builder = Tesselator.getInstance().getBuilder();
-
-            builder.begin(PrimitiveTopology.TRIANGLES, DefaultVertexFormat.POSITION_TEX_COLOR);
+            BufferBuilder builder = BBSRenderContext.current().begin(PrimitiveTopology.TRIANGLES, DefaultVertexFormat.POSITION_TEX_COLOR);
 
             for (IComponentParticleRender render : list)
             {
                 render.renderUI(this.uiParticle, builder, matrix, transition);
             }
 
-            RenderSystem.setShader(GameRenderer::getPositionTexColorShader);
-            RenderSystem.disableCull();
-            Draw.drawBuffer(builder);
-            RenderSystem.enableCull();
+            try (RenderState state = new RenderState())
+            {
+                BBSRenderContext.current().setCull(false);
+                BBSRenderContext.current().draw(builder, BBSShaders.getTexture());
+            }
         }
     }
 
@@ -498,7 +497,7 @@ public class ParticleEmitter
     /**
      * Render all the particles in this particle emitter
      */
-    public void render(VertexFormat format, Supplier<ShaderInstance> program, PoseStack stack, int overlay, float transition)
+    public void render(VertexFormat format, Supplier<BBSShader> program, PoseStack stack, int overlay, float transition)
     {
         if (this.scheme == null)
         {
@@ -520,10 +519,9 @@ public class ParticleEmitter
             }
 
             Matrix4f matrix = stack.last().pose();
-            BufferBuilder builder = Tesselator.getInstance().getBuilder();
+            BufferBuilder builder = BBSRenderContext.current().begin(PrimitiveTopology.TRIANGLES, format);
 
             this.bindTexture();
-            builder.begin(PrimitiveTopology.TRIANGLES, format);
 
             for (Particle particle : this.particles)
             {
@@ -536,12 +534,12 @@ public class ParticleEmitter
                 }
             }
 
-            RenderSystem.setShader(program);
-            this.scheme.material.setup();
-            RenderSystem.disableCull();
-            Draw.drawBuffer(builder);
-            RenderSystem.enableCull();
-            RenderSystem.disableBlend();
+            try (RenderState state = new RenderState())
+            {
+                this.scheme.material.setup();
+                BBSRenderContext.current().setCull(false);
+                BBSRenderContext.current().draw(builder, program.get());
+            }
         }
 
         for (IComponentParticleRender component : renders)

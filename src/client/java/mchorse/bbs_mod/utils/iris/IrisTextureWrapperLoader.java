@@ -7,16 +7,15 @@ import mchorse.bbs_mod.utils.resources.MultiLink;
 import net.irisshaders.iris.targets.backed.NativeImageBackedSingleColorTexture;
 import net.irisshaders.iris.pbr.texture.PBRType;
 import net.irisshaders.iris.pbr.loader.PBRTextureLoader;
-import net.minecraft.client.renderer.texture.AbstractTexture;
 import net.minecraft.server.packs.resources.ResourceManager;
 
-public class IrisTextureWrapperLoader implements PBRTextureLoader
+public class IrisTextureWrapperLoader implements PBRTextureLoader<IrisTextureWrapper>
 {
     public NativeImageBackedSingleColorTexture defaultNormalTexture;
     public NativeImageBackedSingleColorTexture defaultSpecularTexture;
 
     @Override
-    public void load(AbstractTexture abstractTexture, ResourceManager resourceManager, PBRTextureConsumer pbrTextureConsumer)
+    public void load(IrisTextureWrapper wrapper, ResourceManager resourceManager, PBRTextureConsumer pbrTextureConsumer)
     {
         if (this.defaultSpecularTexture == null)
         {
@@ -24,15 +23,12 @@ public class IrisTextureWrapperLoader implements PBRTextureLoader
             this.defaultSpecularTexture = new NativeImageBackedSingleColorTexture(PBRType.SPECULAR.getDefaultValue());
         }
 
-        if (abstractTexture instanceof IrisTextureWrapper wrapper)
-        {
-            Link key = wrapper.texture;
-            Link normalKey = this.createPrefixedCopy(key, "_n.png");
-            Link specularKey = this.createPrefixedCopy(key, "_s.png");
+        Link key = wrapper.link;
+        Link normalKey = this.createPrefixedCopy(key, "_n.png");
+        Link specularKey = this.createPrefixedCopy(key, "_s.png");
 
-            pbrTextureConsumer.acceptNormalTexture(new IrisTextureWrapper(normalKey, this.defaultNormalTexture, wrapper.index));
-            pbrTextureConsumer.acceptSpecularTexture(new IrisTextureWrapper(specularKey, this.defaultSpecularTexture, wrapper.index));
-        }
+        pbrTextureConsumer.acceptNormalTexture(new IrisTextureWrapper(normalKey, this.defaultNormalTexture, wrapper.index));
+        pbrTextureConsumer.acceptSpecularTexture(new IrisTextureWrapper(specularKey, this.defaultSpecularTexture, wrapper.index));
     }
 
     private Link createPrefixedCopy(Link link, String suffix)

@@ -1,64 +1,63 @@
 package mchorse.bbs_mod.graphics.texture;
 
-import com.mojang.renderpearl.backend.opengl.GlConst;
-import com.mojang.blaze3d.platform.TextureUtil;
 import com.mojang.blaze3d.systems.RenderSystem;
-import mchorse.bbs_mod.graphics.RenderStates;
+import com.mojang.renderpearl.api.device.GpuDevice;
+import com.mojang.renderpearl.api.textures.GpuSampler;
+import com.mojang.renderpearl.api.textures.GpuTexture;
+import com.mojang.renderpearl.api.textures.GpuTextureView;
+import com.mojang.renderpearl.backend.opengl.GlStateManager;
+import com.mojang.renderpearl.util.TextureViewAndSampler;
 import mchorse.bbs_mod.utils.resources.Pixels;
 import org.lwjgl.opengl.GL11;
-import org.lwjgl.opengl.GL30;
+import org.lwjgl.opengl.GL13;
 import org.lwjgl.system.MemoryUtil;
 
 import java.nio.ByteBuffer;
+import java.util.HashMap;
+import java.util.Map;
+import java.util.OptionalDouble;
 
-public class Texture
+public class Texture implements AutoCloseable
 {
-    public int id;
-    public int target;
-
+    public int id = -1;
+    public final int target = GL11.GL_TEXTURE_2D;
     public int width;
     public int height;
 
     private boolean mipmap;
     private boolean mipmapEnabled;
-
+    private boolean closed;
     private AnimatedTexture parent;
     private TextureFormat format = TextureFormat.RGBA_U8;
     private TextureFilter filter = TextureFilter.NEAREST;
+    private TextureWrap wrapS = TextureWrap.REPEAT;
+    private TextureWrap wrapT = TextureWrap.REPEAT;
+    private GpuTexture texture;
+    private GpuTextureView view;
+    private final Map<Sampling, GpuSampler> samplers = new HashMap<>();
 
     public static Pixels pixelsFromTexture(Texture texture)
     {
-        if (!texture.isValid())
-        {
-            return null;
-        }
-
-        ByteBuffer buffer = MemoryUtil.memAlloc(texture.width * texture.height * 4);
-
-        texture.bind();
-        RenderStates.getTexImage(GlConst.GL_RGBA, GlConst.GL_UNSIGNED_BYTE, MemoryUtil.memAddress(buffer));
-        texture.unbind();
-
-        return new Pixels(buffer, texture.width, texture.height);
+        return texture.isValid() ? new Pixels(OpenGLTextures.readRGBA(texture.getTexture()), texture.width, texture.height) : null;
     }
 
     public static Texture textureFromPixels(Pixels pixels, TextureFilter filter)
     {
         Texture texture = new Texture();
 
-        texture.setFilter(filter);
-        texture.uploadTexture(pixels);
-        texture.unbind();
+        try
+        {
+            texture.setFilter(filter);
+            texture.uploadTexture(pixels);
 
-        return texture;
-    }
+            return texture;
+        }
+        catch (RuntimeException | Error e)
+        {
+            texture.delete();
 
-    public Texture()
-    {
-        this.id = TextureUtil.generateTextureId();
-        this.target = GlConst.GL_TEXTURE_2D;
-
-        this.bind();
+            throw e;
+        }
     }
 
     public void setParent(AnimatedTexture parent)
@@ -76,6 +75,53 @@ public class Texture
         return this.format;
     }
 
+    public GpuTexture getTexture()
+    {
+        if (!this.isValid())
+        {
+            throw new IllegalStateException("Texture has no allocated storage");
+        }
+
+        return this.texture;
+    }
+
+    public GpuTextureView getTextureView()
+    {
+        this.getTexture();
+
+        return this.view;
+    }
+
+    public GpuSampler getSampler()
+    {
+        this.getTexture();
+
+        Sampling sampling = new Sampling(this.filter, this.mipmapEnabled, this.wrapS, this.wrapT);
+
+        return this.samplers.computeIfAbsent(sampling, key ->
+        {
+            GpuSampler sampler = RenderSystem.getDevice().createSampler(key.wrapS().mode, key.wrapT().mode, key.filter().mode, key.filter().mode, 1, OptionalDouble.of(key.mipmap() ? 4D : 0D));
+
+            try
+            {
+                OpenGLTextures.configureSampler(sampler, key.filter(), key.mipmap(), key.wrapS(), key.wrapT());
+
+                return sampler;
+            }
+            catch (RuntimeException | Error e)
+            {
+                sampler.close();
+
+                throw e;
+            }
+        });
+    }
+
+    public TextureViewAndSampler getSamplerBinding()
+    {
+        return new TextureViewAndSampler(this.getTextureView(), this.getSampler());
+    }
+
     public boolean isMipmap()
     {
         return this.mipmap;
@@ -88,29 +134,29 @@ public class Texture
 
     public boolean isValid()
     {
-        return this.id >= 0;
+        return !this.closed && this.texture != null && !this.texture.isClosed();
     }
 
     public void bind()
     {
-        RenderSystem.bindTextureForSetup(this.id);
+        GlStateManager._bindTexture(OpenGLTextures.getId(this.getTexture()));
     }
 
     public void bind(int unit)
     {
-        RenderSystem.activeTexture(GlConst.GL_TEXTURE0 + unit);
-        RenderSystem.bindTextureForSetup(this.id);
+        GlStateManager._activeTexture(GL13.GL_TEXTURE0 + unit);
+        this.bind();
     }
 
     public void unbind()
     {
-        RenderSystem.bindTextureForSetup(0);
+        GlStateManager._bindTexture(0);
     }
 
     public void unbind(int unit)
     {
-        RenderSystem.activeTexture(GlConst.GL_TEXTURE0 + unit);
-        RenderSystem.bindTextureForSetup(0);
+        GlStateManager._activeTexture(GL13.GL_TEXTURE0 + unit);
+        this.unbind();
     }
 
     public void setFormat(TextureFormat format)
@@ -130,113 +176,179 @@ public class Texture
 
     public void setFilterMipmap(boolean linear, boolean mipmap)
     {
-        this.mipmapEnabled = mipmap;
-        this.setParameter(GL30.GL_TEXTURE_MAX_LEVEL, mipmap ? 4 : 0);
-
         if (mipmap && !this.isMipmap())
         {
             this.generateMipmap();
         }
 
+        this.mipmapEnabled = mipmap;
         this.setFilter(linear ? TextureFilter.LINEAR : TextureFilter.NEAREST);
     }
 
     public void setFilter(TextureFilter filter)
     {
         this.filter = filter;
-
-        int minFilter = this.mipmapEnabled ? (filter.isLinear() ? GL30.GL_LINEAR_MIPMAP_NEAREST : GL30.GL_NEAREST_MIPMAP_NEAREST) : filter.gl;
-
-        this.setParameter(GlConst.GL_TEXTURE_MAG_FILTER, filter.gl);
-        this.setParameter(GlConst.GL_TEXTURE_MIN_FILTER, minFilter);
     }
 
     public void setWrap(TextureWrap wrap)
     {
-        this.setParameter(GlConst.GL_TEXTURE_WRAP_S, wrap.gl);
-        this.setParameter(GlConst.GL_TEXTURE_WRAP_T, wrap.gl);
+        this.wrapS = wrap;
+        this.wrapT = wrap;
     }
 
     public void setWrapS(TextureWrap wrap)
     {
-        this.setParameter(GlConst.GL_TEXTURE_WRAP_S, wrap.gl);
-    }
-
-    private void setParameter(int param, int value)
-    {
-        RenderSystem.texParameter(this.target, param, value);
+        this.wrapS = wrap;
     }
 
     public void delete()
     {
-        TextureUtil.releaseTextureId(this.id);
+        this.close();
+    }
+
+    @Override
+    public void close()
+    {
+        this.closed = true;
+        this.releaseStorage();
+
+        for (GpuSampler sampler : this.samplers.values())
+        {
+            sampler.close();
+        }
+
+        this.samplers.clear();
+    }
+
+    private void releaseStorage()
+    {
+        if (this.view != null)
+        {
+            this.view.close();
+            this.view = null;
+        }
+
+        if (this.texture != null)
+        {
+            this.texture.close();
+            this.texture = null;
+        }
+
         this.id = -1;
+        this.mipmap = false;
     }
 
     public void setSize(int width, int height)
     {
+        this.allocate(width, height, 1);
+    }
+
+    private void allocate(int width, int height, int levels)
+    {
+        if (this.closed)
+        {
+            throw new IllegalStateException("Cannot allocate a deleted texture");
+        }
+
+        if (this.isValid() && this.width == width && this.height == height && this.texture.getFormat() == this.format.gpu && this.texture.getMipLevels() == levels)
+        {
+            return;
+        }
+
+        if (width < 1 || height < 1)
+        {
+            throw new IllegalArgumentException("Texture dimensions must be positive");
+        }
+
+        GpuDevice device = RenderSystem.getDevice();
+        GpuTexture texture = device.createTexture("BBS texture", GpuTexture.USAGE_COPY_DST | GpuTexture.USAGE_COPY_SRC | GpuTexture.USAGE_TEXTURE_BINDING | GpuTexture.USAGE_RENDER_ATTACHMENT, this.format.gpu, width, height, 1, levels);
+        GpuTextureView view;
+        int id;
+
+        try
+        {
+            id = OpenGLTextures.getId(texture);
+            view = device.createTextureView(texture);
+        }
+        catch (RuntimeException | Error e)
+        {
+            texture.close();
+
+            throw e;
+        }
+
+        this.releaseStorage();
+        this.texture = texture;
+        this.view = view;
+        this.id = id;
         this.width = width;
         this.height = height;
-
-        /* GlStateManager._texImage2D only accepts IntBuffer, not an empty allocation. */
-        GL11.glTexImage2D(this.target, 0, this.format.internal, width, height, 0, this.format.format, this.format.type, 0);
     }
 
     public void updateTexture(Pixels pixels)
     {
-        this.updateTexture(this.target, pixels);
-    }
+        if (pixels.bits != 3 && pixels.bits != 4)
+        {
+            throw new IllegalArgumentException("BBS texture pixels must be RGB or RGBA");
+        }
 
-    public void updateTexture(int target, Pixels pixels)
-    {
-        this.uploadTexture(target, 0, pixels.width, pixels.height, pixels.getBuffer());
+        int count = Math.multiplyExact(pixels.width, pixels.height);
+        ByteBuffer data = pixels.getBuffer().duplicate();
+
+        data.clear().limit(Math.multiplyExact(count, pixels.bits));
+
+        ByteBuffer converted = pixels.bits == 3 ? MemoryUtil.memAlloc(Math.multiplyExact(count, 4)) : null;
+
+        try
+        {
+            if (converted != null)
+            {
+                while (data.hasRemaining())
+                {
+                    converted.put(data.get()).put(data.get()).put(data.get()).put((byte) 255);
+                }
+
+                data = converted.flip();
+            }
+
+            this.setFormat(TextureFormat.RGBA_U8);
+            this.allocate(pixels.width, pixels.height, Math.min(5, 32 - Integer.numberOfLeadingZeros(Math.max(pixels.width, pixels.height))));
+            RenderSystem.getDevice().createCommandEncoder().writeToTexture(this.texture, data, 0, 0, 0, 0, pixels.width, pixels.height);
+        }
+        finally
+        {
+            if (converted != null)
+            {
+                MemoryUtil.memFree(converted);
+            }
+        }
+
+        this.mipmap = false;
+
+        if (this.mipmapEnabled)
+        {
+            this.generateMipmap();
+        }
     }
 
     public void uploadTexture(Pixels pixels)
     {
-        this.uploadTexture(this.target, pixels);
-    }
-
-    public void uploadTexture(int target, Pixels pixels)
-    {
-        this.uploadTexture(target, 0, pixels);
-    }
-
-    public void uploadTexture(int target, int level, Pixels pixels)
-    {
-        /* Some textures might not be pixel aligned. For example FunkyFight's 398x444 avatar
-         * wasn't aligned, and it caused some interesting visual issues when loading
-         * the texture. This fixes it.
-         *
-         * https://www.khronos.org/opengl/wiki/Pixel_Transfer#Pixel_layout */
-        RenderSystem.pixelStore(GlConst.GL_UNPACK_ALIGNMENT, 1);
-
-        this.setFormat(pixels.bits == 4 ? TextureFormat.RGBA_U8 : TextureFormat.RGB_U8);
-        this.uploadTexture(target, level, pixels.width, pixels.height, pixels.getBuffer());
-
-        pixels.delete();
-    }
-
-    public void uploadTexture(int target, int level, int w, int h, ByteBuffer buffer)
-    {
-        RenderSystem.pixelStore(GlConst.GL_UNPACK_ROW_LENGTH, w);
-        RenderSystem.pixelStore(GlConst.GL_UNPACK_SKIP_PIXELS, 0);
-        RenderSystem.pixelStore(GlConst.GL_UNPACK_SKIP_ROWS, 0);
-
-        /* GlStateManager._texImage2D only accepts IntBuffer. */
-        GL11.glTexImage2D(target, level, this.format.internal, w, h, 0, this.format.format, this.format.type, buffer);
-
-        if (level == 0)
+        try
         {
-            this.width = w;
-            this.height = h;
+            this.updateTexture(pixels);
+        }
+        finally
+        {
+            pixels.delete();
         }
     }
 
     public void generateMipmap()
     {
+        OpenGLTextures.generateMipmap(this.getTexture());
         this.mipmap = true;
-
-        GL30.glGenerateMipmap(this.target);
     }
+
+    private record Sampling(TextureFilter filter, boolean mipmap, TextureWrap wrapS, TextureWrap wrapT)
+    {}
 }

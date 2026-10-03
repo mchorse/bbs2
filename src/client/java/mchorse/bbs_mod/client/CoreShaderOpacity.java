@@ -1,15 +1,8 @@
 package mchorse.bbs_mod.client;
 
 import mchorse.bbs_mod.BBSSettings;
-import mchorse.bbs_mod.mixin.client.GameRendererInvoker;
 import net.minecraft.client.Minecraft;
 import net.minecraft.resources.Identifier;
-import net.minecraft.server.packs.resources.Resource;
-import net.minecraft.server.packs.resources.ResourceProvider;
-import java.io.ByteArrayInputStream;
-import java.io.InputStream;
-import java.nio.charset.StandardCharsets;
-import java.util.Optional;
 import java.util.regex.Pattern;
 
 public class CoreShaderOpacity
@@ -29,36 +22,13 @@ public class CoreShaderOpacity
         {
             reloadRequested = false;
 
-            ((GameRendererInvoker) client.gameRenderer).bbs$loadPrograms(client.getResourceManager());
+            client.reloadResourcePacks();
         }
     }
 
-    public static ResourceProvider wrapFactory(ResourceProvider factory)
+    public static String fixOpacity(Identifier location, String source)
     {
-        if (BBSSettings.fixCoreShaderOpacity == null || !BBSSettings.fixCoreShaderOpacity.get())
-        {
-            return factory;
-        }
-
-        return (id) ->
-        {
-            Optional<Resource> resource = factory.getResource(id);
-
-            if (isOpacityShader(id))
-            {
-                return resource.map((original) -> new Resource(original.source(), () ->
-                {
-                    try (InputStream stream = original.open())
-                    {
-                        String source = new String(stream.readAllBytes(), StandardCharsets.UTF_8);
-
-                        return new ByteArrayInputStream(fixOpacity(source).getBytes(StandardCharsets.UTF_8));
-                    }
-                }, original::metadata));
-            }
-
-            return resource;
-        };
+        return BBSSettings.fixCoreShaderOpacity != null && BBSSettings.fixCoreShaderOpacity.get() && isOpacityShader(location) ? fixOpacity(source) : source;
     }
 
     private static boolean isOpacityShader(Identifier id)
@@ -74,6 +44,7 @@ public class CoreShaderOpacity
             || path.startsWith("shaders/core/rendertype_text")
             || path.startsWith("shaders/core/rendertype_entity_translucent")
             || path.equals("shaders/core/particle.fsh")
+            || path.equals("shaders/core/text.fsh")
             || path.equals("shaders/core/rendertype_item_entity_translucent_cull.fsh")
             || path.equals("shaders/core/rendertype_energy_swirl.fsh")
             || path.equals("shaders/core/rendertype_breeze_wind.fsh")

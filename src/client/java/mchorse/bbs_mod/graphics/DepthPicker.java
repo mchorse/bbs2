@@ -1,14 +1,14 @@
 package mchorse.bbs_mod.graphics;
 
 import com.mojang.blaze3d.pipeline.RenderTarget;
-import com.mojang.renderpearl.backend.opengl.GlConst;
+import com.mojang.blaze3d.systems.RenderSystem;
+import mchorse.bbs_mod.graphics.texture.OpenGLTextures;
 import com.mojang.logging.LogUtils;
 import mchorse.bbs_mod.utils.MathUtils;
 import net.minecraft.client.Minecraft;
 import org.joml.Matrix4f;
 import org.joml.Vector4f;
 import org.lwjgl.system.MemoryStack;
-import org.lwjgl.system.MemoryUtil;
 import org.slf4j.Logger;
 
 import java.nio.FloatBuffer;
@@ -28,11 +28,36 @@ public class DepthPicker
 
     private final Matrix4f projection = new Matrix4f();
     private boolean hasProjection;
+    private boolean zeroToOne;
+
+    private static float pickDepth(FloatBuffer buffer, int rw, int rh, int cx, int cy)
+    {
+        float center = buffer.get(cy * rw + cx);
+
+        if (Float.isFinite(center) && center > 0F && center <= 1F)
+        {
+            return center;
+        }
+
+        float nearest = 0F;
+
+        for (int i = 0, c = rw * rh; i < c; i++)
+        {
+            float d = buffer.get(i);
+
+            if (Float.isFinite(d) && d > nearest && d <= 1F)
+            {
+                nearest = d;
+            }
+        }
+
+        return nearest;
+    }
 
     public void request(float u, float v, Consumer<Float> callback)
     {
-        this.u = u;
-        this.v = v;
+        this.u = MathUtils.clamp(u, 0F, 1F);
+        this.v = MathUtils.clamp(v, 0F, 1F);
         this.callback = callback;
         this.pending = true;
         this.hasProjection = false;
@@ -43,6 +68,7 @@ public class DepthPicker
         if (this.pending)
         {
             this.projection.set(projection);
+            this.zeroToOne = RenderSystem.getDevice().getDeviceInfo().isZZeroToOne();
             this.hasProjection = true;
         }
     }
@@ -77,9 +103,9 @@ public class DepthPicker
 
     private Float read()
     {
-        RenderTarget framebuffer = Minecraft.getInstance().getMainRenderTarget();
+        RenderTarget framebuffer = Minecraft.getInstance().gameRenderer.mainRenderTarget();
 
-        if (framebuffer == null)
+        if (framebuffer == null || framebuffer.getDepthTexture() == null || !Float.isFinite(this.u) || !Float.isFinite(this.v))
         {
             LOGGER.warn("BBS depth pick: no framebuffer");
 
@@ -107,64 +133,36 @@ public class DepthPicker
         int rh = y1 - y0 + 1;
 
         float depth;
-        int previous = RenderStates.getReadFramebufferBinding();
 
         try (MemoryStack stack = MemoryStack.stackPush())
         {
             FloatBuffer buffer = stack.mallocFloat(rw * rh);
 
-            RenderStates.bindReadFramebuffer(framebuffer.frameBufferId);
-            RenderStates.readPixels(x0, y0, rw, rh, GlConst.GL_DEPTH_COMPONENT, GlConst.GL_FLOAT, MemoryUtil.memAddress(buffer));
-            RenderStates.bindReadFramebuffer(previous);
+            OpenGLTextures.readDepth(framebuffer.getDepthTexture(), x0, y0, rw, rh, buffer);
 
             depth = pickDepth(buffer, rw, rh, px - x0, py - y0);
         }
 
         /* Nothing but sky / the far plane across the whole patch */
-        if (depth >= 1F)
+        if (depth <= 0F)
         {
-            LOGGER.warn("BBS depth pick: nothing but sky at ({}, {}) in {}x{} (fbo {})", px, py, w, h, framebuffer.frameBufferId);
+            LOGGER.warn("BBS depth pick: nothing but sky at ({}, {}) in {}x{}", px, py, w, h);
 
             return null;
         }
 
-        float distance = this.toDistance(depth);
+        Float distance = this.toDistance(depth);
 
         LOGGER.info("BBS depth pick: depth {} at ({}, {}) in {}x{} -> {} blocks", depth, px, py, w, h, distance);
 
         return distance;
     }
 
-    private static float pickDepth(FloatBuffer buffer, int rw, int rh, int cx, int cy)
-    {
-        float center = buffer.get(cy * rw + cx);
-
-        if (center < 1F)
-        {
-            return center;
-        }
-
-        float nearest = 1F;
-
-        for (int i = 0, c = rw * rh; i < c; i++)
-        {
-            float d = buffer.get(i);
-
-            if (d < nearest)
-            {
-                nearest = d;
-            }
-        }
-
-        return nearest;
-    }
-
-    private float toDistance(float depth)
+    private Float toDistance(float depth)
     {
         float ndcX = 2F * this.u - 1F;
         float ndcY = 1F - 2F * this.v;
-        /* Standard GL depth mapping [0,1] -> NDC [-1,1]; vanilla doesn't use reversed-Z */
-        float ndcZ = 2F * depth - 1F;
+        float ndcZ = this.zeroToOne ? depth : 2F * depth - 1F;
 
         Vector4f point = new Vector4f(ndcX, ndcY, ndcZ, 1F);
 
@@ -172,10 +170,12 @@ public class DepthPicker
 
         if (point.w == 0F)
         {
-            return 0F;
+            return null;
         }
 
         /* Eye space looks down -Z, so the distance in front of the camera is -z */
-        return -(point.z / point.w);
+        float distance = -(point.z / point.w);
+
+        return Float.isFinite(distance) && distance > 0F ? distance : null;
     }
 }

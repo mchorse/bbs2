@@ -6,7 +6,6 @@ import com.mojang.blaze3d.systems.RenderSystem;
 import com.mojang.blaze3d.vertex.BufferBuilder;
 import com.mojang.blaze3d.vertex.DefaultVertexFormat;
 import com.mojang.blaze3d.vertex.PoseStack;
-import com.mojang.blaze3d.vertex.Tesselator;
 import com.mojang.renderpearl.api.vertex.VertexFormat;
 import com.mojang.renderpearl.api.pipeline.PrimitiveTopology;
 import mchorse.bbs_mod.actions.ActionState;
@@ -21,6 +20,8 @@ import mchorse.bbs_mod.camera.clips.misc.TrackerClientClip;
 import mchorse.bbs_mod.camera.controller.CameraController;
 import mchorse.bbs_mod.client.BBSRendering;
 import mchorse.bbs_mod.client.CoreShaderOpacity;
+import mchorse.bbs_mod.client.BBSWorldEnvironment;
+import mchorse.bbs_mod.client.BBSShaders;
 import mchorse.bbs_mod.client.renderer.ModelBlockEntityRenderer;
 import mchorse.bbs_mod.client.renderer.entity.ActorEntityRenderer;
 import mchorse.bbs_mod.client.renderer.entity.GunProjectileEntityRenderer;
@@ -79,10 +80,18 @@ import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientLifecycleEvents;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
 import net.fabricmc.fabric.api.client.keymapping.v1.KeyMappingHelper;
 import net.fabricmc.fabric.api.client.networking.v1.ClientPlayConnectionEvents;
-import net.fabricmc.fabric.api.client.rendering.v1.BuiltinItemRendererRegistry;
+import mchorse.bbs_mod.client.renderer.item.BBSItemModel;
+import mchorse.bbs_mod.client.renderer.item.FormItemRenderer;
+import net.minecraft.client.renderer.item.ItemModels;
 import net.fabricmc.fabric.api.client.rendering.v1.EntityRendererRegistry;
-import net.fabricmc.fabric.api.client.rendering.v1.HudRenderCallback;
-import net.fabricmc.fabric.api.client.rendering.v1.WorldRenderEvents;
+import net.fabricmc.fabric.api.client.rendering.v1.PictureInPictureRendererRegistry;
+import net.fabricmc.fabric.api.client.rendering.v1.hud.HudElementRegistry;
+import mchorse.bbs_mod.graphics.gui.BBSGuiRenderer;
+import mchorse.bbs_mod.graphics.gui.BBSGuiTextureRenderer;
+import mchorse.bbs_mod.graphics.shader.BBSGeometry;
+import mchorse.bbs_mod.graphics.BBSNativeDraw;
+import net.fabricmc.fabric.api.client.rendering.v1.level.LevelExtractionEvents;
+import mchorse.bbs_mod.client.BBSWorldRendering;
 import net.fabricmc.fabric.impl.client.rendering.BlockEntityRendererRegistryImpl;
 import net.minecraft.client.KeyMapping;
 import net.minecraft.client.Minecraft;
@@ -271,6 +280,11 @@ public class BBSModClient implements ClientModInitializer
         return scale;
     }
 
+    public static FormItemRenderer getFormItemRenderer(ItemStack stack)
+    {
+        return stack.is(BBSMod.MODEL_BLOCK_ITEM) ? modelBlockItemRenderer : stack.is(BBSMod.GUN_ITEM) ? gunItemRenderer : null;
+    }
+
     public static float getOriginalFramebufferScale()
     {
         return Math.max(originalFramebufferScale, 1);
@@ -385,6 +399,10 @@ public class BBSModClient implements ClientModInitializer
     @Override
     public void onInitializeClient()
     {
+        BBSShaders.initialize();
+        PictureInPictureRendererRegistry.register(context -> new BBSGuiRenderer());
+        PictureInPictureRendererRegistry.register(context -> new BBSGuiTextureRenderer());
+
         MinecraftData.setClientRegistries(() ->
         {
             Minecraft client = Minecraft.getInstance();
@@ -426,7 +444,7 @@ public class BBSModClient implements ClientModInitializer
 
             if (mc.gui != null)
             {
-                mc.gui.hud.getChat().addMessage(text, null, null);
+                mc.gui.hud.getChat().addClientSystemMessage(text);
             }
         };
 
@@ -496,64 +514,7 @@ public class BBSModClient implements ClientModInitializer
         keyTeleport = this.createKey("teleport", BBSInput.KEY_Y);
         keyZoom = this.createKeyMouse("zoom", 2);
 
-        WorldRenderEvents.AFTER_ENTITIES.register((context) ->
-        {
-            if (!BBSRendering.isIrisShadersEnabled())
-            {
-                BBSRendering.renderCoolStuff(context);
-            }
-
-            if (BBSSettings.chromaSkyEnabled.get())
-            {
-                float d = BBSSettings.chromaSkyBillboard.get();
-
-                if (d > 0)
-                {
-                    PoseStack stack = context.matrixStack();
-                    Integer fromCurve = BBSRendering.getChromaSkyColorArgb();
-                    Color color = Colors.COLOR.set(fromCurve != null ? fromCurve : BBSSettings.chromaSkyColor.get());
-
-                    stack.pushPose();
-
-                    PoseStack.Pose peek = stack.last();
-
-                    peek.pose().identity();
-                    peek.normal().identity();
-                    stack.translate(0F, 0F, -d);
-
-                    RenderSystem.enableDepthTest();
-                    BufferBuilder builder = Tesselator.getInstance().getBuilder();
-
-                    builder.begin(PrimitiveTopology.TRIANGLES, DefaultVertexFormat.POSITION_COLOR);
-
-                    float fov = Minecraft.getInstance().options.fov().get();
-                    float dd = d * (float) Math.pow(fov / 40F, 2F);
-
-                    Draw.fillQuad(builder, stack,
-                        -dd, -dd, 0,
-                        dd, -dd, 0,
-                        dd, dd, 0,
-                        -dd, dd, 0,
-                        color.r, color.g, color.b, 1F
-                    );
-
-                    RenderSystem.setShader(GameRenderer::getPositionColorShader);
-
-                    Draw.drawBuffer(builder);
-                    RenderSystem.disableDepthTest();
-
-                    stack.popPose();
-                }
-            }
-        });
-
-        WorldRenderEvents.LAST.register((context) ->
-        {
-            if (videoRecorder.isRecording() && BBSRendering.canRender)
-            {
-                videoRecorder.recordFrame();
-            }
-        });
+        LevelExtractionEvents.END_EXTRACTION.register(BBSWorldRendering::extract);
 
         ClientPlayConnectionEvents.DISCONNECT.register((handler, client) -> client.execute(() ->
         {
@@ -566,6 +527,9 @@ public class BBSModClient implements ClientModInitializer
             films.reset();
             cameraController.reset();
             structures.delete();
+            modelBlockItemRenderer.clear();
+            gunItemRenderer.clear();
+            BBSWorldEnvironment.reset();
         }));
 
         ClientTickEvents.START_CLIENT_TICK.register((client) ->
@@ -574,7 +538,7 @@ public class BBSModClient implements ClientModInitializer
             BBSRendering.startTick();
         });
 
-        ClientTickEvents.END_WORLD_TICK.register((client) ->
+        ClientTickEvents.END_LEVEL_TICK.register((client) ->
         {
             Minecraft mc = Minecraft.getInstance();
 
@@ -659,9 +623,9 @@ public class BBSModClient implements ClientModInitializer
             }
         });
 
-        HudRenderCallback.EVENT.register((drawContext, tickDelta) ->
+        HudElementRegistry.addLast(Identifier.fromNamespaceAndPath("bbs", "hud"), (drawContext, tickDelta) ->
         {
-            BBSRendering.renderHud(drawContext, tickDelta);
+            BBSRendering.renderHud(drawContext, tickDelta.getGameTimeDeltaPartialTick(false));
 
             if (gunZoom != null)
             {
@@ -675,10 +639,14 @@ public class BBSModClient implements ClientModInitializer
             }
         });
 
-        ClientLifecycleEvents.CLIENT_STOPPING.register((e) -> BBSResources.stopWatchdog());
+        ClientLifecycleEvents.CLIENT_STOPPING.register((e) ->
+        {
+            BBSResources.stopWatchdog();
+            BBSGeometry.closeAll();
+            BBSNativeDraw.closeRenderer();
+        });
         ClientLifecycleEvents.CLIENT_STARTED.register((e) ->
         {
-            BBSRendering.setupFramebuffer();
             provider.register(new MinecraftSourcePack());
 
             Window window = Minecraft.getInstance().getWindow();
@@ -716,8 +684,7 @@ public class BBSModClient implements ClientModInitializer
 
         BlockEntityRendererRegistryImpl.register(BBSMod.MODEL_BLOCK_ENTITY, ModelBlockEntityRenderer::new);
 
-        BuiltinItemRendererRegistry.INSTANCE.register(BBSMod.MODEL_BLOCK_ITEM, modelBlockItemRenderer);
-        BuiltinItemRendererRegistry.INSTANCE.register(BBSMod.GUN_ITEM, gunItemRenderer);
+        ItemModels.ID_MAPPER.put(Identifier.fromNamespaceAndPath("bbs", "form"), BBSItemModel.Unbaked.CODEC);
 
         /* Create folders */
         BBSMod.getAudioFolder().mkdirs();
@@ -879,7 +846,7 @@ public class BBSModClient implements ClientModInitializer
     {
         try
         {
-            videoRecorder.startRecording(null, BBSRendering.getTexture().id, width, height);
+            videoRecorder.startRecording(null, BBSRendering.getTexture(), width, height);
             BBSRendering.setCustomSize(videoRecorder.isRecording(), width, height);
 
             return true;
@@ -891,7 +858,7 @@ public class BBSModClient implements ClientModInitializer
 
             String message = e.getMessage();
 
-            Minecraft.getInstance().gui.hud.getChat().addMessage(Component.literal(UIKeys.GENERAL_ERROR.get() + ": " + (message == null ? e.toString() : message)));
+            Minecraft.getInstance().gui.hud.getChat().addClientSystemMessage(Component.literal(UIKeys.GENERAL_ERROR.get() + ": " + (message == null ? e.toString() : message)));
 
             return false;
         }

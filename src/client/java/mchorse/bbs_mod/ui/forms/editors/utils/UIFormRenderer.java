@@ -28,7 +28,7 @@ public class UIFormRenderer extends UIModelRenderer
             return;
         }
 
-        FormRenderingContext formContext = new FormRenderingContext().set(FormRenderType.PREVIEW, this.entity, context.batcher.getContext().pose(), LightCoordsUtil.pack(15, 15), OverlayTexture.NO_OVERLAY, this.getTransition(context)).camera(this.camera).modelRenderer().modelPass(this.modelPass);
+        FormRenderingContext formContext = new FormRenderingContext().set(FormRenderType.PREVIEW, this.entity, context.batcher.getPoseStack(), LightCoordsUtil.pack(15, 15), OverlayTexture.NO_OVERLAY, this.getTransition(context)).camera(this.camera).modelRenderer().modelPass(this.modelPass);
 
         FormUtilsClient.render(this.form, formContext);
     }

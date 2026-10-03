@@ -1,15 +1,17 @@
 package mchorse.bbs_mod.forms.renderers.mob;
 
 import mchorse.bbs_mod.forms.renderers.utils.MatrixCache;
-import mchorse.bbs_mod.mixin.client.LivingEntityRendererInvoker;
 import mchorse.bbs_mod.utils.pose.Pose;
 import mchorse.bbs_mod.utils.pose.Transform;
 import net.minecraft.client.model.EntityModel;
-import net.minecraft.client.model.HumanoidModel;
-import net.minecraft.client.model.HumanoidModel.ArmPose;
+import net.minecraft.client.model.Model;
+import net.minecraft.client.renderer.SubmitNodeStorage;
+import net.minecraft.client.renderer.entity.state.LivingEntityRenderState;
+import net.minecraft.client.renderer.rendertype.RenderType;
+import net.minecraft.client.renderer.state.level.CameraRenderState;
+import net.minecraft.client.renderer.texture.UvMapping;
 import net.minecraft.client.model.geom.ModelPart;
 import net.minecraft.client.renderer.entity.LivingEntityRenderer;
-import net.minecraft.util.Mth;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.phys.Vec3;
@@ -71,57 +73,43 @@ public class MobRigMatrices
             return;
         }
 
-        LivingEntity living = (LivingEntity) entity;
-        EntityModel model = renderer.getModel();
-        LivingEntityRendererInvoker invoker = (LivingEntityRendererInvoker) renderer;
-        Map<ModelPart, Transform> saved = new IdentityHashMap<>();
-        boolean child = model.young;
-        boolean riding = model.riding;
-        float handSwingProgress = model.attackTime;
-        HumanoidModel biped = model instanceof HumanoidModel bipedModel ? bipedModel : null;
-        boolean sneaking = biped != null && biped.crouching;
-        float leaningPitch = biped == null ? 0F : biped.swimAmount;
-        ArmPose leftArmPose = biped == null ? null : biped.leftArmPose;
-        ArmPose rightArmPose = biped == null ? null : biped.rightArmPose;
-        Capture previous = current;
-        float bodyYaw = Mth.rotLerp(transition, living.yBodyRotO, living.yBodyRot);
-        float animationProgress = invoker.bbs$getAnimationCounter(living, transition);
+        LivingEntityRenderState state = (LivingEntityRenderState) renderer.createRenderState((LivingEntity) entity, transition);
+        state.isInvisible = false;
+        state.isInvisibleToPlayer = false;
 
-        MobPoseApplier.save(rig, saved);
+        EntityModel<?> model = VanillaPose.selectModel(renderer, state);
+        MobRig activeRig = MobRigs.of(model);
+        Map<ModelPart, Transform> saved = new IdentityHashMap<>();
+        Capture previous = current;
+        PoseStack stack = new PoseStack();
+        Vec3 offset = renderer.getRenderOffset(state);
+
+        stack.translate(offset.x, offset.y, offset.z);
+        MobPoseApplier.save(activeRig, saved);
 
         try
         {
-            VanillaPose.animate(renderer, living, transition);
+            current = new Capture(activeRig, cache);
+            renderer.submit(state, stack, new SubmitNodeStorage()
+            {
+                private boolean captured;
 
-            MobPoseApplier.apply(rig, pose, saved);
-
-            PoseStack stack = new PoseStack();
-            Vec3 offset = renderer.getRenderOffset(living, transition);
-
-            stack.translate(offset.x, offset.y, offset.z);
-            invoker.bbs$setupTransforms(living, stack, animationProgress, bodyYaw, transition);
-            stack.scale(-1F, -1F, 1F);
-            invoker.bbs$scale(living, stack, transition);
-            stack.translate(0F, -1.501F, 0F);
-
-            current = new Capture(rig, cache);
-            model.renderToBuffer(stack, DISCARD, 0, 0, 1F, 1F, 1F, 1F);
+                @Override
+                public <S> void submitModel(Model<? super S> submittedModel, S renderState, PoseStack matrices, RenderType renderType, int light, int overlay, int color, UvMapping mapping, int outline)
+                {
+                    if (submittedModel == model && !this.captured)
+                    {
+                        this.captured = true;
+                        submittedModel.setupAnim(renderState);
+                        MobPoseApplier.apply(activeRig, pose, saved);
+                        submittedModel.renderToBuffer(matrices, DISCARD, light, overlay, color);
+                    }
+                }
+            }, new CameraRenderState());
         }
         finally
         {
             current = previous;
-            model.young = child;
-            model.riding = riding;
-            model.attackTime = handSwingProgress;
-
-            if (biped != null)
-            {
-                biped.crouching = sneaking;
-                biped.swimAmount = leaningPitch;
-                biped.leftArmPose = leftArmPose;
-                biped.rightArmPose = rightArmPose;
-            }
-
             MobPoseApplier.restore(saved);
         }
     }

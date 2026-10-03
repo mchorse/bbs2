@@ -1,13 +1,14 @@
-#version 150
+#version 450
+
+#include <bbs:picker_billboard_no_shading_uniforms.glsl>
 
 uniform sampler2D Sampler0;
 
-uniform int Target;
 
-in vec4 vertexColor;
-in vec2 texCoord0;
+layout(location = 0) in vec4 vertexColor;
+layout(location = 1) in vec2 texCoord0;
 
-out vec4 fragColor;
+layout(location = 0) out vec4 fragColor;
 
 void main()
 {

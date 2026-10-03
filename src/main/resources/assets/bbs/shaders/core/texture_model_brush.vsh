@@ -1,13 +1,13 @@
-#version 150
+#version 450
 
-in vec3 Position;
-in vec2 UV0;
+#include <bbs:texture_model_brush_uniforms.glsl>
 
-uniform mat4 ModelViewMat;
-uniform mat4 CameraProjection;
+layout(location = 0) in vec3 Position;
+layout(location = 1) in vec2 UV0;
 
-out vec2 texCoord;
-out vec4 projected;
+
+layout(location = 0) out vec2 texCoord;
+layout(location = 1) out vec4 projected;
 
 void main()
 {

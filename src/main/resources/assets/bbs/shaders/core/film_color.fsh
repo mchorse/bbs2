@@ -1,12 +1,11 @@
-#version 150
+#version 450
+
+#include <bbs:film_color_uniforms.glsl>
 
 uniform sampler2D Sampler0;
-uniform int FilterType;
-uniform vec3 Parameters;
-uniform float Strength;
 
-in vec2 texCoord;
-out vec4 fragColor;
+layout(location = 0) in vec2 texCoord;
+layout(location = 0) out vec4 fragColor;
 
 const vec3 LUMA = vec3(0.2126, 0.7152, 0.0722);
 

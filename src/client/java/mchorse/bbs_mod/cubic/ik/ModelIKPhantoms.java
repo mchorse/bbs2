@@ -1,11 +1,8 @@
 package mchorse.bbs_mod.cubic.ik;
 
-import com.mojang.blaze3d.systems.RenderSystem;
 import com.mojang.blaze3d.vertex.BufferBuilder;
 import com.mojang.blaze3d.vertex.DefaultVertexFormat;
 import com.mojang.blaze3d.vertex.PoseStack;
-import com.mojang.blaze3d.vertex.Tesselator;
-import com.mojang.renderpearl.api.vertex.VertexFormat;
 import com.mojang.renderpearl.api.pipeline.PrimitiveTopology;
 import mchorse.bbs_mod.cubic.ModelInstance;
 import mchorse.bbs_mod.cubic.data.model.Model;
@@ -16,17 +13,17 @@ import mchorse.bbs_mod.cubic.render.CubicCubeRenderer;
 import mchorse.bbs_mod.cubic.render.CubicRenderer;
 import mchorse.bbs_mod.forms.forms.Form;
 import mchorse.bbs_mod.graphics.Draw;
+import mchorse.bbs_mod.graphics.BBSRenderContext;
+import mchorse.bbs_mod.graphics.RenderState;
+import mchorse.bbs_mod.client.BBSShaders;
 import mchorse.bbs_mod.obj.shapes.ShapeKeys;
 import mchorse.bbs_mod.ui.framework.elements.utils.StencilMap;
-import net.minecraft.client.renderer.GameRenderer;
 import org.joml.Vector3f;
 
 import java.util.HashMap;
 import java.util.Map;
 public final class ModelIKPhantoms
 {
-    private ModelIKPhantoms()
-    {}
 
     public static void render(PoseStack stack, ModelInstance instance)
     {
@@ -100,15 +97,19 @@ public final class ModelIKPhantoms
     {
         instance.setPhantomGroupsVisible(true);
 
-        RenderSystem.setShader(GameRenderer::getPositionColorShader);
+        try (RenderState state = new RenderState())
+        {
+            BBSRenderContext render = BBSRenderContext.current();
+            BufferBuilder builder = render.begin(PrimitiveTopology.TRIANGLES, DefaultVertexFormat.POSITION_COLOR);
 
-        BufferBuilder builder = Tesselator.getInstance().getBuilder();
-
-        builder.begin(PrimitiveTopology.TRIANGLES, DefaultVertexFormat.POSITION_COLOR);
-        CubicRenderer.processRenderModel(new PhantomRenderer(colors), builder, stack, model);
-        Draw.drawBuffer(builder);
-
-        instance.setPhantomGroupsVisible(false);
+            render.setShader(BBSShaders.getColor());
+            CubicRenderer.processRenderModel(new PhantomRenderer(colors), builder, stack, model);
+            Draw.drawBuffer(builder);
+        }
+        finally
+        {
+            instance.setPhantomGroupsVisible(false);
+        }
     }
 
     /** An RGB int as render floats. */
@@ -154,6 +155,9 @@ public final class ModelIKPhantoms
             | Math.round(ModelIKDebug.GOAL[1] * 255F) << 8
             | Math.round(ModelIKDebug.GOAL[2] * 255F);
     }
+
+    private ModelIKPhantoms()
+    {}
 
     private static class PhantomRenderer extends CubicCubeRenderer
     {

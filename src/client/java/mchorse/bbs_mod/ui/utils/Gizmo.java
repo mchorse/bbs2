@@ -1,16 +1,15 @@
 package mchorse.bbs_mod.ui.utils;
 
-import com.mojang.blaze3d.shaders.Uniform;
-import com.mojang.blaze3d.systems.RenderSystem;
 import com.mojang.blaze3d.vertex.BufferBuilder;
 import com.mojang.blaze3d.vertex.DefaultVertexFormat;
 import com.mojang.blaze3d.vertex.PoseStack;
-import com.mojang.blaze3d.vertex.Tesselator;
-import com.mojang.blaze3d.vertex.VertexBuffer;
-import com.mojang.renderpearl.api.vertex.VertexFormat;
+import mchorse.bbs_mod.graphics.shader.BBSGeometry;
+import mchorse.bbs_mod.graphics.BBSRenderContext;
+import mchorse.bbs_mod.graphics.RenderState;
+import com.mojang.renderpearl.api.GpuFormat;
+import com.mojang.renderpearl.api.pipeline.BlendFunction;
 import com.mojang.renderpearl.api.pipeline.PrimitiveTopology;
-import com.mojang.blaze3d.vertex.VertexSorting;
-import mchorse.bbs_mod.BBSModClient;
+import mchorse.bbs_mod.graphics.gui.BBSGuiRenderState;
 import mchorse.bbs_mod.BBSSettings;
 import mchorse.bbs_mod.camera.Camera;
 import mchorse.bbs_mod.camera.CameraUtils;
@@ -18,8 +17,6 @@ import mchorse.bbs_mod.client.BBSRendering;
 import mchorse.bbs_mod.client.BBSShaders;
 import mchorse.bbs_mod.graphics.Draw;
 import mchorse.bbs_mod.graphics.RenderStates;
-import mchorse.bbs_mod.graphics.texture.Texture;
-import mchorse.bbs_mod.resources.Link;
 import mchorse.bbs_mod.settings.values.ui.ValueGizmoElements;
 import mchorse.bbs_mod.ui.framework.UIBaseMenu;
 import mchorse.bbs_mod.ui.framework.UIContext;
@@ -29,9 +26,6 @@ import mchorse.bbs_mod.utils.Axis;
 import mchorse.bbs_mod.utils.MathUtils;
 import mchorse.bbs_mod.utils.MatrixStackUtils;
 import mchorse.bbs_mod.utils.colors.Colors;
-import net.minecraft.client.Minecraft;
-import net.minecraft.client.renderer.GameRenderer;
-import net.minecraft.client.renderer.ShaderInstance;
 import org.joml.Matrix3f;
 import org.joml.Matrix4f;
 import org.joml.Quaternionf;
@@ -111,11 +105,11 @@ public class Gizmo
     private boolean hasBakedRotation;
 
     /* VBO caching for rotation rings to save resources */
-    private VertexBuffer rotateRingVbo;
-    private VertexBuffer rotateFrontRingVbo;
-    private VertexBuffer rotateStencilRingVbo;
-    private VertexBuffer rotateFrontStencilRingVbo;
-    private VertexBuffer rotateSphereVbo;
+    private BBSGeometry rotateRingVbo;
+    private BBSGeometry rotateFrontRingVbo;
+    private BBSGeometry rotateStencilRingVbo;
+    private BBSGeometry rotateFrontStencilRingVbo;
+    private BBSGeometry rotateSphereVbo;
     private float lastScale = -1F;
     private float lastThickness = -1F;
     private float lastArcFraction = -1F;
@@ -136,7 +130,6 @@ public class Gizmo
      *  kept out of the pick stencil (one pixel can't be both "bone" and "sphere",
      *  and the deferred bone-vs-sphere pick needs both), so its highlight gets a
      *  private buffer it can own outright. */
-    private final StencilFormFramebuffer sphereHighlight = new StencilFormFramebuffer();
 
     /** Driven by {@link GizmoInteraction}'s per-frame hover pass. When true the
      *  sphere highlight is composited over the viewport (the screen-space hover
@@ -340,66 +333,21 @@ public class Gizmo
 
     public void renderSphereHighlight(UIContext context, Matrix4f projection, Area area)
     {
-        if (!this.sphereHovered || !this.hasLastSphereMatrix || !this.isSphereInteractive()
-            || !UIBaseMenu.shouldRenderAxes() || this.rotateSphereVbo == null || projection == null || area == null)
+        if (!this.sphereHovered || !this.hasLastSphereMatrix || !this.isSphereInteractive() || !UIBaseMenu.shouldRenderAxes() || this.rotateSphereVbo == null || projection == null || area == null || area.w <= 0 || area.h <= 0)
         {
             return;
         }
 
-        Minecraft mc = Minecraft.getInstance();
-
-        this.sphereHighlight.setup(Link.bbs("gizmo_sphere_highlight"));
-
-        int w = mc.getWindow().getScreenWidth();
-        int h = mc.getWindow().getScreenHeight();
-        Texture texture = this.sphereHighlight.getFramebuffer().getMainTexture();
-
-        if (texture.width != w || texture.height != h)
+        try (BBSRenderContext render = new BBSRenderContext(projection, new Matrix4f(), GpuFormat.RGBA8_UNORM, false))
         {
-            this.sphereHighlight.resize(w, h);
+            render.setBlend(null);
+            render.capture(this.rotateSphereVbo, BBSShaders.getColor(), this.lastSphereMatrix, new Matrix3f());
+
+            int x = context.globalX(area.x);
+            int y = context.globalY(area.y);
+
+            context.batcher.getContext().guiRenderState.addPicturesInPictureState(new BBSGuiRenderState(render.snapshot(), x, y, x + area.w, y + area.h, context.batcher.getContext().scissorStack.peek(), BBSSettings.stencilHighlightColor.get()));
         }
-
-        this.sphereHighlight.apply();
-
-        MatrixStackUtils.cacheMatrices();
-        RenderSystem.setProjectionMatrix(projection, VertexSorting.ORTHOGRAPHIC_Z);
-        this.applyAreaViewport(context, area);
-
-        RenderSystem.disableDepthTest();
-        RenderSystem.setShaderColor(STENCIL_TRACKBALL / 255F, 0F, 0F, 1F);
-        this.rotateSphereVbo.bind();
-        this.rotateSphereVbo.drawWithShader(this.lastSphereMatrix, projection, GameRenderer.getPositionColorShader());
-        VertexBuffer.unbind();
-        RenderSystem.setShaderColor(1F, 1F, 1F, 1F);
-        RenderSystem.enableDepthTest();
-
-        this.restoreAreaViewport();
-        MatrixStackUtils.restoreMatrices();
-
-        this.sphereHighlight.unbind();
-        mc.getMainRenderTarget().bindWrite(true);
-
-        ShaderInstance previewProgram = BBSShaders.getPickerPreviewProgram();
-        Uniform target = previewProgram.getUniform("Target");
-
-        if (target != null)
-        {
-            target.set(STENCIL_TRACKBALL);
-        }
-
-        Uniform highlight = previewProgram.getUniform("HighlightColor");
-
-        if (highlight != null)
-        {
-            int color = BBSSettings.stencilHighlightColor.get();
-
-            highlight.setMat2x2(Colors.getR(color), Colors.getG(color), Colors.getB(color), Colors.getA(color));
-        }
-
-        RenderSystem.enableBlend();
-        context.batcher.clip(area, context);
-        context.batcher.texturedBox(BBSShaders::getPickerPreviewProgram, texture.id, Colors.WHITE, 0, 0, context.menu.width, context.menu.height, 0, texture.height, texture.width, 0, texture.width, texture.height);
-        context.batcher.unclip(context);
     }
 
     public boolean start(int index, int mouseX, int mouseY, UIGizmoTransformEditor transform, GizmoDrag drag)
@@ -513,54 +461,26 @@ public class Gizmo
 
     public void renderInterface(UIContext context, Matrix4f projection, Area area)
     {
-        if (BBSRendering.isIrisShadowPass() || !this.hasLastRenderMatrix
-            || context == null || projection == null || area == null)
+        if (BBSRendering.isIrisShadowPass() || !this.hasLastRenderMatrix || context == null || projection == null || area == null || area.w <= 0 || area.h <= 0)
         {
             return;
         }
 
         this.setViewportScale(context.menu.height / (float) area.h);
-
         context.batcher.flush();
 
-        MatrixStackUtils.cacheMatrices();
-        RenderSystem.setProjectionMatrix(projection, VertexSorting.ORTHOGRAPHIC_Z);
-        this.applyAreaViewport(context, area);
+        try (BBSRenderContext render = new BBSRenderContext(projection, new Matrix4f(), GpuFormat.RGBA8_UNORM, false))
+        {
+            PoseStack stack = new PoseStack();
 
-        PoseStack stack = new PoseStack();
-        MatrixStackUtils.multiply(stack, this.lastRenderMatrix);
+            MatrixStackUtils.multiply(stack, this.lastRenderMatrix);
+            this.drawGizmo(stack);
 
-        RenderSystem.disableDepthTest();
-        this.drawGizmo(stack);
-        RenderSystem.enableDepthTest();
+            int x = context.globalX(area.x);
+            int y = context.globalY(area.y);
 
-        this.restoreAreaViewport();
-        MatrixStackUtils.restoreMatrices();
-
-        /* Leave the depth state the UI expects after a 3D interlude (always-pass),
-         * the same exit state as the form editor's model pass. */
-        RenderStates.depthAlways();
-    }
-
-    private void applyAreaViewport(UIContext context, Area area)
-    {
-        Minecraft mc = Minecraft.getInstance();
-        float rx = (float) Math.round(mc.getWindow().getScreenWidth() / (double) context.menu.width);
-        float ry = (float) Math.round(mc.getWindow().getScreenHeight() / (double) context.menu.height);
-        float size = BBSModClient.getOriginalFramebufferScale();
-        int vx = (int) (area.x * rx);
-        int vy = (int) (mc.getWindow().getScreenHeight() - (area.y + area.h) * ry);
-        int vw = (int) (area.w * rx);
-        int vh = (int) (area.h * ry);
-
-        RenderSystem.viewport((int) (vx * size), (int) (vy * size), (int) (vw * size), (int) (vh * size));
-    }
-
-    private void restoreAreaViewport()
-    {
-        Minecraft mc = Minecraft.getInstance();
-
-        RenderSystem.viewport(0, 0, mc.getWindow().getWidth(), mc.getWindow().getHeight());
+            context.batcher.getContext().guiRenderState.addPicturesInPictureState(new BBSGuiRenderState(render.snapshot(), x, y, x + area.w, y + area.h, context.batcher.getContext().scissorStack.peek()));
+        }
     }
 
     private void drawGizmo(PoseStack stack)
@@ -599,7 +519,7 @@ public class Gizmo
 
     private float getAxesDistanceScale(PoseStack stack)
     {
-        Matrix4f proj = RenderSystem.getProjectionMatrix();
+        Matrix4f proj = BBSRenderContext.current().getProjectionMatrix();
         float yScale = CameraUtils.getVerticalProjectionScale(proj);
 
         if (Math.abs(proj.m33()) > 1.0E-5F)
@@ -629,8 +549,8 @@ public class Gizmo
             return;
         }
 
-        BufferBuilder builder = Tesselator.getInstance().getBuilder();
-        builder.begin(PrimitiveTopology.TRIANGLES, DefaultVertexFormat.POSITION_COLOR);
+        BufferBuilder builder;
+        builder = BBSRenderContext.current().begin(PrimitiveTopology.TRIANGLES, DefaultVertexFormat.POSITION_COLOR);
 
         float size = 10000F;
         float t = 0.005F;
@@ -639,30 +559,29 @@ public class Gizmo
         {
             Draw.fillBox(builder, stack, -size, -t, -t, size, t, t, Colors.RED);
         }
-        
+
         if (debugIndex == STENCIL_Y || debugIndex == STENCIL_XY || debugIndex == STENCIL_ZY)
         {
             Draw.fillBox(builder, stack, -t, -size, -t, t, size, t, Colors.GREEN);
         }
-        
+
         if (debugIndex == STENCIL_Z || debugIndex == STENCIL_XZ || debugIndex == STENCIL_ZY)
         {
             Draw.fillBox(builder, stack, -t, -t, -size, t, t, size, Colors.BLUE);
         }
 
-        RenderSystem.setShader(GameRenderer::getPositionColorShader);
+        BBSRenderContext.current().setShader(BBSShaders.getColor());
         RenderStates.depthAlways();
         this.drawGizmoBuffer(builder);
-        RenderStates.depthLequal();
+        RenderStates.depthCloserOrEqual();
     }
 
     private void drawGizmoBuffer(BufferBuilder builder)
     {
-        RenderSystem.enableBlend();
-        RenderSystem.defaultBlendFunc();
-        RenderSystem.setShaderColor(1F, 1F, 1F, BBSSettings.gizmoOpacity.get());
+        BBSRenderContext.current().setBlend(BlendFunction.TRANSLUCENT);
+        BBSRenderContext.current().setColor(1F, 1F, 1F, BBSSettings.gizmoOpacity.get());
         Draw.drawBuffer(builder);
-        RenderSystem.setShaderColor(1F, 1F, 1F, 1F);
+        BBSRenderContext.current().setColor(1F, 1F, 1F, 1F);
     }
 
     private void updateVbos()
@@ -685,14 +604,6 @@ public class Gizmo
                 this.rotateFrontStencilRingVbo.close();
             }
 
-            this.rotateRingVbo = new VertexBuffer(VertexBuffer.Usage.STATIC);
-            this.rotateFrontRingVbo = new VertexBuffer(VertexBuffer.Usage.STATIC);
-            this.rotateStencilRingVbo = new VertexBuffer(VertexBuffer.Usage.STATIC);
-            this.rotateFrontStencilRingVbo = new VertexBuffer(VertexBuffer.Usage.STATIC);
-            this.rotateSphereVbo = new VertexBuffer(VertexBuffer.Usage.STATIC);
-
-            BufferBuilder builder = Tesselator.getInstance().getBuilder();
-
             float radius = 0.22F * scale;
             float thicknessRing = 0.02F * scale * thickness;
             float outlinePad = 0.015F * scale * thickness;
@@ -700,32 +611,11 @@ public class Gizmo
             float arcSweep = 360F * ROTATION_ARC_FRACTION;
             float arcStart = -arcSweep * 0.5F;
 
-            builder.begin(PrimitiveTopology.TRIANGLES, DefaultVertexFormat.POSITION_COLOR);
-            Draw.arc3D(builder, new PoseStack(), Axis.Y, radius, thicknessRing, 1F, 1F, 1F, 0F, 360F);
-            this.rotateRingVbo.bind();
-            this.rotateRingVbo.upload(builder.end());
-
-            builder.begin(PrimitiveTopology.TRIANGLES, DefaultVertexFormat.POSITION_COLOR);
-            Draw.arc3D(builder, new PoseStack(), Axis.Y, radius, thicknessRing, 1F, 1F, 1F, arcStart, arcSweep, true);
-            this.rotateFrontRingVbo.bind();
-            this.rotateFrontRingVbo.upload(builder.end());
-
-            builder.begin(PrimitiveTopology.TRIANGLES, DefaultVertexFormat.POSITION_COLOR);
-            Draw.arc3D(builder, new PoseStack(), Axis.Y, radius, thicknessStencil, 1F, 1F, 1F, 0F, 360F);
-            this.rotateStencilRingVbo.bind();
-            this.rotateStencilRingVbo.upload(builder.end());
-
-            builder.begin(PrimitiveTopology.TRIANGLES, DefaultVertexFormat.POSITION_COLOR);
-            Draw.arc3D(builder, new PoseStack(), Axis.Y, radius, thicknessStencil, 1F, 1F, 1F, arcStart, arcSweep, true);
-            this.rotateFrontStencilRingVbo.bind();
-            this.rotateFrontStencilRingVbo.upload(builder.end());
-
-            builder.begin(PrimitiveTopology.TRIANGLES, DefaultVertexFormat.POSITION_COLOR);
-            Draw.sphere(builder, new PoseStack(), radius, 24, 24, 1F, 1F, 1F, 1F);
-            this.rotateSphereVbo.bind();
-            this.rotateSphereVbo.upload(builder.end());
-
-            VertexBuffer.unbind();
+            this.rotateRingVbo = BBSGeometry.create(PrimitiveTopology.TRIANGLES, DefaultVertexFormat.POSITION_COLOR, builder -> Draw.arc3D(builder, new PoseStack(), Axis.Y, radius, thicknessRing, 1F, 1F, 1F, 0F, 360F));
+            this.rotateFrontRingVbo = BBSGeometry.create(PrimitiveTopology.TRIANGLES, DefaultVertexFormat.POSITION_COLOR, builder -> Draw.arc3D(builder, new PoseStack(), Axis.Y, radius, thicknessRing, 1F, 1F, 1F, arcStart, arcSweep, true));
+            this.rotateStencilRingVbo = BBSGeometry.create(PrimitiveTopology.TRIANGLES, DefaultVertexFormat.POSITION_COLOR, builder -> Draw.arc3D(builder, new PoseStack(), Axis.Y, radius, thicknessStencil, 1F, 1F, 1F, 0F, 360F));
+            this.rotateFrontStencilRingVbo = BBSGeometry.create(PrimitiveTopology.TRIANGLES, DefaultVertexFormat.POSITION_COLOR, builder -> Draw.arc3D(builder, new PoseStack(), Axis.Y, radius, thicknessStencil, 1F, 1F, 1F, arcStart, arcSweep, true));
+            this.rotateSphereVbo = BBSGeometry.create(PrimitiveTopology.TRIANGLES, DefaultVertexFormat.POSITION_COLOR, builder -> Draw.sphere(builder, new PoseStack(), radius, 24, 24, 1F, 1F, 1F, 1F));
 
             this.lastScale = scale;
             this.lastThickness = thickness;
@@ -733,7 +623,7 @@ public class Gizmo
         }
     }
 
-    private void drawCachedRing(PoseStack stack, VertexBuffer vbo, Axis axis, int color)
+    private void drawCachedRing(PoseStack stack, BBSGeometry vbo, Axis axis, int color)
     {
         float alpha = Colors.getA(color);
 
@@ -745,17 +635,17 @@ public class Gizmo
         this.drawCachedRing(stack, vbo, axis, Colors.getR(color), Colors.getG(color), Colors.getB(color), alpha * BBSSettings.gizmoOpacity.get());
     }
 
-    private void drawCachedRing(PoseStack stack, VertexBuffer vbo, Axis axis, float r, float g, float b, float a)
+    private void drawCachedRing(PoseStack stack, BBSGeometry vbo, Axis axis, float r, float g, float b, float a)
     {
         stack.pushPose();
-        
+
         if (axis == Axis.X) stack.rotate(com.mojang.math.Axis.ZP.rotation(MathUtils.PI / 2F));
         if (axis == Axis.Z) stack.rotate(com.mojang.math.Axis.XP.rotation(MathUtils.PI / 2F));
 
         Matrix4f matrix = stack.last().pose();
         Vector3f toCamera = new Vector3f(0F, 0F, 1F);
 
-        if (Math.abs(RenderSystem.getProjectionMatrix().m33()) <= 1.0E-5F)
+        if (Math.abs(BBSRenderContext.current().getProjectionMatrix().m33()) <= 1.0E-5F)
         {
             matrix.getTranslation(toCamera).negate();
         }
@@ -769,23 +659,21 @@ public class Gizmo
             vbo = vbo == this.rotateRingVbo ? this.rotateFrontRingVbo : this.rotateFrontStencilRingVbo;
         }
 
-        RenderSystem.setShaderColor(r, g, b, a);
-        vbo.bind();
-        vbo.drawWithShader(stack.last().pose(), RenderSystem.getProjectionMatrix(), GameRenderer.getPositionColorShader());
-        VertexBuffer.unbind();
-        RenderSystem.setShaderColor(1F, 1F, 1F, 1F);
-        
+        BBSRenderContext.current().setColor(r, g, b, a);
+        BBSRenderContext.current().capture(vbo, BBSShaders.getColor(), stack.last().pose(), new Matrix3f());
+        BBSRenderContext.current().setColor(1F, 1F, 1F, 1F);
+
         stack.popPose();
     }
 
-    private void drawCachedRingBillboard(PoseStack stack, VertexBuffer vbo, float r, float g, float b, float a)
+    private void drawCachedRingBillboard(PoseStack stack, BBSGeometry vbo, float r, float g, float b, float a)
     {
         stack.pushPose();
 
         Matrix4f matrix = stack.last().pose();
         Vector3f toCamera = matrix.getTranslation(new Vector3f()).negate();
         Matrix3f basis = matrix.get3x3(new Matrix3f());
-        Matrix4f proj = RenderSystem.getProjectionMatrix();
+        Matrix4f proj = BBSRenderContext.current().getProjectionMatrix();
 
         /* Ortho has no camera point; face view-space +Z so the ring stays in the screen plane. */
         if (Math.abs(proj.m33()) > 1.0E-5F)
@@ -806,11 +694,9 @@ public class Gizmo
 
         stack.scale(VIEW_RING_SCALE, VIEW_RING_SCALE, VIEW_RING_SCALE);
 
-        RenderSystem.setShaderColor(r, g, b, a);
-        vbo.bind();
-        vbo.drawWithShader(stack.last().pose(), RenderSystem.getProjectionMatrix(), GameRenderer.getPositionColorShader());
-        VertexBuffer.unbind();
-        RenderSystem.setShaderColor(1F, 1F, 1F, 1F);
+        BBSRenderContext.current().setColor(r, g, b, a);
+        BBSRenderContext.current().capture(vbo, BBSShaders.getColor(), stack.last().pose(), new Matrix3f());
+        BBSRenderContext.current().setColor(1F, 1F, 1F, 1F);
 
         stack.popPose();
     }
@@ -823,7 +709,7 @@ public class Gizmo
         float radius = 0.22F * scale;
 
         Vector3f initialVec = this.currentTransform.getInitialDragRingVec();
-        
+
         Vector3f axisX = this.currentTransform.getDrag().gizmoWorldAxes.getColumn(0, new Vector3f());
         Vector3f axisY = this.currentTransform.getDrag().gizmoWorldAxes.getColumn(1, new Vector3f());
         Vector3f axisZ = this.currentTransform.getDrag().gizmoWorldAxes.getColumn(2, new Vector3f());
@@ -861,92 +747,95 @@ public class Gizmo
         float sweepDeg = this.currentTransform.getAccumulatedRotateDeg() * sweepDir;
 
         stack.pushPose();
-        
-        if (axis == Axis.X) stack.rotate(com.mojang.math.Axis.ZP.rotation(MathUtils.PI / 2F));
-        if (axis == Axis.Z) stack.rotate(com.mojang.math.Axis.XP.rotation(MathUtils.PI / 2F));
 
-        int color = axis == Axis.X ? Colors.RED : (axis == Axis.Y ? Colors.GREEN : Colors.BLUE);
-        float r = Colors.getR(color);
-        float g = Colors.getG(color);
-        float b = Colors.getB(color);
-        float a = 0.25F;
-
-        BufferBuilder builder = Tesselator.getInstance().getBuilder();
-        Matrix4f mat = stack.last().pose();
-
-        RenderSystem.enableBlend();
-        RenderSystem.defaultBlendFunc();
-        RenderSystem.setShader(GameRenderer::getPositionColorShader);
-        RenderStates.depthAlways();
-        RenderSystem.disableCull();
-
-        builder.begin(PrimitiveTopology.TRIANGLES, DefaultVertexFormat.POSITION_COLOR);
-
-        int segments = Math.max(12, (int) (Math.abs(sweepDeg) / 360F * 64F));
-        float step = sweepDeg / segments;
-
-        for (int i = 0; i < segments; i++)
+        try (RenderState state = new RenderState())
         {
-            float a1 = MathUtils.toRad(startDeg + step * i);
-            float a2 = MathUtils.toRad(startDeg + step * (i + 1));
 
-            float x1 = (float) Math.cos(a1) * radius;
-            float z1 = (float) Math.sin(a1) * radius;
-            float x2 = (float) Math.cos(a2) * radius;
-            float z2 = (float) Math.sin(a2) * radius;
+            if (axis == Axis.X) stack.rotate(com.mojang.math.Axis.ZP.rotation(MathUtils.PI / 2F));
+            if (axis == Axis.Z) stack.rotate(com.mojang.math.Axis.XP.rotation(MathUtils.PI / 2F));
 
-            builder.addVertex(mat, 0, 0, 0).setColor(r, g, b, a);
-            
-            if (sweepDeg > 0)
+            int color = axis == Axis.X ? Colors.RED : (axis == Axis.Y ? Colors.GREEN : Colors.BLUE);
+            float r = Colors.getR(color);
+            float g = Colors.getG(color);
+            float b = Colors.getB(color);
+            float a = 0.25F;
+
+            BufferBuilder builder;
+            Matrix4f mat = stack.last().pose();
+
+            BBSRenderContext.current().setBlend(BlendFunction.TRANSLUCENT);
+            BBSRenderContext.current().setShader(BBSShaders.getColor());
+            RenderStates.depthAlways();
+            BBSRenderContext.current().setCull(false);
+
+            builder = BBSRenderContext.current().begin(PrimitiveTopology.TRIANGLES, DefaultVertexFormat.POSITION_COLOR);
+
+            int segments = Math.max(12, (int) (Math.abs(sweepDeg) / 360F * 64F));
+            float step = sweepDeg / segments;
+
+            for (int i = 0; i < segments; i++)
             {
-                builder.addVertex(mat, x1, 0, z1).setColor(r, g, b, a);
-                builder.addVertex(mat, x2, 0, z2).setColor(r, g, b, a);
+                float a1 = MathUtils.toRad(startDeg + step * i);
+                float a2 = MathUtils.toRad(startDeg + step * (i + 1));
+
+                float x1 = (float) Math.cos(a1) * radius;
+                float z1 = (float) Math.sin(a1) * radius;
+                float x2 = (float) Math.cos(a2) * radius;
+                float z2 = (float) Math.sin(a2) * radius;
+
+                builder.addVertex(mat, 0, 0, 0).setColor(r, g, b, a);
+
+                if (sweepDeg > 0)
+                {
+                    builder.addVertex(mat, x1, 0, z1).setColor(r, g, b, a);
+                    builder.addVertex(mat, x2, 0, z2).setColor(r, g, b, a);
+                }
+                else
+                {
+                    builder.addVertex(mat, x2, 0, z2).setColor(r, g, b, a);
+                    builder.addVertex(mat, x1, 0, z1).setColor(r, g, b, a);
+                }
             }
-            else
-            {
-                builder.addVertex(mat, x2, 0, z2).setColor(r, g, b, a);
-                builder.addVertex(mat, x1, 0, z1).setColor(r, g, b, a);
-            }
+
+            this.drawGizmoBuffer(builder);
+
+            float lineThickness = 0.005F * scale;
+            builder = BBSRenderContext.current().begin(PrimitiveTopology.TRIANGLES, DefaultVertexFormat.POSITION_COLOR);
+
+            float endDeg = startDeg + sweepDeg;
+
+            float sx = (float) Math.cos(MathUtils.toRad(startDeg)) * radius;
+            float sz = (float) Math.sin(MathUtils.toRad(startDeg)) * radius;
+            float ex = (float) Math.cos(MathUtils.toRad(endDeg)) * radius;
+            float ez = (float) Math.sin(MathUtils.toRad(endDeg)) * radius;
+
+            Vector3f p1 = new Vector3f(-sz, 0, sx).normalize().mul(lineThickness);
+
+            builder.addVertex(mat, p1.x, 0, p1.z).setColor(r, g, b, 1F);
+            builder.addVertex(mat, -p1.x, 0, -p1.z).setColor(r, g, b, 1F);
+            builder.addVertex(mat, sx - p1.x, 0, sz - p1.z).setColor(r, g, b, 1F);
+
+            builder.addVertex(mat, p1.x, 0, p1.z).setColor(r, g, b, 1F);
+            builder.addVertex(mat, sx - p1.x, 0, sz - p1.z).setColor(r, g, b, 1F);
+            builder.addVertex(mat, sx + p1.x, 0, sz + p1.z).setColor(r, g, b, 1F);
+
+            Vector3f p2 = new Vector3f(-ez, 0, ex).normalize().mul(lineThickness);
+            builder.addVertex(mat, p2.x, 0, p2.z).setColor(r, g, b, 1F);
+            builder.addVertex(mat, -p2.x, 0, -p2.z).setColor(r, g, b, 1F);
+            builder.addVertex(mat, ex - p2.x, 0, ez - p2.z).setColor(r, g, b, 1F);
+
+            builder.addVertex(mat, p2.x, 0, p2.z).setColor(r, g, b, 1F);
+            builder.addVertex(mat, ex - p2.x, 0, ez - p2.z).setColor(r, g, b, 1F);
+            builder.addVertex(mat, ex + p2.x, 0, ez + p2.z).setColor(r, g, b, 1F);
+
+            this.drawGizmoBuffer(builder);
+
+
         }
-
-        this.drawGizmoBuffer(builder);
-
-        float lineThickness = 0.005F * scale;
-        builder.begin(PrimitiveTopology.TRIANGLES, DefaultVertexFormat.POSITION_COLOR);
-        
-        float endDeg = startDeg + sweepDeg;
-        
-        float sx = (float) Math.cos(MathUtils.toRad(startDeg)) * radius;
-        float sz = (float) Math.sin(MathUtils.toRad(startDeg)) * radius;
-        float ex = (float) Math.cos(MathUtils.toRad(endDeg)) * radius;
-        float ez = (float) Math.sin(MathUtils.toRad(endDeg)) * radius;
-        
-        Vector3f p1 = new Vector3f(-sz, 0, sx).normalize().mul(lineThickness);
-        
-        builder.addVertex(mat, p1.x, 0, p1.z).setColor(r, g, b, 1F);
-        builder.addVertex(mat, -p1.x, 0, -p1.z).setColor(r, g, b, 1F);
-        builder.addVertex(mat, sx - p1.x, 0, sz - p1.z).setColor(r, g, b, 1F);
-        
-        builder.addVertex(mat, p1.x, 0, p1.z).setColor(r, g, b, 1F);
-        builder.addVertex(mat, sx - p1.x, 0, sz - p1.z).setColor(r, g, b, 1F);
-        builder.addVertex(mat, sx + p1.x, 0, sz + p1.z).setColor(r, g, b, 1F);
-        
-        Vector3f p2 = new Vector3f(-ez, 0, ex).normalize().mul(lineThickness);
-        builder.addVertex(mat, p2.x, 0, p2.z).setColor(r, g, b, 1F);
-        builder.addVertex(mat, -p2.x, 0, -p2.z).setColor(r, g, b, 1F);
-        builder.addVertex(mat, ex - p2.x, 0, ez - p2.z).setColor(r, g, b, 1F);
-        
-        builder.addVertex(mat, p2.x, 0, p2.z).setColor(r, g, b, 1F);
-        builder.addVertex(mat, ex - p2.x, 0, ez - p2.z).setColor(r, g, b, 1F);
-        builder.addVertex(mat, ex + p2.x, 0, ez + p2.z).setColor(r, g, b, 1F);
-
-        this.drawGizmoBuffer(builder);
-
-        RenderSystem.enableCull();
-        RenderStates.depthLequal();
-        RenderSystem.disableBlend();
-        
-        stack.popPose();
+        finally
+        {
+            stack.popPose();
+        }
     }
 
     /**
@@ -1037,41 +926,39 @@ public class Gizmo
 
         this.updateVbos();
 
-        RenderSystem.enableBlend();
-        RenderSystem.defaultBlendFunc();
-        RenderStates.depthAlways();
-
-        if (showRings)
+        try (RenderState state = new RenderState())
         {
-            if (active == null || active == Handle.ROTATE_Z) this.drawCachedRing(stack, this.rotateRingVbo, Axis.Z, Colors.BLUE);
-            if (active == null || active == Handle.ROTATE_X) this.drawCachedRing(stack, this.rotateRingVbo, Axis.X, Colors.RED);
-            if (active == null || active == Handle.ROTATE_Y) this.drawCachedRing(stack, this.rotateRingVbo, Axis.Y, Colors.GREEN);
+            BBSRenderContext.current().setBlend(BlendFunction.TRANSLUCENT);
+            RenderStates.depthAlways();
+
+            if (showRings)
+            {
+                if (active == null || active == Handle.ROTATE_Z) this.drawCachedRing(stack, this.rotateRingVbo, Axis.Z, Colors.BLUE);
+                if (active == null || active == Handle.ROTATE_X) this.drawCachedRing(stack, this.rotateRingVbo, Axis.X, Colors.RED);
+                if (active == null || active == Handle.ROTATE_Y) this.drawCachedRing(stack, this.rotateRingVbo, Axis.Y, Colors.GREEN);
+            }
+
+            if (showCircle && (active == null || active == Handle.VIEW))
+            {
+                int color = Colors.LIGHTEST_GRAY;
+
+                this.drawCachedRingBillboard(stack, this.rotateRingVbo, Colors.getR(color), Colors.getG(color), Colors.getB(color), Colors.getA(color) * BBSSettings.gizmoOpacity.get());
+            }
+
+            if (showSphere && this.rotateSphereVbo != null && (active == null || active == Handle.TRACKBALL))
+            {
+                BBSRenderContext.current().setBlend(BlendFunction.TRANSLUCENT);
+                BBSRenderContext.current().setColor(1F, 1F, 1F, 0.12F * BBSSettings.gizmoOpacity.get());
+                BBSRenderContext.current().capture(this.rotateSphereVbo, BBSShaders.getColor(), stack.last().pose(), new Matrix3f());
+                BBSRenderContext.current().setColor(1F, 1F, 1F, 1F);
+            }
+
+            if (rotating && activeAxis != null)
+            {
+                this.drawRotatePie(stack, activeAxis);
+            }
+
         }
-
-        if (showCircle && (active == null || active == Handle.VIEW))
-        {
-            int color = Colors.LIGHTEST_GRAY;
-
-            this.drawCachedRingBillboard(stack, this.rotateRingVbo, Colors.getR(color), Colors.getG(color), Colors.getB(color), Colors.getA(color) * BBSSettings.gizmoOpacity.get());
-        }
-
-        if (showSphere && this.rotateSphereVbo != null && (active == null || active == Handle.TRACKBALL))
-        {
-            RenderSystem.enableBlend();
-            RenderSystem.defaultBlendFunc();
-            RenderSystem.setShaderColor(1F, 1F, 1F, 0.12F * BBSSettings.gizmoOpacity.get());
-            this.rotateSphereVbo.bind();
-            this.rotateSphereVbo.drawWithShader(stack.last().pose(), RenderSystem.getProjectionMatrix(), GameRenderer.getPositionColorShader());
-            VertexBuffer.unbind();
-            RenderSystem.setShaderColor(1F, 1F, 1F, 1F);
-        }
-
-        if (rotating && activeAxis != null)
-        {
-            this.drawRotatePie(stack, activeAxis);
-        }
-
-        RenderStates.depthLequal();
     }
 
     private float getAxisBarLength(float axisSize, boolean separateHandles)
@@ -1114,10 +1001,9 @@ public class Gizmo
         axisOffset *= scale * thickness;
 
         float barLength = this.getAxisBarLength(axisSize, showMove && showScale);
-        Vector3f facing = handleFacing(stack.last().pose(), Math.abs(RenderSystem.getProjectionMatrix().m33()) > 1.0E-5F);
+        Vector3f facing = handleFacing(stack.last().pose(), Math.abs(BBSRenderContext.current().getProjectionMatrix().m33()) > 1.0E-5F);
 
-        BufferBuilder builder = Tesselator.getInstance().getBuilder();
-        boolean building = false;
+        BufferBuilder builder = null;
 
         this.drawRotateHandles(stack, editing, activeOp, active);
         Handle barX = showMove ? Handle.MOVE_X : Handle.SCALE_X;
@@ -1129,8 +1015,7 @@ public class Gizmo
 
         if (showMove || showScale)
         {
-            builder.begin(PrimitiveTopology.TRIANGLES, DefaultVertexFormat.POSITION_COLOR);
-            building = true;
+            builder = BBSRenderContext.current().begin(PrimitiveTopology.TRIANGLES, DefaultVertexFormat.POSITION_COLOR);
 
             if (active == null || active == barX) this.drawFacingBox(builder, stack, facing, 0, -axisOffset, -axisOffset, barLength, axisOffset, axisOffset, facing.x < 0F ? Colors.mulRGB(Colors.RED, 0.5F) : Colors.RED);
             if (active == null || active == barY) this.drawFacingBox(builder, stack, facing, -axisOffset, 0, -axisOffset, axisOffset, barLength, axisOffset, facing.y < 0F ? Colors.mulRGB(Colors.GREEN, 0.5F) : Colors.GREEN);
@@ -1138,10 +1023,9 @@ public class Gizmo
         }
         if (active == null || active == Handle.SCREEN)
         {
-            if (!building)
+            if (builder == null)
             {
-                builder.begin(PrimitiveTopology.TRIANGLES, DefaultVertexFormat.POSITION_COLOR);
-                building = true;
+                builder = BBSRenderContext.current().begin(PrimitiveTopology.TRIANGLES, DefaultVertexFormat.POSITION_COLOR);
             }
 
             float screenHalf = SCREEN_CUBE_HALF * scale * thickness;
@@ -1169,14 +1053,14 @@ public class Gizmo
             }
         }
 
-        if (building)
+        if (builder != null)
         {
-            RenderSystem.setShader(GameRenderer::getPositionColorShader);
+            BBSRenderContext.current().setShader(BBSShaders.getColor());
             RenderStates.depthAlways();
 
             this.drawGizmoBuffer(builder);
 
-            RenderStates.depthLequal();
+            RenderStates.depthCloserOrEqual();
         }
     }
 
@@ -1217,40 +1101,25 @@ public class Gizmo
         stack.popPose();
     }
 
-    /**
-     * Draw the gizmo's pick stencil over a {@link GizmoViewport} in the UI pass,
-     * from the model-view captured this frame ({@link #lastRenderMatrix}, set by
-     * {@link #captureVisual}). This is the stencil counterpart of
-     * {@link #renderInterface}: it uses the identical viewport / projection /
-     * matrix setup, so the handle IDs land on exactly the pixels the visual
-     * draws and picking lines up with what the user sees, instead of being
-     * rendered in the world pass on a separate frame of reference.
-     *
-     * <p>The caller binds the picking framebuffer before this call (and reads it
-     * back / unbinds afterwards); it must also flush the UI batcher first, since
-     * this does not (the bound framebuffer is the pick buffer, not the screen).
-     */
     public void renderStencilInterface(UIContext context, Matrix4f projection, Area area, StencilMap map)
     {
-        if (BBSRendering.isIrisShadowPass() || !this.hasLastRenderMatrix
-            || context == null || projection == null || area == null || !BBSSettings.gizmos.get())
+        if (BBSRendering.isIrisShadowPass() || !this.hasLastRenderMatrix || context == null || projection == null || area == null || area.w <= 0 || area.h <= 0 || !BBSSettings.gizmos.get())
         {
             return;
         }
 
         this.setViewportScale(context.menu.height / (float) area.h);
 
-        MatrixStackUtils.cacheMatrices();
-        RenderSystem.setProjectionMatrix(projection, VertexSorting.ORTHOGRAPHIC_Z);
-        this.applyAreaViewport(context, area);
+        try (RenderState state = new RenderState())
+        {
+            BBSRenderContext.current().setProjectionMatrix(projection);
+            BBSRenderContext.current().getModelViewStack().setIdentity();
 
-        PoseStack stack = new PoseStack();
-        MatrixStackUtils.multiply(stack, this.lastRenderMatrix);
+            PoseStack stack = new PoseStack();
 
-        this.drawStencilAxes(stack, map);
-
-        this.restoreAreaViewport();
-        MatrixStackUtils.restoreMatrices();
+            MatrixStackUtils.multiply(stack, this.lastRenderMatrix);
+            this.drawStencilAxes(stack, map);
+        }
     }
 
     private void captureRenderMatrix(PoseStack stack)
@@ -1312,92 +1181,92 @@ public class Gizmo
         axisOffset *= scale * thickness;
 
         float barLength = this.getAxisBarLength(axisSize, showMove && showScale);
-        Vector3f facing = handleFacing(stack.last().pose(), Math.abs(RenderSystem.getProjectionMatrix().m33()) > 1.0E-5F);
+        Vector3f facing = handleFacing(stack.last().pose(), Math.abs(BBSRenderContext.current().getProjectionMatrix().m33()) > 1.0E-5F);
 
-        RenderSystem.disableDepthTest();
-
-        if (showRings || showCircle)
+        try (RenderState state = new RenderState())
         {
-            this.updateVbos();
+            BBSRenderContext.current().setDepthTest(false);
+            BBSRenderContext.current().setBlend(null);
 
-            if (showRings)
+            if (showRings || showCircle)
             {
-                if (active == null || active == Handle.ROTATE_Z) this.drawCachedRing(stack, this.rotateStencilRingVbo, Axis.Z, STENCIL_ROTATE_Z / 255F, 0F, 0F, 1F);
-                if (active == null || active == Handle.ROTATE_X) this.drawCachedRing(stack, this.rotateStencilRingVbo, Axis.X, STENCIL_ROTATE_X / 255F, 0F, 0F, 1F);
-                if (active == null || active == Handle.ROTATE_Y) this.drawCachedRing(stack, this.rotateStencilRingVbo, Axis.Y, STENCIL_ROTATE_Y / 255F, 0F, 0F, 1F);
+                this.updateVbos();
+
+                if (showRings)
+                {
+                    if (active == null || active == Handle.ROTATE_Z) this.drawCachedRing(stack, this.rotateStencilRingVbo, Axis.Z, STENCIL_ROTATE_Z / 255F, 0F, 0F, 1F);
+                    if (active == null || active == Handle.ROTATE_X) this.drawCachedRing(stack, this.rotateStencilRingVbo, Axis.X, STENCIL_ROTATE_X / 255F, 0F, 0F, 1F);
+                    if (active == null || active == Handle.ROTATE_Y) this.drawCachedRing(stack, this.rotateStencilRingVbo, Axis.Y, STENCIL_ROTATE_Y / 255F, 0F, 0F, 1F);
+                }
+
+                if (showCircle && (active == null || active == Handle.VIEW)) this.drawCachedRingBillboard(stack, this.rotateStencilRingVbo, STENCIL_VIEW / 255F, 0F, 0F, 1F);
             }
 
-            if (showCircle && (active == null || active == Handle.VIEW)) this.drawCachedRingBillboard(stack, this.rotateStencilRingVbo, STENCIL_VIEW / 255F, 0F, 0F, 1F);
-        }
+            BufferBuilder builder = null;
 
-        BufferBuilder builder = Tesselator.getInstance().getBuilder();
-        boolean building = false;
+            /* The bar reads as move when move is on screen and as scale only when
+             * scale stands alone; the scale handle then lives on the end cubes, so
+             * move and scale never share an id under the cursor. */
+            Handle barX = showMove ? Handle.MOVE_X : Handle.SCALE_X;
+            Handle barY = showMove ? Handle.MOVE_Y : Handle.SCALE_Y;
+            Handle barZ = showMove ? Handle.MOVE_Z : Handle.SCALE_Z;
+            Handle planeXZ = showMove ? Handle.MOVE_XZ : Handle.SCALE_XZ;
+            Handle planeXY = showMove ? Handle.MOVE_XY : Handle.SCALE_XY;
+            Handle planeZY = showMove ? Handle.MOVE_ZY : Handle.SCALE_ZY;
 
-        /* The bar reads as move when move is on screen and as scale only when
-         * scale stands alone; the scale handle then lives on the end cubes, so
-         * move and scale never share an id under the cursor. */
-        Handle barX = showMove ? Handle.MOVE_X : Handle.SCALE_X;
-        Handle barY = showMove ? Handle.MOVE_Y : Handle.SCALE_Y;
-        Handle barZ = showMove ? Handle.MOVE_Z : Handle.SCALE_Z;
-        Handle planeXZ = showMove ? Handle.MOVE_XZ : Handle.SCALE_XZ;
-        Handle planeXY = showMove ? Handle.MOVE_XY : Handle.SCALE_XY;
-        Handle planeZY = showMove ? Handle.MOVE_ZY : Handle.SCALE_ZY;
-
-        if (showMove || showScale)
-        {
-            builder.begin(PrimitiveTopology.TRIANGLES, DefaultVertexFormat.POSITION_COLOR);
-            building = true;
-
-            if (active == null || active == barX) this.drawFacingBox(builder, stack, facing, 0, -axisOffset, -axisOffset, barLength, axisOffset, axisOffset, barX.index << 16);
-            if (active == null || active == barY) this.drawFacingBox(builder, stack, facing, -axisOffset, 0, -axisOffset, axisOffset, barLength, axisOffset, barY.index << 16);
-            if (active == null || active == barZ) this.drawFacingBox(builder, stack, facing, -axisOffset, -axisOffset, 0, axisOffset, axisOffset, barLength, barZ.index << 16);
-            Draw.fillBox(builder, stack, -axisOffset, -axisOffset, -axisOffset, axisOffset, axisOffset, axisOffset, 0F, 0F, 0F);
-        }
-
-        /* Screen-space handle hitbox: always present (the last-resort handle when
-         * every element is toggled off), drawn before the planes so they win the
-         * pick where they overlap. Matches the visual cube. */
-        if (active == null || active == Handle.SCREEN)
-        {
-            if (!building)
+            if (showMove || showScale)
             {
-                builder.begin(PrimitiveTopology.TRIANGLES, DefaultVertexFormat.POSITION_COLOR);
-                building = true;
+                builder = BBSRenderContext.current().begin(PrimitiveTopology.TRIANGLES, DefaultVertexFormat.POSITION_COLOR);
+
+                if (active == null || active == barX) this.drawFacingBox(builder, stack, facing, 0, -axisOffset, -axisOffset, barLength, axisOffset, axisOffset, barX.index << 16);
+                if (active == null || active == barY) this.drawFacingBox(builder, stack, facing, -axisOffset, 0, -axisOffset, axisOffset, barLength, axisOffset, barY.index << 16);
+                if (active == null || active == barZ) this.drawFacingBox(builder, stack, facing, -axisOffset, -axisOffset, 0, axisOffset, axisOffset, barLength, barZ.index << 16);
+                Draw.fillBox(builder, stack, -axisOffset, -axisOffset, -axisOffset, axisOffset, axisOffset, axisOffset, 0F, 0F, 0F);
             }
 
-            float screenHalf = SCREEN_CUBE_HALF * scale * thickness;
-
-            Draw.fillBox(builder, stack, -screenHalf, -screenHalf, -screenHalf, screenHalf, screenHalf, screenHalf, STENCIL_SCREEN / 255F, 0F, 0F);
-        }
-
-        if (showMove || showScale)
-        {
-            float planeStart = axisSize * 0.2F;
-            float planeEnd = planeStart + axisSize * 0.4F * thickness * BBSSettings.planeSize.get();
-            float planeThickness = axisOffset * 0.5F;
-
-            if (active == null || active == planeXZ) this.drawFacingBox(builder, stack, facing, planeStart, -planeThickness, planeStart, planeEnd, planeThickness, planeEnd, planeXZ.index << 16);
-            if (active == null || active == planeXY) this.drawFacingBox(builder, stack, facing, planeStart, planeStart, -planeThickness, planeEnd, planeEnd, planeThickness, planeXY.index << 16);
-            if (active == null || active == planeZY) this.drawFacingBox(builder, stack, facing, -planeThickness, planeStart, planeStart, planeThickness, planeEnd, planeEnd, planeZY.index << 16);
-
-            if (showScale)
+            /* Screen-space handle hitbox: always present (the last-resort handle when
+             * every element is toggled off), drawn before the planes so they win the
+             * pick where they overlap. Matches the visual cube. */
+            if (active == null || active == Handle.SCREEN)
             {
-                float cubeHalf = SCALE_CUBE_HALF * scale * thickness;
+                if (builder == null)
+                {
+                    builder = BBSRenderContext.current().begin(PrimitiveTopology.TRIANGLES, DefaultVertexFormat.POSITION_COLOR);
+                }
 
-                if (active == null || active == Handle.SCALE_X) this.drawFacingBox(builder, stack, facing, axisSize - cubeHalf, -cubeHalf, -cubeHalf, axisSize + cubeHalf, cubeHalf, cubeHalf, STENCIL_SCALE_X << 16);
-                if (active == null || active == Handle.SCALE_Y) this.drawFacingBox(builder, stack, facing, -cubeHalf, axisSize - cubeHalf, -cubeHalf, cubeHalf, axisSize + cubeHalf, cubeHalf, STENCIL_SCALE_Y << 16);
-                if (active == null || active == Handle.SCALE_Z) this.drawFacingBox(builder, stack, facing, -cubeHalf, -cubeHalf, axisSize - cubeHalf, cubeHalf, cubeHalf, axisSize + cubeHalf, STENCIL_SCALE_Z << 16);
+                float screenHalf = SCREEN_CUBE_HALF * scale * thickness;
+
+                Draw.fillBox(builder, stack, -screenHalf, -screenHalf, -screenHalf, screenHalf, screenHalf, screenHalf, STENCIL_SCREEN / 255F, 0F, 0F);
             }
+
+            if (showMove || showScale)
+            {
+                float planeStart = axisSize * 0.2F;
+                float planeEnd = planeStart + axisSize * 0.4F * thickness * BBSSettings.planeSize.get();
+                float planeThickness = axisOffset * 0.5F;
+
+                if (active == null || active == planeXZ) this.drawFacingBox(builder, stack, facing, planeStart, -planeThickness, planeStart, planeEnd, planeThickness, planeEnd, planeXZ.index << 16);
+                if (active == null || active == planeXY) this.drawFacingBox(builder, stack, facing, planeStart, planeStart, -planeThickness, planeEnd, planeEnd, planeThickness, planeXY.index << 16);
+                if (active == null || active == planeZY) this.drawFacingBox(builder, stack, facing, -planeThickness, planeStart, planeStart, planeThickness, planeEnd, planeEnd, planeZY.index << 16);
+
+                if (showScale)
+                {
+                    float cubeHalf = SCALE_CUBE_HALF * scale * thickness;
+
+                    if (active == null || active == Handle.SCALE_X) this.drawFacingBox(builder, stack, facing, axisSize - cubeHalf, -cubeHalf, -cubeHalf, axisSize + cubeHalf, cubeHalf, cubeHalf, STENCIL_SCALE_X << 16);
+                    if (active == null || active == Handle.SCALE_Y) this.drawFacingBox(builder, stack, facing, -cubeHalf, axisSize - cubeHalf, -cubeHalf, cubeHalf, axisSize + cubeHalf, cubeHalf, STENCIL_SCALE_Y << 16);
+                    if (active == null || active == Handle.SCALE_Z) this.drawFacingBox(builder, stack, facing, -cubeHalf, -cubeHalf, axisSize - cubeHalf, cubeHalf, cubeHalf, axisSize + cubeHalf, STENCIL_SCALE_Z << 16);
+                }
+            }
+
+            if (builder != null)
+            {
+                BBSRenderContext.current().setShader(BBSShaders.getColor());
+
+                Draw.drawBuffer(builder);
+            }
+
         }
-
-        if (building)
-        {
-            RenderSystem.setShader(GameRenderer::getPositionColorShader);
-
-            Draw.drawBuffer(builder);
-        }
-
-        RenderSystem.enableDepthTest();
     }
 
     /**

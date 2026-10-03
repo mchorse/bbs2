@@ -1,9 +1,7 @@
 package mchorse.bbs_mod.ui.film.controller;
 
-import com.mojang.blaze3d.shaders.Uniform;
-import com.mojang.blaze3d.systems.RenderSystem;
+import mchorse.bbs_mod.graphics.shader.BBSUniform;
 import com.mojang.blaze3d.vertex.PoseStack;
-import com.mojang.blaze3d.vertex.VertexSorting;
 import mchorse.bbs_mod.BBSSettings;
 import mchorse.bbs_mod.client.BBSRendering;
 import mchorse.bbs_mod.client.BBSShaders;
@@ -14,6 +12,7 @@ import mchorse.bbs_mod.forms.entities.IEntity;
 import mchorse.bbs_mod.forms.forms.Form;
 import mchorse.bbs_mod.forms.renderers.utils.FrameMatrixCache;
 import mchorse.bbs_mod.graphics.RenderStates;
+import mchorse.bbs_mod.graphics.BBSRenderContext;
 import mchorse.bbs_mod.graphics.texture.Texture;
 import mchorse.bbs_mod.graphics.window.Window;
 import mchorse.bbs_mod.resources.Link;
@@ -32,9 +31,8 @@ import mchorse.bbs_mod.utils.CollectionUtils;
 import mchorse.bbs_mod.utils.MatrixStackUtils;
 import mchorse.bbs_mod.utils.Pair;
 import mchorse.bbs_mod.utils.colors.Colors;
-import net.fabricmc.fabric.api.client.rendering.v1.WorldRenderContext;
-import net.minecraft.client.Minecraft;
-import net.minecraft.client.renderer.ShaderInstance;
+import mchorse.bbs_mod.client.BBSWorldRenderContext;
+import mchorse.bbs_mod.graphics.shader.BBSShader;
 import org.joml.Matrix3f;
 import org.joml.Matrix4f;
 
@@ -67,7 +65,7 @@ public class FilmViewportPicker implements GizmoViewport
 
     private int hoveredReplayIndex = -1;
     private int pickFrame;
-    private WorldRenderContext worldRenderContext;
+    private BBSWorldRenderContext worldRenderContext;
 
     public FilmViewportPicker(UIFilmController controller)
     {
@@ -80,7 +78,7 @@ public class FilmViewportPicker implements GizmoViewport
     }
 
     /** Capture the world render context (from the controller's render frame) for the deferred stencil pass. */
-    public void setWorldRenderContext(WorldRenderContext context)
+    public void setBBSWorldRenderContext(BBSWorldRenderContext context)
     {
         this.worldRenderContext = context;
     }
@@ -275,27 +273,20 @@ public class FilmViewportPicker implements GizmoViewport
 
         if (pick)
         {
-            RenderStates.depthLess();
-
-            /* Cache the global stuff */
-            MatrixStackUtils.cacheMatrices();
-
-            RenderSystem.setProjectionMatrix(this.controller.panel.lastProjection, VertexSorting.ORTHOGRAPHIC_Z);
-            RenderSystem.setInverseViewRotationMatrix(new Matrix3f(this.controller.panel.lastView).invert());
-
-            /* Render the stencil */
             PoseStack worldStack = this.worldRenderContext.matrixStack();
 
             worldStack.pushPose();
-            worldStack.setIdentity();
-            MatrixStackUtils.multiply(worldStack, this.controller.panel.lastView);
-            this.renderStencil(this.worldRenderContext, this.controller.getContext(), altPressed);
-            worldStack.popPose();
 
-            /* Return back to orthographic projection */
-            MatrixStackUtils.restoreMatrices();
-
-            RenderStates.depthAlways();
+            try
+            {
+                worldStack.setIdentity();
+                MatrixStackUtils.multiply(worldStack, this.controller.panel.lastView);
+                this.renderStencil(this.worldRenderContext, context, altPressed);
+            }
+            finally
+            {
+                worldStack.popPose();
+            }
         }
 
         this.hoveredReplayIndex = -1;
@@ -317,25 +308,24 @@ public class FilmViewportPicker implements GizmoViewport
         int w = texture.width;
         int h = texture.height;
 
-        ShaderInstance previewProgram = BBSShaders.getPickerPreviewProgram();
-        Supplier<ShaderInstance> getPickerPreviewProgram = BBSShaders::getPickerPreviewProgram;
-        Uniform target = previewProgram.getUniform("Target");
+        BBSShader previewProgram = BBSShaders.getPickerPreviewProgram();
+        Supplier<BBSShader> getPickerPreviewProgram = BBSShaders::getPickerPreviewProgram;
+        BBSUniform target = previewProgram.getUniform("Target");
 
         if (target != null)
         {
             target.set(index);
         }
 
-        Uniform highlight = previewProgram.getUniform("HighlightColor");
+        BBSUniform highlight = previewProgram.getUniform("HighlightColor");
 
         if (highlight != null)
         {
             int color = BBSSettings.stencilHighlightColor.get();
-            highlight.setMat2x2(Colors.getR(color), Colors.getG(color), Colors.getB(color), Colors.getA(color));
+            highlight.set(Colors.getR(color), Colors.getG(color), Colors.getB(color), Colors.getA(color));
         }
 
-        RenderSystem.enableBlend();
-        context.batcher.texturedBox(getPickerPreviewProgram, texture.id, Colors.WHITE, area.x, area.y, area.w, area.h, 0, h, w, 0, w, h);
+        context.batcher.texturedBox(getPickerPreviewProgram, texture, Colors.WHITE, area.x, area.y, area.w, area.h, 0, h, w, 0, w, h);
 
         if (altPressed)
         {
@@ -375,7 +365,7 @@ public class FilmViewportPicker implements GizmoViewport
         }
     }
 
-    private void renderStencil(WorldRenderContext renderContext, UIContext context, boolean altPressed)
+    private void renderStencil(BBSWorldRenderContext renderContext, UIContext context, boolean altPressed)
     {
         Area viewport = this.controller.panel.preview.getViewport();
 
@@ -413,85 +403,83 @@ public class FilmViewportPicker implements GizmoViewport
         Gizmo.INSTANCE.setViewportScale(context.menu.height / (float) viewport.h);
 
         boolean isPlaying = this.controller.isPlaying();
-        Texture mainTexture = this.stencil.getFramebuffer().getMainTexture();
-
         this.stencilMap.setup();
-        this.stencil.apply();
-
-        /* Same per-pass matrix cache as the visual render (the pose is frozen here too) */
-        FrameMatrixCache.begin();
-
-        try
+        this.stencil.clear();
+        this.stencil.render(this.controller.panel.lastProjection, () ->
         {
-            if (altPressed)
+            BBSRenderContext.current().setInverseViewRotation(new Matrix3f(this.controller.panel.lastView).invert());
+            RenderStates.depthCloser();
+
+            /* Same per-pass matrix cache as the visual render (the pose is frozen here too) */
+            FrameMatrixCache.begin();
+
+            try
             {
-                List<Replay> replays = this.controller.panel.getData().replays.getList();
-                int selectedReplayIndex = this.controller.getCurrentReplayIndex();
-                Pair<String, TransformSpace> bone = this.getBone();
-
-                for (Map.Entry<Integer, IEntity> entry : this.controller.getEntities().entrySet())
+                if (altPressed)
                 {
-                    Replay replay = CollectionUtils.getSafe(replays, entry.getKey());
+                    List<Replay> replays = this.controller.panel.getData().replays.getList();
+                    int selectedReplayIndex = this.controller.getCurrentReplayIndex();
+                    Pair<String, TransformSpace> bone = this.getBone();
 
-                    if (replay == null || !replay.isEnabled(this.controller.panel.getCursor() + (isPlaying ? renderContext.tickDelta() : 0F)))
+                    for (Map.Entry<Integer, IEntity> entry : this.controller.getEntities().entrySet())
                     {
-                        continue;
-                    }
+                        Replay replay = CollectionUtils.getSafe(replays, entry.getKey());
 
-                    FilmControllerContext filmContext = FilmControllerContext.instance
-                        .setup(this.controller.getEntities(), entry.getValue(), replay, renderContext)
+                        if (replay == null || !replay.isEnabled(this.controller.panel.getCursor() + (isPlaying ? renderContext.tickDelta() : 0F)))
+                        {
+                            continue;
+                        }
+
+                        FilmControllerContext filmContext = FilmControllerContext.instance
+                            .setup(this.controller.getEntities(), entry.getValue(), replay, renderContext)
+                            .transition(isPlaying ? renderContext.tickDelta() : 0)
+                            .stencil(this.stencilMap)
+                            .relative(replay.relative.get());
+
+                        if (entry.getKey() == selectedReplayIndex)
+                        {
+                            this.stencilMap.objectIndex = replays.size() + REPLAY_STENCIL_OFFSET;
+                            this.stencilMap.setIncrement(true);
+
+                            filmContext
+                                .bone(bone == null ? null : bone.a, bone == null ? TransformSpace.PARENT : bone.b)
+                                .anchorGizmo(this.isAnchorGizmo(), this.getAnchorSpace())
+                                .entityGizmo(this.isEntityGizmo());
+                        }
+                        else
+                        {
+                            this.stencilMap.objectIndex = entry.getKey() + REPLAY_STENCIL_OFFSET;
+                            this.stencilMap.setIncrement(false);
+                        }
+
+                        BaseFilmController.renderEntity(filmContext);
+                    }
+                }
+                else
+                {
+                    Replay replay = this.controller.panel.replayEditor.getReplay();
+                    Pair<String, TransformSpace> bone = this.getBone();
+
+                    this.stencilMap.setIncrement(true);
+
+                    BaseFilmController.renderEntity(FilmControllerContext.instance
+                        .setup(this.controller.getEntities(), entity, replay, renderContext)
                         .transition(isPlaying ? renderContext.tickDelta() : 0)
                         .stencil(this.stencilMap)
-                        .relative(replay.relative.get());
-
-                    if (entry.getKey() == selectedReplayIndex)
-                    {
-                        this.stencilMap.objectIndex = replays.size() + REPLAY_STENCIL_OFFSET;
-                        this.stencilMap.setIncrement(true);
-
-                        filmContext
-                            .bone(bone == null ? null : bone.a, bone == null ? TransformSpace.PARENT : bone.b)
-                            .anchorGizmo(this.isAnchorGizmo(), this.getAnchorSpace())
-                            .entityGizmo(this.isEntityGizmo());
-                    }
-                    else
-                    {
-                        this.stencilMap.objectIndex = entry.getKey() + REPLAY_STENCIL_OFFSET;
-                        this.stencilMap.setIncrement(false);
-                    }
-
-                    BaseFilmController.renderEntity(filmContext);
+                        .relative(replay.relative.get())
+                        .bone(bone == null ? null : bone.a, bone == null ? TransformSpace.PARENT : bone.b)
+                        .anchorGizmo(this.isAnchorGizmo(), this.getAnchorSpace())
+                        .entityGizmo(this.isEntityGizmo()));
                 }
             }
-            else
+            finally
             {
-                Replay replay = this.controller.panel.replayEditor.getReplay();
-                Pair<String, TransformSpace> bone = this.getBone();
-
-                this.stencilMap.setIncrement(true);
-
-                BaseFilmController.renderEntity(FilmControllerContext.instance
-                    .setup(this.controller.getEntities(), entity, replay, renderContext)
-                    .transition(isPlaying ? renderContext.tickDelta() : 0)
-                    .stencil(this.stencilMap)
-                    .relative(replay.relative.get())
-                    .bone(bone == null ? null : bone.a, bone == null ? TransformSpace.PARENT : bone.b)
-                    .anchorGizmo(this.isAnchorGizmo(), this.getAnchorSpace())
-                    .entityGizmo(this.isEntityGizmo()));
+                FrameMatrixCache.end();
             }
-        }
-        finally
-        {
-            FrameMatrixCache.end();
-        }
+        });
 
-        int x = (int) ((context.mouseX - viewport.x) / (float) viewport.w * mainTexture.width);
-        int y = (int) ((1F - (context.mouseY - viewport.y) / (float) viewport.h) * mainTexture.height);
-
-        this.stencil.pick(x, y);
-        this.stencil.unbind(this.stencilMap);
-
-        Minecraft.getInstance().getMainRenderTarget().bindWrite(true);
+        this.stencil.pickGUI(context, viewport);
+        this.stencil.setMap(this.stencilMap);
     }
 
     private void ensureStencilFramebuffer()
@@ -504,7 +492,7 @@ public class FilmViewportPicker implements GizmoViewport
 
         if (mainTexture.width != w || mainTexture.height != h)
         {
-            this.stencil.resizeGUI(w, h);
+            this.stencil.resize(w, h);
         }
     }
 }

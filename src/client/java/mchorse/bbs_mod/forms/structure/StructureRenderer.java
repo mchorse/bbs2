@@ -1,54 +1,64 @@
 package mchorse.bbs_mod.forms.structure;
 
-import java.util.ArrayList;
-import java.util.LinkedHashMap;
-import java.util.List;
-import java.util.Map;
-import java.util.Objects;
-import com.mojang.blaze3d.platform.NativeImage;
+import mchorse.bbs_mod.blocks.entities.ModelBlockEntity;
+import mchorse.bbs_mod.client.renderer.ModelBlockEntityRenderer;
+import net.minecraft.client.renderer.texture.OverlayTexture;
+import net.minecraft.client.renderer.SubmitNodeCollector;
 import com.mojang.blaze3d.systems.RenderSystem;
 import com.mojang.blaze3d.vertex.BufferBuilder;
+import com.mojang.blaze3d.vertex.ByteBufferBuilder;
+import com.mojang.blaze3d.vertex.DefaultVertexFormat;
+import com.mojang.blaze3d.vertex.MeshData;
 import com.mojang.blaze3d.vertex.PoseStack;
-import com.mojang.blaze3d.vertex.VertexBuffer;
 import com.mojang.blaze3d.vertex.VertexConsumer;
-import mchorse.bbs_mod.client.BBSRendering;
+import com.mojang.renderpearl.api.pipeline.BlendFunction;
+import com.mojang.renderpearl.api.pipeline.PrimitiveTopology;
+import com.mojang.renderpearl.api.textures.FilterMode;
+import com.mojang.renderpearl.util.TextureViewAndSampler;
+import mchorse.bbs_mod.client.BBSShaders;
 import mchorse.bbs_mod.forms.forms.StructureForm;
-import mchorse.bbs_mod.mixin.client.LightmapTextureManagerAccessor;
+import mchorse.bbs_mod.graphics.BBSRenderContext;
+import mchorse.bbs_mod.graphics.RenderState;
+import mchorse.bbs_mod.graphics.shader.BBSGeometry;
+import mchorse.bbs_mod.graphics.shader.BBSNativePicker;
+import mchorse.bbs_mod.graphics.shader.BBSShader;
 import mchorse.bbs_mod.resources.Link;
+import mchorse.bbs_mod.utils.colors.Color;
 import net.fabricmc.api.EnvType;
 import net.fabricmc.api.Environment;
 import net.minecraft.client.Minecraft;
-import net.minecraft.client.renderer.ItemBlockRenderTypes;
-import net.minecraft.util.LightCoordsUtil;
-import net.minecraft.client.renderer.MultiBufferSource;
-import net.minecraft.client.renderer.rendertype.RenderType;
-import net.minecraft.client.renderer.ShaderInstance;
-import net.minecraft.client.renderer.block.BlockRenderDispatcher;
-import net.minecraft.client.renderer.blockentity.BlockEntityRenderDispatcher;
+import net.minecraft.client.renderer.block.BlockQuadOutput;
+import net.minecraft.client.renderer.block.FluidRenderer;
+import net.minecraft.client.renderer.block.ModelBlockRenderer;
 import net.minecraft.client.renderer.blockentity.BlockEntityRenderer;
+import net.minecraft.client.renderer.blockentity.state.BlockEntityRenderState;
+import net.minecraft.client.renderer.chunk.ChunkSectionLayer;
+import net.minecraft.client.renderer.state.level.CameraRenderState;
+import net.minecraft.client.renderer.texture.TextureAtlas;
+import net.minecraft.client.resources.model.ModelManager;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Registry;
 import net.minecraft.core.Vec3i;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.resources.Identifier;
-import net.minecraft.util.Mth;
-import net.minecraft.util.RandomSource;
+import net.minecraft.util.LightCoordsUtil;
 import net.minecraft.world.level.biome.Biome;
 import net.minecraft.world.level.block.RenderShape;
 import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.material.FluidState;
-import org.joml.Matrix4f;
-import org.lwjgl.opengl.GL20;
-import org.lwjgl.opengl.GL30;
+import net.minecraft.world.phys.Vec3;
+
+import java.util.Comparator;
+import java.util.LinkedHashMap;
+import java.util.Map;
+import java.util.Objects;
 
 @Environment(EnvType.CLIENT)
 public class StructureRenderer
 {
-    private static final int LIGHTMAP_ATTRIBUTE = 3;
-
-    public static int renderTimes = 0;
+    public static int renderTimes;
 
     public StructureStatus status = StructureStatus.UNLOADED;
     public StructureData data;
@@ -57,96 +67,95 @@ public class StructureRenderer
     public long lastModified;
 
     private final Map<BlockPos, BlockEntity> blockEntities = new LinkedHashMap<>();
-    private final Map<RenderType, VertexBuffer> bakedLayers = new LinkedHashMap<>();
-    private final RandomSource random = RandomSource.create();
+    private final Map<Layer, BBSGeometry> bakedLayers = new LinkedHashMap<>();
     private Link bakedBiome;
     private boolean baked;
+
+    private static Biome resolveBiome(StructureForm form)
+    {
+        Minecraft minecraft = Minecraft.getInstance();
+
+        if (minecraft.level == null)
+        {
+            return null;
+        }
+
+        Registry<Biome> registry = minecraft.level.registryAccess().lookupOrThrow(Registries.BIOME);
+        Link link = form.getBiome();
+        Biome biome = link == null ? null : registry.getValue(Identifier.fromNamespaceAndPath(link.source, link.path));
+
+        if (biome == null)
+        {
+            Link fallback = StructureForm.DEFAULT_BIOME;
+
+            biome = registry.getValue(Identifier.fromNamespaceAndPath(fallback.source, fallback.path));
+        }
+
+        return biome;
+    }
 
     public StructureRenderer(StructureData data, long lastModified)
     {
         this.data = data;
         this.lastModified = lastModified;
-        Vec3i s = data.size;
-        this.size = new BlockPos(s.getX(), s.getY(), s.getZ());
+
+        Vec3i size = data.size;
+
+        this.size = new BlockPos(size.getX(), size.getY(), size.getZ());
         this.world = new FakeBlockRenderView(data);
         this.status = StructureStatus.LOADED;
     }
 
     public void render(PoseStack matrices, StructureForm form, int light)
     {
-        this.render(matrices, form, light, null);
+        this.render(matrices, form, light, -1);
     }
 
-    public void render(PoseStack matrices, StructureForm form, int light, Runnable afterLayerStart)
+    public void render(PoseStack matrices, StructureForm form, int light, int target)
     {
         if (this.status != StructureStatus.LOADED || this.data == null)
         {
             return;
         }
 
-        this.ensureBaked(form);
-
-        if (this.bakedLayers.isEmpty())
+        if (!this.baked || !Objects.equals(this.bakedBiome, form.getBiome()))
         {
-            return;
+            this.bake(form);
         }
 
-        float[] previous = RenderSystem.getShaderColor();
-        float previousR = previous[0];
-        float previousG = previous[1];
-        float previousB = previous[2];
-        float previousA = previous[3];
+        BBSRenderContext render = BBSRenderContext.current();
+        BBSShader shader = target < 0 ? BBSShaders.getStructure() : BBSNativePicker.get(DefaultVertexFormat.BLOCK, false);
 
-        boolean shaders = BBSRendering.isIrisShadersEnabled();
-
-        this.applyDrawLight(light, shaders);
-
-        try
+        try (RenderState ignored = new RenderState())
         {
-            Matrix4f modelView = new Matrix4f(RenderSystem.getModelViewMatrix()).mul(matrices.last().pose());
-            Matrix4f projection = RenderSystem.getProjectionMatrix();
-
-            for (Map.Entry<RenderType, VertexBuffer> entry : this.bakedLayers.entrySet())
+            if (target < 0)
             {
-                RenderType layer = entry.getKey();
-                VertexBuffer buffer = entry.getValue();
-                ShaderInstance shader;
-
-                layer.setupRenderState();
-
-                if (afterLayerStart != null)
-                {
-                    afterLayerStart.run();
-                }
-
-                shader = RenderSystem.getShader();
-
-                if (shader != null)
-                {
-                    buffer.bind();
-
-                    try
-                    {
-                        this.bindDrawLight(light, shaders);
-                        buffer.drawWithShader(modelView, projection, shader);
-                    }
-                    finally
-                    {
-                        this.unbindDrawLight(shaders);
-                        VertexBuffer.unbind();
-                    }
-                }
-
-                layer.clearRenderState();
+                shader.getUniform("Light").set(light);
             }
-        }
-        finally
-        {
-            RenderSystem.setShaderColor(previousR, previousG, previousB, previousA);
+            else
+            {
+                shader.getUniform("Target").set(target);
+            }
+
+            for (Map.Entry<Layer, BBSGeometry> entry : this.bakedLayers.entrySet())
+            {
+                Layer layer = entry.getKey();
+                TextureAtlas atlas = Minecraft.getInstance().getAtlasManager().getAtlasOrThrow(layer.atlas());
+
+                render.setTexture("Sampler0", new TextureViewAndSampler(atlas.getTextureView(), RenderSystem.getSamplerCache().getClampToEdge(FilterMode.NEAREST, true)));
+                render.setBlend(target < 0 && layer.type().translucent() ? BlendFunction.TRANSLUCENT : null);
+
+                if (target < 0)
+                {
+                    shader.getUniform("AlphaCutoff").set(layer.type() == ChunkSectionLayer.CUTOUT ? 0.1F : 0F);
+                }
+
+                render.capture(entry.getValue(), shader, matrices.last().pose(), matrices.last().normal());
+            }
         }
     }
 
-    public void renderTEs(PoseStack matrices, MultiBufferSource consumers, StructureForm form, float tickDelta, int light, int overlay)
+    public void renderTEs(PoseStack matrices, float transition, int light)
     {
         if (renderTimes >= 10 || this.data == null || this.data.blockEntities.isEmpty())
         {
@@ -157,69 +166,77 @@ public class StructureRenderer
 
         try
         {
-            Minecraft mc = Minecraft.getInstance();
+            Minecraft minecraft = Minecraft.getInstance();
 
-            if (mc.level == null)
+            if (minecraft.level == null)
             {
-                for (BlockEntity te : this.blockEntities.values())
+                for (BlockEntity entity : this.blockEntities.values())
                 {
-                    te.setLevel(null);
+                    entity.setLevel(null);
                 }
 
                 return;
             }
 
-            int w = this.size.getX();
-            int d = this.size.getZ();
-            BlockEntityRenderDispatcher dispatcher = mc.getBlockEntityRenderDispatcher();
+            CameraRenderState camera = new CameraRenderState();
+
+            camera.orientation.setFromNormalized(BBSRenderContext.current().getInverseViewRotation());
 
             for (Map.Entry<BlockPos, CompoundTag> entry : this.data.blockEntities.entrySet())
             {
                 BlockPos pos = entry.getKey();
-                BlockState state = this.data.blocks.get(pos);
+                BlockState block = this.data.blocks.get(pos);
 
-                if (state == null || ChiseledStructureMesher.isChiseled(state))
+                if (block == null || ChiseledStructureMesher.isChiseled(block))
                 {
                     continue;
                 }
 
-                BlockEntity te = this.blockEntities.get(pos);
+                BlockEntity entity = this.blockEntities.get(pos);
 
-                if (te == null)
+                if (entity == null)
                 {
-                    te = BlockEntity.loadStatic(pos, state, entry.getValue());
+                    entity = BlockEntity.loadStatic(pos, block, entry.getValue(), minecraft.level.registryAccess());
 
-                    if (te == null)
+                    if (entity == null)
                     {
                         continue;
                     }
 
-                    this.blockEntities.put(pos, te);
+                    this.blockEntities.put(pos, entity);
                 }
 
-                BlockEntityRenderer<BlockEntity> renderer = dispatcher.getRenderer(te);
+                entity.setLevel(minecraft.level);
+
+                BlockEntityRenderer<BlockEntity, BlockEntityRenderState> renderer = minecraft.getBlockEntityRenderDispatcher().getRenderer(entity);
 
                 if (renderer == null)
                 {
                     continue;
                 }
 
-                if (te.getLevel() != mc.level)
-                {
-                    te.setLevel(mc.level);
-                }
-
                 matrices.pushPose();
-                matrices.translate(pos.getX() - w / 2.0, pos.getY(), pos.getZ() - d / 2.0);
 
                 try
                 {
-                    renderer.render(te, tickDelta, matrices, consumers, light, overlay);
-                }
-                catch (Exception ignored)
-                {}
+                    matrices.translate(pos.getX() - this.size.getX() / 2.0, pos.getY(), pos.getZ() - this.size.getZ() / 2.0);
+                    if (entity instanceof ModelBlockEntity modelBlock && (Object) renderer instanceof ModelBlockEntityRenderer modelRenderer)
+                    {
+                        modelRenderer.render(modelBlock, transition, matrices, light, OverlayTexture.NO_OVERLAY);
+                    }
+                    else
+                    {
+                        BlockEntityRenderState state = renderer.createRenderState();
 
-                matrices.popPose();
+                        renderer.extractRenderState(entity, state, transition, Vec3.ZERO, null);
+                        state.lightCoords = light;
+                        BBSRenderContext.current().captureNative(matrices, (PoseStack pose, SubmitNodeCollector collector) -> renderer.submit(state, pose, collector, camera), Color.white(), -1);
+                    }
+                }
+                finally
+                {
+                    matrices.popPose();
+                }
             }
         }
         finally
@@ -231,7 +248,14 @@ public class StructureRenderer
     public void delete()
     {
         this.deleteBaked();
-        this.detachBlockEntities();
+
+        for (BlockEntity entity : this.blockEntities.values())
+        {
+            entity.setRemoved();
+            entity.setLevel(null);
+        }
+
+        this.blockEntities.clear();
         this.data = null;
 
         if (this.world != null)
@@ -244,245 +268,107 @@ public class StructureRenderer
         this.lastModified = 0L;
     }
 
-    private void detachBlockEntities()
-    {
-        for (BlockEntity te : this.blockEntities.values())
-        {
-            te.setRemoved();
-            te.setLevel(null);
-        }
-
-        this.blockEntities.clear();
-    }
-
-    private void ensureBaked(StructureForm form)
-    {
-        Link biome = form.getBiome();
-
-        if (this.baked && Objects.equals(this.bakedBiome, biome))
-        {
-            return;
-        }
-
-        this.bake(form);
-    }
-
     private void bake(StructureForm form)
     {
         this.deleteBaked();
-
-        if (this.data == null || this.data.blocks.isEmpty())
-        {
-            this.baked = true;
-            this.bakedBiome = form.getBiome();
-
-            return;
-        }
-
         this.world.setLight(LightCoordsUtil.FULL_BRIGHT);
         this.world.biome = resolveBiome(form);
 
-        BlockRenderDispatcher dispatcher = Minecraft.getInstance().getBlockRenderer();
-        Map<RenderType, BufferBuilder> builders = new LinkedHashMap<>();
+        Minecraft minecraft = Minecraft.getInstance();
+        ModelManager models = minecraft.getModelManager();
+        ModelBlockRenderer renderer = new ModelBlockRenderer(true, true, minecraft.getBlockColors());
+        FluidRenderer fluids = new FluidRenderer(models.getFluidStateModelSet());
+        Map<Layer, LayerBuilder> builders = new LinkedHashMap<>();
         PoseStack matrices = new PoseStack();
-        int w = this.size.getX();
-        int d = this.size.getZ();
-        int bufferSize = Math.max(786432, this.data.blocks.size() * 512);
-
-        matrices.translate(-w / 2F, 0F, -d / 2F);
-        this.emitBlocks(matrices, dispatcher, (layer) ->
+        BlockQuadOutput output = (x, y, z, quad, instance) ->
         {
-            BufferBuilder builder = builders.get(layer);
-
-            if (builder == null)
-            {
-                builder = new BufferBuilder(bufferSize);
-                builder.begin(layer.mode(), layer.format());
-                builders.put(layer, builder);
-            }
-
-            return builder;
-        });
-
-        for (Map.Entry<RenderType, BufferBuilder> entry : builders.entrySet())
-        {
-            BufferBuilder.RenderedBuffer built;
-
-            try
-            {
-                built = entry.getValue().end();
-            }
-            catch (IllegalStateException e)
-            {
-                continue;
-            }
-
-            if (built == null)
-            {
-                continue;
-            }
-
-            VertexBuffer buffer = new VertexBuffer(VertexBuffer.Usage.STATIC);
-
-            try
-            {
-                buffer.bind();
-                buffer.upload(built);
-                VertexBuffer.unbind();
-                this.bakedLayers.put(entry.getKey(), buffer);
-            }
-            catch (Exception e)
-            {
-                e.printStackTrace();
-                buffer.close();
-
-                try
-                {
-                    built.release();
-                }
-                catch (IllegalStateException ignored)
-                {}
-            }
-        }
-
-        this.sortLayers();
-        this.baked = true;
-        this.bakedBiome = form.getBiome();
-    }
-
-    private void applyDrawLight(int light, boolean shaders)
-    {
-        if (shaders || light == LightCoordsUtil.FULL_BRIGHT)
-        {
-            RenderSystem.setShaderColor(1F, 1F, 1F, 1F);
-
-            return;
-        }
-
-        NativeImage image = ((LightmapTextureManagerAccessor) Minecraft.getInstance().gameRenderer.lightTexture()).bbs$getImage();
-        int block = Mth.clamp(LightCoordsUtil.block(light), 0, 15);
-        int sky = Mth.clamp(LightCoordsUtil.sky(light), 0, 15);
-        int want = image.getPixelRGBA(block, sky);
-        int full = image.getPixelRGBA(15, 15);
-        float wantR = (want & 255) / 255F;
-        float wantG = (want >> 8 & 255) / 255F;
-        float wantB = (want >> 16 & 255) / 255F;
-        float fullR = Math.max((full & 255) / 255F, 1F / 255F);
-        float fullG = Math.max((full >> 8 & 255) / 255F, 1F / 255F);
-        float fullB = Math.max((full >> 16 & 255) / 255F, 1F / 255F);
-
-        RenderSystem.setShaderColor(wantR / fullR, wantG / fullG, wantB / fullB, 1F);
-    }
-
-    private void bindDrawLight(int light, boolean shaders)
-    {
-        if (!shaders)
-        {
-            return;
-        }
-
-        /* Iris samples the lightmap from UV2. The mesh is baked fullbright. */
-        GL20.glDisableVertexAttribArray(LIGHTMAP_ATTRIBUTE);
-        GL30.glVertexAttribI2i(LIGHTMAP_ATTRIBUTE, light & '\uffff', light >> 16 & '\uffff');
-    }
-
-    private void unbindDrawLight(boolean shaders)
-    {
-        if (!shaders)
-        {
-            return;
-        }
-
-        GL20.glEnableVertexAttribArray(LIGHTMAP_ATTRIBUTE);
-    }
-
-    private void emitBlocks(PoseStack matrices, BlockRenderDispatcher dispatcher, LayerBuffer source)
-    {
-        for (Map.Entry<BlockPos, BlockState> entry : this.data.blocks.entrySet())
-        {
-            BlockPos pos = entry.getKey();
-            BlockState state = entry.getValue();
-
-            if (ChiseledStructureMesher.tryEmit(
-                state,
-                pos,
-                this.data.blockEntities.get(pos),
-                this.world,
-                dispatcher,
-                matrices,
-                source::get,
-                this.random))
-            {
-                continue;
-            }
-
-            FluidState fluid = state.getFluidState();
-
-            if (!fluid.isEmpty())
-            {
-                RenderType layer = ItemBlockRenderTypes.getRenderLayer(fluid);
-
-                matrices.pushPose();
-                matrices.translate(pos.getX() & ~15, pos.getY() & ~15, pos.getZ() & ~15);
-                dispatcher.renderLiquid(pos, this.world, new MatrixVertexConsumer(source.get(layer), matrices.last()), state, fluid);
-                matrices.popPose();
-            }
-
-            if (state.getRenderShape() == RenderShape.INVISIBLE)
-            {
-                continue;
-            }
-
-            RenderType layer = ItemBlockRenderTypes.getChunkRenderType(state);
-            VertexConsumer consumer = source.get(layer);
+            Layer layer = new Layer(quad.materialInfo().layer(), quad.materialInfo().sprite().atlasLocation());
+            VertexConsumer consumer = builders.computeIfAbsent(layer, key -> new LayerBuilder()).builder;
 
             matrices.pushPose();
-            matrices.translate(pos.getX(), pos.getY(), pos.getZ());
-            dispatcher.renderBatched(state, pos, this.world, matrices, consumer, true, this.random);
-            matrices.popPose();
-        }
-    }
 
-    private void sortLayers()
-    {
-        if (this.bakedLayers.size() <= 1)
-        {
-            return;
-        }
-
-        List<RenderType> preferred = new ArrayList<>();
-
-        preferred.add(RenderType.solid());
-        preferred.add(RenderType.cutoutMipped());
-        preferred.add(RenderType.cutout());
-        preferred.add(RenderType.tripwire());
-        preferred.add(RenderType.translucent());
-
-        Map<RenderType, VertexBuffer> sorted = new LinkedHashMap<>();
-
-        for (RenderType layer : preferred)
-        {
-            VertexBuffer buffer = this.bakedLayers.remove(layer);
-
-            if (buffer != null)
+            try
             {
-                sorted.put(layer, buffer);
+                matrices.translate(x, y, z);
+                consumer.putBakedQuad(matrices.last(), quad, instance);
+            }
+            finally
+            {
+                matrices.popPose();
+            }
+        };
+
+        matrices.translate(-this.size.getX() / 2F, 0F, -this.size.getZ() / 2F);
+
+        try
+        {
+            for (Map.Entry<BlockPos, BlockState> entry : this.data.blocks.entrySet())
+            {
+                BlockPos pos = entry.getKey();
+                BlockState block = entry.getValue();
+
+                if (ChiseledStructureMesher.tryEmit(block, pos, this.data.blockEntities.get(pos), this.world, renderer, output))
+                {
+                    continue;
+                }
+
+                FluidState fluid = block.getFluidState();
+
+                if (!fluid.isEmpty())
+                {
+                    matrices.pushPose();
+
+                    try
+                    {
+                        matrices.translate(pos.getX() & ~15, pos.getY() & ~15, pos.getZ() & ~15);
+                        fluids.tesselate(this.world, pos, layer -> new MatrixVertexConsumer(builders.computeIfAbsent(new Layer(layer, TextureAtlas.LOCATION_BLOCKS), key -> new LayerBuilder()).builder, matrices.last()), block, fluid);
+                    }
+                    finally
+                    {
+                        matrices.popPose();
+                    }
+                }
+
+                if (block.getRenderShape() != RenderShape.INVISIBLE)
+                {
+                    renderer.tesselateBlock(output, pos.getX(), pos.getY(), pos.getZ(), this.world, pos, block, models.getBlockStateModelSet().get(block), block.getSeed(pos));
+                }
+            }
+
+            for (Map.Entry<Layer, LayerBuilder> entry : builders.entrySet().stream().sorted(Comparator.comparingInt(entry -> entry.getKey().type().ordinal())).toList())
+            {
+                try (MeshData mesh = entry.getValue().builder.build())
+                {
+                    if (mesh != null)
+                    {
+                        this.bakedLayers.put(entry.getKey(), BBSGeometry.copyOf(mesh));
+                    }
+                }
+            }
+
+            this.baked = true;
+            this.bakedBiome = form.getBiome();
+        }
+        catch (RuntimeException | Error e)
+        {
+            this.deleteBaked();
+
+            throw e;
+        }
+        finally
+        {
+            for (LayerBuilder builder : builders.values())
+            {
+                builder.memory.close();
             }
         }
-
-        sorted.putAll(this.bakedLayers);
-        this.bakedLayers.clear();
-        this.bakedLayers.putAll(sorted);
     }
 
     private void deleteBaked()
     {
-        for (VertexBuffer buffer : this.bakedLayers.values())
+        for (BBSGeometry geometry : this.bakedLayers.values())
         {
-            if (!buffer.isInvalid())
-            {
-                buffer.close();
-            }
+            geometry.close();
         }
 
         this.bakedLayers.clear();
@@ -490,33 +376,12 @@ public class StructureRenderer
         this.bakedBiome = null;
     }
 
-    private static Biome resolveBiome(StructureForm form)
+    private record Layer(ChunkSectionLayer type, Identifier atlas)
+    {}
+
+    private static class LayerBuilder
     {
-        Minecraft mc = Minecraft.getInstance();
-
-        if (mc == null || mc.level == null)
-        {
-            return null;
-        }
-
-        Registry<Biome> registry = mc.level.registryAccess().lookupOrThrow(Registries.BIOME);
-        Link link = form.getBiome();
-        Identifier id = link == null ? null : Identifier.fromNamespaceAndPath(link.source, link.path);
-        Biome biome = id == null ? null : registry.get(id);
-
-        if (biome == null)
-        {
-            Link fallback = StructureForm.DEFAULT_BIOME;
-
-            biome = registry.get(Identifier.fromNamespaceAndPath(fallback.source, fallback.path));
-        }
-
-        return biome;
-    }
-
-    @FunctionalInterface
-    private interface LayerBuffer
-    {
-        VertexConsumer get(RenderType layer);
+        private final ByteBufferBuilder memory = new ByteBufferBuilder(1536);
+        private final BufferBuilder builder = new BufferBuilder(this.memory, PrimitiveTopology.QUADS, DefaultVertexFormat.BLOCK);
     }
 }

@@ -1,44 +1,45 @@
 package mchorse.bbs_mod.utils.iris;
 
+import com.mojang.renderpearl.api.textures.GpuSampler;
+import com.mojang.renderpearl.api.textures.GpuTexture;
+import com.mojang.renderpearl.api.textures.GpuTextureView;
 import mchorse.bbs_mod.BBSModClient;
 import mchorse.bbs_mod.graphics.texture.Texture;
 import mchorse.bbs_mod.graphics.texture.TextureFilter;
 import mchorse.bbs_mod.resources.Link;
 import mchorse.bbs_mod.utils.CollectionUtils;
 import net.minecraft.client.renderer.texture.AbstractTexture;
-import net.minecraft.server.packs.resources.ResourceManager;
-import java.io.IOException;
 
 public class IrisTextureWrapper extends AbstractTexture
 {
-    public final Link texture;
+    public final Link link;
     public final AbstractTexture fallback;
     public final int index;
 
-    public IrisTextureWrapper(Link texture, int index)
+    public IrisTextureWrapper(Link link, int index)
     {
-        this(texture, null, index);
+        this(link, null, index);
     }
 
-    public IrisTextureWrapper(Link texture, AbstractTexture fallback, int index)
+    public IrisTextureWrapper(Link link, AbstractTexture fallback, int index)
     {
-        this.texture = texture;
+        this.link = link;
         this.fallback = fallback;
         this.index = index;
     }
 
-    @Override
-    public void load(ResourceManager manager) throws IOException
-    {}
-
-    @Override
-    public int getId()
+    private Texture resolve()
     {
-        Texture texture = BBSModClient.getTextures().getTexture(this.texture, TextureFilter.NEAREST, true);
+        Texture texture = BBSModClient.getTextures().getTexture(this.link, TextureFilter.NEAREST, true);
 
-        if (texture == null || texture == BBSModClient.getTextures().getError())
+        if ((texture == null || texture == BBSModClient.getTextures().getError()) && this.fallback != null)
         {
-            return this.fallback == null ? -1 : this.fallback.getId();
+            return null;
+        }
+
+        if (texture == null)
+        {
+            return BBSModClient.getTextures().getError();
         }
 
         if (this.index >= 0 && texture.getParent() != null)
@@ -47,16 +48,40 @@ public class IrisTextureWrapper extends AbstractTexture
 
             if (frame != null)
             {
-                return frame.id;
+                return frame;
             }
         }
 
-        return texture.id;
+        return texture;
+    }
+
+    @Override
+    public GpuTexture getTexture()
+    {
+        Texture texture = this.resolve();
+
+        return texture == null ? this.fallback.getTexture() : texture.getTexture();
+    }
+
+    @Override
+    public GpuTextureView getTextureView()
+    {
+        Texture texture = this.resolve();
+
+        return texture == null ? this.fallback.getTextureView() : texture.getTextureView();
+    }
+
+    @Override
+    public GpuSampler getSampler()
+    {
+        Texture texture = this.resolve();
+
+        return texture == null ? this.fallback.getSampler() : texture.getSampler();
     }
 
     @Override
     public void close()
     {
-        BBSModClient.getTextures().delete(this.texture);
+        BBSModClient.getTextures().delete(this.link);
     }
 }

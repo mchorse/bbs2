@@ -1,66 +1,22 @@
 package mchorse.bbs_mod.graphics;
 
-import com.mojang.renderpearl.backend.opengl.GlConst;
-import com.mojang.renderpearl.backend.opengl.GlStateManager;
-import com.mojang.blaze3d.systems.RenderSystem;
-import net.minecraft.client.Minecraft;
-import org.lwjgl.opengl.GL11;
-import org.lwjgl.opengl.GL30;
+import com.mojang.renderpearl.api.pipeline.CompareOp;
 
 public class RenderStates
 {
     public static void depthAlways()
     {
-        RenderSystem.depthFunc(GlConst.GL_ALWAYS);
+        BBSRenderContext.current().setDepthFunction(CompareOp.ALWAYS_PASS);
     }
 
-    public static void depthLequal()
+    public static void depthCloserOrEqual()
     {
-        RenderSystem.depthFunc(GlConst.GL_LEQUAL);
+        BBSRenderContext.current().setDepthFunction(CompareOp.GREATER_THAN_OR_EQUAL);
     }
 
-    public static void depthLess()
+    public static void depthCloser()
     {
-        RenderSystem.depthFunc(GL11.GL_LESS);
+        BBSRenderContext.current().setDepthFunction(CompareOp.GREATER_THAN);
     }
 
-    public static void clearColor()
-    {
-        RenderSystem.clear(GlConst.GL_COLOR_BUFFER_BIT, Minecraft.ON_OSX);
-    }
-
-    public static void clearDepth()
-    {
-        RenderSystem.clear(GlConst.GL_DEPTH_BUFFER_BIT, Minecraft.ON_OSX);
-    }
-
-    public static void clearColorDepth()
-    {
-        RenderSystem.clear(GlConst.GL_COLOR_BUFFER_BIT | GlConst.GL_DEPTH_BUFFER_BIT, Minecraft.ON_OSX);
-    }
-
-    public static int getReadFramebufferBinding()
-    {
-        return GlStateManager._getInteger(GL30.GL_READ_FRAMEBUFFER_BINDING);
-    }
-
-    public static void bindReadFramebuffer(int fbo)
-    {
-        GlStateManager._glBindFramebuffer(GlConst.GL_READ_FRAMEBUFFER, fbo);
-    }
-
-    public static void bindDrawFramebuffer(int fbo)
-    {
-        GlStateManager._glBindFramebuffer(GlConst.GL_DRAW_FRAMEBUFFER, fbo);
-    }
-
-    public static void readPixels(int x, int y, int width, int height, int format, int type, long address)
-    {
-        GlStateManager._readPixels(x, y, width, height, format, type, address);
-    }
-
-    public static void getTexImage(int format, int type, long address)
-    {
-        GlStateManager._getTexImage(GlConst.GL_TEXTURE_2D, 0, format, type, address);
-    }
 }

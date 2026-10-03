@@ -1,37 +1,39 @@
 package mchorse.bbs_mod.cubic.render.vao;
 
-import mchorse.bbs_mod.client.BBSRendering;
-import org.lwjgl.opengl.GL30;
-import com.mojang.blaze3d.vertex.DefaultVertexFormat;
+import com.mojang.blaze3d.vertex.PoseStack;
+import com.mojang.renderpearl.api.GpuFormat;
 import com.mojang.renderpearl.api.vertex.VertexFormat;
+import mchorse.bbs_mod.graphics.BBSRenderContext;
+import mchorse.bbs_mod.graphics.shader.BBSGeometry;
+import mchorse.bbs_mod.graphics.shader.BBSShader;
+import org.joml.Matrix3f;
+import org.joml.Matrix4f;
+
+import java.nio.ByteBuffer;
+import java.nio.ByteOrder;
 import java.util.ArrayList;
 import java.util.List;
 
 public class ModelVAO implements IModelVAO
 {
-    private int vao;
-    private int vao2;
-    private int count;
-    private final List<Part> parts = new ArrayList<>();
+    private static final VertexFormat GEOMETRY = VertexFormat.builder(0).addAttribute("Position", GpuFormat.RGB32_FLOAT).addAttribute("UV0", GpuFormat.RG32_FLOAT).addAttribute("Normal", GpuFormat.RGB32_FLOAT).build();
+    private static final VertexFormat INSTANCE = VertexFormat.builder(1).addAttribute("Color", GpuFormat.RGBA32_FLOAT).addAttribute("UV1", GpuFormat.RG32_SINT).addAttribute("UV2", GpuFormat.RG32_SINT).build();
 
-    public static boolean isShadersEnabled()
-    {
-        return BBSRendering.isIrisShadersEnabled();
-    }
+    private final List<Part> parts = new ArrayList<>();
+    private BBSGeometry geometry;
 
     public ModelVAO(ModelVAOData data)
     {
-        int currentVAO = GL30.glGetInteger(GL30.GL_VERTEX_ARRAY_BINDING);
-
         this.upload(data);
-
-        GL30.glBindVertexArray(currentVAO);
     }
 
     public void delete()
     {
-        GL30.glDeleteVertexArrays(this.vao);
-        GL30.glDeleteVertexArrays(this.vao2);
+        if (this.geometry != null)
+        {
+            this.geometry.close();
+            this.geometry = null;
+        }
     }
 
     public List<Part> getParts()
@@ -43,103 +45,63 @@ public class ModelVAO implements IModelVAO
     {
         if (count > 0)
         {
+            if (first < 0 || first % 3 != 0 || count % 3 != 0 || first > this.geometry.getState().vertexCount() - count)
+            {
+                throw new IllegalArgumentException("Model part is outside the triangle geometry");
+            }
+
             this.parts.add(new Part(element, first, count));
         }
     }
 
     public void upload(ModelVAOData data)
     {
-        this.vao = GL30.glGenVertexArrays();
-        this.vao2 = GL30.glGenVertexArrays();
+        int count = data.vertices().length / 3;
 
-        GL30.glBindVertexArray(this.vao);
+        if (data.vertices().length % 9 != 0 || data.normals().length != data.vertices().length || data.texCoords().length != count * 2)
+        {
+            throw new IllegalArgumentException("Model vertex attributes have inconsistent lengths");
+        }
 
-        int vertexBuffer = GL30.glGenBuffers();
-        int normalBuffer = GL30.glGenBuffers();
-        int tangentsBuffer = GL30.glGenBuffers();
-        int texCoordBuffer = GL30.glGenBuffers();
-        int midTexCoordBuffer = GL30.glGenBuffers();
+        ByteBuffer vertices = ByteBuffer.allocate(Math.multiplyExact(count, GEOMETRY.getVertexSize())).order(ByteOrder.nativeOrder());
 
-        GL30.glBindBuffer(GL30.GL_ARRAY_BUFFER, vertexBuffer);
-        GL30.glBufferData(GL30.GL_ARRAY_BUFFER, data.vertices(), GL30.GL_STATIC_DRAW);
-        GL30.glVertexAttribPointer(Attributes.POSITION, 3, GL30.GL_FLOAT, false, 0, 0);
+        for (int i = 0; i < count; i++)
+        {
+            vertices.putFloat(data.vertices()[i * 3]).putFloat(data.vertices()[i * 3 + 1]).putFloat(data.vertices()[i * 3 + 2]);
+            vertices.putFloat(data.texCoords()[i * 2]).putFloat(data.texCoords()[i * 2 + 1]);
+            vertices.putFloat(data.normals()[i * 3]).putFloat(data.normals()[i * 3 + 1]).putFloat(data.normals()[i * 3 + 2]);
+        }
 
-        GL30.glBindBuffer(GL30.GL_ARRAY_BUFFER, normalBuffer);
-        GL30.glBufferData(GL30.GL_ARRAY_BUFFER, data.normals(), GL30.GL_STATIC_DRAW);
-        GL30.glVertexAttribPointer(Attributes.NORMAL, 3, GL30.GL_FLOAT, false, 0, 0);
+        BBSGeometry geometry = BBSGeometry.triangles(vertices.flip(), GEOMETRY, true);
 
-        GL30.glBindBuffer(GL30.GL_ARRAY_BUFFER, texCoordBuffer);
-        GL30.glBufferData(GL30.GL_ARRAY_BUFFER, data.texCoords(), GL30.GL_STATIC_DRAW);
-        GL30.glVertexAttribPointer(Attributes.TEXTURE_UV, 2, GL30.GL_FLOAT, false, 0, 0);
-
-        GL30.glBindBuffer(GL30.GL_ARRAY_BUFFER, tangentsBuffer);
-        GL30.glBufferData(GL30.GL_ARRAY_BUFFER, data.tangents(), GL30.GL_STATIC_DRAW);
-        GL30.glVertexAttribPointer(Attributes.TANGENTS, 4, GL30.GL_FLOAT, false, 0, 0);
-
-        GL30.glBindBuffer(GL30.GL_ARRAY_BUFFER, midTexCoordBuffer);
-        GL30.glBufferData(GL30.GL_ARRAY_BUFFER, data.texCoords(), GL30.GL_STATIC_DRAW);
-        GL30.glVertexAttribPointer(Attributes.MID_TEXTURE_UV, 2, GL30.GL_FLOAT, false, 0, 0);
-
-        GL30.glEnableVertexAttribArray(Attributes.POSITION);
-        GL30.glEnableVertexAttribArray(Attributes.TEXTURE_UV);
-        GL30.glEnableVertexAttribArray(Attributes.NORMAL);
-
-        GL30.glDisableVertexAttribArray(Attributes.COLOR);
-        GL30.glDisableVertexAttribArray(Attributes.OVERLAY_UV);
-        GL30.glDisableVertexAttribArray(Attributes.LIGHTMAP_UV);
-        GL30.glDisableVertexAttribArray(Attributes.TANGENTS);
-        GL30.glDisableVertexAttribArray(Attributes.MID_TEXTURE_UV);
-
-        /* VertexFormats.POSITION_TEXTURE_LIGHT_COLOR */
-        GL30.glBindVertexArray(this.vao2);
-
-        GL30.glBindBuffer(GL30.GL_ARRAY_BUFFER, vertexBuffer);
-        GL30.glVertexAttribPointer(0, 3, GL30.GL_FLOAT, false, 0, 0);
-
-        GL30.glBindBuffer(GL30.GL_ARRAY_BUFFER, texCoordBuffer);
-        GL30.glVertexAttribPointer(1, 2, GL30.GL_FLOAT, false, 0, 0);
-
-        GL30.glEnableVertexAttribArray(0);
-        GL30.glEnableVertexAttribArray(1);
-        GL30.glDisableVertexAttribArray(2);
-        GL30.glDisableVertexAttribArray(3);
-
-        this.count = data.vertices().length / 3;
+        this.delete();
+        this.geometry = geometry;
     }
 
     @Override
-    public void render(VertexFormat format, float r, float g, float b, float a, int light, int overlay)
+    public void render(BBSShader shader, PoseStack stack, float r, float g, float b, float a, int light, int overlay)
     {
-        this.render(format, r, g, b, a, light, overlay, 0, this.count);
+        if (this.geometry != null)
+        {
+            this.render(shader, stack, r, g, b, a, light, overlay, 0, this.geometry.getState().vertexCount());
+        }
     }
 
-    private void render(VertexFormat format, float r, float g, float b, float a, int light, int overlay, int first, int count)
+    private void render(BBSShader shader, PoseStack stack, float r, float g, float b, float a, int light, int overlay, int first, int count)
     {
-        boolean hasShaders = isShadersEnabled();
-        int vao = hasShaders || format == DefaultVertexFormat.ENTITY ? this.vao : this.vao2;
-
-        GL30.glBindVertexArray(vao);
-
-        if (vao == this.vao)
+        if (this.geometry == null || count == 0)
         {
-            GL30.glVertexAttrib4f(Attributes.COLOR, r, g, b, a);
-            GL30.glVertexAttribI2i(Attributes.OVERLAY_UV, overlay & '\uffff', overlay >> 16 & '\uffff');
-            GL30.glVertexAttribI2i(Attributes.LIGHTMAP_UV, light & '\uffff', light >> 16 & '\uffff');
-        }
-        else
-        {
-            GL30.glVertexAttribI2i(2, light & '\uffff', light >> 16 & '\uffff');
-            GL30.glVertexAttrib4f(3, r, g, b, a);
+            return;
         }
 
-        if (hasShaders) GL30.glEnableVertexAttribArray(Attributes.MID_TEXTURE_UV);
-        else GL30.glDisableVertexAttribArray(Attributes.MID_TEXTURE_UV);
+        BBSRenderContext context = BBSRenderContext.current();
+        PoseStack.Pose view = context.getModelViewStack().last();
+        Matrix4f modelView = new Matrix4f(view.pose()).mul(stack.last().pose());
+        Matrix3f normal = new Matrix3f(view.normal()).mul(stack.last().normal());
+        ByteBuffer instance = ByteBuffer.allocate(INSTANCE.getVertexSize()).order(ByteOrder.nativeOrder());
 
-        if (hasShaders) GL30.glEnableVertexAttribArray(Attributes.TANGENTS);
-        else GL30.glDisableVertexAttribArray(Attributes.TANGENTS);
-
-        GL30.glDrawArrays(GL30.GL_TRIANGLES, first, count);
-        GL30.glBindVertexArray(0);
+        instance.putFloat(r).putFloat(g).putFloat(b).putFloat(a).putInt(overlay & 0xFFFF).putInt(overlay >>> 16 & 0xFFFF).putInt(light & 0xFFFF).putInt(light >>> 16 & 0xFFFF).flip();
+        context.capture(this.geometry, shader, modelView, normal, INSTANCE, instance, first, count);
     }
 
     public class Part implements IModelVAO
@@ -156,9 +118,9 @@ public class ModelVAO implements IModelVAO
         }
 
         @Override
-        public void render(VertexFormat format, float r, float g, float b, float a, int light, int overlay)
+        public void render(BBSShader shader, PoseStack stack, float r, float g, float b, float a, int light, int overlay)
         {
-            ModelVAO.this.render(format, r, g, b, a, light, overlay, this.first, this.count);
+            ModelVAO.this.render(shader, stack, r, g, b, a, light, overlay, this.first, this.count);
         }
     }
 }

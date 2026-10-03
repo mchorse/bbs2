@@ -3,12 +3,14 @@ package mchorse.bbs_mod.utils;
 import mchorse.bbs_mod.BBSMod;
 import mchorse.bbs_mod.BBSSettings;
 import mchorse.bbs_mod.client.BBSRendering;
+import mchorse.bbs_mod.graphics.texture.OpenGLTextures;
+import mchorse.bbs_mod.graphics.texture.Texture;
+import com.mojang.renderpearl.backend.opengl.GlStateManager;
 import mchorse.bbs_mod.ui.utils.UIUtils;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.resources.sounds.SimpleSoundInstance;
 import net.minecraft.sounds.SoundEvents;
 import org.lwjgl.opengl.GL11;
-import org.lwjgl.opengl.GL12;
 import org.lwjgl.opengl.GL30;
 import org.lwjgl.system.MemoryUtil;
 import sun.misc.Unsafe;
@@ -34,7 +36,9 @@ public class VideoRecorder
     private boolean recording;
 
     private ByteBuffer buffer;
-    private int textureId = -1;
+    private Texture texture;
+    private int width;
+    private int height;
     private int counter;
 
     public int serverTicks;
@@ -50,6 +54,7 @@ public class VideoRecorder
 
     private int[] pbos;
     private int pboIndex;
+    private int pendingPbo = -1;
 
     public boolean isRecording()
     {
@@ -61,7 +66,7 @@ public class VideoRecorder
         return this.counter;
     }
 
-    public void startRecording(File audioFile, int textureId, int width, int height) throws IOException
+    public void startRecording(File audioFile, Texture texture, int width, int height) throws IOException
     {
         if (this.recording)
         {
@@ -69,7 +74,10 @@ public class VideoRecorder
         }
 
         this.counter = 0;
-        this.textureId = textureId;
+        this.texture = texture;
+        this.width = width;
+        this.height = height;
+        this.pendingPbo = -1;
         this.serverTicks = this.lastServerTicks = this.serverReadyTicks = 0;
 
         try
@@ -126,7 +134,7 @@ public class VideoRecorder
 
             this.process = builder.start();
 
-            int size = width * height * 3;
+            int size = Math.multiplyExact(Math.multiplyExact(width, height), 3);
 
             this.buffer = MemoryUtil.memAlloc(size);
 
@@ -139,15 +147,22 @@ public class VideoRecorder
                 this.pbos = new int[2];
                 this.pboIndex = 0;
 
-                for (int i = 0; i < 2; i++)
+                int previous = GL11.glGetInteger(GL30.GL_PIXEL_PACK_BUFFER_BINDING);
+
+                try
                 {
-                    this.pbos[i] = GL30.glGenBuffers();
+                    for (int i = 0; i < this.pbos.length; i++)
+                    {
+                        this.pbos[i] = GL30.glGenBuffers();
 
-                    GL30.glBindBuffer(GL30.GL_PIXEL_PACK_BUFFER, this.pbos[i]);
-                    GL30.glBufferData(GL30.GL_PIXEL_PACK_BUFFER, size, GL30.GL_STREAM_READ);
+                        GlStateManager._glBindBuffer(GL30.GL_PIXEL_PACK_BUFFER, this.pbos[i]);
+                        GL30.glBufferData(GL30.GL_PIXEL_PACK_BUFFER, size, GL30.GL_STREAM_READ);
+                    }
                 }
-
-                GL30.glBindBuffer(GL30.GL_PIXEL_PACK_BUFFER, 0);
+                finally
+                {
+                    GlStateManager._glBindBuffer(GL30.GL_PIXEL_PACK_BUFFER, previous);
+                }
             }
 
             /*
@@ -213,6 +228,20 @@ public class VideoRecorder
         this.recording = false;
         this.serverTicks = this.lastServerTicks = this.serverReadyTicks = 0;
 
+        if (finish && this.pendingPbo >= 0)
+        {
+            try
+            {
+                this.writePbo(this.pendingPbo);
+            }
+            catch (IOException | RuntimeException e)
+            {
+                e.printStackTrace();
+            }
+        }
+
+        this.pendingPbo = -1;
+
         if (this.pbos != null)
         {
             for (int pbo : this.pbos)
@@ -222,7 +251,7 @@ public class VideoRecorder
         }
 
         this.pbos = null;
-        this.textureId = -1;
+        this.texture = null;
 
         if (this.buffer != null)
         {
@@ -280,66 +309,91 @@ public class VideoRecorder
             return;
         }
 
-        if (OS.CURRENT == OS.MACOS)
-        {
-            this.recordFrameDirect();
-        }
-        else
-        {
-            this.recordFramePBO();
-        }
-
-        this.counter += 1;
-    }
-
-    private void recordFramePBO()
-    {
         try
         {
-            int pbo = this.pboIndex;
-            int nextPbo = (this.pboIndex + 1) % this.pbos.length;
-
-            GL30.glPixelStorei(GL30.GL_PACK_ALIGNMENT, 1);
-            GL30.glBindBuffer(GL30.GL_PIXEL_PACK_BUFFER, this.pbos[pbo]);
-            GL30.glBindTexture(GL30.GL_TEXTURE_2D, this.textureId);
-            GL30.glGetTexImage(GL30.GL_TEXTURE_2D, 0, GL30.GL_BGR, GL30.GL_UNSIGNED_BYTE, 0);
-
-            GL30.glBindBuffer(GL30.GL_PIXEL_PACK_BUFFER, this.pbos[nextPbo]);
-
-            ByteBuffer mappedBuffer = GL30.glMapBuffer(GL30.GL_PIXEL_PACK_BUFFER, GL30.GL_READ_ONLY);
-
-            if (mappedBuffer != null && this.counter != 0)
+            if (this.texture.width != this.width || this.texture.height != this.height)
             {
-                this.channel.write(mappedBuffer);
+                throw new IllegalStateException("Capture dimensions changed while recording");
             }
 
-            GL30.glUnmapBuffer(GL30.GL_PIXEL_PACK_BUFFER);
-            GL30.glBindBuffer(GL30.GL_PIXEL_PACK_BUFFER, 0);
+            if (OS.CURRENT == OS.MACOS)
+            {
+                this.recordFrameDirect();
+            }
+            else
+            {
+                this.recordFramePBO();
+            }
 
-            this.pboIndex = nextPbo;
+            this.counter += 1;
         }
-        catch (Exception e)
+        catch (IOException | RuntimeException e)
         {
             e.printStackTrace();
+            this.stopRecording();
         }
     }
 
-    private void recordFrameDirect()
+    private void recordFramePBO() throws IOException
     {
-        this.buffer.clear();
+        int pbo = this.pbos[this.pboIndex];
 
-        GL11.glPixelStorei(GL11.GL_PACK_ALIGNMENT, 1);
-        GL11.glBindTexture(GL11.GL_TEXTURE_2D, this.textureId);
-        GL11.glGetTexImage(GL11.GL_TEXTURE_2D, 0, GL12.GL_BGR, GL11.GL_UNSIGNED_BYTE, this.buffer);
-        this.buffer.rewind();
+        OpenGLTextures.readBGR(this.texture.getTexture(), pbo, null);
+
+        if (this.pendingPbo >= 0)
+        {
+            int previous = this.pendingPbo;
+
+            this.pendingPbo = -1;
+            this.writePbo(previous);
+        }
+
+        this.pendingPbo = pbo;
+        this.pboIndex = (this.pboIndex + 1) % this.pbos.length;
+    }
+
+    private void writePbo(int pbo) throws IOException
+    {
+        int previous = GL11.glGetInteger(GL30.GL_PIXEL_PACK_BUFFER_BINDING);
 
         try
         {
-            this.channel.write(this.buffer);
+            GlStateManager._glBindBuffer(GL30.GL_PIXEL_PACK_BUFFER, pbo);
+
+            ByteBuffer mapped = GL30.glMapBuffer(GL30.GL_PIXEL_PACK_BUFFER, GL30.GL_READ_ONLY);
+
+            if (mapped == null)
+            {
+                throw new IOException("Unable to read video frame from the GPU");
+            }
+
+            try
+            {
+                this.writeFrame(mapped);
+            }
+            finally
+            {
+                GL30.glUnmapBuffer(GL30.GL_PIXEL_PACK_BUFFER);
+            }
         }
-        catch (Exception e)
+        finally
         {
-            e.printStackTrace();
+            GlStateManager._glBindBuffer(GL30.GL_PIXEL_PACK_BUFFER, previous);
+        }
+    }
+
+    private void recordFrameDirect() throws IOException
+    {
+        this.buffer.clear();
+        OpenGLTextures.readBGR(this.texture.getTexture(), 0, this.buffer);
+        this.writeFrame(this.buffer);
+    }
+
+    private void writeFrame(ByteBuffer frame) throws IOException
+    {
+        while (frame.hasRemaining())
+        {
+            this.channel.write(frame);
         }
     }
 }

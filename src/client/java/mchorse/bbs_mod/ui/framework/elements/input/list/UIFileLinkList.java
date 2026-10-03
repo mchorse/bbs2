@@ -309,7 +309,7 @@ public class UIFileLinkList extends UIList<UIFileLinkList.FileLink>
         {
             /* Magnify the folder icon to fill the preview box with a scaled matrix (drawing it at its
              * native size), so it grows with the grid instead of tiling across the cell */
-            PoseStack matrices = context.batcher.getContext().pose();
+            PoseStack matrices = context.batcher.getPoseStack();
             Icon icon = element.isParent() ? Icons.IN : Icons.FOLDER;
             float scale = preview / (float) icon.w;
 

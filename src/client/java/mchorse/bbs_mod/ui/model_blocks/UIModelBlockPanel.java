@@ -1,7 +1,8 @@
 package mchorse.bbs_mod.ui.model_blocks;
 
-import com.mojang.blaze3d.shaders.Uniform;
-import com.mojang.blaze3d.systems.RenderSystem;
+import mchorse.bbs_mod.graphics.shader.BBSUniform;
+import mchorse.bbs_mod.graphics.BBSRenderContext;
+import mchorse.bbs_mod.graphics.RenderState;
 import com.mojang.blaze3d.vertex.PoseStack;
 import mchorse.bbs_mod.BBSColors;
 import mchorse.bbs_mod.BBSModClient;
@@ -62,10 +63,10 @@ import mchorse.bbs_mod.utils.colors.Colors;
 import mchorse.bbs_mod.utils.pose.Transform;
 import mchorse.bbs_mod.utils.undo.IUndo;
 import mchorse.bbs_mod.utils.undo.UndoManager;
-import net.fabricmc.fabric.api.client.rendering.v1.WorldRenderContext;
+import mchorse.bbs_mod.client.BBSWorldRenderContext;
 import net.minecraft.client.Camera;
 import net.minecraft.client.Minecraft;
-import net.minecraft.client.renderer.ShaderInstance;
+import mchorse.bbs_mod.graphics.shader.BBSShader;
 import net.minecraft.core.BlockPos;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.phys.BlockHitResult;
@@ -228,7 +229,7 @@ public class UIModelBlockPanel extends UIDashboardPanel implements IFlightSuppor
             if (properties.isGlobal() != global)
             {
                 properties.setGlobal(global);
-                Minecraft.getInstance().levelRenderer.allChanged();
+                Minecraft.getInstance().levelExtractor.allChanged();
             }
 
             this.recordUndo(false);
@@ -388,7 +389,7 @@ public class UIModelBlockPanel extends UIDashboardPanel implements IFlightSuppor
 
             if (global != properties.isGlobal())
             {
-                mc.levelRenderer.allChanged();
+                mc.levelExtractor.allChanged();
             }
 
             UIUtils.playClick();
@@ -563,7 +564,7 @@ public class UIModelBlockPanel extends UIDashboardPanel implements IFlightSuppor
             && this.getChildren(UIFormPalette.class).isEmpty();
     }
 
-    private void renderGizmo(WorldRenderContext context, Vec3 cameraPos)
+    private void renderGizmo(BBSWorldRenderContext context, Vec3 cameraPos)
     {
         if (!this.canShowGizmo())
         {
@@ -577,7 +578,7 @@ public class UIModelBlockPanel extends UIDashboardPanel implements IFlightSuppor
          * the UI pass (GizmoInteraction.renderGizmo / renderGizmoStencilInterface)
          * from this frame, so rendering, picking and dragging share one coordinate
          * frame. */
-        this.gizmoProjection.set(RenderSystem.getProjectionMatrix());
+        this.gizmoProjection.set(BBSRenderContext.current().getProjectionMatrix());
         this.gizmoCamera.projection.set(this.gizmoProjection);
         this.gizmoCamera.view.set(stack.last().pose());
         this.gizmoCamera.position.set(cameraPos.x, cameraPos.y, cameraPos.z);
@@ -614,13 +615,6 @@ public class UIModelBlockPanel extends UIDashboardPanel implements IFlightSuppor
         }
     }
 
-    /**
-     * Render the gizmo handles into the picking framebuffer in the UI pass (the
-     * new way) and read the handle under the cursor. Uses the same area /
-     * projection / captured matrix as the visual ({@link Gizmo#renderInterface}),
-     * so the picked pixel matches the drawn handle. The main framebuffer is handed
-     * back afterwards so the rest of the UI keeps rendering normally.
-     */
     private void renderGizmoStencilInterface(UIContext context)
     {
         if (!this.canShowGizmo())
@@ -645,17 +639,10 @@ public class UIModelBlockPanel extends UIDashboardPanel implements IFlightSuppor
 
         this.gizmoStencilMap.setup();
 
-        /* Flush queued UI before binding the pick buffer, so pending batches go to
-         * the screen and not into the stencil. */
-        context.batcher.flush();
-        this.gizmoStencil.apply();
-
-        Gizmo.INSTANCE.renderStencilInterface(context, this.gizmoProjection, this.getGizmoArea(), this.gizmoStencilMap);
-
-        this.gizmoStencil.pick((int) mc.mouseHandler.xpos(), (int) (h - mc.mouseHandler.ypos()));
-        this.gizmoStencil.unbind(this.gizmoStencilMap);
-
-        mc.getMainRenderTarget().bindWrite(true);
+        this.gizmoStencil.clear();
+        this.gizmoStencil.render(context, this.getGizmoArea(), this.gizmoProjection, () -> Gizmo.INSTANCE.renderStencilInterface(context, this.gizmoProjection, this.getGizmoArea(), this.gizmoStencilMap));
+        this.gizmoStencil.pickScreen(context);
+        this.gizmoStencil.setMap(this.gizmoStencilMap);
     }
 
     private void addCameraController(UIFormPalette palette)
@@ -936,30 +923,34 @@ public class UIModelBlockPanel extends UIDashboardPanel implements IFlightSuppor
         int w = texture.width;
         int h = texture.height;
 
-        ShaderInstance previewProgram = BBSShaders.getPickerPreviewProgram();
-        Uniform target = previewProgram.getUniform("Target");
+        BBSShader previewProgram = BBSShaders.getPickerPreviewProgram();
+        BBSUniform target = previewProgram.getUniform("Target");
 
         if (target != null)
         {
             target.set(this.gizmoStencil.getIndex());
         }
 
-        Uniform highlight = previewProgram.getUniform("HighlightColor");
+        BBSUniform highlight = previewProgram.getUniform("HighlightColor");
 
         if (highlight != null)
         {
             int color = BBSSettings.stencilHighlightColor.get();
 
-            highlight.setMat2x2(Colors.getR(color), Colors.getG(color), Colors.getB(color), Colors.getA(color));
+            highlight.set(Colors.getR(color), Colors.getG(color), Colors.getB(color), Colors.getA(color));
         }
 
-        RenderSystem.enableBlend();
-        context.batcher.texturedBox(BBSShaders::getPickerPreviewProgram, texture.id, Colors.WHITE, 0, 0, context.menu.width, context.menu.height, 0, h, w, 0, w, h);
+        context.batcher.texturedBox(BBSShaders::getPickerPreviewProgram, texture, Colors.WHITE, 0, 0, context.menu.width, context.menu.height, 0, h, w, 0, w, h);
     }
 
     @Override
-    public void renderInWorld(WorldRenderContext context)
+    public void renderInWorld(BBSWorldRenderContext context)
     {
+        if (BBSRendering.isIrisShadowPass())
+        {
+            return;
+        }
+
         super.renderInWorld(context);
 
         Camera camera = context.camera();
@@ -969,38 +960,35 @@ public class UIModelBlockPanel extends UIDashboardPanel implements IFlightSuppor
         double x = mc.mouseHandler.xpos();
         double y = mc.mouseHandler.ypos();
 
-        this.mouseDirection.set(CameraUtils.getMouseDirection(
-            RenderSystem.getProjectionMatrix(),
-            context.matrixStack().last().pose(),
-            (int) x, (int) y, 0, 0, mc.getWindow().getScreenWidth(), mc.getWindow().getScreenHeight()
-        ));
+        this.mouseDirection.set(CameraUtils.getMouseDirection(BBSRenderContext.current().getProjectionMatrix(), context.matrixStack().last().pose(), (int) x, (int) y, 0, 0, mc.getWindow().getScreenWidth(), mc.getWindow().getScreenHeight()));
         this.hovered = this.getClosestObject(new Vector3d(pos.x, pos.y, pos.z), this.mouseDirection);
 
-        RenderSystem.enableDepthTest();
-
-        for (ModelBlockEntity entity : this.modelBlocks.getList())
+        try (RenderState state = new RenderState())
         {
-            BlockPos blockPos = entity.getBlockPos();
+            BBSRenderContext.current().setDepthTest(true);
 
-            if (!this.isEditing(entity))
+            for (ModelBlockEntity entity : this.modelBlocks.getList())
             {
-                context.matrixStack().pushPose();
-                context.matrixStack().translate(blockPos.getX() - pos.x, blockPos.getY() - pos.y, blockPos.getZ() - pos.z);
+                BlockPos blockPos = entity.getBlockPos();
 
-                if (this.hovered == entity || entity == this.modelBlock)
+                if (!this.isEditing(entity))
                 {
-                    Draw.renderBox(context.matrixStack(), 0D, 0D, 0D, 1D, 1D, 1D, 0, 0.5F, 1F);
-                }
-                else
-                {
-                    Draw.renderBox(context.matrixStack(), 0D, 0D, 0D, 1D, 1D, 1D);
-                }
+                    context.matrixStack().pushPose();
+                    context.matrixStack().translate(blockPos.getX() - pos.x, blockPos.getY() - pos.y, blockPos.getZ() - pos.z);
 
-                context.matrixStack().popPose();
+                    if (this.hovered == entity || entity == this.modelBlock)
+                    {
+                        Draw.renderBox(context.matrixStack(), 0D, 0D, 0D, 1D, 1D, 1D, 0, 0.5F, 1F);
+                    }
+                    else
+                    {
+                        Draw.renderBox(context.matrixStack(), 0D, 0D, 0D, 1D, 1D, 1D);
+                    }
+
+                    context.matrixStack().popPose();
+                }
             }
         }
-
-        RenderSystem.disableDepthTest();
 
         this.renderGizmo(context, pos);
     }

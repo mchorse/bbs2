@@ -1,14 +1,10 @@
 package mchorse.bbs_mod.ui.model_editor;
 
-import com.mojang.blaze3d.shaders.Uniform;
-import com.mojang.blaze3d.systems.RenderSystem;
+import mchorse.bbs_mod.graphics.shader.BBSUniform;
 import com.mojang.blaze3d.vertex.BufferBuilder;
 import com.mojang.blaze3d.vertex.DefaultVertexFormat;
 import com.mojang.blaze3d.vertex.PoseStack;
-import com.mojang.blaze3d.vertex.Tesselator;
-import com.mojang.renderpearl.api.vertex.VertexFormat;
 import com.mojang.renderpearl.api.pipeline.PrimitiveTopology;
-import com.mojang.blaze3d.vertex.VertexSorting;
 import com.mojang.math.Axis;
 import mchorse.bbs_mod.BBSModClient;
 import mchorse.bbs_mod.BBSSettings;
@@ -30,7 +26,10 @@ import mchorse.bbs_mod.forms.forms.ModelForm;
 import mchorse.bbs_mod.forms.renderers.ModelEquipmentRenderer;
 import mchorse.bbs_mod.forms.renderers.utils.MatrixCache;
 import mchorse.bbs_mod.graphics.Draw;
+import mchorse.bbs_mod.graphics.BBSRenderContext;
 import mchorse.bbs_mod.graphics.RenderStates;
+import mchorse.bbs_mod.graphics.RenderState;
+import com.mojang.renderpearl.api.pipeline.BlendFunction;
 import mchorse.bbs_mod.graphics.texture.Texture;
 import mchorse.bbs_mod.graphics.window.Window;
 import mchorse.bbs_mod.obj.shapes.ShapeKeys;
@@ -57,9 +56,8 @@ import mchorse.bbs_mod.utils.colors.Color;
 import mchorse.bbs_mod.utils.colors.Colors;
 import mchorse.bbs_mod.utils.pose.Transform;
 import net.minecraft.client.Minecraft;
-import net.minecraft.client.renderer.GameRenderer;
 import net.minecraft.util.LightCoordsUtil;
-import net.minecraft.client.renderer.ShaderInstance;
+import mchorse.bbs_mod.graphics.shader.BBSShader;
 import net.minecraft.client.renderer.texture.OverlayTexture;
 import net.minecraft.world.entity.EquipmentSlot;
 import net.minecraft.world.item.ItemDisplayContext;
@@ -271,45 +269,26 @@ public class UIModelEditorRenderer extends UIModelRenderer implements GizmoViewp
             return;
         }
 
-        PoseStack stack = context.batcher.getContext().pose();
-
-        RenderSystem.enableBlend();
-        RenderSystem.defaultBlendFunc();
-
-        if (!model.config.culling.get())
-        {
-            RenderSystem.disableCull();
-        }
-
-        GameRenderer gameRenderer = Minecraft.getInstance().gameRenderer;
-
-        gameRenderer.lightTexture().turnOnLightLayer();
-        gameRenderer.overlayTexture().setupOverlayColor();
-
-        BBSModClient.getTextures().bindTexture(model.getTexture());
-
-        Supplier<ShaderInstance> shader = model.isVAORendered()
-            ? BBSShaders::getModel
-            : GameRenderer::getRendertypeEntityTranslucentCullShader;
+        PoseStack stack = context.batcher.getPoseStack();
 
         stack.pushPose();
-        this.applyConfigScale(stack);
-        stack.rotate(Axis.YP.rotation(MathUtils.PI));
 
-        this.drawModel(stack, shader, null);
-        this.captureGizmo(stack);
-
-        gameRenderer.lightTexture().turnOffLightLayer();
-        gameRenderer.overlayTexture().teardownOverlayColor();
-        RenderSystem.disableBlend();
-
-        if (!model.config.culling.get())
+        try (RenderState state = new RenderState())
         {
-            RenderSystem.enableCull();
-        }
-        this.renderEquipmentPreview(stack);
+            BBSRenderContext.current().setBlend(BlendFunction.TRANSLUCENT);
+            BBSRenderContext.current().setCull(model.config.culling.get());
+            BBSModClient.getTextures().bindTexture(model.getTexture());
 
-        stack.popPose();
+            this.applyConfigScale(stack);
+            stack.rotate(Axis.YP.rotation(MathUtils.PI));
+            this.drawModel(stack, BBSShaders::getModel, null);
+            this.captureGizmo(stack);
+            this.renderEquipmentPreview(stack);
+        }
+        finally
+        {
+            stack.popPose();
+        }
     }
 
     @Override
@@ -330,10 +309,7 @@ public class UIModelEditorRenderer extends UIModelRenderer implements GizmoViewp
         float halfWidth = depth / this.camera.projection.m00();
         float halfHeight = depth / this.camera.projection.m11();
         Matrix4f matrix = context.batcher.getMatrix();
-        BufferBuilder builder = Tesselator.getInstance().getBuilder();
-
-        RenderSystem.setShader(GameRenderer::getPositionColorShader);
-        builder.begin(PrimitiveTopology.DEBUG_LINES, DefaultVertexFormat.POSITION_COLOR);
+        BufferBuilder builder = BBSRenderContext.current().begin(PrimitiveTopology.DEBUG_LINES, DefaultVertexFormat.POSITION_COLOR);
 
         for (int x = -1; x <= 1; x += 2)
         {
@@ -349,7 +325,7 @@ public class UIModelEditorRenderer extends UIModelRenderer implements GizmoViewp
             builder.addVertex(matrix, halfWidth, x * halfHeight, -depth).setColor(Colors.WHITE);
         }
 
-        Draw.drawBuffer(builder);
+        BBSRenderContext.current().draw(builder, BBSShaders.getColor());
     }
 
     private void renderFirstPersonArm(UIContext context, ModelInstance model)
@@ -361,48 +337,25 @@ public class UIModelEditorRenderer extends UIModelRenderer implements GizmoViewp
             return;
         }
 
-        PoseStack stack = context.batcher.getContext().pose();
+        PoseStack stack = context.batcher.getPoseStack();
 
-        RenderSystem.enableBlend();
-        RenderSystem.defaultBlendFunc();
-
-        if (!model.config.culling.get())
-        {
-            RenderSystem.disableCull();
-        }
-
-        GameRenderer gameRenderer = Minecraft.getInstance().gameRenderer;
-
-        gameRenderer.lightTexture().turnOnLightLayer();
-        gameRenderer.overlayTexture().setupOverlayColor();
-
-        BBSModClient.getTextures().bindTexture(model.getTexture());
-
-        Supplier<ShaderInstance> shader = model.isVAORendered()
-            ? BBSShaders::getModel
-            : GameRenderer::getRendertypeEntityTranslucentCullShader;
-
-        /* only the slot's bone and its descendants render as the arm, exactly like renderArm */
         this.setArmVisibility(model, slot.group);
-
         stack.pushPose();
-        this.captureGizmo(stack);
-        this.applyFirstPersonFrame(stack);
-        MatrixStackUtils.applyTransform(stack, slot.transform);
 
-        this.drawModel(stack, shader, null);
-
-        stack.popPose();
-
-        this.restoreArmVisibility(model);
-
-        gameRenderer.lightTexture().turnOffLightLayer();
-        gameRenderer.overlayTexture().teardownOverlayColor();
-        RenderSystem.disableBlend();
-
-        if (!model.config.culling.get())
+        try (RenderState state = new RenderState())
         {
-            RenderSystem.enableCull();
+            BBSRenderContext.current().setBlend(BlendFunction.TRANSLUCENT);
+            BBSRenderContext.current().setCull(model.config.culling.get());
+            BBSModClient.getTextures().bindTexture(model.getTexture());
+            this.captureGizmo(stack);
+            this.applyFirstPersonFrame(stack);
+            MatrixStackUtils.applyTransform(stack, slot.transform);
+            this.drawModel(stack, BBSShaders::getModel, null);
+        }
+        finally
+        {
+            stack.popPose();
+            this.restoreArmVisibility(model);
         }
     }
 
@@ -485,7 +438,7 @@ public class UIModelEditorRenderer extends UIModelRenderer implements GizmoViewp
         stack.scale(scale.x, scale.y, scale.z);
     }
 
-    private void drawModel(PoseStack stack, Supplier<ShaderInstance> shader, StencilMap stencilMap)
+    private void drawModel(PoseStack stack, Supplier<BBSShader> shader, StencilMap stencilMap)
     {
         ModelInstance model = this.model;
 
@@ -830,25 +783,24 @@ public class UIModelEditorRenderer extends UIModelRenderer implements GizmoViewp
         int w = texture.width;
         int h = texture.height;
 
-        ShaderInstance previewProgram = BBSShaders.getPickerPreviewProgram();
-        Uniform target = previewProgram.getUniform("Target");
+        BBSShader previewProgram = BBSShaders.getPickerPreviewProgram();
+        BBSUniform target = previewProgram.getUniform("Target");
 
         if (target != null)
         {
             target.set(this.gizmoStencil.getIndex());
         }
 
-        Uniform highlight = previewProgram.getUniform("HighlightColor");
+        BBSUniform highlight = previewProgram.getUniform("HighlightColor");
 
         if (highlight != null)
         {
             int color = BBSSettings.stencilHighlightColor.get();
 
-            highlight.setMat2x2(Colors.getR(color), Colors.getG(color), Colors.getB(color), Colors.getA(color));
+            highlight.set(Colors.getR(color), Colors.getG(color), Colors.getB(color), Colors.getA(color));
         }
 
-        RenderSystem.enableBlend();
-        context.batcher.texturedBox(BBSShaders::getPickerPreviewProgram, texture.id, Colors.WHITE, 0, 0, context.menu.width, context.menu.height, 0, h, w, 0, w, h);
+        context.batcher.texturedBox(BBSShaders::getPickerPreviewProgram, texture, Colors.WHITE, 0, 0, context.menu.width, context.menu.height, 0, h, w, 0, w, h);
     }
 
     /**
@@ -899,42 +851,35 @@ public class UIModelEditorRenderer extends UIModelRenderer implements GizmoViewp
             this.model.fillStencilMap(this.gizmoStencilMap, this.pickingForm);
         }
 
-        context.batcher.flush();
-        this.gizmoStencil.apply();
-
-        if (elementMode)
+        this.gizmoStencil.clear();
+        this.gizmoStencil.render(context, this.area, this.camera.projection, () ->
         {
-            this.renderElementStencil(context, pickingBase);
-        }
-        else
-        {
-            this.renderStencilModel(context, pickingBase);
-        }
+            if (elementMode)
+            {
+                this.renderElementStencil(context, pickingBase);
+            }
+            else
+            {
+                this.renderStencilModel(context, pickingBase);
+            }
 
-        if (this.canShowGizmo())
-        {
-            Gizmo.INSTANCE.renderStencilInterface(context, this.gizmoProjection, this.area, this.gizmoStencilMap);
-        }
-
-        this.gizmoStencil.pick((int) mc.mouseHandler.xpos(), (int) (h - mc.mouseHandler.ypos()));
-        this.gizmoStencil.unbind(this.gizmoStencilMap);
-
-        mc.getMainRenderTarget().bindWrite(true);
+            if (this.canShowGizmo())
+            {
+                Gizmo.INSTANCE.renderStencilInterface(context, this.gizmoProjection, this.area, this.gizmoStencilMap);
+            }
+        });
+        this.gizmoStencil.pickScreen(context);
+        this.gizmoStencil.setMap(this.gizmoStencilMap);
     }
 
-    /**
-     * Shared setup for a picking pass: depth test on, the camera projection/view
-     * and the model's Y-flip applied to a fresh stack. Pair with {@link #endStencilPass}.
-     */
     private PoseStack beginStencilPass(UIContext context)
     {
-        RenderStates.depthLequal();
+        RenderStates.depthCloserOrEqual();
 
         this.setupPosition();
         this.setupViewport(context);
 
-        MatrixStackUtils.cacheMatrices();
-        RenderSystem.setProjectionMatrix(this.camera.projection, VertexSorting.ORTHOGRAPHIC_Z);
+        BBSRenderContext.current().setProjectionMatrix(this.camera.projection);
 
         PoseStack stack = new PoseStack();
 
@@ -955,15 +900,6 @@ public class UIModelEditorRenderer extends UIModelRenderer implements GizmoViewp
         return stack;
     }
 
-    private void endStencilPass()
-    {
-        Minecraft mc = Minecraft.getInstance();
-
-        RenderSystem.viewport(0, 0, mc.getWindow().getWidth(), mc.getWindow().getHeight());
-        MatrixStackUtils.restoreMatrices();
-        RenderStates.depthAlways();
-    }
-
     private void renderStencilModel(UIContext context, int pickingBase)
     {
         if (this.firstPerson.get())
@@ -980,8 +916,8 @@ public class UIModelEditorRenderer extends UIModelRenderer implements GizmoViewp
 
         PoseStack stack = this.beginStencilPass(context);
 
-        ShaderInstance picker = BBSShaders.getPickerModelsProgram();
-        Uniform target = picker.getUniform("Target");
+        BBSShader picker = BBSShaders.getPickerModelsProgram();
+        BBSUniform target = picker.getUniform("Target");
 
         if (target != null)
         {
@@ -989,8 +925,6 @@ public class UIModelEditorRenderer extends UIModelRenderer implements GizmoViewp
         }
 
         this.drawModel(stack, () -> picker, this.gizmoStencilMap);
-
-        this.endStencilPass();
 
         if (this.firstPerson.get())
         {
@@ -1014,8 +948,8 @@ public class UIModelEditorRenderer extends UIModelRenderer implements GizmoViewp
 
         PoseStack stack = this.beginStencilPass(context);
 
-        ShaderInstance picker = BBSShaders.getPickerModelsProgram();
-        Uniform target = picker.getUniform("Target");
+        BBSShader picker = BBSShaders.getPickerModelsProgram();
+        BBSUniform target = picker.getUniform("Target");
 
         if (target != null)
         {
@@ -1031,7 +965,6 @@ public class UIModelEditorRenderer extends UIModelRenderer implements GizmoViewp
 
         CubicRenderer.processRenderModel(new ElementStencilRenderer(picker, pickingBase), null, stack, model);
 
-        this.endStencilPass();
     }
 
     private boolean canShowGizmo()
@@ -1360,10 +1293,10 @@ public class UIModelEditorRenderer extends UIModelRenderer implements GizmoViewp
      */
     private class ElementStencilRenderer implements ICubicRenderer
     {
-        private final ShaderInstance picker;
+        private final BBSShader picker;
         private final int pickingBase;
 
-        public ElementStencilRenderer(ShaderInstance picker, int pickingBase)
+        public ElementStencilRenderer(BBSShader picker, int pickingBase)
         {
             this.picker = picker;
             this.pickingBase = pickingBase;

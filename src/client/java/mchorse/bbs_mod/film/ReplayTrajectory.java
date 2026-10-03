@@ -1,10 +1,11 @@
 package mchorse.bbs_mod.film;
 
-import com.mojang.blaze3d.systems.RenderSystem;
 import com.mojang.blaze3d.vertex.BufferBuilder;
 import com.mojang.blaze3d.vertex.DefaultVertexFormat;
 import com.mojang.blaze3d.vertex.PoseStack;
-import com.mojang.blaze3d.vertex.Tesselator;
+import mchorse.bbs_mod.graphics.BBSRenderContext;
+import mchorse.bbs_mod.client.BBSShaders;
+import mchorse.bbs_mod.graphics.RenderState;
 import com.mojang.renderpearl.api.vertex.VertexFormat;
 import com.mojang.renderpearl.api.pipeline.PrimitiveTopology;
 import mchorse.bbs_mod.BBSModClient;
@@ -15,10 +16,9 @@ import mchorse.bbs_mod.graphics.Draw;
 import mchorse.bbs_mod.ui.framework.UIScreen;
 import mchorse.bbs_mod.utils.colors.Colors;
 import mchorse.bbs_mod.utils.keyframes.KeyframeChannel;
-import net.fabricmc.fabric.api.client.rendering.v1.WorldRenderContext;
+import mchorse.bbs_mod.client.BBSWorldRenderContext;
 import net.minecraft.client.Camera;
 import net.minecraft.client.Minecraft;
-import net.minecraft.client.renderer.GameRenderer;
 import org.joml.Matrix4f;
 import org.joml.Vector3d;
 
@@ -32,7 +32,7 @@ public class ReplayTrajectory
     private static final Vector3d POINT_A = new Vector3d();
     private static final Vector3d POINT_B = new Vector3d();
 
-    public static void render(WorldRenderContext context)
+    public static void render(BBSWorldRenderContext context)
     {
         Minecraft mc = Minecraft.getInstance();
 
@@ -55,12 +55,7 @@ public class ReplayTrajectory
         double cz = camera.position().z;
         Matrix4f matrix = stack.last().pose();
 
-        BufferBuilder builder = Tesselator.getInstance().getBuilder();
-
-        RenderSystem.setShader(GameRenderer::getPositionColorShader);
-        RenderSystem.disableDepthTest();
-
-        builder.begin(PrimitiveTopology.DEBUG_LINES, DefaultVertexFormat.POSITION_COLOR);
+        BufferBuilder builder = BBSRenderContext.current().begin(PrimitiveTopology.DEBUG_LINES, DefaultVertexFormat.POSITION_COLOR);
 
         int index = 0;
 
@@ -85,8 +80,11 @@ public class ReplayTrajectory
             }
         }
 
-        Draw.drawBuffer(builder);
-        RenderSystem.enableDepthTest();
+        try (RenderState state = new RenderState())
+        {
+            BBSRenderContext.current().setDepthTest(false);
+            BBSRenderContext.current().draw(builder, BBSShaders.getColor());
+        }
     }
 
     private static void drawReplay(BufferBuilder builder, Matrix4f matrix, BaseFilmController controller, Replay replay, int replayIndex, double cx, double cy, double cz, float hue)

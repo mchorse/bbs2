@@ -1,6 +1,6 @@
 package mchorse.bbs_mod.forms.renderers;
 
-import com.mojang.blaze3d.systems.RenderSystem;
+import mchorse.bbs_mod.graphics.BBSRenderContext;
 import com.mojang.blaze3d.vertex.DefaultVertexFormat;
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.renderpearl.api.vertex.VertexFormat;
@@ -16,8 +16,7 @@ import mchorse.bbs_mod.ui.framework.UIContext;
 import mchorse.bbs_mod.utils.MatrixStackUtils;
 import mchorse.bbs_mod.utils.joml.Vectors;
 import net.minecraft.client.Minecraft;
-import net.minecraft.client.renderer.GameRenderer;
-import net.minecraft.client.renderer.ShaderInstance;
+import mchorse.bbs_mod.graphics.shader.BBSShader;
 import net.minecraft.world.level.Level;
 import org.joml.Matrix4f;
 import org.joml.Vector3d;
@@ -88,7 +87,7 @@ public class ParticleFormRenderer extends FormRenderer<ParticleForm> implements 
 
         if (emitter != null)
         {
-            PoseStack stack = context.batcher.getContext().pose();
+            PoseStack stack = context.batcher.getPoseStack();
             int scale = (y2 - y1) / 2;
 
             stack.pushPose();
@@ -124,21 +123,18 @@ public class ParticleFormRenderer extends FormRenderer<ParticleForm> implements 
 
             this.updateTexture(context.getTransition());
 
-            Matrix4f matrix = new Matrix4f(RenderSystem.getInverseViewRotationMatrix());
+            Matrix4f matrix = new Matrix4f(BBSRenderContext.current().getInverseViewRotation());
 
             matrix.mul(context.stack.last().pose());
 
             Vector3d translation = new Vector3d(matrix.getTranslation(Vectors.TEMP_3F));
             translation.add(context.camera.position.x, context.camera.position.y, context.camera.position.z);
 
-            GameRenderer gameRenderer = Minecraft.getInstance().gameRenderer;
 
-            gameRenderer.lightTexture().turnOnLightLayer();
-            gameRenderer.overlayTexture().setupOverlayColor();
 
             context.stack.pushPose();
             context.stack.setIdentity();
-            context.stack.mulPoseMatrix(new Matrix4f(RenderSystem.getInverseViewRotationMatrix()).invert());
+            context.stack.mulPose(new Matrix4f(BBSRenderContext.current().getInverseViewRotation()).invert());
 
             emitter.lastGlobal.set(translation);
             emitter.rotation.set(matrix);
@@ -148,9 +144,9 @@ public class ParticleFormRenderer extends FormRenderer<ParticleForm> implements 
                 boolean shadersEnabled = BBSRendering.isIrisShadersEnabled();
 
                 VertexFormat format = shadersEnabled ? DefaultVertexFormat.ENTITY : DefaultVertexFormat.PARTICLE;
-                Supplier<ShaderInstance> shader = shadersEnabled
-                    ? this.getShader(context, GameRenderer::getRendertypeEntityTranslucentShader, BBSShaders::getPickerBillboardProgram)
-                    : this.getShader(context, GameRenderer::getParticleShader, BBSShaders::getPickerParticlesProgram);
+                Supplier<BBSShader> shader = shadersEnabled
+                    ? this.getShader(context, BBSShaders::getModel, BBSShaders::getPickerBillboardProgram)
+                    : this.getShader(context, BBSShaders::getParticles, BBSShaders::getPickerParticlesProgram);
 
                 emitter.setupCameraProperties(context.camera);
                 emitter.render(format, shader, context.stack, context.overlay, context.getTransition());
@@ -158,8 +154,6 @@ public class ParticleFormRenderer extends FormRenderer<ParticleForm> implements 
 
             context.stack.popPose();
 
-            gameRenderer.lightTexture().turnOffLightLayer();
-            gameRenderer.overlayTexture().teardownOverlayColor();
         }
     }
 

@@ -1,20 +1,24 @@
 package mchorse.bbs_mod.mixin.client;
 
-import com.mojang.blaze3d.vertex.BufferBuilder;
-import com.mojang.blaze3d.vertex.VertexSorting;
-import mchorse.bbs_mod.forms.CustomVertexConsumerProvider;
-import net.minecraft.client.renderer.rendertype.RenderType;
+import com.mojang.renderpearl.api.commands.RenderPass;
+import com.mojang.renderpearl.api.pipeline.RenderPipeline;
+import mchorse.bbs_mod.graphics.BBSNativeDraw;
+import net.minecraft.client.renderer.StagedVertexBuffer;
+import net.minecraft.client.renderer.rendertype.PreparedRenderType;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
-@Mixin(RenderType.class)
+@Mixin(PreparedRenderType.class)
 public class RenderLayerMixin
 {
-    @Inject(method = "end", at = @At(value = "INVOKE", target = "Lnet/minecraft/client/renderer/RenderType;setupRenderState()V", ordinal = 0, shift = At.Shift.AFTER))
-    public void onDraw(BufferBuilder buffer, VertexSorting sorter, CallbackInfo info)
+    @Inject(method = "draw", at = @At("HEAD"), cancellable = true)
+    private void onDraw(StagedVertexBuffer.ExecuteInfo draw, RenderPass pass, RenderPipeline pipeline, CallbackInfo info)
     {
-        CustomVertexConsumerProvider.drawLayer((RenderType) (Object) this);
+        if (BBSNativeDraw.draw((PreparedRenderType) (Object) this, draw, pass, pipeline))
+        {
+            info.cancel();
+        }
     }
 }

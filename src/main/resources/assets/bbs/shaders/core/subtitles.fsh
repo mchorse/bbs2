@@ -1,14 +1,14 @@
-#version 150
+#version 450
+
+#include <bbs:subtitles_uniforms.glsl>
 
 uniform sampler2D Sampler0;
 
-uniform vec2 Blur;
-uniform vec2 TextureSize;
 
-in vec2 texCoord0;
-in vec4 vertexColor;
+layout(location = 0) in vec2 texCoord0;
+layout(location = 1) in vec4 vertexColor;
 
-out vec4 fragColor;
+layout(location = 0) out vec4 fragColor;
 
 vec4 texture_blur(sampler2D tex, vec2 uv, float blur)
 {
@@ -59,6 +59,11 @@ void texture_opaque_blur(inout vec4 out_color, sampler2D tex, vec2 uv, float blu
 void main()
 {
     vec4 color = texture(Sampler0, texCoord0);
+
+    if (color.a > 0.0)
+    {
+        color.rgb /= color.a;
+    }
 
     float blur = Blur.x;
     float opaque = Blur.y;

@@ -1,21 +1,19 @@
-#version 150
+#version 450
 
-#moj_import <fog.glsl>
+#include <bbs:model_uniforms.glsl>
+
+#include <bbs:fog.glsl>
 
 uniform sampler2D Sampler0;
-uniform vec4 ColorModulator;
-uniform float FogStart;
-uniform float FogEnd;
-uniform vec4 FogColor;
 
-in float vertexDistance;
-in vec4 vertexColor;
-in vec4 lightMapColor;
-in vec4 overlayColor;
-in vec2 texCoord0;
-in vec4 normal;
+layout(location = 0) in float vertexDistance;
+layout(location = 1) in vec4 vertexColor;
+layout(location = 2) in vec4 lightMapColor;
+layout(location = 3) in vec4 overlayColor;
+layout(location = 4) in vec2 texCoord0;
+layout(location = 5) in vec4 normal;
 
-out vec4 fragColor;
+#include <bbs:transparency.glsl>
 
 void main()
 {
@@ -26,9 +24,13 @@ void main()
         discard;
     }
 
+#ifdef BBS_PREMULTIPLIED
+    color.rgb /= color.a;
+#endif
+
     color *= vertexColor * ColorModulator;
     color.rgb = mix(overlayColor.rgb, color.rgb, overlayColor.a);
     color *= lightMapColor;
 
-    fragColor = linear_fog(color, vertexDistance, FogStart, FogEnd, FogColor);
+    bbs_write_color(bbs_linear_fog(color, vertexDistance, FogStart, FogEnd, FogColor));
 }

@@ -120,7 +120,7 @@ public class UILabel extends UIElement implements ITextColoring
         }
         else
         {
-            PoseStack matrices = context.batcher.getContext().pose();
+            PoseStack matrices = context.batcher.getPoseStack();
 
             matrices.pushPose();
             matrices.translate(x, y, 0F);

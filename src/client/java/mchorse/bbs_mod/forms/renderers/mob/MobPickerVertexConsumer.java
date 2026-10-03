@@ -9,4 +9,12 @@ public class MobPickerVertexConsumer extends DelegatingVertexConsumer
     {
         super(consumer);
     }
+
+    @Override
+    public VertexConsumer setUv2(int u, int v)
+    {
+        MobRenderContext context = MobRenderContext.current();
+
+        return context != null && context.isPicking() ? super.setUv2(context.partLight(), 0) : super.setUv2(u, v);
+    }
 }

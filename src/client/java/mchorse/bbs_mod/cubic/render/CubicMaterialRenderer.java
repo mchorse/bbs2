@@ -1,10 +1,8 @@
 package mchorse.bbs_mod.cubic.render;
 
-import com.mojang.blaze3d.systems.RenderSystem;
+import mchorse.bbs_mod.graphics.BBSRenderContext;
 import com.mojang.blaze3d.vertex.BufferBuilder;
-import com.mojang.blaze3d.vertex.DefaultVertexFormat;
 import com.mojang.blaze3d.vertex.PoseStack;
-import com.mojang.renderpearl.api.vertex.VertexFormat;
 import com.mojang.renderpearl.api.pipeline.PrimitiveTopology;
 import mchorse.bbs_mod.BBSModClient;
 import mchorse.bbs_mod.cubic.data.model.Model;
@@ -15,16 +13,16 @@ import mchorse.bbs_mod.graphics.Draw;
 import mchorse.bbs_mod.obj.shapes.ShapeKeys;
 import mchorse.bbs_mod.resources.Link;
 import mchorse.bbs_mod.ui.framework.elements.utils.StencilMap;
-import net.minecraft.client.renderer.ShaderInstance;
+import mchorse.bbs_mod.graphics.shader.BBSShader;
 import java.util.function.Function;
 
 public class CubicMaterialRenderer extends CubicCubeRenderer
 {
-    private final ShaderInstance shader;
+    private final BBSShader shader;
     private final Function<String, Link> textureResolver;
     private final IModelRenderPass pass;
 
-    public CubicMaterialRenderer(ShaderInstance shader, int light, int overlay, StencilMap stencilMap, ShapeKeys shapeKeys, Function<String, Link> textureResolver, IModelRenderPass pass)
+    public CubicMaterialRenderer(BBSShader shader, int light, int overlay, StencilMap stencilMap, ShapeKeys shapeKeys, Function<String, Link> textureResolver, IModelRenderPass pass)
     {
         super(light, overlay, stencilMap, shapeKeys);
 
@@ -43,8 +41,9 @@ public class CubicMaterialRenderer extends CubicCubeRenderer
 
         for (ModelCube cube : group.cubes)
         {
-            if (this.pass.isVisible(cube) && this.begin(builder, "", cube))
+            if (this.pass.isVisible(cube) && this.prepare("", cube))
             {
+                builder = BBSRenderContext.current().begin(PrimitiveTopology.TRIANGLES, this.shader.getVertexFormat());
                 this.renderCube(builder, stack, group, cube);
                 Draw.drawBuffer(builder);
             }
@@ -52,8 +51,9 @@ public class CubicMaterialRenderer extends CubicCubeRenderer
 
         for (ModelMesh mesh : group.meshes)
         {
-            if (this.pass.isVisible(mesh) && this.begin(builder, mesh.material == null ? "" : mesh.material, mesh))
+            if (this.pass.isVisible(mesh) && this.prepare(mesh.material == null ? "" : mesh.material, mesh))
             {
+                builder = BBSRenderContext.current().begin(PrimitiveTopology.TRIANGLES, this.shader.getVertexFormat());
                 this.renderMesh(builder, stack, model, group, mesh);
                 Draw.drawBuffer(builder);
             }
@@ -62,7 +62,7 @@ public class CubicMaterialRenderer extends CubicCubeRenderer
         return false;
     }
 
-    private boolean begin(BufferBuilder builder, String material, Object part)
+    private boolean prepare(String material, Object part)
     {
         if (!this.pass.prepare(material, part))
         {
@@ -76,8 +76,7 @@ public class CubicMaterialRenderer extends CubicCubeRenderer
             BBSModClient.getTextures().bindTexture(texture);
         }
 
-        RenderSystem.setShader(() -> this.shader);
-        builder.begin(PrimitiveTopology.TRIANGLES, DefaultVertexFormat.ENTITY);
+        BBSRenderContext.current().setShader(this.shader);
 
         return true;
     }

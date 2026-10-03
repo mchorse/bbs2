@@ -43,10 +43,10 @@ public class AnchorFormRenderer extends FormRenderer<AnchorForm>
         }
         else
         {
-            PoseStack stack = context.batcher.getContext().pose();
+            PoseStack stack = context.batcher.getPoseStack();
             Matrix4f uiMatrix = ModelFormRenderer.getUIMatrix(context, x1, y1, x2, y2);
 
-            RenderStates.depthLequal();
+            RenderStates.depthCloserOrEqual();
             stack.pushPose();
 
             this.applyTransforms(uiMatrix, context.getTransition());

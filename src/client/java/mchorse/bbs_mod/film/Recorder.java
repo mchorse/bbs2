@@ -1,10 +1,11 @@
 package mchorse.bbs_mod.film;
 
-import com.mojang.blaze3d.systems.RenderSystem;
 import com.mojang.blaze3d.vertex.BufferBuilder;
 import com.mojang.blaze3d.vertex.DefaultVertexFormat;
 import com.mojang.blaze3d.vertex.PoseStack;
-import com.mojang.blaze3d.vertex.Tesselator;
+import mchorse.bbs_mod.graphics.BBSRenderContext;
+import mchorse.bbs_mod.client.BBSShaders;
+import mchorse.bbs_mod.graphics.RenderState;
 import com.mojang.renderpearl.api.vertex.VertexFormat;
 import com.mojang.renderpearl.api.pipeline.PrimitiveTopology;
 import mchorse.bbs_mod.BBSSettings;
@@ -24,11 +25,10 @@ import mchorse.bbs_mod.utils.MathUtils;
 import mchorse.bbs_mod.utils.PlayerUtils;
 import mchorse.bbs_mod.utils.joml.Matrices;
 import mchorse.bbs_mod.utils.joml.Vectors;
-import net.fabricmc.fabric.api.client.rendering.v1.WorldRenderContext;
+import mchorse.bbs_mod.client.BBSWorldRenderContext;
 import net.minecraft.client.Camera;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.player.LocalPlayer;
-import net.minecraft.client.renderer.GameRenderer;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.phys.AABB;
@@ -41,6 +41,8 @@ import java.util.List;
 
 public class Recorder extends WorldFilmController
 {
+    private static final Matrix4f perspective = new Matrix4f();
+
     public ReplayProperties props = new ReplayProperties("props");
     public Inventory inventory = new Inventory("inventory");
 
@@ -50,8 +52,6 @@ public class Recorder extends WorldFilmController
     public float hunger;
     public int xpLevel;
     public float xpProgress;
-
-    private static Matrix4f perspective = new Matrix4f();
 
     public Form lastForm;
     public Vector3d lastPosition;
@@ -82,10 +82,7 @@ public class Recorder extends WorldFilmController
             .rotateY(MathUtils.toRad(position.angle.yaw + 180))
             .rotateX(MathUtils.toRad(-position.angle.pitch));
 
-        BufferBuilder builder = Tesselator.getInstance().getBuilder();
-
-        RenderSystem.setShader(GameRenderer::getPositionColorShader);
-        builder.begin(PrimitiveTopology.TRIANGLES, DefaultVertexFormat.POSITION_COLOR);
+        BufferBuilder builder = BBSRenderContext.current().begin(PrimitiveTopology.TRIANGLES, DefaultVertexFormat.POSITION_COLOR);
 
         transformFrustum(vector, matrix, 1F, 1F);
         Draw.fillBoxTo(builder, stack, x, y, z, x + vector.x, y + vector.y, z + vector.z, thickness, 1F, 1F, 1F, 1F);
@@ -102,8 +99,7 @@ public class Recorder extends WorldFilmController
         transformFrustum(vector, matrix, 0F, 0F);
         Draw.fillBoxTo(builder, stack, x, y, z, x + vector.x, y + vector.y, z + vector.z, thickness, 0F, 0.5F, 1F, 1F);
 
-        Draw.drawBuffer(builder);
-        RenderSystem.disableDepthTest();
+        BBSRenderContext.current().draw(builder, BBSShaders.getColor());
     }
 
     private static void transformFrustum(Vector4f vector, Matrix4f matrix, float x, float y)
@@ -202,7 +198,7 @@ public class Recorder extends WorldFilmController
         }
     }
 
-    public void render(WorldRenderContext context)
+    public void render(BBSWorldRenderContext context)
     {
         super.render(context);
 

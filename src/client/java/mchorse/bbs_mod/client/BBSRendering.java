@@ -1,11 +1,21 @@
 package mchorse.bbs_mod.client;
 
-import com.mojang.blaze3d.pipeline.MainTarget;
 import com.mojang.blaze3d.pipeline.RenderTarget;
 import com.mojang.blaze3d.platform.Window;
 import com.mojang.blaze3d.systems.RenderSystem;
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.VertexConsumer;
+import com.mojang.renderpearl.api.textures.FilterMode;
+import com.mojang.renderpearl.api.textures.GpuTextureView;
+import mchorse.bbs_mod.graphics.BBSRenderCommand;
+import mchorse.bbs_mod.graphics.BBSRenderContext;
+import mchorse.bbs_mod.graphics.BBSRenderTargets;
+import mchorse.bbs_mod.graphics.BBSTransparency;
+import mchorse.bbs_mod.graphics.gui.BBSGuiSurface;
+import mchorse.bbs_mod.mixin.client.GameRendererAccessor;
+import mchorse.bbs_mod.mixin.client.WorldRendererAccessor;
+import net.minecraft.client.renderer.state.WindowRenderState;
+import mchorse.bbs_mod.graphics.Framebuffer;
 import mchorse.bbs_mod.BBSMod;
 import mchorse.bbs_mod.BBSModClient;
 import mchorse.bbs_mod.BBSSettings;
@@ -42,12 +52,11 @@ import mchorse.bbs_mod.utils.iris.ShaderCurves;
 import mchorse.bbs_mod.utils.iris.ShaderMenu;
 import mchorse.bbs_mod.utils.sodium.SodiumUtils;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientLifecycleEvents;
-import net.fabricmc.fabric.api.client.rendering.v1.WorldRenderContext;
-import net.fabricmc.fabric.impl.client.rendering.WorldRenderContextImpl;
+import mchorse.bbs_mod.client.BBSWorldRenderContext;
 import net.fabricmc.loader.api.FabricLoader;
 import net.irisshaders.iris.uniforms.custom.cached.CachedUniform;
 import net.minecraft.client.Minecraft;
-import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
 import java.io.File;
 import java.util.Collections;
 import java.util.HashSet;
@@ -59,6 +68,7 @@ import java.util.function.Function;
 public class BBSRendering
 {
     private static final FilmPostProcessingRenderer POST_PROCESSING = new FilmPostProcessingRenderer();
+    private static final BBSRenderTargets EXPORT_TARGETS = new BBSRenderTargets();
 
     /**
      * Cached rendered model blocks
@@ -81,15 +91,17 @@ public class BBSRendering
     private static boolean chunkCullingSuspended;
     private static boolean lastChunkCulling;
 
-    private static boolean toggleFramebuffer;
-    private static RenderTarget framebuffer;
-    private static RenderTarget clientFramebuffer;
-    private static RenderTarget pendingCaptureFramebuffer;
     private static Texture texture;
-    private static mchorse.bbs_mod.graphics.Framebuffer /* NECESSARY */ exportFramebuffer;
-
     private static Runnable pendingExportResolutionAction;
-    private static boolean postProcessingPending;
+    private static List<FilterClip.FilterPass> filters = List.of();
+    private static List<BBSRenderCommand> overlays = List.of();
+    private static boolean frameCustom;
+    private static boolean targetsActive;
+    private static int frameWidth;
+    private static int frameHeight;
+    private static int windowWidth;
+    private static int windowHeight;
+    private static long frameIndex;
 
     public static int getMotionBlur()
     {
@@ -154,7 +166,22 @@ public class BBSRendering
 
     public static boolean canReplaceFramebuffer()
     {
-        return customSize && renderingWorld;
+        return frameCustom && BBSHudRendering.isExtracting();
+    }
+
+    public static int getFrameWidth()
+    {
+        return frameWidth;
+    }
+
+    public static int getFrameHeight()
+    {
+        return frameHeight;
+    }
+
+    public static long getFrameIndex()
+    {
+        return frameIndex;
     }
 
     public static void setCustomSize(boolean customSize)
@@ -177,10 +204,6 @@ public class BBSRendering
         width = newWidth;
         height = newHeight;
 
-        if (!customSize)
-        {
-            resizeExtraFramebuffers();
-        }
     }
 
     public static Texture getTexture()
@@ -188,7 +211,7 @@ public class BBSRendering
         if (texture == null)
         {
             texture = new Texture();
-            texture.setFormat(TextureFormat.RGB_U8);
+            texture.setFormat(TextureFormat.RGBA_U8);
             texture.setFilter(TextureFilter.NEAREST);
         }
 
@@ -224,112 +247,94 @@ public class BBSRendering
         IrisUtils.setup();
     }
 
-    /* Framebuffers */
-
-    public static RenderTarget getFramebuffer()
+    public static int getWorldWidth(int original)
     {
-        return framebuffer;
+        return customSize ? getVideoWidth() : original;
     }
 
-    public static void setupFramebuffer()
+    public static int getWorldHeight(int original)
+    {
+        return customSize ? getVideoHeight() : original;
+    }
+
+    public static void beginExtraction()
     {
         Window window = Minecraft.getInstance().getWindow();
 
-        framebuffer = new MainTarget(window.getWidth(), window.getHeight());
-    }
+        frameCustom = customSize;
+        frameWidth = frameCustom ? getVideoWidth() : window.getWidth();
+        frameHeight = frameCustom ? getVideoHeight() : window.getHeight();
+        filters = List.of();
+        overlays = List.of();
+        BBSHudRendering.reset();
 
-    public static void resizeExtraFramebuffers()
-    {
-        Set<RenderTarget> buffers = new HashSet<>();
-        Minecraft mc = Minecraft.getInstance();
-
-        buffers.add(mc.levelRenderer.entityTarget());
-        buffers.add(mc.levelRenderer.getTranslucentTarget());
-        buffers.add(mc.levelRenderer.getItemEntityTarget());
-        buffers.add(mc.levelRenderer.getParticlesTarget());
-        buffers.add(mc.levelRenderer.getWeatherTarget());
-        buffers.add(mc.levelRenderer.getCloudsTarget());
-
-        for (RenderTarget buffer : buffers)
+        if (Minecraft.getInstance().level != null)
         {
-            resizeFramebuffer(buffer);
+            getTexture().setSize(getVideoWidth(), getVideoHeight());
         }
     }
 
-    public static void resizeFramebuffer(RenderTarget framebuffer)
+    public static void onWorldExtractEnd()
     {
-        if (framebuffer == null)
+        CameraClipContext context = getViewedClipContext();
+
+        if (context == null || context.clips == null)
         {
             return;
         }
 
-        Minecraft mc = Minecraft.getInstance();
-        int w = mc.getWindow().getWidth();
-        int h = mc.getWindow().getHeight();
+        filters = List.copyOf(FilterClip.getFilters(context));
 
-        if (framebuffer.width == w && framebuffer.height == h)
+        if (frameCustom || BBSModClient.getCameraController().getCurrent() instanceof PlayCameraController)
+        {
+            overlays = UIClipDataRenderer.extract(context, frameWidth, frameHeight, Minecraft.getInstance().gameRenderer.mainRenderTarget().getColorTexture().getFormat());
+        }
+    }
+
+    public static void beginRender()
+    {
+        Minecraft mc = Minecraft.getInstance();
+
+        frameIndex++;
+
+        if (!frameCustom || !mc.gameRenderer.gameRenderState().shouldRenderLevel)
         {
             return;
         }
 
-        framebuffer.resize(w, h, Minecraft.ON_OSX);
+        WindowRenderState window = mc.gameRenderer.gameRenderState().windowRenderState;
+        RenderTarget main = mc.gameRenderer.mainRenderTarget();
+
+        windowWidth = window.width;
+        windowHeight = window.height;
+
+        if (main.width != windowWidth || main.height != windowHeight)
+        {
+            mc.gameRenderer.resize(windowWidth, windowHeight);
+        }
+
+        targetsActive = true;
+        EXPORT_TARGETS.begin(main, frameWidth, frameHeight);
+        EXPORT_TARGETS.begin(((GameRendererAccessor) mc.gameRenderer).bbs$getHudTarget(), frameWidth, frameHeight);
+        EXPORT_TARGETS.begin(((WorldRendererAccessor) mc.levelRenderer).bbs$getOutlineTarget(), frameWidth, frameHeight);
+        window.width = frameWidth;
+        window.height = frameHeight;
     }
 
-    public static void toggleFramebuffer(boolean toggleFramebuffer)
+    public static void endRender()
     {
-        if (toggleFramebuffer == BBSRendering.toggleFramebuffer)
+        EXPORT_TARGETS.restore();
+
+        if (targetsActive)
         {
-            return;
+            WindowRenderState window = Minecraft.getInstance().gameRenderer.gameRenderState().windowRenderState;
+
+            window.width = windowWidth;
+            window.height = windowHeight;
+            targetsActive = false;
         }
 
-        Minecraft mc = Minecraft.getInstance();
-        Window window = mc.getWindow();
-
-        BBSRendering.toggleFramebuffer = toggleFramebuffer;
-
-        if (toggleFramebuffer)
-        {
-            int w = mc.getWindow().getWidth();
-            int h = mc.getWindow().getHeight();
-
-            resizeExtraFramebuffers();
-
-            if (framebuffer.width != w || framebuffer.height != h)
-            {
-                framebuffer.resize(w, h, Minecraft.ON_OSX);
-            }
-
-            clientFramebuffer = mc.getMainRenderTarget();
-
-            reassignFramebuffer(framebuffer);
-
-            framebuffer.bindWrite(true);
-        }
-        else
-        {
-            int drawW = window.getWidth();
-            int drawH = window.getHeight();
-            reassignFramebuffer(clientFramebuffer);
-
-            mc.getMainRenderTarget().bindWrite(true);
-
-            if (width != 0)
-            {
-                UIBaseMenu currentMenu = UIScreen.getCurrentMenu();
-                boolean filmPanelShowing = currentMenu instanceof UIDashboard dashboard
-                    && dashboard.getPanels().panel instanceof UIFilmPanel;
-
-                if (!filmPanelShowing)
-                {
-                    framebuffer.blitToScreen(drawW, drawH);
-                }
-            }
-        }
-    }
-
-    private static void reassignFramebuffer(RenderTarget framebuffer)
-    {
-        Minecraft.getInstance().mainRenderTarget = framebuffer;
+        renderingWorld = false;
     }
 
     /* Rendering */
@@ -351,7 +356,7 @@ public class BBSRendering
         }
     }
 
-    public static void onWorldRenderBegin()
+    public static void onWorldExtractBegin()
     {
         Minecraft mc = Minecraft.getInstance();
 
@@ -366,15 +371,11 @@ public class BBSRendering
             menu.startRenderFrame(mc.getDeltaTracker().getGameTimeDeltaPartialTick(false));
         }
 
+    }
+
+    public static void onWorldRenderBegin()
+    {
         renderingWorld = true;
-        postProcessingPending = true;
-
-        if (customSize)
-        {
-            toggleFramebuffer(true);
-        }
-
-        pendingCaptureFramebuffer = mc.getMainRenderTarget();
     }
 
     public static void onWorldRenderEnd()
@@ -385,6 +386,15 @@ public class BBSRendering
     public static void closePostProcessing()
     {
         POST_PROCESSING.close();
+        BBSHudRendering.close();
+        BBSGuiSurface.close();
+        EXPORT_TARGETS.close();
+
+        if (texture != null)
+        {
+            texture.delete();
+            texture = null;
+        }
     }
 
     private static CameraClipContext getViewedClipContext()
@@ -416,75 +426,40 @@ public class BBSRendering
         return null;
     }
 
-    public static void onRenderPostProcessing()
+    public static void completeWorld()
     {
-        if (!postProcessingPending)
-        {
-            return;
-        }
-
-        postProcessingPending = false;
-
         Minecraft mc = Minecraft.getInstance();
-        UIBaseMenu currentMenu = UIScreen.getCurrentMenu();
-        CameraClipContext context = getViewedClipContext();
+        RenderTarget target = mc.gameRenderer.mainRenderTarget();
 
-        if (context != null && context.clips != null)
+        POST_PROCESSING.render(filters, target, BBSShaders.getFilmColorProgram());
+        BBSRenderContext.render(overlays, RenderSystem.getDevice().createCommandEncoder(), target.getColorTextureView(), target.getDepthTextureView());
+        BBSHudRendering.render();
+
+        Texture capture = getTexture();
+
+        Framebuffer.blit(target.getColorTextureView(), capture.getTextureView(), FilterMode.LINEAR);
+
+        if (BBSModClient.getVideoRecorder().isRecording() && canRender)
         {
-            POST_PROCESSING.render(FilterClip.getFilters(context), mc.getMainRenderTarget(), BBSShaders.getFilmColorProgram());
+            BBSModClient.getVideoRecorder().recordFrame();
         }
 
-        if (customSize && currentMenu instanceof UIDashboard dashboard && dashboard.getPanels().panel instanceof UIFilmPanel panel)
+        GpuTextureView world = target.getColorTextureView();
+        boolean custom = targetsActive;
+
+        endRender();
+
+        if (custom)
         {
-            UIClipDataRenderer.renderData(currentMenu.context.batcher.getContext().pose(), currentMenu.context.batcher, panel.getRunner().getContext());
+            Framebuffer.blit(world, target.getColorTextureView(), FilterMode.LINEAR);
         }
-        else if (BBSModClient.getCameraController().getCurrent() instanceof PlayCameraController controller)
-        {
-            GuiGraphics drawContext = new GuiGraphics(mc, mc.renderBuffers().bufferSource());
-            Batcher2D batcher = new Batcher2D(drawContext);
-
-            UIClipDataRenderer.renderData(batcher.getContext().pose(), batcher, controller.getContext());
-        }
-    }
-
-    public static void onRenderBeforeScreen()
-    {
-        RenderTarget source = pendingCaptureFramebuffer;
-
-        if (source == null)
-        {
-            return;
-        }
-
-        pendingCaptureFramebuffer = null;
-
-        Texture texture = getTexture();
-        int targetWidth = getVideoWidth();
-        int targetHeight = getVideoHeight();
-
-        if (texture.width != targetWidth || texture.height != targetHeight)
-        {
-            texture.bind();
-            texture.setSize(targetWidth, targetHeight);
-            texture.unbind();
-        }
-
-        if (exportFramebuffer == null)
-        {
-            exportFramebuffer = new mchorse.bbs_mod.graphics.Framebuffer();
-            exportFramebuffer.attach(texture);
-            exportFramebuffer.unbind();
-        }
-
-        mchorse.bbs_mod.graphics.Framebuffer.blit(source.frameBufferId, exportFramebuffer.id, source.width, source.height, targetWidth, targetHeight);
-
-        toggleFramebuffer(false);
 
         if (pendingExportResolutionAction != null)
         {
             Runnable action = pendingExportResolutionAction;
+
             pendingExportResolutionAction = null;
-            Minecraft.getInstance().execute(action);
+            mc.execute(action);
         }
     }
 
@@ -493,47 +468,32 @@ public class BBSRendering
         pendingExportResolutionAction = action;
     }
 
-    public static void onRenderChunkLayer(PoseStack stack)
+    public static void renderHud(GuiGraphicsExtractor drawContext, float tickDelta)
     {
-        WorldRenderContextImpl worldRenderContext = new WorldRenderContextImpl();
-        Minecraft mc = Minecraft.getInstance();
-
-        worldRenderContext.prepare(
-            mc.levelRenderer, stack, mc.getDeltaTracker().getGameTimeDeltaPartialTick(false), mc.getFrameTimeNs(), false,
-            mc.gameRenderer.mainCamera(), mc.gameRenderer, mc.gameRenderer.lightTexture(),
-            RenderSystem.getProjectionMatrix(), mc.renderBuffers().bufferSource(), null, false, mc.level
-        );
-
-        if (isIrisShadersEnabled())
+        try (Batcher2D batcher2D = new Batcher2D(drawContext))
         {
-            renderCoolStuff(worldRenderContext);
-        }
-    }
+            VideoRecorder videoRecorder = BBSModClient.getVideoRecorder();
 
-    public static void renderHud(GuiGraphics drawContext, float tickDelta)
-    {
-        Batcher2D batcher2D = new Batcher2D(drawContext);
-        VideoRecorder videoRecorder = BBSModClient.getVideoRecorder();
+            BBSModClient.getFilms().renderHud(batcher2D, tickDelta);
 
-        BBSModClient.getFilms().renderHud(batcher2D, tickDelta);
-
-        if (BBSSettings.recordingOverlays.get() && UIScreen.getCurrentMenu() == null)
-        {
-            if (BBSModClient.isVideoExportDelayPending())
+            if (BBSSettings.recordingOverlays.get() && UIScreen.getCurrentMenu() == null)
             {
-                int countdown = Math.max(0, (int) Math.ceil(BBSModClient.getVideoExportDelayRemainingMs() / 50D));
+                if (BBSModClient.isVideoExportDelayPending())
+                {
+                    int countdown = Math.max(0, (int) Math.ceil(BBSModClient.getVideoExportDelayRemainingMs() / 50D));
 
-                renderRecordingTimerOverlay(batcher2D, String.valueOf(countdown / 20F));
-            }
-            else if (videoRecorder.isRecording())
-            {
-                int count = videoRecorder.getCounter();
-                String label = UIKeys.FILM_VIDEO_RECORDING.format(
-                    count,
-                    BBSModClient.getKeyRecordVideo().getTranslatedKeyMessage().getString()
-                ).get();
+                    renderRecordingTimerOverlay(batcher2D, String.valueOf(countdown / 20F));
+                }
+                else if (videoRecorder.isRecording())
+                {
+                    int count = videoRecorder.getCounter();
+                    String label = UIKeys.FILM_VIDEO_RECORDING.format(
+                        count,
+                        BBSModClient.getKeyRecordVideo().getTranslatedKeyMessage().getString()
+                    ).get();
 
-                renderRecordingTimerOverlay(batcher2D, label);
+                    renderRecordingTimerOverlay(batcher2D, label);
+                }
             }
         }
     }
@@ -551,7 +511,7 @@ public class BBSRendering
         batcher2D.textCard(label, iconX + 3, y + 4, Colors.WHITE, Colors.A50);
     }
 
-    public static void renderCoolStuff(WorldRenderContext worldRenderContext)
+    public static void renderCoolStuff(BBSWorldRenderContext worldRenderContext)
     {
         if (Minecraft.getInstance().gui.screen() instanceof UIScreen screen)
         {
@@ -560,7 +520,10 @@ public class BBSRendering
 
         BBSModClient.getFilms().render(worldRenderContext);
 
-        ReplayTrajectory.render(worldRenderContext);
+        if (!isIrisShadowPass())
+        {
+            ReplayTrajectory.render(worldRenderContext);
+        }
     }
 
     public static boolean isOptifinePresent()
@@ -575,24 +538,27 @@ public class BBSRendering
 
     public static boolean isRenderingWorld()
     {
-        return renderingWorld;
+        return renderingWorld || BBSWorldRendering.isExtracting();
     }
 
     public static void renderOffscreen(Runnable render)
     {
-        if (iris)
+        BBSTransparency.offscreen(() ->
         {
-            IrisUtils.renderOffscreen(render);
-        }
-        else
-        {
-            render.run();
-        }
+            if (iris)
+            {
+                IrisUtils.renderOffscreen(render);
+            }
+            else
+            {
+                render.run();
+            }
+        });
     }
 
     public static boolean isIrisWorldShadersEnabled()
     {
-        return iris && renderingWorld && IrisUtils.shouldOverrideShaders();
+        return iris && IrisUtils.shouldOverrideShaders();
     }
 
     public static boolean isIrisShadersEnabled()

@@ -1,10 +1,17 @@
 package mchorse.bbs_mod.utils.iris;
 
+import com.mojang.renderpearl.api.commands.RenderPass;
+import java.util.function.Supplier;
+
+import com.mojang.renderpearl.api.textures.GpuTexture;
 import joptsimple.internal.Strings;
 import mchorse.bbs_mod.BBSModClient;
 import mchorse.bbs_mod.client.BBSRendering;
 import mchorse.bbs_mod.graphics.texture.Texture;
 import mchorse.bbs_mod.graphics.texture.TextureManager;
+import mchorse.bbs_mod.graphics.shader.BBSMesh;
+import mchorse.bbs_mod.graphics.shader.IrisMeshRenderer;
+import mchorse.bbs_mod.mixin.client.iris.IrisRenderingPipelineAccessor;
 import mchorse.bbs_mod.resources.Link;
 import mchorse.bbs_mod.utils.CollectionUtils;
 import mchorse.bbs_mod.utils.DataPath;
@@ -13,6 +20,8 @@ import net.irisshaders.iris.api.v0.IrisApi;
 import net.irisshaders.iris.gl.uniform.UniformUpdateFrequency;
 import net.irisshaders.iris.pipeline.ShaderRenderingPipeline;
 import net.irisshaders.iris.pipeline.WorldRenderingPipeline;
+import net.irisshaders.iris.pipeline.IrisPipelines;
+import com.mojang.renderpearl.api.pipeline.RenderPipeline;
 import net.irisshaders.iris.shadows.ShadowRenderer;
 import net.irisshaders.iris.shaderpack.LanguageMap;
 import net.irisshaders.iris.shaderpack.ShaderPack;
@@ -33,6 +42,7 @@ import net.irisshaders.iris.uniforms.custom.cached.CachedUniform;
 import net.irisshaders.iris.uniforms.custom.cached.FloatCachedUniform;
 import net.irisshaders.iris.uniforms.custom.cached.IntCachedUniform;
 import net.irisshaders.iris.vertices.NormI8;
+import net.irisshaders.iris.vertices.ImmediateState;
 import net.irisshaders.iris.vertices.NormalHelper;
 import net.irisshaders.iris.vertices.views.TriView;
 
@@ -46,11 +56,22 @@ import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
+import java.util.WeakHashMap;
 
 public class IrisUtils
 {
-    private static Set<Texture> textureSet = new HashSet<>();
+    private static final Map<Texture, GpuTexture> trackedTextures = new WeakHashMap<>();
     private static ShaderProperties properties;
+
+    public static void copyPipeline(RenderPipeline source, RenderPipeline target)
+    {
+        IrisPipelines.copyPipeline(source, target);
+    }
+
+    public static RenderPass wrapWorldPass(RenderPass pass, Supplier<RenderPass> reopen)
+    {
+        return new IrisWorldRenderPass(pass, reopen);
+    }
 
     public static boolean shouldOverrideShaders()
     {
@@ -62,26 +83,33 @@ public class IrisUtils
     public static void renderOffscreen(Runnable render)
     {
         WorldRenderingPipeline pipeline = Iris.getPipelineManager().getPipelineNullable();
-        boolean override = pipeline instanceof ShaderRenderingPipeline shaders && shaders.shouldOverrideShaders();
+        IrisRenderingPipelineAccessor state = pipeline instanceof IrisRenderingPipelineAccessor accessor ? accessor : null;
+        boolean mainBound = state != null && state.bbs$isMainBound();
         boolean shadow = ShadowRenderer.ACTIVE;
+        boolean renderingLevel = ImmediateState.isRenderingLevel;
+        boolean skipExtension = ImmediateState.skipExtension.get();
 
         try
         {
-            if (override)
+            if (state != null)
             {
-                pipeline.getRenderTargetStateListener().setIsMainBound(false);
+                state.bbs$setMainBound(false);
             }
 
             ShadowRenderer.ACTIVE = false;
+            ImmediateState.isRenderingLevel = false;
+            ImmediateState.skipExtension.set(true);
             render.run();
         }
         finally
         {
             ShadowRenderer.ACTIVE = shadow;
+            ImmediateState.isRenderingLevel = renderingLevel;
+            ImmediateState.skipExtension.set(skipExtension);
 
-            if (override)
+            if (state != null)
             {
-                pipeline.getRenderTargetStateListener().setIsMainBound(true);
+                state.bbs$setMainBound(mainBound);
             }
         }
     }
@@ -276,6 +304,8 @@ public class IrisUtils
 
     public static void setup()
     {
+        BBSMesh.setAdapter(IrisMeshRenderer::prepare);
+        IrisApi.getInstance().registerShadowRenderCallback(IrisShadowRendering::renderFilms);
         PBRTextureLoaderRegistry.INSTANCE.register(IrisTextureWrapper.class, new IrisTextureWrapperLoader());
     }
 
@@ -284,7 +314,7 @@ public class IrisUtils
         TextureManager textures = BBSModClient.getTextures();
         Texture error = textures.getError();
 
-        if (texture != error && !textureSet.contains(texture))
+        if (texture != error && trackedTextures.get(texture) != texture.getTexture())
         {
             Link key = CollectionUtils.getKey(textures.textures, texture);
 
@@ -305,7 +335,7 @@ public class IrisUtils
                 TextureTracker.INSTANCE.trackTexture(texture.id, new IrisTextureWrapper(key, index));
             }
 
-            textureSet.add(texture);
+            trackedTextures.put(texture, texture.getTexture());
         }
     }
 
@@ -377,7 +407,7 @@ public class IrisUtils
             int ou = i * 6;
             float x0 = v[oi + 0], y0 = v[oi + 1], z0 = v[oi + 2], u0 = u[ou + 0], v0 = u[ou + 1],
                   x1 = v[oi + 3], y1 = v[oi + 4], z1 = v[oi + 5], u1 = u[ou + 2], v1 = u[ou + 3],
-                  x2 = v[oi + 6], y2 = v[oi + 7], z2 = v[oi + 7], u2 = u[ou + 4], v2 = u[ou + 5];
+                  x2 = v[oi + 6], y2 = v[oi + 7], z2 = v[oi + 8], u2 = u[ou + 4], v2 = u[ou + 5];
 
             int t1 = NormalHelper.computeTangent(n[oi + 0], n[oi + 1], n[oi + 2], triangle.set(x0, y0, z0, u0, v0, x1, y1, z1, u1, v1, x2, y2, z2, u2, v2));
             int t2 = NormalHelper.computeTangent(n[oi + 3], n[oi + 4], n[oi + 5], triangle.set(x0, y0, z0, u0, v0, x1, y1, z1, u1, v1, x2, y2, z2, u2, v2));

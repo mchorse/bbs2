@@ -28,11 +28,11 @@ import mchorse.bbs_mod.utils.interps.rasterizers.LineRasterizer;
 import mchorse.bbs_mod.utils.resources.Pixels;
 import mchorse.bbs_mod.utils.undo.IUndo;
 import mchorse.bbs_mod.utils.undo.UndoManager;
-import net.minecraft.client.renderer.ShaderInstance;
+import mchorse.bbs_mod.graphics.shader.BBSShader;
 import mchorse.bbs_mod.ui.dashboard.textures.data.TextureLayer;
 import org.joml.Vector2d;
 import org.joml.Vector2i;
-import com.mojang.blaze3d.shaders.Uniform;
+import mchorse.bbs_mod.graphics.shader.BBSUniform;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.HashSet;
@@ -341,7 +341,6 @@ public class UIPixelsEditor extends UICanvasEditor
                 this.temporaryFlat = new Texture();
                 this.temporaryFlat.setFilter(TextureFilter.NEAREST);
             }
-            this.temporaryFlat.bind();
             this.temporaryFlat.updateTexture(flat);
             flat.delete();
             return this.temporaryFlat;
@@ -1110,13 +1109,11 @@ public class UIPixelsEditor extends UICanvasEditor
         if (this.selectionMaskTexture == null)
         {
             this.selectionMaskTexture = new Texture();
-            this.selectionMaskTexture.bind();
             this.selectionMaskTexture.setFilter(TextureFilter.NEAREST);
             this.selectionMaskTexture.setWrap(TextureWrap.CLAMP_TO_EDGE);
         }
 
         this.selectionMaskPixels.rewindBuffer();
-        this.selectionMaskTexture.bind();
         this.selectionMaskTexture.updateTexture(this.selectionMaskPixels);
     }
 
@@ -1134,7 +1131,7 @@ public class UIPixelsEditor extends UICanvasEditor
             this.selectionMaskDirty = false;
         }
 
-        ShaderInstance shader = BBSShaders.getSelectionProgram();
+        BBSShader shader = BBSShaders.getSelectionProgram();
 
         if (shader == null || this.selectionMaskTexture == null)
         {
@@ -1153,7 +1150,7 @@ public class UIPixelsEditor extends UICanvasEditor
         int aw = area.w;
         int ah = area.h;
 
-        Uniform phase = shader.getUniform("Phase");
+        BBSUniform phase = shader.getUniform("Phase");
 
         if (phase != null)
         {
@@ -1162,7 +1159,7 @@ public class UIPixelsEditor extends UICanvasEditor
             phase.set((float) ((System.currentTimeMillis() / 150L) % 2L));
         }
 
-        Uniform scale = shader.getUniform("Scale");
+        BBSUniform scale = shader.getUniform("Scale");
 
         if (scale != null)
         {
@@ -1172,7 +1169,7 @@ public class UIPixelsEditor extends UICanvasEditor
         }
 
         context.batcher.texturedBox(
-            () -> shader, this.selectionMaskTexture.id, Colors.WHITE,
+            () -> shader, this.selectionMaskTexture, Colors.WHITE,
             ax, ay, aw, ah,
             0, 0, this.selectionMaskTexture.width, this.selectionMaskTexture.height,
             this.selectionMaskTexture.width, this.selectionMaskTexture.height

@@ -1,24 +1,57 @@
 package mchorse.bbs_mod.graphics;
 
+import com.mojang.blaze3d.systems.RenderSystem;
+import com.mojang.renderpearl.api.GpuFormat;
+import com.mojang.renderpearl.api.commands.CommandEncoder;
+import com.mojang.renderpearl.api.commands.RenderPass;
+import com.mojang.renderpearl.api.pipeline.ColorTargetState;
+import com.mojang.renderpearl.api.pipeline.PrimitiveTopology;
+import com.mojang.renderpearl.api.pipeline.RenderPipeline;
+import com.mojang.renderpearl.api.textures.FilterMode;
+import com.mojang.renderpearl.api.textures.GpuTextureView;
 import com.mojang.renderpearl.backend.opengl.GlConst;
 import com.mojang.renderpearl.backend.opengl.GlStateManager;
-import com.mojang.blaze3d.systems.RenderSystem;
 import mchorse.bbs_mod.graphics.texture.Texture;
+import net.minecraft.client.renderer.BindGroupLayouts;
+import net.minecraft.resources.Identifier;
+import org.joml.Vector4f;
+import org.joml.Vector4fc;
 
 import java.util.ArrayList;
+import java.util.EnumMap;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
+import java.util.Optional;
+import java.util.OptionalDouble;
 
-public class Framebuffer
+public class Framebuffer implements AutoCloseable
 {
-    public int id;
-    public List<Texture> textures = new ArrayList<>();
-    public final List<Renderbuffer> renderbuffers = new ArrayList<>();
+    private static final Map<GpuFormat, RenderPipeline> BLIT_PIPELINES = new EnumMap<>(GpuFormat.class);
 
+    public int id = -1;
+    public final List<Texture> textures = new ArrayList<>();
+
+    private final Map<Texture, Integer> attachments = new HashMap<>();
+    private final Map<Integer, Integer> attachedIds = new HashMap<>();
     private boolean deleteTextures;
+    private boolean closed;
 
-    public Framebuffer()
+    public static void blit(GpuTextureView source, GpuTextureView destination, FilterMode filter)
     {
-        this.id = GlStateManager.glGenFramebuffers();
+        if (source.texture() == destination.texture())
+        {
+            throw new IllegalArgumentException("Cannot blit a texture onto itself");
+        }
+
+        RenderPipeline pipeline = BLIT_PIPELINES.computeIfAbsent(destination.texture().getFormat(), format -> RenderPipeline.builder().withLocation(Identifier.fromNamespaceAndPath("bbs", "pipeline/blit_" + format.ordinal())).withVertexShader("core/screenquad").withFragmentShader("core/blit_screen").withBindGroupLayout(BindGroupLayouts.IN_SAMPLER).withPrimitiveTopology(PrimitiveTopology.TRIANGLES).withCull(false).withDepthStencilState(Optional.empty()).withColorTargetState(new ColorTargetState(Optional.empty(), format, 15)).build());
+
+        try (RenderPass pass = RenderSystem.getDevice().createCommandEncoder().createRenderPass(() -> "BBS framebuffer blit", destination, Optional.empty()))
+        {
+            pass.setPipeline(RenderSystem.getCompiledPipeline(pipeline));
+            pass.setUniform("InSampler", source, RenderSystem.getSamplerCache().getClampToEdge(filter));
+            pass.draw(3, 1, 0, 0);
+        }
     }
 
     public Framebuffer deleteTextures()
@@ -30,7 +63,28 @@ public class Framebuffer
 
     public Texture getMainTexture()
     {
-        return this.textures.get(0);
+        for (Texture texture : this.textures)
+        {
+            if (this.attachments.get(texture) == GlConst.GL_COLOR_ATTACHMENT0)
+            {
+                return texture;
+            }
+        }
+
+        throw new IllegalStateException("Framebuffer has no color texture");
+    }
+
+    public Texture getDepthTexture()
+    {
+        for (Texture texture : this.textures)
+        {
+            if (texture.getFormat().isDepth())
+            {
+                return texture;
+            }
+        }
+
+        return null;
     }
 
     public Framebuffer attach(Texture texture)
@@ -38,54 +92,93 @@ public class Framebuffer
         return this.attach(texture, texture.getFormat().attachment);
     }
 
-    /**
-     * Attach a texture as one of the attachment buffers
-     */
     public Framebuffer attach(Texture texture, int attachment)
     {
+        if (this.closed)
+        {
+            throw new IllegalStateException("Cannot attach to a deleted framebuffer");
+        }
+
+        if (this.attachments.containsValue(attachment))
+        {
+            throw new IllegalArgumentException("Framebuffer attachment is already in use: " + attachment);
+        }
+
         this.textures.add(texture);
-
-        this.bind();
-        texture.bind();
-
-        GlStateManager._glFramebufferTexture2D(GlConst.GL_FRAMEBUFFER, attachment, texture.target, texture.id, 0);
+        this.attachments.put(texture, attachment);
 
         return this;
     }
 
-    /**
-     * Attach a renderbuffer as one of the attachment buffers
-     */
-    public void attach(Renderbuffer renderbuffer)
+    public RenderPass createRenderPass(CommandEncoder encoder, String label, Optional<Vector4fc> clearColor, OptionalDouble clearDepth)
     {
-        this.renderbuffers.add(renderbuffer);
-        renderbuffer.bind();
+        Texture depth = this.getDepthTexture();
+        GpuTextureView depthView = depth == null ? null : depth.getTextureView();
 
-        GlStateManager._glFramebufferRenderbuffer(GlConst.GL_FRAMEBUFFER, renderbuffer.target, GlConst.GL_RENDERBUFFER, renderbuffer.id);
+        return encoder.createRenderPass(() -> label, this.getMainTexture().getTextureView(), clearColor, depthView, clearDepth);
     }
 
     public void applyClear()
     {
-        this.apply();
         this.clear();
+        this.apply();
     }
 
     public void apply()
     {
         Texture texture = this.getMainTexture();
 
-        RenderSystem.viewport(0, 0, texture.width, texture.height);
         this.bind();
+        GlStateManager._viewport(0, 0, texture.width, texture.height);
     }
 
     public void clear()
     {
-        RenderStates.clearColorDepth();
+        this.clear(new Vector4f(), 0D);
+    }
+
+    public void clear(Vector4fc color, double depth)
+    {
+        CommandEncoder encoder = RenderSystem.getDevice().createCommandEncoder();
+        Texture depthTexture = this.getDepthTexture();
+
+        if (depthTexture == null)
+        {
+            encoder.clearColorTexture(this.getMainTexture().getTexture(), color);
+        }
+        else
+        {
+            encoder.clearColorAndDepthTextures(this.getMainTexture().getTexture(), color, depthTexture.getTexture(), depth);
+        }
     }
 
     public void bind()
     {
+        if (this.closed)
+        {
+            throw new IllegalStateException("Cannot bind a deleted framebuffer");
+        }
+
+        if (this.id < 0)
+        {
+            this.id = GlStateManager.glGenFramebuffers();
+        }
+
         GlStateManager._glBindFramebuffer(GlConst.GL_FRAMEBUFFER, this.id);
+
+        for (Texture texture : this.textures)
+        {
+            int attachment = this.attachments.get(texture);
+            int id = texture.id;
+
+            texture.getTexture();
+
+            if (this.attachedIds.getOrDefault(attachment, -1) != id)
+            {
+                GlStateManager._glFramebufferTexture2D(GlConst.GL_FRAMEBUFFER, attachment, texture.target, id, 0);
+                this.attachedIds.put(attachment, id);
+            }
+        }
     }
 
     public void unbind()
@@ -93,37 +186,29 @@ public class Framebuffer
         GlStateManager._glBindFramebuffer(GlConst.GL_FRAMEBUFFER, 0);
     }
 
-    public static void blit(int srcFbo, int dstFbo, int srcW, int srcH, int dstW, int dstH)
-    {
-        int prevRead = RenderStates.getReadFramebufferBinding();
-        int prevDraw = GlStateManager.getBoundFramebuffer();
-
-        RenderStates.bindReadFramebuffer(srcFbo);
-        RenderStates.bindDrawFramebuffer(dstFbo);
-        GlStateManager._glBlitFrameBuffer(0, 0, srcW, srcH, 0, 0, dstW, dstH, GlConst.GL_COLOR_BUFFER_BIT, GlConst.GL_LINEAR);
-        RenderStates.bindReadFramebuffer(prevRead);
-        RenderStates.bindDrawFramebuffer(prevDraw);
-    }
-
     public void resize(int w, int h)
     {
         for (Texture texture : this.textures)
         {
-            texture.bind();
             texture.setSize(w, h);
-        }
-
-        for (Renderbuffer renderbuffer : this.renderbuffers)
-        {
-            renderbuffer.bind();
-            renderbuffer.resize(w, h);
-            renderbuffer.unbind();
         }
     }
 
     public void delete()
     {
-        GlStateManager._glDeleteFramebuffers(this.id);
+        this.close();
+    }
+
+    @Override
+    public void close()
+    {
+        this.closed = true;
+
+        if (this.id >= 0)
+        {
+            GlStateManager._glDeleteFramebuffers(this.id);
+            this.id = -1;
+        }
 
         if (this.deleteTextures)
         {
@@ -131,15 +216,10 @@ public class Framebuffer
             {
                 texture.delete();
             }
-
-            this.textures.clear();
         }
 
-        for (Renderbuffer renderbuffer : this.renderbuffers)
-        {
-            renderbuffer.delete();
-        }
-
-        this.renderbuffers.clear();
+        this.textures.clear();
+        this.attachments.clear();
+        this.attachedIds.clear();
     }
 }

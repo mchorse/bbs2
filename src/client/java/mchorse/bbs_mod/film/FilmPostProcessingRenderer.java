@@ -1,130 +1,123 @@
 package mchorse.bbs_mod.film;
 
+import com.mojang.blaze3d.pipeline.RenderTarget;
+import com.mojang.blaze3d.pipeline.TextureTarget;
 import com.mojang.blaze3d.systems.RenderSystem;
 import com.mojang.blaze3d.vertex.BufferBuilder;
-import com.mojang.blaze3d.vertex.BufferUploader;
+import com.mojang.blaze3d.vertex.ByteBufferBuilder;
 import com.mojang.blaze3d.vertex.DefaultVertexFormat;
-import com.mojang.blaze3d.vertex.Tesselator;
-import com.mojang.renderpearl.api.vertex.VertexFormat;
+import com.mojang.blaze3d.vertex.MeshData;
+import com.mojang.renderpearl.api.GpuFormat;
+import com.mojang.renderpearl.api.commands.CommandEncoder;
+import com.mojang.renderpearl.api.commands.RenderPass;
 import com.mojang.renderpearl.api.pipeline.PrimitiveTopology;
+import com.mojang.renderpearl.api.textures.FilterMode;
+import com.mojang.renderpearl.api.textures.GpuSampler;
+import com.mojang.renderpearl.api.textures.GpuTextureView;
+import com.mojang.renderpearl.util.TextureViewAndSampler;
 import mchorse.bbs_mod.camera.clips.misc.FilterClip.FilterPass;
-import mchorse.bbs_mod.graphics.Framebuffer;
-import mchorse.bbs_mod.graphics.RenderState;
-import mchorse.bbs_mod.graphics.texture.Texture;
-import mchorse.bbs_mod.graphics.texture.TextureFilter;
-import mchorse.bbs_mod.graphics.texture.TextureFormat;
-import mchorse.bbs_mod.graphics.texture.TextureWrap;
-import net.minecraft.client.renderer.ShaderInstance;
-import org.lwjgl.opengl.GL11;
-import org.lwjgl.opengl.GL13;
-import org.lwjgl.opengl.GL30;
+import mchorse.bbs_mod.graphics.shader.BBSMesh;
+import mchorse.bbs_mod.graphics.shader.BBSShader;
 
 import java.util.List;
+import java.util.Map;
+import java.util.Optional;
 
-public class FilmPostProcessingRenderer
+public class FilmPostProcessingRenderer implements AutoCloseable
 {
-    private Framebuffer first;
-    private Framebuffer second;
+    private RenderTarget first;
+    private RenderTarget second;
 
-    public void render(List<FilterPass> filters, com.mojang.blaze3d.pipeline.RenderTarget target, ShaderInstance shader)
+    public void render(List<FilterPass> filters, RenderTarget target, BBSShader shader)
     {
-        if (filters.isEmpty() || shader == null || target.width <= 0 || target.height <= 0)
+        if (filters.isEmpty() || target.width <= 0 || target.height <= 0)
         {
             return;
         }
 
-        try (RenderState state = new RenderState())
+        this.resize(target.width, target.height);
+
+        CommandEncoder encoder = RenderSystem.getDevice().createCommandEncoder();
+        GpuTextureView source = target.getColorTextureView();
+        RenderTarget destination = this.first;
+
+        for (FilterPass filter : filters)
         {
-            RenderSystem.activeTexture(GL13.GL_TEXTURE0);
-            this.resize(target.width, target.height);
-            RenderSystem.disableDepthTest();
-            RenderSystem.depthMask(false);
-            RenderSystem.disableBlend();
-            RenderSystem.disableCull();
-            RenderSystem.disableScissor();
-            RenderSystem.colorMask(true, true, true, true);
-            GL11.glDisable(GL11.GL_STENCIL_TEST);
-            GL11.glDisable(GL30.GL_FRAMEBUFFER_SRGB);
+            shader.getUniform("FilterType").set(filter.type());
+            shader.getUniform("Parameters").set(filter.first(), filter.second(), filter.third());
+            shader.getUniform("Strength").set(filter.strength());
+            this.draw(encoder, shader, source, destination);
 
-            Framebuffer.blit(target.frameBufferId, this.first.id, target.width, target.height, target.width, target.height);
-
-            Framebuffer source = this.first;
-            Framebuffer destination = this.second;
-
-            for (FilterPass filter : filters)
-            {
-                destination.apply();
-                RenderSystem.setShader(() -> shader);
-                RenderSystem.setShaderTexture(0, source.getMainTexture().id);
-                shader.getUniform("FilterType").set(filter.type());
-                shader.getUniform("Parameters").set(filter.first(), filter.second(), filter.third());
-                shader.getUniform("Strength").set(filter.strength());
-                this.draw();
-
-                Framebuffer swap = source;
-
-                source = destination;
-                destination = swap;
-            }
-
-            Framebuffer.blit(source.id, target.frameBufferId, target.width, target.height, target.width, target.height);
+            source = destination.getColorTextureView();
+            destination = destination == this.first ? this.second : this.first;
         }
+
+        shader.getUniform("FilterType").set(-1);
+        shader.getUniform("Strength").set(0F);
+        this.draw(encoder, shader, source, target);
     }
 
     private void resize(int width, int height)
     {
-        if (this.first == null)
+        if (this.first != null && this.first.width == width && this.first.height == height)
         {
-            this.first = this.createFramebuffer(width, height);
+            return;
         }
 
-        if (this.second == null)
-        {
-            this.second = this.createFramebuffer(width, height);
-        }
+        this.close();
 
-        if (this.first.getMainTexture().width != width || this.first.getMainTexture().height != height)
+        try
         {
-            this.first.resize(width, height);
-            this.second.resize(width, height);
+            this.first = new TextureTarget("BBS film filter first", width, height, GpuFormat.RGBA16_FLOAT, null);
+            this.second = new TextureTarget("BBS film filter second", width, height, GpuFormat.RGBA16_FLOAT, null);
+        }
+        catch (RuntimeException | Error e)
+        {
+            this.close();
+
+            throw e;
         }
     }
 
-    private Framebuffer createFramebuffer(int width, int height)
+    private void draw(CommandEncoder encoder, BBSShader shader, GpuTextureView source, RenderTarget target)
     {
-        Texture texture = new Texture();
+        GpuSampler sampler = RenderSystem.getSamplerCache().getClampToEdge(FilterMode.NEAREST);
+        BBSShader.DrawState state = new BBSShader.DrawState(PrimitiveTopology.QUADS, false, Optional.empty(), Optional.empty(), target.getColorTexture().getFormat(), 15);
+        BBSMesh.Prepared prepared;
 
-        texture.setFormat(TextureFormat.RGBA_F16);
-        texture.setFilter(TextureFilter.NEAREST);
-        texture.setWrap(TextureWrap.CLAMP_TO_EDGE);
-        texture.setSize(width, height);
+        try (ByteBufferBuilder memory = new ByteBufferBuilder(80))
+        {
+            BufferBuilder builder = new BufferBuilder(memory, PrimitiveTopology.QUADS, DefaultVertexFormat.POSITION_TEX);
 
-        return new Framebuffer().deleteTextures().attach(texture);
+            builder.addVertex(-1F, -1F, 0F).setUv(0F, 0F);
+            builder.addVertex(1F, -1F, 0F).setUv(1F, 0F);
+            builder.addVertex(1F, 1F, 0F).setUv(1F, 1F);
+            builder.addVertex(-1F, 1F, 0F).setUv(0F, 1F);
+
+            try (MeshData mesh = builder.buildOrThrow())
+            {
+                prepared = new BBSMesh(mesh, shader, state, Map.of("Sampler0", new TextureViewAndSampler(source, sampler))).prepare(encoder);
+            }
+        }
+
+        try (RenderPass pass = encoder.createRenderPass(() -> "BBS film filter", target.getColorTextureView(), Optional.empty()))
+        {
+            prepared.render(pass);
+        }
     }
 
-    private void draw()
-    {
-        BufferBuilder builder = Tesselator.getInstance().getBuilder();
-
-        builder.begin(PrimitiveTopology.QUADS, DefaultVertexFormat.POSITION_TEX);
-        builder.addVertex(-1D, -1D, 0D).setUv(0F, 0F);
-        builder.addVertex(1D, -1D, 0D).setUv(1F, 0F);
-        builder.addVertex(1D, 1D, 0D).setUv(1F, 1F);
-        builder.addVertex(-1D, 1D, 0D).setUv(0F, 1F);
-        BufferUploader.drawWithShader(builder.end());
-    }
-
+    @Override
     public void close()
     {
         if (this.first != null)
         {
-            this.first.delete();
+            this.first.destroyBuffers();
             this.first = null;
         }
 
         if (this.second != null)
         {
-            this.second.delete();
+            this.second.destroyBuffers();
             this.second = null;
         }
     }

@@ -1,17 +1,17 @@
-#version 150
+#version 450
+
+#include <bbs:selection_uniforms.glsl>
 
 uniform sampler2D Sampler0;
 
 /* Animation phase for the marching-ants pattern; 0 or 1 (toggles each tick). */
-uniform float Phase;
 
 /* Screen (UI) pixels per document texel. Lets the outline keep a constant on-screen thickness and
  * dash size regardless of canvas size / zoom, instead of being one (possibly huge) document pixel. */
-uniform float Scale;
 
-in vec2 texCoord0;
+layout(location = 0) in vec2 texCoord0;
 
-out vec4 fragColor;
+layout(location = 0) out vec4 fragColor;
 
 /* The selection mask, sampled as 1.0 inside the selection and 0.0 outside. Anything sampled outside
  * the texture counts as unselected, so a selection touching the document border still gets an edge. */

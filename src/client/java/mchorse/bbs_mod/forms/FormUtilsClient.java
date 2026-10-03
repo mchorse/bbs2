@@ -1,7 +1,5 @@
 package mchorse.bbs_mod.forms;
 
-import com.mojang.blaze3d.vertex.BufferBuilder;
-import it.unimi.dsi.fastutil.objects.Object2ObjectLinkedOpenHashMap;
 import mchorse.bbs_mod.BBSSettings;
 import mchorse.bbs_mod.cubic.IBoneHierarchy;
 import mchorse.bbs_mod.cubic.ModelInstance;
@@ -35,56 +33,19 @@ import mchorse.bbs_mod.forms.renderers.StructureFormRenderer;
 import mchorse.bbs_mod.forms.renderers.TrailFormRenderer;
 import mchorse.bbs_mod.forms.renderers.VanillaParticleFormRenderer;
 import mchorse.bbs_mod.ui.framework.UIContext;
-import net.minecraft.util.Util;
-import net.minecraft.client.renderer.rendertype.RenderType;
-import net.minecraft.client.renderer.SectionBufferBuilderPack;
-import net.minecraft.client.renderer.Sheets;
-import net.minecraft.client.resources.model.ModelBakery;
 import java.util.Collections;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
-import java.util.SortedMap;
 import java.util.Stack;
 
 public class FormUtilsClient
 {
     private static Map<Class, IFormRendererFactory> map = new HashMap<>();
-    private static CustomVertexConsumerProvider customVertexConsumerProvider;
     private static Stack<Form> currentForm = new Stack<>();
 
     static
     {
-        SectionBufferBuilderPack storage = new SectionBufferBuilderPack();
-        SortedMap sortedMap = Util.make(new Object2ObjectLinkedOpenHashMap(), map -> {
-            map.put(Sheets.solidBlockSheet(), storage.builder(RenderType.solid()));
-            map.put(Sheets.cutoutBlockSheet(), storage.builder(RenderType.cutout()));
-            map.put(Sheets.bannerSheet(), storage.builder(RenderType.cutoutMipped()));
-            map.put(Sheets.translucentCullBlockSheet(), storage.builder(RenderType.translucent()));
-            assignBufferBuilder(map, RenderType.solid());
-            assignBufferBuilder(map, RenderType.cutout());
-            assignBufferBuilder(map, RenderType.cutoutMipped());
-            assignBufferBuilder(map, RenderType.translucent());
-            assignBufferBuilder(map, RenderType.tripwire());
-            assignBufferBuilder(map, Sheets.shieldSheet());
-            assignBufferBuilder(map, Sheets.bedSheet());
-            assignBufferBuilder(map, Sheets.shulkerBoxSheet());
-            assignBufferBuilder(map, Sheets.signSheet());
-            assignBufferBuilder(map, Sheets.hangingSignSheet());
-            map.put(Sheets.chestSheet(), new BufferBuilder(786432));
-            assignBufferBuilder(map, RenderType.armorGlint());
-            assignBufferBuilder(map, RenderType.armorEntityGlint());
-            assignBufferBuilder(map, RenderType.glint());
-            assignBufferBuilder(map, RenderType.glintDirect());
-            assignBufferBuilder(map, RenderType.glintTranslucent());
-            assignBufferBuilder(map, RenderType.entityGlint());
-            assignBufferBuilder(map, RenderType.entityGlintDirect());
-            assignBufferBuilder(map, RenderType.waterMask());
-            ModelBakery.DESTROY_TYPES.forEach(renderLayer -> assignBufferBuilder(map, renderLayer));
-        });
-
-        customVertexConsumerProvider = new CustomVertexConsumerProvider(new BufferBuilder(1536), sortedMap);
-
         register(BillboardForm.class, BillboardFormRenderer::new);
         register(ExtrudedForm.class, ExtrudedFormRenderer::new);
         register(LabelForm.class, LabelFormRenderer::new);
@@ -98,11 +59,6 @@ public class FormUtilsClient
         register(TrailForm.class, TrailFormRenderer::new);
         register(StructureForm.class, StructureFormRenderer::new);
         register(FramebufferForm.class, FramebufferFormRenderer::new);
-    }
-
-    private static void assignBufferBuilder(Object2ObjectLinkedOpenHashMap<RenderType, BufferBuilder> builderStorage, RenderType layer)
-    {
-        builderStorage.put(layer, new BufferBuilder(layer.bufferSize()));
     }
 
     public static IBoneHierarchy getBoneHierarchy(Form form)
@@ -120,11 +76,6 @@ public class FormUtilsClient
         }
 
         return null;
-    }
-
-    public static CustomVertexConsumerProvider getProvider()
-    {
-        return customVertexConsumerProvider;
     }
 
     public static <T extends Form> void register(Class<T> clazz, IFormRendererFactory<T> function)
@@ -198,10 +149,10 @@ public class FormUtilsClient
             {
                 renderer.render(context);
             }
-            catch (Exception e)
-            {}
-
-            currentForm.pop();
+            finally
+            {
+                currentForm.pop();
+            }
         }
     }
 

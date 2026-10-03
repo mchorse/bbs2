@@ -1,6 +1,5 @@
 package mchorse.bbs_mod.film;
 
-import com.mojang.blaze3d.systems.RenderSystem;
 import com.mojang.blaze3d.vertex.PoseStack;
 import io.netty.util.collection.IntObjectHashMap;
 import io.netty.util.collection.IntObjectMap;
@@ -47,13 +46,17 @@ import mchorse.bbs_mod.utils.StringUtils;
 import mchorse.bbs_mod.utils.interps.Lerps;
 import mchorse.bbs_mod.utils.joml.Matrices;
 import mchorse.bbs_mod.utils.joml.Vectors;
-import net.fabricmc.fabric.api.client.rendering.v1.WorldRenderContext;
+import mchorse.bbs_mod.client.BBSWorldRenderContext;
 import net.minecraft.client.Camera;
 import net.minecraft.client.Minecraft;
-import net.minecraft.client.gui.Font;
 import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.util.LightCoordsUtil;
-import net.minecraft.client.renderer.MultiBufferSource;
+import mchorse.bbs_mod.graphics.BBSRenderContext;
+import mchorse.bbs_mod.utils.colors.Color;
+import net.minecraft.client.renderer.SubmitNodeCollector;
+import net.minecraft.client.renderer.state.level.CameraRenderState;
+import net.minecraft.client.player.AbstractClientPlayer;
+import net.minecraft.world.entity.player.Input;
 import net.minecraft.client.renderer.texture.OverlayTexture;
 import net.minecraft.core.BlockPos;
 import net.minecraft.network.chat.Component;
@@ -177,7 +180,7 @@ public abstract class BaseFilmController
                 renderEntityGizmo(defaultMatrix, context.map, stack);
             }
 
-            RenderSystem.enableDepthTest();
+            BBSRenderContext.current().setDepthTest(true);
 
             return;
         }
@@ -282,22 +285,22 @@ public abstract class BaseFilmController
             stack.pushPose();
             stack.translate(shadowX - cx, shadowY - cy, shadowZ - cz);
 
-            ModelBlockEntityRenderer.renderShadow(context.consumers, stack, transition, shadowX, shadowY, shadowZ, 0F, 0F, 0F, context.shadowRadius, opacity);
+            ModelBlockEntityRenderer.renderShadow(stack, transition, shadowX, shadowY, shadowZ, 0F, 0F, 0F, context.shadowRadius, opacity);
 
             stack.popPose();
         }
 
-        if (!relative && !context.nameTag.isEmpty() && context.map == null)
+        if (!relative && !context.nameTag.isEmpty() && context.map == null && !BBSRendering.isIrisShadowPass())
         {
             stack.pushPose();
             stack.translate(position.x - cx, position.y - cy, position.z - cz);
 
-            renderNameTag(entity, Component.literal(StringUtils.processColoredText(context.nameTag)), stack, context.consumers, light);
+            renderNameTag(entity, Component.literal(StringUtils.processColoredText(context.nameTag)), stack, light);
 
             stack.popPose();
         }
 
-        RenderSystem.enableDepthTest();
+        BBSRenderContext.current().setDepthTest(true);
     }
 
     private static void renderAxes(String bone, TransformSpace space, StencilMap stencilMap, Form form, IEntity entity, float transition, PoseStack stack)
@@ -324,7 +327,7 @@ public abstract class BaseFilmController
                 Gizmo.INSTANCE.renderStencil(stack, stencilMap);
             }
 
-            RenderSystem.enableDepthTest();
+            BBSRenderContext.current().setDepthTest(true);
             stack.popPose();
         }
     }
@@ -355,7 +358,7 @@ public abstract class BaseFilmController
         MatrixStackUtils.multiply(stack, matrix);
 
         Vector3f cameraRelative = stack.last().pose().getTranslation(new Vector3f());
-        Matrix4f proj = RenderSystem.getProjectionMatrix();
+        Matrix4f proj = BBSRenderContext.current().getProjectionMatrix();
         float yScale = CameraUtils.getVerticalProjectionScale(proj);
         float fov = proj.m33() == 0 ? (float) (2.0 * Math.atan(1.0 / yScale)) : BBSSettings.getFov();
         float distanceScale = BBSSettings.getAxesDistanceScale(cameraRelative.length(), fov);
@@ -363,7 +366,7 @@ public abstract class BaseFilmController
         stack.scale(distanceScale, distanceScale, distanceScale);
         Draw.coolerAxes(stack, 0.25F, 0.008F);
 
-        RenderSystem.enableDepthTest();
+        BBSRenderContext.current().setDepthTest(true);
         stack.popPose();
     }
 
@@ -404,7 +407,7 @@ public abstract class BaseFilmController
             Gizmo.INSTANCE.renderStencil(stack, stencilMap);
         }
 
-        RenderSystem.enableDepthTest();
+        BBSRenderContext.current().setDepthTest(true);
         stack.popPose();
     }
 
@@ -429,7 +432,7 @@ public abstract class BaseFilmController
             Gizmo.INSTANCE.renderStencil(stack, stencilMap);
         }
 
-        RenderSystem.enableDepthTest();
+        BBSRenderContext.current().setDepthTest(true);
         stack.popPose();
     }
 
@@ -659,31 +662,15 @@ public abstract class BaseFilmController
         return MatrixStackUtils.stripScale(full);
     }
 
-    public static void renderNameTag(IEntity entity, Component text, PoseStack matrices, MultiBufferSource vertexConsumers, int light)
+    public static void renderNameTag(IEntity entity, Component text, PoseStack matrices, int light)
     {
-        boolean sneaking = !entity.isSneaking();
-        float hitboxH = (float) entity.getPickingHitbox().h + 0.5F;
+        boolean seeThrough = !entity.isSneaking();
+        Vec3 position = new Vec3(0D, entity.getPickingHitbox().h + 0.5D, 0D);
+        CameraRenderState camera = new CameraRenderState();
+        Component label = text.copy();
 
-        matrices.pushPose();
-        matrices.translate(0F, hitboxH, 0F);
-        matrices.mulPose(Minecraft.getInstance().getEntityRenderDispatcher().cameraOrientation());
-        matrices.scale(-0.025F, -0.025F, 0.025F);
-
-        Matrix4f matrix4f = matrices.last().pose();
-        Font textRenderer = Minecraft.getInstance().font;
-
-        float opacity = Minecraft.getInstance().options.getBackgroundOpacity(0.25F);
-        int background = (int) (opacity * 255F) << 24;
-        float h = (float) (-textRenderer.width(text) / 2);
-
-        textRenderer.drawInBatch(text, h, 0, 0x20ffffff, false, matrix4f, vertexConsumers, sneaking ? Font.DisplayMode.SEE_THROUGH : Font.DisplayMode.NORMAL, background, light);
-
-        if (sneaking)
-        {
-            textRenderer.drawInBatch(text, h, 0, -1, false, matrix4f, vertexConsumers, Font.DisplayMode.NORMAL, 0, light);
-        }
-
-        matrices.popPose();
+        camera.orientation.setFromNormalized(BBSRenderContext.current().getInverseViewRotation());
+        BBSRenderContext.current().captureNative(matrices, (PoseStack pose, SubmitNodeCollector collector) -> collector.submitNameTag(pose, position, 0, label, seeThrough, light, camera), Color.white(), -1);
     }
 
     /* Film controller */
@@ -872,7 +859,10 @@ public abstract class BaseFilmController
                             float dz = (float) (player.getZ() - player.zo);
                             float stride = grounded ? Math.min(0.1F, (float) Math.sqrt(dx * dx + dz * dz)) : 0F;
 
-                            player.bob = player.oBob + (stride - player.oBob) * 0.4F;
+                            if (player instanceof AbstractClientPlayer clientPlayer)
+                            {
+                                clientPlayer.avatarState().updateBob(stride);
+                            }
 
                             if (player instanceof ClientPlayerEntityAccessor accessor)
                             {
@@ -881,7 +871,9 @@ public abstract class BaseFilmController
 
                             if (player instanceof LocalPlayer playerEntity)
                             {
-                                playerEntity.input.shiftKeyDown = sneaking;
+                                Input input = playerEntity.input.keyPresses;
+
+                                playerEntity.input.keyPresses = new Input(input.forward(), input.backward(), input.left(), input.right(), input.jump(), sneaking, input.sprint());
 
                                 Pose pose = playerEntity.getPose();
 
@@ -1239,9 +1231,9 @@ public abstract class BaseFilmController
         return i != this.exception;
     }
 
-    public void render(WorldRenderContext context)
+    public void render(BBSWorldRenderContext context)
     {
-        RenderSystem.enableDepthTest();
+        BBSRenderContext.current().setDepthTest(true);
 
         FrameMatrixCache.begin();
 
@@ -1267,7 +1259,7 @@ public abstract class BaseFilmController
         }
     }
 
-    protected void renderEntity(WorldRenderContext context, Replay replay, IEntity entity)
+    protected void renderEntity(BBSWorldRenderContext context, Replay replay, IEntity entity)
     {
         if (!replay.actor.get())
         {
@@ -1279,7 +1271,7 @@ public abstract class BaseFilmController
         }
     }
 
-    protected FilmControllerContext getFilmControllerContext(WorldRenderContext context, Replay replay, IEntity entity)
+    protected FilmControllerContext getFilmControllerContext(BBSWorldRenderContext context, Replay replay, IEntity entity)
     {
         return FilmControllerContext.instance
             .setup(this.entities, entity, replay, context)

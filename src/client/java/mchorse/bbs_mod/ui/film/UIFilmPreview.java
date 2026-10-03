@@ -1,7 +1,8 @@
 package mchorse.bbs_mod.ui.film;
 
 import com.mojang.blaze3d.systems.RenderSystem;
-import com.mojang.blaze3d.vertex.PoseStack;
+import com.mojang.blaze3d.vertex.BufferBuilder;
+import com.mojang.renderpearl.api.pipeline.PrimitiveTopology;
 import com.mojang.math.Axis;
 import mchorse.bbs_mod.BBSMod;
 import mchorse.bbs_mod.BBSModClient;
@@ -53,6 +54,8 @@ import mchorse.bbs_mod.utils.iris.IrisUtils;
 import mchorse.bbs_mod.utils.joml.Vectors;
 import net.minecraft.client.Minecraft;
 import org.joml.Vector2i;
+import org.joml.Matrix4f;
+import org.joml.Vector3f;
 
 import java.io.File;
 import java.io.IOException;
@@ -199,7 +202,7 @@ public class UIFilmPreview extends UIElement
             UIFilmPanel.applyExportSizeToBBS();
             BBSRendering.scheduleAfterNextExportFrame(() ->
             {
-                this.panel.recorder.startRecording(duration, BBSRendering.getTexture().id, BBSRendering.getVideoWidth(), BBSRendering.getVideoHeight());
+                this.panel.recorder.startRecording(duration, BBSRendering.getTexture(), BBSRendering.getVideoWidth(), BBSRendering.getVideoHeight());
             });
         });
         this.recordVideo.tooltip(UIKeys.CAMERA_TOOLTIPS_RECORD);
@@ -215,9 +218,7 @@ public class UIFilmPreview extends UIElement
                 BBSRendering.scheduleAfterNextExportFrame(() ->
                 {
                     Texture texture = BBSRendering.getTexture();
-                    int w = BBSRendering.getVideoWidth();
-                    int h = BBSRendering.getVideoHeight();
-                    recorder.takeScreenshot(output, texture.id, w, h);
+                    recorder.takeScreenshot(output, texture);
                     this.panel.restorePreviewSize();
 
                     UIBaseMenu currentMenu = UIScreen.getCurrentMenu();
@@ -352,7 +353,7 @@ public class UIFilmPreview extends UIElement
         Camera camera = new Camera();
 
         camera.copy(this.panel.getWorldCamera());
-        camera.updatePerspectiveProjection(width, height);
+        camera.updatePerspectiveProjection(width, height, RenderSystem.getDevice().getDeviceInfo().isZZeroToOne());
 
         Vector2i size = Vectors.resize(width / (float) height, w, h);
         Area area = new Area();
@@ -422,7 +423,7 @@ public class UIFilmPreview extends UIElement
 
         if (texture != null)
         {
-            context.batcher.texturedBox(texture.id, Colors.WHITE, area.x, area.y, area.w, area.h, 0, texture.height, texture.width, 0, texture.width, texture.height);
+            context.batcher.texturedBox(texture, Colors.WHITE, area.x, area.y, area.w, area.h, 0, texture.height, texture.width, 0, texture.width, texture.height);
         }
 
         this.renderCursor(context);
@@ -552,19 +553,38 @@ public class UIFilmPreview extends UIElement
     private void renderCursor(UIContext context)
     {
         net.minecraft.client.Camera mcCamera = Minecraft.getInstance().gameRenderer.mainCamera();
-        PoseStack stack = RenderSystem.getModelViewStack();
+        Matrix4f rotation = new Matrix4f().rotate(Axis.XN.rotationDegrees(mcCamera.xRot())).rotate(Axis.YP.rotationDegrees(mcCamera.yRot())).scale(-10F);
+        Vector3f[] axes = {rotation.transformDirection(new Vector3f(1F, 0F, 0F)), rotation.transformDirection(new Vector3f(0F, 1F, 0F)), rotation.transformDirection(new Vector3f(0F, 0F, 1F))};
+        int[] colors = {0xFFFF0000, 0xFF00FF00, 0xFF7F7FFF};
+        float x = this.area.x + 16;
+        float y = this.area.ey() - 12;
+        Matrix4f matrix = context.batcher.getMatrix();
+        BufferBuilder builder = context.batcher.beginColorBatch(PrimitiveTopology.QUADS);
 
-        stack.pushPose();
+        for (int pass = 0; pass < 2; pass++)
+        {
+            for (int i = 0; i < axes.length; i++)
+            {
+                Vector3f axis = axes[i];
+                float length = (float) Math.sqrt(axis.x * axis.x + axis.y * axis.y);
 
-        stack.mulPoseMatrix(context.batcher.getMatrix());
-        stack.translate(area.x + 16, area.ey() - 12, 0F);
-        stack.mulPose(Axis.XN.rotationDegrees(mcCamera.xRot()));
-        stack.mulPose(Axis.YP.rotationDegrees(mcCamera.yRot()));
-        stack.scale(-1F, -1F, -1F);
-        RenderSystem.applyModelViewMatrix();
-        RenderSystem.renderCrosshair(10);
+                if (length < 0.001F)
+                {
+                    continue;
+                }
 
-        stack.popPose();
-        RenderSystem.applyModelViewMatrix();
+                float width = pass == 0 ? 2F : 1F;
+                float dx = -axis.y / length * width;
+                float dy = axis.x / length * width;
+                int color = pass == 0 ? Colors.A100 : colors[i];
+
+                builder.addVertex(matrix, x + dx, y + dy, 0F).setColor(color);
+                builder.addVertex(matrix, x + axis.x + dx, y + axis.y + dy, 0F).setColor(color);
+                builder.addVertex(matrix, x + axis.x - dx, y + axis.y - dy, 0F).setColor(color);
+                builder.addVertex(matrix, x - dx, y - dy, 0F).setColor(color);
+            }
+        }
+
+        context.batcher.flushColorBatch(builder);
     }
 }

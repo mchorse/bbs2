@@ -1,167 +1,156 @@
 package mchorse.bbs_mod.client;
 
-import mchorse.bbs_mod.BBSMod;
-import net.minecraft.client.Minecraft;
-import net.minecraft.client.renderer.ShaderInstance;
-import net.minecraft.resources.Identifier;
-import net.minecraft.server.packs.resources.Resource;
-import net.minecraft.server.packs.resources.ResourceManager;
-import net.minecraft.server.packs.resources.ResourceProvider;
 import com.mojang.blaze3d.vertex.DefaultVertexFormat;
-import java.io.IOException;
+import com.mojang.renderpearl.api.GpuFormat;
+import com.mojang.renderpearl.api.pipeline.PrimitiveTopology;
+import mchorse.bbs_mod.graphics.shader.BBSShader;
+import mchorse.bbs_mod.graphics.shader.BBSNativePicker;
+import mchorse.bbs_mod.graphics.shader.BBSUniform;
+import net.minecraft.client.renderer.RenderPipelines;
+
+import java.util.List;
+import java.util.ArrayList;
 import java.util.Optional;
 
 public class BBSShaders
 {
-    private static ShaderInstance model;
-    private static ShaderInstance multiLink;
-    private static ShaderInstance subtitles;
-    private static ShaderInstance selection;
-    private static ShaderInstance filmColor;
+    private static final BBSShader COLOR = new BBSShader("color", DefaultVertexFormat.POSITION_COLOR, List.of(), BBSUniform.matrix("ModelViewMat", 1F, 0F, 0F, 0F, 0F, 1F, 0F, 0F, 0F, 0F, 1F, 0F, 0F, 0F, 0F, 1F), BBSUniform.matrix("ProjMat", 1F, 0F, 0F, 0F, 0F, 1F, 0F, 0F, 0F, 0F, 1F, 0F, 0F, 0F, 0F, 1F), BBSUniform.floats("ColorModulator", 1F, 1F, 1F, 1F));
+    private static final BBSShader TEXTURE = new BBSShader("texture", DefaultVertexFormat.POSITION_TEX_COLOR, List.of("Sampler0"), BBSUniform.matrix("ModelViewMat", 1F, 0F, 0F, 0F, 0F, 1F, 0F, 0F, 0F, 0F, 1F, 0F, 0F, 0F, 0F, 1F), BBSUniform.matrix("ProjMat", 1F, 0F, 0F, 0F, 0F, 1F, 0F, 0F, 0F, 0F, 1F, 0F, 0F, 0F, 0F, 1F), BBSUniform.floats("ColorModulator", 1F, 1F, 1F, 1F));
+    private static final BBSShader UNPREMULTIPLY = new BBSShader("texture_unpremultiply", "texture", DefaultVertexFormat.POSITION_TEX_COLOR, List.of("Sampler0"), List.of("BBS_UNPREMULTIPLY"), BBSUniform.matrix("ModelViewMat", 1F, 0F, 0F, 0F, 0F, 1F, 0F, 0F, 0F, 0F, 1F, 0F, 0F, 0F, 0F, 1F), BBSUniform.matrix("ProjMat", 1F, 0F, 0F, 0F, 0F, 1F, 0F, 0F, 0F, 0F, 1F, 0F, 0F, 0F, 0F, 1F), BBSUniform.floats("ColorModulator", 1F, 1F, 1F, 1F));
+    private static final BBSShader UNLIT = new BBSShader("unlit", DefaultVertexFormat.POSITION_TEX_LIGHTMAP_COLOR, List.of("Sampler0"), BBSUniform.matrix("ModelViewMat", 1F, 0F, 0F, 0F, 0F, 1F, 0F, 0F, 0F, 0F, 1F, 0F, 0F, 0F, 0F, 1F), BBSUniform.matrix("ProjMat", 1F, 0F, 0F, 0F, 0F, 1F, 0F, 0F, 0F, 0F, 1F, 0F, 0F, 0F, 0F, 1F), BBSUniform.floats("ColorModulator", 1F, 1F, 1F, 1F));
+    private static final BBSShader PARTICLES = new BBSShader("particles", DefaultVertexFormat.PARTICLE, List.of("Sampler0", "Sampler2"), BBSUniform.matrix("ModelViewMat", 1F, 0F, 0F, 0F, 0F, 1F, 0F, 0F, 0F, 0F, 1F, 0F, 0F, 0F, 0F, 1F), BBSUniform.matrix("ProjMat", 1F, 0F, 0F, 0F, 0F, 1F, 0F, 0F, 0F, 0F, 1F, 0F, 0F, 0F, 0F, 1F), BBSUniform.floats("ColorModulator", 1F, 1F, 1F, 1F), BBSUniform.floats("FogStart", 0F), BBSUniform.floats("FogEnd", Float.MAX_VALUE), BBSUniform.floats("FogColor", 0F, 0F, 0F, 0F), BBSUniform.integer("FogShape", 0));
+    private static final BBSShader STRUCTURE = new BBSShader("structure", DefaultVertexFormat.BLOCK, List.of("Sampler0", "Sampler2"), BBSUniform.matrix("ModelViewMat", 1F, 0F, 0F, 0F, 0F, 1F, 0F, 0F, 0F, 0F, 1F, 0F, 0F, 0F, 0F, 1F), BBSUniform.matrix("ProjMat", 1F, 0F, 0F, 0F, 0F, 1F, 0F, 0F, 0F, 0F, 1F, 0F, 0F, 0F, 0F, 1F), BBSUniform.floats("ColorModulator", 1F, 1F, 1F, 1F), BBSUniform.floats("FogStart", 0F), BBSUniform.floats("FogEnd", Float.MAX_VALUE), BBSUniform.floats("FogColor", 0F, 0F, 0F, 0F), BBSUniform.integer("FogShape", 0), BBSUniform.integer("Light", 15728880), BBSUniform.floats("AlphaCutoff", 0.1F));
+    private static final BBSShader MODEL = new BBSShader("model", DefaultVertexFormat.ENTITY, List.of("Sampler0", "Sampler1", "Sampler2"), BBSUniform.matrix("ModelViewMat", 1.0F, 0.0F, 0.0F, 0.0F, 0.0F, 1.0F, 0.0F, 0.0F, 0.0F, 0.0F, 1.0F, 0.0F, 0.0F, 0.0F, 0.0F, 1.0F), BBSUniform.matrix("ProjMat", 1.0F, 0.0F, 0.0F, 0.0F, 0.0F, 1.0F, 0.0F, 0.0F, 0.0F, 0.0F, 1.0F, 0.0F, 0.0F, 0.0F, 0.0F, 1.0F), BBSUniform.matrix("IViewRotMat", 1.0F, 0.0F, 0.0F, 0.0F, 1.0F, 0.0F, 0.0F, 0.0F, 1.0F), BBSUniform.floats("ColorModulator", 1.0F, 1.0F, 1.0F, 1.0F), BBSUniform.floats("Light0_Direction", 0.0F, 0.0F, 0.0F), BBSUniform.floats("Light1_Direction", 0.0F, 0.0F, 0.0F), BBSUniform.floats("FogStart", 0.0F), BBSUniform.floats("FogEnd", 1.0F), BBSUniform.floats("FogColor", 0.0F, 0.0F, 0.0F, 0.0F), BBSUniform.integer("FogShape", 0), BBSUniform.matrix("NormalMat", 1.0F, 0.0F, 0.0F, 0.0F, 1.0F, 0.0F, 0.0F, 0.0F, 1.0F));
+    private static final BBSShader FRAMEBUFFER = new BBSShader("framebuffer", "model", DefaultVertexFormat.ENTITY, List.of("Sampler0", "Sampler1", "Sampler2"), List.of("BBS_PREMULTIPLIED"), BBSUniform.matrix("ModelViewMat", 1.0F, 0.0F, 0.0F, 0.0F, 0.0F, 1.0F, 0.0F, 0.0F, 0.0F, 0.0F, 1.0F, 0.0F, 0.0F, 0.0F, 0.0F, 1.0F), BBSUniform.matrix("ProjMat", 1.0F, 0.0F, 0.0F, 0.0F, 0.0F, 1.0F, 0.0F, 0.0F, 0.0F, 0.0F, 1.0F, 0.0F, 0.0F, 0.0F, 0.0F, 1.0F), BBSUniform.matrix("IViewRotMat", 1.0F, 0.0F, 0.0F, 0.0F, 1.0F, 0.0F, 0.0F, 0.0F, 1.0F), BBSUniform.floats("ColorModulator", 1.0F, 1.0F, 1.0F, 1.0F), BBSUniform.floats("Light0_Direction", 0.0F, 0.0F, 0.0F), BBSUniform.floats("Light1_Direction", 0.0F, 0.0F, 0.0F), BBSUniform.floats("FogStart", 0.0F), BBSUniform.floats("FogEnd", 1.0F), BBSUniform.floats("FogColor", 0.0F, 0.0F, 0.0F, 0.0F), BBSUniform.integer("FogShape", 0), BBSUniform.matrix("NormalMat", 1.0F, 0.0F, 0.0F, 0.0F, 1.0F, 0.0F, 0.0F, 0.0F, 1.0F));
+    private static final BBSShader MULTILINK = new BBSShader("multilink", DefaultVertexFormat.POSITION_TEX_COLOR, List.of("Sampler0", "Sampler3"), BBSUniform.matrix("ModelViewMat", 1.0F, 0.0F, 0.0F, 0.0F, 0.0F, 1.0F, 0.0F, 0.0F, 0.0F, 0.0F, 1.0F, 0.0F, 0.0F, 0.0F, 0.0F, 1.0F), BBSUniform.matrix("ProjMat", 1.0F, 0.0F, 0.0F, 0.0F, 0.0F, 1.0F, 0.0F, 0.0F, 0.0F, 0.0F, 1.0F, 0.0F, 0.0F, 0.0F, 0.0F, 1.0F), BBSUniform.floats("ColorModulator", 1.0F, 1.0F, 1.0F, 1.0F), BBSUniform.floats("Size", 0.0F, 0.0F), BBSUniform.floats("Filters", 0.0F, 0.0F, 0.0F, 0.0F));
+    private static final BBSShader SUBTITLES = new BBSShader("subtitles", DefaultVertexFormat.POSITION_TEX_COLOR, List.of("Sampler0"), BBSUniform.matrix("ModelViewMat", 1.0F, 0.0F, 0.0F, 0.0F, 0.0F, 1.0F, 0.0F, 0.0F, 0.0F, 0.0F, 1.0F, 0.0F, 0.0F, 0.0F, 0.0F, 1.0F), BBSUniform.matrix("ProjMat", 1.0F, 0.0F, 0.0F, 0.0F, 0.0F, 1.0F, 0.0F, 0.0F, 0.0F, 0.0F, 1.0F, 0.0F, 0.0F, 0.0F, 0.0F, 1.0F), BBSUniform.floats("Blur", 0.0F, 0.0F), BBSUniform.floats("TextureSize", 0.0F, 0.0F));
+    private static final BBSShader SELECTION = new BBSShader("selection", DefaultVertexFormat.POSITION_TEX_COLOR, List.of("Sampler0"), BBSUniform.matrix("ModelViewMat", 1.0F, 0.0F, 0.0F, 0.0F, 0.0F, 1.0F, 0.0F, 0.0F, 0.0F, 0.0F, 1.0F, 0.0F, 0.0F, 0.0F, 0.0F, 1.0F), BBSUniform.matrix("ProjMat", 1.0F, 0.0F, 0.0F, 0.0F, 0.0F, 1.0F, 0.0F, 0.0F, 0.0F, 0.0F, 1.0F, 0.0F, 0.0F, 0.0F, 0.0F, 1.0F), BBSUniform.floats("Phase", 0.0F), BBSUniform.floats("Scale", 1.0F));
+    private static final BBSShader FILM_COLOR = new BBSShader("film_color", DefaultVertexFormat.POSITION_TEX, List.of("Sampler0"), BBSUniform.integer("FilterType", 0), BBSUniform.floats("Parameters", 0.0F, 0.0F, 0.0F), BBSUniform.floats("Strength", 1.0F));
+    private static final BBSShader PICKER_PREVIEW = new BBSShader("picker_preview", DefaultVertexFormat.POSITION_TEX_COLOR, List.of("Sampler0"), BBSUniform.matrix("ModelViewMat", 1.0F, 0.0F, 0.0F, 0.0F, 0.0F, 1.0F, 0.0F, 0.0F, 0.0F, 0.0F, 1.0F, 0.0F, 0.0F, 0.0F, 0.0F, 1.0F), BBSUniform.matrix("ProjMat", 1.0F, 0.0F, 0.0F, 0.0F, 0.0F, 1.0F, 0.0F, 0.0F, 0.0F, 0.0F, 1.0F, 0.0F, 0.0F, 0.0F, 0.0F, 1.0F), BBSUniform.floats("ColorModulator", 1.0F, 1.0F, 1.0F, 1.0F), BBSUniform.integer("Target", 0), BBSUniform.floats("HighlightColor", 0.0F, 0.5F, 1.0F, 0.5F));
+    private static final BBSShader PICKER_BILLBOARD = new BBSShader("picker_billboard", DefaultVertexFormat.ENTITY, List.of("Sampler0", "Sampler2"), BBSUniform.matrix("ModelViewMat", 1.0F, 0.0F, 0.0F, 0.0F, 0.0F, 1.0F, 0.0F, 0.0F, 0.0F, 0.0F, 1.0F, 0.0F, 0.0F, 0.0F, 0.0F, 1.0F), BBSUniform.matrix("ProjMat", 1.0F, 0.0F, 0.0F, 0.0F, 0.0F, 1.0F, 0.0F, 0.0F, 0.0F, 0.0F, 1.0F, 0.0F, 0.0F, 0.0F, 0.0F, 1.0F), BBSUniform.matrix("IViewRotMat", 1.0F, 0.0F, 0.0F, 0.0F, 1.0F, 0.0F, 0.0F, 0.0F, 1.0F), BBSUniform.integer("Target", 0));
+    private static final BBSShader PICKER_BILLBOARD_NO_SHADING = new BBSShader("picker_billboard_no_shading", DefaultVertexFormat.POSITION_TEX_LIGHTMAP_COLOR, List.of("Sampler0", "Sampler2"), BBSUniform.matrix("ModelViewMat", 1.0F, 0.0F, 0.0F, 0.0F, 0.0F, 1.0F, 0.0F, 0.0F, 0.0F, 0.0F, 1.0F, 0.0F, 0.0F, 0.0F, 0.0F, 1.0F), BBSUniform.matrix("ProjMat", 1.0F, 0.0F, 0.0F, 0.0F, 0.0F, 1.0F, 0.0F, 0.0F, 0.0F, 0.0F, 1.0F, 0.0F, 0.0F, 0.0F, 0.0F, 1.0F), BBSUniform.matrix("IViewRotMat", 1.0F, 0.0F, 0.0F, 0.0F, 1.0F, 0.0F, 0.0F, 0.0F, 1.0F), BBSUniform.integer("Target", 0));
+    private static final BBSShader PICKER_PARTICLES = new BBSShader("picker_particles", DefaultVertexFormat.POSITION_COLOR_TEX_LIGHTMAP, List.of("Sampler0"), BBSUniform.matrix("ModelViewMat", 1.0F, 0.0F, 0.0F, 0.0F, 0.0F, 1.0F, 0.0F, 0.0F, 0.0F, 0.0F, 1.0F, 0.0F, 0.0F, 0.0F, 0.0F, 1.0F), BBSUniform.matrix("ProjMat", 1.0F, 0.0F, 0.0F, 0.0F, 0.0F, 1.0F, 0.0F, 0.0F, 0.0F, 0.0F, 1.0F, 0.0F, 0.0F, 0.0F, 0.0F, 1.0F), BBSUniform.floats("ColorModulator", 1.0F, 1.0F, 1.0F, 1.0F), BBSUniform.integer("Target", 0));
+    private static final BBSShader PICKER_MODELS = new BBSShader("picker_models", DefaultVertexFormat.ENTITY, List.of("Sampler0", "Sampler2"), BBSUniform.matrix("ModelViewMat", 1.0F, 0.0F, 0.0F, 0.0F, 0.0F, 1.0F, 0.0F, 0.0F, 0.0F, 0.0F, 1.0F, 0.0F, 0.0F, 0.0F, 0.0F, 1.0F), BBSUniform.matrix("ProjMat", 1.0F, 0.0F, 0.0F, 0.0F, 0.0F, 1.0F, 0.0F, 0.0F, 0.0F, 0.0F, 1.0F, 0.0F, 0.0F, 0.0F, 0.0F, 1.0F), BBSUniform.matrix("IViewRotMat", 1.0F, 0.0F, 0.0F, 0.0F, 1.0F, 0.0F, 0.0F, 0.0F, 1.0F), BBSUniform.integer("Target", 0));
+    private static final BBSShader PICKER_BLOCK = new BBSShader("picker_block", DefaultVertexFormat.BLOCK, List.of("Sampler0", "Sampler2"), BBSUniform.matrix("ModelViewMat", 1.0F, 0.0F, 0.0F, 0.0F, 0.0F, 1.0F, 0.0F, 0.0F, 0.0F, 0.0F, 1.0F, 0.0F, 0.0F, 0.0F, 0.0F, 1.0F), BBSUniform.matrix("ProjMat", 1.0F, 0.0F, 0.0F, 0.0F, 0.0F, 1.0F, 0.0F, 0.0F, 0.0F, 0.0F, 1.0F, 0.0F, 0.0F, 0.0F, 0.0F, 1.0F), BBSUniform.matrix("IViewRotMat", 1.0F, 0.0F, 0.0F, 0.0F, 1.0F, 0.0F, 0.0F, 0.0F, 1.0F), BBSUniform.integer("Target", 0));
+    private static final BBSShader TEXTURE_MODEL_PICK = new BBSShader("texture_model_pick", DefaultVertexFormat.ENTITY, List.of("Sampler0"), BBSUniform.matrix("ModelViewMat", 1.0F, 0.0F, 0.0F, 0.0F, 0.0F, 1.0F, 0.0F, 0.0F, 0.0F, 0.0F, 1.0F, 0.0F, 0.0F, 0.0F, 0.0F, 1.0F), BBSUniform.matrix("CameraProjection", 1.0F, 0.0F, 0.0F, 0.0F, 0.0F, 1.0F, 0.0F, 0.0F, 0.0F, 0.0F, 1.0F, 0.0F, 0.0F, 0.0F, 0.0F, 1.0F), BBSUniform.integer("AlphaLock", 0), BBSUniform.floats("Material", 0.0F), BBSUniform.floats("DrawId", 1.0F));
+    private static final BBSShader TEXTURE_MODEL_BRUSH = new BBSShader("texture_model_brush", DefaultVertexFormat.ENTITY, List.of("BrushMask", "SurfaceDepth"), BBSUniform.matrix("ModelViewMat", 1.0F, 0.0F, 0.0F, 0.0F, 0.0F, 1.0F, 0.0F, 0.0F, 0.0F, 0.0F, 1.0F, 0.0F, 0.0F, 0.0F, 0.0F, 1.0F), BBSUniform.matrix("CameraProjection", 1.0F, 0.0F, 0.0F, 0.0F, 0.0F, 1.0F, 0.0F, 0.0F, 0.0F, 0.0F, 1.0F, 0.0F, 0.0F, 0.0F, 0.0F, 1.0F), BBSUniform.floats("TextureSize", 1.0F, 1.0F), BBSUniform.floats("BrushOrigin", 0.0F, 0.0F), BBSUniform.floats("BrushColor", 1.0F, 1.0F, 1.0F, 1.0F));
 
-    private static ShaderInstance pickerPreview;
-    private static ShaderInstance pickerBillboard;
-    private static ShaderInstance pickerBillboardNoShading;
-    private static ShaderInstance pickerParticles;
-    private static ShaderInstance pickerModels;
-    private static ShaderInstance pickerBlock;
-    private static ShaderInstance textureModelPick;
-    private static ShaderInstance textureModelBrush;
-
-    static
+    public static void initialize()
     {
-        setup();
-    }
+        BBSShader.DrawState state = new BBSShader.DrawState(PrimitiveTopology.TRIANGLES, false, Optional.empty(), Optional.empty(), GpuFormat.RGBA8_UNORM, 15);
 
-    public static void setup()
-    {
-        BBSRendering.closePostProcessing();
-
-        if (model != null) model.close();
-        if (subtitles != null) subtitles.close();
-        if (selection != null) selection.close();
-        if (filmColor != null) filmColor.close();
-        filmColor = null;
-
-        if (pickerPreview != null) pickerPreview.close();
-        if (pickerBillboard != null) pickerBillboard.close();
-        if (pickerBillboardNoShading != null) pickerBillboardNoShading.close();
-        if (pickerParticles != null) pickerParticles.close();
-        if (pickerModels != null) pickerModels.close();
-        if (pickerBlock != null) pickerBlock.close();
-        if (textureModelPick != null) textureModelPick.close();
-        if (textureModelBrush != null) textureModelBrush.close();
-        textureModelPick = null;
-        textureModelBrush = null;
-
-        try
+        for (BBSShader shader : all())
         {
-            ResourceProvider factory = new ProxyResourceFactory(Minecraft.getInstance().getResourceManager());
-
-            model = new ShaderInstance(factory, "model", DefaultVertexFormat.ENTITY);
-            multiLink = new ShaderInstance(factory, "multilink", DefaultVertexFormat.POSITION_TEX_COLOR);
-            subtitles = new ShaderInstance(factory, "subtitles", DefaultVertexFormat.POSITION_TEX_COLOR);
-            selection = new ShaderInstance(factory, "selection", DefaultVertexFormat.POSITION_TEX_COLOR);
-            filmColor = new ShaderInstance(factory, "film_color", DefaultVertexFormat.POSITION_TEX);
-
-            pickerPreview = new ShaderInstance(factory, "picker_preview", DefaultVertexFormat.POSITION_TEX_COLOR);
-            pickerBillboard = new ShaderInstance(factory, "picker_billboard", DefaultVertexFormat.ENTITY);
-            pickerBillboardNoShading = new ShaderInstance(factory, "picker_billboard_no_shading", DefaultVertexFormat.POSITION_TEX_LIGHTMAP_COLOR);
-            pickerParticles = new ShaderInstance(factory, "picker_particles", DefaultVertexFormat.POSITION_COLOR_TEX_LIGHTMAP);
-            pickerModels = new ShaderInstance(factory, "picker_models", DefaultVertexFormat.ENTITY);
-            pickerBlock = new ShaderInstance(factory, "picker_block", DefaultVertexFormat.BLOCK);
-            textureModelPick = new ShaderInstance(factory, "texture_model_pick", DefaultVertexFormat.ENTITY);
-            textureModelBrush = new ShaderInstance(factory, "texture_model_brush", DefaultVertexFormat.ENTITY);
-        }
-        catch (IOException e)
-        {
-            e.printStackTrace();
+            RenderPipelines.register(shader.pipeline(state));
         }
     }
 
-    public static ShaderInstance getModel()
+    public static List<BBSShader> all()
     {
-        return model;
+        List<BBSShader> shaders = new ArrayList<>(List.of(COLOR, TEXTURE, UNPREMULTIPLY, UNLIT, PARTICLES, STRUCTURE, MODEL, FRAMEBUFFER, MULTILINK, SUBTITLES, SELECTION, FILM_COLOR, PICKER_PREVIEW, PICKER_BILLBOARD, PICKER_BILLBOARD_NO_SHADING, PICKER_PARTICLES, PICKER_MODELS, PICKER_BLOCK, TEXTURE_MODEL_PICK, TEXTURE_MODEL_BRUSH));
+
+        shaders.addAll(BBSNativePicker.all());
+
+        return List.copyOf(shaders);
     }
 
-    public static ShaderInstance getMultilinkProgram()
+    public static BBSShader getColor()
     {
-        return multiLink;
+        return COLOR;
     }
 
-    public static ShaderInstance getSubtitlesProgram()
+    public static BBSShader getTexture()
     {
-        return subtitles;
+        return TEXTURE;
     }
 
-    public static ShaderInstance getSelectionProgram()
+    public static BBSShader getUnpremultiply()
     {
-        return selection;
+        return UNPREMULTIPLY;
     }
 
-    public static ShaderInstance getFilmColorProgram()
+    public static BBSShader getUnlit()
     {
-        return filmColor;
+        return UNLIT;
     }
 
-    public static ShaderInstance getPickerPreviewProgram()
+    public static BBSShader getParticles()
     {
-        return pickerPreview;
+        return PARTICLES;
     }
 
-    public static ShaderInstance getPickerBillboardProgram()
+    public static BBSShader getStructure()
     {
-        return pickerBillboard;
+        return STRUCTURE;
     }
 
-    public static ShaderInstance getPickerBillboardNoShadingProgram()
+    public static BBSShader getFramebuffer()
     {
-        return pickerBillboardNoShading;
+        return FRAMEBUFFER;
     }
 
-    public static ShaderInstance getPickerParticlesProgram()
+    public static BBSShader getModel()
     {
-        return pickerParticles;
+        return MODEL;
     }
 
-    public static ShaderInstance getPickerModelsProgram()
+    public static BBSShader getMultilinkProgram()
     {
-        return pickerModels;
+        return MULTILINK;
     }
 
-    public static ShaderInstance getPickerBlockProgram()
+    public static BBSShader getSubtitlesProgram()
     {
-        return pickerBlock;
+        return SUBTITLES;
     }
 
-    public static ShaderInstance getTextureModelPick()
+    public static BBSShader getSelectionProgram()
     {
-        return textureModelPick;
+        return SELECTION;
     }
 
-    public static ShaderInstance getTextureModelBrush()
+    public static BBSShader getFilmColorProgram()
     {
-        return textureModelBrush;
+        return FILM_COLOR;
     }
 
-    private static class ProxyResourceFactory implements ResourceProvider
+    public static BBSShader getPickerPreviewProgram()
     {
-        private ResourceManager manager;
+        return PICKER_PREVIEW;
+    }
 
-        public ProxyResourceFactory(ResourceManager manager)
-        {
-            this.manager = manager;
-        }
+    public static BBSShader getPickerBillboardProgram()
+    {
+        return PICKER_BILLBOARD;
+    }
 
-        @Override
-        public Optional<Resource> getResource(Identifier id)
-        {
-            if (id.getPath().contains("/core/"))
-            {
-                return this.manager.getResource(Identifier.fromNamespaceAndPath(BBSMod.MOD_ID, id.getPath()));
-            }
+    public static BBSShader getPickerBillboardNoShadingProgram()
+    {
+        return PICKER_BILLBOARD_NO_SHADING;
+    }
 
-            return this.manager.getResource(id);
-        }
+    public static BBSShader getPickerParticlesProgram()
+    {
+        return PICKER_PARTICLES;
+    }
+
+    public static BBSShader getPickerModelsProgram()
+    {
+        return PICKER_MODELS;
+    }
+
+    public static BBSShader getPickerBlockProgram()
+    {
+        return PICKER_BLOCK;
+    }
+
+    public static BBSShader getTextureModelPick()
+    {
+        return TEXTURE_MODEL_PICK;
+    }
+
+    public static BBSShader getTextureModelBrush()
+    {
+        return TEXTURE_MODEL_BRUSH;
     }
 }

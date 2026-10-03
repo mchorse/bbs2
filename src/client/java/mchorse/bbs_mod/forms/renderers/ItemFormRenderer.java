@@ -1,21 +1,18 @@
 package mchorse.bbs_mod.forms.renderers;
 
-import com.mojang.blaze3d.systems.RenderSystem;
 import com.mojang.blaze3d.vertex.PoseStack;
-import mchorse.bbs_mod.client.BBSRendering;
-import mchorse.bbs_mod.client.BBSShaders;
-import mchorse.bbs_mod.forms.CustomVertexConsumerProvider;
-import mchorse.bbs_mod.forms.FormUtilsClient;
 import mchorse.bbs_mod.forms.forms.ItemForm;
 import mchorse.bbs_mod.forms.renderers.utils.FormColorBlend;
+import mchorse.bbs_mod.graphics.BBSRenderContext;
 import mchorse.bbs_mod.ui.framework.UIContext;
 import mchorse.bbs_mod.utils.MatrixStackUtils;
 import mchorse.bbs_mod.utils.colors.Color;
 import mchorse.bbs_mod.utils.joml.Vectors;
 import net.minecraft.client.Minecraft;
-import net.minecraft.util.LightCoordsUtil;
+import net.minecraft.client.renderer.item.ItemStackRenderState;
 import net.minecraft.client.renderer.texture.OverlayTexture;
-import org.joml.Matrix4f;
+import net.minecraft.util.LightCoordsUtil;
+import net.minecraft.world.level.Level;
 
 public class ItemFormRenderer extends FormRenderer<ItemForm>
 {
@@ -27,68 +24,43 @@ public class ItemFormRenderer extends FormRenderer<ItemForm>
     @Override
     public void renderInUI(UIContext context, int x1, int y1, int x2, int y2)
     {
-        context.batcher.getContext().flush();
+        context.batcher.flush();
 
-        CustomVertexConsumerProvider consumers = FormUtilsClient.getProvider();
-        PoseStack matrices = context.batcher.getContext().pose();
+        PoseStack matrices = context.batcher.getPoseStack();
+        Color color = Color.white();
 
-        Matrix4f uiMatrix = ModelFormRenderer.getUIMatrix(context, x1, y1, x2, y2);
-
+        FormColorBlend.blend(color, this.form.color.get(), this.form.additiveColor.get());
         matrices.pushPose();
-        MatrixStackUtils.multiply(matrices, uiMatrix);
-        matrices.scale(this.form.uiScale.get(), this.form.uiScale.get(), this.form.uiScale.get());
 
-        matrices.last().normal().getScale(Vectors.EMPTY_3F);
-        matrices.last().normal().scale(1F / Vectors.EMPTY_3F.x, -1F / Vectors.EMPTY_3F.y, 1F / Vectors.EMPTY_3F.z);
-
-        Color set = Color.white();
-        FormColorBlend.blend(set, this.form.color.get(), this.form.additiveColor.get());
-
-        consumers.setSubstitute(BBSRendering.getColorConsumer(set));
-        consumers.setUI(true);
-        Minecraft.getInstance().getItemRenderer().renderStatic(this.form.stack.get(), this.form.modelTransform.get(), LightCoordsUtil.pack(15, 0), OverlayTexture.NO_OVERLAY, matrices, consumers, Minecraft.getInstance().level, 0);
-        consumers.endBatch();
-        consumers.setUI(false);
-        consumers.setSubstitute(null);
-
-        matrices.popPose();
+        try
+        {
+            MatrixStackUtils.multiply(matrices, ModelFormRenderer.getUIMatrix(context, x1, y1, x2, y2));
+            matrices.scale(this.form.uiScale.get(), this.form.uiScale.get(), this.form.uiScale.get());
+            matrices.last().normal().getScale(Vectors.EMPTY_3F);
+            matrices.last().normal().scale(1F / Vectors.EMPTY_3F.x, -1F / Vectors.EMPTY_3F.y, 1F / Vectors.EMPTY_3F.z);
+            this.renderItem(matrices, color, LightCoordsUtil.pack(15, 0), OverlayTexture.NO_OVERLAY, Minecraft.getInstance().level, -1);
+        }
+        finally
+        {
+            matrices.popPose();
+        }
     }
 
     @Override
     protected void render3D(FormRenderingContext context)
     {
-        CustomVertexConsumerProvider consumers = FormUtilsClient.getProvider();
-        int light = context.light;
+        Color color = new Color().set(context.color);
 
-        context.stack.pushPose();
+        FormColorBlend.blend(color, this.form.color.get(), this.form.additiveColor.get());
+        this.renderItem(context.stack, color, context.light, context.overlay, context.entity.getWorld(), context.isPicking() ? context.getPickingIndex() : -1);
+    }
 
-        if (context.isPicking())
-        {
-            CustomVertexConsumerProvider.hijackVertexFormat((layer) ->
-            {
-                this.setupTarget(context, BBSShaders.getPickerModelsProgram());
-                RenderSystem.setShader(BBSShaders::getPickerModelsProgram);
-            });
+    private void renderItem(PoseStack matrices, Color color, int light, int overlay, Level level, int target)
+    {
+        ItemStackRenderState state = new ItemStackRenderState();
 
-            light = 0;
-        }
-        else
-        {
-            CustomVertexConsumerProvider.hijackVertexFormat((l) -> RenderSystem.enableBlend());
-        }
-
-        BlockFormRenderer.color.set(context.color);
-        FormColorBlend.blend(BlockFormRenderer.color, this.form.color.get(), this.form.additiveColor.get());
-
-        consumers.setSubstitute(BBSRendering.getColorConsumer(BlockFormRenderer.color));
-        Minecraft.getInstance().getItemRenderer().renderStatic(this.form.stack.get(), this.form.modelTransform.get(), light, context.overlay, context.stack, consumers, context.entity.getWorld(), 0);
-        consumers.endBatch();
-        consumers.setSubstitute(null);
-
-        CustomVertexConsumerProvider.clearRunnables();
-
-        context.stack.popPose();
-
-        RenderSystem.enableDepthTest();
+        Minecraft.getInstance().getItemModelResolver().updateForTopItem(state, this.form.stack.get(), this.form.modelTransform.get(), level, null, 0);
+        BBSRenderContext.current().includeBounds(matrices, state::visitExtents);
+        BBSRenderContext.current().captureNative(matrices, (pose, collector) -> state.submit(pose, collector, light, overlay, 0), color, target);
     }
 }

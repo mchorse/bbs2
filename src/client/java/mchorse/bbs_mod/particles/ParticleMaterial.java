@@ -1,6 +1,7 @@
 package mchorse.bbs_mod.particles;
 
-import com.mojang.blaze3d.systems.RenderSystem;
+import com.mojang.renderpearl.api.pipeline.BlendFunction;
+import mchorse.bbs_mod.graphics.BBSRenderContext;
 
 public enum ParticleMaterial
 {
@@ -34,14 +35,6 @@ public enum ParticleMaterial
 	 */
 	public void setup()
 	{
-		if (this == BLEND)
-		{
-			RenderSystem.enableBlend();
-			RenderSystem.defaultBlendFunc();
-		}
-		else
-		{
-			RenderSystem.disableBlend();
-		}
+		BBSRenderContext.current().setBlend(this == BLEND ? BlendFunction.TRANSLUCENT : null);
 	}
 }

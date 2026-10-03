@@ -33,7 +33,6 @@ import mchorse.bbs_mod.utils.keyframes.KeyframeShape;
 import org.joml.Matrix4f;
 import mchorse.bbs_mod.graphics.window.BBSInput;
 import com.mojang.blaze3d.vertex.BufferBuilder;
-import com.mojang.blaze3d.vertex.Tesselator;
 import com.mojang.renderpearl.api.vertex.VertexFormat;
 import com.mojang.renderpearl.api.pipeline.PrimitiveTopology;
 import java.util.ArrayList;
@@ -1224,16 +1223,15 @@ public class UIKeyframeDopeSheet implements IUIKeyframeGraph
 
         Area area = this.keyframes.graphArea;
         int rulerBottom = TimelineRulerRenderer.getRulerBottom(area);
-        BufferBuilder builder = Tesselator.getInstance().getBuilder();
         Matrix4f matrix = context.batcher.getMatrix();
 
         context.batcher.clip(area.x, rulerBottom, area.w, area.ey() - rulerBottom, context);
-        this.renderElements(context, builder, matrix, area, this.elements, 0, this.getDopeSheetY());
-        this.renderOutOfRangeShading(context, builder, matrix, area);
+        this.renderElements(context, matrix, area, this.elements, 0, this.getDopeSheetY());
+        this.renderOutOfRangeShading(context, area);
         context.batcher.unclip(context);
     }
 
-    private void renderOutOfRangeShading(UIContext context, BufferBuilder builder, Matrix4f matrix, Area area)
+    private void renderOutOfRangeShading(UIContext context, Area area)
     {
         int timelineBottom = TimelineRulerRenderer.getTimelineBottom(area);
         int contentY = Math.min(area.ey(), timelineBottom + 1);
@@ -1265,17 +1263,17 @@ public class UIKeyframeDopeSheet implements IUIKeyframeGraph
         }
     }
 
-    private void renderLabels(UIContext context, BufferBuilder builder, Matrix4f matrix, List<UIKeyframeElement> elements, int offset, int y)
+    private void renderLabels(UIContext context, List<UIKeyframeElement> elements, int offset, int y)
     {
         Area area = this.keyframes.area;
         int w = this.keyframes.getLabelWidth();
 
         context.batcher.clip(area.x, area.y, w, area.h, context);
-        this.renderLabelElements(context, builder, matrix, area, elements, offset, y, w);
+        this.renderLabelElements(context, area, elements, offset, y, w);
         context.batcher.unclip(context);
     }
 
-    private int renderLabelElements(UIContext context, BufferBuilder builder, Matrix4f matrix, Area area, List<UIKeyframeElement> elements, int offset, int y, int w)
+    private int renderLabelElements(UIContext context, Area area, List<UIKeyframeElement> elements, int offset, int y, int w)
     {
         for (UIKeyframeElement element : elements)
         {
@@ -1288,12 +1286,12 @@ public class UIKeyframeDopeSheet implements IUIKeyframeGraph
             {
                 if (this.isVisible(sheet))
                 {
-                    this.renderSheetLabel(context, builder, matrix, area, sheet, offset, y, w);
+                    this.renderSheetLabel(context, area, sheet, offset, y, w);
                 }
             }
             else if (element instanceof UIKeyframeGroup group)
             {
-                this.renderGroupLabel(context, builder, matrix, area, group, offset, y, w);
+                this.renderGroupLabel(context, area, group, offset, y, w);
             }
 
             /* The element's own row; an expanded group's children follow in the recursion */
@@ -1301,14 +1299,14 @@ public class UIKeyframeDopeSheet implements IUIKeyframeGraph
 
             if (element instanceof UIKeyframeGroup group && !group.collapsed)
             {
-                y = this.renderLabelElements(context, builder, matrix, area, group.children, offset + 10, y, w);
+                y = this.renderLabelElements(context, area, group.children, offset + 10, y, w);
             }
         }
 
         return y;
     }
 
-    private void renderGroupLabel(UIContext context, BufferBuilder builder, Matrix4f matrix, Area area, UIKeyframeGroup group, int offset, int y, int w)
+    private void renderGroupLabel(UIContext context, Area area, UIKeyframeGroup group, int offset, int y, int w)
     {
         if (y + this.trackHeight < area.y || y > area.ey())
         {
@@ -1337,7 +1335,7 @@ public class UIKeyframeDopeSheet implements IUIKeyframeGraph
         context.batcher.icon(group.collapsed ? Icons.ARROW_SMALL : Icons.ARROW_SMALL_DOWN, arrowX, my - 8);
     }
 
-    private void renderSheetLabel(UIContext context, BufferBuilder builder, Matrix4f matrix, Area area, UIKeyframeSheet sheet, int offset, int y, int w)
+    private void renderSheetLabel(UIContext context, Area area, UIKeyframeSheet sheet, int offset, int y, int w)
     {
         if (y + this.trackHeight < area.y || y > area.ey())
         {
@@ -1385,7 +1383,7 @@ public class UIKeyframeDopeSheet implements IUIKeyframeGraph
         }
     }
 
-    private int renderElements(UIContext context, BufferBuilder builder, Matrix4f matrix, Area area, List<UIKeyframeElement> elements, int offset, int y)
+    private int renderElements(UIContext context, Matrix4f matrix, Area area, List<UIKeyframeElement> elements, int offset, int y)
     {
         for (UIKeyframeElement element : elements)
         {
@@ -1398,12 +1396,12 @@ public class UIKeyframeDopeSheet implements IUIKeyframeGraph
             {
                 if (this.isVisible(sheet))
                 {
-                    this.renderSheet(context, builder, matrix, area, sheet, offset, y);
+                    this.renderSheet(context, matrix, area, sheet, offset, y);
                 }
             }
             else if (element instanceof UIKeyframeGroup group)
             {
-                this.renderGroup(context, builder, matrix, area, group, offset, y);
+                this.renderGroup(context, matrix, area, group, offset, y);
             }
 
             /* The element's own row; an expanded group's children follow in the recursion */
@@ -1411,7 +1409,7 @@ public class UIKeyframeDopeSheet implements IUIKeyframeGraph
 
             if (element instanceof UIKeyframeGroup group && !group.collapsed)
             {
-                y = this.renderElements(context, builder, matrix, area, group.children, offset + 10, y);
+                y = this.renderElements(context, matrix, area, group.children, offset + 10, y);
             }
         }
 
@@ -1435,7 +1433,7 @@ public class UIKeyframeDopeSheet implements IUIKeyframeGraph
         return Math.max(2, (int) this.trackHeight - gap * 2);
     }
 
-    private void renderGroup(UIContext context, BufferBuilder builder, Matrix4f matrix, Area area, UIKeyframeGroup group, int offset, int y)
+    private void renderGroup(UIContext context, Matrix4f matrix, Area area, UIKeyframeGroup group, int offset, int y)
     {
         if (y + this.trackHeight < area.y || y > area.ey())
         {
@@ -1457,7 +1455,7 @@ public class UIKeyframeDopeSheet implements IUIKeyframeGraph
             context.batcher.box(area.x, by, area.ex(), by + bh, BBSColors.color(BBSColors.a75(), Colors.A25));
         }
 
-        builder = context.batcher.beginColorBatch(PrimitiveTopology.QUADS);
+        BufferBuilder builder = context.batcher.beginColorBatch(PrimitiveTopology.QUADS);
         this.renderSummary(context, builder, matrix, area, group, y);
         context.batcher.flushColorBatch(builder);
     }
@@ -1512,7 +1510,7 @@ public class UIKeyframeDopeSheet implements IUIKeyframeGraph
         }
     }
 
-    private void renderSheet(UIContext context, BufferBuilder builder, Matrix4f matrix, Area area, UIKeyframeSheet sheet, int offset, int y)
+    private void renderSheet(UIContext context, Matrix4f matrix, Area area, UIKeyframeSheet sheet, int offset, int y)
     {
         if (!this.isVisible(sheet))
         {
@@ -1551,7 +1549,7 @@ public class UIKeyframeDopeSheet implements IUIKeyframeGraph
 
         this.renderSection(context, area, sheet, by, bh);
 
-        builder = context.batcher.beginColorBatch(PrimitiveTopology.QUADS);
+        BufferBuilder builder = context.batcher.beginColorBatch(PrimitiveTopology.QUADS);
 
         float minTick = (float) this.keyframes.fromGraphX(area.x - IUIKeyframeGraph.CULL_PAD);
         float maxTick = (float) this.keyframes.fromGraphX(area.ex() + IUIKeyframeGraph.CULL_PAD);
@@ -1768,10 +1766,7 @@ public class UIKeyframeDopeSheet implements IUIKeyframeGraph
     {
         if (!this.elements.isEmpty())
         {
-            BufferBuilder builder = Tesselator.getInstance().getBuilder();
-            Matrix4f matrix = context.batcher.getMatrix();
-
-            this.renderLabels(context, builder, matrix, this.elements, 0, this.getDopeSheetY());
+            this.renderLabels(context, this.elements, 0, this.getDopeSheetY());
         }
 
         this.renderEditStrip(context);

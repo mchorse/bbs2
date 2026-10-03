@@ -441,11 +441,7 @@ public class UIFormList extends UIElement
 
         this.refreshCategoryLayout();
 
-        Lighting.setupFor3DItems();
-
         super.render(context);
-
-        Lighting.setupForFlatItems();
 
         if (this.pendingScrollToSelected && this.forms.area.w > 0)
         {
@@ -476,9 +472,7 @@ public class UIFormList extends UIElement
 
             if (this.dragging)
             {
-                Lighting.setupFor3DItems();
                 UIFormCategory.renderCell(context, context.mouseX() - UIFormCategory.CELL_WIDTH / 2, context.mouseY() - UIFormCategory.CELL_HEIGHT / 2, this.draggedForm, this.draggedForm);
-                Lighting.setupForFlatItems();
             }
         }
 

@@ -1,11 +1,8 @@
 package mchorse.bbs_mod.cubic.ik;
 
-import com.mojang.blaze3d.systems.RenderSystem;
 import com.mojang.blaze3d.vertex.BufferBuilder;
 import com.mojang.blaze3d.vertex.DefaultVertexFormat;
 import com.mojang.blaze3d.vertex.PoseStack;
-import com.mojang.blaze3d.vertex.Tesselator;
-import com.mojang.renderpearl.api.vertex.VertexFormat;
 import com.mojang.renderpearl.api.pipeline.PrimitiveTopology;
 import com.mojang.math.Axis;
 import mchorse.bbs_mod.cubic.IModel;
@@ -15,10 +12,13 @@ import mchorse.bbs_mod.cubic.render.ModelPivotFrames;
 import mchorse.bbs_mod.data.types.MapType;
 import mchorse.bbs_mod.forms.forms.Form;
 import mchorse.bbs_mod.graphics.Draw;
+import mchorse.bbs_mod.graphics.BBSRenderContext;
+import mchorse.bbs_mod.graphics.RenderState;
+import mchorse.bbs_mod.client.BBSShaders;
+import com.mojang.renderpearl.api.pipeline.BlendFunction;
 import mchorse.bbs_mod.graphics.UnitSphere;
 import mchorse.bbs_mod.ui.framework.elements.utils.StencilMap;
 import mchorse.bbs_mod.utils.MathUtils;
-import net.minecraft.client.renderer.GameRenderer;
 import org.joml.Matrix4f;
 import org.joml.Vector3f;
 
@@ -53,8 +53,6 @@ public final class ModelIKDebug
      */
     public static boolean editing;
 
-    private ModelIKDebug()
-    {}
 
     public static void render(PoseStack stack, IModel model, MapType ikData, String selectedTip)
     {
@@ -72,29 +70,34 @@ public final class ModelIKDebug
 
         Map<String, PivotFrame> frames = collectFrames(model, compiled);
 
-        RenderSystem.disableDepthTest();
-        RenderSystem.disableCull();
-        RenderSystem.enableBlend();
-        RenderSystem.setShader(GameRenderer::getPositionColorShader);
-
-        stack.pushPose();
-
-        if (model instanceof BOBJModel)
+        try (RenderState state = new RenderState())
         {
-            stack.rotate(Axis.YP.rotation(MathUtils.PI));
+            BBSRenderContext.current().setDepthTest(false);
+            BBSRenderContext.current().setCull(false);
+            BBSRenderContext.current().setBlend(BlendFunction.TRANSLUCENT);
+            BBSRenderContext.current().setShader(BBSShaders.getColor());
+
+            stack.pushPose();
+
+            try
+            {
+                if (model instanceof BOBJModel)
+                {
+                    stack.rotate(Axis.YP.rotation(MathUtils.PI));
+                }
+
+                boolean controllersOnly = !editing;
+
+                for (ModelIKCache.CompiledChain chain : compiled.chains())
+                {
+                    drawChain(stack, frames, chain, selectedTip, controllersOnly);
+                }
+            }
+            finally
+            {
+                stack.popPose();
+            }
         }
-
-        boolean controllersOnly = !editing;
-
-        for (ModelIKCache.CompiledChain chain : compiled.chains())
-        {
-            drawChain(stack, frames, chain, selectedTip, controllersOnly);
-        }
-
-        stack.popPose();
-
-        RenderSystem.enableCull();
-        RenderSystem.enableDepthTest();
     }
 
     private static Map<String, PivotFrame> collectFrames(IModel model, ModelIKCache.Compiled compiled)
@@ -134,39 +137,45 @@ public final class ModelIKDebug
 
         Map<String, PivotFrame> frames = collectFrames(model, compiled);
 
-        RenderSystem.disableDepthTest();
-
-        stack.pushPose();
-
-        if (model instanceof BOBJModel)
+        try (RenderState state = new RenderState())
         {
-            stack.rotate(Axis.YP.rotation(MathUtils.PI));
-        }
+            BBSRenderContext.current().setDepthTest(false);
 
-        for (ModelIKCache.CompiledChain chain : compiled.chains())
-        {
-            float unit = chainUnit(frames, chain.chainRootToEffector());
-            Vector3f goal = position(frames, chain.target());
+            stack.pushPose();
 
-            if (goal != null)
+            try
             {
-                pickMarker(stack, stencilMap, form, goal, unit * GOAL_RADIUS, chain.target());
-            }
-
-            if (chain.poleTarget() != null && !chain.poleTarget().isEmpty())
-            {
-                Vector3f pole = position(frames, chain.poleTarget());
-
-                if (pole != null)
+                if (model instanceof BOBJModel)
                 {
-                    pickMarker(stack, stencilMap, form, pole, unit * POLE_RADIUS, chain.poleTarget());
+                    stack.rotate(Axis.YP.rotation(MathUtils.PI));
+                }
+
+                for (ModelIKCache.CompiledChain chain : compiled.chains())
+                {
+                    float unit = chainUnit(frames, chain.chainRootToEffector());
+                    Vector3f goal = position(frames, chain.target());
+
+                    if (goal != null)
+                    {
+                        pickMarker(stack, stencilMap, form, goal, unit * GOAL_RADIUS, chain.target());
+                    }
+
+                    if (chain.poleTarget() != null && !chain.poleTarget().isEmpty())
+                    {
+                        Vector3f pole = position(frames, chain.poleTarget());
+
+                        if (pole != null)
+                        {
+                            pickMarker(stack, stencilMap, form, pole, unit * POLE_RADIUS, chain.poleTarget());
+                        }
+                    }
                 }
             }
+            finally
+            {
+                stack.popPose();
+            }
         }
-
-        stack.popPose();
-
-        RenderSystem.enableDepthTest();
     }
 
     /** Draws one pickable sphere in the next stencil id's colour and claims it for {@code bone}, so a click selects that bone. */
@@ -251,8 +260,7 @@ public final class ModelIKDebug
         {
             Matrix4f matrix = stack.last().pose();
 
-            BufferBuilder lines = Tesselator.getInstance().getBuilder();
-            lines.begin(PrimitiveTopology.DEBUG_LINES, DefaultVertexFormat.POSITION_COLOR);
+            BufferBuilder lines = BBSRenderContext.current().begin(PrimitiveTopology.DEBUG_LINES, DefaultVertexFormat.POSITION_COLOR);
 
             for (int i = 0; i < n - 1; i++)
             {
@@ -303,4 +311,7 @@ public final class ModelIKDebug
         builder.addVertex(matrix, p1.x, p1.y, p1.z).setColor(col[0], col[1], col[2], a);
         builder.addVertex(matrix, p2.x, p2.y, p2.z).setColor(col[0], col[1], col[2], a);
     }
+    private ModelIKDebug()
+    {}
+
 }

@@ -213,7 +213,7 @@ public class FilmQueueExporter
 
             recorder.startRecording(
                 duration,
-                BBSRendering.getTexture().id,
+                BBSRendering.getTexture(),
                 BBSRendering.getVideoWidth(),
                 BBSRendering.getVideoHeight()
             );
