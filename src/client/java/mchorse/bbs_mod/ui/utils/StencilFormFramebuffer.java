@@ -86,7 +86,7 @@ public class StencilFormFramebuffer
 
     public void resize(int w, int h)
     {
-        if (this.framebuffer != null)
+        if (this.framebuffer != null && w > 0 && h > 0)
         {
             this.framebuffer.resize(w, h);
         }
