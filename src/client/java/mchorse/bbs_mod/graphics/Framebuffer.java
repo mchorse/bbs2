@@ -134,7 +134,7 @@ public class Framebuffer implements AutoCloseable
 
     public void clear()
     {
-        this.clear(new Vector4f(), 0D);
+        this.clear(new Vector4f(0F), 0D);
     }
 
     public void clear(Vector4fc color, double depth)

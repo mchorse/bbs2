@@ -17,6 +17,8 @@ import mchorse.bbs_mod.forms.forms.TrailForm;
 import mchorse.bbs_mod.forms.forms.VanillaParticleForm;
 import mchorse.bbs_mod.resources.Link;
 import mchorse.bbs_mod.ui.UIKeys;
+import net.minecraft.world.entity.EntityType;
+import net.minecraft.world.entity.EntityTypes;
 import net.minecraft.world.item.ItemStackTemplate;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.level.block.Blocks;
@@ -26,10 +28,10 @@ import java.util.List;
 public class ExtraFormSection extends FormSection
 {
     private static final ItemStackTemplate DEFAULT_ITEM = new ItemStackTemplate(Items.STICK);
-    private static final List<String> mobAnimalsIds = Arrays.asList("minecraft:axolotl", "minecraft:bat", "minecraft:bee", "minecraft:camel", "minecraft:cat", "minecraft:chicken", "minecraft:cod", "minecraft:cow", "minecraft:dolphin", "minecraft:donkey", "minecraft:fox", "minecraft:frog", "minecraft:glow_squid", "minecraft:goat", "minecraft:horse", "minecraft:llama", "minecraft:mooshroom", "minecraft:mule", "minecraft:ocelot", "minecraft:panda", "minecraft:parrot", "minecraft:pig", "minecraft:polar_bear", "minecraft:pufferfish", "minecraft:rabbit", "minecraft:salmon", "minecraft:sheep", "minecraft:skeleton_horse", "minecraft:sniffer", "minecraft:squid", "minecraft:tropical_fish", "minecraft:turtle", "minecraft:wolf", "minecraft:zombie_horse");
-    private static final List<String> mobNeutralIds = Arrays.asList("minecraft:allay", "minecraft:enderman", "minecraft:iron_golem", "minecraft:piglin", "minecraft:piglin_brute", "minecraft:snow_golem", "minecraft:strider", "minecraft:villager", "minecraft:wandering_trader");
-    private static final List<String> mobHostileIds = Arrays.asList("minecraft:blaze", "minecraft:cave_spider", "minecraft:creeper", "minecraft:drowned", "minecraft:elder_guardian", "minecraft:ender_dragon", "minecraft:endermite", "minecraft:evoker", "minecraft:ghast", "minecraft:guardian", "minecraft:hoglin", "minecraft:husk", "minecraft:illusioner", "minecraft:magma_cube", "minecraft:phantom", "minecraft:pillager", "minecraft:ravager", "minecraft:silverfish", "minecraft:skeleton", "minecraft:slime", "minecraft:spider", "minecraft:stray", "minecraft:vex", "minecraft:vindicator", "minecraft:warden", "minecraft:witch", "minecraft:wither", "minecraft:wither_skeleton", "minecraft:zoglin", "minecraft:zombie", "minecraft:zombie_villager", "minecraft:zombified_piglin");
-    private static final List<String> mobMiscIds = Arrays.asList("minecraft:armor_stand", "minecraft:arrow", "minecraft:boat", "minecraft:end_crystal", "minecraft:lightning_bolt", "minecraft:minecart", "minecraft:shulker_bullet", "minecraft:spectral_arrow", "minecraft:trident");
+    private static final List<EntityType<?>> MOB_ANIMALS = Arrays.asList(EntityTypes.ARMADILLO, EntityTypes.AXOLOTL, EntityTypes.BAT, EntityTypes.BEE, EntityTypes.CAMEL, EntityTypes.CAMEL_HUSK, EntityTypes.CAT, EntityTypes.CHICKEN, EntityTypes.COD, EntityTypes.COW, EntityTypes.DOLPHIN, EntityTypes.DONKEY, EntityTypes.FOX, EntityTypes.FROG, EntityTypes.GLOW_SQUID, EntityTypes.GOAT, EntityTypes.HAPPY_GHAST, EntityTypes.HORSE, EntityTypes.LLAMA, EntityTypes.MOOSHROOM, EntityTypes.MULE, EntityTypes.NAUTILUS, EntityTypes.OCELOT, EntityTypes.PANDA, EntityTypes.PARROT, EntityTypes.PIG, EntityTypes.POLAR_BEAR, EntityTypes.PUFFERFISH, EntityTypes.RABBIT, EntityTypes.SALMON, EntityTypes.SHEEP, EntityTypes.SKELETON_HORSE, EntityTypes.SNIFFER, EntityTypes.SQUID, EntityTypes.TADPOLE, EntityTypes.TRADER_LLAMA, EntityTypes.TROPICAL_FISH, EntityTypes.TURTLE, EntityTypes.WOLF, EntityTypes.ZOMBIE_HORSE, EntityTypes.ZOMBIE_NAUTILUS);
+    private static final List<EntityType<?>> MOB_NEUTRAL = Arrays.asList(EntityTypes.ALLAY, EntityTypes.COPPER_GOLEM, EntityTypes.ENDERMAN, EntityTypes.IRON_GOLEM, EntityTypes.PIGLIN, EntityTypes.SNOW_GOLEM, EntityTypes.STRIDER, EntityTypes.SULFUR_CUBE, EntityTypes.VILLAGER, EntityTypes.WANDERING_TRADER);
+    private static final List<EntityType<?>> MOB_HOSTILE = Arrays.asList(EntityTypes.BLAZE, EntityTypes.BOGGED, EntityTypes.BREEZE, EntityTypes.CAVE_SPIDER, EntityTypes.CREAKING, EntityTypes.CREEPER, EntityTypes.DROWNED, EntityTypes.ELDER_GUARDIAN, EntityTypes.ENDER_DRAGON, EntityTypes.ENDERMITE, EntityTypes.EVOKER, EntityTypes.GHAST, EntityTypes.GIANT, EntityTypes.GUARDIAN, EntityTypes.HOGLIN, EntityTypes.HUSK, EntityTypes.ILLUSIONER, EntityTypes.MAGMA_CUBE, EntityTypes.PARCHED, EntityTypes.PHANTOM, EntityTypes.PIGLIN_BRUTE, EntityTypes.PILLAGER, EntityTypes.RAVAGER, EntityTypes.SHULKER, EntityTypes.SILVERFISH, EntityTypes.SKELETON, EntityTypes.SLIME, EntityTypes.SPIDER, EntityTypes.STRAY, EntityTypes.VEX, EntityTypes.VINDICATOR, EntityTypes.WARDEN, EntityTypes.WITCH, EntityTypes.WITHER, EntityTypes.WITHER_SKELETON, EntityTypes.ZOGLIN, EntityTypes.ZOMBIE, EntityTypes.ZOMBIE_VILLAGER, EntityTypes.ZOMBIFIED_PIGLIN);
+    private static final List<EntityType<?>> MOB_MISC = Arrays.asList(EntityTypes.ACACIA_BOAT, EntityTypes.ACACIA_CHEST_BOAT, EntityTypes.ARMOR_STAND, EntityTypes.ARROW, EntityTypes.BAMBOO_CHEST_RAFT, EntityTypes.BAMBOO_RAFT, EntityTypes.BIRCH_BOAT, EntityTypes.BIRCH_CHEST_BOAT, EntityTypes.CHERRY_BOAT, EntityTypes.CHERRY_CHEST_BOAT, EntityTypes.CHEST_MINECART, EntityTypes.COMMAND_BLOCK_MINECART, EntityTypes.CUSHION, EntityTypes.DARK_OAK_BOAT, EntityTypes.DARK_OAK_CHEST_BOAT, EntityTypes.END_CRYSTAL, EntityTypes.FURNACE_MINECART, EntityTypes.GLOW_ITEM_FRAME, EntityTypes.HOPPER_MINECART, EntityTypes.ITEM_FRAME, EntityTypes.JUNGLE_BOAT, EntityTypes.JUNGLE_CHEST_BOAT, EntityTypes.LIGHTNING_BOLT, EntityTypes.MANGROVE_BOAT, EntityTypes.MANGROVE_CHEST_BOAT, EntityTypes.MANNEQUIN, EntityTypes.MINECART, EntityTypes.OAK_BOAT, EntityTypes.OAK_CHEST_BOAT, EntityTypes.PAINTING, EntityTypes.PALE_OAK_BOAT, EntityTypes.PALE_OAK_CHEST_BOAT, EntityTypes.POPLAR_BOAT, EntityTypes.POPLAR_CHEST_BOAT, EntityTypes.SHULKER_BULLET, EntityTypes.SPAWNER_MINECART, EntityTypes.SPECTRAL_ARROW, EntityTypes.SPRUCE_BOAT, EntityTypes.SPRUCE_CHEST_BOAT, EntityTypes.TNT, EntityTypes.TNT_MINECART, EntityTypes.TRIDENT);
 
     private FormCategory mobsAnimals;
     private FormCategory mobsNeutral;
@@ -95,21 +97,21 @@ public class ExtraFormSection extends FormSection
         this.mobsMisc = new FormCategory(UIKeys.FORMS_CATEGORIES_MOBS_MISC, this.parent.visibility.get("mobs_misc"));
         this.extra = extra;
 
-        this.fillMobs(this.mobsAnimals, mobAnimalsIds);
-        this.fillMobs(this.mobsNeutral, mobNeutralIds);
-        this.fillMobs(this.mobsHostile, mobHostileIds);
-        this.fillMobs(this.mobsMisc, mobMiscIds);
+        this.fillMobs(this.mobsAnimals, MOB_ANIMALS);
+        this.fillMobs(this.mobsNeutral, MOB_NEUTRAL);
+        this.fillMobs(this.mobsHostile, MOB_HOSTILE);
+        this.fillMobs(this.mobsMisc, MOB_MISC);
 
         this.categories = Arrays.asList(this.extra, this.mobsAnimals, this.mobsNeutral, this.mobsHostile, this.mobsMisc);
     }
 
-    private void fillMobs(FormCategory category, List<String> ids)
+    private void fillMobs(FormCategory category, List<EntityType<?>> types)
     {
-        for (String mobId : ids)
+        for (EntityType<?> type : types)
         {
             MobForm form = new MobForm();
 
-            form.mobID.set(mobId);
+            form.mobID.set(EntityType.getKey(type).toString());
             category.addForm(form);
         }
     }

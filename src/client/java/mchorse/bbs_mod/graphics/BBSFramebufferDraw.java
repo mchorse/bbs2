@@ -81,7 +81,7 @@ public final class BBSFramebufferDraw implements BBSRenderCommand
         {
             BBSRendering.renderOffscreen(() ->
             {
-                try (RenderPass clear = framebuffer.createRenderPass(encoder, "BBS form clear", Optional.of(new Vector4f()), OptionalDouble.of(0D)))
+                try (RenderPass clear = framebuffer.createRenderPass(encoder, "BBS form clear", Optional.of(new Vector4f(0F)), OptionalDouble.of(0D)))
                 {}
 
                 BBSRenderContext.render(this.children, encoder, framebuffer.getMainTexture().getTextureView(), framebuffer.getDepthTexture().getTextureView(), null);

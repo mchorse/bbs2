@@ -19,6 +19,7 @@ import org.joml.Matrix4fc;
 
 import java.nio.ByteBuffer;
 import java.nio.ByteOrder;
+import java.util.ArrayList;
 import java.util.Collections;
 import java.util.HashMap;
 import java.util.LinkedHashMap;
@@ -181,7 +182,7 @@ public final class BBSShader
 
     public RenderPipeline pipeline(DrawState state, List<VertexFormat> formats)
     {
-        return this.pipelines.computeIfAbsent(new PipelineKey(state, List.copyOf(formats)), key ->
+        return this.pipelines.computeIfAbsent(new PipelineKey(state, Collections.unmodifiableList(new ArrayList<>(formats))), key ->
         {
             RenderPipeline.Builder builder = RenderPipeline.builder().withLocation(this.id.withPath("pipeline/bbs/" + this.id.getPath() + "/" + this.pipelines.size())).withVertexShader(this.source).withFragmentShader(this.source).withPrimitiveTopology(state.topology()).withCull(state.cull()).withBindGroupLayout(this.layout).withColorTargetState(new ColorTargetState(state.blend(), state.colorFormat(), state.colorMask())).withDepthStencilState(state.depth());
 
@@ -192,7 +193,12 @@ public final class BBSShader
 
             for (int i = 0; i < key.formats().size(); i++)
             {
-                builder.withVertexBinding(i, key.formats().get(i));
+                VertexFormat format = key.formats().get(i);
+
+                if (format != null)
+                {
+                    builder.withVertexBinding(i, format);
+                }
             }
 
             return builder.build();

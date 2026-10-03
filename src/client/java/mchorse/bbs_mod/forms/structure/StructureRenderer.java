@@ -34,6 +34,7 @@ import net.minecraft.client.renderer.blockentity.BlockEntityRenderer;
 import net.minecraft.client.renderer.blockentity.state.BlockEntityRenderState;
 import net.minecraft.client.renderer.chunk.ChunkSectionLayer;
 import net.minecraft.client.renderer.state.level.CameraRenderState;
+import net.minecraft.client.renderer.texture.AbstractTexture;
 import net.minecraft.client.renderer.texture.TextureAtlas;
 import net.minecraft.client.resources.model.ModelManager;
 import net.minecraft.core.BlockPos;
@@ -140,7 +141,7 @@ public class StructureRenderer
             for (Map.Entry<Layer, BBSGeometry> entry : this.bakedLayers.entrySet())
             {
                 Layer layer = entry.getKey();
-                TextureAtlas atlas = Minecraft.getInstance().getAtlasManager().getAtlasOrThrow(layer.atlas());
+                AbstractTexture atlas = Minecraft.getInstance().getTextureManager().getTexture(layer.atlas());
 
                 render.setTexture("Sampler0", new TextureViewAndSampler(atlas.getTextureView(), RenderSystem.getSamplerCache().getClampToEdge(FilterMode.NEAREST, true)));
                 render.setBlend(target < 0 && layer.type().translucent() ? BlendFunction.TRANSLUCENT : null);

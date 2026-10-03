@@ -34,6 +34,7 @@ import net.minecraft.client.renderer.state.level.CameraRenderState;
 import net.minecraft.util.ProblemReporter;
 import net.minecraft.util.datafix.fixes.References;
 import net.minecraft.world.entity.EntitySpawnReason;
+import net.minecraft.world.entity.EntitySpawnRequest;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.item.component.SwingAnimation;
 import net.minecraft.world.level.storage.TagValueInput;
@@ -87,6 +88,17 @@ public class MobFormRenderer extends FormRenderer<MobForm> implements ITickable
     public float prevHandSwing;
     private float prevYawHead;
     private float prevPitch;
+
+    private static CompoundTag parseEntityData(String id, String nbt) throws CommandSyntaxException
+    {
+        CompoundTag compound = nbt.isBlank() ? new CompoundTag() : TagParser.parseCompoundFully(nbt).copy();
+        Identifier identifier = Identifier.parse(id);
+        boolean upgrade = !compound.isEmpty() || !BuiltInRegistries.ENTITY_TYPE.containsKey(identifier);
+
+        compound.putString("id", identifier.toString());
+
+        return upgrade ? MinecraftData.upgrade(compound, References.ENTITY) : compound;
+    }
 
     public static MobRig getRig(MobForm form)
     {
@@ -279,10 +291,10 @@ public class MobFormRenderer extends FormRenderer<MobForm> implements ITickable
 
         try
         {
-            CompoundTag compound = nbt.isBlank() ? new CompoundTag() : TagParser.parseCompoundFully(nbt);
-            Identifier identifier = Identifier.parse(id);
+            CompoundTag compound = parseEntityData(id, nbt);
+            Identifier identifier = Identifier.parse(compound.getStringOr("id", id));
             EntityType<?> type = BuiltInRegistries.ENTITY_TYPE.getOptional(identifier).orElse(null);
-            Entity entity = type == null ? null : type.create(world, EntitySpawnReason.LOAD);
+            Entity entity = type == null ? null : type.create(world, new EntitySpawnRequest(EntitySpawnReason.LOAD, true));
 
             if (entity == null && this.form.isPlayer())
             {
@@ -292,14 +304,14 @@ public class MobFormRenderer extends FormRenderer<MobForm> implements ITickable
 
             if (entity == null)
             {
-                throw new IllegalArgumentException("Unknown or unavailable entity type " + id);
+                throw new IllegalArgumentException("Unknown or unavailable entity type " + identifier);
             }
 
-            compound.putString("id", id);
+            entity.setId(-1);
 
             ProblemReporter.Collector problems = new ProblemReporter.Collector();
 
-            entity.load(TagValueInput.create(problems, entity.registryAccess(), MinecraftData.upgrade(compound, References.ENTITY)));
+            entity.load(TagValueInput.create(problems, entity.registryAccess(), compound));
 
             if (!problems.isEmpty())
             {
