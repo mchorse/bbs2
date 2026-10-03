@@ -221,7 +221,7 @@ public final class BBSShader
 
         public GpuBufferSlice upload(TransientMemory memory, long alignment)
         {
-            ByteBuffer upload = memory.allocateCpu(this.data.remaining(), alignment);
+            ByteBuffer upload = memory.allocateCpu(this.data.remaining(), 16L);
 
             upload.put(this.data()).flip();
 

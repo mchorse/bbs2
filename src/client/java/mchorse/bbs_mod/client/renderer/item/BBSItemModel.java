@@ -23,7 +23,7 @@ public final class BBSItemModel implements ItemModel
 
     public BBSItemModel(Matrix4fc transform)
     {
-        this.transform = new Matrix4f(transform).translate(-0.5F, -0.5F, -0.5F);
+        this.transform = new Matrix4f(transform);
     }
 
     @Override

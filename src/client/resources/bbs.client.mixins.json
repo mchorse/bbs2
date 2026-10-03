@@ -10,6 +10,7 @@
         "GameRendererMixin",
         "GameRendererAccessor",
         "GuiRendererAccessor",
+        "GuiItemAtlasMixin",
         "RenderTargetAccessor",
         "ShaderManagerMixin",
         "MouseMixin",

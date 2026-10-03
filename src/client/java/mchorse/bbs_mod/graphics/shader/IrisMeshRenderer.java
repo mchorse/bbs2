@@ -78,7 +78,7 @@ public final class IrisMeshRenderer
 
     private static GpuBufferSlice upload(TransientMemory memory, ByteBuffer source, int usage, long alignment)
     {
-        ByteBuffer buffer = memory.allocateCpu(source.remaining(), alignment);
+        ByteBuffer buffer = memory.allocateCpu(source.remaining(), Math.min(alignment, 16L));
 
         buffer.put(source).flip();
 

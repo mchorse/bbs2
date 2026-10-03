@@ -135,9 +135,14 @@ public class BBSResumableRenderPass implements RenderPass
     @Override
     public void pushConstants(ByteBuffer data)
     {
-        this.constants = ByteBuffer.allocate(data.remaining()).order(data.order());
+        if (this.constants == null || this.constants.capacity() < data.remaining())
+        {
+            this.constants = ByteBuffer.allocateDirect(data.remaining());
+        }
+
+        this.constants.clear().order(data.order());
         this.constants.put(data.duplicate()).flip();
-        this.delegate.pushConstants(data);
+        this.delegate.pushConstants(this.constants.duplicate());
     }
 
     @Override
