@@ -378,7 +378,7 @@ public class UIContext implements IViewportStack
 
     public void applyCursor()
     {
-        Window.setStandardCursor(this.cursorShape);
+        this.batcher.getContext().requestCursor(Window.getStandardCursor(this.cursorShape));
         this.updateTextInputFocus();
     }
 

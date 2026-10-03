@@ -188,14 +188,9 @@ public class Window
         }
     }
 
-    public static void setStandardCursor(int shape)
+    public static CursorType getStandardCursor(int shape)
     {
-        if (SDLMouse.SDL_GetWindowRelativeMouseMode(getWindow()))
-        {
-            return;
-        }
-
-        CursorType cursor = switch (shape)
+        return switch (shape)
         {
             case BBSInput.IBEAM_CURSOR -> CursorTypes.IBEAM;
             case BBSInput.CROSSHAIR_CURSOR -> CursorTypes.CROSSHAIR;
@@ -204,8 +199,16 @@ public class Window
             case BBSInput.VRESIZE_CURSOR -> CursorTypes.RESIZE_NS;
             default -> CursorTypes.ARROW;
         };
+    }
 
-        Minecraft.getInstance().getWindow().selectCursor(cursor);
+    public static void setStandardCursor(int shape)
+    {
+        if (SDLMouse.SDL_GetWindowRelativeMouseMode(getWindow()))
+        {
+            return;
+        }
+
+        Minecraft.getInstance().getWindow().selectCursor(getStandardCursor(shape));
     }
 
     public static void resetCursor()
