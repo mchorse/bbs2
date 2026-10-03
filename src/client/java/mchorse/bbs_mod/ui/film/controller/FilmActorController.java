@@ -213,11 +213,7 @@ public class FilmActorController
 
         this.puppet.setMovementInput(forward, sideways, jump, sneak, sprinting);
 
-        /* Snapshot the previous transform before ticking, exactly as
-         * ClientWorld.tickEntity() does. Calling tick() directly bypasses that,
-         * which would freeze prevX/Y/Z at spawn and make the actor jitter instead
-         * of translating (rotation is unaffected because it is mirrored live). */
-        this.puppet.setOldPosAndRot();
+        this.puppet.commonTick();
         this.puppet.tick();
 
         IEntity ghost = this.puppet.getEntity();
@@ -608,16 +604,12 @@ public class FilmActorController
             || options.keyJump.getDefaultKey() == utilKey;
     }
 
-    /**
-     * Drive the controlled actor's look (mouse-look mode) or stick/trigger variables from the
-     * frame's mouse delta. {@code lastMouse} is owned by the controller (shared with flight look).
-     */
-    public void updateControlLook(int x, int y, Vector2i lastMouse)
+    public void updateControlLook(float deltaX, float deltaY)
     {
         if (this.isMouseLookMode() && this.puppet != null)
         {
-            float cursorDeltaX = (x - lastMouse.x) / 2F;
-            float cursorDeltaY = (y - lastMouse.y) / 2F;
+            float cursorDeltaX = deltaX / 2F;
+            float cursorDeltaY = deltaY / 2F;
 
             /* Drive the puppet's look and live-mirror it onto the actor so the
              * rotation stays smooth between ticks */
@@ -633,8 +625,8 @@ public class FilmActorController
             /* Control sticks and triggers variables */
             float sensitivity = 100F;
 
-            float xx = (y - lastMouse.y) / sensitivity;
-            float yy = (x - lastMouse.x) / sensitivity;
+            float xx = deltaY / sensitivity;
+            float yy = deltaX / sensitivity;
 
             this.mouseStick.add(xx, yy);
             this.mouseStick.x = MathUtils.clamp(this.mouseStick.x, -1F, 1F);

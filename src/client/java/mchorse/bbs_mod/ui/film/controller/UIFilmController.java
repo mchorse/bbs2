@@ -40,10 +40,9 @@ import mchorse.bbs_mod.utils.colors.Colors;
 import mchorse.bbs_mod.utils.joml.Matrices;
 import mchorse.bbs_mod.client.BBSWorldRenderContext;
 import net.minecraft.client.Minecraft;
-import net.minecraft.client.MouseHandler;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.phys.HitResult;
-import org.joml.Vector2i;
+import org.joml.Vector2f;
 import org.joml.Vector3d;
 import org.joml.Vector3f;
 import mchorse.bbs_mod.graphics.window.BBSInput;
@@ -68,8 +67,7 @@ public class UIFilmController extends UIElement
 
     /* Actor control + in-editor recording (puppeteering, mouse-stick input, replay recording) */
     private final FilmActorController actorController = new FilmActorController(this);
-    /** Last raw mouse position; shared between actor-control look and cursor-locked flight look. */
-    private final Vector2i lastMouse = new Vector2i();
+    private final Vector2f mouseDelta = new Vector2f();
 
     /* Viewport picking + gizmo (stencil-based form/bone/replay picking, transform handles) */
     private final FilmViewportPicker picker = new FilmViewportPicker(this);
@@ -278,16 +276,14 @@ public class UIFilmController extends UIElement
         return context != null && !UIOverlay.has(context);
     }
 
-    /**
-     * Reconcile the mouse pointer with the current flight state. Entering camera/orbit
-     * flight hides the cursor for continuous mouse-look; leaving flight, switching POV,
-     * taking actor control, or opening an overlay restores it. This runs every frame, so
-     * it tracks all of those; it defers to actor control, which owns the pointer itself
-     * while something is being controlled.
-     */
     public void updateFlightCursorLock()
     {
         boolean locked = this.isCursorLockedFlight();
+
+        if (locked != this.cursorLockedFlight || this.actorController.isControlling())
+        {
+            this.toggleMousePointer(this.actorController.canControl() || locked);
+        }
 
         if (locked == this.cursorLockedFlight)
         {
@@ -295,11 +291,6 @@ public class UIFilmController extends UIElement
         }
 
         this.cursorLockedFlight = locked;
-
-        if (!this.actorController.isControlling())
-        {
-            this.toggleMousePointer(locked);
-        }
 
         if (locked)
         {
@@ -783,22 +774,19 @@ public class UIFilmController extends UIElement
             this.renderOrbitCenterMarker(context);
         }
 
-        MouseHandler mouse = Minecraft.getInstance().mouseHandler;
-        int x = (int) mouse.xpos();
-        int y = (int) mouse.ypos();
+        Window.consumeMouseDelta(this.mouseDelta);
 
         if (this.actorController.canControl())
         {
-            /* Puppet look or stick/trigger input; lastMouse is controller-owned (also feeds flight look) */
-            this.actorController.updateControlLook(x, y, this.lastMouse);
+            this.actorController.updateControlLook(this.mouseDelta.x, this.mouseDelta.y);
         }
         else if (this.isCursorLockedFlight())
         {
             if (this.flightLookPrimed)
             {
                 double scale = Minecraft.getInstance().getWindow().getGuiScale();
-                float dx = (float) ((x - this.lastMouse.x) / scale);
-                float dy = (float) ((y - this.lastMouse.y) / scale);
+                float dx = (float) (this.mouseDelta.x / scale);
+                float dy = (float) (this.mouseDelta.y / scale);
 
                 int button = -1;
 
@@ -817,8 +805,6 @@ public class UIFilmController extends UIElement
 
             this.flightLookPrimed = true;
         }
-
-        this.lastMouse.set(x, y);
     }
 
     private void renderOrbitCenterMarker(BBSWorldRenderContext context)

@@ -14,7 +14,13 @@ public class PuppetActorEntity extends ActorEntity
     }
 
     @Override
-    public boolean isEffectiveAi()
+    protected boolean isLocalClientAuthoritative()
+    {
+        return true;
+    }
+
+    @Override
+    public boolean isClientAuthoritative()
     {
         return true;
     }

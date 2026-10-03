@@ -9,6 +9,7 @@ import mchorse.bbs_mod.data.types.ListType;
 import mchorse.bbs_mod.data.types.MapType;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.input.InputQuirks;
+import org.joml.Vector2f;
 import org.lwjgl.sdl.SDLKeyboard;
 import org.lwjgl.sdl.SDLMouse;
 import org.lwjgl.system.MemoryStack;
@@ -141,7 +142,33 @@ public class Window
 
     public static void setCursorDisabled(boolean disabled)
     {
-        SDLMouse.SDL_SetWindowRelativeMouseMode(getWindow(), disabled);
+        long window = getWindow();
+
+        if (SDLMouse.SDL_GetWindowRelativeMouseMode(window) != disabled)
+        {
+            SDLMouse.SDL_SetWindowRelativeMouseMode(window, disabled);
+            SDLMouse.SDL_GetRelativeMouseState(null, null);
+        }
+    }
+
+    public static void consumeMouseDelta(Vector2f delta)
+    {
+        try (MemoryStack stack = MemoryStack.stackPush())
+        {
+            FloatBuffer x = stack.mallocFloat(1);
+            FloatBuffer y = stack.mallocFloat(1);
+
+            SDLMouse.SDL_GetRelativeMouseState(x, y);
+
+            if (Minecraft.getInstance().isWindowActive() && SDLMouse.SDL_GetWindowRelativeMouseMode(getWindow()))
+            {
+                delta.set(x.get(0), y.get(0));
+            }
+            else
+            {
+                delta.zero();
+            }
+        }
     }
 
     public static void setStandardCursor(int shape)
