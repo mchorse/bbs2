@@ -1,6 +1,5 @@
 package mchorse.bbs_mod.client.renderer;
 
-import mchorse.bbs_mod.client.BBSRendering;
 import com.mojang.blaze3d.vertex.PoseStack;
 import mchorse.bbs_mod.client.BBSWorldRendering;
 import mchorse.bbs_mod.client.renderer.entity.ActorEntityRenderer;
@@ -11,11 +10,10 @@ import mchorse.bbs_mod.utils.colors.Color;
 import net.minecraft.util.LightCoordsUtil;
 import net.minecraft.client.renderer.SubmitNodeCollector;
 import net.minecraft.client.renderer.blockentity.state.BlockEntityRenderState;
-import net.minecraft.client.renderer.entity.state.EntityRenderState;
+import net.minecraft.client.renderer.entity.EntityRenderDispatcher;
 import net.minecraft.client.renderer.feature.ModelFeatureRenderer;
 import net.minecraft.client.renderer.state.level.CameraRenderState;
 import net.minecraft.client.renderer.texture.OverlayTexture;
-import java.util.List;
 import mchorse.bbs_mod.BBSSettings;
 import mchorse.bbs_mod.blocks.entities.ModelBlockEntity;
 import mchorse.bbs_mod.blocks.entities.ModelProperties;
@@ -55,31 +53,19 @@ public class ModelBlockEntityRenderer implements BlockEntityRenderer<ModelBlockE
 
     public static void renderShadow(PoseStack matrices, float tickDelta, double x, double y, double z, float tx, float ty, float tz, float radius, float opacity)
     {
-        if (BBSRendering.isIrisShadowPass())
+        ActorEntityRenderer.State state = ActorEntityRenderer.shadowRenderer.extract(x, y, z, radius, opacity);
+
+        if (state.shadowPieces.isEmpty())
         {
             return;
         }
 
-        EntityRenderState state = ActorEntityRenderer.shadowRenderer.extract(x, y, z, radius, opacity);
-        List<EntityRenderState.ShadowPiece> pieces = List.copyOf(state.shadowPieces);
-        float shadowRadius = state.shadowRadius;
+        EntityRenderDispatcher dispatcher = Minecraft.getInstance().getEntityRenderDispatcher();
+        BBSRenderContext context = BBSRenderContext.current();
+        CameraRenderState camera = new CameraRenderState();
 
-        if (pieces.isEmpty())
-        {
-            return;
-        }
-
-        matrices.pushPose();
-
-        try
-        {
-            matrices.translate(tx, ty, tz);
-            BBSRenderContext.current().captureNative(matrices, (PoseStack pose, SubmitNodeCollector collector) -> collector.submitShadow(pose, shadowRadius, pieces), Color.white(), -1);
-        }
-        finally
-        {
-            matrices.popPose();
-        }
+        camera.orientation.setFromNormalized(context.getInverseViewRotation());
+        context.captureNative(matrices, (PoseStack pose, SubmitNodeCollector collector) -> dispatcher.submit(state, camera, tx, ty, tz, pose, collector), Color.white(), -1);
     }
 
     private static float getHeadYaw(float constraint, float yawDelta, float travel)

@@ -8,6 +8,7 @@ import net.minecraft.client.renderer.fog.FogData;
 import org.joml.Matrix3f;
 import org.joml.Matrix4f;
 import org.joml.Matrix4fc;
+import org.joml.Vector3f;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -47,6 +48,7 @@ public final class BBSScene
             FogData fog = camera.fogData;
 
             context.setInverseViewRotation(new Matrix3f(view).invert());
+            context.setLights(new Vector3f(0.2F, 1F, -0.7F).normalize().mulDirection(view), new Vector3f(-0.2F, 1F, 0.7F).normalize().mulDirection(view));
             context.setFog(Math.min(fog.environmentalStart, fog.renderDistanceStart), Math.min(fog.environmentalEnd, fog.renderDistanceEnd), fog.color, 0);
             extract.accept(stack);
 

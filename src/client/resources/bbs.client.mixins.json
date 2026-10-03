@@ -49,6 +49,7 @@
         "ClientWorldPropertiesMixin",
         "ClientPlayerEntityAccessor",
         "iris.IrisRenderingPipelineAccessor",
+        "iris.IrisRenderTargetsMixin",
         "iris.CustomUniformsBuilderMixin",
         "iris.CustomUniformsAccessor",
         "iris.JcppProcessorMixin",

@@ -1,13 +1,13 @@
 package mchorse.bbs_mod.client.renderer.entity;
 
+import mchorse.bbs_mod.BBSMod;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.renderer.entity.EntityRenderer;
 import net.minecraft.client.renderer.entity.EntityRendererProvider;
-import net.minecraft.client.renderer.entity.state.EntityRenderState;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.phys.Vec3;
 
-public final class BBSShadowRenderer extends EntityRenderer<Entity, EntityRenderState>
+public final class BBSShadowRenderer extends EntityRenderer<Entity, ActorEntityRenderer.State>
 {
     public BBSShadowRenderer(EntityRendererProvider.Context context)
     {
@@ -15,15 +15,20 @@ public final class BBSShadowRenderer extends EntityRenderer<Entity, EntityRender
     }
 
     @Override
-    public EntityRenderState createRenderState()
+    public ActorEntityRenderer.State createRenderState()
     {
-        return new EntityRenderState();
+        /* An empty actor routes shadows through the dispatcher and its mod hooks. */
+        ActorEntityRenderer.State state = new ActorEntityRenderer.State();
+
+        state.entityType = BBSMod.ACTOR_ENTITY;
+
+        return state;
     }
 
-    public EntityRenderState extract(double x, double y, double z, float radius, float opacity)
+    public ActorEntityRenderer.State extract(double x, double y, double z, float radius, float opacity)
     {
         Minecraft minecraft = Minecraft.getInstance();
-        EntityRenderState state = this.createRenderState();
+        ActorEntityRenderer.State state = this.createRenderState();
 
         state.x = x;
         state.y = y;

@@ -26,6 +26,7 @@ import net.minecraft.client.renderer.RenderPipelines;
 import net.minecraft.client.renderer.fog.FogRenderer;
 import net.minecraft.resources.Identifier;
 import net.minecraft.util.LightCoordsUtil;
+import org.joml.Matrix3f;
 import org.joml.Matrix4f;
 import org.joml.Vector2f;
 import org.joml.Vector3f;
@@ -60,7 +61,8 @@ public final class IrisMeshRenderer
 
         TransientMemory memory = encoder.transientMemory();
         VertexFormat format = IrisVertexFormats.ENTITY;
-        ByteBuffer vertices = vertices(mesh, unlit, structure);
+        Matrix4f modelView = RenderSystem.getModelViewMatrixCopy();
+        ByteBuffer vertices = vertices(mesh, unlit, structure, modelView);
         GpuBufferSlice vertexBuffer = upload(memory, vertices, GpuBuffer.USAGE_VERTEX, 4L);
         ByteBuffer indices = mesh.geometry.indices();
         GpuBufferSlice indexBuffer = indices == null ? null : upload(memory, indices, GpuBuffer.USAGE_INDEX, 4L);
@@ -73,7 +75,7 @@ public final class IrisMeshRenderer
 
         MeshData.DrawState state = new MeshData.DrawState(format, mesh.meshState.vertexCount(), mesh.meshState.indexCount(), mesh.meshState.primitiveTopology(), mesh.meshState.indexType());
 
-        return new BBSMesh.Prepared(RenderSystem.getCompiledPipeline(pipeline), vertexBuffer, indexBuffer, null, state, Map.copyOf(textures), null, mesh.first, mesh.count, uniforms(mesh, memory));
+        return new BBSMesh.Prepared(RenderSystem.getCompiledPipeline(pipeline), vertexBuffer, indexBuffer, null, state, Map.copyOf(textures), null, mesh.first, mesh.count, uniforms(mesh, memory, modelView));
     }
 
     private static GpuBufferSlice upload(TransientMemory memory, ByteBuffer source, int usage, long alignment)
@@ -85,11 +87,10 @@ public final class IrisMeshRenderer
         return memory.uploadGpu(buffer, alignment, usage);
     }
 
-    private static Map<String, GpuBufferSlice> uniforms(BBSMesh mesh, TransientMemory memory)
+    private static Map<String, GpuBufferSlice> uniforms(BBSMesh mesh, TransientMemory memory, Matrix4f modelView)
     {
         long alignment = RenderSystem.getDevice().getDeviceInfo().limits().minUniformOffsetAlignment();
         ByteBuffer data = mesh.parameters.data();
-        Matrix4f modelView = matrix(mesh, "ModelViewMat");
         Vector4f tint = new Vector4f(value(mesh, "ColorModulator", 0, 1F), value(mesh, "ColorModulator", 1, 1F), value(mesh, "ColorModulator", 2, 1F), value(mesh, "ColorModulator", 3, 1F));
         ByteBuffer dynamic = memory.allocateCpu(DynamicGpuData.TRANSFORM_UBO_SIZE, 16L).order(ByteOrder.nativeOrder());
 
@@ -136,7 +137,27 @@ public final class IrisMeshRenderer
         return new Matrix4f().set(values);
     }
 
-    static ByteBuffer vertices(BBSMesh mesh, boolean unlit, boolean structure)
+    private static Matrix3f normalMatrix(BBSMesh mesh)
+    {
+        Integer offset = mesh.shader.getUniformOffsets().get("NormalMat");
+
+        if (offset == null)
+        {
+            return matrix(mesh, "ModelViewMat").normal(new Matrix3f());
+        }
+
+        ByteBuffer data = mesh.parameters.data();
+        float[] values = new float[9];
+
+        for (int i = 0; i < values.length; i++)
+        {
+            values[i] = data.getFloat(offset + (i / 3 * 4 + i % 3) * 4);
+        }
+
+        return new Matrix3f().set(values);
+    }
+
+    static ByteBuffer vertices(BBSMesh mesh, boolean unlit, boolean structure, Matrix4f modelView)
     {
         VertexFormat format = IrisVertexFormats.ENTITY;
         int count = mesh.meshState.vertexCount();
@@ -151,6 +172,10 @@ public final class IrisMeshRenderer
         int overlay = format.getElement("UV1").offset();
         int lightmap = format.getElement("UV2").offset();
         int entity = format.getElement(IrisVertexFormats.ENTITY_ID_ATTRIBUTE).offset();
+        /* Iris derives its normal matrix from RenderSystem, not the per-draw uniforms. */
+        Matrix4f positionTransform = new Matrix4f(modelView).invert().mul(matrix(mesh, "ModelViewMat"));
+        Matrix3f normalTransform = new Matrix3f(modelView).transpose().mul(normalMatrix(mesh));
+        Vector3f point = new Vector3f();
         Vector3f direction = new Vector3f();
         boolean hasNormal = mesh.formats.stream().anyMatch((VertexFormat entry) -> entry.getElement("Normal") != null);
 
@@ -158,12 +183,10 @@ public final class IrisMeshRenderer
         {
             int offset = i * format.getVertexSize();
 
-            for (int j = 0; j < 3; j++)
-            {
-                output.putFloat(offset + position + j * 4, attribute(mesh, source, instance, i, "Position", j, 0F));
-            }
+            point.set(attribute(mesh, source, instance, i, "Position", 0, 0F), attribute(mesh, source, instance, i, "Position", 1, 0F), attribute(mesh, source, instance, i, "Position", 2, 0F)).mulPosition(positionTransform);
+            output.putFloat(offset + position, point.x).putFloat(offset + position + 4, point.y).putFloat(offset + position + 8, point.z);
 
-            direction.set(attribute(mesh, source, instance, i, "Normal", 0, 0F), attribute(mesh, source, instance, i, "Normal", 1, 1F), attribute(mesh, source, instance, i, "Normal", 2, 0F));
+            direction.set(attribute(mesh, source, instance, i, "Normal", 0, 0F), attribute(mesh, source, instance, i, "Normal", 1, 1F), attribute(mesh, source, instance, i, "Normal", 2, 0F)).mul(normalTransform);
 
             if (!direction.isFinite() || direction.lengthSquared() < 1E-8F) direction.set(0F, 1F, 0F);
             direction.normalize();
@@ -303,7 +326,7 @@ public final class IrisMeshRenderer
                 t.normalize();
 
                 vertices.putFloat(offset + mid, middle.x).putFloat(offset + mid + 4, middle.y);
-                vertices.put(offset + tangent, snorm(t.x)).put(offset + tangent + 1, snorm(t.y)).put(offset + tangent + 2, snorm(t.z)).put(offset + tangent + 3, snorm(new Vector3f(n).cross(t).dot(bitangent) < 0F ? -1F : 1F));
+                vertices.put(offset + tangent, snorm(t.x)).put(offset + tangent + 1, snorm(t.y)).put(offset + tangent + 2, snorm(t.z)).put(offset + tangent + 3, snorm(new Vector3f(t).cross(n).dot(bitangent) < 0F ? -1F : 1F));
             }
         }
     }
