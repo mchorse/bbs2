@@ -28,6 +28,7 @@ import java.util.OptionalDouble;
 public class Framebuffer implements AutoCloseable
 {
     private static final Map<GpuFormat, RenderPipeline> BLIT_PIPELINES = new EnumMap<>(GpuFormat.class);
+    private static final Map<GpuFormat, RenderPipeline> OPAQUE_BLIT_PIPELINES = new EnumMap<>(GpuFormat.class);
 
     public int id = -1;
     public final List<Texture> textures = new ArrayList<>();
@@ -39,14 +40,28 @@ public class Framebuffer implements AutoCloseable
 
     public static void blit(GpuTextureView source, GpuTextureView destination, FilterMode filter)
     {
+        blit(source, destination, filter, false);
+    }
+
+    public static void blitOpaque(GpuTextureView source, GpuTextureView destination, FilterMode filter)
+    {
+        blit(source, destination, filter, true);
+    }
+
+    private static void blit(GpuTextureView source, GpuTextureView destination, FilterMode filter, boolean opaque)
+    {
         if (source.texture() == destination.texture())
         {
             throw new IllegalArgumentException("Cannot blit a texture onto itself");
         }
 
-        RenderPipeline pipeline = BLIT_PIPELINES.computeIfAbsent(destination.texture().getFormat(), format -> RenderPipeline.builder().withLocation(Identifier.fromNamespaceAndPath("bbs", "pipeline/blit_" + format.ordinal())).withVertexShader("core/screenquad").withFragmentShader("core/blit_screen").withBindGroupLayout(BindGroupLayouts.IN_SAMPLER).withPrimitiveTopology(PrimitiveTopology.TRIANGLES).withCull(false).withDepthStencilState(Optional.empty()).withColorTargetState(new ColorTargetState(Optional.empty(), format, 15)).build());
+        Map<GpuFormat, RenderPipeline> pipelines = opaque ? OPAQUE_BLIT_PIPELINES : BLIT_PIPELINES;
+        int mask = opaque ? ColorTargetState.WRITE_COLOR : ColorTargetState.WRITE_ALL;
+        String name = opaque ? "pipeline/blit_opaque_" : "pipeline/blit_";
+        RenderPipeline pipeline = pipelines.computeIfAbsent(destination.texture().getFormat(), format -> RenderPipeline.builder().withLocation(Identifier.fromNamespaceAndPath("bbs", name + format.ordinal())).withVertexShader("core/screenquad").withFragmentShader("core/blit_screen").withBindGroupLayout(BindGroupLayouts.IN_SAMPLER).withPrimitiveTopology(PrimitiveTopology.TRIANGLES).withCull(false).withDepthStencilState(Optional.empty()).withColorTargetState(new ColorTargetState(Optional.empty(), format, mask)).build());
+        Optional<Vector4fc> clearColor = opaque ? Optional.of(new Vector4f(0F, 0F, 0F, 1F)) : Optional.empty();
 
-        try (RenderPass pass = RenderSystem.getDevice().createCommandEncoder().createRenderPass(() -> "BBS framebuffer blit", destination, Optional.empty()))
+        try (RenderPass pass = RenderSystem.getDevice().createCommandEncoder().createRenderPass(() -> "BBS framebuffer blit", destination, clearColor))
         {
             pass.setPipeline(RenderSystem.getCompiledPipeline(pipeline));
             pass.setUniform("InSampler", source, RenderSystem.getSamplerCache().getClampToEdge(filter));

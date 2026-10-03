@@ -437,7 +437,8 @@ public class BBSRendering
 
         Texture capture = getTexture();
 
-        Framebuffer.blit(target.getColorTextureView(), capture.getTextureView(), FilterMode.LINEAR);
+        /* Sky passes use alpha for brightness, not transparency of the completed world. */
+        Framebuffer.blitOpaque(target.getColorTextureView(), capture.getTextureView(), FilterMode.LINEAR);
 
         if (BBSModClient.getVideoRecorder().isRecording() && canRender)
         {
