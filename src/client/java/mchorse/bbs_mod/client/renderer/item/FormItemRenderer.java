@@ -13,6 +13,7 @@ import mchorse.bbs_mod.graphics.BBSRenderContext;
 import mchorse.bbs_mod.graphics.BBSScene;
 import mchorse.bbs_mod.graphics.BBSBounds;
 import mchorse.bbs_mod.ui.framework.elements.utils.StencilMap;
+import mchorse.bbs_mod.utils.MathUtils;
 import mchorse.bbs_mod.utils.MatrixStackUtils;
 import mchorse.bbs_mod.utils.pose.Transform;
 import net.minecraft.client.Minecraft;
@@ -41,6 +42,7 @@ public abstract class FormItemRenderer implements SpecialModelRenderer<FormItemR
 
         PoseStack pose = new PoseStack();
         Matrix4f view = new Matrix4f().scaling(1F, -1F, -1F);
+        Matrix4f flatItemLighting = new Matrix4f().rotationY(MathUtils.toRad(-22.5F)).rotateX(MathUtils.toRad(135F));
         BBSBounds bounds = new BBSBounds();
         Vector3f point = new Vector3f();
 
@@ -48,6 +50,7 @@ public abstract class FormItemRenderer implements SpecialModelRenderer<FormItemR
 
         try (BBSRenderContext context = new BBSRenderContext(new Matrix4f(), new Matrix4f(), GpuFormat.RGBA8_UNORM, true))
         {
+            context.setLights(new Vector3f(0.2F, 1F, -0.7F).normalize().mulDirection(flatItemLighting), new Vector3f(-0.2F, 1F, 0.7F).normalize().mulDirection(flatItemLighting));
             context.collectBounds((Vector3fc vertex) -> bounds.accept(point.set(vertex).mulPosition(view)));
             this.render(state, pose, LightCoordsUtil.FULL_BRIGHT, OverlayTexture.NO_OVERLAY);
 
