@@ -58,9 +58,7 @@ public class FakeBlockRenderView implements BlockAndTintGetter
 
         BlockState state = this.data.blocks.get(pos.immutable());
 
-        /* C&B blocks look solid but have an empty shape without a real BE.
-         * Neighbor cull and AO must see air or faces go missing / turn dark. */
-        if (state == null || ChiseledStructureMesher.isChiseled(state))
+        if (state == null)
         {
             return Blocks.AIR.defaultBlockState();
         }

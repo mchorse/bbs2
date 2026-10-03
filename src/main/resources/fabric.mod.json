@@ -59,8 +59,5 @@
         "minecraft": "~${minecraft_version}",
         "java": ">=25",
         "fabric-api": "*"
-    },
-    "suggests": {
-        "chiselsandbits": "*"
     }
 }

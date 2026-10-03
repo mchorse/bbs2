@@ -24,19 +24,6 @@ public class CommandMacros
 
         if (!file.exists())
         {
-            Macro gamerules = new Macro();
-            gamerules.preset = "gamerules";
-            gamerules.icon = "globe";
-            gamerules.commands = "gamerule doDaylightCycle false\ngamerule doWeatherCycle false\ngamerule doWardenSpawning false\ngamerule doMobSpawning false\ngamerule doTraderSpawning false\ngamerule randomTickSpeed 3";
-
-            Macro kill = new Macro();
-            kill.preset = "kill";
-            kill.icon = "skull";
-            kill.color = 0xff4444;
-            kill.commands = "kill @e[type=!player]";
-
-            this.save(List.of(gamerules, kill));
-
             return;
         }
 
@@ -49,13 +36,24 @@ public class CommandMacros
 
         for (BaseType entry : list)
         {
-            if (!(entry instanceof MapType map) || !map.has("commands", BaseType.TYPE_STRING))
+            if (!(entry instanceof MapType map))
+            {
+                throw new IOException("Invalid command macro");
+            }
+
+            String preset = map.getString("preset");
+
+            if (preset.equals("gamerules") || preset.equals("kill"))
+            {
+                continue;
+            }
+
+            if (!map.has("commands", BaseType.TYPE_STRING))
             {
                 throw new IOException("Invalid command macro");
             }
 
             Macro macro = new Macro();
-            macro.preset = map.getString("preset");
             macro.icon = map.getString("icon", "code");
             macro.color = map.getInt("color", DEFAULT_COLOR) & 0xffffff;
             macro.commands = map.getString("commands");
@@ -71,7 +69,6 @@ public class CommandMacros
         {
             MapType map = new MapType();
 
-            map.putString("preset", macro.preset);
             map.putString("icon", macro.icon);
             map.putInt("color", macro.color & 0xffffff);
             map.putString("commands", macro.commands);
@@ -87,7 +84,6 @@ public class CommandMacros
 
     public static class Macro
     {
-        public String preset = "";
         public String icon = "code";
         public int color = DEFAULT_COLOR;
         public String commands = "";

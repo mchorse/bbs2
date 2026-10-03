@@ -45,6 +45,7 @@ import net.minecraft.nbt.CompoundTag;
 import net.minecraft.resources.Identifier;
 import net.minecraft.util.LightCoordsUtil;
 import net.minecraft.world.level.biome.Biome;
+import net.minecraft.world.level.block.LeavesBlock;
 import net.minecraft.world.level.block.RenderShape;
 import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.state.BlockState;
@@ -148,7 +149,7 @@ public class StructureRenderer
 
                 if (target < 0)
                 {
-                    shader.getUniform("AlphaCutoff").set(layer.type() == ChunkSectionLayer.CUTOUT ? 0.1F : 0F);
+                    shader.getUniform("AlphaCutoff").set(layer.type() == ChunkSectionLayer.CUTOUT ? 0.5F : 0F);
                 }
 
                 render.capture(entry.getValue(), shader, matrices.last().pose(), matrices.last().normal());
@@ -188,7 +189,7 @@ public class StructureRenderer
                 BlockPos pos = entry.getKey();
                 BlockState block = this.data.blocks.get(pos);
 
-                if (block == null || ChiseledStructureMesher.isChiseled(block))
+                if (block == null)
                 {
                     continue;
                 }
@@ -278,6 +279,7 @@ public class StructureRenderer
         Minecraft minecraft = Minecraft.getInstance();
         ModelManager models = minecraft.getModelManager();
         ModelBlockRenderer renderer = new ModelBlockRenderer(true, true, minecraft.getBlockColors());
+        ModelBlockRenderer leavesRenderer = new ModelBlockRenderer(true, false, minecraft.getBlockColors());
         FluidRenderer fluids = new FluidRenderer(models.getFluidStateModelSet());
         Map<Layer, LayerBuilder> builders = new LinkedHashMap<>();
         PoseStack matrices = new PoseStack();
@@ -308,11 +310,6 @@ public class StructureRenderer
                 BlockPos pos = entry.getKey();
                 BlockState block = entry.getValue();
 
-                if (ChiseledStructureMesher.tryEmit(block, pos, this.data.blockEntities.get(pos), this.world, renderer, output))
-                {
-                    continue;
-                }
-
                 FluidState fluid = block.getFluidState();
 
                 if (!fluid.isEmpty())
@@ -332,7 +329,9 @@ public class StructureRenderer
 
                 if (block.getRenderShape() != RenderShape.INVISIBLE)
                 {
-                    renderer.tesselateBlock(output, pos.getX(), pos.getY(), pos.getZ(), this.world, pos, block, models.getBlockStateModelSet().get(block), block.getSeed(pos));
+                    ModelBlockRenderer blockRenderer = block.getBlock() instanceof LeavesBlock ? leavesRenderer : renderer;
+
+                    blockRenderer.tesselateBlock(output, pos.getX(), pos.getY(), pos.getZ(), this.world, pos, block, models.getBlockStateModelSet().get(block), block.getSeed(pos));
                 }
             }
 

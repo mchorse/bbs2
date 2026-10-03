@@ -17,6 +17,7 @@ import mchorse.bbs_mod.graphics.BBSRenderContext;
 import mchorse.bbs_mod.graphics.BBSTransparency;
 import net.minecraft.client.gui.navigation.ScreenRectangle;
 import org.joml.Matrix4fc;
+import org.joml.Matrix4fStack;
 
 import java.nio.ByteBuffer;
 import java.util.HashSet;
@@ -223,8 +224,13 @@ public final class BBSMesh implements BBSRenderCommand
         Prepared prepare(BBSMesh mesh, CommandEncoder encoder, Map<String, TextureViewAndSampler> samplers);
     }
 
-    public record Prepared(CompiledRenderPipeline pipeline, GpuBufferSlice vertices, GpuBufferSlice indices, GpuBufferSlice uniforms, MeshData.DrawState state, Map<String, TextureViewAndSampler> samplers, GpuBufferSlice instance, int first, int count, Map<String, GpuBufferSlice> nativeUniforms)
+    public record Prepared(CompiledRenderPipeline pipeline, GpuBufferSlice vertices, GpuBufferSlice indices, GpuBufferSlice uniforms, MeshData.DrawState state, Map<String, TextureViewAndSampler> samplers, GpuBufferSlice instance, int first, int count, Map<String, GpuBufferSlice> nativeUniforms, Matrix4fc modelView)
     {
+        public Prepared(CompiledRenderPipeline pipeline, GpuBufferSlice vertices, GpuBufferSlice indices, GpuBufferSlice uniforms, MeshData.DrawState state, Map<String, TextureViewAndSampler> samplers, GpuBufferSlice instance, int first, int count, Map<String, GpuBufferSlice> nativeUniforms)
+        {
+            this(pipeline, vertices, indices, uniforms, state, samplers, instance, first, count, nativeUniforms, null);
+        }
+
         public Prepared(CompiledRenderPipeline pipeline, GpuBufferSlice vertices, GpuBufferSlice indices, GpuBufferSlice uniforms, MeshData.DrawState state, Map<String, TextureViewAndSampler> samplers, GpuBufferSlice instance, int first, int count)
         {
             this(pipeline, vertices, indices, uniforms, state, samplers, instance, first, count, Map.of());
@@ -242,6 +248,30 @@ public final class BBSMesh implements BBSRenderCommand
                 return;
             }
 
+            Matrix4fStack modelView = this.modelView == null ? null : RenderSystem.getModelViewStack();
+
+            if (modelView != null)
+            {
+                /* Iris reads the normal and inverse matrices from RenderSystem at draw time. */
+                modelView.pushMatrix();
+                modelView.set(this.modelView);
+            }
+
+            try
+            {
+                this.draw(pass);
+            }
+            finally
+            {
+                if (modelView != null)
+                {
+                    modelView.popMatrix();
+                }
+            }
+        }
+
+        private void draw(RenderPass pass)
+        {
             pass.setPipeline(this.pipeline);
             pass.setVertexBuffer(0, this.vertices);
 

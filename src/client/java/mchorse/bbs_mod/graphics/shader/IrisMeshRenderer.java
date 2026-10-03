@@ -35,10 +35,15 @@ import org.joml.Vector4f;
 import java.nio.ByteBuffer;
 import java.nio.ByteOrder;
 import java.util.HashMap;
+import java.util.List;
 import java.util.Map;
 
 public final class IrisMeshRenderer
 {
+    private static final VertexFormat STRUCTURE_LIGHT = instanceFormat("UV2");
+    private static final VertexFormat STRUCTURE_FORMAT = vertexFormat(STRUCTURE_LIGHT);
+    private static final VertexFormat MODEL_INSTANCE = instanceFormat("Color", "UV1", "UV2");
+    private static final VertexFormat MODEL_FORMAT = vertexFormat(MODEL_INSTANCE);
     private static final Map<PipelineKey, RenderPipeline> PIPELINES = new HashMap<>();
 
     public static BBSMesh.Prepared prepare(BBSMesh mesh, CommandEncoder encoder, Map<String, TextureViewAndSampler> samplers)
@@ -60,13 +65,44 @@ public final class IrisMeshRenderer
         }
 
         TransientMemory memory = encoder.transientMemory();
-        VertexFormat format = IrisVertexFormats.ENTITY;
-        Matrix4f modelView = RenderSystem.getModelViewMatrixCopy();
-        ByteBuffer vertices = vertices(mesh, unlit, structure, modelView);
-        GpuBufferSlice vertexBuffer = upload(memory, vertices, GpuBuffer.USAGE_VERTEX, 4L);
-        ByteBuffer indices = mesh.geometry.indices();
-        GpuBufferSlice indexBuffer = indices == null ? null : upload(memory, indices, GpuBuffer.USAGE_INDEX, 4L);
-        PipelineKey key = new PipelineKey(mesh.drawState, unlit);
+        boolean cachedStructure = structure && mesh.instanceData == null;
+        boolean cachedModel = (model || unlit) && canCacheModel(mesh);
+        boolean cached = cachedStructure || cachedModel;
+        VertexFormat format = cachedStructure ? STRUCTURE_FORMAT : cachedModel ? MODEL_FORMAT : IrisVertexFormats.ENTITY;
+        VertexFormat instanceFormat = cachedStructure ? STRUCTURE_LIGHT : cachedModel ? MODEL_INSTANCE : null;
+        Matrix4f modelView = cached ? matrix(mesh, "ModelViewMat") : RenderSystem.getModelViewMatrixCopy();
+        GpuBufferSlice vertexBuffer;
+        GpuBufferSlice indexBuffer;
+        GpuBufferSlice instance = null;
+
+        if (cached)
+        {
+            BBSGeometry.Buffers buffers = (cachedStructure ? structureGeometry(mesh) : modelGeometry(mesh)).prepare(encoder);
+            ByteBuffer attributes = memory.allocateCpu(instanceFormat.getVertexSize(), 4L).order(ByteOrder.nativeOrder());
+
+            if (cachedStructure)
+            {
+                attributes.putInt(mesh.parameters.data().getInt(mesh.shader.getUniformOffsets().get("Light"))).flip();
+            }
+            else
+            {
+                modelInstance(mesh, unlit, attributes);
+            }
+
+            vertexBuffer = buffers.vertices();
+            indexBuffer = buffers.indices();
+            instance = memory.uploadGpu(attributes, 4L, GpuBuffer.USAGE_VERTEX);
+        }
+        else
+        {
+            ByteBuffer vertices = vertices(mesh, unlit, structure, modelView);
+            ByteBuffer indices = mesh.geometry.indices();
+
+            vertexBuffer = upload(memory, vertices, GpuBuffer.USAGE_VERTEX, 4L);
+            indexBuffer = indices == null ? null : upload(memory, indices, GpuBuffer.USAGE_INDEX, 4L);
+        }
+
+        PipelineKey key = new PipelineKey(mesh.drawState, unlit, format, instanceFormat);
         RenderPipeline pipeline = PIPELINES.computeIfAbsent(key, (PipelineKey entry) -> new MeshPipeline(entry, PIPELINES.size()));
         Map<String, TextureViewAndSampler> textures = new HashMap<>(samplers);
 
@@ -75,7 +111,98 @@ public final class IrisMeshRenderer
 
         MeshData.DrawState state = new MeshData.DrawState(format, mesh.meshState.vertexCount(), mesh.meshState.indexCount(), mesh.meshState.primitiveTopology(), mesh.meshState.indexType());
 
-        return new BBSMesh.Prepared(RenderSystem.getCompiledPipeline(pipeline), vertexBuffer, indexBuffer, null, state, Map.copyOf(textures), null, mesh.first, mesh.count, uniforms(mesh, memory, modelView));
+        return new BBSMesh.Prepared(RenderSystem.getCompiledPipeline(pipeline), vertexBuffer, indexBuffer, null, state, Map.copyOf(textures), instance, mesh.first, mesh.count, uniforms(mesh, memory, modelView), cached ? modelView : null);
+    }
+
+    private static VertexFormat instanceFormat(String... attributes)
+    {
+        VertexFormat.Builder builder = VertexFormat.builder(1);
+
+        for (String attribute : attributes)
+        {
+            builder.addAttribute(attribute, IrisVertexFormats.ENTITY.getElement(attribute).format());
+        }
+
+        return builder.build();
+    }
+
+    private static VertexFormat vertexFormat(VertexFormat instance)
+    {
+        VertexFormat format = IrisVertexFormats.ENTITY;
+        VertexFormat.Builder builder = VertexFormat.builder(0);
+        List<VertexFormatElement> elements = format.getElements();
+
+        for (int i = 0; i < elements.size(); i++)
+        {
+            VertexFormatElement element = elements.get(i);
+
+            if (instance.getElement(element.name()) == null)
+            {
+                int end = i + 1 < elements.size() ? elements.get(i + 1).offset() : format.getVertexSize();
+
+                builder.addAttribute(element.name(), element.offset(), end - element.offset(), element.format(), 1);
+            }
+        }
+
+        return builder.build();
+    }
+
+    static BBSGeometry structureGeometry(BBSMesh mesh)
+    {
+        return mesh.geometry.convert(STRUCTURE_FORMAT, () -> vertices(mesh, false, true, new Matrix4f(), new Matrix3f(), LightCoordsUtil.FULL_BRIGHT));
+    }
+
+    static boolean canCacheModel(BBSMesh mesh)
+    {
+        if (!mesh.geometry.isCached() || mesh.instanceData == null)
+        {
+            return false;
+        }
+
+        for (VertexFormatElement element : MODEL_INSTANCE.getElements())
+        {
+            if (mesh.meshState.format().getElement(element.name()) != null)
+            {
+                return false;
+            }
+        }
+
+        for (VertexFormatElement element : mesh.formats.get(1).getElements())
+        {
+            if (MODEL_INSTANCE.getElement(element.name()) == null)
+            {
+                return false;
+            }
+        }
+
+        return true;
+    }
+
+    static BBSGeometry modelGeometry(BBSMesh mesh)
+    {
+        return mesh.geometry.convert(MODEL_FORMAT, () -> vertices(mesh, false, false, new Matrix4f(), new Matrix3f(), LightCoordsUtil.FULL_BRIGHT));
+    }
+
+    static void modelInstance(BBSMesh mesh, boolean unlit, ByteBuffer output)
+    {
+        ByteBuffer instance = ByteBuffer.wrap(mesh.instanceData).order(ByteOrder.nativeOrder());
+
+        for (int i = 0; i < 4; i++)
+        {
+            output.put((byte) Math.clamp(Math.round(attribute(mesh, null, instance, 0, "Color", i, 1F) * 255F), 0, 255));
+        }
+
+        for (int i = 0; i < 2; i++)
+        {
+            output.putShort((short) attribute(mesh, null, instance, 0, "UV1", i, i == 0 ? 0F : 10F));
+        }
+
+        for (int i = 0; i < 2; i++)
+        {
+            output.putShort((short) (unlit ? 240F : attribute(mesh, null, instance, 0, "UV2", i, 240F)));
+        }
+
+        output.flip();
     }
 
     private static GpuBufferSlice upload(TransientMemory memory, ByteBuffer source, int usage, long alignment)
@@ -159,12 +286,20 @@ public final class IrisMeshRenderer
 
     static ByteBuffer vertices(BBSMesh mesh, boolean unlit, boolean structure, Matrix4f modelView)
     {
+        int light = structure ? mesh.parameters.data().getInt(mesh.shader.getUniformOffsets().get("Light")) : LightCoordsUtil.FULL_BRIGHT;
+        Matrix4f positionTransform = new Matrix4f(modelView).invert().mul(matrix(mesh, "ModelViewMat"));
+        Matrix3f normalTransform = new Matrix3f(modelView).transpose().mul(normalMatrix(mesh));
+
+        return vertices(mesh, unlit, structure, positionTransform, normalTransform, light);
+    }
+
+    private static ByteBuffer vertices(BBSMesh mesh, boolean unlit, boolean structure, Matrix4f positionTransform, Matrix3f normalTransform, int light)
+    {
         VertexFormat format = IrisVertexFormats.ENTITY;
         int count = mesh.meshState.vertexCount();
         ByteBuffer output = ByteBuffer.allocate(Math.multiplyExact(count, format.getVertexSize())).order(ByteOrder.nativeOrder());
         ByteBuffer source = mesh.geometry.vertices();
         ByteBuffer instance = mesh.instanceData == null ? null : ByteBuffer.wrap(mesh.instanceData).order(ByteOrder.nativeOrder());
-        int light = structure ? mesh.parameters.data().getInt(mesh.shader.getUniformOffsets().get("Light")) : LightCoordsUtil.FULL_BRIGHT;
         int position = format.getElement("Position").offset();
         int color = format.getElement("Color").offset();
         int normal = format.getElement("Normal").offset();
@@ -172,9 +307,6 @@ public final class IrisMeshRenderer
         int overlay = format.getElement("UV1").offset();
         int lightmap = format.getElement("UV2").offset();
         int entity = format.getElement(IrisVertexFormats.ENTITY_ID_ATTRIBUTE).offset();
-        /* Iris derives its normal matrix from RenderSystem, not the per-draw uniforms. */
-        Matrix4f positionTransform = new Matrix4f(modelView).invert().mul(matrix(mesh, "ModelViewMat"));
-        Matrix3f normalTransform = new Matrix3f(modelView).transpose().mul(normalMatrix(mesh));
         Vector3f point = new Vector3f();
         Vector3f direction = new Vector3f();
         boolean hasNormal = mesh.formats.stream().anyMatch((VertexFormat entry) -> entry.getElement("Normal") != null);
@@ -331,14 +463,14 @@ public final class IrisMeshRenderer
         }
     }
 
-    private record PipelineKey(BBSShader.DrawState state, boolean unlit)
+    private record PipelineKey(BBSShader.DrawState state, boolean unlit, VertexFormat format, VertexFormat instanceFormat)
     {}
 
     private static final class MeshPipeline extends RenderPipeline
     {
         private MeshPipeline(PipelineKey key, int index)
         {
-            super(Identifier.fromNamespaceAndPath("bbs", "pipeline/iris_mesh/" + index), RenderPipelines.ENTITY_TRANSLUCENT_CULL.getShaders(), RenderPipelines.ENTITY_TRANSLUCENT_CULL.getShaderDefines(), RenderPipelines.ENTITY_TRANSLUCENT_CULL.getBindGroupLayouts(), new ColorTargetState[] {new ColorTargetState(key.state().blend(), key.state().colorFormat(), key.state().colorMask())}, key.state().depth().orElse(null), RenderPipelines.ENTITY_TRANSLUCENT_CULL.getPolygonMode(), key.state().cull(), new VertexFormat[] {IrisVertexFormats.ENTITY}, key.state().topology(), 0, RenderPipelines.ENTITY_TRANSLUCENT_CULL.getSortKey());
+            super(Identifier.fromNamespaceAndPath("bbs", "pipeline/iris_mesh/" + index), RenderPipelines.ENTITY_TRANSLUCENT_CULL.getShaders(), RenderPipelines.ENTITY_TRANSLUCENT_CULL.getShaderDefines(), RenderPipelines.ENTITY_TRANSLUCENT_CULL.getBindGroupLayouts(), new ColorTargetState[] {new ColorTargetState(key.state().blend(), key.state().colorFormat(), key.state().colorMask())}, key.state().depth().orElse(null), RenderPipelines.ENTITY_TRANSLUCENT_CULL.getPolygonMode(), key.state().cull(), key.instanceFormat() == null ? new VertexFormat[] {key.format()} : new VertexFormat[] {key.format(), key.instanceFormat()}, key.state().topology(), 0, RenderPipelines.ENTITY_TRANSLUCENT_CULL.getSortKey());
 
             IrisPipelines.copyPipeline(RenderPipelines.ENTITY_TRANSLUCENT_CULL, this);
 

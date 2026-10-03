@@ -37,7 +37,6 @@ public class UICommandMacroOverlayPanel extends UIOverlayPanel
 
         if (macro != null)
         {
-            this.draft.preset = macro.preset;
             this.draft.icon = macro.icon;
             this.draft.color = macro.color;
             this.draft.commands = macro.commands;

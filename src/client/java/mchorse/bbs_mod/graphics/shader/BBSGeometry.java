@@ -24,8 +24,10 @@ import java.nio.ByteOrder;
 import java.util.Collections;
 import java.util.IdentityHashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
 import java.util.function.Consumer;
+import java.util.function.Supplier;
 
 public final class BBSGeometry implements AutoCloseable
 {
@@ -36,6 +38,7 @@ public final class BBSGeometry implements AutoCloseable
     private final MeshData.DrawState state;
     private final boolean cached;
     private CachedBuffers buffers;
+    private Map<VertexFormat, BBSGeometry> conversions;
     private boolean closed;
     private Vector3fc[] bounds;
 
@@ -152,6 +155,11 @@ public final class BBSGeometry implements AutoCloseable
         return this.state;
     }
 
+    boolean isCached()
+    {
+        return this.cached;
+    }
+
     ByteBuffer vertices()
     {
         return ByteBuffer.wrap(this.vertices).asReadOnlyBuffer().order(ByteOrder.nativeOrder());
@@ -160,6 +168,41 @@ public final class BBSGeometry implements AutoCloseable
     ByteBuffer indices()
     {
         return this.indices == null ? null : ByteBuffer.wrap(this.indices).asReadOnlyBuffer().order(ByteOrder.nativeOrder());
+    }
+
+    BBSGeometry convert(VertexFormat format, Supplier<ByteBuffer> converter)
+    {
+        if (this.conversions != null)
+        {
+            BBSGeometry geometry = this.conversions.get(format);
+
+            if (geometry != null)
+            {
+                return geometry;
+            }
+        }
+
+        ByteBuffer vertices = converter.get();
+
+        if (vertices.remaining() != Math.multiplyExact(this.state.vertexCount(), format.getVertexSize()))
+        {
+            throw new IllegalArgumentException("Converted vertices do not match the vertex format");
+        }
+
+        MeshData.DrawState state = new MeshData.DrawState(format, this.state.vertexCount(), this.state.indexCount(), this.state.primitiveTopology(), this.state.indexType());
+        BBSGeometry geometry = new BBSGeometry(copy(vertices), this.indices, state, this.cached && !this.closed);
+
+        if (this.cached && !this.closed)
+        {
+            if (this.conversions == null)
+            {
+                this.conversions = new IdentityHashMap<>();
+            }
+
+            this.conversions.put(format, geometry);
+        }
+
+        return geometry;
     }
 
     public void visitBounds(Matrix4fc transform, Consumer<Vector3fc> output)
@@ -256,6 +299,16 @@ public final class BBSGeometry implements AutoCloseable
         }
 
         this.closed = true;
+
+        if (this.conversions != null)
+        {
+            for (BBSGeometry geometry : this.conversions.values())
+            {
+                geometry.close();
+            }
+
+            this.conversions.clear();
+        }
 
         if (this.buffers != null && !this.buffers.closed)
         {

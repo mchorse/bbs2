@@ -27,6 +27,9 @@ import mchorse.bbs_mod.utils.Pair;
 import mchorse.bbs_mod.utils.StringUtils;
 import mchorse.bbs_mod.utils.resources.CDNAssetSyncService;
 import net.minecraft.client.Minecraft;
+import net.minecraft.world.level.gamerules.GameRule;
+import net.minecraft.world.level.gamerules.GameRules;
+
 import java.io.File;
 import java.io.IOException;
 import java.util.ArrayList;
@@ -191,33 +194,25 @@ public class UIUtilityOverlayPanel extends UIOverlayPanel
     {
         this.macroRow.removeAll();
 
+        List<String> gamerules = new ArrayList<>();
+
+        for (GameRule<Boolean> rule : List.of(GameRules.ADVANCE_TIME, GameRules.ADVANCE_WEATHER, GameRules.SPAWN_WARDENS, GameRules.SPAWN_MOBS, GameRules.SPAWN_WANDERING_TRADERS))
+        {
+            gamerules.add("gamerule " + rule.id() + " false");
+        }
+
+        gamerules.add("gamerule " + GameRules.RANDOM_TICK_SPEED.id() + " 3");
+        this.macroRow.add(this.createMacroButton(Icons.GLOBE, CommandMacros.DEFAULT_COLOR, UIKeys.UTILITY_MACROS_GAMERULES, gamerules));
+        this.macroRow.add(this.createMacroButton(Icons.SKULL, 0xff4444, UIKeys.UTILITY_MACROS_KILL, List.of("kill @e[type=!player]")));
+
         if (this.macros != null)
         {
             for (CommandMacros.Macro macro : this.macros.macros)
             {
-                UIIcon button = new UIIcon(Icons.ICONS.getOrDefault(macro.icon, Icons.CODE), (b) -> this.executeMacro(macro))
-                {
-                    @Override
-                    protected void renderSkin(UIContext context)
-                    {
-                        UIIcon.renderHighlight(context.batcher, this.area, Direction.BOTTOM, macro.color);
+                List<String> commands = macro.getCommands();
+                IKey label = IKey.constant(commands.isEmpty() ? "" : commands.getFirst());
+                UIIcon button = this.createMacroButton(Icons.ICONS.getOrDefault(macro.icon, Icons.CODE), macro.color, label, commands);
 
-                        super.renderSkin(context);
-                    }
-                };
-
-                IKey label = IKey.constant(macro.getCommands().isEmpty() ? "" : macro.getCommands().get(0));
-
-                if (macro.preset.equals("gamerules"))
-                {
-                    label = UIKeys.UTILITY_MACROS_GAMERULES;
-                }
-                else if (macro.preset.equals("kill"))
-                {
-                    label = UIKeys.UTILITY_MACROS_KILL;
-                }
-
-                button.tooltip(label);
                 button.context((menu) -> menu.action(Icons.EDIT, UIKeys.GENERAL_EDIT, () -> this.editMacro(macro)));
                 this.macroRow.add(button);
             }
@@ -226,6 +221,24 @@ public class UIUtilityOverlayPanel extends UIOverlayPanel
         UIIcon add = new UIIcon(Icons.ADD, (b) -> this.editMacro(null));
         add.tooltip(UIKeys.UTILITY_MACROS_ADD);
         this.macroRow.add(add);
+    }
+
+    private UIIcon createMacroButton(Icon icon, int color, IKey label, List<String> commands)
+    {
+        UIIcon button = new UIIcon(icon, (b) -> this.executeMacro(commands))
+        {
+            @Override
+            protected void renderSkin(UIContext context)
+            {
+                UIIcon.renderHighlight(context.batcher, this.area, Direction.BOTTOM, color);
+
+                super.renderSkin(context);
+            }
+        };
+
+        button.tooltip(label);
+
+        return button;
     }
 
     private void editMacro(CommandMacros.Macro original)
@@ -272,7 +285,7 @@ public class UIUtilityOverlayPanel extends UIOverlayPanel
         }));
     }
 
-    private void executeMacro(CommandMacros.Macro macro)
+    private void executeMacro(List<String> commands)
     {
         Minecraft client = Minecraft.getInstance();
 
@@ -281,7 +294,7 @@ public class UIUtilityOverlayPanel extends UIOverlayPanel
             return;
         }
 
-        for (String command : macro.getCommands())
+        for (String command : commands)
         {
             client.player.connection.sendCommand(command);
         }
