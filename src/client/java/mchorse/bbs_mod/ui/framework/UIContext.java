@@ -430,11 +430,13 @@ public class UIContext implements IViewportStack
     public void updateTextInputFocus()
     {
         TextInputManager manager = Minecraft.getInstance().textInputManager();
-        boolean acceptsText = UIScreen.getCurrentMenu() == this.menu && this.activeElement != null && this.activeElement.acceptsTextInput();
+
+        /* Type-to-search needs character events before a text field gains focus. */
+        boolean acceptsText = UIScreen.getCurrentMenu() == this.menu;
 
         manager.onTextInputFocusChange(this, acceptsText);
 
-        if (acceptsText && this.activeElement instanceof UIElement element)
+        if (acceptsText && this.activeElement instanceof UIElement element && this.activeElement.acceptsTextInput())
         {
             Area area = element.area;
 
