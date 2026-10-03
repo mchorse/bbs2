@@ -169,7 +169,7 @@ public final class BBSNativeDraw implements BBSRenderCommand
     @Override
     public BBSNativeDraw transform(Matrix4fc projection, Matrix4fc modelView)
     {
-        Environment environment = new Environment(new Matrix4f(projection).mul(this.environment.projection()), new Matrix4f(modelView).mul(this.environment.modelView()), this.environment.light0(), this.environment.light1(), this.environment.fogColor(), this.environment.fogStart(), this.environment.fogEnd(), this.environment.fogShape(), this.environment.inverseViewRotation());
+        Environment environment = new Environment(new Matrix4f(projection).mul(this.environment.projection()), new Matrix4f(modelView).mul(this.environment.modelView()), this.environment.light0(), this.environment.light1(), this.environment.fogColor(), this.environment.fogEnvironmentalStart(), this.environment.fogEnvironmentalEnd(), this.environment.fogRenderDistanceStart(), this.environment.fogRenderDistanceEnd(), this.environment.inverseViewRotation());
 
         return new BBSNativeDraw(this.pose, this.submit, environment, this.state, this.tint, this.target, this.settings);
     }
@@ -188,8 +188,12 @@ public final class BBSNativeDraw implements BBSRenderCommand
         GpuBufferSlice lights = RenderSystem.getShaderLights();
         Matrix4fStack modelView = RenderSystem.getModelViewStack();
 
+        /* Minecraft measures fog before applying the view rotation. */
+        Matrix4f view = new Matrix4f(this.environment.inverseViewRotation()).invert();
+        Matrix4f transform = new Matrix4f(this.environment.inverseViewRotation()).mul(this.environment.modelView());
+
         modelView.pushMatrix();
-        modelView.set(this.environment.modelView());
+        modelView.set(view);
         CURRENT.set(this);
 
         List<BBSRenderCommand> children;
@@ -197,13 +201,16 @@ public final class BBSNativeDraw implements BBSRenderCommand
         try (Scope scope = this.settings.scope() == null ? null : this.settings.scope().get())
         {
             this.activeScope = scope;
-            this.prepareUniforms(encoder);
+            this.prepareUniforms(encoder, view);
 
             PoseStack stack = new PoseStack();
             SubmitNodeStorage storage = new SubmitNodeStorage();
 
-            stack.last().set(this.pose);
-            try (BBSRenderContext context = new BBSRenderContext(this.environment.projection(), this.environment.modelView(), this.state.colorFormat(), this.state.depth().isPresent()))
+            stack.mulPose(transform);
+            stack.mulPose(this.pose.pose());
+            stack.last().normal().set(transform.normal(new Matrix3f()).mul(this.pose.normal()));
+
+            try (BBSRenderContext context = new BBSRenderContext(this.environment.projection(), view, this.state.colorFormat(), this.state.depth().isPresent()))
             {
                 context.setCull(this.state.cull());
                 context.setColorMask(this.state.colorMask());
@@ -211,7 +218,7 @@ public final class BBSNativeDraw implements BBSRenderCommand
                 context.setBlend(this.state.blend().orElse(null));
                 context.setColor(this.tint.r, this.tint.g, this.tint.b, this.tint.a);
                 context.setLights(this.environment.light0(), this.environment.light1());
-                context.setFog(this.environment.fogStart(), this.environment.fogEnd(), this.environment.fogColor(), this.environment.fogShape());
+                context.setFog(this.environment.fogEnvironmentalStart(), this.environment.fogEnvironmentalEnd(), this.environment.fogRenderDistanceStart(), this.environment.fogRenderDistanceEnd(), this.environment.fogColor());
 
                 if (this.state.depth().isPresent())
                 {
@@ -257,18 +264,15 @@ public final class BBSNativeDraw implements BBSRenderCommand
         BBSRenderContext.render(children, encoder, color, depth, scissor);
     }
 
-    private void prepareUniforms(CommandEncoder encoder)
+    private void prepareUniforms(CommandEncoder encoder, Matrix4fc modelView)
     {
         ByteBuffer projection = encoder.transientMemory().allocateCpu(RenderSystem.PROJECTION_MATRIX_UBO_SIZE, 16L);
         ByteBuffer lighting = encoder.transientMemory().allocateCpu(Lighting.UBO_SIZE, 16L);
         ByteBuffer fog = encoder.transientMemory().allocateCpu(FogRenderer.FOG_UBO_SIZE, 16L);
-        boolean spherical = this.environment.fogShape() == 0;
-        float start = this.environment.fogStart();
-        float end = this.environment.fogEnd();
 
         projection = Std140Builder.intoBuffer(projection).putMat4f(this.environment.projection()).get();
-        lighting = Std140Builder.intoBuffer(lighting).putVec3(this.environment.light0()).putVec3(this.environment.light1()).get();
-        fog = Std140Builder.intoBuffer(fog).putVec4(this.environment.fogColor()).putFloat(spherical ? start : Float.MAX_VALUE).putFloat(spherical ? end : Float.MAX_VALUE).putFloat(spherical ? Float.MAX_VALUE : start).putFloat(spherical ? Float.MAX_VALUE : end).putFloat(Float.MAX_VALUE).putFloat(Float.MAX_VALUE).get();
+        lighting = Std140Builder.intoBuffer(lighting).putVec3(new Vector3f(this.environment.light0()).mul(this.environment.inverseViewRotation())).putVec3(new Vector3f(this.environment.light1()).mul(this.environment.inverseViewRotation())).get();
+        fog = Std140Builder.intoBuffer(fog).putVec4(this.environment.fogColor()).putFloat(this.environment.fogEnvironmentalStart()).putFloat(this.environment.fogEnvironmentalEnd()).putFloat(this.environment.fogRenderDistanceStart()).putFloat(this.environment.fogRenderDistanceEnd()).putFloat(Float.MAX_VALUE).putFloat(Float.MAX_VALUE).get();
 
         RenderSystem.setProjectionMatrix(upload(encoder, projection), this.environment.projection().m33() == 0F ? ProjectionType.PERSPECTIVE : ProjectionType.ORTHOGRAPHIC);
         RenderSystem.setShaderLights(upload(encoder, lighting));
@@ -278,7 +282,7 @@ public final class BBSNativeDraw implements BBSRenderCommand
         {
             for (BBSShader shader : BBSNativePicker.all())
             {
-                shader.getUniform("ModelViewMat").set(this.environment.modelView());
+                shader.getUniform("ModelViewMat").set(modelView);
                 shader.getUniform("ProjMat").set(this.environment.projection());
                 shader.getUniform("Target").set(this.target);
                 this.pickerUniforms.put(shader, shader.snapshot().upload(encoder.transientMemory(), RenderSystem.getDevice().getDeviceInfo().limits().minUniformOffsetAlignment()));
@@ -374,11 +378,11 @@ public final class BBSNativeDraw implements BBSRenderCommand
         return PIPELINES.computeIfAbsent(new PipelineKey(source, color, depth, cull), key -> new NativePipeline(key, PIPELINES.size()));
     }
 
-    public record Environment(Matrix4fc projection, Matrix4fc modelView, Vector3fc light0, Vector3fc light1, Vector4fc fogColor, float fogStart, float fogEnd, int fogShape, Matrix3fc inverseViewRotation)
+    public record Environment(Matrix4fc projection, Matrix4fc modelView, Vector3fc light0, Vector3fc light1, Vector4fc fogColor, float fogEnvironmentalStart, float fogEnvironmentalEnd, float fogRenderDistanceStart, float fogRenderDistanceEnd, Matrix3fc inverseViewRotation)
     {
-        public Environment(Matrix4fc projection, Matrix4fc modelView, Vector3fc light0, Vector3fc light1, Vector4fc fogColor, float fogStart, float fogEnd, int fogShape)
+        public Environment(Matrix4fc projection, Matrix4fc modelView, Vector3fc light0, Vector3fc light1, Vector4fc fogColor, float fogEnvironmentalStart, float fogEnvironmentalEnd, float fogRenderDistanceStart, float fogRenderDistanceEnd)
         {
-            this(projection, modelView, light0, light1, fogColor, fogStart, fogEnd, fogShape, new Matrix3f());
+            this(projection, modelView, light0, light1, fogColor, fogEnvironmentalStart, fogEnvironmentalEnd, fogRenderDistanceStart, fogRenderDistanceEnd, new Matrix3f());
         }
 
         public Environment

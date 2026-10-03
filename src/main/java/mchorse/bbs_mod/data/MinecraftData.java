@@ -163,7 +163,7 @@ public class MinecraftData
 
     public static BaseType writeBlockState(BlockState state)
     {
-        return versioned(require(BlockState.CODEC.encodeStart(NbtOps.INSTANCE, state), "Cannot write block state " + state));
+        return versioned(require(BlockState.FULL_CODEC.encodeStart(NbtOps.INSTANCE, state), "Cannot write block state " + state));
     }
 
     private static BaseType versioned(Tag tag)

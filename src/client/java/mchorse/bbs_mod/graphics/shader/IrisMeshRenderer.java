@@ -90,7 +90,6 @@ public final class IrisMeshRenderer
     private static Map<String, GpuBufferSlice> uniforms(BBSMesh mesh, TransientMemory memory, Matrix4f modelView)
     {
         long alignment = RenderSystem.getDevice().getDeviceInfo().limits().minUniformOffsetAlignment();
-        ByteBuffer data = mesh.parameters.data();
         Vector4f tint = new Vector4f(value(mesh, "ColorModulator", 0, 1F), value(mesh, "ColorModulator", 1, 1F), value(mesh, "ColorModulator", 2, 1F), value(mesh, "ColorModulator", 3, 1F));
         ByteBuffer dynamic = memory.allocateCpu(DynamicGpuData.TRANSFORM_UBO_SIZE, 16L).order(ByteOrder.nativeOrder());
 
@@ -101,11 +100,12 @@ public final class IrisMeshRenderer
         Vector3f light0 = new Vector3f(value(mesh, "Light0_Direction", 0, 0.2F), value(mesh, "Light0_Direction", 1, 1F), value(mesh, "Light0_Direction", 2, -0.7F));
         Vector3f light1 = new Vector3f(value(mesh, "Light1_Direction", 0, -0.2F), value(mesh, "Light1_Direction", 1, 1F), value(mesh, "Light1_Direction", 2, 0.7F));
         ByteBuffer lighting = Std140Builder.intoBuffer(memory.allocateCpu(Lighting.UBO_SIZE, 16L).order(ByteOrder.nativeOrder())).putVec3(light0).putVec3(light1).get();
-        float start = value(mesh, "FogStart", 0, Float.MAX_VALUE);
-        float end = value(mesh, "FogEnd", 0, Float.MAX_VALUE);
-        boolean sphere = !mesh.shader.getUniformOffsets().containsKey("FogShape") || data.getInt(mesh.shader.getUniformOffsets().get("FogShape")) == 0;
+        float environmentalStart = value(mesh, "FogEnvironmentalStart", 0, Float.MAX_VALUE);
+        float environmentalEnd = value(mesh, "FogEnvironmentalEnd", 0, Float.MAX_VALUE);
+        float renderDistanceStart = value(mesh, "FogRenderDistanceStart", 0, Float.MAX_VALUE);
+        float renderDistanceEnd = value(mesh, "FogRenderDistanceEnd", 0, Float.MAX_VALUE);
         Vector4f fogColor = new Vector4f(value(mesh, "FogColor", 0, 0F), value(mesh, "FogColor", 1, 0F), value(mesh, "FogColor", 2, 0F), value(mesh, "FogColor", 3, 0F));
-        ByteBuffer fog = Std140Builder.intoBuffer(memory.allocateCpu(FogRenderer.FOG_UBO_SIZE, 16L).order(ByteOrder.nativeOrder())).putVec4(fogColor).putFloat(sphere ? start : Float.MAX_VALUE).putFloat(sphere ? end : Float.MAX_VALUE).putFloat(sphere ? Float.MAX_VALUE : start).putFloat(sphere ? Float.MAX_VALUE : end).putFloat(Float.MAX_VALUE).putFloat(Float.MAX_VALUE).get();
+        ByteBuffer fog = Std140Builder.intoBuffer(memory.allocateCpu(FogRenderer.FOG_UBO_SIZE, 16L).order(ByteOrder.nativeOrder())).putVec4(fogColor).putFloat(environmentalStart).putFloat(environmentalEnd).putFloat(renderDistanceStart).putFloat(renderDistanceEnd).putFloat(Float.MAX_VALUE).putFloat(Float.MAX_VALUE).get();
 
         return Map.of("DynamicTransforms", upload(memory, dynamic, GpuBuffer.USAGE_UNIFORM, alignment), "Projection", upload(memory, projection, GpuBuffer.USAGE_UNIFORM, alignment), "Lighting", upload(memory, lighting, GpuBuffer.USAGE_UNIFORM, alignment), "Fog", upload(memory, fog, GpuBuffer.USAGE_UNIFORM, alignment));
     }

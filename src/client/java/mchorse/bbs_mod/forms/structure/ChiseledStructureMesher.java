@@ -10,6 +10,7 @@ import java.util.stream.Stream;
 
 import net.fabricmc.api.EnvType;
 import net.fabricmc.api.Environment;
+import net.fabricmc.loader.api.FabricLoader;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.core.registries.BuiltInRegistries;
@@ -340,6 +341,11 @@ public final class ChiseledStructureMesher
 
     private static Method findGenerateQuads()
     {
+        if (!FabricLoader.getInstance().isModLoaded(MOD_ID))
+        {
+            return null;
+        }
+
         try
         {
             Class<?> information = Class.forName("mod.chiselsandbits.api.blockinformation.IBlockInformation");
@@ -368,6 +374,11 @@ public final class ChiseledStructureMesher
 
     private static Method apiMethod(String className, String name, Class<?>... parameters)
     {
+        if (!FabricLoader.getInstance().isModLoaded(MOD_ID))
+        {
+            return null;
+        }
+
         try
         {
             Method method = Class.forName(className).getMethod(name, parameters);

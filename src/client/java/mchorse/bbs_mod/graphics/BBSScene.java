@@ -49,7 +49,7 @@ public final class BBSScene
 
             context.setInverseViewRotation(new Matrix3f(view).invert());
             context.setLights(new Vector3f(0.2F, 1F, -0.7F).normalize().mulDirection(view), new Vector3f(-0.2F, 1F, 0.7F).normalize().mulDirection(view));
-            context.setFog(Math.min(fog.environmentalStart, fog.renderDistanceStart), Math.min(fog.environmentalEnd, fog.renderDistanceEnd), fog.color, 0);
+            context.setFog(fog.environmentalStart, fog.environmentalEnd, fog.renderDistanceStart, fog.renderDistanceEnd, fog.color);
             extract.accept(stack);
 
             return new BBSScene(context.snapshot(), projection, origin);

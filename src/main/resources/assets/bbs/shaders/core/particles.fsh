@@ -5,7 +5,7 @@
 
 uniform sampler2D Sampler0;
 
-layout(location = 0) in float vertexDistance;
+layout(location = 0) in vec2 vertexDistance;
 layout(location = 1) in vec2 texCoord0;
 layout(location = 2) in vec4 vertexColor;
 #include <bbs:transparency.glsl>
@@ -19,5 +19,5 @@ void main()
         discard;
     }
 
-    bbs_write_color(bbs_linear_fog(color, vertexDistance, FogStart, FogEnd, FogColor));
+    bbs_write_color(bbs_apply_fog(color, vertexDistance, FogEnvironmentalStart, FogEnvironmentalEnd, FogRenderDistanceStart, FogRenderDistanceEnd, FogColor));
 }

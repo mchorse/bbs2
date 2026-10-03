@@ -17,7 +17,7 @@ uniform sampler2D Sampler2;
 
 
 
-layout(location = 0) out float vertexDistance;
+layout(location = 0) out vec2 vertexDistance;
 layout(location = 1) out vec4 vertexColor;
 layout(location = 2) out vec4 lightMapColor;
 layout(location = 3) out vec4 overlayColor;
@@ -28,7 +28,7 @@ void main()
 {
     gl_Position = ProjMat * ModelViewMat * vec4(Position, 1.0);
 
-    vertexDistance = bbs_fog_distance(ModelViewMat, IViewRotMat * Position, FogShape);
+    vertexDistance = bbs_fog_distance(ModelViewMat, IViewRotMat, Position);
     vec3 fixNormal = normalize(NormalMat * Normal);
     vertexColor = bbs_mix_light(Light0_Direction, Light1_Direction, fixNormal, Color);
     lightMapColor = texelFetch(Sampler2, UV2 / 16, 0);

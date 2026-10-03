@@ -15,6 +15,7 @@
         "ShaderManagerMixin",
         "MouseMixin",
         "PlayerEntityRendererMixin",
+        "InventoryScreenMixin",
         "FirstPersonRendererMixin",
         "FirstPersonGameRendererMixin",
         "RenderTickCounterMixin",

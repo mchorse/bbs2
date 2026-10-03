@@ -217,12 +217,13 @@ public final class BBSRenderContext implements AutoCloseable
         this.state.light1.set(second);
     }
 
-    public void setFog(float start, float end, Vector4fc color, int shape)
+    public void setFog(float environmentalStart, float environmentalEnd, float renderDistanceStart, float renderDistanceEnd, Vector4fc color)
     {
-        this.state.fogStart = start;
-        this.state.fogEnd = end;
+        this.state.fogEnvironmentalStart = environmentalStart;
+        this.state.fogEnvironmentalEnd = environmentalEnd;
+        this.state.fogRenderDistanceStart = renderDistanceStart;
+        this.state.fogRenderDistanceEnd = renderDistanceEnd;
         this.state.fogColor.set(color);
-        this.state.fogShape = shape;
     }
 
     public void setCull(boolean cull)
@@ -403,14 +404,16 @@ public final class BBSRenderContext implements AutoCloseable
         if (uniform != null) uniform.set(this.state.light0);
         uniform = shader.getUniform("Light1_Direction");
         if (uniform != null) uniform.set(this.state.light1);
-        uniform = shader.getUniform("FogStart");
-        if (uniform != null) uniform.set(this.state.fogStart);
-        uniform = shader.getUniform("FogEnd");
-        if (uniform != null) uniform.set(this.state.fogEnd);
+        uniform = shader.getUniform("FogEnvironmentalStart");
+        if (uniform != null) uniform.set(this.state.fogEnvironmentalStart);
+        uniform = shader.getUniform("FogEnvironmentalEnd");
+        if (uniform != null) uniform.set(this.state.fogEnvironmentalEnd);
+        uniform = shader.getUniform("FogRenderDistanceStart");
+        if (uniform != null) uniform.set(this.state.fogRenderDistanceStart);
+        uniform = shader.getUniform("FogRenderDistanceEnd");
+        if (uniform != null) uniform.set(this.state.fogRenderDistanceEnd);
         uniform = shader.getUniform("FogColor");
         if (uniform != null) uniform.set(this.state.fogColor);
-        uniform = shader.getUniform("FogShape");
-        if (uniform != null) uniform.set(this.state.fogShape);
     }
 
     public void captureNative(PoseStack pose, BiConsumer<PoseStack, SubmitNodeCollector> submit, Color tint, int target)
@@ -448,7 +451,7 @@ public final class BBSRenderContext implements AutoCloseable
         }
 
         Color color = new Color(tint.r * this.state.color.x, tint.g * this.state.color.y, tint.b * this.state.color.z, tint.a * this.state.color.w);
-        BBSNativeDraw.Environment environment = new BBSNativeDraw.Environment(new Matrix4f(this.state.projectionTransform).mul(this.state.projection), this.modelView.last().pose(), this.state.light0, this.state.light1, this.state.fogColor, this.state.fogStart, this.state.fogEnd, this.state.fogShape, this.state.inverseViewRotation);
+        BBSNativeDraw.Environment environment = new BBSNativeDraw.Environment(new Matrix4f(this.state.projectionTransform).mul(this.state.projection), this.modelView.last().pose(), this.state.light0, this.state.light1, this.state.fogColor, this.state.fogEnvironmentalStart, this.state.fogEnvironmentalEnd, this.state.fogRenderDistanceStart, this.state.fogRenderDistanceEnd, this.state.inverseViewRotation);
 
         this.meshes.add(new BBSNativeDraw(pose.last(), submit, environment, this.drawState(PrimitiveTopology.TRIANGLES), color, target, settings));
     }
@@ -567,9 +570,10 @@ public final class BBSRenderContext implements AutoCloseable
         private boolean depthWrite = true;
         private boolean cull = true;
         private int colorMask = 15;
-        private float fogStart;
-        private float fogEnd = Float.MAX_VALUE;
-        private int fogShape;
+        private float fogEnvironmentalStart = Float.MAX_VALUE;
+        private float fogEnvironmentalEnd = Float.MAX_VALUE;
+        private float fogRenderDistanceStart = Float.MAX_VALUE;
+        private float fogRenderDistanceEnd = Float.MAX_VALUE;
 
         private State()
         {}
@@ -591,9 +595,10 @@ public final class BBSRenderContext implements AutoCloseable
             this.depthWrite = state.depthWrite;
             this.cull = state.cull;
             this.colorMask = state.colorMask;
-            this.fogStart = state.fogStart;
-            this.fogEnd = state.fogEnd;
-            this.fogShape = state.fogShape;
+            this.fogEnvironmentalStart = state.fogEnvironmentalStart;
+            this.fogEnvironmentalEnd = state.fogEnvironmentalEnd;
+            this.fogRenderDistanceStart = state.fogRenderDistanceStart;
+            this.fogRenderDistanceEnd = state.fogRenderDistanceEnd;
         }
     }
 }

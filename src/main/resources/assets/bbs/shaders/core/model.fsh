@@ -6,7 +6,7 @@
 
 uniform sampler2D Sampler0;
 
-layout(location = 0) in float vertexDistance;
+layout(location = 0) in vec2 vertexDistance;
 layout(location = 1) in vec4 vertexColor;
 layout(location = 2) in vec4 lightMapColor;
 layout(location = 3) in vec4 overlayColor;
@@ -32,5 +32,5 @@ void main()
     color.rgb = mix(overlayColor.rgb, color.rgb, overlayColor.a);
     color *= lightMapColor;
 
-    bbs_write_color(bbs_linear_fog(color, vertexDistance, FogStart, FogEnd, FogColor));
+    bbs_write_color(bbs_apply_fog(color, vertexDistance, FogEnvironmentalStart, FogEnvironmentalEnd, FogRenderDistanceStart, FogRenderDistanceEnd, FogColor));
 }

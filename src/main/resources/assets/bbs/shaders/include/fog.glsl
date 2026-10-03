@@ -1,24 +1,29 @@
-float bbs_fog_distance(mat4 modelView, vec3 position, int shape)
+vec2 bbs_fog_distance(mat4 modelView, mat3 inverseViewRotation, vec3 position)
 {
-    if (shape == 0)
-    {
-        return length((modelView * vec4(position, 1.0)).xyz);
-    }
+    vec3 offset = inverseViewRotation * (modelView * vec4(position, 1.0)).xyz;
 
-    float horizontal = length((modelView * vec4(position.x, 0.0, position.z, 1.0)).xyz);
-    float vertical = length((modelView * vec4(0.0, position.y, 0.0, 1.0)).xyz);
-
-    return max(horizontal, vertical);
+    return vec2(length(offset), max(length(offset.xz), abs(offset.y)));
 }
 
-vec4 bbs_linear_fog(vec4 color, float distance, float start, float end, vec4 fogColor)
+float bbs_linear_fog_value(float distance, float start, float end)
 {
     if (distance <= start)
     {
-        return color;
+        return 0.0;
+    }
+    else if (distance >= end)
+    {
+        return 1.0;
     }
 
-    float factor = distance < end ? smoothstep(start, end, distance) : 1.0;
+    return (distance - start) / (end - start);
+}
+
+vec4 bbs_apply_fog(vec4 color, vec2 distance, float environmentalStart, float environmentalEnd, float renderDistanceStart, float renderDistanceEnd, vec4 fogColor)
+{
+    float environmental = bbs_linear_fog_value(distance.x, environmentalStart, environmentalEnd);
+    float renderDistance = bbs_linear_fog_value(distance.y, renderDistanceStart, renderDistanceEnd);
+    float factor = max(environmental, renderDistance);
 
     return vec4(mix(color.rgb, fogColor.rgb, factor * fogColor.a), color.a);
 }

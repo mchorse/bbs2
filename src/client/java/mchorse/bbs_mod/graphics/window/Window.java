@@ -3,6 +3,7 @@ package mchorse.bbs_mod.graphics.window;
 import com.mojang.blaze3d.platform.InputConstants;
 import com.mojang.blaze3d.platform.cursor.CursorType;
 import com.mojang.blaze3d.platform.cursor.CursorTypes;
+import mchorse.bbs_mod.data.DataParser;
 import mchorse.bbs_mod.data.DataToString;
 import mchorse.bbs_mod.data.types.BaseType;
 import mchorse.bbs_mod.data.types.ListType;
@@ -78,7 +79,9 @@ public class Window
 
     public static MapType getClipboardMap()
     {
-        return DataToString.mapFromString(getClipboard());
+        BaseType data = parseClipboard(getClipboard());
+
+        return data instanceof MapType map ? map : null;
     }
 
     /**
@@ -86,14 +89,28 @@ public class Window
      */
     public static MapType getClipboardMap(String verificationKey)
     {
-        MapType data = DataToString.mapFromString(getClipboard());
+        MapType data = getClipboardMap();
 
         return data != null && data.getBool(verificationKey) ? data : null;
     }
 
     public static ListType getClipboardList()
     {
-        return DataToString.listFromString(getClipboard());
+        BaseType data = parseClipboard(getClipboard());
+
+        return data instanceof ListType list ? list : null;
+    }
+
+    private static BaseType parseClipboard(String text)
+    {
+        try
+        {
+            return text == null ? null : DataParser.parse(text);
+        }
+        catch (RuntimeException e)
+        {
+            return null;
+        }
     }
 
     public static void setClipboard(String string)
