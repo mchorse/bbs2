@@ -16,6 +16,7 @@ import org.lwjgl.system.MemoryUtil;
 import sun.misc.Unsafe;
 
 import java.io.File;
+import java.io.FileOutputStream;
 import java.io.FilterOutputStream;
 import java.io.IOException;
 import java.io.OutputStream;
@@ -189,7 +190,8 @@ public class VideoRecorder
                 }
             }
 
-            this.channel = Channels.newChannel(os);
+            /* Java 25 process pipes subclass FileOutputStream, so Channels.newChannel would copy frames through an 8 KB array. */
+            this.channel = os instanceof FileOutputStream stream ? stream.getChannel() : Channels.newChannel(os);
             this.recording = true;
 
             UIUtils.playClick(2F);

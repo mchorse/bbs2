@@ -29,6 +29,7 @@ import java.util.Set;
 public final class BBSMesh implements BBSRenderCommand
 {
     private static Adapter adapter;
+    private static int modelViewOverrides;
 
     final BBSGeometry geometry;
     final List<VertexFormat> formats;
@@ -44,6 +45,11 @@ public final class BBSMesh implements BBSRenderCommand
     public static void setAdapter(Adapter adapter)
     {
         BBSMesh.adapter = adapter;
+    }
+
+    public static boolean hasModelViewOverride()
+    {
+        return modelViewOverrides > 0;
     }
 
     public BBSMesh(MeshData mesh, BBSShader shader, BBSShader.DrawState drawState, Map<String, TextureViewAndSampler> samplers)
@@ -255,6 +261,7 @@ public final class BBSMesh implements BBSRenderCommand
                 /* Iris reads the normal and inverse matrices from RenderSystem at draw time. */
                 modelView.pushMatrix();
                 modelView.set(this.modelView);
+                modelViewOverrides++;
             }
 
             try
@@ -266,6 +273,7 @@ public final class BBSMesh implements BBSRenderCommand
                 if (modelView != null)
                 {
                     modelView.popMatrix();
+                    modelViewOverrides--;
                 }
             }
         }

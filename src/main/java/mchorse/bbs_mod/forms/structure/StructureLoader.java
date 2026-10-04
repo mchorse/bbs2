@@ -5,6 +5,7 @@ import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.NbtAccounter;
 import net.minecraft.nbt.NbtIo;
 import net.minecraft.resources.Identifier;
+import net.minecraft.world.level.levelgen.structure.templatesystem.StructureTemplateManager;
 import java.io.File;
 import java.io.InputStream;
 import java.util.ArrayList;
@@ -213,6 +214,13 @@ public final class StructureLoader
             id = Identifier.fromNamespaceAndPath(DEFAULT_NAMESPACE, name);
         }
 
+        File generated = new File(worldRoot, "generated/" + id.getNamespace() + "/" + StructureTemplateManager.STRUCTURE_DIRECTORY_NAME + "/" + id.getPath() + ".nbt");
+
+        if (generated.isFile())
+        {
+            return generated;
+        }
+
         return new File(worldRoot, "generated/" + id.getNamespace() + "/structures/" + id.getPath() + ".nbt");
     }
 
@@ -227,11 +235,10 @@ public final class StructureLoader
 
         for (File namespace : namespaces)
         {
-            File folder = new File(namespace, "structures");
-
-            if (namespace.isDirectory() && folder.isDirectory())
+            if (namespace.isDirectory())
             {
-                collectTemplates(names, folder, namespace.getName(), "");
+                collectTemplates(names, new File(namespace, StructureTemplateManager.STRUCTURE_DIRECTORY_NAME), namespace.getName(), "");
+                collectTemplates(names, new File(namespace, "structures"), namespace.getName(), "");
             }
         }
     }
