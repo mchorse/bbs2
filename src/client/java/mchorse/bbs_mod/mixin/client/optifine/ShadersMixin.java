@@ -3,6 +3,7 @@ package mchorse.bbs_mod.mixin.client.optifine;
 import mchorse.bbs_mod.BBSModClient;
 import mchorse.bbs_mod.BBSSettings;
 import mchorse.bbs_mod.client.BBSRendering;
+import mchorse.bbs_mod.forms.structure.StructureManager;
 import mchorse.bbs_mod.utils.optifine.OptifineUtils;
 import mchorse.bbs_mod.utils.optifine.ShaderCurves;
 import org.lwjgl.opengl.GL11;
@@ -27,6 +28,18 @@ public class ShadersMixin
     private static void bbs$reset(CallbackInfo info)
     {
         OptifineUtils.resetUniforms();
+    }
+
+    @Inject(method = {"loadShaderPack", "init"}, at = @At("RETURN"), require = 0)
+    private static void bbs$invalidateStructures(CallbackInfo info)
+    {
+        /* Shader compilation sets AO after loadShaderPack has returned. */
+        StructureManager structures = BBSModClient.getStructures();
+
+        if (structures != null)
+        {
+            structures.invalidateMeshes();
+        }
     }
 
     @ModifyArg(method = {"createVertShader", "createGeomShader", "createFragShader"}, at = @At(value = "INVOKE", target = "Lorg/lwjgl/opengl/ARBShaderObjects;glShaderSourceARB(ILjava/lang/CharSequence;)V"), index = 1, require = 0)

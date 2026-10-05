@@ -532,6 +532,7 @@ public class BBSModClient
             reloadLanguage(getLanguageKey());
             sounds.deleteSounds();
             CoreShaderOpacity.requestReload();
+            structures.invalidateMeshes();
         });
 
         /* Network */

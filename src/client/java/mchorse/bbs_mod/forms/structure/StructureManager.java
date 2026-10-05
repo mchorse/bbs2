@@ -62,6 +62,14 @@ public class StructureManager
         this.delete();
     }
 
+    public void invalidateMeshes()
+    {
+        for (StructureRenderer renderer : this.structures.values())
+        {
+            renderer.invalidateMeshes();
+        }
+    }
+
     public void delete()
     {
         for (StructureRenderer renderer : this.structures.values())

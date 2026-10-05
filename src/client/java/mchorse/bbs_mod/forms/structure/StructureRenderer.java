@@ -253,6 +253,11 @@ public class StructureRenderer
         }
     }
 
+    public void invalidateMeshes()
+    {
+        this.baked = false;
+    }
+
     public void delete()
     {
         this.deleteBaked();
