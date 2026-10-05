@@ -1,7 +1,5 @@
 package mchorse.bbs_mod.ui.forms.editors.utils;
 
-import org.lwjgl.opengl.GL11;
-
 import net.minecraft.client.renderer.GlStateManager;
 import mchorse.bbs_mod.graphics.RenderSystem;
 import mchorse.bbs_mod.BBSSettings;
@@ -26,7 +24,6 @@ import mchorse.bbs_mod.ui.utils.StencilFormFramebuffer;
 import mchorse.bbs_mod.utils.MatrixStackUtils;
 import mchorse.bbs_mod.utils.Pair;
 import mchorse.bbs_mod.utils.colors.Colors;
-import net.minecraft.client.Minecraft;
 import mchorse.bbs_mod.graphics.shaders.Uniform;
 import mchorse.bbs_mod.graphics.shaders.ShaderProgram;
 import mchorse.bbs_mod.graphics.LightmapTextureManager;
@@ -185,39 +182,36 @@ public class UIPickableFormRenderer extends UIFormRenderer implements GizmoViewp
 
         if (this.area.isInside(context))
         {
-            GL11.glDisable(GL11.GL_SCISSOR_TEST);
-
+            context.batcher.flush();
             this.stencilMap.setup();
-            this.stencil.apply();
-
-            FormUtilsClient.render(this.form, formContext.stencilMap(this.stencilMap));
-
-            Matrix4f matrix = this.formEditor.getOrigin(context.getTransition());
-            MatrixStack stack = context.render.batcher.getContext().getMatrices();
-
-            stack.push();
-
-            if (matrix != null)
+            this.stencil.render(this.stencilMap, () ->
             {
-                MatrixStackUtils.multiply(stack, MatrixStackUtils.stripScale(matrix));
-            }
+                FormUtilsClient.render(this.form, formContext.stencilMap(this.stencilMap));
 
-            /* Skip the gizmo's pick stencil while the hide-gizmo key is held, so its handles can't be
-             * clicked when hidden. Form-part picking (the stencil rendered above) is left intact, and
-             * the F8 axes toggle is untouched here on purpose. */
-            if (!UIBaseMenu.isHideGizmoHeld())
-            {
-                Gizmo.INSTANCE.renderStencil(context.batcher.getContext().getMatrices(), this.stencilMap);
-            }
+                Matrix4f matrix = this.formEditor.getOrigin(context.getTransition());
+                MatrixStack stack = context.render.batcher.getContext().getMatrices();
 
-            stack.pop();
+                stack.push();
 
-            this.stencil.pickGUI(context, this.area);
-            this.stencil.unbind(this.stencilMap);
+                try
+                {
+                    if (matrix != null)
+                    {
+                        MatrixStackUtils.multiply(stack, MatrixStackUtils.stripScale(matrix));
+                    }
 
-            Minecraft.getMinecraft().getFramebuffer().bindFramebuffer(true);
+                    if (!UIBaseMenu.isHideGizmoHeld())
+                    {
+                        Gizmo.INSTANCE.renderStencil(context.batcher.getContext().getMatrices(), this.stencilMap);
+                    }
+                }
+                finally
+                {
+                    stack.pop();
+                }
 
-            GL11.glEnable(GL11.GL_SCISSOR_TEST);
+                this.stencil.pickGUI(context, this.area);
+            });
         }
         else
         {

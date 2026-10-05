@@ -26,7 +26,6 @@ import mchorse.bbs_mod.utils.colors.Colors;
 import mchorse.bbs_mod.utils.pose.Transform;
 import net.minecraft.block.state.IBlockState;
 import net.minecraft.init.Blocks;
-import net.minecraft.client.Minecraft;
 import mchorse.bbs_mod.graphics.shaders.Uniform;
 import mchorse.bbs_mod.graphics.shaders.ShaderProgram;
 import mchorse.bbs_mod.graphics.LightmapTextureManager;
@@ -296,34 +295,32 @@ public class UIGizmoDebugRenderer extends UIModelRenderer implements GizmoViewpo
 
         this.stencilMap.setup();
         context.batcher.flush();
-        this.stencil.apply();
-
-        /* Blocks first: ids start after STENCIL_MAX (seeded by setup()). */
-        for (int i = 0; i < this.transforms.length; i++)
+        this.stencil.render(this.stencilMap, () ->
         {
-            int pickIndex = this.stencilMap.objectIndex;
+            /* Blocks first: ids start after STENCIL_MAX (seeded by setup()). */
+            for (int i = 0; i < this.transforms.length; i++)
+            {
+                int pickIndex = this.stencilMap.objectIndex;
 
-            stack.push();
-            MatrixStackUtils.multiply(stack, new Matrix4f(this.transforms[i].createMatrix()));
-            this.renderBlock(stack, BLOCK_STATES[i], true, pickIndex);
-            stack.pop();
+                stack.push();
+                MatrixStackUtils.multiply(stack, new Matrix4f(this.transforms[i].createMatrix()));
+                this.renderBlock(stack, BLOCK_STATES[i], true, pickIndex);
+                stack.pop();
 
-            /* Same order as FormRenderer: Target = objectIndex, then register. */
-            this.stencilMap.addPicking(null, String.valueOf(i));
-        }
+                /* Same order as FormRenderer: Target = objectIndex, then register. */
+                this.stencilMap.addPicking(null, String.valueOf(i));
+            }
 
-        if (this.canShowGizmo())
-        {
-            stack.push();
-            this.applyGizmoOrigin(stack, this.getSelectedTransform());
-            Gizmo.INSTANCE.renderStencil(stack, this.stencilMap);
-            stack.pop();
-        }
+            if (this.canShowGizmo())
+            {
+                stack.push();
+                this.applyGizmoOrigin(stack, this.getSelectedTransform());
+                Gizmo.INSTANCE.renderStencil(stack, this.stencilMap);
+                stack.pop();
+            }
 
-        this.stencil.pickGUI(context, this.area);
-        this.stencil.unbind(this.stencilMap);
-
-        Minecraft.getMinecraft().getFramebuffer().bindFramebuffer(true);
+            this.stencil.pickGUI(context, this.area);
+        });
     }
 
     @Override

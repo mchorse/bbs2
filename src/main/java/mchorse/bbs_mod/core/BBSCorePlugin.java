@@ -1,23 +1,16 @@
 package mchorse.bbs_mod.core;
 
 import net.minecraftforge.fml.relauncher.IFMLLoadingPlugin;
-import zone.rong.mixinbooter.IEarlyMixinLoader;
+import org.spongepowered.asm.mixin.Mixins;
 
-import java.util.Arrays;
-import java.util.List;
 import java.util.Map;
 
 @IFMLLoadingPlugin.Name("BBS")
 @IFMLLoadingPlugin.MCVersion("1.12.2")
+@IFMLLoadingPlugin.SortingIndex(Integer.MIN_VALUE + 2)
 @IFMLLoadingPlugin.TransformerExclusions("mchorse.bbs_mod.core.")
-public class BBSCorePlugin implements IFMLLoadingPlugin, IEarlyMixinLoader
+public class BBSCorePlugin implements IFMLLoadingPlugin
 {
-    @Override
-    public List<String> getMixinConfigs()
-    {
-        return Arrays.asList("bbs.mixins.json", "bbs.client.mixins.json");
-    }
-
     @Override
     public String[] getASMTransformerClass()
     {
@@ -38,7 +31,10 @@ public class BBSCorePlugin implements IFMLLoadingPlugin, IEarlyMixinLoader
 
     @Override
     public void injectData(Map<String, Object> data)
-    {}
+    {
+        /* MixinBooter must finish discovery before its classes can be referenced. */
+        Mixins.addConfigurations("bbs.mixins.json", "bbs.client.mixins.json");
+    }
 
     @Override
     public String getAccessTransformerClass()

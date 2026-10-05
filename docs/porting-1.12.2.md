@@ -63,7 +63,9 @@ Older jars for other Minecraft versions can remain in `build/libs`; select the f
 
 Install Minecraft 1.12.2, Forge, and [MixinBooter 11.14 or newer](https://github.com/CleanroomMC/MixinBooter). MixinBooter is required and is not embedded in BBS. Gradle supplies it in the development environment.
 
-BBS registers its mixin configurations through a Forge core plugin and MixinBooter's `IEarlyMixinLoader`. MixinBooter 11.14's manifest-only loading adds the development jar to Forge's reparseable coremod list. Forge then skips that jar during classpath discovery, without finding it in the mods folder. The core plugin keeps BBS visible to Forge in development runs and marks the release jar as containing a normal Forge mod.
+BBS registers its mixin configurations in its Forge core plugin's `injectData` method, sorted immediately after MixinBooter. The plugin must load without MixinBooter's classes because Forge can discover BBS first. Implementing `IEarlyMixinLoader` here crashes during discovery when MixinBooter's jar is not yet on the classpath.
+
+MixinBooter 11.14's manifest-only loading adds the development jar to Forge's reparseable coremod list. Forge then skips that jar during classpath discovery, without finding it in the mods folder. The core plugin keeps BBS visible to Forge in development runs and marks the release jar as containing a normal Forge mod.
 
 OptiFine is optional. Integration targets the supplied `OptiFine_1.12.2_HD_U_G5.jar`. Use the original OptiFine release jar for a normal Forge installation. Other OptiFine versions and shader packs need separate runtime checks.
 

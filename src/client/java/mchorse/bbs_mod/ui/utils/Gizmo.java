@@ -351,8 +351,7 @@ public class Gizmo
             return;
         }
 
-        Minecraft mc = Minecraft.getMinecraft();
-
+        context.batcher.flush();
         this.sphereHighlight.setup(Link.bbs("gizmo_sphere_highlight"));
 
         int w = GameWindow.get().getWidth();
@@ -364,25 +363,25 @@ public class Gizmo
             this.sphereHighlight.resize(w, h);
         }
 
-        this.sphereHighlight.apply();
+        this.sphereHighlight.render(() ->
+        {
+            MatrixStackUtils.cacheMatrices();
 
-        MatrixStackUtils.cacheMatrices();
-        RenderSystem.setProjectionMatrix(projection, VertexSorter.BY_Z);
-        this.applyAreaViewport(context, area);
-
-        RenderSystem.disableDepthTest();
-        RenderSystem.setShaderColor(STENCIL_TRACKBALL / 255F, 0F, 0F, 1F);
-        this.rotateSphereVbo.bind();
-        this.rotateSphereVbo.draw(this.lastSphereMatrix, projection, BBSShaders.getPositionColorProgram());
-        VertexBuffer.unbind();
-        RenderSystem.setShaderColor(1F, 1F, 1F, 1F);
-        RenderSystem.enableDepthTest();
-
-        this.restoreAreaViewport();
-        MatrixStackUtils.restoreMatrices();
-
-        this.sphereHighlight.unbind();
-        mc.getFramebuffer().bindFramebuffer(true);
+            try
+            {
+                RenderSystem.setProjectionMatrix(projection, VertexSorter.BY_Z);
+                this.applyAreaViewport(context, area);
+                RenderSystem.disableDepthTest();
+                RenderSystem.setShaderColor(STENCIL_TRACKBALL / 255F, 0F, 0F, 1F);
+                this.rotateSphereVbo.bind();
+                this.rotateSphereVbo.draw(this.lastSphereMatrix, projection, BBSShaders.getPositionColorProgram());
+            }
+            finally
+            {
+                VertexBuffer.unbind();
+                MatrixStackUtils.restoreMatrices();
+            }
+        });
 
         ShaderProgram previewProgram = BBSShaders.getPickerPreviewProgram();
         Uniform target = previewProgram.getUniform("Target");

@@ -11,7 +11,6 @@ import mchorse.bbs_mod.film.replays.Replay;
 import mchorse.bbs_mod.forms.entities.IEntity;
 import mchorse.bbs_mod.forms.forms.Form;
 import mchorse.bbs_mod.forms.renderers.utils.FrameMatrixCache;
-import mchorse.bbs_mod.graphics.RenderStates;
 import mchorse.bbs_mod.graphics.texture.Texture;
 import mchorse.bbs_mod.graphics.window.Window;
 import mchorse.bbs_mod.resources.Link;
@@ -31,7 +30,6 @@ import mchorse.bbs_mod.utils.MatrixStackUtils;
 import mchorse.bbs_mod.utils.Pair;
 import mchorse.bbs_mod.utils.colors.Colors;
 import mchorse.bbs_mod.client.WorldRenderContext;
-import net.minecraft.client.Minecraft;
 import mchorse.bbs_mod.graphics.shaders.Uniform;
 import mchorse.bbs_mod.graphics.shaders.ShaderProgram;
 import mchorse.bbs_mod.graphics.MatrixStack;
@@ -275,27 +273,35 @@ public class FilmViewportPicker implements GizmoViewport
 
         if (pick)
         {
-            RenderStates.depthLess();
+            context.batcher.flush();
 
-            /* Cache the global stuff */
-            MatrixStackUtils.cacheMatrices();
-
-            RenderSystem.setProjectionMatrix(this.controller.panel.lastProjection, VertexSorter.BY_Z);
-            RenderSystem.setInverseViewRotationMatrix(new Matrix3f(this.controller.panel.lastView).invert());
-
-            /* Render the stencil */
+            Matrix4f projection = new Matrix4f(RenderSystem.getProjectionMatrix());
+            Matrix3f inverseView = new Matrix3f(RenderSystem.getInverseViewRotationMatrix());
+            VertexSorter sorting = RenderSystem.getVertexSorting();
+            MatrixStack modelView = RenderSystem.getModelViewStack();
             MatrixStack worldStack = this.worldRenderContext.matrixStack();
 
+            modelView.push();
             worldStack.push();
-            worldStack.loadIdentity();
-            MatrixStackUtils.multiply(worldStack, this.controller.panel.lastView);
-            this.renderStencil(this.worldRenderContext, this.controller.getContext(), altPressed);
-            worldStack.pop();
 
-            /* Return back to orthographic projection */
-            MatrixStackUtils.restoreMatrices();
-
-            RenderStates.depthAlways();
+            try
+            {
+                modelView.loadIdentity();
+                RenderSystem.applyModelViewMatrix();
+                RenderSystem.setProjectionMatrix(this.controller.panel.lastProjection, VertexSorter.BY_Z);
+                RenderSystem.setInverseViewRotationMatrix(new Matrix3f(this.controller.panel.lastView).invert());
+                worldStack.loadIdentity();
+                MatrixStackUtils.multiply(worldStack, this.controller.panel.lastView);
+                this.renderStencil(this.worldRenderContext, this.controller.getContext(), altPressed);
+            }
+            finally
+            {
+                worldStack.pop();
+                modelView.pop();
+                RenderSystem.applyModelViewMatrix();
+                RenderSystem.setProjectionMatrix(projection, sorting);
+                RenderSystem.setInverseViewRotationMatrix(inverseView);
+            }
         }
 
         this.hoveredReplayIndex = -1;
@@ -403,6 +409,8 @@ public class FilmViewportPicker implements GizmoViewport
 
         if ((entity == null || (this.controller.getPovMode() == UIFilmController.CAMERA_MODE_FIRST_PERSON && entity == this.controller.getCurrentEntity())) && !altPressed)
         {
+            this.stencil.clearPicking();
+
             return;
         }
 
@@ -416,8 +424,11 @@ public class FilmViewportPicker implements GizmoViewport
         Texture mainTexture = this.stencil.getFramebuffer().getMainTexture();
 
         this.stencilMap.setup();
-        this.stencil.apply();
+        this.stencil.render(this.stencilMap, () -> this.renderStencilEntities(renderContext, context, altPressed, entity, isPlaying, viewport, mainTexture));
+    }
 
+    private void renderStencilEntities(WorldRenderContext renderContext, UIContext context, boolean altPressed, IEntity entity, boolean isPlaying, Area viewport, Texture mainTexture)
+    {
         /* Same per-pass matrix cache as the visual render (the pose is frozen here too) */
         FrameMatrixCache.begin();
 
@@ -486,12 +497,9 @@ public class FilmViewportPicker implements GizmoViewport
         }
 
         int x = (int) ((context.mouseX - viewport.x) / (float) viewport.w * mainTexture.width);
-        int y = (int) ((1F - (context.mouseY - viewport.y) / (float) viewport.h) * mainTexture.height);
+        int y = mainTexture.height - 1 - (int) ((context.mouseY - viewport.y) / (float) viewport.h * mainTexture.height);
 
         this.stencil.pick(x, y);
-        this.stencil.unbind(this.stencilMap);
-
-        Minecraft.getMinecraft().getFramebuffer().bindFramebuffer(true);
     }
 
     private void ensureStencilFramebuffer()
@@ -504,7 +512,7 @@ public class FilmViewportPicker implements GizmoViewport
 
         if (mainTexture.width != w || mainTexture.height != h)
         {
-            this.stencil.resizeGUI(w, h);
+            this.stencil.resize(w, h);
         }
     }
 }

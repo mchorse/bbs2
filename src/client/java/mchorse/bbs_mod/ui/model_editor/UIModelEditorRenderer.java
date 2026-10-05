@@ -904,26 +904,24 @@ public class UIModelEditorRenderer extends UIModelRenderer implements GizmoViewp
         }
 
         context.batcher.flush();
-        this.gizmoStencil.apply();
-
-        if (elementMode)
+        this.gizmoStencil.render(this.gizmoStencilMap, () ->
         {
-            this.renderElementStencil(context, pickingBase);
-        }
-        else
-        {
-            this.renderStencilModel(context, pickingBase);
-        }
+            if (elementMode)
+            {
+                this.renderElementStencil(context, pickingBase);
+            }
+            else
+            {
+                this.renderStencilModel(context, pickingBase);
+            }
 
-        if (this.canShowGizmo())
-        {
-            Gizmo.INSTANCE.renderStencilInterface(context, this.gizmoProjection, this.area, this.gizmoStencilMap);
-        }
+            if (this.canShowGizmo())
+            {
+                Gizmo.INSTANCE.renderStencilInterface(context, this.gizmoProjection, this.area, this.gizmoStencilMap);
+            }
 
-        this.gizmoStencil.pick((int) Mouse.getX(), (int) (h - (mc.displayHeight - Mouse.getY() - 1)));
-        this.gizmoStencil.unbind(this.gizmoStencilMap);
-
-        mc.getFramebuffer().bindFramebuffer(true);
+            this.gizmoStencil.pick(Mouse.getX(), h - mc.displayHeight + Mouse.getY());
+        });
     }
 
     /**

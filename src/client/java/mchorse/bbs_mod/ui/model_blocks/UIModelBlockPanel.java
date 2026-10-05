@@ -653,14 +653,11 @@ public class UIModelBlockPanel extends UIDashboardPanel implements IFlightSuppor
         /* Flush queued UI before binding the pick buffer, so pending batches go to
          * the screen and not into the stencil. */
         context.batcher.flush();
-        this.gizmoStencil.apply();
-
-        Gizmo.INSTANCE.renderStencilInterface(context, this.gizmoProjection, this.getGizmoArea(), this.gizmoStencilMap);
-
-        this.gizmoStencil.pick((int) Mouse.getX(), (int) (h - (mc.displayHeight - Mouse.getY() - 1)));
-        this.gizmoStencil.unbind(this.gizmoStencilMap);
-
-        mc.getFramebuffer().bindFramebuffer(true);
+        this.gizmoStencil.render(this.gizmoStencilMap, () ->
+        {
+            Gizmo.INSTANCE.renderStencilInterface(context, this.gizmoProjection, this.getGizmoArea(), this.gizmoStencilMap);
+            this.gizmoStencil.pick(Mouse.getX(), h - mc.displayHeight + Mouse.getY());
+        });
     }
 
     private void addCameraController(UIFormPalette palette)
