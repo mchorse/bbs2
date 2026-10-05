@@ -8,6 +8,39 @@ public abstract class BinaryReader
 {
     public byte[] buf = new byte[4];
 
+    private static int readBytes(InputStream stream, byte[] buffer, int length) throws Exception
+    {
+        int offset = 0;
+
+        while (offset < length)
+        {
+            int count = stream.read(buffer, offset, length - offset);
+
+            if (count < 0)
+            {
+                break;
+            }
+
+            if (count == 0)
+            {
+                int value = stream.read();
+
+                if (value < 0)
+                {
+                    break;
+                }
+
+                buffer[offset++] = (byte) value;
+            }
+            else
+            {
+                offset += count;
+            }
+        }
+
+        return offset;
+    }
+
     public static int b2i(byte b0, byte b1, byte b2, byte b3)
     {
         return (b0 & 0xff) | ((b1 & 0xff) << 8) | ((b2 & 0xff) << 16) | ((b3 & 0xff) << 24);
@@ -46,7 +79,7 @@ public abstract class BinaryReader
 
     public int readShort(InputStream stream) throws Exception
     {
-        if (stream.readNBytes(this.buf, 0, 2) != 2)
+        if (readBytes(stream, this.buf, 2) != 2)
         {
             throw new EOFException("Incomplete binary short");
         }
@@ -67,7 +100,7 @@ public abstract class BinaryReader
         {
             int length = (int) Math.min(bytes, buffer.length);
 
-            if (stream.readNBytes(buffer, 0, length) != length)
+            if (readBytes(stream, buffer, length) != length)
             {
                 throw new EOFException("Incomplete binary data while skipping");
             }
@@ -78,7 +111,7 @@ public abstract class BinaryReader
 
     public void readFully(InputStream stream, byte[] bytes) throws Exception
     {
-        if (stream.readNBytes(bytes, 0, bytes.length) != bytes.length)
+        if (readBytes(stream, bytes, bytes.length) != bytes.length)
         {
             throw new EOFException("Incomplete binary data");
         }

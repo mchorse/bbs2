@@ -15,7 +15,7 @@ public class Subscription
         this.target = target;
         this.method = method;
 
-        if (!method.canAccess(target))
+        if (!method.isAccessible())
         {
             method.setAccessible(true);
         }

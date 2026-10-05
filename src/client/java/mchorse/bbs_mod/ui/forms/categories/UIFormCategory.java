@@ -31,8 +31,8 @@ import mchorse.bbs_mod.ui.utils.icons.Icons;
 import mchorse.bbs_mod.ui.utils.icons.Icon;
 import mchorse.bbs_mod.utils.CollectionUtils;
 import mchorse.bbs_mod.utils.colors.Colors;
-import net.minecraft.client.MinecraftClient;
-import net.minecraft.client.network.PlayerListEntry;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.network.NetworkPlayerInfo;
 
 import java.util.ArrayList;
 import java.util.Collection;
@@ -144,7 +144,7 @@ public class UIFormCategory extends UIElement
                 {
                     MapType data = FormUtils.toData(this.selected);
                     DataStringifier stringifier = new DataStringifier();
-                    String name = MinecraftClient.getInstance().player.getGameProfile().getName();
+                    String name = Minecraft.getMinecraft().player.getGameProfile().getName();
 
                     stringifier.jsonLike();
                     stringifier.indent = "";
@@ -152,7 +152,7 @@ public class UIFormCategory extends UIElement
                     Window.setClipboard("/bbs morph " + name + " " + stringifier.toString(data));
                 });
 
-                Collection<PlayerListEntry> playerList = MinecraftClient.getInstance().getNetworkHandler().getPlayerList();
+                Collection<NetworkPlayerInfo> playerList = Minecraft.getMinecraft().getConnection().getPlayerInfoMap();
 
                 if (playerList.size() > 1)
                 {
@@ -160,16 +160,16 @@ public class UIFormCategory extends UIElement
                     {
                         this.getContext().replaceContextMenu((newMenu) ->
                         {
-                            for (PlayerListEntry entry : playerList)
+                            for (NetworkPlayerInfo entry : playerList)
                             {
-                                if (entry.getProfile().getId().equals(MinecraftClient.getInstance().player.getGameProfile().getId()))
+                                if (entry.getGameProfile().getId().equals(Minecraft.getMinecraft().player.getGameProfile().getId()))
                                 {
                                     continue;
                                 }
 
-                                newMenu.action(Icons.ARROW_RIGHT, IKey.constant(entry.getProfile().getName()), () ->
+                                newMenu.action(Icons.ARROW_RIGHT, IKey.constant(entry.getGameProfile().getName()), () ->
                                 {
-                                    ClientNetwork.sendSharedForm(this.selected, entry.getProfile().getId());
+                                    ClientNetwork.sendSharedForm(this.selected, entry.getGameProfile().getId());
                                 });
                             }
                         });

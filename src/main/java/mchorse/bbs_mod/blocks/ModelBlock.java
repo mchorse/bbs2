@@ -1,156 +1,124 @@
 package mchorse.bbs_mod.blocks;
 
-import mchorse.bbs_mod.BBSMod;
 import mchorse.bbs_mod.blocks.entities.ModelBlockEntity;
 import mchorse.bbs_mod.network.ServerNetwork;
 import net.minecraft.block.Block;
-import net.minecraft.block.BlockEntityProvider;
-import net.minecraft.block.BlockRenderType;
-import net.minecraft.block.BlockState;
-import net.minecraft.block.Waterloggable;
-import net.minecraft.block.entity.BlockEntity;
-import net.minecraft.block.entity.BlockEntityTicker;
-import net.minecraft.block.entity.BlockEntityType;
-import net.minecraft.entity.player.PlayerEntity;
-import net.minecraft.fluid.FluidState;
-import net.minecraft.fluid.Fluids;
-import net.minecraft.item.ItemPlacementContext;
+import net.minecraft.block.material.Material;
+import net.minecraft.block.state.IBlockState;
+import net.minecraft.entity.player.EntityPlayer;
+import net.minecraft.entity.player.EntityPlayerMP;
 import net.minecraft.item.ItemStack;
-import net.minecraft.nbt.NbtCompound;
-import net.minecraft.server.network.ServerPlayerEntity;
-import net.minecraft.state.StateManager;
-import net.minecraft.state.property.Properties;
-import net.minecraft.util.ActionResult;
-import net.minecraft.util.Hand;
-import net.minecraft.util.ItemScatterer;
-import net.minecraft.util.collection.DefaultedList;
-import net.minecraft.util.hit.BlockHitResult;
+import net.minecraft.nbt.NBTTagCompound;
+import net.minecraft.tileentity.TileEntity;
+import net.minecraft.util.EnumBlockRenderType;
+import net.minecraft.util.EnumFacing;
+import net.minecraft.util.EnumHand;
+import net.minecraft.util.NonNullList;
+import net.minecraft.util.math.AxisAlignedBB;
 import net.minecraft.util.math.BlockPos;
-import net.minecraft.world.BlockView;
+import net.minecraft.util.math.RayTraceResult;
+import net.minecraft.world.IBlockAccess;
 import net.minecraft.world.World;
-import net.minecraft.world.WorldView;
-import org.jetbrains.annotations.Nullable;
 
-public class ModelBlock extends Block implements BlockEntityProvider, Waterloggable
+public class ModelBlock extends Block
 {
-    public static <E extends BlockEntity, A extends BlockEntity> BlockEntityTicker<A> validateTicker(BlockEntityType<A> givenType, BlockEntityType<E> expectedType, BlockEntityTicker<? super E> ticker)
+    public ModelBlock()
     {
-        return expectedType == givenType ? (BlockEntityTicker<A>) ticker : null;
-    }
+        super(Material.CIRCUITS);
 
-    public ModelBlock(Settings settings)
-    {
-        super(settings);
-
-        this.setDefaultState(getDefaultState()
-            .with(Properties.WATERLOGGED, false));
+        this.setHardness(0F);
     }
 
     @Override
-    protected void appendProperties(StateManager.Builder<Block, BlockState> builder)
-    {
-        builder.add(Properties.WATERLOGGED);
-    }
-
-    @Nullable
-    @Override
-    public BlockState getPlacementState(ItemPlacementContext ctx)
-    {
-        return this.getDefaultState()
-            .with(Properties.WATERLOGGED, ctx.getWorld().getFluidState(ctx.getBlockPos()).isOf(Fluids.WATER));
-    }
-
-    @Override
-    public ItemStack getPickStack(WorldView world, BlockPos pos, BlockState state)
-    {
-        BlockEntity entity = world.getBlockEntity(pos);
-
-        if (entity instanceof ModelBlockEntity modelBlock)
-        {
-            ItemStack stack = new ItemStack(this);
-            NbtCompound compound = new NbtCompound();
-
-            compound.put("BlockEntityTag", modelBlock.createNbtWithId());
-            stack.setNbt(compound);
-
-            return stack;
-        }
-
-        return super.getPickStack(world, pos, state);
-    }
-
-    @Override
-    public BlockRenderType getRenderType(BlockState state)
-    {
-        return BlockRenderType.INVISIBLE;
-    }
-
-    @Override
-    public boolean isTransparent(BlockState state, BlockView world, BlockPos pos)
+    public boolean hasTileEntity(IBlockState state)
     {
         return true;
     }
 
-    @Nullable
     @Override
-    public <T extends BlockEntity> BlockEntityTicker<T> getTicker(World world, BlockState state, BlockEntityType<T> type)
+    public TileEntity createTileEntity(World world, IBlockState state)
     {
-        if (world.isClient())
+        return new ModelBlockEntity();
+    }
+
+    @Override
+    public ItemStack getPickBlock(IBlockState state, RayTraceResult target, World world, BlockPos pos, EntityPlayer player)
+    {
+        TileEntity entity = world.getTileEntity(pos);
+        ItemStack stack = new ItemStack(this);
+
+        if (entity instanceof ModelBlockEntity model)
         {
-            return validateTicker(type, BBSMod.MODEL_BLOCK_ENTITY, (theWorld, blockPos, blockState, blockEntity) -> blockEntity.tick(theWorld, blockPos, blockState));
+            NBTTagCompound tag = new NBTTagCompound();
+
+            tag.setTag("BlockEntityTag", model.writeToNBT(new NBTTagCompound()));
+            stack.setTagCompound(tag);
         }
 
-        return null;
-    }
-
-    @Nullable
-    @Override
-    public BlockEntity createBlockEntity(BlockPos pos, BlockState state)
-    {
-        return new ModelBlockEntity(pos, state);
+        return stack;
     }
 
     @Override
-    public ActionResult onUse(BlockState state, World world, BlockPos pos, PlayerEntity player, Hand hand, BlockHitResult hit)
+    public EnumBlockRenderType getRenderType(IBlockState state)
     {
-        if (hand == Hand.MAIN_HAND)
+        return EnumBlockRenderType.INVISIBLE;
+    }
+
+    @Override
+    public boolean isOpaqueCube(IBlockState state)
+    {
+        return false;
+    }
+
+    @Override
+    public boolean isFullCube(IBlockState state)
+    {
+        return false;
+    }
+
+    @Override
+    public boolean isSideSolid(IBlockState state, IBlockAccess world, BlockPos pos, EnumFacing side)
+    {
+        return false;
+    }
+
+    @Override
+    public AxisAlignedBB getCollisionBoundingBox(IBlockState state, IBlockAccess world, BlockPos pos)
+    {
+        return NULL_AABB;
+    }
+
+    @Override
+    public boolean onBlockActivated(World world, BlockPos pos, IBlockState state, EntityPlayer player, EnumHand hand, EnumFacing facing, float hitX, float hitY, float hitZ)
+    {
+        if (hand == EnumHand.MAIN_HAND)
         {
-            if (player instanceof ServerPlayerEntity serverPlayer)
+            if (player instanceof EntityPlayerMP serverPlayer)
             {
                 ServerNetwork.sendClickedModelBlock(serverPlayer, pos);
             }
 
-            return ActionResult.SUCCESS;
+            return true;
         }
 
-        return super.onUse(state, world, pos, player, hand, hit);
-    }
-
-    /* Waterloggable implementation */
-
-    @Override
-    public FluidState getFluidState(BlockState state)
-    {
-        return state.get(Properties.WATERLOGGED) ? Fluids.WATER.getStill(false) : super.getFluidState(state);
+        return false;
     }
 
     @Override
-    public void afterBreak(World world, PlayerEntity player, BlockPos pos, BlockState state, BlockEntity be, ItemStack tool)
+    public void getDrops(NonNullList<ItemStack> drops, IBlockAccess world, BlockPos pos, IBlockState state, int fortune)
+    {}
+
+    @Override
+    public void harvestBlock(World world, EntityPlayer player, BlockPos pos, IBlockState state, TileEntity entity, ItemStack tool)
     {
-        if (!world.isClient && !player.getAbilities().creativeMode)
+        if (!world.isRemote && !player.capabilities.isCreativeMode && entity instanceof ModelBlockEntity model)
         {
-            if (be instanceof ModelBlockEntity model)
-            {
-                ItemStack stack = new ItemStack(this);
-                NbtCompound wrapper = new NbtCompound();
+            ItemStack stack = new ItemStack(this);
+            NBTTagCompound tag = new NBTTagCompound();
 
-                wrapper.put("BlockEntityTag", model.createNbtWithId());
-                stack.setNbt(wrapper);
-
-                ItemScatterer.spawn(world, pos, DefaultedList.ofSize(1, stack));
-            }
+            tag.setTag("BlockEntityTag", model.writeToNBT(new NBTTagCompound()));
+            stack.setTagCompound(tag);
+            spawnAsEntity(world, pos, stack);
         }
-
-        super.afterBreak(world, player, pos, state, be, tool);
     }
 }

@@ -1,5 +1,7 @@
 package mchorse.bbs_mod.cubic.data.animation;
 
+import mchorse.bbs_mod.utils.CollectionUtils;
+
 import mchorse.bbs_mod.data.IMapSerializable;
 import mchorse.bbs_mod.data.types.BaseType;
 import mchorse.bbs_mod.data.types.ListType;
@@ -19,7 +21,7 @@ public class AnimationPart implements IMapSerializable
     public final KeyframeChannel<MolangVector> scale = new KeyframeChannel<>("scale", KeyframeFactories.MOLANG_VECTOR_SCALE);
     public final KeyframeChannel<MolangVector> rotate = new KeyframeChannel<>("rotate", KeyframeFactories.MOLANG_VECTOR);
 
-    public final List<KeyframeChannel<MolangVector>> channels = List.of(this.translate, this.scale, this.rotate);
+    public final List<KeyframeChannel<MolangVector>> channels = CollectionUtils.immutableList(this.translate, this.scale, this.rotate);
 
     private final MolangParser parser;
 

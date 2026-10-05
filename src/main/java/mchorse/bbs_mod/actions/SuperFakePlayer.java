@@ -1,95 +1,71 @@
 package mchorse.bbs_mod.actions;
 
+import com.github.bsideup.jabel.Desugar;
 import com.google.common.collect.MapMaker;
 import com.mojang.authlib.GameProfile;
-import net.minecraft.block.entity.SignBlockEntity;
 import net.minecraft.entity.Entity;
-import net.minecraft.entity.damage.DamageSource;
-import net.minecraft.entity.passive.AbstractHorseEntity;
-import net.minecraft.inventory.Inventory;
-import net.minecraft.network.packet.c2s.common.SyncedClientOptions;
+import net.minecraft.entity.passive.AbstractHorse;
+import net.minecraft.inventory.IInventory;
 import net.minecraft.scoreboard.Team;
-import net.minecraft.screen.NamedScreenHandlerFactory;
-import net.minecraft.server.network.ServerPlayerEntity;
-import net.minecraft.server.world.ServerWorld;
-import net.minecraft.stat.Stat;
+import net.minecraft.tileentity.TileEntitySign;
 import net.minecraft.util.math.BlockPos;
-import org.jetbrains.annotations.Nullable;
+import net.minecraft.util.math.Vec3d;
+import net.minecraft.world.IInteractionObject;
+import net.minecraft.world.WorldServer;
+import net.minecraftforge.common.util.FakePlayer;
 
 import java.util.Map;
 import java.util.Objects;
-import java.util.OptionalInt;
 import java.util.UUID;
 
-public class SuperFakePlayer extends ServerPlayerEntity
+public class SuperFakePlayer extends FakePlayer
 {
     private static final GameProfile PROFILE = new GameProfile(UUID.fromString("12345678-9ABC-DEF1-2345-6789ABCDEF69"), "[BBS Player]");
     private static final Map<SuperFakePlayer.FakePlayerKey, SuperFakePlayer> FAKE_PLAYER_MAP = new MapMaker().weakValues().makeMap();
 
-    public static SuperFakePlayer get(ServerWorld world)
+    public static SuperFakePlayer get(WorldServer world)
     {
         Objects.requireNonNull(world, "World may not be null.");
 
         return FAKE_PLAYER_MAP.computeIfAbsent(new SuperFakePlayer.FakePlayerKey(world, PROFILE), key -> new SuperFakePlayer(key.world, key.profile));
     }
 
-    protected SuperFakePlayer(ServerWorld world, GameProfile profile)
+    protected SuperFakePlayer(WorldServer world, GameProfile profile)
     {
-        super(world.getServer(), world, profile, SyncedClientOptions.createDefault());
+        super(world, profile);
 
-        this.networkHandler = new SuperFakePlayerNetworkHandler(this);
+        this.connection = new SuperFakePlayerNetworkHandler(this);
     }
 
     @Override
-    protected int getPermissionLevel()
+    public Vec3d getPositionVector()
     {
-        return 2;
+        return new Vec3d(this.posX, this.posY, this.posZ);
     }
 
     @Override
-    public boolean shouldBroadcastConsoleToOps()
+    public boolean canUseCommand(int level, String command)
+    {
+        return level <= 2;
+    }
+
+    @Override
+    public boolean sendCommandFeedback()
     {
         return false;
     }
 
     @Override
-    public boolean shouldReceiveFeedback()
-    {
-        return false;
-    }
-
-    @Override
-    public void tick()
-    {}
-
-    @Override
-    public void setClientOptions(SyncedClientOptions settings)
-    {}
-
-    @Override
-    public void increaseStat(Stat<?> stat, int amount)
-    {}
-
-    @Override
-    public void resetStat(Stat<?> stat)
-    {}
-
-    @Override
-    public boolean isInvulnerableTo(DamageSource damageSource)
-    {
-        return true;
-    }
-
-    @Nullable
-    @Override
-    public Team getScoreboardTeam()
+    public Team getTeam()
     {
         return null;
     }
 
     @Override
-    public void sleep(BlockPos pos)
-    {}
+    public SleepResult trySleep(BlockPos pos)
+    {
+        return SleepResult.OTHER_PROBLEM;
+    }
 
     @Override
     public boolean startRiding(Entity entity, boolean force)
@@ -98,19 +74,22 @@ public class SuperFakePlayer extends ServerPlayerEntity
     }
 
     @Override
-    public void openEditSignScreen(SignBlockEntity sign, boolean front)
+    public void openEditSign(TileEntitySign sign)
     {}
 
     @Override
-    public OptionalInt openHandledScreen(@Nullable NamedScreenHandlerFactory factory)
-    {
-        return OptionalInt.empty();
-    }
-
-    @Override
-    public void openHorseInventory(AbstractHorseEntity horse, Inventory inventory)
+    public void displayGUIChest(IInventory inventory)
     {}
 
-    private record FakePlayerKey(ServerWorld world, GameProfile profile)
+    @Override
+    public void displayGui(IInteractionObject object)
+    {}
+
+    @Override
+    public void openGuiHorseInventory(AbstractHorse horse, IInventory inventory)
+    {}
+
+    @Desugar
+    private record FakePlayerKey(WorldServer world, GameProfile profile)
     {}
 }

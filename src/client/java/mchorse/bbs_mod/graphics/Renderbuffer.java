@@ -1,7 +1,6 @@
 package mchorse.bbs_mod.graphics;
 
-import com.mojang.blaze3d.platform.GlConst;
-import com.mojang.blaze3d.platform.GlStateManager;
+import net.minecraft.client.renderer.GlStateManager;
 import org.lwjgl.opengl.GL30;
 
 public class Renderbuffer
@@ -17,26 +16,26 @@ public class Renderbuffer
 
     public Renderbuffer(int target, int storage)
     {
-        this.id = GlStateManager.glGenRenderbuffers();
+        this.id = GL30.glGenRenderbuffers();
         this.target = target;
         this.storage = storage;
     }
 
     public void bind()
     {
-        GlStateManager._glBindRenderbuffer(GlConst.GL_RENDERBUFFER, this.id);
+        GL30.glBindRenderbuffer(GL30.GL_RENDERBUFFER, this.id);
     }
 
     public void unbind()
     {
-        GlStateManager._glBindRenderbuffer(GlConst.GL_RENDERBUFFER, 0);
+        GL30.glBindRenderbuffer(GL30.GL_RENDERBUFFER, 0);
     }
 
     public void delete()
     {
         if (this.id >= 0)
         {
-            GlStateManager._glDeleteRenderbuffers(this.id);
+            GL30.glDeleteRenderbuffers(this.id);
 
             this.id = -1;
         }
@@ -46,6 +45,6 @@ public class Renderbuffer
     {
         this.bind();
 
-        GlStateManager._glRenderbufferStorage(GlConst.GL_RENDERBUFFER, this.storage, width, height);
+        GL30.glRenderbufferStorage(GL30.GL_RENDERBUFFER, this.storage, width, height);
     }
 }

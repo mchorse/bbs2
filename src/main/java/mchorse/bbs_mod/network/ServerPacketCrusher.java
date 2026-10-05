@@ -1,16 +1,15 @@
 package mchorse.bbs_mod.network;
 
-import net.fabricmc.fabric.api.networking.v1.ServerPlayNetworking;
-import net.minecraft.entity.player.PlayerEntity;
-import net.minecraft.network.PacketByteBuf;
-import net.minecraft.server.network.ServerPlayerEntity;
-import net.minecraft.util.Identifier;
+import net.minecraft.entity.player.EntityPlayer;
+import net.minecraft.network.PacketBuffer;
+import net.minecraft.entity.player.EntityPlayerMP;
+import net.minecraft.util.ResourceLocation;
 
 public class ServerPacketCrusher extends PacketCrusher
 {
     @Override
-    protected void sendBuffer(PlayerEntity entity, Identifier identifier, PacketByteBuf buf)
+    protected void sendBuffer(EntityPlayer entity, ResourceLocation identifier, PacketBuffer buf)
     {
-        ServerPlayNetworking.send((ServerPlayerEntity) entity, identifier, buf);
+        Network.sendToPlayer((EntityPlayerMP) entity, identifier, buf);
     }
 }

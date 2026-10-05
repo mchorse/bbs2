@@ -18,9 +18,8 @@ import mchorse.bbs_mod.ui.framework.elements.overlay.UITextareaOverlayPanel;
 import mchorse.bbs_mod.ui.utils.UI;
 import mchorse.bbs_mod.ui.utils.UIConstants;
 import mchorse.bbs_mod.ui.utils.icons.Icons;
-import net.minecraft.entity.EntityType;
-import net.minecraft.registry.Registries;
-import net.minecraft.registry.RegistryKey;
+import net.minecraft.entity.EntityList;
+import net.minecraft.util.ResourceLocation;
 
 import java.util.ArrayList;
 import java.util.Comparator;
@@ -44,10 +43,12 @@ public class UIMobFormPanel extends UIFormPanel<MobForm>
     {
         mobIDs = new ArrayList<>();
 
-        for (RegistryKey<EntityType<?>> key : Registries.ENTITY_TYPE.getKeys())
+        for (ResourceLocation key : EntityList.getEntityNameList())
         {
-            mobIDs.add(key.getValue().toString());
+            mobIDs.add(key.toString());
         }
+
+        mobIDs.add("minecraft:player");
 
         mobIDs.sort(Comparator.comparing((a) -> a));
     }

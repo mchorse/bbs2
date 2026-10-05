@@ -3,25 +3,25 @@ package mchorse.bbs_mod.mixin;
 import mchorse.bbs_mod.BBSMod;
 import mchorse.bbs_mod.actions.types.AttackActionClip;
 import net.minecraft.entity.Entity;
-import net.minecraft.entity.LivingEntity;
-import net.minecraft.entity.damage.DamageSource;
-import net.minecraft.server.network.ServerPlayerEntity;
+import net.minecraft.entity.EntityLivingBase;
+import net.minecraft.util.DamageSource;
+import net.minecraft.entity.player.EntityPlayerMP;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
-@Mixin(LivingEntity.class)
+@Mixin(EntityLivingBase.class)
 public class LivingEntityMixin
 {
-    @Inject(method = "applyDamage", at = @At("HEAD"))
+    @Inject(method = "damageEntity", at = @At("HEAD"))
     public void onApplyDamage(DamageSource source, float amount, CallbackInfo info)
     {
-        Entity attacker = source.getAttacker();
+        Entity attacker = source.getTrueSource();
 
-        if (!source.isIndirect() && attacker != null && attacker.getClass() == ServerPlayerEntity.class)
+        if (source.getImmediateSource() == attacker && attacker != null && attacker.getClass() == EntityPlayerMP.class)
         {
-            BBSMod.getActions().addAction((ServerPlayerEntity) attacker, () ->
+            BBSMod.getActions().addAction((EntityPlayerMP) attacker, () ->
             {
                 AttackActionClip clip = new AttackActionClip();
 

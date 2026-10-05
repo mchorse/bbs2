@@ -1,5 +1,7 @@
 package mchorse.bbs_mod.ui.model_editor.model;
 
+import mchorse.bbs_mod.utils.StringUtils;
+
 import mchorse.bbs_mod.cubic.data.model.Model;
 import mchorse.bbs_mod.cubic.data.model.ModelCube;
 import mchorse.bbs_mod.cubic.data.model.ModelGroup;
@@ -593,8 +595,8 @@ public class UIModelOutliner
 
     private void fillGroup(ModelGroup group, int depth)
     {
-        String indent = "  ".repeat(depth);
-        String childIndent = "  ".repeat(depth + 1);
+        String indent = StringUtils.repeat("  ", depth);
+        String childIndent = StringUtils.repeat("  ", depth + 1);
 
         this.rows.add(new Row(group, null, null));
         this.tree.add(indent + group.id);

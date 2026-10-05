@@ -1,11 +1,11 @@
 package mchorse.bbs_mod.actions;
 
 import mchorse.bbs_mod.BBSSettings;
-import net.minecraft.block.BlockState;
-import net.minecraft.block.entity.BlockEntity;
+import net.minecraft.block.state.IBlockState;
+import net.minecraft.tileentity.TileEntity;
 import net.minecraft.entity.Entity;
-import net.minecraft.nbt.NbtCompound;
-import net.minecraft.server.world.ServerWorld;
+import net.minecraft.nbt.NBTTagCompound;
+import net.minecraft.world.WorldServer;
 import net.minecraft.util.math.BlockPos;
 
 import java.util.ArrayList;
@@ -16,18 +16,18 @@ public class DamageControl
     private List<BlockCapture> blocks = new ArrayList<>();
     private List<Entity> entities = new ArrayList<>();
 
-    private ServerWorld world;
+    private WorldServer world;
 
     public int nested;
     public boolean enable;
 
-    public DamageControl(ServerWorld world)
+    public DamageControl(WorldServer world)
     {
         this.world = world;
         this.enable = BBSSettings.damageControl.get();
     }
 
-    public void addBlock(BlockPos pos, BlockState state, BlockEntity entity)
+    public void addBlock(BlockPos pos, IBlockState state, TileEntity entity)
     {
         if (!this.enable)
         {
@@ -44,7 +44,7 @@ public class DamageControl
             }
         }
 
-        this.blocks.add(new BlockCapture(new BlockPos(pos), state, entity == null ? null : entity.createNbtWithId()));
+        this.blocks.add(new BlockCapture(new BlockPos(pos), state, entity == null ? null : entity.writeToNBT(new NBTTagCompound())));
     }
 
     public void addEntity(Entity entity)
@@ -68,9 +68,9 @@ public class DamageControl
 
             if (block.blockEntity != null)
             {
-                BlockEntity blockEntity = BlockEntity.createFromNbt(block.pos, block.lastState, block.blockEntity);
+                TileEntity blockEntity = TileEntity.create(this.world, block.blockEntity);
 
-                this.world.addBlockEntity(blockEntity);
+                this.world.setTileEntity(block.pos, blockEntity);
             }
         }
 
@@ -78,9 +78,9 @@ public class DamageControl
         {
             Entity entity = this.entities.get(i);
 
-            if (!entity.isRemoved())
+            if (!entity.isDead)
             {
-                entity.remove(Entity.RemovalReason.DISCARDED);
+                entity.setDead();
             }
         }
 
@@ -91,10 +91,10 @@ public class DamageControl
     private static class BlockCapture
     {
         public BlockPos pos;
-        public BlockState lastState;
-        public NbtCompound blockEntity;
+        public IBlockState lastState;
+        public NBTTagCompound blockEntity;
 
-        public BlockCapture(BlockPos pos, BlockState lastState, NbtCompound blockEntity)
+        public BlockCapture(BlockPos pos, IBlockState lastState, NBTTagCompound blockEntity)
         {
             this.pos = pos;
             this.lastState = lastState;

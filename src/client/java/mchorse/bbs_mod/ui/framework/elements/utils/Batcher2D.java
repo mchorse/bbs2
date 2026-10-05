@@ -1,24 +1,27 @@
 package mchorse.bbs_mod.ui.framework.elements.utils;
 
-import com.mojang.blaze3d.systems.RenderSystem;
+import mchorse.bbs_mod.client.BBSShaders;
+
+import mchorse.bbs_mod.graphics.RenderSystem;
 import mchorse.bbs_mod.BBSModClient;
 import mchorse.bbs_mod.BBSSettings;
 import mchorse.bbs_mod.graphics.Draw;
-import mchorse.bbs_mod.graphics.RenderStates;
+import mchorse.bbs_mod.graphics.AlphaState;
 import mchorse.bbs_mod.graphics.texture.Texture;
 import mchorse.bbs_mod.ui.framework.UIContext;
 import mchorse.bbs_mod.ui.utils.Area;
 import mchorse.bbs_mod.ui.utils.icons.Icon;
 import mchorse.bbs_mod.utils.MathUtils;
 import mchorse.bbs_mod.utils.colors.Colors;
-import net.minecraft.client.MinecraftClient;
-import net.minecraft.client.gl.ShaderProgram;
-import net.minecraft.client.gui.DrawContext;
-import net.minecraft.client.render.BufferBuilder;
-import net.minecraft.client.render.GameRenderer;
-import net.minecraft.client.render.Tessellator;
-import net.minecraft.client.render.VertexFormat;
-import net.minecraft.client.render.VertexFormats;
+import net.minecraft.client.Minecraft;
+import mchorse.bbs_mod.graphics.shaders.ShaderProgram;
+import mchorse.bbs_mod.graphics.DrawContext;
+import mchorse.bbs_mod.graphics.vertex.BufferBuilder;
+import net.minecraft.client.renderer.EntityRenderer;
+import net.minecraft.client.renderer.GlStateManager;
+import mchorse.bbs_mod.graphics.vertex.Tessellator;
+import mchorse.bbs_mod.graphics.vertex.VertexFormat;
+import mchorse.bbs_mod.graphics.vertex.VertexFormats;
 import org.joml.Matrix4f;
 
 import java.util.List;
@@ -32,9 +35,18 @@ public class Batcher2D
     private DrawContext context;
     private FontRenderer font;
 
+    private static void drawBuffer(BufferBuilder builder)
+    {
+        try (AlphaState alpha = new AlphaState())
+        {
+            GlStateManager.disableAlpha();
+            Draw.drawBuffer(builder);
+        }
+    }
+
     public static FontRenderer getDefaultTextRenderer()
     {
-        fontRenderer.setRenderer(MinecraftClient.getInstance().textRenderer);
+        fontRenderer.setRenderer(Minecraft.getMinecraft().fontRenderer);
 
         return fontRenderer;
     }
@@ -188,8 +200,8 @@ public class Batcher2D
     public void flushColorBatch(BufferBuilder builder)
     {
         RenderSystem.enableBlend();
-        RenderSystem.setShader(GameRenderer::getPositionColorProgram);
-        Draw.drawBuffer(builder);
+        RenderSystem.setShader(BBSShaders::getPositionColorProgram);
+        drawBuffer(builder);
     }
 
     /**
@@ -318,7 +330,7 @@ public class Batcher2D
         BufferBuilder builder = Tessellator.getInstance().getBuffer();
 
         RenderSystem.enableBlend();
-        RenderSystem.setShader(GameRenderer::getPositionColorProgram);
+        RenderSystem.setShader(BBSShaders::getPositionColorProgram);
 
         /* Draw opaque base */
         builder.begin(VertexFormat.DrawMode.TRIANGLE_FAN, VertexFormats.POSITION_COLOR);
@@ -331,7 +343,7 @@ public class Batcher2D
             builder.vertex(matrix4f, (int) (x - Math.cos(a) * offset), (int) (y + Math.sin(a) * offset), 0F).color(opaque).next();
         }
 
-        Draw.drawBuffer(builder);
+        drawBuffer(builder);
 
         /* Draw outer shadow */
         builder.begin(VertexFormat.DrawMode.TRIANGLES, VertexFormats.POSITION_COLOR);
@@ -349,7 +361,7 @@ public class Batcher2D
             builder.vertex(matrix4f, (float) (x - Math.cos(alpha2) * radius), (float) (y + Math.sin(alpha2) * radius), 0F).color(shadow).next();
         }
 
-        Draw.drawBuffer(builder);
+        drawBuffer(builder);
     }
 
     /* Outline methods */
@@ -468,17 +480,17 @@ public class Batcher2D
         Matrix4f matrix = this.getMatrix();
         BufferBuilder builder = Tessellator.getInstance().getBuffer();
 
-        RenderSystem.setShader(GameRenderer::getPositionTexColorProgram);
+        RenderSystem.setShader(BBSShaders::getPositionTexColorProgram);
 
         builder.begin(VertexFormat.DrawMode.TRIANGLES, VertexFormats.POSITION_TEXTURE_COLOR);
         this.fillTexturedBox(builder, matrix, color, x, y, w, h, u1, v1, u2, v2, textureW, textureH);
 
-        Draw.drawBuffer(builder);
+        drawBuffer(builder);
     }
 
     public void texturedBox(int texture, int color, float x, float y, float w, float h, float u1, float v1, float u2, float v2, int textureW, int textureH)
     {
-        this.texturedBox(GameRenderer::getPositionTexColorProgram, texture, color, x, y, w, h, u1, v1, u2, v2, textureW, textureH);
+        this.texturedBox(BBSShaders::getPositionTexColorProgram, texture, color, x, y, w, h, u1, v1, u2, v2, textureW, textureH);
     }
 
     public void texturedBox(Supplier<ShaderProgram> shader, int texture, int color, float x, float y, float w, float h, float u1, float v1, float u2, float v2, int textureW, int textureH)
@@ -495,7 +507,7 @@ public class Batcher2D
         builder.begin(VertexFormat.DrawMode.TRIANGLES, VertexFormats.POSITION_TEXTURE_COLOR);
         this.fillTexturedBox(builder, matrix, color, x, y, w, h, u1, v1, u2, v2, textureW, textureH);
 
-        Draw.drawBuffer(builder);
+        drawBuffer(builder);
     }
 
     private void fillTexturedBox(BufferBuilder builder, Matrix4f matrix, int color, float x, float y, float w, float h, float u1, float v1, float u2, float v2, int textureW, int textureH)
@@ -522,7 +534,7 @@ public class Batcher2D
 
         RenderSystem.enableBlend();
         RenderSystem.defaultBlendFunc();
-        RenderSystem.setShader(GameRenderer::getPositionTexColorProgram);
+        RenderSystem.setShader(BBSShaders::getPositionTexColorProgram);
         RenderSystem.setShaderTexture(0, texture.id);
 
         builder.begin(VertexFormat.DrawMode.TRIANGLES, VertexFormats.POSITION_TEXTURE_COLOR);
@@ -539,7 +551,7 @@ public class Batcher2D
             this.fillTexturedBox(builder, matrix, color, xx, yy, xw, yh, u, v, u + xw, v + yh, tw, th);
         }
 
-        Draw.drawBuffer(builder);
+        drawBuffer(builder);
     }
 
     /* Text with default font */
@@ -579,8 +591,6 @@ public class Batcher2D
 
         this.context.drawText(this.font.getRenderer(), label, (int) x, (int) y, color, shadow);
         this.context.draw();
-
-        RenderStates.depthAlways();
     }
 
     /* Text helpers */

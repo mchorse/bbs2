@@ -1,6 +1,9 @@
 package mchorse.bbs_mod.ui.dashboard.textures;
 
-import com.mojang.blaze3d.systems.RenderSystem;
+import com.github.bsideup.jabel.Desugar;
+import java.util.Objects;
+
+import mchorse.bbs_mod.graphics.RenderSystem;
 import mchorse.bbs_mod.client.BBSShaders;
 import mchorse.bbs_mod.graphics.Framebuffer;
 import mchorse.bbs_mod.graphics.RenderStates;
@@ -10,11 +13,11 @@ import mchorse.bbs_mod.graphics.texture.TextureFormat;
 import mchorse.bbs_mod.graphics.texture.TextureWrap;
 import mchorse.bbs_mod.utils.colors.Color;
 import mchorse.bbs_mod.utils.resources.Pixels;
-import net.minecraft.client.gl.ShaderProgram;
+import mchorse.bbs_mod.graphics.shaders.ShaderProgram;
 import org.joml.Vector2i;
 import org.lwjgl.opengl.GL11;
-import org.lwjgl.system.MemoryStack;
-import org.lwjgl.system.MemoryUtil;
+import mchorse.bbs_mod.utils.NativeBufferStack;
+import mchorse.bbs_mod.utils.NativeBuffers;
 
 import java.nio.FloatBuffer;
 import java.util.HashMap;
@@ -91,7 +94,7 @@ public class ModelPaintProjection
 
     public Vector2i hover(double x, double y, int viewWidth, int viewHeight)
     {
-        try (MemoryStack stack = MemoryStack.stackPush())
+        try (NativeBufferStack stack = NativeBufferStack.stackPush())
         {
             FloatBuffer pixel = stack.mallocFloat(4);
 
@@ -114,7 +117,7 @@ public class ModelPaintProjection
 
     public int getDrawId(double x, double y, int viewWidth, int viewHeight)
     {
-        try (MemoryStack stack = MemoryStack.stackPush())
+        try (NativeBufferStack stack = NativeBufferStack.stackPush())
         {
             FloatBuffer pixel = stack.mallocFloat(4);
 
@@ -124,7 +127,7 @@ public class ModelPaintProjection
 
     public int getPrimitiveId(double x, double y, int viewWidth, int viewHeight)
     {
-        try (MemoryStack stack = MemoryStack.stackPush())
+        try (NativeBufferStack stack = NativeBufferStack.stackPush())
         {
             FloatBuffer pixel = stack.mallocFloat(4);
 
@@ -134,7 +137,7 @@ public class ModelPaintProjection
 
     public MirrorBrush getMirroredBrush(double x, double y, int viewWidth, int viewHeight, BiFunction<Integer, Integer, ModelPaintMirror.Face> faces)
     {
-        try (MemoryStack stack = MemoryStack.stackPush())
+        try (NativeBufferStack stack = NativeBufferStack.stackPush())
         {
             FloatBuffer pixel = stack.mallocFloat(4);
 
@@ -167,7 +170,7 @@ public class ModelPaintProjection
         }
 
         this.surface.bind();
-        RenderStates.readPixels(this.screenX(x, viewWidth), this.screenY(y, viewHeight), 1, 1, GL11.GL_RGBA, GL11.GL_FLOAT, MemoryUtil.memAddress(pixel));
+        RenderStates.readPixels(this.screenX(x, viewWidth), this.screenY(y, viewHeight), 1, 1, GL11.GL_RGBA, GL11.GL_FLOAT, NativeBuffers.memAddress(pixel));
 
         return true;
     }
@@ -303,13 +306,13 @@ public class ModelPaintProjection
 
         if (this.samples == null || this.samples.capacity() < count)
         {
-            MemoryUtil.memFree(this.samples);
-            this.samples = MemoryUtil.memAllocFloat(count);
+            NativeBuffers.memFree(this.samples);
+            this.samples = NativeBuffers.memAllocFloat(count);
         }
 
         this.samples.clear();
         this.surface.bind();
-        RenderStates.readPixels(x, y, width, height, GL11.GL_RGBA, GL11.GL_FLOAT, MemoryUtil.memAddress(this.samples));
+        RenderStates.readPixels(x, y, width, height, GL11.GL_RGBA, GL11.GL_FLOAT, NativeBuffers.memAddress(this.samples));
     }
 
     public void invalidatePreview()
@@ -414,7 +417,7 @@ public class ModelPaintProjection
             this.brushPixels = null;
         }
 
-        MemoryUtil.memFree(this.samples);
+        NativeBuffers.memFree(this.samples);
         this.samples = null;
         this.mirrorPreview.delete();
         this.painted.clear();
@@ -424,20 +427,79 @@ public class ModelPaintProjection
         this.resetStroke();
     }
 
+    @Desugar
     public record MirrorBrush(ModelPaintMirror.Face face, int tileX, int tileY)
     {}
 
+    @Desugar
     private record MirrorStamp(int x, int y, MirrorBrush mirror)
     {}
 
+    @Desugar
     private record BrushPreviewKey(UITextureEditor editor, Pixels pixels, long revision, int x, int y, int size, float softness, TextureStrokeShape shape, boolean alphaLock, boolean editing, int offsetX, int offsetY, MirrorBrush mirror)
-    {}
+    {
 
+        @Override
+        public boolean equals(Object object)
+        {
+            if (this == object)
+            {
+                return true;
+            }
+
+            if (!(object instanceof BrushPreviewKey))
+            {
+                return false;
+            }
+
+            BrushPreviewKey other = (BrushPreviewKey) object;
+
+            return Objects.equals(this.editor, other.editor)
+                && Objects.equals(this.pixels, other.pixels)
+                && this.revision == other.revision
+                && this.x == other.x
+                && this.y == other.y
+                && this.size == other.size
+                && Float.compare(this.softness, other.softness) == 0
+                && Objects.equals(this.shape, other.shape)
+                && this.alphaLock == other.alphaLock
+                && this.editing == other.editing
+                && this.offsetX == other.offsetX
+                && this.offsetY == other.offsetY
+                && Objects.equals(this.mirror, other.mirror);
+        }
+    }
+
+    @Desugar
     private record StrokeHit(int x, int y, int tileX, int tileY, float primitive, float draw, ModelPaintMirror.Face face)
     {
         public boolean connects(StrokeHit other)
         {
             return this.primitive == other.primitive && this.draw == other.draw && this.tileX == other.tileX && this.tileY == other.tileY;
+        }
+
+        @Override
+        public boolean equals(Object object)
+        {
+            if (this == object)
+            {
+                return true;
+            }
+
+            if (!(object instanceof StrokeHit))
+            {
+                return false;
+            }
+
+            StrokeHit other = (StrokeHit) object;
+
+            return this.x == other.x
+                && this.y == other.y
+                && this.tileX == other.tileX
+                && this.tileY == other.tileY
+                && Float.compare(this.primitive, other.primitive) == 0
+                && Float.compare(this.draw, other.draw) == 0
+                && Objects.equals(this.face, other.face);
         }
     }
 

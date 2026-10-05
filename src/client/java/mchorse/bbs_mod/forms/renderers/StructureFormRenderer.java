@@ -1,6 +1,6 @@
 package mchorse.bbs_mod.forms.renderers;
 
-import com.mojang.blaze3d.systems.RenderSystem;
+import mchorse.bbs_mod.graphics.RenderSystem;
 import mchorse.bbs_mod.BBSModClient;
 import mchorse.bbs_mod.client.BBSShaders;
 import mchorse.bbs_mod.forms.CustomVertexConsumerProvider;
@@ -11,10 +11,10 @@ import mchorse.bbs_mod.graphics.RenderStates;
 import mchorse.bbs_mod.ui.framework.UIContext;
 import mchorse.bbs_mod.utils.MatrixStackUtils;
 import mchorse.bbs_mod.utils.joml.Vectors;
-import net.minecraft.client.MinecraftClient;
-import net.minecraft.client.render.LightmapTextureManager;
-import net.minecraft.client.render.OverlayTexture;
-import net.minecraft.client.util.math.MatrixStack;
+import net.minecraft.client.Minecraft;
+import mchorse.bbs_mod.graphics.LightmapTextureManager;
+import mchorse.bbs_mod.graphics.OverlayTexture;
+import mchorse.bbs_mod.graphics.MatrixStack;
 import org.joml.Matrix4f;
 
 public class StructureFormRenderer extends FormRenderer<StructureForm>
@@ -44,7 +44,7 @@ public class StructureFormRenderer extends FormRenderer<StructureForm>
         float fit = this.form.uiScale.get() / (GUI_FIT * largestDimension(renderer));
         int light = LightmapTextureManager.MAX_LIGHT_COORDINATE;
         int overlay = OverlayTexture.DEFAULT_UV;
-        float tickDelta = MinecraftClient.getInstance().getTickDelta();
+        float tickDelta = Minecraft.getMinecraft().getRenderPartialTicks();
 
         matrices.push();
         MatrixStackUtils.multiply(matrices, uiMatrix);

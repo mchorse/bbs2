@@ -4,12 +4,12 @@ import mchorse.bbs_mod.BBSMod;
 import mchorse.bbs_mod.entity.GunProjectileEntity;
 import mchorse.bbs_mod.forms.FormUtils;
 import net.minecraft.entity.Entity;
-import net.minecraft.entity.player.PlayerEntity;
+import net.minecraft.entity.player.EntityPlayer;
 import net.minecraft.item.Item;
 import net.minecraft.item.ItemStack;
+import net.minecraft.util.EnumActionResult;
+import net.minecraft.util.EnumHand;
 import net.minecraft.util.ActionResult;
-import net.minecraft.util.Hand;
-import net.minecraft.util.TypedActionResult;
 import net.minecraft.util.math.Vec3d;
 import net.minecraft.world.World;
 
@@ -17,49 +17,49 @@ public class GunItem extends Item
 {
     public static Entity actor;
 
-    public GunItem(Settings settings)
+    public GunItem()
     {
-        super(settings);
+        this.setMaxStackSize(1);
     }
 
     @Override
-    public TypedActionResult<ItemStack> use(World world, PlayerEntity user, Hand hand)
+    public ActionResult<ItemStack> onItemRightClick(World world, EntityPlayer user, EnumHand hand)
     {
         Entity owner = actor == null ? user : actor;
-        ItemStack stack = user.getStackInHand(hand);
+        ItemStack stack = user.getHeldItem(hand);
         GunProperties properties = this.getProperties(stack);
 
         /* Launch the player */
         if (properties.launch)
         {
-            Vec3d rotationVector = owner.getRotationVector().multiply(properties.launchPower);
+            Vec3d rotationVector = owner.getLookVec().scale(properties.launchPower);
 
             if (properties.launchAdditive)
             {
-                owner.addVelocity(rotationVector);
+                owner.addVelocity(rotationVector.x, rotationVector.y, rotationVector.z);
             }
             else
             {
-                owner.setVelocity(rotationVector);
+                owner.setVelocity(rotationVector.x, rotationVector.y, rotationVector.z);
             }
 
-            return new TypedActionResult<>(ActionResult.SUCCESS, stack);
+            return new ActionResult<>(EnumActionResult.SUCCESS, stack);
         }
 
-        if (!world.isClient)
+        if (!world.isRemote)
         {
             /* Shoot projectiles */
             int projectiles = Math.max(properties.projectiles, 1);
 
             for (int i = 0; i < projectiles; i++)
             {
-                GunProjectileEntity projectile = new GunProjectileEntity(BBSMod.GUN_PROJECTILE_ENTITY, world);
-                float yaw = owner.getHeadYaw() + (float) (properties.scatterY * (Math.random() - 0.5D));
-                float pitch = owner.getPitch() + (float) (properties.scatterX * (Math.random() - 0.5D));
+                GunProjectileEntity projectile = new GunProjectileEntity(world);
+                float yaw = owner.getRotationYawHead() + (float) (properties.scatterY * (Math.random() - 0.5D));
+                float pitch = owner.rotationPitch + (float) (properties.scatterX * (Math.random() - 0.5D));
 
                 projectile.setProperties(properties);
                 projectile.setForm(FormUtils.copy(properties.projectileForm));
-                projectile.setPos(owner.getX(), owner.getY() + owner.getEyeHeight(owner.getPose()), owner.getZ());
+                projectile.setPosition(owner.posX, owner.posY + owner.getEyeHeight(), owner.posZ);
                 projectile.setVelocity(owner, pitch, yaw, 0F, properties.speed, 0F);
                 projectile.calculateDimensions();
 
@@ -68,11 +68,11 @@ public class GunItem extends Item
 
             if (!properties.cmdFiring.isEmpty())
             {
-                owner.getServer().getCommandManager().executeWithPrefix(owner.getCommandSource(), properties.cmdFiring);
+                owner.getServer().getCommandManager().executeCommand(owner, properties.cmdFiring);
             }
         }
 
-        return new TypedActionResult<>(ActionResult.PASS, stack);
+        return new ActionResult<>(EnumActionResult.PASS, stack);
     }
 
     private GunProperties getProperties(ItemStack stack)

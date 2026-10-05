@@ -4,7 +4,7 @@ import mchorse.bbs_mod.BBSColors;
 import mchorse.bbs_mod.ui.framework.UIContext;
 import mchorse.bbs_mod.ui.framework.elements.UIElement;
 import mchorse.bbs_mod.ui.framework.elements.utils.EventPropagation;
-import org.lwjgl.glfw.GLFW;
+import mchorse.bbs_mod.graphics.window.Input;
 
 public abstract class UIContextMenu extends UIElement
 {
@@ -38,7 +38,7 @@ public abstract class UIContextMenu extends UIElement
     @Override
     public boolean subKeyPressed(UIContext context)
     {
-        if (context.isPressed(GLFW.GLFW_KEY_ESCAPE))
+        if (context.isPressed(Input.KEY_ESCAPE))
         {
             this.removeFromParent();
 

@@ -27,7 +27,7 @@ import mchorse.bbs_mod.utils.colors.Color;
 import mchorse.bbs_mod.utils.colors.Colors;
 import mchorse.bbs_mod.utils.resources.Pixels;
 import org.joml.Vector2i;
-import org.lwjgl.glfw.GLFW;
+import mchorse.bbs_mod.graphics.window.Input;
 
 import java.util.BitSet;
 
@@ -428,7 +428,7 @@ public class UITextureColorAnalyzer extends UIElement
     @Override
     protected boolean subKeyPressed(UIContext context)
     {
-        if (context.isPressed(GLFW.GLFW_KEY_ESCAPE) && this.analysis != null && (!this.analysis.selected.isEmpty() || this.palette.isDragging()))
+        if (context.isPressed(Input.KEY_ESCAPE) && this.analysis != null && (!this.analysis.selected.isEmpty() || this.palette.isDragging()))
         {
             this.analysis.selected.clear();
             this.analysis.anchor = null;

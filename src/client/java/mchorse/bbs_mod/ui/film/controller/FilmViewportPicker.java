@@ -1,7 +1,7 @@
 package mchorse.bbs_mod.ui.film.controller;
 
-import com.mojang.blaze3d.systems.RenderSystem;
-import com.mojang.blaze3d.systems.VertexSorter;
+import mchorse.bbs_mod.graphics.RenderSystem;
+import mchorse.bbs_mod.graphics.VertexSorter;
 import mchorse.bbs_mod.BBSSettings;
 import mchorse.bbs_mod.client.BBSRendering;
 import mchorse.bbs_mod.client.BBSShaders;
@@ -30,11 +30,11 @@ import mchorse.bbs_mod.utils.CollectionUtils;
 import mchorse.bbs_mod.utils.MatrixStackUtils;
 import mchorse.bbs_mod.utils.Pair;
 import mchorse.bbs_mod.utils.colors.Colors;
-import net.fabricmc.fabric.api.client.rendering.v1.WorldRenderContext;
-import net.minecraft.client.MinecraftClient;
-import net.minecraft.client.gl.GlUniform;
-import net.minecraft.client.gl.ShaderProgram;
-import net.minecraft.client.util.math.MatrixStack;
+import mchorse.bbs_mod.client.WorldRenderContext;
+import net.minecraft.client.Minecraft;
+import mchorse.bbs_mod.graphics.shaders.Uniform;
+import mchorse.bbs_mod.graphics.shaders.ShaderProgram;
+import mchorse.bbs_mod.graphics.MatrixStack;
 import org.joml.Matrix3f;
 import org.joml.Matrix4f;
 
@@ -319,14 +319,14 @@ public class FilmViewportPicker implements GizmoViewport
 
         ShaderProgram previewProgram = BBSShaders.getPickerPreviewProgram();
         Supplier<ShaderProgram> getPickerPreviewProgram = BBSShaders::getPickerPreviewProgram;
-        GlUniform target = previewProgram.getUniform("Target");
+        Uniform target = previewProgram.getUniform("Target");
 
         if (target != null)
         {
             target.set(index);
         }
 
-        GlUniform highlight = previewProgram.getUniform("HighlightColor");
+        Uniform highlight = previewProgram.getUniform("HighlightColor");
 
         if (highlight != null)
         {
@@ -491,7 +491,7 @@ public class FilmViewportPicker implements GizmoViewport
         this.stencil.pick(x, y);
         this.stencil.unbind(this.stencilMap);
 
-        MinecraftClient.getInstance().getFramebuffer().beginWrite(true);
+        Minecraft.getMinecraft().getFramebuffer().bindFramebuffer(true);
     }
 
     private void ensureStencilFramebuffer()

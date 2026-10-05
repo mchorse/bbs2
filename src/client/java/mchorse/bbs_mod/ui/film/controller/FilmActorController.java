@@ -28,13 +28,12 @@ import mchorse.bbs_mod.ui.utils.keys.KeyAction;
 import mchorse.bbs_mod.utils.MathUtils;
 import mchorse.bbs_mod.utils.colors.Colors;
 import mchorse.bbs_mod.utils.keyframes.KeyframeChannel;
-import net.minecraft.client.MinecraftClient;
-import net.minecraft.client.option.GameOptions;
-import net.minecraft.client.util.InputUtil;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.settings.GameSettings;
 import net.minecraft.world.World;
 import org.joml.Vector2f;
 import org.joml.Vector2i;
-import org.lwjgl.glfw.GLFW;
+import mchorse.bbs_mod.graphics.window.Input;
 
 import java.util.Arrays;
 import java.util.Collections;
@@ -156,27 +155,27 @@ public class FilmActorController
      */
     private void createPuppet(IEntity actor)
     {
-        World world = MinecraftClient.getInstance().world;
+        World world = Minecraft.getMinecraft().world;
 
         this.puppet = new PuppetActorEntity(world);
-        this.puppet.refreshPositionAndAngles(actor.getX(), actor.getY(), actor.getZ(), actor.getYaw(), actor.getPitch());
-        this.puppet.setHeadYaw(actor.getHeadYaw());
-        this.puppet.setBodyYaw(actor.getBodyYaw());
-        this.puppet.setVelocity(actor.getVelocity());
-        this.puppet.setOnGround(actor.isOnGround());
+        this.puppet.setLocationAndAngles(actor.getX(), actor.getY(), actor.getZ(), actor.getYaw(), actor.getPitch());
+        this.puppet.setRotationYawHead(actor.getHeadYaw());
+        this.puppet.renderYawOffset = actor.getBodyYaw();
+        this.puppet.setVelocity(actor.getVelocity().x, actor.getVelocity().y, actor.getVelocity().z);
+        this.puppet.onGround = actor.isOnGround();
 
         /* Prime the previous rotation so the first frame doesn't interpolate from zero */
-        this.puppet.prevYaw = this.puppet.getYaw();
-        this.puppet.prevPitch = this.puppet.getPitch();
-        this.puppet.prevHeadYaw = this.puppet.headYaw;
-        this.puppet.prevBodyYaw = this.puppet.bodyYaw;
+        this.puppet.prevRotationYaw = this.puppet.rotationYaw;
+        this.puppet.prevRotationPitch = this.puppet.rotationPitch;
+        this.puppet.prevRotationYawHead = this.puppet.rotationYawHead;
+        this.puppet.prevRenderYawOffset = this.puppet.renderYawOffset;
     }
 
     private void disposePuppet()
     {
         if (this.puppet != null)
         {
-            this.puppet.discard();
+            this.puppet.setDead();
             this.puppet = null;
         }
     }
@@ -193,13 +192,13 @@ public class FilmActorController
             return;
         }
 
-        boolean w = Window.isKeyPressed(GLFW.GLFW_KEY_W);
-        boolean s = Window.isKeyPressed(GLFW.GLFW_KEY_S);
-        boolean a = Window.isKeyPressed(GLFW.GLFW_KEY_A);
-        boolean d = Window.isKeyPressed(GLFW.GLFW_KEY_D);
-        boolean jump = Window.isKeyPressed(GLFW.GLFW_KEY_SPACE);
-        boolean sneak = Window.isKeyPressed(GLFW.GLFW_KEY_LEFT_SHIFT);
-        boolean sprintKey = Window.isKeyPressed(GLFW.GLFW_KEY_LEFT_CONTROL);
+        boolean w = Window.isKeyPressed(Input.KEY_W);
+        boolean s = Window.isKeyPressed(Input.KEY_S);
+        boolean a = Window.isKeyPressed(Input.KEY_A);
+        boolean d = Window.isKeyPressed(Input.KEY_D);
+        boolean jump = Window.isKeyPressed(Input.KEY_SPACE);
+        boolean sneak = Window.isKeyPressed(Input.KEY_LEFT_SHIFT);
+        boolean sprintKey = Window.isKeyPressed(Input.KEY_LEFT_CONTROL);
 
         /* Sideways is positive to the left, matching vanilla's KeyboardInput */
         float forward = w == s ? 0F : (w ? 1F : -1F);
@@ -218,13 +217,13 @@ public class FilmActorController
          * ClientWorld.tickEntity() does. Calling tick() directly bypasses that,
          * which would freeze prevX/Y/Z at spawn and make the actor jitter instead
          * of translating (rotation is unaffected because it is mirrored live). */
-        this.puppet.resetPosition();
-        this.puppet.tick();
+        this.puppet.resetPositionToBB();
+        this.puppet.onUpdate();
 
         IEntity ghost = this.puppet.getEntity();
         double dx = ghost.getX() - ghost.getPrevX();
         double dz = ghost.getZ() - ghost.getPrevZ();
-        this.puppet.setHeadYaw(this.puppet.getYaw());
+        this.puppet.setRotationYawHead(this.puppet.rotationYaw);
 
         /* The film controller skips its own update for the controlled entity, so
          * mirror the puppet's kinematics and advance the actor's animation here */
@@ -271,7 +270,7 @@ public class FilmActorController
     {
         if (groups != null && groups.contains("outside"))
         {
-            MinecraftClient.getInstance().setScreen(null);
+            Minecraft.getMinecraft().displayGuiScreen(null);
 
             Replay replay = this.controller.panel.replayEditor.getReplay();
             int index = this.controller.panel.getData().replays.getList().indexOf(replay);
@@ -570,22 +569,22 @@ public class FilmActorController
     {
         if (this.canControl())
         {
-            if (this.isControlling() && context.isPressed(GLFW.GLFW_KEY_ESCAPE))
+            if (this.isControlling() && context.isPressed(Input.KEY_ESCAPE))
             {
                 this.toggleControl();
                 UIUtils.playClick();
 
                 return true;
             }
-            else if (context.getKeyAction() == KeyAction.PRESSED && context.getKeyCode() >= GLFW.GLFW_KEY_1 && context.getKeyCode() <= GLFW.GLFW_KEY_6)
+            else if (context.getKeyAction() == KeyAction.PRESSED && context.getKeyCode() >= Input.KEY_1 && context.getKeyCode() <= Input.KEY_6)
             {
                 /* Switch mouse input mode */
-                this.setMouseMode(context.getKeyCode() - GLFW.GLFW_KEY_1);
+                this.setMouseMode(context.getKeyCode() - Input.KEY_1);
 
                 return true;
             }
 
-            InputUtil.Key utilKey = InputUtil.fromKeyCode(context.getKeyCode(), context.getScanCode());
+            int utilKey = Input.toNativeKey(context.getKeyCode());
 
             if (this.canControlWithKeyboard(utilKey))
             {
@@ -596,17 +595,17 @@ public class FilmActorController
         return false;
     }
 
-    private boolean canControlWithKeyboard(InputUtil.Key utilKey)
+    private boolean canControlWithKeyboard(int utilKey)
     {
-        GameOptions options = MinecraftClient.getInstance().options;
+        GameSettings gameSettings = Minecraft.getMinecraft().gameSettings;
 
-        return options.forwardKey.getDefaultKey() == utilKey
-            || options.backKey.getDefaultKey() == utilKey
-            || options.leftKey.getDefaultKey() == utilKey
-            || options.rightKey.getDefaultKey() == utilKey
-            || options.sneakKey.getDefaultKey() == utilKey
-            || options.sprintKey.getDefaultKey() == utilKey
-            || options.jumpKey.getDefaultKey() == utilKey;
+        return gameSettings.keyBindForward.getKeyCode() == utilKey
+            || gameSettings.keyBindBack.getKeyCode() == utilKey
+            || gameSettings.keyBindLeft.getKeyCode() == utilKey
+            || gameSettings.keyBindRight.getKeyCode() == utilKey
+            || gameSettings.keyBindSneak.getKeyCode() == utilKey
+            || gameSettings.keyBindSprint.getKeyCode() == utilKey
+            || gameSettings.keyBindJump.getKeyCode() == utilKey;
     }
 
     /**
@@ -622,12 +621,12 @@ public class FilmActorController
 
             /* Drive the puppet's look and live-mirror it onto the actor so the
              * rotation stays smooth between ticks */
-            this.puppet.changeLookDirection(cursorDeltaX, cursorDeltaY);
-            this.puppet.setHeadYaw(this.puppet.getYaw());
+            this.puppet.turn(cursorDeltaX, -cursorDeltaY);
+            this.puppet.setRotationYawHead(this.puppet.rotationYaw);
 
-            this.controlled.setYaw(this.puppet.getYaw());
-            this.controlled.setHeadYaw(this.puppet.getYaw());
-            this.controlled.setPitch(this.puppet.getPitch());
+            this.controlled.setYaw(this.puppet.rotationYaw);
+            this.controlled.setHeadYaw(this.puppet.rotationYaw);
+            this.controlled.setPitch(this.puppet.rotationPitch);
         }
         else
         {

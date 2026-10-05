@@ -1,6 +1,8 @@
 package mchorse.bbs_mod.film;
 
-import com.mojang.blaze3d.systems.RenderSystem;
+import mchorse.bbs_mod.client.BBSShaders;
+
+import mchorse.bbs_mod.graphics.RenderSystem;
 import mchorse.bbs_mod.BBSModClient;
 import mchorse.bbs_mod.camera.data.Point;
 import mchorse.bbs_mod.film.replays.Replay;
@@ -9,15 +11,15 @@ import mchorse.bbs_mod.graphics.Draw;
 import mchorse.bbs_mod.ui.framework.UIScreen;
 import mchorse.bbs_mod.utils.colors.Colors;
 import mchorse.bbs_mod.utils.keyframes.KeyframeChannel;
-import net.fabricmc.fabric.api.client.rendering.v1.WorldRenderContext;
-import net.minecraft.client.MinecraftClient;
-import net.minecraft.client.render.BufferBuilder;
-import net.minecraft.client.render.Camera;
-import net.minecraft.client.render.GameRenderer;
-import net.minecraft.client.render.Tessellator;
-import net.minecraft.client.render.VertexFormat;
-import net.minecraft.client.render.VertexFormats;
-import net.minecraft.client.util.math.MatrixStack;
+import mchorse.bbs_mod.client.WorldRenderContext;
+import net.minecraft.client.Minecraft;
+import mchorse.bbs_mod.graphics.vertex.BufferBuilder;
+import mchorse.bbs_mod.client.WorldCamera;
+import net.minecraft.client.renderer.EntityRenderer;
+import mchorse.bbs_mod.graphics.vertex.Tessellator;
+import mchorse.bbs_mod.graphics.vertex.VertexFormat;
+import mchorse.bbs_mod.graphics.vertex.VertexFormats;
+import mchorse.bbs_mod.graphics.MatrixStack;
 import org.joml.Matrix4f;
 import org.joml.Vector3d;
 
@@ -33,9 +35,9 @@ public class ReplayTrajectory
 
     public static void render(WorldRenderContext context)
     {
-        MinecraftClient mc = MinecraftClient.getInstance();
+        Minecraft mc = Minecraft.getMinecraft();
 
-        if (mc.world == null || !mc.getDebugHud().shouldShowDebugHud() || mc.currentScreen instanceof UIScreen)
+        if (mc.world == null || !mc.gameSettings.showDebugInfo || mc.currentScreen instanceof UIScreen)
         {
             return;
         }
@@ -47,7 +49,7 @@ public class ReplayTrajectory
             return;
         }
 
-        Camera camera = context.camera();
+        WorldCamera camera = context.camera();
         MatrixStack stack = context.matrixStack();
         double cx = camera.getPos().x;
         double cy = camera.getPos().y;
@@ -56,7 +58,7 @@ public class ReplayTrajectory
 
         BufferBuilder builder = Tessellator.getInstance().getBuffer();
 
-        RenderSystem.setShader(GameRenderer::getPositionColorProgram);
+        RenderSystem.setShader(BBSShaders::getPositionColorProgram);
         RenderSystem.disableDepthTest();
 
         builder.begin(VertexFormat.DrawMode.DEBUG_LINES, VertexFormats.POSITION_COLOR);

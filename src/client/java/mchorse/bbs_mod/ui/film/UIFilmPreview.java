@@ -1,6 +1,7 @@
 package mchorse.bbs_mod.ui.film;
 
-import com.mojang.blaze3d.systems.RenderSystem;
+import mchorse.bbs_mod.client.WorldCamera;
+import mchorse.bbs_mod.graphics.RenderSystem;
 import mchorse.bbs_mod.BBSMod;
 import mchorse.bbs_mod.BBSModClient;
 import mchorse.bbs_mod.BBSSettings;
@@ -47,11 +48,11 @@ import mchorse.bbs_mod.utils.StringUtils;
 import mchorse.bbs_mod.utils.clips.Clip;
 import mchorse.bbs_mod.utils.clips.Clips;
 import mchorse.bbs_mod.utils.colors.Colors;
-import mchorse.bbs_mod.utils.iris.IrisUtils;
+import mchorse.bbs_mod.utils.optifine.OptifineUtils;
 import mchorse.bbs_mod.utils.joml.Vectors;
-import net.minecraft.client.MinecraftClient;
-import net.minecraft.client.util.math.MatrixStack;
-import net.minecraft.util.math.RotationAxis;
+import net.minecraft.client.Minecraft;
+import mchorse.bbs_mod.graphics.MatrixStack;
+import mchorse.bbs_mod.graphics.RotationAxis;
 import org.joml.Vector2i;
 
 import java.io.File;
@@ -260,11 +261,11 @@ public class UIFilmPreview extends UIElement
 
         this.icons.add(this.onionSkin, this.autoKey, this.multiEdit, this.plause, this.teleport, this.flight, this.control, this.perspective, this.recordReplay, this.recordVideo);
 
-        if (BBSRendering.isIrisPresent())
+        if (BBSRendering.isOptifinePresent())
         {
-            this.shaders = new UIIcon(Icons.LIGHT, (b) -> IrisUtils.toggleShaderPack());
+            this.shaders = new UIIcon(Icons.LIGHT, (b) -> OptifineUtils.toggleShaderPack());
             this.shaders.tooltip(UIKeys.FILM_SHADERS);
-            this.shaders.highlight(() -> BBSRendering.isIrisShadersEnabled() ? Direction.BOTTOM : null);
+            this.shaders.highlight(() -> BBSRendering.isShaderPackEnabled() ? Direction.BOTTOM : null);
             this.shaders.context((menu) ->
             {
                 menu.action(Icons.LIGHT, UIKeys.FILM_SHADERS_CHANGE, this::pickShaderPack);
@@ -280,7 +281,7 @@ public class UIFilmPreview extends UIElement
     {
         try
         {
-            List<String> packs = IrisUtils.getShaderPacks();
+            List<String> packs = OptifineUtils.getShaderPacks();
 
             if (packs.isEmpty())
             {
@@ -289,9 +290,9 @@ public class UIFilmPreview extends UIElement
                 return;
             }
 
-            UISearchListContextMenu<String> picker = UISearchListContextMenu.strings(UIKeys.FILM_SHADERS_PICK, false, packs, IrisUtils::selectShaderPack);
+            UISearchListContextMenu<String> picker = UISearchListContextMenu.strings(UIKeys.FILM_SHADERS_PICK, false, packs, OptifineUtils::selectShaderPack);
 
-            picker.set(IrisUtils.getShaderPackName());
+            picker.set(OptifineUtils.getShaderPackName());
             this.getContext().replaceContextMenu(picker);
         }
         catch (IOException e)
@@ -551,7 +552,7 @@ public class UIFilmPreview extends UIElement
 
     private void renderCursor(UIContext context)
     {
-        net.minecraft.client.render.Camera /* NECESSARY */ mcCamera = MinecraftClient.getInstance().gameRenderer.getCamera();
+        WorldCamera mcCamera = WorldCamera.get();
         MatrixStack stack = RenderSystem.getModelViewStack();
 
         stack.push();

@@ -1,5 +1,7 @@
 package mchorse.bbs_mod.utils;
 
+import mchorse.bbs_mod.utils.CollectionUtils;
+
 import mchorse.bbs_mod.BBSMod;
 import mchorse.bbs_mod.BBSSettings;
 
@@ -19,7 +21,7 @@ import java.util.Set;
 
 public class FFMpegUtils
 {
-    private static final Set<String> SKIP_DIRS = Set.of("Windows", "Program Files", "Program Files (x86)", "$Recycle.Bin", "System Volume Information", "AppData");
+    private static final Set<String> SKIP_DIRS = CollectionUtils.immutableSet("Windows", "Program Files", "Program Files (x86)", "$Recycle.Bin", "System Volume Information", "AppData");
 
     /**
      * People usually are not bright enough, even though everything is stated

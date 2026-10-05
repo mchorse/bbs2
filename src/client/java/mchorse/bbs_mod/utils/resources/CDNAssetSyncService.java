@@ -16,9 +16,9 @@ import java.io.OutputStreamWriter;
 import java.io.PrintWriter;
 import java.net.URI;
 import java.net.URLEncoder;
-import java.net.http.HttpClient;
-import java.net.http.HttpRequest;
-import java.net.http.HttpResponse;
+import java.net.HttpURLConnection;
+import java.io.OutputStream;
+import mchorse.bbs_mod.utils.FIOUtils;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.FileSystems;
 import java.nio.file.FileVisitResult;
@@ -37,7 +37,6 @@ import java.util.function.Consumer;
 
 public class CDNAssetSyncService
 {
-    private final HttpClient client;
     private final URI cdn;
     private final Path assets;
     private final Consumer<Pair<CDNStatus, IKey>> callback;
@@ -115,7 +114,6 @@ public class CDNAssetSyncService
 
     public CDNAssetSyncService(String baseUrl, Path localRootDir, Consumer<Pair<CDNStatus, IKey>> callback)
     {
-        this.client = HttpClient.newBuilder().build();
         this.cdn = URI.create(baseUrl.endsWith("/") ? baseUrl.substring(0, baseUrl.length() - 1) : baseUrl);
         this.assets = localRootDir;
         this.callback = callback;
@@ -131,17 +129,17 @@ public class CDNAssetSyncService
 
     private List<RemoteFile> fetchRemoteFiles() throws IOException, InterruptedException
     {
-        HttpRequest request = HttpRequest.newBuilder(this.cdn.resolve("/files")).GET().build();
-        HttpResponse<String> response = this.client.send(request, HttpResponse.BodyHandlers.ofString());
-
-        if (response.statusCode() != 200)
+        try (Response response = this.request("/files", null, null, null))
         {
-            this.issueStatus(CDNStatus.FAILURE, UIKeys.CDN_STATUS_FAILED_FETCH);
+            if (response.status != 200)
+            {
+                this.issueStatus(CDNStatus.FAILURE, UIKeys.CDN_STATUS_FAILED_FETCH);
 
-            throw new IOException("Failed to fetch /files: HTTP " + response.statusCode());
+                throw new IOException("Failed to fetch /files: HTTP " + response.status);
+            }
+
+            return parseRemoteFiles(response.body());
         }
-
-        return parseRemoteFiles(response.body());
     }
 
     public void syncOnce() throws IOException, InterruptedException
@@ -172,7 +170,7 @@ public class CDNAssetSyncService
     {
         Map<String, String> result = new HashMap<>();
 
-        Files.walkFileTree(this.assets, new SimpleFileVisitor<>()
+        Files.walkFileTree(this.assets, new SimpleFileVisitor<Path>()
         {
             @Override
             public FileVisitResult visitFile(Path file, BasicFileAttributes attrs) throws IOException
@@ -196,26 +194,22 @@ public class CDNAssetSyncService
 
     private void downloadFile(String remotePath, Path localPath) throws IOException, InterruptedException
     {
-        String form = "path=" + URLEncoder.encode(remotePath, StandardCharsets.UTF_8);
-        HttpRequest request = HttpRequest
-            .newBuilder(this.cdn.resolve("/file"))
-            .POST(HttpRequest.BodyPublishers.ofString(form))
-            .header("Content-Type", "application/x-www-form-urlencoded")
-            .build();
-        HttpResponse<InputStream> response = this.client.send(request, HttpResponse.BodyHandlers.ofInputStream());
-
-        if (response.statusCode() != 200)
+        String form = "path=" + URLEncoder.encode(remotePath, StandardCharsets.UTF_8.name());
+        try (Response response = this.request("/file", "application/x-www-form-urlencoded", null, form.getBytes(StandardCharsets.UTF_8)))
         {
-            this.issueStatus(CDNStatus.FAILURE, UIKeys.CDN_STATUS_FAILED_DOWNLOADING.format(remotePath));
+            if (response.status != 200)
+            {
+                this.issueStatus(CDNStatus.FAILURE, UIKeys.CDN_STATUS_FAILED_DOWNLOADING.format(remotePath));
 
-            throw new IOException("Failed to download " + remotePath + ": HTTP " + response.statusCode());
-        }
+                throw new IOException("Failed to download " + remotePath + ": HTTP " + response.status);
+            }
 
-        Files.createDirectories(localPath.getParent());
+            Files.createDirectories(localPath.getParent());
 
-        try (InputStream in = response.body())
-        {
-            Files.copy(in, localPath, StandardCopyOption.REPLACE_EXISTING);
+            try (InputStream in = response.connection.getInputStream())
+            {
+                Files.copy(in, localPath, StandardCopyOption.REPLACE_EXISTING);
+            }
         }
     }
 
@@ -229,7 +223,7 @@ public class CDNAssetSyncService
             remoteSha1.put(rf.path, rf.sha1);
         }
 
-        Files.walkFileTree(this.assets, new SimpleFileVisitor<>()
+        Files.walkFileTree(this.assets, new SimpleFileVisitor<Path>()
         {
             @Override
             public FileVisitResult visitFile(Path file, BasicFileAttributes attrs) throws IOException
@@ -325,36 +319,89 @@ public class CDNAssetSyncService
 
         byte[] body = baos.toByteArray();
 
-        HttpRequest request = HttpRequest
-            .newBuilder(this.cdn.resolve("/upload"))
-            .header("Content-Type", "multipart/form-data; boundary=" + boundary)
-            .header("X-Token", uploadToken)
-            .POST(HttpRequest.BodyPublishers.ofByteArray(body))
-            .build();
-        HttpResponse<String> response = this.client.send(request, HttpResponse.BodyHandlers.ofString());
-
-        if (response.statusCode() != 200)
+        try (Response response = this.request("/upload", "multipart/form-data; boundary=" + boundary, uploadToken, body))
         {
-            throw new IOException("Failed to upload " + remotePath + ": HTTP " + response.statusCode() + " body=" + response.body());
+            if (response.status != 200)
+            {
+                throw new IOException("Failed to upload " + remotePath + ": HTTP " + response.status + " body=" + response.body());
+            }
         }
     }
 
     private void deleteRemoteFile(String remotePath, String uploadToken) throws IOException, InterruptedException
     {
-        String form = "path=" + URLEncoder.encode(remotePath, StandardCharsets.UTF_8);
-        HttpRequest request = HttpRequest
-            .newBuilder(this.cdn.resolve("/delete"))
-            .POST(HttpRequest.BodyPublishers.ofString(form))
-            .header("Content-Type", "application/x-www-form-urlencoded")
-            .header("X-Token", uploadToken)
-            .build();
-        HttpResponse<String> response = this.client.send(request, HttpResponse.BodyHandlers.ofString());
-
-        int status = response.statusCode();
-
-        if (status != 200 && status != 204 && status != 404)
+        String form = "path=" + URLEncoder.encode(remotePath, StandardCharsets.UTF_8.name());
+        try (Response response = this.request("/delete", "application/x-www-form-urlencoded", uploadToken, form.getBytes(StandardCharsets.UTF_8)))
         {
-            throw new IOException("Failed to delete " + remotePath + ": HTTP " + status + " body=" + response.body());
+            if (response.status != 200 && response.status != 204 && response.status != 404)
+            {
+                throw new IOException("Failed to delete " + remotePath + ": HTTP " + response.status + " body=" + response.body());
+            }
+        }
+    }
+
+    private Response request(String path, String contentType, String token, byte[] body) throws IOException, InterruptedException
+    {
+        if (Thread.currentThread().isInterrupted())
+        {
+            throw new InterruptedException("Asset transfer interrupted");
+        }
+
+        HttpURLConnection connection = (HttpURLConnection) this.cdn.resolve(path).toURL().openConnection();
+
+        try
+        {
+            connection.setConnectTimeout(30000);
+            connection.setReadTimeout(180000);
+            connection.setInstanceFollowRedirects(false);
+            connection.setRequestMethod(body == null ? "GET" : "POST");
+
+            if (token != null) connection.setRequestProperty("X-Token", token);
+            if (contentType != null) connection.setRequestProperty("Content-Type", contentType);
+
+            if (body != null)
+            {
+                connection.setDoOutput(true);
+                connection.setFixedLengthStreamingMode(body.length);
+
+                try (OutputStream stream = connection.getOutputStream())
+                {
+                    stream.write(body);
+                }
+            }
+
+            return new Response(connection, connection.getResponseCode());
+        }
+        catch (IOException | RuntimeException e)
+        {
+            connection.disconnect();
+
+            throw e;
+        }
+    }
+
+    private static class Response implements AutoCloseable
+    {
+        private final HttpURLConnection connection;
+        private final int status;
+
+        private Response(HttpURLConnection connection, int status)
+        {
+            this.connection = connection;
+            this.status = status;
+        }
+
+        private String body() throws IOException
+        {
+            InputStream stream = this.status >= 400 ? this.connection.getErrorStream() : this.connection.getInputStream();
+
+            return stream == null ? "" : FIOUtils.readText(stream);
+        }
+
+        @Override
+        public void close()
+        {
+            this.connection.disconnect();
         }
     }
 

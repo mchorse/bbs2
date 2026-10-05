@@ -8,8 +8,8 @@ import mchorse.bbs_mod.ui.framework.elements.utils.FontRenderer;
 import mchorse.bbs_mod.ui.utils.Area;
 import mchorse.bbs_mod.ui.utils.UIUtils;
 import mchorse.bbs_mod.utils.colors.Colors;
-import mchorse.bbs_mod.utils.iris.ShaderMenu;
-import org.lwjgl.glfw.GLFW;
+import mchorse.bbs_mod.utils.optifine.ShaderMenu;
+import mchorse.bbs_mod.graphics.window.Input;
 
 import java.util.function.Consumer;
 public class UIShaderOptionCell extends UIElement
@@ -131,7 +131,7 @@ public class UIShaderOptionCell extends UIElement
 
         if (this.isActivatable() && this.hover)
         {
-            context.requestCursor(GLFW.GLFW_HAND_CURSOR);
+            context.requestCursor(Input.HAND_CURSOR);
         }
 
         this.renderSkin(context);

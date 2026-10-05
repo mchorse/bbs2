@@ -1,5 +1,7 @@
 package mchorse.bbs_mod.forms.states;
 
+import com.github.bsideup.jabel.Desugar;
+
 import mchorse.bbs_mod.data.types.BaseType;
 import mchorse.bbs_mod.data.types.MapType;
 import mchorse.bbs_mod.forms.FormUtils;
@@ -103,6 +105,7 @@ public class StateProperties extends ValueGroup
         return formPath == null || formPath.isEmpty() ? tail : formPath + FormUtils.PATH_SEPARATOR + tail;
     }
 
+    @Desugar
     public static record ParsedPath(String formPath, String name)
     {}
 

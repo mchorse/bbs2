@@ -1,10 +1,14 @@
 package mchorse.bbs_mod.forms.structure;
 
+import mchorse.bbs_mod.utils.IdentifierUtils;
+
+import mchorse.bbs_mod.utils.CollectionUtils;
+
 import mchorse.bbs_mod.BBSMod;
-import net.minecraft.nbt.NbtCompound;
-import net.minecraft.nbt.NbtIo;
-import net.minecraft.nbt.NbtTagSizeTracker;
-import net.minecraft.util.Identifier;
+import net.minecraft.nbt.NBTTagCompound;
+import net.minecraft.nbt.CompressedStreamTools;
+import java.io.FileInputStream;
+import net.minecraft.util.ResourceLocation;
 
 import java.io.File;
 import java.io.InputStream;
@@ -19,7 +23,7 @@ public final class StructureLoader
     private static final String BUILTIN_PREFIX = "assets/bbs/structures/";
     private static final long BUILTIN_MODIFIED = 1L;
 
-    private static final Set<String> BUILTIN = Set.of("default_tree");
+    private static final Set<String> BUILTIN = CollectionUtils.immutableSet("default_tree");
 
     public static StructureData load(String name)
     {
@@ -32,12 +36,12 @@ public final class StructureLoader
 
         if (file != null)
         {
-            NbtCompound tag = readNbt(file);
+            NBTTagCompound tag = readNbt(file);
 
             return tag == null ? null : StructureData.parse(tag);
         }
 
-        NbtCompound builtin = readBuiltinNbt(name);
+        NBTTagCompound builtin = readBuiltinNbt(name);
 
         return builtin == null ? null : StructureData.parse(builtin);
     }
@@ -114,11 +118,11 @@ public final class StructureLoader
         return name != null && BUILTIN.contains(normalizeBuiltinName(name));
     }
 
-    public static NbtCompound readNbt(File file)
+    public static NBTTagCompound readNbt(File file)
     {
-        try
+        try (InputStream stream = new FileInputStream(file))
         {
-            return NbtIo.readCompressed(file.toPath(), NbtTagSizeTracker.ofUnlimitedBytes());
+            return CompressedStreamTools.readCompressed(stream);
         }
         catch (Exception e)
         {
@@ -128,7 +132,7 @@ public final class StructureLoader
         }
     }
 
-    private static NbtCompound readBuiltinNbt(String name)
+    private static NBTTagCompound readBuiltinNbt(String name)
     {
         String key = normalizeBuiltinName(name);
 
@@ -146,7 +150,7 @@ public final class StructureLoader
                 return null;
             }
 
-            return NbtIo.readCompressed(stream, NbtTagSizeTracker.ofUnlimitedBytes());
+            return CompressedStreamTools.readCompressed(stream);
         }
         catch (Exception e)
         {
@@ -158,7 +162,7 @@ public final class StructureLoader
 
     private static String normalizeBuiltinName(String name)
     {
-        Identifier id = Identifier.tryParse(name);
+        ResourceLocation id = IdentifierUtils.parse(name);
 
         if (id == null)
         {
@@ -180,7 +184,7 @@ public final class StructureLoader
 
     private static File getAssetsFile(String name)
     {
-        Identifier id = Identifier.tryParse(name);
+        ResourceLocation id = IdentifierUtils.parse(name);
 
         if (id != null)
         {
@@ -199,7 +203,7 @@ public final class StructureLoader
 
     private static File getLegacyFile(File worldRoot, String name)
     {
-        Identifier id = Identifier.tryParse(name);
+        ResourceLocation id = IdentifierUtils.parse(name);
         String path = id == null ? name : (DEFAULT_NAMESPACE.equals(id.getNamespace()) ? id.getPath() : id.getNamespace() + "/" + id.getPath());
 
         return new File(worldRoot, "structures/" + path + ".nbt");
@@ -207,11 +211,11 @@ public final class StructureLoader
 
     private static File getGeneratedFile(File worldRoot, String name)
     {
-        Identifier id = Identifier.tryParse(name);
+        ResourceLocation id = IdentifierUtils.parse(name);
 
         if (id == null)
         {
-            id = new Identifier(DEFAULT_NAMESPACE, name);
+            id = new ResourceLocation(DEFAULT_NAMESPACE, name);
         }
 
         return new File(worldRoot, "generated/" + id.getNamespace() + "/structures/" + id.getPath() + ".nbt");

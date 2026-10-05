@@ -1,6 +1,9 @@
 package mchorse.bbs_mod.ui.model_blocks;
 
-import com.mojang.blaze3d.systems.RenderSystem;
+import org.lwjgl.input.Mouse;
+import mchorse.bbs_mod.graphics.window.GameWindow;
+
+import mchorse.bbs_mod.graphics.RenderSystem;
 import mchorse.bbs_mod.BBSColors;
 import mchorse.bbs_mod.BBSModClient;
 import mchorse.bbs_mod.BBSSettings;
@@ -15,6 +18,8 @@ import mchorse.bbs_mod.client.BBSShaders;
 import mchorse.bbs_mod.data.types.MapType;
 import mchorse.bbs_mod.forms.forms.Form;
 import mchorse.bbs_mod.graphics.Draw;
+import mchorse.bbs_mod.graphics.LegacyRenderState;
+import mchorse.bbs_mod.graphics.RenderStates;
 import mchorse.bbs_mod.graphics.texture.Texture;
 import mchorse.bbs_mod.network.ClientNetwork;
 import mchorse.bbs_mod.resources.Link;
@@ -60,21 +65,21 @@ import mchorse.bbs_mod.utils.colors.Colors;
 import mchorse.bbs_mod.utils.pose.Transform;
 import mchorse.bbs_mod.utils.undo.IUndo;
 import mchorse.bbs_mod.utils.undo.UndoManager;
-import net.fabricmc.fabric.api.client.rendering.v1.WorldRenderContext;
-import net.minecraft.client.MinecraftClient;
-import net.minecraft.client.gl.GlUniform;
-import net.minecraft.client.gl.ShaderProgram;
-import net.minecraft.client.render.Camera;
-import net.minecraft.client.util.math.MatrixStack;
+import mchorse.bbs_mod.client.WorldRenderContext;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.renderer.GlStateManager;
+import mchorse.bbs_mod.graphics.shaders.Uniform;
+import mchorse.bbs_mod.graphics.shaders.ShaderProgram;
+import mchorse.bbs_mod.client.WorldCamera;
+import mchorse.bbs_mod.graphics.MatrixStack;
 import net.minecraft.item.ItemStack;
-import net.minecraft.util.hit.BlockHitResult;
-import net.minecraft.util.hit.HitResult;
+import net.minecraft.util.math.RayTraceResult;
 import net.minecraft.util.math.BlockPos;
 import net.minecraft.util.math.Vec3d;
 import org.joml.Matrix4f;
 import org.joml.Vector3d;
 import org.joml.Vector3f;
-import org.lwjgl.glfw.GLFW;
+import mchorse.bbs_mod.graphics.window.Input;
 
 import java.util.HashSet;
 import java.util.List;
@@ -139,13 +144,13 @@ public class UIModelBlockPanel extends UIDashboardPanel implements IFlightSuppor
         this.keyDude = new UIElement().noCulling();
         this.keyDude.keys().register(Keys.MODEL_BLOCKS_MOVE_TO, () ->
         {
-            MinecraftClient mc = MinecraftClient.getInstance();
-            Camera camera = mc.gameRenderer.getCamera();
-            BlockHitResult blockHitResult = RayTracing.rayTrace(mc.world, camera.getPos(), RayTracing.fromVector3f(this.mouseDirection), 512F);
+            Minecraft mc = Minecraft.getMinecraft();
+            WorldCamera camera = WorldCamera.get();
+            RayTraceResult blockHitResult = RayTracing.rayTrace(mc.world, camera.getPos(), RayTracing.fromVector3f(this.mouseDirection), 512F);
 
-            if (blockHitResult.getType() != HitResult.Type.MISS)
+            if (blockHitResult.typeOfHit != RayTraceResult.Type.MISS)
             {
-                Vec3d hit = blockHitResult.getPos();
+                Vec3d hit = blockHitResult.hitVec;
                 BlockPos pos = this.modelBlock.getPos();
 
                 this.modelBlock.getProperties().getTransform().translate.set(hit.x - pos.getX() - 0.5F, hit.y - pos.getY(), hit.z - pos.getZ() - 0.5F);
@@ -228,7 +233,7 @@ public class UIModelBlockPanel extends UIDashboardPanel implements IFlightSuppor
             if (properties.isGlobal() != global)
             {
                 properties.setGlobal(global);
-                MinecraftClient.getInstance().worldRenderer.reload();
+                Minecraft.getMinecraft().renderGlobal.loadRenderers();
             }
 
             this.recordUndo(false);
@@ -281,7 +286,7 @@ public class UIModelBlockPanel extends UIDashboardPanel implements IFlightSuppor
             this.sidebar.w(w);
             this.resize();
         });
-        this.draggable.cursors(GLFW.GLFW_HRESIZE_CURSOR, GLFW.GLFW_HRESIZE_CURSOR);
+        this.draggable.cursors(Input.HRESIZE_CURSOR, Input.HRESIZE_CURSOR);
         this.draggable.relative(this.sidebar).x(1F).y(0.5F).w(6).h(40).anchor(0.5F, 0.5F);
 
         this.sidebar.add(this.searchList, sections, this.draggable);
@@ -318,7 +323,7 @@ public class UIModelBlockPanel extends UIDashboardPanel implements IFlightSuppor
 
     private void recordUndo(boolean merge)
     {
-        if (this.applyingUndo || this.transforming || this.modelBlock == null || this.modelBlock.isRemoved())
+        if (this.applyingUndo || this.transforming || this.modelBlock == null || this.modelBlock.isInvalid())
         {
             return;
         }
@@ -368,9 +373,9 @@ public class UIModelBlockPanel extends UIDashboardPanel implements IFlightSuppor
 
     private void restore(ModelBlockEntity modelBlock, MapType snapshot)
     {
-        MinecraftClient mc = MinecraftClient.getInstance();
+        Minecraft mc = Minecraft.getMinecraft();
 
-        if (modelBlock.isRemoved() || modelBlock.getWorld() != mc.world)
+        if (modelBlock.isInvalid() || modelBlock.getWorld() != mc.world)
         {
             return;
         }
@@ -388,7 +393,7 @@ public class UIModelBlockPanel extends UIDashboardPanel implements IFlightSuppor
 
             if (global != properties.isGlobal())
             {
-                mc.worldRenderer.reload();
+                mc.renderGlobal.loadRenderers();
             }
 
             UIUtils.playClick();
@@ -630,12 +635,12 @@ public class UIModelBlockPanel extends UIDashboardPanel implements IFlightSuppor
             return;
         }
 
-        MinecraftClient mc = MinecraftClient.getInstance();
+        Minecraft mc = Minecraft.getMinecraft();
 
         this.gizmoStencil.setup(Link.bbs("stencil_model_block"));
 
-        int w = mc.getWindow().getWidth();
-        int h = mc.getWindow().getHeight();
+        int w = GameWindow.get().getWidth();
+        int h = GameWindow.get().getHeight();
         Texture texture = this.gizmoStencil.getFramebuffer().getMainTexture();
 
         if (texture.width != w || texture.height != h)
@@ -652,10 +657,10 @@ public class UIModelBlockPanel extends UIDashboardPanel implements IFlightSuppor
 
         Gizmo.INSTANCE.renderStencilInterface(context, this.gizmoProjection, this.getGizmoArea(), this.gizmoStencilMap);
 
-        this.gizmoStencil.pick((int) mc.mouse.getX(), (int) (h - mc.mouse.getY()));
+        this.gizmoStencil.pick((int) Mouse.getX(), (int) (h - (mc.displayHeight - Mouse.getY() - 1)));
         this.gizmoStencil.unbind(this.gizmoStencilMap);
 
-        mc.getFramebuffer().beginWrite(true);
+        mc.getFramebuffer().bindFramebuffer(true);
     }
 
     private void addCameraController(UIFormPalette palette)
@@ -721,7 +726,7 @@ public class UIModelBlockPanel extends UIDashboardPanel implements IFlightSuppor
         this.lastSnapshot = null;
         this.updateList();
 
-        if (this.modelBlock != null && this.modelBlock.isRemoved())
+        if (this.modelBlock != null && this.modelBlock.isInvalid())
         {
             this.fill(null, true);
         }
@@ -937,14 +942,14 @@ public class UIModelBlockPanel extends UIDashboardPanel implements IFlightSuppor
         int h = texture.height;
 
         ShaderProgram previewProgram = BBSShaders.getPickerPreviewProgram();
-        GlUniform target = previewProgram.getUniform("Target");
+        Uniform target = previewProgram.getUniform("Target");
 
         if (target != null)
         {
             target.set(this.gizmoStencil.getIndex());
         }
 
-        GlUniform highlight = previewProgram.getUniform("HighlightColor");
+        Uniform highlight = previewProgram.getUniform("HighlightColor");
 
         if (highlight != null)
         {
@@ -962,45 +967,59 @@ public class UIModelBlockPanel extends UIDashboardPanel implements IFlightSuppor
     {
         super.renderInWorld(context);
 
-        Camera camera = context.camera();
+        WorldCamera camera = context.camera();
         Vec3d pos = camera.getPos();
 
-        MinecraftClient mc = MinecraftClient.getInstance();
-        double x = mc.mouse.getX();
-        double y = mc.mouse.getY();
+        Minecraft mc = Minecraft.getMinecraft();
+        double x = Mouse.getX();
+        double y = (mc.displayHeight - Mouse.getY() - 1);
 
         this.mouseDirection.set(CameraUtils.getMouseDirection(
             RenderSystem.getProjectionMatrix(),
             context.matrixStack().peek().getPositionMatrix(),
-            (int) x, (int) y, 0, 0, mc.getWindow().getWidth(), mc.getWindow().getHeight()
+            (int) x, (int) y, 0, 0, GameWindow.get().getWidth(), GameWindow.get().getHeight()
         ));
         this.hovered = this.getClosestObject(new Vector3d(pos.x, pos.y, pos.z), this.mouseDirection);
 
-        RenderSystem.enableDepthTest();
+        float[] shaderColor = RenderSystem.getShaderColor().clone();
+        float[] legacyColor = RenderSystem.getLegacyColor();
 
-        for (ModelBlockEntity entity : this.modelBlocks.getList())
+        try (LegacyRenderState state = new LegacyRenderState())
         {
-            BlockPos blockPos = entity.getPos();
+            RenderSystem.enableDepthTest();
+            RenderStates.depthLequal();
+            RenderSystem.depthMask(true);
+            RenderSystem.disableBlend();
+            RenderSystem.setShaderColor(1F, 1F, 1F, 1F);
 
-            if (!this.isEditing(entity))
+            for (ModelBlockEntity entity : this.modelBlocks.getList())
             {
-                context.matrixStack().push();
-                context.matrixStack().translate(blockPos.getX() - pos.x, blockPos.getY() - pos.y, blockPos.getZ() - pos.z);
+                BlockPos blockPos = entity.getPos();
 
-                if (this.hovered == entity || entity == this.modelBlock)
+                if (!this.isEditing(entity))
                 {
-                    Draw.renderBox(context.matrixStack(), 0D, 0D, 0D, 1D, 1D, 1D, 0, 0.5F, 1F);
-                }
-                else
-                {
-                    Draw.renderBox(context.matrixStack(), 0D, 0D, 0D, 1D, 1D, 1D);
-                }
+                    context.matrixStack().push();
+                    context.matrixStack().translate(blockPos.getX() - pos.x, blockPos.getY() - pos.y, blockPos.getZ() - pos.z);
 
-                context.matrixStack().pop();
+                    if (this.hovered == entity || entity == this.modelBlock)
+                    {
+                        Draw.renderBox(context.matrixStack(), 0D, 0D, 0D, 1D, 1D, 1D, 0, 0.5F, 1F);
+                    }
+                    else
+                    {
+                        Draw.renderBox(context.matrixStack(), 0D, 0D, 0D, 1D, 1D, 1D);
+                    }
+
+                    context.matrixStack().pop();
+                }
             }
         }
-
-        RenderSystem.disableDepthTest();
+        finally
+        {
+            RenderSystem.setShaderColor(shaderColor[0], shaderColor[1], shaderColor[2], shaderColor[3]);
+            GlStateManager.resetColor();
+            GlStateManager.color(legacyColor[0], legacyColor[1], legacyColor[2], legacyColor[3]);
+        }
 
         this.renderGizmo(context, pos);
     }

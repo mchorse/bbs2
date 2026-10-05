@@ -1,6 +1,14 @@
 package mchorse.bbs_mod.film;
 
-import com.mojang.blaze3d.systems.RenderSystem;
+import mchorse.bbs_mod.graphics.vertex.VertexFormats;
+import mchorse.bbs_mod.graphics.vertex.VertexFormat;
+import mchorse.bbs_mod.graphics.vertex.Tessellator;
+import mchorse.bbs_mod.graphics.vertex.BufferBuilder;
+import mchorse.bbs_mod.client.BBSShaders;
+import mchorse.bbs_mod.graphics.LegacyRenderUtils;
+import net.minecraft.util.text.TextComponentString;
+
+import mchorse.bbs_mod.graphics.RenderSystem;
 import io.netty.util.collection.IntObjectHashMap;
 import io.netty.util.collection.IntObjectMap;
 import mchorse.bbs_mod.BBSSettings;
@@ -32,7 +40,6 @@ import mchorse.bbs_mod.forms.renderers.utils.MatrixCache;
 import mchorse.bbs_mod.forms.renderers.utils.MatrixCacheEntry;
 import mchorse.bbs_mod.forms.values.ValueAnchor;
 import mchorse.bbs_mod.graphics.Draw;
-import mchorse.bbs_mod.mixin.client.ClientPlayerEntityAccessor;
 import mchorse.bbs_mod.morphing.Morph;
 import mchorse.bbs_mod.ui.framework.UIBaseMenu;
 import mchorse.bbs_mod.ui.framework.elements.utils.StencilMap;
@@ -46,23 +53,23 @@ import mchorse.bbs_mod.utils.StringUtils;
 import mchorse.bbs_mod.utils.interps.Lerps;
 import mchorse.bbs_mod.utils.joml.Matrices;
 import mchorse.bbs_mod.utils.joml.Vectors;
-import net.fabricmc.fabric.api.client.rendering.v1.WorldRenderContext;
-import net.minecraft.client.MinecraftClient;
-import net.minecraft.client.font.TextRenderer;
-import net.minecraft.client.network.ClientPlayerEntity;
-import net.minecraft.client.render.Camera;
-import net.minecraft.client.render.LightmapTextureManager;
-import net.minecraft.client.render.OverlayTexture;
-import net.minecraft.client.render.VertexConsumerProvider;
-import net.minecraft.client.util.math.MatrixStack;
+import mchorse.bbs_mod.client.WorldRenderContext;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.gui.FontRenderer;
+import net.minecraft.client.entity.EntityPlayerSP;
+import mchorse.bbs_mod.client.WorldCamera;
+import mchorse.bbs_mod.graphics.LightmapTextureManager;
+import mchorse.bbs_mod.graphics.OverlayTexture;
+import mchorse.bbs_mod.graphics.vertex.VertexConsumerProvider;
+import mchorse.bbs_mod.graphics.MatrixStack;
 import net.minecraft.entity.Entity;
-import net.minecraft.entity.EntityPose;
-import net.minecraft.entity.MovementType;
-import net.minecraft.entity.player.PlayerEntity;
-import net.minecraft.text.Text;
+import mchorse.bbs_mod.forms.entities.EntityPose;
+import net.minecraft.entity.MoverType;
+import net.minecraft.entity.player.EntityPlayer;
+import net.minecraft.util.text.ITextComponent;
 import net.minecraft.util.math.BlockPos;
 import net.minecraft.util.math.Vec3d;
-import net.minecraft.world.LightType;
+import net.minecraft.world.EnumSkyBlock;
 import net.minecraft.world.World;
 import org.joml.Matrix3f;
 import org.joml.Matrix4f;
@@ -110,7 +117,7 @@ public abstract class BaseFilmController
     {
         IntObjectMap<IEntity> entities = context.entities;
         IEntity entity = context.entity;
-        Camera camera = context.camera;
+        WorldCamera camera = context.camera;
         MatrixStack stack = context.stack;
         float transition = context.transition;
 
@@ -196,9 +203,9 @@ public abstract class BaseFilmController
             targetWorld = pairWorld.a != null ? pairWorld.a : defaultWorldMatrix;
         }
 
-        BlockPos pos = BlockPos.ofFloored(position.x, position.y + 0.5D, position.z);
-        int sky = entity.getWorld().getLightLevel(LightType.SKY, pos);
-        int torch = entity.getWorld().getLightLevel(LightType.BLOCK, pos);
+        BlockPos pos = new BlockPos(position.x, position.y + 0.5D, position.z);
+        int sky = entity.getWorld().getLightFor(EnumSkyBlock.SKY, pos);
+        int torch = entity.getWorld().getLightFor(EnumSkyBlock.BLOCK, pos);
         int light = LightmapTextureManager.pack(torch, sky);
         int overlay = OverlayTexture.packUv(OverlayTexture.getU(0F), OverlayTexture.getV(entity.getHurtTimer() > 0));
 
@@ -257,7 +264,7 @@ public abstract class BaseFilmController
 
             FormRenderer renderer = FormUtilsClient.getRenderer(FormUtils.getRoot(form));
 
-            if (renderer != null && !BBSRendering.isIrisShadowPass() && context.replay != null && context.replay.shadowFollow.get())
+            if (renderer != null && !BBSRendering.isShadowPass() && context.replay != null && context.replay.shadowFollow.get())
             {
                 Vector3f displacement = renderer.getShadowDisplacement(entity, transition);
 
@@ -292,7 +299,7 @@ public abstract class BaseFilmController
             stack.push();
             stack.translate(position.x - cx, position.y - cy, position.z - cz);
 
-            renderNameTag(entity, Text.literal(StringUtils.processColoredText(context.nameTag)), stack, context.consumers, light);
+            renderNameTag(entity, new TextComponentString(StringUtils.processColoredText(context.nameTag)), stack, context.consumers, light);
 
             stack.pop();
         }
@@ -659,28 +666,39 @@ public abstract class BaseFilmController
         return MatrixStackUtils.stripScale(full);
     }
 
-    public static void renderNameTag(IEntity entity, Text text, MatrixStack matrices, VertexConsumerProvider vertexConsumers, int light)
+    public static void renderNameTag(IEntity entity, ITextComponent text, MatrixStack matrices, VertexConsumerProvider vertexConsumers, int light)
     {
-        boolean sneaking = !entity.isSneaking();
-        float hitboxH = (float) entity.getPickingHitbox().h + 0.5F;
+        boolean seeThrough = !entity.isSneaking();
+        float height = (float) entity.getPickingHitbox().h + 0.5F;
+        FontRenderer font = Minecraft.getMinecraft().fontRenderer;
+        String label = text.getFormattedText();
+        int halfWidth = font.getStringWidth(label) / 2;
 
         matrices.push();
-        matrices.translate(0F, hitboxH, 0F);
-        matrices.multiply(MinecraftClient.getInstance().getEntityRenderDispatcher().getRotation());
+        matrices.translate(0F, height, 0F);
+        matrices.multiply(WorldCamera.get().getRotation());
         matrices.scale(-0.025F, -0.025F, 0.025F);
+        RenderSystem.enableBlend();
+        RenderSystem.depthMask(false);
 
-        Matrix4f matrix4f = matrices.peek().getPositionMatrix();
-        TextRenderer textRenderer = MinecraftClient.getInstance().textRenderer;
-
-        float opacity = MinecraftClient.getInstance().options.getTextBackgroundOpacity(0.25F);
-        int background = (int) (opacity * 255F) << 24;
-        float h = (float) (-textRenderer.getWidth(text) / 2);
-
-        textRenderer.draw(text, h, 0, 0x20ffffff, false, matrix4f, vertexConsumers, sneaking ? TextRenderer.TextLayerType.SEE_THROUGH : TextRenderer.TextLayerType.NORMAL, background, light);
-
-        if (sneaking)
+        if (seeThrough)
         {
-            textRenderer.draw(text, h, 0, -1, false, matrix4f, vertexConsumers, TextRenderer.TextLayerType.NORMAL, 0, light);
+            RenderSystem.disableDepthTest();
+        }
+
+        RenderSystem.setShader(BBSShaders::getPositionColorProgram);
+        BufferBuilder background = Tessellator.getInstance().getBuffer();
+
+        background.begin(VertexFormat.DrawMode.TRIANGLES, VertexFormats.POSITION_COLOR);
+        Draw.fillQuad(background, matrices, -halfWidth - 1, -1, 0, halfWidth + 1, -1, 0, halfWidth + 1, 8, 0, -halfWidth - 1, 8, 0, 0F, 0F, 0F, 0.25F);
+        Draw.drawBuffer(background);
+        LegacyRenderUtils.drawText(label, -halfWidth, 0F, 0x20ffffff, matrices, light);
+        RenderSystem.enableDepthTest();
+        RenderSystem.depthMask(true);
+
+        if (seeThrough)
+        {
+            LegacyRenderUtils.drawText(label, -halfWidth, 0F, -1, matrices, light);
         }
 
         matrices.pop();
@@ -718,7 +736,7 @@ public abstract class BaseFilmController
         {
             if (replay.enabled.get())
             {
-                World world = MinecraftClient.getInstance().world;
+                World world = Minecraft.getMinecraft().world;
                 IEntity entity = new ReplayEntity(world, replay);
                 int ticks = replay.getTick(this.getTick());
 
@@ -793,18 +811,18 @@ public abstract class BaseFilmController
 
                     if (entityId != null)
                     {
-                        Entity anEntity = MinecraftClient.getInstance().world.getEntityById(entityId);
+                        Entity anEntity = Minecraft.getMinecraft().world.getEntityByID(entityId);
 
                         if (anEntity instanceof ActorEntity actor)
                         {
                             /* Force synchronize entity angles */
-                            actor.setYaw(replay.props.yaw.evaluateAt(replayTick).floatValue());
-                            actor.setHeadYaw(replay.props.headYaw.evaluateAt(replayTick).floatValue());
-                            actor.setBodyYaw(replay.props.bodyYaw.evaluateAt(replayTick).floatValue());
-                            actor.setPitch(replay.props.pitch.evaluateAt(replayTick).floatValue());
+                            actor.rotationYaw = replay.props.yaw.evaluateAt(replayTick).floatValue();
+                            actor.setRotationYawHead(replay.props.headYaw.evaluateAt(replayTick).floatValue());
+                            actor.renderYawOffset = replay.props.bodyYaw.evaluateAt(replayTick).floatValue();
+                            actor.rotationPitch = replay.props.pitch.evaluateAt(replayTick).floatValue();
                             replay.applyClientActions(ticks, new MCEntity(anEntity), this.film);
                         }
-                        else if (anEntity instanceof PlayerEntity player)
+                        else if (anEntity instanceof EntityPlayer player)
                         {
                             double x = replay.props.x.evaluateAt(replayTick);
                             double y = replay.props.y.evaluateAt(replayTick);
@@ -849,9 +867,9 @@ public abstract class BaseFilmController
 
                     if (entityId != null)
                     {
-                        Entity anEntity = MinecraftClient.getInstance().world.getEntityById(entityId);
+                        Entity anEntity = Minecraft.getMinecraft().world.getEntityByID(entityId);
 
-                        if (anEntity instanceof PlayerEntity player)
+                        if (anEntity instanceof EntityPlayer player)
                         {
                             Point relative = this.film.relativeCoordinates.get();
                             double x = replay.props.x.evaluateAt(replayTick) + relative.x;
@@ -860,39 +878,23 @@ public abstract class BaseFilmController
                             boolean sneaking = replay.props.sneaking.evaluateAt(replayTick) > 0;
                             boolean grounded = replay.props.grounded.evaluateAt(replayTick) > 0;
 
-                            Vec3d pos = player.getPos();
+                            Vec3d pos = player.getPositionVector();
 
-                            player.move(MovementType.SELF, new Vec3d(x - pos.x, y - pos.y, z - pos.z));
+                            player.move(MoverType.SELF, x - pos.x, y - pos.y, z - pos.z);
                             player.setPosition(x, y, z);
 
                             player.setSneaking(sneaking);
-                            player.setOnGround(grounded);
+                            player.onGround = grounded;
 
-                            float dx = (float) (player.getX() - player.prevX);
-                            float dz = (float) (player.getZ() - player.prevZ);
+                            float dx = (float) (player.posX - player.prevPosX);
+                            float dz = (float) (player.posZ - player.prevPosZ);
                             float stride = grounded ? Math.min(0.1F, (float) Math.sqrt(dx * dx + dz * dz)) : 0F;
 
-                            player.strideDistance = player.prevStrideDistance + (stride - player.prevStrideDistance) * 0.4F;
+                            player.cameraYaw = player.prevCameraYaw + (stride - player.prevCameraYaw) * 0.4F;
 
-                            if (player instanceof ClientPlayerEntityAccessor accessor)
+                            if (player instanceof EntityPlayerSP playerEntity)
                             {
-                                accessor.bbs$setIsSneakingPose(sneaking);
-                            }
-
-                            if (player instanceof ClientPlayerEntity playerEntity)
-                            {
-                                playerEntity.input.sneaking = sneaking;
-
-                                EntityPose pose = playerEntity.getPose();
-
-                                if (sneaking && pose == EntityPose.STANDING)
-                                {
-                                    playerEntity.setPose(EntityPose.CROUCHING);
-                                }
-                                else if (!sneaking && pose == EntityPose.CROUCHING)
-                                {
-                                    playerEntity.setPose(EntityPose.STANDING);
-                                }
+                                playerEntity.movementInput.sneak = sneaking;
                             }
 
                             player.fallDistance = replay.props.fall.evaluateAt(replayTick).floatValue();
@@ -952,7 +954,7 @@ public abstract class BaseFilmController
 
                 if (entityId != null)
                 {
-                    Entity anEntity = MinecraftClient.getInstance().world.getEntityById(entityId);
+                    Entity anEntity = Minecraft.getMinecraft().world.getEntityByID(entityId);
 
                     if (anEntity instanceof ActorEntity actor)
                     {
@@ -961,7 +963,7 @@ public abstract class BaseFilmController
                         this.applyTargetOverrides(replay, form, tick + delta, delta);
                         actor.setNameTag(replay.relative.get() ? "" : replay.nameTag.get());
                     }
-                    else if (anEntity instanceof PlayerEntity player)
+                    else if (anEntity instanceof EntityPlayer player)
                     {
                         Morph morph = Morph.getMorph(player);
 
@@ -976,14 +978,14 @@ public abstract class BaseFilmController
                         float yawBody = replay.props.bodyYaw.evaluateAt(tick + delta).floatValue();
                         float pitch = replay.props.pitch.evaluateAt(tick + delta).floatValue();
 
-                        player.setYaw(yawHead);
-                        player.setHeadYaw(yawHead);
-                        player.setPitch(pitch);
-                        player.setBodyYaw(yawBody);
-                        player.prevYaw = yawHead;
-                        player.prevHeadYaw = yawHead;
-                        player.prevPitch = pitch;
-                        player.prevBodyYaw = yawBody;
+                        player.rotationYaw = yawHead;
+                        player.setRotationYawHead(yawHead);
+                        player.rotationPitch = pitch;
+                        player.renderYawOffset = yawBody;
+                        player.prevRotationYaw = yawHead;
+                        player.prevRotationYawHead = yawHead;
+                        player.prevRotationPitch = pitch;
+                        player.prevRenderYawOffset = yawBody;
                     }
                 }
             }
@@ -1001,7 +1003,7 @@ public abstract class BaseFilmController
 
         Integer entityId = actors.get(replay.getId());
 
-        if (entityId != null && MinecraftClient.getInstance().world.getEntityById(entityId) instanceof ActorEntity actor)
+        if (entityId != null && Minecraft.getMinecraft().world.getEntityByID(entityId) instanceof ActorEntity actor)
         {
             actor.setInvisible(!enabled);
         }

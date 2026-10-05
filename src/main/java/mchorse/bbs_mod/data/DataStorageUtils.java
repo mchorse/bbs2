@@ -15,20 +15,21 @@ import mchorse.bbs_mod.data.types.MapType;
 import mchorse.bbs_mod.data.types.ShortArrayType;
 import mchorse.bbs_mod.data.types.ShortType;
 import mchorse.bbs_mod.data.types.StringType;
-import net.minecraft.nbt.NbtByte;
-import net.minecraft.nbt.NbtByteArray;
-import net.minecraft.nbt.NbtCompound;
-import net.minecraft.nbt.NbtDouble;
-import net.minecraft.nbt.NbtElement;
-import net.minecraft.nbt.NbtFloat;
-import net.minecraft.nbt.NbtInt;
-import net.minecraft.nbt.NbtIntArray;
-import net.minecraft.nbt.NbtList;
-import net.minecraft.nbt.NbtLong;
-import net.minecraft.nbt.NbtLongArray;
-import net.minecraft.nbt.NbtShort;
-import net.minecraft.nbt.NbtString;
-import net.minecraft.network.PacketByteBuf;
+import net.minecraft.nbt.NBTBase;
+import net.minecraft.nbt.NBTTagByte;
+import net.minecraft.nbt.NBTTagByteArray;
+import net.minecraft.nbt.NBTTagCompound;
+import net.minecraft.nbt.NBTTagDouble;
+import net.minecraft.nbt.NBTTagFloat;
+import net.minecraft.nbt.NBTTagInt;
+import net.minecraft.nbt.NBTTagIntArray;
+import net.minecraft.nbt.NBTTagList;
+import net.minecraft.nbt.NBTTagLong;
+import net.minecraft.nbt.NBTTagLongArray;
+import net.minecraft.nbt.NBTTagShort;
+import net.minecraft.nbt.NBTTagString;
+import net.minecraft.network.PacketBuffer;
+import net.minecraftforge.fml.relauncher.ReflectionHelper;
 import org.joml.Matrix3f;
 import org.joml.Vector2i;
 import org.joml.Vector3d;
@@ -38,6 +39,7 @@ import org.joml.Vector4f;
 import java.io.ByteArrayInputStream;
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
+import java.lang.reflect.Field;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.List;
@@ -45,8 +47,21 @@ import java.util.List;
 public class DataStorageUtils
 {
     private static final byte[] EMPTY = new byte[0];
+    private static final Field LONG_ARRAY_DATA = ReflectionHelper.findField(NBTTagLongArray.class, new String[] {"data", "field_193587_b"});
 
-    /* PacketByteBuf */
+    private static long[] getLongArray(NBTTagLongArray tag)
+    {
+        try
+        {
+            return (long[]) LONG_ARRAY_DATA.get(tag);
+        }
+        catch (IllegalAccessException e)
+        {
+            throw new IllegalStateException("Cannot read NBT long array", e);
+        }
+    }
+
+    /* PacketBuffer */
 
     public static byte[] writeToBytes(BaseType type)
     {
@@ -92,7 +107,7 @@ public class DataStorageUtils
         return null;
     }
 
-    public static void writeToPacket(PacketByteBuf packet, BaseType type)
+    public static void writeToPacket(PacketBuffer packet, BaseType type)
     {
         try
         {
@@ -108,7 +123,7 @@ public class DataStorageUtils
         }
     }
 
-    public static BaseType readFromPacket(PacketByteBuf packet)
+    public static BaseType readFromPacket(PacketBuffer packet)
     {
         try
         {
@@ -126,50 +141,72 @@ public class DataStorageUtils
 
     /* NBT */
 
-    public static NbtElement toNbt(BaseType type)
+    public static NBTBase toNbt(BaseType type)
     {
-        if (type instanceof ByteType byteType)
+        if (type instanceof ByteType)
         {
-            return NbtByte.of(byteType.value);
+            ByteType byteType = (ByteType) type;
+
+            return new NBTTagByte(byteType.value);
         }
-        else if (type instanceof DoubleType doubleType)
+        else if (type instanceof DoubleType)
         {
-            return NbtDouble.of(doubleType.value);
+            DoubleType doubleType = (DoubleType) type;
+
+            return new NBTTagDouble(doubleType.value);
         }
-        else if (type instanceof FloatType floatType)
+        else if (type instanceof FloatType)
         {
-            return NbtFloat.of(floatType.value);
+            FloatType floatType = (FloatType) type;
+
+            return new NBTTagFloat(floatType.value);
         }
-        else if (type instanceof IntType intType)
+        else if (type instanceof IntType)
         {
-            return NbtInt.of(intType.value);
+            IntType intType = (IntType) type;
+
+            return new NBTTagInt(intType.value);
         }
-        else if (type instanceof LongType longType)
+        else if (type instanceof LongType)
         {
-            return NbtLong.of(longType.value);
+            LongType longType = (LongType) type;
+
+            return new NBTTagLong(longType.value);
         }
-        else if (type instanceof ShortType shortType)
+        else if (type instanceof ShortType)
         {
-            return NbtShort.of(shortType.value);
+            ShortType shortType = (ShortType) type;
+
+            return new NBTTagShort(shortType.value);
         }
-        else if (type instanceof StringType stringType)
+        else if (type instanceof StringType)
         {
-            return NbtString.of(stringType.value);
+            StringType stringType = (StringType) type;
+
+            return new NBTTagString(stringType.value);
         }
-        else if (type instanceof ByteArrayType byteArrayType)
+        else if (type instanceof ByteArrayType)
         {
-            return new NbtByteArray(byteArrayType.value);
+            ByteArrayType byteArrayType = (ByteArrayType) type;
+
+            return new NBTTagByteArray(byteArrayType.value);
         }
-        else if (type instanceof IntArrayType intArrayType)
+        else if (type instanceof IntArrayType)
         {
-            return new NbtIntArray(intArrayType.value);
+            IntArrayType intArrayType = (IntArrayType) type;
+
+            return new NBTTagIntArray(intArrayType.value);
         }
-        else if (type instanceof LongArrayType longArrayType)
+        else if (type instanceof LongArrayType)
         {
-            return new NbtLongArray(longArrayType.value);
+            LongArrayType longArrayType = (LongArrayType) type;
+
+            return new NBTTagLongArray(longArrayType.value);
         }
-        else if (type instanceof ShortArrayType shortArrayType)
+        else if (type instanceof ShortArrayType)
         {
+            ShortArrayType shortArrayType = (ShortArrayType) type;
+
             /* NBT has no short array, so widen to an int array (lossless). */
             int[] ints = new int[shortArrayType.value.length];
 
@@ -178,35 +215,39 @@ public class DataStorageUtils
                 ints[i] = shortArrayType.value[i];
             }
 
-            return new NbtIntArray(ints);
+            return new NBTTagIntArray(ints);
         }
-        else if (type instanceof ListType listType)
+        else if (type instanceof ListType)
         {
-            NbtList list = new NbtList();
+            ListType listType = (ListType) type;
+
+            NBTTagList list = new NBTTagList();
 
             for (BaseType baseType : listType)
             {
-                NbtElement converted = toNbt(baseType);
+                NBTBase converted = toNbt(baseType);
 
                 if (converted != null)
                 {
-                    list.add(converted);
+                    list.appendTag(converted);
                 }
             }
 
             return list;
         }
-        else if (type instanceof MapType mapType)
+        else if (type instanceof MapType)
         {
-            NbtCompound compound = new NbtCompound();
+            MapType mapType = (MapType) type;
+
+            NBTTagCompound compound = new NBTTagCompound();
 
             for (String key : mapType.keys())
             {
-                NbtElement converted = toNbt(mapType.get(key));
+                NBTBase converted = toNbt(mapType.get(key));
 
                 if (converted != null)
                 {
-                    compound.put(key, converted);
+                    compound.setTag(key, converted);
                 }
             }
 
@@ -216,54 +257,77 @@ public class DataStorageUtils
         return null;
     }
 
-    public static BaseType fromNbt(NbtElement element)
+    public static BaseType fromNbt(NBTBase element)
     {
-        if (element instanceof NbtByte nbtByte)
+        if (element instanceof NBTTagByte)
         {
-            return new ByteType(nbtByte.byteValue());
+            NBTTagByte nbtByte = (NBTTagByte) element;
+
+            return new ByteType(nbtByte.getByte());
         }
-        else if (element instanceof NbtDouble nbtDouble)
+        else if (element instanceof NBTTagDouble)
         {
-            return new DoubleType(nbtDouble.doubleValue());
+            NBTTagDouble nbtDouble = (NBTTagDouble) element;
+
+            return new DoubleType(nbtDouble.getDouble());
         }
-        else if (element instanceof NbtFloat nbtFloat)
+        else if (element instanceof NBTTagFloat)
         {
-            return new FloatType(nbtFloat.floatValue());
+            NBTTagFloat nbtFloat = (NBTTagFloat) element;
+
+            return new FloatType(nbtFloat.getFloat());
         }
-        else if (element instanceof NbtInt nbtInt)
+        else if (element instanceof NBTTagInt)
         {
-            return new IntType(nbtInt.intValue());
+            NBTTagInt nbtInt = (NBTTagInt) element;
+
+            return new IntType(nbtInt.getInt());
         }
-        else if (element instanceof NbtLong nbtLong)
+        else if (element instanceof NBTTagLong)
         {
-            return new LongType(nbtLong.longValue());
+            NBTTagLong nbtLong = (NBTTagLong) element;
+
+            return new LongType(nbtLong.getLong());
         }
-        else if (element instanceof NbtShort nbtShort)
+        else if (element instanceof NBTTagShort)
         {
-            return new ShortType(nbtShort.shortValue());
+            NBTTagShort nbtShort = (NBTTagShort) element;
+
+            return new ShortType(nbtShort.getShort());
         }
-        else if (element instanceof NbtString nbtString)
+        else if (element instanceof NBTTagString)
         {
-            return new StringType(nbtString.asString());
+            NBTTagString nbtString = (NBTTagString) element;
+
+            return new StringType(nbtString.getString());
         }
-        else if (element instanceof NbtByteArray nbtByteArray)
+        else if (element instanceof NBTTagByteArray)
         {
+            NBTTagByteArray nbtByteArray = (NBTTagByteArray) element;
+
             return new ByteArrayType(nbtByteArray.getByteArray());
         }
-        else if (element instanceof NbtIntArray nbtIntArray)
+        else if (element instanceof NBTTagIntArray)
         {
+            NBTTagIntArray nbtIntArray = (NBTTagIntArray) element;
+
             return new IntArrayType(nbtIntArray.getIntArray());
         }
-        else if (element instanceof NbtLongArray nbtLongArray)
+        else if (element instanceof NBTTagLongArray)
         {
-            return new LongArrayType(nbtLongArray.getLongArray());
+            NBTTagLongArray nbtLongArray = (NBTTagLongArray) element;
+
+            return new LongArrayType(getLongArray(nbtLongArray));
         }
-        else if (element instanceof NbtList nbtList)
+        else if (element instanceof NBTTagList)
         {
+            NBTTagList nbtList = (NBTTagList) element;
+
             ListType list = new ListType();
 
-            for (NbtElement nbtElement : nbtList)
+            for (int i = 0; i < nbtList.tagCount(); i++)
             {
+                NBTBase nbtElement = nbtList.get(i);
                 BaseType converted = fromNbt(nbtElement);
 
                 if (converted != null)
@@ -274,13 +338,15 @@ public class DataStorageUtils
 
             return list;
         }
-        else if (element instanceof NbtCompound nbtCompound)
+        else if (element instanceof NBTTagCompound)
         {
+            NBTTagCompound nbtCompound = (NBTTagCompound) element;
+
             MapType map = new MapType();
 
-            for (String key : nbtCompound.getKeys())
+            for (String key : nbtCompound.getKeySet())
             {
-                BaseType converted = fromNbt(nbtCompound.get(key));
+                BaseType converted = fromNbt(nbtCompound.getTag(key));
 
                 if (converted != null)
                 {
@@ -294,14 +360,14 @@ public class DataStorageUtils
         return null;
     }
 
-    public static void writeToNbtCompound(NbtCompound compound, String key, BaseType data)
+    public static void writeToNbtCompound(NBTTagCompound compound, String key, BaseType data)
     {
-        compound.put(key, DataStorageUtils.toNbt(data));
+        compound.setTag(key, DataStorageUtils.toNbt(data));
     }
 
-    public static BaseType readFromNbtCompound(NbtCompound compound, String key)
+    public static BaseType readFromNbtCompound(NBTTagCompound compound, String key)
     {
-        BaseType baseType = DataStorageUtils.fromNbt(compound.get(key));
+        BaseType baseType = DataStorageUtils.fromNbt(compound.getTag(key));
 
         if (baseType != null)
         {

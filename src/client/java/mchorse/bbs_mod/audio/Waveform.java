@@ -1,6 +1,6 @@
 package mchorse.bbs_mod.audio;
 
-import com.mojang.blaze3d.systems.RenderSystem;
+import mchorse.bbs_mod.graphics.RenderSystem;
 import mchorse.bbs_mod.graphics.texture.Texture;
 import mchorse.bbs_mod.graphics.texture.TextureFilter;
 import mchorse.bbs_mod.graphics.texture.TextureWrap;

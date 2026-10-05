@@ -2,9 +2,10 @@ package mchorse.bbs_mod.ui.film;
 
 import mchorse.bbs_mod.ui.framework.UIContext;
 import mchorse.bbs_mod.ui.utils.keys.KeyAction;
-import net.minecraft.client.MinecraftClient;
-import net.minecraft.client.util.InputUtil;
-import org.lwjgl.glfw.GLFW;
+import net.minecraft.client.Minecraft;
+import mchorse.bbs_mod.graphics.window.Window;
+import org.lwjgl.opengl.Display;
+import mchorse.bbs_mod.graphics.window.Input;
 
 /**
  * Tracks whether the user is actively editing (not AFK) for the film's {@code time_spent_active} counter.
@@ -38,9 +39,9 @@ public final class FilmEditorUserActivity
     /**
      * @return {@code true} if the non-AFK timer should accumulate the elapsed real-time delta for this frame.
      */
-    public boolean shouldAccumulateActiveTime(MinecraftClient mc, UIContext context, long nowMs)
+    public boolean shouldAccumulateActiveTime(Minecraft mc, UIContext context, long nowMs)
     {
-        if (!mc.isWindowFocused() || mc.isPaused())
+        if (!Display.isActive() || mc.isGamePaused())
         {
             return false;
         }
@@ -53,7 +54,7 @@ public final class FilmEditorUserActivity
         return nowMs - this.lastActivityMs < AFK_IDLE_MS;
     }
 
-    private boolean detectActivity(MinecraftClient mc, UIContext context)
+    private boolean detectActivity(Minecraft mc, UIContext context)
     {
         if (context.mouseX != this.lastMouseX || context.mouseY != this.lastMouseY)
         {
@@ -67,31 +68,30 @@ public final class FilmEditorUserActivity
             return true;
         }
 
-        long handle = mc.getWindow().getHandle();
 
-        for (int b = 0; b <= GLFW.GLFW_MOUSE_BUTTON_LAST; b++)
+        for (int b = 0; b <= Input.MOUSE_BUTTON_LAST; b++)
         {
-            if (GLFW.glfwGetMouseButton(handle, b) == GLFW.GLFW_PRESS)
+            if (Window.isMouseButtonPressed(b))
             {
                 return true;
             }
         }
 
-        if (context.getKeyAction() != KeyAction.RELEASED && context.getKeyCode() != GLFW.GLFW_KEY_UNKNOWN)
+        if (context.getKeyAction() != KeyAction.RELEASED && context.getKeyCode() != Input.KEY_UNKNOWN)
         {
             return true;
         }
 
-        for (int key = GLFW.GLFW_KEY_SPACE; key <= GLFW.GLFW_KEY_LAST; key++)
+        for (int key = Input.KEY_SPACE; key <= Input.KEY_LAST; key++)
         {
-            if (key == GLFW.GLFW_KEY_UNKNOWN)
+            if (key == Input.KEY_UNKNOWN)
             {
                 continue;
             }
 
             try
             {
-                if (InputUtil.isKeyPressed(handle, key))
+                if (Input.isKeyPressed(key))
                 {
                     return true;
                 }

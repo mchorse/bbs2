@@ -8,17 +8,17 @@ import mchorse.bbs_mod.actions.types.SwipeActionClip;
 import mchorse.bbs_mod.camera.data.Point;
 import mchorse.bbs_mod.film.Film;
 import mchorse.bbs_mod.utils.clips.Clips;
-import net.minecraft.server.network.ServerPlayerEntity;
+import net.minecraft.entity.player.EntityPlayerMP;
 
 public class ActionRecorder
 {
     private Film film;
-    private ServerPlayerEntity entity;
+    private EntityPlayerMP entity;
     private Clips clips = new Clips("...", BBSMod.getFactoryActionClips());
     private int tick;
     private int countdown;
 
-    public ActionRecorder(Film film, ServerPlayerEntity entity, int tick, int countdown)
+    public ActionRecorder(Film film, EntityPlayerMP entity, int tick, int countdown)
     {
         this.film = film;
         this.entity = entity;
@@ -63,7 +63,7 @@ public class ActionRecorder
         this.clips.addClip(clip);
     }
 
-    public void tick(ServerPlayerEntity player)
+    public void tick(EntityPlayerMP player)
     {
         if (this.countdown > 0)
         {
@@ -72,7 +72,7 @@ public class ActionRecorder
             return;
         }
 
-        if (player.handSwingTicks == -1)
+        if (player.swingProgressInt == -1)
         {
             this.add(new SwipeActionClip());
 

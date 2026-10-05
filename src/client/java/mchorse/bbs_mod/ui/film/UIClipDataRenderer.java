@@ -1,8 +1,8 @@
 package mchorse.bbs_mod.ui.film;
 
-import com.mojang.blaze3d.platform.GlStateManager;
-import com.mojang.blaze3d.systems.RenderSystem;
-import com.mojang.blaze3d.systems.VertexSorter;
+import net.minecraft.client.renderer.GlStateManager;
+import mchorse.bbs_mod.graphics.RenderSystem;
+import mchorse.bbs_mod.graphics.VertexSorter;
 import mchorse.bbs_mod.BBSModClient;
 import mchorse.bbs_mod.camera.clips.CameraClipContext;
 import mchorse.bbs_mod.camera.clips.misc.Image;
@@ -21,11 +21,11 @@ import mchorse.bbs_mod.ui.framework.elements.utils.FontRenderer;
 import mchorse.bbs_mod.utils.MatrixStackUtils;
 import mchorse.bbs_mod.utils.StringUtils;
 import mchorse.bbs_mod.utils.colors.Colors;
-import net.minecraft.client.MinecraftClient;
-import net.minecraft.client.gl.GlUniform;
-import net.minecraft.client.gl.ShaderProgram;
-import net.minecraft.client.util.math.MatrixStack;
-import net.minecraft.util.math.RotationAxis;
+import net.minecraft.client.Minecraft;
+import mchorse.bbs_mod.graphics.shaders.Uniform;
+import mchorse.bbs_mod.graphics.shaders.ShaderProgram;
+import mchorse.bbs_mod.graphics.MatrixStack;
+import mchorse.bbs_mod.graphics.RotationAxis;
 import org.joml.Matrix4f;
 
 import java.util.Arrays;
@@ -64,15 +64,15 @@ public class UIClipDataRenderer
         RenderStates.depthAlways();
         RenderSystem.disableCull();
         RenderSystem.enableBlend();
-        RenderSystem.blendFuncSeparate(GlStateManager.SrcFactor.SRC_ALPHA, GlStateManager.DstFactor.ONE_MINUS_SRC_ALPHA, GlStateManager.SrcFactor.ONE, GlStateManager.DstFactor.ONE_MINUS_SRC_ALPHA);
+        RenderSystem.blendFuncSeparate(GlStateManager.SourceFactor.SRC_ALPHA, GlStateManager.DestFactor.ONE_MINUS_SRC_ALPHA, GlStateManager.SourceFactor.ONE, GlStateManager.DestFactor.ONE_MINUS_SRC_ALPHA);
 
-        net.minecraft.client.gl.Framebuffer fb = MinecraftClient.getInstance().getFramebuffer();
-        float width = fb.textureWidth * Placement.HEIGHT / Math.max(1, fb.textureHeight);
+        net.minecraft.client.shader.Framebuffer fb = Minecraft.getMinecraft().getFramebuffer();
+        float width = fb.framebufferTextureWidth * Placement.HEIGHT / Math.max(1, fb.framebufferTextureHeight);
         float height = Placement.HEIGHT;
         Matrix4f cache = new Matrix4f(RenderSystem.getProjectionMatrix());
         ShaderProgram program = null;
-        GlUniform blur = null;
-        GlUniform textureSize = null;
+        Uniform blur = null;
+        Uniform textureSize = null;
         Supplier<ShaderProgram> supplier = null;
         Framebuffer framebuffer = null;
         Texture subtitleTexture = null;
@@ -158,7 +158,7 @@ public class UIClipDataRenderer
         texture.setFilter(filter);
     }
 
-    private static void renderSubtitle(MatrixStack stack, Batcher2D batcher, Subtitle subtitle, net.minecraft.client.gl.Framebuffer fb, Framebuffer framebuffer, Texture texture, FontRenderer font, GlUniform blur, GlUniform textureSize, Supplier<ShaderProgram> supplier, float width, float height)
+    private static void renderSubtitle(MatrixStack stack, Batcher2D batcher, Subtitle subtitle, net.minecraft.client.shader.Framebuffer fb, Framebuffer framebuffer, Texture texture, FontRenderer font, Uniform blur, Uniform textureSize, Supplier<ShaderProgram> supplier, float width, float height)
     {
         subtitle.box.unitWidth = 0F;
 
@@ -256,7 +256,7 @@ public class UIClipDataRenderer
             yy += subtitle.lineHeight;
         }
 
-        fb.beginWrite(true);
+        fb.bindFramebuffer(true);
 
         RenderSystem.setProjectionMatrix(new Matrix4f().ortho(0, width, height, 0, -10000F, 10000F), VertexSorter.BY_Z);
 
@@ -277,7 +277,7 @@ public class UIClipDataRenderer
         }
 
         RenderSystem.enableBlend();
-        RenderSystem.blendFuncSeparate(GlStateManager.SrcFactor.SRC_ALPHA, GlStateManager.DstFactor.ONE_MINUS_SRC_ALPHA, GlStateManager.SrcFactor.ONE, GlStateManager.DstFactor.ONE_MINUS_SRC_ALPHA);
+        RenderSystem.blendFuncSeparate(GlStateManager.SourceFactor.SRC_ALPHA, GlStateManager.DestFactor.ONE_MINUS_SRC_ALPHA, GlStateManager.SourceFactor.ONE, GlStateManager.DestFactor.ONE_MINUS_SRC_ALPHA);
 
         batcher.texturedBox(supplier, texture.id, Colors.setA(Colors.WHITE, alpha), -overlayWidth * placement.anchorX, -overlayHeight * placement.anchorY, overlayWidth, overlayHeight, 0, 0, texture.width, texture.height, texture.width, texture.height);
 

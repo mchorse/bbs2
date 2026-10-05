@@ -1,5 +1,8 @@
 package mchorse.bbs_mod.ui.framework.elements.input;
 
+import org.lwjgl.input.Mouse;
+import mchorse.bbs_mod.graphics.window.GameWindow;
+
 import mchorse.bbs_mod.BBSColors;
 import mchorse.bbs_mod.BBSSettings;
 import mchorse.bbs_mod.graphics.window.Window;
@@ -24,8 +27,8 @@ import mchorse.bbs_mod.utils.Factor;
 import mchorse.bbs_mod.utils.MathUtils;
 import mchorse.bbs_mod.utils.Timer;
 import mchorse.bbs_mod.utils.colors.Colors;
-import net.minecraft.client.MinecraftClient;
-import org.lwjgl.glfw.GLFW;
+import net.minecraft.client.Minecraft;
+import mchorse.bbs_mod.graphics.window.Input;
 
 import java.math.RoundingMode;
 import java.text.DecimalFormat;
@@ -538,38 +541,38 @@ public class UITrackpad extends UIBaseTextbox
     {
         if (this.isFocused())
         {
-            if (context.isHeld(GLFW.GLFW_KEY_UP))
+            if (context.isHeld(Input.KEY_UP))
             {
                 this.setValueAndNotify(this.value + this.getStepModifier());
 
                 return true;
             }
-            else if (context.isHeld(GLFW.GLFW_KEY_DOWN))
+            else if (context.isHeld(Input.KEY_DOWN))
             {
                 this.setValueAndNotify(this.value - this.getStepModifier());
 
                 return true;
             }
-            else if (context.isPressed(GLFW.GLFW_KEY_TAB))
+            else if (context.isPressed(Input.KEY_TAB))
             {
                 context.focus(this, Window.isShiftPressed() ? -1 : 1);
 
                 return true;
             }
-            else if (context.isPressed(GLFW.GLFW_KEY_ESCAPE))
+            else if (context.isPressed(Input.KEY_ESCAPE))
             {
                 context.unfocus();
 
                 return true;
             }
-            else if (context.isPressed(GLFW.GLFW_KEY_ENTER))
+            else if (context.isPressed(Input.KEY_ENTER))
             {
                 context.focus(null);
             }
         }
         else if (this.area.isInside(context))
         {
-            if (!context.isFocused() && (context.isPressed(GLFW.GLFW_KEY_MINUS) || context.isPressed(GLFW.GLFW_KEY_KP_SUBTRACT)))
+            if (!context.isFocused() && (context.isPressed(Input.KEY_MINUS) || context.isPressed(Input.KEY_KP_SUBTRACT)))
             {
                 this.setValueAndNotify(-this.value);
 
@@ -677,7 +680,7 @@ public class UITrackpad extends UIBaseTextbox
 
         if (this.isEnabled() && (this.textbox.isFocused() || (!dragging && this.area.isInside(context))))
         {
-            context.requestCursor(GLFW.GLFW_IBEAM_CURSOR);
+            context.requestCursor(Input.IBEAM_CURSOR);
         }
 
         int surface = this.getAccent().wash(BBSColors.inputSurface());
@@ -723,8 +726,8 @@ public class UITrackpad extends UIBaseTextbox
 
         if (dragging)
         {
-            MinecraftClient mc = MinecraftClient.getInstance();
-            int ww = mc.getWindow().getWidth();
+            Minecraft mc = Minecraft.getMinecraft();
+            int ww = GameWindow.get().getWidth();
 
             double factor = Math.ceil(ww / (double) context.menu.width);
             int mouseX = context.globalX(context.mouseX);
@@ -737,7 +740,7 @@ public class UITrackpad extends UIBaseTextbox
 
                 if (mouseX <= border)
                 {
-                    Window.moveCursor(ww - (int) (factor * borderPadding), (int) mc.mouse.getY());
+                    Window.moveCursor(ww - (int) (factor * borderPadding), (int) (mc.displayHeight - Mouse.getY() - 1));
 
                     this.shiftX -= context.menu.width - borderPadding * 2;
                     this.changed.mark();
@@ -745,7 +748,7 @@ public class UITrackpad extends UIBaseTextbox
                 }
                 else if (mouseX >= context.menu.width - border)
                 {
-                    Window.moveCursor((int) (factor * borderPadding), (int) mc.mouse.getY());
+                    Window.moveCursor((int) (factor * borderPadding), (int) (mc.displayHeight - Mouse.getY() - 1));
 
                     this.shiftX += context.menu.width - borderPadding * 2;
                     this.changed.mark();

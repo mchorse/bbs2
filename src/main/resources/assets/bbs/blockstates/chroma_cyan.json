@@ -1,7 +1,7 @@
 {
     "variants": {
-        "": {
-            "model": "bbs:block/chroma_cyan"
+        "normal": {
+            "model": "bbs:chroma_cyan"
         }
     }
 }

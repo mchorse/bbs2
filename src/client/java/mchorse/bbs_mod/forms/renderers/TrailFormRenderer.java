@@ -1,6 +1,8 @@
 package mchorse.bbs_mod.forms.renderers;
 
-import com.mojang.blaze3d.systems.RenderSystem;
+import mchorse.bbs_mod.client.BBSShaders;
+
+import mchorse.bbs_mod.graphics.RenderSystem;
 import mchorse.bbs_mod.BBSModClient;
 import mchorse.bbs_mod.BBSSettings;
 import mchorse.bbs_mod.camera.Camera;
@@ -11,12 +13,12 @@ import mchorse.bbs_mod.forms.forms.TrailForm;
 import mchorse.bbs_mod.graphics.Draw;
 import mchorse.bbs_mod.graphics.texture.Texture;
 import mchorse.bbs_mod.ui.framework.UIContext;
-import net.minecraft.client.render.BufferBuilder;
-import net.minecraft.client.render.GameRenderer;
-import net.minecraft.client.render.Tessellator;
-import net.minecraft.client.render.VertexFormat;
-import net.minecraft.client.render.VertexFormats;
-import net.minecraft.client.util.math.MatrixStack;
+import mchorse.bbs_mod.graphics.vertex.BufferBuilder;
+import net.minecraft.client.renderer.EntityRenderer;
+import mchorse.bbs_mod.graphics.vertex.Tessellator;
+import mchorse.bbs_mod.graphics.vertex.VertexFormat;
+import mchorse.bbs_mod.graphics.vertex.VertexFormats;
+import mchorse.bbs_mod.graphics.MatrixStack;
 import org.joml.Matrix4f;
 import org.joml.Vector3d;
 import org.joml.Vector3f;
@@ -60,7 +62,7 @@ public class TrailFormRenderer extends FormRenderer<TrailForm> implements ITicka
     {
         super.render3D(context);
 
-        if (BBSRendering.isIrisShadowPass() || context.type == FormRenderType.ITEM_INVENTORY)
+        if (BBSRendering.isShadowPass() || context.type == FormRenderType.ITEM_INVENTORY)
         {
             return;
         }
@@ -84,7 +86,7 @@ public class TrailFormRenderer extends FormRenderer<TrailForm> implements ITicka
             Draw.fillBox(builder, stack, -outlineOffset, -outlineSize, -outlineOffset, outlineOffset, outlineSize, outlineOffset, 0, 0, 0);
             Draw.fillBox(builder, stack, -axisOffset, -axisSize, -axisOffset, axisOffset, axisSize, axisOffset, 0, 1, 0);
 
-            RenderSystem.setShader(GameRenderer::getPositionColorProgram);
+            RenderSystem.setShader(BBSShaders::getPositionColorProgram);
             RenderSystem.disableDepthTest();
 
             Draw.drawBuffer(builder);
@@ -232,7 +234,7 @@ public class TrailFormRenderer extends FormRenderer<TrailForm> implements ITicka
             }
         }
 
-        RenderSystem.setShader(GameRenderer::getPositionTexProgram);
+        RenderSystem.setShader(BBSShaders::getPositionTexProgram);
         RenderSystem.defaultBlendFunc();
         RenderSystem.enableBlend();
         Draw.drawBuffer(builder);

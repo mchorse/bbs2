@@ -6,10 +6,10 @@ import mchorse.bbs_mod.forms.entities.IEntity;
 import mchorse.bbs_mod.ui.framework.elements.utils.StencilMap;
 import mchorse.bbs_mod.ui.utils.TransformSpace;
 import mchorse.bbs_mod.utils.colors.Colors;
-import net.fabricmc.fabric.api.client.rendering.v1.WorldRenderContext;
-import net.minecraft.client.render.Camera;
-import net.minecraft.client.render.VertexConsumerProvider;
-import net.minecraft.client.util.math.MatrixStack;
+import mchorse.bbs_mod.client.WorldRenderContext;
+import mchorse.bbs_mod.client.WorldCamera;
+import mchorse.bbs_mod.graphics.vertex.VertexConsumerProvider;
+import mchorse.bbs_mod.graphics.MatrixStack;
 
 public class FilmControllerContext
 {
@@ -18,7 +18,7 @@ public class FilmControllerContext
     public IntObjectMap<IEntity> entities;
     public IEntity entity;
     public Replay replay;
-    public Camera camera;
+    public WorldCamera camera;
     public MatrixStack stack;
     public VertexConsumerProvider consumers;
     public StencilMap map;

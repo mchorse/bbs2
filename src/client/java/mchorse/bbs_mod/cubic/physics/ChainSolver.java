@@ -271,7 +271,7 @@ final class ChainSolver
         Vector3f poseDir = new Vector3f();
         Vector3f curDir = new Vector3f();
 
-        BlockPos.Mutable mutable = collisions ? new BlockPos.Mutable() : null;
+        BlockPos.MutableBlockPos mutable = collisions ? new BlockPos.MutableBlockPos() : null;
 
         /* Roll the settled snapshots: the previous tick's shape keeps its own anchor frame, the new
          * tick's shape is snapshot after the sub-steps in its. renderInterpolate blends the two local
@@ -443,7 +443,7 @@ final class ChainSolver
         return out;
     }
 
-    private static void clampTunnelStep(World world, BlockPos.Mutable mutable, Vector3f p, Vector3f prev, float radius)
+    private static void clampTunnelStep(World world, BlockPos.MutableBlockPos mutable, Vector3f p, Vector3f prev, float radius)
     {
         float dx = p.x - prev.x;
         float dy = p.y - prev.y;

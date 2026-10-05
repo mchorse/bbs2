@@ -1,6 +1,8 @@
 package mchorse.bbs_mod.ui.forms.editors.panels.widgets;
 
-import com.mojang.blaze3d.systems.RenderSystem;
+import net.minecraft.util.text.TextComponentString;
+
+import mchorse.bbs_mod.graphics.RenderSystem;
 import com.mojang.brigadier.StringReader;
 import mchorse.bbs_mod.BBSSettings;
 import mchorse.bbs_mod.forms.CustomVertexConsumerProvider;
@@ -25,23 +27,20 @@ import mchorse.bbs_mod.ui.utils.context.ContextAction;
 import mchorse.bbs_mod.ui.utils.icons.Icons;
 import mchorse.bbs_mod.utils.colors.Colors;
 import net.minecraft.block.Block;
-import net.minecraft.block.BlockState;
-import net.minecraft.block.Blocks;
-import net.minecraft.client.MinecraftClient;
-import net.minecraft.client.util.math.MatrixStack;
-import net.minecraft.entity.player.PlayerInventory;
-import net.minecraft.item.BlockItem;
+import net.minecraft.block.state.IBlockState;
+import net.minecraft.init.Blocks;
+import net.minecraft.client.Minecraft;
+import mchorse.bbs_mod.graphics.MatrixStack;
+import net.minecraft.entity.player.InventoryPlayer;
+import net.minecraft.item.ItemBlock;
 import net.minecraft.item.Item;
 import net.minecraft.item.ItemStack;
-import net.minecraft.item.Items;
-import net.minecraft.nbt.NbtCompound;
-import net.minecraft.nbt.NbtOps;
-import net.minecraft.nbt.StringNbtReader;
-import net.minecraft.registry.Registries;
-import net.minecraft.registry.RegistryKey;
-import net.minecraft.state.property.Property;
-import net.minecraft.text.Text;
-import net.minecraft.util.Identifier;
+import net.minecraft.init.Items;
+import net.minecraft.nbt.NBTTagCompound;
+import net.minecraft.nbt.JsonToNBT;
+import net.minecraft.block.properties.IProperty;
+import net.minecraft.util.text.ITextComponent;
+import net.minecraft.util.ResourceLocation;
 
 import java.util.ArrayList;
 import java.util.HashMap;
@@ -73,14 +72,14 @@ public class UIUnifiedPickOverlayPanel extends UIOverlayPanel
 
     static
     {
-        for (RegistryKey<Item> key : Registries.ITEM.getKeys())
+        for (ResourceLocation key : Item.REGISTRY.getKeys())
         {
-            ITEM_IDS.add(key.getValue().toString());
+            ITEM_IDS.add(key.toString());
         }
 
-        for (RegistryKey<Block> key : Registries.BLOCK.getKeys())
+        for (ResourceLocation key : Block.REGISTRY.getKeys())
         {
-            BLOCK_IDS.add(key.getValue().toString());
+            BLOCK_IDS.add(key.toString());
         }
 
         ITEM_IDS.sort(String::compareToIgnoreCase);
@@ -93,14 +92,14 @@ public class UIUnifiedPickOverlayPanel extends UIOverlayPanel
      */
     private static String minecraftLanguageKey()
     {
-        MinecraftClient mc = MinecraftClient.getInstance();
+        Minecraft mc = Minecraft.getMinecraft();
 
-        if (mc == null || mc.options == null)
+        if (mc == null || mc.gameSettings == null)
         {
             return "en_us";
         }
 
-        String lang = mc.options.language;
+        String lang = mc.gameSettings.language;
 
         return lang == null || lang.isEmpty() ? "en_us" : lang;
     }
@@ -113,9 +112,9 @@ public class UIUnifiedPickOverlayPanel extends UIOverlayPanel
         {
             try
             {
-                Item item = Registries.ITEM.get(new Identifier(id));
+                Item item = Item.REGISTRY.getObject(new ResourceLocation(id));
 
-                return new ItemStack(item).getName().getString();
+                return new ItemStack(item).getDisplayName();
             }
             catch (Exception e)
             {
@@ -132,7 +131,7 @@ public class UIUnifiedPickOverlayPanel extends UIOverlayPanel
         {
             try
             {
-                return Registries.BLOCK.get(new Identifier(id)).getName().getString();
+                return Block.REGISTRY.getObject(new ResourceLocation(id)).getLocalizedName();
             }
             catch (Exception e)
             {
@@ -147,15 +146,15 @@ public class UIUnifiedPickOverlayPanel extends UIOverlayPanel
         {
             try
             {
-                Identifier rid = new Identifier(id);
+                ResourceLocation rid = new ResourceLocation(id);
 
                 if (mode == PickerMode.ITEM)
                 {
-                    return new ItemStack(Registries.ITEM.get(rid));
+                    return new ItemStack(Item.REGISTRY.getObject(rid));
                 }
 
-                Block block = Registries.BLOCK.get(rid);
-                Item item = block.asItem();
+                Block block = Block.REGISTRY.getObject(rid);
+                Item item = Item.getItemFromBlock(block);
 
                 return item == Items.AIR ? ItemStack.EMPTY : new ItemStack(item);
             }
@@ -174,7 +173,7 @@ public class UIUnifiedPickOverlayPanel extends UIOverlayPanel
 
     private final PickerMode mode;
     private final Consumer<ItemStack> itemCallback;
-    private final Consumer<BlockState> blockCallback;
+    private final Consumer<IBlockState> blockCallback;
 
     private final UISearchList<String> list;
     private final UIElement itemPanel;
@@ -188,7 +187,7 @@ public class UIUnifiedPickOverlayPanel extends UIOverlayPanel
     private final UITextarea itemNbt;
 
     private ItemStack itemStack = ItemStack.EMPTY;
-    private BlockState blockState = Blocks.AIR.getDefaultState();
+    private IBlockState blockState = Blocks.AIR.getDefaultState();
     private String selectedId = "";
 
     public static UIUnifiedPickOverlayPanel forItem(Consumer<ItemStack> callback, ItemStack current)
@@ -196,12 +195,12 @@ public class UIUnifiedPickOverlayPanel extends UIOverlayPanel
         return new UIUnifiedPickOverlayPanel(PickerMode.ITEM, callback, null, current == null ? ItemStack.EMPTY : current.copy(), null);
     }
 
-    public static UIUnifiedPickOverlayPanel forBlock(Consumer<BlockState> callback, BlockState current)
+    public static UIUnifiedPickOverlayPanel forBlock(Consumer<IBlockState> callback, IBlockState current)
     {
         return new UIUnifiedPickOverlayPanel(PickerMode.BLOCK, null, callback, ItemStack.EMPTY, current == null ? Blocks.AIR.getDefaultState() : current);
     }
 
-    private UIUnifiedPickOverlayPanel(PickerMode mode, Consumer<ItemStack> itemCallback, Consumer<BlockState> blockCallback, ItemStack itemStack, BlockState blockState)
+    private UIUnifiedPickOverlayPanel(PickerMode mode, Consumer<ItemStack> itemCallback, Consumer<IBlockState> blockCallback, ItemStack itemStack, IBlockState blockState)
     {
         super(mode == PickerMode.ITEM ? UIKeys.ACTIONS_ITEM_STACK : UIKeys.FORMS_EDITORS_BLOCK_TITLE);
 
@@ -247,7 +246,14 @@ public class UIUnifiedPickOverlayPanel extends UIOverlayPanel
                 return;
             }
 
-            this.itemStack.setCustomName(value.isEmpty() ? null : Text.literal(value));
+            if (value.isEmpty())
+                {
+                    this.itemStack.clearCustomName();
+                }
+                else
+                {
+                    this.itemStack.setStackDisplayName(value);
+                }
             this.acceptItem(this.itemStack.copy());
             this.updateItemNbt();
         });
@@ -272,11 +278,11 @@ public class UIUnifiedPickOverlayPanel extends UIOverlayPanel
 
             try
             {
-                NbtCompound nbt = new StringNbtReader(new StringReader(v.toString())).parseCompound();
-                ItemStack parsed = ItemStack.fromNbt(nbt);
+                NBTTagCompound nbt = JsonToNBT.getTagFromJson(v.toString());
+                ItemStack parsed = new ItemStack(nbt);
 
                 this.acceptItem(parsed);
-                this.selectId(Registries.ITEM.getId(parsed.getItem()).toString());
+                this.selectId(Item.REGISTRY.getNameForObject(parsed.getItem()).toString());
             }
             catch (Exception e)
             {}
@@ -318,14 +324,14 @@ public class UIUnifiedPickOverlayPanel extends UIOverlayPanel
 
         if (mode == PickerMode.ITEM)
         {
-            this.selectedId = Registries.ITEM.getId(this.itemStack.getItem()).toString();
-            this.itemCount.limit(1, this.itemStack.getMaxCount(), true).setValue(this.itemStack.getCount());
-            this.itemName.setText(this.itemStack.getName().getString());
+            this.selectedId = Item.REGISTRY.getNameForObject(this.itemStack.getItem()).toString();
+            this.itemCount.limit(1, this.itemStack.getMaxStackSize(), true).setValue(this.itemStack.getCount());
+            this.itemName.setText(this.itemStack.getDisplayName());
             this.updateItemNbt();
         }
         else
         {
-            this.selectedId = Registries.BLOCK.getId(this.blockState.getBlock()).toString();
+            this.selectedId = Block.REGISTRY.getNameForObject(this.blockState.getBlock()).toString();
             this.fillBlockProperties(this.blockState);
         }
 
@@ -366,7 +372,7 @@ public class UIUnifiedPickOverlayPanel extends UIOverlayPanel
 
         if (this.mode == PickerMode.ITEM)
         {
-            Item item = Registries.ITEM.get(new Identifier(id));
+            Item item = Item.REGISTRY.getObject(new ResourceLocation(id));
             ItemStack selected;
 
             if (this.itemStack != null && !this.itemStack.isEmpty() && this.itemStack.getItem() == item)
@@ -379,21 +385,21 @@ public class UIUnifiedPickOverlayPanel extends UIOverlayPanel
 
                 selected.setCount(Math.max(1, this.itemStack.getCount()));
 
-                if (this.itemStack.hasCustomName())
+                if (this.itemStack.hasDisplayName())
                 {
-                    selected.setCustomName(this.itemStack.getName());
+                    selected.setStackDisplayName(this.itemStack.getDisplayName());
                 }
             }
 
             this.acceptItem(selected);
-            this.itemCount.limit(1, selected.getMaxCount(), true).setValue(selected.getCount());
-            this.itemName.setText(selected.getName().getString());
+            this.itemCount.limit(1, selected.getMaxStackSize(), true).setValue(selected.getCount());
+            this.itemName.setText(selected.getDisplayName());
             this.updateItemNbt();
         }
         else
         {
-            Block block = Registries.BLOCK.get(new Identifier(id));
-            BlockState selectedState = block.getDefaultState();
+            Block block = Block.REGISTRY.getObject(new ResourceLocation(id));
+            IBlockState selectedState = block.getDefaultState();
 
             if (this.blockState != null && this.blockState.getBlock() == block)
             {
@@ -415,7 +421,7 @@ public class UIUnifiedPickOverlayPanel extends UIOverlayPanel
         }
     }
 
-    private void acceptBlock(BlockState state)
+    private void acceptBlock(IBlockState state)
     {
         this.blockState = state;
 
@@ -427,10 +433,10 @@ public class UIUnifiedPickOverlayPanel extends UIOverlayPanel
 
     private void updateItemNbt()
     {
-        this.itemNbt.setText(ItemStack.CODEC.encodeStart(NbtOps.INSTANCE, this.itemStack).result().map(Object::toString).orElse("{}"));
+        this.itemNbt.setText(this.itemStack.writeToNBT(new NBTTagCompound()).toString());
     }
 
-    private void fillBlockProperties(BlockState state)
+    private void fillBlockProperties(IBlockState state)
     {
         this.blockProperties.removeAll();
 
@@ -440,7 +446,7 @@ public class UIUnifiedPickOverlayPanel extends UIOverlayPanel
         }
         else
         {
-            for (Property<?> property : state.getProperties())
+            for (IProperty<?> property : state.getPropertyKeys())
             {
                 final UIButton[] buttonRef = new UIButton[1];
                 buttonRef[0] = new UIButton(this.propertyLabel(state, property), (b) -> this.openPropertyContextMenu(buttonRef[0], property));
@@ -457,7 +463,7 @@ public class UIUnifiedPickOverlayPanel extends UIOverlayPanel
         }
     }
 
-    private void openPropertyContextMenu(UIButton button, Property<?> property)
+    private void openPropertyContextMenu(UIButton button, IProperty<?> property)
     {
         UISimpleContextMenu menu = new UISimpleContextMenu()
         {
@@ -481,13 +487,13 @@ public class UIUnifiedPickOverlayPanel extends UIOverlayPanel
             }
         };
 
-        for (Object value : property.getValues())
+        for (Object value : property.getAllowedValues())
         {
             IKey key = IKey.constant(value.toString());
 
             menu.actions.add(new ContextAction(Icons.BLOCK, key, () ->
             {
-                BlockState nextState = this.blockState.with((Property) property, (Comparable) value);
+                IBlockState nextState = this.blockState.withProperty((IProperty) property, (Comparable) value);
 
                 this.acceptBlock(nextState);
                 this.fillBlockProperties(nextState);
@@ -497,9 +503,9 @@ public class UIUnifiedPickOverlayPanel extends UIOverlayPanel
         this.getContext().replaceContextMenu(menu);
     }
 
-    private IKey propertyLabel(BlockState state, Property<?> property)
+    private IKey propertyLabel(IBlockState state, IProperty<?> property)
     {
-        return IKey.constant(property.getName() + ": " + state.get(property));
+        return IKey.constant(property.getName() + ": " + state.getValue(property));
     }
 
     private class UIItemHotbar extends UIElement
@@ -516,7 +522,7 @@ public class UIUnifiedPickOverlayPanel extends UIOverlayPanel
                 return false;
             }
 
-            MinecraftClient mc = MinecraftClient.getInstance();
+            Minecraft mc = Minecraft.getMinecraft();
 
             if (mc.player == null)
             {
@@ -540,7 +546,7 @@ public class UIUnifiedPickOverlayPanel extends UIOverlayPanel
                 return false;
             }
 
-            ItemStack stack = mc.player.getInventory().getStack(index).copy();
+            ItemStack stack = mc.player.inventory.getStackInSlot(index).copy();
 
             if (stack.isEmpty())
             {
@@ -550,14 +556,14 @@ public class UIUnifiedPickOverlayPanel extends UIOverlayPanel
             if (UIUnifiedPickOverlayPanel.this.mode == PickerMode.ITEM)
             {
                 UIUnifiedPickOverlayPanel.this.acceptItem(stack);
-                UIUnifiedPickOverlayPanel.this.selectId(Registries.ITEM.getId(stack.getItem()).toString());
+                UIUnifiedPickOverlayPanel.this.selectId(Item.REGISTRY.getNameForObject(stack.getItem()).toString());
             }
-            else if (stack.getItem() instanceof BlockItem blockItem)
+            else if (stack.getItem() instanceof ItemBlock blockItem)
             {
-                BlockState state = blockItem.getBlock().getDefaultState();
+                IBlockState state = blockItem.getBlock().getDefaultState();
 
                 UIUnifiedPickOverlayPanel.this.acceptBlock(state);
-                UIUnifiedPickOverlayPanel.this.selectId(Registries.BLOCK.getId(state.getBlock()).toString());
+                UIUnifiedPickOverlayPanel.this.selectId(Block.REGISTRY.getNameForObject(state.getBlock()).toString());
             }
 
             return true;
@@ -568,14 +574,14 @@ public class UIUnifiedPickOverlayPanel extends UIOverlayPanel
         {
             super.render(context);
 
-            MinecraftClient mc = MinecraftClient.getInstance();
+            Minecraft mc = Minecraft.getMinecraft();
 
             if (mc.player == null)
             {
                 return;
             }
 
-            PlayerInventory inventory = mc.player.getInventory();
+            InventoryPlayer inventory = mc.player.inventory;
             int contentWidth = SLOTS * SLOT_SIZE + (SLOTS - 1) * SLOT_GAP;
             int startX = this.area.mx(contentWidth);
             int y = this.area.my(SLOT_SIZE);
@@ -583,8 +589,8 @@ public class UIUnifiedPickOverlayPanel extends UIOverlayPanel
             for (int i = 0; i < SLOTS; i++)
             {
                 int x = startX + i * (SLOT_SIZE + SLOT_GAP);
-                ItemStack stack = inventory.getStack(i);
-                int border = i == inventory.selectedSlot ? Colors.A100 | BBSSettings.primaryColor.get() : Colors.LIGHTER_GRAY;
+                ItemStack stack = inventory.getStackInSlot(i);
+                int border = i == inventory.currentItem ? Colors.A100 | BBSSettings.primaryColor.get() : Colors.LIGHTER_GRAY;
 
                 context.batcher.box(x, y, x + SLOT_SIZE, y + SLOT_SIZE, border);
                 context.batcher.box(x + 1, y + 1, x + SLOT_SIZE - 1, y + SLOT_SIZE - 1, Colors.A50);

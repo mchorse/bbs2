@@ -1,6 +1,6 @@
 package mchorse.bbs_mod.forms.renderers;
 
-import com.mojang.blaze3d.systems.RenderSystem;
+import mchorse.bbs_mod.graphics.RenderSystem;
 import mchorse.bbs_mod.BBSModClient;
 import mchorse.bbs_mod.client.BBSRendering;
 import mchorse.bbs_mod.client.BBSShaders;
@@ -15,14 +15,14 @@ import mchorse.bbs_mod.utils.MatrixStackUtils;
 import mchorse.bbs_mod.utils.colors.Color;
 import mchorse.bbs_mod.utils.colors.Colors;
 import mchorse.bbs_mod.utils.joml.Vectors;
-import net.minecraft.client.MinecraftClient;
-import net.minecraft.client.gl.ShaderProgram;
-import net.minecraft.client.render.GameRenderer;
-import net.minecraft.client.render.LightmapTextureManager;
-import net.minecraft.client.render.OverlayTexture;
-import net.minecraft.client.render.VertexFormat;
-import net.minecraft.client.render.VertexFormats;
-import net.minecraft.client.util.math.MatrixStack;
+import net.minecraft.client.Minecraft;
+import mchorse.bbs_mod.graphics.shaders.ShaderProgram;
+import net.minecraft.client.renderer.EntityRenderer;
+import mchorse.bbs_mod.graphics.LightmapTextureManager;
+import mchorse.bbs_mod.graphics.OverlayTexture;
+import mchorse.bbs_mod.graphics.vertex.VertexFormat;
+import mchorse.bbs_mod.graphics.vertex.VertexFormats;
+import mchorse.bbs_mod.graphics.MatrixStack;
 import org.joml.Matrix4f;
 import org.joml.Vector3f;
 
@@ -70,14 +70,14 @@ public class ExtrudedFormRenderer extends FormRenderer<ExtrudedForm>
     {
         boolean shading = this.form.shading.get();
 
-        if (BBSRendering.isIrisShadersEnabled())
+        if (BBSRendering.isShaderPackEnabled())
         {
             shading = true;
         }
 
-        Supplier<ShaderProgram> normal = shading && !BBSRendering.isIrisShadersEnabled()
+        Supplier<ShaderProgram> normal = shading && !BBSRendering.isShaderPackEnabled()
             ? BBSShaders::getModel
-            : (shading ? GameRenderer::getRenderTypeEntityTranslucentProgram : GameRenderer::getPositionTexLightmapColorProgram);
+            : (shading ? BBSShaders::getRenderTypeEntityTranslucentProgram : BBSShaders::getPositionTexLightmapColorProgram);
         Supplier<ShaderProgram> shader = this.getShader(context,
             normal,
             shading ? BBSShaders::getPickerBillboardProgram : BBSShaders::getPickerBillboardNoShadingProgram
@@ -110,7 +110,7 @@ public class ExtrudedFormRenderer extends FormRenderer<ExtrudedForm>
             }
 
             Color color = Colors.COLOR.set(overlayColor, true);
-            GameRenderer gameRenderer = MinecraftClient.getInstance().gameRenderer;
+            EntityRenderer entityRenderer = Minecraft.getMinecraft().entityRenderer;
             Color formColor = this.form.color.get();
 
             FormColorBlend.blend(color, formColor, this.form.additiveColor.get());
@@ -120,16 +120,16 @@ public class ExtrudedFormRenderer extends FormRenderer<ExtrudedForm>
             RenderSystem.enableBlend();
             RenderSystem.defaultBlendFunc();
 
-            gameRenderer.getLightmapTextureManager().enable();
-            gameRenderer.getOverlayTexture().setupOverlayColor();
+            entityRenderer.enableLightmap();
+            RenderSystem.setShaderTexture(1, OverlayTexture.getTexture());
 
             ShaderProgram finalShader = shader.get();
             ModelVAORenderer.render(finalShader, data, matrices, color.r, color.g, color.b, color.a, light, overlay);
 
             RenderSystem.disableBlend();
 
-            gameRenderer.getLightmapTextureManager().disable();
-            gameRenderer.getOverlayTexture().teardownOverlayColor();
+            entityRenderer.disableLightmap();
+            RenderSystem.setShaderTexture(1, 0);
         }
     }
 }

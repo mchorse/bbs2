@@ -41,37 +41,17 @@ public class WindowsChangeJournalEngine implements IWatchDogEngine
 
     private static final int BUFFER_SIZE = 64 * 1024;
 
-    private interface Kernel32 extends StdCallLibrary
-    {
-        Kernel32 INSTANCE = Native.load("kernel32", Kernel32.class);
-
-        Pointer CreateFileW(WString lpFileName, int dwDesiredAccess, int dwShareMode,
-            Pointer lpSecurityAttributes, int dwCreationDisposition, int dwFlagsAndAttributes, Pointer hTemplateFile);
-
-        boolean ReadDirectoryChangesW(Pointer hDirectory, Pointer lpBuffer, int nBufferLength,
-            boolean bWatchSubtree, int dwNotifyFilter, IntByReference lpBytesReturned,
-            Pointer lpOverlapped, Pointer lpCompletionRoutine);
-
-        boolean CloseHandle(Pointer hObject);
-
-        boolean CancelSynchronousIo(Pointer hThread);
-
-        Pointer OpenThread(int dwDesiredAccess, boolean bInheritHandle, int dwThreadId);
-
-        int GetCurrentThreadId();
-    }
+    private Path root;
+    private Pointer directoryHandle;
+    private Memory buffer;
+    private int watchThreadId;
+    private volatile boolean closed;
 
     /* checked without touching the Kernel32 interface, so non-Windows JVMs never load it */
     public static boolean isSupported()
     {
         return System.getProperty("os.name", "").toLowerCase(Locale.ROOT).startsWith("windows");
     }
-
-    private Path root;
-    private Pointer directoryHandle;
-    private Memory buffer;
-    private int watchThreadId;
-    private volatile boolean closed;
 
     @Override
     public void open(Path root, boolean onlyTop) throws IOException
@@ -81,15 +61,7 @@ public class WindowsChangeJournalEngine implements IWatchDogEngine
         this.watchThreadId = Kernel32.INSTANCE.GetCurrentThreadId();
         this.buffer = new Memory(BUFFER_SIZE);
 
-        this.directoryHandle = Kernel32.INSTANCE.CreateFileW(
-            new WString(root.toString()),
-            FILE_LIST_DIRECTORY,
-            FILE_SHARE_READ | FILE_SHARE_WRITE | FILE_SHARE_DELETE,
-            Pointer.NULL,
-            OPEN_EXISTING,
-            FILE_FLAG_BACKUP_SEMANTICS,
-            Pointer.NULL
-        );
+        this.directoryHandle = Kernel32.INSTANCE.CreateFileW(new WString(root.toString()), FILE_LIST_DIRECTORY, FILE_SHARE_READ | FILE_SHARE_WRITE | FILE_SHARE_DELETE, Pointer.NULL, OPEN_EXISTING, FILE_FLAG_BACKUP_SEMANTICS, Pointer.NULL);
 
         if (Pointer.nativeValue(this.directoryHandle) == -1L)
         {
@@ -111,16 +83,7 @@ public class WindowsChangeJournalEngine implements IWatchDogEngine
 
         IntByReference bytesReturned = new IntByReference();
 
-        boolean ok = Kernel32.INSTANCE.ReadDirectoryChangesW(
-            this.directoryHandle,
-            this.buffer,
-            BUFFER_SIZE,
-            true,
-            FILE_NOTIFY_CHANGE_FILE_NAME | FILE_NOTIFY_CHANGE_DIR_NAME | FILE_NOTIFY_CHANGE_SIZE | FILE_NOTIFY_CHANGE_LAST_WRITE,
-            bytesReturned,
-            Pointer.NULL,
-            Pointer.NULL
-        );
+        boolean ok = Kernel32.INSTANCE.ReadDirectoryChangesW(this.directoryHandle, this.buffer, BUFFER_SIZE, true, FILE_NOTIFY_CHANGE_FILE_NAME | FILE_NOTIFY_CHANGE_DIR_NAME | FILE_NOTIFY_CHANGE_SIZE | FILE_NOTIFY_CHANGE_LAST_WRITE, bytesReturned, Pointer.NULL, Pointer.NULL);
 
         if (this.closed)
         {
@@ -222,5 +185,25 @@ public class WindowsChangeJournalEngine implements IWatchDogEngine
         {
             e.printStackTrace();
         }
+    }
+
+    private interface Kernel32 extends StdCallLibrary
+    {
+        Kernel32 INSTANCE = (Kernel32) Native.loadLibrary("kernel32", Kernel32.class);
+
+        Pointer CreateFileW(WString lpFileName, int dwDesiredAccess, int dwShareMode,
+            Pointer lpSecurityAttributes, int dwCreationDisposition, int dwFlagsAndAttributes, Pointer hTemplateFile);
+
+        boolean ReadDirectoryChangesW(Pointer hDirectory, Pointer lpBuffer, int nBufferLength,
+            boolean bWatchSubtree, int dwNotifyFilter, IntByReference lpBytesReturned,
+            Pointer lpOverlapped, Pointer lpCompletionRoutine);
+
+        boolean CloseHandle(Pointer hObject);
+
+        boolean CancelSynchronousIo(Pointer hThread);
+
+        Pointer OpenThread(int dwDesiredAccess, boolean bInheritHandle, int dwThreadId);
+
+        int GetCurrentThreadId();
     }
 }

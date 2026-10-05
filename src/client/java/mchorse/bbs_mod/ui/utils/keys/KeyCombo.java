@@ -2,7 +2,7 @@ package mchorse.bbs_mod.ui.utils.keys;
 
 import mchorse.bbs_mod.graphics.window.Window;
 import mchorse.bbs_mod.l10n.keys.IKey;
-import org.lwjgl.glfw.GLFW;
+import mchorse.bbs_mod.graphics.window.Input;
 
 import java.util.ArrayList;
 import java.util.HashSet;
@@ -109,15 +109,15 @@ public class KeyCombo
             return Window.isMouseButtonPressed(-key);
         }
 
-        if (key == GLFW.GLFW_KEY_LEFT_SHIFT || key == GLFW.GLFW_KEY_RIGHT_SHIFT)
+        if (key == Input.KEY_LEFT_SHIFT || key == Input.KEY_RIGHT_SHIFT)
         {
             return Window.isShiftPressed();
         }
-        else if (key == GLFW.GLFW_KEY_LEFT_CONTROL || key == GLFW.GLFW_KEY_RIGHT_CONTROL)
+        else if (key == Input.KEY_LEFT_CONTROL || key == Input.KEY_RIGHT_CONTROL)
         {
             return Window.isCtrlPressed();
         }
-        else if (key == GLFW.GLFW_KEY_LEFT_ALT || key == GLFW.GLFW_KEY_RIGHT_ALT)
+        else if (key == Input.KEY_LEFT_ALT || key == Input.KEY_RIGHT_ALT)
         {
             return Window.isAltPressed();
         }
@@ -148,10 +148,10 @@ public class KeyCombo
      */
     public static boolean isModifier(int key)
     {
-        return key == GLFW.GLFW_KEY_LEFT_CONTROL || key == GLFW.GLFW_KEY_RIGHT_CONTROL
-            || key == GLFW.GLFW_KEY_LEFT_SHIFT || key == GLFW.GLFW_KEY_RIGHT_SHIFT
-            || key == GLFW.GLFW_KEY_LEFT_ALT || key == GLFW.GLFW_KEY_RIGHT_ALT
-            || key == GLFW.GLFW_KEY_LEFT_SUPER || key == GLFW.GLFW_KEY_RIGHT_SUPER;
+        return key == Input.KEY_LEFT_CONTROL || key == Input.KEY_RIGHT_CONTROL
+            || key == Input.KEY_LEFT_SHIFT || key == Input.KEY_RIGHT_SHIFT
+            || key == Input.KEY_LEFT_ALT || key == Input.KEY_RIGHT_ALT
+            || key == Input.KEY_LEFT_SUPER || key == Input.KEY_RIGHT_SUPER;
     }
 
     /**

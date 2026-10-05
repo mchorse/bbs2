@@ -1,11 +1,11 @@
 package mchorse.bbs_mod.utils;
 
-import com.mojang.blaze3d.systems.RenderSystem;
-import com.mojang.blaze3d.systems.VertexSorter;
+import mchorse.bbs_mod.graphics.RenderSystem;
+import mchorse.bbs_mod.graphics.VertexSorter;
 import mchorse.bbs_mod.utils.joml.Vectors;
 import mchorse.bbs_mod.utils.pose.Transform;
-import net.minecraft.client.util.math.MatrixStack;
-import net.minecraft.util.math.RotationAxis;
+import mchorse.bbs_mod.graphics.MatrixStack;
+import mchorse.bbs_mod.graphics.RotationAxis;
 import org.joml.Matrix3f;
 import org.joml.Matrix4f;
 

@@ -1,12 +1,13 @@
 package mchorse.bbs_mod.utils;
 
-import com.mojang.blaze3d.platform.GlConst;
-import com.mojang.blaze3d.platform.GlStateManager;
+import org.lwjgl.opengl.GL11;
+
+import net.minecraft.client.renderer.GlStateManager;
 import mchorse.bbs_mod.graphics.RenderStates;
 import mchorse.bbs_mod.ui.utils.UIUtils;
 import mchorse.bbs_mod.utils.resources.Pixels;
 import org.lwjgl.BufferUtils;
-import org.lwjgl.system.MemoryUtil;
+import mchorse.bbs_mod.utils.NativeBuffers;
 
 import java.awt.*;
 import java.awt.datatransfer.Clipboard;
@@ -40,8 +41,8 @@ public class ScreenshotRecorder
     {
         FloatBuffer pixelData = BufferUtils.createFloatBuffer(width * height * 4);
 
-        GlStateManager._bindTexture(texture);
-        RenderStates.getTexImage(GlConst.GL_RGBA, GlConst.GL_FLOAT, MemoryUtil.memAddress(pixelData));
+        GlStateManager.bindTexture(texture);
+        RenderStates.getTexImage(GL11.GL_RGBA, GL11.GL_FLOAT, NativeBuffers.memAddress(pixelData));
         pixelData.rewind();
 
         this.saveScreenshot(pixelData, output, width, height);

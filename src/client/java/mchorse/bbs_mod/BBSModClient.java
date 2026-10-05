@@ -1,6 +1,35 @@
 package mchorse.bbs_mod;
 
-import com.mojang.blaze3d.systems.RenderSystem;
+import mchorse.bbs_mod.client.WorldRenderContext;
+import mchorse.bbs_mod.client.WorldCamera;
+import mchorse.bbs_mod.camera.controller.PlayCameraController;
+import mchorse.bbs_mod.client.ClientFrameClock;
+import mchorse.bbs_mod.graphics.DrawContext;
+import mchorse.bbs_mod.graphics.DepthPicker;
+import mchorse.bbs_mod.utils.optifine.OptifineUtils;
+import mchorse.bbs_mod.entity.ActorEntity;
+import mchorse.bbs_mod.entity.GunProjectileEntity;
+import mchorse.bbs_mod.blocks.entities.ModelBlockEntity;
+import net.minecraftforge.common.MinecraftForge;
+import net.minecraftforge.fml.client.registry.ClientRegistry;
+import net.minecraftforge.fml.client.registry.RenderingRegistry;
+import net.minecraftforge.fml.common.eventhandler.SubscribeEvent;
+import net.minecraftforge.fml.common.gameevent.TickEvent;
+import net.minecraftforge.fml.common.network.FMLNetworkEvent;
+import net.minecraftforge.client.event.RenderWorldLastEvent;
+import net.minecraftforge.client.event.MouseEvent;
+import net.minecraftforge.fml.common.gameevent.InputEvent;
+import net.minecraft.client.resources.IReloadableResourceManager;
+import org.lwjgl.input.Keyboard;
+import mchorse.bbs_mod.graphics.window.Window;
+import net.minecraftforge.client.event.RenderGameOverlayEvent;
+import net.minecraft.util.text.TextComponentString;
+
+import mchorse.bbs_mod.client.BBSShaders;
+
+import mchorse.bbs_mod.utils.CollectionUtils;
+
+import mchorse.bbs_mod.graphics.RenderSystem;
 import mchorse.bbs_mod.actions.ActionState;
 import mchorse.bbs_mod.actions.types.chat.ChatActionClip;
 import mchorse.bbs_mod.audio.SoundManager;
@@ -65,39 +94,28 @@ import mchorse.bbs_mod.utils.WorldExportWindowSession;
 import mchorse.bbs_mod.utils.colors.Color;
 import mchorse.bbs_mod.utils.colors.Colors;
 import mchorse.bbs_mod.utils.resources.MinecraftSourcePack;
-import net.fabricmc.api.ClientModInitializer;
-import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientLifecycleEvents;
-import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
-import net.fabricmc.fabric.api.client.keybinding.v1.KeyBindingHelper;
-import net.fabricmc.fabric.api.client.networking.v1.ClientPlayConnectionEvents;
-import net.fabricmc.fabric.api.client.rendering.v1.BuiltinItemRendererRegistry;
-import net.fabricmc.fabric.api.client.rendering.v1.EntityRendererRegistry;
-import net.fabricmc.fabric.api.client.rendering.v1.HudRenderCallback;
-import net.fabricmc.fabric.api.client.rendering.v1.WorldRenderEvents;
-import net.fabricmc.fabric.impl.client.rendering.BlockEntityRendererRegistryImpl;
-import net.minecraft.client.MinecraftClient;
-import net.minecraft.client.network.ClientPlayerEntity;
-import net.minecraft.client.option.KeyBinding;
-import net.minecraft.client.render.BufferBuilder;
-import net.minecraft.client.render.GameRenderer;
-import net.minecraft.client.render.Tessellator;
-import net.minecraft.client.render.VertexFormat;
-import net.minecraft.client.render.VertexFormats;
-import net.minecraft.client.util.InputUtil;
-import net.minecraft.client.util.Window;
-import net.minecraft.client.util.math.MatrixStack;
-import net.minecraft.entity.EquipmentSlot;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.entity.EntityPlayerSP;
+import net.minecraft.client.settings.KeyBinding;
+import mchorse.bbs_mod.graphics.vertex.BufferBuilder;
+import net.minecraft.client.renderer.EntityRenderer;
+import mchorse.bbs_mod.graphics.vertex.Tessellator;
+import mchorse.bbs_mod.graphics.vertex.VertexFormat;
+import mchorse.bbs_mod.graphics.vertex.VertexFormats;
+import mchorse.bbs_mod.graphics.window.GameWindow;
+import mchorse.bbs_mod.graphics.MatrixStack;
+import net.minecraft.inventory.EntityEquipmentSlot;
 import net.minecraft.item.ItemStack;
-import net.minecraft.text.Text;
-import net.minecraft.util.Hand;
-import org.lwjgl.glfw.GLFW;
+import net.minecraft.util.text.ITextComponent;
+import net.minecraft.util.EnumHand;
+import mchorse.bbs_mod.graphics.window.Input;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
 import java.io.File;
 import java.util.Collections;
 import java.util.List;
 
-public class BBSModClient implements ClientModInitializer
+public class BBSModClient
 {
     private static final WorldExportWindowSession worldExportWindowSession = new WorldExportWindowSession();
 
@@ -143,6 +161,8 @@ public class BBSModClient implements ClientModInitializer
     private static int pendingVideoExportHeight;
 
     private static float originalFramebufferScale;
+
+    private boolean clientStarted;
 
     public static TextureManager getTextures()
     {
@@ -261,7 +281,7 @@ public class BBSModClient implements ClientModInitializer
 
         if (scale == 0)
         {
-            return MinecraftClient.getInstance().options.getGuiScale().getValue();
+            return Minecraft.getMinecraft().gameSettings.guiScale;
         }
 
         return scale;
@@ -293,14 +313,14 @@ public class BBSModClient implements ClientModInitializer
 
     public static void onEndKey(long window, int key, int scancode, int action, int modifiers, CallbackInfo info)
     {
-        if (action != GLFW.GLFW_PRESS)
+        if (action != Input.PRESS)
         {
             return;
         }
 
-        ClientPlayerEntity player = MinecraftClient.getInstance().player;
+        EntityPlayerSP player = Minecraft.getMinecraft().player;
 
-        if (player == null || MinecraftClient.getInstance().currentScreen != null)
+        if (player == null || Minecraft.getMinecraft().currentScreen != null)
         {
             return;
         }
@@ -316,8 +336,8 @@ public class BBSModClient implements ClientModInitializer
             return;
 
         /* Animation state trigger for items*/
-        ModelProperties main = getItemStackProperties(player.getStackInHand(Hand.MAIN_HAND));
-        ModelProperties offhand = getItemStackProperties(player.getStackInHand(Hand.OFF_HAND));
+        ModelProperties main = getItemStackProperties(player.getHeldItem(EnumHand.MAIN_HAND));
+        ModelProperties offhand = getItemStackProperties(player.getHeldItem(EnumHand.OFF_HAND));
 
         if (main != null && main.getForm() != null && main.getForm().findState(key, (form, state) ->
         {
@@ -367,7 +387,7 @@ public class BBSModClient implements ClientModInitializer
     {
         if (key.isEmpty())
         {
-            key = MinecraftClient.getInstance().options.language;
+            key = Minecraft.getMinecraft().gameSettings.language;
         }
 
         return key;
@@ -378,7 +398,6 @@ public class BBSModClient implements ClientModInitializer
         l10n.reload(language, BBSMod.getProvider());
     }
 
-    @Override
     public void onInitializeClient()
     {
         AssetProvider provider = BBSMod.getProvider();
@@ -411,11 +430,11 @@ public class BBSModClient implements ClientModInitializer
          * client-only chat classes. */
         ChatActionClip.postMessageClient = (text) ->
         {
-            MinecraftClient mc = MinecraftClient.getInstance();
+            Minecraft mc = Minecraft.getMinecraft();
 
-            if (mc.inGameHud != null)
+            if (mc.ingameGUI != null)
             {
-                mc.inGameHud.getChatHud().addMessage(text, null, null);
+                mc.ingameGUI.getChatGUI().printChatMessage(text);
             }
         };
 
@@ -472,208 +491,21 @@ public class BBSModClient implements ClientModInitializer
             .register(Link.bbs("curve"), CurveClientClip.class, new ClipFactoryData(Icons.ARC, 0xff1493));
 
         /* Keybinds */
-        keyDashboard = this.createKey("dashboard", GLFW.GLFW_KEY_0);
-        keyItemEditor = this.createKey("item_editor", GLFW.GLFW_KEY_HOME);
-        keyPlayFilm = this.createKey("play_film", GLFW.GLFW_KEY_RIGHT_CONTROL);
-        keyPauseFilm = this.createKey("pause_film", GLFW.GLFW_KEY_BACKSLASH);
-        keyRecordReplay = this.createKey("record_replay", GLFW.GLFW_KEY_RIGHT_ALT);
-        keyRecordVideo = this.createKey("record_video", GLFW.GLFW_KEY_F4);
-        keyPlayFilmAndRecord = this.createKey("play_film_and_record", GLFW.GLFW_KEY_F6);
-        keyOpenReplays = this.createKey("open_replays", GLFW.GLFW_KEY_RIGHT_SHIFT);
-        keyOpenMorphing = this.createKey("open_morphing", GLFW.GLFW_KEY_B);
-        keyDemorph = this.createKey("demorph", GLFW.GLFW_KEY_PERIOD);
-        keyTeleport = this.createKey("teleport", GLFW.GLFW_KEY_Y);
+        keyDashboard = this.createKey("dashboard", Input.KEY_0);
+        keyItemEditor = this.createKey("item_editor", Input.KEY_HOME);
+        keyPlayFilm = this.createKey("play_film", Input.KEY_RIGHT_CONTROL);
+        keyPauseFilm = this.createKey("pause_film", Input.KEY_BACKSLASH);
+        keyRecordReplay = this.createKey("record_replay", Input.KEY_RIGHT_ALT);
+        keyRecordVideo = this.createKey("record_video", Input.KEY_F4);
+        keyPlayFilmAndRecord = this.createKey("play_film_and_record", Input.KEY_F6);
+        keyOpenReplays = this.createKey("open_replays", Input.KEY_RIGHT_SHIFT);
+        keyOpenMorphing = this.createKey("open_morphing", Input.KEY_B);
+        keyDemorph = this.createKey("demorph", Input.KEY_PERIOD);
+        keyTeleport = this.createKey("teleport", Input.KEY_Y);
         keyZoom = this.createKeyMouse("zoom", 2);
 
-        WorldRenderEvents.AFTER_ENTITIES.register((context) ->
-        {
-            if (!BBSRendering.isIrisShadersEnabled())
-            {
-                BBSRendering.renderCoolStuff(context);
-            }
+        MinecraftForge.EVENT_BUS.register(this);
 
-            if (BBSSettings.chromaSkyEnabled.get())
-            {
-                float d = BBSSettings.chromaSkyBillboard.get();
-
-                if (d > 0)
-                {
-                    MatrixStack stack = context.matrixStack();
-                    Integer fromCurve = BBSRendering.getChromaSkyColorArgb();
-                    Color color = Colors.COLOR.set(fromCurve != null ? fromCurve : BBSSettings.chromaSkyColor.get());
-
-                    stack.push();
-
-                    MatrixStack.Entry peek = stack.peek();
-
-                    peek.getPositionMatrix().identity();
-                    peek.getNormalMatrix().identity();
-                    stack.translate(0F, 0F, -d);
-
-                    RenderSystem.enableDepthTest();
-                    BufferBuilder builder = Tessellator.getInstance().getBuffer();
-
-                    builder.begin(VertexFormat.DrawMode.TRIANGLES, VertexFormats.POSITION_COLOR);
-
-                    float fov = MinecraftClient.getInstance().options.getFov().getValue();
-                    float dd = d * (float) Math.pow(fov / 40F, 2F);
-
-                    Draw.fillQuad(builder, stack,
-                        -dd, -dd, 0,
-                        dd, -dd, 0,
-                        dd, dd, 0,
-                        -dd, dd, 0,
-                        color.r, color.g, color.b, 1F
-                    );
-
-                    RenderSystem.setShader(GameRenderer::getPositionColorProgram);
-
-                    Draw.drawBuffer(builder);
-                    RenderSystem.disableDepthTest();
-
-                    stack.pop();
-                }
-            }
-        });
-
-        WorldRenderEvents.LAST.register((context) ->
-        {
-            if (videoRecorder.isRecording() && BBSRendering.canRender)
-            {
-                videoRecorder.recordFrame();
-            }
-        });
-
-        ClientPlayConnectionEvents.DISCONNECT.register((handler, client) -> client.execute(() ->
-        {
-            dashboard = null;
-            films = new Films();
-            this.stopVideoRecording();
-            playFilmAndRecordFilmId = null;
-
-            ClientNetwork.resetHandshake();
-            films.reset();
-            cameraController.reset();
-            structures.delete();
-        }));
-
-        ClientTickEvents.START_CLIENT_TICK.register((client) ->
-        {
-            CoreShaderOpacity.reloadIfRequested(client);
-            BBSRendering.startTick();
-        });
-
-        ClientTickEvents.END_WORLD_TICK.register((client) ->
-        {
-            MinecraftClient mc = MinecraftClient.getInstance();
-
-            if (!mc.isPaused())
-            {
-                films.updateEndWorld();
-            }
-        });
-
-        ClientTickEvents.END_CLIENT_TICK.register((client) ->
-        {
-            MinecraftClient mc = MinecraftClient.getInstance();
-
-            /* runs regardless of world/pause state, since the watch dog itself runs for the
-             * whole game session (not just while a world is loaded), and its event queue
-             * needs to keep draining even while a dashboard panel has the game paused */
-            BBSResources.tick();
-
-            /* also not pause-gated: the ffmpeg download keeps going while a dashboard
-             * panel has the game paused, and its progress notification must keep up */
-            FFMpegInstaller.update();
-
-            if (mc.currentScreen instanceof UIScreen screen)
-            {
-                screen.update();
-            }
-
-            cameraController.update();
-
-            if (!mc.isPaused())
-            {
-                films.update();
-                modelBlockItemRenderer.update();
-                gunItemRenderer.update();
-                textures.update();
-            }
-
-            if (playFilmAndRecordFilmId != null && this.hasPendingPlayFilmAndRecord() && !films.has(playFilmAndRecordFilmId))
-            {
-                this.stopVideoRecording();
-                this.clearPlayFilmAndRecordSessionState();
-            }
-
-            this.updatePendingVideoRecording();
-
-            if (playFilmAndRecordFilmId != null && !videoRecorder.isRecording() && !this.hasPendingPlayFilmAndRecord())
-            {
-                this.restoreWorldExportWindowSize();
-                this.clearPlayFilmAndRecordSessionState();
-            }
-
-            while (keyDashboard.wasPressed()) UIScreen.open(getDashboard());
-            while (keyItemEditor.wasPressed()) this.keyOpenModelBlockEditor(mc);
-            while (keyPlayFilm.wasPressed()) this.keyPlayFilm();
-            while (keyPauseFilm.wasPressed()) this.keyPauseFilm();
-            while (keyRecordReplay.wasPressed()) this.keyRecordReplay();
-            while (keyRecordVideo.wasPressed()) this.keyRecordVideo(mc);
-            while (keyPlayFilmAndRecord.wasPressed()) this.keyPlayFilmAndRecord();
-            while (keyOpenReplays.wasPressed()) this.keyOpenReplays();
-            while (keyOpenMorphing.wasPressed())
-            {
-                UIDashboard dashboard = getDashboard();
-
-                UIScreen.open(dashboard);
-                dashboard.setPanel(dashboard.getPanel(UIMorphingPanel.class));
-            }
-            while (keyDemorph.wasPressed()) ClientNetwork.sendPlayerForm(null);
-            while (keyTeleport.wasPressed()) this.keyTeleport();
-
-            if (mc.player != null)
-            {
-                boolean zoom = keyZoom.isPressed();
-                ItemStack stack = mc.player.getMainHandStack();
-
-                if (gunZoom == null && zoom && stack.getItem() == BBSMod.GUN_ITEM)
-                {
-                    GunProperties properties = GunProperties.get(stack);
-
-                    ClientNetwork.sendZoom(true);
-                    gunZoom = new GunZoom(properties.fovTarget, properties.fovInterp, properties.fovDuration);
-                }
-            }
-        });
-
-        HudRenderCallback.EVENT.register((drawContext, tickDelta) ->
-        {
-            BBSRendering.renderHud(drawContext, tickDelta);
-
-            if (gunZoom != null)
-            {
-                gunZoom.update(keyZoom.isPressed(), MinecraftClient.getInstance().getLastFrameDuration());
-
-                if (gunZoom.canBeRemoved())
-                {
-                    ClientNetwork.sendZoom(false);
-                    gunZoom = null;
-                }
-            }
-        });
-
-        ClientLifecycleEvents.CLIENT_STOPPING.register((e) -> BBSResources.stopWatchdog());
-        ClientLifecycleEvents.CLIENT_STARTED.register((e) ->
-        {
-            BBSRendering.setupFramebuffer();
-            provider.register(new MinecraftSourcePack());
-
-            Window window = MinecraftClient.getInstance().getWindow();
-
-            originalFramebufferScale = window.getFramebufferWidth() / window.getWidth();
-        });
 
         URLTextureErrorCallback.EVENT.register((url, error) ->
         {
@@ -695,35 +527,311 @@ public class BBSModClient implements ClientModInitializer
         });
 
         BBSRendering.setup();
+        ((IReloadableResourceManager) Minecraft.getMinecraft().getResourceManager()).registerReloadListener(manager ->
+        {
+            reloadLanguage(getLanguageKey());
+            sounds.deleteSounds();
+            CoreShaderOpacity.requestReload();
+        });
 
         /* Network */
         ClientNetwork.setup();
 
         /* Entity renderers */
-        EntityRendererRegistry.register(BBSMod.ACTOR_ENTITY, ActorEntityRenderer::new);
-        EntityRendererRegistry.register(BBSMod.GUN_PROJECTILE_ENTITY, GunProjectileEntityRenderer::new);
+        RenderingRegistry.registerEntityRenderingHandler(ActorEntity.class, new ActorEntityRenderer(Minecraft.getMinecraft().getRenderManager()));
+        RenderingRegistry.registerEntityRenderingHandler(GunProjectileEntity.class, new GunProjectileEntityRenderer(Minecraft.getMinecraft().getRenderManager()));
 
-        BlockEntityRendererRegistryImpl.register(BBSMod.MODEL_BLOCK_ENTITY, ModelBlockEntityRenderer::new);
+        ClientRegistry.bindTileEntitySpecialRenderer(ModelBlockEntity.class, new ModelBlockEntityRenderer());
 
-        BuiltinItemRendererRegistry.INSTANCE.register(BBSMod.MODEL_BLOCK_ITEM, modelBlockItemRenderer);
-        BuiltinItemRendererRegistry.INSTANCE.register(BBSMod.GUN_ITEM, gunItemRenderer);
+        BBSMod.MODEL_BLOCK_ITEM.setTileEntityItemStackRenderer(modelBlockItemRenderer);
+        BBSMod.GUN_ITEM.setTileEntityItemStackRenderer(gunItemRenderer);
 
         /* Create folders */
         BBSMod.getAudioFolder().mkdirs();
         BBSMod.getAssetsPath("textures").mkdirs();
 
-        for (String path : List.of("alex", "alex_simple", "steve", "steve_simple"))
+        for (String path : CollectionUtils.immutableList("alex", "alex_simple", "steve", "steve_simple"))
         {
             BBSMod.getAssetsPath("models/emoticons/" + path + "/").mkdirs();
         }
 
-        for (String path : List.of("alex", "alex_bends", "eyes", "eyes_1px", "steve", "steve_bends"))
+        for (String path : CollectionUtils.immutableList("alex", "alex_bends", "eyes", "eyes_1px", "steve", "steve_bends"))
         {
             BBSMod.getAssetsPath("models/player/" + path + "/").mkdirs();
         }
     }
 
-    private void keyRecordVideo(MinecraftClient mc)
+    public static void renderAfterEntities(WorldRenderContext context)
+    {
+        BBSRendering.renderCoolStuff(context);
+
+        if (BBSSettings.chromaSkyEnabled.get())
+        {
+            float d = BBSSettings.chromaSkyBillboard.get();
+
+            if (d > 0)
+            {
+                MatrixStack stack = context.matrixStack();
+                Integer fromCurve = BBSRendering.getChromaSkyColorArgb();
+                Color color = Colors.COLOR.set(fromCurve != null ? fromCurve : BBSSettings.chromaSkyColor.get());
+
+                stack.push();
+
+                MatrixStack.Entry peek = stack.peek();
+
+                peek.getPositionMatrix().identity();
+                peek.getNormalMatrix().identity();
+                stack.translate(0F, 0F, -d);
+
+                RenderSystem.enableDepthTest();
+                BufferBuilder builder = Tessellator.getInstance().getBuffer();
+
+                builder.begin(VertexFormat.DrawMode.TRIANGLES, VertexFormats.POSITION_COLOR);
+
+                float fov = Minecraft.getMinecraft().gameSettings.fovSetting;
+                float dd = d * (float) Math.pow(fov / 40F, 2F);
+
+                Draw.fillQuad(builder, stack,
+                    -dd, -dd, 0,
+                    dd, -dd, 0,
+                    dd, dd, 0,
+                    -dd, dd, 0,
+                    color.r, color.g, color.b, 1F
+                );
+
+                RenderSystem.setShader(BBSShaders::getPositionColorProgram);
+
+                Draw.drawBuffer(builder);
+                RenderSystem.disableDepthTest();
+
+                stack.pop();
+            }
+        }
+
+    }
+
+    @SubscribeEvent
+    public void renderLast(RenderWorldLastEvent event)
+    {
+        DepthPicker.INSTANCE.fulfill();
+
+    }
+
+    private void disconnect()
+    {
+        dashboard = null;
+        films = new Films();
+        this.stopVideoRecording();
+        playFilmAndRecordFilmId = null;
+
+        ClientNetwork.resetHandshake();
+        films.reset();
+        cameraController.reset();
+        WorldCamera.reset();
+        structures.delete();
+
+    }
+
+    private void startTick(Minecraft client)
+    {
+        CoreShaderOpacity.reloadIfRequested(client);
+        BBSRendering.startTick();
+
+    }
+
+    private void endWorldTick()
+    {
+        Minecraft mc = Minecraft.getMinecraft();
+
+        if (!mc.isGamePaused())
+        {
+            films.updateEndWorld();
+        }
+
+    }
+
+    private void endTick()
+    {
+        Minecraft mc = Minecraft.getMinecraft();
+
+        /* runs regardless of world/pause state, since the watch dog itself runs for the
+         * whole game session (not just while a world is loaded), and its event queue
+         * needs to keep draining even while a dashboard panel has the game paused */
+        BBSResources.tick();
+
+        /* also not pause-gated: the ffmpeg download keeps going while a dashboard
+         * panel has the game paused, and its progress notification must keep up */
+        FFMpegInstaller.update();
+
+        if (mc.currentScreen instanceof UIScreen screen)
+        {
+            screen.update();
+        }
+
+        cameraController.update();
+
+        if (!mc.isGamePaused())
+        {
+            films.update();
+            modelBlockItemRenderer.update();
+            gunItemRenderer.update();
+            textures.update();
+        }
+
+        if (playFilmAndRecordFilmId != null && this.hasPendingPlayFilmAndRecord() && !films.has(playFilmAndRecordFilmId))
+        {
+            this.stopVideoRecording();
+            this.clearPlayFilmAndRecordSessionState();
+        }
+
+        this.updatePendingVideoRecording();
+
+        if (playFilmAndRecordFilmId != null && !videoRecorder.isRecording() && !this.hasPendingPlayFilmAndRecord())
+        {
+            this.restoreWorldExportWindowSize();
+            this.clearPlayFilmAndRecordSessionState();
+        }
+
+        while (keyDashboard.isPressed()) UIScreen.open(getDashboard());
+        while (keyItemEditor.isPressed()) this.keyOpenModelBlockEditor(mc);
+        while (keyPlayFilm.isPressed()) this.keyPlayFilm();
+        while (keyPauseFilm.isPressed()) this.keyPauseFilm();
+        while (keyRecordReplay.isPressed()) this.keyRecordReplay();
+        while (keyRecordVideo.isPressed()) this.keyRecordVideo(mc);
+        while (keyPlayFilmAndRecord.isPressed()) this.keyPlayFilmAndRecord();
+        while (keyOpenReplays.isPressed()) this.keyOpenReplays();
+        while (keyOpenMorphing.isPressed())
+        {
+            UIDashboard dashboard = getDashboard();
+
+            UIScreen.open(dashboard);
+            dashboard.setPanel(dashboard.getPanel(UIMorphingPanel.class));
+        }
+        while (keyDemorph.isPressed()) ClientNetwork.sendPlayerForm(null);
+        while (keyTeleport.isPressed()) this.keyTeleport();
+
+        if (mc.player != null)
+        {
+            boolean zoom = keyZoom.isKeyDown();
+            ItemStack stack = mc.player.getHeldItemMainhand();
+
+            if (gunZoom == null && zoom && stack.getItem() == BBSMod.GUN_ITEM)
+            {
+                GunProperties properties = GunProperties.get(stack);
+
+                ClientNetwork.sendZoom(true);
+                gunZoom = new GunZoom(properties.fovTarget, properties.fovInterp, properties.fovDuration);
+            }
+        }
+
+    }
+
+    private void renderHud(DrawContext drawContext, float tickDelta)
+    {
+        BBSRendering.renderHud(drawContext, tickDelta);
+
+        if (gunZoom != null)
+        {
+            gunZoom.update(keyZoom.isKeyDown(), ClientFrameClock.getFrameTicks());
+
+            if (gunZoom.canBeRemoved())
+            {
+                ClientNetwork.sendZoom(false);
+                gunZoom = null;
+            }
+        }
+
+    }
+
+    private void startClient()
+    {
+        BBSRendering.setupFramebuffer();
+        BBSMod.getProvider().register(new MinecraftSourcePack());
+
+        GameWindow window = GameWindow.get();
+
+        originalFramebufferScale = window.getFramebufferWidth() / window.getWidth();
+
+    }
+    @SubscribeEvent
+    public void tick(TickEvent.ClientTickEvent event)
+    {
+        Minecraft client = Minecraft.getMinecraft();
+
+        if (event.phase == TickEvent.Phase.START)
+        {
+            if (!this.clientStarted)
+            {
+                this.clientStarted = true;
+                this.startClient();
+            }
+
+            this.startTick(client);
+        }
+        else
+        {
+            if (client.world != null)
+            {
+                this.endWorldTick();
+            }
+
+            this.endTick();
+        }
+    }
+
+    @SubscribeEvent
+    public void disconnected(FMLNetworkEvent.ClientDisconnectionFromServerEvent event)
+    {
+        Minecraft.getMinecraft().addScheduledTask(this::disconnect);
+    }
+
+    @SubscribeEvent
+    public void hidePlaybackHud(RenderGameOverlayEvent.Pre event)
+    {
+        if (event.getType() == RenderGameOverlayEvent.ElementType.ALL && (Minecraft.getMinecraft().gameSettings.hideGUI || cameraController.getCurrent() instanceof PlayCameraController))
+        {
+            BBSRendering.onRenderBeforeScreen();
+            event.setCanceled(true);
+        }
+    }
+
+    @SubscribeEvent
+    public void renderOverlay(RenderGameOverlayEvent.Post event)
+    {
+        if (event.getType() == RenderGameOverlayEvent.ElementType.ALL)
+        {
+            BBSRendering.onRenderBeforeScreen();
+            this.renderHud(new DrawContext(Minecraft.getMinecraft()), event.getPartialTicks());
+        }
+    }
+
+    @SubscribeEvent
+    public void keyInput(InputEvent.KeyInputEvent event)
+    {
+        int action = Keyboard.getEventKeyState() ? (Keyboard.isRepeatEvent() ? Input.REPEAT : Input.PRESS) : Input.RELEASE;
+        int nativeKey = Keyboard.getEventKey();
+
+        BBSRendering.lastAction = action;
+        onEndKey(GameWindow.get().getHandle(), Input.fromNativeKey(nativeKey), nativeKey, action, Input.getModifiers(), null);
+    }
+
+    @SubscribeEvent
+    public void mouseInput(MouseEvent event)
+    {
+        if (event.getDwheel() != 0)
+        {
+            Window.setVerticalScroll(Integer.signum(event.getDwheel()));
+        }
+    }
+
+    public static void shutdown()
+    {
+        BBSResources.stopWatchdog();
+        BBSRendering.closePostProcessing();
+        OptifineUtils.close();
+    }
+
+    private void keyRecordVideo(Minecraft mc)
     {
         if (this.hasPendingVideoRecording())
         {
@@ -746,7 +854,7 @@ public class BBSModClient implements ClientModInitializer
             return;
         }
 
-        Window window = mc.getWindow();
+        GameWindow window = GameWindow.get();
         VideoSize videoSize = this.getWorldExportVideoSize(window);
 
         this.applyWorldExportWindowSize(videoSize);
@@ -755,27 +863,25 @@ public class BBSModClient implements ClientModInitializer
 
     private KeyBinding createKey(String id, int key)
     {
-        return KeyBindingHelper.registerKeyBinding(new KeyBinding(
-            "key." + BBSMod.MOD_ID + "." + id,
-            InputUtil.Type.KEYSYM,
-            key,
-            "category." + BBSMod.MOD_ID + ".main"
-        ));
+        KeyBinding binding = new KeyBinding("key." + BBSMod.MOD_ID + "." + id, Input.toNativeKey(key), "category." + BBSMod.MOD_ID + ".main");
+
+        ClientRegistry.registerKeyBinding(binding);
+
+        return binding;
     }
 
     private KeyBinding createKeyMouse(String id, int button)
     {
-        return KeyBindingHelper.registerKeyBinding(new KeyBinding(
-            "key." + BBSMod.MOD_ID + "." + id,
-            InputUtil.Type.MOUSE,
-            button,
-            "category." + BBSMod.MOD_ID + ".main"
-        ));
+        KeyBinding binding = new KeyBinding("key." + BBSMod.MOD_ID + "." + id, button - 100, "category." + BBSMod.MOD_ID + ".main");
+
+        ClientRegistry.registerKeyBinding(binding);
+
+        return binding;
     }
 
-    private void keyOpenModelBlockEditor(MinecraftClient mc)
+    private void keyOpenModelBlockEditor(Minecraft mc)
     {
-        ItemStack stack = mc.player.getEquippedStack(EquipmentSlot.MAINHAND);
+        ItemStack stack = mc.player.getItemStackFromSlot(EntityEquipmentSlot.MAINHAND);
         ModelBlockItemRenderer.Item item = modelBlockItemRenderer.get(stack);
         GunItemRenderer.Item gunItem = gunItemRenderer.get(stack);
 
@@ -835,7 +941,7 @@ public class BBSModClient implements ClientModInitializer
             return;
         }
 
-        Window window = MinecraftClient.getInstance().getWindow();
+        GameWindow window = GameWindow.get();
         VideoSize videoSize = this.getWorldExportVideoSize(window);
 
         playFilmAndRecordFilmId = film.getId();
@@ -890,7 +996,7 @@ public class BBSModClient implements ClientModInitializer
 
             String message = e.getMessage();
 
-            MinecraftClient.getInstance().inGameHud.getChatHud().addMessage(Text.literal(UIKeys.GENERAL_ERROR.get() + ": " + (message == null ? e.toString() : message)));
+            Minecraft.getMinecraft().ingameGUI.getChatGUI().printChatMessage(new TextComponentString(UIKeys.GENERAL_ERROR.get() + ": " + (message == null ? e.toString() : message)));
 
             return false;
         }
@@ -990,7 +1096,7 @@ public class BBSModClient implements ClientModInitializer
         return value % 2 == 0 ? value : value - 1;
     }
 
-    private VideoSize getWorldExportVideoSize(Window window)
+    private VideoSize getWorldExportVideoSize(GameWindow window)
     {
         if (BBSSettings.worldExportResizeWindow.get())
         {

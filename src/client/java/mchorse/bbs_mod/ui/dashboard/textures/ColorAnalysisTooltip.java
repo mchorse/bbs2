@@ -1,5 +1,8 @@
 package mchorse.bbs_mod.ui.dashboard.textures;
 
+import com.github.bsideup.jabel.Desugar;
+import java.util.Objects;
+
 import mchorse.bbs_mod.l10n.keys.IKey;
 import mchorse.bbs_mod.ui.UIKeys;
 import mchorse.bbs_mod.ui.dashboard.textures.data.ColorAnalysis;
@@ -399,12 +402,55 @@ public class ColorAnalysisTooltip implements ITooltip
         }
     }
 
+    @Desugar
     private record Content(String title, Swatch reference, Swatch previous, Swatch next, Channel[] channels, TextLine[] footer)
-    {}
+    {
 
+        @Override
+        public int hashCode()
+        {
+            int hash = 0;
+
+            hash = 31 * hash + Objects.hashCode(this.title);
+            hash = 31 * hash + Objects.hashCode(this.reference);
+            hash = 31 * hash + Objects.hashCode(this.previous);
+            hash = 31 * hash + Objects.hashCode(this.next);
+            hash = 31 * hash + Objects.hashCode(this.channels);
+            hash = 31 * hash + Objects.hashCode(this.footer);
+
+            return hash;
+        }
+    }
+
+    @Desugar
     private record Channel(int index, double minimum, double span, double shift, TextLine heading, TextLine detail)
-    {}
+    {
 
+        @Override
+        public boolean equals(Object object)
+        {
+            if (this == object)
+            {
+                return true;
+            }
+
+            if (!(object instanceof Channel))
+            {
+                return false;
+            }
+
+            Channel other = (Channel) object;
+
+            return this.index == other.index
+                && Double.compare(this.minimum, other.minimum) == 0
+                && Double.compare(this.span, other.span) == 0
+                && Double.compare(this.shift, other.shift) == 0
+                && Objects.equals(this.heading, other.heading)
+                && Objects.equals(this.detail, other.detail);
+        }
+    }
+
+    @Desugar
     private record TextLine(String left, String right, int leftColor, int rightColor)
     {
         private TextLine(String text, int color)

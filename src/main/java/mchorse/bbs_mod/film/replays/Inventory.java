@@ -4,7 +4,7 @@ import mchorse.bbs_mod.data.types.BaseType;
 import mchorse.bbs_mod.data.types.ListType;
 import mchorse.bbs_mod.settings.values.base.BaseValue;
 import mchorse.bbs_mod.utils.keyframes.factories.KeyframeFactories;
-import net.minecraft.entity.player.PlayerEntity;
+import net.minecraft.entity.player.EntityPlayer;
 import net.minecraft.item.ItemStack;
 
 import java.util.ArrayList;
@@ -25,30 +25,30 @@ public class Inventory extends BaseValue
         return Collections.unmodifiableList(this.stacks);
     }
 
-    public void fromPlayer(PlayerEntity player)
+    public void fromPlayer(EntityPlayer player)
     {
         this.stacks.clear();
 
-        for (int i = 0; i < player.getInventory().size(); i++)
+        for (int i = 0; i < player.inventory.getSizeInventory(); i++)
         {
-            this.stacks.add(player.getInventory().getStack(i).copy());
+            this.stacks.add(player.inventory.getStackInSlot(i).copy());
         }
     }
 
-    public static void applyToPlayer(PlayerEntity player, ListType list)
+    public static void applyToPlayer(EntityPlayer player, ListType list)
     {
         if (list == null)
         {
             return;
         }
 
-        int size = Math.min(list.size(), player.getInventory().size());
+        int size = Math.min(list.size(), player.inventory.getSizeInventory());
 
         for (int i = 0; i < size; i++)
         {
             ItemStack stack = KeyframeFactories.ITEM_STACK.fromData(list.get(i));
 
-            player.getInventory().setStack(i, stack == null ? ItemStack.EMPTY : stack);
+            player.inventory.setInventorySlotContents(i, stack == null ? ItemStack.EMPTY : stack);
         }
     }
 

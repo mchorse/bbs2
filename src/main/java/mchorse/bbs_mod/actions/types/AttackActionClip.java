@@ -6,11 +6,11 @@ import mchorse.bbs_mod.film.replays.Replay;
 import mchorse.bbs_mod.settings.values.numeric.ValueFloat;
 import mchorse.bbs_mod.utils.clips.Clip;
 import net.minecraft.entity.Entity;
-import net.minecraft.entity.LivingEntity;
-import net.minecraft.entity.projectile.ProjectileUtil;
-import net.minecraft.util.hit.EntityHitResult;
-import net.minecraft.util.hit.HitResult;
-import net.minecraft.util.math.Box;
+import net.minecraft.entity.EntityLivingBase;
+import mchorse.bbs_mod.utils.RayTracing;
+import net.minecraft.util.DamageSource;
+import net.minecraft.util.math.RayTraceResult;
+import net.minecraft.util.math.AxisAlignedBB;
 import net.minecraft.util.math.Vec3d;
 
 public class AttackActionClip extends ActionClip
@@ -25,7 +25,7 @@ public class AttackActionClip extends ActionClip
     }
 
     @Override
-    public void applyAction(LivingEntity actor, SuperFakePlayer player, Film film, Replay replay, int tick)
+    public void applyAction(EntityLivingBase actor, SuperFakePlayer player, Film film, Replay replay, int tick)
     {
         float damage = this.damage.get();
 
@@ -36,25 +36,13 @@ public class AttackActionClip extends ActionClip
 
         this.applyPositionRotation(player, film, replay, tick);
 
-        double distance = 6D;
-        HitResult blockHit = player.raycast(distance, 1F, false);
-        Vec3d origin = player.getCameraPosVec(1F);
-        Vec3d rotation = player.getRotationVec(1F);
-        Vec3d direction = origin.add(rotation.x * distance, rotation.y * distance, rotation.z * distance);
+        RayTraceResult hit = RayTracing.rayTraceEntity(actor == null ? player : actor, player.world, player.getPositionEyes(1F), player.getLook(1F), 6D);
 
-        double newDistance = blockHit != null ? blockHit.getPos().squaredDistanceTo(origin) : distance * distance;
-        Box box = player.getBoundingBox().stretch(rotation.multiply(distance)).expand(1, 1, 1);
-        EntityHitResult enittyHit = ProjectileUtil.raycast(actor == null ? player : actor, origin, direction, box, entity -> !entity.isSpectator() && entity.canHit(), newDistance);
-
-        if (enittyHit != null)
+        if (hit.typeOfHit == RayTraceResult.Type.ENTITY)
         {
-            Entity entity = enittyHit.getEntity();
-
-            if (entity != null)
-            {
-                entity.damage(player.getWorld().getDamageSources().mobAttack(player), damage);
-            }
+            hit.entityHit.attackEntityFrom(DamageSource.causeMobDamage(player), damage);
         }
+
     }
 
     @Override

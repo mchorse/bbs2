@@ -1,22 +1,22 @@
 package mchorse.bbs_mod.cubic.model;
 
-import net.minecraft.entity.EquipmentSlot;
+import net.minecraft.inventory.EntityEquipmentSlot;
 
 public enum ArmorType
 {
-    HELMET(EquipmentSlot.HEAD),
-    CHEST(EquipmentSlot.CHEST),
-    LEGGINGS(EquipmentSlot.LEGS),
-    LEFT_ARM(EquipmentSlot.CHEST),
-    RIGHT_ARM(EquipmentSlot.CHEST),
-    LEFT_LEG(EquipmentSlot.LEGS),
-    RIGHT_LEG(EquipmentSlot.LEGS),
-    LEFT_BOOT(EquipmentSlot.FEET),
-    RIGHT_BOOT(EquipmentSlot.FEET);
+    HELMET(EntityEquipmentSlot.HEAD),
+    CHEST(EntityEquipmentSlot.CHEST),
+    LEGGINGS(EntityEquipmentSlot.LEGS),
+    LEFT_ARM(EntityEquipmentSlot.CHEST),
+    RIGHT_ARM(EntityEquipmentSlot.CHEST),
+    LEFT_LEG(EntityEquipmentSlot.LEGS),
+    RIGHT_LEG(EntityEquipmentSlot.LEGS),
+    LEFT_BOOT(EntityEquipmentSlot.FEET),
+    RIGHT_BOOT(EntityEquipmentSlot.FEET);
 
-    public final EquipmentSlot slot;
+    public final EntityEquipmentSlot slot;
 
-    ArmorType(EquipmentSlot slot)
+    ArmorType(EntityEquipmentSlot slot)
     {
         this.slot = slot;
     }

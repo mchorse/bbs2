@@ -1,10 +1,10 @@
 package mchorse.bbs_mod.forms.entities;
 
+import mchorse.bbs_mod.utils.MathUtils;
+
 import mchorse.bbs_mod.forms.forms.Form;
 import mchorse.bbs_mod.utils.AABB;
-import net.minecraft.entity.EntityPose;
-import net.minecraft.entity.EquipmentSlot;
-import net.minecraft.entity.LimbAnimator;
+import net.minecraft.inventory.EntityEquipmentSlot;
 import net.minecraft.item.ItemStack;
 import net.minecraft.util.math.MathHelper;
 import net.minecraft.util.math.Vec3d;
@@ -60,7 +60,7 @@ public class StubEntity implements IEntity
     private float[] prevExtraVariables = new float[10];
 
     private LimbAnimator limbAnimator = new LimbAnimator();
-    private final Map<EquipmentSlot, ItemStack> items = new HashMap<>();
+    private final Map<EntityEquipmentSlot, ItemStack> items = new HashMap<>();
 
     public StubEntity(World world)
     {
@@ -69,7 +69,7 @@ public class StubEntity implements IEntity
 
     public StubEntity()
     {
-        for (EquipmentSlot value : EquipmentSlot.values())
+        for (EntityEquipmentSlot value : EntityEquipmentSlot.values())
         {
             this.items.put(value, ItemStack.EMPTY);
         }
@@ -100,13 +100,13 @@ public class StubEntity implements IEntity
     }
 
     @Override
-    public ItemStack getEquipmentStack(EquipmentSlot slot)
+    public ItemStack getEquipmentStack(EntityEquipmentSlot slot)
     {
         return this.items.getOrDefault(slot, ItemStack.EMPTY);
     }
 
     @Override
-    public void setEquipmentStack(EquipmentSlot slot, ItemStack stack)
+    public void setEquipmentStack(EntityEquipmentSlot slot, ItemStack stack)
     {
         if (stack == null)
         {
@@ -447,7 +447,7 @@ public class StubEntity implements IEntity
     @Override
     public void update()
     {
-        float delta = (float) MathHelper.magnitude(this.x - this.prevX, 0D, this.z - this.prevZ);
+        float delta = (float) MathUtils.magnitude(this.x - this.prevX, 0D, this.z - this.prevZ);
         float speed = Math.min(delta * 4F, 1F);
 
         this.limbAnimator.updateLimbs(speed, 0.4F);
@@ -622,8 +622,8 @@ public class StubEntity implements IEntity
     @Override
     public Vec3d getRotationVec(float transition)
     {
-        float pitch = MathHelper.lerp(transition, this.prevPitch, this.pitch) * MathHelper.RADIANS_PER_DEGREE;
-        float yaw = -MathHelper.lerp(transition, this.prevYaw, this.yaw) * MathHelper.RADIANS_PER_DEGREE;
+        float pitch = MathUtils.lerp(transition, this.prevPitch, this.pitch) * MathUtils.RADIANS_PER_DEGREE;
+        float yaw = -MathUtils.lerp(transition, this.prevYaw, this.yaw) * MathUtils.RADIANS_PER_DEGREE;
         float cosYaw = MathHelper.cos(yaw);
         float sinYaw = MathHelper.sin(yaw);
         float cosPitch = MathHelper.cos(pitch);
@@ -635,7 +635,7 @@ public class StubEntity implements IEntity
     @Override
     public Vec3d lerpVelocity(float transition)
     {
-        return this.prevVelocity.lerp(this.velocity, transition);
+        return this.prevVelocity.add(this.velocity.subtract(this.prevVelocity).scale(transition));
     }
 
     @Override

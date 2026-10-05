@@ -8,10 +8,8 @@ import mchorse.bbs_mod.ui.framework.elements.input.text.UITextbox;
 import mchorse.bbs_mod.ui.framework.elements.overlay.UIListOverlayPanel;
 import mchorse.bbs_mod.ui.framework.elements.overlay.UIOverlay;
 import mchorse.bbs_mod.utils.keyframes.factories.KeyframeFactories;
-import net.minecraft.particle.ParticleType;
-import net.minecraft.registry.Registries;
-import net.minecraft.registry.RegistryKey;
-import net.minecraft.util.Identifier;
+import net.minecraft.util.EnumParticleTypes;
+import net.minecraft.util.ResourceLocation;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -36,12 +34,12 @@ public class UIParticleSettings extends UIElement
 
         this.particle = new UIButton(UIKeys.FORMS_EDITORS_VANILLA_PARTICLE_EDITOR_PICK, (b) ->
         {
-            UIListOverlayPanel overlayPanel = new UIListOverlayPanel(UIKeys.FORMS_EDITORS_VANILLA_PARTICLE_EDITOR_TITLE, (l) -> this.setParticle(new Identifier(l)));
+            UIListOverlayPanel overlayPanel = new UIListOverlayPanel(UIKeys.FORMS_EDITORS_VANILLA_PARTICLE_EDITOR_TITLE, (l) -> this.setParticle(new ResourceLocation(l)));
             List<String> strings = new ArrayList<>();
 
-            for (RegistryKey<ParticleType<?>> key : Registries.PARTICLE_TYPE.getKeys())
+            for (EnumParticleTypes key : EnumParticleTypes.values())
             {
-                strings.add(key.getValue().toString());
+                strings.add("minecraft:" + key.getParticleName());
             }
 
             overlayPanel.addValues(strings);
@@ -64,7 +62,7 @@ public class UIParticleSettings extends UIElement
         this.arguments.setText(settings.arguments);
     }
 
-    protected void setParticle(Identifier id)
+    protected void setParticle(ResourceLocation id)
     {
         this.editSettings((settings) -> settings.particle = id);
     }

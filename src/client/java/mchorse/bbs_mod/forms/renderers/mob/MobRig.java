@@ -3,8 +3,8 @@ package mchorse.bbs_mod.forms.renderers.mob;
 import mchorse.bbs_mod.cubic.IBoneHierarchy;
 import mchorse.bbs_mod.utils.pose.Pose;
 import mchorse.bbs_mod.utils.pose.PoseTransform;
-import net.minecraft.client.model.ModelPart;
-import net.minecraft.client.render.entity.model.EntityModel;
+import net.minecraft.client.model.ModelRenderer;
+import net.minecraft.client.model.ModelBase;
 
 import java.lang.reflect.Field;
 import java.util.ArrayList;
@@ -18,26 +18,26 @@ import java.util.Set;
 
 public class MobRig implements IBoneHierarchy
 {
-    private final List<ModelPart> ordered = new ArrayList<>();
-    private final Map<ModelPart, Integer> indices = new IdentityHashMap<>();
-    private final Map<ModelPart, String> names = new IdentityHashMap<>();
-    private final Map<String, ModelPart> byName = new LinkedHashMap<>();
+    private final List<ModelRenderer> ordered = new ArrayList<>();
+    private final Map<ModelRenderer, Integer> indices = new IdentityHashMap<>();
+    private final Map<ModelRenderer, String> names = new IdentityHashMap<>();
+    private final Map<String, ModelRenderer> byName = new LinkedHashMap<>();
     private final Map<String, String> parents = new LinkedHashMap<>();
     private final Map<String, List<String>> children = new LinkedHashMap<>();
     private final List<String> roots = new ArrayList<>();
 
     private final Map<String, String> legacyNames = new LinkedHashMap<>();
 
-    private static Map<String, ModelPart> scrape(EntityModel model)
+    private static Map<String, ModelRenderer> scrape(ModelBase model)
     {
-        Map<String, ModelPart> fields = new LinkedHashMap<>();
+        Map<String, ModelRenderer> fields = new LinkedHashMap<>();
         Class<?> aClass = model.getClass();
 
         while (aClass != null && aClass != Object.class)
         {
             for (Field field : aClass.getDeclaredFields())
             {
-                if (!field.getType().equals(ModelPart.class))
+                if (!field.getType().equals(ModelRenderer.class))
                 {
                     continue;
                 }
@@ -46,7 +46,7 @@ public class MobRig implements IBoneHierarchy
                 {
                     field.setAccessible(true);
 
-                    ModelPart part = (ModelPart) field.get(model);
+                    ModelRenderer part = (ModelRenderer) field.get(model);
 
                     if (part != null)
                     {
@@ -65,18 +65,18 @@ public class MobRig implements IBoneHierarchy
         return fields;
     }
 
-    private static List<ModelPart> roots(Collection<ModelPart> parts)
+    private static List<ModelRenderer> roots(Collection<ModelRenderer> parts)
     {
-        List<ModelPart> roots = new ArrayList<>();
-        Set<ModelPart> seen = Collections.newSetFromMap(new IdentityHashMap<>());
-        Set<ModelPart> referenced = Collections.newSetFromMap(new IdentityHashMap<>());
+        List<ModelRenderer> roots = new ArrayList<>();
+        Set<ModelRenderer> seen = Collections.newSetFromMap(new IdentityHashMap<>());
+        Set<ModelRenderer> referenced = Collections.newSetFromMap(new IdentityHashMap<>());
 
         referenced.addAll(parts);
 
-        for (ModelPart part : parts)
+        for (ModelRenderer part : parts)
         {
-            ModelPart root = part;
-            ModelPart parent;
+            ModelRenderer root = part;
+            ModelRenderer parent;
 
             while ((parent = IBBSModelPart.of(root).bbs$getParent()) != null && referenced.contains(parent))
             {
@@ -92,22 +92,22 @@ public class MobRig implements IBoneHierarchy
         return roots;
     }
 
-    public MobRig(EntityModel model)
+    public MobRig(ModelBase model)
     {
-        Map<String, ModelPart> scraped = scrape(model);
-        Map<ModelPart, String> fieldNames = new IdentityHashMap<>();
+        Map<String, ModelRenderer> scraped = scrape(model);
+        Map<ModelRenderer, String> fieldNames = new IdentityHashMap<>();
 
-        for (Map.Entry<String, ModelPart> entry : scraped.entrySet())
+        for (Map.Entry<String, ModelRenderer> entry : scraped.entrySet())
         {
             fieldNames.putIfAbsent(entry.getValue(), entry.getKey());
         }
 
-        for (ModelPart root : roots(scraped.values()))
+        for (ModelRenderer root : roots(scraped.values()))
         {
             this.visit(root, null, fieldNames);
         }
 
-        for (Map.Entry<String, ModelPart> entry : scraped.entrySet())
+        for (Map.Entry<String, ModelRenderer> entry : scraped.entrySet())
         {
             if (!this.names.containsKey(entry.getValue()))
             {
@@ -115,7 +115,7 @@ public class MobRig implements IBoneHierarchy
             }
         }
 
-        for (Map.Entry<String, ModelPart> entry : scraped.entrySet())
+        for (Map.Entry<String, ModelRenderer> entry : scraped.entrySet())
         {
             String canonical = this.names.get(entry.getValue());
 
@@ -126,7 +126,7 @@ public class MobRig implements IBoneHierarchy
         }
     }
 
-    private void visit(ModelPart part, String parentName, Map<ModelPart, String> fieldNames)
+    private void visit(ModelRenderer part, String parentName, Map<ModelRenderer, String> fieldNames)
     {
         if (this.names.containsKey(part))
         {
@@ -135,19 +135,20 @@ public class MobRig implements IBoneHierarchy
 
         String name = this.register(part, parentName, fieldNames);
 
-        for (ModelPart child : IBBSModelPart.of(part).bbs$children().values())
+        for (ModelRenderer child : IBBSModelPart.of(part).bbs$children().values())
         {
             this.visit(child, name, fieldNames);
         }
     }
 
-    private String register(ModelPart part, String parentName, Map<ModelPart, String> fieldNames)
+    private String register(ModelRenderer part, String parentName, Map<ModelRenderer, String> fieldNames)
     {
+        IBBSModelPart.of(part).bbs$getInitialTransform();
         String base = IBBSModelPart.of(part).bbs$getName();
 
         if (base == null)
         {
-            base = IBBSModelPart.of(part).bbs$getParent() == null ? "root" : fieldNames.get(part);
+            base = fieldNames.get(part);
         }
 
         if (base == null)
@@ -217,7 +218,7 @@ public class MobRig implements IBoneHierarchy
         return legacy == null ? null : pose.transforms.get(legacy);
     }
 
-    public List<ModelPart> ordered()
+    public List<ModelRenderer> ordered()
     {
         return this.ordered;
     }
@@ -227,19 +228,19 @@ public class MobRig implements IBoneHierarchy
         return this.ordered.isEmpty();
     }
 
-    public int index(ModelPart part)
+    public int index(ModelRenderer part)
     {
         Integer index = this.indices.get(part);
 
         return index == null ? -1 : index;
     }
 
-    public String name(ModelPart part)
+    public String name(ModelRenderer part)
     {
         return this.names.get(part);
     }
 
-    public ModelPart part(String bone)
+    public ModelRenderer part(String bone)
     {
         return this.byName.get(bone);
     }

@@ -2,119 +2,92 @@ package mchorse.bbs_mod.mixin.client;
 
 import mchorse.bbs_mod.BBSModClient;
 import mchorse.bbs_mod.camera.controller.CameraController;
-import mchorse.bbs_mod.camera.controller.ICameraController;
-import mchorse.bbs_mod.camera.controller.PlayCameraController;
 import mchorse.bbs_mod.client.BBSRendering;
-import mchorse.bbs_mod.client.CoreShaderOpacity;
+import mchorse.bbs_mod.client.ClientFrameClock;
+import mchorse.bbs_mod.client.WorldCamera;
 import mchorse.bbs_mod.items.GunZoom;
-import net.minecraft.client.MinecraftClient;
-import net.minecraft.client.render.GameRenderer;
-import net.minecraft.client.util.math.MatrixStack;
-import net.minecraft.resource.ResourceFactory;
-import net.minecraft.util.math.RotationAxis;
-import org.objectweb.asm.Opcodes;
+import mchorse.bbs_mod.utils.ChunkRecordingSync;
+import mchorse.bbs_mod.graphics.DepthPicker;
+import mchorse.bbs_mod.graphics.RenderSystem;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.renderer.EntityRenderer;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
-import org.spongepowered.asm.mixin.injection.ModifyVariable;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 
-@Mixin(GameRenderer.class)
+@Mixin(EntityRenderer.class)
 public class GameRendererMixin
 {
-    @ModifyVariable(method = "loadPrograms", at = @At("HEAD"), argsOnly = true)
-    private ResourceFactory onLoadPrograms(ResourceFactory factory)
+    @Inject(method = "updateCameraAndRender", at = @At("HEAD"))
+    private void bbs$prepareFrame(float transition, long time, CallbackInfo info)
     {
-        return CoreShaderOpacity.wrapFactory(factory);
+        ClientFrameClock.update();
+        WorldCamera.prepare(transition);
     }
 
-    /**
-     * This injection cancels bobbing when camera controller takes over
-     */
-    @Inject(method = "bobView", at = @At("HEAD"), cancellable = true)
-    public void onBob(CallbackInfo ci)
+    @Inject(method = {"applyBobbing", "hurtCameraEffect"}, at = @At("HEAD"), cancellable = true)
+    private void bbs$cancelCameraEffect(float transition, CallbackInfo info)
     {
-        if (BBSModClient.getCameraController().getCurrent() != null)
+        if (WorldCamera.isControlled())
         {
-            ci.cancel();
-        }
-    }
-
-    /**
-     * This injection replaces the camera FOV when camera controller takes over
-     */
-    @Inject(method = "getFov", at = @At("RETURN"), cancellable = true)
-    public void onGetFov(CallbackInfoReturnable<Double> info)
-    {
-        GunZoom gunZoom = BBSModClient.getGunZoom();
-
-        if (gunZoom != null)
-        {
-            info.setReturnValue((double) gunZoom.getFOV(info.getReturnValue().floatValue()));
-
-            return;
-        }
-
-        CameraController controller = BBSModClient.getCameraController();
-
-        if (controller.getCurrent() != null && !BBSRendering.isIrisShadowPass())
-        {
-            info.setReturnValue(controller.getFOV());
-        }
-    }
-
-    /**
-     * This injection replaces the camera roll when camera controller takes over
-     */
-    @Inject(method = "tiltViewWhenHurt", at = @At("HEAD"), cancellable = true)
-    public void onTiltViewWhenHurt(MatrixStack matrices, float tickDelta, CallbackInfo info)
-    {
-        CameraController controller = BBSModClient.getCameraController();
-
-        if (controller.getCurrent() != null && !BBSRendering.isIrisShadowPass())
-        {
-            matrices.multiply(RotationAxis.POSITIVE_Z.rotationDegrees(controller.getRoll()));
-
             info.cancel();
+        }
+    }
+
+    @Inject(method = "getFOVModifier", at = @At("RETURN"), cancellable = true)
+    private void bbs$overrideFov(float transition, boolean useSetting, CallbackInfoReturnable<Float> info)
+    {
+        CameraController controller = BBSModClient.getCameraController();
+        GunZoom zoom = BBSModClient.getGunZoom();
+
+        if (WorldCamera.isControlled() && !BBSRendering.isShadowPass())
+        {
+            info.setReturnValue((float) controller.getFOV());
+        }
+        else if (zoom != null)
+        {
+            info.setReturnValue(zoom.getFOV(info.getReturnValue()));
         }
     }
 
     @Inject(method = "renderHand", at = @At("HEAD"), cancellable = true)
-    public void onRenderHand(CallbackInfo info)
+    private void bbs$hideHand(float transition, int pass, CallbackInfo info)
     {
-        ICameraController current = BBSModClient.getCameraController().getCurrent();
-
-        if (current instanceof PlayCameraController)
+        if (WorldCamera.isControlled())
         {
             info.cancel();
         }
     }
 
-    @Inject(at = @At("HEAD"), method = "renderWorld")
-    private void onWorldRenderBegin(CallbackInfo callbackInfo)
+    @Inject(method = "renderWorld", at = @At("HEAD"))
+    private void bbs$beginWorld(float transition, long time, CallbackInfo info)
     {
         BBSRendering.onWorldRenderBegin();
     }
 
-    @Inject(at = @At("RETURN"), method = "renderWorld")
-    private void onWorldRenderEnd(CallbackInfo callbackInfo)
+    @Inject(method = "renderWorld", at = @At("RETURN"))
+    private void bbs$endWorld(float transition, long time, CallbackInfo info)
     {
         BBSRendering.onWorldRenderEnd();
     }
 
-    @Inject(method = "render", at = @At(value = "INVOKE", target = "Lnet/minecraft/client/gl/Framebuffer;beginWrite(Z)V", ordinal = 0, shift = At.Shift.AFTER))
-    private void onWorldPostProcessingEnd(float tickDelta, long startTime, boolean tick, CallbackInfo info)
+    @Inject(method = "updateCameraAndRender", at = @At(value = "INVOKE", target = "Lnet/minecraft/client/renderer/EntityRenderer;setupOverlayRendering()V", shift = At.Shift.AFTER))
+    private void bbs$finishWorld(float transition, long time, CallbackInfo info)
     {
         BBSRendering.onRenderPostProcessing();
-    }
 
-    @Inject(method = "render", at = @At(value = "FIELD", target = "Lnet/minecraft/client/option/GameOptions;hudHidden:Z", opcode = Opcodes.GETFIELD, ordinal = 0))
-    private void onBeforeHudRendering(float tickDelta, long startTime, boolean tick, CallbackInfo info)
-    {
-        if (MinecraftClient.getInstance().options.hudHidden)
+        if (Minecraft.getMinecraft().gameSettings.hideGUI)
         {
             BBSRendering.onRenderBeforeScreen();
         }
     }
+    @Inject(method = "renderWorldPass", at = @At(value = "INVOKE", target = "Lnet/minecraft/client/renderer/RenderGlobal;updateChunks(J)V", shift = At.Shift.AFTER))
+    private void bbs$waitForChunks(int pass, float transition, long time, CallbackInfo info)
+    {
+        DepthPicker.INSTANCE.snapshotProjection(RenderSystem.getProjectionMatrix());
+        ChunkRecordingSync.forceBakeVisibleChunks(Minecraft.getMinecraft().renderGlobal, WorldCamera.get());
+    }
+
 }

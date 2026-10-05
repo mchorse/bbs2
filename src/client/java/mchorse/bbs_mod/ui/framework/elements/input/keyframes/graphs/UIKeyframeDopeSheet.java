@@ -30,11 +30,11 @@ import mchorse.bbs_mod.utils.colors.Colors;
 import mchorse.bbs_mod.utils.keyframes.Keyframe;
 import mchorse.bbs_mod.utils.keyframes.KeyframeChannel;
 import mchorse.bbs_mod.utils.keyframes.KeyframeShape;
-import net.minecraft.client.render.BufferBuilder;
-import net.minecraft.client.render.Tessellator;
-import net.minecraft.client.render.VertexFormat;
+import mchorse.bbs_mod.graphics.vertex.BufferBuilder;
+import mchorse.bbs_mod.graphics.vertex.Tessellator;
+import mchorse.bbs_mod.graphics.vertex.VertexFormat;
 import org.joml.Matrix4f;
-import org.lwjgl.glfw.GLFW;
+import mchorse.bbs_mod.graphics.window.Input;
 
 import java.util.ArrayList;
 import java.util.HashMap;
@@ -1849,7 +1849,7 @@ public class UIKeyframeDopeSheet implements IUIKeyframeGraph
 
             if (hover)
             {
-                context.requestCursor(GLFW.GLFW_HRESIZE_CURSOR);
+                context.requestCursor(Input.HRESIZE_CURSOR);
                 context.batcher.box(hx - 1, by, hx + 1, by + bh, Colors.WHITE);
             }
             else

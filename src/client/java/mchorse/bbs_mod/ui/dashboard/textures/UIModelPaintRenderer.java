@@ -1,6 +1,9 @@
 package mchorse.bbs_mod.ui.dashboard.textures;
 
-import com.mojang.blaze3d.systems.RenderSystem;
+import mchorse.bbs_mod.graphics.RenderStates;
+import mchorse.bbs_mod.utils.CollectionUtils;
+
+import mchorse.bbs_mod.graphics.RenderSystem;
 import mchorse.bbs_mod.BBSColors;
 import mchorse.bbs_mod.client.BBSShaders;
 import mchorse.bbs_mod.cubic.ModelInstance;
@@ -17,10 +20,10 @@ import mchorse.bbs_mod.ui.Keys;
 import mchorse.bbs_mod.ui.UIKeys;
 import mchorse.bbs_mod.ui.forms.editors.utils.UIFormRenderer;
 import mchorse.bbs_mod.ui.framework.UIContext;
-import net.minecraft.client.gl.ShaderProgram;
-import net.minecraft.client.render.LightmapTextureManager;
-import net.minecraft.client.render.OverlayTexture;
-import net.minecraft.client.util.math.MatrixStack;
+import mchorse.bbs_mod.graphics.shaders.ShaderProgram;
+import mchorse.bbs_mod.graphics.LightmapTextureManager;
+import mchorse.bbs_mod.graphics.OverlayTexture;
+import mchorse.bbs_mod.graphics.MatrixStack;
 import org.joml.Matrix3f;
 import org.joml.Matrix4f;
 import org.joml.Vector2d;
@@ -130,7 +133,7 @@ public class UIModelPaintRenderer extends UIFormRenderer
         this.normalMatrix.set(stack.peek().getNormalMatrix());
         this.projectionMatrix.set(this.camera.projection);
         this.transition = this.getTransition(context);
-        GL11.glGetIntegerv(GL11.GL_VIEWPORT, this.viewport);
+        RenderStates.getIntegers(GL11.GL_VIEWPORT, this.viewport);
         ModelPaintProjection.MirrorBrush mirroredBrush = null;
 
         try (RenderState state = new RenderState())
@@ -373,7 +376,7 @@ public class UIModelPaintRenderer extends UIFormRenderer
                     if (face != null)
                     {
                         ModelFillMode mode = this.panel.painter.getModelFillMode();
-                        BitSet mask = ModelPaintFill.createMask(mode == ModelFillMode.ELEMENT ? cube.quads : List.of(face), editor.getWidth(), editor.getHeight());
+                        BitSet mask = ModelPaintFill.createMask(mode == ModelFillMode.ELEMENT ? cube.quads : CollectionUtils.immutableList(face), editor.getWidth(), editor.getHeight());
 
                         if (mode == ModelFillMode.CONNECTED_COLORS)
                         {

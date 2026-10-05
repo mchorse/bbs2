@@ -1,34 +1,29 @@
 package mchorse.bbs_mod.utils.keyframes.factories;
 
-import com.mojang.datafixers.util.Pair;
-import com.mojang.serialization.DataResult;
 import mchorse.bbs_mod.data.DataStorageUtils;
 import mchorse.bbs_mod.data.types.BaseType;
 import mchorse.bbs_mod.data.types.MapType;
 import mchorse.bbs_mod.utils.interps.IInterp;
 import net.minecraft.item.ItemStack;
-import net.minecraft.nbt.NbtElement;
-import net.minecraft.nbt.NbtOps;
+import net.minecraft.nbt.NBTBase;
+import net.minecraft.nbt.NBTTagCompound;
+import net.minecraft.nbt.NBTUtil;
 
-import java.util.Optional;
 
 public class ItemStackKeyframeFactory implements IKeyframeFactory<ItemStack>
 {
     @Override
     public ItemStack fromData(BaseType data)
     {
-        DataResult<Pair<ItemStack, NbtElement>> decode = ItemStack.CODEC.decode(NbtOps.INSTANCE, DataStorageUtils.toNbt(data));
-        Optional<Pair<ItemStack, NbtElement>> result = decode.result();
+        NBTBase tag = DataStorageUtils.toNbt(data);
 
-        return result.map(Pair::getFirst).orElse(ItemStack.EMPTY);
+        return tag instanceof NBTTagCompound ? new ItemStack((NBTTagCompound) tag) : ItemStack.EMPTY;
     }
 
     @Override
     public BaseType toData(ItemStack value)
     {
-        Optional<NbtElement> result = ItemStack.CODEC.encodeStart(NbtOps.INSTANCE, value).result();
-
-        return result.map(DataStorageUtils::fromNbt).orElse(new MapType());
+        return DataStorageUtils.fromNbt(value.writeToNBT(new NBTTagCompound()));
     }
 
     @Override
@@ -42,7 +37,7 @@ public class ItemStackKeyframeFactory implements IKeyframeFactory<ItemStack>
     {
         if (a instanceof ItemStack itemA && b instanceof ItemStack itemB)
         {
-            return ItemStack.areEqual(itemA, itemB);
+            return ItemStack.areItemStacksEqual(itemA, itemB);
         }
 
         return false;

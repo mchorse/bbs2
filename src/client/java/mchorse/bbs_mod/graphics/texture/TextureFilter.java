@@ -1,11 +1,12 @@
 package mchorse.bbs_mod.graphics.texture;
 
-import com.mojang.blaze3d.platform.GlConst;
+import org.lwjgl.opengl.GL11;
+
 
 public enum TextureFilter
 {
-    NEAREST(GlConst.GL_NEAREST),
-    LINEAR(GlConst.GL_LINEAR);
+    NEAREST(GL11.GL_NEAREST),
+    LINEAR(GL11.GL_LINEAR);
 
     public final int gl;
 

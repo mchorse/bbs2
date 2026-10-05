@@ -7,8 +7,8 @@ import mchorse.bbs_mod.data.types.ListType;
 import mchorse.bbs_mod.data.types.MapType;
 import mchorse.bbs_mod.data.types.StringType;
 import mchorse.bbs_mod.resources.Link;
-import com.mojang.logging.LogUtils;
-import org.slf4j.Logger;
+import org.apache.logging.log4j.LogManager;
+import org.apache.logging.log4j.Logger;
 
 import java.io.File;
 import java.util.ArrayList;
@@ -21,7 +21,7 @@ import java.util.List;
 public class SoundLikeManager
 {
     private static final String LIKED_SOUNDS_FILE = "liked_sounds.dat";
-    private static final Logger LOGGER = LogUtils.getLogger();
+    private static final Logger LOGGER = LogManager.getLogger("BBS");
 
     private final LinkedHashMap<String, LikedSound> likedSounds = new LinkedHashMap<>();
     private DataFileStorage storage;

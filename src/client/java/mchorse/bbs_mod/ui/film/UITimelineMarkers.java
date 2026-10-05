@@ -8,7 +8,7 @@ import mchorse.bbs_mod.ui.framework.elements.utils.FontRenderer;
 import mchorse.bbs_mod.ui.utils.Area;
 import mchorse.bbs_mod.ui.utils.Scale;
 import mchorse.bbs_mod.utils.colors.Colors;
-import org.lwjgl.glfw.GLFW;
+import mchorse.bbs_mod.graphics.window.Input;
 
 import java.util.List;
 import java.util.function.LongSupplier;
@@ -205,7 +205,7 @@ public class UITimelineMarkers
 
         if (hovered != null)
         {
-            context.requestCursor(GLFW.GLFW_HRESIZE_CURSOR);
+            context.requestCursor(Input.HRESIZE_CURSOR);
         }
     }
 }

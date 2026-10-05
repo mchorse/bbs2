@@ -1,7 +1,11 @@
 package mchorse.bbs_mod.cubic.ik;
 
+import com.github.bsideup.jabel.Desugar;
+import java.util.Objects;
+
 import java.util.List;
 
+@Desugar
 public record ModelIKConfig(List<Chain> chains)
 {
     public static final float DEFAULT_WEIGHT = 1F;
@@ -11,6 +15,7 @@ public record ModelIKConfig(List<Chain> chains)
     public static final int DEFAULT_CHAIN_LENGTH = 0;
     public static final boolean DEFAULT_TIP_ROTATION = false;
     public static final boolean DEFAULT_DEPENETRATE = false;
+    @Desugar
     public record Chain(String tip, String target, int chainLength, boolean pole, String poleTarget, float poleAngle, float softness, float weight, boolean enabled, boolean tipRotation, boolean depenetrate)
     {
         public Chain
@@ -31,6 +36,34 @@ public record ModelIKConfig(List<Chain> chains)
             }
 
             return Math.min(value, 1F);
+        }
+
+        @Override
+        public boolean equals(Object object)
+        {
+            if (this == object)
+            {
+                return true;
+            }
+
+            if (!(object instanceof Chain))
+            {
+                return false;
+            }
+
+            Chain other = (Chain) object;
+
+            return Objects.equals(this.tip, other.tip)
+                && Objects.equals(this.target, other.target)
+                && this.chainLength == other.chainLength
+                && this.pole == other.pole
+                && Objects.equals(this.poleTarget, other.poleTarget)
+                && Float.compare(this.poleAngle, other.poleAngle) == 0
+                && Float.compare(this.softness, other.softness) == 0
+                && Float.compare(this.weight, other.weight) == 0
+                && this.enabled == other.enabled
+                && this.tipRotation == other.tipRotation
+                && this.depenetrate == other.depenetrate;
         }
     }
 }

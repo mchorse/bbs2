@@ -80,10 +80,9 @@ import mchorse.bbs_mod.utils.colors.Colors;
 import mchorse.bbs_mod.utils.keyframes.Keyframe;
 import mchorse.bbs_mod.utils.keyframes.KeyframeChannel;
 import mchorse.bbs_mod.utils.keyframes.factories.IKeyframeFlippable;
-import net.minecraft.client.MinecraftClient;
-import net.minecraft.client.network.ClientPlayerEntity;
-import net.minecraft.util.hit.BlockHitResult;
-import net.minecraft.util.hit.HitResult;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.entity.EntityPlayerSP;
+import net.minecraft.util.math.RayTraceResult;
 import net.minecraft.world.World;
 import org.joml.Vector3d;
 
@@ -1947,10 +1946,10 @@ public class UIReplaysEditor extends UIElement
      */
     private void fillReplayPlacementActions(ContextMenuManager menu, UIContext context, Area area)
     {
-        World world = MinecraftClient.getInstance().world;
+        World world = Minecraft.getMinecraft().world;
         Camera camera = this.filmPanel.getCamera();
 
-        BlockHitResult blockHitResult = RayTracing.rayTrace(
+        RayTraceResult blockHitResult = RayTracing.rayTrace(
             world,
             RayTracing.fromVector3d(camera.position),
             RayTracing.fromVector3f(
@@ -1959,12 +1958,12 @@ public class UIReplaysEditor extends UIElement
             256F
         );
 
-        if (blockHitResult.getType() == HitResult.Type.MISS)
+        if (blockHitResult.typeOfHit == RayTraceResult.Type.MISS)
         {
             return;
         }
 
-        Vector3d vec = new Vector3d(blockHitResult.getPos().x, blockHitResult.getPos().y, blockHitResult.getPos().z);
+        Vector3d vec = new Vector3d(blockHitResult.hitVec.x, blockHitResult.hitVec.y, blockHitResult.hitVec.z);
         boolean shift = Window.isShiftPressed();
 
         if (shift)
@@ -2030,13 +2029,13 @@ public class UIReplaysEditor extends UIElement
             float headYaw = replay.props.headYaw.evaluateAt(tick).floatValue();
             float bodyYaw = replay.props.bodyYaw.evaluateAt(tick).floatValue();
             float pitch = replay.props.pitch.evaluateAt(tick).floatValue();
-            ClientPlayerEntity player = MinecraftClient.getInstance().player;
+            EntityPlayerSP player = Minecraft.getMinecraft().player;
 
             PlayerUtils.teleport(x, y, z, headYaw, pitch);
-            player.setYaw(yaw);
-            player.setHeadYaw(headYaw);
-            player.setBodyYaw(bodyYaw);
-            player.setPitch(pitch);
+            player.rotationYaw = yaw;
+            player.setRotationYawHead(headYaw);
+            player.renderYawOffset = bodyYaw;
+            player.rotationPitch = pitch;
         }
     }
 

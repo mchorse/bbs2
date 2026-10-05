@@ -1,20 +1,17 @@
 package mchorse.bbs_mod.utils;
 
-import mchorse.bbs_mod.BBSMod;
 import mchorse.bbs_mod.camera.Camera;
-import mchorse.bbs_mod.entity.ActorEntity;
-import net.minecraft.block.ShapeContext;
 import net.minecraft.entity.Entity;
-import net.minecraft.entity.projectile.ProjectileUtil;
-import net.minecraft.util.hit.BlockHitResult;
-import net.minecraft.util.hit.EntityHitResult;
-import net.minecraft.util.hit.HitResult;
-import net.minecraft.util.math.Box;
+import net.minecraft.entity.player.EntityPlayer;
+import net.minecraft.util.math.AxisAlignedBB;
+import net.minecraft.util.math.BlockPos;
+import net.minecraft.util.math.RayTraceResult;
 import net.minecraft.util.math.Vec3d;
-import net.minecraft.world.RaycastContext;
 import net.minecraft.world.World;
 import org.joml.Vector3d;
 import org.joml.Vector3f;
+
+import java.util.function.Predicate;
 
 public class RayTracing
 {
@@ -28,44 +25,61 @@ public class RayTracing
         return new Vec3d(vector.x, vector.y, vector.z);
     }
 
-    public static BlockHitResult rayTrace(World world, Camera camera, double d)
+    public static RayTraceResult rayTrace(World world, Camera camera, double distance)
     {
-        return rayTrace(world, fromVector3d(camera.position), fromVector3f(camera.getLookDirection()), d);
+        return rayTrace(world, fromVector3d(camera.position), fromVector3f(camera.getLookDirection()), distance);
     }
 
-    public static BlockHitResult rayTrace(World world, Vec3d pos, Vec3d direction, double d)
+    public static RayTraceResult rayTrace(World world, Vec3d pos, Vec3d direction, double distance)
     {
-        return world.raycast(new RaycastContext(
-            pos,
-            pos.add(direction.normalize().multiply(d)),
-            RaycastContext.ShapeType.COLLIDER,
-            RaycastContext.FluidHandling.NONE,
-            ShapeContext.absent()
-        ));
+        Vec3d end = pos.add(direction.normalize().scale(distance));
+        RayTraceResult hit = world.rayTraceBlocks(pos, end, false, true, false);
+
+        return hit == null ? new RayTraceResult(RayTraceResult.Type.MISS, end, null, new BlockPos(end)) : hit;
     }
 
-    public static HitResult rayTraceEntity(World world, Vec3d pos, Vec3d direction, double d)
+    public static RayTraceResult rayTraceEntity(World world, Vec3d pos, Vec3d direction, double distance)
     {
-        ActorEntity entity = new ActorEntity(BBSMod.ACTOR_ENTITY, world);
-
-        entity.setPos(pos.x, pos.y, pos.z);
-
-        return rayTraceEntity(entity, world, pos, direction, d);
+        return rayTraceEntity(null, world, pos, direction, distance);
     }
 
-    public static HitResult rayTraceEntity(Entity entity, World world, Vec3d pos, Vec3d direction, double d)
+    public static RayTraceResult rayTraceEntity(Entity excluded, World world, Vec3d pos, Vec3d direction, double distance)
     {
-        BlockHitResult blockHit = rayTrace(world, pos, direction, d);
+        RayTraceResult blockHit = rayTrace(world, pos, direction, distance);
+        Vec3d end = pos.add(direction.normalize().scale(distance));
+        AxisAlignedBB box = new AxisAlignedBB(pos, end).grow(1D);
+        double maximumDistance = blockHit.hitVec.squareDistanceTo(pos);
+        RayTraceResult entityHit = rayTraceEntities(excluded, world, pos, end, box, (entity) -> !(entity instanceof EntityPlayer && ((EntityPlayer) entity).isSpectator()) && entity.canBeCollidedWith(), maximumDistance);
 
-        double dist1 = blockHit != null ? blockHit.getPos().squaredDistanceTo(pos) : d * d;
-        Vec3d dir = direction.normalize();
-        Vec3d posDir = pos.add(dir.x * d, dir.y * d, dir.z * d);
-        Box box = new Box(pos.x - 0.5D, pos.y - 0.5D, pos.z - 0.5D, pos.x + 0.5D, pos.y + 0.5D, pos.z + 0.5D)
-            .stretch(dir.multiply(d))
-            .expand(1D, 1D, 1D);
+        return entityHit == null ? blockHit : entityHit;
+    }
 
-        EntityHitResult entityHit = ProjectileUtil.raycast(entity, pos, posDir, box, e -> !e.isSpectator() && e.canHit(), dist1);
+    public static RayTraceResult rayTraceEntities(Entity excluded, World world, Vec3d start, Vec3d end, AxisAlignedBB bounds, Predicate<Entity> filter, double distance)
+    {
+        RayTraceResult result = null;
 
-        return entityHit == null || entityHit.getType() == HitResult.Type.MISS ? blockHit : entityHit;
+        for (Entity entity : world.getEntitiesWithinAABBExcludingEntity(excluded, bounds))
+        {
+            if (!filter.test(entity))
+            {
+                continue;
+            }
+
+            AxisAlignedBB box = entity.getEntityBoundingBox().grow(entity.getCollisionBorderSize());
+            RayTraceResult hit = box.calculateIntercept(start, end);
+
+            if (box.contains(start))
+            {
+                distance = 0;
+                result = new RayTraceResult(entity, start);
+            }
+            else if (hit != null && start.squareDistanceTo(hit.hitVec) < distance)
+            {
+                distance = start.squareDistanceTo(hit.hitVec);
+                result = new RayTraceResult(entity, hit.hitVec);
+            }
+        }
+
+        return result;
     }
 }

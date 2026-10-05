@@ -22,7 +22,7 @@ import mchorse.bbs_mod.utils.colors.Colors;
 import mchorse.bbs_mod.utils.interps.IInterp;
 import mchorse.bbs_mod.utils.interps.Interpolation;
 import mchorse.bbs_mod.utils.interps.Interpolations;
-import org.lwjgl.glfw.GLFW;
+import mchorse.bbs_mod.graphics.window.Input;
 
 import java.util.HashMap;
 import java.util.Map;
@@ -195,11 +195,11 @@ public class UIInterpolationContextMenu extends UIContextMenu
 
         if (key.endsWith("_in"))
         {
-            combo = new KeyCombo(label, interp.getKeyCode(), GLFW.GLFW_KEY_LEFT_SHIFT);
+            combo = new KeyCombo(label, interp.getKeyCode(), Input.KEY_LEFT_SHIFT);
         }
         else if (key.endsWith("_out"))
         {
-            combo = new KeyCombo(label, interp.getKeyCode(), GLFW.GLFW_KEY_LEFT_CONTROL);
+            combo = new KeyCombo(label, interp.getKeyCode(), Input.KEY_LEFT_CONTROL);
         }
 
         this.keys().register(combo.category(category), icon::clickItself);

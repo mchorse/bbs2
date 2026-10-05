@@ -34,12 +34,8 @@ import mchorse.bbs_mod.forms.renderers.StructureFormRenderer;
 import mchorse.bbs_mod.forms.renderers.TrailFormRenderer;
 import mchorse.bbs_mod.forms.renderers.VanillaParticleFormRenderer;
 import mchorse.bbs_mod.ui.framework.UIContext;
-import net.minecraft.client.render.BufferBuilder;
-import net.minecraft.client.render.RenderLayer;
-import net.minecraft.client.render.TexturedRenderLayers;
-import net.minecraft.client.render.chunk.BlockBufferBuilderStorage;
-import net.minecraft.client.render.model.ModelLoader;
-import net.minecraft.util.Util;
+import mchorse.bbs_mod.graphics.vertex.BufferBuilder;
+import mchorse.bbs_mod.graphics.RenderLayer;
 
 import java.util.Collections;
 import java.util.HashMap;
@@ -53,38 +49,11 @@ public class FormUtilsClient
     private static Map<Class, IFormRendererFactory> map = new HashMap<>();
     private static CustomVertexConsumerProvider customVertexConsumerProvider;
     private static Stack<Form> currentForm = new Stack<>();
+    private static Stack<FormRenderingContext> currentContext = new Stack<>();
 
     static
     {
-        BlockBufferBuilderStorage storage = new BlockBufferBuilderStorage();
-        SortedMap sortedMap = Util.make(new Object2ObjectLinkedOpenHashMap(), map -> {
-            map.put(TexturedRenderLayers.getEntitySolid(), storage.get(RenderLayer.getSolid()));
-            map.put(TexturedRenderLayers.getEntityCutout(), storage.get(RenderLayer.getCutout()));
-            map.put(TexturedRenderLayers.getBannerPatterns(), storage.get(RenderLayer.getCutoutMipped()));
-            map.put(TexturedRenderLayers.getEntityTranslucentCull(), storage.get(RenderLayer.getTranslucent()));
-            assignBufferBuilder(map, RenderLayer.getSolid());
-            assignBufferBuilder(map, RenderLayer.getCutout());
-            assignBufferBuilder(map, RenderLayer.getCutoutMipped());
-            assignBufferBuilder(map, RenderLayer.getTranslucent());
-            assignBufferBuilder(map, RenderLayer.getTripwire());
-            assignBufferBuilder(map, TexturedRenderLayers.getShieldPatterns());
-            assignBufferBuilder(map, TexturedRenderLayers.getBeds());
-            assignBufferBuilder(map, TexturedRenderLayers.getShulkerBoxes());
-            assignBufferBuilder(map, TexturedRenderLayers.getSign());
-            assignBufferBuilder(map, TexturedRenderLayers.getHangingSign());
-            map.put(TexturedRenderLayers.getChest(), new BufferBuilder(786432));
-            assignBufferBuilder(map, RenderLayer.getArmorGlint());
-            assignBufferBuilder(map, RenderLayer.getArmorEntityGlint());
-            assignBufferBuilder(map, RenderLayer.getGlint());
-            assignBufferBuilder(map, RenderLayer.getDirectGlint());
-            assignBufferBuilder(map, RenderLayer.getGlintTranslucent());
-            assignBufferBuilder(map, RenderLayer.getEntityGlint());
-            assignBufferBuilder(map, RenderLayer.getDirectEntityGlint());
-            assignBufferBuilder(map, RenderLayer.getWaterMask());
-            ModelLoader.BLOCK_DESTRUCTION_RENDER_LAYERS.forEach(renderLayer -> assignBufferBuilder(map, renderLayer));
-        });
-
-        customVertexConsumerProvider = new CustomVertexConsumerProvider(new BufferBuilder(1536), sortedMap);
+        customVertexConsumerProvider = new CustomVertexConsumerProvider(new BufferBuilder(1536), new HashMap<>());
 
         register(BillboardForm.class, BillboardFormRenderer::new);
         register(ExtrudedForm.class, ExtrudedFormRenderer::new);
@@ -99,11 +68,6 @@ public class FormUtilsClient
         register(TrailForm.class, TrailFormRenderer::new);
         register(StructureForm.class, StructureFormRenderer::new);
         register(FramebufferForm.class, FramebufferFormRenderer::new);
-    }
-
-    private static void assignBufferBuilder(Object2ObjectLinkedOpenHashMap<RenderLayer, BufferBuilder> builderStorage, RenderLayer layer)
-    {
-        builderStorage.put(layer, new BufferBuilder(layer.getExpectedBufferSize()));
     }
 
     public static IBoneHierarchy getBoneHierarchy(Form form)
@@ -131,6 +95,11 @@ public class FormUtilsClient
     public static <T extends Form> void register(Class<T> clazz, IFormRendererFactory<T> function)
     {
         map.put(clazz, function);
+    }
+
+    public static boolean isPicking()
+    {
+        return !currentContext.isEmpty() && currentContext.peek() != null && currentContext.peek().isPicking();
     }
 
     public static Form getCurrentForm()
@@ -183,7 +152,16 @@ public class FormUtilsClient
 
         if (renderer != null)
         {
-            renderer.renderUI(context, x1, y1, x2, y2);
+            currentContext.push(null);
+
+            try
+            {
+                renderer.renderUI(context, x1, y1, x2, y2);
+            }
+            finally
+            {
+                currentContext.pop();
+            }
         }
     }
 
@@ -194,6 +172,7 @@ public class FormUtilsClient
         if (renderer != null)
         {
             currentForm.push(form);
+            currentContext.push(context);
 
             try
             {
@@ -202,6 +181,7 @@ public class FormUtilsClient
             catch (Exception e)
             {}
 
+            currentContext.pop();
             currentForm.pop();
         }
     }

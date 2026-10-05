@@ -1,14 +1,18 @@
 package mchorse.bbs_mod.ui.utils;
 
-import com.mojang.blaze3d.systems.RenderSystem;
-import com.mojang.blaze3d.systems.VertexSorter;
+import mchorse.bbs_mod.graphics.window.GameWindow;
+
+import mchorse.bbs_mod.graphics.RenderSystem;
+import mchorse.bbs_mod.graphics.VertexSorter;
 import mchorse.bbs_mod.BBSModClient;
 import mchorse.bbs_mod.BBSSettings;
 import mchorse.bbs_mod.camera.Camera;
 import mchorse.bbs_mod.camera.CameraUtils;
 import mchorse.bbs_mod.client.BBSRendering;
 import mchorse.bbs_mod.client.BBSShaders;
+import mchorse.bbs_mod.graphics.AlphaState;
 import mchorse.bbs_mod.graphics.Draw;
+import mchorse.bbs_mod.graphics.RenderState;
 import mchorse.bbs_mod.graphics.RenderStates;
 import mchorse.bbs_mod.graphics.texture.Texture;
 import mchorse.bbs_mod.resources.Link;
@@ -21,17 +25,18 @@ import mchorse.bbs_mod.utils.Axis;
 import mchorse.bbs_mod.utils.MathUtils;
 import mchorse.bbs_mod.utils.MatrixStackUtils;
 import mchorse.bbs_mod.utils.colors.Colors;
-import net.minecraft.client.MinecraftClient;
-import net.minecraft.client.gl.GlUniform;
-import net.minecraft.client.gl.ShaderProgram;
-import net.minecraft.client.gl.VertexBuffer;
-import net.minecraft.client.render.BufferBuilder;
-import net.minecraft.client.render.GameRenderer;
-import net.minecraft.client.render.Tessellator;
-import net.minecraft.client.render.VertexFormat;
-import net.minecraft.client.render.VertexFormats;
-import net.minecraft.client.util.math.MatrixStack;
-import net.minecraft.util.math.RotationAxis;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.renderer.GlStateManager;
+import mchorse.bbs_mod.graphics.shaders.Uniform;
+import mchorse.bbs_mod.graphics.shaders.ShaderProgram;
+import mchorse.bbs_mod.graphics.vertex.VertexBuffer;
+import mchorse.bbs_mod.graphics.vertex.BufferBuilder;
+import net.minecraft.client.renderer.EntityRenderer;
+import mchorse.bbs_mod.graphics.vertex.Tessellator;
+import mchorse.bbs_mod.graphics.vertex.VertexFormat;
+import mchorse.bbs_mod.graphics.vertex.VertexFormats;
+import mchorse.bbs_mod.graphics.MatrixStack;
+import mchorse.bbs_mod.graphics.RotationAxis;
 import org.joml.Matrix3f;
 import org.joml.Matrix4f;
 import org.joml.Quaternionf;
@@ -346,12 +351,12 @@ public class Gizmo
             return;
         }
 
-        MinecraftClient mc = MinecraftClient.getInstance();
+        Minecraft mc = Minecraft.getMinecraft();
 
         this.sphereHighlight.setup(Link.bbs("gizmo_sphere_highlight"));
 
-        int w = mc.getWindow().getWidth();
-        int h = mc.getWindow().getHeight();
+        int w = GameWindow.get().getWidth();
+        int h = GameWindow.get().getHeight();
         Texture texture = this.sphereHighlight.getFramebuffer().getMainTexture();
 
         if (texture.width != w || texture.height != h)
@@ -368,7 +373,7 @@ public class Gizmo
         RenderSystem.disableDepthTest();
         RenderSystem.setShaderColor(STENCIL_TRACKBALL / 255F, 0F, 0F, 1F);
         this.rotateSphereVbo.bind();
-        this.rotateSphereVbo.draw(this.lastSphereMatrix, projection, GameRenderer.getPositionColorProgram());
+        this.rotateSphereVbo.draw(this.lastSphereMatrix, projection, BBSShaders.getPositionColorProgram());
         VertexBuffer.unbind();
         RenderSystem.setShaderColor(1F, 1F, 1F, 1F);
         RenderSystem.enableDepthTest();
@@ -377,17 +382,17 @@ public class Gizmo
         MatrixStackUtils.restoreMatrices();
 
         this.sphereHighlight.unbind();
-        mc.getFramebuffer().beginWrite(true);
+        mc.getFramebuffer().bindFramebuffer(true);
 
         ShaderProgram previewProgram = BBSShaders.getPickerPreviewProgram();
-        GlUniform target = previewProgram.getUniform("Target");
+        Uniform target = previewProgram.getUniform("Target");
 
         if (target != null)
         {
             target.set(STENCIL_TRACKBALL);
         }
 
-        GlUniform highlight = previewProgram.getUniform("HighlightColor");
+        Uniform highlight = previewProgram.getUniform("HighlightColor");
 
         if (highlight != null)
         {
@@ -479,7 +484,7 @@ public class Gizmo
 
     public void render(MatrixStack stack)
     {
-        if (BBSRendering.isIrisShadowPass())
+        if (BBSRendering.isShadowPass())
         {
             return;
         }
@@ -500,7 +505,7 @@ public class Gizmo
      */
     public void captureVisual(MatrixStack stack)
     {
-        if (BBSRendering.isIrisShadowPass())
+        if (BBSRendering.isShadowPass())
         {
             return;
         }
@@ -513,7 +518,7 @@ public class Gizmo
 
     public void renderInterface(UIContext context, Matrix4f projection, Area area)
     {
-        if (BBSRendering.isIrisShadowPass() || !this.hasLastRenderMatrix
+        if (BBSRendering.isShadowPass() || !this.hasLastRenderMatrix
             || context == null || projection == null || area == null)
         {
             return;
@@ -544,12 +549,12 @@ public class Gizmo
 
     private void applyAreaViewport(UIContext context, Area area)
     {
-        MinecraftClient mc = MinecraftClient.getInstance();
-        float rx = (float) Math.round(mc.getWindow().getWidth() / (double) context.menu.width);
-        float ry = (float) Math.round(mc.getWindow().getHeight() / (double) context.menu.height);
+        Minecraft mc = Minecraft.getMinecraft();
+        float rx = (float) Math.round(GameWindow.get().getWidth() / (double) context.menu.width);
+        float ry = (float) Math.round(GameWindow.get().getHeight() / (double) context.menu.height);
         float size = BBSModClient.getOriginalFramebufferScale();
         int vx = (int) (area.x * rx);
-        int vy = (int) (mc.getWindow().getHeight() - (area.y + area.h) * ry);
+        int vy = (int) (GameWindow.get().getHeight() - (area.y + area.h) * ry);
         int vw = (int) (area.w * rx);
         int vh = (int) (area.h * ry);
 
@@ -558,9 +563,9 @@ public class Gizmo
 
     private void restoreAreaViewport()
     {
-        MinecraftClient mc = MinecraftClient.getInstance();
+        Minecraft mc = Minecraft.getMinecraft();
 
-        RenderSystem.viewport(0, 0, mc.getWindow().getFramebufferWidth(), mc.getWindow().getFramebufferHeight());
+        RenderSystem.viewport(0, 0, GameWindow.get().getFramebufferWidth(), GameWindow.get().getFramebufferHeight());
     }
 
     private void drawGizmo(MatrixStack stack)
@@ -650,7 +655,7 @@ public class Gizmo
             Draw.fillBox(builder, stack, -t, -t, -size, t, t, size, Colors.BLUE);
         }
 
-        RenderSystem.setShader(GameRenderer::getPositionColorProgram);
+        RenderSystem.setShader(BBSShaders::getPositionColorProgram);
         RenderStates.depthAlways();
         this.drawGizmoBuffer(builder);
         RenderStates.depthLequal();
@@ -771,7 +776,7 @@ public class Gizmo
 
         RenderSystem.setShaderColor(r, g, b, a);
         vbo.bind();
-        vbo.draw(stack.peek().getPositionMatrix(), RenderSystem.getProjectionMatrix(), GameRenderer.getPositionColorProgram());
+        vbo.draw(stack.peek().getPositionMatrix(), RenderSystem.getProjectionMatrix(), BBSShaders.getPositionColorProgram());
         VertexBuffer.unbind();
         RenderSystem.setShaderColor(1F, 1F, 1F, 1F);
         
@@ -808,7 +813,7 @@ public class Gizmo
 
         RenderSystem.setShaderColor(r, g, b, a);
         vbo.bind();
-        vbo.draw(stack.peek().getPositionMatrix(), RenderSystem.getProjectionMatrix(), GameRenderer.getPositionColorProgram());
+        vbo.draw(stack.peek().getPositionMatrix(), RenderSystem.getProjectionMatrix(), BBSShaders.getPositionColorProgram());
         VertexBuffer.unbind();
         RenderSystem.setShaderColor(1F, 1F, 1F, 1F);
 
@@ -876,7 +881,7 @@ public class Gizmo
 
         RenderSystem.enableBlend();
         RenderSystem.defaultBlendFunc();
-        RenderSystem.setShader(GameRenderer::getPositionColorProgram);
+        RenderSystem.setShader(BBSShaders::getPositionColorProgram);
         RenderStates.depthAlways();
         RenderSystem.disableCull();
 
@@ -1061,7 +1066,7 @@ public class Gizmo
             RenderSystem.defaultBlendFunc();
             RenderSystem.setShaderColor(1F, 1F, 1F, 0.12F * BBSSettings.gizmoOpacity.get());
             this.rotateSphereVbo.bind();
-            this.rotateSphereVbo.draw(stack.peek().getPositionMatrix(), RenderSystem.getProjectionMatrix(), GameRenderer.getPositionColorProgram());
+            this.rotateSphereVbo.draw(stack.peek().getPositionMatrix(), RenderSystem.getProjectionMatrix(), BBSShaders.getPositionColorProgram());
             VertexBuffer.unbind();
             RenderSystem.setShaderColor(1F, 1F, 1F, 1F);
         }
@@ -1171,7 +1176,7 @@ public class Gizmo
 
         if (building)
         {
-            RenderSystem.setShader(GameRenderer::getPositionColorProgram);
+            RenderSystem.setShader(BBSShaders::getPositionColorProgram);
             RenderStates.depthAlways();
 
             this.drawGizmoBuffer(builder);
@@ -1182,7 +1187,7 @@ public class Gizmo
 
     public void renderStencil(MatrixStack stack, StencilMap map)
     {
-        if (BBSRendering.isIrisShadowPass())
+        if (BBSRendering.isShadowPass())
         {
             return;
         }
@@ -1212,9 +1217,22 @@ public class Gizmo
         float distanceScale = this.getAxesDistanceScale(stack);
 
         stack.push();
-        stack.scale(distanceScale, distanceScale, distanceScale);
-        this.drawAxes(stack, map, 0.25F, 0.025F);
-        stack.pop();
+
+        try (RenderState state = new RenderState(); AlphaState alpha = new AlphaState())
+        {
+            RenderSystem.disableBlend();
+            RenderSystem.disableCull();
+            GlStateManager.disableAlpha();
+            RenderSystem.colorMask(true, true, true, true);
+            RenderSystem.setShaderColor(1F, 1F, 1F, 1F);
+
+            stack.scale(distanceScale, distanceScale, distanceScale);
+            BBSRendering.renderOffscreen(() -> this.drawAxes(stack, map, 0.25F, 0.025F));
+        }
+        finally
+        {
+            stack.pop();
+        }
     }
 
     /**
@@ -1232,7 +1250,7 @@ public class Gizmo
      */
     public void renderStencilInterface(UIContext context, Matrix4f projection, Area area, StencilMap map)
     {
-        if (BBSRendering.isIrisShadowPass() || !this.hasLastRenderMatrix
+        if (BBSRendering.isShadowPass() || !this.hasLastRenderMatrix
             || context == null || projection == null || area == null || !BBSSettings.gizmos.get())
         {
             return;
@@ -1392,7 +1410,7 @@ public class Gizmo
 
         if (building)
         {
-            RenderSystem.setShader(GameRenderer::getPositionColorProgram);
+            RenderSystem.setShader(BBSShaders::getPositionColorProgram);
 
             Draw.drawBuffer(builder);
         }

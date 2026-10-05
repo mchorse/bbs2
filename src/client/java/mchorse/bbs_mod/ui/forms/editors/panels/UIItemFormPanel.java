@@ -1,5 +1,6 @@
 package mchorse.bbs_mod.ui.forms.editors.panels;
 
+import java.util.Locale;
 import mchorse.bbs_mod.forms.forms.ItemForm;
 import mchorse.bbs_mod.l10n.keys.IKey;
 import mchorse.bbs_mod.ui.UIKeys;
@@ -10,7 +11,7 @@ import mchorse.bbs_mod.ui.framework.elements.input.UIColor;
 import mchorse.bbs_mod.ui.utils.UI;
 import mchorse.bbs_mod.ui.utils.icons.Icons;
 import mchorse.bbs_mod.utils.colors.Color;
-import net.minecraft.client.render.model.json.ModelTransformationMode;
+import net.minecraft.client.renderer.block.model.ItemCameraTransforms.TransformType;
 
 public class UIItemFormPanel extends UIFormPanel<ItemForm>
 {
@@ -28,15 +29,15 @@ public class UIItemFormPanel extends UIFormPanel<ItemForm>
         {
             this.getContext().replaceContextMenu((menu) ->
             {
-                for (ModelTransformationMode value : ModelTransformationMode.values())
+                for (TransformType value : TransformType.values())
                 {
                     if (this.form.modelTransform.get() == value)
                     {
-                        menu.action(Icons.LINE, IKey.constant(value.asString()), true, () -> {});
+                        menu.action(Icons.LINE, IKey.constant(value.name().toLowerCase(Locale.ROOT)), true, () -> {});
                     }
                     else
                     {
-                        menu.action(Icons.LINE, IKey.constant(value.asString()), () -> this.setModelTransform(value));
+                        menu.action(Icons.LINE, IKey.constant(value.name().toLowerCase(Locale.ROOT)), () -> this.setModelTransform(value));
                     }
                 }
             });
@@ -48,11 +49,11 @@ public class UIItemFormPanel extends UIFormPanel<ItemForm>
         this.options.add(this.color, UI.label(UIKeys.FORMS_EDITORS_ITEM_TRANSFORMS), this.modelTransform, this.itemStackEditor);
     }
 
-    private void setModelTransform(ModelTransformationMode value)
+    private void setModelTransform(TransformType value)
     {
         this.form.modelTransform.set(value);
 
-        this.modelTransform.label = IKey.constant(value.asString());
+        this.modelTransform.label = IKey.constant(value.name().toLowerCase(Locale.ROOT));
     }
 
     @Override
@@ -60,6 +61,6 @@ public class UIItemFormPanel extends UIFormPanel<ItemForm>
     {
         super.startEdit(form);
 
-        this.modelTransform.label = IKey.constant(form.modelTransform.get().asString());
+        this.modelTransform.label = IKey.constant(form.modelTransform.get().name().toLowerCase(Locale.ROOT));
     }
 }

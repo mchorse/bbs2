@@ -82,10 +82,10 @@ public class Camera
 
     public void set(Entity cameraEntity, float fov)
     {
-        Vec3d eyePos = cameraEntity.getEyePos();
+        Vec3d eyePos = cameraEntity.getPositionEyes(1F);
 
         this.position.set(eyePos.x, eyePos.y, eyePos.z);
-        this.rotation.set(MathUtils.toRad(cameraEntity.getPitch()), MathUtils.toRad(cameraEntity.getHeadYaw() + 180F), 0);
+        this.rotation.set(MathUtils.toRad(cameraEntity.rotationPitch), MathUtils.toRad(cameraEntity.getRotationYawHead() + 180F), 0);
         this.fov = fov;
     }
 }

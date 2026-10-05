@@ -1,6 +1,8 @@
 package mchorse.bbs_mod.film;
 
-import com.mojang.blaze3d.systems.RenderSystem;
+import mchorse.bbs_mod.graphics.window.GameWindow;
+
+import mchorse.bbs_mod.graphics.RenderSystem;
 import mchorse.bbs_mod.BBSModClient;
 import mchorse.bbs_mod.BBSSettings;
 import mchorse.bbs_mod.audio.AudioRenderer;
@@ -21,8 +23,8 @@ import mchorse.bbs_mod.utils.CollectionUtils;
 import mchorse.bbs_mod.utils.clips.Clip;
 import mchorse.bbs_mod.utils.colors.Colors;
 import mchorse.bbs_mod.utils.keyframes.KeyframeChannel;
-import net.fabricmc.fabric.api.client.rendering.v1.WorldRenderContext;
-import net.minecraft.client.MinecraftClient;
+import mchorse.bbs_mod.client.WorldRenderContext;
+import net.minecraft.client.Minecraft;
 
 import java.util.ArrayList;
 import java.util.HashMap;
@@ -57,7 +59,7 @@ public class Films
             {
                 ContentType.FILMS.getRepository().load(filmId, (data) ->
                 {
-                    MinecraftClient.getInstance().execute(() -> playFilm((Film) data, withCamera));
+                    Minecraft.getMinecraft().addScheduledTask(() -> playFilm((Film) data, withCamera));
                 });
             }
         }
@@ -142,7 +144,7 @@ public class Films
 
     public void startRecording(Film film, int replayId, int tick)
     {
-        Morph morph = Morph.getMorph(MinecraftClient.getInstance().player);
+        Morph morph = Morph.getMorph(Minecraft.getMinecraft().player);
 
         this.recorder = new Recorder(film, morph == null ? null : morph.getForm(), replayId, tick);
 
@@ -340,8 +342,8 @@ public class Films
                     }
                 }
 
-                int sw = MinecraftClient.getInstance().getWindow().getScaledWidth();
-                int sh = MinecraftClient.getInstance().getWindow().getScaledHeight();
+                int sw = GameWindow.get().getScaledWidth();
+                int sh = GameWindow.get().getScaledHeight();
                 w = (int) (sw * BBSSettings.audioWaveformWidth.get());
                 x = sw / 2 - w / 2;
                 y = sh / 2 + 100;

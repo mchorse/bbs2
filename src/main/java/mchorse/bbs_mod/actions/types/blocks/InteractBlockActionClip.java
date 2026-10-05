@@ -7,9 +7,11 @@ import mchorse.bbs_mod.film.Film;
 import mchorse.bbs_mod.film.replays.Replay;
 import mchorse.bbs_mod.settings.values.numeric.ValueBoolean;
 import mchorse.bbs_mod.utils.clips.Clip;
-import net.minecraft.entity.LivingEntity;
-import net.minecraft.util.Hand;
-import net.minecraft.util.hit.BlockHitResult;
+import net.minecraft.entity.EntityLivingBase;
+import net.minecraft.block.state.IBlockState;
+import net.minecraft.util.math.BlockPos;
+import net.minecraft.util.EnumHand;
+import net.minecraft.util.math.RayTraceResult;
 
 public class InteractBlockActionClip extends ActionClip
 {
@@ -33,13 +35,16 @@ public class InteractBlockActionClip extends ActionClip
     }
 
     @Override
-    public void applyAction(LivingEntity actor, SuperFakePlayer player, Film film, Replay replay, int tick)
+    public void applyAction(EntityLivingBase actor, SuperFakePlayer player, Film film, Replay replay, int tick)
     {
         this.applyPositionRotation(player, film, replay, tick);
 
-        BlockHitResult result = this.hit.getHitResult(film);
+        RayTraceResult result = this.hit.getHitResult(film);
 
-        player.getWorld().getBlockState(result.getBlockPos()).onUse(player.getWorld(), player, this.hand.get() ? Hand.MAIN_HAND : Hand.OFF_HAND, result);
+        BlockPos pos = result.getBlockPos();
+        IBlockState state = player.world.getBlockState(pos);
+
+        state.getBlock().onBlockActivated(player.world, pos, state, player, this.hand.get() ? EnumHand.MAIN_HAND : EnumHand.OFF_HAND, result.sideHit, (float) (result.hitVec.x - pos.getX()), (float) (result.hitVec.y - pos.getY()), (float) (result.hitVec.z - pos.getZ()));
     }
 
     @Override

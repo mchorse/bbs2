@@ -1,6 +1,6 @@
 package mchorse.bbs_mod.cubic.render.vao;
 
-import net.minecraft.client.render.VertexFormat;
+import mchorse.bbs_mod.graphics.vertex.VertexFormat;
 
 public interface IModelVAO
 {

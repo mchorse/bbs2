@@ -1,7 +1,10 @@
 package mchorse.bbs_mod.ui.framework;
 
+import net.minecraft.util.text.TextComponentString;
+
 import mchorse.bbs_mod.BBSModClient;
 import mchorse.bbs_mod.client.BBSRendering;
+import mchorse.bbs_mod.graphics.AlphaState;
 import mchorse.bbs_mod.graphics.window.Window;
 import mchorse.bbs_mod.importers.IImportPathProvider;
 import mchorse.bbs_mod.importers.ImporterContext;
@@ -12,33 +15,40 @@ import mchorse.bbs_mod.ui.utility.UIFFMpegOverlayPanel;
 import mchorse.bbs_mod.ui.utils.IFileDropListener;
 import mchorse.bbs_mod.ui.utils.UIUtils;
 import mchorse.bbs_mod.utils.FFMpegUtils;
-import net.fabricmc.fabric.api.client.rendering.v1.WorldRenderContext;
-import net.minecraft.client.MinecraftClient;
-import net.minecraft.client.gui.DrawContext;
-import net.minecraft.client.gui.screen.Screen;
-import net.minecraft.text.Text;
-import org.lwjgl.glfw.GLFW;
+import mchorse.bbs_mod.client.WorldRenderContext;
+import net.minecraft.client.Minecraft;
+import mchorse.bbs_mod.graphics.DrawContext;
+import net.minecraft.client.gui.GuiScreen;
+import net.minecraft.client.renderer.GlStateManager;
+import net.minecraft.util.text.ITextComponent;
+import mchorse.bbs_mod.graphics.window.Input;
 
 import java.io.File;
-import java.nio.file.Path;
+import java.io.IOException;
+import net.minecraft.client.gui.ScaledResolution;
+import org.lwjgl.input.Keyboard;
+import org.lwjgl.input.Mouse;
 import java.util.ArrayList;
 import java.util.List;
 
-public class UIScreen extends Screen implements IFileDropListener
+public class UIScreen extends GuiScreen implements IFileDropListener
 {
     private UIBaseMenu menu;
     private UIRenderingContext context;
 
     private int lastGuiScale;
+    private boolean lastHideHUD;
+    private boolean opened;
+    private boolean menuOpened;
 
     public static void open(UIBaseMenu menu)
     {
-        MinecraftClient.getInstance().setScreen(new UIScreen(Text.empty(), menu));
+        Minecraft.getMinecraft().displayGuiScreen(new UIScreen(new TextComponentString(""), menu));
     }
 
     public static UIBaseMenu getCurrentMenu()
     {
-        Screen currentScreen = MinecraftClient.getInstance().currentScreen;
+        GuiScreen currentScreen = Minecraft.getMinecraft().currentScreen;
 
         if (currentScreen instanceof UIScreen uiScreen)
         {
@@ -48,14 +58,12 @@ public class UIScreen extends Screen implements IFileDropListener
         return null;
     }
 
-    public UIScreen(Text title, UIBaseMenu menu)
+    public UIScreen(ITextComponent title, UIBaseMenu menu)
     {
-        super(title);
-
-        MinecraftClient mc = MinecraftClient.getInstance();
+        Minecraft mc = Minecraft.getMinecraft();
 
         this.menu = menu;
-        this.context = new UIRenderingContext(new DrawContext(mc, mc.getBufferBuilders().getEntityVertexConsumers()));
+        this.context = new UIRenderingContext(new DrawContext(mc));
 
         this.menu.context.setup(this.context);
     }
@@ -76,131 +84,118 @@ public class UIScreen extends Screen implements IFileDropListener
     }
 
     @Override
-    public void filesDragged(List<Path> paths)
-    {
-        super.filesDragged(paths);
-
-        String[] filePaths = new String[paths.size()];
-        int i = 0;
-
-        for (Path path : paths)
-        {
-            filePaths[i] = path.toAbsolutePath().toString();
-
-            i += 1;
-        }
-
-        this.acceptFilePaths(filePaths);
-    }
-
-    @Override
-    public void removed()
+    public void onGuiClosed()
     {
         Window.resetCursor();
-
-        MinecraftClient.getInstance().options.getGuiScale().setValue(this.lastGuiScale);
-        MinecraftClient.getInstance().onResolutionChanged();
-
-        super.removed();
-
+        Keyboard.enableRepeatEvents(false);
+        this.mc.gameSettings.guiScale = this.lastGuiScale;
+        this.mc.gameSettings.hideGUI = this.lastHideHUD;
+        this.opened = false;
+        this.menuOpened = false;
         this.menu.onClose(null);
-
-        if (this.menu.canHideHUD())
-        {
-            MinecraftClient.getInstance().options.hudHidden = false;
-        }
     }
 
     @Override
-    public void onDisplayed()
-    {
-        this.lastGuiScale = MinecraftClient.getInstance().options.getGuiScale().getValue();
-
-        MinecraftClient.getInstance().options.getGuiScale().setValue(BBSModClient.getGUIScale());
-        MinecraftClient.getInstance().onResolutionChanged();
-
-        super.onDisplayed();
-
-        this.menu.onOpen(null);
-
-        if (this.menu.canHideHUD())
-        {
-            MinecraftClient.getInstance().options.hudHidden = true;
-        }
-    }
-
-    @Override
-    public boolean shouldPause()
+    public boolean doesGuiPauseGame()
     {
         return this.menu.canPause();
     }
 
     @Override
-    protected void init()
+    public void setWorldAndResolution(Minecraft client, int width, int height)
     {
-        super.init();
+        if (!this.opened)
+        {
+            this.opened = true;
+            this.lastGuiScale = client.gameSettings.guiScale;
+            this.lastHideHUD = client.gameSettings.hideGUI;
+            client.gameSettings.guiScale = BBSModClient.getGUIScale();
+            Keyboard.enableRepeatEvents(true);
+        }
+
+        ScaledResolution resolution = new ScaledResolution(client);
+
+        super.setWorldAndResolution(client, resolution.getScaledWidth(), resolution.getScaledHeight());
+    }
+
+    @Override
+    public void initGui()
+    {
+        if (!this.menuOpened)
+        {
+            this.menuOpened = true;
+            this.menu.onOpen(null);
+        }
+
+        if (this.menu.canHideHUD())
+        {
+            this.mc.gameSettings.hideGUI = true;
+        }
 
         this.menu.resize(this.width, this.height);
     }
 
     @Override
-    public void resize(MinecraftClient client, int width, int height)
+    protected void mouseClicked(int mouseX, int mouseY, int button)
     {
-        super.resize(client, width, height);
-
-        this.menu.resize(width, height);
+        this.menu.mouseClicked(mouseX, mouseY, button);
     }
 
     @Override
-    public boolean mouseClicked(double mouseX, double mouseY, int button)
+    protected void mouseReleased(int mouseX, int mouseY, int button)
     {
-        return this.menu.mouseClicked((int) mouseX, (int) mouseY, button);
+        this.menu.mouseReleased(mouseX, mouseY, button);
     }
 
     @Override
-    public boolean mouseScrolled(double mouseX, double mouseY, double horizontalAmount, double verticalAmount)
+    public void handleMouseInput() throws IOException
     {
-        return this.menu.mouseScrolled((int) mouseX, (int) mouseY, horizontalAmount, verticalAmount);
+        super.handleMouseInput();
+
+        int wheel = Mouse.getEventDWheel();
+
+        if (wheel != 0)
+        {
+            Window.setVerticalScroll(Integer.signum(wheel));
+            int x = Mouse.getEventX() * this.width / this.mc.displayWidth;
+            int y = this.height - Mouse.getEventY() * this.height / this.mc.displayHeight - 1;
+
+            this.menu.mouseScrolled(x, y, 0D, Math.signum(wheel));
+        }
     }
 
     @Override
-    public boolean mouseReleased(double mouseX, double mouseY, int button)
+    public void handleKeyboardInput()
     {
-        return this.menu.mouseReleased((int) mouseX, (int) mouseY, button);
+        int nativeKey = Keyboard.getEventKey();
+        int key = Input.fromNativeKey(nativeKey);
+        int action = Keyboard.getEventKeyState() ? (Keyboard.isRepeatEvent() ? Input.REPEAT : Input.PRESS) : Input.RELEASE;
+        int modifiers = Input.getModifiers();
+
+        BBSRendering.lastAction = action;
+        this.menu.handleKey(key, nativeKey, action, modifiers);
+
+        char character = Keyboard.getEventCharacter();
+
+        if ((Keyboard.getEventKeyState() || nativeKey == 0) && character >= 32 && character != 127 && (modifiers & (Input.MOD_CONTROL | Input.MOD_ALT | Input.MOD_SUPER)) == 0)
+        {
+            this.menu.handleTextInput(character);
+        }
+
+        this.mc.dispatchKeypresses();
     }
 
     @Override
-    public boolean keyPressed(int keyCode, int scanCode, int modifiers)
+    public void drawScreen(int mouseX, int mouseY, float delta)
     {
-        return this.menu.handleKey(keyCode, scanCode, BBSRendering.lastAction, modifiers);
-    }
+        try (AlphaState alpha = new AlphaState())
+        {
+            GlStateManager.disableAlpha();
 
-    @Override
-    public boolean keyReleased(int keyCode, int scanCode, int modifiers)
-    {
-        return this.menu.handleKey(keyCode, scanCode, GLFW.GLFW_RELEASE, modifiers);
-    }
-
-    @Override
-    public boolean charTyped(char chr, int modifiers)
-    {
-        this.menu.handleTextInput(chr);
-
-        return true;
-    }
-
-    @Override
-    public void renderBackground(DrawContext context, int mouseX, int mouseY, float delta)
-    {}
-
-    @Override
-    public void render(DrawContext context, int mouseX, int mouseY, float delta)
-    {
-        super.render(context, mouseX, mouseY, delta);
-
-        this.menu.context.setTransition(this.client.getTickDelta());
-        this.menu.renderMenu(this.context, mouseX, mouseY);
-        this.menu.context.render.executeRunnables();
+            this.menu.context.setTransition(delta);
+            this.menu.renderMenu(this.context, mouseX, mouseY);
+            this.menu.context.render.executeRunnables();
+        }
     }
 
     @Override

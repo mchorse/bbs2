@@ -1,6 +1,7 @@
 package mchorse.bbs_mod.ui.forms.editors.panels.widgets;
 
-import com.mojang.blaze3d.systems.RenderSystem;
+import net.minecraft.item.Item;
+import mchorse.bbs_mod.graphics.RenderSystem;
 import mchorse.bbs_mod.BBSColors;
 import mchorse.bbs_mod.BBSSettings;
 import mchorse.bbs_mod.forms.CustomVertexConsumerProvider;
@@ -17,12 +18,11 @@ import mchorse.bbs_mod.ui.utils.UIConstants;
 import mchorse.bbs_mod.ui.utils.UIUtils;
 import mchorse.bbs_mod.ui.utils.icons.Icons;
 import mchorse.bbs_mod.utils.colors.Colors;
-import net.minecraft.client.MinecraftClient;
-import net.minecraft.client.util.math.MatrixStack;
+import net.minecraft.client.Minecraft;
+import mchorse.bbs_mod.graphics.MatrixStack;
 import net.minecraft.item.ItemStack;
-import net.minecraft.nbt.NbtCompound;
-import net.minecraft.registry.Registries;
-import net.minecraft.util.Identifier;
+import net.minecraft.nbt.NBTTagCompound;
+import net.minecraft.util.ResourceLocation;
 
 import java.util.function.Consumer;
 
@@ -178,16 +178,16 @@ public class UIItemStack extends UIElement
             return;
         }
 
-        MinecraftClient mc = MinecraftClient.getInstance();
+        Minecraft mc = Minecraft.getMinecraft();
 
-        if (mc.player == null || mc.player.networkHandler == null)
+        if (mc.player == null || mc.player.connection == null)
         {
             return;
         }
 
-        Identifier id = Registries.ITEM.getId(stack.getItem());
+        ResourceLocation id = Item.REGISTRY.getNameForObject(stack.getItem());
         StringBuilder command = new StringBuilder("give @s ").append(id);
-        NbtCompound tag = stack.getNbt();
+        NBTTagCompound tag = stack.getTagCompound();
 
         if (tag != null && !tag.isEmpty())
         {
@@ -196,6 +196,6 @@ public class UIItemStack extends UIElement
 
         command.append(' ').append(stack.getCount());
 
-        mc.player.networkHandler.sendChatCommand(command.toString());
+        mc.player.sendChatMessage("/" + command);
     }
 }

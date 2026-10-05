@@ -11,10 +11,10 @@ import mchorse.bbs_mod.ui.framework.UIContext;
 import mchorse.bbs_mod.ui.utils.Area;
 import mchorse.bbs_mod.utils.clips.Clip;
 import mchorse.bbs_mod.utils.colors.Colors;
-import net.minecraft.client.util.math.MatrixStack;
-import net.minecraft.util.math.RotationAxis;
+import mchorse.bbs_mod.graphics.MatrixStack;
+import mchorse.bbs_mod.graphics.RotationAxis;
 import org.joml.Vector2f;
-import org.lwjgl.glfw.GLFW;
+import mchorse.bbs_mod.graphics.window.Input;
 
 public class UIPlacementGizmo
 {
@@ -454,7 +454,7 @@ public class UIPlacementGizmo
 
         if (this.mode == MODE_ROTATE || hover == MODE_ROTATE)
         {
-            context.requestCursor(GLFW.GLFW_HAND_CURSOR);
+            context.requestCursor(Input.HAND_CURSOR);
         }
 
         context.batcher.clip(viewport.x, viewport.y, viewport.w, viewport.h, context.menu.width, context.menu.height);

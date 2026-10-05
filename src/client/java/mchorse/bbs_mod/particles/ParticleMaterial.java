@@ -1,6 +1,6 @@
 package mchorse.bbs_mod.particles;
 
-import com.mojang.blaze3d.systems.RenderSystem;
+import mchorse.bbs_mod.graphics.RenderSystem;
 
 public enum ParticleMaterial
 {

@@ -18,7 +18,7 @@ import mchorse.bbs_mod.ui.utils.UIConstants;
 import mchorse.bbs_mod.ui.utils.icons.Icons;
 import mchorse.bbs_mod.utils.MathUtils;
 import mchorse.bbs_mod.utils.colors.Colors;
-import org.lwjgl.glfw.GLFW;
+import mchorse.bbs_mod.graphics.window.Input;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -284,7 +284,7 @@ public class UITextureColorPalette extends UIScrollView
         if (this.dragging)
         {
             context.tooltip.set(context, null);
-            context.requestCursor(GLFW.GLFW_HAND_CURSOR);
+            context.requestCursor(Input.HAND_CURSOR);
         }
     }
 
@@ -420,7 +420,7 @@ public class UITextureColorPalette extends UIScrollView
 
             if (this.contains(context))
             {
-                context.requestCursor(GLFW.GLFW_HAND_CURSOR);
+                context.requestCursor(Input.HAND_CURSOR);
                 context.tooltip.set(context, this);
             }
 

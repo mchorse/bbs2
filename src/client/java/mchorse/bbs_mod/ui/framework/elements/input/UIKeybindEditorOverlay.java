@@ -9,7 +9,7 @@ import mchorse.bbs_mod.ui.framework.elements.utils.EventPropagation;
 import mchorse.bbs_mod.ui.framework.elements.utils.FontRenderer;
 import mchorse.bbs_mod.ui.utils.keys.KeyCombo;
 import mchorse.bbs_mod.utils.colors.Colors;
-import net.minecraft.client.util.math.MatrixStack;
+import mchorse.bbs_mod.graphics.MatrixStack;
 
 /**
  * Full-screen modal for rebinding a keybind. It dims the screen, prompts the user to press a key

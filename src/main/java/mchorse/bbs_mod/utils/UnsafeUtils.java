@@ -1,24 +1,19 @@
 package mchorse.bbs_mod.utils;
 
-import sun.misc.Unsafe;
-
 import java.lang.reflect.Field;
 
 public class UnsafeUtils
 {
-    public static Unsafe getUnsafe()
+    public static Object getField(Object object, Field field) throws ReflectiveOperationException
     {
-        try
-        {
-            Field theUnsafe = Unsafe.class.getDeclaredField("theUnsafe");
+        Class<?> type = Class.forName("sun.misc.Unsafe");
+        Field singleton = type.getDeclaredField("theUnsafe");
 
-            theUnsafe.setAccessible(true);
+        singleton.setAccessible(true);
 
-            return (Unsafe) theUnsafe.get(null);
-        }
-        catch (Exception e)
-        {}
+        Object unsafe = singleton.get(null);
+        long offset = (Long) type.getMethod("objectFieldOffset", Field.class).invoke(unsafe, field);
 
-        return null;
+        return type.getMethod("getObject", Object.class, long.class).invoke(unsafe, object, offset);
     }
 }

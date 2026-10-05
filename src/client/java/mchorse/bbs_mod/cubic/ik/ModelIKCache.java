@@ -1,5 +1,8 @@
 package mchorse.bbs_mod.cubic.ik;
 
+import com.github.bsideup.jabel.Desugar;
+import java.util.Objects;
+
 import mchorse.bbs_mod.cubic.IModel;
 import mchorse.bbs_mod.data.types.MapType;
 
@@ -126,12 +129,43 @@ final class ModelIKCache
         return list;
     }
 
+    @Desugar
     public record CompiledChain(String tip, String target, boolean pole, String poleTarget, float poleAngle, float softness, float weight, boolean tipRotation, boolean depenetrate, List<String> chainRootToEffector)
-    {}
+    {
 
+        @Override
+        public boolean equals(Object object)
+        {
+            if (this == object)
+            {
+                return true;
+            }
+
+            if (!(object instanceof CompiledChain))
+            {
+                return false;
+            }
+
+            CompiledChain other = (CompiledChain) object;
+
+            return Objects.equals(this.tip, other.tip)
+                && Objects.equals(this.target, other.target)
+                && this.pole == other.pole
+                && Objects.equals(this.poleTarget, other.poleTarget)
+                && Float.compare(this.poleAngle, other.poleAngle) == 0
+                && Float.compare(this.softness, other.softness) == 0
+                && Float.compare(this.weight, other.weight) == 0
+                && this.tipRotation == other.tipRotation
+                && this.depenetrate == other.depenetrate
+                && Objects.equals(this.chainRootToEffector, other.chainRootToEffector);
+        }
+    }
+
+    @Desugar
     public record Compiled(List<CompiledChain> chains)
     {}
 
+    @Desugar
     private record EmbeddedCompiled(IModel model, List<CompiledChain> chains)
     {}
 }

@@ -1,6 +1,6 @@
 package mchorse.bbs_mod.forms.renderers.mob;
 
-import net.minecraft.client.render.VertexConsumer;
+import mchorse.bbs_mod.graphics.vertex.VertexConsumer;
 
 public class MobPickerVertexConsumer implements VertexConsumer
 {

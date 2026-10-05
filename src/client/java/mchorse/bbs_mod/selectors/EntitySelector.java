@@ -1,19 +1,19 @@
 package mchorse.bbs_mod.selectors;
 
 import com.mojang.brigadier.StringReader;
-import com.mojang.brigadier.exceptions.CommandSyntaxException;
+import net.minecraft.nbt.NBTException;
 import mchorse.bbs_mod.data.IMapSerializable;
 import mchorse.bbs_mod.data.types.MapType;
 import mchorse.bbs_mod.forms.FormUtils;
 import mchorse.bbs_mod.forms.forms.Form;
 import mchorse.bbs_mod.utils.StringUtils;
-import net.minecraft.entity.LivingEntity;
-import net.minecraft.nbt.NbtCompound;
-import net.minecraft.nbt.NbtElement;
-import net.minecraft.nbt.StringNbtReader;
-import net.minecraft.registry.Registries;
-import net.minecraft.text.Text;
-import net.minecraft.util.Identifier;
+import net.minecraft.entity.EntityLivingBase;
+import net.minecraft.nbt.NBTTagCompound;
+import net.minecraft.nbt.NBTBase;
+import net.minecraft.nbt.JsonToNBT;
+import net.minecraft.entity.EntityList;
+import net.minecraft.util.text.ITextComponent;
+import net.minecraft.util.ResourceLocation;
 
 import java.util.Objects;
 
@@ -21,29 +21,27 @@ public class EntitySelector implements IMapSerializable
 {
     public boolean enabled = true;
     public Form form;
-    public Identifier entity;
+    public ResourceLocation entity;
     public String name = "";
-    public NbtCompound nbt;
+    public NBTTagCompound nbt;
 
-    public boolean matches(LivingEntity mcEntity)
+    public boolean matches(EntityLivingBase mcEntity)
     {
         if (!this.enabled)
         {
             return false;
         }
 
-        Identifier id = Registries.ENTITY_TYPE.getId(mcEntity.getType());
-
-        if (!id.equals(this.entity))
+        if (!EntityList.isMatchingName(mcEntity, this.entity))
         {
             return false;
         }
 
-        Text displayName = mcEntity.getDisplayName();
+        ITextComponent displayName = mcEntity.getDisplayName();
 
         if (this.nbt != null)
         {
-            NbtCompound entityCompound = mcEntity.writeNbt(new NbtCompound());
+            NBTTagCompound entityCompound = mcEntity.writeToNBT(new NBTTagCompound());
 
             if (!this.compare(this.nbt, entityCompound))
             {
@@ -53,7 +51,7 @@ public class EntitySelector implements IMapSerializable
 
         if (displayName != null && !this.name.isEmpty())
         {
-            String a = StringUtils.plainText(displayName.asOrderedText());
+            String a = displayName.getUnformattedText();
 
             return Objects.equals(a, this.name);
         }
@@ -61,14 +59,14 @@ public class EntitySelector implements IMapSerializable
         return true;
     }
 
-    private boolean compare(NbtCompound source, NbtCompound base)
+    private boolean compare(NBTTagCompound source, NBTTagCompound base)
     {
-        for (String key : source.getKeys())
+        for (String key : source.getKeySet())
         {
-            NbtElement a = source.get(key);
-            NbtElement b = base.get(key);
+            NBTBase a = source.getTag(key);
+            NBTBase b = base.getTag(key);
 
-            if (a instanceof NbtCompound aCompound && b instanceof NbtCompound bCompound)
+            if (a instanceof NBTTagCompound aCompound && b instanceof NBTTagCompound bCompound)
             {
                 return this.compare(aCompound, bCompound);
             }
@@ -88,15 +86,15 @@ public class EntitySelector implements IMapSerializable
 
         if (data.has("enabled")) this.enabled = data.getBool("enabled");
         if (data.has("form")) this.form = FormUtils.fromData(data.getMap("form"));
-        if (data.has("entity")) this.entity = new Identifier(data.getString("entity"));
+        if (data.has("entity")) this.entity = new ResourceLocation(data.getString("entity"));
         if (data.has("name")) this.name = data.getString("name");
         if (data.has("nbt"))
         {
             try
             {
-                this.nbt = (new StringNbtReader(new StringReader(data.getString("nbt")))).parseCompound();
+                this.nbt = JsonToNBT.getTagFromJson(data.getString("nbt"));
             }
-            catch (CommandSyntaxException e)
+            catch (NBTException e)
             {
                 e.printStackTrace();
             }

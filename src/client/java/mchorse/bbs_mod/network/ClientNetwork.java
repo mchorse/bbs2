@@ -1,5 +1,13 @@
 package mchorse.bbs_mod.network;
 
+import java.util.function.BiConsumer;
+
+import net.minecraftforge.fml.common.network.FMLNetworkEvent;
+
+import net.minecraftforge.fml.common.eventhandler.SubscribeEvent;
+
+import net.minecraft.util.ResourceLocation;
+
 import mchorse.bbs_mod.BBSModClient;
 import mchorse.bbs_mod.actions.ActionState;
 import mchorse.bbs_mod.blocks.entities.ModelBlockEntity;
@@ -26,16 +34,14 @@ import mchorse.bbs_mod.ui.model_blocks.UIModelBlockPanel;
 import mchorse.bbs_mod.ui.morphing.UIMorphingPanel;
 import mchorse.bbs_mod.utils.DataPath;
 import mchorse.bbs_mod.utils.repos.RepositoryOperation;
-import net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking;
-import net.fabricmc.fabric.api.networking.v1.PacketByteBufs;
-import net.minecraft.block.entity.BlockEntity;
-import net.minecraft.client.MinecraftClient;
+import net.minecraft.tileentity.TileEntity;
+import net.minecraft.client.Minecraft;
 import net.minecraft.entity.Entity;
-import net.minecraft.entity.LivingEntity;
-import net.minecraft.entity.player.PlayerEntity;
+import net.minecraft.entity.EntityLivingBase;
+import net.minecraft.entity.player.EntityPlayer;
 import net.minecraft.item.ItemStack;
-import net.minecraft.network.PacketByteBuf;
-import net.minecraft.util.Hand;
+import net.minecraft.network.PacketBuffer;
+import net.minecraft.util.EnumHand;
 import net.minecraft.util.math.BlockPos;
 
 import java.util.ArrayList;
@@ -48,6 +54,7 @@ import java.util.function.Consumer;
 
 public class ClientNetwork
 {
+    private static final Map<ResourceLocation, BiConsumer<Minecraft, PacketBuffer>> RECEIVERS = new HashMap<>();
     private static int ids = 0;
     private static Map<Integer, Consumer<BaseType>> callbacks = new HashMap<>();
     private static ClientPacketCrusher crusher = new ClientPacketCrusher();
@@ -78,36 +85,37 @@ public class ClientNetwork
 
     public static void setup()
     {
-        ClientPlayNetworking.registerGlobalReceiver(ServerNetwork.CLIENT_CLICKED_MODEL_BLOCK_PACKET, (client, handler, buf, responseSender) -> handleClientModelBlockPacket(client, buf));
-        ClientPlayNetworking.registerGlobalReceiver(ServerNetwork.CLIENT_PLAYER_FORM_PACKET, (client, handler, buf, responseSender) -> handlePlayerFormPacket(client, buf));
-        ClientPlayNetworking.registerGlobalReceiver(ServerNetwork.CLIENT_PLAY_FILM_PACKET, (client, handler, buf, responseSender) -> handlePlayFilmPacket(client, buf));
-        ClientPlayNetworking.registerGlobalReceiver(ServerNetwork.CLIENT_MANAGER_DATA_PACKET, (client, handler, buf, responseSender) -> handleManagerDataPacket(client, buf));
-        ClientPlayNetworking.registerGlobalReceiver(ServerNetwork.CLIENT_STOP_FILM_PACKET, (client, handler, buf, responseSender) -> handleStopFilmPacket(client, buf));
-        ClientPlayNetworking.registerGlobalReceiver(ServerNetwork.CLIENT_HANDSHAKE, (client, handler, buf, responseSender) -> handleHandshakePacket(client, buf));
-        ClientPlayNetworking.registerGlobalReceiver(ServerNetwork.CLIENT_RECORDED_ACTIONS, (client, handler, buf, responseSender) -> handleRecordedActionsPacket(client, buf));
-        ClientPlayNetworking.registerGlobalReceiver(ServerNetwork.CLIENT_ANIMATION_STATE_TRIGGER, (client, handler, buf, responseSender) -> handleFormTriggerPacket(client, buf));
-        ClientPlayNetworking.registerGlobalReceiver(ServerNetwork.CLIENT_CHEATS_PERMISSION, (client, handler, buf, responseSender) -> handleCheatsPermissionPacket(client, buf));
-        ClientPlayNetworking.registerGlobalReceiver(ServerNetwork.CLIENT_SHARED_FORM, (client, handler, buf, responseSender) -> handleShareFormPacket(client, buf));
-        ClientPlayNetworking.registerGlobalReceiver(ServerNetwork.CLIENT_ENTITY_FORM, (client, handler, buf, responseSender) -> handleEntityFormPacket(client, buf));
-        ClientPlayNetworking.registerGlobalReceiver(ServerNetwork.CLIENT_ACTORS, (client, handler, buf, responseSender) -> handleActorsPacket(client, buf));
-        ClientPlayNetworking.registerGlobalReceiver(ServerNetwork.CLIENT_GUN_PROPERTIES, (client, handler, buf, responseSender) -> handleGunPropertiesPacket(client, buf));
-        ClientPlayNetworking.registerGlobalReceiver(ServerNetwork.CLIENT_PAUSE_FILM, (client, handler, buf, responseSender) -> handlePauseFilmPacket(client, buf));
-        ClientPlayNetworking.registerGlobalReceiver(ServerNetwork.CLIENT_SELECTED_SLOT, (client, handler, buf, responseSender) -> handleSelectedSlotPacket(client, buf));
-        ClientPlayNetworking.registerGlobalReceiver(ServerNetwork.CLIENT_ANIMATION_STATE_MODEL_BLOCK_TRIGGER, (client, handler, buf, responseSender) -> handleAnimationStateModelBlockPacket(client, buf));
-        ClientPlayNetworking.registerGlobalReceiver(ServerNetwork.CLIENT_REFRESH_MODEL_BLOCKS, (client, handler, buf, responseSender) -> handleRefreshModelBlocksPacket(client, buf));
-        ClientPlayNetworking.registerGlobalReceiver(ServerNetwork.CLIENT_REQUEST_FILM_RESYNC, (client, handler, buf, responseSender) -> handleRequestFilmResync(client, buf));
-        ClientPlayNetworking.registerGlobalReceiver(ServerNetwork.CLIENT_RECENT_FILMS, (client, handler, buf, responseSender) -> handleRecentFilmsPacket(client, buf));
+        Network.registerListener(new PacketListener());
+        RECEIVERS.put(ServerNetwork.CLIENT_CLICKED_MODEL_BLOCK_PACKET, ClientNetwork::handleClientModelBlockPacket);
+        RECEIVERS.put(ServerNetwork.CLIENT_PLAYER_FORM_PACKET, ClientNetwork::handlePlayerFormPacket);
+        RECEIVERS.put(ServerNetwork.CLIENT_PLAY_FILM_PACKET, ClientNetwork::handlePlayFilmPacket);
+        RECEIVERS.put(ServerNetwork.CLIENT_MANAGER_DATA_PACKET, ClientNetwork::handleManagerDataPacket);
+        RECEIVERS.put(ServerNetwork.CLIENT_STOP_FILM_PACKET, ClientNetwork::handleStopFilmPacket);
+        RECEIVERS.put(ServerNetwork.CLIENT_HANDSHAKE, ClientNetwork::handleHandshakePacket);
+        RECEIVERS.put(ServerNetwork.CLIENT_RECORDED_ACTIONS, ClientNetwork::handleRecordedActionsPacket);
+        RECEIVERS.put(ServerNetwork.CLIENT_ANIMATION_STATE_TRIGGER, ClientNetwork::handleFormTriggerPacket);
+        RECEIVERS.put(ServerNetwork.CLIENT_CHEATS_PERMISSION, ClientNetwork::handleCheatsPermissionPacket);
+        RECEIVERS.put(ServerNetwork.CLIENT_SHARED_FORM, ClientNetwork::handleShareFormPacket);
+        RECEIVERS.put(ServerNetwork.CLIENT_ENTITY_FORM, ClientNetwork::handleEntityFormPacket);
+        RECEIVERS.put(ServerNetwork.CLIENT_ACTORS, ClientNetwork::handleActorsPacket);
+        RECEIVERS.put(ServerNetwork.CLIENT_GUN_PROPERTIES, ClientNetwork::handleGunPropertiesPacket);
+        RECEIVERS.put(ServerNetwork.CLIENT_PAUSE_FILM, ClientNetwork::handlePauseFilmPacket);
+        RECEIVERS.put(ServerNetwork.CLIENT_SELECTED_SLOT, ClientNetwork::handleSelectedSlotPacket);
+        RECEIVERS.put(ServerNetwork.CLIENT_ANIMATION_STATE_MODEL_BLOCK_TRIGGER, ClientNetwork::handleAnimationStateModelBlockPacket);
+        RECEIVERS.put(ServerNetwork.CLIENT_REFRESH_MODEL_BLOCKS, ClientNetwork::handleRefreshModelBlocksPacket);
+        RECEIVERS.put(ServerNetwork.CLIENT_REQUEST_FILM_RESYNC, ClientNetwork::handleRequestFilmResync);
+        RECEIVERS.put(ServerNetwork.CLIENT_RECENT_FILMS, ClientNetwork::handleRecentFilmsPacket);
     }
 
     /* Handlers */
 
-    private static void handleClientModelBlockPacket(MinecraftClient client, PacketByteBuf buf)
+    private static void handleClientModelBlockPacket(Minecraft client, PacketBuffer buf)
     {
         BlockPos pos = buf.readBlockPos();
 
-        client.execute(() ->
+        client.addScheduledTask(() ->
         {
-            BlockEntity entity = client.world.getBlockEntity(pos);
+            TileEntity entity = client.world.getTileEntity(pos);
 
             if (!(entity instanceof ModelBlockEntity))
             {
@@ -129,7 +137,7 @@ public class ClientNetwork
         });
     }
 
-    private static void handlePlayerFormPacket(MinecraftClient client, PacketByteBuf buf)
+    private static void handlePlayerFormPacket(Minecraft client, PacketBuffer buf)
     {
         crusher.receive(buf, (bytes, packetByteBuf) ->
         {
@@ -138,9 +146,9 @@ public class ClientNetwork
 
             final Form finalForm = form;
 
-            client.execute(() ->
+            client.addScheduledTask(() ->
             {
-                Entity entity = client.world.getEntityById(id);
+                Entity entity = client.world.getEntityByID(id);
                 Morph morph = Morph.getMorph(entity);
 
                 if (morph != null)
@@ -151,11 +159,11 @@ public class ClientNetwork
         });
     }
 
-    private static void handlePlayFilmPacket(MinecraftClient client, PacketByteBuf buf)
+    private static void handlePlayFilmPacket(Minecraft client, PacketBuffer buf)
     {
         crusher.receive(buf, (bytes, packetByteBuf) ->
         {
-            String filmId = packetByteBuf.readString();
+            String filmId = packetByteBuf.readString(32767);
             boolean withCamera = packetByteBuf.readBoolean();
 
             try
@@ -165,7 +173,7 @@ public class ClientNetwork
                 film.setId(filmId);
                 film.fromData(DataStorageUtils.readFromBytes(bytes));
 
-                client.execute(() -> Films.playFilm(film, withCamera));
+                client.addScheduledTask(() -> Films.playFilm(film, withCamera));
             }
             catch (Exception e)
             {
@@ -174,7 +182,7 @@ public class ClientNetwork
         });
     }
 
-    private static void handleManagerDataPacket(MinecraftClient client, PacketByteBuf buf)
+    private static void handleManagerDataPacket(Minecraft client, PacketBuffer buf)
     {
         crusher.receive(buf, (bytes, packetByteBuf) ->
         {
@@ -182,7 +190,7 @@ public class ClientNetwork
             RepositoryOperation op = RepositoryOperation.values()[packetByteBuf.readInt()];
             BaseType data = DataStorageUtils.readFromBytes(bytes);
 
-            client.execute(() ->
+            client.addScheduledTask(() ->
             {
                 Consumer<BaseType> callback = callbacks.remove(callbackId);
 
@@ -194,18 +202,18 @@ public class ClientNetwork
         });
     }
 
-    private static void handleStopFilmPacket(MinecraftClient client, PacketByteBuf buf)
+    private static void handleStopFilmPacket(Minecraft client, PacketBuffer buf)
     {
-        String filmId = buf.readString();
+        String filmId = buf.readString(32767);
 
-        client.execute(() -> Films.stopFilm(filmId));
+        client.addScheduledTask(() -> Films.stopFilm(filmId));
     }
 
-    private static void handleRequestFilmResync(MinecraftClient client, PacketByteBuf buf)
+    private static void handleRequestFilmResync(Minecraft client, PacketBuffer buf)
     {
-        String filmId = buf.readString();
+        String filmId = buf.readString(32767);
 
-        client.execute(() ->
+        client.addScheduledTask(() ->
         {
             UIFilmPanel panel = BBSModClient.getDashboard().getPanel(UIFilmPanel.class);
             Film film = panel == null ? null : panel.getData();
@@ -216,22 +224,22 @@ public class ClientNetwork
         });
     }
 
-    private static void handleHandshakePacket(MinecraftClient client, PacketByteBuf buf)
+    private static void handleHandshakePacket(Minecraft client, PacketBuffer buf)
     {
         isBBSModOnServer = true;
     }
 
-    private static void handleRecentFilmsPacket(MinecraftClient client, PacketByteBuf buf)
+    private static void handleRecentFilmsPacket(Minecraft client, PacketBuffer buf)
     {
         int count = buf.readInt();
         List<String> list = new ArrayList<>();
 
         for (int i = 0; i < count; i++)
         {
-            list.add(buf.readString());
+            list.add(buf.readString(32767));
         }
 
-        client.execute(() ->
+        client.addScheduledTask(() ->
         {
             recentFilms.clear();
             recentFilms.addAll(list);
@@ -251,36 +259,36 @@ public class ClientNetwork
         });
     }
 
-    private static void handleRecordedActionsPacket(MinecraftClient client, PacketByteBuf buf)
+    private static void handleRecordedActionsPacket(Minecraft client, PacketBuffer buf)
     {
         crusher.receive(buf, (bytes, packetByteBuf) ->
         {
-            String filmId = packetByteBuf.readString();
+            String filmId = packetByteBuf.readString(32767);
             int replayId = packetByteBuf.readInt();
             int tick = packetByteBuf.readInt();
             BaseType data = DataStorageUtils.readFromBytes(bytes);
 
-            client.execute(() ->
+            client.addScheduledTask(() ->
             {
                 BBSModClient.getDashboard().getPanels().getPanel(UIFilmPanel.class).receiveActions(filmId, replayId, tick, data);
             });
         });
     }
 
-    private static void handleFormTriggerPacket(MinecraftClient client, PacketByteBuf buf)
+    private static void handleFormTriggerPacket(Minecraft client, PacketBuffer buf)
     {
         int id = buf.readInt();
-        String triggerId = buf.readString();
+        String triggerId = buf.readString(32767);
         int type = buf.readInt();
 
-        client.execute(() ->
+        client.addScheduledTask(() ->
         {
             if (client.world == null)
             {
                 return;
             }
 
-            Entity entity = client.world.getEntityById(id);
+            Entity entity = client.world.getEntityByID(id);
             Morph morph = Morph.getMorph(entity);
 
             if (type == ServerNetwork.STATE_TRIGGER_MORPH && morph != null && morph.getForm() != null)
@@ -288,9 +296,9 @@ public class ClientNetwork
                 morph.getForm().playState(triggerId);
             }
 
-            if (entity instanceof LivingEntity livingEntity && (type == ServerNetwork.STATE_TRIGGER_MAIN_HAND_ITEM || type == ServerNetwork.STATE_TRIGGER_OFF_HAND_ITEM))
+            if (entity instanceof EntityLivingBase livingEntity && (type == ServerNetwork.STATE_TRIGGER_MAIN_HAND_ITEM || type == ServerNetwork.STATE_TRIGGER_OFF_HAND_ITEM))
             {
-                ItemStack stackInHand = livingEntity.getStackInHand(type == ServerNetwork.STATE_TRIGGER_MAIN_HAND_ITEM ? Hand.MAIN_HAND : Hand.OFF_HAND);
+                ItemStack stackInHand = livingEntity.getHeldItem(type == ServerNetwork.STATE_TRIGGER_MAIN_HAND_ITEM ? EnumHand.MAIN_HAND : EnumHand.OFF_HAND);
                 ModelProperties properties = BBSModClient.getItemStackProperties(stackInHand);
 
                 if (properties != null && properties.getForm() != null)
@@ -301,17 +309,17 @@ public class ClientNetwork
         });
     }
 
-    private static void handleCheatsPermissionPacket(MinecraftClient client, PacketByteBuf buf)
+    private static void handleCheatsPermissionPacket(Minecraft client, PacketBuffer buf)
     {
         boolean cheats = buf.readBoolean();
 
-        client.execute(() ->
+        client.addScheduledTask(() ->
         {
-            client.player.setClientPermissionLevel(cheats ? 4 : 0);
+            client.player.setPermissionLevel(cheats ? 4 : 0);
         });
     }
 
-    private static void handleShareFormPacket(MinecraftClient client, PacketByteBuf buf)
+    private static void handleShareFormPacket(Minecraft client, PacketBuffer buf)
     {
         crusher.receive(buf, (bytes, packetByteBuf) ->
         {
@@ -322,7 +330,7 @@ public class ClientNetwork
                 return;
             }
 
-            client.execute(() ->
+            client.addScheduledTask(() ->
             {
                 UIBaseMenu menu = UIScreen.getCurrentMenu();
                 UIDashboard dashboard = BBSModClient.getDashboard();
@@ -339,7 +347,7 @@ public class ClientNetwork
         });
     }
 
-    private static void handleEntityFormPacket(MinecraftClient client, PacketByteBuf buf)
+    private static void handleEntityFormPacket(Minecraft client, PacketBuffer buf)
     {
         crusher.receive(buf, (bytes, packetByteBuf) ->
         {
@@ -352,9 +360,9 @@ public class ClientNetwork
 
             int entityId = buf.readInt();
 
-            client.execute(() ->
+            client.addScheduledTask(() ->
             {
-                Entity entity = client.world.getEntityById(entityId);
+                Entity entity = client.world.getEntityByID(entityId);
 
                 if (entity instanceof IEntityFormProvider provider)
                 {
@@ -364,20 +372,20 @@ public class ClientNetwork
         });
     }
 
-    private static void handleActorsPacket(MinecraftClient client, PacketByteBuf buf)
+    private static void handleActorsPacket(Minecraft client, PacketBuffer buf)
     {
         Map<String, Integer> actors = new HashMap<>();
-        String filmId = buf.readString();
+        String filmId = buf.readString(32767);
 
         for (int i = 0, c = buf.readInt(); i < c; i++)
         {
-            String key = buf.readString();
+            String key = buf.readString(32767);
             int entityId = buf.readInt();
 
             actors.put(key, entityId);
         }
 
-        client.execute(() ->
+        client.addScheduledTask(() ->
         {
             UIDashboard dashboard = BBSModClient.getDashboard();
             UIFilmPanel panel = dashboard.getPanel(UIFilmPanel.class);
@@ -387,16 +395,16 @@ public class ClientNetwork
         });
     }
 
-    private static void handleGunPropertiesPacket(MinecraftClient client, PacketByteBuf buf)
+    private static void handleGunPropertiesPacket(Minecraft client, PacketBuffer buf)
     {
         GunProperties properties = new GunProperties();
         int entityId = buf.readInt();
 
         properties.fromNetwork(buf);
 
-        client.execute(() ->
+        client.addScheduledTask(() ->
         {
-            Entity entity = client.world.getEntityById(entityId);
+            Entity entity = client.world.getEntityByID(entityId);
 
             if (entity instanceof GunProjectileEntity projectile)
             {
@@ -406,34 +414,34 @@ public class ClientNetwork
         });
     }
 
-    private static void handlePauseFilmPacket(MinecraftClient client, PacketByteBuf buf)
+    private static void handlePauseFilmPacket(Minecraft client, PacketBuffer buf)
     {
-        String filmId = buf.readString();
+        String filmId = buf.readString(32767);
 
-        client.execute(() ->
+        client.addScheduledTask(() ->
         {
             Films.togglePauseFilm(filmId);
         });
     }
 
-    private static void handleSelectedSlotPacket(MinecraftClient client, PacketByteBuf buf)
+    private static void handleSelectedSlotPacket(Minecraft client, PacketBuffer buf)
     {
         int slot = buf.readInt();
 
-        client.execute(() ->
+        client.addScheduledTask(() ->
         {
-            client.player.getInventory().selectedSlot = slot;
+            client.player.inventory.currentItem = slot;
         });
     }
 
-    private static void handleAnimationStateModelBlockPacket(MinecraftClient client, PacketByteBuf buf)
+    private static void handleAnimationStateModelBlockPacket(Minecraft client, PacketBuffer buf)
     {
         BlockPos pos = buf.readBlockPos();
-        String state = buf.readString();
+        String state = buf.readString(32767);
 
-        client.execute(() ->
+        client.addScheduledTask(() ->
         {
-            BlockEntity blockEntity = client.world.getBlockEntity(pos);
+            TileEntity blockEntity = client.world.getTileEntity(pos);
 
             if (blockEntity instanceof ModelBlockEntity block)
             {
@@ -445,11 +453,11 @@ public class ClientNetwork
         });
     }
 
-    private static void handleRefreshModelBlocksPacket(MinecraftClient client, PacketByteBuf buf)
+    private static void handleRefreshModelBlocksPacket(Minecraft client, PacketBuffer buf)
     {
         int range = buf.readInt();
 
-        client.execute(() ->
+        client.addScheduledTask(() ->
         {
             for (ModelBlockEntity mb : BBSRendering.capturedModelBlocks)
             {
@@ -472,7 +480,7 @@ public class ClientNetwork
     
     public static void sendModelBlockForm(BlockPos pos, ModelBlockEntity modelBlock)
     {
-        crusher.send(MinecraftClient.getInstance().player, ServerNetwork.SERVER_MODEL_BLOCK_FORM_PACKET, modelBlock.getProperties().toData(), (packetByteBuf) ->
+        crusher.send(Minecraft.getMinecraft().player, ServerNetwork.SERVER_MODEL_BLOCK_FORM_PACKET, modelBlock.getProperties().toData(), (packetByteBuf) ->
         {
             packetByteBuf.writeBlockPos(pos);
         });
@@ -482,13 +490,13 @@ public class ClientNetwork
     {
         MapType mapType = FormUtils.toData(form);
 
-        crusher.send(MinecraftClient.getInstance().player, ServerNetwork.SERVER_PLAYER_FORM_PACKET, mapType == null ? new MapType() : mapType, (packetByteBuf) ->
+        crusher.send(Minecraft.getMinecraft().player, ServerNetwork.SERVER_PLAYER_FORM_PACKET, mapType == null ? new MapType() : mapType, (packetByteBuf) ->
         {});
     }
 
     public static void sendModelBlockTransforms(MapType data)
     {
-        crusher.send(MinecraftClient.getInstance().player, ServerNetwork.SERVER_MODEL_BLOCK_TRANSFORMS_PACKET, data, (packetByteBuf) ->
+        crusher.send(Minecraft.getMinecraft().player, ServerNetwork.SERVER_MODEL_BLOCK_TRANSFORMS_PACKET, data, (packetByteBuf) ->
         {});
     }
 
@@ -512,7 +520,7 @@ public class ClientNetwork
 
     public static void sendManagerData(int callbackId, RepositoryOperation op, BaseType data)
     {
-        crusher.send(MinecraftClient.getInstance().player, ServerNetwork.SERVER_MANAGER_DATA_PACKET, data, (packetByteBuf) ->
+        crusher.send(Minecraft.getMinecraft().player, ServerNetwork.SERVER_MANAGER_DATA_PACKET, data, (packetByteBuf) ->
         {
             packetByteBuf.writeInt(callbackId);
             packetByteBuf.writeInt(op.ordinal());
@@ -521,7 +529,7 @@ public class ClientNetwork
 
     public static void sendActionRecording(String filmId, int replayId, int tick, int countdown, boolean state)
     {
-        PacketByteBuf buf = PacketByteBufs.create();
+        PacketBuffer buf = Network.createBuffer();
 
         buf.writeString(filmId);
         buf.writeInt(replayId);
@@ -529,33 +537,33 @@ public class ClientNetwork
         buf.writeInt(countdown);
         buf.writeBoolean(state);
 
-        ClientPlayNetworking.send(ServerNetwork.SERVER_ACTION_RECORDING, buf);
+        Network.sendToServer(ServerNetwork.SERVER_ACTION_RECORDING, buf);
     }
 
     public static void sendToggleFilm(String filmId, boolean withCamera)
     {
-        PacketByteBuf buf = PacketByteBufs.create();
+        PacketBuffer buf = Network.createBuffer();
 
         buf.writeString(filmId);
         buf.writeBoolean(withCamera);
 
-        ClientPlayNetworking.send(ServerNetwork.SERVER_TOGGLE_FILM, buf);
+        Network.sendToServer(ServerNetwork.SERVER_TOGGLE_FILM, buf);
     }
 
     public static void sendActionState(String filmId, ActionState state, int tick)
     {
-        PacketByteBuf buf = PacketByteBufs.create();
+        PacketBuffer buf = Network.createBuffer();
 
         buf.writeString(filmId);
         buf.writeByte(state.ordinal());
         buf.writeInt(tick);
 
-        ClientPlayNetworking.send(ServerNetwork.SERVER_ACTION_CONTROL, buf);
+        Network.sendToServer(ServerNetwork.SERVER_ACTION_CONTROL, buf);
     }
 
     public static void sendSyncData(String filmId, BaseValue data)
     {
-        crusher.send(MinecraftClient.getInstance().player, ServerNetwork.SERVER_FILM_DATA_SYNC, data.toData(), (packetByteBuf) ->
+        crusher.send(Minecraft.getMinecraft().player, ServerNetwork.SERVER_FILM_DATA_SYNC, data.toData(), (packetByteBuf) ->
         {
             DataPath path = data.getPath();
 
@@ -569,14 +577,14 @@ public class ClientNetwork
         });
     }
 
-    public static void sendTeleport(PlayerEntity entity, double x, double y, double z)
+    public static void sendTeleport(EntityPlayer entity, double x, double y, double z)
     {
-        sendTeleport(x, y, z, entity.getHeadYaw(), entity.getHeadYaw(), entity.getPitch());
+        sendTeleport(x, y, z, entity.getRotationYawHead(), entity.getRotationYawHead(), entity.rotationPitch);
     }
 
     public static void sendTeleport(double x, double y, double z, float yaw, float bodyYaw, float pitch)
     {
-        PacketByteBuf buf = PacketByteBufs.create();
+        PacketBuffer buf = Network.createBuffer();
 
         buf.writeDouble(x);
         buf.writeDouble(y);
@@ -585,50 +593,50 @@ public class ClientNetwork
         buf.writeFloat(bodyYaw);
         buf.writeFloat(pitch);
 
-        ClientPlayNetworking.send(ServerNetwork.SERVER_PLAYER_TP, buf);
+        Network.sendToServer(ServerNetwork.SERVER_PLAYER_TP, buf);
     }
 
     public static void sendFormTrigger(String triggerId, int type)
     {
-        PacketByteBuf buf = PacketByteBufs.create();
+        PacketBuffer buf = Network.createBuffer();
 
         buf.writeString(triggerId);
         buf.writeInt(type);
 
-        ClientPlayNetworking.send(ServerNetwork.SERVER_ANIMATION_STATE_TRIGGER, buf);
+        Network.sendToServer(ServerNetwork.SERVER_ANIMATION_STATE_TRIGGER, buf);
     }
 
     public static void sendSharedForm(Form form, UUID uuid)
     {
         MapType mapType = FormUtils.toData(form);
 
-        crusher.send(MinecraftClient.getInstance().player, ServerNetwork.SERVER_SHARED_FORM, mapType == null ? new MapType() : mapType, (packetByteBuf) ->
+        crusher.send(Minecraft.getMinecraft().player, ServerNetwork.SERVER_SHARED_FORM, mapType == null ? new MapType() : mapType, (packetByteBuf) ->
         {
-            packetByteBuf.writeUuid(uuid);
+            packetByteBuf.writeUniqueId(uuid);
         });
     }
 
     public static void sendZoom(boolean zoom)
     {
-        PacketByteBuf buf = PacketByteBufs.create();
+        PacketBuffer buf = Network.createBuffer();
 
         buf.writeBoolean(zoom);
 
-        ClientPlayNetworking.send(ServerNetwork.SERVER_ZOOM, buf);
+        Network.sendToServer(ServerNetwork.SERVER_ZOOM, buf);
     }
 
     public static void sendPauseFilm(String filmId)
     {
-        PacketByteBuf buf = PacketByteBufs.create();
+        PacketBuffer buf = Network.createBuffer();
 
         buf.writeString(filmId);
 
-        ClientPlayNetworking.send(ServerNetwork.SERVER_PAUSE_FILM, buf);
+        Network.sendToServer(ServerNetwork.SERVER_PAUSE_FILM, buf);
     }
 
     public static void sendApplyFilmPlayerSettingsToPlayer(Film film)
     {
-        PacketByteBuf buf = PacketByteBufs.create();
+        PacketBuffer buf = Network.createBuffer();
 
         buf.writeFloat(film.hp.get());
         buf.writeFloat(film.hunger.get());
@@ -640,6 +648,37 @@ public class ClientNetwork
         buf.writeInt(invBytes.length);
         buf.writeBytes(invBytes);
 
-        ClientPlayNetworking.send(ServerNetwork.SERVER_APPLY_FILM_PLAYER_SETTINGS, buf);
+        Network.sendToServer(ServerNetwork.SERVER_APPLY_FILM_PLAYER_SETTINGS, buf);
+    }
+    public static class PacketListener
+    {
+        @SubscribeEvent
+        public void onPacket(FMLNetworkEvent.ClientCustomPacketEvent event)
+        {
+            Minecraft client = Minecraft.getMinecraft();
+            PacketBuffer buffer = new PacketBuffer(event.getPacket().payload().copy());
+
+            client.addScheduledTask(() ->
+            {
+                try
+                {
+                    ResourceLocation id = new ResourceLocation(buffer.readString(256));
+                    BiConsumer<Minecraft, PacketBuffer> receiver = RECEIVERS.get(id);
+
+                    if (receiver != null)
+                    {
+                        receiver.accept(client, buffer);
+                    }
+                }
+                catch (RuntimeException e)
+                {
+                    e.printStackTrace();
+                }
+                finally
+                {
+                    buffer.release();
+                }
+            });
+        }
     }
 }

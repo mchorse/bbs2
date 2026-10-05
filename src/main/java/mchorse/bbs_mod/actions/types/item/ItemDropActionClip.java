@@ -8,8 +8,8 @@ import mchorse.bbs_mod.settings.values.numeric.ValueBoolean;
 import mchorse.bbs_mod.settings.values.numeric.ValueDouble;
 import mchorse.bbs_mod.settings.values.numeric.ValueFloat;
 import mchorse.bbs_mod.utils.clips.Clip;
-import net.minecraft.entity.ItemEntity;
-import net.minecraft.entity.LivingEntity;
+import net.minecraft.entity.item.EntityItem;
+import net.minecraft.entity.EntityLivingBase;
 
 public class ItemDropActionClip extends ItemActionClip
 {
@@ -47,22 +47,22 @@ public class ItemDropActionClip extends ItemActionClip
     }
 
     @Override
-    public void applyAction(LivingEntity actor, SuperFakePlayer player, Film film, Replay replay, int tick)
+    public void applyAction(EntityLivingBase actor, SuperFakePlayer player, Film film, Replay replay, int tick)
     {
         this.applyPositionRotation(player, film, replay, tick);
 
         Point offset = film == null ? Point.ZERO : film.relativeCoordinates.get();
-        double x = this.relative.get() ? this.posX.get() + player.getPos().x : this.posX.get() + offset.x;
-        double y = this.relative.get() ? this.posY.get() + player.getPos().y : this.posY.get() + offset.y;
-        double z = this.relative.get() ? this.posZ.get() + player.getPos().z : this.posZ.get() + offset.z;
-        ItemEntity entity = new ItemEntity(
-            player.getServerWorld(),
-            x, y, z, this.itemStack.get().copy(),
-            this.velocityX.get(), this.velocityY.get(), this.velocityZ.get()
-        );
+        double x = this.relative.get() ? this.posX.get() + player.getPositionVector().x : this.posX.get() + offset.x;
+        double y = this.relative.get() ? this.posY.get() + player.getPositionVector().y : this.posY.get() + offset.y;
+        double z = this.relative.get() ? this.posZ.get() + player.getPositionVector().z : this.posZ.get() + offset.z;
+        EntityItem entity = new EntityItem(player.getServerWorld(), x, y, z, this.itemStack.get().copy());
 
-        entity.setToDefaultPickupDelay();
-        player.getWorld().spawnEntity(entity);
+        entity.motionX = this.velocityX.get();
+        entity.motionY = this.velocityY.get();
+        entity.motionZ = this.velocityZ.get();
+
+        entity.setDefaultPickupDelay();
+        player.getEntityWorld().spawnEntity(entity);
     }
 
     @Override

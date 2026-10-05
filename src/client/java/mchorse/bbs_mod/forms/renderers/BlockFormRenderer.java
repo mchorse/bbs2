@@ -1,20 +1,26 @@
 package mchorse.bbs_mod.forms.renderers;
 
-import com.mojang.blaze3d.systems.RenderSystem;
+import mchorse.bbs_mod.graphics.RenderSystem;
+import mchorse.bbs_mod.graphics.LegacyRenderUtils;
 import mchorse.bbs_mod.client.BBSRendering;
 import mchorse.bbs_mod.client.BBSShaders;
 import mchorse.bbs_mod.forms.CustomVertexConsumerProvider;
 import mchorse.bbs_mod.forms.FormUtilsClient;
 import mchorse.bbs_mod.forms.forms.BlockForm;
+import mchorse.bbs_mod.forms.structure.BlockMeshBuilder;
 import mchorse.bbs_mod.forms.renderers.utils.FormColorBlend;
+import mchorse.bbs_mod.graphics.LegacyRenderState;
+import mchorse.bbs_mod.graphics.RenderLayer;
+import mchorse.bbs_mod.graphics.RenderStates;
 import mchorse.bbs_mod.ui.framework.UIContext;
 import mchorse.bbs_mod.utils.MatrixStackUtils;
 import mchorse.bbs_mod.utils.colors.Color;
 import mchorse.bbs_mod.utils.joml.Vectors;
-import net.minecraft.client.MinecraftClient;
-import net.minecraft.client.render.LightmapTextureManager;
-import net.minecraft.client.render.OverlayTexture;
-import net.minecraft.client.util.math.MatrixStack;
+import net.minecraft.block.state.IBlockState;
+import net.minecraft.client.renderer.GlStateManager;
+import net.minecraft.util.EnumBlockRenderType;
+import mchorse.bbs_mod.graphics.LightmapTextureManager;
+import mchorse.bbs_mod.graphics.MatrixStack;
 import org.joml.Matrix4f;
 
 public class BlockFormRenderer extends FormRenderer<BlockForm>
@@ -49,12 +55,36 @@ public class BlockFormRenderer extends FormRenderer<BlockForm>
 
         consumers.setSubstitute(BBSRendering.getColorConsumer(set));
         consumers.setUI(true);
-        MinecraftClient.getInstance().getBlockRenderManager().renderBlockAsEntity(this.form.blockState.get(), matrices, consumers, LightmapTextureManager.MAX_BLOCK_LIGHT_COORDINATE, OverlayTexture.DEFAULT_UV);
-        consumers.draw();
+        this.renderBlock(matrices, consumers, LightmapTextureManager.MAX_LIGHT_COORDINATE);
         consumers.setUI(false);
         consumers.setSubstitute(null);
 
         matrices.pop();
+    }
+
+    private void renderBlock(MatrixStack matrices, CustomVertexConsumerProvider consumers, int light)
+    {
+        try (LegacyRenderState state = new LegacyRenderState())
+        {
+            RenderSystem.enableDepthTest();
+            RenderSystem.depthMask(true);
+            RenderStates.depthLequal();
+            RenderSystem.enableCull();
+            GlStateManager.cullFace(GlStateManager.CullFace.BACK);
+
+            IBlockState blockState = this.form.blockState.get();
+
+            if (blockState.getRenderType() == EnumBlockRenderType.MODEL)
+            {
+                BlockMeshBuilder.emitModel(blockState, matrices, consumers.getBuffer(RenderLayer.getTranslucent()), light);
+            }
+            else
+            {
+                LegacyRenderUtils.renderBlock(blockState, matrices, light);
+            }
+
+            consumers.draw();
+        }
     }
 
     @Override
@@ -78,8 +108,8 @@ public class BlockFormRenderer extends FormRenderer<BlockForm>
         {
             CustomVertexConsumerProvider.hijackVertexFormat((layer) ->
             {
-                this.setupTarget(context, BBSShaders.getPickerModelsProgram());
-                RenderSystem.setShader(BBSShaders::getPickerModelsProgram);
+                this.setupTarget(context, BBSShaders.getPickerBlockProgram());
+                RenderSystem.setShader(BBSShaders::getPickerBlockProgram);
             });
 
             light = 0;
@@ -93,8 +123,7 @@ public class BlockFormRenderer extends FormRenderer<BlockForm>
         FormColorBlend.blend(color, this.form.color.get(), this.form.additiveColor.get());
 
         consumers.setSubstitute(BBSRendering.getColorConsumer(color));
-        MinecraftClient.getInstance().getBlockRenderManager().renderBlockAsEntity(this.form.blockState.get(), context.stack, consumers, light, context.overlay);
-        consumers.draw();
+        this.renderBlock(context.stack, consumers, light);
         consumers.setSubstitute(null);
 
         CustomVertexConsumerProvider.clearRunnables();

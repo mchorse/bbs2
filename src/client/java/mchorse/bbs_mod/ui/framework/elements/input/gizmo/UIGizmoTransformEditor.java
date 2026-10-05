@@ -1,5 +1,8 @@
 package mchorse.bbs_mod.ui.framework.elements.input.gizmo;
 
+import org.lwjgl.input.Mouse;
+import mchorse.bbs_mod.graphics.window.GameWindow;
+
 import mchorse.bbs_mod.BBSColors;
 import mchorse.bbs_mod.BBSSettings;
 import mchorse.bbs_mod.graphics.window.Window;
@@ -32,10 +35,10 @@ import mchorse.bbs_mod.utils.MathUtils;
 import mchorse.bbs_mod.utils.Timer;
 import mchorse.bbs_mod.utils.colors.Colors;
 import mchorse.bbs_mod.utils.pose.Transform;
-import net.minecraft.client.MinecraftClient;
+import net.minecraft.client.Minecraft;
 import org.joml.Matrix3f;
 import org.joml.Vector3f;
-import org.lwjgl.glfw.GLFW;
+import mchorse.bbs_mod.graphics.window.Input;
 
 import java.util.Locale;
 import java.util.function.Supplier;
@@ -909,9 +912,9 @@ public class UIGizmoTransformEditor extends UIElement implements GizmoContext
 
         int key = context.getKeyCode();
         if (this.session.mode == 2 && this.isSphereRotate() && this.numeric.isActive()
-            && (key == GLFW.GLFW_KEY_X || key == GLFW.GLFW_KEY_Y))
+            && (key == Input.KEY_X || key == Input.KEY_Y))
         {
-            this.session.trackballAxis = key == GLFW.GLFW_KEY_Y ? Axis.Y : Axis.X;
+            this.session.trackballAxis = key == Input.KEY_Y ? Axis.Y : Axis.X;
             this.applyNumericInput();
 
             return true;
@@ -1173,13 +1176,13 @@ public class UIGizmoTransformEditor extends UIElement implements GizmoContext
     {
         if (this.session.editing)
         {
-            if (context.isPressed(GLFW.GLFW_KEY_ENTER))
+            if (context.isPressed(Input.KEY_ENTER))
             {
                 this.acceptChanges();
 
                 return true;
             }
-            else if (context.isPressed(GLFW.GLFW_KEY_ESCAPE))
+            else if (context.isPressed(Input.KEY_ESCAPE))
             {
                 this.rejectChanges();
 
@@ -1294,10 +1297,10 @@ public class UIGizmoTransformEditor extends UIElement implements GizmoContext
              *
              * It gets updated outside the window only when one of mouse buttons is
              * being held! */
-            GLFW.glfwGetCursorPos(Window.getWindow(), CURSOR_X, CURSOR_Y);
+            Input.getCursorPos(CURSOR_X, CURSOR_Y);
 
-            MinecraftClient mc = MinecraftClient.getInstance();
-            int w = mc.getWindow().getWidth();
+            Minecraft mc = Minecraft.getMinecraft();
+            int w = GameWindow.get().getWidth();
 
             double rawX = CURSOR_X[0];
             double fx = Math.ceil(w / (double) context.menu.width);
@@ -1308,7 +1311,7 @@ public class UIGizmoTransformEditor extends UIElement implements GizmoContext
 
             if (rawX <= border)
             {
-                Window.moveCursor(w - borderPadding, (int) mc.mouse.getY());
+                Window.moveCursor(w - borderPadding, (int) (mc.displayHeight - Mouse.getY() - 1));
 
                 this.session.lastX = context.menu.width - (int) (borderPadding / fx);
                 this.checker.mark();
@@ -1318,7 +1321,7 @@ public class UIGizmoTransformEditor extends UIElement implements GizmoContext
             }
             else if (rawX >= w - border)
             {
-                Window.moveCursor(borderPadding, (int) mc.mouse.getY());
+                Window.moveCursor(borderPadding, (int) (mc.displayHeight - Mouse.getY() - 1));
 
                 this.session.lastX = (int) (borderPadding / fx);
                 this.checker.mark();

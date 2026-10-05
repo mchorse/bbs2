@@ -1,6 +1,6 @@
 package mchorse.bbs_mod.ui.dashboard;
 
-import com.mojang.blaze3d.systems.RenderSystem;
+import mchorse.bbs_mod.graphics.RenderSystem;
 import mchorse.bbs_mod.BBSMod;
 import mchorse.bbs_mod.BBSModClient;
 import mchorse.bbs_mod.BBSSettings;
@@ -43,10 +43,9 @@ import mchorse.bbs_mod.ui.utils.icons.Icons;
 import mchorse.bbs_mod.utils.Direction;
 import mchorse.bbs_mod.utils.MathUtils;
 import mchorse.bbs_mod.utils.colors.Colors;
-import net.fabricmc.fabric.api.client.rendering.v1.WorldRenderContext;
-import net.fabricmc.loader.api.FabricLoader;
-import net.minecraft.client.MinecraftClient;
-import net.minecraft.client.option.Perspective;
+import mchorse.bbs_mod.client.WorldRenderContext;
+import net.minecraftforge.fml.relauncher.FMLLaunchHandler;
+import net.minecraft.client.Minecraft;
 import net.minecraft.entity.Entity;
 import net.minecraft.util.math.Vec3d;
 
@@ -66,7 +65,7 @@ public class UIDashboard extends UIBaseMenu
     public final OrbitCameraController camera = new OrbitCameraController(this.orbit, 5);
 
     private UISettingsOverlayPanel settingsPanel;
-    private Perspective lastPerspective = Perspective.FIRST_PERSON;
+    private int lastPerspective = 0;
 
     public UIDashboard()
     {
@@ -171,13 +170,13 @@ public class UIDashboard extends UIBaseMenu
 
     public void copyCurrentEntityCamera()
     {
-        Entity cameraEntity = MinecraftClient.getInstance().getCameraEntity();
-        Vec3d eyePos = cameraEntity.getEyePos();
+        Entity cameraEntity = Minecraft.getMinecraft().getRenderViewEntity();
+        Vec3d eyePos = cameraEntity.getPositionEyes(1F);
         Camera camera = new Camera();
 
-        camera.position.set(eyePos.getX(), eyePos.getY(), eyePos.getZ());
-        camera.rotation.set(MathUtils.toRad(cameraEntity.getPitch()), MathUtils.toRad(cameraEntity.getHeadYaw() - 180), 0);
-        camera.fov = MathUtils.toRad(MinecraftClient.getInstance().options.getFov().getValue().floatValue());
+        camera.position.set(eyePos.x, eyePos.y, eyePos.z);
+        camera.rotation.set(MathUtils.toRad(cameraEntity.rotationPitch), MathUtils.toRad(cameraEntity.getRotationYawHead() - 180), 0);
+        camera.fov = MathUtils.toRad(Minecraft.getMinecraft().gameSettings.fovSetting);
 
         this.orbit.setup(camera);
         this.camera.setup(BBSModClient.getCameraController().camera, 0F);
@@ -243,9 +242,9 @@ public class UIDashboard extends UIBaseMenu
     {
         super.onOpen(oldMenu);
 
-        this.lastPerspective = MinecraftClient.getInstance().options.getPerspective();
+        this.lastPerspective = Minecraft.getMinecraft().gameSettings.thirdPersonView;
 
-        MinecraftClient.getInstance().options.setPerspective(Perspective.FIRST_PERSON);
+        Minecraft.getMinecraft().gameSettings.thirdPersonView = 0;
 
         if (oldMenu != this)
         {
@@ -274,7 +273,7 @@ public class UIDashboard extends UIBaseMenu
         this.orbit.reset();
         BBSModClient.getCameraController().remove(this.camera);
 
-        MinecraftClient.getInstance().options.setPerspective(this.lastPerspective);
+        Minecraft.getMinecraft().gameSettings.thirdPersonView = this.lastPerspective;
     }
 
     @Override
@@ -314,7 +313,7 @@ public class UIDashboard extends UIBaseMenu
         this.panels.registerPanel(textures, UIKeys.TEXTURES_TOOLTIP, Icons.MATERIAL);
         this.panels.registerPanel(audio, UIKeys.AUDIO_TITLE, Icons.SOUND);
 
-        if (FabricLoader.getInstance().isDevelopmentEnvironment())
+        if (FMLLaunchHandler.isDeobfuscatedEnvironment())
         {
             this.panels.registerPanel(new UIDebugPanel(this), IKey.constant("Dev tools"), Icons.WRENCH);
         }

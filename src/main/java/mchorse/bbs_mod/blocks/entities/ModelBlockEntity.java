@@ -1,6 +1,5 @@
 package mchorse.bbs_mod.blocks.entities;
 
-import mchorse.bbs_mod.BBSMod;
 import mchorse.bbs_mod.data.DataStorageUtils;
 import mchorse.bbs_mod.data.types.BaseType;
 import mchorse.bbs_mod.data.types.MapType;
@@ -8,18 +7,18 @@ import mchorse.bbs_mod.events.ModelBlockEntityUpdateCallback;
 import mchorse.bbs_mod.forms.entities.IEntity;
 import mchorse.bbs_mod.forms.entities.StubEntity;
 import mchorse.bbs_mod.forms.forms.Form;
-import net.minecraft.block.Block;
-import net.minecraft.block.BlockState;
-import net.minecraft.block.entity.BlockEntity;
-import net.minecraft.nbt.NbtCompound;
-import net.minecraft.network.listener.ClientPlayPacketListener;
-import net.minecraft.network.packet.Packet;
-import net.minecraft.network.packet.s2c.play.BlockEntityUpdateS2CPacket;
+import net.minecraft.util.math.AxisAlignedBB;
+import net.minecraft.block.state.IBlockState;
+import net.minecraft.tileentity.TileEntity;
+import net.minecraft.nbt.NBTTagCompound;
+import net.minecraft.util.ITickable;
+import net.minecraft.network.NetworkManager;
+import net.minecraft.network.play.server.SPacketUpdateTileEntity;
 import net.minecraft.util.math.BlockPos;
 import net.minecraft.world.World;
-import org.jetbrains.annotations.Nullable;
+import javax.annotation.Nullable;
 
-public class ModelBlockEntity extends BlockEntity
+public class ModelBlockEntity extends TileEntity implements ITickable
 {
     private ModelProperties properties = new ModelProperties();
     private IEntity entity = new StubEntity();
@@ -27,9 +26,21 @@ public class ModelBlockEntity extends BlockEntity
     private float lastYaw = Float.NaN;
     private float currentYaw = Float.NaN;
 
-    public ModelBlockEntity(BlockPos pos, BlockState state)
+    public ModelBlockEntity()
+    {}
+
+    public ModelBlockEntity(BlockPos pos, IBlockState state)
     {
-        super(BBSMod.MODEL_BLOCK_ENTITY, pos, state);
+        this.setPos(pos);
+    }
+
+    @Override
+    public void update()
+    {
+        if (this.world != null && this.world.isRemote)
+        {
+            this.tick(this.world, this.pos, this.world.getBlockState(this.pos));
+        }
     }
 
     public String getName()
@@ -93,7 +104,7 @@ public class ModelBlockEntity extends BlockEntity
         this.currentYaw = currentYaw;
     }
 
-    public void tick(World world, BlockPos pos, BlockState state)
+    public void tick(World world, BlockPos pos, IBlockState state)
     {
         ModelBlockEntityUpdateCallback.EVENT.invoker().update(this);
 
@@ -104,31 +115,33 @@ public class ModelBlockEntity extends BlockEntity
 
     @Nullable
     @Override
-    public Packet<ClientPlayPacketListener> toUpdatePacket()
+    public SPacketUpdateTileEntity getUpdatePacket()
     {
-        return BlockEntityUpdateS2CPacket.create(this);
+        return new SPacketUpdateTileEntity(this.pos, 0, this.getUpdateTag());
     }
 
     @Override
-    public NbtCompound toInitialChunkDataNbt()
+    public NBTTagCompound getUpdateTag()
     {
-        return createNbt();
+        return this.writeToNBT(new NBTTagCompound());
     }
 
     @Override
-    protected void writeNbt(NbtCompound nbt)
+    public NBTTagCompound writeToNBT(NBTTagCompound nbt)
     {
-        super.writeNbt(nbt);
+        super.writeToNBT(nbt);
 
         MapType data = this.properties.toData();
 
         DataStorageUtils.writeToNbtCompound(nbt, "Properties", data);
+
+        return nbt;
     }
 
     @Override
-    public void readNbt(NbtCompound nbt)
+    public void readFromNBT(NBTTagCompound nbt)
     {
-        super.readNbt(nbt);
+        super.readFromNBT(nbt);
 
         BaseType baseType = DataStorageUtils.readFromNbtCompound(nbt, "Properties");
 
@@ -138,14 +151,32 @@ public class ModelBlockEntity extends BlockEntity
         }
     }
 
+    @Override
+    public void onDataPacket(NetworkManager network, SPacketUpdateTileEntity packet)
+    {
+        this.readFromNBT(packet.getNbtCompound());
+    }
+
+    @Override
+    public double getMaxRenderDistanceSquared()
+    {
+        return 65536D;
+    }
+
+    @Override
+    public AxisAlignedBB getRenderBoundingBox()
+    {
+        return INFINITE_EXTENT_AABB;
+    }
+
     public void updateForm(MapType data, World world)
     {
         this.properties.fromData(data);
 
         BlockPos pos = this.getPos();
-        BlockState blockState = world.getBlockState(pos);
+        IBlockState blockState = world.getBlockState(pos);
 
-        world.updateListeners(pos, blockState, blockState, Block.NOTIFY_LISTENERS);
-        world.markDirty(pos);
+        world.notifyBlockUpdate(pos, blockState, blockState, 3);
+        this.markDirty();
     }
 }

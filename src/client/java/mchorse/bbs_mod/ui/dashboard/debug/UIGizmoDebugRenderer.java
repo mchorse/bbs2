@@ -1,6 +1,7 @@
 package mchorse.bbs_mod.ui.dashboard.debug;
 
-import com.mojang.blaze3d.systems.RenderSystem;
+import mchorse.bbs_mod.graphics.RenderSystem;
+import mchorse.bbs_mod.graphics.LegacyRenderUtils;
 import mchorse.bbs_mod.BBSSettings;
 import mchorse.bbs_mod.client.BBSShaders;
 import mchorse.bbs_mod.forms.CustomVertexConsumerProvider;
@@ -23,14 +24,14 @@ import mchorse.bbs_mod.utils.MatrixStackUtils;
 import mchorse.bbs_mod.utils.Pair;
 import mchorse.bbs_mod.utils.colors.Colors;
 import mchorse.bbs_mod.utils.pose.Transform;
-import net.minecraft.block.BlockState;
-import net.minecraft.block.Blocks;
-import net.minecraft.client.MinecraftClient;
-import net.minecraft.client.gl.GlUniform;
-import net.minecraft.client.gl.ShaderProgram;
-import net.minecraft.client.render.LightmapTextureManager;
-import net.minecraft.client.render.OverlayTexture;
-import net.minecraft.client.util.math.MatrixStack;
+import net.minecraft.block.state.IBlockState;
+import net.minecraft.init.Blocks;
+import net.minecraft.client.Minecraft;
+import mchorse.bbs_mod.graphics.shaders.Uniform;
+import mchorse.bbs_mod.graphics.shaders.ShaderProgram;
+import mchorse.bbs_mod.graphics.LightmapTextureManager;
+import mchorse.bbs_mod.graphics.OverlayTexture;
+import mchorse.bbs_mod.graphics.MatrixStack;
 import org.joml.Matrix4f;
 import org.joml.Vector3f;
 
@@ -49,9 +50,9 @@ import java.util.function.IntConsumer;
  */
 public class UIGizmoDebugRenderer extends UIModelRenderer implements GizmoViewport
 {
-    private static final BlockState[] BLOCK_STATES = {
-        Blocks.GRASS_BLOCK.getDefaultState(),
-        Blocks.OAK_LOG.getDefaultState()
+    private static final IBlockState[] BLOCK_STATES = {
+        Blocks.GRASS.getDefaultState(),
+        Blocks.LOG.getDefaultState()
     };
 
     private final UIPropTransform transformEditor;
@@ -241,7 +242,7 @@ public class UIGizmoDebugRenderer extends UIModelRenderer implements GizmoViewpo
         return BBSSettings.gizmos.get() && !UIBaseMenu.isHideGizmoHeld();
     }
 
-    private void renderBlock(MatrixStack stack, BlockState state, boolean picking, int pickIndex)
+    private void renderBlock(MatrixStack stack, IBlockState state, boolean picking, int pickIndex)
     {
         CustomVertexConsumerProvider consumers = FormUtilsClient.getProvider();
 
@@ -253,7 +254,7 @@ public class UIGizmoDebugRenderer extends UIModelRenderer implements GizmoViewpo
             CustomVertexConsumerProvider.hijackVertexFormat((layer) ->
             {
                 ShaderProgram program = BBSShaders.getPickerModelsProgram();
-                GlUniform target = program.getUniform("Target");
+                Uniform target = program.getUniform("Target");
 
                 if (target != null)
                 {
@@ -265,13 +266,7 @@ public class UIGizmoDebugRenderer extends UIModelRenderer implements GizmoViewpo
         }
 
         consumers.setUI(true);
-        MinecraftClient.getInstance().getBlockRenderManager().renderBlockAsEntity(
-            state,
-            stack,
-            consumers,
-            picking ? 0 : LightmapTextureManager.MAX_BLOCK_LIGHT_COORDINATE,
-            OverlayTexture.DEFAULT_UV
-        );
+        LegacyRenderUtils.renderBlock(state, stack, picking ? 0 : LightmapTextureManager.MAX_BLOCK_LIGHT_COORDINATE);
         consumers.draw();
         consumers.setUI(false);
 
@@ -328,7 +323,7 @@ public class UIGizmoDebugRenderer extends UIModelRenderer implements GizmoViewpo
         this.stencil.pickGUI(context, this.area);
         this.stencil.unbind(this.stencilMap);
 
-        MinecraftClient.getInstance().getFramebuffer().beginWrite(true);
+        Minecraft.getMinecraft().getFramebuffer().bindFramebuffer(true);
     }
 
     @Override
@@ -357,14 +352,14 @@ public class UIGizmoDebugRenderer extends UIModelRenderer implements GizmoViewpo
         int h = texture.height;
 
         ShaderProgram previewProgram = BBSShaders.getPickerPreviewProgram();
-        GlUniform target = previewProgram.getUniform("Target");
+        Uniform target = previewProgram.getUniform("Target");
 
         if (target != null)
         {
             target.set(index);
         }
 
-        GlUniform highlight = previewProgram.getUniform("HighlightColor");
+        Uniform highlight = previewProgram.getUniform("HighlightColor");
 
         if (highlight != null)
         {

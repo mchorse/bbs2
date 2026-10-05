@@ -1,6 +1,7 @@
 package mchorse.bbs_mod.ui.film;
 
-import com.mojang.blaze3d.systems.RenderSystem;
+import mchorse.bbs_mod.client.WorldCamera;
+import mchorse.bbs_mod.graphics.RenderSystem;
 import mchorse.bbs_mod.BBSColors;
 import mchorse.bbs_mod.BBSMod;
 import mchorse.bbs_mod.BBSModClient;
@@ -65,9 +66,9 @@ import mchorse.bbs_mod.utils.clips.Clips;
 import mchorse.bbs_mod.utils.colors.Colors;
 import mchorse.bbs_mod.utils.joml.Vectors;
 import mchorse.bbs_mod.utils.keyframes.KeyframeChannel;
-import net.fabricmc.fabric.api.client.rendering.v1.WorldRenderContext;
-import net.minecraft.client.MinecraftClient;
-import net.minecraft.client.network.ClientPlayerEntity;
+import mchorse.bbs_mod.client.WorldRenderContext;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.entity.EntityPlayerSP;
 import net.minecraft.util.math.Vec3d;
 import org.joml.Matrix4f;
 import org.joml.Vector2i;
@@ -918,20 +919,20 @@ public class UIFilmPanel extends UIDataDashboardPanel<Film> implements IFlightSu
 
         MovementClip clip = new MovementClip();
         Camera camera = new Camera();
-        MinecraftClient mc = MinecraftClient.getInstance();
+        Minecraft mc = Minecraft.getMinecraft();
 
         /* New films get their relative coordinates seeded with the player's rounded
          * position, so all of the film's data is stored relative to where it was shot */
         if (mc.player != null)
         {
             data.relativeCoordinates.set(
-                Math.round(mc.player.getX()),
-                Math.round(mc.player.getY()),
-                Math.round(mc.player.getZ())
+                Math.round(mc.player.posX),
+                Math.round(mc.player.posY),
+                Math.round(mc.player.posZ)
             );
         }
 
-        camera.set(mc.player, MathUtils.toRad(mc.options.getFov().getValue()));
+        camera.set(mc.player, MathUtils.toRad(mc.gameSettings.fovSetting));
 
         clip.layer.set(8);
         clip.duration.set(BBSSettings.getDefaultDuration() * 10);
@@ -1275,7 +1276,7 @@ public class UIFilmPanel extends UIDataDashboardPanel<Film> implements IFlightSu
 
         if (this.getData() != null)
         {
-            MinecraftClient mc = MinecraftClient.getInstance();
+            Minecraft mc = Minecraft.getMinecraft();
 
             if (this.filmUserActivity.shouldAccumulateActiveTime(mc, context, now))
             {
@@ -1332,11 +1333,11 @@ public class UIFilmPanel extends UIDataDashboardPanel<Film> implements IFlightSu
 
         if (this.entered)
         {
-            ClientPlayerEntity player = MinecraftClient.getInstance().player;
-            Vec3d pos = player.getPos();
+            EntityPlayerSP player = Minecraft.getMinecraft().player;
+            Vec3d pos = player.getPositionVector();
             Vector3d cameraPos = this.camera.position;
             double distance = cameraPos.distance(pos.x, pos.y, pos.z);
-            int value = MinecraftClient.getInstance().options.getViewDistance().getValue();
+            int value = Minecraft.getMinecraft().gameSettings.renderDistanceChunks;
 
             if (distance > value * 12)
             {
@@ -1418,7 +1419,7 @@ public class UIFilmPanel extends UIDataDashboardPanel<Film> implements IFlightSu
     {
         super.renderInWorld(context);
 
-        if (!BBSRendering.isIrisShadowPass())
+        if (!BBSRendering.isShadowPass())
         {
             this.lastProjection.set(RenderSystem.getProjectionMatrix());
             this.lastView.set(context.matrixStack().peek().getPositionMatrix());

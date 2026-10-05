@@ -43,9 +43,8 @@ import mchorse.bbs_mod.utils.MathUtils;
 import mchorse.bbs_mod.utils.colors.Colors;
 import mchorse.bbs_mod.utils.pose.Transform;
 import mchorse.bbs_mod.utils.presets.PresetManager;
-import net.minecraft.client.MinecraftClient;
-import net.minecraft.client.network.ClientPlayerEntity;
-import net.minecraft.client.option.Perspective;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.entity.EntityPlayerSP;
 
 import java.util.HashMap;
 import java.util.List;
@@ -101,7 +100,7 @@ public class UIModelBlockEditorMenu extends UIBaseMenu
             this.gunProperties = gunProperties;
         }
 
-        ClientPlayerEntity player = MinecraftClient.getInstance().player;
+        EntityPlayerSP player = Minecraft.getMinecraft().player;
         Morph morph = Morph.getMorph(player);
         OrbitDistanceCamera orbit = new OrbitDistanceCamera();
 
@@ -116,8 +115,8 @@ public class UIModelBlockEditorMenu extends UIBaseMenu
 
         Camera camera = new Camera();
 
-        camera.position.set(player.getPos().x, player.getPos().y + 1D, player.getPos().z);
-        camera.rotation.set(0, MathUtils.toRad(player.bodyYaw), 0);
+        camera.position.set(player.getPositionVector().x, player.getPositionVector().y + 1D, player.getPositionVector().z);
+        camera.rotation.set(0, MathUtils.toRad(player.renderYawOffset), 0);
 
         orbit.setup(camera);
 
@@ -484,12 +483,12 @@ public class UIModelBlockEditorMenu extends UIBaseMenu
 
             if (thirdPerson)
             {
-                MinecraftClient.getInstance().options.setPerspective(Perspective.THIRD_PERSON_FRONT);
+                Minecraft.getMinecraft().gameSettings.thirdPersonView = 2;
                 BBSModClient.getCameraController().add(this.orbitCameraController);
             }
             else
             {
-                MinecraftClient.getInstance().options.setPerspective(Perspective.FIRST_PERSON);
+                Minecraft.getMinecraft().gameSettings.thirdPersonView = 0;
                 BBSModClient.getCameraController().remove(this.orbitCameraController);
             }
         }

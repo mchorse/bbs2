@@ -1,15 +1,16 @@
 package mchorse.bbs_mod.graphics;
 
-import com.mojang.blaze3d.platform.GlConst;
-import com.mojang.logging.LogUtils;
+import org.lwjgl.opengl.GL11;
+
+import org.apache.logging.log4j.LogManager;
 import mchorse.bbs_mod.utils.MathUtils;
-import net.minecraft.client.MinecraftClient;
-import net.minecraft.client.gl.Framebuffer;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.shader.Framebuffer;
 import org.joml.Matrix4f;
 import org.joml.Vector4f;
-import org.lwjgl.system.MemoryStack;
-import org.lwjgl.system.MemoryUtil;
-import org.slf4j.Logger;
+import mchorse.bbs_mod.utils.NativeBufferStack;
+import mchorse.bbs_mod.utils.NativeBuffers;
+import org.apache.logging.log4j.Logger;
 
 import java.nio.FloatBuffer;
 import java.util.function.Consumer;
@@ -18,7 +19,7 @@ public class DepthPicker
 {
     public static final DepthPicker INSTANCE = new DepthPicker();
 
-    private static final Logger LOGGER = LogUtils.getLogger();
+    private static final Logger LOGGER = LogManager.getLogger("BBS");
     private static final int RADIUS = 2;
 
     private boolean pending;
@@ -77,7 +78,7 @@ public class DepthPicker
 
     private Float read()
     {
-        Framebuffer framebuffer = MinecraftClient.getInstance().getFramebuffer();
+        Framebuffer framebuffer = Minecraft.getMinecraft().getFramebuffer();
 
         if (framebuffer == null)
         {
@@ -86,8 +87,8 @@ public class DepthPicker
             return null;
         }
 
-        int w = framebuffer.textureWidth;
-        int h = framebuffer.textureHeight;
+        int w = framebuffer.framebufferTextureWidth;
+        int h = framebuffer.framebufferTextureHeight;
 
         if (w <= 0 || h <= 0)
         {
@@ -109,12 +110,12 @@ public class DepthPicker
         float depth;
         int previous = RenderStates.getReadFramebufferBinding();
 
-        try (MemoryStack stack = MemoryStack.stackPush())
+        try (NativeBufferStack stack = NativeBufferStack.stackPush())
         {
             FloatBuffer buffer = stack.mallocFloat(rw * rh);
 
-            RenderStates.bindReadFramebuffer(framebuffer.fbo);
-            RenderStates.readPixels(x0, y0, rw, rh, GlConst.GL_DEPTH_COMPONENT, GlConst.GL_FLOAT, MemoryUtil.memAddress(buffer));
+            RenderStates.bindReadFramebuffer(framebuffer.framebufferObject);
+            RenderStates.readPixels(x0, y0, rw, rh, GL11.GL_DEPTH_COMPONENT, GL11.GL_FLOAT, NativeBuffers.memAddress(buffer));
             RenderStates.bindReadFramebuffer(previous);
 
             depth = pickDepth(buffer, rw, rh, px - x0, py - y0);
@@ -123,7 +124,7 @@ public class DepthPicker
         /* Nothing but sky / the far plane across the whole patch */
         if (depth >= 1F)
         {
-            LOGGER.warn("BBS depth pick: nothing but sky at ({}, {}) in {}x{} (fbo {})", px, py, w, h, framebuffer.fbo);
+            LOGGER.warn("BBS depth pick: nothing but sky at ({}, {}) in {}x{} (fbo {})", px, py, w, h, framebuffer.framebufferObject);
 
             return null;
         }

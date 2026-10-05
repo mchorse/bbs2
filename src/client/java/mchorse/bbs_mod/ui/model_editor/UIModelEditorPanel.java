@@ -32,7 +32,7 @@ import mchorse.bbs_mod.utils.MathUtils;
 import mchorse.bbs_mod.utils.undo.CompoundUndo;
 import mchorse.bbs_mod.utils.undo.IUndo;
 import mchorse.bbs_mod.utils.undo.UndoManager;
-import org.lwjgl.glfw.GLFW;
+import mchorse.bbs_mod.graphics.window.Input;
 
 import java.util.ArrayList;
 import java.util.EnumMap;
@@ -118,7 +118,7 @@ public class UIModelEditorPanel extends UIDataDashboardPanel<ModelEditorData> im
             this.sidebar.w(w);
             this.editor.resize();
         });
-        this.draggable.cursors(GLFW.GLFW_HRESIZE_CURSOR, GLFW.GLFW_HRESIZE_CURSOR);
+        this.draggable.cursors(Input.HRESIZE_CURSOR, Input.HRESIZE_CURSOR);
         this.draggable.relative(this.sidebar).x(1F).y(0.5F).w(6).h(40).anchor(0.5F, 0.5F);
         this.editor.add(
             this.sidebar,

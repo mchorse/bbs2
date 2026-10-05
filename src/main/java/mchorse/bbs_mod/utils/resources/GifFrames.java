@@ -1,16 +1,19 @@
 package mchorse.bbs_mod.utils.resources;
 
 import mchorse.bbs_mod.resources.Link;
-import mchorse.bbs_mod.utils.FIOUtils;
-import org.lwjgl.PointerBuffer;
-import org.lwjgl.stb.STBImage;
-import org.lwjgl.system.MemoryStack;
-import org.lwjgl.system.MemoryUtil;
+import javax.imageio.ImageIO;
+import javax.imageio.ImageReader;
+import javax.imageio.metadata.IIOMetadata;
+import javax.imageio.stream.ImageInputStream;
+import org.w3c.dom.Node;
 
+import java.awt.AlphaComposite;
+import java.awt.Color;
+import java.awt.Graphics2D;
+import java.awt.image.BufferedImage;
 import java.io.IOException;
 import java.io.InputStream;
-import java.nio.ByteBuffer;
-import java.nio.IntBuffer;
+import java.util.Iterator;
 
 /**
  * A GIF read into its frames: the pictures stacked top to bottom into one strip, the layout an
@@ -45,50 +48,157 @@ public class GifFrames
 
     public static GifFrames read(InputStream stream) throws IOException
     {
-        ByteBuffer image = FIOUtils.readByteBuffer(stream, 8 * 1024);
+        Iterator<ImageReader> readers = ImageIO.getImageReadersByFormatName("gif");
 
-        try (MemoryStack stack = MemoryStack.stackPush())
+        if (!readers.hasNext())
         {
-            PointerBuffer delays = stack.mallocPointer(1);
-            IntBuffer width = stack.mallocInt(1);
-            IntBuffer height = stack.mallocInt(1);
-            IntBuffer count = stack.mallocInt(1);
-            IntBuffer channels = stack.mallocInt(1);
-            ByteBuffer pixels = STBImage.stbi_load_gif_from_memory(image, delays, width, height, count, channels, 4);
+            throw new IOException("No GIF decoder is available");
+        }
 
-            if (pixels == null)
-            {
-                throw new IOException("Failed to read GIF: " + STBImage.stbi_failure_reason());
-            }
+        ImageReader reader = readers.next();
+        Pixels strip = null;
 
-            int frames = count.get(0);
+        try (ImageInputStream input = ImageIO.createImageInputStream(stream))
+        {
+            reader.setInput(input, false, false);
+
+            int frames = reader.getNumImages(true);
 
             if (frames <= 0)
             {
-                STBImage.stbi_image_free(pixels);
-
                 throw new IOException("The GIF has no frames");
             }
 
-            /* The delays are the decoder's to hand out and ours to free */
-            IntBuffer times = MemoryUtil.memIntBuffer(delays.get(0), frames);
+            Node metadata = reader.getStreamMetadata().getAsTree("javax_imageio_gif_stream_1.0");
+            Node screen = child(metadata, "LogicalScreenDescriptor");
+            int width = integer(screen, "logicalScreenWidth", reader.getWidth(0));
+            int height = integer(screen, "logicalScreenHeight", reader.getHeight(0));
+            BufferedImage canvas = new BufferedImage(width, height, BufferedImage.TYPE_INT_ARGB);
             int[] milliseconds = new int[frames];
+            int background = background(metadata);
+
+            strip = Pixels.fromSize(width, Math.multiplyExact(height, frames));
 
             for (int i = 0; i < frames; i++)
             {
-                int delay = times.get(i);
+                IIOMetadata frameMetadata = reader.getImageMetadata(i);
+                Node frame = frameMetadata.getAsTree("javax_imageio_gif_image_1.0");
+                Node descriptor = child(frame, "ImageDescriptor");
+                Node control = child(frame, "GraphicControlExtension");
+                int left = integer(descriptor, "imageLeftPosition", 0);
+                int top = integer(descriptor, "imageTopPosition", 0);
+                String disposal = attribute(control, "disposalMethod", "none");
+                int[] previous = "restoreToPrevious".equals(disposal) ? canvas.getRGB(0, 0, width, height, null, 0, width) : null;
+                BufferedImage image = reader.read(i);
+                Graphics2D graphics = canvas.createGraphics();
+
+                try
+                {
+                    graphics.setComposite(AlphaComposite.SrcOver);
+                    graphics.drawImage(image, left, top, null);
+                }
+                finally
+                {
+                    graphics.dispose();
+                }
+
+                for (int y = 0; y < height; y++)
+                {
+                    for (int x = 0; x < width; x++)
+                    {
+                        strip.setColor(x, i * height + y, strip.color.set(canvas.getRGB(x, y), true));
+                    }
+                }
+
+                int delay = integer(control, "delayTime", 0) * 10;
 
                 milliseconds[i] = delay < SHORTEST_DELAY ? DEFAULT_DELAY : delay;
+
+                if ("restoreToBackgroundColor".equals(disposal))
+                {
+                    graphics = canvas.createGraphics();
+
+                    try
+                    {
+                        boolean transparent = Boolean.parseBoolean(attribute(control, "transparentColorFlag", "false"));
+
+                        graphics.setComposite(AlphaComposite.Src);
+                        graphics.setColor(new Color(transparent ? 0 : background, true));
+                        graphics.fillRect(left, top, image.getWidth(), image.getHeight());
+                    }
+                    finally
+                    {
+                        graphics.dispose();
+                    }
+                }
+                else if (previous != null)
+                {
+                    canvas.setRGB(0, 0, width, height, previous, 0, width);
+                }
             }
 
-            STBImage.nstbi_image_free(delays.get(0));
+            return new GifFrames(strip, milliseconds);
+        }
+        catch (IOException | RuntimeException e)
+        {
+            if (strip != null)
+            {
+                strip.delete();
+            }
 
-            return new GifFrames(new Pixels(pixels, width.get(0), height.get(0) * frames), milliseconds);
+            throw e;
         }
         finally
         {
-            MemoryUtil.memFree(image);
+            reader.dispose();
         }
+    }
+
+    private static int background(Node metadata)
+    {
+        Node table = child(metadata, "GlobalColorTable");
+        int background = integer(table, "backgroundColorIndex", -1);
+
+        if (table != null)
+        {
+            for (Node entry = table.getFirstChild(); entry != null; entry = entry.getNextSibling())
+            {
+                if (integer(entry, "index", -2) == background)
+                {
+                    return 0xff000000 | integer(entry, "red", 0) << 16 | integer(entry, "green", 0) << 8 | integer(entry, "blue", 0);
+                }
+            }
+        }
+
+        return 0;
+    }
+
+    private static Node child(Node parent, String name)
+    {
+        if (parent != null)
+        {
+            for (Node child = parent.getFirstChild(); child != null; child = child.getNextSibling())
+            {
+                if (name.equals(child.getNodeName()))
+                {
+                    return child;
+                }
+            }
+        }
+
+        return null;
+    }
+
+    private static String attribute(Node node, String name, String fallback)
+    {
+        Node attribute = node == null || node.getAttributes() == null ? null : node.getAttributes().getNamedItem(name);
+
+        return attribute == null ? fallback : attribute.getNodeValue();
+    }
+
+    private static int integer(Node node, String name, int fallback)
+    {
+        return Integer.parseInt(attribute(node, name, String.valueOf(fallback)));
     }
 
     public GifFrames(Pixels strip, int[] delays)

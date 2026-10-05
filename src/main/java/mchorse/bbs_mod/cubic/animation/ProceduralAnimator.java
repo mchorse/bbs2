@@ -9,8 +9,8 @@ import mchorse.bbs_mod.cubic.data.model.ModelGroup;
 import mchorse.bbs_mod.forms.entities.IEntity;
 import mchorse.bbs_mod.utils.MathUtils;
 import mchorse.bbs_mod.utils.interps.Lerps;
-import net.minecraft.entity.EntityPose;
-import net.minecraft.entity.EquipmentSlot;
+import mchorse.bbs_mod.forms.entities.EntityPose;
+import net.minecraft.inventory.EntityEquipmentSlot;
 import net.minecraft.item.ItemStack;
 import net.minecraft.util.math.MathHelper;
 import net.minecraft.util.math.Vec3d;
@@ -114,8 +114,8 @@ public class ProceduralAnimator implements IAnimator
         }
 
         IModel model = armature.getModel();
-        ItemStack main = target.getEquipmentStack(EquipmentSlot.MAINHAND);
-        ItemStack offhand = target.getEquipmentStack(EquipmentSlot.OFFHAND);
+        ItemStack main = target.getEquipmentStack(EntityEquipmentSlot.MAINHAND);
+        ItemStack offhand = target.getEquipmentStack(EntityEquipmentSlot.OFFHAND);
 
         boolean isRolling = target.getRoll() > 4;
         boolean isInSwimmingPose = target.getEntityPose() == EntityPose.SWIMMING;
@@ -172,8 +172,8 @@ public class ProceduralAnimator implements IAnimator
                         Matrix3f matrix = new Matrix3f().rotationX(MathUtils.toRad(xRot));
                         Vec3d vec3d = target.getRotationVec(transition);
                         Vec3d vec3d2 = target.lerpVelocity(transition);
-                        double d = vec3d2.horizontalLengthSquared();
-                        double e = vec3d.horizontalLengthSquared();
+                        double d = (vec3d2.x * vec3d2.x + vec3d2.z * vec3d2.z);
+                        double e = (vec3d.x * vec3d.x + vec3d.z * vec3d.z);
 
                         if (d > 0D && e > 0D)
                         {
@@ -191,7 +191,7 @@ public class ProceduralAnimator implements IAnimator
                     {
                         float newPitch = target.isTouchingWater() ? -90F - pitch : -90F;
 
-                        group.current.rotate.x = MathHelper.lerp(leaningPitch, 0F, newPitch);
+                        group.current.rotate.x = MathUtils.lerp(leaningPitch, 0F, newPitch);
 
                         if (target.getEntityPose() == EntityPose.SWIMMING)
                         {
@@ -387,40 +387,40 @@ public class ProceduralAnimator implements IAnimator
                 float t = this.swimStroke(cycle) / this.swimStroke(14F);
 
                 leftArm.current.rotate.x = this.lerpAngle(leftFactor, leftArm.current.rotate.x, 0F);
-                rightArm.current.rotate.x = MathHelper.lerp(rightFactor, rightArm.current.rotate.x, 0F);
+                rightArm.current.rotate.x = MathUtils.lerp(rightFactor, rightArm.current.rotate.x, 0F);
                 leftArm.current.rotate.y = this.lerpAngle(leftFactor, leftArm.current.rotate.y, 180F);
-                rightArm.current.rotate.y = MathHelper.lerp(rightFactor, rightArm.current.rotate.y, 180F);
+                rightArm.current.rotate.y = MathUtils.lerp(rightFactor, rightArm.current.rotate.y, 180F);
                 leftArm.current.rotate.z = this.lerpAngle(leftFactor, leftArm.current.rotate.z, 180F + stroke * t);
-                rightArm.current.rotate.z = MathHelper.lerp(rightFactor, rightArm.current.rotate.z, 180F - stroke * t);
+                rightArm.current.rotate.z = MathUtils.lerp(rightFactor, rightArm.current.rotate.z, 180F - stroke * t);
             }
             else if (cycle < 22F)
             {
                 float o = (cycle - 14F) / 8F;
 
                 leftArm.current.rotate.x = this.lerpAngle(leftFactor, leftArm.current.rotate.x, -90F * o);
-                rightArm.current.rotate.x = MathHelper.lerp(rightFactor, rightArm.current.rotate.x, -90F * o);
+                rightArm.current.rotate.x = MathUtils.lerp(rightFactor, rightArm.current.rotate.x, -90F * o);
                 leftArm.current.rotate.y = this.lerpAngle(leftFactor, leftArm.current.rotate.y, 180F);
-                rightArm.current.rotate.y = MathHelper.lerp(rightFactor, rightArm.current.rotate.y, 180F);
+                rightArm.current.rotate.y = MathUtils.lerp(rightFactor, rightArm.current.rotate.y, 180F);
                 leftArm.current.rotate.z = this.lerpAngle(leftFactor, leftArm.current.rotate.z, 180F + stroke - stroke * o);
-                rightArm.current.rotate.z = MathHelper.lerp(rightFactor, rightArm.current.rotate.z, 180F - stroke + stroke * o);
+                rightArm.current.rotate.z = MathUtils.lerp(rightFactor, rightArm.current.rotate.z, 180F - stroke + stroke * o);
             }
             else if (cycle < 26F)
             {
                 float o = (cycle - 22F) / 4F;
 
                 leftArm.current.rotate.x = this.lerpAngle(leftFactor, leftArm.current.rotate.x, -90F + 90F * o);
-                rightArm.current.rotate.x = MathHelper.lerp(rightFactor, rightArm.current.rotate.x, -90F + 90F * o);
+                rightArm.current.rotate.x = MathUtils.lerp(rightFactor, rightArm.current.rotate.x, -90F + 90F * o);
                 leftArm.current.rotate.y = this.lerpAngle(leftFactor, leftArm.current.rotate.y, 180F);
-                rightArm.current.rotate.y = MathHelper.lerp(rightFactor, rightArm.current.rotate.y, 180F);
+                rightArm.current.rotate.y = MathUtils.lerp(rightFactor, rightArm.current.rotate.y, 180F);
                 leftArm.current.rotate.z = this.lerpAngle(leftFactor, leftArm.current.rotate.z, 180F);
-                rightArm.current.rotate.z = MathHelper.lerp(rightFactor, rightArm.current.rotate.z, 180F);
+                rightArm.current.rotate.z = MathUtils.lerp(rightFactor, rightArm.current.rotate.z, 180F);
             }
         }
 
         if (leftLeg != null && rightLeg != null)
         {
-            leftLeg.current.rotate.x = MathHelper.lerp(leaningPitch, leftLeg.current.rotate.x, 17.2F * MathHelper.cos(limbPhase * 0.33333334F + MathUtils.PI));
-            rightLeg.current.rotate.x = MathHelper.lerp(leaningPitch, rightLeg.current.rotate.x, 17.2F * MathHelper.cos(limbPhase * 0.33333334F));
+            leftLeg.current.rotate.x = MathUtils.lerp(leaningPitch, leftLeg.current.rotate.x, 17.2F * MathHelper.cos(limbPhase * 0.33333334F + MathUtils.PI));
+            rightLeg.current.rotate.x = MathUtils.lerp(leaningPitch, rightLeg.current.rotate.x, 17.2F * MathHelper.cos(limbPhase * 0.33333334F));
         }
     }
 

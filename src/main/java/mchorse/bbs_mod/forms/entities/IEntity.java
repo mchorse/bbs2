@@ -1,10 +1,10 @@
 package mchorse.bbs_mod.forms.entities;
 
+import mchorse.bbs_mod.utils.MathUtils;
+
 import mchorse.bbs_mod.forms.forms.Form;
 import mchorse.bbs_mod.utils.AABB;
-import net.minecraft.entity.EntityPose;
-import net.minecraft.entity.EquipmentSlot;
-import net.minecraft.entity.LimbAnimator;
+import net.minecraft.inventory.EntityEquipmentSlot;
 import net.minecraft.item.ItemStack;
 import net.minecraft.util.math.MathHelper;
 import net.minecraft.util.math.Vec3d;
@@ -29,9 +29,9 @@ public interface IEntity
         return true;
     }
 
-    public ItemStack getEquipmentStack(EquipmentSlot slot);
+    public ItemStack getEquipmentStack(EntityEquipmentSlot slot);
 
-    public void setEquipmentStack(EquipmentSlot slot, ItemStack stack);
+    public void setEquipmentStack(EntityEquipmentSlot slot, ItemStack stack);
 
     public int getSelectedSlot();
 
@@ -235,12 +235,12 @@ public interface IEntity
      */
     public default float getRenderBodyYaw(float tickDelta)
     {
-        float bodyYaw = MathHelper.lerpAngleDegrees(tickDelta, this.getPrevBodyYaw(), this.getBodyYaw());
-        float headYaw = MathHelper.lerpAngleDegrees(tickDelta, this.getPrevHeadYaw(), this.getHeadYaw());
+        float bodyYaw = MathUtils.lerpAngleDegrees(tickDelta, this.getPrevBodyYaw(), this.getBodyYaw());
+        float headYaw = MathUtils.lerpAngleDegrees(tickDelta, this.getPrevHeadYaw(), this.getHeadYaw());
 
         if (this.hasLivingVehicle())
         {
-            bodyYaw = MathHelper.lerpAngleDegrees(tickDelta, this.getPrevVehicleBodyYaw(), this.getVehicleBodyYaw());
+            bodyYaw = MathUtils.lerpAngleDegrees(tickDelta, this.getPrevVehicleBodyYaw(), this.getVehicleBodyYaw());
 
             float netHead = headYaw - bodyYaw;
             float clamped = MathHelper.wrapDegrees(netHead);
@@ -268,7 +268,7 @@ public interface IEntity
 
     public default float getRenderNetHeadYaw(float tickDelta)
     {
-        float headYaw = MathHelper.lerpAngleDegrees(tickDelta, this.getPrevHeadYaw(), this.getHeadYaw());
+        float headYaw = MathUtils.lerpAngleDegrees(tickDelta, this.getPrevHeadYaw(), this.getHeadYaw());
 
         return headYaw - this.getRenderBodyYaw(tickDelta);
     }

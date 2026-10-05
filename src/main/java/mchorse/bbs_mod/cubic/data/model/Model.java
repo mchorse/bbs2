@@ -1,5 +1,9 @@
 package mchorse.bbs_mod.cubic.data.model;
 
+import mchorse.bbs_mod.utils.StringUtils;
+
+import java.util.stream.Collectors;
+
 import mchorse.bbs_mod.cubic.CubicModelAnimator;
 import mchorse.bbs_mod.cubic.IModel;
 import mchorse.bbs_mod.cubic.MolangHelper;
@@ -74,7 +78,7 @@ public class Model implements IMapSerializable, IModel
             group.parent = parent;
             group.owner = this;
             group.index = this.nextIndex;
-            group.displayName = " ".repeat(depth) + group.id;
+            group.displayName = StringUtils.repeat(" ", depth) + group.id;
             this.nextIndex += 1;
 
             this.fillGroups(group.children, group, depth + 1);
@@ -219,7 +223,7 @@ public class Model implements IMapSerializable, IModel
         ModelGroup group = this.getGroup(groupName);
         List<ModelGroup> groups = group.parent != null ? group.parent.children : this.topGroups;
 
-        return groups.stream().map((g) -> g.id).toList();
+        return groups.stream().map((g) -> g.id).collect(Collectors.collectingAndThen(Collectors.toList(), Collections::unmodifiableList));
     }
 
     @Override
@@ -241,7 +245,7 @@ public class Model implements IMapSerializable, IModel
     @Override
     public Collection<String> getRootGroupKeys()
     {
-        return this.topGroups.stream().map((g) -> g.id).toList();
+        return this.topGroups.stream().map((g) -> g.id).collect(Collectors.collectingAndThen(Collectors.toList(), Collections::unmodifiableList));
     }
 
     @Override
@@ -254,7 +258,7 @@ public class Model implements IMapSerializable, IModel
             return Collections.emptyList();
         }
 
-        return group.children.stream().map((g) -> g.id).toList();
+        return group.children.stream().map((g) -> g.id).collect(Collectors.collectingAndThen(Collectors.toList(), Collections::unmodifiableList));
     }
 
     @Override

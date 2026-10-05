@@ -1,13 +1,13 @@
 package mchorse.bbs_mod.mixin.client;
 
-import net.minecraft.client.network.AbstractClientPlayerEntity;
-import net.minecraft.client.render.entity.PlayerEntityRenderer;
+import net.minecraft.client.entity.AbstractClientPlayer;
+import net.minecraft.client.renderer.entity.RenderPlayer;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.gen.Invoker;
 
-@Mixin(PlayerEntityRenderer.class)
+@Mixin(RenderPlayer.class)
 public interface PlayerEntityRendererInvoker
 {
-    @Invoker("setModelPose")
-    public void bbs$setModelPose(AbstractClientPlayerEntity player);
+    @Invoker("setModelVisibilities")
+    public void bbs$setModelPose(AbstractClientPlayer player);
 }

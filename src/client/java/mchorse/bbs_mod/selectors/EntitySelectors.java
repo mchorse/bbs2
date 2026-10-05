@@ -6,7 +6,7 @@ import mchorse.bbs_mod.data.IMapSerializable;
 import mchorse.bbs_mod.data.types.BaseType;
 import mchorse.bbs_mod.data.types.ListType;
 import mchorse.bbs_mod.data.types.MapType;
-import net.minecraft.entity.LivingEntity;
+import net.minecraft.entity.EntityLivingBase;
 
 import java.io.File;
 import java.util.ArrayList;
@@ -38,7 +38,7 @@ public class EntitySelectors implements IMapSerializable
         this.update = System.currentTimeMillis();
     }
 
-    public EntitySelector getSelectorFor(LivingEntity mcEntity)
+    public EntitySelector getSelectorFor(EntityLivingBase mcEntity)
     {
         for (EntitySelector selector : this.selectors)
         {

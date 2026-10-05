@@ -5,103 +5,82 @@ import mchorse.bbs_mod.BBSSettings;
 import mchorse.bbs_mod.client.BBSRendering;
 import mchorse.bbs_mod.utils.ChunkRecordingSync;
 import mchorse.bbs_mod.utils.VideoRecorder;
-import net.minecraft.client.render.RenderTickCounter;
+import net.minecraft.client.Minecraft;
+import net.minecraft.util.Timer;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Shadow;
+import org.spongepowered.asm.mixin.Unique;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
-import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
+import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
-@Mixin(RenderTickCounter.class)
+@Mixin(Timer.class)
 public class RenderTickCounterMixin
 {
-    @Shadow
-    public float tickDelta;
+    @Shadow public int elapsedTicks;
+    @Shadow public float renderPartialTicks;
+    @Shadow public float elapsedPartialTicks;
+    @Shadow private long lastSyncSysClock;
 
-    @Shadow
-    public float lastFrameDuration;
+    @Unique private int bbs$heldFrames;
+    @Unique private long bbs$lastFrameTime;
+    @Unique private boolean bbs$recording;
 
-    @Shadow
-    private long prevTimeMillis;
-
-    private int heldFrames;
-
-    private long lastFrameTime;
-
-    @Inject(method = "beginRenderTick", at = @At("HEAD"), cancellable = true)
-    public void onBeginRenderTick(long timeMillis, CallbackInfoReturnable<Integer> info)
+    @Inject(method = "updateTimer", at = @At("HEAD"), cancellable = true)
+    private void bbs$recordingTimer(CallbackInfo info)
     {
-        VideoRecorder videoRecorder = BBSModClient.getVideoRecorder();
+        VideoRecorder recorder = BBSModClient.getVideoRecorder();
 
-        if (videoRecorder.isRecording())
+        if (recorder == null || !recorder.isRecording())
         {
-            if (videoRecorder.getCounter() == 0)
-            {
-                this.tickDelta = 0;
-            }
+            this.bbs$heldFrames = 0;
+            this.bbs$lastFrameTime = 0L;
+            this.bbs$recording = false;
 
-            if (this.heldFrames == 0)
-            {
-                /* When frame rate limiting is enabled, throttle the recording to the video
-                 * frame rate in real time, so a powerful machine doesn't render the recording
-                 * faster than wall-clock time. We hold the frame (without advancing the world)
-                 * until enough real time has passed to produce the next frame. */
-                if (BBSSettings.videoLimitFrameRate.get())
-                {
-                    long frameInterval = (long) (1000F / BBSRendering.getVideoFrameRate());
-
-                    if (timeMillis - this.lastFrameTime < frameInterval)
-                    {
-                        BBSRendering.canRender = false;
-
-                        info.setReturnValue(0);
-
-                        return;
-                    }
-
-                    this.lastFrameTime = timeMillis;
-                }
-
-                this.lastFrameDuration = 20F / (float) BBSRendering.getVideoFrameRate();
-                this.prevTimeMillis = timeMillis;
-                this.tickDelta += this.lastFrameDuration;
-
-                int i = (int) this.tickDelta;
-
-                this.tickDelta -= (float) i;
-
-                videoRecorder.serverTicks += i;
-
-                /* Wait for the server to simulate and load the chunks for the ticks we just
-                 * asked for before letting the client tick and render this frame, so terrain
-                 * is never captured while it's still streaming in. */
-                if (i > 0)
-                {
-                    ChunkRecordingSync.awaitServerChunks(videoRecorder);
-                }
-
-                BBSRendering.canRender = true;
-
-                info.setReturnValue(i);
-            }
-            else
-            {
-                BBSRendering.canRender = false;
-
-                info.setReturnValue(0);
-            }
-
-            this.heldFrames += 1;
-
-            if (this.heldFrames >= BBSSettings.videoHeldFrames.get())
-            {
-                this.heldFrames = 0;
-            }
+            return;
         }
-        else
+
+        if (!this.bbs$recording)
         {
-            this.heldFrames = 0;
-            this.lastFrameTime = 0;
+            this.bbs$recording = true;
+            this.renderPartialTicks = 0F;
+        }
+
+        long time = Minecraft.getSystemTime();
+
+        this.lastSyncSysClock = time;
+        this.elapsedTicks = 0;
+        this.elapsedPartialTicks = 0F;
+        BBSRendering.canRender = false;
+        info.cancel();
+
+        if (this.bbs$heldFrames == 0)
+        {
+            if (BBSSettings.videoLimitFrameRate.get() && time - this.bbs$lastFrameTime < 1000D / BBSRendering.getVideoFrameRate())
+            {
+                return;
+            }
+
+            this.bbs$lastFrameTime = time;
+            this.elapsedPartialTicks = 20F / BBSRendering.getVideoFrameRate();
+            this.renderPartialTicks += this.elapsedPartialTicks;
+            this.elapsedTicks = (int) this.renderPartialTicks;
+            this.renderPartialTicks -= this.elapsedTicks;
+            recorder.serverTicks += this.elapsedTicks;
+
+            if (this.elapsedTicks > 0)
+            {
+                ChunkRecordingSync.awaitServerChunks(recorder);
+            }
+
+            BBSRendering.canRender = true;
+        }
+
+        this.bbs$heldFrames++;
+
+        if (this.bbs$heldFrames >= Math.max(1, BBSSettings.videoHeldFrames.get()))
+        {
+            this.bbs$heldFrames = 0;
         }
     }
 }

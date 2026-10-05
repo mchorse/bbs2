@@ -1,12 +1,10 @@
 package mchorse.bbs_mod.resources.packs;
 
-import net.fabricmc.fabric.api.event.Event;
-import net.fabricmc.fabric.api.event.EventFactory;
+import mchorse.bbs_mod.events.Callback;
 
 public interface URLTextureErrorCallback
 {
-    public static final Event<URLTextureErrorCallback> EVENT = EventFactory.createArrayBacked(
-        URLTextureErrorCallback.class, (listeners) -> (url, error) ->
+    public static final Callback<URLTextureErrorCallback> EVENT = new Callback<>( (listeners) -> (url, error) ->
         {
             for (URLTextureErrorCallback listener : listeners)
             {

@@ -1,13 +1,14 @@
 package mchorse.bbs_mod.forms.values;
 
+import java.util.Locale;
 import mchorse.bbs_mod.data.types.BaseType;
 import mchorse.bbs_mod.data.types.StringType;
 import mchorse.bbs_mod.settings.values.base.BaseValueBasic;
-import net.minecraft.client.render.model.json.ModelTransformationMode;
+import net.minecraft.client.renderer.block.model.ItemCameraTransforms.TransformType;
 
-public class ValueModelTransformationMode extends BaseValueBasic<ModelTransformationMode>
+public class ValueModelTransformationMode extends BaseValueBasic<TransformType>
 {
-    public ValueModelTransformationMode(String id, ModelTransformationMode value)
+    public ValueModelTransformationMode(String id, TransformType value)
     {
         super(id, value);
     }
@@ -15,7 +16,7 @@ public class ValueModelTransformationMode extends BaseValueBasic<ModelTransforma
     @Override
     public BaseType toData()
     {
-        return new StringType((this.value == null ? ModelTransformationMode.NONE : this.value).asString());
+        return new StringType((this.value == null ? TransformType.NONE : this.value).name().toLowerCase(Locale.ROOT));
     }
 
     @Override
@@ -23,11 +24,11 @@ public class ValueModelTransformationMode extends BaseValueBasic<ModelTransforma
     {
         String string = data.isString() ? data.asString() : "";
 
-        this.set(ModelTransformationMode.NONE);
+        this.set(TransformType.NONE);
 
-        for (ModelTransformationMode value : ModelTransformationMode.values())
+        for (TransformType value : TransformType.values())
         {
-            if (value.asString().equals(string))
+            if (value.name().toLowerCase(Locale.ROOT).equals(string))
             {
                 this.set(value);
 

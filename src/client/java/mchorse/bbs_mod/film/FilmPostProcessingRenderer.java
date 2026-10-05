@@ -1,6 +1,6 @@
 package mchorse.bbs_mod.film;
 
-import com.mojang.blaze3d.systems.RenderSystem;
+import mchorse.bbs_mod.graphics.RenderSystem;
 import mchorse.bbs_mod.camera.clips.misc.FilterClip.FilterPass;
 import mchorse.bbs_mod.graphics.Framebuffer;
 import mchorse.bbs_mod.graphics.RenderState;
@@ -8,12 +8,12 @@ import mchorse.bbs_mod.graphics.texture.Texture;
 import mchorse.bbs_mod.graphics.texture.TextureFilter;
 import mchorse.bbs_mod.graphics.texture.TextureFormat;
 import mchorse.bbs_mod.graphics.texture.TextureWrap;
-import net.minecraft.client.gl.ShaderProgram;
-import net.minecraft.client.render.BufferBuilder;
-import net.minecraft.client.render.BufferRenderer;
-import net.minecraft.client.render.Tessellator;
-import net.minecraft.client.render.VertexFormat;
-import net.minecraft.client.render.VertexFormats;
+import mchorse.bbs_mod.graphics.shaders.ShaderProgram;
+import mchorse.bbs_mod.graphics.vertex.BufferBuilder;
+import mchorse.bbs_mod.graphics.vertex.BufferRenderer;
+import mchorse.bbs_mod.graphics.vertex.Tessellator;
+import mchorse.bbs_mod.graphics.vertex.VertexFormat;
+import mchorse.bbs_mod.graphics.vertex.VertexFormats;
 import org.lwjgl.opengl.GL11;
 import org.lwjgl.opengl.GL13;
 import org.lwjgl.opengl.GL30;
@@ -25,9 +25,9 @@ public class FilmPostProcessingRenderer
     private Framebuffer first;
     private Framebuffer second;
 
-    public void render(List<FilterPass> filters, net.minecraft.client.gl.Framebuffer target, ShaderProgram shader)
+    public void render(List<FilterPass> filters, net.minecraft.client.shader.Framebuffer target, ShaderProgram shader)
     {
-        if (filters.isEmpty() || shader == null || target.textureWidth <= 0 || target.textureHeight <= 0)
+        if (filters.isEmpty() || shader == null || target.framebufferTextureWidth <= 0 || target.framebufferTextureHeight <= 0)
         {
             return;
         }
@@ -35,7 +35,7 @@ public class FilmPostProcessingRenderer
         try (RenderState state = new RenderState())
         {
             RenderSystem.activeTexture(GL13.GL_TEXTURE0);
-            this.resize(target.textureWidth, target.textureHeight);
+            this.resize(target.framebufferTextureWidth, target.framebufferTextureHeight);
             RenderSystem.disableDepthTest();
             RenderSystem.depthMask(false);
             RenderSystem.disableBlend();
@@ -45,7 +45,7 @@ public class FilmPostProcessingRenderer
             GL11.glDisable(GL11.GL_STENCIL_TEST);
             GL11.glDisable(GL30.GL_FRAMEBUFFER_SRGB);
 
-            Framebuffer.blit(target.fbo, this.first.id, target.textureWidth, target.textureHeight, target.textureWidth, target.textureHeight);
+            Framebuffer.blit(target.framebufferObject, this.first.id, target.framebufferTextureWidth, target.framebufferTextureHeight, target.framebufferTextureWidth, target.framebufferTextureHeight);
 
             Framebuffer source = this.first;
             Framebuffer destination = this.second;
@@ -66,7 +66,7 @@ public class FilmPostProcessingRenderer
                 destination = swap;
             }
 
-            Framebuffer.blit(source.id, target.fbo, target.textureWidth, target.textureHeight, target.textureWidth, target.textureHeight);
+            Framebuffer.blit(source.id, target.framebufferObject, target.framebufferTextureWidth, target.framebufferTextureHeight, target.framebufferTextureWidth, target.framebufferTextureHeight);
         }
     }
 

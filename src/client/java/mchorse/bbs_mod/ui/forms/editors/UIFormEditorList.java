@@ -5,7 +5,7 @@ import mchorse.bbs_mod.ui.forms.UIFormList;
 import mchorse.bbs_mod.ui.framework.UIContext;
 import mchorse.bbs_mod.ui.framework.elements.utils.EventPropagation;
 import mchorse.bbs_mod.BBSColors;
-import org.lwjgl.glfw.GLFW;
+import mchorse.bbs_mod.graphics.window.Input;
 
 public class UIFormEditorList extends UIFormList
 {
@@ -20,7 +20,7 @@ public class UIFormEditorList extends UIFormList
     @Override
     public boolean subKeyPressed(UIContext context)
     {
-        if (context.isPressed(GLFW.GLFW_KEY_ESCAPE))
+        if (context.isPressed(Input.KEY_ESCAPE))
         {
             this.palette.exit();
         }

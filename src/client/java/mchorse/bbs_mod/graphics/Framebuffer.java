@@ -1,8 +1,11 @@
 package mchorse.bbs_mod.graphics;
 
-import com.mojang.blaze3d.platform.GlConst;
-import com.mojang.blaze3d.platform.GlStateManager;
-import com.mojang.blaze3d.systems.RenderSystem;
+import org.lwjgl.opengl.GL30;
+
+import org.lwjgl.opengl.GL11;
+
+import net.minecraft.client.renderer.GlStateManager;
+import mchorse.bbs_mod.graphics.RenderSystem;
 import mchorse.bbs_mod.graphics.texture.Texture;
 
 import java.util.ArrayList;
@@ -18,7 +21,7 @@ public class Framebuffer
 
     public Framebuffer()
     {
-        this.id = GlStateManager.glGenFramebuffers();
+        this.id = GL30.glGenFramebuffers();
     }
 
     public Framebuffer deleteTextures()
@@ -48,7 +51,7 @@ public class Framebuffer
         this.bind();
         texture.bind();
 
-        GlStateManager._glFramebufferTexture2D(GlConst.GL_FRAMEBUFFER, attachment, texture.target, texture.id, 0);
+        GL30.glFramebufferTexture2D(GL30.GL_FRAMEBUFFER, attachment, texture.target, texture.id, 0);
 
         return this;
     }
@@ -61,7 +64,7 @@ public class Framebuffer
         this.renderbuffers.add(renderbuffer);
         renderbuffer.bind();
 
-        GlStateManager._glFramebufferRenderbuffer(GlConst.GL_FRAMEBUFFER, renderbuffer.target, GlConst.GL_RENDERBUFFER, renderbuffer.id);
+        GL30.glFramebufferRenderbuffer(GL30.GL_FRAMEBUFFER, renderbuffer.target, GL30.GL_RENDERBUFFER, renderbuffer.id);
     }
 
     public void applyClear()
@@ -85,22 +88,22 @@ public class Framebuffer
 
     public void bind()
     {
-        GlStateManager._glBindFramebuffer(GlConst.GL_FRAMEBUFFER, this.id);
+        GL30.glBindFramebuffer(GL30.GL_FRAMEBUFFER, this.id);
     }
 
     public void unbind()
     {
-        GlStateManager._glBindFramebuffer(GlConst.GL_FRAMEBUFFER, 0);
+        GL30.glBindFramebuffer(GL30.GL_FRAMEBUFFER, 0);
     }
 
     public static void blit(int srcFbo, int dstFbo, int srcW, int srcH, int dstW, int dstH)
     {
         int prevRead = RenderStates.getReadFramebufferBinding();
-        int prevDraw = GlStateManager.getBoundFramebuffer();
+        int prevDraw = GL11.glGetInteger(GL30.GL_DRAW_FRAMEBUFFER_BINDING);
 
         RenderStates.bindReadFramebuffer(srcFbo);
         RenderStates.bindDrawFramebuffer(dstFbo);
-        GlStateManager._glBlitFrameBuffer(0, 0, srcW, srcH, 0, 0, dstW, dstH, GlConst.GL_COLOR_BUFFER_BIT, GlConst.GL_LINEAR);
+        GL30.glBlitFramebuffer(0, 0, srcW, srcH, 0, 0, dstW, dstH, GL11.GL_COLOR_BUFFER_BIT, GL11.GL_LINEAR);
         RenderStates.bindReadFramebuffer(prevRead);
         RenderStates.bindDrawFramebuffer(prevDraw);
     }
@@ -123,7 +126,7 @@ public class Framebuffer
 
     public void delete()
     {
-        GlStateManager._glDeleteFramebuffers(this.id);
+        GL30.glDeleteFramebuffers(this.id);
 
         if (this.deleteTextures)
         {

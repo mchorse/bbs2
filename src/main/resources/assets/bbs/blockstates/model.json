@@ -1,5 +1,5 @@
 {
     "variants": {
-        "": { "model": "bbs:block/model" }
+        "normal": { "model": "bbs:model" }
     }
 }

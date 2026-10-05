@@ -1,15 +1,15 @@
 package mchorse.bbs_mod.forms.renderers.mob;
 
-import net.minecraft.client.render.entity.model.EntityModel;
+import net.minecraft.client.model.ModelBase;
 
 import java.util.Map;
 import java.util.WeakHashMap;
 
 public class MobRigs
 {
-    private static final Map<EntityModel, MobRig> CACHE = new WeakHashMap<>();
+    private static final Map<ModelBase, MobRig> CACHE = new WeakHashMap<>();
 
-    public static MobRig of(EntityModel model)
+    public static MobRig of(ModelBase model)
     {
         if (model == null)
         {

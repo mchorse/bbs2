@@ -1,8 +1,8 @@
 package mchorse.bbs_mod.audio;
 
-import com.mojang.logging.LogUtils;
+import org.apache.logging.log4j.LogManager;
 import mchorse.bbs_mod.BBSMod;
-import org.slf4j.Logger;
+import org.apache.logging.log4j.Logger;
 
 import java.io.File;
 import java.io.IOException;
@@ -15,7 +15,7 @@ import java.util.Map;
  */
 public class AudioCacheManager
 {
-    private static final Logger LOGGER = LogUtils.getLogger();
+    private static final Logger LOGGER = LogManager.getLogger("BBS");
     private static final int MAX_CACHE_FILES = 30;
     
     private static AudioCacheManager INSTANCE;

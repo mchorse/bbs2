@@ -1,5 +1,7 @@
 package mchorse.bbs_mod.ui.film.clips;
 
+import mchorse.bbs_mod.utils.CollectionUtils;
+
 import mchorse.bbs_mod.BBSModClient;
 import mchorse.bbs_mod.camera.clips.misc.CurveClip;
 import mchorse.bbs_mod.client.BBSRendering;
@@ -25,8 +27,8 @@ import mchorse.bbs_mod.ui.utils.UI;
 import mchorse.bbs_mod.ui.utils.UIConstants;
 import mchorse.bbs_mod.ui.utils.icons.Icons;
 import mchorse.bbs_mod.utils.colors.Color;
-import mchorse.bbs_mod.utils.iris.ShaderCurves;
-import mchorse.bbs_mod.utils.iris.ShaderMenu;
+import mchorse.bbs_mod.utils.optifine.ShaderCurves;
+import mchorse.bbs_mod.utils.optifine.ShaderMenu;
 
 import java.util.ArrayList;
 import java.util.HashSet;
@@ -36,7 +38,7 @@ import java.util.function.Consumer;
 
 public class UICurveClip extends UIClip<CurveClip>
 {
-    public static final List<String> BUILT_IN_CURVES = List.of(ShaderCurves.BRIGHTNESS, ShaderCurves.SUN_ROTATION, ShaderCurves.SUN_HORIZONTAL_ROTATION, ShaderCurves.WEATHER, CurveClip.CHROMA_SKY_COLOR);
+    public static final List<String> BUILT_IN_CURVES = CollectionUtils.immutableList(ShaderCurves.BRIGHTNESS, ShaderCurves.SUN_ROTATION, ShaderCurves.SUN_HORIZONTAL_ROTATION, ShaderCurves.WEATHER, CurveClip.CHROMA_SKY_COLOR);
 
     public UIButton addCurve;
     public UIElement rows;

@@ -8,8 +8,8 @@ import mchorse.bbs_mod.film.replays.ReplayProperties;
 import mchorse.bbs_mod.forms.entities.IEntity;
 import mchorse.bbs_mod.settings.values.numeric.ValueInt;
 import mchorse.bbs_mod.utils.clips.Clip;
-import net.minecraft.entity.LivingEntity;
-import net.minecraft.util.Hand;
+import net.minecraft.entity.EntityLivingBase;
+import net.minecraft.util.EnumHand;
 
 public abstract class ActionClip extends Clip
 {
@@ -68,7 +68,7 @@ public abstract class ActionClip extends Clip
     protected void applyClientAction(IEntity entity, Film film, Replay replay, int tick)
     {}
 
-    public final void apply(LivingEntity actor, SuperFakePlayer player, Film film, Replay replay, int tick)
+    public final void apply(EntityLivingBase actor, SuperFakePlayer player, Film film, Replay replay, int tick)
     {
         if (!this.enabled.get())
         {
@@ -91,7 +91,7 @@ public abstract class ActionClip extends Clip
         }
     }
 
-    public void applyAction(LivingEntity actor, SuperFakePlayer player, Film film, Replay replay, int tick)
+    public void applyAction(EntityLivingBase actor, SuperFakePlayer player, Film film, Replay replay, int tick)
     {}
 
     protected void applyPositionRotation(SuperFakePlayer player, Film film, Replay replay, int tick)
@@ -100,11 +100,11 @@ public abstract class ActionClip extends Clip
         Point relative = film == null ? Point.ZERO : film.relativeCoordinates.get();
 
         player.setPosition(props.x.evaluateAt(tick) + relative.x, props.y.evaluateAt(tick) + relative.y, props.z.evaluateAt(tick) + relative.z);
-        player.setYaw(props.yaw.evaluateAt(tick).floatValue());
-        player.setHeadYaw(props.headYaw.evaluateAt(tick).floatValue());
-        player.setBodyYaw(props.bodyYaw.evaluateAt(tick).floatValue());
-        player.setPitch(props.pitch.evaluateAt(tick).floatValue());
-        player.setStackInHand(Hand.MAIN_HAND, props.mainHand.evaluateAt(tick).copy());
-        player.setStackInHand(Hand.OFF_HAND, props.offHand.evaluateAt(tick).copy());
+        player.rotationYaw = props.yaw.evaluateAt(tick).floatValue();
+        player.setRotationYawHead(props.headYaw.evaluateAt(tick).floatValue());
+        player.renderYawOffset = props.bodyYaw.evaluateAt(tick).floatValue();
+        player.rotationPitch = props.pitch.evaluateAt(tick).floatValue();
+        player.setHeldItem(EnumHand.MAIN_HAND, props.mainHand.evaluateAt(tick).copy());
+        player.setHeldItem(EnumHand.OFF_HAND, props.offHand.evaluateAt(tick).copy());
     }
 }

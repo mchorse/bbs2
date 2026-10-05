@@ -2,16 +2,12 @@ package mchorse.bbs_mod.utils;
 
 import mchorse.bbs_mod.BBSMod;
 import net.minecraft.server.MinecraftServer;
-import net.minecraft.server.network.ServerPlayerEntity;
-import net.minecraft.world.GameRules;
+import net.minecraft.entity.player.EntityPlayerMP;
 
 public class PermissionUtils
 {
-    public static boolean arePanelsAllowed(MinecraftServer server, ServerPlayerEntity player)
+    public static boolean arePanelsAllowed(MinecraftServer server, EntityPlayerMP player)
     {
-        GameRules.BooleanRule rule = server.getOverworld().getGameRules().get(BBSMod.BBS_EDITING_RULE);
-        boolean allowed = rule.get() || server.getPlayerManager().isOperator(player.getGameProfile());
-
-        return allowed;
+        return server.getWorld(0).getGameRules().getBoolean(BBSMod.BBS_EDITING_RULE) || server.getPlayerList().canSendCommands(player.getGameProfile());
     }
 }

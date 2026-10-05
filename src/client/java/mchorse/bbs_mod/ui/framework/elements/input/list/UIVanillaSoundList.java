@@ -1,6 +1,8 @@
 package mchorse.bbs_mod.ui.framework.elements.input.list;
 
 import com.google.gson.JsonObject;
+import com.google.gson.JsonArray;
+import com.google.gson.JsonElement;
 import com.google.gson.JsonParser;
 import mchorse.bbs_mod.audio.AudioCacheManager;
 import mchorse.bbs_mod.audio.SoundLikeManager;
@@ -9,14 +11,11 @@ import mchorse.bbs_mod.ui.utils.UIConstants;
 import mchorse.bbs_mod.ui.utils.icons.Icon;
 import mchorse.bbs_mod.ui.utils.icons.Icons;
 import mchorse.bbs_mod.utils.FIOUtils;
-import net.fabricmc.loader.api.FabricLoader;
-import net.minecraft.client.MinecraftClient;
-import net.minecraft.registry.Registries;
-import net.minecraft.registry.Registry;
-import net.minecraft.resource.Resource;
-import net.minecraft.resource.ResourceManager;
-import net.minecraft.sound.SoundEvent;
-import net.minecraft.util.Identifier;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.resources.IResource;
+import net.minecraft.client.resources.IResourceManager;
+import net.minecraft.util.SoundEvent;
+import net.minecraft.util.ResourceLocation;
 
 import java.io.File;
 import java.io.InputStream;
@@ -138,17 +137,15 @@ public class UIVanillaSoundList extends UIStringList
 
         try
         {
-            MinecraftClient client = MinecraftClient.getInstance();
-            ResourceManager resourceManager = client.getResourceManager();
+            Minecraft client = Minecraft.getMinecraft();
+            IResourceManager resourceManager = client.getResourceManager();
 
             if (this.cachedSoundsJson == null)
             {
                 this.cachedSoundsJson = this.loadSoundsJson(resourceManager);
             }
 
-            Registry<SoundEvent> soundRegistry = Registries.SOUND_EVENT;
-
-            for (Identifier soundId : soundRegistry.getIds())
+            for (ResourceLocation soundId : SoundEvent.REGISTRY.getKeys())
             {
                 if (soundId.getNamespace().equals("minecraft"))
                 {
@@ -211,20 +208,20 @@ public class UIVanillaSoundList extends UIStringList
     /**
      * Load and cache sounds.json
      */
-    private JsonObject loadSoundsJson(ResourceManager resourceManager)
+    private JsonObject loadSoundsJson(IResourceManager resourceManager)
     {
         try
         {
-            Identifier soundsJsonId = new Identifier("minecraft", "sounds.json");
-            Optional<Resource> resource = resourceManager.getResource(soundsJsonId);
+            ResourceLocation soundsJsonId = new ResourceLocation("minecraft", "sounds.json");
+            IResource resource = resourceManager.getResource(soundsJsonId);
 
-            if (resource.isPresent())
+            if (resource != null)
             {
-                try (InputStream inputStream = resource.get().getInputStream())
+                try (InputStream inputStream = resource.getInputStream())
                 {
                     String jsonContent = FIOUtils.readText(inputStream);
 
-                    return JsonParser.parseString(jsonContent).getAsJsonObject();
+                    return new JsonParser().parse(jsonContent).getAsJsonObject();
                 }
             }
         }
@@ -239,7 +236,7 @@ public class UIVanillaSoundList extends UIStringList
     /**
      * Find all actual sound file paths from cached sounds.json (skip event references)
      */
-    private List<String> findAllSoundFilesFromCache(Identifier soundId)
+    private List<String> findAllSoundFilesFromCache(ResourceLocation soundId)
     {
         if (this.cachedSoundsJson == null)
         {
@@ -258,12 +255,12 @@ public class UIVanillaSoundList extends UIStringList
             
             if (soundEntry.has("sounds") && soundEntry.get("sounds").isJsonArray())
             {
-                var soundsArray = soundEntry.getAsJsonArray("sounds");
+                JsonArray soundsArray = soundEntry.getAsJsonArray("sounds");
                 List<String> actualPaths = new ArrayList<>();
                 
                 for (int i = 0; i < soundsArray.size(); i++)
                 {
-                    var sound = soundsArray.get(i);
+                    JsonElement sound = soundsArray.get(i);
                     
                     if (sound.isJsonPrimitive())
                     {
@@ -272,7 +269,7 @@ public class UIVanillaSoundList extends UIStringList
                     }
                     else if (sound.isJsonObject())
                     {
-                        var soundObj = sound.getAsJsonObject();
+                        JsonObject soundObj = sound.getAsJsonObject();
                         
                         if (soundObj.has("type") && soundObj.get("type").getAsString().equals("event"))
                         {
@@ -414,7 +411,7 @@ public class UIVanillaSoundList extends UIStringList
         {
             String originalName = this.removePrefix(displayName);
 
-            File gameDir = FabricLoader.getInstance().getGameDir().toFile();
+            File gameDir = Minecraft.getMinecraft().gameDir;
             File audioDir = new File(gameDir, "config/bbs/assets/audio");
 
             if (!audioDir.exists() || !audioDir.isDirectory())
@@ -475,13 +472,13 @@ public class UIVanillaSoundList extends UIStringList
                     return null;
                 }
                 
-                Identifier soundFileId = new Identifier("minecraft", "sounds/" + soundPath);
-                MinecraftClient client = MinecraftClient.getInstance();
-                Optional<Resource> resource = client.getResourceManager().getResource(soundFileId);
+                ResourceLocation soundFileId = new ResourceLocation("minecraft", "sounds/" + soundPath);
+                Minecraft client = Minecraft.getMinecraft();
+                IResource resource = client.getResourceManager().getResource(soundFileId);
 
-                if (resource.isPresent())
+                if (resource != null)
                 {
-                    try (InputStream inputStream = resource.get().getInputStream())
+                    try (InputStream inputStream = resource.getInputStream())
                     {
                         Files.copy(inputStream, cacheFile.toPath(), StandardCopyOption.REPLACE_EXISTING);
                     }
@@ -547,7 +544,7 @@ public class UIVanillaSoundList extends UIStringList
     {
         try
         {
-            File gameDir = FabricLoader.getInstance().getGameDir().toFile();
+            File gameDir = Minecraft.getMinecraft().gameDir;
             File audioDir = new File(gameDir, "config/bbs/assets/audio");
             
             if (!audioDir.exists())
@@ -564,16 +561,16 @@ public class UIVanillaSoundList extends UIStringList
                     soundPath = soundPath + ".ogg";
                 }
                 
-                Identifier soundFileId = new Identifier("minecraft", "sounds/" + soundPath);
-                MinecraftClient client = MinecraftClient.getInstance();
-                Optional<Resource> resource = client.getResourceManager().getResource(soundFileId);
+                ResourceLocation soundFileId = new ResourceLocation("minecraft", "sounds/" + soundPath);
+                Minecraft client = Minecraft.getMinecraft();
+                IResource resource = client.getResourceManager().getResource(soundFileId);
 
-                if (resource.isPresent())
+                if (resource != null)
                 {
                     String newSoundName = this.generateSoundName(originalName, audioDir);
                     File targetFile = new File(audioDir, newSoundName + ".ogg");
 
-                    try (InputStream inputStream = resource.get().getInputStream())
+                    try (InputStream inputStream = resource.getInputStream())
                     {
                         Files.copy(inputStream, targetFile.toPath(), StandardCopyOption.REPLACE_EXISTING);
                     }

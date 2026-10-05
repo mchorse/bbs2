@@ -1,5 +1,10 @@
 package mchorse.bbs_mod.film.filters;
 
+import mchorse.bbs_mod.utils.CollectionUtils;
+
+import com.github.bsideup.jabel.Desugar;
+import java.util.Objects;
+
 import java.util.List;
 
 public enum ColorFilterType
@@ -11,7 +16,7 @@ public enum ColorFilterType
     LEVELS("levels", 4, new Parameter("black_point", 0F), new Parameter("white_point", 1F), new Parameter("gamma", 1F)),
     VIBRANCE("vibrance", 5, new Parameter("vibrance", 0F));
 
-    private static final List<ColorFilterType> TYPES = List.of(values());
+    private static final List<ColorFilterType> TYPES = CollectionUtils.immutableList(values());
 
     public final String id;
     public final int shaderId;
@@ -34,9 +39,30 @@ public enum ColorFilterType
     {
         this.id = id;
         this.shaderId = shaderId;
-        this.parameters = List.of(parameters);
+        this.parameters = CollectionUtils.immutableList(parameters);
     }
 
+    @Desugar
     public record Parameter(String id, float neutral)
-    {}
+    {
+
+        @Override
+        public boolean equals(Object object)
+        {
+            if (this == object)
+            {
+                return true;
+            }
+
+            if (!(object instanceof Parameter))
+            {
+                return false;
+            }
+
+            Parameter other = (Parameter) object;
+
+            return Objects.equals(this.id, other.id)
+                && Float.compare(this.neutral, other.neutral) == 0;
+        }
+    }
 }

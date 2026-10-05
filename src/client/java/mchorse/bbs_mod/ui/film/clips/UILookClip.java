@@ -14,9 +14,8 @@ import mchorse.bbs_mod.ui.film.utils.UIFieldBinding;
 import mchorse.bbs_mod.ui.utils.context.ContextMenuManager;
 import mchorse.bbs_mod.ui.utils.icons.Icons;
 import mchorse.bbs_mod.utils.RayTracing;
-import net.minecraft.client.MinecraftClient;
-import net.minecraft.util.hit.BlockHitResult;
-import net.minecraft.util.hit.HitResult;
+import net.minecraft.client.Minecraft;
+import net.minecraft.util.math.RayTraceResult;
 import net.minecraft.util.math.BlockPos;
 import net.minecraft.util.math.Vec3d;
 import net.minecraft.world.World;
@@ -67,24 +66,24 @@ public class UILookClip extends UIClip<LookClip>
     private void rayTrace(boolean center, float u, float v)
     {
         Camera camera = this.editor.getCamera();
-        World world = MinecraftClient.getInstance().world;
+        World world = Minecraft.getMinecraft().world;
 
         Vector3f direction = camera.getMouseDirectionNormalized(2F * u - 1F, 1F - 2F * v);
-        HitResult result = RayTracing.rayTraceEntity(world, RayTracing.fromVector3d(camera.position), RayTracing.fromVector3f(direction), 128);
+        RayTraceResult result = RayTracing.rayTraceEntity(world, RayTracing.fromVector3d(camera.position), RayTracing.fromVector3f(direction), 128);
         Film film = this.editor.getFilm();
         Point relative = film == null ? Point.ZERO : film.relativeCoordinates.get();
 
-        if (center && result instanceof BlockHitResult bhr && bhr.getType() != HitResult.Type.MISS)
+        if (center && result != null && result.typeOfHit != RayTraceResult.Type.MISS)
         {
-            BlockPos pos = bhr.getBlockPos();
+            BlockPos pos = result.getBlockPos();
 
             UIFieldBinding.set(this.editor, this.clip.x, pos.getX() + 0.5 - relative.x);
             UIFieldBinding.set(this.editor, this.clip.y, pos.getY() + 0.5 - relative.y);
             UIFieldBinding.set(this.editor, this.clip.z, pos.getZ() + 0.5 - relative.z);
         }
-        else if (!center && result != null && result.getType() != HitResult.Type.MISS)
+        else if (!center && result != null && result.typeOfHit != RayTraceResult.Type.MISS)
         {
-            Vec3d vec = result.getPos();
+            Vec3d vec = result.hitVec;
 
             UIFieldBinding.set(this.editor, this.clip.x, vec.x - relative.x);
             UIFieldBinding.set(this.editor, this.clip.y, vec.y - relative.y);

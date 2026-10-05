@@ -6,8 +6,8 @@ import mchorse.bbs_mod.film.replays.Replay;
 import mchorse.bbs_mod.settings.values.mc.ValueBlockState;
 import mchorse.bbs_mod.settings.values.numeric.ValueBoolean;
 import mchorse.bbs_mod.utils.clips.Clip;
-import net.minecraft.block.Blocks;
-import net.minecraft.entity.LivingEntity;
+import net.minecraft.init.Blocks;
+import net.minecraft.entity.EntityLivingBase;
 import net.minecraft.util.math.BlockPos;
 
 public class PlaceBlockActionClip extends BlockActionClip
@@ -24,17 +24,17 @@ public class PlaceBlockActionClip extends BlockActionClip
     }
 
     @Override
-    public void applyAction(LivingEntity actor, SuperFakePlayer player, Film film, Replay replay, int tick)
+    public void applyAction(EntityLivingBase actor, SuperFakePlayer player, Film film, Replay replay, int tick)
     {
         BlockPos pos = this.getWorldBlockPos(film);
 
         if (this.state.get().getBlock() == Blocks.AIR)
         {
-            player.getWorld().breakBlock(pos, this.drop.get());
+            player.getEntityWorld().destroyBlock(pos, this.drop.get());
         }
         else
         {
-            player.getWorld().setBlockState(pos, this.state.get());
+            player.getEntityWorld().setBlockState(pos, this.state.get());
         }
     }
 

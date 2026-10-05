@@ -2,7 +2,7 @@ package mchorse.bbs_mod.particles.components.shape;
 
 import mchorse.bbs_mod.particles.emitter.Particle;
 import mchorse.bbs_mod.particles.emitter.ParticleEmitter;
-import net.minecraft.util.math.Box;
+import net.minecraft.util.math.AxisAlignedBB;
 
 public class ParticleComponentShapeEntityAABB extends ParticleComponentShapeBase
 {
@@ -19,7 +19,7 @@ public class ParticleComponentShapeEntityAABB extends ParticleComponentShapeBase
 
         if (emitter.target != null)
         {
-            Box box = emitter.target.getBoundingBox();
+            AxisAlignedBB box = emitter.target.getEntityBoundingBox();
 
             w = (float) (box.maxX - box.minX);
             h = (float) (box.maxY - box.minY);

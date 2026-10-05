@@ -5,6 +5,27 @@ import java.util.Collection;
 public class MathUtils
 {
     public static final float PI = (float) Math.PI;
+    public static final float RADIANS_PER_DEGREE = PI / 180F;
+
+    public static float lerp(float factor, float a, float b)
+    {
+        return a + (b - a) * factor;
+    }
+
+    public static double lerp(double factor, double a, double b)
+    {
+        return a + (b - a) * factor;
+    }
+
+    public static float lerpAngleDegrees(float factor, float a, float b)
+    {
+        return a + normalizeDegrees(b - a) * factor;
+    }
+
+    public static double magnitude(double x, double y, double z)
+    {
+        return Math.sqrt(x * x + y * y + z * z);
+    }
 
     public static float toRad(float degrees)
     {

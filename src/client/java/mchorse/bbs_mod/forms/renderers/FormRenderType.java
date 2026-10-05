@@ -1,26 +1,26 @@
 package mchorse.bbs_mod.forms.renderers;
 
-import net.minecraft.client.render.model.json.ModelTransformationMode;
+import net.minecraft.client.renderer.block.model.ItemCameraTransforms.TransformType;
 
 public enum FormRenderType
 {
     MODEL_BLOCK, ENTITY, ITEM_FP, ITEM_TP, ITEM_INVENTORY, ITEM, PREVIEW;
 
-    public static FormRenderType fromModelMode(ModelTransformationMode mode)
+    public static FormRenderType fromModelMode(TransformType mode)
     {
-        if (mode.isFirstPerson())
+        if (mode == TransformType.FIRST_PERSON_LEFT_HAND || mode == TransformType.FIRST_PERSON_RIGHT_HAND)
         {
             return ITEM_FP;
         }
-        else if (mode == ModelTransformationMode.THIRD_PERSON_LEFT_HAND || mode == ModelTransformationMode.THIRD_PERSON_RIGHT_HAND)
+        else if (mode == TransformType.THIRD_PERSON_LEFT_HAND || mode == TransformType.THIRD_PERSON_RIGHT_HAND)
         {
             return ITEM_TP;
         }
-        else if (mode == ModelTransformationMode.GROUND)
+        else if (mode == TransformType.GROUND)
         {
             return ITEM;
         }
-        else if (mode == ModelTransformationMode.GUI)
+        else if (mode == TransformType.GUI)
         {
             return ITEM_INVENTORY;
         }

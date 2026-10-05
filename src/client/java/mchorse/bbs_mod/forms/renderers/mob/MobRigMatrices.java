@@ -1,18 +1,25 @@
 package mchorse.bbs_mod.forms.renderers.mob;
 
+import mchorse.bbs_mod.utils.MathUtils;
+import mchorse.bbs_mod.graphics.RenderSystem;
+import net.minecraft.client.renderer.GlStateManager;
+import org.joml.Vector3f;
+
+import com.github.bsideup.jabel.Desugar;
+
 import mchorse.bbs_mod.forms.renderers.utils.MatrixCache;
 import mchorse.bbs_mod.mixin.client.LivingEntityRendererInvoker;
 import mchorse.bbs_mod.utils.pose.Pose;
 import mchorse.bbs_mod.utils.pose.Transform;
-import net.minecraft.client.model.ModelPart;
-import net.minecraft.client.render.VertexConsumer;
-import net.minecraft.client.render.entity.LivingEntityRenderer;
-import net.minecraft.client.render.entity.model.BipedEntityModel.ArmPose;
-import net.minecraft.client.render.entity.model.BipedEntityModel;
-import net.minecraft.client.render.entity.model.EntityModel;
-import net.minecraft.client.util.math.MatrixStack;
+import net.minecraft.client.model.ModelRenderer;
+import mchorse.bbs_mod.graphics.vertex.VertexConsumer;
+import net.minecraft.client.renderer.entity.RenderLivingBase;
+import net.minecraft.client.model.ModelBiped.ArmPose;
+import net.minecraft.client.model.ModelBiped;
+import net.minecraft.client.model.ModelBase;
+import mchorse.bbs_mod.graphics.MatrixStack;
 import net.minecraft.entity.Entity;
-import net.minecraft.entity.LivingEntity;
+import net.minecraft.entity.EntityLivingBase;
 import net.minecraft.util.math.MathHelper;
 import net.minecraft.util.math.Vec3d;
 import org.joml.Matrix4f;
@@ -23,38 +30,39 @@ import java.util.Map;
 
 public class MobRigMatrices
 {
-    private static final VertexConsumer DISCARD = new MobPickerVertexConsumer(null);
-
     private static Capture current;
 
-    public static boolean capture(ModelPart part, MatrixStack stack)
+    public static boolean capture(ModelRenderer part)
     {
         if (current == null)
         {
             return false;
         }
 
+        MatrixStack stack = new MatrixStack();
+
+        stack.peek().getPositionMatrix().set(RenderSystem.getModelViewMatrix());
         walk(current.cache, new Matrix4f(), current.rig, stack, part);
 
         return true;
     }
 
-    public static void put(MatrixCache cache, Matrix4f baseInverse, String bone, ModelPart part, Matrix4f parent)
+    public static void put(MatrixCache cache, Matrix4f baseInverse, String bone, ModelRenderer part, Matrix4f parent)
     {
         Matrix4f origin = new Matrix4f(baseInverse).mul(parent);
 
-        origin.translate(part.pivotX / 16F, part.pivotY / 16F, part.pivotZ / 16F);
+        origin.translate(part.rotationPointX / 16F, part.rotationPointY / 16F, part.rotationPointZ / 16F);
 
         Matrix4f matrix = new Matrix4f(origin);
 
-        if (part.pitch != 0F || part.yaw != 0F || part.roll != 0F)
+        if (part.rotateAngleX != 0F || part.rotateAngleY != 0F || part.rotateAngleZ != 0F)
         {
-            matrix.rotate(new Quaternionf().rotationZYX(part.roll, part.yaw, part.pitch));
+            matrix.rotate(new Quaternionf().rotationZYX(part.rotateAngleZ, part.rotateAngleY, part.rotateAngleX));
         }
 
-        if (part.xScale != 1F || part.yScale != 1F || part.zScale != 1F)
+        if (IBBSModelPart.of(part).bbs$getScale().x != 1F || IBBSModelPart.of(part).bbs$getScale().y != 1F || IBBSModelPart.of(part).bbs$getScale().z != 1F)
         {
-            matrix.scale(part.xScale, part.yScale, part.zScale);
+            matrix.scale(IBBSModelPart.of(part).bbs$getScale().x, IBBSModelPart.of(part).bbs$getScale().y, IBBSModelPart.of(part).bbs$getScale().z);
         }
 
         matrix.scale(-1F, -1F, 1F);
@@ -65,27 +73,26 @@ public class MobRigMatrices
 
     public static void evaluate(Entity entity, MobRig rig, Pose pose, float transition, MatrixCache cache)
     {
-        LivingEntityRenderer renderer = VanillaPose.renderer(entity);
+        RenderLivingBase renderer = VanillaPose.renderer(entity);
 
         if (rig == null || renderer == null)
         {
             return;
         }
 
-        LivingEntity living = (LivingEntity) entity;
-        EntityModel model = renderer.getModel();
+        EntityLivingBase living = (EntityLivingBase) entity;
+        ModelBase model = renderer.getMainModel();
         LivingEntityRendererInvoker invoker = (LivingEntityRendererInvoker) renderer;
-        Map<ModelPart, Transform> saved = new IdentityHashMap<>();
-        boolean child = model.child;
-        boolean riding = model.riding;
-        float handSwingProgress = model.handSwingProgress;
-        BipedEntityModel biped = model instanceof BipedEntityModel bipedModel ? bipedModel : null;
-        boolean sneaking = biped != null && biped.sneaking;
-        float leaningPitch = biped == null ? 0F : biped.leaningPitch;
+        Map<ModelRenderer, Transform> saved = new IdentityHashMap<>();
+        boolean child = model.isChild;
+        boolean riding = model.isRiding;
+        float handSwingProgress = model.swingProgress;
+        ModelBiped biped = model instanceof ModelBiped bipedModel ? bipedModel : null;
+        boolean sneaking = biped != null && biped.isSneak;
         ArmPose leftArmPose = biped == null ? null : biped.leftArmPose;
         ArmPose rightArmPose = biped == null ? null : biped.rightArmPose;
         Capture previous = current;
-        float bodyYaw = MathHelper.lerpAngleDegrees(transition, living.prevBodyYaw, living.bodyYaw);
+        float bodyYaw = MathUtils.lerpAngleDegrees(transition, living.prevRenderYawOffset, living.renderYawOffset);
         float animationProgress = invoker.bbs$getAnimationCounter(living, transition);
 
         MobPoseApplier.save(rig, saved);
@@ -96,29 +103,36 @@ public class MobRigMatrices
 
             MobPoseApplier.apply(rig, pose, saved);
 
-            MatrixStack stack = new MatrixStack();
-            Vec3d offset = renderer.getPositionOffset(living, transition);
+            GlStateManager.pushMatrix();
+            GlStateManager.loadIdentity();
 
-            stack.translate(offset.x, offset.y, offset.z);
-            invoker.bbs$setupTransforms(living, stack, animationProgress, bodyYaw, transition);
-            stack.scale(-1F, -1F, 1F);
-            invoker.bbs$scale(living, stack, transition);
-            stack.translate(0F, -1.501F, 0F);
+            try
+            {
+                invoker.bbs$setupTransforms(living, animationProgress, bodyYaw, transition);
+                GlStateManager.scale(-1F, -1F, 1F);
+                invoker.bbs$scale(living, transition);
+                GlStateManager.translate(0F, -1.501F, 0F);
+                current = new Capture(rig, cache);
+                float speed = MathUtils.lerp(transition, living.prevLimbSwingAmount, living.limbSwingAmount);
+                float swing = living.limbSwing - living.limbSwingAmount * (1F - transition);
 
-            current = new Capture(rig, cache);
-            model.render(stack, DISCARD, 0, 0, 1F, 1F, 1F, 1F);
+                model.render(living, swing, speed, animationProgress, living.rotationYawHead - bodyYaw, living.rotationPitch, 1F / 16F);
+            }
+            finally
+            {
+                GlStateManager.popMatrix();
+            }
         }
         finally
         {
             current = previous;
-            model.child = child;
-            model.riding = riding;
-            model.handSwingProgress = handSwingProgress;
+            model.isChild = child;
+            model.isRiding = riding;
+            model.swingProgress = handSwingProgress;
 
             if (biped != null)
             {
-                biped.sneaking = sneaking;
-                biped.leaningPitch = leaningPitch;
+                biped.isSneak = sneaking;
                 biped.leftArmPose = leftArmPose;
                 biped.rightArmPose = rightArmPose;
             }
@@ -127,16 +141,16 @@ public class MobRigMatrices
         }
     }
 
-    private static void walk(MatrixCache cache, Matrix4f baseInverse, MobRig rig, MatrixStack stack, ModelPart part)
+    private static void walk(MatrixCache cache, Matrix4f baseInverse, MobRig rig, MatrixStack stack, ModelRenderer part)
     {
-        if (part == null || !part.visible)
+        if (part == null || !part.showModel)
         {
             return;
         }
 
-        Map<String, ModelPart> children = IBBSModelPart.of(part).bbs$children();
+        Map<String, ModelRenderer> children = IBBSModelPart.of(part).bbs$children();
 
-        if (part.isEmpty() && children.isEmpty())
+        if (part.cubeList.isEmpty() && children.isEmpty())
         {
             return;
         }
@@ -149,9 +163,13 @@ public class MobRigMatrices
         }
 
         stack.push();
-        part.rotate(stack);
+        stack.translate(part.offsetX + part.rotationPointX / 16F, part.offsetY + part.rotationPointY / 16F, part.offsetZ + part.rotationPointZ / 16F);
+        stack.multiply(new Quaternionf().rotationZYX(part.rotateAngleZ, part.rotateAngleY, part.rotateAngleX));
+        Vector3f scale = IBBSModelPart.of(part).bbs$getScale();
 
-        for (ModelPart child : children.values())
+        stack.scale(scale.x, scale.y, scale.z);
+
+        for (ModelRenderer child : children.values())
         {
             walk(cache, baseInverse, rig, stack, child);
         }
@@ -159,6 +177,7 @@ public class MobRigMatrices
         stack.pop();
     }
 
+    @Desugar
     private record Capture(MobRig rig, MatrixCache cache)
     {}
 }

@@ -1,7 +1,7 @@
 package mchorse.bbs_mod.ui.framework.elements.input.gizmo.data;
 
 import mchorse.bbs_mod.ui.framework.elements.input.UIPropTransform;
-import org.lwjgl.glfw.GLFW;
+import mchorse.bbs_mod.graphics.window.Input;
 public class GizmoNumericInput
 {
     /** Outcome of feeding one key to the buffer, telling the host how to react. */
@@ -43,7 +43,7 @@ public class GizmoNumericInput
             return Result.EDITED;
         }
 
-        if (key == GLFW.GLFW_KEY_PERIOD || key == GLFW.GLFW_KEY_KP_DECIMAL)
+        if (key == Input.KEY_PERIOD || key == Input.KEY_KP_DECIMAL)
         {
             StringBuilder buffer = this.buffer();
 
@@ -63,7 +63,7 @@ public class GizmoNumericInput
             return Result.UNCHANGED;
         }
 
-        if (key == GLFW.GLFW_KEY_MINUS || key == GLFW.GLFW_KEY_KP_SUBTRACT)
+        if (key == Input.KEY_MINUS || key == Input.KEY_KP_SUBTRACT)
         {
             this.negative = !this.negative;
             this.active = true;
@@ -71,7 +71,7 @@ public class GizmoNumericInput
             return Result.EDITED;
         }
 
-        if (key == GLFW.GLFW_KEY_SLASH || key == GLFW.GLFW_KEY_KP_DIVIDE)
+        if (key == Input.KEY_SLASH || key == Input.KEY_KP_DIVIDE)
         {
             /* First '/' opens a divisor that subsequent typing feeds; a second
              * '/' drops it and returns to editing the dividend as usual. */
@@ -90,7 +90,7 @@ public class GizmoNumericInput
             return Result.EDITED;
         }
 
-        if (key == GLFW.GLFW_KEY_BACKSPACE)
+        if (key == Input.KEY_BACKSPACE)
         {
             if (!this.active)
             {
@@ -189,14 +189,14 @@ public class GizmoNumericInput
 
     private static int digit(int key)
     {
-        if (key >= GLFW.GLFW_KEY_0 && key <= GLFW.GLFW_KEY_9)
+        if (key >= Input.KEY_0 && key <= Input.KEY_9)
         {
-            return key - GLFW.GLFW_KEY_0;
+            return key - Input.KEY_0;
         }
 
-        if (key >= GLFW.GLFW_KEY_KP_0 && key <= GLFW.GLFW_KEY_KP_9)
+        if (key >= Input.KEY_KP_0 && key <= Input.KEY_KP_9)
         {
-            return key - GLFW.GLFW_KEY_KP_0;
+            return key - Input.KEY_KP_0;
         }
 
         return -1;

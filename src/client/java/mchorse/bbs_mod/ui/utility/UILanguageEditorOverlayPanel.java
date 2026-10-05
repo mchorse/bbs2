@@ -31,8 +31,8 @@ import mchorse.bbs_mod.ui.utils.UIUtils;
 import mchorse.bbs_mod.ui.utils.icons.Icons;
 import mchorse.bbs_mod.utils.FIOUtils;
 import mchorse.bbs_mod.utils.colors.Colors;
-import org.lwjgl.glfw.GLFW;
-import org.lwjgl.system.MemoryUtil;
+import mchorse.bbs_mod.graphics.window.Input;
+import mchorse.bbs_mod.utils.NativeBuffers;
 
 import java.io.File;
 import java.io.InputStream;
@@ -289,17 +289,7 @@ public class UILanguageEditorOverlayPanel extends UIOverlayPanel
         }
 
         String string = DataToString.toString(translated, true);
-        byte[] bytes = string.getBytes(StandardCharsets.UTF_8);
-
-        ByteBuffer buffer = MemoryUtil.memAlloc(bytes.length + 1);
-
-        buffer.put(bytes);
-        buffer.put((byte) '\0');
-        buffer.flip();
-
-        GLFW.glfwSetClipboardString(Window.getWindow(), buffer);
-
-        MemoryUtil.memFree(buffer);
+        Window.setClipboard(string);
     }
 
     private void paste()

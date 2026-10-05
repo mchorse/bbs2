@@ -1,6 +1,7 @@
 package mchorse.bbs_mod.forms.renderers;
 
-import com.mojang.blaze3d.systems.RenderSystem;
+import mchorse.bbs_mod.graphics.OverlayTexture;
+import mchorse.bbs_mod.graphics.RenderSystem;
 import mchorse.bbs_mod.BBSModClient;
 import mchorse.bbs_mod.client.BBSRendering;
 import mchorse.bbs_mod.client.BBSShaders;
@@ -12,12 +13,12 @@ import mchorse.bbs_mod.particles.emitter.ParticleEmitter;
 import mchorse.bbs_mod.ui.framework.UIContext;
 import mchorse.bbs_mod.utils.MatrixStackUtils;
 import mchorse.bbs_mod.utils.joml.Vectors;
-import net.minecraft.client.MinecraftClient;
-import net.minecraft.client.gl.ShaderProgram;
-import net.minecraft.client.render.GameRenderer;
-import net.minecraft.client.render.VertexFormat;
-import net.minecraft.client.render.VertexFormats;
-import net.minecraft.client.util.math.MatrixStack;
+import net.minecraft.client.Minecraft;
+import mchorse.bbs_mod.graphics.shaders.ShaderProgram;
+import net.minecraft.client.renderer.EntityRenderer;
+import mchorse.bbs_mod.graphics.vertex.VertexFormat;
+import mchorse.bbs_mod.graphics.vertex.VertexFormats;
+import mchorse.bbs_mod.graphics.MatrixStack;
 import net.minecraft.world.World;
 import org.joml.Matrix4f;
 import org.joml.Vector3d;
@@ -66,7 +67,7 @@ public class ParticleFormRenderer extends FormRenderer<ParticleForm> implements 
             this.checked = true;
         }
 
-        if (this.emitter != null && !BBSRendering.isIrisShadowPass())
+        if (this.emitter != null && !BBSRendering.isShadowPass())
         {
             boolean lastPaused = this.emitter.paused;
 
@@ -82,7 +83,7 @@ public class ParticleFormRenderer extends FormRenderer<ParticleForm> implements 
     @Override
     public void renderInUI(UIContext context, int x1, int y1, int x2, int y2)
     {
-        this.ensureEmitter(MinecraftClient.getInstance().world, context.getTransition());
+        this.ensureEmitter(Minecraft.getMinecraft().world, context.getTransition());
 
         ParticleEmitter emitter = this.emitter;
 
@@ -107,7 +108,7 @@ public class ParticleFormRenderer extends FormRenderer<ParticleForm> implements 
     @Override
     public void render3D(FormRenderingContext context)
     {
-        this.ensureEmitter(MinecraftClient.getInstance().world, context.transition);
+        this.ensureEmitter(Minecraft.getMinecraft().world, context.transition);
 
         ParticleEmitter emitter = this.emitter;
 
@@ -131,10 +132,10 @@ public class ParticleFormRenderer extends FormRenderer<ParticleForm> implements 
             Vector3d translation = new Vector3d(matrix.getTranslation(Vectors.TEMP_3F));
             translation.add(context.camera.position.x, context.camera.position.y, context.camera.position.z);
 
-            GameRenderer gameRenderer = MinecraftClient.getInstance().gameRenderer;
+            EntityRenderer entityRenderer = Minecraft.getMinecraft().entityRenderer;
 
-            gameRenderer.getLightmapTextureManager().enable();
-            gameRenderer.getOverlayTexture().setupOverlayColor();
+            entityRenderer.enableLightmap();
+            RenderSystem.setShaderTexture(1, OverlayTexture.getTexture());
 
             context.stack.push();
             context.stack.loadIdentity();
@@ -143,14 +144,14 @@ public class ParticleFormRenderer extends FormRenderer<ParticleForm> implements 
             emitter.lastGlobal.set(translation);
             emitter.rotation.set(matrix);
 
-            if (!BBSRendering.isIrisShadowPass())
+            if (!BBSRendering.isShadowPass())
             {
-                boolean shadersEnabled = BBSRendering.isIrisShadersEnabled();
+                boolean shadersEnabled = BBSRendering.isShaderPackEnabled();
 
                 VertexFormat format = shadersEnabled ? VertexFormats.POSITION_COLOR_TEXTURE_OVERLAY_LIGHT_NORMAL : VertexFormats.POSITION_TEXTURE_COLOR_LIGHT;
                 Supplier<ShaderProgram> shader = shadersEnabled
-                    ? this.getShader(context, GameRenderer::getRenderTypeEntityTranslucentProgram, BBSShaders::getPickerBillboardProgram)
-                    : this.getShader(context, GameRenderer::getParticleProgram, BBSShaders::getPickerParticlesProgram);
+                    ? this.getShader(context, BBSShaders::getRenderTypeEntityTranslucentProgram, BBSShaders::getPickerBillboardProgram)
+                    : this.getShader(context, BBSShaders::getParticleProgram, BBSShaders::getPickerParticlesProgram);
 
                 emitter.setupCameraProperties(context.camera);
                 emitter.render(format, shader, context.stack, context.overlay, context.getTransition());
@@ -158,8 +159,8 @@ public class ParticleFormRenderer extends FormRenderer<ParticleForm> implements 
 
             context.stack.pop();
 
-            gameRenderer.getLightmapTextureManager().disable();
-            gameRenderer.getOverlayTexture().teardownOverlayColor();
+            entityRenderer.disableLightmap();
+            RenderSystem.setShaderTexture(1, 0);
         }
     }
 

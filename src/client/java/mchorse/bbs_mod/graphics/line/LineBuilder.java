@@ -1,13 +1,15 @@
 package mchorse.bbs_mod.graphics.line;
 
-import com.mojang.blaze3d.systems.RenderSystem;
+import mchorse.bbs_mod.client.BBSShaders;
+
+import mchorse.bbs_mod.graphics.RenderSystem;
 import mchorse.bbs_mod.graphics.Draw;
 import mchorse.bbs_mod.ui.framework.elements.utils.Batcher2D;
-import net.minecraft.client.render.BufferBuilder;
-import net.minecraft.client.render.GameRenderer;
-import net.minecraft.client.render.Tessellator;
-import net.minecraft.client.render.VertexFormat;
-import net.minecraft.client.render.VertexFormats;
+import mchorse.bbs_mod.graphics.vertex.BufferBuilder;
+import net.minecraft.client.renderer.EntityRenderer;
+import mchorse.bbs_mod.graphics.vertex.Tessellator;
+import mchorse.bbs_mod.graphics.vertex.VertexFormat;
+import mchorse.bbs_mod.graphics.vertex.VertexFormats;
 import org.joml.Matrix4f;
 
 import java.util.ArrayList;
@@ -80,7 +82,7 @@ public class LineBuilder <T>
         {
             BufferBuilder builder = Tessellator.getInstance().getBuffer();
 
-            RenderSystem.setShader(GameRenderer::getPositionColorProgram);
+            RenderSystem.setShader(BBSShaders::getPositionColorProgram);
             RenderSystem.enableBlend();
             builder.begin(VertexFormat.DrawMode.TRIANGLE_STRIP, VertexFormats.POSITION_COLOR);
 

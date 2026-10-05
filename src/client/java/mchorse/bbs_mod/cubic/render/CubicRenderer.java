@@ -1,10 +1,12 @@
 package mchorse.bbs_mod.cubic.render;
 
+import com.github.bsideup.jabel.Desugar;
+
 import mchorse.bbs_mod.cubic.data.model.Model;
 import mchorse.bbs_mod.cubic.data.model.ModelGroup;
 import mchorse.bbs_mod.utils.joml.Matrices;
-import net.minecraft.client.render.BufferBuilder;
-import net.minecraft.client.util.math.MatrixStack;
+import mchorse.bbs_mod.graphics.vertex.BufferBuilder;
+import mchorse.bbs_mod.graphics.MatrixStack;
 import org.joml.Matrix4f;
 import org.joml.Quaternionf;
 import org.joml.Vector3f;
@@ -69,6 +71,7 @@ public class CubicRenderer
         return false;
     }
 
+    @Desugar
     public static record PivotFrame(Vector3f position, Quaternionf parentRotation, Quaternionf worldRotation)
     {}
 

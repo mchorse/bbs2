@@ -17,8 +17,8 @@ import mchorse.bbs_mod.settings.values.numeric.ValueBoolean;
 import mchorse.bbs_mod.settings.values.numeric.ValueFloat;
 import mchorse.bbs_mod.settings.values.numeric.ValueInt;
 import mchorse.bbs_mod.utils.pose.Transform;
-import net.minecraft.entity.LivingEntity;
-import net.minecraft.entity.attribute.EntityAttributes;
+import net.minecraft.entity.EntityLivingBase;
+import net.minecraft.entity.SharedMonsterAttributes;
 
 import java.util.ArrayList;
 import java.util.Iterator;
@@ -205,7 +205,7 @@ public abstract class Form extends ValueGroup
 
     /* Morphing */
 
-    public void onMorph(LivingEntity entity)
+    public void onMorph(EntityLivingBase entity)
     {
         float hp = this.hp.get();
         float speed = this.speed.get();
@@ -213,19 +213,19 @@ public abstract class Form extends ValueGroup
 
         if (hp != 20F)
         {
-            entity.getAttributeInstance(EntityAttributes.GENERIC_MAX_HEALTH).setBaseValue(hp);
+            entity.getEntityAttribute(SharedMonsterAttributes.MAX_HEALTH).setBaseValue(hp);
             entity.setHealth(hp);
         }
-        if (speed != 0.1F) entity.getAttributeInstance(EntityAttributes.GENERIC_MOVEMENT_SPEED).setBaseValue(speed);
-        if (stepHeight != 0.5F) entity.setStepHeight(stepHeight);
+        if (speed != 0.1F) entity.getEntityAttribute(SharedMonsterAttributes.MOVEMENT_SPEED).setBaseValue(speed);
+        if (stepHeight != 0.5F) entity.stepHeight = stepHeight;
     }
 
-    public void onDemorph(LivingEntity entity)
+    public void onDemorph(EntityLivingBase entity)
     {
-        entity.getAttributeInstance(EntityAttributes.GENERIC_MAX_HEALTH).setBaseValue(20F);
+        entity.getEntityAttribute(SharedMonsterAttributes.MAX_HEALTH).setBaseValue(20F);
         entity.setHealth(20F);
-        entity.getAttributeInstance(EntityAttributes.GENERIC_MOVEMENT_SPEED).setBaseValue(0.1F);
-        entity.setStepHeight(0.5F);
+        entity.getEntityAttribute(SharedMonsterAttributes.MOVEMENT_SPEED).setBaseValue(0.1F);
+        entity.stepHeight = 0.5F;
     }
 
     /* ID and display name */

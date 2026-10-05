@@ -1,5 +1,7 @@
 package mchorse.bbs_mod.audio;
 
+import com.github.bsideup.jabel.Desugar;
+
 import mchorse.bbs_mod.BBSMod;
 import mchorse.bbs_mod.BBSModClient;
 import mchorse.bbs_mod.BBSSettings;
@@ -10,7 +12,7 @@ import mchorse.bbs_mod.ui.framework.elements.utils.Batcher2D;
 import mchorse.bbs_mod.ui.framework.elements.utils.FontRenderer;
 import mchorse.bbs_mod.utils.StringUtils;
 import mchorse.bbs_mod.utils.colors.Colors;
-import org.lwjgl.system.MemoryUtil;
+import mchorse.bbs_mod.utils.NativeBuffers;
 
 import java.io.File;
 import java.io.IOException;
@@ -297,7 +299,7 @@ public class AudioRenderer
          * audio data and maintain byte alignment. */
         byte[] bytes = new byte[totalBytes + (totalBytes % 2)];
         Wave finalWave = new Wave(1, 1, sampleRate, 16, bytes);
-        ByteBuffer buffer = MemoryUtil.memAlloc(2);
+        ByteBuffer buffer = NativeBuffers.memAlloc(2);
 
         for (AudioClip clip : clips)
         {
@@ -321,7 +323,7 @@ public class AudioRenderer
             }
         }
 
-        MemoryUtil.memFree(buffer);
+        NativeBuffers.memFree(buffer);
 
         try
         {
@@ -342,6 +344,7 @@ public class AudioRenderer
         return false;
     }
 
+    @Desugar
     private record ActiveAudioAtTick(AudioClip clip, SoundBuffer buffer)
     {}
 }

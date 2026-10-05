@@ -3,7 +3,7 @@ package mchorse.bbs_mod.audio;
 import mchorse.bbs_mod.audio.wav.WaveList;
 import mchorse.bbs_mod.utils.MathUtils;
 import org.lwjgl.openal.AL10;
-import org.lwjgl.system.MemoryUtil;
+import mchorse.bbs_mod.utils.NativeBuffers;
 
 import java.nio.ByteBuffer;
 import java.util.ArrayList;
@@ -104,8 +104,8 @@ public class Wave
 
         Wave wave = new Wave(this.audioFormat, this.numChannels, this.sampleRate, byteRate, bytes * this.numChannels, 16, data);
 
-        ByteBuffer sample = MemoryUtil.memAlloc(4);
-        ByteBuffer dataBuffer = MemoryUtil.memAlloc(data.length);
+        ByteBuffer sample = NativeBuffers.memAlloc(4);
+        ByteBuffer dataBuffer = NativeBuffers.memAlloc(data.length);
 
         for (int i = 0; i < c * this.numChannels; i++)
         {
@@ -157,8 +157,8 @@ public class Wave
         dataBuffer.flip();
         dataBuffer.get(data);
 
-        MemoryUtil.memFree(sample);
-        MemoryUtil.memFree(dataBuffer);
+        NativeBuffers.memFree(sample);
+        NativeBuffers.memFree(dataBuffer);
 
         wave.lists = this.lists;
 
@@ -323,7 +323,7 @@ public class Wave
         }
 
         /* Get the two surrounding samples for interpolation */
-        ByteBuffer buffer = MemoryUtil.memAlloc(4);
+        ByteBuffer buffer = NativeBuffers.memAlloc(4);
         
         /* First sample (handle stereo to mono conversion if needed) */
         buffer.position(0);
@@ -386,7 +386,7 @@ public class Wave
             sample2 = buffer.getShort(0);
         }
         
-        MemoryUtil.memFree(buffer);
+        NativeBuffers.memFree(buffer);
         
         /* Linear interpolation: sample1 + (sample2 - sample1) * fraction */
         float interpolated = sample1 + (sample2 - sample1) * fraction;

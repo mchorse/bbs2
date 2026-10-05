@@ -1,5 +1,7 @@
 package mchorse.bbs_mod.bobj;
 
+import mchorse.bbs_mod.utils.StringUtils;
+
 import org.joml.Matrix4f;
 
 import java.util.ArrayList;
@@ -84,7 +86,7 @@ public class BOBJArmature
                     parent = parent.parentBone;
                 }
 
-                bone.displayName = " ".repeat(depth) + bone.name;
+                bone.displayName = StringUtils.repeat(" ", depth) + bone.name;
             }
 
             /* Sort bones according to their index */

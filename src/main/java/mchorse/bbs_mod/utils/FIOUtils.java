@@ -1,6 +1,6 @@
 package mchorse.bbs_mod.utils;
 
-import org.lwjgl.system.MemoryUtil;
+import org.lwjgl.BufferUtils;
 
 import java.io.BufferedReader;
 import java.io.BufferedWriter;
@@ -13,7 +13,6 @@ import java.io.InputStream;
 import java.io.InputStreamReader;
 import java.io.OutputStream;
 import java.io.OutputStreamWriter;
-import java.nio.Buffer;
 import java.nio.ByteBuffer;
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
@@ -85,14 +84,10 @@ public class FIOUtils
         return list;
     }
 
-    /**
-     * <b>IMPORTANT</b>: don't forget to free the memory using {@link MemoryUtil#memFree(Buffer)}
-     * after using the byte buffer!
-     */
     public static ByteBuffer readByteBuffer(InputStream stream, int bufferSize) throws IOException
     {
         byte[] bytes = FIOUtils.readBytes(stream, bufferSize);
-        ByteBuffer buffer = MemoryUtil.memAlloc(bytes.length);
+        ByteBuffer buffer = BufferUtils.createByteBuffer(bytes.length);
 
         buffer.put(bytes);
         buffer.flip();

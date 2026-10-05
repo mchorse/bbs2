@@ -1,66 +1,84 @@
 package mchorse.bbs_mod.cubic.render.vanilla;
 
+import mchorse.bbs_mod.graphics.LegacyRenderUtils;
+import mchorse.bbs_mod.graphics.LightmapTextureManager;
+import mchorse.bbs_mod.graphics.RenderSystem;
+import mchorse.bbs_mod.client.RecordingClock;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.renderer.GlStateManager;
+import net.minecraftforge.fml.relauncher.ReflectionHelper;
+import org.lwjgl.opengl.GL11;
 import com.google.common.collect.Maps;
 import mchorse.bbs_mod.cubic.model.ArmorType;
 import mchorse.bbs_mod.forms.entities.IEntity;
 import mchorse.bbs_mod.forms.entities.MCEntity;
-import net.minecraft.client.model.ModelPart;
-import net.minecraft.client.network.AbstractClientPlayerEntity;
-import net.minecraft.client.render.OverlayTexture;
-import net.minecraft.client.render.RenderLayer;
-import net.minecraft.client.render.TexturedRenderLayers;
-import net.minecraft.client.render.VertexConsumer;
-import net.minecraft.client.render.VertexConsumerProvider;
-import net.minecraft.client.render.entity.PlayerModelPart;
-import net.minecraft.client.render.entity.model.BipedEntityModel;
-import net.minecraft.client.render.entity.model.ElytraEntityModel;
-import net.minecraft.client.render.item.ItemRenderer;
-import net.minecraft.client.render.model.BakedModelManager;
-import net.minecraft.client.texture.Sprite;
-import net.minecraft.client.texture.SpriteAtlasTexture;
-import net.minecraft.client.util.SkinTextures;
-import net.minecraft.client.util.math.MatrixStack;
-import net.minecraft.entity.EquipmentSlot;
-import net.minecraft.entity.LivingEntity;
-import net.minecraft.item.ArmorItem;
-import net.minecraft.item.ArmorMaterial;
-import net.minecraft.item.DyeableArmorItem;
+import net.minecraft.client.model.ModelRenderer;
+import net.minecraft.client.entity.AbstractClientPlayer;
+import mchorse.bbs_mod.graphics.OverlayTexture;
+import mchorse.bbs_mod.graphics.RenderLayer;
+import mchorse.bbs_mod.graphics.vertex.VertexConsumer;
+import mchorse.bbs_mod.graphics.vertex.VertexConsumerProvider;
+import net.minecraft.entity.player.EnumPlayerModelParts;
+import net.minecraft.client.model.ModelBiped;
+import net.minecraft.client.model.ModelElytra;
+import net.minecraft.client.renderer.RenderItem;
+import net.minecraft.client.renderer.block.model.ModelManager;
+import net.minecraft.client.renderer.texture.TextureAtlasSprite;
+import net.minecraft.client.renderer.texture.TextureMap;
+import mchorse.bbs_mod.graphics.MatrixStack;
+import net.minecraft.inventory.EntityEquipmentSlot;
+import net.minecraft.entity.EntityLivingBase;
+import net.minecraft.item.ItemArmor;
+import net.minecraft.item.ItemArmor.ArmorMaterial;
 import net.minecraft.item.Item;
 import net.minecraft.item.ItemStack;
-import net.minecraft.item.Items;
-import net.minecraft.item.trim.ArmorTrim;
-import net.minecraft.util.Identifier;
+import net.minecraft.init.Items;
+import net.minecraft.util.ResourceLocation;
 import net.minecraft.util.math.Vec3d;
 
 import java.util.Map;
 
 public class ArmorRenderer
 {
-    private static final Identifier ELYTRA_TEXTURE = new Identifier("textures/entity/elytra.png");
-    private static final Map<String, Identifier> ARMOR_TEXTURE_CACHE = Maps.newHashMap();
-    private final BipedEntityModel innerModel;
-    private final BipedEntityModel outerModel;
-    private final ElytraEntityModel<LivingEntity> elytra;
-    private final ModelPart elytraLeftWing;
-    private final ModelPart elytraRightWing;
-    private final SpriteAtlasTexture armorTrimsAtlas;
+    private static final ResourceLocation ELYTRA_TEXTURE = new ResourceLocation("textures/entity/elytra.png");
+    private static final Map<String, ResourceLocation> ARMOR_TEXTURE_CACHE = Maps.newHashMap();
+    private final ModelBiped innerModel = new ModelBiped(0.5F);
+    private final ModelBiped outerModel = new ModelBiped(1F);
+    private final ModelElytra elytra = new ModelElytra();
+    private final ModelRenderer elytraLeftWing;
+    private final ModelRenderer elytraRightWing;
 
-    public ArmorRenderer(BipedEntityModel innerModel, BipedEntityModel outerModel, ModelPart elytraRoot, BakedModelManager bakery)
+    private static void setupArmorState()
     {
-        this.innerModel = innerModel;
-        this.outerModel = outerModel;
-        this.elytra = new ElytraEntityModel<>(elytraRoot);
-        this.elytra.child = false;
-        this.elytraLeftWing = elytraRoot.getChild("left_wing");
-        this.elytraRightWing = elytraRoot.getChild("right_wing");
-        this.armorTrimsAtlas = bakery.getAtlas(TexturedRenderLayers.ARMOR_TRIMS_ATLAS_TEXTURE);
+        LightmapTextureManager.INSTANCE.enable();
+        GlStateManager.enableTexture2D();
+        GlStateManager.enableDepth();
+        GlStateManager.depthFunc(GL11.GL_LEQUAL);
+        GlStateManager.depthMask(true);
+        GlStateManager.enableAlpha();
+        GlStateManager.alphaFunc(GL11.GL_GREATER, 0.1F);
+        GlStateManager.enableBlend();
+        RenderSystem.defaultBlendFunc();
+        GlStateManager.disableCull();
+        GlStateManager.enableNormalize();
     }
 
-    public void renderArmorSlot(MatrixStack matrices, VertexConsumerProvider vertexConsumers, IEntity entity, EquipmentSlot armorSlot, ArmorType type, int light)
+    public ArmorRenderer()
+    {
+        this.elytraLeftWing = ReflectionHelper.getPrivateValue(ModelElytra.class, this.elytra, "leftWing", "field_187061_b");
+        this.elytraRightWing = ReflectionHelper.getPrivateValue(ModelElytra.class, this.elytra, "rightWing", "field_187060_a");
+    }
+
+    public void renderArmorSlot(MatrixStack matrices, VertexConsumerProvider vertexConsumers, IEntity entity, EntityEquipmentSlot armorSlot, ArmorType type, int light)
     {
         ItemStack itemStack = entity.getEquipmentStack(armorSlot);
 
-        if (type == ArmorType.CHEST && itemStack.isOf(Items.ELYTRA))
+        if (itemStack == null || itemStack.isEmpty())
+        {
+            return;
+        }
+
+        if (type == ArmorType.CHEST && itemStack.getItem() == Items.ELYTRA)
         {
             this.renderElytra(matrices, vertexConsumers, entity, itemStack, light);
 
@@ -69,23 +87,22 @@ public class ArmorRenderer
 
         Item item = itemStack.getItem();
 
-        if (item instanceof ArmorItem armorItem)
+        if (item instanceof ItemArmor armorItem)
         {
-            if (armorItem.getSlotType() == armorSlot)
+            if (armorItem.armorType == armorSlot)
             {
                 boolean innerModel = this.usesInnerModel(armorSlot);
-                BipedEntityModel bipedModel = this.getModel(armorSlot);
-                ModelPart part = this.getPart(bipedModel, type);
+                ModelBiped bipedModel = this.getModel(armorSlot);
+                ModelRenderer part = this.getPart(bipedModel, type);
 
                 bipedModel.setVisible(true);
 
-                part.pivotX = part.pivotY = part.pivotZ = 0F;
-                part.pitch = part.yaw = part.roll = 0F;
-                part.xScale = part.yScale = part.zScale = 1F;
+                part.rotationPointX = part.rotationPointY = part.rotationPointZ = 0F;
+                part.rotateAngleX = part.rotateAngleY = part.rotateAngleZ = 0F;
 
-                if (armorItem instanceof DyeableArmorItem dyeableArmorItem)
+                if (armorItem.getArmorMaterial() == ItemArmor.ArmorMaterial.LEATHER)
                 {
-                    int color = dyeableArmorItem.getColor(itemStack);
+                    int color = armorItem.getColor(itemStack);
                     float r = (float)(color >> 16 & 255) / 255.0F;
                     float g = (float)(color >> 8 & 255) / 255.0F;
                     float b = (float)(color & 255) / 255.0F;
@@ -98,12 +115,7 @@ public class ArmorRenderer
                     this.renderArmorParts(part, matrices, vertexConsumers, light, armorItem, innerModel, 1F, 1F, 1F, null);
                 }
 
-                ArmorTrim.getTrim(entity.getWorld().getRegistryManager(), itemStack, true).ifPresent((trim) ->
-                {
-                    this.renderTrim(part, armorItem.getMaterial(), matrices, vertexConsumers, light, trim, innerModel);
-                });
-
-                if (itemStack.hasGlint())
+                if (itemStack.hasEffect())
                 {
                     this.renderGlint(part, matrices, vertexConsumers, light);
                 }
@@ -111,45 +123,61 @@ public class ArmorRenderer
         }
     }
 
-    private ModelPart getPart(BipedEntityModel bipedModel, ArmorType type)
+    private ModelRenderer getPart(ModelBiped bipedModel, ArmorType type)
     {
         return switch (type)
         {
-            case HELMET -> bipedModel.head;
-            case CHEST, LEGGINGS -> bipedModel.body;
-            case LEFT_ARM -> bipedModel.leftArm;
-            case RIGHT_ARM -> bipedModel.rightArm;
-            case LEFT_LEG, LEFT_BOOT -> bipedModel.leftLeg;
-            case RIGHT_LEG, RIGHT_BOOT -> bipedModel.rightLeg;
+            case HELMET -> bipedModel.bipedHead;
+            case CHEST, LEGGINGS -> bipedModel.bipedBody;
+            case LEFT_ARM -> bipedModel.bipedLeftArm;
+            case RIGHT_ARM -> bipedModel.bipedRightArm;
+            case LEFT_LEG, LEFT_BOOT -> bipedModel.bipedLeftLeg;
+            case RIGHT_LEG, RIGHT_BOOT -> bipedModel.bipedRightLeg;
         };
     }
 
     private void renderElytra(MatrixStack matrices, VertexConsumerProvider vertexConsumers, IEntity entity, ItemStack itemStack, int light)
     {
-        Identifier texture = this.getElytraTexture(entity);
-        VertexConsumer vertexConsumer = ItemRenderer.getArmorGlintConsumer(vertexConsumers, RenderLayer.getArmorCutoutNoCull(texture), false, itemStack.hasGlint());
-
+        ResourceLocation texture = this.getElytraTexture(entity);
         matrices.push();
-        matrices.translate(0F, 0F, 0.125F);
-        this.animateElytra(entity);
-        this.elytra.render(matrices, vertexConsumer, light, OverlayTexture.DEFAULT_UV, 1F, 1F, 1F, 1F);
-        matrices.pop();
+
+        try
+        {
+            matrices.translate(0F, 0F, 0.125F);
+            this.animateElytra(entity);
+            LegacyRenderUtils.render(matrices, light, () ->
+            {
+                setupArmorState();
+                Minecraft.getMinecraft().getTextureManager().bindTexture(texture);
+                GlStateManager.color(1F, 1F, 1F, 1F);
+                this.elytraLeftWing.render(1F / 16F);
+                this.elytraRightWing.render(1F / 16F);
+            });
+
+            if (itemStack.hasEffect())
+            {
+                this.renderGlint(this.elytraLeftWing, matrices, vertexConsumers, light);
+                this.renderGlint(this.elytraRightWing, matrices, vertexConsumers, light);
+            }
+        }
+        finally
+        {
+            matrices.pop();
+        }
     }
 
-    private Identifier getElytraTexture(IEntity entity)
+    private ResourceLocation getElytraTexture(IEntity entity)
     {
-        if (entity instanceof MCEntity mc && mc.getMcEntity() instanceof AbstractClientPlayerEntity player)
+        if (entity instanceof MCEntity mc && mc.getMcEntity() instanceof AbstractClientPlayer player)
         {
-            SkinTextures textures = player.getSkinTextures();
-
-            if (textures.elytraTexture() != null)
+            if (player.isPlayerInfoSet() && player.getLocationElytra() != null)
             {
-                return textures.elytraTexture();
+                return player.getLocationElytra();
             }
 
-            if (textures.capeTexture() != null && player.isPartVisible(PlayerModelPart.CAPE))
+            if (player.hasPlayerInfo() && player.getLocationCape() != null && player.isWearing(EnumPlayerModelParts.CAPE))
             {
-                return textures.capeTexture();
+                return player.getLocationCape();
             }
         }
 
@@ -157,14 +185,14 @@ public class ArmorRenderer
     }
 
     /**
-     * Wing pose from {@code ElytraEntityModel.setAngles}. Live players keep
+     * Wing pose from {@code ModelElytra.setAngles}. Live players keep
      * vanilla's elytraPitch/Yaw/Roll lerp; film stubs apply the pose at the frame.
      */
     private void animateElytra(IEntity entity)
     {
-        if (entity instanceof MCEntity mc && mc.getMcEntity() instanceof LivingEntity living)
+        if (entity instanceof MCEntity mc && mc.getMcEntity() instanceof EntityLivingBase living)
         {
-            this.elytra.setAngles(living, 0F, 0F, 0F, 0F, 0F);
+            this.elytra.setRotationAngles(0F, 0F, 0F, 0F, 0F, 1F / 16F, living);
 
             return;
         }
@@ -197,51 +225,81 @@ public class ArmorRenderer
             yaw = 0.08726646F;
         }
 
-        this.elytraLeftWing.pivotY = pivotY;
-        this.elytraLeftWing.pitch = pitch;
-        this.elytraLeftWing.yaw = yaw;
-        this.elytraLeftWing.roll = roll;
-        this.elytraRightWing.pivotY = pivotY;
-        this.elytraRightWing.pitch = pitch;
-        this.elytraRightWing.yaw = -yaw;
-        this.elytraRightWing.roll = -roll;
+        this.elytraLeftWing.rotationPointY = pivotY;
+        this.elytraLeftWing.rotateAngleX = pitch;
+        this.elytraLeftWing.rotateAngleY = yaw;
+        this.elytraLeftWing.rotateAngleZ = roll;
+        this.elytraRightWing.rotationPointY = pivotY;
+        this.elytraRightWing.rotateAngleX = pitch;
+        this.elytraRightWing.rotateAngleY = -yaw;
+        this.elytraRightWing.rotateAngleZ = -roll;
     }
 
-    private void renderArmorParts(ModelPart part, MatrixStack matrices, VertexConsumerProvider vertexConsumers, int light, ArmorItem item, boolean secondTextureLayer, float red, float green, float blue, String overlay)
+    private void renderArmorParts(ModelRenderer part, MatrixStack matrices, VertexConsumerProvider vertexConsumers, int light, ItemArmor item, boolean secondTextureLayer, float red, float green, float blue, String overlay)
     {
-        VertexConsumer vertexConsumer = vertexConsumers.getBuffer(RenderLayer.getArmorCutoutNoCull(this.getArmorTexture(item, secondTextureLayer, overlay)));
-
-        part.render(matrices, vertexConsumer, light, OverlayTexture.DEFAULT_UV, red, green, blue, 1F);
+        LegacyRenderUtils.render(matrices, light, () ->
+        {
+            setupArmorState();
+            Minecraft.getMinecraft().getTextureManager().bindTexture(this.getArmorTexture(item, secondTextureLayer, overlay));
+            GlStateManager.color(red, green, blue, 1F);
+            part.render(1F / 16F);
+        });
     }
 
-    private void renderTrim(ModelPart part, ArmorMaterial material, MatrixStack matrices, VertexConsumerProvider vertexConsumers, int light, ArmorTrim trim, boolean leggings)
+    private void renderGlint(ModelRenderer part, MatrixStack matrices, VertexConsumerProvider vertexConsumers, int light)
     {
-        Sprite sprite = this.armorTrimsAtlas.getSprite(leggings ? trim.getLeggingsModelId(material) : trim.getGenericModelId(material));
-        VertexConsumer vertexConsumer = sprite.getTextureSpecificVertexConsumer(vertexConsumers.getBuffer(TexturedRenderLayers.getArmorTrims(trim.getPattern().value().decal())));
+        LegacyRenderUtils.render(matrices, light, () ->
+        {
+            setupArmorState();
+            Minecraft.getMinecraft().getTextureManager().bindTexture(new ResourceLocation("textures/misc/enchanted_item_glint.png"));
+            GlStateManager.enableBlend();
+            GlStateManager.depthFunc(GL11.GL_EQUAL);
+            GlStateManager.depthMask(false);
+            GlStateManager.blendFunc(GL11.GL_SRC_COLOR, GL11.GL_ONE);
+            GlStateManager.disableLighting();
 
-        part.render(matrices, vertexConsumer, light, OverlayTexture.DEFAULT_UV, 1F, 1F, 1F, 1F);
+            float time = (RecordingClock.getTime() % 300000L) / 1000F;
+
+            for (int pass = 0; pass < 2; pass++)
+            {
+                GlStateManager.color(0.38F, 0.19F, 0.608F, 1F);
+                GlStateManager.matrixMode(GL11.GL_TEXTURE);
+                GlStateManager.pushMatrix();
+
+                try
+                {
+                    GlStateManager.loadIdentity();
+                    GlStateManager.scale(1F / 3F, 1F / 3F, 1F / 3F);
+                    GlStateManager.rotate(30F - pass * 60F, 0F, 0F, 1F);
+                    GlStateManager.translate(0F, time * (0.001F + pass * 0.003F) * 20F, 0F);
+                    GlStateManager.matrixMode(GL11.GL_MODELVIEW);
+                    part.render(1F / 16F);
+                }
+                finally
+                {
+                    GlStateManager.matrixMode(GL11.GL_TEXTURE);
+                    GlStateManager.popMatrix();
+                    GlStateManager.matrixMode(GL11.GL_MODELVIEW);
+                }
+            }
+        });
     }
 
-    private void renderGlint(ModelPart part, MatrixStack matrices, VertexConsumerProvider vertexConsumers, int light)
-    {
-        part.render(matrices, vertexConsumers.getBuffer(RenderLayer.getArmorEntityGlint()), light, OverlayTexture.DEFAULT_UV, 1F, 1F, 1F, 1F);
-    }
-
-    private BipedEntityModel getModel(EquipmentSlot slot)
+    private ModelBiped getModel(EntityEquipmentSlot slot)
     {
         return this.usesInnerModel(slot) ? this.innerModel : this.outerModel;
     }
 
-    private boolean usesInnerModel(EquipmentSlot slot)
+    private boolean usesInnerModel(EntityEquipmentSlot slot)
     {
-        return slot == EquipmentSlot.LEGS;
+        return slot == EntityEquipmentSlot.LEGS;
     }
 
-    private Identifier getArmorTexture(ArmorItem item, boolean secondLayer, String overlay)
+    private ResourceLocation getArmorTexture(ItemArmor item, boolean secondLayer, String overlay)
     {
-        String materialName = item.getMaterial().getName();
+        String materialName = item.getArmorMaterial().getName();
         String id = "textures/models/armor/" + materialName + "_layer_" + (secondLayer ? 2 : 1) + (overlay == null ? "" : "_" + overlay) + ".png";
 
-        return ARMOR_TEXTURE_CACHE.computeIfAbsent(id, Identifier::new);
+        return ARMOR_TEXTURE_CACHE.computeIfAbsent(id, ResourceLocation::new);
     }
 }

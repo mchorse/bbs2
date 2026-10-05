@@ -1,16 +1,17 @@
 package mchorse.bbs_mod.graphics.texture;
 
-import com.mojang.blaze3d.platform.GlConst;
+import org.lwjgl.opengl.GL14;
+
 import org.lwjgl.opengl.GL11;
 import org.lwjgl.opengl.GL30;
 
 public enum TextureFormat
 {
-    RGBA_U8(GlConst.GL_RGBA8, GlConst.GL_RGBA, GlConst.GL_UNSIGNED_BYTE, GlConst.GL_COLOR_ATTACHMENT0),
-    RGB_U8(GL11.GL_RGB8, GlConst.GL_RGB, GlConst.GL_UNSIGNED_BYTE, GlConst.GL_COLOR_ATTACHMENT0),
-    RGBA_F16(GL30.GL_RGBA16F, GlConst.GL_RGBA, GlConst.GL_FLOAT, GlConst.GL_COLOR_ATTACHMENT0),
-    RGBA_F32(GL30.GL_RGBA32F, GlConst.GL_RGBA, GlConst.GL_FLOAT, GlConst.GL_COLOR_ATTACHMENT0),
-    DEPTH_F24(GlConst.GL_DEPTH_COMPONENT24, GlConst.GL_DEPTH_COMPONENT, GlConst.GL_FLOAT, GlConst.GL_DEPTH_ATTACHMENT);
+    RGBA_U8(GL11.GL_RGBA8, GL11.GL_RGBA, GL11.GL_UNSIGNED_BYTE, GL30.GL_COLOR_ATTACHMENT0),
+    RGB_U8(GL11.GL_RGB8, GL11.GL_RGB, GL11.GL_UNSIGNED_BYTE, GL30.GL_COLOR_ATTACHMENT0),
+    RGBA_F16(GL30.GL_RGBA16F, GL11.GL_RGBA, GL11.GL_FLOAT, GL30.GL_COLOR_ATTACHMENT0),
+    RGBA_F32(GL30.GL_RGBA32F, GL11.GL_RGBA, GL11.GL_FLOAT, GL30.GL_COLOR_ATTACHMENT0),
+    DEPTH_F24(GL14.GL_DEPTH_COMPONENT24, GL11.GL_DEPTH_COMPONENT, GL11.GL_FLOAT, GL30.GL_DEPTH_ATTACHMENT);
 
     public final int internal;
     public final int format;
@@ -27,11 +28,11 @@ public enum TextureFormat
 
     public boolean isDepth()
     {
-        return this.format == GlConst.GL_DEPTH_COMPONENT;
+        return this.format == GL11.GL_DEPTH_COMPONENT;
     }
 
     public boolean isColor()
     {
-        return this.attachment == GlConst.GL_COLOR_ATTACHMENT0;
+        return this.attachment == GL30.GL_COLOR_ATTACHMENT0;
     }
 }

@@ -18,8 +18,8 @@ import mchorse.bbs_mod.ui.utils.UI;
 import mchorse.bbs_mod.ui.utils.UIConstants;
 import mchorse.bbs_mod.ui.utils.icons.Icons;
 import mchorse.bbs_mod.utils.colors.Colors;
-import net.minecraft.client.MinecraftClient;
-import net.minecraft.client.network.ClientPlayerEntity;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.entity.EntityPlayerSP;
 
 import java.util.function.Consumer;
 public class UIFilmPropertiesPanel extends UIElement
@@ -79,7 +79,7 @@ public class UIFilmPropertiesPanel extends UIElement
         this.mobRecordingRadius.tooltip(UIKeys.FILM_PLAYER_SETTINGS_MOB_RECORDING_RADIUS_TOOLTIP);
 
         this.replaceInventory = new UIButton(UIKeys.FILM_REPLACE_INVENTORY, (b) ->
-            this.edit((f) -> BaseValue.edit(f.inventory, (inv) -> inv.fromPlayer(MinecraftClient.getInstance().player))));
+            this.edit((f) -> BaseValue.edit(f.inventory, (inv) -> inv.fromPlayer(Minecraft.getMinecraft().player))));
         this.replaceInventory.w(1F);
 
         this.applyToPlayer = new UIButton(UIKeys.FILM_APPLY_PLAYER_SETTINGS_TO_PLAYER, (b) ->
@@ -209,16 +209,16 @@ public class UIFilmPropertiesPanel extends UIElement
 
     private void fillRelativeToPlayer()
     {
-        ClientPlayerEntity player = MinecraftClient.getInstance().player;
+        EntityPlayerSP player = Minecraft.getMinecraft().player;
 
         if (player == null || this.film == null)
         {
             return;
         }
 
-        long x = Math.round(player.getX());
-        long y = Math.round(player.getY());
-        long z = Math.round(player.getZ());
+        long x = Math.round(player.posX);
+        long y = Math.round(player.posY);
+        long z = Math.round(player.posZ);
 
         this.edit((f) -> f.relativeCoordinates.set(x, y, z));
 
@@ -229,7 +229,7 @@ public class UIFilmPropertiesPanel extends UIElement
 
     private void updatePlayerButtons()
     {
-        boolean hasPlayer = MinecraftClient.getInstance().player != null;
+        boolean hasPlayer = Minecraft.getMinecraft().player != null;
 
         this.replaceInventory.setEnabled(hasPlayer);
         this.applyToPlayer.setEnabled(hasPlayer);

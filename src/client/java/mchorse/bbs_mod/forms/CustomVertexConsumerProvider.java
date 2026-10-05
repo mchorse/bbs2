@@ -2,10 +2,10 @@ package mchorse.bbs_mod.forms;
 
 import mchorse.bbs_mod.forms.renderers.utils.RecolorVertexConsumer;
 import mchorse.bbs_mod.graphics.RenderStates;
-import net.minecraft.client.render.BufferBuilder;
-import net.minecraft.client.render.RenderLayer;
-import net.minecraft.client.render.VertexConsumer;
-import net.minecraft.client.render.VertexConsumerProvider;
+import mchorse.bbs_mod.graphics.vertex.BufferBuilder;
+import mchorse.bbs_mod.graphics.RenderLayer;
+import mchorse.bbs_mod.graphics.vertex.VertexConsumer;
+import mchorse.bbs_mod.graphics.vertex.VertexConsumerProvider;
 
 import java.util.Map;
 import java.util.function.Consumer;

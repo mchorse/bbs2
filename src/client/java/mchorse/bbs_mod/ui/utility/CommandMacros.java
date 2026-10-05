@@ -1,5 +1,7 @@
 package mchorse.bbs_mod.ui.utility;
 
+import mchorse.bbs_mod.utils.CollectionUtils;
+
 import mchorse.bbs_mod.data.DataToString;
 import mchorse.bbs_mod.data.types.BaseType;
 import mchorse.bbs_mod.data.types.ListType;
@@ -35,7 +37,7 @@ public class CommandMacros
             kill.color = 0xff4444;
             kill.commands = "kill @e[type=!player]";
 
-            this.save(List.of(gamerules, kill));
+            this.save(CollectionUtils.immutableList(gamerules, kill));
 
             return;
         }

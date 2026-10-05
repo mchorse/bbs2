@@ -1,19 +1,19 @@
 {
     "required": true,
+    "minVersion": "0.8.7",
     "package": "mchorse.bbs_mod.mixin",
-    "compatibilityLevel": "JAVA_17",
+    "compatibilityLevel": "JAVA_8",
+    "refmap": "bbs.mixins.refmap.json",
     "mixins": [
+        "BlockItemMixin",
+        "ItemStackMixin",
+        "LivingEntityMixin",
         "PlayerEntityMixin",
         "PlayerEntityMorphMixin",
         "ServerPlayNetworkHandlerMixin",
-        "BlockItemMixin",
-        "ServerWorldMixin",
-        "ItemStackMixin",
-        "WorldMixin",
-        "LivingEntityMixin",
         "ServerPlayerEntityMixin",
-        "LimbAnimatorAccessor",
-        "LevelPropertiesAccessor"
+        "ServerWorldMixin",
+        "WorldMixin"
     ],
     "injectors": {
         "defaultRequire": 1

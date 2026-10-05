@@ -1,6 +1,8 @@
 package mchorse.bbs_mod.client.renderer.item;
 
-import com.mojang.blaze3d.systems.RenderSystem;
+import mchorse.bbs_mod.client.WorldCamera;
+import mchorse.bbs_mod.graphics.RenderSystem;
+import mchorse.bbs_mod.graphics.DepthState;
 import mchorse.bbs_mod.BBSMod;
 import mchorse.bbs_mod.BBSModClient;
 import mchorse.bbs_mod.forms.FormUtilsClient;
@@ -12,20 +14,23 @@ import mchorse.bbs_mod.forms.renderers.FormRenderingContext;
 import mchorse.bbs_mod.items.GunProperties;
 import mchorse.bbs_mod.ui.framework.UIScreen;
 import mchorse.bbs_mod.ui.model_blocks.UIModelBlockEditorMenu;
+import mchorse.bbs_mod.utils.MathUtils;
 import mchorse.bbs_mod.utils.MatrixStackUtils;
 import mchorse.bbs_mod.utils.pose.Transform;
-import net.fabricmc.fabric.api.client.rendering.v1.BuiltinItemRendererRegistry;
-import net.minecraft.client.MinecraftClient;
-import net.minecraft.client.render.VertexConsumerProvider;
-import net.minecraft.client.render.model.json.ModelTransformationMode;
-import net.minecraft.client.util.math.MatrixStack;
+import net.minecraft.client.renderer.tileentity.TileEntityItemStackRenderer;
+import mchorse.bbs_mod.graphics.OverlayTexture;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.renderer.block.model.ItemCameraTransforms.TransformType;
+import mchorse.bbs_mod.graphics.MatrixStack;
 import net.minecraft.item.ItemStack;
+import org.joml.Matrix4f;
+import org.joml.Vector3f;
 
 import java.util.HashMap;
 import java.util.Iterator;
 import java.util.Map;
 
-public class GunItemRenderer implements BuiltinItemRendererRegistry.DynamicItemRenderer
+public class GunItemRenderer extends TileEntityItemStackRenderer
 {
     private Map<ItemStack, Item> map = new HashMap<>();
 
@@ -49,8 +54,12 @@ public class GunItemRenderer implements BuiltinItemRendererRegistry.DynamicItemR
     }
 
     @Override
-    public void render(ItemStack stack, ModelTransformationMode mode, MatrixStack matrices, VertexConsumerProvider vertexConsumers, int light, int overlay)
+    public void renderByItem(ItemStack stack, float partialTicks)
     {
+        TransformType mode = ItemRenderContext.get();
+        MatrixStack matrices = new MatrixStack();
+        int light = ItemRenderContext.getLight();
+        int overlay = OverlayTexture.DEFAULT_UV;
         Item item = this.get(stack);
 
         if (item != null)
@@ -58,7 +67,7 @@ public class GunItemRenderer implements BuiltinItemRendererRegistry.DynamicItemR
             GunProperties properties = item.properties;
             Form form = properties.getForm(mode);
             Transform transform = properties.getTransform(mode);
-            boolean zoom = mode.isFirstPerson() && BBSModClient.getGunZoom() != null && properties.getZoomForm() != null;
+            boolean zoom = (mode == TransformType.FIRST_PERSON_LEFT_HAND || mode == TransformType.FIRST_PERSON_RIGHT_HAND) && BBSModClient.getGunZoom() != null && properties.getZoomForm() != null;
 
             if (zoom)
             {
@@ -77,17 +86,36 @@ public class GunItemRenderer implements BuiltinItemRendererRegistry.DynamicItemR
             {
                 item.expiration = 20;
 
+                Vector3f light0 = RenderSystem.shaderLightDirections[0];
+                Vector3f light1 = RenderSystem.shaderLightDirections[1];
+
                 matrices.push();
                 matrices.translate(0.5F, 0F, 0.5F);
                 MatrixStackUtils.applyTransform(matrices, transform);
 
-                RenderSystem.enableDepthTest();
-                FormUtilsClient.render(form, new FormRenderingContext()
-                    .set(FormRenderType.fromModelMode(mode), item.formEntity, matrices, light, overlay, MinecraftClient.getInstance().getTickDelta())
-                    .camera(MinecraftClient.getInstance().gameRenderer.getCamera()));
-                RenderSystem.disableDepthTest();
+                try (DepthState depth = new DepthState())
+                {
+                    if (mode == TransformType.GUI)
+                    {
+                        Matrix4f lighting = new Matrix4f().scaling(1F, -1F, 1F).rotateY(MathUtils.toRad(-22.5F)).rotateX(MathUtils.toRad(135F));
 
-                matrices.pop();
+                        RenderSystem.setupLevelDiffuseLighting(new Vector3f(0.2F, 1F, -0.7F).normalize(), new Vector3f(-0.2F, 1F, 0.7F).normalize(), lighting);
+                    }
+
+                    RenderSystem.enableDepthTest();
+                    FormUtilsClient.render(form, new FormRenderingContext()
+                        .set(FormRenderType.fromModelMode(mode), item.formEntity, matrices, light, overlay, Minecraft.getMinecraft().getRenderPartialTicks())
+                        .camera(WorldCamera.get()));
+                }
+                finally
+                {
+                    if (mode == TransformType.GUI)
+                    {
+                        RenderSystem.setShaderLights(light0, light1);
+                    }
+
+                    matrices.pop();
+                }
             }
         }
     }
@@ -120,7 +148,7 @@ public class GunItemRenderer implements BuiltinItemRendererRegistry.DynamicItemR
         public Item(GunProperties properties)
         {
             this.properties = properties;
-            this.formEntity = new StubEntity(MinecraftClient.getInstance().world);
+            this.formEntity = new StubEntity(Minecraft.getMinecraft().world);
         }
     }
 }

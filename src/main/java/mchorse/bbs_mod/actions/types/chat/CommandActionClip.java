@@ -6,8 +6,8 @@ import mchorse.bbs_mod.film.Film;
 import mchorse.bbs_mod.film.replays.Replay;
 import mchorse.bbs_mod.settings.values.core.ValueString;
 import mchorse.bbs_mod.utils.clips.Clip;
-import net.minecraft.entity.LivingEntity;
-import net.minecraft.server.command.ServerCommandSource;
+import net.minecraft.entity.EntityLivingBase;
+import net.minecraft.command.ICommandSender;
 
 public class CommandActionClip extends ActionClip
 {
@@ -19,16 +19,14 @@ public class CommandActionClip extends ActionClip
     }
 
     @Override
-    public void applyAction(LivingEntity actor, SuperFakePlayer player, Film film, Replay replay, int tick)
+    public void applyAction(EntityLivingBase actor, SuperFakePlayer player, Film film, Replay replay, int tick)
     {
         this.applyPositionRotation(player, film, replay, tick);
 
         String command = this.command.get();
-        ServerCommandSource source = actor == null
-            ? player.getCommandSource()
-            : actor.getCommandSource();
+        ICommandSender source = actor == null ? player : actor;
 
-        player.getServer().getCommandManager().executeWithPrefix(source, command);
+        player.getServer().getCommandManager().executeCommand(source, command);
     }
 
     @Override

@@ -1,12 +1,11 @@
 package mchorse.bbs_mod.events;
 
 import mchorse.bbs_mod.blocks.entities.ModelBlockEntity;
-import net.fabricmc.fabric.api.event.Event;
-import net.fabricmc.fabric.api.event.EventFactory;
+import mchorse.bbs_mod.events.Callback;
 
 public interface ModelBlockEntityUpdateCallback
 {
-    public static Event<ModelBlockEntityUpdateCallback> EVENT = EventFactory.createArrayBacked(ModelBlockEntityUpdateCallback.class, (listeners) ->
+    public static final Callback<ModelBlockEntityUpdateCallback> EVENT = new Callback<>( (listeners) ->
     {
         return (entity) ->
         {

@@ -1,0 +1,13 @@
+[
+    {
+        "modid": "bbs",
+        "name": "BBS 2",
+        "description": "Animation studio (BBS FS fork)",
+        "version": "${version}",
+        "mcversion": "${minecraft_version}",
+        "url": "https://www.patreon.com/McHorse",
+        "authorList": ["McHorse"],
+        "credits": "Wemppy (BBS FS) and contributors",
+        "logoFile": "assets/bbs/icon.png"
+    }
+]

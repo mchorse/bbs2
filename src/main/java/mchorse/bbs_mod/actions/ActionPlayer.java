@@ -14,12 +14,13 @@ import mchorse.bbs_mod.settings.values.base.BaseValue;
 import mchorse.bbs_mod.utils.CollectionUtils;
 import mchorse.bbs_mod.utils.DataPath;
 import mchorse.bbs_mod.utils.MathUtils;
-import net.minecraft.entity.EquipmentSlot;
-import net.minecraft.entity.LivingEntity;
-import net.minecraft.entity.MovementType;
+import net.minecraft.inventory.EntityEquipmentSlot;
+import net.minecraft.entity.player.EntityPlayer;
+import net.minecraft.entity.EntityLivingBase;
+import net.minecraft.entity.MoverType;
 import net.minecraft.item.ItemStack;
-import net.minecraft.server.network.ServerPlayerEntity;
-import net.minecraft.server.world.ServerWorld;
+import net.minecraft.entity.player.EntityPlayerMP;
+import net.minecraft.world.WorldServer;
 import net.minecraft.util.math.Vec3d;
 
 import java.util.ArrayList;
@@ -43,11 +44,11 @@ public class ActionPlayer
     private boolean requestRefresh;
     private long refreshAt;
 
-    private ServerPlayerEntity serverPlayer;
-    private ServerWorld world;
+    private EntityPlayerMP serverPlayer;
+    private WorldServer world;
     private int duration;
 
-    private Map<String, LivingEntity> actors = new HashMap<>();
+    private Map<String, EntityLivingBase> actors = new HashMap<>();
 
     private List<ItemStack> cachedInventory = new ArrayList<>();
     private Form cachedForm;
@@ -57,15 +58,15 @@ public class ActionPlayer
     private int cacheXpLevel;
     private float cacheXpProgress;
 
-    public static void applyFilmPlayerSettingsTo(ServerPlayerEntity player, float hp, float hunger, int xpLevel, float xpProgress)
+    public static void applyFilmPlayerSettingsTo(EntityPlayerMP player, float hp, float hunger, int xpLevel, float xpProgress)
     {
         player.setHealth(hp);
-        player.getHungerManager().setFoodLevel((int) hunger);
-        player.setExperienceLevel(xpLevel);
-        player.experienceProgress = xpProgress;
+        player.getFoodStats().setFoodLevel((int) hunger);
+        player.experienceLevel = xpLevel;
+        player.experience = xpProgress;
     }
 
-    public ActionPlayer(ServerPlayerEntity serverPlayer, ServerWorld world, Film film, int tick, int countdown, int exception, PlayerType type)
+    public ActionPlayer(EntityPlayerMP serverPlayer, WorldServer world, Film film, int tick, int countdown, int exception, PlayerType type)
     {
         this.world = world;
         this.film = film;
@@ -83,10 +84,10 @@ public class ActionPlayer
 
         if (this.type == PlayerType.NORMAL && this.serverPlayer != null && fpReplay != null)
         {
-            for (int i = 0; i < this.serverPlayer.getInventory().size(); i++)
+            for (int i = 0; i < this.serverPlayer.inventory.getSizeInventory(); i++)
             {
-                this.cachedInventory.add(serverPlayer.getInventory().getStack(i).copy());
-                this.serverPlayer.getInventory().setStack(i, CollectionUtils.getSafe(this.film.inventory.getStacks(), i, ItemStack.EMPTY));
+                this.cachedInventory.add(serverPlayer.inventory.getStackInSlot(i).copy());
+                this.serverPlayer.inventory.setInventorySlotContents(i, CollectionUtils.getSafe(this.film.inventory.getStacks(), i, ItemStack.EMPTY));
             }
 
             Morph morph = Morph.getMorph(this.serverPlayer);
@@ -99,9 +100,9 @@ public class ActionPlayer
             ServerNetwork.sendMorphToTracked(this.serverPlayer, fpReplay.form.get());
 
             this.cacheHp = this.serverPlayer.getHealth();
-            this.cacheHunger = this.serverPlayer.getHungerManager().getFoodLevel();
+            this.cacheHunger = this.serverPlayer.getFoodStats().getFoodLevel();
             this.cacheXpLevel = this.serverPlayer.experienceLevel;
-            this.cacheXpProgress = this.serverPlayer.experienceProgress;
+            this.cacheXpProgress = this.serverPlayer.experience;
 
             applyFilmPlayerSettingsTo(this.serverPlayer, this.film.hp.get(), this.film.hunger.get(), this.film.xpLevel.get(), this.film.xpProgress.get());
         }
@@ -109,11 +110,11 @@ public class ActionPlayer
 
     public void updateReplayEntities()
     {
-        for (LivingEntity entity : this.actors.values())
+        for (EntityLivingBase entity : this.actors.values())
         {
-            if (!entity.isPlayer())
+            if (!(entity instanceof EntityPlayer))
             {
-                entity.discard();
+                entity.setDead();
             }
         }
 
@@ -140,7 +141,7 @@ public class ActionPlayer
             }
             else
             {
-                ActorEntity actor = new ActorEntity(BBSMod.ACTOR_ENTITY, this.world);
+                ActorEntity actor = new ActorEntity(this.world);
 
                 actor.setForm(FormUtils.copy(replay.form.get()));
 
@@ -150,18 +151,18 @@ public class ActionPlayer
             }
         }
 
-        for (ServerPlayerEntity player : this.world.getPlayers())
+        for (EntityPlayerMP player : this.world.getPlayers(EntityPlayerMP.class, (player) -> true))
         {
             ServerNetwork.sendActors(player, this.film.getId(), this.actors);
         }
     }
 
-    public ServerWorld getWorld()
+    public WorldServer getWorld()
     {
         return this.world;
     }
 
-    public void apply(LivingEntity actor, Replay replay, float tick, boolean ticking)
+    public void apply(EntityLivingBase actor, Replay replay, float tick, boolean ticking)
     {
         boolean enabled = replay.isEnabled(tick);
 
@@ -172,7 +173,7 @@ public class ActionPlayer
 
         if (!enabled)
         {
-            actor.setVelocity(Vec3d.ZERO);
+            actor.setVelocity(0D, 0D, 0D);
 
             return;
         }
@@ -187,29 +188,29 @@ public class ActionPlayer
         float yawBody = replay.props.bodyYaw.evaluateAt(tick).floatValue();
         float pitch = replay.props.pitch.evaluateAt(tick).floatValue();
 
-        Vec3d pos = actor.getPos();
+        Vec3d pos = actor.getPositionVector();
 
         if (ticking)
         {
-            actor.move(MovementType.SELF, new Vec3d(x - pos.x, y - pos.y, z - pos.z));
+            actor.move(MoverType.SELF, x - pos.x, y - pos.y, z - pos.z);
         }
 
         actor.setPosition(x, y, z);
-        actor.setYaw(yawHead);
-        actor.setHeadYaw(yawHead);
-        actor.setPitch(pitch);
-        actor.setBodyYaw(yawBody);
+        actor.rotationYaw = yawHead;
+        actor.setRotationYawHead(yawHead);
+        actor.rotationPitch = pitch;
+        actor.renderYawOffset = yawBody;
         actor.setSneaking(replay.props.sneaking.evaluateAt(tick) > 0);
-        actor.setOnGround(replay.props.grounded.evaluateAt(tick) > 0);
-        actor.equipStack(EquipmentSlot.OFFHAND, replay.props.offHand.evaluateAt(tick));
-        actor.equipStack(EquipmentSlot.HEAD, replay.props.armorHead.evaluateAt(tick));
-        actor.equipStack(EquipmentSlot.CHEST, replay.props.armorChest.evaluateAt(tick));
-        actor.equipStack(EquipmentSlot.LEGS, replay.props.armorLegs.evaluateAt(tick));
-        actor.equipStack(EquipmentSlot.FEET, replay.props.armorFeet.evaluateAt(tick));
+        actor.onGround = replay.props.grounded.evaluateAt(tick) > 0;
+        actor.setItemStackToSlot(EntityEquipmentSlot.OFFHAND, replay.props.offHand.evaluateAt(tick));
+        actor.setItemStackToSlot(EntityEquipmentSlot.HEAD, replay.props.armorHead.evaluateAt(tick));
+        actor.setItemStackToSlot(EntityEquipmentSlot.CHEST, replay.props.armorChest.evaluateAt(tick));
+        actor.setItemStackToSlot(EntityEquipmentSlot.LEGS, replay.props.armorLegs.evaluateAt(tick));
+        actor.setItemStackToSlot(EntityEquipmentSlot.FEET, replay.props.armorFeet.evaluateAt(tick));
 
-        if (actor instanceof ServerPlayerEntity player)
+        if (actor instanceof EntityPlayerMP player)
         {
-            int selectedSlot = player.getInventory().selectedSlot;
+            int selectedSlot = player.inventory.currentItem;
             int slot = MathUtils.clamp(replay.props.selectedSlot.evaluateAt(tick), 0, 8);
 
             if (selectedSlot != slot)
@@ -217,11 +218,11 @@ public class ActionPlayer
                 ServerNetwork.sendSelectedSlot(player, slot);
             }
 
-            actor.equipStack(EquipmentSlot.MAINHAND, replay.props.mainHand.evaluateAt(tick));
+            actor.setItemStackToSlot(EntityEquipmentSlot.MAINHAND, replay.props.mainHand.evaluateAt(tick));
         }
         else
         {
-            actor.equipStack(EquipmentSlot.MAINHAND, replay.props.mainHand.evaluateAt(tick));
+            actor.setItemStackToSlot(EntityEquipmentSlot.MAINHAND, replay.props.mainHand.evaluateAt(tick));
         }
 
         double vx = x - (replay.props.x.evaluateAt(tick - 1) + relative.x);
@@ -253,7 +254,7 @@ public class ActionPlayer
         {
             if (System.currentTimeMillis() < this.refreshAt)
             {
-                for (Map.Entry<String, LivingEntity> entry : this.actors.entrySet())
+                for (Map.Entry<String, EntityLivingBase> entry : this.actors.entrySet())
                 {
                     Replay replay = (Replay) this.film.replays.get(entry.getKey());
 
@@ -271,7 +272,7 @@ public class ActionPlayer
             refreshed = true;
         }
 
-        for (Map.Entry<String, LivingEntity> entry : this.actors.entrySet())
+        for (Map.Entry<String, EntityLivingBase> entry : this.actors.entrySet())
         {
             Replay replay = (Replay) this.film.replays.get(entry.getKey());
 
@@ -315,7 +316,7 @@ public class ActionPlayer
                 continue;
             }
 
-            LivingEntity actor = this.actors.get(replay.getId());
+            EntityLivingBase actor = this.actors.get(replay.getId());
 
             replay.applyActions(actor, fakePlayer, this.film, this.tick);
         }
@@ -357,7 +358,7 @@ public class ActionPlayer
             this.refreshAt = System.currentTimeMillis() + REFRESH_DELAY_MS;
             this.tick = tick;
 
-            for (Map.Entry<String, LivingEntity> entry : this.actors.entrySet())
+            for (Map.Entry<String, EntityLivingBase> entry : this.actors.entrySet())
             {
                 Replay replay = (Replay) this.film.replays.get(entry.getKey());
 
@@ -370,7 +371,7 @@ public class ActionPlayer
             return;
         }
 
-        for (Map.Entry<String, LivingEntity> entry : this.actors.entrySet())
+        for (Map.Entry<String, EntityLivingBase> entry : this.actors.entrySet())
         {
             Replay replay = (Replay) this.film.replays.get(entry.getKey());
 
@@ -413,27 +414,27 @@ public class ActionPlayer
 
     public void stop()
     {
-        for (LivingEntity value : this.actors.values())
+        for (EntityLivingBase value : this.actors.values())
         {
-            if (!value.isPlayer())
+            if (!(value instanceof EntityPlayer))
             {
-                value.discard();
+                value.setDead();
             }
         }
 
         if (this.type == PlayerType.NORMAL && this.serverPlayer != null && this.film.getFirstPersonReplay() != null)
         {
-            for (int i = 0; i < this.serverPlayer.getInventory().size(); i++)
+            for (int i = 0; i < this.serverPlayer.inventory.getSizeInventory(); i++)
             {
-                this.serverPlayer.getInventory().setStack(i, this.cachedInventory.get(i));
+                this.serverPlayer.inventory.setInventorySlotContents(i, this.cachedInventory.get(i));
             }
 
             ServerNetwork.sendMorphToTracked(this.serverPlayer, this.cachedForm);
 
             this.serverPlayer.setHealth(this.cacheHp);
-            this.serverPlayer.getHungerManager().setFoodLevel(this.cacheHunger);
-            this.serverPlayer.experienceProgress = this.cacheXpProgress;
-            this.serverPlayer.setExperienceLevel(this.cacheXpLevel);
+            this.serverPlayer.getFoodStats().setFoodLevel(this.cacheHunger);
+            this.serverPlayer.experience = this.cacheXpProgress;
+            this.serverPlayer.experienceLevel = this.cacheXpLevel;
         }
     }
 

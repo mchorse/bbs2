@@ -1,8 +1,9 @@
 package mchorse.bbs_mod.ui.utils;
 
+import org.lwjgl.opengl.GL11;
+
 import mchorse.bbs_mod.BBSModClient;
 import mchorse.bbs_mod.forms.forms.Form;
-import com.mojang.blaze3d.platform.GlConst;
 import mchorse.bbs_mod.graphics.Framebuffer;
 import mchorse.bbs_mod.graphics.RenderStates;
 import mchorse.bbs_mod.graphics.Renderbuffer;
@@ -13,8 +14,8 @@ import mchorse.bbs_mod.resources.Link;
 import mchorse.bbs_mod.ui.framework.UIContext;
 import mchorse.bbs_mod.ui.framework.elements.utils.StencilMap;
 import mchorse.bbs_mod.utils.Pair;
-import org.lwjgl.system.MemoryStack;
-import org.lwjgl.system.MemoryUtil;
+import mchorse.bbs_mod.utils.NativeBufferStack;
+import mchorse.bbs_mod.utils.NativeBuffers;
 
 import java.nio.FloatBuffer;
 import java.util.HashMap;
@@ -109,11 +110,11 @@ public class StencilFormFramebuffer
 
     public void pick(int x, int y)
     {
-        try (MemoryStack stack = MemoryStack.stackPush())
+        try (NativeBufferStack stack = NativeBufferStack.stackPush())
         {
             FloatBuffer floats = stack.mallocFloat(4);
 
-            RenderStates.readPixels(x, y, 1, 1, GlConst.GL_RGBA, GlConst.GL_FLOAT, MemoryUtil.memAddress(floats));
+            RenderStates.readPixels(x, y, 1, 1, GL11.GL_RGBA, GL11.GL_FLOAT, NativeBuffers.memAddress(floats));
 
             /* TODO: make other channels work */
             int r = (int) (floats.get() * 255F);

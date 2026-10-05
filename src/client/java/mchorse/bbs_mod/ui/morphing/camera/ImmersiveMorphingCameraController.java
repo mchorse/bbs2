@@ -6,8 +6,8 @@ import mchorse.bbs_mod.ui.framework.elements.utils.UIModelRenderer;
 import mchorse.bbs_mod.utils.joml.Matrices;
 import mchorse.bbs_mod.utils.interps.Lerps;
 import mchorse.bbs_mod.utils.MathUtils;
-import net.minecraft.client.MinecraftClient;
-import net.minecraft.client.network.ClientPlayerEntity;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.entity.EntityPlayerSP;
 import org.joml.Vector3d;
 import org.joml.Vector3f;
 
@@ -26,12 +26,12 @@ public class ImmersiveMorphingCameraController implements ICameraController
     public void setup(Camera camera, float transition)
     {
         UIModelRenderer renderer = this.modelRenderer.get();
-        ClientPlayerEntity player = MinecraftClient.getInstance().player;
+        EntityPlayerSP player = Minecraft.getMinecraft().player;
 
-        float bodyYaw = MathUtils.toRad(Lerps.lerp(player.prevBodyYaw, player.bodyYaw, transition));
+        float bodyYaw = MathUtils.toRad(Lerps.lerp(player.prevRenderYawOffset, player.renderYawOffset, transition));
 
-        camera.position.set(player.prevX, player.prevY, player.prevZ);
-        camera.position.lerp(new Vector3d(player.getPos().x, player.getPos().y, player.getPos().z), transition);
+        camera.position.set(player.prevPosX, player.prevPosY, player.prevPosZ);
+        camera.position.lerp(new Vector3d(player.getPositionVector().x, player.getPositionVector().y, player.getPositionVector().z), transition);
         camera.rotation.set(0, bodyYaw, 0);
 
         if (renderer == null)
@@ -40,7 +40,7 @@ public class ImmersiveMorphingCameraController implements ICameraController
 
             rotation.mul(2F);
             camera.position.add(rotation.x, rotation.y + 1F, rotation.z);
-            camera.setFov(MinecraftClient.getInstance().options.getFov().getValue());
+            camera.setFov(Minecraft.getMinecraft().gameSettings.fovSetting);
         }
         else
         {

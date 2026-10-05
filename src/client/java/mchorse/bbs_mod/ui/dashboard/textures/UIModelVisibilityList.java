@@ -1,5 +1,7 @@
 package mchorse.bbs_mod.ui.dashboard.textures;
 
+import mchorse.bbs_mod.utils.CollectionUtils;
+
 import mchorse.bbs_mod.BBSColors;
 import mchorse.bbs_mod.bobj.BOBJBone;
 import mchorse.bbs_mod.cubic.ModelInstance;
@@ -103,7 +105,7 @@ public class UIModelVisibilityList extends UIList<UIModelVisibilityList.Row> imp
 
         for (int i = 0; i < group.cubes.size(); i++)
         {
-            this.addRow(group.cubes.get(i), IKey.comp(List.of(UIKeys.MODEL_EDITOR_MODEL_CUBE, IKey.constant(" #" + i))), row);
+            this.addRow(group.cubes.get(i), IKey.comp(CollectionUtils.immutableList(UIKeys.MODEL_EDITOR_MODEL_CUBE, IKey.constant(" #" + i))), row);
         }
 
         for (int i = 0; i < group.meshes.size(); i++)
@@ -111,7 +113,7 @@ public class UIModelVisibilityList extends UIList<UIModelVisibilityList.Row> imp
             ModelMesh mesh = group.meshes.get(i);
             String material = mesh.material == null || mesh.material.isEmpty() ? "" : " (" + mesh.material + ")";
 
-            this.addRow(mesh, IKey.comp(List.of(UIKeys.MODEL_EDITOR_MODEL_MESH, IKey.constant(" #" + i + material))), row);
+            this.addRow(mesh, IKey.comp(CollectionUtils.immutableList(UIKeys.MODEL_EDITOR_MODEL_MESH, IKey.constant(" #" + i + material))), row);
         }
 
         for (ModelGroup child : group.children)

@@ -6,10 +6,11 @@ import mchorse.bbs_mod.film.Film;
 import mchorse.bbs_mod.film.replays.Replay;
 import mchorse.bbs_mod.items.GunItem;
 import mchorse.bbs_mod.utils.clips.Clip;
-import net.minecraft.entity.LivingEntity;
+import net.minecraft.entity.EntityLivingBase;
 import net.minecraft.item.ItemStack;
-import net.minecraft.item.ItemUsageContext;
-import net.minecraft.util.Hand;
+import net.minecraft.util.math.RayTraceResult;
+import net.minecraft.util.math.BlockPos;
+import net.minecraft.util.EnumHand;
 
 public class UseBlockItemActionClip extends ItemActionClip
 {
@@ -31,19 +32,29 @@ public class UseBlockItemActionClip extends ItemActionClip
     }
 
     @Override
-    public void applyAction(LivingEntity actor, SuperFakePlayer player, Film film, Replay replay, int tick)
+    public void applyAction(EntityLivingBase actor, SuperFakePlayer player, Film film, Replay replay, int tick)
     {
-        Hand hand = this.hand.get() ? Hand.MAIN_HAND : Hand.OFF_HAND;
+        EnumHand hand = this.hand.get() ? EnumHand.MAIN_HAND : EnumHand.OFF_HAND;
         ItemStack copy = this.itemStack.get().copy();
 
         GunItem.actor = actor;
 
-        this.applyPositionRotation(player, film, replay, tick);
-        player.setStackInHand(hand, copy);
-        this.itemStack.get().useOnBlock(new ItemUsageContext(player.getWorld(), player, hand, copy, this.hit.getHitResult(film)));
-        player.setStackInHand(hand, ItemStack.EMPTY);
+        try
+        {
+            this.applyPositionRotation(player, film, replay, tick);
+            player.setHeldItem(hand, copy);
 
-        GunItem.actor = null;
+            RayTraceResult result = this.hit.getHitResult(film);
+            BlockPos pos = result.getBlockPos();
+
+            copy.onItemUse(player, player.world, pos, hand, result.sideHit, (float) (result.hitVec.x - pos.getX()), (float) (result.hitVec.y - pos.getY()), (float) (result.hitVec.z - pos.getZ()));
+        }
+        finally
+        {
+            player.setHeldItem(hand, ItemStack.EMPTY);
+            GunItem.actor = null;
+        }
+
     }
 
     @Override

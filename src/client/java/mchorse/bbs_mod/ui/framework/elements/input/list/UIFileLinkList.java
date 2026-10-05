@@ -12,7 +12,7 @@ import mchorse.bbs_mod.utils.MathUtils;
 import mchorse.bbs_mod.utils.NaturalOrderComparator;
 import mchorse.bbs_mod.utils.StringUtils;
 import mchorse.bbs_mod.utils.colors.Colors;
-import net.minecraft.client.util.math.MatrixStack;
+import mchorse.bbs_mod.graphics.MatrixStack;
 
 import java.util.ArrayList;
 import java.util.Collection;

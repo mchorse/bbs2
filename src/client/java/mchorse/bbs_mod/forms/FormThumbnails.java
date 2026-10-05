@@ -1,10 +1,11 @@
 package mchorse.bbs_mod.forms;
 
-import com.mojang.blaze3d.platform.GlStateManager;
-import com.mojang.blaze3d.systems.RenderSystem;
-import com.mojang.blaze3d.systems.VertexSorter;
+import net.minecraft.client.renderer.GlStateManager;
+import mchorse.bbs_mod.graphics.RenderSystem;
+import mchorse.bbs_mod.graphics.VertexSorter;
 import mchorse.bbs_mod.BBSModClient;
 import mchorse.bbs_mod.forms.forms.Form;
+import mchorse.bbs_mod.graphics.DepthState;
 import mchorse.bbs_mod.graphics.Framebuffer;
 import mchorse.bbs_mod.graphics.Renderbuffer;
 import mchorse.bbs_mod.graphics.texture.Texture;
@@ -13,8 +14,8 @@ import mchorse.bbs_mod.graphics.texture.TextureWrap;
 import mchorse.bbs_mod.ui.framework.UIContext;
 import mchorse.bbs_mod.utils.MatrixStackUtils;
 import mchorse.bbs_mod.utils.colors.Colors;
-import net.minecraft.client.MinecraftClient;
-import net.minecraft.client.util.math.MatrixStack;
+import net.minecraft.client.Minecraft;
+import mchorse.bbs_mod.graphics.MatrixStack;
 import org.joml.Matrix4f;
 import org.lwjgl.opengl.GL11;
 
@@ -143,11 +144,12 @@ public class FormThumbnails
 
         if (scissor)
         {
-            GlStateManager._disableScissorTest();
+            GL11.glDisable(GL11.GL_SCISSOR_TEST);
         }
 
-        try
+        try (DepthState depth = new DepthState())
         {
+            RenderSystem.depthMask(true);
             RenderSystem.clearColor(0F, 0F, 0F, 0F);
             entry.framebuffer.applyClear();
             RenderSystem.setProjectionMatrix(new Matrix4f().ortho(0, w, h, 0, -10000F, 10000F), VertexSorter.BY_Z);
@@ -159,7 +161,7 @@ public class FormThumbnails
         }
         finally
         {
-            MinecraftClient.getInstance().getFramebuffer().beginWrite(true);
+            Minecraft.getMinecraft().getFramebuffer().bindFramebuffer(true);
             MatrixStackUtils.restoreMatrices();
             matrices.pop();
             context.mouseX = mouseX;
@@ -167,7 +169,7 @@ public class FormThumbnails
 
             if (scissor)
             {
-                GlStateManager._enableScissorTest();
+                GL11.glEnable(GL11.GL_SCISSOR_TEST);
             }
         }
     }

@@ -9,7 +9,7 @@ import mchorse.bbs_mod.ui.framework.elements.utils.FontRenderer;
 import mchorse.bbs_mod.ui.utils.keys.Keybind;
 import mchorse.bbs_mod.ui.utils.keys.KeybindSettings;
 import mchorse.bbs_mod.utils.colors.Colors;
-import org.lwjgl.glfw.GLFW;
+import mchorse.bbs_mod.graphics.window.Input;
 
 import java.util.ArrayList;
 import java.util.HashMap;
@@ -219,7 +219,7 @@ public class UIKeybinds extends UIScrollView
                 if (hover)
                 {
                     context.batcher.box(rowX1, rowY1, rowX2, rowY2, Colors.A50 | BBSSettings.primaryColor.get());
-                    context.requestCursor(GLFW.GLFW_HAND_CURSOR);
+                    context.requestCursor(Input.HAND_CURSOR);
                 }
 
                 context.batcher.box(x - 2, y + i - 2, x + w + 2, y + i + font.getHeight() + 2, color);

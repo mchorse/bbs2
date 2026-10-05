@@ -1,11 +1,9 @@
 package mchorse.bbs_mod.cubic.physics;
 
-import net.minecraft.block.BlockState;
-import net.minecraft.block.ShapeContext;
+import net.minecraft.block.state.IBlockState;
 import net.minecraft.util.math.BlockPos;
-import net.minecraft.util.math.Box;
+import net.minecraft.util.math.AxisAlignedBB;
 import net.minecraft.util.math.MathHelper;
-import net.minecraft.util.shape.VoxelShape;
 import net.minecraft.world.World;
 import org.joml.Vector3f;
 
@@ -263,7 +261,7 @@ public final class ModelPhysicsWorldCollisions
         int bz2 = MathHelper.floor(maxZ + radius);
 
         List<float[]> boxes = new ArrayList<>();
-        BlockPos.Mutable mutable = new BlockPos.Mutable();
+        BlockPos.MutableBlockPos mutable = new BlockPos.MutableBlockPos();
 
         for (int x = bx1; x <= bx2; x++)
         {
@@ -271,40 +269,35 @@ public final class ModelPhysicsWorldCollisions
             {
                 for (int z = bz1; z <= bz2; z++)
                 {
-                    mutable.set(x, y, z);
+                    mutable.setPos(x, y, z);
 
-                    if (!world.isChunkLoaded(mutable))
+                    if (!world.isBlockLoaded(mutable))
                     {
                         continue;
                     }
 
-                    BlockState state = world.getBlockState(mutable);
+                    IBlockState state = world.getBlockState(mutable);
 
                     if (state == null)
                     {
                         continue;
                     }
 
-                    if (state.isFullCube(world, mutable))
+                    if (state.isFullCube())
                     {
                         boxes.add(new float[] {x, y, z, x + 1F, y + 1F, z + 1F});
                         continue;
                     }
 
-                    VoxelShape shape = state.getCollisionShape(world, mutable, ShapeContext.absent());
+                    List<AxisAlignedBB> collisions = new ArrayList<>();
 
-                    if (shape.isEmpty())
+                    state.addCollisionBoxToList(world, mutable, new AxisAlignedBB(minX - radius, minY - radius, minZ - radius, maxX + radius, maxY + radius, maxZ + radius), collisions, null, false);
+
+                    for (AxisAlignedBB box : collisions)
                     {
-                        continue;
+                        boxes.add(new float[] {(float) box.minX, (float) box.minY, (float) box.minZ, (float) box.maxX, (float) box.maxY, (float) box.maxZ});
                     }
 
-                    for (Box box : shape.getBoundingBoxes())
-                    {
-                        boxes.add(new float[] {
-                            (float) (x + box.minX), (float) (y + box.minY), (float) (z + box.minZ),
-                            (float) (x + box.maxX), (float) (y + box.maxY), (float) (z + box.maxZ)
-                        });
-                    }
                 }
             }
         }
@@ -312,7 +305,7 @@ public final class ModelPhysicsWorldCollisions
         return boxes;
     }
 
-    public static boolean hasFullCubeInAabb(World world, BlockPos.Mutable mutable, int minBX, int minBY, int minBZ, int maxBX, int maxBY, int maxBZ)
+    public static boolean hasFullCubeInAabb(World world, BlockPos.MutableBlockPos mutable, int minBX, int minBY, int minBZ, int maxBX, int maxBY, int maxBZ)
     {
         if (world == null)
         {
@@ -325,26 +318,30 @@ public final class ModelPhysicsWorldCollisions
             {
                 for (int z = minBZ; z <= maxBZ; z++)
                 {
-                    mutable.set(x, y, z);
+                    mutable.setPos(x, y, z);
 
-                    if (!world.isChunkLoaded(mutable))
+                    if (!world.isBlockLoaded(mutable))
                     {
                         continue;
                     }
 
-                    BlockState block = world.getBlockState(mutable);
+                    IBlockState block = world.getBlockState(mutable);
 
                     if (block == null)
                     {
                         continue;
                     }
 
-                    if (block.isFullCube(world, mutable))
+                    if (block.isFullCube())
                     {
                         return true;
                     }
 
-                    if (!block.getCollisionShape(world, mutable, ShapeContext.absent()).isEmpty())
+                    List<AxisAlignedBB> collisions = new ArrayList<>();
+
+                    block.addCollisionBoxToList(world, mutable, new AxisAlignedBB(minBX, minBY, minBZ, maxBX + 1D, maxBY + 1D, maxBZ + 1D), collisions, null, false);
+
+                    if (!collisions.isEmpty())
                     {
                         return true;
                     }

@@ -1,11 +1,11 @@
 package mchorse.bbs_mod.forms.structure;
 
-import net.fabricmc.api.EnvType;
-import net.fabricmc.api.Environment;
-import net.minecraft.client.render.VertexConsumer;
-import net.minecraft.client.util.math.MatrixStack;
+import net.minecraftforge.fml.relauncher.Side;
+import net.minecraftforge.fml.relauncher.SideOnly;
+import mchorse.bbs_mod.graphics.vertex.VertexConsumer;
+import mchorse.bbs_mod.graphics.MatrixStack;
 
-@Environment(EnvType.CLIENT)
+@SideOnly(Side.CLIENT)
 public class MatrixVertexConsumer implements VertexConsumer
 {
     private final VertexConsumer delegate;

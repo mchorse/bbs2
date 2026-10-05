@@ -21,7 +21,7 @@ import mchorse.bbs_mod.utils.Direction;
 import mchorse.bbs_mod.utils.FFMpegInstaller;
 import mchorse.bbs_mod.utils.FFMpegUtils;
 import mchorse.bbs_mod.utils.OS;
-import net.minecraft.client.MinecraftClient;
+import net.minecraft.client.Minecraft;
 
 import java.io.File;
 import java.nio.file.Path;
@@ -84,7 +84,7 @@ public class UIFFMpegOverlayPanel extends UIOverlayPanel
 
             Optional<Path> found = ffmpeg;
 
-            MinecraftClient.getInstance().execute(() ->
+            Minecraft.getMinecraft().addScheduledTask(() ->
             {
                 searchingFFMpeg.set(false);
 

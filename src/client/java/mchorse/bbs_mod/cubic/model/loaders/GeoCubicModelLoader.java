@@ -1,5 +1,7 @@
 package mchorse.bbs_mod.cubic.model.loaders;
 
+import java.util.Map;
+import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
 import mchorse.bbs_mod.BBSMod;
@@ -34,19 +36,20 @@ public class GeoCubicModelLoader implements IModelLoader
 
         try (InputStream geoStream = BBSMod.getProvider().getAsset(modelGeo.get(0)))
         {
-            JsonObject modelJson = JsonParser.parseString(FIOUtils.readText(geoStream)).getAsJsonObject();
+            JsonObject modelJson = new JsonParser().parse(FIOUtils.readText(geoStream)).getAsJsonObject();
             Animations modelAnimations = new Animations(models.parser);
 
             for (Link link : modelAnimation)
             {
                 try (InputStream stream = BBSMod.getProvider().getAsset(link))
                 {
-                    JsonObject jsonObject = JsonParser.parseString(FIOUtils.readText(stream)).getAsJsonObject();
+                    JsonObject jsonObject = new JsonParser().parse(FIOUtils.readText(stream)).getAsJsonObject();
                     JsonObject animationsJson = jsonObject.get("animations").getAsJsonObject();
 
-                    for (String key : animationsJson.keySet())
+                    for (Map.Entry<String, JsonElement> entry : animationsJson.entrySet())
                     {
-                        JsonObject animation = animationsJson.getAsJsonObject(key);
+                        String key = entry.getKey();
+                        JsonObject animation = entry.getValue().getAsJsonObject();
 
                         modelAnimations.animations.put(key, GeoAnimationParser.parse(models.parser, key, animation));
                     }

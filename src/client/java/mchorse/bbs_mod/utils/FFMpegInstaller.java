@@ -6,16 +6,15 @@ import mchorse.bbs_mod.ui.UIKeys;
 import mchorse.bbs_mod.ui.framework.UIBaseMenu;
 import mchorse.bbs_mod.ui.framework.UIScreen;
 import mchorse.bbs_mod.utils.colors.Colors;
-import net.minecraft.client.MinecraftClient;
+import net.minecraft.client.Minecraft;
 
 import java.io.File;
 import java.io.FileOutputStream;
 import java.io.IOException;
 import java.io.InputStream;
 import java.net.URI;
-import java.net.http.HttpClient;
-import java.net.http.HttpRequest;
-import java.net.http.HttpResponse;
+import java.net.HttpURLConnection;
+import java.net.URL;
 import java.nio.file.Files;
 import java.nio.file.StandardCopyOption;
 import java.security.MessageDigest;
@@ -176,7 +175,7 @@ public class FFMpegInstaller implements Runnable
 
             String path = target.getAbsolutePath();
 
-            MinecraftClient.getInstance().execute(() -> BBSSettings.videoEncoderPath.set(path));
+            Minecraft.getMinecraft().addScheduledTask(() -> BBSSettings.videoEncoderPath.set(path));
 
             this.phase = Phase.DONE;
         }
@@ -199,24 +198,27 @@ public class FFMpegInstaller implements Runnable
 
     private void download(File zip) throws Exception
     {
-        HttpClient client = HttpClient.newBuilder()
-            .followRedirects(HttpClient.Redirect.NORMAL)
-            .connectTimeout(Duration.ofSeconds(15))
-            .build();
-        HttpRequest request = HttpRequest.newBuilder(URI.create(UIKeys.GENERAL_FFMPEG_URL.get())).GET().build();
-        HttpResponse<InputStream> response = client.send(request, HttpResponse.BodyHandlers.ofInputStream());
+        HttpURLConnection connection = (HttpURLConnection) new URL(UIKeys.GENERAL_FFMPEG_URL.get()).openConnection();
 
-        if (response.statusCode() != 200)
+        connection.setInstanceFollowRedirects(true);
+        connection.setConnectTimeout(15000);
+        connection.setReadTimeout(30000);
+
+        int status = connection.getResponseCode();
+
+        if (status != 200)
         {
-            throw new IOException("HTTP " + response.statusCode());
+            connection.disconnect();
+
+            throw new IOException("HTTP " + status);
         }
 
-        this.total = response.headers().firstValueAsLong("Content-Length").orElse(-1L);
+        this.total = connection.getContentLengthLong();
 
         MessageDigest digest = MessageDigest.getInstance("SHA-256");
 
         try (
-            InputStream in = response.body();
+            InputStream in = connection.getInputStream();
             FileOutputStream out = new FileOutputStream(zip)
         )
         {
@@ -235,6 +237,11 @@ public class FFMpegInstaller implements Runnable
 
                 this.downloaded += read;
             }
+        }
+
+        finally
+        {
+            connection.disconnect();
         }
 
         String hash = toHex(digest.digest());

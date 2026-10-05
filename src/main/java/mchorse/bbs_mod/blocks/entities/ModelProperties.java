@@ -7,8 +7,8 @@ import mchorse.bbs_mod.forms.entities.IEntity;
 import mchorse.bbs_mod.forms.forms.Form;
 import mchorse.bbs_mod.utils.keyframes.factories.KeyframeFactories;
 import mchorse.bbs_mod.utils.pose.Transform;
-import net.minecraft.client.render.model.json.ModelTransformationMode;
-import net.minecraft.entity.EquipmentSlot;
+import net.minecraft.client.renderer.block.model.ItemCameraTransforms.TransformType;
+import net.minecraft.inventory.EntityEquipmentSlot;
 import net.minecraft.item.ItemStack;
 
 public class ModelProperties implements IMapSerializable
@@ -207,19 +207,19 @@ public class ModelProperties implements IMapSerializable
         this.lookAt = lookAt;
     }
 
-    public Form getForm(ModelTransformationMode mode)
+    public Form getForm(TransformType mode)
     {
         Form form = this.form;
 
-        if (mode == ModelTransformationMode.GUI && this.formInventory != null)
+        if (mode == TransformType.GUI && this.formInventory != null)
         {
             form = this.formInventory;
         }
-        else if ((mode == ModelTransformationMode.THIRD_PERSON_LEFT_HAND || mode == ModelTransformationMode.THIRD_PERSON_RIGHT_HAND) && this.formThirdPerson != null)
+        else if ((mode == TransformType.THIRD_PERSON_LEFT_HAND || mode == TransformType.THIRD_PERSON_RIGHT_HAND) && this.formThirdPerson != null)
         {
             form = this.formThirdPerson;
         }
-        else if ((mode == ModelTransformationMode.FIRST_PERSON_LEFT_HAND || mode == ModelTransformationMode.FIRST_PERSON_RIGHT_HAND) && this.formFirstPerson != null)
+        else if ((mode == TransformType.FIRST_PERSON_LEFT_HAND || mode == TransformType.FIRST_PERSON_RIGHT_HAND) && this.formFirstPerson != null)
         {
             form = this.formFirstPerson;
         }
@@ -227,19 +227,19 @@ public class ModelProperties implements IMapSerializable
         return form;
     }
 
-    public Transform getTransform(ModelTransformationMode mode)
+    public Transform getTransform(TransformType mode)
     {
         Transform transform = this.transformThirdPerson;
 
-        if (mode == ModelTransformationMode.GUI)
+        if (mode == TransformType.GUI)
         {
             transform = this.transformInventory;
         }
-        else if (mode == ModelTransformationMode.FIRST_PERSON_LEFT_HAND || mode == ModelTransformationMode.FIRST_PERSON_RIGHT_HAND)
+        else if (mode == TransformType.FIRST_PERSON_LEFT_HAND || mode == TransformType.FIRST_PERSON_RIGHT_HAND)
         {
             transform = this.transformFirstPerson;
         }
-        else if (mode == ModelTransformationMode.GROUND)
+        else if (mode == TransformType.GROUND)
         {
             transform = this.transform;
         }
@@ -315,12 +315,12 @@ public class ModelProperties implements IMapSerializable
 
     public void update(IEntity entity)
     {
-        entity.setEquipmentStack(EquipmentSlot.MAINHAND, this.mainHand);
-        entity.setEquipmentStack(EquipmentSlot.OFFHAND, this.offHand);
-        entity.setEquipmentStack(EquipmentSlot.HEAD, this.armorHead);
-        entity.setEquipmentStack(EquipmentSlot.CHEST, this.armorChest);
-        entity.setEquipmentStack(EquipmentSlot.LEGS, this.armorLegs);
-        entity.setEquipmentStack(EquipmentSlot.FEET, this.armorFeet);
+        entity.setEquipmentStack(EntityEquipmentSlot.MAINHAND, this.mainHand);
+        entity.setEquipmentStack(EntityEquipmentSlot.OFFHAND, this.offHand);
+        entity.setEquipmentStack(EntityEquipmentSlot.HEAD, this.armorHead);
+        entity.setEquipmentStack(EntityEquipmentSlot.CHEST, this.armorChest);
+        entity.setEquipmentStack(EntityEquipmentSlot.LEGS, this.armorLegs);
+        entity.setEquipmentStack(EntityEquipmentSlot.FEET, this.armorFeet);
 
         if (this.form != null)
         {

@@ -1,5 +1,7 @@
 package mchorse.bbs_mod.ui.film.replays;
 
+import mchorse.bbs_mod.utils.CollectionUtils;
+
 import mchorse.bbs_mod.BBSMod;
 import mchorse.bbs_mod.blocks.entities.ModelBlockEntity;
 import mchorse.bbs_mod.blocks.entities.ModelProperties;
@@ -65,9 +67,8 @@ import mchorse.bbs_mod.utils.keyframes.KeyframeChannel;
 import mchorse.bbs_mod.utils.keyframes.factories.KeyframeFactories;
 import mchorse.bbs_mod.utils.pose.Transform;
 import mchorse.bbs_mod.utils.presets.PresetManager;
-import net.minecraft.client.MinecraftClient;
-import net.minecraft.util.hit.BlockHitResult;
-import net.minecraft.util.hit.HitResult;
+import net.minecraft.client.Minecraft;
+import net.minecraft.util.math.RayTraceResult;
 import net.minecraft.util.math.BlockPos;
 import net.minecraft.util.math.Vec3d;
 import net.minecraft.world.World;
@@ -781,7 +782,7 @@ public class UIReplayList extends UIList<ReplayListEntry>
 
                     if (dragged.isReplay())
                     {
-                        this.applyReplayCategory(List.of(dragged.replay), "");
+                        this.applyReplayCategory(CollectionUtils.immutableList(dragged.replay), "");
                     }
                 }
                 else if (index != this.dragging && this.exists(index))
@@ -825,7 +826,7 @@ public class UIReplayList extends UIList<ReplayListEntry>
             return;
         }
 
-        this.applyReplayCategory(List.of(draggedEntry.replay), folderEntry.folderName);
+        this.applyReplayCategory(CollectionUtils.immutableList(draggedEntry.replay), folderEntry.folderName);
     }
 
     @Override
@@ -1248,14 +1249,14 @@ public class UIReplayList extends UIList<ReplayListEntry>
 
     public void addReplay()
     {
-        World world = MinecraftClient.getInstance().world;
+        World world = Minecraft.getMinecraft().world;
         Camera camera = this.panel.getCamera();
 
-        BlockHitResult blockHitResult = RayTracing.rayTrace(world, camera, 64F);
-        Vec3d p = blockHitResult.getPos();
+        RayTraceResult blockHitResult = RayTracing.rayTrace(world, camera, 64F);
+        Vec3d p = blockHitResult.hitVec;
         Vector3d position = new Vector3d(p.x, p.y, p.z);
 
-        if (blockHitResult.getType() == HitResult.Type.MISS)
+        if (blockHitResult.typeOfHit == RayTraceResult.Type.MISS)
         {
             position.set(camera.getLookDirection()).mul(5F).add(camera.position);
         }

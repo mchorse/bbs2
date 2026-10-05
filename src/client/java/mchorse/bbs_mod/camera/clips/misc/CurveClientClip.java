@@ -5,7 +5,7 @@ import mchorse.bbs_mod.settings.values.base.BaseKeyframeFactoryValue;
 import mchorse.bbs_mod.settings.values.numeric.ValueDouble;
 import mchorse.bbs_mod.utils.clips.Clip;
 import mchorse.bbs_mod.utils.clips.ClipContext;
-import mchorse.bbs_mod.utils.iris.ShaderCurves;
+import mchorse.bbs_mod.utils.optifine.ShaderCurves;
 import mchorse.bbs_mod.utils.keyframes.KeyframeChannel;
 
 public class CurveClientClip extends CurveClip

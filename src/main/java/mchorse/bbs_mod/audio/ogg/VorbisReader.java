@@ -2,72 +2,89 @@ package mchorse.bbs_mod.audio.ogg;
 
 import mchorse.bbs_mod.audio.Wave;
 import mchorse.bbs_mod.resources.Link;
-import mchorse.bbs_mod.utils.FIOUtils;
-import org.lwjgl.stb.STBVorbis;
-import org.lwjgl.stb.STBVorbisInfo;
-import org.lwjgl.system.MemoryStack;
-import org.lwjgl.system.MemoryUtil;
+import paulscode.sound.SoundBuffer;
+import paulscode.sound.codecs.CodecJOrbis;
 
+import java.io.ByteArrayOutputStream;
 import java.io.IOException;
 import java.io.InputStream;
-import java.nio.ByteBuffer;
-import java.nio.IntBuffer;
-import java.nio.ShortBuffer;
+import java.net.URL;
+import java.net.URLConnection;
+import java.net.URLStreamHandler;
+import javax.sound.sampled.AudioFormat;
 
 public class VorbisReader
 {
     public static Wave read(Link link, InputStream stream) throws IOException
     {
-        try (
-            STBVorbisInfo info = STBVorbisInfo.malloc();
-            MemoryStack stack = MemoryStack.stackPush()
-        ) {
-            ByteBuffer buffer = FIOUtils.readByteBuffer(stream, 8 * 1024);
-
-            IntBuffer error = stack.mallocInt(1);
-            long decoder = STBVorbis.stb_vorbis_open_memory(buffer, error, null);
-
-            if (decoder == MemoryUtil.NULL)
+        CodecJOrbis codec = new CodecJOrbis();
+        URL url = new URL(null, "bbs:/audio.ogg", new URLStreamHandler()
+        {
+            @Override
+            protected URLConnection openConnection(URL url)
             {
-                throw new RuntimeException("Failed to read " + link.toString() + " Vorbis audio... Error code: " + error.get());
+                return new URLConnection(url)
+                {
+                    @Override
+                    public void connect()
+                    {
+                        this.connected = true;
+                    }
+
+                    @Override
+                    public InputStream getInputStream()
+                    {
+                        return stream;
+                    }
+                };
+            }
+        });
+
+        try
+        {
+            if (!codec.initialize(url))
+            {
+                throw new IOException("Cannot decode Vorbis audio: " + link);
             }
 
-            STBVorbis.stb_vorbis_get_info(decoder, info);
+            AudioFormat format = codec.getAudioFormat();
+            ByteArrayOutputStream output = new ByteArrayOutputStream();
 
-            int channels = info.channels();
-            int sampleRate = info.sample_rate();
-            int samplesLength = STBVorbis.stb_vorbis_stream_length_in_samples(decoder);
-            int size = samplesLength * channels;
-
-
-            ShortBuffer samples = MemoryUtil.memAllocShort(size);
-
-            STBVorbis.stb_vorbis_get_samples_short_interleaved(decoder, channels, samples);
-            STBVorbis.stb_vorbis_close(decoder);
-
-            ByteBuffer byteBuffer = MemoryUtil.memAlloc(size * 2);
-
-            for (int i = 0, c = samples.limit(); i < c; i++)
+            while (!codec.endOfStream())
             {
-                byteBuffer.putShort(samples.get());
+                SoundBuffer buffer = codec.read();
+
+                if (buffer == null)
+                {
+                    if (!codec.endOfStream())
+                    {
+                        throw new IOException("Incomplete Vorbis audio: " + link);
+                    }
+
+                    break;
+                }
+
+                output.write(buffer.audioData);
             }
 
-            byteBuffer.flip();
+            byte[] data = output.toByteArray();
 
-            byte[] finalBytes = new byte[byteBuffer.limit()];
-
-            for (int i = 0, c = byteBuffer.limit(); i < c; i++)
+            if (format.isBigEndian())
             {
-                finalBytes[i] = byteBuffer.get();
+                for (int i = 0; i + 1 < data.length; i += 2)
+                {
+                    byte first = data[i];
+
+                    data[i] = data[i + 1];
+                    data[i + 1] = first;
+                }
             }
 
-            Wave wave = new Wave(1, channels, sampleRate, 16, finalBytes);
-
-            MemoryUtil.memFree(buffer);
-            MemoryUtil.memFree(samples);
-            MemoryUtil.memFree(byteBuffer);
-
-            return wave;
+            return new Wave(1, format.getChannels(), (int) format.getSampleRate(), 16, data);
+        }
+        finally
+        {
+            codec.cleanup();
         }
     }
 }

@@ -3,72 +3,51 @@ package mchorse.bbs_mod.mixin;
 import mchorse.bbs_mod.forms.forms.Form;
 import mchorse.bbs_mod.morphing.IMorphProvider;
 import mchorse.bbs_mod.morphing.Morph;
-import net.minecraft.entity.EntityDimensions;
-import net.minecraft.entity.EntityPose;
-import net.minecraft.entity.player.PlayerEntity;
-import net.minecraft.nbt.NbtCompound;
+import net.minecraft.entity.player.EntityPlayer;
+import net.minecraft.nbt.NBTTagCompound;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 
-/**
- * For some unknown reason to me, if these methods are used in {@link PlayerEntityMorphMixin}
- * then the world will be locked for some reason... by extracting write/read NBT method to
- * a separate mixin fixes it...
- */
-@Mixin(PlayerEntity.class)
+@Mixin(EntityPlayer.class)
 public class PlayerEntityMixin
 {
-    @Inject(method = "writeCustomDataToNbt", at = @At("TAIL"))
-    public void onWriteCustomDataToNbt(NbtCompound nbt, CallbackInfo info)
+    @Inject(method = "writeEntityToNBT", at = @At("TAIL"))
+    public void onWriteCustomDataToNbt(NBTTagCompound nbt, CallbackInfo info)
     {
         if (this instanceof IMorphProvider provider)
         {
-            nbt.put("BBSMorph", provider.getMorph().toNbt());
+            nbt.setTag("BBSMorph", provider.getMorph().toNbt());
         }
     }
 
-    @Inject(method = "readCustomDataFromNbt", at = @At("TAIL"))
-    public void onReadCustomDataFromNbt(NbtCompound nbt, CallbackInfo info)
+    @Inject(method = "readEntityFromNBT", at = @At("TAIL"))
+    public void onReadCustomDataFromNbt(NBTTagCompound nbt, CallbackInfo info)
     {
         if (this instanceof IMorphProvider provider)
         {
-            if (nbt.contains("BBSMorph"))
+            if (nbt.hasKey("BBSMorph"))
             {
-                provider.getMorph().fromNbt(nbt.getCompound("BBSMorph"));
+                provider.getMorph().fromNbt(nbt.getCompoundTag("BBSMorph"));
             }
         }
     }
 
-    @Inject(method = "getDimensions", at = @At("RETURN"), cancellable = true)
-    public void onGetDimensions(CallbackInfoReturnable<EntityDimensions> info)
+    @Inject(method = "updateSize", at = @At("RETURN"))
+    public void onUpdateSize(CallbackInfo info)
     {
-        if (this instanceof IMorphProvider provider)
+        Morph morph = ((IMorphProvider) this).getMorph();
+
+        if (morph.getForm() != null && morph.getForm().hitbox.get())
         {
-            Form form = provider.getMorph().getForm();
-
-            if (form != null && form.hitbox.get())
-            {
-                PlayerEntity player = (PlayerEntity) (Object) this;
-                EntityDimensions dimensions = info.getReturnValue();
-                float height = form.hitboxHeight.get() * (player.isSneaking() ? form.hitboxSneakMultiplier.get() : 1F);
-
-                if (dimensions.fixed)
-                {
-                    info.setReturnValue(EntityDimensions.fixed(form.hitboxWidth.get(), height));
-                }
-                else
-                {
-                    info.setReturnValue(EntityDimensions.changing(form.hitboxWidth.get(), height));
-                }
-            }
+            Morph.resizeEntity((EntityPlayer) (Object) this, morph.getForm());
         }
     }
 
-    @Inject(method = "getActiveEyeHeight", at = @At("HEAD"), cancellable = true)
-    public void getActiveEyeHeight(CallbackInfoReturnable<Float> info)
+    @Inject(method = "getEyeHeight", at = @At("HEAD"), cancellable = true)
+    public void getEyeHeight(CallbackInfoReturnable<Float> info)
     {
         if (this instanceof IMorphProvider provider)
         {
@@ -80,7 +59,7 @@ public class PlayerEntityMixin
 
                 if (form != null && form.hitbox.get())
                 {
-                    PlayerEntity player = (PlayerEntity) (Object) this;
+                    EntityPlayer player = (EntityPlayer) (Object) this;
                     float height = form.hitboxHeight.get() * (player.isSneaking() ? form.hitboxSneakMultiplier.get() : 1F);
 
                     info.setReturnValue(form.hitboxEyeHeight.get() * height);

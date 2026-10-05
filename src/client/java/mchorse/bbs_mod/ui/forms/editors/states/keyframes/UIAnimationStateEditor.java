@@ -35,7 +35,7 @@ import mchorse.bbs_mod.ui.utils.pose.PoseBones;
 import mchorse.bbs_mod.utils.MathUtils;
 import mchorse.bbs_mod.utils.keyframes.Keyframe;
 import mchorse.bbs_mod.utils.keyframes.KeyframeChannel;
-import org.lwjgl.glfw.GLFW;
+import mchorse.bbs_mod.graphics.window.Input;
 
 import java.util.ArrayList;
 import java.util.HashMap;
@@ -104,7 +104,7 @@ public class UIAnimationStateEditor extends UIElement
             BBSSettings.editorLayoutSettings.setStateEditorSizeV(MathUtils.clamp(fy, 0.15F, 0.9F));
             this.editor.refreshStateLayout();
         });
-        draggable.cursors(GLFW.GLFW_VRESIZE_CURSOR, GLFW.GLFW_VRESIZE_CURSOR);
+        draggable.cursors(Input.VRESIZE_CURSOR, Input.VRESIZE_CURSOR);
         draggable.relative(this).x(0.5F).y(0F).w(40).h(6).anchor(0.5F, 0.5F);
 
         this.add(draggable);

@@ -1,38 +1,36 @@
 package mchorse.bbs_mod.actions;
 
-import net.minecraft.network.ClientConnection;
-import net.minecraft.network.NetworkSide;
-import net.minecraft.network.PacketCallbacks;
-import net.minecraft.network.listener.PacketListener;
-import net.minecraft.network.packet.Packet;
-import net.minecraft.server.network.ConnectedClientData;
-import net.minecraft.server.network.ServerPlayNetworkHandler;
-import net.minecraft.server.network.ServerPlayerEntity;
+import net.minecraft.network.NetworkManager;
+import net.minecraft.network.EnumPacketDirection;
+import net.minecraft.network.INetHandler;
+import net.minecraft.network.Packet;
+import net.minecraft.network.NetHandlerPlayServer;
+import net.minecraft.entity.player.EntityPlayerMP;
 
 import javax.annotation.Nullable;
 
-public class SuperFakePlayerNetworkHandler extends ServerPlayNetworkHandler
+public class SuperFakePlayerNetworkHandler extends NetHandlerPlayServer
 {
-    private static final ClientConnection FAKE_CONNECTION = new FakeClientConnection();
+    private static final NetworkManager FAKE_CONNECTION = new FakeClientConnection();
 
-    public SuperFakePlayerNetworkHandler(ServerPlayerEntity player)
+    public SuperFakePlayerNetworkHandler(EntityPlayerMP player)
     {
-        super(player.getServer(), FAKE_CONNECTION, player, ConnectedClientData.createDefault(player.getGameProfile()));
+        super(player.getServer(), FAKE_CONNECTION, player);
     }
 
     @Override
-    public void send(Packet<?> packet, @Nullable PacketCallbacks callbacks)
+    public void sendPacket(Packet<?> packet)
     {}
 
-    private static final class FakeClientConnection extends ClientConnection
+    private static final class FakeClientConnection extends NetworkManager
     {
         private FakeClientConnection()
         {
-            super(NetworkSide.CLIENTBOUND);
+            super(EnumPacketDirection.CLIENTBOUND);
         }
 
         @Override
-        public void setPacketListener(PacketListener packetListener)
+        public void setNetHandler(INetHandler packetListener)
         {}
     }
 }

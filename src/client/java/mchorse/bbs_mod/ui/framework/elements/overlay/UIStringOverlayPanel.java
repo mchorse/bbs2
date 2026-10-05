@@ -1,5 +1,7 @@
 package mchorse.bbs_mod.ui.framework.elements.overlay;
 
+import java.util.Collections;
+
 import mchorse.bbs_mod.l10n.keys.IKey;
 import mchorse.bbs_mod.resources.Link;
 import mchorse.bbs_mod.ui.UIKeys;

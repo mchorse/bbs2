@@ -1,17 +1,21 @@
 package mchorse.bbs_mod.utils;
 
+import org.lwjgl.opengl.GL21;
+
+import org.lwjgl.opengl.GL15;
+
 import mchorse.bbs_mod.BBSMod;
 import mchorse.bbs_mod.BBSSettings;
 import mchorse.bbs_mod.client.BBSRendering;
 import mchorse.bbs_mod.ui.utils.UIUtils;
-import net.minecraft.client.MinecraftClient;
-import net.minecraft.client.sound.PositionedSoundInstance;
-import net.minecraft.sound.SoundEvents;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.renderer.GlStateManager;
+import net.minecraft.client.audio.PositionedSoundRecord;
+import net.minecraft.init.SoundEvents;
 import org.lwjgl.opengl.GL11;
 import org.lwjgl.opengl.GL12;
 import org.lwjgl.opengl.GL30;
-import org.lwjgl.system.MemoryUtil;
-import sun.misc.Unsafe;
+import mchorse.bbs_mod.utils.NativeBuffers;
 
 import java.io.File;
 import java.io.FilterOutputStream;
@@ -31,14 +35,14 @@ public class VideoRecorder
 {
     private Process process;
     private WritableByteChannel channel;
-    private boolean recording;
+    private volatile boolean recording;
 
     private ByteBuffer buffer;
     private int textureId = -1;
     private int counter;
 
-    public int serverTicks;
-    public int lastServerTicks;
+    public volatile int serverTicks;
+    public volatile int lastServerTicks;
 
     /**
      * How many ticks the integrated server has both simulated and force-loaded the surrounding
@@ -128,7 +132,7 @@ public class VideoRecorder
 
             int size = width * height * 3;
 
-            this.buffer = MemoryUtil.memAlloc(size);
+            this.buffer = NativeBuffers.memAlloc(size);
 
             if (OS.CURRENT == OS.MACOS)
             {
@@ -138,16 +142,22 @@ public class VideoRecorder
             {
                 this.pbos = new int[2];
                 this.pboIndex = 0;
+                int previousPackBuffer = GL11.glGetInteger(GL21.GL_PIXEL_PACK_BUFFER_BINDING);
 
-                for (int i = 0; i < 2; i++)
+                try
                 {
-                    this.pbos[i] = GL30.glGenBuffers();
+                    for (int i = 0; i < 2; i++)
+                    {
+                        this.pbos[i] = GL15.glGenBuffers();
 
-                    GL30.glBindBuffer(GL30.GL_PIXEL_PACK_BUFFER, this.pbos[i]);
-                    GL30.glBufferData(GL30.GL_PIXEL_PACK_BUFFER, size, GL30.GL_STREAM_READ);
+                        GL15.glBindBuffer(GL21.GL_PIXEL_PACK_BUFFER, this.pbos[i]);
+                        GL15.glBufferData(GL21.GL_PIXEL_PACK_BUFFER, size, GL15.GL_STREAM_READ);
+                    }
                 }
-
-                GL30.glBindBuffer(GL30.GL_PIXEL_PACK_BUFFER, 0);
+                finally
+                {
+                    GL15.glBindBuffer(GL21.GL_PIXEL_PACK_BUFFER, previousPackBuffer);
+                }
             }
 
             /*
@@ -158,7 +168,6 @@ public class VideoRecorder
              * hack.
              */
             OutputStream os = this.process.getOutputStream();
-            Unsafe unsafe = UnsafeUtils.getUnsafe();
 
             if (os instanceof FilterOutputStream)
             {
@@ -166,7 +175,7 @@ public class VideoRecorder
                 {
                     Field outField = FilterOutputStream.class.getDeclaredField("out");
 
-                    os = (OutputStream) unsafe.getObject(os, unsafe.objectFieldOffset(outField));
+                    os = (OutputStream) UnsafeUtils.getField(os, outField);
                 }
                 catch (Exception e)
                 {
@@ -198,13 +207,13 @@ public class VideoRecorder
 
         if (BBSSettings.videoPlaySoundAfterExport.get())
         {
-            MinecraftClient.getInstance().getSoundManager().play(PositionedSoundInstance.master(SoundEvents.BLOCK_BELL_USE, 1F));
+            Minecraft.getMinecraft().getSoundHandler().playSound(PositionedSoundRecord.getMasterRecord(SoundEvents.BLOCK_NOTE_BELL, 1F));
         }
 
         if (BBSSettings.videoOpenFolderAfterExport.get())
         {
             File folder = BBSRendering.getVideoFolder();
-            MinecraftClient.getInstance().execute(() -> UIUtils.openFolder(folder));
+            Minecraft.getMinecraft().addScheduledTask(() -> UIUtils.openFolder(folder));
         }
     }
 
@@ -217,7 +226,7 @@ public class VideoRecorder
         {
             for (int pbo : this.pbos)
             {
-                GL30.glDeleteBuffers(pbo);
+                GL15.glDeleteBuffers(pbo);
             }
         }
 
@@ -226,7 +235,7 @@ public class VideoRecorder
 
         if (this.buffer != null)
         {
-            MemoryUtil.memFree(this.buffer);
+            NativeBuffers.memFree(this.buffer);
 
             this.buffer = null;
         }
@@ -280,13 +289,30 @@ public class VideoRecorder
             return;
         }
 
-        if (OS.CURRENT == OS.MACOS)
+        int previousTexture = GL11.glGetInteger(GL11.GL_TEXTURE_BINDING_2D);
+        int previousPackBuffer = GL11.glGetInteger(GL21.GL_PIXEL_PACK_BUFFER_BINDING);
+        int previousPackAlignment = GL11.glGetInteger(GL11.GL_PACK_ALIGNMENT);
+
+        try
         {
-            this.recordFrameDirect();
+            GlStateManager.bindTexture(this.textureId);
+            GL11.glPixelStorei(GL11.GL_PACK_ALIGNMENT, 1);
+
+            if (OS.CURRENT == OS.MACOS)
+            {
+                GL15.glBindBuffer(GL21.GL_PIXEL_PACK_BUFFER, 0);
+                this.recordFrameDirect();
+            }
+            else
+            {
+                this.recordFramePBO();
+            }
         }
-        else
+        finally
         {
-            this.recordFramePBO();
+            GlStateManager.bindTexture(previousTexture);
+            GL15.glBindBuffer(GL21.GL_PIXEL_PACK_BUFFER, previousPackBuffer);
+            GL11.glPixelStorei(GL11.GL_PACK_ALIGNMENT, previousPackAlignment);
         }
 
         this.counter += 1;
@@ -299,22 +325,27 @@ public class VideoRecorder
             int pbo = this.pboIndex;
             int nextPbo = (this.pboIndex + 1) % this.pbos.length;
 
-            GL30.glPixelStorei(GL30.GL_PACK_ALIGNMENT, 1);
-            GL30.glBindBuffer(GL30.GL_PIXEL_PACK_BUFFER, this.pbos[pbo]);
-            GL30.glBindTexture(GL30.GL_TEXTURE_2D, this.textureId);
-            GL30.glGetTexImage(GL30.GL_TEXTURE_2D, 0, GL30.GL_BGR, GL30.GL_UNSIGNED_BYTE, 0);
+            GL15.glBindBuffer(GL21.GL_PIXEL_PACK_BUFFER, this.pbos[pbo]);
+            GL11.glGetTexImage(GL11.GL_TEXTURE_2D, 0, GL12.GL_BGR, GL11.GL_UNSIGNED_BYTE, 0);
 
-            GL30.glBindBuffer(GL30.GL_PIXEL_PACK_BUFFER, this.pbos[nextPbo]);
+            GL15.glBindBuffer(GL21.GL_PIXEL_PACK_BUFFER, this.pbos[nextPbo]);
 
-            ByteBuffer mappedBuffer = GL30.glMapBuffer(GL30.GL_PIXEL_PACK_BUFFER, GL30.GL_READ_ONLY);
+            ByteBuffer mappedBuffer = GL15.glMapBuffer(GL21.GL_PIXEL_PACK_BUFFER, GL15.GL_READ_ONLY, null);
 
-            if (mappedBuffer != null && this.counter != 0)
+            if (mappedBuffer != null)
             {
-                this.channel.write(mappedBuffer);
+                try
+                {
+                    if (this.counter != 0)
+                    {
+                        this.channel.write(mappedBuffer);
+                    }
+                }
+                finally
+                {
+                    GL15.glUnmapBuffer(GL21.GL_PIXEL_PACK_BUFFER);
+                }
             }
-
-            GL30.glUnmapBuffer(GL30.GL_PIXEL_PACK_BUFFER);
-            GL30.glBindBuffer(GL30.GL_PIXEL_PACK_BUFFER, 0);
 
             this.pboIndex = nextPbo;
         }
@@ -328,8 +359,6 @@ public class VideoRecorder
     {
         this.buffer.clear();
 
-        GL11.glPixelStorei(GL11.GL_PACK_ALIGNMENT, 1);
-        GL11.glBindTexture(GL11.GL_TEXTURE_2D, this.textureId);
         GL11.glGetTexImage(GL11.GL_TEXTURE_2D, 0, GL12.GL_BGR, GL11.GL_UNSIGNED_BYTE, this.buffer);
         this.buffer.rewind();
 

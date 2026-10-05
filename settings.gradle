@@ -1,12 +1,19 @@
 pluginManagement {
-	repositories {
-		maven {
-			name = 'Fabric'
-			url = 'https://maven.fabricmc.net/'
-		}
-		mavenCentral()
-		gradlePluginPortal()
-	}
+    repositories {
+        maven {
+            name = 'GTNH Maven'
+            url = 'https://nexus.gtnewhorizons.com/repository/public/'
+            content {
+                includeGroupByRegex 'com\\.gtnewhorizons.*'
+            }
+        }
+        gradlePluginPortal()
+        mavenCentral()
+    }
 }
 
-rootProject.name = "BBS mod"
+plugins {
+    id 'org.gradle.toolchains.foojay-resolver-convention' version '1.0.0'
+}
+
+rootProject.name = 'BBS mod'

@@ -1,14 +1,14 @@
 package mchorse.bbs_mod.utils.keyframes.factories;
 
-import com.mojang.logging.LogUtils;
-import org.slf4j.Logger;
+import org.apache.logging.log4j.LogManager;
+import org.apache.logging.log4j.Logger;
 
 import java.util.HashMap;
 import java.util.Map;
 
 public class KeyframeFactories
 {
-    public static final Logger LOGGER = LogUtils.getLogger();
+    public static final Logger LOGGER = LogManager.getLogger("BBS");
     public static final Map<String, IKeyframeFactory> FACTORIES = new HashMap<>();
 
     public static final ColorKeyframeFactory COLOR = new ColorKeyframeFactory();

@@ -25,7 +25,7 @@ import mchorse.bbs_mod.utils.clips.Clips;
 import mchorse.bbs_mod.utils.keyframes.AnimationEvaluator;
 import mchorse.bbs_mod.utils.keyframes.Keyframe;
 import mchorse.bbs_mod.utils.keyframes.KeyframeChannel;
-import net.minecraft.entity.LivingEntity;
+import net.minecraft.entity.EntityLivingBase;
 
 import java.util.ArrayList;
 import java.util.Arrays;
@@ -201,7 +201,7 @@ public class Replay extends ValueGroup
         this.layers.apply(form, tick, this.animation);
     }
 
-    public void applyActions(LivingEntity actor, SuperFakePlayer fakePlayer, Film film, int tick)
+    public void applyActions(EntityLivingBase actor, SuperFakePlayer fakePlayer, Film film, int tick)
     {
         if (!this.isEnabled(tick))
         {

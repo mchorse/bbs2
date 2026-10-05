@@ -1,50 +1,45 @@
 package mchorse.bbs_mod.utils.keyframes.factories;
 
-import com.mojang.datafixers.util.Pair;
-import com.mojang.serialization.DataResult;
 import mchorse.bbs_mod.data.DataStorageUtils;
 import mchorse.bbs_mod.data.types.BaseType;
 import mchorse.bbs_mod.utils.interps.IInterp;
-import net.minecraft.block.BlockState;
-import net.minecraft.block.Blocks;
-import net.minecraft.nbt.NbtElement;
-import net.minecraft.nbt.NbtOps;
+import net.minecraft.block.state.IBlockState;
+import net.minecraft.init.Blocks;
+import net.minecraft.nbt.NBTBase;
+import net.minecraft.nbt.NBTTagCompound;
+import net.minecraft.nbt.NBTUtil;
 
-import java.util.Optional;
 
-public class BlockStateKeyframeFactory implements IKeyframeFactory<BlockState>
+public class BlockStateKeyframeFactory implements IKeyframeFactory<IBlockState>
 {
     @Override
-    public BlockState fromData(BaseType data)
+    public IBlockState fromData(BaseType data)
     {
-        DataResult<Pair<BlockState, NbtElement>> decode = BlockState.CODEC.decode(NbtOps.INSTANCE, DataStorageUtils.toNbt(data));
-        Optional<Pair<BlockState, NbtElement>> result = decode.result();
+        NBTBase tag = DataStorageUtils.toNbt(data);
 
-        return result.map(Pair::getFirst).orElse(null);
+        return tag instanceof NBTTagCompound ? NBTUtil.readBlockState((NBTTagCompound) tag) : Blocks.AIR.getDefaultState();
     }
 
     @Override
-    public BaseType toData(BlockState value)
+    public BaseType toData(IBlockState value)
     {
-        Optional<NbtElement> result = BlockState.CODEC.encodeStart(NbtOps.INSTANCE, value).result();
-
-        return result.map(DataStorageUtils::fromNbt).orElse(null);
+        return DataStorageUtils.fromNbt(NBTUtil.writeBlockState(new NBTTagCompound(), value));
     }
 
     @Override
-    public BlockState createEmpty()
+    public IBlockState createEmpty()
     {
         return Blocks.AIR.getDefaultState();
     }
 
     @Override
-    public BlockState copy(BlockState value)
+    public IBlockState copy(IBlockState value)
     {
         return value;
     }
 
     @Override
-    public BlockState interpolate(BlockState preA, BlockState a, BlockState b, BlockState postB, IInterp interpolation, float x)
+    public IBlockState interpolate(IBlockState preA, IBlockState a, IBlockState b, IBlockState postB, IInterp interpolation, float x)
     {
         return a;
     }

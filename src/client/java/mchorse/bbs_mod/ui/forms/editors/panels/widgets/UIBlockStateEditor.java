@@ -11,28 +11,28 @@ import mchorse.bbs_mod.ui.utils.UIConstants;
 import mchorse.bbs_mod.ui.utils.UIUtils;
 import mchorse.bbs_mod.ui.utils.icons.Icons;
 import mchorse.bbs_mod.utils.colors.Colors;
-import net.minecraft.block.BlockState;
-import net.minecraft.block.Blocks;
+import net.minecraft.block.state.IBlockState;
+import net.minecraft.init.Blocks;
 import net.minecraft.item.Item;
 import net.minecraft.item.ItemStack;
-import net.minecraft.item.Items;
+import net.minecraft.init.Items;
 
 import java.util.function.Consumer;
 
 public class UIBlockStateEditor extends UIElement
 {
-    private final Consumer<BlockState> callback;
-    private BlockState blockState;
+    private final Consumer<IBlockState> callback;
+    private IBlockState blockState;
     private boolean opened;
 
-    public UIBlockStateEditor(Consumer<BlockState> callback)
+    public UIBlockStateEditor(Consumer<IBlockState> callback)
     {
         this.callback = callback;
         this.blockState = Blocks.AIR.getDefaultState();
 
         this.context((menu) ->
         {
-            Item item = this.blockState.getBlock().asItem();
+            Item item = Item.getItemFromBlock(this.blockState.getBlock());
 
             if (item != Items.AIR)
             {
@@ -65,7 +65,7 @@ public class UIBlockStateEditor extends UIElement
         return super.subMouseClicked(context);
     }
 
-    public void setBlockState(BlockState blockState)
+    public void setBlockState(IBlockState blockState)
     {
         this.blockState = blockState == null ? Blocks.AIR.getDefaultState() : blockState;
     }
@@ -76,7 +76,7 @@ public class UIBlockStateEditor extends UIElement
         return this.opened;
     }
 
-    private void acceptBlockState(BlockState blockState)
+    private void acceptBlockState(IBlockState blockState)
     {
         this.blockState = blockState == null ? Blocks.AIR.getDefaultState() : blockState;
 
@@ -86,14 +86,14 @@ public class UIBlockStateEditor extends UIElement
         }
     }
 
-    public static void renderBlockState(UIContext context, BlockState blockState, int x, int y)
+    public static void renderBlockState(UIContext context, IBlockState blockState, int x, int y)
     {
         if (blockState == null)
         {
             return;
         }
 
-        UIItemStack.renderItemStack(context, new ItemStack(blockState.getBlock().asItem()), x, y);
+        UIItemStack.renderItemStack(context, new ItemStack(Item.getItemFromBlock(blockState.getBlock())), x, y);
     }
 
     @Override

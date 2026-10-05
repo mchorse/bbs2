@@ -2,37 +2,35 @@ package mchorse.bbs_mod.mixin.client;
 
 import mchorse.bbs_mod.BBSModClient;
 import mchorse.bbs_mod.camera.controller.CameraController;
-import net.minecraft.client.render.Camera;
-import net.minecraft.entity.Entity;
-import net.minecraft.world.BlockView;
-import org.joml.Vector3d;
+import mchorse.bbs_mod.client.WorldCamera;
+import net.minecraft.client.renderer.EntityRenderer;
+import net.minecraft.client.renderer.GlStateManager;
 import org.spongepowered.asm.mixin.Mixin;
-import org.spongepowered.asm.mixin.Shadow;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
-@Mixin(Camera.class)
+@Mixin(EntityRenderer.class)
 public abstract class CameraMixin
 {
-    @Shadow protected abstract void setRotation(float yaw, float pitch);
-    @Shadow protected abstract void setPos(double x, double y, double z);
-
-    @Inject(method = "update", at = @At(value = "RETURN"))
-    public void onUpdate(BlockView area, Entity focusedEntity, boolean thirdPerson, boolean inverseView, float tickDelta, CallbackInfo ci)
+    @Inject(method = "orientCamera", at = @At("HEAD"), cancellable = true)
+    private void bbs$orientCamera(float transition, CallbackInfo info)
     {
-        CameraController controller = BBSModClient.getCameraController();
-
-        controller.setup(controller.camera, tickDelta);
-
-        if (controller.getCurrent() != null)
+        if (WorldCamera.isControlled())
         {
-            Vector3d position = controller.getPosition();
-            float yaw = controller.getYaw();
-            float pitch = controller.getPitch();
+            CameraController controller = BBSModClient.getCameraController();
 
-            this.setPos(position.x, position.y, position.z);
-            this.setRotation(yaw, pitch);
+            GlStateManager.rotate(controller.getRoll(), 0F, 0F, 1F);
+            GlStateManager.rotate(controller.getPitch(), 1F, 0F, 0F);
+            GlStateManager.rotate(controller.getYaw() + 180F, 0F, 1F, 0F);
+            WorldCamera.capture(transition);
+            info.cancel();
         }
+    }
+
+    @Inject(method = "orientCamera", at = @At("RETURN"))
+    private void bbs$captureCamera(float transition, CallbackInfo info)
+    {
+        WorldCamera.capture(transition);
     }
 }

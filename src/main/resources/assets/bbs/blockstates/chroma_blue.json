@@ -1,7 +1,7 @@
 {
     "variants": {
-        "": {
-            "model": "bbs:block/chroma_blue"
+        "normal": {
+            "model": "bbs:chroma_blue"
         }
     }
 }

@@ -1,13 +1,12 @@
 package mchorse.bbs_mod.utils.resources;
 
-import mchorse.bbs_mod.utils.FIOUtils;
 import mchorse.bbs_mod.utils.colors.Color;
 import mchorse.bbs_mod.utils.colors.Colors;
 import mchorse.bbs_mod.utils.interps.Lerps;
-import org.lwjgl.stb.STBImage;
-import org.lwjgl.system.MemoryStack;
-import org.lwjgl.system.MemoryUtil;
+import mchorse.bbs_mod.utils.NativeBuffers;
 
+import javax.imageio.ImageIO;
+import java.awt.image.BufferedImage;
 import java.io.IOException;
 import java.io.InputStream;
 import java.nio.ByteBuffer;
@@ -27,59 +26,38 @@ public class Pixels
      */
     public static Pixels fromPNGStream(InputStream stream) throws IOException
     {
-        ByteBuffer image = FIOUtils.readByteBuffer(stream, 8 * 1024);
-        ByteBuffer pixels;
-        int w;
-        int h;
-        int bitsPerPixel;
+        BufferedImage image = ImageIO.read(stream);
 
-        try (MemoryStack stack = MemoryStack.stackPush())
+        if (image == null)
         {
-            IntBuffer width = stack.mallocInt(1);
-            IntBuffer height = stack.mallocInt(1);
-            IntBuffer bits = stack.mallocInt(1);
+            throw new IOException("Unsupported or invalid image");
+        }
 
-            if (!STBImage.stbi_info_from_memory(image, width, height, bits))
+        int width = image.getWidth();
+        int height = image.getHeight();
+        int channels = image.getColorModel().hasAlpha() || image.getColorModel().getNumColorComponents() == 1 ? 4 : 3;
+        ByteBuffer buffer = NativeBuffers.memAlloc(Math.multiplyExact(Math.multiplyExact(width, height), channels));
+
+        for (int y = 0; y < height; y++)
+        {
+            for (int x = 0; x < width; x++)
             {
-                throw new RuntimeException("Failed to read image information: " + STBImage.stbi_failure_reason());
-            }
+                int color = image.getRGB(x, y);
 
-            w = width.get(0);
-            h = height.get(0);
-            bitsPerPixel = bits.get(0);
+                buffer.put((byte) (color >> 16));
+                buffer.put((byte) (color >> 8));
+                buffer.put((byte) color);
 
-            pixels = STBImage.stbi_load_from_memory(image, width, height, bits, 0);
-
-            /* Convert grayscale to RGBA */
-            if (bitsPerPixel <= 2)
-            {
-                ByteBuffer newBuffer = MemoryUtil.memAlloc(w * h * 4);
-
-                pixels.position(0);
-                pixels.limit(pixels.capacity());
-
-                for (int i = 0, c = pixels.limit() / bitsPerPixel; i < c; i++)
+                if (channels == 4)
                 {
-                    byte g = pixels.get();
-                    byte a = bitsPerPixel == 1 ? (byte) 255 : pixels.get();
-
-                    newBuffer.put(g);
-                    newBuffer.put(g);
-                    newBuffer.put(g);
-                    newBuffer.put(a);
+                    buffer.put((byte) (color >> 24));
                 }
-
-                newBuffer.flip();
-                MemoryUtil.memFree(pixels);
-
-                pixels = newBuffer;
-                bitsPerPixel = 4;
             }
         }
 
-        MemoryUtil.memFree(image);
+        buffer.flip();
 
-        return new Pixels(pixels, w, h, bitsPerPixel);
+        return new Pixels(buffer, width, height, channels);
     }
 
     public static Pixels fromIntArray(int width, int height, int[] data)
@@ -101,7 +79,7 @@ public class Pixels
 
     public static Pixels fromSize(int w, int h)
     {
-        ByteBuffer buffer = MemoryUtil.memAlloc(w * h * 4);
+        ByteBuffer buffer = NativeBuffers.memAlloc(w * h * 4);
 
         buffer.position(0);
 
@@ -325,7 +303,7 @@ public class Pixels
         {
             long row = (long) w * 4;
 
-            MemoryUtil.memCopy(MemoryUtil.memAddress(this.buffer, 0) + y * row, MemoryUtil.memAddress(pixels.buffer, 0), h * row);
+            NativeBuffers.memCopy(NativeBuffers.memAddress(this.buffer, 0) + y * row, NativeBuffers.memAddress(pixels.buffer, 0), h * row);
 
             return pixels;
         }
@@ -357,7 +335,7 @@ public class Pixels
 
     public void delete()
     {
-        MemoryUtil.memFree(this.buffer);
+        NativeBuffers.memFree(this.buffer);
 
         this.buffer = null;
     }

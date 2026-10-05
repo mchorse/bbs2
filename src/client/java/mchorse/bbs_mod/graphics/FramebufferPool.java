@@ -1,6 +1,8 @@
 package mchorse.bbs_mod.graphics;
 
-import com.mojang.blaze3d.systems.RenderSystem;
+import org.lwjgl.opengl.GL12;
+
+import mchorse.bbs_mod.graphics.RenderSystem;
 import mchorse.bbs_mod.graphics.texture.Texture;
 import mchorse.bbs_mod.graphics.texture.TextureFilter;
 import mchorse.bbs_mod.graphics.texture.TextureWrap;
@@ -44,8 +46,8 @@ public class FramebufferPool
             texture.setSize(width, height);
             texture.setFilter(TextureFilter.NEAREST);
             texture.setWrap(TextureWrap.CLAMP_TO_EDGE);
-            RenderSystem.texParameter(texture.target, GL30.GL_TEXTURE_BASE_LEVEL, 0);
-            RenderSystem.texParameter(texture.target, GL30.GL_TEXTURE_MAX_LEVEL, 0);
+            RenderSystem.texParameter(texture.target, GL12.GL_TEXTURE_BASE_LEVEL, 0);
+            RenderSystem.texParameter(texture.target, GL12.GL_TEXTURE_MAX_LEVEL, 0);
 
             Renderbuffer depth = new Renderbuffer();
 

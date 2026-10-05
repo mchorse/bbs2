@@ -1,6 +1,6 @@
 package mchorse.bbs_mod.forms.renderers;
 
-import com.mojang.blaze3d.systems.RenderSystem;
+import mchorse.bbs_mod.graphics.RenderSystem;
 import com.mojang.brigadier.StringReader;
 import mchorse.bbs_mod.forms.ITickable;
 import mchorse.bbs_mod.forms.entities.IEntity;
@@ -12,12 +12,9 @@ import mchorse.bbs_mod.ui.framework.UIContext;
 import mchorse.bbs_mod.utils.MathUtils;
 import mchorse.bbs_mod.utils.joml.Matrices;
 import mchorse.bbs_mod.utils.joml.Vectors;
-import net.minecraft.client.MinecraftClient;
-import net.minecraft.client.render.Camera;
-import net.minecraft.particle.ParticleEffect;
-import net.minecraft.particle.ParticleType;
-import net.minecraft.particle.ParticleTypes;
-import net.minecraft.registry.Registries;
+import net.minecraft.client.Minecraft;
+import mchorse.bbs_mod.client.WorldCamera;
+import net.minecraft.util.EnumParticleTypes;
 import net.minecraft.world.World;
 import org.joml.Matrix3f;
 import org.joml.Matrix4f;
@@ -61,7 +58,7 @@ public class VanillaParticleFormRenderer extends FormRenderer<VanillaParticleFor
     {
         super.render3D(context);
 
-        Camera camera = MinecraftClient.getInstance().gameRenderer.getCamera();
+        WorldCamera camera = WorldCamera.get();
         Matrix4f matrix = new Matrix4f(RenderSystem.getInverseViewRotationMatrix());
 
         matrix.mul(context.stack.peek().getPositionMatrix());
@@ -98,18 +95,25 @@ public class VanillaParticleFormRenderer extends FormRenderer<VanillaParticleFor
                 Matrix3f m = Matrices.TEMP_3F;
                 Vector3f v = Vectors.TEMP_3F;
                 ParticleSettings settings = this.form.settings.get();
-                ParticleType type = Registries.PARTICLE_TYPE.get(settings.particle);
-                ParticleEffect effect = ParticleTypes.FLAME;
+                EnumParticleTypes effect = EnumParticleTypes.getByName(settings.particle.getPath());
 
-                try
+                if (effect == null)
                 {
-                    if (type != null)
-                    {
-                        effect = type.getParametersFactory().read(type, new StringReader(" " + settings.arguments));
-                    }
+                    effect = EnumParticleTypes.FLAME;
                 }
-                catch (Exception e)
-                {}
+
+                int[] arguments = new int[effect.getArgumentCount()];
+                String[] values = settings.arguments.trim().split("\\s+");
+
+                for (int i = 0; i < arguments.length && i < values.length; i++)
+                {
+                    try
+                    {
+                        arguments[i] = Integer.parseInt(values[i]);
+                    }
+                    catch (NumberFormatException ignored)
+                    {}
+                }
 
                 for (int i = 0; i < count; i++)
                 {
@@ -139,7 +143,7 @@ public class VanillaParticleFormRenderer extends FormRenderer<VanillaParticleFor
                     double y = this.pos.y + temp3f.y;
                     double z = this.pos.z + temp3f.z;
 
-                    world.addParticle(effect, true, x, y, z, v.x, v.y, v.z);
+                    world.spawnParticle(effect, true, x, y, z, v.x, v.y, v.z, arguments);
                 }
 
                 this.tick = frequency;

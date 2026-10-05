@@ -11,9 +11,8 @@ import mchorse.bbs_mod.ui.film.utils.UICameraUtils;
 import mchorse.bbs_mod.ui.framework.elements.input.UITrackpad;import mchorse.bbs_mod.ui.utils.context.ContextMenuManager;
 import mchorse.bbs_mod.ui.utils.icons.Icons;
 import mchorse.bbs_mod.utils.colors.Colors;
-import net.minecraft.client.MinecraftClient;
-import net.minecraft.util.hit.BlockHitResult;
-import net.minecraft.util.hit.HitResult;
+import net.minecraft.client.Minecraft;
+import net.minecraft.util.math.RayTraceResult;
 import net.minecraft.util.math.BlockPos;
 
 import java.util.LinkedHashMap;
@@ -94,14 +93,14 @@ public abstract class UIActionClip <T extends ActionClip> extends UIClip<T>
 
         menu.action(Icons.BLOCK, UIKeys.ACTIONS_BLOCK_POSITION_FROM_LOOK, () ->
         {
-            MinecraftClient mc = MinecraftClient.getInstance();
-            HitResult result = mc == null ? null : mc.crosshairTarget;
+            Minecraft mc = Minecraft.getMinecraft();
+            RayTraceResult result = mc == null ? null : mc.objectMouseOver;
 
-            if (result instanceof BlockHitResult bhr && result.getType() == HitResult.Type.BLOCK)
+            if (result != null && result.typeOfHit == RayTraceResult.Type.BLOCK)
             {
                 /* The crosshair block is world space; action coordinates are
                  * stored relative to the film's relative coordinates */
-                BlockPos pos = bhr.getBlockPos();
+                BlockPos pos = result.getBlockPos();
                 Film film = this.editor.getFilm();
                 Point relative = film == null ? Point.ZERO : film.relativeCoordinates.get();
 

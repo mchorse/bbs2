@@ -1,0 +1,49 @@
+def optifineJar = providers.gradleProperty('optifineJar').orElse('../twelve/OptiFine_1.12.2_HD_U_G5.jar').map { file(it) }
+def simpleDeobfJar = providers.gradleProperty('simpleDeobfJar').orElse('../twelve/simpledeobf-0.6.jar').map { file(it) }
+def mappedJar = layout.buildDirectory.file('optifine/OptiFine_1.12.2_HD_U_G5-mcp.jar')
+def mappings = tasks.named('generateForgeSrgMappings').flatMap { it.notchToMcp }
+def vanillaClient = providers.provider { tasks.named('downloadVanillaJars').get().outputs.files.files.find { it.name == 'client.jar' } }
+
+configurations {
+    optifineDecompiler
+}
+
+dependencies {
+    optifineDecompiler 'org.vineflower:vineflower:1.10.1'
+}
+
+tasks.register('prepareOptifineReference', JavaExec) {
+    group = 'porting'
+    description = 'Applies OptiFine xdelta patches and maps a local reference jar to MCP names. The jar is not a runtime dependency.'
+    dependsOn tasks.named('generateForgeSrgMappings'), tasks.named('downloadVanillaJars')
+    javaLauncher = javaToolchains.launcherFor { languageVersion = JavaLanguageVersion.of(8) }
+    mainClass = 'com.octarine.simpledeobf.Main'
+    classpath = files(simpleDeobfJar)
+    inputs.file(optifineJar)
+    inputs.file(simpleDeobfJar)
+    inputs.file(mappings)
+    inputs.file(vanillaClient)
+    outputs.file(mappedJar)
+
+    doFirst {
+        File output = mappedJar.get().asFile
+        output.parentFile.mkdirs()
+        args '--input', optifineJar.get().absolutePath, '--output', output.absolutePath, '--mapFile', mappings.get().asFile.absolutePath, '--ref', vanillaClient.get().absolutePath, '--xdeltaPrefix', 'patch/', '--xdeltaPostfix', '.xdelta'
+    }
+}
+
+tasks.register('decompileOptifineReference', JavaExec) {
+    group = 'porting'
+    description = 'Decompiles the OptiFine camera and shader classes for compatibility work.'
+    dependsOn tasks.named('prepareOptifineReference')
+    javaLauncher = javaToolchains.launcherFor { languageVersion = JavaLanguageVersion.of(17) }
+    mainClass = 'org.jetbrains.java.decompiler.main.decompiler.ConsoleDecompiler'
+    classpath = configurations.optifineDecompiler
+    inputs.file(mappedJar)
+    def sources = layout.buildDirectory.dir('optifine/sources')
+    outputs.dir(sources)
+
+    doFirst {
+        args '--silent', '--folder', '--only=net/minecraft/client/renderer/EntityRenderer', '--only=net/minecraft/client/renderer/ActiveRenderInfo', '--only=net/optifine/shaders/Shaders', '--only=net/optifine/shaders/ShadersRender', '--only=net/optifine/shaders/SVertexBuilder', mappedJar.get().asFile.absolutePath, sources.get().asFile.absolutePath
+    }
+}

@@ -1,140 +1,156 @@
+import groovy.json.JsonSlurper
+
 plugins {
-	id 'fabric-loom' version '1.15-SNAPSHOT'
-	id 'maven-publish'
+    id 'java-library'
+    id 'idea'
+    id 'maven-publish'
+    id 'com.gtnewhorizons.retrofuturagradle' version '2.0.6'
 }
 
-version = project.mod_version + "-" + minecraft_version
+apply from: 'gradle/optifine.gradle'
+
+version = "${project.mod_version}-${project.minecraft_version}"
 group = project.maven_group
 
-/* Current git commit (short hash), embedded into fabric.mod.json for display in the UI */
-def getGitCommit() {
-	try {
-		def process = 'git rev-parse --short HEAD'.execute(null, rootDir)
-
-		process.waitFor()
-
-		if (process.exitValue() != 0) {
-			return 'unknown'
-		}
-
-		return process.text.trim()
-	} catch (Exception e) {
-		return 'unknown'
-	}
-}
-
-def gitCommit = getGitCommit()
-
 base {
-	archivesName = project.archives_base_name
-}
-
-repositories {
-	// Add repositories to retrieve artifacts from in here.
-	// You should only use this when depending on other mods because
-	// Loom adds the essential maven repositories to download Minecraft and libraries from automatically.
-	// See https://docs.gradle.org/current/userguide/declaring_repositories.html
-	// for more information about repositories.
-	exclusiveContent {
-		forRepository {
-			maven {
-				name = "Modrinth"
-				url = "https://api.modrinth.com/maven"
-			}
-		}
-		filter {
-			includeGroup "maven.modrinth"
-		}
-	}
-
-	maven {
-		name = "Gegy"
-		url = "https://maven.gegy.dev/"
-	}
-}
-
-loom {
-    splitEnvironmentSourceSets()
-
-	mods {
-		"bbs" {
-			sourceSet sourceSets.main
-		}
-	}
-
-	accessWidenerPath.set(getRootProject().file("src/main/resources/bbs.accesswidener"))
-}
-
-dependencies {
-	// To change the versions see the gradle.properties file
-	minecraft "com.mojang:minecraft:${project.minecraft_version}"
-	mappings "net.fabricmc:yarn:${project.yarn_mappings}:v2"
-	modImplementation "net.fabricmc:fabric-loader:${project.loader_version}"
-
-	// Fabric API. This is technically optional, but you probably want it anyway.
-	modImplementation "net.fabricmc.fabric-api:fabric-api:${project.fabric_version}"
-	
-	// Uncomment the following line to enable the deprecated Fabric API modules. 
-	// These are included in the Fabric API production distribution and allow you to update your mod to the latest modules at a later more convenient time.
-
-	// modImplementation "net.fabricmc.fabric-api:fabric-api-deprecated:${project.fabric_version}"
-	modImplementation "maven.modrinth:sodium:mc1.20.4-0.5.8"
-	modImplementation "maven.modrinth:iris:1.7.2+1.20.4"
-	modCompileOnly "maven.modrinth:distanthorizons:2.1.0-a-1.20.4"
-	modCompileOnly "maven.modrinth:indium:1.0.31+mc1.20.4"
-
-	modImplementation "org.anarres:jcpp:1.4.14"
-	modImplementation "io.github.douira:glsl-transformer:2.0.0-pre13"
-
-	// Used on Windows to natively watch the whole assets folder tree through a single
-	// recursive directory handle, instead of one WatchService handle per sub-folder
-	// (the latter is what makes Windows refuse to delete watched folders).
-	implementation "net.java.dev.jna:jna:${project.jna_version}"
-	include "net.java.dev.jna:jna:${project.jna_version}"
-}
-
-processResources {
-	inputs.property "version", project.version
-	inputs.property "git_commit", gitCommit
-
-	filesMatching("fabric.mod.json") {
-		expand "version": project.version, "git_commit": gitCommit
-	}
-}
-
-tasks.withType(JavaCompile).configureEach {
-	it.options.release = 17
+    archivesName = project.archives_base_name
 }
 
 java {
-	// Loom will automatically attach sourcesJar to a RemapSourcesJar task and to the "build" task
-	// if it is present.
-	// If you remove this line, sources will not be generated.
-	withSourcesJar()
-
-	sourceCompatibility = JavaVersion.VERSION_17
-	targetCompatibility = JavaVersion.VERSION_17
+    toolchain.languageVersion = JavaLanguageVersion.of(8)
+    withSourcesJar()
 }
 
-jar {
-	from("LICENSE.md") {
-		rename { "LICENSE_${project.base.archivesName.get()}" }
-	}
+minecraft {
+    mcVersion = project.minecraft_version
+    mcpMappingChannel = 'stable'
+    mcpMappingVersion = project.mcp_mappings
+    username = 'McHorse'
+    injectedTags.put('VERSION', project.version.toString())
+    injectedTags.put('GIT_COMMIT', providers.exec { commandLine 'git', 'rev-parse', '--short', 'HEAD' }.standardOutput.asText.get().trim())
 }
 
-// configure the maven publication
+tasks.named('injectTags') {
+    outputClassName = 'mchorse.bbs_mod.BBSBuild'
+}
+
+sourceSets {
+    main {
+        java.srcDirs = ['src/main/java', 'src/client/java']
+        resources.srcDirs = ['src/main/resources', 'src/client/resources', layout.buildDirectory.dir('generated/legacy-resources')]
+        resources.exclude 'fabric.mod.json', 'bbs.accesswidener'
+        resources.exclude 'assets/bbs/lang/*.json'
+    }
+}
+
+repositories {
+    mavenCentral()
+    maven { url = 'https://maven.cleanroommc.com/' }
+    maven { url = 'https://libraries.minecraft.net/' }
+    maven { url = 'https://repo.spongepowered.org/repository/maven-public/' }
+}
+
+configurations {
+    embedded
+    implementation.extendsFrom embedded
+}
+
+dependencies {
+    embedded "org.joml:joml:${project.joml_version}"
+    embedded "net.java.dev.jna:jna:${project.jna_version}"
+    embedded 'com.mojang:brigadier:1.3.11'
+    def mixin = 'zone.rong:mixinbooter:11.14'
+    implementation(mixin) { transitive = false }
+    annotationProcessor mixin
+    modUtils.enableMixins(mixin, 'bbs.mixins.refmap.json')
+    compileOnly 'com.github.bsideup.jabel:jabel-javac-plugin:1.0.0'
+    annotationProcessor 'com.github.bsideup.jabel:jabel-javac-plugin:1.0.0'
+}
+
+tasks.withType(JavaCompile).configureEach {
+    options.encoding = 'UTF-8'
+}
+
+tasks.named('compileJava', JavaCompile) {
+    javaCompiler = javaToolchains.compilerFor { languageVersion = JavaLanguageVersion.of(17) }
+    options.release = 8
+    options.fork = true
+    options.forkOptions.executable = javaCompiler.get().executablePath.asFile.absolutePath
+    options.forkOptions.memoryMaximumSize = '2G'
+    options.compilerArgs += ['-Xmaxerrs', '10000']
+}
+
+tasks.register('generateLegacyLanguages') {
+    def languages = fileTree('src/main/resources/assets/bbs/lang') { include '*.json' }
+    def output = layout.buildDirectory.dir('generated/legacy-resources/assets/bbs/lang')
+
+    inputs.files(languages)
+    outputs.dir(output)
+
+    doLast {
+        File directory = output.get().asFile
+        directory.mkdirs()
+
+        languages.each { File language ->
+            Map translations = new JsonSlurper().parse(language, 'UTF-8')
+            List<String> lines = ['#PARSE_ESCAPES']
+
+            translations.each { String key, String value ->
+                if (key.startsWith('block.')) {
+                    key = 'tile.' + key.substring(6) + '.name'
+                } else if (key.startsWith('item.')) {
+                    key += '.name'
+                }
+
+                String escaped = value.replace('\\', '\\\\').replace('\r', '\\r').replace('\n', '\\n')
+                lines.add(key + '=' + escaped)
+            }
+
+            new File(directory, language.name.replace('.json', '.lang')).setText(lines.join('\n') + '\n', 'UTF-8')
+        }
+    }
+}
+
+tasks.named('processResources') {
+    dependsOn tasks.named('generateLegacyLanguages')
+    inputs.property 'version', project.version
+    inputs.property 'minecraft_version', project.minecraft_version
+
+    filesMatching('mcmod.info') {
+        expand 'version': project.version, 'minecraft_version': project.minecraft_version
+    }
+}
+
+tasks.named('sourcesJar') {
+    dependsOn tasks.named('generateLegacyLanguages')
+}
+
+tasks.named('jar') {
+    /* Manifest-only mixin loading makes MixinBooter 11.14 hide the development jar from Forge's classpath scan. */
+    manifest.attributes('FMLCorePlugin': 'mchorse.bbs_mod.core.BBSCorePlugin', 'FMLCorePluginContainsFMLMod': 'true')
+
+    from({ configurations.embedded.collect { zipTree(it) } }) {
+        exclude 'META-INF/MANIFEST.MF', 'META-INF/*.SF', 'META-INF/*.RSA', 'META-INF/*.DSA', 'module-info.class', 'META-INF/versions/**'
+    }
+
+    from('LICENSE.md') {
+        rename { 'LICENSE_bbs' }
+    }
+
+    duplicatesStrategy = DuplicatesStrategy.EXCLUDE
+}
+
+idea {
+    module {
+        downloadSources = true
+        inheritOutputDirs = true
+    }
+}
+
 publishing {
-	publications {
-		mavenJava(MavenPublication) {
-			from components.java
-		}
-	}
-
-	// See https://docs.gradle.org/current/userguide/publishing_maven.html for information on how to set up publishing.
-	repositories {
-		// Add repositories to publish to here.
-		// Notice: This block does NOT have the same function as the block in the top level.
-		// The repositories here will be used for publishing your artifact, not for
-		// retrieving dependencies.
-	}
+    publications {
+        mavenJava(MavenPublication) {
+            from components.java
+        }
+    }
 }

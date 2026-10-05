@@ -1,8 +1,8 @@
 package mchorse.bbs_mod.utils;
 
-import net.minecraft.client.MinecraftClient;
-import net.minecraft.client.util.Window;
-import org.lwjgl.glfw.GLFW;
+import net.minecraft.client.Minecraft;
+import mchorse.bbs_mod.graphics.window.GameWindow;
+import org.lwjgl.opengl.Display;
 
 public class WorldExportWindowSession
 {
@@ -11,7 +11,7 @@ public class WorldExportWindowSession
 
     public void begin(int width, int height)
     {
-        Window window = MinecraftClient.getInstance().getWindow();
+        GameWindow window = GameWindow.get();
         long handle = window.getHandle();
 
         if (this.snapshot == null)
@@ -27,7 +27,7 @@ public class WorldExportWindowSession
 
         if (this.snapshot.maximized)
         {
-            GLFW.glfwRestoreWindow(handle);
+            window.setMaximized(false);
         }
 
         if (window.getWidth() != width || window.getHeight() != height)
@@ -49,7 +49,7 @@ public class WorldExportWindowSession
             return;
         }
 
-        Window window = MinecraftClient.getInstance().getWindow();
+        GameWindow window = GameWindow.get();
         long handle = window.getHandle();
 
         if (!this.snapshot.fullscreen && this.changed)
@@ -66,7 +66,7 @@ public class WorldExportWindowSession
 
             if (this.snapshot.maximized)
             {
-                GLFW.glfwMaximizeWindow(handle);
+                window.setMaximized(true);
             }
         }
 
@@ -85,7 +85,7 @@ public class WorldExportWindowSession
 
         if (position.x != this.snapshot.x || position.y != this.snapshot.y)
         {
-            GLFW.glfwSetWindowPos(handle, this.snapshot.x, this.snapshot.y);
+            Display.setLocation(this.snapshot.x, this.snapshot.y);
         }
     }
 
@@ -108,11 +108,11 @@ public class WorldExportWindowSession
             this.fullscreen = fullscreen;
         }
 
-        private static WindowSnapshot capture(Window window, long handle)
+        private static WindowSnapshot capture(GameWindow window, long handle)
         {
             Position position = Position.capture(handle);
-            boolean maximized = GLFW.glfwGetWindowAttrib(handle, GLFW.GLFW_MAXIMIZED) == GLFW.GLFW_TRUE;
-            boolean fullscreen = GLFW.glfwGetWindowMonitor(handle) != 0L;
+            boolean maximized = window.isMaximized();
+            boolean fullscreen = Display.isFullscreen();
 
             return new WindowSnapshot(window.getWidth(), window.getHeight(), position.x, position.y, maximized, fullscreen);
         }
@@ -131,12 +131,7 @@ public class WorldExportWindowSession
 
         private static Position capture(long handle)
         {
-            int[] x = new int[1];
-            int[] y = new int[1];
-
-            GLFW.glfwGetWindowPos(handle, x, y);
-
-            return new Position(x[0], y[0]);
+            return new Position(Display.getX(), Display.getY());
         }
     }
 }

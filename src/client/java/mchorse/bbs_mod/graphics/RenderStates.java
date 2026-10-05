@@ -1,22 +1,70 @@
 package mchorse.bbs_mod.graphics;
 
-import com.mojang.blaze3d.platform.GlConst;
-import com.mojang.blaze3d.platform.GlStateManager;
-import com.mojang.blaze3d.systems.RenderSystem;
-import net.minecraft.client.MinecraftClient;
+import mchorse.bbs_mod.utils.NativeBuffers;
+import mchorse.bbs_mod.utils.NativeBufferStack;
+import org.lwjgl.opengl.GL15;
+import org.lwjgl.BufferUtils;
+import net.minecraft.client.Minecraft;
 import org.lwjgl.opengl.GL11;
+import org.lwjgl.opengl.GL12;
 import org.lwjgl.opengl.GL30;
+
+import java.nio.FloatBuffer;
+import java.nio.IntBuffer;
 
 public class RenderStates
 {
+    public static void upload(int target, float[] values, int usage)
+    {
+        try (NativeBufferStack stack = NativeBufferStack.stackPush())
+        {
+            FloatBuffer buffer = stack.mallocFloat(values.length);
+
+            buffer.put(values);
+            buffer.flip();
+            GL15.glBufferData(target, buffer, usage);
+        }
+    }
+
+    public static void upload(int target, int[] values, int usage)
+    {
+        try (NativeBufferStack stack = NativeBufferStack.stackPush())
+        {
+            IntBuffer buffer = stack.mallocInt(values.length);
+
+            buffer.put(values);
+            buffer.flip();
+            GL15.glBufferData(target, buffer, usage);
+        }
+    }
+
+    public static float[] middleTextureCoordinates(float[] coordinates)
+    {
+        float[] middle = new float[coordinates.length];
+
+        for (int i = 0; i + 5 < coordinates.length; i += 6)
+        {
+            float u = (coordinates[i] + coordinates[i + 2] + coordinates[i + 4]) / 3F;
+            float v = (coordinates[i + 1] + coordinates[i + 3] + coordinates[i + 5]) / 3F;
+
+            for (int vertex = 0; vertex < 3; vertex++)
+            {
+                middle[i + vertex * 2] = u;
+                middle[i + vertex * 2 + 1] = v;
+            }
+        }
+
+        return middle;
+    }
+
     public static void depthAlways()
     {
-        RenderSystem.depthFunc(GlConst.GL_ALWAYS);
+        RenderSystem.depthFunc(GL11.GL_ALWAYS);
     }
 
     public static void depthLequal()
     {
-        RenderSystem.depthFunc(GlConst.GL_LEQUAL);
+        RenderSystem.depthFunc(GL11.GL_LEQUAL);
     }
 
     public static void depthLess()
@@ -26,41 +74,68 @@ public class RenderStates
 
     public static void clearColor()
     {
-        RenderSystem.clear(GlConst.GL_COLOR_BUFFER_BIT, MinecraftClient.IS_SYSTEM_MAC);
+        RenderSystem.clear(GL11.GL_COLOR_BUFFER_BIT, Minecraft.IS_RUNNING_ON_MAC);
     }
 
     public static void clearDepth()
     {
-        RenderSystem.clear(GlConst.GL_DEPTH_BUFFER_BIT, MinecraftClient.IS_SYSTEM_MAC);
+        RenderSystem.clear(GL11.GL_DEPTH_BUFFER_BIT, Minecraft.IS_RUNNING_ON_MAC);
     }
 
     public static void clearColorDepth()
     {
-        RenderSystem.clear(GlConst.GL_COLOR_BUFFER_BIT | GlConst.GL_DEPTH_BUFFER_BIT, MinecraftClient.IS_SYSTEM_MAC);
+        RenderSystem.clear(GL11.GL_COLOR_BUFFER_BIT | GL11.GL_DEPTH_BUFFER_BIT, Minecraft.IS_RUNNING_ON_MAC);
     }
 
     public static int getReadFramebufferBinding()
     {
-        return GlStateManager._getInteger(GL30.GL_READ_FRAMEBUFFER_BINDING);
+        return GL11.glGetInteger(GL30.GL_READ_FRAMEBUFFER_BINDING);
     }
 
     public static void bindReadFramebuffer(int fbo)
     {
-        GlStateManager._glBindFramebuffer(GlConst.GL_READ_FRAMEBUFFER, fbo);
+        GL30.glBindFramebuffer(GL30.GL_READ_FRAMEBUFFER, fbo);
     }
 
     public static void bindDrawFramebuffer(int fbo)
     {
-        GlStateManager._glBindFramebuffer(GlConst.GL_DRAW_FRAMEBUFFER, fbo);
+        GL30.glBindFramebuffer(GL30.GL_DRAW_FRAMEBUFFER, fbo);
     }
 
     public static void readPixels(int x, int y, int width, int height, int format, int type, long address)
     {
-        GlStateManager._readPixels(x, y, width, height, format, type, address);
+        GL11.glReadPixels(x, y, width, height, format, type, NativeBuffers.memByteBuffer(address, pixelBytes(width, height, format, type)));
     }
 
     public static void getTexImage(int format, int type, long address)
     {
-        GlStateManager._getTexImage(GlConst.GL_TEXTURE_2D, 0, format, type, address);
+        int width = GL11.glGetTexLevelParameteri(GL11.GL_TEXTURE_2D, 0, GL11.GL_TEXTURE_WIDTH);
+        int height = GL11.glGetTexLevelParameteri(GL11.GL_TEXTURE_2D, 0, GL11.GL_TEXTURE_HEIGHT);
+
+        GL11.glGetTexImage(GL11.GL_TEXTURE_2D, 0, format, type, NativeBuffers.memByteBuffer(address, pixelBytes(width, height, format, type)));
+    }
+
+    private static int pixelBytes(int width, int height, int format, int type)
+    {
+        int channels = format == GL11.GL_RGBA || format == GL12.GL_BGRA ? 4 : format == GL11.GL_RGB ? 3 : 1;
+        int bytes = type == GL11.GL_FLOAT || type == GL11.GL_UNSIGNED_INT ? 4 : type == GL11.GL_UNSIGNED_SHORT ? 2 : 1;
+
+        return Math.multiplyExact(Math.multiplyExact(width, height), channels * bytes);
+    }
+
+    public static void getIntegers(int parameter, int[] values)
+    {
+        IntBuffer buffer = BufferUtils.createIntBuffer(Math.max(16, values.length));
+
+        GL11.glGetInteger(parameter, buffer);
+        buffer.get(values);
+    }
+
+    public static void getFloats(int parameter, float[] values)
+    {
+        FloatBuffer buffer = BufferUtils.createFloatBuffer(Math.max(16, values.length));
+
+        GL11.glGetFloat(parameter, buffer);
+        buffer.get(values);
     }
 }

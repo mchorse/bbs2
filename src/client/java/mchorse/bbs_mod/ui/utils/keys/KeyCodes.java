@@ -2,7 +2,7 @@ package mchorse.bbs_mod.ui.utils.keys;
 
 import mchorse.bbs_mod.BBSSettings;
 import mchorse.bbs_mod.utils.OS;
-import org.lwjgl.glfw.GLFW;
+import mchorse.bbs_mod.graphics.window.Input;
 
 import java.util.HashMap;
 import java.util.Map;
@@ -140,7 +140,7 @@ public class KeyCodes
             case 347: return "R." + (OS.CURRENT == OS.MACOS ? "Cmd" : "Win");
         }
 
-        String name = GLFW.glfwGetKeyName(keyCode, 0);
+        String name = Input.getKeyName(keyCode);
 
         if (keyCode >= 320 && keyCode <= 336)
         {

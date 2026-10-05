@@ -243,7 +243,7 @@ public class MathBuilder
                 }
 
                 /* Push buffer and operator */
-                if (!buffer.isEmpty())
+                if (buffer.length() != 0)
                 {
                     symbols.add(buffer.toString());
                     buffer = new StringBuilder();
@@ -262,7 +262,7 @@ public class MathBuilder
             else if (s.equals("("))
             {
                 /* Push a list of symbols */
-                if (!buffer.isEmpty())
+                if (buffer.length() != 0)
                 {
                     symbols.add(buffer.toString());
                     buffer = new StringBuilder();

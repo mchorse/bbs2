@@ -1,0 +1,20 @@
+{
+    "vertex": "legacy_picker",
+    "fragment": "legacy_picker",
+    "attributes": [],
+    "samplers": [
+        {
+            "name": "Sampler0"
+        }
+    ],
+    "uniforms": [
+        {
+            "name": "Target",
+            "type": "int",
+            "count": 1,
+            "values": [
+                0
+            ]
+        }
+    ]
+}

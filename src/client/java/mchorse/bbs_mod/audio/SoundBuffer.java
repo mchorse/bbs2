@@ -2,7 +2,7 @@ package mchorse.bbs_mod.audio;
 
 import mchorse.bbs_mod.resources.Link;
 import org.lwjgl.openal.AL10;
-import org.lwjgl.system.MemoryUtil;
+import mchorse.bbs_mod.utils.NativeBuffers;
 
 import java.nio.ByteBuffer;
 
@@ -18,14 +18,14 @@ public class SoundBuffer
         this.id = id;
 
         this.buffer = AL10.alGenBuffers();
-        ByteBuffer buffer = MemoryUtil.memAlloc(wave.data.length);
+        ByteBuffer buffer = NativeBuffers.memAlloc(wave.data.length);
 
         buffer.put(wave.data);
         buffer.flip();
 
         AL10.alBufferData(this.buffer, wave.getALFormat(), buffer, wave.sampleRate);
 
-        MemoryUtil.memFree(buffer);
+        NativeBuffers.memFree(buffer);
 
         this.duration = wave.getDuration();
         this.waveform = waveform;

@@ -1,13 +1,45 @@
 package mchorse.bbs_mod.utils;
 
 import java.util.Collection;
+import java.util.ArrayList;
+import java.util.Collections;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Set;
 
 public class CollectionUtils
 {
+    @SafeVarargs
+    public static <T> List<T> immutableList(T... values)
+    {
+        List<T> list = new ArrayList<>(values.length);
+
+        for (T value : values)
+        {
+            list.add(Objects.requireNonNull(value));
+        }
+
+        return Collections.unmodifiableList(list);
+    }
+
+    @SafeVarargs
+    public static <T> Set<T> immutableSet(T... values)
+    {
+        Set<T> set = new HashSet<>();
+
+        for (T value : values)
+        {
+            if (!set.add(Objects.requireNonNull(value)))
+            {
+                throw new IllegalArgumentException("Duplicate element: " + value);
+            }
+        }
+
+        return Collections.unmodifiableSet(set);
+    }
+
     public static <T> Set<T> setOf(T... values)
     {
         Set<T> set = new HashSet<>();

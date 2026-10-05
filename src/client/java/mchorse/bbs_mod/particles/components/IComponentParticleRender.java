@@ -2,8 +2,8 @@ package mchorse.bbs_mod.particles.components;
 
 import mchorse.bbs_mod.particles.emitter.Particle;
 import mchorse.bbs_mod.particles.emitter.ParticleEmitter;
-import net.minecraft.client.render.BufferBuilder;
-import net.minecraft.client.render.VertexFormat;
+import mchorse.bbs_mod.graphics.vertex.BufferBuilder;
+import mchorse.bbs_mod.graphics.vertex.VertexFormat;
 import org.joml.Matrix4f;
 
 public interface IComponentParticleRender extends IComponentBase

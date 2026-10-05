@@ -3,41 +3,34 @@ package mchorse.bbs_mod.utils;
 import mchorse.bbs_mod.BBSModClient;
 import mchorse.bbs_mod.BBSSettings;
 import mchorse.bbs_mod.client.BBSRendering;
-import mchorse.bbs_mod.mixin.client.ChunkRenderingDataPreparerAccessor;
-import mchorse.bbs_mod.mixin.client.ClientWorldAccessor;
+import mchorse.bbs_mod.client.WorldCamera;
+import mchorse.bbs_mod.mixin.client.GameRendererInvoker;
+import mchorse.bbs_mod.mixin.client.RenderChunkInfoAccessor;
 import mchorse.bbs_mod.mixin.client.WorldRendererAccessor;
-import net.minecraft.client.MinecraftClient;
-import net.minecraft.client.render.Camera;
-import net.minecraft.client.render.Frustum;
-import net.minecraft.client.render.WorldRenderer;
-import net.minecraft.client.render.chunk.ChunkBuilder;
-import net.minecraft.client.render.chunk.ChunkRendererRegionBuilder;
-import net.minecraft.client.world.ClientWorld;
-import net.minecraft.network.packet.s2c.play.ChunkDataS2CPacket;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.renderer.RenderGlobal;
+import net.minecraft.client.renderer.chunk.ChunkRenderDispatcher;
+import net.minecraft.client.renderer.chunk.RenderChunk;
+import net.minecraft.client.renderer.culling.Frustum;
+import net.minecraft.entity.Entity;
+import net.minecraft.entity.player.EntityPlayerMP;
+import net.minecraft.network.play.server.SPacketChunkData;
 import net.minecraft.server.MinecraftServer;
-import net.minecraft.server.network.ServerPlayerEntity;
-import net.minecraft.server.world.ServerWorld;
-import net.minecraft.util.math.ChunkPos;
-import net.minecraft.util.math.ChunkSectionPos;
-import net.minecraft.world.chunk.ChunkStatus;
-import net.minecraft.world.chunk.WorldChunk;
-import net.minecraft.world.chunk.light.LightingProvider;
-
-import java.util.Deque;
-import java.util.concurrent.Future;
-import java.util.concurrent.TimeUnit;
+import net.minecraft.util.math.MathHelper;
+import net.minecraft.world.WorldServer;
+import net.minecraft.world.chunk.Chunk;
 import java.util.concurrent.locks.LockSupport;
 
 public class ChunkRecordingSync
 {
-    private static final int MAX_PASSES = 64;
-    private static final long MAX_BAKE_WAIT_NANOS = 30_000_000_000L;
-    private static final long MAX_SERVER_WAIT_NANOS = 30_000_000_000L;
+    private static final long MAX_WAIT_NANOS = 30_000_000_000L;
     private static final long PARK_NANOS = 500_000L;
 
     public static boolean isSynchronizing()
     {
-        return BBSModClient.getVideoRecorder().isRecording() && BBSSettings.videoWaitChunks.get() && BBSRendering.canRender;
+        VideoRecorder recorder = BBSModClient.getVideoRecorder();
+
+        return recorder != null && recorder.isRecording() && BBSSettings.videoWaitChunks.get() && BBSRendering.canRender;
     }
 
     public static void forceLoadAroundPlayers(MinecraftServer server)
@@ -47,153 +40,91 @@ public class ChunkRecordingSync
             return;
         }
 
-        int viewDistance = server.getPlayerManager().getViewDistance();
+        int distance = server.getPlayerList().getViewDistance();
 
-        for (ServerPlayerEntity player : server.getPlayerManager().getPlayerList())
+        for (EntityPlayerMP player : server.getPlayerList().getPlayers())
         {
-            ServerWorld world = player.getServerWorld();
-            ChunkPos center = player.getChunkPos();
+            WorldServer world = player.getServerWorld();
+            int centerX = MathHelper.floor(player.posX) >> 4;
+            int centerZ = MathHelper.floor(player.posZ) >> 4;
 
-            for (int x = -viewDistance; x <= viewDistance; x++)
+            for (int x = centerX - distance; x <= centerX + distance; x++)
             {
-                for (int z = -viewDistance; z <= viewDistance; z++)
+                for (int z = centerZ - distance; z <= centerZ + distance; z++)
                 {
-                    int chunkX = center.x + x;
-                    int chunkZ = center.z + z;
-                    if (world.getChunk(chunkX, chunkZ, ChunkStatus.FULL, false) != null)
+                    if (world.getChunkProvider().getLoadedChunk(x, z) == null)
                     {
-                        continue;
+                        Chunk chunk = world.getChunkProvider().provideChunk(x, z);
+
+                        player.connection.sendPacket(new SPacketChunkData(chunk, 65535));
                     }
-
-                    WorldChunk chunk = world.getChunk(chunkX, chunkZ);
-
-                    player.networkHandler.sendPacket(new ChunkDataS2CPacket(chunk, world.getLightingProvider(), null, null));
                 }
             }
+
+            world.getPlayerChunkMap().tick();
         }
     }
 
     public static void awaitServerChunks(VideoRecorder recorder)
     {
-        if (!BBSSettings.videoWaitChunks.get())
+        if (!BBSSettings.videoWaitChunks.get() || Minecraft.getMinecraft().getIntegratedServer() == null)
         {
             return;
         }
 
-        long deadline = System.nanoTime() + MAX_SERVER_WAIT_NANOS;
+        long deadline = System.nanoTime() + MAX_WAIT_NANOS;
 
-        while (recorder.serverReadyTicks < recorder.serverTicks && System.nanoTime() < deadline)
+        while (recorder.isRecording() && recorder.serverReadyTicks < recorder.serverTicks && System.nanoTime() < deadline)
         {
             LockSupport.parkNanos(PARK_NANOS);
         }
     }
 
-    public static void forceBakeVisibleChunks(WorldRenderer renderer, Camera camera)
+    public static void forceBakeVisibleChunks(RenderGlobal renderer, WorldCamera camera)
     {
-        MinecraftClient client = MinecraftClient.getInstance();
+        Minecraft client = Minecraft.getMinecraft();
 
-        if (!isSynchronizing() || client.world == null || client.player == null)
+        if (!isSynchronizing() || client.world == null || client.getRenderViewEntity() == null)
         {
             return;
         }
 
-        WorldRendererAccessor worldRenderer = (WorldRendererAccessor) renderer;
-        ChunkRenderingDataPreparerAccessor preparer = (ChunkRenderingDataPreparerAccessor) worldRenderer.bbs$getChunkDataPreparer();
-        ChunkBuilder builder = renderer.getChunkBuilder();
-        Frustum frustum = worldRenderer.bbs$getFrustum();
+        WorldRendererAccessor accessor = (WorldRendererAccessor) renderer;
+        ChunkRenderDispatcher dispatcher = accessor.bbs$getChunkDispatcher();
+        GameRendererInvoker frames = (GameRendererInvoker) client.entityRenderer;
+        Entity view = client.getRenderViewEntity();
+        float transition = client.getRenderPartialTicks();
+        Frustum frustum = new Frustum();
+        long deadline = System.nanoTime() + MAX_WAIT_NANOS;
 
-        if (frustum == null)
+        frustum.setPosition(view.lastTickPosX + (view.posX - view.lastTickPosX) * transition, view.lastTickPosY + (view.posY - view.lastTickPosY) * transition, view.lastTickPosZ + (view.posZ - view.lastTickPosZ) * transition);
+        renderer.setDisplayListEntitiesDirty();
+
+        for (int pass = 0; pass < 64 && System.nanoTime() < deadline; pass++)
         {
-            return;
-        }
+            int frame = frames.bbs$getFrameCount();
 
-        long deadline = System.nanoTime() + MAX_BAKE_WAIT_NANOS;
-        boolean forcedFrustum = worldRenderer.bbs$getCapturedFrustum() != null;
-        boolean spectator = client.player.isSpectator();
+            frames.bbs$setFrameCount(frame + 1);
+            renderer.setupTerrain(view, transition, frustum, frame, true);
 
-        for (int pass = 0; pass < MAX_PASSES && System.nanoTime() < deadline; pass++)
-        {
-            int applied = drainQueuedChunkUpdates(client.world);
-            Future<?> update = preparer.bbs$getFullUpdateFuture();
-            boolean joined = joinFullGraphUpdate(update);
-            int visibleBefore = worldRenderer.bbs$getVisibleChunks().size();
+            for (Object info : accessor.bbs$getVisibleChunks())
+            {
+                RenderChunk chunk = ((RenderChunkInfoAccessor) info).bbs$getChunk();
 
-            worldRenderer.bbs$setupTerrain(camera, frustum, forcedFrustum, spectator);
+                if (chunk.needsUpdate())
+                {
+                    dispatcher.updateChunkNow(chunk);
+                    chunk.clearNeedsUpdate();
+                }
+            }
 
-            int built = buildDirtyVisibleChunks(worldRenderer, builder, client.world);
+            renderer.updateChunks(Math.min(deadline, System.nanoTime() + 250_000_000L));
+            dispatcher.runChunkUploads(Math.min(deadline, System.nanoTime() + 250_000_000L));
 
-            builder.upload();
-
-            boolean graphChanged = joined
-                || preparer.bbs$getFullUpdateFuture() != update
-                || worldRenderer.bbs$getVisibleChunks().size() != visibleBefore;
-
-            if (applied == 0 && built == 0 && !graphChanged)
+            if (renderer.hasNoChunkUpdates())
             {
                 break;
             }
         }
-    }
-
-    private static int drainQueuedChunkUpdates(ClientWorld world)
-    {
-        Deque<Runnable> updates = ((ClientWorldAccessor) world).bbs$getChunkUpdaters();
-        int applied = 0;
-        Runnable update;
-
-        while ((update = updates.poll()) != null)
-        {
-            update.run();
-
-            applied += 1;
-        }
-
-        return applied;
-    }
-
-    private static boolean joinFullGraphUpdate(Future<?> update)
-    {
-        if (update == null || update.isDone())
-        {
-            return false;
-        }
-
-        try
-        {
-            update.get(MAX_BAKE_WAIT_NANOS, TimeUnit.NANOSECONDS);
-        }
-        catch (Exception e)
-        {
-            e.printStackTrace();
-        }
-
-        return true;
-    }
-
-    private static int buildDirtyVisibleChunks(WorldRendererAccessor worldRenderer, ChunkBuilder builder, ClientWorld world)
-    {
-        LightingProvider lightingProvider = world.getLightingProvider();
-        ChunkRendererRegionBuilder regionBuilder = new ChunkRendererRegionBuilder();
-        int built = 0;
-
-        for (ChunkBuilder.BuiltChunk chunk : worldRenderer.bbs$getVisibleChunks())
-        {
-            if (!chunk.needsRebuild() || !chunk.shouldBuild())
-            {
-                continue;
-            }
-
-            if (!lightingProvider.isLightingEnabled(ChunkSectionPos.from(chunk.getOrigin())))
-            {
-                continue;
-            }
-
-            builder.rebuild(chunk, regionBuilder);
-            chunk.cancelRebuild();
-
-            built += 1;
-        }
-
-        return built;
     }
 }

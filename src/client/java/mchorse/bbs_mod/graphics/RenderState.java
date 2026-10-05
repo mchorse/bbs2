@@ -1,8 +1,8 @@
 package mchorse.bbs_mod.graphics;
 
-import com.mojang.blaze3d.platform.GlStateManager;
-import com.mojang.blaze3d.systems.RenderSystem;
-import net.minecraft.client.gl.ShaderProgram;
+import net.minecraft.client.renderer.GlStateManager;
+import mchorse.bbs_mod.graphics.RenderSystem;
+import mchorse.bbs_mod.graphics.shaders.ShaderProgram;
 import org.lwjgl.opengl.GL11;
 import org.lwjgl.opengl.GL13;
 import org.lwjgl.opengl.GL14;
@@ -17,6 +17,8 @@ public class RenderState implements AutoCloseable
     private final int[] scissorBox = new int[4];
     private final int[] colorMask = new int[4];
     private final float[] clearColor = new float[4];
+    private final float[] shaderColor = RenderSystem.getShaderColor().clone();
+    private final float[] legacyColor = RenderSystem.getLegacyColor();
     private final boolean scissor = GL11.glIsEnabled(GL11.GL_SCISSOR_TEST);
     private final boolean depth = GL11.glIsEnabled(GL11.GL_DEPTH_TEST);
     private final boolean cull = GL11.glIsEnabled(GL11.GL_CULL_FACE);
@@ -38,20 +40,24 @@ public class RenderState implements AutoCloseable
     private final int unpackSkipPixels = GL11.glGetInteger(GL11.GL_UNPACK_SKIP_PIXELS);
     private final int unpackSkipRows = GL11.glGetInteger(GL11.GL_UNPACK_SKIP_ROWS);
     private final int[] shaderTextures = new int[12];
-    private final int[] textures = new int[12];
+    private final int[] textures = new int[8];
     private final ShaderProgram shader = RenderSystem.getShader();
     private final int program = GL11.glGetInteger(GL20.GL_CURRENT_PROGRAM);
 
     public RenderState()
     {
-        GL11.glGetIntegerv(GL11.GL_VIEWPORT, this.viewport);
-        GL11.glGetIntegerv(GL11.GL_SCISSOR_BOX, this.scissorBox);
-        GL11.glGetIntegerv(GL11.GL_COLOR_WRITEMASK, this.colorMask);
-        GL11.glGetFloatv(GL11.GL_COLOR_CLEAR_VALUE, this.clearColor);
+        RenderStates.getIntegers(GL11.GL_VIEWPORT, this.viewport);
+        RenderStates.getIntegers(GL11.GL_SCISSOR_BOX, this.scissorBox);
+        RenderStates.getIntegers(GL11.GL_COLOR_WRITEMASK, this.colorMask);
+        RenderStates.getFloats(GL11.GL_COLOR_CLEAR_VALUE, this.clearColor);
+
+        for (int i = 0; i < this.shaderTextures.length; i++)
+        {
+            this.shaderTextures[i] = RenderSystem.getShaderTexture(i);
+        }
 
         for (int i = 0; i < this.textures.length; i++)
         {
-            this.shaderTextures[i] = RenderSystem.getShaderTexture(i);
             RenderSystem.activeTexture(GL13.GL_TEXTURE0 + i);
             this.textures[i] = GL11.glGetInteger(GL11.GL_TEXTURE_BINDING_2D);
         }
@@ -68,12 +74,14 @@ public class RenderState implements AutoCloseable
         RenderSystem.viewport(this.viewport[0], this.viewport[1], this.viewport[2], this.viewport[3]);
         RenderSystem.getModelViewStack().pop();
         RenderSystem.applyModelViewMatrix();
+        RenderSystem.setShaderColor(this.shaderColor[0], this.shaderColor[1], this.shaderColor[2], this.shaderColor[3]);
+        GlStateManager.color(this.legacyColor[0], this.legacyColor[1], this.legacyColor[2], this.legacyColor[3]);
         this.restoreShader();
 
         for (int i = 0; i < this.textures.length; i++)
         {
             RenderSystem.activeTexture(GL13.GL_TEXTURE0 + i);
-            RenderSystem.bindTextureForSetup(this.textures[i]);
+            GlStateManager.bindTexture(this.textures[i]);
         }
 
         RenderSystem.activeTexture(this.activeTexture);
@@ -130,7 +138,7 @@ public class RenderState implements AutoCloseable
         }
         else
         {
-            GlStateManager._glUseProgram(this.program);
+            GL20.glUseProgram(this.program);
         }
     }
 }

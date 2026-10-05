@@ -1,6 +1,6 @@
 package mchorse.bbs_mod.ui.framework;
 
-import com.mojang.blaze3d.systems.RenderSystem;
+import mchorse.bbs_mod.graphics.RenderSystem;
 import mchorse.bbs_mod.ui.Keys;
 import mchorse.bbs_mod.ui.framework.elements.IUIElement;
 import mchorse.bbs_mod.ui.framework.elements.IViewport;
@@ -11,9 +11,9 @@ import mchorse.bbs_mod.graphics.RenderStates;
 import mchorse.bbs_mod.ui.utils.Gizmo;
 import mchorse.bbs_mod.ui.utils.renderers.InputRenderer;
 import mchorse.bbs_mod.utils.colors.Colors;
-import net.fabricmc.fabric.api.client.rendering.v1.WorldRenderContext;
-import net.minecraft.client.MinecraftClient;
-import org.lwjgl.glfw.GLFW;
+import mchorse.bbs_mod.client.WorldRenderContext;
+import net.minecraft.client.Minecraft;
+import mchorse.bbs_mod.graphics.window.Input;
 
 /**
  * Base class for GUI screens using this framework
@@ -188,7 +188,7 @@ public abstract class UIBaseMenu
 
     public boolean handleKey(int key, int scanCode, int action, int mods)
     {
-        if (action == GLFW.GLFW_PRESS)
+        if (action == Input.PRESS)
         {
             inputRenderer.keyPressed(this.context, key);
         }
@@ -202,7 +202,7 @@ public abstract class UIBaseMenu
             return true;
         }
 
-        if (this.context.isPressed(GLFW.GLFW_KEY_ESCAPE))
+        if (this.context.isPressed(Input.KEY_ESCAPE))
         {
             this.closeMenu();
 
@@ -234,7 +234,7 @@ public abstract class UIBaseMenu
      */
     protected void closeMenu()
     {
-        MinecraftClient.getInstance().setScreen(null);
+        Minecraft.getMinecraft().displayGuiScreen(null);
     }
 
     public void closeThisMenu()

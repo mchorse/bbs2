@@ -1,5 +1,8 @@
 package mchorse.bbs_mod.cubic.ik;
 
+import com.github.bsideup.jabel.Desugar;
+import java.util.Objects;
+
 import mchorse.bbs_mod.utils.joml.Matrices;
 import org.joml.Quaternionf;
 import org.joml.Vector3f;
@@ -21,8 +24,35 @@ final class IKSolver
      * local rest direction towards its child (the same vector the renderer uses
      * to reconstruct the bone's local rotation); min/max are euler ZYX degrees.
      */
+    @Desugar
     public record Limit(boolean enabled, Vector3f restDir, float minX, float minY, float minZ, float maxX, float maxY, float maxZ)
-    {}
+    {
+
+        @Override
+        public boolean equals(Object object)
+        {
+            if (this == object)
+            {
+                return true;
+            }
+
+            if (!(object instanceof Limit))
+            {
+                return false;
+            }
+
+            Limit other = (Limit) object;
+
+            return this.enabled == other.enabled
+                && Objects.equals(this.restDir, other.restDir)
+                && Float.compare(this.minX, other.minX) == 0
+                && Float.compare(this.minY, other.minY) == 0
+                && Float.compare(this.minZ, other.minZ) == 0
+                && Float.compare(this.maxX, other.maxX) == 0
+                && Float.compare(this.maxY, other.maxY) == 0
+                && Float.compare(this.maxZ, other.maxZ) == 0;
+        }
+    }
 
     public static List<Vector3f> solve(List<Vector3f> positions, Vector3f target, boolean applyPole, Vector3f polePoint, float poleAngle, float softness, int maxIterations, float tolerance, Limit[] limits, Quaternionf rootParentRotation, Vector3f restHinge)
     {

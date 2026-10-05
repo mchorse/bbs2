@@ -11,9 +11,9 @@ import mchorse.bbs_mod.ui.utils.renderers.TimelineRulerRenderer;
 import mchorse.bbs_mod.utils.colors.Colors;
 import mchorse.bbs_mod.utils.keyframes.Keyframe;
 import mchorse.bbs_mod.utils.keyframes.VirtualKeyframes;
-import net.minecraft.client.render.VertexFormat;
+import mchorse.bbs_mod.graphics.vertex.VertexFormat;
 import org.joml.Matrix4f;
-import org.lwjgl.glfw.GLFW;
+import mchorse.bbs_mod.graphics.window.Input;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -277,7 +277,7 @@ public class VirtualKeyframeHandles
             }
         });
 
-        if (hovered != null || this.isDragging()) context.requestCursor(GLFW.GLFW_HRESIZE_CURSOR);
+        if (hovered != null || this.isDragging()) context.requestCursor(Input.HRESIZE_CURSOR);
 
         if (this.isDragging() && this.moved)
         {

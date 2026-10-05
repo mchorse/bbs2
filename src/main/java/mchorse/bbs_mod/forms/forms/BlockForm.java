@@ -3,8 +3,8 @@ package mchorse.bbs_mod.forms.forms;
 import mchorse.bbs_mod.settings.values.mc.ValueBlockState;
 import mchorse.bbs_mod.settings.values.core.ValueColor;
 import mchorse.bbs_mod.utils.colors.Color;
-import net.minecraft.block.Blocks;
-import net.minecraft.registry.Registries;
+import net.minecraft.init.Blocks;
+import net.minecraft.block.Block;
 
 public class BlockForm extends Form
 {
@@ -20,6 +20,6 @@ public class BlockForm extends Form
     @Override
     protected String getDefaultDisplayName()
     {
-        return Registries.BLOCK.getId(this.blockState.get().getBlock()).toString();
+        return Block.REGISTRY.getNameForObject(this.blockState.get().getBlock()).toString();
     }
 }

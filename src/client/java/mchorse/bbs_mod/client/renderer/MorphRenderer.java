@@ -1,10 +1,11 @@
 package mchorse.bbs_mod.client.renderer;
 
-import com.mojang.blaze3d.systems.RenderSystem;
-import mchorse.bbs_mod.client.BBSRendering;
+import mchorse.bbs_mod.client.WorldCamera;
+import mchorse.bbs_mod.graphics.DepthState;
+import mchorse.bbs_mod.graphics.RenderSystem;
+import mchorse.bbs_mod.graphics.OverlayTexture;
 import mchorse.bbs_mod.forms.FormUtilsClient;
 import mchorse.bbs_mod.forms.forms.Form;
-import mchorse.bbs_mod.forms.forms.MobForm;
 import mchorse.bbs_mod.forms.renderers.FormRenderType;
 import mchorse.bbs_mod.forms.renderers.FormRenderingContext;
 import mchorse.bbs_mod.morphing.Morph;
@@ -15,31 +16,33 @@ import mchorse.bbs_mod.ui.dashboard.panels.UIDashboardPanel;
 import mchorse.bbs_mod.ui.framework.UIBaseMenu;
 import mchorse.bbs_mod.ui.framework.UIScreen;
 import mchorse.bbs_mod.ui.morphing.UIMorphingPanel;
-import net.minecraft.client.MinecraftClient;
-import net.minecraft.client.network.AbstractClientPlayerEntity;
-import net.minecraft.client.render.VertexConsumerProvider;
-import net.minecraft.client.render.entity.LivingEntityRenderer;
-import net.minecraft.client.util.math.MatrixStack;
-import net.minecraft.entity.LivingEntity;
-import net.minecraft.util.math.RotationAxis;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.entity.AbstractClientPlayer;
+import mchorse.bbs_mod.graphics.vertex.VertexConsumerProvider;
+import mchorse.bbs_mod.graphics.MatrixStack;
+import net.minecraft.entity.Entity;
+import net.minecraft.entity.EntityLivingBase;
+import mchorse.bbs_mod.graphics.RotationAxis;
 
 public class MorphRenderer
 {
     public static boolean hidePlayer = false;
 
-    public static boolean renderPlayer(AbstractClientPlayerEntity player, float f, float g, MatrixStack matrixStack, VertexConsumerProvider vertexConsumerProvider, int i)
+    public static boolean shouldHidePlayer(Entity entity)
     {
-        if (hidePlayer)
-        {
-            if (BBSRendering.isIrisShadowPass())
-            {
-                return true;
-            }
+        Minecraft client = Minecraft.getMinecraft();
 
-            if (FormUtilsClient.getCurrentForm() instanceof MobForm form && !form.isPlayer())
-            {
-                return true;
-            }
+        /* The separate camera entity bypasses vanilla's first-person player culling. */
+        return entity != null && entity == client.player
+            && FormUtilsClient.getCurrentForm() == null
+            && (hidePlayer || (WorldCamera.isControlled() && client.gameSettings.thirdPersonView == 0));
+    }
+
+    public static boolean renderPlayer(AbstractClientPlayer player, float f, float g, MatrixStack matrixStack, VertexConsumerProvider vertexConsumerProvider, int i)
+    {
+        if (shouldHidePlayer(player))
+        {
+            return true;
         }
 
         Morph morph = Morph.getMorph(player);
@@ -48,21 +51,24 @@ public class MorphRenderer
         {
             if (canRender())
             {
-                RenderSystem.enableDepthTest();
-
                 float bodyYaw = morph.entity.getRenderBodyYaw(g);
-                int overlay = LivingEntityRenderer.getOverlay(player, 0F);
+                int overlay = OverlayTexture.getUv(0F, player.hurtTime > 0 || player.deathTime > 0);
 
                 matrixStack.push();
-                matrixStack.multiply(RotationAxis.POSITIVE_Y.rotationDegrees(-bodyYaw));
 
-                FormUtilsClient.render(morph.getForm(), new FormRenderingContext()
-                    .set(FormRenderType.ENTITY, morph.entity, matrixStack, i, overlay, g)
-                    .camera(MinecraftClient.getInstance().gameRenderer.getCamera()));
+                try (DepthState depth = new DepthState())
+                {
+                    RenderSystem.enableDepthTest();
+                    matrixStack.multiply(RotationAxis.POSITIVE_Y.rotationDegrees(-bodyYaw));
 
-                matrixStack.pop();
-
-                RenderSystem.disableDepthTest();
+                    FormUtilsClient.render(morph.getForm(), new FormRenderingContext()
+                        .set(FormRenderType.ENTITY, morph.entity, matrixStack, i, overlay, g)
+                        .camera(WorldCamera.get()));
+                }
+                finally
+                {
+                    matrixStack.pop();
+                }
             }
 
             return true;
@@ -88,7 +94,7 @@ public class MorphRenderer
         return true;
     }
 
-    public static boolean renderLivingEntity(LivingEntity livingEntity, float f, float g, MatrixStack matrixStack, VertexConsumerProvider vertexConsumerProvider, int i, int o)
+    public static boolean renderLivingEntity(EntityLivingBase livingEntity, float f, float g, MatrixStack matrixStack, VertexConsumerProvider vertexConsumerProvider, int i, int o)
     {
         if (!(livingEntity instanceof ISelectorOwnerProvider))
         {
@@ -103,20 +109,23 @@ public class MorphRenderer
 
         if (form != null)
         {
-            RenderSystem.enableDepthTest();
-
             float bodyYaw = owner.entity.getRenderBodyYaw(g);
 
             matrixStack.push();
-            matrixStack.multiply(RotationAxis.POSITIVE_Y.rotationDegrees(-bodyYaw));
 
-            FormUtilsClient.render(form, new FormRenderingContext()
-                .set(FormRenderType.ENTITY, owner.entity, matrixStack, i, o, g)
-                .camera(MinecraftClient.getInstance().gameRenderer.getCamera()));
+            try (DepthState depth = new DepthState())
+            {
+                RenderSystem.enableDepthTest();
+                matrixStack.multiply(RotationAxis.POSITIVE_Y.rotationDegrees(-bodyYaw));
 
-            matrixStack.pop();
-
-            RenderSystem.disableDepthTest();
+                FormUtilsClient.render(form, new FormRenderingContext()
+                    .set(FormRenderType.ENTITY, owner.entity, matrixStack, i, o, g)
+                    .camera(WorldCamera.get()));
+            }
+            finally
+            {
+                matrixStack.pop();
+            }
 
             return true;
         }

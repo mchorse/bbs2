@@ -1,6 +1,9 @@
 package mchorse.bbs_mod.ui.film.controller;
 
-import com.mojang.blaze3d.systems.RenderSystem;
+import mchorse.bbs_mod.client.WorldCamera;
+import mchorse.bbs_mod.graphics.window.GameWindow;
+
+import mchorse.bbs_mod.graphics.RenderSystem;
 import io.netty.util.collection.IntObjectHashMap;
 import io.netty.util.collection.IntObjectMap;
 import mchorse.bbs_mod.BBSSettings;
@@ -35,16 +38,16 @@ import mchorse.bbs_mod.utils.Pair;
 import mchorse.bbs_mod.utils.RayTracing;
 import mchorse.bbs_mod.utils.colors.Colors;
 import mchorse.bbs_mod.utils.joml.Matrices;
-import net.fabricmc.fabric.api.client.rendering.v1.WorldRenderContext;
-import net.minecraft.client.MinecraftClient;
-import net.minecraft.client.Mouse;
-import net.minecraft.client.util.math.MatrixStack;
-import net.minecraft.util.hit.HitResult;
+import mchorse.bbs_mod.client.WorldRenderContext;
+import net.minecraft.client.Minecraft;
+import org.lwjgl.input.Mouse;
+import mchorse.bbs_mod.graphics.MatrixStack;
+import net.minecraft.util.math.RayTraceResult;
 import net.minecraft.world.World;
 import org.joml.Vector2i;
 import org.joml.Vector3d;
 import org.joml.Vector3f;
-import org.lwjgl.glfw.GLFW;
+import mchorse.bbs_mod.graphics.window.Input;
 
 import java.util.List;
 import java.util.Map;
@@ -66,7 +69,7 @@ public class UIFilmController extends UIElement
 
     /* Actor control + in-editor recording (puppeteering, mouse-stick input, replay recording) */
     private final FilmActorController actorController = new FilmActorController(this);
-    /** Last raw mouse position; shared between actor-control look and cursor-locked flight look. */
+    /** Accumulated relative movement; LWJGL's absolute mouse position stops at the window edges. */
     private final Vector2i lastMouse = new Vector2i();
 
     /* Viewport picking + gizmo (stencil-based form/bone/replay picking, transform handles) */
@@ -109,19 +112,19 @@ public class UIFilmController extends UIElement
         {
             Area area = this.panel.preview.getViewport();
             UIContext context = this.getContext();
-            World world = MinecraftClient.getInstance().world;
+            World world = Minecraft.getMinecraft().world;
             Camera camera = this.panel.getWorldCamera();
 
-            HitResult result = RayTracing.rayTrace(
+            RayTraceResult result = RayTracing.rayTrace(
                 world,
                 RayTracing.fromVector3d(camera.position),
                 RayTracing.fromVector3f(camera.getMouseDirection(context.mouseX, context.mouseY, area.x, area.y, area.w, area.h)),
                 512F
             );
 
-            if (result.getType() == HitResult.Type.BLOCK)
+            if (result.typeOfHit == RayTraceResult.Type.BLOCK)
             {
-                this.panel.replayEditor.moveReplay(result.getPos().x, result.getPos().y, result.getPos().z);
+                this.panel.replayEditor.moveReplay(result.hitVec.x, result.hitVec.y, result.hitVec.z);
             }
         }).active(hasActor).category(category);
         this.keys().register(Keys.FILM_CONTROLLER_RESTART_ACTIONS, () ->
@@ -196,16 +199,7 @@ public class UIFilmController extends UIElement
     /** Package-visible: the actor controller (control/recording) toggles the pointer too. */
     void toggleMousePointer(boolean disable)
     {
-        net.minecraft.client.util.Window window = MinecraftClient.getInstance().getWindow();
-
-        if (disable)
-        {
-            GLFW.glfwSetInputMode(window.getHandle(), GLFW.GLFW_CURSOR, GLFW.GLFW_CURSOR_DISABLED);
-        }
-        else
-        {
-            GLFW.glfwSetInputMode(window.getHandle(), GLFW.GLFW_CURSOR, GLFW.GLFW_CURSOR_NORMAL);
-        }
+        Mouse.setGrabbed(disable);
     }
 
     public ValueOnionSkin getOnionSkin()
@@ -620,18 +614,18 @@ public class UIFilmController extends UIElement
 
         boolean back = mode == CAMERA_MODE_THIRD_PERSON_BACK;
         Vector3f rotate = Matrices.rotation(rotation.x * (back ? 1 : -1), (back ? 0F : MathUtils.PI) - rotation.y);
-        World world = MinecraftClient.getInstance().world;
+        World world = Minecraft.getMinecraft().world;
 
-        HitResult result = RayTracing.rayTraceEntity(
+        RayTraceResult result = RayTracing.rayTraceEntity(
             world,
             RayTracing.fromVector3d(position),
             RayTracing.fromVector3f(rotate),
             distance
         );
 
-        if (result.getType() == HitResult.Type.BLOCK)
+        if (result.typeOfHit == RayTraceResult.Type.BLOCK)
         {
-            distance = (float) position.distance(result.getPos().x, result.getPos().y, result.getPos().z) - 0.1F;
+            distance = (float) position.distance(result.hitVec.x, result.hitVec.y, result.hitVec.z) - 0.1F;
         }
 
         rotate.mul(distance);
@@ -777,9 +771,8 @@ public class UIFilmController extends UIElement
 
         this.renderOrbitCenterMarker(context);
 
-        Mouse mouse = MinecraftClient.getInstance().mouse;
-        int x = (int) mouse.getX();
-        int y = (int) mouse.getY();
+        int x = this.lastMouse.x + Mouse.getDX();
+        int y = this.lastMouse.y - Mouse.getDY();
 
         if (this.actorController.canControl())
         {
@@ -790,7 +783,7 @@ public class UIFilmController extends UIElement
         {
             if (this.flightLookPrimed)
             {
-                double scale = MinecraftClient.getInstance().getWindow().getScaleFactor();
+                double scale = GameWindow.get().getScaleFactor();
                 float dx = (float) ((x - this.lastMouse.x) / scale);
                 float dy = (float) ((y - this.lastMouse.y) / scale);
 
@@ -798,12 +791,12 @@ public class UIFilmController extends UIElement
 
                 if (this.getPovMode() == CAMERA_MODE_CAMERA)
                 {
-                    if (Window.isMouseButtonPressed(GLFW.GLFW_MOUSE_BUTTON_RIGHT)) button = 1;
-                    else if (Window.isMouseButtonPressed(GLFW.GLFW_MOUSE_BUTTON_MIDDLE)) button = 2;
+                    if (Window.isMouseButtonPressed(Input.MOUSE_BUTTON_RIGHT)) button = 1;
+                    else if (Window.isMouseButtonPressed(Input.MOUSE_BUTTON_MIDDLE)) button = 2;
                 }
                 else
                 {
-                    if (Window.isMouseButtonPressed(GLFW.GLFW_MOUSE_BUTTON_MIDDLE)) button = 2;
+                    if (Window.isMouseButtonPressed(Input.MOUSE_BUTTON_MIDDLE)) button = 2;
                 }
 
                 this.panel.dashboard.orbit.lockedLook(dx, dy, button);
@@ -833,7 +826,7 @@ public class UIFilmController extends UIElement
             return;
         }
 
-        net.minecraft.client.render.Camera camera = context.camera();
+        WorldCamera camera = context.camera();
         double x = center.x - camera.getPos().x;
         double y = center.y - camera.getPos().y;
         double z = center.z - camera.getPos().z;

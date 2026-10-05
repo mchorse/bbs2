@@ -1,9 +1,10 @@
 package mchorse.bbs_mod.particles.components.expiration;
 
+import net.minecraft.block.Block;
 import mchorse.bbs_mod.particles.components.IComponentParticleUpdate;
 import mchorse.bbs_mod.particles.emitter.Particle;
 import mchorse.bbs_mod.particles.emitter.ParticleEmitter;
-import net.minecraft.block.BlockState;
+import net.minecraft.block.state.IBlockState;
 
 public class ParticleComponentExpireInBlocks extends ParticleComponentExpireBlocks implements IComponentParticleUpdate
 {
@@ -15,11 +16,11 @@ public class ParticleComponentExpireInBlocks extends ParticleComponentExpireBloc
             return;
         }
 
-        BlockState current = this.getBlock(emitter, particle);
+        IBlockState current = this.getBlock(emitter, particle);
 
         for (String block : this.blocks)
         {
-            if (current.getBlock().getRegistryEntry().registryKey().getValue().toString().equals(block))
+            if (Block.REGISTRY.getNameForObject(current.getBlock()).toString().equals(block))
             {
                 particle.setDead();
 

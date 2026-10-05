@@ -4,7 +4,7 @@ import mchorse.bbs_mod.ui.framework.elements.utils.StencilMap;
 import mchorse.bbs_mod.utils.pose.Pose;
 import mchorse.bbs_mod.utils.pose.PoseTransform;
 import mchorse.bbs_mod.utils.pose.Transform;
-import net.minecraft.client.model.ModelPart;
+import net.minecraft.client.model.ModelRenderer;
 import net.minecraft.entity.Entity;
 
 import java.util.IdentityHashMap;
@@ -17,7 +17,7 @@ public class MobRenderContext
     private final MobRig rig;
     private final Pose pose;
     private final Entity entity;
-    private final Map<ModelPart, Transform> saved = new IdentityHashMap<>();
+    private final Map<ModelRenderer, Transform> saved = new IdentityHashMap<>();
 
     private StencilMap stencilMap;
     private MobRenderContext previous;
@@ -61,7 +61,7 @@ public class MobRenderContext
         return this.stencilMap != null;
     }
 
-    public PoseTransform getTransform(ModelPart part)
+    public PoseTransform getTransform(ModelRenderer part)
     {
         return this.rig == null || this.pose == null ? null : this.rig.resolve(this.pose, this.rig.name(part));
     }
@@ -84,7 +84,7 @@ public class MobRenderContext
         return false;
     }
 
-    public int partLight(ModelPart part)
+    public int partLight(ModelRenderer part)
     {
         if (this.rig == null || this.stencilMap == null || !this.stencilMap.increment)
         {

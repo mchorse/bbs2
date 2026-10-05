@@ -6,6 +6,9 @@ import mchorse.bbs_mod.forms.entities.IEntity;
 import mchorse.bbs_mod.forms.forms.BodyPart;
 import mchorse.bbs_mod.forms.forms.Form;
 import mchorse.bbs_mod.forms.renderers.utils.MatrixCache;
+import mchorse.bbs_mod.graphics.LegacyRenderState;
+import mchorse.bbs_mod.graphics.RenderStates;
+import mchorse.bbs_mod.graphics.RenderSystem;
 import mchorse.bbs_mod.settings.values.base.BaseValueBasic;
 import mchorse.bbs_mod.ui.framework.UIContext;
 import mchorse.bbs_mod.ui.framework.elements.utils.FontRenderer;
@@ -16,12 +19,13 @@ import mchorse.bbs_mod.utils.StringUtils;
 import mchorse.bbs_mod.utils.colors.Colors;
 import mchorse.bbs_mod.utils.interps.Lerps;
 import mchorse.bbs_mod.utils.pose.Transform;
-import net.minecraft.client.gl.GlUniform;
-import net.minecraft.client.gl.ShaderProgram;
-import net.minecraft.client.network.AbstractClientPlayerEntity;
-import net.minecraft.client.render.LightmapTextureManager;
-import net.minecraft.client.util.math.MatrixStack;
-import net.minecraft.util.Hand;
+import mchorse.bbs_mod.graphics.shaders.Uniform;
+import mchorse.bbs_mod.graphics.shaders.ShaderProgram;
+import net.minecraft.client.entity.AbstractClientPlayer;
+import net.minecraft.client.renderer.GlStateManager;
+import mchorse.bbs_mod.graphics.LightmapTextureManager;
+import mchorse.bbs_mod.graphics.MatrixStack;
+import net.minecraft.util.EnumHand;
 import org.joml.Matrix4f;
 import org.joml.Vector3f;
 
@@ -61,7 +65,19 @@ public abstract class FormRenderer <T extends Form>
 
         try
         {
-            this.renderInUI(context, x1, y1, x2, y2);
+            context.batcher.flush();
+
+            try (LegacyRenderState state = new LegacyRenderState())
+            {
+                RenderSystem.enableDepthTest();
+                RenderSystem.depthMask(true);
+                RenderStates.depthLequal();
+                RenderSystem.enableCull();
+                GlStateManager.cullFace(GlStateManager.CullFace.BACK);
+
+                this.renderInUI(context, x1, y1, x2, y2);
+                context.batcher.flush();
+            }
 
             FontRenderer font = context.batcher.getFont();
             String name = this.form.name.get();
@@ -95,7 +111,7 @@ public abstract class FormRenderer <T extends Form>
 
     protected abstract void renderInUI(UIContext context, int x1, int y1, int x2, int y2);
 
-    public boolean renderArm(MatrixStack matrices, int light, AbstractClientPlayerEntity player, Hand hand)
+    public boolean renderArm(MatrixStack matrices, int light, AbstractClientPlayer player, EnumHand hand)
     {
         return false;
     }
@@ -107,7 +123,7 @@ public abstract class FormRenderer <T extends Form>
             return;
         }
 
-        if (!this.form.shaderShadow.get() && BBSRendering.isIrisShadowPass())
+        if (!this.form.shaderShadow.get() && BBSRendering.isShadowPass())
         {
             return;
         }
@@ -219,7 +235,7 @@ public abstract class FormRenderer <T extends Form>
 
     protected void setupTarget(FormRenderingContext context, ShaderProgram program)
     {
-        GlUniform target = program.getUniform("Target");
+        Uniform target = program.getUniform("Target");
 
         if (target != null)
         {

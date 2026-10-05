@@ -1,5 +1,8 @@
 package mchorse.bbs_mod.ui.film.controller;
 
+import com.github.bsideup.jabel.Desugar;
+import java.util.Objects;
+
 import org.joml.Intersectiond;
 import org.joml.Matrix3f;
 import org.joml.Matrix4f;
@@ -34,7 +37,7 @@ import mchorse.bbs_mod.ui.utils.keys.KeyCombo;
 import mchorse.bbs_mod.utils.MathUtils;
 import mchorse.bbs_mod.utils.Pair;
 import mchorse.bbs_mod.utils.interps.Lerps;
-import net.minecraft.client.MinecraftClient;
+import net.minecraft.client.Minecraft;
 
 public class OrbitFilmCameraController implements ICameraController
 {
@@ -295,7 +298,7 @@ public class OrbitFilmCameraController implements ICameraController
             return;
         }
 
-        float dt = MinecraftClient.getInstance().getLastFrameDuration();
+        float dt = Minecraft.getMinecraft().getTickLength();
         float factor = MathUtils.clamp(1F - (float) Math.pow(Math.min(smoothness, 0.99F), dt), 0F, 1F);
 
         this.rotation.lerp(this.targetRotation, factor);
@@ -740,8 +743,29 @@ public class OrbitFilmCameraController implements ICameraController
         return context == null ? 0F : context.getTransition();
     }
 
+    @Desugar
     private record OrbitTarget(Vector3d position, float renderYaw)
-    {}
+    {
+
+        @Override
+        public boolean equals(Object object)
+        {
+            if (this == object)
+            {
+                return true;
+            }
+
+            if (!(object instanceof OrbitTarget))
+            {
+                return false;
+            }
+
+            OrbitTarget other = (OrbitTarget) object;
+
+            return Objects.equals(this.position, other.position)
+                && Float.compare(this.renderYaw, other.renderYaw) == 0;
+        }
+    }
 
     private static class PanState
     {

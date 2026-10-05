@@ -5,25 +5,31 @@ import mchorse.bbs_mod.film.Film;
 import mchorse.bbs_mod.film.replays.Replay;
 import mchorse.bbs_mod.items.GunItem;
 import mchorse.bbs_mod.utils.clips.Clip;
-import net.minecraft.entity.LivingEntity;
+import net.minecraft.entity.EntityLivingBase;
 import net.minecraft.item.ItemStack;
-import net.minecraft.util.Hand;
+import net.minecraft.util.EnumHand;
 
 public class UseItemActionClip extends ItemActionClip
 {
     @Override
-    public void applyAction(LivingEntity actor, SuperFakePlayer player, Film film, Replay replay, int tick)
+    public void applyAction(EntityLivingBase actor, SuperFakePlayer player, Film film, Replay replay, int tick)
     {
-        Hand hand = this.hand.get() ? Hand.MAIN_HAND : Hand.OFF_HAND;
+        EnumHand hand = this.hand.get() ? EnumHand.MAIN_HAND : EnumHand.OFF_HAND;
 
         GunItem.actor = actor;
 
-        this.applyPositionRotation(player, film, replay, tick);
-        player.setStackInHand(hand, this.itemStack.get().copy());
-        this.itemStack.get().use(player.getWorld(), player, hand);
-        player.setStackInHand(hand, ItemStack.EMPTY);
+        try
+        {
+            this.applyPositionRotation(player, film, replay, tick);
+            player.setHeldItem(hand, this.itemStack.get().copy());
+            player.getHeldItem(hand).useItemRightClick(player.world, player, hand);
+        }
+        finally
+        {
+            player.setHeldItem(hand, ItemStack.EMPTY);
+            GunItem.actor = null;
+        }
 
-        GunItem.actor = null;
     }
 
     @Override

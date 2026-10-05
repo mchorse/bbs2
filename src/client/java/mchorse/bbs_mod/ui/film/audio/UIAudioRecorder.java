@@ -20,8 +20,8 @@ import mchorse.bbs_mod.utils.clips.Clips;
 import mchorse.bbs_mod.utils.colors.Colors;
 import mchorse.bbs_mod.utils.interps.Interpolations;
 import mchorse.bbs_mod.utils.interps.Lerps;
-import net.minecraft.client.MinecraftClient;
-import org.lwjgl.glfw.GLFW;
+import net.minecraft.client.Minecraft;
+import mchorse.bbs_mod.graphics.window.Input;
 
 import java.io.File;
 import java.util.function.BiConsumer;
@@ -151,7 +151,7 @@ public class UIAudioRecorder extends UIElement
     public static void record(UIContext context, Consumer<Wave> onWave, Runnable onStart, Consumer<Boolean> onEnd)
     {
         OpenALRecorder recorder = new OpenALRecorder(UIAudioRecordingOverlayPanel.currentDevice, (wave) ->
-            MinecraftClient.getInstance().execute(() ->
+            Minecraft.getMinecraft().addScheduledTask(() ->
             {
                 if (onWave != null)
                 {
@@ -289,7 +289,7 @@ public class UIAudioRecorder extends UIElement
     {
         /* Keep Escape as an instant cancel so the overlay never leaks the recorder if the
          * mouse gesture is unavailable; finishing/cancelling is otherwise mouse-driven. */
-        if (context.isPressed(GLFW.GLFW_KEY_ESCAPE))
+        if (context.isPressed(Input.KEY_ESCAPE))
         {
             this.end(context, true);
 

@@ -5,7 +5,8 @@ import mchorse.bbs_mod.film.Film;
 import mchorse.bbs_mod.film.replays.Replay;
 import mchorse.bbs_mod.settings.values.numeric.ValueFloat;
 import mchorse.bbs_mod.utils.clips.Clip;
-import net.minecraft.entity.LivingEntity;
+import net.minecraft.entity.EntityLivingBase;
+import net.minecraft.util.DamageSource;
 
 public class DamageActionClip extends ActionClip
 {
@@ -19,7 +20,7 @@ public class DamageActionClip extends ActionClip
     }
 
     @Override
-    public void applyAction(LivingEntity actor, SuperFakePlayer player, Film film, Replay replay, int tick)
+    public void applyAction(EntityLivingBase actor, SuperFakePlayer player, Film film, Replay replay, int tick)
     {
         float damage = this.damage.get();
 
@@ -32,7 +33,7 @@ public class DamageActionClip extends ActionClip
 
         if (actor != null)
         {
-            actor.damage(player.getWorld().getDamageSources().mobAttack(player), damage);
+            actor.attackEntityFrom(DamageSource.causeMobDamage(player), damage);
         }
     }
 

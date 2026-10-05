@@ -14,8 +14,7 @@ import mchorse.bbs_mod.ui.framework.elements.buttons.UIIcon;
 import mchorse.bbs_mod.ui.morphing.camera.ImmersiveMorphingCameraController;
 import mchorse.bbs_mod.ui.utils.icons.Icons;
 import mchorse.bbs_mod.utils.Direction;
-import net.minecraft.client.MinecraftClient;
-import net.minecraft.client.option.Perspective;
+import net.minecraft.client.Minecraft;
 
 public class UIMorphingPanel extends UIDashboardPanel
 {
@@ -46,7 +45,7 @@ public class UIMorphingPanel extends UIDashboardPanel
         this.demorph.tooltip(UIKeys.MORPHING_DEMORPH, Direction.TOP);
         this.fromMob = new UIIcon(Icons.MORPH, (b) ->
         {
-            Form form = Morph.getMobForm(MinecraftClient.getInstance().player);
+            Form form = Morph.getMobForm(Minecraft.getMinecraft().player);
 
             if (form != null)
             {
@@ -81,17 +80,17 @@ public class UIMorphingPanel extends UIDashboardPanel
 
         this.palette.list.forms.scroll.scrollSpeed = 40;
 
-        Morph morph = ((IMorphProvider) MinecraftClient.getInstance().player).getMorph();
+        Morph morph = ((IMorphProvider) Minecraft.getMinecraft().player).getMorph();
 
         this.palette.list.setupForms(BBSModClient.getFormCategories());
         this.palette.setSelected(morph.getForm());
 
         BBSModClient.getCameraController().add(this.controller);
-        MinecraftClient.getInstance().options.setPerspective(Perspective.THIRD_PERSON_BACK);
+        Minecraft.getMinecraft().gameSettings.thirdPersonView = 1;
 
         if (BBSSettings.morphingFocusSearch.get())
         {
-            MinecraftClient.getInstance().execute(() -> this.palette.list.focusSearchInput());
+            Minecraft.getMinecraft().addScheduledTask(() -> this.palette.list.focusSearchInput());
         }
     }
 
@@ -101,7 +100,7 @@ public class UIMorphingPanel extends UIDashboardPanel
         super.disappear();
 
         BBSModClient.getCameraController().remove(this.controller);
-        MinecraftClient.getInstance().options.setPerspective(Perspective.FIRST_PERSON);
+        Minecraft.getMinecraft().gameSettings.thirdPersonView = 0;
     }
 
     @Override

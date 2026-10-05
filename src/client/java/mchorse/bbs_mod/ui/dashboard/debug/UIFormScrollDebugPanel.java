@@ -10,7 +10,7 @@ import mchorse.bbs_mod.ui.framework.elements.UIScrollView;
 import mchorse.bbs_mod.ui.framework.elements.buttons.UIButton;
 import mchorse.bbs_mod.ui.utils.UI;
 import mchorse.bbs_mod.ui.utils.UIConstants;
-import net.minecraft.block.Blocks;
+import net.minecraft.init.Blocks;
 
 /**
  * UIFormRenderer inside UIScrollView (dev). Tall content to inspect clip/viewport defects.
@@ -25,7 +25,7 @@ public class UIFormScrollDebugPanel extends UIElement
 
         BlockForm form = new BlockForm();
 
-        form.blockState.set(Blocks.GRASS_BLOCK.getDefaultState());
+        form.blockState.set(Blocks.GRASS.getDefaultState());
 
         this.renderer = new UIFormRenderer();
         this.renderer.form = form;

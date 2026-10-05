@@ -19,7 +19,7 @@ import mchorse.bbs_mod.utils.StringUtils;
 import mchorse.bbs_mod.utils.VideoRecorder;
 import mchorse.bbs_mod.utils.clips.Clips;
 import org.joml.Vector2i;
-import org.lwjgl.glfw.GLFW;
+import mchorse.bbs_mod.graphics.window.Input;
 
 import java.io.File;
 import java.util.List;
@@ -379,7 +379,7 @@ public class UIFilmRecorder extends UIElement
         @Override
         protected boolean subKeyPressed(UIContext context)
         {
-            if (context.isPressed(GLFW.GLFW_KEY_ESCAPE))
+            if (context.isPressed(Input.KEY_ESCAPE))
             {
                 this.recorder.cancel();
 

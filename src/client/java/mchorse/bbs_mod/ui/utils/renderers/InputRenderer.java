@@ -10,9 +10,8 @@ import mchorse.bbs_mod.ui.utils.icons.Icons;
 import mchorse.bbs_mod.ui.utils.keys.KeyCodes;
 import mchorse.bbs_mod.utils.colors.Colors;
 import mchorse.bbs_mod.utils.interps.Interpolations;
-import net.minecraft.client.MinecraftClient;
-import net.minecraft.client.font.TextRenderer;
-import org.lwjgl.glfw.GLFW;
+import net.minecraft.client.Minecraft;
+import mchorse.bbs_mod.graphics.window.Input;
 
 import java.util.ArrayList;
 import java.util.Iterator;
@@ -124,9 +123,9 @@ public class InputRenderer
 
         if (BBSSettings.enableMouseButtonRendering.get())
         {
-            boolean left = Window.isMouseButtonPressed(GLFW.GLFW_MOUSE_BUTTON_LEFT);
-            boolean right = Window.isMouseButtonPressed(GLFW.GLFW_MOUSE_BUTTON_RIGHT);
-            boolean middle = Window.isMouseButtonPressed(GLFW.GLFW_MOUSE_BUTTON_MIDDLE);
+            boolean left = Window.isMouseButtonPressed(Input.MOUSE_BUTTON_LEFT);
+            boolean right = Window.isMouseButtonPressed(Input.MOUSE_BUTTON_RIGHT);
+            boolean middle = Window.isMouseButtonPressed(Input.MOUSE_BUTTON_MIDDLE);
 
             int scroll = Window.getVerticalScroll();
             long current = System.currentTimeMillis();
@@ -270,7 +269,10 @@ public class InputRenderer
             int x = last == null ? 0 : last.x + last.width + 18;
             PressedKey newKey = new PressedKey(key, x);
 
-            newKey.setupName(MinecraftClient.getInstance().textRenderer);
+            FontRenderer font = new FontRenderer();
+
+        font.setRenderer(Minecraft.getMinecraft().fontRenderer);
+        newKey.setupName(font);
 
             if (newKey.x + newKey.width + offset > context.menu.width - offset * 2)
             {
@@ -306,7 +308,7 @@ public class InputRenderer
             this.i = INDEX ++;
         }
 
-        public void setupName(TextRenderer font)
+        public void setupName(FontRenderer font)
         {
             this.name = KeyCodes.getName(this.key);
             this.width = font.getWidth(this.name) - 1;

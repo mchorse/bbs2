@@ -2,7 +2,7 @@ package mchorse.bbs_mod.forms.renderers.utils;
 
 import mchorse.bbs_mod.utils.MathUtils;
 import mchorse.bbs_mod.utils.colors.Color;
-import net.minecraft.client.render.VertexConsumer;
+import mchorse.bbs_mod.graphics.vertex.VertexConsumer;
 
 public class RecolorVertexConsumer implements VertexConsumer
 {
@@ -20,7 +20,9 @@ public class RecolorVertexConsumer implements VertexConsumer
     @Override
     public VertexConsumer vertex(double x, double y, double z)
     {
-        return this.consumer.vertex(x, y, z);
+        this.consumer.vertex(x, y, z);
+
+        return this;
     }
 
     @Override
@@ -31,31 +33,41 @@ public class RecolorVertexConsumer implements VertexConsumer
         blue = MathUtils.clamp((int) (this.color.b * blue), 0, 255);
         alpha = MathUtils.clamp((int) (this.color.a * alpha), 0, 255);
 
-        return this.consumer.color(red, green, blue, alpha);
+        this.consumer.color(red, green, blue, alpha);
+
+        return this;
     }
 
     @Override
     public VertexConsumer texture(float u, float v)
     {
-        return this.consumer.texture(u, v);
+        this.consumer.texture(u, v);
+
+        return this;
     }
 
     @Override
     public VertexConsumer overlay(int u, int v)
     {
-        return this.consumer.overlay(u, v);
+        this.consumer.overlay(u, v);
+
+        return this;
     }
 
     @Override
     public VertexConsumer light(int u, int v)
     {
-        return this.consumer.light(u, v);
+        this.consumer.light(u, v);
+
+        return this;
     }
 
     @Override
     public VertexConsumer normal(float x, float y, float z)
     {
-        return this.consumer.normal(x, y, z);
+        this.consumer.normal(x, y, z);
+
+        return this;
     }
 
     @Override

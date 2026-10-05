@@ -6,9 +6,9 @@ import mchorse.bbs_mod.forms.FormUtils;
 import mchorse.bbs_mod.forms.entities.IEntity;
 import mchorse.bbs_mod.forms.entities.MCEntity;
 import mchorse.bbs_mod.forms.forms.Form;
-import net.minecraft.entity.LivingEntity;
-import net.minecraft.nbt.NbtCompound;
-import net.minecraft.nbt.NbtElement;
+import net.minecraft.entity.EntityLivingBase;
+import net.minecraft.nbt.NBTTagCompound;
+import net.minecraft.nbt.NBTBase;
 import net.minecraft.world.World;
 
 import java.util.HashSet;
@@ -22,11 +22,11 @@ public class SelectorOwner
     private Form form;
     private long check;
     private int nbtCheck;
-    private NbtCompound lastNbt;
+    private NBTTagCompound lastNbt;
 
-    private LivingEntity mcEntity;
+    private EntityLivingBase mcEntity;
 
-    public SelectorOwner(LivingEntity mcEntity)
+    public SelectorOwner(EntityLivingBase mcEntity)
     {
         this.mcEntity = mcEntity;
         this.entity = new MCEntity(mcEntity);
@@ -41,7 +41,7 @@ public class SelectorOwner
     {
         World world = this.entity.getWorld();
 
-        if (!world.isClient)
+        if (!world.isRemote)
         {
             return;
         }
@@ -64,16 +64,16 @@ public class SelectorOwner
             this.nbtCheck = 10;
 
             Set<String> keys = createWhitelist();
-            NbtCompound compound = this.mcEntity.writeNbt(new NbtCompound());
-            NbtCompound newCompound = new NbtCompound();
+            NBTTagCompound compound = this.mcEntity.writeToNBT(new NBTTagCompound());
+            NBTTagCompound newCompound = new NBTTagCompound();
 
             for (String key : keys)
             {
-                NbtElement element = compound.get(key);
+                NBTBase element = compound.getTag(key);
 
                 if (element != null)
                 {
-                    newCompound.put(key, element);
+                    newCompound.setTag(key, element);
                 }
             }
 

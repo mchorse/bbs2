@@ -4,11 +4,11 @@ import mchorse.bbs_mod.actions.types.ActionClip;
 import mchorse.bbs_mod.data.types.BaseType;
 import mchorse.bbs_mod.film.Film;
 import mchorse.bbs_mod.utils.DataPath;
-import net.minecraft.block.BlockState;
-import net.minecraft.block.entity.BlockEntity;
+import net.minecraft.block.state.IBlockState;
+import net.minecraft.tileentity.TileEntity;
 import net.minecraft.entity.Entity;
-import net.minecraft.server.network.ServerPlayerEntity;
-import net.minecraft.server.world.ServerWorld;
+import net.minecraft.entity.player.EntityPlayerMP;
+import net.minecraft.world.WorldServer;
 import net.minecraft.util.math.BlockPos;
 
 import java.util.ArrayList;
@@ -21,8 +21,8 @@ import java.util.function.Supplier;
 public class ActionManager
 {
     private List<ActionPlayer> players = new ArrayList<>();
-    private Map<ServerPlayerEntity, ActionRecorder> recorders = new HashMap<>();
-    private Map<ServerWorld, DamageControl> dc = new HashMap<>();
+    private Map<EntityPlayerMP, ActionRecorder> recorders = new HashMap<>();
+    private Map<WorldServer, DamageControl> dc = new HashMap<>();
 
     public void reset()
     {
@@ -50,7 +50,7 @@ public class ActionManager
             return tick;
         });
 
-        for (Map.Entry<ServerPlayerEntity, ActionRecorder> entry : this.recorders.entrySet())
+        for (Map.Entry<EntityPlayerMP, ActionRecorder> entry : this.recorders.entrySet())
         {
             entry.getValue().tick(entry.getKey());
         }
@@ -82,17 +82,17 @@ public class ActionManager
         return null;
     }
 
-    public ActionPlayer play(ServerPlayerEntity serverPlayer, ServerWorld world, Film film, int tick)
+    public ActionPlayer play(EntityPlayerMP serverPlayer, WorldServer world, Film film, int tick)
     {
         return this.play(serverPlayer, world, film, tick, 0, -1, PlayerType.NORMAL);
     }
 
-    public ActionPlayer play(ServerPlayerEntity serverPlayer, ServerWorld world, Film film, int tick, PlayerType type)
+    public ActionPlayer play(EntityPlayerMP serverPlayer, WorldServer world, Film film, int tick, PlayerType type)
     {
         return this.play(serverPlayer, world, film, tick, 0, -1, type);
     }
 
-    public ActionPlayer play(ServerPlayerEntity serverPlayer, ServerWorld world, Film film, int tick, int countdown, int exception, PlayerType type)
+    public ActionPlayer play(EntityPlayerMP serverPlayer, WorldServer world, Film film, int tick, int countdown, int exception, PlayerType type)
     {
         if (film != null)
         {
@@ -126,7 +126,7 @@ public class ActionManager
 
     /* Actions recording */
 
-    public void startRecording(Film film, ServerPlayerEntity entity, int tick, int countdown, int replayId)
+    public void startRecording(Film film, EntityPlayerMP entity, int tick, int countdown, int replayId)
     {
         ActionPlayer play = this.play(entity, entity.getServerWorld(), film, tick, countdown, replayId, PlayerType.RECORDING);
 
@@ -135,7 +135,7 @@ public class ActionManager
         this.recorders.put(entity, new ActionRecorder(film, entity, tick, countdown));
     }
 
-    public void addAction(ServerPlayerEntity entity, Supplier<ActionClip> supplier)
+    public void addAction(EntityPlayerMP entity, Supplier<ActionClip> supplier)
     {
         ActionRecorder recorder = this.recorders.get(entity);
 
@@ -150,7 +150,7 @@ public class ActionManager
         }
     }
 
-    public ActionRecorder stopRecording(ServerPlayerEntity entity)
+    public ActionRecorder stopRecording(EntityPlayerMP entity)
     {
         ActionRecorder remove = this.recorders.remove(entity);
 
@@ -162,7 +162,7 @@ public class ActionManager
 
     /* Damage control */
 
-    public void trackDamage(ServerWorld world)
+    public void trackDamage(WorldServer world)
     {
         DamageControl damageControl = this.dc.get(world);
 
@@ -176,7 +176,7 @@ public class ActionManager
         }
     }
 
-    public void stopDamage(ServerWorld world)
+    public void stopDamage(WorldServer world)
     {
         DamageControl damageControl = this.dc.get(world);
 
@@ -194,7 +194,7 @@ public class ActionManager
         }
     }
 
-    public void resetDamage(ServerWorld world)
+    public void resetDamage(WorldServer world)
     {
         DamageControl dc = this.dc.remove(world);
 
@@ -204,7 +204,7 @@ public class ActionManager
         }
     }
 
-    public void changedBlock(BlockPos pos, BlockState state, BlockEntity blockEntity)
+    public void changedBlock(BlockPos pos, IBlockState state, TileEntity blockEntity)
     {
         for (DamageControl control : this.dc.values())
         {

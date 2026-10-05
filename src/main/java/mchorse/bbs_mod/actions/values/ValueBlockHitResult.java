@@ -7,10 +7,9 @@ import mchorse.bbs_mod.settings.values.numeric.ValueDouble;
 import mchorse.bbs_mod.settings.values.core.ValueGroup;
 import mchorse.bbs_mod.settings.values.numeric.ValueInt;
 import mchorse.bbs_mod.utils.EnumUtils;
-import net.minecraft.item.ItemUsageContext;
-import net.minecraft.util.hit.BlockHitResult;
+import net.minecraft.util.math.RayTraceResult;
 import net.minecraft.util.math.BlockPos;
-import net.minecraft.util.math.Direction;
+import net.minecraft.util.EnumFacing;
 import net.minecraft.util.math.Vec3d;
 
 public class ValueBlockHitResult extends ValueGroup
@@ -38,28 +37,21 @@ public class ValueBlockHitResult extends ValueGroup
         this.add(this.inside);
     }
 
-    public void setHitResult(BlockHitResult result)
+    public void setHitResult(RayTraceResult result)
     {
         this.x.set(result.getBlockPos().getX());
         this.y.set(result.getBlockPos().getY());
         this.z.set(result.getBlockPos().getZ());
-        this.hitX.set(result.getPos().x);
-        this.hitY.set(result.getPos().y);
-        this.hitZ.set(result.getPos().z);
-        this.inside.set(result.isInsideBlock());
-        this.direction.set(result.getSide().ordinal());
+        this.hitX.set(result.hitVec.x);
+        this.hitY.set(result.hitVec.y);
+        this.hitZ.set(result.hitVec.z);
+        this.inside.set(false);
+        this.direction.set(result.sideHit.ordinal());
     }
 
-    public void setHitResult(ItemUsageContext context)
+    public void setHitResult(BlockPos pos, EnumFacing side, float x, float y, float z)
     {
-        this.x.set(context.getBlockPos().getX());
-        this.y.set(context.getBlockPos().getY());
-        this.z.set(context.getBlockPos().getZ());
-        this.hitX.set(context.getHitPos().x);
-        this.hitY.set(context.getHitPos().y);
-        this.hitZ.set(context.getHitPos().z);
-        this.inside.set(context.hitsInsideBlock());
-        this.direction.set(context.getSide().ordinal());
+        this.setHitResult(new RayTraceResult(new Vec3d(pos.getX() + x, pos.getY() + y, pos.getZ() + z), side, pos));
     }
 
     public void shift(double x, double y, double z)
@@ -75,7 +67,7 @@ public class ValueBlockHitResult extends ValueGroup
     /**
      * The stored hit converted to world space by adding the film's relative coordinates.
      */
-    public BlockHitResult getHitResult(Film film)
+    public RayTraceResult getHitResult(Film film)
     {
         Point relative = film == null ? Point.ZERO : film.relativeCoordinates.get();
 
@@ -86,6 +78,6 @@ public class ValueBlockHitResult extends ValueGroup
         );
         Vec3d vec = new Vec3d(this.hitX.get() + relative.x, this.hitY.get() + relative.y, this.hitZ.get() + relative.z);
 
-        return new BlockHitResult(vec, EnumUtils.getValue(this.direction.get(), Direction.values(), Direction.UP), pos, this.inside.get());
+        return new RayTraceResult(vec, EnumUtils.getValue(this.direction.get(), EnumFacing.values(), EnumFacing.UP), pos);
     }
 }

@@ -1,53 +1,42 @@
 package mchorse.bbs_mod.resources.packs;
 
-import mchorse.bbs_mod.BBSMod;
 import mchorse.bbs_mod.resources.ISourcePack;
 import mchorse.bbs_mod.resources.Link;
-import mchorse.bbs_mod.utils.DataPath;
-import net.fabricmc.loader.api.FabricLoader;
-import net.fabricmc.loader.api.ModContainer;
 
 import java.io.File;
 import java.io.IOException;
 import java.io.InputStream;
+import java.net.JarURLConnection;
 import java.net.URL;
 import java.nio.file.Paths;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.Enumeration;
+import java.util.HashMap;
+import java.util.LinkedHashSet;
 import java.util.List;
+import java.util.Map;
+import java.util.Set;
 import java.util.zip.ZipEntry;
 import java.util.zip.ZipFile;
 
 public class InternalAssetsSourcePack implements ISourcePack
 {
-    private String prefix;
-    private String internalPrefix;
-    private Class clazz;
-
-    private boolean isForge;
-
-    private List<String> zipCache = new ArrayList<>();
+    private final String prefix;
+    private final String internalPrefix;
+    private final Class<?> clazz;
+    private final Map<File, List<String>> zipCache = new HashMap<>();
 
     public InternalAssetsSourcePack()
     {
         this(Link.ASSETS, "assets/bbs/assets", InternalAssetsSourcePack.class);
     }
 
-    public InternalAssetsSourcePack(String prefix, String internalPrefix, Class clazz)
+    public InternalAssetsSourcePack(String prefix, String internalPrefix, Class<?> clazz)
     {
         this.prefix = prefix;
         this.internalPrefix = internalPrefix;
         this.clazz = clazz;
-
-        try
-        {
-            Class.forName("net.minecraftforge.common.MinecraftForge");
-
-            isForge = true;
-        }
-        catch (Exception e)
-        {}
     }
 
     @Override
@@ -83,175 +72,108 @@ public class InternalAssetsSourcePack implements ISourcePack
     @Override
     public void getLinksFromPath(Collection<Link> links, Link link, boolean recursive)
     {
-        if (isForge)
-        {
-            this.stupidWorkaround(links, link, recursive);
-
-            return;
-        }
-
-        URL url = this.clazz.getProtectionDomain().getCodeSource().getLocation();
+        Set<Link> found = new LinkedHashSet<>();
 
         try
         {
-            File file = Paths.get(url.toURI()).toFile();
+            Enumeration<URL> roots = this.clazz.getClassLoader().getResources(this.internalPrefix);
 
-            if (file.isDirectory())
+            while (roots.hasMoreElements())
             {
-                this.getLinksFromFolder(this.getResourcesFolder(file), link, links, recursive);
-            }
-            else if (file.getName().endsWith(".jar") || file.getName().endsWith(".zip"))
-            {
-                this.getLinksFromZipFile(file, link, links, recursive);
-            }
-        }
-        catch (Exception e)
-        {
-            e.printStackTrace();
+                URL root = roots.nextElement();
 
-            this.stupidWorkaround(links, link, recursive);
-        }
-    }
-
-    private void stupidWorkaround(Collection<Link> links, Link link, boolean recursive)
-    {
-        /* Forge throws some exception due to the way Connector works, it can't find the
-         * jar file for some reason... so I have to resort to such ugly piece of code for
-         * it to work correctly. I should probably ask on Connector's Discord what I can do,
-         * but whatever for now... */
-        String version = "";
-
-        for (ModContainer allMod : FabricLoader.getInstance().getAllMods())
-        {
-            if (allMod.getMetadata().getId().equals(BBSMod.MOD_ID))
-            {
-                version = allMod.getMetadata().getVersion().getFriendlyString();
-
-                break;
-            }
-        }
-
-        if (version.isEmpty())
-        {
-            return;
-        }
-
-        File mods = new File(FabricLoader.getInstance().getGameDir().toFile(), "mods");
-
-        if (mods.isDirectory())
-        {
-            for (File file : mods.listFiles())
-            {
-                String name = file.getName();
-
-                if (name.startsWith("bbs") && name.contains(version) && name.endsWith(".jar"))
+                if (root.getProtocol().equals("file"))
                 {
-                    this.getLinksFromZipFile(file, link, links, recursive);
+                    File folder = new File(Paths.get(root.toURI()).toFile(), link.path);
+
+                    ExternalAssetsSourcePack.getLinksFromPathRecursively(folder, found, link, link.path, recursive ? Integer.MAX_VALUE : 1);
+                }
+                else if (root.getProtocol().equals("jar"))
+                {
+                    JarURLConnection connection = (JarURLConnection) root.openConnection();
+
+                    this.getLinksFromZipFile(Paths.get(connection.getJarFileURL().toURI()).toFile(), link, found, recursive);
                 }
             }
-        }
-    }
 
-    /**
-     * Get resources folder. In case this is run in development environment,
-     * the project can be compiled to two folders "classes/" and "resources/."
-     * To get the right folder, this method checks if the folder with
-     * assets exists.
-     */
-    private File getResourcesFolder(File file)
-    {
-        if (new File(file, this.internalPrefix).exists())
-        {
-            return file;
-        }
-
-        for (File subFile : file.getParentFile().listFiles())
-        {
-            if (new File(subFile, this.internalPrefix).exists())
+            if (this.clazz.getProtectionDomain().getCodeSource() != null)
             {
-                return subFile;
-            }
-        }
+                URL location = this.clazz.getProtectionDomain().getCodeSource().getLocation();
 
-        /* In development environment, the assets are separate from classes, and for this
-         * reason for the files to be found, I have to use this ugly workaround. Also, I
-         * don't think it works outside of IntelliJ, so RIP... */
-        if (FabricLoader.getInstance().isDevelopmentEnvironment())
-        {
-            File resources = new File(file.getParentFile().getParentFile().getParentFile(), "resources/client/");
-
-            if (resources.isDirectory())
-            {
-                return resources;
-            }
-        }
-
-        return file;
-    }
-
-    private void getLinksFromFolder(File folder, Link link, Collection<Link> links, boolean recursive)
-    {
-        File file = new File(folder, this.internalPrefix + "/" + link.path);
-
-        ExternalAssetsSourcePack.getLinksFromPathRecursively(file, links, link, link.path, recursive ? 9999 : 1);
-    }
-
-    /* Zip handling */
-
-    private void getLinksFromZipFile(File file, Link link, Collection<Link> links, boolean recursive)
-    {
-        /**
-         * Zip files can be big sometimes, so there is no point to
-         * read the zip file every time...
-         */
-        try (ZipFile zipFile = new ZipFile(file))
-        {
-            if (this.zipCache.isEmpty())
-            {
-                Enumeration<? extends ZipEntry> it = zipFile.entries();
-
-                while (it.hasMoreElements())
+                if (location.getProtocol().equals("file"))
                 {
-                    String name = it.nextElement().getName();
+                    File file = Paths.get(location.toURI()).toFile();
 
-                    if (name.startsWith(this.internalPrefix))
+                    if (file.isFile())
                     {
-                        this.zipCache.add(name);
+                        this.getLinksFromZipFile(file, link, found, recursive);
                     }
                 }
             }
         }
-        catch (IOException e)
+        catch (Exception e)
         {
-            e.printStackTrace();
+            throw new IllegalStateException("Cannot list internal assets: " + link, e);
         }
 
-        this.handleLinksFromZipFile(link, links, recursive);
+        links.addAll(found);
     }
 
-    private void handleLinksFromZipFile(Link link, Collection<Link> links, boolean recursive)
+    private void getLinksFromZipFile(File file, Link link, Collection<Link> links, boolean recursive) throws IOException
     {
-        DataPath assetsPath = new DataPath(this.internalPrefix + "/");
+        List<String> paths = this.zipCache.get(file);
+        String root = this.internalPrefix + "/";
 
-        for (String zipName : this.zipCache)
+        if (paths == null)
         {
-            DataPath zipPath = new DataPath(zipName);
-            DataPath fullPath = new DataPath(assetsPath + "/" + link.path);
+            paths = new ArrayList<>();
 
-            if (!zipPath.equals(fullPath) && zipPath.startsWith(fullPath))
+            try (ZipFile zip = new ZipFile(file))
             {
-                for (int i = 0; i < assetsPath.size(); i++)
-                {
-                    zipPath.strings.remove(0);
-                    fullPath.strings.remove(0);
-                }
+                Enumeration<? extends ZipEntry> entries = zip.entries();
 
-                if (!recursive && zipPath.size() != fullPath.size() + 1)
+                while (entries.hasMoreElements())
                 {
-                    continue;
-                }
+                    String name = entries.nextElement().getName();
 
-                links.add(new Link(this.prefix, zipPath + (zipPath.folder ? "/" : "")));
+                    if (name.startsWith(root) && name.length() > root.length())
+                    {
+                        paths.add(name.substring(root.length()));
+                    }
+                }
+            }
+
+            this.zipCache.put(file, paths);
+        }
+
+        String folder = link.path.isEmpty() || link.path.endsWith("/") ? link.path : link.path + "/";
+
+        for (String path : paths)
+        {
+            if (!path.startsWith(folder) || path.equals(folder))
+            {
+                continue;
+            }
+
+            int separator = path.indexOf('/', folder.length());
+
+            if (separator < 0)
+            {
+                links.add(new Link(this.prefix, path));
+            }
+            else
+            {
+                links.add(new Link(this.prefix, path.substring(0, separator + 1)));
+
+                if (recursive)
+                {
+                    while ((separator = path.indexOf('/', separator + 1)) >= 0)
+                    {
+                        links.add(new Link(this.prefix, path.substring(0, separator + 1)));
+                    }
+
+                    links.add(new Link(this.prefix, path));
+                }
             }
         }
     }

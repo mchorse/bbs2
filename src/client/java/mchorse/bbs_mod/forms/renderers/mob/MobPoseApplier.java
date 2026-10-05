@@ -1,32 +1,33 @@
 package mchorse.bbs_mod.forms.renderers.mob;
 
+import mchorse.bbs_mod.utils.MathUtils;
+
 import mchorse.bbs_mod.utils.pose.Pose;
 import mchorse.bbs_mod.utils.pose.PoseTransform;
 import mchorse.bbs_mod.utils.pose.Transform;
-import net.minecraft.client.model.ModelPart;
-import net.minecraft.client.model.ModelTransform;
+import net.minecraft.client.model.ModelRenderer;
 import net.minecraft.util.math.MathHelper;
 
 import java.util.Map;
 
 public class MobPoseApplier
 {
-    public static void save(MobRig rig, Map<ModelPart, Transform> saved)
+    public static void save(MobRig rig, Map<ModelRenderer, Transform> saved)
     {
-        for (ModelPart part : rig.ordered())
+        for (ModelRenderer part : rig.ordered())
         {
             SavedTransform transform = new SavedTransform();
 
-            transform.translate.set(part.pivotX, part.pivotY, part.pivotZ);
-            transform.rotate.set(part.pitch, part.yaw, part.roll);
-            transform.scale.set(part.xScale, part.yScale, part.zScale);
-            transform.visible = part.visible;
-            transform.hidden = part.hidden;
+            transform.translate.set(part.rotationPointX, part.rotationPointY, part.rotationPointZ);
+            transform.rotate.set(part.rotateAngleX, part.rotateAngleY, part.rotateAngleZ);
+            transform.scale.set(IBBSModelPart.of(part).bbs$getScale().x, IBBSModelPart.of(part).bbs$getScale().y, IBBSModelPart.of(part).bbs$getScale().z);
+            transform.visible = part.showModel;
+            transform.hidden = part.isHidden;
             saved.putIfAbsent(part, transform);
         }
     }
 
-    public static void apply(MobRig rig, Pose pose, Map<ModelPart, Transform> saved)
+    public static void apply(MobRig rig, Pose pose, Map<ModelRenderer, Transform> saved)
     {
         if (rig == null || pose == null)
         {
@@ -35,7 +36,7 @@ public class MobPoseApplier
 
         save(rig, saved);
 
-        for (ModelPart part : rig.ordered())
+        for (ModelRenderer part : rig.ordered())
         {
             PoseTransform transform = rig.resolve(pose, rig.name(part));
 
@@ -44,42 +45,42 @@ public class MobPoseApplier
                 continue;
             }
 
-            ModelTransform initial = part.getDefaultTransform();
+            Transform initial = IBBSModelPart.of(part).bbs$getInitialTransform();
             float fix = transform.fix;
 
-            part.pivotX = MathHelper.lerp(fix, part.pivotX, initial.pivotX) + transform.translate.x;
-            part.pivotY = MathHelper.lerp(fix, part.pivotY, initial.pivotY) + transform.translate.y;
-            part.pivotZ = MathHelper.lerp(fix, part.pivotZ, initial.pivotZ) + transform.translate.z;
-            part.pitch = MathHelper.lerp(fix, part.pitch, initial.pitch) + transform.rotate.x;
-            part.yaw = MathHelper.lerp(fix, part.yaw, initial.yaw) + transform.rotate.y;
-            part.roll = MathHelper.lerp(fix, part.roll, initial.roll) + transform.rotate.z;
-            part.xScale = MathHelper.lerp(fix, part.xScale, 1F) + transform.scale.x - 1F;
-            part.yScale = MathHelper.lerp(fix, part.yScale, 1F) + transform.scale.y - 1F;
-            part.zScale = MathHelper.lerp(fix, part.zScale, 1F) + transform.scale.z - 1F;
+            part.rotationPointX = MathUtils.lerp(fix, part.rotationPointX, initial.translate.x) + transform.translate.x;
+            part.rotationPointY = MathUtils.lerp(fix, part.rotationPointY, initial.translate.y) + transform.translate.y;
+            part.rotationPointZ = MathUtils.lerp(fix, part.rotationPointZ, initial.translate.z) + transform.translate.z;
+            part.rotateAngleX = MathUtils.lerp(fix, part.rotateAngleX, initial.rotate.x) + transform.rotate.x;
+            part.rotateAngleY = MathUtils.lerp(fix, part.rotateAngleY, initial.rotate.y) + transform.rotate.y;
+            part.rotateAngleZ = MathUtils.lerp(fix, part.rotateAngleZ, initial.rotate.z) + transform.rotate.z;
+            IBBSModelPart.of(part).bbs$getScale().x = MathUtils.lerp(fix, IBBSModelPart.of(part).bbs$getScale().x, 1F) + transform.scale.x - 1F;
+            IBBSModelPart.of(part).bbs$getScale().y = MathUtils.lerp(fix, IBBSModelPart.of(part).bbs$getScale().y, 1F) + transform.scale.y - 1F;
+            IBBSModelPart.of(part).bbs$getScale().z = MathUtils.lerp(fix, IBBSModelPart.of(part).bbs$getScale().z, 1F) + transform.scale.z - 1F;
         }
     }
 
-    public static void restore(Map<ModelPart, Transform> saved)
+    public static void restore(Map<ModelRenderer, Transform> saved)
     {
-        for (Map.Entry<ModelPart, Transform> entry : saved.entrySet())
+        for (Map.Entry<ModelRenderer, Transform> entry : saved.entrySet())
         {
-            ModelPart part = entry.getKey();
+            ModelRenderer part = entry.getKey();
             Transform transform = entry.getValue();
 
-            part.pivotX = transform.translate.x;
-            part.pivotY = transform.translate.y;
-            part.pivotZ = transform.translate.z;
-            part.pitch = transform.rotate.x;
-            part.yaw = transform.rotate.y;
-            part.roll = transform.rotate.z;
-            part.xScale = transform.scale.x;
-            part.yScale = transform.scale.y;
-            part.zScale = transform.scale.z;
+            part.rotationPointX = transform.translate.x;
+            part.rotationPointY = transform.translate.y;
+            part.rotationPointZ = transform.translate.z;
+            part.rotateAngleX = transform.rotate.x;
+            part.rotateAngleY = transform.rotate.y;
+            part.rotateAngleZ = transform.rotate.z;
+            IBBSModelPart.of(part).bbs$getScale().x = transform.scale.x;
+            IBBSModelPart.of(part).bbs$getScale().y = transform.scale.y;
+            IBBSModelPart.of(part).bbs$getScale().z = transform.scale.z;
 
             if (transform instanceof SavedTransform original)
             {
-                part.visible = original.visible;
-                part.hidden = original.hidden;
+                part.showModel = original.visible;
+                part.isHidden = original.hidden;
             }
         }
 

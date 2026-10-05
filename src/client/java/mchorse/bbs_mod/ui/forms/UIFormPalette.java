@@ -9,7 +9,7 @@ import mchorse.bbs_mod.ui.framework.elements.UIElement;
 import mchorse.bbs_mod.ui.framework.elements.utils.EventPropagation;
 import mchorse.bbs_mod.ui.help.IUIHelpBlocker;
 import mchorse.bbs_mod.BBSColors;
-import org.lwjgl.glfw.GLFW;
+import mchorse.bbs_mod.graphics.window.Input;
 
 import java.util.function.Consumer;
 
@@ -197,7 +197,7 @@ public class UIFormPalette extends UIElement implements IUIFormList, IUIHelpBloc
     @Override
     public boolean subKeyPressed(UIContext context)
     {
-        if (context.isPressed(GLFW.GLFW_KEY_ESCAPE))
+        if (context.isPressed(Input.KEY_ESCAPE))
         {
             boolean wasEditing = this.editor.isEditing();
 

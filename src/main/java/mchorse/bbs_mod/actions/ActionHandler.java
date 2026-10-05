@@ -2,57 +2,61 @@ package mchorse.bbs_mod.actions;
 
 import mchorse.bbs_mod.actions.types.blocks.PlaceBlockActionClip;
 import mchorse.bbs_mod.actions.types.chat.ChatActionClip;
-import net.fabricmc.fabric.api.event.player.PlayerBlockBreakEvents;
-import net.fabricmc.fabric.api.message.v1.ServerMessageEvents;
-import net.minecraft.block.BlockState;
-import net.minecraft.block.entity.BlockEntity;
-import net.minecraft.entity.player.PlayerEntity;
-import net.minecraft.network.message.MessageType;
-import net.minecraft.network.message.SignedMessage;
-import net.minecraft.server.network.ServerPlayerEntity;
+import net.minecraft.entity.player.EntityPlayerMP;
+import net.minecraft.init.Blocks;
 import net.minecraft.util.math.BlockPos;
-import net.minecraft.world.GameMode;
-import net.minecraft.world.World;
-import org.jetbrains.annotations.Nullable;
+import net.minecraft.world.GameType;
+import net.minecraftforge.common.MinecraftForge;
+import net.minecraftforge.event.ServerChatEvent;
+import net.minecraftforge.event.world.BlockEvent;
+import net.minecraftforge.fml.common.eventhandler.EventPriority;
+import net.minecraftforge.fml.common.eventhandler.SubscribeEvent;
 
 public class ActionHandler
 {
+    private final ActionManager actions;
+
     public static void registerHandlers(ActionManager actions)
     {
-        ServerMessageEvents.CHAT_MESSAGE.register((SignedMessage message, ServerPlayerEntity sender, MessageType.Parameters params) ->
+        MinecraftForge.EVENT_BUS.register(new ActionHandler(actions));
+    }
+
+    public ActionHandler(ActionManager actions)
+    {
+        this.actions = actions;
+    }
+
+    @SubscribeEvent(priority = EventPriority.LOWEST)
+    public void chat(ServerChatEvent event)
+    {
+        this.actions.addAction(event.getPlayer(), () ->
         {
-            String literalString = message.getContent().getLiteralString();
+            ChatActionClip clip = new ChatActionClip();
 
-            if (literalString != null)
-            {
-                actions.addAction(sender, () ->
-                {
-                    ChatActionClip clip = new ChatActionClip();
+            clip.message.set(event.getMessage());
 
-                    clip.message.set(literalString);
-
-                    return clip;
-                });
-            }
+            return clip;
         });
+    }
 
-        PlayerBlockBreakEvents.AFTER.register((World world, PlayerEntity player, BlockPos pos, BlockState state, @Nullable BlockEntity blockEntity) ->
+    @SubscribeEvent(priority = EventPriority.LOWEST)
+    public void blockBroken(BlockEvent.BreakEvent event)
+    {
+        if (event.getPlayer() instanceof EntityPlayerMP player)
         {
-            if (player instanceof ServerPlayerEntity serverPlayer)
+            this.actions.addAction(player, () ->
             {
-                actions.addAction(serverPlayer, () ->
-                {
-                    PlaceBlockActionClip clip = new PlaceBlockActionClip();
+                BlockPos pos = event.getPos();
+                PlaceBlockActionClip clip = new PlaceBlockActionClip();
 
-                    clip.state.set(world.getBlockState(pos));
-                    clip.x.set(pos.getX());
-                    clip.y.set(pos.getY());
-                    clip.z.set(pos.getZ());
-                    clip.drop.set(serverPlayer.interactionManager.getGameMode() == GameMode.SURVIVAL);
+                clip.state.set(Blocks.AIR.getDefaultState());
+                clip.x.set(pos.getX());
+                clip.y.set(pos.getY());
+                clip.z.set(pos.getZ());
+                clip.drop.set(player.interactionManager.getGameType() == GameType.SURVIVAL);
 
-                    return clip;
-                });
-            }
-        });
+                return clip;
+            });
+        }
     }
 }

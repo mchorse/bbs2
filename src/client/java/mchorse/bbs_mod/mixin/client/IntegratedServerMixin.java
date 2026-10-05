@@ -1,50 +1,54 @@
 package mchorse.bbs_mod.mixin.client;
 
-import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
-import com.llamalad7.mixinextras.injector.wrapoperation.WrapOperation;
+import com.mojang.authlib.GameProfileRepository;
+import com.mojang.authlib.minecraft.MinecraftSessionService;
+import com.mojang.authlib.yggdrasil.YggdrasilAuthenticationService;
 import mchorse.bbs_mod.BBSModClient;
 import mchorse.bbs_mod.utils.ChunkRecordingSync;
 import mchorse.bbs_mod.utils.VideoRecorder;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.integrated.IntegratedServer;
+import net.minecraft.server.management.PlayerProfileCache;
+import net.minecraft.util.datafix.DataFixer;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.injection.At;
-
-import java.util.function.BooleanSupplier;
+import org.spongepowered.asm.mixin.injection.Redirect;
+import java.io.File;
+import java.net.Proxy;
 
 @Mixin(IntegratedServer.class)
-public class IntegratedServerMixin
+public abstract class IntegratedServerMixin extends MinecraftServer
 {
-    @WrapOperation(method = "tick", at = @At(value = "INVOKE", target = "Lnet/minecraft/server/MinecraftServer;tick(Ljava/util/function/BooleanSupplier;)V"))
-    private void onTick(IntegratedServer server, BooleanSupplier supplier, Operation<Void> original)
+    protected IntegratedServerMixin(File directory, Proxy proxy, DataFixer fixer, YggdrasilAuthenticationService authentication, MinecraftSessionService session, GameProfileRepository profiles, PlayerProfileCache cache)
     {
-        VideoRecorder videoRecorder = BBSModClient.getVideoRecorder();
+        super(directory, proxy, fixer, authentication, session, profiles, cache);
+    }
 
-        if (videoRecorder.isRecording())
+    @Redirect(method = "tick", at = @At(value = "INVOKE", target = "Lnet/minecraft/server/MinecraftServer;tick()V"))
+    private void bbs$tickRecording(MinecraftServer server)
+    {
+        VideoRecorder recorder = BBSModClient.getVideoRecorder();
+
+        if (recorder != null && recorder.isRecording())
         {
             boolean ticked = false;
 
-            while (videoRecorder.lastServerTicks < videoRecorder.serverTicks)
+            while (recorder.isRecording() && recorder.lastServerTicks < recorder.serverTicks)
             {
-                original.call(server, supplier);
-
-                videoRecorder.lastServerTicks += 1;
+                super.tick();
+                recorder.lastServerTicks++;
                 ticked = true;
             }
 
-            /* Once the world has advanced (and the player may have moved into new chunks),
-             * make the server wait until the surrounding terrain is fully loaded, then signal
-             * the render thread (which blocks on this) that the frame's terrain is ready. */
             if (ticked)
             {
-                ChunkRecordingSync.forceLoadAroundPlayers(server);
-
-                videoRecorder.serverReadyTicks = videoRecorder.lastServerTicks;
+                ChunkRecordingSync.forceLoadAroundPlayers(this);
+                recorder.serverReadyTicks = recorder.lastServerTicks;
             }
         }
         else
         {
-            original.call(server, supplier);
+            super.tick();
         }
     }
 }

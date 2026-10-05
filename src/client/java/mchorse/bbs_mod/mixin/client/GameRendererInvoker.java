@@ -1,13 +1,15 @@
 package mchorse.bbs_mod.mixin.client;
 
-import net.minecraft.client.render.GameRenderer;
-import net.minecraft.resource.ResourceFactory;
+import net.minecraft.client.renderer.EntityRenderer;
 import org.spongepowered.asm.mixin.Mixin;
-import org.spongepowered.asm.mixin.gen.Invoker;
+import org.spongepowered.asm.mixin.gen.Accessor;
 
-@Mixin(GameRenderer.class)
+@Mixin(EntityRenderer.class)
 public interface GameRendererInvoker
 {
-    @Invoker("loadPrograms")
-    public void bbs$loadPrograms(ResourceFactory factory);
+    @Accessor("frameCount")
+    int bbs$getFrameCount();
+
+    @Accessor("frameCount")
+    void bbs$setFrameCount(int frameCount);
 }

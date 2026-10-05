@@ -11,11 +11,13 @@ import mchorse.bbs_mod.particles.components.ParticleComponentBase;
 import mchorse.bbs_mod.particles.emitter.Particle;
 import mchorse.bbs_mod.particles.emitter.ParticleEmitter;
 import net.minecraft.entity.Entity;
-import net.minecraft.util.math.Box;
+import net.minecraft.util.math.AxisAlignedBB;
 import net.minecraft.util.math.Vec3d;
 import org.joml.Vector3d;
 
 import java.util.Collections;
+import java.util.List;
+import net.minecraft.world.World;
 
 public class ParticleComponentMotionCollision extends ParticleComponentBase implements IComponentParticleUpdate
 {
@@ -28,6 +30,32 @@ public class ParticleComponentMotionCollision extends ParticleComponentBase impl
     /* Runtime options */
     private Vector3d previous = new Vector3d();
     private Vector3d current = new Vector3d();
+
+    private static Vec3d clipMovement(World world, AxisAlignedBB box, double x, double y, double z)
+    {
+        List<AxisAlignedBB> collisions = world.getCollisionBoxes(null, box.expand(x, y, z));
+
+        for (AxisAlignedBB obstacle : collisions)
+        {
+            y = obstacle.calculateYOffset(box, y);
+        }
+
+        box = box.offset(0D, y, 0D);
+
+        for (AxisAlignedBB obstacle : collisions)
+        {
+            x = obstacle.calculateXOffset(box, x);
+        }
+
+        box = box.offset(x, 0D, 0D);
+
+        for (AxisAlignedBB obstacle : collisions)
+        {
+            z = obstacle.calculateZOffset(box, z);
+        }
+
+        return new Vec3d(x, y, z);
+    }
 
     @Override
     public BaseType toData()
@@ -95,8 +123,8 @@ public class ParticleComponentMotionCollision extends ParticleComponentBase impl
                 return;
             }
 
-            Box box = new Box(prev.x - r, prev.y - r, prev.z - r, prev.x + r, prev.y + r, prev.z + r);
-            Vec3d vec = Entity.adjustMovementForCollisions(null, new Vec3d(x, y, z), box, emitter.world, Collections.emptyList());
+            AxisAlignedBB box = new AxisAlignedBB(prev.x - r, prev.y - r, prev.z - r, prev.x + r, prev.y + r, prev.z + r);
+            Vec3d vec = clipMovement(emitter.world, box, x, y, z);
 
             if (vec.x != x || vec.y != y || vec.z != z)
             {

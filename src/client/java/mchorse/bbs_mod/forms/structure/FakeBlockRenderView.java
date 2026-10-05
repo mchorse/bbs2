@@ -1,29 +1,27 @@
 package mchorse.bbs_mod.forms.structure;
 
-import net.fabricmc.api.EnvType;
-import net.fabricmc.api.Environment;
-import net.minecraft.block.BlockState;
-import net.minecraft.block.Blocks;
-import net.minecraft.block.entity.BlockEntity;
-import net.minecraft.client.render.LightmapTextureManager;
-import net.minecraft.fluid.FluidState;
+import mchorse.bbs_mod.graphics.LightmapTextureManager;
+import net.minecraft.block.state.IBlockState;
+import net.minecraft.client.Minecraft;
+import net.minecraft.init.Biomes;
+import net.minecraft.init.Blocks;
+import net.minecraft.nbt.NBTTagCompound;
+import net.minecraft.tileentity.TileEntity;
+import net.minecraft.util.EnumFacing;
 import net.minecraft.util.math.BlockPos;
-import net.minecraft.util.math.Direction;
-import net.minecraft.world.BlockRenderView;
-import net.minecraft.world.LightType;
+import net.minecraft.world.IBlockAccess;
+import net.minecraft.world.WorldType;
 import net.minecraft.world.biome.Biome;
-import net.minecraft.world.biome.ColorResolver;
-import net.minecraft.world.chunk.light.LightingProvider;
 
-@Environment(EnvType.CLIENT)
-public class FakeBlockRenderView implements BlockRenderView
+import java.util.HashMap;
+import java.util.Map;
+
+public class FakeBlockRenderView implements IBlockAccess
 {
+    private final Map<BlockPos, TileEntity> tiles = new HashMap<>();
     private StructureData data;
-
     public Biome biome;
-
-    private int blockLight = 15;
-    private int skyLight = 15;
+    private int light = LightmapTextureManager.MAX_LIGHT_COORDINATE;
 
     public FakeBlockRenderView(StructureData data)
     {
@@ -32,103 +30,94 @@ public class FakeBlockRenderView implements BlockRenderView
 
     public void delete()
     {
+        for (TileEntity tile : this.tiles.values())
+        {
+            if (tile != null)
+            {
+                tile.invalidate();
+                tile.setWorld(null);
+            }
+        }
+
+        this.tiles.clear();
         this.data = null;
         this.biome = null;
     }
 
-    public void setLight(int packedLight)
+    public void setLight(int light)
     {
-        this.blockLight = LightmapTextureManager.getBlockLightCoordinates(packedLight);
-        this.skyLight = LightmapTextureManager.getSkyLightCoordinates(packedLight);
+        this.light = light;
     }
 
     @Override
-    public BlockEntity getBlockEntity(BlockPos pos)
-    {
-        return null;
-    }
-
-    @Override
-    public BlockState getBlockState(BlockPos pos)
+    public TileEntity getTileEntity(BlockPos pos)
     {
         if (this.data == null)
         {
-            return Blocks.AIR.getDefaultState();
+            return null;
         }
 
-        BlockState state = this.data.blocks.get(pos.toImmutable());
-
-        /* C&B blocks look solid but have an empty shape without a real BE.
-         * Neighbor cull and AO must see air or faces go missing / turn dark. */
-        if (state == null || ChiseledStructureMesher.isChiseled(state))
+        if (!this.tiles.containsKey(pos))
         {
-            return Blocks.AIR.getDefaultState();
+            NBTTagCompound tag = this.data.blockEntities.get(pos);
+            TileEntity tile = null;
+
+            if (tag != null)
+            {
+                tag = tag.copy();
+                tag.setInteger("x", pos.getX());
+                tag.setInteger("y", pos.getY());
+                tag.setInteger("z", pos.getZ());
+                tile = TileEntity.create(Minecraft.getMinecraft().world, tag);
+            }
+
+            this.tiles.put(pos.toImmutable(), tile);
         }
 
-        return state;
+        return this.tiles.get(pos);
     }
 
     @Override
-    public FluidState getFluidState(BlockPos pos)
+    public IBlockState getBlockState(BlockPos pos)
     {
-        return this.getBlockState(pos).getFluidState();
+        return this.data == null ? Blocks.AIR.getDefaultState() : this.data.blocks.getOrDefault(pos, Blocks.AIR.getDefaultState());
     }
 
     @Override
-    public float getBrightness(Direction direction, boolean shaded)
+    public int getCombinedLight(BlockPos pos, int lightValue)
     {
-        if (!shaded)
-        {
-            return 1.0F;
-        }
-
-        switch (direction)
-        {
-            case DOWN:
-                return 0.5F;
-            case UP:
-                return 1.0F;
-            case NORTH:
-            case SOUTH:
-                return 0.8F;
-            default:
-                return 0.6F;
-        }
+        return this.light & 0xffff0000 | Math.max(this.light & 65535, lightValue << 4);
     }
 
     @Override
-    public LightingProvider getLightingProvider()
+    public boolean isAirBlock(BlockPos pos)
     {
-        return null;
+        IBlockState state = this.getBlockState(pos);
+
+        return state.getBlock().isAir(state, this, pos);
     }
 
     @Override
-    public int getColor(BlockPos pos, ColorResolver resolver)
+    public Biome getBiome(BlockPos pos)
     {
-        return this.biome != null ? resolver.getColor(this.biome, pos.getX(), pos.getZ()) : 0xFFFFFFFF;
+        return this.biome == null ? Biomes.PLAINS : this.biome;
     }
 
     @Override
-    public int getLightLevel(LightType type, BlockPos pos)
+    public int getStrongPower(BlockPos pos, EnumFacing side)
     {
-        return type == LightType.SKY ? this.skyLight : this.blockLight;
+        return this.getBlockState(pos).getStrongPower(this, pos, side);
     }
 
     @Override
-    public int getBaseLightLevel(BlockPos pos, int ambientDarkness)
+    public WorldType getWorldType()
     {
-        return 15;
+        return WorldType.DEFAULT;
     }
 
     @Override
-    public int getHeight()
+    public boolean isSideSolid(BlockPos pos, EnumFacing side, boolean fallback)
     {
-        return 384;
-    }
-
-    @Override
-    public int getBottomY()
-    {
-        return -64;
+        return this.getBlockState(pos).isSideSolid(this, pos, side);
     }
 }

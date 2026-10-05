@@ -1,14 +1,15 @@
 package mchorse.bbs_mod.forms.renderers;
 
+import mchorse.bbs_mod.client.WorldCamera;
 import mchorse.bbs_mod.camera.Camera;
 import mchorse.bbs_mod.cubic.render.IModelRenderPass;
 import mchorse.bbs_mod.forms.entities.IEntity;
 import mchorse.bbs_mod.ui.framework.elements.utils.StencilMap;
 import mchorse.bbs_mod.utils.MathUtils;
 import mchorse.bbs_mod.utils.interps.Lerps;
-import net.minecraft.client.MinecraftClient;
-import net.minecraft.client.util.math.MatrixStack;
-import net.minecraft.util.math.RotationAxis;
+import net.minecraft.client.Minecraft;
+import mchorse.bbs_mod.graphics.MatrixStack;
+import mchorse.bbs_mod.graphics.RotationAxis;
 
 public class FormRenderingContext
 {
@@ -66,11 +67,11 @@ public class FormRenderingContext
         return this;
     }
 
-    public FormRenderingContext camera(net.minecraft.client.render.Camera /* NECESSARY */ camera)
+    public FormRenderingContext camera(WorldCamera camera)
     {
         this.camera.position.set(camera.getPos().x, camera.getPos().y, camera.getPos().z);
         this.camera.rotation.set(MathUtils.toRad(-camera.getPitch()), MathUtils.toRad(camera.getYaw()), 0F);
-        this.camera.fov = MathUtils.toRad(MinecraftClient.getInstance().options.getFov().getValue());
+        this.camera.fov = MathUtils.toRad(Minecraft.getMinecraft().gameSettings.fovSetting);
         this.camera.view.identity().rotate(camera.getRotation());
 
         return this;

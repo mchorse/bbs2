@@ -1,5 +1,7 @@
 package mchorse.bbs_mod.entity;
 
+import mchorse.bbs_mod.network.Network;
+
 import mchorse.bbs_mod.forms.FormUtils;
 import mchorse.bbs_mod.forms.entities.IEntity;
 import mchorse.bbs_mod.forms.entities.MCEntity;
@@ -8,35 +10,30 @@ import mchorse.bbs_mod.forms.forms.Form;
 import mchorse.bbs_mod.items.GunProperties;
 import mchorse.bbs_mod.network.ServerNetwork;
 import mchorse.bbs_mod.utils.MathUtils;
-import net.fabricmc.fabric.api.networking.v1.PlayerLookup;
-import net.minecraft.block.BlockState;
-import net.minecraft.block.Blocks;
+import net.minecraft.block.state.IBlockState;
+import net.minecraft.init.Blocks;
 import net.minecraft.enchantment.EnchantmentHelper;
 import net.minecraft.entity.Entity;
-import net.minecraft.entity.EntityType;
-import net.minecraft.entity.LivingEntity;
-import net.minecraft.entity.MovementType;
-import net.minecraft.entity.attribute.EntityAttributes;
-import net.minecraft.entity.damage.DamageSource;
-import net.minecraft.entity.projectile.ProjectileEntity;
-import net.minecraft.entity.projectile.ProjectileUtil;
-import net.minecraft.nbt.NbtCompound;
-import net.minecraft.particle.ParticleTypes;
-import net.minecraft.registry.tag.EntityTypeTags;
-import net.minecraft.server.network.ServerPlayerEntity;
-import net.minecraft.util.hit.BlockHitResult;
-import net.minecraft.util.hit.EntityHitResult;
-import net.minecraft.util.hit.HitResult;
+import net.minecraft.entity.IProjectile;
+import net.minecraft.entity.player.EntityPlayer;
+import net.minecraft.util.EnumParticleTypes;
+import net.minecraft.util.math.RayTraceResult;
+import net.minecraft.entity.EntityLivingBase;
+import net.minecraft.entity.MoverType;
+import net.minecraft.entity.SharedMonsterAttributes;
+import net.minecraft.util.DamageSource;
+import net.minecraft.nbt.NBTTagCompound;
+import net.minecraft.entity.player.EntityPlayerMP;
 import net.minecraft.util.math.BlockPos;
-import net.minecraft.util.math.Box;
-import net.minecraft.util.math.Direction;
+import net.minecraft.util.math.AxisAlignedBB;
+import net.minecraft.util.EnumFacing;
 import net.minecraft.util.math.MathHelper;
 import net.minecraft.util.math.Vec3d;
-import net.minecraft.world.RaycastContext;
 import net.minecraft.world.World;
 
-public class GunProjectileEntity extends ProjectileEntity implements IEntityFormProvider
+public class GunProjectileEntity extends Entity implements IEntityFormProvider, IProjectile
 {
+    private Entity owner;
     private boolean despawn;
     private GunProperties properties = new GunProperties();
     private Form form;
@@ -46,23 +43,96 @@ public class GunProjectileEntity extends ProjectileEntity implements IEntityForm
     private boolean stuck;
     private int lifeLeft;
     private int bounces;
-    private BlockState stuckBlockState;
+    private IBlockState stuckBlockState;
     private boolean impacted;
 
-    public GunProjectileEntity(EntityType<? extends ProjectileEntity> type, World world)
+    private static float updateRotation(float previous, float current)
     {
-        super(type, world);
+        return previous + MathHelper.wrapDegrees(current - previous) * 0.2F;
+    }
+
+    public GunProjectileEntity(World world)
+    {
+        super(world);
+
+        this.setSize(0.25F, 0.25F);
+    }
+
+    public Vec3d getVelocity()
+    {
+        return new Vec3d(this.motionX, this.motionY, this.motionZ);
+    }
+
+    public void setVelocity(Vec3d velocity)
+    {
+        this.motionX = velocity.x;
+        this.motionY = velocity.y;
+        this.motionZ = velocity.z;
+    }
+
+    public void calculateDimensions()
+    {
+        this.setSize(0.25F, 0.25F);
+    }
+
+    public void setVelocity(Entity owner, float pitch, float yaw, float roll, float speed, float inaccuracy)
+    {
+        this.owner = owner;
+        float radians = (float) Math.PI / 180F;
+
+        this.shoot(-MathHelper.sin(yaw * radians) * MathHelper.cos(pitch * radians), -MathHelper.sin((pitch + roll) * radians), MathHelper.cos(yaw * radians) * MathHelper.cos(pitch * radians), speed, inaccuracy);
+    }
+
+    @Override
+    public void shoot(double x, double y, double z, float speed, float inaccuracy)
+    {
+        Vec3d direction = new Vec3d(x, y, z).normalize().add(this.rand.nextGaussian() * 0.0075D * inaccuracy, this.rand.nextGaussian() * 0.0075D * inaccuracy, this.rand.nextGaussian() * 0.0075D * inaccuracy).scale(speed);
+
+        this.setVelocity(direction);
+        this.rotationYaw = MathUtils.toDeg((float) MathHelper.atan2(direction.x, direction.z));
+        this.rotationPitch = MathUtils.toDeg((float) MathHelper.atan2(direction.y, Math.sqrt(direction.x * direction.x + direction.z * direction.z)));
+        this.prevRotationYaw = this.rotationYaw;
+        this.prevRotationPitch = this.rotationPitch;
+    }
+
+    private RayTraceResult traceCollision(Vec3d start, Vec3d end)
+    {
+        RayTraceResult result = this.properties.collideBlocks ? this.world.rayTraceBlocks(start, end, false, true, false) : null;
+        double distance = result == null ? start.squareDistanceTo(end) : start.squareDistanceTo(result.hitVec);
+
+        if (this.properties.collideEntities)
+        {
+            AxisAlignedBB bounds = this.getEntityBoundingBox().expand(this.motionX, this.motionY, this.motionZ).grow(1D);
+
+            for (Entity entity : this.world.getEntitiesWithinAABBExcludingEntity(this, bounds))
+            {
+                if (!entity.canBeCollidedWith() || (entity instanceof EntityPlayer && ((EntityPlayer) entity).isSpectator()) || entity == this.owner && this.ticksExisted < 5)
+                {
+                    continue;
+                }
+
+                RayTraceResult hit = entity.getEntityBoundingBox().grow(0.3D).calculateIntercept(start, end);
+
+                if (hit != null && start.squareDistanceTo(hit.hitVec) <= distance)
+                {
+                    distance = start.squareDistanceTo(hit.hitVec);
+                    result = new RayTraceResult(entity, hit.hitVec);
+                }
+            }
+        }
+
+        return result == null ? new RayTraceResult(RayTraceResult.Type.MISS, end, null, new BlockPos(end)) : result;
     }
 
     private void vanish()
     {
-        this.discard();
+        this.setDead();
         this.executeCommand(this.properties.cmdVanish);
     }
 
     private void impact()
     {
-        if (this.getWorld().isClient)
+        if (this.world.isRemote)
         {
             return;
         }
@@ -71,7 +141,7 @@ public class GunProjectileEntity extends ProjectileEntity implements IEntityForm
         {
             this.setForm(FormUtils.copy(this.properties.impactForm));
 
-            for (ServerPlayerEntity otherPlayer : PlayerLookup.tracking(this))
+            for (EntityPlayerMP otherPlayer : Network.tracking(this))
             {
                 ServerNetwork.sendEntityForm(otherPlayer, this);
             }
@@ -84,14 +154,14 @@ public class GunProjectileEntity extends ProjectileEntity implements IEntityForm
 
     private void executeCommand(String command)
     {
-        if (!command.isEmpty())
+        if (!this.world.isRemote && !command.isEmpty())
         {
-            this.getServer().getCommandManager().executeWithPrefix(this.getCommandSource(), command);
+            this.getServer().getCommandManager().executeCommand(this, command);
         }
     }
 
     @Override
-    protected void initDataTracker()
+    protected void entityInit()
     {}
 
     public GunProperties getProperties()
@@ -103,12 +173,6 @@ public class GunProjectileEntity extends ProjectileEntity implements IEntityForm
     {
         this.properties = properties;
         this.bounces = properties.bounces;
-    }
-
-    @Override
-    public int getEntityId()
-    {
-        return this.getId();
     }
 
     @Override
@@ -134,27 +198,34 @@ public class GunProjectileEntity extends ProjectileEntity implements IEntityForm
     }
 
     @Override
-    protected int getPermissionLevel()
+    public boolean canUseCommand(int level, String command)
     {
-        return 2;
+        return level <= 2;
     }
 
     @Override
-    public boolean shouldReceiveFeedback()
+    public boolean sendCommandFeedback()
     {
         return false;
     }
 
     @Override
-    public boolean shouldRender(double distance)
+    public boolean isInRangeToRenderDist(double distance)
     {
         return true;
     }
 
     @Override
-    public void tick()
+    public void onUpdate()
     {
-        super.tick();
+        super.onUpdate();
+
+        if (this.despawn)
+        {
+            this.setDead();
+
+            return;
+        }
 
         this.getEntity().update();
 
@@ -163,7 +234,7 @@ public class GunProjectileEntity extends ProjectileEntity implements IEntityForm
             this.form.update(this.getEntity());
         }
 
-        if (!this.getWorld().isClient)
+        if (!this.world.isRemote)
         {
             this.lifeLeft += 1;
 
@@ -183,20 +254,20 @@ public class GunProjectileEntity extends ProjectileEntity implements IEntityForm
         /* Movement code */
         Vec3d v = this.getVelocity();
 
-        if (this.prevPitch == 0F && this.prevYaw == 0F)
+        if (this.prevRotationPitch == 0F && this.prevRotationYaw == 0F)
         {
-            this.setYaw(MathUtils.toDeg((float) MathHelper.atan2(v.x, v.z)));
-            this.setPitch(MathUtils.toDeg((float) MathHelper.atan2(v.y, v.horizontalLength())));
+            this.rotationYaw = MathUtils.toDeg((float) MathHelper.atan2(v.x, v.z));
+            this.rotationPitch = MathUtils.toDeg((float) MathHelper.atan2(v.y, Math.sqrt(v.x * v.x + v.z * v.z)));
 
-            this.prevYaw = this.getYaw();
-            this.prevPitch = this.getPitch();
+            this.prevRotationYaw = this.rotationYaw;
+            this.prevRotationPitch = this.rotationPitch;
         }
 
-        BlockPos blockPos = this.getBlockPos();
-        BlockState blockState = this.getWorld().getBlockState(blockPos);
+        BlockPos blockPos = this.getPosition();
+        IBlockState blockState = this.world.getBlockState(blockPos);
         Vec3d pos;
 
-        if (this.isTouchingWaterOrRain() || blockState.isOf(Blocks.POWDER_SNOW))
+        if (this.isWet())
         {
             this.extinguish();
         }
@@ -210,82 +281,66 @@ public class GunProjectileEntity extends ProjectileEntity implements IEntityForm
         }
         else
         {
-            Vec3d oldPos = this.getPos();
+            Vec3d oldPos = this.getPositionVector();
 
             pos = oldPos.add(v);
 
-            HitResult hitResult = ProjectileUtil.getCollision(this, this::canHit, RaycastContext.ShapeType.COLLIDER);
-
-            if (hitResult.getType() != HitResult.Type.MISS)
-            {
-                pos = hitResult.getPos();
-            }
-
-            EntityHitResult entityHitResult = ProjectileUtil.getEntityCollision(this.getWorld(), this, oldPos, pos, this.getBoundingBox().stretch(this.getVelocity()).expand(1.0), this::canHit);
-
-            if (entityHitResult != null)
-            {
-                hitResult = entityHitResult;
-            }
+            RayTraceResult hitResult = this.traceCollision(oldPos, pos);
 
             boolean canCollide =
-                (this.properties.collideBlocks && hitResult.getType() == HitResult.Type.BLOCK) ||
-                (this.properties.collideEntities && hitResult.getType() == HitResult.Type.ENTITY);
+                (this.properties.collideBlocks && hitResult.typeOfHit == RayTraceResult.Type.BLOCK) ||
+                (this.properties.collideEntities && hitResult.typeOfHit == RayTraceResult.Type.ENTITY);
 
             if (canCollide)
             {
-                this.onCollision(hitResult);
+                if (hitResult.typeOfHit == RayTraceResult.Type.ENTITY)
+                {
+                    this.onEntityHit(hitResult);
+                }
+                else
+                {
+                    this.onBlockHit(hitResult);
+                }
 
-                this.velocityDirty = true;
+                this.velocityChanged = true;
             }
 
             v = this.getVelocity();
 
-            double x = this.getX() + v.x;
-            double y = this.getY() + v.y;
-            double z = this.getZ() + v.z;
-            double d = v.horizontalLength();
+            double x = this.posX + v.x;
+            double y = this.posY + v.y;
+            double z = this.posZ + v.z;
+            double d = Math.sqrt(v.x * v.x + v.z * v.z);
 
-            this.setYaw(MathUtils.toDeg((float) MathHelper.atan2(v.x, v.z)));
-            this.setPitch(MathUtils.toDeg((float) MathHelper.atan2(v.y, d)));
-            this.setPitch(updateRotation(this.prevPitch, this.getPitch()));
-            this.setYaw(updateRotation(this.prevYaw, this.getYaw()));
+            this.rotationYaw = MathUtils.toDeg((float) MathHelper.atan2(v.x, v.z));
+            this.rotationPitch = MathUtils.toDeg((float) MathHelper.atan2(v.y, d));
+            this.rotationPitch = updateRotation(this.prevRotationPitch, this.rotationPitch);
+            this.rotationYaw = updateRotation(this.prevRotationYaw, this.rotationYaw);
 
             float friction = this.properties.friction;
             float gravity = this.properties.gravity;
 
-            if (this.isTouchingWater())
+            if (this.isInWater())
             {
                 for (int particles = 0; particles < 4; ++particles)
                 {
                     float hitbox = 0.25F;
 
-                    this.getWorld().addParticle(ParticleTypes.BUBBLE, x - v.x * hitbox, y - v.y * hitbox, z - v.z * hitbox, v.x, v.y, v.z);
+                    this.world.spawnParticle(EnumParticleTypes.WATER_BUBBLE, x - v.x * hitbox, y - v.y * hitbox, z - v.z * hitbox, v.x, v.y, v.z);
                 }
 
                 friction = 0.6F;
             }
 
-            this.setVelocity(v.multiply(friction).subtract(0, gravity, 0));
+            this.setVelocity(v.scale(friction).subtract(0, gravity, 0));
             this.setPosition(x, y, z);
-            this.checkBlockCollision();
-        }
-    }
-
-    @Override
-    public void checkDespawn()
-    {
-        super.checkDespawn();
-
-        if (this.despawn)
-        {
-            this.discard();
+            this.doBlockCollisions();
         }
     }
 
     private boolean shouldFall()
     {
-        return this.stuck && this.getWorld().isSpaceEmpty((new Box(this.getPos(), this.getPos())).expand(0.06));
+        return this.stuck && this.world.getCollisionBoxes(this, new AxisAlignedBB(this.getPositionVector(), this.getPositionVector()).grow(0.06)).isEmpty();
     }
 
     private void fall()
@@ -294,52 +349,47 @@ public class GunProjectileEntity extends ProjectileEntity implements IEntityForm
 
         this.stuck = false;
 
-        this.setVelocity(v.multiply(this.random.nextFloat() * 0.2F, this.random.nextFloat() * 0.2F, this.random.nextFloat() * 0.2F));
+        this.setVelocity(new Vec3d(v.x * this.rand.nextFloat() * 0.2F, v.y * this.rand.nextFloat() * 0.2F, v.z * this.rand.nextFloat() * 0.2F));
     }
 
-    public void move(MovementType movementType, Vec3d movement)
+    @Override
+    public void move(MoverType movementType, double x, double y, double z)
     {
-        super.move(movementType, movement);
+        super.move(movementType, x, y, z);
 
-        if (movementType != MovementType.SELF && this.shouldFall())
+        if (movementType != MoverType.SELF && this.shouldFall())
         {
             this.fall();
         }
     }
 
-    @Override
-    protected void onEntityHit(EntityHitResult entityHitResult)
+    protected void onEntityHit(RayTraceResult entityRayTraceResult)
     {
-        super.onEntityHit(entityHitResult);
-
-        if (this.getWorld().isClient || this.properties.damage <= 0F)
+        if (this.world.isRemote || this.properties.damage <= 0F)
         {
             return;
         }
 
-        Entity entity = entityHitResult.getEntity();
+        Entity entity = entityRayTraceResult.entityHit;
         float length = (float)this.getVelocity().length();
         int damage = MathHelper.ceil(MathHelper.clamp(length * this.properties.damage, 0, Integer.MAX_VALUE));
 
-        Entity owner = this.getOwner();
-        DamageSource source = this.getDamageSources().magic();
+        Entity owner = this.owner;
+        DamageSource source = DamageSource.MAGIC;
 
-        int fireTicks = entity.getFireTicks();
-        boolean deflectsArrows = entity.getType().isIn(EntityTypeTags.DEFLECTS_ARROWS);
-
-        if (this.isOnFire() && !deflectsArrows)
+        if (entity.attackEntityFrom(source, (float) damage))
         {
-            entity.setOnFireFor(5);
-        }
+            if (this.isBurning())
+            {
+                entity.setFire(5);
+            }
 
-        if (entity.damage(source, (float) damage))
-        {
-            if (entity instanceof LivingEntity livingEntity)
+            if (entity instanceof EntityLivingBase livingEntity)
             {
                 if (this.properties.knockback > 0)
                 {
-                    double resistanceFactor = Math.max(0D, 1D - livingEntity.getAttributeValue(EntityAttributes.GENERIC_KNOCKBACK_RESISTANCE));
-                    Vec3d punchVector = this.getVelocity().multiply(1D).normalize().multiply(this.properties.knockback * 0.6D * resistanceFactor);
+                    double resistanceFactor = Math.max(0D, 1D - livingEntity.getEntityAttribute(SharedMonsterAttributes.KNOCKBACK_RESISTANCE).getAttributeValue());
+                    Vec3d punchVector = this.getVelocity().scale(1D).normalize().scale(this.properties.knockback * 0.6D * resistanceFactor);
 
                     if (punchVector.lengthSquared() > 0D)
                     {
@@ -347,45 +397,37 @@ public class GunProjectileEntity extends ProjectileEntity implements IEntityForm
                     }
                 }
 
-                if (owner instanceof LivingEntity)
+                if (owner instanceof EntityLivingBase)
                 {
-                    EnchantmentHelper.onUserDamaged(livingEntity, owner);
-                    EnchantmentHelper.onTargetDamaged((LivingEntity)owner, livingEntity);
+                    EnchantmentHelper.applyThornEnchantments(livingEntity, owner);
+                    EnchantmentHelper.applyArthropodEnchantments((EntityLivingBase)owner, livingEntity);
                 }
 
                 this.onHit(livingEntity);
             }
         }
-        else if (deflectsArrows)
-        {
-            this.deflect();
-        }
         else
         {
-            entity.setFireTicks(fireTicks);
-            this.setVelocity(this.getVelocity().multiply(-0.1D));
-            this.setYaw(this.getYaw() + 180F);
+            this.setVelocity(this.getVelocity().scale(-0.1D));
+            this.rotationYaw = this.rotationYaw + 180F;
 
-            this.prevYaw += 180F;
+            this.prevRotationYaw += 180F;
         }
     }
 
     public void deflect()
     {
-        float random = this.random.nextFloat() * 360F;
+        float random = this.rand.nextFloat() * 360F;
 
-        this.setVelocity(this.getVelocity().rotateY(MathUtils.toRad(random)).multiply(0.5D));
-        this.setYaw(this.getYaw() + random);
+        this.setVelocity(this.getVelocity().rotateYaw(MathUtils.toRad(random)).scale(0.5D));
+        this.rotationYaw = this.rotationYaw + random;
 
-        this.prevYaw += random;
+        this.prevRotationYaw += random;
     }
 
-    @Override
-    protected void onBlockHit(BlockHitResult blockHitResult)
+    protected void onBlockHit(RayTraceResult blockRayTraceResult)
     {
-        super.onBlockHit(blockHitResult);
-
-        Vec3d velocity = blockHitResult.getPos().subtract(this.getX(), this.getY(), this.getZ());
+        Vec3d velocity = blockRayTraceResult.hitVec.subtract(this.posX, this.posY, this.posZ);
 
         if (this.bounces > 0)
         {
@@ -395,13 +437,13 @@ public class GunProjectileEntity extends ProjectileEntity implements IEntityForm
 
             float damp = this.properties.bounceDamping;
 
-            if (blockHitResult.getSide().getAxis() == Direction.Axis.X) velocity = velocity.multiply(-damp, damp, damp);
-            if (blockHitResult.getSide().getAxis() == Direction.Axis.Y) velocity = velocity.multiply(damp, -damp, damp);
-            if (blockHitResult.getSide().getAxis() == Direction.Axis.Z) velocity = velocity.multiply(damp, damp, -damp);
+            if (blockRayTraceResult.sideHit.getAxis() == EnumFacing.Axis.X) velocity = new Vec3d(-velocity.x * damp, velocity.y * damp, velocity.z * damp);
+            if (blockRayTraceResult.sideHit.getAxis() == EnumFacing.Axis.Y) velocity = new Vec3d(velocity.x * damp, -velocity.y * damp, velocity.z * damp);
+            if (blockRayTraceResult.sideHit.getAxis() == EnumFacing.Axis.Z) velocity = new Vec3d(velocity.x * damp, velocity.y * damp, -velocity.z * damp);
         }
         else
         {
-            this.stuckBlockState = this.getWorld().getBlockState(blockHitResult.getBlockPos());
+            this.stuckBlockState = this.world.getBlockState(blockRayTraceResult.getBlockPos());
             this.stuck = true;
 
             if (this.properties.vanish)
@@ -412,13 +454,13 @@ public class GunProjectileEntity extends ProjectileEntity implements IEntityForm
 
         this.setVelocity(velocity);
 
-        Vec3d gravity = velocity.normalize().multiply(0.05D);
+        Vec3d gravity = velocity.normalize().scale(0.05D);
 
-        this.setPos(this.getX() - gravity.x, this.getY() - gravity.y, this.getZ() - gravity.z);
+        this.setPosition(this.posX - gravity.x, this.posY - gravity.y, this.posZ - gravity.z);
         this.impact();
     }
 
-    protected void onHit(LivingEntity target)
+    protected void onHit(EntityLivingBase target)
     {
         if (this.bounces <= 0 && this.properties.vanish)
         {
@@ -431,36 +473,26 @@ public class GunProjectileEntity extends ProjectileEntity implements IEntityForm
     }
 
     @Override
-    protected Entity.MoveEffect getMoveEffect()
-    {
-        return MoveEffect.NONE;
-    }
-
-    @Override
-    public boolean isAttackable()
+    protected boolean canTriggerWalking()
     {
         return false;
     }
 
     @Override
-    public void onStartedTrackingBy(ServerPlayerEntity player)
+    public boolean canBeAttackedWithItem()
     {
-        super.onStartedTrackingBy(player);
-        ServerNetwork.sendEntityForm(player, this);
-        ServerNetwork.sendGunProperties(player, this);
+        return false;
     }
 
     @Override
-    public void readCustomDataFromNbt(NbtCompound nbt)
+    public void readEntityFromNBT(NBTTagCompound nbt)
     {
-        super.readCustomDataFromNbt(nbt);
         this.despawn = nbt.getBoolean("despawn");
     }
 
     @Override
-    public void writeCustomDataToNbt(NbtCompound nbt)
+    public void writeEntityToNBT(NBTTagCompound nbt)
     {
-        super.writeCustomDataToNbt(nbt);
-        nbt.putBoolean("despawn", true);
+        nbt.setBoolean("despawn", true);
     }
 }

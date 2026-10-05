@@ -1,5 +1,7 @@
 package mchorse.bbs_mod.film;
 
+import mchorse.bbs_mod.utils.CollectionUtils;
+
 import mchorse.bbs_mod.camera.clips.overwrite.MovementClip;
 import mchorse.bbs_mod.camera.data.Position;
 import mchorse.bbs_mod.data.types.BaseType;
@@ -154,7 +156,7 @@ public class FilmLegacy
                 KeyframeSection copy = new KeyframeSection("");
 
                 copy.copy(section);
-                copy.channels.set(new HashSet<>(Set.of(id)));
+                copy.channels.set(new HashSet<>(CollectionUtils.immutableSet(id)));
                 replay.sections.add(copy);
             }
 
@@ -257,7 +259,7 @@ public class FilmLegacy
             KeyframeChannel<ItemStack> channel = slots.get(slot);
             ItemStack stack = channel == null ? ItemStack.EMPTY : channel.interpolate(tick, ItemStack.EMPTY);
 
-            if (previous == null || !ItemStack.areEqual(previous, stack))
+            if (previous == null || !ItemStack.areItemStacksEqual(previous, stack))
             {
                 hand.insert(tick, stack.copy());
                 previous = stack;

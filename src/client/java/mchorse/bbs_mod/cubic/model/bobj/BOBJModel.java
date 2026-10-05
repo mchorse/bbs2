@@ -1,5 +1,9 @@
 package mchorse.bbs_mod.cubic.model.bobj;
 
+import java.util.stream.Collectors;
+
+import mchorse.bbs_mod.utils.CollectionUtils;
+
 import mchorse.bbs_mod.bobj.BOBJArmature;
 import mchorse.bbs_mod.bobj.BOBJBone;
 import mchorse.bbs_mod.bobj.BOBJLoader;
@@ -135,7 +139,7 @@ public class BOBJModel implements IModel
     @Override
     public Set<String> getShapeKeys()
     {
-        return Set.of();
+        return CollectionUtils.immutableSet();
     }
 
     @Override
@@ -225,7 +229,7 @@ public class BOBJModel implements IModel
         return this.armature.orderedBones.stream()
             .filter((b) -> b.parent.isEmpty())
             .map((b) -> b.name)
-            .toList();
+            .collect(Collectors.collectingAndThen(Collectors.toList(), Collections::unmodifiableList));
     }
 
     @Override

@@ -1,6 +1,8 @@
 package mchorse.bbs_mod.particles.emitter;
 
-import com.mojang.blaze3d.systems.RenderSystem;
+import mchorse.bbs_mod.client.BBSShaders;
+
+import mchorse.bbs_mod.graphics.RenderSystem;
 import mchorse.bbs_mod.BBSModClient;
 import mchorse.bbs_mod.BBSSettings;
 import mchorse.bbs_mod.camera.Camera;
@@ -17,14 +19,14 @@ import mchorse.bbs_mod.particles.components.IComponentParticleUpdate;
 import mchorse.bbs_mod.resources.Link;
 import mchorse.bbs_mod.utils.MathUtils;
 import mchorse.bbs_mod.utils.interps.Lerps;
-import net.minecraft.client.gl.ShaderProgram;
-import net.minecraft.client.render.BufferBuilder;
-import net.minecraft.client.render.GameRenderer;
-import net.minecraft.client.render.Tessellator;
-import net.minecraft.client.render.VertexFormat;
-import net.minecraft.client.render.VertexFormats;
-import net.minecraft.client.util.math.MatrixStack;
-import net.minecraft.entity.LivingEntity;
+import mchorse.bbs_mod.graphics.shaders.ShaderProgram;
+import mchorse.bbs_mod.graphics.vertex.BufferBuilder;
+import net.minecraft.client.renderer.EntityRenderer;
+import mchorse.bbs_mod.graphics.vertex.Tessellator;
+import mchorse.bbs_mod.graphics.vertex.VertexFormat;
+import mchorse.bbs_mod.graphics.vertex.VertexFormats;
+import mchorse.bbs_mod.graphics.MatrixStack;
+import net.minecraft.entity.EntityLivingBase;
 import net.minecraft.world.World;
 import org.joml.Matrix3f;
 import org.joml.Matrix4f;
@@ -49,7 +51,7 @@ public class ParticleEmitter
     public Map<String, IExpression> variables;
 
     public Link texture;
-    public LivingEntity target;
+    public EntityLivingBase target;
     public World world;
     public boolean lit;
 
@@ -123,10 +125,10 @@ public class ParticleEmitter
         return !this.paused ? (this.age + transition) / 20.0 : this.age / 20.0;
     }
 
-    public void setTarget(LivingEntity target)
+    public void setTarget(EntityLivingBase target)
     {
         this.target = target;
-        this.world = target == null ? null : target.getWorld();
+        this.world = target == null ? null : target.getEntityWorld();
     }
 
     public void setWorld(World world)
@@ -467,7 +469,7 @@ public class ParticleEmitter
                 render.renderUI(this.uiParticle, builder, matrix, transition);
             }
 
-            RenderSystem.setShader(GameRenderer::getPositionTexColorProgram);
+            RenderSystem.setShader(BBSShaders::getPositionTexColorProgram);
             RenderSystem.disableCull();
             Draw.drawBuffer(builder);
             RenderSystem.enableCull();

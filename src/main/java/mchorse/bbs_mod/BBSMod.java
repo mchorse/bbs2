@@ -1,5 +1,29 @@
 package mchorse.bbs_mod;
 
+import net.minecraftforge.fml.common.registry.ForgeRegistries;
+import net.minecraftforge.fml.common.registry.EntityRegistry;
+import net.minecraftforge.fml.common.gameevent.TickEvent;
+import net.minecraftforge.fml.common.eventhandler.SubscribeEvent;
+import net.minecraftforge.fml.common.event.FMLServerStoppedEvent;
+import net.minecraftforge.fml.common.event.FMLServerStartingEvent;
+import net.minecraftforge.fml.common.event.FMLInitializationEvent;
+import net.minecraftforge.fml.common.event.FMLPreInitializationEvent;
+import net.minecraftforge.fml.common.SidedProxy;
+import net.minecraftforge.fml.common.ModContainer;
+import net.minecraftforge.fml.common.Mod;
+import net.minecraftforge.fml.common.Loader;
+import net.minecraftforge.event.world.WorldEvent;
+import net.minecraftforge.event.entity.player.PlayerEvent;
+import net.minecraftforge.event.RegistryEvent;
+import net.minecraftforge.common.MinecraftForge;
+import net.minecraft.util.NonNullList;
+import net.minecraft.tileentity.TileEntity;
+import net.minecraft.block.material.Material;
+import mchorse.bbs_mod.proxy.CommonProxy;
+import mchorse.bbs_mod.network.Network;
+import mchorse.bbs_mod.entity.IEntityFormProvider;
+import mchorse.bbs_mod.commands.Commands;
+
 import mchorse.bbs_mod.actions.ActionHandler;
 import mchorse.bbs_mod.actions.ActionManager;
 import mchorse.bbs_mod.actions.types.AttackActionClip;
@@ -70,39 +94,15 @@ import mchorse.bbs_mod.utils.RecentIds;
 import mchorse.bbs_mod.utils.clips.Clip;
 import mchorse.bbs_mod.utils.colors.Colors;
 import mchorse.bbs_mod.utils.factory.MapFactory;
-import net.fabricmc.api.ModInitializer;
-import net.fabricmc.fabric.api.command.v2.CommandRegistrationCallback;
-import net.fabricmc.fabric.api.event.lifecycle.v1.ServerEntityEvents;
-import net.fabricmc.fabric.api.event.lifecycle.v1.ServerLifecycleEvents;
-import net.fabricmc.fabric.api.event.lifecycle.v1.ServerTickEvents;
-import net.fabricmc.fabric.api.gamerule.v1.GameRuleFactory;
-import net.fabricmc.fabric.api.gamerule.v1.GameRuleRegistry;
-import net.fabricmc.fabric.api.itemgroup.v1.FabricItemGroup;
-import net.fabricmc.fabric.api.networking.v1.EntityTrackingEvents;
-import net.fabricmc.fabric.api.networking.v1.ServerPlayConnectionEvents;
-import net.fabricmc.fabric.api.object.builder.v1.block.FabricBlockSettings;
-import net.fabricmc.fabric.api.object.builder.v1.block.entity.FabricBlockEntityTypeBuilder;
-import net.fabricmc.fabric.api.object.builder.v1.entity.FabricDefaultAttributeRegistry;
-import net.fabricmc.fabric.api.object.builder.v1.entity.FabricEntityTypeBuilder;
-import net.fabricmc.loader.api.FabricLoader;
-import net.fabricmc.loader.api.metadata.CustomValue;
 import net.minecraft.block.Block;
-import net.minecraft.block.entity.BlockEntityType;
-import net.minecraft.entity.EntityDimensions;
-import net.minecraft.entity.EntityType;
-import net.minecraft.entity.SpawnGroup;
-import net.minecraft.item.BlockItem;
+import net.minecraft.item.ItemBlock;
 import net.minecraft.item.Item;
-import net.minecraft.item.ItemGroup;
+import net.minecraft.creativetab.CreativeTabs;
 import net.minecraft.item.ItemStack;
-import net.minecraft.nbt.NbtCompound;
-import net.minecraft.registry.Registries;
-import net.minecraft.registry.Registry;
-import net.minecraft.server.network.ServerPlayerEntity;
-import net.minecraft.sound.SoundEvent;
-import net.minecraft.text.Text;
-import net.minecraft.util.Identifier;
-import net.minecraft.util.WorldSavePath;
+import net.minecraft.nbt.NBTTagCompound;
+import net.minecraft.entity.player.EntityPlayerMP;
+import net.minecraft.util.SoundEvent;
+import net.minecraft.util.ResourceLocation;
 import net.minecraft.util.math.BlockPos;
 import net.minecraft.world.GameRules;
 
@@ -111,11 +111,40 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.function.Consumer;
 
-public class BBSMod implements ModInitializer
+@Mod(modid = BBSMod.MOD_ID, name = "BBS", version = BBSBuild.VERSION, acceptedMinecraftVersions = "[1.12.2]", dependencies = "required-after:mixinbooter@[11.14,)")
+public class BBSMod
 {
     public static final String MOD_ID = "bbs";
 
     public static final EventBus events = new EventBus();
+
+    public static final ResourceLocation ACTOR_ENTITY = new ResourceLocation(MOD_ID, "actor");
+    public static final ResourceLocation GUN_PROJECTILE_ENTITY = new ResourceLocation(MOD_ID, "gun_projectile");
+    public static final Block MODEL_BLOCK = new ModelBlock();
+    public static final Block CHROMA_RED_BLOCK = createChromaBlock();
+    public static final Block CHROMA_GREEN_BLOCK = createChromaBlock();
+    public static final Block CHROMA_BLUE_BLOCK = createChromaBlock();
+    public static final Block CHROMA_CYAN_BLOCK = createChromaBlock();
+    public static final Block CHROMA_MAGENTA_BLOCK = createChromaBlock();
+    public static final Block CHROMA_YELLOW_BLOCK = createChromaBlock();
+    public static final Block CHROMA_BLACK_BLOCK = createChromaBlock();
+    public static final Block CHROMA_WHITE_BLOCK = createChromaBlock();
+
+    public static final ItemBlock MODEL_BLOCK_ITEM = new ItemBlock(MODEL_BLOCK);
+    public static final GunItem GUN_ITEM = new GunItem();
+    public static final ItemBlock CHROMA_RED_BLOCK_ITEM = new ItemBlock(CHROMA_RED_BLOCK);
+    public static final ItemBlock CHROMA_GREEN_BLOCK_ITEM = new ItemBlock(CHROMA_GREEN_BLOCK);
+    public static final ItemBlock CHROMA_BLUE_BLOCK_ITEM = new ItemBlock(CHROMA_BLUE_BLOCK);
+    public static final ItemBlock CHROMA_CYAN_BLOCK_ITEM = new ItemBlock(CHROMA_CYAN_BLOCK);
+    public static final ItemBlock CHROMA_MAGENTA_BLOCK_ITEM = new ItemBlock(CHROMA_MAGENTA_BLOCK);
+    public static final ItemBlock CHROMA_YELLOW_BLOCK_ITEM = new ItemBlock(CHROMA_YELLOW_BLOCK);
+    public static final ItemBlock CHROMA_BLACK_BLOCK_ITEM = new ItemBlock(CHROMA_BLACK_BLOCK);
+    public static final ItemBlock CHROMA_WHITE_BLOCK_ITEM = new ItemBlock(CHROMA_WHITE_BLOCK);
+
+    public static final String BBS_EDITING_RULE = "bbsEditing";
+    public static final CreativeTabs ITEM_GROUP = new BBSCreativeTab();
+
+    public static final SoundEvent CLICK = registerSound("click");
 
     private static ActionManager actions;
 
@@ -141,87 +170,17 @@ public class BBSMod implements ModInitializer
     private static MapFactory<Clip, ClipFactoryData> factoryCameraClips;
     private static MapFactory<Clip, ClipFactoryData> factoryActionClips;
 
-    public static final EntityType<ActorEntity> ACTOR_ENTITY = Registry.register(
-        Registries.ENTITY_TYPE,
-        new Identifier(MOD_ID, "actor"),
-        FabricEntityTypeBuilder.create(SpawnGroup.CREATURE, ActorEntity::new)
-            .dimensions(EntityDimensions.fixed(0.6F, 1.8F))
-            .trackRangeBlocks(256)
-            .trackedUpdateRate(1)
-            .build());
+    @SidedProxy(clientSide = "mchorse.bbs_mod.proxy.ClientProxy", serverSide = "mchorse.bbs_mod.proxy.CommonProxy")
+    public static CommonProxy proxy;
 
-    public static final EntityType<GunProjectileEntity> GUN_PROJECTILE_ENTITY = Registry.register(
-        Registries.ENTITY_TYPE,
-        new Identifier(MOD_ID, "gun_projectile"),
-        FabricEntityTypeBuilder.create(SpawnGroup.CREATURE, GunProjectileEntity::new)
-            .dimensions(EntityDimensions.fixed(0.25F, 0.25F))
-            .trackRangeChunks(24)
-            .trackedUpdateRate(1)
-            .build());
-
-    public static final Block MODEL_BLOCK = new ModelBlock(FabricBlockSettings.create()
-        .noBlockBreakParticles()
-        .dropsNothing()
-        .noCollision()
-        .nonOpaque()
-        .notSolid()
-        .strength(0F));
-    public static final Block CHROMA_RED_BLOCK = createChromaBlock();
-    public static final Block CHROMA_GREEN_BLOCK = createChromaBlock();
-    public static final Block CHROMA_BLUE_BLOCK = createChromaBlock();
-    public static final Block CHROMA_CYAN_BLOCK = createChromaBlock();
-    public static final Block CHROMA_MAGENTA_BLOCK = createChromaBlock();
-    public static final Block CHROMA_YELLOW_BLOCK = createChromaBlock();
-    public static final Block CHROMA_BLACK_BLOCK = createChromaBlock();
-    public static final Block CHROMA_WHITE_BLOCK = createChromaBlock();
-
-    public static final BlockItem MODEL_BLOCK_ITEM = new BlockItem(MODEL_BLOCK, new Item.Settings());
-    public static final GunItem GUN_ITEM = new GunItem(new Item.Settings().maxCount(1));
-    public static final BlockItem CHROMA_RED_BLOCK_ITEM = new BlockItem(CHROMA_RED_BLOCK, new Item.Settings());
-    public static final BlockItem CHROMA_GREEN_BLOCK_ITEM = new BlockItem(CHROMA_GREEN_BLOCK, new Item.Settings());
-    public static final BlockItem CHROMA_BLUE_BLOCK_ITEM = new BlockItem(CHROMA_BLUE_BLOCK, new Item.Settings());
-    public static final BlockItem CHROMA_CYAN_BLOCK_ITEM = new BlockItem(CHROMA_CYAN_BLOCK, new Item.Settings());
-    public static final BlockItem CHROMA_MAGENTA_BLOCK_ITEM = new BlockItem(CHROMA_MAGENTA_BLOCK, new Item.Settings());
-    public static final BlockItem CHROMA_YELLOW_BLOCK_ITEM = new BlockItem(CHROMA_YELLOW_BLOCK, new Item.Settings());
-    public static final BlockItem CHROMA_BLACK_BLOCK_ITEM = new BlockItem(CHROMA_BLACK_BLOCK, new Item.Settings());
-    public static final BlockItem CHROMA_WHITE_BLOCK_ITEM = new BlockItem(CHROMA_WHITE_BLOCK, new Item.Settings());
-
-    public static final GameRules.Key<GameRules.BooleanRule> BBS_EDITING_RULE = GameRuleRegistry.register("bbsEditing", GameRules.Category.MISC, GameRuleFactory.createBooleanRule(true));
-
-    public static final BlockEntityType<ModelBlockEntity> MODEL_BLOCK_ENTITY = Registry.register(
-        Registries.BLOCK_ENTITY_TYPE,
-        new Identifier(MOD_ID, "model_block_entity"),
-        FabricBlockEntityTypeBuilder.create(ModelBlockEntity::new, MODEL_BLOCK).build()
-    );
-
-    public static final ItemGroup ITEM_GROUP = FabricItemGroup.builder()
-        .icon(() -> createModelBlockStack(Link.assets("textures/icon.png")))
-        .displayName(Text.translatable("itemGroup.bbs.main"))
-        .entries((context, entries) ->
-        {
-            entries.add(createModelBlockStack(Link.assets("textures/model_block.png")));
-            entries.add(CHROMA_RED_BLOCK_ITEM);
-            entries.add(CHROMA_GREEN_BLOCK_ITEM);
-            entries.add(CHROMA_BLUE_BLOCK_ITEM);
-            entries.add(CHROMA_CYAN_BLOCK_ITEM);
-            entries.add(CHROMA_MAGENTA_BLOCK_ITEM);
-            entries.add(CHROMA_YELLOW_BLOCK_ITEM);
-            entries.add(CHROMA_BLACK_BLOCK_ITEM);
-            entries.add(CHROMA_WHITE_BLOCK_ITEM);
-            entries.add(new ItemStack(GUN_ITEM));
-        })
-        .build();
-
-    public static final SoundEvent CLICK = registerSound("click");
+    private static File worldFolder;
 
     private static SoundEvent registerSound(String path)
     {
-        Identifier id = new Identifier(MOD_ID, path);
+        ResourceLocation id = new ResourceLocation(MOD_ID, path);
 
-        return Registry.register(Registries.SOUND_EVENT, id, SoundEvent.of(id));
+        return new SoundEvent(id).setRegistryName(id);
     }
-
-    private static File worldFolder;
 
     public static File getWorldFolder()
     {
@@ -230,18 +189,14 @@ public class BBSMod implements ModInitializer
 
     private static Block createChromaBlock()
     {
-        return new Block(FabricBlockSettings.create()
-            .noBlockBreakParticles()
-            .dropsNothing()
-            .requiresTool()
-            .strength(-1F, 3600000F));
+        return new Block(Material.ROCK).setBlockUnbreakable().setResistance(3600000F);
     }
 
     private static ItemStack createModelBlockStack(Link texture)
     {
         ItemStack stack = new ItemStack(MODEL_BLOCK_ITEM);
         ModelBlockEntity entity = new ModelBlockEntity(BlockPos.ORIGIN, MODEL_BLOCK.getDefaultState());
-        NbtCompound nbt = new NbtCompound();
+        NBTTagCompound nbt = new NBTTagCompound();
         BillboardForm form = new BillboardForm();
         ModelProperties properties = entity.getProperties();
 
@@ -250,10 +205,10 @@ public class BBSMod implements ModInitializer
         properties.setForm(form);
         properties.getTransformFirstPerson().translate.set(0F, 0F, -0.25F);
 
-        NbtCompound compound = entity.createNbtWithId();
+        NBTTagCompound compound = entity.writeToNBT(new NBTTagCompound());
 
-        nbt.put("BlockEntityTag", compound);
-        stack.setNbt(nbt);
+        nbt.setTag("BlockEntityTag", compound);
+        stack.setTagCompound(nbt);
 
         return stack;
     }
@@ -349,21 +304,14 @@ public class BBSMod implements ModInitializer
         return recentFilms;
     }
 
-    /* Mod version (from fabric.mod.json metadata) */
-
     public static String getVersion()
     {
-        return FabricLoader.getInstance().getModContainer(MOD_ID)
-            .map((container) -> container.getMetadata().getVersion().getFriendlyString())
-            .orElse("unknown");
+        return BBSBuild.VERSION;
     }
 
     public static String getGitCommit()
     {
-        return FabricLoader.getInstance().getModContainer(MOD_ID)
-            .map((container) -> container.getMetadata().getCustomValue("bbs:git_commit"))
-            .map(CustomValue::getAsString)
-            .orElse("unknown");
+        return BBSBuild.GIT_COMMIT;
     }
 
     public static MapFactory<Clip, ClipFactoryData> getFactoryCameraClips()
@@ -376,22 +324,38 @@ public class BBSMod implements ModInitializer
         return factoryActionClips;
     }
 
-    @Override
-    public void onInitialize()
+    public static Settings setupConfig(Icon icon, String id, File destination, Consumer<SettingsBuilder> registerer)
+    {
+        SettingsBuilder builder = new SettingsBuilder(icon, id, destination);
+        Settings settings = builder.getSettings();
+
+        registerer.accept(builder);
+
+        BBSMod.settings.modules.put(settings.getId(), settings);
+        BBSMod.settings.load(settings, settings.file);
+
+        return settings;
+    }
+
+    @Mod.EventHandler
+    public void preInit(FMLPreInitializationEvent event)
     {
         /* Core */
-        gameFolder = FabricLoader.getInstance().getGameDir().toFile();
+        gameFolder = event.getModConfigurationDirectory().getParentFile();
         assetsFolder = new File(gameFolder, "config/bbs/assets");
         settingsFolder = new File(gameFolder, "config/bbs/settings");
 
         assetsFolder.mkdirs();
 
-        FabricLoader.getInstance()
-            .getEntrypointContainers("bbs-addon", BBSAddonMod.class)
-            .forEach((container) ->
+        MinecraftForge.EVENT_BUS.register(this);
+
+        for (ModContainer container : Loader.instance().getActiveModList())
+        {
+            if (container.getMod() instanceof BBSAddonMod)
             {
-                events.register(container.getEntrypoint());
-            });
+                events.register(container.getMod());
+            }
+        }
 
         actions = new ActionManager();
 
@@ -459,112 +423,161 @@ public class BBSMod implements ModInitializer
 
         events.post(new RegisterSettingsEvent());
 
-        /* Networking */
+        Network.setup();
         ServerNetwork.setup();
-
-        /* Commands */
-        CommandRegistrationCallback.EVENT.register(BBSCommands::register);
-
-        /* Event listener */
-        registerEvents();
-
-        /* Entities */
-        FabricDefaultAttributeRegistry.register(ACTOR_ENTITY, ActorEntity.createActorAttributes());
-
-        /* Blocks */
-        Registry.register(Registries.BLOCK, new Identifier(MOD_ID, "model"), MODEL_BLOCK);
-        Registry.register(Registries.BLOCK, new Identifier(MOD_ID, "chroma_red"), CHROMA_RED_BLOCK);
-        Registry.register(Registries.BLOCK, new Identifier(MOD_ID, "chroma_green"), CHROMA_GREEN_BLOCK);
-        Registry.register(Registries.BLOCK, new Identifier(MOD_ID, "chroma_blue"), CHROMA_BLUE_BLOCK);
-        Registry.register(Registries.BLOCK, new Identifier(MOD_ID, "chroma_cyan"), CHROMA_CYAN_BLOCK);
-        Registry.register(Registries.BLOCK, new Identifier(MOD_ID, "chroma_magenta"), CHROMA_MAGENTA_BLOCK);
-        Registry.register(Registries.BLOCK, new Identifier(MOD_ID, "chroma_yellow"), CHROMA_YELLOW_BLOCK);
-        Registry.register(Registries.BLOCK, new Identifier(MOD_ID, "chroma_black"), CHROMA_BLACK_BLOCK);
-        Registry.register(Registries.BLOCK, new Identifier(MOD_ID, "chroma_white"), CHROMA_WHITE_BLOCK);
-
-        Registry.register(Registries.ITEM, new Identifier(MOD_ID, "model"), MODEL_BLOCK_ITEM);
-        Registry.register(Registries.ITEM, new Identifier(MOD_ID, "gun"), GUN_ITEM);
-        Registry.register(Registries.ITEM, new Identifier(MOD_ID, "chroma_red"), CHROMA_RED_BLOCK_ITEM);
-        Registry.register(Registries.ITEM, new Identifier(MOD_ID, "chroma_green"), CHROMA_GREEN_BLOCK_ITEM);
-        Registry.register(Registries.ITEM, new Identifier(MOD_ID, "chroma_blue"), CHROMA_BLUE_BLOCK_ITEM);
-        Registry.register(Registries.ITEM, new Identifier(MOD_ID, "chroma_cyan"), CHROMA_CYAN_BLOCK_ITEM);
-        Registry.register(Registries.ITEM, new Identifier(MOD_ID, "chroma_magenta"), CHROMA_MAGENTA_BLOCK_ITEM);
-        Registry.register(Registries.ITEM, new Identifier(MOD_ID, "chroma_yellow"), CHROMA_YELLOW_BLOCK_ITEM);
-        Registry.register(Registries.ITEM, new Identifier(MOD_ID, "chroma_black"), CHROMA_BLACK_BLOCK_ITEM);
-        Registry.register(Registries.ITEM, new Identifier(MOD_ID, "chroma_white"), CHROMA_WHITE_BLOCK_ITEM);
-
-        Registry.register(Registries.ITEM_GROUP, new Identifier(MOD_ID, "main"), ITEM_GROUP);
+        ActionHandler.registerHandlers(actions);
+        EntityRegistry.registerModEntity(ACTOR_ENTITY, ActorEntity.class, "actor", 0, this, 256, 1, true);
+        EntityRegistry.registerModEntity(GUN_PROJECTILE_ENTITY, GunProjectileEntity.class, "gun_projectile", 1, this, 384, 1, true);
+        TileEntity.register(new ResourceLocation(MOD_ID, "model_block_entity").toString(), ModelBlockEntity.class);
     }
 
-    private void registerEvents()
+    @Mod.EventHandler
+    public void init(FMLInitializationEvent event)
     {
-        ServerEntityEvents.ENTITY_LOAD.register((entity, world) ->
+        proxy.init();
+    }
+
+    @Mod.EventHandler
+    public void serverStarting(FMLServerStartingEvent event)
+    {
+        worldFolder = event.getServer().getWorld(0).getSaveHandler().getWorldDirectory();
+        event.registerServerCommand(new Commands(event.getServer()));
+    }
+
+    @Mod.EventHandler
+    public void serverStopped(FMLServerStoppedEvent event)
+    {
+        actions.reset();
+        ServerNetwork.reset();
+        runnables.clear();
+    }
+
+    @SubscribeEvent
+    public void registerBlocks(RegistryEvent.Register<Block> event)
+    {
+        Block[] blocks = {MODEL_BLOCK, CHROMA_RED_BLOCK, CHROMA_GREEN_BLOCK, CHROMA_BLUE_BLOCK, CHROMA_CYAN_BLOCK, CHROMA_MAGENTA_BLOCK, CHROMA_YELLOW_BLOCK, CHROMA_BLACK_BLOCK, CHROMA_WHITE_BLOCK};
+        String[] names = {"model", "chroma_red", "chroma_green", "chroma_blue", "chroma_cyan", "chroma_magenta", "chroma_yellow", "chroma_black", "chroma_white"};
+
+        for (int i = 0; i < blocks.length; i++)
         {
-            if (entity instanceof ServerPlayerEntity player)
-            {
-                Morph morph = Morph.getMorph(player);
+            event.getRegistry().register(blocks[i].setRegistryName(MOD_ID, names[i]).setTranslationKey(MOD_ID + "." + names[i]).setCreativeTab(ITEM_GROUP));
+        }
+    }
 
-                ServerNetwork.sendMorphToTracked(player, morph.getForm());
-            }
-        });
+    @SubscribeEvent
+    public void registerItems(RegistryEvent.Register<Item> event)
+    {
+        ItemBlock[] blocks = {MODEL_BLOCK_ITEM, CHROMA_RED_BLOCK_ITEM, CHROMA_GREEN_BLOCK_ITEM, CHROMA_BLUE_BLOCK_ITEM, CHROMA_CYAN_BLOCK_ITEM, CHROMA_MAGENTA_BLOCK_ITEM, CHROMA_YELLOW_BLOCK_ITEM, CHROMA_BLACK_BLOCK_ITEM, CHROMA_WHITE_BLOCK_ITEM};
 
-        ServerLifecycleEvents.SERVER_STARTED.register((event) -> worldFolder = event.getSavePath(WorldSavePath.ROOT).toFile());
-        ServerPlayConnectionEvents.JOIN.register((handler, sender, server) ->
+        for (ItemBlock item : blocks)
         {
-            ServerNetwork.sendHandshake(server, sender);
-            ServerNetwork.sendRecentFilms(server, handler.player);
-        });
+            event.getRegistry().register(item.setRegistryName(item.getBlock().getRegistryName()));
+        }
 
-        ActionHandler.registerHandlers(actions);
+        event.getRegistry().register(GUN_ITEM.setRegistryName(MOD_ID, "gun").setTranslationKey(MOD_ID + ".gun").setCreativeTab(ITEM_GROUP));
+    }
 
-        ServerTickEvents.START_SERVER_TICK.register((server) ->
+    @SubscribeEvent
+    public void registerSounds(RegistryEvent.Register<SoundEvent> event)
+    {
+        event.getRegistry().register(CLICK);
+    }
+
+    @SubscribeEvent
+    public void worldLoaded(WorldEvent.Load event)
+    {
+        GameRules rules = event.getWorld().getGameRules();
+
+        if (!rules.hasRule(BBS_EDITING_RULE))
+        {
+            rules.addGameRule(BBS_EDITING_RULE, "true", GameRules.ValueType.BOOLEAN_VALUE);
+        }
+    }
+
+    @SubscribeEvent
+    public void playerJoined(net.minecraftforge.fml.common.gameevent.PlayerEvent.PlayerLoggedInEvent event)
+    {
+        if (event.player instanceof EntityPlayerMP player)
+        {
+            ServerNetwork.sendHandshake(player.getServer(), player);
+            ServerNetwork.sendRecentFilms(player.getServer(), player);
+            ServerNetwork.sendMorphToTracked(player, Morph.getMorph(player).getForm());
+        }
+    }
+
+    @SubscribeEvent
+    public void playerLeft(net.minecraftforge.fml.common.gameevent.PlayerEvent.PlayerLoggedOutEvent event)
+    {
+        ServerNetwork.disconnect(event.player.getUniqueID());
+    }
+
+    @SubscribeEvent
+    public void serverTick(TickEvent.ServerTickEvent event)
+    {
+        if (event.phase == TickEvent.Phase.START)
         {
             actions.tick();
-        });
-
-        ServerTickEvents.END_SERVER_TICK.register((server) ->
+        }
+        else
         {
-            for (Runnable runnable : runnables)
-            {
-                runnable.run();
-            }
+            List<Runnable> pending = new ArrayList<>(runnables);
 
             runnables.clear();
-        });
+            pending.forEach(Runnable::run);
+        }
+    }
 
-        ServerLifecycleEvents.SERVER_STOPPED.register((server) ->
-        {
-            actions.reset();
-            ServerNetwork.reset();
-        });
-
-        EntityTrackingEvents.START_TRACKING.register((trackedEntity, player) ->
+    @SubscribeEvent
+    public void startTracking(PlayerEvent.StartTracking event)
+    {
+        if (event.getEntityPlayer() instanceof EntityPlayerMP player)
         {
             runnables.add(() ->
             {
-                if (trackedEntity instanceof ServerPlayerEntity playerTwo)
+                if (event.getTarget() instanceof EntityPlayerMP target)
                 {
-                    Morph morph = Morph.getMorph(trackedEntity);
+                    Morph morph = Morph.getMorph(target);
 
                     if (morph != null)
                     {
-                        ServerNetwork.sendMorph(player, playerTwo.getId(), morph.getForm());
+                        ServerNetwork.sendMorph(player, target.getEntityId(), morph.getForm());
                     }
                 }
+                else if (event.getTarget() instanceof IEntityFormProvider provider)
+                {
+                    ServerNetwork.sendEntityForm(player, provider);
+                }
+
+                if (event.getTarget() instanceof GunProjectileEntity projectile)
+                {
+                    ServerNetwork.sendGunProperties(player, projectile);
+                }
             });
-        });
+        }
     }
 
-    public static Settings setupConfig(Icon icon, String id, File destination, Consumer<SettingsBuilder> registerer)
+    private static class BBSCreativeTab extends CreativeTabs
     {
-        SettingsBuilder builder = new SettingsBuilder(icon, id, destination);
-        Settings settings = builder.getSettings();
+        private BBSCreativeTab()
+        {
+            super("bbs.main");
+        }
 
-        registerer.accept(builder);
+        @Override
+        public ItemStack createIcon()
+        {
+            return createModelBlockStack(Link.assets("textures/icon.png"));
+        }
 
-        BBSMod.settings.modules.put(settings.getId(), settings);
-        BBSMod.settings.load(settings, settings.file);
+        @Override
+        public void displayAllRelevantItems(NonNullList<ItemStack> items)
+        {
+            items.add(createModelBlockStack(Link.assets("textures/model_block.png")));
 
-        return settings;
+            for (Item item : new Item[] {CHROMA_RED_BLOCK_ITEM, CHROMA_GREEN_BLOCK_ITEM, CHROMA_BLUE_BLOCK_ITEM, CHROMA_CYAN_BLOCK_ITEM, CHROMA_MAGENTA_BLOCK_ITEM, CHROMA_YELLOW_BLOCK_ITEM, CHROMA_BLACK_BLOCK_ITEM, CHROMA_WHITE_BLOCK_ITEM, GUN_ITEM})
+            {
+                items.add(new ItemStack(item));
+            }
+        }
     }
 }

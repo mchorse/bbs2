@@ -15,7 +15,7 @@ import mchorse.bbs_mod.utils.interps.Interpolations;
 import mchorse.bbs_mod.utils.keyframes.Keyframe;
 import mchorse.bbs_mod.utils.keyframes.KeyframeChannel;
 import mchorse.bbs_mod.utils.keyframes.KeyframeSegment;
-import net.minecraft.entity.EquipmentSlot;
+import net.minecraft.inventory.EntityEquipmentSlot;
 import org.joml.Vector2d;
 
 import java.util.ArrayList;
@@ -312,12 +312,12 @@ public class ReplayProperties extends ValueGroup
 
         if (empty)
         {
-            this.mainHand.createTrack().insert(tick, entity.getEquipmentStack(EquipmentSlot.MAINHAND).copy());
-            this.offHand.createTrack().insert(tick, entity.getEquipmentStack(EquipmentSlot.OFFHAND).copy());
-            this.armorHead.createTrack().insert(tick, entity.getEquipmentStack(EquipmentSlot.HEAD).copy());
-            this.armorChest.createTrack().insert(tick, entity.getEquipmentStack(EquipmentSlot.CHEST).copy());
-            this.armorLegs.createTrack().insert(tick, entity.getEquipmentStack(EquipmentSlot.LEGS).copy());
-            this.armorFeet.createTrack().insert(tick, entity.getEquipmentStack(EquipmentSlot.FEET).copy());
+            this.mainHand.createTrack().insert(tick, entity.getEquipmentStack(EntityEquipmentSlot.MAINHAND).copy());
+            this.offHand.createTrack().insert(tick, entity.getEquipmentStack(EntityEquipmentSlot.OFFHAND).copy());
+            this.armorHead.createTrack().insert(tick, entity.getEquipmentStack(EntityEquipmentSlot.HEAD).copy());
+            this.armorChest.createTrack().insert(tick, entity.getEquipmentStack(EntityEquipmentSlot.CHEST).copy());
+            this.armorLegs.createTrack().insert(tick, entity.getEquipmentStack(EntityEquipmentSlot.LEGS).copy());
+            this.armorFeet.createTrack().insert(tick, entity.getEquipmentStack(EntityEquipmentSlot.FEET).copy());
             this.selectedSlot.createTrack().insert(tick, entity.getSelectedSlot());
         }
     }
@@ -442,12 +442,12 @@ public class ReplayProperties extends ValueGroup
             this.applyExtra(sticks, prev, 8, this.extra2X, this.extra2Y, tick);
         }
 
-        entity.setEquipmentStack(EquipmentSlot.MAINHAND, this.mainHand.evaluateAt(tick));
-        entity.setEquipmentStack(EquipmentSlot.OFFHAND, this.offHand.evaluateAt(tick));
-        entity.setEquipmentStack(EquipmentSlot.HEAD, this.armorHead.evaluateAt(tick));
-        entity.setEquipmentStack(EquipmentSlot.CHEST, this.armorChest.evaluateAt(tick));
-        entity.setEquipmentStack(EquipmentSlot.LEGS, this.armorLegs.evaluateAt(tick));
-        entity.setEquipmentStack(EquipmentSlot.FEET, this.armorFeet.evaluateAt(tick));
+        entity.setEquipmentStack(EntityEquipmentSlot.MAINHAND, this.mainHand.evaluateAt(tick));
+        entity.setEquipmentStack(EntityEquipmentSlot.OFFHAND, this.offHand.evaluateAt(tick));
+        entity.setEquipmentStack(EntityEquipmentSlot.HEAD, this.armorHead.evaluateAt(tick));
+        entity.setEquipmentStack(EntityEquipmentSlot.CHEST, this.armorChest.evaluateAt(tick));
+        entity.setEquipmentStack(EntityEquipmentSlot.LEGS, this.armorLegs.evaluateAt(tick));
+        entity.setEquipmentStack(EntityEquipmentSlot.FEET, this.armorFeet.evaluateAt(tick));
     }
 
     /**

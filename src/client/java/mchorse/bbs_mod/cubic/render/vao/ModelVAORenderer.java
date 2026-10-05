@@ -1,10 +1,17 @@
 package mchorse.bbs_mod.cubic.render.vao;
 
-import com.mojang.blaze3d.systems.RenderSystem;
-import net.minecraft.client.gl.GlUniform;
-import net.minecraft.client.gl.ShaderProgram;
-import net.minecraft.client.render.VertexFormats;
-import net.minecraft.client.util.math.MatrixStack;
+import org.lwjgl.opengl.GL15;
+
+import org.lwjgl.opengl.GL11;
+
+import mchorse.bbs_mod.graphics.RenderSystem;
+import mchorse.bbs_mod.client.BBSRendering;
+import mchorse.bbs_mod.utils.NativeBufferStack;
+import java.nio.FloatBuffer;
+import mchorse.bbs_mod.graphics.shaders.Uniform;
+import mchorse.bbs_mod.graphics.shaders.ShaderProgram;
+import mchorse.bbs_mod.graphics.vertex.VertexFormats;
+import mchorse.bbs_mod.graphics.MatrixStack;
 import org.joml.Matrix4f;
 import org.lwjgl.opengl.GL30;
 
@@ -12,8 +19,34 @@ public class ModelVAORenderer
 {
     public static void render(ShaderProgram shader, IModelVAO modelVAO, MatrixStack stack, float r, float g, float b, float a, int light, int overlay)
     {
-        int currentVAO = GL30.glGetInteger(GL30.GL_VERTEX_ARRAY_BINDING);
-        int currentElementArrayBuffer = GL30.glGetInteger(GL30.GL_ELEMENT_ARRAY_BUFFER_BINDING);
+        int currentVAO = GL11.glGetInteger(GL30.GL_VERTEX_ARRAY_BINDING);
+        int currentElementArrayBuffer = GL11.glGetInteger(GL15.GL_ELEMENT_ARRAY_BUFFER_BINDING);
+
+        if (BBSRendering.isWorldShadersEnabled())
+        {
+            int mode = GL11.glGetInteger(GL11.GL_MATRIX_MODE);
+
+            GL11.glMatrixMode(GL11.GL_MODELVIEW);
+            GL11.glPushMatrix();
+
+            try (NativeBufferStack buffers = NativeBufferStack.stackPush())
+            {
+                FloatBuffer matrix = buffers.mallocFloat(16);
+
+                stack.peek().getPositionMatrix().get(matrix);
+                GL11.glMultMatrix(matrix);
+                modelVAO.render(shader.getFormat(), r, g, b, a, light, overlay);
+            }
+            finally
+            {
+                GL11.glPopMatrix();
+                GL11.glMatrixMode(mode);
+                GL30.glBindVertexArray(currentVAO);
+                GL15.glBindBuffer(GL15.GL_ELEMENT_ARRAY_BUFFER, currentElementArrayBuffer);
+            }
+
+            return;
+        }
 
         setupUniforms(stack, shader);
 
@@ -22,7 +55,7 @@ public class ModelVAORenderer
         shader.unbind();
 
         GL30.glBindVertexArray(currentVAO);
-        GL30.glBindBuffer(GL30.GL_ELEMENT_ARRAY_BUFFER, currentElementArrayBuffer);
+        GL15.glBindBuffer(GL15.GL_ELEMENT_ARRAY_BUFFER, currentElementArrayBuffer);
     }
 
     public static void setupUniforms(MatrixStack stack, ShaderProgram shader)
@@ -46,7 +79,7 @@ public class ModelVAORenderer
          * the BBS mod's model.json shader is being used instead that provides NormalMat
          * uniform.
          */
-        GlUniform normalUniform = shader.getUniform("NormalMat");
+        Uniform normalUniform = shader.getUniform("NormalMat");
 
         if (normalUniform != null)
         {

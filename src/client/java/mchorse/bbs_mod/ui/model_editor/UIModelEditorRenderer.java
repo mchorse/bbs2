@@ -1,7 +1,12 @@
 package mchorse.bbs_mod.ui.model_editor;
 
-import com.mojang.blaze3d.systems.RenderSystem;
-import com.mojang.blaze3d.systems.VertexSorter;
+import org.lwjgl.input.Mouse;
+import mchorse.bbs_mod.graphics.window.GameWindow;
+
+import com.github.bsideup.jabel.Desugar;
+
+import mchorse.bbs_mod.graphics.RenderSystem;
+import mchorse.bbs_mod.graphics.VertexSorter;
 import mchorse.bbs_mod.BBSModClient;
 import mchorse.bbs_mod.BBSSettings;
 import mchorse.bbs_mod.client.BBSShaders;
@@ -48,22 +53,22 @@ import mchorse.bbs_mod.utils.Pair;
 import mchorse.bbs_mod.utils.colors.Color;
 import mchorse.bbs_mod.utils.colors.Colors;
 import mchorse.bbs_mod.utils.pose.Transform;
-import net.minecraft.client.MinecraftClient;
-import net.minecraft.client.gl.GlUniform;
-import net.minecraft.client.gl.ShaderProgram;
-import net.minecraft.client.render.BufferBuilder;
-import net.minecraft.client.render.GameRenderer;
-import net.minecraft.client.render.LightmapTextureManager;
-import net.minecraft.client.render.OverlayTexture;
-import net.minecraft.client.render.Tessellator;
-import net.minecraft.client.render.VertexFormat;
-import net.minecraft.client.render.VertexFormats;
-import net.minecraft.client.render.model.json.ModelTransformationMode;
-import net.minecraft.client.util.math.MatrixStack;
-import net.minecraft.entity.EquipmentSlot;
+import net.minecraft.client.Minecraft;
+import mchorse.bbs_mod.graphics.shaders.Uniform;
+import mchorse.bbs_mod.graphics.shaders.ShaderProgram;
+import mchorse.bbs_mod.graphics.vertex.BufferBuilder;
+import net.minecraft.client.renderer.EntityRenderer;
+import mchorse.bbs_mod.graphics.LightmapTextureManager;
+import mchorse.bbs_mod.graphics.OverlayTexture;
+import mchorse.bbs_mod.graphics.vertex.Tessellator;
+import mchorse.bbs_mod.graphics.vertex.VertexFormat;
+import mchorse.bbs_mod.graphics.vertex.VertexFormats;
+import net.minecraft.client.renderer.block.model.ItemCameraTransforms.TransformType;
+import mchorse.bbs_mod.graphics.MatrixStack;
+import net.minecraft.inventory.EntityEquipmentSlot;
 import net.minecraft.item.ItemStack;
-import net.minecraft.item.Items;
-import net.minecraft.util.math.RotationAxis;
+import net.minecraft.init.Items;
+import mchorse.bbs_mod.graphics.RotationAxis;
 import org.joml.Matrix3f;
 import org.joml.Matrix4f;
 import org.joml.Vector3f;
@@ -122,12 +127,12 @@ public class UIModelEditorRenderer extends UIModelRenderer implements GizmoViewp
     {
         /* Sample gear for the armor / held-items previews: full diamond armor,
          * a diamond sword in the main hand and a golden one in the off hand. */
-        this.equipmentEntity.setEquipmentStack(EquipmentSlot.HEAD, new ItemStack(Items.DIAMOND_HELMET));
-        this.equipmentEntity.setEquipmentStack(EquipmentSlot.CHEST, new ItemStack(Items.DIAMOND_CHESTPLATE));
-        this.equipmentEntity.setEquipmentStack(EquipmentSlot.LEGS, new ItemStack(Items.DIAMOND_LEGGINGS));
-        this.equipmentEntity.setEquipmentStack(EquipmentSlot.FEET, new ItemStack(Items.DIAMOND_BOOTS));
-        this.equipmentEntity.setEquipmentStack(EquipmentSlot.MAINHAND, new ItemStack(Items.DIAMOND_SWORD));
-        this.equipmentEntity.setEquipmentStack(EquipmentSlot.OFFHAND, new ItemStack(Items.GOLDEN_SWORD));
+        this.equipmentEntity.setEquipmentStack(EntityEquipmentSlot.HEAD, new ItemStack(Items.DIAMOND_HELMET));
+        this.equipmentEntity.setEquipmentStack(EntityEquipmentSlot.CHEST, new ItemStack(Items.DIAMOND_CHESTPLATE));
+        this.equipmentEntity.setEquipmentStack(EntityEquipmentSlot.LEGS, new ItemStack(Items.DIAMOND_LEGGINGS));
+        this.equipmentEntity.setEquipmentStack(EntityEquipmentSlot.FEET, new ItemStack(Items.DIAMOND_BOOTS));
+        this.equipmentEntity.setEquipmentStack(EntityEquipmentSlot.MAINHAND, new ItemStack(Items.DIAMOND_SWORD));
+        this.equipmentEntity.setEquipmentStack(EntityEquipmentSlot.OFFHAND, new ItemStack(Items.GOLDEN_SWORD));
     }
 
     public void setupEquipmentPreview(Supplier<Boolean> showArmor, Supplier<Boolean> showItems)
@@ -280,16 +285,16 @@ public class UIModelEditorRenderer extends UIModelRenderer implements GizmoViewp
             RenderSystem.disableCull();
         }
 
-        GameRenderer gameRenderer = MinecraftClient.getInstance().gameRenderer;
+        EntityRenderer entityRenderer = Minecraft.getMinecraft().entityRenderer;
 
-        gameRenderer.getLightmapTextureManager().enable();
-        gameRenderer.getOverlayTexture().setupOverlayColor();
+        entityRenderer.enableLightmap();
+        RenderSystem.setShaderTexture(1, OverlayTexture.getTexture());
 
         BBSModClient.getTextures().bindTexture(model.getTexture());
 
         Supplier<ShaderProgram> shader = model.isVAORendered()
             ? BBSShaders::getModel
-            : GameRenderer::getRenderTypeEntityTranslucentCullProgram;
+            : BBSShaders::getRenderTypeEntityTranslucentCullProgram;
 
         stack.push();
         this.applyConfigScale(stack);
@@ -298,8 +303,8 @@ public class UIModelEditorRenderer extends UIModelRenderer implements GizmoViewp
         this.drawModel(stack, shader, null);
         this.captureGizmo(stack);
 
-        gameRenderer.getLightmapTextureManager().disable();
-        gameRenderer.getOverlayTexture().teardownOverlayColor();
+        entityRenderer.disableLightmap();
+        RenderSystem.setShaderTexture(1, 0);
         RenderSystem.disableBlend();
 
         if (!model.config.culling.get())
@@ -331,7 +336,7 @@ public class UIModelEditorRenderer extends UIModelRenderer implements GizmoViewp
         Matrix4f matrix = context.batcher.getMatrix();
         BufferBuilder builder = Tessellator.getInstance().getBuffer();
 
-        RenderSystem.setShader(GameRenderer::getPositionColorProgram);
+        RenderSystem.setShader(BBSShaders::getPositionColorProgram);
         builder.begin(VertexFormat.DrawMode.DEBUG_LINES, VertexFormats.POSITION_COLOR);
 
         for (int x = -1; x <= 1; x += 2)
@@ -370,16 +375,16 @@ public class UIModelEditorRenderer extends UIModelRenderer implements GizmoViewp
             RenderSystem.disableCull();
         }
 
-        GameRenderer gameRenderer = MinecraftClient.getInstance().gameRenderer;
+        EntityRenderer entityRenderer = Minecraft.getMinecraft().entityRenderer;
 
-        gameRenderer.getLightmapTextureManager().enable();
-        gameRenderer.getOverlayTexture().setupOverlayColor();
+        entityRenderer.enableLightmap();
+        RenderSystem.setShaderTexture(1, OverlayTexture.getTexture());
 
         BBSModClient.getTextures().bindTexture(model.getTexture());
 
         Supplier<ShaderProgram> shader = model.isVAORendered()
             ? BBSShaders::getModel
-            : GameRenderer::getRenderTypeEntityTranslucentCullProgram;
+            : BBSShaders::getRenderTypeEntityTranslucentCullProgram;
 
         /* only the slot's bone and its descendants render as the arm, exactly like renderArm */
         this.setArmVisibility(model, slot.group);
@@ -395,8 +400,8 @@ public class UIModelEditorRenderer extends UIModelRenderer implements GizmoViewp
 
         this.restoreArmVisibility(model);
 
-        gameRenderer.getLightmapTextureManager().disable();
-        gameRenderer.getOverlayTexture().teardownOverlayColor();
+        entityRenderer.disableLightmap();
+        RenderSystem.setShaderTexture(1, 0);
         RenderSystem.disableBlend();
 
         if (!model.config.culling.get())
@@ -520,7 +525,7 @@ public class UIModelEditorRenderer extends UIModelRenderer implements GizmoViewp
             return;
         }
 
-        MinecraftClient mc = MinecraftClient.getInstance();
+        Minecraft mc = Minecraft.getMinecraft();
 
         if (mc.world == null)
         {
@@ -535,8 +540,8 @@ public class UIModelEditorRenderer extends UIModelRenderer implements GizmoViewp
 
         if (items)
         {
-            ModelEquipmentRenderer.renderItems(this.equipmentBones, stack, this.equipmentEntity, model, EquipmentSlot.MAINHAND, ModelTransformationMode.THIRD_PERSON_RIGHT_HAND, model.config.itemsMain.getSlots(), Color.white(), OverlayTexture.DEFAULT_UV, light);
-            ModelEquipmentRenderer.renderItems(this.equipmentBones, stack, this.equipmentEntity, model, EquipmentSlot.OFFHAND, ModelTransformationMode.THIRD_PERSON_LEFT_HAND, model.config.itemsOff.getSlots(), Color.white(), OverlayTexture.DEFAULT_UV, light);
+            ModelEquipmentRenderer.renderItems(this.equipmentBones, stack, this.equipmentEntity, model, EntityEquipmentSlot.MAINHAND, TransformType.THIRD_PERSON_RIGHT_HAND, model.config.itemsMain.getSlots(), Color.white(), OverlayTexture.DEFAULT_UV, light);
+            ModelEquipmentRenderer.renderItems(this.equipmentBones, stack, this.equipmentEntity, model, EntityEquipmentSlot.OFFHAND, TransformType.THIRD_PERSON_LEFT_HAND, model.config.itemsOff.getSlots(), Color.white(), OverlayTexture.DEFAULT_UV, light);
         }
 
         if (armor)
@@ -830,14 +835,14 @@ public class UIModelEditorRenderer extends UIModelRenderer implements GizmoViewp
         int h = texture.height;
 
         ShaderProgram previewProgram = BBSShaders.getPickerPreviewProgram();
-        GlUniform target = previewProgram.getUniform("Target");
+        Uniform target = previewProgram.getUniform("Target");
 
         if (target != null)
         {
             target.set(this.gizmoStencil.getIndex());
         }
 
-        GlUniform highlight = previewProgram.getUniform("HighlightColor");
+        Uniform highlight = previewProgram.getUniform("HighlightColor");
 
         if (highlight != null)
         {
@@ -866,13 +871,13 @@ public class UIModelEditorRenderer extends UIModelRenderer implements GizmoViewp
             return;
         }
 
-        MinecraftClient mc = MinecraftClient.getInstance();
+        Minecraft mc = Minecraft.getMinecraft();
         boolean elementMode = this.elementPickable.get() && this.model.getModel() instanceof Model;
 
         this.gizmoStencil.setup(Link.bbs("stencil_model_editor"));
 
-        int w = mc.getWindow().getWidth();
-        int h = mc.getWindow().getHeight();
+        int w = GameWindow.get().getWidth();
+        int h = GameWindow.get().getHeight();
         Texture texture = this.gizmoStencil.getFramebuffer().getMainTexture();
 
         if (texture.width != w || texture.height != h)
@@ -915,10 +920,10 @@ public class UIModelEditorRenderer extends UIModelRenderer implements GizmoViewp
             Gizmo.INSTANCE.renderStencilInterface(context, this.gizmoProjection, this.area, this.gizmoStencilMap);
         }
 
-        this.gizmoStencil.pick((int) mc.mouse.getX(), (int) (h - mc.mouse.getY()));
+        this.gizmoStencil.pick((int) Mouse.getX(), (int) (h - (mc.displayHeight - Mouse.getY() - 1)));
         this.gizmoStencil.unbind(this.gizmoStencilMap);
 
-        mc.getFramebuffer().beginWrite(true);
+        mc.getFramebuffer().bindFramebuffer(true);
     }
 
     /**
@@ -956,9 +961,9 @@ public class UIModelEditorRenderer extends UIModelRenderer implements GizmoViewp
 
     private void endStencilPass()
     {
-        MinecraftClient mc = MinecraftClient.getInstance();
+        Minecraft mc = Minecraft.getMinecraft();
 
-        RenderSystem.viewport(0, 0, mc.getWindow().getFramebufferWidth(), mc.getWindow().getFramebufferHeight());
+        RenderSystem.viewport(0, 0, GameWindow.get().getFramebufferWidth(), GameWindow.get().getFramebufferHeight());
         MatrixStackUtils.restoreMatrices();
         RenderStates.depthAlways();
     }
@@ -980,7 +985,7 @@ public class UIModelEditorRenderer extends UIModelRenderer implements GizmoViewp
         MatrixStack stack = this.beginStencilPass(context);
 
         ShaderProgram picker = BBSShaders.getPickerModelsProgram();
-        GlUniform target = picker.getUniform("Target");
+        Uniform target = picker.getUniform("Target");
 
         if (target != null)
         {
@@ -1014,7 +1019,7 @@ public class UIModelEditorRenderer extends UIModelRenderer implements GizmoViewp
         MatrixStack stack = this.beginStencilPass(context);
 
         ShaderProgram picker = BBSShaders.getPickerModelsProgram();
-        GlUniform target = picker.getUniform("Target");
+        Uniform target = picker.getUniform("Target");
 
         if (target != null)
         {
@@ -1346,6 +1351,7 @@ public class UIModelEditorRenderer extends UIModelRenderer implements GizmoViewp
      * A viewport element pick: the group whose geometry was hit and, within it,
      * the specific cube or mesh (exactly one of the two is non-null).
      */
+    @Desugar
     public record PickedElement(ModelGroup group, ModelCube cube, ModelMesh mesh)
     {}
 

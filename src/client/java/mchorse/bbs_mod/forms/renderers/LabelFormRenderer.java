@@ -1,6 +1,6 @@
 package mchorse.bbs_mod.forms.renderers;
 
-import com.mojang.blaze3d.systems.RenderSystem;
+import mchorse.bbs_mod.graphics.RenderSystem;
 import mchorse.bbs_mod.client.BBSShaders;
 import mchorse.bbs_mod.forms.CustomVertexConsumerProvider;
 import mchorse.bbs_mod.forms.FormUtilsClient;
@@ -8,19 +8,19 @@ import mchorse.bbs_mod.forms.forms.LabelForm;
 import mchorse.bbs_mod.forms.renderers.utils.FormColorBlend;
 import mchorse.bbs_mod.graphics.Draw;
 import mchorse.bbs_mod.ui.framework.UIContext;
-import mchorse.bbs_mod.ui.framework.elements.utils.FontRenderer;
+import net.minecraft.client.gui.FontRenderer;
+import mchorse.bbs_mod.graphics.LegacyRenderUtils;
 import mchorse.bbs_mod.utils.MatrixStackUtils;
 import mchorse.bbs_mod.utils.StringUtils;
 import mchorse.bbs_mod.utils.colors.Color;
 import mchorse.bbs_mod.utils.joml.Vectors;
-import net.minecraft.client.MinecraftClient;
-import net.minecraft.client.font.TextRenderer;
-import net.minecraft.client.render.BufferBuilder;
-import net.minecraft.client.render.GameRenderer;
-import net.minecraft.client.render.Tessellator;
-import net.minecraft.client.render.VertexFormat;
-import net.minecraft.client.render.VertexFormats;
-import net.minecraft.client.util.math.MatrixStack;
+import net.minecraft.client.Minecraft;
+import mchorse.bbs_mod.graphics.vertex.BufferBuilder;
+import net.minecraft.client.renderer.EntityRenderer;
+import mchorse.bbs_mod.graphics.vertex.Tessellator;
+import mchorse.bbs_mod.graphics.vertex.VertexFormat;
+import mchorse.bbs_mod.graphics.vertex.VertexFormats;
+import mchorse.bbs_mod.graphics.MatrixStack;
 import org.joml.Matrix4f;
 import org.joml.Vector3f;
 
@@ -87,7 +87,7 @@ public class LabelFormRenderer extends FormRenderer<LabelForm>
             context.stack.peek().getNormalMatrix().identity();
         }
 
-        TextRenderer renderer = MinecraftClient.getInstance().textRenderer;
+        FontRenderer renderer = Minecraft.getMinecraft().fontRenderer;
         CustomVertexConsumerProvider consumers = FormUtilsClient.getProvider();
         float scale = 1F / 16F;
         int light = context.light;
@@ -124,11 +124,11 @@ public class LabelFormRenderer extends FormRenderer<LabelForm>
         context.stack.pop();
     }
 
-    private void renderString(FormRenderingContext context, CustomVertexConsumerProvider consumers, TextRenderer renderer, int light)
+    private void renderString(FormRenderingContext context, CustomVertexConsumerProvider consumers, FontRenderer renderer, int light)
     {
         String content = StringUtils.processColoredText(this.form.text.get());
-        int w = renderer.getWidth(content) - 1;
-        int h = renderer.fontHeight - 2;
+        int w = renderer.getStringWidth(content) - 1;
+        int h = renderer.FONT_HEIGHT - 2;
         int x = (int) (-w * this.form.anchorX.get());
         int y = (int) (-h * this.form.anchorY.get());
 
@@ -142,11 +142,11 @@ public class LabelFormRenderer extends FormRenderer<LabelForm>
         {
             context.stack.push();
             context.stack.translate(0F, 0F, -0.1F);
-            renderer.draw(content, x + this.form.shadowX.get(), y + this.form.shadowY.get(), shadowColor.getARGBColor(), false, context.stack.peek().getPositionMatrix(), consumers, TextRenderer.TextLayerType.NORMAL, 0, light);
+            LegacyRenderUtils.drawText(content, x + this.form.shadowX.get(), y + this.form.shadowY.get(), shadowColor.getARGBColor(), context.stack, light);
             context.stack.pop();
         }
 
-        renderer.draw(content, x, y, color.getARGBColor(), false, context.stack.peek().getPositionMatrix(), consumers, TextRenderer.TextLayerType.NORMAL, 0, light);
+        LegacyRenderUtils.drawText(content, x, y, color.getARGBColor(), context.stack, light);
 
         RenderSystem.enableDepthTest();
 
@@ -155,12 +155,12 @@ public class LabelFormRenderer extends FormRenderer<LabelForm>
         this.renderShadow(context, x, y, w, h);
     }
 
-    private void renderLimitedString(FormRenderingContext context, CustomVertexConsumerProvider consumers, TextRenderer renderer, int light)
+    private void renderLimitedString(FormRenderingContext context, CustomVertexConsumerProvider consumers, FontRenderer renderer, int light)
     {
         int w = 0;
-        int h = renderer.fontHeight - 2;
+        int h = renderer.FONT_HEIGHT - 2;
         String content = StringUtils.processColoredText(this.form.text.get());
-        List<String> lines = FontRenderer.wrap(renderer, content, this.form.max.get());
+        List<String> lines = renderer.listFormattedStringToWidth(content, this.form.max.get());
 
         if (lines.size() <= 1)
         {
@@ -176,7 +176,7 @@ public class LabelFormRenderer extends FormRenderer<LabelForm>
 
         for (String line : lines)
         {
-            w = Math.max(renderer.getWidth(line) - 1, w);
+            w = Math.max(renderer.getStringWidth(line) - 1, w);
             h += 12;
         }
 
@@ -197,9 +197,9 @@ public class LabelFormRenderer extends FormRenderer<LabelForm>
 
             for (String line : lines)
             {
-                int x2 = x + (this.form.anchorLines.get() ? (int) ((w - renderer.getWidth(line)) * this.form.anchorX.get()) : 0);
+                int x2 = x + (this.form.anchorLines.get() ? (int) ((w - renderer.getStringWidth(line)) * this.form.anchorX.get()) : 0);
 
-                renderer.draw(line, x2 + this.form.shadowX.get(), y2 + this.form.shadowY.get(), shadowColor.getARGBColor(), false, context.stack.peek().getPositionMatrix(), consumers, TextRenderer.TextLayerType.NORMAL, 0, light);
+                LegacyRenderUtils.drawText(line, x2 + this.form.shadowX.get(), y2 + this.form.shadowY.get(), shadowColor.getARGBColor(), context.stack, light);
 
                 y2 += 12;
             }
@@ -217,9 +217,9 @@ public class LabelFormRenderer extends FormRenderer<LabelForm>
 
         for (String line : lines)
         {
-            int x2 = x + (this.form.anchorLines.get() ? (int) ((w - renderer.getWidth(line)) * this.form.anchorX.get()) : 0);
+            int x2 = x + (this.form.anchorLines.get() ? (int) ((w - renderer.getStringWidth(line)) * this.form.anchorX.get()) : 0);
 
-            renderer.draw(line, x2, y2, color, false, context.stack.peek().getPositionMatrix(), consumers, TextRenderer.TextLayerType.NORMAL, 0, light);
+            LegacyRenderUtils.drawText(line, x2, y2, color, context.stack, light);
 
             y2 += 12;
         }
@@ -261,7 +261,7 @@ public class LabelFormRenderer extends FormRenderer<LabelForm>
 
         RenderSystem.enableBlend();
         RenderSystem.enableDepthTest();
-        RenderSystem.setShader(GameRenderer::getPositionColorProgram);
+        RenderSystem.setShader(BBSShaders::getPositionColorProgram);
         Draw.drawBuffer(builder);
         context.stack.pop();
     }

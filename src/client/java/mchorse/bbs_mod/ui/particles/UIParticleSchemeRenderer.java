@@ -1,6 +1,8 @@
 package mchorse.bbs_mod.ui.particles;
 
-import com.mojang.blaze3d.systems.RenderSystem;
+import mchorse.bbs_mod.client.BBSShaders;
+
+import mchorse.bbs_mod.graphics.RenderSystem;
 import mchorse.bbs_mod.graphics.Draw;
 import mchorse.bbs_mod.particles.ParticleScheme;
 import mchorse.bbs_mod.particles.components.expiration.ParticleComponentKillPlane;
@@ -8,27 +10,26 @@ import mchorse.bbs_mod.particles.emitter.ParticleEmitter;
 import mchorse.bbs_mod.ui.framework.UIBaseMenu;
 import mchorse.bbs_mod.ui.framework.UIContext;
 import mchorse.bbs_mod.ui.framework.elements.utils.UIModelRenderer;
-import net.minecraft.client.render.BufferBuilder;
-import net.minecraft.client.render.GameRenderer;
-import net.minecraft.client.render.OverlayTexture;
-import net.minecraft.client.render.Tessellator;
-import net.minecraft.client.render.VertexFormat;
-import net.minecraft.client.render.VertexFormats;
-import net.minecraft.client.texture.NativeImage;
-import net.minecraft.client.texture.NativeImageBackedTexture;
-import net.minecraft.client.util.math.MatrixStack;
+import mchorse.bbs_mod.graphics.vertex.BufferBuilder;
+import net.minecraft.client.renderer.EntityRenderer;
+import mchorse.bbs_mod.graphics.OverlayTexture;
+import mchorse.bbs_mod.graphics.vertex.Tessellator;
+import mchorse.bbs_mod.graphics.vertex.VertexFormat;
+import mchorse.bbs_mod.graphics.vertex.VertexFormats;
+import net.minecraft.client.renderer.texture.DynamicTexture;
+import mchorse.bbs_mod.graphics.MatrixStack;
 import org.joml.Matrix4f;
 import org.joml.Vector3f;
 
 public class UIParticleSchemeRenderer extends UIModelRenderer
 {
-    public ParticleEmitter emitter;
-
     /**
      * A 16x16 fully white texture bound to the particle shader's light map slot
      * (Sampler2) when previewing particles in the editor. See {@link #renderUserModel}.
      */
-    private static NativeImageBackedTexture whiteLightmapTexture;
+    private static DynamicTexture whiteLightmapTexture;
+
+    public ParticleEmitter emitter;
 
     private Vector3f vector = new Vector3f(0, 0, 0);
 
@@ -36,22 +37,22 @@ public class UIParticleSchemeRenderer extends UIModelRenderer
     {
         if (whiteLightmapTexture == null)
         {
-            whiteLightmapTexture = new NativeImageBackedTexture(16, 16, false);
+            whiteLightmapTexture = new DynamicTexture(16, 16);
 
-            NativeImage image = whiteLightmapTexture.getImage();
+            int[] image = whiteLightmapTexture.getTextureData();
 
             for (int y = 0; y < 16; y++)
             {
                 for (int x = 0; x < 16; x++)
                 {
-                    image.setColor(x, y, -1);
+                    image[x + y * 16] = -1;
                 }
             }
 
-            whiteLightmapTexture.upload();
+            whiteLightmapTexture.updateDynamicTexture();
         }
 
-        return whiteLightmapTexture.getGlId();
+        return whiteLightmapTexture.getGlTextureId();
     }
 
     public UIParticleSchemeRenderer()
@@ -116,7 +117,7 @@ public class UIParticleSchemeRenderer extends UIModelRenderer
         RenderSystem.setShaderColor(1F, 1F, 1F, 1F);
         RenderSystem.setShaderTexture(2, getWhiteLightmapTextureId());
 
-        this.emitter.render(VertexFormats.POSITION_TEXTURE_COLOR_LIGHT, GameRenderer::getParticleProgram, stack, OverlayTexture.DEFAULT_UV, context.getTransition());
+        this.emitter.render(VertexFormats.POSITION_TEXTURE_COLOR_LIGHT, BBSShaders::getParticleProgram, stack, OverlayTexture.DEFAULT_UV, context.getTransition());
         RenderSystem.disableDepthTest();
         RenderSystem.disableBlend();
 
@@ -152,7 +153,7 @@ public class UIParticleSchemeRenderer extends UIModelRenderer
         this.calculate(1, 1, a, b, c, d);
         builder.vertex(matrix, this.vector.x, this.vector.y, this.vector.z).color(0, 1, 0, alpha).next();
 
-        RenderSystem.setShader(GameRenderer::getPositionColorProgram);
+        RenderSystem.setShader(BBSShaders::getPositionColorProgram);
         RenderSystem.disableCull();
         Draw.drawBuffer(builder);
         RenderSystem.enableCull();

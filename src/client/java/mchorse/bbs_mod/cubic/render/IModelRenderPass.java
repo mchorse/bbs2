@@ -1,6 +1,6 @@
 package mchorse.bbs_mod.cubic.render;
 
-import net.minecraft.client.gl.ShaderProgram;
+import mchorse.bbs_mod.graphics.shaders.ShaderProgram;
 
 public interface IModelRenderPass
 {

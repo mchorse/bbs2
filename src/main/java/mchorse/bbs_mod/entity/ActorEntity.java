@@ -1,62 +1,47 @@
 package mchorse.bbs_mod.entity;
 
+import mchorse.bbs_mod.utils.CollectionUtils;
+
 import mchorse.bbs_mod.forms.entities.MCEntity;
 import mchorse.bbs_mod.forms.forms.Form;
 import mchorse.bbs_mod.network.ServerNetwork;
 import net.minecraft.entity.Entity;
-import net.minecraft.entity.EntityDimensions;
-import net.minecraft.entity.EntityPose;
-import net.minecraft.entity.EntityType;
-import net.minecraft.entity.EquipmentSlot;
-import net.minecraft.entity.ItemEntity;
-import net.minecraft.entity.LivingEntity;
-import net.minecraft.entity.attribute.DefaultAttributeContainer;
-import net.minecraft.entity.attribute.EntityAttributes;
+import net.minecraft.inventory.EntityEquipmentSlot;
+import net.minecraft.entity.item.EntityItem;
+import net.minecraft.entity.EntityLivingBase;
+import net.minecraft.entity.SharedMonsterAttributes;
 import net.minecraft.item.ItemStack;
-import net.minecraft.nbt.NbtCompound;
-import net.minecraft.network.packet.s2c.play.ItemPickupAnimationS2CPacket;
-import net.minecraft.server.network.ServerPlayerEntity;
-import net.minecraft.server.world.ServerWorld;
-import net.minecraft.util.Arm;
-import net.minecraft.util.math.Box;
+import net.minecraft.nbt.NBTTagCompound;
+import net.minecraft.network.play.server.SPacketCollectItem;
+import net.minecraft.entity.player.EntityPlayerMP;
+import net.minecraft.world.WorldServer;
+import net.minecraft.util.EnumHandSide;
+import net.minecraft.util.math.AxisAlignedBB;
 import net.minecraft.world.World;
 
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 
-public class ActorEntity extends LivingEntity implements IEntityFormProvider
+public class ActorEntity extends EntityLivingBase implements IEntityFormProvider
 {
-    public static DefaultAttributeContainer.Builder createActorAttributes()
-    {
-        return LivingEntity.createLivingAttributes()
-            .add(EntityAttributes.GENERIC_ATTACK_DAMAGE, 1D)
-            .add(EntityAttributes.GENERIC_MOVEMENT_SPEED, 0.1D)
-            .add(EntityAttributes.GENERIC_ATTACK_SPEED)
-            .add(EntityAttributes.GENERIC_LUCK);
-    }
-
     private boolean despawn;
     private MCEntity entity = new MCEntity(this);
     private Form form;
     private String nameTag = "";
 
-    private Map<EquipmentSlot, ItemStack> equipment = new HashMap<>();
+    private Map<EntityEquipmentSlot, ItemStack> equipment = new HashMap<>();
 
-    public ActorEntity(EntityType<? extends LivingEntity> entityType, World world)
+    public ActorEntity(World world)
     {
-        super(entityType, world);
+        super(world);
+
+        this.setSize(0.6F, 1.8F);
     }
 
     public MCEntity getEntity()
     {
         return this.entity;
-    }
-
-    @Override
-    public int getEntityId()
-    {
-        return this.getId();
     }
 
     @Override
@@ -82,7 +67,7 @@ public class ActorEntity extends LivingEntity implements IEntityFormProvider
 
         this.form = form;
 
-        if (!this.getWorld().isClient())
+        if (!this.world.isRemote)
         {
             if (lastForm != null) lastForm.onDemorph(this);
             if (form != null) form.onMorph(this);
@@ -92,41 +77,34 @@ public class ActorEntity extends LivingEntity implements IEntityFormProvider
     }
 
     @Override
-    public EntityDimensions getDimensions(EntityPose pose)
+    protected void applyEntityAttributes()
     {
-        if (this.form != null && this.form.hitbox.get())
-        {
-            float height = this.form.hitboxHeight.get() * (this.isSneaking() ? this.form.hitboxSneakMultiplier.get() : 1F);
-            EntityDimensions dimensions = super.getDimensions(pose);
+        super.applyEntityAttributes();
+        this.getAttributeMap().registerAttribute(SharedMonsterAttributes.ATTACK_DAMAGE).setBaseValue(1D);
+        this.getAttributeMap().registerAttribute(SharedMonsterAttributes.ATTACK_SPEED);
+        this.getAttributeMap().registerAttribute(SharedMonsterAttributes.LUCK);
+        this.getEntityAttribute(SharedMonsterAttributes.MOVEMENT_SPEED).setBaseValue(0.1D);
+    }
 
-            if (dimensions.fixed)
-            {
-                return EntityDimensions.fixed(this.form.hitboxWidth.get(), height);
-            }
+    public void calculateDimensions()
+    {
+        this.width = this.form != null && this.form.hitbox.get() ? this.form.hitboxWidth.get() : 0.6F;
+        this.height = this.form != null && this.form.hitbox.get() ? this.form.hitboxHeight.get() * (this.isSneaking() ? this.form.hitboxSneakMultiplier.get() : 1F) : 1.8F;
+        double halfWidth = this.width / 2D;
 
-            return EntityDimensions.changing(this.form.hitboxWidth.get(), height);
-        }
-
-        return super.getDimensions(pose);
+        this.setEntityBoundingBox(new AxisAlignedBB(this.posX - halfWidth, this.posY, this.posZ - halfWidth, this.posX + halfWidth, this.posY + this.height, this.posZ + halfWidth));
     }
 
     @Override
-    protected float getActiveEyeHeight(EntityPose pose, EntityDimensions dimensions)
+    public float getEyeHeight()
     {
-        if (this.form != null && this.form.hitbox.get())
-        {
-            float height = this.form.hitboxHeight.get() * (this.isSneaking() ? this.form.hitboxSneakMultiplier.get() : 1F);
-
-            return this.form.hitboxEyeHeight.get() * height;
-        }
-
-        return super.getActiveEyeHeight(pose, dimensions);
+        return this.form != null && this.form.hitbox.get() ? this.form.hitboxEyeHeight.get() * this.height : super.getEyeHeight();
     }
 
     @Override
-    public boolean shouldRender(double distance)
+    public boolean isInRangeToRenderDist(double distance)
     {
-        double d = this.getBoundingBox().getAverageSideLength();
+        double d = this.getEntityBoundingBox().getAverageEdgeLength();
 
         if (Double.isNaN(d))
         {
@@ -137,110 +115,100 @@ public class ActorEntity extends LivingEntity implements IEntityFormProvider
     }
 
     @Override
-    public Iterable<ItemStack> getHandItems()
+    public Iterable<ItemStack> getHeldEquipment()
     {
-        return List.of(this.getEquippedStack(EquipmentSlot.MAINHAND), this.getEquippedStack(EquipmentSlot.OFFHAND));
+        return CollectionUtils.immutableList(this.getItemStackFromSlot(EntityEquipmentSlot.MAINHAND), this.getItemStackFromSlot(EntityEquipmentSlot.OFFHAND));
     }
 
     @Override
-    public Iterable<ItemStack> getArmorItems()
+    public Iterable<ItemStack> getArmorInventoryList()
     {
-        return List.of(this.getEquippedStack(EquipmentSlot.FEET), this.getEquippedStack(EquipmentSlot.LEGS), this.getEquippedStack(EquipmentSlot.CHEST), this.getEquippedStack(EquipmentSlot.HEAD));
+        return CollectionUtils.immutableList(this.getItemStackFromSlot(EntityEquipmentSlot.FEET), this.getItemStackFromSlot(EntityEquipmentSlot.LEGS), this.getItemStackFromSlot(EntityEquipmentSlot.CHEST), this.getItemStackFromSlot(EntityEquipmentSlot.HEAD));
     }
 
     @Override
-    public ItemStack getEquippedStack(EquipmentSlot slot)
+    public ItemStack getItemStackFromSlot(EntityEquipmentSlot slot)
     {
         return this.equipment.getOrDefault(slot, ItemStack.EMPTY);
     }
 
     @Override
-    public void equipStack(EquipmentSlot slot, ItemStack stack)
+    public void setItemStackToSlot(EntityEquipmentSlot slot, ItemStack stack)
     {
         this.equipment.put(slot, stack == null ? ItemStack.EMPTY : stack);
     }
 
     @Override
-    public Arm getMainArm()
+    public EnumHandSide getPrimaryHand()
     {
-        return Arm.RIGHT;
+        return EnumHandSide.RIGHT;
     }
 
     @Override
-    public void tick()
+    public void onUpdate()
     {
-        super.tick();
+        super.onUpdate();
 
-        this.tickHandSwing();
+        if (this.despawn)
+        {
+            this.setDead();
+
+            return;
+        }
+
+        this.calculateDimensions();
+
+        this.updateArmSwingProgress();
 
         if (this.form != null)
         {
             this.form.update(this.entity);
         }
 
-        if (this.getWorld().isClient)
+        if (this.world.isRemote)
         {
             return;
         }
 
         /* Pickup items */
-        Box box = this.getBoundingBox().expand(1D, 0.5D, 1D);
-        List<Entity> list = this.getWorld().getOtherEntities(this, box);
+        AxisAlignedBB box = this.getEntityBoundingBox().grow(1D, 0.5D, 1D);
+        List<Entity> list = this.world.getEntitiesWithinAABBExcludingEntity(this, box);
 
         for (Entity entity : list)
         {
-            if (entity instanceof ItemEntity itemEntity)
+            if (entity instanceof EntityItem itemEntity)
             {
-                ItemStack itemStack = itemEntity.getStack();
+                ItemStack itemStack = itemEntity.getItem();
                 int i = itemStack.getCount();
 
-                if (!entity.isRemoved() && !itemEntity.cannotPickup())
+                if (!entity.isDead && !itemEntity.cannotPickup())
                 {
-                    ((ServerWorld) this.getWorld()).getChunkManager().sendToOtherNearbyPlayers(entity, new ItemPickupAnimationS2CPacket(entity.getId(), this.getId(), i));
-                    entity.discard();
+                    ((WorldServer) this.world).getEntityTracker().sendToTracking(entity, new SPacketCollectItem(entity.getEntityId(), this.getEntityId(), i));
+                    entity.setDead();
                 }
             }
         }
     }
 
     @Override
-    public void checkDespawn()
+    public void readEntityFromNBT(NBTTagCompound nbt)
     {
-        super.checkDespawn();
-
-        if (this.despawn)
-        {
-            this.discard();
-        }
-    }
-
-    @Override
-    public void onStartedTrackingBy(ServerPlayerEntity player)
-    {
-        super.onStartedTrackingBy(player);
-
-        ServerNetwork.sendEntityForm(player, this);
-    }
-
-    @Override
-    public void readCustomDataFromNbt(NbtCompound nbt)
-    {
-        super.readCustomDataFromNbt(nbt);
+        super.readEntityFromNBT(nbt);
 
         this.despawn = nbt.getBoolean("despawn");
     }
 
     @Override
-    public void writeCustomDataToNbt(NbtCompound nbt)
+    public void writeEntityToNBT(NBTTagCompound nbt)
     {
-        super.writeCustomDataToNbt(nbt);
+        super.writeEntityToNBT(nbt);
 
-        nbt.putBoolean("despawn", true);
+        nbt.setBoolean("despawn", true);
     }
 
     @Override
-    protected int getPermissionLevel()
+    public boolean canUseCommand(int level, String command)
     {
-        return 4;
+        return level <= 4;
     }
 }

@@ -1,47 +1,48 @@
 package mchorse.bbs_mod.mixin.client;
 
-import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
-import com.llamalad7.mixinextras.injector.wrapoperation.WrapOperation;
 import mchorse.bbs_mod.client.renderer.MorphRenderer;
-import net.minecraft.client.render.VertexConsumerProvider;
-import net.minecraft.client.render.entity.EntityRenderDispatcher;
-import net.minecraft.client.render.entity.EntityRenderer;
-import net.minecraft.client.render.entity.LivingEntityRenderer;
-import net.minecraft.client.util.math.MatrixStack;
+import mchorse.bbs_mod.forms.FormUtilsClient;
+import mchorse.bbs_mod.graphics.MatrixStack;
+import mchorse.bbs_mod.graphics.OverlayTexture;
+import net.minecraft.client.renderer.entity.Render;
+import net.minecraft.client.renderer.entity.RenderManager;
 import net.minecraft.entity.Entity;
-import net.minecraft.entity.LivingEntity;
+import net.minecraft.entity.EntityLivingBase;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.injection.At;
+import org.spongepowered.asm.mixin.injection.Inject;
+import org.spongepowered.asm.mixin.injection.Redirect;
+import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
-@Mixin(EntityRenderDispatcher.class)
+@Mixin(RenderManager.class)
 public class EntityRenderDispatcherMixin
 {
-    @WrapOperation(
-        method = "render",
-        at = @At(
-            value = "INVOKE",
-            target = "Lnet/minecraft/client/render/entity/EntityRenderer;render(Lnet/minecraft/entity/Entity;FFLnet/minecraft/client/util/math/MatrixStack;Lnet/minecraft/client/render/VertexConsumerProvider;I)V"
-        )
-    )
-    private <E extends Entity> void wrapRender(EntityRenderer<E> renderer, E entity, float yaw, float tickDelta, MatrixStack matrices, VertexConsumerProvider vcp, int light, Operation<Void> original)
+    @Inject(method = "renderEntity", at = @At("HEAD"), cancellable = true)
+    private void bbs$hidePlayer(Entity entity, double x, double y, double z, float yaw, float transition, boolean hideDebug, CallbackInfo info)
     {
-        if (entity instanceof LivingEntity livingEntity)
+        if (MorphRenderer.shouldHidePlayer(entity))
         {
-            float whiteOverlayProgress = 0;
+            info.cancel();
+        }
+    }
 
-            if (renderer instanceof LivingEntityRendererInvoker invoker)
-            {
-                whiteOverlayProgress = invoker.bbs$getAnimationCounter(livingEntity, tickDelta);
-            }
+    @Redirect(method = "renderEntity", at = @At(value = "INVOKE", target = "Lnet/minecraft/client/renderer/entity/Render;doRender(Lnet/minecraft/entity/Entity;DDDFF)V"))
+    private <E extends Entity> void renderMorph(Render<E> renderer, E entity, double x, double y, double z, float yaw, float transition)
+    {
+        if (entity instanceof EntityLivingBase living)
+        {
+            MatrixStack matrices = new MatrixStack();
 
-            int o = LivingEntityRenderer.getOverlay(livingEntity, whiteOverlayProgress);
+            matrices.translate(x, y, z);
 
-            if (MorphRenderer.renderLivingEntity(livingEntity, yaw, tickDelta, matrices, vcp, light, o))
+            int overlay = OverlayTexture.getUv(0F, living.hurtTime > 0 || living.deathTime > 0);
+
+            if (MorphRenderer.renderLivingEntity(living, yaw, transition, matrices, FormUtilsClient.getProvider(), living.getBrightnessForRender(), overlay))
             {
                 return;
             }
         }
 
-        original.call(renderer, entity, yaw, tickDelta, matrices, vcp, light);
+        renderer.doRender(entity, x, y, z, yaw, transition);
     }
 }

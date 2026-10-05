@@ -4,29 +4,22 @@ import java.util.LinkedHashMap;
 import java.util.Map;
 
 import net.minecraft.block.Block;
-import net.minecraft.block.BlockState;
-import net.minecraft.nbt.NbtCompound;
-import net.minecraft.nbt.NbtElement;
-import net.minecraft.nbt.NbtHelper;
-import net.minecraft.nbt.NbtList;
-import net.minecraft.registry.Registries;
-import net.minecraft.registry.RegistryEntryLookup;
-import net.minecraft.structure.StructureTemplate;
+import net.minecraft.block.state.IBlockState;
+import net.minecraft.nbt.NBTTagCompound;
+import net.minecraft.nbt.NBTBase;
+import net.minecraft.nbt.NBTUtil;
+import net.minecraft.nbt.NBTTagList;
+import net.minecraft.init.Blocks;
 import net.minecraft.util.math.BlockPos;
 import net.minecraft.util.math.Vec3i;
 
 public class StructureData
 {
-    public Vec3i size = Vec3i.ZERO;
-    public final Map<BlockPos, BlockState> blocks = new LinkedHashMap<>();
-    public final Map<BlockPos, NbtCompound> blockEntities = new LinkedHashMap<>();
+    public Vec3i size = new Vec3i(0, 0, 0);
+    public final Map<BlockPos, IBlockState> blocks = new LinkedHashMap<>();
+    public final Map<BlockPos, NBTTagCompound> blockEntities = new LinkedHashMap<>();
 
-    public static StructureData parse(NbtCompound template)
-    {
-        return parse(template, Registries.BLOCK.getReadOnlyWrapper());
-    }
-
-    public static StructureData parse(NbtCompound template, RegistryEntryLookup<Block> lookup)
+    public static StructureData parse(NBTTagCompound template)
     {
         StructureData data = new StructureData();
 
@@ -35,91 +28,91 @@ public class StructureData
             return data;
         }
 
-        data.size = readVec3i(template.getList(StructureTemplate.SIZE_KEY, NbtElement.INT_TYPE));
+        data.size = readVec3i(template.getTagList("size", 3));
 
-        NbtList palette = pickPalette(template);
-        BlockState[] states = new BlockState[palette.size()];
+        NBTTagList palette = pickPalette(template);
+        IBlockState[] states = new IBlockState[palette.tagCount()];
 
-        for (int i = 0; i < palette.size(); i++)
+        for (int i = 0; i < palette.tagCount(); i++)
         {
-            states[i] = NbtHelper.toBlockState(lookup, palette.getCompound(i));
+            states[i] = NBTUtil.readBlockState( palette.getCompoundTagAt(i));
         }
 
-        NbtList blocks = template.getList(StructureTemplate.BLOCKS_KEY, NbtElement.COMPOUND_TYPE);
+        NBTTagList blocks = template.getTagList("blocks", 10);
 
-        for (int i = 0; i < blocks.size(); i++)
+        for (int i = 0; i < blocks.tagCount(); i++)
         {
-            NbtCompound entry = blocks.getCompound(i);
+            NBTTagCompound entry = blocks.getCompoundTagAt(i);
 
-            if (!entry.contains(StructureTemplate.BLOCKS_STATE_KEY) || !entry.contains(StructureTemplate.BLOCKS_POS_KEY, NbtElement.LIST_TYPE))
+            if (!entry.hasKey("state") || !entry.hasKey("pos", 9))
             {
                 continue;
             }
 
-            int index = entry.getInt(StructureTemplate.BLOCKS_STATE_KEY);
+            int index = entry.getInteger("state");
 
             if (index < 0 || index >= states.length)
             {
                 continue;
             }
 
-            BlockState state = states[index];
+            IBlockState state = states[index];
 
-            if (state == null || state.isAir())
+            if (state == null || state.getBlock() == Blocks.AIR)
             {
                 continue;
             }
 
-            BlockPos pos = readPos(entry.getList(StructureTemplate.BLOCKS_POS_KEY, NbtElement.INT_TYPE));
+            BlockPos pos = readPos(entry.getTagList("pos", 3));
 
             data.blocks.put(pos, state);
 
-            if (entry.contains(StructureTemplate.BLOCKS_NBT_KEY, NbtElement.COMPOUND_TYPE))
+            if (entry.hasKey("nbt", 10))
             {
-                data.blockEntities.put(pos, entry.getCompound(StructureTemplate.BLOCKS_NBT_KEY));
+                data.blockEntities.put(pos, entry.getCompoundTag("nbt"));
             }
         }
 
         return data;
     }
 
-    private static NbtList pickPalette(NbtCompound template)
+    private static NBTTagList pickPalette(NBTTagCompound template)
     {
-        if (template.contains(StructureTemplate.PALETTE_KEY, NbtElement.LIST_TYPE))
+        if (template.hasKey("palette", 9))
         {
-            return template.getList(StructureTemplate.PALETTE_KEY, NbtElement.COMPOUND_TYPE);
+            return template.getTagList("palette", 10);
         }
 
-        if (template.contains(StructureTemplate.PALETTES_KEY, NbtElement.LIST_TYPE))
+        if (template.hasKey("palettes", 9))
         {
-            NbtList palettes = template.getList(StructureTemplate.PALETTES_KEY, NbtElement.LIST_TYPE);
+            NBTTagList palettes = template.getTagList("palettes", 9);
 
             if (!palettes.isEmpty())
             {
-                return palettes.getList(0);
+                return (NBTTagList) palettes.get(0);
             }
         }
 
-        return new NbtList();
+        return new NBTTagList();
     }
 
-    private static Vec3i readVec3i(NbtList list)
+    private static Vec3i readVec3i(NBTTagList list)
     {
-        if (list.size() < 3)
+        if (list.tagCount() < 3)
         {
-            return Vec3i.ZERO;
+            return new Vec3i(0, 0, 0);
         }
 
-        return new Vec3i(list.getInt(0), list.getInt(1), list.getInt(2));
+        return new Vec3i(list.getIntAt(0), list.getIntAt(1), list.getIntAt(2));
     }
 
-    private static BlockPos readPos(NbtList list)
+    private static BlockPos readPos(NBTTagList list)
     {
-        if (list.size() < 3)
+        if (list.tagCount() < 3)
         {
             return BlockPos.ORIGIN;
         }
 
-        return new BlockPos(list.getInt(0), list.getInt(1), list.getInt(2));
+        return new BlockPos(list.getIntAt(0), list.getIntAt(1), list.getIntAt(2));
     }
 }

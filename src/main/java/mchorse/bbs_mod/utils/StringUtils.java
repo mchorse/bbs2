@@ -1,6 +1,6 @@
 package mchorse.bbs_mod.utils;
 
-import net.minecraft.text.OrderedText;
+import net.minecraft.util.text.ITextComponent;
 
 import java.text.SimpleDateFormat;
 import java.util.Date;
@@ -8,18 +8,9 @@ import java.util.List;
 
 public class StringUtils
 {
-    public static String plainText(OrderedText text)
+    public static String plainText(ITextComponent text)
     {
-        StringBuilder builder = new StringBuilder();
-
-        text.accept((index, style, c) ->
-        {
-            builder.append((char) c);
-
-            return true;
-        });
-
-        return builder.toString();
+        return text.getUnformattedText();
     }
 
     public static String createTimestampFilename()

@@ -29,8 +29,8 @@ import mchorse.bbs_mod.utils.resources.Pixels;
 import mchorse.bbs_mod.utils.undo.IUndo;
 import mchorse.bbs_mod.utils.undo.UndoManager;
 import mchorse.bbs_mod.ui.dashboard.textures.data.TextureLayer;
-import net.minecraft.client.gl.GlUniform;
-import net.minecraft.client.gl.ShaderProgram;
+import mchorse.bbs_mod.graphics.shaders.Uniform;
+import mchorse.bbs_mod.graphics.shaders.ShaderProgram;
 import org.joml.Vector2d;
 import org.joml.Vector2i;
 
@@ -1154,7 +1154,7 @@ public class UIPixelsEditor extends UICanvasEditor
         int aw = area.w;
         int ah = area.h;
 
-        GlUniform phase = shader.getUniform("Phase");
+        Uniform phase = shader.getUniform("Phase");
 
         if (phase != null)
         {
@@ -1163,7 +1163,7 @@ public class UIPixelsEditor extends UICanvasEditor
             phase.set((float) ((System.currentTimeMillis() / 150L) % 2L));
         }
 
-        GlUniform scale = shader.getUniform("Scale");
+        Uniform scale = shader.getUniform("Scale");
 
         if (scale != null)
         {

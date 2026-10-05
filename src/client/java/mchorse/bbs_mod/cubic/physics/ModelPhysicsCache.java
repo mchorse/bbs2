@@ -1,5 +1,7 @@
 package mchorse.bbs_mod.cubic.physics;
 
+import com.github.bsideup.jabel.Desugar;
+
 import mchorse.bbs_mod.cubic.IModel;
 import mchorse.bbs_mod.data.types.MapType;
 import mchorse.bbs_mod.utils.joml.Matrices;
@@ -131,12 +133,14 @@ final class ModelPhysicsCache
         }
     }
 
+    @Desugar
     public record Compiled(List<CompiledChain> chains, ModelPhysicsConfig.Wind wind)
     {
     }
 
     private static final WeakHashMap<MapType, EmbeddedCompiled> EMBEDDED = new WeakHashMap<>();
 
+    @Desugar
     private record EmbeddedCompiled(IModel model, List<CompiledChain> chains, ModelPhysicsConfig.Wind wind)
     {
     }

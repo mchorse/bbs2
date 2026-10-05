@@ -1,55 +1,57 @@
 package mchorse.bbs_mod.forms.renderers.mob;
 
+import mchorse.bbs_mod.utils.MathUtils;
+
 import mchorse.bbs_mod.mixin.client.LivingEntityRendererInvoker;
 import mchorse.bbs_mod.mixin.client.PlayerEntityRendererInvoker;
-import net.minecraft.client.MinecraftClient;
-import net.minecraft.client.network.AbstractClientPlayerEntity;
-import net.minecraft.client.render.entity.LivingEntityRenderer;
-import net.minecraft.client.render.entity.model.EntityModel;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.entity.AbstractClientPlayer;
+import net.minecraft.client.renderer.entity.RenderLivingBase;
+import net.minecraft.client.model.ModelBase;
 import net.minecraft.entity.Entity;
-import net.minecraft.entity.LivingEntity;
+import net.minecraft.entity.EntityLivingBase;
 import net.minecraft.util.math.MathHelper;
 
 public class VanillaPose
 {
-    public static LivingEntityRenderer renderer(Entity entity)
+    public static RenderLivingBase renderer(Entity entity)
     {
-        if (MobRenderContext.current() != null || !(entity instanceof LivingEntity))
+        if (MobRenderContext.current() != null || !(entity instanceof EntityLivingBase))
         {
             return null;
         }
 
-        return MinecraftClient.getInstance().getEntityRenderDispatcher().getRenderer(entity) instanceof LivingEntityRenderer renderer ? renderer : null;
+        return Minecraft.getMinecraft().getRenderManager().getEntityRenderObject(entity) instanceof RenderLivingBase renderer ? renderer : null;
     }
 
-    public static void animate(LivingEntityRenderer renderer, LivingEntity living, float transition)
+    public static void animate(RenderLivingBase renderer, EntityLivingBase living, float transition)
     {
-        EntityModel model = renderer.getModel();
+        ModelBase model = renderer.getMainModel();
         LivingEntityRendererInvoker invoker = (LivingEntityRendererInvoker) renderer;
 
-        if (renderer instanceof PlayerEntityRendererInvoker playerRenderer && living instanceof AbstractClientPlayerEntity player)
+        if (renderer instanceof PlayerEntityRendererInvoker playerRenderer && living instanceof AbstractClientPlayer player)
         {
             playerRenderer.bbs$setModelPose(player);
         }
 
-        model.handSwingProgress = invoker.bbs$getHandSwingProgress(living, transition);
-        model.riding = living.hasVehicle();
-        model.child = living.isBaby();
+        model.swingProgress = invoker.bbs$getHandSwingProgress(living, transition);
+        model.isRiding = living.isRiding();
+        model.isChild = living.isChild();
 
-        float bodyYaw = MathHelper.lerpAngleDegrees(transition, living.prevBodyYaw, living.bodyYaw);
-        float headYaw = MathHelper.lerpAngleDegrees(transition, living.prevHeadYaw, living.headYaw);
-        float pitch = MathHelper.lerp(transition, living.prevPitch, living.getPitch());
+        float bodyYaw = MathUtils.lerpAngleDegrees(transition, living.prevRenderYawOffset, living.renderYawOffset);
+        float headYaw = MathUtils.lerpAngleDegrees(transition, living.prevRotationYawHead, living.rotationYawHead);
+        float pitch = MathUtils.lerp(transition, living.prevRotationPitch, living.rotationPitch);
         float animationProgress = invoker.bbs$getAnimationCounter(living, transition);
         float limbDistance = 0F;
         float limbAngle = 0F;
 
-        if (!living.hasVehicle() && living.isAlive())
+        if (!living.isRiding() && living.isEntityAlive())
         {
-            limbDistance = Math.min(living.limbAnimator.getSpeed(transition), 1F);
-            limbAngle = living.limbAnimator.getPos(transition) * (living.isBaby() ? 3F : 1F);
+            limbDistance = Math.min(MathUtils.lerp(transition, living.prevLimbSwingAmount, living.limbSwingAmount), 1F);
+            limbAngle = (living.limbSwing - living.limbSwingAmount * (1F - transition)) * (living.isChild() ? 3F : 1F);
         }
 
-        model.animateModel(living, limbAngle, limbDistance, transition);
-        model.setAngles(living, limbAngle, limbDistance, animationProgress, headYaw - bodyYaw, pitch);
+        model.setLivingAnimations(living, limbAngle, limbDistance, transition);
+        model.setRotationAngles(limbAngle, limbDistance, animationProgress, headYaw - bodyYaw, pitch, 1F / 16F, living);
     }
 }

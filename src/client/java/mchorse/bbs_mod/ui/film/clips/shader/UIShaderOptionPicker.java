@@ -10,7 +10,7 @@ import mchorse.bbs_mod.ui.framework.elements.overlay.UIOverlayPanel;
 import mchorse.bbs_mod.ui.utils.UIConstants;
 import mchorse.bbs_mod.ui.utils.icons.Icons;
 import mchorse.bbs_mod.ui.utils.resizers.layout.GridResizer;
-import mchorse.bbs_mod.utils.iris.ShaderMenu;
+import mchorse.bbs_mod.utils.optifine.ShaderMenu;
 
 import java.util.ArrayDeque;
 import java.util.ArrayList;

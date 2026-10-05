@@ -31,9 +31,8 @@ import mchorse.bbs_mod.utils.Direction;
 import mchorse.bbs_mod.utils.RayTracing;
 import mchorse.bbs_mod.utils.colors.Colors;
 import mchorse.bbs_mod.utils.keyframes.factories.KeyframeFactories;
-import net.minecraft.client.MinecraftClient;
-import net.minecraft.util.hit.BlockHitResult;
-import net.minecraft.util.hit.HitResult;
+import net.minecraft.client.Minecraft;
+import net.minecraft.util.math.RayTraceResult;
 import net.minecraft.util.math.Vec3d;
 import net.minecraft.world.World;
 
@@ -364,7 +363,7 @@ public class UIProcessReplaysOverlayPanel extends UIConfirmOverlayPanel
 
     private ReplayBatchProcessor.GroundProvider createGroundProvider()
     {
-        MinecraftClient mc = MinecraftClient.getInstance();
+        Minecraft mc = Minecraft.getMinecraft();
         World world = mc.world;
 
         if (world == null)
@@ -387,15 +386,15 @@ public class UIProcessReplaysOverlayPanel extends UIConfirmOverlayPanel
                 return cached;
             }
 
-            double top = world.getTopY() + 5;
+            double top = world.getHeight() + 5;
             Vec3d pos = new Vec3d(x, top, z);
-            BlockHitResult result = RayTracing.rayTrace(world, pos, new Vec3d(0D, -1D, 0D), top - world.getBottomY() + 5D);
+            RayTraceResult result = RayTracing.rayTrace(world, pos, new Vec3d(0D, -1D, 0D), top - 0 + 5D);
 
             double y = Double.NaN;
 
-            if (result != null && result.getType() != HitResult.Type.MISS)
+            if (result != null && result.typeOfHit != RayTraceResult.Type.MISS)
             {
-                y = result.getPos().y;
+                y = result.hitVec.y;
             }
 
             cache.put(key, y);

@@ -10,7 +10,7 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 @Mixin(World.class)
 public class WorldMixin
 {
-    @Inject(method = "getRainGradient", at = @At("HEAD"), cancellable = true)
+    @Inject(method = "getRainStrength", at = @At("HEAD"), cancellable = true)
     public void onGetRainGradient(CallbackInfoReturnable<Float> info)
     {
         Double rainFactor = BBSRendering.getWeather();
