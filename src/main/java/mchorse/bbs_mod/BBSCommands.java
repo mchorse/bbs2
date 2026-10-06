@@ -1,555 +1,768 @@
 package mchorse.bbs_mod;
 
-import net.minecraft.util.text.TextComponentTranslation;
-
-import net.minecraft.util.text.TextComponentString;
-
-import com.mojang.brigadier.CommandDispatcher;
-import com.mojang.brigadier.arguments.BoolArgumentType;
-import com.mojang.brigadier.arguments.FloatArgumentType;
-import com.mojang.brigadier.arguments.IntegerArgumentType;
-import com.mojang.brigadier.arguments.StringArgumentType;
-import com.mojang.brigadier.builder.LiteralArgumentBuilder;
-import com.mojang.brigadier.builder.RequiredArgumentBuilder;
-import com.mojang.brigadier.context.CommandContext;
-import com.mojang.brigadier.exceptions.CommandSyntaxException;
+import com.google.gson.JsonParser;
 import mchorse.bbs_mod.blocks.entities.ModelBlockEntity;
+import mchorse.bbs_mod.cubic.animation.ActionConfig;
 import mchorse.bbs_mod.data.DataToString;
 import mchorse.bbs_mod.data.types.BaseType;
 import mchorse.bbs_mod.forms.FormUtils;
 import mchorse.bbs_mod.forms.forms.Form;
+import mchorse.bbs_mod.forms.forms.ModelForm;
 import mchorse.bbs_mod.forms.states.AnimationState;
 import mchorse.bbs_mod.morphing.Morph;
 import mchorse.bbs_mod.network.ServerNetwork;
 import mchorse.bbs_mod.settings.Settings;
 import mchorse.bbs_mod.settings.values.base.BaseValue;
 import mchorse.bbs_mod.settings.values.core.ValueGroup;
-import net.minecraft.init.Blocks;
-import net.minecraft.tileentity.TileEntity;
-import mchorse.bbs_mod.commands.CoordinatesArgument;
-import mchorse.bbs_mod.commands.PlayersArgument;
-import net.minecraft.entity.Entity;
-import net.minecraft.inventory.EntityEquipmentSlot;
+import net.minecraft.command.CommandBase;
+import net.minecraft.command.CommandException;
+import net.minecraft.command.ICommandSender;
+import net.minecraft.command.PlayerNotFoundException;
+import net.minecraft.command.WrongUsageException;
 import net.minecraft.entity.EntityLivingBase;
+import net.minecraft.entity.player.EntityPlayer;
+import net.minecraft.entity.player.EntityPlayerMP;
+import net.minecraft.init.Blocks;
+import net.minecraft.inventory.EntityEquipmentSlot;
 import net.minecraft.item.ItemStack;
 import net.minecraft.server.MinecraftServer;
-import mchorse.bbs_mod.commands.Commands;
-import mchorse.bbs_mod.commands.CommandSource;
-import net.minecraft.entity.player.EntityPlayerMP;
-import net.minecraft.world.WorldServer;
-import net.minecraft.world.gen.structure.template.Template;
-import net.minecraft.world.gen.structure.template.TemplateManager;
-import net.minecraft.util.text.ITextComponent;
+import net.minecraft.tileentity.TileEntity;
 import net.minecraft.util.ResourceLocation;
 import net.minecraft.util.math.BlockPos;
 import net.minecraft.util.math.Vec3d;
-import net.minecraft.world.World;
+import net.minecraft.util.text.TextComponentString;
+import net.minecraft.util.text.TextComponentTranslation;
+import net.minecraft.world.WorldServer;
+import net.minecraft.world.gen.structure.template.Template;
+import net.minecraft.world.gen.structure.template.TemplateManager;
 
+import java.util.ArrayList;
 import java.util.Collection;
-import java.util.function.Predicate;
+import java.util.Collections;
+import java.util.List;
 
-public class BBSCommands
+public class BBSCommands extends CommandBase
 {
-    public static void register(CommandDispatcher<CommandSource> dispatcher, boolean dedicated)
+    private static ModelBlockEntity modelBlock(ICommandSender sender, BlockPos pos) throws CommandException
     {
-        Predicate<CommandSource> hasPermissions = (source) -> source.hasPermissionLevel(2);
-        LiteralArgumentBuilder<CommandSource> bbs = Commands.literal("bbs").requires((source) -> true);
+        TileEntity tile = sender.getEntityWorld().getTileEntity(pos);
 
-        registerMorphCommand(bbs, hasPermissions);
-        registerModelBlockCommand(bbs, hasPermissions);
-        registerMorphEntityCommand(bbs, hasPermissions);
-        registerFilmsCommand(bbs, hasPermissions);
-        registerDCCommand(bbs, hasPermissions);
-        registerOnHeadCommand(bbs, hasPermissions);
-        registerConfigCommand(bbs, hasPermissions);
-        registerCheatsCommand(bbs, dedicated);
-        registerBoomCommand(bbs, hasPermissions);
-        registerStructureSaveCommand(bbs, hasPermissions);
-
-        dispatcher.register(bbs);
-    }
-
-    private static void registerStructureSaveCommand(LiteralArgumentBuilder<CommandSource> bbs, Predicate<CommandSource> hasPermissions)
-    {
-        LiteralArgumentBuilder<CommandSource> structures = Commands.literal("structures").requires(hasPermissions);
-        LiteralArgumentBuilder<CommandSource> save = Commands.literal("save");
-        RequiredArgumentBuilder<CommandSource, String> name = Commands.argument("name", StringArgumentType.word());
-        RequiredArgumentBuilder<CommandSource, CoordinatesArgument.Position> from = Commands.argument("from", CoordinatesArgument.blockPos());
-        RequiredArgumentBuilder<CommandSource, CoordinatesArgument.Position> to = Commands.argument("to", CoordinatesArgument.blockPos());
-
-        bbs.then(structures
-            .then(save.then(name.then(from.then(to
-                .executes(BBSCommands::saveStructure))))
-        ));
-    }
-
-    private static void registerMorphCommand(LiteralArgumentBuilder<CommandSource> bbs, Predicate<CommandSource> hasPermissions)
-    {
-        LiteralArgumentBuilder<CommandSource> morph = Commands.literal("morph");
-        RequiredArgumentBuilder<CommandSource, String> target = Commands.argument("target", PlayersArgument.players());
-        RequiredArgumentBuilder<CommandSource, String> form = Commands.argument("form", StringArgumentType.greedyString());
-
-        morph.then(target
-            .executes(BBSCommands::morphCommandDemorph)
-            .then(form.executes(BBSCommands::morphCommandMorph)));
-
-        bbs.then(morph.requires(hasPermissions));
-    }
-
-    private static void registerModelBlockCommand(LiteralArgumentBuilder<CommandSource> bbs, Predicate<CommandSource> hasPermissions)
-    {
-        LiteralArgumentBuilder<CommandSource> modelBlock = Commands.literal("model_block");
-        LiteralArgumentBuilder<CommandSource> playState = Commands.literal("play_state");
-        RequiredArgumentBuilder<CommandSource, CoordinatesArgument.Position> coords = Commands.argument("coords", CoordinatesArgument.blockPos());
-        RequiredArgumentBuilder<CommandSource, String> state = Commands.argument("state", StringArgumentType.string());
-
-        LiteralArgumentBuilder<CommandSource> refresh = Commands.literal("refresh");
-        RequiredArgumentBuilder<CommandSource, Integer> randomRange = Commands.argument("random_range", IntegerArgumentType.integer());
-
-        state.suggests((ctx, builder) ->
+        if (!(tile instanceof ModelBlockEntity))
         {
-            BlockPos pos = CoordinatesArgument.getBlockPos(ctx, "coords");
-            TileEntity blockEntity = ctx.getSource().getWorld().getTileEntity(pos);
+            throw new CommandException("BBS: no model block at %s", pos);
+        }
 
-            if (blockEntity instanceof ModelBlockEntity block)
+        return (ModelBlockEntity) tile;
+    }
+
+    private static EntityPlayerMP player(ICommandSender sender) throws CommandException
+    {
+        if (!(sender.getCommandSenderEntity() instanceof EntityPlayerMP))
+        {
+            throw new PlayerNotFoundException("commands.generic.player.unspecified");
+        }
+
+        return (EntityPlayerMP) sender.getCommandSenderEntity();
+    }
+
+    private static WorldServer world(ICommandSender sender) throws CommandException
+    {
+        if (!(sender.getEntityWorld() instanceof WorldServer))
+        {
+            throw new CommandException("BBS: server world required");
+        }
+
+        return (WorldServer) sender.getEntityWorld();
+    }
+
+    private static Form parseForm(String data) throws CommandException
+    {
+        try
+        {
+            Form form = FormUtils.fromData(DataToString.mapFromString(data));
+
+            if (form == null)
             {
-                Form form = block.getProperties().getForm();
+                throw new IllegalArgumentException("Unknown form type");
+            }
 
-                if (form != null)
+            return form;
+        }
+        catch (RuntimeException e)
+        {
+            throw new CommandException("BBS: invalid form: %s", e.getMessage());
+        }
+    }
+
+    private static StringArgument string(String[] args, int start) throws CommandException
+    {
+        if (!args[start].startsWith("\"") && !args[start].startsWith("'"))
+        {
+            return new StringArgument(args[start], start + 1);
+        }
+
+        StringBuilder quoted = new StringBuilder();
+        char quote = args[start].charAt(0);
+
+        for (int i = start; i < args.length; i++)
+        {
+            if (i > start)
+            {
+                quoted.append(' ');
+            }
+
+            quoted.append(args[i]);
+
+            int last = quoted.length() - 1;
+
+            if (last > 0 && quoted.charAt(last) == quote)
+            {
+                int slashes = 0;
+
+                for (int j = last - 1; j >= 0 && quoted.charAt(j) == '\\'; j--)
                 {
-                    for (AnimationState animationState : form.states.getAllTyped())
-                    {
-                        String customId = animationState.customId.get();
+                    slashes++;
+                }
 
-                        builder.suggest(customId.trim().isEmpty() ? animationState.id.get() : customId);
+                if ((slashes & 1) == 0)
+                {
+                    try
+                    {
+                        return new StringArgument(new JsonParser().parse(quoted.toString()).getAsString(), i + 1);
+                    }
+                    catch (RuntimeException e)
+                    {
+                        throw new CommandException("BBS: invalid quoted string");
                     }
                 }
             }
+        }
 
-            return builder.buildFuture();
-        });
-
-        modelBlock.then(
-            playState.then(
-                coords.then(
-                    state.executes((ctx) ->
-                    {
-                        BlockPos pos = CoordinatesArgument.getBlockPos(ctx, "coords");
-                        String animationState = StringArgumentType.getString(ctx, "state");
-                        TileEntity blockEntity = ctx.getSource().getWorld().getTileEntity(pos);
-
-                        if (blockEntity instanceof ModelBlockEntity)
-                        {
-                            for (EntityPlayerMP player : ctx.getSource().getWorld().getPlayers(EntityPlayerMP.class, (player) -> true))
-                            {
-                                if (player.getPosition().distanceSq(pos) <= 64F)
-                                {
-                                    ServerNetwork.sendModelBlockState(player, pos, animationState);
-                                }
-                            }
-
-                            return 1;
-                        }
-
-                        return 0;
-                    })
-                )
-            )
-        );
-
-        modelBlock.then(
-            refresh.then(
-                randomRange.executes((ctx) ->
-                {
-                    int range = IntegerArgumentType.getInteger(ctx, "random_range");
-
-                    for (EntityPlayerMP player : ctx.getSource().getServer().getPlayerList().getPlayers())
-                    {
-                        ServerNetwork.sendReloadModelBlocks(player, range);
-                    }
-
-                    return 1;
-                })
-            )
-        );
-
-        bbs.then(modelBlock.requires(hasPermissions));
+        throw new CommandException("BBS: unclosed quoted string");
     }
 
-    private static void registerMorphEntityCommand(LiteralArgumentBuilder<CommandSource> bbs, Predicate<CommandSource> hasPermissions)
+    private static List<String> stringCompletions(String[] args, int start, Collection<String> names)
     {
-        LiteralArgumentBuilder<CommandSource> morph = Commands.literal("morph_entity");
+        List<String> completions = new ArrayList<>();
+        String input = buildString(args, start);
+        int offset = input.length() - args[args.length - 1].length();
 
-        morph.executes((source) ->
+        for (String name : names)
         {
-            Entity entity = source.getSource().getEntity();
+            String completion = input.startsWith("\"") || name.contains(" ") || name.contains("\"") || name.contains("\\") ? DataToString.escapeQuoted(name) : name;
 
-            if (entity instanceof EntityPlayerMP player)
+            if (doesStringStartWith(input, completion) || (offset == 0 && doesStringStartWith(input, name)))
             {
-                Form form = Morph.getMobForm(player);
-
-                if (form != null)
-                {
-                    ServerNetwork.sendMorphToTracked(player, form);
-                    Morph.getMorph(entity).setForm(FormUtils.copy(form));
-                }
+                completions.add(completion.substring(offset));
             }
+        }
 
-            return 1;
-        });
-
-        bbs.then(morph.requires(hasPermissions));
+        return completions;
     }
 
-    private static void registerFilmsCommand(LiteralArgumentBuilder<CommandSource> bbs, Predicate<CommandSource> hasPermissions)
+    @Override
+    public String getName()
     {
-        LiteralArgumentBuilder<CommandSource> scene = Commands.literal("films");
-        LiteralArgumentBuilder<CommandSource> play = Commands.literal("play");
-        LiteralArgumentBuilder<CommandSource> stop = Commands.literal("stop");
-        RequiredArgumentBuilder<CommandSource, String> target = Commands.argument("target", PlayersArgument.players());
-        RequiredArgumentBuilder<CommandSource, String> playFilm = Commands.argument("film", StringArgumentType.string());
-        RequiredArgumentBuilder<CommandSource, String> stopFilm = Commands.argument("film", StringArgumentType.string());
-        RequiredArgumentBuilder<CommandSource, Boolean> camera = Commands.argument("camera", BoolArgumentType.bool());
+        return "bbs";
+    }
 
-        playFilm.suggests((ctx, builder) ->
+    @Override
+    public String getUsage(ICommandSender sender)
+    {
+        return "/bbs films|morph|morph_entity|model_block|structures|dc|on_head|config|cheats|boom|model|set";
+    }
+
+    @Override
+    public int getRequiredPermissionLevel()
+    {
+        return 0;
+    }
+
+    @Override
+    public void execute(MinecraftServer server, ICommandSender sender, String[] args) throws CommandException
+    {
+        if (args.length == 0)
         {
-            for (String key : BBSMod.getFilms().getKeys())
-            {
-                builder.suggest(key);
-            }
+            throw new WrongUsageException(this.getUsage(sender));
+        }
 
-            return builder.buildFuture();
-        });
+        String command = args[0];
 
-        stopFilm.suggests((ctx, builder) ->
+        if (command.equals("cheats"))
         {
-            for (String key : BBSMod.getFilms().getKeys())
-            {
-                builder.suggest(key);
-            }
+            this.cheats(server, args);
 
-            return builder.buildFuture();
-        });
-
-        scene.then(
-            target.then(
-                play.then(
-                    playFilm.executes((source) -> sceneCommandPlay(source, true))
-                        .then(
-                            camera.executes((source) -> sceneCommandPlay(source, BoolArgumentType.getBool(source, "camera")))
-                        )
-                )
-            )
-            .then(
-                stop.then(
-                    stopFilm.executes(BBSCommands::sceneCommandStop)
-                )
-            )
-        );
-
-        bbs.then(scene.requires(hasPermissions));
-    }
-
-    private static void registerDCCommand(LiteralArgumentBuilder<CommandSource> bbs, Predicate<CommandSource> hasPermissions)
-    {
-        LiteralArgumentBuilder<CommandSource> dc = Commands.literal("dc");
-        LiteralArgumentBuilder<CommandSource> shutdown = Commands.literal("shutdown");
-        LiteralArgumentBuilder<CommandSource> start = Commands.literal("start");
-        LiteralArgumentBuilder<CommandSource> stop = Commands.literal("stop");
-
-        bbs.then(
-            dc.requires(hasPermissions).then(start.executes(BBSCommands::DCCommandStart))
-                .then(stop.executes(BBSCommands::DCCommandStop))
-                .then(shutdown.executes(BBSCommands::DCCommandShutdown))
-        );
-    }
-
-    private static void registerOnHeadCommand(LiteralArgumentBuilder<CommandSource> bbs, Predicate<CommandSource> hasPermissions)
-    {
-        LiteralArgumentBuilder<CommandSource> onHead = Commands.literal("on_head");
-
-        bbs.then(onHead.requires(hasPermissions).executes(BBSCommands::onHead));
-    }
-
-    private static void registerConfigCommand(LiteralArgumentBuilder<CommandSource> bbs, Predicate<CommandSource> hasPermissions)
-    {
-        LiteralArgumentBuilder<CommandSource> config = Commands.literal("config");
-
-        config.requires((ctx) -> ctx.hasPermissionLevel(4)).then(
-            Commands.literal("set").then(
-                Commands.argument("option", StringArgumentType.word())
-                    .suggests((ctx, builder) ->
-                    {
-                        Settings settings = BBSMod.getSettings().modules.get("bbs");
-
-                        if (settings != null)
-                        {
-                            for (ValueGroup value : settings.categories.values())
-                            {
-                                for (BaseValue baseValue : value.getAll())
-                                {
-                                    builder.suggest(value.getId() + "." + baseValue.getId());
-                                }
-                            }
-                        }
-
-                        return builder.buildFuture();
-                    })
-                    .then(
-                        Commands.argument("value", StringArgumentType.greedyString()).executes((ctx) ->
-                        {
-                            Settings settings = BBSMod.getSettings().modules.get("bbs");
-
-                            if (settings == null)
-                            {
-                                ctx.getSource().sendError(new TextComponentString("Settings module \"bbs\" isn't registered!"));
-
-                                return 0;
-                            }
-
-                            String option = StringArgumentType.getString(ctx, "option");
-                            String value = StringArgumentType.getString(ctx, "value");
-                            BaseType valueType = DataToString.fromString(value);
-                            String[] split = option.split("\\.");
-
-                            if (valueType == null || split.length < 2)
-                            {
-                                ctx.getSource().sendError(new TextComponentString(valueType == null
-                                    ? "Value \"" + value + "\" couldn't be parsed!"
-                                    : "Option \"" + option + "\" must be in category.option format!"));
-
-                                return 0;
-                            }
-
-                            BaseValue baseValue = settings.get(split[0], split[1]);
-
-                            if (baseValue == null)
-                            {
-                                ctx.getSource().sendError(new TextComponentString("Option \"" + option + "\" wasn't found!"));
-
-                                return 0;
-                            }
-
-                            baseValue.fromData(valueType);
-                            BaseValue.bumpRevision();
-                            settings.saveLater();
-
-                            ctx.getSource().sendFeedback(() -> new TextComponentString(option + " = " + DataToString.toString(baseValue.toData())), false);
-
-                            return 1;
-                        })
-                    )
-            )
-        );
-
-        bbs.then(config.requires(hasPermissions));
-    }
-
-    private static void registerCheatsCommand(LiteralArgumentBuilder<CommandSource> bbs, boolean dedicated)
-    {
-        if (dedicated)
-        {
             return;
         }
 
-        bbs.then(
-            Commands.literal("cheats").then(
-                Commands.argument("enabled", BoolArgumentType.bool()).executes((ctx) ->
-                {
-                    MinecraftServer server = ctx.getSource().getServer();
-                    boolean enabled = BoolArgumentType.getBool(ctx, "enabled");
-                    for (WorldServer world : server.worlds)
-                    {
-                        world.getWorldInfo().setAllowCommands(enabled);
-                    }
-
-                    server.getPlayerList().setCommandsAllowedForAll(enabled);
-
-                    for (EntityPlayerMP player : server.getPlayerList().getPlayers())
-                    {
-                        server.getPlayerList().updatePermissionLevel(player);
-                        ServerNetwork.sendCheatsPermission(player, enabled);
-                    }
-
-                    return 1;
-                })
-            )
-        );
-    }
-
-    private static void registerBoomCommand(LiteralArgumentBuilder<CommandSource> bbs, Predicate<CommandSource> hasPermissions)
-    {
-        bbs.then(
-            Commands.literal("boom").requires(hasPermissions).then(
-                Commands.argument("pos", CoordinatesArgument.vec3()).then(
-                    Commands.argument("radius", FloatArgumentType.floatArg(1)).then(
-                        Commands.argument("fire", BoolArgumentType.bool()).executes((ctx) ->
-                        {
-                            CommandSource source = ctx.getSource();
-                            Vec3d pos = CoordinatesArgument.getVec3(ctx, "pos");
-                            float radius = FloatArgumentType.getFloat(ctx, "radius");
-                            boolean fire = BoolArgumentType.getBool(ctx, "fire");
-
-                            source.getWorld().newExplosion(null, pos.x, pos.y, pos.z, radius, fire, true);
-
-                            return 1;
-                        })
-                    )
-                )
-            )
-        );
-    }
-
-    /**
-     * /bbs morph McHorseYT - demorph (remove morph) player McHorseYT
-     */
-    private static int morphCommandDemorph(CommandContext<CommandSource> source) throws CommandSyntaxException
-    {
-        for (EntityPlayerMP entity : PlayersArgument.getPlayers(source, "target"))
+        if (!sender.canUseCommand(2, this.getName()))
         {
-            ServerNetwork.sendMorphToTracked(entity, null);
-            Morph.getMorph(entity).setForm(null);
+            throw new CommandException("commands.generic.permission");
         }
 
-        return 1;
+        switch (command)
+        {
+            case "morph":
+                this.morph(server, sender, args);
+                break;
+            case "morph_entity":
+                this.morphEntity(sender, args);
+                break;
+            case "films":
+                this.films(server, sender, args);
+                break;
+            case "model_block":
+                this.modelBlock(server, sender, args);
+                break;
+            case "structures":
+                this.saveStructure(sender, args);
+                break;
+            case "dc":
+                this.damageControl(sender, args);
+                break;
+            case "on_head":
+                this.onHead(sender, args);
+                break;
+            case "config":
+                this.config(sender, args);
+                break;
+            case "boom":
+                this.boom(sender, args);
+                break;
+            case "model":
+                this.placeModel(sender, args);
+                break;
+            case "set":
+                this.setModel(sender, args);
+                break;
+            default:
+                throw new WrongUsageException(this.getUsage(sender));
+        }
     }
 
-    /**
-     * /bbs morph McHorse {id:"bbs:model",model:"butterfly",texture:"assets:models/butterfly/yellow.png"}
-     *
-     * Morphs player McHorseYT into a butterfly model with yellow skin
-     */
-    private static int morphCommandMorph(CommandContext<CommandSource> source) throws CommandSyntaxException
+    private void cheats(MinecraftServer server, String[] args) throws CommandException
     {
-        Collection<EntityPlayerMP> players = PlayersArgument.getPlayers(source, "target");
-        String formData = StringArgumentType.getString(source, "form");
+        if (server.isDedicatedServer() || args.length != 2)
+        {
+            throw new WrongUsageException("/bbs cheats <true|false>");
+        }
+
+        boolean enabled = parseBoolean(args[1]);
+
+        for (WorldServer world : server.worlds)
+        {
+            world.getWorldInfo().setAllowCommands(enabled);
+        }
+
+        server.getPlayerList().setCommandsAllowedForAll(enabled);
+
+        for (EntityPlayerMP player : server.getPlayerList().getPlayers())
+        {
+            server.getPlayerList().updatePermissionLevel(player);
+            ServerNetwork.sendCheatsPermission(player, enabled);
+        }
+
+        server.saveAllWorlds(false);
+    }
+
+    private void morph(MinecraftServer server, ICommandSender sender, String[] args) throws CommandException
+    {
+        if (args.length < 2)
+        {
+            throw new WrongUsageException("/bbs morph <targets> [form]");
+        }
+
+        List<EntityPlayerMP> players = getPlayers(server, sender, args[1]);
+        Form form = args.length == 2 ? null : parseForm(buildString(args, 2));
+
+        for (EntityPlayerMP player : players)
+        {
+            ServerNetwork.sendMorphToTracked(player, form);
+            Morph.getMorph(player).setForm(FormUtils.copy(form));
+        }
+    }
+
+    private void morphEntity(ICommandSender sender, String[] args) throws CommandException
+    {
+        if (args.length != 1)
+        {
+            throw new WrongUsageException("/bbs morph_entity");
+        }
+
+        EntityPlayerMP target = player(sender);
+        Form form = Morph.getMobForm(target);
+
+        if (form != null)
+        {
+            ServerNetwork.sendMorphToTracked(target, form);
+            Morph.getMorph(target).setForm(FormUtils.copy(form));
+        }
+    }
+
+    private void films(MinecraftServer server, ICommandSender sender, String[] args) throws CommandException
+    {
+        if (args.length < 4 || !(args[2].equals("play") || args[2].equals("stop")))
+        {
+            throw new WrongUsageException("/bbs films <targets> <play|stop> <film> [camera]");
+        }
+
+        StringArgument film = string(args, 3);
+        boolean play = args[2].equals("play");
+
+        if (args.length > film.next + (play ? 1 : 0))
+        {
+            throw new WrongUsageException("/bbs films <targets> <play|stop> <film> [camera]");
+        }
+
+        boolean camera = film.next == args.length || parseBoolean(args[film.next]);
+        List<EntityPlayerMP> targets = getPlayers(server, sender, args[1]);
+
+        if (play)
+        {
+            if (!BBSMod.getFilms().exists(film.value))
+            {
+                throw new CommandException("BBS: no film %s", film.value);
+            }
+
+            for (EntityPlayerMP target : targets)
+            {
+                ServerNetwork.sendPlayFilm(target, film.value, camera);
+            }
+        }
+        else
+        {
+            BBSMod.getActions().stop(film.value);
+
+            for (EntityPlayerMP target : targets)
+            {
+                ServerNetwork.sendStopFilm(target, film.value);
+            }
+        }
+    }
+
+    private void modelBlock(MinecraftServer server, ICommandSender sender, String[] args) throws CommandException
+    {
+        if (args.length == 3 && args[1].equals("refresh"))
+        {
+            int range = parseInt(args[2]);
+
+            for (EntityPlayerMP player : server.getPlayerList().getPlayers())
+            {
+                ServerNetwork.sendReloadModelBlocks(player, range);
+            }
+
+            return;
+        }
+
+        if (args.length >= 6 && args[1].equals("play_state"))
+        {
+            BlockPos pos = parseBlockPos(sender, args, 2, false);
+            StringArgument state = string(args, 5);
+
+            if (state.next != args.length)
+            {
+                throw new WrongUsageException("/bbs model_block play_state <x> <y> <z> <state>");
+            }
+
+            modelBlock(sender, pos);
+
+            for (EntityPlayer player : sender.getEntityWorld().playerEntities)
+            {
+                if (player instanceof EntityPlayerMP && player.getPosition().distanceSq(pos) <= 64D)
+                {
+                    ServerNetwork.sendModelBlockState((EntityPlayerMP) player, pos, state.value);
+                }
+            }
+
+            return;
+        }
+
+        throw new WrongUsageException("/bbs model_block play_state <x> <y> <z> <state> | /bbs model_block refresh <random_range>");
+    }
+
+    private void saveStructure(ICommandSender sender, String[] args) throws CommandException
+    {
+        if (args.length != 9 || !args[1].equals("save"))
+        {
+            throw new WrongUsageException("/bbs structures save <name> <x1> <y1> <z1> <x2> <y2> <z2>");
+        }
+
+        BlockPos from = parseBlockPos(sender, args, 3, false);
+        BlockPos to = parseBlockPos(sender, args, 6, false);
+        BlockPos min = new BlockPos(Math.min(from.getX(), to.getX()), Math.min(from.getY(), to.getY()), Math.min(from.getZ(), to.getZ()));
+        BlockPos max = new BlockPos(Math.max(from.getX(), to.getX()), Math.max(from.getY(), to.getY()), Math.max(from.getZ(), to.getZ()));
+        WorldServer world = world(sender);
+        TemplateManager manager = world.getStructureTemplateManager();
 
         try
         {
-            Form form = FormUtils.fromData(DataToString.mapFromString(formData));
+            ResourceLocation name = new ResourceLocation(args[2]);
+            Template template = manager.getTemplate(world.getMinecraftServer(), name);
 
-            for (EntityPlayerMP player : players)
+            template.takeBlocksFromWorld(world, min, max.subtract(min).add(1, 1, 1), true, Blocks.STRUCTURE_VOID);
+
+            if (manager.writeTemplate(world.getMinecraftServer(), name))
             {
-                ServerNetwork.sendMorphToTracked(player, form);
-                Morph.getMorph(player).setForm(FormUtils.copy(form));
+                sender.sendMessage(new TextComponentTranslation("commands.bbs.structure.save.success", args[2]));
+
+                return;
             }
-
-            return 1;
         }
-        catch (Exception e)
-        {
-            e.printStackTrace();
-        }
+        catch (IllegalArgumentException e)
+        {}
 
-        return -1;
+        throw new CommandException("BBS: could not save structure %s", args[2]);
     }
 
-    /**
-     * /bbs film McHorseYT play test - Plays a film (with camera) to McHorseYT
-     * /bbs film @a play test false - Plays a film (without camera) to all players
-     */
-    private static int sceneCommandPlay(CommandContext<CommandSource> source, boolean withCamera) throws CommandSyntaxException
+    private void damageControl(ICommandSender sender, String[] args) throws CommandException
     {
-        Collection<EntityPlayerMP> players = PlayersArgument.getPlayers(source, "target");
-        String filmId = StringArgumentType.getString(source, "film");
-
-        for (EntityPlayerMP player : players)
+        if (args.length != 2)
         {
-            ServerNetwork.sendPlayFilm(player, filmId, withCamera);
+            throw new WrongUsageException("/bbs dc <start|stop|shutdown>");
         }
 
-        return 1;
+        switch (args[1])
+        {
+            case "start":
+                BBSMod.getActions().trackDamage(world(sender));
+                break;
+            case "stop":
+                BBSMod.getActions().stopDamage(world(sender));
+                break;
+            case "shutdown":
+                BBSMod.getActions().resetDamage(world(sender));
+                break;
+            default:
+                throw new WrongUsageException("/bbs dc <start|stop|shutdown>");
+        }
     }
 
-    /**
-     * /bbs film McHorseYT stop test - Stops film playback
-     */
-    private static int sceneCommandStop(CommandContext<CommandSource> source) throws CommandSyntaxException
+    private void onHead(ICommandSender sender, String[] args) throws CommandException
     {
-        Collection<EntityPlayerMP> players = PlayersArgument.getPlayers(source, "target");
-        String filmId = StringArgumentType.getString(source, "film");
-
-        for (EntityPlayerMP player : players)
+        if (args.length != 1)
         {
-            ServerNetwork.sendStopFilm(player, filmId);
+            throw new WrongUsageException("/bbs on_head");
         }
 
-        return 1;
-    }
-
-    private static int DCCommandShutdown(CommandContext<CommandSource> source)
-    {
-        BBSMod.getActions().resetDamage(source.getSource().getWorld());
-
-        return 1;
-    }
-
-    private static int DCCommandStart(CommandContext<CommandSource> source)
-    {
-        BBSMod.getActions().trackDamage(source.getSource().getWorld());
-
-        return 1;
-    }
-
-    private static int DCCommandStop(CommandContext<CommandSource> source)
-    {
-        BBSMod.getActions().stopDamage(source.getSource().getWorld());
-
-        return 1;
-    }
-
-    private static int onHead(CommandContext<CommandSource> source)
-    {
-        if (source.getSource().getEntity() instanceof EntityLivingBase livingEntity)
+        if (sender.getCommandSenderEntity() instanceof EntityLivingBase living)
         {
-            ItemStack stack = livingEntity.getItemStackFromSlot(EntityEquipmentSlot.MAINHAND);
+            ItemStack stack = living.getHeldItemMainhand();
 
             if (!stack.isEmpty())
             {
-                livingEntity.setItemStackToSlot(EntityEquipmentSlot.HEAD, stack.copy());
+                living.setItemStackToSlot(EntityEquipmentSlot.HEAD, stack.copy());
             }
         }
-
-        return 1;
     }
 
-    private static int saveStructure(CommandContext<CommandSource> source)
+    private void config(ICommandSender sender, String[] args) throws CommandException
     {
-        String name = StringArgumentType.getString(source, "name");
-        BlockPos from = CoordinatesArgument.getBlockPos(source, "from");
-        BlockPos to = CoordinatesArgument.getBlockPos(source, "to");
+        if (args.length < 4 || !args[1].equals("set"))
+        {
+            throw new WrongUsageException("/bbs config set <category.option> <value>");
+        }
 
-        WorldServer world = source.getSource().getWorld();
-        TemplateManager structureTemplateManager = world.getStructureTemplateManager();
-        Template structureTemplate;
+        Settings settings = BBSMod.getSettings().modules.get("bbs");
+        String[] path = args[2].split("\\.");
+        BaseValue value = settings == null || path.length < 2 ? null : settings.get(path[0], path[1]);
+
+        if (value == null)
+        {
+            throw new CommandException("BBS: unknown setting %s", args[2]);
+        }
 
         try
         {
-            structureTemplate = structureTemplateManager.getTemplate(world.getMinecraftServer(), new ResourceLocation(name));
-        }
-        catch (IllegalArgumentException e)
-        {
-            return 0;
-        }
+            BaseType data = DataToString.fromString(buildString(args, 3));
 
-        BlockPos min = new BlockPos(Math.min(from.getX(), to.getX()), Math.min(from.getY(), to.getY()), Math.min(from.getZ(), to.getZ()));
-        BlockPos max = new BlockPos(Math.max(from.getX(), to.getX()), Math.max(from.getY(), to.getY()), Math.max(from.getZ(), to.getZ()));
-        BlockPos size = max.subtract(min).add(1, 1, 1);
-
-        structureTemplate.takeBlocksFromWorld(world, min, size, true, Blocks.STRUCTURE_VOID);
-
-        try
-        {
-            if (structureTemplateManager.writeTemplate(world.getMinecraftServer(), new ResourceLocation(name)))
+            if (data == null)
             {
-                source.getSource().sendMessage(new TextComponentTranslation("commands.bbs.structure.save.success", name));
+                throw new IllegalArgumentException("Empty value");
+            }
 
-                return 1;
+            value.fromData(data);
+            BaseValue.bumpRevision();
+            settings.saveLater();
+        }
+        catch (RuntimeException e)
+        {
+            throw new CommandException("BBS: invalid value: %s", e.getMessage());
+        }
+
+        sender.sendMessage(new TextComponentString(args[2] + " = " + DataToString.toString(value.toData())));
+    }
+
+    private void boom(ICommandSender sender, String[] args) throws CommandException
+    {
+        if (args.length != 6)
+        {
+            throw new WrongUsageException("/bbs boom <x> <y> <z> <radius> <fire>");
+        }
+
+        Vec3d at = sender.getPositionVector();
+        double x = parseCoordinate(at.x, args[1], true).getResult();
+        double y = parseCoordinate(at.y, args[2], false).getResult();
+        double z = parseCoordinate(at.z, args[3], true).getResult();
+        float radius = (float) parseDouble(args[4], 1D, Float.MAX_VALUE);
+        boolean fire = parseBoolean(args[5]);
+
+        world(sender).newExplosion(null, x, y, z, radius, fire, true);
+    }
+
+    private void placeModel(ICommandSender sender, String[] args) throws CommandException
+    {
+        if (args.length < 2 || args.length > 3)
+        {
+            throw new WrongUsageException("/bbs model <id> [animation]");
+        }
+
+        EntityPlayerMP player = player(sender);
+        BlockPos pos = player.getPosition().offset(player.getHorizontalFacing(), 3);
+
+        if (!player.world.isAirBlock(pos))
+        {
+            throw new CommandException("BBS: placement position is occupied");
+        }
+
+        player.world.setBlockState(pos, BBSMod.MODEL_BLOCK.getDefaultState(), 3);
+
+        ModelBlockEntity tile = modelBlock(sender, pos);
+        ModelForm form = new ModelForm();
+
+        form.model.set(args[1]);
+
+        if (args.length > 2)
+        {
+            form.actions.get().actions.put("idle", new ActionConfig(args[2]));
+        }
+
+        tile.getProperties().setForm(form);
+        tile.updateForm(tile.getProperties().toData(), player.world);
+        sender.sendMessage(new TextComponentString("BBS: model " + args[1] + " at " + pos.getX() + " " + pos.getY() + " " + pos.getZ()));
+    }
+
+    private void setModel(ICommandSender sender, String[] args) throws CommandException
+    {
+        if (args.length < 5)
+        {
+            throw new WrongUsageException("/bbs set <x> <y> <z> <form>");
+        }
+
+        BlockPos pos = parseBlockPos(sender, args, 1, false);
+        ModelBlockEntity tile = modelBlock(sender, pos);
+
+        tile.getProperties().setForm(parseForm(buildString(args, 4)));
+        tile.updateForm(tile.getProperties().toData(), sender.getEntityWorld());
+    }
+
+    @Override
+    public boolean isUsernameIndex(String[] args, int index)
+    {
+        return index == 1 && args.length > 0 && (args[0].equals("morph") || args[0].equals("films"));
+    }
+
+    @Override
+    public List<String> getTabCompletions(MinecraftServer server, ICommandSender sender, String[] args, BlockPos targetPos)
+    {
+        if (args.length == 0)
+        {
+            return Collections.emptyList();
+        }
+
+        if (args.length == 1)
+        {
+            List<String> commands = new ArrayList<>();
+
+            if (!server.isDedicatedServer())
+            {
+                commands.add("cheats");
+            }
+
+            if (sender.canUseCommand(2, this.getName()))
+            {
+                Collections.addAll(commands, "films", "morph", "morph_entity", "model_block", "structures", "dc", "on_head", "config", "boom", "model", "set");
+            }
+
+            return getListOfStringsMatchingLastWord(args, commands);
+        }
+
+        if (args[0].equals("cheats"))
+        {
+            return !server.isDedicatedServer() && args.length == 2 ? getListOfStringsMatchingLastWord(args, "true", "false") : Collections.emptyList();
+        }
+
+        if (!sender.canUseCommand(2, this.getName()))
+        {
+            return Collections.emptyList();
+        }
+
+        if (args.length == 2 && (args[0].equals("morph") || args[0].equals("films")))
+        {
+            List<String> players = new ArrayList<>();
+
+            Collections.addAll(players, server.getOnlinePlayerNames());
+            Collections.addAll(players, "@a", "@p", "@r", "@s");
+
+            return getListOfStringsMatchingLastWord(args, players);
+        }
+
+        switch (args[0])
+        {
+            case "films":
+                return this.filmCompletions(args);
+            case "dc":
+                if (args.length == 2)
+                {
+                    return getListOfStringsMatchingLastWord(args, "start", "stop", "shutdown");
+                }
+
+                break;
+            case "structures":
+                if (args.length == 2)
+                {
+                    return getListOfStringsMatchingLastWord(args, "save");
+                }
+
+                if (args[1].equals("save"))
+                {
+                    if (args.length >= 4 && args.length <= 6)
+                    {
+                        return getTabCompletionCoordinate(args, 3, targetPos);
+                    }
+
+                    if (args.length >= 7 && args.length <= 9)
+                    {
+                        return getTabCompletionCoordinate(args, 6, targetPos);
+                    }
+                }
+
+                break;
+            case "boom":
+                if (args.length == 6)
+                {
+                    return getListOfStringsMatchingLastWord(args, "true", "false");
+                }
+
+            case "set":
+                if (args.length >= 2 && args.length <= 4)
+                {
+                    return getTabCompletionCoordinate(args, 1, targetPos);
+                }
+
+                break;
+            case "model_block":
+                return this.modelBlockCompletions(sender, args, targetPos);
+            case "config":
+                return this.configCompletions(args);
+        }
+
+        return Collections.emptyList();
+    }
+
+    private List<String> filmCompletions(String[] args)
+    {
+        if (args.length == 3)
+        {
+            return getListOfStringsMatchingLastWord(args, "play", "stop");
+        }
+
+        if (args.length >= 4 && (args[2].equals("play") || args[2].equals("stop")))
+        {
+            try
+            {
+                StringArgument film = string(args, 3);
+
+                if (film.next < args.length)
+                {
+                    return args[2].equals("play") && film.next == args.length - 1 ? getListOfStringsMatchingLastWord(args, "true", "false") : Collections.emptyList();
+                }
+            }
+            catch (CommandException e)
+            {}
+
+            return stringCompletions(args, 3, BBSMod.getFilms().getKeys());
+        }
+
+        return Collections.emptyList();
+    }
+
+    private List<String> modelBlockCompletions(ICommandSender sender, String[] args, BlockPos targetPos)
+    {
+        if (args.length == 2)
+        {
+            return getListOfStringsMatchingLastWord(args, "play_state", "refresh");
+        }
+
+        if (args[1].equals("play_state"))
+        {
+            if (args.length >= 3 && args.length <= 5)
+            {
+                return getTabCompletionCoordinate(args, 2, targetPos);
+            }
+
+            if (args.length >= 6)
+            {
+                try
+                {
+                    Form form = modelBlock(sender, parseBlockPos(sender, args, 2, false)).getProperties().getForm();
+                    List<String> names = new ArrayList<>();
+
+                    if (form != null)
+                    {
+                        for (AnimationState state : form.states.getAllTyped())
+                        {
+                            names.add(state.customId.get().trim().isEmpty() ? state.id.get() : state.customId.get());
+                        }
+                    }
+
+                    return stringCompletions(args, 5, names);
+                }
+                catch (CommandException e)
+                {}
             }
         }
-        catch (IllegalArgumentException var7)
-        {}
 
-        return 0;
+        return Collections.emptyList();
+    }
+
+    private List<String> configCompletions(String[] args)
+    {
+        if (args.length == 2)
+        {
+            return getListOfStringsMatchingLastWord(args, "set");
+        }
+
+        if (args.length == 3 && args[1].equals("set"))
+        {
+            List<String> names = new ArrayList<>();
+            Settings settings = BBSMod.getSettings().modules.get("bbs");
+
+            if (settings != null)
+            {
+                for (ValueGroup group : settings.categories.values())
+                {
+                    for (BaseValue value : group.getAll())
+                    {
+                        names.add(group.getId() + "." + value.getId());
+                    }
+                }
+            }
+
+            return getListOfStringsMatchingLastWord(args, names);
+        }
+
+        return Collections.emptyList();
+    }
+
+    private static class StringArgument
+    {
+        public final String value;
+        public final int next;
+
+        public StringArgument(String value, int next)
+        {
+            this.value = value;
+            this.next = next;
+        }
     }
 }

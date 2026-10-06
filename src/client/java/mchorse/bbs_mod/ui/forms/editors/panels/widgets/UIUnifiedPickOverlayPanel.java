@@ -3,7 +3,6 @@ package mchorse.bbs_mod.ui.forms.editors.panels.widgets;
 import net.minecraft.util.text.TextComponentString;
 
 import mchorse.bbs_mod.graphics.RenderSystem;
-import com.mojang.brigadier.StringReader;
 import mchorse.bbs_mod.BBSSettings;
 import mchorse.bbs_mod.forms.CustomVertexConsumerProvider;
 import mchorse.bbs_mod.forms.FormUtilsClient;

@@ -29,7 +29,9 @@ Three Java versions serve different purposes:
 - JDK 17 compiles the mod through Jabel, targeting Java 8 bytecode and APIs.
 - JDK 8 compiles and runs Minecraft's development environment.
 
-Jabel permits the retained modern Java syntax without requiring a modern Java runtime for the mod. JOML 1.10.5, JNA 4.4.0, and Brigadier 1.3.11 are embedded in the jar. JNA matches Minecraft 1.12.2's native library version.
+Jabel permits the retained modern Java syntax without requiring a modern Java runtime for the mod. JOML 1.10.5 and JNA 4.4.0 are embedded in the jar. JNA matches Minecraft 1.12.2's native library version.
+
+`/bbs` uses native 1.12.2 `CommandBase` commands adapted from `wemppy-1122/1.12.2` (`80ac43c2a`, `src/forge/java/mchorse/bbs_mod/forge/BBSCommand.java`). This includes `model` and `set`, player selectors, relative coordinates, quoted film/state names, and native tab completion. The port retains its server-side morph updates, configuration revision updates, level-2 command permissions, and world-template structure saving. Only integrated-server `cheats` is available without level-2 permission. Brigadier is no longer used or bundled.
 
 On this machine, use PowerShell:
 

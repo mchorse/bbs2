@@ -22,7 +22,6 @@ import net.minecraft.block.material.Material;
 import mchorse.bbs_mod.proxy.CommonProxy;
 import mchorse.bbs_mod.network.Network;
 import mchorse.bbs_mod.entity.IEntityFormProvider;
-import mchorse.bbs_mod.commands.Commands;
 
 import mchorse.bbs_mod.actions.ActionHandler;
 import mchorse.bbs_mod.actions.ActionManager;
@@ -441,7 +440,7 @@ public class BBSMod
     public void serverStarting(FMLServerStartingEvent event)
     {
         worldFolder = event.getServer().getWorld(0).getSaveHandler().getWorldDirectory();
-        event.registerServerCommand(new Commands(event.getServer()));
+        event.registerServerCommand(new BBSCommands());
     }
 
     @Mod.EventHandler

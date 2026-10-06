@@ -4,7 +4,6 @@ import mchorse.bbs_mod.utils.IdentifierUtils;
 
 import com.mojang.authlib.GameProfile;
 import mchorse.bbs_mod.graphics.RenderSystem;
-import com.mojang.brigadier.StringReader;
 import mchorse.bbs_mod.BBSModClient;
 import mchorse.bbs_mod.client.BBSShaders;
 import mchorse.bbs_mod.forms.CustomVertexConsumerProvider;

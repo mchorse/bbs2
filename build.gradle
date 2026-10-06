@@ -58,7 +58,6 @@ configurations {
 dependencies {
     embedded "org.joml:joml:${project.joml_version}"
     embedded "net.java.dev.jna:jna:${project.jna_version}"
-    embedded 'com.mojang:brigadier:1.3.11'
     def mixin = 'zone.rong:mixinbooter:11.14'
     implementation(mixin) { transitive = false }
     annotationProcessor mixin
