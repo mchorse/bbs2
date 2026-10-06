@@ -7,7 +7,6 @@ import mchorse.bbs_mod.BBSSettings;
 import mchorse.bbs_mod.camera.Camera;
 import mchorse.bbs_mod.camera.OrbitCamera;
 import mchorse.bbs_mod.camera.controller.OrbitCameraController;
-import mchorse.bbs_mod.client.BBSRendering;
 import mchorse.bbs_mod.cubic.ik.ModelIKDebug;
 import mchorse.bbs_mod.cubic.physics.ModelPhysicsDebug;
 import mchorse.bbs_mod.events.register.RegisterDashboardPanelsEvent;
@@ -28,7 +27,6 @@ import mchorse.bbs_mod.ui.film.UIFilmPanel;
 import mchorse.bbs_mod.ui.framework.UIBaseMenu;
 import mchorse.bbs_mod.ui.framework.UIRenderingContext;
 import mchorse.bbs_mod.ui.framework.elements.buttons.UIIcon;
-import mchorse.bbs_mod.ui.framework.elements.overlay.UIMessageOverlayPanel;
 import mchorse.bbs_mod.ui.framework.elements.overlay.UIOverlay;
 import mchorse.bbs_mod.ui.help.UIHelp;
 import mchorse.bbs_mod.ui.help.welcome.UIWelcomeOverlay;
@@ -153,19 +151,6 @@ public class UIDashboard extends UIBaseMenu
 
             UIOverlay.addOverlay(this.context, new UIUtilityOverlayPanel(UIKeys.UTILITY_TITLE, null));
         });
-
-        this.showAnnoyingPopups();
-    }
-
-    private void showAnnoyingPopups()
-    {
-        if (BBSRendering.isOptifinePresent())
-        {
-            UIOverlay.addOverlay(this.context, new UIMessageOverlayPanel(
-                UIKeys.DASHBOARD_OPTIFINE_EW_TITLE,
-                UIKeys.DASHBOARD_OPTIFINE_EW_DESCRIPTION
-            ));
-        }
     }
 
     public void copyCurrentEntityCamera()

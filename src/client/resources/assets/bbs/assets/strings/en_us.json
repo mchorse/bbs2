@@ -574,8 +574,6 @@
 	"bbs.ui.dashboard.context.toggle_visibility": "Toggle dashboard's visibility",
 	"bbs.ui.dashboard.keys.cycle_panels": "Cycle panels",
 	"bbs.ui.dashboard.keys.toggle_debug": "Toggle IK and physics debug overlay",
-	"bbs.ui.dashboard.optifine_ew-description": "IMPORTANT: BBS mod doesn't support Optifine! Optifine may break specific BBS mod features, USE AT YOUR OWN RISK!\n\nAs alternative, try installing Sodium and Iris",
-	"bbs.ui.dashboard.optifine_ew-title": "Optifine DETECTED!",
 	"bbs.ui.download": "Download",
 	"bbs.ui.dupe": "Duplicate",
 	"bbs.ui.edit": "Edit",
