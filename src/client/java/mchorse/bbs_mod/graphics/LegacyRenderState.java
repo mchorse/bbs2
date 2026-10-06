@@ -12,6 +12,7 @@ public class LegacyRenderState implements AutoCloseable
     private final boolean alpha = GL11.glIsEnabled(GL11.GL_ALPHA_TEST);
     private final boolean blend = GL11.glIsEnabled(GL11.GL_BLEND);
     private final boolean cull = GL11.glIsEnabled(GL11.GL_CULL_FACE);
+    private final boolean fog = GL11.glIsEnabled(GL11.GL_FOG);
     private final boolean lighting = GL11.glIsEnabled(GL11.GL_LIGHTING);
     private final boolean normalize = GL11.glIsEnabled(GL11.GL_NORMALIZE);
     private final boolean rescaleNormal = GL11.glIsEnabled(GL12.GL_RESCALE_NORMAL);
@@ -36,6 +37,8 @@ public class LegacyRenderState implements AutoCloseable
         else GlStateManager.disableBlend();
         if (this.cull) GlStateManager.enableCull();
         else GlStateManager.disableCull();
+        if (this.fog) GlStateManager.enableFog();
+        else GlStateManager.disableFog();
         if (this.lighting) GlStateManager.enableLighting();
         else GlStateManager.disableLighting();
         if (this.normalize) GlStateManager.enableNormalize();

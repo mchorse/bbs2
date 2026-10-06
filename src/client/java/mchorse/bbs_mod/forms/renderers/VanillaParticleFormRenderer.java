@@ -1,19 +1,19 @@
 package mchorse.bbs_mod.forms.renderers;
 
-import mchorse.bbs_mod.graphics.RenderSystem;
-import com.mojang.brigadier.StringReader;
+import mchorse.bbs_mod.client.BBSRendering;
+import mchorse.bbs_mod.client.WorldCamera;
 import mchorse.bbs_mod.forms.ITickable;
 import mchorse.bbs_mod.forms.entities.IEntity;
 import mchorse.bbs_mod.forms.forms.VanillaParticleForm;
 import mchorse.bbs_mod.forms.forms.utils.ParticleSettings;
+import mchorse.bbs_mod.graphics.RenderSystem;
 import mchorse.bbs_mod.graphics.texture.Texture;
 import mchorse.bbs_mod.resources.Link;
 import mchorse.bbs_mod.ui.framework.UIContext;
 import mchorse.bbs_mod.utils.MathUtils;
+import mchorse.bbs_mod.utils.colors.Colors;
 import mchorse.bbs_mod.utils.joml.Matrices;
 import mchorse.bbs_mod.utils.joml.Vectors;
-import net.minecraft.client.Minecraft;
-import mchorse.bbs_mod.client.WorldCamera;
 import net.minecraft.util.EnumParticleTypes;
 import net.minecraft.world.World;
 import org.joml.Matrix3f;
@@ -23,7 +23,9 @@ import org.joml.Vector3f;
 
 public class VanillaParticleFormRenderer extends FormRenderer<VanillaParticleForm> implements ITickable
 {
-    public static final Link PARTICLE_PREVIEW = new Link("minecraft", "textures/particle/flame.png");
+    public static final Link PARTICLE_PREVIEW = new Link("minecraft", "textures/particle/particles.png");
+
+    private static final int PREVIEW_TEXTURE_INDEX = 48;
 
     private Vector3d pos = new Vector3d();
     private Vector3f vel = new Vector3f();
@@ -40,41 +42,31 @@ public class VanillaParticleFormRenderer extends FormRenderer<VanillaParticleFor
     {
         Texture texture = context.render.getTextures().getTexture(PARTICLE_PREVIEW);
 
-        float min = Math.min(texture.width, texture.height);
-        int ow = (x2 - x1) - 4;
-        int oh = (y2 - y1) - 4;
+        int size = Math.min(x2 - x1, y2 - y1) - 4;
+        int x = (x1 + x2 - size) / 2;
+        int y = (y1 + y2 - size) / 2;
+        int u = PREVIEW_TEXTURE_INDEX % 16;
+        int v = PREVIEW_TEXTURE_INDEX / 16;
 
-        int w = (int) ((texture.width / min) * ow);
-        int h = (int) ((texture.height / min) * ow);
-
-        int x = x1 + (ow - w) / 2 + 2;
-        int y = y1 + (oh - h) / 2 + 2;
-
-        context.batcher.fullTexturedBox(texture, x, y, w, h);
+        context.batcher.texturedBox(texture, Colors.WHITE, x, y, size, size, u, v, u + 1, v + 1, 16, 16);
     }
 
     @Override
     protected void render3D(FormRenderingContext context)
     {
-        super.render3D(context);
+        if (context.ui || context.modelRenderer || context.isPicking() || context.type == FormRenderType.ITEM_INVENTORY || BBSRendering.isShadowPass())
+        {
+            return;
+        }
 
         WorldCamera camera = WorldCamera.get();
-        Matrix4f matrix = new Matrix4f(RenderSystem.getInverseViewRotationMatrix());
+        Matrix4f matrix = new Matrix4f(camera.getInverseViewRotation());
 
-        matrix.mul(context.stack.peek().getPositionMatrix());
+        matrix.mul(RenderSystem.getModelViewMatrix()).mul(context.stack.peek().getPositionMatrix());
 
-        Vector3d translation = new Vector3d(matrix.getTranslation(Vectors.TEMP_3F));
-
-        translation.add(camera.getPos().x, camera.getPos().y, camera.getPos().z);
-        context.stack.push();
-        context.stack.loadIdentity();
-        context.stack.multiplyPositionMatrix(new Matrix4f(RenderSystem.getInverseViewRotationMatrix()).invert());
-
-        this.pos.set(translation);
+        this.pos.set(matrix.getTranslation(Vectors.TEMP_3F)).add(camera.getPos().x, camera.getPos().y, camera.getPos().z);
         this.vel.set(0F, 0F, 1F);
         this.rot.set(matrix).transform(this.vel);
-
-        context.stack.pop();
     }
 
     @Override

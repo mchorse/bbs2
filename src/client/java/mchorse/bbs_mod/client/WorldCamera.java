@@ -11,6 +11,8 @@ import net.minecraft.entity.Entity;
 import net.minecraft.util.math.BlockPos;
 import net.minecraft.util.math.Vec3d;
 import net.minecraft.world.World;
+import org.joml.Matrix3f;
+import org.joml.Matrix4f;
 import org.joml.Quaternionf;
 import org.joml.Vector3d;
 import org.joml.Vector3f;
@@ -26,6 +28,7 @@ public class WorldCamera
 
     private Vec3d position = Vec3d.ZERO;
     private final Quaternionf rotation = new Quaternionf();
+    private final Matrix3f inverseViewRotation = new Matrix3f();
     private float yaw;
     private float pitch;
 
@@ -82,12 +85,14 @@ public class WorldCamera
             return;
         }
 
-        Vector3f offset = RenderSystem.getModelViewMatrix().invert().transformPosition(new Vector3f());
+        Matrix4f inverseView = RenderSystem.getModelViewMatrix().invert();
+        Vector3f offset = inverseView.getTranslation(new Vector3f());
         double x = entity.prevPosX + (entity.posX - entity.prevPosX) * transition;
         double y = entity.prevPosY + (entity.posY - entity.prevPosY) * transition;
         double z = entity.prevPosZ + (entity.posZ - entity.prevPosZ) * transition;
 
         INSTANCE.position = new Vec3d(x + offset.x, y + offset.y, z + offset.z);
+        INSTANCE.inverseViewRotation.set(inverseView);
         INSTANCE.yaw = entity.prevRotationYaw + (entity.rotationYaw - entity.prevRotationYaw) * transition;
         INSTANCE.pitch = entity.prevRotationPitch + (entity.rotationPitch - entity.prevRotationPitch) * transition;
 
@@ -136,6 +141,11 @@ public class WorldCamera
     public Quaternionf getRotation()
     {
         return this.rotation;
+    }
+
+    public Matrix3f getInverseViewRotation()
+    {
+        return this.inverseViewRotation;
     }
 
     private static class CameraEntity extends EntityOtherPlayerMP
