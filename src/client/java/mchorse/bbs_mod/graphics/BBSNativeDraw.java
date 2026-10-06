@@ -345,15 +345,17 @@ public final class BBSNativeDraw implements BBSRenderCommand
 
     private RenderPipeline pipeline(RenderPipeline source)
     {
-        ColorTargetState original = source.getColorTargetStates().getFirst();
-        Optional<BlendFunction> blend = original.blendFunction();
+        /* Depth-only pipelines need a disabled color target to match the BBS render pass. */
+        ColorTargetState original = source.getColorTargetStates().isEmpty() ? null : source.getColorTargetStates().getFirst();
+        Optional<BlendFunction> blend = original == null ? Optional.empty() : original.blendFunction();
+        int colorMask = original == null ? ColorTargetState.WRITE_NONE : original.writeMask() & this.state.colorMask();
 
-        if (this.tint.a < 1F && blend.isEmpty())
+        if (colorMask != ColorTargetState.WRITE_NONE && this.tint.a < 1F && blend.isEmpty())
         {
             blend = Optional.of(BlendFunction.TRANSLUCENT);
         }
 
-        ColorTargetState color = new ColorTargetState(blend, this.state.colorFormat(), original.writeMask() & this.state.colorMask());
+        ColorTargetState color = new ColorTargetState(blend, this.state.colorFormat(), colorMask);
         DepthStencilState depth = source.getDepthStencilState();
 
         if (this.state.depth().isEmpty())
