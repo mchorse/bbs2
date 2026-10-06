@@ -53,6 +53,7 @@ public class OptifineUtils
     private static DynamicTexture defaultSpecular;
     private static boolean loadingCompanions;
     private static String lastPack = "(internal)";
+    private static ShaderRenderStage renderStage = ShaderRenderStage.NONE;
 
     private static Class<?> findClass(String name)
     {
@@ -415,7 +416,26 @@ public class OptifineUtils
     {
         UNIFORMS.clear();
         FRAME_VALUES.clear();
+        renderStage = ShaderRenderStage.NONE;
         ShaderCurves.reset();
+    }
+
+    public static void setRenderStage(ShaderRenderStage stage)
+    {
+        if (renderStage == stage || !isShaderPackEnabled())
+        {
+            return;
+        }
+
+        renderStage = stage;
+        int program = GL11.glGetInteger(GL20.GL_CURRENT_PROGRAM);
+
+        if (program != 0)
+        {
+            Map<String, Integer> locations = UNIFORMS.computeIfAbsent(program, (id) -> new HashMap<>());
+
+            GL20.glUniform1i(locations.computeIfAbsent("renderStage", (name) -> GL20.glGetUniformLocation(program, name)), stage.ordinal());
+        }
     }
 
     public static void beginFrame()
@@ -444,6 +464,7 @@ public class OptifineUtils
 
         Map<String, Integer> locations = UNIFORMS.computeIfAbsent(program, (id) -> new HashMap<>());
 
+        GL20.glUniform1i(locations.computeIfAbsent("renderStage", (name) -> GL20.glGetUniformLocation(program, name)), renderStage.ordinal());
         GL20.glUniform1f(locations.computeIfAbsent(ShaderSunRotation.UNIFORM, (name) -> GL20.glGetUniformLocation(program, name)), BBSRendering.getSunHorizontalRotation());
 
         for (ShaderCurves.ShaderVariable variable : ShaderCurves.variableMap.values())

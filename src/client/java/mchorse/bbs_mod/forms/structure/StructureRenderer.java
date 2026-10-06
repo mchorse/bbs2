@@ -7,6 +7,7 @@ import java.util.Map;
 import java.util.Objects;
 
 import mchorse.bbs_mod.graphics.RenderSystem;
+import mchorse.bbs_mod.graphics.LegacyRenderState;
 import mchorse.bbs_mod.graphics.LegacyRenderUtils;
 import net.minecraft.util.BlockRenderLayer;
 import net.minecraftforge.client.ForgeHooksClient;
@@ -123,7 +124,7 @@ public class StructureRenderer
 
         this.applyDrawLight(light, shaders);
 
-        try
+        try (LegacyRenderState state = new LegacyRenderState())
         {
             Matrix4f modelView = new Matrix4f(RenderSystem.getModelViewMatrix()).mul(matrices.peek().getPositionMatrix());
             Matrix4f projection = RenderSystem.getProjectionMatrix();
@@ -136,31 +137,36 @@ public class StructureRenderer
 
                 layer.startDrawing();
 
-                if (afterLayerStart != null)
+                try
                 {
-                    afterLayerStart.run();
+                    if (afterLayerStart != null)
+                    {
+                        afterLayerStart.run();
+                    }
+
+                    shader = RenderSystem.getShader();
+
+                    if (shader != null)
+                    {
+                        buffer.bind();
+
+                        try
+                        {
+                            this.bindDrawLight(light, shaders);
+                            buffer.setLight(shaders ? light : -1);
+                            buffer.draw(modelView, projection, shader);
+                        }
+                        finally
+                        {
+                            this.unbindDrawLight(shaders);
+                            VertexBuffer.unbind();
+                        }
+                    }
                 }
-
-                shader = RenderSystem.getShader();
-
-                if (shader != null)
+                finally
                 {
-                    buffer.bind();
-
-                    try
-                    {
-                        this.bindDrawLight(light, shaders);
-                        buffer.setLight(shaders ? light : -1);
-                        buffer.draw(modelView, projection, shader);
-                    }
-                    finally
-                    {
-                        this.unbindDrawLight(shaders);
-                        VertexBuffer.unbind();
-                    }
+                    layer.endDrawing();
                 }
-
-                layer.endDrawing();
             }
         }
         finally

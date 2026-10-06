@@ -86,9 +86,19 @@ public class RenderLayer
         GlStateManager.enableAlpha();
         GlStateManager.alphaFunc(GL11.GL_GREATER, this.layer == BlockRenderLayer.TRANSLUCENT ? 0.001F : 0.1F);
         GlStateManager.enableDepth();
+        GlStateManager.depthMask(true);
         GlStateManager.enableCull();
-        RenderSystem.enableBlend();
-        RenderSystem.defaultBlendFunc();
+
+        if (this.layer == BlockRenderLayer.TRANSLUCENT)
+        {
+            RenderSystem.enableBlend();
+            RenderSystem.defaultBlendFunc();
+        }
+        else
+        {
+            RenderSystem.disableBlend();
+        }
+
         CustomVertexConsumerProvider.drawLayer(this);
     }
 

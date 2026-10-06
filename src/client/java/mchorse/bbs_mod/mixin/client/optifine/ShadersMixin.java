@@ -6,6 +6,7 @@ import mchorse.bbs_mod.client.BBSRendering;
 import mchorse.bbs_mod.forms.structure.StructureManager;
 import mchorse.bbs_mod.utils.optifine.OptifineUtils;
 import mchorse.bbs_mod.utils.optifine.ShaderCurves;
+import mchorse.bbs_mod.utils.optifine.ShaderRenderStage;
 import org.lwjgl.opengl.GL11;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Pseudo;
@@ -57,10 +58,59 @@ public class ShadersMixin
     @Inject(method = "beginRender", at = @At("HEAD"), require = 0)
     private static void bbs$frame(CallbackInfo info)
     {
+        OptifineUtils.setRenderStage(ShaderRenderStage.NONE);
         OptifineUtils.beginFrame();
         Object time = OptifineUtils.get("frameTimeCounter");
 
         bbs$time = time instanceof Number ? ((Number) time).floatValue() : 0F;
+    }
+
+    @Inject(method = "beginSky", at = @At("HEAD"), require = 0)
+    private static void bbs$skyStage(CallbackInfo info)
+    {
+        OptifineUtils.setRenderStage(ShaderRenderStage.SKY);
+    }
+
+    @Inject(method = "beginEntities", at = @At("HEAD"), require = 0)
+    private static void bbs$entityStage(CallbackInfo info)
+    {
+        OptifineUtils.setRenderStage(ShaderRenderStage.ENTITIES);
+    }
+
+    @Inject(method = "beginBlockEntities", at = @At("HEAD"), require = 0)
+    private static void bbs$blockEntityStage(CallbackInfo info)
+    {
+        OptifineUtils.setRenderStage(ShaderRenderStage.BLOCK_ENTITIES);
+    }
+
+    @Inject(method = {"beginLitParticles", "beginParticles"}, at = @At("HEAD"), require = 0)
+    private static void bbs$particleStage(CallbackInfo info)
+    {
+        OptifineUtils.setRenderStage(ShaderRenderStage.PARTICLES);
+    }
+
+    @Inject(method = "beginClouds", at = @At("HEAD"), require = 0)
+    private static void bbs$cloudStage(CallbackInfo info)
+    {
+        OptifineUtils.setRenderStage(ShaderRenderStage.CLOUDS);
+    }
+
+    @Inject(method = "beginWeather", at = @At("HEAD"), require = 0)
+    private static void bbs$weatherStage(CallbackInfo info)
+    {
+        OptifineUtils.setRenderStage(ShaderRenderStage.RAIN_SNOW);
+    }
+
+    @Inject(method = "beginHand", at = @At("HEAD"), require = 0)
+    private static void bbs$handStage(boolean translucent, CallbackInfo info)
+    {
+        OptifineUtils.setRenderStage(translucent ? ShaderRenderStage.HAND_TRANSLUCENT : ShaderRenderStage.HAND_SOLID);
+    }
+
+    @Inject(method = {"endSky", "endEntities", "endBlockEntities", "endParticles", "endClouds", "endWeather", "endHand", "endRender"}, at = @At("RETURN"), require = 0)
+    private static void bbs$endStage(CallbackInfo info)
+    {
+        OptifineUtils.setRenderStage(ShaderRenderStage.NONE);
     }
 
     @Inject(method = "beginRender", at = @At(value = "FIELD", target = "Lnet/optifine/shaders/Shaders;frameTimeCounter:F", opcode = 179, ordinal = 1, shift = At.Shift.AFTER), require = 0)

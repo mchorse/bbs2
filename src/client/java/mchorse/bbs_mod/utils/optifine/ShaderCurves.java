@@ -22,6 +22,11 @@ public class ShaderCurves
 
     public static final String UNIFORM_IDENTIFIER = "bbs_";
 
+    private static final Pattern IDENTIFIER = Pattern.compile("\\b[A-Za-z_]\\w*\\b");
+    private static final Pattern CONSTANT_CONTEXT = Pattern.compile("\\[[^\\]]*\\]|\\blayout\\s*\\([^)]*\\)|\\bcase\\s+[^:]+:");
+    private static final Pattern CONSTANT_DECLARATION = Pattern.compile("\\bconst\\s+[^;{}]+;");
+    private static final Pattern ASSIGNED_VARIABLE = Pattern.compile("\\b(\\w+)\\s*(?:\\[[^;=]*\\]\\s*)?=(?!=)");
+
     public static Map<String, ShaderVariable> variableMap = new HashMap<>();
 
     private static Set<String> prohibitedVariables = new HashSet<>();
@@ -45,6 +50,8 @@ public class ShaderCurves
 
     public static String processSource(String source)
     {
+        source = ShaderSource.normalizeVersions(source);
+        source = ShaderRenderStage.processSource(source);
         source = ShaderSunRotation.processSource(source);
 
         if (!BBSSettings.shaderCurvesEnabled.get())
@@ -73,14 +80,6 @@ public class ShaderCurves
 
     private static void removeIrrelevantVariables(String source, Map<String, ShaderVariable> variables)
     {
-        /*
-         * A curve rewrites a `#define NAME value` into a per-frame uniform. GLSL never requires a
-         * float to be a compile-time constant (only integers must be, for array sizes and loop
-         * bounds), so every float option is always safe to drive from a uniform. When widening is
-         * on we therefore keep all floats and only trim integers down to the ones the pack author
-         * exposed as sliders (trusting those to be plain runtime values); otherwise only the pack's
-         * sliders stay curvable, as before.
-         */
         List<String> sliders = BBSRendering.getShadersSliderOptions();
 
         if (BBSSettings.shaderCurvesAllFloats.get())
@@ -97,7 +96,10 @@ public class ShaderCurves
             variables.remove(prohibitedVariable);
         }
 
-        int index = 0;
+        source = ShaderSource.withoutComments(source);
+        removeCompileTimeVariables(source, variables);
+
+        int index = -1;
 
         while ((index = source.indexOf("#", index + 1)) != -1)
         {
@@ -147,6 +149,59 @@ public class ShaderCurves
                     variables.values().removeIf((v) -> containsIdentifier(subsubstr, v.name));
                 }
             }
+        }
+    }
+
+    private static void removeCompileTimeVariables(String source, Map<String, ShaderVariable> variables)
+    {
+        Set<String> constants = new HashSet<>();
+        Matcher contexts = CONSTANT_CONTEXT.matcher(source);
+
+        while (contexts.find())
+        {
+            collectIdentifiers(contexts.group(), constants);
+        }
+
+        Map<String, String> dependencies = new HashMap<>();
+        Matcher declarations = CONSTANT_DECLARATION.matcher(source);
+
+        while (declarations.find())
+        {
+            String declaration = declarations.group();
+            Matcher names = ASSIGNED_VARIABLE.matcher(declaration);
+
+            while (names.find())
+            {
+                dependencies.merge(names.group(1), declaration, (a, b) -> a + " " + b);
+            }
+        }
+
+        int count;
+
+        do
+        {
+            count = constants.size();
+
+            for (Map.Entry<String, String> dependency : dependencies.entrySet())
+            {
+                if (constants.contains(dependency.getKey()))
+                {
+                    collectIdentifiers(dependency.getValue(), constants);
+                }
+            }
+        }
+        while (constants.size() != count);
+
+        variables.keySet().removeAll(constants);
+    }
+
+    private static void collectIdentifiers(String expression, Set<String> identifiers)
+    {
+        Matcher matcher = IDENTIFIER.matcher(expression);
+
+        while (matcher.find())
+        {
+            identifiers.add(matcher.group());
         }
     }
 
@@ -334,8 +389,6 @@ public class ShaderCurves
 
     private static String insertUniforms(String source, Map<String, ShaderVariable> variables)
     {
-        int version = source.indexOf("#version");
-        int nextNewLine = source.indexOf('\n', version);
         StringBuilder sb = new StringBuilder();
 
         for (ShaderVariable variable : variables.values())
@@ -344,7 +397,7 @@ public class ShaderCurves
             sb.append('\n');
         }
 
-        return source.substring(0, nextNewLine + 1) + sb + source.substring(nextNewLine + 1);
+        return ShaderSource.insertHeader(source, sb.toString());
     }
 
     public static class ShaderVariable

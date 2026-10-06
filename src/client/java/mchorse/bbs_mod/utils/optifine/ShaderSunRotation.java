@@ -42,9 +42,6 @@ public class ShaderSunRotation
         source = sunVector.replaceAll("bbs_rotateSunVector($0)");
         source = END_SUN_VECTOR.matcher(source).replaceAll("bbs_rotateSunVector($0)");
 
-        int version = source.indexOf("#version");
-        int newLine = source.indexOf('\n', version);
-
-        return source.substring(0, newLine + 1) + ROTATION_FUNCTION + source.substring(newLine + 1);
+        return ShaderSource.insertHeader(source, ROTATION_FUNCTION);
     }
 }

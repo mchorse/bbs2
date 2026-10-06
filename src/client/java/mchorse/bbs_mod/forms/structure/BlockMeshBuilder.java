@@ -22,7 +22,7 @@ import java.util.List;
 
 public class BlockMeshBuilder
 {
-    private final BufferBuilder buffer = new BufferBuilder(65536);
+    private final BufferBuilder buffer = new StructureBufferBuilder();
 
     public static void emitModel(IBlockState state, MatrixStack matrices, VertexConsumer consumer, int light)
     {
@@ -122,5 +122,19 @@ public class BlockMeshBuilder
         }
 
         this.buffer.reset();
+    }
+
+    private static class StructureBufferBuilder extends BufferBuilder
+    {
+        public StructureBufferBuilder()
+        {
+            super(65536);
+        }
+
+        public void putColorMultiplierRgba(float red, float green, float blue, float ambientOcclusion, int vertexIndex)
+        {
+            /* OptiFine's terrain AO belongs in RGB when the mesh is drawn with entity or UI shaders. */
+            this.putColorMultiplier(red * ambientOcclusion, green * ambientOcclusion, blue * ambientOcclusion, vertexIndex);
+        }
     }
 }
