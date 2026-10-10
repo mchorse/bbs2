@@ -126,9 +126,6 @@ public class UIVanillaSoundList extends UIStringList
         }
     }
 
-    /**
-     * Load vanilla sound files using Fabric API
-     */
     private void loadVanillaSoundFiles()
     {
         this.soundAssetMap.clear();

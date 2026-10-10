@@ -102,7 +102,7 @@ The remapped jar is an inspection artifact, not a development launch jar. It ret
 
 ## Verification and limits
 
-The packaged jar contains both Mixin configurations, their refmap and target classes, Forge metadata, format-3 pack metadata, and generated English/Russian `.lang` files. Fabric metadata and the access widener are excluded. Every packaged class targets Java 8 or earlier.
+The packaged jar contains both Mixin configurations, their refmap and target classes, Forge metadata, format-3 pack metadata, and generated English/Russian `.lang` files. The unused Fabric metadata and access widener have been removed from the source tree. Every packaged class targets Java 8 or earlier.
 
 Earlier temporary checks covered NBT, binary data, packets, direct buffers, asset discovery from folders/jars, and the Windows asset watcher. They passed and were removed. No tests or test-only dependencies remain in the project.
 

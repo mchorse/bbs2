@@ -250,6 +250,17 @@ public class LegacyRenderUtils
         render(matrices, light, () ->
         {
             LightmapTextureManager.INSTANCE.enable();
+            GlStateManager.enableTexture2D();
+            GlStateManager.enableAlpha();
+            GlStateManager.alphaFunc(GL11.GL_GREATER, 0.1F);
+            GlStateManager.disableCull();
+            GlStateManager.enableNormalize();
+            GlStateManager.enableDepth();
+            GlStateManager.depthFunc(GL11.GL_LEQUAL);
+            GlStateManager.depthMask(true);
+            GlStateManager.enableBlend();
+            RenderSystem.defaultBlendFunc();
+            GlStateManager.color(1F, 1F, 1F, 1F);
             Minecraft.getMinecraft().getRenderManager().renderEntity(entity, 0D, 0D, 0D, 0F, transition, false);
         });
     }

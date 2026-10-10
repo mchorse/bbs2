@@ -28,7 +28,7 @@ bin/
 
 *.DS_Store
 
-# fabric
+# Minecraft runs
 
 run/
 run_2/

@@ -1,9 +1,7 @@
 package mchorse.bbs_mod.events;
 
 /**
- * An addon event subscribers container.
- *
- * <p>In {@code fabric.mod.json}, the entrypoint is defined with {@code bbs-addon} key.</p>
+ * Marks a Forge mod instance as a BBS event subscriber.
  */
 public interface BBSAddonMod
 {}
