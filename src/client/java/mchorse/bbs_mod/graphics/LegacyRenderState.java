@@ -16,6 +16,7 @@ public class LegacyRenderState implements AutoCloseable
     private final boolean lighting = GL11.glIsEnabled(GL11.GL_LIGHTING);
     private final boolean normalize = GL11.glIsEnabled(GL11.GL_NORMALIZE);
     private final boolean rescaleNormal = GL11.glIsEnabled(GL12.GL_RESCALE_NORMAL);
+    private final int shadeModel = GL11.glGetInteger(GL11.GL_SHADE_MODEL);
     private final int alphaFunction = GL11.glGetInteger(GL11.GL_ALPHA_TEST_FUNC);
     private final float alphaReference = GL11.glGetFloat(GL11.GL_ALPHA_TEST_REF);
     private final int cullFace = GL11.glGetInteger(GL11.GL_CULL_FACE_MODE);
@@ -46,6 +47,7 @@ public class LegacyRenderState implements AutoCloseable
         if (this.rescaleNormal) GlStateManager.enableRescaleNormal();
         else GlStateManager.disableRescaleNormal();
 
+        GlStateManager.shadeModel(this.shadeModel);
         GlStateManager.alphaFunc(this.alphaFunction, this.alphaReference);
         GlStateManager.cullFace(this.cullFace == GL11.GL_FRONT ? GlStateManager.CullFace.FRONT : this.cullFace == GL11.GL_BACK ? GlStateManager.CullFace.BACK : GlStateManager.CullFace.FRONT_AND_BACK);
         GlStateManager.tryBlendFuncSeparate(this.sourceRGB, this.destRGB, this.sourceAlpha, this.destAlpha);

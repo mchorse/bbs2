@@ -83,6 +83,10 @@ public class RenderLayer
         RenderSystem.setShaderTexture(0, TextureMap.LOCATION_BLOCKS_TEXTURE);
         RenderSystem.setShader(BBSShaders::getBlockProgram);
         GlStateManager.enableTexture2D();
+        /* Block colors already contain face shading and AO, so fixed-function rendering
+         * (OptiFine's internal shader pack) must interpolate them without lighting */
+        GlStateManager.disableLighting();
+        GlStateManager.shadeModel(GL11.GL_SMOOTH);
         GlStateManager.enableAlpha();
         GlStateManager.alphaFunc(GL11.GL_GREATER, this.layer == BlockRenderLayer.TRANSLUCENT ? 0.001F : 0.1F);
         GlStateManager.enableDepth();
