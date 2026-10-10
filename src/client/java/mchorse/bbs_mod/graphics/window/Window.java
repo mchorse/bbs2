@@ -10,6 +10,7 @@ import mchorse.bbs_mod.data.types.ListType;
 import mchorse.bbs_mod.data.types.MapType;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.input.InputQuirks;
+import org.joml.Vector2d;
 import org.joml.Vector2f;
 import org.lwjgl.sdl.SDLKeyboard;
 import org.lwjgl.sdl.SDLMouse;
@@ -140,9 +141,22 @@ public class Window
         setClipboard(data);
     }
 
-    public static void moveCursor(int x, int y)
+    public static void moveCursor(double x, double y)
     {
-        SDLMouse.SDL_WarpMouseInWindow(getWindow(), x, y);
+        SDLMouse.SDL_WarpMouseInWindow(getWindow(), (float) x, (float) y);
+    }
+
+    public static Vector2d getCursor()
+    {
+        try (MemoryStack stack = MemoryStack.stackPush())
+        {
+            FloatBuffer x = stack.mallocFloat(1);
+            FloatBuffer y = stack.mallocFloat(1);
+
+            SDLMouse.SDL_GetMouseState(x, y);
+
+            return new Vector2d(x.get(0), y.get(0));
+        }
     }
 
     public static double getCursorX()

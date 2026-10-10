@@ -10,6 +10,7 @@ import mchorse.bbs_mod.utils.colors.Color;
 import mchorse.bbs_mod.utils.interps.Interpolation;
 import mchorse.bbs_mod.utils.interps.Interpolations;
 import mchorse.bbs_mod.utils.keyframes.factories.IKeyframeFactory;
+import mchorse.bbs_mod.utils.keyframes.factories.MolangVectorKeyframeFactory;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -17,6 +18,8 @@ import java.util.Objects;
 
 public class Keyframe <T> extends BaseValue
 {
+    public static final float MAX_MOTION_SHIFT = 0.49F;
+
     private float tick;
     private T value;
 
@@ -38,9 +41,11 @@ public class Keyframe <T> extends BaseValue
      * between two keyframes, if not 0
      */
     private float duration;
-    private boolean virtualEnabled;
-    private float virtualSource = 0.5F;
-    private float virtualTarget = 0.5F;
+    private boolean motionShiftEnabled;
+    /**
+     * Displacement of the transition's midpoint from 0.5, in normalized time
+     */
+    private float motionShift;
     private final Interpolation interp = new Interpolation("interp", Interpolations.MAP);
 
     private final IKeyframeFactory<T> factory;
@@ -103,46 +108,62 @@ public class Keyframe <T> extends BaseValue
         if (dirty) this.postNotify();
     }
 
-    public float getVirtualSource()
+    public boolean hasMotionShift()
     {
-        return this.virtualSource > 0F && this.virtualSource < 1F ? this.virtualSource : 0.5F;
+        return this.motionShiftEnabled;
     }
 
-    public void setVirtualSource(float source, boolean dirty)
+    public void setMotionShiftEnabled(boolean enabled, boolean dirty)
     {
         if (dirty) this.preNotify();
 
-        this.virtualSource = Float.isFinite(source) ? MathUtils.clamp(source, 0.0001F, 0.9999F) : 0.5F;
+        this.motionShiftEnabled = enabled;
 
         if (dirty) this.postNotify();
     }
 
-    public float getVirtualTarget()
+    public float getMotionShift()
     {
-        return this.virtualTarget > 0F && this.virtualTarget < 1F ? this.virtualTarget : 0.5F;
+        return this.motionShift;
     }
 
-    public void setVirtualTarget(float target, boolean dirty)
+    public void setMotionShift(float shift, boolean dirty)
     {
         if (dirty) this.preNotify();
 
-        this.virtualTarget = Float.isFinite(target) ? MathUtils.clamp(target, 0.0001F, 0.9999F) : 0.5F;
+        this.motionShift = Float.isFinite(shift) ? MathUtils.clamp(shift, -MAX_MOTION_SHIFT, MAX_MOTION_SHIFT) : 0F;
 
         if (dirty) this.postNotify();
     }
 
-    public boolean hasVirtualKeyframe()
+    public boolean supportsMotionShift()
     {
-        return this.virtualEnabled;
+        return !(this.factory instanceof MolangVectorKeyframeFactory) && !this.interp.has(Interpolations.CONST);
     }
 
-    public void setVirtualKeyframe(boolean enabled, boolean dirty)
+    /**
+     * The shift that playback actually uses (0 when it is disabled or not supported)
+     */
+    public float getActiveMotionShift()
     {
-        if (dirty) this.preNotify();
+        return this.motionShiftEnabled && this.supportsMotionShift() ? this.motionShift : 0F;
+    }
 
-        this.virtualEnabled = enabled;
+    /**
+     * Smooth monotonic time warp: endpoints stay fixed and f(0.5 + shift) = 0.5
+     */
+    public float remapMotion(float progress)
+    {
+        float shift = this.getActiveMotionShift();
 
-        if (dirty) this.postNotify();
+        if (shift == 0F || progress <= 0F || progress >= 1F)
+        {
+            return progress;
+        }
+
+        double midpoint = 0.5D + shift;
+
+        return (float) (progress * (1D - midpoint) / (midpoint + (1D - 2D * midpoint) * progress));
     }
 
     public T getValue()
@@ -304,9 +325,8 @@ public class Keyframe <T> extends BaseValue
     {
         this.tick = keyframe.tick;
         this.duration = keyframe.duration;
-        this.virtualEnabled = keyframe.virtualEnabled;
-        this.virtualSource = keyframe.getVirtualSource();
-        this.virtualTarget = keyframe.getVirtualTarget();
+        this.motionShiftEnabled = keyframe.motionShiftEnabled;
+        this.motionShift = keyframe.motionShift;
         this.value = this.factory.copy(keyframe.value);
         this.interp.copy(keyframe.interp);
         this.shape = keyframe.shape;
@@ -327,9 +347,8 @@ public class Keyframe <T> extends BaseValue
     {
         T value = this.value;
         float duration = this.duration;
-        boolean virtualEnabled = this.virtualEnabled;
-        float virtualSource = this.getVirtualSource();
-        float virtualTarget = this.getVirtualTarget();
+        boolean motionShiftEnabled = this.motionShiftEnabled;
+        float motionShift = this.motionShift;
         KeyframeShape shape = this.shape;
         Color color = this.color;
         float lx = this.lx;
@@ -343,9 +362,8 @@ public class Keyframe <T> extends BaseValue
 
         this.value = keyframe.value;
         this.duration = keyframe.duration;
-        this.virtualEnabled = keyframe.virtualEnabled;
-        this.virtualSource = keyframe.getVirtualSource();
-        this.virtualTarget = keyframe.getVirtualTarget();
+        this.motionShiftEnabled = keyframe.motionShiftEnabled;
+        this.motionShift = keyframe.motionShift;
         this.shape = keyframe.shape;
         this.color = keyframe.color;
         this.lx = keyframe.lx;
@@ -359,9 +377,8 @@ public class Keyframe <T> extends BaseValue
 
         keyframe.value = value;
         keyframe.duration = duration;
-        keyframe.virtualEnabled = virtualEnabled;
-        keyframe.virtualSource = virtualSource;
-        keyframe.virtualTarget = virtualTarget;
+        keyframe.motionShiftEnabled = motionShiftEnabled;
+        keyframe.motionShift = motionShift;
         keyframe.shape = shape;
         keyframe.color = color;
         keyframe.lx = lx;
@@ -401,9 +418,8 @@ public class Keyframe <T> extends BaseValue
                 && Objects.equals(this.rx_m, kf.rx_m)
                 && Objects.equals(this.ry_m, kf.ry_m)
                 && this.duration == kf.duration
-                && this.virtualEnabled == kf.virtualEnabled
-                && this.getVirtualSource() == kf.getVirtualSource()
-                && this.getVirtualTarget() == kf.getVirtualTarget()
+                && this.motionShiftEnabled == kf.motionShiftEnabled
+                && this.motionShift == kf.motionShift
                 && Objects.equals(this.interp, kf.interp);
         }
 
@@ -419,9 +435,7 @@ public class Keyframe <T> extends BaseValue
         data.put("value", this.factory.toData(this.value));
 
         if (this.duration != 0F) data.putFloat("duration", this.duration);
-        if (this.virtualEnabled) data.putBool("virtualEnabled", true);
-        if (this.getVirtualSource() != 0.5F) data.putFloat("virtualSource", this.getVirtualSource());
-        if (this.getVirtualTarget() != 0.5F) data.putFloat("virtualTarget", this.getVirtualTarget());
+        if (this.motionShiftEnabled) data.putFloat("motion_shift", this.motionShift);
         if (this.interp.getInterp() != Interpolations.LINEAR) data.put("interp", this.interp.toData());
         if (this.lx != 5F) data.putFloat("lx", this.lx);
         if (this.ly != 0F) data.putFloat("ly", this.ly);
@@ -463,9 +477,13 @@ public class Keyframe <T> extends BaseValue
 
         this.shape = KeyframeShape.SQUARE;
         this.color = null;
-        this.virtualEnabled = map.getBool("virtualEnabled");
-        this.setVirtualSource(map.has("virtualSource") ? map.getFloat("virtualSource") : 0.5F, false);
-        this.setVirtualTarget(map.has("virtualTarget") ? map.getFloat("virtualTarget") : 0.5F, false);
+        this.motionShiftEnabled = map.has("motion_shift");
+        this.setMotionShift(map.getFloat("motion_shift"), false);
+
+        if (!this.motionShiftEnabled && map.getBool("virtualEnabled"))
+        {
+            this.convertVirtualKeyframe(map);
+        }
 
         if (map.has("tick")) this.tick = map.getFloat("tick");
         if (map.has("duration")) this.duration = map.getFloat("duration");
@@ -497,15 +515,29 @@ public class Keyframe <T> extends BaseValue
         }
     }
 
+    /**
+     * Convert a legacy virtual keyframe (a curve point at normalized time "target"
+     * that had the progress "source") into the motion shift whose time warp passes
+     * through the same point: f(target) = source
+     */
+    private void convertVirtualKeyframe(MapType map)
+    {
+        double source = map.has("virtualSource") ? MathUtils.clamp(map.getFloat("virtualSource"), 0.0001F, 0.9999F) : 0.5D;
+        double target = map.has("virtualTarget") ? MathUtils.clamp(map.getFloat("virtualTarget"), 0.0001F, 0.9999F) : 0.5D;
+        double midpoint = target * (1D - source) / (source + target - 2D * source * target);
+
+        this.motionShiftEnabled = true;
+        this.setMotionShift((float) (midpoint - 0.5D), false);
+    }
+
     public void copyOverExtra(Keyframe<?> a)
     {
         this.getInterpolation().copy(a.getInterpolation());
         this.setShape(a.getShape());
         this.setColor(a.getColor() != null ? a.getColor().copy() : null);
         this.setDuration(a.getDuration());
-        this.setVirtualKeyframe(a.hasVirtualKeyframe(), true);
-        this.setVirtualSource(a.getVirtualSource(), true);
-        this.setVirtualTarget(a.getVirtualTarget(), true);
+        this.setMotionShiftEnabled(a.hasMotionShift(), true);
+        this.setMotionShift(a.getMotionShift(), true);
 
         this.lx = a.lx;
         this.ly = a.ly;

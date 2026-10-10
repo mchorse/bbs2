@@ -22,10 +22,10 @@ import mchorse.bbs_mod.ui.utils.UIConstants;
 import mchorse.bbs_mod.ui.utils.icons.Icons;
 import mchorse.bbs_mod.utils.Factor;
 import mchorse.bbs_mod.utils.MathUtils;
-import mchorse.bbs_mod.utils.Timer;
 import mchorse.bbs_mod.utils.colors.Colors;
 import net.minecraft.client.Minecraft;
 import mchorse.bbs_mod.graphics.window.BBSInput;
+import org.joml.Vector2d;
 
 import java.math.RoundingMode;
 import java.text.DecimalFormat;
@@ -72,12 +72,13 @@ public class UITrackpad extends UIBaseTextbox
     /* Value dragging fields */
     private boolean wasInside;
     private boolean dragging;
-    private int shiftX;
+
+    /* Cursor wrapping */
+    private double dragOriginX;
+    private long dragWraps;
     private int initialX;
     private int initialY;
     private double lastValue;
-
-    private Timer changed = new Timer(30);
 
     private long time;
     private Area plusOne = new Area();
@@ -396,7 +397,7 @@ public class UITrackpad extends UIBaseTextbox
 
             this.wasInside = false;
             this.dragging = false;
-            this.shiftX = 0;
+            this.dragWraps = 0;
 
             return true;
         }
@@ -436,6 +437,10 @@ public class UITrackpad extends UIBaseTextbox
                 this.initialX = context.mouseX;
                 this.initialY = context.mouseY;
                 this.lastValue = this.value;
+
+                this.dragOriginX = Window.getCursorX();
+                this.dragWraps = 0;
+
                 this.time = System.currentTimeMillis();
 
                 this.getEvents().emit(new UITrackpadDragStartEvent(this));
@@ -454,7 +459,7 @@ public class UITrackpad extends UIBaseTextbox
 
             this.wasInside = false;
             this.dragging = false;
-            this.shiftX = 0;
+            this.dragWraps = 0;
 
             return true;
         }
@@ -492,7 +497,7 @@ public class UITrackpad extends UIBaseTextbox
 
         this.wasInside = false;
         this.dragging = false;
-        this.shiftX = 0;
+        this.dragWraps = 0;
 
         return super.subMouseReleased(context);
     }
@@ -724,63 +729,58 @@ public class UITrackpad extends UIBaseTextbox
         if (dragging)
         {
             Minecraft mc = Minecraft.getInstance();
-            int ww = mc.getWindow().getScreenWidth();
+            int windowWidth = mc.getWindow().getScreenWidth();
+            Vector2d cursor = Window.getCursor();
 
-            double factor = Math.ceil(ww / (double) context.menu.width);
-            int mouseX = context.globalX(context.mouseX);
-
-            if (this.changed.isTime())
+            if (context.menu.width > 0 && windowWidth > 0)
             {
-                final int border = 5;
-                final int borderPadding = border + 1;
-                boolean stop = false;
+                double scale = windowWidth / (double) context.menu.width;
+                double mouseX = cursor.x;
 
-                if (mouseX <= border)
+                double border = 5D * scale;
+                double wrapPadding = 6D * scale;
+                double wrapSpan = windowWidth - wrapPadding * 2D;
+                double warpedX = mouseX;
+
+                if (wrapSpan > 0D)
                 {
-                    Window.moveCursor(ww - (int) (factor * borderPadding), (int) mc.mouseHandler.ypos());
-
-                    this.shiftX -= context.menu.width - borderPadding * 2;
-                    this.changed.mark();
-                    stop = true;
-                }
-                else if (mouseX >= context.menu.width - border)
-                {
-                    Window.moveCursor((int) (factor * borderPadding), (int) mc.mouseHandler.ypos());
-
-                    this.shiftX += context.menu.width - borderPadding * 2;
-                    this.changed.mark();
-                    stop = true;
-                }
-
-                if (!stop)
-                {
-                    if (this.isFocused())
+                    if (mouseX <= border)
                     {
-                        context.unfocus();
+                        warpedX += wrapSpan;
+
+                        this.dragWraps--;
+                    }
+                    else if (mouseX >= windowWidth - border)
+                    {
+                        warpedX -= wrapSpan;
+
+                        this.dragWraps++;
                     }
 
-                    int dx = (this.shiftX + context.mouseX) - this.initialX;
-
-                    if (dx != 0)
+                    if (warpedX != mouseX)
                     {
-                        double value = this.getValueModifier();
+                        Window.moveCursor(warpedX, cursor.y);
+                    }
+                }
 
-                        double diff = (Math.abs(dx) - 3) * value;
-                        double newValue = this.lastValue + (dx < 0 ? -diff : diff);
+                if (this.isFocused())
+                {
+                    context.unfocus();
+                }
 
-                        newValue = diff < 0 ? this.lastValue : newValue;
+                double dragDistance = (warpedX - this.dragOriginX + this.dragWraps * wrapSpan) / scale;
+                double distance = Math.max(0D, Math.abs(dragDistance) - 3D);
+                double newValue = this.lastValue + Math.copySign(distance, dragDistance) * this.getValueModifier();
 
-                        if (this.value != newValue)
-                        {
-                            if (this.delayedInput)
-                            {
-                                this.setValue(newValue);
-                            }
-                            else
-                            {
-                                this.setValueAndNotify(newValue);
-                            }
-                        }
+                if (this.value != newValue)
+                {
+                    if (this.delayedInput)
+                    {
+                        this.setValue(newValue);
+                    }
+                    else
+                    {
+                        this.setValueAndNotify(newValue);
                     }
                 }
             }

@@ -114,7 +114,7 @@ public class Keys
     public static final KeyCombo KEYFRAMES_SELECT_TRACK_LEFT = new KeyCombo("select_track_left", UIKeys.KEYFRAMES_KEYS_SELECT_TRACK_LEFT, BBSInput.KEY_COMMA, BBSInput.KEY_LEFT_CONTROL, BBSInput.KEY_LEFT_SHIFT).categoryKey("keyframes");
     public static final KeyCombo KEYFRAMES_SELECT_TRACK_RIGHT = new KeyCombo("select_track_right", UIKeys.KEYFRAMES_KEYS_SELECT_TRACK_RIGHT, BBSInput.KEY_PERIOD, BBSInput.KEY_LEFT_CONTROL, BBSInput.KEY_LEFT_SHIFT).categoryKey("keyframes");
     public static final KeyCombo KEYFRAMES_INTERP = new KeyCombo("interp", UIKeys.KEYFRAMES_KEYS_TOGGLE_INTERP, BBSInput.KEY_T, BBSInput.KEY_LEFT_SHIFT).categoryKey("keyframes");
-    public static final KeyCombo KEYFRAMES_VIRTUAL = new KeyCombo("virtual", UIKeys.KEYFRAMES_KEYS_TOGGLE_VIRTUAL, BBSInput.KEY_V, BBSInput.KEY_LEFT_ALT).categoryKey("keyframes");
+    public static final KeyCombo KEYFRAMES_MOTION_SHIFT = new KeyCombo("motion_shift", UIKeys.KEYFRAMES_KEYS_TOGGLE_MOTION_SHIFT, BBSInput.KEY_V, BBSInput.KEY_LEFT_ALT).categoryKey("keyframes");
     public static final KeyCombo KEYFRAMES_SELECT_LEFT = new KeyCombo("select_left", UIKeys.KEYFRAMES_KEYS_SELECT_LEFT, BBSInput.KEY_COMMA, BBSInput.KEY_LEFT_CONTROL).categoryKey("keyframes");
     public static final KeyCombo KEYFRAMES_SELECT_RIGHT = new KeyCombo("select_right", UIKeys.KEYFRAMES_KEYS_SELECT_RIGHT, BBSInput.KEY_PERIOD, BBSInput.KEY_LEFT_CONTROL).categoryKey("keyframes");
     public static final KeyCombo KEYFRAMES_SELECT_SAME = new KeyCombo("select_same", UIKeys.KEYFRAMES_KEYS_SELECT_SAME, BBSInput.KEY_L).categoryKey("keyframes");
