@@ -7,7 +7,6 @@ import mchorse.bbs_mod.utils.interps.Interpolations;
 import mchorse.bbs_mod.utils.keyframes.Keyframe;
 import mchorse.bbs_mod.utils.keyframes.KeyframeChannel;
 import mchorse.bbs_mod.utils.keyframes.KeyframeSegment;
-import mchorse.bbs_mod.utils.keyframes.VirtualKeyframes;
 import mchorse.bbs_mod.utils.pose.Transform;
 import org.joml.Vector3f;
 
@@ -235,8 +234,6 @@ public class KeyframeLoop
 
     public static <T> T interpolateSegment(KeyframeChannel<T> channel, KeyframeSegment<T> segment, float ticks)
     {
-        segment.channel = channel;
-
         KeyframeSections sections = sectionsOf(channel);
 
         if (sections != null && !sections.getList().isEmpty() && needsNeighbors(segment))
@@ -249,43 +246,9 @@ public class KeyframeLoop
         return segment.createInterpolated();
     }
 
-    public static <T> Keyframe<T> virtualKeyframe(KeyframeChannel<T> channel, Keyframe<T> owner)
-    {
-        KeyframeSection section = findSection(channel, owner.getTick());
-
-        if (section != null && section.isGhostTick(owner.getTick()))
-        {
-            int loop = (int) Math.floor((owner.getTick() - section.getStart()) / section.getDuration());
-            float sourceTick = owner.getTick() - loop * section.getDuration();
-            Keyframe<T> source = firstAtOrAfter(channel, sourceTick);
-            Keyframe<T> previous = channel.neighbor(sourceTick, false);
-
-            if (source == null || previous != null && Math.abs(previous.getTick() - sourceTick) < Math.abs(source.getTick() - sourceTick)) source = previous;
-            if (source == null || Math.abs(source.getTick() - sourceTick) > Math.ulp(owner.getTick()) * 2F) return null;
-
-            Keyframe<T> point = virtualKeyframe(channel, source);
-
-            return point == null ? null : repeatedKeyframe(point, section, firstInSource(channel, section), lastInSource(channel, section), loop);
-        }
-
-        if (!owner.hasVirtualKeyframe() || !VirtualKeyframes.supports(owner)) return null;
-
-        Keyframe<T> next = neighbor(channel, owner.getTick(), true);
-
-        if (next == null) return null;
-
-        return VirtualKeyframes.createRaw(neighbor(channel, owner.getTick(), false), owner, next, neighbor(channel, next.getTick(), true));
-    }
-
-    public static <T> Keyframe<T> neighbor(KeyframeChannel<T> channel, float tick, boolean next)
+    private static <T> Keyframe<T> neighbor(KeyframeChannel<T> channel, float tick, boolean next)
     {
         List<KeyframeSection> sections = sectionsForChannel(channel);
-
-        if (sections.isEmpty())
-        {
-            return channel.neighbor(tick, next);
-        }
-
         Keyframe<T> result = null;
         KeyframeSection repeated = null;
         int repeat = 0;

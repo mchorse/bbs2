@@ -7,6 +7,7 @@ import mchorse.bbs_mod.data.types.MapType;
 import net.minecraft.client.MinecraftClient;
 import net.minecraft.client.gui.screen.Screen;
 import net.minecraft.client.util.InputUtil;
+import org.joml.Vector2d;
 import org.lwjgl.glfw.GLFW;
 import org.lwjgl.glfw.GLFWErrorCallback;
 import org.lwjgl.system.MemoryUtil;
@@ -23,6 +24,9 @@ public class Window
     private static final Map<Integer, Long> standardCursors = new HashMap<>();
     private static int currentCursorShape = -1;
 
+    private final static double[] cursorX = new double[1];
+    private final static double[] cursorY = new double[1];
+
     private static final GLFWErrorCallback clipboardErrorPrint = GLFWErrorCallback.createPrint(System.err);
     private static final GLFWErrorCallback clipboardErrorCallback = GLFWErrorCallback.create((error, description) ->
     {
@@ -35,6 +39,27 @@ public class Window
     public static long getWindow()
     {
         return MinecraftClient.getInstance().getWindow().getHandle();
+    }
+
+    public static Vector2d getCursor()
+    {
+        GLFW.glfwGetCursorPos(getWindow(), cursorX, cursorY);
+
+        return new Vector2d(cursorX[0], cursorY[0]);
+    }
+
+    public static double getCursorX()
+    {
+        GLFW.glfwGetCursorPos(getWindow(), cursorX, cursorY);
+
+        return cursorX[0];
+    }
+
+    public static double getCursorY()
+    {
+        GLFW.glfwGetCursorPos(getWindow(), cursorX, cursorY);
+
+        return cursorY[0];
     }
 
     public static void setVerticalScroll(int scroll)

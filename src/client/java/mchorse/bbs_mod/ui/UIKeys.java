@@ -890,7 +890,7 @@ public class UIKeys
     public static final IKey KEYFRAMES_KEYS_SHIFT = L10n.lang("bbs.ui.keyframes.keys.shift");
     public static final IKey KEYFRAMES_KEYS_STACK_KEYFRAMES = L10n.lang("bbs.ui.keyframes.keys.stack_keyframes");
     public static final IKey KEYFRAMES_KEYS_TOGGLE_INTERP = L10n.lang("bbs.ui.keyframes.keys.toggle_interp");
-    public static final IKey KEYFRAMES_KEYS_TOGGLE_VIRTUAL = L10n.lang("bbs.ui.keyframes.keys.toggle_virtual");
+    public static final IKey KEYFRAMES_KEYS_TOGGLE_MOTION_SHIFT = L10n.lang("bbs.ui.keyframes.keys.toggle_motion_shift");
     public static final IKey KEYFRAMES_SHAPES_CIRCLE = L10n.lang("bbs.ui.keyframes.shapes.circle");
     public static final IKey KEYFRAMES_SHAPES_DIAMOND = L10n.lang("bbs.ui.keyframes.shapes.diamond");
     public static final IKey KEYFRAMES_SHAPES_FIVE_STAR = L10n.lang("bbs.ui.keyframes.shapes.five_star");
@@ -899,6 +899,7 @@ public class UIKeys
     public static final IKey KEYFRAMES_SHAPES_SQUARE = L10n.lang("bbs.ui.keyframes.shapes.square");
     public static final IKey KEYFRAMES_SHAPES_TRIANGLE = L10n.lang("bbs.ui.keyframes.shapes.triangle");
     public static final IKey KEYFRAMES_SHAPES_TRI_STAR = L10n.lang("bbs.ui.keyframes.shapes.tri_star");
+    public static final IKey KEYFRAMES_MOTION_SHIFT = L10n.lang("bbs.ui.keyframes.motion_shift");
     public static final IKey KEYFRAMES_TICK = L10n.lang("bbs.ui.keyframes.tick");
     public static final IKey KEYS_EDITOR_HINT = L10n.lang("bbs.ui.keys.editor.hint");
     public static final IKey KEYS_EDITOR_PRESS = L10n.lang("bbs.ui.keys.editor.press");
