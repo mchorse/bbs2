@@ -7,7 +7,7 @@ import java.util.regex.Pattern;
 
 public class CoreShaderOpacity
 {
-    private static final Pattern ALPHA_CUTOFF = Pattern.compile("(\\bif\\s*\\(\\s*color\\.a\\s*)<\\s*0\\.1(\\s*\\)\\s*\\{\\s*discard\\s*;\\s*\\})");
+    private static final Pattern ALPHA_CUTOFF = Pattern.compile("(\\bif\\s*\\(\\s*(?:color\\.a|opacity)\\s*)<\\s*0\\.1(\\s*\\)\\s*\\{\\s*discard\\s*;\\s*\\})");
 
     private static boolean reloadRequested;
 
@@ -33,22 +33,28 @@ public class CoreShaderOpacity
 
     private static boolean isOpacityShader(Identifier id)
     {
-        if (!id.getNamespace().equals("minecraft") || !id.getPath().endsWith(".fsh"))
-        {
-            return false;
-        }
-
+        String namespace = id.getNamespace();
         String path = id.getPath();
 
-        return path.startsWith("shaders/core/position_")
-            || path.startsWith("shaders/core/rendertype_text")
-            || path.startsWith("shaders/core/rendertype_entity_translucent")
-            || path.equals("shaders/core/particle.fsh")
-            || path.equals("shaders/core/text.fsh")
-            || path.equals("shaders/core/rendertype_item_entity_translucent_cull.fsh")
-            || path.equals("shaders/core/rendertype_energy_swirl.fsh")
-            || path.equals("shaders/core/rendertype_breeze_wind.fsh")
-            || path.equals("shaders/core/rendertype_tripwire.fsh");
+        if (namespace.equals("minecraft"))
+        {
+            return path.equals("shaders/core/particle.fsh")
+                || path.equals("shaders/core/text.fsh");
+        }
+
+        if (namespace.equals("bbs"))
+        {
+            return path.equals("shaders/core/model.fsh")
+                || path.equals("shaders/core/unlit.fsh")
+                || path.equals("shaders/core/particles.fsh")
+                || path.equals("shaders/core/picker_models.fsh")
+                || path.equals("shaders/core/picker_billboard.fsh")
+                || path.equals("shaders/core/picker_billboard_no_shading.fsh")
+                || path.equals("shaders/core/picker_particles.fsh")
+                || path.equals("shaders/core/picker_native.fsh");
+        }
+
+        return false;
     }
 
     public static String fixOpacity(String source)
