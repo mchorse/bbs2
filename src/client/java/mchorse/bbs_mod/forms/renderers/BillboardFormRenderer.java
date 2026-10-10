@@ -1,13 +1,23 @@
 package mchorse.bbs_mod.forms.renderers;
 
-import mchorse.bbs_mod.graphics.RenderSystem;
 import mchorse.bbs_mod.BBSModClient;
+import mchorse.bbs_mod.BBSSettings;
 import mchorse.bbs_mod.client.BBSRendering;
 import mchorse.bbs_mod.client.BBSShaders;
 import mchorse.bbs_mod.forms.forms.BillboardForm;
 import mchorse.bbs_mod.forms.renderers.utils.FormColorBlend;
 import mchorse.bbs_mod.graphics.Draw;
+import mchorse.bbs_mod.graphics.LightmapTextureManager;
+import mchorse.bbs_mod.graphics.MatrixStack;
+import mchorse.bbs_mod.graphics.OverlayTexture;
+import mchorse.bbs_mod.graphics.RenderSystem;
+import mchorse.bbs_mod.graphics.shaders.ShaderProgram;
 import mchorse.bbs_mod.graphics.texture.Texture;
+import mchorse.bbs_mod.graphics.vertex.BufferBuilder;
+import mchorse.bbs_mod.graphics.vertex.Tessellator;
+import mchorse.bbs_mod.graphics.vertex.VertexConsumer;
+import mchorse.bbs_mod.graphics.vertex.VertexFormat;
+import mchorse.bbs_mod.graphics.vertex.VertexFormats;
 import mchorse.bbs_mod.resources.Link;
 import mchorse.bbs_mod.ui.framework.UIContext;
 import mchorse.bbs_mod.utils.MathUtils;
@@ -17,20 +27,13 @@ import mchorse.bbs_mod.utils.colors.Color;
 import mchorse.bbs_mod.utils.colors.Colors;
 import mchorse.bbs_mod.utils.joml.Vectors;
 import net.minecraft.client.Minecraft;
-import mchorse.bbs_mod.graphics.shaders.ShaderProgram;
-import mchorse.bbs_mod.graphics.vertex.BufferBuilder;
 import net.minecraft.client.renderer.EntityRenderer;
-import mchorse.bbs_mod.graphics.LightmapTextureManager;
-import mchorse.bbs_mod.graphics.OverlayTexture;
-import mchorse.bbs_mod.graphics.vertex.Tessellator;
-import mchorse.bbs_mod.graphics.vertex.VertexConsumer;
-import mchorse.bbs_mod.graphics.vertex.VertexFormat;
-import mchorse.bbs_mod.graphics.vertex.VertexFormats;
-import mchorse.bbs_mod.graphics.MatrixStack;
+import net.minecraft.client.renderer.GlStateManager;
 import org.joml.Matrix3f;
 import org.joml.Matrix4f;
 import org.joml.Vector3f;
 import org.joml.Vector4f;
+import org.lwjgl.opengl.GL11;
 
 import java.util.function.Supplier;
 
@@ -224,7 +227,15 @@ public class BillboardFormRenderer extends FormRenderer<BillboardForm>
         this.fill(format, builder, matrix, quad.p4.x, quad.p4.y, color, uvQuad.p4.x, uvQuad.p4.y, overlay, light, normal, -1F).next();
         this.fill(format, builder, matrix, quad.p3.x, quad.p3.y, color, uvQuad.p3.x, uvQuad.p3.y, overlay, light, normal, -1F).next();
 
-        RenderSystem.defaultBlendFunc();
+        RenderSystem.blendFuncSeparate(
+            GL11.GL_SRC_ALPHA,
+            GL11.GL_ONE_MINUS_SRC_ALPHA,
+            GL11.GL_ONE,
+            GL11.GL_ONE_MINUS_SRC_ALPHA
+        );
+
+        if (BBSSettings.fixCoreShaderOpacity.get()) GlStateManager.alphaFunc(GL11.GL_GREATER, 0);
+
         RenderSystem.enableBlend();
         Draw.drawBuffer(builder);
 
@@ -232,6 +243,7 @@ public class BillboardFormRenderer extends FormRenderer<BillboardForm>
 
         entityRenderer.disableLightmap();
         RenderSystem.setShaderTexture(1, 0);
+        if (BBSSettings.fixCoreShaderOpacity.get()) GlStateManager.alphaFunc(GL11.GL_GREATER, 0.1F);
     }
 
     private VertexConsumer fill(VertexFormat format, VertexConsumer consumer, Matrix4f matrix, float x, float y, Color color, float u, float v, int overlay, int light, Matrix3f normal, float nz)

@@ -723,7 +723,7 @@ public class UIKeyframeGraph implements IUIKeyframeGraph
                     lineBuilder.add(x, py);
                     lineBuilder.push();
                 }
-                else if (interp != Interpolations.LINEAR || prev.hasVirtualKeyframe())
+                else if (interp != Interpolations.LINEAR || prev.getActiveMotionShift() != 0F)
                 {
                     Keyframe preA = i > 1 ? (Keyframe) keyframes.get(i - 2) : null;
                     Keyframe postB = i + 1 < keyframes.size() ? (Keyframe) keyframes.get(i + 1) : null;
@@ -1033,7 +1033,7 @@ public class UIKeyframeGraph implements IUIKeyframeGraph
                         ghostLine.add(x, py);
                         ghostLine.push();
                     }
-                    else if (interp != Interpolations.LINEAR || prev.hasVirtualKeyframe())
+                    else if (interp != Interpolations.LINEAR || prev.getActiveMotionShift() != 0F)
                     {
                         float steps = 50F;
 

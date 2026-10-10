@@ -136,8 +136,8 @@ public class UIKeyframes extends UIElement
     private UIIcon interp;
     private UITrackpad tick;
     private UITrackpad forcedDuration;
-    private UIIcon virtualPoint;
-    private final VirtualKeyframeHandles virtualHandles = new VirtualKeyframeHandles(this);
+    private UIIcon motionShift;
+    private final MotionShiftHandles motionShiftHandles = new MotionShiftHandles(this);
 
     /* The keyframe hovered for the value preview tooltip, and its point's screen-space anchor */
     private Keyframe previewKeyframe;
@@ -191,10 +191,11 @@ public class UIKeyframes extends UIElement
         this.forcedDuration.getEvents().register(UITrackpadDragStartEvent.class, (e) -> this.cacheKeyframes());
         this.forcedDuration.getEvents().register(UITrackpadDragEndEvent.class, (e) -> this.submitKeyframes());
 
-        this.virtualPoint = new UIIcon(Icons.DIAMOND, (b) -> this.virtualHandles.toggleSelected());
-        this.virtualPoint.wh(UIConstants.CONTROL_HEIGHT, UIConstants.CONTROL_HEIGHT);
+        this.motionShift = new UIIcon(Icons.DIAMOND, (b) -> this.motionShiftHandles.toggleSelected());
+        this.motionShift.tooltip(UIKeys.KEYFRAMES_MOTION_SHIFT);
+        this.motionShift.wh(UIConstants.CONTROL_HEIGHT, UIConstants.CONTROL_HEIGHT);
 
-        this.editorRow = UI.row(UIConstants.MARGIN, 2, UIConstants.CONTROL_HEIGHT, this.interp, this.tick, this.forcedDuration, this.virtualPoint);
+        this.editorRow = UI.row(UIConstants.MARGIN, 2, UIConstants.CONTROL_HEIGHT, this.interp, this.tick, this.forcedDuration, this.motionShift);
         this.editorRow.row().resize();
         this.editorRow.relative(this).x(1F).y(0).anchorX(1F);
         this.editorRow.setVisible(false);
@@ -374,7 +375,7 @@ public class UIKeyframes extends UIElement
         this.keys().register(Keys.KEYFRAMES_SHIFT, this::shiftToCursor).inside().category(category).active(canModify);
         this.keys().register(Keys.KEYFRAMES_ADJUST_VALUES, this::adjustValues).category(category);
         this.keys().register(Keys.KEYFRAMES_INTERP, this::openInterpolationMenu).inside().category(category).active(canModify);
-        this.keys().register(Keys.KEYFRAMES_VIRTUAL, this.virtualHandles::toggleSelected).inside().category(category).active(canModify);
+        this.keys().register(Keys.KEYFRAMES_MOTION_SHIFT, this.motionShiftHandles::toggleSelected).inside().category(category).active(canModify);
     }
 
     /**
@@ -1599,8 +1600,8 @@ public class UIKeyframes extends UIElement
             this.forcedDuration.setValue(keyframe.getDuration());
         }
 
-        this.virtualPoint.setEnabled(this.virtualHandles.canToggleSelected());
-        this.virtualPoint.active(this.virtualHandles.hasSelected());
+        this.motionShift.setEnabled(this.motionShiftHandles.canToggleSelected());
+        this.motionShift.active(this.motionShiftHandles.hasSelected());
     }
 
     /* Graphing */
@@ -1708,7 +1709,7 @@ public class UIKeyframes extends UIElement
     @Override
     protected boolean subMouseClicked(UIContext context)
     {
-        if (!this.scaling && !this.stacking && this.virtualHandles.mouseClicked(context))
+        if (!this.scaling && !this.stacking && this.motionShiftHandles.mouseClicked(context))
         {
             return true;
         }
@@ -1983,7 +1984,7 @@ public class UIKeyframes extends UIElement
     @Override
     protected boolean subMouseReleased(UIContext context)
     {
-        if (this.virtualHandles.mouseReleased())
+        if (this.motionShiftHandles.mouseReleased())
         {
             return true;
         }
@@ -2048,9 +2049,9 @@ public class UIKeyframes extends UIElement
     @Override
     protected boolean subKeyPressed(UIContext context)
     {
-        if (this.virtualHandles.isDragging())
+        if (this.motionShiftHandles.isDragging())
         {
-            if (context.isPressed(Input.KEY_ESCAPE)) this.virtualHandles.cancel();
+            if (context.isPressed(Input.KEY_ESCAPE)) this.motionShiftHandles.cancel();
 
             return true;
         }
@@ -2119,7 +2120,7 @@ public class UIKeyframes extends UIElement
     protected void renderOverlay(UIContext context)
     {
         this.currentGraph.renderTopmostKeyframes(context);
-        this.virtualHandles.render(context);
+        this.motionShiftHandles.render(context);
         this.renderOperationCard(context);
 
         if (this.editorRow.isVisible())
@@ -2152,7 +2153,7 @@ public class UIKeyframes extends UIElement
 
         /* Alt is excluded too: its column select/duplicate gestures render their own
          * previews and cursor card right where the tooltip would sit */
-        boolean busy = this.dragging != -1 || this.virtualHandles.isDragging() || this.selecting || this.navigating || this.scaling || this.stacking || Window.isAltPressed();
+        boolean busy = this.dragging != -1 || this.motionShiftHandles.isDragging() || this.selecting || this.navigating || this.scaling || this.stacking || Window.isAltPressed();
 
         if (busy || !this.graphArea.isInside(context) || this.isRulerScrubZone(context) || !this.canShowKeyframeTooltip(context))
         {
@@ -2319,9 +2320,9 @@ public class UIKeyframes extends UIElement
      */
     protected void handleMouse(UIContext context)
     {
-        if (this.virtualHandles.isDragging())
+        if (this.motionShiftHandles.isDragging())
         {
-            this.virtualHandles.drag(context);
+            this.motionShiftHandles.drag(context);
 
             return;
         }
