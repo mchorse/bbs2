@@ -10,7 +10,7 @@ import mchorse.bbs_mod.ui.utils.Area;
 import mchorse.bbs_mod.ui.utils.renderers.TimelineRulerRenderer;
 import mchorse.bbs_mod.utils.colors.Colors;
 import mchorse.bbs_mod.utils.keyframes.Keyframe;
-import mchorse.bbs_mod.utils.keyframes.VirtualKeyframes;
+import mchorse.bbs_mod.utils.keyframes.KeyframeChannel;
 import net.minecraft.client.render.VertexFormat;
 import org.joml.Matrix4f;
 import org.lwjgl.glfw.GLFW;
@@ -18,7 +18,12 @@ import org.lwjgl.glfw.GLFW;
 import java.util.ArrayList;
 import java.util.List;
 
-public class VirtualKeyframeHandles
+/**
+ * Midpoint handles of {@link Keyframe#getMotionShift()}. A handle sits where the
+ * transition reaches half of its value change, and dragging it shifts the motion
+ * earlier or later without changing the keyframes.
+ */
+public class MotionShiftHandles
 {
     private final UIKeyframes keyframes;
     private final List<DragTarget> dragging = new ArrayList<>();
@@ -26,7 +31,7 @@ public class VirtualKeyframeHandles
     private float startMouseTick;
     private boolean moved;
 
-    public VirtualKeyframeHandles(UIKeyframes keyframes)
+    public MotionShiftHandles(UIKeyframes keyframes)
     {
         this.keyframes = keyframes;
     }
@@ -37,7 +42,7 @@ public class VirtualKeyframeHandles
         {
             for (Keyframe keyframe : sheet.selection.getSelected())
             {
-                if (keyframe.hasVirtualKeyframe()) return true;
+                if (keyframe.hasMotionShift()) return true;
             }
         }
 
@@ -52,23 +57,23 @@ public class VirtualKeyframeHandles
         {
             for (Keyframe keyframe : sheet.selection.getSelected())
             {
-                if (VirtualKeyframes.supports(keyframe) && sheet.channel.neighbor(keyframe.getTick(), true) != null) return true;
+                if (canShift(sheet.channel, keyframe)) return true;
             }
         }
 
         return false;
     }
 
+    private static boolean canShift(KeyframeChannel channel, Keyframe keyframe)
+    {
+        return keyframe.supportsMotionShift() && channel.getKeyframes().indexOf(keyframe) + 1 < channel.getKeyframes().size();
+    }
+
     public void toggleSelected()
     {
         if (!this.canToggleSelected()) return;
 
-        if (this.hasSelected())
-        {
-            this.removeSelected();
-
-            return;
-        }
+        boolean enable = !this.hasSelected();
 
         this.keyframes.cacheKeyframes();
 
@@ -76,27 +81,11 @@ public class VirtualKeyframeHandles
         {
             for (Keyframe keyframe : sheet.selection.getSelected())
             {
-                if (VirtualKeyframes.supports(keyframe) && sheet.channel.neighbor(keyframe.getTick(), true) != null)
+                if (!enable || canShift(sheet.channel, keyframe))
                 {
-                    keyframe.setVirtualSource(0.5F, false);
-                    keyframe.setVirtualTarget(0.5F, false);
-                    keyframe.setVirtualKeyframe(true, false);
+                    keyframe.setMotionShift(0F, false);
+                    keyframe.setMotionShiftEnabled(enable, false);
                 }
-            }
-        }
-
-        this.finishEdit();
-    }
-
-    private void removeSelected()
-    {
-        this.keyframes.cacheKeyframes();
-
-        for (UIKeyframeSheet sheet : this.keyframes.getGraph().getSheets())
-        {
-            for (Keyframe keyframe : sheet.selection.getSelected())
-            {
-                keyframe.setVirtualKeyframe(false, false);
             }
         }
 
@@ -119,7 +108,8 @@ public class VirtualKeyframeHandles
         if (Window.isCtrlPressed())
         {
             this.keyframes.cacheKeyframes();
-            handle.owner.setVirtualKeyframe(false, false);
+            handle.owner.setMotionShift(0F, false);
+            handle.owner.setMotionShiftEnabled(false, false);
             this.finishEdit();
 
             return true;
@@ -163,7 +153,7 @@ public class VirtualKeyframeHandles
 
         for (DragTarget target : this.dragging)
         {
-            target.owner.setVirtualTarget(target.position + delta / target.span, false);
+            target.owner.setMotionShift(target.shift + delta / target.span, false);
         }
 
         this.keyframes.triggerChange();
@@ -183,7 +173,7 @@ public class VirtualKeyframeHandles
     {
         for (DragTarget target : this.dragging)
         {
-            target.owner.setVirtualTarget(target.position, false);
+            target.owner.setMotionShift(target.shift, false);
         }
 
         this.dragging.clear();
@@ -207,22 +197,27 @@ public class VirtualKeyframeHandles
         {
             List<Keyframe> frames = sheet.channel.getKeyframes();
 
-            for (Keyframe owner : frames)
+            for (int i = 0; i + 1 < frames.size(); i++)
             {
-                if (!owner.hasVirtualKeyframe()) continue;
+                Keyframe owner = frames.get(i);
 
-                Keyframe point = VirtualKeyframes.create(sheet.channel, owner);
+                /* Repeated loop passes play the source keyframe's shift, so only the source gets a handle */
+                if (!owner.hasMotionShift() || !owner.supportsMotionShift() || KeyframeLoop.isGhostTick(sheet.channel, owner.getTick())) continue;
 
-                if (point == null) continue;
+                Keyframe next = frames.get(i + 1);
+                float span = owner.getDuration() > 0F ? owner.getDuration() : next.getTick() - owner.getTick();
+                float tick = owner.getTick() + span * (0.5F + owner.getMotionShift());
 
-                int y = graph.getKeyframeY(graph == this.keyframes.getDopeSheet() ? owner : point);
-                int x = this.keyframes.toGraphX(point.getTick());
+                if (span <= 0F || tick >= next.getTick()) continue;
+
+                int y = graph == this.keyframes.getDopeSheet()
+                    ? graph.getKeyframeY(owner)
+                    : graph.getKeyframeY(new Keyframe<>("", owner.getFactory(), tick, sheet.channel.interpolate(tick)));
+                int x = this.keyframes.toGraphX(tick);
 
                 if (y < TimelineRulerRenderer.getRulerBottom(area) || y >= area.ey() || graph.getSheet(y) != sheet) continue;
 
-                Keyframe next = KeyframeLoop.neighbor(sheet.channel, owner.getTick(), true);
-
-                handles.add(new Handle(sheet, owner, x, y, VirtualKeyframes.span(owner, next)));
+                handles.add(new Handle(sheet, owner, x, y, span));
             }
         }
 
@@ -283,7 +278,7 @@ public class VirtualKeyframeHandles
         {
             DragTarget anchor = this.dragging.get(0);
 
-            context.batcher.textCard(UIKeys.GENERAL_PERCENTAGE.format(UITrackpad.format(anchor.owner.getVirtualTarget() * 100D)).get(), context.mouseX + 12, context.mouseY + 12, Colors.WHITE, Colors.A75);
+            context.batcher.textCard(UIKeys.GENERAL_PERCENTAGE.format(UITrackpad.format(anchor.owner.getMotionShift() * 100D)).get(), context.mouseX + 12, context.mouseY + 12, Colors.WHITE, Colors.A75);
         }
     }
 
@@ -309,15 +304,15 @@ public class VirtualKeyframeHandles
     {
         private final Keyframe owner;
         private final float span;
-        private final float position;
+        private final float shift;
         private final float tick;
 
         private DragTarget(Keyframe owner, float span)
         {
             this.owner = owner;
             this.span = span;
-            this.position = owner.getVirtualTarget();
-            this.tick = owner.getTick() + this.position * span;
+            this.shift = owner.getMotionShift();
+            this.tick = owner.getTick() + (0.5F + this.shift) * span;
         }
     }
 }
