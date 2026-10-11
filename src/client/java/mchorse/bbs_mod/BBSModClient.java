@@ -103,6 +103,7 @@ import mchorse.bbs_mod.graphics.vertex.Tessellator;
 import mchorse.bbs_mod.graphics.vertex.VertexFormat;
 import mchorse.bbs_mod.graphics.vertex.VertexFormats;
 import mchorse.bbs_mod.graphics.window.GameWindow;
+import mchorse.bbs_mod.graphics.window.WindowsFileDrop;
 import mchorse.bbs_mod.graphics.MatrixStack;
 import net.minecraft.inventory.EntityEquipmentSlot;
 import net.minecraft.item.ItemStack;
@@ -766,6 +767,7 @@ public class BBSModClient
                 this.startClient();
             }
 
+            WindowsFileDrop.update();
             this.startTick(client);
         }
         else
