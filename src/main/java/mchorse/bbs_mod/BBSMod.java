@@ -544,7 +544,7 @@ public class BBSMod
                 }
                 else if (event.getTarget() instanceof IEntityFormProvider provider)
                 {
-                    ServerNetwork.sendEntityForm(player, provider);
+                    ServerNetwork.sendEntityForm(player, event.getTarget().getEntityId(), provider.getForm());
                 }
 
                 if (event.getTarget() instanceof GunProjectileEntity projectile)

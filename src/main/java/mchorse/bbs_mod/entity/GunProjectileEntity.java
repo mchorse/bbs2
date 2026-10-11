@@ -143,7 +143,7 @@ public class GunProjectileEntity extends Entity implements IEntityFormProvider, 
 
             for (EntityPlayerMP otherPlayer : Network.tracking(this))
             {
-                ServerNetwork.sendEntityForm(otherPlayer, this);
+                ServerNetwork.sendEntityForm(otherPlayer, this.getEntityId(), this.getForm());
             }
 
             this.impacted = true;

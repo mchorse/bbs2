@@ -18,7 +18,6 @@ import mchorse.bbs_mod.data.types.ByteType;
 import mchorse.bbs_mod.data.types.ListType;
 import mchorse.bbs_mod.data.types.MapType;
 import mchorse.bbs_mod.entity.GunProjectileEntity;
-import mchorse.bbs_mod.entity.IEntityFormProvider;
 import mchorse.bbs_mod.film.Film;
 import mchorse.bbs_mod.film.FilmManager;
 import mchorse.bbs_mod.forms.FormUtils;
@@ -844,11 +843,11 @@ public class ServerNetwork
         {});
     }
 
-    public static void sendEntityForm(EntityPlayerMP player, IEntityFormProvider actor)
+    public static void sendEntityForm(EntityPlayerMP player, int entityId, Form form)
     {
-        crusher.send(player, CLIENT_ENTITY_FORM, FormUtils.toData(actor.getForm()), (packetByteBuf) ->
+        crusher.send(player, CLIENT_ENTITY_FORM, FormUtils.toData(form), (packetByteBuf) ->
         {
-            packetByteBuf.writeInt(actor.getEntityId());
+            packetByteBuf.writeInt(entityId);
         });
     }
 
