@@ -40,14 +40,10 @@ import net.minecraft.util.math.Vec3i;
 import java.util.Random;
 import net.minecraft.world.biome.Biome;
 import org.joml.Matrix4f;
-import org.lwjgl.opengl.GL20;
-import org.lwjgl.opengl.GL30;
 
 @SideOnly(Side.CLIENT)
 public class StructureRenderer
 {
-    private static final int LIGHTMAP_ATTRIBUTE = 3;
-
     public static int renderTimes = 0;
 
     public StructureStatus status = StructureStatus.UNLOADED;
@@ -152,13 +148,11 @@ public class StructureRenderer
 
                         try
                         {
-                            this.bindDrawLight(light, shaders);
                             buffer.setLight(shaders ? light : -1);
                             buffer.draw(modelView, projection, shader);
                         }
                         finally
                         {
-                            this.unbindDrawLight(shaders);
                             VertexBuffer.unbind();
                         }
                     }
@@ -408,28 +402,6 @@ public class StructureRenderer
         float fullB = Math.max((full & 255) / 255F, 1F / 255F);
 
         RenderSystem.setShaderColor(wantR / fullR, wantG / fullG, wantB / fullB, 1F);
-    }
-
-    private void bindDrawLight(int light, boolean shaders)
-    {
-        if (!shaders)
-        {
-            return;
-        }
-
-        /* Iris samples the lightmap from UV2. The mesh is baked fullbright. */
-        GL20.glDisableVertexAttribArray(LIGHTMAP_ATTRIBUTE);
-        GL30.glVertexAttribI2i(LIGHTMAP_ATTRIBUTE, light & '\uffff', light >> 16 & '\uffff');
-    }
-
-    private void unbindDrawLight(boolean shaders)
-    {
-        if (!shaders)
-        {
-            return;
-        }
-
-        GL20.glEnableVertexAttribArray(LIGHTMAP_ATTRIBUTE);
     }
 
     private void emitBlocks(MatrixStack matrices, BlockRendererDispatcher dispatcher, LayerBuffer source)

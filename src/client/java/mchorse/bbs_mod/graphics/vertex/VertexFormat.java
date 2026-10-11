@@ -9,10 +9,12 @@ public class VertexFormat extends net.minecraft.client.renderer.vertex.VertexFor
 {
     private boolean overlay;
     private int lightUvIndex = -1;
+    private int lightAttribute = -1;
 
     public VertexFormat(VertexFormatElement... elements)
     {
         int uvIndex = 0;
+        int attribute = 0;
 
         for (VertexFormatElement element : elements)
         {
@@ -25,9 +27,15 @@ public class VertexFormat extends net.minecraft.client.renderer.vertex.VertexFor
                 else if (element.getIndex() == 2)
                 {
                     this.lightUvIndex = uvIndex;
+                    this.lightAttribute = attribute;
                 }
 
                 element = new VertexFormatElement(uvIndex++, element.getType(), element.getUsage(), element.getElementCount());
+            }
+
+            if (element.getUsage() != VertexFormatElement.EnumUsage.PADDING)
+            {
+                attribute++;
             }
 
             this.addElement(element);
@@ -42,6 +50,11 @@ public class VertexFormat extends net.minecraft.client.renderer.vertex.VertexFor
     public int getLightUvIndex()
     {
         return this.lightUvIndex;
+    }
+
+    public int getLightAttribute()
+    {
+        return this.lightAttribute;
     }
 
     public int getVertexSizeByte()

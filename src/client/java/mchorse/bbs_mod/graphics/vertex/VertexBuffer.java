@@ -9,6 +9,7 @@ import mchorse.bbs_mod.graphics.shaders.ShaderProgram;
 import org.joml.Matrix4f;
 import org.lwjgl.opengl.GL11;
 import org.lwjgl.opengl.GL15;
+import org.lwjgl.opengl.GL20;
 import org.lwjgl.opengl.GL30;
 
 public class VertexBuffer implements AutoCloseable
@@ -90,7 +91,18 @@ public class VertexBuffer implements AutoCloseable
         if (shader.projectionMat != null) shader.projectionMat.set(projection);
         if (shader.colorModulator != null) shader.colorModulator.set(RenderSystem.getShaderColor());
 
+        int lightAttribute = this.light >= 0 ? this.format.getLightAttribute() : -1;
+        /* NVIDIA aliases generic attribute 3 with gl_Color, so overriding the lightmap
+         * attribute also corrupts the current color behind GlStateManager's cache */
+        float[] color = lightAttribute >= 0 ? RenderSystem.getLegacyColor() : null;
+
         shader.bind();
+
+        if (lightAttribute >= 0)
+        {
+            GL20.glDisableVertexAttribArray(lightAttribute);
+            GL30.glVertexAttribI2i(lightAttribute, this.light & '￿', this.light >> 16 & '￿');
+        }
 
         try
         {
@@ -98,6 +110,12 @@ public class VertexBuffer implements AutoCloseable
         }
         finally
         {
+            if (lightAttribute >= 0)
+            {
+                GL20.glEnableVertexAttribArray(lightAttribute);
+                GL11.glColor4f(color[0], color[1], color[2], color[3]);
+            }
+
             shader.unbind();
         }
     }

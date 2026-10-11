@@ -208,6 +208,9 @@ public class LegacyVertexBuffer implements AutoCloseable
         int previousMode = GL11.glGetInteger(GL11.GL_MATRIX_MODE);
         float lightX = OpenGlHelper.lastBrightnessX;
         float lightY = OpenGlHelper.lastBrightnessY;
+        /* Drawing with a color array leaves the current GL color undefined (the last vertex's color in practice),
+         * while GlStateManager still caches the old one and skips the next color() call with the same value */
+        float[] color = format.hasColor() ? RenderSystem.getLegacyColor() : null;
         boolean disableTexture = !format.hasUvOffset(0) && GL11.glIsEnabled(GL11.GL_TEXTURE_2D);
         boolean disableLighting = !format.hasNormal() && GL11.glIsEnabled(GL11.GL_LIGHTING);
         /* Shader pack programs like gbuffers_entities sample the texture regardless of GL_TEXTURE_2D */
@@ -265,6 +268,11 @@ public class LegacyVertexBuffer implements AutoCloseable
         }
         finally
         {
+            if (color != null)
+            {
+                GL11.glColor4f(color[0], color[1], color[2], color[3]);
+            }
+
             if (disableTexture)
             {
                 GlStateManager.enableTexture2D();
