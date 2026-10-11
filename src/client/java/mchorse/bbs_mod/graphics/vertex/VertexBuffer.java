@@ -79,7 +79,7 @@ public class VertexBuffer implements AutoCloseable
     {
         if (BBSRendering.isWorldShadersEnabled() && !FormUtilsClient.isPicking())
         {
-            this.legacy.draw(modelView, projection, this.mode, this.count, this.light, this.format.getLightUvIndex() >= 0);
+            this.legacy.draw(modelView, projection, this.mode, this.count, this.light, this.format);
 
             return;
         }

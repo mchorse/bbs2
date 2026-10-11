@@ -1,8 +1,10 @@
 package mchorse.bbs_mod.graphics.vertex;
 
+import mchorse.bbs_mod.client.BBSRendering;
 import mchorse.bbs_mod.graphics.RenderStates;
 import mchorse.bbs_mod.graphics.RenderSystem;
 import mchorse.bbs_mod.utils.NativeBufferStack;
+import mchorse.bbs_mod.utils.optifine.OptifineUtils;
 import net.minecraft.client.renderer.GlStateManager;
 import net.minecraft.client.renderer.OpenGlHelper;
 import net.minecraft.client.renderer.vertex.VertexFormatElement;
@@ -198,13 +200,33 @@ public class LegacyVertexBuffer implements AutoCloseable
         }
     }
 
-    public void draw(Matrix4f modelView, Matrix4f projection, int mode, int count, int light, boolean hasLight)
+    public void draw(Matrix4f modelView, Matrix4f projection, int mode, int count, int light, VertexFormat format)
     {
+        boolean hasLight = format.getLightUvIndex() >= 0;
         int previousArray = GL11.glGetInteger(GL30.GL_VERTEX_ARRAY_BINDING);
         int previousTexture = GL11.glGetInteger(GL13.GL_CLIENT_ACTIVE_TEXTURE);
         int previousMode = GL11.glGetInteger(GL11.GL_MATRIX_MODE);
         float lightX = OpenGlHelper.lastBrightnessX;
         float lightY = OpenGlHelper.lastBrightnessY;
+        boolean disableTexture = !format.hasUvOffset(0) && GL11.glIsEnabled(GL11.GL_TEXTURE_2D);
+        boolean disableLighting = !format.hasNormal() && GL11.glIsEnabled(GL11.GL_LIGHTING);
+        /* Shader pack programs like gbuffers_entities sample the texture regardless of GL_TEXTURE_2D */
+        Object program = !format.hasUvOffset(0) && BBSRendering.isWorldShadersEnabled() ? OptifineUtils.get("activeProgram") : null;
+
+        if (disableTexture)
+        {
+            GlStateManager.disableTexture2D();
+        }
+
+        if (program != null)
+        {
+            OptifineUtils.useProgram(OptifineUtils.get("ProgramBasic"));
+        }
+
+        if (disableLighting)
+        {
+            GlStateManager.disableLighting();
+        }
 
         GL11.glMatrixMode(GL11.GL_MODELVIEW);
         GL11.glPushMatrix();
@@ -243,6 +265,21 @@ public class LegacyVertexBuffer implements AutoCloseable
         }
         finally
         {
+            if (disableTexture)
+            {
+                GlStateManager.enableTexture2D();
+            }
+
+            if (disableLighting)
+            {
+                GlStateManager.enableLighting();
+            }
+
+            if (program != null)
+            {
+                OptifineUtils.useProgram(program);
+            }
+
             OpenGlHelper.setLightmapTextureCoords(OpenGlHelper.lightmapTexUnit, lightX, lightY);
             GL11.glMatrixMode(GL11.GL_PROJECTION);
             GL11.glPopMatrix();
