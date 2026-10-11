@@ -25,7 +25,7 @@ minecraft {
     mcVersion = project.minecraft_version
     mcpMappingChannel = 'stable'
     mcpMappingVersion = project.mcp_mappings
-    username = 'McHorse'
+    username = 'McHorseYT'
     extraRunJvmArguments.add('-Dfml.coreMods.load=mchorse.bbs_mod.core.BBSCorePlugin')
     injectedTags.put('VERSION', project.version.toString())
     injectedTags.put('GIT_COMMIT', providers.exec { commandLine 'git', 'rev-parse', '--short', 'HEAD' }.standardOutput.asText.get().trim())

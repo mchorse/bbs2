@@ -515,8 +515,9 @@ public class BBSRendering
         double z = view.lastTickPosZ + (view.posZ - view.lastTickPosZ) * transition;
         Object program = isWorldShadersEnabled() ? OptifineUtils.get("activeProgram") : null;
 
+        /* The normal matrix stays without the camera rotation, because shader light
+         * directions are in world space, same as for entity and block entity renderers */
         stack.peek().getPositionMatrix().set(RenderSystem.getModelViewMatrix()).translate((float) (camera.x - x), (float) (camera.y - y), (float) (camera.z - z));
-        stack.peek().getNormalMatrix().set(stack.peek().getPositionMatrix());
         GlStateManager.pushMatrix();
         GlStateManager.loadIdentity();
 
