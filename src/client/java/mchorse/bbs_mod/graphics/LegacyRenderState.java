@@ -16,6 +16,7 @@ public class LegacyRenderState implements AutoCloseable
     private final boolean lighting = GL11.glIsEnabled(GL11.GL_LIGHTING);
     private final boolean normalize = GL11.glIsEnabled(GL11.GL_NORMALIZE);
     private final boolean rescaleNormal = GL11.glIsEnabled(GL12.GL_RESCALE_NORMAL);
+    private final boolean lightmap = LightmapTextureManager.INSTANCE.isEnabled();
     private final int shadeModel = GL11.glGetInteger(GL11.GL_SHADE_MODEL);
     private final int alphaFunction = GL11.glGetInteger(GL11.GL_ALPHA_TEST_FUNC);
     private final float alphaReference = GL11.glGetFloat(GL11.GL_ALPHA_TEST_REF);
@@ -46,6 +47,8 @@ public class LegacyRenderState implements AutoCloseable
         else GlStateManager.disableNormalize();
         if (this.rescaleNormal) GlStateManager.enableRescaleNormal();
         else GlStateManager.disableRescaleNormal();
+        if (this.lightmap) LightmapTextureManager.INSTANCE.enable();
+        else LightmapTextureManager.INSTANCE.disable();
 
         GlStateManager.shadeModel(this.shadeModel);
         GlStateManager.alphaFunc(this.alphaFunction, this.alphaReference);

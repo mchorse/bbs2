@@ -2,8 +2,12 @@ package mchorse.bbs_mod.graphics;
 
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.renderer.EntityRenderer;
+import net.minecraft.client.renderer.GlStateManager;
+import net.minecraft.client.renderer.OpenGlHelper;
 import net.minecraft.client.renderer.texture.DynamicTexture;
 import net.minecraftforge.fml.relauncher.ReflectionHelper;
+import org.lwjgl.opengl.GL11;
+import org.lwjgl.opengl.GL13;
 
 import java.lang.reflect.Field;
 
@@ -40,6 +44,19 @@ public class LightmapTextureManager
         {
             throw new IllegalStateException("Cannot access the lightmap texture", e);
         }
+    }
+
+    public boolean isEnabled()
+    {
+        int active = GL11.glGetInteger(GL13.GL_ACTIVE_TEXTURE);
+
+        GlStateManager.setActiveTexture(OpenGlHelper.lightmapTexUnit);
+
+        boolean enabled = GL11.glIsEnabled(GL11.GL_TEXTURE_2D);
+
+        GlStateManager.setActiveTexture(active);
+
+        return enabled;
     }
 
     public void enable()

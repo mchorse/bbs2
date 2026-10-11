@@ -87,6 +87,9 @@ public class RenderLayer
          * (OptiFine's internal shader pack) must interpolate them without lighting */
         GlStateManager.disableLighting();
         GlStateManager.shadeModel(GL11.GL_SMOOTH);
+        /* Other form renderers disable the lightmap when they finish, and fixed-function
+         * rendering draws fullbright without it */
+        LightmapTextureManager.INSTANCE.enable();
         GlStateManager.enableAlpha();
         GlStateManager.alphaFunc(GL11.GL_GREATER, this.layer == BlockRenderLayer.TRANSLUCENT ? 0.001F : 0.1F);
         GlStateManager.enableDepth();
