@@ -109,7 +109,6 @@ import net.minecraft.item.ItemStack;
 import net.minecraft.util.text.ITextComponent;
 import net.minecraft.util.EnumHand;
 import mchorse.bbs_mod.graphics.window.Input;
-import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
 import java.io.File;
 import java.util.Collections;
@@ -311,7 +310,7 @@ public class BBSModClient
         return null;
     }
 
-    public static void onEndKey(long window, int key, int scancode, int action, int modifiers, CallbackInfo info)
+    public static void onEndKey(long window, int key, int scancode, int action, int modifiers)
     {
         if (action != Input.PRESS)
         {
@@ -813,7 +812,7 @@ public class BBSModClient
         int nativeKey = Keyboard.getEventKey();
 
         BBSRendering.lastAction = action;
-        onEndKey(GameWindow.get().getHandle(), Input.fromNativeKey(nativeKey), nativeKey, action, Input.getModifiers(), null);
+        onEndKey(GameWindow.get().getHandle(), Input.fromNativeKey(nativeKey), nativeKey, action, Input.getModifiers());
     }
 
     @SubscribeEvent

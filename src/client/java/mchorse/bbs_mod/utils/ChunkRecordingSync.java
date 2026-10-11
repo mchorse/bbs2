@@ -4,9 +4,6 @@ import mchorse.bbs_mod.BBSModClient;
 import mchorse.bbs_mod.BBSSettings;
 import mchorse.bbs_mod.client.BBSRendering;
 import mchorse.bbs_mod.client.WorldCamera;
-import mchorse.bbs_mod.mixin.client.GameRendererInvoker;
-import mchorse.bbs_mod.mixin.client.RenderChunkInfoAccessor;
-import mchorse.bbs_mod.mixin.client.WorldRendererAccessor;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.renderer.RenderGlobal;
 import net.minecraft.client.renderer.chunk.ChunkRenderDispatcher;
@@ -89,9 +86,7 @@ public class ChunkRecordingSync
             return;
         }
 
-        WorldRendererAccessor accessor = (WorldRendererAccessor) renderer;
-        ChunkRenderDispatcher dispatcher = accessor.bbs$getChunkDispatcher();
-        GameRendererInvoker frames = (GameRendererInvoker) client.entityRenderer;
+        ChunkRenderDispatcher dispatcher = VanillaAccess.getRenderDispatcher(renderer);
         Entity view = client.getRenderViewEntity();
         float transition = client.getRenderPartialTicks();
         Frustum frustum = new Frustum();
@@ -102,14 +97,14 @@ public class ChunkRecordingSync
 
         for (int pass = 0; pass < 64 && System.nanoTime() < deadline; pass++)
         {
-            int frame = frames.bbs$getFrameCount();
+            int frame = VanillaAccess.getFrameCount(client.entityRenderer);
 
-            frames.bbs$setFrameCount(frame + 1);
+            VanillaAccess.setFrameCount(client.entityRenderer, frame + 1);
             renderer.setupTerrain(view, transition, frustum, frame, true);
 
-            for (Object info : accessor.bbs$getVisibleChunks())
+            for (Object info : VanillaAccess.getRenderInfos(renderer))
             {
-                RenderChunk chunk = ((RenderChunkInfoAccessor) info).bbs$getChunk();
+                RenderChunk chunk = VanillaAccess.getRenderInfoChunk(info);
 
                 if (chunk.needsUpdate())
                 {

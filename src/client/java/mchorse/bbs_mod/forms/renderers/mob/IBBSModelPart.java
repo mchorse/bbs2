@@ -1,29 +1,55 @@
 package mchorse.bbs_mod.forms.renderers.mob;
 
-import net.minecraft.client.model.ModelRenderer;
-
-import java.util.Map;
 import mchorse.bbs_mod.utils.pose.Transform;
+import net.minecraft.client.model.ModelRenderer;
 import org.joml.Vector3f;
 
+import java.util.Map;
+
+/**
+ * Implemented by {@link ModelRenderer} through the BBS coremod.
+ */
 public interface IBBSModelPart
 {
     public static IBBSModelPart of(ModelRenderer part)
     {
-        return (IBBSModelPart) (Object) part;
+        return (IBBSModelPart) part;
     }
 
-    public Transform bbs$getInitialTransform();
+    public ModelPartData bbs$getPart();
 
-    public Vector3f bbs$getScale();
+    public default Transform bbs$getInitialTransform()
+    {
+        return this.bbs$getPart().getInitialTransform();
+    }
 
-    public String bbs$getName();
+    public default Vector3f bbs$getScale()
+    {
+        return this.bbs$getPart().getScale();
+    }
 
-    public void bbs$setName(String name);
+    public default String bbs$getName()
+    {
+        return this.bbs$getPart().getName();
+    }
 
-    public ModelRenderer bbs$getParent();
+    public default void bbs$setName(String name)
+    {
+        this.bbs$getPart().setName(name);
+    }
 
-    public void bbs$setParent(ModelRenderer parent);
+    public default ModelRenderer bbs$getParent()
+    {
+        return this.bbs$getPart().getParent();
+    }
 
-    public Map<String, ModelRenderer> bbs$children();
+    public default void bbs$setParent(ModelRenderer parent)
+    {
+        this.bbs$getPart().setParent(parent);
+    }
+
+    public default Map<String, ModelRenderer> bbs$children()
+    {
+        return this.bbs$getPart().getChildren();
+    }
 }

@@ -110,7 +110,7 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.function.Consumer;
 
-@Mod(modid = BBSMod.MOD_ID, name = "BBS", version = BBSBuild.VERSION, acceptedMinecraftVersions = "[1.12.2]", dependencies = "required-after:mixinbooter@[11.14,)")
+@Mod(modid = BBSMod.MOD_ID, name = "BBS", version = BBSBuild.VERSION, acceptedMinecraftVersions = "[1.12.2]")
 public class BBSMod
 {
     public static final String MOD_ID = "bbs";

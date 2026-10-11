@@ -4,8 +4,6 @@ import mchorse.bbs_mod.client.WorldCamera;
 import mchorse.bbs_mod.graphics.RenderSystem;
 import mchorse.bbs_mod.graphics.DepthState;
 import mchorse.bbs_mod.graphics.RenderStates;
-import mchorse.bbs_mod.mixin.client.MinecraftAccessor;
-import mchorse.bbs_mod.mixin.client.WorldRendererAccessor;
 import mchorse.bbs_mod.BBSMod;
 import mchorse.bbs_mod.BBSModClient;
 import mchorse.bbs_mod.BBSSettings;
@@ -50,6 +48,7 @@ import mchorse.bbs_mod.graphics.DrawContext;
 import mchorse.bbs_mod.graphics.vertex.VertexConsumer;
 import mchorse.bbs_mod.graphics.window.GameWindow;
 import mchorse.bbs_mod.graphics.MatrixStack;
+import mchorse.bbs_mod.utils.VanillaAccess;
 
 import java.io.File;
 import java.util.Collections;
@@ -238,7 +237,7 @@ public class BBSRendering
     {
         Minecraft mc = Minecraft.getMinecraft();
 
-        resizeFramebuffer(((WorldRendererAccessor) mc.renderGlobal).bbs$getOutlineFramebuffer());
+        resizeFramebuffer(VanillaAccess.getOutlineFramebuffer(mc.renderGlobal));
     }
 
     public static void resizeFramebuffer(Framebuffer framebuffer)
@@ -314,7 +313,7 @@ public class BBSRendering
 
     private static void reassignFramebuffer(Framebuffer framebuffer)
     {
-        ((MinecraftAccessor) Minecraft.getMinecraft()).bbs$setFramebuffer(framebuffer);
+        VanillaAccess.setFramebuffer(Minecraft.getMinecraft(), framebuffer);
     }
 
     /* Rendering */

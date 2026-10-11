@@ -26,6 +26,7 @@ minecraft {
     mcpMappingChannel = 'stable'
     mcpMappingVersion = project.mcp_mappings
     username = 'McHorse'
+    extraRunJvmArguments.add('-Dfml.coreMods.load=mchorse.bbs_mod.core.BBSCorePlugin')
     injectedTags.put('VERSION', project.version.toString())
     injectedTags.put('GIT_COMMIT', providers.exec { commandLine 'git', 'rev-parse', '--short', 'HEAD' }.standardOutput.asText.get().trim())
 }
@@ -44,9 +45,7 @@ sourceSets {
 
 repositories {
     mavenCentral()
-    maven { url = 'https://maven.cleanroommc.com/' }
     maven { url = 'https://libraries.minecraft.net/' }
-    maven { url = 'https://repo.spongepowered.org/repository/maven-public/' }
 }
 
 configurations {
@@ -57,10 +56,6 @@ configurations {
 dependencies {
     embedded "org.joml:joml:${project.joml_version}"
     embedded "net.java.dev.jna:jna:${project.jna_version}"
-    def mixin = 'zone.rong:mixinbooter:11.14'
-    implementation(mixin) { transitive = false }
-    annotationProcessor mixin
-    modUtils.enableMixins(mixin, 'bbs.mixins.refmap.json')
     compileOnly 'com.github.bsideup.jabel:jabel-javac-plugin:1.0.0'
     annotationProcessor 'com.github.bsideup.jabel:jabel-javac-plugin:1.0.0'
 }
@@ -124,7 +119,6 @@ tasks.named('sourcesJar') {
 }
 
 tasks.named('jar') {
-    /* Manifest-only mixin loading makes MixinBooter 11.14 hide the development jar from Forge's classpath scan. */
     manifest.attributes('FMLCorePlugin': 'mchorse.bbs_mod.core.BBSCorePlugin', 'FMLCorePluginContainsFMLMod': 'true')
 
     from({ configurations.embedded.collect { zipTree(it) } }) {

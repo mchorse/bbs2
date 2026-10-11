@@ -13,7 +13,6 @@ import net.minecraft.util.BlockRenderLayer;
 import net.minecraftforge.client.ForgeHooksClient;
 import mchorse.bbs_mod.client.BBSRendering;
 import mchorse.bbs_mod.forms.forms.StructureForm;
-import mchorse.bbs_mod.mixin.client.LightmapTextureManagerAccessor;
 import mchorse.bbs_mod.resources.Link;
 import net.minecraftforge.fml.relauncher.Side;
 import net.minecraftforge.fml.relauncher.SideOnly;
@@ -32,6 +31,7 @@ import net.minecraft.client.renderer.BlockRendererDispatcher;
 import net.minecraft.client.renderer.tileentity.TileEntityRendererDispatcher;
 import net.minecraft.client.renderer.tileentity.TileEntitySpecialRenderer;
 import mchorse.bbs_mod.graphics.MatrixStack;
+import mchorse.bbs_mod.utils.VanillaAccess;
 import net.minecraft.nbt.NBTTagCompound;
 import net.minecraft.util.ResourceLocation;
 import net.minecraft.util.math.BlockPos;
@@ -395,7 +395,7 @@ public class StructureRenderer
             return;
         }
 
-        int[] image = ((LightmapTextureManagerAccessor) Minecraft.getMinecraft().entityRenderer).bbs$getLightmapColors();
+        int[] image = VanillaAccess.getLightmapColors(Minecraft.getMinecraft().entityRenderer);
         int block = MathHelper.clamp(LightmapTextureManager.getBlockLightCoordinates(light), 0, 15);
         int sky = MathHelper.clamp(LightmapTextureManager.getSkyLightCoordinates(light), 0, 15);
         int want = image[block + sky * 16];

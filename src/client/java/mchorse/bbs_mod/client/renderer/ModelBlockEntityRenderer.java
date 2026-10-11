@@ -18,7 +18,6 @@ import mchorse.bbs_mod.forms.renderers.FormRenderingContext;
 import mchorse.bbs_mod.forms.renderers.ModelFormRenderer;
 import mchorse.bbs_mod.forms.renderers.utils.MatrixCache;
 import mchorse.bbs_mod.graphics.Draw;
-import mchorse.bbs_mod.mixin.client.EntityRendererDispatcherInvoker;
 import mchorse.bbs_mod.ui.dashboard.UIDashboard;
 import mchorse.bbs_mod.ui.framework.UIBaseMenu;
 import mchorse.bbs_mod.ui.framework.UIScreen;
@@ -35,6 +34,7 @@ import net.minecraft.client.renderer.entity.RenderEntity;
 import mchorse.bbs_mod.graphics.LegacyRenderUtils;
 import mchorse.bbs_mod.graphics.OverlayTexture;
 import mchorse.bbs_mod.graphics.MatrixStack;
+import mchorse.bbs_mod.utils.VanillaAccess;
 import net.minecraft.client.multiplayer.WorldClient;
 import net.minecraft.util.math.BlockPos;
 import net.minecraft.util.math.Vec3d;
@@ -80,11 +80,11 @@ public class ModelBlockEntityRenderer extends TileEntitySpecialRenderer<ModelBlo
             shadowRenderer = new RenderEntity(Minecraft.getMinecraft().getRenderManager());
         }
 
-        EntityRendererDispatcherInvoker renderer = (EntityRendererDispatcherInvoker) shadowRenderer;
+        RenderEntity renderer = shadowRenderer;
         float alpha = Math.max(0F, opacity);
 
-        renderer.bbs$setShadowSize(radius);
-        LegacyRenderUtils.render(matrices, entity.getBrightnessForRender(), () -> renderer.bbs$renderShadow(entity, 0D, 0D, 0D, alpha, tickDelta));
+        VanillaAccess.setShadowSize(renderer, radius);
+        LegacyRenderUtils.render(matrices, entity.getBrightnessForRender(), () -> VanillaAccess.renderShadow(renderer, entity, 0D, 0D, 0D, alpha, tickDelta));
 
         matrices.pop();
     }

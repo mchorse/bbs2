@@ -8,7 +8,6 @@ import org.joml.Vector3f;
 import com.github.bsideup.jabel.Desugar;
 
 import mchorse.bbs_mod.forms.renderers.utils.MatrixCache;
-import mchorse.bbs_mod.mixin.client.LivingEntityRendererInvoker;
 import mchorse.bbs_mod.utils.pose.Pose;
 import mchorse.bbs_mod.utils.pose.Transform;
 import net.minecraft.client.model.ModelRenderer;
@@ -18,6 +17,7 @@ import net.minecraft.client.model.ModelBiped.ArmPose;
 import net.minecraft.client.model.ModelBiped;
 import net.minecraft.client.model.ModelBase;
 import mchorse.bbs_mod.graphics.MatrixStack;
+import mchorse.bbs_mod.utils.VanillaAccess;
 import net.minecraft.entity.Entity;
 import net.minecraft.entity.EntityLivingBase;
 import net.minecraft.util.math.MathHelper;
@@ -82,7 +82,6 @@ public class MobRigMatrices
 
         EntityLivingBase living = (EntityLivingBase) entity;
         ModelBase model = renderer.getMainModel();
-        LivingEntityRendererInvoker invoker = (LivingEntityRendererInvoker) renderer;
         Map<ModelRenderer, Transform> saved = new IdentityHashMap<>();
         boolean child = model.isChild;
         boolean riding = model.isRiding;
@@ -93,7 +92,7 @@ public class MobRigMatrices
         ArmPose rightArmPose = biped == null ? null : biped.rightArmPose;
         Capture previous = current;
         float bodyYaw = MathUtils.lerpAngleDegrees(transition, living.prevRenderYawOffset, living.renderYawOffset);
-        float animationProgress = invoker.bbs$getAnimationCounter(living, transition);
+        float animationProgress = VanillaAccess.handleRotationFloat(renderer, living, transition);
 
         MobPoseApplier.save(rig, saved);
 
@@ -108,9 +107,9 @@ public class MobRigMatrices
 
             try
             {
-                invoker.bbs$setupTransforms(living, animationProgress, bodyYaw, transition);
+                VanillaAccess.applyRotations(renderer, living, animationProgress, bodyYaw, transition);
                 GlStateManager.scale(-1F, -1F, 1F);
-                invoker.bbs$scale(living, transition);
+                VanillaAccess.preRenderCallback(renderer, living, transition);
                 GlStateManager.translate(0F, -1.501F, 0F);
                 current = new Capture(rig, cache);
                 float speed = MathUtils.lerp(transition, living.prevLimbSwingAmount, living.limbSwingAmount);

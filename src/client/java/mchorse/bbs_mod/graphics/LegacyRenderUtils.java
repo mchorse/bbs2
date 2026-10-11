@@ -6,7 +6,6 @@ import mchorse.bbs_mod.forms.renderers.mob.MobRenderContext;
 import mchorse.bbs_mod.forms.renderers.utils.RecolorVertexConsumer;
 import mchorse.bbs_mod.graphics.shaders.ShaderProgram;
 import mchorse.bbs_mod.graphics.shaders.Uniform;
-import mchorse.bbs_mod.mixin.client.RenderItemInvoker;
 import mchorse.bbs_mod.utils.colors.Color;
 import mchorse.bbs_mod.utils.optifine.OptifineUtils;
 import net.minecraft.client.renderer.BufferBuilder;
@@ -16,6 +15,7 @@ import java.nio.ByteOrder;
 import mchorse.bbs_mod.forms.CustomVertexConsumerProvider;
 import mchorse.bbs_mod.forms.FormUtilsClient;
 import mchorse.bbs_mod.utils.NativeBufferStack;
+import mchorse.bbs_mod.utils.VanillaAccess;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.renderer.GlStateManager;
 import net.minecraft.client.renderer.OpenGlHelper;
@@ -212,7 +212,7 @@ public class LegacyRenderUtils
             GlStateManager.enableDepth();
             GlStateManager.depthFunc(GL11.GL_LEQUAL);
             GlStateManager.depthMask(true);
-            ((RenderItemInvoker) renderer).bbs$renderItemModel(stack, model, mode, leftHanded);
+            VanillaAccess.renderItemModel(renderer, stack, model, mode, leftHanded);
         });
     }
 

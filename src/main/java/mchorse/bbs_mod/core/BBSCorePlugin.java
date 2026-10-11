@@ -1,20 +1,23 @@
 package mchorse.bbs_mod.core;
 
 import net.minecraftforge.fml.relauncher.IFMLLoadingPlugin;
-import org.spongepowered.asm.mixin.Mixins;
 
 import java.util.Map;
 
+/**
+ * The sorting index must stay above 1000, so {@link BBSClassTransformer} runs
+ * after FML's deobfuscation remapper.
+ */
 @IFMLLoadingPlugin.Name("BBS")
 @IFMLLoadingPlugin.MCVersion("1.12.2")
-@IFMLLoadingPlugin.SortingIndex(Integer.MIN_VALUE + 2)
+@IFMLLoadingPlugin.SortingIndex(1001)
 @IFMLLoadingPlugin.TransformerExclusions("mchorse.bbs_mod.core.")
 public class BBSCorePlugin implements IFMLLoadingPlugin
 {
     @Override
     public String[] getASMTransformerClass()
     {
-        return new String[0];
+        return new String[] {BBSClassTransformer.class.getName()};
     }
 
     @Override
@@ -31,10 +34,7 @@ public class BBSCorePlugin implements IFMLLoadingPlugin
 
     @Override
     public void injectData(Map<String, Object> data)
-    {
-        /* MixinBooter must finish discovery before its classes can be referenced. */
-        Mixins.addConfigurations("bbs.mixins.json", "bbs.client.mixins.json");
-    }
+    {}
 
     @Override
     public String getAccessTransformerClass()
