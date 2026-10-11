@@ -1,10 +1,14 @@
 package mchorse.bbs_mod.graphics.window;
 
+import mchorse.bbs_mod.BBSMod;
 import mchorse.bbs_mod.data.DataToString;
 import mchorse.bbs_mod.data.types.BaseType;
 import mchorse.bbs_mod.data.types.ListType;
 import mchorse.bbs_mod.data.types.MapType;
+import mchorse.bbs_mod.resources.Link;
+import mchorse.bbs_mod.utils.FIOUtils;
 import net.minecraft.client.gui.GuiScreen;
+import net.minecraft.util.math.MathHelper;
 import org.joml.Vector2d;
 import org.lwjgl.BufferUtils;
 import org.lwjgl.LWJGLException;
@@ -12,11 +16,11 @@ import org.lwjgl.input.Cursor;
 import org.lwjgl.input.Mouse;
 import org.lwjgl.opengl.Display;
 
-import java.awt.BasicStroke;
-import java.awt.Color;
+import javax.imageio.ImageIO;
 import java.awt.Graphics2D;
-import java.awt.Polygon;
 import java.awt.image.BufferedImage;
+import java.io.IOException;
+import java.io.InputStream;
 import java.nio.IntBuffer;
 import java.util.HashMap;
 import java.util.Map;
@@ -25,6 +29,7 @@ public class Window
 {
     private static final Map<Integer, Cursor> STANDARD_CURSORS = new HashMap<>();
     private static final long WARP_TIMEOUT = 250L;
+    private static final String CURSORS = "textures/cursors/";
 
     private static int verticalScroll;
     private static long lastScroll;
@@ -214,67 +219,74 @@ public class Window
 
     private static Cursor createCursor(int shape) throws LWJGLException
     {
-        int size = Math.max(Cursor.getMinCursorSize(), Math.min(32, Cursor.getMaxCursorSize()));
-        BufferedImage image = new BufferedImage(size, size, BufferedImage.TYPE_INT_ARGB);
-        Graphics2D graphics = image.createGraphics();
-        int center = size / 2;
-        int edge = Math.max(3, size / 4);
+        String name = getCursorName(shape);
+        BufferedImage image;
+        MapType hotspots;
 
-        for (int pass = 0; pass < 2; pass++)
+        try (InputStream stream = BBSMod.getProvider().getAsset(Link.assets(CURSORS + name + ".png")))
         {
-            graphics.setColor(pass == 0 ? Color.BLACK : Color.WHITE);
-            graphics.setStroke(new BasicStroke(pass == 0 ? 3F : 1F));
+            image = ImageIO.read(stream);
+        }
+        catch (IOException e)
+        {
+            e.printStackTrace();
 
-            if (shape == Input.IBEAM_CURSOR)
-            {
-                graphics.drawLine(center, edge, center, size - edge);
-                graphics.drawLine(center - 3, edge, center + 3, edge);
-                graphics.drawLine(center - 3, size - edge, center + 3, size - edge);
-            }
-            else if (shape == Input.HAND_CURSOR)
-            {
-                Polygon hand = new Polygon(new int[] {center, center, center + 3, center + 3, center + 7, center + 7, center + 3, center - 3, center - 6, center - 3}, new int[] {center, edge, edge, center - 2, center, size - edge - 2, size - edge + 1, size - edge + 1, center + 2, center}, 10);
-
-                if (pass == 1) graphics.fillPolygon(hand);
-                else graphics.drawPolygon(hand);
-            }
-            else
-            {
-                if (shape != Input.VRESIZE_CURSOR)
-                {
-                    graphics.drawLine(edge, center, size - edge, center);
-                    graphics.drawLine(edge, center, edge + 3, center - 3);
-                    graphics.drawLine(edge, center, edge + 3, center + 3);
-                    graphics.drawLine(size - edge, center, size - edge - 3, center - 3);
-                    graphics.drawLine(size - edge, center, size - edge - 3, center + 3);
-                }
-
-                if (shape != Input.HRESIZE_CURSOR)
-                {
-                    graphics.drawLine(center, edge, center, size - edge);
-                    graphics.drawLine(center, edge, center - 3, edge + 3);
-                    graphics.drawLine(center, edge, center + 3, edge + 3);
-                    graphics.drawLine(center, size - edge, center - 3, size - edge - 3);
-                    graphics.drawLine(center, size - edge, center + 3, size - edge - 3);
-                }
-            }
+            return null;
         }
 
+        if (image == null)
+        {
+            return null;
+        }
+
+        try (InputStream stream = BBSMod.getProvider().getAsset(Link.assets(CURSORS + "hotspots.json")))
+        {
+            hotspots = DataToString.mapFromString(FIOUtils.readText(stream));
+        }
+        catch (IOException e)
+        {
+            hotspots = new MapType();
+        }
+
+        int width = image.getWidth();
+        int height = image.getHeight();
+        int size = Math.max(Cursor.getMinCursorSize(), Math.min(Math.max(width, height), Cursor.getMaxCursorSize()));
+        float scale = Math.min(1F, size / (float) Math.max(width, height));
+        BufferedImage canvas = new BufferedImage(size, size, BufferedImage.TYPE_INT_ARGB);
+        Graphics2D graphics = canvas.createGraphics();
+        ListType hotspot = hotspots.getList(name);
+        int x = (int) (hotspot.getInt(0, width / 2) * scale);
+        int y = (int) (hotspot.getInt(1, height / 2) * scale);
+
+        graphics.drawImage(image, 0, 0, Math.round(width * scale), Math.round(height * scale), null);
         graphics.dispose();
 
         IntBuffer buffer = BufferUtils.createIntBuffer(size * size);
 
-        for (int y = size - 1; y >= 0; y--)
+        /* LWJGL 2 cursors are bottom-up, including the hotspot */
+        for (int row = size - 1; row >= 0; row--)
         {
-            for (int x = 0; x < size; x++)
+            for (int column = 0; column < size; column++)
             {
-                buffer.put(image.getRGB(x, y));
+                buffer.put(canvas.getRGB(column, row));
             }
         }
 
         buffer.flip();
 
-        return new Cursor(size, size, center, shape == Input.HAND_CURSOR ? size - edge - 1 : center, 1, buffer, null);
+        return new Cursor(size, size, MathHelper.clamp(x, 0, size - 1), MathHelper.clamp(size - 1 - y, 0, size - 1), 1, buffer, null);
+    }
+
+    private static String getCursorName(int shape)
+    {
+        switch (shape)
+        {
+            case Input.IBEAM_CURSOR: return "ibeam";
+            case Input.HAND_CURSOR: return "hand";
+            case Input.HRESIZE_CURSOR: return "hresize";
+            case Input.VRESIZE_CURSOR: return "vresize";
+            default: return "crosshair";
+        }
     }
 
     public static void resetCursor()
