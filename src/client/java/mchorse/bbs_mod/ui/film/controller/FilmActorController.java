@@ -158,6 +158,7 @@ public class FilmActorController
         Level world = Minecraft.getInstance().level;
 
         this.puppet = new PuppetActorEntity(world);
+        this.puppet.setId(-1);
         this.puppet.snapTo(actor.getX(), actor.getY(), actor.getZ(), actor.getYaw(), actor.getPitch());
         this.puppet.setYHeadRot(actor.getHeadYaw());
         this.puppet.setYBodyRot(actor.getBodyYaw());
