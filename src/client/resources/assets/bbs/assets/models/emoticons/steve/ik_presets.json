@@ -29,6 +29,9 @@
             "chain_length": 3,
             "enabled": true,
             "target": "controller_body"
+        },
+        "body": {
+            "controller": true
         }
     }
 }

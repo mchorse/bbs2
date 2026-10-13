@@ -10,7 +10,6 @@ import mchorse.bbs_mod.l10n.keys.IKey;
 import mchorse.bbs_mod.ui.UIKeys;
 import mchorse.bbs_mod.ui.forms.editors.forms.UIForm;
 import mchorse.bbs_mod.ui.forms.editors.panels.widgets.UIModelBoneList;
-import mchorse.bbs_mod.ui.framework.elements.IUITreeEventListener;
 import mchorse.bbs_mod.ui.framework.elements.UIElement;
 import mchorse.bbs_mod.ui.framework.elements.UISection;
 import mchorse.bbs_mod.ui.framework.elements.buttons.UIButton;
@@ -26,11 +25,12 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 
-public class UIModelIKFormPanel extends UIFormPanel<ModelForm> implements IUITreeEventListener
+public class UIModelIKFormPanel extends UIFormPanel<ModelForm>
 {
     public UIModelBoneList bones;
 
     public UIToggle debug;
+    public UIToggle boneController;
     public UIToggle enabled;
     public UIButton target;
     public UITrackpad chainLength;
@@ -60,9 +60,10 @@ public class UIModelIKFormPanel extends UIFormPanel<ModelForm> implements IUITre
         public float poleAngle = ModelIKConfig.DEFAULT_POLE_ANGLE;
         public float softness = ModelIKConfig.DEFAULT_SOFTNESS;
         public float weight = ModelIKConfig.DEFAULT_WEIGHT;
-        public boolean enabled = true;
+        public boolean enabled;
         public boolean tipRotation = ModelIKConfig.DEFAULT_TIP_ROTATION;
         public boolean depenetrate = ModelIKConfig.DEFAULT_DEPENETRATE;
+        public boolean controller;
     }
 
     public UIModelIKFormPanel(UIForm editor)
@@ -84,6 +85,18 @@ public class UIModelIKFormPanel extends UIFormPanel<ModelForm> implements IUITre
 
         this.debug = new UIToggle(UIKeys.FORMS_EDITORS_MODEL_IK_DEBUG, (b) -> ModelIKDebug.enabled = b.getValue());
         this.debug.setValue(ModelIKDebug.enabled);
+
+        this.boneController = new UIToggle(UIKeys.FORMS_EDITORS_MODEL_IK_BONE_CONTROLLER, (b) ->
+        {
+            if (this.syncingUI || this.selectedBone.isEmpty())
+            {
+                return;
+            }
+
+            this.getOrCreateData(this.selectedBone).controller = b.getValue();
+            this.commitChanges();
+        });
+        this.boneController.tooltip(UIKeys.FORMS_EDITORS_MODEL_IK_BONE_CONTROLLER_TOOLTIP);
 
         this.enabled = new UIToggle(UIKeys.FORMS_EDITORS_MODEL_IK_ENABLED, (b) ->
         {
@@ -259,6 +272,7 @@ public class UIModelIKFormPanel extends UIFormPanel<ModelForm> implements IUITre
     private void updateSettingsFields(boolean active, boolean poleOn)
     {
         this.settings.fields.removeAll();
+        this.settings.fields.add(this.boneController);
         this.settings.fields.add(this.enabled);
 
         if (active)
@@ -274,31 +288,6 @@ public class UIModelIKFormPanel extends UIFormPanel<ModelForm> implements IUITre
         }
 
         this.options.resize();
-    }
-    @Override
-    protected void onAdd(UIElement parent)
-    {
-        super.onAdd(parent);
-        ModelIKDebug.editing = true;
-    }
-
-    @Override
-    protected void onRemove(UIElement parent)
-    {
-        super.onRemove(parent);
-        ModelIKDebug.editing = false;
-    }
-
-    @Override
-    public void onAddedToTree(UIElement element)
-    {
-        ModelIKDebug.editing = true;
-    }
-
-    @Override
-    public void onRemovedFromTree(UIElement element)
-    {
-        ModelIKDebug.editing = false;
     }
 
     @Override
@@ -381,6 +370,8 @@ public class UIModelIKFormPanel extends UIFormPanel<ModelForm> implements IUITre
             this.weight.setValue(data == null ? ModelIKConfig.DEFAULT_WEIGHT : data.weight);
             this.tipRotation.setValue(data != null && data.tipRotation);
             this.depenetrate.setValue(data != null && data.depenetrate);
+            this.boneController.setEnabled(this.bones.isEnabled() && !this.selectedBone.isEmpty());
+            this.boneController.setValue(data != null && data.controller);
             this.enabled.setEnabled(this.bones.isEnabled() && !this.selectedBone.isEmpty());
             this.enabled.setValue(active);
         }
@@ -450,6 +441,14 @@ public class UIModelIKFormPanel extends UIFormPanel<ModelForm> implements IUITre
             data.depenetrate = chain.depenetrate();
             this.ikData.put(chain.tip(), data);
         }
+
+        for (String controller : config.controllers())
+        {
+            if (!filterByBones || bones.contains(controller))
+            {
+                this.getOrCreateData(controller).controller = true;
+            }
+        }
     }
 
     private MapType toPresetData()
@@ -457,6 +456,7 @@ public class UIModelIKFormPanel extends UIFormPanel<ModelForm> implements IUITre
         List<String> bones = this.bones.getBones();
         boolean filterByBones = bones != null && !bones.isEmpty();
         List<ModelIKConfig.Chain> out = new ArrayList<>();
+        List<String> controllers = new ArrayList<>();
 
         for (Map.Entry<String, IKData> entry : this.ikData.entrySet())
         {
@@ -466,6 +466,11 @@ public class UIModelIKFormPanel extends UIFormPanel<ModelForm> implements IUITre
             if (tip == null || tip.isEmpty() || data == null)
             {
                 continue;
+            }
+
+            if (data.controller && (!filterByBones || bones.contains(tip)))
+            {
+                controllers.add(tip);
             }
 
             if (data.target == null || data.target.isEmpty())
@@ -481,12 +486,7 @@ public class UIModelIKFormPanel extends UIFormPanel<ModelForm> implements IUITre
             out.add(new ModelIKConfig.Chain(tip, data.target, data.chainLength, data.pole, data.poleTarget, data.poleAngle, data.softness, data.weight, data.enabled, data.tipRotation, data.depenetrate));
         }
 
-        if (out.isEmpty())
-        {
-            return new MapType();
-        }
-
-        return ModelIKIO.toData(new ModelIKConfig(out));
+        return ModelIKIO.toData(new ModelIKConfig(out, controllers));
     }
 
     private void applyPresetData(MapType map)
