@@ -65,15 +65,9 @@ public class SelectorOwner
             this.nbtCheck = 10;
 
             Set<String> keys = createWhitelist();
-            ProblemReporter.Collector problems = new ProblemReporter.Collector();
-            TagValueOutput output = TagValueOutput.createWithContext(problems, this.mcEntity.registryAccess());
+            TagValueOutput output = TagValueOutput.createWithContext(ProblemReporter.DISCARDING, this.mcEntity.registryAccess());
 
             this.mcEntity.saveWithoutId(output);
-
-            if (!problems.isEmpty())
-            {
-                throw new IllegalStateException("Cannot refresh entity selector data: " + problems.getReport());
-            }
 
             CompoundTag compound = output.buildResult();
             CompoundTag newCompound = new CompoundTag();

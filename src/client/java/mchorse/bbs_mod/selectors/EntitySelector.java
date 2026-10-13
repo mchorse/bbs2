@@ -43,15 +43,9 @@ public class EntitySelector implements IMapSerializable
 
         if (this.nbt != null)
         {
-            ProblemReporter.Collector problems = new ProblemReporter.Collector();
-            TagValueOutput output = TagValueOutput.createWithContext(problems, mcEntity.registryAccess());
+            TagValueOutput output = TagValueOutput.createWithContext(ProblemReporter.DISCARDING, mcEntity.registryAccess());
 
             mcEntity.saveWithoutId(output);
-
-            if (!problems.isEmpty())
-            {
-                throw new IllegalStateException("Cannot match entity data: " + problems.getReport());
-            }
 
             CompoundTag entityCompound = output.buildResult();
 

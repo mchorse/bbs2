@@ -50,15 +50,9 @@ public class Morph
         }
 
         MobForm form = new MobForm();
-        ProblemReporter.Collector problems = new ProblemReporter.Collector();
-        TagValueOutput output = TagValueOutput.createWithContext(problems, target.registryAccess());
+        TagValueOutput output = TagValueOutput.createWithContext(ProblemReporter.DISCARDING, target.registryAccess());
 
         target.saveWithoutId(output);
-
-        if (!problems.isEmpty())
-        {
-            throw new IllegalStateException("Cannot save mob form: " + problems.getReport());
-        }
 
         CompoundTag compound = output.buildResult();
 
