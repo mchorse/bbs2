@@ -2,7 +2,11 @@ package mchorse.bbs_mod.cubic.ik;
 
 import java.util.List;
 
-public record ModelIKConfig(List<Chain> chains)
+/**
+ * IK chains keyed by their tip bone, plus controller bones: selectable debug markers
+ * independent of any chain.
+ */
+public record ModelIKConfig(List<Chain> chains, List<String> controllers)
 {
     public static final float DEFAULT_WEIGHT = 1F;
     public static final String DEFAULT_POLE_TARGET = "";
