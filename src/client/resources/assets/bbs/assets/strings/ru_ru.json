@@ -982,6 +982,8 @@
 	"bbs.ui.forms.editors.model.constraints.settings": "Параметры",
 	"bbs.ui.forms.editors.model.constraints.title": "Ограничители костей",
 	"bbs.ui.forms.editors.model.ik": "IK цепочки",
+	"bbs.ui.forms.editors.model.ik.bone_controller": "Кость-контроллер",
+	"bbs.ui.forms.editors.model.ik.bone_controller.tooltip": "Кликабельный маркер на выбранной кости",
 	"bbs.ui.forms.editors.model.ik.chain_length": "Длина цепочки",
 	"bbs.ui.forms.editors.model.ik.context.copy": "Скопировать IK",
 	"bbs.ui.forms.editors.model.ik.context.name": "Имя...",

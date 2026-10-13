@@ -18,6 +18,7 @@ public final class ModelIKIO
     private static final String KEY_ENABLED = "enabled";
     private static final String KEY_TIP_ROTATION = "tip_rotation";
     private static final String KEY_DEPENETRATE = "depenetrate";
+    private static final String KEY_CONTROLLER = "controller";
 
     private static final boolean DEFAULT_ENABLED = true;
     private static final boolean DEFAULT_POLE = true;
@@ -33,6 +34,7 @@ public final class ModelIKIO
         }
 
         List<ModelIKConfig.Chain> chains = new ArrayList<>();
+        List<String> controllers = new ArrayList<>();
 
         for (String tip : new ArrayList<>(map.keys()))
         {
@@ -43,6 +45,11 @@ public final class ModelIKIO
 
             MapType entry = map.getMap(tip);
             String target = entry.getString(KEY_TARGET);
+
+            if (entry.getBool(KEY_CONTROLLER, false))
+            {
+                controllers.add(tip);
+            }
 
             if (target.isEmpty())
             {
@@ -62,7 +69,7 @@ public final class ModelIKIO
             chains.add(new ModelIKConfig.Chain(tip, target, chainLength, pole, poleTarget, poleAngle, softness, weight, enabled, tipRotation, depenetrate));
         }
 
-        return chains.isEmpty() ? null : new ModelIKConfig(chains);
+        return chains.isEmpty() && controllers.isEmpty() ? null : new ModelIKConfig(chains, controllers);
     }
 
     public static MapType toData(ModelIKConfig config)
@@ -128,6 +135,22 @@ public final class ModelIKIO
                 }
 
                 ik.put(chain.tip(), entry);
+            }
+        }
+
+        if (config != null && config.controllers() != null)
+        {
+            for (String controller : config.controllers())
+            {
+                if (controller == null || controller.isEmpty())
+                {
+                    continue;
+                }
+
+                MapType entry = ik.getMap(controller);
+
+                entry.putBool(KEY_CONTROLLER, true);
+                ik.put(controller, entry);
             }
         }
 

@@ -5,8 +5,12 @@ import java.util.Objects;
 
 import java.util.List;
 
+/**
+ * IK chains keyed by their tip bone, plus controller bones: selectable debug markers
+ * independent of any chain.
+ */
 @Desugar
-public record ModelIKConfig(List<Chain> chains)
+public record ModelIKConfig(List<Chain> chains, List<String> controllers)
 {
     public static final float DEFAULT_WEIGHT = 1F;
     public static final String DEFAULT_POLE_TARGET = "";

@@ -982,6 +982,8 @@
 	"bbs.ui.forms.editors.model.constraints.settings": "Parameters",
 	"bbs.ui.forms.editors.model.constraints.title": "Bone constraints",
 	"bbs.ui.forms.editors.model.ik": "IK chains",
+	"bbs.ui.forms.editors.model.ik.bone_controller": "Bone controller",
+	"bbs.ui.forms.editors.model.ik.bone_controller.tooltip": "Clickable marker on the selected bone",
 	"bbs.ui.forms.editors.model.ik.chain_length": "Chain length",
 	"bbs.ui.forms.editors.model.ik.context.copy": "Copy IK",
 	"bbs.ui.forms.editors.model.ik.context.name": "Name...",
