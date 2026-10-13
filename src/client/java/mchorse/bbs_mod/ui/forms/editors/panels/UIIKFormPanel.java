@@ -59,11 +59,7 @@ public class UIIKFormPanel extends UIModelAnimationFormPanel
     {
         super(editor);
 
-        this.debug = new UIToggle(UIKeys.FORMS_EDITORS_MODEL_IK_DEBUG, (b) ->
-        {
-            ModelIKDebug.enabled = b.getValue();
-            ModelIKDebug.editing = b.getValue();
-        });
+        this.debug = new UIToggle(UIKeys.FORMS_EDITORS_MODEL_IK_DEBUG, (b) -> ModelIKDebug.enabled = b.getValue());
         this.debug.setValue(ModelIKDebug.enabled);
 
         this.chains = new UIStringList((l) ->

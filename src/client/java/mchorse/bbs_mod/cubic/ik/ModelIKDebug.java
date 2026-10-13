@@ -4,11 +4,11 @@ import com.mojang.blaze3d.systems.RenderSystem;
 import mchorse.bbs_mod.cubic.IModel;
 import mchorse.bbs_mod.cubic.model.bobj.BOBJModel;
 import mchorse.bbs_mod.cubic.render.CubicRenderer.PivotFrame;
+import mchorse.bbs_mod.cubic.render.DebugOverlay;
 import mchorse.bbs_mod.cubic.render.ModelPivotFrames;
 import mchorse.bbs_mod.data.types.MapType;
 import mchorse.bbs_mod.forms.forms.Form;
 import mchorse.bbs_mod.graphics.Draw;
-import mchorse.bbs_mod.graphics.UnitSphere;
 import mchorse.bbs_mod.ui.framework.elements.utils.StencilMap;
 import mchorse.bbs_mod.utils.MathUtils;
 import net.minecraft.client.render.BufferBuilder;
@@ -27,30 +27,21 @@ import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+
 public final class ModelIKDebug
 {
-    private static final float[] WIRE = {0.90F, 0.92F, 0.95F};
-    private static final float[] EFFECTOR = {0.30F, 0.64F, 1.00F};
-    static final float[] GOAL = {0.22F, 0.84F, 0.55F};
-    private static final float[] POLE = {1.00F, 0.55F, 0.15F};
+    static final float[] GOAL = DebugOverlay.rgb(0xffffff);
+    private static final float[] POLE = DebugOverlay.rgb(0xff8c26);
 
-    /* Handle radii as a fraction of the chain's mean bone length (chainUnit). The
-     * visual overlay and the pick stencil both size their spheres from these, so a
-     * controller's clickable sphere is exactly the sphere that's drawn. */
-    private static final float JOINT_RADIUS = 0.07F;
-    private static final float EFFECTOR_RADIUS = 0.1F;
-    private static final float GOAL_RADIUS = 0.12F;
-    private static final float POLE_RADIUS = 0.1F;
+    /* Sizes are fractions of the rig's mean rest bone length (DebugOverlay.modelUnit). The
+     * overlay and the pick stencil share them, so a handle is exactly as clickable as drawn. */
+    private static final float LINE_THICKNESS = 0.05F;
+    private static final float DASH = 0.12F;
+    private static final float GOAL_RADIUS = 0.15F;
+    private static final float POLE_RADIUS = 0.05F;
+    private static final float OPACITY = 0.5F;
 
     public static boolean enabled;
-
-    /**
-     * True while the IK configuration panel ({@code UIModelIKFormPanel}) is open in the form
-     * editor. The full chain (wires, joints, effector) is drawn only then; everywhere else the
-     * overlay shows just the goal (controller) and pole handles, so the solved skeleton doesn't
-     * clutter the scene.
-     */
-    public static boolean editing;
 
     private ModelIKDebug()
     {}
@@ -64,12 +55,20 @@ public final class ModelIKDebug
 
         ModelIKCache.Compiled compiled = ModelIKCache.getFromData(model, ikData);
 
-        if (compiled == null || compiled.chains() == null || compiled.chains().isEmpty())
+        if (compiled == null)
         {
             return;
         }
 
-        Map<String, PivotFrame> frames = collectFrames(model, compiled);
+        Set<String> controllers = freeControllers(compiled);
+
+        if (compiled.chains().isEmpty() && controllers.isEmpty())
+        {
+            return;
+        }
+
+        Map<String, PivotFrame> frames = collectFrames(model, compiled.chains(), controllers);
+        float unit = DebugOverlay.modelUnit(model);
 
         RenderSystem.disableDepthTest();
         RenderSystem.disableCull();
@@ -83,38 +82,34 @@ public final class ModelIKDebug
             stack.multiply(RotationAxis.POSITIVE_Y.rotation(MathUtils.PI));
         }
 
-        boolean controllersOnly = !editing;
-
         for (ModelIKCache.CompiledChain chain : compiled.chains())
         {
-            drawChain(stack, frames, chain, selectedTip, controllersOnly);
+            drawChain(stack, frames, chain, selectedTip, unit);
+        }
+
+        if (!controllers.isEmpty())
+        {
+            BufferBuilder builder = Tessellator.getInstance().getBuffer();
+
+            builder.begin(VertexFormat.DrawMode.TRIANGLES, VertexFormats.POSITION_COLOR);
+
+            for (String controller : controllers)
+            {
+                Vector3f point = position(frames, controller);
+
+                if (point != null)
+                {
+                    DebugOverlay.marker(builder, stack, DebugOverlay.Shape.DIAMOND, point, unit * GOAL_RADIUS, GOAL, OPACITY);
+                }
+            }
+
+            Draw.drawBuffer(builder);
         }
 
         stack.pop();
 
         RenderSystem.enableCull();
         RenderSystem.enableDepthTest();
-    }
-
-    private static Map<String, PivotFrame> collectFrames(IModel model, ModelIKCache.Compiled compiled)
-    {
-        Set<String> wanted = new HashSet<>();
-
-        for (ModelIKCache.CompiledChain chain : compiled.chains())
-        {
-            wanted.add(chain.target());
-            wanted.addAll(chain.chainRootToEffector());
-
-            if (chain.poleTarget() != null && !chain.poleTarget().isEmpty())
-            {
-                wanted.add(chain.poleTarget());
-            }
-        }
-
-        Map<String, PivotFrame> frames = new HashMap<>(wanted.size() * 2);
-        ModelPivotFrames.collect(model, wanted, frames);
-
-        return frames;
     }
 
     public static void renderStencil(MatrixStack stack, IModel model, MapType ikData, StencilMap stencilMap, Form form)
@@ -126,14 +121,24 @@ public final class ModelIKDebug
 
         ModelIKCache.Compiled compiled = ModelIKCache.getFromData(model, ikData);
 
-        if (compiled == null || compiled.chains() == null || compiled.chains().isEmpty())
+        if (compiled == null)
         {
             return;
         }
 
-        Map<String, PivotFrame> frames = collectFrames(model, compiled);
+        Set<String> controllers = freeControllers(compiled);
+
+        if (compiled.chains().isEmpty() && controllers.isEmpty())
+        {
+            return;
+        }
+
+        Map<String, PivotFrame> frames = collectFrames(model, compiled.chains(), controllers);
+        float unit = DebugOverlay.modelUnit(model);
 
         RenderSystem.disableDepthTest();
+        RenderSystem.disableCull();
+        RenderSystem.setShader(GameRenderer::getPositionColorProgram);
 
         stack.push();
 
@@ -142,74 +147,94 @@ public final class ModelIKDebug
             stack.multiply(RotationAxis.POSITIVE_Y.rotation(MathUtils.PI));
         }
 
+        BufferBuilder builder = Tessellator.getInstance().getBuffer();
+
+        builder.begin(VertexFormat.DrawMode.TRIANGLES, VertexFormats.POSITION_COLOR);
+
         for (ModelIKCache.CompiledChain chain : compiled.chains())
         {
-            float unit = chainUnit(frames, chain.chainRootToEffector());
             Vector3f goal = position(frames, chain.target());
 
             if (goal != null)
             {
-                pickMarker(stack, stencilMap, form, goal, unit * GOAL_RADIUS, chain.target());
+                pickMarker(builder, stack, stencilMap, form, DebugOverlay.Shape.DIAMOND, goal, unit * GOAL_RADIUS, chain.target());
             }
 
-            if (chain.poleTarget() != null && !chain.poleTarget().isEmpty())
+            if (!chain.poleTarget().isEmpty())
             {
                 Vector3f pole = position(frames, chain.poleTarget());
 
                 if (pole != null)
                 {
-                    pickMarker(stack, stencilMap, form, pole, unit * POLE_RADIUS, chain.poleTarget());
+                    pickMarker(builder, stack, stencilMap, form, DebugOverlay.Shape.CUBE, pole, unit * POLE_RADIUS, chain.poleTarget());
                 }
             }
         }
 
+        for (String controller : controllers)
+        {
+            Vector3f point = position(frames, controller);
+
+            if (point != null)
+            {
+                pickMarker(builder, stack, stencilMap, form, DebugOverlay.Shape.DIAMOND, point, unit * GOAL_RADIUS, controller);
+            }
+        }
+
+        Draw.drawBuffer(builder);
+
         stack.pop();
 
+        RenderSystem.enableCull();
         RenderSystem.enableDepthTest();
     }
 
-    /** Draws one pickable sphere in the next stencil id's colour and claims it for {@code bone}, so a click selects that bone. */
-    private static void pickMarker(MatrixStack stack, StencilMap stencilMap, Form form, Vector3f p, float s, String bone)
+    /** Controller bones that no chain already draws as its goal or pole handle. */
+    private static Set<String> freeControllers(ModelIKCache.Compiled compiled)
+    {
+        Set<String> controllers = new HashSet<>(compiled.controllers());
+
+        for (ModelIKCache.CompiledChain chain : compiled.chains())
+        {
+            controllers.remove(chain.target());
+            controllers.remove(chain.poleTarget());
+        }
+
+        return controllers;
+    }
+
+    private static Map<String, PivotFrame> collectFrames(IModel model, List<ModelIKCache.CompiledChain> chains, Set<String> controllers)
+    {
+        Set<String> wanted = new HashSet<>(controllers);
+
+        for (ModelIKCache.CompiledChain chain : chains)
+        {
+            wanted.add(chain.target());
+            wanted.addAll(chain.chainRootToEffector());
+
+            if (!chain.poleTarget().isEmpty())
+            {
+                wanted.add(chain.poleTarget());
+            }
+        }
+
+        Map<String, PivotFrame> frames = new HashMap<>(wanted.size() * 2);
+        ModelPivotFrames.collect(model, wanted, frames);
+
+        return frames;
+    }
+
+    /** Draws one pickable marker in the next stencil id's colour and claims it for {@code bone}, so a click selects that bone. */
+    private static void pickMarker(BufferBuilder builder, MatrixStack stack, StencilMap stencilMap, Form form, DebugOverlay.Shape shape, Vector3f p, float radius, String bone)
     {
         int id = stencilMap.objectIndex;
+        float[] color = {(id & 0xFF) / 255F, (id >> 8 & 0xFF) / 255F, (id >> 16 & 0xFF) / 255F};
 
-        UnitSphere.draw(stack, p.x, p.y, p.z, s, (id & 0xFF) / 255F, (id >> 8 & 0xFF) / 255F, (id >> 16 & 0xFF) / 255F, 1F);
-
+        DebugOverlay.marker(builder, stack, shape, p, radius, color, 1F);
         stencilMap.addPicking(form, bone);
     }
 
-    /** Mean bone length of the chain: the summed segment length over the segment count.
-     *  This is the scale the goal and pole handles are sized against, shared by the visual
-     *  overlay and the pick stencil so a handle is exactly as clickable as it is drawn.
-     *  Returns {@code 0} for a degenerate or unresolved chain. */
-    private static float chainUnit(Map<String, PivotFrame> frames, List<String> ids)
-    {
-        int n = ids.size();
-
-        if (n < 2)
-        {
-            return 0F;
-        }
-
-        float total = 0F;
-
-        for (int i = 0; i < n - 1; i++)
-        {
-            Vector3f a = position(frames, ids.get(i));
-            Vector3f b = position(frames, ids.get(i + 1));
-
-            if (a == null || b == null)
-            {
-                return 0F;
-            }
-
-            total += a.distance(b);
-        }
-
-        return total / (n - 1);
-    }
-
-    private static void drawChain(MatrixStack stack, Map<String, PivotFrame> frames, ModelIKCache.CompiledChain chain, String selectedTip, boolean controllersOnly)
+    private static void drawChain(MatrixStack stack, Map<String, PivotFrame> frames, ModelIKCache.CompiledChain chain, String selectedTip, float unit)
     {
         List<String> ids = chain.chainRootToEffector();
         int n = ids.size();
@@ -240,54 +265,33 @@ public final class ModelIKDebug
             return;
         }
 
-        Vector3f pole = chain.poleTarget() == null || chain.poleTarget().isEmpty() ? null : position(frames, chain.poleTarget());
-        Vector3f tip = pts.get(n - 1);
+        Vector3f pole = chain.poleTarget().isEmpty() ? null : position(frames, chain.poleTarget());
 
-        float unit = chainUnit(frames, ids);
         boolean sel = selectedTip == null || selectedTip.isEmpty() || chain.tip().equals(selectedTip);
-        float a = sel ? 1F : 0.4F;
-        if (!controllersOnly)
-        {
-            Matrix4f matrix = stack.peek().getPositionMatrix();
+        float a = (sel ? 1F : 0.4F) * OPACITY;
+        float thickness = unit * LINE_THICKNESS;
+        float dash = unit * DASH;
 
-            BufferBuilder lines = Tessellator.getInstance().getBuffer();
-            lines.begin(VertexFormat.DrawMode.DEBUG_LINES, VertexFormats.POSITION_COLOR);
+        Matrix4f matrix = stack.peek().getPositionMatrix();
+        BufferBuilder builder = Tessellator.getInstance().getBuffer();
 
-            for (int i = 0; i < n - 1; i++)
-            {
-                addLine(lines, matrix, pts.get(i), pts.get(i + 1), WIRE, 0.9F * a);
-            }
+        builder.begin(VertexFormat.DrawMode.TRIANGLES, VertexFormats.POSITION_COLOR);
 
-            addLine(lines, matrix, tip, target, GOAL, 0.4F * a);
-
-            if (pole != null)
-            {
-                addLine(lines, matrix, pts.get(1), pole, POLE, 0.4F * a);
-            }
-
-            Draw.drawBuffer(lines);
-        }
-        if (!controllersOnly)
-        {
-            for (int i = 0; i < n - 1; i++)
-            {
-                orb(stack, pts.get(i), unit * JOINT_RADIUS, WIRE, a);
-            }
-
-            orb(stack, tip, unit * EFFECTOR_RADIUS, EFFECTOR, a);
-        }
-
-        orb(stack, target, unit * GOAL_RADIUS, GOAL, a);
+        DebugOverlay.segment(builder, matrix, thickness, true, dash, pts.get(n - 1), target, GOAL, 0.4F * a);
 
         if (pole != null)
         {
-            orb(stack, pole, unit * POLE_RADIUS, POLE, a);
+            DebugOverlay.segment(builder, matrix, thickness, true, dash, pts.get(1), pole, POLE, 0.4F * a);
         }
-    }
 
-    private static void orb(MatrixStack stack, Vector3f p, float radius, float[] col, float a)
-    {
-        UnitSphere.draw(stack, p.x, p.y, p.z, radius, col[0], col[1], col[2], a);
+        DebugOverlay.marker(builder, stack, DebugOverlay.Shape.DIAMOND, target, unit * GOAL_RADIUS, GOAL, a);
+
+        if (pole != null)
+        {
+            DebugOverlay.marker(builder, stack, DebugOverlay.Shape.CUBE, pole, unit * POLE_RADIUS, POLE, a);
+        }
+
+        Draw.drawBuffer(builder);
     }
 
     private static Vector3f position(Map<String, PivotFrame> frames, String bone)
@@ -295,11 +299,5 @@ public final class ModelIKDebug
         PivotFrame frame = frames.get(bone);
 
         return frame == null ? null : new Vector3f(frame.position());
-    }
-
-    private static void addLine(BufferBuilder builder, Matrix4f matrix, Vector3f p1, Vector3f p2, float[] col, float a)
-    {
-        builder.vertex(matrix, p1.x, p1.y, p1.z).color(col[0], col[1], col[2], a).next();
-        builder.vertex(matrix, p2.x, p2.y, p2.z).color(col[0], col[1], col[2], a).next();
     }
 }

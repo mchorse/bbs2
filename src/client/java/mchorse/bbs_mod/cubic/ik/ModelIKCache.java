@@ -31,16 +31,37 @@ final class ModelIKCache
 
         if (cached != null && cached.model == model)
         {
-            return new Compiled(cached.chains);
+            return new Compiled(cached.chains, cached.controllers);
         }
 
         ModelIKConfig config = ModelIKIO.fromData(data);
         List<CompiledChain> compiled = compile(model, config);
+        List<String> controllers = compileControllers(model, config);
 
-        EmbeddedCompiled next = new EmbeddedCompiled(model, compiled);
+        EmbeddedCompiled next = new EmbeddedCompiled(model, compiled, controllers);
         EMBEDDED.put(data, next);
 
-        return new Compiled(compiled);
+        return new Compiled(compiled, controllers);
+    }
+
+    private static List<String> compileControllers(IModel model, ModelIKConfig config)
+    {
+        if (config == null || config.controllers() == null || config.controllers().isEmpty())
+        {
+            return Collections.emptyList();
+        }
+
+        List<String> out = new ArrayList<>(config.controllers().size());
+
+        for (String controller : config.controllers())
+        {
+            if (model.getAllGroupKeys().contains(controller))
+            {
+                out.add(controller);
+            }
+        }
+
+        return out;
     }
 
     private static List<CompiledChain> compile(IModel model, ModelIKConfig config)
@@ -129,9 +150,9 @@ final class ModelIKCache
     public record CompiledChain(String tip, String target, boolean pole, String poleTarget, float poleAngle, float softness, float weight, boolean tipRotation, boolean depenetrate, List<String> chainRootToEffector)
     {}
 
-    public record Compiled(List<CompiledChain> chains)
+    public record Compiled(List<CompiledChain> chains, List<String> controllers)
     {}
 
-    private record EmbeddedCompiled(IModel model, List<CompiledChain> chains)
+    private record EmbeddedCompiled(IModel model, List<CompiledChain> chains, List<String> controllers)
     {}
 }
