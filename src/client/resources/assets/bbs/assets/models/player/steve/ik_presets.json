@@ -29,6 +29,9 @@
             "chain_length": 2,
             "enabled": true,
             "target": "controller_body"
+        },
+        "anchor_low": {
+            "controller": true
         }
     },
     "ik_no_bends": {
@@ -68,6 +71,12 @@
             "chain_length": 2,
             "enabled": false,
             "target": "ik_right_leg"
+        },
+        "hip": {
+            "controller": true
+        },
+        "hips": {
+            "controller": true
         }
     }
 }
