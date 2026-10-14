@@ -7,6 +7,7 @@ import mchorse.bbs_mod.BBSModClient;
 import mchorse.bbs_mod.forms.forms.Form;
 import mchorse.bbs_mod.graphics.DepthState;
 import mchorse.bbs_mod.graphics.Framebuffer;
+import mchorse.bbs_mod.graphics.RenderStates;
 import mchorse.bbs_mod.graphics.Renderbuffer;
 import mchorse.bbs_mod.graphics.texture.Texture;
 import mchorse.bbs_mod.graphics.texture.TextureFilter;
@@ -150,8 +151,8 @@ public class FormThumbnails
         try (DepthState depth = new DepthState())
         {
             RenderSystem.depthMask(true);
-            RenderSystem.clearColor(0F, 0F, 0F, 0F);
-            entry.framebuffer.applyClear();
+            entry.framebuffer.apply();
+            RenderStates.clearTransparent();
             RenderSystem.setProjectionMatrix(new Matrix4f().ortho(0, w, h, 0, -10000F, 10000F), VertexSorter.BY_Z);
             FormUtilsClient.renderUILive(form, context, 0, 0, w, h);
             context.batcher.flush();

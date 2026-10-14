@@ -105,6 +105,27 @@ public class RenderStates
         RenderSystem.clear(GL11.GL_COLOR_BUFFER_BIT | GL11.GL_DEPTH_BUFFER_BIT, Minecraft.IS_RUNNING_ON_MAC);
     }
 
+    /**
+     * Clear the bound framebuffer to transparent black and far depth without using the GL clear values.
+     * OptiFine sets those with raw GL calls behind GlStateManager's cache, so a cached clearColor()
+     * can be skipped and the clear then fills with the shader pack's opaque sky color
+     */
+    public static void clearTransparent()
+    {
+        try (NativeBufferStack stack = NativeBufferStack.stackPush())
+        {
+            FloatBuffer color = stack.mallocFloat(4);
+            /* LWJGL 2 demands 4 elements for every buffer type, depth reads only the first */
+            FloatBuffer depth = stack.mallocFloat(4);
+
+            color.put(0F).put(0F).put(0F).put(0F).flip();
+            depth.put(1F).put(0F).put(0F).put(0F).flip();
+
+            GL30.glClearBuffer(GL11.GL_COLOR, 0, color);
+            GL30.glClearBuffer(GL11.GL_DEPTH, 0, depth);
+        }
+    }
+
     public static int getReadFramebufferBinding()
     {
         return GL11.glGetInteger(GL30.GL_READ_FRAMEBUFFER_BINDING);

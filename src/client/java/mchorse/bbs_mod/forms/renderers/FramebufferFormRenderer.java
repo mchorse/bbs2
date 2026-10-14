@@ -97,14 +97,11 @@ public class FramebufferFormRenderer extends FormRenderer<FramebufferForm>
         boolean depthEnabled = GL11.glIsEnabled(GL11.GL_DEPTH_TEST);
         boolean depthMask = GL11.glGetBoolean(GL11.GL_DEPTH_WRITEMASK);
         int depthFunction = GL11.glGetInteger(GL11.GL_DEPTH_FUNC);
-        double clearDepth = GL11.glGetDouble(GL11.GL_DEPTH_CLEAR_VALUE);
         int[] scissorBox = new int[4];
         int[] colorMask = new int[4];
-        float[] clearColor = new float[4];
 
         RenderStates.getIntegers(GL11.GL_SCISSOR_BOX, scissorBox);
         RenderStates.getIntegers(GL11.GL_COLOR_WRITEMASK, colorMask);
-        RenderStates.getFloats(GL11.GL_COLOR_CLEAR_VALUE, clearColor);
 
         Vector3f light0 = RenderSystem.shaderLightDirections[0];
         Vector3f light1 = RenderSystem.shaderLightDirections[1];
@@ -113,7 +110,10 @@ public class FramebufferFormRenderer extends FormRenderer<FramebufferForm>
         int light = context.light;
 
         GlStateManager.cullFace(GlStateManager.CullFace.BACK);
-        RenderSystem.setShaderLights(new Vector3f(0F, 0F, 1F), new Vector3f(0F, 0F, 1F));
+        /* Opposite lights, so both sides of double-sided quads (billboards) are fully lit: without
+         * culling their back side (normal -Z, drawn last at the same depth) wins, and two lights
+         * along +Z shade it at the 0.4 ambient minimum */
+        RenderSystem.setShaderLights(new Vector3f(0F, 0F, 1F), new Vector3f(0F, 0F, -1F));
         RenderSystem.setProjectionMatrix(new Matrix4f().setOrtho(-1F, 1F, -1F, 1F, -500F, 500F), VertexSorter.BY_Z);
         RenderSystem.getModelViewStack().push();
         RenderSystem.getModelViewStack().peek().getPositionMatrix().identity();
@@ -156,16 +156,13 @@ public class FramebufferFormRenderer extends FormRenderer<FramebufferForm>
             GL11.glColorMask(true, true, true, true);
             RenderSystem.depthMask(true);
             RenderSystem.colorMask(true, true, true, true);
-            RenderSystem.clearDepth(1D);
-            RenderSystem.clearColor(0F, 0F, 0F, 0F);
-            framebuffer.applyClear();
+            framebuffer.apply();
+            RenderStates.clearTransparent();
             context.light = LightmapTextureManager.MAX_LIGHT_COORDINATE;
             BBSRendering.renderOffscreen(() -> super.renderBodyParts(context));
         }
         finally
         {
-            RenderSystem.clearDepth(clearDepth);
-            RenderSystem.clearColor(clearColor[0], clearColor[1], clearColor[2], clearColor[3]);
             RenderSystem.depthMask(depthMask);
             RenderSystem.depthFunc(depthFunction);
             RenderSystem.colorMask(colorMask[0] != 0, colorMask[1] != 0, colorMask[2] != 0, colorMask[3] != 0);
@@ -255,7 +252,14 @@ public class FramebufferFormRenderer extends FormRenderer<FramebufferForm>
         BufferBuilder builder = Tessellator.getInstance().getBuffer();
         Color color = Color.white();
         Matrix4f matrix = matrices.peek().getPositionMatrix();
-        Matrix3f normal = matrices.peek().getNormalMatrix();
+        /* A shader pack transforms the normal by the model view matrix, like the position, while
+         * BBS's entity shader shades it directly against world space lights (in films the camera
+         * rotation lives in the stack's position matrix, and its normal matrix stays world space) */
+        Matrix3f normalMatrix = BBSRendering.isWorldShadersEnabled() ? matrix.normal(new Matrix3f()) : matrices.peek().getNormalMatrix();
+        /* Normalized here, because vertex normals are packed as bytes, and the unnormalized
+         * normal of a scaled position matrix overflows them into a random direction */
+        Vector3f front = normalMatrix.transform(0F, 0F, 1F, new Vector3f()).normalize();
+        Vector3f back = new Vector3f(front).negate();
 
         color.mul(overlayColor);
 
@@ -270,38 +274,55 @@ public class FramebufferFormRenderer extends FormRenderer<FramebufferForm>
         texture.bind();
         builder.begin(VertexFormat.DrawMode.TRIANGLES, format);
 
-        this.fill(format, builder, matrix, quad.p3.x, quad.p3.y, color, uvQuad.p3.x, uvQuad.p3.y, overlay, light, normal, 1F).next();
-        this.fill(format, builder, matrix, quad.p2.x, quad.p2.y, color, uvQuad.p2.x, uvQuad.p2.y, overlay, light, normal, 1F).next();
-        this.fill(format, builder, matrix, quad.p1.x, quad.p1.y, color, uvQuad.p1.x, uvQuad.p1.y, overlay, light, normal, 1F).next();
+        this.fill(format, builder, matrix, quad.p3.x, quad.p3.y, color, uvQuad.p3.x, uvQuad.p3.y, overlay, light, front).next();
+        this.fill(format, builder, matrix, quad.p2.x, quad.p2.y, color, uvQuad.p2.x, uvQuad.p2.y, overlay, light, front).next();
+        this.fill(format, builder, matrix, quad.p1.x, quad.p1.y, color, uvQuad.p1.x, uvQuad.p1.y, overlay, light, front).next();
 
-        this.fill(format, builder, matrix, quad.p3.x, quad.p3.y, color, uvQuad.p3.x, uvQuad.p3.y, overlay, light, normal, 1F).next();
-        this.fill(format, builder, matrix, quad.p4.x, quad.p4.y, color, uvQuad.p4.x, uvQuad.p4.y, overlay, light, normal, 1F).next();
-        this.fill(format, builder, matrix, quad.p2.x, quad.p2.y, color, uvQuad.p2.x, uvQuad.p2.y, overlay, light, normal, 1F).next();
+        this.fill(format, builder, matrix, quad.p3.x, quad.p3.y, color, uvQuad.p3.x, uvQuad.p3.y, overlay, light, front).next();
+        this.fill(format, builder, matrix, quad.p4.x, quad.p4.y, color, uvQuad.p4.x, uvQuad.p4.y, overlay, light, front).next();
+        this.fill(format, builder, matrix, quad.p2.x, quad.p2.y, color, uvQuad.p2.x, uvQuad.p2.y, overlay, light, front).next();
 
-        this.fill(format, builder, matrix, quad.p1.x, quad.p1.y, color, uvQuad.p1.x, uvQuad.p1.y, overlay, light, normal, -1F).next();
-        this.fill(format, builder, matrix, quad.p2.x, quad.p2.y, color, uvQuad.p2.x, uvQuad.p2.y, overlay, light, normal, -1F).next();
-        this.fill(format, builder, matrix, quad.p3.x, quad.p3.y, color, uvQuad.p3.x, uvQuad.p3.y, overlay, light, normal, -1F).next();
+        this.fill(format, builder, matrix, quad.p1.x, quad.p1.y, color, uvQuad.p1.x, uvQuad.p1.y, overlay, light, back).next();
+        this.fill(format, builder, matrix, quad.p2.x, quad.p2.y, color, uvQuad.p2.x, uvQuad.p2.y, overlay, light, back).next();
+        this.fill(format, builder, matrix, quad.p3.x, quad.p3.y, color, uvQuad.p3.x, uvQuad.p3.y, overlay, light, back).next();
 
-        this.fill(format, builder, matrix, quad.p2.x, quad.p2.y, color, uvQuad.p2.x, uvQuad.p2.y, overlay, light, normal, -1F).next();
-        this.fill(format, builder, matrix, quad.p4.x, quad.p4.y, color, uvQuad.p4.x, uvQuad.p4.y, overlay, light, normal, -1F).next();
-        this.fill(format, builder, matrix, quad.p3.x, quad.p3.y, color, uvQuad.p3.x, uvQuad.p3.y, overlay, light, normal, -1F).next();
+        this.fill(format, builder, matrix, quad.p2.x, quad.p2.y, color, uvQuad.p2.x, uvQuad.p2.y, overlay, light, back).next();
+        this.fill(format, builder, matrix, quad.p4.x, quad.p4.y, color, uvQuad.p4.x, uvQuad.p4.y, overlay, light, back).next();
+        this.fill(format, builder, matrix, quad.p3.x, quad.p3.y, color, uvQuad.p3.x, uvQuad.p3.y, overlay, light, back).next();
 
+        boolean cull = GL11.glIsEnabled(GL11.GL_CULL_FACE);
+        int cullFace = GL11.glGetInteger(GL11.GL_CULL_FACE_MODE);
+
+        /* Both sides share the depth, so without culling the back side (drawn last) wins and
+         * a shader pack lights the picture as if it faced away from the camera */
+        RenderStates.cullBlockFaces();
+        GlStateManager.cullFace(GlStateManager.CullFace.BACK);
         RenderSystem.defaultBlendFunc();
         RenderSystem.enableBlend();
         BufferRenderer.drawWithGlobalProgram(builder.end());
 
+        if (cull)
+        {
+            RenderSystem.enableCull();
+        }
+        else
+        {
+            RenderSystem.disableCull();
+        }
+
+        GlStateManager.cullFace(cullFace == GL11.GL_FRONT ? GlStateManager.CullFace.FRONT : cullFace == GL11.GL_BACK ? GlStateManager.CullFace.BACK : GlStateManager.CullFace.FRONT_AND_BACK);
         entityRenderer.disableLightmap();
         RenderSystem.setShaderTexture(1, 0);
     }
 
-    private VertexConsumer fill(VertexFormat format, VertexConsumer consumer, Matrix4f matrix, float x, float y, Color color, float u, float v, int overlay, int light, Matrix3f normal, float nz)
+    private VertexConsumer fill(VertexFormat format, VertexConsumer consumer, Matrix4f matrix, float x, float y, Color color, float u, float v, int overlay, int light, Vector3f normal)
     {
         if (format == VertexFormats.POSITION_TEXTURE_LIGHT_COLOR)
         {
             return consumer.vertex(matrix, x, y, 0F).texture(u, v).light(light).color(color.r, color.g, color.b, color.a);
         }
 
-        return consumer.vertex(matrix, x, y, 0F).color(color.r, color.g, color.b, color.a).texture(u, v).overlay(overlay).light(light).normal(normal, 0F, 0F, nz);
+        return consumer.vertex(matrix, x, y, 0F).color(color.r, color.g, color.b, color.a).texture(u, v).overlay(overlay).light(light).normal(normal.x, normal.y, normal.z);
     }
 
     @Override
