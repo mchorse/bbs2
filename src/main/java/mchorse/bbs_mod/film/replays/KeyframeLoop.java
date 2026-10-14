@@ -556,14 +556,26 @@ public class KeyframeLoop
         return false;
     }
 
+    /**
+     * Turn the section's repeated loops into real keyframes. With only last, just the
+     * last loop gets baked and the section keeps one repeat less.
+     */
     @SuppressWarnings({"rawtypes", "unchecked"})
-    public static void bake(KeyframeSection section)
+    public static void bake(KeyframeSection section, boolean onlyLast)
     {
         if (!(section.getParent() instanceof KeyframeSections host))
         {
             return;
         }
 
+        int repeats = section.getRepeats();
+
+        if (onlyLast && repeats <= 1)
+        {
+            return;
+        }
+
+        int from = onlyLast ? repeats - 1 : 1;
         BaseValue owner = host.getParent();
 
         if (owner != null)
@@ -577,11 +589,18 @@ public class KeyframeLoop
 
             if (channel != null)
             {
-                bakeChannel(channel, section);
+                bakeChannel(channel, section, from);
             }
         }
 
-        host.removeSection(section);
+        if (onlyLast)
+        {
+            section.repeats.set(repeats - 1);
+        }
+        else
+        {
+            host.removeSection(section);
+        }
 
         if (owner != null)
         {
@@ -728,7 +747,7 @@ public class KeyframeLoop
         return copy;
     }
 
-    private static <T> void bakeChannel(KeyframeChannel<T> channel, KeyframeSection section)
+    private static <T> void bakeChannel(KeyframeChannel<T> channel, KeyframeSection section, int from)
     {
         float start = section.getStart();
         float duration = section.getDuration();
@@ -757,17 +776,19 @@ public class KeyframeLoop
             }
         }
 
+        float removeFrom = section.getOutputEnd(from);
+
         for (int i = channel.getKeyframes().size() - 1; i >= 0; i--)
         {
             float tick = channel.get(i).getTick();
 
-            if (tick > start + duration && tick < section.getOutputEnd())
+            if (!section.isSourceTick(tick) && tick >= removeFrom && tick < section.getOutputEnd())
             {
                 channel.remove(i);
             }
         }
 
-        for (int i = 1; i < repeats; i++)
+        for (int i = from; i < repeats; i++)
         {
             for (Keyframe<T> keyframe : source)
             {

@@ -19,6 +19,7 @@ import mchorse.bbs_mod.ui.UIKeys;
 import mchorse.bbs_mod.ui.framework.UIContext;
 import mchorse.bbs_mod.ui.framework.elements.UIElement;
 import mchorse.bbs_mod.ui.framework.elements.buttons.UIIcon;
+import mchorse.bbs_mod.ui.framework.elements.buttons.UIToggle;
 import mchorse.bbs_mod.ui.framework.elements.context.UIColorContextMenu;
 import mchorse.bbs_mod.ui.framework.elements.context.UIInterpolationContextMenu;
 import mchorse.bbs_mod.ui.framework.elements.context.UISimpleBarContextMenu;
@@ -34,6 +35,7 @@ import mchorse.bbs_mod.ui.framework.elements.input.keyframes.graphs.UITransformK
 import mchorse.bbs_mod.ui.framework.elements.input.keyframes.preview.KeyframePreviewRenderers;
 import mchorse.bbs_mod.ui.framework.elements.input.keyframes.shapes.IKeyframeShapeRenderer;
 import mchorse.bbs_mod.ui.framework.elements.input.keyframes.shapes.KeyframeShapeRenderers;
+import mchorse.bbs_mod.ui.framework.elements.overlay.UIConfirmOverlayPanel;
 import mchorse.bbs_mod.ui.framework.elements.overlay.UIOverlay;
 import mchorse.bbs_mod.ui.framework.elements.utils.UIDraggable;
 import mchorse.bbs_mod.ui.utils.Area;
@@ -276,7 +278,7 @@ public class UIKeyframes extends UIElement
                 if (section != null && section.getParent() instanceof KeyframeSections host)
                 {
                     menu.action(Icons.GEAR, UIKeys.KEYFRAMES_CONTEXT_SECTION_SETTINGS, () -> UIOverlay.addOverlay(this.getContext(), new UIKeyframeSectionOverlayPanel(host, section))).group(ContextGroup.LOOP.ordinal());
-                    menu.action(Icons.SHIFT_FORWARD, UIKeys.KEYFRAMES_CONTEXT_SECTION_BAKE, () -> KeyframeLoop.bake(section)).group(ContextGroup.LOOP.ordinal());
+                    menu.action(Icons.SHIFT_FORWARD, UIKeys.KEYFRAMES_CONTEXT_SECTION_BAKE, () -> this.bakeSection(section)).group(ContextGroup.LOOP.ordinal());
                     menu.action(Icons.REMOVE, UIKeys.KEYFRAMES_CONTEXT_SECTION_REMOVE, Colors.RED, () -> BaseValue.edit(host, IValueListener.FLAG_UNMERGEABLE, list -> list.removeSection(section))).group(ContextGroup.LOOP.ordinal());
                 }
             }
@@ -584,6 +586,25 @@ public class UIKeyframes extends UIElement
         }
 
         return KeyframeLoop.findSection(sheet.channel, (float) this.fromGraphX(mouseX));
+    }
+
+    private void bakeSection(KeyframeSection section)
+    {
+        UIToggle onlyLast = new UIToggle(UIKeys.KEYFRAMES_SECTION_ONLY_LAST, false, null);
+        UIConfirmOverlayPanel panel = new UIConfirmOverlayPanel(UIKeys.KEYFRAMES_CONTEXT_SECTION_BAKE, UIKeys.KEYFRAMES_SECTION_BAKE_DESCRIPTION, (confirm) ->
+        {
+            if (confirm)
+            {
+                KeyframeLoop.bake(section, onlyLast.getValue());
+            }
+        });
+
+        onlyLast.tooltip(UIKeys.KEYFRAMES_SECTION_ONLY_LAST_TOOLTIP);
+        onlyLast.relative(panel.confirm).y(-1F, -5).w(1F);
+        panel.confirm.w(1F, -10);
+        panel.content.add(onlyLast);
+
+        UIOverlay.addOverlay(this.getContext(), panel);
     }
 
     private void createLoopSection()

@@ -905,6 +905,9 @@ public class UIKeys
     public static final IKey KEYFRAMES_MOTION_SHIFT = L10n.lang("bbs.ui.keyframes.motion_shift");
     public static final IKey KEYFRAMES_SECTION_ACCUMULATE = L10n.lang("bbs.ui.keyframes.section.accumulate");
     public static final IKey KEYFRAMES_SECTION_ACCUMULATE_TOOLTIP = L10n.lang("bbs.ui.keyframes.section.accumulate_tooltip");
+    public static final IKey KEYFRAMES_SECTION_BAKE_DESCRIPTION = L10n.lang("bbs.ui.keyframes.section.bake_description");
+    public static final IKey KEYFRAMES_SECTION_ONLY_LAST = L10n.lang("bbs.ui.keyframes.section.only_last");
+    public static final IKey KEYFRAMES_SECTION_ONLY_LAST_TOOLTIP = L10n.lang("bbs.ui.keyframes.section.only_last_tooltip");
     public static final IKey KEYFRAMES_SECTION_REPEATS = L10n.lang("bbs.ui.keyframes.section.repeats");
     public static final IKey KEYFRAMES_SECTION_TITLE = L10n.lang("bbs.ui.keyframes.section.title");
     public static final IKey KEYFRAMES_TICK = L10n.lang("bbs.ui.keyframes.tick");
