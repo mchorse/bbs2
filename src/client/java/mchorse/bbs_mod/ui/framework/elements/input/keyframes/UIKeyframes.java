@@ -331,6 +331,7 @@ public class UIKeyframes extends UIElement
         {
             if (this.copyPasteController.copy()) UIUtils.playClick();
         }).inside().category(category);
+        this.keys().register(Keys.CUT, this::cutKeyframes).inside().category(category).active(canModify);
         this.keys().register(Keys.PASTE, () ->
         {
             UIContext context = this.getContext();
@@ -1273,6 +1274,15 @@ public class UIKeyframes extends UIElement
         }
 
         return temp;
+    }
+
+    private void cutKeyframes()
+    {
+        if (this.currentGraph.getSelected() != null && this.copyPasteController.copy())
+        {
+            this.currentGraph.removeSelected();
+            UIUtils.playClick();
+        }
     }
 
     private MapType serializeKeyframes()
