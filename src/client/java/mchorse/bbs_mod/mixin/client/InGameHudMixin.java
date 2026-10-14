@@ -4,6 +4,7 @@ import mchorse.bbs_mod.BBSModClient;
 import mchorse.bbs_mod.camera.controller.ICameraController;
 import mchorse.bbs_mod.camera.controller.PlayCameraController;
 import mchorse.bbs_mod.client.BBSRendering;
+import net.minecraft.client.MinecraftClient;
 import net.minecraft.client.gui.DrawContext;
 import net.minecraft.client.gui.hud.InGameHud;
 import org.spongepowered.asm.mixin.Mixin;
@@ -28,8 +29,14 @@ public class InGameHudMixin
     }
 
     @Inject(method = "render", at = @At("TAIL"))
-    public void onRenderEnd(CallbackInfo info)
+    public void onRenderEnd(DrawContext drawContext, float tickDelta, CallbackInfo info)
     {
+        drawContext.draw();
         BBSRendering.onRenderBeforeScreen();
+
+        if (!MinecraftClient.getInstance().options.hudHidden)
+        {
+            BBSModClient.renderHud(drawContext, tickDelta);
+        }
     }
 }

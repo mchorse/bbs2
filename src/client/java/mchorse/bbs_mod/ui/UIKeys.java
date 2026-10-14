@@ -873,6 +873,7 @@ public class UIKeys
     public static final IKey KEYFRAMES_CONTEXT_SECTION_BAKE = L10n.lang("bbs.ui.keyframes.context.section_bake");
     public static final IKey KEYFRAMES_CONTEXT_SECTION_CREATE = L10n.lang("bbs.ui.keyframes.context.section_create");
     public static final IKey KEYFRAMES_CONTEXT_SECTION_REMOVE = L10n.lang("bbs.ui.keyframes.context.section_remove");
+    public static final IKey KEYFRAMES_CONTEXT_SECTION_SETTINGS = L10n.lang("bbs.ui.keyframes.context.section_settings");
     public static final IKey KEYFRAMES_CONTEXT_SELECT_ALL = L10n.lang("bbs.ui.keyframes.context.select_all");
     public static final IKey KEYFRAMES_CONTEXT_SHAPE = L10n.lang("bbs.ui.keyframes.context.shape");
     public static final IKey KEYFRAMES_CONTEXT_SIMPLIFY = L10n.lang("bbs.ui.keyframes.context.simplify");
@@ -902,6 +903,13 @@ public class UIKeys
     public static final IKey KEYFRAMES_SHAPES_TRIANGLE = L10n.lang("bbs.ui.keyframes.shapes.triangle");
     public static final IKey KEYFRAMES_SHAPES_TRI_STAR = L10n.lang("bbs.ui.keyframes.shapes.tri_star");
     public static final IKey KEYFRAMES_MOTION_SHIFT = L10n.lang("bbs.ui.keyframes.motion_shift");
+    public static final IKey KEYFRAMES_SECTION_ACCUMULATE = L10n.lang("bbs.ui.keyframes.section.accumulate");
+    public static final IKey KEYFRAMES_SECTION_ACCUMULATE_TOOLTIP = L10n.lang("bbs.ui.keyframes.section.accumulate_tooltip");
+    public static final IKey KEYFRAMES_SECTION_BAKE_DESCRIPTION = L10n.lang("bbs.ui.keyframes.section.bake_description");
+    public static final IKey KEYFRAMES_SECTION_ONLY_LAST = L10n.lang("bbs.ui.keyframes.section.only_last");
+    public static final IKey KEYFRAMES_SECTION_ONLY_LAST_TOOLTIP = L10n.lang("bbs.ui.keyframes.section.only_last_tooltip");
+    public static final IKey KEYFRAMES_SECTION_REPEATS = L10n.lang("bbs.ui.keyframes.section.repeats");
+    public static final IKey KEYFRAMES_SECTION_TITLE = L10n.lang("bbs.ui.keyframes.section.title");
     public static final IKey KEYFRAMES_TICK = L10n.lang("bbs.ui.keyframes.tick");
     public static final IKey KEYS_EDITOR_HINT = L10n.lang("bbs.ui.keys.editor.hint");
     public static final IKey KEYS_EDITOR_PRESS = L10n.lang("bbs.ui.keys.editor.press");

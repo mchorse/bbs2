@@ -1,6 +1,7 @@
 package mchorse.bbs_mod.client;
 
 import com.mojang.blaze3d.systems.RenderSystem;
+import com.mojang.blaze3d.systems.VertexSorter;
 import mchorse.bbs_mod.BBSMod;
 import mchorse.bbs_mod.BBSModClient;
 import mchorse.bbs_mod.BBSSettings;
@@ -48,6 +49,7 @@ import net.minecraft.client.gui.DrawContext;
 import net.minecraft.client.render.VertexConsumer;
 import net.minecraft.client.util.Window;
 import net.minecraft.client.util.math.MatrixStack;
+import org.joml.Matrix4f;
 
 import java.io.File;
 import java.util.Collections;
@@ -322,7 +324,12 @@ public class BBSRendering
 
                 if (!filmPanelShowing)
                 {
+                    /* Framebuffer.draw() replaces the projection matrix, which clips the screens drawn after it */
+                    Matrix4f projection = new Matrix4f(RenderSystem.getProjectionMatrix());
+                    VertexSorter sorting = RenderSystem.getVertexSorting();
+
                     framebuffer.draw(drawW, drawH);
+                    RenderSystem.setProjectionMatrix(projection, sorting);
                 }
             }
         }
@@ -478,6 +485,11 @@ public class BBSRendering
         }
 
         mchorse.bbs_mod.graphics.Framebuffer.blit(source.fbo, exportFramebuffer.id, source.textureWidth, source.textureHeight, targetWidth, targetHeight);
+
+        if (BBSModClient.getVideoRecorder().isRecording() && canRender)
+        {
+            BBSModClient.getVideoRecorder().recordFrame();
+        }
 
         toggleFramebuffer(false);
 
