@@ -13,6 +13,7 @@ import net.minecraft.util.math.BlockPos;
 import net.minecraft.util.EnumFacing;
 import net.minecraft.world.IBlockAccess;
 import net.minecraftforge.client.model.pipeline.LightUtil;
+import org.joml.Matrix3f;
 import org.joml.Vector3f;
 import org.lwjgl.opengl.GL11;
 
@@ -38,6 +39,12 @@ public class BlockMeshBuilder
 
     private static void emitQuads(IBlockState state, List<BakedQuad> quads, MatrixStack matrices, VertexConsumer consumer, int light)
     {
+        /* Vertex normals must share the space of the baked positions, because both block shaders
+         * transform them with the model view matrix (in films the camera rotation lives in the
+         * stack's position matrix, while its normal matrix stays in world space for shading) */
+        Matrix3f positionNormal = matrices.peek().getPositionMatrix().normal(new Matrix3f());
+        Vector3f vertexNormal = new Vector3f();
+
         for (BakedQuad quad : quads)
         {
             VertexFormat format = quad.getFormat();
@@ -61,6 +68,7 @@ public class BlockMeshBuilder
                     normal.set(quad.getFace().getXOffset(), quad.getFace().getYOffset(), quad.getFace().getZOffset());
                 }
 
+                positionNormal.transform(normal, vertexNormal).normalize();
                 matrices.peek().getNormalMatrix().transform(normal).normalize();
 
                 float shade = quad.shouldApplyDiffuseLighting() ? LightUtil.diffuseLight(normal.x, normal.y, normal.z) : 1F;
@@ -69,7 +77,7 @@ public class BlockMeshBuilder
                 consumer.color((int) ((color & 255) * (tint >> 16 & 255) * shade / 255F), (int) ((color >> 8 & 255) * (tint >> 8 & 255) * shade / 255F), (int) ((color >> 16 & 255) * (tint & 255) * shade / 255F), color >>> 24);
                 consumer.texture(Float.intBitsToFloat(data[offset + uv]), Float.intBitsToFloat(data[offset + uv + 1]));
                 consumer.light(light);
-                consumer.normal(normal.x, normal.y, normal.z);
+                consumer.normal(vertexNormal.x, vertexNormal.y, vertexNormal.z);
                 consumer.next();
             }
         }

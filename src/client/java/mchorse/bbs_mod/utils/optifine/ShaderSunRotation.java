@@ -7,8 +7,10 @@ public class ShaderSunRotation
 {
     public static final String UNIFORM = "bbs_sunHorizontalRotation";
 
-    private static final Pattern SUN_VECTOR = Pattern.compile("\\bvec3\\s*\\(\\s*-\\s*sin\\s*\\(\\s*(\\w+)\\s*\\)\\s*,\\s*cos\\s*\\(\\s*\\1\\s*\\)\\s*\\*\\s*sunRotationData\\d*\\s*\\)");
-    private static final Pattern END_SUN_VECTOR = Pattern.compile("\\bvec3\\s*\\(\\s*0\\.0\\s*,\\s*sunRotationData\\d*\\s*\\*\\s*2000\\.0\\s*\\)");
+    /* Complementary r5.8 names it sunRotationData, r5.9+ moved it into the SUN_ROTATION_DATA macro */
+    private static final String ROTATION_DATA = "(?:sunRotationData\\d*|SUN_ROTATION_DATA)";
+    private static final Pattern SUN_VECTOR = Pattern.compile("\\bvec3\\s*\\(\\s*-\\s*sin\\s*\\(\\s*(\\w+)\\s*\\)\\s*,\\s*cos\\s*\\(\\s*\\1\\s*\\)\\s*\\*\\s*" + ROTATION_DATA + "\\s*\\)");
+    private static final Pattern END_SUN_VECTOR = Pattern.compile("\\bvec3\\s*\\(\\s*0\\.0\\s*,\\s*" + ROTATION_DATA + "\\s*\\*\\s*2000\\.0\\s*\\)");
     private static final String ROTATION_FUNCTION = """
         uniform float bbs_sunHorizontalRotation;
 

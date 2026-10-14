@@ -94,7 +94,7 @@ public class RenderLayer
         GlStateManager.alphaFunc(GL11.GL_GREATER, this.layer == BlockRenderLayer.TRANSLUCENT ? 0.001F : 0.1F);
         GlStateManager.enableDepth();
         GlStateManager.depthMask(true);
-        GlStateManager.enableCull();
+        RenderStates.cullBlockFaces();
 
         if (this.layer == BlockRenderLayer.TRANSLUCENT)
         {

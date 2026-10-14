@@ -69,7 +69,7 @@ public class BlockFormRenderer extends FormRenderer<BlockForm>
             RenderSystem.enableDepthTest();
             RenderSystem.depthMask(true);
             RenderStates.depthLequal();
-            RenderSystem.enableCull();
+            RenderStates.cullBlockFaces();
             GlStateManager.cullFace(GlStateManager.CullFace.BACK);
 
             IBlockState blockState = this.form.blockState.get();

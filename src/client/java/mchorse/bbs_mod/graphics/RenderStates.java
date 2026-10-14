@@ -1,10 +1,12 @@
 package mchorse.bbs_mod.graphics;
 
+import mchorse.bbs_mod.client.BBSRendering;
 import mchorse.bbs_mod.utils.NativeBuffers;
 import mchorse.bbs_mod.utils.NativeBufferStack;
 import org.lwjgl.opengl.GL15;
 import org.lwjgl.BufferUtils;
 import net.minecraft.client.Minecraft;
+import net.minecraft.client.renderer.GlStateManager;
 import org.lwjgl.opengl.GL11;
 import org.lwjgl.opengl.GL12;
 import org.lwjgl.opengl.GL30;
@@ -70,6 +72,22 @@ public class RenderStates
     public static void depthLess()
     {
         RenderSystem.depthFunc(GL11.GL_LESS);
+    }
+
+    /**
+     * OptiFine renders the whole shadow pass without face culling, and shader
+     * packs bias their shadow maps against that
+     */
+    public static void cullBlockFaces()
+    {
+        if (BBSRendering.isShadowPass())
+        {
+            GlStateManager.disableCull();
+        }
+        else
+        {
+            GlStateManager.enableCull();
+        }
     }
 
     public static void clearColor()

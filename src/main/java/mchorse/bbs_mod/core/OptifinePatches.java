@@ -69,7 +69,6 @@ final class OptifinePatches
             returns(registry, name, () -> ClientPatches.stage("NONE"));
         }
 
-        head(registry, "preCelestialRotate", () -> Asm.list(Asm.call(HOOKS, "rotateSun", "()V")));
         registry.optional(SHADERS, (node) ->
         {
             for (MethodNode method : Asm.methods(node, "setCameraShadow"))

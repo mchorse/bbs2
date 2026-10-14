@@ -109,11 +109,6 @@ public final class ShaderHooks
         }
     }
 
-    public static void rotateSun()
-    {
-        GL11.glRotatef(BBSRendering.getSunHorizontalRotation(), 0F, 1F, 0F);
-    }
-
     public static void rotateShadow()
     {
         GL11.glRotatef(-BBSRendering.getSunHorizontalRotation(), 0F, 1F, 0F);
