@@ -72,10 +72,10 @@ import net.fabricmc.fabric.api.client.keybinding.v1.KeyBindingHelper;
 import net.fabricmc.fabric.api.client.networking.v1.ClientPlayConnectionEvents;
 import net.fabricmc.fabric.api.client.rendering.v1.BuiltinItemRendererRegistry;
 import net.fabricmc.fabric.api.client.rendering.v1.EntityRendererRegistry;
-import net.fabricmc.fabric.api.client.rendering.v1.HudRenderCallback;
 import net.fabricmc.fabric.api.client.rendering.v1.WorldRenderEvents;
 import net.fabricmc.fabric.impl.client.rendering.BlockEntityRendererRegistryImpl;
 import net.minecraft.client.MinecraftClient;
+import net.minecraft.client.gui.DrawContext;
 import net.minecraft.client.network.ClientPlayerEntity;
 import net.minecraft.client.option.KeyBinding;
 import net.minecraft.client.render.BufferBuilder;
@@ -378,6 +378,22 @@ public class BBSModClient implements ClientModInitializer
         l10n.reload(language, BBSMod.getProvider());
     }
 
+    public static void renderHud(DrawContext drawContext, float tickDelta)
+    {
+        BBSRendering.renderHud(drawContext, tickDelta);
+
+        if (gunZoom != null)
+        {
+            gunZoom.update(keyZoom.isPressed(), MinecraftClient.getInstance().getRenderTickCounter().getLastFrameDuration());
+
+            if (gunZoom.canBeRemoved())
+            {
+                ClientNetwork.sendZoom(false);
+                gunZoom = null;
+            }
+        }
+    }
+
     @Override
     public void onInitializeClient()
     {
@@ -535,14 +551,6 @@ public class BBSModClient implements ClientModInitializer
             }
         });
 
-        WorldRenderEvents.LAST.register((context) ->
-        {
-            if (videoRecorder.isRecording() && BBSRendering.canRender)
-            {
-                videoRecorder.recordFrame();
-            }
-        });
-
         ClientPlayConnectionEvents.DISCONNECT.register((handler, client) -> client.execute(() ->
         {
             dashboard = null;
@@ -643,22 +651,6 @@ public class BBSModClient implements ClientModInitializer
 
                     ClientNetwork.sendZoom(true);
                     gunZoom = new GunZoom(properties.fovTarget, properties.fovInterp, properties.fovDuration);
-                }
-            }
-        });
-
-        HudRenderCallback.EVENT.register((drawContext, tickDelta) ->
-        {
-            BBSRendering.renderHud(drawContext, tickDelta.getTickDelta(false));
-
-            if (gunZoom != null)
-            {
-                gunZoom.update(keyZoom.isPressed(), MinecraftClient.getInstance().getRenderTickCounter().getLastFrameDuration());
-
-                if (gunZoom.canBeRemoved())
-                {
-                    ClientNetwork.sendZoom(false);
-                    gunZoom = null;
                 }
             }
         });

@@ -1,6 +1,7 @@
 package mchorse.bbs_mod.film.replays;
 
 import mchorse.bbs_mod.settings.values.core.ValueGroup;
+import mchorse.bbs_mod.settings.values.numeric.ValueBoolean;
 import mchorse.bbs_mod.settings.values.numeric.ValueFloat;
 import mchorse.bbs_mod.settings.values.numeric.ValueInt;
 import mchorse.bbs_mod.settings.values.ui.ValueStringKeys;
@@ -14,6 +15,7 @@ public class KeyframeSection extends ValueGroup
     public final ValueFloat start = new ValueFloat("start", 0F);
     public final ValueFloat duration = new ValueFloat("duration", 1F);
     public final ValueInt repeats = new ValueInt("repeats", 2, 1, MAX_REPEATS);
+    public final ValueBoolean accumulate = new ValueBoolean("accumulate", true);
     public final ValueStringKeys channels = new ValueStringKeys("channels");
 
     public KeyframeSection(String id)
@@ -23,6 +25,7 @@ public class KeyframeSection extends ValueGroup
         this.add(this.start);
         this.add(this.duration);
         this.add(this.repeats);
+        this.add(this.accumulate);
         this.add(this.channels);
     }
 
@@ -39,6 +42,21 @@ public class KeyframeSection extends ValueGroup
     public int getRepeats()
     {
         return this.repeats.get();
+    }
+
+    public boolean isAccumulating()
+    {
+        return this.accumulate.get();
+    }
+
+    public float getSourceEnd()
+    {
+        return this.getStart() + this.getDuration();
+    }
+
+    public boolean isSourceTick(float tick)
+    {
+        return tick >= this.getStart() && tick <= this.getSourceEnd();
     }
 
     public float getOutputEnd()
