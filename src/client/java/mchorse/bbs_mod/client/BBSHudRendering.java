@@ -4,6 +4,7 @@ import com.mojang.blaze3d.systems.RenderSystem;
 import mchorse.bbs_mod.BBSModClient;
 import mchorse.bbs_mod.camera.controller.PlayCameraController;
 import mchorse.bbs_mod.mixin.client.GameRendererAccessor;
+import net.minecraft.client.DeltaTracker;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.render.GuiRenderer;
@@ -41,7 +42,7 @@ public final class BBSHudRendering
     {
         Minecraft mc = Minecraft.getInstance();
 
-        if (BBSModClient.getCameraController().getCurrent() instanceof PlayCameraController)
+        if (isPlayingCamera())
         {
             mc.gameRenderer.gameRenderState().guiRenderState.isHudHidden = true;
 
@@ -49,6 +50,25 @@ public final class BBSHudRendering
         }
 
         withDimensions(() -> extract.accept(new GuiGraphicsExtractor(mc, STATE, (int) mc.mouseHandler.getScaledXPos(mc.getWindow()), (int) mc.mouseHandler.getScaledYPos(mc.getWindow()))));
+    }
+
+    /**
+     * BBS overlays go into the screen's GUI state instead of {@link #STATE}, because
+     * the screen's GUI is drawn after the export capture, so they do not get recorded.
+     */
+    public static void extractOverlays(GuiGraphicsExtractor graphics, DeltaTracker delta)
+    {
+        if (isPlayingCamera() || Minecraft.getInstance().gui.hud.isHidden())
+        {
+            return;
+        }
+
+        BBSModClient.renderHud(graphics, delta);
+    }
+
+    private static boolean isPlayingCamera()
+    {
+        return BBSModClient.getCameraController().getCurrent() instanceof PlayCameraController;
     }
 
     public static void withDimensions(Runnable action)

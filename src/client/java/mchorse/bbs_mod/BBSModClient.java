@@ -85,7 +85,6 @@ import mchorse.bbs_mod.client.renderer.item.FormItemRenderer;
 import net.minecraft.client.renderer.item.ItemModels;
 import net.fabricmc.fabric.api.client.rendering.v1.EntityRendererRegistry;
 import net.fabricmc.fabric.api.client.rendering.v1.PictureInPictureRendererRegistry;
-import net.fabricmc.fabric.api.client.rendering.v1.hud.HudElementRegistry;
 import mchorse.bbs_mod.graphics.gui.BBSGuiRenderer;
 import mchorse.bbs_mod.graphics.gui.BBSGuiTextureRenderer;
 import mchorse.bbs_mod.graphics.shader.BBSGeometry;
@@ -93,8 +92,10 @@ import mchorse.bbs_mod.graphics.BBSNativeDraw;
 import net.fabricmc.fabric.api.client.rendering.v1.level.LevelExtractionEvents;
 import mchorse.bbs_mod.client.BBSWorldRendering;
 import net.fabricmc.fabric.impl.client.rendering.BlockEntityRendererRegistryImpl;
+import net.minecraft.client.DeltaTracker;
 import net.minecraft.client.KeyMapping;
 import net.minecraft.client.Minecraft;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.client.renderer.GameRenderer;
 import net.minecraft.network.chat.Component;
@@ -396,6 +397,22 @@ public class BBSModClient implements ClientModInitializer
         l10n.reload(language, BBSMod.getProvider());
     }
 
+    public static void renderHud(GuiGraphicsExtractor graphics, DeltaTracker delta)
+    {
+        BBSRendering.renderHud(graphics, delta.getGameTimeDeltaPartialTick(false));
+
+        if (gunZoom != null)
+        {
+            gunZoom.update(keyZoom.isDown(), Minecraft.getInstance().getDeltaTracker().getRealtimeDeltaTicks());
+
+            if (gunZoom.canBeRemoved())
+            {
+                ClientNetwork.sendZoom(false);
+                gunZoom = null;
+            }
+        }
+    }
+
     @Override
     public void onInitializeClient()
     {
@@ -619,22 +636,6 @@ public class BBSModClient implements ClientModInitializer
 
                     ClientNetwork.sendZoom(true);
                     gunZoom = new GunZoom(properties.fovTarget, properties.fovInterp, properties.fovDuration);
-                }
-            }
-        });
-
-        HudElementRegistry.addLast(Identifier.fromNamespaceAndPath("bbs", "hud"), (drawContext, tickDelta) ->
-        {
-            BBSRendering.renderHud(drawContext, tickDelta.getGameTimeDeltaPartialTick(false));
-
-            if (gunZoom != null)
-            {
-                gunZoom.update(keyZoom.isDown(), Minecraft.getInstance().getDeltaTracker().getRealtimeDeltaTicks());
-
-                if (gunZoom.canBeRemoved())
-                {
-                    ClientNetwork.sendZoom(false);
-                    gunZoom = null;
                 }
             }
         });

@@ -17,6 +17,7 @@ public class InGameHudMixin
     private void bbs$extractHud(Hud hud, GuiGraphicsExtractor graphics, DeltaTracker delta, Operation<Void> original)
     {
         BBSHudRendering.extract((GuiGraphicsExtractor target) -> original.call(hud, target, delta));
+        BBSHudRendering.extractOverlays(graphics, delta);
     }
 
     @WrapOperation(method = "extractRenderState", at = @At(value = "INVOKE", target = "Lnet/minecraft/client/gui/Hud;extractDeferredSubtitles()V"))
