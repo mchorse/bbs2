@@ -335,9 +335,7 @@ public class Replay extends ValueGroup
             {
                 KeyframeSection copy = new KeyframeSection("");
 
-                copy.start.set(section.getStart());
-                copy.duration.set(section.getDuration());
-                copy.repeats.set(section.getRepeats());
+                copy.copy(section);
                 copy.channels.set(new HashSet<>(cluster));
                 this.animation.sections.add(copy);
                 this.animation.sections.sync();
