@@ -34,6 +34,7 @@ import mchorse.bbs_mod.ui.framework.elements.input.keyframes.graphs.UITransformK
 import mchorse.bbs_mod.ui.framework.elements.input.keyframes.preview.KeyframePreviewRenderers;
 import mchorse.bbs_mod.ui.framework.elements.input.keyframes.shapes.IKeyframeShapeRenderer;
 import mchorse.bbs_mod.ui.framework.elements.input.keyframes.shapes.KeyframeShapeRenderers;
+import mchorse.bbs_mod.ui.framework.elements.overlay.UIOverlay;
 import mchorse.bbs_mod.ui.framework.elements.utils.UIDraggable;
 import mchorse.bbs_mod.ui.utils.Area;
 import mchorse.bbs_mod.ui.utils.Scale;
@@ -272,16 +273,11 @@ public class UIKeyframes extends UIElement
 
                 KeyframeSection section = this.getSectionUnderMouse(mouseX, mouseY);
 
-                if (section != null)
+                if (section != null && section.getParent() instanceof KeyframeSections host)
                 {
+                    menu.action(Icons.GEAR, UIKeys.KEYFRAMES_CONTEXT_SECTION_SETTINGS, () -> UIOverlay.addOverlay(this.getContext(), new UIKeyframeSectionOverlayPanel(host, section))).group(ContextGroup.LOOP.ordinal());
                     menu.action(Icons.SHIFT_FORWARD, UIKeys.KEYFRAMES_CONTEXT_SECTION_BAKE, () -> KeyframeLoop.bake(section)).group(ContextGroup.LOOP.ordinal());
-                    menu.action(Icons.REMOVE, UIKeys.KEYFRAMES_CONTEXT_SECTION_REMOVE, Colors.RED, () ->
-                    {
-                        if (section.getParent() instanceof KeyframeSections host)
-                        {
-                            BaseValue.edit(host, IValueListener.FLAG_UNMERGEABLE, list -> list.removeSection(section));
-                        }
-                    }).group(ContextGroup.LOOP.ordinal());
+                    menu.action(Icons.REMOVE, UIKeys.KEYFRAMES_CONTEXT_SECTION_REMOVE, Colors.RED, () -> BaseValue.edit(host, IValueListener.FLAG_UNMERGEABLE, list -> list.removeSection(section))).group(ContextGroup.LOOP.ordinal());
                 }
             }
 

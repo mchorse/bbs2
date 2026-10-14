@@ -907,16 +907,6 @@ public class UIKeyframeGraph implements IUIKeyframeGraph
         this.renderSectionGhosts(context, builder, matrix, keyframes);
     }
 
-    private Object loopedValue(Object value, Keyframe first, Keyframe last, int loopIndex)
-    {
-        if (loopIndex <= 0 || first == null || last == null || first == last)
-        {
-            return value;
-        }
-
-        return KeyframeLoop.offset(value, first.getValue(), last.getValue(), loopIndex);
-    }
-
     protected double[] loopedYRange()
     {
         double min = Double.POSITIVE_INFINITY;
@@ -970,7 +960,7 @@ public class UIKeyframeGraph implements IUIKeyframeGraph
                     continue;
                 }
 
-                double y = this.valueY(this.loopedValue(keyframe.getValue(), first, last, i));
+                double y = this.valueY(KeyframeLoop.loopValue(section, keyframe.getValue(), first, last, i));
 
                 minY = Math.min(minY, y);
                 maxY = Math.max(maxY, y);
@@ -1017,14 +1007,14 @@ public class UIKeyframeGraph implements IUIKeyframeGraph
                     continue;
                 }
 
-                Object value = this.loopedValue(frame.getValue(), first, last, loop);
+                Object value = KeyframeLoop.loopValue(section, frame.getValue(), first, last, loop);
                 int x = this.keyframes.toGraphX(tick + loop * duration);
                 int y = this.toGraphY(this.valueY(value));
 
                 if (prev != null)
                 {
                     IInterp interp = prev.getInterpolation().getInterp();
-                    Object prevValue = this.loopedValue(prev.getValue(), first, last, loop);
+                    Object prevValue = KeyframeLoop.loopValue(section, prev.getValue(), first, last, loop);
                     int px = this.keyframes.toGraphX(prev.getTick() + loop * duration);
                     int py = this.toGraphY(this.valueY(prevValue));
 
@@ -1124,7 +1114,7 @@ public class UIKeyframeGraph implements IUIKeyframeGraph
                     continue;
                 }
 
-                Object value = this.loopedValue(frame.getValue(), first, last, i);
+                Object value = KeyframeLoop.loopValue(section, frame.getValue(), first, last, i);
                 int x = this.keyframes.toGraphX(tick + i * duration);
                 int y = this.toGraphY(this.valueY(value));
 

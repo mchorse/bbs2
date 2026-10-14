@@ -198,6 +198,11 @@ public class KeyframeLoop
             return orDefault;
         }
 
+        if (!section.isAccumulating())
+        {
+            return interpolateSegment(channel, segment, sourceTick);
+        }
+
         Keyframe<T> first = firstInSource(channel, section);
         Keyframe<T> last = lastInSource(channel, section);
 
@@ -238,12 +243,66 @@ public class KeyframeLoop
 
         if (sections != null && !sections.getList().isEmpty() && needsNeighbors(segment))
         {
-            segment.set(neighbor(channel, segment.a.getTick(), false), segment.a, segment.b, neighbor(channel, segment.b.getTick(), true));
+            KeyframeSection isolated = isolatingSection(channel, segment);
+
+            if (isolated != null)
+            {
+                segment.set(sourceNeighbor(channel, isolated, segment.a, false), segment.a, segment.b, sourceNeighbor(channel, isolated, segment.b, true));
+            }
+            else
+            {
+                segment.set(neighbor(channel, segment.a.getTick(), false), segment.a, segment.b, neighbor(channel, segment.b.getTick(), true));
+            }
         }
 
         segment.setup(ticks);
 
         return segment.createInterpolated();
+    }
+
+    private static <T> KeyframeSection isolatingSection(KeyframeChannel<T> channel, KeyframeSegment<T> segment)
+    {
+        for (KeyframeSection section : sectionsForChannel(channel))
+        {
+            if (!section.isAccumulating() && section.isSourceTick(segment.a.getTick()) && section.isSourceTick(segment.b.getTick()))
+            {
+                return section;
+            }
+        }
+
+        return null;
+    }
+
+    /**
+     * Without accumulation, loops don't join, so the neighbors stay inside the source
+     * range: the first keyframe is its own previous one and the last is its own next.
+     */
+    private static <T> Keyframe<T> sourceNeighbor(KeyframeChannel<T> channel, KeyframeSection section, Keyframe<T> keyframe, boolean next)
+    {
+        Keyframe<T> result = keyframe;
+        float tick = keyframe.getTick();
+
+        for (Keyframe<T> candidate : channel.getKeyframes())
+        {
+            float candidateTick = candidate.getTick();
+
+            if (!section.isSourceTick(candidateTick))
+            {
+                continue;
+            }
+
+            if (next && candidateTick > tick)
+            {
+                return candidate;
+            }
+
+            if (!next && candidateTick < tick)
+            {
+                result = candidate;
+            }
+        }
+
+        return result;
     }
 
     private static <T> Keyframe<T> neighbor(KeyframeChannel<T> channel, float tick, boolean next)
@@ -454,6 +513,16 @@ public class KeyframeLoop
         return value;
     }
 
+    public static Object loopValue(KeyframeSection section, Object value, Keyframe<?> first, Keyframe<?> last, int loop)
+    {
+        if (!section.isAccumulating() || first == null || last == null || first == last)
+        {
+            return value;
+        }
+
+        return offset(value, first.getValue(), last.getValue(), loop);
+    }
+
     private static double offsetComponent(double value, double first, double last, int loops)
     {
         return value == first ? last + (loops - 1) * (last - first) : value + loops * (last - first);
@@ -520,6 +589,89 @@ public class KeyframeLoop
         }
     }
 
+    /**
+     * Move the section together with the keyframes of its source range. Refused when
+     * the moved section overlaps another section, or when its new source range would
+     * take in keyframes that don't move with it.
+     */
+    @SuppressWarnings("rawtypes")
+    public static boolean move(KeyframeSection section, float start)
+    {
+        if (!(section.getParent() instanceof KeyframeSections host) || start == section.getStart())
+        {
+            return false;
+        }
+
+        KeyframeSection moved = new KeyframeSection("");
+
+        moved.copy(section);
+        moved.start.set(start);
+
+        for (KeyframeSection other : host.getList())
+        {
+            if (other != section && moved.overlaps(other))
+            {
+                return false;
+            }
+        }
+
+        List<KeyframeChannel> channels = new ArrayList<>();
+
+        for (String id : section.getChannels())
+        {
+            KeyframeChannel channel = channelOf(host, id);
+
+            if (channel == null)
+            {
+                continue;
+            }
+
+            for (Object object : channel.getKeyframes())
+            {
+                float tick = ((Keyframe) object).getTick();
+
+                if (!section.isSourceTick(tick) && moved.isSourceTick(tick))
+                {
+                    return false;
+                }
+            }
+
+            channels.add(channel);
+        }
+
+        BaseValue owner = host.getParent();
+        float delta = start - section.getStart();
+
+        if (owner != null)
+        {
+            owner.preNotify();
+        }
+
+        for (KeyframeChannel channel : channels)
+        {
+            for (Object object : channel.getKeyframes())
+            {
+                Keyframe keyframe = (Keyframe) object;
+
+                if (section.isSourceTick(keyframe.getTick()))
+                {
+                    keyframe.setTick(keyframe.getTick() + delta);
+                }
+            }
+
+            channel.sort();
+        }
+
+        section.start.set(start);
+
+        if (owner != null)
+        {
+            owner.postNotify();
+        }
+
+        return true;
+    }
+
     public static KeyframeChannel<?> channelOf(KeyframeSections host, String id)
     {
         BaseValue parent = host.getParent();
@@ -571,10 +723,7 @@ public class KeyframeLoop
             copy.setTick(tick + loop * section.getDuration());
         }
 
-        if (first != null && last != null && first != last)
-        {
-            copy.setValue(source.getFactory().copy((T) offset(source.getValue(), first.getValue(), last.getValue(), loop)));
-        }
+        copy.setValue(source.getFactory().copy((T) loopValue(section, source.getValue(), first, last, loop)));
 
         return copy;
     }
