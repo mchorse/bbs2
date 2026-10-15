@@ -25,6 +25,7 @@ import mchorse.bbs_mod.utils.MatrixStackUtils;
 import mchorse.bbs_mod.utils.Quad;
 import mchorse.bbs_mod.utils.StringUtils;
 import mchorse.bbs_mod.utils.colors.Color;
+import mchorse.bbs_mod.utils.colors.Colors;
 import net.minecraft.client.Minecraft;
 import mchorse.bbs_mod.graphics.shaders.ShaderProgram;
 import mchorse.bbs_mod.graphics.vertex.BufferBuilder;
@@ -208,11 +209,15 @@ public class FramebufferFormRenderer extends FormRenderer<FramebufferForm>
             GlStateManager.cullFace(cullFace == GL11.GL_FRONT ? GlStateManager.CullFace.FRONT : cullFace == GL11.GL_BACK ? GlStateManager.CullFace.BACK : GlStateManager.CullFace.FRONT_AND_BACK);
         }
 
-        boolean shading = !context.isPicking();
-        VertexFormat format = shading ? VertexFormats.POSITION_COLOR_TEXTURE_OVERLAY_LIGHT_NORMAL : VertexFormats.POSITION_TEXTURE_LIGHT_COLOR;
-        Supplier<ShaderProgram> shader = shading ? BBSShaders::getRenderTypeEntityTranslucentProgram : BBSShaders::getPositionTexLightmapColorProgram;
+        /* The picture holds the children's stencil indices while picking, so it must reach the
+         * stencil buffer unchanged: no lightmap (1.12.2's tops out below white and flickers every
+         * tick, which shifted the indices of later bones) and no form tint */
+        boolean picking = context.isPicking();
+        VertexFormat format = picking ? VertexFormats.POSITION_TEXTURE_COLOR : VertexFormats.POSITION_COLOR_TEXTURE_OVERLAY_LIGHT_NORMAL;
+        Supplier<ShaderProgram> shader = picking ? BBSShaders::getPositionTexColorProgram : BBSShaders::getRenderTypeEntityTranslucentProgram;
+        int color = picking ? Colors.WHITE : context.color;
 
-        this.renderModel(framebuffer.getMainTexture(), format, shader, context.stack, context.overlay, context.light, context.color, context.getTransition());
+        this.renderModel(framebuffer.getMainTexture(), format, shader, context.stack, context.overlay, context.light, color, context.getTransition());
     }
 
     private void renderModel(Texture texture, VertexFormat format, Supplier<ShaderProgram> shader, MatrixStack matrices, int overlay, int light, int overlayColor, float transition)
@@ -317,9 +322,9 @@ public class FramebufferFormRenderer extends FormRenderer<FramebufferForm>
 
     private VertexConsumer fill(VertexFormat format, VertexConsumer consumer, Matrix4f matrix, float x, float y, Color color, float u, float v, int overlay, int light, Vector3f normal)
     {
-        if (format == VertexFormats.POSITION_TEXTURE_LIGHT_COLOR)
+        if (format == VertexFormats.POSITION_TEXTURE_COLOR)
         {
-            return consumer.vertex(matrix, x, y, 0F).texture(u, v).light(light).color(color.r, color.g, color.b, color.a);
+            return consumer.vertex(matrix, x, y, 0F).texture(u, v).color(color.r, color.g, color.b, color.a);
         }
 
         return consumer.vertex(matrix, x, y, 0F).color(color.r, color.g, color.b, color.a).texture(u, v).overlay(overlay).light(light).normal(normal.x, normal.y, normal.z);

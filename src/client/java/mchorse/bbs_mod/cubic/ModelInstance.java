@@ -29,6 +29,7 @@ import mchorse.bbs_mod.graphics.Draw;
 import mchorse.bbs_mod.obj.shapes.ShapeKeys;
 import mchorse.bbs_mod.resources.Link;
 import mchorse.bbs_mod.ui.framework.elements.utils.StencilMap;
+import mchorse.bbs_mod.ui.utils.pose.PoseBones;
 import mchorse.bbs_mod.utils.MathUtils;
 import mchorse.bbs_mod.utils.colors.Color;
 import mchorse.bbs_mod.utils.pose.Pose;
@@ -232,25 +233,42 @@ public class ModelInstance implements IModelInstance
 
     public void fillStencilMap(StencilMap stencilMap, ModelForm form)
     {
+        this.fillStencilMap(stencilMap, form, this::getPickingBone);
+    }
+
+    public void fillStencilMap(StencilMap stencilMap, ModelForm form, Function<String, String> picking)
+    {
         if (this.model instanceof Model model)
         {
             for (ModelGroup group : model.getOrderedGroups())
             {
-                stencilMap.addPicking(form, this.getPickingBone(group.id));
+                stencilMap.addPicking(form, picking.apply(group.id));
             }
         }
         else if (this.model instanceof BOBJModel model)
         {
             for (BOBJBone orderedBone : model.getArmature().orderedBones)
             {
-                stencilMap.addPicking(form, this.getPickingBone(orderedBone.name));
+                stencilMap.addPicking(form, picking.apply(orderedBone.name));
             }
         }
     }
 
+    /**
+     * The bone a viewport click on {@code bone} selects: its picking redirect, climbing past
+     * bones hidden from the pose editor (they can't be selected) to the nearest visible
+     * ancestor, or an empty bone (the form itself) when there is none.
+     */
     public String getPickingBone(String bone)
     {
-        return this.config.bones.getPicking(bone);
+        String picking = this.config.bones.getPicking(bone);
+
+        while (picking != null && !picking.isEmpty() && PoseBones.isHidden(this.config.bones, picking))
+        {
+            picking = this.model == null ? null : this.model.getParentGroupKey(picking);
+        }
+
+        return picking == null ? "" : picking;
     }
 
     public void setPhantomGroupsVisible(boolean visible)

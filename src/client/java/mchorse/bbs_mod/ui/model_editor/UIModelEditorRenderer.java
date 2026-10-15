@@ -900,7 +900,7 @@ public class UIModelEditorRenderer extends UIModelRenderer implements GizmoViewp
          * the maps as it draws each element (see renderElementStencil). */
         if (!elementMode)
         {
-            this.model.fillStencilMap(this.gizmoStencilMap, this.pickingForm);
+            this.model.fillStencilMap(this.gizmoStencilMap, this.pickingForm, this.model.config.bones::getPicking);
         }
 
         context.batcher.flush();
