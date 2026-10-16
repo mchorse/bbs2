@@ -53,6 +53,8 @@ public class BBSSettings
 	public static ValueGizmoElements gizmoElements;
 	public static ValueInt rotate3dSphereMode;
 	public static ValueBoolean hideInactiveHandles;
+	public static ValueFloat ikHandleSize;
+	public static ValueFloat ikHandleOpacity;
 	public static ValueFloat snapTranslate;
 	public static ValueFloat snapRotate;
 	public static ValueFloat snapScale;
@@ -258,6 +260,8 @@ public class BBSSettings
 		builder.register(gizmoElements);
 		rotate3dSphereMode = builder.getInt("rotate_3d_sphere_mode", 0);
 		hideInactiveHandles = builder.getBoolean("hide_inactive_handles", true);
+		ikHandleSize = builder.getFloat("ik_handle_size", 1F, 0.1F, 5F);
+		ikHandleOpacity = builder.getFloat("ik_handle_opacity", 0.5F, 0.05F, 1F);
 		snapTranslate = builder.getFloat("snap_translate", 1F, 0.001F, 100F);
 		snapRotate = builder.getFloat("snap_rotate", 5F, 0.001F, 90F);
 		snapScale = builder.getFloat("snap_scale", 0.1F, 0.001F, 10F);

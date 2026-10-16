@@ -1,6 +1,7 @@
 package mchorse.bbs_mod.cubic.ik;
 
 import com.mojang.blaze3d.systems.RenderSystem;
+import mchorse.bbs_mod.BBSSettings;
 import mchorse.bbs_mod.cubic.IModel;
 import mchorse.bbs_mod.cubic.model.bobj.BOBJModel;
 import mchorse.bbs_mod.cubic.render.CubicRenderer.PivotFrame;
@@ -39,7 +40,6 @@ public final class ModelIKDebug
     private static final float DASH = 0.12F;
     private static final float GOAL_RADIUS = 0.15F;
     private static final float POLE_RADIUS = 0.05F;
-    private static final float OPACITY = 0.5F;
 
     public static boolean enabled;
 
@@ -99,7 +99,7 @@ public final class ModelIKDebug
 
                 if (point != null)
                 {
-                    DebugOverlay.marker(builder, stack, DebugOverlay.Shape.DIAMOND, point, unit * GOAL_RADIUS, GOAL, OPACITY);
+                    DebugOverlay.marker(builder, stack, DebugOverlay.Shape.DIAMOND, point, goalRadius(unit), GOAL, BBSSettings.ikHandleOpacity.get());
                 }
             }
 
@@ -157,7 +157,7 @@ public final class ModelIKDebug
 
             if (goal != null)
             {
-                pickMarker(builder, stack, stencilMap, form, DebugOverlay.Shape.DIAMOND, goal, unit * GOAL_RADIUS, chain.target());
+                pickMarker(builder, stack, stencilMap, form, DebugOverlay.Shape.DIAMOND, goal, goalRadius(unit), chain.target());
             }
 
             if (!chain.poleTarget().isEmpty())
@@ -166,7 +166,7 @@ public final class ModelIKDebug
 
                 if (pole != null)
                 {
-                    pickMarker(builder, stack, stencilMap, form, DebugOverlay.Shape.CUBE, pole, unit * POLE_RADIUS, chain.poleTarget());
+                    pickMarker(builder, stack, stencilMap, form, DebugOverlay.Shape.CUBE, pole, poleRadius(unit), chain.poleTarget());
                 }
             }
         }
@@ -177,7 +177,7 @@ public final class ModelIKDebug
 
             if (point != null)
             {
-                pickMarker(builder, stack, stencilMap, form, DebugOverlay.Shape.DIAMOND, point, unit * GOAL_RADIUS, controller);
+                pickMarker(builder, stack, stencilMap, form, DebugOverlay.Shape.DIAMOND, point, goalRadius(unit), controller);
             }
         }
 
@@ -187,6 +187,16 @@ public final class ModelIKDebug
 
         RenderSystem.enableCull();
         RenderSystem.enableDepthTest();
+    }
+
+    private static float goalRadius(float unit)
+    {
+        return unit * GOAL_RADIUS * BBSSettings.ikHandleSize.get();
+    }
+
+    private static float poleRadius(float unit)
+    {
+        return unit * POLE_RADIUS * BBSSettings.ikHandleSize.get();
     }
 
     /** Controller bones that no chain already draws as its goal or pole handle. */
@@ -268,7 +278,7 @@ public final class ModelIKDebug
         Vector3f pole = chain.poleTarget().isEmpty() ? null : position(frames, chain.poleTarget());
 
         boolean sel = selectedTip == null || selectedTip.isEmpty() || chain.tip().equals(selectedTip);
-        float a = (sel ? 1F : 0.4F) * OPACITY;
+        float a = (sel ? 1F : 0.4F) * BBSSettings.ikHandleOpacity.get();
         float thickness = unit * LINE_THICKNESS;
         float dash = unit * DASH;
 
@@ -284,11 +294,11 @@ public final class ModelIKDebug
             DebugOverlay.segment(builder, matrix, thickness, true, dash, pts.get(1), pole, POLE, 0.4F * a);
         }
 
-        DebugOverlay.marker(builder, stack, DebugOverlay.Shape.DIAMOND, target, unit * GOAL_RADIUS, GOAL, a);
+        DebugOverlay.marker(builder, stack, DebugOverlay.Shape.DIAMOND, target, goalRadius(unit), GOAL, a);
 
         if (pole != null)
         {
-            DebugOverlay.marker(builder, stack, DebugOverlay.Shape.CUBE, pole, unit * POLE_RADIUS, POLE, a);
+            DebugOverlay.marker(builder, stack, DebugOverlay.Shape.CUBE, pole, poleRadius(unit), POLE, a);
         }
 
         Draw.drawBuffer(builder);
