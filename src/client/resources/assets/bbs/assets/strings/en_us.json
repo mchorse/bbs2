@@ -220,6 +220,8 @@
 	"bbs.config.transformation.ik_handle_opacity-comment": "Opacity of IK handles in the IK debug view",
 	"bbs.config.transformation.ik_handle_size": "IK handle size",
 	"bbs.config.transformation.ik_handle_size-comment": "Size multiplier for IK handles in the IK debug view",
+	"bbs.config.transformation.normalize_euler_interpolation": "Shortest rotation interpolation",
+	"bbs.config.transformation.normalize_euler_interpolation-comment": "Interpolate each rotation axis the short way, within 180 degrees",
 	"bbs.config.transformation.plane_size": "Plane size",
 	"bbs.config.transformation.plane_size-comment": "Size multiplier for dual-axis gizmo handles",
 	"bbs.config.transformation.pose_show_disabled_bones": "Show disabled bones",

@@ -67,6 +67,7 @@ public class BBSSettings
 	public static ValueBoolean poseAlternateInvert;
 	public static ValueBoolean poseShowDisabledBones;
 	public static ValueFloat trackballSensitivity;
+	public static ValueBoolean normalizeEulerInterpolation;
 
 	public static ValueBoolean helpButton;
 	public static ValueBoolean welcomeShown;
@@ -273,6 +274,7 @@ public class BBSSettings
 		poseAlternateInvert.invisible();
 		poseShowDisabledBones = builder.getBoolean("pose_show_disabled_bones", false);
 		trackballSensitivity = builder.getFloat("trackball_sensitivity", 1F, 0.05F, 2F);
+		normalizeEulerInterpolation = builder.getBoolean("normalize_euler_interpolation", false);
 
 		builder.category("tutorials", Icons.HELP);
 		helpButton = builder.getBoolean("help_button", true);

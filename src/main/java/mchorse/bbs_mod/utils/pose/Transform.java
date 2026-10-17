@@ -1,10 +1,12 @@
 package mchorse.bbs_mod.utils.pose;
 
+import mchorse.bbs_mod.BBSSettings;
 import mchorse.bbs_mod.data.DataStorageUtils;
 import mchorse.bbs_mod.data.IMapSerializable;
 import mchorse.bbs_mod.data.types.MapType;
 import mchorse.bbs_mod.utils.interps.AutoBezier;
 import mchorse.bbs_mod.utils.interps.IInterp;
+import mchorse.bbs_mod.utils.interps.Lerps;
 import mchorse.bbs_mod.utils.joml.Matrices;
 import org.joml.Matrix3f;
 import org.joml.Matrix4f;
@@ -24,6 +26,27 @@ public class Transform implements IMapSerializable
     public final Vector3f rotate = new Vector3f();
 
     public transient boolean combinedR2;
+
+    public static boolean isEulerNormalized()
+    {
+        return BBSSettings.normalizeEulerInterpolation.get();
+    }
+
+    /** Returns radian angle {@code b} shifted by full turns to be within 180 degrees of {@code a}. */
+    public static float normalizeEuler(float a, float b)
+    {
+        return (float) Math.toRadians(Lerps.normalizeYaw(Math.toDegrees(a), Math.toDegrees(b)));
+    }
+
+    private static Vector3f normalizeEuler(Vector3f reference, Vector3f rotation)
+    {
+        if (!isEulerNormalized())
+        {
+            return rotation;
+        }
+
+        return new Vector3f(normalizeEuler(reference.x, rotation.x), normalizeEuler(reference.y, rotation.y), normalizeEuler(reference.z, rotation.z));
+    }
 
     public float getComponent(int component)
     {
@@ -64,14 +87,16 @@ public class Transform implements IMapSerializable
     {
         this.translate.lerp(transform.translate, a);
         this.scale.lerp(transform.scale, a);
-        this.rotate.lerp(transform.rotate, a);
+        this.rotate.lerp(normalizeEuler(this.rotate, transform.rotate), a);
     }
 
     public void lerp(Transform preA, Transform a, Transform b, Transform postB, IInterp interp, float x)
     {
         this.lerp(this.translate, preA.translate, a.translate, b.translate, postB.translate, interp, x);
         this.lerp(this.scale, preA.scale, a.scale, b.scale, postB.scale, interp, x);
-        this.lerp(this.rotate, preA.rotate, a.rotate, b.rotate, postB.rotate, interp, x);
+        Vector3f rotateB = normalizeEuler(a.rotate, b.rotate);
+
+        this.lerp(this.rotate, normalizeEuler(a.rotate, preA.rotate), a.rotate, rotateB, normalizeEuler(rotateB, postB.rotate), interp, x);
     }
 
     private void lerp(Vector3f target, Vector3f preA, Vector3f a, Vector3f b, Vector3f postB, IInterp interp, float x)
@@ -85,7 +110,9 @@ public class Transform implements IMapSerializable
     {
         this.autoLerp(this.translate, preA.translate, a.translate, b.translate, postB.translate, pt, at, bt, qt, clamped, x);
         this.autoLerp(this.scale, preA.scale, a.scale, b.scale, postB.scale, pt, at, bt, qt, clamped, x);
-        this.autoLerp(this.rotate, preA.rotate, a.rotate, b.rotate, postB.rotate, pt, at, bt, qt, clamped, x);
+        Vector3f rotateB = normalizeEuler(a.rotate, b.rotate);
+
+        this.autoLerp(this.rotate, normalizeEuler(a.rotate, preA.rotate), a.rotate, rotateB, normalizeEuler(rotateB, postB.rotate), pt, at, bt, qt, clamped, x);
     }
 
     private void autoLerp(Vector3f target, Vector3f preA, Vector3f a, Vector3f b, Vector3f postB, float pt, float at, float bt, float qt, boolean clamped, float x)
