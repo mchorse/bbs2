@@ -815,7 +815,6 @@
 	"bbs.ui.film.replay.props.vel_z": "Скорость Z",
 	"bbs.ui.film.replay.props.velocity": "Скорость",
 	"bbs.ui.film.replay.props.velocity_tooltip": "Симмулированное ускорение записи которая требуется для падающей и приземляющей анимаций",
-	"bbs.ui.film.replay.props.yaw": "Рыскание",
 	"bbs.ui.film.replay.record": "Записать...",
 	"bbs.ui.film.replay.relative-tooltip": "Когда включена, эта запись будет отрисована относительно камеры",
 	"bbs.ui.film.replay.section_other": "Прочее",

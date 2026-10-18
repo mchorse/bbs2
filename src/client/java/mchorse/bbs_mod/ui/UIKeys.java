@@ -489,7 +489,6 @@ public class UIKeys
     public static final IKey FILM_REPLAY_PROPS_VEL_X = L10n.lang("bbs.ui.film.replay.props.vel_x");
     public static final IKey FILM_REPLAY_PROPS_VEL_Y = L10n.lang("bbs.ui.film.replay.props.vel_y");
     public static final IKey FILM_REPLAY_PROPS_VEL_Z = L10n.lang("bbs.ui.film.replay.props.vel_z");
-    public static final IKey FILM_REPLAY_PROPS_YAW = L10n.lang("bbs.ui.film.replay.props.yaw");
     public static final IKey FILM_REPLAY_RECORD = L10n.lang("bbs.ui.film.replay.record");
     public static final IKey FILM_REPLAY_RELATIVE_TOOLTIP = L10n.lang("bbs.ui.film.replay.relative-tooltip");
     public static final IKey FILM_REPLAY_SECTION_OTHER = L10n.lang("bbs.ui.film.replay.section_other");

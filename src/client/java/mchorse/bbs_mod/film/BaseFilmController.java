@@ -798,7 +798,7 @@ public abstract class BaseFilmController
                         if (anEntity instanceof ActorEntity actor)
                         {
                             /* Force synchronize entity angles */
-                            actor.setYaw(replay.props.yaw.evaluateAt(replayTick).floatValue());
+                            actor.setYaw(replay.props.headYaw.evaluateAt(replayTick).floatValue());
                             actor.setHeadYaw(replay.props.headYaw.evaluateAt(replayTick).floatValue());
                             actor.setBodyYaw(replay.props.bodyYaw.evaluateAt(replayTick).floatValue());
                             actor.setPitch(replay.props.pitch.evaluateAt(replayTick).floatValue());

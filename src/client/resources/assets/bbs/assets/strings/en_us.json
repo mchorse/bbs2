@@ -815,7 +815,6 @@
 	"bbs.ui.film.replay.props.vel_z": "Velocity Z",
 	"bbs.ui.film.replay.props.velocity": "Velocity",
 	"bbs.ui.film.replay.props.velocity_tooltip": "Simulated replay's velocity which is needed for falling and landed animations",
-	"bbs.ui.film.replay.props.yaw": "Yaw",
 	"bbs.ui.film.replay.record": "Record replay...",
 	"bbs.ui.film.replay.relative-tooltip": "When enabled, this replay will be rendered relative to the camera",
 	"bbs.ui.film.replay.section_other": "Miscellaneous",
