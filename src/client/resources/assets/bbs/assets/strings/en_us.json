@@ -992,6 +992,7 @@
 	"bbs.ui.forms.editors.model.ik.bone_controller": "Bone controller",
 	"bbs.ui.forms.editors.model.ik.bone_controller.tooltip": "Clickable marker on the selected bone",
 	"bbs.ui.forms.editors.model.ik.chain_length": "Chain length",
+	"bbs.ui.forms.editors.model.ik.color": "Handle color",
 	"bbs.ui.forms.editors.model.ik.context.copy": "Copy IK",
 	"bbs.ui.forms.editors.model.ik.context.name": "Name...",
 	"bbs.ui.forms.editors.model.ik.context.paste": "Paste IK",

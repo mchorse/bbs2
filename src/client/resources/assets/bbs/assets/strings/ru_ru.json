@@ -992,6 +992,7 @@
 	"bbs.ui.forms.editors.model.ik.bone_controller": "Кость-контроллер",
 	"bbs.ui.forms.editors.model.ik.bone_controller.tooltip": "Кликабельный маркер на выбранной кости",
 	"bbs.ui.forms.editors.model.ik.chain_length": "Длина цепочки",
+	"bbs.ui.forms.editors.model.ik.color": "Цвет маркера",
 	"bbs.ui.forms.editors.model.ik.context.copy": "Скопировать IK",
 	"bbs.ui.forms.editors.model.ik.context.name": "Имя...",
 	"bbs.ui.forms.editors.model.ik.context.paste": "Вставить IK",

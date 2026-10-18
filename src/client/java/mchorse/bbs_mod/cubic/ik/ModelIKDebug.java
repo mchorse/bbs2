@@ -31,7 +31,6 @@ import java.util.Set;
 
 public final class ModelIKDebug
 {
-    static final float[] GOAL = DebugOverlay.rgb(0xffffff);
     private static final float[] POLE = DebugOverlay.rgb(0xff8c26);
 
     /* Sizes are fractions of the rig's mean rest bone length (DebugOverlay.modelUnit). The
@@ -84,7 +83,7 @@ public final class ModelIKDebug
 
         for (ModelIKCache.CompiledChain chain : compiled.chains())
         {
-            drawChain(stack, frames, chain, selectedTip, unit);
+            drawChain(stack, frames, chain, DebugOverlay.rgb(compiled.color(chain.tip())), selectedTip, unit);
         }
 
         if (!controllers.isEmpty())
@@ -99,7 +98,7 @@ public final class ModelIKDebug
 
                 if (point != null)
                 {
-                    DebugOverlay.marker(builder, stack, DebugOverlay.Shape.DIAMOND, point, goalRadius(unit), GOAL, BBSSettings.ikHandleOpacity.get());
+                    DebugOverlay.marker(builder, stack, DebugOverlay.Shape.DIAMOND, point, goalRadius(unit), DebugOverlay.rgb(compiled.color(controller)), BBSSettings.ikHandleOpacity.get());
                 }
             }
 
@@ -244,7 +243,7 @@ public final class ModelIKDebug
         stencilMap.addPicking(form, bone);
     }
 
-    private static void drawChain(MatrixStack stack, Map<String, PivotFrame> frames, ModelIKCache.CompiledChain chain, String selectedTip, float unit)
+    private static void drawChain(MatrixStack stack, Map<String, PivotFrame> frames, ModelIKCache.CompiledChain chain, float[] goalColor, String selectedTip, float unit)
     {
         List<String> ids = chain.chainRootToEffector();
         int n = ids.size();
@@ -287,14 +286,14 @@ public final class ModelIKDebug
 
         builder.begin(VertexFormat.DrawMode.TRIANGLES, VertexFormats.POSITION_COLOR);
 
-        DebugOverlay.segment(builder, matrix, thickness, true, dash, pts.get(n - 1), target, GOAL, 0.4F * a);
+        DebugOverlay.segment(builder, matrix, thickness, true, dash, pts.get(n - 1), target, goalColor, 0.4F * a);
 
         if (pole != null)
         {
             DebugOverlay.segment(builder, matrix, thickness, true, dash, pts.get(1), pole, POLE, 0.4F * a);
         }
 
-        DebugOverlay.marker(builder, stack, DebugOverlay.Shape.DIAMOND, target, goalRadius(unit), GOAL, a);
+        DebugOverlay.marker(builder, stack, DebugOverlay.Shape.DIAMOND, target, goalRadius(unit), goalColor, a);
 
         if (pole != null)
         {
