@@ -9,7 +9,8 @@ public enum ColorFilterType
     HUE_SATURATION("hue_saturation", 2, new Parameter("hue", 0F), new Parameter("saturation", 1F)),
     TEMPERATURE_TINT("temperature_tint", 3, new Parameter("temperature", 0F), new Parameter("tint", 0F)),
     LEVELS("levels", 4, new Parameter("black_point", 0F), new Parameter("white_point", 1F), new Parameter("gamma", 1F)),
-    VIBRANCE("vibrance", 5, new Parameter("vibrance", 0F));
+    VIBRANCE("vibrance", 5, new Parameter("vibrance", 0F)),
+    FISH_EYE("fish_eye", 6, new Parameter("distortion", 0F), new Parameter("zoom", 1F), new Parameter("softness", 0F));
 
     private static final List<ColorFilterType> TYPES = List.of(values());
 

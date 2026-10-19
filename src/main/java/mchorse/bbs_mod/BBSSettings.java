@@ -98,6 +98,7 @@ public class BBSSettings
 	public static ValueBoolean worldExportResizeWindow;
 	public static ValueInt videoWidth;
 	public static ValueInt videoHeight;
+	public static ValueInt videoRenderScale;
 	public static ValueInt videoFrameRate;
 	public static ValueBoolean videoLimitFrameRate;
 	public static ValueBoolean videoWaitChunks;
@@ -312,6 +313,7 @@ public class BBSSettings
 		worldExportResizeWindow = builder.getBoolean("world_export_resize_window", false);
 		videoWidth = builder.getInt("width", 1280, 2, 8096);
 		videoHeight = builder.getInt("height", 720, 2, 8096);
+		videoRenderScale = builder.getInt("render_scale", 1, 1, 4);
 		videoFrameRate = builder.getInt("frame_rate", 60, 10, 1000);
 		videoLimitFrameRate = builder.getBoolean("limit_frame_rate", false);
 		videoWaitChunks = builder.getBoolean("wait_chunks", true);
