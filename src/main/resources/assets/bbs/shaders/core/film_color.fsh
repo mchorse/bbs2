@@ -121,11 +121,40 @@ vec4 fishEye(vec2 uv)
     return color;
 }
 
+/* Samples from red (pushed outward) to blue (pulled inward), weighted by a red-green-blue ramp */
+vec4 chromaticAberration(vec2 uv)
+{
+    vec2 size = vec2(textureSize(Sampler0, 0));
+    vec2 aspect = vec2(size.x / size.y, 1.0);
+    vec2 offset = uv - 0.5;
+    float radius = length(offset * aspect) / length(aspect * 0.5);
+    vec2 shift = offset * (Parameters.x * Strength * 0.01) * pow(max(radius, 0.0001), max(Parameters.y, 0.0) - 1.0);
+    vec3 color = vec3(0.0);
+    vec3 total = vec3(0.0);
+
+    for (int i = 0; i < 9; i++)
+    {
+        float t = float(i) / 8.0;
+        vec3 weight = vec3(max(1.0 - 2.0 * t, 0.0), 1.0 - abs(2.0 * t - 1.0), max(2.0 * t - 1.0, 0.0));
+
+        color += texture(Sampler0, uv + shift * (1.0 - 2.0 * t)).rgb * weight;
+        total += weight;
+    }
+
+    return vec4(color / total, texture(Sampler0, uv).a);
+}
+
 void main()
 {
     if (FilterType == 6)
     {
         fragColor = fishEye(texCoord);
+
+        return;
+    }
+    else if (FilterType == 7)
+    {
+        fragColor = chromaticAberration(texCoord);
 
         return;
     }
