@@ -532,14 +532,13 @@ public class BBSRendering
         }
 
         int scale = source.textureWidth / targetWidth;
-        ShaderProgram downsample = BBSShaders.getFilmDownsampleProgram();
+        boolean supersampled = getRenderScale() > 1
+            && source.textureWidth == targetWidth * scale
+            && source.textureHeight == targetHeight * scale;
+        ShaderProgram downsample = supersampled ? BBSShaders.getFilmDownsampleProgram() : null;
 
-        if (
-            downsample != null &&
-            scale > 1 &&
-            source.textureWidth == targetWidth * scale &&
-            source.textureHeight == targetHeight * scale
-        ) {
+        if (downsample != null)
+        {
             POST_PROCESSING.downsample(source.getColorAttachment(), exportFramebuffer, scale, downsample);
         }
         else
