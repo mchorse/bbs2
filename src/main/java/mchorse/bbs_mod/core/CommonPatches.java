@@ -55,6 +55,7 @@ final class CommonPatches
             MethodNode size = Asm.method(node, "updateSize", "func_184808_cD", "()V");
             MethodNode eye = Asm.method(node, "getEyeHeight", "func_70047_e", "()F");
             MethodNode update = Asm.method(node, "onUpdate", "func_70071_h_", "()V");
+            MethodNode living = Asm.method(node, "onLivingUpdate", "func_70636_d", "()V");
             MethodNode drop = Asm.method(node, "dropItem", "func_146097_a", "(" + ITEM_STACK + "ZZ)" + ENTITY_ITEM);
 
             Asm.addInterface(node, "mchorse/bbs_mod/morphing/IMorphProvider");
@@ -66,6 +67,11 @@ final class CommonPatches
             Asm.returnHead(eye, Asm.list(Asm.loadAll(eye), Asm.call(HOOKS, "getPlayerEyeHeight", "(" + PLAYER + ")Ljava/lang/Float;")));
             Asm.head(update, Asm.list(Asm.loadAll(update), Asm.call(HOOKS, "updateMorph", "(" + PLAYER + ")V")));
             Asm.beforeReturns(drop, () -> Asm.list(new VarInsnNode(Opcodes.ALOAD, 0), Asm.call(HOOKS, "onDropItem", "(" + ENTITY_ITEM + PLAYER + ")" + ENTITY_ITEM)));
+
+            for (MethodInsnNode call : Asm.invokes(living, "getWalkSpeed", "func_75094_b", "()F"))
+            {
+                Asm.replace(living, call, Asm.list(new VarInsnNode(Opcodes.ALOAD, 0), Asm.call(HOOKS, "getWalkSpeed", "(Lnet/minecraft/entity/player/PlayerCapabilities;" + PLAYER + ")F")));
+            }
         });
 
         registry.patch("net.minecraft.network.NetHandlerPlayServer", (node) ->

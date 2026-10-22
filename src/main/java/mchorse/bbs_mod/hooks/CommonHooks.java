@@ -18,6 +18,7 @@ import net.minecraft.entity.EntityLivingBase;
 import net.minecraft.entity.item.EntityItem;
 import net.minecraft.entity.player.EntityPlayer;
 import net.minecraft.entity.player.EntityPlayerMP;
+import net.minecraft.entity.player.PlayerCapabilities;
 import net.minecraft.item.ItemStack;
 import net.minecraft.nbt.NBTTagCompound;
 import net.minecraft.network.NetHandlerPlayServer;
@@ -115,6 +116,17 @@ public final class CommonHooks
     public static void updateMorph(EntityPlayer player)
     {
         ((IMorphProvider) player).getMorph().update();
+    }
+
+    /**
+     * Vanilla resets the server player's movement speed base value to the walk speed every tick
+     */
+    public static float getWalkSpeed(PlayerCapabilities capabilities, EntityPlayer player)
+    {
+        Form form = ((IMorphProvider) player).getMorph().getForm();
+        float speed = form == null ? 0.1F : form.speed.get();
+
+        return speed != 0.1F ? speed : capabilities.getWalkSpeed();
     }
 
     public static void onWritePlayerNbt(EntityPlayer player, NBTTagCompound nbt)
