@@ -165,9 +165,9 @@ public class UIFilmFormEditor implements IFormEditorHost
      * Focus a form/bone picked in the film viewport: switch the category panels to
      * the picked (sub)form, route the bone into the panel that can select it
      * (mirroring {@code UIFormEditor.pickFormBone}), and bring the matching
-     * category tab up.
+     * category tab up. {@code additive} only applies within the same form.
      */
-    public void pickFormBone(Form form, String bone)
+    public void pickFormBone(Form form, String bone, boolean additive)
     {
         this.syncEditor();
 
@@ -182,12 +182,14 @@ public class UIFilmFormEditor implements IFormEditorHost
 
         if (this.editor == null || this.editor.form != form)
         {
+            additive = false;
+
             this.switchEditor(form, activePanel);
         }
 
         if (this.editor != null && bone != null && !bone.isEmpty())
         {
-            this.editor.pickBoneFromViewport(bone, activePanel);
+            this.editor.pickBoneFromViewport(bone, activePanel, additive);
             this.filmPanel.parameters.focusFormTab(this.editor.getActivePanelClass());
         }
     }
@@ -228,7 +230,7 @@ public class UIFilmFormEditor implements IFormEditorHost
         {
             /* Per-bone pose track: select the bone in the pose editor. A null preferred
              * panel forces the pose tab rather than keeping a bone-list tab (IK/physics). */
-            this.editor.pickBoneFromViewport(bone.name(), null);
+            this.editor.pickBoneFromViewport(bone.name(), null, false);
             this.filmPanel.parameters.focusFormTab(this.editor.getActivePanelClass());
 
             return;

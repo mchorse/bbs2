@@ -323,9 +323,22 @@ public class UIPoseEditor extends UIElement
 
     public void selectBone(String bone)
     {
+        this.selectBone(bone, false);
+    }
+
+    public void selectBone(String bone, boolean additive)
+    {
         lastLimb = bone;
 
-        this.groups.list.setCurrentScroll(bone);
+        if (additive)
+        {
+            this.groups.list.toggleIndex(this.groups.list.getList().indexOf(bone));
+        }
+        else
+        {
+            this.groups.list.setCurrentScroll(bone);
+        }
+
         this.pickBones(this.groups.list.getCurrent());
     }
 

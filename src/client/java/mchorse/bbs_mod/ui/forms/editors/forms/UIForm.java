@@ -190,11 +190,11 @@ public abstract class UIForm <T extends Form> extends UIPanelBase<UIFormPanel<T>
         }
     }
 
-    public void pickBone(String bone)
+    public void pickBone(String bone, boolean additive)
     {
         if (this.view != null)
         {
-            this.view.pickBone(bone);
+            this.view.pickBone(bone, additive);
         }
     }
 
@@ -207,11 +207,12 @@ public abstract class UIForm <T extends Form> extends UIPanelBase<UIFormPanel<T>
      * Pick a bone that was selected in the 3D viewport. {@code preferredPanel} carries the tab that was
      * open before the form was switched: when it's a bone-list panel (IK/physics/constraints) that
      * actually contains the bone, keep the user on it and select the bone there; otherwise fall back to
-     * the pose editor and select the bone in its transform.
+     * the pose editor and select the bone in its transform. An {@code additive} pick always goes to
+     * the pose editor and toggles the bone in its multi-selection.
      */
-    public void pickBoneFromViewport(String bone, Class<?> preferredPanel)
+    public void pickBoneFromViewport(String bone, Class<?> preferredPanel, boolean additive)
     {
-        if (preferredPanel != null)
+        if (preferredPanel != null && !additive)
         {
             for (UIFormPanel<T> panel : this.panels)
             {
@@ -230,7 +231,7 @@ public abstract class UIForm <T extends Form> extends UIPanelBase<UIFormPanel<T>
         }
 
         this.setPanel(this.defaultPanel);
-        this.pickBone(bone);
+        this.pickBone(bone, additive);
     }
 
     @Override

@@ -26,10 +26,6 @@ public interface IModel extends IBoneHierarchy
 
     public Collection<ModelGroup> getAllGroups();
 
-    public Collection<String> getAdjacentGroups(String groupName);
-
-    public Collection<String> getHierarchyGroups(String groupName);
-
     public void apply(IEntity target, Animation action, float tick, float blend, float transition, boolean skipInitial);
 
     public void postApply(IEntity target, Animation action, float tick, float transition);

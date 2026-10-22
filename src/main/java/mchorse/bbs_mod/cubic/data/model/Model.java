@@ -214,31 +214,6 @@ public class Model implements IMapSerializable, IModel
     }
 
     @Override
-    public Collection<String> getAdjacentGroups(String groupName)
-    {
-        ModelGroup group = this.getGroup(groupName);
-        List<ModelGroup> groups = group.parent != null ? group.parent.children : this.topGroups;
-
-        return groups.stream().map((g) -> g.id).toList();
-    }
-
-    @Override
-    public Collection<String> getHierarchyGroups(String groupName)
-    {
-        ModelGroup group = this.getGroup(groupName);
-        List<String> groups = new ArrayList<>();
-
-        while (group != null)
-        {
-            groups.add(group.id);
-
-            group = group.parent;
-        }
-
-        return groups;
-    }
-
-    @Override
     public Collection<String> getRootGroupKeys()
     {
         return this.topGroups.stream().map((g) -> g.id).toList();

@@ -138,9 +138,9 @@ public class UIMobFormPanel extends UIFormPanel<MobForm>
     }
 
     @Override
-    public void pickBone(String bone)
+    public void pickBone(String bone, boolean additive)
     {
-        super.pickBone(bone);
-        this.poseEditor.selectBone(bone);
+        super.pickBone(bone, additive);
+        this.poseEditor.selectBone(bone, additive);
     }
 }
