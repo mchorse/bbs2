@@ -13,8 +13,6 @@ import net.minecraft.nbt.TagParser;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.Identifier;
 import net.minecraft.world.entity.LivingEntity;
-import net.minecraft.world.level.storage.TagValueOutput;
-import net.minecraft.util.ProblemReporter;
 import java.util.Objects;
 
 public class EntitySelector implements IMapSerializable
@@ -43,13 +41,9 @@ public class EntitySelector implements IMapSerializable
 
         if (this.nbt != null)
         {
-            TagValueOutput output = TagValueOutput.createWithContext(ProblemReporter.DISCARDING, mcEntity.registryAccess());
+            CompoundTag entityCompound = EntitySelectors.saveNbt(mcEntity);
 
-            mcEntity.saveWithoutId(output);
-
-            CompoundTag entityCompound = output.buildResult();
-
-            if (!this.compare(this.nbt, entityCompound))
+            if (entityCompound == null || !this.compare(this.nbt, entityCompound))
             {
                 return false;
             }

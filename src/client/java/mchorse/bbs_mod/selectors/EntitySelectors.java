@@ -6,7 +6,11 @@ import mchorse.bbs_mod.data.IMapSerializable;
 import mchorse.bbs_mod.data.types.BaseType;
 import mchorse.bbs_mod.data.types.ListType;
 import mchorse.bbs_mod.data.types.MapType;
+import net.minecraft.ReportedException;
+import net.minecraft.nbt.CompoundTag;
+import net.minecraft.util.ProblemReporter;
 import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.level.storage.TagValueOutput;
 import java.io.File;
 import java.util.ArrayList;
 import java.util.List;
@@ -20,6 +24,26 @@ public class EntitySelectors implements IMapSerializable
     private static File getFile()
     {
         return BBSMod.getSettingsPath("selectors.json");
+    }
+
+    /**
+     * Vanilla never saves entities on the client, so client entity state can be unsaveable
+     * (e.g. a leashed mob's leash data has only the holder's network ID). Returns null then
+     */
+    public static CompoundTag saveNbt(LivingEntity mcEntity)
+    {
+        TagValueOutput output = TagValueOutput.createWithContext(ProblemReporter.DISCARDING, mcEntity.registryAccess());
+
+        try
+        {
+            mcEntity.saveWithoutId(output);
+        }
+        catch (ReportedException e)
+        {
+            return null;
+        }
+
+        return output.buildResult();
     }
 
     public EntitySelectors()

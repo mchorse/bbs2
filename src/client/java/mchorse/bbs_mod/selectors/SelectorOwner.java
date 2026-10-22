@@ -10,8 +10,6 @@ import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.Tag;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.level.Level;
-import net.minecraft.world.level.storage.TagValueOutput;
-import net.minecraft.util.ProblemReporter;
 import java.util.HashSet;
 import java.util.Objects;
 import java.util.Set;
@@ -63,31 +61,7 @@ public class SelectorOwner
         if (this.nbtCheck <= 0)
         {
             this.nbtCheck = 10;
-
-            Set<String> keys = createWhitelist();
-            TagValueOutput output = TagValueOutput.createWithContext(ProblemReporter.DISCARDING, this.mcEntity.registryAccess());
-
-            this.mcEntity.saveWithoutId(output);
-
-            CompoundTag compound = output.buildResult();
-            CompoundTag newCompound = new CompoundTag();
-
-            for (String key : keys)
-            {
-                Tag element = compound.get(key);
-
-                if (element != null)
-                {
-                    newCompound.put(key, element);
-                }
-            }
-
-            if (!Objects.equals(newCompound, this.lastNbt))
-            {
-                this.check = 0;
-            }
-
-            this.lastNbt = newCompound;
+            this.checkNbt();
         }
 
         if (this.check < selectors.getLastUpdate())
@@ -112,6 +86,35 @@ public class SelectorOwner
         }
 
         this.nbtCheck -= 1;
+    }
+
+    private void checkNbt()
+    {
+        CompoundTag compound = EntitySelectors.saveNbt(this.mcEntity);
+
+        if (compound == null)
+        {
+            return;
+        }
+
+        CompoundTag newCompound = new CompoundTag();
+
+        for (String key : createWhitelist())
+        {
+            Tag element = compound.get(key);
+
+            if (element != null)
+            {
+                newCompound.put(key, element);
+            }
+        }
+
+        if (!Objects.equals(newCompound, this.lastNbt))
+        {
+            this.check = 0;
+        }
+
+        this.lastNbt = newCompound;
     }
 
     private Set<String> createWhitelist()
