@@ -142,6 +142,7 @@ public class UIFilmRecorder extends UIElement
         }
 
         this.exporting = true;
+        BBSRendering.setExporting(true);
         context.menu.main.setEnabled(false);
         context.menu.overlay.add(this);
         context.menu.getRoot().add(this.exit);
@@ -256,6 +257,7 @@ public class UIFilmRecorder extends UIElement
         }
 
         this.exporting = false;
+        BBSRendering.setExporting(false);
         this.pendingAudioFile = null;
         this.pendingTextureId = 0;
         this.pendingWidth = 0;

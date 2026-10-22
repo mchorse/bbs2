@@ -61,12 +61,12 @@ public class GameWindow
 
     public int getFramebufferWidth()
     {
-        return BBSRendering.canReplaceFramebuffer() ? BBSRendering.getVideoWidth() : Minecraft.getMinecraft().displayWidth;
+        return BBSRendering.canReplaceFramebuffer() ? BBSRendering.getRenderWidth() : Minecraft.getMinecraft().displayWidth;
     }
 
     public int getFramebufferHeight()
     {
-        return BBSRendering.canReplaceFramebuffer() ? BBSRendering.getVideoHeight() : Minecraft.getMinecraft().displayHeight;
+        return BBSRendering.canReplaceFramebuffer() ? BBSRendering.getRenderHeight() : Minecraft.getMinecraft().displayHeight;
     }
 
     public double getScaleFactor()

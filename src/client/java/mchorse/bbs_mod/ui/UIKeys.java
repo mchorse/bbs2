@@ -487,7 +487,6 @@ public class UIKeys
     public static final IKey FILM_REPLAY_PROPS_VEL_X = L10n.lang("bbs.ui.film.replay.props.vel_x");
     public static final IKey FILM_REPLAY_PROPS_VEL_Y = L10n.lang("bbs.ui.film.replay.props.vel_y");
     public static final IKey FILM_REPLAY_PROPS_VEL_Z = L10n.lang("bbs.ui.film.replay.props.vel_z");
-    public static final IKey FILM_REPLAY_PROPS_YAW = L10n.lang("bbs.ui.film.replay.props.yaw");
     public static final IKey FILM_REPLAY_RECORD = L10n.lang("bbs.ui.film.replay.record");
     public static final IKey FILM_REPLAY_RELATIVE_TOOLTIP = L10n.lang("bbs.ui.film.replay.relative-tooltip");
     public static final IKey FILM_REPLAY_SECTION_OTHER = L10n.lang("bbs.ui.film.replay.section_other");
@@ -620,6 +619,7 @@ public class UIKeys
     public static final IKey FORMS_EDITORS_MODEL_IK_BONE_CONTROLLER = L10n.lang("bbs.ui.forms.editors.model.ik.bone_controller");
     public static final IKey FORMS_EDITORS_MODEL_IK_BONE_CONTROLLER_TOOLTIP = L10n.lang("bbs.ui.forms.editors.model.ik.bone_controller.tooltip");
     public static final IKey FORMS_EDITORS_MODEL_IK_CHAIN_LENGTH = L10n.lang("bbs.ui.forms.editors.model.ik.chain_length");
+    public static final IKey FORMS_EDITORS_MODEL_IK_COLOR = L10n.lang("bbs.ui.forms.editors.model.ik.color");
     public static final IKey FORMS_EDITORS_MODEL_IK_CONTEXT_COPY = L10n.lang("bbs.ui.forms.editors.model.ik.context.copy");
     public static final IKey FORMS_EDITORS_MODEL_IK_CONTEXT_NAME = L10n.lang("bbs.ui.forms.editors.model.ik.context.name");
     public static final IKey FORMS_EDITORS_MODEL_IK_CONTEXT_PASTE = L10n.lang("bbs.ui.forms.editors.model.ik.context.paste");

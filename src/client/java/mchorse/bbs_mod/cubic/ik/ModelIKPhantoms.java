@@ -148,12 +148,10 @@ public final class ModelIKPhantoms
         }
     }
 
-    /** The default phantom color (the IK overlay's controller colour) as an RGB int, for the editor's picker. */
+    /** The default phantom color (the IK overlay's default handle color) as an RGB int, for the editor's picker. */
     public static int defaultColor()
     {
-        return Math.round(ModelIKDebug.GOAL[0] * 255F) << 16
-            | Math.round(ModelIKDebug.GOAL[1] * 255F) << 8
-            | Math.round(ModelIKDebug.GOAL[2] * 255F);
+        return ModelIKConfig.DEFAULT_COLOR;
     }
 
     private static class PhantomRenderer extends CubicCubeRenderer

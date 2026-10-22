@@ -169,7 +169,7 @@ public class BBSCommands extends CommandBase
     @Override
     public String getUsage(ICommandSender sender)
     {
-        return "/bbs films|morph|morph_entity|model_block|structures|dc|on_head|config|cheats|boom|model|set";
+        return "/bbs films|morph|morph_state|morph_entity|model_block|structures|dc|on_head|config|cheats|boom|model|set";
     }
 
     @Override
@@ -204,6 +204,9 @@ public class BBSCommands extends CommandBase
         {
             case "morph":
                 this.morph(server, sender, args);
+                break;
+            case "morph_state":
+                this.morphState(server, sender, args);
                 break;
             case "morph_entity":
                 this.morphEntity(sender, args);
@@ -279,6 +282,32 @@ public class BBSCommands extends CommandBase
         {
             ServerNetwork.sendMorphToTracked(player, form);
             Morph.getMorph(player).setForm(FormUtils.copy(form));
+        }
+    }
+
+    /**
+     * /bbs morph_state McHorseYT attack - Plays animation state "attack" on McHorseYT's morph
+     */
+    private void morphState(MinecraftServer server, ICommandSender sender, String[] args) throws CommandException
+    {
+        if (args.length < 3)
+        {
+            throw new WrongUsageException("/bbs morph_state <targets> <state>");
+        }
+
+        StringArgument state = string(args, 2);
+
+        if (state.next != args.length)
+        {
+            throw new WrongUsageException("/bbs morph_state <targets> <state>");
+        }
+
+        for (EntityPlayerMP player : getPlayers(server, sender, args[1]))
+        {
+            if (Morph.getMorph(player).getForm() != null)
+            {
+                ServerNetwork.sendMorphState(player, state.value);
+            }
         }
     }
 
@@ -558,7 +587,7 @@ public class BBSCommands extends CommandBase
     @Override
     public boolean isUsernameIndex(String[] args, int index)
     {
-        return index == 1 && args.length > 0 && (args[0].equals("morph") || args[0].equals("films"));
+        return index == 1 && args.length > 0 && (args[0].equals("morph") || args[0].equals("morph_state") || args[0].equals("films"));
     }
 
     @Override
@@ -580,7 +609,7 @@ public class BBSCommands extends CommandBase
 
             if (sender.canUseCommand(2, this.getName()))
             {
-                Collections.addAll(commands, "films", "morph", "morph_entity", "model_block", "structures", "dc", "on_head", "config", "boom", "model", "set");
+                Collections.addAll(commands, "films", "morph", "morph_state", "morph_entity", "model_block", "structures", "dc", "on_head", "config", "boom", "model", "set");
             }
 
             return getListOfStringsMatchingLastWord(args, commands);
@@ -596,7 +625,7 @@ public class BBSCommands extends CommandBase
             return Collections.emptyList();
         }
 
-        if (args.length == 2 && (args[0].equals("morph") || args[0].equals("films")))
+        if (args.length == 2 && (args[0].equals("morph") || args[0].equals("morph_state") || args[0].equals("films")))
         {
             List<String> players = new ArrayList<>();
 
@@ -610,6 +639,8 @@ public class BBSCommands extends CommandBase
         {
             case "films":
                 return this.filmCompletions(args);
+            case "morph_state":
+                return this.morphStateCompletions(server, sender, args);
             case "dc":
                 if (args.length == 2)
                 {
@@ -682,6 +713,33 @@ public class BBSCommands extends CommandBase
 
             return stringCompletions(args, 3, BBSMod.getFilms().getKeys());
         }
+
+        return Collections.emptyList();
+    }
+
+    private List<String> morphStateCompletions(MinecraftServer server, ICommandSender sender, String[] args)
+    {
+        try
+        {
+            List<String> names = new ArrayList<>();
+
+            for (EntityPlayerMP player : getPlayers(server, sender, args[1]))
+            {
+                Form form = Morph.getMorph(player).getForm();
+
+                if (form != null)
+                {
+                    for (AnimationState state : form.states.getAllTyped())
+                    {
+                        names.add(state.customId.get().trim().isEmpty() ? state.id.get() : state.customId.get());
+                    }
+                }
+            }
+
+            return stringCompletions(args, 2, names);
+        }
+        catch (CommandException e)
+        {}
 
         return Collections.emptyList();
     }

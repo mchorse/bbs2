@@ -103,7 +103,7 @@ public class UIReplaysEditor extends UIElement
 
     private static final Map<String, Integer> COLORS = new HashMap<>();
     private static final Map<String, Icon> ICONS = new HashMap<>();
-    private static final Set<String> POSITION_ROTATION_PROPERTIES = new HashSet<>(Arrays.asList("x", "y", "z", "vX", "vY", "vZ", "yaw", "pitch", "headYaw", "bodyYaw", "anchor"));
+    private static final Set<String> POSITION_ROTATION_PROPERTIES = new HashSet<>(Arrays.asList("x", "y", "z", "vX", "vY", "vZ", "pitch", "headYaw", "bodyYaw", "anchor"));
     private static final Set<String> INPUT_PROPERTIES = new HashSet<>(Arrays.asList("stick_lx", "stick_ly", "stick_rx", "stick_ry", "trigger_l", "trigger_r", "extra1_x", "extra1_y", "extra2_x", "extra2_y"));
     private static final Set<String> EQUIPMENT_PROPERTIES = new HashSet<>(Arrays.asList("item_main_hand", "item_off_hand", "item_head", "item_chest", "item_legs", "item_feet", "selected_slot"));
     private static final Set<String> DISPLAY_PROPERTIES = new HashSet<>(Arrays.asList("name_tag", "shadow", "shadow_size", "shadow_offset"));
@@ -154,7 +154,7 @@ public class UIReplaysEditor extends UIElement
         putColors(Colors.RED, "x", "vX", "stick_lx", "stick_rx", "extra1_x", "extra2_x", "user1", "user5", "frequency", "offset_x");
         putColors(Colors.GREEN, "y", "vY", "stick_ly", "stick_ry", "trigger_l", "trigger_r", "extra1_y", "extra2_y", "user3", "count", "offset_y", "transform");
         putColors(Colors.BLUE, "z", "vZ", "user4", "offset_z");
-        putColors(Colors.YELLOW, "yaw", "lighting");
+        putColors(Colors.YELLOW, "yaw", "headYaw", "lighting");
         putColors(Colors.CYAN, "pitch");
         putColors(Colors.MAGENTA, "bodyYaw", "actions", "settings", "roll");
         putColors(Colors.ORANGE, "fov", "distance", "dolly");
@@ -2025,14 +2025,13 @@ public class UIReplaysEditor extends UIElement
             double x = replay.props.x.evaluateAt(tick) + relative.x;
             double y = replay.props.y.evaluateAt(tick) + relative.y;
             double z = replay.props.z.evaluateAt(tick) + relative.z;
-            float yaw = replay.props.yaw.evaluateAt(tick).floatValue();
             float headYaw = replay.props.headYaw.evaluateAt(tick).floatValue();
             float bodyYaw = replay.props.bodyYaw.evaluateAt(tick).floatValue();
             float pitch = replay.props.pitch.evaluateAt(tick).floatValue();
             EntityPlayerSP player = Minecraft.getMinecraft().player;
 
             PlayerUtils.teleport(x, y, z, headYaw, pitch);
-            player.rotationYaw = yaw;
+            player.rotationYaw = headYaw;
             player.setRotationYawHead(headYaw);
             player.renderYawOffset = bodyYaw;
             player.rotationPitch = pitch;

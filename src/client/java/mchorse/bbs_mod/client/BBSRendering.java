@@ -49,6 +49,8 @@ import mchorse.bbs_mod.graphics.vertex.VertexConsumer;
 import mchorse.bbs_mod.graphics.window.GameWindow;
 import mchorse.bbs_mod.graphics.MatrixStack;
 import mchorse.bbs_mod.utils.VanillaAccess;
+import mchorse.bbs_mod.graphics.shaders.ShaderProgram;
+import org.joml.Matrix4f;
 
 import java.io.File;
 import java.util.Collections;
@@ -73,6 +75,7 @@ public class BBSRendering
     public static int lastAction;
 
     private static boolean customSize;
+    private static boolean exporting;
     private static boolean optifine;
 
     private static int windowWidth;
@@ -94,6 +97,7 @@ public class BBSRendering
 
     private static Runnable pendingExportResolutionAction;
     private static boolean postProcessingPending;
+    private static float tanHalfFov = 0.7002075F;
 
     public static int getMotionBlur()
     {
@@ -132,6 +136,34 @@ public class BBSRendering
     public static int getVideoHeight()
     {
         return height == 0 ? BBSSettings.videoHeight.get() : height;
+    }
+
+    public static void setExporting(boolean exporting)
+    {
+        BBSRendering.exporting = exporting;
+    }
+
+    public static int getRenderScale()
+    {
+        if (!exporting || !customSize)
+        {
+            return 1;
+        }
+
+        int largest = (int) (Math.max(getVideoWidth(), getVideoHeight()) * BBSModClient.getOriginalFramebufferScale());
+        int limit = Math.max(1, RenderSystem.maxSupportedTextureSize() / Math.max(1, largest));
+
+        return MathUtils.clamp(BBSSettings.videoRenderScale.get(), 1, limit);
+    }
+
+    public static int getRenderWidth()
+    {
+        return (int) (getVideoWidth() * BBSModClient.getOriginalFramebufferScale()) * getRenderScale();
+    }
+
+    public static int getRenderHeight()
+    {
+        return (int) (getVideoHeight() * BBSModClient.getOriginalFramebufferScale()) * getRenderScale();
     }
 
     public static int getVideoFrameRate()
@@ -358,12 +390,25 @@ public class BBSRendering
             toggleFramebuffer(true);
             windowWidth = mc.displayWidth;
             windowHeight = mc.displayHeight;
-            mc.displayWidth = getVideoWidth();
-            mc.displayHeight = getVideoHeight();
+            mc.displayWidth = getRenderWidth();
+            mc.displayHeight = getRenderHeight();
             replacedDisplaySize = true;
         }
 
         pendingCaptureFramebuffer = mc.getFramebuffer();
+    }
+
+    /**
+     * The projection matrix carries the camera roll, so the vertical scale is the length of the Y row, not m11
+     */
+    public static void captureProjection(Matrix4f projection)
+    {
+        float scale = (float) Math.sqrt(projection.m01() * projection.m01() + projection.m11() * projection.m11());
+
+        if (Float.isFinite(scale) && scale > 0F)
+        {
+            tanHalfFov = 1F / scale;
+        }
     }
 
     public static void onWorldRenderEnd()
@@ -429,7 +474,7 @@ public class BBSRendering
 
         if (context != null && context.clips != null)
         {
-            POST_PROCESSING.render(FilterClip.getFilters(context), mc.getFramebuffer(), BBSShaders.getFilmColorProgram());
+            POST_PROCESSING.render(FilterClip.getFilters(context), mc.getFramebuffer(), BBSShaders.getFilmColorProgram(), tanHalfFov);
         }
 
         if (customSize && currentMenu instanceof UIDashboard dashboard && dashboard.getPanels().panel instanceof UIFilmPanel panel)
@@ -474,7 +519,20 @@ public class BBSRendering
             exportFramebuffer.unbind();
         }
 
-        mchorse.bbs_mod.graphics.Framebuffer.blit(source.framebufferObject, exportFramebuffer.id, source.framebufferTextureWidth, source.framebufferTextureHeight, targetWidth, targetHeight);
+        int scale = source.framebufferTextureWidth / targetWidth;
+        boolean supersampled = getRenderScale() > 1
+            && source.framebufferTextureWidth == targetWidth * scale
+            && source.framebufferTextureHeight == targetHeight * scale;
+        ShaderProgram downsample = supersampled ? BBSShaders.getFilmDownsampleProgram() : null;
+
+        if (downsample != null)
+        {
+            POST_PROCESSING.downsample(source.framebufferTexture, exportFramebuffer, scale, downsample);
+        }
+        else
+        {
+            mchorse.bbs_mod.graphics.Framebuffer.blit(source.framebufferObject, exportFramebuffer.id, source.framebufferTextureWidth, source.framebufferTextureHeight, targetWidth, targetHeight);
+        }
 
         VideoRecorder recorder = BBSModClient.getVideoRecorder();
 

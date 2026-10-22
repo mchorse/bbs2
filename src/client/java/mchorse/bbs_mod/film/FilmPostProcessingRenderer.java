@@ -25,7 +25,7 @@ public class FilmPostProcessingRenderer
     private Framebuffer first;
     private Framebuffer second;
 
-    public void render(List<FilterPass> filters, net.minecraft.client.shader.Framebuffer target, ShaderProgram shader)
+    public void render(List<FilterPass> filters, net.minecraft.client.shader.Framebuffer target, ShaderProgram shader, float tanHalfFov)
     {
         if (filters.isEmpty() || shader == null || target.framebufferTextureWidth <= 0 || target.framebufferTextureHeight <= 0)
         {
@@ -34,16 +34,8 @@ public class FilmPostProcessingRenderer
 
         try (RenderState state = new RenderState())
         {
-            RenderSystem.activeTexture(GL13.GL_TEXTURE0);
+            this.setupState();
             this.resize(target.framebufferTextureWidth, target.framebufferTextureHeight);
-            RenderSystem.disableDepthTest();
-            RenderSystem.depthMask(false);
-            RenderSystem.disableBlend();
-            RenderSystem.disableCull();
-            RenderSystem.disableScissor();
-            RenderSystem.colorMask(true, true, true, true);
-            GL11.glDisable(GL11.GL_STENCIL_TEST);
-            GL11.glDisable(GL30.GL_FRAMEBUFFER_SRGB);
 
             Framebuffer.blit(target.framebufferObject, this.first.id, target.framebufferTextureWidth, target.framebufferTextureHeight, target.framebufferTextureWidth, target.framebufferTextureHeight);
 
@@ -58,6 +50,7 @@ public class FilmPostProcessingRenderer
                 shader.getUniform("FilterType").set(filter.type());
                 shader.getUniform("Parameters").set(filter.first(), filter.second(), filter.third());
                 shader.getUniform("Strength").set(filter.strength());
+                shader.getUniform("TanHalfFov").set(tanHalfFov);
                 this.draw();
 
                 Framebuffer swap = source;
@@ -68,6 +61,32 @@ public class FilmPostProcessingRenderer
 
             Framebuffer.blit(source.id, target.framebufferObject, target.framebufferTextureWidth, target.framebufferTextureHeight, target.framebufferTextureWidth, target.framebufferTextureHeight);
         }
+    }
+
+    public void downsample(int texture, Framebuffer target, int scale, ShaderProgram shader)
+    {
+        try (RenderState state = new RenderState())
+        {
+            this.setupState();
+            target.apply();
+            RenderSystem.setShader(() -> shader);
+            RenderSystem.setShaderTexture(0, texture);
+            shader.getUniform("Scale").set(scale);
+            this.draw();
+        }
+    }
+
+    private void setupState()
+    {
+        RenderSystem.activeTexture(GL13.GL_TEXTURE0);
+        RenderSystem.disableDepthTest();
+        RenderSystem.depthMask(false);
+        RenderSystem.disableBlend();
+        RenderSystem.disableCull();
+        RenderSystem.disableScissor();
+        RenderSystem.colorMask(true, true, true, true);
+        GL11.glDisable(GL11.GL_STENCIL_TEST);
+        GL11.glDisable(GL30.GL_FRAMEBUFFER_SRGB);
     }
 
     private void resize(int width, int height)
@@ -94,7 +113,7 @@ public class FilmPostProcessingRenderer
         Texture texture = new Texture();
 
         texture.setFormat(TextureFormat.RGBA_F16);
-        texture.setFilter(TextureFilter.NEAREST);
+        texture.setFilter(TextureFilter.LINEAR);
         texture.setWrap(TextureWrap.CLAMP_TO_EDGE);
         texture.setSize(width, height);
 

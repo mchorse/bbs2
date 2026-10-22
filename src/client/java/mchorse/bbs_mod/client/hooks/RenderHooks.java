@@ -30,6 +30,7 @@ import net.minecraft.entity.Entity;
 import net.minecraft.tileentity.TileEntity;
 import net.minecraft.world.World;
 import net.minecraftforge.client.MinecraftForgeClient;
+import org.joml.Matrix4f;
 
 /**
  * Called from bytecode that {@link mchorse.bbs_mod.core.ClientPatches} inserts. Names
@@ -116,7 +117,10 @@ public final class RenderHooks
 
     public static void waitForChunks()
     {
-        DepthPicker.INSTANCE.snapshotProjection(RenderSystem.getProjectionMatrix());
+        Matrix4f projection = RenderSystem.getProjectionMatrix();
+
+        DepthPicker.INSTANCE.snapshotProjection(projection);
+        BBSRendering.captureProjection(projection);
         ChunkRecordingSync.forceBakeVisibleChunks(Minecraft.getMinecraft().renderGlobal, WorldCamera.get());
     }
 

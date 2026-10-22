@@ -32,6 +32,7 @@ import mchorse.bbs_mod.utils.clips.Clips;
 import mchorse.bbs_mod.utils.repos.RepositoryOperation;
 import net.minecraft.tileentity.TileEntity;
 import net.minecraft.inventory.EntityEquipmentSlot;
+import net.minecraft.entity.Entity;
 import net.minecraft.entity.EntityLivingBase;
 import net.minecraft.entity.player.EntityPlayer;
 import net.minecraft.item.ItemStack;
@@ -546,18 +547,10 @@ public class ServerNetwork
         {
             for (EntityPlayerMP otherPlayer : Network.tracking(player))
             {
-                if (otherPlayer == player)
+                if (otherPlayer != player)
                 {
-                    continue;
+                    sendAnimationStateTrigger(otherPlayer, player, triggerId, type);
                 }
-
-                PacketBuffer newBuf = Network.createBuffer();
-
-                newBuf.writeInt(player.getEntityId());
-                newBuf.writeString(triggerId);
-                newBuf.writeInt(type);
-
-                Network.sendToPlayer(otherPlayer, CLIENT_ANIMATION_STATE_TRIGGER, newBuf);
             }
         });
     }
@@ -896,6 +889,30 @@ public class ServerNetwork
         buf.writeInt(slot);
 
         Network.sendToPlayer(player, CLIENT_SELECTED_SLOT, buf);
+    }
+
+    public static void sendMorphState(EntityPlayerMP player, String state)
+    {
+        sendAnimationStateTrigger(player, player, state, STATE_TRIGGER_MORPH);
+
+        for (EntityPlayerMP otherPlayer : Network.tracking(player))
+        {
+            if (otherPlayer != player)
+            {
+                sendAnimationStateTrigger(otherPlayer, player, state, STATE_TRIGGER_MORPH);
+            }
+        }
+    }
+
+    private static void sendAnimationStateTrigger(EntityPlayerMP receiver, Entity entity, String trigger, int type)
+    {
+        PacketBuffer buf = Network.createBuffer();
+
+        buf.writeInt(entity.getEntityId());
+        buf.writeString(trigger);
+        buf.writeInt(type);
+
+        Network.sendToPlayer(receiver, CLIENT_ANIMATION_STATE_TRIGGER, buf);
     }
 
     public static void sendModelBlockState(EntityPlayerMP player, BlockPos pos, String trigger)

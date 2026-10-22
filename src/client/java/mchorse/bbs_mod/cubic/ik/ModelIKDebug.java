@@ -3,6 +3,7 @@ package mchorse.bbs_mod.cubic.ik;
 import mchorse.bbs_mod.client.BBSShaders;
 
 import mchorse.bbs_mod.graphics.RenderSystem;
+import mchorse.bbs_mod.BBSSettings;
 import mchorse.bbs_mod.cubic.IModel;
 import mchorse.bbs_mod.cubic.model.bobj.BOBJModel;
 import mchorse.bbs_mod.cubic.render.CubicRenderer.PivotFrame;
@@ -32,7 +33,6 @@ import java.util.Set;
 
 public final class ModelIKDebug
 {
-    static final float[] GOAL = DebugOverlay.rgb(0xffffff);
     private static final float[] POLE = DebugOverlay.rgb(0xff8c26);
 
     /* Sizes are fractions of the rig's mean rest bone length (DebugOverlay.modelUnit). The
@@ -41,7 +41,6 @@ public final class ModelIKDebug
     private static final float DASH = 0.12F;
     private static final float GOAL_RADIUS = 0.15F;
     private static final float POLE_RADIUS = 0.05F;
-    private static final float OPACITY = 0.5F;
 
     public static boolean enabled;
 
@@ -86,7 +85,7 @@ public final class ModelIKDebug
 
         for (ModelIKCache.CompiledChain chain : compiled.chains())
         {
-            drawChain(stack, frames, chain, selectedTip, unit);
+            drawChain(stack, frames, chain, DebugOverlay.rgb(compiled.color(chain.tip())), selectedTip, unit);
         }
 
         if (!controllers.isEmpty())
@@ -101,7 +100,7 @@ public final class ModelIKDebug
 
                 if (point != null)
                 {
-                    DebugOverlay.marker(builder, stack, DebugOverlay.Shape.DIAMOND, point, unit * GOAL_RADIUS, GOAL, OPACITY);
+                    DebugOverlay.marker(builder, stack, DebugOverlay.Shape.DIAMOND, point, goalRadius(unit), DebugOverlay.rgb(compiled.color(controller)), BBSSettings.ikHandleOpacity.get());
                 }
             }
 
@@ -159,7 +158,7 @@ public final class ModelIKDebug
 
             if (goal != null)
             {
-                pickMarker(builder, stack, stencilMap, form, DebugOverlay.Shape.DIAMOND, goal, unit * GOAL_RADIUS, chain.target());
+                pickMarker(builder, stack, stencilMap, form, DebugOverlay.Shape.DIAMOND, goal, goalRadius(unit), chain.target());
             }
 
             if (!chain.poleTarget().isEmpty())
@@ -168,7 +167,7 @@ public final class ModelIKDebug
 
                 if (pole != null)
                 {
-                    pickMarker(builder, stack, stencilMap, form, DebugOverlay.Shape.CUBE, pole, unit * POLE_RADIUS, chain.poleTarget());
+                    pickMarker(builder, stack, stencilMap, form, DebugOverlay.Shape.CUBE, pole, poleRadius(unit), chain.poleTarget());
                 }
             }
         }
@@ -179,7 +178,7 @@ public final class ModelIKDebug
 
             if (point != null)
             {
-                pickMarker(builder, stack, stencilMap, form, DebugOverlay.Shape.DIAMOND, point, unit * GOAL_RADIUS, controller);
+                pickMarker(builder, stack, stencilMap, form, DebugOverlay.Shape.DIAMOND, point, goalRadius(unit), controller);
             }
         }
 
@@ -189,6 +188,16 @@ public final class ModelIKDebug
 
         RenderSystem.enableCull();
         RenderSystem.enableDepthTest();
+    }
+
+    private static float goalRadius(float unit)
+    {
+        return unit * GOAL_RADIUS * BBSSettings.ikHandleSize.get();
+    }
+
+    private static float poleRadius(float unit)
+    {
+        return unit * POLE_RADIUS * BBSSettings.ikHandleSize.get();
     }
 
     /** Controller bones that no chain already draws as its goal or pole handle. */
@@ -236,7 +245,7 @@ public final class ModelIKDebug
         stencilMap.addPicking(form, bone);
     }
 
-    private static void drawChain(MatrixStack stack, Map<String, PivotFrame> frames, ModelIKCache.CompiledChain chain, String selectedTip, float unit)
+    private static void drawChain(MatrixStack stack, Map<String, PivotFrame> frames, ModelIKCache.CompiledChain chain, float[] goalColor, String selectedTip, float unit)
     {
         List<String> ids = chain.chainRootToEffector();
         int n = ids.size();
@@ -270,7 +279,7 @@ public final class ModelIKDebug
         Vector3f pole = chain.poleTarget().isEmpty() ? null : position(frames, chain.poleTarget());
 
         boolean sel = selectedTip == null || selectedTip.isEmpty() || chain.tip().equals(selectedTip);
-        float a = (sel ? 1F : 0.4F) * OPACITY;
+        float a = (sel ? 1F : 0.4F) * BBSSettings.ikHandleOpacity.get();
         float thickness = unit * LINE_THICKNESS;
         float dash = unit * DASH;
 
@@ -279,18 +288,18 @@ public final class ModelIKDebug
 
         builder.begin(VertexFormat.DrawMode.TRIANGLES, VertexFormats.POSITION_COLOR);
 
-        DebugOverlay.segment(builder, matrix, thickness, true, dash, pts.get(n - 1), target, GOAL, 0.4F * a);
+        DebugOverlay.segment(builder, matrix, thickness, true, dash, pts.get(n - 1), target, goalColor, 0.4F * a);
 
         if (pole != null)
         {
             DebugOverlay.segment(builder, matrix, thickness, true, dash, pts.get(1), pole, POLE, 0.4F * a);
         }
 
-        DebugOverlay.marker(builder, stack, DebugOverlay.Shape.DIAMOND, target, unit * GOAL_RADIUS, GOAL, a);
+        DebugOverlay.marker(builder, stack, DebugOverlay.Shape.DIAMOND, target, goalRadius(unit), goalColor, a);
 
         if (pole != null)
         {
-            DebugOverlay.marker(builder, stack, DebugOverlay.Shape.CUBE, pole, unit * POLE_RADIUS, POLE, a);
+            DebugOverlay.marker(builder, stack, DebugOverlay.Shape.CUBE, pole, poleRadius(unit), POLE, a);
         }
 
         Draw.drawBuffer(builder);

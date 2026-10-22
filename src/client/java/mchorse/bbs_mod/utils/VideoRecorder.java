@@ -27,7 +27,6 @@ import java.nio.channels.Channels;
 import java.nio.channels.WritableByteChannel;
 import java.nio.file.Path;
 import java.util.ArrayList;
-import java.util.Arrays;
 import java.util.List;
 import java.util.concurrent.TimeUnit;
 
@@ -97,22 +96,33 @@ public class VideoRecorder
                 filters.append(",tblend=all_mode=average,framestep=2");
             }
 
-            params = params.replace("%WIDTH%", String.valueOf(width));
-            params = params.replace("%HEIGHT%", String.valueOf(height));
-            params = params.replace("%FPS%", String.valueOf(frameRate));
-            params = params.replace("%NAME%", movieName);
-            params = params.replace("%FILTERS%", filters.toString());
-
-            if (audioFile != null)
-            {
-                params = params.replace("%AUDIO_TRACK%", "\"" + audioFile.getAbsolutePath() + "\"");
-            }
-
             List<String> args = new ArrayList<>();
             String encoder = FFMpegUtils.getFFMPEG();
 
             args.add(encoder);
-            args.addAll(Arrays.asList(params.split(" ")));
+
+            /* Placeholders are substituted per argument after splitting, because the process
+             * gets no shell: quotes would reach ffmpeg literally, and paths may contain spaces */
+            for (String arg : params.split(" "))
+            {
+                if (arg.isEmpty())
+                {
+                    continue;
+                }
+
+                arg = arg.replace("%WIDTH%", String.valueOf(width));
+                arg = arg.replace("%HEIGHT%", String.valueOf(height));
+                arg = arg.replace("%FPS%", String.valueOf(frameRate));
+                arg = arg.replace("%NAME%", movieName);
+                arg = arg.replace("%FILTERS%", filters.toString());
+
+                if (audioFile != null)
+                {
+                    arg = arg.replace("%AUDIO_TRACK%", audioFile.getAbsolutePath());
+                }
+
+                args.add(arg);
+            }
 
             System.out.println("Recording video with following arguments: " + args);
 

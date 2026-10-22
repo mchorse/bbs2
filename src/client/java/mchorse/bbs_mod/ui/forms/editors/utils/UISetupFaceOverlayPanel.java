@@ -4,9 +4,8 @@ import mchorse.bbs_mod.BBSModClient;
 import mchorse.bbs_mod.l10n.keys.IKey;
 import mchorse.bbs_mod.ui.UIKeys;
 import mchorse.bbs_mod.ui.framework.elements.buttons.UIButton;
+import mchorse.bbs_mod.ui.framework.elements.context.UISearchListContextMenu;
 import mchorse.bbs_mod.ui.framework.elements.input.UITrackpad;
-import mchorse.bbs_mod.ui.framework.elements.overlay.UIListOverlayPanel;
-import mchorse.bbs_mod.ui.framework.elements.overlay.UIOverlay;
 import mchorse.bbs_mod.ui.framework.elements.overlay.UIOverlayPanel;
 import mchorse.bbs_mod.ui.utils.UI;
 import mchorse.bbs_mod.ui.utils.UIConstants;
@@ -49,17 +48,15 @@ public class UISetupFaceOverlayPanel extends UIOverlayPanel
 
     private void pickModel()
     {
-        UIListOverlayPanel list = new UIListOverlayPanel(UIKeys.FORMS_EDITOR_MODEL_MODELS, (model) ->
+        UISearchListContextMenu<String> menu = UISearchListContextMenu.strings(UIKeys.FORMS_EDITOR_MODEL_MODELS, false, BBSModClient.getModels().getAvailableKeys(), (model) ->
         {
             this.model = model;
             this.eyesRig.label = IKey.constant(model);
         });
 
-        list.addValues(BBSModClient.getModels().getAvailableKeys());
-        list.list.list.sort();
-        list.setValue(this.model);
+        menu.set(this.model);
 
-        UIOverlay.addOverlay(this.getContext(), list);
+        this.getContext().replaceContextMenu(menu);
     }
 
     @Override

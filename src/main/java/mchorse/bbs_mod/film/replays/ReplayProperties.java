@@ -32,7 +32,7 @@ public class ReplayProperties extends ValueGroup
     public static final String GROUP_EXTRA1 = "extra1";
     public static final String GROUP_EXTRA2 = "extra2";
 
-    public static final List<String> CURATED_PROPERTIES = Arrays.asList("x", "y", "z", "pitch", "yaw", "headYaw", "bodyYaw", "sneaking", "sprinting", "swimming", "riding", "flying", "fall_flying", "item_main_hand", "item_off_hand", "item_head", "item_chest", "item_legs", "item_feet", "selected_slot", "stick_lx", "stick_ly", "stick_rx", "stick_ry", "trigger_l", "trigger_r", "extra1_x", "extra1_y", "extra2_x", "extra2_y", "grounded", "damage", "vX", "vY", "vZ");
+    public static final List<String> CURATED_PROPERTIES = Arrays.asList("x", "y", "z", "pitch", "headYaw", "bodyYaw", "sneaking", "sprinting", "swimming", "riding", "flying", "fall_flying", "item_main_hand", "item_off_hand", "item_head", "item_chest", "item_legs", "item_feet", "selected_slot", "stick_lx", "stick_ly", "stick_rx", "stick_ry", "trigger_l", "trigger_r", "extra1_x", "extra1_y", "extra2_x", "extra2_y", "grounded", "damage", "vX", "vY", "vZ");
 
     public final ValueDouble x = new ValueDouble("x", 0D);
     public final ValueDouble y = new ValueDouble("y", 0D);
@@ -42,7 +42,6 @@ public class ReplayProperties extends ValueGroup
     public final ValueDouble vY = new ValueDouble("vY", 0D);
     public final ValueDouble vZ = new ValueDouble("vZ", 0D);
 
-    public final ValueDouble yaw = new ValueDouble("yaw", 0D);
     public final ValueDouble pitch = new ValueDouble("pitch", 0D);
     public final ValueDouble headYaw = new ValueDouble("headYaw", 0D);
     public final ValueDouble bodyYaw = new ValueDouble("bodyYaw", 0D);
@@ -91,7 +90,6 @@ public class ReplayProperties extends ValueGroup
         this.add(this.vX);
         this.add(this.vY);
         this.add(this.vZ);
-        this.add(this.yaw);
         this.add(this.pitch);
         this.add(this.headYaw);
         this.add(this.bodyYaw);
@@ -271,7 +269,6 @@ public class ReplayProperties extends ValueGroup
 
         if (rotation)
         {
-            put(this.yaw, tick, (double) entity.getYaw(), setStatic);
             put(this.pitch, tick, (double) entity.getPitch(), setStatic);
             put(this.headYaw, tick, (double) entity.getHeadYaw(), setStatic);
             put(this.bodyYaw, tick, (double) entity.getBodyYaw(), setStatic);
@@ -374,17 +371,16 @@ public class ReplayProperties extends ValueGroup
 
         if (rotation)
         {
-            Vector2d yyaw = this.evaluatePrev(this.yaw, tick);
             Vector2d ppitch = this.evaluatePrev(this.pitch, tick);
             Vector2d hheadYaw = this.evaluatePrev(this.headYaw, tick);
             Vector2d bbodyYaw = this.evaluatePrev(this.bodyYaw, tick);
 
-            entity.setYaw((float) yyaw.x);
+            entity.setYaw((float) hheadYaw.x);
             entity.setPitch((float) ppitch.x);
             entity.setHeadYaw((float) hheadYaw.x);
             entity.setBodyYaw((float) bbodyYaw.x);
 
-            entity.setPrevYaw((float) yyaw.y);
+            entity.setPrevYaw((float) hheadYaw.y);
             entity.setPrevPitch((float) ppitch.y);
             entity.setPrevHeadYaw((float) hheadYaw.y);
             entity.setPrevBodyYaw((float) bbodyYaw.y);

@@ -14,10 +14,12 @@ import mchorse.bbs_mod.ui.framework.elements.UIElement;
 import mchorse.bbs_mod.ui.framework.elements.UISection;
 import mchorse.bbs_mod.ui.framework.elements.buttons.UIButton;
 import mchorse.bbs_mod.ui.framework.elements.buttons.UIToggle;
+import mchorse.bbs_mod.ui.framework.elements.input.UIColor;
 import mchorse.bbs_mod.ui.framework.elements.input.UITrackpad;
 import mchorse.bbs_mod.ui.utils.UI;
 import mchorse.bbs_mod.ui.utils.UIConstants;
 import mchorse.bbs_mod.ui.utils.presets.UIDataContextMenu;
+import mchorse.bbs_mod.utils.colors.Colors;
 import mchorse.bbs_mod.utils.pose.ModelIKManager;
 
 import java.util.ArrayList;
@@ -32,6 +34,7 @@ public class UIModelIKFormPanel extends UIFormPanel<ModelForm>
     public UIToggle debug;
     public UIToggle boneController;
     public UIToggle enabled;
+    public UIColor color;
     public UIButton target;
     public UITrackpad chainLength;
     public UIToggle pole;
@@ -43,6 +46,7 @@ public class UIModelIKFormPanel extends UIFormPanel<ModelForm>
     public UIToggle depenetrate;
 
     private UISection settings;
+    private UIElement colorFields;
     private UIElement chainFields;
     private UIElement poleFields;
     private UIElement tuningFields;
@@ -64,6 +68,7 @@ public class UIModelIKFormPanel extends UIFormPanel<ModelForm>
         public boolean tipRotation = ModelIKConfig.DEFAULT_TIP_ROTATION;
         public boolean depenetrate = ModelIKConfig.DEFAULT_DEPENETRATE;
         public boolean controller;
+        public int color = ModelIKConfig.DEFAULT_COLOR;
     }
 
     public UIModelIKFormPanel(UIForm editor)
@@ -108,6 +113,17 @@ public class UIModelIKFormPanel extends UIFormPanel<ModelForm>
             IKData data = this.getOrCreateData(this.selectedBone);
             data.enabled = b.getValue();
             this.updateLabels();
+            this.commitChanges();
+        });
+
+        this.color = new UIColor((c) ->
+        {
+            if (this.syncingUI || this.selectedBone.isEmpty())
+            {
+                return;
+            }
+
+            this.getOrCreateData(this.selectedBone).color = c & Colors.RGB;
             this.commitChanges();
         });
 
@@ -234,6 +250,10 @@ public class UIModelIKFormPanel extends UIFormPanel<ModelForm>
         /* The settings below "Enable IK" only mean anything for a bone that has IK switched on, and
          * the pole pair only while the pole is used. They are grouped so those states can drop the
          * whole group out of the layout instead of leaving a stack of dead fields behind. */
+        this.colorFields = UI.column(
+            UI.label(UIKeys.FORMS_EDITORS_MODEL_IK_COLOR).marginTop(UIConstants.SECTION_GAP),
+            this.color
+        );
         this.chainFields = UI.column(
             this.target,
             UI.label(UIKeys.FORMS_EDITORS_MODEL_IK_CHAIN_LENGTH).marginTop(UIConstants.SECTION_GAP),
@@ -269,11 +289,16 @@ public class UIModelIKFormPanel extends UIFormPanel<ModelForm>
      * Rebuild the settings section for the current state, so an inactive group leaves the layout
      * rather than sitting there greyed out. "Enable IK" always stays as the section's anchor.
      */
-    private void updateSettingsFields(boolean active, boolean poleOn)
+    private void updateSettingsFields(boolean active, boolean poleOn, boolean colored)
     {
         this.settings.fields.removeAll();
         this.settings.fields.add(this.boneController);
         this.settings.fields.add(this.enabled);
+
+        if (colored)
+        {
+            this.settings.fields.add(this.colorFields);
+        }
 
         if (active)
         {
@@ -356,6 +381,7 @@ public class UIModelIKFormPanel extends UIFormPanel<ModelForm>
         boolean active = data != null && data.enabled;
         boolean poleOn = data != null && data.pole;
         boolean canEdit = !this.selectedBone.isEmpty() && this.bones.isEnabled() && active;
+        boolean colored = !this.selectedBone.isEmpty() && this.bones.isEnabled() && data != null && (data.enabled || data.controller);
 
         this.syncingUI = true;
 
@@ -370,6 +396,7 @@ public class UIModelIKFormPanel extends UIFormPanel<ModelForm>
             this.weight.setValue(data == null ? ModelIKConfig.DEFAULT_WEIGHT : data.weight);
             this.tipRotation.setValue(data != null && data.tipRotation);
             this.depenetrate.setValue(data != null && data.depenetrate);
+            this.color.setColor(data == null ? ModelIKConfig.DEFAULT_COLOR : data.color);
             this.boneController.setEnabled(this.bones.isEnabled() && !this.selectedBone.isEmpty());
             this.boneController.setValue(data != null && data.controller);
             this.enabled.setEnabled(this.bones.isEnabled() && !this.selectedBone.isEmpty());
@@ -380,7 +407,7 @@ public class UIModelIKFormPanel extends UIFormPanel<ModelForm>
             this.syncingUI = false;
         }
 
-        this.updateSettingsFields(canEdit, poleOn);
+        this.updateSettingsFields(canEdit, poleOn, colored);
     }
 
     private IKData getOrCreateData(String bone)
@@ -449,6 +476,16 @@ public class UIModelIKFormPanel extends UIFormPanel<ModelForm>
                 this.getOrCreateData(controller).controller = true;
             }
         }
+
+        for (Map.Entry<String, Integer> color : config.colors().entrySet())
+        {
+            IKData data = this.ikData.get(color.getKey());
+
+            if (data != null)
+            {
+                data.color = color.getValue();
+            }
+        }
     }
 
     private MapType toPresetData()
@@ -457,6 +494,7 @@ public class UIModelIKFormPanel extends UIFormPanel<ModelForm>
         boolean filterByBones = bones != null && !bones.isEmpty();
         List<ModelIKConfig.Chain> out = new ArrayList<>();
         List<String> controllers = new ArrayList<>();
+        Map<String, Integer> colors = new HashMap<>();
 
         for (Map.Entry<String, IKData> entry : this.ikData.entrySet())
         {
@@ -473,6 +511,11 @@ public class UIModelIKFormPanel extends UIFormPanel<ModelForm>
                 controllers.add(tip);
             }
 
+            if (data.color != ModelIKConfig.DEFAULT_COLOR)
+            {
+                colors.put(tip, data.color);
+            }
+
             if (data.target == null || data.target.isEmpty())
             {
                 continue;
@@ -486,7 +529,7 @@ public class UIModelIKFormPanel extends UIFormPanel<ModelForm>
             out.add(new ModelIKConfig.Chain(tip, data.target, data.chainLength, data.pole, data.poleTarget, data.poleAngle, data.softness, data.weight, data.enabled, data.tipRotation, data.depenetrate));
         }
 
-        return ModelIKIO.toData(new ModelIKConfig(out, controllers));
+        return ModelIKIO.toData(new ModelIKConfig(out, controllers, colors));
     }
 
     private void applyPresetData(MapType map)

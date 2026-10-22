@@ -9,6 +9,7 @@ import mchorse.bbs_mod.data.types.MapType;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
+import java.util.Map;
 import java.util.WeakHashMap;
 
 final class ModelIKCache
@@ -34,17 +35,18 @@ final class ModelIKCache
 
         if (cached != null && cached.model == model)
         {
-            return new Compiled(cached.chains, cached.controllers);
+            return new Compiled(cached.chains, cached.controllers, cached.colors);
         }
 
         ModelIKConfig config = ModelIKIO.fromData(data);
         List<CompiledChain> compiled = compile(model, config);
         List<String> controllers = compileControllers(model, config);
+        Map<String, Integer> colors = config == null || config.colors() == null ? Collections.emptyMap() : config.colors();
 
-        EmbeddedCompiled next = new EmbeddedCompiled(model, compiled, controllers);
+        EmbeddedCompiled next = new EmbeddedCompiled(model, compiled, controllers, colors);
         EMBEDDED.put(data, next);
 
-        return new Compiled(compiled, controllers);
+        return new Compiled(compiled, controllers, colors);
     }
 
     private static List<String> compileControllers(IModel model, ModelIKConfig config)
@@ -183,10 +185,15 @@ final class ModelIKCache
     }
 
     @Desugar
-    public record Compiled(List<CompiledChain> chains, List<String> controllers)
-    {}
+    public record Compiled(List<CompiledChain> chains, List<String> controllers, Map<String, Integer> colors)
+    {
+        public int color(String bone)
+        {
+            return this.colors.getOrDefault(bone, ModelIKConfig.DEFAULT_COLOR);
+        }
+    }
 
     @Desugar
-    private record EmbeddedCompiled(IModel model, List<CompiledChain> chains, List<String> controllers)
+    private record EmbeddedCompiled(IModel model, List<CompiledChain> chains, List<String> controllers, Map<String, Integer> colors)
     {}
 }
