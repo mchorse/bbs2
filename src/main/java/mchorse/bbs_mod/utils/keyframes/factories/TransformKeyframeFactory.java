@@ -16,10 +16,20 @@ public class TransformKeyframeFactory implements IKeyframeFactory<Transform>
 
     static void bezierLerp(Transform target, Keyframe<? extends Transform> a, Keyframe<? extends Transform> b, float x)
     {
+        boolean normalize = Transform.isEulerNormalized();
+
         for (int i = 0; i < Transform.COMPONENTS; i++)
         {
+            float aValue = a.getValue().getComponent(i);
+            float bValue = b.getValue().getComponent(i);
+
+            if (normalize && i >= 6)
+            {
+                bValue = Transform.normalizeEuler(aValue, bValue);
+            }
+
             target.setComponent(i, (float) BezierUtils.get(
-                a.getValue().getComponent(i), b.getValue().getComponent(i),
+                aValue, bValue,
                 a.getTick(), b.getTick(),
                 a.getRx(i), a.getRy(i),
                 b.getLx(i), b.getLy(i),

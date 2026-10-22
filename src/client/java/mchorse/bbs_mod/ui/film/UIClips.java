@@ -546,7 +546,7 @@ public class UIClips extends UIElement
                     this.bakeChannel(clip.x, replay.props.x, 0D);
                     this.bakeChannel(clip.y, replay.props.y, 0D);
                     this.bakeChannel(clip.z, replay.props.z, 0D);
-                    this.bakeChannel(clip.yaw, replay.props.yaw, 180D);
+                    this.bakeChannel(clip.yaw, replay.props.headYaw, 180D);
                     this.bakeChannel(clip.pitch, replay.props.pitch, 0D);
                     clip.fov.set(50D);
 
@@ -590,7 +590,7 @@ public class UIClips extends UIElement
     {
         float length = 0F;
 
-        for (ValueDouble property : new ValueDouble[] {replay.props.x, replay.props.y, replay.props.z, replay.props.yaw, replay.props.pitch})
+        for (ValueDouble property : new ValueDouble[] {replay.props.x, replay.props.y, replay.props.z, replay.props.headYaw, replay.props.pitch})
         {
             if (property.isAnimated())
             {

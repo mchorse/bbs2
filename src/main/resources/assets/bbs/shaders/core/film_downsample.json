@@ -1,0 +1,9 @@
+{
+    "vertex": "film_color",
+    "fragment": "film_downsample",
+    "attributes": ["Position", "UV0"],
+    "samplers": [{ "name": "Sampler0" }],
+    "uniforms": [
+        { "name": "Scale", "type": "int", "count": 1, "values": [1] }
+    ]
+}

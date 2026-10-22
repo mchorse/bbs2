@@ -267,6 +267,7 @@ public class Films
                     if (BBSModClient.getVideoRecorder().isRecording())
                     {
                         BBSModClient.getVideoRecorder().stopRecording();
+                        BBSRendering.setExporting(false);
                         BBSRendering.setCustomSize(false, 0, 0);
                     }
 

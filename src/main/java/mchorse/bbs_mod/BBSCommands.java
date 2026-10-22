@@ -61,6 +61,7 @@ public class BBSCommands
         LiteralArgumentBuilder<CommandSourceStack> bbs = Commands.literal("bbs").requires((source) -> true);
 
         registerMorphCommand(bbs, environment, hasPermissions);
+        registerMorphStateCommand(bbs, environment, hasPermissions);
         registerModelBlockCommand(bbs, environment, hasPermissions);
         registerMorphEntityCommand(bbs, environment, hasPermissions);
         registerFilmsCommand(bbs, environment, hasPermissions);
@@ -99,6 +100,37 @@ public class BBSCommands
             .then(form.executes(BBSCommands::morphCommandMorph)));
 
         bbs.then(morph.requires(hasPermissions));
+    }
+
+    private static void registerMorphStateCommand(LiteralArgumentBuilder<CommandSourceStack> bbs, Commands.CommandSelection environment, Predicate<CommandSourceStack> hasPermissions)
+    {
+        LiteralArgumentBuilder<CommandSourceStack> morphState = Commands.literal("morph_state");
+        RequiredArgumentBuilder<CommandSourceStack, EntitySelector> target = Commands.argument("target", EntityArgument.players());
+        RequiredArgumentBuilder<CommandSourceStack, String> state = Commands.argument("state", StringArgumentType.string());
+
+        state.suggests((ctx, builder) ->
+        {
+            for (ServerPlayer player : EntityArgument.getPlayers(ctx, "target"))
+            {
+                Form form = Morph.getMorph(player).getForm();
+
+                if (form != null)
+                {
+                    for (AnimationState animationState : form.states.getAllTyped())
+                    {
+                        String customId = animationState.customId.get();
+
+                        builder.suggest(customId.trim().isEmpty() ? animationState.id.get() : customId);
+                    }
+                }
+            }
+
+            return builder.buildFuture();
+        });
+
+        morphState.then(target.then(state.executes(BBSCommands::morphStateCommand)));
+
+        bbs.then(morphState.requires(hasPermissions));
     }
 
     private static void registerModelBlockCommand(LiteralArgumentBuilder<CommandSourceStack> bbs, Commands.CommandSelection environment, Predicate<CommandSourceStack> hasPermissions)
@@ -448,6 +480,28 @@ public class BBSCommands
         }
 
         return -1;
+    }
+
+    /**
+     * /bbs morph_state McHorseYT attack - Plays animation state "attack" on McHorseYT's morph
+     */
+    private static int morphStateCommand(CommandContext<CommandSourceStack> source) throws CommandSyntaxException
+    {
+        Collection<ServerPlayer> players = EntityArgument.getPlayers(source, "target");
+        String state = StringArgumentType.getString(source, "state");
+        int count = 0;
+
+        for (ServerPlayer player : players)
+        {
+            if (Morph.getMorph(player).getForm() != null)
+            {
+                ServerNetwork.sendMorphState(player, state);
+
+                count += 1;
+            }
+        }
+
+        return count;
     }
 
     /**

@@ -3,35 +3,41 @@
         "left_leg_end": {
             "pole_target": "pole_left_leg",
             "chain_length": 3,
+            "color": 14182466,
             "enabled": true,
             "target": "controller_left_leg"
         },
         "left_arm_end": {
             "pole_target": "pole_left_arm",
             "chain_length": 3,
+            "color": 4380776,
             "enabled": true,
             "target": "controller_left_arm"
         },
         "right_leg_end": {
             "pole_target": "pole_right_leg",
             "chain_length": 3,
+            "color": 14207554,
             "enabled": true,
             "target": "controller_right_leg"
         },
         "right_arm_end": {
             "pole_target": "pole_right_arm",
             "chain_length": 3,
+            "color": 6871106,
             "enabled": true,
             "target": "controller_right_arm"
         },
         "body_end": {
             "pole_target": "pole_body",
             "chain_length": 2,
+            "color": 11158783,
             "enabled": true,
             "target": "controller_body"
         },
         "anchor_low": {
-            "controller": true
+            "controller": true,
+            "color": 2138106
         }
     },
     "ik_no_bends": {
@@ -39,12 +45,14 @@
             "pole_target": "ik_left_leg_pole",
             "depenetrate": true,
             "chain_length": 2,
+            "color": 14182466,
             "enabled": true,
             "target": "ik_left_leg"
         },
         "left_arm_end": {
             "pole_target": "ik_left_arm_pole",
             "chain_length": 2,
+            "color": 4380776,
             "enabled": true,
             "target": "ik_left_arm"
         },
@@ -52,18 +60,21 @@
             "pole_target": "ik_right_leg_pole",
             "depenetrate": true,
             "chain_length": 2,
+            "color": 14207554,
             "enabled": true,
             "target": "ik_right_leg"
         },
         "right_arm_end": {
             "pole_target": "ik_right_arm_pole",
             "chain_length": 2,
+            "color": 6871106,
             "enabled": true,
             "target": "ik_right_arm"
         },
         "low_body_end": {
             "pole_target": "ik_body_pole",
             "chain_length": 2,
+            "color": 11158783,
             "enabled": true,
             "target": "ik_body"
         },
@@ -76,7 +87,8 @@
             "controller": true
         },
         "hips": {
-            "controller": true
+            "controller": true,
+            "color": 2138106
         }
     }
 }

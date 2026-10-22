@@ -100,7 +100,7 @@ public abstract class ActionClip extends Clip
         Point relative = film == null ? Point.ZERO : film.relativeCoordinates.get();
 
         player.setPos(props.x.evaluateAt(tick) + relative.x, props.y.evaluateAt(tick) + relative.y, props.z.evaluateAt(tick) + relative.z);
-        player.setYRot(props.yaw.evaluateAt(tick).floatValue());
+        player.setYRot(props.headYaw.evaluateAt(tick).floatValue());
         player.setYHeadRot(props.headYaw.evaluateAt(tick).floatValue());
         player.setYBodyRot(props.bodyYaw.evaluateAt(tick).floatValue());
         player.setXRot(props.pitch.evaluateAt(tick).floatValue());

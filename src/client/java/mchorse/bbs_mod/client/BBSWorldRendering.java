@@ -90,6 +90,7 @@ public final class BBSWorldRendering
     {
         PROJECTION.set(projection);
         DepthPicker.INSTANCE.snapshotProjection(PROJECTION);
+        BBSRendering.captureProjection(projection);
     }
 
     public static void begin(CameraRenderState camera)

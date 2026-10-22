@@ -214,11 +214,13 @@ public class UIFilmPreview extends UIElement
                 ScreenshotRecorder recorder = BBSModClient.getScreenshotRecorder();
                 File output = Window.isAltPressed() ? null : recorder.getScreenshotFile();
 
+                BBSRendering.setExporting(true);
                 UIFilmPanel.applyExportSizeToBBS();
                 BBSRendering.scheduleAfterNextExportFrame(() ->
                 {
                     Texture texture = BBSRendering.getTexture();
                     recorder.takeScreenshot(output, texture);
+                    BBSRendering.setExporting(false);
                     this.panel.restorePreviewSize();
 
                     UIBaseMenu currentMenu = UIScreen.getCurrentMenu();

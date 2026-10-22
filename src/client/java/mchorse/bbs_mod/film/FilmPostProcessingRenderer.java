@@ -10,6 +10,7 @@ import com.mojang.blaze3d.vertex.MeshData;
 import com.mojang.renderpearl.api.GpuFormat;
 import com.mojang.renderpearl.api.commands.CommandEncoder;
 import com.mojang.renderpearl.api.commands.RenderPass;
+import com.mojang.renderpearl.api.pipeline.ColorTargetState;
 import com.mojang.renderpearl.api.pipeline.PrimitiveTopology;
 import com.mojang.renderpearl.api.textures.FilterMode;
 import com.mojang.renderpearl.api.textures.GpuSampler;
@@ -18,6 +19,8 @@ import com.mojang.renderpearl.util.TextureViewAndSampler;
 import mchorse.bbs_mod.camera.clips.misc.FilterClip.FilterPass;
 import mchorse.bbs_mod.graphics.shader.BBSMesh;
 import mchorse.bbs_mod.graphics.shader.BBSShader;
+import org.joml.Vector4f;
+import org.joml.Vector4fc;
 
 import java.util.List;
 import java.util.Map;
@@ -28,7 +31,7 @@ public class FilmPostProcessingRenderer implements AutoCloseable
     private RenderTarget first;
     private RenderTarget second;
 
-    public void render(List<FilterPass> filters, RenderTarget target, BBSShader shader)
+    public void render(List<FilterPass> filters, RenderTarget target, BBSShader shader, float tanHalfFov)
     {
         if (filters.isEmpty() || target.width <= 0 || target.height <= 0)
         {
@@ -46,7 +49,8 @@ public class FilmPostProcessingRenderer implements AutoCloseable
             shader.getUniform("FilterType").set(filter.type());
             shader.getUniform("Parameters").set(filter.first(), filter.second(), filter.third());
             shader.getUniform("Strength").set(filter.strength());
-            this.draw(encoder, shader, source, destination);
+            shader.getUniform("TanHalfFov").set(tanHalfFov);
+            this.draw(encoder, shader, source, destination.getColorTextureView(), ColorTargetState.WRITE_ALL, Optional.empty());
 
             source = destination.getColorTextureView();
             destination = destination == this.first ? this.second : this.first;
@@ -54,7 +58,16 @@ public class FilmPostProcessingRenderer implements AutoCloseable
 
         shader.getUniform("FilterType").set(-1);
         shader.getUniform("Strength").set(0F);
-        this.draw(encoder, shader, source, target);
+        this.draw(encoder, shader, source, target.getColorTextureView(), ColorTargetState.WRITE_ALL, Optional.empty());
+    }
+
+    /**
+     * Box-filters a supersampled frame in linear light. The destination stays opaque, same as with blitOpaque()
+     */
+    public void downsample(GpuTextureView source, GpuTextureView destination, int scale, BBSShader shader)
+    {
+        shader.getUniform("Scale").set(scale);
+        this.draw(RenderSystem.getDevice().createCommandEncoder(), shader, source, destination, ColorTargetState.WRITE_COLOR, Optional.of(new Vector4f(0F, 0F, 0F, 1F)));
     }
 
     private void resize(int width, int height)
@@ -79,10 +92,10 @@ public class FilmPostProcessingRenderer implements AutoCloseable
         }
     }
 
-    private void draw(CommandEncoder encoder, BBSShader shader, GpuTextureView source, RenderTarget target)
+    private void draw(CommandEncoder encoder, BBSShader shader, GpuTextureView source, GpuTextureView destination, int colorMask, Optional<Vector4fc> clearColor)
     {
-        GpuSampler sampler = RenderSystem.getSamplerCache().getClampToEdge(FilterMode.NEAREST);
-        BBSShader.DrawState state = new BBSShader.DrawState(PrimitiveTopology.QUADS, false, Optional.empty(), Optional.empty(), target.getColorTexture().getFormat(), 15);
+        GpuSampler sampler = RenderSystem.getSamplerCache().getClampToEdge(FilterMode.LINEAR);
+        BBSShader.DrawState state = new BBSShader.DrawState(PrimitiveTopology.QUADS, false, Optional.empty(), Optional.empty(), destination.texture().getFormat(), colorMask);
         BBSMesh.Prepared prepared;
 
         try (ByteBufferBuilder memory = new ByteBufferBuilder(80))
@@ -100,7 +113,7 @@ public class FilmPostProcessingRenderer implements AutoCloseable
             }
         }
 
-        try (RenderPass pass = encoder.createRenderPass(() -> "BBS film filter", target.getColorTextureView(), Optional.empty()))
+        try (RenderPass pass = encoder.createRenderPass(() -> "BBS film filter", destination, clearColor))
         {
             prepared.render(pass);
         }

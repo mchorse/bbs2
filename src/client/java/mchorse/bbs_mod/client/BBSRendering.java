@@ -57,6 +57,7 @@ import net.fabricmc.loader.api.FabricLoader;
 import net.irisshaders.iris.uniforms.custom.cached.CachedUniform;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
+import org.joml.Matrix4fc;
 import java.io.File;
 import java.util.Collections;
 import java.util.HashSet;
@@ -81,6 +82,7 @@ public class BBSRendering
     public static int lastAction;
 
     private static boolean customSize;
+    private static boolean exporting;
     private static boolean iris;
     private static boolean sodium;
     private static boolean optifine;
@@ -102,6 +104,7 @@ public class BBSRendering
     private static int windowWidth;
     private static int windowHeight;
     private static long frameIndex;
+    private static float tanHalfFov = 0.7002075F;
 
     public static int getMotionBlur()
     {
@@ -140,6 +143,34 @@ public class BBSRendering
     public static int getVideoHeight()
     {
         return height == 0 ? BBSSettings.videoHeight.get() : height;
+    }
+
+    public static void setExporting(boolean exporting)
+    {
+        BBSRendering.exporting = exporting;
+    }
+
+    public static int getRenderScale()
+    {
+        if (!exporting || !customSize)
+        {
+            return 1;
+        }
+
+        int largest = Math.max(getVideoWidth(), getVideoHeight());
+        int limit = Math.max(1, RenderSystem.getDevice().getDeviceInfo().limits().maxTextureSize() / Math.max(1, largest));
+
+        return MathUtils.clamp(BBSSettings.videoRenderScale.get(), 1, limit);
+    }
+
+    public static int getRenderWidth()
+    {
+        return getVideoWidth() * getRenderScale();
+    }
+
+    public static int getRenderHeight()
+    {
+        return getVideoHeight() * getRenderScale();
     }
 
     public static int getVideoFrameRate()
@@ -262,8 +293,8 @@ public class BBSRendering
         Window window = Minecraft.getInstance().getWindow();
 
         frameCustom = customSize;
-        frameWidth = frameCustom ? getVideoWidth() : window.getWidth();
-        frameHeight = frameCustom ? getVideoHeight() : window.getHeight();
+        frameWidth = frameCustom ? getRenderWidth() : window.getWidth();
+        frameHeight = frameCustom ? getRenderHeight() : window.getHeight();
         filters = List.of();
         overlays = List.of();
         BBSHudRendering.reset();
@@ -378,6 +409,19 @@ public class BBSRendering
         renderingWorld = true;
     }
 
+    /**
+     * The projection matrix carries the camera roll, so the vertical scale is the length of the Y row, not m11
+     */
+    public static void captureProjection(Matrix4fc projection)
+    {
+        float scale = (float) Math.sqrt(projection.m01() * projection.m01() + projection.m11() * projection.m11());
+
+        if (Float.isFinite(scale) && scale > 0F)
+        {
+            tanHalfFov = 1F / scale;
+        }
+    }
+
     public static void onWorldRenderEnd()
     {
         renderingWorld = false;
@@ -431,14 +475,22 @@ public class BBSRendering
         Minecraft mc = Minecraft.getInstance();
         RenderTarget target = mc.gameRenderer.mainRenderTarget();
 
-        POST_PROCESSING.render(filters, target, BBSShaders.getFilmColorProgram());
+        POST_PROCESSING.render(filters, target, BBSShaders.getFilmColorProgram(), tanHalfFov);
         BBSRenderContext.render(overlays, RenderSystem.getDevice().createCommandEncoder(), target.getColorTextureView(), target.getDepthTextureView());
         BBSHudRendering.render();
 
         Texture capture = getTexture();
+        int scale = getRenderScale();
 
-        /* Sky passes use alpha for brightness, not transparency of the completed world. */
-        Framebuffer.blitOpaque(target.getColorTextureView(), capture.getTextureView(), FilterMode.LINEAR);
+        if (scale > 1 && target.width == capture.width * scale && target.height == capture.height * scale)
+        {
+            POST_PROCESSING.downsample(target.getColorTextureView(), capture.getTextureView(), scale, BBSShaders.getFilmDownsampleProgram());
+        }
+        else
+        {
+            /* Sky passes use alpha for brightness, not transparency of the completed world. */
+            Framebuffer.blitOpaque(target.getColorTextureView(), capture.getTextureView(), FilterMode.LINEAR);
+        }
 
         if (BBSModClient.getVideoRecorder().isRecording() && canRender)
         {

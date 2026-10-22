@@ -104,7 +104,7 @@ public class UIFilmController extends UIElement
         {
             this.toggleOrbitAttachment();
             UIUtils.playClick();
-        }).strict().active(() -> this.getPovMode() == CAMERA_MODE_ORBIT).category(category);
+        }).strict().active(() -> this.getPovMode() == CAMERA_MODE_ORBIT && !Gizmo.INSTANCE.isEditing()).category(category);
         this.keys().register(Keys.FILM_CONTROLLER_MOVE_REPLAY_TO_CURSOR, () ->
         {
             Area area = this.panel.preview.getViewport();

@@ -39,6 +39,7 @@ import net.minecraft.resources.Identifier;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EquipmentSlot;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.player.Player;
@@ -567,18 +568,10 @@ public class ServerNetwork
         {
             for (ServerPlayer otherPlayer : PlayerLookup.tracking(player))
             {
-                if (otherPlayer == player)
+                if (otherPlayer != player)
                 {
-                    continue;
+                    sendAnimationStateTrigger(otherPlayer, player, triggerId, type);
                 }
-
-                FriendlyByteBuf newBuf = FriendlyByteBufs.create();
-
-                newBuf.writeInt(player.getId());
-                newBuf.writeUtf(triggerId);
-                newBuf.writeInt(type);
-
-                ServerPlayNetworking.send(otherPlayer, BBSPayload.take(CLIENT_ANIMATION_STATE_TRIGGER, newBuf));
             }
         });
     }
@@ -922,6 +915,30 @@ public class ServerNetwork
         buf.writeInt(slot);
 
         ServerPlayNetworking.send(player, BBSPayload.take(CLIENT_SELECTED_SLOT, buf));
+    }
+
+    public static void sendMorphState(ServerPlayer player, String state)
+    {
+        sendAnimationStateTrigger(player, player, state, STATE_TRIGGER_MORPH);
+
+        for (ServerPlayer otherPlayer : PlayerLookup.tracking(player))
+        {
+            if (otherPlayer != player)
+            {
+                sendAnimationStateTrigger(otherPlayer, player, state, STATE_TRIGGER_MORPH);
+            }
+        }
+    }
+
+    private static void sendAnimationStateTrigger(ServerPlayer receiver, Entity entity, String trigger, int type)
+    {
+        FriendlyByteBuf buf = FriendlyByteBufs.create();
+
+        buf.writeInt(entity.getId());
+        buf.writeUtf(trigger);
+        buf.writeInt(type);
+
+        ServerPlayNetworking.send(receiver, BBSPayload.take(CLIENT_ANIMATION_STATE_TRIGGER, buf));
     }
 
     public static void sendModelBlockState(ServerPlayer player, BlockPos pos, String trigger)
