@@ -566,13 +566,6 @@ public abstract class BaseFilmController
         return matrix;
     }
 
-    public static Matrix4f getGizmoBoneCompositeMatrix(IntObjectMap<IEntity> entities, IEntity entity, Replay replay, double cameraX, double cameraY, double cameraZ, float transition, String bonePath, boolean useBoneMatrix)
-    {
-        Matrix4f matrix = getBoneCompositeMatrix(entities, entity, replay, cameraX, cameraY, cameraZ, transition, bonePath, useBoneMatrix);
-
-        return matrix == null ? null : MatrixStackUtils.stripScale(matrix);
-    }
-
     public static Matrix4f getBoneCompositeMatrix(IntObjectMap<IEntity> entities, IEntity entity, Replay replay, double cameraX, double cameraY, double cameraZ, float transition, String bonePath, boolean useBoneMatrix)
     {
         if (entity == null || entity.getForm() == null || bonePath == null)

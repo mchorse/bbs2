@@ -13,6 +13,7 @@ import mchorse.bbs_mod.ui.UIKeys;
 import mchorse.bbs_mod.ui.forms.editors.IFormEditorHost;
 import mchorse.bbs_mod.ui.forms.editors.panels.UIFormPanel;
 import mchorse.bbs_mod.ui.forms.editors.panels.UIGeneralFormPanel;
+import mchorse.bbs_mod.ui.forms.editors.panels.widgets.UIModelPoseEditor;
 import mchorse.bbs_mod.ui.framework.UIContext;
 import mchorse.bbs_mod.ui.framework.elements.UIPanelBase;
 import mchorse.bbs_mod.ui.framework.elements.input.UIPropTransform;
@@ -22,6 +23,7 @@ import mchorse.bbs_mod.ui.utils.icons.Icons;
 import mchorse.bbs_mod.utils.CollectionUtils;
 import mchorse.bbs_mod.utils.Direction;
 import mchorse.bbs_mod.utils.MathUtils;
+import mchorse.bbs_mod.utils.StringUtils;
 import mchorse.bbs_mod.utils.joml.Matrices;
 import org.joml.Matrix4f;
 import org.joml.Vector3f;
@@ -90,6 +92,25 @@ public abstract class UIForm <T extends Form> extends UIPanelBase<UIFormPanel<T>
     public Matrix4f getOriginMatrix(float transition)
     {
         return this.getOrigin(transition, FormUtils.getPath(this.form), TransformSpace.LOCAL);
+    }
+
+    public Matrix4f getBoneMatrix(String path, float transition)
+    {
+        return this.getOrigin(transition, path, TransformSpace.LOCAL);
+    }
+
+    /**
+     * Let the pose editor sample any of this form's bones in the host's viewport, which the
+     * median pivot needs for multi-bone edits.
+     */
+    protected void bindBoneSampler(UIModelPoseEditor poseEditor)
+    {
+        poseEditor.boneSampler = (bone, live) ->
+        {
+            IFormEditorHost host = this.editor;
+
+            return host == null ? null : host.getBoneSampler(StringUtils.combinePaths(FormUtils.getPath(this.form), bone), poseEditor.getBoneProperty(bone), live);
+        };
     }
 
     /**

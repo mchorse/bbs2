@@ -321,11 +321,6 @@ public class UIGizmoTransformEditor extends UIElement implements GizmoContext
         return this.transform;
     }
 
-    protected Transform getEditedTransform()
-    {
-        return this.transform;
-    }
-
     public boolean isEditing()
     {
         return this.session.editing;

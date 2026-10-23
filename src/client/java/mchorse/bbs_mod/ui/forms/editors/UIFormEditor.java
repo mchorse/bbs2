@@ -1071,6 +1071,29 @@ public class UIFormEditor extends UIElement implements IUIFormList, ICursor, IFo
     }
 
     @Override
+    public Supplier<Matrix4f> getBoneSampler(String path, BaseKeyframeFactoryValue<?> property, Object live)
+    {
+        UIForm<?> editor = this.editor;
+
+        if (editor == null)
+        {
+            return null;
+        }
+
+        IFormFieldBinding binding = this.getFieldBinding();
+
+        if (this.statesEditor.isVisible() && property != null && binding != null && binding.isAnimated(property))
+        {
+            pointRuntimeAt(property, live);
+        }
+
+        UIContext context = this.getContext();
+        float transition = context == null ? 0F : context.getTransition();
+
+        return () -> new Matrix4f(editor.getBoneMatrix(path, transition));
+    }
+
+    @Override
     public int getCursor()
     {
         return this.cursor;

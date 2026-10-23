@@ -21,6 +21,7 @@ import mchorse.bbs_mod.ui.forms.editors.panels.UIFormPanel;
 import mchorse.bbs_mod.ui.framework.elements.input.keyframes.UIKeyframeSheet;
 import mchorse.bbs_mod.ui.utils.GizmoDrag;
 import mchorse.bbs_mod.ui.utils.TransformSpace;
+import mchorse.bbs_mod.utils.MatrixStackUtils;
 import mchorse.bbs_mod.utils.Pair;
 import org.joml.Matrix4f;
 import org.joml.Vector3f;
@@ -321,31 +322,8 @@ public class UIFilmFormEditor implements IFormEditorHost
         }
 
         BaseKeyframeFactoryValue<?> gizmoProperty = general ? this.editor.form.transform : this.editor.getGizmoProperty();
-
-        /* Each sample pins the live offset onto the rest of the composite
-         * (static pose, base animation, other layers). Pointing runtime at the
-         * offset itself would drop that composite. */
-        Supplier<Matrix4f> matrixSampler = () ->
-        {
-            if (gizmoProperty != null)
-            {
-                this.pinRuntime(gizmoProperty, transform.getTransform());
-            }
-
-            Matrix4f m = BaseFilmController.getGizmoBoneCompositeMatrix(
-                this.filmPanel.getController().getEntities(),
-                entity,
-                replay,
-                camera.position.x,
-                camera.position.y,
-                camera.position.z,
-                transition,
-                bonePath,
-                true
-            );
-
-            return m == null ? new Matrix4f() : m;
-        };
+        Supplier<Matrix4f> boneSampler = this.createBoneSampler(replay, entity, camera, transition, bonePath, gizmoProperty, transform.getTransform());
+        Supplier<Matrix4f> matrixSampler = () -> MatrixStackUtils.stripScale(boneSampler.get());
 
         drag.setRotateAxes(GizmoDrag.computeRotateAxes(transform.getTransform(), matrixSampler));
         drag.setJacobian(GizmoDrag.computeTranslateJacobian(
@@ -359,6 +337,26 @@ public class UIFilmFormEditor implements IFormEditorHost
         }
 
         return drag;
+    }
+
+    /**
+     * Each sample pins the live value onto the rest of the composite (static pose, base
+     * animation, other layers). Pointing runtime at the live value itself would drop that
+     * composite.
+     */
+    private Supplier<Matrix4f> createBoneSampler(Replay replay, IEntity entity, Camera camera, float transition, String bonePath, BaseKeyframeFactoryValue<?> property, Object live)
+    {
+        return () ->
+        {
+            if (property != null)
+            {
+                this.pinRuntime(property, live);
+            }
+
+            Matrix4f m = BaseFilmController.getBoneCompositeMatrix(this.filmPanel.getController().getEntities(), entity, replay, camera.position.x, camera.position.y, camera.position.z, transition, bonePath, true);
+
+            return m == null ? new Matrix4f() : m;
+        };
     }
 
     @SuppressWarnings({"unchecked", "rawtypes"})
@@ -398,6 +396,20 @@ public class UIFilmFormEditor implements IFormEditorHost
     public float getSamplingTick()
     {
         return this.getApplyTick();
+    }
+
+    @Override
+    public Supplier<Matrix4f> getBoneSampler(String path, BaseKeyframeFactoryValue<?> property, Object live)
+    {
+        Replay replay = this.filmPanel.getEditorState().getReplay();
+        IEntity entity = this.getTargetEntity();
+
+        if (replay == null || entity == null)
+        {
+            return null;
+        }
+
+        return this.createBoneSampler(replay, entity, this.filmPanel.getCamera(), this.getTransition(), path, property, live);
     }
 
     private float getApplyTick()
