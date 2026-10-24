@@ -1,5 +1,6 @@
 package mchorse.bbs_mod.cubic.render;
 
+import mchorse.bbs_mod.client.BBSRendering;
 import mchorse.bbs_mod.cubic.data.model.Model;
 import mchorse.bbs_mod.cubic.data.model.ModelCube;
 import mchorse.bbs_mod.cubic.data.model.ModelData;
@@ -7,13 +8,13 @@ import mchorse.bbs_mod.cubic.data.model.ModelGroup;
 import mchorse.bbs_mod.cubic.data.model.ModelMesh;
 import mchorse.bbs_mod.cubic.data.model.ModelQuad;
 import mchorse.bbs_mod.cubic.data.model.ModelVertex;
+import mchorse.bbs_mod.graphics.LightmapTextureManager;
+import mchorse.bbs_mod.graphics.MatrixStack;
+import mchorse.bbs_mod.graphics.vertex.BufferBuilder;
 import mchorse.bbs_mod.obj.shapes.ShapeKeys;
 import mchorse.bbs_mod.ui.framework.elements.utils.StencilMap;
 import mchorse.bbs_mod.utils.MathUtils;
 import mchorse.bbs_mod.utils.interps.Lerps;
-import mchorse.bbs_mod.graphics.vertex.BufferBuilder;
-import mchorse.bbs_mod.graphics.LightmapTextureManager;
-import mchorse.bbs_mod.graphics.MatrixStack;
 import org.joml.Matrix3f;
 import org.joml.Matrix4f;
 import org.joml.Vector2f;
@@ -50,6 +51,9 @@ public class CubicCubeRenderer implements ICubicRenderer
     /* Temporary variables to avoid allocating and GC vectors */
     protected Vector3f normal = new Vector3f();
     protected Vector4f vertex = new Vector4f();
+
+    private Matrix3f positionNormal = new Matrix3f();
+    private boolean normalizeNormals;
 
     private ModelVertex modelVertex = new ModelVertex();
     private ShapeKeys shapeKeys;
@@ -137,10 +141,12 @@ public class CubicCubeRenderer implements ICubicRenderer
         rotate(stack, cube.rotate);
         moveBackFromPivot(stack, cube.pivot);
 
+        Matrix3f normalMatrix = this.getNormalMatrix(stack);
+
         for (ModelQuad quad : cube.quads)
         {
             this.normal.set(quad.normal.x, quad.normal.y, quad.normal.z);
-            stack.peek().getNormalMatrix().transform(this.normal);
+            this.transformNormal(normalMatrix, this.normal);
 
             if (quad.vertices.size() == 4)
             {
@@ -163,6 +169,7 @@ public class CubicCubeRenderer implements ICubicRenderer
         rotate(stack, mesh.rotate);
         moveBackFromPivot(stack, mesh.origin);
 
+        Matrix3f normalMatrix = this.getNormalMatrix(stack);
         ModelData baseData = mesh.baseData;
 
         for (int i = 0, c = baseData.vertices.size() / 3; i < c; i++)
@@ -204,22 +211,48 @@ public class CubicCubeRenderer implements ICubicRenderer
 
             /* Write vertices */
             this.normal.set(n1.x, n1.y, n1.z);
-            stack.peek().getNormalMatrix().transform(this.normal);
+            this.transformNormal(normalMatrix, this.normal);
             this.modelVertex.set(v1, u1, model);
             this.writeVertex(builder, stack, group, this.modelVertex, this.normal);
 
             this.normal.set(n2.x, n2.y, n2.z);
-            stack.peek().getNormalMatrix().transform(this.normal);
+            this.transformNormal(normalMatrix, this.normal);
             this.modelVertex.set(v2, u2, model);
             this.writeVertex(builder, stack, group, this.modelVertex, this.normal);
 
             this.normal.set(n3.x, n3.y, n3.z);
-            stack.peek().getNormalMatrix().transform(this.normal);
+            this.transformNormal(normalMatrix, this.normal);
             this.modelVertex.set(v3, u3, model);
             this.writeVertex(builder, stack, group, this.modelVertex, this.normal);
         }
 
         stack.pop();
+    }
+
+    /**
+     * Vertex normals must share the space of the baked positions under a shader pack, because its
+     * programs transform both with the model view matrix (in films the camera rotation lives in the
+     * stack's position matrix, while its normal matrix stays in world space for BBS's own shading).
+     * Those normals get normalized, because vertex normals are packed as bytes, and the normal matrix
+     * of a scaled position matrix overflows them into a random direction
+     */
+    private Matrix3f getNormalMatrix(MatrixStack stack)
+    {
+        this.normalizeNormals = BBSRendering.isWorldShadersEnabled();
+
+        return this.normalizeNormals
+            ? stack.peek().getPositionMatrix().normal(this.positionNormal)
+            : stack.peek().getNormalMatrix();
+    }
+
+    private void transformNormal(Matrix3f normalMatrix, Vector3f normal)
+    {
+        normalMatrix.transform(normal);
+
+        if (this.normalizeNormals && normal.lengthSquared() > 0F)
+        {
+            normal.normalize();
+        }
     }
 
     private void relativeShift(Vector3f temp, Vector3f initial, Vector3f current, float x)
