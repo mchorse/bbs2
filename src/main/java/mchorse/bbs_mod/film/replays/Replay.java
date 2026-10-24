@@ -190,8 +190,15 @@ public class Replay extends ValueGroup
             return;
         }
 
-        tick = this.getTick(tick);
+        this.applyAnimationAt(form, this.getTick(tick));
+    }
 
+    /**
+     * Apply the animation at a replay tick (already looped), whether or not the replay is
+     * visible at that time.
+     */
+    public void applyAnimationAt(Form form, float tick)
+    {
         for (BaseKeyframeFactoryValue<?> property : this.getDisplayProperties())
         {
             AnimationEvaluator.evaluate(property, tick);

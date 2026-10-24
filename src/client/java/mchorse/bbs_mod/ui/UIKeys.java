@@ -290,6 +290,16 @@ public class UIKeys
     public static final IKey FILM_CONTROLLER_KEYS_TOGGLE_AUTO_KEY = L10n.lang("bbs.ui.film.controller.keys.toggle_auto_key");
     public static final IKey FILM_CONTROLLER_KEYS_TOGGLE_CONTROL = L10n.lang("bbs.ui.film.controller.keys.toggle_control");
     public static final IKey FILM_CONTROLLER_KEYS_TOGGLE_MULTI_EDIT = L10n.lang("bbs.ui.film.controller.keys.toggle_multi_edit");
+    public static final IKey FILM_CONTROLLER_MOTION_PATH_AROUND = L10n.lang("bbs.ui.film.controller.motion_path.around");
+    public static final IKey FILM_CONTROLLER_MOTION_PATH_BONES = L10n.lang("bbs.ui.film.controller.motion_path.bones");
+    public static final IKey FILM_CONTROLLER_MOTION_PATH_CURRENT = L10n.lang("bbs.ui.film.controller.motion_path.current");
+    public static final IKey FILM_CONTROLLER_MOTION_PATH_FRAMES = L10n.lang("bbs.ui.film.controller.motion_path.frames");
+    public static final IKey FILM_CONTROLLER_MOTION_PATH_KEYFRAMES = L10n.lang("bbs.ui.film.controller.motion_path.keyframes");
+    public static final IKey FILM_CONTROLLER_MOTION_PATH_KEYS_TOGGLE = L10n.lang("bbs.ui.film.controller.motion_path.keys.toggle");
+    public static final IKey FILM_CONTROLLER_MOTION_PATH_KEYS_TOGGLE_PIN = L10n.lang("bbs.ui.film.controller.motion_path.keys.toggle_pin");
+    public static final IKey FILM_CONTROLLER_MOTION_PATH_PIN = L10n.lang("bbs.ui.film.controller.motion_path.pin");
+    public static final IKey FILM_CONTROLLER_MOTION_PATH_RANGE = L10n.lang("bbs.ui.film.controller.motion_path.range");
+    public static final IKey FILM_CONTROLLER_MOTION_PATH_TITLE = L10n.lang("bbs.ui.film.controller.motion_path.title");
     public static final IKey FILM_CONTROLLER_MULTI_EDIT = L10n.lang("bbs.ui.film.controller.multi_edit");
     public static final IKey FILM_CONTROLLER_ONION_SKIN_ALL_DESCRIPTION = L10n.lang("bbs.ui.film.controller.onion_skin.all-description");
     public static final IKey FILM_CONTROLLER_ONION_SKIN_GROUP = L10n.lang("bbs.ui.film.controller.onion_skin.group");
