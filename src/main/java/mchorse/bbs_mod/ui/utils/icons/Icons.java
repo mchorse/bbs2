@@ -197,6 +197,7 @@ public class Icons
     public static final Icon COLLAPSE = register(new Icon(ATLAS, "collapse", 160, 160));
     public static final Icon MICROPHONE = register(new Icon(ATLAS, "microphone", 176, 160));
     public static final Icon ARROW_SMALL_UP = register(new Icon(ATLAS, "arrow_small_up", 192, 160));
+    public static final Icon PAINT_ROLLER = register(new Icon(ATLAS, "paint_roller", 208, 160));
 
     public static final Icon INTERP_LINEAR = register(new Icon(ATLAS, "interp_linear", 0, 192));
     public static final Icon INTERP_CONST = register(new Icon(ATLAS, "interp_const", 16, 192));
