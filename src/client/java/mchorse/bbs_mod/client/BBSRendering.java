@@ -3,6 +3,7 @@ package mchorse.bbs_mod.client;
 import mchorse.bbs_mod.client.WorldCamera;
 import mchorse.bbs_mod.graphics.RenderSystem;
 import mchorse.bbs_mod.graphics.DepthState;
+import mchorse.bbs_mod.graphics.LegacyRenderState;
 import mchorse.bbs_mod.graphics.RenderStates;
 import mchorse.bbs_mod.BBSMod;
 import mchorse.bbs_mod.BBSModClient;
@@ -579,8 +580,12 @@ public class BBSRendering
         GlStateManager.pushMatrix();
         GlStateManager.loadIdentity();
 
-        try (DepthState depth = new DepthState())
+        try (LegacyRenderState state = new LegacyRenderState())
         {
+            /* RenderGlobal.renderEntities() leaves the damaged blocks blend (DST_COLOR, SRC_COLOR) enabled */
+            RenderSystem.disableBlend();
+            RenderSystem.defaultBlendFunc();
+
             if (program != null)
             {
                 OptifineUtils.useProgram(OptifineUtils.get("ProgramEntities"));
