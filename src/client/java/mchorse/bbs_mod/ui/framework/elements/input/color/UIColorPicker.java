@@ -42,6 +42,8 @@ public class UIColorPicker extends UIElement
     private static final int HSV_PICKER_SIZE = 165;
     private static final int HSV_SLIDER_WIDTH = 15;
     private static final int HSV_SLIDER_GAP = 8;
+    private static final int HSV_PICKER_HEIGHT = 120;
+    private static final int HSV_BLOCK_HEIGHT = HSV_PICKER_HEIGHT + POPUP_PADDING + HSV_SLIDER_WIDTH * 3;
     private static final int PALETTE_GAP = 15;
 
     public static final List<Color> recentColors = new ArrayList<>();
@@ -334,7 +336,7 @@ public class UIColorPicker extends UIElement
         layout.favoriteHeight = this.favorite.colors.isEmpty() ? 0 : this.favorite.getHeight(layout.paletteWidth);
         layout.recentHeight = this.recent.colors.isEmpty() ? 0 : this.recent.getHeight(layout.paletteWidth);
         layout.contentY = HEADER_HEIGHT;
-        layout.inputY = layout.contentY + HSV_PICKER_SIZE + POPUP_PADDING;
+        layout.inputY = layout.contentY + HSV_BLOCK_HEIGHT + POPUP_PADDING;
         layout.height = layout.inputY + UIConstants.CONTROL_HEIGHT;
 
         if (layout.favoriteHeight > 0)
@@ -377,14 +379,16 @@ public class UIColorPicker extends UIElement
 
     private void layoutHsv(int x, int y)
     {
-        this.picker.set(x, y, this.getHsvPickerWidth(), HSV_PICKER_SIZE);
-        this.hue.set(this.picker.ex() + HSV_SLIDER_GAP, y, HSV_SLIDER_WIDTH, HSV_PICKER_SIZE);
-        this.saturation.set(this.hue.ex(), y, HSV_SLIDER_WIDTH, HSV_PICKER_SIZE);
-        this.value.set(this.saturation.ex(), y, HSV_SLIDER_WIDTH, HSV_PICKER_SIZE);
+        int width = this.getHsvPickerWidth();
+
+        this.picker.set(x, y, width, HSV_PICKER_HEIGHT);
+        this.hue.set(x, this.picker.ey() + POPUP_PADDING, width, HSV_SLIDER_WIDTH);
+        this.saturation.set(x, this.hue.ey(), width, HSV_SLIDER_WIDTH);
+        this.value.set(x, this.saturation.ey(), width, HSV_SLIDER_WIDTH);
 
         if (this.editAlpha)
         {
-            this.alpha.set(this.value.ex(), y, HSV_SLIDER_WIDTH, HSV_PICKER_SIZE);
+            this.alpha.set(this.picker.ex() + POPUP_PADDING, y, PREVIEW_SIZE, HSV_BLOCK_HEIGHT);
         }
         else
         {
@@ -408,7 +412,7 @@ public class UIColorPicker extends UIElement
 
     private int getHsvPickerWidth()
     {
-        return this.getHsvPaletteWidth() - HSV_SLIDER_GAP - this.getHsvSliderStripWidth();
+        return this.getHsvPaletteWidth() - (this.editAlpha ? POPUP_PADDING + PREVIEW_SIZE : 0);
     }
 
     private int getHsvSliderStripWidth()
@@ -529,15 +533,15 @@ public class UIColorPicker extends UIElement
         }
         else if (this.dragging == DRAG_HUE)
         {
-            this.hsv.r = this.verticalFactor(context, this.hue);
+            this.hsv.r = this.horizontalFactor(context, this.hue);
         }
         else if (this.dragging == DRAG_SATURATION)
         {
-            this.hsv.g = 1F - this.verticalFactor(context, this.saturation);
+            this.hsv.g = this.horizontalFactor(context, this.saturation);
         }
         else if (this.dragging == DRAG_VALUE)
         {
-            this.hsv.b = 1F - this.verticalFactor(context, this.value);
+            this.hsv.b = this.horizontalFactor(context, this.value);
         }
         else if (this.dragging == DRAG_HSV_ALPHA && this.editAlpha)
         {
@@ -561,15 +565,16 @@ public class UIColorPicker extends UIElement
         }
 
         context.batcher.outline(this.picker.x, this.picker.y, this.picker.ex(), this.picker.ey(), Colors.A25);
-        context.batcher.outline(this.hue.x, this.hue.y, this.editAlpha ? this.alpha.ex() : this.value.ex(), this.hue.ey(), Colors.A25);
+        context.batcher.outline(this.hue.x, this.hue.y, this.value.ex(), this.value.ey(), Colors.A25);
 
         this.renderSquareMarker(context.batcher, this.picker.x + (int) ((this.picker.w - 1) * this.hsv.g), this.picker.y + (int) ((this.picker.h - 1) * (1F - this.hsv.b)));
-        this.renderMarker(context.batcher, this.hue.mx(), this.sliderMarkerY(this.hue, this.hsv.r));
-        this.renderMarker(context.batcher, this.saturation.mx(), this.sliderMarkerY(this.saturation, 1F - this.hsv.g));
-        this.renderMarker(context.batcher, this.value.mx(), this.sliderMarkerY(this.value, 1F - this.hsv.b));
+        this.renderMarker(context.batcher, this.sliderMarkerX(this.hue, this.hsv.r), this.hue.my());
+        this.renderMarker(context.batcher, this.sliderMarkerX(this.saturation, this.hsv.g), this.saturation.my());
+        this.renderMarker(context.batcher, this.sliderMarkerX(this.value, this.hsv.b), this.value.my());
 
         if (this.editAlpha)
         {
+            context.batcher.outline(this.alpha.x, this.alpha.y, this.alpha.ex(), this.alpha.ey(), Colors.A25);
             this.renderMarker(context.batcher, this.alpha.mx(), this.sliderMarkerY(this.alpha, 1F - this.hsv.a));
         }
     }
@@ -601,27 +606,27 @@ public class UIColorPicker extends UIElement
         {
             float a = i / 6F;
             float b = (i + 1) / 6F;
-            int top = Colors.HSVtoRGB(this.tempColor, a, 1F, 1F).getARGBColor();
-            int bottom = Colors.HSVtoRGB(this.tempColor2, b, 1F, 1F).getARGBColor();
+            int left = Colors.HSVtoRGB(this.tempColor, a, 1F, 1F).getARGBColor();
+            int right = Colors.HSVtoRGB(this.tempColor2, b, 1F, 1F).getARGBColor();
 
-            batcher.gradientVBox(this.hue.x, this.hue.y + this.hue.h * a, this.hue.ex(), this.hue.y + this.hue.h * b, top, bottom);
+            batcher.gradientHBox(this.hue.x + this.hue.w * a, this.hue.y, this.hue.x + this.hue.w * b, this.hue.ey(), left, right);
         }
     }
 
     private void renderSaturationSlider(Batcher2D batcher)
     {
-        int top = Colors.HSVtoRGB(this.tempColor, this.hsv.r, 1F, 1F).getARGBColor();
-        int bottom = Colors.HSVtoRGB(this.tempColor2, this.hsv.r, 0F, 1F).getARGBColor();
+        int left = Colors.HSVtoRGB(this.tempColor, this.hsv.r, 0F, 1F).getARGBColor();
+        int right = Colors.HSVtoRGB(this.tempColor2, this.hsv.r, 1F, 1F).getARGBColor();
 
-        batcher.gradientVBox(this.saturation.x, this.saturation.y, this.saturation.ex(), this.saturation.ey(), top, bottom);
+        batcher.gradientHBox(this.saturation.x, this.saturation.y, this.saturation.ex(), this.saturation.ey(), left, right);
     }
 
     private void renderValueSlider(Batcher2D batcher)
     {
-        int top = Colors.HSVtoRGB(this.tempColor, this.hsv.r, this.hsv.g, 1F).getARGBColor();
-        int bottom = Colors.HSVtoRGB(this.tempColor2, this.hsv.r, this.hsv.g, 0F).getARGBColor();
+        int left = Colors.HSVtoRGB(this.tempColor, this.hsv.r, this.hsv.g, 0F).getARGBColor();
+        int right = Colors.HSVtoRGB(this.tempColor2, this.hsv.r, this.hsv.g, 1F).getARGBColor();
 
-        batcher.gradientVBox(this.value.x, this.value.y, this.value.ex(), this.value.ey(), top, bottom);
+        batcher.gradientHBox(this.value.x, this.value.y, this.value.ex(), this.value.ey(), left, right);
     }
 
     private void renderAlphaSlider(Batcher2D batcher)
@@ -660,9 +665,19 @@ public class UIColorPicker extends UIElement
         batcher.outlineCenter(x, y, 3, Colors.WHITE);
     }
 
+    private int sliderMarkerX(Area slider, float factor)
+    {
+        return slider.x + (int) ((slider.w - 1) * factor);
+    }
+
     private int sliderMarkerY(Area slider, float factor)
     {
         return slider.y + (int) ((slider.h - 1) * factor);
+    }
+
+    private float horizontalFactor(UIContext context, Area slider)
+    {
+        return MathUtils.clamp((context.mouseX - slider.x) / (float) slider.w, 0F, 1F);
     }
 
     private float verticalFactor(UIContext context, Area slider)

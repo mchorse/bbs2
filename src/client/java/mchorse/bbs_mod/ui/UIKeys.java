@@ -288,6 +288,16 @@ public class UIKeys
     public static final IKey FILM_CONTROLLER_KEYS_TOGGLE_AUTO_KEY = L10n.lang("bbs.ui.film.controller.keys.toggle_auto_key");
     public static final IKey FILM_CONTROLLER_KEYS_TOGGLE_CONTROL = L10n.lang("bbs.ui.film.controller.keys.toggle_control");
     public static final IKey FILM_CONTROLLER_KEYS_TOGGLE_MULTI_EDIT = L10n.lang("bbs.ui.film.controller.keys.toggle_multi_edit");
+    public static final IKey FILM_CONTROLLER_MOTION_PATH_AROUND = L10n.lang("bbs.ui.film.controller.motion_path.around");
+    public static final IKey FILM_CONTROLLER_MOTION_PATH_BONES = L10n.lang("bbs.ui.film.controller.motion_path.bones");
+    public static final IKey FILM_CONTROLLER_MOTION_PATH_CURRENT = L10n.lang("bbs.ui.film.controller.motion_path.current");
+    public static final IKey FILM_CONTROLLER_MOTION_PATH_FRAMES = L10n.lang("bbs.ui.film.controller.motion_path.frames");
+    public static final IKey FILM_CONTROLLER_MOTION_PATH_KEYFRAMES = L10n.lang("bbs.ui.film.controller.motion_path.keyframes");
+    public static final IKey FILM_CONTROLLER_MOTION_PATH_KEYS_TOGGLE = L10n.lang("bbs.ui.film.controller.motion_path.keys.toggle");
+    public static final IKey FILM_CONTROLLER_MOTION_PATH_KEYS_TOGGLE_PIN = L10n.lang("bbs.ui.film.controller.motion_path.keys.toggle_pin");
+    public static final IKey FILM_CONTROLLER_MOTION_PATH_PIN = L10n.lang("bbs.ui.film.controller.motion_path.pin");
+    public static final IKey FILM_CONTROLLER_MOTION_PATH_RANGE = L10n.lang("bbs.ui.film.controller.motion_path.range");
+    public static final IKey FILM_CONTROLLER_MOTION_PATH_TITLE = L10n.lang("bbs.ui.film.controller.motion_path.title");
     public static final IKey FILM_CONTROLLER_MULTI_EDIT = L10n.lang("bbs.ui.film.controller.multi_edit");
     public static final IKey FILM_CONTROLLER_ONION_SKIN_ALL_DESCRIPTION = L10n.lang("bbs.ui.film.controller.onion_skin.all-description");
     public static final IKey FILM_CONTROLLER_ONION_SKIN_GROUP = L10n.lang("bbs.ui.film.controller.onion_skin.group");
@@ -1415,6 +1425,7 @@ public class UIKeys
     public static final IKey TEXTURES_TOOLS_ERASER = L10n.lang("bbs.ui.textures.tools.eraser");
     public static final IKey TEXTURES_TOOLS_EYEDROPPER = L10n.lang("bbs.ui.textures.tools.eyedropper");
     public static final IKey TEXTURES_TOOLS_FILL = L10n.lang("bbs.ui.textures.tools.fill");
+    public static final IKey TEXTURES_TOOLS_GRADIENT = L10n.lang("bbs.ui.textures.tools.gradient");
     public static final IKey TEXTURES_TOOLS_MOVE = L10n.lang("bbs.ui.textures.tools.move");
     public static final IKey TEXTURES_TOOLS_SELECTION = L10n.lang("bbs.ui.textures.tools.selection");
     public static final IKey TEXTURES_TOOLTIP = L10n.lang("bbs.ui.textures.tooltip");
@@ -1451,12 +1462,10 @@ public class UIKeys
     public static final IKey TRACKPAD_GLOBAL_AMPLIFIER = L10n.lang("bbs.ui.trackpad.global_amplifier");
     public static final IKey TRANSFORMS_ALTERNATE_INVERT = L10n.lang("bbs.ui.transforms.alternate_invert");
     public static final IKey TRANSFORMS_CONTEXT_COPY = L10n.lang("bbs.ui.transforms.context.copy");
-    public static final IKey TRANSFORMS_CONTEXT_COPY_WORLD = L10n.lang("bbs.ui.transforms.context.copy_world");
     public static final IKey TRANSFORMS_CONTEXT_PASTE = L10n.lang("bbs.ui.transforms.context.paste");
     public static final IKey TRANSFORMS_CONTEXT_PASTE_ROTATION = L10n.lang("bbs.ui.transforms.context.paste_rotation");
     public static final IKey TRANSFORMS_CONTEXT_PASTE_SCALE = L10n.lang("bbs.ui.transforms.context.paste_scale");
     public static final IKey TRANSFORMS_CONTEXT_PASTE_TRANSLATION = L10n.lang("bbs.ui.transforms.context.paste_translation");
-    public static final IKey TRANSFORMS_CONTEXT_PASTE_WORLD = L10n.lang("bbs.ui.transforms.context.paste_world");
     public static final IKey TRANSFORMS_CONTEXT_RESET = L10n.lang("bbs.ui.transforms.context.reset");
     public static final IKey TRANSFORMS_KEYS_CATEGORY = L10n.lang("bbs.ui.transforms.keys.category");
     public static final IKey TRANSFORMS_KEYS_HIDE_GIZMO = L10n.lang("bbs.ui.transforms.keys.hide_gizmo");

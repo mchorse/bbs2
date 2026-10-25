@@ -22,7 +22,7 @@ public class UIMobForm extends UIForm<MobForm>
 
         this.mobPanel = new UIMobFormPanel(this);
         this.mobPanel.poseEditor.transform.hotkeyDrag(() -> this.editor == null ? null : this.editor.buildHotkeyDrag(this.mobPanel.poseEditor.transform));
-        this.mobPanel.poseEditor.transform.worldTransform(new FormBoneWorldProvider(this));
+        this.bindBoneSampler(this.mobPanel.poseEditor);
         this.defaultPanel = this.mobPanel;
 
         this.registerPanel(this.defaultPanel, UIKeys.FORMS_EDITORS_MOB_TITLE, Icons.MORPH).helpKey("form_editor.mob");

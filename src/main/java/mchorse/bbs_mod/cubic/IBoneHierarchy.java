@@ -80,24 +80,4 @@ public interface IBoneHierarchy
 
         return children;
     }
-
-    public default Collection<String> getAdjacentGroups(String key)
-    {
-        String parent = this.getParentGroupKey(key);
-
-        return parent == null || parent.isEmpty() ? this.getRootGroupKeys() : this.getDirectChildrenKeys(parent);
-    }
-
-    public default Collection<String> getHierarchyGroups(String key)
-    {
-        List<String> groups = new ArrayList<>();
-
-        while (key != null && !key.isEmpty())
-        {
-            groups.add(key);
-            key = this.getParentGroupKey(key);
-        }
-
-        return groups;
-    }
 }

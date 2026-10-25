@@ -448,20 +448,23 @@ public class UIFormEditor extends UIElement implements IUIFormList, ICursor, IFo
     public void pickFormFromRenderer(Pair<Form, String> pair)
     {
         if (Window.isCtrlPressed() && !pair.b.isEmpty()) this.bodyPartEditor.pickBone(pair);
-        else if (Window.isCtrlPressed()) UIReplaysEditorUtils.offerAdjacent(this.getContext(), pair.a, pair.b, (bone) -> this.pickFormBone(pair.a, bone));
-        else if (Window.isShiftPressed()) UIReplaysEditorUtils.offerHierarchy(this.getContext(), pair.a, pair.b, (bone) -> this.pickFormBone(pair.a, bone));
-        else this.pickFormBone(pair.a, pair.b);
+        else this.pickFormBone(pair.a, pair.b, Window.isShiftPressed());
     }
 
-    private void pickFormBone(Form form, String bone)
+    private void pickFormBone(Form form, String bone, boolean additive)
     {
         Class<?> activePanel = this.editor == null ? null : this.editor.getActivePanelClass();
 
-        this.switchToForm(form);
+        additive = additive && this.editor != null && this.editor.form == form;
+
+        if (!additive)
+        {
+            this.switchToForm(form);
+        }
 
         if (!bone.isEmpty())
         {
-            this.editor.pickBoneFromViewport(bone, activePanel);
+            this.editor.pickBoneFromViewport(bone, activePanel, additive);
         }
     }
 
@@ -494,7 +497,7 @@ public class UIFormEditor extends UIElement implements IUIFormList, ICursor, IFo
         if (bone != null)
         {
             /* Per-bone pose track: select the bone in the pose editor (null forces the pose tab). */
-            this.editor.pickBoneFromViewport(bone.name(), null);
+            this.editor.pickBoneFromViewport(bone.name(), null, false);
         }
         else
         {
@@ -1065,6 +1068,29 @@ public class UIFormEditor extends UIElement implements IUIFormList, ICursor, IFo
         UIContext context = this.getContext();
 
         return this.cursor + (this.playing && context != null ? context.getTransition() : 0F);
+    }
+
+    @Override
+    public Supplier<Matrix4f> getBoneSampler(String path, BaseKeyframeFactoryValue<?> property, Object live)
+    {
+        UIForm<?> editor = this.editor;
+
+        if (editor == null)
+        {
+            return null;
+        }
+
+        IFormFieldBinding binding = this.getFieldBinding();
+
+        if (this.statesEditor.isVisible() && property != null && binding != null && binding.isAnimated(property))
+        {
+            pointRuntimeAt(property, live);
+        }
+
+        UIContext context = this.getContext();
+        float transition = context == null ? 0F : context.getTransition();
+
+        return () -> new Matrix4f(editor.getBoneMatrix(path, transition));
     }
 
     @Override

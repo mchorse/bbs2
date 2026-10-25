@@ -192,38 +192,6 @@ public class BOBJModel implements IModel
     }
 
     @Override
-    public Collection<String> getAdjacentGroups(String groupName)
-    {
-        List<String> groups = new ArrayList<>();
-
-        for (BOBJBone orderedBone : this.armature.orderedBones)
-        {
-            if (orderedBone.parent.equals(groupName))
-            {
-                groups.add(orderedBone.name);
-            }
-        }
-
-        return groups;
-    }
-
-    @Override
-    public Collection<String> getHierarchyGroups(String groupName)
-    {
-        BOBJBone group = this.armature.bones.get(groupName);
-        List<String> groups = new ArrayList<>();
-
-        while (group != null)
-        {
-            groups.add(group.name);
-
-            group = group.parentBone;
-        }
-
-        return groups;
-    }
-
-    @Override
     public Collection<String> getRootGroupKeys()
     {
         return this.armature.orderedBones.stream()
@@ -235,7 +203,17 @@ public class BOBJModel implements IModel
     @Override
     public Collection<String> getDirectChildrenKeys(String key)
     {
-        return this.getAdjacentGroups(key);
+        List<String> children = new ArrayList<>();
+
+        for (BOBJBone orderedBone : this.armature.orderedBones)
+        {
+            if (orderedBone.parent.equals(key))
+            {
+                children.add(orderedBone.name);
+            }
+        }
+
+        return children;
     }
 
     @Override

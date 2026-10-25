@@ -1754,16 +1754,16 @@ public class UIReplaysEditor extends UIElement
         sheets.addAll(orderedFormSheets);
     }
 
-    public void pickForm(Form form, String bone)
+    public void pickForm(Form form, String bone, boolean additive)
     {
-        this.pickFormBone(form, bone, false);
+        this.pickFormBone(form, bone, false, additive);
     }
 
     /**
      * Picking a model bone in the viewport is a pose edit; unfold the Pose
      * section so the picked bone's row is actually on screen.
      */
-    private void pickFormBone(Form form, String bone, boolean insert)
+    private void pickFormBone(Form form, String bone, boolean insert, boolean additive)
     {
         if (form instanceof IPosedForm posedForm && bone != null && !bone.isEmpty())
         {
@@ -1801,7 +1801,7 @@ public class UIReplaysEditor extends UIElement
 
         if (formEditor != null)
         {
-            formEditor.pickFormBone(form, bone);
+            formEditor.pickFormBone(form, bone, additive);
         }
     }
 
@@ -1888,7 +1888,7 @@ public class UIReplaysEditor extends UIElement
                     this.filmPanel.showPanel(this);
                 }
 
-                if (UIReplaysEditorUtils.pickFormWithOffers(context, pair, this::pickFormBone))
+                if (UIReplaysEditorUtils.pickViewportBone(context, pair, this::pickFormBone))
                 {
                     return true;
                 }
@@ -1995,7 +1995,7 @@ public class UIReplaysEditor extends UIElement
             this.filmPanel.showPanel(this);
         }
 
-        UIReplaysEditorUtils.pickFormWithOffers(context, pending, this::pickFormBone);
+        UIReplaysEditorUtils.pickViewportBone(context, pending, this::pickFormBone);
     }
 
     public void close()

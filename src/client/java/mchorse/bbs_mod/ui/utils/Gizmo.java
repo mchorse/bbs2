@@ -4,7 +4,6 @@ import mchorse.bbs_mod.graphics.window.GameWindow;
 
 import mchorse.bbs_mod.graphics.RenderSystem;
 import mchorse.bbs_mod.graphics.VertexSorter;
-import mchorse.bbs_mod.BBSModClient;
 import mchorse.bbs_mod.BBSSettings;
 import mchorse.bbs_mod.camera.Camera;
 import mchorse.bbs_mod.camera.CameraUtils;
@@ -370,7 +369,7 @@ public class Gizmo
             try
             {
                 RenderSystem.setProjectionMatrix(projection, VertexSorter.BY_Z);
-                this.applyAreaViewport(context, area);
+                AreaViewport.apply(context, area);
                 RenderSystem.disableDepthTest();
                 RenderSystem.setShaderColor(STENCIL_TRACKBALL / 255F, 0F, 0F, 1F);
                 this.rotateSphereVbo.bind();
@@ -529,7 +528,7 @@ public class Gizmo
 
         MatrixStackUtils.cacheMatrices();
         RenderSystem.setProjectionMatrix(projection, VertexSorter.BY_Z);
-        this.applyAreaViewport(context, area);
+        AreaViewport.apply(context, area);
 
         MatrixStack stack = new MatrixStack();
         MatrixStackUtils.multiply(stack, this.lastRenderMatrix);
@@ -538,33 +537,12 @@ public class Gizmo
         this.drawGizmo(stack);
         RenderSystem.enableDepthTest();
 
-        this.restoreAreaViewport();
+        AreaViewport.restore();
         MatrixStackUtils.restoreMatrices();
 
         /* Leave the depth state the UI expects after a 3D interlude (always-pass),
          * the same exit state as the form editor's model pass. */
         RenderStates.depthAlways();
-    }
-
-    private void applyAreaViewport(UIContext context, Area area)
-    {
-        Minecraft mc = Minecraft.getMinecraft();
-        float rx = (float) Math.round(GameWindow.get().getWidth() / (double) context.menu.width);
-        float ry = (float) Math.round(GameWindow.get().getHeight() / (double) context.menu.height);
-        float size = BBSModClient.getOriginalFramebufferScale();
-        int vx = (int) (area.x * rx);
-        int vy = (int) (GameWindow.get().getHeight() - (area.y + area.h) * ry);
-        int vw = (int) (area.w * rx);
-        int vh = (int) (area.h * ry);
-
-        RenderSystem.viewport((int) (vx * size), (int) (vy * size), (int) (vw * size), (int) (vh * size));
-    }
-
-    private void restoreAreaViewport()
-    {
-        Minecraft mc = Minecraft.getMinecraft();
-
-        RenderSystem.viewport(0, 0, GameWindow.get().getFramebufferWidth(), GameWindow.get().getFramebufferHeight());
     }
 
     private void drawGizmo(MatrixStack stack)
@@ -1259,14 +1237,14 @@ public class Gizmo
 
         MatrixStackUtils.cacheMatrices();
         RenderSystem.setProjectionMatrix(projection, VertexSorter.BY_Z);
-        this.applyAreaViewport(context, area);
+        AreaViewport.apply(context, area);
 
         MatrixStack stack = new MatrixStack();
         MatrixStackUtils.multiply(stack, this.lastRenderMatrix);
 
         this.drawStencilAxes(stack, map);
 
-        this.restoreAreaViewport();
+        AreaViewport.restore();
         MatrixStackUtils.restoreMatrices();
     }
 

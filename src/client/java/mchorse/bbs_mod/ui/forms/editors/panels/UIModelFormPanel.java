@@ -179,11 +179,6 @@ public class UIModelFormPanel extends UIFormPanel<ModelForm>
         }
     }
 
-    private void pickGroup(String group)
-    {
-        this.poseEditor.selectBone(group);
-    }
-
     @Override
     public void startEdit(ModelForm form)
     {
@@ -210,10 +205,10 @@ public class UIModelFormPanel extends UIFormPanel<ModelForm>
     }
 
     @Override
-    public void pickBone(String bone)
+    public void pickBone(String bone, boolean additive)
     {
-        super.pickBone(bone);
+        super.pickBone(bone, additive);
 
-        this.pickGroup(bone);
+        this.poseEditor.selectBone(bone, additive);
     }
 }

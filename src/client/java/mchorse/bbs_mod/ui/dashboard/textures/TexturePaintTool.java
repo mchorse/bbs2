@@ -9,6 +9,7 @@ public enum TexturePaintTool
     ERASER,
     MOVE,
     FILL,
+    GRADIENT,
     PIPETTE,
     SELECTION
 }
