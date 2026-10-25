@@ -34,6 +34,7 @@ public class Window
     private static int verticalScroll;
     private static long lastScroll;
     private static int currentCursorShape = -1;
+    private static boolean nativeCursors = true;
 
     private static boolean warping;
     private static int warpFromX;
@@ -181,7 +182,7 @@ public class Window
 
     public static void setStandardCursor(int shape)
     {
-        if (!Mouse.isCreated() || Mouse.isGrabbed())
+        if (!nativeCursors || !Mouse.isCreated() || Mouse.isGrabbed())
         {
             currentCursorShape = -1;
 
@@ -208,12 +209,28 @@ public class Window
                 }
             }
 
-            Mouse.setNativeCursor(cursor);
+            setNativeCursor(cursor);
             currentCursorShape = shape;
         }
         catch (LWJGLException e)
         {
             currentCursorShape = shape;
+        }
+    }
+
+    private static void setNativeCursor(Cursor cursor) throws LWJGLException
+    {
+        try
+        {
+            Mouse.setNativeCursor(cursor);
+        }
+        catch (RuntimeException e)
+        {
+            /* LWJGL 2 shims without native cursors (e.g. PojavLauncher on Android) throw
+             * runtime exceptions instead of LWJGLException */
+            e.printStackTrace();
+
+            nativeCursors = false;
         }
     }
 
