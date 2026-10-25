@@ -19,8 +19,10 @@ import mchorse.bbs_mod.ui.utils.UIConstants;
 import mchorse.bbs_mod.ui.utils.icons.Icons;
 import mchorse.bbs_mod.ui.utils.presets.UIDataContextMenu;
 import mchorse.bbs_mod.ui.utils.resizers.AutomaticResizer;
+import mchorse.bbs_mod.utils.Axis;
 import mchorse.bbs_mod.utils.CollectionUtils;
 import mchorse.bbs_mod.utils.Direction;
+import mchorse.bbs_mod.utils.MathUtils;
 import mchorse.bbs_mod.utils.colors.Colors;
 import mchorse.bbs_mod.utils.pose.Pose;
 import mchorse.bbs_mod.utils.pose.PoseManager;
@@ -47,6 +49,9 @@ public class UIPoseEditor extends UIElement
     public UIColor color;
     public UIIcon lighting;
     public UIPropTransform transform;
+
+    /** Samples bones in the host's viewport; without it, multi-bone edits stay in each bone's own space. */
+    public IPoseBoneSampler boneSampler;
 
     private String group = "";
     private Pose pose;
@@ -323,9 +328,22 @@ public class UIPoseEditor extends UIElement
 
     public void selectBone(String bone)
     {
+        this.selectBone(bone, false);
+    }
+
+    public void selectBone(String bone, boolean additive)
+    {
         lastLimb = bone;
 
-        this.groups.list.setCurrentScroll(bone);
+        if (additive)
+        {
+            this.groups.list.toggleIndex(this.groups.list.getList().indexOf(bone));
+        }
+        else
+        {
+            this.groups.list.setCurrentScroll(bone);
+        }
+
         this.pickBones(this.groups.list.getCurrent());
     }
 
@@ -337,15 +355,66 @@ public class UIPoseEditor extends UIElement
     }
 
     /**
-     * Applies each transform edit as a per-channel delta to every selected bone,
-     * so a multi-selection keeps each bone's own pose instead of collapsing onto
-     * the primary's. See {@link UIDeltaPropTransform}.
+     * Applies a multi-bone edit about the median point of the selection (see
+     * {@link PoseMedianPivot}). Mirror and alternate invert edits, and hosts that
+     * can't sample bones, fall back to a per-channel delta on every selected bone,
+     * so each bone keeps its own pose. See {@link UIDeltaPropTransform}.
      */
     private class UIPosePropTransform extends UIDeltaPropTransform
     {
         UIPosePropTransform()
         {
             this.enableHotkeys();
+        }
+
+        @Override
+        public void setT(Axis axis, double x, double y, double z)
+        {
+            if (!this.applyAroundPivot(PoseMedianPivot.Operation.TRANSLATE, (t) -> t.translate.set((float) x, (float) y, (float) z)))
+            {
+                super.setT(axis, x, y, z);
+            }
+        }
+
+        @Override
+        public void setS(Axis axis, double x, double y, double z)
+        {
+            if (!this.applyAroundPivot(PoseMedianPivot.Operation.SCALE, (t) -> t.scale.set((float) x, (float) y, (float) z)))
+            {
+                super.setS(axis, x, y, z);
+            }
+        }
+
+        @Override
+        public void setR(Axis axis, double x, double y, double z)
+        {
+            if (!this.applyAroundPivot(PoseMedianPivot.Operation.ROTATE, (t) -> t.rotate.set(MathUtils.toRad((float) x), MathUtils.toRad((float) y), MathUtils.toRad((float) z))))
+            {
+                super.setR(axis, x, y, z);
+            }
+        }
+
+        private boolean applyAroundPivot(PoseMedianPivot.Operation operation, Consumer<Transform> write)
+        {
+            if (this.isMirrorEdit() || this.isAlternateInvert() || this.getTargetTransform() == null)
+            {
+                return false;
+            }
+
+            PoseMedianPivot pivot = PoseMedianPivot.create(UIPoseEditor.this);
+
+            if (pivot == null)
+            {
+                return false;
+            }
+
+            this.preCallback();
+            pivot.apply(operation, write);
+            this.postCallback();
+
+            this.syncTargetTransform();
+
+            return true;
         }
 
         @Override

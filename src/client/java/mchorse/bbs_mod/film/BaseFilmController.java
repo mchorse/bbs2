@@ -584,13 +584,6 @@ public abstract class BaseFilmController
         return matrix;
     }
 
-    public static Matrix4f getGizmoBoneCompositeMatrix(IntObjectMap<IEntity> entities, IEntity entity, Replay replay, double cameraX, double cameraY, double cameraZ, float transition, String bonePath, boolean useBoneMatrix)
-    {
-        Matrix4f matrix = getBoneCompositeMatrix(entities, entity, replay, cameraX, cameraY, cameraZ, transition, bonePath, useBoneMatrix);
-
-        return matrix == null ? null : MatrixStackUtils.stripScale(matrix);
-    }
-
     public static Matrix4f getBoneCompositeMatrix(IntObjectMap<IEntity> entities, IEntity entity, Replay replay, double cameraX, double cameraY, double cameraZ, float transition, String bonePath, boolean useBoneMatrix)
     {
         if (entity == null || entity.getForm() == null || bonePath == null)
@@ -598,7 +591,25 @@ public abstract class BaseFilmController
             return null;
         }
 
-        Form form = entity.getForm();
+        Form root = FormUtils.getRoot(entity.getForm());
+        MatrixCache map = FormUtilsClient.getRenderer(root).collectMatrices(entity, transition);
+        MatrixCacheEntry entry = map.get(bonePath);
+        Matrix4f bone = useBoneMatrix ? entry.matrix() : entry.origin();
+
+        if (bone == null)
+        {
+            return null;
+        }
+
+        return getEntityCompositeMatrix(entities, entity, replay, cameraX, cameraY, cameraZ, transition).mul(bone);
+    }
+
+    /**
+     * The matrix the entity's form renders under (position, body yaw and the replay's anchor,
+     * camera-relative), which the form's own bone matrices are composed onto.
+     */
+    public static Matrix4f getEntityCompositeMatrix(IntObjectMap<IEntity> entities, IEntity entity, Replay replay, double cameraX, double cameraY, double cameraZ, float transition)
+    {
         boolean relative = replay != null && replay.relative.get();
 
         double cx = cameraX;
@@ -615,31 +626,15 @@ public abstract class BaseFilmController
         }
 
         Matrix4f defaultMatrix = getMatrixForRenderWithRotation(entity, cx, cy, cz, transition);
-        Matrix4f target;
 
-        if (!relative)
+        if (relative)
         {
-            Pair<Matrix4f, Float> pair = getTotalMatrix(entities, replay == null ? getAnchor(entity) : replay.anchor.get(), defaultMatrix, cx, cy, cz, transition, 0);
-
-            target = pair.a != null ? pair.a : defaultMatrix;
-        }
-        else
-        {
-            target = defaultMatrix;
+            return defaultMatrix;
         }
 
-        String mapKey = bonePath;
-        Form root = FormUtils.getRoot(form);
-        MatrixCache map = FormUtilsClient.getRenderer(root).collectMatrices(entity, transition);
-        MatrixCacheEntry entry = map.get(mapKey);
-        Matrix4f bone = useBoneMatrix ? entry.matrix() : entry.origin();
+        Pair<Matrix4f, Float> pair = getTotalMatrix(entities, replay == null ? getAnchor(entity) : replay.anchor.get(), defaultMatrix, cx, cy, cz, transition, 0);
 
-        if (bone == null)
-        {
-            return null;
-        }
-
-        return new Matrix4f(target).mul(bone);
+        return pair.a != null ? new Matrix4f(pair.a) : defaultMatrix;
     }
 
     public static Matrix4f getGizmoAnchorCompositeMatrix(IntObjectMap<IEntity> entities, IEntity entity, Replay replay, double cameraX, double cameraY, double cameraZ, float transition)
@@ -823,7 +818,7 @@ public abstract class BaseFilmController
                         if (anEntity instanceof ActorEntity actor)
                         {
                             /* Force synchronize entity angles */
-                            actor.setYaw(replay.props.yaw.evaluateAt(replayTick).floatValue());
+                            actor.setYaw(replay.props.headYaw.evaluateAt(replayTick).floatValue());
                             actor.setHeadYaw(replay.props.headYaw.evaluateAt(replayTick).floatValue());
                             actor.setBodyYaw(replay.props.bodyYaw.evaluateAt(replayTick).floatValue());
                             actor.setPitch(replay.props.pitch.evaluateAt(replayTick).floatValue());

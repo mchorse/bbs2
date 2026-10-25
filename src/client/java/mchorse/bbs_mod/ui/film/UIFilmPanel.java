@@ -115,6 +115,7 @@ public class UIFilmPanel extends UIDataDashboardPanel<Film> implements IFlightSu
 
     public final Matrix4f lastView = new Matrix4f();
     public final Matrix4f lastProjection = new Matrix4f();
+    public final Vector3d lastCameraPosition = new Vector3d();
 
     private Timer flightEditTime = new Timer(100);
     private long lastTime;
@@ -1425,6 +1426,7 @@ public class UIFilmPanel extends UIDataDashboardPanel<Film> implements IFlightSu
              * MatrixStack base is just an identity stack for entity-relative rendering, so
              * reading the view from it would drop the camera angle and misaim every raycast. */
             this.lastView.set(context.positionMatrix());
+            this.lastCameraPosition.set(context.camera().getPos().x, context.camera().getPos().y, context.camera().getPos().z);
         }
 
         this.controller.renderFrame(context);

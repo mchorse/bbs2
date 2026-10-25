@@ -67,9 +67,8 @@ public class UIReplayPropertiesPanel extends UIElement
     private Form builtForm;
     private int builtTracksRevision = -1;
 
-    /* Snapshot at the start of a rotate drag: the three yaws turn together by the same
+    /* Snapshot at the start of a rotate drag: both yaws turn together by the same
      * delta, so they're captured here and offset from in the write-back. */
-    private double dragYaw;
     private double dragHeadYaw;
     private double dragBodyYaw;
     private float dragRotateY;
@@ -264,7 +263,6 @@ public class UIReplayPropertiesPanel extends UIElement
         int tick = this.filmPanel.getCursor();
         ReplayProperties props = this.replay.props;
 
-        this.dragYaw = props.yaw.evaluateAt(tick);
         this.dragHeadYaw = props.headYaw.evaluateAt(tick);
         this.dragBodyYaw = props.bodyYaw.evaluateAt(tick);
         this.dragRotateY = this.gizmoTransformData.rotate.y;
@@ -294,12 +292,11 @@ public class UIReplayPropertiesPanel extends UIElement
         }
         else if (this.gizmoTransform.getMode() == 2)
         {
-            /* Rotate: turn all three yaws by the ring's world-Y delta. The rendered model
+            /* Rotate: turn both yaws by the ring's world-Y delta. The rendered model
              * faces rotateY(-bodyYaw), so a +Y gizmo turn is a negative yaw delta (flip
              * this sign if the model turns opposite to the ring). */
             double deltaDeg = -MathUtils.toDeg(t.rotate.y - this.dragRotateY);
 
-            UIFieldBinding.set(this.filmPanel, props.yaw, this.dragYaw + deltaDeg);
             UIFieldBinding.set(this.filmPanel, props.headYaw, this.dragHeadYaw + deltaDeg);
             UIFieldBinding.set(this.filmPanel, props.bodyYaw, this.dragBodyYaw + deltaDeg);
         }
@@ -333,8 +330,8 @@ public class UIReplayPropertiesPanel extends UIElement
         );
         position.fields.add(UI.row(this.trackpad(props.x, UIKeys.FILM_REPLAY_PROPS_POS_X), this.trackpad(props.y, UIKeys.FILM_REPLAY_PROPS_POS_Y), this.trackpad(props.z, UIKeys.FILM_REPLAY_PROPS_POS_Z)));
         rotation.fields.add(
-            UI.row(this.trackpad(props.yaw, UIKeys.FILM_REPLAY_PROPS_YAW), this.trackpad(props.pitch, UIKeys.FILM_REPLAY_PROPS_PITCH)),
-            UI.row(this.trackpad(props.headYaw, UIKeys.FILM_REPLAY_PROPS_HEAD_YAW), this.trackpad(props.bodyYaw, UIKeys.FILM_REPLAY_PROPS_BODY_YAW))
+            UI.row(this.trackpad(props.headYaw, UIKeys.FILM_REPLAY_PROPS_HEAD_YAW), this.trackpad(props.pitch, UIKeys.FILM_REPLAY_PROPS_PITCH)),
+            this.trackpad(props.bodyYaw, UIKeys.FILM_REPLAY_PROPS_BODY_YAW)
         );
         velocity.fields.add(
             UI.row(this.trackpad(props.vX, UIKeys.FILM_REPLAY_PROPS_VEL_X), this.trackpad(props.vY, UIKeys.FILM_REPLAY_PROPS_VEL_Y), this.trackpad(props.vZ, UIKeys.FILM_REPLAY_PROPS_VEL_Z)),

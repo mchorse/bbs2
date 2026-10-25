@@ -94,6 +94,11 @@ public class UIModelPoseEditor extends UIPoseEditor
     {
         String bone = this.getGroup();
 
+        return this.getBoneProperty(bone);
+    }
+
+    public ValuePoseTransform getBoneProperty(String bone)
+    {
         return this.poseTree == null || bone == null || bone.isEmpty() ? null : this.poseTree.getOrCreateQuiet(bone);
     }
 

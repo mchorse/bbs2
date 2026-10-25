@@ -4,11 +4,14 @@ uniform sampler2D Sampler0;
 uniform int FilterType;
 uniform vec3 Parameters;
 uniform float Strength;
+uniform float TanHalfFov;
 
 in vec2 texCoord;
 out vec4 fragColor;
 
 const vec3 LUMA = vec3(0.2126, 0.7152, 0.0722);
+const float HALF_PI = 1.5707963;
+const vec4 BLACK = vec4(0.0, 0.0, 0.0, 1.0);
 
 vec3 toLinear(vec3 color)
 {
@@ -58,8 +61,104 @@ vec3 shiftHue(vec3 color, float degrees)
     return low + chroma * ramp;
 }
 
+/* k = 1 is rectilinear, 0.5 stereographic, 0 equidistant, -0.5 equisolid, -1 orthographic */
+float projectLens(float theta, float k)
+{
+    if (abs(k) < 0.0001)
+    {
+        return theta;
+    }
+
+    return k > 0.0 ? tan(k * theta) / k : sin(k * theta) / k;
+}
+
+float unprojectLens(float radius, float k)
+{
+    if (abs(k) < 0.0001)
+    {
+        return radius;
+    }
+
+    return k > 0.0 ? atan(k * radius) / k : asin(clamp(k * radius, -1.0, 1.0)) / k;
+}
+
+vec4 fishEye(vec2 uv)
+{
+    vec2 size = vec2(textureSize(Sampler0, 0));
+    vec2 aspect = vec2(size.x / size.y, 1.0);
+    float k = 1.0 - clamp(Parameters.x * Strength, 0.0, 2.0);
+    float zoom = max(mix(1.0, Parameters.y, Strength), 0.0001);
+    float diagonal = length(aspect);
+    float focal = diagonal / projectLens(atan(diagonal * TanHalfFov), k) * zoom;
+    vec2 point = (uv * 2.0 - 1.0) * aspect;
+    float radius = length(point);
+    float theta = unprojectLens(radius / focal, k);
+
+    if (theta >= HALF_PI)
+    {
+        return BLACK;
+    }
+
+    vec2 source = point * (tan(theta) / max(radius, 0.000001) / TanHalfFov) / aspect * 0.5 + 0.5;
+
+    if (any(lessThan(source, vec2(0.0))) || any(greaterThan(source, vec2(1.0))))
+    {
+        return BLACK;
+    }
+
+    vec4 color = texture(Sampler0, source);
+    float softness = clamp(Parameters.z * Strength, 0.0, 1.0);
+
+    if (softness > 0.0 && radius > 0.000001)
+    {
+        vec2 direction = abs(point / radius);
+        float extent = min(aspect.x / max(direction.x, 0.000001), 1.0 / max(direction.y, 0.000001));
+        float edge = focal * projectLens(atan(extent * TanHalfFov), k);
+
+        color = mix(BLACK, color, smoothstep(0.0, softness * edge, edge - radius));
+    }
+
+    return color;
+}
+
+/* Samples from red (pushed outward) to blue (pulled inward), weighted by a red-green-blue ramp */
+vec4 chromaticAberration(vec2 uv)
+{
+    vec2 size = vec2(textureSize(Sampler0, 0));
+    vec2 aspect = vec2(size.x / size.y, 1.0);
+    vec2 offset = uv - 0.5;
+    float radius = length(offset * aspect) / length(aspect * 0.5);
+    vec2 shift = offset * (Parameters.x * Strength * 0.01) * pow(max(radius, 0.0001), max(Parameters.y, 0.0) - 1.0);
+    vec3 color = vec3(0.0);
+    vec3 total = vec3(0.0);
+
+    for (int i = 0; i < 9; i++)
+    {
+        float t = float(i) / 8.0;
+        vec3 weight = vec3(max(1.0 - 2.0 * t, 0.0), 1.0 - abs(2.0 * t - 1.0), max(2.0 * t - 1.0, 0.0));
+
+        color += texture(Sampler0, uv + shift * (1.0 - 2.0 * t)).rgb * weight;
+        total += weight;
+    }
+
+    return vec4(color / total, texture(Sampler0, uv).a);
+}
+
 void main()
 {
+    if (FilterType == 6)
+    {
+        fragColor = fishEye(texCoord);
+
+        return;
+    }
+    else if (FilterType == 7)
+    {
+        fragColor = chromaticAberration(texCoord);
+
+        return;
+    }
+
     vec4 source = texture(Sampler0, texCoord);
     vec3 color = source.rgb;
 

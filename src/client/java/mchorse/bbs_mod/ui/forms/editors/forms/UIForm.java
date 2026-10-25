@@ -13,6 +13,7 @@ import mchorse.bbs_mod.ui.UIKeys;
 import mchorse.bbs_mod.ui.forms.editors.IFormEditorHost;
 import mchorse.bbs_mod.ui.forms.editors.panels.UIFormPanel;
 import mchorse.bbs_mod.ui.forms.editors.panels.UIGeneralFormPanel;
+import mchorse.bbs_mod.ui.forms.editors.panels.widgets.UIModelPoseEditor;
 import mchorse.bbs_mod.ui.framework.UIContext;
 import mchorse.bbs_mod.ui.framework.elements.UIPanelBase;
 import mchorse.bbs_mod.ui.framework.elements.input.UIPropTransform;
@@ -22,6 +23,7 @@ import mchorse.bbs_mod.ui.utils.icons.Icons;
 import mchorse.bbs_mod.utils.CollectionUtils;
 import mchorse.bbs_mod.utils.Direction;
 import mchorse.bbs_mod.utils.MathUtils;
+import mchorse.bbs_mod.utils.StringUtils;
 import mchorse.bbs_mod.utils.joml.Matrices;
 import org.joml.Matrix4f;
 import org.joml.Vector3f;
@@ -90,6 +92,25 @@ public abstract class UIForm <T extends Form> extends UIPanelBase<UIFormPanel<T>
     public Matrix4f getOriginMatrix(float transition)
     {
         return this.getOrigin(transition, FormUtils.getPath(this.form), TransformSpace.LOCAL);
+    }
+
+    public Matrix4f getBoneMatrix(String path, float transition)
+    {
+        return this.getOrigin(transition, path, TransformSpace.LOCAL);
+    }
+
+    /**
+     * Let the pose editor sample any of this form's bones in the host's viewport, which the
+     * median pivot needs for multi-bone edits.
+     */
+    protected void bindBoneSampler(UIModelPoseEditor poseEditor)
+    {
+        poseEditor.boneSampler = (bone, live) ->
+        {
+            IFormEditorHost host = this.editor;
+
+            return host == null ? null : host.getBoneSampler(StringUtils.combinePaths(FormUtils.getPath(this.form), bone), poseEditor.getBoneProperty(bone), live);
+        };
     }
 
     /**
@@ -190,11 +211,11 @@ public abstract class UIForm <T extends Form> extends UIPanelBase<UIFormPanel<T>
         }
     }
 
-    public void pickBone(String bone)
+    public void pickBone(String bone, boolean additive)
     {
         if (this.view != null)
         {
-            this.view.pickBone(bone);
+            this.view.pickBone(bone, additive);
         }
     }
 
@@ -207,11 +228,12 @@ public abstract class UIForm <T extends Form> extends UIPanelBase<UIFormPanel<T>
      * Pick a bone that was selected in the 3D viewport. {@code preferredPanel} carries the tab that was
      * open before the form was switched: when it's a bone-list panel (IK/physics/constraints) that
      * actually contains the bone, keep the user on it and select the bone there; otherwise fall back to
-     * the pose editor and select the bone in its transform.
+     * the pose editor and select the bone in its transform. An {@code additive} pick always goes to
+     * the pose editor and toggles the bone in its multi-selection.
      */
-    public void pickBoneFromViewport(String bone, Class<?> preferredPanel)
+    public void pickBoneFromViewport(String bone, Class<?> preferredPanel, boolean additive)
     {
-        if (preferredPanel != null)
+        if (preferredPanel != null && !additive)
         {
             for (UIFormPanel<T> panel : this.panels)
             {
@@ -230,7 +252,7 @@ public abstract class UIForm <T extends Form> extends UIPanelBase<UIFormPanel<T>
         }
 
         this.setPanel(this.defaultPanel);
-        this.pickBone(bone);
+        this.pickBone(bone, additive);
     }
 
     @Override

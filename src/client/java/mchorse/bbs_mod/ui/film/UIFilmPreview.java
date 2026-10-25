@@ -21,6 +21,7 @@ import mchorse.bbs_mod.l10n.keys.IKey;
 import mchorse.bbs_mod.settings.ui.UISettingsOverlayPanel;
 import mchorse.bbs_mod.ui.Keys;
 import mchorse.bbs_mod.ui.UIKeys;
+import mchorse.bbs_mod.ui.film.controller.UIMotionPathContextMenu;
 import mchorse.bbs_mod.ui.film.controller.UIOnionSkinContextMenu;
 import mchorse.bbs_mod.ui.film.controller.UIFilmController;
 import mchorse.bbs_mod.ui.film.utils.UICameraUtils;
@@ -72,6 +73,7 @@ public class UIFilmPreview extends UIElement
     public UIElement icons;
 
     public UIIcon onionSkin;
+    public UIIcon motionPath;
     public UIIcon plause;
     public UIIcon teleport;
     public UIIcon flight;
@@ -99,6 +101,9 @@ public class UIFilmPreview extends UIElement
         this.onionSkin = new UIIcon(Icons.ONION_SKIN, (b) -> this.openOnionSkin());
         this.onionSkin.tooltip(UIKeys.FILM_CONTROLLER_ONION_SKIN_TITLE);
         this.onionSkin.highlight(() -> this.panel.getController().getOnionSkin().enabled.get() ? Direction.BOTTOM : null);
+        this.motionPath = new UIIcon(Icons.CURVES, (b) -> this.openMotionPath());
+        this.motionPath.tooltip(UIKeys.FILM_CONTROLLER_MOTION_PATH_TITLE);
+        this.motionPath.highlight(() -> this.panel.getController().getMotionPath().enabled.get() ? Direction.BOTTOM : null);
         this.plause = new UIIcon(() -> this.panel.isRunning() ? Icons.PAUSE : Icons.PLAY, (b) -> this.panel.togglePlayback());
         this.plause.tooltip(UIKeys.CAMERA_EDITOR_KEYS_EDITOR_PLAUSE);
         this.plause.context((menu) ->
@@ -212,6 +217,7 @@ public class UIFilmPreview extends UIElement
                 ScreenshotRecorder recorder = BBSModClient.getScreenshotRecorder();
                 File output = Window.isAltPressed() ? null : recorder.getScreenshotFile();
 
+                BBSRendering.setExporting(true);
                 UIFilmPanel.applyExportSizeToBBS();
                 BBSRendering.scheduleAfterNextExportFrame(() ->
                 {
@@ -219,6 +225,7 @@ public class UIFilmPreview extends UIElement
                     int w = BBSRendering.getVideoWidth();
                     int h = BBSRendering.getVideoHeight();
                     recorder.takeScreenshot(output, texture.id, w, h);
+                    BBSRendering.setExporting(false);
                     this.panel.restorePreviewSize();
 
                     UIBaseMenu currentMenu = UIScreen.getCurrentMenu();
@@ -259,7 +266,7 @@ public class UIFilmPreview extends UIElement
         this.recordReplay.helpKey("film.preview.record_replay");
         this.recordVideo.helpKey("film.preview.record_video");
 
-        this.icons.add(this.onionSkin, this.autoKey, this.multiEdit, this.plause, this.teleport, this.flight, this.control, this.perspective, this.recordReplay, this.recordVideo);
+        this.icons.add(this.onionSkin, this.motionPath, this.autoKey, this.multiEdit, this.plause, this.teleport, this.flight, this.control, this.perspective, this.recordReplay, this.recordVideo);
 
         if (BBSRendering.isIrisPresent())
         {
@@ -299,6 +306,11 @@ public class UIFilmPreview extends UIElement
         {
             UIOverlay.addOverlay(this.getContext(), new UIMessageOverlayPanel(UIKeys.GENERAL_ERROR, UIKeys.FILM_SHADERS_ERROR.format(e.getMessage())));
         }
+    }
+
+    public void openMotionPath()
+    {
+        this.getContext().replaceContextMenu(new UIMotionPathContextMenu(this.panel, this.panel.getController().getMotionPath()));
     }
 
     public void openOnionSkin()

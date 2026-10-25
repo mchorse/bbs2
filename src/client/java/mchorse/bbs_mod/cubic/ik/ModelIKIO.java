@@ -2,9 +2,12 @@ package mchorse.bbs_mod.cubic.ik;
 
 import mchorse.bbs_mod.data.types.BaseType;
 import mchorse.bbs_mod.data.types.MapType;
+import mchorse.bbs_mod.utils.colors.Colors;
 
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 
 public final class ModelIKIO
 {
@@ -19,6 +22,7 @@ public final class ModelIKIO
     private static final String KEY_TIP_ROTATION = "tip_rotation";
     private static final String KEY_DEPENETRATE = "depenetrate";
     private static final String KEY_CONTROLLER = "controller";
+    private static final String KEY_COLOR = "color";
 
     private static final boolean DEFAULT_ENABLED = true;
     private static final boolean DEFAULT_POLE = true;
@@ -35,6 +39,7 @@ public final class ModelIKIO
 
         List<ModelIKConfig.Chain> chains = new ArrayList<>();
         List<String> controllers = new ArrayList<>();
+        Map<String, Integer> colors = new HashMap<>();
 
         for (String tip : new ArrayList<>(map.keys()))
         {
@@ -45,6 +50,12 @@ public final class ModelIKIO
 
             MapType entry = map.getMap(tip);
             String target = entry.getString(KEY_TARGET);
+            int color = entry.getInt(KEY_COLOR, ModelIKConfig.DEFAULT_COLOR) & Colors.RGB;
+
+            if (color != ModelIKConfig.DEFAULT_COLOR)
+            {
+                colors.put(tip, color);
+            }
 
             if (entry.getBool(KEY_CONTROLLER, false))
             {
@@ -69,7 +80,7 @@ public final class ModelIKIO
             chains.add(new ModelIKConfig.Chain(tip, target, chainLength, pole, poleTarget, poleAngle, softness, weight, enabled, tipRotation, depenetrate));
         }
 
-        return chains.isEmpty() && controllers.isEmpty() ? null : new ModelIKConfig(chains, controllers);
+        return chains.isEmpty() && controllers.isEmpty() ? null : new ModelIKConfig(chains, controllers, colors);
     }
 
     public static MapType toData(ModelIKConfig config)
@@ -151,6 +162,19 @@ public final class ModelIKIO
 
                 entry.putBool(KEY_CONTROLLER, true);
                 ik.put(controller, entry);
+            }
+        }
+
+        if (config != null && config.colors() != null)
+        {
+            for (Map.Entry<String, Integer> color : config.colors().entrySet())
+            {
+                int rgb = color.getValue() & Colors.RGB;
+
+                if (rgb != ModelIKConfig.DEFAULT_COLOR && ik.has(color.getKey(), BaseType.TYPE_MAP))
+                {
+                    ik.getMap(color.getKey()).putInt(KEY_COLOR, rgb);
+                }
             }
         }
 

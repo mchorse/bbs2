@@ -15,6 +15,7 @@ import mchorse.bbs_mod.forms.forms.Form;
 import mchorse.bbs_mod.graphics.Draw;
 import mchorse.bbs_mod.graphics.window.Window;
 import mchorse.bbs_mod.l10n.keys.IKey;
+import mchorse.bbs_mod.settings.values.ui.ValueMotionPath;
 import mchorse.bbs_mod.settings.values.ui.ValueOnionSkin;
 import mchorse.bbs_mod.ui.Keys;
 import mchorse.bbs_mod.ui.UIKeys;
@@ -73,6 +74,8 @@ public class UIFilmController extends UIElement
     private final FilmViewportPicker picker = new FilmViewportPicker(this);
 
     public final OrbitFilmCameraController orbit = new OrbitFilmCameraController(this);
+    public final MotionPathPin motionPathPin = new MotionPathPin();
+    public final MotionPathBones motionPathBones = new MotionPathBones();
     private int pov;
     private boolean paused;
 
@@ -104,7 +107,7 @@ public class UIFilmController extends UIElement
         {
             this.toggleOrbitAttachment();
             UIUtils.playClick();
-        }).strict().active(() -> this.getPovMode() == CAMERA_MODE_ORBIT).category(category);
+        }).strict().active(() -> this.getPovMode() == CAMERA_MODE_ORBIT && !Gizmo.INSTANCE.isEditing()).category(category);
         this.keys().register(Keys.FILM_CONTROLLER_MOVE_REPLAY_TO_CURSOR, () ->
         {
             Area area = this.panel.preview.getViewport();
@@ -132,6 +135,18 @@ public class UIFilmController extends UIElement
         this.keys().register(Keys.FILM_CONTROLLER_TOGGLE_ONION_SKIN, () ->
         {
             this.getOnionSkin().enabled.toggle();
+
+            UIUtils.playClick();
+        }).category(category);
+        this.keys().register(Keys.FILM_CONTROLLER_TOGGLE_MOTION_PATH, () ->
+        {
+            this.getMotionPath().enabled.toggle();
+
+            UIUtils.playClick();
+        }).category(category);
+        this.keys().register(Keys.FILM_CONTROLLER_TOGGLE_MOTION_PATH_PIN, () ->
+        {
+            this.toggleMotionPathPin();
 
             UIUtils.playClick();
         }).category(category);
@@ -211,6 +226,54 @@ public class UIFilmController extends UIElement
     public ValueOnionSkin getOnionSkin()
     {
         return BBSSettings.editorOnionSkin;
+    }
+
+    public ValueMotionPath getMotionPath()
+    {
+        return BBSSettings.editorMotionPath;
+    }
+
+    public boolean isMotionPathPinned()
+    {
+        return this.motionPathPin.isPinned(this.panel.getData());
+    }
+
+    /** Pin the selected replay's path (of the gizmo's bone, if any), or drop the pin. */
+    public void toggleMotionPathPin()
+    {
+        if (this.isMotionPathPinned())
+        {
+            this.motionPathPin.unpin();
+        }
+        else
+        {
+            this.motionPathPin.pin(this.getReplay(), this.getMotionPathBone());
+        }
+    }
+
+    private String getMotionPathBone()
+    {
+        Pair<String, TransformSpace> bone = this.getBone();
+
+        return bone == null ? null : bone.a;
+    }
+
+    /** The replay whose motion path is shown: the pinned one, otherwise the selected one. */
+    public Replay getMotionPathReplay()
+    {
+        return this.isMotionPathPinned() ? this.motionPathPin.getReplay() : this.getReplay();
+    }
+
+    private void renderMotionPath(UIContext context)
+    {
+        boolean pinned = this.isMotionPathPinned();
+        Replay replay = this.getMotionPathReplay();
+        String bonePath = pinned ? this.motionPathPin.getBonePath() : this.getMotionPathBone();
+        float tick = replay == null ? 0F : replay.getTick(this.getTick());
+
+        this.motionPathBones.prune(this.panel.getData());
+
+        MotionPath.render(context, this.panel.lastProjection, this.panel.lastView, this.panel.lastCameraPosition, this.panel.preview.getViewport(), this.getMotionPath(), this, replay, bonePath, this.motionPathBones.get(replay), tick);
     }
 
     private int getTick()
@@ -693,6 +756,11 @@ public class UIFilmController extends UIElement
     public void renderHUD(UIContext context, Area area)
     {
         FontRenderer font = context.batcher.getFont();
+
+        if (this.getMotionPath().enabled.get() && !this.isRecording())
+        {
+            this.renderMotionPath(context);
+        }
 
         /* Actor stick/trigger guides + recording overlay */
         this.actorController.renderHUD(context, area);

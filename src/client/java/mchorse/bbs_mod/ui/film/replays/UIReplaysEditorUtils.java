@@ -78,7 +78,6 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.TreeSet;
-import java.util.function.Consumer;
 import java.util.function.Supplier;
 
 public class UIReplaysEditorUtils
@@ -1353,23 +1352,19 @@ public class UIReplaysEditorUtils
         film.camera.insertSpace(where, amount);
     }
 
-    /* Offer bone hierarchy options */
+    /* Viewport bone picking */
 
-    /** Leaf bone pick for {@link #pickFormWithOffers}; {@code insert}
-     *  distinguishes a left-click select from a middle-click insert. */
     public interface FormPicker
     {
-        void pick(Form form, String bone, boolean insert);
+        void pick(Form form, String bone, boolean insert, boolean additive);
     }
 
     /**
-     * Shared viewport bone-pick gesture for the film, replay and animation
-     * state editors: left / Ctrl+right select, middle inserts, Ctrl offers
-     * adjacent bones, Shift offers the hierarchy. The leaf {@code picker}
-     * supplies the editor-specific selection. Returns whether the click
-     * was consumed.
+     * Shared viewport bone-pick gesture: left / Ctrl+middle select, right inserts,
+     * Shift toggles the bone in the pose list selection instead of replacing it.
+     * Returns whether the click was consumed.
      */
-    public static boolean pickFormWithOffers(UIContext context, Pair<Form, String> pair, FormPicker picker)
+    public static boolean pickViewportBone(UIContext context, Pair<Form, String> pair, FormPicker picker)
     {
         boolean select = context.mouseButton == 0 || (context.mouseButton == 2 && Window.isCtrlPressed());
         boolean insert = context.mouseButton == 1;
@@ -1379,88 +1374,9 @@ public class UIReplaysEditorUtils
             return false;
         }
 
-        if (Window.isCtrlPressed())
-        {
-            offerAdjacent(context, pair.a, pair.b, (bone) -> picker.pick(pair.a, bone, insert));
-        }
-        else if (Window.isShiftPressed())
-        {
-            offerHierarchy(context, pair.a, pair.b, (bone) -> picker.pick(pair.a, bone, insert));
-        }
-        else
-        {
-            picker.pick(pair.a, pair.b, insert);
-        }
+        picker.pick(pair.a, pair.b, insert, Window.isShiftPressed());
 
         return true;
-    }
-
-    public static void offerAdjacent(UIContext context, Form form, String bone, Consumer<String> consumer)
-    {
-        if (form == null)
-        {
-            return;
-        }
-
-        if (!bone.isEmpty() && form instanceof IPosedForm)
-        {
-            ModelInstance model = form instanceof ModelForm modelForm ? ModelFormRenderer.getModel(modelForm) : null;
-            IBoneHierarchy hierarchy = FormUtilsClient.getBoneHierarchy(form);
-
-            if (hierarchy == null)
-            {
-                return;
-            }
-
-            context.replaceContextMenu((menu) ->
-            {
-                for (String modelGroup : hierarchy.getAdjacentGroups(bone))
-                {
-                    if (PoseBones.isHidden(model == null ? null : model.config.bones, modelGroup))
-                    {
-                        continue;
-                    }
-
-                    menu.action(Icons.LIMB, IKey.constant(modelGroup), () -> consumer.accept(modelGroup));
-                }
-
-                menu.autoKeys();
-            });
-        }
-    }
-
-    public static void offerHierarchy(UIContext context, Form form, String bone, Consumer<String> consumer)
-    {
-        if (form == null)
-        {
-            return;
-        }
-
-        if (!bone.isEmpty() && form instanceof IPosedForm)
-        {
-            ModelInstance model = form instanceof ModelForm modelForm ? ModelFormRenderer.getModel(modelForm) : null;
-            IBoneHierarchy hierarchy = FormUtilsClient.getBoneHierarchy(form);
-
-            if (hierarchy == null)
-            {
-                return;
-            }
-
-            context.replaceContextMenu((menu) ->
-            {
-                for (String modelGroup : hierarchy.getHierarchyGroups(bone))
-                {
-                    if (PoseBones.isHidden(model == null ? null : model.config.bones, modelGroup))
-                    {
-                        continue;
-                    }
-
-                    menu.action(Icons.LIMB, IKey.constant(modelGroup), () -> consumer.accept(modelGroup));
-                }
-
-                menu.autoKeys();
-            });
-        }
     }
 
     public static class TrackCandidate
