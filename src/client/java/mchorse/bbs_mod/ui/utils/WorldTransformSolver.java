@@ -9,112 +9,80 @@ import org.joml.Vector3f;
 import java.util.function.Supplier;
 
 /**
- * Solves a {@link Transform}'s channels so its rendered world matrix matches a captured target,
- * driving the transform numerically against a live world-matrix sampler. Extracted out of the
- * transform editor widget so the algebra stays self-contained and testable.
+ * Solves a {@link Transform}'s channels so its rendered world matrix reaches a target, driving the
+ * transform numerically against a live world-matrix sampler.
+ *
+ * <p>An analytic decompose can't be trusted here: the renderer composes a bone's pose in its own
+ * frame (the cubic /16 pixel scale, a post-applied {@code Ry(180)} that flips local X/Z, parent
+ * chains), so the matrix we would decompose lives in a different frame than the channels we
+ * write. The same finite-difference approach the gizmo drag uses measures those quirks instead
+ * of assuming them away.
  */
 public class WorldTransformSolver
 {
-    /** Refinement passes for the non-linear (rotation/scale) part of a world paste. */
-    private static final int ITERATIONS = 6;
+    private static final int ROTATION_ITERATIONS = 12;
+
+    /** Damped least squares factor (lambda squared) of the rotation step. */
+    private static final float DAMPING = 0.01F;
 
     /**
-     * Drive {@code transform} until its sampled world matrix matches {@code target}, returning the
-     * solved channels (rotation in radians) as a fresh {@link Transform}. The passed transform is
-     * used as scratch during the solve and restored to its incoming values before returning, so the
-     * caller can apply the result through its own path (undo, notify, multi-bone).
-     *
-     * <p>An analytic decompose can't be trusted here: the renderer composes a bone's pose in its own
-     * frame (the cubic /16 pixel scale, a post-applied {@code Ry(180)} that flips local X/Z, parent
-     * chains), so the matrix we would decompose lives in a different frame than the channels we
-     * write. Instead we solve numerically against a live world-matrix sampler, the same
-     * finite-difference approach the gizmo drag uses, which measures those quirks instead of
-     * assuming them away.
-     *
-     * <p>Translation is linear in {@code translate} and independent of rotation/scale, so it solves
-     * exactly in one step through the local→world Jacobian. Rotation and scale are non-linear, so
-     * they are refined over a few passes around the current pose using the renderer's true
-     * per-channel rotation axes.
+     * Move {@code transform.translate} so the sampled world position lands on {@code target}. Position is
+     * linear in translate, so one Jacobian step is exact. The solved value stays in {@code transform}.
      */
-    public static Transform solve(Transform transform, Supplier<Matrix4f> sampler, Matrix4f target)
+    public static void solvePosition(Transform transform, Supplier<Matrix4f> sampler, Vector3f target)
     {
-        Vector3f startTranslate = new Vector3f(transform.translate);
-        Vector3f startRotate = new Vector3f(transform.rotate);
-        Vector3f startScale = new Vector3f(transform.scale);
+        Vector3f error = target.sub(sampler.get().getTranslation(new Vector3f()), new Vector3f());
 
-        Vector3f targetScale = new Vector3f();
-        Matrix3f targetRotation = orthonormalize(target.get3x3(new Matrix3f()), targetScale);
-        Vector3f targetPosition = target.getTranslation(new Vector3f());
+        if (error.lengthSquared() < 1.0E-12F)
+        {
+            return;
+        }
 
         Matrix3f jacobian = GizmoDrag.computeTranslateJacobian(transform, () -> sampler.get().getTranslation(new Vector3f()));
 
         if (Math.abs(jacobian.determinant()) > 1.0E-9F)
         {
-            Vector3f error = targetPosition.sub(sampler.get().getTranslation(new Vector3f()), new Vector3f());
-
             jacobian.invert().transform(error);
             transform.translate.add(error);
         }
-
-        for (int i = 0; i < ITERATIONS; i++)
-        {
-            Matrix3f axes = GizmoDrag.computeRotateAxes(transform, sampler);
-
-            if (Math.abs(axes.determinant()) > 1.0E-9F)
-            {
-                Matrix3f current = orthonormalize(sampler.get().get3x3(new Matrix3f()), new Vector3f());
-                Matrix3f delta = new Matrix3f(targetRotation).mul(current.invert());
-                AxisAngle4f axisAngle = new AxisAngle4f().set(delta);
-                Vector3f error = new Vector3f(axisAngle.x, axisAngle.y, axisAngle.z).mul(axisAngle.angle);
-
-                axes.invert().transform(error);
-                transform.rotate.add(error);
-            }
-
-            solveScale(transform, sampler, targetScale);
-        }
-
-        Transform result = new Transform();
-
-        result.translate.set(transform.translate);
-        result.rotate.set(transform.rotate);
-        result.scale.set(transform.scale);
-
-        transform.translate.set(startTranslate);
-        transform.rotate.set(startRotate);
-        transform.scale.set(startScale);
-
-        return result;
     }
 
     /**
-     * Nudge each scale channel so the world basis column lengths reach {@code targetScale},
-     * measuring each channel's effect on its world column numerically (one extra sample per axis).
+     * Turn {@code transform.rotate} until the sampled world orientation matches the orthonormal
+     * {@code target}, stepping along the renderer's per-channel rotation axes. The step is damped
+     * least squares, so at gimbal lock (the axes matrix is singular) it still moves the channels that
+     * can reach the target, and the next pass leaves the lock. The axes are sampled again only while
+     * the remaining error is large, because each sample costs three renders. The solved value stays
+     * in {@code transform}.
      */
-    private static void solveScale(Transform transform, Supplier<Matrix4f> sampler, Vector3f targetScale)
+    public static void solveRotation(Transform transform, Supplier<Matrix4f> sampler, Matrix3f target)
     {
-        float epsilon = 0.05F;
-        Vector3f current = new Vector3f();
+        Matrix3f step = null;
 
-        orthonormalize(sampler.get().get3x3(new Matrix3f()), current);
-
-        for (int axis = 0; axis < 3; axis++)
+        for (int i = 0; i < ROTATION_ITERATIONS; i++)
         {
-            float saved = transform.scale.get(axis);
+            Matrix3f current = orthonormalize(sampler.get().get3x3(new Matrix3f()), new Vector3f());
+            Vector3f error = rotationError(new Matrix3f(target).mul(current.transpose()));
+            float angle = error.length();
 
-            transform.scale.setComponent(axis, saved + epsilon);
-
-            Vector3f perturbed = new Vector3f();
-
-            orthonormalize(sampler.get().get3x3(new Matrix3f()), perturbed);
-            transform.scale.setComponent(axis, saved);
-
-            float slope = (perturbed.get(axis) - current.get(axis)) / epsilon;
-
-            if (Math.abs(slope) > 1.0E-6F)
+            if (angle < 1.0E-6F)
             {
-                transform.scale.setComponent(axis, saved + (targetScale.get(axis) - current.get(axis)) / slope);
+                return;
             }
+
+            if (step == null || angle > 0.05F)
+            {
+                Matrix3f axes = GizmoDrag.computeRotateAxes(transform, sampler);
+                Matrix3f transposed = new Matrix3f(axes).transpose();
+                Matrix3f normal = new Matrix3f(transposed).mul(axes);
+
+                normal.m00 += DAMPING;
+                normal.m11 += DAMPING;
+                normal.m22 += DAMPING;
+                step = normal.invert().mul(transposed);
+            }
+
+            transform.rotate.add(step.transform(error));
         }
     }
 
@@ -122,7 +90,7 @@ public class WorldTransformSolver
      * Normalize a basis's columns to unit length, returning the lengths in {@code scaleOut} and
      * leaving the orthonormal rotation in {@code basis}. Assumes a rigid-plus-scale basis (no shear).
      */
-    private static Matrix3f orthonormalize(Matrix3f basis, Vector3f scaleOut)
+    public static Matrix3f orthonormalize(Matrix3f basis, Vector3f scaleOut)
     {
         Vector3f column = new Vector3f();
 
@@ -137,5 +105,27 @@ public class WorldTransformSolver
         if (sz > 1.0E-6F) basis.setColumn(2, basis.getColumn(2, column).div(sz));
 
         return basis;
+    }
+
+    /**
+     * Rotation vector (axis times angle, radians) of the rotation {@code delta}. Unlike
+     * {@link AxisAngle4f}, which reads the angle from {@code acos} of the trace, it reads the
+     * small angles from the antisymmetric part: in float precision {@code acos} can't resolve
+     * angles below about 3e-4 radians, and a solve would stop short by that much.
+     */
+    private static Vector3f rotationError(Matrix3f delta)
+    {
+        Vector3f sine = new Vector3f(delta.m12 - delta.m21, delta.m20 - delta.m02, delta.m01 - delta.m10).mul(0.5F);
+        float cosine = (delta.m00 + delta.m11 + delta.m22 - 1F) * 0.5F;
+        float length = sine.length();
+
+        if (cosine < -0.99F)
+        {
+            AxisAngle4f axisAngle = new AxisAngle4f().set(delta);
+
+            return new Vector3f(axisAngle.x, axisAngle.y, axisAngle.z).mul(axisAngle.angle);
+        }
+
+        return length < 1.0E-12F ? sine : sine.mul((float) Math.atan2(length, cosine) / length);
     }
 }

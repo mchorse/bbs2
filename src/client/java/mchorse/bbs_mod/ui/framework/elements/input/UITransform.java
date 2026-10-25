@@ -11,17 +11,13 @@ import mchorse.bbs_mod.ui.framework.elements.UIElement;
 import mchorse.bbs_mod.ui.framework.elements.buttons.UIIcon;
 import mchorse.bbs_mod.ui.framework.elements.input.gizmo.UIGizmoTransformEditor;
 import mchorse.bbs_mod.ui.framework.elements.utils.KeyframeAccent;
-import mchorse.bbs_mod.ui.utils.IWorldTransformProvider;
 import mchorse.bbs_mod.ui.utils.UI;
 import mchorse.bbs_mod.ui.utils.UIConstants;
-import mchorse.bbs_mod.ui.utils.WorldTransformClipboard;
-import mchorse.bbs_mod.ui.utils.WorldTransformSolver;
 import mchorse.bbs_mod.ui.utils.icons.Icons;
 import mchorse.bbs_mod.utils.Axis;
 import mchorse.bbs_mod.utils.MathUtils;
 import mchorse.bbs_mod.utils.colors.Colors;
 import mchorse.bbs_mod.utils.pose.Transform;
-import org.joml.Matrix4f;
 import org.joml.Vector3d;
 import mchorse.bbs_mod.graphics.window.BBSInput;
 
@@ -50,9 +46,6 @@ public abstract class UITransform extends UIGizmoTransformEditor
 
     private boolean uniformDrag;
     private boolean uniformScale;
-
-    /** Host hook for world-space copy/paste; when null those context actions don't appear. */
-    private IWorldTransformProvider worldProvider;
 
     public UITransform()
     {
@@ -145,16 +138,6 @@ public abstract class UITransform extends UIGizmoTransformEditor
                 menu.action(Icons.REFRESH, UIKeys.TRANSFORMS_CONTEXT_PASTE_ROTATION, () -> this.pasteRotation(this.getVector(innerList, 6)));
             }
 
-            if (this.worldProvider != null && this.worldProvider.getWorldMatrix(new Matrix4f()))
-            {
-                menu.action(Icons.GLOBE, UIKeys.TRANSFORMS_CONTEXT_COPY_WORLD, this::copyWorldTransform);
-
-                if (WorldTransformClipboard.has())
-                {
-                    menu.action(Icons.GLOBE, UIKeys.TRANSFORMS_CONTEXT_PASTE_WORLD, this::pasteWorldTransform);
-                }
-            }
-
             menu.action(Icons.CLOSE, UIKeys.TRANSFORMS_CONTEXT_RESET, this::reset);
         });
 
@@ -173,9 +156,6 @@ public abstract class UITransform extends UIGizmoTransformEditor
                 this.pasteAll(transforms);
             }
         }).inside().label(UIKeys.TRANSFORMS_CONTEXT_PASTE);
-
-        this.keys().register(Keys.TRANSFORMATIONS_COPY_WORLD, this::copyWorldTransform).inside().label(UIKeys.TRANSFORMS_CONTEXT_COPY_WORLD);
-        this.keys().register(Keys.TRANSFORMATIONS_PASTE_WORLD, this::pasteWorldTransform).inside().label(UIKeys.TRANSFORMS_CONTEXT_PASTE_WORLD);
     }
     @Override
     public UITransform enableHotkeys(Supplier<Boolean> enabled)
@@ -451,59 +431,6 @@ public abstract class UITransform extends UIGizmoTransformEditor
         }
 
         return result;
-    }
-
-    public UITransform worldTransform(IWorldTransformProvider provider)
-    {
-        this.worldProvider = provider;
-
-        return this;
-    }
-
-    private void copyWorldTransform()
-    {
-        if (this.worldProvider == null)
-        {
-            return;
-        }
-
-        Matrix4f world = new Matrix4f();
-
-        if (this.worldProvider.getWorldMatrix(world))
-        {
-            WorldTransformClipboard.set(world);
-        }
-    }
-
-    private void pasteWorldTransform()
-    {
-        Matrix4f cached = WorldTransformClipboard.get();
-        Transform transform = this.getEditedTransform();
-
-        if (cached == null || this.worldProvider == null || transform == null)
-        {
-            return;
-        }
-
-        if (!this.worldProvider.getWorldMatrix(new Matrix4f()))
-        {
-            return;
-        }
-
-        Supplier<Matrix4f> sampler = () ->
-        {
-            Matrix4f matrix = new Matrix4f();
-
-            this.worldProvider.getWorldMatrix(matrix);
-
-            return matrix;
-        };
-
-        Transform solved = WorldTransformSolver.solve(transform, sampler, cached);
-
-        this.fillSetT(solved.translate.x, solved.translate.y, solved.translate.z);
-        this.fillSetS(solved.scale.x, solved.scale.y, solved.scale.z);
-        this.fillSetR(MathUtils.toDeg(solved.rotate.x), MathUtils.toDeg(solved.rotate.y), MathUtils.toDeg(solved.rotate.z));
     }
 
     protected void reset()

@@ -35,6 +35,8 @@ public class UISearchListContextMenu <T> extends UIContextMenu
     public UISearchList<Label<T>> labels;
 
     private Consumer<Label<T>> callback;
+    private Consumer<List<T>> multiCallback;
+    private T none;
     private String cacheKey;
 
     /**
@@ -58,11 +60,69 @@ public class UISearchListContextMenu <T> extends UIContextMenu
         return new UISearchListContextMenu<>(title, labels, (label) -> callback.accept(label.value));
     }
 
+    /**
+     * Pick any number of strings out of a collection of plain string keys. A click toggles a
+     * key and keeps the menu open; the localized "None" entry clears the picks. The callback
+     * gets the picked keys after every change.
+     */
+    public static UISearchListContextMenu<String> multiStrings(IKey title, Collection<String> keys, Collection<String> selected, Consumer<List<String>> callback)
+    {
+        List<Label<String>> labels = new ArrayList<>();
+
+        labels.add(new Label<>(UIKeys.GENERAL_NONE, ""));
+
+        for (String key : keys)
+        {
+            labels.add(new Label<>(IKey.constant(key), key));
+        }
+
+        return new UISearchListContextMenu<>(title, labels, "", selected, callback);
+    }
+
     public UISearchListContextMenu(IKey title, Collection<Label<T>> keys, Consumer<Label<T>> callback)
     {
         this.callback = callback;
 
-        this.labels = new UISearchList<>(new UILabelList<>((list) -> this.accept(list.get(0))));
+        this.setup(title, keys, new UILabelList<>((list) -> this.accept(list.get(0))));
+    }
+
+    /**
+     * Multi-select menu: a click toggles a label instead of picking it, and {@code none} (when
+     * not null) is the value of the label that clears the selection.
+     */
+    public UISearchListContextMenu(IKey title, Collection<Label<T>> keys, T none, Collection<T> selected, Consumer<List<T>> callback)
+    {
+        this.multiCallback = callback;
+        this.none = none;
+
+        UILabelList<T> list = new UILabelList<>((labels) -> this.acceptMulti(labels))
+        {
+            @Override
+            protected void applySelectionOnClick(int index)
+            {
+                this.toggleIndex(index);
+            }
+        };
+
+        list.multi();
+        this.setup(title, keys, list);
+
+        List<Label<T>> current = new ArrayList<>();
+
+        for (Label<T> label : this.labels.list.getList())
+        {
+            if (selected.contains(label.value) && !label.value.equals(none))
+            {
+                current.add(label);
+            }
+        }
+
+        this.labels.list.setCurrent(current);
+    }
+
+    private void setup(IKey title, Collection<Label<T>> keys, UILabelList<T> list)
+    {
+        this.labels = new UISearchList<>(list);
         this.labels.list.keyNavigation();
         this.labels.label(title);
         this.labels.relative(this).xy(5, 5).w(1F, -10).hTo(this.area, 1F, -5);
@@ -104,6 +164,26 @@ public class UISearchListContextMenu <T> extends UIContextMenu
         }
 
         return this;
+    }
+
+    private void acceptMulti(List<Label<T>> labels)
+    {
+        List<T> values = new ArrayList<>();
+
+        for (Label<T> label : labels)
+        {
+            if (this.none != null && label.value.equals(this.none))
+            {
+                this.labels.list.deselect();
+                values.clear();
+
+                break;
+            }
+
+            values.add(label.value);
+        }
+
+        this.multiCallback.accept(values);
     }
 
     private void accept(Label<T> label)
