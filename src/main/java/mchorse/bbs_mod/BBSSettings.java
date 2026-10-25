@@ -12,6 +12,7 @@ import mchorse.bbs_mod.settings.values.ui.ValueColors;
 import mchorse.bbs_mod.settings.values.ui.ValueEditorLayout;
 import mchorse.bbs_mod.settings.values.ui.ValueGizmoElements;
 import mchorse.bbs_mod.settings.values.ui.ValueLanguage;
+import mchorse.bbs_mod.settings.values.ui.ValueMotionPath;
 import mchorse.bbs_mod.settings.values.ui.ValueOnionSkin;
 import mchorse.bbs_mod.settings.values.ui.ValueSections;
 import mchorse.bbs_mod.settings.values.ui.ValueStringKeys;
@@ -53,6 +54,8 @@ public class BBSSettings
 	public static ValueGizmoElements gizmoElements;
 	public static ValueInt rotate3dSphereMode;
 	public static ValueBoolean hideInactiveHandles;
+	public static ValueFloat ikHandleSize;
+	public static ValueFloat ikHandleOpacity;
 	public static ValueFloat snapTranslate;
 	public static ValueFloat snapRotate;
 	public static ValueFloat snapScale;
@@ -65,6 +68,7 @@ public class BBSSettings
 	public static ValueBoolean poseAlternateInvert;
 	public static ValueBoolean poseShowDisabledBones;
 	public static ValueFloat trackballSensitivity;
+	public static ValueBoolean normalizeEulerInterpolation;
 
 	public static ValueBoolean helpButton;
 	public static ValueBoolean welcomeShown;
@@ -95,6 +99,7 @@ public class BBSSettings
 	public static ValueBoolean worldExportResizeWindow;
 	public static ValueInt videoWidth;
 	public static ValueInt videoHeight;
+	public static ValueInt videoRenderScale;
 	public static ValueInt videoFrameRate;
 	public static ValueBoolean videoLimitFrameRate;
 	public static ValueBoolean videoWaitChunks;
@@ -129,6 +134,7 @@ public class BBSSettings
 	public static ValueBoolean editorPlayerFollowsCamera;
 	public static ValueEditorLayout editorLayoutSettings;
 	public static ValueOnionSkin editorOnionSkin;
+	public static ValueMotionPath editorMotionPath;
 	public static ValueBoolean editorSnapToMarkers;
 	public static ValueBoolean editorClipPreview;
 	public static ValueBoolean editorRewind;
@@ -258,6 +264,8 @@ public class BBSSettings
 		builder.register(gizmoElements);
 		rotate3dSphereMode = builder.getInt("rotate_3d_sphere_mode", 0);
 		hideInactiveHandles = builder.getBoolean("hide_inactive_handles", true);
+		ikHandleSize = builder.getFloat("ik_handle_size", 1F, 0.1F, 5F);
+		ikHandleOpacity = builder.getFloat("ik_handle_opacity", 0.5F, 0.05F, 1F);
 		snapTranslate = builder.getFloat("snap_translate", 1F, 0.001F, 100F);
 		snapRotate = builder.getFloat("snap_rotate", 5F, 0.001F, 90F);
 		snapScale = builder.getFloat("snap_scale", 0.1F, 0.001F, 10F);
@@ -269,6 +277,7 @@ public class BBSSettings
 		poseAlternateInvert.invisible();
 		poseShowDisabledBones = builder.getBoolean("pose_show_disabled_bones", false);
 		trackballSensitivity = builder.getFloat("trackball_sensitivity", 1F, 0.05F, 2F);
+		normalizeEulerInterpolation = builder.getBoolean("normalize_euler_interpolation", false);
 
 		builder.category("tutorials", Icons.HELP);
 		helpButton = builder.getBoolean("help_button", true);
@@ -306,6 +315,7 @@ public class BBSSettings
 		worldExportResizeWindow = builder.getBoolean("world_export_resize_window", false);
 		videoWidth = builder.getInt("width", 1280, 2, 8096);
 		videoHeight = builder.getInt("height", 720, 2, 8096);
+		videoRenderScale = builder.getInt("render_scale", 1, 1, 4);
 		videoFrameRate = builder.getInt("frame_rate", 60, 10, 1000);
 		videoLimitFrameRate = builder.getBoolean("limit_frame_rate", false);
 		videoWaitChunks = builder.getBoolean("wait_chunks", true);
@@ -351,6 +361,7 @@ public class BBSSettings
 		editorCenterLines = builder.getBoolean("center_lines", false);
 		editorCrosshair = builder.getBoolean("crosshair", false);
 		builder.register(editorOnionSkin = new ValueOnionSkin("onion_skin"));
+		builder.register(editorMotionPath = new ValueMotionPath("motion_path"));
 		editorPreviewSizeMode = builder.getInt("preview_size_mode", 0, 0, 2);
 		editorPreviewCustomWidth = builder.getInt("preview_custom_width", 1280, 2, 16384);
 		editorPreviewCustomHeight = builder.getInt("preview_custom_height", 720, 2, 16384);

@@ -2032,7 +2032,9 @@ public class UIKeyframes extends UIElement
             }
         }
 
-        if (this.dragging > 0)
+        /* A drag that started on empty space only scrubbed the playhead, so the selection is
+         * untouched; re-picking it would re-focus the first selected keyframe's track */
+        if (this.dragging > 0 && this.draggingData != null)
         {
             this.submitKeyframes();
             this.currentGraph.pickSelected();

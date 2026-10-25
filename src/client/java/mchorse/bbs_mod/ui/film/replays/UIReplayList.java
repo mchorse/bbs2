@@ -1293,7 +1293,6 @@ public class UIReplayList extends UIList<ReplayListEntry>
             replay.props.x.createTrack().insert(i, position.point.x);
             replay.props.y.createTrack().insert(i, position.point.y);
             replay.props.z.createTrack().insert(i, position.point.z);
-            replay.props.yaw.createTrack().insert(i, (double) yaw);
             replay.props.headYaw.createTrack().insert(i, (double) yaw);
             replay.props.bodyYaw.createTrack().insert(i, (double) yaw);
             replay.props.pitch.createTrack().insert(i, (double) position.angle.pitch);
@@ -1387,7 +1386,6 @@ public class UIReplayList extends UIList<ReplayListEntry>
             ) {
                 double yaw = -Math.toDegrees(transform.rotate.y);
 
-                replay.props.yaw.set(yaw);
                 replay.props.headYaw.set(yaw);
                 replay.props.bodyYaw.set(yaw);
             }
@@ -1432,7 +1430,6 @@ public class UIReplayList extends UIList<ReplayListEntry>
         replay.props.z.set(position.z - relative.z);
 
         replay.props.pitch.set((double) pitch);
-        replay.props.yaw.set((double) yaw);
         replay.props.headYaw.set((double) yaw);
         replay.props.bodyYaw.set((double) yaw);
 

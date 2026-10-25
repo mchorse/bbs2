@@ -116,7 +116,7 @@ public class FilmViewportPicker implements GizmoViewport
     @Override
     public void pickGizmoForm(UIContext context, Form form, String bone)
     {
-        this.controller.panel.replayEditor.pickForm(form, bone);
+        this.controller.panel.replayEditor.pickForm(form, bone, Window.isShiftPressed());
     }
 
     /* Gizmo selection mode */

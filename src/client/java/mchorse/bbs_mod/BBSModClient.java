@@ -861,6 +861,7 @@ public class BBSModClient implements ClientModInitializer
         pendingVideoExportHeight = height;
 
         /* Keep export resolution during warmup so first captured frame is already settled. */
+        BBSRendering.setExporting(true);
         BBSRendering.setCustomSize(true, width, height);
 
         return true;
@@ -871,6 +872,7 @@ public class BBSModClient implements ClientModInitializer
         try
         {
             videoRecorder.startRecording(null, BBSRendering.getTexture().id, width, height);
+            BBSRendering.setExporting(videoRecorder.isRecording());
             BBSRendering.setCustomSize(videoRecorder.isRecording(), width, height);
 
             return true;
@@ -1060,6 +1062,7 @@ public class BBSModClient implements ClientModInitializer
             videoRecorder.stopRecording();
         }
 
+        BBSRendering.setExporting(false);
         BBSRendering.setCustomSize(false, 0, 0);
         this.restoreWorldExportWindowSize();
     }

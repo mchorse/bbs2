@@ -88,7 +88,13 @@ public class UIPixelsEditor extends UICanvasEditor
 
     private Supplier<Float> backgroundSupplier = () -> 0.7F;
     private Supplier<Color> colorSupplier = Color::white;
+    private Supplier<Color> secondaryColorSupplier = Color::white;
     private Consumer<Color> pickColorConsumer = (c) -> {};
+
+    private Vector2i gradientStart;
+    private final Color gradientFrom = new Color();
+    private final Color gradientTo = new Color();
+    private final Color gradientColor = new Color();
 
     private Supplier<TexturePaintTool> toolSupplier = () -> TexturePaintTool.BRUSH;
     private Supplier<TextureStrokeShape> strokeShapeSupplier = () -> TextureStrokeShape.SQUARE;
@@ -232,6 +238,13 @@ public class UIPixelsEditor extends UICanvasEditor
     public UIPixelsEditor colorSupplier(Supplier<Color> supplier)
     {
         this.colorSupplier = supplier;
+
+        return this;
+    }
+
+    public UIPixelsEditor secondaryColorSupplier(Supplier<Color> supplier)
+    {
+        this.secondaryColorSupplier = supplier;
 
         return this;
     }
@@ -757,6 +770,133 @@ public class UIPixelsEditor extends UICanvasEditor
                 this.pickColorConsumer.accept(color.copy());
             }
         }
+    }
+
+    private void setupGradient()
+    {
+        Color primary = this.colorSupplier.get();
+        Color secondary = this.secondaryColorSupplier.get();
+
+        Colors.RGBtoHSV(this.gradientFrom, primary.r, primary.g, primary.b);
+        Colors.RGBtoHSV(this.gradientTo, secondary.r, secondary.g, secondary.b);
+
+        this.gradientFrom.a = primary.a;
+        this.gradientTo.a = secondary.a;
+
+        /* Gray has no hue and black has no saturation either, so borrow them from
+         * the other end, otherwise the ramp passes through unrelated colors */
+        this.borrowUndefinedHSV(this.gradientFrom, this.gradientTo);
+        this.borrowUndefinedHSV(this.gradientTo, this.gradientFrom);
+
+        float hueDelta = this.gradientTo.r - this.gradientFrom.r;
+
+        if (hueDelta > 0.5F)
+        {
+            hueDelta -= 1F;
+        }
+        else if (hueDelta < -0.5F)
+        {
+            hueDelta += 1F;
+        }
+
+        this.gradientTo.r = this.gradientFrom.r + hueDelta;
+    }
+
+    private void borrowUndefinedHSV(Color target, Color source)
+    {
+        if (target.b <= 0F)
+        {
+            target.r = source.r;
+            target.g = source.g;
+        }
+        else if (target.g <= 0F)
+        {
+            target.r = source.r;
+        }
+    }
+
+    private Color getGradientColor(float t)
+    {
+        float h = Lerps.lerp(this.gradientFrom.r, this.gradientTo.r, t);
+        float s = Lerps.lerp(this.gradientFrom.g, this.gradientTo.g, t);
+        float v = Lerps.lerp(this.gradientFrom.b, this.gradientTo.b, t);
+
+        Colors.HSVtoRGB(this.gradientColor, h - (float) Math.floor(h), s, v);
+        this.gradientColor.a = Lerps.lerp(this.gradientFrom.a, this.gradientTo.a, t);
+
+        return this.gradientColor;
+    }
+
+    private List<Vector2i> getGradientLine(Vector2i start, Vector2i end)
+    {
+        List<Vector2i> line = new ArrayList<>();
+        int steps = Math.max(Math.abs(end.x - start.x), Math.abs(end.y - start.y));
+
+        for (int i = 0; i <= steps; i++)
+        {
+            double t = steps == 0 ? 0D : i / (double) steps;
+
+            line.add(new Vector2i((int) Math.round(Lerps.lerp(start.x, end.x, t)), (int) Math.round(Lerps.lerp(start.y, end.y, t))));
+        }
+
+        return line;
+    }
+
+    private void paintGradient(Vector2i start, Vector2i end)
+    {
+        if (!this.editing || this.pixels == null || this.undoManager == null || this.pixelsUndo != null)
+        {
+            return;
+        }
+
+        this.pixelsUndo = new PixelsUndo();
+        this.pixelsUndo.layerIndex = this.document == null ? -1 : this.document.activeLayerIndex;
+        this.strokeStrengths.clear();
+        this.blendStroke = true;
+        this.drawColor = new Color();
+
+        List<Vector2i> line = this.getGradientLine(start, end);
+        int last = Math.max(line.size() - 1, 1);
+
+        for (int i = 0; i < line.size(); i++)
+        {
+            Vector2i pixel = line.get(i);
+
+            this.drawColor.copy(this.getGradientColor(i / (float) last));
+            this.paintPixel(pixel.x, pixel.y, 1F);
+        }
+
+        this.finishStroke();
+    }
+
+    private void renderGradientPreview(UIContext context)
+    {
+        Vector2i end = this.getHoverPixel(context.mouseX, context.mouseY);
+        List<Vector2i> line = this.getGradientLine(this.gradientStart, end);
+        int last = Math.max(line.size() - 1, 1);
+        int ox = this.w / 2;
+        int oy = this.h / 2;
+
+        context.batcher.clip(this.area, context);
+
+        for (int i = 0; i < line.size(); i++)
+        {
+            Vector2i pixel = line.get(i);
+
+            if (pixel.x < 0 || pixel.y < 0 || pixel.x >= this.w || pixel.y >= this.h)
+            {
+                continue;
+            }
+
+            int x1 = (int) Math.round(this.scaleX.to(pixel.x - ox));
+            int y1 = (int) Math.round(this.scaleY.to(pixel.y - oy));
+            int x2 = (int) Math.round(this.scaleX.to(pixel.x - ox + 1));
+            int y2 = (int) Math.round(this.scaleY.to(pixel.y - oy + 1));
+
+            context.batcher.box(x1, y1, x2, y2, this.getGradientColor(i / (float) last).getARGBColor());
+        }
+
+        context.batcher.unclip(context);
     }
 
     private Color getWeightedStrokeColor(Color source, float strength)
@@ -1793,6 +1933,14 @@ public class UIPixelsEditor extends UICanvasEditor
             return;
         }
 
+        if (tool == TexturePaintTool.GRADIENT)
+        {
+            this.gradientStart = this.getHoverPixel(context.mouseX, context.mouseY);
+            this.setupGradient();
+
+            return;
+        }
+
         if (tool == TexturePaintTool.MOVE)
         {
             TextureLayer layer = this.document == null ? null : this.document.getActiveLayer();
@@ -1833,6 +1981,12 @@ public class UIPixelsEditor extends UICanvasEditor
             this.currentSelection.x2 = hoverPixel.x;
             this.currentSelection.y2 = hoverPixel.y;
             this.applyCurrentSelection();
+        }
+
+        if (this.gradientStart != null)
+        {
+            this.paintGradient(this.gradientStart, this.getHoverPixel(context.mouseX, context.mouseY));
+            this.gradientStart = null;
         }
 
         if (this.dragging && this.pixelsUndo != null)
@@ -1926,6 +2080,11 @@ public class UIPixelsEditor extends UICanvasEditor
             int pixelX = (int) Math.floor(this.scaleX.from(context.mouseX));
             int pixelY = (int) Math.floor(this.scaleY.from(context.mouseY));
             this.renderStrokePreview(context, pixelX, pixelY);
+        }
+
+        if (this.gradientStart != null)
+        {
+            this.renderGradientPreview(context);
         }
 
         if (this.hasSelection || this.currentSelection != null)

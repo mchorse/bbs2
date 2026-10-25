@@ -211,7 +211,7 @@ public class UIClips extends UIElement
         }).category(KEYS_CATEGORY).active(canUseKeybinds);
         this.keys().register(Keys.CLIP_CUT, this::cut).category(KEYS_CATEGORY).active(canUseKeybinds);
         this.keys().register(Keys.CLIP_SHIFT, this::shiftToCursor).category(KEYS_CATEGORY).active(canUseKeybinds);
-        this.keys().register(Keys.CLIP_DURATION, this::shiftDurationToCursor).category(KEYS_CATEGORY).active(canUseKeybinds);
+        this.keys().register(Keys.CLIP_DURATION, this::shiftDurationToCursor).strict().category(KEYS_CATEGORY).active(canUseKeybinds);
         this.keys().register(Keys.DELETE, this::removeSelected).label(UIKeys.CAMERA_TIMELINE_CONTEXT_REMOVE_CLIPS).category(KEYS_CATEGORY).active(canUseKeybinds);
         this.keys().register(Keys.CLIP_ENABLE, this::toggleEnabled).category(KEYS_CATEGORY).active(canUseKeybinds);
         this.keys().register(Keys.CLIP_SELECT_ALL, this::selectAll).category(KEYS_CATEGORY).active(canUseKeybinds);
@@ -546,7 +546,7 @@ public class UIClips extends UIElement
                     this.bakeChannel(clip.x, replay.props.x, 0D);
                     this.bakeChannel(clip.y, replay.props.y, 0D);
                     this.bakeChannel(clip.z, replay.props.z, 0D);
-                    this.bakeChannel(clip.yaw, replay.props.yaw, 180D);
+                    this.bakeChannel(clip.yaw, replay.props.headYaw, 180D);
                     this.bakeChannel(clip.pitch, replay.props.pitch, 0D);
                     clip.fov.set(50D);
 
@@ -590,7 +590,7 @@ public class UIClips extends UIElement
     {
         float length = 0F;
 
-        for (ValueDouble property : new ValueDouble[] {replay.props.x, replay.props.y, replay.props.z, replay.props.yaw, replay.props.pitch})
+        for (ValueDouble property : new ValueDouble[] {replay.props.x, replay.props.y, replay.props.z, replay.props.headYaw, replay.props.pitch})
         {
             if (property.isAnimated())
             {

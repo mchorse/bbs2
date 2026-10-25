@@ -97,6 +97,7 @@ public class UITexturePainter extends UIElement
     private UIIcon toolIconEraser;
     private UIIcon toolIconMove;
     private UIIcon toolIconFill;
+    private UIIcon toolIconGradient;
     private UIIcon toolIconPipette;
     private UIIcon toolIconSelection;
     private UIIcon modelPreviewIcon;
@@ -194,6 +195,7 @@ public class UITexturePainter extends UIElement
         this.toolIconEraser = this.createToolIcon(Icons.ERASER, UIKeys.TEXTURES_TOOLS_ERASER, TexturePaintTool.ERASER);
         this.toolIconMove = this.createToolIcon(Icons.ALL_DIRECTIONS, UIKeys.TEXTURES_TOOLS_MOVE, TexturePaintTool.MOVE);
         this.toolIconFill = this.createToolIcon(Icons.BUCKET, UIKeys.TEXTURES_TOOLS_FILL, TexturePaintTool.FILL);
+        this.toolIconGradient = this.createToolIcon(Icons.PAINT_ROLLER, UIKeys.TEXTURES_TOOLS_GRADIENT, TexturePaintTool.GRADIENT);
         this.toolIconPipette = this.createToolIcon(Icons.EYEDROPPER, UIKeys.TEXTURES_TOOLS_EYEDROPPER, TexturePaintTool.PIPETTE);
         this.toolIconSelection = this.createToolIcon(Icons.OUTLINE, UIKeys.TEXTURES_TOOLS_SELECTION, TexturePaintTool.SELECTION);
         this.modelPreviewIcon = new UIIcon(Icons.POSE, (b) -> this.toggleModelPreview());
@@ -204,7 +206,7 @@ public class UITexturePainter extends UIElement
         this.modelPickerIcon.tooltip(UIKeys.FORMS_EDITOR_MODEL_PICK_MODEL, Direction.BOTTOM);
         this.modelPickerIcon.setVisible(false);
 
-        this.toolBar.add(this.saveIcon, this.resizeIcon, this.extractIcon, this.analyzeIcon, new UISeparator().margin(UIConstants.MARGIN, 0), this.toolIconBrush, this.toolIconEraser, this.toolIconMove, this.toolIconFill, this.toolIconPipette, this.toolIconSelection, new UISeparator().margin(UIConstants.MARGIN, 0), this.modelPreviewIcon, this.modelPickerIcon);
+        this.toolBar.add(this.saveIcon, this.resizeIcon, this.extractIcon, this.analyzeIcon, new UISeparator().margin(UIConstants.MARGIN, 0), this.toolIconBrush, this.toolIconEraser, this.toolIconMove, this.toolIconFill, this.toolIconGradient, this.toolIconPipette, this.toolIconSelection, new UISeparator().margin(UIConstants.MARGIN, 0), this.modelPreviewIcon, this.modelPickerIcon);
         this.iconBar.add(this.toolBar);
     }
 
@@ -728,6 +730,7 @@ public class UITexturePainter extends UIElement
         editor.paletteChangedCallback(() -> this.colorAnalyzer.paletteChanged(editor));
         editor.renameCallback((newLink) -> this.renameDocument(editor, newLink));
         editor.colorSupplier(() -> this.primary.picker.color);
+        editor.secondaryColorSupplier(() -> this.secondary.picker.color);
         editor.pickColorConsumer((color) -> this.primary.setColor(color.getARGBColor()));
         editor.backgroundSupplier(() -> (float) this.brightness.getValue());
         editor.toolSupplier(this::getActiveTexturePaintTool);

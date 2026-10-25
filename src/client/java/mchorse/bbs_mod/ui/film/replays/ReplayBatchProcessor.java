@@ -463,22 +463,16 @@ public class ReplayBatchProcessor
                 return Error.NEED_POSITION_CHANNELS;
             }
 
-            KeyframeChannel yaw = track(replay.replay, "yaw");
+            KeyframeChannel headYaw = track(replay.replay, "headYaw");
             KeyframeChannel pitch = track(replay.replay, "pitch");
 
-            if (yaw == null || pitch == null)
+            if (headYaw == null || pitch == null)
             {
                 continue;
             }
 
-            applyLookAtToChannel(yaw, srcX, srcY, srcZ, targetX, targetY, targetZ, true);
+            applyLookAtToChannel(headYaw, srcX, srcY, srcZ, targetX, targetY, targetZ, true);
             applyLookAtToChannel(pitch, srcX, srcY, srcZ, targetX, targetY, targetZ, false);
-
-            KeyframeChannel headYaw = track(replay.replay, "headYaw");
-            if (headYaw != null)
-            {
-                applyLookAtToChannel(headYaw, srcX, srcY, srcZ, targetX, targetY, targetZ, true);
-            }
 
             KeyframeChannel bodyYaw = track(replay.replay, "bodyYaw");
             if (bodyYaw != null)

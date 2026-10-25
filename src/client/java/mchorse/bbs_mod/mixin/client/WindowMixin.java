@@ -56,7 +56,7 @@ public class WindowMixin
     {
         if (BBSRendering.canReplaceFramebuffer())
         {
-            info.setReturnValue((int) (BBSRendering.getVideoWidth() * BBSModClient.getOriginalFramebufferScale()));
+            info.setReturnValue(BBSRendering.getRenderWidth());
         }
     }
 
@@ -65,7 +65,7 @@ public class WindowMixin
     {
         if (BBSRendering.canReplaceFramebuffer())
         {
-            info.setReturnValue((int) (BBSRendering.getVideoHeight() * BBSModClient.getOriginalFramebufferScale()));
+            info.setReturnValue(BBSRendering.getRenderHeight());
         }
     }
 

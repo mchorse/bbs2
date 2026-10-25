@@ -147,7 +147,7 @@ public abstract class UIFormPanel <T extends Form> extends UIElement
     public void finishEdit()
     {}
 
-    public void pickBone(String bone)
+    public void pickBone(String bone, boolean additive)
     {}
 
     /**
