@@ -34,7 +34,9 @@ import net.minecraft.client.gl.ShaderProgram;
 import org.joml.Vector2d;
 import org.joml.Vector2i;
 
+import java.util.ArrayDeque;
 import java.util.ArrayList;
+import java.util.Deque;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
@@ -77,6 +79,7 @@ public class UIPixelsEditor extends UICanvasEditor
     private boolean hasSelection;
     private List<SelectionRect> selections = new ArrayList<>();
     private SelectionRect currentSelection;
+    private boolean[][] pendingSelection;
     private boolean currentSelectionSubtract;
 
     protected UndoManager<Document> undoManager;
@@ -102,6 +105,7 @@ public class UIPixelsEditor extends UICanvasEditor
 
     private Supplier<TexturePaintTool> toolSupplier = () -> TexturePaintTool.BRUSH;
     private Supplier<TextureStrokeShape> strokeShapeSupplier = () -> TextureStrokeShape.SQUARE;
+    private Supplier<TextureSelectionMode> selectionModeSupplier = () -> TextureSelectionMode.RECTANGLE;
     private Supplier<Boolean> strokeBuildUpSupplier = () -> false;
     private Supplier<Boolean> alphaLockSupplier = () -> false;
     private Supplier<Float> brushSoftnessSupplier = () -> 0.0F;
@@ -154,6 +158,7 @@ public class UIPixelsEditor extends UICanvasEditor
             this.hasSelection = false;
             this.selections.clear();
             this.currentSelection = null;
+            this.pendingSelection = null;
             this.invalidateSelectionMask();
         }
     }
@@ -425,6 +430,13 @@ public class UIPixelsEditor extends UICanvasEditor
         return this;
     }
 
+    public UIPixelsEditor selectionModeSupplier(Supplier<TextureSelectionMode> supplier)
+    {
+        this.selectionModeSupplier = supplier != null ? supplier : () -> TextureSelectionMode.RECTANGLE;
+
+        return this;
+    }
+
     public UIPixelsEditor brushSoftnessSupplier(Supplier<Float> supplier)
     {
         this.brushSoftnessSupplier = supplier != null ? supplier : () -> 0.0F;
@@ -486,6 +498,13 @@ public class UIPixelsEditor extends UICanvasEditor
         return shape == null ? TextureStrokeShape.SQUARE : shape;
     }
 
+    protected TextureSelectionMode getActiveSelectionMode()
+    {
+        TextureSelectionMode mode = this.selectionModeSupplier.get();
+
+        return mode == null ? TextureSelectionMode.RECTANGLE : mode;
+    }
+
     protected boolean isStrokeBuildUpEnabled()
     {
         return Boolean.TRUE.equals(this.strokeBuildUpSupplier.get());
@@ -513,6 +532,11 @@ public class UIPixelsEditor extends UICanvasEditor
         TexturePaintTool t = this.getActivePaintTool();
 
         return t == TexturePaintTool.BRUSH || t == TexturePaintTool.ERASER;
+    }
+
+    private boolean isSelectionBrush()
+    {
+        return this.getActivePaintTool() == TexturePaintTool.SELECTION && this.getActiveSelectionMode() == TextureSelectionMode.BRUSH;
     }
 
     /**
@@ -1169,6 +1193,117 @@ public class UIPixelsEditor extends UICanvasEditor
         }
     }
 
+    private void mergeSelectionMask(boolean[][] mask, boolean[][] pending, boolean selected)
+    {
+        if (pending == null)
+        {
+            return;
+        }
+
+        for (int x = 0; x < this.w; x++)
+        {
+            for (int y = 0; y < this.h; y++)
+            {
+                if (pending[x][y])
+                {
+                    mask[x][y] = selected;
+                }
+            }
+        }
+    }
+
+    private void selectBrush(int x, int y)
+    {
+        int left = (this.brushSize - 1) / 2;
+        int right = this.brushSize / 2;
+        boolean circle = this.getActiveStrokeShape() == TextureStrokeShape.CIRCLE;
+
+        for (int dx = -left; dx <= right; dx++)
+        {
+            for (int dy = -left; dy <= right; dy++)
+            {
+                int px = x + dx;
+                int py = y + dy;
+
+                if (px >= 0 && py >= 0 && px < this.w && py < this.h && (!circle || this.isCircleMaskCell(dx, dy, left)))
+                {
+                    this.pendingSelection[px][py] = true;
+                }
+            }
+        }
+
+        this.invalidateSelectionMask();
+    }
+
+    private boolean[][] createColorSelection(Vector2i pixel, boolean connected)
+    {
+        boolean[][] mask = this.createSelectionMask();
+
+        if (pixel.x < 0 || pixel.y < 0 || pixel.x >= this.w || pixel.y >= this.h)
+        {
+            return mask;
+        }
+
+        int target = this.getSelectionSampleColor(pixel.x, pixel.y);
+
+        if (!connected)
+        {
+            for (int x = 0; x < this.w; x++)
+            {
+                for (int y = 0; y < this.h; y++)
+                {
+                    mask[x][y] = this.getSelectionSampleColor(x, y) == target;
+                }
+            }
+
+            return mask;
+        }
+
+        Deque<Vector2i> queue = new ArrayDeque<>();
+
+        mask[pixel.x][pixel.y] = true;
+        queue.add(pixel);
+
+        while (!queue.isEmpty())
+        {
+            Vector2i point = queue.removeFirst();
+
+            this.addWandNeighbor(mask, queue, point.x + 1, point.y, target);
+            this.addWandNeighbor(mask, queue, point.x - 1, point.y, target);
+            this.addWandNeighbor(mask, queue, point.x, point.y + 1, target);
+            this.addWandNeighbor(mask, queue, point.x, point.y - 1, target);
+        }
+
+        return mask;
+    }
+
+    private void addWandNeighbor(boolean[][] mask, Deque<Vector2i> queue, int x, int y, int target)
+    {
+        if (x < 0 || y < 0 || x >= this.w || y >= this.h || mask[x][y] || this.getSelectionSampleColor(x, y) != target)
+        {
+            return;
+        }
+
+        mask[x][y] = true;
+        queue.add(new Vector2i(x, y));
+    }
+
+    private int getSelectionSampleColor(int x, int y)
+    {
+        int lx = x - this.getActiveOffsetX();
+        int ly = y - this.getActiveOffsetY();
+
+        if (this.pixels == null || lx < 0 || ly < 0 || lx >= this.pixels.width || ly >= this.pixels.height)
+        {
+            return 0;
+        }
+
+        Color color = this.pixels.getColor(lx, ly);
+
+        /* Fully transparent pixels count as one color, whatever RGB they keep */
+        return color == null || color.a <= 0F ? 0 : color.getARGBColor();
+    }
+
     private boolean[][] buildSelectionMask()
     {
         boolean[][] mask = this.createSelectionMask();
@@ -1273,6 +1408,23 @@ public class UIPixelsEditor extends UICanvasEditor
         this.invalidateSelectionMask();
     }
 
+    private void applyPendingSelection()
+    {
+        if (this.pendingSelection == null)
+        {
+            return;
+        }
+
+        boolean[][] mask = this.buildSelectionMask();
+
+        this.mergeSelectionMask(mask, this.pendingSelection, !this.currentSelectionSubtract);
+        this.selections = this.buildSelectionsFromMask(mask);
+        this.hasSelection = !this.selections.isEmpty();
+        this.pendingSelection = null;
+        this.currentSelectionSubtract = false;
+        this.invalidateSelectionMask();
+    }
+
     /** Mark the GPU selection mask stale so it's rebuilt before the next render. */
     private void invalidateSelectionMask()
     {
@@ -1290,6 +1442,7 @@ public class UIPixelsEditor extends UICanvasEditor
         boolean[][] mask = this.buildSelectionMask();
 
         this.fillSelectionMask(mask, this.currentSelection, !this.currentSelectionSubtract);
+        this.mergeSelectionMask(mask, this.pendingSelection, !this.currentSelectionSubtract);
 
         if (this.selectionMaskPixels == null || this.selectionMaskPixels.width != this.w || this.selectionMaskPixels.height != this.h)
         {
@@ -1975,9 +2128,25 @@ public class UIPixelsEditor extends UICanvasEditor
                 this.selections.clear();
             }
 
+            TextureSelectionMode mode = this.getActiveSelectionMode();
+
             this.hasSelection = !this.selections.isEmpty() || !subtract;
-            this.currentSelection = new SelectionRect(pixel.x, pixel.y, pixel.x, pixel.y);
             this.currentSelectionSubtract = subtract;
+
+            if (mode == TextureSelectionMode.RECTANGLE)
+            {
+                this.currentSelection = new SelectionRect(pixel.x, pixel.y, pixel.x, pixel.y);
+            }
+            else if (mode == TextureSelectionMode.BRUSH)
+            {
+                this.pendingSelection = this.createSelectionMask();
+                this.selectBrush(pixel.x, pixel.y);
+            }
+            else
+            {
+                this.pendingSelection = this.createColorSelection(pixel, mode == TextureSelectionMode.WAND);
+                this.applyPendingSelection();
+            }
 
             return;
         }
@@ -2047,6 +2216,11 @@ public class UIPixelsEditor extends UICanvasEditor
             this.currentSelection.x2 = hoverPixel.x;
             this.currentSelection.y2 = hoverPixel.y;
             this.applyCurrentSelection();
+        }
+
+        if (this.dragging && this.getActivePaintTool() == TexturePaintTool.SELECTION && this.pendingSelection != null)
+        {
+            this.applyPendingSelection();
         }
 
         if (this.gradientStart != null)
@@ -2141,7 +2315,7 @@ public class UIPixelsEditor extends UICanvasEditor
         this.renderCanvasOverlay(context);
 
         /* Draw brush preview for stroke tools */
-        if (this.isStrokePaintTool())
+        if (this.isStrokePaintTool() || this.isSelectionBrush())
         {
             int pixelX = (int) Math.floor(this.scaleX.from(context.mouseX));
             int pixelY = (int) Math.floor(this.scaleY.from(context.mouseY));
@@ -2153,7 +2327,7 @@ public class UIPixelsEditor extends UICanvasEditor
             this.renderGradientPreview(context);
         }
 
-        if (this.hasSelection || this.currentSelection != null)
+        if (this.hasSelection || this.currentSelection != null || this.pendingSelection != null)
         {
             context.batcher.clip(this.area, context);
             this.renderSelection(context);
@@ -2170,6 +2344,16 @@ public class UIPixelsEditor extends UICanvasEditor
                 {
                     this.currentSelection.x2 = current.x;
                     this.currentSelection.y2 = current.y;
+                }
+                else if (this.pendingSelection != null)
+                {
+                    Vector2i last = this.getHoverPixel(this.lastX, this.lastY);
+                    double distance = Math.max(new Vector2d(current.x, current.y).distance(last.x, last.y), 1);
+
+                    for (int i = 0; i <= distance; i++)
+                    {
+                        this.selectBrush((int) Lerps.lerp(last.x, current.x, i / distance), (int) Lerps.lerp(last.y, current.y, i / distance));
+                    }
                 }
 
                 this.lastX = context.mouseX;

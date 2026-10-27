@@ -72,6 +72,7 @@ public class UITexturePainter extends UIElement
     private TexturePaintTool activeTool = TexturePaintTool.BRUSH;
     private TextureStrokeShape activeStrokeShape = TextureStrokeShape.SQUARE;
     private ModelFillMode activeFillMode = ModelFillMode.CONNECTED_COLORS;
+    private TextureSelectionMode activeSelectionMode = TextureSelectionMode.RECTANGLE;
     private boolean brushBuildUp;
 
     /**
@@ -125,6 +126,7 @@ public class UITexturePainter extends UIElement
     private UIElement gradientDistributionOption;
     private UITrackpad gradientDistribution;
     private UIIcon fillMode;
+    private UIIcon selectionMode;
 
     private UITextureTabs tabs;
     private UIElement content;
@@ -301,12 +303,16 @@ public class UITexturePainter extends UIElement
         this.fillMode.wh(OPTIONS_CONTROL_HEIGHT, OPTIONS_CONTROL_HEIGHT).maxH(OPTIONS_CONTROL_HEIGHT);
         this.fillMode.tooltip(UIKeys.TEXTURES_FILL_MODE, Direction.BOTTOM);
 
+        this.selectionMode = new UIIcon(this::getSelectionModeIcon, (b) -> this.openSelectionModeMenu());
+        this.selectionMode.wh(OPTIONS_CONTROL_HEIGHT, OPTIONS_CONTROL_HEIGHT).maxH(OPTIONS_CONTROL_HEIGHT);
+        this.selectionMode.tooltip(UIKeys.TEXTURES_SELECTION_MODE, Direction.BOTTOM);
+
         this.trackpadOptions = UI.row(UIConstants.SCROLL_PADDING);
         this.trackpadOptions.row().resize().height(OPTIONS_CONTROL_HEIGHT);
         this.toolOptionsSeparator = new UISeparator();
         this.toolOptionsSeparator.margin(UIConstants.MARGIN, 0);
 
-        this.options.add(this.colorPickersRow, this.alphaLockToggle, new UISeparator().margin(UIConstants.MARGIN, 0), this.trackpadOptions, this.toolOptionsSeparator, this.roundBrushToggle, this.brushBuildUpToggle, this.mirrorToggle, this.fillMode);
+        this.options.add(this.colorPickersRow, this.alphaLockToggle, new UISeparator().margin(UIConstants.MARGIN, 0), this.trackpadOptions, this.toolOptionsSeparator, this.roundBrushToggle, this.brushBuildUpToggle, this.mirrorToggle, this.fillMode, this.selectionMode);
     }
 
     private UIElement createTrackpadOption(Icon icon, IKey tooltip, UITrackpad trackpad)
@@ -568,6 +574,34 @@ public class UITexturePainter extends UIElement
         this.activeFillMode = mode;
     }
 
+    private Icon getSelectionModeIcon()
+    {
+        return switch (this.activeSelectionMode)
+        {
+            case RECTANGLE -> Icons.OUTLINE;
+            case BRUSH -> Icons.BRUSH;
+            case COLOR -> Icons.COLOR;
+            case WAND -> Icons.MATERIAL;
+        };
+    }
+
+    private void openSelectionModeMenu()
+    {
+        this.getContext().replaceContextMenu((menu) ->
+        {
+            menu.action(Icons.OUTLINE, UIKeys.TEXTURES_SELECTION_MODE_RECTANGLE, this.activeSelectionMode == TextureSelectionMode.RECTANGLE, () -> this.setSelectionMode(TextureSelectionMode.RECTANGLE));
+            menu.action(Icons.BRUSH, UIKeys.TEXTURES_SELECTION_MODE_BRUSH, this.activeSelectionMode == TextureSelectionMode.BRUSH, () -> this.setSelectionMode(TextureSelectionMode.BRUSH));
+            menu.action(Icons.COLOR, UIKeys.TEXTURES_SELECTION_MODE_COLOR, this.activeSelectionMode == TextureSelectionMode.COLOR, () -> this.setSelectionMode(TextureSelectionMode.COLOR));
+            menu.action(Icons.MATERIAL, UIKeys.TEXTURES_SELECTION_MODE_WAND, this.activeSelectionMode == TextureSelectionMode.WAND, () -> this.setSelectionMode(TextureSelectionMode.WAND));
+        });
+    }
+
+    private void setSelectionMode(TextureSelectionMode mode)
+    {
+        this.activeSelectionMode = mode;
+        this.refreshToolUi();
+    }
+
     public boolean isBrushBuildUpEnabled()
     {
         return this.brushBuildUp;
@@ -654,6 +688,8 @@ public class UITexturePainter extends UIElement
         this.brushSizeOption.tooltip(modelView ? UIKeys.TEXTURES_MODEL_BRUSH_SIZE : UIKeys.TEXTURES_BRUSH_SIZE, Direction.BOTTOM);
         boolean strokeTool = this.activeTool == TexturePaintTool.BRUSH || this.activeTool == TexturePaintTool.ERASER;
         boolean eraserTool = this.activeTool == TexturePaintTool.ERASER;
+        boolean selectionTool = this.activeTool == TexturePaintTool.SELECTION;
+        boolean selectionBrush = selectionTool && this.activeSelectionMode == TextureSelectionMode.BRUSH;
         ModelInstance model = this.modelPreviewPanel.getModel();
 
         this.trackpadOptions.removeAll();
@@ -662,6 +698,10 @@ public class UITexturePainter extends UIElement
         if (strokeTool)
         {
             this.trackpadOptions.add(this.brushSizeOption, this.brushSoftnessOption);
+        }
+        else if (selectionBrush)
+        {
+            this.trackpadOptions.add(this.brushSizeOption);
         }
 
         if (this.activeTool == TexturePaintTool.BRUSH)
@@ -679,11 +719,12 @@ public class UITexturePainter extends UIElement
             this.trackpadOptions.add(this.gradientVarianceOption, this.gradientDistributionOption);
         }
 
-        this.roundBrushToggle.setVisible(strokeTool);
+        this.roundBrushToggle.setVisible(strokeTool || selectionBrush);
         this.brushBuildUpToggle.setVisible(strokeTool);
         this.mirrorToggle.setVisible(modelView && strokeTool && model != null && model.model instanceof Model);
         this.fillMode.setVisible(modelView && this.activeTool == TexturePaintTool.FILL && model != null && model.model instanceof Model);
-        this.toolOptionsSeparator.setVisible(strokeTool || this.fillMode.isVisible());
+        this.selectionMode.setVisible(selectionTool);
+        this.toolOptionsSeparator.setVisible(strokeTool || selectionTool || this.fillMode.isVisible());
 
         this.toolBar.resize();
         this.options.resize();
@@ -762,6 +803,7 @@ public class UITexturePainter extends UIElement
         editor.backgroundSupplier(() -> (float) this.brightness.getValue());
         editor.toolSupplier(this::getActiveTexturePaintTool);
         editor.strokeShapeSupplier(this::getActiveTextureStrokeShape);
+        editor.selectionModeSupplier(() -> this.activeSelectionMode);
         editor.strokeBuildUpSupplier(this::isBrushBuildUpEnabled);
         editor.alphaLockSupplier(() -> this.alphaLockToggle.isActive());
         editor.brushSoftnessSupplier(() -> (float) this.brushSoftness.getValue() / 100.0F);
