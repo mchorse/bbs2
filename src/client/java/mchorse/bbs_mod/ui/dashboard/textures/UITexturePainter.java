@@ -13,6 +13,9 @@ import mchorse.bbs_mod.ui.Keys;
 import mchorse.bbs_mod.ui.UIKeys;
 import mchorse.bbs_mod.ui.dashboard.textures.data.Document;
 import mchorse.bbs_mod.ui.dashboard.textures.layers.UILayersPanel;
+import mchorse.bbs_mod.ui.dashboard.textures.tools.ITextureTool;
+import mchorse.bbs_mod.ui.dashboard.textures.tools.TextureToolOptions;
+import mchorse.bbs_mod.ui.dashboard.textures.tools.TextureTools;
 import mchorse.bbs_mod.ui.framework.UIContext;
 import mchorse.bbs_mod.ui.framework.elements.IUIElement;
 import mchorse.bbs_mod.ui.framework.elements.UIElement;
@@ -51,14 +54,11 @@ public class UITexturePainter extends UIElement
     private static final int OPTIONS_BAR_HEIGHT = 24;
     private static final int OPTIONS_CONTROL_HEIGHT = 20;
     private static final int DEFAULT_LAYERS_WIDTH = 160;
-    private static final int MAX_BRUSH_SIZE = 1024;
 
     private List<UITextureEditor> editors = new ArrayList<>();
     private int currentIndex = -1;
+    public final TextureTools tools;
     public UITrackpad brightness;
-    public UITrackpad brushSize;
-    public UITrackpad brushSoftness;
-    public UITrackpad brushAlpha;
 
     public UIColor primary;
     public UIColor secondary;
@@ -69,24 +69,6 @@ public class UITexturePainter extends UIElement
     public UIIcon extractIcon;
     public UIIcon analyzeIcon;
 
-    private TexturePaintTool activeTool = TexturePaintTool.BRUSH;
-    private TextureStrokeShape activeStrokeShape = TextureStrokeShape.SQUARE;
-    private ModelFillMode activeFillMode = ModelFillMode.CONNECTED_COLORS;
-    private TextureSelectionMode activeSelectionMode = TextureSelectionMode.RECTANGLE;
-    private boolean brushBuildUp;
-
-    /**
-     * Non-null while Alt is held to temporarily use the eyedropper; stores the tool to restore on Alt release.
-     * Null means Alt-eyedropper is not active.
-     */
-    private TexturePaintTool toolBeforeAltPipette;
-
-    /**
-     * Non-null while the right mouse button drives the temporary eraser; stores the tool to restore
-     * when the stroke ends. Null means the right-mouse-button eraser is not active.
-     */
-    private TexturePaintTool toolBeforeSecondaryEraser;
-
     private UIElement iconBar;
     private UIScrollView toolBar;
     private UIElement editorHost;
@@ -95,13 +77,6 @@ public class UITexturePainter extends UIElement
     private UIElement layersHost;
     private UILayersPanel layersPanel;
 
-    private UIIcon toolIconBrush;
-    private UIIcon toolIconEraser;
-    private UIIcon toolIconMove;
-    private UIIcon toolIconFill;
-    private UIIcon toolIconGradient;
-    private UIIcon toolIconPipette;
-    private UIIcon toolIconSelection;
     private UIIcon modelPreviewIcon;
     private UIIcon modelPickerIcon;
     
@@ -109,24 +84,10 @@ public class UITexturePainter extends UIElement
     private UITextureColorAnalyzer colorAnalyzer;
     private UIElement currentSideView;
 
-    private UIElement trackpadOptions;
+    private TextureToolOptions toolOptions;
     private UISeparator toolOptionsSeparator;
     private UIElement brightnessOption;
-    private UIElement brushSizeOption;
-    private UIElement brushSoftnessOption;
-    private UIElement brushAlphaOption;
-    private UIIcon roundBrushToggle;
-    private UIIcon brushBuildUpToggle;
-    private UIIcon mirrorToggle;
     private UIIcon alphaLockToggle;
-    private UIElement eraserOpacityOption;
-    private UITrackpad eraserOpacity;
-    private UIElement gradientVarianceOption;
-    private UITrackpad gradientVariance;
-    private UIElement gradientDistributionOption;
-    private UITrackpad gradientDistribution;
-    private UIIcon fillMode;
-    private UIIcon selectionMode;
 
     private UITextureTabs tabs;
     private UIElement content;
@@ -135,6 +96,7 @@ public class UITexturePainter extends UIElement
     public UITexturePainter(Consumer<Link> saveCallback)
     {
         this.saveCallback = saveCallback;
+        this.tools = new TextureTools(this);
 
         this.tabs = new UITextureTabs(this);
         this.tabs.relative(this).w(1F).h(UITextureTabs.TABS_HEIGHT_PX);
@@ -199,13 +161,6 @@ public class UITexturePainter extends UIElement
         this.analyzeIcon.tooltip(UIKeys.TEXTURES_ANALYZER_TITLE, Direction.BOTTOM);
         this.analyzeIcon.highlight(() -> this.isAnalyzerView() ? Direction.BOTTOM : null);
 
-        this.toolIconBrush = this.createToolIcon(Icons.BRUSH, UIKeys.TEXTURES_TOOLS_BRUSH, TexturePaintTool.BRUSH);
-        this.toolIconEraser = this.createToolIcon(Icons.ERASER, UIKeys.TEXTURES_TOOLS_ERASER, TexturePaintTool.ERASER);
-        this.toolIconMove = this.createToolIcon(Icons.ALL_DIRECTIONS, UIKeys.TEXTURES_TOOLS_MOVE, TexturePaintTool.MOVE);
-        this.toolIconFill = this.createToolIcon(Icons.BUCKET, UIKeys.TEXTURES_TOOLS_FILL, TexturePaintTool.FILL);
-        this.toolIconGradient = this.createToolIcon(Icons.PAINT_ROLLER, UIKeys.TEXTURES_TOOLS_GRADIENT, TexturePaintTool.GRADIENT);
-        this.toolIconPipette = this.createToolIcon(Icons.EYEDROPPER, UIKeys.TEXTURES_TOOLS_EYEDROPPER, TexturePaintTool.PIPETTE);
-        this.toolIconSelection = this.createToolIcon(Icons.OUTLINE, UIKeys.TEXTURES_TOOLS_SELECTION, TexturePaintTool.SELECTION);
         this.modelPreviewIcon = new UIIcon(Icons.POSE, (b) -> this.toggleModelPreview());
 
         this.modelPreviewIcon.tooltip(UIKeys.TEXTURES_PREVIEW_MODEL, Direction.BOTTOM);
@@ -214,20 +169,23 @@ public class UITexturePainter extends UIElement
         this.modelPickerIcon.tooltip(UIKeys.FORMS_EDITOR_MODEL_PICK_MODEL, Direction.BOTTOM);
         this.modelPickerIcon.setVisible(false);
 
-        this.toolBar.add(this.saveIcon, this.resizeIcon, this.extractIcon, this.analyzeIcon, new UISeparator().margin(UIConstants.MARGIN, 0), this.toolIconBrush, this.toolIconEraser, this.toolIconMove, this.toolIconFill, this.toolIconGradient, this.toolIconPipette, this.toolIconSelection, new UISeparator().margin(UIConstants.MARGIN, 0), this.modelPreviewIcon, this.modelPickerIcon);
+        this.toolBar.add(this.saveIcon, this.resizeIcon, this.extractIcon, this.analyzeIcon, new UISeparator().margin(UIConstants.MARGIN, 0));
+
+        for (ITextureTool tool : this.tools.getTools())
+        {
+            this.toolBar.add(this.createToolIcon(tool));
+        }
+
+        this.toolBar.add(new UISeparator().margin(UIConstants.MARGIN, 0), this.modelPreviewIcon, this.modelPickerIcon);
         this.iconBar.add(this.toolBar);
     }
 
-    private UIIcon createToolIcon(Icon icon, IKey tooltip, TexturePaintTool tool)
+    private UIIcon createToolIcon(ITextureTool tool)
     {
-        UIIcon button = new UIIcon(icon, (b) -> this.userSelectTool(tool));
+        UIIcon button = new UIIcon(tool.getIcon(), (b) -> this.tools.select(tool));
 
-        button.highlight(() -> this.activeTool == tool ? Direction.BOTTOM : null);
-
-        if (tooltip != null)
-        {
-            button.tooltip(tooltip, Direction.BOTTOM);
-        }
+        button.highlight(() -> this.tools.getActive() == tool ? Direction.BOTTOM : null);
+        button.tooltip(tool.getLabel(), Direction.BOTTOM);
 
         return button;
     }
@@ -257,81 +215,13 @@ public class UITexturePainter extends UIElement
 
         this.brightness = new UITrackpad();
         this.brightness.limit(0, 1).setValue(0.7);
-        this.brightnessOption = this.createTrackpadOption(Icons.SUN, UIKeys.TEXTURES_VIEWER_BRIGHTNESS, this.brightness);
+        this.brightnessOption = TextureToolOptions.createTrackpad(Icons.SUN, UIKeys.TEXTURES_VIEWER_BRIGHTNESS, this.brightness);
 
-        this.brushSize = new UITrackpad((v) -> this.setBrushSize(v.intValue()));
-        this.brushSize.integer().limit(1, MAX_BRUSH_SIZE, true).setValue(1);
-        this.brushSoftness = new UITrackpad((v) -> {});
-        this.brushSoftness.integer().limit(0, 100, true).setValue(0);
-        this.brushAlpha = new UITrackpad((v) -> {});
-        this.brushAlpha.integer().limit(0, 100, true).setValue(100);
-
-        this.brushSizeOption = this.createTrackpadOption(Icons.SCALE, UIKeys.TEXTURES_BRUSH_SIZE, this.brushSize);
-        this.brushSoftnessOption = this.createTrackpadOption(Icons.FADING, UIKeys.TEXTURES_BRUSH_SOFTNESS, this.brushSoftness);
-        this.brushAlphaOption = this.createTrackpadOption(Icons.CHECKBOARD, UIKeys.TEXTURES_BRUSH_ALPHA, this.brushAlpha);
-        this.roundBrushToggle = new UIIcon(Icons.CIRCLE, (b) -> this.setRoundBrushEnabled(this.activeStrokeShape != TextureStrokeShape.CIRCLE));
-        this.roundBrushToggle.wh(OPTIONS_CONTROL_HEIGHT, OPTIONS_CONTROL_HEIGHT).maxH(OPTIONS_CONTROL_HEIGHT);
-        this.roundBrushToggle.tooltip(UIKeys.TEXTURES_BRUSH_SHAPE_CIRCLE, Direction.BOTTOM);
-        this.roundBrushToggle.highlight(() -> this.activeStrokeShape == TextureStrokeShape.CIRCLE ? Direction.BOTTOM : null);
-        this.brushBuildUpToggle = new UIIcon(Icons.GALLERY, (b) -> this.brushBuildUp = !this.brushBuildUp);
-        this.brushBuildUpToggle.wh(OPTIONS_CONTROL_HEIGHT, OPTIONS_CONTROL_HEIGHT).maxH(OPTIONS_CONTROL_HEIGHT);
-        this.brushBuildUpToggle.tooltip(UIKeys.TEXTURES_BRUSH_ACCUMULATIVE, Direction.BOTTOM);
-        this.brushBuildUpToggle.highlight(() -> this.brushBuildUp ? Direction.BOTTOM : null);
-
-        this.mirrorToggle = new UIIcon(Icons.X, (b) ->
-        {
-            this.finishModelStroke();
-            b.active(!b.isActive());
-        });
-        this.mirrorToggle.wh(OPTIONS_CONTROL_HEIGHT, OPTIONS_CONTROL_HEIGHT).maxH(OPTIONS_CONTROL_HEIGHT);
-        this.mirrorToggle.tooltip(UIKeys.TEXTURES_MODEL_MIRROR, Direction.BOTTOM);
-        this.mirrorToggle.highlight(() -> this.mirrorToggle.isActive() ? Direction.BOTTOM : null);
-        this.mirrorToggle.keys().register(Keys.PIXEL_MIRROR, this.mirrorToggle::clickItself).strict().category(UIKeys.TEXTURES_KEYS_CATEGORY);
-
-        this.eraserOpacity = new UITrackpad((v) -> {});
-        this.eraserOpacity.limit(0, 100).setValue(100);
-        this.eraserOpacityOption = this.createTrackpadOption(Icons.DROP, UIKeys.TEXTURES_ERASER_OPACITY, this.eraserOpacity);
-
-        this.gradientVariance = new UITrackpad((v) -> {});
-        this.gradientVariance.integer().limit(0, 100, true).setValue(0);
-        this.gradientVarianceOption = this.createTrackpadOption(Icons.SPRAY, UIKeys.TEXTURES_GRADIENT_VARIANCE, this.gradientVariance);
-        this.gradientDistribution = new UITrackpad((v) -> {});
-        this.gradientDistribution.limit(-1, 1).values(0.05, 0.01, 0.2).setValue(0);
-        this.gradientDistributionOption = this.createTrackpadOption(Icons.CURVES, UIKeys.TEXTURES_GRADIENT_DISTRIBUTION, this.gradientDistribution);
-
-        this.fillMode = new UIIcon(this::getModelFillModeIcon, (b) -> this.openFillModeMenu());
-        this.fillMode.wh(OPTIONS_CONTROL_HEIGHT, OPTIONS_CONTROL_HEIGHT).maxH(OPTIONS_CONTROL_HEIGHT);
-        this.fillMode.tooltip(UIKeys.TEXTURES_FILL_MODE, Direction.BOTTOM);
-
-        this.selectionMode = new UIIcon(this::getSelectionModeIcon, (b) -> this.openSelectionModeMenu());
-        this.selectionMode.wh(OPTIONS_CONTROL_HEIGHT, OPTIONS_CONTROL_HEIGHT).maxH(OPTIONS_CONTROL_HEIGHT);
-        this.selectionMode.tooltip(UIKeys.TEXTURES_SELECTION_MODE, Direction.BOTTOM);
-
-        this.trackpadOptions = UI.row(UIConstants.SCROLL_PADDING);
-        this.trackpadOptions.row().resize().height(OPTIONS_CONTROL_HEIGHT);
+        this.toolOptions = new TextureToolOptions();
         this.toolOptionsSeparator = new UISeparator();
         this.toolOptionsSeparator.margin(UIConstants.MARGIN, 0);
 
-        this.options.add(this.colorPickersRow, this.alphaLockToggle, new UISeparator().margin(UIConstants.MARGIN, 0), this.trackpadOptions, this.toolOptionsSeparator, this.roundBrushToggle, this.brushBuildUpToggle, this.mirrorToggle, this.fillMode, this.selectionMode);
-    }
-
-    private UIElement createTrackpadOption(Icon icon, IKey tooltip, UITrackpad trackpad)
-    {
-        UIElement option = new UIElement();
-
-        option.wh(OPTIONS_CONTROL_HEIGHT + 60, OPTIONS_CONTROL_HEIGHT);
-        option.tooltip(tooltip, Direction.BOTTOM);
-
-        trackpad.relative(option).x(OPTIONS_CONTROL_HEIGHT).y(0.5F).anchorY(0.5F).wh(60, UIConstants.CONTROL_HEIGHT).maxW(60).maxH(UIConstants.CONTROL_HEIGHT);
-
-        UIIcon label = new UIIcon(icon, null);
-
-        label.relative(option).wh(OPTIONS_CONTROL_HEIGHT, OPTIONS_CONTROL_HEIGHT).maxH(OPTIONS_CONTROL_HEIGHT);
-        label.hoverColor(label.activeColor);
-
-        option.add(label, trackpad);
-
-        return option;
+        this.options.add(this.colorPickersRow, this.alphaLockToggle, new UISeparator().margin(UIConstants.MARGIN, 0), this.toolOptions.trackpads, this.toolOptionsSeparator, this.toolOptions.toggles);
     }
 
     private void buildLayers()
@@ -357,14 +247,17 @@ public class UITexturePainter extends UIElement
 
         this.keys().register(Keys.SAVE, this.saveIcon::clickItself).inside().category(category);
         this.keys().register(Keys.PIXEL_SWAP, this::swapColors).inside().category(category);
-        this.keys().register(Keys.PIXEL_TOOL_BRUSH, () -> this.userSelectTool(TexturePaintTool.BRUSH)).inside().category(category);
-        this.keys().register(Keys.PIXEL_TOOL_ERASER, () -> this.userSelectTool(TexturePaintTool.ERASER)).inside().category(category);
-        this.keys().register(Keys.PIXEL_TOOL_MOVE, () -> this.userSelectTool(TexturePaintTool.MOVE)).inside().category(category);
-        this.keys().register(Keys.PIXEL_TOOL_FILL, () -> this.userSelectTool(TexturePaintTool.FILL)).inside().strict().category(category);
-        this.keys().register(Keys.PIXEL_TOOL_GRADIENT, () -> this.userSelectTool(TexturePaintTool.GRADIENT)).inside().category(category);
-        this.keys().register(Keys.PIXEL_TOOL_SELECTION, () -> this.userSelectTool(TexturePaintTool.SELECTION)).inside().category(category);
-        this.keys().register(Keys.PIXEL_BRUSH_DEC, () -> this.adjustBrushSize(-1)).inside().category(category);
-        this.keys().register(Keys.PIXEL_BRUSH_INC, () -> this.adjustBrushSize(1)).inside().category(category);
+
+        for (ITextureTool tool : this.tools.getTools())
+        {
+            if (tool.getKey() != null)
+            {
+                this.keys().register(tool.getKey(), () -> this.tools.select(tool)).inside().strict().category(category);
+            }
+        }
+
+        this.keys().register(Keys.PIXEL_BRUSH_DEC, () -> this.tools.brush.adjustSize(-1)).inside().category(category);
+        this.keys().register(Keys.PIXEL_BRUSH_INC, () -> this.tools.brush.adjustSize(1)).inside().category(category);
         this.keys().register(Keys.PIXEL_MODEL_SHOW_ALL, this.modelPreviewPanel.parts::showAll).inside().strict().active(this::isModelView).category(category);
         this.keys().register(Keys.CYCLE_PANELS, this::cycleTabs).inside().category(category);
     }
@@ -423,9 +316,16 @@ public class UITexturePainter extends UIElement
         }
     }
 
-    private boolean isModelView()
+    public boolean isModelView()
     {
         return this.currentSideView == this.modelPreviewPanel;
+    }
+
+    public boolean hasCubicModel()
+    {
+        ModelInstance model = this.modelPreviewPanel.getModel();
+
+        return model != null && model.model instanceof Model;
     }
 
     private boolean isAnalyzerView()
@@ -517,214 +417,17 @@ public class UITexturePainter extends UIElement
         }
     }
 
-    private void adjustBrushSize(int delta)
-    {
-        int n = MathUtils.clamp((int) this.brushSize.getValue() + delta, 1, MAX_BRUSH_SIZE);
-
-        if (n == (int) this.brushSize.getValue())
-        {
-            return;
-        }
-
-        this.brushSize.setValue(n);
-        this.setBrushSize(n);
-    }
-
-    /**
-     * Current pixel tool for the texture editor (single source of truth for UI and canvas input).
-     */
-    public TexturePaintTool getActiveTexturePaintTool()
-    {
-        return this.activeTool;
-    }
-
-    public TextureStrokeShape getActiveTextureStrokeShape()
-    {
-        return this.activeStrokeShape;
-    }
-
-    public ModelFillMode getModelFillMode()
-    {
-        return this.activeFillMode;
-    }
-
-    private Icon getModelFillModeIcon()
-    {
-        return switch (this.activeFillMode)
-        {
-            case ELEMENT -> Icons.BLOCK;
-            case FACE -> Icons.SQUARE;
-            case CONNECTED_COLORS -> Icons.MATERIAL;
-        };
-    }
-
-    private void openFillModeMenu()
-    {
-        this.getContext().replaceContextMenu((menu) ->
-        {
-            menu.action(Icons.BLOCK, UIKeys.TEXTURES_FILL_MODE_ELEMENT, this.activeFillMode == ModelFillMode.ELEMENT, () -> this.setModelFillMode(ModelFillMode.ELEMENT));
-            menu.action(Icons.SQUARE, UIKeys.TEXTURES_FILL_MODE_FACE, this.activeFillMode == ModelFillMode.FACE, () -> this.setModelFillMode(ModelFillMode.FACE));
-            menu.action(Icons.MATERIAL, UIKeys.TEXTURES_FILL_MODE_CONNECTED_COLORS, this.activeFillMode == ModelFillMode.CONNECTED_COLORS, () -> this.setModelFillMode(ModelFillMode.CONNECTED_COLORS));
-        });
-    }
-
-    private void setModelFillMode(ModelFillMode mode)
-    {
-        this.finishModelStroke();
-        this.activeFillMode = mode;
-    }
-
-    private Icon getSelectionModeIcon()
-    {
-        return switch (this.activeSelectionMode)
-        {
-            case RECTANGLE -> Icons.OUTLINE;
-            case BRUSH -> Icons.BRUSH;
-            case COLOR -> Icons.COLOR;
-            case WAND -> Icons.MATERIAL;
-        };
-    }
-
-    private void openSelectionModeMenu()
-    {
-        this.getContext().replaceContextMenu((menu) ->
-        {
-            menu.action(Icons.OUTLINE, UIKeys.TEXTURES_SELECTION_MODE_RECTANGLE, this.activeSelectionMode == TextureSelectionMode.RECTANGLE, () -> this.setSelectionMode(TextureSelectionMode.RECTANGLE));
-            menu.action(Icons.BRUSH, UIKeys.TEXTURES_SELECTION_MODE_BRUSH, this.activeSelectionMode == TextureSelectionMode.BRUSH, () -> this.setSelectionMode(TextureSelectionMode.BRUSH));
-            menu.action(Icons.COLOR, UIKeys.TEXTURES_SELECTION_MODE_COLOR, this.activeSelectionMode == TextureSelectionMode.COLOR, () -> this.setSelectionMode(TextureSelectionMode.COLOR));
-            menu.action(Icons.MATERIAL, UIKeys.TEXTURES_SELECTION_MODE_WAND, this.activeSelectionMode == TextureSelectionMode.WAND, () -> this.setSelectionMode(TextureSelectionMode.WAND));
-        });
-    }
-
-    private void setSelectionMode(TextureSelectionMode mode)
-    {
-        this.activeSelectionMode = mode;
-        this.refreshToolUi();
-    }
-
-    public boolean isBrushBuildUpEnabled()
-    {
-        return this.brushBuildUp;
-    }
-
     public boolean isMirrorEnabled()
     {
-        return this.mirrorToggle.isActive();
+        return this.tools.brush.isMirror();
     }
 
-    private void setActiveTool(TexturePaintTool tool)
+    public void refreshToolUi()
     {
-        if (this.activeTool == tool)
-        {
-            return;
-        }
-
-        this.activeTool = tool;
-        this.refreshToolUi();
-    }
-
-    /**
-     * Tool change from UI or keyboard shortcuts; also cancels any active temporary mode (Alt-eyedropper or
-     * right-mouse-button eraser) so releasing the modifier afterwards does not unexpectedly restore the
-     * old tool.
-     */
-    private void userSelectTool(TexturePaintTool tool)
-    {
-        this.finishModelStroke();
-        this.toolBeforeAltPipette = null;
-        this.toolBeforeSecondaryEraser = null;
-        this.setActiveTool(tool);
-    }
-
-    private void setRoundBrushEnabled(boolean value)
-    {
-        this.activeStrokeShape = value ? TextureStrokeShape.CIRCLE : TextureStrokeShape.SQUARE;
-    }
-
-    private void updateAltPipetteHold()
-    {
-        boolean alt = Window.isAltPressed();
-
-        if (alt && this.toolBeforeAltPipette == null && this.toolBeforeSecondaryEraser == null && this.activeTool != TexturePaintTool.PIPETTE)
-        {
-            this.finishModelStroke();
-            this.toolBeforeAltPipette = this.activeTool;
-            this.setActiveTool(TexturePaintTool.PIPETTE);
-        }
-        else if (!alt && this.toolBeforeAltPipette != null)
-        {
-            this.setActiveTool(this.toolBeforeAltPipette);
-            this.toolBeforeAltPipette = null;
-        }
-    }
-
-    /**
-     * Engages ({@code engage == true}) or disengages the right-mouse-button eraser. While engaged the
-     * active tool is temporarily switched to the eraser; on release the previously selected tool (the
-     * brush) is restored. Driven by {@link UIPixelsEditor}'s canvas input, mirroring the Alt-eyedropper
-     * temporary mode in {@link #updateAltPipetteHold()}.
-     */
-    private void setSecondaryEraser(boolean engage)
-    {
-        if (engage)
-        {
-            if (this.toolBeforeSecondaryEraser == null)
-            {
-                this.toolBeforeSecondaryEraser = this.activeTool;
-                this.setActiveTool(TexturePaintTool.ERASER);
-            }
-        }
-        else if (this.toolBeforeSecondaryEraser != null)
-        {
-            this.setActiveTool(this.toolBeforeSecondaryEraser);
-            this.toolBeforeSecondaryEraser = null;
-        }
-    }
-
-    void refreshToolUi()
-    {
-        boolean modelView = this.isModelView();
-
-        this.brushSizeOption.tooltip(modelView ? UIKeys.TEXTURES_MODEL_BRUSH_SIZE : UIKeys.TEXTURES_BRUSH_SIZE, Direction.BOTTOM);
-        boolean strokeTool = this.activeTool == TexturePaintTool.BRUSH || this.activeTool == TexturePaintTool.ERASER;
-        boolean eraserTool = this.activeTool == TexturePaintTool.ERASER;
-        boolean selectionTool = this.activeTool == TexturePaintTool.SELECTION;
-        boolean selectionBrush = selectionTool && this.activeSelectionMode == TextureSelectionMode.BRUSH;
-        ModelInstance model = this.modelPreviewPanel.getModel();
-
-        this.trackpadOptions.removeAll();
-        this.trackpadOptions.add(this.brightnessOption);
-
-        if (strokeTool)
-        {
-            this.trackpadOptions.add(this.brushSizeOption, this.brushSoftnessOption);
-        }
-        else if (selectionBrush)
-        {
-            this.trackpadOptions.add(this.brushSizeOption);
-        }
-
-        if (this.activeTool == TexturePaintTool.BRUSH)
-        {
-            this.trackpadOptions.add(this.brushAlphaOption);
-        }
-
-        if (eraserTool)
-        {
-            this.trackpadOptions.add(this.eraserOpacityOption);
-        }
-
-        if (this.activeTool == TexturePaintTool.GRADIENT)
-        {
-            this.trackpadOptions.add(this.gradientVarianceOption, this.gradientDistributionOption);
-        }
-
-        this.roundBrushToggle.setVisible(strokeTool || selectionBrush);
-        this.brushBuildUpToggle.setVisible(strokeTool);
-        this.mirrorToggle.setVisible(modelView && strokeTool && model != null && model.model instanceof Model);
-        this.fillMode.setVisible(modelView && this.activeTool == TexturePaintTool.FILL && model != null && model.model instanceof Model);
-        this.selectionMode.setVisible(selectionTool);
-        this.toolOptionsSeparator.setVisible(strokeTool || selectionTool || this.fillMode.isVisible());
+        this.toolOptions.clear();
+        this.toolOptions.trackpad(this.brightnessOption);
+        this.tools.getActive().addOptions(this.toolOptions);
+        this.toolOptionsSeparator.setVisible(this.toolOptions.hasToggles());
 
         this.toolBar.resize();
         this.options.resize();
@@ -797,21 +500,9 @@ public class UITexturePainter extends UIElement
         editor.changedCallback(() -> this.colorAnalyzer.sourceChanged(editor));
         editor.paletteChangedCallback(() -> this.colorAnalyzer.paletteChanged(editor));
         editor.renameCallback((newLink) -> this.renameDocument(editor, newLink));
-        editor.colorSupplier(() -> this.primary.picker.color);
-        editor.secondaryColorSupplier(() -> this.secondary.picker.color);
-        editor.pickColorConsumer((color) -> this.primary.setColor(color.getARGBColor()));
         editor.backgroundSupplier(() -> (float) this.brightness.getValue());
-        editor.toolSupplier(this::getActiveTexturePaintTool);
-        editor.strokeShapeSupplier(this::getActiveTextureStrokeShape);
-        editor.selectionModeSupplier(() -> this.activeSelectionMode);
-        editor.strokeBuildUpSupplier(this::isBrushBuildUpEnabled);
         editor.alphaLockSupplier(() -> this.alphaLockToggle.isActive());
-        editor.brushSoftnessSupplier(() -> (float) this.brushSoftness.getValue() / 100.0F);
-        editor.brushAlphaSupplier(() -> (float) this.brushAlpha.getValue() / 100.0F);
-        editor.eraserOpacitySupplier(() -> (float) this.eraserOpacity.getValue() / 100.0F);
-        editor.gradientVarianceSupplier(() -> (float) this.gradientVariance.getValue() / 100.0F);
-        editor.gradientDistributionSupplier(() -> (float) this.gradientDistribution.getValue());
-        editor.secondaryEraserToggle(this::setSecondaryEraser);
+        editor.tools(this.tools);
         editor.layersChangedCallback(() ->
         {
             if (this.layersPanel != null && this.getCurrentEditor() == editor)
@@ -819,7 +510,6 @@ public class UITexturePainter extends UIElement
                 this.layersPanel.updateLayers();
             }
         });
-        editor.setBrushSize((int) this.brushSize.getValue());
         editor.setDocument(document);
         editor.beforeDocumentChange(this::finishModelStroke);
         editor.full(this.editorHost);
@@ -877,7 +567,6 @@ public class UITexturePainter extends UIElement
         toShow.removeFromParent();
         this.editorHost.prepend(toShow);
         toShow.full(this.editorHost).w(this.currentSideView != null ? 0.5F : 1F);
-        toShow.setBrushSize((int) this.brushSize.getValue());
         toShow.externalHover(this.isModelView() ? this.modelPreviewPanel.renderer::getHoverPixel : null);
 
         if (this.currentSideView != null)
@@ -1031,15 +720,6 @@ public class UITexturePainter extends UIElement
         this.secondary.setColor(swap);
     }
 
-    private void setBrushSize(int size)
-    {
-        UITextureEditor editor = this.getCurrentEditor();
-        if (editor != null)
-        {
-            editor.setBrushSize(size);
-        }
-    }
-
     public void fillTexture(Link current)
     {
         if (current != null)
@@ -1117,7 +797,7 @@ public class UITexturePainter extends UIElement
     @Override
     public void render(UIContext context)
     {
-        this.updateAltPipetteHold();
+        this.tools.updateAltEyedropper();
 
         if (this.isAnalyzerView())
         {
