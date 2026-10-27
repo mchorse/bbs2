@@ -87,7 +87,6 @@ public class UIFilmController extends UIElement
     public UIFilmController(UIFilmPanel panel)
     {
         this.panel = panel;
-        this.setPov(BBSSettings.editorCameraMode.get());
 
         IKey category = UIKeys.FILM_CONTROLLER_KEYS_CATEGORY;
 
@@ -320,8 +319,6 @@ public class UIFilmController extends UIElement
     {
         this.pov = MathUtils.cycler(pov, 0, CAMERA_MODES - 1);
         this.orbit.enabled = this.pov > CAMERA_MODE_CAMERA;
-
-        BBSSettings.editorCameraMode.set(this.pov);
 
         /* Switching to/from camera or orbit mode while flying flips the cursor lock */
         this.updateFlightCursorLock();
