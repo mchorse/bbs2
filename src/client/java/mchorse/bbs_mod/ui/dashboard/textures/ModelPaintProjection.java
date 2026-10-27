@@ -328,7 +328,7 @@ public class ModelPaintProjection
         }
 
         ShaderProgram shader = BBSShaders.getTextureModelBrush();
-        Color color = editor.getActiveDrawColor();
+        Color color = editor.getBrushDrawColor();
         shader.addSampler("BrushMask", this.brushMask.id);
         shader.addSampler("SurfaceDepth", this.surface.textures.get(1).id);
         shader.getUniform("TextureSize").set((float) this.textureWidth, (float) this.textureHeight);

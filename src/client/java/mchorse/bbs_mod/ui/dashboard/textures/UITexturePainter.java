@@ -58,6 +58,7 @@ public class UITexturePainter extends UIElement
     public UITrackpad brightness;
     public UITrackpad brushSize;
     public UITrackpad brushSoftness;
+    public UITrackpad brushAlpha;
 
     public UIColor primary;
     public UIColor secondary;
@@ -112,12 +113,17 @@ public class UITexturePainter extends UIElement
     private UIElement brightnessOption;
     private UIElement brushSizeOption;
     private UIElement brushSoftnessOption;
+    private UIElement brushAlphaOption;
     private UIIcon roundBrushToggle;
     private UIIcon brushBuildUpToggle;
     private UIIcon mirrorToggle;
     private UIIcon alphaLockToggle;
     private UIElement eraserOpacityOption;
     private UITrackpad eraserOpacity;
+    private UIElement gradientVarianceOption;
+    private UITrackpad gradientVariance;
+    private UIElement gradientDistributionOption;
+    private UITrackpad gradientDistribution;
     private UIIcon fillMode;
 
     private UITextureTabs tabs;
@@ -230,11 +236,11 @@ public class UITexturePainter extends UIElement
         this.options.scroll.cancelScrolling().noScrollbar();
         this.options.relative(this.iconBar).y(1F).w(1F).h(OPTIONS_BAR_HEIGHT).column(0).scroll().padding(2).height(OPTIONS_CONTROL_HEIGHT);
 
-        this.primary = new UIColor((c) -> {}).noLabel().withAlpha();
+        this.primary = new UIColor((c) -> {}).noLabel();
         this.primary.direction(Direction.BOTTOM).wh(OPTIONS_CONTROL_HEIGHT, OPTIONS_CONTROL_HEIGHT).maxH(OPTIONS_CONTROL_HEIGHT);
         this.primary.setColor(Colors.A100);
         this.primary.tooltip(UIKeys.TEXTURES_COLOR_PRIMARY);
-        this.secondary = new UIColor((c) -> {}).noLabel().withAlpha();
+        this.secondary = new UIColor((c) -> {}).noLabel();
         this.secondary.direction(Direction.BOTTOM).wh(OPTIONS_CONTROL_HEIGHT, OPTIONS_CONTROL_HEIGHT).maxH(OPTIONS_CONTROL_HEIGHT);
         this.secondary.setColor(Colors.WHITE);
         this.secondary.tooltip(UIKeys.TEXTURES_COLOR_SECONDARY);
@@ -255,9 +261,12 @@ public class UITexturePainter extends UIElement
         this.brushSize.integer().limit(1, MAX_BRUSH_SIZE, true).setValue(1);
         this.brushSoftness = new UITrackpad((v) -> {});
         this.brushSoftness.integer().limit(0, 100, true).setValue(0);
+        this.brushAlpha = new UITrackpad((v) -> {});
+        this.brushAlpha.integer().limit(0, 100, true).setValue(100);
 
         this.brushSizeOption = this.createTrackpadOption(Icons.SCALE, UIKeys.TEXTURES_BRUSH_SIZE, this.brushSize);
         this.brushSoftnessOption = this.createTrackpadOption(Icons.FADING, UIKeys.TEXTURES_BRUSH_SOFTNESS, this.brushSoftness);
+        this.brushAlphaOption = this.createTrackpadOption(Icons.CHECKBOARD, UIKeys.TEXTURES_BRUSH_ALPHA, this.brushAlpha);
         this.roundBrushToggle = new UIIcon(Icons.CIRCLE, (b) -> this.setRoundBrushEnabled(this.activeStrokeShape != TextureStrokeShape.CIRCLE));
         this.roundBrushToggle.wh(OPTIONS_CONTROL_HEIGHT, OPTIONS_CONTROL_HEIGHT).maxH(OPTIONS_CONTROL_HEIGHT);
         this.roundBrushToggle.tooltip(UIKeys.TEXTURES_BRUSH_SHAPE_CIRCLE, Direction.BOTTOM);
@@ -280,6 +289,13 @@ public class UITexturePainter extends UIElement
         this.eraserOpacity = new UITrackpad((v) -> {});
         this.eraserOpacity.limit(0, 100).setValue(100);
         this.eraserOpacityOption = this.createTrackpadOption(Icons.DROP, UIKeys.TEXTURES_ERASER_OPACITY, this.eraserOpacity);
+
+        this.gradientVariance = new UITrackpad((v) -> {});
+        this.gradientVariance.integer().limit(0, 100, true).setValue(0);
+        this.gradientVarianceOption = this.createTrackpadOption(Icons.SPRAY, UIKeys.TEXTURES_GRADIENT_VARIANCE, this.gradientVariance);
+        this.gradientDistribution = new UITrackpad((v) -> {});
+        this.gradientDistribution.limit(-1, 1).values(0.05, 0.01, 0.2).setValue(0);
+        this.gradientDistributionOption = this.createTrackpadOption(Icons.CURVES, UIKeys.TEXTURES_GRADIENT_DISTRIBUTION, this.gradientDistribution);
 
         this.fillMode = new UIIcon(this::getModelFillModeIcon, (b) -> this.openFillModeMenu());
         this.fillMode.wh(OPTIONS_CONTROL_HEIGHT, OPTIONS_CONTROL_HEIGHT).maxH(OPTIONS_CONTROL_HEIGHT);
@@ -339,6 +355,7 @@ public class UITexturePainter extends UIElement
         this.keys().register(Keys.PIXEL_TOOL_ERASER, () -> this.userSelectTool(TexturePaintTool.ERASER)).inside().category(category);
         this.keys().register(Keys.PIXEL_TOOL_MOVE, () -> this.userSelectTool(TexturePaintTool.MOVE)).inside().category(category);
         this.keys().register(Keys.PIXEL_TOOL_FILL, () -> this.userSelectTool(TexturePaintTool.FILL)).inside().strict().category(category);
+        this.keys().register(Keys.PIXEL_TOOL_GRADIENT, () -> this.userSelectTool(TexturePaintTool.GRADIENT)).inside().category(category);
         this.keys().register(Keys.PIXEL_TOOL_SELECTION, () -> this.userSelectTool(TexturePaintTool.SELECTION)).inside().category(category);
         this.keys().register(Keys.PIXEL_BRUSH_DEC, () -> this.adjustBrushSize(-1)).inside().category(category);
         this.keys().register(Keys.PIXEL_BRUSH_INC, () -> this.adjustBrushSize(1)).inside().category(category);
@@ -647,9 +664,19 @@ public class UITexturePainter extends UIElement
             this.trackpadOptions.add(this.brushSizeOption, this.brushSoftnessOption);
         }
 
+        if (this.activeTool == TexturePaintTool.BRUSH)
+        {
+            this.trackpadOptions.add(this.brushAlphaOption);
+        }
+
         if (eraserTool)
         {
             this.trackpadOptions.add(this.eraserOpacityOption);
+        }
+
+        if (this.activeTool == TexturePaintTool.GRADIENT)
+        {
+            this.trackpadOptions.add(this.gradientVarianceOption, this.gradientDistributionOption);
         }
 
         this.roundBrushToggle.setVisible(strokeTool);
@@ -738,7 +765,10 @@ public class UITexturePainter extends UIElement
         editor.strokeBuildUpSupplier(this::isBrushBuildUpEnabled);
         editor.alphaLockSupplier(() -> this.alphaLockToggle.isActive());
         editor.brushSoftnessSupplier(() -> (float) this.brushSoftness.getValue() / 100.0F);
+        editor.brushAlphaSupplier(() -> (float) this.brushAlpha.getValue() / 100.0F);
         editor.eraserOpacitySupplier(() -> (float) this.eraserOpacity.getValue() / 100.0F);
+        editor.gradientVarianceSupplier(() -> (float) this.gradientVariance.getValue() / 100.0F);
+        editor.gradientDistributionSupplier(() -> (float) this.gradientDistribution.getValue());
         editor.secondaryEraserToggle(this::setSecondaryEraser);
         editor.layersChangedCallback(() ->
         {

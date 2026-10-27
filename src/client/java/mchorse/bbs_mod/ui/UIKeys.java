@@ -1348,6 +1348,7 @@ public class UIKeys
     public static final IKey TEXTURES_ANALYZER_STALE = L10n.lang("bbs.ui.textures.analyzer.stale");
     public static final IKey TEXTURES_ANALYZER_TITLE = L10n.lang("bbs.ui.textures.analyzer.title");
     public static final IKey TEXTURES_BRUSH_ACCUMULATIVE = L10n.lang("bbs.ui.textures.brush_accumulative");
+    public static final IKey TEXTURES_BRUSH_ALPHA = L10n.lang("bbs.ui.textures.brush_alpha");
     public static final IKey TEXTURES_BRUSH_SHAPE_CIRCLE = L10n.lang("bbs.ui.textures.brush_shape.circle");
     public static final IKey TEXTURES_BRUSH_SIZE = L10n.lang("bbs.ui.textures.brush_size");
     public static final IKey TEXTURES_BRUSH_SOFTNESS = L10n.lang("bbs.ui.textures.brush_softness");
@@ -1374,6 +1375,8 @@ public class UIKeys
     public static final IKey TEXTURES_FILL_MODE_CONNECTED_COLORS = L10n.lang("bbs.ui.textures.fill_mode.connected_colors");
     public static final IKey TEXTURES_FILL_MODE_ELEMENT = L10n.lang("bbs.ui.textures.fill_mode.element");
     public static final IKey TEXTURES_FILL_MODE_FACE = L10n.lang("bbs.ui.textures.fill_mode.face");
+    public static final IKey TEXTURES_GRADIENT_DISTRIBUTION = L10n.lang("bbs.ui.textures.gradient.distribution");
+    public static final IKey TEXTURES_GRADIENT_VARIANCE = L10n.lang("bbs.ui.textures.gradient.variance");
     public static final IKey TEXTURES_KEYS_BRUSH_DEC = L10n.lang("bbs.ui.textures.keys.brush_dec");
     public static final IKey TEXTURES_KEYS_BRUSH_INC = L10n.lang("bbs.ui.textures.keys.brush_inc");
     public static final IKey TEXTURES_KEYS_CATEGORY = L10n.lang("bbs.ui.textures.keys.category");
@@ -1383,6 +1386,7 @@ public class UIKeys
     public static final IKey TEXTURES_KEYS_TOOL_BRUSH = L10n.lang("bbs.ui.textures.keys.tool_brush");
     public static final IKey TEXTURES_KEYS_TOOL_ERASER = L10n.lang("bbs.ui.textures.keys.tool_eraser");
     public static final IKey TEXTURES_KEYS_TOOL_FILL = L10n.lang("bbs.ui.textures.keys.tool_fill");
+    public static final IKey TEXTURES_KEYS_TOOL_GRADIENT = L10n.lang("bbs.ui.textures.keys.tool_gradient");
     public static final IKey TEXTURES_KEYS_TOOL_MOVE = L10n.lang("bbs.ui.textures.keys.tool_move");
     public static final IKey TEXTURES_KEYS_VIEW_ALL = L10n.lang("bbs.ui.textures.keys.view_all");
     public static final IKey TEXTURES_LAYERS_ADD = L10n.lang("bbs.ui.textures.layers.add");
