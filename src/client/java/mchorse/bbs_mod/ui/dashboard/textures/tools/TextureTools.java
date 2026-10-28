@@ -25,18 +25,15 @@ public class TextureTools
     private final UITexturePainter painter;
     private final List<ITextureTool> tools;
 
-    private ITextureTool active;
+    private ITextureTool selected;
 
     /**
-     * Non-null while Alt is held to temporarily use the eyedropper; stores the tool to restore on Alt release.
+     * Tool that replaces the selected one for a moment: the Alt eyedropper or the right mouse
+     * button tool. It doesn't rebuild the options bar, so a trackpad dragged with Alt held
+     * isn't removed from under the cursor.
      */
-    private ITextureTool toolBeforeAltEyedropper;
-
-    /**
-     * Non-null while the right mouse button drives the active tool's secondary tool; stores the tool
-     * to restore when the gesture ends.
-     */
-    private ITextureTool toolBeforeSecondary;
+    private ITextureTool temporary;
+    private boolean temporaryAlt;
 
     public TextureTools(UITexturePainter painter)
     {
@@ -50,7 +47,7 @@ public class TextureTools
         this.eyedropper = new EyedropperTool(this);
         this.selection = new SelectionTool(this);
         this.tools = List.of(this.brushTool, this.eraser, this.move, this.fill, this.gradient, this.eyedropper, this.selection);
-        this.active = this.brushTool;
+        this.selected = this.brushTool;
     }
 
     public UITexturePainter getPainter()
@@ -65,7 +62,12 @@ public class TextureTools
 
     public ITextureTool getActive()
     {
-        return this.active;
+        return this.temporary != null ? this.temporary : this.selected;
+    }
+
+    public ITextureTool getSelected()
+    {
+        return this.selected;
     }
 
     public Color getPrimaryColor()
@@ -90,64 +92,56 @@ public class TextureTools
     public void select(ITextureTool tool)
     {
         this.painter.finishModelStroke();
-        this.toolBeforeAltEyedropper = null;
-        this.toolBeforeSecondary = null;
-        this.setActive(tool);
-    }
+        this.temporary = null;
+        this.temporaryAlt = false;
 
-    private void setActive(ITextureTool tool)
-    {
-        if (this.active == tool)
+        if (this.selected != tool)
         {
-            return;
+            this.selected = tool;
+            this.painter.refreshToolUi();
         }
-
-        this.active = tool;
-        this.painter.refreshToolUi();
     }
 
     public void updateAltEyedropper()
     {
         boolean alt = Window.isAltPressed();
 
-        if (alt && this.toolBeforeAltEyedropper == null && this.toolBeforeSecondary == null && this.active != this.eyedropper)
+        if (alt && this.temporary == null && this.selected != this.eyedropper)
         {
             this.painter.finishModelStroke();
-            this.toolBeforeAltEyedropper = this.active;
-            this.setActive(this.eyedropper);
+            this.temporary = this.eyedropper;
+            this.temporaryAlt = true;
         }
-        else if (!alt && this.toolBeforeAltEyedropper != null)
+        else if (!alt && this.temporaryAlt)
         {
-            this.setActive(this.toolBeforeAltEyedropper);
-            this.toolBeforeAltEyedropper = null;
+            this.temporary = null;
+            this.temporaryAlt = false;
         }
     }
 
     /**
-     * Switch to the active tool's secondary tool for the duration of a right mouse button
-     * gesture. Returns false when the active tool has no secondary tool.
+     * Switch to the selected tool's secondary tool for the duration of a right mouse button
+     * gesture. Returns false when the selected tool has no secondary tool.
      */
     public boolean engageSecondary()
     {
-        ITextureTool secondary = this.active.getSecondaryTool();
+        ITextureTool secondary = this.selected.getSecondaryTool();
 
-        if (secondary == null || this.toolBeforeSecondary != null)
+        if (secondary == null || this.temporary != null)
         {
             return false;
         }
 
-        this.toolBeforeSecondary = this.active;
-        this.setActive(secondary);
+        this.temporary = secondary;
 
         return true;
     }
 
     public void releaseSecondary()
     {
-        if (this.toolBeforeSecondary != null)
+        if (this.temporary != null && !this.temporaryAlt)
         {
-            this.setActive(this.toolBeforeSecondary);
-            this.toolBeforeSecondary = null;
+            this.temporary = null;
         }
     }
 }

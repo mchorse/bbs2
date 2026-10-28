@@ -426,7 +426,7 @@ public class UITexturePainter extends UIElement
     {
         this.toolOptions.clear();
         this.toolOptions.trackpad(this.brightnessOption);
-        this.tools.getActive().addOptions(this.toolOptions);
+        this.tools.getSelected().addOptions(this.toolOptions);
         this.toolOptionsSeparator.setVisible(this.toolOptions.hasToggles());
 
         this.toolBar.resize();
