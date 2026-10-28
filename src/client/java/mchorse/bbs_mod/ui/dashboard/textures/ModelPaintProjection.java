@@ -8,6 +8,8 @@ import mchorse.bbs_mod.graphics.texture.Texture;
 import mchorse.bbs_mod.graphics.texture.TextureFilter;
 import mchorse.bbs_mod.graphics.texture.TextureFormat;
 import mchorse.bbs_mod.graphics.texture.TextureWrap;
+import mchorse.bbs_mod.ui.dashboard.textures.tools.TextureBrush;
+import mchorse.bbs_mod.ui.dashboard.textures.tools.TextureStrokeShape;
 import mchorse.bbs_mod.utils.colors.Color;
 import mchorse.bbs_mod.utils.resources.Pixels;
 import net.minecraft.client.gl.ShaderProgram;
@@ -177,7 +179,7 @@ public class ModelPaintProjection
         this.previousHit = null;
     }
 
-    public int paint(UITextureEditor editor, double fromX, double fromY, double toX, double toY, int viewWidth, int viewHeight, BiFunction<Integer, Integer, ModelPaintMirror.Face> faces)
+    public int paint(UITextureEditor editor, TextureBrush brush, double fromX, double fromY, double toX, double toY, int viewWidth, int viewHeight, BiFunction<Integer, Integer, ModelPaintMirror.Face> faces)
     {
         int startX = this.screenX(fromX, viewWidth);
         int startY = this.screenY(fromY, viewHeight);
@@ -224,12 +226,12 @@ public class ModelPaintProjection
                 {
                     int bx = (int) Math.round(this.previousHit.x + (tx - this.previousHit.x) * j / (double) distance);
                     int by = (int) Math.round(this.previousHit.y + (ty - this.previousHit.y) * j / (double) distance);
-                    this.paintBrush(editor, bx, by, hit);
+                    this.paintBrush(editor, brush, bx, by, hit);
                 }
             }
             else
             {
-                this.paintBrush(editor, tx, ty, hit);
+                this.paintBrush(editor, brush, tx, ty, hit);
             }
 
             this.previousHit = hit;
@@ -241,14 +243,14 @@ public class ModelPaintProjection
         return lastDrawId;
     }
 
-    private void paintBrush(UITextureEditor editor, int x, int y, StrokeHit hit)
+    private void paintBrush(UITextureEditor editor, TextureBrush brush, int x, int y, StrokeHit hit)
     {
         boolean source = this.painted.add(((long) x << 32) | (y & 0xffffffffL));
         MirrorBrush mirror = hit.face == null ? null : new MirrorBrush(hit.face, hit.tileX, hit.tileY);
 
         if (mirror != null && this.mirrored.add(new MirrorStamp(x, y, mirror)))
         {
-            this.collectBrush(editor, x, y, mirror, source, false);
+            this.collectBrush(editor, brush, x, y, mirror, source, false);
 
             for (Map.Entry<Integer, Float> entry : this.brushStrengths.entrySet())
             {
@@ -259,24 +261,24 @@ public class ModelPaintProjection
         }
         else if (source)
         {
-            editor.paintBrush(x, y);
+            editor.paintBrush(brush, x, y);
         }
     }
 
-    private void collectBrush(UITextureEditor editor, int x, int y, MirrorBrush mirror, boolean includeSource, boolean preview)
+    private void collectBrush(UITextureEditor editor, TextureBrush brush, int x, int y, MirrorBrush mirror, boolean includeSource, boolean preview)
     {
         this.brushStrengths.clear();
 
         if (includeSource)
         {
-            int left = (editor.getBrushSize() - 1) / 2;
-            int right = editor.getBrushSize() / 2;
+            int left = brush.getLeft();
+            int right = brush.getRight();
 
             for (int py = Math.max(0, y - left); py <= Math.min(this.textureHeight - 1, y + right); py++)
             {
                 for (int px = Math.max(0, x - left); px <= Math.min(this.textureWidth - 1, x + right); px++)
                 {
-                    float strength = preview ? editor.getBrushPreviewStrength(px, py, x, y) : editor.getBrushStrengthAt(px, py, x, y);
+                    float strength = !preview || editor.canPreviewPixel(px, py) ? brush.getStrengthAt(px, py, x, y) : 0F;
 
                     if (strength > 0F)
                     {
@@ -286,9 +288,9 @@ public class ModelPaintProjection
             }
         }
 
-        mirror.face.visitBrush(x, y, mirror.tileX, mirror.tileY, editor.getBrushSize(), this.textureWidth, this.textureHeight, (px, py, sx, sy) ->
+        mirror.face.visitBrush(x, y, mirror.tileX, mirror.tileY, brush.getSize(), this.textureWidth, this.textureHeight, (px, py, sx, sy) ->
         {
-            float strength = editor.getBrushStrengthAt(sx, sy, x, y);
+            float strength = brush.getStrengthAt(sx, sy, x, y);
 
             if (strength > 0F && (!preview || editor.canPreviewPixel(px, py)))
             {
@@ -317,18 +319,17 @@ public class ModelPaintProjection
         this.previewKey = null;
     }
 
-    public void preview(UITextureEditor editor, Vector2i pixel, MirrorBrush mirror, Consumer<ShaderProgram> draw)
+    public void preview(UITextureEditor editor, TextureBrush brush, Color color, Vector2i pixel, MirrorBrush mirror, Consumer<ShaderProgram> draw)
     {
-        BrushPreviewKey key = new BrushPreviewKey(editor, editor.getPixels(), editor.getBrushPreviewRevision(), pixel.x, pixel.y, editor.getBrushSize(), editor.getBrushSoftness(), editor.getActiveStrokeShape(), editor.isAlphaLockEnabled(), editor.isEditing(), editor.getActiveOffsetX(), editor.getActiveOffsetY(), mirror);
+        BrushPreviewKey key = new BrushPreviewKey(editor, editor.getPixels(), editor.getBrushPreviewRevision(), pixel.x, pixel.y, brush.getSize(), brush.getSoftness(), brush.getShape(), editor.isAlphaLockEnabled(), editor.isEditing(), editor.getActiveOffsetX(), editor.getActiveOffsetY(), mirror);
 
         if (!key.equals(this.previewKey))
         {
-            this.updateBrushMask(editor, pixel, mirror);
+            this.updateBrushMask(editor, brush, pixel, mirror);
             this.previewKey = key;
         }
 
         ShaderProgram shader = BBSShaders.getTextureModelBrush();
-        Color color = editor.getActiveDrawColor();
         shader.addSampler("BrushMask", this.brushMask.id);
         shader.addSampler("SurfaceDepth", this.surface.textures.get(1).id);
         shader.getUniform("TextureSize").set((float) this.textureWidth, (float) this.textureHeight);
@@ -338,10 +339,10 @@ public class ModelPaintProjection
         this.mirrorPreview.render(shader, draw);
     }
 
-    private void updateBrushMask(UITextureEditor editor, Vector2i pixel, MirrorBrush mirror)
+    private void updateBrushMask(UITextureEditor editor, TextureBrush brush, Vector2i pixel, MirrorBrush mirror)
     {
-        int left = (editor.getBrushSize() - 1) / 2;
-        int right = editor.getBrushSize() / 2;
+        int left = brush.getLeft();
+        int right = brush.getRight();
         this.brushX = Math.max(0, pixel.x - left);
         this.brushY = Math.max(0, pixel.y - left);
         int width = Math.min(this.textureWidth, pixel.x + right + 1) - this.brushX;
@@ -349,7 +350,7 @@ public class ModelPaintProjection
 
         if (mirror != null)
         {
-            this.collectBrush(editor, pixel.x, pixel.y, mirror, true, true);
+            this.collectBrush(editor, brush, pixel.x, pixel.y, mirror, true, true);
         }
         else
         {
@@ -372,7 +373,7 @@ public class ModelPaintProjection
         {
             for (int x = 0; x < width; x++)
             {
-                float strength = mirror == null ? editor.getBrushPreviewStrength(this.brushX + x, this.brushY + y, pixel.x, pixel.y) : this.brushStrengths.getOrDefault((this.brushY + y) * this.textureWidth + this.brushX + x, 0F);
+                float strength = mirror == null ? this.getPreviewStrength(editor, brush, this.brushX + x, this.brushY + y, pixel) : this.brushStrengths.getOrDefault((this.brushY + y) * this.textureWidth + this.brushX + x, 0F);
                 strength = strength > 0F ? Math.max(1F / 255F, strength) : 0F;
                 this.brushPixels.setColor(x, y, color.set(strength, strength, strength, 1F));
 
@@ -392,6 +393,11 @@ public class ModelPaintProjection
         this.brushPixels.rewindBuffer();
         this.brushMask.updateTexture(this.brushPixels);
         this.mirrorPreview.update(this.brushStrengths, this.textureWidth);
+    }
+
+    private float getPreviewStrength(UITextureEditor editor, TextureBrush brush, int x, int y, Vector2i center)
+    {
+        return editor.canPreviewPixel(x, y) ? brush.getStrengthAt(x, y, center.x, center.y) : 0F;
     }
 
     public void delete()

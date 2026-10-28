@@ -1,4 +1,4 @@
-package mchorse.bbs_mod.ui.dashboard.textures;
+package mchorse.bbs_mod.ui.dashboard.textures.tools;
 
 public enum ModelFillMode
 {
