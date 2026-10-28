@@ -9,6 +9,7 @@ import org.lwjgl.opengl.GL11;
 import mchorse.bbs_mod.client.BBSRendering;
 import mchorse.bbs_mod.graphics.RenderStates;
 import mchorse.bbs_mod.graphics.LegacyModelRenderer;
+import mchorse.bbs_mod.graphics.RenderSystem;
 import mchorse.bbs_mod.graphics.vertex.VertexFormat;
 import mchorse.bbs_mod.graphics.MatrixStack;
 import mchorse.bbs_mod.graphics.vertex.VertexFormats;
@@ -152,6 +153,10 @@ public class ModelVAO implements IModelVAO
         boolean hasShaders = isShadersEnabled();
         int vao = hasShaders || format == VertexFormats.POSITION_COLOR_TEXTURE_OVERLAY_LIGHT_NORMAL ? this.vao : this.vao2;
 
+        /* NVIDIA aliases generic attribute 3 with gl_Color, so the attributes below
+         * corrupt the current color behind GlStateManager's cache */
+        float[] color = RenderSystem.getLegacyColor();
+
         GL30.glBindVertexArray(vao);
 
         if (vao == this.vao)
@@ -174,6 +179,7 @@ public class ModelVAO implements IModelVAO
 
         GL11.glDrawArrays(GL11.GL_TRIANGLES, first, count);
         GL30.glBindVertexArray(0);
+        GL11.glColor4f(color[0], color[1], color[2], color[3]);
     }
 
     public class Part implements IModelVAO

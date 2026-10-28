@@ -9,6 +9,7 @@ import mchorse.bbs_mod.bobj.BOBJLoader;
 import mchorse.bbs_mod.client.BBSRendering;
 import mchorse.bbs_mod.graphics.RenderStates;
 import mchorse.bbs_mod.graphics.LegacyModelRenderer;
+import mchorse.bbs_mod.graphics.RenderSystem;
 import mchorse.bbs_mod.cubic.render.IModelRenderPass;
 import mchorse.bbs_mod.ui.framework.elements.utils.StencilMap;
 import mchorse.bbs_mod.utils.joml.Matrices;
@@ -278,6 +279,9 @@ public class BOBJModelVAO
         }
 
         boolean hasShaders = BBSRendering.isShaderPackEnabled();
+        /* NVIDIA aliases generic attribute 3 with gl_Color, so the overlay attribute
+         * corrupts the current color behind GlStateManager's cache */
+        float[] color = RenderSystem.getLegacyColor();
 
         GL20.glVertexAttrib4f(Attributes.COLOR, r, g, b, a);
         GL30.glVertexAttribI2i(Attributes.OVERLAY_UV, overlay & '\uffff', overlay >> 16 & '\uffff');
@@ -314,5 +318,6 @@ public class BOBJModelVAO
 
         GL30.glBindVertexArray(currentVAO);
         GL15.glBindBuffer(GL15.GL_ELEMENT_ARRAY_BUFFER, currentElementArrayBuffer);
+        GL11.glColor4f(color[0], color[1], color[2], color[3]);
     }
 }
