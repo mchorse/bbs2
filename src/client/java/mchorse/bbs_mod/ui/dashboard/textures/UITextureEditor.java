@@ -6,21 +6,16 @@ import mchorse.bbs_mod.graphics.window.Window;
 import mchorse.bbs_mod.resources.Link;
 import mchorse.bbs_mod.ui.UIKeys;
 import mchorse.bbs_mod.ui.dashboard.textures.data.Document;
-import mchorse.bbs_mod.ui.dashboard.textures.undo.PixelsUndo;
 import mchorse.bbs_mod.ui.framework.UIContext;
 import mchorse.bbs_mod.ui.framework.elements.overlay.UIOverlay;
 import mchorse.bbs_mod.ui.utils.Area;
 import mchorse.bbs_mod.utils.MathUtils;
 import mchorse.bbs_mod.utils.PNGEncoder;
-import mchorse.bbs_mod.utils.colors.Color;
 import mchorse.bbs_mod.utils.colors.Colors;
 import mchorse.bbs_mod.utils.resources.Pixels;
 import org.joml.Vector2i;
 
 import java.io.File;
-import java.util.ArrayDeque;
-import java.util.BitSet;
-import java.util.Deque;
 import java.util.function.Consumer;
 
 public class UITextureEditor extends UIPixelsEditor
@@ -236,206 +231,9 @@ public class UITextureEditor extends UIPixelsEditor
     }
 
     @Override
-    protected void wasChanged()
+    public void wasChanged()
     {
         this.dirty();
-    }
-
-    @Override
-    protected void onFillAt(Vector2i pixel)
-    {
-        if (!this.isEditing() || this.getPixels() == null)
-        {
-            return;
-        }
-
-        this.fillColor(pixel, this.getActiveDrawColor(), Window.isShiftPressed());
-    }
-
-    public void fillColor(Vector2i pixel, Color color, boolean colorReplace)
-    {
-        this.fillColor(pixel, color, colorReplace, null);
-    }
-
-    public void fillColor(Vector2i pixel, Color color, boolean colorReplace, BitSet mask)
-    {
-        if (!this.isEditing() || this.getPixels() == null || this.undoManager == null)
-        {
-            return;
-        }
-
-        /* pixel is in document space; the active layer's buffer is shifted by its move-tool offset,
-         * so subtract the offset to index the layer and add it back for document-space checks. */
-        int ox = this.getActiveOffsetX();
-        int oy = this.getActiveOffsetY();
-
-        PixelsUndo pixelsUndo = new PixelsUndo();
-        pixelsUndo.layerIndex = this.document == null ? -1 : this.document.activeLayerIndex;
-        Pixels pixels = this.getPixels();
-
-        if (pixel.x < ox || pixel.y < oy || pixel.x - ox >= pixels.width || pixel.y - oy >= pixels.height)
-        {
-            return;
-        }
-
-        Color target = pixels.getColor(pixel.x - ox, pixel.y - oy);
-
-        if (target == null)
-        {
-            return;
-        }
-
-        target = target.copy();
-
-        if (colorReplace)
-        {
-            for (int x = 0; x < pixels.width; x++)
-            {
-                for (int y = 0; y < pixels.height; y++)
-                {
-                    if (!this.isInsideFillRegion(x + ox, y + oy, mask))
-                    {
-                        continue;
-                    }
-
-                    Color current = pixels.getColor(x, y);
-
-                    if (current.getARGBColor() == target.getARGBColor())
-                    {
-                        this.fillPixel(pixelsUndo, pixels, x, y, color);
-                    }
-                }
-            }
-        }
-        else
-        {
-            this.floodFill(pixelsUndo, pixels, pixel.x - ox, pixel.y - oy, target.getARGBColor(), color.getARGBColor(), ox, oy, mask);
-        }
-
-        this.finishFill(pixelsUndo);
-    }
-
-    public void fillRegion(BitSet mask)
-    {
-        if (!this.isEditing() || this.getPixels() == null || this.undoManager == null)
-        {
-            return;
-        }
-
-        PixelsUndo undo = new PixelsUndo();
-        undo.layerIndex = this.document == null ? -1 : this.document.activeLayerIndex;
-        Pixels pixels = this.getPixels();
-        Color color = this.getActiveDrawColor();
-        int ox = this.getActiveOffsetX();
-        int oy = this.getActiveOffsetY();
-
-        for (int index = mask.nextSetBit(0); index >= 0 && index < this.w * this.h; index = mask.nextSetBit(index + 1))
-        {
-            int x = index % this.w;
-            int y = index / this.w;
-
-            if (this.isInsideSelection(x, y))
-            {
-                this.fillPixel(undo, pixels, x - ox, y - oy, color);
-            }
-        }
-
-        this.finishFill(undo);
-    }
-
-    private boolean isInsideFillRegion(int x, int y, BitSet mask)
-    {
-        return this.isInsideSelection(x, y)
-            && (mask == null || x >= 0 && y >= 0 && x < this.w && y < this.h && mask.get(y * this.w + x));
-    }
-
-    private void fillPixel(PixelsUndo undo, Pixels pixels, int x, int y, Color color)
-    {
-        if (x < 0 || y < 0 || x >= pixels.width || y >= pixels.height)
-        {
-            return;
-        }
-
-        Color current = pixels.getColor(x, y);
-
-        if (current == null || this.isAlphaLockEnabled() && current.a <= 0F)
-        {
-            return;
-        }
-
-        if (this.isAlphaLockEnabled())
-        {
-            color = color.copy();
-            color.a = current.a;
-        }
-
-        if (current.getARGBColor() != color.getARGBColor())
-        {
-            undo.setColor(pixels, x, y, color);
-        }
-    }
-
-    private void finishFill(PixelsUndo undo)
-    {
-        if (!undo.pixels.isEmpty())
-        {
-            this.undoManager.pushUndo(undo);
-            this.updateTexture();
-            this.wasChanged();
-        }
-    }
-
-    private void floodFill(PixelsUndo undo, Pixels pixels, int x, int y, int targetColor, int replacementColor, int ox, int oy, BitSet mask)
-    {
-        Color color = new Color().set(replacementColor, true);
-
-        if (this.isAlphaLockEnabled())
-        {
-            color.a = (targetColor >>> 24) / 255F;
-        }
-
-        if (targetColor == color.getARGBColor())
-        {
-            return;
-        }
-
-        Deque<Vector2i> queue = new ArrayDeque<>();
-        queue.add(new Vector2i(x, y));
-
-        while (!queue.isEmpty())
-        {
-            Vector2i point = queue.removeFirst();
-            int px = point.x;
-            int py = point.y;
-
-            if (px < 0 || py < 0 || px >= pixels.width || py >= pixels.height)
-            {
-                continue;
-            }
-
-            if (!this.isInsideFillRegion(px + ox, py + oy, mask))
-            {
-                continue;
-            }
-
-            Color current = pixels.getColor(px, py);
-            if (current == null || current.getARGBColor() != targetColor)
-            {
-                continue;
-            }
-
-            if (this.isAlphaLockEnabled() && current.a <= 0F)
-            {
-                continue;
-            }
-
-            undo.setColor(pixels, px, py, color);
-
-            queue.add(new Vector2i(px + 1, py));
-            queue.add(new Vector2i(px - 1, py));
-            queue.add(new Vector2i(px, py + 1));
-            queue.add(new Vector2i(px, py - 1));
-        }
     }
 
     /**

@@ -1,7 +1,6 @@
 package mchorse.bbs_mod.ui.dashboard.textures;
 
 import mchorse.bbs_mod.graphics.RenderStates;
-import mchorse.bbs_mod.utils.CollectionUtils;
 
 import mchorse.bbs_mod.graphics.RenderSystem;
 import mchorse.bbs_mod.BBSColors;
@@ -18,6 +17,10 @@ import mchorse.bbs_mod.graphics.RenderState;
 import mchorse.bbs_mod.graphics.window.Window;
 import mchorse.bbs_mod.ui.Keys;
 import mchorse.bbs_mod.ui.UIKeys;
+import mchorse.bbs_mod.ui.dashboard.textures.tools.ITextureTool;
+import mchorse.bbs_mod.ui.dashboard.textures.tools.ModelToolHit;
+import mchorse.bbs_mod.ui.dashboard.textures.tools.TextureBrush;
+import mchorse.bbs_mod.ui.dashboard.textures.tools.TextureTools;
 import mchorse.bbs_mod.ui.forms.editors.utils.UIFormRenderer;
 import mchorse.bbs_mod.ui.framework.UIContext;
 import mchorse.bbs_mod.graphics.shaders.ShaderProgram;
@@ -32,7 +35,6 @@ import org.lwjgl.opengl.GL11;
 import org.lwjgl.opengl.GL14;
 
 import java.util.ArrayList;
-import java.util.BitSet;
 import java.util.List;
 
 public class UIModelPaintRenderer extends UIFormRenderer
@@ -46,7 +48,9 @@ public class UIModelPaintRenderer extends UIFormRenderer
     private final List<Object> pickedParts = new ArrayList<>();
     private ModelPaintMirror mirror;
     private UITextureEditor strokeEditor;
+    private TextureBrush strokeBrush;
     private int strokeButton = -1;
+    private boolean secondaryTool;
     private int cameraButton = -1;
     private Vector2d previous;
     private Vector2d lastStrokeEnd;
@@ -96,6 +100,7 @@ public class UIModelPaintRenderer extends UIFormRenderer
     {
         UITextureEditor editor = this.strokeEditor;
         this.strokeEditor = null;
+        this.strokeBrush = null;
         this.strokeButton = -1;
         this.previous = null;
         this.projection.resetStroke();
@@ -103,6 +108,12 @@ public class UIModelPaintRenderer extends UIFormRenderer
         if (editor != null)
         {
             editor.finishStroke();
+        }
+
+        if (this.secondaryTool)
+        {
+            this.secondaryTool = false;
+            this.panel.painter.tools.releaseSecondary();
         }
     }
 
@@ -169,14 +180,15 @@ public class UIModelPaintRenderer extends UIFormRenderer
 
         super.renderUserModel(context);
 
-        TexturePaintTool tool = this.panel.painter.getActiveTexturePaintTool();
+        ITextureTool tool = this.panel.painter.tools.getActive();
+        TextureBrush brush = tool.getModelBrush();
 
-        if (this.hover != null && !this.isDragging() && this.panel.canPaint() && (tool == TexturePaintTool.BRUSH || tool == TexturePaintTool.ERASER))
+        if (this.hover != null && !this.isDragging() && this.panel.canPaint() && brush != null)
         {
             try (RenderState state = new RenderState())
             {
                 this.prepareModelPainting();
-                this.projection.preview(editor, this.hover, mirroredBrush, (shader) -> this.drawPass(shader, true));
+                this.projection.preview(editor, brush, tool.getModelBrushColor(), this.hover, mirroredBrush, (shader) -> this.drawPass(shader, true));
             }
         }
     }
@@ -236,7 +248,7 @@ public class UIModelPaintRenderer extends UIFormRenderer
 
         double fromX = this.previous == null ? x : this.previous.x;
         double fromY = this.previous == null ? y : this.previous.y;
-        int drawId = this.projection.paint(this.strokeEditor, fromX, fromY, x, y, this.area.w, this.area.h, this.panel.painter.isMirrorEnabled() ? this::getMirroredFace : null);
+        int drawId = this.projection.paint(this.strokeEditor, this.strokeBrush, fromX, fromY, x, y, this.area.w, this.area.h, this.panel.painter.isMirrorEnabled() ? this::getMirroredFace : null);
         this.recordPaintedPart(drawId);
         this.previous = new Vector2d(x, y);
     }
@@ -346,61 +358,44 @@ public class UIModelPaintRenderer extends UIFormRenderer
             }
 
             UITextureEditor editor = this.panel.painter.getCurrentEditor();
-            TexturePaintTool tool = this.panel.painter.getActiveTexturePaintTool();
+            TextureTools tools = this.panel.painter.tools;
+            boolean secondary = context.mouseButton == 1;
 
-            if (!this.panel.canPaint() || editor == null || context.mouseButton != 0 && (context.mouseButton != 1 || tool != TexturePaintTool.BRUSH))
+            if (!this.panel.canPaint() || editor == null || context.mouseButton > 1 || secondary && tools.getActive().getSecondaryTool() == null)
             {
                 return true;
             }
 
-            if (tool == TexturePaintTool.BRUSH || tool == TexturePaintTool.ERASER)
-            {
-                this.finishStroke();
+            this.finishStroke();
 
-                if (editor.beginStroke(context.mouseButton == 1))
-                {
-                    this.strokeEditor = editor;
-                    this.strokeButton = context.mouseButton;
-                    this.paintAt(context);
-                }
+            if (secondary)
+            {
+                this.secondaryTool = tools.engageSecondary();
             }
-            else if (tool == TexturePaintTool.FILL)
+
+            ITextureTool tool = tools.getActive();
+            int x = context.mouseX - this.area.x;
+            int y = context.mouseY - this.area.y;
+            int drawId = this.projection.getDrawId(x, y, this.area.w, this.area.h);
+            ModelCube cube = drawId > 0 && drawId <= this.pickedParts.size() && this.pickedParts.get(drawId - 1) instanceof ModelCube picked ? picked : null;
+            ModelQuad face = cube == null ? null : ModelPaintFill.getFace(cube, this.projection.getPrimitiveId(x, y, this.area.w, this.area.h));
+            ITextureTool.ModelClick click = tool.clickModel(new ModelToolHit(editor, pixel, cube, face));
+
+            if (click == ITextureTool.ModelClick.STROKE)
             {
-                int drawId = this.projection.getDrawId(context.mouseX - this.area.x, context.mouseY - this.area.y, this.area.w, this.area.h);
-
-                if (drawId > 0 && drawId <= this.pickedParts.size() && this.pickedParts.get(drawId - 1) instanceof ModelCube cube)
-                {
-                    int primitive = this.projection.getPrimitiveId(context.mouseX - this.area.x, context.mouseY - this.area.y, this.area.w, this.area.h);
-                    ModelQuad face = ModelPaintFill.getFace(cube, primitive);
-
-                    if (face != null)
-                    {
-                        ModelFillMode mode = this.panel.painter.getModelFillMode();
-                        BitSet mask = ModelPaintFill.createMask(mode == ModelFillMode.ELEMENT ? cube.quads : CollectionUtils.immutableList(face), editor.getWidth(), editor.getHeight());
-
-                        if (mode == ModelFillMode.CONNECTED_COLORS)
-                        {
-                            editor.fillColor(pixel, editor.getActiveDrawColor(), Window.isShiftPressed(), mask);
-                        }
-                        else
-                        {
-                            editor.fillRegion(mask);
-                        }
-                    }
-                }
-                else
-                {
-                    editor.useToolAt(pixel);
-                }
-
-                if (editor.isEditing())
-                {
-                    this.recordPaintedPart(drawId);
-                }
+                this.strokeEditor = editor;
+                this.strokeBrush = tool.getModelBrush();
+                this.strokeButton = context.mouseButton;
+                this.paintAt(context);
             }
             else
             {
-                editor.useToolAt(pixel);
+                if (click == ITextureTool.ModelClick.PAINTED && editor.isEditing())
+                {
+                    this.recordPaintedPart(drawId);
+                }
+
+                this.finishStroke();
             }
         }
 
