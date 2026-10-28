@@ -192,7 +192,8 @@ public class UIScreen extends GuiScreen implements IFileDropListener
         {
             GlStateManager.disableAlpha();
 
-            this.menu.context.setTransition(delta);
+            /* delta is getTickLength(), the frame duration in ticks, not the partial tick */
+            this.menu.context.setTransition(this.mc.getRenderPartialTicks());
             this.menu.renderMenu(this.context, mouseX, mouseY);
             this.menu.context.render.executeRunnables();
         }

@@ -8,5 +8,12 @@ in vec2 texCoord;
 
 void main()
 {
-    fragColor = ColorModulator * vertexColor * texture(Sampler0, texCoord);
+    vec4 color = ColorModulator * vertexColor * texture(Sampler0, texCoord);
+
+    if (color.a < 0.1)
+    {
+        discard;
+    }
+
+    fragColor = color;
 }
