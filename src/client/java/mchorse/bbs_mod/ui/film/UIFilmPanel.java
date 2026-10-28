@@ -833,6 +833,7 @@ public class UIFilmPanel extends UIDataDashboardPanel<Film> implements IFlightSu
         CameraController cameraController = this.getCameraController();
 
         this.fillData();
+        this.controller.setPov(UIFilmController.CAMERA_MODE_CAMERA);
         this.setFlight(false);
         cameraController.add(this.runner);
 

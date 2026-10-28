@@ -96,6 +96,7 @@ public class Keys
     public static final KeyCombo PIXEL_TOOL_ERASER = new KeyCombo("tool_eraser", UIKeys.TEXTURES_KEYS_TOOL_ERASER, BBSInput.KEY_E).categoryKey("pixels");
     public static final KeyCombo PIXEL_TOOL_MOVE = new KeyCombo("tool_move", UIKeys.TEXTURES_KEYS_TOOL_MOVE, BBSInput.KEY_V).categoryKey("pixels");
     public static final KeyCombo PIXEL_TOOL_FILL = new KeyCombo("tool_fill", UIKeys.TEXTURES_KEYS_TOOL_FILL, BBSInput.KEY_F).categoryKey("pixels");
+    public static final KeyCombo PIXEL_TOOL_GRADIENT = new KeyCombo("tool_gradient", UIKeys.TEXTURES_KEYS_TOOL_GRADIENT, BBSInput.KEY_G).categoryKey("pixels");
     public static final KeyCombo PIXEL_TOOL_SELECTION = new KeyCombo("tool_selection", UIKeys.TEXTURES_TOOLS_SELECTION, BBSInput.KEY_M).categoryKey("pixels");
     public static final KeyCombo PIXEL_DESELECT = new KeyCombo("deselect", UIKeys.TEXTURES_DESELECT, BBSInput.KEY_D, BBSInput.KEY_LEFT_CONTROL).categoryKey("pixels");
     public static final KeyCombo PIXEL_COPY_HEX = new KeyCombo("copy_hex", UIKeys.TEXTURES_VIEWER_CONTEXT_COPY_HEX, BBSInput.KEY_C, BBSInput.KEY_LEFT_CONTROL, BBSInput.KEY_LEFT_SHIFT).categoryKey("pixels");
