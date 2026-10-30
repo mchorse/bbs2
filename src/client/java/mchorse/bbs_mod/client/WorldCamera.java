@@ -93,6 +93,7 @@ public class WorldCamera
 
         INSTANCE.position = new Vec3d(x + offset.x, y + offset.y, z + offset.z);
         INSTANCE.inverseViewRotation.set(inverseView);
+        RenderSystem.setInverseViewRotationMatrix(INSTANCE.inverseViewRotation);
         INSTANCE.yaw = entity.prevRotationYaw + (entity.rotationYaw - entity.prevRotationYaw) * transition;
         INSTANCE.pitch = entity.prevRotationPitch + (entity.rotationPitch - entity.prevRotationPitch) * transition;
 
