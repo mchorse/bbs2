@@ -28,6 +28,7 @@ import mchorse.bbs_mod.utils.pose.Pose;
 import mchorse.bbs_mod.utils.pose.PoseManager;
 import mchorse.bbs_mod.utils.pose.PoseTransform;
 import mchorse.bbs_mod.utils.pose.Transform;
+import org.joml.Vector3f;
 
 import java.util.ArrayList;
 import java.util.Collection;
@@ -338,6 +339,7 @@ public class UIPoseEditor extends UIElement
         if (additive)
         {
             this.groups.list.toggleIndex(this.groups.list.getList().indexOf(bone));
+            this.groups.list.scrollIntoView(bone);
         }
         else
         {
@@ -362,9 +364,68 @@ public class UIPoseEditor extends UIElement
      */
     private class UIPosePropTransform extends UIDeltaPropTransform
     {
+        /** Every selected bone at the edit start, see {@link #restoreEditStart()} */
+        private final Map<String, Transform> editStart = new LinkedHashMap<>();
+
         UIPosePropTransform()
         {
             this.enableHotkeys();
+        }
+
+        @Override
+        protected void captureEditStart()
+        {
+            super.captureEditStart();
+
+            this.editStart.clear();
+
+            for (String bone : UIPoseEditor.this.groups.list.getCurrent())
+            {
+                Transform start = new Transform();
+
+                start.copy(UIPoseEditor.this.getTransform(bone));
+                this.editStart.put(bone, start);
+            }
+        }
+
+        /**
+         * A median pivot edit can't be undone by writing the primary's start values: that runs
+         * the numerical solve again, so the other bones only get close to where they were, and
+         * every gizmo mode or axis switch would move them a little. Put every selected bone back
+         * exactly instead. Mirror and invert edits also touch unselected counterparts, so they
+         * keep the per-channel delta restore.
+         */
+        @Override
+        protected void restoreEditStart()
+        {
+            if (this.editStart.size() < 2 || this.isMirrorEdit() || this.isAlternateInvert())
+            {
+                super.restoreEditStart();
+
+                return;
+            }
+
+            this.preCallback();
+
+            for (Map.Entry<String, Transform> entry : this.editStart.entrySet())
+            {
+                Transform start = entry.getValue();
+                Transform current = UIPoseEditor.this.getTransform(entry.getKey());
+                Vector3f translate = new Vector3f(start.translate).sub(current.translate);
+                Vector3f rotate = new Vector3f(start.rotate).sub(current.rotate);
+                Vector3f scale = new Vector3f(start.scale).sub(current.scale);
+
+                UIPoseEditor.this.applyToBone(entry.getKey(), new BoneEdit(false, false), (t) ->
+                {
+                    t.translate.add(translate);
+                    t.rotate.add(rotate);
+                    t.scale.add(scale);
+                });
+            }
+
+            this.postCallback();
+
+            this.syncTargetTransform();
         }
 
         @Override
