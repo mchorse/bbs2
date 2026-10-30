@@ -31,6 +31,7 @@ public class SelectionTool implements ITextureTool
     private ISelectionMode mode;
     private boolean[][] mask;
     private boolean subtract;
+    private TextureSelection.State before;
 
     public SelectionTool(TextureTools tools)
     {
@@ -94,6 +95,7 @@ public class SelectionTool implements ITextureTool
         TextureSelection selection = editor.getSelection();
 
         this.subtract = Window.isCtrlPressed();
+        this.before = selection.save();
 
         if (!Window.isShiftPressed() && !this.subtract)
         {
@@ -104,7 +106,7 @@ public class SelectionTool implements ITextureTool
 
         if (this.mode.begin(editor, this.mask, pixel))
         {
-            this.apply(selection);
+            this.apply(editor);
         }
         else
         {
@@ -128,15 +130,19 @@ public class SelectionTool implements ITextureTool
         if (this.mask != null)
         {
             this.mode.drag(editor, this.mask, pixel, pixel);
-            this.apply(editor.getSelection());
+            this.apply(editor);
         }
     }
 
-    private void apply(TextureSelection selection)
+    private void apply(UIPixelsEditor editor)
     {
+        TextureSelection selection = editor.getSelection();
+
         selection.setPreview(null, false);
         selection.apply(this.mask, this.subtract);
+        editor.pushSelectionUndo(this.before);
         this.mask = null;
+        this.before = null;
     }
 
     @Override
