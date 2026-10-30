@@ -16,6 +16,7 @@ import mchorse.bbs_mod.ui.dashboard.textures.tools.TextureTools;
 import mchorse.bbs_mod.ui.dashboard.textures.undo.LayerStateUndo;
 import mchorse.bbs_mod.ui.dashboard.textures.undo.PaletteUndo;
 import mchorse.bbs_mod.ui.dashboard.textures.undo.PixelsUndo;
+import mchorse.bbs_mod.ui.dashboard.textures.undo.SelectionUndo;
 import mchorse.bbs_mod.ui.framework.UIContext;
 import mchorse.bbs_mod.ui.framework.elements.UIElement;
 import mchorse.bbs_mod.ui.framework.elements.utils.UICanvasEditor;
@@ -26,6 +27,7 @@ import mchorse.bbs_mod.utils.MathUtils;
 import mchorse.bbs_mod.utils.colors.Color;
 import mchorse.bbs_mod.utils.colors.Colors;
 import mchorse.bbs_mod.utils.resources.Pixels;
+import mchorse.bbs_mod.utils.undo.CompoundUndo;
 import mchorse.bbs_mod.utils.undo.IUndo;
 import mchorse.bbs_mod.utils.undo.UndoManager;
 import org.joml.Vector2i;
@@ -36,6 +38,8 @@ import java.util.function.Supplier;
 
 public class UIPixelsEditor extends UICanvasEditor
 {
+    private static final int UNDO_HISTORY_LIMIT = 50;
+
     public UIElement toolbar;
 
     protected Document document;
@@ -103,9 +107,28 @@ public class UIPixelsEditor extends UICanvasEditor
 
     public void clearSelection()
     {
+        this.recordSelectionChange(this.selection::clear);
+    }
+
+    public void recordSelectionChange(Runnable mutation)
+    {
         this.beforeDocumentChange.run();
         this.finishStroke();
-        this.selection.clear();
+
+        TextureSelection.State before = this.selection.save();
+
+        mutation.run();
+        this.pushSelectionUndo(before);
+    }
+
+    public void pushSelectionUndo(TextureSelection.State before)
+    {
+        TextureSelection.State after = this.selection.save();
+
+        if (this.undoManager != null && !before.equals(after))
+        {
+            this.undoManager.pushUndo(new SelectionUndo(this.selection, before, after));
+        }
     }
 
     public TextureSelection getSelection()
@@ -175,7 +198,7 @@ public class UIPixelsEditor extends UICanvasEditor
 
             this.document.layers.add(index, new TextureLayer(UIKeys.TEXTURES_LAYERS_DEFAULT_NAME.format(String.valueOf(this.document.layers.size() + 1)).get(), lifted));
             this.setActiveLayer(index);
-            this.clearSelection();
+            this.selection.clear();
         });
     }
 
@@ -224,7 +247,6 @@ public class UIPixelsEditor extends UICanvasEditor
         int oy = this.getActiveOffsetY();
 
         boolean[][] mask = this.selection.createMask();
-        boolean any = false;
 
         for (int x = 0; x < this.pixels.width; x++)
         {
@@ -240,20 +262,12 @@ public class UIPixelsEditor extends UICanvasEditor
                     if (dx >= 0 && dy >= 0 && dx < this.w && dy < this.h)
                     {
                         mask[dx][dy] = true;
-                        any = true;
                     }
                 }
             }
         }
 
-        if (any)
-        {
-            this.selection.set(mask);
-        }
-        else
-        {
-            this.clearSelection();
-        }
+        this.recordSelectionChange(() -> this.selection.set(mask));
     }
 
     public Document getDocument()
@@ -624,7 +638,7 @@ public class UIPixelsEditor extends UICanvasEditor
 
         if (editing)
         {
-            this.undoManager = new UndoManager<>();
+            this.undoManager = new UndoManager<>(UNDO_HISTORY_LIMIT);
             this.undoManager.setCallback(this::handleUndo);
         }
         else
@@ -646,6 +660,11 @@ public class UIPixelsEditor extends UICanvasEditor
         {
             this.paletteWasChanged();
 
+            return;
+        }
+
+        if (undo instanceof SelectionUndo)
+        {
             return;
         }
 
@@ -674,7 +693,7 @@ public class UIPixelsEditor extends UICanvasEditor
         this.wasChanged();
         this.layersChangedCallback.run();
 
-        if (undo instanceof LayerStateUndo)
+        if (undo instanceof LayerStateUndo || (undo instanceof CompoundUndo<Document> compound && compound.has(LayerStateUndo.class)))
         {
             this.paletteWasChanged();
         }
@@ -705,10 +724,19 @@ public class UIPixelsEditor extends UICanvasEditor
         }
 
         MapType before = this.document.toData();
+        TextureSelection.State selectionBefore = this.selection.save();
 
         mutation.run();
 
-        this.undoManager.pushUndo(new LayerStateUndo(before, this.document.toData(), mergeTag));
+        IUndo<Document> undo = new LayerStateUndo(before, this.document.toData(), mergeTag);
+        TextureSelection.State selectionAfter = this.selection.save();
+
+        if (!selectionBefore.equals(selectionAfter))
+        {
+            undo = new CompoundUndo<>(undo, new SelectionUndo(this.selection, selectionBefore, selectionAfter));
+        }
+
+        this.undoManager.pushUndo(undo);
     }
 
     public void recordPaletteChange(Runnable mutation)
@@ -974,7 +1002,7 @@ public class UIPixelsEditor extends UICanvasEditor
 
             this.document.layers.add(index, new TextureLayer(UIKeys.TEXTURES_LAYERS_DEFAULT_NAME.format(String.valueOf(this.document.layers.size() + 1)).get(), layerPixels));
             this.setActiveLayer(index);
-            this.clearSelection();
+            this.selection.clear();
             this.wasChanged();
         });
 
