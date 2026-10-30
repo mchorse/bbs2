@@ -66,9 +66,12 @@ public class BBSRendering
     private static final FilmPostProcessingRenderer POST_PROCESSING = new FilmPostProcessingRenderer();
 
     /**
-     * Cached rendered model blocks
+     * Model blocks that ticked during the last completed client tick. It is
+     * double buffered with {@link #tickedModelBlocks}, because 1.12.2 handles
+     * GUI input in the middle of the client tick, before tile entities update
      */
     public static final Set<ModelBlockEntity> capturedModelBlocks = new HashSet<>();
+    private static final Set<ModelBlockEntity> tickedModelBlocks = new HashSet<>();
 
     public static boolean canRender;
 
@@ -234,7 +237,16 @@ public class BBSRendering
 
     public static void startTick()
     {
-        capturedModelBlocks.clear();
+        tickedModelBlocks.clear();
+    }
+
+    public static void endTick(Minecraft mc)
+    {
+        if (mc.world == null || !mc.isGamePaused())
+        {
+            capturedModelBlocks.clear();
+            capturedModelBlocks.addAll(tickedModelBlocks);
+        }
     }
 
     public static void setup()
@@ -245,7 +257,7 @@ public class BBSRendering
         {
             if (entity.getWorld().isRemote)
             {
-                capturedModelBlocks.add(entity);
+                tickedModelBlocks.add(entity);
             }
         });
 

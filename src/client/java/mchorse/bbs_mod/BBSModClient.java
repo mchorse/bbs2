@@ -663,6 +663,7 @@ public class BBSModClient
         /* also not pause-gated: the ffmpeg download keeps going while a dashboard
          * panel has the game paused, and its progress notification must keep up */
         FFMpegInstaller.update();
+        BBSRendering.endTick(mc);
 
         if (mc.currentScreen instanceof UIScreen screen)
         {
