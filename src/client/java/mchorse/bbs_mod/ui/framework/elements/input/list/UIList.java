@@ -579,6 +579,17 @@ public abstract class UIList <T> extends UIElement
         return true;
     }
 
+    /** Scroll the element's row into view (respecting the active filter), when it's shown. */
+    public void scrollIntoView(T element)
+    {
+        int row = this.visibleIndexOf(this.list.indexOf(element));
+
+        if (row >= 0)
+        {
+            this.scroll.scrollIntoView(row * this.scroll.scrollItemSize);
+        }
+    }
+
     /** Visible row of the given backing index (identity when unfiltered), or -1 if it isn't shown. */
     private int visibleIndexOf(int index)
     {
