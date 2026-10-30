@@ -339,6 +339,7 @@ public class UIPoseEditor extends UIElement
         if (additive)
         {
             this.groups.list.toggleIndex(this.groups.list.getList().indexOf(bone));
+            this.groups.list.scrollIntoView(bone);
         }
         else
         {
