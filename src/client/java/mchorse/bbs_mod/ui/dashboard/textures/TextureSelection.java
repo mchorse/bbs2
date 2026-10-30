@@ -13,6 +13,7 @@ import mchorse.bbs_mod.graphics.shaders.ShaderProgram;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Objects;
 
 /**
  * Pixel selection of a texture document, stored as a list of rectangles in document space,
@@ -110,6 +111,20 @@ public class TextureSelection
         }
 
         return mask;
+    }
+
+    public State save()
+    {
+        return new State(this.w, this.h, this.rects);
+    }
+
+    public void restore(State state)
+    {
+        this.w = state.w;
+        this.h = state.h;
+        this.rects = state.copyRects();
+        this.preview = null;
+        this.invalidate();
     }
 
     public void set(boolean[][] mask)
@@ -358,6 +373,73 @@ public class TextureSelection
         public boolean isInside(int x, int y)
         {
             return x >= this.x1 && x <= this.x2 && y >= this.y1 && y <= this.y2;
+        }
+
+        public Rect copy()
+        {
+            return new Rect(this.x1, this.y1, this.x2, this.y2);
+        }
+
+        @Override
+        public boolean equals(Object obj)
+        {
+            return obj instanceof Rect rect
+                && this.x1 == rect.x1
+                && this.y1 == rect.y1
+                && this.x2 == rect.x2
+                && this.y2 == rect.y2;
+        }
+
+        @Override
+        public int hashCode()
+        {
+            return Objects.hash(this.x1, this.y1, this.x2, this.y2);
+        }
+    }
+
+    public static class State
+    {
+        private final int w;
+        private final int h;
+        private final List<Rect> rects;
+
+        private State(int w, int h, List<Rect> rects)
+        {
+            this.w = w;
+            this.h = h;
+            this.rects = new ArrayList<>();
+
+            for (Rect rect : rects)
+            {
+                this.rects.add(rect.copy());
+            }
+        }
+
+        private List<Rect> copyRects()
+        {
+            List<Rect> rects = new ArrayList<>();
+
+            for (Rect rect : this.rects)
+            {
+                rects.add(rect.copy());
+            }
+
+            return rects;
+        }
+
+        @Override
+        public boolean equals(Object obj)
+        {
+            return obj instanceof State state
+                && this.w == state.w
+                && this.h == state.h
+                && this.rects.equals(state.rects);
+        }
+
+        @Override
+        public int hashCode()
+        {
+            return Objects.hash(this.w, this.h, this.rects);
         }
     }
 }
